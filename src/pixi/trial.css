@@ -9,11 +9,6 @@ html[data-edition=pixi] #app{height:calc(100% - var(--strip) - env(safe-area-ins
 #engineType{font:500 .76rem/1.15 var(--sans);color:#a7dfcc}
 .glFailed #engineType{color:#ffcb98}
 .returnLive{padding:0 4px;font-weight:500;display:flex;align-items:center;text-decoration:none}
-.pixiScene{display:block;width:100%;height:100%;position:absolute;left:0;top:0;pointer-events:none;z-index:-1}
-.arena[data-pixi] :is(.skyline,.adept){visibility:hidden}
-.arena[data-pixi][data-portrait] .enemy>.rim>.beast{visibility:hidden}
-.arena[data-pixi] .unit>.rim{background:transparent}
-.arena[data-pixi] .enemy>.rim{animation:none}
 .trialCopy{color:#48625f;text-align:center;font-size:.875rem;margin:5px auto}
 .trialResult{font:500 .9rem/1.7 var(--sans);white-space:pre-line;background:#e4ede6;padding:10px 12px;margin:9px 0;border-radius:8px;color:#174a44}
 .trialResult::first-line{font-weight:700;color:#143e3b}

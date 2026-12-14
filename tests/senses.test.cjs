@@ -69,6 +69,7 @@ test('九境演出覆盖两种角色与全部阶段，不生成非法坐标',()=
 test('影音偏好非法值回退，画质、天气与帧率不写入角色',()=>{
   const ui=studio(),parse=ui.window.YunPresentation.settings;
   const pref=parse({music:120,ambient:0,ui:-1,battle:40,shake:'true',eco:true,fps:120,quality:5,weather:'bad'});
+  assert.equal(parse({driver:'native'}).driver,'native');assert.equal(parse({driver:'other'}).driver,'pixi');
   assert.equal(pref.music,47);assert.equal(pref.ambient,0);assert.equal(pref.fps,30);
   assert.equal(parse({ui:0}).ding,0);assert.equal(parse({ui:0,ding:70}).ding,70);
   assert.equal(pref.weather,'auto');assert.equal(pref.quality,1);assert.ok(pref.eco);assert.equal(pref.shake,true);

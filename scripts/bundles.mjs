@@ -2,7 +2,7 @@ import { build } from 'vite';
 import { resolve } from 'node:path';
 
 export const target = ['es2019'];
-export const entries = ['runtime', 'settlement.worker'];
+export const entries = ['runtime', 'settlement.worker', 'battle'];
 
 // Classic scripts keep the unbuilt download usable from file:// without module fetches.
 export async function compile(name) {

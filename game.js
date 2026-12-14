@@ -612,7 +612,7 @@ function battle(reset){
     sheet.querySelector('[data-a="repeat"]').setAttribute('aria-checked',s.repeat);
   }
   const arena=$('liveArena');
-  if(testing&&arena.dataset.mob!==String(m.id))arena.dataset.mob=m.id;
+  if(arena.dataset.mob!==String(m.id))arena.dataset.mob=m.id;
   arena.classList.toggle('danger',!!warning);arena.classList.toggle('boss',boss);
   if(!boss||b.turn>0){
     arena.classList.remove('enterBoss');
@@ -895,7 +895,7 @@ function trialReport(){
     <div class="actions">${btn('fx-graphic','画质设置')}${btn('trial-start',s.run?'返回战斗':'青竹林 3 倍试战','btn primary')}</div>`,'trial');
 }
 function settings(){
-  popup('洞府设置',`<div class="avHead"><small>${testing?'PixiJS 试玩 · V13.8':'松风清响　·　V13.8'}</small><strong>声画与观想</strong></div>
+  popup('洞府设置',`<div class="avHead"><small>${testing?'PixiJS 试玩 · V14.0':'剑起云岫　·　V14.0'}</small><strong>声画与观想</strong></div>
     ${testing?'<div class="rule"><span>独立试玩存档</span>'+btn('trial-report','查看试玩报告','link')+'</div>':''}
     <div class="avMenu">${btn('fx-sound',ico(s.quiet?'mute':'audio')+'音乐与音效','avCell') }${btn('fx-graphic',ico('cog')+'画质与省电','avCell')}
     ${btn('fx-show',ico('sword')+'演武观景','avCell') }${btn('fx-gallery',ico('lotus')+'破境回顾','avCell')}</div>

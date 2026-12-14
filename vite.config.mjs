@@ -19,7 +19,7 @@ export default defineConfig({
               res.setHeader('Content-Type','text/css; charset=utf-8');
               return res.end(await readFile('src/pixi/trial.css'));
             }
-            if(file==='/pixi/engine.js'||file==='/pixi/trial.js'){
+            if(file==='/pixi/engine.js'){
               res.setHeader('Content-Type','text/javascript; charset=utf-8');
               return res.end(await trialBundle(file.slice(6,-3)));
             }

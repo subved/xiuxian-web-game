@@ -8,17 +8,17 @@ const main='yunxiu.save.v3',demo='yunxiu.pixi.save.v3';
 const src=name=>fs.readFileSync(path.join(process.env.GAME_DIST||root,name),'utf8');
 let page,controls;
 before(async()=>{
-  if(process.env.GAME_DIST){page=src('pixi/index.html');controls=src('pixi/trial.js');return}
-  const {trialPage,trialBundle}=await import('../scripts/trial.mjs');
-  page=await trialPage(src('index.html'));controls=await trialBundle('trial');
+  if(process.env.GAME_DIST){page=src('pixi/index.html');controls=src('battle.js');return}
+  const {trialPage}=await import('../scripts/trial.mjs');
+  page=await trialPage(src('index.html'));controls=src('battle.js');
 });
 function role(){
   const s=G.fresh(0,()=>.5);
   G.chooseRole(s,'female','南溪');G.start(s,0);s.run.enemy=1;
   return JSON.stringify(s);
 }
-function build(stored,mode='ok'){
-  const {document,Event}=parseHTML(page);
+function build(stored,mode='ok',live=false){
+  const {document,Event}=parseHTML(live?src('index.html'):page);
   for(const d of document.querySelectorAll('dialog')){
     d.showModal=()=>d.open=true;d.close=()=>d.open=false;
   }
@@ -35,13 +35,17 @@ function build(stored,mode='ok'){
     Date:class extends Date{static now(){return now}},
     Math:Object.assign(Object.create(Math),{random:()=>.5}),setInterval(fn){interval=fn},
     setTimeout(){},clearTimeout(){}});
+  const load=window.YunPixiFactory;
+  if(mode==='lazy')delete window.YunPixiFactory;
   vm.runInContext(controls,ctx);
   for(const f of ['journey.js','game.js'])vm.runInContext(src(f),ctx);
   const get=q=>document.querySelector(q),click=q=>get(q).dispatchEvent(new Event('click',{bubbles:true}));
-  return {get,click,writes,ctrl:window.YunTrial,lose:()=>loss(),counts:()=>({draws,disposed}),
+  return {get,click,writes,ctrl:window.YunBattle,trial:window.YunTrial,
+    supply(){window.YunPixiFactory=load;get('script[src^="pixi/engine.js"]').onload()},
+    lose:()=>loss(),counts:()=>({draws,disposed}),
     advance(ticks){for(let i=0;i<ticks;i++){now+=180;interval()}},
     frame(t,covered=false){
-      return window.YunTrial.frame({now:t,w:350,h:160,settings:{name:'高清',fps:60,dpr:1.5},
+      return window.YunBattle.frame({now:t,w:350,h:160,settings:{name:'高清',fps:60,dpr:1.5},
         zone:0,arena:get('#liveArena'),mob:0,reduced:false},3,covered);
     }};
 }
@@ -87,4 +91,65 @@ test('WebGL 不可用时保留真实 Canvas 战斗并明确显示状态',async()
   assert.equal(p.get('#choose2D').getAttribute('aria-pressed'),'true');
   assert.match(p.get('#engineType').textContent,/已回退/);
   assert.doesNotMatch(src('index.html'),/engine\.js|data-edition="pixi"/);
+});
+test('正式版进入首战按需加载 PixiJS，手动切换和上下文中断不改存档', async()=>{
+  const store={[main]:role(),[demo]:'independent'},p=build(store,'lazy',true);
+  assert.equal(p.get('#liveArena'),null);p.click('#nav-zones');
+  const arena=p.get('#liveArena'),before=store[main];
+  assert.equal(p.trial,undefined);
+  assert.equal(p.ctrl.active(),'pixi');
+  assert.equal(p.get('#trialBar'),null);
+  assert.ok(Number.isInteger(Number(arena.dataset.mob)));
+  assert.equal(p.get('script[src^="pixi/engine.js"]'),null);
+  assert.equal(p.frame(0),false);
+  const pending=p.get('script[src^="pixi/engine.js"]');
+  assert.ok(pending);
+  assert.equal(p.frame(110),false);
+  assert.equal(pending,p.get('script[src^="pixi/engine.js"]'));
+  p.supply();await new Promise(setImmediate);
+  assert.ok(p.frame(150));
+  assert.equal(arena.querySelectorAll('.pixiScene').length,1);
+  assert.match(p.ctrl.status(),/PixiJS · WebGL/);
+  p.ctrl.select('native');
+  assert.equal(p.frame(220),false);
+  assert.equal(arena.hasAttribute('data-pixi'),false);
+  p.ctrl.select('pixi');assert.equal(p.frame(225),true);
+  p.lose();assert.equal(p.frame(250),false);
+  assert.equal(arena.querySelector('.pixiScene'),null);
+  assert.match(p.ctrl.status(),/自动回退/);
+  assert.equal(store[main],before);
+  assert.equal(store[demo],'independent');
+  assert.ok(p.writes.every(k=>k===main||k===main+'.backup'));
+});
+test('正式版载入失败后停止自动重试，保留战斗和手动重试',async()=>{
+  const p=build({[main]:role()},'lazy',true);p.click('#nav-zones');
+  assert.equal(p.frame(0),false);
+  p.get('script[src^="pixi/engine.js"]').onerror();
+  await new Promise(setImmediate);
+  for(let i=1;i<=25;i++)assert.equal(p.frame(i*30),false);
+  assert.equal(p.get('script[src^="pixi/engine.js"]'),null);
+  p.ctrl.select('pixi');p.supply();await new Promise(setImmediate);
+  assert.equal(p.frame(900),true);
+  p.ctrl.leave();assert.equal(p.get('.pixiScene'),null);
+});
+test('两种渲染器共用蓄势、突刺、暴击停顿、格挡与受击时序',()=>{
+  const {action,beat,strike}=require('../landscape.js').YunScenery;
+  const a={x:90,y:75,r:52},b={x:270,y:75,r:52};
+  const f={arena:{},time:1,settings:{eco:false}};
+  for(const fast of [false,true]){
+    const duration=fast?303:867;
+    const cue=Object.freeze({at:0,duration,fast,critical:true,incoming:true});
+    strike(f.arena,cue);
+    const read=p=>action({...f,now:duration*p},a,b);
+    assert.equal(read(.09).frame,1);
+    assert.equal(read(.28).frame,2);
+    assert.ok(read(.28).dx>40&&read(.28).flash>.75);
+    assert.equal(beat(.31,true,fast),fast ? .31 : .28);
+    assert.equal(read(.68).frame,3);
+    assert.equal(read(1).frame,0);
+    strike(f.arena,{...cue,guard:true});
+    assert.equal(read(.68).frame,0);
+    const still=action({...f,now:duration*.31,reduced:true},a,b);
+    assert.equal(still.frame,0);assert.equal(still.dx,0);assert.equal(still.flash,0);
+  }
 });

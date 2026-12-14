@@ -4,8 +4,8 @@
 'use strict';
 const trial=typeof document!=='undefined'&&document.documentElement?.dataset.edition==='pixi';
 const standardPrefs='yunxiu.senses.v12',prefs=trial?'yunxiu.pixi.senses.v1':standardPrefs;
-const defaults={music:47,ambient:30,battle:56,ui:58,ding:68,weather:'auto',quality:1,fps:30,shake:true,eco:false,preset:-1,autoEco:true,sleep:true,skip:true};
-const choices={weather:['auto','clear','mist','rain','snow'],quality:[0,1,2],preset:[-1,0,1,2,3],fps:[30,60]};
+const defaults={driver:'pixi',music:47,ambient:30,battle:56,ui:58,ding:68,weather:'auto',quality:1,fps:30,shake:true,eco:false,preset:-1,autoEco:true,sleep:true,skip:true};
+const choices={driver:['pixi','native'],weather:['auto','clear','mist','rain','snow'],quality:[0,1,2],preset:[-1,0,1,2,3],fps:[30,60]};
 function settings(raw){
   const result={...defaults};
   for(const [k,v] of Object.entries(defaults)){
@@ -29,6 +29,7 @@ function create({get,btn,icon,beast,pet,popup,notify,toggle,close,G}){
     const raw=localStorage.getItem(prefs)??(trial?localStorage.getItem(standardPrefs):null);
     o=settings(JSON.parse(raw));
   }catch{}
+  if(!trial&&o.driver==='native')root.YunBattle?.select(o.driver);
   const device=root.YunRuntime.createQuality(navigator,()=>performance.now());
   let lastProfile,combined;
   function effective(){
@@ -155,6 +156,8 @@ function create({get,btn,icon,beast,pet,popup,notify,toggle,close,G}){
     panel('画质与省电',`<div class="qualityLine"><strong id="qualityStatus">${summary(status)}</strong><small id="deviceAdvice">设备建议 · ${status.recommended}</small></div>
       <div class="avSelect profiles">${modes.map((name,i)=>`<button data-a="fx-preset" data-id="${i}" aria-pressed="${o.preset===i-1}" class="${o.preset===i-1?'selected':''}">${name}</button>`).join('')}</div>
       <p class="jNote">省电 15 帧，流畅 30 帧，高清与极致最高 60 帧。自动模式会在持续掉帧时降低画质。</p>
+      ${!trial&&root.YunBattle?`<div class="avLabel"><strong>战斗渲染</strong><small id="battleDriver">${root.YunBattle.status()}</small></div>
+      <div class="avSelect drivers">${['PixiJS','Canvas'].map((name,i)=>btn('fx-engine',name,root.YunBattle.active()===(i?'native':'pixi')?'selected':'',i)).join('')}</div>`:''}
       ${switcher('autoEco','5 分钟无操作自动省电')}
       <div class="rule"><span>动态效果</span>${toggle('reduce',s.reduced?'关':'开',!s.reduced)}</div>
       ${o.preset===-1||o.preset>=2?`<div class="avLabel"><strong>最高帧率</strong>${selector('fps',['30 帧','60 帧'])}</div>`:''}
@@ -211,6 +214,9 @@ function create({get,btn,icon,beast,pet,popup,notify,toggle,close,G}){
       if(audio.info().miss)return notify('当前设备未启用声音');
       if(samples[id])audio.hit(samples[id][1],'ding',.77);
       return;
+    }
+    if(k==='engine'&&!trial){
+      o.driver=id?'native':'pixi';root.YunBattle?.select(o.driver);store();return options();
     }
     if(k==='graphic')return options();
     if(k==='gallery')return gallery();

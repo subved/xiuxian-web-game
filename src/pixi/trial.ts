@@ -6,11 +6,26 @@ const host=window as unknown as Host;
 const $=(id:string)=>document.getElementById(id)!;
 const meter=new BattleMeter();
 const chooseGL=$('chooseGL'),choose2D=$('choose2D');
+const testing=!!$('trialBar');
 let selected:Mode='pixi',renderer:GPU|undefined,error='',loading=false,attempt=0;
 let bound:HTMLElement|undefined,lastTick=-1,lastFrame=-1,mode:Mode|undefined;
 let playing=false,reduced=false,roleSource='独立存档';
 const show=(id:string,text:string)=>{const n=$(id);if(n.textContent!==text)n.textContent=text};
+function status(){
+  return error?'Canvas · 自动回退':selected==='native'?'Canvas 2D':loading?'PixiJS · 加载中':renderer?'PixiJS · '+renderer.version:'PixiJS · 进入战斗时加载';
+}
 function visible(){
+  if(!testing){
+    if($('battleDriver')){
+      show('battleDriver',status());
+      document.querySelectorAll('.drivers button').forEach((b,i)=>{
+        const active=selected===(i?'native':'pixi');
+        b.classList.toggle('selected',active);
+        b.setAttribute('aria-pressed',String(active));
+      });
+    }
+    return;
+  }
   chooseGL.setAttribute('aria-pressed',String(selected==='pixi'));
   choose2D.setAttribute('aria-pressed',String(selected==='native'));
   const active=selected==='pixi'&&!error;
@@ -23,7 +38,7 @@ function visible(){
 }
 function detach(){
   if(bound){
-    bound.removeAttribute('data-pixi');renderer?.canvas.remove();bound=undefined;
+    bound.removeAttribute('data-pixi');bound.removeAttribute('data-portrait');renderer?.canvas.remove();bound=undefined;
   }
 }
 function fail(message:string){
@@ -33,11 +48,27 @@ function fail(message:string){
   if(old){try{old.destroy()}catch{/* The graphics context is already gone. */}}
   visible();
 }
+// No WebGL context or engine download until the first encounter on the live page.
+function loadEngine(){
+  return new Promise<void>((resolve,reject)=>{
+    const script=document.createElement('script');
+    script.src=(testing?'':'pixi/')+'engine.js?v=v14.0';
+    const timer=setTimeout(()=>finish(false),12000);
+    const finish=(ok:boolean)=>{
+      clearTimeout(timer);script.remove();script.onload=script.onerror=null;
+      if(ok)resolve();else reject(Error('Asset unavailable'));
+    };
+    script.onload=()=>finish(true);script.onerror=()=>finish(false);
+    document.head.append(script);
+  });
+}
 async function init(){
   if(loading||renderer||selected!=='pixi')return;
-  if(!host.YunPixiFactory){fail('PixiJS 资源未载入，请检查网络后刷新。');return}
   const id=++attempt;loading=true;visible();
   try{
+    if(!host.YunPixiFactory)await loadEngine();
+    if(id!==attempt)return;
+    if(!host.YunPixiFactory)throw Error('Asset unavailable');
     const instance=await host.YunPixiFactory(host.YunScenery,()=>{
       if(id===attempt)fail('WebGL 上下文已中断，点击 PixiJS 可重试。');
     });
@@ -45,6 +76,7 @@ async function init(){
     renderer=instance;loading=false;visible();
   }catch(err){
     if(id!==attempt)return;
+    if(selected!=='pixi'){loading=false;return}
     const unavailable=err instanceof Error&&/not support WebGL|WebGL unavailable/i.test(err.message);
     fail(unavailable?'当前浏览器未提供 WebGL。可换用系统浏览器后重试。':'图形初始化失败，点击 PixiJS 可重试。');
   }
@@ -52,11 +84,12 @@ async function init(){
 function select(next:Mode){
   if(next===selected&&!error)return;
   detach();meter.pause();mode=undefined;selected=next;error='';
+  if(next==='native')renderer?.release();
   if(next==='pixi')void init();
   visible();
 }
-chooseGL.addEventListener('click',()=>select('pixi'));
-choose2D.addEventListener('click',()=>select('native'));
+chooseGL?.addEventListener('click',()=>select('pixi'));
+choose2D?.addEventListener('click',()=>select('native'));
 function leave(){
   if(!playing&&!bound)return;
   detach();meter.pause();playing=false;mode=undefined;
@@ -65,6 +98,7 @@ function leave(){
 function frame(f:Frame,speed:number,isCovered:boolean){
   const {arena,now,settings}=f;
   if(bound!==arena&&bound)detach();
+  if(selected==='pixi'&&!renderer&&!loading)void init();
   let gpu=false;
   if(selected==='pixi'&&renderer){
     try{
@@ -78,12 +112,12 @@ function frame(f:Frame,speed:number,isCovered:boolean){
   const changed=!playing||mode!==current||reduced!==f.reduced;
   playing=true;mode=current;reduced=f.reduced;
   const preview=arena.id!=='liveArena';
-  if(f.reduced||isCovered||preview||loading||document.hidden)meter.pause();
+  if(!testing||f.reduced||isCovered||preview||loading||document.hidden)meter.pause();
   else {
     const tag=[f.zone,speed,settings.name,settings.fps,f.w,f.h,Math.min(devicePixelRatio||1,settings.dpr)].join('/');
     meter.tick(current,now,tag);
   }
-  if(changed||now-lastTick>750){visible();lastTick=now}
+  if(changed||(testing&&now-lastTick>750)){visible();lastTick=now}
   lastFrame=now;
   return gpu;
 }
@@ -106,12 +140,14 @@ function report(){
   const note=a&&b&&a.tag!==b.tag?'两次采样的场景、画质或倍速不同，建议固定画质后再测。':
     '保持同一秘境、倍速和画质，两档各运行至少 20 秒。P95 帧间隔和超过 50 毫秒的慢帧占比越低越好。';
   return {note,error,roleSource,rows:[row('pixi'),row('native')],
-    text:['云岫问仙 V13.8 试玩 · '+(renderer?.version||'Canvas 2D'),error,row('pixi'),row('native')].filter(Boolean).join('\n')};
+    text:['云岫问仙 V14.0 试玩 · '+(renderer?.version||'Canvas 2D'),error,row('pixi'),row('native')].filter(Boolean).join('\n')};
 }
 document.addEventListener('visibilitychange',()=>{meter.pause()});
 window.addEventListener('pagehide',()=>{
-  ++attempt;detach();renderer?.destroy();renderer=undefined;meter.pause();
+  ++attempt;loading=false;leave();renderer?.destroy();renderer=undefined;meter.pause();
 });
-Object.assign(window,{YunTrial:{frame,cast,leave,report,reset:()=>meter.reset(),
-  start:(source:string)=>{roleSource=source;void init()}}});
+const controller={frame,cast,leave,report,status,select,active:()=>selected,reset:()=>meter.reset(),
+  start:(source:string)=>{roleSource=source;void init()}};
+Object.assign(window,{YunBattle:controller});
+if(testing)Object.assign(window,{YunTrial:controller});
 visible();

@@ -302,20 +302,80 @@
     }
 
     const duration=preview!==undefined?1450:fast?303:defeated&&ev.boss?1000:867;
-    const move=(sel,frames,ms,delay=0)=>host.querySelector(sel)?.animate?.(frames,{duration:ms,delay,easing:'ease-out'});
-    const gpu=ev&&left&&right&&window.YunTrial?.cast(host,{
-      at:performance.now(),duration,school:ev.school??0,critical:!!ev.critical,incoming:!!ev.incoming,
+    const start=performance.now();
+    const cue=ev&&left&&right&&{
+      at:start,duration,school:ev.school??0,critical:!!ev.critical,incoming:!!ev.incoming,
       defeated,loss,fast,skill:ev.skill!=='普攻',guard:!!ev.guard,drop
-    });
-    if(gpu&&ev.critical&&shake&&!fast)host.animate?.([{translate:'0'},{translate:'-3px 1px'},{translate:'3px -2px'},{translate:'0'}],{duration:158,delay:178});
-    if(ev&&left&&right&&!eco&&!gpu){
-      const actor=host.querySelector('.adept');
-      if(actor){actor.dataset.cast=performance.now();actor.dataset.duration=duration}
-      move('.unit:not(.enemy) .rim',[{translate:'0'},{translate:'-3px 2px',offset:.12},{translate:fast?'9px -1px':'18px -3px',offset:.42},{translate:'0'}],duration*.72);
-      move('.unit.enemy .rim',[{filter:'brightness(1)'},{filter:'brightness(1.76)',translate:'8px -2px',offset:.25},{filter:'brightness(1)',translate:'0'}],duration*.48,duration*.2);
-      if(ev.incoming)move('.unit:not(.enemy) .rim',[{filter:'brightness(1)'},{filter:'brightness(1.5)',rotate:'-6deg'},{filter:'brightness(1)',rotate:'0deg'}],duration*.32,duration*.53);
-      if(ev.critical&&shake&&!fast)host.animate?.([{translate:'0'},{translate:'-3px 1px'},{translate:'3px -2px'},{translate:'-1px 1px'},{translate:'0'}],{duration:158,delay:178});
-      if(defeated||loss)move((loss?'.unit:not(.enemy)':'.unit.enemy')+' .rim',[{opacity:1},{opacity:.22,filter:'blur(5px)',translate:'0 -15px'}],duration*.49,duration*.49);
+    };
+    if(cue)window.YunScenery?.strike(host,cue);
+    const gpu=cue&&window.YunBattle?.cast(host,cue);
+    if(cue?.critical&&shake&&!fast&&!eco){
+      const d=ev.boss?4:2.6;
+      host.animate?.([{transform:'translate(0)'},{transform:'translate('+d+'px,-1px)'},
+        {transform:'translate(-'+d+'px,2px)'},{transform:'translate(1px,-1px)'},{transform:'translate(0)'}],
+        {duration:134,delay:duration*.26});
+    }
+    // A narrow blade ribbon, followed by a separate impact fan and the
+    // opponent's return arc. Damage and hit feedback use the same clock.
+    function contact(t){
+      const a=left,b=right,r=a.r,crit=ev.critical,ink=crit?gold:color;
+      const lunge=clamp((t-.115)/.15),fade=clamp(1-(t-.265)/.145);
+      if(lunge>0&&fade>0&&!eco){
+        const span=b.x-a.x-r*.48;
+        group(a.x+r*.48,a.y+r*.09,1,0,()=>{
+          c.globalAlpha*=fade;
+          const end=span*lunge;
+          const grad=c.createLinearGradient(0,0,span,0);
+          grad.addColorStop(0,ink+'00');grad.addColorStop(.78,ink+'ef');grad.addColorStop(1,'#fffcdb');
+          c.fillStyle=grad;c.beginPath();c.moveTo(0,5);
+          c.quadraticCurveTo(end*.7,6,end+4,-6);c.quadraticCurveTo(end*.52,-2,0,-1);c.fill();
+          if(!small)for(let j=0;j<3;j++){
+            c.beginPath();c.moveTo(0,8+j*3);c.quadraticCurveTo(end*.6,17+j,end+j*5,-7-j*6);
+            line(grad,1.2-j*.26,.75);
+          }
+        });
+      }
+      const p=(t-.254)/.32;
+      if(p>0&&p<1){
+        group(b.x,b.y,r/50,-.62,()=>{
+          const alpha=(1-p)**1.5;
+          c.globalAlpha*=alpha;
+          if(!eco){
+            const count=small?4:crit?10:7;
+            for(let j=0;j<count;j++)group(0,0,1,j*tau/count,()=>{
+              const len=(j%2?.65:1)*(crit?88:64)*(.65+ease(p)*.49);
+              c.beginPath();c.moveTo(9,-2.4);c.lineTo(len,0);c.lineTo(9,2.4);
+              c.fillStyle=j%2?ink:'#fffbe0';c.fill();
+            });
+          }
+          if(!gpu)glow(0,0,crit?50:30,ink,.93);
+          if(crit&&!small){
+            c.scale(1,.38);ring(23+ease(p)*64,ink,2);ring(18+ease(p)*54,'#fffce8',1.2);
+          }
+        });
+      }
+      if(ev.incoming&&!eco&&!ev.counter&&!fast){
+        const q=(t-.46)/.165;
+        if(q>0&&q<1)group(b.x,b.y,1,0,()=>{
+          const end=(a.x-b.x)*ease(q);
+          c.globalAlpha*=Math.sin(pi*q);
+          c.beginPath();c.moveTo(end*.21,-4);c.quadraticCurveTo(end*.7,-r*.59,end,-5);light(ev.guard?aqua:red,1.65);
+        });
+      }
+    }
+    function title(text,t,ink){
+      if(t<=0||t>=.84)return;
+      const x=(left.x+right.x)*.5,y=Math.max(41,left.y-left.r*.71);
+      const font=Math.max(13,Math.min(19,Math.floor(box.width*.043)));
+      c.save();c.font='bold '+font+'px "Noto Serif CJK SC",serif';c.textAlign='center';c.textBaseline='middle';
+      const r=Math.min(box.width*.23,c.measureText(text).width/2+17);
+      c.globalAlpha=clamp(t*12)*clamp((.84-t)*4);
+      c.translate(x,y+5*(1-ease(clamp(t*5))));
+      const bg=c.createLinearGradient(-r,0,r,0);
+      bg.addColorStop(0,'#08142a00');bg.addColorStop(.23,'#0b1d2de3');bg.addColorStop(.77,'#0b1d2de3');bg.addColorStop(1,'#08142a00');
+      c.fillStyle=bg;c.fillRect(-r,-font*.74,r*2,font*1.5);
+      c.strokeStyle='#10202a';c.lineWidth=2.6;c.strokeText(text,0,0,2*r-16);
+      c.fillStyle=ink;c.fillText(text,0,0,2*r-16);c.restore();
     }
     function draw(t){
       if(preview!==undefined){at(center,t,p=>relic(p,preview));return}
@@ -325,16 +385,17 @@
         return;
       }
       const sword=ev.boss&&equipped[0],guard=ev.incoming&&equipped[1],heal=ev.heal&&equipped[2];
-      const retreat=(t-.26)/.74;
-      if(!gpu&&(ev.skill!=='普攻'||!small)){
-        const flight=clamp(t*3.4),dx=right.x-left.x;
-        if(flight<1)group(left.x,left.y,1,0,()=>{
+      const retreat=(t-.51)/.49;
+      contact(t);
+      if(!gpu&&ev.skill!=='普攻'&&!eco){
+        const flight=clamp((t-.11)/.155),dx=right.x-left.x;
+        if(flight>0&&flight<1)group(left.x,left.y,1,0,()=>{
           c.beginPath();c.moveTo(0,0);c.quadraticCurveTo(dx*flight*.45,-20,dx*flight,-12*Math.sin(flight*pi));light(color,1.6);
           glow(dx*flight,-12*Math.sin(flight*pi),16,color,.95);
         });
       }
-      at(right,(t-.09)*1.14,p=>{
-        group(0,0,small?.91:1,0,()=>skillArt(p));
+      at(right,(t-.175)*1.23,p=>{
+        group(0,0,small?.78:.91,0,()=>{c.globalAlpha*=.89;skillArt(p)});
         if(defeated&&p>.46)burst((p-.46)/.54,ev.boss?gold:aqua,19,true);
         if(sword&&!small)ring(62*ease(p),gold,3);
         if(ev.blocked)shield(p,aqua,ev.shatter);
@@ -377,15 +438,15 @@
       if(ev.previewing)return;
       const num=v=>v>=10000?+(v/10000).toFixed(1)+'万':v;
       const skill=ev.skill==='普攻'?(sword?'诛邪':!fast&&ev.combo?.split('·')[0]):ev.skill;
-      if(skill)caption(right,t,skill,sword||ev.school===4?'#ffe0a8':'#c2fff1',-.23);
-      caption(right,t,ev.blocked&&!ev.damage?'护盾 '+num(ev.blocked):(ev.critical?'暴击 ':'')+'−'+num(ev.damage),ev.critical?'#ffe173':'#ffefd0',.43,ev.critical);
+      if(skill)title(skill,t,sword||ev.school===4?'#ffe0a8':'#c2fff1');
+      caption(right,(t-.224)/.776,ev.blocked&&!ev.damage?'护盾 '+num(ev.blocked):(ev.critical?'暴击 ':'')+'−'+num(ev.damage),ev.critical?'#ffe173':'#fff7cf',-.43,ev.critical);
       if(ev.incoming&&!(fast&&mend))caption(left,retreat,(guard?'御虚 ':'')+'−'+num(ev.incoming),'#ffb69b',.48);
       if(mend&&fast)caption(left,t,'+'+num(ev.heal)+(ev.incoming?'  −'+num(ev.incoming):''),jade,.45);
       if(mend&&!fast)caption(left,early,(heal?'归元 ':'')+'+'+num(ev.heal),'#aeffbf',-.23);
       if(ev.counter||ev.stun||ev.reflected)caption(left,retreat,ev.stun?'定身':ev.reflected?'反震':ev.counter,'#ffbc88',-.36);
       if(absorb)caption(left,mend?(t-.38)/.62:t,'纳灵','#efdcff',-.23);
     }
-    const start=performance.now();let last=-Infinity;
+    let last=-Infinity;
     function animate(now){
       if(!canvas.isConnected||layers.get(host)!==layer)return;
       const t=clamp((now-start)/duration);
@@ -393,9 +454,7 @@
       if(now-last>=1000/fps-1){
         last=now;c.clearRect(0,0,box.width,box.height);
         // The hit stop is entirely visual.
-        const lock=!fast&&ev?.critical;
-        const beat=lock&&t>.32?(t<.4?.32:.32+(t-.4)*.68/.6):t;
-        draw(defeated&&ev?.boss&&!fast?1-(1-beat)**1.43:beat);
+        draw(window.YunScenery?.beat(t,ev?.critical,fast)??t);
       }requestAnimationFrame(animate);
     }
     requestAnimationFrame(animate);

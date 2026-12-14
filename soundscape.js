@@ -248,7 +248,7 @@ function create(){
     }
   }
   function combat(ev,speed,{defeated,loss,gear,guard,stun,reflected,charge}){
-    const fast=speed===3,gap=fast?.71:.12,impact=fast?.066:.17;
+    const fast=speed===3,gap=fast?.71:.12,impact=fast ? .079 : defeated&&ev.boss ? .26 : .225;
     if(ev.skill!=='普攻')hit(['blade','leaf','bolt','ice','fire'][ev.school]||'blade','battle',.53,0,gap);
     else hit('strike','battle',.46,0,gap);
     if(ev.critical)hit('heavy','battle',.82,impact,fast?1:.2);

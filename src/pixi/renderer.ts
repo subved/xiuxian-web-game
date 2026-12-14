@@ -1,7 +1,6 @@
 import {Container,Sprite,Texture,WebGLRenderer} from 'pixi.js';
-import type {Cast,Frame,Factory} from './model';
+import type {Cast,Frame,Factory,Point} from './model';
 
-const sheets=['spirits','ancients','wilds','beyond','thicket','celestials','tempest'];
 const glow=[0xb9ffd6,0xc0efff,0xffb64d,0xae87ff,0x64f9dd,0xd6c1ff,0x81caff,0xd4fffb,0xffbbda,0xc9d6ff];
 const ink=[0x88eaff,0x8ef4ac,0xffcb62,0x7fc7ff,0xff7548];
 const clamp=(x:number)=>Math.min(1,Math.max(0,x));
@@ -17,15 +16,42 @@ function position(o:Sprite,x:number,y:number,size:number,alpha=1,angle=0,ratio=1
   o.position.set(x,y);o.rotation=angle;o.alpha=alpha;
   o.scale.set(size/o.texture.width,size*ratio/o.texture.width);
 }
-interface Point{x:number;y:number;r:number}
-function anchor(host:HTMLElement,selector:string,w:number,h:number,side:number):Point{
-  const rect=host.getBoundingClientRect();
-  const a=host.querySelector(selector)?.getBoundingClientRect();
-  if(!a?.width||!rect.width||!rect.height)return {x:w*side,y:h*.35,r:h*.21};
-  return {x:(a.left+a.width/2-rect.left)*w/rect.width,
-    y:(a.top+a.height/2-rect.top)*h/rect.height,r:a.width*.5*w/rect.width};
+// Small monochrome textures are tinted per cast. Keep additive highlights off
+// the faces and reserve the brightest layer for the instant of contact.
+function schoolMark(g:CanvasRenderingContext2D,school:number){
+  g.translate(64,64);
+  g.fillStyle='#fff';g.strokeStyle='#fff';g.lineJoin='round';g.lineWidth=2.5;
+  g.shadowBlur=7;g.shadowColor='#ffffffbf';
+  if(school===0){
+    g.beginPath();g.moveTo(-48,-44);g.bezierCurveTo(62,-28,62,28,-48,44);
+    g.bezierCurveTo(29,28,29,-28,-48,-44);g.fill();
+    g.beginPath();g.moveTo(-26,-54);g.bezierCurveTo(77,-28,50,21,12,34);g.stroke();
+  }else if(school===1){
+    for(let n=0;n<5;n++){
+      g.rotate(PI*.4);
+      g.beginPath();g.moveTo(0,0);g.quadraticCurveTo(-24,-32,0,-54);
+      g.quadraticCurveTo(24,-32,0,0);g.stroke();
+      g.beginPath();g.moveTo(0,-9);g.quadraticCurveTo(-12,-24,0,-43);
+      g.quadraticCurveTo(12,-24,0,-9);g.fill();
+    }
+  }else if(school===2){
+    g.rotate(.78);g.strokeRect(-34,-34,68,68);g.strokeRect(-27,-27,54,54);
+    g.rotate(-.78);g.beginPath();g.moveTo(-53,29);g.lineTo(-15,-8);g.lineTo(-4,0);g.lineTo(30,-45);
+    g.lineTo(13,-8);g.lineTo(27,-6);g.lineTo(-29,41);g.lineTo(-9,12);g.fill();
+  }else if(school===3){
+    for(let n=0;n<6;n++){
+      g.rotate(PI/3);g.beginPath();g.moveTo(0,0);g.lineTo(-6,-34);g.lineTo(0,-56);g.lineTo(6,-34);g.fill();
+      g.beginPath();g.moveTo(-13,-37);g.lineTo(0,-23);g.lineTo(13,-37);g.stroke();
+    }
+  }else{
+    for(let n=0;n<3;n++){
+      g.rotate(2*PI/3);g.beginPath();g.moveTo(0,-12);
+      g.bezierCurveTo(22,-42,-17,-50,-36,-44);g.bezierCurveTo(36,-82,63,-2,23,16);
+      g.quadraticCurveTo(43,-15,17,-30);g.quadraticCurveTo(23,-12,0,-12);g.fill();
+    }
+    g.beginPath();g.arc(0,0,9,0,PI*2);g.fill();
+  }
 }
-
 // This renderer consumes live encounters. Static art is rasterized once per
 // room or pose. Pixi composites and animates individual sprites every frame.
 export const createBattle:Factory=async (art,onLoss)=>{
@@ -66,11 +92,23 @@ export const createBattle:Factory=async (art,onLoss)=>{
   };
   const scene=add(),mist=Array.from({length:4},()=>add(orb));
   const air=Array.from({length:53},()=>add(orb));
-  const halo=add(orb),ring=add(seal),hero=add(),enemy=add();
-  const sparks=Array.from({length:34},()=>add(sliver));
-  const light=add(orb),spell=add(orb),trail=add(sliver),recoil=add(orb);
-  for(const o of [light,spell,trail,recoil,...sparks])o.blendMode='add';
-  let room='',portrait=-1,source=-1,photo:HTMLImageElement|undefined,poseKey='';
+  const marks=Array.from({length:5},(_,i)=>texture(bitmap(128,128,g=>schoolMark(g,i))));
+  const star=texture(bitmap(96,96,g=>{
+    g.translate(48,48);g.fillStyle='#fff';g.beginPath();
+    for(let i=0;i<8;i++){const l=i%2?6:46;g.lineTo(l*cos(i*PI/4),l*sin(i*PI/4))}
+    g.fill();
+  }));
+  const shade=texture(bitmap(96,96,g=>{
+    const grad=g.createRadialGradient(48,48,5,48,48,48);
+    grad.addColorStop(0,'#031220cf');grad.addColorStop(1,'#03122000');
+    g.fillStyle=grad;g.fillRect(0,0,96,96);
+  }));
+  const ground=add(shade),base=add(shade),ring=add(seal),warning=add(seal);
+  const halo=add(orb),echoes=[add(),add()],hero=add(),enemy=add(),edge=add(star);
+  const sparks=Array.from({length:32},()=>add(sliver));
+  const light=add(orb),spell=add(orb),trail=add(sliver),recoil=add(orb),glint=add(star);
+  for(const o of [halo,edge,light,spell,trail,recoil,glint,...sparks])o.blendMode='add';
+  let room='',portrait=-1,poseKey='',portraitReady=0;
   let lastHost:HTMLElement|undefined,actor:Point,foe:Point;
   let cast:Cast|undefined;
   const poses=new Map<number,Texture>();
@@ -79,57 +117,51 @@ export const createBattle:Factory=async (art,onLoss)=>{
     if(t!==Texture.EMPTY)t.destroy(true);
   }
   function clearPoses(){
-    hero.texture=Texture.EMPTY;
+    for(const s of [hero,...echoes])s.texture=Texture.EMPTY;
     for(const t of poses.values())t.destroy(true);
     poses.clear();poseKey='';
   }
   function release(){
-    clearPoses();free(scene);free(enemy);room='';source=portrait=-1;
-    photo=undefined;cast=undefined;lastHost=undefined;
+    clearPoses();free(scene);free(enemy);room='';portrait=-1;
+    cast=lastHost=undefined;
   }
   function drawEnemy(f:Frame){
     const {mob,arena}=f;
-    if(mob!==portrait){
-      enemy.visible=false;
-      if(arena.hasAttribute('data-portrait'))arena.removeAttribute('data-portrait');
-      const k=Math.floor(mob/16),file=sheets[k];
-      if(!file||!Number.isInteger(mob))return;
-      if(k!==source){
-        source=k;photo=new Image();
-        photo.src='../art/'+file+'.webp'+(k===0?'?v=dusk':'');
-      }
-      if(!photo?.complete||!photo.naturalWidth)return;
-      const img=photo,sw=img.naturalWidth/4,sh=img.naturalHeight/4;
-      const size=Math.min(300,Math.max(96,Math.ceil(foe.r*4)));
-      const next=bitmap(size,size,g=>{
-        g.beginPath();g.arc(size/2,size/2,size/2,0,2*PI);g.clip();
-        g.drawImage(img,(mob%4)*sw,Math.floor(mob%16/4)*sh,sw,sh,0,0,size,size);
-      });
-      free(enemy);enemy.texture=next;portrait=mob;
+    const loaded=art.revision('legends'+(mob>>4));
+    if(mob!==portrait||portraitReady!==loaded){
+      portraitReady=loaded;
+      const side=Math.min(328,Math.max(100,Math.ceil(foe.r*4.5)));
+      let ready=false;
+      const next=bitmap(side,side,g=>{ready=art.paintMonster(g,side,mob)});
+      free(enemy);portrait=mob;
+      if(ready)enemy.texture=next;else next.destroy(true);
     }
-    enemy.visible=true;
-    if(!arena.hasAttribute('data-portrait'))arena.setAttribute('data-portrait','');
+    enemy.visible=enemy.texture!==Texture.EMPTY;
+    if(enemy.visible!==arena.hasAttribute('data-portrait')){
+      if(enemy.visible)arena.setAttribute('data-portrait','');
+      else arena.removeAttribute('data-portrait');
+    }
   }
   function paint(f:Frame){
     if(destroyed||renderer.gl.isContextLost())throw new Error('WebGL context lost');
     const {arena,w,h,zone:z,female,now,settings:o}=f;
     const dpr=Math.min(globalThis.devicePixelRatio||1,o.dpr,2048/w,1536/h);
-    const key=[w,h,z,dpr].join('/');
+    const key=[w,h,z,dpr,art.revision('realmscapes')].join('/');
     if(lastHost!==arena||key!==room){
-      actor=anchor(arena,'.unit:not(.enemy) .rim',w,h,.26);
-      foe=anchor(arena,'.unit.enemy .rim',w,h,.74);
+      actor=art.anchor(arena,'.unit:not(.enemy) .rim',w,h,.26);
+      foe=art.anchor(arena,'.unit.enemy .rim',w,h,.74);
       if(lastHost!==arena){cast=undefined;lastHost=arena}
       if(key!==room){
-        renderer.resize(w,h,dpr);
+        renderer.resize(w,h,dpr);portrait=-1;
         const next=bitmap(w*dpr,h*dpr,g=>{g.scale(dpr,dpr);art.landscape(g,w,h,z)});
         free(scene);scene.texture=next;scene.position.set(w/2,h/2);scene.width=w;scene.height=h;room=key;
       }
     }
     const still=o.eco||f.reduced,t=still?0:f.time,col=glow[z]||0xd1eafe;
-    const count=still?0:Math.ceil(53*o.particles);
+    const count=still?0:Math.ceil(29*o.particles);
     for(let i=0;i<mist.length;i++){
       const s=mist[i]!;s.visible=!still;
-      if(s.visible)position(s,w*((i*.327+t*.025)%1),h*(.46+.092*i),w*.75,.2,0,.105);
+      if(s.visible)position(s,w*((i*.327+t*.025)%1),h*(.46+.092*i),w*.54,.10,0,.08);
     }
     for(let i=0;i<air.length;i++){
       const s=air[i]!;s.visible=i<count;
@@ -140,56 +172,76 @@ export const createBattle:Factory=async (art,onLoss)=>{
       position(s,x,z===2?h*.8-y:y,leaves?6+i%4:streak?15+i%9:4+i%8,
         .44+.25*sin(t+i),leaves?t+i:streak?(z===9?1.9:1.28):0);
     }
-    const p=cast&&!f.reduced?clamp((now-cast.at)/cast.duration):1;
-    const kick=!still&&p<.64?sin(p/.64*PI):0;
-    const hit=p>.2&&p<.8?sin((p-.2)/.6*PI):0;
-    const recoilPhase=!still&&p>.49?sin((p-.49)/.51*PI):0;
-    const fading=cast?.defeated?recoilPhase:0;
     const a=actor,b=foe,r=a.r;
-    const dx=cast?.fast?9:16;
-    const u=a.x+kick*dx,v=a.y+1.7*sin(t*2.1)-kick*3;
-    const frameSize=Math.min(280,Math.max(112,Math.round(r*2.65*dpr)));
-    const identity=[female,frameSize].join('/');
+    const {cue,p,frame,dx,dy,dash,gather,fall,block,knock,flash,ex,ey}=art.action(f,a,b,cast);
+    const u=a.x+dx,v=a.y+dy;
+    const side=Math.min(400,Math.max(158,Math.round(r*2.64*dpr)));
+    const identity=[female,side,art.revision('immortals')].join('/');
     if(identity!==poseKey){clearPoses();poseKey=identity}
-    const index=kick>.06?8+Math.round(kick*6):Math.floor(t*4)%8;
-    let texture=poses.get(index);
-    if(!texture){
-      texture=bitmap(frameSize,frameSize,g=>{
-        const pose=index>=8?(index-8)/6:0;
-        art.adept(g,frameSize*.51,frameSize*.51,frameSize*.79,index<8?index*PI/8:pose*.7,female,false,pose);
-      });
-      poses.set(index,texture);
+    function cel(index:number){
+      let value=poses.get(index);
+      if(!value){
+        value=bitmap(side,side,g=>art.paintHero(g,side,female,index));
+        poses.set(index,value);
+      }
+      return value;
     }
-    hero.texture=texture;
-    halo.tint=col;position(halo,u,v,3.6*r,.35+.12*sin(t*2));
-    position(ring,u,v+r*.85,r*(2.12+.08*sin(t*3)),.9);
-    position(hero,u,v,r*2.66,cast?.loss?1-.65*recoilPhase:1,cast?.incoming?-.075*recoilPhase:0);
+    const school=Math.min(4,Math.max(0,cue?.school??0));
+    const color=cue?.critical?0xffcc65:ink[school]||0x93eeff;
+    const charge=arena.classList.contains('danger');
+    const boss=arena.classList.contains('boss')||arena.classList.contains('previewArena');
+    const size=b.r*(boss?2.32:2.04);
+    const center=ey+b.r*1.1-size*.48-(cue?.defeated?fall*b.r*.52:0);
+    position(ground,u,a.y+r*1.12,r*2.48,1,0,.17);
+    position(base,ex,b.y+b.r*1.10,b.r*2.42,1,0,.17);
+    ring.tint=female?0xffd2e6:0xb8fff2;
+    position(ring,u,a.y+r*1.08,r*(2.3+.08*sin(t*2)),.86,0,.4);
+    warning.visible=charge;
+    if(charge){
+      warning.tint=0xff8056;
+      position(warning,ex,b.y+b.r*1.04,b.r*(2.45+.24*sin(t*7)),.93,0,.52);
+    }
+    halo.tint=color;
+    position(halo,u,v,r*3.25,.1+.22*gather);
+    for(let i=0;i<echoes.length;i++){
+      const ghost=echoes[i]!;
+      ghost.visible=!still&&o.quality>0&&dash>.05&&(!i||(!cue?.fast&&o.quality===2));
+      if(!ghost.visible)continue;
+      ghost.texture=cel(2);ghost.tint=color;
+      position(ghost,a.x+dx*(.51-.34*i),v+2*i,r*2.64,(.3-.16*i)*dash);
+    }
+    hero.texture=cel(frame);hero.tint=block>.63&&!cue?.guard?0xffc4ad:0xffffff;
+    position(hero,u,v,r*2.64,cue?.loss?1-.8*fall:1);
     drawEnemy(f);
     if(enemy.visible){
-      const charge=arena.classList.contains('danger');
-      const size=b.r*(2+.046*sin(t*2.2));
-      position(enemy,b.x+(still?0:hit*6),b.y-fading*9,size,1-fading*.75);
-      enemy.tint=charge?0xffd0a4:0xffffff;
+      position(enemy,ex,center,size,cue?.defeated?1-fall:1);
+      enemy.tint=knock>.52?0xffddbc:charge?0xffd2ae:0xffffff;
     }
-    const color=cast?.critical||cast?.drop?0xffca61:ink[cast?.school??0]||0x93eeff;
-    const flight=clamp(p*3.2),travel=Math.sin(flight*PI);
-    trail.visible=spell.visible=!!cast&&p<.313&&!f.reduced;
+    edge.visible=!cue&&!still;
+    if(edge.visible)position(edge,u+r*.99,v-r*.53,r*(.22+.12*sin(t*4)),.76,t*.68);
+    const flight=clamp((p-.12)/.15),travel=sin(flight*PI);
+    spell.visible=trail.visible=!!cue&&p>.12&&p<.29;
     if(trail.visible){
-      const fx=u+(b.x-u)*flight,fy=v+(b.y-v)*flight-18*travel;
-      spell.tint=trail.tint=color;position(spell,fx,fy,r*.96,travel*.97);
-      position(trail,fx-r*.65,fy,r*1.85,travel,-.31*cos(flight*PI));
+      const x=a.x+r*.46+(b.x-a.x-r*.46)*flight;
+      const y=a.y+(b.y-a.y)*flight-r*(cue?.skill ? .38 : .12)*travel;
+      spell.texture=marks[cue?.skill?school:0]!;
+      spell.tint=trail.tint=color;
+      position(trail,x-r*.68,y,r*1.9,travel,-.21*cos(flight*PI));
+      position(spell,x,y,r*(cue?.skill?1.38:.82),.97*travel,school===0?-.34:flight*1.5);
     }
-    light.tint=color;position(light,b.x,b.y,b.r*3,hit*(cast?.critical ? .92 : .52));
-    recoil.tint=cast?.guard?0x8df3ff:0xff9f77;
-    position(recoil,a.x,a.y,r*2.7,cast?.incoming ? .47*recoilPhase : 0);
-    const rad=clamp((p-.18)/.82);
-    const burst=cast&&rad>0&&rad<1?Math.ceil((cast.skill||cast.critical?34:15)*o.particles*(cast.fast ? .6 : 1)):0;
+    light.tint=color;position(light,ex,center,b.r*2.96,flash*(cue?.critical ? .79 : .5));
+    glint.tint=color;position(glint,ex,center,b.r*(cue?.critical?2.9:1.9),flash,-.55,.48);
+    recoil.tint=cue?.guard?0x8df3ff:0xff9f77;
+    position(recoil,u,v,r*2.4,.36*block);
+    const rad=clamp((p-.255)/.6);
+    const burst=cue&&rad>0&&rad<1?Math.ceil((cue.skill||cue.critical?32:11)*o.particles*(cue.fast ? .55 : 1)):0;
     for(let i=0;i<sparks.length;i++){
       const s=sparks[i]!;s.visible=i<burst;
       if(!s.visible)continue;
-      const angle=i*2.39996+.42*rad,len=b.r*(.38+rad*(.81+(i%6)*.22));
-      s.tint=i%3?color:0xfff0b9;
-      position(s,b.x+cos(angle)*len,b.y+sin(angle)*len+8*rad*rad,b.r*(.44+.11*(i%4)),(1-rad)**1.4,angle);
+      const angle=i*2.39996+.2*rad,len=b.r*(.1+(1-(1-rad)**3)*(.8+(i%6)*.21));
+      s.texture=school===1?petal:i%5===0?star:sliver;s.tint=i%3?color:0xfff0b9;
+      const width=s.texture===sliver ? .5+.1*(i%4) : .19;
+      position(s,b.x+cos(angle)*len,b.y+sin(angle)*len+20*rad*rad,b.r*width,(1-rad)**1.3,angle);
     }
     if(p>=1)cast=undefined;
     renderer.render(stage);

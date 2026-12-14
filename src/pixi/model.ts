@@ -17,7 +17,16 @@ export interface GPU {
   release:()=>void;
   destroy:()=>void;
 }
+export interface Point {x:number;y:number;r:number}
 export interface Graphics {
+  revision:(name:string)=>number;
+  anchor:(host:HTMLElement,selector:string,w:number,h:number,side:number)=>Point;
+  paintHero:(g:CanvasRenderingContext2D,size:number,female:boolean,index:number)=>void;
+  paintMonster:(g:CanvasRenderingContext2D,size:number,mob:number)=>boolean;
+  action:(f:Frame,a:Point,b:Point,cue?:Cast)=>{
+    cue?:Cast;p:number;frame:number;dx:number;dy:number;dash:number;gather:number;
+    fall:number;block:number;knock:number;flash:number;ex:number;ey:number
+  };
   landscape:(c:CanvasRenderingContext2D,w:number,h:number,z:number)=>void;
   adept:(c:CanvasRenderingContext2D,x:number,y:number,size:number,t:number,female:boolean,glow:boolean,pose:number)=>void;
   seal:(c:CanvasRenderingContext2D,x:number,y:number,size:number,t:number,color:string,flat:number)=>void;

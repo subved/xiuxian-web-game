@@ -17,16 +17,20 @@ export async function gpuPainter(initial:Item[]):Promise<Painter>{
   };
   try{
     await renderer.init({canvas,width:W,height:H,resolution:1,preferWebGLVersion:2,antialias:false,backgroundAlpha:1});
-    const sprites=initial.map(o=>{
+    function picture(o:Item){
       let texture=textures.get(o.image);
       if(!texture){texture=Texture.from(o.image,true);textures.set(o.image,texture)}
-      const sprite=new Sprite(texture);
+      return texture;
+    }
+    const sprites=initial.map(o=>{
+      const sprite=new Sprite(picture(o));
       sprite.anchor.set(.5);stage.addChild(sprite);return sprite;
     });
     return {canvas,draw(items){
       if(lost||renderer.gl.isContextLost())throw new Error('WebGL 连接中断');
       for(let i=0;i<items.length;i++){
         const o=items[i]!,sprite=sprites[i]!;
+        sprite.texture=picture(o);
         sprite.position.set(o.x,o.y);sprite.rotation=o.angle;sprite.scale.set(o.scale);sprite.alpha=o.alpha;
       }
       renderer.render(stage);

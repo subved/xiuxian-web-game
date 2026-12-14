@@ -8,7 +8,9 @@ export interface Item {
 type Paint=CanvasRenderingContext2D;
 interface Art {
   landscape(g:Paint,w:number,h:number,z:number):void;
-  adept(g:Paint,x:number,y:number,size:number,t:number,female:boolean):void;
+  install(name:string,image:HTMLImageElement):void;
+  paintHero(g:Paint,size:number,female:boolean,pose:number):void;
+  paintMonster(g:Paint,size:number,id:number):boolean;
   seal(g:Paint,x:number,y:number,size:number,t:number,color:string,flat:number):void;
 }
 function paint(w:number,h:number,draw:(g:Paint)=>void){
@@ -17,29 +19,26 @@ function paint(w:number,h:number,draw:(g:Paint)=>void){
   return c;
 }
 export async function createScene(){
-  const sheet=new Image();
+  const names=['immortals','legends2','realmscapes'];
+  const sheets=names.map(name=>new Promise<HTMLImageElement>((resolve,reject)=>{
+    const img=new Image();
+    img.onload=()=>resolve(img);img.onerror=reject;img.src='../art/'+name+'.webp';
+  }));
   const script=document.createElement('script');
-  const atlas=new Promise<void>((resolve,reject)=>{
-    sheet.onload=()=>resolve();sheet.onerror=reject;sheet.src='../art/wilds.webp';
-  });
   const library=new Promise<void>((resolve,reject)=>{
-    script.onload=()=>resolve();script.onerror=reject;script.src='../landscape.js?v=v13.8';
+    script.onload=()=>resolve();script.onerror=reject;script.src='../landscape.js?v=v14.0';
     document.head.append(script);
   });
-  await Promise.all([atlas,library]);
+  const [images]=await Promise.all([Promise.all(sheets),library]);
   const art=(window as unknown as {YunScenery:Art}).YunScenery;
-  return prepare(art,sheet);
+  images.forEach((image,i)=>art.install(names[i]!,image));
+  return prepare(art);
 }
-export function prepare(art:Art,sheet:HTMLImageElement){
+export function prepare(art:Art){
   const landscape=paint(W,H,g=>art.landscape(g,W,H,0));
-  const hero=paint(232,224,g=>art.adept(g,117,114,179,1,false));
-  const enemy=paint(176,176,g=>{
-    const w=sheet.width/4,h=sheet.height/4;
-    g.beginPath();g.arc(88,88,84,0,Math.PI*2);g.clip();
-    g.drawImage(sheet,3*w,0,w,h,4,4,168,168);
-    g.lineWidth=6;g.strokeStyle='#ffe6a4';g.stroke();
-  });
-  const seal=paint(260,126,g=>art.seal(g,130,63,100,1,'#ffdf92',.39));
+  const forms=[0,1,2].map(i=>paint(264,264,g=>art.paintHero(g,264,false,i)));
+  const enemy=paint(223,223,g=>art.paintMonster(g,223,35));
+  const seal=paint(260,126,g=>art.seal(g,130,63,100,1,'#ffdf92',.17));
   const flash=paint(164,164,g=>{
     const grad=g.createRadialGradient(82,82,0,82,82,82);
     grad.addColorStop(0,'#fffce5');grad.addColorStop(.25,'#ffdd76bb');grad.addColorStop(1,'#ffb03000');
@@ -63,16 +62,17 @@ export function prepare(art:Art,sheet:HTMLImageElement){
       items.push(item);return item;
     }
     add(landscape,W/2,H/2);
-    const ring=add(seal,164,283),player=add(hero,165,182),target=add(enemy,554,185);
+    const ring=add(seal,164,262),player=add(forms[0]!,165,150),target=add(enemy,554,155);
     const blade=add(streak,220,174),hit=add(flash,510,180);
     const dust=Array.from({length:count},(_,i)=>add(i%3?gold:mint,0,0));
     function frame(t:number){
       const phase=t%350/350,rise=Math.sin(phase*Math.PI);
       const cast=Math.min(1,phase*1.7),impact=Math.max(0,(phase-.48)/.52);
-      player.x=166+24*rise;player.y=182-4*Math.sin(t*.004);ring.x=player.x;
+      player.image=forms[phase<.18?1:phase<.57?2:0]!;
+      player.x=166+78*rise;player.y=150-4*Math.sin(t*.004);ring.x=player.x;
       ring.alpha=.76+.21*rise;ring.scale=1+rise*.07;
-      target.x=554+Math.sin(impact*Math.PI)*13;target.y=185+4*Math.cos(t*.004);
-      target.scale=1-.08*Math.sin(impact*Math.PI);
+      target.x=554+Math.sin(impact*Math.PI)*13;target.y=155+4*Math.cos(t*.004);
+
       blade.x=200+307*cast;blade.y=172-45*Math.sin(cast*Math.PI);
       blade.alpha=Math.sin(cast*Math.PI);blade.angle=-.37+.74*cast;
       hit.alpha=Math.sin(impact*Math.PI);hit.scale=.75+impact*.8;
