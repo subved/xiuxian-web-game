@@ -773,6 +773,7 @@
     let stone=payout(s,'stones',baseStones);
     const xp=s.lv===MAX?0:payout(s,'xp',Math.round((boss?7:strong?3:1)*1.6**z));
     s.kills++;R.kills++;R.xp+=xp;gain(s,xp);
+    let quality=-1;
     const picked=[];
     // This roll happens once per non-trial kill, even when no normal gear drops.
     const sacred=rollRelic(s,z,boss,rng,tier);
@@ -785,6 +786,7 @@
     if(s.kills===1||first||rng()<rate) {
       const it=item(s,z,boss,rng);
       if(boss&&tier)it.mark=tier;
+      quality=it.q;
       const value=keep(s,it);
       if(value){stone+=value;R.recycled++}
       s.gearCount++;R.gear++;
@@ -807,6 +809,7 @@
     if(xp)picked.unshift('修为 +'+xp);
     if(stone)picked.unshift('灵石 +'+stone);
     if(picked.length)line(b,picked.join(' · '));
+    return sacred?5:quality;
   }
   const bossFactor=(s,b)=>isBoss(b)&&divine(s.equip[0])?1.35:1;
   // All damage sources share one shield and phase transition, including sword and thorns.
@@ -886,7 +889,8 @@
     const blocked=wound(b,m,damage);
     const event={damage:damage-blocked,blocked,critical,heal,skill:skill?.name||'普攻',school:skill?.school,boss:isBoss(b),incoming:0,combo:support.notes.join('·')};
     if(support.notes.length)line(b,event.combo+(support.damage?' · 协战 +'+support.damage:''));
-    if(!b.enemy){kill(s,b,m,rng);return event}
+    event.burning=!!(b.ember||art.burn);event.shatter=!!blocked&&!b.ward;
+    if(!b.enemy){event.gear=kill(s,b,m,rng);return event}
     const next=special(b,b.turn);
     const stun=(skill?.stun||support.stun)&&!(dungeonBoss(b)&&next);
     const move=!stun&&next;
@@ -908,7 +912,7 @@
     if(b.mutation===2)b.enemy=Math.min(m.hp,b.enemy+Math.round(Math.min(b.hp,hit)*.25));
     b.hp=Math.max(0,b.hp-hit);event.incoming=hit;
     if(!stun&&hit>0)X.record(s.paths,2);
-    event.counter=name;
+    event.counter=name;event.stun=!!stun;event.guard=!!(hit&&support.guard<1);
     const clash=stun?'定身':name||'受击';
     line(b,event.skill+(critical?'暴击':'')+' −'+event.damage+(blocked?' 盾吸收 '+blocked:'')+(heal?' 回复 '+heal:'')+
       '  '+clash+(extra&&!stun?'·协击':'')+(reflect?'·反弹':'')+(hit?' −'+hit:''));
@@ -918,7 +922,7 @@
     if(b.hp<=0)endRound(s,'loss');
     else if(hit){
       const back=support.thorns+Math.round(hit*support.reflect);
-      if(back){const absorbed=wound(b,m,back);line(b,'反震 −'+(back-absorbed));if(!b.enemy)kill(s,b,m,rng)}
+      if(back){event.reflected=true;const absorbed=wound(b,m,back);line(b,'反震 −'+(back-absorbed));if(!b.enemy)event.gear=kill(s,b,m,rng)}
     }
     if(b.vow&&s.run&&b.turn>=Road.chapters[b.vow-1].turns)finish(s,'loss');
     return event;
@@ -929,13 +933,13 @@
     if(b.tower){X.conquer(s,b,rng);finish(s,'win');return}
     // A trial has no loot or auto-repeat, and never counts as a dungeon clear.
     if(b.trial){s.trialWon=b.trial;b.wins=1;finish(s,'win');return}
-    line(b,'击败'+beasts[m.id]+'！');loot(s,b,rng);
-    if(isBoss(b)){s.clears[b.z]++;b.wins++;return endRound(s,'win')}
+    line(b,'击败'+beasts[m.id]+'！');const gear=loot(s,b,rng);
+    if(isBoss(b)){s.clears[b.z]++;b.wins++;endRound(s,'win');return gear}
     if(elite(b.z,b.w)){
       const max=stats(s).hp,heal=Math.min(max-b.hp,Math.round(max*.15));
       if(heal>0){b.hp+=heal;line(b,'击破精英，气血回复 '+heal)}
     }
-    b.between=1;
+    b.between=1;return gear;
   }
   function assist(s,rng=Math.random) {
     const b=s.run;if(!b||b.between||b.cooldown)return null;
@@ -943,8 +947,8 @@
     const m=foe(b),attack=Math.round(stats(s).atk*sword.percent/100*bossFactor(s,b));
     const blocked=wound(b,m,attack),damage=attack-blocked;
     line(b,'御剑追击 −'+damage+(blocked?' 盾吸收 '+blocked:''));
-    if(!b.enemy)kill(s,b,m,rng);
-    return {damage,blocked,skill:'御剑追击',school:0,boss:isBoss(b),critical:false,heal:0,incoming:0};
+    const gear=!b.enemy?kill(s,b,m,rng):undefined;
+    return {damage,blocked,gear,skill:'御剑追击',school:0,boss:isBoss(b),critical:false,heal:0,incoming:0};
   }
   // The caller knows whether the page was visible during the interval.
   // A short tab switch is still offline, a long foreground interval is still live.

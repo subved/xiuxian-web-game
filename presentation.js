@@ -1,0 +1,236 @@
+/* Presentation dispatch. Device preferences have their own key and cannot
+ * invalidate a character save. Previews never start or step an encounter. */
+(function(root){
+'use strict';
+const prefs='yunxiu.senses.v12';
+const defaults={music:47,ambient:30,battle:56,ui:58,weather:'auto',quality:1,fps:30,shake:true,eco:false,sleep:true,skip:true};
+const choices={weather:['auto','clear','mist','rain','snow'],quality:[0,1,2],fps:[30,60]};
+function settings(raw){
+  const result={...defaults};
+  for(const [k,v] of Object.entries(defaults)){
+    const x=raw?.[k];
+    if(choices[k]){if(choices[k].includes(x))result[k]=x}
+    else if(typeof v==='boolean'){if(typeof x==='boolean')result[k]=x}
+    else if(Number.isInteger(x)&&x>=0&&x<=100)result[k]=x;
+  }
+  return result;
+}
+function create({get,btn,icon,beast,pet,popup,notify,toggle,close,G}){
+  const $=id=>document.getElementById(id),audio=root.YunSound.create();
+  const motion=matchMedia('(prefers-reduced-motion: reduce)');
+  let o=settings();try{o=settings(JSON.parse(localStorage.getItem(prefs)))}catch{}
+  const read=()=>{
+    const state=get();
+    return {...state,settings:o,reduced:state.state.reduced||motion.matches};
+  };
+  const rites=root.YunRites.create({read,sound:audio,icon,pet});
+  let scene,preview='',selectedSkill=1,selectedZone=0,lastBoss=null,lastPet='',lastArt='',lastMix='',timer,first=0;
+  const speedOptions=()=>({quality:o.eco?0:o.quality,fps:o.eco?15:o.quality?o.fps:20,shake:o.shake&&!o.eco});
+  const panel=(title,content,id)=>popup(title,content,id);
+  const face='<canvas class="adept" aria-hidden="true"></canvas>';
+  function mix(){
+    const {state:s,view,modal,reduced,paused}=read();
+    const b=s.run,boss=!!b&&G.isBoss(b);
+    if(modal!=='sound')preview='';
+    const weather=root.YunScenery.weatherAt(o.weather,Date.now());
+    const key=[reduced,o.eco,o.quality,o.fps,weather,view].join();
+    if(key!==lastMix){
+      lastMix=key;const d=document.body.dataset;
+      d.motion=reduced?'off':o.eco?'eco':['low','medium','high'][o.quality];
+      d.weather=weather;d.view=view;d.fps=o.fps;
+    }
+    const title=modal==='showcase';
+    const model=title?{...s,run:{z:selectedZone}}:s;
+    audio.sync({state:model,view:title?'zones':view,boss:!title&&boss,weather,settings:o,paused,preview,cinema:rites.active()});
+    const id=audio.info();
+    if(modal==='roles'&&$('introSound'))$('introSound').textContent=!s.quiet&&id.state==='running'?'关闭声音':'聆听入山曲';
+    if(modal==='sound'){
+      const status=$('soundStatus'),curr=root.YunSound.scenes[id.playing];
+      const msg=id.miss?'当前设备未启用声音':s.quiet?'已静音':!o.music?'背景音乐已关闭':curr?curr[0]+' · '+curr[1]+(id.reduceMix?' · 轻听':''):'点击曲目试听';
+      if(status&&status.textContent!==msg)status.textContent=msg;
+    }
+    if(view==='home'){
+      const a=s.paths.artifact,p=s.paths.companion;
+      const k=p+':'+(s.paths.pets[p]?.evo||false);
+      if(lastPet!==k){
+        lastPet=k;$('spiritPet').hidden=p<0;$('spiritPet').innerHTML=p<0?'':pet(p);
+      }
+      if(lastArt!==a){lastArt=a;$('spiritArt').hidden=a<0;$('spiritArt').innerHTML=a<0?'':`<i class="treasure s${a}"></i>`}
+    }
+  }
+  // Called after the encounter DOM is installed, including a fresh boss
+  // on an auto-repeat route. A HUD draw can still refer to the old room.
+  function encounter(){
+    const {state:s,view,modal,reduced,paused}=read(),b=s.run;
+    if(!b||!G.isBoss(b)||view!=='zones'){lastBoss=null;return}
+    if(modal||!document.querySelector('#sheet .arena'))return;
+    if(lastBoss!==b&&!b.between&&b.turn===0&&!document.hidden&&!paused){
+      lastBoss=b;
+      if(!reduced){
+        const arena=document.querySelector('#sheet .arena');
+        const label=arena?.querySelector('.foeIntro');
+        if(label){
+          label.hidden=false;label.textContent='首领现身 · '+G.beasts[G.foe(b).id];
+          arena.classList.add('enterBoss');
+        }
+      }
+      audio.hit('roar','battle',.78,0,2);
+    }
+  }
+  function store(){try{localStorage.setItem(prefs,JSON.stringify(o))}catch{notify('此浏览器无法记住影音偏好')}mix()}
+  function start(){
+    scene=root.YunScenery.start(read);
+    const activate=e=>{
+      const {state,paused}=get();
+      if(!paused&&e.target?.id!=='introSound')audio.interact(state.quiet);
+    };
+    document.addEventListener('pointerdown',activate,{passive:true});
+    document.addEventListener('keydown',activate);
+    document.addEventListener('input',e=>{
+      const k=e.target.dataset.volume;
+      if(!['music','ui','ambient','battle'].includes(k))return;
+      o[k]=Number(e.target.value);$('val-'+k).textContent=o[k]+'%';store();
+      if(k==='ui'||k==='battle')audio.hit(k==='ui'?'tap':'strike',k,.67,0,.2);
+    });
+    document.addEventListener('visibilitychange',()=>{if(document.hidden)audio.pause();else mix()});
+    root.addEventListener('pagehide',audio.pause);
+    mix();
+  }
+  function soundPanel(){
+    const s=get().state;
+    panel('松风听音',`<div class="avBanner"><b id="soundStatus">随境而奏</b>${toggle('audio',s.quiet?'静音':'有声',!s.quiet)}</div>
+      <div class="mixer">${[['music','背景音乐'],['ambient','环境声'],['battle','战斗音效'],['ui','操作音效']].map(([k,v])=>`<label>${v}<input aria-label="${v}" type="range" min="0" max="100" value="${o[k]}" data-volume="${k}"><output id="val-${k}">${o[k]}%</output></label>`).join('')}</div>
+      <div class="rule"><span>10 分钟无操作后降低音量</span>${toggle('fx-sleep',o.sleep?'开':'关',o.sleep)}</div>
+      <div class="avLabel"><strong>曲目试听</strong>${btn('fx-source','随场景切换','link')}</div>
+      <div class="tracks">${Object.values(root.YunSound.scenes).map(([name,song],i)=>btn('fx-track',`<b>${name}</b><small>${song}</small>`,Object.keys(root.YunSound.scenes)[i]===preview?'selected':'',i)).join('')}</div>
+      <p class="jNote">据 J. A. Van Aalst《Chinese Music》（1884 年版，第 19、27 至 30、44 页）选段改编。琴、筝、箫及打击声在本机合成。离开此页将恢复场景音乐。</p>
+      <div class="actions">${btn('settings','返回设置','btn primary')}</div>`,'sound');
+    mix();
+  }
+  function options(){
+    const s=get().state;
+    const selector=(k,labels)=>`<div class="avSelect">${labels.map((v,i)=>btn('fx-'+k,v,o[k]===choices[k][i]?'selected':'',i)).join('')}</div>`;
+    const switcher=(k,text)=>`<div class="rule"><span>${text}</span>${toggle('fx-'+k,o[k]?'开':'关',o[k])}</div>`;
+    panel('画境设置',`<div class="rule"><span>动态效果</span>${toggle('reduce',s.reduced?'关':'开',!s.reduced)}</div>
+      <div class="avLabel"><strong>特效品质</strong>${selector('quality',['低','中','高'])}</div>
+      <div class="avLabel"><strong>动画帧率上限</strong>${selector('fps',['30 帧','60 帧'])}</div>
+      <div class="avLabel"><strong>洞府天气</strong></div>${selector('weather',['随时辰','晴','雾','雨','雪'])}
+      ${switcher('shake','暴击震屏 · 仅 1 倍速') }${switcher('skip','自动简化重复演出')}${switcher('eco','省电挂机')}
+      <p class="jNote">${motion.matches?'当前设备偏好减少动态效果，已采用静态显示。':''}省电模式限制画面帧率并减少粒子。昼夜随本地时间变化，自动天气每 15 分钟切换。所有设置仅影响画面和声音。</p>
+      <div class="actions">${btn('settings','返回设置')}${btn('home','查看洞府','btn primary')}</div>`,'graphics');
+  }
+  function gallery(){
+    const s=get().state;
+    panel('九境观想',`<div class="avBanner"><b>破境回顾</b><span>${G.rank(s.lv)}</span></div>
+      <div class="tracks ritesList">${root.YunRites.names.map((name,i)=>btn('fx-rite',`<b>${name.split(' · ')[0]}</b><small>${name.split(' · ')[1]} · ${s.lv>=Math.min(80,(i+1)*9)?'回顾':'预演'}</small>`,'',i)).join('')}</div>
+      <p class="jNote">预演只展示画面与声音，不消耗材料，也不会改变修行进度。</p>
+      <div class="actions">${btn('settings','返回设置')}${btn('fx-show','演武观景','btn primary')}</div>`,'gallery');
+  }
+
+  function arena(z){return `<canvas class="skyline" data-zone="${z}" aria-hidden="true"></canvas><span class="foeIntro" hidden></span>`}
+  function showcase(){
+    const z=G.zones[selectedZone],sp=G.spells[selectedSkill];
+    const choices=(items,k,j)=>items.map(x=>btn('fx-'+k,x.name,x.id===j?'selected':'',x.id)).join('');
+    const map=G.zones.map((z,i)=>({id:i,name:z.name}));
+    const groups=G.schools.map((v,i)=>({id:i,name:v.name}));
+    panel('演武观景',`<div class="arena previewArena" style="--color:${z.color}">${arena(z.i)}
+      <div class="unit"><div class="rim">${face}</div><strong>${sp.name}</strong></div>
+      <div class="unit enemy"><div class="rim">${beast(z.boss)}</div><strong>${G.beasts[z.boss]}</strong></div></div>
+      <div class="avLabel"><strong>${G.schools[sp.school].name} · ${sp.name}</strong>${btn('fx-replay','再演一次','btn primary smallbtn')}</div>
+      <div class="avSelect schoolPick">${choices(groups,'school',sp.school)}</div>
+      <div class="spellPick">${choices(G.schoolArts[sp.school],'spell',sp.id)}</div>
+      <div class="avLabel"><strong>十大秘境</strong><small>${z.name}</small></div>
+      <div class="avMaps">${choices(map,'zone',selectedZone)}</div>
+      <p class="jNote">${read().reduced?'动态效果已关闭。':'演武为 1 倍速预览。'}不会参与真实战斗或产生收益。</p>
+      <div class="actions">${btn('fx-gallery','九境观想')}${btn('close','完成','btn primary')}</div>`,'showcase');
+    clearTimeout(timer);timer=setTimeout(playSkill,190);
+  }
+  function playSkill(){
+    const sp=G.spells[selectedSkill],host=document.querySelector('#popup .previewArena');
+    if(get().modal!=='showcase'||!host)return;
+    const ev={skill:sp.name,school:sp.school,guard:sp.guard,stun:sp.stun,burning:sp.burn,reflected:sp.reflect,heal:sp.heal>0?20:0,damage:120,previewing:true};
+    if(!read().reduced)root.YunFX.play(host,{event:ev,...speedOptions()});
+    audio.combat(ev,1,{guard:sp.guard,stun:sp.stun});
+  }
+  function action(k,id){
+    const s=get().state;
+    if(k==='listen'){
+      s.quiet=$('introSound').textContent==='关闭声音';
+      audio.interact(s.quiet);mix();
+      $('introSound').textContent=s.quiet?'聆听入山曲':'关闭声音';
+      return;
+    }
+    if(k==='sound')return soundPanel();
+    if(k==='graphic')return options();
+    if(k==='gallery')return gallery();
+    if(k==='rite')return rites.rite(id,'',true);
+    if(k==='track'||k==='source'){
+      preview=k==='source'?'':Object.keys(root.YunSound.scenes)[id];
+      if(k==='track'&&(s.quiet||!o.music)){preview='';return notify(s.quiet?'请先解除静音再试听':'请先调高背景音乐音量')}
+      return soundPanel();
+    }
+    if(k==='replay'){clearTimeout(timer);return playSkill()}
+    if(k==='spell'||k==='school'||k==='zone'||k==='show'){
+      if(k==='spell')selectedSkill=id;
+      if(k==='zone')selectedZone=id;
+      if(k==='school')selectedSkill=G.schoolArts[id][0].id;
+      return showcase();
+    }
+    if(choices[k])o[k]=choices[k][id];
+    else if(typeof o[k]==='boolean')o[k]=!o[k];
+    store();
+    if(k==='sleep')soundPanel();else options();
+  }
+  function combat(host,ev,drop){
+    const {state:s,reduced}=read(),b=s.run;
+    const loss=s.result?.status==='loss'||G.pendingResult(b)==='loss';
+    const defeated=!loss&&(!!b?.between&&!b?.enemy||!b&&s.result?.status==='win');
+    const speed=G.battleSpeed(s),gear=drop?5:ev.gear??-1;
+    const info={defeated,loss,gear,charge:host?.classList.contains('danger'),guard:ev.guard,stun:ev.stun,reflected:ev.reflected};
+    if(!reduced)root.YunFX.play(host,{event:ev,equipped:s.equip.map(G.divine),speed,drop,...speedOptions(),...info});
+    audio.combat(ev,speed,info);
+    if(gear===4)rites.notice('goldDrop','仙品降世',icon(9));
+    if(ev.boss&&defeated&&(!o.skip||Date.now()-first>90000)){
+      first=Date.now();if(gear<4)rites.notice('victory','首领已败',icon(5));
+    }
+  }
+  function before(){
+    const s=get().state,p=G.stats(s);
+    return {lv:s.lv,power:p.power,atk:p.atk,hp:p.hp,def:p.def};
+  }
+  function advance(pre,summary=false){
+    const s=get().state;
+    if(s.lv<=pre.lv)return;
+    const to=G.realm(s.lv);
+    if(s.lv===G.MAX||to>G.realm(pre.lv)){
+      const p=G.stats(s),base=pre.hp===undefined?G.stats({...s,lv:pre.lv}):pre;
+      rites.rite(s.lv===G.MAX?8:to-1,'气血 +'+(p.hp-base.hp)+'　攻击 +'+(p.atk-base.atk)+'　防御 +'+(p.def-base.def));
+    }else if(!summary){
+      audio.hit('level','ui',.58);
+      if(!pre.power)rites.power(G.stats(s).power-G.stats({...s,lv:pre.lv}).power);
+      rites.pulse($('cultivation'));
+      rites.notice('rankRise','踏入'+G.rank(s.lv),icon(4),s.lv-pre.lv>1?'连升 '+(s.lv-pre.lv)+' 重':'周天圆满');
+    }
+  }
+  function click(k,pre){
+    const {state:s}=get();
+    audio.interact(s.quiet);mix();
+    if(k==='acceptImport'||k==='importOK'||k==='restore'||k==='confirmRole')return;
+    if(!k.startsWith('x-')){
+      const tone={close:'close',audio:'tap',tap:'recover',use:'dew',join:'seal',skill:'ink',equip:'ward',unequip:'page',best:'ward',confirmRecycle:'gold',claimSeal:'gem',start:'wind',leave:'page',trial:'bolt',vow:'bolt'};
+      audio.hit(tone[k]||(/home|bag|journey|spells|zones|sect|pills|tab|chapter/.test(k)?'page':'tap'),'ui',.36);
+    }
+    if(pre)rites.power(G.stats(s).power-pre.power);
+  }
+  function reward(k,i=0){
+    if(k==='tap'){scene?.inhale();audio.hit('wind','ui',.5)}
+    if(k==='claim'){audio.hit('gold');rites.notice('coins','领取灵石',icon(1),'+'+i)}
+    if(k==='craft'){audio.hit('bubbles');audio.hit('gem','ui',.5,.39);rites.notice('kiln','开炉成丹',icon(2),G.pills[i].name)}
+    if(k==='learn'){audio.hit('ink');rites.notice('study','功法精进',icon(5),G.spells[i].name)}
+    if(k==='forge'){audio.hit('forge');rites.notice('hammer','淬炼成功',icon(9),'强化 +'+get().state.forge[i],true);rites.pulse(document.querySelector('#popup .gearTitle'))}
+    if(k==='divine'){audio.hit('gem','battle',.85);rites.notice('divineDrop','神装降世',`<i class="sigil" style="background-position:${(i.slot+5)%3*50}% ${Math.floor((i.slot+5)/3)*50}%"></i>`,G.itemName(i)+' · 已入神藏',true)}
+  }
+  return {start,encounter,action,options,soundPanel,mix,face,arena,click,combat,before,reward,advance,journey:rites.journey,offline:rites.offline,pause:audio.pause,speedOptions};
+}
+root.YunPresentation={create,settings};
+})(window);

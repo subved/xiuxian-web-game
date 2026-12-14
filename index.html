@@ -4,19 +4,24 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#1a3039">
-<title>云岫问仙 · 万象篇 V11.19</title>
+<title>云岫问仙 · 仙韵万象 V12.0</title>
 <meta name="description" content="国风修仙放置游戏。经营洞府、驯养灵宠、祭炼法宝，闯荡十大秘境与八十一层通天塔，从炼气一重修至渡劫九重。">
 <link rel="icon" href="lotus.svg?v=dusk" type="image/svg+xml">
 <link rel="preload" as="image" href="art/wanderer.webp?v=nine">
 <link rel="preload" as="image" href="art/fate.webp">
-<link rel="stylesheet" href="style.css?v=v11.19">
-<link rel="stylesheet" href="journey.css?v=v11.19">
-<script defer src="paths.js?v=v11.19"></script>
-<script defer src="road.js?v=v11.19"></script>
-<script defer src="world.js?v=v11.19"></script>
-<script defer src="combat-fx.js?v=v11.19"></script>
-<script defer src="journey.js?v=v11.19"></script>
-<script defer src="game.js?v=v11.19"></script>
+<link rel="stylesheet" href="style.css?v=v12.0">
+<link rel="stylesheet" href="journey.css?v=v12.0">
+<script defer src="paths.js?v=v12.0"></script>
+<script defer src="road.js?v=v12.0"></script>
+<script defer src="world.js?v=v12.0"></script>
+<script defer src="combat-fx.js?v=v12.0"></script>
+<script defer src="journey.js?v=v12.0"></script>
+<link rel="stylesheet" href="senses.css?v=v12.0">
+<script defer src="soundscape.js?v=v12.0"></script>
+<script defer src="landscape.js?v=v12.0"></script>
+<script defer src="rites.js?v=v12.0"></script>
+<script defer src="presentation.js?v=v12.0"></script>
+<script defer src="game.js?v=v12.0"></script>
 </head>
 <body>
 <svg class="defs" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
@@ -49,12 +54,14 @@
     <div class="wallet">
       <button class="currency" data-a="stones" aria-label="灵石及获取途径"><i class="sprite s1"></i><span>灵石</span><b id="stones"></b></button>
       <button class="currency" data-a="pills" aria-label="丹药与丹房"><i class="sprite s2"></i><span>丹药</span><b id="pills"></b></button>
-      <button id="audio" class="round" data-a="audio" aria-label="切换音效"></button>
+      <button id="audio" class="round" data-a="audio" aria-label="切换全部声音"></button>
       <button class="round" data-a="settings" aria-label="设置与存档"><svg class="ico"><use href="#i-cog"/></svg></button>
     </div>
   </header>
   <div class="home" id="home">
     <button class="task" data-a="task" id="task"></button>
+    <div id="spiritPet" class="homeRelic" aria-hidden="true" hidden></div>
+    <div id="spiritArt" class="homeRelic" aria-hidden="true" hidden></div>
     <div id="effects"></div>
     <button class="history" data-a="log"><strong><svg class="ico"><use href="#i-log"/></svg>修行纪事</strong><span id="lines"></span></button>
     <section class="meditate" aria-label="洞府修炼">
@@ -73,6 +80,7 @@
   <nav id="nav" aria-label="游戏功能"></nav>
   <div id="toast" role="status"></div>
   <dialog id="popup" aria-label="修行详情"></dialog>
+  <dialog id="rite" aria-label="九境突破"></dialog>
   <dialog id="settling" aria-label="结算秘境收益">
     <div class="popbody summary">
       <h4>正在结算秘境收益</h4>

@@ -1,0 +1,132 @@
+/* 仙韵万象 · 与原有宣纸面板共用字体、墨色与间距 */
+#spiritPet,#spiritArt{position:absolute;top:0;left:0;width:clamp(36px,5.6vw,69px);aspect-ratio:1;isolation:isolate;z-index:-1;filter:drop-shadow(0 5px 7px #10222d70)}
+.homeRelic:before{content:'';position:absolute;inset:-13%;background:radial-gradient(closest-side,#fffbdcde,#aaf9fa50,transparent)}
+.homeRelic :is(.treasure,.beast,.cub){width:100%;display:block;position:relative;mix-blend-mode:normal;border-radius:50%;mask-image:radial-gradient(circle closest-side,#000 60%,transparent)}
+body[data-view=home]:is([data-motion=high],[data-motion=medium]) #vista{animation:driftVista 24s infinite ease-in-out alternate;transform-origin:50% 52%}
+@keyframes driftVista{from{scale:1.006;translate:-.22% 0}to{scale:1.025;translate:.23% -.4%}}
+body[data-weather=mist] #vista{filter:saturate(.78) brightness(1.07)}
+body[data-weather=rain] #vista{filter:saturate(.7) brightness(.85)}
+body[data-weather=snow] #vista{filter:saturate(.57) brightness(1.1)}
+.skyline{position:absolute;inset:0;width:100%;height:100%;z-index:-1;pointer-events:none}
+.arena:has(.skyline):before,.arena:has(.skyline):after{display:none}
+.arena:has(.skyline){background:#122838;isolation:isolate}
+.arena .unit .rim:has(.adept){overflow:visible;box-shadow:none;border:none;border-radius:0;background:none}
+.adept{position:absolute;width:123%;height:123%;max-width:none;top:-13%;left:-11.5%;pointer-events:none;filter:drop-shadow(0 3px 3px #040e1e65)}
+.arena .unit strong,.arena .clash small{color:#fff6de;text-shadow:0 1px 4px #07191c,0 2px 9px #081a22}
+.arena .clash .sprite{filter:drop-shadow(0 2px 8px #143335)}
+.arena .unit.enemy .rim{border:1px solid #ffdb98b5;box-shadow:0 0 0 3px #0d1c2d69,0 0 0 4px #fff2b666,0 7px 16px #06132188}
+.arena .enemy .beast{animation:breatheEnemy 3.4s ease-in-out infinite alternate;transform-origin:50% 85%}
+.arena .battlePet{animation:hoverPet 3.1s ease-in-out infinite alternate}
+.arena .unit .rim>.beast{height:100%;width:100%}
+.arena .foeIntro{position:absolute;top:6px;left:50%;z-index:3;translate:-50%;pointer-events:none;white-space:nowrap;font:600 1.05rem var(--serif);color:#ffe6aa;letter-spacing:.13em;padding:5px 30px;background:linear-gradient(90deg,transparent,#260d18dc 15%,#260d18dc 85%,transparent);animation:bossBanner .92s both}
+.arena.enterBoss .enemy .rim{animation:bossArrive .56s ease-out}
+.arena.enterBoss .skyline{animation:zoomIn .72s ease-out}
+@keyframes bossArrive{from{opacity:.25;scale:1.52}55%{scale:.93}to{scale:1}}
+@keyframes zoomIn{from{scale:1.19;filter:saturate(.4)}to{scale:1}}
+@keyframes bossBanner{0%{opacity:0;scale:1.23}25%,77%{opacity:1;scale:1}100%{opacity:0}}
+@keyframes breatheEnemy{to{scale:1.055;translate:0 -2%}}
+@keyframes hoverPet{to{translate:0 -6px}}
+body[data-motion=eco] .arena *,body[data-motion=eco] :is(.gear,.gearTitle) .token:after,body[data-motion=off] *{animation:none!important}
+body[data-motion=eco] .foeIntro{display:none}
+body[data-motion=off] .homeRelic{display:none}
+:is(.gear,.gearTitle):is(.q4,.q5) .token{isolation:isolate;position:relative;overflow:hidden}
+:is(.gear,.gearTitle):is(.q4,.q5) .token:after{content:'';position:absolute;inset:0;pointer-events:none;border-radius:inherit;background:linear-gradient(118deg,transparent 37%,#ffefb973,transparent 59%) no-repeat;background-size:310% 100%;box-shadow:inset 0 0 1px 2px #ecc875c2;animation:glint 4s infinite}
+@keyframes glint{0%,60%{background-position:100% 50%}100%{background-position:0 50%}}
+.avHead{margin-bottom:10px;display:flex;align-items:center;flex-direction:row-reverse;justify-content:space-between;color:var(--pine)}
+.avHead strong,.avLabel strong{font:600 1.06rem var(--serif)}
+.avHead small{letter-spacing:.11em;color:#736041;font-size:.73rem}
+.avMenu,.tracks{display:grid;grid-template-columns:1fr 1fr;gap:7px}
+.avCell,.avBanner{box-shadow:inset 0 0 0 1px #e4c37e7d;border:2px solid #214844;background:linear-gradient(125deg,#214744,#356457);border-radius:8px;color:#fff5d7}
+.avCell{font:600 .97rem var(--serif);display:flex;gap:9px;padding:14px 5px}
+.avCell .ico{color:#e9c789}
+.avCell:nth-child(n+3){background:linear-gradient(125deg,#172f40,#295365);border-color:#1f3f4c}
+.avBanner{display:flex;align-items:center;justify-content:space-between;padding:10px 14px;font:600 1rem var(--serif)}
+.avBanner .toggle{color:#f3e9cf}.avBanner .switch{border-color:#e2cc9a}
+.avBanner span{font-size:.9rem}
+.avLabel{display:flex;align-items:center;justify-content:space-between;margin:13px 0 8px;gap:5px}
+.avSelect,.avMaps,.spellPick{display:flex;gap:5px}
+.avSelect button,.avMaps button,.spellPick button,.tracks button{font:500 .92rem/1.3 var(--serif);color:#244944;min-height:36px;flex:1 1 auto;padding:5px 9px;border-radius:6px;border:1px solid var(--line);background:#fffdf4a1}
+.avSelect .selected,.avMaps .selected,.spellPick .selected,.tracks .selected{background:#225450;color:#fff9d9;border-color:#225450;box-shadow:inset 0 0 0 1px #ffe8a66e}
+.tracks button{justify-content:space-between;padding:9px 10px;gap:5px;flex-wrap:wrap}
+.tracks button small{font:normal .78rem var(--sans);color:inherit;opacity:.87}
+.mixer label{display:grid;grid-template-columns:5em minmax(70px,1fr) 3em;align-items:center;gap:10px;font-size:.9rem;padding:7px 0}
+.mixer output{text-align:right;font-variant-numeric:tabular-nums}
+.mixer input{height:26px;width:100%;accent-color:#236055;cursor:pointer}
+[data-page=showcase],[data-page=gallery],[data-page=sound]{width:min(558px,95%)}
+[data-page=showcase] .popbody{padding:13px 15px 16px}
+.previewArena{min-height:172px;justify-content:space-around;padding-top:24px;gap:5px}
+.previewArena .unit .rim{width:clamp(86px,15dvh,145px)}
+.avMaps,.schoolPick,.spellPick{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:4px}
+.avMaps button,.schoolPick button,.spellPick button{font-size:.86rem;padding:6px 1px}
+.spellPick{margin:6px 0}
+.spellPick button{background:#ede6d5}
+@media(max-width:425px){
+ .schoolPick button,.spellPick button,.avMaps button{font-size:.78rem;letter-spacing:-.02em;padding:5px 0}
+ .avMaps,.schoolPick,.spellPick{gap:3px}
+ .avSelect:not(.schoolPick) button{font-size:.86rem;padding:6px 7px}
+ .tracks button{padding:8px 7px}
+ .tracks button small{font-size:.74rem}
+ .avHead small{letter-spacing:.04em}
+ .avCell{gap:5px;font-size:.92rem}
+ .avLabel strong{font-size:.94rem}
+ .spell .spBtns .smallbtn{padding:5px 9px}
+}
+@media(max-width:318px){
+ .schoolPick,.spellPick{grid-template-columns:repeat(3,1fr)}
+}
+
+#rite{width:min(570px,96vw);height:min(660px,85dvh);border:1px solid #f0d49e;border-radius:16px;overflow:hidden;color:#fff3c5;background:#0d2632;box-shadow:0 14px 100px #050f1eae}
+#rite::backdrop{background:#051423b3;backdrop-filter:blur(4px)}
+.riteFrame,.riteFrame canvas{position:absolute;inset:0;width:100%;height:100%}
+.riteFrame{display:flex;flex-direction:column;justify-content:space-between;align-items:center;text-align:center;isolation:isolate;padding:clamp(20px,5.2vh,50px) 12px 17px;overflow:hidden}
+.riteFrame canvas{z-index:-1}
+.riteFrame:after{content:'';position:absolute;inset:9px;border:1px solid #fcd69066;border-radius:9px;pointer-events:none}
+.riteTitle,.riteReward{display:grid;gap:6px;text-shadow:0 2px 7px #021b29,0 0 24px #0a1c24}
+.riteTitle{animation:inscribe 1.22s both}
+.riteTitle small{color:var(--tint);letter-spacing:.53em;padding-left:.53em}
+.riteTitle strong{font:600 clamp(1.45rem,5vw,2.25rem) var(--serif);letter-spacing:.1em}
+.riteReward{margin-top:auto;color:#fff1bb;font-size:1rem}
+.riteReward small{color:#f5f2d9}
+.riteFrame button{min-height:35px;margin:14px 0 3px;padding:5px 21px;border:1px solid #f8d69c8c;background:#102635b8;border-radius:20px;color:#fff1d1;font:400 .88rem var(--serif)}
+@keyframes inscribe{from{scale:1.19;filter:blur(7px);opacity:.15}to{filter:none;opacity:1}}
+.rewardBloom{display:flex;flex-direction:column;align-items:center;justify-content:center;position:fixed;left:50%;top:39%;translate:-50% -50%;z-index:32;pointer-events:none;width:min(304px,86vw);padding:15px 14px;color:#ffedb9;background:radial-gradient(ellipse closest-side,#102932fa 42%,#102932d9 77%,transparent 135%);border-radius:45%;text-shadow:0 1px 3px #102331,0 0 6px #102331;animation:flowerShow var(--life) both;isolation:isolate}
+.rewardBloom strong{font-size:1.25rem;letter-spacing:.12em}
+.rewardBloom small{color:#fcf4da;max-width:100%;text-align:center}
+.rewardBloom.big{min-height:195px;background:linear-gradient(110deg,#122e3af7,#224b4df5);border-radius:13px;box-shadow:0 0 0 1px #e4c57d,0 0 0 6px #122e3ad9,0 15px 45px #11293899,inset 0 0 36px #d8af4d22}
+.rewardBloom.big strong{font-size:1.52rem}
+.relicLight{position:relative;display:grid;place-items:center;width:68px;aspect-ratio:1;margin-bottom:12px;isolation:isolate}
+.big .relicLight{width:84px}
+.relicLight>i:nth-child(-n+3){position:absolute;inset:-2%;border:1px solid #ffdba2ad;border-radius:50%;animation:whorl 1.5s linear infinite;z-index:-1;box-shadow:0 0 15px #ffce7652}
+.relicLight>i:nth-child(2){border:1px dashed #fff6ce;inset:-8%;animation-direction:reverse}
+.relicLight>i:nth-child(3){inset:-4%;border-radius:16%;border-color:#bdffed80}
+.relicLight>i:nth-child(n+4){width:92%;height:92%;position:absolute;border-radius:50%;animation:gemRise .45s backwards;mix-blend-mode:normal;--size:90%}
+.rewardBloom em{position:absolute;left:50%;top:40%;width:3px;height:3px;border-radius:50%;background:#ffedb0;box-shadow:0 0 4px #ffc573;animation:sparks .95s ease-out both;animation-delay:calc(var(--i)*19ms)}
+.rewardBloom.wash div{animation:gemRise .43s backwards;font-size:.88rem;color:#d4ffed}
+.rewardBloom.hatching .relicLight:after{content:'';position:absolute;inset:2% 11%;border-radius:50% 50% 38% 38% / 65% 65% 36% 36%;background:linear-gradient(128deg,#fff7cd,#c99340 46%,#43261c 48%,#fdf1b4 51%,#ecb562);animation:hatchEgg .75s both}
+.rewardBloom .oldCub{animation:oldPet .72s both!important}
+.rewardBloom.evolving .relicLight>i:last-child{animation-delay:.58s}
+.rewardBloom.kiln .relicLight{background:radial-gradient(ellipse at bottom,#ffdb78,#e95525a3,transparent 66%);animation:boil .25s alternate infinite}
+.rewardBloom.awakened .relicLight:before,.rewardBloom.divineDrop .relicLight:before{content:'';position:absolute;inset:-80%;background:repeating-conic-gradient(transparent 0deg 7deg,#ffe49380 10deg,transparent 13deg 20deg);mask-image:radial-gradient(#000,transparent 66%);animation:whorl 6s linear infinite;z-index:-1}
+.rewardBloom.binding .relicLight{animation:openBook .71s both}
+.rewardBloom.failure{filter:saturate(.4)}
+.rewardBloom.hammer .relicLight{animation:hammer .35s both}
+.powerUp{position:fixed;z-index:66;top:13%;left:50%;transform:translateX(-50%);color:#83ffbf;padding:4px 16px;border:1px solid #90ebc599;border-radius:23px;background:#0a3938e8;white-space:nowrap;font:bold 1.02rem var(--serif);animation:powerFloat 1.58s both;pointer-events:none}
+.gearTitle,.coinsFly{position:relative}
+.fxPulse{display:block;pointer-events:none;position:absolute;inset:0;background:radial-gradient(ellipse,#ffdf82cd,transparent 66%);animation:gemRise .82s reverse both}
+.coinsFly:after{content:'';position:absolute;inset:0;pointer-events:none;background:radial-gradient(closest-side,#ffe998,transparent) 0 0/24px 24px;animation:gather .83s both}
+@keyframes whorl{to{transform:rotate(360deg)}}
+@keyframes flowerShow{0%{scale:.83;opacity:0}17%,74%{scale:1;opacity:1}100%{translate:-50% -62%;opacity:0}}
+@keyframes gemRise{from{scale:.21;opacity:0;filter:blur(5px)}70%{scale:1.08}to{scale:1;opacity:1}}
+@keyframes oldPet{to{opacity:0;scale:1.32;filter:brightness(3)}}
+@keyframes sparks{from{transform:rotate(var(--a)) translateX(14px)}to{transform:rotate(var(--a)) translateX(115px);opacity:0}}
+@keyframes powerFloat{0%{opacity:0}25%,65%{opacity:1;translate:0 -4px}100%{opacity:0;translate:0 -24px}}
+@keyframes hatchEgg{0%,27%{rotate:-9deg}52%{rotate:10deg}66%{opacity:1}100%{opacity:0;scale:1.46;filter:brightness(2)}}
+@keyframes boil{to{translate:0 -4px;filter:brightness(1.26)}}
+@keyframes hammer{30%{scale:.79;rotate:-14deg}65%{scale:1.2;filter:brightness(2)}to{scale:1}}
+@keyframes gather{from{opacity:0;scale:1.05}30%{opacity:1}to{opacity:0;scale:.03}}
+@keyframes openBook{from{transform:perspective(350px) rotateY(-90deg)}to{transform:rotateY(0)}}
+@media(max-height:530px){.riteFrame{padding:11px 8px}.riteTitle strong{font-size:1.22rem}.riteTitle small{display:none}.riteFrame button{min-height:28px;margin:3px}.riteReward{gap:0;font-size:.87rem}.riteReward small{font-size:.7rem}}
+
+
+#introSound{min-height:40px;padding-inline:4px;font-size:.88rem}
+[data-page=roles] .roleCTA{flex:1;min-width:0}

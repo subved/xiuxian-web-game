@@ -118,19 +118,8 @@ function notify(txt,tone=''){
   dest.textContent=txt;dest.className='notice show '+tone;
   clearTimeout(toastTimer);toastTimer=setTimeout(()=>dest.className='notice',2300);
 }
-let sound;
-function clickFx(){
-  if(s.quiet||!window.AudioContext)return;
-  try{
-    sound??=new AudioContext();if(sound.state==='suspended')sound.resume();
-    const clip=sound.createBuffer(1,Math.floor(sound.sampleRate*.065),sound.sampleRate),wave=clip.getChannelData(0);
-    for(let j=0;j<wave.length;j++)wave[j]=(Math.random()-.5)*.18*Math.exp(-j*7/wave.length);
-    const source=sound.createBufferSource(),filter=sound.createBiquadFilter();
-    filter.type='bandpass';filter.frequency.value=1550;filter.Q.value=1.4;
-    source.buffer=clip;source.connect(filter);filter.connect(sound.destination);source.start();
-  }catch{}
-}
-const R=G.Road,X=G.X,J=window.YunJourney({G,read:()=>s,panel,btn,chip,icon,beast,openView,popup,close,notify,detail,duration,n,short,zoneInfo});
+const R=G.Road,X=G.X,J=window.YunJourney({G,read:()=>s,panel,btn,chip,icon,beast,openView,popup,close,notify,detail,duration,n,short,zoneInfo,visual:(...args)=>FX?.journey(...args)});
+const FX=window.YunPresentation?.create({get:()=>({state:s,view,modal,paused}),btn,icon,beast,pet:i=>J.buddyPic(i),popup,notify,toggle,close,G});
 const menu=[['home','洞府',4],['zones','秘境',5],['journey','万象',3],['bag','行囊',6],['sect','宗门',7],['spells','功法',15],['pills','丹房',14]];
 $('nav').innerHTML=menu.map(([id,name,i])=>`<button class="navItem" id="nav-${id}" data-a="${id}">${icon(i)}<span>${name}</span><i class="dot" hidden></i></button>`).join('');
 function glow(id,on){$('nav-'+id).querySelector('.dot').hidden=!on}
@@ -193,6 +182,7 @@ function drawHUD(){
   glow('spells',G.spells.some(sp=>sp.school===s.sect&&!s.known[sp.id]&&!G.studyLock(s,sp)&&s.stones>=G.price(s,sp.id)));
   glow('zones',!!(s.run||s.result));
   document.body.classList.toggle('reduce',!!s.reduced);
+  FX?.mix();
 }
 function openView(which){
   close();
@@ -222,6 +212,7 @@ function drawSheet(reset=false) {
     }
     if(prev)Array.from($('sheet').querySelectorAll('button')).find(b=>b.dataset.a===prev.dataset.a&&b.dataset.id===prev.dataset.id)?.focus({preventScroll:true});
   }
+  if(view==='zones')FX?.encounter();
 }
 function journal(){
   return s.logs.map(l=>`<div class="entry ${safe(l.tone)}"><time>${time(l.time)}</time> ${safe(l.text)}</div>`).join('');
@@ -268,7 +259,7 @@ function showRoles(){
     <label class="nameField">道号<input id="heroName" value="${safe(s.name)}" maxlength="8" autocomplete="off"></label>
     ${!s.sex?`<div id="birthRoll" aria-live="polite">${fatePanel(true)}</div>`:''}
     <p class="hint">${!s.sex?'可免费重测灵根与资质，踏入仙途后固定。':'切换形象会保留灵根、功法资质和全部修行进度。'}</p>
-    <div class="actions">${btn('confirmRole',s.sex?'确认更换':'踏入仙途','btn primary roleCTA')}</div>`,'roles');
+    <div class="actions">${s.sex?'':'<button class="link" id="introSound" data-a="fx-listen">聆听入山曲</button>'}${btn('confirmRole',s.sex?'确认更换':'踏入仙途','btn primary roleCTA')}</div>`,'roles');
   if(!s.sex)el.querySelector('.cross').hidden=true;
 }
 function choosePortrait(sex){
@@ -297,6 +288,7 @@ function offReport(e){
   ${e.divine?btn('vault','离线获得极品神装 ×'+e.divine+' · 查看神藏','legendNotice'):''}
   <p class="hint">${G.autoDungeon(s)?'当前已恢复 '+s.speed+' 倍连战。':''}${idleLimits}${canEnterFoundation?'筑基条件已齐，确认突破将消耗一枚聚灵丹。':G.atGate(s)&&G.ready(s)?'请在九境图中查看破境条件。':''}</p>
   <div class="actions">${!s.sex?btn('roles','选择角色','btn primary'):btn('close','继续修行',canEnterFoundation?'btn':'btn primary')}${canEnterFoundation?btn('realms','突破筑基','btn primary'):G.atGate(s)?btn('realms','查看九境图'):''}</div>`,'offline');
+  FX?.offline(e);
 }
 
 const realmIcon=i=>`<i aria-hidden="true" class="realmIcon" style="background-position:${i%3*50}% ${Math.floor(i/3)*50}%"></i>`;
@@ -304,7 +296,7 @@ const pathNames=['筑基','蜕变','超脱'];
 const phaseText=['引气入体','筑立道基','凝气成丹','丹破婴生','元神显化','炼神还虚','形神合一','万法归一','九劫归真'];
 function showRealms(to=Math.min(8,G.realm(s.lv)+1)){
   realmTarget=to;
-  popup('九境图',`<div class="pathHead"><strong id="pathRank"></strong>${btn('road','百日问道 ›','link')}</div>
+  popup('九境图',`<div class="pathHead"><strong id="pathRank"></strong>${btn('fx-gallery','破境回顾','link')}${btn('road','百日问道 ›','link')}</div>
     <div id="pathMap" class="pathMap"></div>
     <div class="pathDetail" id="pathDetail"></div>`,'realms');
   drawRealms();
@@ -542,7 +534,8 @@ function battle(){
   return panel(title,`<div class="bar"><span class="gold">${name}</span><span>${right}</span>${btn('speed',single?s.speed+' 倍速':'在线 '+s.speed+' 倍','btn smallbtn')}</div>
     ${single?'':openingGuide()+progressTrack(b,z)}
     <div class="arena ${warning?'danger':''} ${boss?'boss':''}" style="--color:${z.color}">
-      <div class="unit" id="playerUnit"><div class="rim">${icon(0)}</div>${pet>=0?'<div class="battlePet" title="'+J.petName(pet)+'">'+J.buddyPic(pet)+'</div>':''}<strong>${safe(s.name)}</strong>${hpbar(b.hp,p.hp)}</div>
+      ${FX?.arena(z.i)||''}
+      <div class="unit" id="playerUnit"><div class="rim">${FX?.face||icon(0)}</div>${pet>=0?'<div class="battlePet" title="'+J.petName(pet)+'">'+J.buddyPic(pet)+'</div>':''}<strong>${safe(s.name)}</strong>${hpbar(b.hp,p.hp)}</div>
       <div class="clash">${icon(5)}<small>${lost?'本轮战败':b.between?'已击败':'第 '+(b.turn+1)+' 回合'}</small></div>
       <div class="unit enemy" id="foeUnit"><div class="rim">${beast(m.id)}</div>${!b.between&&state==='summon'?'<div class="battlePet enemyPet">'+beast(G.tactics[b.z][3])+'</div>':''}<strong>${G.beasts[m.id]}</strong>${hpbar(b.enemy,m.hp)}</div>
     </div>
@@ -667,7 +660,7 @@ function skills(){
       return `<div class="spell${active?' equippedArt':''}">${artIcon(sp)}<div class="spdesc">
         <h4>${sp.name}<small>${v?'第'+'一二三四五'[v-1]+'重':'未学'}${note?' · '+note:''}</small></h4>
         <p>${spellText(sp)}</p>${sp.rank&&!v?`<small class="artReq">传承条件 · ${artRequirement(sp)}</small>`:''}</div>
-        <div class="spBtns">${v?btn('skill',active?'卸下':'装配','btn smallbtn',id):''}${current?btn('learn',unlock,'btn smallbtn primary',id,!!lock||v===5):!v?btn('school',s.sect<0?'前往拜师':'转宗学习','btn smallbtn',tabId):''}</div></div>`;
+        <div class="spBtns">${btn('fx-spell','演示','btn smallbtn',id)}${v?btn('skill',active?'卸下':'装配','btn smallbtn',id):''}${current?btn('learn',unlock,'btn smallbtn primary',id,!!lock||v===5):!v?btn('school',s.sect<0?'前往拜师':'转宗学习','btn smallbtn',tabId):''}</div></div>`;
     }).join('')}</div>
     ${J.quick(6,'修行流派 · '+(s.paths.style<0?'未选择':X.styles[s.paths.style][0]))}
     <p class="hint">${s.sect===1?'功法面板已计入灵犀谷的回复加成。五行相生、装备、灵宠及法宝的回复量不变。':''}最多装配两门，每回合自动施放首个冷却完毕的功法。已学功法可跨宗装配，回到原宗门可继续精进。</p>`,'study');
@@ -807,8 +800,9 @@ function confirmRecycle(id){
   popup('确认分解',`<p>${id?'分解'+G.itemName(list[0]):'保留神装、已锁定、已穿戴及各部位最高评分装备，分解其余 '+list.length+' 件装备'}，返还 ${chip(list.reduce((p,g)=>p+G.sellPrice(g),0))}。</p><p class="hint">分解后无法找回。</p><div class="actions">${btn('close','取消')}${btn('confirmRecycle','确认分解','btn primary')}</div>`);
 }
 function settings(){
-  popup('洞府设置',`<div class="rule"><span>界面音效</span>${toggle('audio',s.quiet?'关':'开',!s.quiet)}</div>
-    <div class="rule"><span>飘叶与战斗特效</span>${toggle('reduce',s.reduced?'关':'开',!s.reduced)}</div>
+  popup('洞府设置',`<div class="avHead"><small>仙韵万象　·　V12.0</small><strong>声画与观想</strong></div>
+    <div class="avMenu">${btn('fx-sound',ico(s.quiet?'mute':'audio')+'音乐与音效','avCell') }${btn('fx-graphic',ico('cog')+'画质与省电','avCell')}
+    ${btn('fx-show',ico('sword')+'演武观景','avCell') }${btn('fx-gallery',ico('lotus')+'破境回顾','avCell')}</div>
     <div class="rule"><span>修为与周天圆满时</span>${toggle('auto','自动升重',s.auto)}</div>
     <div class="rule"><span>秘境通关或战败后</span>${toggle('repeat','自动连战',s.repeat)}</div>
     <div class="rule"><span>在线战斗倍速</span>${btn('speed',s.speed+' 倍速','btn smallbtn')}</div>
@@ -847,6 +841,7 @@ function feedback(err,text){
   close();if(text)notify(text);return true;
 }
 function act(a,id,target){
+  if(a.startsWith('fx-'))return FX?.action(a.slice(3),id);
   if(a==='journey')J.reset();
   if(a.startsWith('x-'))return J.handle(a.slice(2),id);
   if(menu.some(([v])=>v===a)){openView(a);return}
@@ -897,8 +892,8 @@ function act(a,id,target){
     }
     case 'stones':
       popup('灵石',`<div class="summary">${icon(1)}<h4>${n(s.stones)} 枚</h4></div><p>击败妖兽、完成仙途指引及分解装备可得灵石，可用于强化装备、炼丹与精进法术。</p><div class="actions">${btn('task','仙途指引')}${btn('zones','前往秘境','btn primary')}</div>`);break;
-    case 'audio':s.quiet=!s.quiet;if(modal==='settings')settings();else notify(s.quiet?'已关闭音效':'已开启音效');break;
-    case 'reduce':s.reduced=!s.reduced;settings();break;
+    case 'audio':s.quiet=!s.quiet;if(modal==='sound')FX?.soundPanel();else notify(s.quiet?'已静音':'已开启声音');break;
+    case 'reduce':s.reduced=!s.reduced;FX?.options();break;
     case 'speed':
       G.setSpeed(s,s.speed===1?3:1);
       if(modal==='settings')settings();
@@ -922,13 +917,13 @@ function act(a,id,target){
     }break;
     case 'task':showTask();break;
     case 'claim':{
-      const gold=G.claim(s);if(gold){close();notify('领取灵石 ×'+gold)}break
+      const gold=G.claim(s);if(gold){close();FX?.reward('claim',gold);notify('领取灵石 ×'+gold)}break
     }
     case 'tap':{
       if(s.lv===G.MAX||G.atGate(s)&&G.ready(s)){showRealms();break}
       const prev=s.breaths,amount=G.instant(s,G.breath.seconds),error=G.breathe(s);
       if(!error&&s.breaths>prev){
-        float('修为 +'+n(amount));
+        FX?.reward('tap');float('修为 +'+n(amount));
         if(!s.reduced){const ring=document.createElement('i');ring.className='ripple';$('float').append(ring);setTimeout(()=>ring.remove(),1100)}
       }break
     }
@@ -951,10 +946,11 @@ function act(a,id,target){
     case 'swapOrder':if(s.active.length===2){s.active.reverse();notify('优先施放'+G.spells[s.active[0]].name)}break;
     case 'learn':{
       const lvl=s.known[id];const err=G.learn(s,id);
+      if(!err)FX?.reward('learn',id);
       feedback(err,lvl?'功法已精进':s.active.includes(id)?'功法已学会并自动装配':'已学会，卸下其他功法后可装配');break
     }
     case 'skill':feedback(G.toggleSkill(s,id),s.active.includes(id)?'已装配':'已卸下');break;
-    case 'craft':feedback(G.craft(s,id),'炼成'+G.pills[id].name+' ×1');break;
+    case 'craft':if(feedback(G.craft(s,id),'炼成'+G.pills[id].name+' ×1'))FX?.reward('craft',id);break;
     case 'use':feedback(G.consume(s,id),id===2&&s.paths.effects[0]>s.clock?'清心丹已保留，凝元丹结束后生效':'服用'+G.pills[id].name);break;
     case 'filter':selectedSlot=id;break;
     case 'vault':openVault();break;
@@ -973,7 +969,7 @@ function act(a,id,target){
     case 'unequip':feedback(G.unequip(s,id),'已卸下装备');break;
     case 'detail':detail(id);break;
     case 'forge':{
-      const err=G.forge(s,id);if(!err){detail(s.equip[id].id);notify('强化成功')}else notify(err);break
+      const err=G.forge(s,id);if(!err){detail(s.equip[id].id);FX?.reward('forge',id);notify('强化成功')}else notify(err);break
     }
     case 'recycle':confirmRecycle();break;
     case 'oneRecycle':confirmRecycle(id);break;
@@ -983,10 +979,9 @@ function act(a,id,target){
 
 
 function impact(ev,before){
-  if(!(ev?.damage||ev?.blocked)||view!=='zones'||s.reduced||el.open)return;
+  if(!(ev?.damage||ev?.blocked)||view!=='zones'||el.open)return;
   const scene=$('sheet').querySelector('.arena,.outcome .summary');
-  window.YunFX.play(scene,{event:ev,equipped:s.equip.map(G.divine),speed:G.battleSpeed(s),
-    loss:s.result?.status==='loss'||G.pendingResult(s.run)==='loss',drop:G.divineCount(s)>before,defeated:!!s.run?.between&&!s.run.enemy});
+  FX?.combat(scene,ev,G.divineCount(s)>before);
 }
 function announce(from){
   if(s.lv<=from)return;
@@ -996,16 +991,18 @@ function announce(from){
   if(from<9&&s.lv>=9)unlock='筑基成功 · 装备可强化至 +'+R.limit(9).forge+'，灵宠可升至 '+R.limit(9).pet+' 级';
   else if(from<5&&s.lv>=5)unlock=s.clears[0]?'寒月洞已开启':'通关青竹林后可进寒月洞';
   else if(from<4&&s.lv>=4)unlock=s.sect<0?'拜师后可学第二门功法':'可研习'+G.schoolArts[s.sect][1].name;
-  if(view==='home')float(str,'breakthrough');
+  if(view==='home'&&(!FX||s.reduced))float(str,'breakthrough');
   if(unlock||view!=='home')notify((view==='home'?'':str+(unlock?' · ':''))+unlock,unlock?'milestoneNotice':'');
 }
 function announceGod(before){
   if(G.divineCount(s)<=before)return;
   const it=s.vault.at(-1);
+  if(!it)return;FX?.reward('divine',it);
   notify('神装降世 · '+G.itemName(it)+'已收入神藏','mythNotice');
 }
 function update(offline=away){
   if(paused||replayQueue.length)return;
+  const pre=FX&&s.lv>=72&&s.lv<G.MAX?FX.before():{lv:s.lv};
   const old=s.lv,was=!!s.run,gear=s.uid,boss=sum(s.clears),loot=sum(s.pills),minute=s.paths.minutes;
   const artState=view==='journey'?J.artStatus():null;
   const gods=G.divineCount(s),ev=advanceClock(offline);
@@ -1024,9 +1021,9 @@ function update(offline=away){
   if(modal==='realms')drawRealms();
   if(modal==='road')drawRoad();
   if(modal==='rates')drawRates();
-  if(ev?.offline&&!el.open)offReport(ev);else {announce(old);impact(ev,gods)}
+  if(ev?.offline&&!el.open)offReport(ev);else if(!offline&&!document.hidden){FX?.advance(pre);announce(old);impact(ev,gods)}
   if(was&&!s.run&&view!=='zones'&&!el.open)notify((s.result?.vow?'问道试炼':s.result?.tower?'通天塔':s.result?.trial?'破境试炼':'秘境历练')+'结束，可查看战果');
-  if(!ev?.offline)announceGod(gods);
+  if(!offline&&!ev?.offline)announceGod(gods);
   if(Date.now()-tx>=3000||was!==!!s.run||s.uid!==gear){tx=Date.now();save()}
 }
 document.addEventListener('click',evt=>{
@@ -1036,19 +1033,21 @@ document.addEventListener('click',evt=>{
   if(b.dataset.a==='resume'){location.reload();return}
   if(paused)return;
   update();if(replayQueue.length||b.disabled||!b.isConnected&&b.dataset.a==='assist'&&!s.run)return;
-  const from=s.lv,gods=G.divineCount(s);act(b.dataset.a,Number(b.dataset.id),b);
-  if(b.dataset.a==='assist')announceGod(gods);
-  clickFx();announce(from);drawHUD();drawSheet();save();
+  const from=s.lv,gods=G.divineCount(s),pre=FX?.before();act(b.dataset.a,Number(b.dataset.id),b);
+  if(b.dataset.a==='assist'||b.dataset.a==='x-legend')announceGod(gods);
+  if(b.dataset.a!=='acceptImport'){FX?.advance(pre);announce(from)}
+  drawHUD();drawSheet();save();FX?.click(b.dataset.a,pre);
 });
 el.addEventListener('cancel',evt=>{if(paused||(!s.sex&&modal==='roles'))evt.preventDefault();else modal=''});
 document.addEventListener('keydown',e=>{
   if(replayQueue.length)return;
+  if($('rite')?.open)return;
   if(e.key==='Escape'&&!el.open&&view!=='home')openView('home');
   if(e.key==='Enter'&&modal==='rename')el.querySelector('[data-a=renameOK]').click();
   if(e.key==='Enter'&&e.target.id==='heroName'&&modal==='roles')el.querySelector('[data-a=confirmRole]').click();
 });
 function suspend(){
-  if(paused)return;paused=true;
+  if(paused)return;paused=true;FX?.pause();
   popup('存档已在其他页面打开','<p>此页面已暂停，避免覆盖另一页的修行进度。</p><div class="actions">'+btn('resume','读取最新进度','btn primary')+'</div>');
   el.querySelector('.cross').hidden=true;
 }
@@ -1061,42 +1060,8 @@ document.addEventListener('visibilitychange',()=>{
 });
 window.addEventListener('pagehide',()=>{if(!paused&&!replayQueue.length&&!document.hidden){advanceClock();save()}});
 window.addEventListener('pageshow',e=>{if(e.persisted)location.reload()});
-function scenery(){
-  const canvas=$('wind'),ctx=canvas.getContext('2d');if(!ctx)return;
-  let W,H,dpr,clock=0,prev=0,parts=[];
-  function fit(){
-    W=canvas.clientWidth;H=canvas.clientHeight;dpr=Math.min(2,devicePixelRatio||1);
-    canvas.width=W*dpr;canvas.height=H*dpr;ctx.setTransform(dpr,0,0,dpr,0,0);
-    parts=Array.from({length:Math.min(44,Math.max(22,W/34))},(_,i)=>({x:Math.random()*W,y:Math.random()*H,r:i%6?Math.random()*1.25+.4:3+Math.random()*4,phase:Math.random()*7,leaf:i%6===0,s:Math.random()+.4}));
-  }
-  const prefer=matchMedia('(prefers-reduced-motion: reduce)');
-  function step(now){
-    requestAnimationFrame(step);if(now-prev<34)return;
-    const dt=Math.min(100,now-prev)/1000;prev=now;
-    if(s.reduced||prefer.matches||view!=='home'||document.hidden){
-      if(clock)ctx.clearRect(0,0,W,H);clock=0;return;
-    }
-    clock+=dt;ctx.clearRect(0,0,W,H);
-    for(const p of parts){
-      const a=clock*p.s+p.phase;
-      if(p.leaf){
-        p.x=(p.x+dt*(18+20*p.s)+W)%W;p.y=(p.y+dt*(16+6*Math.cos(a))+H)%H;
-        ctx.save();ctx.translate(p.x,p.y+Math.sin(a*.8)*17);ctx.rotate(a*.7);
-        ctx.scale(p.r,p.r*(.3+.7*Math.sin(a)));ctx.globalAlpha=.72;
-        ctx.fillStyle=p.r>5?'#914332':'#bd6742';
-        ctx.beginPath();ctx.moveTo(-1,0);
-        for(const [x,y] of [[-.36,-.14],[-.52,-.64],[-.08,-.4],[.2,-.86],[.33,-.27],[1,0],[.31,.22],[.22,.7],[-.08,.4],[-.48,.54],[-.36,.14]])ctx.lineTo(x,y);
-        ctx.fill();ctx.restore();
-      }else{
-        p.y=(p.y-dt*19*p.s+H)%H;
-        ctx.save();ctx.globalAlpha=.42+.27*Math.sin(a*1.7);ctx.fillStyle='#f2f1d9';ctx.beginPath();ctx.arc(p.x+Math.sin(a)*12,p.y,p.r,0,Math.PI*2);ctx.fill();ctx.restore();
-      }
-    }
-  }
-  fit();window.addEventListener('resize',fit);requestAnimationFrame(step);
-}
 const recovered=lost;
-openView('home');scenery();save();
+openView('home');FX?.start();save();
 const warning=!storageOK?'无法使用浏览器存储，请在设置中导出存档。':recovered?'上次存档损坏，已尝试载入备份。':'';
 if(!s.sex){
   showRoles();

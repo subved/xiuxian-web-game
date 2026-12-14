@@ -1,6 +1,6 @@
 'use strict';
 /* 万象 · 仅保存翻页和选中状态，持有物及结算均以当前存档为准。 */
-window.YunJourney=function({G,read,panel,btn,chip,icon,beast,openView,popup,close,notify,detail,duration,n,short,zoneInfo}){
+window.YunJourney=function({G,read,panel,btn,chip,icon,beast,openView,popup,close,notify,detail,duration,n,short,zoneInfo,visual}){
   const X=G.X,R=G.Road;
   let page=0,chosen=-1,artPick=-1,forgeZone=-1,slot=0,targetId=0,foodIds=[];
   const x=()=>read().paths;
@@ -411,6 +411,7 @@ window.YunJourney=function({G,read,panel,btn,chip,icon,beast,openView,popup,clos
     else if(key==='confirmFood')msg=X.devour(s,foodIds);
     else msg=X.act(s,key,i);
     G.clampLife(s);close();
+    visual?.(key,i,msg,key==='wash'?loadTarget():null);
     if(key==='hatch'&&a.hatch)return compare();
     notify(msg);
   }

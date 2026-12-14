@@ -7,9 +7,9 @@
   const reduced=matchMedia('(prefers-reduced-motion: reduce)');
 
   // A canvas lives inside a single encounter. Replacing the encounter cancels its next frame.
-  function play(host,{event:ev,equipped=[],preview,speed=1,drop=false,loss=false,defeated=false}={}){
+  function play(host,{event:ev,equipped=[],preview,speed=1,drop=false,loss=false,defeated=false,quality=2,fps=60,shake=true,gear=-1}={}){
     if(!host||document.hidden||reduced.matches)return;
-    const box=host.getBoundingClientRect(),dpr=Math.min(devicePixelRatio||1,2);
+    const box=host.getBoundingClientRect(),dpr=Math.min(devicePixelRatio||1,[1,1.5,2][quality]);
     if(!box.width||!box.height)return;
     function anchor(sel){
       const r=host.querySelector(sel)?.getBoundingClientRect();
@@ -17,7 +17,7 @@
     }
     const center=anchor('.rim')||anchor('.sigil');
     if(!center)return;
-    const left=anchor('#playerUnit .rim'),right=anchor('#foeUnit .rim');
+    const left=anchor('.unit:not(.enemy) .rim'),right=anchor('.unit.enemy .rim');
     const canvas=document.createElement('canvas');
     canvas.className='combatFx';canvas.setAttribute('aria-hidden','true');
     canvas.width=Math.round(box.width*dpr);canvas.height=Math.round(box.height*dpr);
@@ -56,6 +56,7 @@
       });
     }
     function burst(t,color,count,leaves=false){
+      if(small)count=Math.ceil(count*.48);
       for(let j=0;j<count;j++){
         const a=j*2.39996+t*(leaves?1.5:.12),len=ease(t)*(30+((j*37)%60));
         const [x,y]=polar(len,a);
@@ -180,6 +181,131 @@
       c.strokeStyle='#10202aec';c.lineWidth=3.6;c.strokeText(str,a.x,y);
       c.fillStyle=color;c.fillText(str,a.x,y);c.restore();
     }
+    // Local paths in portrait coordinates. Timing and particles only depend
+    // on the already resolved event, never on the simulation's RNG.
+    const fast=speed===3,small=fast||quality===0,pi=Math.PI;
+    const ink=['#8de8fc','#9af7a5','#ffd888','#92d6ff','#ff9954'];
+    const color=ink[ev?.school]||aqua;
+    function stroke(points,col,w=1.6,fill){
+      c.beginPath();points.forEach(([x,y],j)=>j?c.lineTo(x,y):c.moveTo(x,y));
+      if(fill){c.closePath();c.fillStyle=fill;c.fill()}
+      light(col,w);
+    }
+    function comet(t,col,n=1,down=false){
+      const count=small?Math.min(n,3):n;
+      for(let j=0;j<count;j++){
+        const p=clamp(t*1.45-j*.36/count),u=(j-(count-1)/2)*11;
+        if(!p)continue;
+        const x=down?u:-(1-p)*165,y=down?(p-1)*128:u+Math.sin(pi*p)*u*.8;
+        group(x,y,.6+p*.3,down?pi/2:0,()=>{
+          stroke([[-78,0],[-30,-3],[8,0],[-30,3],[-78,0]],col,1.4,col+'77');
+          glow(5,0,15,col,.8);
+        });
+      }
+    }
+    function forest(t,tree){
+      for(let j=0;j<(tree?7:3);j++){
+        const u=(j-(tree?3:1)),p=ease(t),x=tree?u*17:Math.sin(j*2.08+t*4)*51;
+        c.beginPath();c.moveTo(tree?0:-x,51);
+        c.bezierCurveTo(0,36,tree?0:x,-11,x*p,49-p*(tree?109-Math.abs(u)*8:100));light(j%2?jade:gold,1.7);
+        group(x*p,49-p*(tree?109-Math.abs(u)*8:100),p,u*.83,()=>{
+          c.beginPath();c.moveTo(0,0);c.quadraticCurveTo(17,-6,0,-25);c.quadraticCurveTo(-15,-9,0,0);
+          c.fillStyle='#91f89d93';c.fill();light(jade,1.2);
+        });
+      }
+      burst(t,jade,tree?22:9,true);
+    }
+    function shield(t,col,breaks){
+      group(0,0,.9+Math.sin(t*pi)*.23,0,()=>{
+        for(let j=0;j<6;j++)group(0,0,1,j*tau/6,()=>{
+          const y=breaks&&t>.5?(t-.5)*60:0;
+          stroke([[-26,-45-y],[0,-57-y],[26,-45-y],[0,-15-y]],col,1.5,col+'2e');
+        });
+        if(breaks&&t>.5)burst((t-.5)*2,col,18);
+      });
+    }
+    function ice(t,spread){
+      for(let j=-3;j<4;j++){
+        const v=clamp(t*2.1-(spread?(j+3)*.14:Math.abs(j)*.17)),h=(85-Math.abs(j)*11)*ease(v);
+        group(j*15,42,1,j*.088,()=>{
+          stroke([[-9,4],[0,-h],[10,4]],'#80dcff',1.25,'#81ddff69');
+          stroke([[0,2],[0,-h],[6,-h*.24]],aqua,.6,'#d3ffff88');
+        });
+      }
+      if(t>.55)burst((t-.55)*2.22,aqua,22);
+    }
+    function peaks(t,hammer){
+      const y=hammer?-120*(1-ease(t)):54*(1-ease(t));
+      group(0,y,1,0,()=>{
+        for(let j=-1;j<=1;j++)group(j*34,34,1-Math.abs(j)*.3,0,()=>{
+          stroke([[-39,0],[-21,-38],[-12,-33],[0,-91],[18,-55],[24,-60],[40,0]],gold,1.5,'#72513391');
+          stroke([[-9,-52],[0,-91],[12,-48]],'#ffe4a6');
+        });
+        if(hammer)lightning(t,gold);else seal(t,gold,49);
+      });
+    }
+    function phoenix(t){
+      const y=36-54*Math.sin(t*pi);
+      group(-87*(1-ease(t)),y,.53+.61*Math.sin(pi*t),t*.48-.3,()=>{
+        for(const sign of [-1,1]){
+          c.save();c.scale(sign,1);
+          for(let j=0;j<7;j++){
+            const x=93-j*7,tip=-60+j*12+Math.sin(t*10)*13;
+            c.beginPath();c.moveTo(0,0);c.bezierCurveTo(22,-45,55,-39,x,tip);
+            c.quadraticCurveTo(48,18+j,0,8);c.fillStyle='#fa6b2244';c.fill();light(j%2?red:gold,1.2);
+          }c.restore();
+        }
+        stroke([[-10,16],[0,-18],[14,-25],[4,-28],[-3,-36],[-4,-25],[-11,-14]],gold,2,'#ff7439bb');
+        for(let k=-2;k<=2;k++){c.beginPath();c.moveTo(0,0);c.bezierCurveTo(-24,48,56,65,k*21,92);light(k%2?gold:red,1.3)}
+      });burst(t,red,19,true);
+    }
+    function skillArt(p){
+      const q=ease(p),a=p*tau;
+      switch(ev.skill){
+        case '御剑追击':comet(p,gold,3);fan(p,gold,true);break;
+        case '流云剑诀':comet(p,aqua,2);blade(85*q-59,8,-.28,.85,aqua);break;
+        case '万剑归宗':
+          seal(p,aqua,64);
+          for(let j=0;j<(small?6:18);j++)group(0,0,1,tau*j/(small?6:18)+p*.29,()=>blade(90*(1-q),0,pi,.48,j%3?gold:aqua));
+          glow(0,0,67,gold,.6*q);break;
+        case '斩月式':group(0,0,1,-q*2,()=>{c.beginPath();c.arc(0,0,51,-2,2);c.quadraticCurveTo(89,2,-21,-46);light(gold,3)});slash(p,aqua,false);break;
+        case '追风剑式':comet(p,aqua,5);for(let j=0;j<3;j++)blade(98*q-j*23,-28+j*22,.21,.7,aqua);break;
+        case '天外飞仙':comet(p,gold,5,true);blade(0,-117+185*q,pi/2,1.6,gold);seal(p,aqua,52);break;
+        case '回春术':lotus(p,jade);break;
+        case '缠藤咒':forest(p,false);ring(73-34*q,jade,2.6);break;
+        case '枯木逢春':forest(p,true);lotus(p,gold);break;
+        case '灵藤护心':forest(p,false);shield(p,jade,false);break;
+        case '青帝回天':seal(p,jade,62);forest(p,true);glow(0,-35,48,jade,.58);break;
+        case '惊雷诀':lightning(p,purple);break;
+        case '玄武印':shield(p,gold,false);seal(-p,aqua,64);break;
+        case '九霄雷狱':seal(-p,purple,67);for(let j=-1;j<=1;j++)group(j*42,14*Math.sin(a+j),.76,0,()=>lightning(p+j/9,j?purple:aqua));break;
+        case '镇岳印':peaks(p,false);break;
+        case '天罡震岳':peaks(p,true);ring(77*q,gold,3);break;
+        case '潮生诀':tide(p);break;
+        case '霜华引':ice(p,false);break;
+        case '水月镜':group(0,0,1,-.2,()=>{c.scale(.68,1);seal(-p,aqua,54);ring(62,aqua,3)});comet(p,aqua);break;
+        case '冰封千里':ice(p,true);ring(q*71,aqua,2);break;
+        case '沧海归墟':for(let j=0;j<3;j++)group(0,0,1.35-j*.32,a+j,()=>tide(p));glow(0,0,38,purple,.8);break;
+        case '焚心诀':comet(p,red);glow(0,0,62,red,q);burst(p,red,18);break;
+        case '赤焰轮':sunfire(p);ring(53,red,3);ring(64,gold,1);break;
+        case '火莲劫':lotus(p,red);sunfire(p);break;
+        case '离火归元':group(0,0,1,-a,()=>sunfire(1-p));burst(1-p,gold,14);break;
+        case '凤舞九霄':phoenix(p);break;
+        default:slash(p,ev.critical?gold:aqua,ev.critical);
+      }
+    }
+
+    const duration=preview!==undefined?1450:fast?303:defeated&&ev.boss?1000:867;
+    const move=(sel,frames,ms,delay=0)=>host.querySelector(sel)?.animate?.(frames,{duration:ms,delay,easing:'ease-out'});
+    if(ev&&left&&right){
+      const actor=host.querySelector('.adept');
+      if(actor){actor.dataset.cast=performance.now();actor.dataset.duration=duration}
+      move('.unit:not(.enemy) .rim',[{translate:'0'},{translate:'-3px 2px',offset:.12},{translate:fast?'9px -1px':'18px -3px',offset:.42},{translate:'0'}],duration*.72);
+      move('.unit.enemy .rim',[{filter:'brightness(1)'},{filter:'brightness(1.76)',translate:'8px -2px',offset:.25},{filter:'brightness(1)',translate:'0'}],duration*.48,duration*.2);
+      if(ev.incoming)move('.unit:not(.enemy) .rim',[{filter:'brightness(1)'},{filter:'brightness(1.5)',rotate:'-6deg'},{filter:'brightness(1)',rotate:'0deg'}],duration*.32,duration*.53);
+      if(ev.critical&&shake&&!fast)host.animate?.([{translate:'0'},{translate:'-3px 1px'},{translate:'3px -2px'},{translate:'-1px 1px'},{translate:'0'}],{duration:158,delay:178});
+      if(defeated||loss)move((loss?'.unit:not(.enemy)':'.unit.enemy')+' .rim',[{opacity:1},{opacity:.22,filter:'blur(5px)',translate:'0 -15px'}],duration*.49,duration*.49);
+    }
     function draw(t){
       if(preview!==undefined){at(center,t,p=>relic(p,preview));return}
       if(!left||!right){
@@ -189,15 +315,39 @@
       }
       const sword=ev.boss&&equipped[0],guard=ev.incoming&&equipped[1],heal=ev.heal&&equipped[2];
       const retreat=(t-.26)/.74;
-      at(right,t*1.18,p=>{
-        if(sword)relic(p,0);
-        else if(ev.school===0)fan(p,aqua,false);
-        else if(ev.school===1)lotus(p,jade);
-        else if(ev.school===2)lightning(p,purple);
-        else if(ev.school===3)tide(p);
-        else if(ev.school===4)sunfire(p);
-        else slash(p,ev.critical?gold:aqua,ev.critical);
+      if(ev.skill!=='普攻'||!small){
+        const flight=clamp(t*3.4),dx=right.x-left.x;
+        if(flight<1)group(left.x,left.y,1,0,()=>{
+          c.beginPath();c.moveTo(0,0);c.quadraticCurveTo(dx*flight*.45,-20,dx*flight,-12*Math.sin(flight*pi));light(color,1.6);
+          glow(dx*flight,-12*Math.sin(flight*pi),16,color,.95);
+        });
+      }
+      at(right,(t-.09)*1.14,p=>{
+        group(0,0,small?.91:1,0,()=>skillArt(p));
+        if(defeated&&p>.46)burst((p-.46)/.54,ev.boss?gold:aqua,19,true);
+        if(sword&&!small)ring(62*ease(p),gold,3);
+        if(ev.blocked)shield(p,aqua,ev.shatter);
+        if(ev.stun&&ev.school===3)ice(p,false);
+        if(ev.burning)for(let i=-1;i<=1;i++){
+          const u=(p*1.35+i*.22+1)%1;
+          group(i*27,38-u*55,1-u*.6,.2*Math.sin(6*p),()=>{
+            c.beginPath();c.moveTo(-6,7);c.bezierCurveTo(-18,-2,2,-15,0,-27);c.quadraticCurveTo(20,-3,6,7);c.fillStyle='#ff652dba';c.fill();light(gold,.8);
+          });
+        }
+        if(ev.critical){ring(ease(p)*67,gold,3);burst(p,gold,20)}
       });
+      if(ev.guard)at(left,retreat,p=>shield(p,aqua,false));
+      if(ev.reflected)at(left,retreat,p=>ring(77*ease(p),gold,2));
+      if(gear>=0){
+        const hue=['#e1efe7','#56f5b2','#59dfff','#d7a0ff','#ffd273','#ff916c'][gear];
+        group(right.x,right.y,1,0,()=>{
+          const h=right.r*1.35,w=gear>=4?18:9;
+          c.globalAlpha*=Math.sin(t*pi);
+          const g=c.createLinearGradient(0,-h,0,h);
+          g.addColorStop(0,hue+'00');g.addColorStop(1,hue);
+          c.fillStyle=g;c.fillRect(-w,-h,w*2,h*2);glow(0,h*.4,36,hue,.92);
+        });
+      }
       // Keep the face and damage legible when all four relics are worn.
       const absorb=defeated&&equipped[3],mend=ev.heal>1;
       const early=mend&&(absorb||guard||ev.counter)?t*2.3:t;
@@ -213,21 +363,29 @@
       });
       if(guard)at(left,ev.counter?(t-.62)/.38:(t-.39)/.61,p=>relic(p,1));
       if(drop)at(right,retreat,p=>{seal(p,gold,63);burst(p,gold,31)});
+      if(ev.previewing)return;
       const num=v=>v>=10000?+(v/10000).toFixed(1)+'万':v;
-      const skill=sword?'诛邪':ev.skill==='普攻'?ev.combo?.split('·')[0]:ev.skill;
+      const skill=ev.skill==='普攻'?(sword?'诛邪':!fast&&ev.combo?.split('·')[0]):ev.skill;
       if(skill)caption(right,t,skill,sword||ev.school===4?'#ffe0a8':'#c2fff1',-.23);
       caption(right,t,ev.blocked&&!ev.damage?'护盾 '+num(ev.blocked):(ev.critical?'暴击 ':'')+'−'+num(ev.damage),ev.critical?'#ffe173':'#ffefd0',.43,ev.critical);
-      if(ev.incoming)caption(left,retreat,(guard?'御虚 ':'')+'−'+num(ev.incoming),'#ffb69b',.48);
-      if(mend)caption(left,early,(heal?'归元 ':'')+'+'+num(ev.heal),'#aeffbf',-.23);
-      if(ev.counter)caption(left,retreat,ev.counter,'#ffbc88',-.23);
+      if(ev.incoming&&!(fast&&mend))caption(left,retreat,(guard?'御虚 ':'')+'−'+num(ev.incoming),'#ffb69b',.48);
+      if(mend&&fast)caption(left,t,'+'+num(ev.heal)+(ev.incoming?'  −'+num(ev.incoming):''),jade,.45);
+      if(mend&&!fast)caption(left,early,(heal?'归元 ':'')+'+'+num(ev.heal),'#aeffbf',-.23);
+      if(ev.counter||ev.stun||ev.reflected)caption(left,retreat,ev.stun?'定身':ev.reflected?'反震':ev.counter,'#ffbc88',-.36);
       if(absorb)caption(left,mend?(t-.38)/.62:t,'纳灵','#efdcff',-.23);
     }
-    const start=performance.now(),duration=preview!==undefined?1450:speed===3?338:840;
+    const start=performance.now();let last=-Infinity;
     function animate(now){
       if(!canvas.isConnected)return;
       const t=clamp((now-start)/duration);
       if(t>=1||document.hidden||reduced.matches){canvas.remove();return}
-      c.clearRect(0,0,box.width,box.height);draw(t);requestAnimationFrame(animate);
+      if(now-last>=1000/fps-1){
+        last=now;c.clearRect(0,0,box.width,box.height);
+        // The hit stop is entirely visual.
+        const lock=!fast&&ev?.critical;
+        const beat=lock&&t>.32?(t<.4?.32:.32+(t-.4)*.68/.6):t;
+        draw(defeated&&ev?.boss&&!fast?1-(1-beat)**1.43:beat);
+      }requestAnimationFrame(animate);
     }
     requestAnimationFrame(animate);
   }
