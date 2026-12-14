@@ -69,7 +69,7 @@ test('难度倍率只影响秘境，神装概率边界精确，普通神装与�
     const s=enter(0,tier),m=G.foe(s.run);
     assert.equal(m.hp,Math.round(53*d.hp));assert.equal(m.atk,Math.round(12*d.atk));
     for(const boss of [true,false]){
-      const edge=d.drop/(boss?1000:10000);
+      const edge=d.drop/(boss?10000:100000);
       const it=G.rollRelic(s,8,boss,()=>edge-1e-8,tier);
       assert.equal(it.q,5);assert.equal(it.seal,boss?2:undefined);
       assert.equal(G.rollRelic(s,8,boss,()=>edge,tier),null);
@@ -81,7 +81,7 @@ test('难度倍率只影响秘境，神装概率边界精确，普通神装与�
 });
 test('高难度首领实战掉落专属神装、带灵纹的装备与灵纹石，连战不降档',()=>{
   const s=enter(8,3,true);s.repeat=true;s.run.enemy=1;
-  const seq=[.6,.6,.6,.009999];
+  const seq=[.6,.6,.6,.0009999];
   G.beat(s,()=>seq.shift()??.6);
   assert.equal(s.paths.runes,3);assert.equal(s.paths.depths[8],3);
   assert.equal(s.bag[0].mark,3);assert.equal(s.vault[0].seal,2);assert.equal(s.run.wins,1);
@@ -153,7 +153,9 @@ test('铭刻需要同一秘境通关，消耗灵纹石并保留神通、宝石�
 test('高难度在线分步、离线和读档续战完全一致，灵纹奖励不重复',()=>{
   const s=hero(80);s.repeat=true;s.clears[0]=1;s.paths.depths[0]=2;
   G.start(s,0,3);const r=reload(s),ra=seeded(99),rb=seeded(99);
-  const e=G.advance(s,120000,ra);assert.ok(s.run.wins>10);assert.equal(e.materials[5],s.run.wins*3);
+  const e=G.advance(s,120000,ra);assert.ok(s.run.wins>10);assert.ok(s.run.reward.cores>0&&s.run.reward.cores<s.run.wins);
+  assert.equal(e.materials[5],s.run.reward.runes);assert.equal(s.run.reward.runes,s.run.reward.cores*3);
+  assert.equal(s.run.reward.cores,s.paths.cores[0]);
   for(let t=200;t<=120000;t+=200)G.advance(r,t,rb);
   for(const k of ['run','bag','vault','paths','clears','kills','stones'])assert.deepEqual(r[k],s[k]);
   const next=reload(r);G.advance(next,120000,rb);assert.equal(next.paths.runes,s.paths.runes);

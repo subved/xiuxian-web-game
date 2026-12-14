@@ -80,7 +80,8 @@ test('灵宠均可在指定秘境获得，首杀给灵卵，再战积累兽印',
     const s=fight(z,w),x=s.paths;
     s.run.enemy=1;G.beat(s,half);
     assert.equal(x.eggs[id],1);assert.equal(x.seals[id],1);
-    for(let k=0;k<2;k++)X.drops(s,{z,w},mob,half);
+    X.drops(s,{z,w},mob,half);assert.equal(x.seals[id],1);
+    for(let k=0;k<2;k++)X.drops(s,{z,w},mob,low);
     assert.equal(x.eggs[id],1);assert.equal(x.seals[id],3);
     X.act(s,'capture',id);assert.equal(x.eggs[id],2);assert.equal(x.seals[id],0);
     assert.equal(reload(s).paths.eggs[id],2);
@@ -133,14 +134,14 @@ test('洞府在线与离线共用收成时间，切种、停炉及八小时上�
   for(let i=0;i<6;i++)X.act(s,'build',i);
   assert.deepEqual(x.build,[1,1,1,1,1,1]);assert.equal(s.stones,0);
   X.act(s,'autoBrew',2);pet(s,0);const other=reload(s);
-  tick(s,15*60000+1234);for(let i=0;i<900;i++)tick(other,1000);tick(other,1234);
+  tick(s,75*60000+1234);for(let i=0;i<4500;i++)tick(other,1000);tick(other,1234);
   assert.deepEqual(other.paths,x);assert.ok(Math.abs(other.xp-s.xp)<1e-6);
   assert.equal(x.rest,1234);assert.equal(s.stones,150);assert.equal(x.iron,21);
   assert.equal(x.wisdom,40);assert.equal(s.pills[1],10);assert.equal(x.herbs,0);
-  assert.equal(x.pets[0].lv,2);assert.ok(x.omen>=0);assert.equal(x.minutes,15);
+  assert.equal(x.pets[0].lv,2);assert.ok(x.omen>=0);assert.equal(x.minutes,75);
   X.act(s,'sow');X.act(s,'autoBrew',0);
   const report=tick(s,2*G.CAP);
-  assert.equal(report.delta,G.CAP);assert.equal(x.fruit,482);assert.equal(x.minutes,495);
+  assert.equal(report.delta,G.CAP);assert.equal(x.fruit,98);assert.equal(x.minutes,555);
   assert.deepEqual(reload(s).paths,x);
 });
 
@@ -230,7 +231,7 @@ test('三宗贡献、兑换和晋升按宗门保留，境界不足时不扣贡�
   assert.equal(x.rank[0],0);assert.equal(x.merit[0],20);assert.equal(s.pills[1],0);
   s.lv=4;X.act(s,'promote');assert.equal(x.merit[0],0);assert.equal(x.rank[0],1);
   x.merit[0]=48;X.act(s,'exchange',3,half);assert.equal(x.gems[1],1);assert.equal(x.merit[0],0);
-  s.stones=600;G.join(s,1);X.drops(s,{z:0,w:2},34,half);X.drops(s,{z:0,w:5},35,half);
+  s.stones=600;G.join(s,1);X.drops(s,{z:0,w:2},34,low);X.drops(s,{z:0,w:5},35,low);
   assert.deepEqual(x.merit,[0,3,0]);G.join(s,0);assert.deepEqual(x.rank,[1,0,0]);
   s.lv=80;x.merit[0]=X.rankCost.slice(2).reduce((n,v)=>n+v,0);
   for(let k=0;k<5;k++)X.act(s,'promote');
@@ -238,8 +239,8 @@ test('三宗贡献、兑换和晋升按宗门保留，境界不足时不扣贡�
 });
 
 test('奇遇可暂缓，条件不足不清除，已领奖不能再次领取',()=>{
-  const s=hero(),x=s.paths;tick(s,900000,high);assert.equal(x.omen,3);
-  tick(s,900000,low);assert.equal(reload(s).paths.omen,3);
+  const s=hero(),x=s.paths;tick(s,3599999,high);assert.equal(x.omen,-1);tick(s,1,high);assert.equal(x.omen,3);
+  tick(s,3600000,low);assert.equal(reload(s).paths.omen,3);
   X.act(s,'omen',1,low);assert.equal(x.omen,3);
   s.stones=160;X.act(s,'omen',1,low);X.act(s,'omen',1,low);
   assert.equal(x.gems[0],2);assert.equal(s.stones,0);assert.equal(x.omen,-1);

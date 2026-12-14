@@ -147,7 +147,7 @@ test('各宗门都能通过三场试炼，战斗中途和获胜后可读档，�
 
 test('吐纳冷却、任务奖励不可重复领取',()=>{
   const s=G.fresh(0,half);assert.equal(G.claim(s),0);
-  assert.equal(G.breathe(s),'');assert.equal(s.xp,29);
+  assert.equal(G.breathe(s),'');assert.equal(s.xp,21);
   assert(G.breathe(s));assert.equal(s.breaths,1);
   assert.equal(G.claim(s),30);assert.equal(G.claim(s),0);
   G.advance(s,1300);assert.equal(G.breathe(s),'');assert.equal(s.breaths,2);
@@ -156,7 +156,7 @@ test('吐纳冷却、任务奖励不可重复领取',()=>{
 test('离线结算限时 8 小时，再次读取不重复结算，倒拨时间无收益',()=>{
   const s=G.fresh(0,half);s.auto=false;
   const e=G.advance(s,12*3600000);
-  assert.equal(e.delta,G.CAP);assert(Math.abs(s.xp-(18+2.2*G.CAP/1000))<1e-8);
+  assert.equal(e.delta,G.CAP);assert(Math.abs(s.xp-(18+.55*G.CAP/1000))<1e-8);
   const prev=JSON.stringify(s);
   G.advance(s,12*3600000);G.advance(s,5000);assert.equal(JSON.stringify(s),prev);
 });
@@ -165,7 +165,7 @@ test('丹药增益按实际时长生效，重复服用延长，过期不多算',
   const s=G.fresh(0,half);s.auto=false;
   G.consume(s,2);G.craft(s,2);G.consume(s,2);
   assert.equal(s.buffs[2],1200000);
-  G.advance(s,1300000);assert.equal(s.xp,18+1200*4.4+100*2.2);assert.equal(G.rate(s),2.2);
+  G.advance(s,1300000);assert.equal(s.xp,18+1200*1.1+100*.55);assert.equal(G.rate(s),.55);
   const gold=s.stones;assert(G.craft(s,1));assert.equal(s.stones,gold);
   assert.equal(G.consume(s,1),'');assert.equal(G.stats(s).atk,31);G.advance(s,1900000);assert.equal(G.stats(s).atk,22);
 });
@@ -205,7 +205,9 @@ test('散修初探青竹林可带回装备，拜师修炼后能通关，首通�
     assert.equal(s.result.reward.stones,s.stones-120);
   }
   const s=disciple();s.repeat=false;G.start(s,0);G.advance(s,30000,half);const a=s.result.reward;
-  G.start(s,0);G.advance(s,60000,half);assert.equal(a.stones-s.result.reward.stones,50);
+  const carry=s.lootCarry.stones;
+  G.start(s,0);G.advance(s,60000,half);
+  assert.equal((a.stones-s.result.reward.stones)*10+2*carry-s.lootCarry.stones,500);
 });
 
 test('跨境限制、前置通关限制、失败后可重新挑战',()=>{
@@ -291,26 +293,28 @@ test('三宗均能从新档走完九境与十处秘境，不直接改等级、�
     const rng=random(517+school);
     let s=G.fresh(0,half);
     G.chooseRole(s,'female','云舒');
-    G.join(s,school);G.learn(s,school*3);
+    G.join(s,school);G.learn(s,school*3);G.breathe(s);
     function upgrade(){
       if(s.bag.length)G.recycle(s,G.recycleList(s).map(g=>g.id));
       G.equipAll(s);
       const ids=[school*3,school*3+1];
-      for(const id of ids)while(s.known[id]<5&&!G.learn(s,id)){}
-      for(let j=1;j<=12;j++)for(let i=0;i<4;i++)if(s.forge[i]<j&&s.stones>=5000+G.forgePrice(s,i))G.forge(s,i);
+      while(G.claim(s)){}
+      const reserve=s.lv<27?500:s.lv<54?1500:5000;
+      for(const id of ids)while(s.known[id]<5&&s.stones>=G.price(s,id)+reserve&&!G.learn(s,id)){}
+      for(let j=1;j<=12;j++)for(let i=0;i<4;i++)if(s.forge[i]<j&&s.stones>=reserve+G.forgePrice(s,i))G.forge(s,i);
     }
     function clear(z){
       for(let k=0;k<80&&s.clears[z]<5;k++){
         if(s.buffs[1]<=s.clock&&s.pills[1])G.consume(s,1);
         assert.equal(G.start(s,z),'');
-        G.advance(s,s.clock+(z===0?1800000:180000),rng);
+        G.advance(s,s.clock+(z===0?1800000:600000),rng);
         if(s.run)G.finish(s,'leave');
         upgrade();
       }
       assert(s.clears[z]>=5,G.schools[school].name+' · '+G.zones[z].name);
     }
     for(let to=1;to<=8;to++){
-      for(let i=0;i<32&&(!G.atGate(s)||s.xp<G.need(s.lv));i++)G.advance(s,s.clock+G.CAP,rng);
+      for(let i=0;i<64&&(!G.atGate(s)||s.xp<G.need(s.lv));i++)G.advance(s,s.clock+G.CAP,rng);
       assert.equal(s.lv,to*9-1);
       if(to===1){
         clear(0);for(let k=0;k<3;k++)assert.equal(G.craft(s,k),'');
@@ -326,7 +330,7 @@ test('三宗均能从新档走完九境与十处秘境，不直接改等级、�
       assert.equal(G.breakthrough(s,to),'');
       s=reload(s);assert.equal(G.realm(s.lv),to);
     }
-    for(let i=0;i<32&&s.lv<G.MAX;i++)G.advance(s,s.clock+G.CAP,rng);
+    for(let i=0;i<64&&s.lv<G.MAX;i++)G.advance(s,s.clock+G.CAP,rng);
     assert.equal(G.rank(s.lv),'渡劫九重');assert.equal(s.sex,'female');
     clear(9);
     while(G.claim(s)){}
@@ -344,7 +348,7 @@ test('灵根阶品影响修速，五行有各自天赋，重测只在开局有�
     assert.equal(G.reroll(s,sequence(.2,x,0,0,0,0,.9)),'');
     assert(Math.max(...s.fate.apt)>=70);speeds.push(G.rate(s));
   }
-  assert.deepEqual(speeds,[2.2,2.4,2.7,3]);
+  assert.deepEqual(speeds,[.55,.6,.675,.75]);
   for(let i=0;i<5;i++){
     G.reroll(s,sequence((i+.5)/5,.9));
     const r=G.roots[i];assert.equal(s.fate.root,i);assert.equal(G.bonuses(s)[r.key],r.value);
@@ -398,13 +402,14 @@ test('八类词条作用于实战、静修和妖兽掉落，卸下即解除',()=
   const speed=G.rate(s);assert(speed>G.rate(s,[null,null,null,null]));
   assert(G.skillFactor(s,0)<f);
   s.repeat=false;G.start(s,0);G.advance(s,60000,half);
-  assert.equal(s.result.reward.stones,50+4*Math.round(6*1.1*1.16)+Math.round(12*1.1*1.16)+Math.round(24*1.1*1.16));
+  const raw=Math.round(6*1.1)+4*Math.round(6*1.1*1.16)+Math.round(12*1.1*1.16)+Math.round(24*1.1*1.16);
+  assert.equal(s.result.reward.stones,50+Math.floor(raw/10));assert.equal(s.lootCarry.stones,raw%10);
   G.unequip(s,gear.slot);assert.equal(G.bonuses(s).stones,0);assert(G.rate(s)<speed);
 });
 test('神装按每只妖兽独立判定，概率边界精确，不挤掉普通掉落',()=>{
-  assert.deepEqual(G.dropOdds,{mob:10000,boss:1000});
+  assert.deepEqual(G.dropOdds,{mob:100000,boss:10000});
   const s=G.fresh(0,half);
-  for(const [boss,denom] of [[false,1e4],[true,1e3]]){
+  for(const [boss,denom] of [[false,1e5],[true,1e4]]){
     assert(G.rollRelic(s,0,boss,sequence(.999/denom)));
     assert.equal(G.rollRelic(s,0,boss,sequence(1/denom)),null);
     assert.equal(G.rollRelic(s,0,boss,half),null);
@@ -417,7 +422,7 @@ test('神装按每只妖兽独立判定，概率边界精确，不挤掉普通�
   while(!G.isBoss(s.run))G.beat(s,half);
   assert.equal(s.vault.length,1);assert.equal(s.bag.length,0);
   s.run.enemy=1;
-  G.beat(s,sequence(.5,.5,.5,.000999));
+  G.beat(s,sequence(.5,.5,.5,.0000999));
   assert.equal(s.vault.length,2);assert.equal(s.bag.length,1);assert.equal(s.result.reward.gear,3);
   assert.equal(s.result.reward.divine,2);assert.equal(s.result.reward.top.q,5);
   assert.deepEqual(reload(s),s);
@@ -470,15 +475,15 @@ test('词条参与装备评分、推荐和批量分解保护',()=>{
   assert.deepEqual(G.recycleList(s),[a]);assert.equal(G.equipAll(s),1);assert.equal(s.equip[0],b);
 });
 
-test('纯静修前往筑基约 45 分钟，后续各重需求仍单调递增',()=>{
+test('纯静修前往筑基约 181 分钟，后续各重需求仍单调递增',()=>{
   const s=G.fresh(0,half);
   for(let i=0;i<G.MAX;i++){
     const old=Math.round(20*1.165**Math.min(44,i)*1.095**Math.max(i-44,0))*5;
     assert(G.need(i)>=old*2.5);
     if(i)assert(G.need(i)>G.need(i-1));
   }
-  G.advance(s,44*60e3);assert(G.atGate(s)&&s.xp<G.need(s.lv));
-  G.advance(s,46*60e3);assert(G.atGate(s)&&s.xp>=G.need(s.lv));
+  G.advance(s,180*60e3);assert(G.atGate(s)&&s.xp<G.need(s.lv));
+  G.advance(s,181*60e3);assert(G.atGate(s)&&s.xp>=G.need(s.lv));
 });
 
 test('聚灵丹按当前修速计 60 秒，读档与跨界不解除调息，不影响破境扣丹',()=>{
@@ -505,7 +510,7 @@ test('御剑追击不会阻止精英第 3 回合重击，击败回复 15%，无�
   s.run.hp=20;s.run.enemy=1;
   G.beat(s,half);
   assert.equal(s.run.hp,20+Math.round(G.stats(s).hp*.15));
-  assert.equal(s.clears[0],0);assert.equal(s.run.reward.stones,13);assert.equal(s.run.wins,0);
+  assert.equal(s.clears[0],0);assert.equal(s.run.reward.stones,1);assert.equal(s.lootCarry.stones,3);assert.equal(s.run.wins,0);
   G.beat(s,half);assert.equal(s.run.w,3);assert.equal(s.run.turn,0);
 });
 
@@ -528,7 +533,7 @@ test('十境首领第二回合发动主招，御剑不改变其伤害和效果',
 });
 
 test('普通、精英、首领的新概率在实际掉落中生效，第三关不会误判为首领',()=>{
-  for(const [w,rate] of [[0,.0001],[2,.0001],[11,.001]]){
+  for(const [w,rate] of [[0,.00001],[2,.00001],[11,.0001]]){
     for(const [roll,success] of [[rate-.0000001,true],[rate,false]]){
       const s=G.fresh(0,half);s.lv=G.MAX;s.xp=0;s.clears.fill(1);
       G.start(s,9);s.run.w=w;s.run.enemy=1;

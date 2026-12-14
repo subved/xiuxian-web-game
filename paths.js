@@ -22,10 +22,13 @@ function create(){
     ['万魂幡','收集兽魂，每三回合召灵出击','幡灵 · 每两回合召灵一次'],
     ['山河图','提高静修速度，灵田、矿脉增产','画灵 · 洞府灵草和矿石产量翻倍']
   ];
+  const harvestMinutes=5,omenMinutes=60;
+  const harvestIn=x=>(harvestMinutes-x.minutes%harvestMinutes)*60000-x.rest;
+  const materialRate=.2;
   const buildings=[
-    ['灵田','每分钟收获灵草或灵果'],['聚灵阵','每级提高 5% 修炼速度'],
-    ['灵矿','每分钟产出灵石与玄铁'],['丹炉','消耗灵草自动炼丹，精进丹器技艺'],
-    ['灵兽园','每分钟培养出战灵宠'],['藏经阁','每分钟自动参悟，积攒心得']
+    ['灵田','收获灵草或灵果'],['聚灵阵','每级提高 5% 修炼速度'],
+    ['灵矿','产出灵石与玄铁'],['丹炉','消耗灵草自动炼丹，精进丹器技艺'],
+    ['灵兽园','培养出战灵宠'],['藏经阁','自动参悟，积攒心得']
   ];
   const styles=[
     ['剑修','会心','每三回合追加一道剑气，提升暴击率'],
@@ -169,6 +172,8 @@ function create(){
     const x=s.paths;x.rest+=ms;
     while(x.rest>=60000){
       x.rest-=60000;x.minutes++;
+      if(x.omen<0&&x.minutes%omenMinutes===0)discover(s,rng);
+      if(x.minutes%harvestMinutes!==0)continue;
       const [field,ore,stones,xp,study]=yields(x);
       if(x.crop)x.fruit+=field;else x.herbs+=field;
       x.iron+=ore;s.stones+=stones;x.wisdom+=study;
@@ -177,32 +182,36 @@ function create(){
         const made=Math.min(Math.floor(x.herbs/3),Math.ceil(x.build[3]/3));
         x.herbs-=3*made;s.pills[x.autoPill]+=made;s.crafted+=made;
       }
-      if(x.omen<0&&x.minutes%15===0)discover(s,rng);
     }
   }
   function discover(s,rng){
     s.paths.omen=pick(omens.length,rng);
     G.log(s,'奇遇「'+omens[s.paths.omen][0]+'」待抉择，可在万象中查看。','gold');
   }
-  // Normal loot is resolved first. Only the boss of this zone can award its seal.
-  function drops(s,b,id,rng){
+  // Each difficulty's first clear guarantees materials. Gear, pills and gems roll separately.
+  function drops(s,b,id,rng,first=false){
     const x=s.paths,boss=G.isBoss(b),z=b.z,elite=G.elite(z,b.w);
+    const materials=first||rng()<materialRate;
     const p=pets.find(k=>k.mob===id&&k.z===z);
     if(p){
-      if(!x.seals[p.id]&&!x.eggs[p.id]&&!x.pets[p.id]&&x.hatch?.id!==p.id){
+      const newPet=!x.seals[p.id]&&!x.eggs[p.id]&&!x.pets[p.id]&&x.hatch?.id!==p.id;
+      if(newPet){
         x.eggs[p.id]++;
         G.log(s,'收得'+G.beasts[id]+'灵卵，可前往万象孵化。','gold');
       }
-      x.seals[p.id]++;
+      if(newPet||materials)x.seals[p.id]++;
     }
-    if(x.artifact===3)x.souls+=1+z;
-    if(s.sect>=0&&(boss||elite))x.merit[s.sect]+=boss?2+z:1;
-    if(elite){x.herbs++;x.iron+=1+Math.floor(z/3)}
+    if(materials){
+      if(x.artifact===3)x.souls+=1+z;
+      if(s.sect>=0&&(boss||elite))x.merit[s.sect]+=boss?2+z:1;
+      if(elite){x.herbs++;x.iron+=1+Math.floor(z/3)}
+      if(boss){x.cores[z]++;x.sand+=1+Math.floor(z/3);x.wisdom+=1+z}
+    }
     if(boss){
-      x.cores[z]++;x.sand+=1+Math.floor(z/3);x.wisdom+=1+z;
-      if(rng()<.035+.01*z)x.gems[pick(3,rng)]++;
-      if(x.omen<0&&(!s.clears[z]||rng()<.055))discover(s,rng);
+      if(rng()<(.035+.01*z)*materialRate)x.gems[pick(3,rng)]++;
+      if(x.omen<0&&(!s.clears[z]||rng()<.055*materialRate))discover(s,rng);
     }
+    return materials;
   }
   function feedable(s){return G.recycleList(s).filter(it=>it.gem==null&&!it.pins?.length)}
   const foodValue=it=>(it.zone+1)*(it.q+1)*2;
@@ -464,7 +473,7 @@ function create(){
   return {bind:api=>G=api,init,valid,validGear,pets,traits,treasures,buildings,styles,ranks,rankLevel,rankCost,
     shop,medicines,gems,sets,legends,omens,towerMods,maxFloor,setCounts,add,petNeed,buildCost,artNeed,
     learnCost,success,yields,clock,drops,feedable,foodValue,devour,act,washCost,gearAction,petAttack,support,
-    training,artifactStats,styleStats,towerZone,guardian,towerReward,conquer};
+    harvestMinutes,harvestIn,omenMinutes,materialRate,training,artifactStats,styleStats,towerZone,guardian,towerReward,conquer};
 }
 if(typeof module!=='undefined'&&module.exports)module.exports=create;
 else root.YunPaths=create;

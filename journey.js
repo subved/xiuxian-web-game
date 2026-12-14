@@ -55,11 +55,12 @@ window.YunJourney=function({G,read,panel,btn,chip,icon,beast,openView,popup,clos
   }
   function farm(){
     const a=x(),s=read(),[field,ore,stones,xp,study]=X.yields(a);
-    const per=['每分钟 '+field+' '+(a.crop?'灵果':'灵草'),'修炼速度 +'+a.build[1]*5+'%',
-      '每分钟 '+stones+' 灵石、'+ore+' 玄铁',a.autoPill<0?'已停炉':'每分钟最多 '+Math.ceil(a.build[3]/3)+' 枚'+G.pills[a.autoPill].name,
-      '出战灵宠每分钟 +'+xp+' 经验','每分钟 +'+study+' 心得'];
+    const cycle='每 '+X.harvestMinutes+' 分钟';
+    const per=[cycle+' '+field+' '+(a.crop?'灵果':'灵草'),'修炼速度 +'+a.build[1]*5+'%',
+      cycle+' '+stones+' 灵石、'+ore+' 玄铁',a.autoPill<0?'已停炉':cycle+'最多 '+Math.ceil(a.build[3]/3)+' 枚'+G.pills[a.autoPill].name,
+      '出战灵宠'+cycle+' +'+xp+' 经验',cycle+' +'+study+' 心得'];
     return jhead(1,chip(s.stones))+strip(['灵草',a.herbs],['灵果',a.fruit],['玄铁',a.iron],['心得',a.wisdom])+
-      `<p class="jNote">每分钟产出自动入账，单次离线最多结算 8 小时。距下次收成 <b id="harvestClock">${duration(60000-a.rest)}</b></p>`+
+      `<p class="jNote">${cycle}收成，离线最多结算 8 小时。距下次收成 <b id="harvestClock">${duration(X.harvestIn(a))}</b></p>`+
       X.buildings.map(([name,desc],i)=>{
         const lv=a.build[i];
         let more='';
@@ -97,14 +98,14 @@ window.YunJourney=function({G,read,panel,btn,chip,icon,beast,openView,popup,clos
       (a.hatch?`<div class="jPrompt">待选 · ${petName(a.hatch.id)}${action('compare','对比天赋',0,true)}</div>`:'')+
       `<div class="petLine">${X.pets.map((_,j)=>btn('x-pet',buddyPic(j)+'<span>'+petName(j)+'</span>'+(a.eggs[j]?'<b>'+a.eggs[j]+'</b>':a.companion===j?'<b>战</b>':''),'petPick'+(i===j?' picked':'')+(!a.pets[j]&&!a.eggs[j]?' ghost':''),j)).join('')}</div>
       <div class="petMain"><div class="petPicture">${buddyPic(i)}</div><div><h3>${petName(i)} ${p?'<small>'+(p.evo?'成兽':'幼兽')+' · '+p.lv+' 级</small>':''}</h3>
-        <p>${d.skill} · ${d.desc}</p>${p?traits(p):'<small>首次击败该兽必得灵卵。每次击败获得 1 枚兽印。</small>'}</div></div>
+        <p>${d.skill} · ${d.desc}</p>${p?traits(p):'<small>首次击败该兽必得灵卵与兽印。</small>'}</div></div>
       ${p?`<div class="petTrain">${bar(p.xp,X.petNeed(p))}<small>${p.lv<30?'经验 '+p.xp+' / '+X.petNeed(p):'已满级'} · 每次培养消耗 1 灵果或 5 灵草</small>
         <div class="actions">${action('deploy',has?'休息':'出战',i,!has)}${action('feed','培养 +100',i,true,p.lv===30)}
           ${p.evo?'':action('evolve','进化',i)}</div>
         ${p.evo?'':'<p class="hint">满 5 级，用 3 兽印与 150 灵石进化，协战威力提升 60%。</p>'}</div>`:''}
       ${strip(['灵卵',a.eggs[i]],['兽印',a.seals[i]],['灵果',a.fruit],['灵草',a.herbs])}
       <div class="actions">${action('capture','捕捉 · 3 兽印',i,false,a.seals[i]<3)}${action('hatch','孵化灵卵',i,true,!a.eggs[i]||!!a.hatch)}</div>
-      <p class="jNote">在${G.zones[d.z].name}第 ${G.zones[d.z].mobs.indexOf(d.mob)+1} 关遇见。孵化有 4% 概率变异，同种可择优继承等级和进化。${btn('zone','查看路线 ›','link',d.z)}</p>`;
+      <p class="jNote">在${G.zones[d.z].name}第 ${G.zones[d.z].mobs.indexOf(d.mob)+1} 关遇见。重复挑战有 ${percent(X.materialRate)} 概率掉落兽印。孵化有 4% 概率变异，同种可择优继承等级和进化。${btn('zone','查看路线 ›','link',d.z)}</p>`;
   }
   function compare(){
     const h=x().hatch;if(!h)return;
@@ -156,7 +157,7 @@ window.YunJourney=function({G,read,panel,btn,chip,icon,beast,openView,popup,clos
         <small>已持有 ${G.zones[f].prefix}精魄 ${a.cores[f]} · 成功可得珍品至仙品，自动锁定。</small>
         <div class="actions">${action('smith','2 精魄 · 6 玄铁 · '+(f+1)*80+' 灵石炼制',f*4+slot,true,!s.clears[f]||!a.build[3])}</div></div>
         <h4 class="jSection">上古神装 · 必定铸成</h4>
-        <p class="jNote">每件消耗对应秘境精魄 240、玄铁 120。每次通关获得 1 精魄。上古首领掉落神装时也会直接获得对应专属装备。</p>
+        <p class="jNote">每件消耗对应秘境精魄 240、玄铁 120。各难度首通必得 1 精魄，重复挑战掉率 ${percent(X.materialRate)}。上古首领掉落神装时也会直接获得对应专属装备。</p>
         ${legends(true)}`;
   }
   function legends(craft){
@@ -214,7 +215,7 @@ window.YunJourney=function({G,read,panel,btn,chip,icon,beast,openView,popup,clos
       <p>攻击与静修速度 +${r*3}%</p><small>宗门贡献与身份分开记录，转宗仍保留。</small></div></div>
       <div class="jBox"><div class="jRanks">${X.ranks.map((name,i)=>'<span class="'+(i<=r?'earned':'')+'">'+name+'</span>').join('')}</div>
       ${r===5?'<p>你已执掌宗门。</p>':bar(a.merit[j],X.rankCost[next])+`<p>晋升${X.ranks[next]}需 ${G.rank(X.rankLevel[next])}，消耗 ${X.rankCost[next]} 贡献。</p>${action('promote','晋升',0,true)}`}</div>
-      <h4 class="jSection">捐献丹药</h4><small>每次捐出 5 枚，获得 10 贡献。击败精英得 1 贡献，首领得 2 至 11 贡献。</small>
+      <h4 class="jSection">捐献丹药</h4><small>每次捐出 5 枚，获得 10 贡献。掉落材料时，精英给 1 贡献，首领给 2 至 11 贡献。重复挑战掉率 ${percent(X.materialRate)}。</small>
       <div class="jChoices">${G.pills.map((p,i)=>action('donate',p.name+' ×5',i,false,s.pills[i]<5)).join('')}</div>
       <h4 class="jSection">功勋阁</h4>${X.shop.map(([label,c],i)=>row(tile([5,7,10,13,12][i]),label,'消耗 '+c+' 贡献',action('exchange','兑换',i,false,a.merit[j]<c))).join('')}`;
   }
@@ -262,7 +263,7 @@ window.YunJourney=function({G,read,panel,btn,chip,icon,beast,openView,popup,clos
   function omen(){
     const a=x(),e=X.omens[a.omen];
     return jhead(9,e?'有缘相逢':'静待机缘')+`<div class="jBanner story"><div><small>栖云峰　·　山行记</small><h3>${e?e[0]:'山静云深'}</h3></div>${tile(15)}</div>
-    <div class="jBox"><p>${e?e[1]:'秘境首通或反复历练有机会遇见奇事。每静修 15 分钟，若无待办机缘，也会触发一次。'}</p>
+    <div class="jBox"><p>${e?e[1]:'秘境首通或反复历练有机会遇见奇事。每静修 '+X.omenMinutes+' 分钟，若无待办机缘，也会触发一次。'}</p>
     ${e?`<div class="storyBtns">${action('omen',e[2],0,true)}${action('omen',e[3],1)}${go(0,'留下标记 · 稍后再来','btn quiet')}</div><small>未选择前会保留本次机缘，挂机与连战继续进行。</small>`:btn('zones','前往历练','btn primary')}</div>`;
   }
   function render(){

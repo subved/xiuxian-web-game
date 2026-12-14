@@ -42,14 +42,18 @@
     {name:'长生佩',skill:'归元',effect:'每回合回复最大气血的 3%'},
     {name:'乾坤戒',skill:'纳灵',effect:'修炼速度 +45%'}
   ];
-  const dropOdds={mob:10000,boss:1000};
+  const dropOdds={mob:100000,boss:10000};
   const tiers=[
     {name:'普通',hp:1,atk:1,drop:1,mark:'',bonus:0,cost:0},
     {name:'困难',hp:2.5,atk:1.5,drop:2,mark:'玄纹',bonus:8,cost:8},
     {name:'噩梦',hp:6,atk:2.5,drop:5,mark:'地纹',bonus:16,cost:16},
     {name:'炼狱',hp:15,atk:4,drop:10,mark:'天纹',bonus:24,cost:24}
   ];
-  const gearRates={normal:.09,elite:.22,boss:.55};
+  const gearRates={normal:.01,elite:.03,boss:.06,perTier:.02};
+  const pillRates={mob:.01,boss:.08};
+  const bossGearRate=tier=>gearRates.boss+gearRates.perTier*tier;
+  const dungeonDivisor=10;
+  const idleFactor=.25;
   const sword={percent:120,cd:6};
   const mutations=[
     ['铁甲','防御提高 70%'],['凶猛','攻击提高 16%'],
@@ -278,7 +282,7 @@
   }
   function fresh(now=Date.now(),rng=Math.random) {
     const s={v:3,sex:null,fate:rollFate(rng),vault:[],trialWon:0,name:'云归客',lv:0,xp:18,stones:120,sect:-1,clock:now,created:now,
-      auto:true,repeat:true,speed:3,quiet:false,reduced:false,paths:X.init(),
+      auto:true,repeat:true,speed:3,quiet:false,reduced:false,paths:X.init(),lootCarry:{stones:0,xp:0},
       breaths:0,nextTap:0,crafted:0,quest:0,kills:0,uid:1,gearCount:0,
       pills:[2,1,1],buffs:[0,0,0],clears:zones.map(()=>0),equip:slots.map(()=>null),
       forge:slots.map(()=>0),bag:[],known:spells.map(()=>0),active:[],logs:[],run:null,result:null};
@@ -291,7 +295,10 @@
     s.logs.unshift({time:s.clock,text,tone}); if(s.logs.length>55)s.logs.length=55;
   }
 
-  const rate=(s,equipment=s.equip)=>Math.round((2+s.lv*.22)*(1+realm(s.lv)*.42)*(1+bonuses(s,equipment).speed/100)*(s.sect===1?1.25:1)*(s.buffs[2]>s.clock?2:1)*10)/10;
+  function rate(s,equipment=s.equip){
+    const base=(2+s.lv*.22)*(1+realm(s.lv)*.42)*(1+bonuses(s,equipment).speed/100);
+    return Math.round(base*(s.sect===1?1.25:1)*(s.buffs[2]>s.clock?2:1)*10)*idleFactor/10;
+  }
   function ascend(s,manual=false) {
     if(!s.auto&&!manual)return 0;
     const before=s.lv;
@@ -514,7 +521,7 @@
     const {scale,id}=gates[b.trial].trial;
     return {id,hp:215*scale,atk:21*scale,def:4*scale};
   }
-  const rewards=()=>({stones:0,xp:0,gear:0,pills:[0,0,0],recycled:0,kills:0,top:null,divine:0});
+  const rewards=()=>({stones:0,xp:0,gear:0,pills:[0,0,0],recycled:0,kills:0,top:null,divine:0,cores:0,runes:0});
   function start(s,z,tier=0){
     if(s.run)return '尚有一场战斗未结束';
     const locked=lock(s,z,tier);if(locked)return locked;
@@ -575,21 +582,30 @@
     const txt=status==='win'?'通关':status==='loss'?'惜败于':'离开';
     log(s,txt+zones[b.z].name+' · '+tiers[b.tier||0].name+'，获得 '+b.reward.stones+' 灵石。',status==='win'?'gold':'');
   }
+  // Preserve sub-unit rewards across kills, retreats and saves. Rounding per
+  // monster would erase the starter XP and most low-level treasure bonuses.
+  function payout(s,key,raw){
+    const total=s.lootCarry[key]+raw;
+    s.lootCarry[key]=total%dungeonDivisor;
+    return Math.floor(total/dungeonDivisor);
+  }
   function loot(s,b,rng){
-    const R=b.reward,boss=isBoss(b),z=b.z,strong=elite(z,b.w);
-    let stone=Math.round((boss?24:strong?12:6)*(1+z*.7)*(.9+rng()*.4)*(1+bonuses(s).stones/100));
-    const xp=s.lv===MAX?0:Math.round((boss?7:strong?3:1)*1.6**z);
+    const R=b.reward,boss=isBoss(b),z=b.z,strong=elite(z,b.w),tier=b.tier;
+    const first=boss&&(!s.clears[z]||tier>s.paths.depths[z]);
+    const baseStones=Math.round((boss?24:strong?12:6)*(1+z*.7)*(.9+rng()*.4)*(1+bonuses(s).stones/100));
+    let stone=payout(s,'stones',baseStones);
+    const xp=s.lv===MAX?0:payout(s,'xp',Math.round((boss?7:strong?3:1)*1.6**z));
     s.kills++;R.kills++;R.xp+=xp;gain(s,xp);
     const picked=[];
     // This roll happens once per non-trial kill, even when no normal gear drops.
-    const tier=b.tier||0,sacred=rollRelic(s,z,boss,rng,tier);
+    const sacred=rollRelic(s,z,boss,rng,tier);
     if(sacred){
       keep(s,sacred);s.gearCount++;R.gear++;R.divine++;R.top=sacred;
       picked.push('神装「'+itemName(sacred)+'」');
       log(s,zones[z].name+'掉落极品神装「'+itemName(sacred)+'」，已入神藏。','gold');
     }
-    const rate=boss?gearRates.boss:strong?gearRates.elite:gearRates.normal;
-    if(s.kills===1||boss&&(!s.clears[z]||tier)||rng()<rate) {
+    const rate=boss?bossGearRate(tier):strong?gearRates.elite:gearRates.normal;
+    if(s.kills===1||first||rng()<rate) {
       const it=item(s,z,boss,rng);
       if(boss&&tier)it.mark=tier;
       const value=keep(s,it);
@@ -598,19 +614,22 @@
       if(!R.top||it.q>R.top.q||(it.q===R.top.q&&isBetter(s,it,R.top)))R.top=it;
       picked.push(qualities[it.q]+'·'+itemName(it));
     }
-    if(boss||rng()<.16){
+    if(first||rng()<(boss?pillRates.boss:pillRates.mob)){
       const p=Math.floor(rng()*3);s.pills[p]++;R.pills[p]++;picked.push(pills[p].name);
     }
     if(boss&&!s.clears[z]){stone+=50*(z+1);picked.push('首通奖励')}
-    if(boss&&tier){
-      s.paths.runes+=tier;
+    const materials=X.drops(s,b,foe(b).id,rng,first);
+    if(boss){
       s.paths.depths[z]=Math.max(tier,s.paths.depths[z]);
-      picked.push('灵纹石 +'+tier);
+      if(materials){
+        R.cores++;picked.push(zones[z].prefix+'精魄 +1');
+        if(tier){s.paths.runes+=tier;R.runes+=tier;picked.push('灵纹石 +'+tier)}
+      }
     }
-    X.drops(s,b,foe(b).id,rng);
-    if(boss)picked.push(zones[z].prefix+'精魄 +1');
     R.stones+=stone;s.stones+=stone;
-    line(b,'灵石 +'+stone+(picked.length?' · '+picked.join(' · '):''));
+    if(xp)picked.unshift('修为 +'+xp);
+    if(stone)picked.unshift('灵石 +'+stone);
+    if(picked.length)line(b,picked.join(' · '));
   }
   const bossFactor=(s,b)=>isBoss(b)&&divine(s.equip[0])?1.35:1;
   // All damage sources share one shield and phase transition, including sword and thorns.
@@ -712,8 +731,9 @@
     if(!Number.isFinite(now)||now<=s.clock)return null;
     const gap=now-s.clock,delta=Math.min(gap,CAP);
     const startLv=s.lv,initialStones=s.stones,kills=s.kills,gears=s.gearCount,divines=divineCount(s);
+    const battle=s.run?.reward,priorXP=battle?.xp||0,priorCores=battle?.cores||0;
     let amount=0,event=null,end=s.clock+delta;
-    const x=s.paths,startMat=[x.herbs,x.iron,x.wisdom,x.fruit,s.crafted,x.runes];
+    const x=s.paths,startMat=[x.herbs,x.iron,x.wisdom,x.fruit,s.crafted,x.runes,x.sand];
     while(s.clock<end) {
       const speed=rate(s), b=s.run, period=1050/s.speed;
       let step=Math.min(end-s.clock,60000-x.rest);
@@ -730,8 +750,10 @@
     s.clock=now;
     if(gap>=60000){
       log(s,'离线修炼 '+Math.floor(delta/60000)+' 分钟，修为 +'+Math.floor(amount)+'。','jade');
-      const materials=[x.herbs,x.iron,x.wisdom,x.fruit,s.crafted,x.runes].map((v,i)=>v-startMat[i]);
-      return {offline:true,delta,materials,amount:Math.floor(amount),gain:s.lv-startLv,stones:s.stones-initialStones,kills:s.kills-kills,gear:s.gearCount-gears,divine:divineCount(s)-divines};
+      const materials=[x.herbs,x.iron,x.wisdom,x.fruit,s.crafted,x.runes,x.sand].map((v,i)=>v-startMat[i]);
+      materials.push((battle?.cores||0)-priorCores);
+      return {offline:true,delta,materials,amount:Math.floor(amount),battleXP:(battle?.xp||0)-priorXP,
+        gain:s.lv-startLv,stones:s.stones-initialStones,kills:s.kills-kills,gear:s.gearCount-gears,divine:divineCount(s)-divines};
     }
     return event;
   }
@@ -781,7 +803,16 @@
     if(legacy&&s.run)delete s.run.interrupted;
     if(s?.paths)delete s.paths.autoGuard;
     if(!X.valid(s?.paths))throw Error('万象存档不完整');
-    const validLoot=r=>r&&vec(r.pills,3)&&[r.stones,r.xp,r.gear,r.recycled,r.kills,r.divine].every(x=>integer(x))&&r.divine<=r.gear&&(!r.top||validGear(r.top));
+    if(s.lootCarry===undefined)s.lootCarry={stones:0,xp:0};
+    if(!['stones','xp'].every(k=>integer(s.lootCarry?.[k],dungeonDivisor-1)))throw Error('秘境收益余数无效');
+    // Previously each clear paid a core and tier runes. Backfill only the
+    // displayed totals of an old session, never the player's inventory.
+    for(const b of [s.run,s.result])if(b?.reward&&typeof b.reward==='object'){
+      const wins=b.tower||b.trial?0:b.wins;
+      if(b.reward.cores===undefined)b.reward.cores=wins;
+      if(b.reward.runes===undefined)b.reward.runes=wins*(b.tier||0);
+    }
+    const validLoot=r=>r&&vec(r.pills,3)&&[r.stones,r.xp,r.gear,r.recycled,r.kills,r.divine,r.cores,r.runes].every(x=>integer(x))&&r.divine<=r.gear&&(!r.top||validGear(r.top));
     if(!s||s.v!==3||![null,'male','female'].includes(s.sex)||![0,6,7,8].includes(s.trialWon)||
       !s.fate||!integer(s.fate.root,roots.length-1)||!integer(s.fate.grade,grades.length-1)||
       !vec(s.fate.apt,3,100)||s.fate.apt.some(v=>v<40)||Math.max(...s.fate.apt)<70||
@@ -832,7 +863,7 @@
     return s;
   }
   const api={MAX,CAP,BAG,rank,need,slots,props,qualities,pills,schools,spells,zones,beasts,powers,missions,realms,
-    tiers,sword,gearRates,mutations,tactics,aura,rageBonus,recommended,
+    tiers,sword,gearRates,pillRates,bossGearRate,mutations,tactics,aura,rageBonus,recommended,
     roots,grades,affixes,relics,dropOdds,divine,divineCount,rollFate,reroll,aptitude,bonuses,score,rollRelic,toggleLock,unequip,
     realm,atGate,gates,requirements,breakthrough,chooseRole,startTrial,foe,isBoss,elite,nodeType,special,
     X,startTower,moveFor,monsterSkills,makeGear,legend,rollMods,clampLife,
