@@ -12,7 +12,7 @@ function novice(){
 }
 test('81 ranks cover 100 full days even with unlimited XP, gate materials and repeated reloads',()=>{
   assert.equal(R.at.length,G.MAX+1);
-  assert.deepEqual(R.at.filter((_,i)=>i%9===0||i===G.MAX).map(v=>v/day),[0,.5,2,7,16,28,43,60,79,100]);
+  assert.deepEqual(R.at.filter((_,i)=>i%9===0||i===G.MAX).map(v=>v/day),[0,.5,4,9,17,28,43,60,79,100]);
   for(let i=0;i<G.MAX;i++){
     assert.ok(Number.isSafeInteger(R.at[i+1])&&R.at[i+1]>R.at[i]);
     const s=novice();
@@ -25,7 +25,7 @@ test('81 ranks cover 100 full days even with unlimited XP, gate materials and re
     assert.equal(s.lv,i%9===8?i:i+1);
     if(G.atGate(s)&&s.lv===i)assert.equal(G.ready(s),true);
   }
-  assert.deepEqual(timeline('overflow'),[.5,2,7,16,28,43,60,79,100]);
+  assert.deepEqual(timeline('overflow'),[.5,4,9,17,28,43,60,79,100]);
 });
 test('first rank needs 30 seconds and enough XP with auto on or off',()=>{
   let s=novice();
@@ -62,7 +62,7 @@ test('one daily settlement gives the same practice and idle XP as three eight-ho
   assert.equal(a.lv,b.lv);assert.ok(Math.abs(a.xp-b.xp)<.0001);
   assert.equal(a.road.time,b.road.time);assert.equal(a.paths.minutes,1440);
   assert.equal(b.paths.minutes,1440);
-  assert.equal(timeline('once').at(-1),136);
+  assert.equal(timeline('once').at(-1),138);
 });
 test('gate keeps banked time and XP, never consumes items early and still checks trial timing',()=>{
   const s=novice();s.clears[0]=1;G.gain(s,1e9);

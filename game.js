@@ -155,7 +155,7 @@ function drawHUD(){
   const p=G.stats(s),level=G.rank(s.lv),cap=G.need(s.lv),max=s.lv===G.MAX,full=G.ready(s),rest=R.left(s);
   const gate=G.atGate(s),target=G.realms[G.realm(s.lv)+1];
   put('cyclePct',Math.floor(R.realmProgress(s)*100)+'%');
-  put('cycleLeft',s.lv<12&&!full?nextRankHint(gate):rest?'还需 '+spanTime(rest):'已圆满');
+  put('cycleLeft',s.lv<18&&!full?nextRankHint(gate):rest?'还需 '+spanTime(rest):'已圆满');
   document.body.dataset.hero=s.sex||'male';
   put('name',s.name);put('member',G.schools[s.sect]?.name||'散修');
   put('power',short(p.power));put('stones',short(s.stones));put('pills',short(sum(s.pills)));
@@ -363,6 +363,16 @@ function showRoad(c=G.realm(s.lv)){
     <div class="roadNav" id="roadNav"></div><div id="roadBody"></div>`,'road');
   drawRoad();
 }
+function foundationSchedule(){
+  const start=9,end=18;
+  const rows=Array.from({length:end-start},(_,i)=>{
+    const lv=start+i;
+    return `<tr${s.lv===lv?' aria-current="step"':''}><th scope="row">${G.rank(lv).slice(2)}</th><td>${milestone(R.at[lv+1]-R.at[lv])}</td><td>${n(G.need(lv))}</td></tr>`;
+  });
+  return `<details class="foundationSchedule"><summary>九重周天明细 · 共 ${shortTime(R.at[end]-R.at[start])}</summary>
+    <table class="tierTable"><thead><tr><th>筑基</th><th>本重周天</th><th>所需修为</th></tr></thead><tbody>${rows.join('')}</tbody></table>
+    <p class="jNote">周天可以提前积攒。修为和周天都满才能升重，九重圆满后需在九境图中手动结丹。</p></details>`;
+}
 function drawRoad(){
   const c=roadPage,ch=R.chapters[c],max=s.lv===G.MAX;
   const seals=s.road.marks.reduce((v,mask)=>v+mask.toString(2).replaceAll('0','').length,0);
@@ -392,6 +402,7 @@ function drawRoad(){
     </div>
     ${c===8?'<small class="roadFinal">五重强化 +11、灵宠 29 级，七重法宝十阶，八重灵宠 30 级、心法十重，九重强化 +12。</small>':''}
     ${c===0&&s.lv<9?`<p class="jNote">炼气五重可学第二门功法。通关青竹林后，六重可进寒月洞。累计修行满 ${milestone(R.ends[0])} 且九重圆满，可在九境图消耗一枚聚灵丹筑基。</p>`:''}
+    ${c===1?foundationSchedule():''}
     ${goals}
     ${c===3&&!R.has(s,3,1)?'<small class="roadFinal">困难及以上首领可掉落灵纹装备和灵纹石。也可通关装备来源秘境的困难难度后，在行囊铭刻并穿戴两件。</small>':''}
     ${c===8&&!R.has(s,8,0)?'<small class="roadFinal">上古专属神装可从大荒泽及之后的秘境获得，也可在万象中用精魄和玄铁炼制。</small>':''}

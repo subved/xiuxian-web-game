@@ -75,7 +75,7 @@ test('离线、服丹与连战不能替玩家消耗破境材料，手动确认�
   s.auto=false;const rem=s.xp-G.need(s.lv);
   assert.equal(G.breakthrough(s,1),'');assert.equal(s.lv,9);
   assert.equal(s.xp,rem);assert.equal(s.pills[0],0);assert(G.breakthrough(s,1));
-  s.auto=true;G.ascend(s);assert.equal(s.lv,14);assert.ok(G.Road.left(s)>0);
+  s.auto=true;G.ascend(s);assert.equal(s.lv,11);assert.ok(G.Road.left(s)>0);
 });
 
 function prepared(to,school=0){

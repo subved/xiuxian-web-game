@@ -435,3 +435,10 @@ dialog[data-page="rates"] .popbody{padding:15px 18px 18px}
   .openingGuide~.track{margin-bottom:7px}
   .openingGuide~.combatBtns{position:sticky;bottom:0;z-index:2;background:#eff0e8;padding:5px 0 9px}
 }
+
+.foundationSchedule{margin-block:9px;padding:0 10px;border-radius:7px;background:#e2ebe2;color:var(--pine)}
+.foundationSchedule summary{cursor:pointer;font-weight:600;font-size:.92rem;line-height:1.5;padding:10px 0}
+.foundationSchedule .tierTable{margin:0;font-variant-numeric:tabular-nums}
+.foundationSchedule .tierTable td,.foundationSchedule .tierTable th{padding:5px 2px}
+.foundationSchedule tr[aria-current=step]{background:#ffe7b7;color:#70491a;font-weight:600}
+.foundationSchedule .jNote{padding-bottom:10px}

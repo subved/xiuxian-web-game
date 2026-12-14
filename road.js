@@ -2,17 +2,11 @@
 (function(root){
 'use strict';
 const day=86400000;
-// The first two realms share the first 48 hours. The rest use uniform
-// segments within each realm, reaching 合体 on day 43 and 渡劫九重 on day 100.
-// Reach ranks 2–6 during a first 50-minute session. The last three
-// ranks and the gate continue on the same real-time clock while away.
+// The last Qi step takes 5h and the first Golden Core step takes 13h20.
+// The nine intervening steps total 84h, so Golden Core opens on day 4.
 const qiSeconds=[30,90,180,600,1500,3000,7200,12600,18000];
-const foundationMinutes=[180,195,210,225,240,255,270,285,300];
-const laterDays=[5,9,12,15,17,19,21];
-const previousDays=[1,3,6,8,11,14,17,19,21];
-// Yellow roots gain at least 110% of the base rate. A 109% target
-// leaves a small rounding margin without requiring pills or dungeon XP.
-const openingFactors=[2,...Array(8).fill(1.09),1.35,1.35,1.5,1.7];
+const foundationMinutes=Array.from({length:9},(_,i)=>360+50*i);
+const laterDays=[5,8,11,15,17,19,21];
 const baseRate=lv=>(2+lv*.22)*(1+Math.floor(lv/9)*.42)*.25;
 const at=[0],xp=[];
 for(let lv=0;lv<80;lv++){
@@ -20,9 +14,11 @@ for(let lv=0;lv<80;lv++){
   const ms=r===0?qiSeconds[lv]*1000:r===1?foundationMinutes[lv-9]*60000:
     laterDays[r-2]*day/(r===8?8:9);
   at.push(at[lv]+ms);
-  // Retain the V11.15 cap for the longer middle-realm steps.
-  const costTime=r?Math.min(ms,previousDays[r]*day/(r===8?8:9)):ms;
-  const factor=openingFactors[lv]??(1.8+r*.1);
+  // Yellow roots cover the first 12 hours even without extra practice.
+  // Bridge 109% to 200% steadily. The old 8h XP cap flattened late ranks.
+  // Keep the existing 14-day XP budget for 炼虚's 15 days of cycles.
+  const costTime=r===5?14*day/9:ms;
+  const factor=lv===0?2:r===0?1.09:r===1?(109+9*(lv-8))/100:1.8+r*.1;
   xp.push(Math.round(costTime/1000*baseRate(lv)*factor));
 }
 const ends=Array.from({length:9},(_,i)=>at[Math.min((i+1)*9,80)]);
@@ -35,10 +31,18 @@ const enough=s=>s.xp>=remaining[s.lv];
 const left=s=>s.lv===80?0:Math.max(0,at[s.lv+1]-s.road.time);
 const ready=s=>s.lv<80&&!left(s)&&s.xp>=xp[s.lv];
 const realmProgress=s=>s.lv===80?1:Math.max(0,Math.min(1,(s.road.time-at[s.lv])/(at[s.lv+1]-at[s.lv])));
-const init=()=>({time:0,marks:Array(9).fill(0),pace:2});
+const init=()=>({time:0,marks:Array(9).fill(0),pace:3});
+// V11.17 used 3h–5h steps, then 5, 9 and 12 days for the next
+// three realms. Both schedules meet again at the start of 炼虚 (day 28).
+const priorAt=at.slice(0,10);
+for(let lv=9;lv<45;lv++){
+  const duration=lv<18?(180+15*(lv-9))*60000:[5,9,12][Math.floor(lv/9)-2]*day/9;
+  priorAt.push(priorAt[lv]+duration);
+}
+const priorFoundationXP=[20600,23550,29656,37803,47204,52425,57913,63667,69689];
 // A v11.16 save can already have passed the new character's next
 // milestone. Keep earned ranks, completion fractions and banked surplus.
-function migratePace(s){
+function migrateOpening(s){
   const road=s.road;
   if(road.pace===2)return;
   if(road.pace!==undefined)throw Error('周天版本无效');
@@ -49,12 +53,31 @@ function migratePace(s){
     const start=durations.slice(0,i).reduce((a,b)=>a+b)*1000;
     if(road.time>=start){
       const earned=Math.min(1,(road.time-start)/(durations[i]*1000));
-      road.time=Math.max(road.time,at[i]+Math.floor(earned*(at[i+1]-at[i])));
+      road.time=Math.max(road.time,priorAt[i]+Math.floor(earned*(priorAt[i+1]-priorAt[i])));
       const prior=[30,31,57,100,135,174,249,332,423,916,1449,5649,19322,47204,84291,102956,107229,111503][i];
-      if(xp[i]>prior&&s.xp<xp[i])s.xp+=Math.min(s.xp/prior,1)*(xp[i]-prior);
+      const target=i<9?xp[i]:priorFoundationXP[i-9];
+      if(target>prior&&s.xp<target)s.xp+=Math.min(s.xp/prior,1)*(target-prior);
     }
   }
   road.pace=2;
+}
+function migratePace(s){
+  const road=s.road;
+  if(road.pace===3)return;
+  migrateOpening(s);
+  // Map the earned fraction of the current time segment, respecting time
+  // already banked across multiple ranks while waiting at a manual gate.
+  if(s.lv>=9&&s.lv<45&&road.time>=priorAt[s.lv]&&road.time<priorAt[45]){
+    let i=s.lv;
+    while(road.time>=priorAt[i+1])i++;
+    const fraction=(road.time-priorAt[i])/(priorAt[i+1]-priorAt[i]);
+    road.time=Math.max(road.time,at[i]+Math.floor(fraction*(at[i+1]-at[i])));
+  }
+  if(s.lv>=9&&s.lv<18){
+    const prior=priorFoundationXP[s.lv-9];
+    s.xp=Math.min(1e14,s.xp+Math.min(1,s.xp/prior)*(xp[s.lv]-prior));
+  }
+  road.pace=3;
 }
 const limits=[
   [2,5,1,1],[3,8,2,2],[4,12,3,3],[5,16,4,4],[6,20,5,5],

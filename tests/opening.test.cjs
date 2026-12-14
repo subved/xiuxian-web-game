@@ -4,9 +4,9 @@ const assert=require('node:assert/strict');
 const G=require('../world.js');
 const R=G.Road,hour=3600000,minute=60000;
 const reload=s=>G.restore(JSON.stringify(s));
-test('开局 50 分钟升至炼气六重，12 小时才能筑基，48 小时金丹，100 天满级',()=>{
+test('开局 50 分钟升至炼气六重，12 小时才能筑基，96 小时金丹，100 天满级',()=>{
   assert.deepEqual(R.at.slice(1,10).map(ms=>ms/minute),[.5,2,5,15,40,90,210,420,720]);
-  assert.deepEqual(R.ends,[12*hour,...[2,7,16,28,43,60,79,100].map(d=>d*R.day)]);
+  assert.deepEqual(R.ends,[12*hour,...[4,9,17,28,43,60,79,100].map(d=>d*R.day)]);
   for(const grade of G.grades.keys()){
     const s=G.fresh(0,()=>.5);s.fate.grade=grade;
     G.chooseRole(s,'male');
@@ -46,7 +46,7 @@ test('高额修为不绕过 12 小时门槛，离线不会自动扣除聚灵丹'
   assert.equal(G.breakthrough(s,1),'');assert.ok(s.lv>=9);
 });
 test('旧版进度等比例保留，已可筑基的旧档无需重新等待，反复读档不重复补偿',()=>{
-  for(const [lv,minutes,stored,newMin,newXp] of [[1,.875,15.5,1.25,27],[8,22,211.5,570,9221.5],[8,25,425,720,18445],[8,720,423,720,18443],[9,29,458,810,10300]]){
+  for(const [lv,minutes,stored,newMin,newXp] of [[1,.875,15.5,1.25,27],[8,22,211.5,570,9221.5],[8,25,425,720,18445],[8,720,423,720,18443],[9,29,458,900,18006]]){
     const s=G.fresh(0,()=>.5);G.chooseRole(s,'male');s.lv=lv;s.xp=stored;
     s.road.time=minutes*minute;s.clears[0]=1;delete s.road.pace;
     const t=reload(s);
@@ -58,5 +58,6 @@ test('旧版进度等比例保留，已可筑基的旧档无需重新等待，�
   assert.equal(reload(fresh).road.time,0);
   const later=G.fresh(0,()=>.5);later.lv=18;later.road.time=2*R.day;
   const old=structuredClone(later);delete old.road.pace;
+  later.road.time=4*R.day;
   assert.deepEqual(reload(old),later);
 });
