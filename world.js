@@ -8,7 +8,9 @@
   const realm = n => Math.floor(n/9);
   const rank = n => realms[realm(n)] + digits[n%9] + '重';
   const atGate = s => s.lv<MAX && s.lv%9===8;
-  const need = n => n>=MAX ? 0 : Math.round(20 * 1.165**Math.min(44,n) * 1.095**Math.max(n-44,0)) * 5;
+  const pacing = [5,4.5,4,3.5,3.2,3,2.8,2.65,2.5];
+  const baseNeed = n => Math.round(20 * 1.165**Math.min(44,n) * 1.095**Math.max(n-44,0)) * 5;
+  const need = n => n>=MAX ? 0 : Math.round(baseNeed(n)*pacing[realm(n)]);
   const slots = ['灵剑','法袍','玉佩','灵戒'];
   const props = ['攻击','防御','气血','攻击'];
   const qualities = ['凡品','良品','珍品','玄品','仙品','神品'];
@@ -39,7 +41,7 @@
     {name:'长生佩',skill:'归元',effect:'每回合回复最大气血的 3%'},
     {name:'乾坤戒',skill:'纳灵',effect:'修炼速度 +45%'}
   ];
-  const dropOdds={mob:1000000,boss:100000};
+  const dropOdds={mob:10000,boss:1000};
   const divine=it=>it?.q===5;
   const divineCount=s=>s.vault.length+s.equip.filter(divine).length;
   const rand=(rng,size)=>Math.floor(rng()*size);
@@ -67,7 +69,7 @@
     return a;
   }
   const pills = [
-    {name:'聚灵丹', icon:2, cost:65, desc:'立即获得当前静修速度下 120 秒的修为。'},
+    {name:'聚灵丹', icon:2, cost:65, seconds:60, cooldown:90000, desc:'立即获得 60 秒静修的修为。药力需 90 秒化开，期间可照常破境。'},
     {name:'赤阳丹', icon:12, cost:95, desc:'攻击提高 40%，持续 10 分钟。重复服用延长时间。'},
     {name:'清心丹', icon:13, cost:110, desc:'修炼速度提高 100%，持续 10 分钟。重复服用延长时间。'}
   ];
@@ -90,23 +92,50 @@
   ].map(([name,cd,mul,heal,stun,flavor],id)=>({
     id,name,cd,mul,heal,stun,flavor,school:Math.floor(id/3),lv:[0,4,13][id%3],price:[0,160,850][id%3]
   }));
-  const beasts = ['青岚狼','碧鳞蛇','九尾灵狐','夜翼蝠','玄冰蝎','啸月白虎','噬焰鸦','熔岩巨灵','赤炎牛王','幽魂使','紫睛魔猿','九幽蛟龙','镇门金狮','金雷麒麟','焚天神凰','太古苍龙'];
-  const zones = [
-    ['青竹林',0,'青竹','竹海深处，狐火引路。',[0,1,2],1,'#8ddfb4'],
-    ['寒月洞',5,'霜华','月光落在冰封的洞口。',[3,4,5],2.6,'#9fdbff'],
-    ['赤焰谷',12,'赤霄','熔岩翻涌，业火不熄。',[6,7,8],6.1,'#ffa679'],
-    ['幽冥渊',21,'幽冥','幽雷响起，深渊苏醒。',[9,10,11],15,'#d7b0ff'],
-    ['凌霄殿',31,'凌霄','金阙云开，神凰振羽。',[12,13,14],39,'#ffce78'],
-    ['天外天',41,'太虚','苍龙盘踞，尽头即仙门。',[13,14,15],98,'#ffe8a4']
-  ].map(([name,lv,prefix,desc,mobs,scale,color],i)=>({i,name,lv,prefix,desc,mobs,scale,color}));
-  const powers=[
-    ['狐火','造成 165% 伤害'],
-    ['霜牙','造成 145% 伤害，忽略一半防御'],
-    ['浴火','造成 150% 伤害，回复自身 8% 气血'],
-    ['蚀魂','额外扣除你 6% 的最大气血'],
-    ['凰焰','造成双倍伤害'],
-    ['逆鳞','造成 180% 伤害，忽略一半防御']
+const beasts = [
+    '青岚狼','碧鳞蛇','九尾灵狐','夜翼蝠','玄冰蝎','啸月白虎','噬焰鸦','熔岩巨灵',
+    '赤炎牛王','幽魂使','紫睛魔猿','九幽蛟龙','镇门金狮','金雷麒麟','焚天神凰','太古苍龙',
+    '瘴云蟾','铁甲鳄','枯骨灵鹿','镇泽玄武','逐星鲨','赤甲蟹将','噬魂海妖','吞星巨鲲',
+    '金翎鹏','六牙白象','赤发夜叉','不动明王','紫电豹','霜羽雷鸮','三首狱犬','灭世雷龙'
   ];
+  // Elite positions are one-based like the route shown to the player. Only the last node is a boss.
+  const zones = [
+    ['青竹林',0,'青竹','竹海深处，狐火引路。',[0,1,0,3,1,2],[3],1,1,'#8ddfb4'],
+    ['寒月洞',5,'霜华','月光落在冰封的洞口。',[3,4,0,3,4,5],[3,5],2.6,1,'#9fdbff'],
+    ['赤焰谷',12,'赤霄','熔岩翻涌，业火不熄。',[6,7,4,6,3,7,8],[3,6],6.1,1.12,'#ffa679'],
+    ['幽冥渊',21,'幽冥','幽雷响起，深渊苏醒。',[9,10,3,1,9,10,11],[3,6],15,1.28,'#d7b0ff'],
+    ['凌霄殿',31,'凌霄','金阙云开，神凰振羽。',[12,13,6,12,7,6,13,14],[3,7],39,1.5,'#ffce78'],
+    ['天外天',41,'太虚','苍龙盘踞，天门之外还有天。',[13,14,12,9,13,12,14,15],[3,7],98,1.72,'#ffe8a4'],
+    ['大荒泽',50,'沧溟','瘴雾漫过枯林，玄武背负古碑浮出水泽。',[16,17,18,1,16,17,10,18,19],[3,6,8],230,1.94,'#90e0bc'],
+    ['葬星海',59,'星澜','星河倒悬入海，巨鲲一息吞尽千星。',[20,21,22,17,21,20,9,22,23],[3,6,8],540,2.16,'#a4c8ff'],
+    ['浮屠天宫',68,'梵天','钟鸣九霄，金身法相镇守最后一重天门。',[24,25,26,12,24,25,13,24,26,27],[3,6,9],1250,2.4,'#ffd28b'],
+    ['太初雷狱',76,'劫天','万雷归一，雷龙在劫云中睁开双眼。',[28,29,30,13,29,28,26,30,29,28,30,31],[3,6,8,11],2600,2.75,'#d6b2ff']
+  ].map(([name,lv,prefix,desc,mobs,elites,scale,difficulty,color],i)=>({
+    i,name,lv,prefix,desc,mobs,elites,scale,difficulty,color,boss:mobs.at(-1),
+    power:Math.round(scale*difficulty*[340,380,410,450,500,570,670,775,900,1150][i])
+  }));
+  // Name, description, attack multiplier, fraction of defense pierced, extra max HP damage, self healing.
+  const powers=[
+    ['狐火','造成 165% 伤害',1.65],
+    ['霜牙','造成 145% 伤害，忽略一半防御',1.45,.5],
+    ['浴火','造成 150% 伤害，回复自身 8% 气血',1.5,0,0,.08],
+    ['蚀魂','额外扣除你 6% 的最大气血',1,0,.06],
+    ['凰焰','造成双倍伤害',2],
+    ['逆鳞','造成 180% 伤害，忽略一半防御',1.8,.5],
+    ['玄甲回潮','造成 160% 伤害，回复自身 12% 气血',1.6,0,0,.12],
+    ['星海鲸吞','造成 150% 伤害，额外扣除你 10% 的最大气血',1.5,0,.1],
+    ['明王破障','无视防御，造成 180% 伤害',1.8,1],
+    ['万雷归墟','造成双倍伤害，无视一半防御，额外扣血 12%',2,.5,.12]
+  ];
+  const elitePower=['重击','造成 150% 伤害',1.5];
+  const isBoss=b=>b.w===zones[b.z].mobs.length-1;
+  const elite=(z,w)=>zones[z].elites.includes(w+1);
+  const nodeType=(z,w)=>isBoss({z,w})?'首领':elite(z,w)?'精英':'妖兽';
+  // The telegraph and the actual attack share the same timing, including in trials.
+  function special(b,turn=b.turn+1){
+    if(isBoss(b))return turn%4===0?powers[b.z]:null;
+    return elite(b.z,b.w)&&turn%3===0?elitePower:null;
+  }
   const missions = [
     ['凝神吐纳','在洞府凝神吐纳一次','home',s=>s.breaths>0||s.lv>=8,30],
     ['初探秘境','通关一次青竹林','zones',s=>s.clears[0]>0,60],
@@ -121,7 +150,11 @@
     ['踏破幽冥','通关幽冥渊','zones',s=>s.clears[3]>0,1500],
     ['凌霄之巅','通关凌霄殿','zones',s=>s.clears[4]>0,2200],
     ['苍龙问道','通关天外天','zones',s=>s.clears[5]>0,5000],
-    ['渡劫圆满','修至渡劫九重','home',s=>s.lv===MAX,10000]
+    ['雾锁大荒','通关大荒泽','zones',s=>s.clears[6]>0,6000],
+    ['星河归海','通关葬星海','zones',s=>s.clears[7]>0,8000],
+    ['天宫问心','通关浮屠天宫','zones',s=>s.clears[8]>0,9000],
+    ['渡劫圆满','修至渡劫九重','home',s=>s.lv===MAX,10000],
+    ['万雷归寂','通关太初雷狱','zones',s=>s.clears[9]>0,20000]
   ];
   // Indexed by the destination realm. Conditions without a cost are milestones.
   const gates = [
@@ -131,11 +164,11 @@
     {name:'碎丹成婴', rules:[['zone',3,2],['skills',2,1],['pill',3,2]]},
     {name:'元神出窍', rules:[['zone',3,3],['skills',1,3],['stones',1000]]},
     {name:'炼神还虚', rules:[['zone',5,4],['forge',8],['pill',5,2]]},
-    {name:'神形合一', rules:[['zone',1,5],['temper',4,3],['trial',1]],
+    {name:'神形合一', rules:[['zone',1,6],['temper',4,3],['trial',1]],
       trial:{title:'归一心劫',z:3,scale:210}},
-    {name:'万法归一', rules:[['skills',2,5],['stones',5000],['trial',1]],
+    {name:'万法归一', rules:[['zone',1,7],['skills',2,5],['stones',5000],['trial',1]],
       trial:{title:'涅槃火劫',z:4,scale:500}},
-    {name:'引雷淬体', rules:[['temper',4,5],['elixirs',9],['trial',1]],
+    {name:'引雷淬体', rules:[['zone',1,8],['temper',4,5],['elixirs',9],['trial',1]],
       trial:{title:'九霄雷劫',z:5,scale:1120}}
   ];
   // The requirements panel and the transaction below use the same counts.
@@ -343,8 +376,12 @@
   function consume(s,i){
     if(!s.pills[i])return '丹药不足';
     if(i===0&&s.lv===MAX)return '渡劫九重已圆满';
-    s.pills[i]--;if(i===0)gain(s,Math.round(120*rate(s)));
-    else s.buffs[i]=Math.max(s.clock,s.buffs[i])+600000;
+    if(i===0&&s.buffs[0]>s.clock)return '聚灵丹药力尚未化开';
+    s.pills[i]--;
+    if(i===0){
+      gain(s,Math.round(pills[0].seconds*rate(s)));
+      s.buffs[0]=s.clock+pills[0].cooldown;
+    }else s.buffs[i]=Math.max(s.clock,s.buffs[i])+600000;
     log(s,'服用'+pills[i].name+'。','jade');return '';
   }
   function join(s,i){
@@ -369,20 +406,27 @@
   }
   function claim(s){
     const m=missions[s.quest];if(!m||!m[3](s))return 0;
-    s.quest++;s.stones+=m[4];log(s,'完成「'+m[0]+'」，灵石 +'+m[4]+'。','gold');return m[4];
+    s.quest++;
+    if(s.claimedCap&&missions[s.quest]?.[0]==='渡劫圆满')s.quest++;
+    s.stones+=m[4];log(s,'完成「'+m[0]+'」，灵石 +'+m[4]+'。','gold');return m[4];
   }
   function lock(s,z){
     if(s.lv<zones[z].lv)return rank(zones[z].lv)+'解锁';
     if(z&&!s.clears[z-1])return '先通关'+zones[z-1].name;return '';
   }
   function monster(z,w){
-    const scale=zones[z].scale;
-    return {id:zones[z].mobs[w],hp:Math.round([49,73,130][w]*scale),atk:Math.round([12,15,20][w]*scale),def:Math.round([1,2,4][w]*scale)};
+    const zone=zones[z],depth=w/(zone.mobs.length-1),boss=isBoss({z,w}),strong=elite(z,w);
+    const bossHp=245+z*65+z*z*5+Math.max(0,z-4)**2*48;
+    const hp=boss?bossHp:strong?115+60*depth+z*6:53+40*depth;
+    const atk=boss?25:strong?16+5*depth:12+5*depth;
+    const def=boss?5:strong?3.5:1+2*depth;
+    const scale=zone.scale*zone.difficulty;
+    return {id:zone.mobs[w],hp:Math.round(hp*scale),atk:Math.round(atk*scale),def:Math.round(def*scale)};
   }
   function foe(b){
     if(!b.trial)return monster(b.z,b.w);
     const {scale,z}=gates[b.trial].trial;
-    return {id:zones[z].mobs[2],hp:215*scale,atk:21*scale,def:4*scale};
+    return {id:zones[z].boss,hp:215*scale,atk:21*scale,def:4*scale};
   }
   const rewards=()=>({stones:0,xp:0,gear:0,pills:[0,0,0],recycled:0,kills:0,top:null,divine:0});
   function start(s,z){
@@ -400,7 +444,7 @@
   function begin(s,z,trial){
     const place=trial?gates[trial].trial.title:zones[z].name;
     s.result=null;
-    s.run={z,trial,w:trial?2:0,turn:0,round:0,hp:stats(s).hp,cooldown:0,
+    s.run={z,trial,w:trial?zones[z].mobs.length-1:0,turn:0,round:0,hp:stats(s).hp,cooldown:0,
       cd:spells.map(()=>0),between:0,elapsed:0,reward:rewards(),history:['踏入'+place+'，灵力渐起。'],wins:0};
     s.run.enemy=foe(s.run).hp;
     log(s,'进入「'+place+'」。');return '';
@@ -420,9 +464,9 @@
     log(s,txt+zones[b.z].name+'，获得 '+b.reward.stones+' 灵石。',status==='win'?'gold':'');
   }
   function loot(s,b,rng){
-    const R=b.reward, boss=b.w===2,z=b.z;
-    let stone=Math.round((boss?24:6)*(1+z*.7)*(.9+rng()*.4)*(1+bonuses(s).stones/100));
-    const xp=s.lv===MAX?0:Math.round((boss?13:3)*1.75**z);
+    const R=b.reward,boss=isBoss(b),z=b.z,strong=elite(z,b.w);
+    let stone=Math.round((boss?24:strong?12:6)*(1+z*.7)*(.9+rng()*.4)*(1+bonuses(s).stones/100));
+    const xp=s.lv===MAX?0:Math.round((boss?7:strong?3:1)*1.6**z);
     s.kills++;R.kills++;R.xp+=xp;gain(s,xp);
     const picked=[];
     // This roll happens once per non-trial kill, even when no normal gear drops.
@@ -432,7 +476,7 @@
       picked.push('神装「'+itemName(sacred)+'」');
       log(s,zones[z].name+'掉落极品神装「'+itemName(sacred)+'」，已入神藏。','gold');
     }
-    if(boss||s.kills===1||rng()<.24) {
+    if(boss||s.kills===1||rng()<(strong ? .48 : .24)) {
       const it=item(s,z,boss,rng),value=keep(s,it);
       if(value){stone+=value;R.recycled++}
       s.gearCount++;R.gear++;
@@ -446,16 +490,16 @@
     R.stones+=stone;s.stones+=stone;
     line(b,'灵石 +'+stone+(picked.length?' · '+picked.join(' · '):''));
   }
-  const bossFactor=(s,b)=>b.w===2&&divine(s.equip[0])?1.35:1;
+  const bossFactor=(s,b)=>isBoss(b)&&divine(s.equip[0])?1.35:1;
   function beat(s,rng=Math.random){
     const b=s.run;if(!b)return null;
     if(b.between){
       if(--b.between>0)return null;
-      if(b.w===2){
+      if(isBoss(b)){
         if(!s.repeat){finish(s,'win');return null}
         b.w=0;b.hp=stats(s).hp;b.round=0;b.cd.fill(0);b.cooldown=0;
       }else b.w++;
-      b.turn=0;b.enemy=monster(b.z,b.w).hp;
+      b.turn=0;b.enemy=monster(b.z,b.w).hp;delete b.interrupted;
       line(b,'遭遇'+beasts[monster(b.z,b.w).id]+'！');return null;
     }
     const m=foe(b),p=stats(s);b.turn++;b.round++;
@@ -470,18 +514,17 @@
     b.hp+=heal;
     if(skill)b.cd[cast]=skill.cd;
     b.enemy=Math.max(0,b.enemy-damage);
-    const event={damage,critical,heal,skill:skill?.name||'普攻',incoming:0};
+    const event={damage,critical,heal,skill:skill?.name||'普攻',school:skill?.school,boss:isBoss(b),incoming:0};
     if(!b.enemy){kill(s,b,m,rng);return event}
-    const rage=b.w===2&&b.turn%4===0;
-    const stun=skill?.stun;
-    const bossPower=rage&&!stun;
-    const scale=bossPower?[1.65,1.45,1.50,1,2,1.8][b.z]:1;
-    const defense=bossPower&&(b.z===1||b.z===5)?p.def*.5:p.def;
-    if(bossPower&&b.z===2)b.enemy=Math.min(m.hp,b.enemy+Math.round(m.hp*.08));
-    const incoming=Math.max(1,Math.round(m.atk*scale-defense))+(bossPower&&b.z===3?Math.round(p.hp*.06):0);
+    const stun=skill?.stun||b.interrupted;delete b.interrupted;
+    const move=!stun&&special(b,b.turn);
+    const [name,,scale=1,pierce=0,burn=0,restore=0]=move||[];
+    if(restore)b.enemy=Math.min(m.hp,b.enemy+Math.round(m.hp*restore));
+    const incoming=Math.max(1,Math.round(m.atk*scale-p.def*(1-pierce)))+Math.round(p.hp*burn);
     const hit=stun?0:Math.max(1,Math.round(incoming*(divine(s.equip[1]) ? .8 : 1)));
     b.hp=Math.max(0,b.hp-hit);event.incoming=hit;
-    line(b,event.skill+(critical?'暴击':'')+' −'+damage+(heal?'  回复 '+heal:'')+(stun?'  定身':'  '+(bossPower?powers[b.z][0]:'受击')+' −'+hit));
+    event.counter=name;
+    line(b,event.skill+(critical?'暴击':'')+' −'+damage+(heal?'  回复 '+heal:'')+(stun?'  定身':'  '+(name||'受击')+' −'+hit));
     if(b.hp<=0)finish(s,'loss');
     return event;
   }
@@ -489,16 +532,22 @@
     // A trial has no loot or auto-repeat, and never counts as a dungeon clear.
     if(b.trial){s.trialWon=b.trial;b.wins=1;finish(s,'win');return}
     line(b,'击败'+beasts[m.id]+'！');loot(s,b,rng);
-    if(b.w===2){s.clears[b.z]++;b.wins++;if(!s.repeat){finish(s,'win');return}}
-    b.between=b.w===2?3:1;
+    if(isBoss(b)){s.clears[b.z]++;b.wins++;if(!s.repeat){finish(s,'win');return}}
+    if(elite(b.z,b.w)){
+      const max=stats(s).hp,heal=Math.min(max-b.hp,Math.round(max*.15));
+      if(heal>0){b.hp+=heal;line(b,'击破精英，气血回复 '+heal)}
+    }
+    b.between=isBoss(b)?3:1;
   }
   function assist(s,rng=Math.random) {
     const b=s.run;if(!b||b.between||b.cooldown)return null;
     b.cooldown=4;
-    const damage=Math.round(stats(s).atk*1.85*bossFactor(s,b));
-    b.enemy=Math.max(0,b.enemy-damage);line(b,'御剑助战 −'+damage);
+    const damage=Math.round(stats(s).atk*1.85*bossFactor(s,b)),move=special(b);
+    b.enemy=Math.max(0,b.enemy-damage);
+    if(move&&b.enemy)b.interrupted=true;
+    line(b,(b.interrupted?'打断「'+move[0]+'」':'御剑助战')+' −'+damage);
     if(!b.enemy)kill(s,b,foe(b),rng);
-    return {damage,skill:'御剑',critical:false,heal:0,incoming:0};
+    return {damage,skill:b.interrupted?'御剑打断':'御剑',school:0,boss:isBoss(b),critical:false,heal:0,incoming:0};
   }
   // Split at a timed effect, level boundary or battle tick, so a long sleep
   // never earns the full duration of a short buff. Share fractional progress.
@@ -547,6 +596,21 @@
     const s=JSON.parse(raw);
     if(s?.v===1||s?.v===2)throw Error('灵根版本不支持旧版存档');
     const vec=(v,n,t)=>Array.isArray(v)&&v.length===n&&v.every(x=>integer(x,t));
+    // A six-zone v3 save has the old three-node routes. Preserve finished gates,
+    // pending rewards, and the current foe rather than issuing a second boss kill.
+    if(s?.v===3&&vec(s.clears,6)){
+      s.clears.push(...Array(zones.length-6).fill(0));
+      if(integer(s.lv,MAX-1)&&Number.isFinite(s.xp)&&s.xp>=0){
+        const old=baseNeed(s.lv);
+        s.xp=s.xp>=old?need(s.lv)+(s.xp-old):need(s.lv)*(s.xp/old);
+      }
+      if(s.quest===14){s.quest=13;s.claimedCap=true}
+      for(const b of [s.run,s.result])if(b){
+        if(!integer(b.z,5)||!integer(b.w,2))throw Error('旧版秘境记录无效');
+        if(b.w===2)b.w=zones[b.z].mobs.length-1;
+      }
+    }
+    const validNode=b=>integer(b.z,zones.length-1)&&integer(b.w,zones[b.z].mobs.length-1);
     const validLoot=r=>r&&vec(r.pills,3)&&[r.stones,r.xp,r.gear,r.recycled,r.kills,r.divine].every(x=>integer(x))&&r.divine<=r.gear&&(!r.top||validGear(r.top));
     if(!s||s.v!==3||![null,'male','female'].includes(s.sex)||![0,6,7,8].includes(s.trialWon)||
       !s.fate||!integer(s.fate.root,roots.length-1)||!integer(s.fate.grade,grades.length-1)||
@@ -555,7 +619,7 @@
       typeof s.name!=='string'||s.name.length>32||!Number.isFinite(s.xp)||s.xp<0||s.xp>1e14||
       !integer(s.quest,missions.length)||!integer(s.sect+1,3)||![1,3].includes(s.speed)||
       ![s.stones,s.breaths,s.uid,s.kills,s.gearCount,s.crafted].every(n=>integer(n))||
-      !vec(s.pills,3)||!vec(s.clears,6)||!vec(s.buffs,3,1e14)||!vec(s.forge,4,12)||!vec(s.known,9,5)||
+      !vec(s.pills,3)||!vec(s.clears,zones.length)||!vec(s.buffs,3,1e14)||!vec(s.forge,4,12)||!vec(s.known,9,5)||
       !Array.isArray(s.active)||s.active.length>2||new Set(s.active).size!==s.active.length||!s.active.every(id=>integer(id,8)&&s.known[id])||
       !Array.isArray(s.bag)||s.bag.length>BAG||!s.bag.every(g=>validGear(g)&&!divine(g))||
       !Array.isArray(s.vault)||!s.vault.every(g=>validGear(g)&&divine(g))||
@@ -564,17 +628,18 @@
       !s.logs.every(l=>typeof l.text==='string'&&Number.isFinite(l.time)))throw Error('存档格式不正确');
     const owned=[...s.equip.filter(Boolean),...s.bag,...s.vault];
     if(new Set(owned.map(g=>g.id)).size!==owned.length||owned.some(g=>g.id>=s.uid))throw Error('装备序号不正确');
-    if(s.run&&(!integer(s.run.z,5)||!integer(s.run.w,2)||!integer(s.run.between,3)||
+    if(s.run&&(!validNode(s.run)||!integer(s.run.between,3)||
       !vec(s.run.cd,9,10)||!Array.isArray(s.run.history)||!s.run.history.every(x=>typeof x==='string')||
       ![s.run.hp,s.run.enemy,s.run.elapsed,s.run.wins,s.run.cooldown,s.run.turn,s.run.round].every(x=>integer(x))||
+      (s.run.interrupted!==undefined&&(s.run.interrupted!==true||!special(s.run)||s.run.between||!s.run.cooldown))||
       s.run.elapsed>=1050||!validLoot(s.run.reward)))throw Error('战斗存档不完整');
-    if(s.result&&(!['win','leave','loss'].includes(s.result.status)||!integer(s.result.z,5)||!validLoot(s.result.reward)||!integer(s.result.wins)))throw Error('结算存档不完整');
+    if(s.result&&(!['win','leave','loss'].includes(s.result.status)||!validNode(s.result)||!validLoot(s.result.reward)||!integer(s.result.wins)))throw Error('结算存档不完整');
     const onTrial=t=>atGate(s)&&t===realm(s.lv)+1&&s.xp>=need(s.lv);
     if(s.trialWon>realm(s.lv)&&!onTrial(s.trialWon))throw Error('试炼记录无效');
     for(const b of [s.run,s.result]){
       if(!b||b.trial===0)continue;
       const trial=gates[b.trial]?.trial;
-      if(!trial||!onTrial(b.trial)||b.z!==trial.z||b.w!==2||
+      if(!trial||!onTrial(b.trial)||b.z!==trial.z||!isBoss(b)||
         (b===s.run&&(b.between||b.enemy>foe(b).hp||s.trialWon===b.trial)))throw Error('试炼存档无效');
     }
     if(s.lv===MAX)s.xp=0;
@@ -582,7 +647,7 @@
   }
   const api={MAX,CAP,BAG,rank,need,slots,props,qualities,pills,schools,spells,zones,beasts,powers,missions,realms,
     roots,grades,affixes,relics,dropOdds,divine,divineCount,rollFate,reroll,aptitude,bonuses,score,rollRelic,toggleLock,unequip,
-    realm,atGate,gates,requirements,breakthrough,chooseRole,startTrial,foe,
+    realm,atGate,gates,requirements,breakthrough,chooseRole,startTrial,foe,isBoss,elite,nodeType,special,
     fresh,restore,rate,log,gain,ascend,breathe,boost,stats,skillFactor,price,forgePrice,sellPrice,item,itemName,isBetter,keep,equip,
     bestSet,equipAll,recycleList,recycle,forge,craft,consume,join,learn,toggleSkill,claim,lock,monster,start,finish,beat,assist,advance};
   if(typeof module!=='undefined'&&module.exports)module.exports=api;

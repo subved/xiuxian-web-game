@@ -15,14 +15,14 @@ function duration(ms){
 }
 const ico=k=>`<svg class="ico" aria-hidden="true"><use href="#i-${k}"/></svg>`;
 const icon=i=>`<i aria-hidden="true" class="sprite s${i}"></i>`;
-const beast=i=>`<i aria-hidden="true" class="beast s${i}"></i>`;
+const beast=i=>`<i aria-hidden="true" class="beast ${i>=16?'ancient ':''}s${i%16}"></i>`;
 const master=i=>`<i aria-hidden="true" class="master m${i}"></i>`;
 const btn=(a,txt,cls='btn',id='',disabled=false)=>`<button data-a="${a}" data-id="${id}" class="${cls}" ${disabled?'disabled':''}>${txt}</button>`;
 const chip=(amount)=>`<span class="price">${icon(1)}${n(amount)}</span>`;
 const toggle=(a,name,on)=>`<button class="toggle" data-a="${a}" role="switch" aria-checked="${on}"><span class="switch"></span>${name}</button>`;
 const KEY='yunxiu.save.v3',BACK=KEY+'.backup';
 let s, lost=false, storageOK=true,paused=false,storedAt=0,view='home',tabId=-1,modal='',toastTimer,tx=0;
-let recycledIds=[],selectedSlot=-1,roleChoice='male',realmTarget=0;
+let recycledIds=[],selectedSlot=-1,roleChoice='male',realmTarget=0,chapter=0;
 const el=$('popup');
 try {
   let raw=localStorage.getItem(KEY);
@@ -101,10 +101,10 @@ function drawHUD(){
   html('lines',s.logs.slice(0,3).map(l=>`<span class="${safe(l.tone)}"><time>${time(l.time)}</time>${safe(l.text)}</span>`).join(''));
   html('effects',[1,2].filter(i=>s.buffs[i]>s.clock).map(i=>btn('pills',icon(G.pills[i].icon)+duration(s.buffs[i]-s.clock),'buff')).join(''));
   const zone=s.run?.z??s.result?.z??G.zones.filter(z=>!G.lock(s,z.i)).at(-1).i;
-  const creature=s.run?G.foe(s.run).id:G.zones[zone].mobs[2];
+  const creature=s.run?G.foe(s.run).id:G.zones[zone].boss;
   const trial=G.gates[s.run?.trial||s.result?.trial]?.trial;
   $('hunt').classList.toggle('on',!!s.run);
-  html('hunt',`<span class="rim">${beast(creature)}</span><span><strong>${trial?.title||G.zones[zone].name}</strong><small>${s.run?(trial?'试炼中':'战斗中 · '+(s.run.w+1)+'/3'):s.result?'查看战果':'秘境历练'}</small></span>`);
+  html('hunt',`<span class="rim">${beast(creature)}</span><span><strong>${trial?.title||G.zones[zone].name}</strong><small>${s.run?(trial?'试炼中':'战斗中 · '+(s.run.w+1)+'/'+G.zones[zone].mobs.length):s.result?'查看战果':'秘境历练'}</small></span>`);
   glow('bag',G.bestSet(s).some((v,i)=>v!==s.equip[i]));
   glow('spells',G.spells.some(sp=>sp.school===s.sect&&!s.known[sp.id]&&s.lv>=sp.lv&&s.stones>=G.price(s,sp.id)));
   glow('zones',!!(s.run||s.result));
@@ -112,6 +112,7 @@ function drawHUD(){
 }
 function openView(which){
   close();
+  if(which==='zones'&&view!=='zones')chapter=Number((s.run?.z??s.result?.z??(G.lock(s,6)?0:6))>=6);
   view=which;const isHome=view==='home';
   $('sheet').hidden=isHome;$('underlay').hidden=isHome;$('home').hidden=!isHome;
   menu.forEach(([v])=>$('nav-'+v).setAttribute('aria-current',String(view===v)));
@@ -144,7 +145,7 @@ function showTask(){
 }
 const sigil=i=>`<i class="sigil" aria-hidden="true" style="background-position:${i%3*50}% ${Math.floor(i/3)*50}%"></i>`;
 const gearIcon=g=>G.divine(g)?sigil(5+g.slot):icon(8+g.slot);
-const divineOdds=()=>`普通妖兽每只 1/${n(G.dropOdds.mob)}，首领每只 1/${n(G.dropOdds.boss)}`;
+const divineOdds=()=>`普通与精英每只 ${100/G.dropOdds.mob}%，首领每只 ${100/G.dropOdds.boss}%`;
 function fatePanel(picking=false){
   const f=s.fate,root=G.roots[f.root],grade=G.grades[f.grade];
   const high=f.apt.indexOf(Math.max(...f.apt));
@@ -267,57 +268,85 @@ function showTrial(to){
 function adventure(){
   if(s.run)return battle();
   if(s.result)return resultPanel();
-  return panel('秘境历练',`<div class="bar"><span class="gold">${ico('sword')} 战力 ${n(G.stats(s).power)}</span>${toggle('repeat','自动连战',s.repeat)}</div>
-    <div class="zones">${G.zones.map(z=>{
-      const lock=G.lock(s,z.i),b=z.mobs[2];
+  const maps=chapter?G.zones.slice(6):G.zones.slice(0,6);
+  return panel('秘境历练',`<div class="bar mapTools">
+    <span class="gold">${ico('sword')} 战力 ${n(G.stats(s).power)}</span>
+    <div class="mapTabs">${['山海六境','上古四境'].map((label,j)=>`<button data-a="chapter" data-id="${j}" aria-pressed="${j===chapter}">${label}</button>`).join('')}</div>
+    ${toggle('repeat','自动连战',s.repeat)}</div>
+    <div class="zones ${chapter?'ancientMaps':''}">${maps.map(z=>{
+      const lock=G.lock(s,z.i);
       return `<button class="zone ${lock?'locked':''}" style="--color:${z.color}" data-a="zone" data-id="${z.i}">
-      ${beast(b)}<span class="ztext"><strong>${z.name}</strong><small>${lock?ico('lock')+lock:s.clears[z.i]?'通关 '+n(s.clears[z.i])+' 次':'可挑战'}</small></span></button>`;
-    }).join('')}</div><div class="mapDrop">首领必掉装备和丹药，秘境中所有妖兽均有机会额外掉落神装。${btn('relicGuide','神装图鉴 ›','link')}</div>`,'map');
+      ${beast(z.boss)}<span class="steps">${z.mobs.length} 关</span>
+      <span class="ztext"><strong>${z.name}</strong><small>${lock?ico('lock')+lock:s.clears[z.i]?'通关 '+n(s.clears[z.i])+' 次':'可挑战'}</small></span></button>`;
+    }).join('')}</div>
+    <div class="mapDrop">首领必掉装备与丹药，神装掉率 ${100/G.dropOdds.boss}%。${btn('relicGuide','神装图鉴 ›','link')}</div>`,'map');
 }
 function zoneInfo(i){
-  const z=G.zones[i],locked=G.lock(s,i);
-  popup(z.name,`<div class="foes">${z.mobs.map((a,j)=>`<div>${beast(a)}<small>${j===2?'首领 · ':''}${G.beasts[a]}</small></div>`).join('')}</div>
-  <p class="centertext">${z.desc}</p><p class="hint">首领每四回合施放「${G.powers[i][0]}」，${G.powers[i][1]}。</p><div class="bar"><span>建议战力 <b class="gold">${n(z.scale*210)}</b></span><span>当前 <b class="jade">${n(G.stats(s).power)}</b></span></div>
-  <div class="lootLine">${icon(8)}${icon(9)}${icon(10)}${icon(11)}${icon(2)}${icon(1)}</div>
-  <p class="hint">可获得${z.prefix}装备、三种丹药和灵石。${!s.clears[i]?'首次通关额外获得 '+50*(1+i)+' 灵石。':''}落败也能保留已得物品。</p>
-  <div class="dropOdds"><strong>极品神装 · 额外掉落</strong><small>${divineOdds()}。</small></div>
-  <div class="actions">${locked?btn('close',locked,'btn quiet'):btn('start','进入秘境','btn primary',i)}</div>`,'zone');
+  const z=G.zones[i],locked=G.lock(s,i),len=z.mobs.length;
+  const cols=len===10?5:len%3===0&&len<=9?3:4;
+  const power=G.stats(s).power;
+  popup(z.name,`<p class="mapIntro">${z.desc}</p>
+    <div class="bar"><span>共 ${len} 关 · ${z.elites.length} 精英</span><span>建议战力 <b class="gold">${n(z.power)}</b></span></div>
+    <ol class="route" style="--cols:${cols}">${z.mobs.map((a,j)=>{
+      const type=G.nodeType(i,j);
+      return `<li class="${j===len-1?'boss':G.elite(i,j)?'elite':''}">
+        <span>${beast(a)}<b>${j+1}</b></span><small>${G.beasts[a]}</small>${type==='妖兽'?'':'<strong>'+type+'</strong>'}</li>`;
+    }).join('')}</ol>
+    <div class="tactic"><strong>${G.beasts[z.boss]} · ${G.powers[i][0]}</strong>每四回合${G.powers[i][1]}。蓄力时可御剑打断。</div>
+    <p class="hint">精英每三回合重击，击败后回复 15% 气血。沿途可得${z.prefix}装备、丹药和灵石。${!s.clears[i]?'首通另得 '+50*(1+i)+' 灵石。':''}</p>
+    <div class="dropOdds"><strong>极品神装 · 独立掉落</strong><small>${divineOdds()}。</small></div>
+    <div class="actions">${locked?btn('close',locked,'btn quiet'):`<span class="${power<z.power?'red':'jade'}">战力 ${n(power)}</span>`+btn('start','进入秘境','btn primary',i)}</div>`,'zone');
+}
+function progressTrack(b,z){
+  return `<ol class="track" aria-label="秘境路线">${z.mobs.map((mob,j)=>{
+    const done=j<b.w||j===b.w&&b.between,here=j===b.w&&!done;
+    const type=G.nodeType(b.z,j),title=type+' · '+G.beasts[mob];
+    return `<li class="${done?'done':here?'here':''} ${j===z.mobs.length-1?'boss':G.elite(b.z,j)?'elite':''}" title="${title}" aria-label="第 ${j+1} 关 ${title}" ${here?'aria-current="step"':''}>
+      <span>${done?ico('check'):j+1}</span></li>`;
+  }).join('')}</ol>`;
 }
 function hpbar(now,max){
-  return `<div class="health"><i style="width:${Math.max(0,Math.min(100,now/max*100))}%"></i></div><span class="life">${n(now)} / ${n(max)}</span>`;
+  return `<div class="health"><i style="width:${Math.max(0,Math.min(100,now/max*100))}%"></i></div><span class="life" title="${n(now)} / ${n(max)}">${short(now)} / ${short(max)}</span>`;
 }
 function battle(){
   const b=s.run,z=G.zones[b.z],m=G.foe(b),p=G.stats(s),r=b.reward,trial=G.gates[b.trial]?.trial;
   const skills=s.active.map(id=>G.spells[id].name).join(' · ');
-  return panel(trial?.title||z.name,`<div class="bar"><span class="gold">${trial?'破境试炼':(b.w===2?'首领':'遭遇')+' · '+(b.w+1)+' / 3'}</span><span>${trial?'目标 · '+G.realms[b.trial]+'期':'已通关 '+n(b.wins)+' 次'}</span>${btn('speed',s.speed+' 倍速','btn smallbtn')}</div>
-    <div class="arena" style="--color:${z.color}">
+  const boss=G.isBoss(b),warning=!b.between&&!b.interrupted&&G.special(b);
+  const hint=b.between?(boss?'已通关，即将再次进入':G.elite(b.z,b.w)?'精英已败 · 气血回复 15%':'妖兽已败，前往下一场'):
+    b.interrupted?'御剑打断成功 · 敌方将跳过本回合':warning?'蓄力 · '+warning[0]+'，'+warning[1]:
+    skills?'自动施法 · '+skills:'自动战斗中 · 拜入宗门可习得法术';
+  return panel(trial?.title||z.name,`<div class="bar"><span class="gold">${trial?'破境试炼':G.nodeType(b.z,b.w)+' · '+(b.w+1)+' / '+z.mobs.length}</span><span>${trial?'目标 · '+G.realms[b.trial]+'期':'已通关 '+n(b.wins)+' 次'}</span>${btn('speed',s.speed+' 倍速','btn smallbtn')}</div>
+    ${trial?'':progressTrack(b,z)}
+    <div class="arena ${warning?'danger':''} ${boss?'boss':''}" style="--color:${z.color}">
       <div class="unit" id="playerUnit"><div class="rim">${icon(0)}</div><strong>${safe(s.name)}</strong>${hpbar(b.hp,p.hp)}</div>
-      <div class="clash">${icon(5)}<small>第 ${b.turn+1} 回合</small></div>
+      <div class="clash">${icon(5)}<small>${b.between?'已击败':'第 '+(b.turn+1)+' 回合'}</small></div>
       <div class="unit enemy" id="foeUnit"><div class="rim">${beast(m.id)}</div><strong>${G.beasts[m.id]}</strong>${hpbar(b.enemy,m.hp)}</div>
     </div>
-    <div class="fightMsg">${b.between?(b.w===2?'已通关，即将再次进入':'妖兽已败，前往下一场'):b.w===2&&b.turn%4===3?'<span class="red">蓄力 · '+G.powers[b.z][0]+'，'+G.powers[b.z][1]+'</span>':skills?'自动施法 · '+skills:'自动战斗中 · 拜入宗门可习得法术'}</div>
+    <div class="fightMsg ${warning?'charging':''}">${hint}</div>
     <div class="battleLog">${b.history.slice(0,3).map(t=>'<p>'+safe(t)+'</p>').join('')}</div>
     ${trial?'':`<div class="haul">${chip(r.stones)}<span>${icon(9)}${r.gear}</span><span>${icon(2)}${sum(r.pills)}</span></div>`}
-    <div class="bar combatBtns ${trial?'trialBtns':''}">${btn('leave','撤离','btn quiet')}${btn('assist',b.cooldown?'冷却 '+b.cooldown+' 回合':'御剑助战','btn primary','',!!(b.between||b.cooldown))}${trial?'':toggle('repeat','连战',s.repeat)}</div>
-    <p class="hint">${trial?'胜利后可回九境图继续破境。试炼不会消耗破境材料。':'切换页面后仍会作战。连战会自动重进，直至落败或撤离。'}</p>`,'fight');
+    <div class="bar combatBtns ${trial?'trialBtns':''}">${btn('leave','撤离','btn quiet')}${btn('assist',b.cooldown?'冷却 '+b.cooldown+' 回合':warning?'御剑打断':'御剑助战','btn primary'+(warning?' interrupt':''),'',!!(b.between||b.cooldown))}${trial?'':toggle('repeat','连战',s.repeat)}</div>
+    <p class="hint">${trial?'胜利后可回九境图继续破境。试炼不会消耗破境材料。':'妖兽蓄力时御剑，可打断本次攻击。击败精英回复 15% 气血。'}</p>`,'fight');
 }
 function resultPanel(){
-  const {status,z,wins,reward:r,trial}=s.result;
+  const {status,z,w,wins,reward:r,trial}=s.result;
   if(trial){
     const won=status==='win';
     return panel(won?'试炼通过':status==='leave'?'已退出试炼':'试炼未过',`
-      <div class="summary"><span class="rim">${beast(G.zones[z].mobs[2])}</span><h4>${G.gates[trial].trial.title}</h4>
+      <div class="summary"><span class="rim">${beast(G.zones[z].boss)}</span><h4>${G.gates[trial].trial.title}</h4>
         <p>${won?'法相已破，胜绩已记入九境图。':'破境材料已保留。可精进法术或服用赤阳丹再战。'}</p></div>
       <div class="actions">${btn('worldmap','返回秘境')}${won?btn('realms','前往破境','btn primary'):btn('trial','再次试炼','btn primary',trial)}</div>`,'outcome');
   }
   const title={win:'秘境通关',loss:'惜败归来',leave:'平安归山'}[status]||'历练结束';
-  return panel(title,`<div class="summary"><span class="rim">${beast(G.zones[z].mobs[2])}</span><h4>${G.zones[z].name} · 击败 ${n(r.kills)} 只妖兽</h4>
+  const foe=G.zones[z].mobs[w];
+  return panel(title,`<div class="summary"><span class="rim">${beast(foe)}</span><h4>${G.zones[z].name} · 击败 ${n(r.kills)} 只妖兽</h4>
+    ${status==='win'?'':`<span>第 ${w+1} / ${G.zones[z].mobs.length} 关 · ${G.beasts[foe]}</span>`}
     <span class="jade">${wins?'成功通关 '+n(wins)+' 次 · ':''}战利品已存入行囊</span></div>
     <div class="lootGrid">${[[1,'灵石',r.stones],[9,'装备',r.gear],...G.pills.map((p,i)=>[p.icon,p.name,r.pills[i]]),[4,'修为',r.xp]].filter(x=>x[2]).map(([i,t,v])=>`<div>${icon(i)}<span>${t}</span><b>+${n(v)}</b></div>`).join('')}</div>
     ${r.divine?btn('vault','极品神装 · '+G.itemName(r.top)+'　查看神藏 ›','legendNotice'):r.top?`<p class="centertext q${r.top.q}">本次最佳掉落 · ${G.qualities[r.top.q]}${G.itemName(r.top)} · ${r.top.mods.length} 词条</p>`:''}
     ${r.recycled?'<p class="hint">背包已满，自动分解了 '+r.recycled+' 件多余装备，所得灵石计入总数。</p>':''}
-    ${status==='loss'?'<p class="hint">强化已有装备或服用赤阳丹，能提升下一次挑战的胜算。</p>':''}
-    <div class="actions">${btn('worldmap','返回秘境')}${btn('resultBag','整理行囊')}${btn('start','再次挑战','btn primary',z)}</div>`,'outcome');
+    ${status==='loss'?`<p class="hint">${s.sect<0?'先拜入宗门，免费学会第一门法术。':'先把战利品穿上，也可以服用赤阳丹提高攻击。'}对手蓄力时，记得御剑打断。</p>`:''}
+    <div class="actions">${btn('worldmap','返回秘境')}${status==='loss'&&s.sect<0?btn('sect','拜入宗门'):btn('resultBag','整理行囊')}${btn('start','再次挑战','btn primary',z)}</div>`,'outcome');
 }
 function schools(){
   return panel('仙门择师',`<div class="sectGrid">${G.schools.map((c,i)=>`<article class="school ${s.sect===i?'current':''}">
@@ -358,11 +387,11 @@ function alchemy(){
   return panel('丹房',`<div class="bar"><span>丹药 <b class="gold">${n(sum(s.pills))}</b> 枚</span>${chip(s.stones)}</div>
     ${G.pills.map((p,i)=>`<div class="spell pill"><div class="token">${icon(p.icon)}</div><div class="spdesc"><h4>${p.name} <small>× ${n(s.pills[i])}</small></h4><p>${p.desc}</p>
     <small class="jade" id="pill-info-${i}">${pillStatus(i)}</small></div>
-    <div class="spBtns">${btn('craft','炼制'+chip(p.cost),'btn smallbtn',i)}${btn('use','服用','btn primary smallbtn',i,!s.pills[i]||(i===0&&s.lv===G.MAX))}</div></div>`).join('')}
+    <div class="spBtns">${btn('craft','炼制'+chip(p.cost),'btn smallbtn',i)}${btn('use','服用','btn primary smallbtn',i,!s.pills[i]||(i===0&&(s.lv===G.MAX||s.buffs[0]>s.clock)))}</div></div>`).join('')}
     <p class="hint">以灵石炼丹，必定成功。秘境首领也会随机掉落一枚丹药。</p>`,'alchemy');
 }
 function pillStatus(i){
-  if(i===0)return s.lv===G.MAX?'境界已圆满':'本次修为 +'+n(Math.round(120*G.rate(s)));
+  if(i===0)return s.lv===G.MAX?'境界已圆满':s.buffs[0]>s.clock?duration(s.buffs[0]-s.clock)+' 后可再服':'本次修为 +'+n(Math.round(G.pills[0].seconds*G.rate(s)));
   return s.buffs[i]>s.clock?'剩余 '+duration(s.buffs[i]-s.clock):'';
 }
 
@@ -375,10 +404,19 @@ function relicGuide(){
   popup('神装图鉴',`<p class="relicIntro">每件神装有五条高阶词条和一项神通，基础属性随境界成长。永久锁定，不占行囊格。</p>
     <div class="relics">${G.relics.map((r,i)=>{
       const count=owned.filter(g=>G.divine(g)&&g.slot===i).length;
-      return `<div class="relicRow">${sigil(i+5)}<div><h4>${r.name} <small>${r.skill}</small></h4><small>${r.effect}</small></div><small>${count?'持有 ×'+count:'未获得'}</small></div>`;
+      return `<div class="relicRow">${sigil(i+5)}<div><h4>${r.name} <small>${r.skill}</small></h4><small>${r.effect}</small></div>
+        ${btn('demo','试演 ›<small>'+(count?'持有 ×'+count:'未获得')+'</small>','link',i)}</div>`;
     }).join('')}</div>
     <div class="dropOdds"><strong>独立额外掉落</strong><small>${divineOdds()}。在线、离线概率相同，破境试炼不掉落。</small></div>
     <div class="actions">${btn('close','返回')}${btn('vault','我的神藏','btn primary')}</div>`,'legend');
+}
+function demonstrate(i){
+  const relic=G.relics[i];
+  popup(relic.name+' · '+relic.skill,`<div class="arena demo">${sigil(i+5)}</div>
+    <p class="centertext">${relic.effect}</p>
+    <div class="actions">${btn('relicGuide','返回图鉴')}${btn('demo','再次试演','btn primary',i)}</div>`,'demo');
+  if(s.reduced||matchMedia('(prefers-reduced-motion: reduce)').matches)notify('已关闭动态效果');
+  else window.YunFX.play(el.querySelector('.demo'),{preview:i});
 }
 function showGear(it,worn=false){
   const i=it.slot,isUp=G.isBetter(s,it,s.equip[i]),myth=G.divine(it);
@@ -436,7 +474,7 @@ function confirmRecycle(id){
 }
 function settings(){
   popup('洞府设置',`<div class="rule"><span>界面音效</span>${toggle('audio',s.quiet?'关':'开',!s.quiet)}</div>
-    <div class="rule"><span>飘叶与灵光</span>${toggle('reduce',s.reduced?'关':'开',!s.reduced)}</div>
+    <div class="rule"><span>飘叶与战斗特效</span>${toggle('reduce',s.reduced?'关':'开',!s.reduced)}</div>
     <div class="rule"><span>小境界修为满时</span>${toggle('auto','自动升重',s.auto)}</div>
     <div class="rule"><span>秘境通关后</span>${toggle('repeat','自动连战',s.repeat)}</div>
     <div class="rule"><span>战斗速度</span>${btn('speed',s.speed+' 倍速','btn smallbtn')}</div>
@@ -446,7 +484,7 @@ function settings(){
 }
 function guide(){
   popup('问仙小记',`<div class="desc"><strong>洞府修炼</strong><p>凝神吐纳能额外获得 5 秒修为。小境界可自动升重。点击左上角头像可以改名、切换男女形象，两者共用存档与属性。</p></div>
-    <div class="desc"><strong>秘境历练</strong><p>连续迎战两只妖兽和一位首领。每隔四回合可御剑助战。连战模式会在通关后回满气血再出发，落败不扣物品。</p></div>
+    <div class="desc"><strong>秘境历练</strong><p>十大秘境各有 6 至 12 关。精英每三回合重击，击败后回复 15% 气血。首领每四回合施法，蓄力时可御剑打断。御剑冷却四回合。连战通关后回满气血再出发，落败保留已得物品。</p></div>
     <div class="desc"><strong>灵根与功法</strong><p>灵根品阶影响修炼速度，五行决定天赋。剑修、灵修、体修资质越高，对应法术的威力越强，研习所需灵石越少。</p></div>
     <div class="desc"><strong>装备与神藏</strong><p>每件装备有 1 至 5 个随机词条，可锁定保留。神装额外掉率为${divineOdds()}，掉落后自动收入神藏。</p></div>
     <div class="desc"><strong>九境破关</strong><p>从炼气一重修至渡劫九重，共八十一重。每逢九重，修为满后仍会积累。进入九境图，满足条件后手动破境。合体、大乘、渡劫各有一场试炼，通过后再确认破境。</p></div>
@@ -534,11 +572,12 @@ function act(a,id,target){
     }
     case 'adventure':openView('zones');break;
     case 'zone':zoneInfo(id);break;
+    case 'chapter':chapter=id;$('sheet').scrollTop=0;break;
     case 'worldmap':s.result=null;openView('zones');break;
     case 'resultBag':s.result=null;openView('bag');break;
     case 'start':if(feedback(G.start(s,id)))openView('zones');break;
     case 'assist':{
-      const ev=G.assist(s);drawSheet();impact(ev);break
+      const count=G.divineCount(s),ev=G.assist(s);drawSheet();impact(ev,count);break
     }
     case 'leave':G.finish(s,'leave');break;
     case 'school':schoolDetail(id);break;
@@ -554,6 +593,7 @@ function act(a,id,target){
     case 'filter':selectedSlot=id;break;
     case 'vault':openVault();break;
     case 'relicGuide':relicGuide();break;
+    case 'demo':demonstrate(id);break;
     case 'lockGear':{
       const err=G.toggleLock(s,id);
       if(err)notify(err);else detail(id);
@@ -576,20 +616,11 @@ function act(a,id,target){
 }
 
 
-function impact(ev){
-  if(!ev?.damage||view!=='zones'||!s.run||s.reduced)return;
-  for(const [id,num] of [['foeUnit',ev.damage],['playerUnit',ev.incoming]]){
-    if(!num)continue;
-    const unit=$(id);if(!unit)continue;
-    const f=document.createElement('b');f.className='hit';f.textContent=(id==='foeUnit'&&ev.critical?'暴击 ':'')+'−'+n(num);
-    unit.append(f);setTimeout(()=>f.remove(),750);
-    if(id==='foeUnit'){
-      const slash=document.createElement('i');slash.className='slice';
-      if(ev.skill!=='普攻')slash.classList.add('cast');
-      unit.append(slash);setTimeout(()=>slash.remove(),490);
-    }
-    unit.querySelector('.rim').animate([{transform:'translateX(0)'},{transform:'translateX(6px)',filter:'brightness(1.6)'},{transform:'translateX(0)'}],{duration:245});
-  }
+function impact(ev,before){
+  if(!ev?.damage||view!=='zones'||s.reduced||el.open)return;
+  const scene=$('sheet').querySelector('.arena,.outcome .summary');
+  window.YunFX.play(scene,{event:ev,equipped:s.equip.map(G.divine),speed:s.speed,
+    loss:s.result?.status==='loss',drop:G.divineCount(s)>before,defeated:!!s.run?.between});
 }
 function announce(from){
   if(s.lv<=from)return;
@@ -607,10 +638,13 @@ function update(){
   const gods=G.divineCount(s),ev=advanceClock();
   drawHUD();
   if((view==='zones'&&(was||s.run))||s.lv!==old||s.uid!==gear||sum(s.clears)!==boss||sum(s.pills)!==loot||was!==!!s.run)drawSheet();
-  if(view==='pills')G.pills.forEach((_,i)=>put('pill-info-'+i,pillStatus(i)));
+  if(view==='pills'){
+    G.pills.forEach((_,i)=>put('pill-info-'+i,pillStatus(i)));
+    $('sheet').querySelector('[data-a="use"][data-id="0"]').disabled=!s.pills[0]||s.lv===G.MAX||s.buffs[0]>s.clock;
+  }
   if(modal==='task'&&G.missions[s.quest]?.[3](s)&&!el.querySelector('[data-a="claim"]'))showTask();
   if(modal==='realms')drawRealms();
-  if(ev?.offline&&!el.open)offReport(ev);else {announce(old);impact(ev)}
+  if(ev?.offline&&!el.open)offReport(ev);else {announce(old);impact(ev,gods)}
   if(was&&!s.run&&view!=='zones'&&!el.open)notify((s.result?.trial?'破境试炼':'秘境历练')+'结束，可查看战果');
   if(!ev?.offline)announceGod(gods);
   if(Date.now()-tx>=3000||was!==!!s.run||s.uid!==gear){tx=Date.now();save()}

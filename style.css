@@ -175,16 +175,12 @@ h3,h4{font-size:1.19rem;color:var(--pine);letter-spacing:.04em}
 .zone .beast{position:absolute;width:102%;left:50%;z-index:-2;transition:transform .3s;top:36%;transform:translate(-50%,-45%)}
 .zone:before{content:'';position:absolute;inset:0;z-index:-1;background:linear-gradient(0deg,#0a2029f5 0%,#0a1b2699 19%,transparent 51%)}
 .zone.locked .beast{filter:saturate(.8) brightness(.89)}
-@media(hover:hover){.zone:hover .beast{transform:translate(-50%,-45%) scale(1.04)}}
 .ztext{width:100%;display:flex;align-items:baseline;justify-content:space-between;gap:4px;flex-wrap:wrap;text-shadow:var(--shadow);padding:12px 15px}
 .ztext strong{display:block;line-height:1.45;letter-spacing:.075em;color:#fff9ed;font-size:1.32rem}
 .ztext small{display:flex;align-items:center;gap:6px;font-size:.87rem;font-weight:500;color:var(--dew)}
 .locked .ztext small{font-size:.8rem;color:#e2e3dd}
 .ztext .ico{height:1em;width:1em}
-.foes,.sectGrid{display:grid;grid-template-columns:repeat(3,1fr);gap:15px}
-.foes{text-align:center;gap:6px}
-.foes small{display:block;letter-spacing:0;font-size:.79rem;line-height:1.5}
-.foes .beast{--size:76%;border-radius:50%;margin-bottom:8px;border:1px solid #89ac9f}
+.sectGrid{display:grid;grid-template-columns:repeat(3,1fr);gap:15px}
 .lootLine{justify-content:space-around;gap:3px;padding:12px 0;isolation:isolate;border-block:1px solid var(--line)}
 .lootLine .sprite{--size:14%}
 .school{overflow:hidden;text-align:center;isolation:isolate;position:relative;background:#20353d;border:1px solid #56726a99;color:#ecece6;border-radius:7px}
@@ -259,8 +255,6 @@ h3,h4{font-size:1.19rem;color:var(--pine);letter-spacing:.04em}
 .haul .sprite{--size:1.65em}
 .combatBtns{margin-bottom:2px}
 .combatBtns .primary{min-width:155px}
-.hit{font:bold 1.74rem Georgia,serif;position:absolute;top:30%;z-index:1;animation:float .75s ease-out both;color:#ffb5a5;text-shadow:0 1px 3px #17121a,0 0 5px #171c24}
-.enemy .hit{color:#f8e3b1}
 .lootGrid{display:flex;justify-content:center;flex-wrap:wrap;gap:12px;margin:20px auto}
 .lootGrid>div{display:flex;flex-flow:column;align-items:center;gap:5px;border:1px solid var(--line);border-radius:9px;padding:12px 6px;width:100px;isolation:isolate;font-size:.91rem;background:#ffffffa3}
 .lootGrid b{color:var(--pine)}
@@ -437,17 +431,12 @@ input::file-selector-button{padding:5px;color:var(--pine);border:1px solid var(-
 @media(prefers-reduced-motion:reduce){*,*:before,*:after{animation-duration:.01s!important;transition:none!important}}
 .reduce *,.reduce *:before,.reduce *:after{animation-duration:.01s!important;transition:none!important}
 
-.slice{position:absolute;pointer-events:none;top:35%;left:50%;width:110%;max-width:207px;height:3px;translate:-50% -50%;rotate:-39deg;background:linear-gradient(90deg,transparent,#fffbf1,transparent);animation:strike .31s ease-out both;box-shadow:0 0 4px #58a599}
-.slice.cast{height:5px;box-shadow:0 0 9px #2ca89199,0 0 2px #52c4b2}
-.cast:before,.cast:after{content:'';width:92%;height:2px;top:8px;left:2%;position:absolute;rotate:64deg;background:linear-gradient(90deg,transparent,#e4fff8,transparent);box-shadow:0 0 7px #4e9c9488}
-.cast:after{top:-11px;rotate:12deg}
 .ripple{position:absolute;left:50%;pointer-events:none;width:clamp(164px,36vh,520px);aspect-ratio:1;translate:-50% -50%;border-radius:50%;animation:ripple 1s ease-out both;border:1px solid #7acaba;top:51%;box-shadow:0 0 8px #9ee4d783,inset 0 0 7px #c5f9f080;border-color:#abdfd2d9}
 .ripple:after{content:'';position:absolute;inset:3%;border-radius:50%;border:1px solid #e6edda99}
-@keyframes strike{0%{opacity:0;scale:0 1}28%{opacity:.95;scale:.8 1}100%{opacity:0;scale:1.2 .2}}
 @keyframes ripple{0%{scale:.5;opacity:0}25%{opacity:1}100%{opacity:0;scale:1.24}}
 @media(max-width:640px){.ripple{top:50%;max-width:64vw}.notice{top:calc(var(--top) + 9%)}}
 @media(max-width:375px){.bar b{font-size:.88rem}.bar .actions .btn{padding:5px 7px;font-size:.82rem}}
-@media(prefers-reduced-motion:reduce){.slice,.ripple{display:none}}
+@media(prefers-reduced-motion:reduce){.ripple{display:none}}
 
 /* 角色与九境图 */
 body[data-hero="female"] .arena:before{background-image:url(art/peaks-f.webp)}
@@ -680,3 +669,94 @@ dialog[data-page="roles"]:has(.birth) .actions{margin-top:8px}
  dialog[data-page="roles"]:has(.birth) .roleChoices{max-width:min(100%,48dvh)}
  .nameField input{padding:7px 10px}
 }
+
+/* 秘境舆图 */
+.beast.ancient{background-image:url(art/ancients.webp)}
+.mapTools .mapTabs{gap:0;border:1px solid var(--edge);padding:3px;border-radius:7px;background:#e7ebe1}
+.mapTabs button{padding:4px 22px;min-height:32px;font:600 1rem/1.6 var(--serif);letter-spacing:.07em;color:var(--pine);border-radius:5px;white-space:nowrap}
+.mapTabs [aria-pressed=true]{color:#fbf4df;background:linear-gradient(130deg,#386962,#214b4b);box-shadow:0 1px 4px #1634372e}
+.zone .steps{position:absolute;top:9px;left:10px;color:#fff5da;font-size:.78rem;letter-spacing:.04em;border:1px solid #f6d79769;border-radius:5px;padding:1px 8px;background:#12272bcd}
+.zones.ancientMaps{grid-template-columns:1fr 1fr}
+.ancientMaps .beast{top:42%;transform:translate(-50%,-48%)}
+.zone .s14{top:0;transform:translate(-50%,-1%)}
+@media(min-width:701px){
+ .ancientMaps .beast{top:53%;transform:translate(-50%,-41%)}
+}
+@media(hover:hover){
+ .zones .zone:hover .beast{scale:1.04;transform-origin:50% 40%}
+}
+dialog[data-page="zone"]{width:min(508px,94vw);max-height:92dvh}
+[data-page="zone"] .popbody{padding-top:13px}
+.mapIntro{text-align:center;margin:0 0 12px;color:var(--muted);font-family:var(--serif)}
+.route,.track{list-style:none;display:flex;justify-content:center;align-items:flex-start;padding:0;margin:0}
+.route{flex-wrap:wrap;row-gap:11px;padding:13px 0;background:linear-gradient(120deg,#e6eadf,#e9ece5);border-block:1px solid var(--line2);border-radius:8px}
+.route li{flex:0 0 calc(100% / var(--cols));text-align:center;position:relative;--ring:#486965}
+.route .elite,.track .elite{--ring:#996329}
+.route .boss,.track .boss{--ring:#a03f35}
+.route li span{display:inline-block;width:min(69%,62px);position:relative;isolation:isolate}
+.route .beast{width:100%;border-radius:50%;border:2px solid #f8f3e5;box-shadow:0 0 0 1px var(--ring),0 3px 6px #304a4428}
+.route li b{display:grid;place-items:center;position:absolute;left:-3px;top:-2px;width:20px;height:20px;font:600 12px Georgia,serif;border:1px solid #e9dec4;border-radius:100%;background:var(--ring);color:#fff8e7}
+.route small{display:block;font-size:.83rem;margin-top:4px;white-space:nowrap;color:var(--ring);line-height:1.5}
+.route strong{position:absolute;bottom:1.72em;left:50%;transform:translateX(-50%);z-index:1;line-height:1.48;letter-spacing:.1em;padding-inline:6px;white-space:nowrap;color:#fff7e6;font-size:12px;border-radius:4px;background:var(--ring)}
+.tactic{padding:10px 0;border-bottom:1px solid var(--line);color:var(--muted);font-size:.87rem;line-height:1.65}
+.tactic strong{display:block;color:var(--red);font-size:1rem}
+.tactic+.hint{margin-top:8px}
+.track{margin:0 auto 13px;max-width:650px;align-items:center}
+.track li{position:relative;flex:1;display:grid;place-items:center;--ring:#607974}
+.track li:after{content:'';position:absolute;left:50%;width:100%;top:50%;height:1px;background:#b6c4b6}
+.track li:last-child:after{display:none}
+.track span{display:grid;place-items:center;position:relative;z-index:1;width:25px;height:25px;border-radius:100%;color:var(--ring);border:1px solid var(--ring);background:#faf8f1;font:600 .86rem Georgia,serif}
+.track .elite span,.track .boss span{border-radius:6px;box-shadow:inset 0 0 0 2px #faf7ea;background:#f4e4c8}
+.track .boss span{background:#f3d2c4}
+.track .done:after,.track .done span{background:var(--jade);border-color:var(--jade);color:#faf7ea;box-shadow:none}
+.track .ico{width:14px}
+.track .here span{background:var(--ring);color:white;box-shadow:0 0 0 2px #fbf8ea,0 0 0 3px var(--ring)}
+.fight .arena{background:#172c37}
+.fight .arena:before{opacity:.8;filter:blur(1.4px)}
+.arena.boss:after{background:linear-gradient(0deg,#141d2af7,#17203582 40%,#18152833),radial-gradient(ellipse at 72% 40%,color-mix(in srgb,var(--color) 24%,transparent),#1d192c66)}
+.arena.danger .enemy .rim{border:2px solid #ffe0b0;box-shadow:0 0 0 4px #c34325b8,0 0 23px 7px #ff632aab;animation:prepare .55s alternate infinite}
+@keyframes prepare{to{box-shadow:0 0 0 9px #ed8e2f55,0 0 25px 12px #ff642f7a}}
+.fightMsg.charging{color:var(--red);font-weight:600}
+.combatBtns .btn.interrupt:enabled{background:#943d28;border-color:#8a321f}
+.combatFx{position:absolute;inset:0;width:100%;height:100%;display:block;pointer-events:none;z-index:2}
+.outcome .summary,.relicRow{position:relative}
+.relicRow .link{padding:3px 5px;min-height:32px;display:flex;flex-direction:column;gap:0;font-size:.84rem}
+.relicRow .link small{color:var(--muted);font-size:.74rem}
+@media(max-width:700px){
+ .mapTools{flex-wrap:wrap;font-size:.88rem}
+ .mapTools .mapTabs{order:3;flex:0 0 100%;margin-top:3px}
+ .mapTabs button{flex:1 1 50%;padding:2px 6px;min-height:28px;font-size:.95rem}
+ .zone .steps{top:6px;left:6px;padding:0 6px;font-size:.74rem}
+ .zones:not(.ancientMaps) .zone{height:clamp(102px,14.2dvh,163px)}
+ .zone .beast,.ancientMaps .beast{width:max(102%,min(47vw,19dvh))}
+ .ancientMaps .zone{height:clamp(110px,38vw,188px)}
+ .track{margin:0 0 11px}
+ .track span{width:min(5.5vw,24px);height:min(5.5vw,24px);font-size:.74rem}
+ .track .ico{width:12px}
+ .fight .life{font-size:clamp(10px,3.15vw,14px);white-space:nowrap}
+ .fightMsg{min-height:2.95em;display:grid;align-items:center;line-height:1.45;margin-block:4px}
+ .fight .hint{font-size:.8rem}
+ .battleLog{padding:6px 4px;font-size:.81rem}
+ .bar.combatBtns{gap:3px}
+ .route{row-gap:8px;padding:11px 0}
+ .route li b{width:17px;height:17px;font-size:11px}
+ .route small{font-size:clamp(11px,3.14vw,13px)}
+ .route strong{font-size:11px;bottom:1.7em}
+ .mapIntro{font-size:.9rem}
+ [data-page="zone"] .popbody{padding:12px 14px 16px}
+ [data-page="zone"] .bar{font-size:.86rem}
+}
+@media(max-width:365px){
+ .bar.combatBtns .btn{padding:6px 9px}
+ .bar.combatBtns .primary{min-width:105px}
+ .battleLog{font-size:.78rem}
+ .fight .bar{font-size:.82rem}
+}
+@media(max-height:610px) and (orientation:landscape){
+ .fight .track{width:100%;margin:0}
+ .fight .arena{grid-row:1/6}
+}
+.arena.demo{background:#192638;height:clamp(160px,31vh,240px);padding:0}
+.demo:before{filter:blur(3px);opacity:.52}
+.demo:after{background:radial-gradient(ellipse,#1a272f1c,#182735d9)}
+.demo .sigil{width:clamp(94px,16vh,132px);border-radius:50%}
