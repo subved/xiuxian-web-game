@@ -50,11 +50,11 @@ let full=0,power=0;
 for(let school=0;school<3;school++)for(let i=0;i<500;i++){
   const rng=random(142776+i),s=G.fresh(0,rng);
   G.chooseRole(s,'female');G.join(s,school);G.learn(s,school*3);
-  // Equip every 86 ticks (30.1 seconds) and after each defeat. Restart next tick.
+  // Equip every 86 ticks (30.1 seconds) and on each defeat. Let auto-repeat restart.
   for(let tick=1;tick<=172;tick++){
     if(!s.run)G.start(s,0);
-    G.advance(s,s.clock+350,rng);
-    if(tick%86===0||!s.run)G.equipAll(s);
+    const event=G.advance(s,s.clock+350,rng);
+    if(tick%86===0||event?.incoming&&G.pendingResult(s.run)==='loss')G.equipAll(s);
   }
   if(s.equip.every(Boolean))full++;
   power+=G.stats(s).power;

@@ -294,7 +294,7 @@ function adventure(){
     <div class="mapDrop">${btn('x-go','通天塔 · '+s.paths.floor+' / 81','link',8)}${btn('tierGuide','难度与奖励','link')}${btn('relicGuide','神装图鉴','link')}</div>`,'map');
 }
 function tierGuide(){
-  popup('难度与奖励',`<p class="jNote">每处秘境独立解锁，通关后可选下一档。自动连战始终保持当前难度。破境只要求普通难度。</p>
+  popup('难度与奖励',`<p class="jNote">每处秘境独立解锁，通关后可选下一档。开启自动连战后，通关或战败都会按原难度从第一关重来。破境只要求普通难度。</p>
     <table class="tierTable"><thead><tr><th>难度</th><th>气血</th><th>攻击</th><th>神装掉率</th></tr></thead>
     <tbody>${G.tiers.map(d=>`<tr><th>${d.name}</th><td>×${d.hp}</td><td>×${d.atk}</td><td>×${d.drop}</td></tr>`).join('')}</tbody></table>
     <div class="desc"><strong>普通装备</strong>第一次击败妖兽和各境首次通关必得装备。普通难度下，后续妖兽、精英和首领的装备掉率分别为 ${100*G.gearRates.normal}%、${100*G.gearRates.elite}%、${Math.round(100*G.gearRates.boss)}%。神装另行判定。</div>
@@ -327,7 +327,7 @@ function zoneInfo(i,tier=0){
 }
 function progressTrack(b,z){
   return `<ol class="track" aria-label="秘境路线">${z.mobs.map((mob,j)=>{
-    const done=j<b.w||j===b.w&&b.between,here=j===b.w&&!done;
+    const done=j<b.w||j===b.w&&b.between&&!b.enemy,here=j===b.w&&!done;
     const type=G.nodeType(b.z,j),title=type+' · '+G.beasts[mob];
     return `<li class="${done?'done':here?'here':''} ${j===z.mobs.length-1?'boss':G.elite(b.z,j)?'elite':''}" title="${title}" aria-label="第 ${j+1} 关 ${title}" ${here?'aria-current="step"':''}>
       <span>${done?ico('check'):j+1}</span></li>`;
@@ -349,14 +349,15 @@ function battle(){
   const title=b.tower?'通天塔 · '+b.tower+' 层':trial?.title||z.name+' · '+G.tiers[b.tier].name;
   const name=b.tower?'守关者':trial?'破境试炼':G.nodeType(b.z,b.w)+' · '+(b.w+1)+' / '+z.mobs.length;
   const right=b.tower?X.towerMods[(b.tower-1)%4].split(' · ')[0]:trial?'目标 · '+G.realms[b.trial]+'期':'已通关 '+n(b.wins)+' 次';
-  const hint=b.between?(boss?'已通关，即将再次进入':G.elite(b.z,b.w)?'精英已败 · 气血回复 15%':'妖兽已败，前往下一场'):
+  const lost=G.pendingResult(b)==='loss';
+  const hint=lost?'即将回满气血，从第 1 关重新挑战':b.between?(boss?'已通关，即将再次进入':G.elite(b.z,b.w)?'精英已败 · 气血回复 15%':'妖兽已败，前往下一场'):
     warning?'蓄力 · '+warning[0]+'，'+warning[1]:
     '敌技 · '+G.moveFor(b)[0]+'　'+(s.active.map(id=>G.spells[id].name).join(' · ')||'拜师可习法术');
   return panel(title,`<div class="bar"><span class="gold">${name}</span><span>${right}</span>${btn('speed',s.speed+' 倍速','btn smallbtn')}</div>
     ${single?'':progressTrack(b,z)}
     <div class="arena ${warning?'danger':''} ${boss?'boss':''}" style="--color:${z.color}">
       <div class="unit" id="playerUnit"><div class="rim">${icon(0)}</div>${pet>=0?'<div class="battlePet" title="'+J.petName(pet)+'">'+J.buddyPic(pet)+'</div>':''}<strong>${safe(s.name)}</strong>${hpbar(b.hp,p.hp)}</div>
-      <div class="clash">${icon(5)}<small>${b.between?'已击败':'第 '+(b.turn+1)+' 回合'}</small></div>
+      <div class="clash">${icon(5)}<small>${lost?'本轮战败':b.between?'已击败':'第 '+(b.turn+1)+' 回合'}</small></div>
       <div class="unit enemy" id="foeUnit"><div class="rim">${beast(m.id)}</div>${!b.between&&state==='summon'?'<div class="battlePet enemyPet">'+beast(G.tactics[b.z][3])+'</div>':''}<strong>${G.beasts[m.id]}</strong>${hpbar(b.enemy,m.hp)}</div>
     </div>
     ${!single?'<div class="foeEffect'+(!b.between&&tags?' triggered':'')+'">'+(!b.between&&tags?tags:boss?'半血狂暴 · 每两回合施法':G.elite(b.z,b.w)?'击败精英可回复 15% 气血':z.desc)+'</div>':''}
@@ -523,7 +524,7 @@ function settings(){
   popup('洞府设置',`<div class="rule"><span>界面音效</span>${toggle('audio',s.quiet?'关':'开',!s.quiet)}</div>
     <div class="rule"><span>飘叶与战斗特效</span>${toggle('reduce',s.reduced?'关':'开',!s.reduced)}</div>
     <div class="rule"><span>小境界修为满时</span>${toggle('auto','自动升重',s.auto)}</div>
-    <div class="rule"><span>秘境通关后</span>${toggle('repeat','自动连战',s.repeat)}</div>
+    <div class="rule"><span>秘境通关或战败后</span>${toggle('repeat','自动连战',s.repeat)}</div>
     <div class="rule"><span>战斗速度</span>${btn('speed',s.speed+' 倍速','btn smallbtn')}</div>
     <div class="rule"><span>角色形象 · ${s.sex==='female'?'女修':'男修'}</span>${btn('roles','切换形象','btn smallbtn')}</div>
     <p class="hint">${storageOK?'进度自动保存在当前浏览器。离线修炼与连战每次最多结算 8 小时。':'当前环境不能保存进度，请及时导出存档。'} 换设备或清理浏览器前请先备份。</p>
@@ -532,6 +533,7 @@ function settings(){
 function guide(){
   popup('问仙小记',`<div class="desc"><strong>洞府修炼</strong><p>凝神吐纳能额外获得 5 秒修为。小境界可自动升重。点击左上角头像可以改名、切换男女形象，两者共用存档与属性。</p></div>
     <div class="desc"><strong>秘境历练</strong><p>普通妖兽首回合施法，此后每三回合一次。精英每三回合施法。首领第 2 回合起交替使用两种技能，半血狂暴，出招时免疫定身。御剑追击由你手动发动，造成 ${G.sword.percent}% 攻击伤害，冷却 ${G.sword.cd} 回合。</p></div>
+    <div class="desc"><strong>自动连战</strong><p>通关或战败后保留战利品，回满气血，按原难度从第一关重新挑战。关闭连战可在本轮结束后停下，撤离可立即停止。通天塔和破境试炼不连战。</p></div>
     <div class="desc"><strong>万象</strong><p>通关青竹林后孵化灵卵、认主法宝、挑战通天塔。开辟灵田，经营洞府，自动积攒材料。奇遇会等你回来选择。</p></div>
     <div class="desc"><strong>灵根与功法</strong><p>灵根品阶影响修炼速度，五行决定天赋。剑修、灵修、体修资质越高，对应法术的威力越强，研习所需灵石越少。</p></div>
     <div class="desc"><strong>装备与神藏</strong><p>每件装备有 1 至 5 个随机词条，可锁定保留。普通难度神装掉率为${divineOdds()}，掉落后自动收入神藏。</p></div>
@@ -604,7 +606,11 @@ function act(a,id,target){
     case 'reduce':s.reduced=!s.reduced;settings();break;
     case 'speed':s.speed=s.speed===1?3:1;if(s.run)s.run.elapsed=0;if(modal==='settings')settings();break;
     case 'auto':s.auto=!s.auto;G.ascend(s);if(modal==='settings')settings();else notify(s.auto?'小境界自动升重，大境界手动突破':'修为满后，可手动升重');break;
-    case 'repeat':s.repeat=!s.repeat;if(modal==='settings')settings();else notify(s.repeat?'通关后将自动重新挑战':'通关后将结束历练');break;
+    case 'repeat':
+      G.setRepeat(s,!s.repeat);
+      if(modal==='settings')settings();
+      else notify(s.repeat?'通关或战败后自动重新挑战':s.run?'本轮结束后停止连战':'已关闭自动连战');
+      break;
     case 'export':exportSave();break;
     case 'import':importSave();break;
     case 'acceptImport':if(pending){s=pending;pending=null;advanceClock();openView('home');if(!s.sex)showRoles();else notify('进度已恢复')}break;
@@ -672,7 +678,7 @@ function impact(ev,before){
   if(!(ev?.damage||ev?.blocked)||view!=='zones'||s.reduced||el.open)return;
   const scene=$('sheet').querySelector('.arena,.outcome .summary');
   window.YunFX.play(scene,{event:ev,equipped:s.equip.map(G.divine),speed:s.speed,
-    loss:s.result?.status==='loss',drop:G.divineCount(s)>before,defeated:!!s.run?.between});
+    loss:s.result?.status==='loss'||G.pendingResult(s.run)==='loss',drop:G.divineCount(s)>before,defeated:!!s.run?.between&&!s.run.enemy});
 }
 function announce(from){
   if(s.lv<=from)return;

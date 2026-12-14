@@ -196,7 +196,7 @@ test('旧档或手动选择的单次挑战和一倍速读档后仍生效，静�
   assert.equal(r.result.wins,1);assert.equal(r.clears[0],1);
 });
 test('散修初探青竹林可带回装备，拜师修炼后能通关，首通只奖励一次',()=>{
-  const young=G.fresh(0,half);G.start(young,0);G.advance(young,60000,half);
+  const young=G.fresh(0,half);young.repeat=false;G.start(young,0);G.advance(young,60000,half);
   assert.equal(young.result.status,'loss');assert(young.bag.length);assert(young.kills>0);assert(!young.clears[0]);
   for(let i=0;i<30;i++){
     const s=disciple(),rng=random(i);s.repeat=false;const pills=sum(s.pills);
@@ -209,7 +209,7 @@ test('散修初探青竹林可带回装备，拜师修炼后能通关，首通�
 });
 
 test('跨境限制、前置通关限制、失败后可重新挑战',()=>{
-  const s=G.fresh(0,half);assert(G.start(s,5));s.lv=5;assert(G.start(s,1));
+  const s=G.fresh(0,half);s.repeat=false;assert(G.start(s,5));s.lv=5;assert(G.start(s,1));
   s.clears[0]=1;assert.equal(G.start(s,1),'');G.advance(s,60000,half);
   assert.equal(s.result.status,'loss');assert(!s.clears[1]);assert(s.stones>120);
   assert.equal(G.start(s,1),'');G.finish(s,'leave');assert.equal(s.result.status,'leave');

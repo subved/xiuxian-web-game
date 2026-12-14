@@ -102,7 +102,7 @@ test('灵宠培养、变异、进化、同种取舍可读档，重新出战不�
 });
 
 test('寒潭蟒冻结、玄武减伤，神凰在同一轮仅可救主一次',()=>{
-  const s=fight(0,5),b=s.run;pet(s,1);b.round=4;
+  const s=fight(0,5),b=s.run;s.repeat=false;pet(s,1);b.round=4;
   assert.equal(G.beat(s,half).incoming,0);
   pet(s,4);X.act(s,'deploy',4);assert.equal(X.support(s,b,G.stats(s),false).guard,.84);
   pet(s,6);X.act(s,'deploy',6);b.hp=1;G.beat(s,half);

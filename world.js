@@ -544,6 +544,22 @@
   }
   function clampLife(s){if(s.run)s.run.hp=Math.min(s.run.hp,stats(s).hp)}
   function line(b,str){b.history.unshift(str);if(b.history.length>5)b.history.length=5}
+  // A defeat leaves the foe alive. Only a defeated boss counts as a win.
+  function pendingResult(b){
+    if(!b?.between)return null;
+    return b.hp===0?'loss':isBoss(b)?'win':null;
+  }
+  function setRepeat(s,on){
+    s.repeat=on;
+    const pending=pendingResult(s.run);
+    if(!on&&pending)finish(s,pending);
+  }
+  function endRound(s,status){
+    const b=s.run;
+    if(!s.repeat||b.trial||b.tower)return finish(s,status);
+    if(status==='loss')line(b,'第 '+(b.w+1)+' 关战败 · 战利品已保留');
+    b.between=3;
+  }
   function finish(s,status){
     const b=s.run;if(!b)return;
     s.result={status,z:b.z,w:b.w,wins:b.wins,reward:b.reward,trial:b.trial||0,tower:b.tower||0,tier:b.tier||0};
@@ -610,9 +626,10 @@
   function beat(s,rng=Math.random){
     const b=s.run;if(!b)return null;
     if(b.between){
+      const pending=pendingResult(b);
+      if(pending&&!s.repeat){finish(s,pending);return null}
       if(--b.between>0)return null;
-      if(isBoss(b)){
-        if(!s.repeat){finish(s,'win');return null}
+      if(pending){
         delete b.revived;
         b.w=0;b.hp=stats(s).hp;b.round=0;b.cd.fill(0);b.cooldown=0;
       }else b.w++;
@@ -661,7 +678,7 @@
     if(!b.hp&&!b.revived&&s.paths.companion===6){
       b.revived=true;b.hp=Math.ceil(p.hp*.35);line(b,'神凰涅槃 · 重燃生机！');
     }
-    if(b.hp<=0)finish(s,'loss');
+    if(b.hp<=0)endRound(s,'loss');
     else if(hit){
       const back=support.thorns+Math.round(hit*support.reflect);
       if(back){const absorbed=wound(b,m,back);line(b,'反震 −'+(back-absorbed));if(!b.enemy)kill(s,b,m,rng)}
@@ -673,12 +690,12 @@
     // A trial has no loot or auto-repeat, and never counts as a dungeon clear.
     if(b.trial){s.trialWon=b.trial;b.wins=1;finish(s,'win');return}
     line(b,'击败'+beasts[m.id]+'！');loot(s,b,rng);
-    if(isBoss(b)){s.clears[b.z]++;b.wins++;if(!s.repeat){finish(s,'win');return}}
+    if(isBoss(b)){s.clears[b.z]++;b.wins++;return endRound(s,'win')}
     if(elite(b.z,b.w)){
       const max=stats(s).hp,heal=Math.min(max-b.hp,Math.round(max*.15));
       if(heal>0){b.hp+=heal;line(b,'击破精英，气血回复 '+heal)}
     }
-    b.between=isBoss(b)?3:1;
+    b.between=1;
   }
   function assist(s,rng=Math.random) {
     const b=s.run;if(!b||b.between||b.cooldown)return null;
@@ -820,7 +837,8 @@
     realm,atGate,gates,requirements,breakthrough,chooseRole,startTrial,foe,isBoss,elite,nodeType,special,
     X,startTower,moveFor,monsterSkills,makeGear,legend,rollMods,clampLife,
     fresh,restore,rate,log,gain,ascend,breathe,boost,stats,skillFactor,price,forgePrice,sellPrice,item,itemName,isBetter,keep,equip,
-    bestSet,equipAll,recycleList,recycle,forge,craft,consume,join,learn,toggleSkill,claim,lock,monster,start,finish,beat,assist,advance};
+    bestSet,equipAll,recycleList,recycle,forge,craft,consume,join,learn,toggleSkill,claim,lock,monster,start,finish,beat,assist,advance,
+    pendingResult,setRepeat};
   X.bind(api);
   if(typeof module!=='undefined'&&module.exports)module.exports=api;
   else root.Yun=api;
