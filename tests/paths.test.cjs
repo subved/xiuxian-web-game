@@ -226,7 +226,7 @@ test('五种心法可切换并精进，剑气、缩短冷却、反震、叠毒�
   assert.deepEqual(reload(s).paths.mastery,[1,1,1,1,1]);
 });
 
-test('三宗贡献、兑换和晋升按宗门保留，境界不足时不扣贡献',()=>{
+test('五宗贡献、兑换和晋升按宗门保留，境界不足时不扣贡献',()=>{
   const s=hero(),x=s.paths;
   G.join(s,0);s.pills[1]=10;
   X.act(s,'donate',1);X.act(s,'donate',1);X.act(s,'promote');
@@ -234,7 +234,7 @@ test('三宗贡献、兑换和晋升按宗门保留，境界不足时不扣贡�
   s.lv=4;X.act(s,'promote');assert.equal(x.merit[0],0);assert.equal(x.rank[0],1);
   x.merit[0]=48;X.act(s,'exchange',3,half);assert.equal(x.gems[1],1);assert.equal(x.merit[0],0);
   s.stones=600;G.join(s,1);X.drops(s,{z:0,w:2},34,low);X.drops(s,{z:0,w:5},35,low);
-  assert.deepEqual(x.merit,[0,3,0]);G.join(s,0);assert.deepEqual(x.rank,[1,0,0]);
+  assert.deepEqual(x.merit,[0,3,0,0,0]);G.join(s,0);assert.deepEqual(x.rank,[1,0,0,0,0]);
   s.lv=80;x.merit[0]=X.rankCost.slice(2).reduce((n,v)=>n+v,0);
   for(let k=0;k<5;k++)X.act(s,'promote');
   assert.equal(x.rank[0],5);assert.equal(x.merit[0],0);reload(s);

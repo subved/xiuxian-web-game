@@ -4,8 +4,8 @@
 const {G,loadout,fight}=require('./progression.cjs');
 const assert=require('node:assert/strict');
 function retry(z,n=500){
-  const out={n:3*n,first:0,three:0,five:0,ten:0,noKills:0,attempts:0};
-  for(let school=0;school<3;school++)for(let i=1;i<=n;i++){
+  const out={n:G.schools.length*n,first:0,three:0,five:0,ten:0,noKills:0,attempts:0};
+  for(let school=0;school<G.schools.length;school++)for(let i=1;i<=n;i++){
     const s=loadout(z,school,i,0,'previous');
     s.kills=1; // The one-time guaranteed drop was used in the first map.
     for(let t=1;t<=10;t++){

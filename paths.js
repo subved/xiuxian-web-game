@@ -189,7 +189,7 @@ function create(){
       crop:0,autoPill:-1,rest:0,minutes:0,medicine:list(9),effects:list(3),seals:list(9),eggs:list(9),
       pets:Array(9).fill(null),hatch:null,companion:-1,artifact:-1,essence:0,artLv:0,
       artOwned:treasures.map(()=>false),spirits:treasures.map(()=>false),deeds:list(5),mapHold:0,
-      style:-1,mastery:list(5),merit:list(3),rank:list(3),floor:0,omen:-1,depths:list(10),runes:0};
+      style:-1,mastery:list(5),merit:list(G.schools.length),rank:list(G.schools.length),floor:0,omen:-1,depths:list(10),runes:0};
   }
   const petOK=p=>p&&int(p.power,100,50)&&int(p.growth,150,80)&&int(p.trait,traits.length-1)&&
     typeof p.rare==='boolean'&&int(p.lv,30,1)&&int(p.xp)&&typeof p.evo==='boolean'&&(!p.evo||p.lv>=5);
@@ -218,7 +218,7 @@ function create(){
       (x.artifact<0||x.artOwned[x.artifact])&&
       Array.isArray(x.spirits)&&x.spirits.length===5&&x.spirits.every((v,i)=>typeof v==='boolean'&&(!v||x.artOwned[i]&&x.artLv>=5))&&
       vec(x.deeds,5)&&x.deeds.every((v,i)=>!v||x.artOwned[i])&&int(x.mapHold,harvestMinutes*60000)&&(!x.mapHold||x.artifact===4)&&
-      int(x.style,4,-1)&&vec(x.mastery,5,10)&&vec(x.merit,3)&&vec(x.rank,3,5)&&int(x.floor,maxFloor)&&
+      int(x.style,4,-1)&&vec(x.mastery,5,10)&&vec(x.merit,G.schools.length)&&vec(x.rank,G.schools.length,5)&&int(x.floor,maxFloor)&&
       int(x.omen,omens.length-1,-1)&&vec(x.depths,10,3)&&int(x.runes);
   }
   function validGear(g){

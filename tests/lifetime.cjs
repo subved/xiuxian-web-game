@@ -7,7 +7,7 @@ const {Road:R,X}=G;
 function run(school=0,seed=931,rotate=false){
   const random=rng(seed),minute=60000;
   let s=G.fresh(0,random);
-  G.chooseRole(s,'male','云游子');G.join(s,school);G.learn(s,school*3);G.breathe(s);
+  G.chooseRole(s,'male','云游子');G.join(s,school);G.learn(s,G.schoolArts[school][0].id);G.breathe(s);
   const act=(k,id=0)=>X.act(s,k,id,random);
   const equipArt=id=>{
     if(s.paths.artOwned[id]&&s.paths.artifact!==id)act('bind',id);
@@ -36,8 +36,7 @@ function run(school=0,seed=931,rotate=false){
     G.recycle(s,G.recycleList(s).map(g=>g.id));G.equipAll(s);
     const reserve=s.lv<27?500:s.lv<54?1500:5000;
     const afford=price=>s.stones>=reserve+price;
-    for(const j of [0,1,2]){
-      const id=3*school+j;
+    for(const {id} of G.schoolArts[school]){
       while(s.known[id]<5&&afford(G.price(s,id))&&!G.learn(s,id)){}
     }
     for(let i=0;i<3;i++)if(s.crafted<3&&s.stones>=G.pills[i].cost)G.craft(s,i);
@@ -144,12 +143,12 @@ function run(school=0,seed=931,rotate=false){
   }
   const x=s.paths;
   return {school:G.schools[school].name,grade:G.grades[s.fate.grade].name,seed,rotate,spirits:X.spiritCount(x),maxAt,days:days(),rank:G.rank(s.lv),power:power(),snapshots,
-    claimedAt,progress,badges,marks:s.road.marks,depths:x.depths,tower:x.floor,forge:s.forge,pet:x.pets[x.companion]?.lv,
+    learned:G.schoolArts[school].map(sp=>s.known[sp.id]),claimedAt,progress,badges,marks:s.road.marks,depths:x.depths,tower:x.floor,forge:s.forge,pet:x.pets[x.companion]?.lv,
     artifact:x.artLv,style:x.mastery[x.style],inscriptions:s.equip.map(g=>g?.mark),relics:s.equip.map(g=>g?.seal),gear:s.equip.map(g=>g?.q),clears:s.clears};
 }
 const sampleSeeds=[931,932,933,934,935,936,937,938,939,952];
 function completed(r){
-  return r.claimedAt.every(v=>v!==null)&&(!r.rotate||r.spirits===5)&&r.maxAt!=null&&r.marks.every(v=>v===15)&&r.forge.every(v=>v===12)&&
+  return r.learned.every(level=>level===5)&&r.claimedAt.every(v=>v!==null)&&(!r.rotate||r.spirits===5)&&r.maxAt!=null&&r.marks.every(v=>v===15)&&r.forge.every(v=>v===12)&&
     r.pet===30&&r.artifact===10&&r.style===10;
 }
 module.exports={run,completed,sampleSeeds};

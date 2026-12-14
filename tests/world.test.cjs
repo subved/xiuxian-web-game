@@ -87,7 +87,7 @@ function prepared(to,school=0){
     G.equipAll(s);
     for(let l=0;l<Math.min(5,G.Road.limit(s.lv).forge);l++)assert.equal(G.forge(s,i),'');
   }
-  for(let id of [school*3,school*3+1])for(let l=0;l<5;l++)assert.equal(G.learn(s,id),'');
+  for(let id of G.schoolArts[school].slice(0,2).map(sp=>sp.id))for(let l=0;l<5;l++)assert.equal(G.learn(s,id),'');
   return s;
 }
 test('每个破境条件都单独生效，缺任一种材料不能扣其他材料',()=>{
@@ -133,7 +133,7 @@ test('试炼失败、退出可重试，不扣材料，不给秘境掉落，不�
   }
 });
 test('各宗门都能通过三场试炼，战斗中途和获胜后可读档，手动突破生效',()=>{
-  for(const to of [6,7,8])for(const sect of [0,1,2]){
+  for(const to of [6,7,8])for(const sect of G.schools.keys()){
     let s=prepared(to,sect);s.repeat=true;
     const {stones,pills,clears}=reload(s);
     assert.equal(G.startTrial(s,to),'');G.beat(s,half);s=reload(s);
@@ -290,16 +290,16 @@ test('十处秘境均需按顺序解锁，旧三关的终点已成为精英',()=
   }
 });
 
-test('三宗均能从新档走完九境与十处秘境，不直接改等级、资源、掉落或通关记录',()=>{
-  for(const school of [0,1,2]){
+test('五宗均能从新档走完九境与十处秘境，不直接改等级、资源、掉落或通关记录',()=>{
+  for(const school of G.schools.keys()){
     const rng=random(517+school);
     let s=G.fresh(0,half);
     G.chooseRole(s,'female','云舒');
-    G.join(s,school);G.learn(s,school*3);G.breathe(s);
+    G.join(s,school);G.learn(s,G.schoolArts[school][0].id);G.breathe(s);
     function upgrade(){
       if(s.bag.length)G.recycle(s,G.recycleList(s).map(g=>g.id));
       G.equipAll(s);
-      const ids=[school*3,school*3+1];
+      const ids=G.schoolArts[school].slice(0,2).map(sp=>sp.id);
       while(G.claim(s)){}
       const reserve=s.lv<27?500:s.lv<54?1500:5000;
       for(const id of ids)while(s.known[id]<5&&s.stones>=G.price(s,id)+reserve&&!G.learn(s,id)){}
@@ -344,7 +344,7 @@ const sequence=(...values)=>()=>values.length?values.shift():.5;
 const godItem=(s,slot)=>G.rollRelic(s,0,false,sequence(0,(slot+.5)/4));
 test('灵根阶品影响修速，五行有各自天赋，重测只在开局有效',()=>{
   const s=G.fresh(0,half);
-  assert.deepEqual(s.fate,{root:2,grade:0,apt:[70,70,70]});
+  assert.deepEqual(s.fate,{root:2,grade:0,apt:[70,70,70,70,70]});
   const speeds=[];
   for(const x of [.9,.25,.1,.02]){
     assert.equal(G.reroll(s,sequence(.2,x,0,0,0,0,.9)),'');
@@ -361,7 +361,7 @@ test('灵根阶品影响修速，五行有各自天赋，重测只在开局有�
 });
 test('功法按所属宗门计算资质，影响学习、精进、额外伤害和治疗',()=>{
   const s=G.fresh(0,sequence(.1,.9,0,.5,.999));s.lv=17;s.stones=2600;
-  assert.deepEqual(s.fate.apt,[40,70,100]);
+  assert.deepEqual(s.fate.apt,[40,70,100,70,70]);
   assert.equal(G.price(s,0),0);assert.equal(G.price(s,1),144);assert.equal(G.price(s,7),120);
   G.join(s,0);G.learn(s,0);assert.equal(G.price(s,0),90);
   G.learn(s,0);assert.equal(G.skillFactor(s,0),1.44);

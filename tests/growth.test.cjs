@@ -90,8 +90,8 @@ test('金丹四重的随机四件套仍有提升空间，强化不能单独保�
   assert.ok(all.cast/all.win>.9);
   assert.equal(all.stalled,0);
 });
-test('四类养成都已投入时，三宗都能在炼虚以后的正常强度通关，炼狱有胜有败',()=>{
-  for(let school=0;school<3;school++){
+test('四类养成都已投入时，五宗都能在炼虚以后的正常强度通关，炼狱有胜有败',()=>{
+  for(let school=0;school<G.schools.length;school++){
     const s=loadout(6,school,1,0,'farmed');assert.equal(fight(s,6,0,1).win,1);
   }
   const wins=[];

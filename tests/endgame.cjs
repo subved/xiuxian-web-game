@@ -6,7 +6,7 @@ const assert=require('node:assert/strict');
 function endgame(i,companion=6,artifact=2,style=1){
   const r=rng(231*i+6172),s=G.fresh(0,r),x=s.paths;
   G.chooseRole(s,'female','临渊');G.join(s,0);
-  s.fate={root:3,grade:3,apt:[95,95,95]};
+  s.fate={root:3,grade:3,apt:G.schools.map(()=>95)};
   s.repeat=false;s.lv=80;s.xp=0;s.clears.fill(3);x.depths.fill(2);s.forge.fill(12);
   s.known.fill(5);s.active=[3,2];x.rank[0]=5;
   G.X.act(s,'style',style);x.mastery[style]=10;

@@ -759,3 +759,104 @@ dialog[data-page="zone"]{width:min(508px,94vw);max-height:92dvh}
 .demo:before{filter:blur(3px);opacity:.52}
 .demo:after{background:radial-gradient(ellipse,#1a272f1c,#182735d9)}
 .demo .sigil{width:clamp(94px,16vh,132px);border-radius:50%}
+
+/* 五宗与功法 */
+.master.m3,.master.m4{background-image:url(art/masters-tide-flame.webp);background-size:200% auto;--portrait-top:4%}
+.m3{--side:0%}.m4{--side:100%}
+.apt3{--hue:#245b91}.apt4{--hue:#a44022}
+.aptList{gap:12px}
+.apt{min-width:0}
+.element{display:inline-grid;place-items:center;flex:none;align-self:center;vertical-align:middle;width:1.65rem;height:1.65rem;margin-right:7px;border-radius:50%;background:var(--el);color:#fff8e8;font:600 1rem/1 var(--serif);letter-spacing:0;text-shadow:none;box-shadow:inset 0 0 0 2px #fff2c047,0 0 0 1px #d2c09788}
+.el0{--el:#896427}.el1{--el:#287157}.el2{--el:#815a46}.el3{--el:#2a5b87}.el4{--el:#a23e27}
+.sectTop,.studyNav,.castLink,.sectLegacy p{display:flex;align-items:center;justify-content:space-between;gap:6px;color:var(--pine)}
+.sectTop{margin:0 0 12px;padding:4px 11px 4px 14px;border-block:1px solid var(--line);background:#e6ede4bd;font-size:.94rem}
+.sectTop .link,.studyNav .link,.castLink .link,.sectLegacy .link{font-weight:600;white-space:nowrap;min-height:34px}
+.sectGrid{grid-template-columns:repeat(5,minmax(0,1fr));gap:10px}
+.school{background:linear-gradient(160deg,#324949,#1d383b)}
+.school .master{height:auto;aspect-ratio:1/1.47}
+.schoolText{padding:0 5px 14px;margin-top:-7px}
+.school h3{display:flex;align-items:center;justify-content:center;letter-spacing:.04em;font-size:1.23rem;margin-bottom:5px}
+.school .schoolStyle{color:#fff7e4;letter-spacing:.12em}
+.school .btn{margin-top:10px;font-size:.9rem;min-height:37px;padding:6px 12px}
+.school .schoolApt{white-space:nowrap;color:#eed7ac;font-size:.86rem}
+.school .jade{font-size:.9rem}
+.schoolIntro{display:flex;align-items:center;gap:16px;margin-bottom:10px}
+.master.elderFace,.schoolIntro .master{width:78px;height:86px;aspect-ratio:auto;mask-image:none;border:1px solid #bda57c;border-radius:40px 40px 8px 8px;background-position:var(--side) 6%}
+.schoolIntro h4{display:flex;align-items:center;color:var(--pine);font:600 1.24rem/1.6 var(--serif)}
+.schoolIntro strong{color:var(--jade);font-size:.93rem}
+.schoolIntro p{margin:4px 0;color:var(--muted);font-size:.94rem}
+.catalogArt{display:flex;align-items:center;gap:12px;padding:11px 0;border-bottom:1px solid var(--line2)}
+.catalogArt>div{flex:1}
+.catalogArt h4{display:flex;align-items:baseline;flex-wrap:wrap;gap:2px 10px;font:600 1.03rem/1.54 var(--serif);color:var(--pine)}
+.catalogArt h4 small,.artReq{font:normal .86rem/1.6 var(--sans);color:#8a5b20}
+.catalogArt p{font-size:.9rem;line-height:1.51}
+.schoolActions{position:sticky;bottom:0;margin-bottom:0;padding:10px 0 0;background:#f4f4edfa;box-shadow:0 -6px 10px #f4f4edc9}
+.techIcon{display:inline-block;width:52px;aspect-ratio:1;flex:none;vertical-align:middle;isolation:isolate;background:#f9f6ed;border:1px solid #bcad9259;border-radius:8px}
+.techIcon:before{display:block;content:"";width:100%;height:100%;background:url(art/arts.webp) var(--col) var(--row)/500% 500% no-repeat;mix-blend-mode:multiply;clip-path:inset(3% round 8px)}
+.study .tabs{margin-bottom:5px;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:3px}
+.study .tab{padding:4px 0;white-space:nowrap;letter-spacing:.03em}
+.studyNav{padding:0 5px 5px}
+.studyNav>span{display:flex;align-items:center;gap:1px;font-weight:600}
+.castPanel{margin:12px 0;background:linear-gradient(125deg,#243d43,#1b474b);border:1px solid #627574;border-radius:8px;padding:9px 14px;color:white}
+.castPanel .activeSkills{display:flex;margin:0;gap:9px;color:#ecd5ac}
+.castPanel .link{color:#b9eadd;flex:none;font-size:.9rem;padding:4px;min-height:34px}
+.castPanel .activeSkills .link{margin-left:auto}
+.castPanel .slot,.castPanel .emptySlot{font-size:.93rem;min-height:38px;padding:4px 6px;gap:6px;border-radius:6px}
+.castPanel .slot{background:#f5f1df;color:var(--pine);text-shadow:none;white-space:nowrap}
+.castPanel .emptySlot{color:#c6dad7;border-color:#7b9d99}
+.castPanel .slot .techIcon{width:27px;border:0;background:transparent}
+.castLink{border-top:1px solid #90b5b547;color:#f6f1df;font-size:.9rem;margin-top:8px;padding-top:4px}
+.castLink b{color:#ffdf9b}
+.equippedArt{border-color:#70a398;background:#e7f1e9}
+.study .spell{gap:12px;margin-bottom:8px;padding:12px}
+.spdesc h4 small{color:#6b552e}
+.phaseRow{display:flex;align-items:center;justify-content:space-around;gap:5px;background:#e4ece4;padding:12px 0;margin-bottom:12px;border-radius:6px}
+.phaseRow>span{display:grid;justify-items:center;gap:5px;font:600 .93rem/1.45 var(--serif);color:var(--pine)}
+.phaseRow .element{margin:0}
+.sectLegacy p{font-size:.92rem}
+.sectLegacy p span{color:#786037;font-size:.89rem}
+@media(min-width:641px) and (max-width:815px){
+ .sectGrid{gap:6px}.school h3{font-size:1rem}.school h3 .element{margin-right:4px;width:1.3rem;height:1.3rem;font-size:.84rem}
+ .school .schoolApt{white-space:normal;font-size:.8rem}
+ .school .jade{font-size:.84rem}
+}
+@media(max-width:780px){
+ .study .spell{display:grid;grid-template-columns:50px minmax(0,1fr);align-items:start;gap:7px 11px}
+ .study .spell .spBtns{grid-column:2;justify-self:end}
+ .study .techIcon{width:48px}
+}
+@media(max-width:640px){
+ .sectGrid{grid-template-columns:1fr;gap:9px}
+ .sectTop{font-size:.88rem;padding:3px 6px;margin-bottom:8px}
+ .sectTop .link{padding-inline:2px}
+ .school .master{height:auto;align-self:stretch;aspect-ratio:auto;width:41%;background-position:var(--side) 5%}
+ .schoolText{flex:1;padding:10px 6px 10px 12px;margin:0}
+ .school h3{font-size:1.16rem;justify-content:flex-start;margin:0 0 2px}
+ .school .schoolStyle,.school .jade,.school .schoolApt{font-size:.87rem;line-height:1.55}
+ .school .btn{margin-top:5px;padding:4px 14px;min-height:34px}
+ .aptList{gap:5px;display:grid;grid-template-columns:repeat(5,minmax(0,1fr))}
+ .apt{flex-direction:column;align-items:center;justify-content:center;font-size:.875rem;gap:1px}
+ .apt i{margin-top:2px}
+ .study .tab{letter-spacing:0;font-size:clamp(.82rem,3.8vw,1rem)}
+ .studyNav{font-size:.9rem;padding-inline:0}
+ .study .aptLine{font-size:.9rem;gap:1px 6px;padding:5px 7px}
+ .study .aptLine small{font-size:.84rem}
+ .castPanel{padding:8px;margin:8px 0}
+ .castPanel .activeSkills{gap:6px}
+ .castPanel .activeSkills>span:first-child,.castPanel .slot .techIcon{display:none}
+ .castPanel .slot,.castPanel .emptySlot{font-size:.88rem;gap:4px;min-width:0;min-height:36px}
+ .castPanel .link,.castLink{font-size:.875rem}
+ .castLink{line-height:1.55}
+ .study .spell{padding:10px;gap:6px 8px;grid-template-columns:45px minmax(0,1fr)}
+ .catalogArt{gap:8px}
+ .catalogArt .techIcon,.study .techIcon{width:44px}
+ .catalogArt h4{font-size:.99rem}
+ .phaseRow>span{font-size:.84rem}
+ .schoolIntro{gap:10px}
+ .master.elderFace{width:62px;height:74px}
+}
+@media(max-width:355px){
+ .school .master{width:38%}.schoolText{padding-left:6px}
+ .school .schoolApt{font-size:.81rem}
+ .study .tab{font-size:.78rem}
+}

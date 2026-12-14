@@ -46,16 +46,16 @@ function duel(s,c,i){
 function trials(n=100){
   const rows=[];
   for(let c=0;c<9;c++){
-    const wins=[0,0,0];
+    const wins=G.schools.map(()=>0);
     let relics=0;
     for(let i=1;i<=n;i++){
-      for(let sect=0;sect<3;sect++)wins[sect]+=duel(build(c,sect,i),c,i);
+      for(let sect=0;sect<G.schools.length;sect++)wins[sect]+=duel(build(c,sect,i),c,i);
       if(c===8){
         const s=endgame(i);s.road.time=R.at[80];s.road.marks.fill(15);s.road.marks[8]=7;
         relics+=duel(s,c,i);
       }
     }
-    rows.push({章:R.chapters[c].name,青云剑宗:wins[0],灵犀谷:wins[1],玄天门:wins[2],终局神装:c===8?relics:'—'});
+    rows.push({章:R.chapters[c].name,...Object.fromEntries(G.schools.map((v,i)=>[v.name,wins[i]])),终局神装:c===8?relics:'—'});
   }
   return rows;
 }

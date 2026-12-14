@@ -8,7 +8,7 @@ const assert=require('node:assert/strict');
 function compare(n=100){
   const rows=[];
   for(const [z,tier,kind] of [[1,0,'all'],[3,0,'all'],[5,1,'farmed'],[7,1,'farmed'],[9,3,'end']]){
-    const row={zone:G.zones[z].name,difficulty:G.tiers[tier].name,n:n*(kind==='end'?1:3)};
+    const row={zone:G.zones[z].name,difficulty:G.tiers[tier].name,n:n*(kind==='end'?1:G.schools.length)};
     const clears=Array(5).fill(0);
     for(let t=0;t<row.n;t++){
       const i=1+t%n,school=Math.floor(t/n);

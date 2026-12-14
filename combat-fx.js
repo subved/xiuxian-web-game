@@ -125,6 +125,27 @@
       });
       glow(0,0,43,color,.65);burst(t,color,13,true);
     }
+    function tide(t){
+      const a=ease(t),blue='#62cfff';
+      for(let j=0;j<3;j++)group(0,0,.7+.42*a,j*tau/3+a*2.7,()=>{
+        c.beginPath();c.arc(0,0,56-a*23,-1.5,.35);
+        c.quadraticCurveTo(15,25,6,1);light(blue,2.3);
+      });
+      for(let j=0;j<6;j++)group(0,0,Math.sin(Math.PI*t),j*tau/6,()=>{
+        c.beginPath();c.moveTo(0,-58);c.lineTo(5,-30);c.lineTo(0,-9);c.lineTo(-5,-30);c.closePath();
+        c.fillStyle='#c5f7ff8a';c.fill();light(aqua,1.25);
+      });
+      burst(t,blue,12);
+    }
+    function sunfire(t){
+      const a=ease(t),heat='#ff652d';
+      glow(0,3,61,heat,.73);burst(t,gold,21);
+      for(let j=0;j<9;j++)group(0,0,.42+.76*Math.sin(t*Math.PI),j*tau/9-a*2.3,()=>{
+        c.beginPath();c.moveTo(2,0);c.bezierCurveTo(25,-21,-10,-32,13,-65);
+        c.bezierCurveTo(-21,-35,-15,-12,2,0);c.fillStyle='#ff67255c';c.fill();light(j%2?heat:gold,1.6);
+      });
+      ring(16+43*a,red,2,.8);
+    }
     function relic(t,i){
       if(i===0)return fan(t,gold,true);
       if(i===1){
@@ -173,6 +194,8 @@
         else if(ev.school===0)fan(p,aqua,false);
         else if(ev.school===1)lotus(p,jade);
         else if(ev.school===2)lightning(p,purple);
+        else if(ev.school===3)tide(p);
+        else if(ev.school===4)sunfire(p);
         else slash(p,ev.critical?gold:aqua,ev.critical);
       });
       // Keep the face and damage legible when all four relics are worn.
@@ -192,7 +215,7 @@
       if(drop)at(right,retreat,p=>{seal(p,gold,63);burst(p,gold,31)});
       const num=v=>v>=10000?+(v/10000).toFixed(1)+'万':v;
       const skill=sword?'诛邪':ev.skill==='普攻'?ev.combo?.split('·')[0]:ev.skill;
-      if(skill)caption(right,t,skill,sword?'#ffe0a8':'#c2fff1',-.23);
+      if(skill)caption(right,t,skill,sword||ev.school===4?'#ffe0a8':'#c2fff1',-.23);
       caption(right,t,ev.blocked&&!ev.damage?'护盾 '+num(ev.blocked):(ev.critical?'暴击 ':'')+'−'+num(ev.damage),ev.critical?'#ffe173':'#ffefd0',.43,ev.critical);
       if(ev.incoming)caption(left,retreat,(guard?'御虚 ':'')+'−'+num(ev.incoming),'#ffb69b',.48);
       if(mend)caption(left,early,(heal?'归元 ':'')+'+'+num(ev.heal),'#aeffbf',-.23);

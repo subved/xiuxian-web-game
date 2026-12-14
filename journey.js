@@ -291,9 +291,11 @@ window.YunJourney=function({G,read,panel,btn,chip,icon,beast,openView,popup,clos
   function schools(){
     const a=x(),s=read(),j=s.sect;
     if(j<0)return jhead(7,'散修')+`<div class="jBox"><h4>尚未拜师</h4><p>拜入宗门后，击败精英或首领可积攒贡献。</p>${btn('sect','前往拜师','btn primary')}</div>`;
-    const r=a.rank[j],next=r+1;
-    return jhead(7,'贡献 '+n(a.merit[j]))+`<div class="jFeature">${tile(14)}<div><h3>${G.schools[j].name} · ${X.ranks[r]}</h3>
-      <p>攻击与静修速度 +${r*3}%</p><small>宗门贡献与身份分开记录，转宗仍保留。</small></div></div>
+    const r=a.rank[j],next=r+1,school=G.schools[j];
+    return jhead(7,'贡献 '+n(a.merit[j]))+`<div class="jFeature"><i class="master m${j} elderFace" aria-hidden="true"></i><div><h3>${school.name} · ${X.ranks[r]}</h3>
+      <p>${school.element}系 · ${school.perk}</p><small>身份另加攻击与静修速度 ${r*3}%。转宗保留各宗身份和贡献。</small></div></div>
+      <div class="jBox sectLegacy"><div class="artHeading"><h4>宗门传承</h4>${btn('spells','研习功法','link')}</div>
+      ${G.schoolArts[j].filter(sp=>sp.rank).map(sp=>`<p><b>${sp.name}</b><span>${s.known[sp.id]?'已学至第 '+s.known[sp.id]+' 重':G.studyLock(s,sp)?G.rank(sp.lv)+' · '+X.ranks[sp.rank]:'已解锁'}</span></p>`).join('')}</div>
       <div class="jBox"><div class="jRanks">${X.ranks.map((name,i)=>'<span class="'+(i<=r?'earned':'')+'">'+name+'</span>').join('')}</div>
       ${r===5?'<p>你已执掌宗门。</p>':bar(a.merit[j],X.rankCost[next])+`<p>晋升${X.ranks[next]}需 ${G.rank(X.rankLevel[next])}，消耗 ${X.rankCost[next]} 贡献。</p>${action('promote','晋升',0,true)}`}</div>
       <h4 class="jSection">捐献丹药</h4><small>每次捐出 5 枚，获得 10 贡献。掉落材料时，精英给 1 贡献，首领给 2 至 11 贡献。重复挑战掉率 ${percent(X.materialRate)}。</small>
@@ -318,7 +320,7 @@ window.YunJourney=function({G,read,panel,btn,chip,icon,beast,openView,popup,clos
         const l=a.mastery[i],on=a.style===i,capped=l>=R.limit(s.lv).style;
         return row(tile([0,4,2,5,3][i]),name+' · '+move+' '+l+' 重',styleText(s,i),
           action('style',on?'运转中':'运转',i,on,on||s.sect<0)+action('study',capped?'本境已满':'精进 · '+X.learnCost(l),i,false,capped||s.sect<0));
-      }).join('')+`<div class="actions">${btn('spells','装配法术','btn')}${go(1,'建藏经阁 ›')}</div>`;
+      }).join('')+`<div class="actions">${btn('spells','装配功法','btn')}${go(1,'建藏经阁 ›')}</div>`;
   }
   function prize(f){
     const r=X.towerReward(f);

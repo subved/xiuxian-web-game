@@ -34,7 +34,7 @@ function loadout(z,school,i,tier,profile){
   x.depths[z]=Math.max(0,tier-1);
   const spells=farmed||max?Math.min(5,z+2):0;
   for(let n=0;n<2;n++){
-    const id=3*school+n;
+    const id=G.schoolArts[school][n].id;
     if(s.lv<G.spells[id].lv)continue;
     const ranks=spells||(z>=8?5:z>=4&&!n?3:1);
     for(let j=0;j<ranks;j++)assert.equal(G.learn(s,id),'');
@@ -98,7 +98,7 @@ function add(a,r){
 }
 function sample(z,tier,profile,n=1000){
   const out=count(),by={};
-  for(let j=0;j<3;j++)for(let i=1;i<=n;i++){
+  for(let j=0;j<G.schools.length;j++)for(let i=1;i<=n;i++){
     const s=loadout(z,j,i,tier,profile),x=s.paths;
     const data=fight(s,z,tier,i);
     add(out,data);

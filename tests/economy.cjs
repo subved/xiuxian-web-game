@@ -8,10 +8,10 @@ const checkpoints=[1,10,30,60];
 const blank=()=>({samples:0,first:0,full:0,gate:0,stage:0,power:0,forge:0,kills:0,clears:0,gear:0,divine:0,pills:0,stones:0,xp:0,cores:0,sand:0,herbs:0,iron:0,wisdom:0,merit:0});
 function sample(n=100,upgrade=false){
   const rows=Object.fromEntries(checkpoints.map(t=>[t,blank()]));
-  for(let sect=0;sect<3;sect++)for(let i=1;i<=n;i++){
+  for(let sect=0;sect<G.schools.length;sect++)for(let i=1;i<=n;i++){
     const s=G.fresh(0,rng(3810+i)),fight=rng(912343+317*i);
     G.chooseRole(s,'female','青山客');
-    assert.equal(G.join(s,sect),'');assert.equal(G.learn(s,3*sect),'');
+    assert.equal(G.join(s,sect),'');assert.equal(G.learn(s,G.schoolArts[sect][0].id),'');
     assert.equal(G.start(s,0),'');
     for(let t=1;t<=checkpoints.at(-1)*2;t++){
       G.advance(s,t*30000,fight);G.equipAll(s);

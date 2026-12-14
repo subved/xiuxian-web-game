@@ -80,7 +80,7 @@ function clickFx(){
   }catch{}
 }
 const R=G.Road,X=G.X,J=window.YunJourney({G,read:()=>s,panel,btn,chip,icon,beast,openView,popup,close,notify,detail,duration,n,short,zoneInfo});
-const menu=[['home','洞府',4],['zones','秘境',5],['journey','万象',3],['bag','行囊',6],['sect','宗门',7],['spells','法术',15],['pills','丹房',14]];
+const menu=[['home','洞府',4],['zones','秘境',5],['journey','万象',3],['bag','行囊',6],['sect','宗门',7],['spells','功法',15],['pills','丹房',14]];
 $('nav').innerHTML=menu.map(([id,name,i])=>`<button class="navItem" id="nav-${id}" data-a="${id}">${icon(i)}<span>${name}</span><i class="dot" hidden></i></button>`).join('');
 function glow(id,on){$('nav-'+id).querySelector('.dot').hidden=!on}
 function popup(title,markup,key='info'){
@@ -133,7 +133,7 @@ function drawHUD(){
   html('hunt',`<span class="rim">${beast(creature)}</span><span><strong>${vow?'问道试炼':tower?'通天塔':trial?.title||G.zones[zone].name}</strong><small>${s.run?(vow?R.chapters[vow-1].name:tower?'第 '+tower+' 层':trial?'试炼中':'战斗中 · '+(s.run.w+1)+'/'+G.zones[zone].mobs.length):s.result?'查看战果':'秘境历练'}</small></span>`);
   glow('journey',J.alert());
   glow('bag',G.bestSet(s).some((v,i)=>v!==s.equip[i]));
-  glow('spells',G.spells.some(sp=>sp.school===s.sect&&!s.known[sp.id]&&s.lv>=sp.lv&&s.stones>=G.price(s,sp.id)));
+  glow('spells',G.spells.some(sp=>sp.school===s.sect&&!s.known[sp.id]&&!G.studyLock(s,sp)&&s.stones>=G.price(s,sp.id)));
   glow('zones',!!(s.run||s.result));
   document.body.classList.toggle('reduce',!!s.reduced);
 }
@@ -190,13 +190,13 @@ function fatePanel(picking=false){
   </div>`;
 }
 function aptitudeInfo(){
-  popup('灵根与资质',`<p>五行决定战斗天赋。灵根品阶提供静修加成，${G.grades.map(g=>g.name+' +'+g.speed+'%').join('、')}。功法资质影响法术和研习花费。</p>
+  popup('灵根与资质',`<p>五行决定战斗天赋。灵根品阶提供静修加成，${G.grades.map(g=>g.name+' +'+g.speed+'%').join('、')}。灵根不限制拜师，功法资质影响法术和研习花费。</p>
     ${G.schools.map((school,i)=>{
       const a=G.aptitude(s,i);
-      return `<div class="desc"><strong>${school.name} · ${school.skill} ${a.value}/100</strong><small>法术威力 +${a.bonus}% · 学习与精进花费 −${a.discount}%</small></div>`;
+      return `<div class="desc"><strong>${school.name} · ${school.element} · ${school.skill} ${a.value}/100</strong><small>法术威力 +${a.bonus}% · 学习与精进花费 −${a.discount}%</small></div>`;
     }).join('')}
     <p class="hint">资质跟随法术所属宗门，影响额外伤害与回复。转宗和切换角色形象都会保留资质。</p>
-    <div class="actions">${btn('profile','返回属性')}${btn('spells','法术研习','btn primary')}</div>`);
+    <div class="actions">${btn('profile','返回属性')}${btn('spells','宗门功法','btn primary')}</div>`);
 }
 function showRoles(){
   roleChoice=s.sex||'male';
@@ -224,7 +224,7 @@ function showProfile(){
     ${J.trainingLink()}
     <div class="facts">${[['战力',n(st.power)],['气血',n(st.hp)],['攻击',n(st.atk)],['防御',n(st.def)],['暴击率',st.crit+'%'],['暴击伤害',st.critDmg+'%'],['击败妖兽',n(s.kills)],['神装',G.divineCount(s)+' 件'],['通关秘境',n(sum(s.clears))+' 次'],['仙途指引',s.quest+' / '+G.missions.length]].map(([k,v])=>`<span>${k} <b>${v}</b></span>`).join('')}</div>
     <div class="actions profileLinks">${btn('roles','切换形象','btn smallbtn') }${btn('rates','修速明细','btn smallbtn')}${btn('realms','九境图','btn smallbtn')}</div>
-    <div class="actions">${btn('bag','查看装备')}${btn('spells','查看法术','btn primary')}</div>`);
+    <div class="actions">${btn('bag','查看装备')}${btn('spells','查看功法','btn primary')}</div>`);
 }
 function offReport(e){
   popup('归山有获',`<div class="summary">${icon(4)}<h4>离线静修 ${duration(e.practice)}</h4><p class="jade">静修 +${n(e.amount)} 修为${e.battleXP?' · 秘境 +'+n(e.battleXP)+' 修为':''}</p>${e.gain?'<p>连升 '+e.gain+' 重，现为'+G.rank(s.lv)+'</p>':''}</div>
@@ -249,7 +249,7 @@ function showRealms(to=Math.min(8,G.realm(s.lv)+1)){
 function conditionLine(r,enacted){
   const met=enacted||r.ok;
   const amount=short(r.cost?r.value:Math.min(r.value,r.goal))+' / '+n(r.goal);
-  const jump={zones:'秘境',spells:s.sect<0?'拜师':'法术',bag:'行囊',pills:'丹房'}[r.page];
+  const jump={zones:'秘境',spells:s.sect<0?'拜师':'功法',bag:'行囊',pills:'丹房'}[r.page];
   let extra='';
   if(!met&&jump)extra=btn('requirement',jump+' ›','reqLink',r.page==='spells'&&s.sect<0?'sect':r.page);
   if(!enacted&&r.kind==='elixirs'){
@@ -361,7 +361,7 @@ function adventure(){
     <span class="gold">${ico('sword')} 战力 ${n(G.stats(s).power)}</span>
     <div class="mapTabs">${['山海六境','上古四境'].map((label,j)=>`<button data-a="chapter" data-id="${j}" aria-pressed="${j===chapter}">${label}</button>`).join('')}</div>
     ${toggle('repeat','自动连战',s.repeat)}</div>
-    ${!s.clears[0]&&!s.active.length?`<div class="jPrompt">先学一门免费法术，闯关更稳。${s.sect<0?btn('sect','去拜师 ›','link'):btn('spells','去学法术 ›','link')}</div>`:''}
+    ${!s.clears[0]&&!s.active.length?`<div class="jPrompt">先学一门免费法术，闯关更稳。${s.sect<0?btn('sect','去拜师 ›','link'):btn('spells','去学功法','link')}</div>`:''}
     <div class="zones ${chapter?'ancientMaps':''}">${maps.map(z=>{
       const lock=G.lock(s,z.i);
       return `<button class="zone ${lock?'locked':''}" style="--color:${z.color}" data-a="zone" data-id="${z.i}">
@@ -421,7 +421,7 @@ function battle(){
   const boss=G.isBoss(b),warning=!b.between&&G.special(b),single=b.tower||trial||vow;
   const state=G.aura(b),mut=G.mutations[b.mutation];
   const tags=[
-    b.rage?'狂暴 +'+G.rageBonus(b.z)+'%':'',b.ward?'护盾 '+short(b.ward):'',
+    b.ember&&!b.between?'灼烧 · '+b.ember.turns+' 回合':'',b.rage?'狂暴 +'+G.rageBonus(b.z)+'%':'',b.ward?'护盾 '+short(b.ward):'',
     state==='ban'?'禁疗':state==='reflect'?'反弹':state==='summon'?G.beasts[G.tactics[b.z][3]]+'协击':'',
     mut?mut[0]+' · '+mut[1]:''
   ].filter(Boolean).join('　');
@@ -484,41 +484,90 @@ function resultPanel(){
     <div class="tierReturn">${btn('mode',wins&&tier<3?'挑战'+G.tiers[tier+1].name+'难度':'更换难度','link',z*4+(wins&&tier<3?tier+1:tier))}</div>
     <div class="actions">${btn('worldmap','返回秘境')}${status==='loss'&&s.sect<0?btn('sect','拜入宗门'):btn('resultBag','整理行囊')}${btn('start','再次挑战','btn primary',z*4+tier)}</div>`,'outcome');
 }
+function elementBadge(i){
+  return `<span class="element el${i}">${G.schools[i].element}</span>`;
+}
+function artIcon(sp){
+  return `<i class="techIcon" aria-hidden="true" style="--col:${sp.slot*25}%;--row:${[0,25,50,74,100][sp.school]}%"></i>`;
+}
 function schools(){
-  return panel('仙门择师',`${s.sect<0?'':J.quick(7,X.ranks[s.paths.rank[s.sect]]+' · 贡献 '+n(s.paths.merit[s.sect])+' · 宗门事务')}<div class="sectGrid">${G.schools.map((c,i)=>`<article class="school ${s.sect===i?'current':''}">
-    ${master(i)}<div class="schoolText"><h3>${c.name}</h3><p>${c.motto}</p>
-    <p class="jade">${c.skill} · ${c.perk}</p><p class="schoolApt">功法资质 ${s.fate.apt[i]} / 100</p>
-    ${btn('school',s.sect===i?'本门法术':s.sect<0?'拜入宗门':'转入此宗',s.sect===i?'btn primary':'btn',i)}</div></article>`).join('')}</div>
-    <p class="hint">首次拜师免费。转宗需 300 灵石，保留已学法术，但只有当前宗门的加成生效。</p>`,'schools');
+  const intro=s.sect<0?'五宗皆可拜入，首门功法免费。':G.schools[s.sect].name+' · '+X.ranks[s.paths.rank[s.sect]]+' · 贡献 '+n(s.paths.merit[s.sect]);
+  return panel('仙门择师',`<div class="sectTop"><span>${intro}</span>
+    ${s.sect<0?btn('elements','五行合参','link'):btn('x-go','宗门事务','link',7)}</div>
+    <div class="sectGrid">${G.schools.map((c,i)=>{
+      const current=s.sect===i;
+      return `<article class="school ${current?'current':''}">
+        ${master(i)}<div class="schoolText"><h3>${elementBadge(i)}${c.name}</h3>
+        <p class="schoolStyle">${c.style}</p><p class="jade">${c.perk}</p>
+        <p class="schoolApt">${c.skill}资质 ${s.fate.apt[i]} · 已学 ${G.schoolArts[i].filter(sp=>s.known[sp.id]).length}/5</p>
+        ${btn('school',current?'本门功法':s.sect<0?'查看师承':'查看与转宗',current?'btn primary':'btn',i)}</div></article>`;
+    }).join('')}</div>
+    <p class="hint">灵根不限制拜师。转宗花费 300 灵石，已学功法可跨宗搭配。各宗的身份、贡献分别保留，只有当前宗门的加成生效。</p>`,'schools');
+}
+function artRequirement(sp){
+  return (sp.lv?G.rank(sp.lv):'入门免费')+(sp.rank?' · '+X.ranks[sp.rank]:'');
 }
 function schoolDetail(i){
   const c=G.schools[i];
   if(s.sect===i)return openView('spells');
-  popup(c.name,`<div class="summary">${icon(c.icon)}<h4>${c.perk}</h4></div>${aptLine(i)}
-    ${G.spells.filter(sp=>sp.school===i).map(sp=>`<div class="desc"><strong>${sp.name}</strong><small>${spellText(sp)}</small></div>`).join('')}
-    <p class="hint">${s.sect<0?'首次入门无需灵石，首门法术免费学习。':'转宗将花费 300 灵石，之前学过的法术仍可使用。'}</p>
-    <div class="actions">${btn('join',s.sect<0?'确认拜师':'确认转宗','btn primary',i)}</div>`);
+  popup(c.name,`<div class="schoolIntro">${master(i)}<div><h4>${elementBadge(i)}${c.style}</h4><p>${c.motto}</p><strong>${c.perk}</strong></div></div>${aptLine(i)}
+    <div class="catalog">${G.schoolArts[i].map(sp=>`<div class="catalogArt">${artIcon(sp)}<div>
+      <h4>${sp.name}<small>${artRequirement(sp)}</small></h4><p>${spellText(sp)}</p></div></div>`).join('')}</div>
+    <p class="hint">${s.sect<0?'首次拜师免费，入门后可学习第一门功法。':'转宗需 300 灵石。已学功法、各宗贡献和身份都会保留。'}</p>
+    <div class="actions schoolActions">${btn('close','返回') }${btn('join',s.sect<0?'确认拜师':'确认转宗','btn primary',i)}</div>`,'lineage');
 }
+const asPct=x=>+(x*100).toFixed(1)+'%';
 function spellText(sp){
   const f=G.skillFactor(s,sp.id);
-  return `冷却 ${sp.cd} 回合，造成 ${Math.round(100+100*sp.mul*f)}% 攻击伤害${sp.heal?'，回复 '+Math.round(sp.heal*f*100)+'% 气血':''}${sp.stun?'，定身 1 回合':''}`;
+  const parts=['冷却 '+sp.cd+' 回合','伤害为攻击的 '+asPct(1+sp.mul*f)];
+  if(sp.heal)parts.push('回复 '+asPct(sp.heal*f)+' 气血');
+  if(sp.stun)parts.push('定身 1 回合');
+  if(sp.guard)parts.push('本回合受击减伤 '+asPct(sp.guard));
+  if(sp.reflect)parts.push('本回合反震所受伤害的 '+asPct(sp.reflect));
+  if(sp.opening)parts.push('敌方高于半血时，额外伤害提高 '+asPct(sp.opening));
+  if(sp.execute)parts.push('敌方半血及以下时，额外伤害提高 '+asPct(sp.execute));
+  if(sp.rescue)parts.push('自身不足半血时再回复 '+asPct(sp.rescue));
+  if(sp.burn)parts.push('灼烧随后 2 回合，每回合造成攻击的 '+asPct(sp.burn*f)+' 伤害');
+  if(sp.kindle)parts.push('对灼烧中的敌人，额外伤害提高 '+asPct(sp.kindle));
+  if(sp.leech)parts.push('对灼烧中的敌人再回复 '+asPct(sp.leech)+' 气血');
+  return parts.join('，')+'。';
 }
 function aptLine(i){
   const a=G.aptitude(s,i);
   return `<div class="aptLine"><strong>${G.schools[i].skill}资质 ${a.value}</strong><small>法术威力 +${a.bonus}% · 学习与精进 −${a.discount}% 灵石</small></div>`;
 }
+function elementHelp(){
+  popup('五行合参',`<div class="phaseRow">${[0,3,1,4,2].map(i=>`<span>${elementBadge(i)}${G.schools[i].name}</span>`).join('')}</div>
+    <p>灵根决定个人天赋，宗门决定功法五行。装配两门功法会触发一种效果，任意组合都能获益。</p>
+    <div class="desc"><strong>同源 · 稳定输出</strong>同系两门功法威力提高 3%，计入功法面板。</div>
+    <div class="desc"><strong>相生 · 回复气血</strong>金生水、水生木、木生火、火生土、土生金。受生一方施法时额外回复气血上限的 2%。例如装配金、水两系，水系每次施法都会触发。</div>
+    <div class="desc"><strong>相克 · 挑战强敌</strong>金克木、木克土、土克水、水克火、火克金。两门功法对精英和首领的额外直接伤害提高 5%，灼烧不计。</div>
+    <p class="jNote">调序只改变施法优先级。定身不能打断秘境首领施法。灼烧覆盖旧效果，换敌后清除。</p>
+    <div class="actions">${btn('close','知道了','btn primary')}</div>`);
+}
 function skills(){
-  return panel('法术研习',`<div class="tabs">${G.schools.map((v,i)=>btn('tab',v.name,'tab '+(i===tabId?'chosen':''),i)).join('')}</div>
-    ${J.quick(6,'修行流派 · '+(s.paths.style<0?'未选择':X.styles[s.paths.style][0]))}
+  const link=G.resonance(s.active),current=s.sect===tabId,school=G.schools[tabId];
+  return panel('宗门功法',`<div class="tabs">${G.schools.map((v,i)=>btn('tab',v.name,'tab '+(i===tabId?'chosen':''),i)).join('')}</div>
+    <div class="studyNav"><span>${elementBadge(tabId)}${school.style} · ${current?X.ranks[s.paths.rank[tabId]]:s.sect<0?'尚未拜师':'他宗功法'}</span>
+      ${current?btn('x-go','宗门事务','link',7):btn('school',s.sect<0?'前往拜师':'查看与转宗','link',tabId)}</div>
     ${aptLine(tabId)}
-    <div class="activeSkills"><span>自动施放</span>${[0,1].map(j=>{const id=s.active[j];return id!=null?btn('skill',G.spells[id].name+' '+ico('close'),'slot',id):'<span class="emptySlot">空位</span>'}).join('')}</div>
-    <div class="spellList">${G.spells.filter(sp=>sp.school===tabId).map(sp=>{
-      const id=sp.id,v=s.known[id],active=s.active.includes(id),can=s.lv>=sp.lv;
-      const unlock=!can?G.rank(sp.lv)+'解锁':v===5?'已圆满':G.price(s,id)===0?'免费学习':(v?'精进':'学习')+chip(G.price(s,id));
-      return `<div class="spell"><div class="token t${tabId}">${icon([[8,5,15],[13,10,2],[11,3,12]][tabId][id%3])}</div><div class="spdesc"><h4>${sp.name} <small>${v?'第'+'一二三四五'[v-1]+'重':'未学'}</small></h4><p>${spellText(sp)}</p></div>
-       <div class="spBtns">${v?btn('skill',active?'卸下':'装配','btn smallbtn',id):''}${s.sect===tabId?btn('learn',unlock,'btn smallbtn primary',id,!can||v===5):!v?btn('school',s.sect<0?'前往拜师':'转宗学习','btn smallbtn',tabId):''}</div></div>`;
+    <div class="castPanel">
+      <div class="activeSkills"><span>优先</span>${[0,1].map(j=>{
+        const id=s.active[j],sp=G.spells[id];return sp?btn('skill',artIcon(sp)+sp.name+ico('close'),'slot',id):'<span class="emptySlot">空位</span>';
+      }).join('')}${btn('swapOrder','调序','link',0,!link)}</div>
+      <div class="castLink"><span>${link?`<b>${link.name}</b> · ${link.effect}`:'装配两门功法后触发五行效果'}</span>${btn('elements','五行合参','link')}</div>
+    </div>
+    <div class="spellList">${G.schoolArts[tabId].map(sp=>{
+      const id=sp.id,v=s.known[id],active=s.active.includes(id),lock=G.studyLock(s,sp),price=G.price(s,id);
+      const unlock=lock||(v===5?'已圆满':!price?'免费学习':(v?'精进':'学习')+chip(price));
+      const note=s.active.length===1&&!active?G.resonance([s.active[0],id]).name:'';
+      return `<div class="spell${active?' equippedArt':''}">${artIcon(sp)}<div class="spdesc">
+        <h4>${sp.name}<small>${v?'第'+'一二三四五'[v-1]+'重':'未学'}${note?' · '+note:''}</small></h4>
+        <p>${spellText(sp)}</p>${sp.rank&&!v?`<small class="artReq">传承条件 · ${artRequirement(sp)}</small>`:''}</div>
+        <div class="spBtns">${v?btn('skill',active?'卸下':'装配','btn smallbtn',id):''}${current?btn('learn',unlock,'btn smallbtn primary',id,!!lock||v===5):!v?btn('school',s.sect<0?'前往拜师':'转宗学习','btn smallbtn',tabId):''}</div></div>`;
     }).join('')}</div>
-    <p class="hint">最多装配两门。每回合自动施放首个就绪法术，法术精进可提升伤害及回复量。</p>`,'study');
+    ${J.quick(6,'修行流派 · '+(s.paths.style<0?'未选择':X.styles[s.paths.style][0]))}
+    <p class="hint">最多装配两门，每回合自动施放首个冷却完毕的功法。已学功法可跨宗装配，回到原宗门可继续精进。</p>`,'study');
 }
 function showRates(){
   popup('修速明细',`<div id="practiceBody"></div>
@@ -669,7 +718,7 @@ function guide(){
     <div class="desc"><strong>秘境历练</strong><p>普通妖兽首回合施法，此后每三回合一次。精英每三回合施法。首领第 2 回合起交替使用两种技能，半血狂暴，出招时免疫定身。御剑追击由你手动发动，造成 ${G.sword.percent}% 攻击伤害，冷却 ${G.sword.cd} 回合。</p></div>
     <div class="desc"><strong>自动连战</strong><p>通关或战败后保留战利品，回满气血，按原难度从第一关重新挑战。关闭连战可在本轮结束后停下，撤离可立即停止。通天塔、破境试炼和问道试炼不连战。</p></div>
     <div class="desc"><strong>万象</strong><p>在「万象 · 法宝」查看寻宝任务，达标后手动领取。首件自动出战，之后可自由换宝。法宝共享祭炼，各自唤醒器灵。战斗中预约换宝，本轮结束生效。还可孵化灵卵、挑战通天塔。开辟灵田，经营洞府，自动积攒材料。奇遇会等你回来选择。</p></div>
-    <div class="desc"><strong>灵根与功法</strong><p>灵根品阶影响修炼速度，五行决定天赋。剑修、灵修、体修资质越高，对应法术的威力越强，研习所需灵石越少。</p></div>
+    <div class="desc"><strong>灵根与功法</strong><p>灵根品阶影响修炼速度，五行决定天赋。剑修、灵修、体修、水修、炎修资质越高，对应功法威力越强，研习花费越少。灵根不限制拜师。装配两门功法可触发五行效果，在功法页可查看详情和调整施法顺序。</p></div>
     <div class="desc"><strong>装备与神藏</strong><p>每件装备有 1 至 5 个随机词条。各境界均不再随机生成聚气，神戒与套装的固定修速加成不变。普通难度神装掉率为${divineOdds()}，掉落后自动收入神藏。</p></div>
     <div class="desc"><strong>九境破关</strong><p>从炼气一重修至渡劫九重，共八十一重。每逢九重，修为满后仍会积累。进入九境图，满足条件后手动破境。合体、大乘、渡劫各有一场试炼，通过后再确认破境。</p></div>
     <div class="actions">${btn('realms','查看九境图') }${btn('close','知道了','btn primary')}</div>`);
@@ -784,9 +833,11 @@ function act(a,id,target){
     case 'school':schoolDetail(id);break;
     case 'join':if(feedback(G.join(s,id),'拜入'+G.schools[id].name))openView('spells');break;
     case 'tab':tabId=id;break;
+    case 'elements':elementHelp();break;
+    case 'swapOrder':if(s.active.length===2){s.active.reverse();notify('优先施放'+G.spells[s.active[0]].name)}break;
     case 'learn':{
       const lvl=s.known[id];const err=G.learn(s,id);
-      feedback(err,lvl?'法术已精进':s.active.includes(id)?'法术已学会并自动装配':'已学会，卸下其他法术后可装配');break
+      feedback(err,lvl?'功法已精进':s.active.includes(id)?'功法已学会并自动装配':'已学会，卸下其他功法后可装配');break
     }
     case 'skill':feedback(G.toggleSkill(s,id),s.active.includes(id)?'已装配':'已卸下');break;
     case 'craft':feedback(G.craft(s,id),'炼成'+G.pills[id].name+' ×1');break;

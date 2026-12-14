@@ -71,8 +71,8 @@
   function rollFate(rng){
     const root=rand(rng,roots.length),p=rng();
     const grade=p<.03?3:p<.18?2:p<.50?1:0;
-    const apt=Array.from({length:3},()=>40+rand(rng,61));
-    if(Math.max(...apt)<70)apt[rand(rng,3)]=70+rand(rng,31);
+    const apt=schools.map(()=>40+rand(rng,61));
+    if(Math.max(...apt)<70)apt[rand(rng,schools.length)]=70+rand(rng,31);
     return {root,grade,apt};
   }
   function reroll(s,rng=Math.random){
@@ -97,6 +97,7 @@
     const grade=grades[s.fate.grade];
     apply('speed',grade.speed,grade.name+'灵根');
     if(s.sect===1)apply('speed',valleyBonus,'灵犀谷');
+    if(s.sect===4)a.crit+=8;
     a[root.key]+=root.value;
     for(const g of equipment)if(g)for(const [key,val] of g.mods)apply(key,val,details&&slots[g.slot]+' · 聚气');
     if(divine(equipment[3]))apply('speed',ringBonus,'神戒 · 纳灵');
@@ -111,11 +112,18 @@
     {name:'清心丹', icon:13, cost:110, desc:'静修速度 +'+clearBonus+'%，持续 10 分钟。重复服用延长时间，遇凝元丹暂停并保留剩余药效。'}
   ];
   const schools = [
-    { name:'青云剑宗', motto:'一剑乘风，万里青云。', perk:'攻击 +15%', icon:8, skill:'剑修' },
-    { name:'灵犀谷', motto:'草木有灵，生息不绝。', perk:'静修速度 +'+valleyBonus+'%', icon:10, skill:'灵修' },
-    { name:'玄天门', motto:'引雷入体，山海为盾。', perk:'气血 +25%', icon:11, skill:'体修' }
+    { name:'青云剑宗', element:'金', motto:'一剑乘风，万里青云。', perk:'攻击 +15%', skill:'剑修', style:'剑气斩杀' },
+    { name:'灵犀谷', element:'木', motto:'草木有灵，生息不绝。', perk:'静修速度 +'+valleyBonus+'%', skill:'灵修', style:'回春续航' },
+    { name:'玄天门', element:'土', motto:'引雷入体，山海为盾。', perk:'气血 +25%', skill:'体修', style:'护体反震' },
+    { name:'沧澜宫', element:'水', motto:'潮来月满，冰封万川。', perk:'受击减伤 8%', skill:'水修', style:'凝冰控场' },
+    { name:'赤霄殿', element:'火', motto:'一念燃灯，万里燎原。', perk:'暴击率 +8%', skill:'炎修', style:'灼烧追击' }
   ];
-  // extra = additional attack multiplier, heal = fraction of max HP.
+  // Keep the original nine IDs stable. Add the two new schools' basic arts,
+  // then append the advanced pair for each school.
+  const gradesOfArt=[
+    {lv:0,price:0,rank:0},{lv:4,price:160,rank:0},{lv:13,price:850,rank:0},
+    {lv:18,price:2200,rank:2},{lv:54,price:6800,rank:4}
+  ];
   const spells = [
     ['流云剑诀',3,1.55,.02,0,'飞剑追击'],
     ['万剑归宗',5,3.5,0,0,'剑阵齐发'],
@@ -125,10 +133,49 @@
     ['枯木逢春',6,2.6,.25,0,'万木复苏'],
     ['惊雷诀',4,2.05,.015,0,'雷霆落下'],
     ['玄武印',5,1.25,.06,1,'玄武镇压'],
-    ['九霄雷狱',7,3.8,0,1,'天雷降世']
-  ].map(([name,cd,mul,heal,stun,flavor],id)=>({
-    id,name,cd,mul,heal,stun,flavor,school:Math.floor(id/3),lv:[0,4,13][id%3],price:[0,160,850][id%3]
-  }));
+    ['九霄雷狱',7,3.8,0,1,'天雷降世'],
+    ['潮生诀',3,1.35,.035,0,'潮汐护体',{guard:.16}],
+    ['霜华引',5,2.05,0,1,'寒霜凝滞'],
+    ['水月镜',6,2.9,.09,0,'镜面反震',{reflect:.6}],
+    ['焚心诀',3,1.5,.03,0,'点燃心火',{burn:.15}],
+    ['赤焰轮',5,2.8,0,0,'趁火追击',{kindle:.3}],
+    ['火莲劫',7,3.8,.055,0,'火莲绽放',{burn:.55}],
+    ['追风剑式',4,2.35,0,0,'乘风破阵',{opening:.22}],
+    ['天外飞仙',7,4.65,.035,0,'残血斩杀',{execute:.36}],
+    ['灵藤护心',5,2.05,.09,0,'护心生息',{guard:.25}],
+    ['青帝回天',8,3.75,.17,0,'濒危回春',{rescue:.12}],
+    ['镇岳印',4,2.05,.025,0,'山岳护体',{guard:.27}],
+    ['天罡震岳',7,4.35,.035,0,'天罡反震',{reflect:1.25,guard:.2}],
+    ['冰封千里',6,3.15,.04,1,'凝冰封脉'],
+    ['沧海归墟',7,4.1,.085,0,'沧海御势',{guard:.48}],
+    ['离火归元',5,2.9,.035,0,'离火回气',{leech:.095}],
+    ['凤舞九霄',8,5.6,0,0,'凤火燎原',{burn:.7}]
+  ].map(([name,cd,mul,heal,stun,flavor,effects],id)=>{
+    const school=id<15?Math.floor(id/3):Math.floor((id-15)/2);
+    const slot=id<15?id%3:3+(id-15)%2;
+    return {id,name,cd,mul,heal,stun,flavor,school,slot,...gradesOfArt[slot],...effects};
+  });
+  const schoolArts=schools.map((_,i)=>spells.filter(sp=>sp.school===i));
+  const generates={金:'水',水:'木',木:'火',火:'土',土:'金'};
+  const overcomes={金:'木',木:'土',土:'水',水:'火',火:'金'};
+  const elementOf=sp=>schools[sp.school].element;
+  // The equipped pair alone determines the effect. Order changes cast priority only.
+  function resonance(active){
+    if(active.length!==2)return null;
+    const a=elementOf(spells[active[0]]),b=elementOf(spells[active[1]]);
+    if(a===b)return {kind:'same',name:a+'行同源',effect:'两门功法威力提高 3%',power:1.03};
+    for(const [first,last] of [[a,b],[b,a]]){
+      if(generates[first]===last)return {kind:'grow',name:first+'生'+last,target:last,
+        effect:last+'系施法时额外回复 2% 气血',heal:.02};
+      if(overcomes[first]===last)return {kind:'counter',name:first+'克'+last,
+        effect:'对精英和首领的法术额外直伤提高 5%',damage:1.05};
+    }
+  }
+  function studyLock(s,sp){
+    if(s.lv<sp.lv)return rank(sp.lv)+'解锁';
+    if(s.paths.rank[sp.school]<sp.rank)return '需'+X.ranks[sp.rank];
+    return '';
+  }
   const beasts = [
     '青岚狼','碧鳞蛇','九尾灵狐','夜翼蝠','玄冰蝎','啸月白虎','噬焰鸦','熔岩巨灵',
     '赤炎牛王','幽魂使','紫睛魔猿','九幽蛟龙','镇门金狮','金雷麒麟','焚天神凰','太古苍龙',
@@ -393,14 +440,21 @@
     const hp=Math.round((175*b+jade)*(1+a.hp/100)*(s.sect===2?1.25:1));
     const crit=Math.min(100,10+Math.min(15,Math.floor(s.lv/4))+a.crit);
     const critDmg=160+a.critDmg;
-    const total=s.active.reduce((p,id)=>p+(spells[id].mul+.75*spells[id].stun+spells[id].heal*5)*skillFactor(s,id,a)/spells[id].cd,0);
+    const link=resonance(s.active);
+    const total=s.active.reduce((v,id)=>{
+      const sp=spells[id],k=skillFactor(s,id,a,link);
+      const attack=sp.mul*(1+((sp.opening||sp.execute||0)*.5))+(sp.burn||0)*2;
+      const aid=(link?.target===elementOf(sp)?link.heal:0)+(sp.guard||0)*.12+(sp.reflect||0)*.045;
+      return v+((attack+.75*sp.stun+sp.heal*5)*k+aid*5)/sp.cd;
+    },0);
     const offense=atk*5*(1+.5*total)*(1+crit*(critDmg-100)/10000)*(divine(equipment[0])?1.18:1);
-    const defense=(def*6+hp*.4)*(divine(equipment[1])?1.25:1)*(divine(equipment[2])?1.15:1);
+    const defense=(def*6+hp*.4)*(divine(equipment[1])?1.25:1)*(divine(equipment[2])?1.15:1)/(s.sect===3?.92:1);
     const pet=X.petAttack(s),x=s.paths;
     const potential=pet*.32+X.training(s).combat*(x.artLv*.012+(x.style<0?0:.06+x.mastery[x.style]*.008));
     return {atk,def,hp,crit,critDmg,bonus:a,power:Math.round((offense+defense)*(1+potential))};
   }
-  const skillFactor=(s,id,a=bonuses(s))=>(1+Math.max(0,s.known[id]-1)*.2)*(1+(aptitude(s,spells[id].school).bonus+a.arts)/100);
+  const skillFactor=(s,id,a=bonuses(s),link=resonance(s.active))=>(1+Math.max(0,s.known[id]-1)*.2)*
+    (1+(aptitude(s,spells[id].school).bonus+a.arts)/100)*(link?.power&&s.active.includes(id)?link.power:1);
   function price(s,id){
     const sp=spells[id],base=s.known[id]?(100+sp.price*.45)*s.known[id]**1.9:sp.price;
     return Math.round(base*(100-aptitude(s,sp.school).discount)/100);
@@ -525,21 +579,23 @@
     log(s,'服用'+pills[i].name+'。','jade');return '';
   }
   function join(s,i){
-    if(!schools[i]||s.sect===i)return '已在此宗门';
+    if(!Number.isInteger(i)||!schools[i])return '无此宗门';
+    if(s.sect===i)return '已在此宗门';
     const cost=s.sect<0?0:300;if(s.stones<cost)return '转宗需要 300 灵石';
     s.stones-=cost;s.sect=i;clampLife(s);log(s,'拜入'+schools[i].name+'。','gold');return '';
   }
   function learn(s,id){
-    const sp=spells[id];if(s.sect!==sp.school)return '需拜入'+schools[sp.school].name;
+    const sp=spells[id];if(!Number.isInteger(id)||!sp)return '无此功法';
+    if(s.sect!==sp.school)return '需拜入'+schools[sp.school].name;
     if(s.known[id]>=5)return '已修至圆满';
-    if(s.lv<sp.lv)return '达到'+rank(sp.lv)+'后可学';
+    const lock=studyLock(s,sp);if(lock)return lock;
     const cost=price(s,id);if(s.stones<cost)return '还差 '+(cost-s.stones)+' 灵石';
     s.stones-=cost;s.known[id]++;
     if(s.known[id]===1&&s.active.length<2)s.active.push(id);
     log(s,'习得'+sp.name+'第'+digits[s.known[id]-1]+'重。','jade');return '';
   }
   function toggleSkill(s,id){
-    if(!s.known[id])return '请先学习法术';
+    if(!Number.isInteger(id)||!s.known[id])return '请先学习法术';
     if(s.active.includes(id)){s.active=s.active.filter(k=>k!==id);return ''}
     if(s.active.length>=2)return '只能装配两门法术，请先卸下一门';
     s.active.push(id);return '';
@@ -714,6 +770,37 @@
     }
     return blocked;
   }
+  // Resolve the equipped techniques once for this turn. Burns tick on the
+  // next two turns of this enemy only. A new application replaces the old one.
+  function castArt(s,b,m,p,skill,support){
+    const link=resonance(s.active),burn=b.ember?.damage||0;
+    if(burn){
+      support.notes.push('灼烧 '+burn);
+      if(--b.ember.turns===0)delete b.ember;
+    }
+    if(s.sect===3)support.guard*=.92;
+    if(!skill)return {mul:0,heal:0,burn};
+    const k=skillFactor(s,skill.id,p.bonus,link),hurt=b.hp*2<p.hp;
+    let mul=skill.mul*k,heal=skill.heal*k;
+    if(link?.target===elementOf(skill)){
+      heal+=link.heal;support.notes.push(link.name);
+    }
+    if(link?.damage&&(isBoss(b)||elite(b.z,b.w))){
+      mul*=link.damage;support.notes.push(link.name);
+    }
+    if(skill.guard)support.guard*=1-skill.guard;
+    if(skill.reflect)support.reflect+=skill.reflect;
+    if(skill.opening&&b.enemy*2>m.hp)mul*=1+skill.opening;
+    if(skill.execute&&b.enemy*2<=m.hp)mul*=1+skill.execute;
+    if(skill.rescue&&hurt)heal+=skill.rescue;
+    if(skill.kindle&&burn)mul*=1+skill.kindle;
+    if(skill.leech&&burn)heal+=skill.leech;
+    if(skill.burn)b.ember={damage:Math.max(1,Math.round(p.atk*skill.burn*k)),turns:2};
+    if(skill.guard||skill.reflect||skill.burn||(skill.kindle||skill.leech)&&burn||
+      skill.rescue&&hurt||skill.opening&&b.enemy*2>m.hp||skill.execute&&b.enemy*2<=m.hp)
+      support.notes.push(skill.flavor);
+    return {mul,heal,burn};
+  }
   function beat(s,rng=Math.random){
     const b=s.run;if(!b)return null;
     if(b.between){
@@ -725,7 +812,7 @@
         delete b.revived;
         b.w=0;b.hp=stats(s).hp;b.round=0;b.cd.fill(0);b.cooldown=0;
       }else b.w++;
-      b.turn=0;delete b.rage;delete b.ward;delete b.mutation;
+      b.turn=0;delete b.rage;delete b.ward;delete b.mutation;delete b.ember;
       if(b.tier&&elite(b.z,b.w))b.mutation=rand(rng,mutations.length);
       const m=foe(b);b.enemy=m.hp;
       line(b,'遭遇'+beasts[m.id]+(b.mutation==null?'':' · '+mutations[b.mutation][0])+'！');return null;
@@ -736,13 +823,13 @@
     for(let j=0;j<b.cd.length;j++)if(b.cd[j])b.cd[j]--;
     const cast=s.active.find(id=>b.cd[id]===0);
     const skill=spells[cast],critical=rng()<p.crit/100;
-    const factor=skill?skillFactor(s,cast,p.bonus):0;
     const support=X.support(s,b,p,critical);
+    const art=castArt(s,b,m,p,skill,support);
     if(critical)X.record(s.paths,0);
     const criticalPower=b.vow===8?Math.min(p.critDmg,130):p.critDmg;
-    let damage=support.damage+Math.max(1,Math.round((p.atk*(1+(skill?skill.mul*factor:0))*(critical?criticalPower/100:1)*(.94+.12*rng())-m.def)*bossFactor(s,b)));
+    let damage=support.damage+art.burn+Math.max(1,Math.round((p.atk*(1+art.mul)*(critical?criticalPower/100:1)*(.94+.12*rng())-m.def)*bossFactor(s,b)));
     if(b.vow===6&&b.turn<=3)damage=Math.round(damage*.65);
-    const recovery=(skill?skill.heal*factor:0)+(divine(s.equip[2]) ? .03 : 0)+support.healing;
+    const recovery=art.heal+(divine(s.equip[2]) ? .03 : 0)+support.healing;
     const reduced=b.mutation===4||b.vow===3||b.vow===9;
     const heal=state==='ban'?0:Math.min(Math.max(0,p.hp-b.hp),Math.round(recovery*p.hp*(reduced?.5:1)));
     b.hp+=heal;
@@ -788,6 +875,7 @@
     return event;
   }
   function kill(s,b,m,rng){
+    delete b.ember;
     if(b.vow){s.road.marks[b.vow-1]|=8;b.wins=1;finish(s,'win');return}
     if(b.tower){X.conquer(s,b,rng);finish(s,'win');return}
     // A trial has no loot or auto-repeat, and never counts as a dungeon clear.
@@ -892,6 +980,17 @@
       s.paths.depths=zones.map(()=>0);s.paths.runes=0;
     }
     if(legacy&&s.run)delete s.run.interrupted;
+    // V11.9 and earlier have 3 aptitudes and 9 spell IDs. Extend the same
+    // save deterministically, even if there is a fight waiting to resume.
+    if(s?.v===3&&vec(s.known,9,5)&&vec(s.fate?.apt,3,100)){
+      const [sword,spirit,body]=s.fate.apt;
+      s.fate.apt.push(Math.round((spirit+body)/2),Math.round((sword+body)/2));
+      s.known.push(...Array(spells.length-9).fill(0));
+      if(s.run&&vec(s.run.cd,9,10))s.run.cd.push(...Array(spells.length-9).fill(0));
+      if(vec(s.paths?.rank,3,5)&&vec(s.paths?.merit,3)){
+        s.paths.rank.push(0,0);s.paths.merit.push(0,0);
+      }
+    }
     if(s?.paths)delete s.paths.autoGuard;
     X.migrateTreasures(s?.paths,s?.run?.nextArtifact);
     if(!X.valid(s?.paths))throw Error('万象存档不完整');
@@ -907,13 +1006,13 @@
     const validLoot=r=>r&&vec(r.pills,3)&&[r.stones,r.xp,r.gear,r.recycled,r.kills,r.divine,r.cores,r.runes].every(x=>integer(x))&&r.divine<=r.gear&&(!r.top||validGear(r.top));
     if(!s||s.v!==3||![null,'male','female'].includes(s.sex)||![0,6,7,8].includes(s.trialWon)||
       !s.fate||!integer(s.fate.root,roots.length-1)||!integer(s.fate.grade,grades.length-1)||
-      !vec(s.fate.apt,3,100)||s.fate.apt.some(v=>v<40)||Math.max(...s.fate.apt)<70||
+      !vec(s.fate.apt,schools.length,100)||s.fate.apt.some(v=>v<40)||Math.max(...s.fate.apt)<70||
       !integer(s.nextTap,1e14)||![s.auto,s.repeat,s.quiet,s.reduced].every(f=>typeof f==='boolean')||!integer(s.lv,MAX)||!integer(s.clock,1e14)||s.clock>Date.now()+300000||
       typeof s.name!=='string'||s.name.length>32||!Number.isFinite(s.xp)||s.xp<0||s.xp>1e14||
-      !integer(s.quest,missions.length)||!integer(s.sect+1,3)||![1,3].includes(s.speed)||
+      !integer(s.quest,missions.length)||!Number.isInteger(s.sect)||!integer(s.sect+1,schools.length)||![1,3].includes(s.speed)||
       ![s.stones,s.breaths,s.uid,s.kills,s.gearCount,s.crafted].every(n=>integer(n))||
-      !vec(s.pills,3)||!vec(s.clears,zones.length)||!vec(s.buffs,3,1e14)||!vec(s.forge,4,12)||!vec(s.known,9,5)||
-      !Array.isArray(s.active)||s.active.length>2||new Set(s.active).size!==s.active.length||!s.active.every(id=>integer(id,8)&&s.known[id])||
+      !vec(s.pills,3)||!vec(s.clears,zones.length)||!vec(s.buffs,3,1e14)||!vec(s.forge,4,12)||!vec(s.known,spells.length,5)||
+      !Array.isArray(s.active)||s.active.length>2||new Set(s.active).size!==s.active.length||!s.active.every(id=>integer(id,spells.length-1)&&s.known[id])||
       !Array.isArray(s.bag)||s.bag.length>BAG||!s.bag.every(g=>validGear(g)&&!divine(g))||
       !Array.isArray(s.vault)||!s.vault.every(g=>validGear(g)&&divine(g))||
       !Array.isArray(s.equip)||s.equip.length!==4||
@@ -933,7 +1032,8 @@
     const owned=[...s.equip.filter(Boolean),...s.bag,...s.vault];
     if(new Set(owned.map(g=>g.id)).size!==owned.length||owned.some(g=>g.id>=s.uid))throw Error('装备序号不正确');
     if(s.run&&(!validNode(s.run)||!integer(s.run.between,3)||
-      !vec(s.run.cd,9,10)||!Array.isArray(s.run.history)||!s.run.history.every(x=>typeof x==='string')||
+      !vec(s.run.cd,spells.length,10)||!Array.isArray(s.run.history)||!s.run.history.every(x=>typeof x==='string')||
+      (s.run.ember!==undefined&&(![1,2].includes(s.run.ember?.turns)||!integer(s.run.ember.damage)||!s.run.ember.damage))||
       ![s.run.hp,s.run.enemy,s.run.elapsed,s.run.wins,s.run.cooldown,s.run.turn,s.run.round].every(x=>integer(x))||
       s.run.interrupted!==undefined||s.run.cooldown>sword.cd||
       (s.run.nextArtifact!==undefined&&(!integer(s.run.nextArtifact,4)||!s.paths.artOwned[s.run.nextArtifact]||s.run.nextArtifact===s.paths.artifact))||
@@ -973,7 +1073,7 @@
     return s;
   }
   const api={MAX,CAP,BAG,rank,need,ready,Road,slots,props,qualities,pills,schools,spells,zones,beasts,powers,missions,realms,
-    tiers,sword,gearRates,pillRates,bossGearRate,mutations,tactics,aura,rageBonus,recommended,
+    schoolArts,elementOf,resonance,studyLock,tiers,sword,gearRates,pillRates,bossGearRate,mutations,tactics,aura,rageBonus,recommended,
     roots,grades,affixes,relics,dropOdds,divine,divineCount,rollFate,reroll,aptitude,bonuses,score,rollRelic,toggleLock,unequip,
     realm,atGate,gates,requirements,breakthrough,chooseRole,startTrial,foe,isBoss,elite,nodeType,special,
     X,startTower,startVow,moveFor,monsterSkills,makeGear,legend,rollMods,clampLife,
