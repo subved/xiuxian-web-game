@@ -35,10 +35,13 @@ small,.small{font-size:.875rem;color:var(--muted)}
 #vista,#wind,.shade,#underlay,.home{position:absolute;inset:0;pointer-events:none}
 /* 让石台下沿在不同屏幕上都能接住修炼区。 */
 #vista{background:url(art/peaks.webp?v=dusk) center 66% /cover no-repeat;bottom:calc(var(--nav)*.90)}
+body[data-hero="female"]{--hero-x:100%}
+body[data-hero="female"] #vista{background-image:url(art/peaks-f.webp)}
 #wind{width:100%;height:100%}
 .shade{background:linear-gradient(180deg,#10212f5c,transparent 17%,transparent 55%,#0c222b20 63%,#10212bd9 90%,#10242b)}
 @media (min-aspect-ratio:19/10){#vista{background-position:center 64%;bottom:var(--nav)}}
 @media (max-aspect-ratio:4/5){#vista{background-image:url(art/mobile.webp?v=dusk);background-position:center 49%;bottom:0}}
+@media (max-aspect-ratio:4/5){body[data-hero="female"] #vista{background-image:url(art/mobile-f.webp)}}
 header,.home,#nav{color:var(--mist);--pine:#f1e4cc;--muted:#dbe4e1;--jade:var(--dew)}
 header{position:absolute;z-index:5;top:calc(var(--top) + clamp(12px,2.7vh,32px));width:100%;max-width:var(--max);left:50%;transform:translateX(-50%);padding:0 var(--pad);display:flex;align-items:center;justify-content:space-between;pointer-events:none}
 header button,.home button{pointer-events:auto}
@@ -51,13 +54,13 @@ header button,.home button{pointer-events:auto}
 .beast{background-image:url(art/spirits.webp?v=dusk)}
 .s0,.s4,.s8,.s12{--x:0%}.s1,.s5,.s9,.s13{--x:33.3333%}.s2,.s6,.s10,.s14{--x:66.6667%}.s3,.s7,.s11,.s15{--x:100%}
 .s0,.s1,.s2,.s3{--y:0%}.s4,.s5,.s6,.s7{--y:33.3333%}.s8,.s9,.s10,.s11{--y:66.6667%}.s12,.s13,.s14,.s15{--y:100%}
-.sprite.s0{background-image:url(art/wanderer.webp?v=dusk);background-size:cover;background-position:50% 50%}
+.sprite.s0{background-image:url(art/wanderer.webp?v=nine);background-size:200% 100%;background-position:var(--hero-x,0%) center}
 .avatar .sprite{--size:100%;border-radius:50%;transform:none}
 .pinfo{min-width:133px}
 .playerline{display:flex;gap:10px;align-items:center}
 .playerline strong{font-size:1.32rem;letter-spacing:2px;max-width:9em;text-overflow:ellipsis;overflow:hidden;white-space:nowrap}
 .tag{font:600 .8rem/1.5 var(--serif);padding:0 7px 1px;white-space:nowrap;background:#3674678a;border:1px solid #badbcb6b;color:#d8eee1;border-radius:4px}
-.rating{display:flex;align-items:center;font-size:.88rem;gap:5px;color:#c5ddd5}
+.rating{display:flex;align-items:center;font-size:.88rem;gap:5px;color:#c5ddd5;white-space:nowrap}
 .rating b{letter-spacing:1px;color:#f7e9cd;font:500 1.2rem Georgia,serif}
 .logo{font:700 clamp(26px,2.55vw,40px)/1.26 var(--serif);position:absolute;left:50%;transform:translateX(-50%);display:flex;align-items:center;white-space:nowrap;color:var(--mist);text-shadow:0 1px 4px #16273070,0 0 14px #0f2433b8;letter-spacing:.18em}
 .seal{font:600 12px/1.16 var(--serif);writing-mode:vertical-rl;padding:3px 1px;border-radius:3px;text-shadow:none;letter-spacing:.08em;color:#fffaf0;box-shadow:inset 0 0 0 1px #ffffff90;border:1px solid #b7554d;transform:rotate(3deg);background:#9c443d;border-color:#95443a}
@@ -66,7 +69,7 @@ header button,.home button{pointer-events:auto}
 .currency{height:37px;gap:8px;min-width:105px;justify-content:flex-start;isolation:isolate;padding:0 14px 0 3px}
 .currency .sprite{--size:33px;margin-left:0}
 .currency span{font:500 .875rem var(--serif);color:#d5e1d8}
-.currency b{font:600 1.06rem Georgia,serif;color:var(--mist)}
+.currency b{font:600 1.06rem Georgia,serif;color:var(--mist);white-space:nowrap}
 .round{height:40px;width:40px;flex-shrink:0;color:#eee7d8}
 .home{max-width:var(--max);margin:auto;bottom:calc(var(--safe) + var(--nav));z-index:1}
 .task{position:absolute;top:calc(var(--top) + clamp(108px,15.5vh,158px));justify-content:start;text-align:left;gap:10px;isolation:isolate;min-width:213px;padding:9px 20px 9px 12px;left:var(--pad);background:linear-gradient(90deg,#112831de,#172d36b8 65%,#15282d66);border-radius:2px 8px 8px 2px;backdrop-filter:blur(5px);border:1px solid #c3cdc546;box-shadow:inset 2px 0 0 #a4bbae;text-shadow:var(--shadow)}
@@ -278,7 +281,6 @@ dialog::backdrop{background:#173d4263;backdrop-filter:blur(4px)}
 .facts{display:grid;grid-template-columns:repeat(2,1fr);gap:10px 20px;margin-top:14px;padding:12px;border-radius:8px;background:#e6f2ec}
 .facts span{display:flex;justify-content:space-between;align-items:center;gap:4px;color:var(--muted);font-size:.9rem}
 .facts b{font-size:1rem;color:var(--pine)}
-.ranks{margin-top:5px;color:#46655f}
 input{width:100%;padding:10px 13px;border-radius:6px;border:1px solid var(--line);outline:none;user-select:text;margin-top:10px;background:#fff}
 input::file-selector-button{padding:5px;color:var(--pine);border:1px solid var(--line);margin-right:8px;background:var(--wash)}
 .entry{padding:8px 0;font-size:.93rem;border-bottom:1px solid var(--line2)}
@@ -446,3 +448,125 @@ input::file-selector-button{padding:5px;color:var(--pine);border:1px solid var(-
 @media(max-width:640px){.ripple{top:50%;max-width:64vw}.notice{top:calc(var(--top) + 9%)}}
 @media(max-width:375px){.bar b{font-size:.88rem}.bar .actions .btn{padding:5px 7px;font-size:.82rem}}
 @media(prefers-reduced-motion:reduce){.slice,.ripple{display:none}}
+
+/* 角色与九境图 */
+body[data-hero="female"] .arena:before{background-image:url(art/peaks-f.webp)}
+.roleChoice .male{--hero-x:0%}
+.roleChoice .female{--hero-x:100%}
+dialog[data-page="roles"]{width:min(598px,94vw);max-height:92dvh}
+dialog[data-page="roles"]::backdrop{background:#0b212d73;backdrop-filter:blur(3px)}
+.roleChoices{display:grid;grid-template-columns:1fr 1fr;gap:clamp(10px,2vw,20px)}
+.roleChoice{position:relative;display:block;border-radius:7px;overflow:hidden;border:2px solid #859790;background:#19333a;isolation:isolate}
+.roleChoice[aria-pressed=true]{border-color:#f6e4b6;box-shadow:0 0 0 2px #27675d,0 3px 9px #19353f35}
+.roleChoice .sprite{width:100%;display:block}
+.roleChoice:after{content:"";position:absolute;inset:0;box-shadow:inset 0 0 0 3px #1f374650;background:linear-gradient(transparent 59%,#0e242e36 70%,#0e242ee8)}
+.roleChoice[aria-pressed=false] .sprite{filter:saturate(.84)}
+.roleChoice strong{position:absolute;z-index:1;bottom:5%;width:100%;left:0;color:white;text-shadow:var(--shadow);letter-spacing:.22em;text-indent:.22em;font-size:clamp(1.04rem,3vw,1.36rem)}
+.chosenMark{display:none;position:absolute;right:7px;top:7px;z-index:1;border:1px solid #fff1c3;background:#19594f;color:#fff6dc;border-radius:50%;width:26px;height:26px}
+.roleChoice[aria-pressed=true] .chosenMark{display:grid;place-items:center}
+.chosenMark .ico{stroke-width:2.6}
+.nameField{display:flex;gap:14px;align-items:center;white-space:nowrap;margin-top:19px;font:600 1.05rem var(--serif);letter-spacing:.1em}
+.nameField input{margin:0;font-weight:500;letter-spacing:.07em;background:#fffef8;border-color:#99b0a9}
+dialog[data-page="roles"] .hint{margin:12px 0;text-align:center;font-size:.9rem}
+.roleCTA{min-width:56%;font:600 1.1rem var(--serif);letter-spacing:.13em;border-radius:7px 19px}
+.profileLinks{gap:10px;margin-top:15px}
+.cultivationLine{display:flex;justify-content:center;align-items:center;gap:10px;white-space:nowrap}
+.cultivationLine .rate{margin:0;letter-spacing:.025em}
+.realmLink{color:#f6e3b9;font:600 .94rem/1.5 var(--serif);letter-spacing:.05em;gap:5px;min-height:30px}
+.realmLink:before{content:'';height:.88em;width:1px;margin-right:6px;background:#cad3c486}
+.realmLink span{font:1.27em Georgia,serif}
+.trialBtns{justify-content:center;margin-top:16px;gap:24px}
+dialog[data-page="realms"]{width:min(550px,95vw);max-height:94dvh}
+dialog[data-page="realms"] .popbody{padding:13px 19px 18px}
+.pathHead,.rite{display:flex;align-items:center;justify-content:space-between;gap:6px}
+.pathHead{color:var(--pine);padding:0 1px 10px}
+.pathHead strong{font-size:1.1rem}
+.pathMap{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px}
+.phase{position:relative;gap:10px;padding:9px 4px;border:1px solid #b4c5b9;border-radius:6px;background:#fdfcf6c4;text-align:left}
+.phase .realmIcon{display:block;width:clamp(45px,6.5vh,59px);aspect-ratio:1;flex:none;background:url(art/realms.webp) 0 0/300% 300% no-repeat;border-radius:50%;box-shadow:0 0 0 1px #bdad8b,inset 0 0 0 1px #dadaa999}
+.phase strong,.phase small{display:block;white-space:nowrap}
+.phase strong{font-size:1.09rem;font-weight:600;color:var(--pine);letter-spacing:.04em}
+.phase small{font-size:.8rem;line-height:1.45}
+.phase.now,.phase.past{background-color:#dae7de;border-color:#95ada1}
+.phase.now small{color:#155e51;font-weight:700}
+.phase[aria-pressed=true]{background:#244b50;color:var(--mist);border-color:#5a766e;box-shadow:inset 0 0 0 2px #274447,inset 0 0 0 3px #e1cf934f}
+.phase[aria-pressed=true] strong{color:#fff8e3}
+.phase[aria-pressed=true] small{color:#cbe4da}
+.phase[aria-pressed=true] .realmIcon{box-shadow:0 0 0 1px #bdad8b}
+.rite{margin:13px 0 2px;padding:0 0 7px;border-bottom:1px solid var(--line)}
+.rite h4{font-size:1.12rem}
+.rite small{color:#74582e;letter-spacing:.03em}
+.req{display:flex;align-items:center;min-height:34px;border-bottom:1px solid var(--line2);gap:8px;font-size:.92rem}
+.req i{border:1px solid #9ea99c;border-radius:50%;width:15px;height:15px;display:grid;place-items:center;flex:none}
+.req i .ico{width:13px;height:13px;stroke-width:2.5}
+.req span{flex:1;line-height:1.32}
+.req b{font:500 .86rem/1.5 var(--sans);font-variant-numeric:tabular-nums;color:#78522d;white-space:nowrap}
+.req.met b{color:#226355}
+.req.met i{background:#307365;border-color:#307365;color:#fff}
+.pillCheck{display:flex;justify-content:space-between;padding:5px 3px;gap:4px}
+.pillCheck small{font-size:clamp(.71rem,3.3vw,.83rem)}
+.reqLink{color:var(--jade);min-height:34px;padding:1px 3px 1px 6px;font-size:.88rem;white-space:nowrap;font-weight:600}
+.pathDetail .hint{font-size:.85rem;margin-top:9px;line-height:1.6}
+.pathDetail .actions{margin-top:10px}
+.pathDetail .btn{min-width:50%}
+.pathDetail .btn:disabled{background:#627570;opacity:1;box-shadow:none;border-color:#627570}
+@media(max-width:540px){
+ dialog[data-page="realms"] .popbody{padding:11px 13px 16px}
+ .pathHead strong{font-size:1.03rem}
+ .pathMap{gap:5px}
+ .phase{flex-direction:column;text-align:center;padding:7px 1px;gap:4px}
+ .phase strong{font-size:.99rem;line-height:1.33}
+ .phase small{font-size:.72rem}
+ .phase .realmIcon{width:clamp(35px,5.5dvh,48px)}
+ .pathDetail .btn{min-width:65%}
+ .req{gap:5px;font-size:.86rem}
+ .reqLink,.req b{font-size:.8rem}
+ .rite h4{font-size:1.04rem}
+ .realmLink{font-size:.88rem}
+ .roleChoice strong{bottom:4%}
+ .cultivationLine{gap:7px}
+ .cultivationLine .rate{letter-spacing:0;font-size:.84rem}
+ .chosenMark{width:21px;height:21px;top:5px;right:5px;font-size:.8rem}
+ .nameField{font-size:1rem}
+ dialog[data-page="roles"] .hint{font-size:.85rem;text-align:left}
+}
+@media(max-width:370px){
+ .xpinfo,.xpinfo b,.xpinfo .toggle{font-size:.76rem}
+ .xpinfo .toggle{gap:4px}
+ .cultivationLine .rate,.realmLink{font-size:.77rem}
+ .req{font-size:.81rem}
+ .roleChoice strong{font-size:1rem}
+ .req b,.reqLink,.pathHead small,.rite small{font-size:.74rem}
+}
+@media(max-width:480px){
+ #person{min-width:0;gap:7px}
+ .pinfo{overflow:hidden;min-width:0}
+ .wallet{gap:6px;flex:none}
+ .currency{min-width:0;padding-right:7px;gap:2px}
+ .currency .sprite{--size:27px}
+ .currency b{font-size:.88rem}
+ .rating b{font-size:.91rem;letter-spacing:0}
+ .rating{gap:2px;font-size:.78rem}
+ .rating .ico{display:none}
+}
+@media(max-width:380px){
+ header{gap:5px;padding-inline:9px}
+ .currency .sprite{--size:21px}
+ .currency b,.rating b{font-size:.78rem}
+ .wallet{gap:4px}
+ .currency{padding-right:5px;gap:1px}
+}
+@media(max-height:720px){
+ .pathHead{padding-bottom:6px}
+ .phase{padding:5px 0;gap:3px}
+ .phase .realmIcon{width:34px}
+ .req{min-height:30px}
+ .rite{margin-top:7px}
+ .pathDetail .hint{margin-top:6px}
+ .pathDetail .actions{margin-top:6px}
+}
+@media(max-height:500px) and (orientation:landscape){
+ .roleChoices{max-width:300px;margin:auto}
+ .cultivationLine .rate,.realmLink{font-size:.76rem}
+ .realmLink{min-height:22px}
+}

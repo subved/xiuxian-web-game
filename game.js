@@ -22,12 +22,13 @@ const chip=(amount)=>`<span class="price">${icon(1)}${n(amount)}</span>`;
 const toggle=(a,name,on)=>`<button class="toggle" data-a="${a}" role="switch" aria-checked="${on}"><span class="switch"></span>${name}</button>`;
 const KEY='yunxiu.save.v1',BACK=KEY+'.backup';
 let s, lost=false, storageOK=true,paused=false,storedAt=0,view='home',tabId=-1,modal='',toastTimer,tx=0;
-let recycledIds=[],selectedSlot=-1;
+let recycledIds=[],selectedSlot=-1,roleChoice='male',realmTarget=0;
 const el=$('popup');
 try {
   let raw=localStorage.getItem(KEY);
   if(raw) {try{s=G.restore(raw)}catch{lost=true;const old=localStorage.getItem(BACK);if(old)s=G.restore(old)}}
 }catch{storageOK=false}
+const newPlayer=!s;
 if(!s)s=G.fresh();
 const offline=G.advance(s,Date.now());
 function save(){
@@ -63,7 +64,9 @@ $('nav').innerHTML=menu.map(([id,name,i])=>`<button class="navItem" id="nav-${id
 function glow(id,on){$('nav-'+id).querySelector('.dot').hidden=!on}
 function popup(title,markup,key='info'){
   modal=key;
+  el.dataset.page=key;
   el.innerHTML=`<div class="popTitle"><h3>${title}</h3><button aria-label="关闭" data-a="close" class="cross">${ico('close')}</button></div><div class="popbody">${markup}</div><div id="insideNote" class="notice" role="status"></div>`;
+  el.setAttribute('aria-label',title);
   if(!el.open)el.showModal();el.scrollTop=0;
 }
 function close(){if(paused)return;if(el.open)el.close();modal=''}
@@ -73,18 +76,20 @@ function float(txt,cl=''){
 }
 function drawHUD(){
   const p=G.stats(s),level=G.rank(s.lv),cap=G.need(s.lv),max=s.lv===G.MAX,full=s.xp>=cap;
+  const gate=G.atGate(s),target=G.realms[G.realm(s.lv)+1];
+  document.body.dataset.hero=s.sex||'male';
   put('name',s.name);put('member',G.schools[s.sect]?.name||'散修');
   put('power',short(p.power));put('stones',short(s.stones));put('pills',short(sum(s.pills)));
   $('audio').setAttribute('aria-pressed',String(!s.quiet));html('audio',ico(s.quiet?'mute':'audio'));
   put('rank',level);
-  put('rate',max?'仙途圆满':full?'修为已满 · 可手动突破':'自动修炼中  ·  +'+G.rate(s)+' 修为/秒');
+  put('rate',max?'九境圆满':full?(gate?'九重圆满 · 待破境':'修为已足 · 可升重'):'自动修炼中 · +'+G.rate(s)+' 修为/秒');
   put('xp',max?'圆满':short(s.xp)+' / '+short(cap));
   const progress=max?100:Math.min(100,s.xp/cap*100);
   $('fill').style.width=progress+'%';$('cultivation').setAttribute('aria-valuenow',Math.floor(progress));
   $('auto').setAttribute('aria-checked',s.auto);$('auto').disabled=max;
-  html('auto','<span class="switch"></span>自动突破');
+  html('auto','<span class="switch"></span>自动升重');
   const wait=!full&&s.nextTap>s.clock;
-  html('meditate',ico(max?'spark':'lotus')+(max?'境界一览':full?'突破境界':wait?'调息中':'凝神吐纳'));
+  html('meditate',ico(max||gate&&full?'spark':'lotus')+(max?'境界一览':full?(gate?'突破'+target:'突破一重'):wait?'调息中':'凝神吐纳'));
   $('meditate').classList.toggle('cool',wait);
   $('meditate').disabled=wait;
   const m=G.missions[s.quest],done=m&&m[3](s);
@@ -92,9 +97,10 @@ function drawHUD(){
   html('lines',s.logs.slice(0,3).map(l=>`<span class="${safe(l.tone)}"><time>${time(l.time)}</time>${safe(l.text)}</span>`).join(''));
   html('effects',[1,2].filter(i=>s.buffs[i]>s.clock).map(i=>btn('pills',icon(G.pills[i].icon)+duration(s.buffs[i]-s.clock),'buff')).join(''));
   const zone=s.run?.z??s.result?.z??G.zones.filter(z=>!G.lock(s,z.i)).at(-1).i;
-  const creature=s.run?G.monster(zone,s.run.w).id:G.zones[zone].mobs[2];
+  const creature=s.run?G.foe(s.run).id:G.zones[zone].mobs[2];
+  const trial=G.gates[s.run?.trial||s.result?.trial]?.trial;
   $('hunt').classList.toggle('on',!!s.run);
-  html('hunt',`<span class="rim">${beast(creature)}</span><span><strong>${G.zones[zone].name}</strong><small>${s.run?'战斗中 · '+(s.run.w+1)+'/3':s.result?'查看战果':'秘境历练'}</small></span>`);
+  html('hunt',`<span class="rim">${beast(creature)}</span><span><strong>${trial?.title||G.zones[zone].name}</strong><small>${s.run?(trial?'试炼中':'战斗中 · '+(s.run.w+1)+'/3'):s.result?'查看战果':'秘境历练'}</small></span>`);
   glow('bag',G.bestSet(s).some((v,i)=>v!==s.equip[i]));
   glow('spells',G.spells.some(sp=>sp.school===s.sect&&!s.known[sp.id]&&s.lv>=sp.lv&&s.stones>=sp.price));
   glow('zones',!!(s.run||s.result));
@@ -132,17 +138,98 @@ function showTask(){
   if(!m)return showProfile();
   popup('仙途指引',`<div class="summary">${icon(3)}<h4>${m[0]}</h4><p>${m[1]}</p><p class="gold">奖励 ${chip(m[4])}</p></div><div class="actions">${m[3](s)?btn('claim','领取奖励','btn primary'):btn('go','前往'+menu.find(x=>x[0]===m[2])[1],'btn primary',m[2])}</div>`,'task');
 }
+function showRoles(){
+  roleChoice=s.sex||'male';
+  popup(s.sex?'切换形象':'选择角色',`
+    <div class="roleChoices">
+      ${[['male','男修'],['female','女修']].map(([gender,title])=>`<button data-a="pickRole" data-id="${gender}" class="roleChoice" aria-pressed="${gender===roleChoice}">
+        <i class="sprite s0 ${gender}" aria-hidden="true"></i>
+        <strong>${title}</strong><span class="chosenMark">${ico('check')}</span>
+      </button>`).join('')}
+    </div>
+    <label class="nameField">道号<input id="heroName" value="${safe(s.name)}" maxlength="8" autocomplete="off"></label>
+    <p class="hint">${newPlayer&&!s.sex?'两种形象属性相同，点击左上角头像可随时更换。':'切换形象会保留境界、装备、宗门和全部修行进度。'}</p>
+    <div class="actions">${btn('confirmRole',s.sex?'确认更换':newPlayer?'踏入仙途':'继续修行','btn primary roleCTA')}</div>`,'roles');
+}
+function choosePortrait(sex){
+  roleChoice=sex;
+  el.querySelectorAll('.roleChoice').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.id===sex)));
+}
 function showProfile(){
   const st=G.stats(s);
   popup('道友名录',`<div class="summary"><span class="avatar">${icon(0)}</span><h4>${safe(s.name)} ${btn('rename',ico('edit')+'改名','link')}</h4><p>${G.rank(s.lv)} · ${G.schools[s.sect]?.name||'散修'}</p></div>
     <div class="facts">${[['战力',n(st.power)],['气血',n(st.hp)],['攻击',n(st.atk)],['防御',n(st.def)],['暴击率',st.crit+'%'],['击败妖兽',n(s.kills)],['通关秘境',n(sum(s.clears))+' 次'],['仙途指引',s.quest+' / '+G.missions.length]].map(([k,v])=>`<span>${k} <b>${v}</b></span>`).join('')}</div>
-    <p class="hint">境界次序</p><p class="ranks">${[...G.realms,'真仙'].map((r,i)=>`<span class="${i===Math.floor(s.lv/9)?'gold':''}">${r}</span>`).join(' · ')}</p><p class="hint">每境九层，修为满后突破。真仙为当前最高境界。</p>
+    <div class="actions profileLinks">${btn('roles','切换形象','btn smallbtn') }${btn('realms','九境图 · 破境条件','btn smallbtn')}</div>
     <div class="actions">${btn('bag','查看装备')}${btn('spells','查看法术','btn primary')}</div>`);
 }
 function offReport(e){
-  popup('归山有获',`<div class="summary">${icon(4)}<h4>离线 ${duration(e.delta)}</h4><p class="jade">静修获得 ${n(e.amount)} 修为</p>${e.gain?'<p>连破 '+e.gain+' 层，现为'+G.rank(s.lv)+'</p>':''}</div>
+  popup('归山有获',`<div class="summary">${icon(4)}<h4>离线 ${duration(e.delta)}</h4><p class="jade">静修获得 ${n(e.amount)} 修为</p>${e.gain?'<p>连升 '+e.gain+' 重，现为'+G.rank(s.lv)+'</p>':''}</div>
   ${e.kills?`<div class="facts"><span>击败 <b>${n(e.kills)}</b></span><span>灵石 <b>+${n(e.stones)}</b></span><span>装备掉落 <b>${n(e.gear)} 件</b></span><span>战况 <b>${s.run?'连战中':'已结束'}</b></span></div>`:''}
-  <p class="hint">每次离线最多结算 8 小时，收益已自动入账。</p><div class="actions">${btn('close','继续修行','btn primary')}</div>`);
+  <p class="hint">每次离线最多结算 8 小时，收益已自动入账。${G.atGate(s)&&s.xp>=G.need(s.lv)?'本境修为已满，额外修为已保留，请在九境图中破境。':''}</p>
+  <div class="actions">${!s.sex?btn('roles','选择角色','btn primary'):btn('close','继续修行','btn primary')}${G.atGate(s)?btn('realms','查看九境图'):''}</div>`);
+}
+
+const realmIcon=i=>`<i aria-hidden="true" class="realmIcon" style="background-position:${i%3*50}% ${Math.floor(i/3)*50}%"></i>`;
+const pathNames=['筑基','蜕变','超脱'];
+const phaseText=['引气入体','筑立道基','凝气成丹','丹破婴生','元神显化','炼神还虚','形神合一','万法归一','九劫归真'];
+function showRealms(to=Math.min(8,G.realm(s.lv)+1)){
+  realmTarget=to;
+  popup('九境图',`<div class="pathHead"><strong id="pathRank"></strong><small>九境各九重</small></div>
+    <div id="pathMap" class="pathMap"></div>
+    <div class="pathDetail" id="pathDetail"></div>`,'realms');
+  drawRealms();
+}
+function conditionLine(r,enacted){
+  const met=enacted||r.ok;
+  const amount=short(r.cost?r.value:Math.min(r.value,r.goal))+' / '+n(r.goal);
+  const jump={zones:'秘境',spells:s.sect<0?'拜师':'法术',bag:'行囊',pills:'丹房'}[r.page];
+  let extra='';
+  if(!met&&jump)extra=btn('requirement',jump+' ›','reqLink',r.page==='spells'&&s.sect<0?'sect':r.page);
+  if(!enacted&&r.kind==='elixirs'){
+    const counts=G.pills.map((p,i)=>`<small class="${s.pills[i]>=r.goal?'jade':'red'}">${p.name} ${Math.min(s.pills[i],r.goal)}/${r.goal}</small>`).join('');
+    if(met)extra='<b>已备齐</b>';
+    return `<div class="req ${met?'met':''}"><i>${met?ico('check'):''}</i><span>${r.label}</span>${extra}</div><div class="pillCheck">${counts}</div>`;
+  }
+  const count=enacted?'已达成':r.kind==='trial'?(r.ok?'已通过':'待挑战'):amount;
+  return `<div class="req ${met?'met':''}"><i>${met?ico('check'):''}</i><span>${r.label}</span><b>${count}</b>${extra}</div>`;
+}
+function drawRealms(){
+  const to=realmTarget,current=G.realm(s.lv),done=to<=current,gate=G.gates[to];
+  const next=to===current+1,ready=next&&G.atGate(s)&&s.xp>=G.need(s.lv);
+  put('pathRank',G.rank(s.lv)+' · '+(s.lv+1)+' / 81');
+  html('pathMap',G.realms.map((name,i)=>`<button class="phase ${i<current?'past':i===current?'now':''}" data-a="phase" data-id="${i}" aria-pressed="${i===to}">
+    ${realmIcon(i)}<span><strong>${name}期</strong><small>${i===current?'当前':i<current?'已至':i===current+1?'下一境':phaseText[i]}</small></span>
+  </button>`).join(''));
+  const conditions=gate?G.requirements(s,to):[];
+  const trial=gate?.trial,can=ready&&conditions.every(r=>r.ok);
+  const trialPending=trial&&!done&&s.trialWon!==to;
+  let action='';
+  if(next&&trialPending){
+    if(s.run)action=btn('zones',s.run.trial?'返回试炼':'查看当前战斗','btn primary');
+    else action=btn('trialInfo','挑战'+trial.title,'btn primary',to,!ready);
+  }else if(next)action=btn('breakthrough','突破至'+G.realms[to]+'期','btn primary',to,!can);
+  else if(current<8)action=btn('phase','查看下一境','btn',current+1);
+  else action=btn('close','继续修行','btn');
+  const tier=Math.floor(to/3),title=gate?gate.name:phaseText[0];
+  const extra=to===8&&s.lv===G.MAX?'渡劫九重圆满，已达仙途之巅。':
+    done?'已踏入'+G.realms[to]+'期。'+(to===current&&current===8?'修至渡劫九重即为圆满。':''):
+    !next?'按顺序逐境突破，可提前准备所需物品。':
+    can?(conditions.some(r=>r.cost)?'确认后扣除列明的消耗品，多余修为保留。':'破境不消耗物品，多余修为保留。'):
+    trialPending?'九重修为满后可挑战，落败可重试，破境时再扣材料。':'小境界可自动升重，大境界需在此确认。多余修为保留。';
+  html('pathDetail',`
+    <div class="rite"><h4>${G.realms[to]} · ${title}</h4><small>${['下','中','上'][tier]}三境 · ${pathNames[tier]}</small></div>
+    ${gate?`<div class="req ${done||ready?'met':''}"><i>${done||ready?ico('check'):''}</i><span>${G.rank(to*9-1)}修为满</span><b id="pathXp"></b></div>`:''}
+    ${conditions.map(r=>conditionLine(r,done)).join('')}
+    <p class="hint">${extra}</p><div class="actions">${action}</div>`);
+  if(gate)put('pathXp',done||ready?'已达成':s.lv===to*9-1?n(s.xp)+' / '+n(G.need(s.lv)):'未达成');
+}
+function showTrial(to){
+  const t=G.gates[to].trial,m=G.foe({trial:to});
+  popup(t.title,`<div class="summary"><span class="rim">${beast(m.id)}</span><h4>${G.beasts[m.id]} · 法相</h4>
+    <p>气血 ${n(m.hp)}　攻击 ${n(m.atk)}　防御 ${n(m.def)}</p></div>
+    <div class="desc"><strong>每四回合发动「${G.powers[t.z][0]}」</strong>${G.powers[t.z][1]}。</div>
+    <p class="hint">单独挑战一位守关法相，可御剑助战。胜利后回九境图破境。试炼不连战，无掉落，失败或撤离不扣材料。</p>
+    <div class="actions">${btn('realms','返回') }${btn('trial','开始试炼','btn primary',to)}</div>`);
 }
 
 function adventure(){
@@ -167,9 +254,9 @@ function hpbar(now,max){
   return `<div class="health"><i style="width:${Math.max(0,Math.min(100,now/max*100))}%"></i></div><span class="life">${n(now)} / ${n(max)}</span>`;
 }
 function battle(){
-  const b=s.run,z=G.zones[b.z],m=G.monster(b.z,b.w),p=G.stats(s),r=b.reward;
+  const b=s.run,z=G.zones[b.z],m=G.foe(b),p=G.stats(s),r=b.reward,trial=G.gates[b.trial]?.trial;
   const skills=s.active.map(id=>G.spells[id].name).join(' · ');
-  return panel(z.name,`<div class="bar"><span class="gold">${b.w===2?'首领':'遭遇'} · ${b.w+1} / 3</span><span>已通关 ${n(b.wins)} 次</span>${btn('speed',s.speed+' 倍速','btn smallbtn')}</div>
+  return panel(trial?.title||z.name,`<div class="bar"><span class="gold">${trial?'破境试炼':(b.w===2?'首领':'遭遇')+' · '+(b.w+1)+' / 3'}</span><span>${trial?'目标 · '+G.realms[b.trial]+'期':'已通关 '+n(b.wins)+' 次'}</span>${btn('speed',s.speed+' 倍速','btn smallbtn')}</div>
     <div class="arena" style="--color:${z.color}">
       <div class="unit" id="playerUnit"><div class="rim">${icon(0)}</div><strong>${safe(s.name)}</strong>${hpbar(b.hp,p.hp)}</div>
       <div class="clash">${icon(5)}<small>第 ${b.turn+1} 回合</small></div>
@@ -177,12 +264,19 @@ function battle(){
     </div>
     <div class="fightMsg">${b.between?(b.w===2?'已通关，即将再次进入':'妖兽已败，前往下一场'):b.w===2&&b.turn%4===3?'<span class="red">蓄力 · '+G.powers[b.z][0]+'，'+G.powers[b.z][1]+'</span>':skills?'自动施法 · '+skills:'自动战斗中 · 拜入宗门可习得法术'}</div>
     <div class="battleLog">${b.history.slice(0,3).map(t=>'<p>'+safe(t)+'</p>').join('')}</div>
-    <div class="haul">${chip(r.stones)}<span>${icon(9)}${r.gear}</span><span>${icon(2)}${sum(r.pills)}</span></div>
-    <div class="bar combatBtns">${btn('leave','撤离','btn quiet')}${btn('assist',b.cooldown?'冷却 '+b.cooldown+' 回合':'御剑助战','btn primary','',!!(b.between||b.cooldown))}${toggle('repeat','连战',s.repeat)}</div>
-    <p class="hint">切换页面后仍会作战。连战会自动重进，直至落败或撤离。</p>`,'fight');
+    ${trial?'':`<div class="haul">${chip(r.stones)}<span>${icon(9)}${r.gear}</span><span>${icon(2)}${sum(r.pills)}</span></div>`}
+    <div class="bar combatBtns ${trial?'trialBtns':''}">${btn('leave','撤离','btn quiet')}${btn('assist',b.cooldown?'冷却 '+b.cooldown+' 回合':'御剑助战','btn primary','',!!(b.between||b.cooldown))}${trial?'':toggle('repeat','连战',s.repeat)}</div>
+    <p class="hint">${trial?'胜利后可回九境图继续破境。试炼不会消耗破境材料。':'切换页面后仍会作战。连战会自动重进，直至落败或撤离。'}</p>`,'fight');
 }
 function resultPanel(){
-  const {status,z,wins,reward:r}=s.result;
+  const {status,z,wins,reward:r,trial}=s.result;
+  if(trial){
+    const won=status==='win';
+    return panel(won?'试炼通过':status==='leave'?'已退出试炼':'试炼未过',`
+      <div class="summary"><span class="rim">${beast(G.zones[z].mobs[2])}</span><h4>${G.gates[trial].trial.title}</h4>
+        <p>${won?'法相已破，胜绩已记入九境图。':'破境材料已保留。可精进法术或服用赤阳丹再战。'}</p></div>
+      <div class="actions">${btn('worldmap','返回秘境')}${won?btn('realms','前往破境','btn primary'):btn('trial','再次试炼','btn primary',trial)}</div>`,'outcome');
+  }
   const title={win:'秘境通关',loss:'惜败归来',leave:'平安归山'}[status]||'历练结束';
   return panel(title,`<div class="summary"><span class="rim">${beast(G.zones[z].mobs[2])}</span><h4>${G.zones[z].name} · 击败 ${n(r.kills)} 只妖兽</h4>
     <span class="jade">${wins?'成功通关 '+n(wins)+' 次 · ':''}战利品已存入行囊</span></div>
@@ -270,18 +364,19 @@ function confirmRecycle(id){
 function settings(){
   popup('洞府设置',`<div class="rule"><span>界面音效</span>${toggle('audio',s.quiet?'关':'开',!s.quiet)}</div>
     <div class="rule"><span>飘叶与灵光</span>${toggle('reduce',s.reduced?'关':'开',!s.reduced)}</div>
-    <div class="rule"><span>修为满时</span>${toggle('auto','自动突破',s.auto)}</div>
+    <div class="rule"><span>小境界修为满时</span>${toggle('auto','自动升重',s.auto)}</div>
     <div class="rule"><span>秘境通关后</span>${toggle('repeat','自动连战',s.repeat)}</div>
     <div class="rule"><span>战斗速度</span>${btn('speed',s.speed+' 倍速','btn smallbtn')}</div>
+    <div class="rule"><span>角色形象 · ${s.sex==='female'?'女修':'男修'}</span>${btn('roles','切换形象','btn smallbtn')}</div>
     <p class="hint">${storageOK?'进度自动保存在当前浏览器。离线修炼与连战每次最多结算 8 小时。':'当前环境不能保存进度，请及时导出存档。'} 换设备或清理浏览器前请先备份。</p>
     <div class="actions">${btn('export','导出存档')}${btn('import','导入存档')}${btn('guide','玩法说明')}</div>`,'settings');
 }
 function guide(){
-  popup('问仙小记',`<div class="desc"><strong>洞府修炼</strong><p>打开游戏便开始修炼，凝神吐纳能额外获得 5 秒修为。关闭自动突破时，多出的修为会保留。</p></div>
+  popup('问仙小记',`<div class="desc"><strong>洞府修炼</strong><p>凝神吐纳能额外获得 5 秒修为。小境界可自动升重。点击左上角头像可以改名、切换男女形象，两者共用存档与属性。</p></div>
     <div class="desc"><strong>秘境历练</strong><p>连续迎战两只妖兽和一位首领。每隔四回合可御剑助战。连战模式会在通关后回满气血再出发，落败不扣物品。</p></div>
     <div class="desc"><strong>修行准备</strong><p>穿戴高属性装备，消耗灵石强化部位。丹房可炼丹、服丹。拜师可学本门法术，每次自动施放首个就绪法术。</p></div>
-    <div class="desc"><strong>飞升</strong><p>渡劫九层圆满后晋升真仙。通关天外天并修至真仙，即可完成全部仙途指引。</p></div>
-    <div class="actions">${btn('close','知道了','btn primary')}</div>`);
+    <div class="desc"><strong>九境破关</strong><p>从炼气一重修至渡劫九重，共八十一重。每逢九重，修为满后仍会积累。进入九境图，满足条件后手动破境。合体、大乘、渡劫各有一场试炼，通过后再确认破境。</p></div>
+    <div class="actions">${btn('realms','查看九境图') }${btn('close','知道了','btn primary')}</div>`);
 }
 let pending=null;
 function exportSave(){
@@ -311,6 +406,27 @@ function act(a,id,target){
     case 'settings':settings();break;
     case 'guide':guide();break;
     case 'profile':showProfile();break;
+    case 'roles':showRoles();break;
+    case 'pickRole':choosePortrait(target.dataset.id);break;
+    case 'confirmRole':{
+      const err=G.chooseRole(s,roleChoice,$('heroName').value);
+      if(err){notify(err);break}
+      close();break;
+    }
+    case 'realms':showRealms();break;
+    case 'phase':realmTarget=id;drawRealms();break;
+    case 'requirement':{
+      const page=target.dataset.id;
+      if(page==='zones'&&!s.run)s.result=null;
+      openView(page);break;
+    }
+    case 'trialInfo':showTrial(id);break;
+    case 'trial':if(feedback(G.startTrial(s,id)))openView('zones');break;
+    case 'breakthrough':{
+      const err=G.breakthrough(s,id);
+      if(err){drawRealms();notify(err);break}
+      openView('home');break;
+    }
     case 'log':popup('修行纪事',journal());break;
     case 'rename':
       popup('更改道号',`<input id="newName" aria-label="道号" maxlength="8" value="${safe(s.name)}"><p class="hint">最多八个字。</p><div class="actions">${btn('renameOK','确认','btn primary')}</div>`,'rename');$('newName').select();break;
@@ -323,17 +439,17 @@ function act(a,id,target){
     case 'audio':s.quiet=!s.quiet;if(modal==='settings')settings();else notify(s.quiet?'已关闭音效':'已开启音效');break;
     case 'reduce':s.reduced=!s.reduced;settings();break;
     case 'speed':s.speed=s.speed===1?3:1;if(s.run)s.run.elapsed=0;if(modal==='settings')settings();break;
-    case 'auto':s.auto=!s.auto;G.ascend(s);if(modal==='settings')settings();else notify(s.auto?'已开启自动突破':'修为满后，可手动突破');break;
+    case 'auto':s.auto=!s.auto;G.ascend(s);if(modal==='settings')settings();else notify(s.auto?'小境界自动升重，大境界手动突破':'修为满后，可手动升重');break;
     case 'repeat':s.repeat=!s.repeat;if(modal==='settings')settings();else notify(s.repeat?'通关后将自动重新挑战':'通关后将结束历练');break;
     case 'export':exportSave();break;
     case 'import':importSave();break;
-    case 'acceptImport':if(pending){s=pending;pending=null;G.advance(s,Date.now());openView('home');notify('进度已恢复')}break;
+    case 'acceptImport':if(pending){s=pending;pending=null;G.advance(s,Date.now());openView('home');if(!s.sex)showRoles();else notify('进度已恢复')}break;
     case 'task':showTask();break;
     case 'claim':{
       const gold=G.claim(s);if(gold){close();notify('领取灵石 ×'+gold)}break
     }
     case 'tap':{
-      if(s.lv===G.MAX){showProfile();break}
+      if(s.lv===G.MAX||G.atGate(s)&&s.xp>=G.need(s.lv)){showRealms();break}
       const prev=s.breaths,amount=Math.round(G.rate(s)*5),error=G.breathe(s);
       if(!error&&s.breaths>prev){
         float('修为 +'+n(amount));
@@ -403,8 +519,9 @@ function update(){
   if((view==='zones'&&(was||s.run))||s.lv!==old||s.uid!==gear||sum(s.clears)!==boss||sum(s.pills)!==loot||was!==!!s.run)drawSheet();
   if(view==='pills')G.pills.forEach((_,i)=>put('pill-info-'+i,pillStatus(i)));
   if(modal==='task'&&G.missions[s.quest]?.[3](s)&&!el.querySelector('[data-a="claim"]'))showTask();
+  if(modal==='realms')drawRealms();
   if(ev?.offline&&!el.open)offReport(ev);else {announce(old);impact(ev)}
-  if(was&&!s.run&&view!=='zones'&&!el.open)notify('秘境历练结束，可查看战果');
+  if(was&&!s.run&&view!=='zones'&&!el.open)notify((s.result?.trial?'破境试炼':'秘境历练')+'结束，可查看战果');
   if(Date.now()-tx>=3000||was!==!!s.run||s.uid!==gear){tx=Date.now();save()}
 }
 document.addEventListener('click',evt=>{
@@ -420,6 +537,7 @@ el.addEventListener('cancel',evt=>{if(paused)evt.preventDefault();else modal=''}
 document.addEventListener('keydown',e=>{
   if(e.key==='Escape'&&!el.open&&view!=='home')openView('home');
   if(e.key==='Enter'&&modal==='rename')el.querySelector('[data-a=renameOK]').click();
+  if(e.key==='Enter'&&e.target.id==='heroName'&&modal==='roles')el.querySelector('[data-a=confirmRole]').click();
 });
 function suspend(){
   if(paused)return;paused=true;
@@ -468,5 +586,6 @@ const recovered=lost;
 openView('home');scenery();save();
 if(recovered||!storageOK)popup('存档提示','<p>'+(recovered?'上次存档损坏，已尝试载入备份。':'无法使用浏览器存储，请在设置中导出存档。')+'</p>'+btn('close','确定','btn'));
 else if(offline)offReport(offline);
+else if(!s.sex)showRoles();
 setInterval(()=>{if(!document.hidden)update()},180);
 })();

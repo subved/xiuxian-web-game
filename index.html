@@ -5,13 +5,12 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#1a3039">
 <title>云岫问仙 · 修仙放置游戏</title>
-<meta name="description" content="在栖云峰静修破境，闯荡六大秘境，拜入仙门，参悟法术。">
+<meta name="description" content="选择修士，在栖云峰静修，闯荡六大秘境，拜入仙门，从炼气一重修至渡劫九重。">
 <link rel="icon" href="lotus.svg?v=dusk" type="image/svg+xml">
-<link rel="preload" as="image" href="art/peaks.webp?v=dusk" media="(min-aspect-ratio: 4/5)">
-<link rel="preload" as="image" href="art/mobile.webp?v=dusk" media="(max-aspect-ratio: 4/5)">
-<link rel="stylesheet" href="style.css?v=14182b50">
-<script defer src="world.js"></script>
-<script defer src="game.js?v=dusk"></script>
+<link rel="preload" as="image" href="art/wanderer.webp?v=nine">
+<link rel="stylesheet" href="style.css?v=nine">
+<script defer src="world.js?v=nine"></script>
+<script defer src="game.js?v=nine"></script>
 </head>
 <body>
 <svg class="defs" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
@@ -35,7 +34,7 @@
   <canvas id="wind" aria-hidden="true"></canvas>
   <div class="shade"></div>
   <header>
-    <button id="person" data-a="profile" aria-label="角色属性与改名">
+    <button id="person" data-a="profile" aria-label="角色属性、形象与改名">
       <span class="avatar"><i class="sprite s0"></i></span>
       <span class="pinfo"><span class="playerline"><strong id="name"></strong><span class="tag" id="member"></span></span>
       <span class="rating"><svg class="ico"><use href="#i-sword"/></svg>战力 <b id="power"></b></span></span>
@@ -54,7 +53,7 @@
     <button class="history" data-a="log"><strong><svg class="ico"><use href="#i-log"/></svg>修行纪事</strong><span id="lines"></span></button>
     <section class="meditate" aria-label="洞府修炼">
       <div class="titleline"><svg class="cloud"><use href="#i-cloud"/></svg><h2 id="rank"></h2><svg class="cloud flip"><use href="#i-cloud"/></svg></div>
-      <div class="rate" id="rate"></div>
+      <div class="cultivationLine"><span class="rate" id="rate"></span><button class="realmLink" data-a="realms">九境图<span aria-hidden="true">›</span></button></div>
       <div class="xpinfo"><span>修为 <b id="xp"></b></span><button class="toggle" role="switch" data-a="auto" id="auto"></button></div>
       <div class="meter" role="progressbar" id="cultivation" aria-label="修为" aria-valuemin="0" aria-valuemax="100"><div id="fill"></div></div>
       <div class="taprow"><button class="tap" id="meditate" data-a="tap"></button></div>

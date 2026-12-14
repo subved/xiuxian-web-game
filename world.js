@@ -1,11 +1,14 @@
 /* 云岫问仙 · 时钟、战斗和物品。这里不依赖 DOM，在线和离线共用同一套规则。 */
 (function (root) {
   'use strict';
-  const realms = ['炼气','筑基','金丹','元婴','化神','渡劫'];
+  const realms = ['炼气','筑基','金丹','元婴','化神','炼虚','合体','大乘','渡劫'];
   const digits = '一二三四五六七八九';
-  const MAX = realms.length * 9, CAP = 8 * 3600 * 1000, BAG = 48;
-  const rank = n => n >= MAX ? '真仙' : realms[Math.floor(n/9)] + digits[n%9] + '层';
-  const need = n => Math.round(100 * Math.pow(1.165,n) / 5) * 5;
+  // The saved level is zero-based. There is no extra rank beyond 渡劫九重.
+  const MAX = realms.length * 9 - 1, CAP = 8 * 3600 * 1000, BAG = 48;
+  const realm = n => Math.floor(n/9);
+  const rank = n => realms[realm(n)] + digits[n%9] + '重';
+  const atGate = s => s.lv<MAX && s.lv%9===8;
+  const need = n => n>=MAX ? 0 : Math.round(20 * 1.165**Math.min(44,n) * 1.095**Math.max(n-44,0)) * 5;
   const slots = ['灵剑','法袍','玉佩','灵戒'];
   const props = ['攻击','防御','气血','攻击'];
   const qualities = ['凡品','良品','珍品','玄品','仙品'];
@@ -51,7 +54,7 @@
     ['逆鳞','造成 180% 伤害，忽略一半防御']
   ];
   const missions = [
-    ['凝神吐纳','在洞府凝神吐纳一次','home',s=>s.breaths>0||s.lv===MAX,30],
+    ['凝神吐纳','在洞府凝神吐纳一次','home',s=>s.breaths>0||s.lv>=8,30],
     ['初探秘境','通关一次青竹林','zones',s=>s.clears[0]>0,60],
     ['灵宝加身','穿戴任意一件装备','bag',s=>s.equip.some(Boolean),60],
     ['拜入仙门','加入一个宗门','sect',s=>s.sect>=0,100],
@@ -64,10 +67,67 @@
     ['踏破幽冥','通关幽冥渊','zones',s=>s.clears[3]>0,1500],
     ['凌霄之巅','通关凌霄殿','zones',s=>s.clears[4]>0,2200],
     ['苍龙问道','通关天外天','zones',s=>s.clears[5]>0,5000],
-    ['羽化飞升','渡劫圆满，成就真仙','home',s=>s.lv===MAX,10000]
+    ['渡劫圆满','修至渡劫九重','home',s=>s.lv===MAX,10000]
   ];
+  // Indexed by the destination realm. Conditions without a cost are milestones.
+  const gates = [
+    null,
+    {name:'洗髓筑基', rules:[['zone',1,0],['pill',1,0]]},
+    {name:'三花聚顶', rules:[['zone',1,1],['craft',3],['stones',200]]},
+    {name:'碎丹成婴', rules:[['zone',3,2],['skills',2,1],['pill',3,2]]},
+    {name:'元神出窍', rules:[['zone',3,3],['skills',1,3],['stones',1000]]},
+    {name:'炼神还虚', rules:[['zone',5,4],['forge',8],['pill',5,2]]},
+    {name:'神形合一', rules:[['zone',1,5],['temper',4,3],['trial',1]],
+      trial:{title:'归一心劫',z:3,scale:210}},
+    {name:'万法归一', rules:[['skills',2,5],['stones',5000],['trial',1]],
+      trial:{title:'涅槃火劫',z:4,scale:500}},
+    {name:'引雷淬体', rules:[['temper',4,5],['elixirs',9],['trial',1]],
+      trial:{title:'九霄雷劫',z:5,scale:1120}}
+  ];
+  // The requirements panel and the transaction below use the same counts.
+  function requirements(s,to){
+    return gates[to].rules.map(([kind,goal,id])=>{
+      let value,label,page,cost=false;
+      switch(kind){
+        case 'zone': value=s.clears[id];label='通关'+zones[id].name;page='zones';break;
+        case 'craft': value=s.crafted;label='累计炼丹';page='pills';break;
+        case 'skills': value=s.known.filter(l=>l>=id).length;label=id===1?'已学法术':'法术达到'+digits[id-1]+'重';page='spells';break;
+        case 'forge': value=s.forge.reduce((a,b)=>a+b,0);label='部位强化总等级';page='bag';break;
+        case 'temper': value=s.forge.filter(l=>l>=id).length;label='部位强化至 +'+id;page='bag';break;
+        case 'stones': value=s.stones;label='消耗灵石';cost=true;page='zones';break;
+        case 'pill': value=s.pills[id];label='消耗'+pills[id].name;cost=true;page='pills';break;
+        case 'elixirs': value=Math.min(...s.pills);label='消耗三种丹药各 '+goal+' 枚';cost=true;page='pills';break;
+        case 'trial': value=Number(s.trialWon===to||s.lv>=to*9);label='通过'+gates[to].trial.title;page='trial';break;
+        default: throw Error('未知破境条件');
+      }
+      return {kind,id,goal,value,label,page,cost,ok:value>=goal};
+    });
+  }
+  function breakthrough(s,to){
+    if(s.lv===MAX)return '渡劫九重已圆满';
+    if(!atGate(s)||to!==realm(s.lv)+1)return '需先修至当前境界九重';
+    if(s.xp<need(s.lv))return '修为尚未圆满';
+    const list=requirements(s,to);
+    if(list.some(v=>!v.ok))return '尚未满足全部破境条件';
+    for(const r of list){
+      if(r.kind==='pill')s.pills[r.id]-=r.goal;
+      if(r.kind==='elixirs')s.pills=s.pills.map(count=>count-r.goal);
+      if(r.kind==='stones')s.stones-=r.goal;
+    }
+    s.xp-=need(s.lv);
+    s.lv++;
+    if(s.result?.trial===to)s.result=null;
+    log(s,gates[to].name+'，突破至'+rank(s.lv)+'！','gold');
+    ascend(s);
+    return '';
+  }
+  function chooseRole(s,sex,name=s.name){
+    if(!['male','female'].includes(sex))return '请选择角色';
+    if(typeof name!=='string'||!name.trim()||name.trim().length>8)return '道号需为 1 至 8 个字';
+    s.sex=sex;s.name=name.trim();return '';
+  }
   function fresh(now=Date.now()) {
-    const s={v:1,name:'云归客',lv:0,xp:18,stones:120,sect:-1,clock:now,created:now,
+    const s={v:2,sex:null,trialWon:0,name:'云归客',lv:0,xp:18,stones:120,sect:-1,clock:now,created:now,
       auto:true,repeat:false,speed:1,quiet:false,reduced:false,
       breaths:0,nextTap:0,crafted:0,quest:0,kills:0,uid:1,gearCount:0,
       pills:[2,1,1],buffs:[0,0,0],clears:zones.map(()=>0),equip:slots.map(()=>null),
@@ -85,7 +145,7 @@
   function ascend(s,manual=false) {
     if(!s.auto&&!manual)return 0;
     const before=s.lv;
-    while(s.lv<MAX && s.xp>=need(s.lv)) {
+    while(s.lv<MAX && !atGate(s) && s.xp>=need(s.lv)) {
       s.xp-=need(s.lv++);
       if(!s.auto)break;
     }
@@ -100,6 +160,7 @@
   }
   function breathe(s){
     if(s.lv===MAX)return '道已圆满';
+    if(atGate(s)&&s.xp>=need(s.lv))return '请在九境图中确认破境';
     if(s.xp>=need(s.lv)){ascend(s,true);return ''}
     if(s.clock<s.nextTap)return '真气流转中';
     s.breaths++;s.nextTap=s.clock+1250;
@@ -170,7 +231,7 @@
   }
   function consume(s,i){
     if(!s.pills[i])return '丹药不足';
-    if(i===0&&s.lv===MAX)return '已达真仙境界';
+    if(i===0&&s.lv===MAX)return '渡劫九重已圆满';
     s.pills[i]--;if(i===0)gain(s,Math.round(120*rate(s)));
     else s.buffs[i]=Math.max(s.clock,s.buffs[i])+600000;
     log(s,'服用'+pills[i].name+'。','jade');return '';
@@ -207,28 +268,50 @@
     const scale=zones[z].scale;
     return {id:zones[z].mobs[w],hp:Math.round([49,73,130][w]*scale),atk:Math.round([12,15,20][w]*scale),def:Math.round([1,2,4][w]*scale)};
   }
+  function foe(b){
+    if(!b.trial)return monster(b.z,b.w);
+    const {scale,z}=gates[b.trial].trial;
+    return {id:zones[z].mobs[2],hp:215*scale,atk:21*scale,def:4*scale};
+  }
   const rewards=()=>({stones:0,xp:0,gear:0,pills:[0,0,0],recycled:0,kills:0,top:null});
   function start(s,z){
     if(s.run)return '尚有一场战斗未结束';
     if(!zones[z]||lock(s,z))return '秘境尚未开放';
+    return begin(s,z,0);
+  }
+  function startTrial(s,to){
+    if(s.run)return '请先结束当前战斗';
+    const t=gates[to]?.trial;
+    if(!t||to!==realm(s.lv)+1||!atGate(s)||s.xp<need(s.lv))return '需先修至本境九重圆满';
+    if(s.trialWon===to)return '已通过本次试炼';
+    return begin(s,t.z,to);
+  }
+  function begin(s,z,trial){
+    const place=trial?gates[trial].trial.title:zones[z].name;
     s.result=null;
-    s.run={z,w:0,turn:0,round:0,enemy:monster(z,0).hp,hp:stats(s).hp,cooldown:0,
-      cd:spells.map(()=>0),between:0,elapsed:0,reward:rewards(),history:['踏入'+zones[z].name+'，灵力渐起。'],wins:0};
-    log(s,'进入秘境「'+zones[z].name+'」。');return '';
+    s.run={z,trial,w:trial?2:0,turn:0,round:0,hp:stats(s).hp,cooldown:0,
+      cd:spells.map(()=>0),between:0,elapsed:0,reward:rewards(),history:['踏入'+place+'，灵力渐起。'],wins:0};
+    s.run.enemy=foe(s.run).hp;
+    log(s,'进入「'+place+'」。');return '';
   }
   function clampLife(s){if(s.run)s.run.hp=Math.min(s.run.hp,stats(s).hp)}
   function line(b,str){b.history.unshift(str);if(b.history.length>5)b.history.length=5}
   function finish(s,status){
     const b=s.run;if(!b)return;
-    s.result={status,z:b.z,w:b.w,wins:b.wins,reward:b.reward};
+    s.result={status,z:b.z,w:b.w,wins:b.wins,reward:b.reward,trial:b.trial||0};
     s.run=null;
+    if(b.trial){
+      const title=gates[b.trial].trial.title;
+      log(s,(status==='win'?'通过':status==='leave'?'退出':'未通过')+title+'。',status==='win'?'gold':'');
+      return;
+    }
     const txt=status==='win'?'通关':status==='loss'?'惜败于':'离开';
     log(s,txt+zones[b.z].name+'，获得 '+b.reward.stones+' 灵石。',status==='win'?'gold':'');
   }
   function loot(s,b,rng){
     const R=b.reward, boss=b.w===2,z=b.z;
     let stone=Math.round((boss?24:6)*(1+z*.7)*(.9+rng()*.4));
-    const xp=Math.round((boss?13:3)*1.75**z);
+    const xp=s.lv===MAX?0:Math.round((boss?13:3)*1.75**z);
     s.kills++;R.kills++;R.xp+=xp;gain(s,xp);
     const picked=[];
     if(boss||s.kills===1||rng()<.24) {
@@ -255,7 +338,7 @@
       b.turn=0;b.enemy=monster(b.z,b.w).hp;
       line(b,'遭遇'+beasts[monster(b.z,b.w).id]+'！');return null;
     }
-    const m=monster(b.z,b.w),p=stats(s);b.turn++;b.round++;
+    const m=foe(b),p=stats(s);b.turn++;b.round++;
     b.cooldown=Math.max(0,b.cooldown-1);
     for(let j=0;j<b.cd.length;j++)if(b.cd[j])b.cd[j]--;
     const cast=s.active.find(id=>b.cd[id]===0);
@@ -280,6 +363,8 @@
     return event;
   }
   function kill(s,b,m,rng){
+    // A trial has no loot or auto-repeat, and never counts as a dungeon clear.
+    if(b.trial){s.trialWon=b.trial;b.wins=1;finish(s,'win');return}
     line(b,'击败'+beasts[m.id]+'！');loot(s,b,rng);
     if(b.w===2){s.clears[b.z]++;b.wins++;if(!s.repeat){finish(s,'win');return}}
     b.between=b.w===2?3:1;
@@ -289,7 +374,7 @@
     b.cooldown=4;
     const damage=Math.round(stats(s).atk*1.85);
     b.enemy=Math.max(0,b.enemy-damage);line(b,'御剑助战 −'+damage);
-    if(!b.enemy)kill(s,b,monster(b.z,b.w),rng);
+    if(!b.enemy)kill(s,b,foe(b),rng);
     return {damage,skill:'御剑',critical:false,heal:0,incoming:0};
   }
   // Split at a timed effect, level boundary or battle tick, so a long sleep
@@ -303,7 +388,8 @@
       const speed=rate(s), b=s.run, period=1050/s.speed;
       let step=end-s.clock;
       if(s.buffs[2]>s.clock)step=Math.min(step,s.buffs[2]-s.clock);
-      if(s.auto&&s.lv<MAX)step=Math.min(step,Math.max(1,Math.ceil((need(s.lv)-s.xp)*1000/speed)));
+      // A major gate banks all excess XP. No substep is needed until manual confirmation.
+      if(s.auto&&s.lv<MAX&&!atGate(s))step=Math.min(step,Math.max(1,Math.ceil((need(s.lv)-s.xp)*1000/speed)));
       if(b)step=Math.min(step,Math.max(1,period-b.elapsed));
       s.clock+=step;
       if(s.lv<MAX){const add=step*speed/1000;amount+=add;gain(s,add)}
@@ -319,10 +405,19 @@
   const integer=(n,top=1e12)=>Number.isSafeInteger(n)&&n>=0&&n<=top;
   function restore(raw){
     const s=JSON.parse(raw);
+    if(s?.v===1){
+      if(!integer(s.lv,54))throw Error('旧存档境界无效');
+      // Old levels 45..53 were already 渡劫, level 54 was the former cap.
+      if(s.lv>=45)s.lv=Math.min(MAX,s.lv+27);
+      s.v=2;s.sex=null;s.trialWon=0;
+      if(s.run)s.run.trial=0;
+      if(s.result)s.result.trial=0;
+    }
     const vec=(v,n,t)=>Array.isArray(v)&&v.length===n&&v.every(x=>integer(x,t));
     const gear=g=>g&&integer(g.id)&&integer(g.slot,3)&&integer(g.zone,5)&&integer(g.q,4)&&integer(g.value,1e7);
     const validLoot=r=>r&&vec(r.pills,3)&&[r.stones,r.xp,r.gear,r.recycled,r.kills].every(x=>integer(x))&&(!r.top||gear(r.top));
-    if(!s||s.v!==1||!integer(s.nextTap,1e14)||![s.auto,s.repeat,s.quiet,s.reduced].every(f=>typeof f==='boolean')||!integer(s.lv,MAX)||!integer(s.clock,1e14)||s.clock>Date.now()+300000||
+    if(!s||s.v!==2||![null,'male','female'].includes(s.sex)||![0,6,7,8].includes(s.trialWon)||
+      !integer(s.nextTap,1e14)||![s.auto,s.repeat,s.quiet,s.reduced].every(f=>typeof f==='boolean')||!integer(s.lv,MAX)||!integer(s.clock,1e14)||s.clock>Date.now()+300000||
       typeof s.name!=='string'||s.name.length>32||!Number.isFinite(s.xp)||s.xp<0||s.xp>1e14||
       !integer(s.quest,missions.length)||!integer(s.sect+1,3)||![1,3].includes(s.speed)||
       ![s.stones,s.breaths,s.uid,s.kills,s.gearCount,s.crafted].every(n=>integer(n))||
@@ -338,9 +433,19 @@
       ![s.run.hp,s.run.enemy,s.run.elapsed,s.run.wins,s.run.cooldown,s.run.turn,s.run.round].every(x=>integer(x))||
       s.run.elapsed>=1050||!validLoot(s.run.reward)))throw Error('战斗存档不完整');
     if(s.result&&(!['win','leave','loss'].includes(s.result.status)||!integer(s.result.z,5)||!validLoot(s.result.reward)||!integer(s.result.wins)))throw Error('结算存档不完整');
+    const onTrial=t=>atGate(s)&&t===realm(s.lv)+1&&s.xp>=need(s.lv);
+    if(s.trialWon>realm(s.lv)&&!onTrial(s.trialWon))throw Error('试炼记录无效');
+    for(const b of [s.run,s.result]){
+      if(!b||b.trial===0)continue;
+      const trial=gates[b.trial]?.trial;
+      if(!trial||!onTrial(b.trial)||b.z!==trial.z||b.w!==2||
+        (b===s.run&&(b.between||b.enemy>foe(b).hp||s.trialWon===b.trial)))throw Error('试炼存档无效');
+    }
+    if(s.lv===MAX)s.xp=0;
     return s;
   }
   const api={MAX,CAP,BAG,rank,need,slots,props,qualities,pills,schools,spells,zones,beasts,powers,missions,realms,
+    realm,atGate,gates,requirements,breakthrough,chooseRole,startTrial,foe,
     fresh,restore,rate,log,gain,ascend,breathe,boost,stats,skillFactor,price,forgePrice,sellPrice,item,itemName,isBetter,keep,equip,
     bestSet,equipAll,recycleList,recycle,forge,craft,consume,join,learn,toggleSkill,claim,lock,monster,start,finish,beat,assist,advance};
   if(typeof module!=='undefined'&&module.exports)module.exports=api;
