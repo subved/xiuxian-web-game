@@ -39,7 +39,7 @@ test('十境 82 关包含 64 种妖兽和 64 个命名招式，九尾灵狐在�
   assert.deepEqual(G.zones.map(z=>G.beasts[z.boss]),['苍鬃狼王','寒潭蟒','赤鬃熊王','阴司鬼将','啸月白虎','金雷麒麟','镇泽玄武','吞星巨鲲','九尾灵狐','灭世雷龙']);
   assert.deepEqual(G.zones.filter(z=>z.mobs.includes(2)).map(z=>G.rank(z.lv)),['大乘六重']);
   for(const z of G.zones)for(const [w,id] of z.mobs.entries()){
-    const b={z:z.i,w,turn:0},first=G.isBoss(b)?4:G.elite(z.i,w)?3:1;
+    const b={z:z.i,w,turn:0},first=G.isBoss(b)?2:G.elite(z.i,w)?3:1;
     assert.equal(G.foe(b).id,id);assert.ok(G.moveFor(b)[1]);
     if(first>1)assert.equal(G.special(b,first-1),null);
     assert.equal(G.special(b,first)[0],G.monsterSkills[id][0]);
@@ -61,15 +61,17 @@ test('普通妖兽的毒伤、破甲、吸血及封脉直接改变实战结果',
   assert.equal(G.beat(silk,half).counter,'寒丝');assert.equal(silk.run.cd[0],3);
 });
 
-test('手动与自动打断都能阻止敌技，助战后击杀可立即保存再继续',()=>{
-  for(const auto of [false,true]){
-    const s=fight(0,0);s.paths.autoGuard=auto;
-    if(!auto){assert.equal(G.assist(s,half).skill,'御剑打断');assert.ok(reload(s).run.interrupted)}
-    const e=G.beat(s,half);assert.equal(e.incoming,0);
-    assert.equal(s.run.between,1);assert.equal(s.run.interrupted,undefined);
-    const mid=reload(s);G.beat(mid,half);assert.equal(mid.run.w,1);
-    assert.equal(G.beat(mid,half).counter,'双镰斩');
-  }
+test('御剑只造成主动伤害，换怪时可以立即保存、不能提前再次使用',()=>{
+  const s=fight(0,0),b=s.run;
+  const ev=G.assist(s,half);
+  assert.equal(ev.skill,'御剑追击');
+  assert.equal(ev.damage,Math.round(G.stats(s).atk*1.2));
+  assert.equal(b.cooldown,6);assert.equal(G.assist(s,half),null);
+  assert.equal(b.turn,0);assert.equal(G.special(b)[0],'啮足');
+  b.enemy=1;G.beat(s,half);
+  assert.equal(b.between,1);assert.equal(b.interrupted,undefined);
+  const mid=reload(s);G.beat(mid,half);assert.equal(mid.run.w,1);
+  assert.equal(G.beat(mid,half).counter,'双镰斩');assert.equal(mid.run.cooldown,4);
 });
 
 test('灵宠均可在指定秘境获得，首杀给灵卵，再战积累兽印',()=>{
@@ -258,7 +260,7 @@ test('通天塔未解锁不能进入，撤退和战败均不发奖励，挑战�
 test('逐层实战登顶 81 层，首通奖励只发一次，不污染秘境掉落、通关和连战',()=>{
   const s=hero(G.MAX),x=s.paths;
   G.join(s,2);s.stones=1e7;s.clears[0]=1;s.forge.fill(12);
-  s.equip=[9,6,8,7].map(z=>G.legend(s,z,half));x.autoGuard=true;
+  s.equip=[9,6,8,7].map(z=>G.legend(s,z,half));
   for(const id of [6,8])for(let j=0;j<5;j++)G.learn(s,id);
   let total=s.stones;
   for(let f=1;f<=81;f++){

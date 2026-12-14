@@ -450,6 +450,8 @@ test('神装具有成长基础属性与四项独立神通',()=>{
   for(let i=0;i<4;i++)G.keep(s,godItem(s,i));
   assert.equal(G.equipAll(s),4);assert.equal(G.divineCount(s),4);
   const base=G.boost(s,s.equip[0]);s.lv=10;assert(G.boost(s,s.equip[0])>base);
+  // Use the same set beyond the three early zones to isolate the relic passives.
+  for(const g of s.equip)g.zone=3;
   const ordinary=reload(s);
   for(const g of ordinary.equip){g.value=G.boost(s,g);g.q=4}
   assert.equal(G.bonuses(s).speed-G.bonuses(ordinary).speed,45);
@@ -489,16 +491,16 @@ test('聚灵丹按当前修速计 60 秒，读档与跨界不解除调息，不�
   G.advance(r,90000);assert.equal(G.consume(r,0),'');assert.equal(r.pills[0],0);
 });
 
-test('精英第 3 回合重击，打断后仅跳过一个回合，击败回复 15%，无首通奖励',()=>{
+test('御剑追击不会阻止精英第 3 回合重击，击败回复 15%，无首通奖励',()=>{
   let s=G.fresh(0,half);
   G.start(s,0);
   const b=s.run;b.w=2;b.turn=2;b.enemy=G.foe(b).hp;
   assert.equal(G.special(b)[0],'冲撞');
   const c=reload(s),ev=G.beat(c,half);
   assert.equal(ev.counter,'冲撞');assert.equal(ev.incoming,Math.round(G.foe(b).atk*1.5-G.stats(s).def));
-  assert.equal(G.assist(s,half).skill,'御剑打断');
+  assert.equal(G.assist(s,half).skill,'御剑追击');
   s=reload(s);assert(G.assist(s,half)===null);
-  const counter=G.beat(s,half);assert.equal(counter.incoming,0);assert(!counter.counter);
+  const counter=G.beat(s,half);assert.equal(counter.incoming,ev.incoming);assert.equal(counter.counter,'冲撞');
   assert(G.beat(s,half).incoming>0);
   s.run.hp=20;s.run.enemy=1;
   G.beat(s,half);
@@ -507,15 +509,15 @@ test('精英第 3 回合重击，打断后仅跳过一个回合，击败回复 1
   G.beat(s,half);assert.equal(s.run.w,3);assert.equal(s.run.turn,0);
 });
 
-test('各关首领每四回合发动预告的招式，御剑可以打断，四位新首领的数值效果生效',()=>{
+test('十境首领第二回合发动主招，御剑不改变其伤害和效果',()=>{
   for(const z of G.zones){
     const s=G.fresh(0,half);s.clears.fill(1);s.lv=G.MAX;s.xp=0;G.start(s,z.i);
-    const b=s.run;b.w=z.mobs.length-1;b.turn=3;
+    const b=s.run;b.w=z.mobs.length-1;b.turn=1;
     const m=G.foe(b),p=G.stats(s);
     b.enemy=z.i<6?1e6:Math.floor(m.hp*.6);
     const other=reload(s);
     assert.equal(G.special(b)[0],G.powers[z.i][0]);
-    G.assist(other,half);assert.equal(G.beat(other,half).incoming,0);
+    G.assist(other,half);assert.equal(G.beat(other,half).counter,G.powers[z.i][0]);
     const before=b.enemy,hit=G.beat(s,half);assert(hit.boss);
     assert.equal(hit.counter,G.powers[z.i][0]);assert(!G.special(b));
     if(z.i===6)assert.equal(b.enemy,before-hit.damage+Math.round(m.hp*.12));
@@ -559,7 +561,7 @@ test('旧灵根版保留修为进度、六区战绩、在途首领和试炼，�
   assert.equal(r.stones-start,6000+8000+9000+20000);assert.equal(r.quest,G.missions.length);
 });
 
-test('末关战斗与战果可存取，拒绝越界关卡及不可能的打断状态',()=>{
+test('末关战斗与战果可存取，拒绝越界关卡及已废弃的临时状态',()=>{
   const s=G.fresh(0,half);s.lv=79;s.clears.fill(1);G.start(s,9);s.run.w=11;s.run.enemy=G.foe(s.run).hp;
   assert.deepEqual(reload(s),s);
   for(const change of [{w:12},{w:-1},{z:10},{z:2,w:7},{interrupted:true}]){

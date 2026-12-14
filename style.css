@@ -717,7 +717,6 @@ dialog[data-page="zone"]{width:min(508px,94vw);max-height:92dvh}
 .arena.danger .enemy .rim{border:2px solid #ffe0b0;box-shadow:0 0 0 4px #c34325b8,0 0 23px 7px #ff632aab;animation:prepare .55s alternate infinite}
 @keyframes prepare{to{box-shadow:0 0 0 9px #ed8e2f55,0 0 25px 12px #ff642f7a}}
 .fightMsg.charging{color:var(--red);font-weight:600}
-.combatBtns .btn.interrupt:enabled{background:#943d28;border-color:#8a321f}
 .combatFx{position:absolute;inset:0;width:100%;height:100%;display:block;pointer-events:none;z-index:2}
 .outcome .summary,.relicRow{position:relative}
 .relicRow .link{padding:3px 5px;min-height:32px;display:flex;flex-direction:column;gap:0;font-size:.84rem}

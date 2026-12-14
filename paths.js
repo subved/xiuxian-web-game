@@ -65,7 +65,7 @@ function create(){
     return {herbs:12,iron:6,sand:4,wisdom:10,fruit:2,cores:list(10),gems:list(3),build:list(6),
       crop:0,autoPill:-1,rest:0,minutes:0,medicine:list(9),effects:list(3),seals:list(9),eggs:list(9),
       pets:Array(9).fill(null),hatch:null,companion:-1,artifact:-1,essence:0,artLv:0,awake:false,souls:0,
-      style:-1,mastery:list(5),merit:list(3),rank:list(3),floor:0,omen:-1,autoGuard:false};
+      style:-1,mastery:list(5),merit:list(3),rank:list(3),floor:0,omen:-1,depths:list(10),runes:0};
   }
   const petOK=p=>p&&int(p.power,100,50)&&int(p.growth,150,80)&&int(p.trait,traits.length-1)&&
     typeof p.rare==='boolean'&&int(p.lv,30,1)&&int(p.xp)&&typeof p.evo==='boolean'&&(!p.evo||p.lv>=5);
@@ -78,10 +78,11 @@ function create(){
       int(x.companion,8,-1)&&(x.companion<0||x.pets[x.companion])&&int(x.artifact,4,-1)&&int(x.artLv,10)&&
       ((x.artifact<0)===(x.artLv===0))&&typeof x.awake==='boolean'&&(!x.awake||x.artLv>=5)&&
       int(x.style,4,-1)&&vec(x.mastery,5,10)&&vec(x.merit,3)&&vec(x.rank,3,5)&&int(x.floor,maxFloor)&&
-      int(x.omen,omens.length-1,-1)&&typeof x.autoGuard==='boolean';
+      int(x.omen,omens.length-1,-1)&&vec(x.depths,10,3)&&int(x.runes);
   }
   function validGear(g){
     return (g.gem===undefined||int(g.gem,2))&&
+      (g.mark===undefined||int(g.mark,3,1))&&
       (g.seal===undefined||(int(g.seal,3)&&g.zone===g.seal+6&&g.q===5&&g.slot===legends[g.seal][1]))&&
       (g.pins===undefined||(Array.isArray(g.pins)&&g.pins.length<g.mods.length&&
       new Set(g.pins).size===g.pins.length&&g.pins.every(i=>int(i,g.mods.length-1))));
@@ -229,7 +230,6 @@ function create(){
       case 'autoBrew':
         if(!x.build[3]||i>3)return '请先建造丹炉';
         x.autoPill=i-1;return i?'自动炼制'+G.pills[i-1].name:'已停炉';
-      case 'guard':x.autoGuard=!x.autoGuard;return x.autoGuard?'已开启自动打断':'改为手动御剑';
       case 'capture':
         if(!(x.seals[i]>=3))return '需 3 枚对应兽印';
         x.seals[i]-=3;x.eggs[i]++;return '捕获灵卵 ×1';
@@ -346,6 +346,15 @@ function create(){
   function gearAction(s,g,key,i=0,rng=Math.random){
     if(!g||![...s.equip,...s.bag,...s.vault].includes(g))return '装备不在行囊中';
     const x=s.paths;
+    if(key==='inscribe'){
+      const level=(g.mark||0)+1;
+      if(level>3)return '此装备已铭刻天纹';
+      const tier=G.tiers[level];
+      if(x.depths[g.zone]<level)return '请先通关'+G.zones[g.zone].name+'的'+tier.name+'难度';
+      if(x.runes<tier.cost)return '灵纹石不足';
+      x.runes-=tier.cost;g.mark=level;g.locked=true;
+      return '已铭刻'+tier.mark+'，装备已锁定';
+    }
     if(key==='pin'&&int(i,g.mods.length-1)){
       const pins=g.pins||[];
       if(pins.includes(i)){g.pins=pins.filter(k=>k!==i);return '词条已解封'}

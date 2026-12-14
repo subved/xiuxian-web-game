@@ -157,3 +157,76 @@
  .fight .jGuard{margin:0}
  .jTile{flex-direction:row}
 }
+
+/* 秘境难度与敌方状态 */
+.tierSeal{position:absolute;top:9px;right:9px;padding:2px 7px;font-size:.79rem;color:#fff5d9;background:#724428e6;border:1px solid #eed69b99;border-radius:5px}
+.tierTabs{display:grid;grid-template-columns:repeat(4,1fr);gap:3px;border:1px solid var(--edge);border-radius:8px;padding:3px;background:#e5e9df}
+.tierTabs button{gap:3px;color:#3c5b51;border-radius:5px;min-width:0;min-height:38px;font:600 1rem/1.45 var(--serif);letter-spacing:.08em}
+.tierTabs .ico,.routeAction .ico{width:14px;height:14px}
+.tierTabs [aria-pressed=true]{background:linear-gradient(120deg,#34685e,#214748);color:#fff7de;box-shadow:0 2px 5px #25392435}
+.tierTabs .tier1[aria-pressed=true]{background:linear-gradient(120deg,#416982,#334e65)}
+.tierTabs .tier2[aria-pressed=true]{background:linear-gradient(120deg,#79618d,#493556)}
+.tierTabs .tier3[aria-pressed=true]{background:linear-gradient(120deg,#a35635,#792c29)}
+.tierRates,.tierReturn{display:flex;justify-content:center;align-items:center}
+.tierRates{justify-content:space-evenly;gap:5px;font-size:.91rem;padding:11px 0;color:var(--muted);border-bottom:1px solid var(--line2)}
+.tierRates b{font:600 1.02rem Georgia,serif;color:#824d21}
+.routeHeading{margin:11px 0 9px;font-size:.92rem}
+.routeRewards{padding-top:9px;line-height:1.65;font-size:.9rem;color:#53625a}
+.routeRewards strong{color:var(--pine);font-weight:600}
+.routeRewards p{margin:3px 0}
+.routeAction{position:sticky;bottom:-1px;z-index:2;min-height:60px;padding:10px 0;margin:9px 0 -16px;box-shadow:0 -1px 0 #627a6e30;background:#f0f1e9f7;backdrop-filter:blur(5px)}
+.routeAction span{display:inline-flex;gap:6px;align-items:center;font-size:.94rem}
+.tierTable{width:100%;border-collapse:collapse;text-align:center;font-size:.91rem;margin:8px 0}
+.tierTable th,.tierTable td{padding:8px 4px;border-bottom:1px solid var(--line2)}
+.tierTable thead{color:#f7f6de;background:#305451}
+.tierTable tbody th{color:var(--pine)}
+.tierReturn{margin:8px auto 0}
+.tierReturn+.actions{margin-top:5px}
+.foeEffect{min-height:1.65em;display:flex;align-items:center;justify-content:center;margin-top:7px;color:var(--muted);font:500 .9rem/1.5 var(--serif);text-align:center}
+.foeEffect.triggered{background:linear-gradient(90deg,transparent,#f2dfcc,transparent);color:#863b22;font-weight:600}
+.enemy .enemyPet{left:5%;right:auto}
+.jGuard small:first-child{text-align:left}
+.fight .foeEffect+.fightMsg{margin-top:4px}
+@media(max-width:700px){
+ .tierSeal{top:6px;right:6px;padding:1px 5px;font-size:.74rem}
+ .tierTabs button{min-height:36px;font-size:.94rem;letter-spacing:.04em}
+ .tierRates,.routeRewards,.foeEffect{font-size:.87rem}
+ .tierRates b{font-size:.95rem}
+ .tierRates{padding:8px 0}
+ .foeEffect{margin-top:4px}
+ .jGuard small{font-size:.8rem;line-height:1.45}
+}
+@media(max-width:360px){
+ .tierTabs .ico{width:11px;height:11px}
+ .tierTabs button{font-size:.86rem}
+ .tierRates{font-size:.8rem}
+ .routeAction .btn{padding:6px 11px}
+ .jGuard small{font-size:.78rem}
+}
+@media(max-height:555px) and (orientation:landscape){.fight .foeEffect{display:none}}
+
+/* Keep combat controls within reach on short portrait displays. */
+@media(max-height:780px) and (orientation:portrait){
+ .content.fight{display:flex;flex-direction:column;padding:8px 12px 12px}
+ .fight .bar{margin:0 0 6px}
+ .fight .arena{padding:9px 0}
+ .fight .track{margin-bottom:7px}
+ .fight .unit{gap:4px}
+ .fight .unit .rim{width:clamp(60px,11dvh,84px)}
+ .fight .haul{padding:6px 0;margin:0}
+ .fight .combatBtns{order:1;position:sticky;bottom:0;z-index:3;padding:6px 0;margin:0;background:#eef0e8}
+ .fight .jGuard{order:2;margin:0}
+ .fight .battleLog{order:3;margin:6px auto 0;width:100%;height:5.4em}
+ .fight .foeEffect:not(.triggered){display:none}
+ .fight .fightMsg{margin:5px 0}
+ .fight .trialBtns{margin-top:0}
+}
+@media(max-height:680px) and (orientation:portrait){
+ .fight .haul{order:4}
+ .fight .combatBtns{order:0}
+ .fight .unit .rim{width:clamp(52px,10dvh,66px)}
+ .fight .unit strong{font-size:.94rem}
+ .fight .fightMsg{font-size:.84rem;margin:3px 0}
+ .fight .foeEffect{margin:2px auto 0}
+ .fight .battleLog{margin-top:4px}
+}

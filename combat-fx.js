@@ -181,7 +181,7 @@
       if(mend)at(left,early,p=>heal?relic(p,2):burst(p,jade,12,true));
       if(absorb)at(left,mend?(t-.38)/.62:t,p=>relic(p,3));
       if(ev.counter)at(left,retreat*1.45,p=>{
-        if(/毒|瘴|蛛丝|烬羽/.test(ev.counter))burst(p,jade,23,true);
+        if(/毒|瘴|蛛丝|烬羽|锁脉|灼脉/.test(ev.counter))burst(p,jade,23,true);
         else if(/寒|霜|冰/.test(ev.counter)){seal(-p,aqua,47);burst(p,aqua,18)}
         else if(/噬|蚀魂|玄甲|鲸吞|迷心|汲取|百鬼|夺魄|饮血|缚魂/.test(ev.counter)){
           seal(-p,purple,62-29*p);burst(1-p,purple,24);
@@ -193,7 +193,7 @@
       const num=v=>v>=10000?+(v/10000).toFixed(1)+'万':v;
       const skill=sword?'诛邪':ev.skill==='普攻'?ev.combo?.split('·')[0]:ev.skill;
       if(skill)caption(right,t,skill,sword?'#ffe0a8':'#c2fff1',-.23);
-      caption(right,t,(ev.critical?'暴击 ':'')+'−'+num(ev.damage),ev.critical?'#ffe173':'#ffefd0',.43,ev.critical);
+      caption(right,t,ev.blocked&&!ev.damage?'护盾 '+num(ev.blocked):(ev.critical?'暴击 ':'')+'−'+num(ev.damage),ev.critical?'#ffe173':'#ffefd0',.43,ev.critical);
       if(ev.incoming)caption(left,retreat,(guard?'御虚 ':'')+'−'+num(ev.incoming),'#ffb69b',.48);
       if(mend)caption(left,early,(heal?'归元 ':'')+'+'+num(ev.heal),'#aeffbf',-.23);
       if(ev.counter)caption(left,retreat,ev.counter,'#ffbc88',-.23);

@@ -153,7 +153,17 @@ window.YunJourney=function({G,read,panel,btn,chip,icon,beast,openView,popup,clos
       <span class="${cnt>=4?'jade':''}">四件 · ${G.affixes[k2].label} +${v2}%</span>
       ${g.gem!=null?'<b>镶嵌 · '+X.gems[g.gem][0]+'</b>':''}
       ${g.seal!=null?'<b>上古神通 · '+G.affixes[X.legends[g.seal][2]].label+' +'+X.legends[g.seal][3]+'%</b>':''}
-      ${action('tune','洗练与镶嵌 ›',g.id)}</div>`;
+      ${g.mark?'<b>'+G.tiers[g.mark].mark+' · 主属性 +'+G.tiers[g.mark].bonus+'%</b>':''}
+      ${action('tune','洗练、铭刻与镶嵌',g.id)}</div>`;
+  }
+  function inscription(g){
+    const a=x(),lvl=g.mark||0,next=G.tiers[lvl+1],can=a.depths[g.zone]>lvl;
+    return `<div class="jBox">
+      <h4>灵纹 · ${lvl?G.tiers[lvl].mark+'　主属性 +'+G.tiers[lvl].bonus+'%':'未铭刻'}</h4>
+      ${next?`<small>持有灵纹石 ${n(a.runes)} 枚。铭刻${next.mark}后主属性加成提升至 ${next.bonus}%，保留原词条和宝石。</small>
+      <div class="actions">${can?action('inscribe','铭刻'+next.mark+' · '+next.cost+' 灵纹石',0,true,a.runes<next.cost):
+        btn('mode','通关'+G.zones[g.zone].name+' · '+next.name+'后解锁','link',g.zone*4+lvl+1)}</div>`:'<small>天纹已成，灵纹达到最高阶。</small>'}
+      </div>`;
   }
   function loadTarget(){
     const s=read();return [...s.equip,...s.bag,...s.vault].find(v=>v?.id===targetId);
@@ -163,13 +173,14 @@ window.YunJourney=function({G,read,panel,btn,chip,icon,beast,openView,popup,clos
     const list=s.equip.map((it,i)=>it?action('tune',G.slots[i],it.id,g===it):'').join('');
     const base=jhead(5,chip(s.stones))+strip(['洗髓砂',a.sand],['玄铁',a.iron])+
       `<div class="jChoices">${list}${btn('bag','行囊选装备 ›','link')}</div>`;
-    if(!g)return base+`<div class="jBox"><h4>选择一件装备</h4><p>点击已穿戴部位，或在行囊中点开装备详情，再选「洗练与镶嵌」。</p>${btn('bag','打开行囊','btn primary')}</div>`;
+    if(!g)return base+`<div class="jBox"><h4>选择一件装备</h4><p>点击已穿戴部位，或在行囊中点开装备详情，再选「洗练、铭刻与镶嵌」。</p>${btn('bag','打开行囊','btn primary')}</div>`;
     const pin=g.pins||[],cost=(g.q+1)*10;
     return base+`<div class="jBox"><h4 class="q${g.q}">${G.qualities[g.q]} · ${G.itemName(g)}　${G.props[g.slot]} +${n(G.boost(s,g))}</h4>
       ${g.mods.map(([k,v],i)=>`<div class="jMod"><b>${G.affixes[k].name}</b><span>${G.affixes[k].label} +${v}%</span>${action('pin',pin.includes(i)?'已锁定':'锁词条',i,pin.includes(i),g.mods.length===1)}</div>`).join('')}
       <small>洗练会替换未锁词条。每锁一条增加两倍基础消耗，至少留一条。重铸会重置全部词条并提升一档品质。</small>
       <div class="actions">${action('askWash','洗练 · '+X.washCost(g)+' 砂',0,true)}
       ${g.q<4?action('askForge','重铸 · '+cost+' 铁 '+cost*20+' 灵石'):''}</div></div>
+      ${inscription(g)}
       <div class="jBox"><h4>宝石 · ${g.gem==null?'空槽':X.gems[g.gem][0]}</h4>
       <small>替换或卸下时原石返还。镶嵌、洗练或重铸后装备自动锁定。</small>
       ${X.gems.map(([name,k,v],i)=>`<div class="jMod"><b>${name} ×${a.gems[i]}</b><span>${G.affixes[k].label} +${v}%</span>
@@ -238,14 +249,18 @@ window.YunJourney=function({G,read,panel,btn,chip,icon,beast,openView,popup,clos
     return go(id,`<span>${tile(views[id][1])}${label}</span><span>›</span>`,'jQuick');
   }
   function showMonster(code){
-    const z=Math.floor(code/20),w=code%20,b={z,w},m=G.foe(b),[name,desc]=G.moveFor(b),unit=G.nodeType(z,w);
-    const timing=G.isBoss(b)?'每四回合':G.elite(z,w)?'每三回合':'首回合及之后每三回合';
+    const tier=Math.floor(code/200),z=Math.floor(code%200/20),w=code%20,b={z,w,tier};
+    const m=G.foe(b),[name,desc]=G.moveFor(b),unit=G.nodeType(z,w);
+    const timing=G.isBoss(b)?'从第 2 回合起，每四回合':G.elite(z,w)?'每三回合':'首回合及之后每三回合';
     popup('妖兽图鉴',`<div class="summary"><span class="rim">${beast(m.id)}</span>
-      <h4>${G.beasts[m.id]} · ${unit}</h4><p>${G.zones[z].name} · 第 ${w+1} 关</p></div>
+      <h4>${G.beasts[m.id]} · ${unit}</h4><p>${G.zones[z].name} · ${G.tiers[tier].name} · 第 ${w+1} 关</p></div>
       ${strip(['气血',m.hp],['攻击',m.atk],['防御',m.def])}
-      <div class="desc"><strong>${name}</strong>${timing}施放，${desc}。蓄力时可用御剑打断。</div>
+      <div class="desc"><strong>${name}</strong>${timing}施放，${desc}。</div>
+      ${G.isBoss(b)?`<div class="desc"><strong>${G.tactics[z][0]}</strong>每四回合施放，${G.tactics[z][1]}。</div>
+      <div class="desc"><strong>狂暴</strong>气血降至一半时，攻击提高 ${G.rageBonus(z)}%，持续至战斗结束。首领施放技能时免疫定身。</div>`:''}
+      ${tier&&G.elite(z,w)?'<div class="desc"><strong>随机特性</strong>入场时随机获得 '+G.mutations.map(m=>m[0]).join('、')+' 中的一种。上方属性为基础值。</div>':''}
       ${X.pets.some(p=>p.mob===m.id&&p.z===z)?'<p class="jade">可结契 · 首次击败必得灵卵。</p>':''}
-      <div class="actions">${btn('zone','返回路线','btn primary',z)}</div>`);
+      <div class="actions">${btn('mode','返回路线','btn primary',z*4+tier)}</div>`);
   }
   function handle(key,i){
     const s=read(),a=x();
@@ -272,7 +287,7 @@ window.YunJourney=function({G,read,panel,btn,chip,icon,beast,openView,popup,clos
         <div class="actions">${btn('close','取消')}${action(wash?'wash':'reforge','确认',0,true)}</div>`);
     }
     let msg;
-    if(['socket','unsocket','pin','wash','reforge'].includes(key))msg=X.gearAction(s,loadTarget(),key,i);
+    if(['socket','unsocket','pin','wash','reforge','inscribe'].includes(key))msg=X.gearAction(s,loadTarget(),key,i);
     else if(key==='confirmFood')msg=X.devour(s,foodIds);
     else msg=X.act(s,key,i);
     G.clampLife(s);close();
