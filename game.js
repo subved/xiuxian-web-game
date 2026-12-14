@@ -44,12 +44,27 @@ const master=i=>`<i aria-hidden="true" class="master m${i}"></i>`;
 const btn=(a,txt,cls='btn',id='',disabled=false)=>`<button data-a="${a}" data-id="${id}" class="${cls}" ${disabled?'disabled':''}>${txt}</button>`;
 const chip=(amount)=>`<span class="price">${icon(1)}${n(amount)}</span>`;
 const toggle=(a,name,on)=>`<button class="toggle" data-a="${a}" role="switch" aria-checked="${on}"><span class="switch"></span>${name}</button>`;
-const KEY='yunxiu.save.v3',BACK=KEY+'.backup';
+// The trial can read the live character once. Its writes, backups and
+// cross-tab ownership checks always use a separate key, even if WebGL fails.
+const testing=document.documentElement?.dataset.edition==='pixi';
+const LIVE='yunxiu.save.v3',KEY=testing?'yunxiu.pixi.save.v3':LIVE,BACK=KEY+'.backup';
+let origin='独立试玩存档';
 let s, lost=false, storageOK=true,paused=false,storedAt=0,view='home',tabId=-1,modal='',toastTimer,tx=0;
 let recycledIds=[],selectedSlot=-1,roleChoice='male',realmTarget=0,chapter=0;
 const el=$('popup');
 try {
   let raw=localStorage.getItem(KEY);
+  if(testing&&!raw){
+    origin='全新试玩角色';
+    for(const k of [LIVE,LIVE+'.backup']){
+      const candidate=localStorage.getItem(k);
+      if(!candidate)continue;
+      try{
+        const copy=G.restore(candidate);
+        if(copy.sex){s=copy;origin='已复制正式版角色';break}
+      }catch{/* Never alter or recover the official slot from the trial. */}
+    }
+  }
   if(raw) {try{s=G.restore(raw)}catch{lost=true;const old=localStorage.getItem(BACK);if(old)s=G.restore(old)}}
 }catch{storageOK=false}
 if(!s)s=G.fresh();
@@ -295,7 +310,8 @@ function showRoles(){
     <label class="nameField">道号<input id="heroName" value="${safe(s.name)}" maxlength="8" autocomplete="off"></label>
     ${!s.sex?`<div id="birthRoll" aria-live="polite">${fatePanel(true)}</div>`:''}
     <p class="hint">${!s.sex?'可免费重测灵根与资质，踏入仙途后固定。':'切换形象会保留灵根、功法资质和全部修行进度。'}</p>
-    <div class="actions">${s.sex?'':'<button class="link" id="introSound" data-a="fx-listen">聆听入山曲</button>'}${btn('confirmRole',s.sex?'确认更换':'踏入仙途','btn primary roleCTA')}</div>`,'roles');
+    ${testing&&!s.sex?'<p class="trialCopy">独立试玩存档 · 不影响正式版角色</p>':''}
+    <div class="actions">${s.sex?'':testing?btn('trial-new','3 倍试战','btn'):'<button class="link" id="introSound" data-a="fx-listen">聆听入山曲</button>'}${btn('confirmRole',s.sex?'确认更换':'踏入仙途','btn primary roleCTA')}</div>`,'roles');
   if(!s.sex)el.querySelector('.cross').hidden=true;
 }
 function choosePortrait(sex){
@@ -617,6 +633,7 @@ function battle(reset){
     sheet.querySelector('[data-a="repeat"]').setAttribute('aria-checked',s.repeat);
   }
   const arena=$('liveArena');
+  if(testing&&arena.dataset.mob!==String(m.id))arena.dataset.mob=m.id;
   arena.classList.toggle('danger',!!warning);arena.classList.toggle('boss',boss);
   if(!boss||b.turn>0){
     arena.classList.remove('enterBoss');
@@ -890,8 +907,19 @@ function confirmRecycle(id){
   recycledIds=list.map(g=>g.id);
   popup('确认分解',`<p>${id?'分解'+G.itemName(list[0]):'保留神装、已锁定、已穿戴及各部位最高评分装备，分解其余 '+list.length+' 件装备'}，返还 ${chip(list.reduce((p,g)=>p+G.sellPrice(g),0))}。</p><p class="hint">分解后无法找回。</p><div class="actions">${btn('close','取消')}${btn('confirmRecycle','确认分解','btn primary')}</div>`);
 }
+function trialReport(){
+  if(!testing||!window.YunTrial)return;
+  const {note,error,rows,roleSource}=window.YunTrial.report();
+  popup('试玩报告',`<p class="trialCopy">${safe(roleSource)} · 进度与正式版分开保存</p>
+    ${error?'<p class="glNote">'+safe(error)+'</p>':''}
+    ${rows.map(text=>'<div class="trialResult">'+safe(text)+'</div>').join('')}
+    <p class="jNote">${safe(note)} 数据只保留在本页。</p>
+    <div class="actions">${btn('trial-copy','复制结果')}${btn('trial-clear','清空统计')}</div>
+    <div class="actions">${btn('fx-graphic','画质设置')}${btn('trial-start',s.run?'返回战斗':'青竹林 3 倍试战','btn primary')}</div>`,'trial');
+}
 function settings(){
-  popup('洞府设置',`<div class="avHead"><small>轻云入梦　·　V13.5</small><strong>声画与观想</strong></div>
+  popup('洞府设置',`<div class="avHead"><small>${testing?'PixiJS 试玩 · V13.6':'轻云入梦　·　V13.5'}</small><strong>声画与观想</strong></div>
+    ${testing?'<div class="rule"><span>独立试玩存档</span>'+btn('trial-report','查看试玩报告','link')+'</div>':''}
     <div class="avMenu">${btn('fx-sound',ico(s.quiet?'mute':'audio')+'音乐与音效','avCell') }${btn('fx-graphic',ico('cog')+'画质与省电','avCell')}
     ${btn('fx-show',ico('sword')+'演武观景','avCell') }${btn('fx-gallery',ico('lotus')+'破境回顾','avCell')}</div>
     <div class="rule"><span>修为与周天圆满时</span>${toggle('auto','自动升重',s.auto)}</div>
@@ -915,7 +943,7 @@ let pending=null;
 function exportSave(){
   save();const link=document.createElement('a');
   const url=URL.createObjectURL(new Blob([JSON.stringify(s)],{type:'application/json'}));
-  link.href=url;link.download='云岫问仙-'+new Date().toISOString().slice(0,10)+'.json';document.body.append(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),8000);
+  link.href=url;link.download=(testing?'云岫问仙-试玩-':'云岫问仙-')+new Date().toISOString().slice(0,10)+'.json';document.body.append(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),8000);
 }
 function importSave(){
   popup('导入存档',`<p class="hint">请选择灵根版本导出的 JSON 存档。早期测试档不兼容。确认前不会覆盖当前进度。</p><input id="file" type="file" accept=".json,application/json"><div id="compare"></div>`,'import');
@@ -947,6 +975,29 @@ function act(a,id,target){
     case 'reroll':if(!G.reroll(s))html('birthRoll',fatePanel(true));break;
     case 'roles':showRoles();break;
     case 'pickRole':choosePortrait(target.dataset.id);break;
+    case 'trial-report':trialReport();break;
+    case 'trial-clear':if(testing){window.YunTrial?.reset();trialReport()}break;
+    case 'trial-copy':{
+      if(!testing||!window.YunTrial)break;
+      const text=window.YunTrial.report().text;
+      const fallback=()=>popup('长按复制',`<textarea readonly rows="8" style="width:100%;user-select:text">${safe(text)}</textarea>${btn('trial-report','返回报告','btn primary')}`,'trial');
+      if(navigator.clipboard?.writeText)navigator.clipboard.writeText(text).then(()=>notify('已复制测试结果'),fallback);
+      else fallback();
+      break;
+    }
+    case 'trial-start':case 'trial-new':{
+      if(!testing)break;
+      if(!s.sex){
+        const err=G.chooseRole(s,roleChoice,$('heroName').value);
+        if(err){notify(err);break}
+      }
+      if(!s.run){
+        const err=G.start(s,0);
+        if(err){notify(err);break}
+        G.setSpeed(s,3);G.setRepeat(s,true);
+      }
+      openView('zones');break;
+    }
     case 'confirmRole':{
       const err=G.chooseRole(s,roleChoice,$('heroName').value);
       if(err){notify(err);break}
@@ -1157,7 +1208,8 @@ document.addEventListener('visibilitychange',()=>{
 window.addEventListener('pagehide',()=>{if(!paused&&!replayQueue.length&&!document.hidden){advanceClock();save()}});
 window.addEventListener('pageshow',e=>{if(e.persisted)location.reload()});
 const recovered=lost;
-openView('home');FX?.start();save();
+if(testing)window.YunTrial?.start(origin);
+openView(testing&&s.run?'zones':'home');FX?.start();save();
 const warning=!storageOK?'无法使用浏览器存储，请在设置中导出存档。':recovered?'上次存档损坏，已尝试载入备份。':'';
 if(!s.sex){
   showRoles();

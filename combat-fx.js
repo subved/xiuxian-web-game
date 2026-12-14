@@ -303,7 +303,12 @@
 
     const duration=preview!==undefined?1450:fast?303:defeated&&ev.boss?1000:867;
     const move=(sel,frames,ms,delay=0)=>host.querySelector(sel)?.animate?.(frames,{duration:ms,delay,easing:'ease-out'});
-    if(ev&&left&&right&&!eco){
+    const gpu=ev&&left&&right&&window.YunTrial?.cast(host,{
+      at:performance.now(),duration,school:ev.school??0,critical:!!ev.critical,incoming:!!ev.incoming,
+      defeated,loss,fast,skill:ev.skill!=='普攻',guard:!!ev.guard,drop
+    });
+    if(gpu&&ev.critical&&shake&&!fast)host.animate?.([{translate:'0'},{translate:'-3px 1px'},{translate:'3px -2px'},{translate:'0'}],{duration:158,delay:178});
+    if(ev&&left&&right&&!eco&&!gpu){
       const actor=host.querySelector('.adept');
       if(actor){actor.dataset.cast=performance.now();actor.dataset.duration=duration}
       move('.unit:not(.enemy) .rim',[{translate:'0'},{translate:'-3px 2px',offset:.12},{translate:fast?'9px -1px':'18px -3px',offset:.42},{translate:'0'}],duration*.72);
@@ -321,7 +326,7 @@
       }
       const sword=ev.boss&&equipped[0],guard=ev.incoming&&equipped[1],heal=ev.heal&&equipped[2];
       const retreat=(t-.26)/.74;
-      if(ev.skill!=='普攻'||!small){
+      if(!gpu&&(ev.skill!=='普攻'||!small)){
         const flight=clamp(t*3.4),dx=right.x-left.x;
         if(flight<1)group(left.x,left.y,1,0,()=>{
           c.beginPath();c.moveTo(0,0);c.quadraticCurveTo(dx*flight*.45,-20,dx*flight,-12*Math.sin(flight*pi));light(color,1.6);

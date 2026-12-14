@@ -2,7 +2,8 @@
  * invalidate a character save. Previews never start or step an encounter. */
 (function(root){
 'use strict';
-const prefs='yunxiu.senses.v12';
+const trial=typeof document!=='undefined'&&document.documentElement?.dataset.edition==='pixi';
+const standardPrefs='yunxiu.senses.v12',prefs=trial?'yunxiu.pixi.senses.v1':standardPrefs;
 const defaults={music:47,ambient:30,battle:56,ui:58,weather:'auto',quality:1,fps:30,shake:true,eco:false,preset:-1,autoEco:true,sleep:true,skip:true};
 const choices={weather:['auto','clear','mist','rain','snow'],quality:[0,1,2],preset:[-1,0,1,2,3],fps:[30,60]};
 function settings(raw){
@@ -22,7 +23,10 @@ function settings(raw){
 function create({get,btn,icon,beast,pet,popup,notify,toggle,close,G}){
   const $=id=>document.getElementById(id),audio=root.YunSound.create();
   const motion=matchMedia('(prefers-reduced-motion: reduce)');
-  let o=settings();try{o=settings(JSON.parse(localStorage.getItem(prefs)))}catch{}
+  let o=settings();try{
+    const raw=localStorage.getItem(prefs)??(trial?localStorage.getItem(standardPrefs):null);
+    o=settings(JSON.parse(raw));
+  }catch{}
   const device=root.YunRuntime.createQuality(navigator,()=>performance.now());
   let lastProfile,combined;
   function effective(){
@@ -141,7 +145,7 @@ function create({get,btn,icon,beast,pet,popup,notify,toggle,close,G}){
     const switcher=(k,text)=>`<div class="rule"><span>${text}</span>${toggle('fx-'+k,o[k]?'开':'关',o[k])}</div>`;
     const modes=['自动','省电','流畅','高清','极致'];
     const status=effective();
-    const link=document.documentElement.dataset.lab==='on'?
+    const link=trial?btn('trial-report','查看试玩报告','labLink'):document.documentElement.dataset.lab==='on'?
       '<a class="labLink" href="./lab/index.html">测试本机战斗帧率 ›</a>':'';
     panel('画质与省电',`<div class="qualityLine"><strong id="qualityStatus">${summary(status)}</strong><small id="deviceAdvice">设备建议 · ${status.recommended}</small></div>
       <div class="avSelect profiles">${modes.map((name,i)=>`<button data-a="fx-preset" data-id="${i}" aria-pressed="${o.preset===i-1}" class="${o.preset===i-1?'selected':''}">${name}</button>`).join('')}</div>
@@ -168,7 +172,7 @@ function create({get,btn,icon,beast,pet,popup,notify,toggle,close,G}){
     const choices=(items,k,j)=>items.map(x=>btn('fx-'+k,x.name,x.id===j?'selected':'',x.id)).join('');
     const map=G.zones.map((z,i)=>({id:i,name:z.name}));
     const groups=G.schools.map((v,i)=>({id:i,name:v.name}));
-    panel('演武观景',`<div class="arena previewArena" style="--color:${z.color}">${arena(z.i)}
+    panel('演武观景',`<div class="arena previewArena" data-mob="${z.boss}" style="--color:${z.color}">${arena(z.i)}
       <div class="unit"><div class="rim">${face}</div><strong>${sp.name}</strong></div>
       <div class="unit enemy"><div class="rim">${beast(z.boss)}</div><strong>${G.beasts[z.boss]}</strong></div></div>
       <div class="avLabel"><strong>${G.schools[sp.school].name} · ${sp.name}</strong>${btn('fx-replay','再演一次','btn primary smallbtn')}</div>

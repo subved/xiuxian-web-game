@@ -1,3 +1,4 @@
+import { publishTrial } from './trial.mjs';
 import { build, transformWithEsbuild } from 'vite';
 import { cp, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { existsSync } from 'node:fs';
@@ -29,3 +30,4 @@ if(lab){
   await cp('lab/NOTICE.txt','dist/lab/NOTICE.txt');
 }
 await writeFile('dist/index.html',lab?page.replace('data-lab="off"','data-lab="on"'):page);
+await publishTrial(page);

@@ -46,10 +46,12 @@
     }
   }
   function startReplay(request, progress, complete, fallback) {
+    var _a;
     if (location.protocol === "file:" || typeof Worker === "undefined") return null;
     let worker;
+    const base = ((_a = document.documentElement) == null ? void 0 : _a.dataset.edition) === "pixi" ? "../" : "";
     try {
-      worker = new Worker("settlement.worker.js?v=v13.5");
+      worker = new Worker(base + "settlement.worker.js?v=v13.5");
     } catch {
       return null;
     }
@@ -77,14 +79,14 @@
     };
     worker.onmessageerror = fail;
     worker.onmessage = ({ data }) => {
-      var _a, _b;
+      var _a2, _b;
       if (stopped) return;
       if ((data == null ? void 0 : data.type) === "progress" && data.ratio >= 0 && data.ratio <= 1) {
         watch();
         progress(data.ratio);
         return;
       }
-      if ((data == null ? void 0 : data.type) !== "done" || ((_a = data.state) == null ? void 0 : _a.clock) !== request.now || !data.state.paths || !data.state.road || !Number.isInteger(data.state.lv) || ((_b = data.report) == null ? void 0 : _b.offline) !== request.offline || !Number.isFinite(data.report.kills) || !Number.isFinite(data.report.delta)) {
+      if ((data == null ? void 0 : data.type) !== "done" || ((_a2 = data.state) == null ? void 0 : _a2.clock) !== request.now || !data.state.paths || !data.state.road || !Number.isInteger(data.state.lv) || ((_b = data.report) == null ? void 0 : _b.offline) !== request.offline || !Number.isFinite(data.report.kills) || !Number.isFinite(data.report.delta)) {
         fail();
         return;
       }

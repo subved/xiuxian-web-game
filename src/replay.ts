@@ -4,7 +4,8 @@ export function startReplay(request:Request, progress:(ratio:number)=>void,
                             complete:(result:Result)=>void, fallback:()=>void) {
   if(location.protocol==='file:' || typeof Worker==='undefined') return null;
   let worker:Worker;
-  try {worker=new Worker('settlement.worker.js?v=v13.5')}
+  const base=document.documentElement?.dataset.edition==='pixi'?'../':'';
+  try {worker=new Worker(base+'settlement.worker.js?v=v13.5')}
   catch {return null}
   let stopped=false, timeout:number;
   const stop=()=>{

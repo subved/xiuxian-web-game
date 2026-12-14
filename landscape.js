@@ -285,6 +285,7 @@ function start(read,sample=()=>{}){
     const frozen=paused||document.hidden;
     const stage=modal==='showcase'?document.querySelector('#popup .skyline'):view==='zones'?document.querySelector('#sheet .skyline'):null;
     const canvas=stage||(view==='home'?home:null);
+    if(!stage)root.YunTrial?.leave();
     if(!canvas&&home.dataset.painted){home.getContext('2d').clearRect(0,0,home.width,home.height);delete home.dataset.painted}
     if(!canvas||frozen){sample(now,0,false);previousTarget=null;setTimeout(()=>requestAnimationFrame(loop),220);return}
     const still=(reduced||o.eco)&&!stage;
@@ -301,6 +302,15 @@ function start(read,sample=()=>{}){
     if(w&&h){
       sample(now,fps,!reduced&&!o.eco&&o.preset===-1&&(!modal||modal==='showcase'));
       const dpr=Math.min(root.devicePixelRatio||1,o.dpr);
+      // One frame clock drives either renderer. UI and simulation never depend on it.
+      if(stage&&root.YunTrial?.frame({
+        sky:stage,arena:stage.parentElement,w,h,now,time:clock,settings:o,reduced,
+        female:s.sex==='female',zone:Number(stage.dataset.zone),mob:Number(stage.parentElement.dataset.mob)
+      },s.speed,!!modal)){
+        if(reduced||o.eco)setTimeout(()=>requestAnimationFrame(loop),o.eco?46:300);
+        else requestAnimationFrame(loop);
+        return;
+      }
       const g=target(canvas,w,h,dpr);
       g.clearRect(0,0,w,h);
       data.count=Math.ceil(53*o.particles);
