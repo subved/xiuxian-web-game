@@ -8,8 +8,8 @@ const sum = a => a.reduce((acc,v)=>acc+v,0);
 
 test('手动一次升一重，自动连续升重但不跨大境界，保留溢出修为',()=>{
   const s=G.fresh(0,half);s.auto=false;
-  G.gain(s,1600);assert.equal(s.lv,0);G.breathe(s);
-  assert.equal(s.lv,1);assert.equal(s.xp,1618-G.need(0));
+  s.road.time=G.Road.at[9];G.gain(s,2600);assert.equal(s.lv,0);G.breathe(s);
+  assert.equal(s.lv,1);assert.equal(s.xp,2618-G.need(0));
   s.auto=true;G.ascend(s);assert(s.lv>1&&s.xp<G.need(s.lv));
   G.gain(s,1e9);assert.equal(G.rank(s.lv),'炼气九重');assert(s.xp>G.need(s.lv));
   assert(G.breathe(s));assert.equal(G.ascend(s,true),0);
@@ -28,7 +28,7 @@ test('九大境界各有九重，最后停在渡劫九重',()=>{
     if(i<80)assert(G.need(i)>0);
   }
   assert.equal(names.size,81);
-  const s=G.fresh(0,half);s.lv=79;
+  const s=G.fresh(0,half);s.lv=79;s.road.time=G.Road.at[80];
   G.gain(s,G.need(79)+100);
   assert.equal(s.lv,80);assert.equal(s.xp,0);assert(G.breathe(s));assert(G.breakthrough(s,9));
   const pills=s.pills[0];assert(G.consume(s,0));assert.equal(s.pills[0],pills);
@@ -67,7 +67,7 @@ test('所有关口都拒绝修为不足、越级或缺条件的请求，未破�
 });
 
 test('离线、服丹与连战不能替玩家消耗破境材料，手动确认仅扣一次',()=>{
-  let s=G.fresh(0,half);s.lv=8;s.clears[0]=1;s.pills[0]=2;
+  let s=G.fresh(0,half);s.lv=8;s.clears[0]=1;s.pills[0]=2;s.road.time=G.Road.at[8];s.xp=1e7;
   G.consume(s,0);const xp=s.xp;
   G.advance(s,G.CAP);s=reload(s);
   assert.equal(s.lv,8);assert.equal(s.pills[0],1);
@@ -75,17 +75,17 @@ test('离线、服丹与连战不能替玩家消耗破境材料，手动确认�
   s.auto=false;const rem=s.xp-G.need(s.lv);
   assert.equal(G.breakthrough(s,1),'');assert.equal(s.lv,9);
   assert.equal(s.xp,rem);assert.equal(s.pills[0],0);assert(G.breakthrough(s,1));
-  s.auto=true;G.ascend(s);assert.equal(s.lv,17);
+  s.auto=true;G.ascend(s);assert.equal(s.lv,9);
 });
 
 function prepared(to,school=0){
-  const s=G.fresh(0,half);s.lv=to*9-1;s.xp=G.need(s.lv);s.auto=false;
+  const s=G.fresh(0,half);s.lv=to*9-1;s.xp=G.need(s.lv);s.auto=false;s.road.time=G.Road.at[to*9];
   s.stones=200000;s.pills.fill(12);s.clears.fill(5);s.crafted=3;
   G.join(s,school);
   for(let i=0;i<4;i++){
     G.keep(s,G.item(s,5,true,()=>i/4+.11));
     G.equipAll(s);
-    for(let l=0;l<5;l++)assert.equal(G.forge(s,i),'');
+    for(let l=0;l<Math.min(5,G.Road.limit(s.lv).forge);l++)assert.equal(G.forge(s,i),'');
   }
   for(let id of [school*3,school*3+1])for(let l=0;l<5;l++)assert.equal(G.learn(s,id),'');
   return s;
@@ -122,7 +122,7 @@ test('每个破境条件都单独生效，缺任一种材料不能扣其他材�
 
 test('试炼失败、退出可重试，不扣材料，不给秘境掉落，不触发连战',()=>{
   for(const to of [6,7,8]){
-    const s=G.fresh(0,half);s.repeat=true;s.lv=to*9-1;
+    const s=G.fresh(0,half);s.repeat=true;s.lv=to*9-1;s.road.time=G.Road.at[to*9];
     assert(G.startTrial(s,to));s.xp=G.need(s.lv);assert(G.startTrial(s,to-1));
     assert.equal(G.startTrial(s,to),'');assert(G.startTrial(s,to));G.finish(s,'leave');
     assert.equal(s.result.status,'leave');assert.equal(G.startTrial(s,to),'');
@@ -153,12 +153,13 @@ test('吐纳冷却、任务奖励不可重复领取',()=>{
   G.advance(s,1300);assert.equal(G.breathe(s),'');assert.equal(s.breaths,2);
 });
 
-test('离线结算限时 8 小时，再次读取不重复结算，倒拨时间无收益',()=>{
+test('离线静修最多 24 小时，资源最多 8 小时，再次读取或倒拨时间无收益',()=>{
   const s=G.fresh(0,half);s.auto=false;
-  const e=G.advance(s,12*3600000);
-  assert.equal(e.delta,G.CAP);assert(Math.abs(s.xp-(18+.55*G.CAP/1000))<1e-8);
+  const e=G.advance(s,36*3600000);
+  assert.equal(e.delta,G.CAP);assert.equal(e.practice,86400000);
+  assert(Math.abs(s.xp-(18+.55*86400))<1e-8);
   const prev=JSON.stringify(s);
-  G.advance(s,12*3600000);G.advance(s,5000);assert.equal(JSON.stringify(s),prev);
+  G.advance(s,36*3600000);G.advance(s,5000);assert.equal(JSON.stringify(s),prev);
 });
 
 test('丹药增益按实际时长生效，重复服用延长，过期不多算',()=>{
@@ -314,7 +315,7 @@ test('三宗均能从新档走完九境与十处秘境，不直接改等级、�
       assert(s.clears[z]>=5,G.schools[school].name+' · '+G.zones[z].name);
     }
     for(let to=1;to<=8;to++){
-      for(let i=0;i<64&&(!G.atGate(s)||s.xp<G.need(s.lv));i++)G.advance(s,s.clock+G.CAP,rng);
+      for(let i=0;i<180&&(!G.atGate(s)||!G.ready(s));i++)G.advance(s,s.clock+G.CAP,rng);
       assert.equal(s.lv,to*9-1);
       if(to===1){
         clear(0);for(let k=0;k<3;k++)assert.equal(G.craft(s,k),'');
@@ -330,7 +331,7 @@ test('三宗均能从新档走完九境与十处秘境，不直接改等级、�
       assert.equal(G.breakthrough(s,to),'');
       s=reload(s);assert.equal(G.realm(s.lv),to);
     }
-    for(let i=0;i<64&&s.lv<G.MAX;i++)G.advance(s,s.clock+G.CAP,rng);
+    for(let i=0;i<180&&s.lv<G.MAX;i++)G.advance(s,s.clock+G.CAP,rng);
     assert.equal(G.rank(s.lv),'渡劫九重');assert.equal(s.sex,'female');
     clear(9);
     while(G.claim(s)){}
@@ -475,19 +476,19 @@ test('词条参与装备评分、推荐和批量分解保护',()=>{
   assert.deepEqual(G.recycleList(s),[a]);assert.equal(G.equipAll(s),1);assert.equal(s.equip[0],b);
 });
 
-test('纯静修前往筑基约 181 分钟，后续各重需求仍单调递增',()=>{
+test('黄阶纯静修前往筑基约 39 小时，后续各重需求仍单调递增',()=>{
   const s=G.fresh(0,half);
   for(let i=0;i<G.MAX;i++){
-    const old=Math.round(20*1.165**Math.min(44,i)*1.095**Math.max(i-44,0))*5;
-    assert(G.need(i)>=old*2.5);
+    assert(G.need(i)>0);
     if(i)assert(G.need(i)>G.need(i-1));
   }
-  G.advance(s,180*60e3);assert(G.atGate(s)&&s.xp<G.need(s.lv));
-  G.advance(s,181*60e3);assert(G.atGate(s)&&s.xp>=G.need(s.lv));
+  for(let i=1;i<=39;i++)G.advance(s,i*3600000);
+  assert(G.atGate(s)&&s.xp<G.need(s.lv));
+  G.advance(s,40*3600000);assert(G.atGate(s)&&G.ready(s));
 });
 
 test('聚灵丹按当前修速计 60 秒，读档与跨界不解除调息，不影响破境扣丹',()=>{
-  const s=G.fresh(0,half);s.lv=8;s.auto=false;s.clears[0]=1;s.pills[0]=3;
+  const s=G.fresh(0,half);s.lv=8;s.auto=false;s.clears[0]=1;s.pills[0]=3;s.road.time=G.Road.at[9];
   G.consume(s,2);const xp=s.xp;
   assert.equal(G.consume(s,0),'');assert.equal(s.xp-xp,Math.round(G.rate(s)*60));
   s.xp=G.need(8);assert.equal(G.breakthrough(s,1),'');
@@ -551,7 +552,7 @@ test('旧灵根版保留修为进度、六区战绩、在途首领和试炼，�
   G.start(old,1);old.run.w=2;old.run.enemy=0;old.run.between=1;old.run.wins=1;
   const s=reload(old);
   assert.deepEqual(s.clears,[2,1,0,0,0,0,0,0,0,0]);assert.equal(s.run.w,5);
-  assert.equal(s.xp,170*5);G.beat(s,half);
+  assert.equal(s.xp,170/(Math.round(20*1.165**8)*5)*G.need(8));G.beat(s,half);
   assert.equal(s.run.w,0);assert.equal(s.run.wins,1);assert.equal(s.clears[1],1);
   const trial=prepared(6);G.startTrial(trial,6);
   trial.clears.length=6;trial.run.w=2;

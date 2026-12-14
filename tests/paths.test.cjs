@@ -122,7 +122,7 @@ test('本命法宝只可认主一次，吞噬保留高分、锁定、镶嵌、�
   X.devour(s,[...list,s.equip[1],s.vault[0]].map(g=>g.id));
   assert.deepEqual(s.bag,list.slice(1));assert.ok(s.equip[1]);assert.equal(s.vault.length,1);
   assert.equal(x.essence,X.foodValue(list[0]));
-  x.essence=10000;x.wisdom=120;s.stones=10000;
+  s.lv=36;x.essence=10000;x.wisdom=120;s.stones=10000;
   X.act(s,'awaken');assert.ok(!x.awake);
   for(let j=0;j<4;j++)X.act(s,'temper');
   X.act(s,'awaken');assert.ok(reload(s).paths.awake);assert.equal(x.wisdom,0);

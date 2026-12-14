@@ -150,10 +150,11 @@ function create(){
     if(x.style===2)a.hp+=styleStats(s).hp;
   }
   const petNeed=p=>p.lv*25;
-  function petXp(p,n){
-    if(!p||p.lv>=30)return;
+  function petXp(s,p,n){
+    const cap=G.Road.limit(s.lv).pet;
+    if(!p||p.lv>=cap)return;
     p.xp+=n;
-    while(p.lv<30&&p.xp>=petNeed(p)){p.xp-=petNeed(p);p.lv++}
+    while(p.lv<cap&&p.xp>=petNeed(p)){p.xp-=petNeed(p);p.lv++}
     if(p.lv>=30)p.xp=0;
   }
   function petRoll(i,rng){
@@ -177,7 +178,7 @@ function create(){
       const [field,ore,stones,xp,study]=yields(x);
       if(x.crop)x.fruit+=field;else x.herbs+=field;
       x.iron+=ore;s.stones+=stones;x.wisdom+=study;
-      petXp(x.pets[x.companion],xp);
+      petXp(s,x.pets[x.companion],xp);
       if(x.autoPill>=0&&x.build[3]){
         const made=Math.min(Math.floor(x.herbs/3),Math.ceil(x.build[3]/3));
         x.herbs-=3*made;s.pills[x.autoPill]+=made;s.crafted+=made;
@@ -290,9 +291,10 @@ function create(){
       case 'feed':{
         const p=x.pets[i];
         if(!p||p.lv>=30)return '无法继续培养';
+        if(p.lv>=G.Road.limit(s.lv).pet)return '当前境界的灵宠培养已达上限';
         if(!x.fruit&&x.herbs<5)return '需要 1 枚灵果或 5 株灵草';
         if(x.fruit)x.fruit--;else x.herbs-=5;
-        petXp(p,100);return '灵宠经验 +100';
+        petXp(s,p,100);return '灵宠经验 +100';
       }
       case 'evolve':{
         const p=x.pets[i];
@@ -307,6 +309,7 @@ function create(){
       case 'temper':{
         const l=x.artLv;
         if(!l||l>=10)return '无法继续祭炼';
+        if(l>=G.Road.limit(s.lv).art)return '当前境界的法宝祭炼已达上限';
         if(x.essence<artNeed(l)||s.stones<100*l)return '器韵或灵石不足';
         x.essence-=artNeed(l);s.stones-=100*l;x.artLv++;return '祭炼成功，法宝 '+x.artLv+' 阶';
       }
@@ -320,6 +323,7 @@ function create(){
         if(sect<0||!styles[i])return '先拜入一个宗门';
         const l=x.mastery[i];
         if(l>=10)return '流派已圆满';
+        if(l>=G.Road.limit(s.lv).style)return '当前境界的心法精进已达上限';
         if(x.wisdom<learnCost(l))return '心得不足，可建造藏经阁';
         x.wisdom-=learnCost(l);x.mastery[i]++;return styles[i][0]+'精进至 '+(l+1)+' 重';
       }

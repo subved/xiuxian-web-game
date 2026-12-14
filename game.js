@@ -13,6 +13,14 @@ function duration(ms){
   const secs=Math.ceil(ms/1000);
   return secs>=3600?Math.floor(secs/3600)+'小时'+Math.floor(secs%3600/60)+'分':secs>=60?Math.floor(secs/60)+'分'+secs%60+'秒':secs+'秒';
 }
+function spanTime(ms){
+  if(ms<=0)return '已圆满';
+  const mins=Math.ceil(ms/60000);
+  if(ms<60000)return Math.ceil(ms/1000)+'秒';
+  if(mins<60)return mins+'分';
+  if(mins<1440)return Math.floor(mins/60)+'时'+(mins%60?mins%60+'分':'');
+  return Math.floor(mins/1440)+'天'+(mins%1440>=60?Math.floor(mins%1440/60)+'时':'');
+}
 const ico=k=>`<svg class="ico" aria-hidden="true"><use href="#i-${k}"/></svg>`;
 const icon=i=>`<i aria-hidden="true" class="sprite s${i}"></i>`;
 const beast=i=>`<i aria-hidden="true" class="beast ${['','ancient','wild','beyond'][Math.floor(i/16)]} s${i%16}"></i>`;
@@ -63,7 +71,7 @@ function clickFx(){
     source.buffer=clip;source.connect(filter);filter.connect(sound.destination);source.start();
   }catch{}
 }
-const X=G.X,J=window.YunJourney({G,read:()=>s,panel,btn,chip,icon,beast,openView,popup,close,notify,detail,duration,n,short,zoneInfo});
+const R=G.Road,X=G.X,J=window.YunJourney({G,read:()=>s,panel,btn,chip,icon,beast,openView,popup,close,notify,detail,duration,n,short,zoneInfo});
 const menu=[['home','洞府',4],['zones','秘境',5],['journey','万象',3],['bag','行囊',6],['sect','宗门',7],['spells','法术',15],['pills','丹房',14]];
 $('nav').innerHTML=menu.map(([id,name,i])=>`<button class="navItem" id="nav-${id}" data-a="${id}">${icon(i)}<span>${name}</span><i class="dot" hidden></i></button>`).join('');
 function glow(id,on){$('nav-'+id).querySelector('.dot').hidden=!on}
@@ -80,15 +88,17 @@ function float(txt,cl=''){
   $('float').append(f);setTimeout(()=>f.remove(),1450);
 }
 function drawHUD(){
-  const p=G.stats(s),level=G.rank(s.lv),cap=G.need(s.lv),max=s.lv===G.MAX,full=s.xp>=cap;
+  const p=G.stats(s),level=G.rank(s.lv),cap=G.need(s.lv),max=s.lv===G.MAX,full=G.ready(s),rest=R.left(s);
+  put('cyclePct',Math.floor(R.realmProgress(s)*100)+'%');
+  put('cycleLeft',rest?'还需 '+spanTime(rest):'已圆满');
   const gate=G.atGate(s),target=G.realms[G.realm(s.lv)+1];
   document.body.dataset.hero=s.sex||'male';
   put('name',s.name);put('member',G.schools[s.sect]?.name||'散修');
   put('power',short(p.power));put('stones',short(s.stones));put('pills',short(sum(s.pills)));
   $('audio').setAttribute('aria-pressed',String(!s.quiet));html('audio',ico(s.quiet?'mute':'audio'));
   put('rank',level);
-  put('rate',max?'九境圆满':full?(gate?'九重圆满 · 待破境':'修为已足 · 可升重'):'自动修炼中 · +'+G.rate(s)+' 修为/秒');
-  put('xp',max?'圆满':short(s.xp)+' / '+short(cap));
+  put('rate',max?'九境圆满':full?(gate?'九重圆满 · 待破境':'修为已足 · 可升重'):s.xp>=cap?'修为已满 · 继续积累':'自动修炼中 · +'+G.rate(s)+' 修为/秒');
+  put('xp',max?'圆满':short(Math.min(cap,s.xp))+' / '+short(cap));
   const progress=max?100:Math.min(100,s.xp/cap*100);
   $('fill').style.width=progress+'%';$('cultivation').setAttribute('aria-valuenow',Math.floor(progress));
   $('auto').setAttribute('aria-checked',s.auto);$('auto').disabled=max;
@@ -103,10 +113,11 @@ function drawHUD(){
   html('effects',[1,2].filter(i=>s.buffs[i]>s.clock).map(i=>btn('pills',icon(G.pills[i].icon)+duration(s.buffs[i]-s.clock),'buff')).join(''));
   const zone=s.run?.z??s.result?.z??G.zones.filter(z=>!G.lock(s,z.i)).at(-1).i;
   const tower=s.run?.tower||s.result?.tower;
+  const vow=s.run?.vow||s.result?.vow;
   const creature=s.run?G.foe(s.run).id:tower?X.guardian(tower).id:s.result?.trial?G.gates[s.result.trial].trial.id:G.zones[zone].boss;
   const trial=G.gates[s.run?.trial||s.result?.trial]?.trial;
   $('hunt').classList.toggle('on',!!s.run);
-  html('hunt',`<span class="rim">${beast(creature)}</span><span><strong>${tower?'通天塔':trial?.title||G.zones[zone].name}</strong><small>${s.run?(tower?'第 '+tower+' 层':trial?'试炼中':'战斗中 · '+(s.run.w+1)+'/'+G.zones[zone].mobs.length):s.result?'查看战果':'秘境历练'}</small></span>`);
+  html('hunt',`<span class="rim">${beast(creature)}</span><span><strong>${vow?'问道试炼':tower?'通天塔':trial?.title||G.zones[zone].name}</strong><small>${s.run?(vow?R.chapters[vow-1].name:tower?'第 '+tower+' 层':trial?'试炼中':'战斗中 · '+(s.run.w+1)+'/'+G.zones[zone].mobs.length):s.result?'查看战果':'秘境历练'}</small></span>`);
   glow('journey',J.alert());
   glow('bag',G.bestSet(s).some((v,i)=>v!==s.equip[i]));
   glow('spells',G.spells.some(sp=>sp.school===s.sect&&!s.known[sp.id]&&s.lv>=sp.lv&&s.stones>=G.price(s,sp.id)));
@@ -203,12 +214,12 @@ function showProfile(){
     <div class="actions">${btn('bag','查看装备')}${btn('spells','查看法术','btn primary')}</div>`);
 }
 function offReport(e){
-  popup('归山有获',`<div class="summary">${icon(4)}<h4>离线 ${duration(e.delta)}</h4><p class="jade">静修 +${n(e.amount)} 修为${e.battleXP?' · 秘境 +'+n(e.battleXP)+' 修为':''}</p>${e.gain?'<p>连升 '+e.gain+' 重，现为'+G.rank(s.lv)+'</p>':''}</div>
+  popup('归山有获',`<div class="summary">${icon(4)}<h4>离线静修 ${duration(e.practice)}</h4><p class="jade">静修 +${n(e.amount)} 修为${e.battleXP?' · 秘境 +'+n(e.battleXP)+' 修为':''}</p>${e.gain?'<p>连升 '+e.gain+' 重，现为'+G.rank(s.lv)+'</p>':''}</div>
   ${e.kills||e.stones?`<div class="facts"><span>击败 <b>${n(e.kills)}</b></span><span>灵石 <b>+${n(e.stones)}</b></span><span>装备掉落 <b>${n(e.gear)} 件</b></span><span>战况 <b>${s.run?'连战中':'已结束'}</b></span></div>`:''}
   ${e.materials?.some(Boolean)?'<div class="supplies">'+e.materials.map((v,i)=>v?'<span>'+['灵草','玄铁','心得','灵果','炼丹','灵纹石','洗髓砂','精魄'][i]+' '+(v>0?'+':'')+n(v)+'</span>':'').join('')+'</div>':''}
   ${J.alert()?J.quick(0,'万象 · 有灵卵或奇遇待查看'):''}
   ${e.divine?btn('vault','离线获得极品神装 ×'+e.divine+' · 查看神藏','legendNotice'):''}
-  <p class="hint">每次离线最多结算 8 小时，收益已自动入账。${G.atGate(s)&&s.xp>=G.need(s.lv)?'本境修为已满，额外修为已保留，请在九境图中破境。':''}</p>
+  <p class="hint">静修与周天最多结算 24 小时，战斗与洞府最多 8 小时。${G.atGate(s)&&G.ready(s)?'修为与周天已满，请在九境图中破境。':''}</p>
   <div class="actions">${!s.sex?btn('roles','选择角色','btn primary'):btn('close','继续修行','btn primary')}${G.atGate(s)?btn('realms','查看九境图'):''}</div>`);
 }
 
@@ -217,7 +228,7 @@ const pathNames=['筑基','蜕变','超脱'];
 const phaseText=['引气入体','筑立道基','凝气成丹','丹破婴生','元神显化','炼神还虚','形神合一','万法归一','九劫归真'];
 function showRealms(to=Math.min(8,G.realm(s.lv)+1)){
   realmTarget=to;
-  popup('九境图',`<div class="pathHead"><strong id="pathRank"></strong><small>九境各九重</small></div>
+  popup('九境图',`<div class="pathHead"><strong id="pathRank"></strong>${btn('road','百日问道 ›','link')}</div>
     <div id="pathMap" class="pathMap"></div>
     <div class="pathDetail" id="pathDetail"></div>`,'realms');
   drawRealms();
@@ -238,7 +249,8 @@ function conditionLine(r,enacted){
 }
 function drawRealms(){
   const to=realmTarget,current=G.realm(s.lv),done=to<=current,gate=G.gates[to];
-  const next=to===current+1,ready=next&&G.atGate(s)&&s.xp>=G.need(s.lv);
+  const next=to===current+1,ready=next&&G.atGate(s)&&G.ready(s);
+  const enough=done||s.lv===to*9-1&&s.xp>=G.need(s.lv);
   put('pathRank',G.rank(s.lv)+' · '+(s.lv+1)+' / 81');
   html('pathMap',G.realms.map((name,i)=>`<button class="phase ${i<current?'past':i===current?'now':''}" data-a="phase" data-id="${i}" aria-pressed="${i===to}">
     ${realmIcon(i)}<span><strong>${name}期</strong><small>${i===current?'当前':i<current?'已至':i===current+1?'下一境':phaseText[i]}</small></span>
@@ -258,13 +270,67 @@ function drawRealms(){
     done?'已踏入'+G.realms[to]+'期。'+(to===current&&current===8?'修至渡劫九重即为圆满。':''):
     !next?'按顺序逐境突破，可提前准备所需物品。':
     can?(conditions.some(r=>r.cost)?'确认后扣除列明的消耗品，多余修为保留。':'破境不消耗物品，多余修为保留。'):
-    trialPending?'九重修为满后可挑战，落败可重试，破境时再扣材料。':'小境界可自动升重，大境界需在此确认。多余修为保留。';
+    trialPending?'九重修为与周天圆满后可挑战，落败可重试，破境时再扣材料。':'修为与周天均满可升重，大境界需手动确认。多余修为保留。';
   html('pathDetail',`
     <div class="rite"><h4>${G.realms[to]} · ${title}</h4><small>${['下','中','上'][tier]}三境 · ${pathNames[tier]}</small></div>
-    ${gate?`<div class="req ${done||ready?'met':''}"><i>${done||ready?ico('check'):''}</i><span>${G.rank(to*9-1)}修为满</span><b id="pathXp"></b></div>`:''}
+    ${gate?`<div class="req ${enough?'met':''}"><i>${enough?ico('check'):''}</i><span>${G.rank(to*9-1)}修为满</span><b id="pathXp"></b></div>`:''}
+    ${gate?`<div class="req ${s.road.time>=R.at[to*9]?'met':''}"><i>${s.road.time>=R.at[to*9]?ico('check'):''}</i><span>累计周天 · ${R.at[to*9]/R.day} 天</span><b id="gateTime"></b></div>`:''}
     ${conditions.map(r=>conditionLine(r,done)).join('')}
     <p class="hint">${extra}</p><div class="actions">${action}</div>`);
-  if(gate)put('pathXp',done||ready?'已达成':s.lv===to*9-1?n(s.xp)+' / '+n(G.need(s.lv)):'未达成');
+  if(gate)put('gateTime',s.road.time>=R.at[to*9]?'已达成':'还需 '+spanTime(R.at[to*9]-s.road.time));
+  if(gate)put('pathXp',enough?'已达成':s.lv===to*9-1?short(s.xp)+' / '+short(G.need(s.lv)):'未达成');
+}
+let roadPage=0;
+function showRoad(c=G.realm(s.lv)){
+  roadPage=c;
+  popup('百日问道',`<div class="roadTop"><div><strong id="roadTotal"></strong><small id="roadNext"></small></div>${btn('roadHelp','修行说明','link')}</div>
+    <div class="roadNav" id="roadNav"></div><div id="roadBody"></div>`,'road');
+  drawRoad();
+}
+function drawRoad(){
+  const c=roadPage,ch=R.chapters[c],max=s.lv===G.MAX;
+  const seals=s.road.marks.reduce((v,mask)=>v+mask.toString(2).replaceAll('0','').length,0);
+  const age=Math.floor(s.road.time/3600000);
+  put('roadTotal','周天 '+Math.floor(age/24)+'天'+age%24+'时 · 道印 '+seals+' / 36');
+  const xpWait=max?0:Math.max(0,(G.need(s.lv)-s.xp)*1000/G.rate(s));
+  const wait=Math.max(xpWait,R.left(s));
+  put('roadNext',max?'渡劫九重已圆满':wait?'本重还需约 '+spanTime(wait)+' · 按当前静修速度':G.atGate(s)?'双项圆满 · 可查看破境条件':'双项圆满 · 可升重');
+  html('roadNav',G.realms.map((name,i)=>{
+    const done=s.road.marks[i]===15;
+    const claimable=[0,1,2].some(j=>{const t=R.goal(G,s,i,j);return !t.done&&t.ready});
+    return `<button data-a="roadPage" data-id="${i}" aria-pressed="${i===c}" class="${claimable?'lit':''}">
+      ${realmIcon(i)}<span>${name}<small>${done?'已圆满':i===8?'100 天满':R.at[(i+1)*9]/R.day+' 天满'}</small></span></button>`;
+  }).join(''));
+  const m=R.opponent(G,c+1),won=R.has(s,c,3),can=s.lv>=ch.lv&&s.road.marks[c]===7;
+  const caps=R.limit(c*9);
+  const goals=ch.tasks.map((_,j)=>{
+    const t=R.goal(G,s,c,j);
+    const action=t.done?'<span class="litSeal">'+ico('check')+' 已点亮</span>':
+      t.ready?btn('claimSeal','点亮','btn smallbtn primary',3*c+j):
+      s.lv<t.lv?'<small>'+G.rank(t.lv)+'开启</small>':
+      typeof t.page==='number'?btn('x-go','前往 ›','link',t.page):btn('requirement','前往 ›','link',t.page);
+    return `<div class="roadTask"><div><strong>${t.label}</strong><small>${R.rewards[j][0]} +1%${t.done?'':'　'+t.value+' / '+t.target}</small></div>${action}</div>`;
+  }).join('');
+  html('roadBody',`<div class="roadTitle"><strong>${ch.name}</strong><span>${R.days[c]} 天 · ${c===8?'初期上限':'本境上限'}</span></div>
+    <div class="roadCaps" aria-label="${c===8?'渡劫初期上限':'本境上限'}">
+      <span>强化<b>+${caps.forge}</b></span><span>灵宠<b>${caps.pet} 级</b></span>
+      <span>法宝<b>${caps.art} 阶</b></span><span>心法<b>${caps.style} 重</b></span>
+    </div>
+    ${c===8?'<small class="roadFinal">五重强化 +11、灵宠 29 级，七重法宝十阶，八重灵宠 30 级、心法十重，九重强化 +12。</small>':''}
+    ${goals}
+    ${c===3&&!R.has(s,3,1)?'<small class="roadFinal">困难及以上首领可掉落灵纹装备和灵纹石。也可通关装备来源秘境的困难难度后，在行囊铭刻并穿戴两件。</small>':''}
+    ${c===8&&!R.has(s,8,0)?'<small class="roadFinal">上古专属神装可从大荒泽及之后的秘境获得，也可在万象中用精魄和玄铁炼制。</small>':''}
+    <div class="roadFoe">${beast(m.id)}<div><strong>${G.beasts[m.id]} · ${ch.rule}</strong>
+    <small>${ch.desc}。限 ${ch.turns} 回合，首胜法术威力 +1%。</small></div></div>
+    <div class="actions">${btn('realms','九境图') }${won?'<span class="litSeal">'+ico('check')+' 本章圆满</span>':s.run?btn('zones','查看战斗','btn primary'):
+    btn('vow',can?'问道试炼':s.lv<ch.lv?G.rank(ch.lv)+'开启':'需点亮三印','btn primary',c,!can)}</div>`);
+}
+function roadHelp(){
+  popup('修行说明',`<div class="desc"><strong>修为与周天</strong>修为由静修、打怪、吐纳和丹药提供。周天按实际修行时间累计，战斗倍速不加速周天。两项都满足即可升重，大境界仍需手动突破。提前攒下的进度会保留。</div>
+    <div class="desc"><strong>百日行程</strong>九章标注的是新角色完成该境所需的累计最短时长。单次离线静修和周天最多计 24 小时，战斗和洞府产出最多计 8 小时。无需连续签到。</div>
+    <div class="desc"><strong>道印与试炼</strong>每境一、四、七重各开放一个目标，完成后点击点亮，永久提升属性。九重集齐本章三印，即可单独挑战守关者。可以回头补做，不影响破境。试炼不连战，无秘境掉落。</div>
+    <div class="desc"><strong>本重进度</strong>${G.rank(s.lv)} · ${s.lv===G.MAX?'已圆满':'修为 '+n(s.xp)+' / '+n(G.need(s.lv))+'，周天'+(R.left(s)?'还需 '+spanTime(R.left(s)):'已满')}。</div>
+    <div class="actions">${btn('roadBack','返回问道','btn primary',roadPage)}</div>`);
 }
 function showTrial(to){
   const t=G.gates[to].trial,m=G.foe({trial:to});
@@ -339,7 +405,8 @@ function hpbar(now,max){
 }
 function battle(){
   const b=s.run,z=G.zones[b.z],m=G.foe(b),p=G.stats(s),r=b.reward,trial=G.gates[b.trial]?.trial;
-  const boss=G.isBoss(b),warning=!b.between&&G.special(b),single=b.tower||trial;
+  const vow=R.chapters[b.vow-1];
+  const boss=G.isBoss(b),warning=!b.between&&G.special(b),single=b.tower||trial||vow;
   const state=G.aura(b),mut=G.mutations[b.mutation];
   const tags=[
     b.rage?'狂暴 +'+G.rageBonus(b.z)+'%':'',b.ward?'护盾 '+short(b.ward):'',
@@ -347,9 +414,9 @@ function battle(){
     mut?mut[0]+' · '+mut[1]:''
   ].filter(Boolean).join('　');
   const pet=s.paths.companion;
-  const title=b.tower?'通天塔 · '+b.tower+' 层':trial?.title||z.name+' · '+G.tiers[b.tier].name;
-  const name=b.tower?'守关者':trial?'破境试炼':G.nodeType(b.z,b.w)+' · '+(b.w+1)+' / '+z.mobs.length;
-  const right=b.tower?X.towerMods[(b.tower-1)%4].split(' · ')[0]:trial?'目标 · '+G.realms[b.trial]+'期':'已通关 '+n(b.wins)+' 次';
+  const title=vow?vow.name+' · 问道':b.tower?'通天塔 · '+b.tower+' 层':trial?.title||z.name+' · '+G.tiers[b.tier].name;
+  const name=vow?'问道试炼':b.tower?'守关者':trial?'破境试炼':G.nodeType(b.z,b.w)+' · '+(b.w+1)+' / '+z.mobs.length;
+  const right=vow?'回合 '+b.turn+' / '+vow.turns:b.tower?X.towerMods[(b.tower-1)%4].split(' · ')[0]:trial?'目标 · '+G.realms[b.trial]+'期':'已通关 '+n(b.wins)+' 次';
   const lost=G.pendingResult(b)==='loss';
   const hint=lost?'即将回满气血，从第 1 关重新挑战':b.between?(boss?'已通关，即将再次进入':G.elite(b.z,b.w)?'精英已败 · 气血回复 15%':'妖兽已败，前往下一场'):
     warning?'蓄力 · '+warning[0]+'，'+warning[1]:
@@ -361,15 +428,23 @@ function battle(){
       <div class="clash">${icon(5)}<small>${lost?'本轮战败':b.between?'已击败':'第 '+(b.turn+1)+' 回合'}</small></div>
       <div class="unit enemy" id="foeUnit"><div class="rim">${beast(m.id)}</div>${!b.between&&state==='summon'?'<div class="battlePet enemyPet">'+beast(G.tactics[b.z][3])+'</div>':''}<strong>${G.beasts[m.id]}</strong>${hpbar(b.enemy,m.hp)}</div>
     </div>
-    ${!single?'<div class="foeEffect'+(!b.between&&tags?' triggered':'')+'">'+(!b.between&&tags?tags:boss?'半血狂暴 · 每两回合施法':G.elite(b.z,b.w)?'击败精英可回复 15% 气血':z.desc)+'</div>':''}
+    ${!single||vow?'<div class="foeEffect'+(!b.between&&tags?' triggered':'')+'">'+(!b.between&&tags?tags:boss?'半血狂暴 · 每两回合施法':G.elite(b.z,b.w)?'击败精英可回复 15% 气血':z.desc)+'</div>':''}
     <div class="fightMsg ${warning?'charging':''}">${hint}</div>
     <div class="battleLog">${b.history.slice(0,3).map(t=>'<p>'+safe(t)+'</p>').join('')}</div>
     ${single?'':`<div class="haul">${chip(r.stones)}<span>${icon(9)}${r.gear}</span><span>${icon(2)}${sum(r.pills)}</span></div>`}
     <div class="bar combatBtns ${single?'trialBtns':''}">${btn('leave','撤离','btn quiet')}${btn('assist',b.cooldown?'冷却 '+b.cooldown+' 回合':'御剑追击','btn primary','',!!(b.between||b.cooldown))}${single?'':toggle('repeat','连战',s.repeat)}</div>
-    <div class="jGuard"><small>御剑 · 攻击 ${G.sword.percent}% · 冷却 ${G.sword.cd} 回合</small><small>${b.tower?X.towerMods[(b.tower-1)%4]:trial?'试炼不消耗破境材料。':pet>=0?J.petName(pet)+' · '+X.pets[pet].skill:b.tier?'灵纹石 +'+n(r.runes):'击败精英回血'}</small></div>`,'fight');
+    <div class="jGuard${vow?' vowGuard':''}"><small>御剑 · 攻击 ${G.sword.percent}% · 冷却 ${G.sword.cd} 回合</small><small>${vow?vow.rule+' · '+vow.desc:b.tower?X.towerMods[(b.tower-1)%4]:trial?'试炼不消耗破境材料。':pet>=0?J.petName(pet)+' · '+X.pets[pet].skill:b.tier?'灵纹石 +'+n(r.runes):'击败精英回血'}</small></div>`,'fight');
 }
 function resultPanel(){
   const {status,z,w,wins,reward:r,trial,tier}=s.result;
+  if(s.result.vow){
+    const i=s.result.vow-1,chapter=R.chapters[i],won=status==='win';
+    const reason=status==='leave'?'已撤离':s.result.turn>=chapter.turns?'已到回合上限':'气血耗尽';
+    return panel(won?'问道成功':'问道试炼',`<div class="summary"><span class="rim">${beast(G.zones[z].boss)}</span><h4>${chapter.name} · ${G.beasts[G.zones[z].boss]}</h4>
+      <p>${won?'章印已成，法术威力永久 +1%。':reason+'。保留已点亮的道印，可重新挑战。'}</p></div>
+      <div class="desc"><strong>${chapter.rule} · 用时 ${s.result.turn} / ${chapter.turns} 回合</strong>${chapter.desc}。</div>
+      <div class="actions">${btn('roadBack','百日问道','btn',i)}${won?btn('worldmap','返回秘境','btn primary'):btn('vow','再次试炼','btn primary',i)}</div>`,'outcome');
+  }
   if(s.result.tower)return J.result(s.result);
   if(trial){
     const won=status==='win';
@@ -499,7 +574,8 @@ function detail(id){
     const a=G.affixes[key];
     return `<div><strong>${a.name}</strong><span>${a.label}</span><b>+${v}%</b></div>`;
   }).join('');
-  const actions=worn?btn('unequip','卸下','btn',i)+btn('forge',s.forge[i]>=12?'强化已满':'强化'+chip(G.forgePrice(s,i)),'btn primary',i,s.forge[i]>=12)
+  const forgeCap=R.limit(s.lv).forge,forgeNext=R.unlock(s.lv,'forge',level);
+  const actions=worn?btn('unequip','卸下','btn',i)+btn('forge',level>=forgeCap?'强化已满':'强化'+chip(G.forgePrice(s,i)),'btn primary',i,level>=forgeCap)
     :(!g.locked?btn('oneRecycle','分解'+chip(G.sellPrice(g)),'btn',id):'')+btn('equip','穿戴','btn primary',id);
   popup(myth?'极品神装':G.slots[i]+'详情',`<div class="gearTitle q${g.q}"><span class="token">${gearIcon(g)}</span>
     <div><h4>${G.qualities[g.q]} · ${G.itemName(g)}${worn?' · 已穿戴':''}</h4>
@@ -507,7 +583,8 @@ function detail(id){
     ${myth?'':btn('lockGear',ico('lock')+(g.locked?'解锁':'锁定'),'link',id)}</div>
     <div class="gearMain"><strong>${G.props[i]} +${n(G.boost(s,g))}</strong>
       ${worn?`<small>${G.realms[G.realm(s.lv)]}期每级 +${rate}% · 当前 +${level*rate}%</small>`:`<small>换装战力 <b class="${delta>=0?'jade':'red'}">${delta>0?'+':''}${n(delta)}</b>${change?' · 修为 '+(change>0?'+':'')+Number(change.toFixed(3))+'/秒':''}</small>`}</div>
-    ${worn&&level<12?`<p class="jNote">下一级 · ${G.props[i]} +${n(G.boost(s,g,level+1))}${G.boost(s,g,level+1)===G.boost(s,g)?'（取整后数值相同，强化等级保留）':''}</p>`:''}
+    ${worn&&level>=forgeCap&&level<12?`<p class="jNote">${G.rank(forgeNext)}提升强化上限，已有等级保留。</p>`:''}
+    ${worn&&level<forgeCap?`<p class="jNote">下一级 · ${G.props[i]} +${n(G.boost(s,g,level+1))}${G.boost(s,g,level+1)===G.boost(s,g)?'（取整后数值相同，强化等级保留）':''}</p>`:''}
     <div class="mods">${tags}</div>
     ${J.setInfo(g)}
     ${myth?`<div class="divineSkill"><strong>神通 · ${G.relics[i].skill}</strong><p>${G.relics[i].effect}</p><small>基础属性随境界成长 · 永久锁定</small></div>`:''}
@@ -524,17 +601,17 @@ function confirmRecycle(id){
 function settings(){
   popup('洞府设置',`<div class="rule"><span>界面音效</span>${toggle('audio',s.quiet?'关':'开',!s.quiet)}</div>
     <div class="rule"><span>飘叶与战斗特效</span>${toggle('reduce',s.reduced?'关':'开',!s.reduced)}</div>
-    <div class="rule"><span>小境界修为满时</span>${toggle('auto','自动升重',s.auto)}</div>
+    <div class="rule"><span>修为与周天圆满时</span>${toggle('auto','自动升重',s.auto)}</div>
     <div class="rule"><span>秘境通关或战败后</span>${toggle('repeat','自动连战',s.repeat)}</div>
     <div class="rule"><span>战斗速度</span>${btn('speed',s.speed+' 倍速','btn smallbtn')}</div>
     <div class="rule"><span>角色形象 · ${s.sex==='female'?'女修':'男修'}</span>${btn('roles','切换形象','btn smallbtn')}</div>
-    <p class="hint">${storageOK?'进度自动保存在当前浏览器。离线修炼与连战每次最多结算 8 小时。':'当前环境不能保存进度，请及时导出存档。'} 换设备或清理浏览器前请先备份。</p>
+    <p class="hint">${storageOK?'进度自动保存在当前浏览器。单次离线静修与周天最多 24 小时，连战与洞府产出最多 8 小时。':'当前环境不能保存进度，请及时导出存档。'} 换设备或清理浏览器前请先备份。</p>
     <div class="actions">${btn('export','导出存档')}${btn('import','导入存档')}${btn('guide','玩法说明')}</div>`,'settings');
 }
 function guide(){
-  popup('问仙小记',`<div class="desc"><strong>洞府修炼</strong><p>凝神吐纳能额外获得 5 秒修为。小境界可自动升重。点击左上角头像可以改名、切换男女形象，两者共用存档与属性。</p></div>
+  popup('问仙小记',`<div class="desc"><strong>洞府修炼</strong><p>修为与周天同时圆满方可升重。吐纳增加 5 秒修为，周天按实际结算时长积累。点击百日问道查看各阶段目标。点击左上角头像可以改名、切换男女形象，两者共用存档与属性。</p></div>
     <div class="desc"><strong>秘境历练</strong><p>普通妖兽首回合施法，此后每三回合一次。精英每三回合施法。首领第 2 回合起交替使用两种技能，半血狂暴，出招时免疫定身。御剑追击由你手动发动，造成 ${G.sword.percent}% 攻击伤害，冷却 ${G.sword.cd} 回合。</p></div>
-    <div class="desc"><strong>自动连战</strong><p>通关或战败后保留战利品，回满气血，按原难度从第一关重新挑战。关闭连战可在本轮结束后停下，撤离可立即停止。通天塔和破境试炼不连战。</p></div>
+    <div class="desc"><strong>自动连战</strong><p>通关或战败后保留战利品，回满气血，按原难度从第一关重新挑战。关闭连战可在本轮结束后停下，撤离可立即停止。通天塔、破境试炼和问道试炼不连战。</p></div>
     <div class="desc"><strong>万象</strong><p>通关青竹林后孵化灵卵、认主法宝、挑战通天塔。开辟灵田，经营洞府，自动积攒材料。奇遇会等你回来选择。</p></div>
     <div class="desc"><strong>灵根与功法</strong><p>灵根品阶影响修炼速度，五行决定天赋。剑修、灵修、体修资质越高，对应法术的威力越强，研习所需灵石越少。</p></div>
     <div class="desc"><strong>装备与神藏</strong><p>每件装备有 1 至 5 个随机词条，可锁定保留。普通难度神装掉率为${divineOdds()}，掉落后自动收入神藏。</p></div>
@@ -581,6 +658,14 @@ function act(a,id,target){
       close();break;
     }
     case 'realms':showRealms();break;
+    case 'road':showRoad();break;
+    case 'roadPage':roadPage=id;drawRoad();break;
+    case 'roadHelp':roadHelp();break;
+    case 'roadBack':showRoad(id);break;
+    case 'claimSeal':{
+      const err=R.claim(G,s,id);drawRoad();notify(err||'道印已点亮 · '+R.rewards[id%3][0]+' +1%');break
+    }
+    case 'vow':if(feedback(G.startVow(s,id)))openView('zones');break;
     case 'phase':realmTarget=id;drawRealms();break;
     case 'requirement':{
       const page=target.dataset.id;
@@ -606,7 +691,7 @@ function act(a,id,target){
     case 'audio':s.quiet=!s.quiet;if(modal==='settings')settings();else notify(s.quiet?'已关闭音效':'已开启音效');break;
     case 'reduce':s.reduced=!s.reduced;settings();break;
     case 'speed':s.speed=s.speed===1?3:1;if(s.run)s.run.elapsed=0;if(modal==='settings')settings();break;
-    case 'auto':s.auto=!s.auto;G.ascend(s);if(modal==='settings')settings();else notify(s.auto?'小境界自动升重，大境界手动突破':'修为满后，可手动升重');break;
+    case 'auto':s.auto=!s.auto;G.ascend(s);if(modal==='settings')settings();else notify(s.auto?'小境界自动升重，大境界手动突破':'双项圆满后，可手动升重');break;
     case 'repeat':
       G.setRepeat(s,!s.repeat);
       if(modal==='settings')settings();
@@ -620,7 +705,7 @@ function act(a,id,target){
       const gold=G.claim(s);if(gold){close();notify('领取灵石 ×'+gold)}break
     }
     case 'tap':{
-      if(s.lv===G.MAX||G.atGate(s)&&s.xp>=G.need(s.lv)){showRealms();break}
+      if(s.lv===G.MAX||G.atGate(s)&&G.ready(s)){showRealms();break}
       const prev=s.breaths,amount=Math.round(G.rate(s)*5),error=G.breathe(s);
       if(!error&&s.breaths>prev){
         float('修为 +'+n(amount));
@@ -704,8 +789,9 @@ function update(){
   }
   if(modal==='task'&&G.missions[s.quest]?.[3](s)&&!el.querySelector('[data-a="claim"]'))showTask();
   if(modal==='realms')drawRealms();
+  if(modal==='road')drawRoad();
   if(ev?.offline&&!el.open)offReport(ev);else {announce(old);impact(ev,gods)}
-  if(was&&!s.run&&view!=='zones'&&!el.open)notify((s.result?.tower?'通天塔':s.result?.trial?'破境试炼':'秘境历练')+'结束，可查看战果');
+  if(was&&!s.run&&view!=='zones'&&!el.open)notify((s.result?.vow?'问道试炼':s.result?.tower?'通天塔':s.result?.trial?'破境试炼':'秘境历练')+'结束，可查看战果');
   if(!ev?.offline)announceGod(gods);
   if(Date.now()-tx>=3000||was!==!!s.run||s.uid!==gear){tx=Date.now();save()}
 }

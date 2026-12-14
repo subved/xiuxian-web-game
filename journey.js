@@ -1,7 +1,7 @@
 'use strict';
 /* 万象 · 仅保存翻页和选中状态，持有物及结算均以当前存档为准。 */
 window.YunJourney=function({G,read,panel,btn,chip,icon,beast,openView,popup,close,notify,detail,duration,n,short,zoneInfo}){
-  const X=G.X;
+  const X=G.X,R=G.Road;
   let page=0,chosen=-1,forgeZone=-1,slot=0,targetId=0,foodIds=[];
   const x=()=>read().paths;
   const percent=v=>Math.round(10000*v)/100+'%';
@@ -36,7 +36,7 @@ window.YunJourney=function({G,read,panel,btn,chip,icon,beast,openView,popup,clos
       }).join('')}</tbody></table>
       <div class="desc"><strong>装备强化</strong>按当前境界，每级提高该部位装备的一定比例主属性。换装保留强化等级。</div>
       <div class="desc"><strong>战斗加成比例</strong>灵宠协战伤害、法宝和流派的战斗数值按表中比例生效。各页面已计入该比例。灵宠天赋、定身、复生、冷却、静修、炼丹和洞府产出不受影响。</div>
-      <div class="actions">${btn('close','知道了','btn primary')}</div>`);
+      <div class="actions">${btn('road','百日问道')}${btn('close','知道了','btn primary')}</div>`);
   }
   function hub(){
     const s=read(),a=x(),buds=a.pets.filter(Boolean).length;
@@ -47,6 +47,7 @@ window.YunJourney=function({G,read,panel,btn,chip,icon,beast,openView,popup,clos
     const cue=a.hatch?'新灵宠等待抉择':sum(a.eggs)?'灵卵有了动静':a.omen>=0?'遇见'+X.omens[a.omen][0]:!s.clears[0]?'初探青竹林':a.artifact<0?'本命法宝待认主':'栖云峰 · 修行中';
     const jump=a.hatch||sum(a.eggs)?2:a.omen>=0?9:!s.clears[0]?-1:a.artifact<0?3:1;
     return `<div class="jBanner"><div><small>云岫问仙　·　万象录</small><h3>${cue}</h3></div>${jump<0?btn('zones','前往秘境','jBannerBtn'):go(jump,'前往 ›','jBannerBtn')}</div>
+      ${btn('road','百日问道 · '+G.realms[G.realm(s.lv)]+'篇　›','link roadEntry')}
       <div class="jGrid">${views.slice(1).map(([title,k],i)=>{
         const id=i+1,mark=id===2&&(a.hatch||sum(a.eggs))||id===9&&a.omen>=0;
         return go(id,art(id===3&&a.artifact>=0?a.artifact:k)+info(title,hints[id]),'jTile'+(mark?' waiting':''));
@@ -93,14 +94,14 @@ window.YunJourney=function({G,read,panel,btn,chip,icon,beast,openView,popup,clos
   }
   function pets(){
     const a=x(),i=petIndex(),p=a.pets[i],d=X.pets[i];
-    const has=a.companion===i;
+    const has=a.companion===i,cap=R.limit(read().lv).pet,paused=p&&p.lv>=cap;
     return jhead(2,has?'基础协战伤害 '+percent(X.petAttack(read())):a.companion<0?'尚未出战':petName(a.companion)+'出战')+
       (a.hatch?`<div class="jPrompt">待选 · ${petName(a.hatch.id)}${action('compare','对比天赋',0,true)}</div>`:'')+
       `<div class="petLine">${X.pets.map((_,j)=>btn('x-pet',buddyPic(j)+'<span>'+petName(j)+'</span>'+(a.eggs[j]?'<b>'+a.eggs[j]+'</b>':a.companion===j?'<b>战</b>':''),'petPick'+(i===j?' picked':'')+(!a.pets[j]&&!a.eggs[j]?' ghost':''),j)).join('')}</div>
       <div class="petMain"><div class="petPicture">${buddyPic(i)}</div><div><h3>${petName(i)} ${p?'<small>'+(p.evo?'成兽':'幼兽')+' · '+p.lv+' 级</small>':''}</h3>
         <p>${d.skill} · ${d.desc}</p>${p?traits(p):'<small>首次击败该兽必得灵卵与兽印。</small>'}</div></div>
-      ${p?`<div class="petTrain">${bar(p.xp,X.petNeed(p))}<small>${p.lv<30?'经验 '+p.xp+' / '+X.petNeed(p):'已满级'} · 每次培养消耗 1 灵果或 5 灵草</small>
-        <div class="actions">${action('deploy',has?'休息':'出战',i,!has)}${action('feed','培养 +100',i,true,p.lv===30)}
+      ${p?`<div class="petTrain">${bar(p.xp,X.petNeed(p))}<small>${paused?p.lv===30?'已满级':'达到本境上限 · 暂停培养':'经验 '+p.xp+' / '+X.petNeed(p)+' · 消耗 1 灵果或 5 灵草'}</small>
+        <div class="actions">${action('deploy',has?'休息':'出战',i,!has)}${action('feed',paused?'本境已满':'培养 +100',i,true,paused)}
           ${p.evo?'':action('evolve','进化',i)}</div>
         ${p.evo?'':'<p class="hint">满 5 级，用 3 兽印与 150 灵石进化，协战威力提升 60%。</p>'}</div>`:''}
       ${strip(['灵卵',a.eggs[i]],['兽印',a.seals[i]],['灵果',a.fruit],['灵草',a.herbs])}
@@ -118,7 +119,7 @@ window.YunJourney=function({G,read,panel,btn,chip,icon,beast,openView,popup,clos
     const a=x(),s=read(),i=a.artifact,l=a.artLv;
     if(i<0)return jhead(3,'一人一宝')+`<p class="jNote">${s.clears[0]?'本命法宝只可选择一次，请慎选。':'通关青竹林后可认主。'}</p>`+
       X.treasures.map(([name,desc,awake],j)=>row(tile(j),name,desc+'<br>'+awake,action('bond','认主',j,true,!s.clears[0]))).join('');
-    const [name,desc,awake]=X.treasures[i],v=X.artifactStats(s);
+    const [name,desc,awake]=X.treasures[i],v=X.artifactStats(s),capped=l>=R.limit(s.lv).art;
     const stats=[
       ()=>`暴击率 +${v.crit}%，暴击追加攻击的 ${percent(v.blade)}`,
       ()=>`每五回合回复 ${percent(v.heal)} 气血，丹器成功率 +${v.craft}%`,
@@ -128,8 +129,8 @@ window.YunJourney=function({G,read,panel,btn,chip,icon,beast,openView,popup,clos
     ][i]();
     return jhead(3,chip(s.stones))+`<div class="jFeature">${tile(i)}<div><h3>${name} · ${l} 阶</h3><p>${desc}</p><small>${stats}</small></div></div>
       ${strip(['器韵',a.essence],['心得',a.wisdom])}
-      <div class="jBox"><h4>祭炼</h4>${l===10?'已至十阶':bar(a.essence,X.artNeed(l))+'<small>消耗 '+X.artNeed(l)+' 器韵与 '+l*100+' 灵石</small>'}
-       <div class="actions">${action('consumeGear','吞噬多余装备')}${action('temper','祭炼一阶',0,true,l===10)}</div></div>
+      <div class="jBox"><h4>祭炼</h4>${capped?(l===10?'已至十阶':'已达本境上限，器韵可以继续积累。'):bar(a.essence,X.artNeed(l))+'<small>消耗 '+X.artNeed(l)+' 器韵与 '+l*100+' 灵石</small>'}
+       <div class="actions">${action('consumeGear','吞噬多余装备')}${action('temper',capped?'本境已满':'祭炼一阶',0,true,capped)}</div></div>
       <div class="jBox"><h4>${awake}</h4><p>${a.awake?'器灵已苏醒。':'五阶后可消耗 120 心得与 200 器韵唤醒器灵。'}</p>${a.awake?'':action('awaken','唤醒器灵',0,true)}</div>`;
   }
   function consumeGear(){
@@ -234,9 +235,9 @@ window.YunJourney=function({G,read,panel,btn,chip,icon,beast,openView,popup,clos
     return jhead(6,'心得 '+n(a.wisdom))+`<p class="jNote">入门后可自由切换一门心法，与已装配的法术同时生效。精进保留。通关秘境或经营藏经阁获得心得。</p>`+
       (s.sect<0?btn('sect','先去拜师','btn primary'):'')+
       X.styles.map(([name,move],i)=>{
-        const l=a.mastery[i],on=a.style===i;
+        const l=a.mastery[i],on=a.style===i,capped=l>=R.limit(s.lv).style;
         return row(tile([0,4,2,5,3][i]),name+' · '+move+' '+l+' 重',styleText(s,i),
-          action('style',on?'运转中':'运转',i,on,on||s.sect<0)+action('study',l===10?'已圆满':'精进 · '+X.learnCost(l),i,false,l===10||s.sect<0));
+          action('style',on?'运转中':'运转',i,on,on||s.sect<0)+action('study',capped?'本境已满':'精进 · '+X.learnCost(l),i,false,capped||s.sect<0));
       }).join('')+`<div class="actions">${btn('spells','装配法术','btn')}${go(1,'建藏经阁 ›')}</div>`;
   }
   function prize(f){

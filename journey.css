@@ -234,3 +234,52 @@
 .trainingLink{display:flex;align-items:center;justify-content:center;margin:7px auto 0;min-height:36px;max-width:100%;white-space:normal;line-height:1.6;text-decoration:underline;text-underline-offset:4px;text-decoration-color:#36746970}
 .trainingTable [aria-current=true]{background:#dceae0;color:var(--pine);font-weight:600}
 .trainingTable tbody tr[aria-current=true] th:before{content:'◆';font-size:.66rem;margin-right:.55em;color:#896334}
+
+/* 百日问道 */
+.cycleLine{display:flex;align-items:center;justify-content:space-between;margin:6px auto 0;width:100%;color:#e0ece6;font-size:.84rem;min-height:29px;gap:6px;text-shadow:var(--shadow);white-space:nowrap}
+.cycleLine b{color:#b9efdc;font-family:Georgia,serif;font-weight:500}
+.cycleLine strong{font:600 .92rem var(--serif);color:#ffe8ae}
+.cycleLine+.taprow{margin-top:8px}
+.roadEntry{display:block;width:100%;margin:8px auto;color:var(--pine)}
+dialog[data-page="road"]{width:min(530px,96vw);max-height:94dvh}
+dialog[data-page="road"] .popbody{padding:13px 18px 18px}
+.roadTop,.roadTitle,.roadTask,.roadFoe{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.roadTop{padding-bottom:10px}
+.roadTop strong,.roadTitle strong,.roadFoe strong{font:600 1.06rem/1.55 var(--serif);color:var(--pine)}
+.roadTop small,.roadTask small,.roadFoe small,.roadFinal{display:block;color:var(--muted);font-size:.85rem;line-height:1.55}
+.roadNav{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px}
+.roadNav button{position:relative;justify-content:start;text-align:left;line-height:1.35;gap:8px;padding:6px 7px;color:var(--pine);background:#fffcf5b5;border:1px solid var(--line2);border-radius:7px;font:600 .97rem var(--serif)}
+.roadNav .realmIcon{flex:none;width:clamp(26px,8vw,40px);aspect-ratio:1;border-radius:50%;background:url(art/realms.webp) 0 0/300% 300% no-repeat}
+.roadNav small{display:block;color:inherit;font:normal .74rem/1.35 var(--sans);opacity:.85;white-space:nowrap}
+.roadNav button[aria-pressed=true]{background:#28504d;color:#fff7dd;border-color:#ba9c60}
+.roadNav button.lit:after{content:'';position:absolute;top:4px;right:4px;width:6px;height:6px;background:#d4903c;box-shadow:0 0 0 1px #fff8e8;border-radius:50%}
+.roadTitle{margin-top:12px;border-bottom:1px solid var(--line);padding-bottom:4px}
+.roadTitle span{color:#835b2d;font-size:.85rem}
+.roadCaps,.roadFinal{font-size:.84rem;line-height:1.55;color:var(--muted);margin:6px 0 2px}
+.roadCaps{display:grid;grid-template-columns:repeat(4,1fr);text-align:center;background:#efe9d999;border-radius:6px;padding:4px 0}
+.roadCaps span+span{border-left:1px solid var(--line)}
+.roadCaps b{display:block;color:var(--pine);font-size:.95rem;font-weight:600}
+@media(max-width:440px){
+ .vowGuard{flex-direction:column;align-items:start;gap:2px}
+ .vowGuard small{text-align:left}
+}
+.roadTask{min-height:52px;padding:5px 0;border-bottom:1px solid var(--line2)}
+.roadTask strong{font:600 .96rem/1.5 var(--serif)}
+.roadTask small{font-size:.8rem}
+.roadTask .btn{padding:4px 17px;min-height:34px}
+.roadFoe{justify-content:start;border-radius:8px;padding:8px 10px;background:#e1eae2;margin-top:9px}
+.roadFoe .beast{--size:52px;flex:none;width:52px;height:52px;border:1px solid #beaa7c;border-radius:50%}
+.litSeal{display:inline-flex;align-items:center;gap:4px;color:var(--pine);font-weight:600;font-size:.9rem}
+@media(max-width:440px){
+ dialog[data-page="road"] .popbody{padding:10px 12px 12px}
+ .roadNav button{padding:5px;gap:5px;font-size:.92rem}
+ .roadTop small,.roadFoe small,.roadNav small{font-size:.77rem}
+ .roadNav small{font-family:inherit;font-weight:400}
+ .roadTop strong{font-size:.98rem}
+ .cycleLine{font-size:.79rem}
+ .cycleLine strong{font-size:.85rem}
+}
+@media(max-height:620px){
+ .cycleLine{margin:0;font-size:.75rem;min-height:23px}
+ .cycleLine+.taprow{margin-top:5px}
+}
