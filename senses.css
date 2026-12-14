@@ -165,3 +165,14 @@ body[data-motion=eco] #vista,body[data-motion=eco] .homeRelic{animation:none!imp
   .unit .rim,.fight .unit .rim{width:clamp(54px,20vw,144px);height:clamp(54px,20vw,144px)}
   .rim>.beast,.avatar>.sprite{height:100%}
 }
+/* Sound previews use the same engine and mix as an actual promotion. */
+.dingSamples{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin:0 0 10px}
+.dingSamples button{display:flex;gap:5px;min-height:45px;padding:6px 2px;border-radius:7px;border:1px solid #bca56b88;background:linear-gradient(#fffdf4,#f3e6c8);color:#4d4026;font:600 .92rem var(--serif)}
+.dingSamples .sprite{width:24px;height:24px;flex:none}
+.dingSamples button:active{background:#ead3a7;box-shadow:inset 0 1px 5px #a36d3450}
+[data-page="sound"] .tracks button{align-items:flex-start;flex-direction:column;justify-content:center;gap:2px;min-height:54px}
+[data-page="sound"] .tracks button small{font-size:.8rem}
+@media(max-width:375px){
+ .dingSamples button{flex-direction:column;gap:2px;font-size:.88rem}
+ [data-page="sound"] .tracks button small{font-size:.76rem}
+}

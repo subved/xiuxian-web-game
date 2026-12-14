@@ -1,8 +1,8 @@
-# 云岫问仙 · 修为问道 V13.7
+# 云岫问仙 · 松风清响 V13.8
 
 一款可在手机和电脑浏览器中运行的中文单机放置修仙游戏。从栖云峰炼气一重开始，边静修边探索秘境，最高修至渡劫九重。
 
-[进入正式版](https://yunxiu-wenxian-su.soft-apple-1848.chatgpt.site/)　[PixiJS 战斗试玩版](https://yunxiu-wenxian-su.soft-apple-1848.chatgpt.site/pixi/)
+[进入正式版](https://yunxiu-wenxian-su.soft-apple-1848.chatgpt.site/)　[PixiJS 战斗试玩版](https://yunxiu-wenxian-su.soft-apple-1848.chatgpt.site/pixi/)　[试听音乐和提示音](https://yunxiu-wenxian-su.soft-apple-1848.chatgpt.site/listen.html)
 
 每次游戏更新同步到 GitHub 公开仓库 [subved/xiuxian-web-game](https://github.com/subved/xiuxian-web-game) 和当前在线站点，仅在明确要求时另行打包离线版。V8 至 V11 在万象篇一同上线，沿用现有角色和境界上限。
 
@@ -24,6 +24,14 @@ python3 -m http.server 8080 --bind 127.0.0.1
 4. 每处秘境有 11 至 15 场战斗。点关卡头像可看对手属性和技能。普通妖兽、精英、首领都有招式。点击「御剑追击」可手动追加一次伤害。每档难度首次通关必得装备、丹药和精魄，重复通关按概率掉落。战败或撤离会保留已获得的物品。
 5. 在行囊一键穿戴，再点已穿戴装备强化对应部位。换装不会丢失强化等级。点击钟意的装备可以锁定，防止满包或批量分解时丢失。
 6. 新角色默认开启自动连战，在线默认 3 倍速。战斗页和「洞府设置」均可切换 1 倍与 3 倍。通关或战败后按原难度从第一关重新挑战。关闭连战后打完本轮即停，撤离则立即停止。
+
+## V13.8 · 松风清响
+
+点「洞府设置」中的「音乐与音效」，可试听升级、领奖、神装和破境四种铃声，单独调整「升级领奖」音量。提示音响起时，背景音乐和战斗声短暂减弱。普通连战的频繁掉落保留较轻的提示。
+
+八个场景分别按 1884 年版《Chinese Music》中的公版曲谱选段重新编配。加入弦乐、箫、琴、筝、扬琴、阮和打击乐，切换页面再回来时接着之前的位置播放。配乐与音效均在本地合成。
+
+[直接试听](https://yunxiu-wenxian-su.soft-apple-1848.chatgpt.site/listen.html) · [配乐出处、声道与测试说明](docs/sound-v13.8.md)
 
 ## V13.7 · 修为问道
 
@@ -415,6 +423,8 @@ V11.4 时黄阶散修从新档纯静修到炼气九重修为满约需 3 小时 1
 | `road.js` | 百日问道的升重曲线、养成上限、历练、道印和守关者 |
 | `world.js` | 境界、战斗、装备、法术、丹药、存档校验和离线结算 |
 | `game.js` | 交互、渲染、存档管理和提示 |
+| `orchestra.js`、`timbres.js`、`soundscape.js` | 公版曲谱编配、音色合成、场景调度与混音 |
+| `listen.html`、`listen.css`、`listen.js` | 独立试听页，复用游戏的音乐和提示音 |
 | `src/` | 设备画质、旧版弹窗、Worker 通信与回放 |
 | `scripts/`、`vite.config.mjs` | 本地开发、构建静态发行目录和经典脚本 |
 | `lab/` | 独立的 Canvas 2D 和 PixiJS WebGL 演武对比页 |

@@ -19,7 +19,7 @@ for(const [,file] of page.matchAll(/<script defer src="([\w.-]+\.js)/g)){
     {target,loader:'js',minify:true,legalComments:'inline'});
   await writeFile('dist/'+file,code);
 }
-for(const file of ['lotus.svg','style.css','journey.css','senses.css','art']){
+for(const file of ['listen.html','listen.css','listen.js','lotus.svg','style.css','journey.css','senses.css','art']){
   await cp(file,'dist/'+file,{recursive:true});
 }
 const lab=existsSync('lab/index.html');

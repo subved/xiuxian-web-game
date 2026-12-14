@@ -4,7 +4,7 @@
 'use strict';
 const trial=typeof document!=='undefined'&&document.documentElement?.dataset.edition==='pixi';
 const standardPrefs='yunxiu.senses.v12',prefs=trial?'yunxiu.pixi.senses.v1':standardPrefs;
-const defaults={music:47,ambient:30,battle:56,ui:58,weather:'auto',quality:1,fps:30,shake:true,eco:false,preset:-1,autoEco:true,sleep:true,skip:true};
+const defaults={music:47,ambient:30,battle:56,ui:58,ding:68,weather:'auto',quality:1,fps:30,shake:true,eco:false,preset:-1,autoEco:true,sleep:true,skip:true};
 const choices={weather:['auto','clear','mist','rain','snow'],quality:[0,1,2],preset:[-1,0,1,2,3],fps:[30,60]};
 function settings(raw){
   const result={...defaults};
@@ -17,11 +17,13 @@ function settings(raw){
   // Keep the old device's choices when upgrading an existing V12 profile.
   if(raw&&raw.preset===undefined&&(raw.quality!==undefined||raw.eco===true))
     result.preset=result.eco?0:result.quality+1;
+  if(raw&&raw.ding===undefined&&raw.ui===0)result.ding=0;
   if(!raw)result.fps=60;
   return result;
 }
 function create({get,btn,icon,beast,pet,popup,notify,toggle,close,G}){
   const $=id=>document.getElementById(id),audio=root.YunSound.create();
+  const samples=root.YunSound.cues;
   const motion=matchMedia('(prefers-reduced-motion: reduce)');
   let o=settings();try{
     const raw=localStorage.getItem(prefs)??(trial?localStorage.getItem(standardPrefs):null);
@@ -68,7 +70,7 @@ function create({get,btn,icon,beast,pet,popup,notify,toggle,close,G}){
     if(modal==='roles'&&$('introSound'))$('introSound').textContent=!s.quiet&&id.state==='running'?'关闭声音':'聆听入山曲';
     if(modal==='sound'){
       const status=$('soundStatus'),curr=root.YunSound.scenes[id.playing];
-      const msg=id.miss?'当前设备未启用声音':s.quiet?'已静音':!o.music?'背景音乐已关闭':curr?curr[0]+' · '+curr[1]+(id.reduceMix?' · 轻听':''):'点击曲目试听';
+      const msg=id.miss?'当前设备未启用声音':s.quiet?'已静音':!o.music?'背景音乐已关闭':curr?curr.name+' · '+curr.title+(id.reduceMix?' · 轻听':''):'点击曲目试听';
       if(status&&status.textContent!==msg)status.textContent=msg;
     }
     if(view==='home'){
@@ -116,8 +118,9 @@ function create({get,btn,icon,beast,pet,popup,notify,toggle,close,G}){
     document.addEventListener('keydown',activate);
     document.addEventListener('input',e=>{
       const k=e.target.dataset.volume;
-      if(!['music','ui','ambient','battle'].includes(k))return;
+      if(!['music','ui','ambient','battle','ding'].includes(k))return;
       o[k]=Number(e.target.value);$('val-'+k).textContent=o[k]+'%';store();
+      if(k==='ding')audio.hit('gold','ding',.77,0,.27);
       if(k==='ui'||k==='battle')audio.hit(k==='ui'?'tap':'strike',k,.67,0,.2);
     });
     document.addEventListener('visibilitychange',()=>{if(document.hidden)audio.pause();else{wake();mix()}});
@@ -127,11 +130,13 @@ function create({get,btn,icon,beast,pet,popup,notify,toggle,close,G}){
   function soundPanel(){
     const s=get().state;
     panel('松风听音',`<div class="avBanner"><b id="soundStatus">随境而奏</b>${toggle('audio',s.quiet?'静音':'有声',!s.quiet)}</div>
-      <div class="mixer">${[['music','背景音乐'],['ambient','环境声'],['battle','战斗音效'],['ui','操作音效']].map(([k,v])=>`<label>${v}<input aria-label="${v}" type="range" min="0" max="100" value="${o[k]}" data-volume="${k}"><output id="val-${k}">${o[k]}%</output></label>`).join('')}</div>
+      <div class="avLabel"><strong>提示音试听</strong><small>轻点试听</small></div>
+      <div class="dingSamples">${samples.map(([label,,pic],i)=>btn('fx-ding',icon(pic)+label,'',i)).join('')}</div>
+      <div class="mixer">${[['music','背景音乐'],['ambient','环境声'],['battle','战斗音效'],['ui','操作音效'],['ding','升级领奖']].map(([k,v])=>`<label>${v}<input aria-label="${v}" type="range" min="0" max="100" value="${o[k]}" data-volume="${k}"><output id="val-${k}">${o[k]}%</output></label>`).join('')}</div>
       <div class="rule"><span>10 分钟无操作后降低音量</span>${toggle('fx-sleep',o.sleep?'开':'关',o.sleep)}</div>
       <div class="avLabel"><strong>曲目试听</strong>${btn('fx-source','随场景切换','link')}</div>
-      <div class="tracks">${Object.values(root.YunSound.scenes).map(([name,song],i)=>btn('fx-track',`<b>${name}</b><small>${song}</small>`,Object.keys(root.YunSound.scenes)[i]===preview?'selected':'',i)).join('')}</div>
-      <p class="jNote">据 J. A. Van Aalst《Chinese Music》（1884 年版，第 19、27 至 30、44 页）选段改编。琴、筝、箫及打击声在本机合成。离开此页将恢复场景音乐。</p>
+      <div class="tracks">${Object.values(root.YunSound.scenes).map(({name,title},i)=>btn('fx-track',`<b>${name}</b><small>${title}</small>`,Object.keys(root.YunSound.scenes)[i]===preview?'selected':'',i)).join('')}</div>
+      <p class="jNote">据 J. A. Van Aalst《Chinese Music》（1884 年版，第 19、27 至 30、44 页）选段改编。琴、筝、箫、扬琴、弦乐与鼓在本机合奏。离开此页将恢复场景音乐。</p>
       <div class="actions">${btn('settings','返回设置','btn primary')}</div>`,'sound');
     mix();
   }
@@ -200,6 +205,13 @@ function create({get,btn,icon,beast,pet,popup,notify,toggle,close,G}){
       return;
     }
     if(k==='sound')return soundPanel();
+    if(k==='ding'){
+      if(s.quiet||!o.ding)return notify(s.quiet?'请先解除静音':'请调高升级领奖音量');
+      audio.interact(false);
+      if(audio.info().miss)return notify('当前设备未启用声音');
+      if(samples[id])audio.hit(samples[id][1],'ding',.77);
+      return;
+    }
     if(k==='graphic')return options();
     if(k==='gallery')return gallery();
     if(k==='rite')return rites.rite(id,'',true);
@@ -250,7 +262,7 @@ function create({get,btn,icon,beast,pet,popup,notify,toggle,close,G}){
       const p=G.stats(s),base=pre.hp===undefined?G.stats({...s,lv:pre.lv}):pre;
       rites.rite(s.lv===G.MAX?8:to-1,'气血 +'+(p.hp-base.hp)+'　攻击 +'+(p.atk-base.atk)+'　防御 +'+(p.def-base.def));
     }else if(!summary){
-      audio.hit('level','ui',.58);
+      audio.hit('level','ding',.77);
       if(!pre.power)rites.power(G.stats(s).power-G.stats({...s,lv:pre.lv}).power);
       rites.pulse($('cultivation'));
       rites.notice('rankRise','踏入'+G.rank(s.lv),icon(4),s.lv-pre.lv>1?'连升 '+(s.lv-pre.lv)+' 重':'修为圆满');
@@ -260,19 +272,23 @@ function create({get,btn,icon,beast,pet,popup,notify,toggle,close,G}){
     const {state:s}=get();
     audio.interact(s.quiet);mix();
     if(k==='acceptImport'||k==='importOK'||k==='restore'||k==='confirmRole')return;
-    if(!k.startsWith('x-')){
-      const tone={close:'close',audio:'tap',tap:'recover',use:'dew',join:'seal',skill:'ink',equip:'ward',unequip:'page',best:'ward',confirmRecycle:'gold',claimSeal:'gem',start:'wind',leave:'page',trial:'bolt',vow:'bolt'};
+    // Successful actions already played their own cue. A second tap
+    // transient would mask the contact of the bell, especially on phones.
+    const own=/^(claim|claimSeal|learn|forge|craft|confirmRecycle|breakthrough|assist|fx-ding|fx-rite|fx-track|fx-listen|fx-source)$/;
+    if(!k.startsWith('x-')&&!own.test(k)&&pre?.lv===s.lv){
+      const tone={close:'close',audio:'tap',tap:'recover',use:'dew',join:'ink',skill:'ink',equip:'ward',unequip:'page',best:'ward',start:'wind',leave:'page',trial:'bolt',vow:'bolt'};
       audio.hit(tone[k]||(/home|bag|journey|spells|zones|sect|pills|tab|chapter/.test(k)?'page':'tap'),'ui',.36);
     }
     if(pre)rites.power(G.stats(s).power-pre.power);
   }
   function reward(k,i=0){
     if(k==='tap'){scene?.inhale();audio.hit('wind','ui',.5)}
-    if(k==='claim'){audio.hit('gold');rites.notice('coins','领取灵石',icon(1),'+'+i)}
-    if(k==='craft'){audio.hit('bubbles');audio.hit('gem','ui',.5,.39);rites.notice('kiln','开炉成丹',icon(2),G.pills[i].name)}
-    if(k==='learn'){audio.hit('ink');rites.notice('study','功法精进',icon(5),G.spells[i].name)}
-    if(k==='forge'){audio.hit('forge');rites.notice('hammer','淬炼成功',icon(9),'强化 +'+get().state.forge[i],true);rites.pulse(document.querySelector('#popup .gearTitle'))}
-    if(k==='divine'){audio.hit('gem','battle',.85);rites.notice('divineDrop','神装降世',`<i class="sigil" style="background-position:${(i.slot+5)%3*50}% ${Math.floor((i.slot+5)/3)*50}%"></i>`,G.itemName(i)+' · 已入神藏',true)}
+    if(k==='seal'||k==='recycle')audio.hit('gold','ding',.77);
+    if(k==='claim'){audio.hit('gold','ding',.77);rites.notice('coins','领取灵石',icon(1),'+'+i)}
+    if(k==='craft'){audio.hit('bubbles','ui',.35);audio.hit('gold','ding',.68,.16);rites.notice('kiln','开炉成丹',icon(2),G.pills[i].name)}
+    if(k==='learn'){audio.hit('level','ding',.67);rites.notice('study','功法精进',icon(5),G.spells[i].name)}
+    if(k==='forge'){audio.hit('forge','ui',.32);audio.hit('level','ding',.63,.095);rites.notice('hammer','淬炼成功',icon(9),'强化 +'+get().state.forge[i],true);rites.pulse(document.querySelector('#popup .gearTitle'))}
+    if(k==='divine'){audio.hit('gem','ding',.77);rites.notice('divineDrop','神装降世',`<i class="sigil" style="background-position:${(i.slot+5)%3*50}% ${Math.floor((i.slot+5)/3)*50}%"></i>`,G.itemName(i)+' · 已入神藏',true)}
   }
   return {start,encounter,action,options,soundPanel,mix,face,arena,click,combat,before,reward,advance,journey:rites.journey,offline:rites.offline,pause:audio.pause,speedOptions};
 }

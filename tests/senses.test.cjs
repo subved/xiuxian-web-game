@@ -4,7 +4,7 @@ const assert=require('node:assert/strict');
 const vm=require('node:vm'),fs=require('node:fs');
 const G=require('../world.js');
 const source=file=>fs.readFileSync(require.resolve('../'+file+'.js'),'utf8');
-const {scenes,sceneFor,scores}=require('../soundscape.js').YunSound;
+const {scenes,sceneFor,scores,arrange}=require('../soundscape.js').YunSound;
 const studio=()=>{
   let now=0,frame,commands=[],hidden=false;
   const window={Yun:G};
@@ -70,14 +70,32 @@ test('影音偏好非法值回退，画质、天气与帧率不写入角色',()=
   const ui=studio(),parse=ui.window.YunPresentation.settings;
   const pref=parse({music:120,ambient:0,ui:-1,battle:40,shake:'true',eco:true,fps:120,quality:5,weather:'bad'});
   assert.equal(pref.music,47);assert.equal(pref.ambient,0);assert.equal(pref.fps,30);
+  assert.equal(parse({ui:0}).ding,0);assert.equal(parse({ui:0,ding:70}).ding,70);
   assert.equal(pref.weather,'auto');assert.equal(pref.quality,1);assert.ok(pref.eco);assert.equal(pref.shake,true);
   const weather=ui.window.YunScenery.weatherAt;
   assert.equal(weather('auto',900000),'mist');assert.equal(weather('snow',0),'snow');
 });
 test('八种场景配乐的谱面、循环时长和选曲条件',()=>{
   assert.equal(Object.keys(scenes).length,8);
-  for(const [id,[,,tempo,,score,n]] of Object.entries(scenes)){
-    const secs=scores[score].reduce((v,[note,beats])=>{assert.ok((note===0||note>=48&&note<90)&&beats>0);return v+beats},0)*60/tempo*n;
+  for(const [id,{bpm,parts,duration}] of Object.entries(scenes)){
+    let secs=0;
+    assert.ok(new Set(parts.map(p=>p[0])).size>=3);
+    for(const [index,[theme]] of parts.entries()){
+      const {notes,beats,chords}=scores[theme];
+      assert.equal(beats,chords.length*2);
+      assert.ok(notes.every(([,p,n])=>(!p||p>=48&&p<90)&&n>0));
+      const section=arrange(id,index),voices=new Set();
+      assert.equal(section.duration,beats*(60/bpm));secs+=section.duration;
+      let t=0;
+      for(const e of section.events){
+        assert.ok(e.at>=t&&e.at<section.duration);
+        assert.ok(e.pitch===0||e.pitch>=32&&e.pitch<=88);
+        assert.ok(e.level>0&&e.level<1&&Math.abs(e.pan)<=1);
+        t=e.at;voices.add(e.voice);
+      }
+      for(const voice of ['silk','bass','zheng','qin','xiao'])assert.ok(voices.has(voice),id+' '+theme+' '+voice);
+    }
+    assert.ok(Math.abs(duration-secs)<1e-6);
     const [min,max]=id==='home'?[240,360]:['study','travel','abyss'].includes(id)?[180,240]:[120,180];
     assert.ok(secs>=min&&secs<=max,id+' '+secs);
   }
@@ -113,21 +131,38 @@ test('声音只能在交互后启动，隐藏、静音和长时间挂机时音�
     async close(){this.state='closed'}
   }
   const window={AudioContext},document={hidden:false};
-  const env=vm.createContext({window,document,setInterval:f=>tasks.push(f),setTimeout:f=>f(),clearInterval(){}});
+  const env=vm.createContext({window,document,setInterval:f=>tasks.push(f),setTimeout:f=>f(),clearInterval(){},clearTimeout(){}});
   vm.runInContext('Math.random=()=>{throw Error("音频不可修改战斗随机序列")}',env);
-  vm.runInContext(source('soundscape'),env);
+  for(const f of ['orchestra','timbres','soundscape'])vm.runInContext(source(f),env);
   const bus=window.YunSound.create(),state=G.fresh(0,()=>.5);
-  const o={music:60,ambient:28,battle:65,ui:53,sleep:true};
+  const o={music:60,ambient:28,battle:65,ui:53,ding:67,sleep:true};
   const request={state,settings:o,view:'home',paused:false};
-  bus.sync(request);assert.equal(context,undefined);bus.interact(false);bus.sync(request);
+  bus.sync(request);bus.offline('level');assert.equal(context,undefined);
+  bus.interact(false);bus.sync(request);bus.interact(false);
+  assert.equal(sources.filter(n=>n.buffer.duration===1.12).length,1);
   assert.equal(bus.info().playing,'arrival');assert.ok(sources.length>=2);
   const full=gains[1].gain.value,ui=gains[3].gain.value;
   context.currentTime=601;bus.sync(request);assert.ok(bus.info().reduceMix);
   assert.ok(gains[1].gain.value<full);assert.equal(gains[3].gain.value,ui);
   bus.interact(false);bus.sync(request);assert.equal(gains[1].gain.value,full);
   state.quiet=true;bus.sync(request);assert.equal(context.state,'suspended');
+  const silenced=sources.length;
+  bus.offline('gold');bus.hit('level','ding');assert.equal(sources.length,silenced);
   state.quiet=false;document.hidden=true;bus.sync(request);assert.equal(context.state,'suspended');
   document.hidden=false;bus.sync(request);assert.equal(context.state,'running');
+  const first=sources.length;
+  assert.ok(bus.hit('level','ding',.77));
+  assert.equal(bus.hit('gold','ding'),false);assert.equal(bus.hit('tap'),false);
+  assert.equal(sources.length,first+1);assert.equal(sources.at(-1).playbackRate.value,1);
+  context.currentTime+=1;
+  const ding=gains[5].gain.value;
+  o.ding=0;bus.sync(request);assert.equal(gains[5].gain.value,0);
+  assert.equal(bus.hit('level','ding'),false);assert.equal(bus.hit('gold'),false);
+  assert.ok(bus.hit('tap'));assert.equal(gains[3].gain.value,ui);
+  o.ding=67;bus.sync(request);assert.equal(gains[5].gain.value,ding);
+  const fight={...request,state:{...state,sex:'female',run:{z:2},repeat:true},view:'zones',boss:true};
+  bus.sync(fight);assert.equal(bus.info().playing,'travel');
+  context.currentTime+=3;bus.sync(fight);assert.equal(bus.info().playing,'boss');
   const count=sources.length;
   for(const k of Object.keys(scenes)){
     context.currentTime+=3;bus.sync({...request,preview:k});assert.equal(bus.info().playing,k);
@@ -139,13 +174,13 @@ test('声音只能在交互后启动，隐藏、静音和长时间挂机时音�
     assert.ok(clip.every(v=>Number.isFinite(v)&&Math.abs(v)<2.5));
     assert.ok(clip.some(v=>Math.abs(v)>.01));
   }
-  for(const k of ['music','battle','ui','ambient'])o[k]=0;
-  bus.sync(request);assert.ok(gains.slice(1,5).every(g=>!g.gain.value));
+  for(const k of ['music','battle','ui','ambient','ding'])o[k]=0;
+  bus.sync(request);assert.ok(gains.slice(1,6).every(g=>!g.gain.value));
   bus.destroy();assert.equal(context.state,'closed');
 });
 test('无 Web Audio 环境可继续游玩，未授权播放时不建声音图',()=>{
   const ctx=vm.createContext({window:{},document:{hidden:false}});
-  vm.runInContext(source('soundscape'),ctx);
+  for(const f of ['orchestra','timbres','soundscape'])vm.runInContext(source(f),ctx);
   const a=ctx.window.YunSound.create();
   a.interact(true);assert.equal(a.info().state,'waiting');
   a.interact(false);a.hit('blade');a.sync({state:G.fresh(0),settings:{}});assert.ok(a.info().miss);
@@ -166,4 +201,55 @@ test('同一场地连续施法只创建一层特效，旧帧不能清掉新招�
   assert.equal(canvas.width,180);assert.equal(created,1);
   frames.shift()(1500);assert.equal(removed,0);
   frames.shift()(1500);assert.equal(removed,1);
+});
+test('四种提示音是独立的单击声，起音短、余音衰减、无削波',()=>{
+  const voices=require('../timbres.js').YunTimbres,{cues}=require('../soundscape.js').YunSound;
+  const samples=new Map(cues.map(([label,key])=>[label,voices.material(key)]));
+  const rate=voices.rate;
+  const energy=(a,ms)=>a.slice(ms*rate/1000,(ms+40)*rate/1000).reduce((t,v)=>t+v*v,0);
+  assert.deepEqual([...samples.keys()],['升级','领奖','神装','破境']);
+  for(const a of samples.values()){
+    assert.ok(a.every(x=>Number.isFinite(x)&&Math.abs(x)<1));
+    assert.ok(a.slice(0,rate*.01).some(x=>Math.abs(x)>.5));
+    assert.ok(energy(a,0)>energy(a,100)&&energy(a,100)>energy(a,240));
+    assert.equal(a[0],0);assert.equal(Math.abs(a.at(-1)),0);
+  }
+  assert.ok(samples.get('升级').length>samples.get('领奖').length);
+  assert.equal(new Set([...samples.values()].map(a=>a.length)).size,4);
+});
+test('音色线程和本地备用合成完全相同，双声道混响独立，音源不消耗战斗随机数',()=>{
+  const V=require('../timbres.js').YunTimbres;
+  let packet;
+  const self={postMessage:data=>packet=data};
+  const scope=vm.createContext({self,importScripts(){}});
+  vm.runInContext('Math.random=()=>{throw Error("禁止使用全局随机数")}',scope);
+  vm.runInContext(source('timbres'),scope);
+  self.onmessage({data:{sampleRate:48000}});
+  assert.equal(Object.keys(packet.bank).length,11);
+  for(const [key,raw] of Object.entries(packet.bank)){
+    assert.ok(Buffer.from(raw.buffer).equals(Buffer.from(V.material(key).buffer)),key);
+  }
+  assert.equal(packet.room.length,2);
+  assert.ok(!Buffer.from(packet.room[0].buffer).equals(Buffer.from(packet.room[1].buffer)));
+  for(const a of packet.room)assert.ok(a.every(v=>Number.isFinite(v)&&Math.abs(v)<1));
+});
+test('所有场景的每个段落都可渲染，手机端的同时发声数有界',()=>{
+  const {roots,material,tune,rate}=require('../timbres.js').YunTimbres;
+  const buf=new Map();
+  for(const [id,scene] of Object.entries(scenes)){
+    let end=[],at=0,peak=0;
+    for(let i=0;i<scene.parts.length*2;i++){
+      const {events,duration}=arrange(id,i%scene.parts.length);
+      for(const e of events){
+        if(!buf.has(e.voice))buf.set(e.voice,material(e.voice));
+        const actual=buf.get(e.voice).length/rate;
+        const len=e.pitch?Math.min(actual*tune(roots[e.voice])/tune(e.pitch),e.len+(['xiao','silk'].includes(e.voice)?.09:.58)):actual;
+        assert.ok(Number.isFinite(len)&&len>0&&len<=4.5);
+        end=end.filter(t=>t>at+e.at);end.push(at+e.at+len);
+        peak=Math.max(peak,end.length);
+      }
+      at+=duration;
+    }
+    assert.ok(peak<=32,id+' · '+peak);
+  }
 });
