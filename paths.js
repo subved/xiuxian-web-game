@@ -1,7 +1,7 @@
 /* 云岫问仙 · 灵兽、法宝、洞府、工坊和历练。规则只读游戏时钟，不访问 DOM。 */
 (function(root){
 'use strict';
-function create(){
+function create(rewardDivisor){
   let G;
   const list=n=>Array(n).fill(0);
   const pick=(n,rng)=>Math.floor(rng()*n);
@@ -115,7 +115,7 @@ function create(){
   const mapYield=x=>x.spirits[4]?2:1.3;
   const cauldronGuard=s=>.15*training(s).combat;
   // Elite herb and ore income overlaps the 24-hour estate. Boss specials do not.
-  const materialRate=.12,rareRate=.2;
+  const materialRate=.12/rewardDivisor,rareRate=.2/rewardDivisor;
   const arrayBonus=4,essenceBonus=30;
   const buildings=[
     ['灵田','收获灵草或灵果'],['聚灵阵','每级提高 '+arrayBonus+'% 静修速度'],

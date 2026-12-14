@@ -4,7 +4,7 @@
 const {G,rng}=require('./progression.cjs');
 const assert=require('node:assert/strict');
 const {Road:R,X}=G;
-function run(school=0,seed=931,rotate=false,allDay=false){
+function run(school=0,seed=931,rotate=false,allDay=false,foreground=false){
   const random=rng(seed),minute=60000;
   let s=G.fresh(0,random);
   G.chooseRole(s,'male','云游子');G.join(s,school);G.learn(s,G.schoolArts[school][0].id);G.breathe(s);
@@ -24,8 +24,8 @@ function run(school=0,seed=931,rotate=false,allDay=false){
   }
   const power=()=>G.stats({...s,buffs:[0,0,0],paths:{...s.paths,effects:[0,0,0]}}).power;
   let maxAt=null;
-  const tick=ms=>{
-    G.advance(s,s.clock+ms,random);
+  const tick=(ms,offline=false)=>{
+    G.advance(s,s.clock+ms,random,{offline});
     if(s.lv===G.MAX&&maxAt===null)maxAt=days();
   };
   function train(){
@@ -140,12 +140,12 @@ function run(school=0,seed=931,rotate=false,allDay=false){
     if(!allDay)stop();
     if(rotate)equipArt(4);
     // For the all-day profile, keep the same run active until the next visit.
-    tick(R.day-50*minute);
+    tick(R.day-50*minute,!foreground);
     if(allDay)assert.ok(s.run&&s.repeat);
     s=G.restore(JSON.stringify(s));
   }
   const x=s.paths;
-  return {school:G.schools[school].name,grade:G.grades[s.fate.grade].name,seed,rotate,allDay,spirits:X.spiritCount(x),maxAt,days:days(),rank:G.rank(s.lv),power:power(),snapshots,
+  return {school:G.schools[school].name,grade:G.grades[s.fate.grade].name,seed,rotate,allDay,foreground,spirits:X.spiritCount(x),maxAt,days:days(),rank:G.rank(s.lv),power:power(),snapshots,
     learned:G.schoolArts[school].map(sp=>s.known[sp.id]),claimedAt,progress,badges,marks:s.road.marks,depths:x.depths,tower:x.floor,forge:s.forge,pet:x.pets[x.companion]?.lv,
     artifact:x.artLv,style:x.mastery[x.style],inscriptions:s.equip.map(g=>g?.mark),relics:s.equip.map(g=>g?.seal),gear:s.equip.map(g=>g?.q),clears:s.clears};
 }
@@ -159,7 +159,8 @@ if(require.main===module){
   const school=Number(process.argv[2]||0);
   const seeds=process.argv[3]==='series'?sampleSeeds:[Number(process.argv[3]||931)];
   for(const seed of seeds){
-    const result=run(school,seed,process.argv.includes('rotate'),process.argv.includes('all-day'));
+    const foreground=process.argv.includes('foreground');
+    const result=run(school,seed,process.argv.includes('rotate'),foreground||process.argv.includes('all-day'),foreground);
     console.log(JSON.stringify({...result,complete:completed(result)}));
     if(!completed(result)||result.maxAt<100)process.exitCode=1;
   }

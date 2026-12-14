@@ -45,8 +45,8 @@ test('neither speed nor a multi-day absence grants extra cycles, loot or estate 
     const s=novice();s.speed=speed;s.paths.build.fill(2);
     G.gain(s,1e9);assert.equal(G.start(s,0),'');
     const t=save(s);
-    const a=G.advance(s,3*day,rng(733)),b=G.advance(t,G.CAP,rng(733));
-    assert.equal(a.practice,day);assert.equal(a.delta,day);assert.equal(a.estate,day);assert.equal(a.dungeonTime,day);assert.equal(s.road.time,day);
+    const a=G.advance(s,3*day,rng(733),{offline:true}),b=G.advance(t,G.CAP,rng(733),{offline:true});
+    assert.equal(a.dungeonSpeed,1);assert.equal(a.practice,day);assert.equal(a.delta,day);assert.equal(a.estate,day);assert.equal(a.dungeonTime,day);assert.equal(s.road.time,day);
     assert.equal(s.paths.minutes,1440);
     for(const k of ['kills','stones','gear','materials','battleXP'])assert.deepEqual(a[k],b[k]);
     assert.deepEqual(s.run,t.run);

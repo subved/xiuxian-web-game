@@ -21,12 +21,12 @@ function spanTime(ms){
   if(mins<1440)return Math.floor(mins/60)+'时'+(mins%60?mins%60+'分':'');
   return Math.floor(mins/1440)+'天'+(mins%1440>=60?Math.floor(mins%1440/60)+'时':'');
 }
-function shortTime(ms){
+function shortTime(ms,round=Math.ceil){
   if(ms<=0)return '已满';
-  const minutes=Math.ceil(ms/60000);
+  const minutes=round(ms/60000);
   if(minutes>=60)return Math.floor(minutes/60)+'小时'+(minutes%60?minutes%60+'分':'');
   if(ms<=1000)return '1秒内';
-  const seconds=Math.ceil(ms/1000);
+  const seconds=round(ms/1000);
   return (seconds>=60?Math.floor(seconds/60)+'分':'')+(seconds%60?seconds%60+'秒':'');
 }
 const ico=k=>`<svg class="ico" aria-hidden="true"><use href="#i-${k}"/></svg>`;
@@ -45,11 +45,13 @@ try {
   if(raw) {try{s=G.restore(raw)}catch{lost=true;const old=localStorage.getItem(BACK);if(old)s=G.restore(old)}}
 }catch{storageOK=false}
 if(!s)s=G.fresh();
-let settling=false;
-const idleLimits=`自动连战固定 1 倍速。洞府、秘境、静修与周天每次离线最多结算 ${G.CAP/3600000} 小时。`;
+// Attribute each interval to the visibility at its start. The first interval
+// (including a reload or imported save) was spent outside this session.
+let settling=false,away=true;
+const idleLimits=`秘境在线按所选倍速战斗，切到后台或关闭页面后固定 1 倍速。洞府、秘境、静修与周天每次离线最多结算 ${G.CAP/3600000} 小时。`;
 // Commit a replay only when complete. Closing this tab leaves the previous save intact.
-function replayDungeon(now){
-  const copy=JSON.parse(JSON.stringify(s)),steps=G.settlement(copy,now);
+function replayDungeon(now,offline){
+  const copy=JSON.parse(JSON.stringify(s)),steps=G.settlement(copy,now,Math.random,{offline});
   const dialog=$('settling'),meter=$('replayProgress'),name=G.zones[copy.run.z].name;
   settling=true;meter.value=0;put('replayLabel',name+' · 0%');
   dialog.showModal();
@@ -64,21 +66,22 @@ function replayDungeon(now){
       setTimeout(pump,0);return;
     }
     s=copy;settling=false;dialog.close();save();drawHUD();drawSheet();
-    if(!el.open)offReport(result.value);
+    if(offline&&!el.open)offReport(result.value);
     else notify('秘境结算完成 · 击败 '+n(result.value.kills)+' 只妖兽');
   }
   setTimeout(pump,0);
 }
 $('settling').addEventListener('cancel',e=>e.preventDefault());
-function advanceClock(){
+function advanceClock(offline=away){
   const now=Date.now();
+  away=document.hidden;
   if(!s.sex){s.clock=now;return null}
   if(G.autoDungeon(s)&&now-s.clock>=1800000){
-    replayDungeon(now);return null;
+    replayDungeon(now,offline);return null;
   }
-  return G.advance(s,now);
+  return G.advance(s,now,Math.random,{offline});
 }
-const offline=advanceClock();
+const onLoad=advanceClock();
 function save(){
   if(paused||settling)return;
   try {
@@ -256,15 +259,15 @@ function showProfile(){
     <div class="actions">${btn('bag','查看装备')}${btn('spells','查看功法','btn primary')}</div>`);
 }
 function offReport(e){
-  popup('归山有获',`<div class="summary">${icon(4)}<h4>离线静修 ${shortTime(e.practice)}</h4><p class="jade">静修 +${n(e.amount)} 修为${e.battleXP?' · 秘境 +'+n(e.battleXP)+' 修为':''}</p>${e.gain?'<p>连升 '+e.gain+' 重，现为'+G.rank(s.lv)+'</p>':''}</div>
-  ${e.dungeonTime?`<p class="centertext">秘境 ${shortTime(e.dungeonTime)} · ${e.dungeonSpeed} 倍速 · ${s.run?(s.repeat?'连战中':'战斗中'):'已结束'}</p>`:''}
+  popup('归山有获',`<div class="summary">${icon(4)}<h4>离线静修 ${shortTime(e.practice,Math.floor)}</h4><p class="jade">静修 +${n(e.amount)} 修为${e.battleXP?' · 秘境 +'+n(e.battleXP)+' 修为':''}</p>${e.gain?'<p>连升 '+e.gain+' 重，现为'+G.rank(s.lv)+'</p>':''}</div>
+  ${e.dungeonTime?`<p class="centertext">秘境 ${shortTime(e.dungeonTime,Math.floor)} · ${e.dungeonSpeed} 倍速 · ${s.run?(s.repeat?'连战中':'战斗中'):'已结束'}</p>`:''}
   ${e.dungeonTime||e.stones?`<div class="facts">
     ${e.dungeonTime?`<span>击败 <b>${n(e.kills)}</b></span><span>通关 <b>${n(e.wins)} 次</b></span><span>装备 <b>+${n(e.gear)}</b></span><span>掉落丹药 <b>+${n(e.pills)}</b></span>`:''}
-    <span>灵石合计 <b>+${n(e.stones)}</b></span><span>洞府 <b>${shortTime(e.estate)}</b></span></div>`:''}
+    <span>灵石合计 <b>+${n(e.stones)}</b></span><span>洞府 <b>${shortTime(e.estate,Math.floor)}</b></span></div>`:''}
   ${e.materials?.some(Boolean)?'<div class="supplies">'+e.materials.map((v,i)=>v?'<span>'+['灵草','玄铁','心得','灵果','炼丹','灵纹石','洗髓砂','精魄'][i]+' '+(v>0?'+':'')+n(v)+'</span>':'').join('')+'</div>':''}
   ${J.notices()}
   ${e.divine?btn('vault','离线获得极品神装 ×'+e.divine+' · 查看神藏','legendNotice'):''}
-  <p class="hint">${idleLimits}${G.atGate(s)&&G.ready(s)?'修为与周天已满，请在九境图中破境。':''}</p>
+  <p class="hint">${G.autoDungeon(s)?'当前已恢复 '+s.speed+' 倍连战。':''}${idleLimits}${G.atGate(s)&&G.ready(s)?'修为与周天已满，请在九境图中破境。':''}</p>
   <div class="actions">${!s.sex?btn('roles','选择角色','btn primary'):btn('close','继续修行','btn primary')}${G.atGate(s)?btn('realms','查看九境图'):''}</div>`,'offline');
 }
 
@@ -435,7 +438,7 @@ function zoneInfo(i,tier=0){
     <div class="routeRewards"><strong>${shown?'首领掉率':'首通必得'} · ${d.mark}装备${shown?' '+dropPct(G.bossGearRate(tier)):''} · 丹药${shown?' '+dropPct(G.pillRates.boss):''}</strong>
       <p>${shown?dropPct(z.bossMaterials)+' 概率获得':'首通获得'}${z.prefix}精魄 ×1${tier?' 和灵纹石 ×'+tier:shown?'':'，另赠 '+50*(i+1)+' 灵石'}。${shown?'':'重复挑战掉率 '+dropPct(z.bossMaterials)+'。'}${pets?pets+'可结契。':''}</p>
       <p>神装掉率 · ${divineOdds(tier)}。${i>=6?'首领专属 · '+X.legends[i-6][0]:''}</p></div>
-    <div class="actions routeAction">${locked?`<span>${ico('lock')}${locked}</span>`:`<span class="${power<goal?'red':'jade'}">战力 ${short(power)}</span>`+btn('start','进入'+d.name+'秘境 · '+(s.repeat?'连战 1 倍':'单轮 '+s.speed+' 倍'),'btn primary',i*4+tier)}</div>`,'zone');
+    <div class="actions routeAction">${locked?`<span>${ico('lock')}${locked}</span>`:`<span class="${power<goal?'red':'jade'}">战力 ${short(power)}</span>`+btn('start','进入'+d.name+'秘境 · '+(s.repeat?'连战 ':'单轮 ')+s.speed+' 倍','btn primary',i*4+tier)}</div>`,'zone');
 }
 function progressTrack(b,z){
   return `<ol class="track" aria-label="秘境路线">${z.mobs.map((mob,j)=>{
@@ -470,7 +473,7 @@ function battle(){
   const hint=lost?'即将回满气血，从第 1 关重新挑战':b.between?(boss?'已通关，即将再次进入':G.elite(b.z,b.w)?'精英已败 · 气血回复 15%':'妖兽已败，前往下一场'):
     warning?'蓄力 · '+warning[0]+'，'+warning[1]:
     '敌技 · '+G.moveFor(b)[0]+'　'+(s.active.map(id=>G.spells[id].name).join(' · ')||'拜师可习法术');
-  return panel(title,`<div class="bar"><span class="gold">${name}</span><span>${right}</span>${G.autoDungeon(s)?'<span class="jade">挂机 1 倍</span>':btn('speed',G.battleSpeed(s)+' 倍速','btn smallbtn')}</div>
+  return panel(title,`<div class="bar"><span class="gold">${name}</span><span>${right}</span>${btn('speed',G.battleSpeed(s)+' 倍速','btn smallbtn')}</div>
     ${single?'':progressTrack(b,z)}
     <div class="arena ${warning?'danger':''} ${boss?'boss':''}" style="--color:${z.color}">
       <div class="unit" id="playerUnit"><div class="rim">${icon(0)}</div>${pet>=0?'<div class="battlePet" title="'+J.petName(pet)+'">'+J.buddyPic(pet)+'</div>':''}<strong>${safe(s.name)}</strong>${hpbar(b.hp,p.hp)}</div>
@@ -741,8 +744,8 @@ function settings(){
   popup('洞府设置',`<div class="rule"><span>界面音效</span>${toggle('audio',s.quiet?'关':'开',!s.quiet)}</div>
     <div class="rule"><span>飘叶与战斗特效</span>${toggle('reduce',s.reduced?'关':'开',!s.reduced)}</div>
     <div class="rule"><span>修为与周天圆满时</span>${toggle('auto','自动升重',s.auto)}</div>
-    <div class="rule"><span>秘境挂机 · 1 倍速</span>${toggle('repeat','自动连战',s.repeat)}</div>
-    <div class="rule"><span>单轮、试炼与通天塔</span>${btn('speed',s.speed+' 倍速','btn smallbtn')}</div>
+    <div class="rule"><span>秘境通关或战败后</span>${toggle('repeat','自动连战',s.repeat)}</div>
+    <div class="rule"><span>在线战斗倍速</span>${btn('speed',s.speed+' 倍速','btn smallbtn')}</div>
     <div class="rule"><span>角色形象 · ${s.sex==='female'?'女修':'男修'}</span>${btn('roles','切换形象','btn smallbtn')}</div>
     <p class="hint">${storageOK?'进度自动保存在当前浏览器。'+idleLimits:'当前环境不能保存进度，请及时导出存档。'} 换设备或清理浏览器前请先备份。</p>
     <div class="actions">${btn('export','导出存档')}${btn('import','导入存档')}${btn('guide','玩法说明')}</div>`,'settings');
@@ -750,7 +753,7 @@ function settings(){
 function guide(){
   popup('问仙小记',`<div class="desc"><strong>洞府修炼</strong><p>修为与周天同时圆满方可升重。点击每秒修为查看修速明细。吐纳增加 5 秒常驻静修的修为，调息 30 秒。周天按实际结算时长积累。点击百日问道查看阶段目标。点击左上角头像可以改名、切换男女形象，两者共用存档与属性。</p></div>
     <div class="desc"><strong>秘境历练</strong><p>普通妖兽首回合施法，此后每三回合一次。精英每三回合施法。首领第 2 回合起交替使用两种技能，半血狂暴，出招时免疫定身。御剑追击由你手动发动，造成 ${G.sword.percent}% 攻击伤害，冷却 ${G.sword.cd} 回合。</p></div>
-    <div class="desc"><strong>自动连战</strong><p>在线和离线挂机都以 1 倍速战斗。通关或战败后保留战利品，回满气血，按原难度从第一关重新挑战。关闭连战可在本轮结束后停下，撤离可立即停止。单轮秘境、通天塔、破境试炼和问道试炼可以切换 1 倍和 3 倍速。</p></div>
+    <div class="desc"><strong>自动连战</strong><p>在线可在战斗页切换 1 倍和 3 倍速。同样时间里，3 倍速能打 3 倍的回合，每次击杀独立掉落。切到后台或关掉游戏后，秘境按 1 倍速结算。通关或战败后保留战利品，回满气血，按原难度从第一关重新挑战。关闭连战可在本轮结束后停下，撤离可立即停止。通天塔、破境试炼和问道试炼不连战。</p></div>
     <div class="desc"><strong>万象</strong><p>在「万象 · 法宝」查看寻宝任务，达标后手动领取。首件自动出战，之后可自由换宝。法宝共享祭炼，各自唤醒器灵。战斗中预约换宝，本轮结束生效。还可孵化灵卵、挑战通天塔。开辟灵田，经营洞府，自动积攒材料。奇遇会等你回来选择。</p></div>
     <div class="desc"><strong>灵根与功法</strong><p>灵根品阶影响修炼速度，五行决定天赋。剑修、灵修、体修、水修、炎修资质越高，对应功法威力越强，研习花费越少。灵根不限制拜师。装配两门功法可触发五行效果，在功法页可查看详情和调整施法顺序。</p></div>
     <div class="desc"><strong>装备与神藏</strong><p>每件装备有 1 至 5 个随机词条。各境界均不再随机生成聚气，神戒与套装的固定修速加成不变。普通难度神装掉率为${divineOdds()}，掉落后自动收入神藏。</p></div>
@@ -830,16 +833,20 @@ function act(a,id,target){
       popup('灵石',`<div class="summary">${icon(1)}<h4>${n(s.stones)} 枚</h4></div><p>击败妖兽、完成仙途指引及分解装备可得灵石，可用于强化装备、炼丹与精进法术。</p><div class="actions">${btn('task','仙途指引')}${btn('zones','前往秘境','btn primary')}</div>`);break;
     case 'audio':s.quiet=!s.quiet;if(modal==='settings')settings();else notify(s.quiet?'已关闭音效':'已开启音效');break;
     case 'reduce':s.reduced=!s.reduced;settings();break;
-    case 'speed':G.setSpeed(s,s.speed===1?3:1);if(modal==='settings')settings();break;
+    case 'speed':
+      G.setSpeed(s,s.speed===1?3:1);
+      if(modal==='settings')settings();
+      else if(G.autoDungeon(s))notify('在线连战 '+s.speed+' 倍，离线固定 1 倍');
+      break;
     case 'auto':s.auto=!s.auto;G.ascend(s);if(modal==='settings')settings();else notify(s.auto?'小境界自动升重，大境界手动突破':'双项圆满后，可手动升重');break;
     case 'repeat':
       G.setRepeat(s,!s.repeat);
       if(modal==='settings')settings();
-      else notify(s.repeat?'已开启连战，在线和离线均为 1 倍速':s.run?'本轮结束后停止连战':'已关闭自动连战');
+      else notify(s.repeat?'在线连战 '+s.speed+' 倍，离线固定 1 倍':s.run?'本轮结束后停止连战':'已关闭自动连战');
       break;
     case 'export':exportSave();break;
     case 'import':importSave();break;
-    case 'acceptImport':if(pending){s=pending;pending=null;advanceClock();openView('home');if(!s.sex)showRoles();else notify('进度已恢复')}break;
+    case 'acceptImport':if(pending){s=pending;pending=null;advanceClock(true);openView('home');if(!s.sex)showRoles();else notify('进度已恢复')}break;
     case 'task':showTask();break;
     case 'claim':{
       const gold=G.claim(s);if(gold){close();notify('领取灵石 ×'+gold)}break
@@ -967,7 +974,12 @@ function suspend(){
   el.querySelector('.cross').hidden=true;
 }
 window.addEventListener('storage',e=>{if(e.key===KEY&&e.newValue)suspend()});
-document.addEventListener('visibilitychange',()=>{update();save()});
+document.addEventListener('visibilitychange',()=>{
+  // A backgrounded replay can finish after the next resume. Its waiting
+  // interval also needs the offline speed until we have caught up.
+  if(settling){if(document.hidden)away=true;return}
+  update();save();
+});
 window.addEventListener('pagehide',()=>{if(!paused&&!settling&&!document.hidden){advanceClock();save()}});
 window.addEventListener('pageshow',e=>{if(e.persisted)location.reload()});
 function scenery(){
@@ -1011,6 +1023,6 @@ if(!s.sex){
   showRoles();
   if(warning)el.querySelector('.hint').append(' '+warning);
 }else if(warning)popup('存档提示','<p>'+warning+'</p>'+btn('close','确定','btn'));
-else if(offline)offReport(offline);
+else if(onLoad?.offline)offReport(onLoad);
 setInterval(()=>{if(!document.hidden)update()},180);
 })();

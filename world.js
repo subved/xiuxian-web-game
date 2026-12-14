@@ -1,7 +1,9 @@
 /* 云岫问仙 · 时钟、战斗和物品。这里不依赖 DOM，在线和离线共用同一套规则。 */
 (function (root) {
   'use strict';
-  const X=(typeof module!=='undefined'&&module.exports?require('./paths.js'):root.YunPaths)();
+  // At 3x the player earns three rolls per former roll, not a second multiplier.
+  const rewardDivisor=3;
+  const X=(typeof module!=='undefined'&&module.exports?require('./paths.js'):root.YunPaths)(rewardDivisor);
   const Road=typeof module!=='undefined'&&module.exports?require('./road.js'):root.YunRoad;
   const {need,ready}=Road;
   const realms = ['炼气','筑基','金丹','元婴','化神','炼虚','合体','大乘','渡劫'];
@@ -49,18 +51,18 @@
     {name:'长生佩',skill:'归元',effect:'每回合回复最大气血的 3%'},
     {name:'乾坤戒',skill:'纳灵',effect:'静修速度 +'+ringBonus+'%'}
   ];
-  const dropOdds={mob:100000,boss:10000};
+  const dropOdds={mob:100000*rewardDivisor,boss:10000*rewardDivisor};
   const tiers=[
     {name:'普通',hp:1,atk:1,drop:1,mark:'',bonus:0,cost:0},
     {name:'困难',hp:2.5,atk:1.5,drop:2,mark:'玄纹',bonus:8,cost:8},
     {name:'噩梦',hp:6,atk:2.5,drop:5,mark:'地纹',bonus:16,cost:16},
     {name:'炼狱',hp:15,atk:4,drop:10,mark:'天纹',bonus:24,cost:24}
   ];
-  const gearRates={normal:.01,elite:.03,boss:.06,perTier:.02};
-  const pillRates={mob:.005,boss:.04};
+  const gearRates={normal:.01/rewardDivisor,elite:.03/rewardDivisor,boss:.06/rewardDivisor,perTier:.02/rewardDivisor};
+  const pillRates={mob:.005/rewardDivisor,boss:.04/rewardDivisor};
   const bossGearRate=tier=>gearRates.boss+gearRates.perTier*tier;
-  // One shared unit exactly represents XP / 10, stones / 12 and legacy saves.
-  const dungeonDivisor=60,payoutUnits={xp:6,stones:5};
+  // 180 units exactly represent XP / 30, stones / 36 and earlier save fractions.
+  const dungeonDivisor=60*rewardDivisor,payoutUnits={xp:6,stones:5};
   const emptyCarry=()=>({xp:0,stones:0,divisor:dungeonDivisor});
   const sword={percent:120,cd:6};
   const mutations=[
@@ -222,7 +224,7 @@
     ['太初雷狱',76,'劫天','万雷归一，雷龙在劫云中睁开双眼。',[28,29,30,63,59,62,109,60,27,26,110,111,58,15,31],[3,6,9,12,14],2600,2.75,'#d6b2ff',.23,1.10,1,.98]
   ].map(([name,lv,prefix,desc,mobs,elites,scale,difficulty,color,bossMaterials,mobHp=1,mobAtk=1,bossHealth=1],i)=>({
     i,name,lv,prefix,desc,mobs,elites,scale,difficulty,color,boss:mobs.at(-1),
-    bossMaterials,mobHp,mobAtk,bossHealth,
+    bossMaterials:bossMaterials/rewardDivisor,mobHp,mobAtk,bossHealth,
     // Earlier enemies retain their order, ranks and IDs. The tower also uses this roster.
     originalMobs:mobs.filter(id=>id<64),
     power:Math.round(scale*difficulty*[340,380,410,450,500,570,670,775,900,1150][i])
@@ -715,23 +717,15 @@
   }
   const isDungeon=b=>!!b&&!b.trial&&!b.tower&&!b.vow;
   const autoDungeon=s=>s.repeat&&isDungeon(s.run);
-  const battleSpeed=s=>autoDungeon(s)?1:s.speed;
+  const battleSpeed=(s,offline=false)=>offline&&isDungeon(s.run)?1:s.speed;
+  // elapsed is always measured in 1x combat milliseconds. A speed or visibility
+  // change never rounds, rescales or clears the fraction of a turn already earned.
   const turnMs=1050;
-  // Retain the fraction of the turn already played when changing modes.
-  function rescaleTurn(s,old){
-    const speed=battleSpeed(s);
-    if(s.run&&speed!==old)s.run.elapsed=Math.floor(s.run.elapsed*old/speed);
-  }
   function setSpeed(s,speed){
-    if(speed!==1&&speed!==3)return;
-    const old=battleSpeed(s);
-    s.speed=speed;
-    rescaleTurn(s,old);
+    if(speed===1||speed===3)s.speed=speed;
   }
   function setRepeat(s,on){
-    const old=battleSpeed(s);
     s.repeat=on;
-    rescaleTurn(s,old);
     const pending=pendingResult(s.run);
     if(!on&&pending)finish(s,pending);
   }
@@ -951,12 +945,14 @@
     if(!b.enemy)kill(s,b,m,rng);
     return {damage,blocked,skill:'御剑追击',school:0,boss:isBoss(b),critical:false,heal:0,incoming:0};
   }
-  function advance(s,now,rng=Math.random) {
-    return settlement(s,now,rng,0).next().value;
+  // The caller knows whether the page was visible during the interval.
+  // A short tab switch is still offline, a long foreground interval is still live.
+  function advance(s,now,rng=Math.random,options) {
+    return settlement(s,now,rng,options,0).next().value;
   }
   // Only the browser's long replay yields to paint progress. Keep one clock
   // and one report so the estate cap and timed effects are processed once.
-  function* settlement(s,now,rng=Math.random,batch=2048) {
+  function* settlement(s,now,rng=Math.random,{offline=false}={},batch=2048) {
     if(!Number.isFinite(now)||now<=s.clock)return null;
     const gap=now-s.clock,practice=Math.min(gap,CAP);
     // Both timestamps keep their own remaining time, including on old v3 saves.
@@ -965,9 +961,9 @@
       s.buffs[2]+=Math.min(gap,s.paths.effects[0]-s.clock);
     const startLv=s.lv,initialStones=s.stones,kills=s.kills,gears=s.gearCount,divines=divineCount(s);
     const battle=s.run?.reward,priorXP=battle?.xp||0,priorCores=battle?.cores||0;
-    const dungeon=isDungeon(s.run)?s.run:null,speedAtStart=battleSpeed(s);
+    const dungeon=isDungeon(s.run)?s.run:null,speedAtStart=battleSpeed(s,offline);
     const priorWins=dungeon?.wins||0,priorPills=battle?.pills.reduce((a,v)=>a+v,0)||0;
-    const end=s.clock+practice,period=turnMs/speedAtStart;
+    const end=s.clock+practice;
     let amount=0,event=null,dungeonTime=0,steps=0;
     const x=s.paths,startMat=[x.herbs,x.iron,x.wisdom,x.fruit,s.crafted,x.runes,x.sand];
     while(s.clock<end) {
@@ -978,21 +974,24 @@
       // Split only when BOTH conditions can be met. Banked XP must never cause
       // one-millisecond polling during a multi-day practice cycle.
       if(s.auto&&s.lv<MAX&&!atGate(s))step=Math.min(step,Math.max(1,Road.left(s),Math.ceil((need(s.lv)-s.xp)*1000/speed)));
-      if(b)step=Math.min(step,Math.max(1,period-b.elapsed));
+      if(b)step=Math.min(step,Math.ceil((turnMs-b.elapsed)/speedAtStart));
       s.clock+=step;
       s.road.time=Math.min(Road.at[MAX],s.road.time+step);
       if(s.lv<MAX){const add=step*speed/1000;amount+=add;gain(s,add)}
       X.clock(s,step,rng);
       if(b&&b===dungeon)dungeonTime+=step;
-      if(b){b.elapsed+=step;if(b.elapsed>=period){b.elapsed-=period;event=beat(s,rng)}}
+      if(b){
+        b.elapsed+=step*speedAtStart;
+        if(b.elapsed>=turnMs){b.elapsed-=turnMs;event=beat(s,rng)}
+      }
       if(batch&&++steps%batch===0&&s.clock<end)yield 1-(end-s.clock)/practice;
     }
     s.clock=now;
     if(gap>=60000){
-      log(s,'离线修炼 '+Math.floor(practice/60000)+' 分钟，修为 +'+Math.floor(amount)+'。','jade');
+      if(offline)log(s,'离线修炼 '+Math.floor(practice/60000)+' 分钟，修为 +'+Math.floor(amount)+'。','jade');
       const materials=[x.herbs,x.iron,x.wisdom,x.fruit,s.crafted,x.runes,x.sand].map((v,i)=>v-startMat[i]);
       materials.push((battle?.cores||0)-priorCores);
-      return {offline:true,delta:practice,practice,estate:practice,dungeonTime,dungeonSpeed:dungeon?speedAtStart:0,wins:(dungeon?.wins||0)-priorWins,
+      return {offline,delta:practice,practice,estate:practice,dungeonTime,dungeonSpeed:dungeon?speedAtStart:0,wins:(dungeon?.wins||0)-priorWins,
         pills:(battle?.pills.reduce((a,v)=>a+v,0)||0)-priorPills,
         materials,amount:Math.floor(amount),battleXP:(battle?.xp||0)-priorXP,
         gain:s.lv-startLv,stones:s.stones-initialStones,kills:s.kills-kills,gear:s.gearCount-gears,divine:divineCount(s)-divines};
@@ -1069,13 +1068,15 @@
     if(s?.paths)delete s.paths.autoGuard;
     X.migrateTreasures(s?.paths,s?.run?.nextArtifact);
     if(!X.valid(s?.paths))throw Error('万象存档不完整');
-    if(s.lootCarry===undefined)s.lootCarry=emptyCarry();
-    // Migrate V11.12 tenths and V11.13 thirtieths without losing earned fractions.
+    if(s.lootCarry===undefined)s.lootCarry={xp:0,stones:0,divisor:10};
+    // Keep fractions from V11.12 (10), V11.13 (30) and V11.14 (60).
     const carry=s.lootCarry,unit=carry?.divisor===undefined?10:carry.divisor;
-    if(![10,30,dungeonDivisor].includes(unit)||!['stones','xp'].every(k=>integer(carry?.[k],unit-1)))throw Error('秘境收益余数无效');
+    if(![10,30,60,dungeonDivisor].includes(unit)||!['stones','xp'].every(k=>integer(carry?.[k],unit-1)))throw Error('秘境收益余数无效');
     if(unit!==dungeonDivisor){
-      // Old auto battles used the selected speed. Keep progress within this turn.
-      if(autoDungeon(s)&&s.speed===3&&integer(s.run.elapsed,turnMs/3-1))rescaleTurn(s,s.speed);
+      // Earlier saves stored wall time within a turn. Only V11.14 auto
+      // dungeons ran at 1x even if the player's selected speed was 3x.
+      const oldSpeed=unit===60&&autoDungeon(s)?1:s.speed;
+      if(s.run&&oldSpeed===3&&integer(s.run.elapsed,turnMs/3-1))s.run.elapsed*=oldSpeed;
       const scale=dungeonDivisor/unit;
       s.lootCarry={xp:carry.xp*scale,stones:carry.stones*scale,divisor:dungeonDivisor};
     }

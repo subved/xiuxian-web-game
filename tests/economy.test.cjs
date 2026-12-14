@@ -40,8 +40,8 @@ test('每档首通保底，之后装备、丹药和材料可以全部落空，�
   }
 });
 test('重复刷取的装备、丹药、材料各自独立判定，四档装备附带相应灵纹',()=>{
-  for(let t=0;t<4;t++)for(const [w,gear,pill] of [[0,.01,.005],[2,.03,.005],[boss,[.06,.08,.1,.12][t],.04]]){
-    const rate=w===boss ? .32 : .12;
+  for(let t=0;t<4;t++)for(const [w,gear,pill] of [[0,.01/3,.005/3],[2,.01,.005/3],[boss,[.06,.08,.1,.12][t]/3,.04/3]]){
+    const rate=w===boss ? .32/3 : .04;
     const miss=kill(encounter(t,w),gear,pill,rate);
     assert.equal(miss.gear+sum(miss.pills)+miss.cores+miss.runes,0);
     const item=kill(encounter(t,w),gear-1e-6);
@@ -58,13 +58,13 @@ test('重复刷取的装备、丹药、材料各自独立判定，四档装备�
 });
 test('反复撤离和读档不丢掉不足一点的秘境修为和灵石',()=>{
   let s=encounter(0,0);const stones=s.stones,xp=s.xp;
-  for(let i=0;i<60;i++){
+  for(let i=0;i<180;i++){
     if(i){G.start(s,0);s.run.enemy=1}
     kill(s);G.finish(s,'leave');s=reload(s);
   }
-  assert.equal(s.stones-stones,35);assert.equal(s.xp-xp,6);assert.deepEqual(s.lootCarry,{xp:0,stones:0,divisor:60});
+  assert.equal(s.stones-stones,35);assert.equal(s.xp-xp,6);assert.deepEqual(s.lootCarry,{xp:0,stones:0,divisor:180});
   for(const bad of [-1,1.5,10,null])assert.throws(()=>reload({...s,lootCarry:{xp:bad,stones:0}}));
-  for(const divisor of [30,60])for(const bad of [-1,1.5,divisor,null])assert.throws(()=>reload({...s,lootCarry:{xp:bad,stones:0,divisor}}));
+  for(const divisor of [30,60,180])for(const bad of [-1,1.5,divisor,null])assert.throws(()=>reload({...s,lootCarry:{xp:bad,stones:0,divisor}}));
 });
 test('收成倒计时跨分钟和读档仍准确，全天恰好 288 次产出',()=>{
   const s=G.fresh(0,half),x=s.paths;
@@ -80,14 +80,14 @@ test('离线报告只列本次新增的秘境修为、精魄和灵纹石，按�
   const s=G.fresh(0,half),r=rng(88);
   s.lv=45;s.clears[0]=1;s.paths.depths[0]=3;G.start(s,0,3);
   G.advance(s,20000,r);
-  const prev={...s.run.reward},b=reload(s),e=G.advance(b,160000,r);
+  const prev={...s.run.reward},b=reload(s),e=G.advance(b,800000,r,{offline:true});
   const next=b.run.reward;
   assert.ok(next.cores>prev.cores);
   assert.equal(e.battleXP,next.xp-prev.xp);
   assert.equal(e.materials[7],next.cores-prev.cores);assert.equal(e.materials[5],next.runes-prev.runes);
   assert.equal(e.materials[5],e.materials[7]*3);
   assert.equal(e.stones,next.stones-prev.stones);
-  assert.equal(G.advance(b,160000,r),null);
+  assert.equal(G.advance(b,800000,r),null);
 });
 test('V11.3 的战果和进行中存档可沿用，旧战利品只补展示数据，不会重新发放',()=>{
   for(const active of [true,false]){
@@ -97,6 +97,6 @@ test('V11.3 的战果和进行中存档可沿用，旧战利品只补展示数�
     const copy=reload(s),r=(copy.run||copy.result).reward;
     assert.deepEqual(copy.paths,s.paths);assert.equal(copy.stones,s.stones);assert.equal(copy.xp,s.xp);
     assert.deepEqual([r.cores,r.runes],[1,2]);assert.deepEqual(reload(copy),copy);
-    assert.deepEqual(copy.lootCarry,{xp:0,stones:0,divisor:60});
+    assert.deepEqual(copy.lootCarry,{xp:0,stones:0,divisor:180});
   }
 });

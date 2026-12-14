@@ -156,11 +156,11 @@ test('吐纳冷却、任务奖励不可重复领取',()=>{
 
 test('离线静修与洞府最多 24 小时，再次读取或倒拨时间无收益',()=>{
   const s=G.fresh(0,half);s.auto=false;
-  const e=G.advance(s,36*3600000);
+  const e=G.advance(s,36*3600000,half,{offline:true});
   assert.equal(e.delta,G.CAP);assert.equal(e.practice,86400000);assert.equal(e.estate,86400000);assert.equal(e.dungeonTime,0);
   assert(Math.abs(s.xp-(18+.55*86400))<1e-8);
   const prev=JSON.stringify(s);
-  G.advance(s,36*3600000);G.advance(s,5000);assert.equal(JSON.stringify(s),prev);
+  G.advance(s,36*3600000,half,{offline:true});G.advance(s,5000);assert.equal(JSON.stringify(s),prev);
 });
 
 test('丹药增益按实际时长生效，重复服用延长，过期不多算',()=>{
@@ -176,13 +176,13 @@ function disciple(){
   const s=G.fresh(0,half);s.lv=8;
   G.join(s,0);G.learn(s,0);return s;
 }
-test('新角色保留三倍速偏好，挂机固定每 1050 毫秒一回合，通关后自动重进',()=>{
+test('新角色在线连战默认三倍速，每 350 毫秒一回合，通关后自动重进',()=>{
   const s=disciple();
   G.chooseRole(s,'male');
   assert.equal(s.repeat,true);assert.equal(s.speed,3);assert.equal(s.run,null);
   assert.equal(G.start(s,0),'');
-  G.advance(s,1049,half);assert.equal(s.run.turn,0);
-  G.advance(s,1050,half);assert.equal(s.run.turn,1);
+  G.advance(s,349,half);assert.equal(s.run.turn,0);
+  G.advance(s,350,half);assert.equal(s.run.turn,1);
   const r=reload(s);G.advance(r,90000,half);
   assert(r.run.wins>=2);assert.equal(r.run.wins,r.clears[0]);assert.equal(r.result,null);
   G.finish(r,'leave');const wins=r.clears[0];G.advance(r,120000,half);
@@ -209,13 +209,13 @@ test('散修初探青竹林可带回装备，拜师修炼后能通关，首通�
   const s=disciple();s.repeat=false;G.start(s,0);G.advance(s,30000,half);const a=s.result.reward;
   const carry=s.lootCarry.stones;
   G.start(s,0);G.advance(s,60000,half);
-  assert.equal((a.stones-s.result.reward.stones)*60+2*carry-s.lootCarry.stones,3000);
+  assert.equal((a.stones-s.result.reward.stones)*180+2*carry-s.lootCarry.stones,9000);
 });
 
 test('跨境限制、前置通关限制、失败后可重新挑战',()=>{
   const s=G.fresh(0,half);s.repeat=false;assert(G.start(s,5));s.lv=5;assert(G.start(s,1));
   s.clears[0]=1;assert.equal(G.start(s,1),'');G.advance(s,60000,half);
-  assert.equal(s.result.status,'loss');assert(!s.clears[1]);assert.equal(s.kills,2);assert.equal(s.lootCarry.stones,50);
+  assert.equal(s.result.status,'loss');assert(!s.clears[1]);assert.equal(s.kills,2);assert.equal(s.lootCarry.stones,110);
   assert.equal(G.start(s,1),'');G.finish(s,'leave');assert.equal(s.result.status,'leave');
 });
 
@@ -411,13 +411,13 @@ test('七类随机词条和旧版聚气分别作用于实战、静修和妖兽�
   assert(G.skillFactor(s,0)<f);
   s.repeat=false;G.start(s,0);G.advance(s,60000,half);
   const raw=Math.round(6*1.1)+8*Math.round(6*1.1*1.16)+2*Math.round(12*1.1*1.16)+Math.round(24*1.1*1.16);
-  assert.equal(s.result.reward.stones,50+Math.floor(raw/12));assert.equal(s.lootCarry.stones,raw*5%60);
+  assert.equal(s.result.reward.stones,50+Math.floor(raw/36));assert.equal(s.lootCarry.stones,raw*5%180);
   G.unequip(s,gear.slot);assert.equal(G.bonuses(s).stones,0);assert(G.rate(s)<speed);
 });
 test('神装按每只妖兽独立判定，概率边界精确，不挤掉普通掉落',()=>{
-  assert.deepEqual(G.dropOdds,{mob:100000,boss:10000});
+  assert.deepEqual(G.dropOdds,{mob:300000,boss:30000});
   const s=G.fresh(0,half);
-  for(const [boss,denom] of [[false,1e5],[true,1e4]]){
+  for(const [boss,denom] of [[false,3e5],[true,3e4]]){
     assert(G.rollRelic(s,0,boss,sequence(.999/denom)));
     assert.equal(G.rollRelic(s,0,boss,sequence(1/denom)),null);
     assert.equal(G.rollRelic(s,0,boss,half),null);
@@ -518,7 +518,7 @@ test('御剑追击不会阻止精英第 3 回合重击，击败回复 15%，无�
   s.run.hp=20;s.run.enemy=1;
   G.beat(s,half);
   assert.equal(s.run.hp,20+Math.round(G.stats(s).hp*.15));
-  assert.equal(s.clears[0],0);assert.equal(s.run.reward.stones,1);assert.equal(s.lootCarry.stones,5);assert.equal(s.run.wins,0);
+  assert.equal(s.clears[0],0);assert.equal(s.run.reward.stones,0);assert.equal(s.lootCarry.stones,65);assert.equal(s.run.wins,0);
   G.beat(s,half);assert.equal(s.run.w,3);assert.equal(s.run.turn,0);
 });
 
@@ -542,7 +542,7 @@ test('十境首领第二回合发动主招，御剑不改变其伤害和效果',
 
 test('普通、精英、首领的新概率在实际掉落中生效，第三关不会误判为首领',()=>{
   const boss=G.zones[9].mobs.length-1;
-  for(const [w,rate] of [[0,1/100000],[2,1/100000],[boss,1/10000]]){
+  for(const [w,rate] of [[0,1/300000],[2,1/300000],[boss,1/30000]]){
     for(const [roll,success] of [[rate-.0000001,true],[rate,false]]){
       const s=G.fresh(0,half);s.lv=G.MAX;s.xp=0;s.clears.fill(1);
       G.start(s,9);s.run.w=w;s.run.enemy=1;
