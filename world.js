@@ -1,6 +1,7 @@
 /* 云岫问仙 · 时钟、战斗和物品。这里不依赖 DOM，在线和离线共用同一套规则。 */
 (function (root) {
   'use strict';
+  const X=(typeof module!=='undefined'&&module.exports?require('./paths.js'):root.YunPaths)();
   const realms = ['炼气','筑基','金丹','元婴','化神','炼虚','合体','大乘','渡劫'];
   const digits = '一二三四五六七八九';
   // The saved level is zero-based. There is no extra rank beyond 渡劫九重.
@@ -66,6 +67,7 @@
     a[root.key]+=root.value;
     for(const g of equipment)if(g)for(const [key,val] of g.mods)a[key]+=val;
     if(divine(equipment[3]))a.speed+=45;
+    X.add(s,equipment,a);
     return a;
   }
   const pills = [
@@ -80,61 +82,91 @@
   ];
   // extra = additional attack multiplier, heal = fraction of max HP.
   const spells = [
-    ['流云剑诀',3,1.5,0,0,'飞剑追击'],
+    ['流云剑诀',3,1.55,.02,0,'飞剑追击'],
     ['万剑归宗',5,3.5,0,0,'剑阵齐发'],
     ['斩月式',7,5,.08,0,'斩月回生'],
-    ['回春术',3,.65,.12,0,'灵叶回春'],
+    ['回春术',3,.95,.072,0,'灵叶回春'],
     ['缠藤咒',5,1.65,0,1,'藤蔓束缚'],
     ['枯木逢春',6,2.6,.25,0,'万木复苏'],
-    ['惊雷诀',4,1.9,0,0,'雷霆落下'],
+    ['惊雷诀',4,2.05,.015,0,'雷霆落下'],
     ['玄武印',5,1.25,.06,1,'玄武镇压'],
     ['九霄雷狱',7,3.8,0,1,'天雷降世']
   ].map(([name,cd,mul,heal,stun,flavor],id)=>({
     id,name,cd,mul,heal,stun,flavor,school:Math.floor(id/3),lv:[0,4,13][id%3],price:[0,160,850][id%3]
   }));
-const beasts = [
+  const beasts = [
     '青岚狼','碧鳞蛇','九尾灵狐','夜翼蝠','玄冰蝎','啸月白虎','噬焰鸦','熔岩巨灵',
     '赤炎牛王','幽魂使','紫睛魔猿','九幽蛟龙','镇门金狮','金雷麒麟','焚天神凰','太古苍龙',
     '瘴云蟾','铁甲鳄','枯骨灵鹿','镇泽玄武','逐星鲨','赤甲蟹将','噬魂海妖','吞星巨鲲',
-    '金翎鹏','六牙白象','赤发夜叉','不动明王','紫电豹','霜羽雷鸮','三首狱犬','灭世雷龙'
+    '金翎鹏','六牙白象','赤发夜叉','不动明王','紫电豹','霜羽雷鸮','三首狱犬','灭世雷龙',
+    '灰竹鼠','翠刀螳','黑鬃山猪','苍鬃狼王','霜蚕','冰窟蛛','雪影貂','寒潭蟒',
+    '地火蜥','赤钩蝎','煤山魈','赤鬃熊王','引魂灯','鬼面蛛','白骨校尉','阴司鬼将',
+    '铜翎鹤','白玉盘羊','金背穿山甲','云纹狻猊','翠屏孔雀','枯木妖','金睛猞猁','赤焰灵狐',
+    '月华海蜇','深渊灯鲛','珊瑚蛟','玄铁鹏','青狮天将','踏云天马','紫雷夔牛','金翼雷蛇'
   ];
-  // Elite positions are one-based like the route shown to the player. Only the last node is a boss.
   const zones = [
-    ['青竹林',0,'青竹','竹海深处，狐火引路。',[0,1,0,3,1,2],[3],1,1,'#8ddfb4'],
-    ['寒月洞',5,'霜华','月光落在冰封的洞口。',[3,4,0,3,4,5],[3,5],2.6,1,'#9fdbff'],
-    ['赤焰谷',12,'赤霄','熔岩翻涌，业火不熄。',[6,7,4,6,3,7,8],[3,6],6.1,1.12,'#ffa679'],
-    ['幽冥渊',21,'幽冥','幽雷响起，深渊苏醒。',[9,10,3,1,9,10,11],[3,6],15,1.28,'#d7b0ff'],
-    ['凌霄殿',31,'凌霄','金阙云开，神凰振羽。',[12,13,6,12,7,6,13,14],[3,7],39,1.5,'#ffce78'],
-    ['天外天',41,'太虚','苍龙盘踞，天门之外还有天。',[13,14,12,9,13,12,14,15],[3,7],98,1.72,'#ffe8a4'],
-    ['大荒泽',50,'沧溟','瘴雾漫过枯林，玄武背负古碑浮出水泽。',[16,17,18,1,16,17,10,18,19],[3,6,8],230,1.94,'#90e0bc'],
-    ['葬星海',59,'星澜','星河倒悬入海，巨鲲一息吞尽千星。',[20,21,22,17,21,20,9,22,23],[3,6,8],540,2.16,'#a4c8ff'],
-    ['浮屠天宫',68,'梵天','钟鸣九霄，金身法相镇守最后一重天门。',[24,25,26,12,24,25,13,24,26,27],[3,6,9],1250,2.4,'#ffd28b'],
-    ['太初雷狱',76,'劫天','万雷归一，雷龙在劫云中睁开双眼。',[28,29,30,13,29,28,26,30,29,28,30,31],[3,6,8,11],2600,2.75,'#d6b2ff']
+    ['青竹林',0,'青竹','竹叶簌簌，林间传来一声低嗥。',[32,33,34,1,0,35],[3],1,1,'#8ddfb4'],
+    ['寒月洞',5,'霜华','月光落在冰封的水面，一道黑影掠过潭底。',[36,3,37,38,4,39],[3,5],2.6,1,'#9fdbff'],
+    ['赤焰谷',12,'赤霄','地火翻涌，熊掌的焦痕直通谷底。',[40,6,41,42,7,8,43],[3,6],6.1,1.12,'#ffa679'],
+    ['幽冥渊',21,'幽冥','鬼灯下沉，渊底传来铁甲相击之声。',[44,45,9,3,10,46,47],[3,6],15,1.28,'#d7b0ff'],
+    ['凌霄殿',31,'凌霄','古殿无人，白虎依旧守着登天石阶。',[48,49,50,52,54,12,51,5],[3,7],39,1.5,'#ffce78'],
+    ['天外天',41,'太虚','九重云门洞开，麒麟踏雷而至。',[24,61,25,48,59,51,60,13],[3,7],98,1.72,'#ffe8a4'],
+    ['大荒泽',50,'沧溟','瘴雾漫过枯林，玄武背负古碑浮出水泽。',[16,17,18,53,45,10,50,11,19],[3,6,8],230,1.94,'#90e0bc'],
+    ['葬星海',59,'星澜','星河倒悬入海，巨鲲一息吞尽千星。',[56,20,21,57,17,22,11,58,23],[3,6,8],540,2.16,'#a4c8ff'],
+    ['青丘天宫',68,'青丘','九重幻境尽头，白狐踏月，九尾如云。',[54,52,55,53,61,26,18,60,14,2],[3,6,9],1250,2.4,'#ffd28b'],
+    ['太初雷狱',76,'劫天','万雷归一，雷龙在劫云中睁开双眼。',[28,29,30,63,59,62,60,27,26,58,15,31],[3,6,8,11],2600,2.75,'#d6b2ff']
   ].map(([name,lv,prefix,desc,mobs,elites,scale,difficulty,color],i)=>({
     i,name,lv,prefix,desc,mobs,elites,scale,difficulty,color,boss:mobs.at(-1),
     power:Math.round(scale*difficulty*[340,380,410,450,500,570,670,775,900,1150][i])
   }));
-  // Name, description, attack multiplier, fraction of defense pierced, extra max HP damage, self healing.
+  // Attack multiplier, defense penetration, HP damage, healing, cooldown delay.
+  const patterns=[
+    ['奋力扑击，造成 125% 伤害',1.25],
+    ['利爪破甲，忽略 35% 防御',1.05,.35],
+    ['毒伤额外扣除 2% 最大气血',.88,0,.02],
+    ['汲取生机，回自身 6% 气血',1,0,0,.06],
+    ['封脉，冷却中的法术延后 1 回合',.9,0,0,0,1],
+    ['穿透一半防御，额外扣血 3%',1,.5,.03],
+    ['重创，造成 150% 伤害',1.5],
+    ['反噬，造成 120% 伤害并回复 8% 气血',1.2,0,0,.08]
+  ];
+  const moves=[
+    '疾风扑咬','淬毒獠牙','九尾迷心','饮血','冰棘穿刺','白虎啸月','烬羽','熔岩震地',
+    '蛮牛冲撞','夺魄','裂山拳','幽蛟噬魂','狮吼','麒麟掣电','涅槃火','苍龙逆鳞',
+    '吐瘴','钢颚','枯荣咒','玄甲回潮','碎星咬','断浪钳','缚魂触须','星海鲸吞',
+    '金羽穿云','踏地','夜叉夺焰','明王破障','电光突袭','霜鸣','三首噬心','万雷归墟',
+    '啮足','双镰斩','冲撞','群狼扑杀','寒丝','霜网','掠影','寒牙',
+    '灼尾','火毒针','落岩','焚爪','引魂','腐毒蛛丝','断骨斩','百鬼夜行',
+    '穿云喙','裂石角','碎甲','镇邪吼','迷眸','根须汲取','伏袭','赤焰缚心',
+    '麻痹触手','幽灯噬咬','截潮','裂空','狮王盾击','踏星','轰雷震','翼刃'
+  ];
+  const kinds=[0,2,4,3,1,6,2,0,6,3,6,5,4,6,7,5,2,1,3,7,1,0,4,5,1,6,7,5,1,4,7,6,
+    0,1,6,6,4,2,0,1,0,2,1,6,3,2,1,5,1,0,1,6,4,3,0,5,4,3,5,1,6,4,6,5];
+  const monsterSkills=moves.map((name,id)=>[name,...patterns[kinds[id]]]);
   const powers=[
-    ['狐火','造成 165% 伤害',1.65],
-    ['霜牙','造成 145% 伤害，忽略一半防御',1.45,.5],
-    ['浴火','造成 150% 伤害，回复自身 8% 气血',1.5,0,0,.08],
-    ['蚀魂','额外扣除你 6% 的最大气血',1,0,.06],
-    ['凰焰','造成双倍伤害',2],
-    ['逆鳞','造成 180% 伤害，忽略一半防御',1.8,.5],
+    ['群狼扑杀','造成 145% 伤害',1.45],
+    ['寒牙','造成 145% 伤害，忽略一半防御',1.45,.5],
+    ['焚爪','造成 150% 伤害，回复自身 8% 气血',1.5,0,0,.08],
+    ['百鬼夜行','额外扣除你 6% 的最大气血',1,0,.06],
+    ['白虎啸月','造成双倍伤害',2],
+    ['麒麟掣电','造成 180% 伤害，忽略一半防御',1.8,.5],
     ['玄甲回潮','造成 160% 伤害，回复自身 12% 气血',1.6,0,0,.12],
     ['星海鲸吞','造成 150% 伤害，额外扣除你 10% 的最大气血',1.5,0,.1],
-    ['明王破障','无视防御，造成 180% 伤害',1.8,1],
+    ['九尾迷心','无视防御造成 180% 伤害，法术冷却延后 1 回合',1.8,1,0,0,1],
     ['万雷归墟','造成双倍伤害，无视一半防御，额外扣血 12%',2,.5,.12]
   ];
-  const elitePower=['重击','造成 150% 伤害',1.5];
   const isBoss=b=>b.w===zones[b.z].mobs.length-1;
   const elite=(z,w)=>zones[z].elites.includes(w+1);
   const nodeType=(z,w)=>isBoss({z,w})?'首领':elite(z,w)?'精英':'妖兽';
-  // The telegraph and the actual attack share the same timing, including in trials.
+  function moveFor(b){
+    if(b.tower)return monsterSkills[foe(b).id];
+    if(b.trial)return gates[b.trial].trial.move;
+    return isBoss(b)?powers[b.z]:monsterSkills[zones[b.z].mobs[b.w]];
+  }
   function special(b,turn=b.turn+1){
-    if(isBoss(b))return turn%4===0?powers[b.z]:null;
-    return elite(b.z,b.w)&&turn%3===0?elitePower:null;
+    const phase=b.tower?3:isBoss(b)?4:3;
+    const first=!b.tower&&!isBoss(b)&&!elite(b.z,b.w)?1:phase;
+    return turn>=first&&(turn-first)%phase===0?moveFor(b):null;
   }
   const missions = [
     ['凝神吐纳','在洞府凝神吐纳一次','home',s=>s.breaths>0||s.lv>=8,30],
@@ -149,10 +181,10 @@ const beasts = [
     ['金丹大道','突破至金丹期','home',s=>s.lv>=18,1000],
     ['踏破幽冥','通关幽冥渊','zones',s=>s.clears[3]>0,1500],
     ['凌霄之巅','通关凌霄殿','zones',s=>s.clears[4]>0,2200],
-    ['苍龙问道','通关天外天','zones',s=>s.clears[5]>0,5000],
+    ['踏雷问道','通关天外天','zones',s=>s.clears[5]>0,5000],
     ['雾锁大荒','通关大荒泽','zones',s=>s.clears[6]>0,6000],
     ['星河归海','通关葬星海','zones',s=>s.clears[7]>0,8000],
-    ['天宫问心','通关浮屠天宫','zones',s=>s.clears[8]>0,9000],
+    ['天宫问心','通关青丘天宫','zones',s=>s.clears[8]>0,9000],
     ['渡劫圆满','修至渡劫九重','home',s=>s.lv===MAX,10000],
     ['万雷归寂','通关太初雷狱','zones',s=>s.clears[9]>0,20000]
   ];
@@ -165,11 +197,11 @@ const beasts = [
     {name:'元神出窍', rules:[['zone',3,3],['skills',1,3],['stones',1000]]},
     {name:'炼神还虚', rules:[['zone',5,4],['forge',8],['pill',5,2]]},
     {name:'神形合一', rules:[['zone',1,6],['temper',4,3],['trial',1]],
-      trial:{title:'归一心劫',z:3,scale:210}},
+      trial:{title:'归一心劫',z:3,scale:210,id:11,move:['蚀魂','额外扣除 6% 最大气血',1,0,.06]}},
     {name:'万法归一', rules:[['zone',1,7],['skills',2,5],['stones',5000],['trial',1]],
-      trial:{title:'涅槃火劫',z:4,scale:500}},
+      trial:{title:'涅槃火劫',z:4,scale:500,id:14,move:['凰焰','造成双倍伤害',2]}},
     {name:'引雷淬体', rules:[['zone',1,8],['temper',4,5],['elixirs',9],['trial',1]],
-      trial:{title:'九霄雷劫',z:5,scale:1120}}
+      trial:{title:'九霄雷劫',z:5,scale:1120,id:15,move:['逆鳞','造成 180% 伤害，忽略一半防御',1.8,.5]}}
   ];
   // The requirements panel and the transaction below use the same counts.
   function requirements(s,to){
@@ -215,7 +247,7 @@ const beasts = [
   }
   function fresh(now=Date.now(),rng=Math.random) {
     const s={v:3,sex:null,fate:rollFate(rng),vault:[],trialWon:0,name:'云归客',lv:0,xp:18,stones:120,sect:-1,clock:now,created:now,
-      auto:true,repeat:false,speed:1,quiet:false,reduced:false,
+      auto:true,repeat:true,speed:3,quiet:false,reduced:false,paths:X.init(),
       breaths:0,nextTap:0,crafted:0,quest:0,kills:0,uid:1,gearCount:0,
       pills:[2,1,1],buffs:[0,0,0],clears:zones.map(()=>0),equip:slots.map(()=>null),
       forge:slots.map(()=>0),bag:[],known:spells.map(()=>0),active:[],logs:[],run:null,result:null};
@@ -267,12 +299,14 @@ const beasts = [
     const atk=Math.round((22*b+weapon+ring)*(1+a.atk/100)*(s.sect===0?1.15:1)*(s.buffs[1]>s.clock?1.4:1));
     const def=Math.round((5*b+armor)*(1+a.def/100));
     const hp=Math.round((175*b+jade)*(1+a.hp/100)*(s.sect===2?1.25:1));
-    const crit=10+Math.min(15,Math.floor(s.lv/4))+a.crit;
+    const crit=Math.min(100,10+Math.min(15,Math.floor(s.lv/4))+a.crit);
     const critDmg=160+a.critDmg;
     const total=s.active.reduce((p,id)=>p+(spells[id].mul+.75*spells[id].stun+spells[id].heal*5)*skillFactor(s,id,a)/spells[id].cd,0);
     const offense=atk*5*(1+.5*total)*(1+crit*(critDmg-100)/10000)*(divine(equipment[0])?1.18:1);
     const defense=(def*6+hp*.4)*(divine(equipment[1])?1.25:1)*(divine(equipment[2])?1.15:1);
-    return {atk,def,hp,crit,critDmg,bonus:a,power:Math.round(offense+defense)};
+    const pet=X.petAttack(s),x=s.paths;
+    const potential=pet*.32+(x.artLv*.012)+(x.style<0?0:.06+x.mastery[x.style]*.008);
+    return {atk,def,hp,crit,critDmg,bonus:a,power:Math.round((offense+defense)*(1+potential))};
   }
   const skillFactor=(s,id,a=bonuses(s))=>(1+Math.max(0,s.known[id]-1)*.2)*(1+(aptitude(s,spells[id].school).bonus+a.arts)/100);
   function price(s,id){
@@ -281,9 +315,10 @@ const beasts = [
   }
   const forgePrice=(s,i)=>Math.round(40*1.65**s.forge[i]);
   const sellPrice=it=>[5,11,25,55,130,0][it.q]*(it.zone+1);
-  function rollMods(q,rng){
-    const pool=Object.keys(affixes),[count,min,max]=rolls[q],mods=[];
+  function rollMods(q,rng,old=[],pins=[]){
+    const pool=Object.keys(affixes).filter(k=>!pins.some(i=>old[i][0]===k)),[count,min,max]=rolls[q],mods=[];
     for(let i=0;i<count;i++){
+      if(pins.includes(i)){mods.push(old[i]);continue}
       const key=pool.splice(rand(rng,pool.length),1)[0];
       mods.push([key,Math.round((min+rand(rng,max-min+1))*affixes[key].scale)]);
     }
@@ -293,21 +328,31 @@ const beasts = [
     const slot=rand(rng,4),roll=rng();
     const q=roll<.016?4:roll<.08?3:roll<.27?2:roll<.6?1:0;
     const quality=boss?Math.max(1,q):q;
+    return makeGear(s,z,slot,quality,rng);
+  }
+  function makeGear(s,z,slot,quality,rng){
     const value=Math.round(baseValues[slot]*zones[z].scale*(1+quality*.38)*(.96+rng()*.18));
     return {id:s.uid++,slot,zone:z,q:quality,value,mods:rollMods(quality,rng),locked:false};
+  }
+  function makeRelic(s,z,slot,rng){
+    const value=Math.round(baseValues[slot]*zones[z].scale*3.4);
+    return {id:s.uid++,slot,zone:z,q:5,value,mods:rollMods(5,rng),locked:true};
+  }
+  function legend(s,z,rng){
+    return {...makeRelic(s,z,X.legends[z-6][1],rng),seal:z-6};
   }
   function rollRelic(s,z,boss,rng=Math.random){
     const odds=boss?dropOdds.boss:dropOdds.mob;
     if(rng()>=1/odds)return null;
-    const slot=rand(rng,4),value=Math.round(baseValues[slot]*zones[z].scale*3.4);
-    return {id:s.uid++,slot,zone:z,q:5,value,mods:rollMods(5,rng),locked:true};
+    if(boss&&z>=6)return legend(s,z,rng);
+    return makeRelic(s,z,rand(rng,4),rng);
   }
-  const itemName=it=>divine(it)?relics[it.slot].name:zones[it.zone].prefix+['剑','袍','玉佩','戒'][it.slot];
+  const itemName=it=>it.seal!=null?X.legends[it.seal][0]:divine(it)?relics[it.slot].name:zones[it.zone].prefix+['剑','袍','玉佩','戒'][it.slot];
   // Normalize different slots and include utility rolls that do not increase combat power.
   function score(s,it){
     if(!it)return 0;
     const lines=it.mods.reduce((v,[key,n])=>v+n/affixes[key].scale,0);
-    return Math.round(100*boost(s,it)/baseValues[it.slot]+1.099**s.lv*(lines*3+(divine(it)?150:0)));
+    return Math.round(100*boost(s,it)/baseValues[it.slot]+1.099**s.lv*(lines*3+(divine(it)?150:0)+(it.seal!=null?140:0)+(it.gem!=null?25:0)));
   }
   function isBetter(s,a,b){
     if(!a||a===b)return false;
@@ -346,6 +391,7 @@ const beasts = [
   function toggleLock(s,id){
     const g=[...s.equip,...s.bag].find(it=>it?.id===id);
     if(!g||divine(g))return '无法更改锁定状态';
+    if(g.gem!=null||g.pins?.length)return '请先卸下宝石并解除词条锁定';
     g.locked=!g.locked;return '';
   }
   function bestSet(s){
@@ -424,9 +470,10 @@ const beasts = [
     return {id:zone.mobs[w],hp:Math.round(hp*scale),atk:Math.round(atk*scale),def:Math.round(def*scale)};
   }
   function foe(b){
+    if(b.tower)return X.guardian(b.tower);
     if(!b.trial)return monster(b.z,b.w);
-    const {scale,z}=gates[b.trial].trial;
-    return {id:zones[z].boss,hp:215*scale,atk:21*scale,def:4*scale};
+    const {scale,id}=gates[b.trial].trial;
+    return {id,hp:215*scale,atk:21*scale,def:4*scale};
   }
   const rewards=()=>({stones:0,xp:0,gear:0,pills:[0,0,0],recycled:0,kills:0,top:null,divine:0});
   function start(s,z){
@@ -441,10 +488,17 @@ const beasts = [
     if(s.trialWon===to)return '已通过本次试炼';
     return begin(s,t.z,to);
   }
-  function begin(s,z,trial){
-    const place=trial?gates[trial].trial.title:zones[z].name;
+  function startTower(s){
+    if(s.run)return '请先结束当前战斗';
+    if(!s.clears[0])return '先通关青竹林';
+    if(s.paths.floor>=X.maxFloor)return '通天塔已登顶';
+    const f=s.paths.floor+1;
+    return begin(s,X.towerZone(f),0,f);
+  }
+  function begin(s,z,trial,tower=0){
+    const place=tower?'通天塔 · '+tower+' 层':trial?gates[trial].trial.title:zones[z].name;
     s.result=null;
-    s.run={z,trial,w:trial?zones[z].mobs.length-1:0,turn:0,round:0,hp:stats(s).hp,cooldown:0,
+    s.run={z,trial,tower,w:trial||tower?zones[z].mobs.length-1:0,turn:0,round:0,hp:stats(s).hp,cooldown:0,
       cd:spells.map(()=>0),between:0,elapsed:0,reward:rewards(),history:['踏入'+place+'，灵力渐起。'],wins:0};
     s.run.enemy=foe(s.run).hp;
     log(s,'进入「'+place+'」。');return '';
@@ -453,8 +507,11 @@ const beasts = [
   function line(b,str){b.history.unshift(str);if(b.history.length>5)b.history.length=5}
   function finish(s,status){
     const b=s.run;if(!b)return;
-    s.result={status,z:b.z,w:b.w,wins:b.wins,reward:b.reward,trial:b.trial||0};
+    s.result={status,z:b.z,w:b.w,wins:b.wins,reward:b.reward,trial:b.trial||0,tower:b.tower||0};
     s.run=null;
+    if(b.tower){
+      log(s,'通天塔第 '+b.tower+' 层 · '+(status==='win'?'守关者已败，首通奖励已入账':'未通过，可再次挑战。'),status==='win'?'gold':'');return;
+    }
     if(b.trial){
       const title=gates[b.trial].trial.title;
       log(s,(status==='win'?'通过':status==='leave'?'退出':'未通过')+title+'。',status==='win'?'gold':'');
@@ -487,6 +544,8 @@ const beasts = [
       const p=Math.floor(rng()*3);s.pills[p]++;R.pills[p]++;picked.push(pills[p].name);
     }
     if(boss&&!s.clears[z]){stone+=50*(z+1);picked.push('首通奖励')}
+    X.drops(s,b,foe(b).id,rng);
+    if(boss)picked.push(zones[z].prefix+'精魄 +1');
     R.stones+=stone;s.stones+=stone;
     line(b,'灵石 +'+stone+(picked.length?' · '+picked.join(' · '):''));
   }
@@ -497,10 +556,16 @@ const beasts = [
       if(--b.between>0)return null;
       if(isBoss(b)){
         if(!s.repeat){finish(s,'win');return null}
+        delete b.revived;
         b.w=0;b.hp=stats(s).hp;b.round=0;b.cd.fill(0);b.cooldown=0;
       }else b.w++;
       b.turn=0;b.enemy=monster(b.z,b.w).hp;delete b.interrupted;
       line(b,'遭遇'+beasts[monster(b.z,b.w).id]+'！');return null;
+    }
+    const autoBlock=s.paths.autoGuard&&!b.cooldown&&!b.interrupted&&special(b);
+    if(autoBlock){
+      const a=assist(s,rng);
+      if(!s.run||b.between)return a;
     }
     const m=foe(b),p=stats(s);b.turn++;b.round++;
     b.cooldown=Math.max(0,b.cooldown-1);
@@ -508,27 +573,40 @@ const beasts = [
     const cast=s.active.find(id=>b.cd[id]===0);
     const skill=spells[cast],critical=rng()<p.crit/100;
     const factor=skill?skillFactor(s,cast,p.bonus):0;
-    const damage=Math.max(1,Math.round((p.atk*(1+(skill?skill.mul*factor:0))*(critical?p.critDmg/100:1)*(.94+.12*rng())-m.def)*bossFactor(s,b)));
-    const recovery=(skill?skill.heal*factor:0)+(divine(s.equip[2]) ? .03 : 0);
+    const support=X.support(s,b,p,critical);
+    const damage=support.damage+Math.max(1,Math.round((p.atk*(1+(skill?skill.mul*factor:0))*(critical?p.critDmg/100:1)*(.94+.12*rng())-m.def)*bossFactor(s,b)));
+    const recovery=(skill?skill.heal*factor:0)+(divine(s.equip[2]) ? .03 : 0)+support.healing;
     const heal=Math.min(Math.max(0,p.hp-b.hp),Math.round(recovery*p.hp));
     b.hp+=heal;
     if(skill)b.cd[cast]=skill.cd;
     b.enemy=Math.max(0,b.enemy-damage);
-    const event={damage,critical,heal,skill:skill?.name||'普攻',school:skill?.school,boss:isBoss(b),incoming:0};
+    const event={damage,critical,heal,skill:skill?.name||'普攻',school:skill?.school,boss:isBoss(b),incoming:0,combo:support.notes.join('·')};
+    if(support.notes.length)line(b,event.combo+(support.damage?' · 协战 +'+support.damage:''));
     if(!b.enemy){kill(s,b,m,rng);return event}
-    const stun=skill?.stun||b.interrupted;delete b.interrupted;
+    const stun=skill?.stun||b.interrupted||support.stun;delete b.interrupted;
     const move=!stun&&special(b,b.turn);
-    const [name,,scale=1,pierce=0,burn=0,restore=0]=move||[];
+    const [name,,scale=1,pierce=0,burn=0,restore=0,delay=0]=move||[];
+    if(delay)for(let j=0;j<b.cd.length;j++)if(b.cd[j])b.cd[j]=Math.min(10,b.cd[j]+delay);
+    if(b.tower&&b.tower%4===3&&!stun)b.enemy=Math.min(m.hp,b.enemy+Math.round(m.hp*.03));
     if(restore)b.enemy=Math.min(m.hp,b.enemy+Math.round(m.hp*restore));
-    const incoming=Math.max(1,Math.round(m.atk*scale-p.def*(1-pierce)))+Math.round(p.hp*burn);
-    const hit=stun?0:Math.max(1,Math.round(incoming*(divine(s.equip[1]) ? .8 : 1)));
+    const incoming=Math.max(1,Math.round(m.atk*scale-p.def*(1-pierce)*(b.tower&&b.tower%4===0 ? .7 : 1)))+Math.round(p.hp*burn);
+    const hit=stun?0:Math.max(1,Math.round(incoming*support.guard*(divine(s.equip[1]) ? .8 : 1)));
     b.hp=Math.max(0,b.hp-hit);event.incoming=hit;
     event.counter=name;
     line(b,event.skill+(critical?'暴击':'')+' −'+damage+(heal?'  回复 '+heal:'')+(stun?'  定身':'  '+(name||'受击')+' −'+hit));
+    if(!b.hp&&!b.revived&&s.paths.companion===6){
+      b.revived=true;b.hp=Math.ceil(p.hp*.35);line(b,'神凰涅槃 · 重燃生机！');
+    }
     if(b.hp<=0)finish(s,'loss');
+    else if(hit){
+      const back=support.thorns+(s.paths.awake&&s.paths.artifact===2?Math.round(hit*.35):0);
+      if(back){b.enemy=Math.max(0,b.enemy-back);line(b,'反震 −'+back);if(!b.enemy)kill(s,b,m,rng)}
+    }
     return event;
   }
   function kill(s,b,m,rng){
+    delete b.interrupted;
+    if(b.tower){X.conquer(s,b,rng);finish(s,'win');return}
     // A trial has no loot or auto-repeat, and never counts as a dungeon clear.
     if(b.trial){s.trialWon=b.trial;b.wins=1;finish(s,'win');return}
     line(b,'击败'+beasts[m.id]+'！');loot(s,b,rng);
@@ -556,21 +634,25 @@ const beasts = [
     const gap=now-s.clock,delta=Math.min(gap,CAP);
     const startLv=s.lv,initialStones=s.stones,kills=s.kills,gears=s.gearCount,divines=divineCount(s);
     let amount=0,event=null,end=s.clock+delta;
+    const x=s.paths,startMat=[x.herbs,x.iron,x.wisdom,x.fruit,s.crafted];
     while(s.clock<end) {
       const speed=rate(s), b=s.run, period=1050/s.speed;
-      let step=end-s.clock;
+      let step=Math.min(end-s.clock,60000-x.rest);
+      if(x.effects[0]>s.clock)step=Math.min(step,x.effects[0]-s.clock);
       if(s.buffs[2]>s.clock)step=Math.min(step,s.buffs[2]-s.clock);
       // A major gate banks all excess XP. No substep is needed until manual confirmation.
       if(s.auto&&s.lv<MAX&&!atGate(s))step=Math.min(step,Math.max(1,Math.ceil((need(s.lv)-s.xp)*1000/speed)));
       if(b)step=Math.min(step,Math.max(1,period-b.elapsed));
       s.clock+=step;
       if(s.lv<MAX){const add=step*speed/1000;amount+=add;gain(s,add)}
+      X.clock(s,step,rng);
       if(b){b.elapsed+=step;if(b.elapsed>=period){b.elapsed-=period;event=beat(s,rng)}}
     }
     s.clock=now;
     if(gap>=60000){
       log(s,'离线修炼 '+Math.floor(delta/60000)+' 分钟，修为 +'+Math.floor(amount)+'。','jade');
-      return {offline:true,delta,amount:Math.floor(amount),gain:s.lv-startLv,stones:s.stones-initialStones,kills:s.kills-kills,gear:s.gearCount-gears,divine:divineCount(s)-divines};
+      const materials=[x.herbs,x.iron,x.wisdom,x.fruit,s.crafted].map((v,i)=>v-startMat[i]);
+      return {offline:true,delta,materials,amount:Math.floor(amount),gain:s.lv-startLv,stones:s.stones-initialStones,kills:s.kills-kills,gear:s.gearCount-gears,divine:divineCount(s)-divines};
     }
     return event;
   }
@@ -579,7 +661,7 @@ const beasts = [
     if(!g||!integer(g.id)||g.id<1||!integer(g.slot,3)||!integer(g.zone,zones.length-1)||
       !integer(g.q,5)||!integer(g.value,1e7)||!g.value||typeof g.locked!=='boolean'||(divine(g)&&!g.locked))return false;
     const [count,min,max]=rolls[g.q];
-    if(!Array.isArray(g.mods)||g.mods.length!==count)return false;
+    if(!Array.isArray(g.mods)||g.mods.length!==count||!X.validGear(g)||(!g.locked&&(g.gem!=null||g.pins?.length)))return false;
     const seen=new Set();
     for(const mod of g.mods){
       if(!Array.isArray(mod)||mod.length!==2)return false;
@@ -611,6 +693,8 @@ const beasts = [
       }
     }
     const validNode=b=>integer(b.z,zones.length-1)&&integer(b.w,zones[b.z].mobs.length-1);
+    if(s?.v===3&&s.paths===undefined)s.paths=X.init();
+    if(!X.valid(s?.paths))throw Error('万象存档不完整');
     const validLoot=r=>r&&vec(r.pills,3)&&[r.stones,r.xp,r.gear,r.recycled,r.kills,r.divine].every(x=>integer(x))&&r.divine<=r.gear&&(!r.top||validGear(r.top));
     if(!s||s.v!==3||![null,'male','female'].includes(s.sex)||![0,6,7,8].includes(s.trialWon)||
       !s.fate||!integer(s.fate.root,roots.length-1)||!integer(s.fate.grade,grades.length-1)||
@@ -632,11 +716,18 @@ const beasts = [
       !vec(s.run.cd,9,10)||!Array.isArray(s.run.history)||!s.run.history.every(x=>typeof x==='string')||
       ![s.run.hp,s.run.enemy,s.run.elapsed,s.run.wins,s.run.cooldown,s.run.turn,s.run.round].every(x=>integer(x))||
       (s.run.interrupted!==undefined&&(s.run.interrupted!==true||!special(s.run)||s.run.between||!s.run.cooldown))||
+      (s.run.revived!==undefined&&s.run.revived!==true)||
       s.run.elapsed>=1050||!validLoot(s.run.reward)))throw Error('战斗存档不完整');
     if(s.result&&(!['win','leave','loss'].includes(s.result.status)||!validNode(s.result)||!validLoot(s.result.reward)||!integer(s.result.wins)))throw Error('结算存档不完整');
     const onTrial=t=>atGate(s)&&t===realm(s.lv)+1&&s.xp>=need(s.lv);
     if(s.trialWon>realm(s.lv)&&!onTrial(s.trialWon))throw Error('试炼记录无效');
     for(const b of [s.run,s.result]){
+      if(b&&b.tower!==undefined){
+        if(!integer(b.tower,X.maxFloor))throw Error('通天塔层数无效');
+        if(b.tower&&(b.trial||!isBoss(b)||b.z!==X.towerZone(b.tower)||
+          b.tower!==s.paths.floor+(b===s.result&&b.status==='win'?0:1)||
+          (b===s.run&&(b.between||b.enemy>foe(b).hp))))throw Error('通天塔记录无效');
+      }
       if(!b||b.trial===0)continue;
       const trial=gates[b.trial]?.trial;
       if(!trial||!onTrial(b.trial)||b.z!==trial.z||!isBoss(b)||
@@ -648,8 +739,10 @@ const beasts = [
   const api={MAX,CAP,BAG,rank,need,slots,props,qualities,pills,schools,spells,zones,beasts,powers,missions,realms,
     roots,grades,affixes,relics,dropOdds,divine,divineCount,rollFate,reroll,aptitude,bonuses,score,rollRelic,toggleLock,unequip,
     realm,atGate,gates,requirements,breakthrough,chooseRole,startTrial,foe,isBoss,elite,nodeType,special,
+    X,startTower,moveFor,monsterSkills,makeGear,legend,rollMods,clampLife,
     fresh,restore,rate,log,gain,ascend,breathe,boost,stats,skillFactor,price,forgePrice,sellPrice,item,itemName,isBetter,keep,equip,
     bestSet,equipAll,recycleList,recycle,forge,craft,consume,join,learn,toggleSkill,claim,lock,monster,start,finish,beat,assist,advance};
+  X.bind(api);
   if(typeof module!=='undefined'&&module.exports)module.exports=api;
   else root.Yun=api;
 })(globalThis);

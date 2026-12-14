@@ -1,0 +1,283 @@
+'use strict';
+/* 万象 · 仅保存翻页和选中状态，持有物及结算均以当前存档为准。 */
+window.YunJourney=function({G,read,panel,btn,chip,icon,beast,openView,popup,close,notify,detail,duration,n,short,zoneInfo}){
+  const X=G.X;
+  let page=0,chosen=-1,forgeZone=-1,slot=0,targetId=0,foodIds=[];
+  const x=()=>read().paths;
+  const tile=i=>`<i class="treasure s${i}" aria-hidden="true"></i>`;
+  const baby=i=>`<i class="cub" aria-hidden="true" style="background-position:${i%3*50}% ${Math.floor(i/3)*50}%"></i>`;
+  const action=(key,t,i=0,on=false,disabled=false)=>btn('x-'+key,t,'btn smallbtn'+(on?' primary':''),i,disabled);
+  const go=(id,t,cls='link')=>btn('x-go',t,cls,id);
+  const info=(t,msg)=>`<div class="jInfo"><strong>${t}</strong><small>${msg}</small></div>`;
+  const strip=(...pairs)=>`<div class="supplies">${pairs.map(([name,value])=>`<span>${name} <b>${short(value)}</b></span>`).join('')}</div>`;
+  const bar=(v,m)=>`<div class="jMeter"><i style="width:${Math.min(v*100/m,100)}%"></i></div>`;
+  const art=(i)=>i<0?'':tile(i);
+  const row=(pic,t,msg,buttons='')=>`<div class="jRow">${pic}${info(t,msg)}<div class="jButtons">${buttons}</div></div>`;
+  const views=[
+    ['万象',15],['洞府经营',10],['灵宠',11],['本命法宝',0],['丹器工坊',8],['装备淬炼',12],
+    ['修行流派',4],['宗门事务',14],['通天塔',2],['山中奇遇',15]
+  ];
+  const jhead=(i,txt)=>`<div class="jHead">${go(0,'‹ 万象')}<span>${txt}</span></div>`;
+  const sum=a=>a.reduce((v,t)=>v+t,0);
+  const alert=()=>x().omen>=0||!!x().hatch||x().eggs.some((v,i)=>v&&!x().pets[i]);
+  const petName=i=>G.beasts[X.pets[i].mob];
+  function hub(){
+    const s=read(),a=x(),buds=a.pets.filter(Boolean).length;
+    const hints=['','建筑 '+sum(a.build)+' 级',a.hatch?'待选天赋':sum(a.eggs)?'待孵化 '+sum(a.eggs):'已结契 '+buds+' / 9',
+      a.artifact<0?'尚未认主':X.treasures[a.artifact][0]+' '+a.artLv+' 阶','炼丹 · 铸器','洗练 · 套装',
+      a.style<0?'选择心法':X.styles[a.style][0]+' · '+a.mastery[a.style]+' 重',s.sect<0?'择师入门':X.ranks[a.rank[s.sect]],
+      '已过 '+a.floor+' / 81 层',a.omen<0?'等待机缘':X.omens[a.omen][0]];
+    const cue=a.hatch?'新灵宠等待抉择':sum(a.eggs)?'灵卵有了动静':a.omen>=0?'遇见'+X.omens[a.omen][0]:!s.clears[0]?'初探青竹林':a.artifact<0?'本命法宝待认主':'栖云峰 · 修行中';
+    const jump=a.hatch||sum(a.eggs)?2:a.omen>=0?9:!s.clears[0]?-1:a.artifact<0?3:1;
+    return `<div class="jBanner"><div><small>云岫问仙　·　万象录</small><h3>${cue}</h3></div>${jump<0?btn('zones','前往秘境','jBannerBtn'):go(jump,'前往 ›','jBannerBtn')}</div>
+      <div class="jGrid">${views.slice(1).map(([title,k],i)=>{
+        const id=i+1,mark=id===2&&(a.hatch||sum(a.eggs))||id===9&&a.omen>=0;
+        return go(id,art(id===3&&a.artifact>=0?a.artifact:k)+info(title,hints[id]),'jTile'+(mark?' waiting':''));
+      }).join('')}</div>
+      ${strip(['灵草',a.herbs],['玄铁',a.iron],['心得',a.wisdom],['洗髓砂',a.sand])}`;
+  }
+  function farm(){
+    const a=x(),s=read(),[field,ore,stones,xp,study]=X.yields(a);
+    const per=['每分钟 '+field+' '+(a.crop?'灵果':'灵草'),'修炼速度 +'+a.build[1]*5+'%',
+      '每分钟 '+stones+' 灵石、'+ore+' 玄铁',a.autoPill<0?'已停炉':'每分钟最多 '+Math.ceil(a.build[3]/3)+' 枚'+G.pills[a.autoPill].name,
+      '出战灵宠每分钟 +'+xp+' 经验','每分钟 +'+study+' 心得'];
+    return jhead(1,chip(s.stones))+strip(['灵草',a.herbs],['灵果',a.fruit],['玄铁',a.iron],['心得',a.wisdom])+
+      `<p class="jNote">每分钟产出自动入账，单次离线最多结算 8 小时。距下次收成 <b id="harvestClock">${duration(60000-a.rest)}</b></p>`+
+      X.buildings.map(([name,desc],i)=>{
+        const lv=a.build[i];
+        let more='';
+        if(i===0&&lv)more=action('sow',a.crop?'改种灵草':'改种灵果');
+        if(i===3&&lv)more=action('kiln','自动炼丹');
+        return row(tile(i+5),name+' · '+(lv?lv+' 级':'未建'),lv?per[i]:desc,
+          more+action('build',lv===10?'已满级':(lv?'升级':'建造')+chip(X.buildCost(lv)),i,true,lv===10));
+      }).join('')+`<div class="actions">${go(4,'丹器工坊 ›')}${go(2,'灵兽园 ›')}${go(6,'参悟心得 ›')}</div>`;
+  }
+  function kiln(){
+    const a=x();
+    popup('自动炼丹',`<p>每枚消耗 3 株灵草，自动炼制的丹药计入破境条件。材料不足时暂停，补足后继续。</p>
+      <div class="jChoices">${['停炉',...G.pills.map(p=>p.name)].map((name,i)=>action('autoBrew',name,i,a.autoPill===i-1)).join('')}</div>`,'kiln');
+  }
+  function buddyPic(i){
+    return x().pets[i]?.evo?beast(X.pets[i].mob):baby(i);
+  }
+  function traits(p){
+    const [name,key,v]=X.traits[p.trait];
+    return `<span class="jTrait">${p.rare?'变异 · ':''}${name}　${G.affixes[key].label} +${v*(p.rare?2:1)}%</span>
+    ${strip(['资质',p.power],['成长',p.growth])}`;
+  }
+  function petIndex(){
+    const a=x();
+    if(chosen<0){
+      const available=a.eggs.findIndex(Boolean);
+      chosen=a.hatch?.id??(available>=0?available:Math.max(0,a.companion));
+    }
+    return chosen;
+  }
+  function pets(){
+    const a=x(),i=petIndex(),p=a.pets[i],d=X.pets[i];
+    const has=a.companion===i;
+    return jhead(2,has?'协战威力 '+Math.round(X.petAttack(read())*100)+'%':a.companion<0?'尚未出战':petName(a.companion)+'出战')+
+      (a.hatch?`<div class="jPrompt">待选 · ${petName(a.hatch.id)}${action('compare','对比天赋',0,true)}</div>`:'')+
+      `<div class="petLine">${X.pets.map((_,j)=>btn('x-pet',buddyPic(j)+'<span>'+petName(j)+'</span>'+(a.eggs[j]?'<b>'+a.eggs[j]+'</b>':a.companion===j?'<b>战</b>':''),'petPick'+(i===j?' picked':'')+(!a.pets[j]&&!a.eggs[j]?' ghost':''),j)).join('')}</div>
+      <div class="petMain"><div class="petPicture">${buddyPic(i)}</div><div><h3>${petName(i)} ${p?'<small>'+(p.evo?'成兽':'幼兽')+' · '+p.lv+' 级</small>':''}</h3>
+        <p>${d.skill} · ${d.desc}</p>${p?traits(p):'<small>首次击败该兽必得灵卵。每次击败获得 1 枚兽印。</small>'}</div></div>
+      ${p?`<div class="petTrain">${bar(p.xp,X.petNeed(p))}<small>${p.lv<30?'经验 '+p.xp+' / '+X.petNeed(p):'已满级'} · 每次培养消耗 1 灵果或 5 灵草</small>
+        <div class="actions">${action('deploy',has?'休息':'出战',i,!has)}${action('feed','培养 +100',i,true,p.lv===30)}
+          ${p.evo?'':action('evolve','进化',i)}</div>
+        ${p.evo?'':'<p class="hint">满 5 级，用 3 兽印与 150 灵石进化，协战威力提升 60%。</p>'}</div>`:''}
+      ${strip(['灵卵',a.eggs[i]],['兽印',a.seals[i]],['灵果',a.fruit],['灵草',a.herbs])}
+      <div class="actions">${action('capture','捕捉 · 3 兽印',i,false,a.seals[i]<3)}${action('hatch','孵化灵卵',i,true,!a.eggs[i]||!!a.hatch)}</div>
+      <p class="jNote">在${G.zones[d.z].name}第 ${G.zones[d.z].mobs.indexOf(d.mob)+1} 关遇见。孵化有 4% 概率变异，同种可择优继承等级和进化。${btn('zone','查看路线 ›','link',d.z)}</p>`;
+  }
+  function compare(){
+    const h=x().hatch;if(!h)return;
+    popup(petName(h.id)+' · 择灵',`<p>等级和进化阶段会保留，放归的一只留下灵果 ×1。</p>
+      <div class="desc"><strong>原灵宠</strong>${traits(x().pets[h.id])}</div>
+      <div class="desc"><strong>新孵化</strong>${traits(h)}</div>
+      <div class="actions">${action('adopt','保留原天赋',0)}${action('adopt','改用新天赋',1,true)}</div>`,'pickPet');
+  }
+  function artifact(){
+    const a=x(),s=read(),i=a.artifact,l=a.artLv;
+    if(i<0)return jhead(3,'一人一宝')+`<p class="jNote">${s.clears[0]?'本命法宝只可选择一次，请慎选。':'通关青竹林后可认主。'}</p>`+
+      X.treasures.map(([name,desc,awake],j)=>row(tile(j),name,desc+'<br>'+awake,action('bond','认主',j,true,!s.clears[0]))).join('');
+    const [name,desc,awake]=X.treasures[i],stats=[
+      '暴击率 +'+(4+l)+'%，暴击追加 '+Math.round((34+8*l)*(a.awake?1.5:1))+'% 攻击',
+      '每五回合回复 '+(5+l*1.2).toFixed(1)+'% 气血，丹器成功率 +'+(8+l)+'%',
+      '减伤 '+(6+1.4*l).toFixed(1)+'%',
+      '已收兽魂 '+n(a.souls)+'，每次附加 '+Math.round(40+l*10+Math.min(100,a.souls/10))+'% 攻击',
+      '静修 +'+(10+4*l)+'%，灵田、矿石产量 ×'+(a.awake?2:1.3)];
+    return jhead(3,chip(s.stones))+`<div class="jFeature">${tile(i)}<div><h3>${name} · ${l} 阶</h3><p>${desc}</p><small>${stats[i]}</small></div></div>
+      ${strip(['器韵',a.essence],['心得',a.wisdom])}
+      <div class="jBox"><h4>祭炼</h4>${l===10?'已至十阶':bar(a.essence,X.artNeed(l))+'<small>消耗 '+X.artNeed(l)+' 器韵与 '+l*100+' 灵石</small>'}
+       <div class="actions">${action('consumeGear','吞噬多余装备')}${action('temper','祭炼一阶',0,true,l===10)}</div></div>
+      <div class="jBox"><h4>${awake}</h4><p>${a.awake?'器灵已苏醒。':'五阶后可消耗 120 心得与 200 器韵唤醒器灵。'}</p>${a.awake?'':action('awaken','唤醒器灵',0,true)}</div>`;
+  }
+  function consumeGear(){
+    const items=X.feedable(read());
+    if(!items.length)return notify('没有多余装备，前往秘境获取');
+    foodIds=items.map(g=>g.id);
+    popup('吞噬装备',`<p>吞噬行囊中 ${items.length} 件多余装备，获得 ${n(items.reduce((v,g)=>v+X.foodValue(g),0))} 器韵。</p><p class="hint">保留各部位评分最高的装备、锁定装备及神装。吞噬后无法找回。</p>
+       <div class="actions">${btn('close','取消')}${action('confirmFood','确认吞噬',0,true)}</div>`);
+  }
+  function workshop(){
+    const a=x(),s=read(),f=forgeZone<0?Math.max(0,s.clears.findLastIndex(Boolean)):forgeZone;
+    return jhead(4,chip(s.stones))+strip(['灵草',a.herbs],['玄铁',a.iron],['丹炉等级',a.build[3]])+
+      (a.build[3]?`<div class="jNote">丹器成功率 ${X.success(a)}% · 失败会损耗材料。上品、极品灵丹分别持续 20、30 分钟，下品 10 分钟。${action('kiln','自动炼丹')}</div>`:
+        `<div class="jPrompt">需先在洞府建造丹炉。${go(1,'前往建造 ›')}</div>`)+
+      X.medicines.map(([name,desc,lv,h,ore],i)=>{
+        const idx=[2,1,0].find(j=>a.medicine[3*i+j]);
+        const stock=['下','上','极'].map((t,j)=>t+'品 '+a.medicine[i*3+j]).join(' · ');
+        return row(icon([2,12,13][i]),name+' · '+desc,'灵草 '+h+(ore?' · 玄铁 '+ore:'')+'<br>'+stock+
+          (a.effects[i]>s.clock?' · 生效中 '+duration(a.effects[i]-s.clock):''),
+          action('brew',s.lv<lv?G.rank(lv)+'解锁':'开炉',i,true,s.lv<lv||!a.build[3])+
+          (idx!==undefined?action('drink','服'+['下','上','极'][idx]+'品',3*i+idx):''));
+      }).join('')+`<div class="jBox"><h4>定向炼器 · ${G.zones[f].prefix}${['剑','袍','玉佩','戒'][slot]}</h4>
+        <div class="jChoices">${G.zones.map((z,j)=>action('zoneSelect',z.name,j,f===j,!s.clears[j])).join('')}</div>
+        <div class="jChoices">${G.slots.map((k,j)=>action('slot',k,j,j===slot)).join('')}</div>
+        <small>已持有 ${G.zones[f].prefix}精魄 ${a.cores[f]} · 成功可得珍品至仙品，自动锁定。</small>
+        <div class="actions">${action('smith','2 精魄 · 6 玄铁 · '+(f+1)*80+' 灵石炼制',f*4+slot,true,!s.clears[f]||!a.build[3])}</div></div>
+        <h4 class="jSection">上古神装 · 必定铸成</h4>
+        <p class="jNote">每件消耗对应秘境精魄 240、玄铁 120。每次通关获得 1 精魄。上古首领掉落神装时也会直接获得对应专属装备。</p>
+        ${legends(true)}`;
+  }
+  function legends(craft){
+    const s=read(),owned=[...s.equip,...s.vault];
+    return X.legends.map(([name,slot,key,v],j)=>row(tile([2,13,11,0][j]),name,
+      G.zones[j+6].name+' · '+G.affixes[key].label+' +'+v+'%<br>'+G.relics[slot].skill+' · 精魄 '+x().cores[j+6]+' / 240',
+      craft?action('legend','铸造',j,true,x().cores[j+6]<240||x().iron<120):'<small>持有 ×'+owned.filter(g=>g?.seal===j).length+'</small>')).join('');
+  }
+  function setInfo(g){
+    const a=read(),cnt=X.setCounts(a.equip)[g.zone],[name,k,v,k2,v2]=X.sets[g.zone];
+    return `<div class="jSet"><strong>${name}套装 · 已穿戴 ${cnt}/4</strong>
+      <span class="${cnt>=2?'jade':''}">两件 · ${G.affixes[k].label} +${v}%</span>
+      <span class="${cnt>=4?'jade':''}">四件 · ${G.affixes[k2].label} +${v2}%</span>
+      ${g.gem!=null?'<b>镶嵌 · '+X.gems[g.gem][0]+'</b>':''}
+      ${g.seal!=null?'<b>上古神通 · '+G.affixes[X.legends[g.seal][2]].label+' +'+X.legends[g.seal][3]+'%</b>':''}
+      ${action('tune','洗练与镶嵌 ›',g.id)}</div>`;
+  }
+  function loadTarget(){
+    const s=read();return [...s.equip,...s.bag,...s.vault].find(v=>v?.id===targetId);
+  }
+  function tuning(){
+    const a=x(),s=read(),g=loadTarget();
+    const list=s.equip.map((it,i)=>it?action('tune',G.slots[i],it.id,g===it):'').join('');
+    const base=jhead(5,chip(s.stones))+strip(['洗髓砂',a.sand],['玄铁',a.iron])+
+      `<div class="jChoices">${list}${btn('bag','行囊选装备 ›','link')}</div>`;
+    if(!g)return base+`<div class="jBox"><h4>选择一件装备</h4><p>点击已穿戴部位，或在行囊中点开装备详情，再选「洗练与镶嵌」。</p>${btn('bag','打开行囊','btn primary')}</div>`;
+    const pin=g.pins||[],cost=(g.q+1)*10;
+    return base+`<div class="jBox"><h4 class="q${g.q}">${G.qualities[g.q]} · ${G.itemName(g)}　${G.props[g.slot]} +${n(G.boost(s,g))}</h4>
+      ${g.mods.map(([k,v],i)=>`<div class="jMod"><b>${G.affixes[k].name}</b><span>${G.affixes[k].label} +${v}%</span>${action('pin',pin.includes(i)?'已锁定':'锁词条',i,pin.includes(i),g.mods.length===1)}</div>`).join('')}
+      <small>洗练会替换未锁词条。每锁一条增加两倍基础消耗，至少留一条。重铸会重置全部词条并提升一档品质。</small>
+      <div class="actions">${action('askWash','洗练 · '+X.washCost(g)+' 砂',0,true)}
+      ${g.q<4?action('askForge','重铸 · '+cost+' 铁 '+cost*20+' 灵石'):''}</div></div>
+      <div class="jBox"><h4>宝石 · ${g.gem==null?'空槽':X.gems[g.gem][0]}</h4>
+      <small>替换或卸下时原石返还。镶嵌、洗练或重铸后装备自动锁定。</small>
+      ${X.gems.map(([name,k,v],i)=>`<div class="jMod"><b>${name} ×${a.gems[i]}</b><span>${G.affixes[k].label} +${v}%</span>
+        ${g.gem===i?action('unsocket','卸下'):action('socket','镶嵌',i,false,!a.gems[i])}</div>`).join('')}</div>
+      <div class="actions">${btn('detail','查看套装与详情','btn',g.id)}${go(7,'兑换宝石 ›')}</div>`;
+  }
+  function schools(){
+    const a=x(),s=read(),j=s.sect;
+    if(j<0)return jhead(7,'散修')+`<div class="jBox"><h4>尚未拜师</h4><p>拜入宗门后，击败精英或首领可积攒贡献。</p>${btn('sect','前往拜师','btn primary')}</div>`;
+    const r=a.rank[j],next=r+1;
+    return jhead(7,'贡献 '+n(a.merit[j]))+`<div class="jFeature">${tile(14)}<div><h3>${G.schools[j].name} · ${X.ranks[r]}</h3>
+      <p>攻击与静修速度 +${r*3}%</p><small>宗门贡献与身份分开记录，转宗仍保留。</small></div></div>
+      <div class="jBox"><div class="jRanks">${X.ranks.map((name,i)=>'<span class="'+(i<=r?'earned':'')+'">'+name+'</span>').join('')}</div>
+      ${r===5?'<p>你已执掌宗门。</p>':bar(a.merit[j],X.rankCost[next])+`<p>晋升${X.ranks[next]}需 ${G.rank(X.rankLevel[next])}，消耗 ${X.rankCost[next]} 贡献。</p>${action('promote','晋升',0,true)}`}</div>
+      <h4 class="jSection">捐献丹药</h4><small>每次捐出 5 枚，获得 10 贡献。击败精英得 1 贡献，首领得 2 至 11 贡献。</small>
+      <div class="jChoices">${G.pills.map((p,i)=>action('donate',p.name+' ×5',i,false,s.pills[i]<5)).join('')}</div>
+      <h4 class="jSection">功勋阁</h4>${X.shop.map(([label,c],i)=>row(tile([5,7,10,13,12][i]),label,'消耗 '+c+' 贡献',action('exchange','兑换',i,false,a.merit[j]<c))).join('')}`;
+  }
+  function styles(){
+    const a=x(),s=read();
+    return jhead(6,'心得 '+n(a.wisdom))+`<p class="jNote">入门后可自由切换一门心法，与已装配的法术同时生效。精进保留。通关秘境或经营藏经阁获得心得。</p>`+
+      (s.sect<0?btn('sect','先去拜师','btn primary'):'')+
+      X.styles.map(([name,move,desc],i)=>{
+        const l=a.mastery[i],on=a.style===i;
+        return row(tile([0,4,2,5,3][i]),name+' · '+move+' '+l+' 重',desc,
+          action('style',on?'运转中':'运转',i,on,on||s.sect<0)+action('study',l===10?'已圆满':'精进 · '+X.learnCost(l),i,false,l===10||s.sect<0));
+      }).join('')+`<div class="actions">${btn('spells','装配法术','btn')}${go(1,'建藏经阁 ›')}</div>`;
+  }
+  function prize(f){
+    const r=X.towerReward(f);
+    return strip(['灵石',r.stones],['心得',r.wisdom],['玄铁',r.iron],['洗髓砂',r.sand],['宝石',r.gems]);
+  }
+  function tower(){
+    const a=x(),s=read(),f=a.floor+1;
+    const heading=jhead(8,'已过 '+a.floor+' / 81 层')+bar(a.floor,81);
+    if(f>81)return heading+`<div class="jFeature">${tile(2)}${info('登临绝顶','八十一层的守关者均已败退。')}</div>`;
+    const m=X.guardian(f),[name,text]=G.monsterSkills[m.id];
+    return heading+`<div class="towerCover">${beast(m.id)}<div><small>通天塔　·　第 ${f} 层</small><h3>${G.beasts[m.id]}</h3><p>${X.towerMods[(f-1)%4]}</p></div></div>
+      ${strip(['气血',m.hp],['攻击',m.atk],['防御',m.def])}
+      <div class="jBox"><h4>${name}</h4><p>每三回合发动，${text}。</p><small>每五层与第 81 层有强敌。每次只挑战一层，落败可以重试，不会消耗材料。</small></div>
+      <h4 class="jSection">首通奖励</h4>${prize(f)}
+      <div class="actions">${s.run?btn('zones','查看当前战斗','btn primary'):s.clears[0]?action('tower','挑战第 '+f+' 层',0,true):btn('zones','先通关青竹林','btn primary')}</div>`;
+  }
+  function result(r){
+    const f=r.tower,win=r.status==='win';
+    return panel(win?'登塔成功':r.status==='leave'?'已退出通天塔':'守关失利',`<div class="summary"><span class="rim">${beast(X.guardian(f).id)}</span>
+      <h4>通天塔 · 第 ${f} 层</h4><p>${win?f===81?'登临绝顶，奖励已入账。':'首通奖励已入账。':'保留当前层数，整备后可继续挑战。'}</p></div>
+      ${win?prize(f):''}<div class="actions">${btn('worldmap','返回秘境') }${go(8,'通天塔','btn')}${win&&f===81?'':action('tower',win?'挑战下层':'重新挑战',0,true)}</div>`,'outcome');
+  }
+  function omen(){
+    const a=x(),e=X.omens[a.omen];
+    return jhead(9,e?'有缘相逢':'静待机缘')+`<div class="jBanner story"><div><small>栖云峰　·　山行记</small><h3>${e?e[0]:'山静云深'}</h3></div>${tile(15)}</div>
+    <div class="jBox"><p>${e?e[1]:'秘境首通或反复历练有机会遇见奇事。每静修 15 分钟，若无待办机缘，也会触发一次。'}</p>
+    ${e?`<div class="storyBtns">${action('omen',e[2],0,true)}${action('omen',e[3],1)}${go(0,'留下标记 · 稍后再来','btn quiet')}</div><small>未选择前会保留本次机缘，挂机与连战继续进行。</small>`:btn('zones','前往历练','btn primary')}</div>`;
+  }
+  function render(){
+    return panel(page?views[page][0]:'万象', [hub,farm,pets,artifact,workshop,tuning,styles,schools,tower,omen][page](),'journey');
+  }
+  function jump(id){
+    page=id;
+    if(page===2)chosen=-1;
+    if(page===5&&!loadTarget())targetId=read().equip.find(Boolean)?.id||0;
+    openView('journey');
+  }
+  function quick(id,label){
+    return go(id,`<span>${tile(views[id][1])}${label}</span><span>›</span>`,'jQuick');
+  }
+  function showMonster(code){
+    const z=Math.floor(code/20),w=code%20,b={z,w},m=G.foe(b),[name,desc]=G.moveFor(b),unit=G.nodeType(z,w);
+    const timing=G.isBoss(b)?'每四回合':G.elite(z,w)?'每三回合':'首回合及之后每三回合';
+    popup('妖兽图鉴',`<div class="summary"><span class="rim">${beast(m.id)}</span>
+      <h4>${G.beasts[m.id]} · ${unit}</h4><p>${G.zones[z].name} · 第 ${w+1} 关</p></div>
+      ${strip(['气血',m.hp],['攻击',m.atk],['防御',m.def])}
+      <div class="desc"><strong>${name}</strong>${timing}施放，${desc}。蓄力时可用御剑打断。</div>
+      ${X.pets.some(p=>p.mob===m.id&&p.z===z)?'<p class="jade">可结契 · 首次击败必得灵卵。</p>':''}
+      <div class="actions">${btn('zone','返回路线','btn primary',z)}</div>`);
+  }
+  function handle(key,i){
+    const s=read(),a=x();
+    if(key==='go')return jump(i);
+    if(key==='monster')return showMonster(i);
+    if(key==='tower'){
+      const err=G.startTower(s);
+      if(err)return notify(err);
+      openView('zones');return;
+    }
+    if(key==='slot'){slot=i;return}
+    if(key==='zoneSelect'){forgeZone=i;return}
+    if(key==='pet'){chosen=i;return}
+    if(key==='compare')return compare();
+    if(key==='kiln')return kiln();
+    if(key==='bond')return popup('法宝认主',`<div class="jFeature">${art(i)}${info(X.treasures[i][0],X.treasures[i][1])}</div>
+      <p>每位修士只能绑定一件本命法宝，确认后无法更换。</p><div class="actions">${btn('close','再想想')}${action('bind','确认认主',i,true)}</div>`);
+    if(key==='consumeGear')return consumeGear();
+    if(key==='tune'){targetId=i;return jump(5)}
+    if(key==='askWash'||key==='askForge'){
+      const g=loadTarget();if(!g)return notify('装备已移出行囊');
+      const wash=key==='askWash';
+      return popup(wash?'确认洗练':'确认重铸',`<p>${G.itemName(g)} · ${wash?'消耗 '+X.washCost(g)+' 份洗髓砂，未锁定的词条将重新抽取。':'消耗 '+10*(1+g.q)+' 玄铁与 '+200*(1+g.q)+' 灵石，品质升一档，原词条全部重置。'}</p>
+        <div class="actions">${btn('close','取消')}${action(wash?'wash':'reforge','确认',0,true)}</div>`);
+    }
+    let msg;
+    if(['socket','unsocket','pin','wash','reforge'].includes(key))msg=X.gearAction(s,loadTarget(),key,i);
+    else if(key==='confirmFood')msg=X.devour(s,foodIds);
+    else msg=X.act(s,key,i);
+    G.clampLife(s);close();
+    if(key==='hatch'&&a.hatch)return compare();
+    notify(msg);
+  }
+  return {render,alert,jump,handle,quick,setInfo,result,legends,buddyPic,petName,reset(){page=0;chosen=-1;forgeZone=-1;targetId=0}};
+};

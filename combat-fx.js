@@ -181,15 +181,17 @@
       if(mend)at(left,early,p=>heal?relic(p,2):burst(p,jade,12,true));
       if(absorb)at(left,mend?(t-.38)/.62:t,p=>relic(p,3));
       if(ev.counter)at(left,retreat*1.45,p=>{
-        if(['重击','霜牙','逆鳞','明王破障'].includes(ev.counter))slash(p,red,true);
-        else if(['玄甲回潮','星海鲸吞','蚀魂'].includes(ev.counter)){
+        if(/毒|瘴|蛛丝|烬羽/.test(ev.counter))burst(p,jade,23,true);
+        else if(/寒|霜|冰/.test(ev.counter)){seal(-p,aqua,47);burst(p,aqua,18)}
+        else if(/噬|蚀魂|玄甲|鲸吞|迷心|汲取|百鬼|夺魄|饮血|缚魂/.test(ev.counter)){
           seal(-p,purple,62-29*p);burst(1-p,purple,24);
-        }else lightning(p,red);
+        }else if(/雷|电|狱|凰焰|焚爪|涅槃|逆鳞/.test(ev.counter))lightning(p,red);
+        else slash(p,red,true);
       });
       if(guard)at(left,ev.counter?(t-.62)/.38:(t-.39)/.61,p=>relic(p,1));
       if(drop)at(right,retreat,p=>{seal(p,gold,63);burst(p,gold,31)});
       const num=v=>v>=10000?+(v/10000).toFixed(1)+'万':v;
-      const skill=sword?'诛邪':ev.skill==='普攻'?'':ev.skill;
+      const skill=sword?'诛邪':ev.skill==='普攻'?ev.combo?.split('·')[0]:ev.skill;
       if(skill)caption(right,t,skill,sword?'#ffe0a8':'#c2fff1',-.23);
       caption(right,t,(ev.critical?'暴击 ':'')+'−'+num(ev.damage),ev.critical?'#ffe173':'#ffefd0',.43,ev.critical);
       if(ev.incoming)caption(left,retreat,(guard?'御虚 ':'')+'−'+num(ev.incoming),'#ffb69b',.48);

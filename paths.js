@@ -1,0 +1,433 @@
+/* 云岫问仙 · 灵兽、法宝、洞府、工坊和历练。规则只读游戏时钟，不访问 DOM。 */
+(function(root){
+'use strict';
+function create(){
+  let G;
+  const list=n=>Array(n).fill(0);
+  const pick=(n,rng)=>Math.floor(rng()*n);
+  const int=(n,m=1e12,lo=0)=>Number.isSafeInteger(n)&&n>=lo&&n<=m;
+  const vec=(a,n,m)=>Array.isArray(a)&&a.length===n&&a.every(x=>int(x,m));
+  const pets=[
+    [35,0,'协猎','追击造成额外伤害'],[39,1,'寒缚','每五回合冻结敌人一次'],
+    [43,2,'铁背','受到伤害降低 8%'],[5,4,'撕裂','暴击后追加一次灵宠伤害'],
+    [19,6,'玄甲','抵消 16% 伤害'],[2,8,'魅心','出手时治疗，敌人每六回合失神'],
+    [14,8,'涅槃','每轮历练濒死时复生一次，回复 35% 气血'],
+    [15,9,'龙威','提高攻击、防御与气血各 10%'],[31,9,'连雷','每次出手连击两次']
+  ].map(([mob,z,skill,desc],id)=>({id,mob,z,skill,desc}));
+  const traits=[['骁勇','atk',6],['坚韧','def',10],['长生','hp',8],['聪慧','arts',9],['聚灵','speed',10]];
+  const treasures=[
+    ['诛仙剑','暴击率提高，暴击追加剑气','剑灵 · 追击伤害再提高 50%'],
+    ['混元鼎','每五回合回复气血，提升丹方成功率','丹灵 · 灵药效果持续时间翻倍'],
+    ['玄黄塔','减免受到的伤害','塔灵 · 反震所受伤害的 35%'],
+    ['万魂幡','收集兽魂，每三回合召灵出击','幡灵 · 每两回合召灵一次'],
+    ['山河图','提高静修速度，灵田、矿脉增产','画灵 · 洞府灵草和矿石产量翻倍']
+  ];
+  const buildings=[
+    ['灵田','每分钟收获灵草或灵果'],['聚灵阵','每级提高 5% 修炼速度'],
+    ['灵矿','每分钟产出灵石与玄铁'],['丹炉','消耗灵草自动炼丹，精进丹器技艺'],
+    ['灵兽园','每分钟培养出战灵宠'],['藏经阁','每分钟自动参悟，积攒心得']
+  ];
+  const styles=[
+    ['剑修','会心','每三回合追加一道剑气，提升暴击率'],
+    ['法修','通玄','提升法术威力，每四回合缩短法术冷却'],
+    ['体修','金身','增强气血，受击时以气血上限反伤'],
+    ['毒修','蚀骨','每回合叠加毒伤，最多五层，换敌重置'],
+    ['御灵','唤魂','召唤灵兽虚影协战，强化出战灵宠']
+  ];
+  const ranks=['外门弟子','内门弟子','真传弟子','执事','长老','宗主'];
+  const rankLevel=[0,4,12,25,45,68],rankCost=[0,20,120,600,2400,9000];
+  const shop=[['灵草 ×20',6],['玄铁 ×12',10],['心得 ×30',16],['随机宝石 ×1',48],['洗髓砂 ×10',15]];
+  const medicines=[
+    ['凝元丹','静修速度 +30%',0,6,0],['金身丹','受到伤害 −12%',5,8,3],['御灵丹','灵宠攻击翻倍',12,12,6]
+  ];
+  const gems=[['赤晶','atk',6],['青璧','def',10],['金髓','crit',4]];
+  const sets=[
+    ['竹影','atk',5,'speed',10],['月魄','def',10,'hp',14],['灼日','atk',8,'crit',6],
+    ['幽灯','arts',14,'critDmg',24],['云阙','hp',12,'def',22],['太虚','crit',5,'arts',24],
+    ['玄武','def',22,'hp',32],['星潮','speed',25,'atk',22],['天狐','arts',28,'crit',12],['灭世','atk',22,'critDmg',55]
+  ];
+  const legends=[
+    ['镇海玄武袍',1,'def',32],['吞星灵戒',3,'speed',35],['天狐玲珑佩',2,'arts',35],['雷劫诛魔剑',0,'atk',28]
+  ];
+  const omens=[
+    ['古修遗府','崖下的石门渗出青光。门上两道阵纹，一道将熄，一道已裂。',
+      '以力破阵 · 六成得 3 枚宝石，失手则无所得','以 80 灵石开门 · 得 1 枚宝石与 8 份玄铁'],
+    ['云游药师','白发药师携着药篓过桥，邀你辨认一株奇草。',
+      '帮忙采药 · 得 18 株灵草','请教药理 · 得 12 点心得与一颗凝元丹'],
+    ['残碑剑意','雨水洗去山壁的苔痕，残缺的剑谱浮现出来。',
+      '静观石刻 · 得 25 点心得','淬炼法宝 · 增加 40 点器韵'],
+    ['山中客商','夜色里亮起一盏灯，来客只收丹药和灵石。',
+      '用 3 枚聚灵丹换 15 份洗髓砂','用 160 灵石换 2 枚随机宝石']
+  ];
+  const towerMods=['叠甲 · 防御翻倍','狂战 · 攻击提高 25%','再生 · 每回合回血 3%','碎甲 · 忽略 30% 防御'];
+  const maxFloor=81;
+  function init(){
+    return {herbs:12,iron:6,sand:4,wisdom:10,fruit:2,cores:list(10),gems:list(3),build:list(6),
+      crop:0,autoPill:-1,rest:0,minutes:0,medicine:list(9),effects:list(3),seals:list(9),eggs:list(9),
+      pets:Array(9).fill(null),hatch:null,companion:-1,artifact:-1,essence:0,artLv:0,awake:false,souls:0,
+      style:-1,mastery:list(5),merit:list(3),rank:list(3),floor:0,omen:-1,autoGuard:false};
+  }
+  const petOK=p=>p&&int(p.power,100,50)&&int(p.growth,150,80)&&int(p.trait,traits.length-1)&&
+    typeof p.rare==='boolean'&&int(p.lv,30,1)&&int(p.xp)&&typeof p.evo==='boolean'&&(!p.evo||p.lv>=5);
+  function valid(x){
+    return x&&['herbs','iron','sand','wisdom','fruit','minutes','essence','souls'].every(k=>int(x[k]))&&
+      vec(x.cores,10)&&vec(x.gems,3)&&vec(x.build,6,10)&&int(x.crop,1)&&int(x.autoPill,2,-1)&&int(x.rest,59999)&&
+      vec(x.medicine,9)&&vec(x.effects,3,1e14)&&vec(x.seals,9)&&vec(x.eggs,9)&&Array.isArray(x.pets)&&x.pets.length===9&&
+      x.pets.every((p,i)=>p===null||(petOK(p)&&p.id===i))&&
+      (x.hatch===null||(petOK(x.hatch)&&int(x.hatch.id,8)&&x.pets[x.hatch.id]))&&
+      int(x.companion,8,-1)&&(x.companion<0||x.pets[x.companion])&&int(x.artifact,4,-1)&&int(x.artLv,10)&&
+      ((x.artifact<0)===(x.artLv===0))&&typeof x.awake==='boolean'&&(!x.awake||x.artLv>=5)&&
+      int(x.style,4,-1)&&vec(x.mastery,5,10)&&vec(x.merit,3)&&vec(x.rank,3,5)&&int(x.floor,maxFloor)&&
+      int(x.omen,omens.length-1,-1)&&typeof x.autoGuard==='boolean';
+  }
+  function validGear(g){
+    return (g.gem===undefined||int(g.gem,2))&&
+      (g.seal===undefined||(int(g.seal,3)&&g.zone===g.seal+6&&g.q===5&&g.slot===legends[g.seal][1]))&&
+      (g.pins===undefined||(Array.isArray(g.pins)&&g.pins.length<g.mods.length&&
+      new Set(g.pins).size===g.pins.length&&g.pins.every(i=>int(i,g.mods.length-1))));
+  }
+  function setCounts(equipment){
+    const count=list(sets.length);
+    for(const g of equipment)if(g)count[g.zone]++;
+    return count;
+  }
+  function add(s,equipment,a){
+    const x=s.paths;
+    if(!x)return;
+    const count=setCounts(equipment);
+    for(const it of equipment)if(it){
+      if(it.gem!=null){const [,k,v]=gems[it.gem];a[k]+=v}
+      if(it.seal!=null){const [,,k,v]=legends[it.seal];a[k]+=v}
+    }
+    for(let z=0;z<count.length;z++)if(count[z]>=2){
+      const [,key,v,key2,v2]=sets[z];a[key]+=v;if(count[z]===4)a[key2]+=v2;
+    }
+    a.speed+=x.build[1]*5+(x.effects[0]>s.clock?30:0);
+    const buddy=x.pets[x.companion];
+    if(buddy){
+      const [,key,v]=traits[buddy.trait];a[key]+=v*(buddy.rare?2:1);
+      if(x.companion===7){a.atk+=10;a.hp+=10;a.def+=10}
+    }
+    if(x.artifact===0)a.crit+=4+x.artLv;
+    if(x.artifact===4)a.speed+=10+4*x.artLv;
+    const rank=x.rank[s.sect]||0;
+    a.atk+=rank*3;a.speed+=rank*3;
+    const n=x.mastery[x.style]||0;
+    if(x.style===0)a.crit+=4+n;
+    if(x.style===1)a.arts+=12+n*3;
+    if(x.style===2)a.hp+=12+n*3;
+  }
+  const petNeed=p=>p.lv*25;
+  function petXp(p,n){
+    if(!p||p.lv>=30)return;
+    p.xp+=n;
+    while(p.lv<30&&p.xp>=petNeed(p)){p.xp-=petNeed(p);p.lv++}
+    if(p.lv>=30)p.xp=0;
+  }
+  function petRoll(i,rng){
+    return {id:i,power:50+pick(51,rng),growth:80+pick(71,rng),trait:pick(traits.length,rng),
+      rare:rng()<.04,lv:1,xp:0,evo:false};
+  }
+  const buildCost=l=>Math.round(40*2.25**l);
+  const artNeed=l=>25*l*l;
+  const learnCost=l=>10*(l+1)**2;
+  const success=x=>Math.min(100,72+3*x.build[3]+(x.artifact===1?8+x.artLv:0));
+  function yields(x){
+    const m=x.artifact===4?(x.awake?2:1.3):1;
+    return [Math.ceil(x.build[0]*m),Math.ceil(x.build[2]*m),x.build[2]*10,x.build[4]*3,x.build[5]*2];
+  }
+  function clock(s,ms,rng){
+    const x=s.paths;x.rest+=ms;
+    while(x.rest>=60000){
+      x.rest-=60000;x.minutes++;
+      const [field,ore,stones,xp,study]=yields(x);
+      if(x.crop)x.fruit+=field;else x.herbs+=field;
+      x.iron+=ore;s.stones+=stones;x.wisdom+=study;
+      petXp(x.pets[x.companion],xp);
+      if(x.autoPill>=0&&x.build[3]){
+        const made=Math.min(Math.floor(x.herbs/3),Math.ceil(x.build[3]/3));
+        x.herbs-=3*made;s.pills[x.autoPill]+=made;s.crafted+=made;
+      }
+      if(x.omen<0&&x.minutes%15===0)discover(s,rng);
+    }
+  }
+  function discover(s,rng){
+    s.paths.omen=pick(omens.length,rng);
+    G.log(s,'奇遇「'+omens[s.paths.omen][0]+'」待抉择，可在万象中查看。','gold');
+  }
+  // Normal loot is resolved first. Only the boss of this zone can award its seal.
+  function drops(s,b,id,rng){
+    const x=s.paths,boss=G.isBoss(b),z=b.z,elite=G.elite(z,b.w);
+    const p=pets.find(k=>k.mob===id&&k.z===z);
+    if(p){
+      if(!x.seals[p.id]&&!x.eggs[p.id]&&!x.pets[p.id]&&x.hatch?.id!==p.id){
+        x.eggs[p.id]++;
+        G.log(s,'收得'+G.beasts[id]+'灵卵，可前往万象孵化。','gold');
+      }
+      x.seals[p.id]++;
+    }
+    if(x.artifact===3)x.souls+=1+z;
+    if(s.sect>=0&&(boss||elite))x.merit[s.sect]+=boss?2+z:1;
+    if(elite){x.herbs++;x.iron+=1+Math.floor(z/3)}
+    if(boss){
+      x.cores[z]++;x.sand+=1+Math.floor(z/3);x.wisdom+=1+z;
+      if(rng()<.035+.01*z)x.gems[pick(3,rng)]++;
+      if(x.omen<0&&(!s.clears[z]||rng()<.055))discover(s,rng);
+    }
+  }
+  function feedable(s){return G.recycleList(s).filter(it=>it.gem==null&&!it.pins?.length)}
+  const foodValue=it=>(it.zone+1)*(it.q+1)*2;
+  function devour(s,ids){
+    const x=s.paths;if(x.artifact<0||x.artLv===10&&x.awake)return '当前无需吞噬';
+    const list=feedable(s).filter(it=>ids.includes(it.id));
+    if(!list.length)return '没有可以吞噬的多余装备';
+    const gain=list.reduce((n,it)=>n+foodValue(it),0);
+    s.bag=s.bag.filter(it=>!list.includes(it));x.essence+=gain;
+    return '吞噬 '+list.length+' 件装备，器韵 +'+gain;
+  }
+  function encounter(s,choice,rng){
+    const x=s.paths,id=x.omen;
+    if(id<0||!int(choice,1))return '暂时没有奇遇';
+    let reward='';
+    if(id===0){
+      if(choice){
+        if(s.stones<80)return '还需 80 灵石';s.stones-=80;x.iron+=8;
+        x.gems[pick(3,rng)]++;reward='随机宝石 ×1，玄铁 +8';
+      }else if(rng()<.6){
+        for(let j=0;j<3;j++)x.gems[pick(3,rng)]++;
+        reward='破阵成功，随机宝石 ×3';
+      }else reward='阵纹碎裂，宝物归尘';
+    }else if(id===1){
+      if(choice){x.wisdom+=12;x.medicine[0]++;reward='心得 +12，凝元丹 ×1'}
+      else{x.herbs+=18;reward='灵草 +18'}
+    }else if(id===2){
+      if(choice){x.essence+=40;reward='器韵 +40'}
+      else{x.wisdom+=25;reward='心得 +25'}
+    }else if(choice){
+      if(s.stones<160)return '还需 160 灵石';s.stones-=160;
+      for(let j=0;j<2;j++)x.gems[pick(3,rng)]++;
+      reward='随机宝石 ×2';
+    }else{
+      if(s.pills[0]<3)return '需要 3 枚聚灵丹';s.pills[0]-=3;x.sand+=15;reward='洗髓砂 +15';
+    }
+    x.omen=-1;G.log(s,omens[id][0]+' · '+reward,'gold');return reward;
+  }
+  // All costs and prerequisite checks happen before consuming any resource.
+  function act(s,key,i=0,rng=Math.random){
+    const x=s.paths,sect=s.sect;
+    if(!int(i,100))return '操作无效';
+    switch(key){
+      case 'build':{
+        if(i>=buildings.length)return '建筑不存在';
+        const l=x.build[i];if(l>=10)return '建筑已满级';
+        if(s.stones<buildCost(l))return '灵石不足';
+        s.stones-=buildCost(l);x.build[i]++;return buildings[i][0]+'升至 '+(l+1)+' 级';
+      }
+      case 'sow':
+        if(!x.build[0])return '请先开辟灵田';
+        x.crop=1-x.crop;return x.crop?'改种灵果':'改种灵草';
+      case 'autoBrew':
+        if(!x.build[3]||i>3)return '请先建造丹炉';
+        x.autoPill=i-1;return i?'自动炼制'+G.pills[i-1].name:'已停炉';
+      case 'guard':x.autoGuard=!x.autoGuard;return x.autoGuard?'已开启自动打断':'改为手动御剑';
+      case 'capture':
+        if(!(x.seals[i]>=3))return '需 3 枚对应兽印';
+        x.seals[i]-=3;x.eggs[i]++;return '捕获灵卵 ×1';
+      case 'hatch':{
+        if(x.hatch)return '请先决定新灵宠的去留';
+        if(!x.eggs[i])return '没有该灵卵';
+        x.eggs[i]--;const baby=petRoll(i,rng);
+        if(x.pets[i]){x.hatch=baby;return '孵化成功，请对比天赋'}
+        x.pets[i]=baby;if(x.companion<0)x.companion=i;
+        return (baby.rare?'变异灵宠降生！':'孵化成功')+(x.companion===i?' · 已出战':'');
+      }
+      case 'adopt':{
+        if(!x.hatch)return '没有待选灵宠';
+        const n=x.hatch.id,old=x.pets[n];
+        if(i)x.pets[n]={...x.hatch,lv:old.lv,xp:old.xp,evo:old.evo};
+        x.hatch=null;x.fruit++;return '已保留'+(i?'新':'原')+'天赋，灵果 +1';
+      }
+      case 'deploy':
+        if(!x.pets[i])return '尚未孵化';
+        x.companion=x.companion===i?-1:i;return x.companion===i?'灵宠已出战':'灵宠休息中';
+      case 'feed':{
+        const p=x.pets[i];
+        if(!p||p.lv>=30)return '无法继续培养';
+        if(!x.fruit&&x.herbs<5)return '需要 1 枚灵果或 5 株灵草';
+        if(x.fruit)x.fruit--;else x.herbs-=5;
+        petXp(p,100);return '灵宠经验 +100';
+      }
+      case 'evolve':{
+        const p=x.pets[i];
+        if(!p||p.lv<5||p.evo)return '需未进化且达到 5 级';
+        if(x.seals[i]<3||s.stones<150)return '需要 3 兽印与 150 灵石';
+        s.stones-=150;x.seals[i]-=3;p.evo=true;return '灵宠化形成兽，协战伤害提升 60%';
+      }
+      case 'bind':
+        if(x.artifact>=0)return '已有本命法宝';
+        if(!treasures[i]||!s.clears[0])return '先通关青竹林';
+        x.artifact=i;x.artLv=1;return '已与'+treasures[i][0]+'结契';
+      case 'temper':{
+        const l=x.artLv;
+        if(!l||l>=10)return '无法继续祭炼';
+        if(x.essence<artNeed(l)||s.stones<100*l)return '器韵或灵石不足';
+        x.essence-=artNeed(l);s.stones-=100*l;x.artLv++;return '祭炼成功，法宝 '+x.artLv+' 阶';
+      }
+      case 'awaken':
+        if(x.awake||x.artLv<5||x.wisdom<120||x.essence<200)return '需五阶法宝、120 心得与 200 器韵';
+        x.awake=true;x.wisdom-=120;x.essence-=200;return '器灵苏醒！';
+      case 'style':
+        if(sect<0||!styles[i])return '先拜入一个宗门';
+        x.style=i;return '已运转'+styles[i][0]+'心法';
+      case 'study':{
+        if(sect<0||!styles[i])return '先拜入一个宗门';
+        const l=x.mastery[i];
+        if(l>=10)return '流派已圆满';
+        if(x.wisdom<learnCost(l))return '心得不足，可建造藏经阁';
+        x.wisdom-=learnCost(l);x.mastery[i]++;return styles[i][0]+'精进至 '+(l+1)+' 重';
+      }
+      case 'donate':
+        if(sect<0||!G.pills[i]||s.pills[i]<5)return '入门后可捐出 5 枚同种丹药';
+        s.pills[i]-=5;x.merit[sect]+=10;return '宗门贡献 +10';
+      case 'promote':{
+        if(sect<0)return '请先拜师';
+        const next=x.rank[sect]+1;
+        if(next>=ranks.length)return '已为一宗之主';
+        if(s.lv<rankLevel[next]||x.merit[sect]<rankCost[next])return '境界或贡献不足';
+        x.merit[sect]-=rankCost[next];x.rank[sect]=next;return '晋升为'+ranks[next];
+      }
+      case 'exchange':{
+        if(sect<0||!shop[i]||x.merit[sect]<shop[i][1])return '宗门贡献不足';
+        x.merit[sect]-=shop[i][1];
+        if(i===0)x.herbs+=20;if(i===1)x.iron+=12;if(i===2)x.wisdom+=30;
+        if(i===3)x.gems[pick(3,rng)]++;if(i===4)x.sand+=10;
+        return '换得'+shop[i][0];
+      }
+      case 'brew':{
+        const recipe=medicines[i];
+        if(!recipe||s.lv<recipe[2]||!x.build[3])return '未达丹方要求或尚未建造丹炉';
+        if(x.herbs<recipe[3]||x.iron<recipe[4])return '丹方材料不足';
+        x.herbs-=recipe[3];x.iron-=recipe[4];
+        if(rng()*100>=success(x))return '丹火过盛，材料损毁';
+        const r=rng(),q=r<.08+.01*x.build[3]?2:r<.42?1:0;
+        s.crafted++;x.medicine[i*3+q]++;
+        return '炼成'+['下品','上品','极品'][q]+recipe[0];
+      }
+      case 'drink':{
+        if(!x.medicine[i])return '灵丹不足';
+        const n=Math.floor(i/3),duration=(i%3+1)*10*(x.awake&&x.artifact===1?2:1);
+        x.medicine[i]--;x.effects[n]=Math.max(s.clock,x.effects[n])+duration*60000;
+        return medicines[n][0]+'生效，时长 +'+duration+' 分钟';
+      }
+      case 'smith':{
+        const z=Math.floor(i/4),slot=i%4;
+        if(!s.clears[z]||!x.build[3])return '需建造丹炉并通关对应秘境';
+        if(s.bag.length>=G.BAG)return '先腾出一个行囊位置';
+        if(x.cores[z]<2||x.iron<6||s.stones<80*(z+1))return '材料或灵石不足';
+        x.cores[z]-=2;x.iron-=6;s.stones-=80*(z+1);
+        if(rng()*100>=success(x))return '炉火失控，炼器材料损毁';
+        const r=rng(),q=r<.08+.01*x.build[3]?4:r<.5?3:2;
+        const g=G.makeGear(s,z,slot,q,rng);g.locked=true;G.keep(s,g);s.gearCount++;
+        return '炼成'+G.qualities[q]+G.itemName(g)+'，已锁定';
+      }
+      case 'legend':{
+        if(!legends[i]||x.cores[i+6]<240||x.iron<120)return '需要对应精魄 ×240 和玄铁 ×120';
+        x.cores[i+6]-=240;x.iron-=120;
+        const it=G.legend(s,i+6,rng);G.keep(s,it);s.gearCount++;
+        G.log(s,'神装降世 · '+G.itemName(it),'gold');
+        return '铸成'+G.itemName(it)+'，已入神藏';
+      }
+      case 'omen':return encounter(s,i,rng);
+      default:return '未知操作';
+    }
+  }
+
+  const washCost=g=>(g.q+1)*(1+(g.pins?.length||0)*2);
+  function gearAction(s,g,key,i=0,rng=Math.random){
+    if(!g||![...s.equip,...s.bag,...s.vault].includes(g))return '装备不在行囊中';
+    const x=s.paths;
+    if(key==='pin'&&int(i,g.mods.length-1)){
+      const pins=g.pins||[];
+      if(pins.includes(i)){g.pins=pins.filter(k=>k!==i);return '词条已解封'}
+      if(pins.length>=g.mods.length-1)return '至少保留一条可洗练词条';
+      g.pins=[...pins,i];g.locked=true;return '已锁定词条和装备';
+    }
+    if(key==='wash'){
+      const cost=washCost(g);if(x.sand<cost)return '洗髓砂不足';
+      x.sand-=cost;
+      g.mods=G.rollMods(g.q,rng,g.mods,g.pins);g.locked=true;return '洗练完成，装备已锁定';
+    }
+    if(key==='reforge'){
+      if(g.q>=4)return '最高可重铸至仙品';
+      if(g.pins?.length)return '请先解除词条锁定';
+      const cost=10*(g.q+1);
+      if(x.iron<cost||s.stones<cost*20)return '玄铁或灵石不足';
+      x.iron-=cost;s.stones-=cost*20;
+      g.value=Math.max(g.value+1,Math.round(g.value*(1+(g.q+1)*.38)/(1+g.q*.38)));
+      g.q++;g.mods=G.rollMods(g.q,rng);g.locked=true;return '重铸为'+G.qualities[g.q]+'，装备已锁定';
+    }
+    if(key==='socket'&&int(i,2)){
+      if(!x.gems[i])return '没有此类宝石';
+      if(g.gem!=null)x.gems[g.gem]++;
+      x.gems[i]--;g.gem=i;g.locked=true;return '已镶嵌'+gems[i][0]+'，装备已锁定';
+    }
+    if(key==='unsocket'&&g.gem!=null){x.gems[g.gem]++;delete g.gem;return '宝石已返还'}
+    return '操作不可用';
+  }
+  function petAttack(s){
+    const x=s.paths,p=x.pets[x.companion];
+    if(!p)return 0;
+    return (.12+p.power*.0015+p.lv*p.growth*.00008)*(p.evo?1.6:1)*(p.rare?1.25:1)*
+      (x.effects[2]>s.clock?2:1)*(x.style===4?1.55+x.mastery[4]*.06:1);
+  }
+  function support(s,b,st,critical){
+    const x=s.paths,id=x.companion,t=b.round,lv=x.mastery[x.style]||0,l=x.artLv;
+    let damage=0,healing=0,stun=false,guard=1,thorns=0;
+    const notes=[];
+    const hit=(name,k)=>{damage+=Math.round(st.atk*k);notes.push(name)};
+    if(x.style===0&&t%3===0)hit('剑气',.55+.1*lv);
+    if(x.style===1&&t%4===0){for(let j=0;j<b.cd.length;j++)if(b.cd[j])b.cd[j]--;notes.push('凝法')}
+    if(x.style===2)thorns=Math.round(st.hp*(.035+lv*.006));
+    if(x.style===3)hit('毒伤×'+Math.min(5,b.turn),Math.min(5,b.turn)*(.12+.021*lv));
+    if(x.style===4&&t%2===0)hit('召灵',.54+.1*lv);
+    if(id>=0){
+      if(id===4)guard*=.84;if(id===2)guard*=.92;
+      if(t%2===0||id===1&&t%5===0){
+        const k=petAttack(s);
+        hit(pets[id].skill,k*(id===0?1.45:id===8||id===3&&critical?2:1));
+        if(id===1&&t%5===0||id===5&&t%6===0)stun=true;
+        if(id===5)healing+=.035;
+      }
+    }
+    if(x.artifact===0&&critical)hit('诛仙',(.34+.08*l)*(x.awake?1.5:1));
+    if(x.artifact===1&&t%5===0){healing+=.05+.012*l;notes.push('鼎息')}
+    if(x.artifact===2)guard*=1-(.06+l*.014);
+    if(x.artifact===3&&t%(x.awake?2:3)===0)hit('摄魂',.4+l*.1+Math.min(1,x.souls/1000));
+    if(x.effects[1]>s.clock)guard*=.88;
+    return {damage,healing,stun,guard,thorns,notes};
+  }
+  const towerZone=n=>Math.min(9,Math.floor((n-1)/8));
+  function guardian(n){
+    const z=towerZone(n),pool=G.zones[z].mobs;
+    const id=n%5===0||n===maxFloor?pool.at(-1):pool[(n-1)%(pool.length-1)];
+    const k=1.099**(n-1)*(1+n/32),strong=n%5===0||n===maxFloor;
+    return {id,hp:Math.round(k*(strong?520:275)*(1+n/50)),atk:Math.round(k*(strong?29:22)*(n%4===2?1.25:1)),def:Math.round(k*(n%4===1?10:5))};
+  }
+  function towerReward(n){
+    return {stones:120*n,wisdom:10+n,iron:3+n,sand:2+n,gems:n%5===0?3:1};
+  }
+  function conquer(s,b,rng){
+    if(b.tower!==s.paths.floor+1)throw Error('通天塔层数不符');
+    const x=s.paths,r=towerReward(b.tower);
+    x.floor++;s.stones+=r.stones;x.wisdom+=r.wisdom;x.iron+=r.iron;x.sand+=r.sand;
+    for(let j=0;j<r.gems;j++)x.gems[pick(3,rng)]++;
+    b.reward.stones=r.stones;b.reward.kills=1;b.wins=1;
+  }
+  return {bind:api=>G=api,init,valid,validGear,pets,traits,treasures,buildings,styles,ranks,rankLevel,rankCost,
+    shop,medicines,gems,sets,legends,omens,towerMods,maxFloor,setCounts,add,petNeed,buildCost,artNeed,
+    learnCost,success,yields,clock,drops,feedable,foodValue,devour,act,washCost,gearAction,petAttack,support,
+    towerZone,guardian,towerReward,conquer};
+}
+if(typeof module!=='undefined'&&module.exports)module.exports=create;
+else root.YunPaths=create;
+})(globalThis);
