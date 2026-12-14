@@ -4,16 +4,19 @@
 const day=86400000;
 const days=[1,3,6,8,11,14,17,19,21];
 const firstMinutes=[10,20,40,80,120,180,240,320,430];
+const baseRate=lv=>(2+lv*.22)*(1+Math.floor(lv/9)*.42)*.25;
 const at=[0],xp=[];
 for(let lv=0;lv<80;lv++){
   const r=Math.floor(lv/9);
   const ms=r===0?firstMinutes[lv]*60000:days[r]*day/(r===8?8:9);
   at.push(at[lv]+ms);
-  const base=(2+lv*.22)*(1+r*.42)*.25;
-  xp.push(Math.round(ms/1000*base*(1.8+r*.1)));
+  xp.push(Math.round(ms/1000*baseRate(lv)*(1.8+r*.1)));
 }
 xp.push(0);
 const need=lv=>xp[lv];
+const remaining=xp.slice();
+for(let i=79;i>=0;i--)remaining[i]+=remaining[i+1];
+const enough=s=>s.xp>=remaining[s.lv];
 const left=s=>s.lv===80?0:Math.max(0,at[s.lv+1]-s.road.time);
 const ready=s=>s.lv<80&&!left(s)&&s.xp>=xp[s.lv];
 const realmProgress=s=>s.lv===80?1:Math.max(0,Math.min(1,(s.road.time-at[s.lv])/(at[s.lv+1]-at[s.lv])));
@@ -98,7 +101,7 @@ function opponent(G,id){
   return {id:base.id,hp:Math.round(k*[740,2204,3360,4214,4708,5120,8470,9700,46800][id-1]),
     atk:Math.round(k*[27,47,59,69,76,78,108,121,280][id-1]),def:Math.round(k*(4+id))};
 }
-const api={at,days,day,need,ready,left,realmProgress,init,limit,unlock,chapters,rewards,has,bonus,goal,claim,opponent};
+const api={at,days,day,baseRate,need,enough,ready,left,realmProgress,init,limit,unlock,chapters,rewards,has,bonus,goal,claim,opponent};
 if(typeof module!=='undefined'&&module.exports)module.exports=api;
 else root.YunRoad=api;
 })(globalThis);

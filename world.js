@@ -25,7 +25,7 @@
     {name:'土',key:'def',value:20}
   ];
   const grades = [
-    {name:'黄阶',speed:10},{name:'玄阶',speed:20},{name:'地阶',speed:35},{name:'天阶',speed:50}
+    {name:'黄阶',speed:10},{name:'玄阶',speed:20},{name:'地阶',speed:30},{name:'天阶',speed:40}
   ];
   const affixes = {
     atk:{name:'锋锐',label:'攻击',scale:1},
@@ -38,11 +38,13 @@
     stones:{name:'寻宝',label:'妖兽灵石',scale:2}
   };
   const rolls = [[1,1,2],[1,3,4],[2,4,6],[3,5,8],[4,7,10],[5,12,16]];
+  const ringBonus=15,clearBonus=20,valleyBonus=25;
+  const breath={seconds:5,cooldown:30000};
   const relics = [
     {name:'太初剑',skill:'诛邪',effect:'对首领与试炼法相伤害 +35%'},
     {name:'九霄袍',skill:'御虚',effect:'受到的伤害 −20%'},
     {name:'长生佩',skill:'归元',effect:'每回合回复最大气血的 3%'},
-    {name:'乾坤戒',skill:'纳灵',effect:'修炼速度 +45%'}
+    {name:'乾坤戒',skill:'纳灵',effect:'静修速度 +'+ringBonus+'%'}
   ];
   const dropOdds={mob:100000,boss:10000};
   const tiers=[
@@ -55,7 +57,6 @@
   const pillRates={mob:.01,boss:.08};
   const bossGearRate=tier=>gearRates.boss+gearRates.perTier*tier;
   const dungeonDivisor=10;
-  const idleFactor=.25;
   const sword={percent:120,cd:6};
   const mutations=[
     ['铁甲','防御提高 70%'],['凶猛','攻击提高 16%'],
@@ -80,24 +81,36 @@
     const value=s.fate.apt[school];
     return {value,bonus:Math.floor(value/2),discount:Math.floor(value/4)};
   }
-  function bonuses(s,equipment=s.equip){
+  function timedBonus(s){
+    return s.paths.effects[0]>s.clock?X.essenceBonus:s.buffs[2]>s.clock?clearBonus:0;
+  }
+  function bonuses(s,equipment=s.equip,details=null){
     const root=roots[s.fate.root];
-    const a={atk:0,def:0,hp:0,crit:0,critDmg:0,arts:0,speed:grades[s.fate.grade].speed,stones:0};
+    const a={atk:0,def:0,hp:0,crit:0,critDmg:0,arts:0,speed:0,stones:0};
+    // Trace the actual calculation, including alternate equipment previews.
+    const apply=(key,value,name)=>{
+      a[key]+=value;
+      if(details&&key==='speed'&&value)details.push([name,value]);
+    };
+    const grade=grades[s.fate.grade];
+    apply('speed',grade.speed,grade.name+'灵根');
+    if(s.sect===1)apply('speed',valleyBonus,'灵犀谷');
     a[root.key]+=root.value;
-    for(const g of equipment)if(g)for(const [key,val] of g.mods)a[key]+=val;
-    if(divine(equipment[3]))a.speed+=45;
-    X.add(s,equipment,a);
+    for(const g of equipment)if(g)for(const [key,val] of g.mods)apply(key,val,details&&slots[g.slot]+' · 聚气');
+    if(divine(equipment[3]))apply('speed',ringBonus,'神戒 · 纳灵');
+    X.add(s,equipment,a,apply);
+    a.speed+=timedBonus(s);
     Road.bonus(s,a);
     return a;
   }
   const pills = [
-    {name:'聚灵丹', icon:2, cost:65, seconds:60, cooldown:90000, desc:'立即获得 60 秒静修的修为。药力需 90 秒化开，期间可照常破境。'},
+    {name:'聚灵丹', icon:2, cost:65, seconds:60, cooldown:300000, desc:'获得 60 秒常驻静修的修为，不受限时丹药加成。调息 5 分钟，期间可照常破境。'},
     {name:'赤阳丹', icon:12, cost:95, desc:'攻击提高 40%，持续 10 分钟。重复服用延长时间。'},
-    {name:'清心丹', icon:13, cost:110, desc:'修炼速度提高 100%，持续 10 分钟。重复服用延长时间。'}
+    {name:'清心丹', icon:13, cost:110, desc:'静修速度 +'+clearBonus+'%，持续 10 分钟。重复服用延长时间，遇凝元丹暂停并保留剩余药效。'}
   ];
   const schools = [
     { name:'青云剑宗', motto:'一剑乘风，万里青云。', perk:'攻击 +15%', icon:8, skill:'剑修' },
-    { name:'灵犀谷', motto:'草木有灵，生息不绝。', perk:'修炼速度 +25%', icon:10, skill:'灵修' },
+    { name:'灵犀谷', motto:'草木有灵，生息不绝。', perk:'静修速度 +'+valleyBonus+'%', icon:10, skill:'灵修' },
     { name:'玄天门', motto:'引雷入体，山海为盾。', perk:'气血 +25%', icon:11, skill:'体修' }
   ];
   // extra = additional attack multiplier, heal = fraction of max HP.
@@ -299,9 +312,39 @@
     s.logs.unshift({time:s.clock,text,tone}); if(s.logs.length>55)s.logs.length=55;
   }
 
-  function rate(s,equipment=s.equip){
-    const base=(2+s.lv*.22)*(1+realm(s.lv)*.42)*(1+bonuses(s,equipment).speed/100);
-    return Math.round(base*(s.sect===1?1.25:1)*(s.buffs[2]>s.clock?2:1)*10)*idleFactor/10;
+  // All speed modifiers add percentages of the same base. Keep three decimals
+  // so that even a one-point roll changes early cultivation.
+  const rateAt=(lv,pct)=>lv===MAX?0:Math.round(Road.baseRate(lv)*(100+pct)*10)/1000;
+  const rate=(s,equipment=s.equip)=>rateAt(s.lv,bonuses(s,equipment).speed);
+  function instant(s,seconds){
+    return Math.round(rateAt(s.lv,bonuses(s).speed-timedBonus(s))*seconds);
+  }
+  // Project this rank only. Keep the same expiration boundaries as advance().
+  // No future kills, taps, consumables or switches of gear are assumed.
+  function forecast(s,equipment=s.equip){
+    const sources=[],pct=bonuses(s,equipment,sources).speed-timedBonus(s);
+    const permanent=rateAt(s.lv,pct),current=rateAt(s.lv,pct+timedBonus(s));
+    const remaining=Math.max(0,need(s.lv)-s.xp),cycle=Road.left(s);
+    const plain=remaining?Math.ceil(remaining*1000/permanent):0;
+    const queue=[];
+    if(s.paths.effects[0]>s.clock)queue.push(['凝元丹',X.essenceBonus,s.paths.effects[0]-s.clock]);
+    if(s.buffs[2]>s.clock)queue.push(['清心丹',clearBonus,s.buffs[2]-s.clock]);
+    let due=remaining,elapsed=0;
+    for(const [,value,ms] of queue){
+      if(!due)break;
+      const speed=rateAt(s.lv,pct+value),time=Math.ceil(due*1000/speed);
+      if(time<=ms){elapsed+=time;due=0;break}
+      elapsed+=ms;due-=ms*speed/1000;
+    }
+    const xpTime=elapsed+(due>0?Math.ceil(due*1000/permanent):0);
+    const wait=Math.max(cycle,xpTime);
+    return {pct,sources,permanent,current,queue,xpTime,cycle,wait,saved:Math.max(0,Math.max(cycle,plain)-wait)};
+  }
+  // Only earlier ranks can bank surplus XP for future ranks.
+  function practiceStop(s){
+    if(Road.enough(s))return '修为已足至渡劫九重';
+    if(s.lv===MAX-1&&forecast(s).xpTime<=Road.left(s))return '按当前配装只需等周天，无需再加速';
+    return '';
   }
   function ascend(s,manual=false) {
     if(!s.auto&&!manual)return 0;
@@ -316,7 +359,9 @@
   }
   function gain(s,value) {
     if(s.lv>=MAX)return;
-    s.xp+=value;
+    // One millisecond at a three-decimal rate is a millionth of one XP.
+    // Integer additions avoid drift between short ticks and offline settlement.
+    s.xp=s.xp+value<9e9?(Math.round(s.xp*1e6)+Math.round(value*1e6))/1e6:s.xp+value;
     ascend(s);
   }
   function breathe(s){
@@ -324,8 +369,9 @@
     if(atGate(s)&&ready(s))return '请在九境图中确认破境';
     if(ready(s)){ascend(s,true);return ''}
     if(s.clock<s.nextTap)return '真气流转中';
-    s.breaths++;s.nextTap=s.clock+1250;
-    gain(s,Math.round(rate(s)*5));return '';
+    const stop=practiceStop(s);if(stop)return stop;
+    s.breaths++;s.nextTap=s.clock+breath.cooldown;
+    gain(s,instant(s,breath.seconds));return '';
   }
   const baseValues=[8.5,4,48,5.5];
   function boost(s,it,level){
@@ -359,8 +405,8 @@
   }
   const forgePrice=(s,i)=>Math.round(40*1.65**s.forge[i]);
   const sellPrice=it=>[5,11,25,55,130,0][it.q]*(it.zone+1);
-  function rollMods(q,rng,old=[],pins=[]){
-    const pool=Object.keys(affixes).filter(k=>!pins.some(i=>old[i][0]===k)),[count,min,max]=rolls[q],mods=[];
+  function rollMods(q,rng,old=[],pins=[],lv=0){
+    const pool=Object.keys(affixes).filter(k=>(k!=='speed'||lv<MAX)&&!pins.some(i=>old[i][0]===k)),[count,min,max]=rolls[q],mods=[];
     for(let i=0;i<count;i++){
       if(pins.includes(i)){mods.push(old[i]);continue}
       const key=pool.splice(rand(rng,pool.length),1)[0];
@@ -376,11 +422,11 @@
   }
   function makeGear(s,z,slot,quality,rng){
     const value=Math.round(baseValues[slot]*zones[z].scale*(1+quality*.38)*(.96+rng()*.18));
-    return {id:s.uid++,slot,zone:z,q:quality,value,mods:rollMods(quality,rng),locked:false};
+    return {id:s.uid++,slot,zone:z,q:quality,value,mods:rollMods(quality,rng,[],[],s.lv),locked:false};
   }
   function makeRelic(s,z,slot,rng){
     const value=Math.round(baseValues[slot]*zones[z].scale*3.4);
-    return {id:s.uid++,slot,zone:z,q:5,value,mods:rollMods(5,rng),locked:true};
+    return {id:s.uid++,slot,zone:z,q:5,value,mods:rollMods(5,rng,[],[],s.lv),locked:true};
   }
   function legend(s,z,rng){
     return {...makeRelic(s,z,X.legends[z-6][1],rng),seal:z-6};
@@ -396,7 +442,7 @@
   // Normalize different slots and include utility rolls that do not increase combat power.
   function score(s,it){
     if(!it)return 0;
-    const lines=it.mods.reduce((v,[key,n])=>v+n/affixes[key].scale,0);
+    const lines=it.mods.reduce((v,[key,n])=>v+(key==='speed'&&s.lv===MAX?0:n/affixes[key].scale),0);
     return Math.round(100*boost(s,it)/baseValues[it.slot]+1.099**s.lv*(lines*3+(divine(it)?150:0)+(it.seal!=null?140:0)+(it.gem!=null?25:0)));
   }
   function isBetter(s,a,b){
@@ -467,11 +513,11 @@
   }
   function consume(s,i){
     if(!s.pills[i])return '丹药不足';
-    if(i===0&&s.lv===MAX)return '渡劫九重已圆满';
+    if(i===0||i===2){const stop=practiceStop(s);if(stop)return stop}
     if(i===0&&s.buffs[0]>s.clock)return '聚灵丹药力尚未化开';
     s.pills[i]--;
     if(i===0){
-      gain(s,Math.round(pills[0].seconds*rate(s)));
+      gain(s,instant(s,pills[0].seconds));
       s.buffs[0]=s.clock+pills[0].cooldown;
     }else s.buffs[i]=Math.max(s.clock,s.buffs[i])+600000;
     log(s,'服用'+pills[i].name+'。','jade');return '';
@@ -762,6 +808,10 @@
   function advance(s,now,rng=Math.random) {
     if(!Number.isFinite(now)||now<=s.clock)return null;
     const gap=now-s.clock,delta=Math.min(gap,CAP),practice=Math.min(gap,Road.day);
+    // Both timestamps keep their own remaining time, including on old v3 saves.
+    // Freeze the weaker effect during the full overlap, even over an offline gap.
+    if(s.buffs[2]>s.clock&&s.paths.effects[0]>s.clock)
+      s.buffs[2]+=Math.min(gap,s.paths.effects[0]-s.clock);
     const startLv=s.lv,initialStones=s.stones,kills=s.kills,gears=s.gearCount,divines=divineCount(s);
     const battle=s.run?.reward,priorXP=battle?.xp||0,priorCores=battle?.cores||0;
     const activeEnd=s.clock+delta,end=s.clock+practice;
@@ -919,7 +969,7 @@
     roots,grades,affixes,relics,dropOdds,divine,divineCount,rollFate,reroll,aptitude,bonuses,score,rollRelic,toggleLock,unequip,
     realm,atGate,gates,requirements,breakthrough,chooseRole,startTrial,foe,isBoss,elite,nodeType,special,
     X,startTower,startVow,moveFor,monsterSkills,makeGear,legend,rollMods,clampLife,
-    fresh,restore,rate,log,gain,ascend,breathe,boost,stats,skillFactor,price,forgePrice,sellPrice,item,itemName,isBetter,keep,equip,
+    fresh,restore,rate,forecast,practiceStop,instant,breath,ringBonus,log,gain,ascend,breathe,boost,stats,skillFactor,price,forgePrice,sellPrice,item,itemName,isBetter,keep,equip,
     bestSet,equipAll,recycleList,recycle,forge,craft,consume,join,learn,toggleSkill,claim,lock,monster,start,finish,beat,assist,advance,
     pendingResult,setRepeat};
   X.bind(api);

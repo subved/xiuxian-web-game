@@ -57,7 +57,7 @@ window.YunJourney=function({G,read,panel,btn,chip,icon,beast,openView,popup,clos
   function farm(){
     const a=x(),s=read(),[field,ore,stones,xp,study]=X.yields(a);
     const cycle='每 '+X.harvestMinutes+' 分钟';
-    const per=[cycle+' '+field+' '+(a.crop?'灵果':'灵草'),'修炼速度 +'+a.build[1]*5+'%',
+    const per=[cycle+' '+field+' '+(a.crop?'灵果':'灵草'),'每级 +'+X.arrayBonus+'% · 静修 +'+a.build[1]*X.arrayBonus+'%',
       cycle+' '+stones+' 灵石、'+ore+' 玄铁',a.autoPill<0?'已停炉':cycle+'最多 '+Math.ceil(a.build[3]/3)+' 枚'+G.pills[a.autoPill].name,
       '出战灵宠'+cycle+' +'+xp+' 经验',cycle+' +'+study+' 心得'];
     return jhead(1,chip(s.stones))+strip(['灵草',a.herbs],['灵果',a.fruit],['玄铁',a.iron],['心得',a.wisdom])+
@@ -66,6 +66,7 @@ window.YunJourney=function({G,read,panel,btn,chip,icon,beast,openView,popup,clos
         const lv=a.build[i];
         let more='';
         if(i===0&&lv)more=action('sow',a.crop?'改种灵草':'改种灵果');
+        if(i===1)more=btn('rates','修速明细','link');
         if(i===3&&lv)more=action('kiln','自动炼丹');
         return row(tile(i+5),name+' · '+(lv?lv+' 级':'未建'),lv?per[i]:desc,
           more+action('build',lv===10?'已满级':(lv?'升级':'建造')+chip(X.buildCost(lv)),i,true,lv===10));
@@ -146,12 +147,12 @@ window.YunJourney=function({G,read,panel,btn,chip,icon,beast,openView,popup,clos
       (a.build[3]?`<div class="jNote">丹器成功率 ${X.success(a)}% · 失败会损耗材料。上品、极品灵丹分别持续 20、30 分钟，下品 10 分钟。${action('kiln','自动炼丹')}</div>`:
         `<div class="jPrompt">需先在洞府建造丹炉。${go(1,'前往建造 ›')}</div>`)+
       X.medicines.map(([name,desc,lv,h,ore],i)=>{
-        const idx=[2,1,0].find(j=>a.medicine[3*i+j]);
+        const idx=[2,1,0].find(j=>a.medicine[3*i+j]),skip=i===0&&!!G.practiceStop(s);
         const stock=['下','上','极'].map((t,j)=>t+'品 '+a.medicine[i*3+j]).join(' · ');
         return row(icon([2,12,13][i]),name+' · '+desc,'灵草 '+h+(ore?' · 玄铁 '+ore:'')+'<br>'+stock+
           (a.effects[i]>s.clock?' · 生效中 '+duration(a.effects[i]-s.clock):''),
           action('brew',s.lv<lv?G.rank(lv)+'解锁':'开炉',i,true,s.lv<lv||!a.build[3])+
-          (idx!==undefined?action('drink','服'+['下','上','极'][idx]+'品',3*i+idx):''));
+          (idx!==undefined?action('drink',skip?'无需加速':'服'+['下','上','极'][idx]+'品',3*i+idx,false,skip):''));
       }).join('')+`<div class="jBox"><h4>定向炼器 · ${G.zones[f].prefix}${['剑','袍','玉佩','戒'][slot]}</h4>
         <div class="jChoices">${G.zones.map((z,j)=>action('zoneSelect',z.name,j,f===j,!s.clears[j])).join('')}</div>
         <div class="jChoices">${G.slots.map((k,j)=>action('slot',k,j,j===slot)).join('')}</div>
@@ -164,7 +165,7 @@ window.YunJourney=function({G,read,panel,btn,chip,icon,beast,openView,popup,clos
   function legends(craft){
     const s=read(),owned=[...s.equip,...s.vault];
     return X.legends.map(([name,slot,key,v],j)=>row(tile([2,13,11,0][j]),name,
-      G.zones[j+6].name+' · '+G.affixes[key].label+' +'+v+'%<br>'+G.relics[slot].skill+' · 精魄 '+x().cores[j+6]+' / 240',
+      G.zones[j+6].name+' · '+G.affixes[key].label+' +'+v+'%<br>'+G.relics[slot].skill+(key==='speed'?' +'+G.ringBonus+'%':'')+' · 精魄 '+x().cores[j+6]+' / 240',
       craft?action('legend','铸造',j,true,x().cores[j+6]<240||x().iron<120):'<small>持有 ×'+owned.filter(g=>g?.seal===j).length+'</small>')).join('');
   }
   function setInfo(g){
@@ -173,7 +174,7 @@ window.YunJourney=function({G,read,panel,btn,chip,icon,beast,openView,popup,clos
       <span class="${cnt>=2?'jade':''}">两件 · ${G.affixes[k].label} +${v}%</span>
       <span class="${cnt>=4?'jade':''}">四件 · ${G.affixes[k2].label} +${v2}%</span>
       ${g.gem!=null?'<b>镶嵌 · '+X.gems[g.gem][0]+'</b>':''}
-      ${g.seal!=null?'<b>上古神通 · '+G.affixes[X.legends[g.seal][2]].label+' +'+X.legends[g.seal][3]+'%</b>':''}
+      ${g.seal!=null?'<b>上古神通 · '+G.affixes[X.legends[g.seal][2]].label+' +'+X.legends[g.seal][3]+'%'+(g.seal===1?'（含纳灵共 +'+(X.legends[g.seal][3]+G.ringBonus)+'%）':'')+'</b>':''}
       ${g.mark?'<b>'+G.tiers[g.mark].mark+' · 主属性 +'+G.tiers[g.mark].bonus+'%</b>':''}
       ${action('tune','洗练、铭刻与镶嵌',g.id)}</div>`;
   }

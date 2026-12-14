@@ -150,7 +150,8 @@ test('吐纳冷却、任务奖励不可重复领取',()=>{
   assert.equal(G.breathe(s),'');assert.equal(s.xp,21);
   assert(G.breathe(s));assert.equal(s.breaths,1);
   assert.equal(G.claim(s),30);assert.equal(G.claim(s),0);
-  G.advance(s,1300);assert.equal(G.breathe(s),'');assert.equal(s.breaths,2);
+  G.advance(s,29999);assert.ok(G.breathe(s));
+  G.advance(s,30000);assert.equal(G.breathe(s),'');assert.equal(s.breaths,2);
 });
 
 test('离线静修最多 24 小时，资源最多 8 小时，再次读取或倒拨时间无收益',()=>{
@@ -166,7 +167,7 @@ test('丹药增益按实际时长生效，重复服用延长，过期不多算',
   const s=G.fresh(0,half);s.auto=false;
   G.consume(s,2);G.craft(s,2);G.consume(s,2);
   assert.equal(s.buffs[2],1200000);
-  G.advance(s,1300000);assert.equal(s.xp,18+1200*1.1+100*.55);assert.equal(G.rate(s),.55);
+  G.advance(s,1300000);assert.equal(s.xp,18+1200*.65+100*.55);assert.equal(G.rate(s),.55);
   const gold=s.stones;assert(G.craft(s,1));assert.equal(s.stones,gold);
   assert.equal(G.consume(s,1),'');assert.equal(G.stats(s).atk,31);G.advance(s,1900000);assert.equal(G.stats(s).atk,22);
 });
@@ -349,7 +350,7 @@ test('灵根阶品影响修速，五行有各自天赋，重测只在开局有�
     assert.equal(G.reroll(s,sequence(.2,x,0,0,0,0,.9)),'');
     assert(Math.max(...s.fate.apt)>=70);speeds.push(G.rate(s));
   }
-  assert.deepEqual(speeds,[.55,.6,.675,.75]);
+  assert.deepEqual(speeds,[.55,.6,.65,.7]);
   for(let i=0;i<5;i++){
     G.reroll(s,sequence((i+.5)/5,.9));
     const r=G.roots[i];assert.equal(s.fate.root,i);assert.equal(G.bonuses(s)[r.key],r.value);
@@ -460,7 +461,7 @@ test('神装具有成长基础属性与四项独立神通',()=>{
   for(const g of s.equip)g.zone=3;
   const ordinary=reload(s);
   for(const g of ordinary.equip){g.value=G.boost(s,g);g.q=4}
-  assert.equal(G.bonuses(s).speed-G.bonuses(ordinary).speed,45);
+  assert.equal(G.bonuses(s).speed-G.bonuses(ordinary).speed,15);
   for(const p of [s,ordinary]){
     G.start(p,0);p.run.w=G.zones[0].mobs.length-1;p.run.enemy=1e5;p.run.hp=1;
   }
@@ -487,14 +488,14 @@ test('黄阶纯静修前往筑基约 39 小时，后续各重需求仍单调递�
   G.advance(s,40*3600000);assert(G.atGate(s)&&G.ready(s));
 });
 
-test('聚灵丹按当前修速计 60 秒，读档与跨界不解除调息，不影响破境扣丹',()=>{
+test('聚灵丹按常驻修速计 60 秒，读档与跨界不解除调息，不影响破境扣丹',()=>{
   const s=G.fresh(0,half);s.lv=8;s.auto=false;s.clears[0]=1;s.pills[0]=3;s.road.time=G.Road.at[9];
-  G.consume(s,2);const xp=s.xp;
-  assert.equal(G.consume(s,0),'');assert.equal(s.xp-xp,Math.round(G.rate(s)*60));
+  const permanent=G.rate(s);G.consume(s,2);const xp=s.xp;
+  assert.equal(G.consume(s,0),'');assert.equal(s.xp-xp,Math.round(permanent*60));
   s.xp=G.need(8);assert.equal(G.breakthrough(s,1),'');
-  const r=reload(s);G.advance(r,89999);
+  const r=reload(s);G.advance(r,299999);
   assert(G.consume(r,0));assert.equal(r.pills[0],1);
-  G.advance(r,90000);assert.equal(G.consume(r,0),'');assert.equal(r.pills[0],0);
+  G.advance(r,300000);assert.equal(G.consume(r,0),'');assert.equal(r.pills[0],0);
 });
 
 test('御剑追击不会阻止精英第 3 回合重击，击败回复 15%，无首通奖励',()=>{

@@ -25,8 +25,9 @@ function create(){
   const harvestMinutes=5,omenMinutes=60;
   const harvestIn=x=>(harvestMinutes-x.minutes%harvestMinutes)*60000-x.rest;
   const materialRate=.2;
+  const arrayBonus=4,essenceBonus=30;
   const buildings=[
-    ['灵田','收获灵草或灵果'],['聚灵阵','每级提高 5% 修炼速度'],
+    ['灵田','收获灵草或灵果'],['聚灵阵','每级提高 '+arrayBonus+'% 静修速度'],
     ['灵矿','产出灵石与玄铁'],['丹炉','消耗灵草自动炼丹，精进丹器技艺'],
     ['灵兽园','培养出战灵宠'],['藏经阁','自动参悟，积攒心得']
   ];
@@ -41,16 +42,16 @@ function create(){
   const rankLevel=[0,4,12,25,45,68],rankCost=[0,20,120,600,2400,9000];
   const shop=[['灵草 ×20',6],['玄铁 ×12',10],['心得 ×30',16],['随机宝石 ×1',48],['洗髓砂 ×10',15]];
   const medicines=[
-    ['凝元丹','静修速度 +30%',0,6,0],['金身丹','受到伤害 −12%',5,8,3],['御灵丹','灵宠攻击翻倍',12,12,6]
+    ['凝元丹','静修 +'+essenceBonus+'%，优先于清心丹',0,6,0],['金身丹','受到伤害 −12%',5,8,3],['御灵丹','灵宠攻击翻倍',12,12,6]
   ];
   const gems=[['赤晶','atk',6],['青璧','def',10],['金髓','crit',4]];
   const sets=[
     ['竹影','atk',5,'speed',10],['月魄','def',10,'hp',14],['灼日','atk',8,'crit',6],
     ['幽灯','arts',14,'critDmg',24],['云阙','hp',12,'def',22],['太虚','crit',5,'arts',24],
-    ['玄武','def',22,'hp',32],['星潮','speed',25,'atk',22],['天狐','arts',28,'crit',12],['灭世','atk',22,'critDmg',55]
+    ['玄武','def',22,'hp',32],['星潮','speed',15,'atk',22],['天狐','arts',28,'crit',12],['灭世','atk',22,'critDmg',55]
   ];
   const legends=[
-    ['镇海玄武袍',1,'def',32],['吞星灵戒',3,'speed',35],['天狐玲珑佩',2,'arts',35],['雷劫诛魔剑',0,'atk',28]
+    ['镇海玄武袍',1,'def',32],['吞星灵戒',3,'speed',10],['天狐玲珑佩',2,'arts',35],['雷劫诛魔剑',0,'atk',28]
   ];
   const omens=[
     ['古修遗府','崖下的石门渗出青光。门上两道阵纹，一道将熄，一道已裂。',
@@ -124,27 +125,28 @@ function create(){
     for(const g of equipment)if(g)count[g.zone]++;
     return count;
   }
-  function add(s,equipment,a){
+  function add(s,equipment,a,apply){
     const x=s.paths;
     if(!x)return;
     const count=setCounts(equipment);
     for(const it of equipment)if(it){
       if(it.gem!=null){const [,k,v]=gems[it.gem];a[k]+=v}
-      if(it.seal!=null){const [,,k,v]=legends[it.seal];a[k]+=v}
+      if(it.seal!=null){const [name,,k,v]=legends[it.seal];apply(k,v,name+'专属')}
     }
     for(let z=0;z<count.length;z++)if(count[z]>=2){
-      const [,key,v,key2,v2]=sets[z];a[key]+=v;if(count[z]===4)a[key2]+=v2;
+      const [name,key,v,key2,v2]=sets[z];
+      apply(key,v,name+'两件');if(count[z]===4)apply(key2,v2,name+'四件');
     }
-    a.speed+=x.build[1]*5+(x.effects[0]>s.clock?30:0);
+    apply('speed',x.build[1]*arrayBonus,'聚灵阵');
     const buddy=x.pets[x.companion];
     if(buddy){
-      const [,key,v]=traits[buddy.trait];a[key]+=v*(buddy.rare?2:1);
+      const [,key,v]=traits[buddy.trait];apply(key,v*(buddy.rare?2:1),buddy.rare?'变异灵宠 · 聚灵':'灵宠 · 聚灵');
       if(x.companion===7){a.atk+=10;a.hp+=10;a.def+=10}
     }
     if(x.artifact===0)a.crit+=artifactStats(s).crit;
-    if(x.artifact===4)a.speed+=artifactStats(s).speed;
+    if(x.artifact===4)apply('speed',artifactStats(s).speed,'山河图');
     const rank=x.rank[s.sect]||0;
-    a.atk+=rank*3;a.speed+=rank*3;
+    a.atk+=rank*3;apply('speed',rank*3,'宗门身份');
     if(x.style===0)a.crit+=styleStats(s).crit;
     if(x.style===1)a.arts+=styleStats(s).arts;
     if(x.style===2)a.hp+=styleStats(s).hp;
@@ -357,6 +359,7 @@ function create(){
       case 'drink':{
         if(!x.medicine[i])return '灵丹不足';
         const n=Math.floor(i/3),duration=(i%3+1)*10*(x.awake&&x.artifact===1?2:1);
+        if(n===0){const stop=G.practiceStop(s);if(stop)return stop}
         x.medicine[i]--;x.effects[n]=Math.max(s.clock,x.effects[n])+duration*60000;
         return medicines[n][0]+'生效，时长 +'+duration+' 分钟';
       }
@@ -405,7 +408,7 @@ function create(){
     if(key==='wash'){
       const cost=washCost(g);if(x.sand<cost)return '洗髓砂不足';
       x.sand-=cost;
-      g.mods=G.rollMods(g.q,rng,g.mods,g.pins);g.locked=true;return '洗练完成，装备已锁定';
+      g.mods=G.rollMods(g.q,rng,g.mods,g.pins,s.lv);g.locked=true;return '洗练完成，装备已锁定';
     }
     if(key==='reforge'){
       if(g.q>=4)return '最高可重铸至仙品';
@@ -414,7 +417,7 @@ function create(){
       if(x.iron<cost||s.stones<cost*20)return '玄铁或灵石不足';
       x.iron-=cost;s.stones-=cost*20;
       g.value=Math.max(g.value+1,Math.round(g.value*(1+(g.q+1)*.38)/(1+g.q*.38)));
-      g.q++;g.mods=G.rollMods(g.q,rng);g.locked=true;return '重铸为'+G.qualities[g.q]+'，装备已锁定';
+      g.q++;g.mods=G.rollMods(g.q,rng,[],[],s.lv);g.locked=true;return '重铸为'+G.qualities[g.q]+'，装备已锁定';
     }
     if(key==='socket'&&int(i,2)){
       if(!x.gems[i])return '没有此类宝石';
@@ -477,7 +480,7 @@ function create(){
   return {bind:api=>G=api,init,valid,validGear,pets,traits,treasures,buildings,styles,ranks,rankLevel,rankCost,
     shop,medicines,gems,sets,legends,omens,towerMods,maxFloor,setCounts,add,petNeed,buildCost,artNeed,
     learnCost,success,yields,clock,drops,feedable,foodValue,devour,act,washCost,gearAction,petAttack,support,
-    harvestMinutes,harvestIn,omenMinutes,materialRate,training,artifactStats,styleStats,towerZone,guardian,towerReward,conquer};
+    arrayBonus,essenceBonus,harvestMinutes,harvestIn,omenMinutes,materialRate,training,artifactStats,styleStats,towerZone,guardian,towerReward,conquer};
 }
 if(typeof module!=='undefined'&&module.exports)module.exports=create;
 else root.YunPaths=create;

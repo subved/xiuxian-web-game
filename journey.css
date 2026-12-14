@@ -283,3 +283,26 @@ dialog[data-page="road"] .popbody{padding:13px 18px 18px}
  .cycleLine{margin:0;font-size:.75rem;min-height:23px}
  .cycleLine+.taprow{margin-top:5px}
 }
+
+/* 静修明细 */
+dialog[data-page="rates"]{width:min(450px,94vw);max-height:92dvh}
+dialog[data-page="rates"] .popbody{padding:15px 18px 18px}
+#practiceBody h4{font:600 1rem/1.5 var(--serif);color:var(--pine);border-bottom:1px solid var(--line);margin:14px 0 5px;padding-bottom:4px}
+.paceBox{display:flex;align-items:center;flex-direction:column;gap:5px;border-radius:8px;padding:12px 9px;background:linear-gradient(135deg,#244541,#1c333c);color:#e7fcf5;text-align:center}
+.paceBox small{color:#c1dbd1}
+.paceBox strong{font:600 1.44rem/1.4 var(--serif);color:#f9dfad}
+.paceBox span,.paceLink span{font-size:.85rem;line-height:1.5}
+.paceTimes{display:grid;grid-template-columns:1fr 1fr;padding:12px 0 7px;text-align:center;font-size:.845rem;color:var(--muted)}
+.paceTimes span+span{border-left:1px solid var(--line)}
+.paceTimes b{display:block;color:var(--pine);font:600 1rem/1.6 var(--serif)}
+.rateRow,.paceLink{display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:.9rem;line-height:1.55;padding:3px 0;color:var(--ink)}
+.rateRow b,.paceLink b{flex:none;color:var(--pine);font-weight:600}
+.rateRow.total,.paceLink{padding:7px 10px;background:#dfeae1;border-radius:6px;margin-top:5px}
+.paceLink{margin:0 0 10px;width:100%;text-align:left}
+.paceNote{display:block;font-size:.82rem;color:var(--muted);line-height:1.6;margin-top:6px}
+@media(max-width:380px){
+ dialog[data-page="rates"] .popbody{padding:10px 12px 13px}
+ .paceLink{gap:6px}
+ .paceLink span{font-size:.8rem}
+ .paceLink b{font-size:.82rem}
+}

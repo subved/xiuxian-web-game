@@ -4,19 +4,19 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#1a3039">
-<title>云岫问仙 · 万象篇 V11.5</title>
+<title>云岫问仙 · 万象篇 V11.6</title>
 <meta name="description" content="国风修仙放置游戏。经营洞府、驯养灵宠、祭炼法宝，闯荡十大秘境与八十一层通天塔，从炼气一重修至渡劫九重。">
 <link rel="icon" href="lotus.svg?v=dusk" type="image/svg+xml">
 <link rel="preload" as="image" href="art/wanderer.webp?v=nine">
 <link rel="preload" as="image" href="art/fate.webp">
-<link rel="stylesheet" href="style.css?v=v11.5">
-<link rel="stylesheet" href="journey.css?v=v11.5">
-<script defer src="paths.js?v=v11.5"></script>
-<script defer src="road.js?v=v11.5"></script>
-<script defer src="world.js?v=v11.5"></script>
-<script defer src="combat-fx.js?v=v11.5"></script>
-<script defer src="journey.js?v=v11.5"></script>
-<script defer src="game.js?v=v11.5"></script>
+<link rel="stylesheet" href="style.css?v=v11.6">
+<link rel="stylesheet" href="journey.css?v=v11.6">
+<script defer src="paths.js?v=v11.6"></script>
+<script defer src="road.js?v=v11.6"></script>
+<script defer src="world.js?v=v11.6"></script>
+<script defer src="combat-fx.js?v=v11.6"></script>
+<script defer src="journey.js?v=v11.6"></script>
+<script defer src="game.js?v=v11.6"></script>
 </head>
 <body>
 <svg class="defs" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
@@ -59,7 +59,7 @@
     <button class="history" data-a="log"><strong><svg class="ico"><use href="#i-log"/></svg>修行纪事</strong><span id="lines"></span></button>
     <section class="meditate" aria-label="洞府修炼">
       <div class="titleline"><svg class="cloud"><use href="#i-cloud"/></svg><h2 id="rank"></h2><svg class="cloud flip"><use href="#i-cloud"/></svg></div>
-      <div class="cultivationLine"><span class="rate" id="rate"></span><button class="realmLink" data-a="realms">九境图<span aria-hidden="true">›</span></button></div>
+      <div class="cultivationLine"><button class="rate" id="rate" data-a="rates" title="查看修炼速度明细"></button><button class="realmLink" data-a="realms">九境图<span aria-hidden="true">›</span></button></div>
       <div class="xpinfo"><span>修为 <b id="xp"></b></span><button class="toggle" role="switch" data-a="auto" id="auto"></button></div>
       <div class="meter" role="progressbar" id="cultivation" aria-label="修为" aria-valuemin="0" aria-valuemax="100"><div id="fill"></div></div>
       <button class="cycleLine" data-a="road"><span>周天 <b id="cyclePct"></b></span><span id="cycleLeft"></span><strong>百日问道 ›</strong></button>
