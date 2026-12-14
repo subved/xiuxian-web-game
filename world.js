@@ -11,7 +11,61 @@
   const need = n => n>=MAX ? 0 : Math.round(20 * 1.165**Math.min(44,n) * 1.095**Math.max(n-44,0)) * 5;
   const slots = ['灵剑','法袍','玉佩','灵戒'];
   const props = ['攻击','防御','气血','攻击'];
-  const qualities = ['凡品','良品','珍品','玄品','仙品'];
+  const qualities = ['凡品','良品','珍品','玄品','仙品','神品'];
+  const roots = [
+    {name:'金',key:'crit',value:6},
+    {name:'木',key:'hp',value:15},
+    {name:'水',key:'arts',value:15},
+    {name:'火',key:'atk',value:10},
+    {name:'土',key:'def',value:20}
+  ];
+  const grades = [
+    {name:'黄阶',speed:10},{name:'玄阶',speed:20},{name:'地阶',speed:35},{name:'天阶',speed:50}
+  ];
+  const affixes = {
+    atk:{name:'锋锐',label:'攻击',scale:1},
+    def:{name:'磐石',label:'防御',scale:1.5},
+    hp:{name:'长生',label:'气血',scale:1.5},
+    crit:{name:'会心',label:'暴击率',scale:.5},
+    critDmg:{name:'破势',label:'暴击伤害',scale:2},
+    arts:{name:'通玄',label:'法术威力',scale:1.5},
+    speed:{name:'聚气',label:'修炼速度',scale:1},
+    stones:{name:'寻宝',label:'妖兽灵石',scale:2}
+  };
+  const rolls = [[1,1,2],[1,3,4],[2,4,6],[3,5,8],[4,7,10],[5,12,16]];
+  const relics = [
+    {name:'太初剑',skill:'诛邪',effect:'对首领与试炼法相伤害 +35%'},
+    {name:'九霄袍',skill:'御虚',effect:'受到的伤害 −20%'},
+    {name:'长生佩',skill:'归元',effect:'每回合回复最大气血的 3%'},
+    {name:'乾坤戒',skill:'纳灵',effect:'修炼速度 +45%'}
+  ];
+  const dropOdds={mob:1000000,boss:100000};
+  const divine=it=>it?.q===5;
+  const divineCount=s=>s.vault.length+s.equip.filter(divine).length;
+  const rand=(rng,size)=>Math.floor(rng()*size);
+  function rollFate(rng){
+    const root=rand(rng,roots.length),p=rng();
+    const grade=p<.03?3:p<.18?2:p<.50?1:0;
+    const apt=Array.from({length:3},()=>40+rand(rng,61));
+    if(Math.max(...apt)<70)apt[rand(rng,3)]=70+rand(rng,31);
+    return {root,grade,apt};
+  }
+  function reroll(s,rng=Math.random){
+    if(s.sex!==null)return '踏入仙途后无法重测';
+    s.fate=rollFate(rng);return '';
+  }
+  function aptitude(s,school){
+    const value=s.fate.apt[school];
+    return {value,bonus:Math.floor(value/2),discount:Math.floor(value/4)};
+  }
+  function bonuses(s,equipment=s.equip){
+    const root=roots[s.fate.root];
+    const a={atk:0,def:0,hp:0,crit:0,critDmg:0,arts:0,speed:grades[s.fate.grade].speed,stones:0};
+    a[root.key]+=root.value;
+    for(const g of equipment)if(g)for(const [key,val] of g.mods)a[key]+=val;
+    if(divine(equipment[3]))a.speed+=45;
+    return a;
+  }
   const pills = [
     {name:'聚灵丹', icon:2, cost:65, desc:'立即获得当前静修速度下 120 秒的修为。'},
     {name:'赤阳丹', icon:12, cost:95, desc:'攻击提高 40%，持续 10 分钟。重复服用延长时间。'},
@@ -126,8 +180,8 @@
     if(typeof name!=='string'||!name.trim()||name.trim().length>8)return '道号需为 1 至 8 个字';
     s.sex=sex;s.name=name.trim();return '';
   }
-  function fresh(now=Date.now()) {
-    const s={v:2,sex:null,trialWon:0,name:'云归客',lv:0,xp:18,stones:120,sect:-1,clock:now,created:now,
+  function fresh(now=Date.now(),rng=Math.random) {
+    const s={v:3,sex:null,fate:rollFate(rng),vault:[],trialWon:0,name:'云归客',lv:0,xp:18,stones:120,sect:-1,clock:now,created:now,
       auto:true,repeat:false,speed:1,quiet:false,reduced:false,
       breaths:0,nextTap:0,crafted:0,quest:0,kills:0,uid:1,gearCount:0,
       pills:[2,1,1],buffs:[0,0,0],clears:zones.map(()=>0),equip:slots.map(()=>null),
@@ -141,7 +195,7 @@
     s.logs.unshift({time:s.clock,text,tone}); if(s.logs.length>55)s.logs.length=55;
   }
 
-  const rate=s=>Math.round((2+s.lv*.22)*(1+Math.floor(s.lv/9)*.42)*(s.sect===1?1.25:1)*(s.buffs[2]>s.clock?2:1)*10)/10;
+  const rate=(s,equipment=s.equip)=>Math.round((2+s.lv*.22)*(1+realm(s.lv)*.42)*(1+bonuses(s,equipment).speed/100)*(s.sect===1?1.25:1)*(s.buffs[2]>s.clock?2:1)*10)/10;
   function ascend(s,manual=false) {
     if(!s.auto&&!manual)return 0;
     const before=s.lv;
@@ -166,57 +220,114 @@
     s.breaths++;s.nextTap=s.clock+1250;
     gain(s,Math.round(rate(s)*5));return '';
   }
-  const boost=(s,it)=>it?Math.round(it.value*(1+.12*s.forge[it.slot])):0;
-  function stats(s) {
-    const b=1.099**s.lv;
-    const [weapon,armor,jade,ring]=s.equip.map(it=>boost(s,it));
-    const atk=Math.round((22*b+weapon+ring)*(s.sect===0?1.15:1)*(s.buffs[1]>s.clock?1.4:1));
-    const def=Math.round(5*b+armor);
-    const hp=Math.round((175*b+jade)*(s.sect===2?1.25:1));
-    const crit=10+Math.min(15,Math.floor(s.lv/4));
-    const total=s.active.reduce((p,id)=>p+(spells[id].mul+.75*spells[id].stun+spells[id].heal*5)*skillFactor(s,id)/spells[id].cd,0);
-    return {atk,def,hp,crit,power:Math.round(atk*5*(1+.5*total)+def*6+hp*.4)};
+  const baseValues=[8.5,4,48,5.5];
+  function boost(s,it){
+    if(!it)return 0;
+    // Early divine finds remain usable as the player outgrows the original zone.
+    const value=divine(it)?Math.max(it.value,baseValues[it.slot]*3.4*1.099**s.lv):it.value;
+    return Math.round(value*(1+.12*s.forge[it.slot]));
   }
-  const skillFactor=(s,id)=>1+Math.max(0,s.known[id]-1)*.2;
-  function price(s,id){return !s.known[id]?spells[id].price:Math.round((100+spells[id].price*.45)*s.known[id]**1.9)}
+  function stats(s,equipment=s.equip) {
+    const b=1.099**s.lv;
+    const a=bonuses(s,equipment);
+    const [weapon,armor,jade,ring]=equipment.map(it=>boost(s,it));
+    const atk=Math.round((22*b+weapon+ring)*(1+a.atk/100)*(s.sect===0?1.15:1)*(s.buffs[1]>s.clock?1.4:1));
+    const def=Math.round((5*b+armor)*(1+a.def/100));
+    const hp=Math.round((175*b+jade)*(1+a.hp/100)*(s.sect===2?1.25:1));
+    const crit=10+Math.min(15,Math.floor(s.lv/4))+a.crit;
+    const critDmg=160+a.critDmg;
+    const total=s.active.reduce((p,id)=>p+(spells[id].mul+.75*spells[id].stun+spells[id].heal*5)*skillFactor(s,id,a)/spells[id].cd,0);
+    const offense=atk*5*(1+.5*total)*(1+crit*(critDmg-100)/10000)*(divine(equipment[0])?1.18:1);
+    const defense=(def*6+hp*.4)*(divine(equipment[1])?1.25:1)*(divine(equipment[2])?1.15:1);
+    return {atk,def,hp,crit,critDmg,bonus:a,power:Math.round(offense+defense)};
+  }
+  const skillFactor=(s,id,a=bonuses(s))=>(1+Math.max(0,s.known[id]-1)*.2)*(1+(aptitude(s,spells[id].school).bonus+a.arts)/100);
+  function price(s,id){
+    const sp=spells[id],base=s.known[id]?(100+sp.price*.45)*s.known[id]**1.9:sp.price;
+    return Math.round(base*(100-aptitude(s,sp.school).discount)/100);
+  }
   const forgePrice=(s,i)=>Math.round(40*1.65**s.forge[i]);
-  const sellPrice=it=>[5,11,25,55,130][it.q]*(it.zone+1);
+  const sellPrice=it=>[5,11,25,55,130,0][it.q]*(it.zone+1);
+  function rollMods(q,rng){
+    const pool=Object.keys(affixes),[count,min,max]=rolls[q],mods=[];
+    for(let i=0;i<count;i++){
+      const key=pool.splice(rand(rng,pool.length),1)[0];
+      mods.push([key,Math.round((min+rand(rng,max-min+1))*affixes[key].scale)]);
+    }
+    return mods;
+  }
   function item(s,z,boss=false,rng=Math.random){
-    const slot=Math.floor(rng()*4),roll=rng();
+    const slot=rand(rng,4),roll=rng();
     const q=roll<.016?4:roll<.08?3:roll<.27?2:roll<.6?1:0;
     const quality=boss?Math.max(1,q):q;
-    const value=Math.round([8.5,4,48,5.5][slot]*zones[z].scale*(1+quality*.38)*(.96+rng()*.18));
-    return {id:s.uid++,slot,zone:z,q:quality,value};
+    const value=Math.round(baseValues[slot]*zones[z].scale*(1+quality*.38)*(.96+rng()*.18));
+    return {id:s.uid++,slot,zone:z,q:quality,value,mods:rollMods(quality,rng),locked:false};
   }
-  const itemName=it=>zones[it.zone].prefix+['剑','袍','玉佩','戒'][it.slot];
-  const isBetter=(a,b)=>!!a&&(!b||a.value>b.value||(a.value===b.value&&a.q>b.q));
+  function rollRelic(s,z,boss,rng=Math.random){
+    const odds=boss?dropOdds.boss:dropOdds.mob;
+    if(rng()>=1/odds)return null;
+    const slot=rand(rng,4),value=Math.round(baseValues[slot]*zones[z].scale*3.4);
+    return {id:s.uid++,slot,zone:z,q:5,value,mods:rollMods(5,rng),locked:true};
+  }
+  const itemName=it=>divine(it)?relics[it.slot].name:zones[it.zone].prefix+['剑','袍','玉佩','戒'][it.slot];
+  // Normalize different slots and include utility rolls that do not increase combat power.
+  function score(s,it){
+    if(!it)return 0;
+    const lines=it.mods.reduce((v,[key,n])=>v+n/affixes[key].scale,0);
+    return Math.round(100*boost(s,it)/baseValues[it.slot]+1.099**s.lv*(lines*3+(divine(it)?150:0)));
+  }
+  function isBetter(s,a,b){
+    if(!a||a===b)return false;
+    if(!b)return true;
+    const diff=score(s,a)-score(s,b);
+    return diff>0||(diff===0&&a.q>b.q);
+  }
   function keep(s,it){
+    if(divine(it)){s.vault.push(it);return 0}
     if(s.bag.length<BAG){s.bag.push(it);return 0}
-    // Full bag: keep the strongest option for each equipment type, even for a first drop.
+    // Compare the incoming drop too, so a better roll may replace the previous best.
     const best=s.equip.slice();
-    for(const g of s.bag)if(isBetter(g,best[g.slot]))best[g.slot]=g;
-    let excess=it;
-    for(const g of s.bag)if(g!==best[g.slot] && sellPrice(g)<sellPrice(excess))excess=g;
-    if(isBetter(it,best[it.slot]) && excess===it)excess=s.bag.find(g=>g!==best[g.slot]);
-    if(excess!==it)s.bag[s.bag.indexOf(excess)]=it;
+    for(const g of s.bag)if(isBetter(s,g,best[g.slot]))best[g.slot]=g;
+    if(isBetter(s,it,best[it.slot]))best[it.slot]=it;
+    let excess=best[it.slot]===it?null:it;
+    for(const g of s.bag){
+      if(!g.locked&&g!==best[g.slot]&&(!excess||score(s,g)<score(s,excess)))excess=g;
+    }
+    if(!excess||excess===it)return sellPrice(it);
+    s.bag[s.bag.indexOf(excess)]=it;
     return sellPrice(excess);
   }
   function equip(s,id) {
-    const i=s.bag.findIndex(g=>g.id===id);if(i<0)return '物品已移出行囊';
-    const it=s.bag.splice(i,1)[0],old=s.equip[it.slot];if(old)s.bag.push(old);
+    const pool=s.vault.some(g=>g.id===id)?s.vault:s.bag;
+    const i=pool.findIndex(g=>g.id===id);if(i<0)return '物品已移出行囊';
+    const it=pool[i],old=s.equip[it.slot];
+    if(divine(it)&&old&&!divine(old)&&s.bag.length>=BAG)return '请先为换下的装备腾出一格行囊';
+    pool.splice(i,1);if(old)(divine(old)?s.vault:s.bag).push(old);
     s.equip[it.slot]=it;clampLife(s);return '';
   }
+  function unequip(s,slot){
+    const g=s.equip[slot];if(!g)return '该部位没有装备';
+    if(!divine(g)&&s.bag.length>=BAG)return '行囊已满';
+    (divine(g)?s.vault:s.bag).push(g);s.equip[slot]=null;clampLife(s);return '';
+  }
+  function toggleLock(s,id){
+    const g=[...s.equip,...s.bag].find(it=>it?.id===id);
+    if(!g||divine(g))return '无法更改锁定状态';
+    g.locked=!g.locked;return '';
+  }
   function bestSet(s){
-    const best=s.equip.slice();for(const it of s.bag)if(isBetter(it,best[it.slot]))best[it.slot]=it;
+    const best=s.equip.slice();
+    for(const pool of [s.bag,s.vault])for(const it of pool)if(isBetter(s,it,best[it.slot]))best[it.slot]=it;
     return best;
   }
   function equipAll(s){
-    const list=bestSet(s).filter(it=>it&&s.bag.includes(it));
-    list.forEach(it=>equip(s,it.id));return list.length;
+    const list=bestSet(s).filter(g=>g&&s.equip[g.slot]!==g);
+    list.sort((a,b)=>Number(divine(a))-Number(divine(b)));
+    return list.filter(g=>!equip(s,g.id)).length;
   }
-  function recycleList(s){const best=bestSet(s);return s.bag.filter(it=>it!==best[it.slot])}
+  function recycleList(s){const best=bestSet(s);return s.bag.filter(it=>!it.locked&&it!==best[it.slot])}
   function recycle(s,ids){
-    let amount=0;s.bag=s.bag.filter(it=>{if(!ids.includes(it.id))return true;amount+=sellPrice(it);return false});
+    let amount=0;s.bag=s.bag.filter(it=>{if(it.locked||divine(it)||!ids.includes(it.id))return true;amount+=sellPrice(it);return false});
     s.stones+=amount;return amount;
   }
   function forge(s,i){
@@ -273,7 +384,7 @@
     const {scale,z}=gates[b.trial].trial;
     return {id:zones[z].mobs[2],hp:215*scale,atk:21*scale,def:4*scale};
   }
-  const rewards=()=>({stones:0,xp:0,gear:0,pills:[0,0,0],recycled:0,kills:0,top:null});
+  const rewards=()=>({stones:0,xp:0,gear:0,pills:[0,0,0],recycled:0,kills:0,top:null,divine:0});
   function start(s,z){
     if(s.run)return '尚有一场战斗未结束';
     if(!zones[z]||lock(s,z))return '秘境尚未开放';
@@ -310,15 +421,23 @@
   }
   function loot(s,b,rng){
     const R=b.reward, boss=b.w===2,z=b.z;
-    let stone=Math.round((boss?24:6)*(1+z*.7)*(.9+rng()*.4));
+    let stone=Math.round((boss?24:6)*(1+z*.7)*(.9+rng()*.4)*(1+bonuses(s).stones/100));
     const xp=s.lv===MAX?0:Math.round((boss?13:3)*1.75**z);
     s.kills++;R.kills++;R.xp+=xp;gain(s,xp);
     const picked=[];
+    // This roll happens once per non-trial kill, even when no normal gear drops.
+    const sacred=rollRelic(s,z,boss,rng);
+    if(sacred){
+      keep(s,sacred);s.gearCount++;R.gear++;R.divine++;R.top=sacred;
+      picked.push('神装「'+itemName(sacred)+'」');
+      log(s,zones[z].name+'掉落极品神装「'+itemName(sacred)+'」，已入神藏。','gold');
+    }
     if(boss||s.kills===1||rng()<.24) {
       const it=item(s,z,boss,rng),value=keep(s,it);
       if(value){stone+=value;R.recycled++}
-      s.gearCount++;R.gear++;if(!R.top||it.q>R.top.q)R.top=it;
-      picked.push(itemName(it));
+      s.gearCount++;R.gear++;
+      if(!R.top||it.q>R.top.q||(it.q===R.top.q&&isBetter(s,it,R.top)))R.top=it;
+      picked.push(qualities[it.q]+'·'+itemName(it));
     }
     if(boss||rng()<.16){
       const p=Math.floor(rng()*3);s.pills[p]++;R.pills[p]++;picked.push(pills[p].name);
@@ -327,6 +446,7 @@
     R.stones+=stone;s.stones+=stone;
     line(b,'灵石 +'+stone+(picked.length?' · '+picked.join(' · '):''));
   }
+  const bossFactor=(s,b)=>b.w===2&&divine(s.equip[0])?1.35:1;
   function beat(s,rng=Math.random){
     const b=s.run;if(!b)return null;
     if(b.between){
@@ -343,10 +463,12 @@
     for(let j=0;j<b.cd.length;j++)if(b.cd[j])b.cd[j]--;
     const cast=s.active.find(id=>b.cd[id]===0);
     const skill=spells[cast],critical=rng()<p.crit/100;
-    const factor=skill?skillFactor(s,cast):0;
-    const damage=Math.max(1,Math.round(p.atk*(1+(skill?skill.mul*factor:0))*(critical?1.6:1)*(.94+.12*rng())-m.def));
-    const heal=skill?Math.round(skill.heal*factor*p.hp):0;
-    if(skill){b.cd[cast]=skill.cd;b.hp=Math.min(p.hp,b.hp+heal)}
+    const factor=skill?skillFactor(s,cast,p.bonus):0;
+    const damage=Math.max(1,Math.round((p.atk*(1+(skill?skill.mul*factor:0))*(critical?p.critDmg/100:1)*(.94+.12*rng())-m.def)*bossFactor(s,b)));
+    const recovery=(skill?skill.heal*factor:0)+(divine(s.equip[2]) ? .03 : 0);
+    const heal=Math.min(Math.max(0,p.hp-b.hp),Math.round(recovery*p.hp));
+    b.hp+=heal;
+    if(skill)b.cd[cast]=skill.cd;
     b.enemy=Math.max(0,b.enemy-damage);
     const event={damage,critical,heal,skill:skill?.name||'普攻',incoming:0};
     if(!b.enemy){kill(s,b,m,rng);return event}
@@ -356,7 +478,8 @@
     const scale=bossPower?[1.65,1.45,1.50,1,2,1.8][b.z]:1;
     const defense=bossPower&&(b.z===1||b.z===5)?p.def*.5:p.def;
     if(bossPower&&b.z===2)b.enemy=Math.min(m.hp,b.enemy+Math.round(m.hp*.08));
-    const hit=stun?0:Math.max(1,Math.round(m.atk*scale-defense))+(bossPower&&b.z===3?Math.round(p.hp*.06):0);
+    const incoming=Math.max(1,Math.round(m.atk*scale-defense))+(bossPower&&b.z===3?Math.round(p.hp*.06):0);
+    const hit=stun?0:Math.max(1,Math.round(incoming*(divine(s.equip[1]) ? .8 : 1)));
     b.hp=Math.max(0,b.hp-hit);event.incoming=hit;
     line(b,event.skill+(critical?'暴击':'')+' −'+damage+(heal?'  回复 '+heal:'')+(stun?'  定身':'  '+(bossPower?powers[b.z][0]:'受击')+' −'+hit));
     if(b.hp<=0)finish(s,'loss');
@@ -372,7 +495,7 @@
   function assist(s,rng=Math.random) {
     const b=s.run;if(!b||b.between||b.cooldown)return null;
     b.cooldown=4;
-    const damage=Math.round(stats(s).atk*1.85);
+    const damage=Math.round(stats(s).atk*1.85*bossFactor(s,b));
     b.enemy=Math.max(0,b.enemy-damage);line(b,'御剑助战 −'+damage);
     if(!b.enemy)kill(s,b,foe(b),rng);
     return {damage,skill:'御剑',critical:false,heal:0,incoming:0};
@@ -382,7 +505,7 @@
   function advance(s,now,rng=Math.random) {
     if(!Number.isFinite(now)||now<=s.clock)return null;
     const gap=now-s.clock,delta=Math.min(gap,CAP);
-    const startLv=s.lv,initialStones=s.stones,kills=s.kills,gears=s.gearCount;
+    const startLv=s.lv,initialStones=s.stones,kills=s.kills,gears=s.gearCount,divines=divineCount(s);
     let amount=0,event=null,end=s.clock+delta;
     while(s.clock<end) {
       const speed=rate(s), b=s.run, period=1050/s.speed;
@@ -398,36 +521,49 @@
     s.clock=now;
     if(gap>=60000){
       log(s,'离线修炼 '+Math.floor(delta/60000)+' 分钟，修为 +'+Math.floor(amount)+'。','jade');
-      return {offline:true,delta,amount:Math.floor(amount),gain:s.lv-startLv,stones:s.stones-initialStones,kills:s.kills-kills,gear:s.gearCount-gears};
+      return {offline:true,delta,amount:Math.floor(amount),gain:s.lv-startLv,stones:s.stones-initialStones,kills:s.kills-kills,gear:s.gearCount-gears,divine:divineCount(s)-divines};
     }
     return event;
   }
   const integer=(n,top=1e12)=>Number.isSafeInteger(n)&&n>=0&&n<=top;
+  function validGear(g){
+    if(!g||!integer(g.id)||g.id<1||!integer(g.slot,3)||!integer(g.zone,zones.length-1)||
+      !integer(g.q,5)||!integer(g.value,1e7)||!g.value||typeof g.locked!=='boolean'||(divine(g)&&!g.locked))return false;
+    const [count,min,max]=rolls[g.q];
+    if(!Array.isArray(g.mods)||g.mods.length!==count)return false;
+    const seen=new Set();
+    for(const mod of g.mods){
+      if(!Array.isArray(mod)||mod.length!==2)return false;
+      const [key,value]=mod;
+      if(typeof key!=='string'||!Object.hasOwn(affixes,key)||seen.has(key))return false;
+      seen.add(key);
+      let allowed=false;
+      for(let i=min;i<=max;i++)if(value===Math.round(i*affixes[key].scale))allowed=true;
+      if(!allowed)return false;
+    }
+    return true;
+  }
   function restore(raw){
     const s=JSON.parse(raw);
-    if(s?.v===1){
-      if(!integer(s.lv,54))throw Error('旧存档境界无效');
-      // Old levels 45..53 were already 渡劫, level 54 was the former cap.
-      if(s.lv>=45)s.lv=Math.min(MAX,s.lv+27);
-      s.v=2;s.sex=null;s.trialWon=0;
-      if(s.run)s.run.trial=0;
-      if(s.result)s.result.trial=0;
-    }
+    if(s?.v===1||s?.v===2)throw Error('灵根版本不支持旧版存档');
     const vec=(v,n,t)=>Array.isArray(v)&&v.length===n&&v.every(x=>integer(x,t));
-    const gear=g=>g&&integer(g.id)&&integer(g.slot,3)&&integer(g.zone,5)&&integer(g.q,4)&&integer(g.value,1e7);
-    const validLoot=r=>r&&vec(r.pills,3)&&[r.stones,r.xp,r.gear,r.recycled,r.kills].every(x=>integer(x))&&(!r.top||gear(r.top));
-    if(!s||s.v!==2||![null,'male','female'].includes(s.sex)||![0,6,7,8].includes(s.trialWon)||
+    const validLoot=r=>r&&vec(r.pills,3)&&[r.stones,r.xp,r.gear,r.recycled,r.kills,r.divine].every(x=>integer(x))&&r.divine<=r.gear&&(!r.top||validGear(r.top));
+    if(!s||s.v!==3||![null,'male','female'].includes(s.sex)||![0,6,7,8].includes(s.trialWon)||
+      !s.fate||!integer(s.fate.root,roots.length-1)||!integer(s.fate.grade,grades.length-1)||
+      !vec(s.fate.apt,3,100)||s.fate.apt.some(v=>v<40)||Math.max(...s.fate.apt)<70||
       !integer(s.nextTap,1e14)||![s.auto,s.repeat,s.quiet,s.reduced].every(f=>typeof f==='boolean')||!integer(s.lv,MAX)||!integer(s.clock,1e14)||s.clock>Date.now()+300000||
       typeof s.name!=='string'||s.name.length>32||!Number.isFinite(s.xp)||s.xp<0||s.xp>1e14||
       !integer(s.quest,missions.length)||!integer(s.sect+1,3)||![1,3].includes(s.speed)||
       ![s.stones,s.breaths,s.uid,s.kills,s.gearCount,s.crafted].every(n=>integer(n))||
       !vec(s.pills,3)||!vec(s.clears,6)||!vec(s.buffs,3,1e14)||!vec(s.forge,4,12)||!vec(s.known,9,5)||
       !Array.isArray(s.active)||s.active.length>2||new Set(s.active).size!==s.active.length||!s.active.every(id=>integer(id,8)&&s.known[id])||
-      !Array.isArray(s.bag)||s.bag.length>BAG||!s.bag.every(gear)||!Array.isArray(s.equip)||s.equip.length!==4||
-      !s.equip.every((g,i)=>g===null||(gear(g)&&g.slot===i))||!Array.isArray(s.logs)||
+      !Array.isArray(s.bag)||s.bag.length>BAG||!s.bag.every(g=>validGear(g)&&!divine(g))||
+      !Array.isArray(s.vault)||!s.vault.every(g=>validGear(g)&&divine(g))||
+      !Array.isArray(s.equip)||s.equip.length!==4||
+      !s.equip.every((g,i)=>g===null||(validGear(g)&&g.slot===i))||!Array.isArray(s.logs)||
       !s.logs.every(l=>typeof l.text==='string'&&Number.isFinite(l.time)))throw Error('存档格式不正确');
-    if(new Set([...s.equip.filter(Boolean),...s.bag].map(g=>g.id)).size!==s.bag.length+s.equip.filter(Boolean).length||
-       [...s.bag,...s.equip.filter(Boolean)].some(g=>g.id>=s.uid))throw Error('装备序号不正确');
+    const owned=[...s.equip.filter(Boolean),...s.bag,...s.vault];
+    if(new Set(owned.map(g=>g.id)).size!==owned.length||owned.some(g=>g.id>=s.uid))throw Error('装备序号不正确');
     if(s.run&&(!integer(s.run.z,5)||!integer(s.run.w,2)||!integer(s.run.between,3)||
       !vec(s.run.cd,9,10)||!Array.isArray(s.run.history)||!s.run.history.every(x=>typeof x==='string')||
       ![s.run.hp,s.run.enemy,s.run.elapsed,s.run.wins,s.run.cooldown,s.run.turn,s.run.round].every(x=>integer(x))||
@@ -445,6 +581,7 @@
     return s;
   }
   const api={MAX,CAP,BAG,rank,need,slots,props,qualities,pills,schools,spells,zones,beasts,powers,missions,realms,
+    roots,grades,affixes,relics,dropOdds,divine,divineCount,rollFate,reroll,aptitude,bonuses,score,rollRelic,toggleLock,unequip,
     realm,atGate,gates,requirements,breakthrough,chooseRole,startTrial,foe,
     fresh,restore,rate,log,gain,ascend,breathe,boost,stats,skillFactor,price,forgePrice,sellPrice,item,itemName,isBetter,keep,equip,
     bestSet,equipAll,recycleList,recycle,forge,craft,consume,join,learn,toggleSkill,claim,lock,monster,start,finish,beat,assist,advance};

@@ -570,3 +570,113 @@ dialog[data-page="realms"] .popbody{padding:13px 19px 18px}
  .cultivationLine .rate,.realmLink{font-size:.76rem}
  .realmLink{min-height:22px}
 }
+
+/* 五行灵根、资质和神藏 */
+.sigil{display:inline-block;flex:none;aspect-ratio:1;width:54px;background:url(art/fate.webp) 0 0/300% 300% no-repeat;border-radius:50%;box-shadow:0 0 0 1px #aa915e92,0 2px 4px #0d39372b}
+.birth{margin:15px 0 0;padding:15px 17px;background:linear-gradient(130deg,#e0ebe3,#f4f4e8 64%,#edf0e4);border:1px solid #a3b7a886;border-radius:8px}
+.birthTop,.aptTitle,.aptList,.apt,.gearTitle,.gearMain,.relicRow,.aptLine,.mapDrop{display:flex;align-items:center;gap:12px}
+.birthTop>div,.gearTitle>div,.relicRow>div{flex:1;min-width:0}
+.birthTop h4{line-height:1.45;letter-spacing:.07em;font-size:1.17rem}
+.originGrade{font-size:.79rem;letter-spacing:.05em;border:1px solid currentColor;border-radius:4px;padding:1px 6px;margin-left:3px;vertical-align:2px}
+.grade0{color:#5f6143}.grade1{color:#2d657f}.grade2{color:#765291}.grade3{color:#945621;background:#f6e6bc}
+.birthTop small,.relicRow small,.gearTitle small{display:block;font-size:.86rem}
+.birthTop small span{white-space:nowrap}
+.birthTop .btn{border-color:#8fa99a}
+.aptTitle{margin-top:13px;padding-top:10px;border-top:1px solid var(--line2);justify-content:space-between}
+.aptTitle strong{font-size:.96rem;color:var(--pine);letter-spacing:.08em}
+.aptTitle small{font-size:.81rem;color:var(--jade)}
+.aptList{gap:16px;margin-top:6px}
+.apt{flex:1;justify-content:space-between;gap:0 4px;flex-wrap:wrap;font-size:.87rem}
+.apt b{font:600 1rem Georgia,serif;color:var(--hue)}
+.apt0{--hue:#366784}.apt1{--hue:#297559}.apt2{--hue:#796082}
+.apt i{width:100%;height:4px;margin-top:4px;border-radius:8px;overflow:hidden;background:#d1dacd}
+.apt i:before{content:"";display:block;height:100%;width:var(--ratio);background:var(--hue);border-radius:8px}
+.aptLine{background:#dce9df8f;color:var(--pine);justify-content:space-between;flex-wrap:wrap;padding:9px 13px;gap:1px 5px;border-radius:6px;font-size:.96rem}
+.aptLine small{font-size:.86rem}
+.school .schoolApt{color:#f5dbad;font-size:.84rem}
+dialog[data-page="roles"]:has(.birth){width:min(542px,94vw);max-height:95dvh}
+dialog[data-page="roles"]:has(.birth) .roleChoices{max-width:min(100%,55dvh);margin:auto}
+dialog[data-page="roles"]:has(.birth) .actions{margin-top:8px}
+.mapDrop{justify-content:space-between;font-size:.87rem;line-height:1.6;color:var(--muted);margin-top:9px}
+.mapDrop .link{color:#854a24;font-weight:600}
+.dropOdds,.divineSkill{display:grid;gap:2px;border-radius:7px;background:linear-gradient(110deg,#f5e8d7,#f0e7df);border:1px solid #ccb69769;padding:11px 14px;margin-top:11px}
+.dropOdds strong,.divineSkill strong{color:#844a26;letter-spacing:.05em}
+.dropOdds small{color:#664f40;line-height:1.55}
+.relicIntro{font-size:.95rem;color:var(--muted)}
+.relics{margin-top:10px}
+.relicRow{padding:10px 0;border-bottom:1px solid var(--line2)}
+.relicRow h4{font-size:1.1rem;color:#864132;line-height:1.45}
+.relicRow h4 small{display:inline;font-size:.82rem;color:#814d2a}
+.relicRow>.sigil{width:56px}
+.relicRow>small{white-space:nowrap}
+.q5{--accent:#9d362c}
+.gear.q5{background:linear-gradient(135deg,#fff5e4,#f8e9dd);border-color:#c99e60}
+.gear.q5 .token,.gearTitle.q5 .token{background:transparent;border:none}
+.token .sigil{width:96%}
+.gearLock{position:absolute;top:2px;right:3px;display:grid;color:var(--accent);font-size:.71rem}
+.itemMods{color:var(--accent);font-size:.78rem;line-height:1.6}
+.itemName small,.itemName strong{max-width:100%;text-overflow:ellipsis;overflow:hidden}
+.itemName strong{display:block}
+.gearTitle h4{font-size:1.12rem;color:var(--accent)}
+.gearTitle .link{padding:2px;gap:4px}
+.gearTitle .token{width:62px}
+.gearMain{justify-content:space-between;flex-wrap:wrap;background:#e2ece3;padding:9px 12px;color:var(--pine);margin-top:15px;border-radius:6px;gap:3px}
+.mods>div{display:grid;grid-template-columns:4.5em 1fr auto;gap:8px;align-items:center;padding:8px 5px;border-bottom:1px solid var(--line2);font-size:.92rem}
+.mods strong{color:var(--pine);font-size:1rem;letter-spacing:.09em}
+.mods b{color:var(--jade);font-family:var(--sans);font-size:.89rem}
+.compareGear{margin-top:12px;line-height:1.75;font-size:.87rem;color:var(--muted)}
+.inventory .tabs .tab:last-child{color:#954732}
+.inventory .tabs .tab:last-child.chosen{border-bottom-color:#ac7844;background:linear-gradient(transparent,#dfba813d)}
+.vaultBanner,.legendNotice,.notice.mythNotice{background:linear-gradient(110deg,#3d324c,#5b3549 68%,#57392d);color:#ffedc3;border:1px solid #c8a16c;letter-spacing:.02em;border-radius:7px}
+.vaultBanner,.legendNotice{display:flex;gap:12px;width:100%;padding:12px 15px;margin:12px 0}
+.vaultBanner{text-align:left;font-size:1.2rem}
+.vaultBanner span{flex:1}
+.vaultBanner strong,.vaultBanner small{display:block}
+.vaultBanner strong{font-size:1.1rem;letter-spacing:.1em}
+.vaultBanner small{color:#f0dcca}
+.vaultBanner .sigil{width:46px}
+@media(max-width:640px){
+ .birth{padding:11px;margin-top:12px}
+ .birthTop,.relicRow,.gearTitle{gap:8px}
+ .birthTop .sigil,.relicRow>.sigil{width:45px}
+ .birthTop h4{font-size:1.04rem}
+ .birthTop small,.relicRow small,.gearTitle small{font-size:.78rem}
+ .birthTop .btn{padding-inline:9px}
+ .aptTitle{padding-top:8px;margin-top:8px}
+ .aptList{gap:12px;margin-top:4px}
+ .apt{font-size:.82rem}
+ .aptLine{padding:8px 10px}
+ .aptLine small{font-size:.79rem}
+ .mapDrop{gap:3px;font-size:.8rem}
+ .inventoryActions{gap:4px}
+ .inventoryActions b{font-size:.93rem}
+ .inventoryActions .actions{margin-top:0}
+ .inventory .tabs .tab{padding:2px 1px;font-size:.88rem;letter-spacing:.03em}
+ .gearTitle .token{width:48px}
+ .gearTitle h4{font-size:1.02rem}
+ .itemMods,.worn .itemName small{font-size:.73rem}
+ .gearMain{padding:7px 9px}
+ .mods>div{padding:6px 4px}
+ .gear{min-height:72px}
+ .gearLock{top:1px;right:2px;font-size:.65rem}
+ .gear .upgrade{font-size:.66rem}
+ .worn .gearLock{right:2px}
+ .schoolText p.schoolApt{font-size:.76rem}
+}
+@media(max-width:370px){
+ .birthTop .sigil{width:38px}
+ .birthTop small,.gearTitle small{font-size:.72rem}
+ .aptList{gap:8px}
+ .gearTitle .link{font-size:.78rem}
+ .gear .token{width:32px}
+ .inventoryActions .btn{font-size:.76rem}
+ .inventory .tabs .tab{font-size:.78rem}
+ .worn .itemName small{font-size:.68rem}
+}
+@media(max-height:740px){
+ dialog[data-page="roles"]:has(.birth) .popbody{padding:12px 15px}
+ dialog[data-page="roles"]:has(.birth) .nameField{margin-top:10px}
+ dialog[data-page="roles"]:has(.birth) .hint{margin:7px 0}
+ dialog[data-page="roles"]:has(.birth) .roleChoices{max-width:min(100%,48dvh)}
+ .nameField input{padding:7px 10px}
+}
