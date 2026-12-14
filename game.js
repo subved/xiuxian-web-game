@@ -511,25 +511,26 @@ function schoolDetail(i){
   const c=G.schools[i];
   if(s.sect===i)return openView('spells');
   popup(c.name,`<div class="schoolIntro">${master(i)}<div><h4>${elementBadge(i)}${c.style}</h4><p>${c.motto}</p><strong>${c.perk}</strong></div></div>${aptLine(i)}
+    ${i===1?'<p class="hint">入谷后，跨宗功法也享受回复加成。下方数值已计入加成。</p>':''}
     <div class="catalog">${G.schoolArts[i].map(sp=>`<div class="catalogArt">${artIcon(sp)}<div>
-      <h4>${sp.name}<small>${artRequirement(sp)}</small></h4><p>${spellText(sp)}</p></div></div>`).join('')}</div>
+      <h4>${sp.name}<small>${artRequirement(sp)}</small></h4><p>${spellText(sp,i)}</p></div></div>`).join('')}</div>
     <p class="hint">${s.sect<0?'首次拜师免费，入门后可学习第一门功法。':'转宗需 300 灵石。已学功法、各宗贡献和身份都会保留。'}</p>
     <div class="actions schoolActions">${btn('close','返回') }${btn('join',s.sect<0?'确认拜师':'确认转宗','btn primary',i)}</div>`,'lineage');
 }
 const asPct=x=>+(x*100).toFixed(1)+'%';
-function spellText(sp){
-  const f=G.skillFactor(s,sp.id);
+function spellText(sp,sect=s.sect){
+  const f=G.skillFactor(s,sp.id),healing=x=>asPct(x*G.spellHealFactor(sect));
   const parts=['冷却 '+sp.cd+' 回合','伤害为攻击的 '+asPct(1+sp.mul*f)];
-  if(sp.heal)parts.push('回复 '+asPct(sp.heal*f)+' 气血');
+  if(sp.heal)parts.push('回复 '+healing(sp.heal*f)+' 气血');
   if(sp.stun)parts.push('定身 1 回合');
   if(sp.guard)parts.push('本回合受击减伤 '+asPct(sp.guard));
   if(sp.reflect)parts.push('本回合反震所受伤害的 '+asPct(sp.reflect));
   if(sp.opening)parts.push('敌方高于半血时，额外伤害提高 '+asPct(sp.opening));
   if(sp.execute)parts.push('敌方半血及以下时，额外伤害提高 '+asPct(sp.execute));
-  if(sp.rescue)parts.push('自身不足半血时再回复 '+asPct(sp.rescue));
+  if(sp.rescue)parts.push('自身不足半血时再回复 '+healing(sp.rescue));
   if(sp.burn)parts.push('灼烧随后 2 回合，每回合造成攻击的 '+asPct(sp.burn*f)+' 伤害');
   if(sp.kindle)parts.push('对灼烧中的敌人，额外伤害提高 '+asPct(sp.kindle));
-  if(sp.leech)parts.push('对灼烧中的敌人再回复 '+asPct(sp.leech)+' 气血');
+  if(sp.leech)parts.push('对灼烧中的敌人再回复 '+healing(sp.leech)+' 气血');
   return parts.join('，')+'。';
 }
 function aptLine(i){
@@ -567,7 +568,7 @@ function skills(){
         <div class="spBtns">${v?btn('skill',active?'卸下':'装配','btn smallbtn',id):''}${current?btn('learn',unlock,'btn smallbtn primary',id,!!lock||v===5):!v?btn('school',s.sect<0?'前往拜师':'转宗学习','btn smallbtn',tabId):''}</div></div>`;
     }).join('')}</div>
     ${J.quick(6,'修行流派 · '+(s.paths.style<0?'未选择':X.styles[s.paths.style][0]))}
-    <p class="hint">最多装配两门，每回合自动施放首个冷却完毕的功法。已学功法可跨宗装配，回到原宗门可继续精进。</p>`,'study');
+    <p class="hint">${s.sect===1?'功法面板已计入灵犀谷的回复加成。五行相生、装备、灵宠及法宝的回复量不变。':''}最多装配两门，每回合自动施放首个冷却完毕的功法。已学功法可跨宗装配，回到原宗门可继续精进。</p>`,'study');
 }
 function showRates(){
   popup('修速明细',`<div id="practiceBody"></div>

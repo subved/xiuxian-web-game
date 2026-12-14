@@ -40,7 +40,8 @@
   // Keep speed in the registry for legacy saves, fixed bonuses and pinned lines.
   const randomAffixes=Object.keys(affixes).filter(key=>key!=='speed');
   const rolls = [[1,1,2],[1,3,4],[2,4,6],[3,5,8],[4,7,10],[5,12,16]];
-  const ringBonus=15,clearBonus=20,valleyBonus=25;
+  const ringBonus=15,clearBonus=20,valleyHealBonus=10;
+  const spellHealFactor=sect=>sect===1?1+valleyHealBonus/100:1;
   const breath={seconds:5,cooldown:30000};
   const relics = [
     {name:'太初剑',skill:'诛邪',effect:'对首领与试炼法相伤害 +35%'},
@@ -96,7 +97,6 @@
     };
     const grade=grades[s.fate.grade];
     apply('speed',grade.speed,grade.name+'灵根');
-    if(s.sect===1)apply('speed',valleyBonus,'灵犀谷');
     if(s.sect===4)a.crit+=8;
     a[root.key]+=root.value;
     for(const g of equipment)if(g)for(const [key,val] of g.mods)apply(key,val,details&&slots[g.slot]+' · 聚气');
@@ -113,7 +113,7 @@
   ];
   const schools = [
     { name:'青云剑宗', element:'金', motto:'一剑乘风，万里青云。', perk:'攻击 +15%', skill:'剑修', style:'剑气斩杀' },
-    { name:'灵犀谷', element:'木', motto:'草木有灵，生息不绝。', perk:'静修速度 +'+valleyBonus+'%', skill:'灵修', style:'回春续航' },
+    { name:'灵犀谷', element:'木', motto:'草木有灵，生息不绝。', perk:'功法回复量 +'+valleyHealBonus+'%', skill:'灵修', style:'回春续航' },
     { name:'玄天门', element:'土', motto:'引雷入体，山海为盾。', perk:'气血 +25%', skill:'体修', style:'护体反震' },
     { name:'沧澜宫', element:'水', motto:'潮来月满，冰封万川。', perk:'受击减伤 8%', skill:'水修', style:'凝冰控场' },
     { name:'赤霄殿', element:'火', motto:'一念燃灯，万里燎原。', perk:'暴击率 +8%', skill:'炎修', style:'灼烧追击' }
@@ -445,7 +445,7 @@
       const sp=spells[id],k=skillFactor(s,id,a,link);
       const attack=sp.mul*(1+((sp.opening||sp.execute||0)*.5))+(sp.burn||0)*2;
       const aid=(link?.target===elementOf(sp)?link.heal:0)+(sp.guard||0)*.12+(sp.reflect||0)*.045;
-      return v+((attack+.75*sp.stun+sp.heal*5)*k+aid*5)/sp.cd;
+      return v+((attack+.75*sp.stun+sp.heal*spellHealFactor(s.sect)*5)*k+aid*5)/sp.cd;
     },0);
     const offense=atk*5*(1+.5*total)*(1+crit*(critDmg-100)/10000)*(divine(equipment[0])?1.18:1);
     const defense=(def*6+hp*.4)*(divine(equipment[1])?1.25:1)*(divine(equipment[2])?1.15:1)/(s.sect===3?.92:1);
@@ -782,9 +782,8 @@
     if(!skill)return {mul:0,heal:0,burn};
     const k=skillFactor(s,skill.id,p.bonus,link),hurt=b.hp*2<p.hp;
     let mul=skill.mul*k,heal=skill.heal*k;
-    if(link?.target===elementOf(skill)){
-      heal+=link.heal;support.notes.push(link.name);
-    }
+    const linkHeal=link?.target===elementOf(skill)?link.heal:0;
+    if(linkHeal)support.notes.push(link.name);
     if(link?.damage&&(isBoss(b)||elite(b.z,b.w))){
       mul*=link.damage;support.notes.push(link.name);
     }
@@ -799,7 +798,8 @@
     if(skill.guard||skill.reflect||skill.burn||(skill.kindle||skill.leech)&&burn||
       skill.rescue&&hurt||skill.opening&&b.enemy*2>m.hp||skill.execute&&b.enemy*2<=m.hp)
       support.notes.push(skill.flavor);
-    return {mul,heal,burn};
+    // The sect boosts healing from the art itself, including conditional effects.
+    return {mul,heal:heal*spellHealFactor(s.sect)+linkHeal,burn};
   }
   function beat(s,rng=Math.random){
     const b=s.run;if(!b)return null;
@@ -1077,7 +1077,7 @@
     roots,grades,affixes,relics,dropOdds,divine,divineCount,rollFate,reroll,aptitude,bonuses,score,rollRelic,toggleLock,unequip,
     realm,atGate,gates,requirements,breakthrough,chooseRole,startTrial,foe,isBoss,elite,nodeType,special,
     X,startTower,startVow,moveFor,monsterSkills,makeGear,legend,rollMods,clampLife,
-    fresh,restore,rate,forecast,practiceStop,instant,breath,ringBonus,log,gain,ascend,breathe,boost,stats,skillFactor,price,forgePrice,sellPrice,item,itemName,isBetter,keep,equip,
+    fresh,restore,rate,forecast,practiceStop,instant,breath,ringBonus,log,gain,ascend,breathe,boost,stats,skillFactor,spellHealFactor,price,forgePrice,sellPrice,item,itemName,isBetter,keep,equip,
     bestSet,equipAll,recycleList,recycle,forge,craft,consume,join,learn,toggleSkill,claim,lock,monster,start,finish,beat,assist,advance,
     pendingResult,setRepeat};
   X.bind(api);

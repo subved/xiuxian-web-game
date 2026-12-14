@@ -62,7 +62,7 @@ test('one daily settlement gives the same practice and idle XP as three eight-ho
   assert.equal(a.lv,b.lv);assert.ok(Math.abs(a.xp-b.xp)<.0001);
   assert.equal(a.road.time,b.road.time);assert.equal(a.paths.minutes,480);
   assert.equal(b.paths.minutes,1440);
-  assert.equal(timeline('once').at(-1),122);
+  assert.equal(timeline('once').at(-1),140);
 });
 test('gate keeps banked time and XP, never consumes items early and still checks trial timing',()=>{
   const s=novice();s.clears[0]=1;G.gain(s,1e9);

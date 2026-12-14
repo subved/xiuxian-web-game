@@ -369,7 +369,7 @@ test('功法按所属宗门计算资质，影响学习、精进、额外伤害�
   assert.equal(G.skillFactor(s,3),1.35);
   G.toggleSkill(s,0);G.start(s,0);s.run.hp=1;
   const st=G.stats(s),ev=G.beat(s,half);
-  assert.equal(ev.heal,Math.round(st.hp*.072*1.35));
+  assert.equal(ev.heal,Math.round(st.hp*.072*1.35*1.1));
   assert.equal(ev.damage,Math.round(st.atk*(1+.95*1.35)-1));
 });
 test('不同品质随机词条数量正确，不重名，取值和落盘一致',()=>{

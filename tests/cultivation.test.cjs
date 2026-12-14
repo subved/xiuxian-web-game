@@ -11,14 +11,14 @@ function medicine(s,i=0){
 }
 test('常驻明细、试穿、加算和两种药效使用同一份数值',()=>{
   const s=example('max'),f=G.forecast(s);
-  assert.deepEqual(f.sources.map(a=>a[1]),[40,25,16,16,16,16,15,10,15,40,20,15,15]);
-  assert.equal(f.pct,259);assert.equal(f.current,G.rate(s));
+  assert.deepEqual(f.sources.map(a=>a[1]),[40,16,16,16,16,15,10,15,40,20,15,15]);
+  assert.equal(f.pct,234);assert.equal(f.current,G.rate(s));
   const without=s.equip.slice();without[3]=null;
-  assert.equal(G.forecast(s,without).pct,259-16-15-10-15);
+  assert.equal(G.forecast(s,without).pct,234-16-15-10-15);
   assert.equal(G.forecast(s,without).current,G.rate(s,without));
-  assert.equal(G.consume(s,2),'');assert.equal(G.bonuses(s).speed,279);
+  assert.equal(G.consume(s,2),'');assert.equal(G.bonuses(s).speed,254);
   medicine(s,2);
-  assert.equal(G.bonuses(s).speed,289);
+  assert.equal(G.bonuses(s).speed,264);
   assert.equal(G.forecast(s).permanent,f.permanent);
   assert.equal(G.forecast(s).current,G.rate(s));
   assert.equal(G.forecast(s).saved,0);
@@ -32,9 +32,9 @@ test('只有灵根品阶影响出生修速，五行、功法资质与战斗倍�
   const item=G.makeGear(s,0,0,0,rng(6));item.mods=[['speed',1]];
   s.equip[0]=item;
   assert.equal(G.rate(reload(s)),.555);
-  G.join(s,1);assert.equal(G.rate(s),.68);
-  X.act(s,'build',1);assert.equal(G.rate(s),.7);
-  assert.equal(G.consume(s,2),'');assert.equal(G.rate(s),.8);
+  G.join(s,1);assert.equal(G.rate(s),.555);
+  X.act(s,'build',1);assert.equal(G.rate(s),.575);
+  assert.equal(G.consume(s,2),'');assert.equal(G.rate(s),.675);
 });
 test('清心丹与凝元丹服用顺序无关，先结算凝元，再结算完整的清心时间',()=>{
   for(const order of [0,1]){
@@ -90,11 +90,12 @@ test('分段计时与实测圆满时刻吻合，含药效中途耗尽和等待�
     assert.equal(s.lv,level);
     assert.equal(G.forecast(s).wait,0);
   }
-  assert.equal(measure('valley').both.savedSeconds,0);
+  assert.equal(measure('max').both.savedSeconds,0);
+  assert.deepEqual(measure('valley').both,measure('sword').both);
   assert.ok(measure('sword').both.savedSeconds>250);
 });
 test('渡劫八重若只等周天，省下修炼药。换装后重新评估，不影响战斗丹药',()=>{
-  const s=example('valley');s.paths.medicine[2]=1;
+  const s=example('valley');s.paths.medicine[2]=1;s.xp=Math.floor(G.need(s.lv)*.1);
   const before=JSON.stringify(s);
   assert.match(G.consume(s,2),/周天/);assert.match(G.consume(s,0),/周天/);
   assert.match(X.act(s,'drink',2),/周天/);assert.match(G.breathe(s),/周天/);
@@ -174,6 +175,7 @@ test('单项对照区分修速收益与周天上限',()=>{
   const rows=require('./cultivation.cjs').sensitivity();
   assert.equal(rows.find(r=>r.label==='移除八级聚灵阵').hoursSaved,-5.584);
   assert.equal(rows.find(r=>r.label==='四阶山河图').hoursSaved,1.226);
-  assert.equal(rows.at(-1).hours,63);
+  assert.equal(rows.at(-1).hours,65);
+  assert.ok(rows.filter(r=>r.label==='改为同身份灵犀谷').every(r=>r.hoursSaved===0));
   assert.equal(rows.at(-2).hours,63);
 });

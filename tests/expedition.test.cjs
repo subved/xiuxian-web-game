@@ -100,7 +100,7 @@ test('五种随机精英特性入场判定、读档不重抽，普通难度无�
     const ev=G.beat(s,half);
     if(i===2)assert.ok(b.enemy>m.hp-ev.damage);
     if(i===3)assert.ok(ev.incoming>m.atk-G.stats(s).def);
-    if(i===4)assert.equal(ev.heal,Math.round(.072*G.skillFactor(s,3)*G.stats(s).hp*.5));
+    if(i===4)assert.equal(ev.heal,Math.round(.072*G.skillFactor(s,3)*1.1*G.stats(s).hp*.5));
     b.enemy=1;G.beat(s,half);G.beat(s,half);assert.equal(b.mutation,undefined);
   }
   const s=enter();s.run.w=1;s.run.between=1;G.beat(s,half);assert.equal(s.run.mutation,undefined);
@@ -130,7 +130,7 @@ test('首领的召唤、反弹、禁疗、护盾实装，护盾也能吸收追�
       const ev=G.assist(s,half);assert.equal(ev.damage,0);assert.ok(ev.blocked);
       assert.equal(b.enemy,raw);assert.equal(b.ward,ward-ev.blocked);
     }
-    if(z===2){s.known[3]=1;s.active=[3];b.hp=p.hp-50}
+    if(z===2){G.join(s,1);G.learn(s,3);b.hp=p.hp-50}
     const next=G.beat(s,half);
     if(z===0)assert.equal(next.incoming,m.atk-p.def+Math.round(m.atk*.25));
     if(z===4)assert.ok(next.incoming>m.atk-p.def);
