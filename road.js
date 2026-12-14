@@ -4,11 +4,15 @@
 const day=86400000;
 // The first two realms share the first 48 hours. The rest use uniform
 // segments within each realm, reaching 合体 on day 43 and 渡劫九重 on day 100.
-const qiSeconds=[30,45,75,120,150,180,240,300,360];
-const foundationMinutes=[8,12,40,115,240,410,550,700,780];
+// Reach ranks 2–6 during a first 50-minute session. The last three
+// ranks and the gate continue on the same real-time clock while away.
+const qiSeconds=[30,90,180,600,1500,3000,7200,12600,18000];
+const foundationMinutes=[180,195,210,225,240,255,270,285,300];
 const laterDays=[5,9,12,15,17,19,21];
 const previousDays=[1,3,6,8,11,14,17,19,21];
-const openingFactors=[2,1.25,1.25,1.25,1.25,1.25,1.25,1.25,1.25,1.35,1.35,1.5,1.7];
+// Yellow roots gain at least 110% of the base rate. A 109% target
+// leaves a small rounding margin without requiring pills or dungeon XP.
+const openingFactors=[2,...Array(8).fill(1.09),1.35,1.35,1.5,1.7];
 const baseRate=lv=>(2+lv*.22)*(1+Math.floor(lv/9)*.42)*.25;
 const at=[0],xp=[];
 for(let lv=0;lv<80;lv++){
@@ -16,8 +20,7 @@ for(let lv=0;lv<80;lv++){
   const ms=r===0?qiSeconds[lv]*1000:r===1?foundationMinutes[lv-9]*60000:
     laterDays[r-2]*day/(r===8?8:9);
   at.push(at[lv]+ms);
-  // Keep existing XP targets as ceilings for the longer individual steps.
-  // Previously earned XP and time stay valid without rescaling a save.
+  // Retain the V11.15 cap for the longer middle-realm steps.
   const costTime=r?Math.min(ms,previousDays[r]*day/(r===8?8:9)):ms;
   const factor=openingFactors[lv]??(1.8+r*.1);
   xp.push(Math.round(costTime/1000*baseRate(lv)*factor));
@@ -32,7 +35,27 @@ const enough=s=>s.xp>=remaining[s.lv];
 const left=s=>s.lv===80?0:Math.max(0,at[s.lv+1]-s.road.time);
 const ready=s=>s.lv<80&&!left(s)&&s.xp>=xp[s.lv];
 const realmProgress=s=>s.lv===80?1:Math.max(0,Math.min(1,(s.road.time-at[s.lv])/(at[s.lv+1]-at[s.lv])));
-const init=()=>({time:0,marks:Array(9).fill(0)});
+const init=()=>({time:0,marks:Array(9).fill(0),pace:2});
+// A v11.16 save can already have passed the new character's next
+// milestone. Keep earned ranks, completion fractions and banked surplus.
+function migratePace(s){
+  const road=s.road;
+  if(road.pace===2)return;
+  if(road.pace!==undefined)throw Error('周天版本无效');
+  const i=s.lv;
+  if(i>0&&i<18){
+    const durations=[30,45,75,120,150,180,240,300,360,
+      ...[8,12,40,115,240,410,550,700,780].map(m=>m*60)];
+    const start=durations.slice(0,i).reduce((a,b)=>a+b)*1000;
+    if(road.time>=start){
+      const earned=Math.min(1,(road.time-start)/(durations[i]*1000));
+      road.time=Math.max(road.time,at[i]+Math.floor(earned*(at[i+1]-at[i])));
+      const prior=[30,31,57,100,135,174,249,332,423,916,1449,5649,19322,47204,84291,102956,107229,111503][i];
+      if(xp[i]>prior&&s.xp<xp[i])s.xp+=Math.min(s.xp/prior,1)*(xp[i]-prior);
+    }
+  }
+  road.pace=2;
+}
 const limits=[
   [2,5,1,1],[3,8,2,2],[4,12,3,3],[5,16,4,4],[6,20,5,5],
   [7,23,6,6],[8,25,7,7],[9,27,8,8],[10,28,9,9]
@@ -113,7 +136,7 @@ function opponent(G,id){
   return {id:base.id,hp:Math.round(k*[740,2204,3360,4214,4708,5120,8470,9700,46800][id-1]),
     atk:Math.round(k*[27,47,59,69,76,78,108,121,280][id-1]),def:Math.round(k*(4+id))};
 }
-const api={at,days,ends,day,baseRate,need,enough,ready,left,realmProgress,init,limit,unlock,chapters,rewards,has,bonus,goal,claim,opponent};
+const api={at,days,ends,day,baseRate,need,enough,ready,left,realmProgress,init,migratePace,limit,unlock,chapters,rewards,has,bonus,goal,claim,opponent};
 if(typeof module!=='undefined'&&module.exports)module.exports=api;
 else root.YunRoad=api;
 })(globalThis);

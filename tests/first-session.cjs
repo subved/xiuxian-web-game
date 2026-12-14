@@ -1,10 +1,11 @@
 'use strict';
-// Minimal input after character creation. No taps, equipment, potion, or
-// estate management. Check the manual breakthrough every 30 seconds.
+// Meet the first milestone without any gear changes or consumables.
+// One 50-minute 3x session followed by 11h10 of 1x offline combat.
 const G=require('../world.js');
 const {rng}=require('./progression.cjs');
 const assert=require('node:assert/strict');
-const n=Number(process.argv[2]||100);
+const n=Number(process.argv[2]||20);
+const gate=12*3600000;
 function opening(school,seed){
   const random=rng(seed),s=G.fresh(0,random);
   G.chooseRole(s,'female','初夏');
@@ -13,18 +14,27 @@ function opening(school,seed){
     assert.equal(G.learn(s,G.schoolArts[school][0].id),'');
   }
   assert.equal(G.start(s,0),'');
-  let gate=null;
-  for(let step=1;step<=100;step++){
-    G.advance(s,step*30000,random,{offline:false});
-    if(step===1)assert.equal(s.lv,1);
-    if(s.lv===8&&G.ready(s)&&!G.breakthrough(s,1))gate=step/2;
-  }
-  return {gate,rank:G.rank(s.lv),grade:G.grades[s.fate.grade].name};
+  const online=G.advance(s,50*60000,random,{offline:false});
+  assert.equal(online.dungeonSpeed,3);
+  assert.equal(s.lv,5);
+  const t=G.restore(JSON.stringify(s));
+  const offline=G.advance(t,gate-1,random,{offline:true});
+  assert.equal(offline.dungeonSpeed,1);
+  assert.equal(t.lv,8);
+  assert.equal(G.ready(t),false);
+  assert.match(G.breakthrough(t,1),/周天/);
+  G.advance(t,gate,random,{offline:true});
+  assert.ok(G.ready(t));
+  assert.ok(G.autoDungeon(t));
+  const cost=t.pills[0];
+  assert.equal(G.breakthrough(t,1),'');
+  assert.equal(t.pills[0],cost-1);
+  assert.equal(t.lv,9);
+  assert.equal(t.speed,3);
+  return {grade:G.grades[t.fate.grade].name,clears:t.clears[0]};
 }
 for(let school=-1;school<5;school++){
   const data=Array.from({length:n},(_,i)=>opening(school,146444+i));
-  const gates=data.map(s=>s.gate).filter(Boolean).sort((a,b)=>a-b);
-  const ranks={};for(const s of data)ranks[s.rank]=(ranks[s.rank]||0)+1;
-  console.log(JSON.stringify({school:G.schools[school]?.name||'散修',n,pass:gates.length,min:gates[0],
-    median:gates[Math.floor(gates.length/2)],max:gates.at(-1),ranks}));
+  console.log(JSON.stringify({school:G.schools[school]?.name||'散修',n,pass:data.length,
+    grades:[...new Set(data.map(v=>v.grade))],minClears:Math.min(...data.map(v=>v.clears))}));
 }

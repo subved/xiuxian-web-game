@@ -75,7 +75,7 @@ test('离线、服丹与连战不能替玩家消耗破境材料，手动确认�
   s.auto=false;const rem=s.xp-G.need(s.lv);
   assert.equal(G.breakthrough(s,1),'');assert.equal(s.lv,9);
   assert.equal(s.xp,rem);assert.equal(s.pills[0],0);assert(G.breakthrough(s,1));
-  s.auto=true;G.ascend(s);assert.equal(s.lv,16);assert.ok(G.Road.left(s)>0);
+  s.auto=true;G.ascend(s);assert.equal(s.lv,14);assert.ok(G.Road.left(s)>0);
 });
 
 function prepared(to,school=0){
@@ -483,15 +483,15 @@ test('词条参与装备评分、推荐和批量分解保护',()=>{
   assert.deepEqual(G.recycleList(s),[a]);assert.equal(G.equipAll(s),1);assert.equal(s.equip[0],b);
 });
 
-test('黄阶纯静修约 28 分钟达到筑基修为与周天要求，后续各重需求仍单调递增',()=>{
+test('黄阶纯静修满 12 小时达到筑基修为与周天要求，后续各重需求仍单调递增',()=>{
   const s=G.fresh(0,half);
   for(let i=0;i<G.MAX;i++){
     assert(G.need(i)>0);
     if(i)assert(G.need(i)>G.need(i-1));
   }
-  G.advance(s,28*60000);
-  assert(G.atGate(s)&&s.xp<G.need(s.lv));
-  G.advance(s,29*60000);assert(G.atGate(s)&&G.ready(s));
+  G.advance(s,12*3600000-1);
+  assert(G.atGate(s)&&s.xp>=G.need(s.lv)&&!G.ready(s));
+  G.advance(s,12*3600000);assert(G.atGate(s)&&G.ready(s));
   assert.match(G.breakthrough(s,1),/条件/);
 });
 

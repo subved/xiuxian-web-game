@@ -25,7 +25,7 @@ function spanTime(ms){
 // minutes and seconds instead of rounding new characters down to day zero.
 function milestone(ms){
   if(ms>=R.day)return Math.floor(ms/R.day)+'天'+(ms%R.day?Math.floor(ms%R.day/3600000)+'时':'');
-  if(ms>=3600000)return Math.floor(ms/3600000)+'时'+(ms%3600000?Math.floor(ms%3600000/60000)+'分':'');
+  if(ms>=3600000)return Math.floor(ms/3600000)+'小时'+(ms%3600000?Math.floor(ms%3600000/60000)+'分':'');
   if(ms>=60000)return Math.floor(ms/60000)+'分'+(ms%60000?Math.floor(ms%60000/1000)+'秒':'');
   return Math.floor(ms/1000)+'秒';
 }
@@ -285,6 +285,7 @@ function showProfile(){
     <div class="actions">${btn('bag','查看装备')}${btn('spells','查看功法','btn primary')}</div>`);
 }
 function offReport(e){
+  const canEnterFoundation=s.lv===8&&G.ready(s)&&G.requirements(s,1).every(r=>r.ok);
   popup('归山有获',`<div class="summary">${icon(4)}<h4>离线静修 ${shortTime(e.practice,Math.floor)}</h4><p class="jade">静修 +${n(e.amount)} 修为${e.battleXP?' · 秘境 +'+n(e.battleXP)+' 修为':''}</p>${e.gain?'<p>连升 '+e.gain+' 重，现为'+G.rank(s.lv)+'</p>':''}</div>
   ${e.dungeonTime?`<p class="centertext">秘境离线 ${shortTime(e.dungeonTime,Math.floor)} · ${e.dungeonSpeed} 倍速 · ${s.run?(s.repeat?'连战中':'战斗中'):'已结束'}</p>`:''}
   ${e.dungeonTime||e.stones?`<div class="facts">
@@ -294,8 +295,8 @@ function offReport(e){
   ${e.materials?.some(Boolean)?'<div class="supplies">'+e.materials.map((v,i)=>v?'<span>'+['灵草','玄铁','心得','灵果','炼丹','灵纹石','洗髓砂','精魄'][i]+' '+(v>0?'+':'')+n(v)+'</span>':'').join('')+'</div>':''}
   ${J.notices()}
   ${e.divine?btn('vault','离线获得极品神装 ×'+e.divine+' · 查看神藏','legendNotice'):''}
-  <p class="hint">${G.autoDungeon(s)?'当前已恢复 '+s.speed+' 倍连战。':''}${idleLimits}${G.atGate(s)&&G.ready(s)?'修为与周天已满，请在九境图中破境。':''}</p>
-  <div class="actions">${!s.sex?btn('roles','选择角色','btn primary'):btn('close','继续修行','btn primary')}${G.atGate(s)?btn('realms','查看九境图'):''}</div>`,'offline');
+  <p class="hint">${G.autoDungeon(s)?'当前已恢复 '+s.speed+' 倍连战。':''}${idleLimits}${canEnterFoundation?'筑基条件已齐，确认突破将消耗一枚聚灵丹。':G.atGate(s)&&G.ready(s)?'请在九境图中查看破境条件。':''}</p>
+  <div class="actions">${!s.sex?btn('roles','选择角色','btn primary'):btn('close','继续修行',canEnterFoundation?'btn':'btn primary')}${canEnterFoundation?btn('realms','突破筑基','btn primary'):G.atGate(s)?btn('realms','查看九境图'):''}</div>`,'offline');
 }
 
 const realmIcon=i=>`<i aria-hidden="true" class="realmIcon" style="background-position:${i%3*50}% ${Math.floor(i/3)*50}%"></i>`;
@@ -390,7 +391,7 @@ function drawRoad(){
       <span>法宝<b>${caps.art} 阶</b></span><span>心法<b>${caps.style} 重</b></span>
     </div>
     ${c===8?'<small class="roadFinal">五重强化 +11、灵宠 29 级，七重法宝十阶，八重灵宠 30 级、心法十重，九重强化 +12。</small>':''}
-    ${c===0&&s.lv<9?'<p class="jNote">炼气五重可学第二门功法。通关青竹林后，六重可进寒月洞。九重圆满时，留一枚聚灵丹，在九境图中筑基。</p>':''}
+    ${c===0&&s.lv<9?`<p class="jNote">炼气五重可学第二门功法。通关青竹林后，六重可进寒月洞。累计修行满 ${milestone(R.ends[0])} 且九重圆满，可在九境图消耗一枚聚灵丹筑基。</p>`:''}
     ${goals}
     ${c===3&&!R.has(s,3,1)?'<small class="roadFinal">困难及以上首领可掉落灵纹装备和灵纹石。也可通关装备来源秘境的困难难度后，在行囊铭刻并穿戴两件。</small>':''}
     ${c===8&&!R.has(s,8,0)?'<small class="roadFinal">上古专属神装可从大荒泽及之后的秘境获得，也可在万象中用精魄和玄铁炼制。</small>':''}
@@ -401,7 +402,7 @@ function drawRoad(){
 }
 function roadHelp(){
   popup('修行说明',`<div class="desc"><strong>修为与周天</strong>修为由静修、打怪、吐纳和丹药提供。周天按实际修行时间累计，战斗倍速不加速周天。两项都满足即可升重，大境界仍需手动突破。提前攒下的进度会保留。</div>
-    <div class="desc"><strong>百日行程</strong>九章显示从开局算起的最短周天。最快 30 秒升到炼气二重，25 分钟可筑基。达到渡劫九重至少需要 100 天。${idleLimits}无需连续签到。</div>
+    <div class="desc"><strong>百日行程</strong>九章显示从开局算起的最短周天。最快 ${milestone(R.at[1])}升到炼气二重，累计修行 ${milestone(R.ends[0])} 可筑基。离线时间也计入周天。达到渡劫九重至少需要 ${milestone(R.ends[8])}。${idleLimits}无需连续签到。</div>
     <div class="desc"><strong>道印与试炼</strong>每境一、四、七重各开放一个目标，完成后点击点亮，永久提升属性。九重集齐本章三印，即可单独挑战守关者。可以回头补做，不影响破境。试炼不连战，无秘境掉落。</div>
     <div class="desc"><strong>本重进度</strong>${G.rank(s.lv)} · ${s.lv===G.MAX?'已圆满':'修为 '+n(s.xp)+' / '+n(G.need(s.lv))+'，周天'+(R.left(s)?'还需 '+spanTime(R.left(s)):'已满')}。</div>
     <div class="actions">${btn('rates','修速明细') }${btn('roadBack','返回问道','btn primary',roadPage)}</div>`);
@@ -803,7 +804,7 @@ function guide(){
     <div class="desc"><strong>万象</strong><p>在「万象 · 法宝」查看寻宝任务，达标后手动领取。首件自动出战，之后可自由换宝。法宝共享祭炼，各自唤醒器灵。战斗中预约换宝，本轮结束生效。还可孵化灵卵、挑战通天塔。开辟灵田，经营洞府，自动积攒材料。奇遇会等你回来选择。</p></div>
     <div class="desc"><strong>灵根与功法</strong><p>灵根品阶影响修炼速度，五行决定天赋。剑修、灵修、体修、水修、炎修资质越高，对应功法威力越强，研习花费越少。灵根不限制拜师。装配两门功法可触发五行效果，在功法页可查看详情和调整施法顺序。</p></div>
     <div class="desc"><strong>装备与神藏</strong><p>每件装备有 1 至 5 个随机词条。各境界均不再随机生成聚气，神戒与套装的固定修速加成不变。普通难度神装掉率为${divineOdds()}，掉落后自动收入神藏。</p></div>
-    <div class="desc"><strong>九境破关</strong><p>从炼气一重修至渡劫九重，共八十一重。每逢九重，修为满后仍会积累。进入九境图，满足条件后手动破境。合体、大乘、渡劫各有一场试炼，通过后再确认破境。</p></div>
+    <div class="desc"><strong>九境破关</strong><p>从炼气一重修至渡劫九重，共八十一重。通关青竹林后，累计修行满 ${milestone(R.ends[0])} 且炼气九重圆满，消耗一枚聚灵丹即可筑基。每逢九重，修为满后仍会积累。进入九境图，满足条件后手动破境。合体、大乘、渡劫各有一场试炼，通过后再确认破境。</p></div>
     <div class="actions">${btn('realms','查看九境图') }${btn('close','知道了','btn primary')}</div>`);
 }
 let pending=null;

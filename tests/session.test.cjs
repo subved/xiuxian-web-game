@@ -73,3 +73,13 @@ test('新手开局立即显示倒计时，30 秒后正常升重',()=>{
   p.visibility(29999,true);p.visibility(1,false);
   assert.equal(p.node('rank').textContent,'炼气二重');
 });
+
+test('离线跨过 12 小时门槛时在归山报告中提供筑基入口',()=>{
+  const p=session(0,true);
+  p.visibility(50*60000,true);p.flush();
+  assert.equal(p.read().lv,5);
+  p.visibility((11*60+10)*60000,false);p.flush();
+  assert.equal(p.read().lv,8);
+  assert.match(p.dialog.innerHTML,/突破筑基/);
+  assert.equal(p.read().speed,3);
+});

@@ -12,7 +12,7 @@ function novice(){
 }
 test('81 ranks cover 100 full days even with unlimited XP, gate materials and repeated reloads',()=>{
   assert.equal(R.at.length,G.MAX+1);
-  assert.deepEqual(R.at.filter((_,i)=>i%9===0||i===G.MAX).map(v=>v/day),[0,25/1440,2,7,16,28,43,60,79,100]);
+  assert.deepEqual(R.at.filter((_,i)=>i%9===0||i===G.MAX).map(v=>v/day),[0,.5,2,7,16,28,43,60,79,100]);
   for(let i=0;i<G.MAX;i++){
     assert.ok(Number.isSafeInteger(R.at[i+1])&&R.at[i+1]>R.at[i]);
     const s=novice();
@@ -25,7 +25,7 @@ test('81 ranks cover 100 full days even with unlimited XP, gate materials and re
     assert.equal(s.lv,i%9===8?i:i+1);
     if(G.atGate(s)&&s.lv===i)assert.equal(G.ready(s),true);
   }
-  assert.deepEqual(timeline('overflow'),[.017,2,7,16,28,43,60,79,100]);
+  assert.deepEqual(timeline('overflow'),[.5,2,7,16,28,43,60,79,100]);
 });
 test('first rank needs 30 seconds and enough XP with auto on or off',()=>{
   let s=novice();
@@ -34,7 +34,7 @@ test('first rank needs 30 seconds and enough XP with auto on or off',()=>{
   G.advance(s,29999);G.breathe(s);assert.equal(s.lv,0);
   s=save(s);G.advance(s,30000);assert.equal(s.lv,0);
   assert.ok(G.ready(s));G.breathe(s);assert.equal(s.lv,1);
-  assert.equal(R.left(s),45000);
+  assert.equal(R.left(s),90000);
   const slow=novice();slow.xp=0;
   G.advance(slow,30000);
   assert.equal(R.left(slow),0);assert.equal(slow.lv,0);

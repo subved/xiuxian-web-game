@@ -1115,6 +1115,7 @@
     }
     if(!integer(s.road?.time,Road.at[MAX])||!vec(s.road.marks,9,15)||
        s.road.marks.some((v,i)=>v>7&&v!==15||v&&s.lv<i*9+(v===15?8:v&4?6:v&2?3:0)))throw Error('百日问道记录无效');
+    Road.migratePace(s);
     const owned=[...s.equip.filter(Boolean),...s.bag,...s.vault];
     if(new Set(owned.map(g=>g.id)).size!==owned.length||owned.some(g=>g.id>=s.uid))throw Error('装备序号不正确');
     if(s.run&&(!validNode(s.run)||!integer(s.run.between,3)||

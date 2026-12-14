@@ -2,50 +2,61 @@
 const test=require('node:test');
 const assert=require('node:assert/strict');
 const G=require('../world.js');
-const R=G.Road;
-test('炼气九段与筑基期的两个短周天能在首个 50 分钟内体验',()=>{
-  assert.deepEqual(R.at.slice(1,12).map(ms=>ms/1000),[30,75,150,270,420,600,840,1140,1500,1980,2700]);
-  assert.deepEqual(R.ends,[1500000,...[2,7,16,28,43,60,79,100].map(d=>d*R.day)]);
+const R=G.Road,hour=3600000,minute=60000;
+const reload=s=>G.restore(JSON.stringify(s));
+test('开局 50 分钟升至炼气六重，12 小时才能筑基，48 小时金丹，100 天满级',()=>{
+  assert.deepEqual(R.at.slice(1,10).map(ms=>ms/minute),[.5,2,5,15,40,90,210,420,720]);
+  assert.deepEqual(R.ends,[12*hour,...[2,7,16,28,43,60,79,100].map(d=>d*R.day)]);
+  for(const grade of G.grades.keys()){
+    const s=G.fresh(0,()=>.5);s.fate.grade=grade;
+    G.chooseRole(s,'male');
+    for(let i=1;i<=8;i++){
+      G.advance(s,R.at[i]-1);assert.equal(s.lv,i-1);
+      G.advance(s,R.at[i]);assert.equal(s.lv,i);
+    }
+    G.advance(s,12*hour);assert.ok(G.ready(s));
+    assert.ok(G.breakthrough(s,1)); // still needs 青竹林
+    assert.equal(s.pills[0],2);
+  }
+});
+test('五宗四品阶都能在 50 分钟在线和 11 小时 10 分钟离线后手动筑基',()=>{
   for(const school of G.schools.keys())for(const grade of G.grades.keys()){
     const s=G.fresh(0,()=>.5);s.fate.grade=grade;
     G.chooseRole(s,'female');G.join(s,school);G.learn(s,G.schoolArts[school][0].id);
     assert.equal(G.start(s,0),'');
-    G.advance(s,29999,()=>.5);assert.equal(s.lv,0);
-    G.advance(s,30000,()=>.5);assert.equal(s.lv,1);
-    G.advance(s,1499999,()=>.5);assert.equal(s.lv,8);
-    assert.ok(G.breakthrough(s,1));
-    G.advance(s,30*60000,()=>.5);
-    assert.equal(s.lv,8);assert.ok(G.ready(s));assert.ok(s.clears[0]);
-    const count=s.pills[0];
-    assert.equal(G.breakthrough(s,1),'');assert.equal(s.pills[0],count-1);
-    G.advance(s,50*60000,()=>.5);
-    assert.ok(s.lv>=10&&s.lv<=11);assert.ok(G.autoDungeon(s));
+    G.advance(s,50*minute,()=>.5);assert.equal(s.lv,5);assert.ok(s.clears[0]);
+    const t=reload(s);
+    const report=G.advance(t,12*hour-1,()=>.5,{offline:true});
+    assert.equal(report.dungeonSpeed,1);assert.equal(t.lv,8);
+    const count=t.pills[0];
+    assert.match(G.breakthrough(t,1),/周天/);
+    G.advance(t,12*hour,()=>.5,{offline:true});
+    assert.equal(t.lv,8);assert.ok(G.ready(t));assert.equal(t.pills[0],count);
+    assert.equal(G.breakthrough(t,1),'');assert.equal(t.lv,9);
+    assert.equal(t.pills[0],count-1);assert.equal(t.speed,3);assert.ok(G.autoDungeon(t));
+    assert.ok(G.breakthrough(t,1));assert.equal(t.pills[0],count-1);
   }
 });
-test('同一角色在 11.16 的累计周天和每重修为门槛均不高于 11.15',()=>{
-  const oldMinutes=[10,20,40,80,120,180,240,320,430],oldDays=[1,3,6,8,11,14,17,19,21];
-  let total=0;
-  for(let lv=0;lv<G.MAX;lv++){
-    const r=G.realm(lv),ms=r?oldDays[r]*R.day/(r===8?8:9):oldMinutes[lv]*60000;
-    const previous=Math.round(ms/1000*R.baseRate(lv)*(1.8+r*.1));
-    total+=ms;
-    assert.ok(R.at[lv+1]<=total);
-    assert.ok(G.need(lv)<=previous);
-    if(lv>=27)assert.equal(G.need(lv),previous);
-    if(lv>=53)assert.equal(R.at[lv+1],total);
-  }
+test('高额修为不绕过 12 小时门槛，离线不会自动扣除聚灵丹',()=>{
+  const s=G.fresh(0,()=>.5);G.chooseRole(s,'male');s.clears[0]=1;
+  G.gain(s,1e7);G.advance(s,12*hour-1);
+  assert.equal(s.lv,8);assert.match(G.breakthrough(s,1),/周天/);
+  G.advance(s,24*hour,()=>.5,{offline:true});
+  assert.equal(s.lv,8);assert.equal(s.pills[0],2);
+  assert.equal(G.breakthrough(s,1),'');assert.ok(s.lv>=9);
 });
-test('旧档带来的进度可补升小境界，保留已攒修为并在九重等手动突破',()=>{
-  const s=G.fresh(0,()=>.5);
-  G.chooseRole(s,'male');s.lv=2;s.xp=2500;s.road.time=50*60000;
-  s.clears[0]=1;
-  const t=G.restore(JSON.stringify(s));
-  assert.deepEqual(t,s);
-  G.advance(t,100,()=>.5);
-  assert.equal(t.lv,8);assert.ok(G.ready(t));assert.equal(t.pills[0],2);
-  const spent=Array.from({length:6},(_,i)=>G.need(i+2)).reduce((a,b)=>a+b);
-  assert.ok(Math.abs(t.xp-(s.xp-spent))<1);
-  assert.deepEqual(G.restore(JSON.stringify(t)),t);
-  assert.equal(G.breakthrough(t,1),'');assert.equal(t.pills[0],1);
-  assert.ok(G.breakthrough(t,1));assert.equal(t.pills[0],1);
+test('旧版进度等比例保留，已可筑基的旧档无需重新等待，反复读档不重复补偿',()=>{
+  for(const [lv,minutes,stored,newMin,newXp] of [[1,.875,15.5,1.25,27],[8,22,211.5,570,9221.5],[8,25,425,720,18445],[8,720,423,720,18443],[9,29,458,810,10300]]){
+    const s=G.fresh(0,()=>.5);G.chooseRole(s,'male');s.lv=lv;s.xp=stored;
+    s.road.time=minutes*minute;s.clears[0]=1;delete s.road.pace;
+    const t=reload(s);
+    assert.equal(t.lv,lv);assert.equal(t.road.time,newMin*minute);
+    assert.equal(t.xp,newXp);assert.deepEqual(reload(t),t);
+    if(minutes===25)assert.equal(G.breakthrough(t,1),'');
+  }
+  const fresh=G.fresh(0,()=>.5);delete fresh.road.pace;
+  assert.equal(reload(fresh).road.time,0);
+  const later=G.fresh(0,()=>.5);later.lv=18;later.road.time=2*R.day;
+  const old=structuredClone(later);delete old.road.pace;
+  assert.deepEqual(reload(old),later);
 });
