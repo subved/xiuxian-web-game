@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0a2629">
+<title>云岫问仙 · 修仙放置游戏</title>
+<meta name="description" content="在栖云峰静修破境，闯荡六大秘境，拜入仙门，参悟法术。">
+<link rel="icon" href="lotus.svg" type="image/svg+xml">
+<link rel="preload" as="image" href="art/peaks.webp" media="(min-aspect-ratio: 4/5)">
+<link rel="preload" as="image" href="art/mobile.webp" media="(max-aspect-ratio: 4/5)">
+<link rel="stylesheet" href="style.css">
+<script defer src="world.js"></script>
+<script defer src="game.js"></script>
+</head>
+<body>
+<svg class="defs" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+<defs>
+<filter id="keyBlack" color-interpolation-filters="sRGB" x="0" y="0" width="100%" height="100%">
+  <feColorMatrix type="matrix" values="1 0 0 0 0  0 1 0 0 0  0 0 1 0 0  2.2 2.2 2.2 0 -0.09"/>
+</filter>
+<symbol viewBox="0 0 24 24" id="i-lotus"><path d="M12 20Q3 20 1 10Q8 10 12 20Q16 10 23 10Q21 20 12 20M12 20Q4 11 12 2Q20 11 12 20M5 11L4 6L9 8M19 11L20 6L15 8M4 21Q12 19 20 21"/></symbol>
+<symbol viewBox="0 0 24 24" id="i-spark"><path d="M12 1Q12 11 2 12Q12 12 12 23Q12 12 22 12Q12 11 12 1" fill="currentColor"/></symbol>
+<symbol viewBox="0 0 24 24" id="i-cog"><path d="M9.6 2h4.8l.8 2.8 2 .95 2.8-.6 2 3.6-1.9 2.1v2.3l1.9 2.1-2 3.6-2.8-.6-2 .95-.8 2.8H9.6l-.8-2.8-2-.95-2.8.6-2-3.6 1.9-2.1v-2.3L2 8.75l2-3.6 2.8.6 2-.95Z"/><circle cx="12" cy="12" r="3.8"/></symbol>
+<symbol viewBox="0 0 24 24" id="i-edit"><path d="m4 16 13-13 4 4-13 13-6 2ZM14 6l4 4M14 21h8"/></symbol>
+<symbol viewBox="0 0 24 24" id="i-close"><path d="m5 5 14 14M19 5 5 19"/></symbol>
+<symbol viewBox="0 0 24 24" id="i-check"><path d="m4 12 5 5L20 6" stroke-width="2.4"/></symbol>
+<symbol viewBox="0 0 24 24" id="i-log"><path d="M6 5h14l-1 13q0 3-3 3H5q-3 0-3-3v-1h12q0 4 3 4M5 16V5a2 2 0 0 1 2-2h13a2 2 0 0 1 2 2v4h-2M9 9h6M9 13h5"/></symbol>
+<symbol viewBox="0 0 24 24" id="i-sword"><path d="m3 3 1 5 11 10 3-3L8 4ZM13 20l7-7m-3 4 4 4M21 3l-5 1-2 3 3 3 3-2ZM7 14l-4 4 3 3 4-4M4 13l7 7"/></symbol>
+<symbol viewBox="0 0 24 24" id="i-lock"><rect x="4" y="10" width="16" height="12" rx="3"/><path d="M7 10V7a5 5 0 0 1 10 0v3M12 15v2"/></symbol>
+<symbol viewBox="0 0 24 24" id="i-audio"><path d="M3 9h4l6-5v16l-6-5H3Zm13-1q4 4 0 8m3-11q7 7 0 14"/></symbol>
+<symbol viewBox="0 0 24 24" id="i-mute"><path d="M3 9h4l6-5v16l-6-5H3ZM17 10l5 5m0-5-5 5"/></symbol>
+<symbol viewBox="0 0 112 24" id="i-cloud"><path d="M1 12h38c19 0 20-8 28-8 7 0 7 8 1 8-4 0-3-5 0-4m-20 6h32c11 0 9-12 0-12-7 0-9 9-2 9 5 0 4-6 1-5m5 8q7 1 11-3h9m-8 3h13M31 17h30q12 8 19 0h11"/><path fill="currentColor" d="M25 12l5-2 6 2-6 2zm66-5 3-3 3 3-3 2z"/></symbol>
+</defs>
+</svg>
+<main id="app">
+  <div id="vista" aria-hidden="true"></div>
+  <canvas id="wind" aria-hidden="true"></canvas>
+  <div class="shade"></div>
+  <header>
+    <button id="person" data-a="profile" aria-label="角色属性与改名">
+      <span class="avatar"><i class="sprite s0"></i></span>
+      <span class="pinfo"><span class="playerline"><strong id="name"></strong><span class="tag" id="member"></span></span>
+      <span class="rating"><svg class="ico"><use href="#i-sword"/></svg>战力 <b id="power"></b></span></span>
+    </button>
+    <h1 class="logo">云岫问仙<span class="seal">長生</span></h1>
+    <div class="wallet">
+      <button class="currency" data-a="stones" aria-label="灵石及获取途径"><i class="sprite s1"></i><span>灵石</span><b id="stones"></b></button>
+      <button class="currency" data-a="pills" aria-label="丹药与丹房"><i class="sprite s2"></i><span>丹药</span><b id="pills"></b></button>
+      <button id="audio" class="round" data-a="audio" aria-label="切换音效"></button>
+      <button class="round" data-a="settings" aria-label="设置与存档"><svg class="ico"><use href="#i-cog"/></svg></button>
+    </div>
+  </header>
+  <div class="home" id="home">
+    <button class="task" data-a="task" id="task"></button>
+    <div id="effects"></div>
+    <button class="history" data-a="log"><strong><svg class="ico"><use href="#i-log"/></svg>修行纪事</strong><span id="lines"></span></button>
+    <section class="meditate" aria-label="洞府修炼">
+      <div class="titleline"><svg class="cloud"><use href="#i-cloud"/></svg><h2 id="rank"></h2><svg class="cloud flip"><use href="#i-cloud"/></svg></div>
+      <div class="rate" id="rate"></div>
+      <div class="xpinfo"><span>修为 <b id="xp"></b></span><button class="toggle" role="switch" data-a="auto" id="auto"></button></div>
+      <div class="meter" role="progressbar" id="cultivation" aria-label="修为" aria-valuemin="0" aria-valuemax="100"><div id="fill"></div></div>
+      <div class="taprow"><button class="tap" id="meditate" data-a="tap"></button></div>
+    </section>
+    <button class="hunt" data-a="adventure" id="hunt"></button>
+    <div id="float" aria-hidden="true"></div>
+  </div>
+  <div id="underlay" hidden></div>
+  <section class="sheet" id="sheet" hidden aria-label="玩法面板"></section>
+  <nav id="nav" aria-label="游戏功能"></nav>
+  <div id="toast" role="status"></div>
+  <dialog id="popup" aria-label="修行详情"></dialog>
+</main>
+<noscript>启用 JavaScript 即可修炼。</noscript>
+</body>
+</html>
