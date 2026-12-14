@@ -107,7 +107,53 @@ test('渡劫八重若只等周天，省下修炼药。换装后重新评估，�
   assert.match(G.consume(s,0),/修为/);assert.match(X.act(s,'drink',2),/修为/);
   assert.equal(s.paths.medicine[2],1);
 });
-test('满级不再随机生成聚气，洗练保持旧锁定词条，原有聚气不再提高评分',()=>{
+test('所有境界掉落、炼器、铸造神装、洗练和重铸都只随机生成七类词条',()=>{
+  const random=rng(717);
+  const types=new Set(['atk','def','hp','crit','critDmg','arts','stones']);
+  const check=g=>{
+    assert.ok(g);
+    const keys=g.mods.map(([key])=>key);
+    assert.equal(keys.length,[1,1,2,3,4,5][g.q]);
+    assert.equal(new Set(keys).size,keys.length);
+    assert.ok(keys.every(k=>types.has(k)));
+  };
+  for(let lv=0;lv<=G.MAX;lv++){
+    const s=example('start'),x=s.paths;
+    s.lv=lv;s.road.time=R.at[lv];
+    for(let q=0;q<6;q++){
+      check(G.makeGear(s,0,0,q,random));
+      check(G.item(s,0,q%2===0,random));
+    }
+    check(G.rollRelic(s,0,false,()=>0));
+    check(G.rollRelic(s,7,true,()=>0));
+    s.clears[0]=1;x.build[3]=10;x.cores[0]=2;x.cores[7]=240;
+    x.iron=300;x.sand=100;s.stones=5000;
+    assert.match(X.act(s,'smith',0,()=>.8),/炼成/);
+    const item=s.bag[0];check(item);
+    assert.match(X.gearAction(s,item,'wash',0,()=>.8),/洗练完成/);check(item);
+    assert.match(X.gearAction(s,item,'reforge',0,()=>.8),/重铸为/);check(item);
+    assert.match(X.act(s,'legend',1,random),/铸成/);check(s.vault[0]);
+    assert.equal(G.equip(s,s.vault[0].id),'');
+    assert.equal(G.forecast(s).pct,10+15+10);
+    assert.deepEqual(reload(s).equip,s.equip);
+  }
+});
+test('未满级旧装备可保留聚气，解锁洗练或重铸后永久移除',()=>{
+  for(const action of ['wash','reforge']){
+    const s=example('mid'),g=s.equip[0],x=s.paths;
+    x.sand=1000;x.iron=100;s.stones=2000;
+    assert.deepEqual(g.mods[0],['speed',8]);
+    X.gearAction(s,g,'pin',0);
+    X.gearAction(s,g,'wash',0,()=>.8);
+    assert.deepEqual(reload(s).equip[0].mods[0],['speed',8]);
+    const before=G.forecast(s).pct;
+    X.gearAction(s,g,'pin',0);
+    X.gearAction(s,g,action,0,()=>.8);
+    assert.ok(g.mods.every(([key])=>key!=='speed'));
+    assert.equal(G.forecast(reload(s)).pct,before-8);
+  }
+});
+test('满级洗练保持旧锁定词条，原有聚气不再提高评分',()=>{
   const s=example('sword'),r=rng(31415),item=s.equip[0];
   item.pins=[0];s.paths.sand=5000;
   const speed=item.mods[0].slice();

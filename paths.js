@@ -408,7 +408,7 @@ function create(){
     if(key==='wash'){
       const cost=washCost(g);if(x.sand<cost)return '洗髓砂不足';
       x.sand-=cost;
-      g.mods=G.rollMods(g.q,rng,g.mods,g.pins,s.lv);g.locked=true;return '洗练完成，装备已锁定';
+      g.mods=G.rollMods(g.q,rng,g.mods,g.pins);g.locked=true;return '洗练完成，装备已锁定';
     }
     if(key==='reforge'){
       if(g.q>=4)return '最高可重铸至仙品';
@@ -417,7 +417,7 @@ function create(){
       if(x.iron<cost||s.stones<cost*20)return '玄铁或灵石不足';
       x.iron-=cost;s.stones-=cost*20;
       g.value=Math.max(g.value+1,Math.round(g.value*(1+(g.q+1)*.38)/(1+g.q*.38)));
-      g.q++;g.mods=G.rollMods(g.q,rng,[],[],s.lv);g.locked=true;return '重铸为'+G.qualities[g.q]+'，装备已锁定';
+      g.q++;g.mods=G.rollMods(g.q,rng);g.locked=true;return '重铸为'+G.qualities[g.q]+'，装备已锁定';
     }
     if(key==='socket'&&int(i,2)){
       if(!x.gems[i])return '没有此类宝石';

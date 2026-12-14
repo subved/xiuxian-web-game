@@ -534,7 +534,7 @@ function drawRates(){
       <small>${max?'九境圆满':G.rank(s.lv)+' · 当前静修'}</small>
       <strong>${max?'渡劫九重':f.current+' 修为 / 秒'}</strong>
       <span>${paceHint(f)}</span></div>
-    ${max?'<p class="hint">满级后新装备、洗练与重铸不再随机生成聚气。已有聚气词条保留，不计入满级装备评分。锁定词条在洗练时仍会保留。</p>':`
+    ${max?'<p class="hint">旧装备的聚气词条已保留，满级后不计入评分。洗练未锁定的聚气或重铸装备会永久移除该词条。</p>':`
       <div class="paceTimes"><span>修为还需<b>${shortTime(f.xpTime)}</b></span><span>周天还需<b>${shortTime(f.cycle)}</b></span></div>
       <div class="rateRow total"><strong>本重圆满</strong><b>${f.wait?'约 '+shortTime(f.wait):'已圆满'}</b></div>
       <small class="paceNote">已计入剩余药效。按当前配装连续静修估算，未计后续服丹、战斗和破境材料。</small>
@@ -610,7 +610,7 @@ function bag(){
     <div class="tabs">${['全部',...G.slots,'神藏'].map((x,i)=>btn('filter',x,'tab '+(selectedSlot===i-1?'chosen':''),i-1)).join('')}</div>
     ${vault?`<button class="vaultBanner" data-a="relicGuide">${sigil(5)}<span><strong>极品神装图鉴</strong><small>永久锁定，独立收纳 · 查看掉率</small></span>›</button>`:''}
     ${list.length?`<div class="gears">${list.map(it=>showGear(it)).join('')}</div>`:`<div class="noitems">${vault?sigil(8):icon(6)}<p>${vault?(G.divineCount(s)?'已获得的神装均已穿戴':'尚未获得神装'):s.bag.length?'该分类暂无装备':'行囊中还没有装备'}</p>${btn('zones','前往秘境','btn')}</div>`}
-    <p class="hint">${s.lv===G.MAX?'已至渡劫九重，新装备不再随机出现聚气，原有聚气不计入评分。':''}${vault?'普通难度 · '+divineOdds()+'。高难度掉率最高提高至 10 倍。':'装备评分综合主属性和词条。点击装备可查看词条、锁定或强化。满包时优先保留锁定装备及各部位高分装备。'}</p>`,'inventory');
+    <p class="hint">${vault?'普通难度 · '+divineOdds()+'。高难度掉率最高提高至 10 倍。':'装备评分综合主属性和词条。点击装备可查看词条、锁定或强化。满包时优先保留锁定装备及各部位高分装备。'}</p>`,'inventory');
 }
 function detail(id){
   const g=[...s.equip,...s.bag,...s.vault].find(v=>v?.id===id);
@@ -636,6 +636,7 @@ function detail(id){
     ${worn&&level>=forgeCap&&level<12?`<p class="jNote">${G.rank(forgeNext)}提升强化上限，已有等级保留。</p>`:''}
     ${worn&&level<forgeCap?`<p class="jNote">下一级 · ${G.props[i]} +${n(G.boost(s,g,level+1))}${G.boost(s,g,level+1)===G.boost(s,g)?'（取整后数值相同，强化等级保留）':''}</p>`:''}
     <div class="mods">${tags}</div>
+    ${g.mods.some(([k])=>k==='speed')?'<p class="jNote">聚气为旧版词条，洗掉后无法再获得。</p>':''}
     ${J.setInfo(g)}
     ${myth?`<div class="divineSkill"><strong>神通 · ${G.relics[i].skill}</strong><p>${G.relics[i].effect}</p><small>基础属性随境界成长 · 永久锁定</small></div>`:''}
     ${old&&!worn?`<div class="compareGear">当前 · ${G.itemName(old)}　评分 ${n(G.score(s,old))}<br>${old.mods.map(([k,v])=>G.affixes[k].label+' +'+v+'%').join('　')}</div>`:''}
@@ -664,7 +665,7 @@ function guide(){
     <div class="desc"><strong>自动连战</strong><p>通关或战败后保留战利品，回满气血，按原难度从第一关重新挑战。关闭连战可在本轮结束后停下，撤离可立即停止。通天塔、破境试炼和问道试炼不连战。</p></div>
     <div class="desc"><strong>万象</strong><p>通关青竹林后孵化灵卵、认主法宝、挑战通天塔。开辟灵田，经营洞府，自动积攒材料。奇遇会等你回来选择。</p></div>
     <div class="desc"><strong>灵根与功法</strong><p>灵根品阶影响修炼速度，五行决定天赋。剑修、灵修、体修资质越高，对应法术的威力越强，研习所需灵石越少。</p></div>
-    <div class="desc"><strong>装备与神藏</strong><p>每件装备有 1 至 5 个随机词条，可锁定保留。普通难度神装掉率为${divineOdds()}，掉落后自动收入神藏。</p></div>
+    <div class="desc"><strong>装备与神藏</strong><p>每件装备有 1 至 5 个随机词条。各境界均不再随机生成聚气，神戒与套装的固定修速加成不变。普通难度神装掉率为${divineOdds()}，掉落后自动收入神藏。</p></div>
     <div class="desc"><strong>九境破关</strong><p>从炼气一重修至渡劫九重，共八十一重。每逢九重，修为满后仍会积累。进入九境图，满足条件后手动破境。合体、大乘、渡劫各有一场试炼，通过后再确认破境。</p></div>
     <div class="actions">${btn('realms','查看九境图') }${btn('close','知道了','btn primary')}</div>`);
 }

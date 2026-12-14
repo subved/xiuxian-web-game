@@ -37,6 +37,8 @@
     speed:{name:'聚气',label:'修炼速度',scale:1},
     stones:{name:'寻宝',label:'妖兽灵石',scale:2}
   };
+  // Keep speed in the registry for legacy saves, fixed bonuses and pinned lines.
+  const randomAffixes=Object.keys(affixes).filter(key=>key!=='speed');
   const rolls = [[1,1,2],[1,3,4],[2,4,6],[3,5,8],[4,7,10],[5,12,16]];
   const ringBonus=15,clearBonus=20,valleyBonus=25;
   const breath={seconds:5,cooldown:30000};
@@ -405,8 +407,8 @@
   }
   const forgePrice=(s,i)=>Math.round(40*1.65**s.forge[i]);
   const sellPrice=it=>[5,11,25,55,130,0][it.q]*(it.zone+1);
-  function rollMods(q,rng,old=[],pins=[],lv=0){
-    const pool=Object.keys(affixes).filter(k=>(k!=='speed'||lv<MAX)&&!pins.some(i=>old[i][0]===k)),[count,min,max]=rolls[q],mods=[];
+  function rollMods(q,rng,old=[],pins=[]){
+    const pool=randomAffixes.filter(k=>!pins.some(i=>old[i][0]===k)),[count,min,max]=rolls[q],mods=[];
     for(let i=0;i<count;i++){
       if(pins.includes(i)){mods.push(old[i]);continue}
       const key=pool.splice(rand(rng,pool.length),1)[0];
@@ -422,11 +424,11 @@
   }
   function makeGear(s,z,slot,quality,rng){
     const value=Math.round(baseValues[slot]*zones[z].scale*(1+quality*.38)*(.96+rng()*.18));
-    return {id:s.uid++,slot,zone:z,q:quality,value,mods:rollMods(quality,rng,[],[],s.lv),locked:false};
+    return {id:s.uid++,slot,zone:z,q:quality,value,mods:rollMods(quality,rng),locked:false};
   }
   function makeRelic(s,z,slot,rng){
     const value=Math.round(baseValues[slot]*zones[z].scale*3.4);
-    return {id:s.uid++,slot,zone:z,q:5,value,mods:rollMods(5,rng,[],[],s.lv),locked:true};
+    return {id:s.uid++,slot,zone:z,q:5,value,mods:rollMods(5,rng),locked:true};
   }
   function legend(s,z,rng){
     return {...makeRelic(s,z,X.legends[z-6][1],rng),seal:z-6};

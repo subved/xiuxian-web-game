@@ -316,7 +316,9 @@ window.YunJourney=function({G,read,panel,btn,chip,icon,beast,openView,popup,clos
     if(key==='askWash'||key==='askForge'){
       const g=loadTarget();if(!g)return notify('装备已移出行囊');
       const wash=key==='askWash';
+      const losesSpeed=g.mods.some(([k],j)=>k==='speed'&&(!wash||!g.pins?.includes(j)));
       return popup(wash?'确认洗练':'确认重铸',`<p>${G.itemName(g)} · ${wash?'消耗 '+X.washCost(g)+' 份洗髓砂，未锁定的词条将重新抽取。':'消耗 '+10*(1+g.q)+' 玄铁与 '+200*(1+g.q)+' 灵石，品质升一档，原词条全部重置。'}</p>
+        ${losesSpeed?'<p class="red">本次操作会移除旧版「聚气」词条，之后无法再洗出。</p>':''}
         <div class="actions">${btn('close','取消')}${action(wash?'wash':'reforge','确认',0,true)}</div>`);
     }
     let msg;

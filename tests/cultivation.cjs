@@ -13,7 +13,7 @@ function example(name,game=G){
   game.join(s,name==='sword'||mid?0:1);
   x.rank[s.sect]=mid?3:5;x.build[1]=mid?8:10;
   const random=rng(711);
-  // Independently choose explicit legal rolls for the four comparison pieces.
+  // Historical V11.6 builds exercise legacy saves. V11.7 no longer rolls speed.
   const stats=['atk','def','hp','arts','critDmg'];
   const slotWithSpeed=mid?2:max?4:3;
   s.equip=[0,1,2,3].map(i=>{

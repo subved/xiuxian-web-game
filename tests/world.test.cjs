@@ -389,9 +389,9 @@ test('不同品质随机词条数量正确，不重名，取值和落盘一致',
   }
   const rng=random(97),kinds=new Set();
   for(let i=0;i<100;i++)for(const [key] of G.item(s,0,false,rng).mods)kinds.add(key);
-  assert.equal(kinds.size,8);
+  assert.deepEqual(kinds,new Set(['atk','def','hp','crit','critDmg','arts','stones']));
 });
-test('八类词条作用于实战、静修和妖兽掉落，卸下即解除',()=>{
+test('七类随机词条和旧版聚气分别作用于实战、静修和妖兽掉落，卸下即解除',()=>{
   const s=G.fresh(0,half);s.lv=30;
   const gear=G.item(s,1,false,sequence(.9,.04));G.keep(s,gear);G.equip(s,gear.id);
   gear.mods=[['atk',8],['def',12],['hp',12]];
