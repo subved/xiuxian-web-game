@@ -186,7 +186,7 @@ h3,h4{font-size:1.19rem;color:var(--pine);letter-spacing:.04em}
 .lootLine .sprite{--size:14%}
 .school{overflow:hidden;text-align:center;isolation:isolate;position:relative;background:#20353d;border:1px solid #56726a99;color:#ecece6;border-radius:7px}
 .current{border-color:#9b8c64;box-shadow:0 0 0 1px #b8a978}
-.master{width:100%;background-size:300% auto;height:clamp(175px,30vh,330px);background-image:url(art/masters.webp?v=dusk);background-position:var(--side) 18%;mask-image:linear-gradient(black 69%,transparent)}
+.master{width:100%;background-size:300% auto;height:clamp(250px,30vh,330px);background-image:url(art/masters.webp?v=594f7256);background-position:var(--side) 8%;mask-image:linear-gradient(black 79%,transparent)}
 .m0{--side:0%}.m1{--side:50%}.m2{--side:100%}
 .schoolText{padding:0 10px 20px;position:relative;z-index:1;margin-top:-16px}
 .school h3{text-shadow:var(--shadow);margin-bottom:6px;font-size:1.36rem;letter-spacing:.09em;color:var(--mist)}
@@ -313,7 +313,7 @@ input::file-selector-button{padding:5px;color:var(--pine);border:1px solid var(-
  .meditate{width:min(365px,44vw)}.hunt{gap:10px}.hunt strong{font-size:1.15rem}
  .gears{grid-template-columns:repeat(3,1fr)}.worn{grid-template-columns:repeat(4,1fr)}
  .worn .gear{flex-direction:column;text-align:center}
- .master{height:25vw}.schoolText{padding:0 5px 15px}
+ .master{height:28vw}.schoolText{padding:0 5px 15px}
  .zones{gap:12px}.zone{height:clamp(135px,22vw,195px)}
 }
 @media(max-width:780px){
@@ -364,7 +364,7 @@ input::file-selector-button{padding:5px;color:var(--pine);border:1px solid var(-
  .bar b{font-size:1rem}.bar .actions{gap:5px}
  .sectGrid{grid-template-columns:1fr;gap:10px}
  .school{display:flex;text-align:left;align-items:center}
- .master{width:40%;height:clamp(142px,19dvh,189px);mask-image:linear-gradient(90deg,black 75%,transparent);background-size:300% auto;background-position:var(--side) 17%}
+ .master{--portrait-height:clamp(142px,19dvh,189px);width:min(40%,var(--portrait-height));height:var(--portrait-height);mask-image:linear-gradient(90deg,black 82%,transparent);background-position:var(--side) 5%}
  .schoolText{padding:10px 5px 10px 10px;margin:0}
  .schoolText h3{font-size:1.2rem;margin-bottom:2px}
  .schoolText p{font-size:.85rem}
