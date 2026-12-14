@@ -173,9 +173,9 @@ test('满级洗练保持旧锁定词条，原有聚气不再提高评分',()=>{
 });
 test('单项对照区分修速收益与周天上限',()=>{
   const rows=require('./cultivation.cjs').sensitivity();
-  assert.equal(rows.find(r=>r.label==='移除八级聚灵阵').hoursSaved,-5.584);
-  assert.equal(rows.find(r=>r.label==='四阶山河图').hoursSaved,1.226);
-  assert.equal(rows.at(-1).hours,65);
+  assert.equal(rows.find(r=>r.label==='移除八级聚灵阵').hoursSaved,-5.614);
+  assert.equal(rows.find(r=>r.label==='四阶山河图').hoursSaved,1.233);
+  assert.equal(rows.at(-1).hours,63.968);
   assert.ok(rows.filter(r=>r.label==='改为同身份灵犀谷').every(r=>r.hoursSaved===0));
-  assert.equal(rows.at(-2).hours,63);
+  assert.equal(rows.at(-2).hours,62);
 });

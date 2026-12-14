@@ -12,7 +12,7 @@ function novice(){
 }
 test('81 ranks cover 100 full days even with unlimited XP, gate materials and repeated reloads',()=>{
   assert.equal(R.at.length,G.MAX+1);
-  assert.deepEqual(R.at.filter((_,i)=>i%9===0||i===G.MAX).map(v=>v/day),[0,.5,4,9,17,28,43,60,79,100]);
+  assert.deepEqual(R.at.filter((_,i)=>i%9===0||i===G.MAX).map(v=>v/day),[0,.5,4,10,18,29,43,60,80,100]);
   for(let i=0;i<G.MAX;i++){
     assert.ok(Number.isSafeInteger(R.at[i+1])&&R.at[i+1]>R.at[i]);
     const s=novice();
@@ -25,7 +25,7 @@ test('81 ranks cover 100 full days even with unlimited XP, gate materials and re
     assert.equal(s.lv,i%9===8?i:i+1);
     if(G.atGate(s)&&s.lv===i)assert.equal(G.ready(s),true);
   }
-  assert.deepEqual(timeline('overflow'),[.5,4,9,17,28,43,60,79,100]);
+  assert.deepEqual(timeline('overflow'),[.5,4,10,18,29,43,60,80,100]);
 });
 test('first rank needs 30 seconds and enough XP with auto on or off',()=>{
   let s=novice();
@@ -62,7 +62,7 @@ test('one daily settlement gives the same practice and idle XP as three eight-ho
   assert.equal(a.lv,b.lv);assert.ok(Math.abs(a.xp-b.xp)<.0001);
   assert.equal(a.road.time,b.road.time);assert.equal(a.paths.minutes,1440);
   assert.equal(b.paths.minutes,1440);
-  assert.equal(timeline('once').at(-1),138);
+  assert.equal(timeline('once').at(-1),139);
 });
 test('gate keeps banked time and XP, never consumes items early and still checks trial timing',()=>{
   const s=novice();s.clears[0]=1;G.gain(s,1e9);
@@ -91,9 +91,9 @@ test('investment cap applies before spending and also to pet garden XP',()=>{
   assert.equal(s.forge[0],3);assert.equal(x.fruit,9);assert.equal(x.artLv,2);assert.equal(x.mastery[1],2);
   X.clock(s,G.ESTATE_CAP,rng(70));assert.equal(x.pets[0].lv,8);
 });
-test('final power upgrades are spread over days 89.5 to 100',()=>{
-  assert.deepEqual([72,76,78,79,80].map(l=>[R.at[l]/day,...Object.values(R.limit(l))]),
-    [[79,10,28,9,9],[89.5,11,29,9,9],[94.75,11,29,10,9],[97.375,11,30,10,10],[100,12,30,10,10]]);
+test('final power upgrades follow the new tribulation milestones through day 100',()=>{
+  assert.deepEqual([72,76,78,79,80].map(l=>[R.at[l]/60000,...Object.values(R.limit(l))]),
+    [[115200,10,28,9,9],[129310,11,29,9,9],[136590,11,29,10,9],[140280,11,30,10,10],[144000,12,30,10,10]]);
   assert.equal(R.unlock(76,'forge'),80);assert.equal(R.unlock(80,'forge'),null);
   const s=endgame(202);s.lv=79;s.road.time=day*100-1;s.forge.fill(11);s.stones=1e7;
   G.gain(s,1e12);assert.match(G.forge(s,0),/上限/);

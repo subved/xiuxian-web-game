@@ -6,7 +6,7 @@ const R=G.Road,hour=3600000,minute=60000;
 const reload=s=>G.restore(JSON.stringify(s));
 test('开局 50 分钟升至炼气六重，12 小时才能筑基，96 小时金丹，100 天满级',()=>{
   assert.deepEqual(R.at.slice(1,10).map(ms=>ms/minute),[.5,2,5,15,40,90,210,420,720]);
-  assert.deepEqual(R.ends,[12*hour,...[4,9,17,28,43,60,79,100].map(d=>d*R.day)]);
+  assert.deepEqual(R.ends,[12*hour,...[4,10,18,29,43,60,80,100].map(d=>d*R.day)]);
   for(const grade of G.grades.keys()){
     const s=G.fresh(0,()=>.5);s.fate.grade=grade;
     G.chooseRole(s,'male');

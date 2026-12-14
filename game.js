@@ -152,10 +152,10 @@ function nextRankHint(gate){
   return (wait<=1000?'即将':'约'+shortTime(wait))+next;
 }
 function drawHUD(){
-  const p=G.stats(s),level=G.rank(s.lv),cap=G.need(s.lv),max=s.lv===G.MAX,full=G.ready(s),rest=R.left(s);
+  const p=G.stats(s),level=G.rank(s.lv),cap=G.need(s.lv),max=s.lv===G.MAX,full=G.ready(s);
   const gate=G.atGate(s),target=G.realms[G.realm(s.lv)+1];
   put('cyclePct',Math.floor(R.realmProgress(s)*100)+'%');
-  put('cycleLeft',s.lv<18&&!full?nextRankHint(gate):rest?'还需 '+spanTime(rest):'已圆满');
+  put('cycleLeft',max?'已满级':full?'已圆满':nextRankHint(gate));
   document.body.dataset.hero=s.sex||'male';
   put('name',s.name);put('member',G.schools[s.sect]?.name||'散修');
   put('power',short(p.power));put('stones',short(s.stones));put('pills',short(sum(s.pills)));
@@ -363,15 +363,21 @@ function showRoad(c=G.realm(s.lv)){
     <div class="roadNav" id="roadNav"></div><div id="roadBody"></div>`,'road');
   drawRoad();
 }
-function foundationSchedule(){
-  const start=9,end=18;
-  const rows=Array.from({length:end-start},(_,i)=>{
+function rankSchedule(c){
+  const start=c*9,end=Math.min(start+9,G.MAX),last=end===G.MAX;
+  const total=R.at[end]-R.at[start];
+  const rows=Array.from({length:9},(_,i)=>{
     const lv=start+i;
-    return `<tr${s.lv===lv?' aria-current="step"':''}><th scope="row">${G.rank(lv).slice(2)}</th><td>${milestone(R.at[lv+1]-R.at[lv])}</td><td>${n(G.need(lv))}</td></tr>`;
+    const ms=lv===G.MAX?0:R.at[lv+1]-R.at[lv];
+    const cost=lv===G.MAX?'<td>已满级</td><td>—</td>':
+      `<td>${ms<3600000?milestone(ms):shortTime(ms)}</td><td>${n(G.need(lv))}</td>`;
+    return `<tr${s.lv===lv?' aria-current="step"':''}><th scope="row">${G.rank(lv).slice(2)}</th>${cost}</tr>`;
   });
-  return `<details class="foundationSchedule"><summary>九重周天明细 · 共 ${shortTime(R.at[end]-R.at[start])}</summary>
-    <table class="tierTable"><thead><tr><th>筑基</th><th>本重周天</th><th>所需修为</th></tr></thead><tbody>${rows.join('')}</tbody></table>
-    <p class="jNote">周天可以提前积攒。修为和周天都满才能升重，九重圆满后需在九境图中手动结丹。</p></details>`;
+  const hint=last?'渡劫八重的修为和周天都满后，即可升至九重满级。':
+    `修为和周天均可积攒。九重圆满且满足破境条件后，可在九境图中手动突破至${G.realms[c+1]}期。`;
+  return `<details class="rankSchedule"><summary>九重周天明细 · 共 ${c<2?shortTime(total):milestone(total)}</summary>
+    <table class="tierTable"><thead><tr><th>${G.realms[c]}</th><th>本重周天</th><th>所需修为</th></tr></thead><tbody>${rows.join('')}</tbody></table>
+    <p class="jNote">${hint}</p></details>`;
 }
 function drawRoad(){
   const c=roadPage,ch=R.chapters[c],max=s.lv===G.MAX;
@@ -395,6 +401,7 @@ function drawRoad(){
       typeof t.page==='number'?btn('x-go','前往 ›','link',t.page):btn('requirement','前往 ›','link',t.page);
     return `<div class="roadTask"><div><strong>${t.label}</strong><small>${R.rewards[j][0]} +1%${t.done?'':'　'+t.value+' / '+t.target}</small></div>${action}</div>`;
   }).join('');
+  const expanded=$('roadBody').querySelector('details[open]');
   html('roadBody',`<div class="roadTitle"><strong>${ch.name}</strong><span>最快累计 ${milestone(R.ends[c])}</span></div>
     <div class="roadCaps" aria-label="${c===8?'渡劫初期上限':'本境上限'}">
       <span>强化<b>+${caps.forge}</b></span><span>灵宠<b>${caps.pet} 级</b></span>
@@ -402,7 +409,7 @@ function drawRoad(){
     </div>
     ${c===8?'<small class="roadFinal">五重强化 +11、灵宠 29 级，七重法宝十阶，八重灵宠 30 级、心法十重，九重强化 +12。</small>':''}
     ${c===0&&s.lv<9?`<p class="jNote">炼气五重可学第二门功法。通关青竹林后，六重可进寒月洞。累计修行满 ${milestone(R.ends[0])} 且九重圆满，可在九境图消耗一枚聚灵丹筑基。</p>`:''}
-    ${c===1?foundationSchedule():''}
+    ${rankSchedule(c)}
     ${goals}
     ${c===3&&!R.has(s,3,1)?'<small class="roadFinal">困难及以上首领可掉落灵纹装备和灵纹石。也可通关装备来源秘境的困难难度后，在行囊铭刻并穿戴两件。</small>':''}
     ${c===8&&!R.has(s,8,0)?'<small class="roadFinal">上古专属神装可从大荒泽及之后的秘境获得，也可在万象中用精魄和玄铁炼制。</small>':''}
@@ -410,10 +417,11 @@ function drawRoad(){
     <small>${ch.desc}。限 ${ch.turns} 回合，首胜法术威力 +1%。</small></div></div>
     <div class="actions">${btn('realms','九境图') }${won?'<span class="litSeal">'+ico('check')+' 本章圆满</span>':s.run?btn('zones','查看战斗','btn primary'):
     btn('vow',can?'问道试炼':s.lv<ch.lv?G.rank(ch.lv)+'开启':'需点亮三印','btn primary',c,!can)}</div>`);
+  if(expanded&&!expanded.isConnected)$('roadBody').querySelector('.rankSchedule').open=true;
 }
 function roadHelp(){
   popup('修行说明',`<div class="desc"><strong>修为与周天</strong>修为由静修、打怪、吐纳和丹药提供。周天按实际修行时间累计，战斗倍速不加速周天。两项都满足即可升重，大境界仍需手动突破。提前攒下的进度会保留。</div>
-    <div class="desc"><strong>百日行程</strong>九章显示从开局算起的最短周天。最快 ${milestone(R.at[1])}升到炼气二重，累计修行 ${milestone(R.ends[0])} 可筑基。离线时间也计入周天。达到渡劫九重至少需要 ${milestone(R.ends[8])}。${idleLimits}无需连续签到。</div>
+    <div class="desc"><strong>百日行程</strong>九章显示从开局算起的最短周天。展开各章的「九重周天明细」，可查看每重用时和所需修为。最快 ${milestone(R.at[1])}升到炼气二重，累计修行 ${milestone(R.ends[0])} 可筑基。离线时间也计入周天。达到渡劫九重至少需要 ${milestone(R.ends[8])}。${idleLimits}无需连续签到。</div>
     <div class="desc"><strong>道印与试炼</strong>每境一、四、七重各开放一个目标，完成后点击点亮，永久提升属性。九重集齐本章三印，即可单独挑战守关者。可以回头补做，不影响破境。试炼不连战，无秘境掉落。</div>
     <div class="desc"><strong>本重进度</strong>${G.rank(s.lv)} · ${s.lv===G.MAX?'已圆满':'修为 '+n(s.xp)+' / '+n(G.need(s.lv))+'，周天'+(R.left(s)?'还需 '+spanTime(R.left(s)):'已满')}。</div>
     <div class="actions">${btn('rates','修速明细') }${btn('roadBack','返回问道','btn primary',roadPage)}</div>`);

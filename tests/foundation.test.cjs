@@ -63,8 +63,8 @@ test('V11.17 筑基每重的半程、满额与溢出修为保留，读档不会�
   }
 });
 
-test('旧档已蓄积的跨重周天沿用新曲线，炼气与炼虚以后的时钟不变',()=>{
-  for(const [lv,oldDays,newDays] of [[8,.5,.5],[17,4.5,6.5],[18,2,4],[27,7,9],[36,16,17],[45,28,28],[54,43,43],[80,100,100]]){
+test('旧档已蓄积的跨重周天沿用新曲线，保留旧境界与累计修行',()=>{
+  for(const [lv,oldDays,newDays] of [[8,.5,.5],[17,4.5,6.5],[18,2,4],[27,7,10],[36,16,18],[45,28,29],[54,43,43],[63,60,60],[72,79,80],[80,100,100]]){
     const s=role(lv);s.road.pace=2;s.road.time=R.day*oldDays;
     const t=reload(s);
     assert.equal(t.lv,lv);assert.equal(t.road.time,R.day*newDays);
