@@ -10,7 +10,7 @@ interface Art {
   landscape(g:Paint,w:number,h:number,z:number):void;
   install(name:string,image:HTMLImageElement):void;
   paintHero(g:Paint,size:number,female:boolean,pose:number):void;
-  paintMonster(g:Paint,size:number,id:number):boolean;
+  paintMonster(g:Paint,size:number,id:number,pose:number):boolean;
   seal(g:Paint,x:number,y:number,size:number,t:number,color:string,flat:number):void;
 }
 function paint(w:number,h:number,draw:(g:Paint)=>void){
@@ -19,25 +19,25 @@ function paint(w:number,h:number,draw:(g:Paint)=>void){
   return c;
 }
 export async function createScene(){
-  const names=['immortals','legends2','realmscapes'];
+  const names=['sword-jade','legends2','duel2','realmscapes'];
   const sheets=names.map(name=>new Promise<HTMLImageElement>((resolve,reject)=>{
     const img=new Image();
     img.onload=()=>resolve(img);img.onerror=reject;img.src='../art/'+name+'.webp';
   }));
-  const script=document.createElement('script');
-  const library=new Promise<void>((resolve,reject)=>{
-    script.onload=()=>resolve();script.onerror=reject;script.src='../landscape.js?v=v14.0';
+  const include=(name:string)=>new Promise<void>((resolve,reject)=>{
+    const script=document.createElement('script');
+    script.onload=()=>resolve();script.onerror=reject;script.src='../'+name+'.js?v=v14.1';
     document.head.append(script);
   });
-  const [images]=await Promise.all([Promise.all(sheets),library]);
+  const [images]=await Promise.all([Promise.all(sheets),include('motion').then(()=>include('landscape'))]);
   const art=(window as unknown as {YunScenery:Art}).YunScenery;
   images.forEach((image,i)=>art.install(names[i]!,image));
   return prepare(art);
 }
 export function prepare(art:Art){
   const landscape=paint(W,H,g=>art.landscape(g,W,H,0));
-  const forms=[0,1,2].map(i=>paint(264,264,g=>art.paintHero(g,264,false,i)));
-  const enemy=paint(223,223,g=>art.paintMonster(g,223,35));
+  const forms=Array.from({length:16},(_,i)=>paint(264,264,g=>art.paintHero(g,264,false,i)));
+  const enemy=[0,1,2].map(i=>paint(223,223,g=>art.paintMonster(g,223,35,i)));
   const seal=paint(260,126,g=>art.seal(g,130,63,100,1,'#ffdf92',.17));
   const flash=paint(164,164,g=>{
     const grad=g.createRadialGradient(82,82,0,82,82,82);
@@ -62,13 +62,14 @@ export function prepare(art:Art){
       items.push(item);return item;
     }
     add(landscape,W/2,H/2);
-    const ring=add(seal,164,262),player=add(forms[0]!,165,150),target=add(enemy,554,155);
+    const ring=add(seal,164,262),player=add(forms[0]!,165,150),target=add(enemy[0]!,554,155);
     const blade=add(streak,220,174),hit=add(flash,510,180);
     const dust=Array.from({length:count},(_,i)=>add(i%3?gold:mint,0,0));
     function frame(t:number){
       const phase=t%350/350,rise=Math.sin(phase*Math.PI);
       const cast=Math.min(1,phase*1.7),impact=Math.max(0,(phase-.48)/.52);
-      player.image=forms[phase<.18?1:phase<.57?2:0]!;
+      player.image=forms[Math.floor(phase*16)]!;
+      target.image=enemy[phase<.34?0:phase<.54?2:phase<.79?1:0]!;
       player.x=166+78*rise;player.y=150-4*Math.sin(t*.004);ring.x=player.x;
       ring.alpha=.76+.21*rise;ring.scale=1+rise*.07;
       target.x=554+Math.sin(impact*Math.PI)*13;target.y=155+4*Math.cos(t*.004);

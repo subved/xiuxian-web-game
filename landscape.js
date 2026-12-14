@@ -1,7 +1,7 @@
 /* Layered ink landscapes and character motion. There are no game ticks here. */
 (function(root){
 'use strict';
-const tau=2*Math.PI,{cos,sin,PI}=Math;
+const tau=2*Math.PI,{cos,sin}=Math;
 const palettes=[
  ['#184848','#d5e7be','#a9faca'],['#123454','#abdffe','#82ddff'],
  ['#692631','#ff9f42','#ff733f'],['#141435','#7f7cbe','#a2ecdf'],
@@ -74,37 +74,45 @@ function temple(g,x,y,s,col){
 // Native and GPU use the same original cels and one combat clock. The atlas
 // is decoded on entering a battle, never on the title or offline report.
 const artBase=typeof document!=='undefined'&&document.documentElement?.dataset.edition==='pixi'?'../art/':'art/';
-const books=new Map(),attacks=new WeakMap();
-let edition=0,currentSheet='',lastVisit=-1;
-function install(name,image){
-  books.set(name,image);edition++;
-}
+const books=new Map();
+const {action,beat,strike}=root.YunMotion||require('./motion.js').YunMotion;
+const heroSheet=female=>female?'sword-peach':'sword-jade';
+let currentSheet=-1,lastVisit=-1;
+const decks=[];
+function install(name,image){books.set(name,image)}
 function requestSheet(name){
   if(books.has(name)||!root.Image)return;
   const img=new root.Image();
   books.set(name,null);
   img.onload=()=>{if(books.has(name))install(name,img)};
-  img.onerror=()=>{setTimeout(()=>{if(!books.get(name)){books.delete(name);currentSheet=''}},30000)};
+  img.onerror=()=>{setTimeout(()=>{if(!books.get(name)){books.delete(name);currentSheet=-1}},30000)};
   img.src=artBase+name+'.webp';
 }
-function prepare(mob){
-  requestSheet('immortals');requestSheet('realmscapes');
+function prepare(mob,female){
+  requestSheet(heroSheet(female));requestSheet('realmscapes');
   if(mob>=0&&mob<112){
-    const key='legends'+(mob>>4);
-    if(key===currentSheet)return;
-    currentSheet=key;
-    const next=books.get(key);
-    if(next){books.delete(key);books.set(key,next)}
-    else requestSheet(key);
-    // Keep the three most recently used monster sheets decoded.
-    const decks=[...books.keys()].filter(n=>n.startsWith('legends'));
-    for(const id of decks.slice(0,-3))books.delete(id);
+    const id=mob>>4;
+    if(id===currentSheet)return;
+    currentSheet=id;
+    requestSheet('legends'+id);requestSheet('duel'+id);
+    // Idle and action cels travel as one group in the cache.
+    const at=decks.indexOf(id);
+    if(at!==-1)decks.splice(at,1);
+    decks.push(id);
+    if(decks.length>3){
+      const old=decks.shift();
+      books.delete('legends'+old);books.delete('duel'+old);
+    }
   }
 }
-function revision(name){return name?Number(!!books.get(name)):edition}
+function revision(name){return Number(!!books.get(name))}
+function ready(mob,female){
+  return !!(books.get(heroSheet(female))&&books.get('realmscapes')&&
+    books.get('legends'+(mob>>4))&&books.get('duel'+(mob>>4)));
+}
 function away(now){
   if(lastVisit<0||now-lastVisit<60000)return;
-  books.clear();currentSheet='';lastVisit=-1;edition++;
+  books.clear();decks.length=0;currentSheet=-1;lastVisit=-1;
 }
 function background(g,w,h,z){
   const img=books.get('realmscapes');
@@ -122,67 +130,44 @@ function background(g,w,h,z){
   g.fillStyle=fade;g.fillRect(0,0,w,h);
   return true;
 }
-// Idle, gather, extend, stagger. Each cel has a fixed scale and boot baseline.
-// The two sword tips occupy a narrow notch in the neighbouring hair silhouette.
-const poses=[
- [[13,1,411,414],[454,39,396,371],[899,46,480,368],[1356,23,392,392]],
- [[10,446,420,426],[454,477,397,382],[890,497,490,373],[1359,459,397,408]]
+// Fixed footprints keep the body from shivering as the sword changes direction.
+// The sprite boxes exclude the transparent padding in each illustrated cel.
+const heroCells=[
+[
+  [29,12,267,292],[336,17,277,287],[651,27,252,276],[951,35,276,269],
+  [20,332,261,284],[323,339,281,275],[637,346,293,264],[941,355,310,256],
+  [19,658,282,265],[325,647,244,276],[636,641,290,284],[953,633,277,292],
+  [23,951,226,286],[324,957,260,280],[630,956,269,281],[964,955,219,282]
+],
+[
+  [22,7,275,302],[333,13,281,294],[640,21,264,286],[948,33,285,274],
+  [15,330,265,285],[323,335,275,276],[629,345,303,267],[942,352,310,260],
+  [12,655,292,271],[330,641,239,285],[635,638,288,288],[949,632,286,294],
+  [16,950,232,291],[318,958,264,282],[620,953,287,288],[958,955,230,286]
+]
 ];
+const heroOffset=[0,0,.015,.024,.018,.012,.018,.015,.008,-.004,-.008,0,.034,.032,.02,.027];
 function paintHero(g,size,female,index){
-  const img=books.get('immortals');
+  const img=books.get(heroSheet(female));
   if(!img){
-    adept(g,size*.5,size*.5,size*.76,0,female,false,index===2?1:0);
+    adept(g,size*.5,size*.5,size*.76,0,female,false,index>=5&&index<=8?1:0);
     return;
   }
-  const [x,y,w,h]=poses[+female][index],k=size/(female?494:483);
-  g.save();
-  g.translate((size-w*k)*.5,size*.932-h*k);g.scale(k,k);
-  g.imageSmoothingEnabled=true;g.imageSmoothingQuality='high';
-  if(index===2||index===3){
-    const left=index===2,edge=1352-x;
-    const top=(female?673:226)-y,bot=top+23;
-    g.beginPath();g.moveTo(left?0:w,0);g.lineTo(edge,0);
-    g.lineTo(edge,top);g.lineTo(1380-x,top);g.lineTo(1380-x,bot);
-    g.lineTo(edge,bot);g.lineTo(edge,h);g.lineTo(left?0:w,h);g.closePath();g.clip();
-  }
-  g.drawImage(img,x,y,w,h,0,0,w,h);g.restore();
+  const [x,y,w,h]=heroCells[+female][index],k=size/(female?350:340);
+  const offset=heroOffset[index];
+  g.save();g.imageSmoothingEnabled=true;g.imageSmoothingQuality='high';
+  g.drawImage(img,x,y,w,h,size*(.5+offset)-w*k*.5,size*.932-h*k,w*k,h*k);g.restore();
 }
-function paintMonster(g,size,mob){
-  const img=books.get('legends'+(mob>>4)),box=monsterCells[mob];
+function paintMonster(g,size,mob,frame=0){
+  const deck=mob>>4;
+  const pose=frame&&books.get('duel'+deck)?frame:0;
+  const img=books.get((pose?'duel':'legends')+deck);
+  const box=pose?duelCells[mob*2+pose-1]:monsterCells[mob];
   if(!img||!box)return false;
-  const [x,y,w,h]=box,k=size*.96/Math.max(w,h);
+  const [x,y,w,h]=box,k=size*(pose===1 ? .99 : pose===2 ? .912 : .96)/Math.max(w,h);
   g.save();g.imageSmoothingEnabled=true;g.imageSmoothingQuality='high';
   g.drawImage(img,x,y,w,h,(size-w*k)/2,size*.98-h*k,w*k,h*k);g.restore();
   return true;
-}
-const clamp=x=>Math.max(0,Math.min(1,x));
-const ease=x=>x*x*(3-2*x);
-function beat(t,critical,fast){
-  if(!critical||fast||t<=.28)return t;
-  return t<.35?.28:.28+(t-.35)*.72/.65;
-}
-function strike(host,cue){attacks.set(host,cue)}
-function action(f,a,b,cue){
-  cue=cue||attacks.get(f.arena);
-  const still=f.reduced||f.settings.eco,t=still?0:f.time;
-  let p=!cue||f.reduced?1:clamp((f.now-cue.at)/cue.duration);
-  if(p===1)cue=undefined;
-  else p=beat(p,cue.critical,cue.fast);
-  const phase=(start,d)=>clamp((p-start)/d);
-  const gather=1-phase(.11,.08),launch=ease(phase(.115,.145)),returning=ease(phase(.39,.2));
-  const dash=launch-returning,stagger=cue?.incoming&&!cue?.guard;
-  const block=cue?.incoming?sin(PI*phase(.56,.27)):0;
-  const flash=(1-phase(.26,.19))*(p>=.26?1:0);
-  const knock=sin(PI*phase(.26,.25)),step=cue?.incoming?sin(PI*phase(.46,.3)):0;
-  const fall=cue?.defeated||cue?.loss?ease(phase(.58,.42)):0;
-  const frame=stagger&&p>=.57&&p<.8?3:p<.16?1:p<.48?2:0;
-  const distance=Math.max(0,b.x-a.x-b.r*.8-a.r*1.1);
-  const r=a.r,run=Math.min(distance,r*(cue?.skill?1.18:1.72));
-  const dx=still?0:run*dash-r*(.095*gather+.21*block);
-  const dy=still?0:sin(t*2.65)*1.65-r*(.10*sin(PI*phase(.11,.31))+.075*block);
-  const push=still?0:(cue?.critical ? .36 : .20)*knock-.38*step;
-  const ex=b.x+push*b.r,ey=b.y+(still?0:sin(2.1*t)*1.4-b.r*(.09*knock+.1*step));
-  return {cue,p,frame,dx,dy,dash,gather,fall,block,step,knock,flash,ex,ey};
 }
 function anchor(host,selector,w,h,side){
   const rect=host.getBoundingClientRect();
@@ -192,10 +177,10 @@ function anchor(host,selector,w,h,side){
           y:(a.top+a.height/2-rect.top)*h/rect.height,r:a.width*.5*w/rect.width};
 }
 function nativeBattle(g,f,a,b,clock){
-  const {cue,frame,dx,dy,dash,fall,flash,ex,ey}=action(f,a,b);
+  const {cue,frame,dx,dy,dash,fall,vanished,flash,ex,ey,enemyFrame,air,brace,reflected}=action(f,a,b);
   const t=f.reduced||f.settings.eco?0:clock;
   const {arena,mob,female}=f;
-  const r=a.r,boss=arena.classList.contains('boss')||arena.classList.contains('previewArena');
+  const r=a.r,boss=arena.classList.contains('boss');
   const size=r*2.64,h=b.r*(boss?2.32:2.04);
   const right=ey+b.r*1.1-.48*h;
   const charge=arena.classList.contains('danger');
@@ -207,26 +192,94 @@ function nativeBattle(g,f,a,b,clock){
     g.fillStyle=grad;g.fillRect(-s,-s,2*s,2*s);g.restore();
   };
   const x=a.x+dx,y=a.y+dy;
-  shadow(x,a.y+r*1.12,r*1.24);shadow(ex,b.y+b.r*1.1,b.r*1.19);
+  shadow(x,a.y+r*1.12,r*1.24);g.globalAlpha=1-vanished;shadow(ex,b.y+b.r*1.1,b.r*(1.19-.35*air));g.globalAlpha=1;
   seal(g,x,a.y+r*1.08,r*(.98+.035*sin(t*2)),t,female?'#ffcdde':'#a8ffdf',.155);
-  if(charge)seal(g,ex,b.y+b.r*1.04,b.r,t,'#ff8258',.22);
+  if(charge||brace>.1)seal(g,ex,b.y+b.r*1.04,b.r*(.76+.24*brace),t,'#ff8258',.19);
+  if(brace>0&&!f.settings.eco)halo(g,ex,right,h*.76,'#ffb05b',brace*.39);
   if(cue&&dash&&f.settings.quality&&!f.settings.eco){
     g.save();g.globalAlpha=.25*dash;g.translate(a.x+dx*.41-size*.5,y-size*.5);
-    paintHero(g,size,female,2);g.restore();
+    paintHero(g,size,female,frame<8?Math.max(4,frame-1):7);g.restore();
   }
-  g.save();g.translate(ex-h*.5,right-h*.5-(cue?.defeated?fall*b.r*.52:0));
-  g.globalAlpha=cue?.defeated?1-fall:1;
-  const painted=paintMonster(g,h,mob);
+  g.save();g.translate(ex-h*.5,right-h*.5-vanished*b.r*.52);
+  g.globalAlpha=1-vanished;
+  const painted=paintMonster(g,h,mob,enemyFrame);
   if(painted!==arena.hasAttribute('data-portrait'))arena.toggleAttribute('data-portrait',painted);
   g.restore();
   g.save();g.translate(x-size*.5,y-size*.5);
   if(cue?.loss)g.globalAlpha=1-fall*.8;
   paintHero(g,size,female,frame);g.restore();
   if(flash)halo(g,ex,right,b.r*1.4,cue?.critical?'#ffcc64':'#a9eeff',flash*.73);
-  if(!cue&&t)halo(g,x+r*.986,y-r*.53,r*(.115+.065*sin(t*4)),'#ffe685',.92);
+  if(reflected)halo(g,ex,right,b.r,'#74daff',.36*(1-fall));
+  if(!cue&&t)halo(g,x+r*.998,y-r*.45,r*(.115+.065*sin(t*4)),'#ffe685',.92);
   g.restore();
 }
 
+// Two additional drawings per creature, ordered attack then hurt.
+const duelCells=[
+  // 0–15
+  [7,10,253,206],[276,31,179,191],[466,45,208,179],[688,46,181,175],
+  [883,18,247,206],[1128,30,208,193],[1334,18,225,194],[1558,54,202,154],
+  [9,236,245,192],[269,246,170,177],[438,246,250,185],[699,246,181,184],
+  [881,231,240,198],[1122,253,191,176],[1306,244,253,186],[1567,246,203,182],
+  [3,445,257,204],[260,451,187,202],[442,451,239,193],[691,462,192,186],
+  [875,451,263,188],[1137,450,187,198],[1331,447,235,196],[1575,448,192,195],
+  [4,670,259,204],[266,679,182,191],[447,661,244,211],[699,665,179,205],
+  [887,661,238,216],[1134,673,188,199],[1329,661,243,212],[1569,668,198,205],
+  // 16–31
+  [9,33,217,165],[241,33,180,175],[446,30,222,173],[687,28,195,171],
+  [893,11,214,189],[1133,12,188,197],[1330,22,219,186],[1573,12,192,196],
+  [5,232,209,181],[238,244,185,162],[445,235,224,182],[676,245,200,168],
+  [889,236,218,194],[1123,232,199,194],[1334,236,217,180],[1567,235,198,188],
+  [9,450,220,200],[239,461,196,182],[444,457,238,189],[696,454,189,188],
+  [887,453,229,191],[1120,451,202,196],[1328,451,219,193],[1559,452,207,197],
+  [5,684,216,185],[248,687,190,182],[442,672,235,196],[688,682,195,183],
+  [887,682,223,187],[1119,685,201,184],[1327,676,223,194],[1564,677,200,192],
+  // 32–47
+  [4,22,243,184],[263,12,174,201],[439,17,250,192],[692,17,182,197],
+  [872,26,252,188],[1128,21,198,195],[1333,17,252,197],[1589,17,185,199],
+  [3,243,243,184],[255,240,179,185],[441,234,239,193],[683,239,198,182],
+  [891,241,252,176],[1136,255,193,176],[1335,239,246,196],[1588,250,181,186],
+  [3,450,254,185],[256,455,181,187],[432,444,241,205],[682,439,181,209],
+  [865,453,257,189],[1129,450,197,191],[1321,447,248,178],[1573,456,199,192],
+  [6,664,248,206],[255,676,189,200],[436,687,238,182],[681,685,202,184],
+  [882,666,238,203],[1121,680,209,202],[1325,673,249,208],[1573,672,200,209],
+  // 48–63
+  [9,9,238,203],[259,23,183,187],[451,41,224,168],[692,22,191,195],
+  [884,49,229,154],[1123,22,184,190],[1326,29,229,178],[1567,23,200,189],
+  [6,227,237,197],[256,236,189,197],[455,234,223,201],[695,232,185,202],
+  [880,244,248,186],[1129,238,187,199],[1316,237,248,195],[1569,239,198,194],
+  [14,456,236,185],[259,457,171,185],[446,453,233,189],[689,461,190,189],
+  [886,458,240,182],[1129,452,193,189],[1324,445,240,196],[1566,457,204,193],
+  [5,668,245,192],[257,671,184,191],[450,659,235,213],[689,669,194,203],
+  [882,672,255,182],[1143,664,179,206],[1335,664,223,205],[1560,671,209,197],
+  // 64–79
+  [4,28,245,180],[266,42,186,164],[456,21,213,188],[688,21,200,197],
+  [878,22,244,190],[1135,21,193,192],[1333,33,215,178],[1568,29,198,184],
+  [4,237,252,191],[266,241,181,186],[446,240,234,189],[693,245,187,185],
+  [883,245,240,178],[1136,240,190,189],[1332,239,229,189],[1569,243,198,188],
+  [3,451,257,192],[264,457,190,189],[451,476,229,169],[688,479,182,150],
+  [876,444,242,199],[1128,457,196,182],[1328,450,237,194],[1562,450,204,196],
+  [2,681,254,186],[269,678,172,185],[439,678,243,180],[681,677,207,183],
+  [878,682,248,174],[1128,681,196,175],[1330,669,245,192],[1560,682,211,179],
+  // 80–95
+  [15,11,222,201],[248,33,188,177],[450,16,214,193],[692,19,181,191],
+  [901,13,209,194],[1140,16,178,187],[1334,35,223,177],[1574,28,190,185],
+  [15,234,211,202],[247,248,191,183],[445,237,230,192],[705,238,165,192],
+  [890,228,226,202],[1129,228,187,206],[1329,234,226,198],[1576,231,179,182],
+  [3,457,230,181],[261,451,173,192],[447,449,242,196],[688,460,181,184],
+  [891,450,223,175],[1132,455,186,187],[1329,445,228,199],[1563,461,205,184],
+  [5,672,233,200],[247,674,188,195],[445,663,229,211],[691,677,189,199],
+  [884,679,232,184],[1126,690,192,177],[1334,679,228,175],[1570,678,194,174],
+  // 96–111
+  [10,18,228,198],[255,22,173,194],[443,33,219,184],[678,26,189,185],
+  [878,11,230,203],[1135,11,195,205],[1337,19,222,194],[1557,10,211,202],
+  [1,238,233,193],[246,235,191,196],[440,237,220,197],[681,233,194,196],
+  [861,234,256,190],[1126,240,196,184],[1321,236,235,198],[1563,231,208,198],
+  [7,449,221,197],[240,459,195,193],[439,463,208,180],[673,466,198,177],
+  [871,450,238,206],[1127,451,186,199],[1321,443,241,207],[1580,453,186,198],
+  [7,673,217,186],[241,670,192,195],[446,701,224,166],[681,695,178,174],
+  [879,670,239,197],[1137,672,177,196],[1312,671,245,197],[1563,672,207,197]
+];
 const monsterCells=[
   [23,23,284,277],[348,45,250,250],[634,13,299,288],[946,33,300,229],
   [9,334,293,274],[317,343,303,260],[634,332,300,278],[945,329,304,274],
@@ -496,7 +549,7 @@ function start(read,sample=()=>{}){
         sky:stage,arena:stage.parentElement,w,h,now,time:clock,settings:o,reduced,
         female:s.sex==='female',zone:Number(stage.dataset.zone),mob:Number(stage.parentElement.dataset.mob)
       };
-      if(frame){lastVisit=now;prepare(frame.mob)}
+      if(frame){lastVisit=now;prepare(frame.mob,frame.female)}
       if(frame&&root.YunBattle?.frame(frame,s.speed,!!modal)){
         if(reduced||o.eco)setTimeout(()=>requestAnimationFrame(loop),o.eco?46:300);
         else requestAnimationFrame(loop);
@@ -524,5 +577,5 @@ function start(read,sample=()=>{}){
   requestAnimationFrame(loop);
   return {inhale(){data.tap=performance.now()}};
 }
-root.YunScenery={start,revision,install,paintHero,paintMonster,beat,strike,action,anchor,landscape,weatherAt,seal,halo,bolt,adept,circle,line,leaf,temple};
+root.YunScenery={start,revision,install,ready,heroSheet,paintHero,paintMonster,beat,strike,action,anchor,landscape,weatherAt,seal,halo,bolt,adept,circle,line,leaf,temple};
 })(typeof window==='undefined'?module.exports:window);

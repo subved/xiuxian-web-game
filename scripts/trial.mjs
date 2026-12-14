@@ -6,12 +6,12 @@ import {target} from './bundles.mjs';
 export async function trialPage(page){
   const bar=await readFile('src/pixi/bar.html','utf8');
   const html=page.replace('<html lang="zh-CN"', '<html lang="zh-CN" data-edition="pixi"')
-    .replace(/<title>.*?<\/title>/,'<title>云岫问仙 · PixiJS 试玩版 V14.0</title>\n<meta name="robots" content="noindex">')
+    .replace(/<title>.*?<\/title>/,'<title>云岫问仙 · PixiJS 试玩版 V14.1</title>\n<meta name="robots" content="noindex">')
     .replace(/(<(?:script|link) [^>]*?(?:src|href)=")([^"#]+)/g,'$1../$2')
-    .replaceAll('?v=v14.0','?v=p14.0')
+    .replaceAll('?v=v14.1','?v=p14.1')
     .replace('<script defer src="../game.js',
-      '<link rel="stylesheet" href="trial.css?v=p14.0">\n'+
-      '<script defer src="engine.js?v=p14.0"></script>\n'+
+      '<link rel="stylesheet" href="trial.css?v=p14.1">\n'+
+      '<script defer src="engine.js?v=p14.1"></script>\n'+
       '<script defer src="../game.js')
     .replace('<main id="app">',bar+'<main id="app">');
   if(!html.includes('data-edition="pixi"')||!html.includes('engine.js?')||!html.includes('id="trialBar"'))

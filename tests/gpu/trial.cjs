@@ -16,7 +16,7 @@ function digest(){
 }
 async function main(){
   global.devicePixelRatio=2;
-  for(const name of ['immortals','realmscapes',...Array.from({length:7},(_,i)=>'legends'+i)]){
+  for(const name of ['sword-jade','sword-peach','realmscapes',...Array.from({length:7},(_,i)=>['legends'+i,'duel'+i]).flat()]){
     const image=await loadImage(path.join(__dirname,'../../dist/art/'+name+'.webp'));
     art.install(name,image);
   }
@@ -40,22 +40,40 @@ async function main(){
   // transparent sprite. Validate the entire atlas, including rare encounters.
   const f={arena,zone:0,mob:0,w:W/2,h:H/2,now:2000,time:1,
     settings:{fps:60,particles:1,eco:false,dpr:2,quality:2,name:'极致'},reduced:false,female:true};
-  const enemies=new Set(),actions=new Set();
+  const {createCanvas}=require('@napi-rs/canvas');
+  const enemies=new Set(),actions=new Set(),cells=new Set();
+  function verifyCel(paint){
+    const ctx=createCanvas(180,180).getContext('2d');paint(ctx);
+    const pixels=ctx.getImageData(0,0,180,180).data;
+    const mass=pixels.reduce((n,ch,i)=>n+Number(i%4===3&&ch>80),0);
+    assert.ok(mass>4800&&mass<30400,'empty or opaque sprite');
+    const key=createHash('sha256').update(pixels).digest('hex');
+    assert.ok(!cells.has(key),'duplicate cel');cells.add(key);
+  }
   for(let i=0;i<G.beasts.length;i++){
     engine.draw({...f,mob:i});
     assert.ok(arena.hasAttribute('data-portrait'),'missing beast '+i);
     enemies.add(digest());
+    for(const pose of [0,1,2])verifyCel(ctx=>assert.ok(art.paintMonster(ctx,180,i,pose)));
+    // Keep one loaded opponent across repeated attacks, then switch opponents.
+    const cue={at:2000,duration:867,school:0,fast:false,incoming:true,mob:i};
+    engine.cast(cue);
+    for(const dt of [283,552]){
+      engine.draw({...f,mob:i,now:2000+dt});enemies.add(digest());
+    }
+    engine.draw({...f,mob:i,now:3000});
   }
-  assert.equal(enemies.size,112);
+  assert.equal(enemies.size,112*3);
   for(const female of [false,true]){
     engine.cast({at:2000,duration:867,school:0,fast:false,critical:true,skill:true,incoming:true});
-    for(const time of [70,261,585,870]){
+    for(let i=0;i<16;i++)verifyCel(ctx=>art.paintHero(ctx,180,female,i));
+    for(const time of [2,24,60,95,128,162,199,246,350,404,466,495,530,582,638,725]){
       engine.draw({...f,now:2000+time,female});
       actions.add(digest());
     }
   }
-  assert.equal(actions.size,8);
-  console.log(enemies.size,'enemy sprites,',actions.size,'character frames');
+  assert.equal(actions.size,32);assert.equal(cells.size,368);
+  console.log(enemies.size,'enemy states,',actions.size,'character frames,',cells.size,'unique cels');
   console.log(engine.version,gl.getParameter(gl.RENDERER),frames.size,'distinct frames');
   engine.destroy();
 }

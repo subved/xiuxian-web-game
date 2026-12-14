@@ -8,6 +8,7 @@ export interface Frame {
 }
 export interface Cast {
   at:number; duration:number; school:number; critical:boolean; incoming:boolean;
+  mob?:number; stun:boolean; reflected:boolean; absorbed:boolean; charged:boolean;
   defeated:boolean; loss:boolean; fast:boolean; skill:boolean; drop:boolean; guard:boolean
 }
 export interface GPU {
@@ -20,12 +21,14 @@ export interface GPU {
 export interface Point {x:number;y:number;r:number}
 export interface Graphics {
   revision:(name:string)=>number;
+  heroSheet:(female:boolean)=>string;
   anchor:(host:HTMLElement,selector:string,w:number,h:number,side:number)=>Point;
   paintHero:(g:CanvasRenderingContext2D,size:number,female:boolean,index:number)=>void;
-  paintMonster:(g:CanvasRenderingContext2D,size:number,mob:number)=>boolean;
+  paintMonster:(g:CanvasRenderingContext2D,size:number,mob:number,pose:number)=>boolean;
   action:(f:Frame,a:Point,b:Point,cue?:Cast)=>{
     cue?:Cast;p:number;frame:number;dx:number;dy:number;dash:number;gather:number;
-    fall:number;block:number;knock:number;flash:number;ex:number;ey:number
+    enemyFrame:number;move:string;air:number;brace:number;drive:number;reflected:boolean;
+    fall:number;vanished:number;block:number;knock:number;flash:number;ex:number;ey:number
   };
   landscape:(c:CanvasRenderingContext2D,w:number,h:number,z:number)=>void;
   adept:(c:CanvasRenderingContext2D,x:number,y:number,size:number,t:number,female:boolean,glow:boolean,pose:number)=>void;

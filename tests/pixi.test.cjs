@@ -141,15 +141,72 @@ test('两种渲染器共用蓄势、突刺、暴击停顿、格挡与受击时�
     const cue=Object.freeze({at:0,duration,fast,critical:true,incoming:true});
     strike(f.arena,cue);
     const read=p=>action({...f,now:duration*p},a,b);
-    assert.equal(read(.09).frame,1);
-    assert.equal(read(.28).frame,2);
+    assert.equal(read(.09).frame,2);
+    assert.equal(read(.28).frame,7);
     assert.ok(read(.28).dx>40&&read(.28).flash>.75);
     assert.equal(beat(.31,true,fast),fast ? .31 : .28);
-    assert.equal(read(.68).frame,3);
+    assert.equal(read(.68).frame,fast?14:13);
     assert.equal(read(1).frame,0);
     strike(f.arena,{...cue,guard:true});
-    assert.equal(read(.68).frame,0);
+    assert.equal(read(.68).frame,12);
     const still=action({...f,now:duration*.31,reduced:true},a,b);
     assert.equal(still.frame,0);assert.equal(still.dx,0);assert.equal(still.flash,0);
+  }
+});
+test('完整回合在 30 帧下涵盖 16 个动作，3 倍速仍保留刺出、击退与反扑',()=>{
+  const {action}=require('../motion.js').YunMotion;
+  const a={x:83,y:77,r:51},b={x:247,y:77,r:51};
+  for(const [duration,fps] of [[867,30],[867,60],[303,30],[303,60],[1734,30]]){
+    const seen=new Set(),foe=new Set(),fast=duration===303;
+    const turn={duration,fast,incoming:true,at:0};
+    for(let t=0;t<duration;t+=1000/fps){
+      const f=action({time:t/1000,now:t,w:330,mob:35,settings:{fps}},a,b,turn);
+      seen.add(f.frame);foe.add(f.enemyFrame);
+      assert.ok(Number.isFinite(f.ex+f.ey+f.dx+f.dy));
+    }
+    if(!fast)assert.equal(seen.size,16);
+    else assert.ok(seen.size>=8&&seen.has(7));
+    assert.deepEqual([...foe],[0,2,1]);
+  }
+});
+test('所有妖兽有攻击和受击动作，定身、破盾、反震及换怪分开处理',()=>{
+  const {family,action}=require('../motion.js').YunMotion;
+  const a={x:94,y:87,r:55},b={x:281,y:87,r:55};
+  const groups=new Set();
+  for(let mob=0;mob<G.beasts.length;mob++){
+    const turn={mob,duration:1000,at:0,incoming:true};
+    const read=(now,extra={})=>action({time:1,now,w:375,mob,settings:{}},a,b,{...turn,...extra});
+    groups.add(family(mob));
+    assert.equal(read(355).enemyFrame,2);assert.equal(read(635).enemyFrame,1);
+    assert.ok(read(355).ex>b.x);assert.ok(read(635).ex<b.x);
+    assert.equal(read(355,{absorbed:true}).enemyFrame,0);
+    assert.equal(read(635,{stun:true}).drive,0);
+    assert.equal(read(635,{incoming:false}).enemyFrame,0);
+    assert.equal(read(635,{defeated:true}).enemyFrame,2);
+    assert.equal(read(635,{defeated:true,reflected:true}).enemyFrame,1);
+    assert.equal(read(755,{defeated:true,reflected:true}).enemyFrame,2);
+    assert.equal(read(635,{mob:(mob+1)%112}).enemyFrame,0);
+    assert.equal(read(990).enemyFrame,0);
+    assert.equal(read(1030,{defeated:true}).vanished,1);
+    assert.equal(read(1030,{mob:mob+1,defeated:true}).vanished,0);
+    assert.equal(read(671,{defeated:true,reflected:true}).vanished,0);
+  }
+  assert.equal(groups.size,8);
+});
+test('三倍速下改变首帧相位，省电和流畅两档都能看到命中与反扑',()=>{
+  const {action}=require('../motion.js').YunMotion;
+  const a={x:82,y:74,r:46},b={x:248,y:74,r:46};
+  for(const fps of [15,30]){
+    const tick=1000/fps;
+    for(let delay=0;delay<tick;delay+=1){
+      const poses=new Set(),enemy=new Set();
+      const cue={duration:303,at:0,fast:true,incoming:true};
+      for(let t=delay;t<cue.duration;t+=tick){
+        const m=action({now:t,time:1,w:330,mob:35,settings:{fps,eco:fps===15}},a,b,cue);
+        poses.add(m.frame);enemy.add(m.enemyFrame);
+      }
+      assert.ok(poses.has(7)&&poses.has(14));
+      assert.ok(enemy.has(2)&&enemy.has(1));
+    }
   }
 });

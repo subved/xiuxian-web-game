@@ -108,10 +108,15 @@ export const createBattle:Factory=async (art,onLoss)=>{
   const sparks=Array.from({length:32},()=>add(sliver));
   const light=add(orb),spell=add(orb),trail=add(sliver),recoil=add(orb),glint=add(star);
   for(const o of [halo,edge,light,spell,trail,recoil,glint,...sparks])o.blendMode='add';
-  let room='',portrait=-1,poseKey='',portraitReady=0;
+  let room='',portrait=-1,poseKey='',portraitReady=-1;
   let lastHost:HTMLElement|undefined,actor:Point,foe:Point;
   let cast:Cast|undefined;
-  const poses=new Map<number,Texture>();
+  const poses=new Map<number,Texture>(),monsterPoses=new Map<number,Texture>();
+  function clearMonster(){
+    enemy.texture=Texture.EMPTY;
+    for(const tex of monsterPoses.values())if(tex!==Texture.EMPTY)tex.destroy(true);
+    monsterPoses.clear();portrait=-1;portraitReady=-1;
+  }
   function free(o:Sprite){
     const t=o.texture;o.texture=Texture.EMPTY;
     if(t!==Texture.EMPTY)t.destroy(true);
@@ -122,21 +127,28 @@ export const createBattle:Factory=async (art,onLoss)=>{
     poses.clear();poseKey='';
   }
   function release(){
-    clearPoses();free(scene);free(enemy);room='';portrait=-1;
+    clearPoses();free(scene);clearMonster();room='';
     cast=lastHost=undefined;
   }
-  function drawEnemy(f:Frame){
+  function drawEnemy(f:Frame,index:number,dpr:number){
     const {mob,arena}=f;
-    const loaded=art.revision('legends'+(mob>>4));
+    const deck=mob>>4;
+    const loaded=art.revision('legends'+deck)+2*art.revision('duel'+deck);
     if(mob!==portrait||portraitReady!==loaded){
-      portraitReady=loaded;
-      const side=Math.min(328,Math.max(100,Math.ceil(foe.r*4.5)));
-      let ready=false;
-      const next=bitmap(side,side,g=>{ready=art.paintMonster(g,side,mob)});
-      free(enemy);portrait=mob;
-      if(ready)enemy.texture=next;else next.destroy(true);
+      clearMonster();portrait=mob;portraitReady=loaded;
     }
-    enemy.visible=enemy.texture!==Texture.EMPTY;
+    // Keep at most three enemy textures, including multiple counters in one fight.
+    let next=monsterPoses.get(index);
+    if(!next){
+      const side=Math.min(304,Math.max(108,Math.ceil(foe.r*2.34*dpr)));
+      let ready=false;
+      const drawn=bitmap(side,side,g=>{ready=art.paintMonster(g,side,mob,index)});
+      if(!ready)drawn.destroy(true);
+      next=ready?drawn:Texture.EMPTY;
+      monsterPoses.set(index,next);
+    }
+    if(next!==enemy.texture)enemy.texture=next;
+    enemy.visible=next!==Texture.EMPTY;
     if(enemy.visible!==arena.hasAttribute('data-portrait')){
       if(enemy.visible)arena.setAttribute('data-portrait','');
       else arena.removeAttribute('data-portrait');
@@ -173,10 +185,10 @@ export const createBattle:Factory=async (art,onLoss)=>{
         .44+.25*sin(t+i),leaves?t+i:streak?(z===9?1.9:1.28):0);
     }
     const a=actor,b=foe,r=a.r;
-    const {cue,p,frame,dx,dy,dash,gather,fall,block,knock,flash,ex,ey}=art.action(f,a,b,cast);
+    const {cue,p,frame,dx,dy,dash,gather,fall,vanished,block,knock,flash,ex,ey,enemyFrame,brace,air:elevation,reflected}=art.action(f,a,b,cast);
     const u=a.x+dx,v=a.y+dy;
-    const side=Math.min(400,Math.max(158,Math.round(r*2.64*dpr)));
-    const identity=[female,side,art.revision('immortals')].join('/');
+    const side=Math.min(324,Math.max(132,Math.round(r*2.64*dpr)));
+    const identity=[female,side,art.revision(art.heroSheet(female))].join('/');
     if(identity!==poseKey){clearPoses();poseKey=identity}
     function cel(index:number){
       let value=poses.get(index);
@@ -189,17 +201,17 @@ export const createBattle:Factory=async (art,onLoss)=>{
     const school=Math.min(4,Math.max(0,cue?.school??0));
     const color=cue?.critical?0xffcc65:ink[school]||0x93eeff;
     const charge=arena.classList.contains('danger');
-    const boss=arena.classList.contains('boss')||arena.classList.contains('previewArena');
+    const boss=arena.classList.contains('boss');
     const size=b.r*(boss?2.32:2.04);
-    const center=ey+b.r*1.1-size*.48-(cue?.defeated?fall*b.r*.52:0);
+    const center=ey+b.r*1.1-size*.48-vanished*b.r*.52;
     position(ground,u,a.y+r*1.12,r*2.48,1,0,.17);
-    position(base,ex,b.y+b.r*1.10,b.r*2.42,1,0,.17);
+    position(base,ex,b.y+b.r*1.10,b.r*(2.42-elevation*.55),(1-elevation*.69)*(1-vanished),0,.17);
     ring.tint=female?0xffd2e6:0xb8fff2;
     position(ring,u,a.y+r*1.08,r*(2.3+.08*sin(t*2)),.86,0,.4);
-    warning.visible=charge;
-    if(charge){
+    warning.visible=charge||(!still&&brace>.03);
+    if(warning.visible){
       warning.tint=0xff8056;
-      position(warning,ex,b.y+b.r*1.04,b.r*(2.45+.24*sin(t*7)),.93,0,.52);
+      position(warning,ex,b.y+b.r*1.04,b.r*(2.24+.19*sin(t*7)+brace*.25),charge ? .93 : brace*.77,0,.48);
     }
     halo.tint=color;
     position(halo,u,v,r*3.25,.1+.22*gather);
@@ -207,18 +219,19 @@ export const createBattle:Factory=async (art,onLoss)=>{
       const ghost=echoes[i]!;
       ghost.visible=!still&&o.quality>0&&dash>.05&&(!i||(!cue?.fast&&o.quality===2));
       if(!ghost.visible)continue;
-      ghost.texture=cel(2);ghost.tint=color;
+      const previous=frame<8?Math.max(3,frame-1-i):7-i;
+      ghost.texture=cel(previous);ghost.tint=color;
       position(ghost,a.x+dx*(.51-.34*i),v+2*i,r*2.64,(.3-.16*i)*dash);
     }
     hero.texture=cel(frame);hero.tint=block>.63&&!cue?.guard?0xffc4ad:0xffffff;
     position(hero,u,v,r*2.64,cue?.loss?1-.8*fall:1);
-    drawEnemy(f);
+    drawEnemy(f,enemyFrame,dpr);
     if(enemy.visible){
-      position(enemy,ex,center,size,cue?.defeated?1-fall:1);
-      enemy.tint=knock>.52?0xffddbc:charge?0xffd2ae:0xffffff;
+      position(enemy,ex,center,size,1-vanished);
+      enemy.tint=reflected?0xbaffff:knock>.52?0xffddbc:charge||brace>.6?0xffd2ae:0xffffff;
     }
     edge.visible=!cue&&!still;
-    if(edge.visible)position(edge,u+r*.99,v-r*.53,r*(.22+.12*sin(t*4)),.76,t*.68);
+    if(edge.visible)position(edge,u+r*.998,v-r*.45,r*(.22+.12*sin(t*4)),.76,t*.68);
     const flight=clamp((p-.12)/.15),travel=sin(flight*PI);
     spell.visible=trail.visible=!!cue&&p>.12&&p<.29;
     if(trail.visible){
@@ -229,7 +242,8 @@ export const createBattle:Factory=async (art,onLoss)=>{
       position(trail,x-r*.68,y,r*1.9,travel,-.21*cos(flight*PI));
       position(spell,x,y,r*(cue?.skill?1.38:.82),.97*travel,school===0?-.34:flight*1.5);
     }
-    light.tint=color;position(light,ex,center,b.r*2.96,flash*(cue?.critical ? .79 : .5));
+    light.tint=reflected?0x86eaff:brace>0?0xffbb58:color;
+    position(light,ex,center,b.r*2.8,flash*(cue?.critical ? .72 : .45)+brace*.24+(reflected ? .43*knock : 0));
     glint.tint=color;position(glint,ex,center,b.r*(cue?.critical?2.9:1.9),flash,-.55,.48);
     recoil.tint=cue?.guard?0x8df3ff:0xff9f77;
     position(recoil,u,v,r*2.4,.36*block);

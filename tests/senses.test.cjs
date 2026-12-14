@@ -26,7 +26,7 @@ const studio=()=>{
   const scope=vm.createContext({window,document,Path2D:class {constructor(d){assert.ok(!/NaN|undefined|Infinity/.test(d))}},matchMedia:()=>({matches:false}),
     performance:{now:()=>now},requestAnimationFrame:cb=>frame=cb,devicePixelRatio:2});
   vm.runInContext('Math.random=()=>{throw Error("特效消耗了游戏随机数")}',scope);
-  for(const f of ['landscape','combat-fx','rites','presentation'])vm.runInContext(source(f),scope);
+  for(const f of ['motion','landscape','combat-fx','rites','presentation'])vm.runInContext(source(f),scope);
   return {window,ctx,host,get drawn(){return commands.length},clear(){commands=[]},hide(){hidden=true},get connected(){return canvas.isConnected},
     advance(t){now=t;if(frame){const call=frame;frame=null;call(now)}},
     reset(){now=0;commands=[];frame=null}};

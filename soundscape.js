@@ -248,16 +248,19 @@ function create(){
     }
   }
   function combat(ev,speed,{defeated,loss,gear,guard,stun,reflected,charge}){
-    const fast=speed===3,gap=fast?.71:.12,impact=fast ? .079 : defeated&&ev.boss ? .26 : .225;
+    const fast=speed===3,gap=fast?.71:.12;
+    const duration=speed===.5?1.734:fast?.303:defeated&&ev.boss?1:.867;
+    const impact=duration*.26,answer=duration*(ev.critical&&!fast?.657:.62);
     if(ev.skill!=='普攻')hit(['blade','leaf','bolt','ice','fire'][ev.school]||'blade','battle',.53,0,gap);
     else hit('strike','battle',.46,0,gap);
     if(ev.critical)hit('heavy','battle',.82,impact,fast?1:.2);
-    else if(ev.blocked||guard)hit('ward','battle',.48,impact,gap);
+    else if(ev.blocked)hit('ward','battle',.48,impact,gap);
+    if(guard)hit('ward','battle',.48,answer,gap);
     if(stun)hit('ice','battle',.42,impact,gap);
-    if(reflected)hit('ward','battle',.46,impact,gap);
+    if(reflected)hit('ward','battle',.46,answer+duration*.063,gap);
     if(ev.heal>1)hit('recover','battle',.29,impact,fast?1.5:.5);
-    if(ev.counter)hit(/火|灼|炎/.test(ev.counter)?'fire':/雷|电/.test(ev.counter)?'bolt':'roar','battle',.39,impact,gap);
-    else if(ev.incoming&&!fast)hit('hurt','battle',.38,.36);
+    if(ev.counter&&!ev.stun)hit(/火|灼|炎/.test(ev.counter)?'fire':/雷|电/.test(ev.counter)?'bolt':'roar','battle',.39,answer,gap);
+    else if(ev.incoming&&!guard&&!fast)hit('hurt','battle',.38,answer);
     if(charge)hit('charge','battle',.4,impact,.9);
     if(loss)hit('loss','battle',.64,impact,gap);
     else if(gear>=4)hit('gem','ding',.72,impact,.45);

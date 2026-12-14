@@ -44,6 +44,8 @@ function create({get,btn,icon,beast,pet,popup,notify,toggle,close,G}){
   const rites=root.YunRites.create({read,sound:audio,icon,pet});
   let scene,preview='',selectedSkill=1,selectedZone=0,lastBoss=null,lastPet='',lastArt='',lastMix='',timer,first=0;
   const speedOptions=()=>device.current(o);
+  const playback=[.5,1,3];
+  let previewMob=G.zones[0].boss,pace=1;
   const panel=(title,content,id)=>popup(title,content,id);
   const face='<canvas class="adept" aria-hidden="true"></canvas>';
   function mix(){
@@ -117,6 +119,11 @@ function create({get,btn,icon,beast,pet,popup,notify,toggle,close,G}){
     };
     document.addEventListener('pointerdown',activate,{passive:true});
     document.addEventListener('keydown',activate);
+    document.addEventListener('change',e=>{
+      if(e.target.id!=='sparringPartner'||get().modal!=='showcase')return;
+      const mob=Number(e.target.value);
+      if(G.zones[selectedZone].mobs.includes(mob)){previewMob=mob;showcase()}
+    });
     document.addEventListener('input',e=>{
       const k=e.target.dataset.volume;
       if(!['music','ui','ambient','battle','ding'].includes(k))return;
@@ -180,24 +187,38 @@ function create({get,btn,icon,beast,pet,popup,notify,toggle,close,G}){
     const choices=(items,k,j)=>items.map(x=>btn('fx-'+k,x.name,x.id===j?'selected':'',x.id)).join('');
     const map=G.zones.map((z,i)=>({id:i,name:z.name}));
     const groups=G.schools.map((v,i)=>({id:i,name:v.name}));
-    panel('演武观景',`<div class="arena previewArena" data-mob="${z.boss}" style="--color:${z.color}">${arena(z.i)}
+    const opponents=[...new Set(z.mobs)].map(m=>`<option value="${m}"${m===previewMob?' selected':''}>${G.beasts[m]}${m===z.boss?' · 首领':''}</option>`).join('');
+    panel('演武观景',`<div class="arena previewArena${previewMob===z.boss?' boss':''}" data-mob="${previewMob}" style="--color:${z.color}">${arena(z.i)}
       <div class="unit"><div class="rim">${face}</div><strong>${sp.name}</strong></div>
-      <div class="unit enemy"><div class="rim">${beast(z.boss)}</div><strong>${G.beasts[z.boss]}</strong></div></div>
+      <div class="unit enemy"><div class="rim">${beast(previewMob)}</div><strong>${G.beasts[previewMob]}</strong></div></div>
       <div class="avLabel"><strong>${G.schools[sp.school].name} · ${sp.name}</strong>${btn('fx-replay','再演一次','btn primary smallbtn')}</div>
+      <div class="sparControls">
+        <select aria-label="演武对手" id="sparringPartner">${opponents}</select>
+        <div class="avSelect paceSelect" role="group" aria-label="演武速度">${playback.map((n,i)=>`<button data-a="fx-pace" data-id="${i}" class="${pace===i?'selected':''}" aria-pressed="${pace===i}">${n} 倍</button>`).join('')}</div>
+      </div>
       <div class="avSelect schoolPick">${choices(groups,'school',sp.school)}</div>
       <div class="spellPick">${choices(G.schoolArts[sp.school],'spell',sp.id)}</div>
       <div class="avLabel"><strong>十大秘境</strong><small>${z.name}</small></div>
       <div class="avMaps">${choices(map,'zone',selectedZone)}</div>
-      <p class="jNote">${read().reduced?'动态效果已关闭。':'演武为 1 倍速预览。'}不会参与真实战斗或产生收益。</p>
+      <p class="jNote">${read().reduced?'动态效果已关闭。':sp.stun?'本招定身，对手无法反击。':'选择对手和速度可重播对练。'}不会参与真实战斗或产生收益。</p>
       <div class="actions">${btn('fx-gallery','九境观想')}${btn('close','完成','btn primary')}</div>`,'showcase');
-    clearTimeout(timer);timer=setTimeout(playSkill,190);
+    clearTimeout(timer);
+    const deadline=performance.now()+2400;
+    // Give the selected opponent time to decode before showing a one-off preview.
+    const startWhenReady=()=>{
+      if(get().modal!=='showcase')return;
+      if(root.YunScenery.ready(previewMob,get().state.sex==='female')||performance.now()>=deadline)playSkill();
+      else timer=setTimeout(startWhenReady,80);
+    };
+    timer=setTimeout(startWhenReady,160);
   }
   function playSkill(){
     const sp=G.spells[selectedSkill],host=document.querySelector('#popup .previewArena');
     if(get().modal!=='showcase'||!host)return;
-    const ev={skill:sp.name,school:sp.school,guard:sp.guard,stun:sp.stun,burning:sp.burn,reflected:sp.reflect,heal:sp.heal>0?20:0,damage:120,previewing:true};
-    if(!read().reduced)root.YunFX.play(host,{event:ev,...speedOptions()});
-    audio.combat(ev,1,{guard:sp.guard,stun:sp.stun});
+    const speed=playback[pace];
+    const ev={skill:sp.name,school:sp.school,incoming:sp.stun?0:25,guard:sp.guard,stun:sp.stun,burning:sp.burn,reflected:sp.reflect,heal:sp.heal>0?20:0,damage:120,previewing:true};
+    if(!read().reduced)root.YunFX.play(host,{event:ev,speed,...speedOptions()});
+    audio.combat(ev,speed,{guard:sp.guard,stun:sp.stun});
   }
   function action(k,id){
     const s=get().state;
@@ -226,10 +247,11 @@ function create({get,btn,icon,beast,pet,popup,notify,toggle,close,G}){
       if(k==='track'&&(s.quiet||!o.music)){preview='';return notify(s.quiet?'请先解除静音再试听':'请先调高背景音乐音量')}
       return soundPanel();
     }
+    if(k==='pace'&&playback[id]){pace=id;return showcase()}
     if(k==='replay'){clearTimeout(timer);return playSkill()}
     if(k==='spell'||k==='school'||k==='zone'||k==='show'){
       if(k==='spell')selectedSkill=id;
-      if(k==='zone')selectedZone=id;
+      if(k==='zone'){selectedZone=id;previewMob=G.zones[id].boss}
       if(k==='school')selectedSkill=G.schoolArts[id][0].id;
       return showcase();
     }

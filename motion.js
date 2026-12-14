@@ -1,0 +1,129 @@
+/* One timeline for native, WebGL and the skill viewer. The clock is measured
+ * from the resolved turn, so adding cels never changes the simulation rate. */
+(function(root){
+'use strict';
+const clamp=x=>Math.max(0,Math.min(1,x));
+const smooth=x=>x*x*(3-2*x);
+const arc=x=>4*x*(1-x);
+const attacks=new WeakMap();
+// Pose numbers match the two 4 by 4 character sheets. The forward foot stays
+// planted through frames 6–8. The last four poses are guard and flinch cels.
+const sword=[.012,.055,.093,.131,.172,.214,.255,.334,.386,.443,.501];
+// One fast turn has just over 9 refreshes at 30 Hz or 4 at 15 Hz.
+// Reserve a refresh for the strike and another for the response, regardless
+// of the offset between the combat timer and requestAnimationFrame.
+const quick=[1,4,7,8,10,12,14,15,11];
+const economical=[3,7,10,14];
+function heroFrame(p,hit,guard,loss,compact=false,low=false){
+  if(compact&&p<1){
+    const row=low?economical:quick;
+    const index=row[Math.min(row.length-1,Math.floor(p*row.length))];
+    if(index<12)return index;
+    if(!hit)return 11;
+    if(guard)return 12;
+    return loss&&index===15?14:index;
+  }
+  if(p>=1)return 0;
+  if(hit&&p>=.55){
+    if(p<.62)return 12;
+    if(guard)return p<.765?12:p<.9?11:0;
+    if(p<.669)return 13;
+    if(p<.754||loss)return 14;
+    if(p<.786)return 13;
+    if(p<.865)return 15;
+    if(p<.911)return 9;
+    return p<.956?10:0;
+  }
+  if(p>=.61)return 0;
+  for(let i=0;i<sword.length;i++)if(p<sword[i])return i;
+  return 11;
+}
+// Per-species movements. The entry order matches the immutable bestiary IDs.
+// [pullback, reach, launch height, hit recoil, hit lift, windup, return end]
+const styles={
+  pounce:[.105,1.66,.31,.25,.15,.491,.84],
+  rush:  [.145,1.91,.035,.13,.035,.487,.862],
+  wing:  [.045,1.76,.51,.18,.25,.444,.896],
+  coil:  [.13,1.43,.12,.235,.095,.492,.823],
+  claw:  [.065,1.37,.135,.215,.13,.48,.805],
+  crush: [.08,1.13,.25,.115,.055,.445,.894],
+  spell: [.045,.27,.1,.18,.135,.437,.87],
+  sting: [.072,.70,.07,.15,.095,.475,.822]
+};
+const families=[
+  'pounce coil spell wing sting pounce wing crush rush spell crush coil pounce rush wing coil',
+  'spell pounce rush crush pounce claw spell spell wing crush claw crush pounce wing pounce coil',
+  'pounce claw rush pounce sting sting pounce coil pounce sting crush claw spell sting claw spell',
+  'wing rush rush crush wing spell pounce pounce spell pounce coil wing crush rush rush wing',
+  'pounce wing pounce rush crush pounce wing rush wing claw pounce wing sting crush rush wing',
+  'wing spell spell rush wing crush rush spell crush wing pounce wing pounce wing pounce crush',
+  'wing coil crush wing claw sting pounce spell wing pounce spell wing spell spell claw crush'
+].flatMap(row=>row.split(' '));
+function family(mob){return families[mob]||'pounce'}
+function beat(t,critical,fast){
+  if(!critical||fast||t<=.28)return t;
+  return t<.35 ? .28:.28+(t-.35)*.72/.65;
+}
+function strike(host,cue){attacks.set(host,cue)}
+function canReturn(cue){
+  return !!(cue?.incoming&&!cue.stun&&(!cue.defeated||cue.reflected));
+}
+function action(f,a,b,cue){
+  cue=cue||attacks.get(f.arena);
+  if(f.reduced||(cue?.mob!=null&&cue.mob!==f.mob))cue=undefined;
+  const still=f.reduced||f.settings.eco,t=still?0:f.time;
+  let p=cue?clamp((f.now-cue.at)/cue.duration):1;
+  // A downed enemy stays out until the encounter changes, including the
+  // small delay between the end of a visual and the next simulation tick.
+  const down=p===1&&!!cue?.defeated&&cue.mob!=null;
+  if(p===1)cue=undefined;
+  else p=beat(p,cue.critical,cue.fast);
+  const phase=(start,duration)=>clamp((p-start)/duration);
+  const move=family(f.mob);
+  const [wind,reach,jump,weight,lift,prepare,land]=styles[move];
+  const response=canReturn(cue),hit=!!cue?.incoming;
+  const compact=!!cue?.fast&&f.settings.fps<=30;
+  const low=compact&&f.settings.fps<=15;
+  const frame=heroFrame(p,hit,cue?.guard,cue?.loss,compact,low);
+  const gather=arc(phase(0,.201));
+  const dash=smooth(phase(.139,.127))-smooth(phase(.335,.2));
+  const block=hit?arc(phase(.619,.239)):0;
+  const flash=p<.26?0:1-phase(.26,.155);
+  const r=a.r,run=Math.min(Math.max(0,b.x-a.x-b.r*.83-r*1.09),r*(cue?.skill?1.22:1.69));
+  const dx=still?0:run*dash-r*(.102*gather+(cue?.guard ? .075:.225)*block);
+  const dy=still?0:Math.sin(t*2.65)*1.4+r*(.046*gather-.105*arc(phase(.14,.223))-.074*block);
+  const stagger=cue?.reflected&&p>=.687;
+  const contact=stagger ? .687:.26;
+  const hurt=!!cue&&(!cue.absorbed||stagger);
+  const impact=phase(contact,move==='crush' ? .244:.208);
+  const knock=hurt?arc(impact):0;
+  const heavy=cue?.critical||cue?.charged;
+  const fallAt=cue?.reflected&&cue.defeated ? .76 : .58;
+  const fall=cue?.defeated||cue?.loss ? smooth(phase(fallAt,1-fallAt)) : 0;
+  const vanished=down?1:cue?.defeated?fall:0;
+  const dying=(cue?.defeated&&!cue.reflected)||stagger;
+  const hurtEnd=dying ? 1 : cue?.stun ? .706 : heavy ? .467 : .421;
+  const hurtPose=hurt&&p>=contact&&p<hurtEnd;
+  const brace=response?arc(phase(prepare,.568-prepare)):0;
+  const drive=response?smooth(phase(.536,.094))-smooth(phase(.668,land-.668)):0;
+  let enemyFrame=hurtPose?2:response&&p>=.529&&p<(move==='spell' ? .78:.731)?1:0;
+  if(low){
+    if(hurt&&p>=.25&&p<.5)enemyFrame=2;
+    if(response&&p>=.54&&p<.80&&!stagger)enemyFrame=1;
+  }
+  const space=Math.max(0,b.x-a.x-a.r*.98-b.r*.83);
+  const pull=knock*weight*(heavy?1.26:1)+wind*brace;
+  const push=Math.min(pull*b.r,Math.max(0,(f.w||b.x*1.36)-b.x-b.r*1.12-1));
+  const stride=drive*Math.min(space,b.r*reach*(cue?.charged?1.11:1));
+  // The flier crests *before* contact. Heavy bodies drop at the impact point.
+  const airborne=response?arc(phase(move==='wing' ? .423:.5,move==='wing' ? .22:.145)):0;
+  const floating=move==='wing'||move==='spell';
+  const rise=jump*airborne+lift*knock+(floating ? .068*drive:-.044*brace);
+  const ex=b.x+(still?0:push-stride);
+  const baseline=still?0:Math.sin(t*(floating ? 3.1 : 2.1)+(f.mob||0)*.78)*(floating?3:1.2);
+  const ey=b.y+(still?0:baseline-Math.min(b.r*rise,Math.max(0,b.y-b.r*1.11-2)));
+  return {cue,p,frame,dx,dy,dash,gather,fall,vanished,block,knock,flash,ex,ey,
+    enemyFrame,move,brace,drive,air:still?0:rise,reflected:!!stagger};
+}
+root.YunMotion={action,beat,heroFrame,canReturn,family,strike};
+})(typeof window==='undefined'?module.exports:window);

@@ -301,11 +301,13 @@
       }
     }
 
-    const duration=preview!==undefined?1450:fast?303:defeated&&ev.boss?1000:867;
+    const duration=preview!==undefined?1450:speed===.5?1734:fast?303:defeated&&ev.boss?1000:867;
+    const mob=host.dataset?.mob==null?undefined:Number(host.dataset.mob);
     const start=performance.now();
     const cue=ev&&left&&right&&{
       at:start,duration,school:ev.school??0,critical:!!ev.critical,incoming:!!ev.incoming,
-      defeated,loss,fast,skill:ev.skill!=='普攻',guard:!!ev.guard,drop
+      defeated,loss,fast,skill:ev.skill!=='普攻',guard:!!ev.guard,drop,mob,
+      stun:!!ev.stun,charged:!!ev.counter,reflected:!!ev.reflected,absorbed:!!ev.blocked&&!ev.damage
     };
     if(cue)window.YunScenery?.strike(host,cue);
     const gpu=cue&&window.YunBattle?.cast(host,cue);
@@ -354,14 +356,68 @@
           }
         });
       }
-      if(ev.incoming&&!eco&&!ev.counter&&!fast){
-        const q=(t-.46)/.165;
-        if(q>0&&q<1)group(b.x,b.y,1,0,()=>{
-          const end=(a.x-b.x)*ease(q);
-          c.globalAlpha*=Math.sin(pi*q);
-          c.beginPath();c.moveTo(end*.21,-4);c.quadraticCurveTo(end*.7,-r*.59,end,-5);light(ev.guard?aqua:red,1.65);
-        });
+    }
+    // The second half of a turn belongs to the enemy. Its movement and the
+    // contact shape share the same profile, even for unlabelled basic attacks.
+    function answer(t){
+      if(!window.YunMotion.canReturn(cue)||eco||t<.45||t>.885)return;
+      const type=window.YunMotion.family(cue.mob),scale=left.r/50;
+      const ink=ev.guard?aqua:({wing:'#bcecff',coil:'#87ffb6',spell:'#d2a1ff',sting:'#bbff87',crush:'#ffbc68'}[type]||red);
+      const launch=clamp((t-.511)/.11),sweep=clamp((t-.604)/.17);
+      const stagger=clamp((t-.62)/.265),fade=1-stagger;
+      const vx=right.x-left.x,vy=right.y-left.y;
+      if(type==='spell'||type==='sting'||type==='coil'){
+        const amount=type==='sting'&&!small?3:1;
+        for(let j=0;j<amount;j++){
+          const q=clamp(launch-j*.075),h=(type==='coil'?.13:.48)*left.r*(j===1?-1:1);
+          const y=u=>left.y+(1-u)*vy-Math.sin(pi*u)*h;
+          const x=u=>right.x-right.r*.42-(vx-right.r*.42)*u;
+          group(0,0,1,0,()=>{
+            c.globalAlpha*=Math.min(1,(t-.45)*12,fade*2);
+            c.beginPath();
+            for(let i=0;i<10;i++){
+              const u=clamp(q-.26+i*.029);
+              c.lineTo(x(u),y(u));
+            }
+            light(ink,1.4*scale);
+            glow(x(q),y(q),left.r*(type==='spell'?.5:.275),ink,.96);
+            if(type==='spell'&&!small)group(x(q),y(q),scale,t*6,()=>seal(q,ink,14));
+          });
+        }
       }
+      if(!sweep)return;
+      group(left.x+left.r*.17,left.y,scale,0,()=>{
+        const u=ease(sweep);
+        c.globalAlpha*=fade;
+        if(type==='crush'||type==='rush'){
+          group(0,39,1,0,()=>{
+            c.save();c.scale(1,.24);ring(12+59*u,ink,2.25);c.restore();
+            for(let i=0;i<(small?3:7);i++){
+              const dx=(i%2?1:-1)*(15+i*8)*u,dy=-Math.sin(pi*sweep)*(15+i*4);
+              group(dx,dy,1,i+sweep*4,()=>{
+                c.beginPath();c.moveTo(-4,0);c.lineTo(1,-6);c.lineTo(4,2);c.lineTo(-2,4);
+                c.fillStyle=i%2?'#e4ac72':'#b28156';c.fill();
+              });
+            }
+          });
+          if(type==='rush'){c.beginPath();c.moveTo(65,7);c.lineTo(65-u*111,-2);light(ink,2.4)}
+        }else if(type==='wing'||type==='claw'||type==='pounce'){
+          const n=small?2:type==='pounce'?3:2;
+          for(let i=0;i<n;i++){
+            const v=type==='claw'&&i===1?-1:1;
+            group(0,(i-(n-1)*.5)*11,1,type==='wing'?-1.04:-.56*v,()=>{
+              c.beginPath();c.moveTo(49,-13*v);c.quadraticCurveTo(38-34*u,12*v,49-96*u,-5*v);
+              c.quadraticCurveTo(16,5*v,49,-13*v);c.fillStyle=ink;c.fill();light(ink,1.2);
+            });
+          }
+        }else if(type==='coil'){
+          for(const sign of [-1,1]){
+            c.beginPath();c.moveTo(sign*20,-25);c.quadraticCurveTo(sign*14,-4,sign*8,-25+46*u);light(ink,2.4);
+          }
+        }else ring(10+u*33,ink,2);
+        if(!small&&stagger>0&&stagger<1)burst(stagger,ink,6);
+        glow(0,0,26,ink,.7*(1-sweep));
+      });
     }
     function title(text,t,ink){
       if(t<=0||t>=.84)return;
@@ -385,8 +441,8 @@
         return;
       }
       const sword=ev.boss&&equipped[0],guard=ev.incoming&&equipped[1],heal=ev.heal&&equipped[2];
-      const retreat=(t-.51)/.49;
-      contact(t);
+      const retreat=(t-.593)/.407;
+      contact(t);answer(t);
       if(!gpu&&ev.skill!=='普攻'&&!eco){
         const flight=clamp((t-.11)/.155),dx=right.x-left.x;
         if(flight>0&&flight<1)group(left.x,left.y,1,0,()=>{
@@ -408,8 +464,11 @@
         }
         if(ev.critical){ring(ease(p)*67,gold,3);burst(p,gold,20)}
       });
-      if(ev.guard)at(left,retreat,p=>shield(p,aqua,false));
-      if(ev.reflected)at(left,retreat,p=>ring(77*ease(p),gold,2));
+      if(ev.guard)at(left,(t-.54)/.4,p=>shield(p,aqua,false));
+      if(ev.reflected){
+        at(left,retreat,p=>ring(77*ease(p),gold,2));
+        at(right,(t-.68)/.32,p=>burst(p,aqua,9));
+      }
       if(gear>=0){
         const hue=['#e1efe7','#56f5b2','#59dfff','#d7a0ff','#ffd273','#ff916c'][gear];
         group(right.x,right.y,1,0,()=>{
@@ -425,7 +484,7 @@
       const early=mend&&(absorb||guard||ev.counter)?t*2.3:t;
       if(mend)at(left,early,p=>heal?relic(p,2):burst(p,jade,12,true));
       if(absorb)at(left,mend?(t-.38)/.62:t,p=>relic(p,3));
-      if(ev.counter)at(left,retreat*1.45,p=>{
+      if(ev.counter&&window.YunMotion.canReturn(cue))at(left,retreat*1.33,p=>{
         if(/毒|瘴|蛛丝|烬羽|锁脉|灼脉/.test(ev.counter))burst(p,jade,23,true);
         else if(/寒|霜|冰/.test(ev.counter)){seal(-p,aqua,47);burst(p,aqua,18)}
         else if(/噬|蚀魂|玄甲|鲸吞|迷心|汲取|百鬼|夺魄|饮血|缚魂/.test(ev.counter)){
@@ -450,7 +509,7 @@
     function animate(now){
       if(!canvas.isConnected||layers.get(host)!==layer)return;
       const t=clamp((now-start)/duration);
-      if(t>=1||document.hidden||reduced.matches){canvas.remove();return}
+      if(t>=1||document.hidden||reduced.matches||(mob!=null&&Number(host.dataset.mob)!==mob)){canvas.remove();return}
       if(now-last>=1000/fps-1){
         last=now;c.clearRect(0,0,box.width,box.height);
         // The hit stop is entirely visual.
