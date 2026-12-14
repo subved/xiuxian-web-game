@@ -511,7 +511,7 @@
   }
   function craft(s,i){
     if(s.stones<pills[i].cost)return '灵石不足，通关秘境可获得灵石';
-    s.stones-=pills[i].cost;s.pills[i]++;s.crafted++;return '';
+    s.stones-=pills[i].cost;s.pills[i]++;s.crafted++;X.record(s.paths,1);return '';
   }
   function consume(s,i){
     if(!s.pills[i])return '丹药不足';
@@ -635,6 +635,7 @@
     const b=s.run;if(!b)return;
     s.result={status,z:b.z,w:b.w,wins:b.wins,reward:b.reward,trial:b.trial||0,tower:b.tower||0,tier:b.tier||0};
     s.run=null;
+    X.applySwitch(s,b);
     if(b.vow){
       s.result.vow=b.vow;
       s.result.turn=b.turn;
@@ -720,6 +721,7 @@
       if(pending&&!s.repeat){finish(s,pending);return null}
       if(--b.between>0)return null;
       if(pending){
+        X.applySwitch(s,b);
         delete b.revived;
         b.w=0;b.hp=stats(s).hp;b.round=0;b.cd.fill(0);b.cooldown=0;
       }else b.w++;
@@ -736,6 +738,7 @@
     const skill=spells[cast],critical=rng()<p.crit/100;
     const factor=skill?skillFactor(s,cast,p.bonus):0;
     const support=X.support(s,b,p,critical);
+    if(critical)X.record(s.paths,0);
     const criticalPower=b.vow===8?Math.min(p.critDmg,130):p.critDmg;
     let damage=support.damage+Math.max(1,Math.round((p.atk*(1+(skill?skill.mul*factor:0))*(critical?criticalPower/100:1)*(.94+.12*rng())-m.def)*bossFactor(s,b)));
     if(b.vow===6&&b.turn<=3)damage=Math.round(damage*.65);
@@ -768,6 +771,7 @@
     const hit=(stun?0:Math.max(1,Math.round((incoming+extra)*support.guard*(divine(s.equip[1]) ? .8 : 1))))+reflect+scorch;
     if(b.mutation===2)b.enemy=Math.min(m.hp,b.enemy+Math.round(Math.min(b.hp,hit)*.25));
     b.hp=Math.max(0,b.hp-hit);event.incoming=hit;
+    if(!stun&&hit>0)X.record(s.paths,2);
     event.counter=name;
     const clash=stun?'定身':name||'受击';
     line(b,event.skill+(critical?'暴击':'')+' −'+event.damage+(blocked?' 盾吸收 '+blocked:'')+(heal?' 回复 '+heal:'')+
@@ -889,6 +893,7 @@
     }
     if(legacy&&s.run)delete s.run.interrupted;
     if(s?.paths)delete s.paths.autoGuard;
+    X.migrateTreasures(s?.paths);
     if(!X.valid(s?.paths))throw Error('万象存档不完整');
     if(s.lootCarry===undefined)s.lootCarry={stones:0,xp:0};
     if(!['stones','xp'].every(k=>integer(s.lootCarry?.[k],dungeonDivisor-1)))throw Error('秘境收益余数无效');
@@ -931,6 +936,7 @@
       !vec(s.run.cd,9,10)||!Array.isArray(s.run.history)||!s.run.history.every(x=>typeof x==='string')||
       ![s.run.hp,s.run.enemy,s.run.elapsed,s.run.wins,s.run.cooldown,s.run.turn,s.run.round].every(x=>integer(x))||
       s.run.interrupted!==undefined||s.run.cooldown>sword.cd||
+      (s.run.nextArtifact!==undefined&&(!integer(s.run.nextArtifact,4)||!s.clears[0]||s.run.nextArtifact===s.paths.artifact))||
       (s.run.revived!==undefined&&s.run.revived!==true)||
       s.run.elapsed>=1050||!validLoot(s.run.reward)))throw Error('战斗存档不完整');
     if(s.result&&(!['win','leave','loss'].includes(s.result.status)||!validNode(s.result)||!validLoot(s.result.reward)||!integer(s.result.wins)))throw Error('结算存档不完整');

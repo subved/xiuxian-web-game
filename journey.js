@@ -2,7 +2,7 @@
 /* 万象 · 仅保存翻页和选中状态，持有物及结算均以当前存档为准。 */
 window.YunJourney=function({G,read,panel,btn,chip,icon,beast,openView,popup,close,notify,detail,duration,n,short,zoneInfo}){
   const X=G.X,R=G.Road;
-  let page=0,chosen=-1,forgeZone=-1,slot=0,targetId=0,foodIds=[];
+  let page=0,chosen=-1,artPick=-1,forgeZone=-1,slot=0,targetId=0,foodIds=[];
   const x=()=>read().paths;
   const percent=v=>Math.round(10000*v)/100+'%';
   const tile=i=>`<i class="treasure s${i}" aria-hidden="true"></i>`;
@@ -41,27 +41,28 @@ window.YunJourney=function({G,read,panel,btn,chip,icon,beast,openView,popup,clos
   function hub(){
     const s=read(),a=x(),buds=a.pets.filter(Boolean).length;
     const hints=['','建筑 '+sum(a.build)+' 级',a.hatch?'待选天赋':sum(a.eggs)?'待孵化 '+sum(a.eggs):'已结契 '+buds+' / 9',
-      a.artifact<0?'尚未认主':X.treasures[a.artifact][0]+' '+a.artLv+' 阶','炼丹 · 铸器','洗练 · 套装',
+      a.artifact<0?'五宝待选':X.treasures[a.artifact][0]+' · '+a.artLv+' 阶','炼丹 · 铸器','洗练 · 套装',
       a.style<0?'选择心法':X.styles[a.style][0]+' · '+a.mastery[a.style]+' 重',s.sect<0?'择师入门':X.ranks[a.rank[s.sect]],
       '已过 '+a.floor+' / 81 层',a.omen<0?'等待机缘':X.omens[a.omen][0]];
-    const cue=a.hatch?'新灵宠等待抉择':sum(a.eggs)?'灵卵有了动静':a.omen>=0?'遇见'+X.omens[a.omen][0]:!s.clears[0]?'初探青竹林':a.artifact<0?'本命法宝待认主':'栖云峰 · 修行中';
+    const cue=a.hatch?'新灵宠等待抉择':sum(a.eggs)?'灵卵有了动静':a.omen>=0?'遇见'+X.omens[a.omen][0]:!s.clears[0]?'初探青竹林':a.artifact<0?'五宝已至，择一出战':'栖云峰 · 修行中';
     const jump=a.hatch||sum(a.eggs)?2:a.omen>=0?9:!s.clears[0]?-1:a.artifact<0?3:1;
     return `<div class="jBanner"><div><small>云岫问仙　·　万象录</small><h3>${cue}</h3></div>${jump<0?btn('zones','前往秘境','jBannerBtn'):go(jump,'前往 ›','jBannerBtn')}</div>
       ${btn('road','百日问道 · '+G.realms[G.realm(s.lv)]+'篇　›','link roadEntry')}
       <div class="jGrid">${views.slice(1).map(([title,k],i)=>{
-        const id=i+1,mark=id===2&&(a.hatch||sum(a.eggs))||id===9&&a.omen>=0;
+        const id=i+1,mark=id===2&&(a.hatch||sum(a.eggs))||id===9&&a.omen>=0||id===3&&s.clears[0]&&(a.artifact<0||X.treasures.some((_,j)=>X.canAwaken(a,j)));
         return go(id,art(id===3&&a.artifact>=0?a.artifact:k)+info(title,hints[id]),'jTile'+(mark?' waiting':''));
       }).join('')}</div>
       ${strip(['灵草',a.herbs],['玄铁',a.iron],['心得',a.wisdom],['洗髓砂',a.sand])}${trainingLink()}`;
   }
   function farm(){
-    const a=x(),s=read(),[field,ore,stones,xp,study]=X.yields(a);
+    const a=x(),s=read(),waiting=X.waitingForMap(a),[field,ore,stones,xp,study]=X.yields(a,!waiting);
     const cycle='每 '+X.harvestMinutes+' 分钟';
     const per=[cycle+' '+field+' '+(a.crop?'灵果':'灵草'),'每级 +'+X.arrayBonus+'% · 静修 +'+a.build[1]*X.arrayBonus+'%',
       cycle+' '+stones+' 灵石、'+ore+' 玄铁',a.autoPill<0?'已停炉':cycle+'最多 '+Math.ceil(a.build[3]/3)+' 枚'+G.pills[a.autoPill].name,
       '出战灵宠'+cycle+' +'+xp+' 经验',cycle+' +'+study+' 心得'];
     return jhead(1,chip(s.stones))+strip(['灵草',a.herbs],['灵果',a.fruit],['玄铁',a.iron],['心得',a.wisdom])+
       `<p class="jNote">${cycle}收成，离线最多结算 8 小时。距下次收成 <b id="harvestClock">${duration(X.harvestIn(a))}</b></p>`+
+      (waiting?'<p class="jNote">持图未满 5 分钟，本次按基础产量结算。继续持图，下一轮享受加成。</p>':'')+
       X.buildings.map(([name,desc],i)=>{
         const lv=a.build[i];
         let more='';
@@ -116,23 +117,66 @@ window.YunJourney=function({G,read,panel,btn,chip,icon,beast,openView,popup,clos
       <div class="desc"><strong>新孵化</strong>${traits(h)}</div>
       <div class="actions">${action('adopt','保留原天赋',0)}${action('adopt','改用新天赋',1,true)}</div>`,'pickPet');
   }
+  function artStatus(){
+    const a=x(),id=a.artifact;
+    if(page===1||page===0)return String(id);
+    if(page!==3)return '';
+    const amount=id<0?0:Math.min(a.deeds[id],id===3?1000:X.deeds[id][1]);
+    return [id,amount,read().run?.nextArtifact].join('/');
+  }
+  function artGuide(){
+    popup('御宝须知',`<div class="desc"><strong>五宝随心</strong>通关青竹林即开放全部五宝。点击图标预览，再点出战。切换免费，同一时间只生效一件，收藏数量不增加属性。</div>
+      <div class="desc"><strong>战时换宝</strong>战斗中可改选或取消预约。本轮通关、战败或撤离后自动更换，普通关卡之间不换宝。读档与离线连战保留预约。</div>
+      <div class="desc"><strong>共享祭炼</strong>五宝共用同一阶数和器韵。换宝不退阶。法宝升至五阶后，完成各自的修行目标即可花费 120 心得与 200 器韵唤醒对应器灵。</div>
+      <div class="desc"><strong>选宝建议</strong>高暴击选诛仙剑，续航选混元鼎，硬扛首领选玄黄塔，稳定追击选万魂幡，离线静修选山河图。</div>
+      <div class="actions">${btn('close','知道了','btn primary')}</div>`);
+  }
   function artifact(){
-    const a=x(),s=read(),i=a.artifact,l=a.artLv;
-    if(i<0)return jhead(3,'一人一宝')+`<p class="jNote">${s.clears[0]?'本命法宝只可选择一次，请慎选。':'通关青竹林后可认主。'}</p>`+
-      X.treasures.map(([name,desc,awake],j)=>row(tile(j),name,desc+'<br>'+awake,action('bond','认主',j,true,!s.clears[0]))).join('');
-    const [name,desc,awake]=X.treasures[i],v=X.artifactStats(s),capped=l>=R.limit(s.lv).art;
-    const stats=[
-      ()=>`暴击率 +${v.crit}%，暴击追加攻击的 ${percent(v.blade)}`,
-      ()=>`每五回合回复 ${percent(v.heal)} 气血，丹器成功率 +${v.craft}%`,
-      ()=>`减伤 ${percent(v.guard)}${v.reflect?'，反震所受伤害的 '+percent(v.reflect):''}`,
-      ()=>`已收兽魂 ${n(a.souls)}，每 ${v.period} 回合附加攻击的 ${percent(v.strike)}`,
-      ()=>`静修 +${v.speed}%，灵田、矿石产量 ×${v.harvest}`
+    const s=read(),a=x(),active=a.artifact,pending=s.run?.nextArtifact;
+    const i=artPick>=0?artPick:active>=0?active:0;
+    const equipped=i===active,queued=i===pending,unlocked=!!s.clears[0];
+    const [name,,spirit]=X.treasures[i],l=a.artLv,cap=R.limit(s.lv).art;
+    const v=X.artifactStats(s,i),awake=a.spirits[i];
+    const [task,goal,unit]=X.deeds[i],progress=Math.min(goal,a.deeds[i]);
+    const role=['暴击追击','炼丹续航','减伤反震','兽魂协战','静修护体'];
+    const effect=[
+      ()=>`暴击率 +${v.crit}%，暴击追加相当于攻击 ${percent(v.blade)} 的剑气伤害。`,
+      ()=>`每四回合回复 ${percent(v.heal)} 气血。炼丹与炼器成功率 +${v.craft}%，最高 100%。`,
+      ()=>`受到的攻击伤害降低 ${percent(v.guard)}。${v.reflect?'反震所受伤害的 '+percent(v.reflect)+'。':''}`,
+      ()=>`每 ${v.period} 回合追加攻击的 ${percent(v.strike)}。秘境掉落材料时收魂，已有 ${n(a.deeds[3])} 点，最多计入 1,000 点。`,
+      ()=>`静修 +${v.speed}%，每个敌人的偶数回合减伤 ${percent(v.ward)}。持图满 5 分钟后灵田、玄铁产量 ×${v.harvest}。`
     ][i]();
-    return jhead(3,chip(s.stones))+`<div class="jFeature">${tile(i)}<div><h3>${name} · ${l} 阶</h3><p>${desc}</p><small>${stats}</small></div></div>
-      ${strip(['器韵',a.essence],['心得',a.wisdom])}
-      <div class="jBox"><h4>祭炼</h4>${capped?(l===10?'已至十阶':'已达本境上限，器韵可以继续积累。'):bar(a.essence,X.artNeed(l))+'<small>消耗 '+X.artNeed(l)+' 器韵与 '+l*100+' 灵石</small>'}
-       <div class="actions">${action('consumeGear','吞噬多余装备')}${action('temper',capped?'本境已满':'祭炼一阶',0,true,capped)}</div></div>
-      <div class="jBox"><h4>${awake}</h4><p>${a.awake?'器灵已苏醒。':'五阶后可消耗 120 心得与 200 器韵唤醒器灵。'}</p>${a.awake?'':action('awaken','唤醒器灵',0,true)}</div>`;
+    const tabs=X.treasures.map(([t],j)=>{
+      const state=j===active?'出战':pending===j?'预约':a.spirits[j]?'已醒':X.canAwaken(a,j)?'可醒':'';
+      return `<button data-a="x-previewArt" data-id="${j}" aria-pressed="${i===j}" class="artTab ${active===j?'isActive':''}">${tile(j)}<strong>${t}</strong>${state?'<small>'+state+'</small>':''}</button>`;
+    }).join('');
+    const switchBtn=!unlocked?btn('zones','前往青竹林','btn primary'):
+      queued?action('cancelSwap','取消预约',i):equipped?'<b class="artOn">当前出战</b>':
+      action('bind',s.run?pending!=null?'改约此宝':'预约换宝':active<0?'启用法宝':'切换出战',i,true);
+    const status=pending!=null?`本轮结束换为<strong>${X.treasures[pending][0]}</strong>`:
+      !unlocked?'通关青竹林后开放五宝':s.run?'本轮结束后换宝':active<0?'五宝任选，随时可换':'切换免费 · 仅出战法宝生效';
+    const detail=`<div class="artStage artTone${i}"><div class="artHalo">${tile(i)}</div><div>
+       <small>${role[i]} · ${l?l+' 阶':'一阶预览'}</small><h3>${name}</h3><p>${effect}</p>
+       </div></div>
+       <div class="artSwitch"><span>${status}</span>${switchBtn}</div>`;
+    const soul=`<div class="jBox artSoul"><div class="artHeading"><h4>${spirit.split(' · ')[0]}</h4><small>${awake?'已唤醒':progress===goal?'修行完成':'出战时积累'}</small></div>
+      <p>${spirit.split(' · ')[1]}${i===1?' '+percent(X.cauldronGuard(s)):''}。</p>
+      ${awake?'<small>换宝后保留，出战时生效。</small>':`
+      <div class="artGoal"><span>${task}</span><b>${progress} / ${goal} ${unit}</b></div>${bar(progress,goal)}
+      <small>法宝五阶 · 心得 ${X.spiritCost.wisdom} · 器韵 ${X.spiritCost.essence}</small>
+      ${equipped?action('awaken','唤醒器灵',i,true,!X.canAwaken(a,i)):''}`}</div>`;
+    const shared=`<div class="jBox artForge"><div class="artHeading"><h4>五宝共炼</h4><small>${l?'共 '+l+' 阶 · 本境上限 '+cap+' 阶':'启用后从一阶开始'}</small></div>
+      ${!l?'<small>首次启用免费，五宝共享祭炼阶数与器韵。</small>':
+        l>=cap?'<p>'+(l===10?'十阶圆满':'已达本境上限，器韵会保留')+'。</p>':
+        `<div class="artGoal"><span>升至 ${l+1} 阶</span><b>器韵 ${X.artNeed(l)} · 灵石 ${l*100}</b></div>${bar(a.essence,X.artNeed(l))}`}
+      ${l?`<div class="actions">${X.needsEssence(a)?action('consumeGear','吞噬装备'):'<small>器韵已足够唤醒全部器灵</small>'}${l<cap?action('temper','祭炼一阶',0,true,a.essence<X.artNeed(l)||s.stones<l*100):''}</div>`:''}
+      </div>`;
+    return jhead(3,btn('x-artGuide','御宝须知 ›','link'))+
+      `<div class="artHead"><span>${active<0?'本命未定':'本命 · '+X.treasures[active][0]}</span><span>器灵已醒 ${X.spiritCount(a)} / 5</span></div>
+      <div class="artTabs">${tabs}</div>${detail}
+      ${s.run?`<div class="artReturn">${pending!=null&&!queued?action('cancelSwap','取消预约',pending):''}${btn('zones','返回战斗 ›','link')}</div>`:''}
+      ${strip(['器韵',a.essence],['心得',a.wisdom],['灵石',s.stones])}
+      <div class="artTraining">${soul}${shared}</div>`;
   }
   function consumeGear(){
     const items=X.feedable(read());
@@ -274,6 +318,7 @@ window.YunJourney=function({G,read,panel,btn,chip,icon,beast,openView,popup,clos
   function jump(id){
     page=id;
     if(page===2)chosen=-1;
+    if(page===3)artPick=read().run?.nextArtifact??x().artifact;
     if(page===5&&!loadTarget())targetId=read().equip.find(Boolean)?.id||0;
     openView('journey');
   }
@@ -309,8 +354,8 @@ window.YunJourney=function({G,read,panel,btn,chip,icon,beast,openView,popup,clos
     if(key==='pet'){chosen=i;return}
     if(key==='compare')return compare();
     if(key==='kiln')return kiln();
-    if(key==='bond')return popup('法宝认主',`<div class="jFeature">${art(i)}${info(X.treasures[i][0],X.treasures[i][1])}</div>
-      <p>每位修士只能绑定一件本命法宝，确认后无法更换。</p><div class="actions">${btn('close','再想想')}${action('bind','确认认主',i,true)}</div>`);
+    if(key==='previewArt'){artPick=i;return}
+    if(key==='artGuide')return artGuide();
     if(key==='consumeGear')return consumeGear();
     if(key==='tune'){targetId=i;return jump(5)}
     if(key==='askWash'||key==='askForge'){
@@ -329,5 +374,5 @@ window.YunJourney=function({G,read,panel,btn,chip,icon,beast,openView,popup,clos
     if(key==='hatch'&&a.hatch)return compare();
     notify(msg);
   }
-  return {render,alert,jump,handle,quick,setInfo,result,legends,buddyPic,petName,trainingLink,reset(){page=0;chosen=-1;forgeZone=-1;targetId=0}};
+  return {render,alert,jump,artStatus,handle,quick,setInfo,result,legends,buddyPic,petName,trainingLink,reset(){page=0;artPick=-1;chosen=-1;forgeZone=-1;targetId=0}};
 };

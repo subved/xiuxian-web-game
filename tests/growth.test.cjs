@@ -39,17 +39,17 @@ test('前期的灵宠协战、御灵增幅与法宝各自计算一次，非战�
   for(const [lv,k] of [[5,.30],[21,.4],[45,1],[80,1]]){
     s.lv=lv;
     close(X.petAttack(s),base*k*(1+.85*k));
-    x.artifact=4;x.artLv=5;x.awake=true;
-    const rooms=X.yields(x);assert.equal(X.artifactStats(s).speed,30);
+    x.artifact=4;x.artLv=5;x.spirits.fill(true);
+    const rooms=X.yields(x);assert.equal(X.artifactStats(s).speed,10);
     assert.equal(rooms[0],2*x.build[0]);
-    x.artifact=1;close(X.artifactStats(s).heal,.11*k);assert.equal(X.success(x),85);
+    x.artifact=1;close(X.artifactStats(s).heal,.085*k);assert.equal(X.success(x),85);
     assert.equal(X.styleStats(s,1).arts,Math.round(12*k));
   }
 });
 test('五种流派和五件法宝的面板与同一回合实战读数一致',()=>{
   const s=loadout(3,0,5,0,'all'),x=s.paths;
-  x.companion=-1;x.artLv=7;x.awake=true;x.mastery.fill(7);
-  const st={atk:10000,hp:10000},round=()=>({round:30,turn:5,cd:[3,1]});
+  x.companion=-1;x.artLv=7;x.spirits.fill(true);x.mastery.fill(7);
+  const st={atk:10000,hp:10000},round=()=>({round:60,turn:5,cd:[3,1]});
   for(const lv of [0,22,31,41,45,80]){
     s.lv=lv;x.style=-1;
     for(let i=0;i<5;i++){
@@ -61,7 +61,7 @@ test('五种流派和五件法宝的面板与同一回合实战读数一致',()=
       if(i===3)assert.equal(r.damage,Math.round(st.atk*art.strike));
       if(i===4)assert.equal(r.damage,0);
     }
-    x.artifact=-1;x.artLv=0;x.awake=false;
+    x.artifact=-1;x.artLv=0;x.spirits.fill(false);
     for(let i=0;i<5;i++){
       x.style=i;const v=X.styleStats(s),b=round();b.round=60;
       const r=X.support(s,b,st,false);
@@ -71,7 +71,7 @@ test('五种流派和五件法宝的面板与同一回合实战读数一致',()=
       if(i===3)assert.equal(r.damage,Math.round(st.atk*5*v.poison));
       if(i===4)assert.equal(r.damage,Math.round(st.atk*v.summon));
     }
-    x.artLv=7;x.awake=true;
+    x.artLv=7;x.spirits.fill(true);
   }
 });
 test('导入旧战斗只截去超出新上限的气血，不治疗受伤角色，不改冷却与掉落',()=>{

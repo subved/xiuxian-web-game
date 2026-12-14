@@ -65,7 +65,7 @@ function loadout(z,school,i,tier,profile){
   if(mask&4){
     const id=(i-1)%5;G.X.act(s,'bind',id);
     assert.equal(x.artifact,id);
-    x.artLv=art;x.awake=art>=5;x.souls=id===3?souls:0;
+    x.artLv=art;x.spirits[id]=art>=5;x.deeds[3]=id===3?souls:0;
   }
   if(mask&8){
     const id=Math.floor((i-1)/5)%5;G.X.act(s,'style',id);x.mastery[id]=mastery;

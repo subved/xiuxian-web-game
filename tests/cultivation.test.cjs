@@ -11,14 +11,14 @@ function medicine(s,i=0){
 }
 test('常驻明细、试穿、加算和两种药效使用同一份数值',()=>{
   const s=example('max'),f=G.forecast(s);
-  assert.deepEqual(f.sources.map(a=>a[1]),[40,25,16,16,16,16,15,10,15,40,20,50,15]);
-  assert.equal(f.pct,294);assert.equal(f.current,G.rate(s));
+  assert.deepEqual(f.sources.map(a=>a[1]),[40,25,16,16,16,16,15,10,15,40,20,15,15]);
+  assert.equal(f.pct,259);assert.equal(f.current,G.rate(s));
   const without=s.equip.slice();without[3]=null;
-  assert.equal(G.forecast(s,without).pct,294-16-15-10-15);
+  assert.equal(G.forecast(s,without).pct,259-16-15-10-15);
   assert.equal(G.forecast(s,without).current,G.rate(s,without));
-  assert.equal(G.consume(s,2),'');assert.equal(G.bonuses(s).speed,314);
+  assert.equal(G.consume(s,2),'');assert.equal(G.bonuses(s).speed,279);
   medicine(s,2);
-  assert.equal(G.bonuses(s).speed,324);
+  assert.equal(G.bonuses(s).speed,289);
   assert.equal(G.forecast(s).permanent,f.permanent);
   assert.equal(G.forecast(s).current,G.rate(s));
   assert.equal(G.forecast(s).saved,0);
@@ -57,11 +57,11 @@ test('清心丹与凝元丹服用顺序无关，先结算凝元，再结算完�
 test('延长凝元丹、清心丹与旧档重叠药效，分段结算不吞时间',()=>{
   const s=example('mid');s.buffs[2]=10*minute;s.paths.effects[0]=8*minute;
   G.advance(s,9*minute);assert.equal(s.buffs[2]-s.clock,9*minute);
-  s.paths.artifact=1;s.paths.awake=true;s.paths.artLv=5;
-  medicine(s,2);assert.equal(s.paths.effects[0]-s.clock,60*minute);
+  s.paths.artifact=1;s.paths.spirits[1]=true;s.paths.artLv=5;
+  medicine(s,2);assert.equal(s.paths.effects[0]-s.clock,30*minute);
   G.consume(s,2);G.advance(s,10*minute);
-  assert.deepEqual(G.forecast(s).queue,[['凝元丹',30,59*minute],['清心丹',20,19*minute]]);
-  const t=reload(s);G.advance(t,88*minute);
+  assert.deepEqual(G.forecast(s).queue,[['凝元丹',30,29*minute],['清心丹',20,19*minute]]);
+  const t=reload(s);G.advance(t,58*minute);
   assert.deepEqual(G.forecast(t).queue,[]);
   assert.equal(G.rate(t),G.forecast(t).permanent);
   const u=reload(s);G.advance(u,3*R.day);
@@ -173,7 +173,7 @@ test('满级洗练保持旧锁定词条，原有聚气不再提高评分',()=>{
 test('单项对照区分修速收益与周天上限',()=>{
   const rows=require('./cultivation.cjs').sensitivity();
   assert.equal(rows.find(r=>r.label==='移除八级聚灵阵').hoursSaved,-5.584);
-  assert.equal(rows.find(r=>r.label==='四阶山河图').hoursSaved,3.243);
+  assert.equal(rows.find(r=>r.label==='四阶山河图').hoursSaved,1.226);
   assert.equal(rows.at(-1).hours,63);
   assert.equal(rows.at(-2).hours,63);
 });

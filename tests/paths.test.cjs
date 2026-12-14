@@ -111,10 +111,10 @@ test('寒潭蟒冻结、玄武减伤，神凰在同一轮仅可救主一次',()=
   b.hp=1;G.beat(s,half);assert.equal(s.result.status,'loss');
 });
 
-test('本命法宝只可认主一次，吞噬保留高分、锁定、镶嵌、神装和已穿戴装备',()=>{
+test('青竹林通关后法宝可切换，吞噬保留高分、锁定、镶嵌、神装和已穿戴装备',()=>{
   const s=hero(),x=s.paths;
   X.act(s,'bind',0);assert.equal(x.artifact,-1);s.clears[0]=1;
-  X.act(s,'bind',3);X.act(s,'bind',1);assert.equal(x.artifact,3);
+  X.act(s,'bind',1);X.act(s,'bind',3);assert.equal(x.artifact,3);
   const list=[0,1,2,3,4].map(q=>G.makeGear(s,0,0,q,half));s.bag=list.slice();
   list[1].locked=true;x.gems[0]=1;X.gearAction(s,list[2],'socket',0);
   X.gearAction(s,list[3],'pin',0);
@@ -123,9 +123,9 @@ test('本命法宝只可认主一次，吞噬保留高分、锁定、镶嵌、�
   assert.deepEqual(s.bag,list.slice(1));assert.ok(s.equip[1]);assert.equal(s.vault.length,1);
   assert.equal(x.essence,X.foodValue(list[0]));
   s.lv=36;x.essence=10000;x.wisdom=120;s.stones=10000;
-  X.act(s,'awaken');assert.ok(!x.awake);
+  X.act(s,'awaken');assert.ok(!x.spirits[3]);
   for(let j=0;j<4;j++)X.act(s,'temper');
-  X.act(s,'awaken');assert.ok(reload(s).paths.awake);assert.equal(x.wisdom,0);
+  x.deeds[3]=300;X.act(s,'awaken');assert.ok(reload(s).paths.spirits[3]);assert.equal(x.wisdom,0);
   assert.ok(X.support(s,{round:2},G.stats(s),false).damage>0);
 });
 

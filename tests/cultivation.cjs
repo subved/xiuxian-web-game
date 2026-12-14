@@ -24,7 +24,7 @@ function example(name,game=G){
     return it;
   });
   if(max){
-    x.artifact=4;x.artLv=10;x.awake=true;
+    x.artifact=4;x.artLv=10;x.spirits[4]=true;
     x.eggs[0]=1;game.X.act(s,'hatch',0,random);
     Object.assign(x.pets[0],{trait:4,rare:true});
   }

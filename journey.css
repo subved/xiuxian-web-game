@@ -306,3 +306,57 @@ dialog[data-page="rates"] .popbody{padding:15px 18px 18px}
  .paceLink span{font-size:.8rem}
  .paceLink b{font-size:.82rem}
 }
+
+/* 五宝 · 预览、出战和器灵 */
+.artHead,.artHeading,.artSwitch,.artGoal,.artReturn{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.artHead{color:var(--pine);font:600 1.04rem/1.4 var(--serif);margin:0 0 10px}
+.artHead span+span{font:.86rem var(--sans);color:#865e31}
+.artTabs{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px;margin-bottom:11px}
+.artTab{position:relative;display:flex;flex-direction:column;gap:1px;isolation:isolate;padding:6px 0 8px;min-height:86px;border:1px solid var(--line);background:#fffdf6ad;border-radius:7px;color:var(--pine)}
+.artTab[aria-pressed=true]{border-color:#447870;background:#dbe9dd;box-shadow:inset 0 0 0 2px #f7efd6,inset 0 0 0 3px #89a798}
+.artTab strong{font:600 .99rem/1.35 var(--serif);white-space:nowrap}
+.artTab small{position:absolute;font-size:.69rem;right:-1px;top:-2px;line-height:1.55;border-radius:0 7px 0 6px;padding:0 5px;background:#896236;color:#fff7df}
+.artTab.isActive small{background:#245b50}
+.artStage{--aura:#a0c8ca;display:flex;align-items:center;gap:20px;min-height:141px;padding:16px 24px;isolation:isolate;background:radial-gradient(ellipse at left,var(--aura),transparent 53%),linear-gradient(135deg,#fdf9ef,#f7f0dd);border:1px solid #b3ad9375;border-bottom:0;border-radius:9px 9px 0 0}
+.artTone1{--aura:#e0bb82}.artTone2{--aura:#d2c189}.artTone3{--aura:#b4acce}.artTone4{--aura:#a8c8a5}
+.artStage h3{color:#204a48;font:600 1.65rem/1.4 var(--serif);letter-spacing:.09em}
+.artStage p,.artSoul p,.artForge p{font-size:.94rem;line-height:1.65;color:#334e4b}
+.artStage small{font-size:.85rem;color:#835326;letter-spacing:.05em}
+.artHalo{position:relative;flex:none;display:grid;place-items:center;width:115px;aspect-ratio:1;border-radius:50%;background:radial-gradient(circle,#fffdf4 32%,#f3eee1a6 65%,transparent 68%);border:1px solid #b8995773;box-shadow:inset 0 0 0 3px #fff8e667}
+.artHalo:before{content:'';position:absolute;inset:6px;border:1px dashed #93744678;border-radius:50%}
+.artHalo .treasure{width:100%;position:relative}
+.artSwitch{font-size:.86rem;line-height:1.5;color:var(--pine);background:#e2ebe0;border-radius:0 0 8px 8px;border:1px solid #829b8554;min-height:47px;padding:7px 14px;margin-bottom:10px}
+.artSwitch .btn{flex:none}
+.artSwitch strong{margin-left:4px}
+.artOn{white-space:nowrap;color:#216050;font-weight:600}
+.artOn:before{content:'◆';font-size:.68em;margin-right:6px;color:#966735}
+.artReturn{justify-content:flex-end;margin:-6px 0 3px}
+.artTraining{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:11px}
+.artTraining .jBox{margin:0;display:flex;flex-direction:column;justify-content:flex-start;gap:6px}
+.artTraining .artHeading h4{margin:0;color:var(--pine);font:600 1.04rem/1.4 var(--serif)}
+.artHeading small{color:var(--warm)}
+.artTraining .jMeter{margin:0 0 3px}
+.artGoal{font-size:.87rem;line-height:1.4;margin-top:3px}
+.artGoal b{flex:none;color:var(--pine);font-weight:550}
+.artTraining .actions,.artSoul>.btn{margin-top:auto;padding-top:6px}
+.artBattle{display:flex;margin:4px auto 0;font-size:.86rem;color:var(--pine);font-weight:600;min-height:28px;padding:1px 10px}
+@media(max-width:690px){
+ .artTraining{grid-template-columns:1fr;gap:8px;margin-top:8px}
+ .artTabs{gap:4px;margin-bottom:8px}
+ .artTab{padding:4px 0 6px;min-height:73px}
+ .artTab strong{font-size:clamp(.74rem,3.6vw,.9rem)}
+ .artTab small{font-size:.63rem;padding:0 4px}
+ .artTab .treasure{width:min(13vw,54px)}
+ .artHead{font-size:.93rem;margin-bottom:8px}
+ .artHead span+span{font-size:.79rem}
+ .artStage{gap:10px;min-height:118px;padding:10px}
+ .artHalo{width:clamp(68px,22vw,106px)}
+ .artStage h3{font-size:1.24rem}
+ .artStage p,.artSoul p,.artForge p,.artSwitch,.artGoal,.artBattle{font-size:.83rem}
+ .artStage small{font-size:.77rem}
+ .artSwitch{padding:5px 10px;margin-bottom:6px}
+ .artTraining .jBox{gap:4px;padding:10px 12px}
+ .artTraining .actions{margin:0;padding-top:3px}
+ .artSoul>.btn{align-self:end}
+ .artBattle{margin:2px auto 0;min-height:25px}
+}

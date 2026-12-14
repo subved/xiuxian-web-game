@@ -16,14 +16,56 @@ function create(){
   ].map(([mob,z,skill,desc],id)=>({id,mob,z,skill,desc}));
   const traits=[['骁勇','atk',6],['坚韧','def',10],['长生','hp',8],['聪慧','arts',9],['聚灵','speed',10]];
   const treasures=[
-    ['诛仙剑','暴击率提高，暴击追加剑气','剑灵 · 追击伤害再提高 50%'],
-    ['混元鼎','每五回合回复气血，提升丹方成功率','丹灵 · 灵药效果持续时间翻倍'],
-    ['玄黄塔','减免受到的伤害','塔灵 · 受击时反震伤害'],
+    ['诛仙剑','提高暴击率，暴击追加剑气','剑灵 · 剑气伤害提高 35%'],
+    ['混元鼎','每四回合回复气血，提高炼丹与炼器成功率','丹灵 · 回合开始时气血不足一半，获得减伤'],
+    ['玄黄塔','常驻减伤，适合越境迎战','塔灵 · 反震部分受击伤害'],
     ['万魂幡','收集兽魂，每三回合召灵出击','幡灵 · 每两回合召灵一次'],
-    ['山河图','提高静修速度，灵田、矿脉增产','画灵 · 洞府灵草和矿石产量翻倍']
+    ['山河图','静修与收成加成，每逢偶数回合护体','画灵 · 灵田与玄铁产量翻倍，护体增强']
   ];
+  const deeds=[
+    ['暴击触发剑气',100,'次'],['炼成丹药（含自动炼丹）',30,'枚'],
+    ['受击时触发护体',200,'次'],['秘境积攒兽魂',300,'点'],['持图完成灵田或灵矿收成',12,'次']
+  ];
+  const record=(x,id,n=1)=>{
+    if(x.artifact===id&&n>0)x.deeds[id]=Math.min(1e12,x.deeds[id]+n);
+  };
+  const spiritCount=x=>x.spirits.filter(Boolean).length;
+  const spiritCost={wisdom:120,essence:200};
+  const needsEssence=x=>x.artifact>=0&&(x.artLv<10||
+    x.essence<spiritCost.essence*(treasures.length-spiritCount(x)));
+  function useTreasure(s,id){
+    const x=s.paths;
+    x.artifact=id;
+    if(!x.artLv)x.artLv=1;
+    x.mapHold=0;
+    G.log(s,'本命法宝换为「'+treasures[id][0]+'」。','jade');
+  }
+  function switchTreasure(s,id){
+    if(!treasures[id]||!s.clears[0])return '先通关青竹林';
+    const x=s.paths,b=s.run;
+    if(x.artifact===id)return '该法宝已出战';
+    if(b){
+      if(id===b.nextArtifact)return '已预约此法宝';
+      b.nextArtifact=id;
+      return '本轮结束后换为'+treasures[id][0];
+    }
+    useTreasure(s,id);
+    return '已出战 · '+treasures[id][0];
+  }
+  function applySwitch(s,b){
+    if(b.nextArtifact==null)return;
+    useTreasure(s,b.nextArtifact);
+    delete b.nextArtifact;
+  }
+  function canAwaken(x,i){
+    return i>=0&&i<treasures.length&&!x.spirits[i]&&x.artLv>=5&&
+      x.deeds[i]>=deeds[i][1]&&x.wisdom>=spiritCost.wisdom&&x.essence>=spiritCost.essence;
+  }
   const harvestMinutes=5,omenMinutes=60;
   const harvestIn=x=>(harvestMinutes-x.minutes%harvestMinutes)*60000-x.rest;
+  const waitingForMap=x=>x.artifact===4&&x.mapHold+harvestIn(x)<harvestMinutes*60000;
+  const mapYield=x=>x.spirits[4]?2:1.3;
+  const cauldronGuard=s=>.15*training(s).combat;
   const materialRate=.2;
   const arrayBonus=4,essenceBonus=30;
   const buildings=[
@@ -72,14 +114,14 @@ function create(){
   ];
   const training=s=>trainingSteps[Math.min(G.realm(s.lv),trainingSteps.length-1)];
   // Use the same effective values for the character sheet and the combat engine.
-  function artifactStats(s){
-    const x=s.paths,l=x.artLv,k=training(s).combat;
-    switch(x.artifact){
-      case 0:return {crit:Math.round((4+l)*k),blade:(.34+.08*l)*k*(x.awake?1.5:1)};
-      case 1:return {heal:(.05+.012*l)*k,craft:8+l};
-      case 2:return {guard:(.06+l*.014)*k,reflect:x.awake ? .35*k : 0};
-      case 3:return {strike:(.4+l*.1+Math.min(1,x.souls/1000))*k,period:x.awake?2:3};
-      case 4:return {speed:10+4*l,harvest:x.awake?2:1.3};
+  function artifactStats(s,id=s.paths.artifact){
+    const x=s.paths,l=x.artLv||1,k=training(s).combat,awake=x.spirits[id];
+    switch(id){
+      case 0:return {crit:Math.round((3+l)*k),blade:(.30+.06*l)*k*(awake?1.35:1)};
+      case 1:return {heal:(.04+.009*l)*k,craft:8+l,period:4,shelter:awake?cauldronGuard(s):0};
+      case 2:return {guard:(.045+l*.01)*k,reflect:awake ? .22*k : 0};
+      case 3:return {strike:(.4+l*.09+Math.min(1,x.deeds[3]/1000))*k,period:awake?2:3};
+      case 4:return {speed:5+l,harvest:mapYield(x),ward:(.06+.008*l+(awake?.03:0))*k};
       default:return {};
     }
   }
@@ -97,19 +139,31 @@ function create(){
   function init(){
     return {herbs:12,iron:6,sand:4,wisdom:10,fruit:2,cores:list(10),gems:list(3),build:list(6),
       crop:0,autoPill:-1,rest:0,minutes:0,medicine:list(9),effects:list(3),seals:list(9),eggs:list(9),
-      pets:Array(9).fill(null),hatch:null,companion:-1,artifact:-1,essence:0,artLv:0,awake:false,souls:0,
+      pets:Array(9).fill(null),hatch:null,companion:-1,artifact:-1,essence:0,artLv:0,
+      spirits:treasures.map(()=>false),deeds:list(5),mapHold:0,
       style:-1,mastery:list(5),merit:list(3),rank:list(3),floor:0,omen:-1,depths:list(10),runes:0};
   }
   const petOK=p=>p&&int(p.power,100,50)&&int(p.growth,150,80)&&int(p.trait,traits.length-1)&&
     typeof p.rare==='boolean'&&int(p.lv,30,1)&&int(p.xp)&&typeof p.evo==='boolean'&&(!p.evo||p.lv>=5);
+  function migrateTreasures(x){
+    if(!x||x.spirits!==undefined||x.deeds!==undefined||x.mapHold!==undefined)return;
+    if(!int(x.artifact,4,-1)||typeof x.awake!=='boolean'||!int(x.souls)||
+      (x.awake&&(x.artifact<0||x.artLv<5)))throw Error('旧法宝记录无效');
+    x.spirits=treasures.map((_,i)=>i===x.artifact&&x.awake);
+    x.deeds=list(5);x.deeds[3]=x.souls;
+    x.mapHold=x.artifact===4?harvestMinutes*60000:0;
+    delete x.awake;delete x.souls;
+  }
   function valid(x){
-    return x&&['herbs','iron','sand','wisdom','fruit','minutes','essence','souls'].every(k=>int(x[k]))&&
+    return x&&['herbs','iron','sand','wisdom','fruit','minutes','essence'].every(k=>int(x[k]))&&
       vec(x.cores,10)&&vec(x.gems,3)&&vec(x.build,6,10)&&int(x.crop,1)&&int(x.autoPill,2,-1)&&int(x.rest,59999)&&
       vec(x.medicine,9)&&vec(x.effects,3,1e14)&&vec(x.seals,9)&&vec(x.eggs,9)&&Array.isArray(x.pets)&&x.pets.length===9&&
       x.pets.every((p,i)=>p===null||(petOK(p)&&p.id===i))&&
       (x.hatch===null||(petOK(x.hatch)&&int(x.hatch.id,8)&&x.pets[x.hatch.id]))&&
       int(x.companion,8,-1)&&(x.companion<0||x.pets[x.companion])&&int(x.artifact,4,-1)&&int(x.artLv,10)&&
-      ((x.artifact<0)===(x.artLv===0))&&typeof x.awake==='boolean'&&(!x.awake||x.artLv>=5)&&
+      ((x.artifact<0)===(x.artLv===0))&&x.awake===undefined&&x.souls===undefined&&
+      Array.isArray(x.spirits)&&x.spirits.length===5&&x.spirits.every(v=>typeof v==='boolean'&&(!v||x.artLv>=5))&&
+      vec(x.deeds,5)&&int(x.mapHold,harvestMinutes*60000)&&(!x.mapHold||x.artifact===4)&&
       int(x.style,4,-1)&&vec(x.mastery,5,10)&&vec(x.merit,3)&&vec(x.rank,3,5)&&int(x.floor,maxFloor)&&
       int(x.omen,omens.length-1,-1)&&vec(x.depths,10,3)&&int(x.runes);
   }
@@ -167,23 +221,28 @@ function create(){
   const artNeed=l=>25*l*l;
   const learnCost=l=>10*(l+1)**2;
   const success=x=>Math.min(100,72+3*x.build[3]+(x.artifact===1?8+x.artLv:0));
-  function yields(x){
-    const m=x.artifact===4?(x.awake?2:1.3):1;
+  function yields(x,full=true){
+    const m=x.artifact===4&&full?mapYield(x):1;
     return [Math.ceil(x.build[0]*m),Math.ceil(x.build[2]*m),x.build[2]*10,x.build[4]*3,x.build[5]*2];
   }
   function clock(s,ms,rng){
     const x=s.paths;x.rest+=ms;
+    const held=x.artifact===4?x.mapHold+ms:0;
+    x.mapHold=Math.min(harvestMinutes*60000,held);
     while(x.rest>=60000){
       x.rest-=60000;x.minutes++;
       if(x.omen<0&&x.minutes%omenMinutes===0)discover(s,rng);
       if(x.minutes%harvestMinutes!==0)continue;
-      const [field,ore,stones,xp,study]=yields(x);
+      // A batch may span several harvests. Only count time up to this harvest.
+      const full=held-x.rest>=harvestMinutes*60000;
+      const [field,ore,stones,xp,study]=yields(x,full);
+      if(full&&(field||ore))record(x,4);
       if(x.crop)x.fruit+=field;else x.herbs+=field;
       x.iron+=ore;s.stones+=stones;x.wisdom+=study;
       petXp(s,x.pets[x.companion],xp);
       if(x.autoPill>=0&&x.build[3]){
         const made=Math.min(Math.floor(x.herbs/3),Math.ceil(x.build[3]/3));
-        x.herbs-=3*made;s.pills[x.autoPill]+=made;s.crafted+=made;
+        x.herbs-=3*made;s.pills[x.autoPill]+=made;s.crafted+=made;record(x,1,made);
       }
     }
   }
@@ -205,7 +264,7 @@ function create(){
       if(newPet||materials)x.seals[p.id]++;
     }
     if(materials){
-      if(x.artifact===3)x.souls+=1+z;
+      record(x,3,1+z);
       if(s.sect>=0&&(boss||elite))x.merit[s.sect]+=boss?2+z:1;
       if(elite){x.herbs++;x.iron+=1+Math.floor(z/3)}
       if(boss){x.cores[z]++;x.sand+=1+Math.floor(z/3);x.wisdom+=1+z}
@@ -219,7 +278,7 @@ function create(){
   function feedable(s){return G.recycleList(s).filter(it=>it.gem==null&&!it.pins?.length)}
   const foodValue=it=>(it.zone+1)*(it.q+1)*2;
   function devour(s,ids){
-    const x=s.paths;if(x.artifact<0||x.artLv===10&&x.awake)return '当前无需吞噬';
+    const x=s.paths;if(!needsEssence(x))return '当前无需吞噬';
     const list=feedable(s).filter(it=>ids.includes(it.id));
     if(!list.length)return '没有可以吞噬的多余装备';
     const gain=list.reduce((n,it)=>n+foodValue(it),0);
@@ -254,7 +313,7 @@ function create(){
     x.omen=-1;G.log(s,omens[id][0]+' · '+reward,'gold');return reward;
   }
   // All costs and prerequisite checks happen before consuming any resource.
-  function act(s,key,i=0,rng=Math.random){
+  function act(s,key,i=key==='awaken'?s.paths.artifact:0,rng=Math.random){
     const x=s.paths,sect=s.sect;
     if(!int(i,100))return '操作无效';
     switch(key){
@@ -304,10 +363,10 @@ function create(){
         if(x.seals[i]<3||s.stones<150)return '需要 3 兽印与 150 灵石';
         s.stones-=150;x.seals[i]-=3;p.evo=true;return '灵宠化形成兽，协战伤害提升 60%';
       }
-      case 'bind':
-        if(x.artifact>=0)return '已有本命法宝';
-        if(!treasures[i]||!s.clears[0])return '先通关青竹林';
-        x.artifact=i;x.artLv=1;return '已与'+treasures[i][0]+'结契';
+      case 'bind':return switchTreasure(s,i);
+      case 'cancelSwap':
+        if(s.run?.nextArtifact!==i)return '该预约已结束';
+        delete s.run.nextArtifact;return '已取消换宝';
       case 'temper':{
         const l=x.artLv;
         if(!l||l>=10)return '无法继续祭炼';
@@ -315,9 +374,17 @@ function create(){
         if(x.essence<artNeed(l)||s.stones<100*l)return '器韵或灵石不足';
         x.essence-=artNeed(l);s.stones-=100*l;x.artLv++;return '祭炼成功，法宝 '+x.artLv+' 阶';
       }
-      case 'awaken':
-        if(x.awake||x.artLv<5||x.wisdom<120||x.essence<200)return '需五阶法宝、120 心得与 200 器韵';
-        x.awake=true;x.wisdom-=120;x.essence-=200;return '器灵苏醒！';
+      case 'awaken':{
+        const id=x.artifact;
+        if(id<0)return '请先选择本命法宝';
+        if(id!==i)return '请先让此法宝出战';
+        if(x.spirits[id])return '器灵已经苏醒';
+        if(x.deeds[id]<deeds[id][1])return '请先完成这件法宝的修行目标';
+        if(!canAwaken(x,id))return '需五阶法宝、120 心得与 200 器韵';
+        x.spirits[id]=true;x.wisdom-=spiritCost.wisdom;x.essence-=spiritCost.essence;
+        G.log(s,treasures[id][0]+'器灵苏醒！','gold');
+        return '器灵苏醒 · '+treasures[id][0];
+      }
       case 'style':
         if(sect<0||!styles[i])return '先拜入一个宗门';
         x.style=i;return '已运转'+styles[i][0]+'心法';
@@ -353,12 +420,12 @@ function create(){
         x.herbs-=recipe[3];x.iron-=recipe[4];
         if(rng()*100>=success(x))return '丹火过盛，材料损毁';
         const r=rng(),q=r<.08+.01*x.build[3]?2:r<.42?1:0;
-        s.crafted++;x.medicine[i*3+q]++;
+        s.crafted++;x.medicine[i*3+q]++;record(x,1);
         return '炼成'+['下品','上品','极品'][q]+recipe[0];
       }
       case 'drink':{
         if(!x.medicine[i])return '灵丹不足';
-        const n=Math.floor(i/3),duration=(i%3+1)*10*(x.awake&&x.artifact===1?2:1);
+        const n=Math.floor(i/3),duration=(i%3+1)*10;
         if(n===0){const stop=G.practiceStop(s);if(stop)return stop}
         x.medicine[i]--;x.effects[n]=Math.max(s.clock,x.effects[n])+duration*60000;
         return medicines[n][0]+'生效，时长 +'+duration+' 分钟';
@@ -454,9 +521,13 @@ function create(){
       }
     }
     if(x.artifact===0&&critical)hit('诛仙',art.blade);
-    if(x.artifact===1&&t%5===0){healing+=art.heal;notes.push('鼎息')}
+    if(x.artifact===1){
+      if(t%art.period===0){healing+=art.heal;notes.push('鼎息')}
+      if(art.shelter&&b.hp<st.hp*.5){guard*=1-art.shelter;notes.push('丹灵护心')}
+    }
     if(x.artifact===2)guard*=1-art.guard;
     if(x.artifact===3&&t%art.period===0)hit('摄魂',art.strike);
+    if(x.artifact===4&&b.turn%2===0){guard*=1-art.ward;notes.push('山河护体')}
     if(x.effects[1]>s.clock)guard*=.88;
     return {damage,healing,stun,guard,thorns,reflect:art.reflect||0,notes};
   }
@@ -478,6 +549,7 @@ function create(){
     b.reward.stones=r.stones;b.reward.kills=1;b.wins=1;
   }
   return {bind:api=>G=api,init,valid,validGear,pets,traits,treasures,buildings,styles,ranks,rankLevel,rankCost,
+    deeds,record,spiritCount,spiritCost,needsEssence,canAwaken,migrateTreasures,applySwitch,waitingForMap,cauldronGuard,
     shop,medicines,gems,sets,legends,omens,towerMods,maxFloor,setCounts,add,petNeed,buildCost,artNeed,
     learnCost,success,yields,clock,drops,feedable,foodValue,devour,act,washCost,gearAction,petAttack,support,
     arrayBonus,essenceBonus,harvestMinutes,harvestIn,omenMinutes,materialRate,training,artifactStats,styleStats,towerZone,guardian,towerReward,conquer};

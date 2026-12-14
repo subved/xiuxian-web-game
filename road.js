@@ -75,7 +75,7 @@ function goal(G,s,c,j){
     case 'pet': label='最高灵宠等级';value=peak(pets(s),'lv');page=2;break;
     case 'evo': label='进化一只灵宠';value=pets(s).filter(p=>p.evo).length;page=2;break;
     case 'art': label='本命法宝阶数';value=x.artLv;page=3;break;
-    case 'awake': label='唤醒器灵';value=+x.awake;page=3;break;
+    case 'awake': label='唤醒任一器灵';value=G.X.spiritCount(x);page=3;break;
     case 'spells': label='法术达 '+k+' 重';value=s.known.filter(v=>v>=k).length;page='spells';break;
     case 'style': label='心法达 '+k+' 重';value=x.mastery.filter(v=>v>=k).length;page=6;break;
     case 'mark': label='穿戴灵纹装备';value=s.equip.filter(g=>g?.mark>=k).length;page=5;break;

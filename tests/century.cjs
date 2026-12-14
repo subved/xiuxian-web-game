@@ -33,7 +33,7 @@ function build(c,sect,i){
   const s=loadout(z,sect,i,0,'farmed'),x=s.paths,cap=R.limit(lv);
   s.lv=lv;s.xp=0;s.road.time=R.at[lv];s.road.marks.fill(15,0,c);s.road.marks[c]=7;
   s.forge.fill(cap.forge);x.pets[x.companion].lv=cap.pet;
-  x.artLv=cap.art;x.awake=x.artLv>=5;x.mastery[x.style]=cap.style;
+  x.artLv=cap.art;x.spirits[x.artifact]=x.artLv>=5;x.mastery[x.style]=cap.style;
   return s;
 }
 function duel(s,c,i){
