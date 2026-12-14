@@ -18,7 +18,7 @@ function create(){
   const treasures=[
     ['诛仙剑','暴击率提高，暴击追加剑气','剑灵 · 追击伤害再提高 50%'],
     ['混元鼎','每五回合回复气血，提升丹方成功率','丹灵 · 灵药效果持续时间翻倍'],
-    ['玄黄塔','减免受到的伤害','塔灵 · 反震所受伤害的 35%'],
+    ['玄黄塔','减免受到的伤害','塔灵 · 受击时反震伤害'],
     ['万魂幡','收集兽魂，每三回合召灵出击','幡灵 · 每两回合召灵一次'],
     ['山河图','提高静修速度，灵田、矿脉增产','画灵 · 洞府灵草和矿石产量翻倍']
   ];
@@ -61,6 +61,35 @@ function create(){
   ];
   const towerMods=['叠甲 · 防御翻倍','狂战 · 攻击提高 25%','再生 · 每回合回血 3%','碎甲 · 忽略 30% 防御'];
   const maxFloor=81;
+  // Keyed only by the character's realm. Equipment and saved levels never change.
+  const trainingSteps=[
+    {forge:3,combat:.30},{forge:3,combat:.35},{forge:4,combat:.40},
+    {forge:6,combat:.55},{forge:10,combat:.80},{forge:12,combat:1}
+  ];
+  const training=s=>trainingSteps[Math.min(G.realm(s.lv),trainingSteps.length-1)];
+  // Use the same effective values for the character sheet and the combat engine.
+  function artifactStats(s){
+    const x=s.paths,l=x.artLv,k=training(s).combat;
+    switch(x.artifact){
+      case 0:return {crit:Math.round((4+l)*k),blade:(.34+.08*l)*k*(x.awake?1.5:1)};
+      case 1:return {heal:(.05+.012*l)*k,craft:8+l};
+      case 2:return {guard:(.06+l*.014)*k,reflect:x.awake ? .35*k : 0};
+      case 3:return {strike:(.4+l*.1+Math.min(1,x.souls/1000))*k,period:x.awake?2:3};
+      case 4:return {speed:10+4*l,harvest:x.awake?2:1.3};
+      default:return {};
+    }
+  }
+  function styleStats(s,id=s.paths.style){
+    const l=s.paths.mastery[id],k=training(s).combat;
+    switch(id){
+      case 0:return {crit:Math.round((4+l)*k),blade:(.55+.1*l)*k};
+      case 1:return {arts:Math.round((12+l*3)*k)};
+      case 2:return {hp:Math.round((12+l*3)*k),thorns:(.035+.006*l)*k};
+      case 3:return {poison:(.12+.021*l)*k};
+      case 4:return {summon:(.54+.1*l)*k,pet:(.55+.06*l)*k};
+      default:return {};
+    }
+  }
   function init(){
     return {herbs:12,iron:6,sand:4,wisdom:10,fruit:2,cores:list(10),gems:list(3),build:list(6),
       crop:0,autoPill:-1,rest:0,minutes:0,medicine:list(9),effects:list(3),seals:list(9),eggs:list(9),
@@ -109,14 +138,13 @@ function create(){
       const [,key,v]=traits[buddy.trait];a[key]+=v*(buddy.rare?2:1);
       if(x.companion===7){a.atk+=10;a.hp+=10;a.def+=10}
     }
-    if(x.artifact===0)a.crit+=4+x.artLv;
-    if(x.artifact===4)a.speed+=10+4*x.artLv;
+    if(x.artifact===0)a.crit+=artifactStats(s).crit;
+    if(x.artifact===4)a.speed+=artifactStats(s).speed;
     const rank=x.rank[s.sect]||0;
     a.atk+=rank*3;a.speed+=rank*3;
-    const n=x.mastery[x.style]||0;
-    if(x.style===0)a.crit+=4+n;
-    if(x.style===1)a.arts+=12+n*3;
-    if(x.style===2)a.hp+=12+n*3;
+    if(x.style===0)a.crit+=styleStats(s).crit;
+    if(x.style===1)a.arts+=styleStats(s).arts;
+    if(x.style===2)a.hp+=styleStats(s).hp;
   }
   const petNeed=p=>p.lv*25;
   function petXp(p,n){
@@ -386,19 +414,20 @@ function create(){
   function petAttack(s){
     const x=s.paths,p=x.pets[x.companion];
     if(!p)return 0;
-    return (.12+p.power*.0015+p.lv*p.growth*.00008)*(p.evo?1.6:1)*(p.rare?1.25:1)*
-      (x.effects[2]>s.clock?2:1)*(x.style===4?1.55+x.mastery[4]*.06:1);
+    const base=(.12+p.power*.0015+p.lv*p.growth*.00008)*training(s).combat;
+    return base*(p.evo?1.6:1)*(p.rare?1.25:1)*
+      (x.effects[2]>s.clock?2:1)*(x.style===4?1+styleStats(s).pet:1);
   }
   function support(s,b,st,critical){
-    const x=s.paths,id=x.companion,t=b.round,lv=x.mastery[x.style]||0,l=x.artLv;
+    const x=s.paths,id=x.companion,t=b.round,style=styleStats(s),art=artifactStats(s);
     let damage=0,healing=0,stun=false,guard=1,thorns=0;
     const notes=[];
     const hit=(name,k)=>{damage+=Math.round(st.atk*k);notes.push(name)};
-    if(x.style===0&&t%3===0)hit('剑气',.55+.1*lv);
+    if(x.style===0&&t%3===0)hit('剑气',style.blade);
     if(x.style===1&&t%4===0){for(let j=0;j<b.cd.length;j++)if(b.cd[j])b.cd[j]--;notes.push('凝法')}
-    if(x.style===2)thorns=Math.round(st.hp*(.035+lv*.006));
-    if(x.style===3)hit('毒伤×'+Math.min(5,b.turn),Math.min(5,b.turn)*(.12+.021*lv));
-    if(x.style===4&&t%2===0)hit('召灵',.54+.1*lv);
+    if(x.style===2)thorns=Math.round(st.hp*style.thorns);
+    if(x.style===3)hit('毒伤×'+Math.min(5,b.turn),Math.min(5,b.turn)*style.poison);
+    if(x.style===4&&t%2===0)hit('召灵',style.summon);
     if(id>=0){
       if(id===4)guard*=.84;if(id===2)guard*=.92;
       if(t%2===0||id===1&&t%5===0){
@@ -408,12 +437,12 @@ function create(){
         if(id===5)healing+=.035;
       }
     }
-    if(x.artifact===0&&critical)hit('诛仙',(.34+.08*l)*(x.awake?1.5:1));
-    if(x.artifact===1&&t%5===0){healing+=.05+.012*l;notes.push('鼎息')}
-    if(x.artifact===2)guard*=1-(.06+l*.014);
-    if(x.artifact===3&&t%(x.awake?2:3)===0)hit('摄魂',.4+l*.1+Math.min(1,x.souls/1000));
+    if(x.artifact===0&&critical)hit('诛仙',art.blade);
+    if(x.artifact===1&&t%5===0){healing+=art.heal;notes.push('鼎息')}
+    if(x.artifact===2)guard*=1-art.guard;
+    if(x.artifact===3&&t%art.period===0)hit('摄魂',art.strike);
     if(x.effects[1]>s.clock)guard*=.88;
-    return {damage,healing,stun,guard,thorns,notes};
+    return {damage,healing,stun,guard,thorns,reflect:art.reflect||0,notes};
   }
   const towerZone=n=>Math.min(9,Math.floor((n-1)/8));
   function guardian(n){
@@ -435,7 +464,7 @@ function create(){
   return {bind:api=>G=api,init,valid,validGear,pets,traits,treasures,buildings,styles,ranks,rankLevel,rankCost,
     shop,medicines,gems,sets,legends,omens,towerMods,maxFloor,setCounts,add,petNeed,buildCost,artNeed,
     learnCost,success,yields,clock,drops,feedable,foodValue,devour,act,washCost,gearAction,petAttack,support,
-    towerZone,guardian,towerReward,conquer};
+    training,artifactStats,styleStats,towerZone,guardian,towerReward,conquer};
 }
 if(typeof module!=='undefined'&&module.exports)module.exports=create;
 else root.YunPaths=create;

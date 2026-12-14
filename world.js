@@ -317,12 +317,13 @@
     gain(s,Math.round(rate(s)*5));return '';
   }
   const baseValues=[8.5,4,48,5.5];
-  function boost(s,it){
+  function boost(s,it,level){
     if(!it)return 0;
     // Early divine finds remain usable as the player outgrows the original zone.
     const value=divine(it)?Math.max(it.value,baseValues[it.slot]*3.4*1.099**s.lv):it.value;
     const factor=divine(it)?1:1-([.69,.35,.17][it.zone]||0)*(1-.12*it.q);
-    return Math.max(1,Math.round(value*factor*(1+.12*s.forge[it.slot])*(1+tiers[it.mark||0].bonus/100)));
+    const forgeFactor=1+X.training(s).forge/100*(level??s.forge[it.slot]);
+    return Math.max(1,Math.round(value*factor*forgeFactor*(1+tiers[it.mark||0].bonus/100)));
   }
   function stats(s,equipment=s.equip) {
     const b=1.099**s.lv;
@@ -337,7 +338,7 @@
     const offense=atk*5*(1+.5*total)*(1+crit*(critDmg-100)/10000)*(divine(equipment[0])?1.18:1);
     const defense=(def*6+hp*.4)*(divine(equipment[1])?1.25:1)*(divine(equipment[2])?1.15:1);
     const pet=X.petAttack(s),x=s.paths;
-    const potential=pet*.32+(x.artLv*.012)+(x.style<0?0:.06+x.mastery[x.style]*.008);
+    const potential=pet*.32+X.training(s).combat*(x.artLv*.012+(x.style<0?0:.06+x.mastery[x.style]*.008));
     return {atk,def,hp,crit,critDmg,bonus:a,power:Math.round((offense+defense)*(1+potential))};
   }
   const skillFactor=(s,id,a=bonuses(s))=>(1+Math.max(0,s.known[id]-1)*.2)*(1+(aptitude(s,spells[id].school).bonus+a.arts)/100);
@@ -662,7 +663,7 @@
     }
     if(b.hp<=0)finish(s,'loss');
     else if(hit){
-      const back=support.thorns+(s.paths.awake&&s.paths.artifact===2?Math.round(hit*.35):0);
+      const back=support.thorns+Math.round(hit*support.reflect);
       if(back){const absorbed=wound(b,m,back);line(b,'反震 −'+(back-absorbed));if(!b.enemy)kill(s,b,m,rng)}
     }
     return event;
@@ -809,7 +810,8 @@
         (b===s.run&&(b.between||b.enemy>foe(b).hp||s.trialWon===b.trial)))throw Error('试炼存档无效');
     }
     if(s.lv===MAX)s.xp=0;
-    if(legacy)clampLife(s);
+    // Some earlier saves used a larger HP bonus for the same equipment.
+    clampLife(s);
     return s;
   }
   const api={MAX,CAP,BAG,rank,need,slots,props,qualities,pills,schools,spells,zones,beasts,powers,missions,realms,

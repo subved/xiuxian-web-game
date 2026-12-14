@@ -1,0 +1,102 @@
+'use strict';
+const {test}=require('node:test');
+const assert=require('node:assert/strict');
+const {G,loadout,fight,sample}=require('./progression.cjs');
+const {endgame}=require('./endgame.cjs');
+const X=G.X,half=()=>.5;
+const reload=s=>G.restore(JSON.stringify(s));
+const close=(a,b)=>assert.ok(Math.abs(a-b)<1e-9,`${a} ≠ ${b}`);
+test('境界决定强化和养成比例，同境切换地图、难度和关卡不会改变玩家属性',()=>{
+  const s=loadout(3,2,61,0,'all');
+  const gear=G.makeGear(s,7,0,3,half);gear.value=100;s.forge[0]=7;
+  for(let realm=0;realm<9;realm++){
+    const forge=[3,3,4,6,10,12,12,12,12][realm],combat=[.30,.35,.40,.55,.80,1,1,1,1][realm];
+    for(const offset of [0,8]){
+      s.lv=realm*9+offset;
+      assert.deepEqual(X.training(s),{forge,combat});
+      assert.equal(G.boost(s,gear),100+7*forge);
+      assert.equal(G.boost(s,gear,8),100+8*forge);
+    }
+  }
+  s.paths.depths[0]=3;const stats=G.stats(s);
+  for(let k=0;k<4;k++){
+    assert.equal(G.start(s,0,k),'');assert.deepEqual(G.stats(s),stats);G.finish(s,'leave');
+  }
+});
+test('突破立即释放已投入的等级，进化、资质、祭炼、心法与装备不重置',()=>{
+  const s=loadout(2,0,1,0,'all'),x=s.paths;
+  s.lv=17;s.xp=G.need(s.lv);s.crafted=3;
+  const before=G.stats(s),saved=[s.equip,s.forge,x.pets,x.artLv,x.mastery].map(v=>JSON.stringify(v));
+  assert.equal(G.breakthrough(s,2),'');assert.equal(s.lv,18);
+  assert.ok(G.stats(s).power>before.power);
+  assert.deepEqual([s.equip,s.forge,x.pets,x.artLv,x.mastery].map(v=>JSON.stringify(v)),saved);
+  assert.deepEqual(reload(s),s);
+});
+test('前期的灵宠协战、御灵增幅与法宝各自计算一次，非战斗加成不变',()=>{
+  const s=loadout(1,0,1,0,'all'),x=s.paths,pet=x.pets[0];
+  x.style=4;x.mastery[4]=5;x.build[0]=2;x.build[2]=3;
+  const base=(.12+pet.power*.0015+pet.lv*pet.growth*.00008)*1.6*(pet.rare?1.25:1);
+  for(const [lv,k] of [[5,.30],[21,.4],[45,1],[80,1]]){
+    s.lv=lv;
+    close(X.petAttack(s),base*k*(1+.85*k));
+    x.artifact=4;x.artLv=5;x.awake=true;
+    const rooms=X.yields(x);assert.equal(X.artifactStats(s).speed,30);
+    assert.equal(rooms[0],2*x.build[0]);
+    x.artifact=1;close(X.artifactStats(s).heal,.11*k);assert.equal(X.success(x),85);
+    assert.equal(X.styleStats(s,1).arts,Math.round(12*k));
+  }
+});
+test('五种流派和五件法宝的面板与同一回合实战读数一致',()=>{
+  const s=loadout(3,0,5,0,'all'),x=s.paths;
+  x.companion=-1;x.artLv=7;x.awake=true;x.mastery.fill(7);
+  const st={atk:10000,hp:10000},round=()=>({round:30,turn:5,cd:[3,1]});
+  for(const lv of [0,22,31,41,45,80]){
+    s.lv=lv;x.style=-1;
+    for(let i=0;i<5;i++){
+      x.artifact=i;
+      const art=X.artifactStats(s),r=X.support(s,round(),st,true);
+      if(i===0)assert.equal(r.damage,Math.round(st.atk*art.blade));
+      if(i===1)close(r.healing,art.heal);
+      if(i===2){close(1-r.guard,art.guard);close(r.reflect,art.reflect)}
+      if(i===3)assert.equal(r.damage,Math.round(st.atk*art.strike));
+      if(i===4)assert.equal(r.damage,0);
+    }
+    x.artifact=-1;x.artLv=0;x.awake=false;
+    for(let i=0;i<5;i++){
+      x.style=i;const v=X.styleStats(s),b=round();b.round=60;
+      const r=X.support(s,b,st,false);
+      if(i===0)assert.equal(r.damage,Math.round(st.atk*v.blade));
+      if(i===1)assert.deepEqual(b.cd,[2,0]);
+      if(i===2)assert.equal(r.thorns,Math.round(st.hp*v.thorns));
+      if(i===3)assert.equal(r.damage,Math.round(st.atk*5*v.poison));
+      if(i===4)assert.equal(r.damage,Math.round(st.atk*v.summon));
+    }
+    x.artLv=7;x.awake=true;
+  }
+});
+test('导入旧战斗只截去超出新上限的气血，不治疗受伤角色，不改冷却与掉落',()=>{
+  const s=loadout(3,1,2,0,'all');
+  G.start(s,3);G.beat(s,half);
+  const max=G.stats(s).hp;
+  s.run.hp=max+400;
+  assert.deepEqual(reload(s).run,{...s.run,hp:max});
+  s.run.hp=1;assert.deepEqual(reload(s),s);
+});
+test('金丹四重的随机四件套仍有提升空间，强化不能单独保送过关',()=>{
+  const [base,forge,pet,artifact,all]=['base','forge','pet','artifact','all'].map(id=>sample(3,0,id,50));
+  assert.ok(base.win<forge.win&&forge.win<pet.win&&pet.win<artifact.win&&artifact.win<all.win);
+  assert.ok(forge.win/forge.n<.8);
+  assert.ok(all.win/all.n<.97&&all.win/all.n>.7);
+  assert.ok(all.cast/all.win>.9);
+  assert.equal(all.stalled,0);
+});
+test('四类养成都已投入时，三宗都能在炼虚以后的正常强度通关，炼狱有胜有败',()=>{
+  for(let school=0;school<3;school++){
+    const s=loadout(6,school,1,0,'farmed');assert.equal(fight(s,6,0,1).win,1);
+  }
+  const wins=[];
+  for(let i=1;i<=12;i++){
+    const r=fight(endgame(i),9,3,i);assert.equal(r.stalled,0);wins.push(r.win);
+  }
+  assert.ok(wins.includes(1)&&wins.includes(0));
+});

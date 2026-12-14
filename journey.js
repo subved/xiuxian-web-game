@@ -4,6 +4,7 @@ window.YunJourney=function({G,read,panel,btn,chip,icon,beast,openView,popup,clos
   const X=G.X;
   let page=0,chosen=-1,forgeZone=-1,slot=0,targetId=0,foodIds=[];
   const x=()=>read().paths;
+  const percent=v=>Math.round(10000*v)/100+'%';
   const tile=i=>`<i class="treasure s${i}" aria-hidden="true"></i>`;
   const baby=i=>`<i class="cub" aria-hidden="true" style="background-position:${i%3*50}% ${Math.floor(i/3)*50}%"></i>`;
   const action=(key,t,i=0,on=false,disabled=false)=>btn('x-'+key,t,'btn smallbtn'+(on?' primary':''),i,disabled);
@@ -21,6 +22,22 @@ window.YunJourney=function({G,read,panel,btn,chip,icon,beast,openView,popup,clos
   const sum=a=>a.reduce((v,t)=>v+t,0);
   const alert=()=>x().omen>=0||!!x().hatch||x().eggs.some((v,i)=>v&&!x().pets[i]);
   const petName=i=>G.beasts[X.pets[i].mob];
+  function trainingLink(){
+    const s=read(),r=X.training(s);
+    return btn('x-training',G.realms[G.realm(s.lv)]+'期 · 强化每级 +'+r.forge+'% · 战斗加成生效 '+percent(r.combat),'link trainingLink');
+  }
+  function trainingGuide(){
+    const current=Math.min(5,G.realm(read().lv));
+    popup('境界与养成',`<p class="jNote">突破大境界后，已投入的强化等级和培养进度自动按新境界生效。切换秘境或难度不会改变角色加成。</p>
+      <table class="tierTable trainingTable"><thead><tr><th>境界</th><th>强化每级</th><th>战斗加成比例</th></tr></thead>
+      <tbody>${G.realms.slice(0,6).map((realm,i)=>{
+        const r=X.training({lv:i*9});
+        return `<tr ${i===current?'aria-current="true"':''}><th>${realm}${i===5?'及以上':''}</th><td>+${r.forge}%</td><td>${percent(r.combat)}</td></tr>`;
+      }).join('')}</tbody></table>
+      <div class="desc"><strong>装备强化</strong>按当前境界，每级提高该部位装备的一定比例主属性。换装保留强化等级。</div>
+      <div class="desc"><strong>战斗加成比例</strong>灵宠协战伤害、法宝和流派的战斗数值按表中比例生效。各页面已计入该比例。灵宠天赋、定身、复生、冷却、静修、炼丹和洞府产出不受影响。</div>
+      <div class="actions">${btn('close','知道了','btn primary')}</div>`);
+  }
   function hub(){
     const s=read(),a=x(),buds=a.pets.filter(Boolean).length;
     const hints=['','建筑 '+sum(a.build)+' 级',a.hatch?'待选天赋':sum(a.eggs)?'待孵化 '+sum(a.eggs):'已结契 '+buds+' / 9',
@@ -34,7 +51,7 @@ window.YunJourney=function({G,read,panel,btn,chip,icon,beast,openView,popup,clos
         const id=i+1,mark=id===2&&(a.hatch||sum(a.eggs))||id===9&&a.omen>=0;
         return go(id,art(id===3&&a.artifact>=0?a.artifact:k)+info(title,hints[id]),'jTile'+(mark?' waiting':''));
       }).join('')}</div>
-      ${strip(['灵草',a.herbs],['玄铁',a.iron],['心得',a.wisdom],['洗髓砂',a.sand])}`;
+      ${strip(['灵草',a.herbs],['玄铁',a.iron],['心得',a.wisdom],['洗髓砂',a.sand])}${trainingLink()}`;
   }
   function farm(){
     const a=x(),s=read(),[field,ore,stones,xp,study]=X.yields(a);
@@ -76,7 +93,7 @@ window.YunJourney=function({G,read,panel,btn,chip,icon,beast,openView,popup,clos
   function pets(){
     const a=x(),i=petIndex(),p=a.pets[i],d=X.pets[i];
     const has=a.companion===i;
-    return jhead(2,has?'协战威力 '+Math.round(X.petAttack(read())*100)+'%':a.companion<0?'尚未出战':petName(a.companion)+'出战')+
+    return jhead(2,has?'基础协战伤害 '+percent(X.petAttack(read())):a.companion<0?'尚未出战':petName(a.companion)+'出战')+
       (a.hatch?`<div class="jPrompt">待选 · ${petName(a.hatch.id)}${action('compare','对比天赋',0,true)}</div>`:'')+
       `<div class="petLine">${X.pets.map((_,j)=>btn('x-pet',buddyPic(j)+'<span>'+petName(j)+'</span>'+(a.eggs[j]?'<b>'+a.eggs[j]+'</b>':a.companion===j?'<b>战</b>':''),'petPick'+(i===j?' picked':'')+(!a.pets[j]&&!a.eggs[j]?' ghost':''),j)).join('')}</div>
       <div class="petMain"><div class="petPicture">${buddyPic(i)}</div><div><h3>${petName(i)} ${p?'<small>'+(p.evo?'成兽':'幼兽')+' · '+p.lv+' 级</small>':''}</h3>
@@ -100,13 +117,15 @@ window.YunJourney=function({G,read,panel,btn,chip,icon,beast,openView,popup,clos
     const a=x(),s=read(),i=a.artifact,l=a.artLv;
     if(i<0)return jhead(3,'一人一宝')+`<p class="jNote">${s.clears[0]?'本命法宝只可选择一次，请慎选。':'通关青竹林后可认主。'}</p>`+
       X.treasures.map(([name,desc,awake],j)=>row(tile(j),name,desc+'<br>'+awake,action('bond','认主',j,true,!s.clears[0]))).join('');
-    const [name,desc,awake]=X.treasures[i],stats=[
-      '暴击率 +'+(4+l)+'%，暴击追加 '+Math.round((34+8*l)*(a.awake?1.5:1))+'% 攻击',
-      '每五回合回复 '+(5+l*1.2).toFixed(1)+'% 气血，丹器成功率 +'+(8+l)+'%',
-      '减伤 '+(6+1.4*l).toFixed(1)+'%',
-      '已收兽魂 '+n(a.souls)+'，每次附加 '+Math.round(40+l*10+Math.min(100,a.souls/10))+'% 攻击',
-      '静修 +'+(10+4*l)+'%，灵田、矿石产量 ×'+(a.awake?2:1.3)];
-    return jhead(3,chip(s.stones))+`<div class="jFeature">${tile(i)}<div><h3>${name} · ${l} 阶</h3><p>${desc}</p><small>${stats[i]}</small></div></div>
+    const [name,desc,awake]=X.treasures[i],v=X.artifactStats(s);
+    const stats=[
+      ()=>`暴击率 +${v.crit}%，暴击追加攻击的 ${percent(v.blade)}`,
+      ()=>`每五回合回复 ${percent(v.heal)} 气血，丹器成功率 +${v.craft}%`,
+      ()=>`减伤 ${percent(v.guard)}${v.reflect?'，反震所受伤害的 '+percent(v.reflect):''}`,
+      ()=>`已收兽魂 ${n(a.souls)}，每 ${v.period} 回合附加攻击的 ${percent(v.strike)}`,
+      ()=>`静修 +${v.speed}%，灵田、矿石产量 ×${v.harvest}`
+    ][i]();
+    return jhead(3,chip(s.stones))+`<div class="jFeature">${tile(i)}<div><h3>${name} · ${l} 阶</h3><p>${desc}</p><small>${stats}</small></div></div>
       ${strip(['器韵',a.essence],['心得',a.wisdom])}
       <div class="jBox"><h4>祭炼</h4>${l===10?'已至十阶':bar(a.essence,X.artNeed(l))+'<small>消耗 '+X.artNeed(l)+' 器韵与 '+l*100+' 灵石</small>'}
        <div class="actions">${action('consumeGear','吞噬多余装备')}${action('temper','祭炼一阶',0,true,l===10)}</div></div>
@@ -199,13 +218,23 @@ window.YunJourney=function({G,read,panel,btn,chip,icon,beast,openView,popup,clos
       <div class="jChoices">${G.pills.map((p,i)=>action('donate',p.name+' ×5',i,false,s.pills[i]<5)).join('')}</div>
       <h4 class="jSection">功勋阁</h4>${X.shop.map(([label,c],i)=>row(tile([5,7,10,13,12][i]),label,'消耗 '+c+' 贡献',action('exchange','兑换',i,false,a.merit[j]<c))).join('')}`;
   }
+  function styleText(s,id){
+    const v=X.styleStats(s,id);
+    switch(id){
+      case 0:return `暴击率 +${v.crit}%，每三回合追加攻击的 ${percent(v.blade)}`;
+      case 1:return `法术威力 +${v.arts}%，每四回合法术冷却缩短一回合`;
+      case 2:return `气血 +${v.hp}%，受击时反震气血上限的 ${percent(v.thorns)}`;
+      case 3:return `每回合叠一层毒，每层造成攻击的 ${percent(v.poison)}，至多五层，换敌重置`;
+      case 4:return `灵宠协战 +${percent(v.pet)}，每两回合召灵追加攻击的 ${percent(v.summon)}`;
+    }
+  }
   function styles(){
     const a=x(),s=read();
     return jhead(6,'心得 '+n(a.wisdom))+`<p class="jNote">入门后可自由切换一门心法，与已装配的法术同时生效。精进保留。通关秘境或经营藏经阁获得心得。</p>`+
       (s.sect<0?btn('sect','先去拜师','btn primary'):'')+
-      X.styles.map(([name,move,desc],i)=>{
+      X.styles.map(([name,move],i)=>{
         const l=a.mastery[i],on=a.style===i;
-        return row(tile([0,4,2,5,3][i]),name+' · '+move+' '+l+' 重',desc,
+        return row(tile([0,4,2,5,3][i]),name+' · '+move+' '+l+' 重',styleText(s,i),
           action('style',on?'运转中':'运转',i,on,on||s.sect<0)+action('study',l===10?'已圆满':'精进 · '+X.learnCost(l),i,false,l===10||s.sect<0));
       }).join('')+`<div class="actions">${btn('spells','装配法术','btn')}${go(1,'建藏经阁 ›')}</div>`;
   }
@@ -265,6 +294,7 @@ window.YunJourney=function({G,read,panel,btn,chip,icon,beast,openView,popup,clos
   function handle(key,i){
     const s=read(),a=x();
     if(key==='go')return jump(i);
+    if(key==='training')return trainingGuide();
     if(key==='monster')return showMonster(i);
     if(key==='tower'){
       const err=G.startTower(s);
@@ -294,5 +324,5 @@ window.YunJourney=function({G,read,panel,btn,chip,icon,beast,openView,popup,clos
     if(key==='hatch'&&a.hatch)return compare();
     notify(msg);
   }
-  return {render,alert,jump,handle,quick,setInfo,result,legends,buddyPic,petName,reset(){page=0;chosen=-1;forgeZone=-1;targetId=0}};
+  return {render,alert,jump,handle,quick,setInfo,result,legends,buddyPic,petName,trainingLink,reset(){page=0;chosen=-1;forgeZone=-1;targetId=0}};
 };

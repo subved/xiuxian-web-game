@@ -107,7 +107,10 @@ test('五种随机精英特性入场判定、读档不重抽，普通难度无�
 });
 test('每位首领双技能轮换，半血后狂暴，出招时免疫定身',()=>{
   for(const z of G.zones){
-    const s=enter(z.i,1,true),b=s.run;b.hp=1e9;
+    const s=enter(z.i,1,true),b=s.run;
+    // Use a real HP pool so that an imported mid-fight save is already in bounds.
+    s.equip[1]=G.legend(s,6,half);s.equip[2]=G.makeGear(s,9,2,4,half);
+    s.forge[1]=s.forge[2]=12;b.hp=G.stats(s).hp;
     assert.deepEqual([1,2,3,4,5,6].map(t=>G.special(b,t)?.[0]),
       [undefined,G.powers[z.i][0],undefined,G.tactics[z.i][0],undefined,G.powers[z.i][0]]);
     b.turn=1;b.enemy=Math.floor(b.enemy/2);s.known[4]=1;s.active=[4];

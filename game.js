@@ -197,6 +197,7 @@ function showProfile(){
   const st=G.stats(s);
   popup('道友名录',`<div class="summary"><span class="avatar">${icon(0)}</span><h4>${safe(s.name)} ${btn('rename',ico('edit')+'改名','link')}</h4><p>${G.rank(s.lv)} · ${G.schools[s.sect]?.name||'散修'}</p></div>
     ${fatePanel()}
+    ${J.trainingLink()}
     <div class="facts">${[['战力',n(st.power)],['气血',n(st.hp)],['攻击',n(st.atk)],['防御',n(st.def)],['暴击率',st.crit+'%'],['暴击伤害',st.critDmg+'%'],['击败妖兽',n(s.kills)],['神装',G.divineCount(s)+' 件'],['通关秘境',n(sum(s.clears))+' 次'],['仙途指引',s.quest+' / '+G.missions.length]].map(([k,v])=>`<span>${k} <b>${v}</b></span>`).join('')}</div>
     <div class="actions profileLinks">${btn('roles','切换形象','btn smallbtn') }${btn('realms','九境图 · 破境条件','btn smallbtn')}</div>
     <div class="actions">${btn('bag','查看装备')}${btn('spells','查看法术','btn primary')}</div>`);
@@ -491,7 +492,7 @@ function detail(id){
   gear[i]=g;
   const delta=G.stats(s,gear).power-G.stats(s).power;
   const change=G.rate(s,gear)-G.rate(s);
-  const score=G.score(s,g);
+  const score=G.score(s,g),level=s.forge[i],rate=X.training(s).forge;
   const tags=g.mods.map(([key,v])=>{
     const a=G.affixes[key];
     return `<div><strong>${a.name}</strong><span>${a.label}</span><b>+${v}%</b></div>`;
@@ -503,7 +504,8 @@ function detail(id){
     <small>${G.zones[g.zone].name} · 评分 ${n(score)} · 强化 +${s.forge[i]}</small></div>
     ${myth?'':btn('lockGear',ico('lock')+(g.locked?'解锁':'锁定'),'link',id)}</div>
     <div class="gearMain"><strong>${G.props[i]} +${n(G.boost(s,g))}</strong>
-      ${worn?'<small>每级强化 +12% 基础属性</small>':`<small>换装战力 <b class="${delta>=0?'jade':'red'}">${delta>0?'+':''}${n(delta)}</b>${change?' · 修为 '+(change>0?'+':'')+change.toFixed(1)+'/秒':''}</small>`}</div>
+      ${worn?`<small>${G.realms[G.realm(s.lv)]}期每级 +${rate}% · 当前 +${level*rate}%</small>`:`<small>换装战力 <b class="${delta>=0?'jade':'red'}">${delta>0?'+':''}${n(delta)}</b>${change?' · 修为 '+(change>0?'+':'')+change.toFixed(1)+'/秒':''}</small>`}</div>
+    ${worn&&level<12?`<p class="jNote">下一级 · ${G.props[i]} +${n(G.boost(s,g,level+1))}${G.boost(s,g,level+1)===G.boost(s,g)?'（取整后数值相同，强化等级保留）':''}</p>`:''}
     <div class="mods">${tags}</div>
     ${J.setInfo(g)}
     ${myth?`<div class="divineSkill"><strong>神通 · ${G.relics[i].skill}</strong><p>${G.relics[i].effect}</p><small>基础属性随境界成长 · 永久锁定</small></div>`:''}
