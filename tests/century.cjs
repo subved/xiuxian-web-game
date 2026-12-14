@@ -11,7 +11,7 @@ function timeline(profile){
   G.chooseRole(s,'female','云归客');
   if(profile==='trained'||profile==='once'){s.fate.grade=2;s.paths.build[1]=10;s.sect=1}
   if(fast)G.gain(s,1e12);
-  const interval=profile==='once'?R.day:G.CAP;
+  const interval=profile==='once'?R.day:R.day/3;
   for(let to=1;to<=9;to++){
     const level=Math.min(to*9-1,80);
     while(s.lv<level||(to<9&&!G.ready(s))){

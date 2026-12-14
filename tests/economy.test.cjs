@@ -40,8 +40,8 @@ test('每档首通保底，之后装备、丹药和材料可以全部落空，�
   }
 });
 test('重复刷取的装备、丹药、材料各自独立判定，四档装备附带相应灵纹',()=>{
-  for(let t=0;t<4;t++)for(const [w,gear,pill] of [[0,.01,.01],[2,.03,.01],[boss,[.06,.08,.1,.12][t],.08]]){
-    const rate=w===boss ? .32 : .2;
+  for(let t=0;t<4;t++)for(const [w,gear,pill] of [[0,.01/3,.01/3],[2,.01,.01/3],[boss,[.06,.08,.1,.12][t]/3,.08/3]]){
+    const rate=(w===boss ? .32 : .2)/3;
     const miss=kill(encounter(t,w),gear,pill,rate);
     assert.equal(miss.gear+sum(miss.pills)+miss.cores+miss.runes,0);
     const item=kill(encounter(t,w),gear-1e-6);
@@ -58,12 +58,13 @@ test('重复刷取的装备、丹药、材料各自独立判定，四档装备�
 });
 test('反复撤离和读档不丢掉不足一点的秘境修为和灵石',()=>{
   let s=encounter(0,0);const stones=s.stones,xp=s.xp;
-  for(let i=0;i<10;i++){
+  for(let i=0;i<30;i++){
     if(i){G.start(s,0);s.run.enemy=1}
     kill(s);G.finish(s,'leave');s=reload(s);
   }
-  assert.equal(s.stones-stones,7);assert.equal(s.xp-xp,1);assert.deepEqual(s.lootCarry,{xp:0,stones:0});
+  assert.equal(s.stones-stones,7);assert.equal(s.xp-xp,1);assert.deepEqual(s.lootCarry,{xp:0,stones:0,divisor:30});
   for(const bad of [-1,1.5,10,null])assert.throws(()=>reload({...s,lootCarry:{xp:bad,stones:0}}));
+  for(const bad of [-1,1.5,30,null])assert.throws(()=>reload({...s,lootCarry:{xp:bad,stones:0,divisor:30}}));
 });
 test('收成倒计时跨分钟和读档仍准确，八小时只有 96 次产出',()=>{
   const s=G.fresh(0,half),x=s.paths;
@@ -72,7 +73,7 @@ test('收成倒计时跨分钟和读档仍准确，八小时只有 96 次产出'
   assert.equal(G.X.harvestIn(x),1);assert.equal(s.stones,120);
   const copy=reload(s);G.advance(copy,300000,half);
   assert.equal(copy.stones,130);assert.equal(G.X.harvestIn(copy.paths),300000);
-  G.advance(s,G.CAP,half);assert.equal(s.stones,120+96*10);
+  G.advance(s,G.ESTATE_CAP,half);assert.equal(s.stones,120+96*10);
   assert.equal(x.iron,6+96);assert.equal(x.herbs,12+96);assert.equal(x.wisdom,10+2*96);
 });
 test('离线报告只列本次新增的秘境修为、精魄和灵纹石，按实际掉落汇总',()=>{
@@ -96,6 +97,6 @@ test('V11.3 的战果和进行中存档可沿用，旧战利品只补展示数�
     const copy=reload(s),r=(copy.run||copy.result).reward;
     assert.deepEqual(copy.paths,s.paths);assert.equal(copy.stones,s.stones);assert.equal(copy.xp,s.xp);
     assert.deepEqual([r.cores,r.runes],[1,2]);assert.deepEqual(reload(copy),copy);
-    assert.deepEqual(copy.lootCarry,{xp:0,stones:0});
+    assert.deepEqual(copy.lootCarry,{xp:0,stones:0,divisor:30});
   }
 });

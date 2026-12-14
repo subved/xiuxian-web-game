@@ -46,7 +46,7 @@ test('neither speed nor a multi-day absence grants extra cycles, loot or estate 
     G.gain(s,1e9);assert.equal(G.start(s,0),'');
     const t=save(s);
     const a=G.advance(s,3*day,rng(733)),b=G.advance(t,G.CAP,rng(733));
-    assert.equal(a.practice,day);assert.equal(a.delta,G.CAP);assert.equal(s.road.time,day);
+    assert.equal(a.practice,day);assert.equal(a.delta,day);assert.equal(a.estate,8*3600000);assert.equal(a.dungeonTime,day);assert.equal(s.road.time,day);
     assert.equal(s.paths.minutes,480);
     for(const k of ['kills','stones','gear','materials','battleXP'])assert.deepEqual(a[k],b[k]);
     assert.deepEqual(s.run,t.run);
@@ -58,7 +58,7 @@ test('neither speed nor a multi-day absence grants extra cycles, loot or estate 
 test('one daily settlement gives the same practice and idle XP as three eight-hour settlements',()=>{
   const a=novice();G.consume(a,2);
   const b=save(a);G.advance(a,day);
-  for(let i=1;i<=3;i++)G.advance(b,i*G.CAP);
+  for(let i=1;i<=3;i++)G.advance(b,i*G.ESTATE_CAP);
   assert.equal(a.lv,b.lv);assert.ok(Math.abs(a.xp-b.xp)<.0001);
   assert.equal(a.road.time,b.road.time);assert.equal(a.paths.minutes,480);
   assert.equal(b.paths.minutes,1440);
@@ -81,7 +81,7 @@ test('investment cap applies before spending and also to pet garden XP',()=>{
   G.join(s,0);s.clears[0]=1;s.stones=1e6;
   s.equip[0]=G.makeGear(s,0,0,2,()=>.5);s.forge[0]=2;
   x.eggs[0]=1;X.act(s,'hatch',0,rng(457));x.build[4]=10;
-  X.clock(s,G.CAP,rng(126));assert.equal(x.pets[0].lv,5);
+  X.clock(s,G.ESTATE_CAP,rng(126));assert.equal(x.pets[0].lv,5);
   s.clears[0]=3;X.act(s,'claimTreasure',0);x.essence=1000;x.fruit=10;x.wisdom=1000;x.mastery[1]=1;
   const before=JSON.stringify(s);
   for(const message of [G.forge(s,0),X.act(s,'feed',0),X.act(s,'temper'),X.act(s,'study',1)])assert.match(message,/上限/);
@@ -89,7 +89,7 @@ test('investment cap applies before spending and also to pet garden XP',()=>{
   s.lv=9;s.road.time=R.at[9];
   assert.equal(G.forge(s,0),'');X.act(s,'feed',0);X.act(s,'temper');X.act(s,'study',1);
   assert.equal(s.forge[0],3);assert.equal(x.fruit,9);assert.equal(x.artLv,2);assert.equal(x.mastery[1],2);
-  X.clock(s,G.CAP,rng(70));assert.equal(x.pets[0].lv,8);
+  X.clock(s,G.ESTATE_CAP,rng(70));assert.equal(x.pets[0].lv,8);
 });
 test('final power upgrades are spread over days 89.5 to 100',()=>{
   assert.deepEqual([72,76,78,79,80].map(l=>[R.at[l]/day,...Object.values(R.limit(l))]),

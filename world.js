@@ -1,13 +1,15 @@
 /* 云岫问仙 · 时钟、战斗和物品。这里不依赖 DOM，在线和离线共用同一套规则。 */
 (function (root) {
   'use strict';
-  const X=(typeof module!=='undefined'&&module.exports?require('./paths.js'):root.YunPaths)();
+  // A full day now covers three former eight-hour dungeon windows.
+  const lootDivisor=3;
+  const X=(typeof module!=='undefined'&&module.exports?require('./paths.js'):root.YunPaths)(lootDivisor);
   const Road=typeof module!=='undefined'&&module.exports?require('./road.js'):root.YunRoad;
   const {need,ready}=Road;
   const realms = ['炼气','筑基','金丹','元婴','化神','炼虚','合体','大乘','渡劫'];
   const digits = '一二三四五六七八九';
   // The saved level is zero-based. There is no extra rank beyond 渡劫九重.
-  const MAX = realms.length * 9 - 1, CAP = 8 * 3600 * 1000, BAG = 48;
+  const MAX = realms.length * 9 - 1, CAP = Road.day, ESTATE_CAP = 8 * 3600 * 1000, BAG = 48;
   const realm = n => Math.floor(n/9);
   const rank = n => realms[realm(n)] + digits[n%9] + '重';
   const atGate = s => s.lv<MAX && s.lv%9===8;
@@ -49,17 +51,18 @@
     {name:'长生佩',skill:'归元',effect:'每回合回复最大气血的 3%'},
     {name:'乾坤戒',skill:'纳灵',effect:'静修速度 +'+ringBonus+'%'}
   ];
-  const dropOdds={mob:100000,boss:10000};
+  const dropOdds={mob:100000*lootDivisor,boss:10000*lootDivisor};
   const tiers=[
     {name:'普通',hp:1,atk:1,drop:1,mark:'',bonus:0,cost:0},
     {name:'困难',hp:2.5,atk:1.5,drop:2,mark:'玄纹',bonus:8,cost:8},
     {name:'噩梦',hp:6,atk:2.5,drop:5,mark:'地纹',bonus:16,cost:16},
     {name:'炼狱',hp:15,atk:4,drop:10,mark:'天纹',bonus:24,cost:24}
   ];
-  const gearRates={normal:.01,elite:.03,boss:.06,perTier:.02};
-  const pillRates={mob:.01,boss:.08};
+  const gearRates={normal:.01/lootDivisor,elite:.03/lootDivisor,boss:.06/lootDivisor,perTier:.02/lootDivisor};
+  const pillRates={mob:.01/lootDivisor,boss:.08/lootDivisor};
   const bossGearRate=tier=>gearRates.boss+gearRates.perTier*tier;
-  const dungeonDivisor=10;
+  const dungeonDivisor=10*lootDivisor;
+  const emptyCarry=()=>({xp:0,stones:0,divisor:dungeonDivisor});
   const sword={percent:120,cd:6};
   const mutations=[
     ['铁甲','防御提高 70%'],['凶猛','攻击提高 16%'],
@@ -220,7 +223,7 @@
     ['太初雷狱',76,'劫天','万雷归一，雷龙在劫云中睁开双眼。',[28,29,30,63,59,62,109,60,27,26,110,111,58,15,31],[3,6,9,12,14],2600,2.75,'#d6b2ff',.23,1.10,1,.98]
   ].map(([name,lv,prefix,desc,mobs,elites,scale,difficulty,color,bossMaterials,mobHp=1,mobAtk=1,bossHealth=1],i)=>({
     i,name,lv,prefix,desc,mobs,elites,scale,difficulty,color,boss:mobs.at(-1),
-    bossMaterials,mobHp,mobAtk,bossHealth,
+    bossMaterials:bossMaterials/lootDivisor,mobHp,mobAtk,bossHealth,
     // Earlier enemies retain their order, ranks and IDs. The tower also uses this roster.
     originalMobs:mobs.filter(id=>id<64),
     power:Math.round(scale*difficulty*[340,380,410,450,500,570,670,775,900,1150][i])
@@ -378,7 +381,7 @@
   }
   function fresh(now=Date.now(),rng=Math.random) {
     const s={v:3,routeVersion:2,sex:null,fate:rollFate(rng),vault:[],trialWon:0,name:'云归客',lv:0,xp:18,stones:120,sect:-1,clock:now,created:now,
-      auto:true,repeat:true,speed:3,quiet:false,reduced:false,paths:X.init(),road:Road.init(),lootCarry:{stones:0,xp:0},
+      auto:true,repeat:true,speed:3,quiet:false,reduced:false,paths:X.init(),road:Road.init(),lootCarry:emptyCarry(),
       breaths:0,nextTap:0,crafted:0,quest:0,kills:0,uid:1,gearCount:0,
       pills:[2,1,1],buffs:[0,0,0],clears:zones.map(()=>0),equip:slots.map(()=>null),
       forge:slots.map(()=>0),bag:[],known:spells.map(()=>0),active:[],logs:[],run:null,result:null};
@@ -932,26 +935,31 @@
     if(!b.enemy)kill(s,b,m,rng);
     return {damage,blocked,skill:'御剑追击',school:0,boss:isBoss(b),critical:false,heal:0,incoming:0};
   }
-  // Split at a timed effect, level boundary or battle tick, so a long sleep
-  // never earns the full duration of a short buff. Share fractional progress.
   function advance(s,now,rng=Math.random) {
+    return settlement(s,now,rng,0).next().value;
+  }
+  // Only the browser's long replay yields to paint progress. Keep one clock
+  // and one report so the estate cap and timed effects are processed once.
+  function* settlement(s,now,rng=Math.random,batch=2048) {
     if(!Number.isFinite(now)||now<=s.clock)return null;
-    const gap=now-s.clock,delta=Math.min(gap,CAP),practice=Math.min(gap,Road.day);
+    const gap=now-s.clock,practice=Math.min(gap,CAP),estate=Math.min(gap,ESTATE_CAP);
     // Both timestamps keep their own remaining time, including on old v3 saves.
     // Freeze the weaker effect during the full overlap, even over an offline gap.
     if(s.buffs[2]>s.clock&&s.paths.effects[0]>s.clock)
       s.buffs[2]+=Math.min(gap,s.paths.effects[0]-s.clock);
     const startLv=s.lv,initialStones=s.stones,kills=s.kills,gears=s.gearCount,divines=divineCount(s);
     const battle=s.run?.reward,priorXP=battle?.xp||0,priorCores=battle?.cores||0;
-    const activeEnd=s.clock+delta,end=s.clock+practice;
-    let amount=0,event=null;
+    const dungeon=s.run&&!s.run.trial&&!s.run.tower&&!s.run.vow?s.run:null;
+    const priorWins=dungeon?.wins||0,priorPills=battle?.pills.reduce((a,v)=>a+v,0)||0;
+    const estateEnd=s.clock+estate,end=s.clock+practice;
+    let amount=0,event=null,dungeonTime=0,steps=0;
     const x=s.paths,startMat=[x.herbs,x.iron,x.wisdom,x.fruit,s.crafted,x.runes,x.sand];
     while(s.clock<end) {
-      // A daily visit covers a full cultivation day. Loot, battles and the
-      // estate still receive no more than the first eight hours of this gap.
-      const active=s.clock<activeEnd;
-      const speed=rate(s), b=active&&s.run, period=1050/s.speed;
-      let step=active?Math.min(activeEnd-s.clock,60000-x.rest):end-s.clock;
+      // Stop estate ticks at eight hours. The active dungeon keeps running
+      // with its original clock, cooldowns and retry rules for the entire day.
+      const tending=s.clock<estateEnd;
+      const speed=rate(s), b=s.run, period=1050/s.speed;
+      let step=tending?Math.min(estateEnd-s.clock,60000-x.rest):end-s.clock;
       if(x.effects[0]>s.clock)step=Math.min(step,x.effects[0]-s.clock);
       if(s.buffs[2]>s.clock)step=Math.min(step,s.buffs[2]-s.clock);
       // Split only when BOTH conditions can be met. Banked XP must never cause
@@ -961,15 +969,19 @@
       s.clock+=step;
       s.road.time=Math.min(Road.at[MAX],s.road.time+step);
       if(s.lv<MAX){const add=step*speed/1000;amount+=add;gain(s,add)}
-      if(active)X.clock(s,step,rng);
+      if(tending)X.clock(s,step,rng);
+      if(b&&b===dungeon)dungeonTime+=step;
       if(b){b.elapsed+=step;if(b.elapsed>=period){b.elapsed-=period;event=beat(s,rng)}}
+      if(batch&&++steps%batch===0&&s.clock<end)yield 1-(end-s.clock)/practice;
     }
     s.clock=now;
     if(gap>=60000){
       log(s,'离线修炼 '+Math.floor(practice/60000)+' 分钟，修为 +'+Math.floor(amount)+'。','jade');
       const materials=[x.herbs,x.iron,x.wisdom,x.fruit,s.crafted,x.runes,x.sand].map((v,i)=>v-startMat[i]);
       materials.push((battle?.cores||0)-priorCores);
-      return {offline:true,delta,practice,materials,amount:Math.floor(amount),battleXP:(battle?.xp||0)-priorXP,
+      return {offline:true,delta:practice,practice,estate,dungeonTime,wins:(dungeon?.wins||0)-priorWins,
+        pills:(battle?.pills.reduce((a,v)=>a+v,0)||0)-priorPills,
+        materials,amount:Math.floor(amount),battleXP:(battle?.xp||0)-priorXP,
         gain:s.lv-startLv,stones:s.stones-initialStones,kills:s.kills-kills,gear:s.gearCount-gears,divine:divineCount(s)-divines};
     }
     return event;
@@ -1044,8 +1056,13 @@
     if(s?.paths)delete s.paths.autoGuard;
     X.migrateTreasures(s?.paths,s?.run?.nextArtifact);
     if(!X.valid(s?.paths))throw Error('万象存档不完整');
-    if(s.lootCarry===undefined)s.lootCarry={stones:0,xp:0};
-    if(!['stones','xp'].every(k=>integer(s.lootCarry?.[k],dungeonDivisor-1)))throw Error('秘境收益余数无效');
+    if(s.lootCarry===undefined)s.lootCarry=emptyCarry();
+    // V11.12 stored tenths. Preserve the earned fraction on the first read.
+    const carry=s.lootCarry,unit=carry?.divisor===undefined?10:carry.divisor;
+    if(![10,dungeonDivisor].includes(unit)||!['stones','xp'].every(k=>integer(carry?.[k],unit-1)))throw Error('秘境收益余数无效');
+    if(unit!==dungeonDivisor){
+      s.lootCarry={xp:carry.xp*lootDivisor,stones:carry.stones*lootDivisor,divisor:dungeonDivisor};
+    }
     // Previously each clear paid a core and tier runes. Backfill only the
     // displayed totals of an old session, never the player's inventory.
     for(const b of [s.run,s.result])if(b?.reward&&typeof b.reward==='object'){
@@ -1122,14 +1139,14 @@
     clampLife(s);
     return s;
   }
-  const api={MAX,CAP,BAG,rank,need,ready,Road,slots,props,qualities,pills,schools,spells,zones,beasts,powers,missions,realms,
+  const api={MAX,CAP,ESTATE_CAP,BAG,rank,need,ready,Road,slots,props,qualities,pills,schools,spells,zones,beasts,powers,missions,realms,
     schoolArts,elementOf,resonance,studyLock,tiers,sword,gearRates,pillRates,bossGearRate,mutations,tactics,aura,rageBonus,recommended,
     roots,grades,affixes,relics,dropOdds,divine,divineCount,rollFate,reroll,aptitude,bonuses,score,rollRelic,toggleLock,unequip,
     realm,atGate,gates,requirements,breakthrough,chooseRole,startTrial,foe,isBoss,elite,nodeType,special,
     X,startTower,startVow,moveFor,monsterSkills,makeGear,legend,rollMods,clampLife,
     fresh,restore,rate,forecast,practiceStop,instant,breath,ringBonus,log,gain,ascend,breathe,boost,stats,skillFactor,spellHealFactor,price,forgePrice,sellPrice,item,itemName,isBetter,keep,equip,
     bestSet,equipAll,recycleList,recycle,forge,craft,consume,join,learn,toggleSkill,claim,lock,monster,start,finish,beat,assist,advance,
-    pendingResult,setRepeat};
+    pendingResult,setRepeat,settlement};
   X.bind(api);
   if(typeof module!=='undefined'&&module.exports)module.exports=api;
   else root.Yun=api;

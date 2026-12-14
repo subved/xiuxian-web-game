@@ -69,7 +69,7 @@ test('难度倍率只影响秘境，神装概率边界精确，普通神装与�
     const s=enter(0,tier),m=G.foe(s.run);
     assert.equal(m.hp,Math.round(53*d.hp*.80));assert.equal(m.atk,Math.round(12*.88*d.atk));
     for(const boss of [true,false]){
-      const edge=d.drop/(boss?10000:100000);
+      const edge=d.drop/(boss?30000:300000);
       const it=G.rollRelic(s,8,boss,()=>edge-1e-8,tier);
       assert.equal(it.q,5);assert.equal(it.seal,boss?2:undefined);
       assert.equal(G.rollRelic(s,8,boss,()=>edge,tier),null);
@@ -81,7 +81,7 @@ test('难度倍率只影响秘境，神装概率边界精确，普通神装与�
 });
 test('高难度首领实战掉落专属神装、带灵纹的装备与灵纹石，连战不降档',()=>{
   const s=enter(8,3,true);s.repeat=true;s.run.enemy=1;
-  const seq=[.6,.6,.6,.0009999];
+  const seq=[.6,.6,.6,.0003333];
   G.beat(s,()=>seq.shift()??.6);
   assert.equal(s.paths.runes,3);assert.equal(s.paths.depths[8],3);
   assert.equal(s.bag[0].mark,3);assert.equal(s.vault[0].seal,2);assert.equal(s.run.wins,1);

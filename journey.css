@@ -5,6 +5,16 @@
 .beast.celestials{background-image:url(art/celestials.webp)}
 .beast.tempest{background-image:url(art/tempest.webp)}
 .routeTip{font-size:.84rem;color:var(--muted);text-align:center;margin:8px 0}
+#settling{width:min(320px,88%)}
+#settling progress{width:90%;height:12px;accent-color:var(--jade)}
+#replayLabel{font-size:.92rem;font-variant-numeric:tabular-nums}
+dialog[data-page="offline"] .facts span{flex-wrap:wrap}
+@media(max-width:480px),(max-height:780px){
+ dialog[data-page="offline"] .summary>.sprite{--size:54px;width:54px}
+ dialog[data-page="offline"] .facts{margin-top:8px;gap:7px 12px;padding:9px}
+ dialog[data-page="offline"] .summary{gap:3px}
+ dialog[data-page="offline"] .centertext{margin:5px 0}
+}
 .track li{min-width:0;grid-template-columns:minmax(0,1fr)}
 .track li span{width:min(82%,25px);height:auto;aspect-ratio:1}
 @media(max-width:405px){
