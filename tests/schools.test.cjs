@@ -175,7 +175,7 @@ test('V11.9 读档补齐两宗资质、贡献、功法和冷却，不重掷原�
   assert.deepEqual(t.paths.rank,[0,2,3,0,0]);assert.deepEqual(t.paths.merit,[13,76,54,0,0]);
   assert.deepEqual(t.known,s.known.concat(Array(16).fill(0)));
   assert.deepEqual(t.run.cd,s.run.cd.concat(Array(16).fill(0)));
-  assert.deepEqual(reload(t),t);G.advance(t,700,rng(200));
+  assert.deepEqual(reload(t),t);G.advance(t,2100,rng(200));
   assert.ok(t.run.turn>0);
 });
 test('拒绝非法宗门、资质、功法、冷却、灼烧和职级存档',()=>{

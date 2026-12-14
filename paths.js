@@ -1,7 +1,7 @@
 /* 云岫问仙 · 灵兽、法宝、洞府、工坊和历练。规则只读游戏时钟，不访问 DOM。 */
 (function(root){
 'use strict';
-function create(lootDivisor){
+function create(){
   let G;
   const list=n=>Array(n).fill(0);
   const pick=(n,rng)=>Math.floor(rng()*n);
@@ -114,7 +114,8 @@ function create(lootDivisor){
   const waitingForMap=x=>x.artifact===4&&x.mapHold+harvestIn(x)<harvestMinutes*60000;
   const mapYield=x=>x.spirits[4]?2:1.3;
   const cauldronGuard=s=>.15*training(s).combat;
-  const materialRate=.2/lootDivisor;
+  // Elite herb and ore income overlaps the 24-hour estate. Boss specials do not.
+  const materialRate=.12,rareRate=.2;
   const arrayBonus=4,essenceBonus=30;
   const buildings=[
     ['灵田','收获灵草或灵果'],['聚灵阵','每级提高 '+arrayBonus+'% 静修速度'],
@@ -324,8 +325,8 @@ function create(lootDivisor){
       if(boss){x.cores[z]++;x.sand+=1+Math.floor(z/3);x.wisdom+=1+z}
     }
     if(boss){
-      if(rng()<(.035+.01*z)*materialRate)x.gems[pick(3,rng)]++;
-      if(x.omen<0&&(!s.clears[z]||rng()<.055*materialRate))discover(s,rng);
+      if(rng()<(.035+.01*z)*rareRate)x.gems[pick(3,rng)]++;
+      if(x.omen<0&&(!s.clears[z]||rng()<.055*rareRate))discover(s,rng);
     }
     return materials;
   }

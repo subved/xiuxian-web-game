@@ -46,21 +46,21 @@ test('neither speed nor a multi-day absence grants extra cycles, loot or estate 
     G.gain(s,1e9);assert.equal(G.start(s,0),'');
     const t=save(s);
     const a=G.advance(s,3*day,rng(733)),b=G.advance(t,G.CAP,rng(733));
-    assert.equal(a.practice,day);assert.equal(a.delta,day);assert.equal(a.estate,8*3600000);assert.equal(a.dungeonTime,day);assert.equal(s.road.time,day);
-    assert.equal(s.paths.minutes,480);
+    assert.equal(a.practice,day);assert.equal(a.delta,day);assert.equal(a.estate,day);assert.equal(a.dungeonTime,day);assert.equal(s.road.time,day);
+    assert.equal(s.paths.minutes,1440);
     for(const k of ['kills','stones','gear','materials','battleXP'])assert.deepEqual(a[k],b[k]);
     assert.deepEqual(s.run,t.run);
     assert.equal(G.advance(s,3*day),null);assert.equal(G.advance(s,day),null);
     G.advance(s,3*day+123);assert.equal(s.road.time,day+123);
-    assert.equal(s.paths.minutes,480);
+    assert.equal(s.paths.minutes,1440);
   }
 });
 test('one daily settlement gives the same practice and idle XP as three eight-hour settlements',()=>{
   const a=novice();G.consume(a,2);
   const b=save(a);G.advance(a,day);
-  for(let i=1;i<=3;i++)G.advance(b,i*G.ESTATE_CAP);
+  for(let i=1;i<=3;i++)G.advance(b,i*day/3);
   assert.equal(a.lv,b.lv);assert.ok(Math.abs(a.xp-b.xp)<.0001);
-  assert.equal(a.road.time,b.road.time);assert.equal(a.paths.minutes,480);
+  assert.equal(a.road.time,b.road.time);assert.equal(a.paths.minutes,1440);
   assert.equal(b.paths.minutes,1440);
   assert.equal(timeline('once').at(-1),140);
 });

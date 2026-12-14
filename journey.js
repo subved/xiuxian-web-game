@@ -68,7 +68,7 @@ window.YunJourney=function({G,read,panel,btn,chip,icon,beast,openView,popup,clos
       cycle+' '+stones+' 灵石、'+ore+' 玄铁',a.autoPill<0?'已停炉':cycle+'最多 '+Math.ceil(a.build[3]/3)+' 枚'+G.pills[a.autoPill].name,
       '出战灵宠'+cycle+' +'+xp+' 经验',cycle+' +'+study+' 心得'];
     return jhead(1,chip(s.stones))+strip(['灵草',a.herbs],['灵果',a.fruit],['玄铁',a.iron],['心得',a.wisdom])+
-      `<p class="jNote">${cycle}收成，离线最多结算 8 小时。距下次收成 <b id="harvestClock">${duration(X.harvestIn(a))}</b></p>`+
+      `<p class="jNote">${cycle}收成，离线最多结算 ${G.ESTATE_CAP/3600000} 小时。距下次收成 <b id="harvestClock">${duration(X.harvestIn(a))}</b></p>`+
       (waiting?'<p class="jNote">持图未满 5 分钟，本次按基础产量结算。继续持图，下一轮享受加成。</p>':'')+
       X.buildings.map(([name,desc],i)=>{
         const lv=a.build[i];

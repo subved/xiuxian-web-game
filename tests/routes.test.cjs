@@ -81,10 +81,10 @@ test('四种新增招式实际结算穿甲、延迟、汲取与雷伤',()=>{
 test('十境材料概率分别按精英和首领判定，所有难度均保留首通保底',()=>{
   const rates=[.32,.32,.30,.30,.28,.28,.27,.27,.25,.23];
   for(const z of G.zones){
-    assert.equal(z.bossMaterials,rates[z.i]/3);
+    assert.equal(z.bossMaterials,rates[z.i]);
     const s=enter(z.i),b=s.run;
     for(const w of [z.elites[0]-1,z.mobs.length-1]){
-      b.w=w;const rate=G.isBoss(b)?z.bossMaterials:.2/3,id=z.mobs[w];
+      b.w=w;const rate=G.isBoss(b)?z.bossMaterials:.12,id=z.mobs[w];
       assert.equal(G.X.drops(s,b,id,()=>rate),false);
       assert.equal(G.X.drops(s,b,id,()=>rate-1e-6),true);
       assert.equal(G.X.drops(s,b,id,()=>.999,true),true);

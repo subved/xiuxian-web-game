@@ -138,7 +138,7 @@ test('领取法宝后可切换，吞噬保留高分、锁定、镶嵌、神装�
   assert.ok(X.support(s,{round:2},G.stats(s),false).damage>0);
 });
 
-test('洞府在线与离线共用收成时间，切种、停炉及八小时上限均生效',()=>{
+test('洞府在线与离线共用收成时间，切种、停炉及全天上限均生效',()=>{
   const s=hero(),x=s.paths;s.stones=240;s.auto=false;
   for(let i=0;i<6;i++)X.act(s,'build',i);
   assert.deepEqual(x.build,[1,1,1,1,1,1]);assert.equal(s.stones,0);
@@ -150,7 +150,7 @@ test('洞府在线与离线共用收成时间，切种、停炉及八小时上�
   assert.equal(x.pets[0].lv,2);assert.ok(x.omen>=0);assert.equal(x.minutes,75);
   X.act(s,'sow');X.act(s,'autoBrew',0);
   const report=tick(s,2*G.CAP);
-  assert.equal(report.delta,G.CAP);assert.equal(x.fruit,98);assert.equal(x.minutes,555);
+  assert.equal(report.delta,G.CAP);assert.equal(x.fruit,290);assert.equal(x.minutes,1515);
   assert.deepEqual(reload(s).paths,x);
 });
 

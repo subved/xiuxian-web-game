@@ -69,7 +69,7 @@ test('难度倍率只影响秘境，神装概率边界精确，普通神装与�
     const s=enter(0,tier),m=G.foe(s.run);
     assert.equal(m.hp,Math.round(53*d.hp*.80));assert.equal(m.atk,Math.round(12*.88*d.atk));
     for(const boss of [true,false]){
-      const edge=d.drop/(boss?30000:300000);
+      const edge=d.drop/(boss?10000:100000);
       const it=G.rollRelic(s,8,boss,()=>edge-1e-8,tier);
       assert.equal(it.q,5);assert.equal(it.seal,boss?2:undefined);
       assert.equal(G.rollRelic(s,8,boss,()=>edge,tier),null);
@@ -153,17 +153,17 @@ test('铭刻需要同一秘境通关，消耗灵纹石并保留神通、宝石�
 test('高难度在线分步、离线和读档续战完全一致，灵纹奖励不重复',()=>{
   const s=hero(80);s.repeat=true;s.clears[0]=1;s.paths.depths[0]=2;
   G.start(s,0,3);const r=reload(s),ra=seeded(99),rb=seeded(99);
-  const e=G.advance(s,120000,ra);assert.ok(s.run.wins>10);assert.ok(s.run.reward.cores>0&&s.run.reward.cores<s.run.wins);
+  const e=G.advance(s,360000,ra);assert.ok(s.run.wins>10);assert.ok(s.run.reward.cores>0&&s.run.reward.cores<s.run.wins);
   assert.equal(e.materials[5],s.run.reward.runes);assert.equal(s.run.reward.runes,s.run.reward.cores*3);
   assert.equal(s.run.reward.cores,s.paths.cores[0]);
-  for(let t=200;t<=120000;t+=200)G.advance(r,t,rb);
+  for(let t=200;t<=360000;t+=200)G.advance(r,t,rb);
   for(const k of ['run','bag','vault','paths','clears','kills','stones'])assert.deepEqual(r[k],s[k]);
-  const next=reload(r);G.advance(next,120000,rb);assert.equal(next.paths.runes,s.paths.runes);
+  const next=reload(r);G.advance(next,360000,rb);assert.equal(next.paths.runes,s.paths.runes);
 });
 test('战败连战从第一关回满气血，保留已有掉落，失败不发首通奖励',()=>{
   for(const speed of [1,3]){
     const s=hero();s.speed=speed;G.setRepeat(s,true);G.start(s,0);
-    const tick=1050/speed;
+    const tick=1050;assert.equal(G.battleSpeed(s),1);
     for(let i=0;i<60&&!G.pendingResult(s.run);i++)G.advance(s,s.clock+tick,half);
     assert.equal(G.pendingResult(s.run),'loss');assert.equal(s.result,null);
     assert.ok(s.run.w>0&&!G.isBoss(s.run));assert.ok(s.run.enemy>0);
@@ -190,7 +190,7 @@ test('十境四档普通妖兽、精英和首领处落败均保持难度并清�
     if(G.isBoss(b))b.rage=true;
     b.enemy=G.foe(b).hp;G.beat(s,half);
     assert.equal(G.pendingResult(b),'loss');assert.deepEqual(reload(s),s);
-    G.advance(s,1050,half);
+    G.advance(s,3150,half);
     assert.equal(s.run,b);assert.equal(b.z,z.i);assert.equal(b.tier,tier);
     assert.equal(b.w,0);assert.equal(b.enemy,G.monster(z.i,0,tier).hp);
     assert.equal(b.hp,G.stats(s).hp);assert.equal(b.turn,0);assert.equal(b.cooldown,0);
@@ -218,9 +218,9 @@ test('重试等待中关闭连战或撤离立即停下，保留正确战果，�
 });
 test('先胜后败仍累计战利品和通关数，首领奖励只发一次',()=>{
   const s=enter(0,2,true);G.setRepeat(s,true);s.run.enemy=1;
-  G.beat(s,half);G.advance(s,1050,half);
+  G.beat(s,half);G.advance(s,3150,half);
   const won=reload(s);s.run.hp=1;G.beat(s,half);
-  assert.equal(G.pendingResult(s.run),'loss');G.advance(s,2100,half);
+  assert.equal(G.pendingResult(s.run),'loss');G.advance(s,6300,half);
   G.finish(s,'leave');assert.equal(s.result.wins,1);
   assert.deepEqual(s.result.reward,won.run.reward);assert.deepEqual(s.clears,won.clears);
   assert.equal(s.paths.runes,2);assert.equal(s.paths.cores[0],1);assert.equal(s.stones,won.stones);
@@ -229,12 +229,12 @@ test('反复战败时离线推进、在线逐步战斗与读档续战一致',()=
   const s=hero();G.setRepeat(s,true);G.start(s,0);
   let r=reload(s),losses=0;
   const a=seeded(123),b=seeded(123);
-  const e=G.advance(s,120000,a);
-  for(let t=350;t<=120000;t+=350){
+  const e=G.advance(s,360000,a);
+  for(let t=350;t<=360000;t+=350){
     const ev=G.advance(r,t,b);
     if(ev&&G.pendingResult(r.run)==='loss'){losses++;r=reload(r)}
   }
-  G.advance(r,120000,b);assert.ok(losses>=2);assert.equal(e.kills,r.kills);
+  G.advance(r,360000,b);assert.ok(losses>=2);assert.equal(e.kills,r.kills);
   for(const key of ['run','result','equip','bag','vault','paths','clears','kills','stones','pills','lv'])
     assert.deepEqual(r[key],s[key]);
 });

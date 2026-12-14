@@ -65,12 +65,12 @@ test('每项任务少一步都无法领取，真实达标后允许乱序收集�
 });
 test('自动连战离线达标只亮起奖励，战中领取后下一轮出战，未领法宝不能覆盖预约',()=>{
   const s=fresh();s.lv=45;s.road.time=G.Road.at[45];s.forge[0]=1;
-  assert.equal(G.start(s,0),'');G.advance(s,60000,rng(85));
+  assert.equal(G.start(s,0),'');G.advance(s,180000,rng(85));
   assert.ok(s.clears[0]>=3);assert.equal(X.readyTreasure(s),0);
   assert.equal(s.paths.artifact,-1);assert.equal(s.run.nextArtifact,undefined);
   const hp=s.run.hp;assert.match(claim(s,0),/预约/);equip(s,2);claim(s,2);
   assert.equal(s.run.hp,hp);assert.equal(s.paths.artifact,-1);assert.equal(s.run.nextArtifact,0);
-  const t=reload(s);G.advance(t,120000,rng(85));
+  const t=reload(s);G.advance(t,360000,rng(85));
   assert.equal(t.paths.artifact,0);assert.equal(t.paths.artLv,1);
   assert.equal(t.run.nextArtifact,undefined);assert.ok(t.run.wins>s.run.wins);
 });
