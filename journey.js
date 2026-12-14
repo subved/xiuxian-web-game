@@ -115,7 +115,7 @@ window.YunJourney=function({G,read,panel,btn,chip,icon,beast,openView,popup,clos
         ${p.evo?'':'<p class="hint">满 5 级，用 3 兽印与 150 灵石进化，协战威力提升 60%。</p>'}</div>`:''}
       ${strip(['灵卵',a.eggs[i]],['兽印',a.seals[i]],['灵果',a.fruit],['灵草',a.herbs])}
       <div class="actions">${action('capture','捕捉 · 3 兽印',i,false,a.seals[i]<3)}${action('hatch','孵化灵卵',i,true,!a.eggs[i]||!!a.hatch)}</div>
-      <p class="jNote">在${G.zones[d.z].name}第 ${G.zones[d.z].mobs.indexOf(d.mob)+1} 关遇见。重复挑战有 ${percent(X.materialRate)} 概率掉落兽印。孵化有 4% 概率变异，同种可择优继承等级和进化。${btn('zone','查看路线 ›','link',d.z)}</p>`;
+      <p class="jNote">在${G.zones[d.z].name}第 ${G.zones[d.z].mobs.indexOf(d.mob)+1} 关遇见。重复挑战有 ${percent(d.mob===G.zones[d.z].boss?G.zones[d.z].bossMaterials:X.materialRate)} 概率掉落兽印。孵化有 4% 概率变异，同种可择优继承等级和进化。${btn('zone','查看路线 ›','link',d.z)}</p>`;
   }
   function compare(){
     const h=x().hatch;if(!h)return;
@@ -238,13 +238,13 @@ window.YunJourney=function({G,read,panel,btn,chip,icon,beast,openView,popup,clos
         <small>已持有 ${G.zones[f].prefix}精魄 ${a.cores[f]} · 成功可得珍品至仙品，自动锁定。</small>
         <div class="actions">${action('smith','2 精魄 · 6 玄铁 · '+(f+1)*80+' 灵石炼制',f*4+slot,true,!s.clears[f]||!a.build[3])}</div></div>
         <h4 class="jSection">上古神装 · 必定铸成</h4>
-        <p class="jNote">每件消耗对应秘境精魄 240、玄铁 120。各难度首通必得 1 精魄，重复挑战掉率 ${percent(X.materialRate)}。上古首领掉落神装时也会直接获得对应专属装备。</p>
+        <p class="jNote">每件消耗对应秘境精魄 240、玄铁 120。各难度首通必得 1 精魄，重复挑战掉率见下方。上古首领掉落神装时也会直接获得对应专属装备。</p>
         ${legends(true)}`;
   }
   function legends(craft){
     const s=read(),owned=[...s.equip,...s.vault];
     return X.legends.map(([name,slot,key,v],j)=>row(tile([2,13,11,0][j]),name,
-      G.zones[j+6].name+' · '+G.affixes[key].label+' +'+v+'%<br>'+G.relics[slot].skill+(key==='speed'?' +'+G.ringBonus+'%':'')+' · 精魄 '+x().cores[j+6]+' / 240',
+      G.zones[j+6].name+' · '+G.affixes[key].label+' +'+v+'%<br>'+G.relics[slot].skill+(key==='speed'?' +'+G.ringBonus+'%':'')+' · 精魄 '+x().cores[j+6]+' / 240 · 精魄掉率 '+percent(G.zones[j+6].bossMaterials),
       craft?action('legend','铸造',j,true,x().cores[j+6]<240||x().iron<120):'<small>持有 ×'+owned.filter(g=>g?.seal===j).length+'</small>')).join('');
   }
   function setInfo(g){
@@ -298,7 +298,7 @@ window.YunJourney=function({G,read,panel,btn,chip,icon,beast,openView,popup,clos
       ${G.schoolArts[j].filter(sp=>sp.rank).map(sp=>`<p><b>${sp.name}</b><span>${s.known[sp.id]?'已学至第 '+s.known[sp.id]+' 重':G.studyLock(s,sp)?G.rank(sp.lv)+' · '+X.ranks[sp.rank]:'已解锁'}</span></p>`).join('')}</div>
       <div class="jBox"><div class="jRanks">${X.ranks.map((name,i)=>'<span class="'+(i<=r?'earned':'')+'">'+name+'</span>').join('')}</div>
       ${r===5?'<p>你已执掌宗门。</p>':bar(a.merit[j],X.rankCost[next])+`<p>晋升${X.ranks[next]}需 ${G.rank(X.rankLevel[next])}，消耗 ${X.rankCost[next]} 贡献。</p>${action('promote','晋升',0,true)}`}</div>
-      <h4 class="jSection">捐献丹药</h4><small>每次捐出 5 枚，获得 10 贡献。掉落材料时，精英给 1 贡献，首领给 2 至 11 贡献。重复挑战掉率 ${percent(X.materialRate)}。</small>
+      <h4 class="jSection">捐献丹药</h4><small>每次捐出 5 枚，获得 10 贡献。掉落材料时，精英给 1 贡献，首领给 2 至 11 贡献。精英掉率 ${percent(X.materialRate)}，首领掉率见秘境路线。</small>
       <div class="jChoices">${G.pills.map((p,i)=>action('donate',p.name+' ×5',i,false,s.pills[i]<5)).join('')}</div>
       <h4 class="jSection">功勋阁</h4>${X.shop.map(([label,c],i)=>row(tile([5,7,10,13,12][i]),label,'消耗 '+c+' 贡献',action('exchange','兑换',i,false,a.merit[j]<c))).join('')}`;
   }

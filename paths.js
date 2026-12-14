@@ -307,7 +307,7 @@ function create(){
   // Each difficulty's first clear guarantees materials. Gear, pills and gems roll separately.
   function drops(s,b,id,rng,first=false){
     const x=s.paths,boss=G.isBoss(b),z=b.z,elite=G.elite(z,b.w);
-    const materials=first||rng()<materialRate;
+    const materials=first||rng()<(boss?G.zones[z].bossMaterials:materialRate);
     const p=pets.find(k=>k.mob===id&&k.z===z);
     if(p){
       const newPet=!x.seals[p.id]&&!x.eggs[p.id]&&!x.pets[p.id]&&x.hatch?.id!==p.id;
@@ -588,7 +588,7 @@ function create(){
   }
   const towerZone=n=>Math.min(9,Math.floor((n-1)/8));
   function guardian(n){
-    const z=towerZone(n),pool=G.zones[z].mobs;
+    const z=towerZone(n),pool=G.zones[z].originalMobs;
     const id=n%5===0||n===maxFloor?pool.at(-1):pool[(n-1)%(pool.length-1)];
     const k=1.099**(n-1)*(1+n/32),strong=n%5===0||n===maxFloor;
     return {id,hp:Math.round(k*(strong?520:275)*(1+n/50)),atk:Math.round(k*(strong?29:22)*(n%4===2?1.25:1)),def:Math.round(k*(n%4===1?10:5))};

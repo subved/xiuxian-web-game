@@ -32,10 +32,17 @@ test('V7 读档保留在途战斗、穿戴和手动偏好，只有新角色默�
   tick(newer,710);assert.equal(newer.run.turn,1);assert.equal(newer.run.elapsed,0);
 });
 
-test('十境 82 关包含 64 种妖兽和 64 个命名招式，九尾灵狐在大乘六重守关',()=>{
+test('十境 130 关包含 112 种妖兽和 112 个命名招式，九尾灵狐在大乘六重守关',()=>{
   const ids=G.zones.flatMap(z=>z.mobs);
-  assert.equal(ids.length,82);assert.equal(new Set(ids).size,64);
-  assert.equal(new Set(G.monsterSkills.map(m=>m[0])).size,64);
+  assert.equal(G.beasts.length,112);assert.equal(new Set(G.beasts).size,112);
+  assert.equal(G.monsterSkills.length,112);
+  for(const z of G.zones){
+    assert.equal(new Set(z.mobs).size,z.mobs.length);
+    assert.equal(G.elite(z.i,z.mobs.length-1),false);
+    assert.equal(z.mobs.filter(id=>id>=64).length,z.i===9?3:5);
+  }
+  assert.equal(ids.length,130);assert.equal(new Set(ids).size,112);
+  assert.equal(new Set(G.monsterSkills.map(m=>m[0])).size,112);
   assert.deepEqual(G.zones.map(z=>G.beasts[z.boss]),['苍鬃狼王','寒潭蟒','赤鬃熊王','阴司鬼将','啸月白虎','金雷麒麟','镇泽玄武','吞星巨鲲','九尾灵狐','灭世雷龙']);
   assert.deepEqual(G.zones.filter(z=>z.mobs.includes(2)).map(z=>G.rank(z.lv)),['大乘六重']);
   for(const z of G.zones)for(const [w,id] of z.mobs.entries()){
@@ -103,7 +110,7 @@ test('灵宠培养、变异、进化、同种取舍可读档，重新出战不�
 });
 
 test('寒潭蟒冻结、玄武减伤，神凰在同一轮仅可救主一次',()=>{
-  const s=fight(0,5),b=s.run;s.repeat=false;pet(s,1);b.round=4;
+  const s=fight(0,G.zones[0].mobs.length-1),b=s.run;s.repeat=false;pet(s,1);b.round=4;
   assert.equal(G.beat(s,half).incoming,0);
   pet(s,4);X.act(s,'deploy',4);assert.equal(X.support(s,b,G.stats(s),false).guard,.84);
   pet(s,6);X.act(s,'deploy',6);b.hp=1;G.beat(s,half);
@@ -233,7 +240,7 @@ test('五宗贡献、兑换和晋升按宗门保留，境界不足时不扣贡�
   assert.equal(x.rank[0],0);assert.equal(x.merit[0],20);assert.equal(s.pills[1],0);
   s.lv=4;X.act(s,'promote');assert.equal(x.merit[0],0);assert.equal(x.rank[0],1);
   x.merit[0]=48;X.act(s,'exchange',3,half);assert.equal(x.gems[1],1);assert.equal(x.merit[0],0);
-  s.stones=600;G.join(s,1);X.drops(s,{z:0,w:2},34,low);X.drops(s,{z:0,w:5},35,low);
+  s.stones=600;G.join(s,1);X.drops(s,{z:0,w:2},34,low);X.drops(s,{z:0,w:G.zones[0].mobs.length-1},35,low);
   assert.deepEqual(x.merit,[0,3,0,0,0]);G.join(s,0);assert.deepEqual(x.rank,[1,0,0,0,0]);
   s.lv=80;x.merit[0]=X.rankCost.slice(2).reduce((n,v)=>n+v,0);
   for(let k=0;k<5;k++)X.act(s,'promote');

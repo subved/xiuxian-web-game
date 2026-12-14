@@ -176,6 +176,25 @@
     if(s.paths.rank[sp.school]<sp.rank)return '需'+X.ranks[sp.rank];
     return '';
   }
+  // Append three portrait sheets without renumbering earlier encounters.
+  const additions=[
+    ['斑尾獾','掘根爪',1],['青翅蛾','迷烟粉',4],['赤腹山狸','破风爪',0],
+    ['铁角甲虫','撼竹角',6],['碧眼山魈','攀枝突袭',9],['雪爪猞猁','踏雪',1],
+    ['幽蓝冰蛾','寒尘',4],['寒鳍岩鱼','寒鳍飞刺',2],['霜羽隼','裂冰俯冲',8],
+    ['玄甲冰蟹','碎冰钳',6],['炭尾豺','灰烬噬咬',0],['火羽雉','燎羽',2],
+    ['焦岩蜈蚣','流火钩',1],['熔火龟','熔甲回流',7],['炎角犀','冲山烈角',8],
+    ['冥渡鸦','啄魂',3],['白面夜枭','枭啼',4],['缚魂锁妖','牵魂锁',3],
+    ['鬼火骷髅','幽磷灼骨',2],['镇墓石兽','镇魂重踏',8],['鎏金灵雀','金羽乱舞',0],
+    ['守阶石猿','捣玉拳',6],['云鬃天鹿','踏月飞蹄',9],['照影铜镜','返照',7],
+    ['玄甲卫傀','破阙斩',5],['流霞仙鹭','落霞喙',1],['风眼灵貂','疾风掠影',9],
+    ['青霄龙雀','引风雷',4],['御风神獒','裂云吼',6],['扶摇翼蛇','云翼穿心',5],
+    ['芦花水獭','卷浪',0],['苍苔巨螺','噬苔',3],['蚀骨蜻','腐沼毒针',2],
+    ['泽雾水蚺','雾锁',4],['瘴林树王','万根回生',10],['星砂鳐','星砂潮',2],
+    ['玄海龙虾','断流',1],['灯笼乌贼','墨潮封脉',4],['吞月海狼','裂月噬',8],
+    ['覆海章皇','深海汲灵',10],['桃花灵蝶','桃花瘴',2],['月宫玉兔','月华缚',4],
+    ['幻梦香炉','幻香引魄',3],['赤金飞鸾','霞光破云',9],['三尾幻狐','三影夺心',7],
+    ['雷火金蟾','落雷吐息',5],['紫霄螳皇','雷刃双斩',8],['劫云魔像','劫雷崩山',11]
+  ];
   const beasts = [
     '青岚狼','碧鳞蛇','九尾灵狐','夜翼蝠','玄冰蝎','啸月白虎','噬焰鸦','熔岩巨灵',
     '赤炎牛王','幽魂使','紫睛魔猿','九幽蛟龙','镇门金狮','金雷麒麟','焚天神凰','太古苍龙',
@@ -184,21 +203,26 @@
     '灰竹鼠','翠刀螳','黑鬃山猪','苍鬃狼王','霜蚕','冰窟蛛','雪影貂','寒潭蟒',
     '地火蜥','赤钩蝎','煤山魈','赤鬃熊王','引魂灯','鬼面蛛','白骨校尉','阴司鬼将',
     '铜翎鹤','白玉盘羊','金背穿山甲','云纹狻猊','翠屏孔雀','枯木妖','金睛猞猁','赤焰灵狐',
-    '月华海蜇','深渊灯鲛','珊瑚蛟','玄铁鹏','青狮天将','踏云天马','紫雷夔牛','金翼雷蛇'
+    '月华海蜇','深渊灯鲛','珊瑚蛟','玄铁鹏','青狮天将','踏云天马','紫雷夔牛','金翼雷蛇',
+    ...additions.map(([name])=>name)
   ];
+  // Final columns: boss material chance, non-boss HP/attack, boss HP.
   const zones = [
-    ['青竹林',0,'青竹','竹叶簌簌，林间传来一声低嗥。',[32,33,34,1,0,35],[3],1,1,'#8ddfb4'],
-    ['寒月洞',5,'霜华','月光落在冰封的水面，一道黑影掠过潭底。',[36,3,37,38,4,39],[3,5],2.6,1,'#9fdbff'],
-    ['赤焰谷',12,'赤霄','地火翻涌，熊掌的焦痕直通谷底。',[40,6,41,42,7,8,43],[3,6],6.1,1.12,'#ffa679'],
-    ['幽冥渊',21,'幽冥','鬼灯下沉，渊底传来铁甲相击之声。',[44,45,9,3,10,46,47],[3,6],15,1.28,'#d7b0ff'],
-    ['凌霄殿',31,'凌霄','古殿无人，白虎依旧守着登天石阶。',[48,49,50,52,54,12,51,5],[3,7],39,1.5,'#ffce78'],
-    ['天外天',41,'太虚','九重云门洞开，麒麟踏雷而至。',[24,61,25,48,59,51,60,13],[3,7],98,1.72,'#ffe8a4'],
-    ['大荒泽',50,'沧溟','瘴雾漫过枯林，玄武背负古碑浮出水泽。',[16,17,18,53,45,10,50,11,19],[3,6,8],230,1.94,'#90e0bc'],
-    ['葬星海',59,'星澜','星河倒悬入海，巨鲲一息吞尽千星。',[56,20,21,57,17,22,11,58,23],[3,6,8],540,2.16,'#a4c8ff'],
-    ['青丘天宫',68,'青丘','九重幻境尽头，白狐踏月，九尾如云。',[54,52,55,53,61,26,18,60,14,2],[3,6,9],1250,2.4,'#ffd28b'],
-    ['太初雷狱',76,'劫天','万雷归一，雷龙在劫云中睁开双眼。',[28,29,30,63,59,62,60,27,26,58,15,31],[3,6,8,11],2600,2.75,'#d6b2ff']
-  ].map(([name,lv,prefix,desc,mobs,elites,scale,difficulty,color],i)=>({
+    ['青竹林',0,'青竹','竹叶簌簌，林间传来一声低嗥。',[32,33,34,1,64,65,67,66,68,0,35],[3,7],1,1,'#8ddfb4',.32,.80,.88],
+    ['寒月洞',5,'霜华','月光落在冰封的水面，一道黑影掠过潭底。',[36,3,37,69,38,70,71,72,4,73,39],[3,6,9],2.6,1,'#9fdbff',.32,.90,.94],
+    ['赤焰谷',12,'赤霄','地火翻涌，熊掌的焦痕直通谷底。',[40,6,41,74,75,42,76,7,77,8,78,43],[3,7,10],6.1,1.12,'#ffa679',.30],
+    ['幽冥渊',21,'幽冥','鬼灯下沉，渊底传来铁甲相击之声。',[44,45,9,79,3,80,81,10,82,46,83,47],[3,7,10],15,1.28,'#d7b0ff',.30],
+    ['凌霄殿',31,'凌霄','古殿无人，白虎依旧守着登天石阶。',[48,49,50,84,52,85,54,86,12,87,51,88,5],[3,6,11],39,1.5,'#ffce78',.28],
+    ['天外天',41,'太虚','九重云门洞开，麒麟踏雷而至。',[24,61,25,89,48,90,59,91,51,92,60,93,13],[3,6,11],98,1.72,'#ffe8a4',.28],
+    ['大荒泽',50,'沧溟','瘴雾漫过枯林，玄武背负古碑浮出水泽。',[16,17,18,94,53,95,45,96,10,50,97,11,98,19],[3,6,9,12],230,1.94,'#90e0bc',.27],
+    ['葬星海',59,'星澜','星河倒悬入海，巨鲲一息吞尽千星。',[56,20,21,99,57,100,17,101,22,11,102,58,103,23],[3,6,9,12],540,2.16,'#a4c8ff',.27],
+    ['青丘天宫',68,'青丘','九重幻境尽头，白狐踏月，九尾如云。',[54,52,55,104,53,105,61,106,26,18,107,60,14,108,2],[3,6,9,13],1250,2.4,'#ffd28b',.25],
+    ['太初雷狱',76,'劫天','万雷归一，雷龙在劫云中睁开双眼。',[28,29,30,63,59,62,109,60,27,26,110,111,58,15,31],[3,6,9,12,14],2600,2.75,'#d6b2ff',.23,1.10,1,.98]
+  ].map(([name,lv,prefix,desc,mobs,elites,scale,difficulty,color,bossMaterials,mobHp=1,mobAtk=1,bossHealth=1],i)=>({
     i,name,lv,prefix,desc,mobs,elites,scale,difficulty,color,boss:mobs.at(-1),
+    bossMaterials,mobHp,mobAtk,bossHealth,
+    // Earlier enemies retain their order, ranks and IDs. The tower also uses this roster.
+    originalMobs:mobs.filter(id=>id<64),
     power:Math.round(scale*difficulty*[340,380,410,450,500,570,670,775,900,1150][i])
   }));
   // Attack multiplier, defense penetration, HP damage, healing, cooldown delay.
@@ -210,7 +234,11 @@
     ['封脉，冷却中的法术延后 1 回合',.9,0,0,0,1],
     ['穿透一半防御，额外扣血 3%',1,.5,.03],
     ['重创，造成 150% 伤害',1.5],
-    ['反噬，造成 120% 伤害并回复 8% 气血',1.2,0,0,.08]
+    ['反噬，造成 120% 伤害并回复 8% 气血',1.2,0,0,.08],
+    ['蓄力猛击，造成 135% 伤害，忽略 20% 防御',1.35,.2],
+    ['掠袭，忽略 25% 防御，冷却中的法术延后 1 回合',.95,.25,0,0,1],
+    ['汲取，额外扣除 2% 最大气血，回复自身 8% 气血',.9,0,.02,.08],
+    ['雷崩，造成 140% 伤害并额外扣除 3% 最大气血',1.4,0,.03]
   ];
   const moves=[
     '疾风扑咬','淬毒獠牙','九尾迷心','饮血','冰棘穿刺','白虎啸月','烬羽','熔岩震地',
@@ -220,10 +248,12 @@
     '啮足','双镰斩','冲撞','群狼扑杀','寒丝','霜网','掠影','寒牙',
     '灼尾','火毒针','落岩','焚爪','引魂','腐毒蛛丝','断骨斩','百鬼夜行',
     '穿云喙','裂石角','碎甲','镇邪吼','迷眸','根须汲取','伏袭','赤焰缚心',
-    '麻痹触手','幽灯噬咬','截潮','裂空','狮王盾击','踏星','轰雷震','翼刃'
+    '麻痹触手','幽灯噬咬','截潮','裂空','狮王盾击','踏星','轰雷震','翼刃',
+    ...additions.map(([,move])=>move)
   ];
   const kinds=[0,2,4,3,1,6,2,0,6,3,6,5,4,6,7,5,2,1,3,7,1,0,4,5,1,6,7,5,1,4,7,6,
-    0,1,6,6,4,2,0,1,0,2,1,6,3,2,1,5,1,0,1,6,4,3,0,5,4,3,5,1,6,4,6,5];
+    0,1,6,6,4,2,0,1,0,2,1,6,3,2,1,5,1,0,1,6,4,3,0,5,4,3,5,1,6,4,6,5,
+    ...additions.map(([,,kind])=>kind)];
   const monsterSkills=moves.map((name,id)=>[name,...patterns[kinds[id]]]);
   const powers=[
     ['群狼扑杀','造成 145% 伤害',1.45],
@@ -347,7 +377,7 @@
     s.sex=sex;s.name=name.trim();return '';
   }
   function fresh(now=Date.now(),rng=Math.random) {
-    const s={v:3,sex:null,fate:rollFate(rng),vault:[],trialWon:0,name:'云归客',lv:0,xp:18,stones:120,sect:-1,clock:now,created:now,
+    const s={v:3,routeVersion:2,sex:null,fate:rollFate(rng),vault:[],trialWon:0,name:'云归客',lv:0,xp:18,stones:120,sect:-1,clock:now,created:now,
       auto:true,repeat:true,speed:3,quiet:false,reduced:false,paths:X.init(),road:Road.init(),lootCarry:{stones:0,xp:0},
       breaths:0,nextTap:0,crafted:0,quest:0,kills:0,uid:1,gearCount:0,
       pills:[2,1,1],buffs:[0,0,0],clears:zones.map(()=>0),equip:slots.map(()=>null),
@@ -613,15 +643,20 @@
     if(tier&&(!s.clears[z]||s.paths.depths[z]<tier-1))return '先通关本境'+tiers[tier-1].name+'难度';
     return '';
   }
-  function monster(z,w,tier=0,mutation=-1){
-    const zone=zones[z],depth=w/(zone.mobs.length-1),boss=isBoss({z,w}),strong=elite(z,w);
+  function monsterHealth(zone,w,tier,old=false){
+    const z=zone.i,boss=isBoss({z,w}),strong=elite(z,w);
+    const depth=old?zone.originalMobs.indexOf(zone.mobs[w])/(zone.originalMobs.length-1):w/(zone.mobs.length-1);
     const bossHp=245+z*65+z*z*5+Math.max(0,z-4)**2*48;
     const hp=boss?bossHp:strong?115+60*depth+z*6:53+40*depth;
-    const atk=boss?25:strong?16+5*depth:12+5*depth;
+    const base=hp*(zone.scale*zone.difficulty)*(boss?([1.18,1.13,1.12,1.04][z]||1):1);
+    return Math.round(base*tiers[tier].hp*(old?1:boss?zone.bossHealth:zone.mobHp));
+  }
+  function monster(z,w,tier=0,mutation=-1){
+    const zone=zones[z],depth=w/(zone.mobs.length-1),boss=isBoss({z,w}),strong=elite(z,w);
+    const atk=boss?25:(strong?16+5*depth:12+5*depth)*zone.mobAtk;
     const def=boss?5:strong?3.5:1+2*depth;
     const scale=zone.scale*zone.difficulty,d=tiers[tier];
-    const health=hp*scale*(boss?([1.18,1.13,1.12,1.04][z]||1):1);
-    return {id:zone.mobs[w],hp:Math.round(health*d.hp),atk:Math.round(atk*scale*d.atk*(mutation===1?1.16:1)),
+    return {id:zone.mobs[w],hp:monsterHealth(zone,w,tier),atk:Math.round(atk*scale*d.atk*(mutation===1?1.16:1)),
       def:Math.round(def*scale*(mutation===0?1.7:1))};
   }
   function foe(b){
@@ -972,6 +1007,21 @@
         if(b.w===2)b.w=zones[b.z].mobs.length-1;
       }
     }
+    // Match each old encounter by monster ID, including pending wins and defeats.
+    if(s?.v===3&&s.routeVersion===undefined){
+      if(!early)for(const b of [s.run,s.result])if(b){
+        if(!integer(b.z,zones.length-1))throw Error('旧版秘境无效');
+        const z=zones[b.z],tier=b.tier??0;
+        if(!integer(b.w,z.originalMobs.length-1)||!integer(tier,3))throw Error('旧版秘境节点无效');
+        b.w=z.mobs.indexOf(z.originalMobs[b.w]);
+        if(b===s.run&&!b.trial&&!b.tower&&!b.vow&&integer(b.enemy)&&b.enemy>0){
+          const before=monsterHealth(z,b.w,tier,true),after=monsterHealth(z,b.w,tier);
+          b.enemy=Math.min(after,Math.max(1,Math.round(b.enemy*after/before)));
+        }
+      }
+      s.routeVersion=2;
+    }
+    if(s?.routeVersion!==2)throw Error('秘境路线版本无效');
     const validNode=b=>integer(b.z,zones.length-1)&&integer(b.w,zones[b.z].mobs.length-1);
     const legacy=s?.v===3&&(!s.paths||s.paths.depths===undefined);
     if(s?.v===3&&s.paths===undefined)s.paths=X.init();

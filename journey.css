@@ -1,6 +1,17 @@
 /* 万象录 · 延用洞府卷轴的青灰、暖金与宣纸底色。 */
 .beast.wild{background-image:url(art/wilds.webp)}
 .beast.beyond{background-image:url(art/beyond.webp)}
+.beast.thicket{background-image:url(art/thicket.webp)}
+.beast.celestials{background-image:url(art/celestials.webp)}
+.beast.tempest{background-image:url(art/tempest.webp)}
+.routeTip{font-size:.84rem;color:var(--muted);text-align:center;margin:8px 0}
+.track li{min-width:0;grid-template-columns:minmax(0,1fr)}
+.track li span{width:min(82%,25px);height:auto;aspect-ratio:1}
+@media(max-width:405px){
+ .track li span{font-size:.68rem;letter-spacing:-.03em}
+ .track .here span{box-shadow:0 0 0 1px #fbf8ea,0 0 0 2px var(--ring)}
+ .track li .ico{width:10px}
+}
 #nav .navItem{width:calc(100% / 7)}
 #nav #nav-journey{color:#ffdfa4}
 .zone .wild.s14,.zone .beyond.s14{top:36%;transform:translate(-50%,-45%)}

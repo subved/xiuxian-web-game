@@ -31,7 +31,7 @@ function shortTime(ms){
 }
 const ico=k=>`<svg class="ico" aria-hidden="true"><use href="#i-${k}"/></svg>`;
 const icon=i=>`<i aria-hidden="true" class="sprite s${i}"></i>`;
-const beast=i=>`<i aria-hidden="true" class="beast ${['','ancient','wild','beyond'][Math.floor(i/16)]} s${i%16}"></i>`;
+const beast=i=>`<i aria-hidden="true" class="beast ${['','ancient','wild','beyond','thicket','celestials','tempest'][Math.floor(i/16)]} s${i%16}"></i>`;
 const master=i=>`<i aria-hidden="true" class="master m${i}"></i>`;
 const btn=(a,txt,cls='btn',id='',disabled=false)=>`<button data-a="${a}" data-id="${id}" class="${cls}" ${disabled?'disabled':''}>${txt}</button>`;
 const chip=(amount)=>`<span class="price">${icon(1)}${n(amount)}</span>`;
@@ -377,13 +377,13 @@ function tierGuide(){
     <tbody>${G.tiers.map((d,i)=>`<tr><th>${d.name}</th><td>×${d.hp}</td><td>×${d.atk}</td><td>${Math.round(100*G.bossGearRate(i))}%</td><td>×${d.drop}</td></tr>`).join('')}</tbody></table>
     <div class="desc"><strong>首杀与首通</strong>角色首次击杀必得装备。每处秘境每档难度首次通关必得装备、丹药和材料。困难及以上的首领装备带对应灵纹。</div>
     <div class="desc"><strong>重复挑战</strong>普通妖兽掉装 ${100*G.gearRates.normal}%，精英 ${100*G.gearRates.elite}%，首领见上表。丹药掉率为妖兽与精英 ${100*G.pillRates.mob}%，首领 ${100*G.pillRates.boss}%。神装独立判定。击杀所得灵石和修为不足 1 点的部分会攒到下次。</div>
-    <div class="desc"><strong>材料 · 持有灵纹石 ${n(s.paths.runes)} 枚</strong>重复挑战时，精英和首领各有 ${100*X.materialRate}% 概率掉材料。精英掉灵草和玄铁，首领掉精魄、洗髓砂与心得，困难、噩梦、炼狱另附 1、2、3 枚灵纹石。</div>
+    <div class="desc"><strong>材料 · 持有灵纹石 ${n(s.paths.runes)} 枚</strong>精英有 ${100*X.materialRate}% 概率掉落灵草和玄铁。首领掉落精魄、洗髓砂和心得的概率见各秘境路线，困难、噩梦、炼狱另附 1、2、3 枚灵纹石。</div>
     <div class="desc"><strong>精英特性</strong>困难及以上的精英每次登场随机获得一种特性。${G.mutations.map(([name,desc])=>'<p>'+name+' · '+desc+'</p>').join('')}</div>
     <div class="actions">${btn('close','返回秘境','btn primary')}</div>`);
 }
 function zoneInfo(i,tier=0){
   const z=G.zones[i],locked=G.lock(s,i,tier),len=z.mobs.length,d=G.tiers[tier],goal=G.recommended(i,tier);
-  const cols=len===10?5:len%3===0&&len<=9?3:4;
+  const cols=len>12?5:4;
   const power=G.stats(s).power,shown=s.clears[i]&&s.paths.depths[i]>=tier;
   const pets=X.pets.filter(p=>p.z===i).map(p=>G.beasts[p.mob]).join('、');
   popup(z.name,`<div class="tierTabs" role="group" aria-label="秘境难度">${G.tiers.map((t,j)=>{
@@ -391,16 +391,17 @@ function zoneInfo(i,tier=0){
       return `<button data-a="mode" data-id="${i*4+j}" aria-pressed="${j===tier}" class="tier${j}">${lock?ico('lock'):''}${t.name}</button>`;
     }).join('')}</div>
     <div class="tierRates"><span>气血 <b>×${d.hp}</b></span><span>攻击 <b>×${d.atk}</b></span><span>神装掉率 <b>×${d.drop}</b></span></div>
-    <div class="bar routeHeading"><span>${len} 关 · 点头像看招式</span><span>建议战力 <b class="gold">${short(goal)}</b></span></div>
-    <ol class="route" style="--cols:${cols}">${z.mobs.map((a,j)=>{
+    <div class="bar routeHeading"><span>${len} 关 · ${z.elites.length} 精英</span><span>建议战力 <b class="gold">${short(goal)}</b></span></div>
+    <ol class="route" aria-label="点头像查看妖兽招式" style="--cols:${cols}">${z.mobs.map((a,j)=>{
       const type=G.nodeType(i,j);
       return `<li class="${j===len-1?'boss':G.elite(i,j)?'elite':''}">
         <button data-a="x-monster" data-id="${tier*200+i*20+j}"><span>${beast(a)}<b>${j+1}</b></span><small>${G.beasts[a]}</small>${type==='妖兽'?'':'<strong>'+type+'</strong>'}</button></li>`;
     }).join('')}</ol>
+    <p class="routeTip">点头像看招式 · 击败精英回复 15% 气血</p>
     <div class="tactic"><strong>${G.beasts[z.boss]} · 半血狂暴</strong>
-      第 2 回合「${G.powers[i][0]}」，第 4 回合「${G.tactics[i][0]}」，此后交替施放。${tier?'精英随机获得一条特性。':''}</div>
+      第 2 回合「${G.powers[i][0]}」，第 4 回合「${G.tactics[i][0]}」，此后交替施放。${tier?'精英随机获得一条特性。':''}${i===9?'进首领战时保留功法冷却，可到「功法」调序。':''}</div>
     <div class="routeRewards"><strong>${shown?'首领掉率':'首通必得'} · ${d.mark}装备${shown?' '+Math.round(100*G.bossGearRate(tier))+'%':''} · 丹药${shown?' '+100*G.pillRates.boss+'%':''}</strong>
-      <p>${shown?100*X.materialRate+'% 概率获得':'首通获得'}${z.prefix}精魄 ×1${tier?' 和灵纹石 ×'+tier:shown?'':'，另赠 '+50*(i+1)+' 灵石'}。${pets?pets+'可结契。':''}</p>
+      <p>${shown?asPct(z.bossMaterials)+' 概率获得':'首通获得'}${z.prefix}精魄 ×1${tier?' 和灵纹石 ×'+tier:shown?'':'，另赠 '+50*(i+1)+' 灵石'}。${shown?'':'重复挑战掉率 '+asPct(z.bossMaterials)+'。'}${pets?pets+'可结契。':''}</p>
       <p>神装掉率 · ${divineOdds(tier)}。${i>=6?'首领专属 · '+X.legends[i-6][0]:''}</p></div>
     <div class="actions routeAction">${locked?`<span>${ico('lock')}${locked}</span>`:`<span class="${power<goal?'red':'jade'}">战力 ${short(power)}</span>`+btn('start','进入'+d.name+'秘境','btn primary',i*4+tier)}</div>`,'zone');
 }

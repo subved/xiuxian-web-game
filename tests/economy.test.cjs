@@ -4,6 +4,7 @@ const assert=require('node:assert/strict');
 const G=require('../world.js');
 const {rng}=require('./progression.cjs');
 const half=()=>.5,high=()=>.99,reload=s=>G.restore(JSON.stringify(s));
+const boss=G.zones[0].mobs.length-1;
 const sum=a=>a.reduce((n,m)=>n+m,0);
 
 function encounter(tier,w,first=false){
@@ -24,14 +25,14 @@ function kill(s,...rolls){
 }
 test('每档首通保底，之后装备、丹药和材料可以全部落空，难度不回退',()=>{
   for(let t=0;t<4;t++){
-    const s=encounter(t,5,true);
+    const s=encounter(t,boss,true);
     const first=kill(s);
     assert.equal(first.gear,1);assert.equal(first.top.mark||0,t);
     assert.equal(sum(first.pills),1);assert.equal(first.cores,1);assert.equal(first.runes,t);
     assert.equal(s.paths.depths[0],t);assert.equal(s.paths.cores[0],1);assert.equal(s.paths.runes,t);
     assert.equal(s.paths.eggs[0],1);assert.equal(s.paths.seals[0],1);
     const again=reload(s);
-    assert.equal(G.start(again,0,t),'');again.run.w=5;again.run.enemy=1;
+    assert.equal(G.start(again,0,t),'');again.run.w=boss;again.run.enemy=1;
     const r=kill(again);
     assert.deepEqual([r.gear,sum(r.pills),r.cores,r.runes],[0,0,0,0]);
     assert.deepEqual(again.paths,s.paths);
@@ -39,19 +40,20 @@ test('每档首通保底，之后装备、丹药和材料可以全部落空，�
   }
 });
 test('重复刷取的装备、丹药、材料各自独立判定，四档装备附带相应灵纹',()=>{
-  for(let t=0;t<4;t++)for(const [w,gear,pill] of [[0,.01,.01],[2,.03,.01],[5,[.06,.08,.1,.12][t],.08]]){
-    const miss=kill(encounter(t,w),gear,pill,.2);
+  for(let t=0;t<4;t++)for(const [w,gear,pill] of [[0,.01,.01],[2,.03,.01],[boss,[.06,.08,.1,.12][t],.08]]){
+    const rate=w===boss ? .32 : .2;
+    const miss=kill(encounter(t,w),gear,pill,rate);
     assert.equal(miss.gear+sum(miss.pills)+miss.cores+miss.runes,0);
     const item=kill(encounter(t,w),gear-1e-6);
-    assert.equal(item.gear,1);assert.equal(item.top.mark||0,w===5?t:0);
+    assert.equal(item.gear,1);assert.equal(item.top.mark||0,w===boss?t:0);
     assert.equal(sum(item.pills)+item.cores,0);
     const meds=kill(encounter(t,w),gear,pill-1e-6);
     assert.equal(sum(meds.pills),1);assert.equal(meds.gear+meds.cores,0);
-    const s=encounter(t,w),r=kill(s,gear,pill,.199999);
+    const s=encounter(t,w),r=kill(s,gear,pill,rate-1e-6);
     assert.equal(sum(r.pills)+r.gear,0);
-    assert.equal(r.cores,Number(w===5));assert.equal(r.runes,w===5?t:0);
+    assert.equal(r.cores,Number(w===boss));assert.equal(r.runes,w===boss?t:0);
     assert.equal(s.paths.iron,6+Number(w===2));assert.equal(s.paths.herbs,12+Number(w===2));
-    assert.equal(s.paths.merit[0],w===5?2:w===2?1:0);
+    assert.equal(s.paths.merit[0],w===boss?2:w===2?1:0);
   }
 });
 test('反复撤离和读档不丢掉不足一点的秘境修为和灵石',()=>{
@@ -88,7 +90,7 @@ test('离线报告只列本次新增的秘境修为、精魄和灵纹石，按�
 });
 test('V11.3 的战果和进行中存档可沿用，旧战利品只补展示数据，不会重新发放',()=>{
   for(const active of [true,false]){
-    const s=encounter(2,5,true);s.repeat=active;
+    const s=encounter(2,boss,true);s.repeat=active;
     G.beat(s,high);const b=s.run||s.result;
     delete b.reward.runes;delete b.reward.cores;delete s.lootCarry;
     const copy=reload(s),r=(copy.run||copy.result).reward;

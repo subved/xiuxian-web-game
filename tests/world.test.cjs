@@ -203,7 +203,7 @@ test('散修初探青竹林可带回装备，拜师修炼后能通关，首通�
   for(let i=0;i<30;i++){
     const s=disciple(),rng=random(i);s.repeat=false;const pills=sum(s.pills);
     G.start(s,0);G.advance(s,60000,rng);
-    assert.equal(s.result.status,'win');assert.equal(s.kills,6);assert(s.stones>170);assert(s.bag.length>=2);assert(sum(s.pills)>pills);
+    assert.equal(s.result.status,'win');assert.equal(s.kills,G.zones[0].mobs.length);assert(s.stones>170);assert(s.bag.length>=2);assert(sum(s.pills)>pills);
     assert.equal(s.result.reward.stones,s.stones-120);
   }
   const s=disciple();s.repeat=false;G.start(s,0);G.advance(s,30000,half);const a=s.result.reward;
@@ -266,8 +266,8 @@ test('八小时连续作战后仓库和日志有界，存档有效',()=>{
 
 test('十处秘境均需按顺序解锁，旧三关的终点已成为精英',()=>{
   const s=G.fresh(0,half);s.lv=G.MAX;s.xp=0;s.repeat=false;
-  assert.deepEqual(G.zones.map(z=>z.mobs.length),[6,6,7,7,8,8,9,9,10,12]);
-  assert.equal(new Set(G.zones.flatMap(z=>z.mobs)).size,64);
+  assert.deepEqual(G.zones.map(z=>z.mobs.length),[11,11,12,12,13,13,14,14,15,15]);
+  assert.equal(new Set(G.zones.flatMap(z=>z.mobs)).size,112);
   for(const z of G.zones){
     if(z.i){
       assert(G.start(s,z.i));s.clears[z.i-1]=1;s.lv=z.lv-1;
@@ -404,7 +404,7 @@ test('七类随机词条和旧版聚气分别作用于实战、静修和妖兽�
   const speed=G.rate(s);assert(speed>G.rate(s,[null,null,null,null]));
   assert(G.skillFactor(s,0)<f);
   s.repeat=false;G.start(s,0);G.advance(s,60000,half);
-  const raw=Math.round(6*1.1)+4*Math.round(6*1.1*1.16)+Math.round(12*1.1*1.16)+Math.round(24*1.1*1.16);
+  const raw=Math.round(6*1.1)+8*Math.round(6*1.1*1.16)+2*Math.round(12*1.1*1.16)+Math.round(24*1.1*1.16);
   assert.equal(s.result.reward.stones,50+Math.floor(raw/10));assert.equal(s.lootCarry.stones,raw%10);
   G.unequip(s,gear.slot);assert.equal(G.bonuses(s).stones,0);assert(G.rate(s)<speed);
 });
@@ -535,13 +535,14 @@ test('十境首领第二回合发动主招，御剑不改变其伤害和效果',
 });
 
 test('普通、精英、首领的新概率在实际掉落中生效，第三关不会误判为首领',()=>{
-  for(const [w,rate] of [[0,.00001],[2,.00001],[11,.0001]]){
+  const boss=G.zones[9].mobs.length-1;
+  for(const [w,rate] of [[0,.00001],[2,.00001],[boss,.0001]]){
     for(const [roll,success] of [[rate-.0000001,true],[rate,false]]){
       const s=G.fresh(0,half);s.lv=G.MAX;s.xp=0;s.clears.fill(1);
       G.start(s,9);s.run.w=w;s.run.enemy=1;
       const event=G.beat(s,sequence(.5,.5,.5,roll));
-      assert.equal(event.boss,w===11);assert.equal(s.vault.length,+success);
-      assert.equal(s.clears[9],w===11?2:1);
+      assert.equal(event.boss,w===boss);assert.equal(s.vault.length,+success);
+      assert.equal(s.clears[9],w===boss?2:1);
       if(success)assert.equal(s.vault[0].zone,9);
       assert.deepEqual(reload(s),s);
     }
@@ -552,7 +553,7 @@ test('旧灵根版保留修为进度、六区战绩、在途首领和试炼，�
   const old=disciple();old.clears=[2,1,0,0,0,0];old.repeat=true;old.xp=170;
   G.start(old,1);old.run.w=2;old.run.enemy=0;old.run.between=1;old.run.wins=1;
   const s=reload(old);
-  assert.deepEqual(s.clears,[2,1,0,0,0,0,0,0,0,0]);assert.equal(s.run.w,5);
+  assert.deepEqual(s.clears,[2,1,0,0,0,0,0,0,0,0]);assert.equal(s.run.w,G.zones[1].mobs.length-1);
   assert.equal(s.xp,170/(Math.round(20*1.165**8)*5)*G.need(8));G.beat(s,half);
   assert.equal(s.run.w,0);assert.equal(s.run.wins,1);assert.equal(s.clears[1],1);
   const trial=prepared(6);G.startTrial(trial,6);
@@ -569,10 +570,10 @@ test('旧灵根版保留修为进度、六区战绩、在途首领和试炼，�
 });
 
 test('末关战斗与战果可存取，拒绝越界关卡及已废弃的临时状态',()=>{
-  const s=G.fresh(0,half);s.lv=79;s.clears.fill(1);G.start(s,9);s.run.w=11;s.run.enemy=G.foe(s.run).hp;
+  const s=G.fresh(0,half);s.lv=79;s.clears.fill(1);G.start(s,9);s.run.w=G.zones[9].mobs.length-1;s.run.enemy=G.foe(s.run).hp;
   assert.deepEqual(reload(s),s);
-  for(const change of [{w:12},{w:-1},{z:10},{z:2,w:7},{interrupted:true}]){
+  for(const change of [{w:15},{w:-1},{z:10},{z:2,w:12},{interrupted:true}]){
     assert.throws(()=>reload({...s,run:{...s.run,...change}}));
   }
-  G.finish(s,'leave');assert.deepEqual(reload(s),s);s.result.w=12;assert.throws(()=>reload(s));
+  G.finish(s,'leave');assert.deepEqual(reload(s),s);s.result.w=15;assert.throws(()=>reload(s));
 });

@@ -67,14 +67,14 @@ test('难度倍率只影响秘境，神装概率边界精确，普通神装与�
   for(const [tier,d] of G.tiers.entries()){
     assert.deepEqual([d.hp,d.atk,d.drop],[[1,1,1],[2.5,1.5,2],[6,2.5,5],[15,4,10]][tier]);
     const s=enter(0,tier),m=G.foe(s.run);
-    assert.equal(m.hp,Math.round(53*d.hp));assert.equal(m.atk,Math.round(12*d.atk));
+    assert.equal(m.hp,Math.round(53*d.hp*.80));assert.equal(m.atk,Math.round(12*.88*d.atk));
     for(const boss of [true,false]){
       const edge=d.drop/(boss?10000:100000);
       const it=G.rollRelic(s,8,boss,()=>edge-1e-8,tier);
       assert.equal(it.q,5);assert.equal(it.seal,boss?2:undefined);
       assert.equal(G.rollRelic(s,8,boss,()=>edge,tier),null);
     }
-    const b={trial:6,z:3,w:6,tier};assert.equal(G.foe(b).hp,215*210);
+    const b={trial:6,z:3,w:G.zones[3].mobs.length-1,tier};assert.equal(G.foe(b).hp,215*210);
     assert.equal(G.special(b,2),null);assert.equal(G.special(b,4)[0],'蚀魂');
     assert.deepEqual(G.foe({tower:3,tier}),G.X.guardian(3));
   }
