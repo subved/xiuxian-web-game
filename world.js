@@ -1,7 +1,8 @@
 /* 云岫问仙 · 时钟、战斗和物品。这里不依赖 DOM，在线和离线共用同一套规则。 */
 (function (root) {
   'use strict';
-  // At 3x the player earns three rolls per former roll, not a second multiplier.
+  // Match V11.14's hourly repeat loot at 3x. The same table applies at
+  // every speed, including offline. First-kill and first-clear grants bypass it.
   const rewardDivisor=3;
   const X=(typeof module!=='undefined'&&module.exports?require('./paths.js'):root.YunPaths)(rewardDivisor);
   const Road=typeof module!=='undefined'&&module.exports?require('./road.js'):root.YunRoad;
@@ -960,7 +961,7 @@
     if(s.buffs[2]>s.clock&&s.paths.effects[0]>s.clock)
       s.buffs[2]+=Math.min(gap,s.paths.effects[0]-s.clock);
     const startLv=s.lv,initialStones=s.stones,kills=s.kills,gears=s.gearCount,divines=divineCount(s);
-    const battle=s.run?.reward,priorXP=battle?.xp||0,priorCores=battle?.cores||0;
+    const battle=s.run?.reward,priorXP=battle?.xp||0,priorCores=battle?.cores||0,priorStones=battle?.stones||0;
     const dungeon=isDungeon(s.run)?s.run:null,speedAtStart=battleSpeed(s,offline);
     const priorWins=dungeon?.wins||0,priorPills=battle?.pills.reduce((a,v)=>a+v,0)||0;
     const end=s.clock+practice;
@@ -994,6 +995,7 @@
       return {offline,delta:practice,practice,estate:practice,dungeonTime,dungeonSpeed:dungeon?speedAtStart:0,wins:(dungeon?.wins||0)-priorWins,
         pills:(battle?.pills.reduce((a,v)=>a+v,0)||0)-priorPills,
         materials,amount:Math.floor(amount),battleXP:(battle?.xp||0)-priorXP,
+        battleStones:dungeon?battle.stones-priorStones:0,
         gain:s.lv-startLv,stones:s.stones-initialStones,kills:s.kills-kills,gear:s.gearCount-gears,divine:divineCount(s)-divines};
     }
     return event;
@@ -1163,7 +1165,7 @@
     X,startTower,startVow,moveFor,monsterSkills,makeGear,legend,rollMods,clampLife,
     fresh,restore,rate,forecast,practiceStop,instant,breath,ringBonus,log,gain,ascend,breathe,boost,stats,skillFactor,spellHealFactor,price,forgePrice,sellPrice,item,itemName,isBetter,keep,equip,
     bestSet,equipAll,recycleList,recycle,forge,craft,consume,join,learn,toggleSkill,claim,lock,monster,start,finish,beat,assist,advance,
-    pendingResult,autoDungeon,battleSpeed,setSpeed,setRepeat,settlement};
+    pendingResult,autoDungeon,battleSpeed,turnMs,setSpeed,setRepeat,settlement};
   X.bind(api);
   if(typeof module!=='undefined'&&module.exports)module.exports=api;
   else root.Yun=api;

@@ -21,6 +21,14 @@ function spanTime(ms){
   if(mins<1440)return Math.floor(mins/60)+'时'+(mins%60?mins%60+'分':'');
   return Math.floor(mins/1440)+'天'+(mins%1440>=60?Math.floor(mins%1440/60)+'时':'');
 }
+// Fixed milestones have exact minute values. Show the first hour in
+// minutes and seconds instead of rounding new characters down to day zero.
+function milestone(ms){
+  if(ms>=R.day)return Math.floor(ms/R.day)+'天'+(ms%R.day?Math.floor(ms%R.day/3600000)+'时':'');
+  if(ms>=3600000)return Math.floor(ms/3600000)+'时'+(ms%3600000?Math.floor(ms%3600000/60000)+'分':'');
+  if(ms>=60000)return Math.floor(ms/60000)+'分'+(ms%60000?Math.floor(ms%60000/1000)+'秒':'');
+  return Math.floor(ms/1000)+'秒';
+}
 function shortTime(ms,round=Math.ceil){
   if(ms<=0)return '已满';
   const minutes=round(ms/60000);
@@ -45,18 +53,30 @@ try {
   if(raw) {try{s=G.restore(raw)}catch{lost=true;const old=localStorage.getItem(BACK);if(old)s=G.restore(old)}}
 }catch{storageOK=false}
 if(!s)s=G.fresh();
-// Attribute each interval to the visibility at its start. The first interval
-// (including a reload or imported save) was spent outside this session.
-let settling=false,away=true;
+// A visibility change ends the interval that started in the previous state.
+let away=document.hidden;
+const replayQueue=[];
 const idleLimits=`秘境在线按所选倍速战斗，切到后台或关闭页面后固定 1 倍速。洞府、秘境、静修与周天每次离线最多结算 ${G.CAP/3600000} 小时。`;
 // Commit a replay only when complete. Closing this tab leaves the previous save intact.
 function replayDungeon(now,offline){
-  const copy=JSON.parse(JSON.stringify(s)),steps=G.settlement(copy,now,Math.random,{offline});
+  const copy=JSON.parse(JSON.stringify(s));
+  replayQueue.push({now,offline});
+  // The player can switch tabs again between batches. Keep each boundary
+  // so a short visible interval never changes the speed of the entire replay.
+  function* catchUp(){
+    let report;
+    for(const interval of replayQueue){
+      const summary=yield* G.settlement(copy,interval.now,Math.random,interval);
+      if(!report||summary?.offline)report=summary;
+    }
+    return report;
+  }
+  const steps=catchUp();
   const dialog=$('settling'),meter=$('replayProgress'),name=G.zones[copy.run.z].name;
-  settling=true;meter.value=0;put('replayLabel',name+' · 0%');
+  meter.value=0;put('replayLabel',name+' · 0%');
   dialog.showModal();
   function pump(){
-    if(paused){settling=false;dialog.close();return}
+    if(paused){replayQueue.length=0;dialog.close();return}
     const until=performance.now()+14;
     let result;
     do{result=steps.next()}while(!result.done&&performance.now()<until);
@@ -65,8 +85,8 @@ function replayDungeon(now,offline){
       put('replayLabel',name+' · '+meter.value+'%');
       setTimeout(pump,0);return;
     }
-    s=copy;settling=false;dialog.close();save();drawHUD();drawSheet();
-    if(offline&&!el.open)offReport(result.value);
+    s=copy;replayQueue.length=0;dialog.close();save();drawHUD();drawSheet();
+    if(result.value.offline&&!el.open)offReport(result.value);
     else notify('秘境结算完成 · 击败 '+n(result.value.kills)+' 只妖兽');
   }
   setTimeout(pump,0);
@@ -74,16 +94,16 @@ function replayDungeon(now,offline){
 $('settling').addEventListener('cancel',e=>e.preventDefault());
 function advanceClock(offline=away){
   const now=Date.now();
-  away=document.hidden;
   if(!s.sex){s.clock=now;return null}
   if(G.autoDungeon(s)&&now-s.clock>=1800000){
     replayDungeon(now,offline);return null;
   }
   return G.advance(s,now,Math.random,{offline});
 }
-const onLoad=advanceClock();
+// Time preceding load or import always belongs to the saved offline session.
+const onLoad=advanceClock(true);
 function save(){
-  if(paused||settling)return;
+  if(paused||replayQueue.length)return;
   try {
     const raw=localStorage.getItem(KEY);
     if(raw&&Date.now()-storedAt>30000&&!lost){localStorage.setItem(BACK,raw);storedAt=Date.now()}
@@ -126,11 +146,16 @@ function float(txt,cl=''){
   const f=document.createElement('span');f.className='gain '+cl;f.textContent=txt;
   $('float').append(f);setTimeout(()=>f.remove(),1450);
 }
+function nextRankHint(gate){
+  const wait=G.forecast(s).wait;
+  const next=gate||!s.auto?'圆满':'升重';
+  return (wait<=1000?'即将':'约'+shortTime(wait))+next;
+}
 function drawHUD(){
   const p=G.stats(s),level=G.rank(s.lv),cap=G.need(s.lv),max=s.lv===G.MAX,full=G.ready(s),rest=R.left(s);
-  put('cyclePct',Math.floor(R.realmProgress(s)*100)+'%');
-  put('cycleLeft',rest?'还需 '+spanTime(rest):'已圆满');
   const gate=G.atGate(s),target=G.realms[G.realm(s.lv)+1];
+  put('cyclePct',Math.floor(R.realmProgress(s)*100)+'%');
+  put('cycleLeft',s.lv<12&&!full?nextRankHint(gate):rest?'还需 '+spanTime(rest):'已圆满');
   document.body.dataset.hero=s.sex||'male';
   put('name',s.name);put('member',G.schools[s.sect]?.name||'散修');
   put('power',short(p.power));put('stones',short(s.stones));put('pills',short(sum(s.pills)));
@@ -161,7 +186,8 @@ function drawHUD(){
   const creature=s.run?G.foe(s.run).id:tower?X.guardian(tower).id:s.result?.trial?G.gates[s.result.trial].trial.id:G.zones[zone].boss;
   const trial=G.gates[s.run?.trial||s.result?.trial]?.trial;
   $('hunt').classList.toggle('on',!!s.run);
-  html('hunt',`<span class="rim">${beast(creature)}</span><span><strong>${vow?'问道试炼':tower?'通天塔':trial?.title||G.zones[zone].name}</strong><small>${s.run?(vow?R.chapters[vow-1].name:tower?'第 '+tower+' 层':trial?'试炼中':'战斗中 · '+(s.run.w+1)+'/'+G.zones[zone].mobs.length):s.result?'查看战果':'秘境历练'}</small></span>`);
+  const huntProgress=s.run?(s.repeat?s.speed+' 倍连战':'单轮历练')+' · '+(s.run.w+1)+'/'+G.zones[zone].mobs.length:'';
+  html('hunt',`<span class="rim">${beast(creature)}</span><span><strong>${vow?'问道试炼':tower?'通天塔':trial?.title||G.zones[zone].name}</strong><small>${s.run?(vow?R.chapters[vow-1].name:tower?'第 '+tower+' 层':trial?'试炼中':huntProgress):s.result?'查看战果':'秘境历练'}</small></span>`);
   glow('journey',J.alert());
   glow('bag',G.bestSet(s).some((v,i)=>v!==s.equip[i]));
   glow('spells',G.spells.some(sp=>sp.school===s.sect&&!s.known[sp.id]&&!G.studyLock(s,sp)&&s.stones>=G.price(s,sp.id)));
@@ -260,9 +286,10 @@ function showProfile(){
 }
 function offReport(e){
   popup('归山有获',`<div class="summary">${icon(4)}<h4>离线静修 ${shortTime(e.practice,Math.floor)}</h4><p class="jade">静修 +${n(e.amount)} 修为${e.battleXP?' · 秘境 +'+n(e.battleXP)+' 修为':''}</p>${e.gain?'<p>连升 '+e.gain+' 重，现为'+G.rank(s.lv)+'</p>':''}</div>
-  ${e.dungeonTime?`<p class="centertext">秘境 ${shortTime(e.dungeonTime,Math.floor)} · ${e.dungeonSpeed} 倍速 · ${s.run?(s.repeat?'连战中':'战斗中'):'已结束'}</p>`:''}
+  ${e.dungeonTime?`<p class="centertext">秘境离线 ${shortTime(e.dungeonTime,Math.floor)} · ${e.dungeonSpeed} 倍速 · ${s.run?(s.repeat?'连战中':'战斗中'):'已结束'}</p>`:''}
   ${e.dungeonTime||e.stones?`<div class="facts">
     ${e.dungeonTime?`<span>击败 <b>${n(e.kills)}</b></span><span>通关 <b>${n(e.wins)} 次</b></span><span>装备 <b>+${n(e.gear)}</b></span><span>掉落丹药 <b>+${n(e.pills)}</b></span>`:''}
+    ${e.dungeonTime?`<span>秘境灵石 <b>+${n(e.battleStones)}</b></span><span>洞府灵石 <b>+${n(e.stones-e.battleStones)}</b></span>`:''}
     <span>灵石合计 <b>+${n(e.stones)}</b></span><span>洞府 <b>${shortTime(e.estate,Math.floor)}</b></span></div>`:''}
   ${e.materials?.some(Boolean)?'<div class="supplies">'+e.materials.map((v,i)=>v?'<span>'+['灵草','玄铁','心得','灵果','炼丹','灵纹石','洗髓砂','精魄'][i]+' '+(v>0?'+':'')+n(v)+'</span>':'').join('')+'</div>':''}
   ${J.notices()}
@@ -322,7 +349,7 @@ function drawRealms(){
   html('pathDetail',`
     <div class="rite"><h4>${G.realms[to]} · ${title}</h4><small>${['下','中','上'][tier]}三境 · ${pathNames[tier]}</small></div>
     ${gate?`<div class="req ${enough?'met':''}"><i>${enough?ico('check'):''}</i><span>${G.rank(to*9-1)}修为满</span><b id="pathXp"></b></div>`:''}
-    ${gate?`<div class="req ${s.road.time>=R.at[to*9]?'met':''}"><i>${s.road.time>=R.at[to*9]?ico('check'):''}</i><span>累计周天 · ${R.at[to*9]/R.day} 天</span><b id="gateTime"></b></div>`:''}
+    ${gate?`<div class="req ${s.road.time>=R.at[to*9]?'met':''}"><i>${s.road.time>=R.at[to*9]?ico('check'):''}</i><span>累计周天 · ${milestone(R.ends[to-1])}</span><b id="gateTime"></b></div>`:''}
     ${conditions.map(r=>conditionLine(r,done)).join('')}
     <p class="hint">${extra}</p><div class="actions">${action}</div>`);
   if(gate)put('gateTime',s.road.time>=R.at[to*9]?'已达成':'还需 '+spanTime(R.at[to*9]-s.road.time));
@@ -338,15 +365,14 @@ function showRoad(c=G.realm(s.lv)){
 function drawRoad(){
   const c=roadPage,ch=R.chapters[c],max=s.lv===G.MAX;
   const seals=s.road.marks.reduce((v,mask)=>v+mask.toString(2).replaceAll('0','').length,0);
-  const age=Math.floor(s.road.time/3600000);
-  put('roadTotal','周天 '+Math.floor(age/24)+'天'+age%24+'时 · 道印 '+seals+' / 36');
+  put('roadTotal','周天 '+milestone(s.road.time)+' · 道印 '+seals+' / 36');
   const {wait,xpTime,cycle}=G.forecast(s);
   put('roadNext',max?'渡劫九重已圆满':wait?'本重约需 '+shortTime(wait)+' · '+(xpTime>cycle?'尚缺修为':'等待周天'):G.atGate(s)?'双项圆满 · 可查看破境条件':'双项圆满 · 可升重');
   html('roadNav',G.realms.map((name,i)=>{
     const done=s.road.marks[i]===15;
     const claimable=[0,1,2].some(j=>{const t=R.goal(G,s,i,j);return !t.done&&t.ready});
     return `<button data-a="roadPage" data-id="${i}" aria-pressed="${i===c}" class="${claimable?'lit':''}">
-      ${realmIcon(i)}<span>${name}<small>${done?'已圆满':i===8?'100 天满':R.at[(i+1)*9]/R.day+' 天满'}</small></span></button>`;
+      ${realmIcon(i)}<span>${name}<small>${done?'已圆满':milestone(R.ends[i])+'满'}</small></span></button>`;
   }).join(''));
   const m=R.opponent(G,c+1),won=R.has(s,c,3),can=s.lv>=ch.lv&&s.road.marks[c]===7;
   const caps=R.limit(c*9);
@@ -358,12 +384,13 @@ function drawRoad(){
       typeof t.page==='number'?btn('x-go','前往 ›','link',t.page):btn('requirement','前往 ›','link',t.page);
     return `<div class="roadTask"><div><strong>${t.label}</strong><small>${R.rewards[j][0]} +1%${t.done?'':'　'+t.value+' / '+t.target}</small></div>${action}</div>`;
   }).join('');
-  html('roadBody',`<div class="roadTitle"><strong>${ch.name}</strong><span>${R.days[c]} 天 · ${c===8?'初期上限':'本境上限'}</span></div>
+  html('roadBody',`<div class="roadTitle"><strong>${ch.name}</strong><span>最快累计 ${milestone(R.ends[c])}</span></div>
     <div class="roadCaps" aria-label="${c===8?'渡劫初期上限':'本境上限'}">
       <span>强化<b>+${caps.forge}</b></span><span>灵宠<b>${caps.pet} 级</b></span>
       <span>法宝<b>${caps.art} 阶</b></span><span>心法<b>${caps.style} 重</b></span>
     </div>
     ${c===8?'<small class="roadFinal">五重强化 +11、灵宠 29 级，七重法宝十阶，八重灵宠 30 级、心法十重，九重强化 +12。</small>':''}
+    ${c===0&&s.lv<9?'<p class="jNote">炼气五重可学第二门功法。通关青竹林后，六重可进寒月洞。九重圆满时，留一枚聚灵丹，在九境图中筑基。</p>':''}
     ${goals}
     ${c===3&&!R.has(s,3,1)?'<small class="roadFinal">困难及以上首领可掉落灵纹装备和灵纹石。也可通关装备来源秘境的困难难度后，在行囊铭刻并穿戴两件。</small>':''}
     ${c===8&&!R.has(s,8,0)?'<small class="roadFinal">上古专属神装可从大荒泽及之后的秘境获得，也可在万象中用精魄和玄铁炼制。</small>':''}
@@ -374,7 +401,7 @@ function drawRoad(){
 }
 function roadHelp(){
   popup('修行说明',`<div class="desc"><strong>修为与周天</strong>修为由静修、打怪、吐纳和丹药提供。周天按实际修行时间累计，战斗倍速不加速周天。两项都满足即可升重，大境界仍需手动突破。提前攒下的进度会保留。</div>
-    <div class="desc"><strong>百日行程</strong>九章标注的是新角色完成该境所需的累计最短时长。${idleLimits}无需连续签到。</div>
+    <div class="desc"><strong>百日行程</strong>九章显示从开局算起的最短周天。最快 30 秒升到炼气二重，25 分钟可筑基。达到渡劫九重至少需要 100 天。${idleLimits}无需连续签到。</div>
     <div class="desc"><strong>道印与试炼</strong>每境一、四、七重各开放一个目标，完成后点击点亮，永久提升属性。九重集齐本章三印，即可单独挑战守关者。可以回头补做，不影响破境。试炼不连战，无秘境掉落。</div>
     <div class="desc"><strong>本重进度</strong>${G.rank(s.lv)} · ${s.lv===G.MAX?'已圆满':'修为 '+n(s.xp)+' / '+n(G.need(s.lv))+'，周天'+(R.left(s)?'还需 '+spanTime(R.left(s)):'已满')}。</div>
     <div class="actions">${btn('rates','修速明细') }${btn('roadBack','返回问道','btn primary',roadPage)}</div>`);
@@ -407,7 +434,8 @@ function adventure(){
     <div class="mapDrop">${btn('x-go','通天塔 · '+s.paths.floor+' / 81','link',8)}${btn('tierGuide','难度与奖励','link')}${btn('relicGuide','神装图鉴','link')}</div>`,'map');
 }
 function tierGuide(){
-  popup('难度与奖励',`<p class="jNote">每处秘境独立解锁，通关后可选下一档。开启自动连战后，通关或战败都会按原难度从第一关重来。在线可持续获得收益，无需等待重置。${idleLimits}破境只要求普通难度。</p>
+  popup('难度与奖励',`<p class="jNote">每处秘境通关后可选下一档。破境只要求普通难度。开启连战后，通关或战败都会按原难度从第一关重来，无需等待重置。</p>
+    <div class="desc"><strong>在线 1 倍或 3 倍 · 离线固定 1 倍</strong>3 倍速下，每回合由 ${G.turnMs/1000} 秒缩短至 ${G.turnMs/3000} 秒。每次击杀独立结算，各档倍速的单次掉率相同。洞府产出、静修和周天按实际时间计算。离线每次最多结算 ${G.CAP/3600000} 小时。</div>
     <table class="tierTable"><thead><tr><th>难度</th><th>气血</th><th>攻击</th><th>首领掉装</th><th>神装</th></tr></thead>
     <tbody>${G.tiers.map((d,i)=>`<tr><th>${d.name}</th><td>×${d.hp}</td><td>×${d.atk}</td><td>${dropPct(G.bossGearRate(i))}</td><td>×${d.drop}</td></tr>`).join('')}</tbody></table>
     <div class="desc"><strong>首杀与首通</strong>角色首次击杀必得装备。每处秘境每档难度首次通关必得装备、丹药和材料。困难及以上的首领装备带对应灵纹。</div>
@@ -451,6 +479,24 @@ function progressTrack(b,z){
 function hpbar(now,max){
   return `<div class="health"><i style="width:${Math.max(0,Math.min(100,now/max*100))}%"></i></div><span class="life" title="${n(now)} / ${n(max)}">${short(now)} / ${short(max)}</span>`;
 }
+// Keep the next attainable action visible while the player watches the fight.
+function openingGuide(){
+  if(s.lv>=12)return '';
+  const gate=G.atGate(s),ready=G.ready(s);
+  let eta=ready?'可升重':nextRankHint(gate);
+  let action=btn('road','百日问道','link');
+  if(gate&&ready){
+    const eligible=G.requirements(s,1).every(r=>r.ok);
+    eta=eligible?'破境条件已齐':s.clears[0]?'还缺聚灵丹':'需通关青竹林';
+    action=btn('realms',eligible?'突破筑基':'查看条件','link');
+  }else if(ready&&!s.auto)action=btn('tap','立即升重','link');
+  else if(s.sect<0)action=btn('sect','拜师学艺','link');
+  else if(!s.known[G.schoolArts[s.sect][0].id])action=btn('spells','免费学功法','link');
+  else if(s.lv>=4&&!s.known[G.schoolArts[s.sect][1].id])action=btn('spells','第二门功法','link');
+  else if(G.bestSet(s).some((it,i)=>it!==s.equip[i]))action=btn('best','一键穿戴','link');
+  else if(s.lv<9)action=btn('realms','筑基条件','link');
+  return `<div class="openingGuide ${gate&&ready?'ripe':''}"><strong>${G.rank(s.lv)}</strong><span>${eta}</span>${action}</div>`;
+}
 function battle(){
   const b=s.run,z=G.zones[b.z],m=G.foe(b),p=G.stats(s),r=b.reward,trial=G.gates[b.trial]?.trial;
   const vow=R.chapters[b.vow-1];
@@ -473,8 +519,8 @@ function battle(){
   const hint=lost?'即将回满气血，从第 1 关重新挑战':b.between?(boss?'已通关，即将再次进入':G.elite(b.z,b.w)?'精英已败 · 气血回复 15%':'妖兽已败，前往下一场'):
     warning?'蓄力 · '+warning[0]+'，'+warning[1]:
     '敌技 · '+G.moveFor(b)[0]+'　'+(s.active.map(id=>G.spells[id].name).join(' · ')||'拜师可习法术');
-  return panel(title,`<div class="bar"><span class="gold">${name}</span><span>${right}</span>${btn('speed',G.battleSpeed(s)+' 倍速','btn smallbtn')}</div>
-    ${single?'':progressTrack(b,z)}
+  return panel(title,`<div class="bar"><span class="gold">${name}</span><span>${right}</span>${btn('speed',single?s.speed+' 倍速':'在线 '+s.speed+' 倍','btn smallbtn')}</div>
+    ${single?'':openingGuide()+progressTrack(b,z)}
     <div class="arena ${warning?'danger':''} ${boss?'boss':''}" style="--color:${z.color}">
       <div class="unit" id="playerUnit"><div class="rim">${icon(0)}</div>${pet>=0?'<div class="battlePet" title="'+J.petName(pet)+'">'+J.buddyPic(pet)+'</div>':''}<strong>${safe(s.name)}</strong>${hpbar(b.hp,p.hp)}</div>
       <div class="clash">${icon(5)}<small>${lost?'本轮战败':b.between?'已击败':'第 '+(b.turn+1)+' 回合'}</small></div>
@@ -550,7 +596,7 @@ function schoolDetail(i){
     ${i===1?'<p class="hint">入谷后，跨宗功法也享受回复加成。下方数值已计入加成。</p>':''}
     <div class="catalog">${G.schoolArts[i].map(sp=>`<div class="catalogArt">${artIcon(sp)}<div>
       <h4>${sp.name}<small>${artRequirement(sp)}</small></h4><p>${spellText(sp,i)}</p></div></div>`).join('')}</div>
-    <p class="hint">${s.sect<0?'首次拜师免费，入门后可学习第一门功法。':'转宗需 300 灵石。已学功法、各宗贡献和身份都会保留。'}</p>
+    <p class="hint">${s.sect<0?'拜师与首门功法均免费。':'转宗需 300 灵石。已学功法、各宗贡献和身份都会保留。'}</p>
     <div class="actions schoolActions">${btn('close','返回') }${btn('join',s.sect<0?'确认拜师':'确认转宗','btn primary',i)}</div>`,'lineage');
 }
 const asPct=x=>+(x*100).toFixed(1)+'%';
@@ -846,7 +892,14 @@ function act(a,id,target){
       break;
     case 'export':exportSave();break;
     case 'import':importSave();break;
-    case 'acceptImport':if(pending){s=pending;pending=null;advanceClock(true);openView('home');if(!s.sex)showRoles();else notify('进度已恢复')}break;
+    case 'acceptImport':if(pending){
+      s=pending;pending=null;
+      const report=advanceClock(true);
+      openView('home');
+      if(!s.sex)showRoles();
+      else if(report?.offline)offReport(report);
+      else if(!replayQueue.length)notify('进度已恢复');
+    }break;
     case 'task':showTask();break;
     case 'claim':{
       const gold=G.claim(s);if(gold){close();notify('领取灵石 ×'+gold)}break
@@ -917,20 +970,26 @@ function impact(ev,before){
 }
 function announce(from){
   if(s.lv<=from)return;
+  if(el.open)return;
   const str='突破至'+G.rank(s.lv);
-  if(view==='home'&&!el.open)float(str,'breakthrough');else if(!el.open)notify(str);
+  let unlock='';
+  if(from<9&&s.lv>=9)unlock='筑基成功 · 装备可强化至 +'+R.limit(9).forge+'，灵宠可升至 '+R.limit(9).pet+' 级';
+  else if(from<5&&s.lv>=5)unlock=s.clears[0]?'寒月洞已开启':'通关青竹林后可进寒月洞';
+  else if(from<4&&s.lv>=4)unlock=s.sect<0?'拜师后可学第二门功法':'可研习'+G.schoolArts[s.sect][1].name;
+  if(view==='home')float(str,'breakthrough');
+  if(unlock||view!=='home')notify((view==='home'?'':str+(unlock?' · ':''))+unlock,unlock?'milestoneNotice':'');
 }
 function announceGod(before){
   if(G.divineCount(s)<=before)return;
   const it=s.vault.at(-1);
   notify('神装降世 · '+G.itemName(it)+'已收入神藏','mythNotice');
 }
-function update(){
-  if(paused||settling)return;
+function update(offline=away){
+  if(paused||replayQueue.length)return;
   const old=s.lv,was=!!s.run,gear=s.uid,boss=sum(s.clears),loot=sum(s.pills),minute=s.paths.minutes;
   const artState=view==='journey'?J.artStatus():null;
-  const gods=G.divineCount(s),ev=advanceClock();
-  if(settling)return;
+  const gods=G.divineCount(s),ev=advanceClock(offline);
+  if(replayQueue.length)return;
   drawHUD();
   if((artState!==null&&artState!==J.artStatus())||(view==='zones'&&(was||s.run))||minute!==s.paths.minutes||s.lv!==old||s.uid!==gear||sum(s.clears)!==boss||sum(s.pills)!==loot||was!==!!s.run)drawSheet();
   if(view==='journey')put('harvestClock',duration(X.harvestIn(s.paths)));
@@ -951,19 +1010,19 @@ function update(){
   if(Date.now()-tx>=3000||was!==!!s.run||s.uid!==gear){tx=Date.now();save()}
 }
 document.addEventListener('click',evt=>{
-  if(settling)return;
+  if(replayQueue.length)return;
   if(evt.target===el){const r=el.getBoundingClientRect();if(evt.clientX<r.left||evt.clientX>r.right||evt.clientY<r.top||evt.clientY>r.bottom)close();return}
   const b=evt.target.closest('button[data-a]');if(!b||b.disabled)return;
   if(b.dataset.a==='resume'){location.reload();return}
   if(paused)return;
-  update();if(settling||b.disabled||!b.isConnected&&b.dataset.a==='assist'&&!s.run)return;
+  update();if(replayQueue.length||b.disabled||!b.isConnected&&b.dataset.a==='assist'&&!s.run)return;
   const from=s.lv,gods=G.divineCount(s);act(b.dataset.a,Number(b.dataset.id),b);
   if(b.dataset.a==='assist')announceGod(gods);
   clickFx();announce(from);drawHUD();drawSheet();save();
 });
 el.addEventListener('cancel',evt=>{if(paused||(!s.sex&&modal==='roles'))evt.preventDefault();else modal=''});
 document.addEventListener('keydown',e=>{
-  if(settling)return;
+  if(replayQueue.length)return;
   if(e.key==='Escape'&&!el.open&&view!=='home')openView('home');
   if(e.key==='Enter'&&modal==='rename')el.querySelector('[data-a=renameOK]').click();
   if(e.key==='Enter'&&e.target.id==='heroName'&&modal==='roles')el.querySelector('[data-a=confirmRole]').click();
@@ -975,12 +1034,12 @@ function suspend(){
 }
 window.addEventListener('storage',e=>{if(e.key===KEY&&e.newValue)suspend()});
 document.addEventListener('visibilitychange',()=>{
-  // A backgrounded replay can finish after the next resume. Its waiting
-  // interval also needs the offline speed until we have caught up.
-  if(settling){if(document.hidden)away=true;return}
-  update();save();
+  const offline=away;
+  away=document.hidden;
+  if(replayQueue.length){replayQueue.push({now:Date.now(),offline});return}
+  update(offline);save();
 });
-window.addEventListener('pagehide',()=>{if(!paused&&!settling&&!document.hidden){advanceClock();save()}});
+window.addEventListener('pagehide',()=>{if(!paused&&!replayQueue.length&&!document.hidden){advanceClock();save()}});
 window.addEventListener('pageshow',e=>{if(e.persisted)location.reload()});
 function scenery(){
   const canvas=$('wind'),ctx=canvas.getContext('2d');if(!ctx)return;

@@ -16,7 +16,7 @@ function timeline(profile){
     const level=Math.min(to*9-1,80);
     while(s.lv<level||(to<9&&!G.ready(s))){
       assert.ok(s.clock<R.day*1000);
-      G.advance(s,s.clock+interval,()=>.5);
+      G.advance(s,s.clock+(fast?Math.min(interval,R.ends[to-1]-s.clock):interval),()=>.5);
     }
     times.push(+(s.clock/R.day).toFixed(3));
     if(to===9)break;

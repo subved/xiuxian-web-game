@@ -12,7 +12,7 @@ function novice(){
 }
 test('81 ranks cover 100 full days even with unlimited XP, gate materials and repeated reloads',()=>{
   assert.equal(R.at.length,G.MAX+1);
-  assert.deepEqual(R.at.filter((_,i)=>i%9===0||i===G.MAX).map(v=>v/day),[0,1,4,10,18,29,43,60,79,100]);
+  assert.deepEqual(R.at.filter((_,i)=>i%9===0||i===G.MAX).map(v=>v/day),[0,25/1440,2,7,16,28,43,60,79,100]);
   for(let i=0;i<G.MAX;i++){
     assert.ok(Number.isSafeInteger(R.at[i+1])&&R.at[i+1]>R.at[i]);
     const s=novice();
@@ -25,18 +25,18 @@ test('81 ranks cover 100 full days even with unlimited XP, gate materials and re
     assert.equal(s.lv,i%9===8?i:i+1);
     if(G.atGate(s)&&s.lv===i)assert.equal(G.ready(s),true);
   }
-  assert.deepEqual(timeline('overflow'),[1,4,10,18,29,43,60,79,100]);
+  assert.deepEqual(timeline('overflow'),[.017,2,7,16,28,43,60,79,100]);
 });
-test('first breakthrough requires ten minutes and enough XP with auto on or off',()=>{
+test('first rank needs 30 seconds and enough XP with auto on or off',()=>{
   let s=novice();
   s.auto=false;
   G.gain(s,1e6);G.consume(s,0);G.consume(s,2);
-  G.advance(s,599999);G.breathe(s);assert.equal(s.lv,0);
-  s=save(s);G.advance(s,600000);assert.equal(s.lv,0);
+  G.advance(s,29999);G.breathe(s);assert.equal(s.lv,0);
+  s=save(s);G.advance(s,30000);assert.equal(s.lv,0);
   assert.ok(G.ready(s));G.breathe(s);assert.equal(s.lv,1);
-  assert.equal(R.left(s),1200000);
-  const slow=novice();
-  G.advance(slow,600000);
+  assert.equal(R.left(s),45000);
+  const slow=novice();slow.xp=0;
+  G.advance(slow,30000);
   assert.equal(R.left(slow),0);assert.equal(slow.lv,0);
   G.gain(slow,G.need(0)-slow.xp);assert.equal(slow.lv,1);
 });
@@ -62,14 +62,14 @@ test('one daily settlement gives the same practice and idle XP as three eight-ho
   assert.equal(a.lv,b.lv);assert.ok(Math.abs(a.xp-b.xp)<.0001);
   assert.equal(a.road.time,b.road.time);assert.equal(a.paths.minutes,1440);
   assert.equal(b.paths.minutes,1440);
-  assert.equal(timeline('once').at(-1),140);
+  assert.equal(timeline('once').at(-1),136);
 });
 test('gate keeps banked time and XP, never consumes items early and still checks trial timing',()=>{
   const s=novice();s.clears[0]=1;G.gain(s,1e9);
-  G.advance(s,day-1);
+  G.advance(s,R.at[9]-1);
   assert.equal(s.lv,8);assert.match(G.breakthrough(s,1),/周天/);
-  assert.equal(s.pills[0],2);G.advance(s,day*2-1);
-  assert.equal(s.lv,8);assert.equal(s.road.time,day*2-1);
+  assert.equal(s.pills[0],2);G.advance(s,R.at[12]-1);
+  assert.equal(s.lv,8);assert.equal(s.road.time,R.at[12]-1);
   assert.equal(G.breakthrough(s,1),'');assert.equal(s.pills[0],1);
   assert.equal(s.lv,11);assert.ok(s.xp>0);
   s.lv=53;s.road.time=R.at[54]-1;assert.match(G.startTrial(s,6),/周天/);

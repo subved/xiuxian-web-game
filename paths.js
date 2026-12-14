@@ -1,7 +1,7 @@
 /* 云岫问仙 · 灵兽、法宝、洞府、工坊和历练。规则只读游戏时钟，不访问 DOM。 */
 (function(root){
 'use strict';
-function create(rewardDivisor){
+function create(rewardDivisor=1){
   let G;
   const list=n=>Array(n).fill(0);
   const pick=(n,rng)=>Math.floor(rng()*n);

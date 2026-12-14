@@ -2,16 +2,28 @@
 (function(root){
 'use strict';
 const day=86400000;
-const days=[1,3,6,8,11,14,17,19,21];
-const firstMinutes=[10,20,40,80,120,180,240,320,430];
+// The first two realms share the first 48 hours. The rest use uniform
+// segments within each realm, reaching 合体 on day 43 and 渡劫九重 on day 100.
+const qiSeconds=[30,45,75,120,150,180,240,300,360];
+const foundationMinutes=[8,12,40,115,240,410,550,700,780];
+const laterDays=[5,9,12,15,17,19,21];
+const previousDays=[1,3,6,8,11,14,17,19,21];
+const openingFactors=[2,1.25,1.25,1.25,1.25,1.25,1.25,1.25,1.25,1.35,1.35,1.5,1.7];
 const baseRate=lv=>(2+lv*.22)*(1+Math.floor(lv/9)*.42)*.25;
 const at=[0],xp=[];
 for(let lv=0;lv<80;lv++){
   const r=Math.floor(lv/9);
-  const ms=r===0?firstMinutes[lv]*60000:days[r]*day/(r===8?8:9);
+  const ms=r===0?qiSeconds[lv]*1000:r===1?foundationMinutes[lv-9]*60000:
+    laterDays[r-2]*day/(r===8?8:9);
   at.push(at[lv]+ms);
-  xp.push(Math.round(ms/1000*baseRate(lv)*(1.8+r*.1)));
+  // Keep existing XP targets as ceilings for the longer individual steps.
+  // Previously earned XP and time stay valid without rescaling a save.
+  const costTime=r?Math.min(ms,previousDays[r]*day/(r===8?8:9)):ms;
+  const factor=openingFactors[lv]??(1.8+r*.1);
+  xp.push(Math.round(costTime/1000*baseRate(lv)*factor));
 }
+const ends=Array.from({length:9},(_,i)=>at[Math.min((i+1)*9,80)]);
+const days=ends.map((end,i)=>(end-(ends[i-1]||0))/day);
 xp.push(0);
 const need=lv=>xp[lv];
 const remaining=xp.slice();
@@ -101,7 +113,7 @@ function opponent(G,id){
   return {id:base.id,hp:Math.round(k*[740,2204,3360,4214,4708,5120,8470,9700,46800][id-1]),
     atk:Math.round(k*[27,47,59,69,76,78,108,121,280][id-1]),def:Math.round(k*(4+id))};
 }
-const api={at,days,day,baseRate,need,enough,ready,left,realmProgress,init,limit,unlock,chapters,rewards,has,bonus,goal,claim,opponent};
+const api={at,days,ends,day,baseRate,need,enough,ready,left,realmProgress,init,limit,unlock,chapters,rewards,has,bonus,goal,claim,opponent};
 if(typeof module!=='undefined'&&module.exports)module.exports=api;
 else root.YunRoad=api;
 })(globalThis);

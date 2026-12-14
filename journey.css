@@ -413,3 +413,25 @@ dialog[data-page="rates"] .popbody{padding:15px 18px 18px}
  .artStep .link,.artDone{min-width:4.2em}
  .artHead span+span{font-size:.875rem}
 }
+
+/* Early milestones stay in view during auto-battle. */
+.openingGuide{display:flex;align-items:center;gap:12px;padding:3px 12px;margin:-4px 0 12px;color:var(--pine);background:linear-gradient(100deg,#dceae1,#f1f0e4);border-radius:7px;font-size:.9rem;line-height:1.4}
+.openingGuide strong{font:600 1rem var(--serif)}
+.openingGuide .link{margin-left:auto;padding:2px 0 2px 5px;min-height:32px;font-weight:600}
+.openingGuide.ripe{color:#795220;background:linear-gradient(110deg,#f3e4c2,#f4efe0)}
+.openingGuide.ripe .link{color:#fff8df;padding-inline:12px;background:#27605a;border-radius:6px}
+.notice.milestoneNotice{color:#ffe7ac;border-color:#c9b27a}
+@media(max-width:540px){
+  .openingGuide{gap:6px;margin:0 0 7px;padding:2px 7px;font-size:.83rem}
+  .openingGuide strong,.openingGuide .link{font-size:.875rem}
+  .openingGuide.ripe .link{padding-inline:6px}
+}
+@media(max-width:350px){.openingGuide{flex-wrap:wrap;row-gap:0}}
+@media(max-height:555px) and (orientation:landscape){.openingGuide{margin:0;gap:6px;padding:1px 6px;font-size:.81rem}}
+@media(min-height:556px) and (orientation:landscape), (min-height:781px) and (orientation:portrait){
+  .openingGuide~.arena{padding-block:10px 8px}
+  .openingGuide~.arena .unit .rim{width:clamp(66px,11.5dvh,138px)}
+  .openingGuide~.haul{padding-block:6px}
+  .openingGuide~.track{margin-bottom:7px}
+  .openingGuide~.combatBtns{position:sticky;bottom:0;z-index:2;background:#eff0e8;padding:5px 0 9px}
+}
