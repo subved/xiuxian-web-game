@@ -213,7 +213,7 @@ body[data-motion=eco] #vista,body[data-motion=eco] .homeRelic{animation:none!imp
   border-image:linear-gradient(90deg,transparent,#e6c785,transparent) 1;
 }
 #liveArena.enterBoss .clash{visibility:hidden}
-#liveArena .unit strong,.arena.previewArena .unit strong{margin-top:8px;line-height:1.2;letter-spacing:.05em}
+#liveArena .unit strong,.arena.previewArena .unit strong{margin-top:calc(2px + var(--size-actor) * .09);line-height:1.2;letter-spacing:.05em}
 #liveArena .unit .health{height:8px;width:92%;max-width:205px;box-shadow:0 0 0 1px #cdb588ab;background:#091222}
 #liveArena .health i{background:linear-gradient(#9df5b8,#37b7a0);transition:width .14s ease-out}
 #liveArena .enemy .health i{background:linear-gradient(#ffc790,#e76354)}
@@ -230,7 +230,6 @@ body[data-motion=off] #liveArena .health i{transition:none}
 }
 @media(max-height:550px) and (orientation:landscape){
   #liveArena,.arena.previewArena{--size-actor:clamp(74px,23vh,112px);padding-block:22px 6px}
-  #liveArena .unit strong{margin-top:4px}
 }
 
 /* Preview-only playback controls. Never bind these to the saved battle speed. */

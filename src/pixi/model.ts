@@ -22,6 +22,7 @@ export interface Point {x:number;y:number;r:number}
 export interface Graphics {
   revision:(name:string)=>number;
   heroSheet:(female:boolean)=>string;
+  bladeTip:(female:boolean)=>{x:number;y:number};
   anchor:(host:HTMLElement,selector:string,w:number,h:number,side:number)=>Point;
   paintHero:(g:CanvasRenderingContext2D,size:number,female:boolean,index:number)=>void;
   paintMonster:(g:CanvasRenderingContext2D,size:number,mob:number,pose:number)=>boolean;

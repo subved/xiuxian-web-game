@@ -230,8 +230,11 @@ export const createBattle:Factory=async (art,onLoss)=>{
       position(enemy,ex,center,size,1-vanished);
       enemy.tint=reflected?0xbaffff:knock>.52?0xffddbc:charge||brace>.6?0xffd2ae:0xffffff;
     }
-    edge.visible=!cue&&!still;
-    if(edge.visible)position(edge,u+r*.998,v-r*.45,r*(.22+.12*sin(t*4)),.76,t*.68);
+    edge.visible=!cue&&!still&&!!art.revision(art.heroSheet(female));
+    if(edge.visible){
+      const tip=art.bladeTip(female);
+      position(edge,u+r*tip.x,v+r*tip.y,r*(.22+.12*sin(t*4)),.76,t*.68);
+    }
     const flight=clamp((p-.12)/.15),travel=sin(flight*PI);
     spell.visible=trail.visible=!!cue&&p>.12&&p<.29;
     if(trail.visible){

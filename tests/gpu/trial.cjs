@@ -42,11 +42,18 @@ async function main(){
     settings:{fps:60,particles:1,eco:false,dpr:2,quality:2,name:'极致'},reduced:false,female:true};
   const {createCanvas}=require('@napi-rs/canvas');
   const enemies=new Set(),actions=new Set(),cells=new Set();
-  function verifyCel(paint){
+  function verifyCel(paint,label){
     const ctx=createCanvas(180,180).getContext('2d');paint(ctx);
     const pixels=ctx.getImageData(0,0,180,180).data;
     const mass=pixels.reduce((n,ch,i)=>n+Number(i%4===3&&ch>80),0);
-    assert.ok(mass>4800&&mass<30400,'empty or opaque sprite');
+    assert.ok(mass>4800&&mass<30400,label+' empty or opaque sprite');
+    // The packed gutter must separate adjacent silhouettes, including the
+    // tip of the fully extended sword and the wings of airborne enemies.
+    for(let j=0;j<180;j++){
+      for(const n of [j,j+179*180,j*180,j*180+179]){
+        assert.ok(pixels[n*4+3]<80,label+' touches the edge of the cell');
+      }
+    }
     const key=createHash('sha256').update(pixels).digest('hex');
     assert.ok(!cells.has(key),'duplicate cel');cells.add(key);
   }
@@ -54,7 +61,7 @@ async function main(){
     engine.draw({...f,mob:i});
     assert.ok(arena.hasAttribute('data-portrait'),'missing beast '+i);
     enemies.add(digest());
-    for(const pose of [0,1,2])verifyCel(ctx=>assert.ok(art.paintMonster(ctx,180,i,pose)));
+    for(const pose of [0,1,2])verifyCel(ctx=>assert.ok(art.paintMonster(ctx,180,i,pose)),'monster '+i+' pose '+pose);
     // Keep one loaded opponent across repeated attacks, then switch opponents.
     const cue={at:2000,duration:867,school:0,fast:false,incoming:true,mob:i};
     engine.cast(cue);
@@ -66,7 +73,12 @@ async function main(){
   assert.equal(enemies.size,112*3);
   for(const female of [false,true]){
     engine.cast({at:2000,duration:867,school:0,fast:false,critical:true,skill:true,incoming:true});
-    for(let i=0;i<16;i++)verifyCel(ctx=>art.paintHero(ctx,180,female,i));
+    for(let i=0;i<16;i++)verifyCel(ctx=>art.paintHero(ctx,180,female,i),'hero '+female+' pose '+i);
+    const idle=createCanvas(336,336).getContext('2d');
+    art.paintHero(idle,336,female,0);
+    const tip=art.bladeTip(female);
+    const patch=idle.getImageData(166+336*tip.x/2.64,166+336*tip.y/2.64,5,5);
+    assert.ok(patch.data.some((v,k)=>k%4===3&&v>100),'glint detached from sword');
     for(const time of [2,24,60,95,128,162,199,246,350,404,466,495,530,582,638,725]){
       engine.draw({...f,now:2000+time,female});
       actions.add(digest());
