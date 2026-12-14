@@ -162,6 +162,6 @@ if(require.main===module){
     const foreground=process.argv.includes('foreground');
     const result=run(school,seed,process.argv.includes('rotate'),foreground||process.argv.includes('all-day'),foreground);
     console.log(JSON.stringify({...result,complete:completed(result)}));
-    if(!completed(result)||result.maxAt<100)process.exitCode=1;
+    if(!completed(result)||!(result.maxAt>0))process.exitCode=1;
   }
 }

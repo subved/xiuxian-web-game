@@ -15,7 +15,7 @@ const legacy=[
 ];
 function enter(z,tier=0){
   const s=G.fresh(0,half);G.chooseRole(s,'male','无尘');
-  s.lv=G.zones[z].lv;s.road.time=G.Road.at[s.lv];s.clears.fill(2);s.paths.depths.fill(3);
+  s.lv=G.zones[z].lv;s.clears.fill(2);s.paths.depths.fill(3);
   assert.equal(G.start(s,z,tier),'');return s;
 }
 test('旧十境所有 82 处战斗及战果按妖兽续接，保留精英特性和冷却，二次读取不再迁移',()=>{

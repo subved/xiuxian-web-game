@@ -25,7 +25,7 @@ test('境界决定强化和养成比例，同境切换地图、难度和关卡�
 });
 test('突破立即释放已投入的等级，进化、资质、祭炼、心法与装备不重置',()=>{
   const s=loadout(2,0,1,0,'all'),x=s.paths;
-  s.lv=17;s.xp=G.need(s.lv);s.crafted=3;s.road.time=G.Road.at[18];
+  s.lv=17;s.xp=G.need(s.lv);s.crafted=3;
   const before=G.stats(s),saved=[s.equip,s.forge,x.pets,x.artLv,x.mastery].map(v=>JSON.stringify(v));
   assert.equal(G.breakthrough(s,2),'');assert.equal(s.lv,18);
   assert.ok(G.stats(s).power>before.power);

@@ -38,3 +38,23 @@ test('首领反复进入仍使用同一战斗节点，通关后出现法宝入�
   assert.ok(boss&&after);assert.equal(stats().full,0);
   assert.equal(get('#liveArena'),stage);assert.equal(get('#artSwitch').hidden,false);
 });
+test('洞府进度、修速预估、九章明细和九境图使用同一套修为数据',()=>{
+  const {get,click,read,advance}=scene();
+  click('#nav-home');
+  const s=read(),cost=require('../world.js').need(s.lv);
+  assert.equal(get('#xpPct').textContent,Math.floor(s.xp*100/cost)+'%');
+  assert.equal(get('#cultivation').getAttribute('aria-valuenow')+'%',get('#xpPct').textContent);
+  assert.equal(get('#xp').textContent,Math.floor(s.xp)+' / '+cost);
+  click('#rate');
+  assert.match(get('#practiceBody').textContent,/本重所需39/);
+  assert.doesNotMatch(get('#popup').textContent,/周天/);
+  click('#popup [data-a="road"]');
+  assert.equal(get('.rankSchedule summary').textContent,'九重修为明细');
+  assert.equal(get('.rankSchedule tr[aria-current] td').textContent,String(cost));
+  click('#popup [data-a="realms"]');
+  assert.doesNotMatch(get('#popup').textContent,/周天/);
+  assert.match(get('#pathDetail').textContent,/修为满/);
+  click('#popup [data-a="close"]');
+  advance(250);
+  assert.equal(get('#rank').textContent,'炼气二重');
+});

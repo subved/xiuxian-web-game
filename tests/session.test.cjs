@@ -9,7 +9,7 @@ const half=()=>.5;
 
 function session(start,novice=false,runtime){
   const s=G.fresh(0,half);
-  G.chooseRole(s,'female','初夏');s.auto=novice;s.lv=novice?0:26;s.road.time=G.Road.at[s.lv];
+  G.chooseRole(s,'female','初夏');s.auto=novice;s.lv=novice?0:26;
   G.start(s,0);s.run.enemy=1;
   let now=start,save=JSON.stringify(s),interval;
   const nodes={},events={},pending=[];
@@ -67,19 +67,20 @@ test('后台暂停了离线结算时，恢复后等待的时间也不能按三�
   assert.equal(p.read().run.elapsed,(gap+23671+300)%1050);
 });
 
-test('新手开局立即显示倒计时，30 秒后正常升重',()=>{
+test('新手开局按真实静修速度预估，修为满后正常升重',()=>{
   const p=session(0,true);
   assert.equal(p.node('rank').textContent,'炼气一重');
-  assert.equal(p.node('cycleLeft').textContent,'约30秒升重');
-  p.visibility(29999,true);p.visibility(1,false);
+  assert.equal(p.node('rankEta').textContent,'约39秒升重');
+  assert.equal(p.node('xpPct').textContent,'46%');
+  p.visibility(20000,true);p.visibility(28000,false);
   assert.equal(p.node('rank').textContent,'炼气二重');
 });
 
-test('离线跨过 12 小时门槛时在归山报告中提供筑基入口',()=>{
+test('离线修为达到筑基要求时在归山报告中提供筑基入口',()=>{
   const p=session(0,true);
   p.visibility(50*60000,true);p.flush();
   assert.equal(p.read().lv,5);
-  p.visibility((11*60+10)*60000,false);p.flush();
+  p.visibility((15*60+10)*60000,false);p.flush();
   assert.equal(p.read().lv,8);
   assert.match(p.dialog.innerHTML,/突破筑基/);
   assert.equal(p.read().speed,3);

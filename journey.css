@@ -257,10 +257,10 @@ dialog[data-page="offline"] .facts span{flex-wrap:wrap}
 .trainingTable tbody tr[aria-current=true] th:before{content:'◆';font-size:.66rem;margin-right:.55em;color:#896334}
 
 /* 百日问道 */
-.cycleLine{display:flex;align-items:center;justify-content:space-between;margin:6px auto 0;width:100%;color:#e0ece6;font-size:.84rem;min-height:29px;gap:6px;text-shadow:var(--shadow);white-space:nowrap}
-.cycleLine b{color:#b9efdc;font-family:Georgia,serif;font-weight:500}
-.cycleLine strong{font:600 .92rem var(--serif);color:#ffe8ae}
-.cycleLine+.taprow{margin-top:8px}
+.rankLine{display:flex;align-items:center;justify-content:space-between;margin:6px auto 0;width:100%;color:#e0ece6;font-size:.84rem;min-height:29px;gap:6px;text-shadow:var(--shadow);white-space:nowrap}
+.rankLine b{color:#b9efdc;font-family:Georgia,serif;font-weight:500}
+.rankLine strong{font:600 .92rem var(--serif);color:#ffe8ae}
+.rankLine+.taprow{margin-top:8px}
 .roadEntry{display:block;width:100%;margin:8px auto;color:var(--pine)}
 dialog[data-page="road"]{width:min(530px,96vw);max-height:94dvh}
 dialog[data-page="road"] .popbody{padding:13px 18px 18px}
@@ -297,12 +297,12 @@ dialog[data-page="road"] .popbody{padding:13px 18px 18px}
  .roadTop small,.roadFoe small,.roadNav small{font-size:.77rem}
  .roadNav small{font-family:inherit;font-weight:400}
  .roadTop strong{font-size:.98rem}
- .cycleLine{font-size:.79rem}
- .cycleLine strong{font-size:.85rem}
+ .rankLine{font-size:.79rem}
+ .rankLine strong{font-size:.85rem}
 }
 @media(max-height:620px){
- .cycleLine{margin:0;font-size:.75rem;min-height:23px}
- .cycleLine+.taprow{margin-top:5px}
+ .rankLine{margin:0;font-size:.75rem;min-height:23px}
+ .rankLine+.taprow{margin-top:5px}
 }
 
 /* 静修明细 */

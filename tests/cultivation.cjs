@@ -1,6 +1,6 @@
 'use strict';
-// Matched single-rank experiments. Start on the earliest possible day of the
-// rank with no carried XP. Keep combat, crafting time and future ranks out.
+// Matched single-rank experiments. Start with no carried XP.
+// Keep combat, crafting time and future ranks out.
 const {G,rng}=require('./progression.cjs');
 const assert=require('node:assert/strict');
 function example(name,game=G){
@@ -8,7 +8,7 @@ function example(name,game=G){
   game.chooseRole(s,'female','临溪');
   if(name==='start')return s;
   const max=name==='max',mid=name==='mid';
-  s.lv=mid?31:max?78:79;s.road.time=game.Road.at[s.lv];s.xp=0;
+  s.lv=mid?31:max?78:79;s.xp=0;
   s.fate.grade=mid?1:max?3:2;
   game.join(s,name==='sword'||mid?0:1);
   x.rank[s.sect]=mid?3:5;x.build[1]=mid?8:10;
@@ -33,7 +33,7 @@ function example(name,game=G){
 function measure(name,game=G){
   const s=example(name,game),copy=()=>game.restore(JSON.stringify(s));
   const clearance=t=>{
-    const xp=game.need(t.lv)-t.xp,cycle=game.Road.left(t);
+    const xp=game.need(t.lv)-t.xp;
     // Measure each timed rate up to expiry, then finish at the remaining rate.
     const high=Math.max(0,t.paths.effects[0]-t.clock),low=Math.max(0,t.buffs[2]-t.clock);
     const segments=game.forecast?[high,low]:[Math.min(high,low),Math.abs(high-low)];
@@ -45,7 +45,7 @@ function measure(name,game=G){
       left-=rate*elapsed/1000;ms+=elapsed;game.advance(t,t.clock+elapsed);
     }
     ms+=Math.ceil(left*1000/game.rate(t));
-    return Math.max(ms,cycle);
+    return ms;
   };
   const baseline=clearance(copy());
   const timed=type=>{
@@ -58,12 +58,12 @@ function measure(name,game=G){
     if(estimate!=null)assert.ok(Math.abs(estimate-ms)<=1);
     return {rate,savedSeconds:(baseline-ms)/1000};
   };
-  const raw=(2+s.lv*.22)*(1+Math.floor(s.lv/9)*.42)*.25;
-  return {name,rank:game.rank(s.lv),cycleHours:game.Road.left(s)/3600000,
+  const raw=game.Road.baseRate(s.lv);
+  return {name,rank:game.rank(s.lv),
     multiplier:+(game.rate(s)/raw).toFixed(3),baseHours:baseline/3600000,
     clear:timed('clear'),essence:timed('essence'),both:timed('both')};
 }
-// Change one source at a time. Hold rank, elapsed cycles, items and other
+// Change one source at a time. Hold rank, items and other
 // choices fixed, including sect rank when comparing the two sect passives.
 function sensitivity(){
   const mid=example('mid'),late=example('sword'),rows=[];

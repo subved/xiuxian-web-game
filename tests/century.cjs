@@ -4,7 +4,7 @@ const {endgame}=require('./endgame.cjs');
 const assert=require('node:assert/strict');
 const {Road:R}=G;
 // These curves isolate cultivation. Grant only the materials and trials
-// at the gate, count time until enough XP and practice have both accrued.
+// at the gate, measure time to earn the required XP.
 function timeline(profile){
   const fast=profile==='overflow',times=[];
   let s=G.fresh(0,()=>.5);
@@ -16,7 +16,7 @@ function timeline(profile){
     const level=Math.min(to*9-1,80);
     while(s.lv<level||(to<9&&!G.ready(s))){
       assert.ok(s.clock<R.day*1000);
-      G.advance(s,s.clock+(fast?Math.min(interval,R.ends[to-1]-s.clock):interval),()=>.5);
+      G.advance(s,s.clock+interval,()=>.5);
     }
     times.push(+(s.clock/R.day).toFixed(3));
     if(to===9)break;
@@ -31,7 +31,7 @@ function timeline(profile){
 function build(c,sect,i){
   const {z,lv}=R.chapters[c];
   const s=loadout(z,sect,i,0,'farmed'),x=s.paths,cap=R.limit(lv);
-  s.lv=lv;s.xp=0;s.road.time=R.at[lv];s.road.marks.fill(15,0,c);s.road.marks[c]=7;
+  s.lv=lv;s.xp=0;s.road.marks.fill(15,0,c);s.road.marks[c]=7;
   s.forge.fill(cap.forge);x.pets[x.companion].lv=cap.pet;
   x.artLv=cap.art;x.spirits[x.artifact]=x.artLv>=5;x.mastery[x.style]=cap.style;
   return s;
@@ -51,7 +51,7 @@ function trials(n=100){
     for(let i=1;i<=n;i++){
       for(let sect=0;sect<G.schools.length;sect++)wins[sect]+=duel(build(c,sect,i),c,i);
       if(c===8){
-        const s=endgame(i);s.road.time=R.at[80];s.road.marks.fill(15);s.road.marks[8]=7;
+        const s=endgame(i);s.road.marks.fill(15);s.road.marks[8]=7;
         relics+=duel(s,c,i);
       }
     }

@@ -361,7 +361,6 @@
     if(s.lv===MAX)return '渡劫九重已圆满';
     if(!atGate(s)||to!==realm(s.lv)+1)return '需先修至当前境界九重';
     if(s.xp<need(s.lv))return '修为尚未圆满';
-    if(!ready(s))return '周天尚未圆满，可在百日问道查看进度';
     const list=requirements(s,to);
     if(list.some(v=>!v.ok))return '尚未满足全部破境条件';
     for(const r of list){
@@ -403,31 +402,31 @@
   function instant(s,seconds){
     return Math.round(rateAt(s.lv,bonuses(s).speed-timedBonus(s))*seconds);
   }
+  // Match gain()'s millionths of XP to avoid losing a millisecond to float drift.
+  const earnTime=(amount,speed)=>amount>0?Math.max(1,Math.ceil(Math.round(amount*1e6)/Math.round(speed*1000))):0;
   // Project this rank only. Keep the same expiration boundaries as advance().
   // No future kills, taps, consumables or switches of gear are assumed.
   function forecast(s,equipment=s.equip){
     const sources=[],pct=bonuses(s,equipment,sources).speed-timedBonus(s);
     const permanent=rateAt(s.lv,pct),current=rateAt(s.lv,pct+timedBonus(s));
-    const remaining=Math.max(0,need(s.lv)-s.xp),cycle=Road.left(s);
-    const plain=remaining?Math.ceil(remaining*1000/permanent):0;
+    const remaining=Math.max(0,need(s.lv)-s.xp);
+    const plain=earnTime(remaining,permanent);
     const queue=[];
     if(s.paths.effects[0]>s.clock)queue.push(['凝元丹',X.essenceBonus,s.paths.effects[0]-s.clock]);
     if(s.buffs[2]>s.clock)queue.push(['清心丹',clearBonus,s.buffs[2]-s.clock]);
     let due=remaining,elapsed=0;
     for(const [,value,ms] of queue){
       if(!due)break;
-      const speed=rateAt(s.lv,pct+value),time=Math.ceil(due*1000/speed);
+      const speed=rateAt(s.lv,pct+value),time=earnTime(due,speed);
       if(time<=ms){elapsed+=time;due=0;break}
       elapsed+=ms;due-=ms*speed/1000;
     }
-    const xpTime=elapsed+(due>0?Math.ceil(due*1000/permanent):0);
-    const wait=Math.max(cycle,xpTime);
-    return {pct,sources,permanent,current,queue,xpTime,cycle,wait,saved:Math.max(0,Math.max(cycle,plain)-wait)};
+    const wait=elapsed+earnTime(due,permanent);
+    return {pct,sources,permanent,current,queue,remaining,xpTime:wait,wait,saved:Math.max(0,plain-wait)};
   }
   // Only earlier ranks can bank surplus XP for future ranks.
   function practiceStop(s){
     if(Road.enough(s))return '修为已足至渡劫九重';
-    if(s.lv===MAX-1&&forecast(s).xpTime<=Road.left(s))return '按当前配装只需等周天，无需再加速';
     return '';
   }
   function ascend(s,manual=false) {
@@ -680,7 +679,7 @@
   function startTrial(s,to){
     if(s.run)return '请先结束当前战斗';
     const t=gates[to]?.trial;
-    if(!t||to!==realm(s.lv)+1||!atGate(s)||!ready(s))return '需先修至本境九重，修为与周天均圆满';
+    if(!t||to!==realm(s.lv)+1||!atGate(s)||!ready(s))return '需先修至本境九重，修为圆满';
     if(s.trialWon===to)return '已通过本次试炼';
     return begin(s,t.z,to);
   }
@@ -971,17 +970,16 @@
     const end=s.clock+practice;
     let amount=0,event=null,dungeonTime=0,steps=0;
     const x=s.paths,startMat=[x.herbs,x.iron,x.wisdom,x.fruit,s.crafted,x.runes,x.sand];
+    if(s.auto&&ready(s)&&!atGate(s))ascend(s);
     while(s.clock<end) {
       const speed=rate(s),b=s.run;
       let step=Math.min(end-s.clock,60000-x.rest);
       if(x.effects[0]>s.clock)step=Math.min(step,x.effects[0]-s.clock);
       if(s.buffs[2]>s.clock)step=Math.min(step,s.buffs[2]-s.clock);
-      // Split only when BOTH conditions can be met. Banked XP must never cause
-      // one-millisecond polling during a multi-day practice cycle.
-      if(s.auto&&s.lv<MAX&&!atGate(s))step=Math.min(step,Math.max(1,Road.left(s),Math.ceil((need(s.lv)-s.xp)*1000/speed)));
+      // Split at the precise XP boundary so the next step uses the new rate.
+      if(s.auto&&s.lv<MAX&&!atGate(s))step=Math.min(step,earnTime(need(s.lv)-s.xp,speed));
       if(b)step=Math.min(step,Math.ceil((turnMs-b.elapsed)/speedAtStart));
       s.clock+=step;
-      s.road.time=Math.min(Road.at[MAX],s.road.time+step);
       if(s.lv<MAX){const add=step*speed/1000;amount+=add;gain(s,add)}
       X.clock(s,step,rng);
       if(b&&b===dungeon)dungeonTime+=step;
@@ -1113,13 +1111,12 @@
       const old=early?baseNeed(s.lv):oldNeed(s.lv);
       const unstarted=s.sex===null&&s.lv===0&&s.kills===0&&s.breaths===0;
       const fraction=s.lv===MAX?1:unstarted?0:Math.min(1,s.xp/old);
-      s.road.time=s.lv===MAX?Road.at[MAX]:Road.at[s.lv]+Math.floor(fraction*(Road.at[s.lv+1]-Road.at[s.lv]));
       // Keep both the old rank and the percentage, including fully prepared trials.
       if(s.lv<MAX&&!unstarted)s.xp=need(s.lv)*fraction+Math.max(0,s.xp-old);
     }
-    if(!integer(s.road?.time,Road.at[MAX])||!vec(s.road.marks,9,15)||
+    if(!vec(s.road?.marks,9,15)||
        s.road.marks.some((v,i)=>v>7&&v!==15||v&&s.lv<i*9+(v===15?8:v&4?6:v&2?3:0)))throw Error('百日问道记录无效');
-    Road.migratePace(s);
+    Road.migrateXP(s);
     const owned=[...s.equip.filter(Boolean),...s.bag,...s.vault];
     if(new Set(owned.map(g=>g.id)).size!==owned.length||owned.some(g=>g.id>=s.uid))throw Error('装备序号不正确');
     if(s.run&&(!validNode(s.run)||!integer(s.run.between,3)||

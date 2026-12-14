@@ -8,7 +8,7 @@ const sum = a => a.reduce((acc,v)=>acc+v,0);
 
 test('手动一次升一重，自动连续升重但不跨大境界，保留溢出修为',()=>{
   const s=G.fresh(0,half);s.auto=false;
-  s.road.time=G.Road.at[9];G.gain(s,100);assert.equal(s.lv,0);G.breathe(s);
+  G.gain(s,100);assert.equal(s.lv,0);G.breathe(s);
   assert.equal(s.lv,1);assert.equal(s.xp,118-G.need(0));
   s.auto=true;G.ascend(s);assert(s.lv>1&&s.xp<G.need(s.lv));
   G.gain(s,1e9);assert.equal(G.rank(s.lv),'炼气九重');assert(s.xp>G.need(s.lv));
@@ -28,7 +28,7 @@ test('九大境界各有九重，最后停在渡劫九重',()=>{
     if(i<80)assert(G.need(i)>0);
   }
   assert.equal(names.size,81);
-  const s=G.fresh(0,half);s.lv=79;s.road.time=G.Road.at[80];
+  const s=G.fresh(0,half);s.lv=79;
   G.gain(s,G.need(79)+100);
   assert.equal(s.lv,80);assert.equal(s.xp,0);assert(G.breathe(s));assert(G.breakthrough(s,9));
   const pills=s.pills[0];assert(G.consume(s,0));assert.equal(s.pills[0],pills);
@@ -67,7 +67,7 @@ test('所有关口都拒绝修为不足、越级或缺条件的请求，未破�
 });
 
 test('离线、服丹与连战不能替玩家消耗破境材料，手动确认仅扣一次',()=>{
-  let s=G.fresh(0,half);s.lv=8;s.clears[0]=1;s.pills[0]=2;s.road.time=G.Road.at[8];s.xp=1e7;
+  let s=G.fresh(0,half);s.lv=8;s.clears[0]=1;s.pills[0]=2;s.xp=1e7;
   G.consume(s,0);const xp=s.xp;
   G.advance(s,G.CAP);s=reload(s);
   assert.equal(s.lv,8);assert.equal(s.pills[0],1);
@@ -75,11 +75,11 @@ test('离线、服丹与连战不能替玩家消耗破境材料，手动确认�
   s.auto=false;const rem=s.xp-G.need(s.lv);
   assert.equal(G.breakthrough(s,1),'');assert.equal(s.lv,9);
   assert.equal(s.xp,rem);assert.equal(s.pills[0],0);assert(G.breakthrough(s,1));
-  s.auto=true;G.ascend(s);assert.equal(s.lv,11);assert.ok(G.Road.left(s)>0);
+  s.auto=true;G.ascend(s);assert.equal(s.lv,17);assert.ok(G.ready(s));
 });
 
 function prepared(to,school=0){
-  const s=G.fresh(0,half);s.lv=to*9-1;s.xp=G.need(s.lv);s.auto=false;s.road.time=G.Road.at[to*9];
+  const s=G.fresh(0,half);s.lv=to*9-1;s.xp=G.need(s.lv);s.auto=false;
   s.stones=200000;s.pills.fill(12);s.clears.fill(5);s.crafted=3;
   G.join(s,school);
   for(let i=0;i<4;i++){
@@ -122,7 +122,7 @@ test('每个破境条件都单独生效，缺任一种材料不能扣其他材�
 
 test('试炼失败、退出可重试，不扣材料，不给秘境掉落，不触发连战',()=>{
   for(const to of [6,7,8]){
-    const s=G.fresh(0,half);s.repeat=true;s.lv=to*9-1;s.road.time=G.Road.at[to*9];
+    const s=G.fresh(0,half);s.repeat=true;s.lv=to*9-1;
     assert(G.startTrial(s,to));s.xp=G.need(s.lv);assert(G.startTrial(s,to-1));
     assert.equal(G.startTrial(s,to),'');assert(G.startTrial(s,to));G.finish(s,'leave');
     assert.equal(s.result.status,'leave');assert.equal(G.startTrial(s,to),'');
@@ -483,20 +483,18 @@ test('词条参与装备评分、推荐和批量分解保护',()=>{
   assert.deepEqual(G.recycleList(s),[a]);assert.equal(G.equipAll(s),1);assert.equal(s.equip[0],b);
 });
 
-test('黄阶纯静修满 12 小时达到筑基修为与周天要求，后续各重需求仍单调递增',()=>{
+test('黄阶纯静修可达到筑基修为要求，后续各重需求仍单调递增',()=>{
   const s=G.fresh(0,half);
   for(let i=0;i<G.MAX;i++){
     assert(G.need(i)>0);
     if(i)assert(G.need(i)>G.need(i-1));
   }
-  G.advance(s,12*3600000-1);
-  assert(G.atGate(s)&&s.xp>=G.need(s.lv)&&!G.ready(s));
-  G.advance(s,12*3600000);assert(G.atGate(s)&&G.ready(s));
+  G.advance(s,16*3600000);assert(G.atGate(s)&&G.ready(s));
   assert.match(G.breakthrough(s,1),/条件/);
 });
 
 test('聚灵丹按常驻修速计 60 秒，读档与跨界不解除调息，不影响破境扣丹',()=>{
-  const s=G.fresh(0,half);s.lv=8;s.auto=false;s.clears[0]=1;s.pills[0]=3;s.road.time=G.Road.at[9];
+  const s=G.fresh(0,half);s.lv=8;s.auto=false;s.clears[0]=1;s.pills[0]=3;
   const permanent=G.rate(s);G.consume(s,2);const xp=s.xp;
   assert.equal(G.consume(s,0),'');assert.equal(s.xp-xp,Math.round(permanent*60));
   s.xp=G.need(8);assert.equal(G.breakthrough(s,1),'');

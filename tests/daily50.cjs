@@ -207,5 +207,5 @@ module.exports={run};
 if(require.main===module){
   const result=run(Number(process.argv[2]||0),Number(process.argv[3]||931));
   console.log(JSON.stringify(result));
-  assert.ok(result.maxAt>=100);
+  assert.ok(result.maxAt>0&&result.rank===G.rank(G.MAX));
 }

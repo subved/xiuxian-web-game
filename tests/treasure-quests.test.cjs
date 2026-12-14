@@ -13,7 +13,7 @@ function fresh(){
 }
 function ready(){
   const s=fresh(),x=s.paths;
-  s.lv=41;s.road.time=G.Road.at[41];
+  s.lv=41;
   s.clears.splice(0,5,3,1,1,5,1);s.forge=[1,3,0,0];
   x.floor=10;x.build=[6,6,6,2,5,5];s.crafted=12;
   for(let i=0;i<3;i++){x.eggs[i]++;X.act(s,'hatch',i,rng(i+3))}
@@ -64,7 +64,7 @@ test('每项任务少一步都无法领取，真实达标后允许乱序收集�
   assert.deepEqual(x.deeds,[0,0,0,0,0]);
 });
 test('自动连战离线达标只亮起奖励，战中领取后下一轮出战，未领法宝不能覆盖预约',()=>{
-  const s=fresh();s.lv=45;s.road.time=G.Road.at[45];s.forge[0]=1;
+  const s=fresh();s.lv=45;s.forge[0]=1;
   assert.equal(G.start(s,0),'');G.advance(s,180000,rng(85),{offline:true});
   assert.ok(s.clears[0]>=3);assert.equal(X.readyTreasure(s),0);
   assert.equal(s.paths.artifact,-1);assert.equal(s.run.nextArtifact,undefined);

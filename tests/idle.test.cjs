@@ -7,7 +7,7 @@ const reload=s=>G.restore(JSON.stringify(s));
 const away={offline:true};
 function active(speed=3){
   const s=G.fresh(0,half);G.chooseRole(s,'female','云岫');
-  s.lv=26;s.road.time=G.Road.at[s.lv];s.auto=false;s.speed=speed;
+  s.lv=26;s.auto=false;s.speed=speed;
   s.paths.omen=0;s.clears[0]=2;s.kills=100;s.paths.depths[0]=3;
   assert.equal(G.start(s,0,1),'');
   return s;
@@ -27,7 +27,7 @@ test('一次离线 24 小时与分三次各八小时的战斗、收成和自动�
   assert.equal(t.stones,s.stones);assert.equal(s.stones-s.run.reward.stones,120+288*30);
   assert.equal(s.paths.minutes,1440);assert.equal(s.crafted,288);
   assert.deepEqual(t.paths,s.paths);assert.deepEqual(t.pills,s.pills);
-  assert.equal(s.road.time,t.road.time);assert.equal(s.xp,t.xp);
+  assert.equal(s.clock,t.clock);assert.equal(s.xp,t.xp);
 });
 test('分帧与同步结算使用同一战斗序列，离线超过一天截断，恢复后不等次日',()=>{
   const s=active(3),other=reload(s);G.setSpeed(other,1);
@@ -130,7 +130,7 @@ test('在连战、单轮和离线间切换保留当前回合进度，恢复在�
 });
 test('自动连战开关不限制通天塔、破境试炼和问道试炼的手动速度',()=>{
   for(const start of [s=>G.startTower(s),s=>G.startTrial(s,6),s=>G.startVow(s,0)]){
-    const s=G.fresh(0,half);s.lv=53;s.road.time=G.Road.at[54];s.xp=G.need(s.lv);
+    const s=G.fresh(0,half);s.lv=53;s.xp=G.need(s.lv);
     s.clears[0]=1;s.road.marks[0]=7;
     assert.equal(start(s),'');assert.ok(s.repeat);assert.equal(G.autoDungeon(s),false);
     assert.equal(G.battleSpeed(s),3);G.advance(s,349,half);
@@ -159,7 +159,7 @@ test('V11.14 连战和单轮的回合进度、已赚分数只转换一次',()=>{
   }
 });
 
-test('在线三倍与等回合的一倍连战战果逐项相同，洞府、周天和药效只随实时时间推进',()=>{
+test('在线三倍与等回合的一倍连战战果逐项相同，洞府和药效只随实时时间推进',()=>{
   for(const tier of [0,1,2,3]){
     const s=active();G.finish(s,'leave');G.start(s,0,tier);
     s.paths.build.fill(1);s.buffs[1]=4*hour;
@@ -168,7 +168,7 @@ test('在线三倍与等回合的一倍连战战果逐项相同，洞府、周�
     assert.equal(r.dungeonSpeed,3);assert.equal(one.dungeonSpeed,1);assert.equal(off.dungeonSpeed,1);
     assert.equal(r.offline,false);assert.equal(off.offline,true);
     assert.equal(s.paths.minutes,60);assert.equal(single.paths.minutes,180);
-    assert.equal(single.road.time-s.road.time,2*hour);assert.equal(s.buffs[1]-s.clock,3*hour);
+    assert.equal(single.clock-s.clock,2*hour);assert.equal(s.buffs[1]-s.clock,3*hour);
     assert.equal(s.stones-s.run.reward.stones,120+12*10);
     assert.equal(offline.speed,3);assert.ok(r.kills>0&&r.gear>0&&r.wins>0);
     for(const t of [single,offline]){

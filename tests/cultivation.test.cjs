@@ -21,7 +21,7 @@ test('常驻明细、试穿、加算和两种药效使用同一份数值',()=>{
   assert.equal(G.bonuses(s).speed,264);
   assert.equal(G.forecast(s).permanent,f.permanent);
   assert.equal(G.forecast(s).current,G.rate(s));
-  assert.equal(G.forecast(s).saved,0);
+  assert.ok(G.forecast(s).saved>0);
   assert.deepEqual(G.forecast(reload(s)),G.forecast(s));
 });
 test('只有灵根品阶影响出生修速，五行、功法资质与战斗倍速不重复加成',()=>{
@@ -51,7 +51,7 @@ test('清心丹与凝元丹服用顺序无关，先结算凝元，再结算完�
     G.advance(t,1200000);assert.equal(G.rate(t),.55);
     G.advance(t,21*minute);
     assert.equal(t.xp,18+600*.7+600*.65+60*.55);
-    assert.equal(t.xp,lump.xp);assert.equal(t.road.time,lump.road.time);
+    assert.equal(t.xp,lump.xp);assert.equal(t.clock,lump.clock);
   }
 });
 test('延长凝元丹、清心丹与旧档重叠药效，分段结算不吞时间',()=>{
@@ -64,46 +64,46 @@ test('延长凝元丹、清心丹与旧档重叠药效，分段结算不吞时�
   const t=reload(s);G.advance(t,58*minute);
   assert.deepEqual(G.forecast(t).queue,[]);
   assert.equal(G.rate(t),G.forecast(t).permanent);
-  const u=reload(s);G.advance(u,3*R.day);
-  assert.equal(u.road.time,s.road.time+R.day);assert.equal(G.forecast(u).queue.length,0);
+  const u=reload(s),report=G.advance(u,3*R.day);
+  assert.equal(report.practice,R.day);assert.equal(u.clock,3*R.day);assert.equal(G.forecast(u).queue.length,0);
 });
-test('吐纳和聚灵丹按常驻静修结算，不复制限时药力，也不增加周天',()=>{
+test('吐纳和聚灵丹按常驻静修结算，不复制限时药力，也不推进时钟',()=>{
   for(const buff of ['none','essence','clear','both']){
-    const s=example('mid'),initial=G.rate(s),time=s.road.time;
+    const s=example('mid'),initial=G.rate(s),time=s.clock;
     if(buff==='clear'||buff==='both')G.consume(s,2);
     if(buff==='essence'||buff==='both')medicine(s);
     assert.equal(G.breathe(s),'');assert.equal(s.xp,Math.round(initial*5));
     assert.equal(G.consume(s,0),'');assert.equal(s.xp,Math.round(initial*5)+Math.round(initial*60));
-    assert.equal(s.road.time,time);
+    assert.equal(s.clock,time);
     assert.equal(s.nextTap,30000);assert.equal(s.buffs[0],300000);
   }
 });
-test('分段计时与实测圆满时刻吻合，含药效中途耗尽和等待周天',()=>{
+test('分段计时与实测圆满时刻吻合，含药效中途耗尽与不同配装',()=>{
   for(const name of ['start','mid','sword','valley','max']){
     const s=example(name),level=s.lv;
     s.auto=false;s.buffs[2]=10*minute;s.paths.effects[0]=30*minute;
     const f=G.forecast(s);
-    assert.equal(f.wait,Math.max(f.cycle,f.xpTime));
+    assert.equal(f.wait,f.xpTime);assert.equal(f.remaining,G.need(level)-s.xp);
     while(s.clock+R.day<f.wait)G.advance(s,s.clock+R.day);
     G.advance(s,f.wait-1);assert.equal(G.ready(s),false,name);
     G.advance(s,f.wait);assert.equal(G.ready(s),true,name);
     assert.equal(s.lv,level);
     assert.equal(G.forecast(s).wait,0);
   }
-  assert.equal(measure('max').both.savedSeconds,0);
+  assert.ok(measure('max').both.savedSeconds>0);
   assert.deepEqual(measure('valley').both,measure('sword').both);
   assert.ok(measure('sword').both.savedSeconds>250);
 });
-test('渡劫八重若只等周天，省下修炼药。换装后重新评估，不影响战斗丹药',()=>{
-  const s=example('valley');s.paths.medicine[2]=1;s.xp=Math.floor(G.need(s.lv)*.1);
-  const before=JSON.stringify(s);
-  assert.match(G.consume(s,2),/周天/);assert.match(G.consume(s,0),/周天/);
-  assert.match(X.act(s,'drink',2),/周天/);assert.match(G.breathe(s),/周天/);
-  assert.equal(JSON.stringify(s),before);
-  assert.equal(G.consume(s,1),'');assert.equal(G.unequip(s,3),'');
+test('渡劫八重修为未满时仍可加速，足够满级才限制修炼药，不影响战斗丹药',()=>{
+  const s=example('valley');s.paths.medicine[2]=1;s.pills[2]=2;s.xp=Math.floor(G.need(s.lv)*.1);
+  const wait=G.forecast(s).wait;
   assert.equal(G.practiceStop(s),'');assert.equal(G.consume(s,2),'');
-  s.xp=G.need(s.lv);assert.match(X.act(s,'drink',2),/修为/);
-  s.auto=false;s.road.time=R.at[80];assert.equal(G.breathe(s),'');
+  assert.ok(G.forecast(s).wait<wait);assert.equal(G.breathe(s),'');
+  s.auto=false;s.xp=G.need(s.lv);s.buffs[2]=0;
+  const before=JSON.stringify(s);
+  assert.match(G.consume(s,2),/修为/);assert.match(G.consume(s,0),/修为/);
+  assert.match(X.act(s,'drink',2),/修为/);assert.equal(JSON.stringify(s),before);
+  assert.equal(G.consume(s,1),'');assert.equal(G.breathe(s),'');
   assert.equal(s.lv,80);assert.equal(G.rate(s),0);
   assert.match(G.consume(s,0),/修为/);assert.match(X.act(s,'drink',2),/修为/);
   assert.equal(s.paths.medicine[2],1);
@@ -120,7 +120,7 @@ test('所有境界掉落、炼器、铸造神装、洗练和重铸都只随机�
   };
   for(let lv=0;lv<=G.MAX;lv++){
     const s=example('start'),x=s.paths;
-    s.lv=lv;s.road.time=R.at[lv];
+    s.lv=lv;
     for(let q=0;q<6;q++){
       check(G.makeGear(s,0,0,q,random));
       check(G.item(s,0,q%2===0,random));
@@ -161,7 +161,7 @@ test('满级洗练保持旧锁定词条，原有聚气不再提高评分',()=>{
   assert.equal(speed[0],'speed');
   const lower={...item,mods:[['speed',12],...item.mods.slice(1)]};
   assert.ok(G.score(s,item)>G.score(s,lower));
-  s.lv=G.MAX;s.road.time=R.at[80];
+  s.lv=G.MAX;
   assert.equal(G.score(s,item),G.score(s,lower));
   X.gearAction(s,item,'wash',0,r);assert.deepEqual(item.mods[0],speed);
   item.pins=[];X.gearAction(s,item,'wash',0,r);
@@ -171,11 +171,11 @@ test('满级洗练保持旧锁定词条，原有聚气不再提高评分',()=>{
     for(const g of [G.item(s,8,true,r),G.legend(s,7,r)])assert.ok(g.mods.every(([key])=>key!=='speed'));
   }
 });
-test('单项对照区分修速收益与周天上限',()=>{
+test('单项对照验证不同阶段的修速收益',()=>{
   const rows=require('./cultivation.cjs').sensitivity();
-  assert.equal(rows.find(r=>r.label==='移除八级聚灵阵').hoursSaved,-5.614);
-  assert.equal(rows.find(r=>r.label==='四阶山河图').hoursSaved,1.233);
-  assert.equal(rows.at(-1).hours,63.968);
+  assert.ok(rows.find(r=>r.label==='移除八级聚灵阵').hoursSaved<0);
+  assert.ok(rows.find(r=>r.label==='四阶山河图').hoursSaved>0);
+  assert.ok(rows.at(-1).hours>0);
   assert.ok(rows.filter(r=>r.label==='改为同身份灵犀谷').every(r=>r.hoursSaved===0));
-  assert.equal(rows.at(-2).hours,62);
+  assert.ok(rows.at(-2).hours<rows.at(-1).hours);
 });

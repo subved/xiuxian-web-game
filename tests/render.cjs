@@ -8,7 +8,7 @@ function scene(folder=root,novice=true){
   const load=name=>fs.readFileSync(path.join(folder,name),'utf8');
   const {document,Event}=parseHTML(load('index.html'));
   const half=()=>.5,s=G.fresh(0,half);
-  G.chooseRole(s,'female','初夏');s.auto=novice;s.lv=novice?0:26;s.road.time=G.Road.at[s.lv];
+  G.chooseRole(s,'female','初夏');s.auto=novice;s.lv=novice?0:26;
   G.start(s,0);s.run.enemy=1;
   let now=0,raw=JSON.stringify(s),tick,full=0,scans=0,stats=0;
   const window={addEventListener(){},Yun:{...G,bestSet(...a){scans++;return G.bestSet(...a)},stats(...a){stats++;return G.stats(...a)}}};

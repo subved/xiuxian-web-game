@@ -253,7 +253,7 @@ function create({get,btn,icon,beast,pet,popup,notify,toggle,close,G}){
       audio.hit('level','ui',.58);
       if(!pre.power)rites.power(G.stats(s).power-G.stats({...s,lv:pre.lv}).power);
       rites.pulse($('cultivation'));
-      rites.notice('rankRise','踏入'+G.rank(s.lv),icon(4),s.lv-pre.lv>1?'连升 '+(s.lv-pre.lv)+' 重':'周天圆满');
+      rites.notice('rankRise','踏入'+G.rank(s.lv),icon(4),s.lv-pre.lv>1?'连升 '+(s.lv-pre.lv)+' 重':'修为圆满');
     }
   }
   function click(k,pre){

@@ -9,7 +9,7 @@ const choose=(s,id)=>X.act(s,'bind',id);
 function hero(id=0){
   const s=G.fresh(0,half);
   G.chooseRole(s,'male','流云');
-  s.clears[0]=1;s.lv=45;s.road.time=Road.at[s.lv];
+  s.clears[0]=1;s.lv=45;
   s.paths.artOwned.fill(true);
   choose(s,id);
   Object.assign(s.paths,{artLv:5,essence:2000,wisdom:1200});
@@ -22,7 +22,7 @@ test('已得五件法宝时可任意切换，只有出战法宝生效，祭炼�
   for(let i=0;i<5;i++)choose(s,i);
   assert.equal(x.artifact,-1);assert.equal(x.artLv,0);
   x.artOwned.fill(true);choose(s,4);assert.equal(x.artLv,1);
-  s.lv=9;s.road.time=Road.at[9];x.essence=25;X.act(s,'temper');
+  s.lv=9;x.essence=25;X.act(s,'temper');
   assert.deepEqual([x.artLv,x.essence,s.stones],[2,0,20]);
   choose(s,2);
   const stats=G.bonuses(s),rate=G.rate(s),craft=X.success(x);
@@ -201,7 +201,7 @@ test('山河图需连续持有五分钟，临近收成换图不追溯奖励，�
 test('问道试炼与破境试炼保留预约，结算后在战斗外启用，不触发自动重试',()=>{
   for(const trial of [true,false]){
     let s=hero(3);
-    s.lv=53;s.road.time=Road.at[54];s.xp=G.need(53);s.road.marks[0]=7;
+    s.lv=53;s.xp=G.need(53);s.road.marks[0]=7;
     assert.equal(trial?G.startTrial(s,6):G.startVow(s,0),'');
     choose(s,0);s=reload(s);
     assert.equal(s.paths.artifact,3);assert.equal(s.run.nextArtifact,0);

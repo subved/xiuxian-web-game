@@ -1,112 +1,69 @@
-/* 云岫问仙 · 百日问道。以实际结算的修行时长推进，不看登录天数。 */
+/* 云岫问仙 · 百日问道。所有角色共用逐重修为表。 */
 (function(root){
 'use strict';
 const day=86400000;
-// The last Qi step takes 5h and the first Golden Core step takes 13h20.
-// The nine intervening steps total 84h, so Golden Core opens on day 4.
-const qiSeconds=[30,90,180,600,1500,3000,7200,12600,18000];
-const foundationMinutes=Array.from({length:9},(_,i)=>360+50*i);
-// Minutes per promotion, including the final gate of each realm.
-// 渡劫九重 is the cap, leaving just eight promotions in the last row.
-const laterMinutes=[
-  [ 800, 840, 880, 930, 970,1010,1040,1070,1100], // 金丹 6d
-  [1130,1160,1190,1220,1270,1310,1360,1410,1470], // 元婴 8d
-  [1530,1590,1650,1700,1760,1820,1880,1930,1980], // 化神 11d
-  [2030,2080,2130,2190,2240,2290,2350,2400,2450], // 炼虚 14d
-  [2510,2560,2610,2670,2720,2770,2830,2880,2930], // 合体 17d
-  [2990,3040,3090,3150,3200,3250,3310,3360,3410], // 大乘 20d
-  [3460,3510,3550,3590,3620,3660,3690,3720]       // 渡劫 20d
+const originalRate=lv=>(2+lv*.22)*(1+Math.floor(lv/9)*.42)*.25;
+// Ease from the original opening rate to 135% over the next ten ranks.
+// Only the rank determines the base. Bonuses always improve net progress.
+const baseRate=lv=>originalRate(lv)*(1+.035*Math.max(0,Math.min(10,lv-8)));
+// One row per realm. The final rank is the cap. See tests/xp-curve.cjs.
+const xp=[
+  39,63,139,530,1570,3250,8200,15300,23200,
+  39483,50088,62330,76351,92296,110314,130562,153201,178395,
+  264312,293145,323866,360405,395266,432183,466724,503004,541064,
+  708307,753756,800943,849894,915048,975541,1046068,1119469,1203979,
+  1527850,1631631,1739112,1839515,1954241,2072792,2195211,2309574,2427305,
+  2943103,3082070,3224632,3386279,3536439,3690280,3864274,4025892,4191277,
+  4973517,5173004,5377050,5606691,5820364,6038709,6283967,6512170,6745158,
+  7878122,8188140,8505891,8859590,9193683,9535786,9915948,10274968,10642276,
+  12139483,12508750,12848384,13193506,13506838,13862475,14185259,14512528,
+  0
 ];
-const baseRate=lv=>(2+lv*.22)*(1+Math.floor(lv/9)*.42)*.25;
-const at=[0],xp=[];
-for(let lv=0;lv<80;lv++){
-  const r=Math.floor(lv/9);
-  const ms=r===0?qiSeconds[lv]*1000:r===1?foundationMinutes[lv-9]*60000:
-    laterMinutes[r-2][lv%9]*60000;
-  at.push(at[lv]+ms);
-  // Interpolate 200% to 260% across all 62 late promotions. This also
-  // smooths the XP-limited wait for players whose cycles are already full.
-  const factor=lv===0?2:r===0?1.09:r===1?(109+9*(lv-8))/100:2+.6*(lv-18)/61;
-  xp.push(Math.round(ms/1000*baseRate(lv)*factor));
-}
-const ends=Array.from({length:9},(_,i)=>at[Math.min((i+1)*9,80)]);
-const days=ends.map((end,i)=>(end-(ends[i-1]||0))/day);
-xp.push(0);
 const need=lv=>xp[lv];
 const remaining=xp.slice();
 for(let i=79;i>=0;i--)remaining[i]+=remaining[i+1];
 const enough=s=>s.xp>=remaining[s.lv];
-const left=s=>s.lv===80?0:Math.max(0,at[s.lv+1]-s.road.time);
-const ready=s=>s.lv<80&&!left(s)&&s.xp>=xp[s.lv];
-const realmProgress=s=>s.lv===80?1:Math.max(0,Math.min(1,(s.road.time-at[s.lv])/(at[s.lv+1]-at[s.lv])));
-const init=()=>({time:0,marks:Array(9).fill(0),pace:4});
-// Freeze the V11.18 thresholds for converting both V11.18 and older saves.
-const v18At=at.slice(0,19);
-for(let lv=18;lv<80;lv++){
-  const r=Math.floor(lv/9);
-  v18At.push(v18At[lv]+[5,8,11,15,17,19,21][r-2]*day/(r===8?8:9));
-}
-function v18Need(lv){
-  const r=Math.floor(lv/9);
-  const costTime=r===5?14*day/9:v18At[lv+1]-v18At[lv];
-  return Math.round(costTime/1000*baseRate(lv)*(1.8+r*.1));
-}
-// Map the banked time segment, even if the player is waiting at an
-// earlier manual gate. Shorter schedules never take away earned hours.
-function convertTime(s,from,to){
-  const time=s.road.time;
-  let i=s.lv;
-  if(time<from[i]||time>=from[from.length-1])return;
-  while(time>=from[i+1])i++;
-  const fraction=(time-from[i])/(from[i+1]-from[i]);
-  s.road.time=Math.max(time,to[i]+Math.floor(fraction*(to[i+1]-to[i])));
-}
-function convertXP(s,prior){
-  const increase=xp[s.lv]-prior;
-  if(increase>0)s.xp=Math.min(1e14,s.xp+Math.min(1,s.xp/prior)*increase);
-}
-// V11.17 used 3h–5h steps, then 5, 9 and 12 days for the next
-// three realms. Both schedules meet again at the start of 炼虚 (day 28).
-const priorAt=at.slice(0,10);
-for(let lv=9;lv<45;lv++){
-  const duration=lv<18?(180+15*(lv-9))*60000:[5,9,12][Math.floor(lv/9)-2]*day/9;
-  priorAt.push(priorAt[lv]+duration);
-}
-const priorFoundationXP=[20600,23550,29656,37803,47204,52425,57913,63667,69689];
-// A v11.16 save can already have passed the new character's next
-// milestone. Keep earned ranks, completion fractions and banked surplus.
-function migrateOpening(s){
-  const road=s.road;
-  if(road.pace===2)return;
-  if(road.pace!==undefined)throw Error('周天版本无效');
-  const i=s.lv;
-  if(i>0&&i<18){
-    const durations=[30,45,75,120,150,180,240,300,360,
-      ...[8,12,40,115,240,410,550,700,780].map(m=>m*60)];
-    const start=durations.slice(0,i).reduce((a,b)=>a+b)*1000;
-    if(road.time>=start){
-      const earned=Math.min(1,(road.time-start)/(durations[i]*1000));
-      road.time=Math.max(road.time,priorAt[i]+Math.floor(earned*(priorAt[i+1]-priorAt[i])));
-      const prior=[30,31,57,100,135,174,249,332,423,916,1449,5649,19322,47204,84291,102956,107229,111503][i];
-      const target=i<9?xp[i]:priorFoundationXP[i-9];
-      if(target>prior&&s.xp<target)s.xp+=Math.min(s.xp/prior,1)*(target-prior);
-    }
+const ready=s=>s.lv<80&&s.xp>=need(s.lv);
+const init=()=>({marks:Array(9).fill(0),xpVersion:1});
+
+// Historical costs only. Import the earned percentage once, then carry
+// surplus XP in original units. Elapsed time never awards or blocks XP.
+const previous=[
+  30,54,120,435,1177,2534,6514,12155,18443,
+  36012,46582,58898,73086,89274,107587,128153,151097,176546,
+  263194,287964,313944,344858,373446,403288,430263,458230,487201,
+  635241,673330,712692,753339,808010,858197,916835,977582,1047588,
+  1328304,1417383,1509540,1595423,1693594,1794936,1899480,1996911,2097117,
+  2544920,2667341,2793063,2935519,3068226,3204326,3358139,3501415,3648177,
+  4330337,4505349,4684424,4885895,5073553,5265379,5480774,5681400,5886300,
+  6845707,7085147,7329488,7602905,7857583,8117278,8407431,8677706,8953117,
+  10218006,10534271,10825851,11122313,11392221,11698056,11976416,12258796,
+];
+const beforeFoundation=[20600,23550,29656,37803,47204,52425,57913,63667,69689];
+const beforeOpening=[30,31,57,100,135,174,249,332,423,916,1449,5649,19322,47204,84291,102956,107229,111503];
+function priorNeed(lv,pace){
+  if(pace===4)return previous[lv];
+  if(lv<18){
+    if(pace===undefined)return beforeOpening[lv];
+    return pace===2&&lv>=9?beforeFoundation[lv-9]:previous[lv];
   }
-  road.pace=2;
+  const r=Math.floor(lv/9),minutes=[800,1280,1760,2240,2720,3040,3780][r-2];
+  return Math.round(minutes*60*originalRate(lv)*(1.8+r*.1));
 }
-function migratePace(s){
-  const road=s.road;
-  if(road.pace===4)return;
-  if(road.pace!==3){
-    migrateOpening(s);
-    if(s.lv>=9&&s.lv<45)convertTime(s,priorAt,v18At);
-    if(s.lv>=9&&s.lv<18)convertXP(s,priorFoundationXP[s.lv-9]);
+function migrateXP(s){
+  const old=s.road;
+  if(old.xpVersion===1){
+    if(old.pace!==undefined||old.time!==undefined)throw Error('百日问道记录无效');
+    return;
   }
-  if(s.lv>=18&&s.lv<80){
-    convertTime(s,v18At,at);
-    convertXP(s,v18Need(s.lv));
+  if(old.xpVersion!==undefined||![undefined,2,3,4].includes(old.pace))throw Error('百日问道存档版本无效');
+  if(!Number.isSafeInteger(old.time)||old.time<0||old.time>100*day)throw Error('百日问道记录无效');
+  if(s.lv<80&&!(s.sex===null&&s.lv===0&&s.kills===0&&s.breaths===0)){
+    const prior=priorNeed(s.lv,old.pace),cost=need(s.lv);
+    const scaled=s.xp>=prior?cost+(s.xp-prior):cost*(s.xp/prior);
+    s.xp=Math.min(1e14,Math.max(s.xp,Math.round(scaled*1e6)/1e6));
   }
-  road.pace=4;
+  s.road={marks:old.marks,xpVersion:1};
 }
 const limits=[
   [2,5,1,1],[3,8,2,2],[4,12,3,3],[5,16,4,4],[6,20,5,5],
@@ -188,7 +145,7 @@ function opponent(G,id){
   return {id:base.id,hp:Math.round(k*[740,2204,3360,4214,4708,5120,8470,9700,46800][id-1]),
     atk:Math.round(k*[27,47,59,69,76,78,108,121,280][id-1]),def:Math.round(k*(4+id))};
 }
-const api={at,days,ends,day,baseRate,need,enough,ready,left,realmProgress,init,migratePace,limit,unlock,chapters,rewards,has,bonus,goal,claim,opponent};
+const api={day,baseRate,need,enough,ready,init,migrateXP,limit,unlock,chapters,rewards,has,bonus,goal,claim,opponent};
 if(typeof module!=='undefined'&&module.exports)module.exports=api;
 else root.YunRoad=api;
 })(globalThis);

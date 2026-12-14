@@ -23,7 +23,7 @@ export async function createScene(){
     sheet.onload=()=>resolve();sheet.onerror=reject;sheet.src='../art/wilds.webp';
   });
   const library=new Promise<void>((resolve,reject)=>{
-    script.onload=()=>resolve();script.onerror=reject;script.src='../landscape.js?v=v13.5';
+    script.onload=()=>resolve();script.onerror=reject;script.src='../landscape.js?v=v13.7';
     document.head.append(script);
   });
   await Promise.all([atlas,library]);

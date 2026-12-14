@@ -12,7 +12,6 @@ function run(speed=3, zone=0, tier=0) {
   G.chooseRole(s,'male');
   s.lv = Math.max(53,G.zones[zone].lv);
   s.auto = false;
-  s.road.time = G.Road.at[s.lv];
   s.clears.fill(1);
   s.kills = 1;
   s.paths.depths.fill(3);
@@ -37,7 +36,7 @@ test('3x advances combat exactly once per 350 ms without accelerating the estate
   for (const key of ['amount','estate','practice','dungeonTime']) assert.equal(b[key],a[key]);
   assert.equal(a.stones-a.battleStones,40);
   assert.equal(b.stones-b.battleStones,40);
-  assert.equal(three.road.time,one.road.time);
+  assert.equal(three.clock,one.clock);
   assert.equal(three.paths.iron,one.paths.iron);
 });
 

@@ -13,7 +13,7 @@ function hero(){
 }
 function battle(active,w=0){
   const s=hero();
-  s.lv=36;s.road.time=G.Road.at[36];s.known.fill(1);s.active=active.slice();
+  s.lv=36;s.known.fill(1);s.active=active.slice();
   s.clears.fill(1);s.fate.root=1;
   assert.equal(G.start(s,4),'');
   const b=s.run;b.w=w;b.enemy=G.foe(b).hp;
@@ -23,7 +23,7 @@ test('五宗各五门，旧九门编号不变，二十五门均可习至五重',
   assert.equal(G.schools.length,5);assert.equal(G.spells.length,25);
   assert.equal(new Set(G.spells.map(v=>v.name)).size,25);
   assert.deepEqual(G.spells.slice(0,9).map(v=>v.name),['流云剑诀','万剑归宗','斩月式','回春术','缠藤咒','枯木逢春','惊雷诀','玄武印','九霄雷狱']);
-  const s=hero();s.lv=80;s.road.time=G.Road.at[80];s.xp=0;
+  const s=hero();s.lv=80;s.xp=0;
   for(const [i,arts] of G.schoolArts.entries()){
     assert.equal(G.join(s,i),'');s.paths.rank[i]=4;
     assert.deepEqual(arts.map(v=>v.lv),[0,4,13,18,54]);
@@ -52,7 +52,7 @@ test('灵根不限制拜师，转宗保留旧功法、五宗贡献与身份，�
     assert.equal(G.toggleSkill(s,0),'');assert.equal(G.toggleSkill(s,9),'');
     assert.deepEqual(reload(s).active,[3,9]);
     assert.match(G.learn(s,9),/沧澜宫/);
-    s.lv=4;s.road.time=G.Road.at[4];s.paths.merit[4]=20;
+    s.lv=4;s.paths.merit[4]=20;
     X.act(s,'promote');assert.equal(s.paths.rank[4],1);
     const fireCrit=G.stats(s).crit;
     s.stones=300;G.join(s,3);assert.equal(G.stats(s).crit,fireCrit-8);

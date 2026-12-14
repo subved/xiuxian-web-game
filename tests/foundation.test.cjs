@@ -8,26 +8,24 @@ function role(lv,grade=0){
   const s=G.fresh(0,()=>.5);
   s.fate.grade=grade;
   G.chooseRole(s,'female');
-  s.lv=lv;s.road.time=R.at[lv];s.xp=0;
+  s.lv=lv;s.xp=0;
   return s;
 }
 
-test('炼气九重到金丹一重的周天逐段递增，离线只在每重门槛后升重',()=>{
-  const lengths=[300,360,410,460,510,560,610,660,710,760,800];
-  assert.deepEqual(lengths.map((_,i)=>(R.at[i+9]-R.at[i+8])/minute),lengths);
+test('筑基每重所需修为按原节奏递增，离线跨重后同一毫秒切换修速',()=>{
+  const {prices,minutes}=require('./xp-curve.cjs');
+  assert.deepEqual(minutes.slice(8,19),[300,360,410,460,510,560,610,660,710,760,800]);
   const s=role(9);
-  G.gain(s,1e8);
   for(let lv=9;lv<=17;lv++){
-    const end=R.at[lv+1]-R.at[9];
+    assert.equal(G.need(lv),prices[lv]);
+    const end=s.clock+G.forecast(s).wait;
     G.advance(s,end-1,()=>.5,{offline:true});
-    assert.equal(s.lv,lv);assert.equal(R.left(s),1);assert.equal(G.ready(s),false);
+    assert.equal(s.lv,lv);assert.equal(G.ready(s),false);
     G.advance(s,end,()=>.5,{offline:true});
     assert.equal(s.lv,Math.min(17,lv+1));
   }
-  assert.equal(s.clock,84*60*minute);
   assert.ok(G.ready(s));assert.ok(G.atGate(s));
 });
-
 test('四种灵根在无装备、无结余时，从炼气九重到金丹一重的实际静修时长单调增加',()=>{
   for(const grade of G.grades.keys()){
     let last=0;
@@ -51,10 +49,10 @@ test('V11.17 筑基每重的半程、满额与溢出修为保留，读档不会�
     const old=prior[lv-9],duration=(180+15*(lv-9))*minute;
     for(const share of [0,.5,1]){
       const extra=share===1?321:0;
-      const s=role(lv);s.road.pace=2;s.road.time=start+share*duration;s.xp=old*share+extra;
+      const s=role(lv);s.road={pace:2,time:start+share*duration,marks:s.road.marks};s.xp=old*share+extra;
       const t=reload(s);
       assert.equal(t.lv,lv);
-      assert.equal(t.road.time,R.at[lv]+share*(R.at[lv+1]-R.at[lv]));
+      assert.deepEqual(t.road,R.init());
       assert.equal(t.xp,G.need(lv)*share+extra);
       assert.equal(G.ready(t),share===1);
       assert.deepEqual(reload(t),t);
@@ -63,11 +61,35 @@ test('V11.17 筑基每重的半程、满额与溢出修为保留，读档不会�
   }
 });
 
-test('旧档已蓄积的跨重周天沿用新曲线，保留旧境界与累计修行',()=>{
-  for(const [lv,oldDays,newDays] of [[8,.5,.5],[17,4.5,6.5],[18,2,4],[27,7,10],[36,16,18],[45,28,29],[54,43,43],[63,60,60],[72,79,80],[80,100,100]]){
-    const s=role(lv);s.road.pace=2;s.road.time=R.day*oldDays;
-    const t=reload(s);
-    assert.equal(t.lv,lv);assert.equal(t.road.time,R.day*newDays);
-    assert.deepEqual(reload(t),t);
+test('V13.6 存档保留原进度、结余和道印，旧时长不影响资格',()=>{
+  for(const [lv,cost] of [[8,18443],[9,36012],[17,176546],[18,263194],[79,12258796]]){
+    for(const time of [0,100*R.day])for(const share of [0,.25,.5,1]){
+      const s=role(lv),extra=share===1?27.25:0;
+      s.xp=cost*share+extra;s.road={pace:4,time,marks:[1,...Array(8).fill(0)]};
+      const t=reload(s);
+      assert.equal(t.lv,lv);assert.equal(t.xp,G.need(lv)*share+extra);
+      assert.deepEqual(t.road,{marks:s.road.marks,xpVersion:1});
+      assert.equal(G.ready(t),share===1);assert.deepEqual(reload(t),t);
+      if(share===1&&lv%9!==8){
+        G.advance(t,t.clock+1);assert.equal(t.lv,lv+1);
+      }
+    }
+  }
+});
+test('80 次升级所需修为均高于上一版，旧档每一重的半程与超额修为均只折算一次',()=>{
+  const {minutes}=require('./xp-curve.cjs');
+  for(let lv=0;lv<G.MAX;lv++){
+    const realm=G.realm(lv);
+    const base=(2+lv*.22)*(1+realm*.42)*.25;
+    const multiplier=lv===0?2:realm===0?1.09:realm===1?(109+9*(lv-8))/100:2+.6*(lv-18)/61;
+    const old=Math.round(minutes[lv]*60*base*multiplier);
+    assert.ok(G.need(lv)>old,G.rank(lv));
+    for(const fraction of [.5,1]){
+      const s=role(lv),surplus=fraction===1?95.375:0;
+      s.road={time:0,marks:s.road.marks,pace:4};s.xp=old*fraction+surplus;
+      const migrated=reload(s);
+      assert.equal(migrated.xp,G.need(lv)*fraction+surplus,G.rank(lv));
+      assert.deepEqual(reload(migrated),migrated);
+    }
   }
 });

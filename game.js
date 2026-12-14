@@ -13,22 +13,6 @@ function duration(ms){
   const secs=Math.ceil(ms/1000);
   return secs>=3600?Math.floor(secs/3600)+'小时'+Math.floor(secs%3600/60)+'分':secs>=60?Math.floor(secs/60)+'分'+secs%60+'秒':secs+'秒';
 }
-function spanTime(ms){
-  if(ms<=0)return '已圆满';
-  const mins=Math.ceil(ms/60000);
-  if(ms<60000)return Math.ceil(ms/1000)+'秒';
-  if(mins<60)return mins+'分';
-  if(mins<1440)return Math.floor(mins/60)+'时'+(mins%60?mins%60+'分':'');
-  return Math.floor(mins/1440)+'天'+(mins%1440>=60?Math.floor(mins%1440/60)+'时':'');
-}
-// Fixed milestones have exact minute values. Show the first hour in
-// minutes and seconds instead of rounding new characters down to day zero.
-function milestone(ms){
-  if(ms>=R.day)return Math.floor(ms/R.day)+'天'+(ms%R.day?Math.floor(ms%R.day/3600000)+'时':'');
-  if(ms>=3600000)return Math.floor(ms/3600000)+'小时'+(ms%3600000?Math.floor(ms%3600000/60000)+'分':'');
-  if(ms>=60000)return Math.floor(ms/60000)+'分'+(ms%60000?Math.floor(ms%60000/1000)+'秒':'');
-  return Math.floor(ms/1000)+'秒';
-}
 function shortTime(ms,round=Math.ceil){
   if(ms<=0)return '已满';
   const minutes=round(ms/60000);
@@ -71,7 +55,7 @@ if(!s)s=G.fresh();
 // A visibility change ends the interval that started in the previous state.
 let away=document.hidden;
 const replayQueue=[];
-const idleLimits=`秘境在线按所选倍速战斗，切到后台或关闭页面后固定 1 倍速。洞府、秘境、静修与周天每次离线最多结算 ${G.CAP/3600000} 小时。`;
+const idleLimits=`秘境在线按所选倍速战斗，切到后台或关闭页面后固定 1 倍速。洞府、秘境与静修每次离线最多结算 ${G.CAP/3600000} 小时。`;
 // Commit a replay only when complete. Closing this tab leaves the previous save intact.
 let abortReplay;
 function replayDungeon(now,offline){
@@ -191,22 +175,22 @@ function canUpgrade(){
 function drawHUD(){
   const p=G.stats(s),level=G.rank(s.lv),cap=G.need(s.lv),max=s.lv===G.MAX,full=G.ready(s);
   const gate=G.atGate(s),target=G.realms[G.realm(s.lv)+1];
-  put('cyclePct',Math.floor(R.realmProgress(s)*100)+'%');
-  put('cycleLeft',max?'已满级':full?'已圆满':nextRankHint(gate));
+  const progress=max?100:Math.min(100,s.xp/cap*100);
+  put('xpPct',Math.floor(progress)+'%');
+  put('rankEta',max?'已满级':full?(s.xp-cap>=1?'结余 '+short(s.xp-cap):'已圆满'):nextRankHint(gate));
   document.body.dataset.hero=s.sex||'male';
   put('name',s.name);put('member',G.schools[s.sect]?.name||'散修');
   put('power',short(p.power));put('stones',short(s.stones));put('pills',short(sum(s.pills)));
   $('audio').setAttribute('aria-pressed',String(!s.quiet));html('audio',ico(s.quiet?'mute':'audio'));
   put('rank',level);
-  put('rate',(max?'九境圆满':full?(gate?'九重圆满 · 待破境':'双项圆满 · 可升重'):s.xp>=cap?'修为已满 · 等待周天':'静修 +'+G.rate(s)+'/秒')+'  ›');
-  put('xp',max?'圆满':short(Math.min(cap,s.xp))+' / '+short(cap));
-  const progress=max?100:Math.min(100,s.xp/cap*100);
+  put('rate',(max?'九境圆满':full?(gate?'九重圆满 · 待破境':'修为圆满 · 可升重'):'静修 +'+G.rate(s)+'/秒')+'  ›');
+  const fmt=cap<100000?n:short,earned=fmt(Math.min(cap,s.xp)),required=fmt(cap);
+  put('xp',max?'圆满':!full&&earned===required?'还差 '+n(Math.ceil(cap-s.xp)):earned+' / '+required);
   $('fill').style.width=progress+'%';$('cultivation').setAttribute('aria-valuenow',Math.floor(progress));
   $('auto').setAttribute('aria-checked',s.auto);$('auto').disabled=max;
   html('auto','<span class="switch"></span>自动升重');
-  const stop=!max&&!full&&!!G.practiceStop(s);
-  const wait=!full&&!max&&(s.nextTap>s.clock||stop);
-  html('meditate',ico(max||gate&&full?'spark':'lotus')+(max?'境界一览':full?(gate?'突破'+target:'突破一重'):stop?'等待周天':wait?'调息 '+Math.ceil((s.nextTap-s.clock)/1000)+' 秒':'凝神吐纳'));
+  const wait=!full&&!max&&s.nextTap>s.clock;
+  html('meditate',ico(max||gate&&full?'spark':'lotus')+(max?'境界一览':full?(gate?'突破'+target:'突破一重'):wait?'调息 '+Math.ceil((s.nextTap-s.clock)/1000)+' 秒':'凝神吐纳'));
   $('meditate').classList.toggle('cool',wait);
   $('meditate').disabled=wait;
   const m=G.missions[s.quest],done=m&&m[3](s);
@@ -390,15 +374,13 @@ function drawRealms(){
     done?'已踏入'+G.realms[to]+'期。'+(to===current&&current===8?'修至渡劫九重即为圆满。':''):
     !next?'按顺序逐境突破，可提前准备所需物品。':
     can?(conditions.some(r=>r.cost)?'确认后扣除列明的消耗品，多余修为保留。':'破境不消耗物品，多余修为保留。'):
-    trialPending?'九重修为与周天圆满后可挑战，落败可重试，破境时再扣材料。':'修为与周天均满可升重，大境界需手动确认。多余修为保留。';
+    trialPending?'九重修为圆满后可挑战，落败可重试，破境时再扣材料。':'修为满即可升重，大境界需手动确认。多余修为保留。';
   html('pathDetail',`
     <div class="rite"><h4>${G.realms[to]} · ${title}</h4><small>${['下','中','上'][tier]}三境 · ${pathNames[tier]}</small></div>
     ${gate?`<div class="req ${enough?'met':''}"><i>${enough?ico('check'):''}</i><span>${G.rank(to*9-1)}修为满</span><b id="pathXp"></b></div>`:''}
-    ${gate?`<div class="req ${s.road.time>=R.at[to*9]?'met':''}"><i>${s.road.time>=R.at[to*9]?ico('check'):''}</i><span>累计周天 · ${milestone(R.ends[to-1])}</span><b id="gateTime"></b></div>`:''}
     ${conditions.map(r=>conditionLine(r,done)).join('')}
     <p class="hint">${extra}</p><div class="actions">${action}</div>`);
-  if(gate)put('gateTime',s.road.time>=R.at[to*9]?'已达成':'还需 '+spanTime(R.at[to*9]-s.road.time));
-  if(gate)put('pathXp',enough?'已达成':s.lv===to*9-1?short(s.xp)+' / '+short(G.need(s.lv)):'未达成');
+  if(gate)put('pathXp',enough?'已达成':s.lv===to*9-1?'还差 '+n(Math.ceil(G.need(s.lv)-s.xp)):'未达成');
 }
 let roadPage=0;
 function showRoad(c=G.realm(s.lv)){
@@ -408,32 +390,29 @@ function showRoad(c=G.realm(s.lv)){
   drawRoad();
 }
 function rankSchedule(c){
-  const start=c*9,end=Math.min(start+9,G.MAX),last=end===G.MAX;
-  const total=R.at[end]-R.at[start];
+  const start=c*9,last=c===8;
   const rows=Array.from({length:9},(_,i)=>{
     const lv=start+i;
-    const ms=lv===G.MAX?0:R.at[lv+1]-R.at[lv];
-    const cost=lv===G.MAX?'<td>已满级</td><td>—</td>':
-      `<td>${ms<3600000?milestone(ms):shortTime(ms)}</td><td>${n(G.need(lv))}</td>`;
-    return `<tr${s.lv===lv?' aria-current="step"':''}><th scope="row">${G.rank(lv).slice(2)}</th>${cost}</tr>`;
+    const status=lv<s.lv?'已突破':lv>s.lv?'未到达':lv===G.MAX?'已满级':G.ready(s)?'已圆满':'修炼中';
+    return `<tr${s.lv===lv?' aria-current="step"':''}><th scope="row">${G.rank(lv).slice(2)}</th><td>${lv===G.MAX?'—':n(G.need(lv))}</td><td>${status}</td></tr>`;
   });
-  const hint=last?'渡劫八重的修为和周天都满后，即可升至九重满级。':
-    `修为和周天均可积攒。九重圆满且满足破境条件后，可在九境图中手动突破至${G.realms[c+1]}期。`;
-  return `<details class="rankSchedule"><summary>九重周天明细 · 共 ${c<2?shortTime(total):milestone(total)}</summary>
-    <table class="tierTable"><thead><tr><th>${G.realms[c]}</th><th>本重周天</th><th>所需修为</th></tr></thead><tbody>${rows.join('')}</tbody></table>
+  const hint=last?'渡劫八重修为圆满，即可升至九重满级。':
+    `九重修为圆满且满足破境条件后，可在九境图中手动突破至${G.realms[c+1]}期。多余修为留到下一重。`;
+  return `<details class="rankSchedule"><summary>九重修为明细</summary>
+    <table class="tierTable"><thead><tr><th>${G.realms[c]}</th><th>所需修为</th><th>进度</th></tr></thead><tbody>${rows.join('')}</tbody></table>
     <p class="jNote">${hint}</p></details>`;
 }
 function drawRoad(){
   const c=roadPage,ch=R.chapters[c],max=s.lv===G.MAX;
   const seals=s.road.marks.reduce((v,mask)=>v+mask.toString(2).replace(/0/g,'').length,0);
-  put('roadTotal','周天 '+milestone(s.road.time)+' · 道印 '+seals+' / 36');
-  const {wait,xpTime,cycle}=G.forecast(s);
-  put('roadNext',max?'渡劫九重已圆满':wait?'本重约需 '+shortTime(wait)+' · '+(xpTime>cycle?'尚缺修为':'等待周天'):G.atGate(s)?'双项圆满 · 可查看破境条件':'双项圆满 · 可升重');
+  put('roadTotal',G.rank(s.lv)+' · 道印 '+seals+' / 36');
+  const {wait,remaining}=G.forecast(s);
+  put('roadNext',max?'渡劫九重已圆满':wait?'还差 '+n(Math.ceil(remaining))+' · 静修约 '+shortTime(wait):G.atGate(s)?'修为圆满 · 可查看破境条件':'修为圆满 · 可升重');
   html('roadNav',G.realms.map((name,i)=>{
     const done=s.road.marks[i]===15;
     const claimable=[0,1,2].some(j=>{const t=R.goal(G,s,i,j);return !t.done&&t.ready});
     return `<button data-a="roadPage" data-id="${i}" aria-pressed="${i===c}" class="${claimable?'lit':''}">
-      ${realmIcon(i)}<span>${name}<small>${done?'已圆满':milestone(R.ends[i])+'满'}</small></span></button>`;
+      ${realmIcon(i)}<span>${name}<small>${done?'已圆满':G.realm(s.lv)===i?'当前':G.realm(s.lv)>i?'已突破':'未到达'}</small></span></button>`;
   }).join(''));
   const m=R.opponent(G,c+1),won=R.has(s,c,3),can=s.lv>=ch.lv&&s.road.marks[c]===7;
   const caps=R.limit(c*9);
@@ -446,13 +425,13 @@ function drawRoad(){
     return `<div class="roadTask"><div><strong>${t.label}</strong><small>${R.rewards[j][0]} +1%${t.done?'':'　'+t.value+' / '+t.target}</small></div>${action}</div>`;
   }).join('');
   const expanded=$('roadBody').querySelector('details[open]');
-  html('roadBody',`<div class="roadTitle"><strong>${ch.name}</strong><span>最快累计 ${milestone(R.ends[c])}</span></div>
+  html('roadBody',`<div class="roadTitle"><strong>${ch.name}</strong><span>${G.rank(ch.lv)}开试炼</span></div>
     <div class="roadCaps" aria-label="${c===8?'渡劫初期上限':'本境上限'}">
       <span>强化<b>+${caps.forge}</b></span><span>灵宠<b>${caps.pet} 级</b></span>
       <span>法宝<b>${caps.art} 阶</b></span><span>心法<b>${caps.style} 重</b></span>
     </div>
     ${c===8?'<small class="roadFinal">五重强化 +11、灵宠 29 级，七重法宝十阶，八重灵宠 30 级、心法十重，九重强化 +12。</small>':''}
-    ${c===0&&s.lv<9?`<p class="jNote">炼气五重可学第二门功法。通关青竹林后，六重可进寒月洞。累计修行满 ${milestone(R.ends[0])} 且九重圆满，可在九境图消耗一枚聚灵丹筑基。</p>`:''}
+    ${c===0&&s.lv<9?`<p class="jNote">炼气五重可学第二门功法。通关青竹林后，六重可进寒月洞。炼气九重修为圆满后，可在九境图消耗一枚聚灵丹筑基。</p>`:''}
     ${rankSchedule(c)}
     ${goals}
     ${c===3&&!R.has(s,3,1)?'<small class="roadFinal">困难及以上首领可掉落灵纹装备和灵纹石。也可通关装备来源秘境的困难难度后，在行囊铭刻并穿戴两件。</small>':''}
@@ -464,10 +443,10 @@ function drawRoad(){
   if(expanded&&!expanded.isConnected)$('roadBody').querySelector('.rankSchedule').open=true;
 }
 function roadHelp(){
-  popup('修行说明',`<div class="desc"><strong>修为与周天</strong>修为由静修、打怪、吐纳和丹药提供。周天按实际修行时间累计，战斗倍速不加速周天。两项都满足即可升重，大境界仍需手动突破。提前攒下的进度会保留。</div>
-    <div class="desc"><strong>百日行程</strong>九章显示从开局算起的最短周天。展开各章的「九重周天明细」，可查看每重用时和所需修为。最快 ${milestone(R.at[1])}升到炼气二重，累计修行 ${milestone(R.ends[0])} 可筑基。离线时间也计入周天。达到渡劫九重至少需要 ${milestone(R.ends[8])}。${idleLimits}无需连续签到。</div>
+  popup('修行说明',`<div class="desc"><strong>修为与升重</strong>静修、打怪、吐纳和丹药都能增加修为。修为满即可升重，多余修为继续累积。开启自动升重可连升数重，跨越大境界需在九境图中手动确认。</div>
+    <div class="desc"><strong>问道九章</strong>展开各章的「九重修为明细」可查看每重所需修为。主界面时间按静修估算，打怪、吐纳或服丹都能提前圆满。${idleLimits}</div>
     <div class="desc"><strong>道印与试炼</strong>每境一、四、七重各开放一个目标，完成后点击点亮，永久提升属性。九重集齐本章三印，即可单独挑战守关者。可以回头补做，不影响破境。试炼不连战，无秘境掉落。</div>
-    <div class="desc"><strong>本重进度</strong>${G.rank(s.lv)} · ${s.lv===G.MAX?'已圆满':'修为 '+n(s.xp)+' / '+n(G.need(s.lv))+'，周天'+(R.left(s)?'还需 '+spanTime(R.left(s)):'已满')}。</div>
+    <div class="desc"><strong>本重进度</strong>${G.rank(s.lv)} · ${s.lv===G.MAX?'已圆满':'修为 '+n(s.xp)+' / '+n(G.need(s.lv))}。</div>
     <div class="actions">${btn('rates','修速明细') }${btn('roadBack','返回问道','btn primary',roadPage)}</div>`);
 }
 function showTrial(to){
@@ -498,7 +477,7 @@ function adventure(){
 }
 function tierGuide(){
   popup('难度与奖励',`<p class="jNote">每处秘境通关后可选下一档。破境只要求普通难度。开启连战后，通关或战败都会按原难度从第一关重来，无需等待重置。</p>
-    <div class="desc"><strong>在线 1 倍或 3 倍 · 离线固定 1 倍</strong>3 倍速下，每回合由 ${G.turnMs/1000} 秒缩短至 ${G.turnMs/3000} 秒。每次击杀独立结算，各档倍速的单次掉率相同。洞府产出、静修和周天按实际时间计算。离线每次最多结算 ${G.CAP/3600000} 小时。</div>
+    <div class="desc"><strong>在线 1 倍或 3 倍 · 离线固定 1 倍</strong>3 倍速下，每回合由 ${G.turnMs/1000} 秒缩短至 ${G.turnMs/3000} 秒。每次击杀独立结算，各档倍速的单次掉率相同。洞府产出和静修按实际时间计算。离线每次最多结算 ${G.CAP/3600000} 小时。</div>
     <table class="tierTable"><thead><tr><th>难度</th><th>气血</th><th>攻击</th><th>首领掉装</th><th>神装</th></tr></thead>
     <tbody>${G.tiers.map((d,i)=>`<tr><th>${d.name}</th><td>×${d.hp}</td><td>×${d.atk}</td><td>${dropPct(G.bossGearRate(i))}</td><td>×${d.drop}</td></tr>`).join('')}</tbody></table>
     <div class="desc"><strong>首杀与首通</strong>角色首次击杀必得装备。每处秘境每档难度首次通关必得装备、丹药和材料。困难及以上的首领装备带对应灵纹。</div>
@@ -781,9 +760,8 @@ function showRates(){
 function paceHint(f){
   if(s.lv===G.MAX)return '境界已满，不再积累修为';
   if(R.enough(s))return '修为已够升至渡劫九重，可省下丹药';
-  if(!f.wait)return G.atGate(s)?'修为与周天已满，可查看破境条件':'双项圆满，可升重';
-  if(s.lv===G.MAX-1&&f.xpTime<=f.cycle)return '按当前配装只需等周天，无需再加速';
-  return f.xpTime>f.cycle?'还缺修为，提升静修速度可以提前圆满':'还需等待周天，额外修为可以留到下一重';
+  if(!f.wait)return G.atGate(s)?'修为已满，可查看破境条件':'修为圆满，可升重';
+  return '还差 '+n(Math.ceil(f.remaining))+' 修为，提升静修速度可提前圆满';
 }
 function drawRates(){
   const f=G.forecast(s),max=s.lv===G.MAX;
@@ -793,7 +771,7 @@ function drawRates(){
       <strong>${max?'渡劫九重':f.current+' 修为 / 秒'}</strong>
       <span>${paceHint(f)}</span></div>
     ${max?'<p class="hint">旧装备的聚气词条已保留，满级后不计入评分。洗练未锁定的聚气或重铸装备会永久移除该词条。</p>':`
-      <div class="paceTimes"><span>修为还需<b>${shortTime(f.xpTime)}</b></span><span>周天还需<b>${shortTime(f.cycle)}</b></span></div>
+      <div class="paceTimes"><span>本重所需<b>${n(G.need(s.lv))}</b></span><span>${f.remaining?'当前修为':'结余修为'}<b>${n(f.remaining?s.xp:s.xp-G.need(s.lv))}</b></span></div>
       <div class="rateRow total"><strong>本重圆满</strong><b>${f.wait?'约 '+shortTime(f.wait):'已圆满'}</b></div>
       <small class="paceNote">已计入剩余药效。按当前配装连续静修估算，未计后续服丹、战斗和破境材料。</small>
       <h4>常驻加成 · +${f.pct}%</h4>
@@ -802,7 +780,7 @@ function drawRates(){
       <div class="rateRow total"><strong>常驻静修</strong><b>${f.permanent}/秒</b></div>
       <h4>限时丹药</h4>${dose||'<small class="paceNote">暂无静修药效</small>'}
       ${dose?`<small class="paceNote">${f.saved?'剩余药效预计让本重提前 '+shortTime(f.saved)+' 圆满。':'剩余药效无法提前本重圆满。'}</small>`:''}
-      <small class="paceNote">静修加成按境界基础相加。凝元丹优先生效，清心丹随后接续。吐纳和聚灵丹按常驻速度结算，均不加快周天。</small>`}`);
+      <small class="paceNote">静修加成按境界基础相加。凝元丹优先生效，清心丹随后接续。吐纳和聚灵丹按常驻速度结算。</small>`}`);
 }
 function alchemy(){
   return panel('丹房',`<div class="bar"><span>丹药 <b class="gold">${n(sum(s.pills))}</b> 枚</span>${chip(s.stones)}</div>
@@ -818,7 +796,6 @@ function pillDisabled(i){
 }
 function pillStatus(i){
   if(i!==1&&R.enough(s))return '修为已足，保留丹药';
-  if(i===0&&G.practiceStop(s))return '本重无需再加速';
   if(i===0)return s.buffs[0]>s.clock?duration(s.buffs[0]-s.clock)+' 后可再服':'本次修为 +'+n(G.instant(s,G.pills[0].seconds));
   if(i===2&&s.buffs[2]>s.clock&&s.paths.effects[0]>s.clock)return '待凝元丹结束 · 保留 '+duration(s.buffs[2]-s.clock);
   return s.buffs[i]>s.clock?'剩余 '+duration(s.buffs[i]-s.clock):'';
@@ -918,11 +895,11 @@ function trialReport(){
     <div class="actions">${btn('fx-graphic','画质设置')}${btn('trial-start',s.run?'返回战斗':'青竹林 3 倍试战','btn primary')}</div>`,'trial');
 }
 function settings(){
-  popup('洞府设置',`<div class="avHead"><small>${testing?'PixiJS 试玩 · V13.6':'轻云入梦　·　V13.5'}</small><strong>声画与观想</strong></div>
+  popup('洞府设置',`<div class="avHead"><small>${testing?'PixiJS 试玩 · V13.7':'修为问道　·　V13.7'}</small><strong>声画与观想</strong></div>
     ${testing?'<div class="rule"><span>独立试玩存档</span>'+btn('trial-report','查看试玩报告','link')+'</div>':''}
     <div class="avMenu">${btn('fx-sound',ico(s.quiet?'mute':'audio')+'音乐与音效','avCell') }${btn('fx-graphic',ico('cog')+'画质与省电','avCell')}
     ${btn('fx-show',ico('sword')+'演武观景','avCell') }${btn('fx-gallery',ico('lotus')+'破境回顾','avCell')}</div>
-    <div class="rule"><span>修为与周天圆满时</span>${toggle('auto','自动升重',s.auto)}</div>
+    <div class="rule"><span>修为圆满时</span>${toggle('auto','自动升重',s.auto)}</div>
     <div class="rule"><span>秘境通关或战败后</span>${toggle('repeat','自动连战',s.repeat)}</div>
     <div class="rule"><span>在线战斗倍速</span>${btn('speed',s.speed+' 倍速','btn smallbtn')}</div>
     <div class="rule"><span>角色形象 · ${s.sex==='female'?'女修':'男修'}</span>${btn('roles','切换形象','btn smallbtn')}</div>
@@ -930,13 +907,13 @@ function settings(){
     <div class="actions">${btn('export','导出存档')}${btn('import','导入存档')}${btn('guide','玩法说明')}</div>`,'settings');
 }
 function guide(){
-  popup('问仙小记',`<div class="desc"><strong>洞府修炼</strong><p>修为与周天同时圆满方可升重。点击每秒修为查看修速明细。吐纳增加 5 秒常驻静修的修为，调息 30 秒。周天按实际结算时长积累。点击百日问道查看阶段目标。点击左上角头像可以改名、切换男女形象，两者共用存档与属性。</p></div>
+  popup('问仙小记',`<div class="desc"><strong>洞府修炼</strong><p>修为圆满即可升重。点击每秒修为查看修速明细。吐纳增加 5 秒常驻静修的修为，调息 30 秒。多余修为自动结转。点击百日问道查看阶段目标。点击左上角头像可以改名、切换男女形象，两者共用存档与属性。</p></div>
     <div class="desc"><strong>秘境历练</strong><p>普通妖兽首回合施法，此后每三回合一次。精英每三回合施法。首领第 2 回合起交替使用两种技能，半血狂暴，出招时免疫定身。御剑追击由你手动发动，造成 ${G.sword.percent}% 攻击伤害，冷却 ${G.sword.cd} 回合。</p></div>
     <div class="desc"><strong>自动连战</strong><p>在线可在战斗页切换 1 倍和 3 倍速。同样时间里，3 倍速能打 3 倍的回合，每次击杀独立掉落。切到后台或关掉游戏后，秘境按 1 倍速结算。通关或战败后保留战利品，回满气血，按原难度从第一关重新挑战。关闭连战可在本轮结束后停下，撤离可立即停止。通天塔、破境试炼和问道试炼不连战。</p></div>
     <div class="desc"><strong>万象</strong><p>在「万象 · 法宝」查看寻宝任务，达标后手动领取。首件自动出战，之后可自由换宝。法宝共享祭炼，各自唤醒器灵。战斗中预约换宝，本轮结束生效。还可孵化灵卵、挑战通天塔。开辟灵田，经营洞府，自动积攒材料。奇遇会等你回来选择。</p></div>
     <div class="desc"><strong>灵根与功法</strong><p>灵根品阶影响修炼速度，五行决定天赋。剑修、灵修、体修、水修、炎修资质越高，对应功法威力越强，研习花费越少。灵根不限制拜师。装配两门功法可触发五行效果，在功法页可查看详情和调整施法顺序。</p></div>
     <div class="desc"><strong>装备与神藏</strong><p>每件装备有 1 至 5 个随机词条。各境界均不再随机生成聚气，神戒与套装的固定修速加成不变。普通难度神装掉率为${divineOdds()}，掉落后自动收入神藏。</p></div>
-    <div class="desc"><strong>九境破关</strong><p>从炼气一重修至渡劫九重，共八十一重。通关青竹林后，累计修行满 ${milestone(R.ends[0])} 且炼气九重圆满，消耗一枚聚灵丹即可筑基。每逢九重，修为满后仍会积累。进入九境图，满足条件后手动破境。合体、大乘、渡劫各有一场试炼，通过后再确认破境。</p></div>
+    <div class="desc"><strong>九境破关</strong><p>从炼气一重修至渡劫九重，共八十一重。通关青竹林且炼气九重修为圆满后，消耗一枚聚灵丹即可筑基。每逢九重，修为满后仍会积累。进入九境图，满足条件后手动破境。合体、大乘、渡劫各有一场试炼，通过后再确认破境。</p></div>
     <div class="actions">${btn('realms','查看九境图') }${btn('close','知道了','btn primary')}</div>`);
 }
 let pending=null;
@@ -1042,7 +1019,7 @@ function act(a,id,target){
       if(modal==='settings')settings();
       else if(G.autoDungeon(s))notify('在线连战 '+s.speed+' 倍，离线固定 1 倍');
       break;
-    case 'auto':s.auto=!s.auto;G.ascend(s);if(modal==='settings')settings();else notify(s.auto?'小境界自动升重，大境界手动突破':'双项圆满后，可手动升重');break;
+    case 'auto':s.auto=!s.auto;G.ascend(s);if(modal==='settings')settings();else notify(s.auto?'小境界自动升重，大境界手动突破':'修为圆满后，可手动升重');break;
     case 'repeat':
       G.setRepeat(s,!s.repeat);
       if(modal==='settings')settings();
