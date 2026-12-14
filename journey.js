@@ -221,7 +221,7 @@ window.YunJourney=function({G,read,panel,btn,chip,icon,beast,openView,popup,clos
        <div class="actions">${btn('close','取消')}${action('confirmFood','确认吞噬',0,true)}</div>`);
   }
   function workshop(){
-    const a=x(),s=read(),f=forgeZone<0?Math.max(0,s.clears.findLastIndex(Boolean)):forgeZone;
+    const a=x(),s=read(),f=forgeZone<0?s.clears.reduce((k,v,i)=>v?i:k,0):forgeZone;
     return jhead(4,chip(s.stones))+strip(['灵草',a.herbs],['玄铁',a.iron],['丹炉等级',a.build[3]])+
       (a.build[3]?`<div class="jNote">丹器成功率 ${X.success(a)}% · 失败会损耗材料。上品、极品灵丹分别持续 20、30 分钟，下品 10 分钟。${action('kiln','自动炼丹')}</div>`:
         `<div class="jPrompt">需先在洞府建造丹炉。${go(1,'前往建造 ›')}</div>`)+

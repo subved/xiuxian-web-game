@@ -590,7 +590,7 @@ function create(rewardDivisor=1){
   const towerZone=n=>Math.min(9,Math.floor((n-1)/8));
   function guardian(n){
     const z=towerZone(n),pool=G.zones[z].originalMobs;
-    const id=n%5===0||n===maxFloor?pool.at(-1):pool[(n-1)%(pool.length-1)];
+    const id=n%5===0||n===maxFloor?pool[pool.length-1]:pool[(n-1)%(pool.length-1)];
     const k=1.099**(n-1)*(1+n/32),strong=n%5===0||n===maxFloor;
     return {id,hp:Math.round(k*(strong?520:275)*(1+n/50)),atk:Math.round(k*(strong?29:22)*(n%4===2?1.25:1)),def:Math.round(k*(n%4===1?10:5))};
   }

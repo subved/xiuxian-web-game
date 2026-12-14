@@ -120,7 +120,7 @@ function create({read,sound,icon,pet}){
       <button>${skip||reduced?'知道了':'跳过演出'}</button></div>`;
     stage.showModal();sound.duck(skip?1.6:4.3);sound.hit('seal','ui',.71);
     const canvas=stage.querySelector('canvas'),w=canvas.clientWidth,h=canvas.clientHeight;
-    const scale=Math.min(root.devicePixelRatio||1,o.eco?1:1.6);
+    const scale=Math.min(root.devicePixelRatio||1,o.dpr||1);
     canvas.width=w*scale;canvas.height=h*scale;
     const g=canvas.getContext('2d'),start=performance.now();
     g.scale(scale,scale);let last=-1000,peak=false;
@@ -153,7 +153,7 @@ function create({read,sound,icon,pet}){
     card.querySelector('strong').textContent=label;card.querySelector('small').textContent=extra;
     const ms=big&&!(o.skip&&seen.has(kind))?2100:1060;seen.add(kind);
     card.style.setProperty('--life',ms+'ms');
-    if(!o.eco&&o.quality)for(let j=0;j<(big?20:10);j++){
+    if(!o.eco&&o.quality)for(let j=0;j<Math.ceil((big?20:10)*o.particles);j++){
       const bit=document.createElement('em');card.append(bit);
       bit.style.setProperty('--i',j);bit.style.setProperty('--a',j*137+'deg');
     }
@@ -177,7 +177,7 @@ function create({read,sound,icon,pet}){
     const panel=document.querySelector('#popup .summary');if(!panel||reduced)return;
     panel.classList.add('coinsFly');pulse(panel);
     for(const node of document.querySelectorAll('#popup .facts b')){
-      const final=node.textContent,amount=parseInt(final.replaceAll(',',''),10);
+      const final=node.textContent,amount=parseInt(final.replace(/,/g,''),10);
       if(!amount)continue;
       const start=performance.now();
       function tick(now){

@@ -6,8 +6,9 @@
   const polar=(r,a)=>[r*Math.cos(a),r*Math.sin(a)];
   const reduced=matchMedia('(prefers-reduced-motion: reduce)');
 
-  // A canvas lives inside a single encounter. Replacing the encounter cancels its next frame.
-  function play(host,{event:ev,equipped=[],preview,speed=1,drop=false,loss=false,defeated=false,quality=2,fps=60,shake=true,gear=-1}={}){
+  // One backing store per live arena. A new cast invalidates the old animation.
+  const layers=new WeakMap();
+  function play(host,{event:ev,equipped=[],preview,speed=1,drop=false,loss=false,defeated=false,quality=2,fps=60,shake=true,gear=-1,particles=1,eco=false}={}){
     if(!host||document.hidden||reduced.matches)return;
     const box=host.getBoundingClientRect(),dpr=Math.min(devicePixelRatio||1,[1,1.5,2][quality]);
     if(!box.width||!box.height)return;
@@ -18,12 +19,17 @@
     const center=anchor('.rim')||anchor('.sigil');
     if(!center)return;
     const left=anchor('.unit:not(.enemy) .rim'),right=anchor('.unit.enemy .rim');
-    const canvas=document.createElement('canvas');
+    const previous=layers.get(host);
+    const canvas=previous?.canvas||document.createElement('canvas');
+    const layer={canvas};layers.set(host,layer);
     canvas.className='combatFx';canvas.setAttribute('aria-hidden','true');
-    canvas.width=Math.round(box.width*dpr);canvas.height=Math.round(box.height*dpr);
+    const width=Math.round(box.width*dpr),height=Math.round(box.height*dpr);
+    if(canvas.width!==width)canvas.width=width;
+    if(canvas.height!==height)canvas.height=height;
     const c=canvas.getContext('2d');if(!c)return;
-    host.querySelector('.combatFx')?.remove();host.append(canvas);
-    c.scale(dpr,dpr);c.lineJoin='round';c.lineCap='round';
+    if(canvas.parentNode!==host)host.append(canvas);
+    c.setTransform(dpr,0,0,dpr,0,0);c.clearRect(0,0,box.width,box.height);
+    c.lineJoin='round';c.lineCap='round';
     function group(x,y,scale,angle,fn){
       c.save();c.translate(x,y);c.scale(scale,scale);c.rotate(angle);fn();c.restore();
     }
@@ -56,7 +62,7 @@
       });
     }
     function burst(t,color,count,leaves=false){
-      if(small)count=Math.ceil(count*.48);
+      count=Math.max(1,Math.ceil(count*particles*(small ? .48 : 1)));
       for(let j=0;j<count;j++){
         const a=j*2.39996+t*(leaves?1.5:.12),len=ease(t)*(30+((j*37)%60));
         const [x,y]=polar(len,a);
@@ -297,7 +303,7 @@
 
     const duration=preview!==undefined?1450:fast?303:defeated&&ev.boss?1000:867;
     const move=(sel,frames,ms,delay=0)=>host.querySelector(sel)?.animate?.(frames,{duration:ms,delay,easing:'ease-out'});
-    if(ev&&left&&right){
+    if(ev&&left&&right&&!eco){
       const actor=host.querySelector('.adept');
       if(actor){actor.dataset.cast=performance.now();actor.dataset.duration=duration}
       move('.unit:not(.enemy) .rim',[{translate:'0'},{translate:'-3px 2px',offset:.12},{translate:fast?'9px -1px':'18px -3px',offset:.42},{translate:'0'}],duration*.72);
@@ -376,7 +382,7 @@
     }
     const start=performance.now();let last=-Infinity;
     function animate(now){
-      if(!canvas.isConnected)return;
+      if(!canvas.isConnected||layers.get(host)!==layer)return;
       const t=clamp((now-start)/duration);
       if(t>=1||document.hidden||reduced.matches){canvas.remove();return}
       if(now-last>=1000/fps-1){

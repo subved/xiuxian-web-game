@@ -150,3 +150,20 @@ test('无 Web Audio 环境可继续游玩，未授权播放时不建声音图',(
   a.interact(true);assert.equal(a.info().state,'waiting');
   a.interact(false);a.hit('blade');a.sync({state:G.fresh(0),settings:{}});assert.ok(a.info().miss);
 });
+test('同一场地连续施法只创建一层特效，旧帧不能清掉新招式',()=>{
+  let created=0,removed=0;
+  const frames=[],window={};
+  const ctx=new Proxy({},{get:()=>()=>{}});
+  const canvas={getContext:()=>ctx,setAttribute(){},remove(){removed++;this.isConnected=false}};
+  const host={getBoundingClientRect:()=>({left:0,top:0,width:180,height:90}),querySelector:()=>host,
+    append(c){c.parentNode=host;c.isConnected=true}};
+  const document={hidden:false,createElement(){created++;return canvas}};
+  vm.runInNewContext(source('combat-fx'),{window,document,matchMedia:()=>({matches:false}),
+    devicePixelRatio:3,requestAnimationFrame:fn=>frames.push(fn),performance:{now:()=>0}});
+  window.YunFX.play(host,{preview:2,quality:2});
+  assert.equal(canvas.width,360);
+  window.YunFX.play(host,{preview:1,quality:0});
+  assert.equal(canvas.width,180);assert.equal(created,1);
+  frames.shift()(1500);assert.equal(removed,0);
+  frames.shift()(1500);assert.equal(removed,1);
+});

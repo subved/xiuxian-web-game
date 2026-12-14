@@ -224,7 +224,7 @@
     ['青丘天宫',68,'青丘','九重幻境尽头，白狐踏月，九尾如云。',[54,52,55,104,53,105,61,106,26,18,107,60,14,108,2],[3,6,9,13],1250,2.4,'#ffd28b',.25],
     ['太初雷狱',76,'劫天','万雷归一，雷龙在劫云中睁开双眼。',[28,29,30,63,59,62,109,60,27,26,110,111,58,15,31],[3,6,9,12,14],2600,2.75,'#d6b2ff',.23,1.10,1,.98]
   ].map(([name,lv,prefix,desc,mobs,elites,scale,difficulty,color,bossMaterials,mobHp=1,mobAtk=1,bossHealth=1],i)=>({
-    i,name,lv,prefix,desc,mobs,elites,scale,difficulty,color,boss:mobs.at(-1),
+    i,name,lv,prefix,desc,mobs,elites,scale,difficulty,color,boss:mobs[mobs.length-1],
     bossMaterials:bossMaterials/rewardDivisor,mobHp,mobAtk,bossHealth,
     // Earlier enemies retain their order, ranks and IDs. The tower also uses this roster.
     originalMobs:mobs.filter(id=>id<64),
@@ -1014,7 +1014,7 @@
     for(const mod of g.mods){
       if(!Array.isArray(mod)||mod.length!==2)return false;
       const [key,value]=mod;
-      if(typeof key!=='string'||!Object.hasOwn(affixes,key)||seen.has(key))return false;
+      if(typeof key!=='string'||!Object.prototype.hasOwnProperty.call(affixes,key)||seen.has(key))return false;
       seen.add(key);
       let allowed=false;
       for(let i=min;i<=max;i++)if(value===Math.round(i*affixes[key].scale))allowed=true;

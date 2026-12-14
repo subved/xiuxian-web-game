@@ -130,3 +130,38 @@ body[data-motion=off] .homeRelic{display:none}
 
 #introSound{min-height:40px;padding-inline:4px;font-size:.88rem}
 [data-page=roles] .roleCTA{flex:1;min-width:0}
+dialog.legacyModal:not([open]){display:none}
+dialog.legacyModal[open]{display:block;position:fixed;top:50%;left:50%;margin:0;transform:translate(-50%,-50%);animation:none;max-height:90vh;box-shadow:0 0 0 200vmax #10243391}
+.qualityLine{display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap;color:#1b524f;margin:3px 0 12px}
+.qualityLine small{font: .875rem var(--sans);color:#476360}
+.avSelect.profiles{display:grid;grid-template-columns:repeat(5,1fr);gap:4px}
+.avSelect.profiles button{min-height:41px;font-size:.94rem;padding:7px 2px}
+.labLink{display:block;margin:9px auto 2px;text-align:center;color:#21574f;font:600 .94rem var(--sans);padding:10px;text-underline-offset:4px}
+body[data-motion=eco] #wind{visibility:hidden}
+body[data-motion=eco] #vista,body[data-motion=eco] .homeRelic{animation:none!important}
+@media(max-height:810px){
+ dialog[data-page=graphics] .popbody{padding:10px 14px 14px}
+ dialog[data-page=graphics] .jNote{margin:6px 0;font-size:.875rem;line-height:1.42}
+ dialog[data-page=graphics] .rule{padding-block:6px;min-height:39px}
+ dialog[data-page=graphics] .avLabel,dialog[data-page=graphics] .actions{margin-top:7px}
+ dialog[data-page=graphics] .labLink{margin:0;padding:7px}
+}
+/* Old mobile WebViews skip dynamic viewport units and :has(). */
+@supports not (height:100dvh){
+  #app{height:100%}dialog{max-height:86vh}#rite{height:min(660px,85vh)}
+  @media(max-width:640px){
+    :root{--nav:clamp(70px,9.85vh,89px)}
+    #nav .navItem .sprite{--size:min(9.4vw,5.5vh)}
+    .master{--portrait-height:clamp(142px,19vh,189px)}
+  }
+}
+@supports not selector(.arena:has(.skyline)){
+  #liveArena:before,#liveArena:after,.previewArena:before,.previewArena:after{display:none}
+  #playerUnit .rim,.previewArena .unit:not(.enemy) .rim{overflow:visible;border:none;box-shadow:none;background:none}
+}
+@supports not (aspect-ratio:1){
+  .sprite,.beast{height:var(--size)}
+  .avatar,.hunt .rim{height:64px;width:64px}
+  .unit .rim,.fight .unit .rim{width:clamp(54px,20vw,144px);height:clamp(54px,20vw,144px)}
+  .rim>.beast,.avatar>.sprite{height:100%}
+}

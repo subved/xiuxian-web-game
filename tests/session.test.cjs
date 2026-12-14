@@ -7,7 +7,7 @@ const G=require('../world.js');
 const source=fs.readFileSync(require.resolve('../game.js'),'utf8');
 const half=()=>.5;
 
-function session(start,novice=false){
+function session(start,novice=false,runtime){
   const s=G.fresh(0,half);
   G.chooseRole(s,'female','初夏');s.auto=novice;s.lv=novice?0:26;s.road.time=G.Road.at[s.lv];
   G.start(s,0);s.run.enemy=1;
@@ -19,7 +19,7 @@ function session(start,novice=false){
     showModal(){this.open=true},close(){this.open=false}
   };
   const document={hidden:false,createElement:()=>({remove(){}}),body:node('body'),getElementById:node,addEventListener:(key,fn)=>{events[key]=fn}};
-  const window={Yun:G,YunJourney:()=>({alert:()=>false,notices:()=>''}),addEventListener(){}};
+  const window={Yun:G,YunRuntime:runtime,YunJourney:()=>({alert:()=>false,notices:()=>''}),addEventListener:(key,fn)=>{events[key]=fn}};
   const key='yunxiu.save.v3';
   const localStorage={getItem:k=>k===key?save:null,setItem(k,v){if(k===key)save=v}};
   vm.runInNewContext(source,{
@@ -31,6 +31,7 @@ function session(start,novice=false){
     read:()=>JSON.parse(save),node,dialog:node('popup'),
     tick(ms){now+=ms;interval()},
     visibility(ms,hidden){now+=ms;document.hidden=hidden;events.visibilitychange()},
+    externalWrite(){events.storage({key,newValue:'remote'})},
     flush(){while(pending.length)pending.shift()()}
   };
 }
@@ -82,4 +83,41 @@ test('离线跨过 12 小时门槛时在归山报告中提供筑基入口',()=>{
   assert.equal(p.read().lv,8);
   assert.match(p.dialog.innerHTML,/突破筑基/);
   assert.equal(p.read().speed,3);
+});
+
+function controlledWorker(){
+  let complete,fail,cancelled=false;
+  return {
+    startReplay(input,progress,done,fallback){
+      const request=JSON.parse(JSON.stringify(input));
+      complete=()=>{
+        const {state,now,offline}=request;
+        const report=G.advance(state,now,half,{offline});
+        done({state,report});
+      };
+      fail=fallback;progress(.55);
+      return ()=>{cancelled=true};
+    },
+    done(){complete()},fail(){fail()},cancelled:()=>cancelled
+  };
+}
+test('Worker 结算中继续切换前后台，按可见状态排队，全部结束才保存',()=>{
+  const runtime=controlledWorker(),gap=3600100,p=session(gap,false,runtime);
+  p.flush();assert.equal(p.node('replayProgress').value,55);
+  p.visibility(19,true);p.visibility(80100,false);p.visibility(50,true);
+  assert.equal(p.read().clock,0);
+  runtime.done();assert.equal(p.read().clock,0);p.flush();
+  assert.equal(p.read().clock,gap+19+80100+50);
+  assert.equal(p.read().run.elapsed,(gap+19*3+80100+50*3)%1050);
+  assert.match(p.dialog.innerHTML,/秘境离线 1小时1分 · 1 倍速/);
+});
+test('Worker 故障从结算前状态回退，外部页面写入后丢弃返回的结果',()=>{
+  const gap=3600001,r=controlledWorker(),p=session(gap,false,r);
+  p.flush();r.fail();p.flush();
+  const reference=session(gap);reference.flush();
+  assert.deepEqual(p.read(),reference.read());
+  const r2=controlledWorker(),other=session(gap,false,r2);
+  other.flush();other.externalWrite();assert.equal(r2.cancelled(),true);
+  r2.done();other.flush();
+  assert.equal(other.read().clock,0);assert.ok(!other.node('settling').open);
 });

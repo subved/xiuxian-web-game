@@ -446,3 +446,5 @@ dialog[data-page="rates"] .popbody{padding:15px 18px 18px}
  .rankSchedule{padding-inline:6px}
  .rankSchedule .tierTable{font-size:.82rem}
 }
+
+#guideAction{margin-left:auto}.battleLog p:empty{display:none}

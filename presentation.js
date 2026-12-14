@@ -3,8 +3,8 @@
 (function(root){
 'use strict';
 const prefs='yunxiu.senses.v12';
-const defaults={music:47,ambient:30,battle:56,ui:58,weather:'auto',quality:1,fps:30,shake:true,eco:false,sleep:true,skip:true};
-const choices={weather:['auto','clear','mist','rain','snow'],quality:[0,1,2],fps:[30,60]};
+const defaults={music:47,ambient:30,battle:56,ui:58,weather:'auto',quality:1,fps:30,shake:true,eco:false,preset:-1,autoEco:true,sleep:true,skip:true};
+const choices={weather:['auto','clear','mist','rain','snow'],quality:[0,1,2],preset:[-1,0,1,2,3],fps:[30,60]};
 function settings(raw){
   const result={...defaults};
   for(const [k,v] of Object.entries(defaults)){
@@ -13,35 +13,53 @@ function settings(raw){
     else if(typeof v==='boolean'){if(typeof x==='boolean')result[k]=x}
     else if(Number.isInteger(x)&&x>=0&&x<=100)result[k]=x;
   }
+  // Keep the old device's choices when upgrading an existing V12 profile.
+  if(raw&&raw.preset===undefined&&(raw.quality!==undefined||raw.eco===true))
+    result.preset=result.eco?0:result.quality+1;
+  if(!raw)result.fps=60;
   return result;
 }
 function create({get,btn,icon,beast,pet,popup,notify,toggle,close,G}){
   const $=id=>document.getElementById(id),audio=root.YunSound.create();
   const motion=matchMedia('(prefers-reduced-motion: reduce)');
   let o=settings();try{o=settings(JSON.parse(localStorage.getItem(prefs)))}catch{}
+  const device=root.YunRuntime.createQuality(navigator,()=>performance.now());
+  let lastProfile,combined;
+  function effective(){
+    const current=device.current(o);
+    if(lastProfile!==current){lastProfile=current;combined={...o,...current}}
+    return combined;
+  }
   const read=()=>{
     const state=get();
-    return {...state,settings:o,reduced:state.state.reduced||motion.matches};
+    return {...state,settings:effective(),reduced:state.state.reduced||motion.matches};
   };
   const rites=root.YunRites.create({read,sound:audio,icon,pet});
   let scene,preview='',selectedSkill=1,selectedZone=0,lastBoss=null,lastPet='',lastArt='',lastMix='',timer,first=0;
-  const speedOptions=()=>({quality:o.eco?0:o.quality,fps:o.eco?15:o.quality?o.fps:20,shake:o.shake&&!o.eco});
+  const speedOptions=()=>device.current(o);
   const panel=(title,content,id)=>popup(title,content,id);
   const face='<canvas class="adept" aria-hidden="true"></canvas>';
   function mix(){
-    const {state:s,view,modal,reduced,paused}=read();
+    const {state:s,view,modal,reduced,paused,settings:active}=read();
     const b=s.run,boss=!!b&&G.isBoss(b);
     if(modal!=='sound')preview='';
     const weather=root.YunScenery.weatherAt(o.weather,Date.now());
-    const key=[reduced,o.eco,o.quality,o.fps,weather,view].join();
+    const key=[reduced,active.idle,active.tier,active.fps,weather,view].join();
     if(key!==lastMix){
       lastMix=key;const d=document.body.dataset;
-      d.motion=reduced?'off':o.eco?'eco':['low','medium','high'][o.quality];
-      d.weather=weather;d.view=view;d.fps=o.fps;
+      d.motion=reduced?'off':active.eco?'eco':['low','medium','high'][active.quality];
+      d.weather=weather;d.view=view;d.fps=active.fps;
+      d.quality=active.name;d.idle=active.idle?'yes':'no';
+    }
+    if(modal==='graphics'){
+      const estimate=$('deviceAdvice'),text='设备建议 · '+active.recommended;
+      if(estimate&&estimate.textContent!==text)estimate.textContent=text;
+      const info=$('qualityStatus'),status=summary(active);
+      if(info&&info.textContent!==status)info.textContent=status;
     }
     const title=modal==='showcase';
     const model=title?{...s,run:{z:selectedZone}}:s;
-    audio.sync({state:model,view:title?'zones':view,boss:!title&&boss,weather,settings:o,paused,preview,cinema:rites.active()});
+    audio.sync({state:model,view:title?'zones':view,boss:!title&&boss,weather,settings:active,paused,preview,cinema:rites.active()});
     const id=audio.info();
     if(modal==='roles'&&$('introSound'))$('introSound').textContent=!s.quiet&&id.state==='running'?'关闭声音':'聆听入山曲';
     if(modal==='sound'){
@@ -77,9 +95,15 @@ function create({get,btn,icon,beast,pet,popup,notify,toggle,close,G}){
       audio.hit('roar','battle',.78,0,2);
     }
   }
-  function store(){try{localStorage.setItem(prefs,JSON.stringify(o))}catch{notify('此浏览器无法记住影音偏好')}mix()}
+  function store(){lastProfile=null;try{localStorage.setItem(prefs,JSON.stringify(o))}catch{notify('此浏览器无法记住影音偏好')}mix()}
   function start(){
-    scene=root.YunScenery.start(read);
+    scene=root.YunScenery.start(read,device.sample);
+    const wake=()=>{
+      const asleep=document.body.dataset.idle==='yes';
+      device.input();if(asleep)mix();
+    };
+    for(const event of ['pointerdown','keydown','wheel','touchstart','input'])
+      document.addEventListener(event,wake,{capture:true,passive:true});
     const activate=e=>{
       const {state,paused}=get();
       if(!paused&&e.target?.id!=='introSound')audio.interact(state.quiet);
@@ -92,7 +116,7 @@ function create({get,btn,icon,beast,pet,popup,notify,toggle,close,G}){
       o[k]=Number(e.target.value);$('val-'+k).textContent=o[k]+'%';store();
       if(k==='ui'||k==='battle')audio.hit(k==='ui'?'tap':'strike',k,.67,0,.2);
     });
-    document.addEventListener('visibilitychange',()=>{if(document.hidden)audio.pause();else mix()});
+    document.addEventListener('visibilitychange',()=>{if(document.hidden)audio.pause();else{wake();mix()}});
     root.addEventListener('pagehide',audio.pause);
     mix();
   }
@@ -107,16 +131,27 @@ function create({get,btn,icon,beast,pet,popup,notify,toggle,close,G}){
       <div class="actions">${btn('settings','返回设置','btn primary')}</div>`,'sound');
     mix();
   }
+  function summary(active){
+    if(motion.matches||get().state.reduced)return '已减少动态效果';
+    return (active.idle?'挂机省电':(o.preset===-1?'自动 · ':'')+active.name)+'　'+active.fps+' 帧上限';
+  }
   function options(){
     const s=get().state;
     const selector=(k,labels)=>`<div class="avSelect">${labels.map((v,i)=>btn('fx-'+k,v,o[k]===choices[k][i]?'selected':'',i)).join('')}</div>`;
     const switcher=(k,text)=>`<div class="rule"><span>${text}</span>${toggle('fx-'+k,o[k]?'开':'关',o[k])}</div>`;
-    panel('画境设置',`<div class="rule"><span>动态效果</span>${toggle('reduce',s.reduced?'关':'开',!s.reduced)}</div>
-      <div class="avLabel"><strong>特效品质</strong>${selector('quality',['低','中','高'])}</div>
-      <div class="avLabel"><strong>动画帧率上限</strong>${selector('fps',['30 帧','60 帧'])}</div>
+    const modes=['自动','省电','流畅','高清','极致'];
+    const status=effective();
+    const link=document.documentElement.dataset.lab==='on'?
+      '<a class="labLink" href="./lab/index.html">测试本机战斗帧率 ›</a>':'';
+    panel('画质与省电',`<div class="qualityLine"><strong id="qualityStatus">${summary(status)}</strong><small id="deviceAdvice">设备建议 · ${status.recommended}</small></div>
+      <div class="avSelect profiles">${modes.map((name,i)=>`<button data-a="fx-preset" data-id="${i}" aria-pressed="${o.preset===i-1}" class="${o.preset===i-1?'selected':''}">${name}</button>`).join('')}</div>
+      <p class="jNote">省电 15 帧，流畅 30 帧，高清与极致最高 60 帧。自动模式会在持续掉帧时降低画质。</p>
+      ${switcher('autoEco','5 分钟无操作自动省电')}
+      <div class="rule"><span>动态效果</span>${toggle('reduce',s.reduced?'关':'开',!s.reduced)}</div>
+      ${o.preset===-1||o.preset>=2?`<div class="avLabel"><strong>最高帧率</strong>${selector('fps',['30 帧','60 帧'])}</div>`:''}
       <div class="avLabel"><strong>洞府天气</strong></div>${selector('weather',['随时辰','晴','雾','雨','雪'])}
-      ${switcher('shake','暴击震屏 · 仅 1 倍速') }${switcher('skip','自动简化重复演出')}${switcher('eco','省电挂机')}
-      <p class="jNote">${motion.matches?'当前设备偏好减少动态效果，已采用静态显示。':''}省电模式限制画面帧率并减少粒子。昼夜随本地时间变化，自动天气每 15 分钟切换。所有设置仅影响画面和声音。</p>
+      ${switcher('shake','高清以上 · 1 倍速暴击震屏') }${switcher('skip','自动简化重复演出')}
+      <p class="jNote">${motion.matches?'当前设备偏好减少动态效果，已采用静态显示。':''}触碰屏幕即可退出自动省电。画质不影响连战倍速和收益。切到后台后，秘境按 1 倍速结算。</p>${link}
       <div class="actions">${btn('settings','返回设置')}${btn('home','查看洞府','btn primary')}</div>`,'graphics');
   }
   function gallery(){
@@ -176,7 +211,12 @@ function create({get,btn,icon,beast,pet,popup,notify,toggle,close,G}){
       if(k==='school')selectedSkill=G.schoolArts[id][0].id;
       return showcase();
     }
-    if(choices[k])o[k]=choices[k][id];
+    if(k==='preset'){
+      o.preset=choices.preset[id];device.reset();
+      o.eco=o.preset===0;
+      o.quality=o.preset<0?1:Math.max(0,o.preset-1);
+      o.fps=o.preset===0||o.preset===1?30:60;
+    }else if(choices[k])o[k]=choices[k][id];
     else if(typeof o[k]==='boolean')o[k]=!o[k];
     store();
     if(k==='sleep')soundPanel();else options();

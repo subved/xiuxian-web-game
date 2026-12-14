@@ -271,7 +271,7 @@ function homeFrame(g,w,h,vh,s,t,o,weather,info){
 }
 function breathWave(t){return 1.7*sin(t*2.3)}
 
-function start(read){
+function start(read,sample=()=>{}){
   const home=document.getElementById('wind'),vista=document.getElementById('vista');
   const background=document.createElement('canvas'),data={tap:-1e5,count:42};
   let last=-1e5,cacheKey='',clock=0,previousTarget=null;
@@ -282,16 +282,16 @@ function start(read){
   };
   function loop(now){
     const {state:s,view,settings:o,reduced,paused,modal}=read();
-    const frozen=paused||document.hidden,low=o.eco||!o.quality;
+    const frozen=paused||document.hidden;
     const stage=modal==='showcase'?document.querySelector('#popup .skyline'):view==='zones'?document.querySelector('#sheet .skyline'):null;
     const canvas=stage||(view==='home'?home:null);
     if(!canvas&&home.dataset.painted){home.getContext('2d').clearRect(0,0,home.width,home.height);delete home.dataset.painted}
-    if(!canvas||frozen){previousTarget=null;setTimeout(()=>requestAnimationFrame(loop),220);return}
-    const still=reduced&&!stage;
-    const fps=o.eco?12:low?20:o.fps;
+    if(!canvas||frozen){sample(now,0,false);previousTarget=null;setTimeout(()=>requestAnimationFrame(loop),220);return}
+    const still=(reduced||o.eco)&&!stage;
+    const fps=o.fps;
     const dt=now-last;
-    if(canvas===previousTarget&&(dt<1000/fps-1||reduced&&dt<900)){
-      if(reduced||o.eco)setTimeout(()=>requestAnimationFrame(loop),o.eco?45:200);
+    if(canvas===previousTarget&&(dt<1000/fps-1||(reduced||still)&&dt<900)){
+      if(reduced||o.eco)setTimeout(()=>requestAnimationFrame(loop),still?180:o.eco?12:200);
       else requestAnimationFrame(loop);
       return;
     }
@@ -299,15 +299,16 @@ function start(read){
     previousTarget=canvas;last=now;
     const w=canvas.clientWidth,h=canvas.clientHeight;
     if(w&&h){
-      const dpr=Math.min(root.devicePixelRatio||1,low?1:o.quality===1?1.4:2);
+      sample(now,fps,!reduced&&!o.eco&&o.preset===-1&&(!modal||modal==='showcase'));
+      const dpr=Math.min(root.devicePixelRatio||1,o.dpr);
       const g=target(canvas,w,h,dpr);
       g.clearRect(0,0,w,h);
-      data.count=low?15:o.quality===1?32:53;
+      data.count=Math.ceil(53*o.particles);
       if(stage){
         const z=Number(stage.dataset.zone),code=[w,h,z,dpr].join();
         if(code!==cacheKey){landscape(target(background,w,h,dpr),w,h,z);cacheKey=code}
         g.drawImage(background,0,0,w,h);
-        if(!reduced)zoneMotion(g,w,h,z,clock,data.count);
+        if(!reduced&&!o.eco)zoneMotion(g,w,h,z,clock,data.count);
         const hero=stage.parentElement.querySelector('.adept');
         if(hero){
           const size=hero.clientWidth;
@@ -322,11 +323,11 @@ function start(read){
         }
       }else if(!still){home.dataset.painted='1';homeFrame(g,w,h,vista.clientHeight,s,clock,o,weatherAt(o.weather,Date.now()),data)}
     }
-    if(reduced||o.eco)setTimeout(()=>requestAnimationFrame(loop),o.eco?46:300);
+    if(reduced||o.eco)setTimeout(()=>requestAnimationFrame(loop),still?180:o.eco?46:300);
     else requestAnimationFrame(loop);
   }
   requestAnimationFrame(loop);
   return {inhale(){data.tap=performance.now()}};
 }
-root.YunScenery={start,weatherAt,seal,halo,bolt,adept,circle,line,leaf,temple};
+root.YunScenery={start,landscape,weatherAt,seal,halo,bolt,adept,circle,line,leaf,temple};
 })(typeof window==='undefined'?module.exports:window);

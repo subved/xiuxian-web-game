@@ -1,0 +1,81 @@
+'use strict';
+const {test}=require('node:test');
+const assert=require('node:assert/strict');
+const {Worker}=require('node:worker_threads');
+const fs=require('node:fs'),vm=require('node:vm'),path=require('node:path');
+const {G,rng}=require('./progression.cjs');
+const root=path.resolve(__dirname,'..');
+const launcher=`
+  const {parentPort,workerData}=require('node:worker_threads');
+  const vm=require('node:vm'),fs=require('node:fs'),path=require('node:path');
+  const run=file=>vm.runInContext(fs.readFileSync(path.join(workerData.home,file.split('?')[0]),'utf8'),context);
+  const context=vm.createContext({importScripts:(...files)=>files.forEach(run),postMessage:data=>parentPort.postMessage(data),
+    Math:Object.assign(Object.create(Math),{random:require(workerData.rng).rng(workerData.seed)})});
+  run('settlement.worker.js');
+  parentPort.on('message',data=>context.onmessage({data}));
+`;
+function run(input,seed,home=root){
+  return new Promise((resolve,reject)=>{
+    const thread=new Worker(launcher,{eval:true,workerData:{seed,home,rng:require.resolve('./progression.cjs')}});
+    const progress=[];
+    thread.on('message',value=>{
+      if(value.type==='progress')return progress.push(value.ratio);
+      thread.terminate();
+      if(value.type!=='done')reject(new Error('worker failed'));
+      else resolve({value,progress});
+    });
+    thread.on('error',reject);
+    thread.postMessage(input);
+  });
+}
+for(const [hours,offline] of [[24,true],[25,true],[.65,false]]){
+  test('独立线程与主线程固定种子结算一致 '+hours+' h '+(offline?'离线':'在线'),async()=>{
+    const state=G.fresh(0,rng(88));G.chooseRole(state,'female','南檀');G.join(state,2);
+    G.learn(state,G.schoolArts[2][0].id);G.start(state,0);G.setSpeed(state,3);
+    G.advance(state,153,rng(1));
+    const now=hours*3600000+state.clock,seed=314;
+    const result=await run({state,now,offline},seed,process.env.GAME_DIST||root);
+    assert.equal(state.clock,153);
+    const report=G.advance(state,now,rng(seed),{offline});
+    assert.deepEqual(result.value.report,report);
+    assert.equal(report.dungeonSpeed,offline?1:3);
+    assert.equal(report.delta,Math.min(hours*3600000,G.CAP));
+    assert.deepEqual(result.value.state,state);
+    assert.doesNotThrow(()=>G.restore(JSON.stringify(state)));
+    assert.ok(result.progress.length>0&&result.progress.length<=100);
+    assert.ok(result.progress.every((v,i)=>v>0&&v<1&&(!i||v>result.progress[i-1])));
+  });
+}
+function runtime(mode){
+  let w,watch,closed=0;
+  class Mock{
+    constructor(){if(mode==='denied')throw Error();w=this}
+    postMessage(){if(mode==='bad-clone')throw Error()}
+    terminate(){closed++}
+  }
+  const window={setTimeout(fn){watch=fn;return 1}};
+  vm.runInNewContext(fs.readFileSync(path.join(root,'runtime.js'),'utf8'),{
+    window,Worker:Mock,location:{protocol:mode==='file'?'file:':'https:'},clearTimeout(){},
+    document:{querySelectorAll:()=>[],querySelector:()=>null}
+  });
+  let success=0,fail=0,steps=0;
+  const stop=window.YunRuntime.startReplay({now:90,offline:true},()=>steps++,()=>success++,()=>fail++);
+  return {w,stop,watch,read:()=>({success,fail,steps,closed})};
+}
+test('本地文件、权限拒绝和克隆失败走分帧备用路径',()=>{
+  for(const mode of ['file','denied','bad-clone'])assert.equal(runtime(mode).stop,null);
+});
+test('超时、陈旧进度、失败与跨页面中止不会二次提交',()=>{
+  for(const type of ['ok','error','timeout','messageerror','wrong-clock','cancel']){
+    const r=runtime(),send=r.w.onmessage;
+    send({data:{type:'progress',ratio:.55}});
+    const done={type:'done',state:{clock:90,lv:1,road:{},paths:{}},report:{offline:true,delta:90,kills:2}};
+    if(type==='timeout')r.watch();
+    if(type==='error')r.w.onerror({preventDefault(){}});
+    if(type==='messageerror')r.w.onmessageerror();
+    if(type==='wrong-clock')send({data:{...done,state:{...done.state,clock:89}}});
+    if(type==='cancel')r.stop();
+    send({data:done});send({data:done});r.stop();
+    assert.deepEqual(r.read(),{steps:1,closed:1,success:+(type==='ok'),fail:+(!['ok','cancel'].includes(type))});
+  }
+});

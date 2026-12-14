@@ -1,0 +1,40 @@
+'use strict';
+const {test}=require('node:test');
+const assert=require('node:assert/strict');
+const {scene}=require('./render.cjs');
+test('3 倍速连战途中复用场景和行动按钮，关卡、血条、战报和状态持续更新',()=>{
+  const {get,advance,click,stats,read}=scene();
+  const arena=get('.arena'),assist=get('[data-a="assist"]');
+  const enemy=get('#foePic').innerHTML;
+  advance(2);
+  assert.equal(get('#turnName').textContent,'已击败');
+  assert.equal(get('#enemyBar').style.width,'0%');
+  assert.equal(assist.disabled,true);
+  assert.match(get('#haulGear').textContent,/1/);
+  advance(6);
+  assert.notEqual(get('#foePic').innerHTML,enemy);
+  assert.match(get('#fightNode').textContent,/2 \/ /);
+  assert.equal(get('.track li').classList.contains('done'),true);
+  assert.equal(get('.track .here').getAttribute('aria-current'),'step');
+  advance(325);
+  assert.ok(get('.arena')===arena);assert.ok(get('#pursue')===assist);
+  assert.equal(stats().full,0);assert.ok(stats().scans<10);
+  assert.ok(get('#log0').textContent);
+  click('#fightSpeed');assert.equal(read().speed,1);
+  assert.equal(get('#fightSpeed').textContent,'在线 1 倍');
+  click('#nav-home');click('#nav-zones');
+  assert.ok(get('#liveArena'));assert.ok(get('#foeName').textContent);
+  click('[data-a="leave"]');
+  assert.equal(get('#liveArena'),null);assert.ok(get('.outcome'));
+});
+test('首领反复进入仍使用同一战斗节点，通关后出现法宝入口',()=>{
+  const {get,advance,stats}=scene(undefined,false);
+  const stage=get('#liveArena');let boss=false,after=false;
+  for(let i=0;i<850;i++){
+    advance(1);
+    if(get('.arena.boss'))boss=true;
+    else if(boss)after=true;
+  }
+  assert.ok(boss&&after);assert.equal(stats().full,0);
+  assert.equal(get('#liveArena'),stage);assert.equal(get('#artSwitch').hidden,false);
+});
