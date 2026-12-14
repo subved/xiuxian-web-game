@@ -360,3 +360,35 @@ dialog[data-page="rates"] .popbody{padding:15px 18px 18px}
  .artSoul>.btn{align-self:end}
  .artBattle{margin:2px auto 0;min-height:25px}
 }
+
+/* 寻宝任务 */
+.artTab.toFind .treasure{filter:grayscale(.65);opacity:.68}
+.artTab.toFind[aria-pressed=true] .treasure{filter:none;opacity:1}
+.artTab.toFind small{background:#596e6b;color:#fff}
+.artTab.canClaim{border-color:#ba853d;background:#fff0ce}
+.artTab.canClaim small{background:#983e21;color:white}
+.artBattle.artReady{color:#92401e}
+.artTab small{font-size:.75rem;padding:0 4px}
+.artQuest.jBox{margin:0;border-radius:0 0 9px 9px;padding:16px 22px 0;border-color:#b3ad9375;background:linear-gradient(145deg,#fffdf6eb,#f7f3e7f0)}
+.artQuest .artHeading h4{font:600 1.1rem/1.5 var(--serif);margin:0;color:var(--pine);letter-spacing:.08em}
+.artQuest .artHeading small,.artPrize small{font-size:.875rem;color:#795129}
+.artQuest p{font-size:.92rem;line-height:1.6;margin:4px 0 7px;color:#496361}
+.artStep,.artPrize{display:flex;align-items:center;justify-content:space-between;gap:18px}
+.artStep{padding:9px 0 11px;border-top:1px solid #b3ad9345}
+.artStep>div{flex:1;min-width:0}
+.artStep .artGoal{font-size:.9rem;color:#354e4c;margin:0 0 6px}
+.artStep .jMeter{margin:0;height:5px}
+.artStep .link,.artDone{flex:none;text-align:center;min-width:4.6em;padding:6px 5px;font-size:.875rem;line-height:1.6}
+.artStep .link{color:#225d58;background:#e7efe9;border:1px solid #98b0a0;border-radius:6px}
+.artDone{color:#29664d}
+.artPrize{margin:4px -22px 0;padding:9px 22px;min-height:54px;background:#eee4c985;border-radius:0 0 9px 9px;border-top:1px solid #be9c6861;color:#755027;font-size:.95rem}
+.artPrize strong{font:600 1.05rem var(--serif)}
+@media(max-width:690px){
+ .artQuest.jBox{padding:10px 12px 0}
+ .artQuest p,.artStep .artGoal,.artPrize,.artQuest+.jNote{font-size:.875rem}
+ .artStep{gap:10px;padding:7px 0}
+ .artPrize{margin:3px -12px 0;padding:7px 12px;gap:6px;min-height:47px}
+ .artPrize .btn{padding-inline:10px;flex:none}
+ .artStep .link,.artDone{min-width:4.2em}
+ .artHead span+span{font-size:.875rem}
+}

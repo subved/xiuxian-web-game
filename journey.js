@@ -15,12 +15,16 @@ window.YunJourney=function({G,read,panel,btn,chip,icon,beast,openView,popup,clos
   const art=(i)=>i<0?'':tile(i);
   const row=(pic,t,msg,buttons='')=>`<div class="jRow">${pic}${info(t,msg)}<div class="jButtons">${buttons}</div></div>`;
   const views=[
-    ['万象',15],['洞府经营',10],['灵宠',11],['本命法宝',0],['丹器工坊',8],['装备淬炼',12],
+    ['万象',15],['洞府经营',10],['灵宠',11],['法宝',0],['丹器工坊',8],['装备淬炼',12],
     ['修行流派',4],['宗门事务',14],['通天塔',2],['山中奇遇',15]
   ];
   const jhead=(i,txt)=>`<div class="jHead">${go(0,'‹ 万象')}<span>${txt}</span></div>`;
   const sum=a=>a.reduce((v,t)=>v+t,0);
-  const alert=()=>x().omen>=0||!!x().hatch||x().eggs.some((v,i)=>v&&!x().pets[i]);
+  const alert=()=>x().omen>=0||!!x().hatch||x().eggs.some((v,i)=>v&&!x().pets[i])||X.readyTreasure(read())>=0;
+  function notices(){
+    const id=X.readyTreasure(read());
+    return id>=0?quick(3,'寻宝任务完成 · 领取'+X.treasures[id][0]):alert()?quick(0,'万象 · 查看灵卵与奇遇'):'';
+  }
   const petName=i=>G.beasts[X.pets[i].mob];
   function trainingLink(){
     const s=read(),r=X.training(s);
@@ -39,18 +43,21 @@ window.YunJourney=function({G,read,panel,btn,chip,icon,beast,openView,popup,clos
       <div class="actions">${btn('road','百日问道')}${btn('close','知道了','btn primary')}</div>`);
   }
   function hub(){
-    const s=read(),a=x(),buds=a.pets.filter(Boolean).length;
+    const s=read(),a=x(),buds=a.pets.filter(Boolean).length,ready=X.readyTreasure(s);
+    const reward=ready>=0?X.treasures[ready][0]+'可领取':'';
+    const artHint=reward||(a.artifact>=0?X.treasures[a.artifact][0]+' · '+a.artLv+' 阶':
+      s.run?.nextArtifact!=null?'已预约出战':a.artOwned.some(Boolean)?'选择出战':'查看寻宝任务');
     const hints=['','建筑 '+sum(a.build)+' 级',a.hatch?'待选天赋':sum(a.eggs)?'待孵化 '+sum(a.eggs):'已结契 '+buds+' / 9',
-      a.artifact<0?'五宝待选':X.treasures[a.artifact][0]+' · '+a.artLv+' 阶','炼丹 · 铸器','洗练 · 套装',
+      artHint,'炼丹 · 铸器','洗练 · 套装',
       a.style<0?'选择心法':X.styles[a.style][0]+' · '+a.mastery[a.style]+' 重',s.sect<0?'择师入门':X.ranks[a.rank[s.sect]],
       '已过 '+a.floor+' / 81 层',a.omen<0?'等待机缘':X.omens[a.omen][0]];
-    const cue=a.hatch?'新灵宠等待抉择':sum(a.eggs)?'灵卵有了动静':a.omen>=0?'遇见'+X.omens[a.omen][0]:!s.clears[0]?'初探青竹林':a.artifact<0?'五宝已至，择一出战':'栖云峰 · 修行中';
-    const jump=a.hatch||sum(a.eggs)?2:a.omen>=0?9:!s.clears[0]?-1:a.artifact<0?3:1;
+    const cue=reward||(a.hatch?'新灵宠等待抉择':sum(a.eggs)?'灵卵有了动静':a.omen>=0?'遇见'+X.omens[a.omen][0]:!s.clears[0]?'初探青竹林':a.artifact<0?artHint:'栖云峰 · 修行中');
+    const jump=reward?3:a.hatch||sum(a.eggs)?2:a.omen>=0?9:!s.clears[0]?-1:a.artifact<0?3:1;
     return `<div class="jBanner"><div><small>云岫问仙　·　万象录</small><h3>${cue}</h3></div>${jump<0?btn('zones','前往秘境','jBannerBtn'):go(jump,'前往 ›','jBannerBtn')}</div>
       ${btn('road','百日问道 · '+G.realms[G.realm(s.lv)]+'篇　›','link roadEntry')}
       <div class="jGrid">${views.slice(1).map(([title,k],i)=>{
-        const id=i+1,mark=id===2&&(a.hatch||sum(a.eggs))||id===9&&a.omen>=0||id===3&&s.clears[0]&&(a.artifact<0||X.treasures.some((_,j)=>X.canAwaken(a,j)));
-        return go(id,art(id===3&&a.artifact>=0?a.artifact:k)+info(title,hints[id]),'jTile'+(mark?' waiting':''));
+        const id=i+1,mark=id===2&&(a.hatch||sum(a.eggs))||id===9&&a.omen>=0||id===3&&(reward||X.treasures.some((_,j)=>X.canAwaken(a,j)));
+        return go(id,art(id===3?Math.max(0,ready>=0?ready:a.artifact):k)+info(title,hints[id]),'jTile'+(mark?' waiting':''));
       }).join('')}</div>
       ${strip(['灵草',a.herbs],['玄铁',a.iron],['心得',a.wisdom],['洗髓砂',a.sand])}${trainingLink()}`;
   }
@@ -125,16 +132,43 @@ window.YunJourney=function({G,read,panel,btn,chip,icon,beast,openView,popup,clos
     return [id,amount,read().run?.nextArtifact].join('/');
   }
   function artGuide(){
-    popup('御宝须知',`<div class="desc"><strong>五宝随心</strong>通关青竹林即开放全部五宝。点击图标预览，再点出战。切换免费，同一时间只生效一件，收藏数量不增加属性。</div>
+    popup('御宝须知',`<div class="desc"><strong>寻宝任务</strong>点法宝查看任务。五条任务同时累计，离线也算。达标后需手动领取，无须交出装备、灵宠或丹药。</div>
+      <div class="desc"><strong>法宝出战</strong>首件领取后自动出战，战斗中则预约下轮。之后领取的新法宝收入收藏，可免费切换。只有出战法宝生效。</div>
       <div class="desc"><strong>战时换宝</strong>战斗中可改选或取消预约。本轮通关、战败或撤离后自动更换，普通关卡之间不换宝。读档与离线连战保留预约。</div>
       <div class="desc"><strong>共享祭炼</strong>五宝共用同一阶数和器韵。换宝不退阶。法宝升至五阶后，完成各自的修行目标即可花费 120 心得与 200 器韵唤醒对应器灵。</div>
       <div class="desc"><strong>选宝建议</strong>高暴击选诛仙剑，续航选混元鼎，硬扛首领选玄黄塔，稳定追击选万魂幡，离线静修选山河图。</div>
       <div class="actions">${btn('close','知道了','btn primary')}</div>`);
   }
+  function questLink(s,g){
+    if(g.done)return '<span class="artDone">已完成</span>';
+    switch(g.kind){
+      case 'clear':return s.run?btn('zones','看战斗','link'):btn('zone','去秘境','link',g.k);
+      case 'forge':return s.equip[g.k]?btn('detail','去强化','link',s.equip[g.k].id):btn('bag','去穿戴','link');
+      case 'kiln':case 'home':return go(1,'去经营');
+      case 'craft':return btn('pills','去炼丹','link');
+      case 'tower':return go(8,'去登塔');
+      case 'pets':return go(2,'去孵化');
+    }
+  }
+  function questCard(s,id,q){
+    const first=!s.paths.artOwned.some(Boolean);
+    const claim=first?(s.run?'领取并预约':'领取并出战'):'领取法宝';
+    const count=q.goals.filter(g=>g.done).length;
+    return `<section class="jBox artQuest">
+      <div class="artHeading"><h4>${q.name}</h4><small>${q.ready?'任务完成':'任务进度 '+count+' / '+q.goals.length}</small></div>
+      <p>${q.story}</p>
+      ${q.goals.map(g=>`<div class="artStep"><div>
+        <div class="artGoal"><span>${g.label}</span><b>${g.value} / ${g.target}</b></div>${bar(g.value,g.target)}
+      </div>${questLink(s,g)}</div>`).join('')}
+      <div class="artPrize"><span>奖励 · <strong>${X.treasures[id][0]}</strong></span>
+        ${q.ready?action('claimTreasure',claim,id,true):'<small>达标后在此领取</small>'}</div>
+    </section><p class="jNote">五条任务同时累计，离线也算。</p>`;
+  }
   function artifact(){
     const s=read(),a=x(),active=a.artifact,pending=s.run?.nextArtifact;
     const i=artPick>=0?artPick:active>=0?active:0;
-    const equipped=i===active,queued=i===pending,unlocked=!!s.clears[0];
+    const equipped=i===active,queued=i===pending,owned=a.artOwned[i];
+    const quests=X.treasures.map((_,j)=>X.treasureQuest(s,j));
     const [name,,spirit]=X.treasures[i],l=a.artLv,cap=R.limit(s.lv).art;
     const v=X.artifactStats(s,i),awake=a.spirits[i];
     const [task,goal,unit]=X.deeds[i],progress=Math.min(goal,a.deeds[i]);
@@ -147,18 +181,23 @@ window.YunJourney=function({G,read,panel,btn,chip,icon,beast,openView,popup,clos
       ()=>`静修 +${v.speed}%，每个敌人的偶数回合减伤 ${percent(v.ward)}。持图满 5 分钟后灵田、玄铁产量 ×${v.harvest}。`
     ][i]();
     const tabs=X.treasures.map(([t],j)=>{
-      const state=j===active?'出战':pending===j?'预约':a.spirits[j]?'已醒':X.canAwaken(a,j)?'可醒':'';
-      return `<button data-a="x-previewArt" data-id="${j}" aria-pressed="${i===j}" class="artTab ${active===j?'isActive':''}">${tile(j)}<strong>${t}</strong>${state?'<small>'+state+'</small>':''}</button>`;
+      const state=quests[j].ready?'可领':!a.artOwned[j]?'待寻':j===active?'出战':pending===j?'预约':a.spirits[j]?'已醒':X.canAwaken(a,j)?'可醒':'已得';
+      const cls=quests[j].ready?'canClaim':!a.artOwned[j]?'toFind':active===j?'isActive':'';
+      return `<button data-a="x-previewArt" data-id="${j}" aria-pressed="${i===j}" class="artTab ${cls}">${tile(j)}<strong>${t}</strong><small>${state}</small></button>`;
     }).join('');
-    const switchBtn=!unlocked?btn('zones','前往青竹林','btn primary'):
-      queued?action('cancelSwap','取消预约',i):equipped?'<b class="artOn">当前出战</b>':
+    const switchBtn=queued?action('cancelSwap','取消预约',i):equipped?'<b class="artOn">当前出战</b>':
       action('bind',s.run?pending!=null?'改约此宝':'预约换宝':active<0?'启用法宝':'切换出战',i,true);
     const status=pending!=null?`本轮结束换为<strong>${X.treasures[pending][0]}</strong>`:
-      !unlocked?'通关青竹林后开放五宝':s.run?'本轮结束后换宝':active<0?'五宝任选，随时可换':'切换免费 · 仅出战法宝生效';
+      s.run?'本轮结束后换宝':active<0?'选择已获得的法宝':'切换免费 · 仅出战法宝生效';
     const detail=`<div class="artStage artTone${i}"><div class="artHalo">${tile(i)}</div><div>
-       <small>${role[i]} · ${l?l+' 阶':'一阶预览'}</small><h3>${name}</h3><p>${effect}</p>
+       <small>${role[i]} · ${l?l+' 阶':'一阶'}${!owned||!l?'预览':''}</small><h3>${name}</h3><p>${effect}</p>
        </div></div>
-       <div class="artSwitch"><span>${status}</span>${switchBtn}</div>`;
+       ${owned?`<div class="artSwitch"><span>${status}</span>${switchBtn}</div>`:questCard(s,i,quests[i])}`;
+    const head=jhead(3,btn('x-artGuide','御宝须知','link'))+
+      `<div class="artHead"><span>${active<0?'寻宝任务':'出战 · '+X.treasures[active][0]}</span><span>已得 ${a.artOwned.filter(Boolean).length} / 5　器灵 ${X.spiritCount(a)} / 5</span></div>
+      <div class="artTabs">${tabs}</div>${detail}
+      ${s.run?`<div class="artReturn">${pending!=null&&!queued?action('cancelSwap','取消预约',pending):''}${btn('zones','返回战斗','link')}</div>`:''}`;
+    if(!owned)return head;
     const soul=`<div class="jBox artSoul"><div class="artHeading"><h4>${spirit.split(' · ')[0]}</h4><small>${awake?'已唤醒':progress===goal?'修行完成':'出战时积累'}</small></div>
       <p>${spirit.split(' · ')[1]}${i===1?' '+percent(X.cauldronGuard(s)):''}。</p>
       ${awake?'<small>换宝后保留，出战时生效。</small>':`
@@ -171,11 +210,7 @@ window.YunJourney=function({G,read,panel,btn,chip,icon,beast,openView,popup,clos
         `<div class="artGoal"><span>升至 ${l+1} 阶</span><b>器韵 ${X.artNeed(l)} · 灵石 ${l*100}</b></div>${bar(a.essence,X.artNeed(l))}`}
       ${l?`<div class="actions">${X.needsEssence(a)?action('consumeGear','吞噬装备'):'<small>器韵已足够唤醒全部器灵</small>'}${l<cap?action('temper','祭炼一阶',0,true,a.essence<X.artNeed(l)||s.stones<l*100):''}</div>`:''}
       </div>`;
-    return jhead(3,btn('x-artGuide','御宝须知 ›','link'))+
-      `<div class="artHead"><span>${active<0?'本命未定':'本命 · '+X.treasures[active][0]}</span><span>器灵已醒 ${X.spiritCount(a)} / 5</span></div>
-      <div class="artTabs">${tabs}</div>${detail}
-      ${s.run?`<div class="artReturn">${pending!=null&&!queued?action('cancelSwap','取消预约',pending):''}${btn('zones','返回战斗 ›','link')}</div>`:''}
-      ${strip(['器韵',a.essence],['心得',a.wisdom],['灵石',s.stones])}
+    return head+`${strip(['器韵',a.essence],['心得',a.wisdom],['灵石',s.stones])}
       <div class="artTraining">${soul}${shared}</div>`;
   }
   function consumeGear(){
@@ -318,7 +353,10 @@ window.YunJourney=function({G,read,panel,btn,chip,icon,beast,openView,popup,clos
   function jump(id){
     page=id;
     if(page===2)chosen=-1;
-    if(page===3)artPick=read().run?.nextArtifact??x().artifact;
+    if(page===3){
+      const ready=X.readyTreasure(read());
+      artPick=ready>=0?ready:read().run?.nextArtifact??(x().artifact>=0?x().artifact:Math.max(0,x().artOwned.indexOf(true)));
+    }
     if(page===5&&!loadTarget())targetId=read().equip.find(Boolean)?.id||0;
     openView('journey');
   }
@@ -374,5 +412,5 @@ window.YunJourney=function({G,read,panel,btn,chip,icon,beast,openView,popup,clos
     if(key==='hatch'&&a.hatch)return compare();
     notify(msg);
   }
-  return {render,alert,jump,artStatus,handle,quick,setInfo,result,legends,buddyPic,petName,trainingLink,reset(){page=0;artPick=-1;chosen=-1;forgeZone=-1;targetId=0}};
+  return {render,alert,jump,artStatus,handle,quick,notices,setInfo,result,legends,buddyPic,petName,trainingLink,reset(){page=0;artPick=-1;chosen=-1;forgeZone=-1;targetId=0}};
 };

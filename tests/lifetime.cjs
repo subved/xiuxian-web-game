@@ -10,10 +10,18 @@ function run(school=0,seed=931,rotate=false){
   G.chooseRole(s,'male','云游子');G.join(s,school);G.learn(s,school*3);G.breathe(s);
   const act=(k,id=0)=>X.act(s,k,id,random);
   const equipArt=id=>{
-    if(s.clears[0]&&s.paths.artifact!==id)act('bind',id);
+    if(s.paths.artOwned[id]&&s.paths.artifact!==id)act('bind',id);
   };
   const days=()=>+(s.clock/R.day).toFixed(3);
-  const progress=[],badges=[],snapshots=[];
+  const progress=[],badges=[],snapshots=[],claimedAt=Array(5).fill(null);
+  function collect(){
+    for(let i=0;i<5;i++)if(X.treasureQuest(s,i).ready){
+      assert.equal(claimedAt[i],null);
+      act('claimTreasure',i);assert.ok(s.paths.artOwned[i]);
+      claimedAt[i]=days();
+    }
+    if(!rotate)equipArt(2);
+  }
   const power=()=>G.stats({...s,buffs:[0,0,0],paths:{...s.paths,effects:[0,0,0]}}).power;
   let maxAt=null;
   const tick=ms=>{
@@ -23,7 +31,7 @@ function run(school=0,seed=931,rotate=false){
   function train(){
     const x=s.paths,cap=R.limit(s.lv);
     while(G.claim(s)){}
-    if(x.artifact<0&&s.clears[0])act('bind',2);
+    collect();
     if(x.artifact>=0)X.devour(s,X.feedable(s).map(g=>g.id));
     G.recycle(s,G.recycleList(s).map(g=>g.id));G.equipAll(s);
     const reserve=s.lv<27?500:s.lv<54?1500:5000;
@@ -35,7 +43,9 @@ function run(school=0,seed=931,rotate=false){
     for(let i=0;i<3;i++)if(s.crafted<3&&s.stones>=G.pills[i].cost)G.craft(s,i);
     for(const id of [1,2,0,5,4,3])if(x.build[id]<10&&afford(X.buildCost(x.build[id])))act('build',id);
     if(x.build[0]&&!x.crop)act('sow');
-    for(const i of [0,6])if(x.eggs[i]&&!x.pets[i])act('hatch',i);
+    if(s.clears[1]&&x.build[3]>=2)
+      while(s.crafted<12&&afford(G.pills[0].cost))assert.equal(G.craft(s,0),'');
+    for(const i of [0,1,2,6])if(x.eggs[i]&&!x.pets[i])act('hatch',i);
     if(x.pets[6]&&x.companion!==6)act('deploy',6);
     const p=x.pets[x.companion];
     if(p){
@@ -50,6 +60,7 @@ function run(school=0,seed=931,rotate=false){
     for(const i of [1,2])while(x.mastery[i]<cap.style&&x.wisdom>=X.learnCost(x.mastery[i]))act('study',i);
     for(let lev=0;lev<cap.forge;lev++)for(let k=0;k<4;k++)
       if(s.equip[k]&&s.forge[k]===lev&&afford(G.forgePrice(s,k)))G.forge(s,k);
+    collect();
     for(let j=0;j<5;j++)act('promote');
     for(let j=0;j<4;j++)if(x.cores[j+6]>=240&&x.iron>=120&&!s.equip.concat(s.vault).some(g=>g?.seal===j))act('legend',j);
     G.equipAll(s);
@@ -101,14 +112,14 @@ function run(school=0,seed=931,rotate=false){
     stop();train();
     if(rotate&&s.clears[0]){
       const a=s.paths;
-      if(a.deeds[1]<30){
+      if(a.artOwned[1]&&a.deeds[1]<30){
         equipArt(1);
         while(a.deeds[1]<30&&s.stones>=1000+G.pills[0].cost)assert.equal(G.craft(s,0),'');
       }
       for(let i=0;i<5;i++)if(X.canAwaken(a,i)){equipArt(i);act('awaken',i)}
       equipArt(2);
     }
-    challenges();
+    challenges();collect();
     if([1,7,14,30,45,60,75,90,95,100].includes(visit))
       snapshots.push([visit,G.rank(s.lv),power()]);
     const x=s.paths;
@@ -116,7 +127,7 @@ function run(school=0,seed=931,rotate=false){
       x.pets[x.companion]?.lv===30&&x.artLv===10&&x.mastery[x.style]===10&&(!rotate||X.spiritCount(x)===5))break;
     const z=G.zones.filter(z=>!G.lock(s,z.i)).at(-1).i;
     const start=s.clock;
-    if(rotate)equipArt([0,3,2].find(id=>x.deeds[id]<X.deeds[id][1])??0);
+    if(rotate)equipArt([0,3,2].find(id=>x.artOwned[id]&&x.deeds[id]<X.deeds[id][1])??0);
     // Spend part of the session on an unlocked hard route for inscription stones.
     const previous=Math.max(0,z-2);
     if(s.paths.depths[previous]&&s.paths.runes<300){
@@ -133,12 +144,12 @@ function run(school=0,seed=931,rotate=false){
   }
   const x=s.paths;
   return {school:G.schools[school].name,grade:G.grades[s.fate.grade].name,seed,rotate,spirits:X.spiritCount(x),maxAt,days:days(),rank:G.rank(s.lv),power:power(),snapshots,
-    progress,badges,marks:s.road.marks,depths:x.depths,tower:x.floor,forge:s.forge,pet:x.pets[x.companion]?.lv,
+    claimedAt,progress,badges,marks:s.road.marks,depths:x.depths,tower:x.floor,forge:s.forge,pet:x.pets[x.companion]?.lv,
     artifact:x.artLv,style:x.mastery[x.style],inscriptions:s.equip.map(g=>g?.mark),relics:s.equip.map(g=>g?.seal),gear:s.equip.map(g=>g?.q),clears:s.clears};
 }
 const sampleSeeds=[931,932,933,934,935,936,937,938,939,952];
 function completed(r){
-  return (!r.rotate||r.spirits===5)&&r.maxAt!=null&&r.marks.every(v=>v===15)&&r.forge.every(v=>v===12)&&
+  return r.claimedAt.every(v=>v!==null)&&(!r.rotate||r.spirits===5)&&r.maxAt!=null&&r.marks.every(v=>v===15)&&r.forge.every(v=>v===12)&&
     r.pet===30&&r.artifact===10&&r.style===10;
 }
 module.exports={run,completed,sampleSeeds};

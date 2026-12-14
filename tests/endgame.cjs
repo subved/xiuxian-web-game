@@ -10,7 +10,7 @@ function endgame(i,companion=6,artifact=2,style=1){
   s.repeat=false;s.lv=80;s.xp=0;s.clears.fill(3);x.depths.fill(2);s.forge.fill(12);
   s.known.fill(5);s.active=[3,2];x.rank[0]=5;
   G.X.act(s,'style',style);x.mastery[style]=10;
-  G.X.act(s,'bind',artifact);x.artLv=10;x.spirits[artifact]=true;x.deeds[3]=artifact===3?1000:0;
+  x.artOwned.fill(true);G.X.act(s,'bind',artifact);x.artLv=10;x.spirits[artifact]=true;x.deeds[3]=artifact===3?1000:0;
   x.eggs[companion]=1;G.X.act(s,'hatch',companion,r);
   Object.assign(x.pets[companion],{lv:30,power:96,growth:140,trait:0,evo:true,rare:true});
   assert.equal(G.consume(s,1),'');x.effects[1]=x.effects[2]=600000;

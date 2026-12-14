@@ -24,7 +24,7 @@ function example(name,game=G){
     return it;
   });
   if(max){
-    x.artifact=4;x.artLv=10;x.spirits[4]=true;
+    x.artOwned[4]=true;x.artifact=4;x.artLv=10;x.spirits[4]=true;
     x.eggs[0]=1;game.X.act(s,'hatch',0,random);
     Object.assign(x.pets[0],{trait:4,rare:true});
   }
@@ -80,7 +80,7 @@ function sensitivity(){
   row(mid,'移除八级聚灵阵',(_,x)=>x.build[1]=0);
   row(mid,'改为同身份灵犀谷', (s,x)=>{x.rank[1]=x.rank[0];s.sect=1});
   row(mid,'改为外门弟子',(s,x)=>x.rank[s.sect]=0);
-  row(mid,'四阶山河图',(_,x)=>{x.artifact=4;x.artLv=4});
+  row(mid,'四阶山河图',(_,x)=>{x.artOwned[4]=true;x.artifact=4;x.artLv=4});
   for(const rare of [false,true])row(mid,rare?'变异聚灵灵宠':'普通聚灵灵宠',(s,x)=>{
     x.eggs[0]=1;G.X.act(s,'hatch',0,rng(712));
     Object.assign(x.pets[0],{trait:4,rare});

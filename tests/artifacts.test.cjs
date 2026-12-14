@@ -10,17 +10,18 @@ function hero(id=0){
   const s=G.fresh(0,half);
   G.chooseRole(s,'male','流云');
   s.clears[0]=1;s.lv=45;s.road.time=Road.at[s.lv];
+  s.paths.artOwned.fill(true);
   choose(s,id);
   Object.assign(s.paths,{artLv:5,essence:2000,wisdom:1200});
   return s;
 }
 
-test('青竹林前锁定，解锁后可换遍五宝，只有本命生效，祭炼只扣一次',()=>{
+test('已得五件法宝时可任意切换，只有出战法宝生效，祭炼只扣一次',()=>{
   const s=G.fresh(0,half),x=s.paths;
   G.chooseRole(s,'female','流月');
   for(let i=0;i<5;i++)choose(s,i);
   assert.equal(x.artifact,-1);assert.equal(x.artLv,0);
-  s.clears[0]=1;choose(s,4);assert.equal(x.artLv,1);
+  x.artOwned.fill(true);choose(s,4);assert.equal(x.artLv,1);
   s.lv=9;s.road.time=Road.at[9];x.essence=25;X.act(s,'temper');
   assert.deepEqual([x.artLv,x.essence,s.stones],[2,0,20]);
   choose(s,2);
@@ -68,11 +69,11 @@ test('十阶仍可为其他器灵积攒器韵，足够后不会再消耗装备',
   X.devour(s,s.bag.map(g=>g.id));assert.equal(s.bag.length,2);
 });
 
-test('旧档中五种本命、阶数、器灵、兽魂、药效和在途战斗均可迁移，多次读档不重复赠送',()=>{
+test('旧档中五种法宝、阶数、器灵、兽魂、药效和在途战斗均可迁移，多次读档不重复赠送',()=>{
   for(let i=0;i<5;i++){
     const s=hero(i),x=s.paths;
     G.start(s,0);s.run.hp=7;
-    delete x.spirits;delete x.deeds;delete x.mapHold;
+    delete x.artOwned;delete x.spirits;delete x.deeds;delete x.mapHold;
     x.awake=true;x.souls=i===3?749:0;x.effects[0]=3600000;
     const t=reload(s),a=t.paths;
     assert.deepEqual([a.artifact,a.artLv,a.essence,a.wisdom],[i,5,2000,1200]);
@@ -80,7 +81,8 @@ test('旧档中五种本命、阶数、器灵、兽魂、药效和在途战斗�
     assert.equal(a.deeds[3],x.souls);assert.equal(a.mapHold,i===4?300000:0);
     assert.deepEqual(t.run,s.run);assert.deepEqual(a.effects,x.effects);
     assert.deepEqual(reload(t),t);
-    G.finish(t,'leave');choose(t,(i+1)%5);assert.ok(!a.spirits[a.artifact]);
+    assert.deepEqual(a.artOwned,a.spirits);
+    G.finish(t,'leave');choose(t,(i+1)%5);assert.equal(a.artifact,i);
     choose(t,i);assert.ok(a.spirits[i]);
   }
 });
@@ -95,7 +97,7 @@ test('损坏的器灵、计数、持图时间和预约记录不可导入',()=>{
   }
 });
 
-test('首通连战中可首次启用，改约、取消、读档不丢失，本轮首领结算后生效',()=>{
+test('连战中可首次启用，改约、取消、读档不丢失，本轮首领结算后生效',()=>{
   const s=hero(),x=s.paths;
   x.artifact=-1;x.artLv=0;
   assert.equal(G.start(s,0),'');
@@ -149,7 +151,7 @@ test('离线连战按跨轮的实际时间切换，结算与逐秒推进一致',
   assert.ok(Math.abs(s.xp-t.xp)<1e-6);
 });
 
-test('暴击、受击和掉落分开记录，非本命不积累，兽魂过千后伤害封顶',()=>{
+test('暴击、受击和掉落分开记录，未出战的法宝不积累，兽魂过千后伤害封顶',()=>{
   const s=hero(),x=s.paths;G.start(s,0);s.run.enemy=1e8;
   G.beat(s,()=>0);G.beat(s,half);assert.deepEqual(x.deeds,[1,0,0,0,0]);
   G.finish(s,'leave');choose(s,2);G.start(s,0);s.run.enemy=1e8;

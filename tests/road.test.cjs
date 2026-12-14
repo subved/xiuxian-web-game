@@ -82,7 +82,7 @@ test('investment cap applies before spending and also to pet garden XP',()=>{
   s.equip[0]=G.makeGear(s,0,0,2,()=>.5);s.forge[0]=2;
   x.eggs[0]=1;X.act(s,'hatch',0,rng(457));x.build[4]=10;
   X.clock(s,G.CAP,rng(126));assert.equal(x.pets[0].lv,5);
-  X.act(s,'bind',2);x.essence=1000;x.fruit=10;x.wisdom=1000;x.mastery[1]=1;
+  s.clears[0]=3;X.act(s,'claimTreasure',0);x.essence=1000;x.fruit=10;x.wisdom=1000;x.mastery[1]=1;
   const before=JSON.stringify(s);
   for(const message of [G.forge(s,0),X.act(s,'feed',0),X.act(s,'temper'),X.act(s,'study',1)])assert.match(message,/上限/);
   assert.equal(JSON.stringify(s),before);

@@ -893,7 +893,7 @@
     }
     if(legacy&&s.run)delete s.run.interrupted;
     if(s?.paths)delete s.paths.autoGuard;
-    X.migrateTreasures(s?.paths);
+    X.migrateTreasures(s?.paths,s?.run?.nextArtifact);
     if(!X.valid(s?.paths))throw Error('万象存档不完整');
     if(s.lootCarry===undefined)s.lootCarry={stones:0,xp:0};
     if(!['stones','xp'].every(k=>integer(s.lootCarry?.[k],dungeonDivisor-1)))throw Error('秘境收益余数无效');
@@ -936,7 +936,7 @@
       !vec(s.run.cd,9,10)||!Array.isArray(s.run.history)||!s.run.history.every(x=>typeof x==='string')||
       ![s.run.hp,s.run.enemy,s.run.elapsed,s.run.wins,s.run.cooldown,s.run.turn,s.run.round].every(x=>integer(x))||
       s.run.interrupted!==undefined||s.run.cooldown>sword.cd||
-      (s.run.nextArtifact!==undefined&&(!integer(s.run.nextArtifact,4)||!s.clears[0]||s.run.nextArtifact===s.paths.artifact))||
+      (s.run.nextArtifact!==undefined&&(!integer(s.run.nextArtifact,4)||!s.paths.artOwned[s.run.nextArtifact]||s.run.nextArtifact===s.paths.artifact))||
       (s.run.revived!==undefined&&s.run.revived!==true)||
       s.run.elapsed>=1050||!validLoot(s.run.reward)))throw Error('战斗存档不完整');
     if(s.result&&(!['win','leave','loss'].includes(s.result.status)||!validNode(s.result)||!validLoot(s.result.reward)||!integer(s.result.wins)))throw Error('结算存档不完整');

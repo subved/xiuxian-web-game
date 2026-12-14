@@ -230,7 +230,7 @@ function offReport(e){
   popup('归山有获',`<div class="summary">${icon(4)}<h4>离线静修 ${duration(e.practice)}</h4><p class="jade">静修 +${n(e.amount)} 修为${e.battleXP?' · 秘境 +'+n(e.battleXP)+' 修为':''}</p>${e.gain?'<p>连升 '+e.gain+' 重，现为'+G.rank(s.lv)+'</p>':''}</div>
   ${e.kills||e.stones?`<div class="facts"><span>击败 <b>${n(e.kills)}</b></span><span>灵石 <b>+${n(e.stones)}</b></span><span>装备掉落 <b>${n(e.gear)} 件</b></span><span>战况 <b>${s.run?'连战中':'已结束'}</b></span></div>`:''}
   ${e.materials?.some(Boolean)?'<div class="supplies">'+e.materials.map((v,i)=>v?'<span>'+['灵草','玄铁','心得','灵果','炼丹','灵纹石','洗髓砂','精魄'][i]+' '+(v>0?'+':'')+n(v)+'</span>':'').join('')+'</div>':''}
-  ${J.alert()?J.quick(0,'万象 · 有灵卵或奇遇待查看'):''}
+  ${J.notices()}
   ${e.divine?btn('vault','离线获得极品神装 ×'+e.divine+' · 查看神藏','legendNotice'):''}
   <p class="hint">静修与周天最多结算 24 小时，战斗与洞府最多 8 小时。${G.atGate(s)&&G.ready(s)?'修为与周天已满，请在九境图中破境。':''}</p>
   <div class="actions">${!s.sex?btn('roles','选择角色','btn primary'):btn('close','继续修行','btn primary')}${G.atGate(s)?btn('realms','查看九境图'):''}</div>`);
@@ -426,6 +426,10 @@ function battle(){
     mut?mut[0]+' · '+mut[1]:''
   ].filter(Boolean).join('　');
   const pet=s.paths.companion;
+  const ready=X.readyTreasure(s),held=s.paths.artifact;
+  const artLabel=ready>=0?'法宝 · 领取'+X.treasures[ready][0]:
+    (held<0?'寻宝任务':'法宝 · '+X.treasures[held][0])+
+    (b.nextArtifact!=null?'　下轮换'+X.treasures[b.nextArtifact][0]:held>=0?'　换宝':'');
   const title=vow?vow.name+' · 问道':b.tower?'通天塔 · '+b.tower+' 层':trial?.title||z.name+' · '+G.tiers[b.tier].name;
   const name=vow?'问道试炼':b.tower?'守关者':trial?'破境试炼':G.nodeType(b.z,b.w)+' · '+(b.w+1)+' / '+z.mobs.length;
   const right=vow?'回合 '+b.turn+' / '+vow.turns:b.tower?X.towerMods[(b.tower-1)%4].split(' · ')[0]:trial?'目标 · '+G.realms[b.trial]+'期':'已通关 '+n(b.wins)+' 次';
@@ -445,7 +449,7 @@ function battle(){
     <div class="battleLog">${b.history.slice(0,3).map(t=>'<p>'+safe(t)+'</p>').join('')}</div>
     ${single?'':`<div class="haul">${chip(r.stones)}<span>${icon(9)}${r.gear}</span><span>${icon(2)}${sum(r.pills)}</span></div>`}
     <div class="bar combatBtns ${single?'trialBtns':''}">${btn('leave','撤离','btn quiet')}${btn('assist',b.cooldown?'冷却 '+b.cooldown+' 回合':'御剑追击','btn primary','',!!(b.between||b.cooldown))}${single?'':toggle('repeat','连战',s.repeat)}</div>
-    ${s.clears[0]?btn('x-go','法宝 · '+(s.paths.artifact<0?'待选':X.treasures[s.paths.artifact][0])+(b.nextArtifact!=null?'　下轮换'+X.treasures[b.nextArtifact][0]:'　换宝')+' ›','artBattle',3):''}
+    ${s.clears[0]?btn('x-go',artLabel,'artBattle'+(ready>=0?' artReady':''),3):''}
     <div class="jGuard${vow?' vowGuard':''}"><small>御剑 · 攻击 ${G.sword.percent}% · 冷却 ${G.sword.cd} 回合</small><small>${vow?vow.rule+' · '+vow.desc:b.tower?X.towerMods[(b.tower-1)%4]:trial?'试炼不消耗破境材料。':pet>=0?J.petName(pet)+' · '+X.pets[pet].skill:b.tier?'灵纹石 +'+n(r.runes):'击败精英回血'}</small></div>`,'fight');
 }
 function resultPanel(){
@@ -474,7 +478,7 @@ function resultPanel(){
     <div class="lootGrid">${[[1,'灵石',r.stones],[9,'装备',r.gear],...G.pills.map((p,i)=>[p.icon,p.name,r.pills[i]]),[4,'修为',r.xp]].filter(x=>x[2]).map(([i,t,v])=>`<div>${icon(i)}<span>${t}</span><b>+${n(v)}</b></div>`).join('')}</div>
     ${r.divine?btn('vault','极品神装 · '+G.itemName(r.top)+'　查看神藏 ›','legendNotice'):r.top?`<p class="centertext q${r.top.q}">本次最佳掉落 · ${G.qualities[r.top.q]}${G.itemName(r.top)} · ${r.top.mods.length} 词条</p>`:''}
     ${r.cores?'<p class="centertext">'+G.zones[z].prefix+'精魄 +'+n(r.cores)+(r.runes?'　灵纹石 +'+n(r.runes):'')+'</p>':''}
-    ${J.alert()?J.quick(0,'万象 · 查看灵卵与奇遇'):''}
+    ${J.notices()}
     ${r.recycled?'<p class="hint">背包已满，自动分解了 '+r.recycled+' 件多余装备，所得灵石计入总数。</p>':''}
     ${status==='loss'?`<p class="hint">${s.sect<0?'先拜入宗门，免费学会第一门法术。':'先把战利品穿上，也可以服用赤阳丹提高攻击。'}${tier?'也可先降低难度，收集更好的装备。':'御剑可额外造成伤害。'}</p>`:''}
     <div class="tierReturn">${btn('mode',wins&&tier<3?'挑战'+G.tiers[tier+1].name+'难度':'更换难度','link',z*4+(wins&&tier<3?tier+1:tier))}</div>
@@ -664,7 +668,7 @@ function guide(){
   popup('问仙小记',`<div class="desc"><strong>洞府修炼</strong><p>修为与周天同时圆满方可升重。点击每秒修为查看修速明细。吐纳增加 5 秒常驻静修的修为，调息 30 秒。周天按实际结算时长积累。点击百日问道查看阶段目标。点击左上角头像可以改名、切换男女形象，两者共用存档与属性。</p></div>
     <div class="desc"><strong>秘境历练</strong><p>普通妖兽首回合施法，此后每三回合一次。精英每三回合施法。首领第 2 回合起交替使用两种技能，半血狂暴，出招时免疫定身。御剑追击由你手动发动，造成 ${G.sword.percent}% 攻击伤害，冷却 ${G.sword.cd} 回合。</p></div>
     <div class="desc"><strong>自动连战</strong><p>通关或战败后保留战利品，回满气血，按原难度从第一关重新挑战。关闭连战可在本轮结束后停下，撤离可立即停止。通天塔、破境试炼和问道试炼不连战。</p></div>
-    <div class="desc"><strong>万象</strong><p>通关青竹林后可孵化灵卵、自由换宝、挑战通天塔。五件法宝共享祭炼，各自唤醒器灵。战斗中预约换宝，本轮结束生效。开辟灵田，经营洞府，自动积攒材料。奇遇会等你回来选择。</p></div>
+    <div class="desc"><strong>万象</strong><p>在「万象 · 法宝」查看寻宝任务，达标后手动领取。首件自动出战，之后可自由换宝。法宝共享祭炼，各自唤醒器灵。战斗中预约换宝，本轮结束生效。还可孵化灵卵、挑战通天塔。开辟灵田，经营洞府，自动积攒材料。奇遇会等你回来选择。</p></div>
     <div class="desc"><strong>灵根与功法</strong><p>灵根品阶影响修炼速度，五行决定天赋。剑修、灵修、体修资质越高，对应法术的威力越强，研习所需灵石越少。</p></div>
     <div class="desc"><strong>装备与神藏</strong><p>每件装备有 1 至 5 个随机词条。各境界均不再随机生成聚气，神戒与套装的固定修速加成不变。普通难度神装掉率为${divineOdds()}，掉落后自动收入神藏。</p></div>
     <div class="desc"><strong>九境破关</strong><p>从炼气一重修至渡劫九重，共八十一重。每逢九重，修为满后仍会积累。进入九境图，满足条件后手动破境。合体、大乘、渡劫各有一场试炼，通过后再确认破境。</p></div>

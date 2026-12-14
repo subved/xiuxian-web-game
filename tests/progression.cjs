@@ -63,6 +63,9 @@ function loadout(z,school,i,tier,profile){
     assert.ok(x.pets[id].evo);
   }
   if(mask&4){
+    // Synthetic balance fixtures compare identical heroes with each treasure.
+    // The separate lifetime simulation earns all five through real quests.
+    x.artOwned.fill(true);
     const id=(i-1)%5;G.X.act(s,'bind',id);
     assert.equal(x.artifact,id);
     x.artLv=art;x.spirits[id]=art>=5;x.deeds[3]=id===3?souls:0;

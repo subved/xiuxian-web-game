@@ -57,7 +57,7 @@ test('清心丹与凝元丹服用顺序无关，先结算凝元，再结算完�
 test('延长凝元丹、清心丹与旧档重叠药效，分段结算不吞时间',()=>{
   const s=example('mid');s.buffs[2]=10*minute;s.paths.effects[0]=8*minute;
   G.advance(s,9*minute);assert.equal(s.buffs[2]-s.clock,9*minute);
-  s.paths.artifact=1;s.paths.spirits[1]=true;s.paths.artLv=5;
+  s.paths.artOwned[1]=true;s.paths.artifact=1;s.paths.spirits[1]=true;s.paths.artLv=5;
   medicine(s,2);assert.equal(s.paths.effects[0]-s.clock,30*minute);
   G.consume(s,2);G.advance(s,10*minute);
   assert.deepEqual(G.forecast(s).queue,[['凝元丹',30,29*minute],['清心丹',20,19*minute]]);

@@ -111,10 +111,12 @@ test('寒潭蟒冻结、玄武减伤，神凰在同一轮仅可救主一次',()=
   b.hp=1;G.beat(s,half);assert.equal(s.result.status,'loss');
 });
 
-test('青竹林通关后法宝可切换，吞噬保留高分、锁定、镶嵌、神装和已穿戴装备',()=>{
+test('领取法宝后可切换，吞噬保留高分、锁定、镶嵌、神装和已穿戴装备',()=>{
   const s=hero(),x=s.paths;
   X.act(s,'bind',0);assert.equal(x.artifact,-1);s.clears[0]=1;
-  X.act(s,'bind',1);X.act(s,'bind',3);assert.equal(x.artifact,3);
+  s.clears[1]=1;s.crafted=12;x.build[3]=2;X.act(s,'claimTreasure',1);
+  s.clears[3]=5;for(const id of [0,1,2])pet(s,id);
+  X.act(s,'claimTreasure',3);X.act(s,'bind',3);assert.equal(x.artifact,3);
   const list=[0,1,2,3,4].map(q=>G.makeGear(s,0,0,q,half));s.bag=list.slice();
   list[1].locked=true;x.gems[0]=1;X.gearAction(s,list[2],'socket',0);
   X.gearAction(s,list[3],'pin',0);
