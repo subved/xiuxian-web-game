@@ -54,6 +54,13 @@ function create({G,read,panel,btn,popup,close,notify,safe,n,openView,save,key,ac
   const cg=(i,k=0)=>`<i class="yCG" role="img" aria-label="${N[i].book}" style="background-image:url(${base}c${i}.webp);background-position:${k*50}% 0"></i>`;
   const label=i=>B.titles[B.grade(get(i),!!B.marriage(data(),i))];
   const open=(title,body)=>popup(title,`<div class="yUI">${body}</div>`,'bonds');
+  // Extra reading and follow-up questions are UI only. Existing chapter,
+  // relationship and branch flags decide what can be read on every device.
+  const tale=i=>root.YunTales?.[N[i]?.name];
+  const prose=text=>`<div class="yProse">${text.split('|').map(v=>'<p>'+safe(v)+'</p>').join('')}</div>`;
+  const reader=(title,body)=>popup(title,`<article class="yUI yReader">${body}</article>`,'chronicle');
+  const extraLabels=['拾遗','后日谈'],extraAt=[3,8];
+  const talked=new Map();
   const hours=stamp=>new Date(stamp+28800000).toISOString().slice(5,16).replace('T',' ');
   function sync(){
     const s=read(),b=B.bonds(s);
@@ -92,7 +99,9 @@ function create({G,read,panel,btn,popup,close,notify,safe,n,openView,save,key,ac
   function guide(){
     open('仙缘指南',card(row('初遇','打开人物卡，读完第一章即可继续发展关系。修为达到对应境界，便可跨宗结识。')+
       row('交往','日常交谈、送礼、游历等每天各计一次。品茶和饮酒能打听偏好。800 以后好感增长约为原来的七分之一，最低增加 1。离线不会降低好感。')+
-      row('人物传记','好感、相识时长和支线共同解锁八章。第六章决定尾声，通读后仍能选择知己或结缘。')+
+      row('人物传记','好感、相识时长和支线共同解锁八章。第六章的选择会影响第七章和尾声，通读后仍能选择知己或结缘。')+
+      row('卷外篇','读完第三章可看「拾遗」，读完第八章可看「后日谈」。两种回应都能重读，不改变传记结局。')+
+      row('闲聊','相处时点「交谈」可追问近况。第三、五、八章后各添一个话题，结缘后另有道侣私语。追问不限次数，只有每日首次交谈增加好感。')+
       row('结缘','道侣人数不限。达到筑基后，与每位道友分别完成八章传记、表白、互赠信物，好感满 800 即可举行大典。男女修均可自由选择。')+
       row('同心仙府','点「道侣名录」切换道侣。信物、花笺、纪念日和景致分别保存。双修可分别开关，静修取已开启的最高加成，上限 10%。每场破境试炼最多护法一次。')+
       row('仙盟','好感 200 且读完第三章即可上阵。金丹期开放组队游历、宗门大比和世界首领。')+
@@ -114,14 +123,15 @@ function create({G,read,panel,btn,popup,close,notify,safe,n,openView,save,key,ac
   }
   function daily(i){
     const p=get(i),r=N[i],s=read();
-    return (p.chapter<8?row('《'+r.book+'》 · '+B.chapters[p.chapter],B.next(s,p)||'新篇章可以开启',act('tab','读传记',1,'main')):'')+
+    return (p.chapter<8?row('《'+r.book+'》 · '+B.chapters[p.chapter],B.next(s,p)||'新篇章可以开启',act('tab','读传记',1,'main')):
+      tale(i)?row('后日谈 · '+tale(i).extra[1][0],'八章已读完 · 可重选回应',act('extra','阅读',1,'main')):'')+
       (p.need?row(p.need===1?'突破瓶颈':'历练负伤','清心丹 ×1 · 好感 +'+B.change(p,30),act('aid','出手相助',i,'main',!s.pills[2])):'')+
       `<div class="yActions">${B.activities.map((name,k)=>{
         if(k>=9&&k<=10&&!B.marriage(data(),i))return '';
         const locked=p.points<B.limits[k]||k===8&&p.chapter<5,done=B.bit(p.acts,k),off=locked||done&&k!==0&&k!==1;
         return act('daily',name+'<small>'+(locked?k===8&&p.chapter<5?'读完第五章':B.limits[k]+' 好感':done?k===0?'闲聊':k===1?'查看礼盒':'今日已办':
           ['听近况','查喜好','心得 +1','问挚爱','问忌讳','寻珍物','悟功法','试身手','共赏景','炼清心丹','寄相思','灵草 ×2','闲置装备'][k])+'</small>',k,'',off);
-      }).join('')}</div>`+tip('每项每天生效一次，之后仍可闲聊。当前夙愿 · '+r.goal);
+      }).join('')}</div>`+tip('每项每天生效一次，之后仍可闲聊。'+(p.chapter===8?'《'+r.book+'》可在传记中回顾。':'当前夙愿 · '+r.goal));
   }
   function file(i){
     const p=get(i),r=N[i],s=read(),age=r.age+Math.floor(p.age/8760);
@@ -148,28 +158,75 @@ function create({G,read,panel,btn,popup,close,notify,safe,n,openView,save,key,ac
   }
   function book(i){
     const p=get(i),r=N[i],s=read(),v=B.stories[i];
-    return heading('《'+r.book+'》',act('archive','前尘往事',i,'soft'))+card(B.chapters.map((c,k)=>{
+    const more=tale(i),extras=more?card(more.extra.map(([name],k)=>{
+      const locked=p.chapter<extraAt[k];
+      return row(extraLabels[k]+' · '+name,locked?'读完第'+['三','八'][k]+'章开启':'可重选回应，不影响结局',act('extra',locked?'未开启':'阅读',k,'',locked));
+    }).join('')):'';
+    const main=card(B.chapters.map((c,k)=>{
       const done=k<p.chapter,ready=k===p.chapter&&!B.next(s,p);
       return row(c+'　'+B.toName(v[k]),k===p.chapter?B.next(s,p)||'可开启':'',act('read',done?'回顾':ready?'开启':B.needs[k]+' 好感',k,ready?'main':'soft',!ready&&!done));
-    }).join(''))+heading('支线委托')+card(B.sideGoals(p,i).map(([t,h,ok],k)=>{
+    }).join(''));
+    return heading('《'+r.book+'》',act('archive','前尘往事',i,'soft'))+
+      (p.chapter===8?extras+main:main+extras)+heading('支线委托')+card(B.sideGoals(p,i).map(([t,h,ok],k)=>{
       const done=B.bit(p.side,k);return row(t,'第'+(k+2)+'章后 · '+h,act('side',done?'回顾':'完成',k,'',!done&&(!ok||p.chapter<k+2)));
     }).join(''))+heading('隐事')+card(['读完第五章、三条支线，送过挚爱礼物','完成第一条隐事、全卷及好感 1000'].map((h,k)=>
       row(['灯下遗笺','岁月回音'][k],h,act('secret',B.bit(p.hidden,k)?'回顾':'探寻',k))).join(''));
   }
   function story(k){
-    const i=selected,p=get(i),v=B.stories[i],r=N[i],past=k<p.chapter;
-    if(k>p.chapter||!past&&B.next(read(),p))return;
+    const i=selected,p=get(i),v=B.stories[i],r=N[i],more=tale(i);
+    if(!p||!B.chapters[k]||k>p.chapter||k===p.chapter&&B.next(read(),p))return;
+    const past=k<p.chapter,branch=Number(B.bit(p.choices,5));
     const [title,...body]=v[k].split('·');
-    const end=k===7?`<blockquote>${v[B.bit(p.choices,5)?11:10]}</blockquote>`:'';
-    const decision=k===5?(past?tip('你的选择 · '+v[B.bit(p.choices,5)?9:8]):tray(act('chapter',v[8],k,'main')+act('chapter',v[9],k+10))):
-      past?act('close','合上书卷'):act('chapter',k===7?'相知于心 · 完结':'记入传记',k,'main');
-    open(r.book+' · '+B.chapters[k],cg(i,k>=4?1:0)+heading(title)+`<p class="yStory">${body.join('·')}</p>`+end+
-      (k===5?tip('此处的选择将改变本卷的尾声。'):'')+decision);
+    const echo=k===6&&more?'<blockquote><small>此前 · '+v[8+branch]+'</small>'+more.turn[branch]+'</blockquote>':'';
+    const end=k===7?'<blockquote>'+v[10+branch]+'</blockquote>':'';
+    const next=past&&k+1<p.chapter;
+    const decision=past?(k===5?tip('你的选择 · '+v[8+branch]):'')+
+      tray((k?act('read','‹ 上一章',k-1):'')+act('close','合卷')+(next?act('read','下一章 ›',k+1,'main'):
+        k===7&&more?act('extra','后日谈 ›',1,'main'):'')):
+      k===5?tip('此处的选择将改变第七章与尾声。')+tray(act('chapter',v[8],k,'main')+act('chapter',v[9],k+10)):
+      act('chapter',k===7?'相知于心 · 完结':'记入传记',k,'main');
+    reader(r.book+' · '+B.chapters[k],cg(i,k>=4?1:0)+heading(title,'<b>'+r.name+'</b>')+echo+
+      prose([body.join('·'),more?.lines[k]].filter(Boolean).join('|'))+end+decision);
+  }
+  function extra(k,choice){
+    const i=selected,p=get(i),part=tale(i)?.extra[k];
+    if(!p||!part||p.chapter<extraAt[k])return;
+    const [title,intro,left,a,right,b]=part;
+    const buttons=choice===undefined?
+      '<div class="yReplies">'+act('answer',left,k*2)+act('answer',right,k*2+1)+'</div>':
+      '<blockquote>'+[left,right][choice]+'</blockquote>'+prose([a,b][choice])+
+      tray(act('extra','重新选择',k,'soft')+act('close','合卷',0,'main'));
+    reader(N[i].name+' · '+extraLabels[k],cg(i,k)+heading(title)+prose(intro)+buttons);
+  }
+  const topicsAt=[0,0,3,5,8];
+  const voice=(i,line)=>`<div class="yTalk yVoice">${face(i,get(i).mood)}<p>${safe(line)}</p></div>`;
+  function conversation(question,opening){
+    const i=selected,p=get(i),topics=tale(i)?.talk;
+    if(!p||!topics||!B.bit(p.acts,0))return;
+    const spouse=!!B.marriage(data(),i);
+    const count=topicsAt.filter(ch=>ch<=p.chapter).length+Number(spouse);
+    if(question===-1)question=((talked.get(i)??-1)+1)%count;
+    if(question!==undefined&&(!topics[question]||question>=count))return;
+    const reply=topics[question];
+    if(reply)talked.set(i,question);
+    const next=topicsAt[count];
+    const hint=next?'第'+'一二三四五六七八'[next-1]+'章后再添话题':spouse?'道侣私语已开启':'结缘后可听道侣私语';
+    const choices=topics.slice(0,count).map(([ask],k)=>k===question?'':act('ask',(k===5?'私语 · ':'')+ask,k)).join('');
+    open(N[i].name+' · 交谈',(reply?'<blockquote class="yQuestion">你问　'+safe(reply[0])+'</blockquote>':'')+
+      voice(i,reply?'「'+reply[1]+'」':opening)+heading(reply?'再问一句':'想聊点什么？','<small>'+hint+'</small>')+
+      '<div class="yReplies">'+choices+'</div>'+tip('闲聊不限次数，每天首次交谈增加好感。')+
+      tray(act('close','告辞')+act('tab','读传记',1,'soft')));
+  }
+  const scenes={2:0,3:1,4:2,5:3,6:4,8:5,9:6,10:7,11:8};
+  function exchange(i,k,msg){
+    const line=tale(i)?.day[scenes[k]];
+    return line?voice(i,'「'+line+'」')+tip(msg):voice(i,msg);
   }
   function archive(i){
-    const p=get(i),r=N[i];
-    open('前尘往事 · '+r.name,heading('相逢')+cg(i)+(p.chapter>=5?heading('转折')+cg(i,1):'')+
+    const p=get(i),r=N[i],notes=tale(i)?.notes;
+    open('前尘往事 · '+r.name,heading('相逢')+cg(i)+(notes?row('初识来信',notes[0]):'')+(p.chapter>=5?heading('转折')+cg(i,1):'')+
       (B.bit(p.ending,0)?row('天涯知己',B.stories[i][B.bit(p.choices,5)?11:10]):'')+
+      (notes&&(p.token||B.bit(p.ending,1))?row('交换信物 · '+r.token,notes[1]):'')+
       (B.bit(p.ending,1)?heading('结缘 · '+r.token)+cg(i,2):'')+
       (B.bit(p.ending,2)?row('隐藏结局 · 岁月回音',B.stories[i][12]):'')+
       tip('传记可随时回顾，重复阅读不再发奖。'));
@@ -188,7 +245,8 @@ function create({G,read,panel,btn,popup,close,notify,safe,n,openView,save,key,ac
     return heading('飞剑传书',act('all','收取全部',0,'soft',!alert()))+tip('相识后每四小时一封来信。保留最近 40 封，未收取的信件优先保留。')+
       (b.mail.map(m=>{
         const i=m.from,r=N[i],p=get(i);
-        const msg=[r.lines[1],'途经'+B.places[(i+m.id)%6]+'，得了一份小礼，送你。','我到你洞府门外了，今日有空来坐坐吗？','破境遇到瓶颈，若有清心丹，请来助我一臂之力。','历练中遇险，想请你来帮我看看伤势。','想再与你切磋，看看你我进境如何。','听闻山中有奇景，愿与你同游。','今日宗门大比，我在台下替你留了座。','承你护法，今日已破境！',r.lines[3]][m.kind];
+        const first=m.stamp===p.met&&tale(i)?.notes[0];
+        const msg=[first||r.lines[1],'途经'+B.places[(i+m.id)%6]+'，得了一份小礼，送你。','我到你洞府门外了，今日有空来坐坐吗？','破境遇到瓶颈，若有清心丹，请来助我一臂之力。','历练中遇险，想请你来帮我看看伤势。','想再与你切磋，看看你我进境如何。','听闻山中有奇景，愿与你同游。','今日宗门大比，我在台下替你留了座。','承你护法，今日已破境！',r.lines[3]][m.kind];
         return card(row(thumb(i)+r.name+' · '+hours(m.stamp),'',act('profile','拜访',i,'soft'))+
           '<p>'+msg+'</p>'+row(B.gifts[m.gift]+' ×1','',act('receive',m.claimed?'已领':'收下',m.id,m.claimed?'soft':'main',m.claimed)));
       }).join('')||tip('还没有来信。去仙缘录结识你的第一位道友。'));
@@ -538,13 +596,16 @@ function create({G,read,panel,btn,popup,close,notify,safe,n,openView,save,key,ac
         return open('赠送闲置装备',tip('只显示可分解的备用装备。赠送后物品移出行囊，永久增加同伴装备等级。当前 '+p.gear+' / 10。')+
           (items.map(g=>row(safe(G.itemName(g)),'装备等级 +'+(g.q>=3?2:1),act('equipAsk','选中',g.id,'',p.gear>=10))).join('')||tip('暂无可赠装备。')));
       }
+      const chatted=B.bit(p.acts,0);
       const msg=B.act(s,i,id);
       if(!msg){notify('材料不足或今日已完成');return}
-      return open(r.name+' · '+B.activities[id],`<div class="yTalk">${face(i,p.mood)}<p>${msg}</p></div>`+tray(act('close','知道了')+act('tab','读传记',1,'main')));
+      if(id===0&&tale(i))return conversation(chatted?-1:undefined,msg);
+      return open(r.name+' · '+B.activities[id],exchange(i,id,msg)+tray(act('close','知道了')+act('tab','读传记',1,'main')));
     }
+    case 'ask':return conversation(id);
     case 'travel':{
-      const msg=B.act(s,i,Math.floor(id/10),id%10);
-      if(msg)open(B.places[id%10],cg(i,1)+tip(msg)+act('close','回山',0,'main'));return;
+      const activity=Math.floor(id/10),msg=B.act(s,i,activity,id%10);
+      if(msg)open(B.places[id%10],cg(i,1)+tip(msg)+(tale(i)?'<blockquote>「'+tale(i).day[scenes[activity]]+'」</blockquote>':'')+act('close','回山',0,'main'));return;
     }
     case 'equipAsk':return open('确认赠送',tip('赠送给'+r.name+'后装备将离开行囊，无法取回。')+tray(act('close','取消')+act('equip','确认赠送',id,'main')));
     case 'equip':{const before=p.points,ok=B.equip(s,i,id,G.recycleList(s));close();notify(ok?'已赠送装备 · 好感 +'+(p.points-before):'该装备已不可赠送');return}
@@ -552,10 +613,13 @@ function create({G,read,panel,btn,popup,close,notify,safe,n,openView,save,key,ac
     case 'make':if(B.craft(s,id)){gifts();notify('制成'+B.gifts[id]+' ×1')}return;
     case 'give':{
       const points=B.give(s,i,id);if(points===null)return;
-      const reply=id===r.fav?'你怎么知道，我一直在找这个？':id===r.hate?'多谢好意。下次还是一同喝茶吧。':id===r.like?'我很喜欢，会好好收着的。':'这份心意，我记下了。';
+      const replies=tale(i)?.gift||['你怎么知道，我一直在找这个？','我很喜欢，会好好收着的。','多谢好意。下次还是一同喝茶吧。','这份心意，我记下了。'];
+      const reply=replies[id===r.fav?0:id===r.like?1:id===r.hate?2:3];
       return open('赠予'+r.name,`<div class="yTalk">${face(i,p.mood)}<p>「${reply}」<br>${B.gifts[id]} · 好感 ${points>=0?'+':''}${points}</p></div>`+act('close','收起',0,'main'));
     }
     case 'read':return story(id);
+    case 'extra':return extra(id);
+    case 'answer':return extra(Math.floor(id/2),id%2);
     case 'chapter':{const before=p.points;if(B.chapter(s,i,id%10,Math.floor(id/10))){close();notify('传记已收录 · 好感 +'+(p.points-before)+' · 获赠'+B.gifts[r.like])}return;}
     case 'side':{
       const before=p.points,ok=B.side(s,i,id);
@@ -583,12 +647,17 @@ function create({G,read,panel,btn,popup,close,notify,safe,n,openView,save,key,ac
       if(id===3||!B.vow(s,j,id))return notify('结缘条件尚未满足');
       if(id===2){nav(2);return open('良缘天成',`<div class="yCeremony">${cg(j,2)}<div>${thumb(-1)}<b>${safe(s.name)}　与　${r.name}</b>${thumb(j)}</div>
         <p>愿同看山河岁月，共赴云外仙途。</p><small>${hours(B.marriage(b,j).wedding)} · 于栖云峰结缘</small></div>`+act('close','同归仙府',0,'main'))}
-      return open(id?'交换信物':'月下表白',`<div class="yTalk">${face(j,1)}<p>${id?'以「'+r.token+'」为信，愿你常伴左右。':r.lines[2]}</p></div>`+act('close','珍藏此刻'));
+      const words=id?(tale(j)?.notes[1]||'以「'+r.token+'」为信，愿你常伴左右。'):r.lines[2];
+      return open(id?'交换信物':'月下表白',`<div class="yTalk">${face(j,1)}<p>${words}</p></div>`+(id?tip('收到信物 · '+r.token):'')+act('close','珍藏此刻'));
     }
     case 'house':B.household(s,id+1);return;
     case 'household':{
       const partner=get(b.partner),before=partner?.points;
-      if(B.household(s,id)&&id===5)open('又是七日',cg(b.partner,2)+tip('还记得结缘那天的风么？我把一片落花夹在了我们的书里。花笺 +2，好感 +'+(partner.points-before)+'。'));return;
+      if(B.household(s,id)&&id===5){
+        const words=tale(b.partner)?.notes[2]||'还记得结缘那天的风么？我把一片落花夹在了我们的书里。';
+        open('又是七日 · '+N[b.partner].name,cg(b.partner,2)+prose(words)+tip('花笺 +2，好感 +'+(partner.points-before)+'。')+act('close','珍藏此刻'));
+      }
+      return;
     }
     case 'receive':B.receive(s,id);return;
     case 'all':for(const m of b.mail)B.receive(s,m.id);return;
