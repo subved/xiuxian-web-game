@@ -257,3 +257,28 @@ body[data-motion=off] #liveArena .health i{transition:none}
   dialog[data-page=showcase] .jNote{margin:6px 0;line-height:1.4}
   dialog[data-page=showcase] .actions{margin-top:7px}
 }
+
+/* 云端仙籍 */
+.yunRestore{display:flex;justify-content:center;gap:14px;margin:6px auto 0}
+.yunRestore .link{min-height:36px;color:var(--pine);font-size:.94rem}
+[data-page=cloud] .popbody{font-size:1rem;line-height:1.65}
+[data-page=cloud] .hint,[data-page=cloud] small{font-size:.9rem}
+[data-page=cloud] p:empty{display:none}
+[data-page=cloud] .actions{flex-wrap:wrap;justify-content:center;gap:8px}
+[data-page=cloud] .actions .btn{flex:1 1 auto;min-height:43px;padding:8px 12px}
+.yunLogin{text-align:center;padding:20px 16px 16px;border-radius:10px;border:1px solid #a9baaa;background:linear-gradient(150deg,#fdfaf0,#e1ece5);color:#244f48}
+.yunLogin strong{display:block;font:600 1.28rem var(--serif);letter-spacing:.08em}
+.yunLogin p{font-size:.96rem;margin:10px auto 16px;max-width:27em;color:#51645e}
+.yunGoogle{display:inline-flex;vertical-align:middle;max-width:100%;background:transparent;border-radius:24px;padding:0}
+.yunGoogle img{display:block;max-width:100%;height:auto}
+.yunAccount{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:12px;color:var(--pine)}
+.yunAccount span{overflow-wrap:anywhere}
+.yunAccount .btn{flex:none;font-size:.89rem;padding:5px 9px;min-height:37px}
+.yunSlots{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.yunSlot{display:flex;flex-direction:column;align-items:flex-start;padding:12px;border-radius:8px;gap:4px;color:#435d51;background:#fffdf6;border:1px solid #c6c7b5;overflow-wrap:anywhere}
+.yunSlot+.yunSlot{background:#e6efe8;border-color:#acbfb0}
+.yunSlot b{font:600 1rem/1.45 var(--serif);color:#184e4c}
+.yunSlot small,.yunSlot span,.yunSlot time{font-size:.875rem;line-height:1.5}
+.yunSlot time{color:#5c675d}
+.yunWarn{background:#fff1d7;color:#81402b;padding:9px 12px;border-radius:7px;font-size:.94rem;margin-top:12px}
+@media(max-width:410px){.yunSlots{grid-template-columns:1fr}.yunSlot{display:grid;grid-template-columns:1fr auto;padding:9px 11px}.yunSlot b{font-size:.94rem;text-align:right}.yunSlot time,.yunSlot span{grid-column:1/-1}}

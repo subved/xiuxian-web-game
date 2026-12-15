@@ -11,19 +11,25 @@ function role(lv=18){
   s.stones=10000;s.pills[2]=60;return s;
 }
 const key='yunxiu.save.v3';
-function ui(storage,canWrite=()=>true,awayMs=0){
+function ui(storage,canWrite=()=>true,awayMs=0,cloudClient){
   const read=f=>readFileSync(path.join(base,f),'utf8');
   const {document,Event}=parseHTML(read('index.html'));
   for(const d of document.querySelectorAll('dialog')){d.showModal=()=>d.open=true;d.close=()=>d.open=false}
   let now=JSON.parse(storage[key]).clock+awayMs,loop;
   const window={Yun:G,addEventListener(){}};
+  window.localStorage={getItem:k=>storage[k]??null,setItem(k,v){if(!canWrite(k))throw Error('quota');storage[k]=v},removeItem(k){delete storage[k]}};
   const ctx=vm.createContext({window,document,performance:{now:()=>now},setInterval:f=>loop=f,setTimeout(){},clearTimeout(){},
-    localStorage:{getItem:k=>storage[k]??null,setItem(k,v){if(!canWrite())throw Error('quota');storage[k]=v}},
+    localStorage:window.localStorage,
     Date:class extends Date{static now(){return now}}});
+  if(cloudClient){
+    vm.runInContext(read('cloud.js'),ctx);
+    const make=window.YunCloud.create;
+    window.YunCloud.create=options=>make({...options,load:async()=>cloudClient});
+  }
   for(const name of ['journey.js','friends.js','game.js'])vm.runInContext(read(name),ctx);
   return {document,state:()=>JSON.parse(storage[key]),step(ms=1500){now+=ms;loop()},
     click(name,id=0){
-      const q=name.startsWith('#')?name:'[data-a="y-'+name+'"][data-id="'+id+'"]';
+      const q=name.startsWith('#')||name.startsWith('[')?name:'[data-a="y-'+name+'"][data-id="'+id+'"]';
       const target=document.querySelector('#popup '+q)&&document.getElementById('popup').open?
         document.querySelector('#popup '+q):document.querySelector(q);
       assert.ok(target&&!target.disabled,q);

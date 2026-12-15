@@ -34,3 +34,15 @@ if(lab){
 }
 await writeFile('dist/index.html',lab?page.replace('data-lab="off"','data-lab="on"'):page);
 await publishTrial(page);
+
+// Serve the Firebase SDK from the same origin, only after opting in.
+const cloud=await build({
+  configFile:false,publicDir:false,logLevel:'error',
+  define:{'process.env.NODE_ENV':'"production"'},
+  build:{target:['es2020'],write:false,minify:'esbuild',
+    rollupOptions:{input:resolve('src/cloud/firebase.ts'),preserveEntrySignatures:'strict',
+      output:{format:'es',inlineDynamicImports:true}}}
+});
+await writeFile('cloud-firebase.js','/*! Firebase JS SDK, Google LLC. See FIREBASE-NOTICE.txt */\n'+cloud.output[0].code);
+await cp('FIREBASE-NOTICE.txt','dist/FIREBASE-NOTICE.txt');
+await cp('cloud-firebase.js','dist/cloud-firebase.js');

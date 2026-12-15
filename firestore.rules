@@ -1,0 +1,28 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /yunxiuSaves/{uid} {
+      function owner() {
+        return request.auth != null && request.auth.uid == uid
+          && request.auth.token.firebase.sign_in_provider == 'google.com';
+      }
+      function valid() {
+        let next = request.resource.data;
+        return next.keys().hasOnly(['format','revision','updatedAt','payload','history'])
+          && next.format == 1 && next.revision is int && next.updatedAt == request.time
+          && next.payload is string && next.payload.size() > 0 && next.payload.toUtf8().size() <= 153600
+          && next.history is list && next.history.size() <= 5;
+      }
+      function keepsPrevious() {
+        let items = [resource.data.payload].concat(resource.data.history);
+        return request.resource.data.history == (items.size() > 5 ? items[0:5] : items);
+      }
+      allow get: if owner();
+      allow create: if owner() && valid() && request.resource.data.revision == 1
+        && request.resource.data.history == [];
+      allow update: if owner() && valid() && resource.data.format == 1
+        && request.resource.data.revision == resource.data.revision + 1 && keepsPrevious();
+      allow list, delete: if false;
+    }
+  }
+}

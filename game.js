@@ -33,7 +33,7 @@ const toggle=(a,name,on)=>`<button class="toggle" data-a="${a}" role="switch" ar
 const testing=document.documentElement?.dataset.edition==='pixi';
 const LIVE='yunxiu.save.v3',KEY=testing?'yunxiu.pixi.save.v3':LIVE,BACK=KEY+'.backup';
 let origin='独立试玩存档';
-let s, lost=false, storageOK=true,paused=false,storedAt=0,view='home',tabId=-1,modal='',toastTimer,tx=0;
+let s, cloud, lost=false, storageOK=true,paused=false,storedAt=0,view='home',tabId=-1,modal='',toastTimer,tx=0;
 let recycledIds=[],selectedSlot=-1,roleChoice='male',realmTarget=0,chapter=0,pillTab=0;
 const el=$('popup');
 try {
@@ -135,6 +135,7 @@ function save(){
     lost=false;
     localStorage.setItem(KEY,JSON.stringify(s));storageOK=true;
   }catch{storageOK=false}
+  if(storageOK)cloud?.saved();
   return storageOK;
 }
 function notify(txt,tone=''){
@@ -161,7 +162,11 @@ function popup(title,markup,key='info'){
   el.setAttribute('aria-label',title);
   if(!el.open)el.showModal();el.scrollTop=0;
 }
-function close(){if(paused||(!s.sex&&modal==='roles'))return;if(el.open)el.close();modal=''}
+function close(){
+  if(paused||(!s.sex&&modal==='roles'))return;
+  if(!s.sex&&(modal==='cloud'||modal==='import')){showRoles();return}
+  if(el.open)el.close();modal='';
+}
 function float(txt,cl=''){
   const f=document.createElement('span');f.className='gain '+cl;f.textContent=txt;
   $('float').append(f);setTimeout(()=>f.remove(),1450);
@@ -309,7 +314,8 @@ function showRoles(){
     ${!s.sex?`<div id="birthRoll" aria-live="polite">${fatePanel(true)}</div>`:''}
     <p class="hint">${!s.sex?'可免费重测灵根与资质，踏入仙途后固定。':'切换形象会保留灵根、功法资质和全部修行进度。'}</p>
     ${testing&&!s.sex?'<p class="trialCopy">独立试玩存档 · 不影响正式版角色</p>':''}
-    <div class="actions">${s.sex?'':testing?btn('trial-new','3 倍试战','btn'):'<button class="link" id="introSound" data-a="fx-listen">聆听入山曲</button>'}${btn('confirmRole',s.sex?'确认更换':'踏入仙途','btn primary roleCTA')}</div>`,'roles');
+    <div class="actions">${s.sex?'':testing?btn('trial-new','3 倍试战','btn'):'<button class="link" id="introSound" data-a="fx-listen">聆听入山曲</button>'}${btn('confirmRole',s.sex?'确认更换':'踏入仙途','btn primary roleCTA')}</div>
+    ${!s.sex&&!testing?'<div class="yunRestore">'+(cloud?btn('cloud-open','读取云端存档','link'):'')+btn('import','导入本机存档','link')+'</div>':''}`,'roles');
   if(!s.sex)el.querySelector('.cross').hidden=true;
 }
 function choosePortrait(sex){
@@ -997,7 +1003,7 @@ function trialReport(){
     <div class="actions">${btn('fx-graphic','画质设置')}${btn('trial-start',s.run?'返回战斗':'青竹林 3 倍试战','btn primary')}</div>`,'trial');
 }
 function settings(){
-  popup('洞府设置',`<div class="avHead"><small>${testing?'PixiJS 试玩 · V18.9':'万象同战　·　V18.9'}</small><strong>声画与观想</strong></div>
+  popup('洞府设置',`<div class="avHead"><small>${testing?'PixiJS 试玩 · V19.0':'云端仙籍　·　V19.0'}</small><strong>声画与观想</strong></div>
     ${testing?'<div class="rule"><span>独立试玩存档</span>'+btn('trial-report','查看试玩报告','link')+'</div>':''}
     <div class="avMenu">${btn('fx-sound',ico(s.quiet?'mute':'audio')+'音乐与音效','avCell') }${btn('fx-graphic',ico('cog')+'画质与省电','avCell')}
     ${btn('fx-show',ico('sword')+'演武观景','avCell') }${btn('fx-gallery',ico('lotus')+'破境回顾','avCell')}</div>
@@ -1005,6 +1011,7 @@ function settings(){
     <div class="rule"><span>秘境通关或战败后</span>${toggle('repeat','自动连战',s.repeat)}</div>
     <div class="rule"><span>在线战斗倍速</span>${btn('speed',s.speed+' 倍速','btn smallbtn')}</div>
     <div class="rule"><span>角色形象 · ${s.sex==='female'?'女修':'男修'}</span>${btn('roles','切换形象','btn smallbtn')}</div>
+    ${cloud?'<div class="rule"><span>云端存档</span>'+btn('cloud-open',cloud.status(),'btn smallbtn')+'</div>':''}
     <p class="hint">${storageOK?'进度自动保存在当前浏览器。':'当前环境不能保存进度，请及时导出存档。'} 换设备或清理浏览器前请先备份。</p>
     <div class="actions">${btn('export','导出存档')}${btn('import','导入存档')}${btn('guide','玩法说明')}</div>`,'settings');
 }
@@ -1043,6 +1050,7 @@ function feedback(err,text){
 }
 function act(a,id,target){
   gearHint=null;
+  if(a.startsWith('cloud-'))return cloud?.handle(a.slice(6),id);
   if(a.startsWith('y-'))return Y?.handle(a.slice(2),id,target);
   if(a==='bonds')Y?.start();
   if(a.startsWith('fx-'))return FX?.action(a.slice(3),id);
@@ -1136,6 +1144,7 @@ function act(a,id,target){
     case 'export':exportSave();break;
     case 'import':importSave();break;
     case 'acceptImport':if(pending){
+      cloud?.unlink();
       s=pending;pending=null;
       const report=advanceClock(true);
       openView('home');
@@ -1268,7 +1277,10 @@ document.addEventListener('click',evt=>{
   if(b.dataset.a!=='acceptImport'){FX?.advance(pre);announce(from)}
   drawHUD();drawSheet();save();FX?.click(b.dataset.a,pre);
 });
-el.addEventListener('cancel',evt=>{if(paused||(!s.sex&&modal==='roles'))evt.preventDefault();else modal=''});
+el.addEventListener('cancel',evt=>{
+  if(!s.sex&&(modal==='cloud'||modal==='import')){evt.preventDefault();showRoles();return}
+  if(paused||(!s.sex&&modal==='roles'))evt.preventDefault();else modal='';
+});
 document.addEventListener('keydown',e=>{
   if(replayQueue.length)return;
   if($('rite')?.open)return;
@@ -1291,6 +1303,19 @@ document.addEventListener('visibilitychange',()=>{
 window.addEventListener('pagehide',()=>{if(!paused&&!replayQueue.length&&!document.hidden){advanceClock();save()}});
 window.addEventListener('pageshow',e=>{if(e.persisted)location.reload()});
 const recovered=lost;
+if(!testing&&window.location?.protocol!=='file:'){
+  cloud=window.YunCloud?.create({G,key:KEY,read:()=>s,popup,btn,safe,notify,
+    ready:()=>!paused&&!replayQueue.length,
+    visible:()=>modal==='cloud'&&el.open&&!paused,
+    apply(copy){
+      s=copy;gearHint=null;pending=null;storedAt=Date.now();lost=false;
+      close();const report=advanceClock(true);
+      openView('home');save();
+      if(report?.offline)offReport(report);
+      else if(!replayQueue.length)notify('进度已恢复');
+    }
+  });
+}
 if(testing)window.YunTrial?.start(origin);
 openView(testing&&s.run?'zones':'home');FX?.start();save();
 const warning=!storageOK?'无法使用浏览器存储，请在设置中导出存档。':recovered?'上次存档损坏，已尝试载入备份。':'';

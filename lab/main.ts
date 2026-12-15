@@ -107,7 +107,7 @@ async function compare(){
     else if(Math.abs(trial.p95-base.p95)<1.5 && Math.abs(trial.fps-base.fps)<3)
       status.textContent='两种画法在这次测试中表现接近。';
     else status.textContent='对比完成。请结合帧率和帧间隔判断流畅度。';
-    report=['云岫问仙 V18.9 · 青竹林',el('size').textContent,
+    report=['云岫问仙 V19.0 · 青竹林',el('size').textContent,
       '平均帧率 / P95 帧间隔 / 超过 50 ms',
       'Canvas 2D '+base.text,'PixiJS '+(trial?.text||'不可用')].join('\n');
     copy.hidden=false;
