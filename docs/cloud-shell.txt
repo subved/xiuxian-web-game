@@ -1,5 +1,13 @@
-云岫问仙 · Firebase Hosting
+云岫问仙 · 网站与云存档
 确认仓库是 subved/xiuxian-web-game，项目是 yunxiu-wenxian。
-首次发布并启用 main 分支自动更新，请在当前目录运行
+若网页已经上线，仅需修复云存档权限，请跳到第二步。
+
+第一步，首次发布网页并启用 main 分支自动更新，在当前目录运行
 bash scripts/firebase-first.sh --auto
-发布完成后可访问 https://yunxiu-wenxian.web.app/ 。
+
+第二步，首次启用云存档，单独发布默认 Firestore 数据库的存档规则。
+仅适用于本游戏专用数据库，命令会替换当前规则。若有其他业务，需先合并规则。
+npx --yes --package=firebase-tools@15.40.0 firebase deploy --only firestore:rules --project yunxiu-wenxian
+
+看到 Deploy complete! 后稍等一分钟，在 https://yunxiu-wenxian.web.app/ 的云端存档页点「刷新进度」。
+第一次请核对本机角色并选择「上传本机」。日常更新无需重复部署规则。

@@ -39,7 +39,7 @@ python3 -m http.server 8080 --bind 127.0.0.1
 ### 网站配置
 
 1. Web 应用配置在 `src/cloud/config.ts`。在 Firebase Authentication 中开启 Google 登录，将实际使用的完整主机名加入授权域名，不要添加共享平台的顶级域名。Firebase Hosting 的默认域名与其他域名共用同一项目时可读取同一账号的云档。
-2. 使用默认 Firestore 数据库。在控制台核对并合并 [firestore.rules](firestore.rules) 的 `/yunxiuSaves/{uid}` 规则，保留已有业务规则。避免其他通配规则授予额外读写权限。部署网页不会自动修改 Firebase 权限。
+2. 在默认 Firestore 数据库[单独发布存档规则](docs/firebase-hosting.md#首次启用云存档)。首次发布网页不会同步这些权限。核对 [firestore.rules](firestore.rules) 的 `/yunxiuSaves/{uid}` 规则，保留已有业务规则，避免其他通配规则授予额外读写权限。
 3. 已有 Firebase 发布权限时，运行 `npm run deploy` 完成安装、构建、测试、仅发布 Hosting 和线上校验。首次启用可参考[发布说明](docs/firebase-hosting.md)。保留旧入口供玩家迁移存档。
 4. `npm test` 运行本机和模拟账号测试。安装 Firebase CLI 与兼容的 Java 后，可运行 `firebase emulators:exec --only firestore --project demo-yunxiu "node --test tests/cloud.emulator.mjs"`，用本地模拟器核对账号隔离、并发和历史规则。
 
