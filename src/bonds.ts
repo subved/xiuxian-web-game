@@ -1,3 +1,4 @@
+import * as Combat from './combat/dungeon';
 import * as R from './affinity/roster';
 import * as M from './affinity/model';
 import * as C from './affinity/relationship';
@@ -71,4 +72,4 @@ export function equip(s:M.Character&{bag:{id:number;locked:boolean;q:number}[]},
   if(!p||p.points<200||p.gear>=10||M.bit(p.acts,12)||!item||item.locked||item.q>=5||!available.some(x=>x.id===id))return false;
   s.bag.splice(s.bag.indexOf(item),1);p.gear=Math.min(10,p.gear+1+Number(item.q>=3));p.acts|=1<<12;M.add(p,10);return true;
 }
-Object.assign(globalThis,{YunBonds:{...R,...M,...C,...P,stories,interludes,validate,reconcile,spend,equip}});
+Object.assign(globalThis,{YunCombat:Combat,YunBonds:{...R,...M,...C,...P,stories,interludes,validate,reconcile,spend,equip}});

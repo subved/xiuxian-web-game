@@ -1,0 +1,33 @@
+'use strict';
+// Reproduce with node tests/combat-equivalence.cjs /path/to/a/checkout
+const {createHash}=require('node:crypto'),path=require('node:path');
+const assert=require('node:assert/strict');
+function compare(folder){
+  const G=require(path.resolve(folder,'world.js')),B=G.Bonds,hash=createHash('sha256');
+  let duels=0,rounds=0;
+  const absorb=x=>hash.update(JSON.stringify(x));
+  for(let i=0;i<70;i++){
+    let seed=i+21;const rng=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/2**32);
+    const s=G.fresh(1700000000000,rng);G.chooseRole(s,'female','行舟');
+    s.lv=18+9*(i%7);s.stones=5000000;G.join(s,i%5);
+    for(const a of G.schoolArts[i%5])G.learn(s,a.id);
+    G.start(s,0);G.setSpeed(s,i%2?1:3);
+    G.advance(s,s.clock+180000,rng,{offline:i%3===0});absorb(s);
+    for(const mode of [0,1,2,3]){
+      const a=structuredClone(s);
+      for(let k=0;k<=i%4;k++){
+        const j=(i*7+k)%20;
+        const original=a.lv;a.lv=80;B.meet(a,j);a.lv=original;
+        Object.assign(a.bonds.people[j],{lv:a.lv,points:275,chapter:3,skill:(k+i)%10+1});
+        B.join(a,j);B.plan(a,j,(k+i)%7);
+      }
+      for(let k=0;k<B.links.length;k++)B.joint(a,k);
+      assert.ok(B.begin(G,a,mode,mode===0?i%7:mode===3?a.bonds.party[0]:7));duels++;
+      while(B.turn(G,a)){rounds++;absorb(a.bonds.raid)}
+      absorb(a);
+    }
+  }
+  return {duels,rounds,checksum:hash.digest('hex')};
+}
+if(require.main===module)console.log(compare(process.argv[2]||'.'));
+module.exports={compare};

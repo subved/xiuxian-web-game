@@ -1,7 +1,7 @@
 /* All companions are local story characters. Only numeric IDs enter the save. */
 (function(root){
 'use strict';
-function create({G,read,panel,btn,popup,close,notify,safe,n,openView,save,options,key,active}){
+function create({G,read,panel,btn,popup,close,notify,safe,n,openView,save,key,active}){
   const B=G.Bonds,N=B.roster,box=document.getElementById('sheet');
   const base=(document.documentElement.dataset.edition==='pixi'?'../':'')+'art/bonds/';
   const data=()=>B.bonds(read()),get=i=>data().people[i];
@@ -36,7 +36,7 @@ function create({G,read,panel,btn,popup,close,notify,safe,n,openView,save,option
     return i<0?'':thumb(i)+'<span>'+N[i].name+'<small>'+(visitor?'到访':b.dual?'同修中':'在仙府')+'</small></span>';
   }
   function start(){
-    sync();selected=Math.max(0,data().chosen);
+    leave();sync();selected=Math.max(0,data().chosen);
     page=0;filter=0;tab=0;changed=true;
   }
   function album(){
@@ -233,7 +233,7 @@ function create({G,read,panel,btn,popup,close,notify,safe,n,openView,save,option
     const b=data(),s=read(),used=b.worldDay>=B.bossDay(s);
     return `<div class="yWorld"><div><small>十方会猎 · ${used?'今日已挑战':'今日可挑战 1 次'}</small><h3>世界首领</h3>
       <p>七位首领共用一次机会<br>北京时间每日零点刷新</p></div><i style="background-image:url(${base}b6.webp)"></i></div>`+
-      resume()+tray(act('page','调整队伍',3)+act('shop','兑换奖励 · '+b.medals))+
+      resume()+tray(act('page','调整队伍',3)+act('shop','兑换奖励 · '+b.medals)+(monitor?act('report','五人试阵') : ''))+
       tip('金丹起可挑战。仅在确认开战时扣次，战败或撤退不退还。可中途离开后续战。')+
       B.bosses.slice(0,7).map(([title,desc],i)=>{
         const reason=B.lock(s,0,i);
@@ -266,29 +266,146 @@ function create({G,read,panel,btn,popup,close,notify,safe,n,openView,save,option
     }
     autoRun=true;until=performance.now()+1600;nav(7);
   }
-  const units=m=>m.team.map(u=>u.id<0?'主角':N[u.id].name);
-  function arena(){
-    const b=data(),m=b.raid;
-    if(!m)return '';
-    const result=['进行中','胜利','未能取胜','已撤退'][m.status];
-    const stats=`<div class="yStats"><b>参战</b><b>输出</b><b>承伤</b><b>治疗</b><b>封招</b>${m.team.map((u,i)=>
-      `<span>${units(m)[i]}</span><span>${n(u.dealt)}</span><span>${n(u.taken)}</span><span>${n(u.healed)}</span><span>${u.control}</span>`).join('')}</div>`;
+  // The performance scene owns a separate character. Its simulated world day,
+  // awards and battle report never reach localStorage or the active raid.
+  let practice=null;
+  const monitor=root.YunBattle?.profile;
+  const match=()=>practice?.actor.bonds.raid||data().raid;
+  const elapsed=t=>Math.floor(t/60)+' 分 '+Math.floor(t%60)+' 秒';
+  function metrics(report){
+    return report.rows.map(r=>card(row(r.name,r.seconds+' 秒 · '+r.fps+' FPS · P95 '+r.p95+' ms')+
+      row('超过 50 ms 的帧占 '+r.slow+'%',(r.textures?'纹理峰值估算 '+r.textures+' MiB':'Canvas 绘制')+
+      (r.heap?' · JS 堆 '+r.initial+' → '+r.latest+' MiB，峰值 '+r.heap+' MiB':' · 浏览器未提供 JS 堆')))).join('')||
+      tip('等待有效战斗画面。暂停、切到后台、关闭动态效果或进入省电模式时不采样。');
+  }
+  function report(){
+    const info=monitor.read();
+    const state=info.active?'正在记录':info.rows.length?'上次记录':'本机实测';
+    open('战斗实测',heading(state)+tip('按场景、速度、画质和渲染方式分别统计。数据仅在本页保留，刷新或开始新测试后清空。')+
+      (info.rows.length||info.active?row('经过 '+elapsed(info.seconds),'整机电量 · '+info.power)+metrics(info):'')+
+      card(heading('五人试阵 · 混沌天龙')+tip('可随时停止，最长 15 分钟。使用独立角色循环演武，不扣世界首领次数，不发放奖励。测试时暂停无操作省电，离开即恢复。')+
+      tip('建议固定屏幕亮度并断开充电。网页无法直接读取机身温度，可对照系统或外部测温记录。')+
+      tray(act('bench','开始五人试阵',0,'main',info.active)))+
+      tip('也可记录实际游玩。开始后去秘境、组队或切磋，再回到这里查看。P95 表示 95% 的帧间隔不超过该值。纹理估算不含驱动开销，JS 堆只反映部分内存。')+
+      tray(act('record',info.active?'结束记录':'记录实际游玩',0,'main')+act('close','返回')));
+  }
+  function runBench(){
+    if(practice||monitor.read().active)return;
+    const actor=G.fresh(0,()=>.46);
+    G.chooseRole(actor,read().sex||'male','试阵');actor.lv=72;
+    for(const i of [0,2,5,8]){
+      B.meet(actor,i);Object.assign(actor.bonds.people[i],{points:400,chapter:5});
+      B.join(actor,i);
+    }
+    if(!B.begin(G,actor,0,6))return;
+    leave();monitor.start();
+    practice={actor,initial:JSON.stringify(actor.bonds.raid),previousFast:fast,previousRun:autoRun,
+      elapsed:0,last:performance.now(),refresh:-1,count:0};
+    fast=false;autoRun=true;nav(7);
+  }
+  function benchView(){
+    return heading('五人试阵 · 混沌天龙','<b id="yRound"></b>')+
+      '<div id="allianceStage" class="yStage" role="img" aria-label="五人对战混沌天龙">山海入画中…</div>'+
+      '<div class="yHead"><b id="benchTime"></b><span id="benchPower"></span></div>'+
+      tray(act('fast','切换快进')+act('stopBench','结束并看报告',0,'main'))+
+      '<div id="benchStats"></div>'+tip('限时 15 分钟，可随时结束。试阵不消耗挑战次数。离开试阵将停止测试，报告保留在「画质与省电 → 战斗实测」。');
+  }
+  function updateBench(m){
+    dispose?.controls?.(false,fast);
+    document.getElementById('yRound').textContent=m.turn+' / '+m.cap+' 轮';
+    box.querySelector('[data-a="y-fast"]').textContent=fast?'切换常速':'切换快进';
+    const second=Math.floor(practice.elapsed/1000);
+    if(practice.refresh===second)return;
+    practice.refresh=second;
+    const info=monitor.read();
+    document.getElementById('benchTime').textContent=elapsed(second)+' · '+practice.count+' 场';
+    document.getElementById('benchPower').textContent=info.power;
+    document.getElementById('benchStats').innerHTML=metrics(info);
+  }
+  function benchPulse(){
+    const t=performance.now(),m=match();
+    const dt=t-practice.last;practice.last=t;
+    if(dt>=0&&dt<1500)practice.elapsed+=dt;
+    if(practice.elapsed>=900000){stopBench();return}
+    if(t>=until){
+      if(m.status)Object.assign(m,JSON.parse(practice.initial));
+      B.turn(G,practice.actor,false,ev=>root.YunBattle.scenes.publish(ev,fast));
+      if(m.status)practice.count++;
+      until=t+(m.status?1450:fast?340:1130);
+      changed=true;
+    }
+    if(changed||practice.refresh!==Math.floor(practice.elapsed/1000))updateBench(m);
+    changed=false;
+  }
+  function stopBench(){
+    if(!practice)return;
+    nav(4);report();
+  }
+  function battleResult(m){
+    const stats=`<div class="yStats"><b>参战</b><b>输出</b><b>承伤</b><b>治疗</b><b>封招</b>${m.team.map(u=>
+      `<span>${u.id<0?'主角':N[u.id].name}</span><span>${n(u.dealt)}</span><span>${n(u.taken)}</span><span>${n(u.healed)}</span><span>${u.control}</span>`).join('')}</div>`;
     let rewards=m.kind===3?'切磋好感 +'+m.earned:'勋章 +'+B.prize(m)+' · 残页 +'+(m.earned+(m.first?3:0));
     if(m.first)rewards+=' · 首胜称号「'+B.bosses[m.target][3]+'」';
     if(m.status===1&&m.kind!==3)rewards+=[' · 凤凰翎羽 ×1',' · '+B.gifts[(m.when+1)%12]+' ×1',' · 心得 ×3'][m.kind];
-    return heading(B.nameOf(m),'<b>'+m.turn+' / '+m.cap+' 轮</b>')+
-      `<div id="allianceStage" class="yStage">山海入画中…</div><div id="yFightInfo">
-      ${bar(m.hp/m.max*100,'pink')}<div class="yHealth"><strong>${n(m.hp)} / ${n(m.max)}</strong>
-      <span>${m.shield?'护盾 '+n(m.shield):m.minions?'树卫 '+n(m.minions):m.kind===0?'达成 '+m.earned+' / 4 档':result}</span></div>
-      <div class="yLineup">${m.team.map((u,i)=>`<span>${units(m)[i]}${bar(u.hp/u.max*100)}<small>${!u.hp?'倒下':u.frozen?'冰封':n(u.hp)}</small></span>`).join('')}</div>
-      ${m.status?card(heading(result+' · 奖励已结算')+tip(rewards)+stats+tray(act('finish','收起战报',0,'main'))):
-        tray(act('run',autoRun?'暂停':'继续')+act('step','单轮',0,'',autoRun)+act('fast',fast?'快进中':'快进')+
-          act('comboMode',m.auto?'自动合击':'手动合击')+act('combo',B.comboName(m)+' '+m.charge+'/3',0,'main',m.charge<3)+act('focus',m.tactic?'主角清怪':'主角集火')+act('quit','撤退',0,'warn'))}
-        ${heading('战况',m.kind===0?'本次首领次数已扣除':'')}<div class="yLog">${m.logs.map(l=>'<p>'+safe(l)+'</p>').join('')||'队伍已集结。离开本页自动暂停，回到本页续战。'}</div></div>`;
+    return card(heading(outcomes[m.status]+' · 奖励已结算')+tip(rewards)+stats+tray(act('finish','收起战报',0,'main')));
   }
-
+  const outcomes=['进行中','胜利','未能取胜','已撤退'];
+  function arena(){
+    if(practice)return benchView();
+    const m=match();
+    return heading(B.nameOf(m),'<b id="yRound"></b>')+
+      `<div id="allianceStage" class="yStage" role="img" aria-label="与${B.nameOf(m)}交战">山海入画中…</div>
+      <div id="yFightInfo">${bar(100,'pink')}<div class="yHealth"><strong></strong><span></span></div>
+      <div class="yLineup">${m.team.map(u=>`<span>${u.id<0?'主角':N[u.id].name}${bar(100)}<small></small></span>`).join('')}</div>
+      <div class="yControls">${tray(act('run','暂停')+act('step','单轮')+act('fast','快进')+
+          act('comboMode','自动合击')+act('combo','合击',0,'main')+act('focus','集火')+act('quit','撤退',0,'warn'))}</div>
+      ${heading('战况',m.kind===0?'本次首领次数已扣除':'')}<div class="yLog"></div></div>`;
+  }
+  function bindPanel(){
+    const ui=document.getElementById('yFightInfo'),get=q=>ui.querySelector(q);
+    const keys=['run','step','fast','comboMode','combo','focus'];
+    const buttons=keys.map(k=>get('[data-a="y-'+k+'"]'));
+    const round=document.getElementById('yRound'),health=get('.yHealth strong'),state=get('.yHealth span');
+    const bars=ui.querySelectorAll('.yBar>i'),hp=ui.querySelectorAll('.yLineup small');
+    const log=get('.yLog'),controls=get('.yControls');
+    const text=(el,value)=>{if(el.textContent!==value)el.textContent=value};
+    const fill=(bar,u)=>{bar.style.width=100*u.hp/u.max+'%'};
+    let lastTurn=-1,result=false;
+    return m=>{
+      dispose?.controls?.(!autoRun,fast);
+      if(lastTurn!==m.turn||result!==!!m.status){
+        lastTurn=m.turn;
+        text(round,m.turn+' / '+m.cap+' 轮');
+        fill(bars[0],m);text(health,n(m.hp)+' / '+n(m.max));
+        text(state,m.shield?'护盾 '+n(m.shield):m.minions?'树卫 '+n(m.minions):m.kind===0?'达成 '+m.earned+' / 4 档':outcomes[m.status]);
+        m.team.forEach((u,k)=>{
+          fill(bars[k+1],u);text(hp[k],!u.hp?'倒下':u.frozen?'冰封':n(u.hp));
+        });
+        if(!m.logs.length)text(log,'队伍已集结。离开本页自动暂停，回到本页续战。');
+        else{
+          if(!log.firstElementChild)log.textContent='';
+          const count=m.logs.length;
+          for(let k=0;k<count;k++){
+            const el=log.children[k]||log.appendChild(document.createElement('p'));
+            text(el,m.logs[k]);
+          }
+        }
+      }
+      if(m.status){
+        if(!result)controls.innerHTML=battleResult(m);
+        result=true;return;
+      }
+      const [run,step,quick,mode,combo,focus]=buttons;
+      text(run,autoRun?'暂停':'继续');step.disabled=autoRun;
+      text(quick,fast?'快进中':'快进');quick.setAttribute('aria-pressed',String(fast));
+      text(mode,m.auto?'自动合击':'手动合击');text(combo,B.comboName(m)+' '+m.charge+'/3');
+      combo.disabled=m.charge<3;text(focus,m.tactic?'主角清怪':'主角集火');
+    };
+  }
+  let updateFight;
   function leave(){
-    dispose?.();dispose=stage=null;owner=null;
+    dispose?.();dispose=stage=updateFight=null;owner=null;
+    if(practice){monitor.stop();fast=practice.previousFast;autoRun=practice.previousRun;practice=null}
   }
   function nav(which){
     close();changed=true;page=which;box.scrollTop=0;
@@ -302,12 +419,15 @@ function create({G,read,panel,btn,popup,close,notify,safe,n,openView,save,option
     nav(5);
   }
   function draw(reset=false){
-    const b=data(),s=read(),m=b.raid;
+    const b=data(),s=read(),m=match();
     if(owner&&owner!==m)leave();
     if(page===7&&!m)page=3;
     const stamp=[b.day,b.hours,s.lv,b.serial].join('-');
     if(!changed&&!reset&&lastTime===stamp)return;
     lastTime=stamp;changed=false;
+    if(page===7&&stage&&m===owner&&stage.isConnected){
+      updateFight(m);return;
+    }
     const scroll=reset?0:box.scrollTop;
     const menu=['仙缘录','传书'+(alert()?' •':''),'仙府','仙盟','首领'];
     const tabs=strip(menu,page===5?0:page===7?(m.kind===0?4:3):page,'page');
@@ -316,23 +436,22 @@ function create({G,read,panel,btn,popup,close,notify,safe,n,openView,save,option
     box.innerHTML=panel(title,tabs+body,'yUI');
     box._last=null;
     if(page===7){
-      const dest=document.getElementById('allianceStage');
-      if(stage&&owner===m)dest.replaceWith(stage);
-      else{
-        stage=dest;owner=m;
-        dispose=root.YunAlliance?.(stage,m,s.sex,()=>({...options(),reduced:s.reduced||root.matchMedia?.('(prefers-reduced-motion: reduce)').matches}));
-      }
+      if(stage)leave();
+      stage=document.getElementById('allianceStage');owner=m;
+      dispose=root.YunAlliance?.(stage,m,s.sex,!!practice);
+      updateFight=practice?updateBench:bindPanel();updateFight(m);
     }
     box.scrollTop=scroll;
   }
   function pulse(){
     if(!active())return;
+    if(practice){benchPulse();return}
     const m=data().raid;
     if(page===7&&m&&!m.status&&autoRun&&performance.now()>=until)advance(false);
     else draw();
   }
   function advance(manual){
-    if(!active()||!B.turn(G,read(),manual))return;
+    if(!active()||!B.turn(G,read(),manual,event=>root.YunBattle?.scenes?.publish(event,fast)))return;
     changed=true;until=performance.now()+(fast?340:1130);draw();save();
   }
   function handle(k,id){
@@ -340,6 +459,10 @@ function create({G,read,panel,btn,popup,close,notify,safe,n,openView,save,option
     const i=selected,p=get(i),r=N[i];
     changed=true;
     switch(k){
+    case 'report':return report();
+    case 'record':if(monitor.read().active){monitor.stop();return report()}monitor.start();close();notify('实测开始，可在画质与省电中查看');return;
+    case 'bench':return runBench();
+    case 'stopBench':return stopBench();
     case 'close':return close();
     case 'page':if(id===4)sync();return nav(id);
     case 'mail':return nav(1);

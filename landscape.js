@@ -97,14 +97,37 @@ function battleDpr(w,h,o,device=root.devicePixelRatio||1){
 let currentSheet=null,lastVisit=-1;
 const decks=[];
 function install(name,image){books.set(name,image)}
+// Cache source sheets separately from scene textures. Tokens prevent a slow
+// decode from reinstalling art evicted during a scene switch.
+const pending=new Map(),guests=[];
+function evict(name){pending.delete(name);books.delete(name)}
 function requestSheet(name){
   if(books.has(name)||!root.Image)return;
   const img=new root.Image();
-  books.set(name,null);
-  img.onload=()=>{if(books.has(name))install(name,img)};
-  img.onerror=()=>{setTimeout(()=>{if(!books.get(name)){books.delete(name);currentSheet=null}},30000)};
-  const version=/^(legends|duel)/.test(name)?'v14.5':name.startsWith('sword-')?'v14.4':'v14.3';
+  books.set(name,null);pending.set(name,img);
+  img.onload=()=>{
+    if(pending.get(name)!==img)return;
+    pending.delete(name);install(name,img);
+  };
+  img.onerror=()=>{setTimeout(()=>{
+    if(pending.get(name)===img){evict(name);currentSheet=null}
+  },15000)};
+  const version=name.startsWith('bonds/')?'v17.0':/^(legends|duel)/.test(name)?'v14.5':name.startsWith('sword-')?'v14.4':'v14.3';
   img.src=artBase+name+'.webp?v='+version;
+}
+function sheet(name){
+  if(name.startsWith('bonds/')){
+    const i=guests.indexOf(name);
+    if(i!==-1)guests.splice(i,1);
+    guests.push(name);
+    if(guests.length>8)evict(guests.shift());
+  }
+  requestSheet(name);return books.get(name);
+}
+function usage(){
+  let bytes=0;
+  for(const image of books.values())if(image)bytes+=image.naturalWidth*image.naturalHeight*4;
+  return {sheets:books.size,guests:guests.length,pending:pending.size,bytes};
 }
 function prepare(mob,female,reduced,portraits){
   requestSheet(heroSheet(female,portraits));requestSheet('realmscapes');
@@ -122,8 +145,8 @@ function prepare(mob,female,reduced,portraits){
     decks.push(id);
     if(decks.length>maxDecks){
       const old=decks.shift();
-      if(typeof old==='string')books.delete(old);
-      else{books.delete('legends'+old);books.delete('duel'+old)}
+      if(typeof old==='string')evict(old);
+      else{evict('legends'+old);evict('duel'+old)}
     }
   }
 }
@@ -135,7 +158,7 @@ function ready(mob,female,reduced=false,portraits=false){
 }
 function away(now){
   if(lastVisit<0||now-lastVisit<60000)return;
-  books.clear();decks.length=0;currentSheet=null;lastVisit=-1;
+  pending.clear();books.clear();decks.length=guests.length=0;currentSheet=null;lastVisit=-1;
 }
 function background(g,w,h,z){
   const img=books.get('realmscapes');
@@ -470,18 +493,25 @@ function start(read,sample=()=>{}){
   };
   function loop(now){
     const {state:s,view,settings:o,reduced,paused,modal}=read();
-    const frozen=paused||document.hidden;
-    const stage=modal==='showcase'?document.querySelector('#popup .skyline'):view==='zones'?document.querySelector('#sheet .skyline'):null;
+    const room=view==='bonds'?root.YunBattle?.scenes?.current():null;
+    const party=modal==='showcase'?null:room;
+    const frozen=paused||document.hidden||!!(party&&modal);
+    if(room)room.suspend(frozen||!party);
+    const stage=modal==='showcase'?document.querySelector('#popup .skyline'):view==='zones'?document.querySelector('#sheet .skyline'):party?.sky;
     const canvas=stage||(view==='home'?home:null);
     if(!stage){
       root.YunBattle?.leave();lastArena=null;away(now);
+      if(cacheKey){background.width=background.height=1;cacheKey=''}
     }
     if(!canvas&&home.dataset.painted){home.getContext('2d').clearRect(0,0,home.width,home.height);delete home.dataset.painted}
     if(!canvas||frozen){sample(now,0,false);previousTarget=null;setTimeout(()=>requestAnimationFrame(loop),220);return}
+    if(party?.sleeping&&!party.dirty&&canvas===previousTarget&&party.size===canvas.clientWidth&&party.profile===o&&party.reduced===reduced){
+      sample(now,0,false);setTimeout(()=>requestAnimationFrame(loop),90);return;
+    }
     const still=(reduced||o.eco)&&!stage;
     const fps=o.fps;
     const dt=now-last;
-    if(canvas===previousTarget&&(dt<1000/fps-1||(reduced||still)&&dt<900)){
+    if(canvas===previousTarget&&!party?.dirty&&(dt<1000/fps-1||(reduced||still)&&dt<900)){
       if(reduced||o.eco)setTimeout(()=>requestAnimationFrame(loop),still?180:o.eco?12:200);
       else requestAnimationFrame(loop);
       return;
@@ -490,15 +520,21 @@ function start(read,sample=()=>{}){
     previousTarget=canvas;last=now;
     const w=canvas.clientWidth,h=canvas.clientHeight;
     if(w&&h){
-      sample(now,fps,!reduced&&!o.eco&&o.preset===-1&&(!modal||modal==='showcase'));
+      sample(now,fps,!party?.paused&&!reduced&&!o.eco&&o.preset===-1&&(!modal||modal==='showcase'));
       const dpr=stage?battleDpr(w,h,o):Math.min(root.devicePixelRatio||1,o.dpr);
       // One frame clock drives either renderer. UI and simulation never depend on it.
       const frame=stage&&{
         sky:stage,arena:stage.parentElement,w,h,now,time:clock,settings:o,density:dpr,reduced,
         female:s.sex==='female',zone:Number(stage.dataset.zone),mob:Number(stage.parentElement.dataset.mob)
       };
-      if(frame){lastVisit=now;prepare(frame.mob,frame.female,reduced,o.portraits)}
-      if(frame&&root.YunBattle?.frame(frame,s.speed,!!modal)){
+      if(frame){
+        lastVisit=now;
+        if(party){
+          party.size=w;party.profile=o;party.reduced=reduced;
+          party.compose(frame);
+        }else prepare(frame.mob,frame.female,reduced,o.portraits);
+      }
+      if(frame&&root.YunBattle?.frame(frame,party?(party.fast?3:1):s.speed,!!modal||!!party?.paused)){
         if(reduced||o.eco)setTimeout(()=>requestAnimationFrame(loop),o.eco?46:300);
         else requestAnimationFrame(loop);
         return;
@@ -506,7 +542,8 @@ function start(read,sample=()=>{}){
       const g=target(canvas,w,h,dpr);
       g.clearRect(0,0,w,h);
       data.count=Math.ceil(53*o.particles);
-      if(stage){
+      if(party)party.native(g,frame);
+      else if(stage){
         const z=Number(stage.dataset.zone),code=[w,h,z,dpr,revision('realmscapes')].join();
         if(lastArena!==frame.arena||code!==cacheKey){
           lastArena=frame.arena;
@@ -525,5 +562,5 @@ function start(read,sample=()=>{}){
   requestAnimationFrame(loop);
   return {inhale(){data.tap=performance.now()}};
 }
-root.YunScenery={start,revision,install,ready,battleDpr,heroSheet,faceSheet,bladeTip,paintHero,monsterDeck,monsterCellSize,paintMonster,beat,strike,action,anchor,landscape,weatherAt,seal,halo,bolt,adept,circle,line,leaf,temple};
+root.YunScenery={start,sheet,usage,revision,install,ready,battleDpr,heroSheet,faceSheet,bladeTip,paintHero,monsterDeck,monsterCellSize,paintMonster,beat,strike,action,anchor,landscape,weatherAt,seal,halo,bolt,adept,circle,line,leaf,temple};
 })(typeof window==='undefined'?module.exports:window);

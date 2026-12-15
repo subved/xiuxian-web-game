@@ -7,7 +7,7 @@
   const X=(typeof module!=='undefined'&&module.exports?require('./paths.js'):root.YunPaths)(rewardDivisor);
   const Road=typeof module!=='undefined'&&module.exports?require('./road.js'):root.YunRoad;
   if(typeof module!=='undefined'&&module.exports)require('./bonds.js');
-  const Bonds=root.YunBonds;
+  const Bonds=root.YunBonds, Combat=root.YunCombat;
   const {need,ready}=Road;
   const realms = ['炼气','筑基','金丹','元婴','化神','炼虚','合体','大乘','渡劫'];
   const digits = '一二三四五六七八九';
@@ -880,12 +880,7 @@
     const support=X.support(s,b,p,critical);
     const art=castArt(s,b,m,p,skill,support);
     if(critical)X.record(s.paths,0);
-    const criticalPower=b.vow===8?Math.min(p.critDmg,130):p.critDmg;
-    let damage=support.damage+art.burn+Math.max(1,Math.round((p.atk*(1+art.mul)*(critical?criticalPower/100:1)*(.94+.12*rng())-m.def)*bossFactor(s,b)));
-    if(b.vow===6&&b.turn<=3)damage=Math.round(damage*.65);
-    const recovery=art.heal+(divine(s.equip[2]) ? .03 : 0)+support.healing;
-    const reduced=b.mutation===4||b.vow===3||b.vow===9;
-    const heal=state==='ban'?0:Math.min(Math.max(0,p.hp-b.hp),Math.round(recovery*p.hp*(reduced?.5:1)));
+    const {damage,heal}=Combat.outgoing(b,p,m.def,support,art,state,critical,bossFactor(s,b),divine(s.equip[2]),rng());
     b.hp+=heal;
     if(skill)b.cd[cast]=skill.cd;
     const blocked=wound(b,m,damage);
@@ -904,17 +899,12 @@
     if(restore)b.enemy=Math.min(m.hp,b.enemy+Math.round(m.hp*restore));
     if(!aura(b))delete b.ward;
     if(aura(b)==='shield'&&b.turn%4===0)b.ward=Math.round(m.hp*.06);
-    const attack=m.atk*(b.rage?1+rageBonus(b.z)/100:1)*(b.vow===1&&b.turn%3===0?1.3:1);
-    const armor=b.vow===4||b.tower&&b.tower%4===0 ? .7 : 1;
-    const incoming=Math.max(1,Math.round(attack*scale-p.def*(1-pierce)*armor))+Math.round(p.hp*burn);
-    const extra=state==='summon'?Math.round(attack*.25):0;
-    const reflect=state==='reflect'||b.mutation===3?Math.round(Math.min((damage-blocked)*.08,p.hp*.04)):0;
-    const scorch=b.turn%3===0?Math.round(p.hp*(b.vow===2?.03:b.vow===9?.06:0)):0;
-    const hit=(stun?0:Math.max(1,Math.round((incoming+extra)*support.guard*(divine(s.equip[1]) ? .8 : 1))))+reflect+scorch;
+    const {hit,extra,reflect}=Combat.incoming(b,p,m.atk,b.rage?rageBonus(b.z):0,scale,pierce,burn,
+      event.damage,state,stun,support.guard,divine(s.equip[1]));
     if(b.mutation===2)b.enemy=Math.min(m.hp,b.enemy+Math.round(Math.min(b.hp,hit)*.25));
     b.hp=Math.max(0,b.hp-hit);event.incoming=hit;
     if(!b.hp&&b.trial&&!b.protected&&s.bonds?.partner>=0){
-      b.protected=true;b.hp=Math.ceil(p.hp*.12);line(b,'道侣护法 · 留住一线生机');
+      b.protected=true;event.rescued=true;b.hp=Math.ceil(p.hp*.12);line(b,'道侣护法 · 留住一线生机');
     }
     if(!stun&&hit>0)X.record(s.paths,2);
     event.counter=name;event.stun=!!stun;event.guard=!!(hit&&support.guard<1);
@@ -922,7 +912,7 @@
     line(b,event.skill+(critical?'暴击':'')+' −'+event.damage+(blocked?' 盾吸收 '+blocked:'')+(heal?' 回复 '+heal:'')+
       '  '+clash+(extra&&!stun?'·协击':'')+(reflect?'·反弹':'')+(hit?' −'+hit:''));
     if(!b.hp&&!b.revived&&s.paths.companion===6){
-      b.revived=true;b.hp=Math.ceil(p.hp*.35);line(b,'神凰涅槃 · 重燃生机！');
+      b.revived=true;event.revived=true;b.hp=Math.ceil(p.hp*.35);line(b,'神凰涅槃 · 重燃生机！');
     }
     if(b.hp<=0)endRound(s,'loss');
     else if(hit){

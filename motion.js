@@ -64,6 +64,34 @@ function beat(t,critical,fast){
   if(!critical||fast||t<=.28)return t;
   return t<.35 ? .28:.28+(t-.35)*.72/.65;
 }
+// Duration is fixed at the moment a turn resolves. Never use the next
+// round's speed, and always reserve a recovery window before it begins.
+function duration(speed,finisher=false,party=false){
+  return speed===.5?1734:speed===3?(party?300:303):finisher?1000:867;
+}
+function progress(now,cue){
+  return cue?beat(clamp((now-cue.at)/cue.duration),cue.critical,cue.fast):1;
+}
+function track(p,actor,hero,lead,fast,fps){
+  const phase=(x,d)=>clamp((p-x)/d);
+  const gone=!actor.hp,fall=actor.fall?smooth(phase(.68,.29)):Number(gone);
+  const rise=actor.revive?arc(phase(0,.58)):0;
+  const impact=actor.hit||actor.taken>0;
+  const recoil=impact?arc(phase(.594,.27)):0;
+  const attacking=actor.damage>0||actor.cast;
+  const charge=attacking?arc(phase(0,.19)):0;
+  const run=attacking?smooth(phase(.126,.136))-smooth(phase(.331,.205)):0;
+  const flinch=recoil>.10||fall>.01;
+  let frame=0;
+  if(hero){
+    if(attacking||impact&&p>=.55)frame=heroFrame(p,impact,false,gone,fast&&fps<=30,fps<=15);
+    if(fall>0)frame=14;
+  }else if(flinch)frame=5;
+  else if(attacking)frame=p<.12?1:p<.218?2:p<.366?3:p<.517?4:0;
+  const state=fall>0?'death':rise>0?'revive':flinch?'hit':!attacking?'idle':
+    p<.126?'charge':p<.218?'move':p<.366?'attack':p<.54?'move':'idle';
+  return {state,frame,charge,run:run*(lead?1:.26),recoil,fall,rise};
+}
 function strike(host,cue){attacks.set(host,cue)}
 function canReturn(cue){
   return !!(cue?.incoming&&!cue.stun&&(!cue.defeated||cue.reflected));
@@ -72,12 +100,11 @@ function action(f,a,b,cue){
   cue=cue||attacks.get(f.arena);
   if(f.reduced||(cue?.mob!=null&&cue.mob!==f.mob))cue=undefined;
   const still=f.reduced||f.settings.eco,t=still?0:f.time;
-  let p=cue?clamp((f.now-cue.at)/cue.duration):1;
+  const p=progress(f.now,cue);
   // A downed enemy stays out until the encounter changes, including the
   // small delay between the end of a visual and the next simulation tick.
   const down=p===1&&!!cue?.defeated&&cue.mob!=null;
   if(p===1)cue=undefined;
-  else p=beat(p,cue.critical,cue.fast);
   const phase=(start,duration)=>clamp((p-start)/duration);
   const move=family(f.mob);
   const [wind,reach,jump,weight,lift,prepare,land]=styles[move];
@@ -125,5 +152,5 @@ function action(f,a,b,cue){
   return {cue,p,frame,dx,dy,dash,gather,fall,vanished,block,knock,flash,ex,ey,
     enemyFrame,move,brace,drive,air:still?0:rise,reflected:!!stagger};
 }
-root.YunMotion={action,beat,heroFrame,canReturn,family,strike};
+root.YunMotion={action,beat,heroFrame,canReturn,family,strike,track,progress,duration};
 })(typeof window==='undefined'?module.exports:window);

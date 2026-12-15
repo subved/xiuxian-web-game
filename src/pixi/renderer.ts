@@ -1,3 +1,4 @@
+import {ensemble} from './ensemble';
 import {Container,Sprite,Texture,WebGLRenderer} from 'pixi.js';
 import type {Cast,Frame,Factory,Point} from './model';
 
@@ -132,7 +133,10 @@ export const createBattle:Factory=async (art,onLoss)=>{
     for(const t of poses.values())t.destroy(true);
     poses.clear();poseKey='';
   }
+  const group=ensemble(renderer);
+  let inParty=false;
   function release(){
+    group.release();inParty=false;
     clearPoses();free(scene);clearMonster();room='';
     cast=lastHost=undefined;
   }
@@ -165,6 +169,8 @@ export const createBattle:Factory=async (art,onLoss)=>{
   }
   function paint(f:Frame){
     if(destroyed||renderer.gl.isContextLost())throw new Error('WebGL context lost');
+    if(inParty!==!!f.party){release();inParty=!!f.party}
+    if(f.party){group.draw(f);return}
     const {arena,w,h,zone:z,female,now,settings:o}=f;
     const dpr=f.density??art.battleDpr(w,h,o,globalThis.devicePixelRatio||1);
     const key=[w,h,z,dpr,art.revision('realmscapes')].join('/');
@@ -275,10 +281,17 @@ export const createBattle:Factory=async (art,onLoss)=>{
     renderer.render(stage);
   }
   return {canvas,version:'WebGL '+renderer.context.webGLVersion,draw:paint,cast:e=>{cast=e},
+    bytes(){
+      // Count unique live scene textures, leaving backend overhead out of the estimate.
+      const set=new Set([...shared,...poses.values(),...monsterPoses.values(),scene.texture]);
+      set.delete(Texture.EMPTY);
+      let total=group.bytes();for(const t of set)total+=4*t.width*t.height;
+      return total;
+    },
     release,destroy(){
       if(destroyed)return;
       destroyed=true;canvas.removeEventListener('webglcontextlost',lost);
-      release();stage.destroy({children:true});for(const t of shared)t.destroy(true);
+      release();group.destroy();stage.destroy({children:true});for(const t of shared)t.destroy(true);
       renderer.destroy();canvas.remove();
     }};
 };

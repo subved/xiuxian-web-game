@@ -2,7 +2,10 @@
 export interface DrawSettings {
   dpr:number; fps:number; particles:number; eco:boolean; quality:number; name:string; portraits?:boolean
 }
+export interface SpriteItem {image:HTMLCanvasElement; x:number;y:number;w:number;h:number;alpha:number;angle:number}
 export interface Frame {
+  party?:SpriteItem[];
+  scene?:string;
   sky:HTMLCanvasElement; arena:HTMLElement; w:number; h:number; now:number; time:number;
   settings:DrawSettings; density?:number; reduced:boolean; female:boolean; zone:number; mob:number;
 }
@@ -15,6 +18,7 @@ export interface GPU {
   canvas:HTMLCanvasElement; version:string;
   draw:(frame:Frame)=>void;
   cast:(event:Cast)=>void;
+  bytes:()=>number;
   release:()=>void;
   destroy:()=>void;
 }

@@ -91,8 +91,23 @@
 .yWorld p{color:#deeee7;font-size:.9rem;margin:0}
 .yWorld i,.yBoss i{display:block;flex:none;width:38%;max-width:174px;aspect-ratio:1;background-size:300% 100%;background-position:0 50%}
 .yBoss i{width:72px}
-.yStage{overflow:hidden;aspect-ratio:2;width:100%;display:grid;place-items:center;background:#163746;color:#efdba9;border-radius:9px}
-.yStage canvas{width:100%;height:100%;display:block;max-width:100%}
+.yStage{position:relative;isolation:isolate;contain:layout paint;overflow:hidden;aspect-ratio:2;width:100%;display:grid;place-items:center;background:#163746;color:#efdba9;border-radius:9px}
+.yStage canvas,.yStrikes{position:absolute;inset:0;width:100%;height:100%;display:block;pointer-events:none;max-width:100%;z-index:0}
+.yStage[data-pixi] .partySky{visibility:hidden}
+.yStage::after{content:'';position:absolute;inset:0;pointer-events:none;border-radius:9px;box-shadow:inset 0 0 0 1px #ffdd9775,inset 0 0 16px #03223862}
+.yStrikes{z-index:1}
+.yStage canvas{transform:translateZ(0)}
+body:is([data-view=bonds],[data-view=zones]) :is(#nav,.panelTitle,#underlay,.currency,.round,#person:before){backdrop-filter:none}
+body:is([data-view=bonds],[data-view=zones]) #underlay{background:#0c202aa3}
+#battleDriver{max-width:68%;text-align:right}
+.yStrikes span{position:absolute;transform:translate(-50%,-50%);font:700 clamp(12px,3.4vw,20px)/1.2 var(--serif);white-space:nowrap;text-shadow:0 1px 2px #030d1c,0 0 4px #000,0 0 8px #071830}
+.yStrikes span[hidden]{display:none}
+.yStrikes span:first-child{background:linear-gradient(90deg,transparent,#0e243cdb 25% 75%,transparent);padding:3px 29px;letter-spacing:.17em}
+.yStrikes span:nth-child(2){font-size:clamp(15px,4.3vw,25px)}
+.yControls button[aria-pressed=true]{color:#fff6d4;background:#27635b}
+.yLineup .yBar i,#yFightInfo>.yBar i{transition:width .16s ease-out}
+@media(prefers-reduced-motion:reduce){#yFightInfo .yBar i{transition:none}}
+body.reduce #yFightInfo .yBar i{transition:none}
 .yHealth{font-size:.86rem;margin-top:5px}
 .yLineup{margin:8px 0;font-size:.87rem}
 .yLineup span{gap:1px}

@@ -33,7 +33,7 @@ function create({get,btn,icon,beast,pet,popup,notify,toggle,close,G}){
   const device=root.YunRuntime.createQuality(navigator,()=>performance.now());
   let lastProfile,combined;
   function effective(){
-    const current=device.current(o);
+    const current=device.current(root.YunBattle?.scenes?.current()?.bench&&o.autoEco?{...o,autoEco:false}:o);
     if(lastProfile!==current){lastProfile=current;combined={...o,...current}}
     return combined;
   }
@@ -167,6 +167,7 @@ function create({get,btn,icon,beast,pet,popup,notify,toggle,close,G}){
       '<a class="labLink" href="./lab/index.html">测试本机战斗帧率 ›</a>':'';
     panel('画质与省电',`<div class="qualityLine"><strong id="qualityStatus">${summary(status)}</strong><small id="deviceAdvice">设备建议 · ${status.recommended}</small></div>
       <div class="avSelect profiles">${modes.map((name,i)=>`<button data-a="fx-preset" data-id="${i}" aria-pressed="${o.preset===i-1}" class="${o.preset===i-1?'selected':''}">${name}</button>`).join('')}</div>
+      ${root.YunBattle?.profile?'<div class="avLabel"><strong>战斗实测</strong>'+btn('y-report','五人试阵与报告 ›','labLink')+'</div>':''}
       <p class="jNote">省电 15 帧，流畅 30 帧，高清与极致最高 60 帧。高分屏可选极致，看清更多衣纹细节。自动模式会在持续掉帧时降低画质。</p>
       ${battleLook()}
       ${!trial&&root.YunBattle?`<div class="avLabel"><strong>战斗渲染</strong><small id="battleDriver">${root.YunBattle.status()}</small></div>
@@ -175,7 +176,7 @@ function create({get,btn,icon,beast,pet,popup,notify,toggle,close,G}){
       <div class="rule"><span>动态效果</span>${toggle('reduce',s.reduced?'关':'开',!s.reduced)}</div>
       ${o.preset===-1||o.preset>=2?`<div class="avLabel"><strong>最高帧率</strong>${selector('fps',['30 帧','60 帧'])}</div>`:''}
       <div class="avLabel"><strong>洞府天气</strong></div>${selector('weather',['随时辰','晴','雾','雨','雪'])}
-      ${switcher('shake','高清以上 · 1 倍速暴击震屏') }${switcher('skip','自动简化重复演出')}
+      ${switcher('shake','高清以上 · 常速暴击及组队命中震屏') }${switcher('skip','自动简化重复演出')}
       <p class="jNote">${motion.matches?'当前设备偏好减少动态效果，已采用静态显示。':''}触碰屏幕即可退出自动省电。画质不影响连战倍速和收益。切到后台后，秘境按 1 倍速结算。</p>${link}
       <div class="actions">${btn('settings','返回设置')}${btn('home','查看洞府','btn primary')}</div>`,'graphics');
   }

@@ -1,6 +1,30 @@
 /* Generated from src/bonds.ts by npm run build. */
 var YunBuild = (function(exports) {
   "use strict";
+  function outgoing(b, p, enemyDef, aid2, art, aura, critical, bonus2, divine, roll) {
+    const criticalPower = b.vow === 8 ? Math.min(p.critDmg, 130) : p.critDmg;
+    let damage = aid2.damage + art.burn + Math.max(1, Math.round((p.atk * (1 + art.mul) * (critical ? criticalPower / 100 : 1) * (0.94 + 0.12 * roll) - enemyDef) * bonus2));
+    if (b.vow === 6 && b.turn <= 3) damage = Math.round(damage * 0.65);
+    const recovery = art.heal + (divine ? 0.03 : 0) + aid2.healing;
+    const reduced = b.mutation === 4 || b.vow === 3 || b.vow === 9;
+    const heal2 = aura === "ban" ? 0 : Math.min(Math.max(0, p.hp - b.hp), Math.round(recovery * p.hp * (reduced ? 0.5 : 1)));
+    return { damage, heal: heal2 };
+  }
+  function incoming(b, p, atk, rage, scale, pierce, burn, damage, aura, stun, guard, divine) {
+    const attack = atk * (b.rage ? 1 + rage / 100 : 1) * (b.vow === 1 && b.turn % 3 === 0 ? 1.3 : 1);
+    const armor = b.vow === 4 || b.tower && b.tower % 4 === 0 ? 0.7 : 1;
+    const base = Math.max(1, Math.round(attack * scale - p.def * (1 - pierce) * armor)) + Math.round(p.hp * burn);
+    const extra = aura === "summon" ? Math.round(attack * 0.25) : 0;
+    const reflect = aura === "reflect" || b.mutation === 3 ? Math.round(Math.min(damage * 0.08, p.hp * 0.04)) : 0;
+    const scorch = b.turn % 3 === 0 ? Math.round(p.hp * (b.vow === 2 ? 0.03 : b.vow === 9 ? 0.06 : 0)) : 0;
+    const hit2 = (stun ? 0 : Math.max(1, Math.round((base + extra) * guard * (divine ? 0.8 : 1)))) + reflect + scorch;
+    return { hit: hit2, extra, reflect };
+  }
+  const Combat = /* @__PURE__ */ Object.freeze(/* @__PURE__ */ Object.defineProperty({
+    __proto__: null,
+    incoming,
+    outgoing
+  }, Symbol.toStringTag, { value: "Module" }));
   const gifts = ["月华兰", "朱果", "清心丹", "桃花酿", "悟道茶", "白玉簪", "残缺剑谱", "溪山图", "凤凰翎羽", "寒玉", "千年灵芝", "星砂"];
   const roles = ["剑修", "体修", "医修", "法修", "阵修", "毒修", "御灵", "魔修"];
   const strategies = ["集火首领", "先清小怪", "护卫主角", "护卫危者", "半血救援", "破盾留招", "濒危援救"];
@@ -638,6 +662,237 @@ var YunBuild = (function(exports) {
     ["混沌天龙", "气血降至 70% 和 35% 时狂暴，末阶段全体雷击", "万雷陨世", "雷龙珠"],
     ["镇岳金狮", "金狮镇守，破阵后可得演武勋章", "金狮长啸", "狮心令"]
   ];
+  function comboName(m) {
+    var _a, _b;
+    return m.pair === -2 ? "同心共命" : (_b = (_a = links[m.pair]) == null ? void 0 : _a[3]) != null ? _b : "同道合击";
+  }
+  const write = (m, msg) => {
+    m.logs.unshift("第 " + m.turn + " 轮 · " + msg);
+    if (m.logs.length > 48) m.logs.pop();
+  };
+  const alive = (m) => m.team.filter((u) => u.hp > 0);
+  const health = (u) => u.hp / u.max;
+  const user = (u) => u.id < 0 ? "你" : roster[u.id].name;
+  function heal(who, u, n) {
+    const amount = Math.min(u.max - u.hp, Math.round(n));
+    who.healed += amount;
+    u.hp += amount;
+    u.frozen = 0;
+  }
+  function hurt(u, n) {
+    const amount = Math.max(0, Math.round(n)), blocked = Math.min(u.guard, amount);
+    u.guard -= blocked;
+    const hit2 = Math.min(u.hp, amount - blocked);
+    u.hp -= hit2;
+    u.taken += hit2;
+    return hit2;
+  }
+  function hit(m, u, n, swarm = false) {
+    let d = Math.round(n);
+    if (swarm && m.minions > 0) {
+      const a = Math.min(d, m.minions);
+      m.minions -= a;
+      u.dealt += a;
+      d -= a;
+    }
+    if (m.shield > 0) {
+      const shield = Math.min(d, m.shield);
+      m.shield -= shield;
+      d -= shield;
+      u.dealt += shield;
+      if (m.kind === 0 && m.target === 4) hurt(u, shield * 0.18);
+    }
+    d = Math.min(m.hp, d);
+    m.hp -= d;
+    u.dealt += d;
+    if (m.kind === 0 && m.target === 2 && m.phase === 0 && m.hp <= m.max * 0.2) {
+      m.phase = 1;
+      m.hp += Math.round(m.max * 0.3);
+      write(m, "朱雀涅槃，重燃三成气血");
+    }
+    if (m.kind === 0 && m.target === 6) m.phase = m.hp <= m.max * 0.35 ? 2 : m.hp <= m.max * 0.7 ? 1 : 0;
+    m.earned = Math.max(m.earned, Math.floor((m.max - m.hp) * 4 / m.max));
+  }
+  function snapshot(m) {
+    return m.team.map((u) => ({
+      hp: u.hp,
+      damage: u.dealt,
+      taken: u.taken,
+      healed: u.healed,
+      guard: u.guard,
+      revived: u.revived,
+      cast: false,
+      hit: false
+    }));
+  }
+  function alliesAttack(G, b, m, z, t, history) {
+    var _a, _b;
+    let stop = false;
+    const allies = alive(m);
+    if (m.combo) {
+      const lead = allies[0], type = m.pair === -2 ? 5 : (_a = linkKinds[m.pair]) != null ? _a : -1;
+      m.charge = 0;
+      hit(m, lead, allies.reduce((v, u) => v + u.atk, 0) * (type === 0 ? 2 : type === -1 ? 0.65 : 1.14), true);
+      if (type === 1 || type === 5) for (const u of allies) heal(lead, u, 0.22 * u.max);
+      if (type === 1) m.poison = 3;
+      if (type === 2) {
+        m.shield = 0;
+        m.weaken = 3;
+      }
+      if (type === 3) {
+        stop = true;
+        lead.control++;
+      }
+      if (type === 4 || type === 5) for (const u of allies) u.guard += Math.round(u.max * 0.25);
+      write(m, comboName(m) + "发动");
+    }
+    let aura = 0, protector;
+    const special = z === 3 && t % 3 === 1 && t > 1;
+    for (const u of allies) {
+      if (u.hp <= 0 || !m.hp) continue;
+      if (u.frozen) {
+        u.frozen--;
+        continue;
+      }
+      const living = alive(m);
+      const low = living.slice().sort((a, c) => health(a) - health(c))[0];
+      const hero = m.team[0], guard = u.plan === 2 && hero.hp ? hero : low;
+      const support = u.plan === 4 && health(low) < 0.5 || u.plan === 6 && health(low) < 0.25;
+      const skill = !special && ((t + u.id + 1) % 3 === 1 || support || u.plan === 5 && m.shield > 0) && (u.plan !== 5 || m.shield > 0 || t >= m.cap - 2);
+      history[m.team.indexOf(u)].cast = skill && (u.id >= 0 || m.art >= 0);
+      let dmg = u.atk * (skill ? 1.55 : 1);
+      if (u.id < 0) {
+        dmg += u.atk * (m.pet + (m.artifact >= 0 ? 0.14 : 0) + (b.heroRelic ? 0.08 : 0) + Math.min(0.2, b.heroArt * 0.03));
+        if (skill && m.art >= 0) dmg += u.atk * (((_b = G.spells[m.art]) == null ? void 0 : _b.mul) || 1) * (0.45 + 0.1 * m.mastery);
+      } else {
+        if (u.plan === 2 || u.plan === 3) {
+          guard.guard += Math.round(u.def * 0.7);
+          dmg *= 0.92;
+        }
+        if (support && skill) {
+          heal(u, low, low.max * (u.plan === 6 ? 0.29 : 0.14));
+          dmg *= 0.65;
+        }
+        if (u.role === 1) {
+          protector = u;
+          if (skill) guard.guard += Math.round(u.max * 0.24);
+        }
+        if (u.role === 2 && !special) {
+          const dead = m.team.find((v) => !v.hp && !v.revived);
+          if (dead && skill) {
+            dead.revived = true;
+            heal(u, dead, dead.max * 0.33);
+            write(m, user(u) + "起死回生");
+          } else heal(u, low, low.max * (skill ? 0.31 : 0.075));
+        }
+        if (u.role === 4) {
+          aura = 0.15;
+          if (skill) for (const v of living) v.guard += Math.round(v.max * 0.09);
+        }
+        if (skill) {
+          if (u.role === 0) {
+            dmg *= 1.38;
+            if (u.id === 9) m.weaken = 2;
+          }
+          if (u.role === 3) {
+            if (u.id === 8) m.burn = 3;
+            else {
+              stop = true;
+              u.control++;
+            }
+          }
+          if (u.role === 5) m.poison = 3;
+          if (u.role === 6) {
+            dmg += u.atk * 0.8;
+            if (u.id === 10) m.weaken = 2;
+          }
+          if (u.role === 7) {
+            hurt(u, Math.min(u.hp - 1, u.max * 0.07));
+            dmg *= 1.8;
+          }
+          if (u.plan === 5 && m.shield) dmg *= 2;
+          write(m, user(u) + " · " + roster[u.id].skill);
+        }
+      }
+      hit(m, u, dmg * (1 + aura + (m.weaken ? 0.2 : 0)), u.plan === 1 || u.id === -1 && m.tactic === 1);
+    }
+    const first = alive(m)[0];
+    if (m.hp && first && (m.poison || m.burn)) {
+      hit(m, first, m.max * ((m.poison ? 0.015 : 0) + (m.burn ? 0.018 : 0)));
+      if (m.poison) m.poison--;
+      if (m.burn) m.burn--;
+    }
+    return { stop, aura, protector };
+  }
+  function retaliate(m, z, t, aura, protector, history) {
+    const live = alive(m), strong = t % 3 === 0;
+    if (z === 0) {
+      if (t % 4 === 1) m.minions = Math.round(m.max * 0.045);
+      if (m.minions) m.hp = Math.min(m.max, m.hp + Math.round(m.max * 0.024));
+    }
+    if (z === 4 && t % 3 === 1) m.shield = Math.round(m.max * 0.1);
+    if (z === 1 && strong || z === 5 && t % 4 === 0) {
+      live[t % live.length].frozen = 1;
+      if (z === 5) {
+        m.charge = 0;
+        live[(t + 1) % live.length].frozen = 1;
+      }
+    }
+    const all = strong || m.phase === 2;
+    const target = (protector == null ? void 0 : protector.hp) ? protector : live[t % live.length];
+    m.event = m.team.indexOf(target) + 1;
+    let total = 0;
+    for (const v of live) {
+      const power = m.power * (1 + m.phase * 0.18) * (m.weaken ? 0.77 : 1) * (1 - aura) * (m.ward ? 0.96 : 1);
+      const direct = all || target === v ? Math.max(1, power * (all ? 0.84 : 1.22) - v.def) : 0;
+      history[m.team.indexOf(v)].hit = all || target === v;
+      total += hurt(v, direct + (z === 2 ? v.max * 0.035 : 0) + (m.minions ? m.power * 0.26 : 0));
+    }
+    if (z === 3 && strong) m.hp = Math.min(m.max, m.hp + total);
+    if (strong && z >= 0) write(m, bosses[z][2] + " · 伤害 " + total);
+  }
+  function resolveRound(G, b, m, manual) {
+    const t = ++m.turn, z = m.kind === 0 ? m.target : -1;
+    const start = m.hp, phase = m.phase, history = snapshot(m);
+    m.combo = m.charge >= 3 && (manual || m.auto);
+    m.event = 0;
+    const { stop, aura, protector } = alliesAttack(G, b, m, z, t, history);
+    const deltas = m.team.map((u, i) => u.dealt - history[i].damage);
+    m.focus = deltas.reduce((best, v, i) => v > deltas[best] ? i : best, 0);
+    if (m.hp && alive(m).length && !stop) retaliate(m, z, t, aura, protector, history);
+    if (m.weaken) m.weaken--;
+    m.charge = Math.min(3, m.charge + 1);
+    write(m, (stop ? "封招成功 · " : "") + "敌方气血 " + (m.hp > start ? "+" : "−") + Math.abs(start - m.hp));
+    const actors = m.team.map((u, i) => {
+      const prev = history[i], taken = u.taken - prev.taken;
+      return {
+        id: u.id,
+        role: u.role,
+        hp: u.hp,
+        cast: prev.cast,
+        damage: deltas[i],
+        taken,
+        hit: prev.hit,
+        heal: Math.max(0, u.hp + taken - prev.hp),
+        healed: u.healed - prev.healed,
+        shield: u.guard > prev.guard,
+        fall: prev.hp > 0 && !u.hp,
+        revive: !prev.revived && u.revived
+      };
+    });
+    return {
+      turn: t,
+      combo: m.combo,
+      focus: m.focus,
+      reply: m.event - 1,
+      actors,
+      stopped: stop,
+      damage: Math.max(0, start - m.hp),
+      defeated: !m.hp,
+      rebirth: z === 2 && phase === 0 && m.phase === 1,
+      finished: !m.hp || !alive(m).length || t >= m.cap
+    };
+  }
   function join(s, i) {
     const b = bonds(s), p = b.people[i];
     if (b.party.includes(i)) {
@@ -671,10 +926,6 @@ var YunBuild = (function(exports) {
     const b = bonds(s);
     const linked = links.findIndex(([a, c], k) => bit(b.joints, k) && ids.includes(a) && ids.includes(c));
     return b.partner >= 0 && ids.includes(b.partner) && b.people[b.partner].points >= 1e3 ? -2 : linked;
-  }
-  function comboName(m) {
-    var _a, _b;
-    return m.pair === -2 ? "同心共命" : (_b = (_a = links[m.pair]) == null ? void 0 : _a[3]) != null ? _b : "同道合击";
   }
   function begin(G, s, kind, target) {
     var _a;
@@ -752,54 +1003,7 @@ var YunBuild = (function(exports) {
     if (kind === 3) b.people[target].acts |= 1 << 7;
     return true;
   }
-  const write = (m, msg) => {
-    m.logs.unshift("第 " + m.turn + " 轮 · " + msg);
-    if (m.logs.length > 48) m.logs.pop();
-  };
   const nameOf = (m) => m.kind === 3 ? roster[m.target].name : m.kind === 2 ? "镇岳金狮 · 宗门大比" : m.kind === 1 ? "镇岳金狮 · 试剑台" : bosses[m.target][0];
-  const alive = (m) => m.team.filter((u) => u.hp > 0);
-  const health = (u) => u.hp / u.max;
-  const user = (u) => u.id < 0 ? "你" : roster[u.id].name;
-  function heal(who, u, n) {
-    const amount = Math.min(u.max - u.hp, Math.round(n));
-    who.healed += amount;
-    u.hp += amount;
-    u.frozen = 0;
-  }
-  function hurt(u, n) {
-    const amount = Math.max(0, Math.round(n)), blocked = Math.min(u.guard, amount);
-    u.guard -= blocked;
-    const hit2 = Math.min(u.hp, amount - blocked);
-    u.hp -= hit2;
-    u.taken += hit2;
-    return hit2;
-  }
-  function hit(m, u, n, swarm = false) {
-    let d = Math.round(n);
-    if (swarm && m.minions > 0) {
-      const a = Math.min(d, m.minions);
-      m.minions -= a;
-      u.dealt += a;
-      d -= a;
-    }
-    if (m.shield > 0) {
-      const shield = Math.min(d, m.shield);
-      m.shield -= shield;
-      d -= shield;
-      u.dealt += shield;
-      if (m.kind === 0 && m.target === 4) hurt(u, shield * 0.18);
-    }
-    d = Math.min(m.hp, d);
-    m.hp -= d;
-    u.dealt += d;
-    if (m.kind === 0 && m.target === 2 && m.phase === 0 && m.hp <= m.max * 0.2) {
-      m.phase = 1;
-      m.hp += Math.round(m.max * 0.3);
-      write(m, "朱雀涅槃，重燃三成气血");
-    }
-    if (m.kind === 0 && m.target === 6) m.phase = m.hp <= m.max * 0.35 ? 2 : m.hp <= m.max * 0.7 ? 1 : 0;
-    m.earned = Math.max(m.earned, Math.floor((m.max - m.hp) * 4 / m.max));
-  }
   function prize(m) {
     return 1 + m.earned * (1 + (m.kind === 0 ? m.target : 0)) + (m.first ? 5 : 0);
   }
@@ -834,139 +1038,12 @@ var YunBuild = (function(exports) {
     settle(s, m, true);
     return true;
   }
-  function turn(G, s, manual = false) {
-    var _a, _b;
+  function turn(G, s, manual = false, publish) {
     const b = bonds(s), m = b.raid;
     if (!m || m.status || manual && m.charge < 3) return false;
-    const t = ++m.turn, z = m.kind === 0 ? m.target : -1;
-    const start = m.hp, old = m.team.map((u) => u.dealt);
-    let stop = false;
-    m.combo = m.charge >= 3 && (manual || m.auto);
-    m.event = 0;
-    const allies = alive(m);
-    if (m.combo) {
-      const lead = allies[0], type = m.pair === -2 ? 5 : (_a = linkKinds[m.pair]) != null ? _a : -1;
-      m.charge = 0;
-      hit(m, lead, allies.reduce((v, u) => v + u.atk, 0) * (type === 0 ? 2 : type === -1 ? 0.65 : 1.14), true);
-      if (type === 1 || type === 5) for (const u of allies) heal(lead, u, 0.22 * u.max);
-      if (type === 1) m.poison = 3;
-      if (type === 2) {
-        m.shield = 0;
-        m.weaken = 3;
-      }
-      if (type === 3) {
-        stop = true;
-        lead.control++;
-      }
-      if (type === 4 || type === 5) for (const u of allies) u.guard += Math.round(u.max * 0.25);
-      write(m, comboName(m) + "发动");
-    }
-    let aura = 0, protector;
-    const special = z === 3 && t % 3 === 1 && t > 1;
-    for (const u of allies) {
-      if (u.hp <= 0 || !m.hp) continue;
-      if (u.frozen) {
-        u.frozen--;
-        continue;
-      }
-      const living = alive(m);
-      const low = living.slice().sort((a, c) => health(a) - health(c))[0];
-      const hero = m.team[0], guard = u.plan === 2 && hero.hp ? hero : low;
-      const support = u.plan === 4 && health(low) < 0.5 || u.plan === 6 && health(low) < 0.25;
-      const skill = !special && ((t + u.id + 1) % 3 === 1 || support || u.plan === 5 && m.shield > 0) && (u.plan !== 5 || m.shield > 0 || t >= m.cap - 2);
-      let dmg = u.atk * (skill ? 1.55 : 1);
-      if (u.id < 0) {
-        dmg += u.atk * (m.pet + (m.artifact >= 0 ? 0.14 : 0) + (b.heroRelic ? 0.08 : 0) + Math.min(0.2, b.heroArt * 0.03));
-        if (skill && m.art >= 0) dmg += u.atk * (((_b = G.spells[m.art]) == null ? void 0 : _b.mul) || 1) * (0.45 + 0.1 * m.mastery);
-      } else {
-        if (u.plan === 2 || u.plan === 3) {
-          guard.guard += Math.round(u.def * 0.7);
-          dmg *= 0.92;
-        }
-        if (support && skill) {
-          heal(u, low, low.max * (u.plan === 6 ? 0.29 : 0.14));
-          dmg *= 0.65;
-        }
-        if (u.role === 1) {
-          protector = u;
-          if (skill) guard.guard += Math.round(u.max * 0.24);
-        }
-        if (u.role === 2 && !special) {
-          const dead = m.team.find((v) => !v.hp && !v.revived);
-          if (dead && skill) {
-            dead.revived = true;
-            heal(u, dead, dead.max * 0.33);
-            write(m, user(u) + "起死回生");
-          } else heal(u, low, low.max * (skill ? 0.31 : 0.075));
-        }
-        if (u.role === 4) {
-          aura = 0.15;
-          if (skill) for (const v of living) v.guard += Math.round(v.max * 0.09);
-        }
-        if (skill) {
-          if (u.role === 0) {
-            dmg *= 1.38;
-            if (u.id === 9) m.weaken = 2;
-          }
-          if (u.role === 3) {
-            if (u.id === 8) m.burn = 3;
-            else {
-              stop = true;
-              u.control++;
-            }
-          }
-          if (u.role === 5) m.poison = 3;
-          if (u.role === 6) {
-            dmg += u.atk * 0.8;
-            if (u.id === 10) m.weaken = 2;
-          }
-          if (u.role === 7) {
-            hurt(u, Math.min(u.hp - 1, u.max * 0.07));
-            dmg *= 1.8;
-          }
-          if (u.plan === 5 && m.shield) dmg *= 2;
-          write(m, user(u) + " · " + roster[u.id].skill);
-        }
-      }
-      hit(m, u, dmg * (1 + aura + (m.weaken ? 0.2 : 0)), u.plan === 1 || u.id === -1 && m.tactic === 1);
-    }
-    const first = alive(m)[0];
-    if (m.hp && first && (m.poison || m.burn)) {
-      hit(m, first, m.max * ((m.poison ? 0.015 : 0) + (m.burn ? 0.018 : 0)));
-      if (m.poison) m.poison--;
-      if (m.burn) m.burn--;
-    }
-    m.focus = m.team.map((u, i) => u.dealt - old[i]).reduce((best, v, i) => v > m.team[best].dealt - old[best] ? i : best, 0);
-    if (m.hp && alive(m).length && !stop) {
-      const live = alive(m), strong = t % 3 === 0;
-      if (z === 0) {
-        if (t % 4 === 1) m.minions = Math.round(m.max * 0.045);
-        if (m.minions) m.hp = Math.min(m.max, m.hp + Math.round(m.max * 0.024));
-      }
-      if (z === 4 && t % 3 === 1) m.shield = Math.round(m.max * 0.1);
-      if (z === 1 && strong || z === 5 && t % 4 === 0) {
-        live[t % live.length].frozen = 1;
-        if (z === 5) {
-          m.charge = 0;
-          live[(t + 1) % live.length].frozen = 1;
-        }
-      }
-      const all = strong || m.phase === 2;
-      const target = (protector == null ? void 0 : protector.hp) ? protector : live[t % live.length];
-      m.event = m.team.indexOf(target) + 1;
-      let total = 0;
-      for (const v of live) {
-        const power = m.power * (1 + m.phase * 0.18) * (m.weaken ? 0.77 : 1) * (1 - aura) * (m.ward ? 0.96 : 1);
-        const direct = all || target === v ? Math.max(1, power * (all ? 0.84 : 1.22) - v.def) : 0;
-        total += hurt(v, direct + (z === 2 ? v.max * 0.035 : 0) + (m.minions ? m.power * 0.26 : 0));
-      }
-      if (z === 3 && strong) m.hp = Math.min(m.max, m.hp + total);
-      if (strong && z >= 0) write(m, bosses[z][2] + " · 伤害 " + total);
-    }
-    if (m.weaken) m.weaken--;
-    m.charge = Math.min(3, m.charge + 1);
-    write(m, (stop ? "封招成功 · " : "") + "敌方气血 " + (m.hp > start ? "+" : "−") + Math.abs(start - m.hp));
-    if (!m.hp || !alive(m).length || t >= m.cap) settle(s, m);
+    const event = resolveRound(G, b, m, manual);
+    if (event.finished) settle(s, m);
+    publish == null ? void 0 : publish(event);
     return true;
   }
   function plan(s, i, k) {
@@ -1064,7 +1141,7 @@ var YunBuild = (function(exports) {
     add(p, 10);
     return true;
   }
-  Object.assign(globalThis, { YunBonds: { ...R, ...M, ...C, ...P, stories, interludes, validate, reconcile, spend, equip } });
+  Object.assign(globalThis, { YunCombat: Combat, YunBonds: { ...R, ...M, ...C, ...P, stories, interludes, validate, reconcile, spend, equip } });
   exports.equip = equip;
   exports.reconcile = reconcile;
   exports.spend = spend;

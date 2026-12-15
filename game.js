@@ -147,7 +147,7 @@ function notify(txt,tone=''){
 const R=G.Road,X=G.X,J=window.YunJourney({G,read:()=>s,panel,btn,chip,icon,beast,openView,popup,close,notify,detail,duration,n,short,zoneInfo,visual:(...args)=>FX?.journey(...args)});
 const FX=window.YunPresentation?.create({get:()=>({state:s,view,modal,paused}),btn,icon,beast,pet:i=>J.buddyPic(i),popup,notify,toggle,close,G});
 const Y=window.YunFriends?.create({G,read:()=>s,panel,btn,popup,close,notify,safe,n,openView,save,
-  options:()=>FX?.speedOptions(),key:KEY,active:()=>view==='bonds'&&!paused&&!replayQueue.length&&!document.hidden&&!el.open});
+  key:KEY,active:()=>view==='bonds'&&!paused&&!replayQueue.length&&!document.hidden&&!el.open});
 const menu=[['home','洞府',4],['zones','秘境',5],['journey','万象',3],...(Y?[['bonds','仙缘',0]]:[]),['bag','行囊',6],['sect','宗门',7],['spells','功法',15],['pills','丹房',14]];
 $('nav').innerHTML=menu.map(([id,name,i])=>`<button class="navItem" id="nav-${id}" data-a="${id}">${icon(i)}<span>${name}</span><i class="dot" hidden></i></button>`).join('');
 function glow(id,on){$('nav-'+id).querySelector('.dot').hidden=!on}
@@ -907,7 +907,7 @@ function trialReport(){
     <div class="actions">${btn('fx-graphic','画质设置')}${btn('trial-start',s.run?'返回战斗':'青竹林 3 倍试战','btn primary')}</div>`,'trial');
 }
 function settings(){
-  popup('洞府设置',`<div class="avHead"><small>${testing?'PixiJS 试玩 · V17.0':'仙缘篇　·　V17.0'}</small><strong>声画与观想</strong></div>
+  popup('洞府设置',`<div class="avHead"><small>${testing?'PixiJS 试玩 · V18.6':'万象同战　·　V18.6'}</small><strong>声画与观想</strong></div>
     ${testing?'<div class="rule"><span>独立试玩存档</span>'+btn('trial-report','查看试玩报告','link')+'</div>':''}
     <div class="avMenu">${btn('fx-sound',ico(s.quiet?'mute':'audio')+'音乐与音效','avCell') }${btn('fx-graphic',ico('cog')+'画质与省电','avCell')}
     ${btn('fx-show',ico('sword')+'演武观景','avCell') }${btn('fx-gallery',ico('lotus')+'破境回顾','avCell')}</div>

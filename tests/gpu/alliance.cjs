@@ -28,50 +28,70 @@ async function main(){
   }
   assert.equal(unique.size,144);
   await sheet('realmscapes');await sheet('sword-jade');
-  const s=G.fresh(0);G.chooseRole(s,'male','行舟');s.lv=72;
+  const s=G.fresh(0,()=>.4);G.chooseRole(s,'male','行舟');s.lv=72;
   for(const i of [0,2,5,8]){B.meet(s,i);Object.assign(s.bonds.people[i],{points:400,chapter:5});B.join(s,i)}
   assert.ok(B.begin(G,s,0,6));
   const m=s.bonds.raid;
+  const {art}=require('./offscreen.cjs');
+  for(const [name,img] of images)art.install(name,img);
+  require(path.join(base,'motion.js'));const motion=window.YunMotion;
   require(path.join(base,'pixi/engine.js'));
-  document.documentElement={dataset:{}};
-  let next,nodeCanvas,ready,discarded=false;
-  const uploaded=new Promise(resolve=>ready=resolve);
-  const root={YunBattle:{active:()=>'pixi',party:()=>Promise.resolve()},
-    async YunPartyPainter(items){
-      const p=await window.YunPartyPainter(items);
-      return {...p,destroy(){discarded=true;p.destroy()}};
-    }};
-  // Pass a native canvas Image to drawImage, preserving web-style load events.
-  const {Image}=require('@napi-rs/canvas');
-  root.Image=class {
-    constructor(){
-      const img=new Image(),set=Object.getOwnPropertyDescriptor(Image.prototype,'src').set;
-      Object.defineProperty(img,'src',{set(url){
-        const file=url.split('?')[0];
-        assert.ok(images.has(file.slice(4,-5)),url);
-        set.call(img,readFileSync(path.join(base,file)));
-      }});
-      return img;
-    }
-  };
-  const scope=vm.createContext({window:root,Image:root.Image,document,performance:{now:()=>0},requestAnimationFrame:fn=>{next=fn;return 1},cancelAnimationFrame(){}});
+  let clock=0,active,layer,scene,disposed=0;
+  const renderer=await window.YunPixiFactory(art,()=>assert.fail('unexpected loss'));
+  const root={Yun:G,YunScenery:art,YunMotion:motion,YunBattle:{scenes:{mount(room){
+    active=room;return ()=>{room.destroy();active=null;renderer.release();disposed++};
+  }}}};
+  const doc={createElement(tag){
+    if(tag==='canvas')return document.createElement(tag);
+    return {children:[],style:{},setAttribute(){},append(item){this.children.push(item)},remove(){}};
+  }};
+  const scope=vm.createContext({window:root,document:doc,performance:{now:()=>clock}});
   vm.runInContext(readFileSync(path.join(base,'alliance.js'),'utf8'),scope);
-  const node={replaceChildren(c){if(nodeCanvas)ready();else nodeCanvas=c},set textContent(x){throw Error(x)}};
-  const destroy=root.YunAlliance(node,m,'male',()=>({fps:30}));
-  const timer=setTimeout(()=>{throw Error('missing party scene')},10000);
-  await uploaded;clearTimeout(timer);
-  const pixels=Buffer.alloc(W*H*4),canvasData=nodeCanvas.getContext('2d').getImageData(0,0,W,H).data;
+  const node={replaceChildren(c,l){scene=c;layer=l}};
+  const destroy=root.YunAlliance(node,m,'male');
+  const pixels=Buffer.alloc(W*H*4),ctx=scene.getContext('2d');
   function digest(){
     gl.readPixels(0,0,W,H,gl.RGBA,gl.UNSIGNED_BYTE,pixels);
     assert.equal(gl.getError(),gl.NO_ERROR);
     return createHash('sha256').update(pixels).digest('hex');
   }
-  const idle=digest();let diff=0;
-  for(let j=0;j<H;j++)for(let k=0;k<W*4;k++)diff+=Math.abs(canvasData[(H-1-j)*W*4+k]-pixels[j*W*4+k]);
-  assert.ok(diff/pixels.length<5);
-  if(process.argv.includes('--capture'))require('node:fs').writeFileSync(path.join(base,'../docs/bonds-v17.webp'),nodeCanvas.toBuffer('image/webp',92));
-  B.turn(G,s);next(1100);next(1320);
-  assert.notEqual(digest(),idle);destroy();assert.ok(discarded);
-  console.log('20 NPCs, 8 adversaries, 144 distinct poses, 5-person party Canvas / WebGL OK');
+  function draw(ms,compare=false,capture=''){
+    clock=ms;
+    const frame={now:ms,time:ms/1000,w:W,h:H,density:1,arena:node,settings:{quality:2,particles:1,fps:60,shake:true}};
+    active.compose(frame);
+    renderer.draw(frame);
+    const hash=digest();
+    if(compare||capture){
+      ctx.clearRect(0,0,W,H);active.native(ctx,frame);
+      const data=ctx.getImageData(0,0,W,H).data;
+      let diff=0;
+      for(let j=0;j<H;j++)for(let k=0;k<W*4;k++)diff+=Math.abs(data[(H-1-j)*W*4+k]-pixels[j*W*4+k]);
+      assert.ok(diff/pixels.length<5,'Canvas / WebGL deviation '+diff/pixels.length);
+      if(capture&&process.argv.includes('--capture'))
+        require('node:fs').writeFileSync(path.join(base,'../docs/'+capture+'.webp'),scene.toBuffer('image/webp',92));
+    }
+    return hash;
+  }
+  const idle=draw(0,true);
+  const turn=fast=>B.turn(G,s,false,event=>active.dispatch(event,fast));
+  assert.ok(turn(false));const wind=draw(80),attack=draw(243,true),reply=draw(584,true);
+  assert.equal(new Set([idle,wind,attack,reply]).size,4);
+  assert.ok(layer.children.some(el=>!el.hidden));
+  clock=1200;turn(true);draw(1300,true);
+  const counter=draw(1400,true);assert.notEqual(counter,idle);
+  clock=1700;turn(true);clock=2200;turn(false);assert.ok(m.combo);
+  draw(2460,true,'battle-v18-combo');
+  const held=renderer.bytes();assert.ok(held>0&&held<32*1048576);
+  destroy();assert.equal(disposed,1);assert.ok(renderer.bytes()<held);
+  // Reuse the exact same WebGL context for a duel and the ordinary encounter.
+  s.bonds.raid=null;assert.ok(B.begin(G,s,3,0));
+  const disposeDuel=root.YunAlliance(node,s.bonds.raid,'male');
+  turn(true);assert.notEqual(draw(2660),idle);disposeDuel();
+  const {parseHTML}=require('linkedom');
+  const arena=parseHTML('<main><div class="arena"></div></main>').document.querySelector('.arena');
+  arena.getBoundingClientRect=()=>({width:W,height:H});
+  renderer.draw({arena,w:W,h:H,density:1,now:3000,time:3,zone:0,female:false,mob:3,settings:{fps:60,quality:2,particles:1}});
+  assert.notEqual(digest(),idle);renderer.destroy();
+  console.log('144 poses, formation / duel / dungeon, 1 WebGL context. Texture sample '+(held/1048576).toFixed(2)+' MiB');
 }
 main().catch(e=>{console.error(e);process.exitCode=1});

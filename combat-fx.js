@@ -301,7 +301,7 @@
       }
     }
 
-    const duration=preview!==undefined?1450:speed===.5?1734:fast?303:defeated&&ev.boss?1000:867;
+    const duration=preview!==undefined?1450:window.YunMotion.duration(fast?3:speed,defeated&&ev.boss);
     const mob=host.dataset?.mob==null?undefined:Number(host.dataset.mob);
     const start=performance.now();
     const cue=ev&&left&&right&&{
@@ -482,6 +482,10 @@
       // Keep the face and damage legible when all four relics are worn.
       const absorb=defeated&&equipped[3],mend=ev.heal>1;
       const early=mend&&(absorb||guard||ev.counter)?t*2.3:t;
+      if(ev.revived||ev.rescued)at(left,(t-.56)/.44,p=>{
+        const hue=ev.revived?gold:jade;
+        seal(p,hue,23+ease(p)*42);glow(0,-24*p,45,hue,.72);burst(p,hue,10,true);
+      });
       if(mend)at(left,early,p=>heal?relic(p,2):burst(p,jade,12,true));
       if(absorb)at(left,mend?(t-.38)/.62:t,p=>relic(p,3));
       if(ev.counter&&window.YunMotion.canReturn(cue))at(left,retreat*1.33,p=>{
@@ -495,6 +499,7 @@
       if(guard)at(left,ev.counter?(t-.62)/.38:(t-.39)/.61,p=>relic(p,1));
       if(drop)at(right,retreat,p=>{seal(p,gold,63);burst(p,gold,31)});
       if(ev.previewing)return;
+      if(ev.revived||ev.rescued)caption(left,(t-.56)/.44,ev.revived?'神凰涅槃':'同心护法',ev.revived?gold:jade,-.24);
       const num=v=>v>=10000?+(v/10000).toFixed(1)+'万':v;
       const skill=ev.skill==='普攻'?(sword?'诛邪':!fast&&ev.combo?.split('·')[0]):ev.skill;
       if(skill)title(skill,t,sword||ev.school===4?'#ffe0a8':'#c2fff1');

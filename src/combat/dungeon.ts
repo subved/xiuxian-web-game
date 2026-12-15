@@ -1,0 +1,25 @@
+// Deterministic, dependency-free arithmetic. State transitions and RNG stay in world.
+interface Room {turn:number; vow?:number; mutation?:number; tower?:number; rage?:boolean; hp:number}
+interface Stats {hp:number; atk:number; def:number; critDmg:number}
+interface Aid {damage:number; healing:number;guard:number}
+export function outgoing(b:Room,p:Stats,enemyDef:number,aid:Aid,art:{burn:number;mul:number;heal:number},
+  aura:string,critical:boolean,bonus:number,divine:boolean,roll:number){
+  const criticalPower=b.vow===8?Math.min(p.critDmg,130):p.critDmg;
+  let damage=aid.damage+art.burn+Math.max(1,Math.round((p.atk*(1+art.mul)*(critical?criticalPower/100:1)*(.94+.12*roll)-enemyDef)*bonus));
+  if(b.vow===6&&b.turn<=3)damage=Math.round(damage*.65);
+  const recovery=art.heal+(divine ? .03 : 0)+aid.healing;
+  const reduced=b.mutation===4||b.vow===3||b.vow===9;
+  const heal=aura==='ban'?0:Math.min(Math.max(0,p.hp-b.hp),Math.round(recovery*p.hp*(reduced?.5:1)));
+  return {damage,heal};
+}
+export function incoming(b:Room,p:Stats,atk:number,rage:number,scale:number,pierce:number,burn:number,
+  damage:number,aura:string,stun:boolean,guard:number,divine:boolean){
+  const attack=atk*(b.rage?1+rage/100:1)*(b.vow===1&&b.turn%3===0?1.3:1);
+  const armor=b.vow===4||b.tower&&b.tower%4===0 ? .7 : 1;
+  const base=Math.max(1,Math.round(attack*scale-p.def*(1-pierce)*armor))+Math.round(p.hp*burn);
+  const extra=aura==='summon'?Math.round(attack*.25):0;
+  const reflect=aura==='reflect'||b.mutation===3?Math.round(Math.min(damage*.08,p.hp*.04)):0;
+  const scorch=b.turn%3===0?Math.round(p.hp*(b.vow===2?.03:b.vow===9?.06:0)):0;
+  const hit=(stun?0:Math.max(1,Math.round((base+extra)*guard*(divine ? .8 : 1))))+reflect+scorch;
+  return {hit,extra,reflect};
+}
