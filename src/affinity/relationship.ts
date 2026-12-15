@@ -1,4 +1,4 @@
-import {activeLinks,add,bit,bonds,bossDay,grade,letter,type Character,type Friend} from './model';
+import {activeLinks,add,bit,bonds,canRecall,grade,letter,marriage,type Character,type Friend} from './model';
 import {day,gifts,links,needs,places,roster,today} from './roster';
 import {interludes,stories} from './stories';
 
@@ -54,7 +54,7 @@ export function secret(s:Character,i:number,k:number){
 }
 export function relationText(s:Character,i:number){
   const b=bonds(s),p=b.people[i]!,n=roster[i]!;
-  const r=grade(p,i===b.partner);
+  const r=grade(p,!!marriage(b,i));
   return n.lines[r>=8?3:r>=6?2:r>=3?1:0]!;
 }
 export function talk(s:Character,i:number){
@@ -75,7 +75,8 @@ export function act(s:Character,i:number,k:number,place=0){
   const b=bonds(s),p=b.people[i],r=roster[i];
   if(!p||!r||!activities[k]||k===1||!places[place]||k===8&&p.chapter<5)return null;
   if(k===0&&bit(p.acts,0))return talk(s,i);
-  if(bit(p.acts,k)||p.points<limits[k]!||([9,10].includes(k)&&b.partner!==i))return null;
+  const spouse=marriage(b,i);
+  if(bit(p.acts,k)||p.points<limits[k]!||([9,10].includes(k)&&!spouse))return null;
   if(k===11&&s.paths.herbs<2)return null;
   if(k===9&&!s.paths.herbs)return null;
   if(k===7||k===12)return null; // Separate duel and equipment transactions.
@@ -89,7 +90,7 @@ export function act(s:Character,i:number,k:number,place=0){
     p.travels++;p.visits|=1<<place;b.visited|=1<<place;
     const g=(place+i+p.travels)%12;b.gifts[g]!++;
     msg=['雨停时，你们用竹叶盛了最后一滴雨。','船行到月影正中，你们谁也没有再划桨。','你们猜中了同一盏灯的谜底。','踏雪的脚印绕了一圈，又在梅树下相遇。','你们为星空里最暗的一颗星取了名字。','渡船误了时辰，你们在岸上编了一对草环。'][place]+' 获得'+gifts[g]+'。';
-    if(k===8&&i===b.partner)b.petals++;
+    if(k===8&&spouse)spouse.petals++;
   }
   if(k===9){s.paths.herbs--;const count=1+Number((b.day+i)%4===0);s.pills[2]!+=count;s.crafted+=count;msg='合炉炼成清心丹 ×'+count+'。'}
   if(k===10)msg=r.lines[3]!;
@@ -106,19 +107,25 @@ export function aid(s:Character,i:number){
 }
 export function vow(s:Character,i:number,step:number){
   const b=bonds(s),p=b.people[i];
-  if(!p)return false;
-  if(step===3&&i===b.partner){
+  if(!p||!Number.isInteger(i))return false;
+  const spouse=marriage(b,i);
+  if(step===3){
+    if(!spouse)return false;
     p.points=Math.max(350,p.points-150);p.confess=p.token=false;
-    b.partner=-1;b.wedding=0;b.pledge=0;b.dual=false;b.petals=0;return true;
+    p.partnerDays=0;
+    b.partners.splice(b.partners.indexOf(spouse),1);
+    if(b.partner===i)b.partner=b.partners[0]?.id??-1;
+    return true;
   }
-  if(b.partner!==-1||p.points<700||p.chapter<7)return false;
+  if(spouse||p.points<700||p.chapter<7)return false;
   if(step===0&&!p.confess){p.confess=true;return true}
   if(step===1&&p.confess&&!p.token&&b.gifts[5]!>0){
     b.gifts[5]!--;p.token=true;add(p,30);return true;
   }
   if(step===2&&s.lv>=9&&p.token&&p.confess&&p.chapter===8&&p.points>=800){
-    b.partner=i;b.wedding=s.clock;p.partnerDays=0;p.ending|=2;
-    p.mood=1;b.pledge=0;b.decor=0;b.dual=true;b.petals=0;letter(b,i,9,s.clock,5);return true;
+    b.partners.push({id:i,wedding:s.clock,dual:true,home:0,pledge:0,decor:0,petals:0});
+    b.partner=i;p.partnerDays=0;p.ending|=2;p.mood=1;
+    letter(b,i,9,s.clock,5);return true;
   }
   return false;
 }
@@ -128,25 +135,32 @@ export function joint(s:Character,k:number){
   b.joints|=1<<k;add(b.people[l[0]]!,15);add(b.people[l[1]]!,15);b.shards+=2;
   return true;
 }
-export function household(s:Character,k:number){
-  const b=bonds(s),p=b.people[b.partner];
-  if(!p)return false;
-  if(k===0){b.dual=!b.dual;return true}
-  if(k>=1&&k<=3){b.home=k-1;return true}
-  if(k===4&&b.pledge<14&&(b.petals>=2||b.medals>=3)){
-    if(b.petals>=2)b.petals-=2;else b.medals-=3;
-    b.pledge++;return true;
+export function household(s:Character,k:number,i?:number){
+  const b=bonds(s),m=marriage(b,i);
+  if(!m)return false;
+  if(k===0){m.dual=!m.dual;return true}
+  if(k>=1&&k<=3){m.home=k-1;return true}
+  if(k===4&&m.pledge<14&&(m.petals>=2||b.medals>=3)){
+    if(m.petals>=2)m.petals-=2;else b.medals-=3;
+    m.pledge++;return true;
   }
-  const weeks=Math.floor((today(s.clock)-today(b.wedding))/7);
-  if(k===5&&weeks>b.decor){b.decor=weeks;b.petals+=2;add(p,25);return true}
+  if(k===5&&canRecall(s,m)){
+    m.decor=Math.floor((today(s.clock)-today(m.wedding))/7);
+    m.petals+=2;add(b.people[m.id]!,25);return true;
+  }
   return false;
+}
+export function flyingPartner(b:ReturnType<typeof bonds>){
+  const ready=(i:number)=>b.people[i]?.chapter===8&&b.people[i]?.points===1000;
+  if(ready(b.partner))return b.partner;
+  return b.partners.find(m=>ready(m.id))?.id??b.people.findIndex((_,i)=>ready(i));
 }
 export function ascend(s:Character){
   const b=bonds(s);
   if(s.lv<80||!b.victories)return false;
-  const friend=b.people.findIndex(p=>p&&p.chapter===8&&p.points>=1000);
+  const friend=flyingPartner(b);
   if(friend<0)return false;
-  if(!b.ascend){b.ascend=1;b.flying=b.partner>=0&&b.people[b.partner]?.points===1000?b.partner:friend;return true}
+  if(!b.ascend){b.ascend=1;b.flying=friend;return true}
   if(b.ascend===1&&bit(b.victories,6)){b.ascend=2;b.heroArt++;return true}
   return false;
 }

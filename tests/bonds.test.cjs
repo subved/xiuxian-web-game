@@ -65,19 +65,21 @@ test('偏好线索不算作送礼；授礼、来信与缺货都遵循资源约�
   assert.equal(b.mail.length,7);assert.equal(p.acts,0);
   assert.equal(B.give(s,0,3),-3);assert.ok(B.validate(s));
 });
-test('结缘需要八章、修为、好感和信物；只保留一位道侣，解除后保留剧情',()=>{
+test('结缘仍需八章、修为、好感和信物，多位道侣独立双修，静修取最高值',()=>{
   const s=team(),b=s.bonds,rate=G.rate(s);
   for(const i of [0,2]){
     const p=b.people[i];p.chapter=8;p.points=830;
     assert.ok(B.vow(s,i,0));if(!b.gifts[5])B.craft(s,5);assert.ok(B.vow(s,i,1));
   }
   s.lv=8;assert.equal(B.vow(s,0,2),false);s.lv=18;
-  assert.ok(B.vow(s,0,2));assert.equal(B.vow(s,2,2),false);assert.equal(B.bonus(s),3);
+  assert.ok(B.vow(s,0,2));assert.ok(B.vow(s,2,2));assert.equal(B.bonus(s),3);
+  assert.ok(B.selectPartner(s,0));
   assert.ok(G.rate(s)>rate);b.medals=50;
   for(let i=0;i<14;i++)assert.ok(B.household(s,4));
   assert.equal(B.bonus(s),10);assert.equal(B.household(s,4),false);
-  B.household(s,0);assert.equal(G.rate(s),rate);assert.ok(B.vow(s,0,3));assert.equal(b.people[0].chapter,8);
-  assert.ok(B.vow(s,2,2));assert.equal(restore(s).bonds.partner,2);
+  B.household(s,0);assert.equal(B.bonus(s),3);B.household(s,0,2);assert.equal(G.rate(s),rate);
+  assert.ok(B.vow(s,0,3));assert.equal(b.people[0].chapter,8);
+  assert.equal(B.vow(s,2,2),false);assert.equal(restore(s).bonds.partner,2);
 });
 test('世界首领仅一次，七个目标共享额度，跨午夜续战不占第二天机会',()=>{
   let s=team(80);const d=B.today(start);

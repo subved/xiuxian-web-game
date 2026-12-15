@@ -21,6 +21,9 @@ export function contact(s:Character,i:number){
     partnerDays:0,ending:0,confess:false,token:false,gear:0,style:0};
 }
 export type Friend=ReturnType<typeof contact>;
+export interface Marriage {
+  id:number; wedding:number; dual:boolean; home:number; pledge:number; decor:number; petals:number;
+}
 export type Mail={id:number;from:number;kind:number;stamp:number;gift:number;claimed:boolean};
 export interface Unit {
   id:number; hp:number;max:number; atk:number; def:number;plan:number; role:number;skill:number;
@@ -34,14 +37,24 @@ export interface Match {
   art:number;mastery:number;ward:number;event:number;
 }
 export function create(s:Character){
-  return {version:1,day:today(s.clock),hours:0,elapsed:0,serial:0,people:roster.map(()=>null as Friend|null),
-    gifts:roster.slice(0,12).map(()=>1),mail:[] as Mail[],partner:-1,wedding:0,dual:false,home:0,pledge:0,
+  return {version:2,day:today(s.clock),hours:0,elapsed:0,serial:0,people:roster.map(()=>null as Friend|null),
+    gifts:roster.slice(0,12).map(()=>1),mail:[] as Mail[],partner:-1,partners:[] as Marriage[],
     party:[] as number[],strategy:roster.map(()=>0),joints:0,worldDay:-1,expDay:-1,leagueDay:-1,raid:null as Match|null,
-    victories:0,medals:0,shards:0,gear:0,decor:0,heroArt:0,heroRelic:false,leagueWins:0,
-    visited:0,petals:0,chosen:-1,ascend:0,flying:0,worldWins:0};
+    victories:0,medals:0,shards:0,gear:0,heroArt:0,heroRelic:false,leagueWins:0,
+    visited:0,chosen:-1,ascend:0,flying:0,worldWins:0};
 }
 export type Bonds=ReturnType<typeof create>;
 export const bonds=(s:Character)=>s.bonds??(s.bonds=create(s));
+// partner remembers the estate being viewed. Membership lives only in partners.
+export const marriage=(b:Bonds,i=b.partner)=>b.partners.find(m=>m.id===i);
+export function selectPartner(s:Character,i:number){
+  const b=bonds(s);
+  if(!marriage(b,i))return false;
+  b.partner=i;
+  return true;
+}
+export const pledgeBonus=(m:Marriage)=>Math.min(10,3+Math.floor(m.pledge/2));
+export const canRecall=(s:Character,m:Marriage)=>Math.floor((today(s.clock)-today(m.wedding))/7)>m.decor;
 export const timeSlice=day/24;
 // The last two hundred points are a longer bond, shared by lovers and friends.
 export function change(p:Friend,n:number){
@@ -63,8 +76,9 @@ export function grade(p:Friend|null,lover:boolean){
   return Math.min(7,p.chapter+1,[10,50,100,200,350,500,700].filter(x=>p.points>=x).length);
 }
 export function bonus(s:Character){
-  const b=s.bonds;
-  return b&&b.partner>=0&&b.dual?Math.min(10,3+Math.floor(b.pledge/2)):0;
+  let best=0;
+  if(s.bonds)for(const m of s.bonds.partners)if(m.dual)best=Math.max(best,pledgeBonus(m));
+  return best;
 }
 export function teamLevel(s:Character,i:number){
   const p=bonds(s).people[i]!;
@@ -109,7 +123,7 @@ export function tick(s:Character,ms:number){
           else p.lv++;
         }
       }
-      if(i===b.partner&&p.age%24===0)p.partnerDays++;
+      if(p.age%24===0&&marriage(b,i))p.partnerDays++;
     }
     if(t%4===0){
       const i=known[(t/4-1)%known.length]!,p=b.people[i]!;

@@ -31,7 +31,7 @@ export function lock(s:Character,kind:number,id:number){
 export function combo(s:Character,ids:number[]){
   const b=bonds(s);
   const linked=links.findIndex(([a,c],k)=>bit(b.joints,k)&&ids.includes(a)&&ids.includes(c));
-  return b.partner>=0&&ids.includes(b.partner)&&b.people[b.partner]!.points>=1000?-2:linked;
+  return b.partners.some(m=>ids.includes(m.id)&&b.people[m.id]!.points>=1000)?-2:linked;
 }
 export function begin(G:World,s:Character,kind:number,target:number){
   const b=bonds(s);
@@ -56,7 +56,7 @@ export function begin(G:World,s:Character,kind:number,target:number){
   const m:Match={kind,target,when:d,turn:0,cap:kind===0?15:10,team,hp:max,max,power:Math.round(base*(kind===0?38:kind===3?26:28)),
     shield:0,minions:0,poison:0,burn:0,charge:0,weaken:0,phase:0,logs:[],status:0,earned:0,first:false,
     auto:true,focus:0,tactic:0,pair:combo(s,ids),pet:G.X.petAttack(s),artifact:s.paths.artifact,combo:false,
-    art,mastery:art<0?0:s.known[art]!,ward:ids.includes(b.partner)?b.pledge+1:0,event:0};
+    art,mastery:art<0?0:s.known[art]!,ward:b.partners.reduce((v,m)=>ids.includes(m.id)?Math.max(v,m.pledge+1):v,0),event:0};
   b.raid=m;
   if(kind===0)b.worldDay=d;
   if(kind===1)b.expDay=d;

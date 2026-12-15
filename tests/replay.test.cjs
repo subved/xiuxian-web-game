@@ -96,3 +96,22 @@ test('离线线程跨日收信、道友修行并保留未结算的世界首领�
   assert.deepEqual(value.state,state);
   assert.ok(G.restore(JSON.stringify(state)));
 });
+
+test('全天离线结算保留多位道侣，双修加成和相伴天数与主线程一致',async()=>{
+  const state=G.fresh(0,rng(91)),B=G.Bonds;
+  G.chooseRole(state,'male','云初');state.lv=36;
+  for(const id of [2,0,4]){
+    B.meet(state,id);Object.assign(state.bonds.people[id],{points:850,chapter:8,token:true,confess:true});
+    assert.ok(B.vow(state,id,2));
+  }
+  B.marriage(state.bonds,0).pledge=10;B.household(state,0,4);
+  assert.equal(B.bonus(state),8);
+  G.start(state,0);
+  const now=B.day,seed=42;
+  const {value}=await run({state,now,offline:true},seed,process.env.GAME_DIST||root);
+  G.advance(state,now,rng(seed),{offline:true});
+  assert.deepEqual(value.state,state);
+  const copy=G.restore(JSON.stringify(value.state));
+  assert.equal(B.bonus(copy),8);
+  for(const id of [0,2,4])assert.equal(copy.bonds.people[id].partnerDays,1);
+});

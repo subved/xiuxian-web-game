@@ -2,6 +2,24 @@
 // Reproduce with node tests/combat-equivalence.cjs /path/to/a/checkout
 const {createHash}=require('node:crypto'),path=require('node:path');
 const assert=require('node:assert/strict');
+// This baseline predates multi-partner saves. These characters never marry.
+// Project only the empty household into the V17 field order so the historical
+// checksum still covers the complete fight, rewards, progression and lineups.
+function legacySnapshot(s){
+  const b=s.bonds;
+  if(!b||b.version===1)return s;
+  assert.equal(b.version,2);
+  assert.equal(b.partner,-1);
+  assert.deepEqual(b.partners,[]);
+  const old={};
+  for(const [key,value] of Object.entries(b)){
+    if(key==='partners')Object.assign(old,{wedding:0,dual:false,home:0,pledge:0});
+    else old[key]=key==='version'?1:value;
+    if(key==='gear')old.decor=0;
+    if(key==='visited')old.petals=0;
+  }
+  return {...s,bonds:old};
+}
 function compare(folder){
   const G=require(path.resolve(folder,'world.js')),B=G.Bonds,hash=createHash('sha256');
   let duels=0,rounds=0;
@@ -24,7 +42,7 @@ function compare(folder){
       for(let k=0;k<B.links.length;k++)B.joint(a,k);
       assert.ok(B.begin(G,a,mode,mode===0?i%7:mode===3?a.bonds.party[0]:7));duels++;
       while(B.turn(G,a)){rounds++;absorb(a.bonds.raid)}
-      absorb(a);
+      absorb(legacySnapshot(a));
     }
   }
   return {duels,rounds,checksum:hash.digest('hex')};

@@ -149,7 +149,7 @@ var YunBuild = (function(exports) {
   }
   function create(s) {
     return {
-      version: 1,
+      version: 2,
       day: today(s.clock),
       hours: 0,
       elapsed: 0,
@@ -158,10 +158,7 @@ var YunBuild = (function(exports) {
       gifts: roster.slice(0, 12).map(() => 1),
       mail: [],
       partner: -1,
-      wedding: 0,
-      dual: false,
-      home: 0,
-      pledge: 0,
+      partners: [],
       party: [],
       strategy: roster.map(() => 0),
       joints: 0,
@@ -173,12 +170,10 @@ var YunBuild = (function(exports) {
       medals: 0,
       shards: 0,
       gear: 0,
-      decor: 0,
       heroArt: 0,
       heroRelic: false,
       leagueWins: 0,
       visited: 0,
-      petals: 0,
       chosen: -1,
       ascend: 0,
       flying: 0,
@@ -189,6 +184,15 @@ var YunBuild = (function(exports) {
     var _a;
     return (_a = s.bonds) != null ? _a : s.bonds = create(s);
   };
+  const marriage = (b, i = b.partner) => b.partners.find((m) => m.id === i);
+  function selectPartner(s, i) {
+    const b = bonds(s);
+    if (!marriage(b, i)) return false;
+    b.partner = i;
+    return true;
+  }
+  const pledgeBonus = (m) => Math.min(10, 3 + Math.floor(m.pledge / 2));
+  const canRecall = (s, m) => Math.floor((today(s.clock) - today(m.wedding)) / 7) > m.decor;
   const timeSlice = day / 24;
   function change(p, n) {
     const old = p.points;
@@ -209,8 +213,11 @@ var YunBuild = (function(exports) {
     return Math.min(7, p.chapter + 1, [10, 50, 100, 200, 350, 500, 700].filter((x) => p.points >= x).length);
   }
   function bonus(s) {
-    const b = s.bonds;
-    return b && b.partner >= 0 && b.dual ? Math.min(10, 3 + Math.floor(b.pledge / 2)) : 0;
+    let best = 0;
+    if (s.bonds) {
+      for (const m of s.bonds.partners) if (m.dual) best = Math.max(best, pledgeBonus(m));
+    }
+    return best;
   }
   function teamLevel(s, i) {
     const p = bonds(s).people[i];
@@ -262,7 +269,7 @@ var YunBuild = (function(exports) {
             } else p.lv++;
           }
         }
-        if (i === b.partner && p.age % 24 === 0) p.partnerDays++;
+        if (p.age % 24 === 0 && marriage(b, i)) p.partnerDays++;
       }
       if (t % 4 === 0) {
         const i = known[(t / 4 - 1) % known.length], p = b.people[i];
@@ -331,6 +338,7 @@ var YunBuild = (function(exports) {
     bonds,
     bonus,
     bossDay,
+    canRecall,
     change,
     contact,
     costName,
@@ -342,8 +350,11 @@ var YunBuild = (function(exports) {
     give,
     grade,
     letter,
+    marriage,
     meet,
+    pledgeBonus,
     receive,
+    selectPartner,
     teamLevel,
     tick,
     timeSlice
@@ -456,7 +467,7 @@ var YunBuild = (function(exports) {
   }
   function relationText(s, i) {
     const b = bonds(s), p = b.people[i], n = roster[i];
-    const r = grade(p, i === b.partner);
+    const r = grade(p, !!marriage(b, i));
     return n.lines[r >= 8 ? 3 : r >= 6 ? 2 : r >= 3 ? 1 : 0];
   }
   function talk(s, i) {
@@ -477,7 +488,8 @@ var YunBuild = (function(exports) {
     const b = bonds(s), p = b.people[i], r = roster[i];
     if (!p || !r || !activities[k] || k === 1 || !places[place] || k === 8 && p.chapter < 5) return null;
     if (k === 0 && bit(p.acts, 0)) return talk(s, i);
-    if (bit(p.acts, k) || p.points < limits[k] || [9, 10].includes(k) && b.partner !== i) return null;
+    const spouse = marriage(b, i);
+    if (bit(p.acts, k) || p.points < limits[k] || [9, 10].includes(k) && !spouse) return null;
     if (k === 11 && s.paths.herbs < 2) return null;
     if (k === 9 && !s.paths.herbs) return null;
     if (k === 7 || k === 12) return null;
@@ -507,7 +519,7 @@ var YunBuild = (function(exports) {
       const g = (place + i + p.travels) % 12;
       b.gifts[g]++;
       msg = ["雨停时，你们用竹叶盛了最后一滴雨。", "船行到月影正中，你们谁也没有再划桨。", "你们猜中了同一盏灯的谜底。", "踏雪的脚印绕了一圈，又在梅树下相遇。", "你们为星空里最暗的一颗星取了名字。", "渡船误了时辰，你们在岸上编了一对草环。"][place] + " 获得" + gifts[g] + "。";
-      if (k === 8 && i === b.partner) b.petals++;
+      if (k === 8 && spouse) spouse.petals++;
     }
     if (k === 9) {
       s.paths.herbs--;
@@ -540,19 +552,20 @@ var YunBuild = (function(exports) {
     return true;
   }
   function vow(s, i, step) {
+    var _a, _b;
     const b = bonds(s), p = b.people[i];
-    if (!p) return false;
-    if (step === 3 && i === b.partner) {
+    if (!p || !Number.isInteger(i)) return false;
+    const spouse = marriage(b, i);
+    if (step === 3) {
+      if (!spouse) return false;
       p.points = Math.max(350, p.points - 150);
       p.confess = p.token = false;
-      b.partner = -1;
-      b.wedding = 0;
-      b.pledge = 0;
-      b.dual = false;
-      b.petals = 0;
+      p.partnerDays = 0;
+      b.partners.splice(b.partners.indexOf(spouse), 1);
+      if (b.partner === i) b.partner = (_b = (_a = b.partners[0]) == null ? void 0 : _a.id) != null ? _b : -1;
       return true;
     }
-    if (b.partner !== -1 || p.points < 700 || p.chapter < 7) return false;
+    if (spouse || p.points < 700 || p.chapter < 7) return false;
     if (step === 0 && !p.confess) {
       p.confess = true;
       return true;
@@ -564,15 +577,11 @@ var YunBuild = (function(exports) {
       return true;
     }
     if (step === 2 && s.lv >= 9 && p.token && p.confess && p.chapter === 8 && p.points >= 800) {
+      b.partners.push({ id: i, wedding: s.clock, dual: true, home: 0, pledge: 0, decor: 0, petals: 0 });
       b.partner = i;
-      b.wedding = s.clock;
       p.partnerDays = 0;
       p.ending |= 2;
       p.mood = 1;
-      b.pledge = 0;
-      b.decor = 0;
-      b.dual = true;
-      b.petals = 0;
       letter(b, i, 9, s.clock, 5);
       return true;
     }
@@ -587,41 +596,48 @@ var YunBuild = (function(exports) {
     b.shards += 2;
     return true;
   }
-  function household(s, k) {
-    const b = bonds(s), p = b.people[b.partner];
-    if (!p) return false;
+  function household(s, k, i) {
+    const b = bonds(s), m = marriage(b, i);
+    if (!m) return false;
     if (k === 0) {
-      b.dual = !b.dual;
+      m.dual = !m.dual;
       return true;
     }
     if (k >= 1 && k <= 3) {
-      b.home = k - 1;
+      m.home = k - 1;
       return true;
     }
-    if (k === 4 && b.pledge < 14 && (b.petals >= 2 || b.medals >= 3)) {
-      if (b.petals >= 2) b.petals -= 2;
+    if (k === 4 && m.pledge < 14 && (m.petals >= 2 || b.medals >= 3)) {
+      if (m.petals >= 2) m.petals -= 2;
       else b.medals -= 3;
-      b.pledge++;
+      m.pledge++;
       return true;
     }
-    const weeks = Math.floor((today(s.clock) - today(b.wedding)) / 7);
-    if (k === 5 && weeks > b.decor) {
-      b.decor = weeks;
-      b.petals += 2;
-      add(p, 25);
+    if (k === 5 && canRecall(s, m)) {
+      m.decor = Math.floor((today(s.clock) - today(m.wedding)) / 7);
+      m.petals += 2;
+      add(b.people[m.id], 25);
       return true;
     }
     return false;
   }
+  function flyingPartner(b) {
+    var _a, _b;
+    const ready = (i) => {
+      var _a2, _b2;
+      return ((_a2 = b.people[i]) == null ? void 0 : _a2.chapter) === 8 && ((_b2 = b.people[i]) == null ? void 0 : _b2.points) === 1e3;
+    };
+    if (ready(b.partner)) return b.partner;
+    return (_b = (_a = b.partners.find((m) => ready(m.id))) == null ? void 0 : _a.id) != null ? _b : b.people.findIndex((_, i) => ready(i));
+  }
   function ascend(s) {
-    var _a;
     const b = bonds(s);
     if (s.lv < 80 || !b.victories) return false;
-    const friend = b.people.findIndex((p) => p && p.chapter === 8 && p.points >= 1e3);
+    const friend = flyingPartner(b);
     if (friend < 0) return false;
     if (!b.ascend) {
       b.ascend = 1;
-      b.flying = b.partner >= 0 && ((_a = b.people[b.partner]) == null ? void 0 : _a.points) === 1e3 ? b.partner : friend;
+      b.flying = friend;
       return true;
     }
     if (b.ascend === 1 && bit(b.victories, 6)) {
@@ -640,6 +656,7 @@ var YunBuild = (function(exports) {
     chapter,
     chapterDays,
     chapters,
+    flyingPartner,
     household,
     joint,
     limits,
@@ -925,7 +942,7 @@ var YunBuild = (function(exports) {
   function combo(s, ids) {
     const b = bonds(s);
     const linked = links.findIndex(([a, c], k) => bit(b.joints, k) && ids.includes(a) && ids.includes(c));
-    return b.partner >= 0 && ids.includes(b.partner) && b.people[b.partner].points >= 1e3 ? -2 : linked;
+    return b.partners.some((m) => ids.includes(m.id) && b.people[m.id].points >= 1e3) ? -2 : linked;
   }
   function begin(G, s, kind, target) {
     var _a;
@@ -993,7 +1010,7 @@ var YunBuild = (function(exports) {
       combo: false,
       art,
       mastery: art < 0 ? 0 : s.known[art],
-      ward: ids.includes(b.partner) ? b.pledge + 1 : 0,
+      ward: b.partners.reduce((v, m2) => ids.includes(m2.id) ? Math.max(v, m2.pledge + 1) : v, 0),
       event: 0
     };
     b.raid = m;
@@ -1077,11 +1094,31 @@ var YunBuild = (function(exports) {
     if (![m.power, m.shield, m.minions, m.poison, m.burn, m.phase, m.weaken, m.mastery, m.tactic, m.ward].every((n) => num(n))) return false;
     return m.team.every((u) => u && num(u.id, 19, -1) && (u.id === -1 || b.people[u.id]) && num(u.hp, u.max) && num(u.max) && u.max > 0 && num(u.plan, 6) && num(u.role, 7) && typeof u.revived === "boolean" && [u.atk, u.def, u.skill, u.dealt, u.taken, u.healed, u.control, u.guard, u.frozen].every((n) => num(n))) && unique(m.team.map((u) => u.id));
   }
+  function validatePartners(b, clock) {
+    const valid = (m) => num(m.wedding, clock) && typeof m.dual === "boolean" && num(m.home, 2) && num(m.pledge, 14) && num(m.decor) && num(m.petals);
+    if (b.version === 1) {
+      const old = b;
+      const { wedding, dual, home, pledge, decor, petals } = old;
+      const marriage2 = { id: b.partner, wedding, dual, home, pledge, decor, petals };
+      if (b.partners !== void 0 || !valid(marriage2)) return false;
+      b.partners = b.partner < 0 ? [] : [marriage2];
+      for (const key of ["wedding", "dual", "home", "pledge", "decor", "petals"]) Reflect.deleteProperty(old, key);
+      b.version = 2;
+    }
+    if (b.version !== 2 || !Array.isArray(b.partners) || b.partners.length > b.people.length) return false;
+    const ids = /* @__PURE__ */ new Set();
+    for (const m of b.partners) {
+      if (!m || !num(m.id, b.people.length - 1) || ids.has(m.id) || !valid(m)) return false;
+      const p = b.people[m.id];
+      if (!(p == null ? void 0 : p.token) || !p.confess || p.chapter !== 8) return false;
+      ids.add(m.id);
+    }
+    return ids.size ? ids.has(b.partner) : b.partner === -1;
+  }
   function validate(s) {
-    var _a, _b;
     const b = s.bonds;
     if (b === void 0) return true;
-    if (!b || b.version !== 1 || !num(b.day, today(s.clock)) || !num(b.elapsed, timeSlice - 1) || !num(b.partner, 19, -1) || !num(b.chosen, 19, -1) || !num(b.pledge, 14) || !num(b.home, 2) || !num(b.flying, 19) || !num(b.ascend, 2) || !num(b.joints, 8191) || !num(b.victories, 127) || ![b.worldDay, b.expDay, b.leagueDay].every((d) => num(d, b.day, -1)) || ![b.wedding, b.hours, b.serial, b.medals, b.shards, b.gear, b.decor, b.heroArt, b.leagueWins, b.visited, b.petals, b.worldWins].every((n) => num(n)) || typeof b.dual !== "boolean" || typeof b.heroRelic !== "boolean" || !vec(b.gifts, 12) || !vec(b.strategy, 20, 6) || !Array.isArray(b.people) || b.people.length !== 20 || !Array.isArray(b.party) || b.party.length > 4 || !unique(b.party) || b.party.some((i) => !num(i, 19) || !b.people[i]) || b.partner >= 0 && (!((_a = b.people[b.partner]) == null ? void 0 : _a.token) || ((_b = b.people[b.partner]) == null ? void 0 : _b.chapter) !== 8) || b.ascend && !b.people[b.flying]) return false;
+    if (!b || !num(b.day, today(s.clock)) || !num(b.elapsed, timeSlice - 1) || !num(b.partner, roster.length - 1, -1) || !num(b.chosen, 19, -1) || !num(b.flying, 19) || !num(b.ascend, 2) || !num(b.joints, 8191) || !num(b.victories, 127) || ![b.worldDay, b.expDay, b.leagueDay].every((d) => num(d, b.day, -1)) || ![b.hours, b.serial, b.medals, b.shards, b.gear, b.heroArt, b.leagueWins, b.visited, b.worldWins].every((n) => num(n)) || typeof b.heroRelic !== "boolean" || !vec(b.gifts, 12) || !vec(b.strategy, roster.length, 6) || !Array.isArray(b.people) || b.people.length !== roster.length || !Array.isArray(b.party) || b.party.length > 4 || !unique(b.party) || b.party.some((i) => !num(i, 19) || !b.people[i]) || !validatePartners(b, s.clock) || b.ascend && !b.people[b.flying]) return false;
     for (const p of b.people) {
       if (p === null) continue;
       if (p && p.sent === void 0) p.sent = 0;

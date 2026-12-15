@@ -903,7 +903,7 @@
       event.damage,state,stun,support.guard,divine(s.equip[1]));
     if(b.mutation===2)b.enemy=Math.min(m.hp,b.enemy+Math.round(Math.min(b.hp,hit)*.25));
     b.hp=Math.max(0,b.hp-hit);event.incoming=hit;
-    if(!b.hp&&b.trial&&!b.protected&&s.bonds?.partner>=0){
+    if(!b.hp&&b.trial&&!b.protected&&s.bonds?.partners.length){
       b.protected=true;event.rescued=true;b.hp=Math.ceil(p.hp*.12);line(b,'道侣护法 · 留住一线生机');
     }
     if(!stun&&hit>0)X.record(s.paths,2);

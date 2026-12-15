@@ -24,17 +24,40 @@ function validFight(m:M.Match,b:M.Bonds){
     num(u.hp,u.max)&&num(u.max)&&u.max>0&&num(u.plan,6)&&num(u.role,7)&&typeof u.revived==='boolean'&&
     [u.atk,u.def,u.skill,u.dealt,u.taken,u.healed,u.control,u.guard,u.frozen].every(n=>num(n)))&&unique(m.team.map(u=>u.id));
 }
+function validatePartners(b:M.Bonds,clock:number){
+  const valid=(m:M.Marriage)=>num(m.wedding,clock)&&typeof m.dual==='boolean'&&num(m.home,2)&&
+    num(m.pledge,14)&&num(m.decor)&&num(m.petals);
+  if(b.version===1){
+    // Old endings can include former partners. Only the current vow migrates.
+    const old=b as M.Bonds & Omit<M.Marriage,'id'>;
+    const {wedding,dual,home,pledge,decor,petals}=old;
+    const marriage={id:b.partner,wedding,dual,home,pledge,decor,petals};
+    if(b.partners!==undefined||!valid(marriage))return false;
+    b.partners=b.partner<0?[]:[marriage];
+    for(const key of ['wedding','dual','home','pledge','decor','petals'] as const)Reflect.deleteProperty(old,key);
+    b.version=2;
+  }
+  if(b.version!==2||!Array.isArray(b.partners)||b.partners.length>b.people.length)return false;
+  const ids=new Set<number>();
+  for(const m of b.partners){
+    if(!m||!num(m.id,b.people.length-1)||ids.has(m.id)||!valid(m))return false;
+    const p=b.people[m.id];
+    if(!p?.token||!p.confess||p.chapter!==8)return false;
+    ids.add(m.id);
+  }
+  return ids.size?ids.has(b.partner):b.partner===-1;
+}
 function validate(s:M.Character){
   const b=s.bonds;
   if(b===undefined)return true;
-  if(!b||b.version!==1||!num(b.day,R.today(s.clock))||!num(b.elapsed,M.timeSlice-1)||!num(b.partner,19,-1)||!num(b.chosen,19,-1)||
-    !num(b.pledge,14)||!num(b.home,2)||!num(b.flying,19)||!num(b.ascend,2)||!num(b.joints,8191)||!num(b.victories,127)||
+  if(!b||!num(b.day,R.today(s.clock))||!num(b.elapsed,M.timeSlice-1)||!num(b.partner,R.roster.length-1,-1)||!num(b.chosen,19,-1)||
+    !num(b.flying,19)||!num(b.ascend,2)||!num(b.joints,8191)||!num(b.victories,127)||
     ![b.worldDay,b.expDay,b.leagueDay].every(d=>num(d,b.day,-1))||
-    ![b.wedding,b.hours,b.serial,b.medals,b.shards,b.gear,b.decor,b.heroArt,b.leagueWins,b.visited,b.petals,b.worldWins].every(n=>num(n))||
-    typeof b.dual!=='boolean'||typeof b.heroRelic!=='boolean'||!vec(b.gifts,12)||!vec(b.strategy,20,6)||
-    !Array.isArray(b.people)||b.people.length!==20||!Array.isArray(b.party)||b.party.length>4||
+    ![b.hours,b.serial,b.medals,b.shards,b.gear,b.heroArt,b.leagueWins,b.visited,b.worldWins].every(n=>num(n))||
+    typeof b.heroRelic!=='boolean'||!vec(b.gifts,12)||!vec(b.strategy,R.roster.length,6)||
+    !Array.isArray(b.people)||b.people.length!==R.roster.length||!Array.isArray(b.party)||b.party.length>4||
     !unique(b.party)||b.party.some(i=>!num(i,19)||!b.people[i])||
-    b.partner>=0&&(!b.people[b.partner]?.token||b.people[b.partner]?.chapter!==8)||
+    !validatePartners(b,s.clock)||
     b.ascend&&!b.people[b.flying])return false;
   for(const p of b.people){
     if(p===null)continue;
