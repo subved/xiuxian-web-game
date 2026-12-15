@@ -6,6 +6,8 @@
   const rewardDivisor=3;
   const X=(typeof module!=='undefined'&&module.exports?require('./paths.js'):root.YunPaths)(rewardDivisor);
   const Road=typeof module!=='undefined'&&module.exports?require('./road.js'):root.YunRoad;
+  if(typeof module!=='undefined'&&module.exports)require('./bonds.js');
+  const Bonds=root.YunBonds;
   const {need,ready}=Road;
   const realms = ['炼气','筑基','金丹','元婴','化神','炼虚','合体','大乘','渡劫'];
   const digits = '一二三四五六七八九';
@@ -102,6 +104,7 @@
     };
     const grade=grades[s.fate.grade];
     apply('speed',grade.speed,grade.name+'灵根');
+    if(s.bonds)apply('speed',Bonds.bonus(s),'道侣双修');
     if(s.sect===4)a.crit+=8;
     a[root.key]+=root.value;
     for(const g of equipment)if(g)for(const [key,val] of g.mods)apply(key,val,details&&slots[g.slot]+' · 聚气');
@@ -910,6 +913,9 @@
     const hit=(stun?0:Math.max(1,Math.round((incoming+extra)*support.guard*(divine(s.equip[1]) ? .8 : 1))))+reflect+scorch;
     if(b.mutation===2)b.enemy=Math.min(m.hp,b.enemy+Math.round(Math.min(b.hp,hit)*.25));
     b.hp=Math.max(0,b.hp-hit);event.incoming=hit;
+    if(!b.hp&&b.trial&&!b.protected&&s.bonds?.partner>=0){
+      b.protected=true;b.hp=Math.ceil(p.hp*.12);line(b,'道侣护法 · 留住一线生机');
+    }
     if(!stun&&hit>0)X.record(s.paths,2);
     event.counter=name;event.stun=!!stun;event.guard=!!(hit&&support.guard<1);
     const clash=stun?'定身':name||'受击';
@@ -990,6 +996,7 @@
       if(batch&&++steps%batch===0&&s.clock<end)yield 1-(end-s.clock)/practice;
     }
     s.clock=now;
+    if(s.bonds)Bonds.tick(s,practice);
     if(gap>=60000){
       if(offline)log(s,'离线修炼 '+Math.floor(practice/60000)+' 分钟，修为 +'+Math.floor(amount)+'。','jade');
       const materials=[x.herbs,x.iron,x.wisdom,x.fruit,s.crafted,x.runes,x.sand].map((v,i)=>v-startMat[i]);
@@ -1156,11 +1163,12 @@
         (b===s.run&&(b.between||b.enemy>foe(b).hp||s.trialWon===b.trial)))throw Error('试炼存档无效');
     }
     if(s.lv===MAX)s.xp=0;
+    if(s.bonds!==undefined&&!Bonds?.validate(s))throw Error('仙缘存档无效');
     // Some earlier saves used a larger HP bonus for the same equipment.
     clampLife(s);
     return s;
   }
-  const api={MAX,CAP,ESTATE_CAP,BAG,rank,need,ready,Road,slots,props,qualities,pills,schools,spells,zones,beasts,powers,missions,realms,
+  const api={MAX,CAP,ESTATE_CAP,BAG,rank,need,ready,Road,Bonds,slots,props,qualities,pills,schools,spells,zones,beasts,powers,missions,realms,
     schoolArts,elementOf,resonance,studyLock,tiers,sword,gearRates,pillRates,bossGearRate,mutations,tactics,aura,rageBonus,recommended,
     roots,grades,affixes,relics,dropOdds,divine,divineCount,rollFate,reroll,aptitude,bonuses,score,rollRelic,toggleLock,unequip,
     realm,atGate,gates,requirements,breakthrough,chooseRole,startTrial,foe,isBoss,elite,nodeType,special,

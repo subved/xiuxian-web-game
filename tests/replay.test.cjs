@@ -54,20 +54,21 @@ function runtime(mode){
     terminate(){closed++}
   }
   const window={setTimeout(fn){watch=fn;return 1}};
-  vm.runInNewContext(fs.readFileSync(path.join(root,'runtime.js'),'utf8'),{
+  vm.runInNewContext(fs.readFileSync(path.join(process.env.GAME_DIST||root,'runtime.js'),'utf8'),{
     window,Worker:Mock,location:{protocol:mode==='file'?'file:':'https:'},clearTimeout(){},
     document:{querySelectorAll:()=>[],querySelector:()=>null}
   });
   let success=0,fail=0,steps=0;
-  const stop=window.YunRuntime.startReplay({now:90,offline:true},()=>steps++,()=>success++,()=>fail++);
+  const state=mode==='missing-bonds'?{bonds:{worldDay:0}}:undefined;
+  const stop=window.YunRuntime.startReplay({now:90,offline:true,state},()=>steps++,()=>success++,()=>fail++);
   return {w,stop,watch,read:()=>({success,fail,steps,closed})};
 }
 test('本地文件、权限拒绝和克隆失败走分帧备用路径',()=>{
   for(const mode of ['file','denied','bad-clone'])assert.equal(runtime(mode).stop,null);
 });
 test('超时、陈旧进度、失败与跨页面中止不会二次提交',()=>{
-  for(const type of ['ok','error','timeout','messageerror','wrong-clock','cancel']){
-    const r=runtime(),send=r.w.onmessage;
+  for(const type of ['ok','error','timeout','messageerror','wrong-clock','missing-bonds','cancel']){
+    const r=runtime(type),send=r.w.onmessage;
     send({data:{type:'progress',ratio:.55}});
     const done={type:'done',state:{clock:90,lv:1,road:{},paths:{}},report:{offline:true,delta:90,kills:2}};
     if(type==='timeout')r.watch();
@@ -78,4 +79,20 @@ test('超时、陈旧进度、失败与跨页面中止不会二次提交',()=>{
     send({data:done});send({data:done});r.stop();
     assert.deepEqual(r.read(),{steps:1,closed:1,success:+(type==='ok'),fail:+(!['ok','cancel'].includes(type))});
   }
+});
+
+test('离线线程跨日收信、道友修行并保留未结算的世界首领战斗',async()=>{
+  const state=G.fresh(0,rng(55)),B=G.Bonds;
+  G.chooseRole(state,'female','云初');state.lv=18;
+  B.meet(state,2);Object.assign(state.bonds.people[2],{points:250,chapter:3});
+  B.join(state,2);assert.ok(B.begin(G,state,0,0));assert.ok(B.turn(G,state));
+  const fight=structuredClone(state.bonds.raid),seed=422;
+  const now=24*3600000;
+  const {value}=await run({state,now,offline:true},seed,process.env.GAME_DIST||root);
+  G.advance(state,now,rng(seed),{offline:true});
+  assert.equal(value.state.bonds.people[2].age,24);
+  assert.ok(value.state.bonds.mail.length>=7);
+  assert.deepEqual(value.state.bonds.raid,fight);
+  assert.deepEqual(value.state,state);
+  assert.ok(G.restore(JSON.stringify(state)));
 });

@@ -5,7 +5,7 @@ export function startReplay(request:Request, progress:(ratio:number)=>void,
   if(location.protocol==='file:' || typeof Worker==='undefined') return null;
   let worker:Worker;
   const base=document.documentElement?.dataset.edition==='pixi'?'../':'';
-  try {worker=new Worker(base+'settlement.worker.js?v=v14.3')}
+  try {worker=new Worker(base+'settlement.worker.js?v=v17.0')}
   catch {return null}
   let stopped=false, timeout:number;
   const stop=()=>{
@@ -25,6 +25,7 @@ export function startReplay(request:Request, progress:(ratio:number)=>void,
       watch();progress(data.ratio);return;
     }
     if(data?.type!=='done'||data.state?.clock!==request.now||!data.state.paths||
+       (request.state?.bonds&&!data.state.bonds)||
        !data.state.road||!Number.isInteger(data.state.lv)||data.report?.offline!==request.offline||
        !Number.isFinite(data.report.kills)||!Number.isFinite(data.report.delta)){
       fail();return;

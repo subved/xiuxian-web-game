@@ -1,0 +1,449 @@
+/* All companions are local story characters. Only numeric IDs enter the save. */
+(function(root){
+'use strict';
+function create({G,read,panel,btn,popup,close,notify,safe,n,openView,save,options,key,active}){
+  const B=G.Bonds,N=B.roster,box=document.getElementById('sheet');
+  const base=(document.documentElement.dataset.edition==='pixi'?'../':'')+'art/bonds/';
+  const data=()=>B.bonds(read()),get=i=>data().people[i];
+  const dayKey=()=>key+'.world.'+Number(read().created||0);
+  let page=0,selected=0,filter=0,tab=0,detail=0,changed=true,lastTime=0,until=0,autoRun=true,fast=false,dispose,stage,owner;
+  const act=(k,t,id=0,cl='',off=false)=>btn('y-'+k,t,'yBtn '+cl,id,off);
+  const bar=(pct,cl='')=>`<i class="yBar ${cl}"><i style="width:${Math.max(0,Math.min(100,pct))}%"></i></i>`;
+  const tip=t=>`<p class="yHint">${t}</p>`;
+  const row=(a,b='',c='')=>`<div class="yRow"><div><strong>${a}</strong>${b?'<small>'+b+'</small>':''}</div>${c}</div>`;
+  const heading=(a,t='')=>`<div class="yHead"><h4>${a}</h4>${t}</div>`;
+  const tray=t=>`<div class="yTray">${t}</div>`;
+  const card=t=>`<div class="yPaper">${t}</div>`;
+  const strip=(names,on,k)=>`<div class="yStrip">${names.map((name,i)=>act(k,name,i,i===on?'sel':'')).join('')}</div>`;
+  const thumb=i=>i<0?'<i class="sprite s0 yThumb"></i>':`<i class="yThumb ${get(i)?.style?'gilt':''}" style="background-position:${i%5*25}% ${Math.floor(i/5)*100/3}%"></i>`;
+  const face=(i,k=0)=>`<i class="yFace ${get(i)?.style?"gilt":""}" role="img" aria-label="${N[i].name}" style="background-image:url(${base}p${i}.webp);background-position:${k*100/3}% 0"></i>`;
+  const cg=(i,k=0)=>`<i class="yCG" role="img" aria-label="${N[i].book}" style="background-image:url(${base}c${i}.webp);background-position:${k*50}% 0"></i>`;
+  const label=i=>B.titles[B.grade(get(i),data().partner===i)];
+  const open=(title,body)=>popup(title,`<div class="yUI">${body}</div>`,'bonds');
+  const hours=stamp=>new Date(stamp+28800000).toISOString().slice(5,16).replace('T',' ');
+  function sync(){
+    const s=read(),b=B.bonds(s);
+    try{
+      const key=dayKey(),v=localStorage.getItem(key);
+      if(v!==null)B.reconcile(s,Number(v));
+      if(b.worldDay>=0&&(v===null||b.worldDay>Number(v)))localStorage.setItem(key,String(b.worldDay));
+    }catch{/* In-memory state keeps its date even if storage is unavailable. */}
+  }
+  function alert(){return !!read().bonds?.mail.some(m=>!m.claimed)}
+  function home(){
+    const b=read().bonds;if(!b)return '';
+    const visitor=b.mail.find(m=>m.kind===2&&!m.claimed),i=visitor?visitor.from:b.partner;
+    return i<0?'':thumb(i)+'<span>'+N[i].name+'<small>'+(visitor?'到访':b.dual?'同修中':'在仙府')+'</small></span>';
+  }
+  function start(){
+    sync();selected=Math.max(0,data().chosen);
+    page=0;filter=0;tab=0;changed=true;
+  }
+  function album(){
+    const b=data(),s=read(),count=b.people.filter(Boolean).length;
+    const featured=b.chosen<0?0:b.chosen,p=get(featured),r=N[featured];
+    const entries=N.filter(o=>filter===1?get(o.id):filter===2?o.id<10:filter===3?o.id>=10:true)
+      .sort((a,b)=>Number(a.lv>s.lv)-Number(b.lv>s.lv)||Number(!!get(b.id))-Number(!!get(a.id)));
+    return `<button class="yHero" data-a="y-profile" data-id="${featured}">
+      ${cg(featured,p?.chapter>=4?1:0)}<span><small>${p?label(featured)+' · '+r.sect:'初逢 · '+r.book}</small>
+      <b>${r.name}</b><em>${p?B.relationText(s,featured):r.lines[0]}</em><u>${p?'前往拜访':'竹林相遇'}　›</u></span></button>
+      ${heading('仙缘录　'+count+' / 20',act('guide','玩法说明',0,'soft'))}
+      ${strip(['全部','已结识','五宗','云游'],filter,'filter')}
+      <div class="yGrid">${entries.map(r=>{
+        const i=r.id,f=get(i),locked=s.lv<r.lv;
+        return `<button data-a="y-profile" data-id="${i}" class="yPerson ${locked?'locked':''}">
+          ${thumb(i)}<span><b>${r.name}${b.partner===i?' ♡':''}</b><small>${f?label(i)+' · '+f.points:locked?G.rank(r.lv)+'结识':r.title+' · 初识'}</small>${f?bar(f.points/10):''}</span></button>`;
+      }).join('')}</div>${tip('全部为本地故事人物。加入或离开宗门都不影响关系。') }`;
+  }
+  function guide(){
+    open('仙缘指南',card(row('初遇','打开人物卡，读完第一章即可继续发展关系。修为达到对应境界，便可跨宗结识。')+
+      row('交往','日常交谈、送礼、游历等每天各计一次。品茶和饮酒能打听偏好。800 以后好感增长约为原来的七分之一，最低增加 1。离线不会降低好感。')+
+      row('人物传记','好感、相识时长和支线共同解锁八章。第六章决定尾声，通读后仍能选择知己或结缘。')+
+      row('结缘','筑基后，好感满 800，完成表白、互赠信物与八章传记，可与一位成年人结为道侣。男女修均可自由选择。')+
+      row('仙盟','好感 200 且读完第三章即可上阵。金丹期开放组队游历、宗门大比和世界首领。')+
+      row('时间','每日北京时间 0 点刷新，所有世界首领共享一次机会。NPC 修炼按真实时间推进，每次离线最多计 24 小时。')+
+      row('成长','人物每小时按资质修炼，突破和疗伤可赠清心丹。队友出战等级不低于你的境界等级减六级。')+
+      row('关系进度',B.levels.map((x,i)=>x+' '+B.titles[i]).join('　')))+act('close','知道了',0,'main'));
+  }
+  function profile(){
+    const i=selected,r=N[i],p=get(i),s=read();
+    let top=`<div class="yBio">${face(i,p?.mood||0)}<div><small>${r.sect} · ${r.title}</small><h3>${r.name}</h3>
+      <p>${r.alias} · ${r.female?'女':'男'}修 · ${B.roles[r.role]}</p><p>${r.temper}　${r.root}灵根</p>
+      ${p?`<b>${label(i)}　${p.points} / 1000</b>${bar(p.points/10,'pink')}<small>${G.rank(p.lv)} · ${B.moods[p.mood]} · ${B.motions[p.where]}</small>`:`<small>${r.age} 岁 · 资质 ${r.apt}</small>`}</div></div>`;
+    const quote=`<blockquote>「${p?B.relationText(s,i):r.lines[0]}」</blockquote>`;
+    if(!p)return top+quote+tray(act('page','返回名录')+act('meet',s.lv>=r.lv?'结识'+r.name:G.rank(r.lv)+'开放',i,'main',s.lv<r.lv))+
+      card(heading('《'+r.book+'》')+tip('夙愿 · '+r.goal)+cg(i));
+    return top+strip(['相处','传记 '+p.chapter+'/8','档案','结缘'],tab,'tab')+
+      [()=>quote+daily(i),()=>book(i),()=>file(i),()=>romance(i)][tab]()+tray(act('page','返回仙缘录')+act('page','查看仙盟',3));
+  }
+  function daily(i){
+    const p=get(i),r=N[i],s=read();
+    return (p.chapter<8?row('《'+r.book+'》 · '+B.chapters[p.chapter],B.next(s,p)||'新篇章可以开启',act('tab','读传记',1,'main')):'')+
+      (p.need?row(p.need===1?'突破瓶颈':'历练负伤','清心丹 ×1 · 好感 +'+B.change(p,30),act('aid','出手相助',i,'main',!s.pills[2])):'')+
+      `<div class="yActions">${B.activities.map((name,k)=>{
+        if(k>=9&&k<=10&&data().partner!==i)return '';
+        const locked=p.points<B.limits[k]||k===8&&p.chapter<5,done=B.bit(p.acts,k),off=locked||done&&k!==0&&k!==1;
+        return act('daily',name+'<small>'+(locked?k===8&&p.chapter<5?'读完第五章':B.limits[k]+' 好感':done?k===0?'闲聊':k===1?'查看礼盒':'今日已办':
+          ['听近况','查喜好','心得 +1','问挚爱','问忌讳','寻珍物','悟功法','试身手','共赏景','炼清心丹','寄相思','灵草 ×2','闲置装备'][k])+'</small>',k,'',off);
+      }).join('')}</div>`+tip('每项每天生效一次，之后仍可闲聊。当前夙愿 · '+r.goal);
+  }
+  function file(i){
+    const p=get(i),r=N[i],s=read(),age=r.age+Math.floor(p.age/8760);
+    return card(row('道号 · '+r.alias,age+' 岁 · 寿元 '+Math.max(r.age+100,150+Math.floor(p.lv/9)*250)+' 岁 · 资质 '+r.apt)+
+      row('夙愿',r.goal)+row('功法 · '+r.skill,'第 '+p.skill+' 重 · 仙盟战斗等级 '+G.rank(B.teamLevel(s,i)))+
+      row('修行',G.rank(p.lv)+' · '+(p.lv===80?'圆满':p.need?'等待相助':p.train+' / '+(900+Math.floor(p.lv/9)*310))+' · 相识 '+p.age+' 小时')+
+      row('足迹',B.places.filter((_,k)=>B.bit(p.visits,k)).join('、')||'尚未游历')+
+      row('心意',B.gifts.map((g,k)=>B.bit(p.likes,k)?g+' · '+giftGrade(r,k):'').filter(Boolean).join('　')||'品茶、饮酒或送礼可打听偏好'))+
+      heading('交游')+B.links.filter(l=>l.slice(0,2).includes(i)).map(l=>row(l[2],N[i===l[0]?l[1]:l[0]].name,act('links','共叙'))).join('')+
+      tray(act('upgrade','培养道友',i)+act('join',data().party.includes(i)?'撤下':'加入队伍',i,'main',p.points<200||p.chapter<3));
+  }
+  function giftGrade(r,k){
+    const delta=B.change(get(r.id),B.giftValue(r.id,k));
+    return (k===r.fav?'挚爱':k===r.like?'喜欢':k===r.hate?'忌讳':'普通')+(delta<0?' −':' +')+Math.abs(delta);
+  }
+  function gifts(){
+    const b=data(),r=N[selected],p=get(selected);
+    open('赠礼 · '+r.name,tip(B.bit(p.acts,1)?'今日已送过礼，明日再来。':'每人每天一份。首次送礼后记录反应。每修行六小时另收一份时礼。')+
+      B.gifts.map((g,k)=>{
+        const cost=B.giftCost[k],asset=B.costName[B.giftKeys[k]];
+        return row(g+' ×'+b.gifts[k],B.bit(p.likes,k)?giftGrade(r,k):'尚未打听',
+          tray(act('make',asset+'×'+cost+' 制作',k,'soft',B.available(read(),k)<cost)+act('give','赠送',k,'main',B.bit(p.acts,1)||!b.gifts[k])));
+      }).join(''));
+  }
+  function book(i){
+    const p=get(i),r=N[i],s=read(),v=B.stories[i];
+    return heading('《'+r.book+'》',act('archive','前尘往事',i,'soft'))+card(B.chapters.map((c,k)=>{
+      const done=k<p.chapter,ready=k===p.chapter&&!B.next(s,p);
+      return row(c+'　'+B.toName(v[k]),k===p.chapter?B.next(s,p)||'可开启':'',act('read',done?'回顾':ready?'开启':B.needs[k]+' 好感',k,ready?'main':'soft',!ready&&!done));
+    }).join(''))+heading('支线委托')+card(B.sideGoals(p,i).map(([t,h,ok],k)=>{
+      const done=B.bit(p.side,k);return row(t,'第'+(k+2)+'章后 · '+h,act('side',done?'回顾':'完成',k,'',!done&&(!ok||p.chapter<k+2)));
+    }).join(''))+heading('隐事')+card(['读完第五章、三条支线，送过挚爱礼物','完成第一条隐事、全卷及好感 1000'].map((h,k)=>
+      row(['灯下遗笺','岁月回音'][k],h,act('secret',B.bit(p.hidden,k)?'回顾':'探寻',k))).join(''));
+  }
+  function story(k){
+    const i=selected,p=get(i),v=B.stories[i],r=N[i],past=k<p.chapter;
+    if(k>p.chapter||!past&&B.next(read(),p))return;
+    const [title,...body]=v[k].split('·');
+    const end=k===7?`<blockquote>${v[B.bit(p.choices,5)?11:10]}</blockquote>`:'';
+    const decision=k===5?(past?tip('你的选择 · '+v[B.bit(p.choices,5)?9:8]):tray(act('chapter',v[8],k,'main')+act('chapter',v[9],k+10))):
+      past?act('close','合上书卷'):act('chapter',k===7?'相知于心 · 完结':'记入传记',k,'main');
+    open(r.book+' · '+B.chapters[k],cg(i,k>=4?1:0)+heading(title)+`<p class="yStory">${body.join('·')}</p>`+end+
+      (k===5?tip('此处的选择将改变本卷的尾声。'):'')+decision);
+  }
+  function archive(i){
+    const p=get(i),r=N[i];
+    open('前尘往事 · '+r.name,heading('相逢')+cg(i)+(p.chapter>=5?heading('转折')+cg(i,1):'')+
+      (B.bit(p.ending,1)?row('天涯知己',B.stories[i][B.bit(p.choices,5)?11:10]):'')+
+      (B.bit(p.ending,2)?heading('结缘 · '+r.token)+cg(i,2):'')+
+      (B.bit(p.ending,4)?row('隐藏结局 · 岁月回音',B.stories[i][12]):'')+
+      tip('传记可随时回顾，重复阅读不再发奖。'));
+  }
+  function romance(i){
+    const b=data(),p=get(i),r=N[i];
+    if(b.partner===i)return row('同心相守','结缘于 '+hours(b.wedding),act('page','回仙府',2,'main'));
+    if(b.partner>=0)return card(row('知己相伴','已与'+N[b.partner].name+'结缘。知己仍可完成所有传记、共同飞升和出战。'));
+    return card(row('一 · 表明心意','好感 700，读完第七章',act('vow',p.confess?'已表白':'表白',0,'',p.confess||p.points<700||p.chapter<7))+
+      row('二 · 互赠信物','以白玉簪换取「'+r.token+'」',act('vow',p.token?'已交换':'赠白玉簪',1,'',!p.confess||p.token||!b.gifts[5]))+
+      row('三 · 结缘大典','筑基、好感 800、读完八章',act('proposal','立誓',i,'main',!p.token||p.chapter<8||p.points<800||read().lv<9)))+
+      tip('当前白玉簪 ×'+b.gifts[5]+'，可在赠礼中用 3 玄铁制作。只可同时拥有一位道侣。')+tray(act('daily','打开礼盒',1)+act('tab','查看传记',1));
+  }
+  function mail(){
+    const b=data();
+    return heading('飞剑传书',act('all','收取全部',0,'soft',!alert()))+tip('相识后每四小时一封来信。保留最近 40 封，未收取的信件优先保留。')+
+      (b.mail.map(m=>{
+        const i=m.from,r=N[i],p=get(i);
+        const msg=[r.lines[1],'途经'+B.places[(i+m.id)%6]+'，得了一份小礼，送你。','我到你洞府门外了，今日有空来坐坐吗？','破境遇到瓶颈，若有清心丹，请来助我一臂之力。','历练中遇险，想请你来帮我看看伤势。','想再与你切磋，看看你我进境如何。','听闻山中有奇景，愿与你同游。','今日宗门大比，我在台下替你留了座。','承你护法，今日已破境！',r.lines[3]][m.kind];
+        return card(row(thumb(i)+r.name+' · '+hours(m.stamp),'',act('profile','拜访',i,'soft'))+
+          '<p>'+msg+'</p>'+row(B.gifts[m.gift]+' ×1','',act('receive',m.claimed?'已领':'收下',m.id,m.claimed?'soft':'main',m.claimed)));
+      }).join('')||tip('还没有来信。去仙缘录结识你的第一位道友。'));
+  }
+
+  function estate(){
+    const b=data(),s=read(),i=b.partner;
+    if(i<0)return card(heading('一院两人 · 同心相守')+cg(2)+tip('与心仪的道友完成八章传记。达到筑基、好感 800，互赠信物后可举行结缘大典。')+
+      act('page','前往仙缘录',0,'main'))+afterlife();
+    const p=get(i),r=N[i],days=B.today(s.clock)-B.today(b.wedding);
+    return `<div class="yEstate e${b.home}">
+      <div class="yGarden" role="img" aria-label="与${r.name}同游仙府">
+        <i style="background-image:url(${base}../sword-${s.sex==='female'?'peach':'jade'}.webp?v=v14.4)"></i>
+        <i style="background-image:url(${base}a${i}.webp?v=v17.0)"></i>
+      </div><b>${safe(s.name)}　与　${r.name}</b><span>结缘第 ${days+1} 日 · ${label(i)}</span></div>`+
+      strip(['竹影小筑','听雪阁','海棠轩'],b.home,'house')+
+      card(row('同心双修','常驻静修 +'+B.bonus(s)+'% · 破境试炼首次濒危可护法',act('household',b.dual?'暂停双修':'开始双修',0,'main'))+
+      row(r.token+' · '+b.pledge+' / 14','每精进两次修速 +1%，上限 10%。优先消耗 2 枚花笺，否则用 3 勋章。',act('household','精进',4,'',b.pledge>=14||b.petals<2&&b.medals<3))+
+      row('结缘纪念 · '+n(b.petals)+' 花笺','每 7 日可回顾一次，获得花笺与好感。约会另得一枚。',act('household','共忆',5,'',Math.floor(days/7)<=b.decor)))+
+      tray(act('profile','拜访道侣',i,'main')+act('archive','结缘绘卷',i)+act('separate','解除关系',0,'warn'))+
+      tip('拜访时可约会、共同炼丹、传音。满好感后组队解锁「同心共命」。')+afterlife();
+  }
+  function afterlife(){
+    const b=data(),s=read();
+    return heading('云外仙途')+card(row('一 · 叩问仙门','渡劫九重，击败至少一位世界首领，且有一名完成传记的满好感同伴。',act('ascend',b.ascend?'已叩门':'叩仙门',0,'',!!b.ascend))+
+       (b.ascend?row('二 · 与'+N[b.flying].name+'同行','击败混沌天龙后登临仙庭，解锁仙界后日谈。',act('ascend',b.ascend===2?'已飞升':'携手飞升',1,'main',b.ascend===2)):'')+
+       (b.ascend===2?row('仙界 · 云外来客','司命与云梦瑶在云阶尽头相迎。',act('epilogue','重温')):''));
+  }
+  function alliance(){
+    const s=read(),b=data();
+    const available=N.filter(r=>{const p=get(r.id);return p?.chapter>=3&&p.points>=200&&!b.party.includes(r.id)});
+    return (b.raid?resume():'')+heading('仙盟 · 出战 '+(b.party.length+1)+' / 5',act('links','人物关系',0,'soft'))+
+      `<div class="yFormation">${[-1,...Array.from({length:4},(_,k)=>b.party[k]??-2)].map((id,k)=>
+        act(id===-2?'choose':id<0?'hero':'upgrade',(id===-2?'<i class="yThumb blank">＋</i>':thumb(id))+'<small>'+(id===-2?'邀约':id<0?'主角':N[id].name)+'</small>',id)).join('')}</div>`+
+      tip('组队游历和宗门大比仅带前两位，世界首领可带四位。主角的功法、灵宠和法宝参与协战。')+
+      card(row('当前合击',B.comboName({pair:B.combo(s,b.party)})+' · 优先满好感道侣，其次已解锁的队友羁绊',act('links','共叙'))+
+        b.party.map((id,k)=>row(N[id].name+' · '+B.roles[N[id].role],B.strategies[b.strategy[id]]+' · '+G.rank(B.teamLevel(s,id)),
+          tray(act('upgrade','战术',id,'soft')+(k?act('up','前移',id,'soft'):'')+act('join','撤下',id,'soft')))).join(''))+
+      tray(act('choose','邀请道友',0,'main',b.party.length===4)+act('shop','勋章阁 · '+b.medals))+
+      heading('同行历练')+card([1,2].map(k=>row(k===1?'组队游历':'宗门大比',B.lock(s,k,7)||'每日各一次，不占世界首领次数',act('prep','挑战',k*100+7,'',!!B.lock(s,k,7)))).join(''))+
+      tray(act('page','世界首领',4,'main')+act('archiveList','前尘往事'))+
+      tip('好感 200、读完第三章即可入队。当前另有 '+available.length+' 名挚友可邀请。')+afterlife();
+  }
+  function invite(){
+    const b=data();
+    const rows=N.filter(r=>get(r.id)&&!b.party.includes(r.id)).map(r=>{
+      const p=get(r.id),ok=p.chapter>=3&&p.points>=200;
+      return row(thumb(r.id)+r.name+' · '+B.roles[r.role],ok?r.skill:'好感 '+p.points+'/200 · 已读 '+p.chapter+' 章',act(ok?'join':'profile',ok?'加入':'拜访',r.id,ok?'main':'soft'));
+    }).join('');
+    open('邀请道友',tip('好感达到 200 并读完第三章即可入队。')+rows+act('page','去结识',0,'main'));
+  }
+  function links(){
+    open('故人之间',tip('两人成为挚友后可共叙往事。一起上阵就能发动羁绊合击。')+
+      B.links.map(([a,c,title,name,desc],k)=>card(row(N[a].name+' × '+N[c].name,title+' · '+name+' · '+desc,
+        act('joint',B.bit(data().joints,k)?'回顾':'共叙',k,'',!B.bit(data().joints,k)&&!B.activeLinks(read(),a,c))))).join(''));
+  }
+  function upgrade(i){
+    const p=get(i),b=data(),s=read();
+    open(N[i].name+' · 培养',row(thumb(i)+G.rank(p.lv),'勋章 '+b.medals+' · 残页 '+b.shards,act('profile','拜访',i))+
+      card(row(N[i].skill+' · '+p.skill+' 重','每重提升队伍属性，上限 10 重',act('spend','3 残页',i,'',b.shards<3||p.skill>=10))+
+      row('道友突破','提升一个小境界',act('spend','3 勋章',100+i,'',p.lv>=80||b.medals<3))+
+      row('金缕锦衣','专属金饰与立绘衣色',act('spend',p.style?'已穿戴':'6 勋章',500+i,'',p.style||b.medals<6)))+
+      (b.party.includes(i)?heading('战术偏好')+tray(B.strategies.map((t,k)=>act('strat',t,i*10+k,b.strategy[i]===k?'sel':'')).join(''))+tip('保护队友会减少自身伤害。留招优先破盾。半血救援和濒危援救在队伍成员低于 50% 和 25% 气血时触发。'):''));
+  }
+  function shop(){
+    const b=data();
+    open('仙盟勋章阁',heading('勋章 '+b.medals+' · 残页 '+b.shards)+tip('仙盟历练与首领挑战所得。残页、突破和锦衣可在队伍人物中使用。')+
+      card(row('天罡古卷 · '+Math.min(5,b.heroArt)+' 重','组队时主角额外伤害每重 +3%',act('spend','8 勋章',300,'',b.heroArt>=5||b.medals<8))+
+      row('首领法宝 · 山海令','组队时主角额外伤害 +8%',act('spend',b.heroRelic?'已拥有':'10 勋章',400,'',b.heroRelic||b.medals<10)))+
+      heading('珍礼 · 每件 2 勋章')+tray(B.gifts.map((g,k)=>act('spend',g,200+k,'',b.medals<2)).join(''))+
+      heading('首胜称号')+tip(B.bosses.slice(0,7).map((r,i)=>B.bit(b.victories,i)?r[3]:'').filter(Boolean).join(' · ')||'首次击败世界首领可解锁'));
+  }
+  function resume(){
+    const m=data().raid;
+    return m?card(row(B.nameOf(m),'第 '+m.turn+' 轮 · '+(m.status?'已结算':'进度已保存'),act('page',m.status?'查看战报':'继续战斗',7,'main'))):'';
+  }
+  function world(){
+    const b=data(),s=read(),used=b.worldDay>=B.bossDay(s);
+    return `<div class="yWorld"><div><small>十方会猎 · ${used?'今日已挑战':'今日可挑战 1 次'}</small><h3>世界首领</h3>
+      <p>七位首领共用一次机会<br>北京时间每日零点刷新</p></div><i style="background-image:url(${base}b6.webp)"></i></div>`+
+      resume()+tray(act('page','调整队伍',3)+act('shop','兑换奖励 · '+b.medals))+
+      tip('金丹起可挑战。仅在确认开战时扣次，战败或撤退不退还。可中途离开后续战。')+
+      B.bosses.slice(0,7).map(([title,desc],i)=>{
+        const reason=B.lock(s,0,i);
+        return `<div class="yBoss"><i style="background-image:url(${base}b${i}.webp)"></i><div><b>${title}${B.bit(b.victories,i)?' · 已胜':''}</b><small>${G.realms[i+2]}期 · ${desc}</small></div>
+          ${act('prep',used?'已用完':!b.party.length&&s.lv>=18+i*9?'去组队':reason?'未开放':'挑战',i,'main',!!reason&&!(reason.startsWith('至少')))}</div>`;
+      }).join('')+tip('依次打掉 25%、50%、75%、100% 气血可得勋章与残页。首胜另得称号、5 勋章及 3 残页。');
+  }
+  function prep(code){
+    const kind=Math.floor(code/100),id=code%100;
+    sync();
+    const err=B.lock(read(),kind,id);
+    if(err){if(err.startsWith('至少'))nav(3);notify(err);return}
+    const members=kind===3?[]:data().party.slice(0,kind===0?4:2);
+    open('出战确认',heading(B.nameOf({target:id,kind}))+
+      tip(['所有世界首领每日合计 1 次。确认开战即消耗今日唯一机会，战败、撤退不返还。北京时间 0 点刷新。','本次消耗今日组队游历次数，不消耗世界首领次数。','本次消耗今日大比次数，不消耗世界首领次数。','友好切磋，不影响秘境和世界首领次数。'][kind])+
+      card(row('参战阵容',['主角',...members.map(i=>N[i].name)].join('、'))+row('规则',kind===0?B.bosses[id][1]+' · 限 15 轮':'限 10 轮'))+
+      tray(act('close','再想想')+act('begin',kind===0?'确认挑战 · 消耗 1 次':'确认开战',code,'main')));
+  }
+  function begin(code){
+    const s=read(),kind=Math.floor(code/100),id=code%100;
+    sync();
+    const reason=B.lock(s,kind,id);
+    if(reason){close();notify(reason);return}
+    const before=JSON.stringify(data());
+    if(!B.begin(G,s,kind,id))return;
+    if(kind===0){
+      // Persist the entire active fight before allowing the first animation or reward.
+      if(!save()){s.bonds=JSON.parse(before);notify('存档写入失败，本次未开战');return}
+      try{localStorage.setItem(dayKey(),String(s.bonds.worldDay))}catch{/* The save itself is authoritative. */}
+    }
+    autoRun=true;until=performance.now()+1600;nav(7);
+  }
+  const units=m=>m.team.map(u=>u.id<0?'主角':N[u.id].name);
+  function arena(){
+    const b=data(),m=b.raid;
+    if(!m)return '';
+    const result=['进行中','胜利','未能取胜','已撤退'][m.status];
+    const stats=`<div class="yStats"><b>参战</b><b>输出</b><b>承伤</b><b>治疗</b><b>封招</b>${m.team.map((u,i)=>
+      `<span>${units(m)[i]}</span><span>${n(u.dealt)}</span><span>${n(u.taken)}</span><span>${n(u.healed)}</span><span>${u.control}</span>`).join('')}</div>`;
+    let rewards=m.kind===3?'切磋好感 +'+m.earned:'勋章 +'+B.prize(m)+' · 残页 +'+(m.earned+(m.first?3:0));
+    if(m.first)rewards+=' · 首胜称号「'+B.bosses[m.target][3]+'」';
+    if(m.status===1&&m.kind!==3)rewards+=[' · 凤凰翎羽 ×1',' · '+B.gifts[(m.when+1)%12]+' ×1',' · 心得 ×3'][m.kind];
+    return heading(B.nameOf(m),'<b>'+m.turn+' / '+m.cap+' 轮</b>')+
+      `<div id="allianceStage" class="yStage">山海入画中…</div><div id="yFightInfo">
+      ${bar(m.hp/m.max*100,'pink')}<div class="yHealth"><strong>${n(m.hp)} / ${n(m.max)}</strong>
+      <span>${m.shield?'护盾 '+n(m.shield):m.minions?'树卫 '+n(m.minions):m.kind===0?'达成 '+m.earned+' / 4 档':result}</span></div>
+      <div class="yLineup">${m.team.map((u,i)=>`<span>${units(m)[i]}${bar(u.hp/u.max*100)}<small>${!u.hp?'倒下':u.frozen?'冰封':n(u.hp)}</small></span>`).join('')}</div>
+      ${m.status?card(heading(result+' · 奖励已结算')+tip(rewards)+stats+tray(act('finish','收起战报',0,'main'))):
+        tray(act('run',autoRun?'暂停':'继续')+act('step','单轮',0,'',autoRun)+act('fast',fast?'快进中':'快进')+
+          act('comboMode',m.auto?'自动合击':'手动合击')+act('combo',B.comboName(m)+' '+m.charge+'/3',0,'main',m.charge<3)+act('focus',m.tactic?'主角清怪':'主角集火')+act('quit','撤退',0,'warn'))}
+        ${heading('战况',m.kind===0?'本次首领次数已扣除':'')}<div class="yLog">${m.logs.map(l=>'<p>'+safe(l)+'</p>').join('')||'队伍已集结。离开本页自动暂停，回到本页续战。'}</div></div>`;
+  }
+
+  function leave(){
+    dispose?.();dispose=stage=null;owner=null;
+  }
+  function nav(which){
+    close();changed=true;page=which;box.scrollTop=0;
+    if(which!==7)leave();else until=performance.now()+1600;
+    if(box.hidden||!box.classList.contains('bondSheet'))openView('bonds');
+    else draw(true);
+  }
+  function person(i,t=0){
+    if(!N[i])return;
+    selected=i;tab=t;if(get(i))data().chosen=i;
+    nav(5);
+  }
+  function draw(reset=false){
+    const b=data(),s=read(),m=b.raid;
+    if(owner&&owner!==m)leave();
+    if(page===7&&!m)page=3;
+    const stamp=[b.day,b.hours,s.lv,b.serial].join('-');
+    if(!changed&&!reset&&lastTime===stamp)return;
+    lastTime=stamp;changed=false;
+    const scroll=reset?0:box.scrollTop;
+    const menu=['仙缘录','传书'+(alert()?' •':''),'仙府','仙盟','首领'];
+    const tabs=strip(menu,page===5?0:page===7?(m.kind===0?4:3):page,'page');
+    const body=[album,mail,estate,alliance,world,profile,null,arena][page]();
+    const title=['仙缘','飞剑传书','同心仙府','仙盟','万界会猎',N[selected].name,'','并肩作战'][page];
+    box.innerHTML=panel(title,tabs+body,'yUI');
+    box._last=null;
+    if(page===7){
+      const dest=document.getElementById('allianceStage');
+      if(stage&&owner===m)dest.replaceWith(stage);
+      else{
+        stage=dest;owner=m;
+        dispose=root.YunAlliance?.(stage,m,s.sex,()=>({...options(),reduced:s.reduced||root.matchMedia?.('(prefers-reduced-motion: reduce)').matches}));
+      }
+    }
+    box.scrollTop=scroll;
+  }
+  function pulse(){
+    if(!active())return;
+    const m=data().raid;
+    if(page===7&&m&&!m.status&&autoRun&&performance.now()>=until)advance(false);
+    else draw();
+  }
+  function advance(manual){
+    if(!active()||!B.turn(G,read(),manual))return;
+    changed=true;until=performance.now()+(fast?340:1130);draw();save();
+  }
+  function handle(k,id){
+    const s=read(),b=data();
+    const i=selected,p=get(i),r=N[i];
+    changed=true;
+    switch(k){
+    case 'close':return close();
+    case 'page':if(id===4)sync();return nav(id);
+    case 'mail':return nav(1);
+    case 'home':return person(b.mail.find(m=>m.kind===2&&!m.claimed)?.from??b.partner);
+    case 'guide':return guide();
+    case 'filter':filter=id;return nav(0);
+    case 'profile':return person(id);
+    case 'meet':if(B.meet(s,id)){person(id,1);story(0)}return;
+    case 'tab':tab=id;return nav(5);
+    case 'daily':{
+      if(id===1)return gifts();
+      if(id===7)return prep(300+i);
+      if(id===5||id===8)return open(id===8?'两心相约':'携手游历',tip('选一处想去的地方。游历和约会各有一次机会。')+
+        tray(B.places.map((l,k)=>act('travel',l+(B.bit(p.visits,k)?' · 去过':''),id*10+k)).join('')));
+      if(id===12){
+        const items=G.recycleList(s).filter(g=>g.gem==null&&!g.pins?.length);
+        return open('赠送闲置装备',tip('只显示可分解的备用装备。赠送后物品移出行囊，永久增加同伴装备等级。当前 '+p.gear+' / 10。')+
+          (items.map(g=>row(safe(G.itemName(g)),'装备等级 +'+(g.q>=3?2:1),act('equipAsk','选中',g.id,'',p.gear>=10))).join('')||tip('暂无可赠装备。')));
+      }
+      const msg=B.act(s,i,id);
+      if(!msg){notify('材料不足或今日已完成');return}
+      return open(r.name+' · '+B.activities[id],`<div class="yTalk">${face(i,p.mood)}<p>${msg}</p></div>`+tray(act('close','知道了')+act('tab','读传记',1,'main')));
+    }
+    case 'travel':{
+      const msg=B.act(s,i,Math.floor(id/10),id%10);
+      if(msg)open(B.places[id%10],cg(i,1)+tip(msg)+act('close','回山',0,'main'));return;
+    }
+    case 'equipAsk':return open('确认赠送',tip('赠送给'+r.name+'后装备将离开行囊，无法取回。')+tray(act('close','取消')+act('equip','确认赠送',id,'main')));
+    case 'equip':{const before=p.points,ok=B.equip(s,i,id,G.recycleList(s));close();notify(ok?'已赠送装备 · 好感 +'+(p.points-before):'该装备已不可赠送');return}
+    case 'aid':{const before=p.points;if(B.aid(s,i))notify('出手相助 · 好感 +'+(p.points-before));return}
+    case 'make':if(B.craft(s,id)){gifts();notify('制成'+B.gifts[id]+' ×1')}return;
+    case 'give':{
+      const points=B.give(s,i,id);if(points===null)return;
+      const reply=id===r.fav?'你怎么知道，我一直在找这个？':id===r.hate?'多谢好意。下次还是一同喝茶吧。':id===r.like?'我很喜欢，会好好收着的。':'这份心意，我记下了。';
+      return open('赠予'+r.name,`<div class="yTalk">${face(i,p.mood)}<p>「${reply}」<br>${B.gifts[id]} · 好感 ${points>=0?'+':''}${points}</p></div>`+act('close','收起',0,'main'));
+    }
+    case 'read':return story(id);
+    case 'chapter':{const before=p.points;if(B.chapter(s,i,id%10,Math.floor(id/10))){close();notify('传记已收录 · 好感 +'+(p.points-before)+' · 获赠'+B.gifts[r.like])}return;}
+    case 'side':{
+      const before=p.points,ok=B.side(s,i,id);
+      if(ok||B.bit(p.side,id))open('支线 · '+r.name,tip(B.sideGoals(p,i)[id][3])+(ok?tip('好感 +'+(p.points-before)+' · 获得'+B.gifts[r.fav]):'')+act('close','收起'));return;
+    }
+    case 'secret':{
+      const before=p.points,ok=B.secret(s,i,id);
+      if(!ok&&!B.bit(p.hidden,id))return notify('尚未满足探寻条件');
+      return open(id?'岁月回音':'灯下遗笺',cg(i,1)+tip(id?B.stories[i][12]:B.interludes[i][3])+
+        (ok?tip(id?'已解锁隐藏结局 · 功法精进':'好感 +'+(p.points-before)+' · 残页 +2'):'')+act('close','收起'));
+    }
+    case 'archive':return archive(id);
+    case 'archiveList':return open('前尘往事',N.filter(r=>get(r.id)).map(r=>row(r.name,'《'+r.book+'》',act('archive','回顾',r.id))).join('')||tip('尚未结识道友'));
+    case 'proposal':return open('结缘大典',cg(i,1)+tip('愿与'+r.name+'结为唯一道侣，同修大道，不负此心？')+tray(act('close','再想想')+act('vow','结为道侣',2,'main')));
+    case 'separate':return open('一别两宽',tip('解除与'+N[b.partner].name+'的关系将减少 150 好感（最低保留 350），清空共同信物等级与花笺，保留传记和结局。可重新结缘。')+tray(act('close','留下')+act('vow','确认解除',3,'warn')));
+    case 'vow':{
+      const j=id===3?b.partner:i;
+      if(!B.vow(s,j,id))return notify('结缘条件尚未满足');
+      if(id===2){nav(2);return open('良缘天成',`<div class="yCeremony">${cg(j,2)}<div>${thumb(-1)}<b>${safe(s.name)}　与　${r.name}</b>${thumb(j)}</div>
+        <p>愿同看山河岁月，共赴云外仙途。</p><small>${hours(b.wedding)} · 于栖云峰结缘</small></div>`+act('close','同归仙府',0,'main'))}
+      if(id===3){nav(2);notify('已解除关系，过往仍存于传记');return}
+      return open(id?'交换信物':'月下表白',`<div class="yTalk">${face(j,1)}<p>${id?'以「'+r.token+'」为信，愿你常伴左右。':r.lines[2]}</p></div>`+act('close','珍藏此刻'));
+    }
+    case 'house':B.household(s,id+1);return;
+    case 'household':{
+      const partner=get(b.partner),before=partner?.points;
+      if(B.household(s,id)&&id===5)open('又是七日',cg(b.partner,2)+tip('还记得结缘那天的风么？我把一片落花夹在了我们的书里。花笺 +2，好感 +'+(partner.points-before)+'。'));return;
+    }
+    case 'receive':B.receive(s,id);return;
+    case 'all':for(const m of b.mail)B.receive(s,m.id);return;
+    case 'join':if(!B.join(s,id))return notify('需为挚友，队伍最多四位同伴');close();notify(b.party.includes(id)?'已加入仙盟队伍':'已撤下');return;
+    case 'up':{const k=b.party.indexOf(id);if(k>0)[b.party[k-1],b.party[k]]=[id,b.party[k-1]];return}
+    case 'choose':return invite();
+    case 'hero':return open('主角协战',tip('按开战时的攻击、气血、防御、暴击和第一门装配功法出战。灵宠追击和法宝提供额外伤害。组队不占秘境挂机位置。'));
+    case 'links':return links();
+    case 'joint':{
+      const l=B.links[id],before=l.slice(0,2).map(j=>get(j)?.points),ok=B.joint(s,id);
+      if(!ok&&!B.bit(b.joints,id))return;
+      return open(l[2],`<div class="yPair">${face(l[0],1)}${face(l[1],1)}</div>`+tip(l[5])+tip('合击「'+l[3]+'」 · '+l[4])+
+        (ok?tip(before.map((points,k)=>N[l[k]].name+'好感 +'+(get(l[k]).points-points)).join(' · ')+' · 残页 +2'):'')+act('close','收起'));
+    }
+    case 'upgrade':detail=id;return upgrade(id);
+    case 'strat':B.plan(s,Math.floor(id/10),id%10);return upgrade(detail);
+    case 'shop':return shop();
+    case 'spend':if(B.spend(s,Math.floor(id/100),id%100)){if(id>=200&&id<500)shop();else upgrade(id%100);notify('已兑换')}return;
+    case 'prep':return prep(id);
+    case 'begin':return begin(id);
+    case 'step':return advance(false);
+    case 'run':autoRun=!autoRun;until=performance.now()+700;return;
+    case 'fast':fast=!fast;return;
+    case 'comboMode':if(b.raid)b.raid.auto=!b.raid.auto;return;
+    case 'combo':return advance(true);
+    case 'focus':if(b.raid)b.raid.tactic=1-b.raid.tactic;return;
+    case 'quit':return open('撤退确认',tip('本次挑战将结束，按当前已达档位发奖。已消耗的次数不返还。')+tray(act('close','继续战斗')+act('surrender','确认撤退',0,'warn')));
+    case 'surrender':B.surrender(s);close();return;
+    case 'finish':if(b.raid?.status){const {kind,target}=b.raid;b.raid=null;if(kind===3)person(target);else nav(kind===0?4:3)}return;
+    case 'ascend':if(!B.ascend(s))return notify('尚未满足飞升条件');
+      if(b.ascend===1)return open('天门初启',cg(b.flying,1)+tip(N[b.flying].name+'与你一同登上最后一级石阶。雷云之后，还藏着最后一场考验。'));
+      return epilogue();
+    case 'epilogue':if(b.ascend===2)epilogue();return;
+  }}
+  function epilogue(){
+    open('云外同行',cg(data().flying,1)+tip('你与'+N[data().flying].name+'并肩穿过雷门。司命收起星盘，云梦瑶指向云海深处的一片梯田。「原来，凡间的种子也能在这里开花。」')+
+      tip('你们在仙庭种下第一株灵稻，天罡古卷精进一重。人间故友仍可通过传书联系。')+
+      tray(act('profile','拜访司命',17)+act('profile','拜访云梦瑶',13)));
+  }
+  return {alert,start,home,handle,draw,leave,pulse};
+}
+root.YunFriends={create};
+})(window);

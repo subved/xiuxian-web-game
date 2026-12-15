@@ -1,0 +1,163 @@
+import {day,roster,today} from './roster';
+export interface Character {
+  clock:number; created:number; lv:number; sect:number; name:string; sex:string; stones:number; kills:number; crafted:number;
+  pills:number[]; clears:number[]; active:number[]; known:number[];
+  paths:{herbs:number;iron:number;wisdom:number;fruit:number;companion:number;artifact:number;artLv:number;rank:number[];floor:number};
+  bonds?:Bonds;
+}
+export interface World {
+  stats(s:Character):{hp:number;atk:number;def:number;crit:number;power:number};
+  X:{petAttack(s:Character):number};
+  rank(lv:number):string;
+  spells:{name:string;mul:number}[];
+}
+export const giftKeys=['herbs','fruit','pill','stones','herbs','iron','wisdom','stones','iron','iron','herbs','wisdom'] as const;
+export const giftCost=[2,1,1,30,3,3,3,50,6,4,5,4];
+export const costName={herbs:'灵草',fruit:'灵果',pill:'清心丹',stones:'灵石',iron:'玄铁',wisdom:'心得'};
+export const bit=(n:number,i:number)=>!!(n&(1<<i));
+export function contact(s:Character,i:number){
+  return {met:s.clock,points:20,chapter:0,choices:0,side:0,hidden:0,likes:0,sent:0,acts:0,visits:0,talks:0,travels:0,
+    age:0,lv:Math.min(80,Math.max(s.lv,roster[i]!.lv)+i%4),train:0,skill:1,mood:0,where:0,need:0,
+    partnerDays:0,ending:0,confess:false,token:false,gear:0,style:0};
+}
+export type Friend=ReturnType<typeof contact>;
+export type Mail={id:number;from:number;kind:number;stamp:number;gift:number;claimed:boolean};
+export interface Unit {
+  id:number; hp:number;max:number; atk:number; def:number;plan:number; role:number;skill:number;
+  dealt:number;taken:number;healed:number;control:number;guard:number;revived:boolean;frozen:number;
+}
+export interface Match {
+  kind:number; target:number; when:number; turn:number; cap:number; team:Unit[];
+  hp:number;max:number;power:number;shield:number;minions:number;poison:number;burn:number;
+  charge:number; weaken:number; phase:number; logs:string[]; status:number; earned:number; first:boolean;
+  auto:boolean;focus:number; tactic:number; pair:number; pet:number;artifact:number;combo:boolean;
+  art:number;mastery:number;ward:number;event:number;
+}
+export function create(s:Character){
+  return {version:1,day:today(s.clock),hours:0,elapsed:0,serial:0,people:roster.map(()=>null as Friend|null),
+    gifts:roster.slice(0,12).map(()=>1),mail:[] as Mail[],partner:-1,wedding:0,dual:false,home:0,pledge:0,
+    party:[] as number[],strategy:roster.map(()=>0),joints:0,worldDay:-1,expDay:-1,leagueDay:-1,raid:null as Match|null,
+    victories:0,medals:0,shards:0,gear:0,decor:0,heroArt:0,heroRelic:false,leagueWins:0,
+    visited:0,petals:0,chosen:-1,ascend:0,flying:0,worldWins:0};
+}
+export type Bonds=ReturnType<typeof create>;
+export const bonds=(s:Character)=>s.bonds??(s.bonds=create(s));
+export const timeSlice=day/24;
+// The last two hundred points are a longer bond, shared by lovers and friends.
+export function change(p:Friend,n:number){
+  const old=p.points;
+  if(n>0&&old+n>800){
+    const full=Math.max(0,800-old);
+    n=full+Math.max(1,Math.round((n-full)/7));
+  }
+  return Math.max(10,Math.min(1000,old+n))-old;
+}
+export function add(p:Friend,n:number){
+  const delta=change(p,n);
+  p.points+=delta;
+  return delta;
+}
+export function grade(p:Friend|null,lover:boolean){
+  if(!p)return 0;
+  if(lover)return p.points>=1000?9:8;
+  return Math.min(7,p.chapter+1,[10,50,100,200,350,500,700].filter(x=>p.points>=x).length);
+}
+export function bonus(s:Character){
+  const b=s.bonds;
+  return b&&b.partner>=0&&b.dual?Math.min(10,3+Math.floor(b.pledge/2)):0;
+}
+export function teamLevel(s:Character,i:number){
+  const p=bonds(s).people[i]!;
+  return Math.min(80,Math.max(p.lv,s.lv-6));
+}
+export const bossDay=(s:Character)=>Math.max(today(s.clock),s.bonds?.day??-1);
+export function letter(b:Bonds,from:number,kind:number,stamp:number,gift:number){
+  if(b.mail.length>=40){
+    const old=b.mail.findIndex(m=>m.claimed);
+    if(old<0)return;
+    b.mail.splice(old,1);
+  }
+  b.mail.unshift({id:++b.serial,from,kind,stamp,gift,claimed:false});
+}
+// No random calls on the combat stream. A 3x battle still advances one real clock.
+export function tick(s:Character,ms:number){
+  const b=s.bonds;
+  if(!b)return;
+  const date=today(s.clock);
+  if(date>b.day){
+    for(const p of b.people)if(p)p.acts=0;
+    b.day=date;
+  }
+  b.elapsed+=ms;
+  const elapsed=Math.floor(b.elapsed/timeSlice);
+  b.elapsed%=timeSlice;
+  if(!elapsed)return;
+  const known=b.people.flatMap((p,i)=>p?[i]:[]);
+  for(let step=elapsed-1;step>=0;step--){
+    const t=++b.hours,stamp=s.clock-b.elapsed-step*timeSlice;
+    if(!known.length)continue;
+    for(const i of known){
+      const p=b.people[i]!;
+      p.age++;
+      if(t%3===0){p.where=(t/3+i*3)%8;p.mood=(Math.floor(t/3)+i)%4}
+      if(!p.need&&p.lv<80){
+        p.train+=roster[i]!.apt;
+        const next=900+Math.floor(p.lv/9)*310;
+        if(p.train>=next){
+          p.train-=next;
+          if(p.lv%9===8){p.need=1;letter(b,i,3,stamp,2)}
+          else p.lv++;
+        }
+      }
+      if(i===b.partner&&p.age%24===0)p.partnerDays++;
+    }
+    if(t%4===0){
+      const i=known[(t/4-1)%known.length]!,p=b.people[i]!;
+      const kind=(Math.floor((t/4-1)/known.length)+i)%8;
+      if(kind===4&&!p.need)p.need=2;
+      letter(b,i,kind===3?0:kind,stamp,(i+t/4)%12);
+    }
+    if(t%6===0)b.gifts[(t/6-1)%12]!++;
+  }
+}
+export function meet(s:Character,i:number){
+  const b=bonds(s),n=roster[i];
+  if(!n||b.people[i]||s.lv<n.lv)return false;
+  b.people[i]=contact(s,i);b.chosen=i;
+  letter(b,i,0,s.clock,n.like);
+  return true;
+}
+export function activeLinks(s:Character,i:number,j:number){
+  return [i,j].every(k=>{const p=bonds(s).people[k];return p&&p.points>=200&&p.chapter>=3});
+}
+export function available(s:Character,i:number){
+  const cost=giftKeys[i]!;
+  return cost==='stones'?s.stones:cost==='pill'?s.pills[2]!:s.paths[cost];
+}
+export function craft(s:Character,i:number){
+  const b=bonds(s),cost=giftKeys[i],count=giftCost[i];
+  if(!cost||!count||available(s,i)<count)return false;
+  if(cost==='stones')s.stones-=count;
+  else if(cost==='pill')s.pills[2]!-=count;
+  else s.paths[cost]-=count;
+  b.gifts[i]!++;
+  return true;
+}
+export function receive(s:Character,id:number){
+  const b=bonds(s),m=b.mail.find(m=>m.id===id);
+  if(!m||m.claimed)return false;
+  m.claimed=true;b.gifts[m.gift]!++;
+  return true;
+}
+export function giftValue(i:number,g:number){
+  const a=roster[i]!;
+  return g===a.fav?30:g===a.like?15:g===a.hate?-3:5;
+}
+export function give(s:Character,i:number,g:number){
+  const b=bonds(s),p=b.people[i];
+  if(!p||bit(p.acts,1)||!b.gifts[g])return null;
+  b.gifts[g]!--;p.acts|=2;p.likes|=1<<g;p.sent|=1<<g;
+  const amount=giftValue(i,g);
+  p.mood=amount<0?2:1;
+  return add(p,amount);
+}

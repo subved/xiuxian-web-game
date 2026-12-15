@@ -4,7 +4,7 @@
   function loadEngine(base) {
     return new Promise((resolve, reject) => {
       const script = document.createElement("script");
-      script.src = base + "pixi/engine.js?v=v14.5";
+      script.src = base + "pixi/engine.js?v=v17.0";
       const timer = setTimeout(() => finish(false), 12e3);
       const finish = (ok) => {
         clearTimeout(timer);
@@ -239,7 +239,7 @@
       error,
       roleSource,
       rows: [row("pixi"), row("native")],
-      text: ["云岫问仙 V14.5 试玩 · " + ((renderer == null ? void 0 : renderer.version) || "Canvas 2D"), error, row("pixi"), row("native")].filter(Boolean).join("\n")
+      text: ["云岫问仙 V17.0 试玩 · " + ((renderer == null ? void 0 : renderer.version) || "Canvas 2D"), error, row("pixi"), row("native")].filter(Boolean).join("\n")
     };
   }
   document.addEventListener("visibilitychange", () => {
@@ -262,6 +262,9 @@
     select,
     active: () => selected,
     reset: () => meter.reset(),
+    async party() {
+      if (selected === "pixi" && !host.YunPixiFactory && !loading) await loadEngine(testing ? "../" : "");
+    },
     start: (source) => {
       roleSource = source;
       void init();

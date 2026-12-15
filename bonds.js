@@ -1,0 +1,1073 @@
+/* Generated from src/bonds.ts by npm run build. */
+var YunBuild = (function(exports) {
+  "use strict";
+  const gifts = ["月华兰", "朱果", "清心丹", "桃花酿", "悟道茶", "白玉簪", "残缺剑谱", "溪山图", "凤凰翎羽", "寒玉", "千年灵芝", "星砂"];
+  const roles = ["剑修", "体修", "医修", "法修", "阵修", "毒修", "御灵", "魔修"];
+  const strategies = ["集火首领", "先清小怪", "护卫主角", "护卫危者", "半血救援", "破盾留招", "濒危援救"];
+  const places = ["竹海听雨", "寒潭泛舟", "灯市夜游", "踏雪寻梅", "观星台", "百草渡"];
+  const motions = ["闭关参悟", "寻访故人", "采药归来", "宗门论剑", "外出历练", "洞府小憩", "在渡口候你", "炼丹开炉"];
+  const moods = ["澄明", "欢欣", "牵挂", "振奋"];
+  const levels = [0, 10, 50, 100, 200, 350, 500, 700, 800, 1e3];
+  const titles = ["陌路", "相识", "熟识", "道友", "挚友", "知己", "倾心", "情投意合", "道侣", "生死相依"];
+  const needs = [0, 50, 100, 200, 350, 500, 700, 800];
+  const day = 864e5;
+  const today = (ms) => Math.floor((ms + 288e5) / day);
+  const links = [
+    [0, 1, "同门竞剑", "双剑归宗", "两道剑气追击", "演武场上只剩一柄木剑。两人各执半截，背靠背接下了山外的剑雨。"],
+    [2, 3, "医毒同源", "生死轮回", "全队回春并施毒", "白瓷盏里，两味相克的药竟救活了枯死的兰草。江蓠悄悄记下了方子。"],
+    [6, 8, "冰火故交", "冰火两仪", "破盾并削弱敌人", "洛凝月把冰灯交还旧友。姬如焰用最小的一缕火，点亮了十年前的灯芯。"],
+    [10, 11, "妖魔旧约", "魅影迷魂", "封住首领一击", "狐影与魔影同入梦境，终于替当年被困的人找齐了回家的路。"],
+    [4, 5, "同门守关", "山河作盾", "全队获得护盾", "一人守桥，一人守城。天亮时两边的人都走到了彼此面前。"],
+    [7, 17, "推演星河", "周天星阵", "破盾并削弱敌人", "两张图纸叠在一起，漫天星轨竟是河道的倒影。"],
+    [9, 14, "失传铸艺", "雪炉迸火", "两道剑气追击", "炉底最后的冰铁开了一朵梅。失传的铸印重新落在匠人手里。"],
+    [12, 19, "市井之交", "万家灯火", "全队回春并施毒", "第一袋灵稻卖出了价钱。掌柜在账上记下的却是村民的名字。"],
+    [13, 18, "旧日仙庭", "浮生蜃景", "封住首领一击", "龙宫的珠光落进云梦。两人看见仙庭沉没前最后一场雪。"],
+    [15, 16, "正邪故人", "归途同舟", "全队获得护盾", "两人卸下旧旗，在一条小船上护着最后一批流民渡了江。"],
+    [0, 11, "正魔宿敌", "褪雪见月", "两道剑气追击", "沈清霜在魔门剑匣上认出师门暗记。宁无心第一次把后背交给了她。"],
+    [2, 10, "救命之恩", "青囊白尾", "全队回春并施毒", "白狐从药篓里探出头，吐出一枚谷中失传的药种。"],
+    [5, 9, "生死之交", "铁壁重铸", "全队获得护盾", "盾背的裂口刚好嵌入半枚铁符。他们终于找到当年失落的神炉。"]
+  ];
+  const linkKinds = [0, 1, 2, 3, 4, 2, 0, 1, 3, 4, 0, 1, 4];
+  const data = [
+    // Name, identity, sect, temperament, spiritual root, role, appearance level, favourite, liked, disliked, aptitude, skill, token, volume, goal, greeting, friend, intimate, spouse.
+    ["沈清霜", "大师姐", "青云剑宗", "清冷自持", "金", 0, 0, 6, 4, 3, 96, "霜华一线", "半枚雪珏", "剑心有雪", "查清师父断剑之谜", "想学剑？先听清竹叶落地的声音。", "今日练剑，总觉得少了一个人。", "那把旧剑我已能放下。可你，放不下。", "剑收好了。今日陪我下山走走？"],
+    ["顾长歌", "剑痴", "青云剑宗", "洒脱好胜", "金", 0, 1, 3, 6, 5, 91, "醉里挑灯", "旧酒葫芦", "人间一剑", "找回失散的戏班", "切磋一招？输的请喝酒。", "一人练剑只听得见风，你在才有回音。", "下回唱到相逢，我想请你坐第一排。", "葫芦里装了两盏的量，正好。"],
+    ["苏晚棠", "医修", "灵犀谷", "温柔坚定", "木", 2, 0, 10, 0, 8, 95, "春回百脉", "绣兰香囊", "谷雨回春", "找出山村沉睡病的源头", "手给我。伤口结了痂，也要换药。", "药圃新开了花，特地留了一朵给你。", "我总劝人早些休息，自己却常常等你到月上。", "药炉我来看着，你再多睡一会儿。"],
+    ["江蓠", "丹师", "灵犀谷", "机敏多谋", "木", 5, 4, 11, 10, 3, 93, "蚀骨青藤", "双口瓷瓶", "药有三分", "替蒙冤的毒师正名", "这盏茶没毒。你怎么反倒不敢喝了？", "同你说话，倒省了猜心的功夫。", "我藏了许多解药，唯独缺一味解相思。", "早饭在桌上，放心，没拿你试新方。"],
+    ["叶红绫", "武修", "玄天门", "明快仗义", "土", 1, 2, 3, 1, 7, 86, "赤练回锋", "红绫护腕", "一桥两岸", "让封桥两岸重归往来", "来，替我数着，这一拳能打响几面鼓？", "有你盯着身后，我只管往前。", "这条红绫够长，能系住两个人。", "醒了？咱俩比比谁先跑到山顶！"],
+    ["秦岳", "真传弟子", "玄天门", "沉稳重诺", "土", 1, 5, 9, 4, 5, 92, "镇关玄壁", "刻名铜牌", "山门无名", "为失踪的守关人立碑", "山路陡，走我身后。", "你记得他们的名字，我很高兴。", "守了这么多年关，头一回想早些回家。", "门闩我落好了。今夜谁都不必值守。"],
+    ["洛凝月", "圣女", "沧澜宫", "寡言清醒", "水", 3, 5, 9, 0, 8, 99, "月落冰封", "冰心铃", "冰下旧音", "唤醒冰河下的钟声", "冰面会记住脚步，别踩裂纹。", "听，是冰下的鱼在撞月亮。", "若这湖年年都冻，你还来么？", "我把窗开了半扇，想同你看初雪。"],
+    ["谢听澜", "阵师", "沧澜宫", "儒雅周全", "水", 4, 8, 7, 4, 3, 94, "潮汐八阵", "纸舟", "百川归处", "重画被抹去的水路", "阵眼未必在正中。且看水往哪里流。", "纸舟送走了，咱们沿江走走？", "我的图上缺一座桥，通往你住的地方。", "潮水退了，正好和你去拾贝。"],
+    ["姬如焰", "少主", "赤霄殿", "骄傲热烈", "火", 3, 0, 8, 3, 9, 98, "凤火燎原", "不熄火种", "余烬生花", "找回赤霄殿的圣火", "离远点，我可不负责烧坏的衣裳。", "火候差一点，陪我再试一次。", "你来了，我的火就不乱跑了。", "今晚的灯留给你点，我等着看。"],
+    ["陆离", "炼器师", "赤霄殿", "不拘小节", "火", 0, 8, 11, 8, 0, 88, "千锤破甲", "星铁小锤", "凡铁成器", "铸一件不伤人的神器", "别碰那块铁，看着黑，烫着呢。", "这把小锤轻巧，留着给你敲核桃。", "炉火灭了，你倒还站在这里。", "院里的风铃修好了，你听。"],
+    ["白九璃", "狐族公主", "青丘", "俏皮重情", "木", 6, 0, 3, 1, 6, 96, "九尾惑心", "桃核扣", "渡口狐灯", "化解人狐百年误会", "尾巴不许数！先说说你带了什么点心。", "我藏了两颗桃，分你大的。", "人间的约定，过了一百年也作数吗？", "枕头下那条尾巴？那是给你暖手的。"],
+    ["宁无心", "圣女", "幽冥教", "孤僻敏锐", "暗", 7, 12, 0, 7, 2, 97, "断魂夜雨", "半扇鬼面", "百盏无名灯", "替魔门亡者讨回姓名", "认得这身衣服，还敢靠近？", "我点灯时，想请你替我挡一挡风。", "只有你问过，我怕不怕黑。", "这一盏只照我们回家的路。"],
+    ["花知意", "掌柜", "万宝阁", "圆融细心", "金", 4, 2, 5, 7, 6, 87, "千金散尽", "缺角算盘", "无价之物", "夺回父亲留下的旧账册", "买卖先放一边，尝尝今日新茶。", "旁人记我赚了多少，你记得我何时关门。", "这笔账，我想同你算一辈子。", "门外已挂了歇业的牌子，走吧。"],
+    ["云梦瑶", "失忆仙人", "太虚仙庭", "空灵执着", "水", 2, 18, 7, 0, 11, 100, "一梦回生", "无字玉简", "云外之梦", "找回被封存的仙庭记忆", "我见过你么？也许在很久以后。", "我把今天写下来了，明日仍会记得你。", "若只能留一个梦，我想留下此刻。", "醒来第一眼就看见你，比梦还好。"],
+    ["慕容雪", "世家传人", "慕容氏", "坚韧内敛", "金", 0, 9, 6, 5, 3, 90, "梅影分光", "梅纹印", "雪落故园", "重开慕容家的门庭", "这宅子多年没人住，积灰重，见谅。", "旧院的梅花开了，给你折了一枝。", "空了这么久的屋子，终于有了等候的人。", "冬衣做好了，过来让我看看袖长。"],
+    ["墨无涯", "少主", "幽冥教", "冷峻克制", "暗", 7, 18, 4, 9, 0, 96, "血月孤城", "黑玉棋子", "弃旗之人", "找出边城开门的叛徒", "两军阵前，你站哪一边？", "我已撤了暗哨，不必绕路来。", "旗可以再换，同行之人我只认你。", "城头风大，换我替你拢好披风。"],
+    ["萧无尘", "云游散修", "江湖", "豁达念旧", "木", 6, 0, 3, 4, 5, 81, "山风逐影", "青竹笛", "空舟寻师", "寻访失踪多年的摆渡师父", "顺路么？搭我的船不收钱。", "又到渡头了，给你留了个靠窗的座。", "走遍了山水，忽然想在一处停一停。", "船系好了，明早一起去看日出。"],
+    ["司命", "观星使", "天机阁", "缜密疏朗", "星", 4, 27, 11, 7, 1, 99, "移星换斗", "缺齿星盘", "星轨之外", "改写星盘预示的灾劫", "你的命星不在这张图上。奇怪。", "有些事算不准，倒也挺好。", "今夜我不问星，只问你。", "我把明日空出来了，不管星象如何。"],
+    ["敖玄", "龙族遗裔", "归墟", "骄矜守信", "水", 1, 36, 9, 8, 2, 99, "龙鳞镇海", "逆鳞", "海眼归潮", "让枯竭的龙脉重现潮汐", "水里没有路标。跟紧我。", "你若想看海，随时唤我的名。", "龙族只赠一次逆鳞，你愿意收下吗？", "听，今夜海潮也来贺我们。"],
+    ["林凡", "散修", "栖云村", "朴实坚毅", "五行", 6, 0, 1, 10, 11, 63, "草木皆兵", "一穗灵稻", "一粟问天", "让凡土种出灵稻", "这田埂窄，小心脚下。", "我也能御风了！先送你一程。", "我没什么宝物，明年的第一穗稻留给你。", "粥熬好了，趁热喝吧。"]
+  ];
+  const roster = data.map(([name, title, sect, temper, root, role, lv, fav, like, hate, apt, skill, token, book, goal, ...lines], id) => ({
+    id,
+    name,
+    title,
+    sect,
+    temper,
+    root,
+    role,
+    lv,
+    fav,
+    like,
+    hate,
+    apt,
+    skill,
+    token,
+    book,
+    goal,
+    lines,
+    female: [0, 2, 4, 6, 8, 10, 11, 12, 13, 14].includes(id),
+    age: [27, 26, 24, 30, 24, 37, 32, 29, 25, 28, 136, 33, 31, 816, 24, 36, 39, 82, 240, 23][id],
+    alias: ["照雪", "醉剑", "晚晴", "青瓶", "飞绫", "守岳", "寒池", "听潮", "丹霞", "星冶", "桃隐", "照夜", "金缕", "浮梦", "疏梅", "玄烬", "孤帆", "观辰", "澄海", "稻香"][id]
+  }));
+  const R = /* @__PURE__ */ Object.freeze(/* @__PURE__ */ Object.defineProperty({
+    __proto__: null,
+    day,
+    gifts,
+    levels,
+    linkKinds,
+    links,
+    moods,
+    motions,
+    needs,
+    places,
+    roles,
+    roster,
+    strategies,
+    titles,
+    today
+  }, Symbol.toStringTag, { value: "Module" }));
+  const giftKeys = ["herbs", "fruit", "pill", "stones", "herbs", "iron", "wisdom", "stones", "iron", "iron", "herbs", "wisdom"];
+  const giftCost = [2, 1, 1, 30, 3, 3, 3, 50, 6, 4, 5, 4];
+  const costName = { herbs: "灵草", fruit: "灵果", pill: "清心丹", stones: "灵石", iron: "玄铁", wisdom: "心得" };
+  const bit = (n, i) => !!(n & 1 << i);
+  function contact(s, i) {
+    return {
+      met: s.clock,
+      points: 20,
+      chapter: 0,
+      choices: 0,
+      side: 0,
+      hidden: 0,
+      likes: 0,
+      sent: 0,
+      acts: 0,
+      visits: 0,
+      talks: 0,
+      travels: 0,
+      age: 0,
+      lv: Math.min(80, Math.max(s.lv, roster[i].lv) + i % 4),
+      train: 0,
+      skill: 1,
+      mood: 0,
+      where: 0,
+      need: 0,
+      partnerDays: 0,
+      ending: 0,
+      confess: false,
+      token: false,
+      gear: 0,
+      style: 0
+    };
+  }
+  function create(s) {
+    return {
+      version: 1,
+      day: today(s.clock),
+      hours: 0,
+      elapsed: 0,
+      serial: 0,
+      people: roster.map(() => null),
+      gifts: roster.slice(0, 12).map(() => 1),
+      mail: [],
+      partner: -1,
+      wedding: 0,
+      dual: false,
+      home: 0,
+      pledge: 0,
+      party: [],
+      strategy: roster.map(() => 0),
+      joints: 0,
+      worldDay: -1,
+      expDay: -1,
+      leagueDay: -1,
+      raid: null,
+      victories: 0,
+      medals: 0,
+      shards: 0,
+      gear: 0,
+      decor: 0,
+      heroArt: 0,
+      heroRelic: false,
+      leagueWins: 0,
+      visited: 0,
+      petals: 0,
+      chosen: -1,
+      ascend: 0,
+      flying: 0,
+      worldWins: 0
+    };
+  }
+  const bonds = (s) => {
+    var _a;
+    return (_a = s.bonds) != null ? _a : s.bonds = create(s);
+  };
+  const timeSlice = day / 24;
+  function change(p, n) {
+    const old = p.points;
+    if (n > 0 && old + n > 800) {
+      const full = Math.max(0, 800 - old);
+      n = full + Math.max(1, Math.round((n - full) / 7));
+    }
+    return Math.max(10, Math.min(1e3, old + n)) - old;
+  }
+  function add(p, n) {
+    const delta = change(p, n);
+    p.points += delta;
+    return delta;
+  }
+  function grade(p, lover) {
+    if (!p) return 0;
+    if (lover) return p.points >= 1e3 ? 9 : 8;
+    return Math.min(7, p.chapter + 1, [10, 50, 100, 200, 350, 500, 700].filter((x) => p.points >= x).length);
+  }
+  function bonus(s) {
+    const b = s.bonds;
+    return b && b.partner >= 0 && b.dual ? Math.min(10, 3 + Math.floor(b.pledge / 2)) : 0;
+  }
+  function teamLevel(s, i) {
+    const p = bonds(s).people[i];
+    return Math.min(80, Math.max(p.lv, s.lv - 6));
+  }
+  const bossDay = (s) => {
+    var _a, _b;
+    return Math.max(today(s.clock), (_b = (_a = s.bonds) == null ? void 0 : _a.day) != null ? _b : -1);
+  };
+  function letter(b, from, kind, stamp, gift) {
+    if (b.mail.length >= 40) {
+      const old = b.mail.findIndex((m) => m.claimed);
+      if (old < 0) return;
+      b.mail.splice(old, 1);
+    }
+    b.mail.unshift({ id: ++b.serial, from, kind, stamp, gift, claimed: false });
+  }
+  function tick(s, ms) {
+    const b = s.bonds;
+    if (!b) return;
+    const date = today(s.clock);
+    if (date > b.day) {
+      for (const p of b.people) if (p) p.acts = 0;
+      b.day = date;
+    }
+    b.elapsed += ms;
+    const elapsed = Math.floor(b.elapsed / timeSlice);
+    b.elapsed %= timeSlice;
+    if (!elapsed) return;
+    const known = b.people.flatMap((p, i) => p ? [i] : []);
+    for (let step = elapsed - 1; step >= 0; step--) {
+      const t = ++b.hours, stamp = s.clock - b.elapsed - step * timeSlice;
+      if (!known.length) continue;
+      for (const i of known) {
+        const p = b.people[i];
+        p.age++;
+        if (t % 3 === 0) {
+          p.where = (t / 3 + i * 3) % 8;
+          p.mood = (Math.floor(t / 3) + i) % 4;
+        }
+        if (!p.need && p.lv < 80) {
+          p.train += roster[i].apt;
+          const next2 = 900 + Math.floor(p.lv / 9) * 310;
+          if (p.train >= next2) {
+            p.train -= next2;
+            if (p.lv % 9 === 8) {
+              p.need = 1;
+              letter(b, i, 3, stamp, 2);
+            } else p.lv++;
+          }
+        }
+        if (i === b.partner && p.age % 24 === 0) p.partnerDays++;
+      }
+      if (t % 4 === 0) {
+        const i = known[(t / 4 - 1) % known.length], p = b.people[i];
+        const kind = (Math.floor((t / 4 - 1) / known.length) + i) % 8;
+        if (kind === 4 && !p.need) p.need = 2;
+        letter(b, i, kind === 3 ? 0 : kind, stamp, (i + t / 4) % 12);
+      }
+      if (t % 6 === 0) b.gifts[(t / 6 - 1) % 12]++;
+    }
+  }
+  function meet(s, i) {
+    const b = bonds(s), n = roster[i];
+    if (!n || b.people[i] || s.lv < n.lv) return false;
+    b.people[i] = contact(s, i);
+    b.chosen = i;
+    letter(b, i, 0, s.clock, n.like);
+    return true;
+  }
+  function activeLinks(s, i, j) {
+    return [i, j].every((k) => {
+      const p = bonds(s).people[k];
+      return p && p.points >= 200 && p.chapter >= 3;
+    });
+  }
+  function available(s, i) {
+    const cost = giftKeys[i];
+    return cost === "stones" ? s.stones : cost === "pill" ? s.pills[2] : s.paths[cost];
+  }
+  function craft(s, i) {
+    const b = bonds(s), cost = giftKeys[i], count = giftCost[i];
+    if (!cost || !count || available(s, i) < count) return false;
+    if (cost === "stones") s.stones -= count;
+    else if (cost === "pill") s.pills[2] -= count;
+    else s.paths[cost] -= count;
+    b.gifts[i]++;
+    return true;
+  }
+  function receive(s, id) {
+    const b = bonds(s), m = b.mail.find((m2) => m2.id === id);
+    if (!m || m.claimed) return false;
+    m.claimed = true;
+    b.gifts[m.gift]++;
+    return true;
+  }
+  function giftValue(i, g) {
+    const a = roster[i];
+    return g === a.fav ? 30 : g === a.like ? 15 : g === a.hate ? -3 : 5;
+  }
+  function give(s, i, g) {
+    const b = bonds(s), p = b.people[i];
+    if (!p || bit(p.acts, 1) || !b.gifts[g]) return null;
+    b.gifts[g]--;
+    p.acts |= 2;
+    p.likes |= 1 << g;
+    p.sent |= 1 << g;
+    const amount = giftValue(i, g);
+    p.mood = amount < 0 ? 2 : 1;
+    return add(p, amount);
+  }
+  const M = /* @__PURE__ */ Object.freeze(/* @__PURE__ */ Object.defineProperty({
+    __proto__: null,
+    activeLinks,
+    add,
+    available,
+    bit,
+    bonds,
+    bonus,
+    bossDay,
+    change,
+    contact,
+    costName,
+    craft,
+    create,
+    giftCost,
+    giftKeys,
+    giftValue,
+    give,
+    grade,
+    letter,
+    meet,
+    receive,
+    teamLevel,
+    tick,
+    timeSlice
+  }, Symbol.toStringTag, { value: "Module" }));
+  const text = [
+    "竹林初见·一线剑光截住狼爪。女子把你扶起，袖口却落下一片不合时节的雪。|一剑之约·她以竹枝代剑，只出七招。第八招来时，竹枝竟在掌心结了冰。|寒月旧伤·月圆夜，你在寒潭旁找到她。她终于摊开右手，掌纹里横着半截剑痕。|断剑残篇·你们拼起师父留下的残谱。最后一页写着「斩情」，墨下却另有一行小字。|雪夜问心·「师父当年为救我折剑。若从此谁也不记得，他还算活过吗？」她问。|无情剑道·长老送来忘情水。饮下就能拔出旧伤里的剑意，代价是忘记最牵挂的人。|覆水·她倒掉半瓶药，剩下的泼在剑谱上。水痕渐干，纸上显出「斩惧，非斩情」。|此生同道·第八剑终于落下。寒冰化成满林春雨，她把竹枝递给你，请你接着写第九招。|陪她去问长老|和她重演断剑那一夜|长老在堂上承认，宗门误读了师父的剑谱。|你替她接住落剑，师父留在剑中的最后一念含笑而散。|旧剑柄下藏着一封信。「清霜，春天到了，就去看看花。」",
+    "河上酒客·一个酒葫芦顺水漂来，岸上青年追了三里，只问你可曾听见里面的锣声。|空台·他在荒台耍了套花剑，台下只有一只黄狗。谢幕时却认认真真鞠了三躬。|失散·洪水冲走了他的戏班。十年来，他每到一处就演同一出戏。|错音·一名老船夫听到半折，忍不住纠正他的步子。那是戏班失踪的鼓师。|旧戏单·鼓师交出一张通缉戏班的告示。戏中贪官的后人仍在搜他们。|封台·山门催他回去争首席，山下的戏台明日却要拆掉。|借剑·他把佩剑当作醒木，开场那一响，观众中有七个人同时接上了唱词。|人间有戏·班主老了，认不清他的脸，却一把拧住他迈错的脚。长歌笑着掉了泪。|请剑宗出面保住戏台|带戏班登船巡演|首席之试改在山脚，台下坐满了来听戏的弟子。|锣声顺流而下，两岸村落都记住了这条船。|他在新戏单上给你留了个角色，写的是「归人」。",
+    "药篓·一只白狐撞翻药篓。你俯身捡药时，发现每一束都系着病人的名签。|睡村·村中十七户长睡不起，窗台上都放着苏晚棠配的安神香。|停香·香停了一夜，病人却在梦中喊渴。她把医案摊到天明。|同梦·你们一起入梦，看见干涸的古井下压着一段发白的树根。|借寿·古树借村民的梦续命。她认出那是自己小时候救活的第一株病苗。|回春之价·拔根能救人，古树守护的整片药田却会死去。她背着药箱站在井边。|换土·你们把新芽捧进手心，割断伸向村庄的根。天快亮时，第一扇窗开了。|谷雨·村民把荒地分成十七块种药。她第一次在医案最后，认真写下了自己的名字。|从山上引来活水|为古树移接新根|山泉涌入井底，新芽在石缝中醒了。|古树在新土停留，根下再没人做噩梦。|名签背面写着每个人爱吃的东西。你的那张已经写满了。",
+    "青瓶·江蓠让你猜两只瓷瓶中哪只是毒药。揭开封口，里面竟是同一眼泉水。|药市·摊主听见他师父的名字，立刻收起一排空瓶。|黑方·旧案卷称毒师一夜害死百人，名单上却有你今早见过的摊主。|假死·当年瘟疫封城，师父用药让幸存者假死出城。|遗命·幸存者大都换了姓名，一旦翻案，他们的家人也会被追查。|空堂·审案的铜钟响了三次，无人肯出庭。江蓠把两只瓶子放上案头。|验泉·你们当堂煮水，水汽碰上旧城墙灰，立刻凝出毒晶。|余味·冤案平反，药堂前挂起无名匾。第一碗新汤很苦，他却说这回总算尝到甜。|隐去幸存者姓名|请摊主易容作证|卷末只留下了一百枚不同的指印。|摊主隔帘道出当年事，江蓠朝帘子深深一揖。|两只青瓶底部拼在一起，是师父刻的一句「医者先护人」。",
+    "擂鼓·红绫一拳震响河两岸的战鼓。桥头的守卫立刻拦住了她。|断桥·两村因争夺矿脉封桥，伤者只能绕行七日求医。|绳结·她系起一条渡绳。次日绳断，绳头却留着玄天门的结法。|师令·师兄承认断绳，桥下的矿洞随时会塌。他曾亲眼看见父亲坠下去。|下探·你们沿石壁到底，发现两村都在挖同一根承重石柱。|震谷·地震袭来，绳索只够救出一边的矿工。她将红绫解了下来。|并力·两岸鼓点终于合拍，红绫托住最后一块山岩，你牵着众人过河。|新桥·新桥落成，她在桥头挂了一面小鼓。此后响起的都是迎客声。|让两村共拉一条绳|用护体真气托起石柱|绳上留下了两村人同样的血印。|两岸矿工自愿停采，留石柱作界碑。|红绫缝过十一次，每一针都是过桥的人亲手补的。",
+    "空甲·关楼里摆着十副没人穿的甲。秦岳每天照例替他们点名。|旧牌·供给簿上写着十一人，磨掉的最后一行还有浅浅刻痕。|守夜·风吹过箭孔，城下传来求开门的旧日口令。|归人·一个跛脚老人递来半块铜牌，说他的同袍都死在门外。|迟令·当年闭关的手令晚到了半个时辰，抄令的人正是秦岳。|自陈·他写好请罪状，却在老人说出最后一句话时停了笔。|活口·正是那半个时辰，守军多救出了三百个孩子。老人把名单交给了他。|碑后·十人的名字刻在碑前，碑后留给活着的人。秦岳终于卸下了肩甲。|把完整军令送回宗门|请幸存者亲手写碑文|宗门改了旧例，危急时可先救人。|碑文有三百种字迹，没有一句责备。|第十一副甲是为下一个接班人准备的，内侧刻了平安二字。",
+    "湖声·月下冰层传出三声钟响，凝月的发梢同时结起白霜。|冰纹·冰纹组成故友的名字。她用手轻轻抹去，又在掌心写了一遍。|火信·赤霄殿寄来一封烧焦的信，信里只有一截灯芯。|沉钟·钟下封着十年前失控的火灵，也封着两宗决裂的真相。|背约·当年她独自封湖，留下姬如焰背负失约的骂名。|薄冰·如今封印将破。再封十年，她会失去最后的听觉。|共鸣·你们将灯芯放进钟内。火苗跳了一下，整湖冰层应声而开。|春汛·第一条鱼跃出水面时，她听见有人在岸上喊自己的小名。|请故友来点灯|替她把旧信补完|两位故友约好，每年开湖都要一起听钟。|信抵赤霄，第二日湖上就漂来了满船暖灯。|冰封前最后的钟声，是她偷偷录下的故友笑声。",
+    "纸舟·谢听澜的纸舟偏偏向山上漂。他请你替他看住逆流的水。|空白·宗门的水脉图上，一整个村子被涂成空白。|寻址·顺着风声走进山坳，脚下竟有炊烟升起。|倒阵·村子被藏进倒悬的河里，村民以为天生就该这样生活。|堤外·揭开阵法可救干旱的下游，却会让村子从半空坠落。|七桥·他用尽阵旗，仍差最后一处落脚点。|舟渡·你把第一只纸舟放回水面。村里的孩子们学着折了数百只。|归川·河水复归故道，水图上重新出现了村名，旁边多了一座纸桥。|用纸舟接住村庄|引支流缓降阵眼|每家的屋梁上都多了一只小纸船。|下游稻田赶上了当年最后一场插秧。|他第一次画错的水路图上，早有这座桥。",
+    "余焰·姬如焰追着一点火星跑了半座山，最后从你袖口捧出一只小红鸟。|焦园·圣火熄灭的那夜，殿后百花尽毁，只剩这只鸟活着。|疑犯·守灯人跪在阶前，坚称亲眼见她提着空灯走出殿门。|火种·她承认取了圣火。那夜山下大雪，百户人家正等着炉火。|幼凤·小鸟每长一根羽毛，就有一户人家的炉火熄灭。|归焰·殿主要她把幼凤丢进炉中重燃圣火。她一时握不住灯。|百家火·你们走遍山下人家，每户借一粒火星，空灯一点点亮了。|生花·小鸟在焰中展开尾羽。焦土上，百年前绝种的赤莲开了第一朵。|带幼凤回到祭台|让它先飞过村庄|殿主亲手把守灯的钥匙交还给她。|家家窗下都开出一朵小小的赤莲。|小鸟认得你袖口的味道，年年都带一枚新羽回来。",
+    "哑铃·陆离请你敲响大小七只铃。最后一只裂了，里面藏着一枚种子。|遗炉·师父留下一炉能切断山脉的星铁，还留了一张犁铧图。|竞价·各宗争买星铁，田里的老人只拿得出一袋谷子。|坏土·你们到田里一看，地面被旧战的剑气烧成了石板。|失手·第一把犁折在土中。陆离在断面上看见自己的旧铸印。|还债·烧坏土地的剑正是他少年时的得意之作。|回炉·他召回旧剑，熔入炉火。星铁化开时响起了迟来的第七声铃。|春耕·新犁翻出第一块软土，他把那枚种子种了进去。|公开铸图请百匠相助|用买剑的定金赎回旧剑|从此每一座村子都能自己打犁。|剑主们送来旧剑，请他一并熔成农具。|他把第一个收成打成米，先送去了师父坟前。",
+    "借灯·雨夜渡口，一位白发姑娘问你借灯。她身后却有九道影子。|追狐·猎户认定是狐狸叼走了孩子。她带你在芦苇里找到一双干净的小鞋。|旧债·百年前，人族曾在此许诺为渡水的狐族留灯，后来却撤了渡船。|水镜·你们照见水下有座倒悬的小镇。孩子正被百年前的灯火引着走。|断尾·九璃说，烧去一条尾巴就能照亮归路。她说得轻松，手却在发抖。|无灯之夜·狐族长老封了渡口，猎户举着火把从山路赶来。|引渡·你将第一盆灯推向河心，河面上亮起两行交错的脚印。|两岸春·孩子抱着小狐狸上了岸。下一个雨夜，渡口第一次有人狐共同守灯。|请猎户把火分给狐族|沿古渡口寻找沉船|猎户和狐族交换了名字，约好轮值。|旧船重新浮起，船尾刻着九璃儿时的爪印。|九道影子里有一道总落后半步，原来是在等你的影子。",
+    "空面·宁无心摘下面具，请你认一认灯上的名字。灯纸上却空无一字。|旧庙·她说每熄一盏灯，就少一个人记得庙里供着谁。|封册·旧战后，胜者把败者的名字从生死簿上刮掉，装订成了一本白书。|墨痕·你们用月光照书，第一页竟是宁无心自己。|借名·她用亡者的名字活到今天。归还姓名，自己也许会消失。|百灯灭·夜雨冲进庙门，黑暗中她请你喊她一声。|点名·你唤出她的道号，门外的百姓跟着念出了亲人的名字。|长明·旧庙换了牌匾。宁无心提着最后一盏灯，为自己选了新的生辰。|把白书带到市集|替她在庙里守灯|讲故事的人从此每年都会念这本书。|灯纸上补全了守灯人的笔迹。|那张空面具背面，刻着她第一次选给自己的姓。",
+    "算盘·花知意在闹市摆了一张空桌，专收卖不出去的东西。|旧账·有人拿来一本残账，第一行是她父亲欠下的万两黄金。|驼铃·你们沿商路追上最后一支驼队。领队说，这债他也有一份。|零价·当年的粮食全以零价卖出，买主如今都成了一方巨贾。|追债·商会要没收万宝阁，她却拿到了可以讨回千倍利息的契纸。|开仓·今年又逢大旱。门前排队的人里有当年的债主，也有挨饿的孩子。|落珠·她拨了最后一颗算盘珠，打开粮仓，留下了一本新账。|余款·来年商路重开。万宝阁收到一百车粮，还有一袋歪歪扭扭的谢字。|请旧商队共同担保|用旧契换今年的运粮船|会馆里多了一个永远不收费的席位。|第一艘船装满粮食，船名叫无价。|算盘缺的那一角，恰好配得上父亲藏在账里的木片。",
+    "误认·云梦瑶在云阶尽头接住你，笑着说你迟到了三千年。|忘字·她醒来就忘事，只能把心愿刻在不会留下字迹的玉简上。|梦湖·湖中每一朵白莲，都是一个凡人托付给她的梦。|仙官·旧日仙官告诉你，守梦人每记住一个梦，就要忘掉一个自己。|最后一梦·她唯独忘不掉仙庭覆灭的钟声。那是她亲手敲响的警钟。|抉择·若再敲一次钟，梦会归还世人，仙庭也将从她心底消失。|归还·钟声里，千万朵白莲升向山下。她紧握玉简，第一次写出了字。|明日·第二天清早，她站在云阶上，准确地喊出了你的道号。|将梦写成故事|陪她记住一个普通清晨|凡间有了第一本云梦志，每页都有人续写。|玉简上只写了四个字，今日天晴。|她记得的三千年，其实是云阶上等你时落下的三千滴露水。",
+    "荒宅·慕容雪持一把旧钥匙，开了整条街上唯一没人敢进的门。|空谱·宗祠中没有牌位，族谱上全是陌生姓氏。|雪中客·城外的老木匠见她行了家礼，随即又改口称她东家。|改姓·大火那年，家主把仆役和族人一同写进名册，分散送走。|印鉴·旧地契需要所有继承人画押，名册里却还有七个找不到的人。|无主·城主催她独领家产。她捏着印章，望着祠前空地。|开祠·七位陌生人冒雪赶来，袖口都绣着相同的梅枝。|新门·慕容家重开大门。匾下另有一块小牌，写着来者皆可读书。|沿老木匠的记号寻人|把梅纹印拓在告示上|失散的家人各自带来了一样手艺。|散在天南地北的人都寄回了家书。|庭前老梅下埋着一个木盒，盒里有她儿时的乳名。",
+    "残旗·墨无涯在城头焚毁自己的旗。他说，城里还有个叛徒。|开门令·城门在大军到来前自行敞开，令牌盖着少主的血印。|追骑·你们沿车辙追到江边，发现所谓敌军全是逃难的百姓。|替身·代他守城的影卫承认盗印，只为打开一道生门。|军法·教中要拿影卫祭旗。墨无涯在军法上看见了父亲的亲笔批注。|两罪·少主若认下开门令便要失去继承权。影卫已在刑台上跪定。|倒戈·墨无涯折断令箭，当众认下那道命令，卸甲走进人群。|边市·没有旗帜的城里开了第一间茶铺。曾经的少主在门口替人添水。|护送影卫渡江|带百姓入城作证|那叶扁舟后来成了边市第一条商路。|军法里多了一条新的开门令。|烧剩的旗角裹着一颗糖，是当年逃难的孩子塞给他的。",
+    "雨渡·萧无尘吹了三遍短笛，一条空船逆水靠岸。|空蓑衣·船尾挂着师父的旧蓑衣，内袋有一封没送出的信。|收信人·信上那位老太太说，摆渡人十年前就死了。|第七渡·一路问到第七个渡口，竟有七座不同的衣冠冢。|接力·风灾那年，七位摆渡人轮流穿同一件蓑衣救人。|笛声·半夜江心响起第四遍笛声，空船朝漩涡中驶去。|归岸·漩涡散开，老人在孤岛上修船。他说，总要有人把救生船补好。|传灯·无尘给七只小船系上灯，吹了一段以前怎么也学不会的送别调。|把老人接到渡头|留下来帮他修船|老人把船桨交到了徒弟手里。|七个渡口都有了一条永远靠岸的空船。|旧蓑衣里还藏着一张学徒契，落款是七个手印。",
+    "孤星·司命把一颗星从盘面抹去，天上却多了一点光。|历书·同一天写了两遍，一页是庙会，一页是天火。|观星人·守台弟子说，预言最早出自司命十年后的笔迹。|旧轮·你们拆开星盘，里面塞着上百封内容不同的求救信。|逆算·每当他试图救城，星盘就重置这一天，只有你能记住。|焚书·司命停下推算，第一次走下观星台。庙会的灯已经亮了。|离轨·人群沿着你们画的星路退到山外，天火落进空城。|次日·历书空白的下一页出现了日期。司命睡了个没有预言的好觉。|把天象告诉全城|用灯会引众人出城|人们学会了读星，观星台向所有人开放。|那夜的灯河从山脚一直流到天亮。|盘里最后一封信是他写给自己的，只有一句「也救救你」。",
+    "退潮·龙宫外的珊瑚已干成白骨。敖玄却在沙上听见了潮声。|逆鳞·一片遗落的龙鳞指向海眼深处，那里封着最后一颗定海珠。|珠中城·珠中有一座小城，住着当年被海啸吞没的人。|借水·每次龙脉复苏，珠中之城就要少一口井。|龙诏·先祖留下的诏书命他碎珠复海。他沉默着游了很久。|两海·你在珠面发现潮纹。珠里珠外的潮汐恰好相反。|开眼·敖玄以逆鳞为闸，第一次让两股海水在月下交汇。|归潮·海面升起一列灯船。城里的人划着小舟，来看三百年后的日出。|教城民按潮开闸|与他一起引流入海|珠中城有了第一批凡人守潮使。|龙宫的石碑上并列刻下了两枚掌印。|一只幼龙从白珊瑚里探头，怯生生喊了声兄长。",
+    "种子·林凡把仅有的五粒灵种埋进了凡土。路过的修士都笑他。|不发芽·春天过去，灵田绿了，他的地里只长出几株野草。|野草·你们拔起一株，根上竟缠着五色灵气。|笨法子·村人教他将五种草轮流种下，贫瘠的土一点点有了生机。|地契·宗门看中了这块地，愿用一个内门名额换走全部种子。|霜夜·第一穗稻将熟时，半山都下了霜。林凡只会最简单的引火术。|微光·村民把家中的灶灰撒满田埂。天亮时，稻穗仍在风中摇动。|留种·他把收成分成几十袋，每袋只有五粒。明年，山下家家都有灵田。|请宗门立约共种|留下种子自己开垦|宗门第一次在山下开办了农学堂。|陡坡一层层开出梯田，收成留给了村里。|第一粒发芽的种子，是他偷偷放在你脚印里的那一颗。"
+  ];
+  const stories = text.map((x) => x.split("|"));
+  const interludes = [
+    "竹枝上并排留着两道指痕。清霜把手贴上去，另一道恰好落在你掌下。|她用包礼物的纸拓下半枚雪珏。两次拓印相合，像一片完整的雪花。|送茶的老人认出残谱，说写第八招的人用的是左手。清霜低头看了看自己的右手。|「我用左手练了一夜，才明白师父右手早已握不住剑。那年我还怨他不肯教我。」",
+    "看台下有只黄狗，嘴里一直叼着半张旧戏票。长歌给它补上了另一半。|他取出葫芦里藏的小纸人，捏起嗓子，让纸人替自己道谢。|你们挨家挨户问鼓师的下落，走到渡头时，一只旧鼓从船舱里滚了出来。|「那晚台下只有你和黄狗。我第一次不着急唱完最后一折。」",
+    "窗边的安神香都烧尽了，井沿却还飘着香气。她把两处的灰分开收进纸袋。|她把礼物放进药篓，又取出来，笑道「这一份，容我自己留着。」|你们轮流守井。黎明时，最靠近古井的病人伸手指向了井底。|「我替十七户人家写了十七份药方。昨夜梦见你问我，晚棠的那一份呢？」",
+    "药摊下的碎瓷拼出一枚指印。江蓠按了按，掌纹竟和旧案卷上的证人相同。|他洗净双口瓶，把礼签塞进一侧。「这样一眼就知道哪边是甜的了。」|城外的老人提起当年逃疫的路线，手指却始终绕过城墙脚下的一口泉。|「师父说这双手能熬药，也能写冤状。我想用它们救他最后一次。」",
+    "两岸的鼓声总慢半拍。红绫让你先起拍，自己来回跑，教会了两边同一个调子。|她在护腕内缝了一只小口袋。「贴在这里，出拳时就知道有人在等我。」|你们从山背绕行，发现对岸早已备好了新桥板，只差一根引绳。|「断绳那夜，我以为师兄胆小。现在才懂，他听了多少年落石声。」",
+    "你替秦岳念过名册。念到最后，他照旧多等了一息，像在等谁答到。|他把礼签夹在铜牌中间。两块铜牌碰在一起，夜里终于不再叮当作响。|跛脚老人指了条当年走过的山路。路旁石缝中夹着一只小小的布鞋。|「每次点名多等一息，是留给当年的我。今夜我想自己答一声，到。」",
+    "她带你伏到冰面上。第三声钟响过后，冰下传来比耳语更轻的一声笑。|她摘下冰心铃，让它在你掌中慢慢回温。铃身浮出一枚小小的火纹。|湖畔旧屋里还晾着两双手套，一双绣着霜花，一双绣着红莲。|「十年里我写了三百封信。每一封开头都是，如焰，湖面结冰了。」",
+    "他在空白水图上滴了一滴茶，茶水沿着看不见的笔迹流入山里。|他用外面的包纸折了一条船。船背画着两个人，船头只写了一个家字。|你们在山脚找到一块倒立的路碑。谢听澜把图倒过来，笑出了声。|「小时候我怕水，娘就折了只船，说只管跟着它。如今该我给别人折船了。」",
+    "焦土中有一小圈没被烧坏的草。小红鸟叼来两根，郑重地铺在你袖口。|她收起礼物，怕小鸟吃醋，悄悄把礼结系在了它的脚上。|你们沿山路问了三户人家，三家的炉灰里都藏着一粒滚烫的红砂。|「雪夜提灯下山时，我也怕过。可第一扇门一开，有人问我冷不冷。」",
+    "陆离把裂铃贴在耳边，听了半晌才说，里面的种子还活着。|他给小锤包了层布，轻轻敲平礼盒上的凹痕，半天不肯拆。|田边的老农拿来半截折犁。陆离蹲在泥里，照着断口画了一下午。|「小时候师父问我要铸什么。我说天下第一。今日想改成，人人用得上。」",
+    "一串小小的爪印绕过鞋子，在雨里折回去三次。九璃说，那只狐狸也在找孩子。|她趁你没留神，把一枚桃核扣悄悄缝到了你袖口。|老艄公取出一盏旧灯，提梁被什么磨得雪亮。九璃用尾巴一卷，刚好合适。|「百年前我在这里等了一夜。你借我灯时，我还以为那一夜终于过完了。」",
+    "庙柱上有一排浅浅的身高刻痕。宁无心伸手比了比，最矮的一道还不到她腰间。|她把礼签翻过来，练习写自己的名字。最后一遍，她没有再把名字抹去。|你们在旧庙后找到了刻字匠。老人闭着眼，也能写出白书里消失的姓氏。|「我记得母亲喊我吃饭的声音，却一直想不起她喊的那两个字。你愿替我取个小名吗？」",
+    "她手指一弹，算盘上少了一珠。沿桌缝找去，你们摸到一张夹层里的收条。|她提笔要记账，落笔却写下「今日有人记得我喜欢什么」。|驼队伙计认出了账册上的墨。那年买不起墨，账房用的是救济粮熬出的米汤。|「爹爹说，记不清一笔账，就去问问还有谁记得那顿饭。」",
+    "你陪她在石阶上坐到日落。起身时，她忘了你的名字，却记得你怕冷。|她没把礼物刻进玉简，只在腕上打了个结。「明早摸到它，我就来找你。」|梦湖边有一朵合不上的白莲。你轻声唤她，那朵花忽然往岸边靠了靠。|「倘若明天我又问你是谁，能不能从石阶上那个黄昏讲起？」",
+    "你们擦去门环上的锈，铜面浮出七个小小的姓氏，都和族谱上的名字对得上。|她在礼纸上试盖梅纹印。缺掉的一角，恰好落成飘出窗外的花瓣。|老木匠指着门槛背面，那里还刻着大火当晚最后一辆车的去处。|「我从前盼着满堂的人都姓慕容。如今只盼着，过年能坐满一张桌。」",
+    "门轴完好无损。墨无涯把血印的拓片对着日光，看出了印角被磨去的半点。|他把黑玉棋子推过河界。「这局你先走。我想看看，换条路会如何。」|江边摆渡人拿出一排欠条。影卫替每个过江的人都付过了船资。|「那一晚我也想开门。若我早一刻下令，他便不必替我做这个叛徒。」",
+    "旧蓑衣里掉出七枚铜钱。萧无尘把它们排成一列，恰是七处渡口的位置。|他吹了半支送客调，忽然改口。「你还没走，先学迎客的吧。」|第七处渡口的船娘一听笛声，伸手递来半张桨叶，断口正合船上的旧桨。|「师父从没收过我的船钱。第一回我自己摆渡，才知道他都替我付给了谁。」",
+    "你在第二张同日历书上画了只猫。次日翻开第一页，它竟从纸角探出了脑袋。|他把礼物放到星盘旁。仪针第一次离开北方，稳稳指向了你的座位。|每封求救信都提到天亮前的梆声。你们走遍全城，只有一座更楼没有影子。|「我算过一万种明日。今天你画那只猫的时候，是第一万零一种。」",
+    "他请你把耳朵贴在沙上。微弱的浪声中，竟有人在叫卖新鲜的桃子。|他拿逆鳞轻触礼物。鳞上的潮纹分成两道，一道向海，一道朝你。|你们沿海眼绕行，拾到一只写着井号的木桶。桶里盛的竟是淡水。|「先祖教我数海潮，从没教我数井。今天是城里第三十一口，我记下了。」",
+    "他小心翻开田土。五颗瘪掉的种子旁，各有一根野草把根伸了过去。|林凡腾出家里唯一的瓷罐装礼物，原来的种子揣进怀里，一路捂到了地头。|你们把五块田的土捏成团，晒干后，只有轮种过的那块一掰就松开了。|「我娘看不懂灵根图，倒一眼认出了那五种草。她问我，仙人也跟咱们学种田吗？」"
+  ].map((line) => line.split("|"));
+  const activities = ["交谈", "赠礼", "论道", "品茶", "饮酒", "游历", "请教", "切磋", "约会", "共炼", "传音", "委托", "赠装"];
+  const limits = [0, 0, 100, 0, 50, 100, 100, 100, 500, 800, 800, 50, 200];
+  const gains = [5, 0, 7, 4, 4, 14, 3, 5, 12, 5, 4, 17, 10];
+  const chapters = ["壹", "贰", "叁", "肆", "伍", "陆", "柒", "捌"];
+  const toName = (s) => s.split("·")[0];
+  const chapterDays = [0, 0, 1, 3, 6, 9, 10, 11];
+  function next(s, p) {
+    const c = p.chapter, days = Math.floor(p.age / 24);
+    if (c >= 8) return "全卷已完结";
+    if (p.points < needs[c]) return "好感达到 " + needs[c];
+    if (days < chapterDays[c]) return "相识满 " + chapterDays[c] + " 天（还需 " + (chapterDays[c] * 24 - p.age) + " 小时）";
+    if (c === 3 && !p.travels) return "先一同游历一次";
+    if (c === 4 && !p.side) return "先完成任一支线";
+    if (c === 6 && p.side !== 7) return "先完成三条支线";
+    return "";
+  }
+  function chapter(s, i, c, choice) {
+    const b = bonds(s), p = b.people[i];
+    if (!p || c !== p.chapter || next(s, p) || ![0, 1].includes(choice)) return false;
+    p.chapter++;
+    if (choice) p.choices |= 1 << c;
+    p.mood = choice ? 3 : 1;
+    add(p, c === 7 ? 60 : 35);
+    if (c === 7) p.ending |= 1;
+    b.gifts[roster[i].like]++;
+    return true;
+  }
+  function sideGoals(p, i) {
+    const r = roster[i], v = stories[i], lines = interludes[i];
+    return [
+      [toName(v[1]) + " · 寻访", "交谈 2 日", p.talks >= 2, lines[0]],
+      [r.token + " · 寄意", "赠送过" + gifts[r.like] + "或" + gifts[r.fav], bit(p.sent, r.like) || bit(p.sent, r.fav), lines[1]],
+      [toName(v[3]) + " · 同行", "一起游历 3 次", p.travels >= 3, lines[2]]
+    ];
+  }
+  function side(s, i, k) {
+    var _a;
+    const b = bonds(s), p = b.people[i];
+    if (!p || !((_a = sideGoals(p, i)[k]) == null ? void 0 : _a[2]) || p.chapter < k + 2 || bit(p.side, k)) return false;
+    p.side |= 1 << k;
+    add(p, 20);
+    b.gifts[roster[i].fav]++;
+    return true;
+  }
+  function secret(s, i, k) {
+    const b = bonds(s), p = b.people[i], key = roster[i];
+    if (!p || bit(p.hidden, k)) return false;
+    if (k === 0 && p.chapter >= 5 && p.side === 7 && bit(p.sent, key.fav)) {
+      p.hidden |= 1;
+      add(p, 25);
+      b.shards += 2;
+      return true;
+    }
+    if (k === 1 && p.chapter === 8 && p.points === 1e3 && bit(p.hidden, 0)) {
+      p.hidden |= 2;
+      p.ending |= 4;
+      p.skill = Math.min(10, p.skill + 1);
+      return true;
+    }
+    return false;
+  }
+  function relationText(s, i) {
+    const b = bonds(s), p = b.people[i], n = roster[i];
+    const r = grade(p, i === b.partner);
+    return n.lines[r >= 8 ? 3 : r >= 6 ? 2 : r >= 3 ? 1 : 0];
+  }
+  function talk(s, i) {
+    const b = bonds(s), p = b.people[i], n = roster[i];
+    const hour = Math.floor((s.clock + 288e5) % day / (day / 24));
+    const around = links.find(([a, c], k) => (a === i || c === i) && bit(b.joints, k));
+    const context = [
+      hour < 6 || hour > 18 ? "灯还亮着，进来坐坐吧。" : "趁着天光正好，我们出去走走。",
+      s.sect === Math.floor(i / 2) && i < 10 ? "方才师门还在问你的近况。" : "今日有人从" + n.sect + "送来一封信。",
+      "上回说过的「" + n.goal + "」，我又有了些眉目。",
+      "这几日常梦见" + toName(stories[i][Math.max(0, p.chapter - 1)]) + "那一幕。",
+      around ? "上回同你一齐使的「" + around[3] + "」，还记得么？" : "你若得闲，带一份" + gifts[n.like] + "来就好。",
+      s.clears[0] ? "听说你闯过了青竹林，可曾受伤？" : "青竹林里的狼群怕火，进山要小心。"
+    ];
+    return context[(p.talks + hour + i) % context.length] + " " + relationText(s, i);
+  }
+  function act(s, i, k, place = 0) {
+    const b = bonds(s), p = b.people[i], r = roster[i];
+    if (!p || !r || !activities[k] || k === 1 || !places[place] || k === 8 && p.chapter < 5) return null;
+    if (k === 0 && bit(p.acts, 0)) return talk(s, i);
+    if (bit(p.acts, k) || p.points < limits[k] || [9, 10].includes(k) && b.partner !== i) return null;
+    if (k === 11 && s.paths.herbs < 2) return null;
+    if (k === 9 && !s.paths.herbs) return null;
+    if (k === 7 || k === 12) return null;
+    p.acts |= 1 << k;
+    let msg = "";
+    if (k === 0) {
+      p.talks++;
+      msg = talk(s, i);
+    }
+    if (k === 2 || k === 6) {
+      s.paths.wisdom++;
+      p.train += 150;
+      msg = (k === 2 ? "互证道法" : "请教「" + r.skill + "」") + "，心得 +1。";
+    }
+    if (k === 3) {
+      msg = "清茶入盏。「若要挑一样心头好，我选" + gifts[r.fav] + "。」";
+      p.likes |= 1 << r.fav;
+    }
+    if (k === 4) {
+      msg = "说起「" + toName(stories[i][1]) + "」，话匣子打开了。「唯独" + gifts[r.hate] + "，我实在喜欢不来。」";
+      p.likes |= 1 << r.hate;
+    }
+    if (k === 5 || k === 8) {
+      p.travels++;
+      p.visits |= 1 << place;
+      b.visited |= 1 << place;
+      const g = (place + i + p.travels) % 12;
+      b.gifts[g]++;
+      msg = ["雨停时，你们用竹叶盛了最后一滴雨。", "船行到月影正中，你们谁也没有再划桨。", "你们猜中了同一盏灯的谜底。", "踏雪的脚印绕了一圈，又在梅树下相遇。", "你们为星空里最暗的一颗星取了名字。", "渡船误了时辰，你们在岸上编了一对草环。"][place] + " 获得" + gifts[g] + "。";
+      if (k === 8 && i === b.partner) b.petals++;
+    }
+    if (k === 9) {
+      s.paths.herbs--;
+      const count = 1 + Number((b.day + i) % 4 === 0);
+      s.pills[2] += count;
+      s.crafted += count;
+      msg = "合炉炼成清心丹 ×" + count + "。";
+    }
+    if (k === 10) msg = r.lines[3];
+    if (k === 11) {
+      s.paths.herbs -= 2;
+      b.gifts[r.like]++;
+      msg = "交付灵草 ×2，收到回礼「" + gifts[r.like] + "」。";
+    }
+    const delta = add(p, gains[k] + (p.mood === 1 && k === 0 ? 1 : 0));
+    p.mood = 1;
+    return msg + (delta ? " 好感 +" + delta : "");
+  }
+  function aid(s, i) {
+    const b = bonds(s), p = b.people[i];
+    if (!(p == null ? void 0 : p.need) || s.pills[2] < 1) return false;
+    if (p.need === 1) {
+      p.lv = Math.min(80, p.lv + 1);
+      letter(b, i, 8, s.clock, roster[i].fav);
+    }
+    p.need = 0;
+    p.mood = 1;
+    s.pills[2]--;
+    add(p, 30);
+    return true;
+  }
+  function vow(s, i, step) {
+    const b = bonds(s), p = b.people[i];
+    if (!p) return false;
+    if (step === 3 && i === b.partner) {
+      p.points = Math.max(350, p.points - 150);
+      p.confess = p.token = false;
+      b.partner = -1;
+      b.wedding = 0;
+      b.pledge = 0;
+      b.dual = false;
+      b.petals = 0;
+      return true;
+    }
+    if (b.partner !== -1 || p.points < 700 || p.chapter < 7) return false;
+    if (step === 0 && !p.confess) {
+      p.confess = true;
+      return true;
+    }
+    if (step === 1 && p.confess && !p.token && b.gifts[5] > 0) {
+      b.gifts[5]--;
+      p.token = true;
+      add(p, 30);
+      return true;
+    }
+    if (step === 2 && s.lv >= 9 && p.token && p.confess && p.chapter === 8 && p.points >= 800) {
+      b.partner = i;
+      b.wedding = s.clock;
+      p.partnerDays = 0;
+      p.ending |= 2;
+      p.mood = 1;
+      b.pledge = 0;
+      b.decor = 0;
+      b.dual = true;
+      b.petals = 0;
+      letter(b, i, 9, s.clock, 5);
+      return true;
+    }
+    return false;
+  }
+  function joint(s, k) {
+    const b = bonds(s), l = links[k];
+    if (!l || bit(b.joints, k) || !activeLinks(s, l[0], l[1])) return false;
+    b.joints |= 1 << k;
+    add(b.people[l[0]], 15);
+    add(b.people[l[1]], 15);
+    b.shards += 2;
+    return true;
+  }
+  function household(s, k) {
+    const b = bonds(s), p = b.people[b.partner];
+    if (!p) return false;
+    if (k === 0) {
+      b.dual = !b.dual;
+      return true;
+    }
+    if (k >= 1 && k <= 3) {
+      b.home = k - 1;
+      return true;
+    }
+    if (k === 4 && b.pledge < 14 && (b.petals >= 2 || b.medals >= 3)) {
+      if (b.petals >= 2) b.petals -= 2;
+      else b.medals -= 3;
+      b.pledge++;
+      return true;
+    }
+    const weeks = Math.floor((today(s.clock) - today(b.wedding)) / 7);
+    if (k === 5 && weeks > b.decor) {
+      b.decor = weeks;
+      b.petals += 2;
+      add(p, 25);
+      return true;
+    }
+    return false;
+  }
+  function ascend(s) {
+    var _a;
+    const b = bonds(s);
+    if (s.lv < 80 || !b.victories) return false;
+    const friend = b.people.findIndex((p) => p && p.chapter === 8 && p.points >= 1e3);
+    if (friend < 0) return false;
+    if (!b.ascend) {
+      b.ascend = 1;
+      b.flying = b.partner >= 0 && ((_a = b.people[b.partner]) == null ? void 0 : _a.points) === 1e3 ? b.partner : friend;
+      return true;
+    }
+    if (b.ascend === 1 && bit(b.victories, 6)) {
+      b.ascend = 2;
+      b.heroArt++;
+      return true;
+    }
+    return false;
+  }
+  const C = /* @__PURE__ */ Object.freeze(/* @__PURE__ */ Object.defineProperty({
+    __proto__: null,
+    act,
+    activities,
+    aid,
+    ascend,
+    chapter,
+    chapterDays,
+    chapters,
+    household,
+    joint,
+    limits,
+    next,
+    relationText,
+    secret,
+    side,
+    sideGoals,
+    talk,
+    toName,
+    vow
+  }, Symbol.toStringTag, { value: "Module" }));
+  const bosses = [
+    ["上古树皇", "召唤树卫，树卫存活时每回合回复气血", "枯木逢春", "青枝引"],
+    ["深海魔蛟", "每三回合封冻一人，医修能提前解冻", "玄海冰牢", "沧海潮"],
+    ["焚天朱雀", "全队持续灼烧，首次濒危时涅槃回血", "赤羽涅槃", "朱雀羽"],
+    ["九幽魔尊", "每三回合吸取气血，封锁下一轮的术法", "噬灵夺魄", "幽冥引"],
+    ["太古玄武", "定期凝盾，护盾存在时反震攻击者", "山河反震", "玄甲印"],
+    ["烛九阴", "每四轮逆转时序，消去合击气势并封冻两人", "回溯天轮", "流光轮"],
+    ["混沌天龙", "气血降至 70% 和 35% 时狂暴，末阶段全体雷击", "万雷陨世", "雷龙珠"],
+    ["镇岳金狮", "金狮镇守，破阵后可得演武勋章", "金狮长啸", "狮心令"]
+  ];
+  function join(s, i) {
+    const b = bonds(s), p = b.people[i];
+    if (b.party.includes(i)) {
+      b.party = b.party.filter((j) => j !== i);
+      return true;
+    }
+    if (!p || p.chapter < 3 || p.points < 200 || b.party.length >= 4) return false;
+    b.party.push(i);
+    return true;
+  }
+  function lock(s, kind, id) {
+    const b = bonds(s), d = bossDay(s);
+    if (b.raid) return "请先完成当前战斗并查看战报";
+    if (kind === 3) {
+      const p = b.people[id];
+      return !p || p.points < 100 ? "成为道友后开放" : bit(p.acts, 7) ? "今日已切磋" : "";
+    }
+    if (kind === 0) {
+      if (id < 0 || id > 6 || !bosses[id]) return "未知首领";
+      if (b.worldDay >= d) return "今日世界首领次数已用完";
+      if (s.lv < 18 + id * 9) return "需达到对应境界";
+    } else if (kind === 1 || kind === 2) {
+      if (!bosses[id] || id !== 7) return "未知对手";
+      if (kind === 2 && s.sect < 0) return "拜师后可参赛";
+      if (s.lv < 18) return "金丹期开放";
+      if ((kind === 1 ? b.expDay : b.leagueDay) >= d) return "今日已完成";
+    } else return "未知试炼";
+    return b.party.length ? "" : "至少邀请一名挚友上阵";
+  }
+  function combo(s, ids) {
+    const b = bonds(s);
+    const linked = links.findIndex(([a, c], k) => bit(b.joints, k) && ids.includes(a) && ids.includes(c));
+    return b.partner >= 0 && ids.includes(b.partner) && b.people[b.partner].points >= 1e3 ? -2 : linked;
+  }
+  function comboName(m) {
+    var _a, _b;
+    return m.pair === -2 ? "同心共命" : (_b = (_a = links[m.pair]) == null ? void 0 : _a[3]) != null ? _b : "同道合击";
+  }
+  function begin(G, s, kind, target) {
+    var _a;
+    const b = bonds(s);
+    if (lock(s, kind, target)) return false;
+    const d = bossDay(s), ids = kind === 3 ? [] : b.party.slice(0, kind === 0 ? 4 : 2);
+    const st = G.stats(s);
+    function unit(id, hp, atk, def, role, plan2, skill) {
+      const max2 = Math.round(hp);
+      return {
+        id,
+        hp: max2,
+        max: max2,
+        atk: Math.round(atk),
+        def: Math.round(def),
+        role,
+        plan: plan2,
+        skill,
+        dealt: 0,
+        taken: 0,
+        healed: 0,
+        control: 0,
+        guard: 0,
+        revived: false,
+        frozen: 0
+      };
+    }
+    const team = [unit(-1, st.hp, st.atk * (1 + st.crit / 240), st.def, 0, 0, 1)];
+    for (const i of ids) {
+      const p = b.people[i], r = roster[i], lvl = teamLevel(s, i);
+      const power = 1.099 ** Math.min(s.lv + 6, lvl), scale = 0.85 + r.apt / 500 + p.points / 4e3 + p.gear * 0.035 + p.skill * 0.045;
+      team.push(unit(i, (r.role === 1 ? 340 : 210) * power * scale, 26 * power * scale, 7 * power * scale, r.role, b.strategy[i], p.skill));
+    }
+    const lv = kind === 0 ? 18 + target * 9 : kind === 3 ? teamLevel(s, target) : s.lv;
+    const base = 1.099 ** lv;
+    const max = Math.round(base * (kind === 0 ? 1580 + target * 75 : kind === 3 ? 155 : kind === 1 ? 550 : 750));
+    const art = (_a = s.active[0]) != null ? _a : -1;
+    const m = {
+      kind,
+      target,
+      when: d,
+      turn: 0,
+      cap: kind === 0 ? 15 : 10,
+      team,
+      hp: max,
+      max,
+      power: Math.round(base * (kind === 0 ? 38 : kind === 3 ? 26 : 28)),
+      shield: 0,
+      minions: 0,
+      poison: 0,
+      burn: 0,
+      charge: 0,
+      weaken: 0,
+      phase: 0,
+      logs: [],
+      status: 0,
+      earned: 0,
+      first: false,
+      auto: true,
+      focus: 0,
+      tactic: 0,
+      pair: combo(s, ids),
+      pet: G.X.petAttack(s),
+      artifact: s.paths.artifact,
+      combo: false,
+      art,
+      mastery: art < 0 ? 0 : s.known[art],
+      ward: ids.includes(b.partner) ? b.pledge + 1 : 0,
+      event: 0
+    };
+    b.raid = m;
+    if (kind === 0) b.worldDay = d;
+    if (kind === 1) b.expDay = d;
+    if (kind === 2) b.leagueDay = d;
+    if (kind === 3) b.people[target].acts |= 1 << 7;
+    return true;
+  }
+  const write = (m, msg) => {
+    m.logs.unshift("第 " + m.turn + " 轮 · " + msg);
+    if (m.logs.length > 48) m.logs.pop();
+  };
+  const nameOf = (m) => m.kind === 3 ? roster[m.target].name : m.kind === 2 ? "镇岳金狮 · 宗门大比" : m.kind === 1 ? "镇岳金狮 · 试剑台" : bosses[m.target][0];
+  const alive = (m) => m.team.filter((u) => u.hp > 0);
+  const health = (u) => u.hp / u.max;
+  const user = (u) => u.id < 0 ? "你" : roster[u.id].name;
+  function heal(who, u, n) {
+    const amount = Math.min(u.max - u.hp, Math.round(n));
+    who.healed += amount;
+    u.hp += amount;
+    u.frozen = 0;
+  }
+  function hurt(u, n) {
+    const amount = Math.max(0, Math.round(n)), blocked = Math.min(u.guard, amount);
+    u.guard -= blocked;
+    const hit2 = Math.min(u.hp, amount - blocked);
+    u.hp -= hit2;
+    u.taken += hit2;
+    return hit2;
+  }
+  function hit(m, u, n, swarm = false) {
+    let d = Math.round(n);
+    if (swarm && m.minions > 0) {
+      const a = Math.min(d, m.minions);
+      m.minions -= a;
+      u.dealt += a;
+      d -= a;
+    }
+    if (m.shield > 0) {
+      const shield = Math.min(d, m.shield);
+      m.shield -= shield;
+      d -= shield;
+      u.dealt += shield;
+      if (m.kind === 0 && m.target === 4) hurt(u, shield * 0.18);
+    }
+    d = Math.min(m.hp, d);
+    m.hp -= d;
+    u.dealt += d;
+    if (m.kind === 0 && m.target === 2 && m.phase === 0 && m.hp <= m.max * 0.2) {
+      m.phase = 1;
+      m.hp += Math.round(m.max * 0.3);
+      write(m, "朱雀涅槃，重燃三成气血");
+    }
+    if (m.kind === 0 && m.target === 6) m.phase = m.hp <= m.max * 0.35 ? 2 : m.hp <= m.max * 0.7 ? 1 : 0;
+    m.earned = Math.max(m.earned, Math.floor((m.max - m.hp) * 4 / m.max));
+  }
+  function prize(m) {
+    return 1 + m.earned * (1 + (m.kind === 0 ? m.target : 0)) + (m.first ? 5 : 0);
+  }
+  function settle(s, m, withdraw = false) {
+    const b = bonds(s);
+    if (m.status) return;
+    const win = !m.hp;
+    m.status = withdraw ? 3 : win ? 1 : 2;
+    if (m.kind === 3) {
+      m.earned = add(b.people[m.target], win ? 6 : 3);
+      return;
+    }
+    if (win && m.kind === 0) {
+      m.first = !bit(b.victories, m.target);
+      b.victories |= 1 << m.target;
+      b.worldWins++;
+      b.gifts[8]++;
+      if (m.first) b.shards += 3;
+    }
+    if (win && m.kind === 2) {
+      b.leagueWins++;
+      s.paths.wisdom += 3;
+    }
+    if (win && m.kind === 1) b.gifts[(m.when + 1) % 12]++;
+    b.medals += prize(m);
+    b.shards += m.earned;
+    for (const u of m.team.slice(1)) add(b.people[u.id], win ? 10 : 2);
+  }
+  function surrender(s) {
+    const m = bonds(s).raid;
+    if (!m || m.status) return false;
+    settle(s, m, true);
+    return true;
+  }
+  function turn(G, s, manual = false) {
+    var _a, _b;
+    const b = bonds(s), m = b.raid;
+    if (!m || m.status || manual && m.charge < 3) return false;
+    const t = ++m.turn, z = m.kind === 0 ? m.target : -1;
+    const start = m.hp, old = m.team.map((u) => u.dealt);
+    let stop = false;
+    m.combo = m.charge >= 3 && (manual || m.auto);
+    m.event = 0;
+    const allies = alive(m);
+    if (m.combo) {
+      const lead = allies[0], type = m.pair === -2 ? 5 : (_a = linkKinds[m.pair]) != null ? _a : -1;
+      m.charge = 0;
+      hit(m, lead, allies.reduce((v, u) => v + u.atk, 0) * (type === 0 ? 2 : type === -1 ? 0.65 : 1.14), true);
+      if (type === 1 || type === 5) for (const u of allies) heal(lead, u, 0.22 * u.max);
+      if (type === 1) m.poison = 3;
+      if (type === 2) {
+        m.shield = 0;
+        m.weaken = 3;
+      }
+      if (type === 3) {
+        stop = true;
+        lead.control++;
+      }
+      if (type === 4 || type === 5) for (const u of allies) u.guard += Math.round(u.max * 0.25);
+      write(m, comboName(m) + "发动");
+    }
+    let aura = 0, protector;
+    const special = z === 3 && t % 3 === 1 && t > 1;
+    for (const u of allies) {
+      if (u.hp <= 0 || !m.hp) continue;
+      if (u.frozen) {
+        u.frozen--;
+        continue;
+      }
+      const living = alive(m);
+      const low = living.slice().sort((a, c) => health(a) - health(c))[0];
+      const hero = m.team[0], guard = u.plan === 2 && hero.hp ? hero : low;
+      const support = u.plan === 4 && health(low) < 0.5 || u.plan === 6 && health(low) < 0.25;
+      const skill = !special && ((t + u.id + 1) % 3 === 1 || support || u.plan === 5 && m.shield > 0) && (u.plan !== 5 || m.shield > 0 || t >= m.cap - 2);
+      let dmg = u.atk * (skill ? 1.55 : 1);
+      if (u.id < 0) {
+        dmg += u.atk * (m.pet + (m.artifact >= 0 ? 0.14 : 0) + (b.heroRelic ? 0.08 : 0) + Math.min(0.2, b.heroArt * 0.03));
+        if (skill && m.art >= 0) dmg += u.atk * (((_b = G.spells[m.art]) == null ? void 0 : _b.mul) || 1) * (0.45 + 0.1 * m.mastery);
+      } else {
+        if (u.plan === 2 || u.plan === 3) {
+          guard.guard += Math.round(u.def * 0.7);
+          dmg *= 0.92;
+        }
+        if (support && skill) {
+          heal(u, low, low.max * (u.plan === 6 ? 0.29 : 0.14));
+          dmg *= 0.65;
+        }
+        if (u.role === 1) {
+          protector = u;
+          if (skill) guard.guard += Math.round(u.max * 0.24);
+        }
+        if (u.role === 2 && !special) {
+          const dead = m.team.find((v) => !v.hp && !v.revived);
+          if (dead && skill) {
+            dead.revived = true;
+            heal(u, dead, dead.max * 0.33);
+            write(m, user(u) + "起死回生");
+          } else heal(u, low, low.max * (skill ? 0.31 : 0.075));
+        }
+        if (u.role === 4) {
+          aura = 0.15;
+          if (skill) for (const v of living) v.guard += Math.round(v.max * 0.09);
+        }
+        if (skill) {
+          if (u.role === 0) {
+            dmg *= 1.38;
+            if (u.id === 9) m.weaken = 2;
+          }
+          if (u.role === 3) {
+            if (u.id === 8) m.burn = 3;
+            else {
+              stop = true;
+              u.control++;
+            }
+          }
+          if (u.role === 5) m.poison = 3;
+          if (u.role === 6) {
+            dmg += u.atk * 0.8;
+            if (u.id === 10) m.weaken = 2;
+          }
+          if (u.role === 7) {
+            hurt(u, Math.min(u.hp - 1, u.max * 0.07));
+            dmg *= 1.8;
+          }
+          if (u.plan === 5 && m.shield) dmg *= 2;
+          write(m, user(u) + " · " + roster[u.id].skill);
+        }
+      }
+      hit(m, u, dmg * (1 + aura + (m.weaken ? 0.2 : 0)), u.plan === 1 || u.id === -1 && m.tactic === 1);
+    }
+    const first = alive(m)[0];
+    if (m.hp && first && (m.poison || m.burn)) {
+      hit(m, first, m.max * ((m.poison ? 0.015 : 0) + (m.burn ? 0.018 : 0)));
+      if (m.poison) m.poison--;
+      if (m.burn) m.burn--;
+    }
+    m.focus = m.team.map((u, i) => u.dealt - old[i]).reduce((best, v, i) => v > m.team[best].dealt - old[best] ? i : best, 0);
+    if (m.hp && alive(m).length && !stop) {
+      const live = alive(m), strong = t % 3 === 0;
+      if (z === 0) {
+        if (t % 4 === 1) m.minions = Math.round(m.max * 0.045);
+        if (m.minions) m.hp = Math.min(m.max, m.hp + Math.round(m.max * 0.024));
+      }
+      if (z === 4 && t % 3 === 1) m.shield = Math.round(m.max * 0.1);
+      if (z === 1 && strong || z === 5 && t % 4 === 0) {
+        live[t % live.length].frozen = 1;
+        if (z === 5) {
+          m.charge = 0;
+          live[(t + 1) % live.length].frozen = 1;
+        }
+      }
+      const all = strong || m.phase === 2;
+      const target = (protector == null ? void 0 : protector.hp) ? protector : live[t % live.length];
+      m.event = m.team.indexOf(target) + 1;
+      let total = 0;
+      for (const v of live) {
+        const power = m.power * (1 + m.phase * 0.18) * (m.weaken ? 0.77 : 1) * (1 - aura) * (m.ward ? 0.96 : 1);
+        const direct = all || target === v ? Math.max(1, power * (all ? 0.84 : 1.22) - v.def) : 0;
+        total += hurt(v, direct + (z === 2 ? v.max * 0.035 : 0) + (m.minions ? m.power * 0.26 : 0));
+      }
+      if (z === 3 && strong) m.hp = Math.min(m.max, m.hp + total);
+      if (strong && z >= 0) write(m, bosses[z][2] + " · 伤害 " + total);
+    }
+    if (m.weaken) m.weaken--;
+    m.charge = Math.min(3, m.charge + 1);
+    write(m, (stop ? "封招成功 · " : "") + "敌方气血 " + (m.hp > start ? "+" : "−") + Math.abs(start - m.hp));
+    if (!m.hp || !alive(m).length || t >= m.cap) settle(s, m);
+    return true;
+  }
+  function plan(s, i, k) {
+    const b = bonds(s);
+    if (!b.party.includes(i) || !strategies[k]) return false;
+    b.strategy[i] = k;
+    return true;
+  }
+  const P = /* @__PURE__ */ Object.freeze(/* @__PURE__ */ Object.defineProperty({
+    __proto__: null,
+    begin,
+    bosses,
+    combo,
+    comboName,
+    join,
+    lock,
+    nameOf,
+    plan,
+    prize,
+    surrender,
+    turn
+  }, Symbol.toStringTag, { value: "Module" }));
+  const num = (v, max = 1e14, min = 0) => Number.isSafeInteger(v) && v >= min && v <= max;
+  const vec = (v, length, max = 1e12) => Array.isArray(v) && v.length === length && v.every((n) => num(n, max));
+  const unique = (ids) => new Set(ids).size === ids.length;
+  const check = (o) => !!o && Object.values(o).every((x) => typeof x === "boolean" || num(x));
+  function validFight(m, b) {
+    var _a;
+    if (!m || !num(m.kind, 3) || !num(m.target, m.kind === 3 ? 19 : m.kind === 0 ? 6 : 7) || !num(m.status, 3) || !num(m.turn, m.cap) || m.cap !== (m.kind === 0 ? 15 : 10) || !num(m.when, b.day) || m.kind === 0 && m.when !== b.worldDay || m.kind === 3 && !b.people[m.target] || !num(m.max) || !m.max || !num(m.hp, m.max) || !num(m.earned, m.kind === 3 ? 6 : 4) || !num(m.event, 5) || !num(m.charge, 3) || !num(m.pair, links.length - 1, -2) || !num(m.art, 24, -1) || !num(m.artifact, 4, -1) || !Number.isFinite(m.pet) || m.pet < 0 || m.pet > 1e3 || !Array.isArray(m.team) || !m.team.length || m.team.length > 5 || ((_a = m.team[0]) == null ? void 0 : _a.id) !== -1 || !num(m.focus, m.team.length - 1) || !Array.isArray(m.logs) || m.logs.length > 48 || m.logs.some((x) => typeof x !== "string" || x.length > 160)) return false;
+    for (const k of ["combo", "auto", "first"]) if (typeof m[k] !== "boolean") return false;
+    if (![m.power, m.shield, m.minions, m.poison, m.burn, m.phase, m.weaken, m.mastery, m.tactic, m.ward].every((n) => num(n))) return false;
+    return m.team.every((u) => u && num(u.id, 19, -1) && (u.id === -1 || b.people[u.id]) && num(u.hp, u.max) && num(u.max) && u.max > 0 && num(u.plan, 6) && num(u.role, 7) && typeof u.revived === "boolean" && [u.atk, u.def, u.skill, u.dealt, u.taken, u.healed, u.control, u.guard, u.frozen].every((n) => num(n))) && unique(m.team.map((u) => u.id));
+  }
+  function validate(s) {
+    var _a, _b;
+    const b = s.bonds;
+    if (b === void 0) return true;
+    if (!b || b.version !== 1 || !num(b.day, today(s.clock)) || !num(b.elapsed, timeSlice - 1) || !num(b.partner, 19, -1) || !num(b.chosen, 19, -1) || !num(b.pledge, 14) || !num(b.home, 2) || !num(b.flying, 19) || !num(b.ascend, 2) || !num(b.joints, 8191) || !num(b.victories, 127) || ![b.worldDay, b.expDay, b.leagueDay].every((d) => num(d, b.day, -1)) || ![b.wedding, b.hours, b.serial, b.medals, b.shards, b.gear, b.decor, b.heroArt, b.leagueWins, b.visited, b.petals, b.worldWins].every((n) => num(n)) || typeof b.dual !== "boolean" || typeof b.heroRelic !== "boolean" || !vec(b.gifts, 12) || !vec(b.strategy, 20, 6) || !Array.isArray(b.people) || b.people.length !== 20 || !Array.isArray(b.party) || b.party.length > 4 || !unique(b.party) || b.party.some((i) => !num(i, 19) || !b.people[i]) || b.partner >= 0 && (!((_a = b.people[b.partner]) == null ? void 0 : _a.token) || ((_b = b.people[b.partner]) == null ? void 0 : _b.chapter) !== 8) || b.ascend && !b.people[b.flying]) return false;
+    for (const p of b.people) {
+      if (p === null) continue;
+      if (p && p.sent === void 0) p.sent = 0;
+      if (!check(p) || !Object.keys(contact(s, 0)).every((key) => Object.hasOwnProperty.call(p, key)) || !num(p.lv, 80) || !num(p.chapter, 8) || !num(p.points, 1e3, 10) || !num(p.mood, 3) || !num(p.where, 7) || !num(p.need, 2) || !num(p.side, 7) || !num(p.hidden, 3) || !num(p.skill, 10, 1) || !num(p.gear, 10) || !num(p.style, 2) || typeof p.confess !== "boolean" || typeof p.token !== "boolean") return false;
+    }
+    return Array.isArray(b.mail) && b.mail.length <= 40 && b.mail.every((m) => m && num(m.from, 19) && b.people[m.from] && num(m.kind, 9) && num(m.id, b.serial) && num(m.gift, 11) && num(m.stamp) && typeof m.claimed === "boolean") && unique(b.mail.map((m) => m.id)) && (b.raid === null || validFight(b.raid, b));
+  }
+  function reconcile(s, used) {
+    var _a;
+    const b = bonds(s);
+    if (num(used, today(s.clock), 0) && used > b.worldDay) {
+      b.worldDay = used;
+      if (((_a = b.raid) == null ? void 0 : _a.kind) === 0 && b.raid.when < used) b.raid = null;
+    }
+  }
+  function spend(s, k, i) {
+    const b = bonds(s), p = b.people[i];
+    if (k === 0 && p && b.shards >= 3 && p.skill < 10) {
+      b.shards -= 3;
+      p.skill++;
+      return true;
+    }
+    if (k === 1 && p && b.medals >= 3 && p.lv < 80) {
+      b.medals -= 3;
+      p.lv++;
+      p.need = 0;
+      return true;
+    }
+    if (k === 2 && b.medals >= 2 && gifts[i]) {
+      b.medals -= 2;
+      b.gifts[i]++;
+      return true;
+    }
+    if (k === 3 && b.medals >= 8 && b.heroArt < 5) {
+      b.medals -= 8;
+      b.heroArt++;
+      return true;
+    }
+    if (k === 4 && b.medals >= 10 && !b.heroRelic) {
+      b.medals -= 10;
+      b.heroRelic = true;
+      return true;
+    }
+    if (k === 5 && p && b.medals >= 6 && !p.style) {
+      b.medals -= 6;
+      p.style = 1;
+      return true;
+    }
+    return false;
+  }
+  function equip(s, i, id, available2) {
+    const p = bonds(s).people[i], item = s.bag.find((o) => o.id === id);
+    if (!p || p.points < 200 || p.gear >= 10 || bit(p.acts, 12) || !item || item.locked || item.q >= 5 || !available2.some((x) => x.id === id)) return false;
+    s.bag.splice(s.bag.indexOf(item), 1);
+    p.gear = Math.min(10, p.gear + 1 + Number(item.q >= 3));
+    p.acts |= 1 << 12;
+    add(p, 10);
+    return true;
+  }
+  Object.assign(globalThis, { YunBonds: { ...R, ...M, ...C, ...P, stories, interludes, validate, reconcile, spend, equip } });
+  exports.equip = equip;
+  exports.reconcile = reconcile;
+  exports.spend = spend;
+  Object.defineProperty(exports, Symbol.toStringTag, { value: "Module" });
+  return exports;
+})({});

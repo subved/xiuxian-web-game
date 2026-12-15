@@ -23,7 +23,7 @@ const add=(label,...art)=>{
   report(label,assets);
 };
 console.log('竖屏新角色累计资源估算');
-add('  选择角色','wanderer','mobile','icons','fate');
+add('  选择角色','wanderer','mobile','icons','fate','bonds/nav');
 add('  进入洞府','wilds');
 add('  山海六境','mountain-lords');
 add('  青竹林路线','spirits','thicket');

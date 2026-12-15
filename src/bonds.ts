@@ -1,0 +1,74 @@
+import * as R from './affinity/roster';
+import * as M from './affinity/model';
+import * as C from './affinity/relationship';
+import * as P from './affinity/party';
+import {interludes,stories} from './affinity/stories';
+
+const num=(v:number,max=1e14,min=0)=>Number.isSafeInteger(v)&&v>=min&&v<=max;
+const vec=(v:number[],length:number,max=1e12)=>Array.isArray(v)&&v.length===length&&v.every(n=>num(n,max));
+const unique=(ids:number[])=>new Set(ids).size===ids.length;
+const check=(o:object)=>!!o&&Object.values(o).every(x=>typeof x==='boolean'||num(x));
+function validFight(m:M.Match,b:M.Bonds){
+  if(!m||!num(m.kind,3)||!num(m.target,m.kind===3?19:m.kind===0?6:7)||
+    !num(m.status,3)||!num(m.turn,m.cap)||m.cap!==(m.kind===0?15:10)||!num(m.when,b.day)||
+    (m.kind===0&&m.when!==b.worldDay)||(m.kind===3&&!b.people[m.target])||
+    !num(m.max)||!m.max||!num(m.hp,m.max)||!num(m.earned,m.kind===3?6:4)||!num(m.event,5)||
+    !num(m.charge,3)||!num(m.pair,R.links.length-1,-2)||!num(m.art,24,-1)||!num(m.artifact,4,-1)||
+    !Number.isFinite(m.pet)||m.pet<0||m.pet>1000||!Array.isArray(m.team)||!m.team.length||m.team.length>5||
+    m.team[0]?.id!==-1||!num(m.focus,m.team.length-1)||
+    !Array.isArray(m.logs)||m.logs.length>48||m.logs.some(x=>typeof x!=='string'||x.length>160))return false;
+  for(const k of ['combo','auto','first'] as const)if(typeof m[k]!=='boolean')return false;
+  if(![m.power,m.shield,m.minions,m.poison,m.burn,m.phase,m.weaken,m.mastery,m.tactic,m.ward].every(n=>num(n)))return false;
+  return m.team.every(u=>u&&num(u.id,19,-1)&&(u.id===-1||b.people[u.id])&&
+    num(u.hp,u.max)&&num(u.max)&&u.max>0&&num(u.plan,6)&&num(u.role,7)&&typeof u.revived==='boolean'&&
+    [u.atk,u.def,u.skill,u.dealt,u.taken,u.healed,u.control,u.guard,u.frozen].every(n=>num(n)))&&unique(m.team.map(u=>u.id));
+}
+function validate(s:M.Character){
+  const b=s.bonds;
+  if(b===undefined)return true;
+  if(!b||b.version!==1||!num(b.day,R.today(s.clock))||!num(b.elapsed,M.timeSlice-1)||!num(b.partner,19,-1)||!num(b.chosen,19,-1)||
+    !num(b.pledge,14)||!num(b.home,2)||!num(b.flying,19)||!num(b.ascend,2)||!num(b.joints,8191)||!num(b.victories,127)||
+    ![b.worldDay,b.expDay,b.leagueDay].every(d=>num(d,b.day,-1))||
+    ![b.wedding,b.hours,b.serial,b.medals,b.shards,b.gear,b.decor,b.heroArt,b.leagueWins,b.visited,b.petals,b.worldWins].every(n=>num(n))||
+    typeof b.dual!=='boolean'||typeof b.heroRelic!=='boolean'||!vec(b.gifts,12)||!vec(b.strategy,20,6)||
+    !Array.isArray(b.people)||b.people.length!==20||!Array.isArray(b.party)||b.party.length>4||
+    !unique(b.party)||b.party.some(i=>!num(i,19)||!b.people[i])||
+    b.partner>=0&&(!b.people[b.partner]?.token||b.people[b.partner]?.chapter!==8)||
+    b.ascend&&!b.people[b.flying])return false;
+  for(const p of b.people){
+    if(p===null)continue;
+    if(p&&p.sent===undefined)p.sent=0;
+    if(!check(p)||!Object.keys(M.contact(s,0)).every(key=>Object.hasOwnProperty.call(p,key))||
+       !num(p.lv,80)||!num(p.chapter,8)||!num(p.points,1000,10)||!num(p.mood,3)||!num(p.where,7)||
+       !num(p.need,2)||!num(p.side,7)||!num(p.hidden,3)||!num(p.skill,10,1)||!num(p.gear,10)||
+       !num(p.style,2)||typeof p.confess!=='boolean'||typeof p.token!=='boolean')return false;
+  }
+  return Array.isArray(b.mail)&&b.mail.length<=40&&b.mail.every(m=>m&&num(m.from,19)&&b.people[m.from]&&
+     num(m.kind,9)&&num(m.id,b.serial)&&num(m.gift,11)&&num(m.stamp)&&typeof m.claimed==='boolean')&&
+    unique(b.mail.map(m=>m.id))&&(b.raid===null||validFight(b.raid,b));
+}
+// One local calendar record per character, shared by all world bosses. Backups
+// and imports keep the later usage date. Trial and live games use separate keys.
+export function reconcile(s:M.Character,used:number){
+  const b=M.bonds(s);
+  if(num(used,R.today(s.clock),0)&&used>b.worldDay){
+    b.worldDay=used;
+    if(b.raid?.kind===0&&b.raid.when<used)b.raid=null;
+  }
+}
+export function spend(s:M.Character,k:number,i:number){
+  const b=M.bonds(s),p=b.people[i];
+  if(k===0&&p&&b.shards>=3&&p.skill<10){b.shards-=3;p.skill++;return true}
+  if(k===1&&p&&b.medals>=3&&p.lv<80){b.medals-=3;p.lv++;p.need=0;return true}
+  if(k===2&&b.medals>=2&&R.gifts[i]){b.medals-=2;b.gifts[i]!++;return true}
+  if(k===3&&b.medals>=8&&b.heroArt<5){b.medals-=8;b.heroArt++;return true}
+  if(k===4&&b.medals>=10&&!b.heroRelic){b.medals-=10;b.heroRelic=true;return true}
+  if(k===5&&p&&b.medals>=6&&!p.style){b.medals-=6;p.style=1;return true}
+  return false;
+}
+export function equip(s:M.Character&{bag:{id:number;locked:boolean;q:number}[]},i:number,id:number,available:{id:number}[]){
+  const p=M.bonds(s).people[i],item=s.bag.find(o=>o.id===id);
+  if(!p||p.points<200||p.gear>=10||M.bit(p.acts,12)||!item||item.locked||item.q>=5||!available.some(x=>x.id===id))return false;
+  s.bag.splice(s.bag.indexOf(item),1);p.gear=Math.min(10,p.gear+1+Number(item.q>=3));p.acts|=1<<12;M.add(p,10);return true;
+}
+Object.assign(globalThis,{YunBonds:{...R,...M,...C,...P,stories,interludes,validate,reconcile,spend,equip}});
