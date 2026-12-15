@@ -1,6 +1,6 @@
 {
   "name": "yunxiu-wenxian",
-  "version": "19.3.0",
+  "version": "19.4.0",
   "private": true,
   "engines": {
     "node": "^20.19.0 || >=22.12.0"
@@ -17,7 +17,7 @@
     "test:graphics": "tsc lab/pixi.ts lab/scene.ts --module commonjs --target ES2020 --skipLibCheck --outDir build/bench && node tests/gpu/bench.cjs 48 && node tests/gpu/bench.cjs 192",
     "test:soak": "node --expose-gc tests/soak.cjs",
     "test:phone": "node tests/phone.cjs",
-    "test:trial": "node tests/gpu/trial.cjs && node tests/gpu/trial.cjs --lab && node tests/gpu/alliance.cjs && node tests/gpu/expressions.cjs"
+    "test:trial": "node tests/gpu/trial.cjs && node tests/gpu/entry.cjs && node tests/gpu/trial.cjs --lab && node tests/gpu/alliance.cjs && node tests/gpu/expressions.cjs"
   },
   "devDependencies": {
     "firebase": "13.5.1",

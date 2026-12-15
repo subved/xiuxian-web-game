@@ -6,6 +6,10 @@ test('3 倍速连战途中复用场景和行动按钮，关卡、血条、战报
   const {get,advance,click,stats,read}=scene();
   const arena=get('.arena'),assist=get('[data-a="assist"]');
   const enemy=get('#foePic').innerHTML;
+  // This DOM-only fixture also exercises a missing presentation script.
+  assert.match(get('#playerUnit .rim').innerHTML,/sword-peach\.webp/);
+  assert.match(enemy,/legends8\.webp/);
+  assert.doesNotMatch(enemy,/class="beast/);
   advance(2);
   assert.equal(get('#turnName').textContent,'已击败');
   assert.equal(get('#enemyBar').style.width,'0%');

@@ -22,7 +22,7 @@ function settings(raw){
   if(!raw)result.fps=60;
   return result;
 }
-function create({get,btn,icon,beast,pet,popup,notify,toggle,close,G}){
+function create({get,btn,icon,pet,popup,notify,toggle,close,G}){
   const $=id=>document.getElementById(id),audio=root.YunSound.create();
   const samples=root.YunSound.cues;
   const motion=matchMedia('(prefers-reduced-motion: reduce)');
@@ -48,7 +48,12 @@ function create({get,btn,icon,beast,pet,popup,notify,toggle,close,G}){
   const playback=[.5,1,3];
   let previewMob=G.zones[0].boss,pace=1;
   const panel=(title,content,id)=>popup(title,content,id);
-  const face='<canvas class="adept" aria-hidden="true"></canvas>';
+  const face='<i class="summonLight" aria-hidden="true"></i>';
+  function warm(zone,mob){
+    const {state:s,paused}=get();
+    if(!document.hidden&&!paused&&s.sex)
+      root.YunScenery.warm(s.sex==='female',o.portraits,zone,mob);
+  }
   function mix(){
     const {state:s,view,modal,reduced,paused,settings:active}=read();
     const b=s.run,boss=!!b&&G.isBoss(b);
@@ -199,7 +204,7 @@ function create({get,btn,icon,beast,pet,popup,notify,toggle,close,G}){
     const opponents=[...new Set(z.mobs)].map(m=>`<option value="${m}"${m===previewMob?' selected':''}>${G.beasts[m]}${m===z.boss?' · 首领':''}</option>`).join('');
     panel('演武观景',`<div class="arena previewArena${previewMob===z.boss?' boss':''}" data-mob="${previewMob}" style="--color:${z.color}">${arena(z.i)}
       <div class="unit"><div class="rim">${face}</div><strong>${sp.name}</strong></div>
-      <div class="unit enemy"><div class="rim">${beast(previewMob)}</div><strong>${G.beasts[previewMob]}</strong></div></div>
+      <div class="unit enemy"><div class="rim">${face}</div><strong>${G.beasts[previewMob]}</strong></div></div>
       <div class="avLabel"><strong>${G.schools[sp.school].name} · ${sp.name}</strong>${btn('fx-replay','再演一次','btn primary smallbtn')}</div>
       ${battleLook()}
       <div class="sparControls">
@@ -332,7 +337,7 @@ function create({get,btn,icon,beast,pet,popup,notify,toggle,close,G}){
     if(k==='forge'){audio.hit('forge','ui',.32);audio.hit('level','ding',.63,.095);rites.notice('hammer','淬炼成功',icon(9),'强化 +'+get().state.forge[i],true);rites.pulse(document.querySelector('#popup .gearTitle'))}
     if(k==='divine'){audio.hit('gem','ding',.77);rites.notice('divineDrop','神装降世',`<i class="sigil" style="background-position:${(i.slot+5)%3*50}% ${Math.floor((i.slot+5)/3)*50}%"></i>`,G.itemName(i)+' · 已入神藏',true)}
   }
-  return {start,encounter,action,options,soundPanel,mix,face,arena,click,combat,before,reward,advance,journey:rites.journey,offline:rites.offline,pause:audio.pause,speedOptions};
+  return {start,encounter,action,options,soundPanel,mix,warm,face,arena,click,combat,before,reward,advance,journey:rites.journey,offline:rites.offline,pause:audio.pause,speedOptions};
 }
 root.YunPresentation={create,settings};
 })(window);

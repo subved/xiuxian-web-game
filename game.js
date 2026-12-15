@@ -146,7 +146,7 @@ function notify(txt,tone=''){
   clearTimeout(toastTimer);toastTimer=setTimeout(()=>dest.className='notice',2300);
 }
 const R=G.Road,X=G.X,J=window.YunJourney({G,read:()=>s,panel,btn,chip,icon,beast,openView,popup,close,notify,detail,duration,n,short,zoneInfo,visual:(...args)=>FX?.journey(...args)});
-const FX=window.YunPresentation?.create({get:()=>({state:s,view,modal,paused}),btn,icon,beast,pet:i=>J.buddyPic(i),popup,notify,toggle,close,G});
+const FX=window.YunPresentation?.create({get:()=>({state:s,view,modal,paused}),btn,icon,pet:i=>J.buddyPic(i),popup,notify,toggle,close,G});
 const Y=window.YunFriends?.create({G,read:()=>s,panel,btn,popup,close,notify,safe,n,openView,save,
   key:KEY,active:()=>view==='bonds'&&!paused&&!replayQueue.length&&!document.hidden&&!el.open});
 const menu=[['home','洞府',4],['zones','秘境',5],['journey','万象',3],...(Y?[['bonds','仙缘',0]]:[]),['bag','行囊',6],['sect','宗门',7],['spells','功法',15]];
@@ -235,6 +235,7 @@ function openView(which,sub=0){
   $('sheet').classList.toggle('bondSheet',which==='bonds');
   if(which==='zones'&&view!=='zones')chapter=Number((s.run?.z??s.result?.z??(G.lock(s,6)?0:6))>=6);
   view=which;const isHome=view==='home';
+  if(which==='zones')FX?.warm(s.run?.z,s.run?G.foe(s.run).id:undefined);
   $('sheet').hidden=isHome;$('underlay').hidden=isHome;$('home').hidden=!isHome;
   const section=pages.get(view).section;
   menu.forEach(([v])=>$('nav-'+v).setAttribute('aria-current',String(section===v)));
@@ -512,6 +513,7 @@ function tierGuide(){
 }
 function zoneInfo(i,tier=0){
   const z=G.zones[i],locked=G.lock(s,i,tier),len=z.mobs.length,d=G.tiers[tier],goal=G.recommended(i,tier);
+  if(!locked)FX?.warm(i,z.mobs[0]);
   const cols=len>12?5:4;
   const power=G.stats(s).power,shown=s.clears[i]&&s.paths.depths[i]>=tier;
   const pets=X.pets.filter(p=>p.z===i).map(p=>G.beasts[p.mob]).join('、');
@@ -582,6 +584,13 @@ function openingGuide(){
   $('openingGuide').classList.toggle('ripe',gate&&ready);
   put('guideRank',G.rank(s.lv));put('guideTime',eta);html('guideAction',action);
 }
+// If the presentation script itself failed, crop the same idle sprite in CSS.
+function battleFigure(mob){
+  if(FX)return FX.face;
+  const hero=mob==null,asset=hero?(s.sex==='female'?'sword-peach':'sword-jade'):'legends'+(mob>>2);
+  const url=(testing?'../':'')+'art/'+asset+'.webp?v='+(hero?'v14.4':'v14.5');
+  return `<i aria-hidden="true" style="width:100%;height:100%;background:url(${url}) ${hero?0:mob%4*100/3}% top / 400% auto no-repeat"></i>`;
+}
 function battle(reset){
   const b=s.run,z=G.zones[b.z],m=G.foe(b),p=G.stats(s),r=b.reward,trial=G.gates[b.trial]?.trial;
   const vow=R.chapters[b.vow-1];
@@ -616,7 +625,7 @@ function battle(reset){
       ${single?'':progressTrack(b,z)}
       <div id="liveArena" data-room="${key}" class="arena" style="--color:${z.color}">
         ${FX?.arena(z.i)||''}
-        <div class="unit" id="playerUnit"><div class="rim">${FX?.face||icon(0)}</div>${pet>=0?'<div class="battlePet" title="'+J.petName(pet)+'">'+J.buddyPic(pet)+'</div>':''}<strong id="fighterName"></strong>${hpbar('player')}</div>
+        <div class="unit" id="playerUnit"><div class="rim">${battleFigure()}</div>${pet>=0?'<div class="battlePet" title="'+J.petName(pet)+'">'+J.buddyPic(pet)+'</div>':''}<strong id="fighterName"></strong>${hpbar('player')}</div>
         <div class="clash">${icon(5)}<small id="turnName"></small></div>
         <div class="unit enemy" id="foeUnit"><div class="rim" id="foePic"></div><div class="battlePet enemyPet" id="foeAlly" hidden></div><strong id="foeName"></strong>${hpbar('enemy')}</div>
       </div>
@@ -642,7 +651,7 @@ function battle(reset){
     arena.classList.remove('enterBoss');
     const intro=arena.querySelector('.foeIntro');if(intro&&!intro.hidden)intro.hidden=true;
   }
-  put('fighterName',s.name);put('foeName',G.beasts[m.id]);html('foePic',beast(m.id));
+  put('fighterName',s.name);put('foeName',G.beasts[m.id]);html('foePic',battleFigure(m.id));
   const ally=!b.between&&state==='summon';
   $('foeAlly').hidden=!ally;if(ally)html('foeAlly',beast(G.tactics[b.z][3]));
   life('player',b.hp,p.hp);life('enemy',b.enemy,m.hp);
@@ -1004,7 +1013,7 @@ function trialReport(){
     <div class="actions">${btn('fx-graphic','画质设置')}${btn('trial-start',s.run?'返回战斗':'青竹林 3 倍试战','btn primary')}</div>`,'trial');
 }
 function settings(){
-  popup('洞府设置',`<div class="avHead"><small>${testing?'PixiJS 试玩 · V19.3':'神藏与秘境　·　V19.3'}</small><strong>声画与观想</strong></div>
+  popup('洞府设置',`<div class="avHead"><small>${testing?'PixiJS 试玩 · V19.4':'秘境入场　·　V19.4'}</small><strong>声画与观想</strong></div>
     ${testing?'<div class="rule"><span>独立试玩存档</span>'+btn('trial-report','查看试玩报告','link')+'</div>':''}
     <div class="avMenu">${btn('fx-sound',ico(s.quiet?'mute':'audio')+'音乐与音效','avCell') }${btn('fx-graphic',ico('cog')+'画质与省电','avCell')}
     ${btn('fx-show',ico('sword')+'演武观景','avCell') }${btn('fx-gallery',ico('lotus')+'破境回顾','avCell')}</div>

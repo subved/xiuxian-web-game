@@ -25,7 +25,7 @@ const add=(label,...art)=>{
 console.log('竖屏新角色累计资源估算');
 add('  选择角色','wanderer','mobile','icons','fate','bonds/nav');
 add('  进入洞府','wilds');
-add('  山海六境','mountain-lords');
-add('  青竹林路线','spirits','thicket');
+add('  山海六境','mountain-lords','sword-jade');
+add('  青竹林路线','spirits','thicket','entry-0','legends8');
 assets.push('pixi/engine.js');
-add('  第一场战斗','sword-jade','realmscapes','legends8','duel8');
+add('  第一场战斗（含下一组预取）','realmscapes','duel8','legends0','duel0');

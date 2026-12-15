@@ -10,8 +10,17 @@ body[data-weather=snow] #vista{filter:saturate(.57) brightness(1.1)}
 .skyline{position:absolute;inset:0;width:100%;height:100%;z-index:-1;pointer-events:none}
 .arena:has(.skyline):before,.arena:has(.skyline):after{display:none}
 .arena:has(.skyline){background:#122838;isolation:isolate}
-.arena .unit .rim:has(.adept){overflow:visible;box-shadow:none;border:none;border-radius:0;background:none}
-.adept{position:absolute;width:123%;height:123%;max-width:none;top:-13%;left:-11.5%;pointer-events:none;filter:drop-shadow(0 3px 3px #040e1e65)}
+.summonLight{position:absolute;inset:9%;color:#a9ffed;pointer-events:none;
+  background:radial-gradient(closest-side,#fffcd7 0%,currentColor 5%,transparent 13%),
+    radial-gradient(closest-side,#72f1e455,transparent 85%)}
+.enemy .summonLight{color:#ffce86;background:radial-gradient(closest-side,#fffce1,currentColor 5%,transparent 13%),radial-gradient(closest-side,#ffc46855,transparent 85%)}
+.summonLight:before,.summonLight:after{position:absolute;content:"";inset:23%;border:1px solid;border-radius:48% 4%;
+  transform:rotate(45deg);box-shadow:0 0 9px #fffae54d,inset 0 0 9px #fffae54d}
+.summonLight:after{transform:rotate(-45deg)}
+@media (prefers-reduced-motion:no-preference){
+  body:is([data-motion=low],[data-motion=medium],[data-motion=high]) .summonLight{animation:gatherLight 1.25s ease-in-out infinite alternate}
+}
+@keyframes gatherLight{from{opacity:.66;transform:scale(.85)}to{opacity:1;transform:scale(1)}}
 .arena .unit strong,.arena .clash small{color:#fff6de;text-shadow:0 1px 4px #07191c,0 2px 9px #081a22}
 .arena .clash .sprite{filter:drop-shadow(0 2px 8px #143335)}
 .arena .unit.enemy .rim{border:1px solid #ffdb98b5;box-shadow:0 0 0 3px #0d1c2d69,0 0 0 4px #fff2b666,0 7px 16px #06132188}
@@ -179,7 +188,7 @@ body[data-motion=eco] #vista,body[data-motion=eco] .homeRelic{animation:none!imp
 
 /* Shared battle stage */
 .pixiScene{display:block;width:100%;height:100%;position:absolute;left:0;top:0;pointer-events:none;z-index:-1}
-.arena[data-pixi] :is(.skyline,.adept){visibility:hidden}
+.arena[data-pixi] .skyline{visibility:hidden}
 .arena[data-pixi][data-portrait] .enemy>.rim>.beast{visibility:hidden}
 .arena[data-pixi] .unit>.rim{background:transparent}
 .arena[data-pixi] .enemy>.rim{animation:none}
@@ -194,12 +203,10 @@ body[data-motion=eco] #vista,body[data-motion=eco] .homeRelic{animation:none!imp
 #liveArena .unit,.arena.previewArena .unit{width:40%;max-width:280px;gap:4px;min-width:0}
 #liveArena .unit>.rim,.arena.previewArena .unit>.rim{
   width:var(--size-actor);height:auto;max-width:94%;aspect-ratio:1;
-  transform:none;animation:none;
+  transform:none;animation:none;border:0;background:transparent;box-shadow:none;
 }
-#liveArena .unit:not(.enemy)>.rim,.arena.previewArena .unit:not(.enemy)>.rim,
-.arena[data-portrait] .unit.enemy>.rim{
-  border:0;background:transparent;box-shadow:none;visibility:hidden;
-}
+.arena[data-hero-ready] .unit:not(.enemy)>.rim,.arena[data-portrait] .unit.enemy>.rim{visibility:hidden}
+.arena[data-hero-ready] .unit:not(.enemy) .summonLight,.arena[data-portrait] .enemy .summonLight{display:none}
 .arena[data-portrait] .unit.enemy>.rim>.beast{animation:none}
 #liveArena .clash{
   position:absolute;top:6px;left:50%;transform:translateX(-50%);
