@@ -141,11 +141,11 @@ test('导入非法的仙缘记录不会替换正常存档',()=>{
   }
 });
 const key='yunxiu.save.v3';
-function ui(storage,canWrite=()=>true){
+function ui(storage,canWrite=()=>true,awayMs=0){
   const read=f=>readFileSync(path.join(base,f),'utf8');
   const {document,Event}=parseHTML(read('index.html'));
   for(const d of document.querySelectorAll('dialog')){d.showModal=()=>d.open=true;d.close=()=>d.open=false}
-  let now=JSON.parse(storage[key]).clock,loop;
+  let now=JSON.parse(storage[key]).clock+awayMs,loop;
   const window={Yun:G,addEventListener(){}};
   const ctx=vm.createContext({window,document,performance:{now:()=>now},setInterval:f=>loop=f,setTimeout(){},clearTimeout(){},
     localStorage:{getItem:k=>storage[k]??null,setItem(k,v){if(!canWrite())throw Error('quota');storage[k]=v}},
@@ -160,6 +160,103 @@ function ui(storage,canWrite=()=>true){
       target.dispatchEvent(new Event('click',{bubbles:true}));
     }};
 }
+test('离线报告只展示实际收益和必要提醒，玩法说明可查看当前倍速及离线上限',()=>{
+  for(const speed of [1,3]){
+    const s=role();G.setSpeed(s,speed);G.start(s,0);
+    const {click,document,state}=ui({[key]:JSON.stringify(s)},undefined,120000);
+    const popup=document.getElementById('popup');
+    assert.ok(popup.open);assert.match(popup.textContent,/归山有获/);
+    assert.match(popup.textContent,/秘境离线 .*1 倍速/);
+    assert.match(popup.textContent,/灵石合计/);
+    assert.doesNotMatch(popup.textContent,/当前已恢复|秘境在线按所选|离线最多结算/);
+    assert.equal(state().speed,speed);
+    assert.ok(G.autoDungeon(state()));
+    click('#popup [data-a="close"]');click('#app [data-a="settings"]');
+    assert.doesNotMatch(popup.textContent,/离线最多结算/);
+    click('#popup [data-a="guide"]');
+    assert.ok(popup.textContent.includes('当前为 '+speed+' 倍连战'));
+    assert.match(popup.textContent,/固定 1 倍速。洞府、秘境与静修每次离线最多结算 24 小时/);
+  }
+  const s=role(8);s.clears[0]=1;s.xp=G.need(8);s.pills[0]=1;
+  const {document}=ui({[key]:JSON.stringify(s)},undefined,60000);
+  assert.match(document.getElementById('popup').textContent,/筑基条件已齐/);
+});
+test('没有连战时离线静修也不重复提示，玩法说明仍可查看结算规则',()=>{
+  const s=role(2);
+  s.repeat=false;
+  const {click,document}=ui({[key]:JSON.stringify(s)},undefined,120000);
+  const popup=document.getElementById('popup');
+  assert.ok(popup.open);
+  assert.match(popup.textContent,/离线静修/);
+  assert.doesNotMatch(popup.textContent,/恢复|秘境在线|倍速|离线最多结算/);
+  click('#popup [data-a="close"]');click('#app [data-a="settings"]');click('#popup [data-a="guide"]');
+  assert.match(popup.textContent,/挂机与离线收益/);
+  assert.match(popup.textContent,/固定 1 倍速。洞府、秘境与静修每次离线最多结算 24 小时/);
+  assert.doesNotMatch(popup.textContent,/当前为 [13] 倍连战/);
+});
+test('七项导航中丹房归入万象，炼丹、服丹、工坊和顶部快捷入口均可使用',()=>{
+  const s=role(),{click,document,state}=ui({[key]:JSON.stringify(s)});
+  const get=q=>document.querySelector(q);
+  assert.equal(document.querySelectorAll('#nav .navItem').length,7);
+  assert.equal(get('#nav-pills'),null);
+  click('#nav-journey');click('#sheet [data-a="pills"]');
+  assert.equal(get('#sheet h2').textContent,'丹房');
+  assert.equal(get('#nav-journey').getAttribute('aria-current'),'true');
+  click('#sheet [data-a="craft"][data-id="2"]');
+  assert.equal(state().pills[2],s.pills[2]+1);
+  click('#sheet [data-a="use"][data-id="2"]');
+  assert.equal(state().pills[2],s.pills[2]);
+  assert.ok(state().buffs[2]>s.clock);
+  click('#sheet [data-a="journey"]');
+  assert.equal(get('#sheet h2').textContent,'万象');
+  click('#sheet [data-a="x-go"][data-id="4"]');
+  assert.equal(get('#sheet h2').textContent,'丹器工坊');
+  click('#nav-home');click('#app header [data-a="pills"]');
+  assert.ok(get('#sheet .alchemy'));
+});
+test('炉火初燃仍可从仙途指引前往丹房、炼丹并领取任务奖励',()=>{
+  const s=role(5);
+  s.quest=G.missions.findIndex(m=>m[2]==='pills');
+  assert.ok(s.quest>=0);
+  const {click,document,state}=ui({[key]:JSON.stringify(s)});
+  const get=q=>document.querySelector(q);
+  click('#task');
+  assert.match(get('#popup').textContent,/炉火初燃/);
+  assert.equal(get('#popup [data-a="go"]').textContent,'前往丹房');
+  click('#popup [data-a="go"]');
+  assert.equal(get('#sheet h2').textContent,'丹房');
+  assert.equal(get('#nav-journey').getAttribute('aria-current'),'true');
+  click('#sheet [data-a="craft"][data-id="2"]');
+  const stones=state().stones;
+  click('#nav-home');click('#task');click('#popup [data-a="claim"]');
+  assert.equal(state().quest,s.quest+1);
+  assert.equal(state().stones,stones+G.missions[s.quest][4]);
+});
+test('仙缘录的二十位道友各用一张透明图集，四种心境只切换局部图层',()=>{
+  const s=role(36),origins=new Map();
+  for(const r of B.roster)assert.ok(B.meet(s,r.id));
+  for(const [mood,name] of B.moods.entries()){
+    for(const p of s.bonds.people)p.mood=mood;
+    const {click,document}=ui({[key]:JSON.stringify(s)});
+    click('#nav-bonds');
+    for(const {id,name:who} of B.roster){
+      click('profile',id);
+      const face=document.querySelector('.yBio .yFace');
+      assert.equal(face.dataset.mood,String(mood));
+      assert.equal(face.getAttribute('aria-label'),who+' · '+name);
+      assert.ok(face.style.backgroundImage.includes('art/bonds/p'+id+'.webp'));
+      if(mood){
+        const val=k=>face.style.getPropertyValue('--'+k);
+        const origin=[val('face-x'),val('face-y')];
+        assert.ok(origin.every(x=>parseFloat(x)>0&&parseFloat(x)<50));
+        if(mood===1)origins.set(id,origin);
+        assert.deepEqual(origin,origins.get(id));
+        assert.equal(val('mood-row'),(mood-1)*50+'%');
+      }
+      click('page');
+    }
+  }
+});
 test('界面实测：旧角色结识、读传记、赠礼收起、来信领取、刷新后保留',()=>{
   const initial=role(),storage={[key]:JSON.stringify(initial)};
   const {click,document,state}=ui(storage);

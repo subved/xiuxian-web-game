@@ -16,7 +16,19 @@ function create({G,read,panel,btn,popup,close,notify,safe,n,openView,save,key,ac
   const card=t=>`<div class="yPaper">${t}</div>`;
   const strip=(names,on,k)=>`<div class="yStrip">${names.map((name,i)=>act(k,name,i,i===on?'sel':'')).join('')}</div>`;
   const thumb=i=>i<0?'<i class="sprite s0 yThumb"></i>':`<i class="yThumb ${get(i)?.style?'gilt':''}" style="background-position:${i%5*25}% ${Math.floor(i/5)*100/3}%"></i>`;
-  const face=(i,k=0)=>`<i class="yFace ${get(i)?.style?"gilt":""}" role="img" aria-label="${N[i].name}" style="background-image:url(${base}p${i}.webp);background-position:${k*100/3}% 0"></i>`;
+  // Top-left of each 180px expression layer in the 360 × 540 neutral portrait.
+  // Indices follow the roster, so a change of mood never replaces the silhouette.
+  const faceOrigins=[
+    [118,204],[111,135],[105,134],[104,113],[117,143],
+    [107,135],[103,150],[97,160],[119,146],[107,117],
+    [101,146],[98,138],[105,163],[106,156],[98,135],
+    [105,136],[97,124],[108,133],[133,160],[121,150]
+  ];
+  function face(i,k=0){
+    const [x,y]=faceOrigins[i];
+    const layer=k?`--face-x:${100*x/360}%;--face-y:${100*y/540}%;--mood-row:${(k-1)*50}%`:'';
+    return `<i class="yFace${get(i)?.style?' gilt':''}" role="img" aria-label="${N[i].name} · ${B.moods[k]}" data-mood="${k}" style="background-image:url(${base}p${i}.webp?v=v18.7);${layer}"></i>`;
+  }
   const cg=(i,k=0)=>`<i class="yCG" role="img" aria-label="${N[i].book}" style="background-image:url(${base}c${i}.webp);background-position:${k*50}% 0"></i>`;
   const label=i=>B.titles[B.grade(get(i),data().partner===i)];
   const open=(title,body)=>popup(title,`<div class="yUI">${body}</div>`,'bonds');

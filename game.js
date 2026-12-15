@@ -148,7 +148,10 @@ const R=G.Road,X=G.X,J=window.YunJourney({G,read:()=>s,panel,btn,chip,icon,beast
 const FX=window.YunPresentation?.create({get:()=>({state:s,view,modal,paused}),btn,icon,beast,pet:i=>J.buddyPic(i),popup,notify,toggle,close,G});
 const Y=window.YunFriends?.create({G,read:()=>s,panel,btn,popup,close,notify,safe,n,openView,save,
   key:KEY,active:()=>view==='bonds'&&!paused&&!replayQueue.length&&!document.hidden&&!el.open});
-const menu=[['home','洞府',4],['zones','秘境',5],['journey','万象',3],...(Y?[['bonds','仙缘',0]]:[]),['bag','行囊',6],['sect','宗门',7],['spells','功法',15],['pills','丹房',14]];
+const menu=[['home','洞府',4],['zones','秘境',5],['journey','万象',3],...(Y?[['bonds','仙缘',0]]:[]),['bag','行囊',6],['sect','宗门',7],['spells','功法',15]];
+// Tasks can link directly to a page even when its parent owns the navigation tab.
+const pages=new Map(menu.map(([id,title])=>[id,{title,section:id}]));
+pages.set('pills',{title:'丹房',section:'journey'});
 $('nav').innerHTML=menu.map(([id,name,i])=>`<button class="navItem" id="nav-${id}" data-a="${id}">${icon(i)}<span>${name}</span><i class="dot" hidden></i></button>`).join('');
 function glow(id,on){$('nav-'+id).querySelector('.dot').hidden=!on}
 function popup(title,markup,key='info'){
@@ -228,7 +231,8 @@ function openView(which){
   if(which==='zones'&&view!=='zones')chapter=Number((s.run?.z??s.result?.z??(G.lock(s,6)?0:6))>=6);
   view=which;const isHome=view==='home';
   $('sheet').hidden=isHome;$('underlay').hidden=isHome;$('home').hidden=!isHome;
-  menu.forEach(([v])=>$('nav-'+v).setAttribute('aria-current',String(view===v)));
+  const section=pages.get(view).section;
+  menu.forEach(([v])=>$('nav-'+v).setAttribute('aria-current',String(section===v)));
   if(which==='bag')selectedSlot=-1;
   if(which==='spells')tabId=s.sect<0?0:s.sect;
   if(!isHome){drawSheet(true);$('sheet').scrollTop=0}
@@ -263,7 +267,8 @@ function journal(){
 function showTask(){
   const m=G.missions[s.quest];
   if(!m)return showProfile();
-  popup('仙途指引',`<div class="summary">${icon(3)}<h4>${m[0]}</h4><p>${m[1]}</p><p class="gold">奖励 ${chip(m[4])}</p></div><div class="actions">${m[3](s)?btn('claim','领取奖励','btn primary'):btn('go','前往'+menu.find(x=>x[0]===m[2])[1],'btn primary',m[2])}</div>`,'task');
+  const action=m[3](s)?btn('claim','领取奖励','btn primary'):btn('go','前往'+pages.get(m[2]).title,'btn primary',m[2]);
+  popup('仙途指引',`<div class="summary">${icon(3)}<h4>${m[0]}</h4><p>${m[1]}</p><p class="gold">奖励 ${chip(m[4])}</p></div><div class="actions">${action}</div>`,'task');
 }
 const sigil=i=>`<i class="sigil" aria-hidden="true" style="background-position:${i%3*50}% ${Math.floor(i/3)*50}%"></i>`;
 const gearIcon=g=>G.divine(g)?sigil(5+g.slot):icon(8+g.slot);
@@ -331,7 +336,7 @@ function offReport(e){
   ${J.notices()}
   ${Y?.alert()?btn('y-mail','仙缘 · 查收飞剑传书','legendNotice'):''}
   ${e.divine?btn('vault','离线获得极品神装 ×'+e.divine+' · 查看神藏','legendNotice'):''}
-  <p class="hint">${G.autoDungeon(s)?'当前已恢复 '+s.speed+' 倍连战。':''}${idleLimits}${canEnterFoundation?'筑基条件已齐，确认突破将消耗一枚聚灵丹。':G.atGate(s)&&G.ready(s)?'请在九境图中查看破境条件。':''}</p>
+  ${canEnterFoundation?'<p class="hint">筑基条件已齐，确认突破将消耗一枚聚灵丹。</p>':G.atGate(s)&&G.ready(s)?'<p class="hint">请在九境图中查看破境条件。</p>':''}
   <div class="actions">${!s.sex?btn('roles','选择角色','btn primary'):btn('close','继续修行',canEnterFoundation?'btn':'btn primary')}${canEnterFoundation?btn('realms','突破筑基','btn primary'):G.atGate(s)?btn('realms','查看九境图'):''}</div>`,'offline');
   FX?.offline(e);
 }
@@ -453,7 +458,7 @@ function drawRoad(){
 }
 function roadHelp(){
   popup('修行说明',`<div class="desc"><strong>修为与升重</strong>静修、打怪、吐纳和丹药都能增加修为。修为满即可升重，多余修为继续累积。开启自动升重可连升数重，跨越大境界需在九境图中手动确认。</div>
-    <div class="desc"><strong>问道九章</strong>展开各章的「九重修为明细」可查看每重所需修为。主界面时间按静修估算，打怪、吐纳或服丹都能提前圆满。${idleLimits}</div>
+    <div class="desc"><strong>问道九章</strong>展开各章的「九重修为明细」可查看每重所需修为。主界面时间按静修估算，打怪、吐纳或服丹都能提前圆满。</div>
     <div class="desc"><strong>道印与试炼</strong>每境一、四、七重各开放一个目标，完成后点击点亮，永久提升属性。九重集齐本章三印，即可单独挑战守关者。可以回头补做，不影响破境。试炼不连战，无秘境掉落。</div>
     <div class="desc"><strong>本重进度</strong>${G.rank(s.lv)} · ${s.lv===G.MAX?'已圆满':'修为 '+n(s.xp)+' / '+n(G.need(s.lv))}。</div>
     <div class="actions">${btn('rates','修速明细') }${btn('roadBack','返回问道','btn primary',roadPage)}</div>`);
@@ -795,7 +800,7 @@ function drawRates(){
       <small class="paceNote">静修加成按境界基础相加。凝元丹优先生效，清心丹随后接续。吐纳和聚灵丹按常驻速度结算。</small>`}`);
 }
 function alchemy(){
-  return panel('丹房',`<div class="bar"><span>丹药 <b class="gold">${n(sum(s.pills))}</b> 枚</span>${chip(s.stones)}</div>
+  return panel('丹房',`<div class="jHead">${btn('journey','‹ 万象','link')}<span>丹药 <b class="gold">${n(sum(s.pills))}</b> 枚</span>${chip(s.stones)}</div>
     <button class="paceLink" data-a="rates"><span id="pillHint">${paceHint(G.forecast(s))}</span><b>修速明细 ›</b></button>
     ${J.quick(4,'丹器工坊 · 进阶丹方与炼器')}
     ${G.pills.map((p,i)=>`<div class="spell pill"><div class="token">${icon(p.icon)}</div><div class="spdesc"><h4>${p.name} <small>× ${n(s.pills[i])}</small></h4><p>${p.desc}</p>
@@ -907,7 +912,7 @@ function trialReport(){
     <div class="actions">${btn('fx-graphic','画质设置')}${btn('trial-start',s.run?'返回战斗':'青竹林 3 倍试战','btn primary')}</div>`,'trial');
 }
 function settings(){
-  popup('洞府设置',`<div class="avHead"><small>${testing?'PixiJS 试玩 · V18.6':'万象同战　·　V18.6'}</small><strong>声画与观想</strong></div>
+  popup('洞府设置',`<div class="avHead"><small>${testing?'PixiJS 试玩 · V18.7':'万象同战　·　V18.7'}</small><strong>声画与观想</strong></div>
     ${testing?'<div class="rule"><span>独立试玩存档</span>'+btn('trial-report','查看试玩报告','link')+'</div>':''}
     <div class="avMenu">${btn('fx-sound',ico(s.quiet?'mute':'audio')+'音乐与音效','avCell') }${btn('fx-graphic',ico('cog')+'画质与省电','avCell')}
     ${btn('fx-show',ico('sword')+'演武观景','avCell') }${btn('fx-gallery',ico('lotus')+'破境回顾','avCell')}</div>
@@ -915,14 +920,15 @@ function settings(){
     <div class="rule"><span>秘境通关或战败后</span>${toggle('repeat','自动连战',s.repeat)}</div>
     <div class="rule"><span>在线战斗倍速</span>${btn('speed',s.speed+' 倍速','btn smallbtn')}</div>
     <div class="rule"><span>角色形象 · ${s.sex==='female'?'女修':'男修'}</span>${btn('roles','切换形象','btn smallbtn')}</div>
-    <p class="hint">${storageOK?'进度自动保存在当前浏览器。'+idleLimits:'当前环境不能保存进度，请及时导出存档。'} 换设备或清理浏览器前请先备份。</p>
+    <p class="hint">${storageOK?'进度自动保存在当前浏览器。':'当前环境不能保存进度，请及时导出存档。'} 换设备或清理浏览器前请先备份。</p>
     <div class="actions">${btn('export','导出存档')}${btn('import','导入存档')}${btn('guide','玩法说明')}</div>`,'settings');
 }
 function guide(){
   popup('问仙小记',`<div class="desc"><strong>洞府修炼</strong><p>修为圆满即可升重。点击每秒修为查看修速明细。吐纳增加 5 秒常驻静修的修为，调息 30 秒。多余修为自动结转。点击百日问道查看阶段目标。点击左上角头像可以改名、切换男女形象，两者共用存档与属性。</p></div>
     <div class="desc"><strong>秘境历练</strong><p>普通妖兽首回合施法，此后每三回合一次。精英每三回合施法。首领第 2 回合起交替使用两种技能，半血狂暴，出招时免疫定身。御剑追击由你手动发动，造成 ${G.sword.percent}% 攻击伤害，冷却 ${G.sword.cd} 回合。</p></div>
-    <div class="desc"><strong>自动连战</strong><p>在线可在战斗页切换 1 倍和 3 倍速。同样时间里，3 倍速能打 3 倍的回合，每次击杀独立掉落。切到后台或关掉游戏后，秘境按 1 倍速结算。通关或战败后保留战利品，回满气血，按原难度从第一关重新挑战。关闭连战可在本轮结束后停下，撤离可立即停止。通天塔、破境试炼和问道试炼不连战。</p></div>
-    <div class="desc"><strong>万象</strong><p>在「万象 · 法宝」查看寻宝任务，达标后手动领取。首件自动出战，之后可自由换宝。法宝共享祭炼，各自唤醒器灵。战斗中预约换宝，本轮结束生效。还可孵化灵卵、挑战通天塔。开辟灵田，经营洞府，自动积攒材料。奇遇会等你回来选择。</p></div>
+    <div class="desc"><strong>挂机与离线收益</strong><p>${G.autoDungeon(s)?'当前为 '+s.speed+' 倍连战。':''}${idleLimits}回到游戏后，未结束的连战会自动恢复到所选倍速。</p></div>
+    <div class="desc"><strong>自动连战</strong><p>在战斗页可切换 1 倍和 3 倍速。同样时间里，3 倍速能打 3 倍的回合，每次击杀独立掉落。通关或战败后保留战利品，回满气血，按原难度从第一关重新挑战。关闭连战可在本轮结束后停下，撤离可立即停止。通天塔、破境试炼和问道试炼不连战。</p></div>
+    <div class="desc"><strong>万象</strong><p>打开「万象 · 丹房」可用灵石炼丹或服用丹药。进阶丹方在「丹器工坊」中。在「万象 · 法宝」查看寻宝任务，达标后手动领取。首件自动出战，之后可自由换宝。法宝共享祭炼，各自唤醒器灵。战斗中预约换宝，本轮结束生效。还可孵化灵卵、挑战通天塔。开辟灵田，经营洞府，自动积攒材料。奇遇会等你回来选择。</p></div>
     <div class="desc"><strong>灵根与功法</strong><p>灵根品阶影响修炼速度，五行决定天赋。剑修、灵修、体修、水修、炎修资质越高，对应功法威力越强，研习花费越少。灵根不限制拜师。装配两门功法可触发五行效果，在功法页可查看详情和调整施法顺序。</p></div>
     <div class="desc"><strong>装备与神藏</strong><p>每件装备有 1 至 5 个随机词条。各境界均不再随机生成聚气，神戒与套装的固定修速加成不变。普通难度神装掉率为${divineOdds()}，掉落后自动收入神藏。</p></div>
     <div class="desc"><strong>九境破关</strong><p>从炼气一重修至渡劫九重，共八十一重。通关青竹林且炼气九重修为圆满后，消耗一枚聚灵丹即可筑基。每逢九重，修为满后仍会积累。进入九境图，满足条件后手动破境。合体、大乘、渡劫各有一场试炼，通过后再确认破境。</p></div>
@@ -955,7 +961,7 @@ function act(a,id,target){
   if(a.startsWith('fx-'))return FX?.action(a.slice(3),id);
   if(a==='journey')J.reset();
   if(a.startsWith('x-'))return J.handle(a.slice(2),id);
-  if(menu.some(([v])=>v===a)){openView(a);return}
+  if(pages.has(a)){openView(a);return}
   switch(a){
     case 'go':openView(target.dataset.id);if(s.quest===0)notify('点按下方「凝神吐纳」加速修炼');break;
     case 'close':close();break;

@@ -22,7 +22,7 @@ dialog[data-page="offline"] .facts span{flex-wrap:wrap}
  .track .here span{box-shadow:0 0 0 1px #fbf8ea,0 0 0 2px var(--ring)}
  .track li .ico{width:10px}
 }
-#nav .navItem{width:calc(100% / 7)}
+#nav .navItem{flex:1 1 0;min-width:0}
 #nav #nav-journey{color:#ffdfa4}
 .route li button{display:flex;flex-direction:column;align-items:center;width:100%;min-width:0}
 .route li button:hover .beast{box-shadow:0 0 0 2px var(--ring),0 3px 12px #304a4448}
@@ -260,7 +260,12 @@ dialog[data-page="offline"] .facts span{flex-wrap:wrap}
 .rankLine b{color:#b9efdc;font-family:Georgia,serif;font-weight:500}
 .rankLine strong{font:600 .92rem var(--serif);color:#ffe8ae}
 .rankLine+.taprow{margin-top:8px}
-.roadEntry{display:block;width:100%;margin:8px auto;color:var(--pine)}
+.jEntries{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:12px 0}
+.jEntries .jQuick{margin:0;justify-content:flex-start;text-align:left;gap:clamp(4px,2vw,12px);padding:6px clamp(5px,2vw,16px)}
+.jEntries .sprite{--size:clamp(32px,10vw,46px)}
+.jEntries .jInfo{gap:0}
+.jEntries .jInfo strong{font-size:1rem}
+.jEntries .jInfo small{font-size:.8rem}
 dialog[data-page="road"]{width:min(530px,96vw);max-height:94dvh}
 dialog[data-page="road"] .popbody{padding:13px 18px 18px}
 .roadTop,.roadTitle,.roadTask,.roadFoe{display:flex;align-items:center;justify-content:space-between;gap:10px}

@@ -54,7 +54,10 @@ window.YunJourney=function({G,read,panel,btn,chip,icon,beast,openView,popup,clos
     const cue=reward||(a.hatch?'新灵宠等待抉择':sum(a.eggs)?'灵卵有了动静':a.omen>=0?'遇见'+X.omens[a.omen][0]:!s.clears[0]?'初探青竹林':a.artifact<0?artHint:'栖云峰 · 修行中');
     const jump=reward?3:a.hatch||sum(a.eggs)?2:a.omen>=0?9:!s.clears[0]?-1:a.artifact<0?3:1;
     return `<div class="jBanner"><div><small>云岫问仙　·　万象录</small><h3>${cue}</h3></div>${jump<0?btn('zones','前往秘境','jBannerBtn'):go(jump,'前往 ›','jBannerBtn')}</div>
-      ${btn('road','百日问道 · '+G.realms[G.realm(s.lv)]+'篇　›','link roadEntry')}
+      <div class="jEntries">
+        ${btn('road',icon(3)+info('百日问道',G.realms[G.realm(s.lv)]+'篇'),'jQuick')}
+        ${btn('pills',icon(14)+info('丹房','炼丹 · 服丹'),'jQuick')}
+      </div>
       <div class="jGrid">${views.slice(1).map(([title,k],i)=>{
         const id=i+1,mark=id===2&&(a.hatch||sum(a.eggs))||id===9&&a.omen>=0||id===3&&(reward||X.treasures.some((_,j)=>X.canAwaken(a,j)));
         return go(id,art(id===3?Math.max(0,ready>=0?ready:a.artifact):k)+info(title,hints[id]),'jTile'+(mark?' waiting':''));
