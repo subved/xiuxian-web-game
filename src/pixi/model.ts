@@ -27,6 +27,8 @@ export interface Graphics {
   bladeTip:(female:boolean)=>{x:number;y:number};
   anchor:(host:HTMLElement,selector:string,w:number,h:number,side:number)=>Point;
   paintHero:(g:CanvasRenderingContext2D,size:number,female:boolean,index:number,portraits?:boolean)=>void;
+  monsterDeck:(mob:number)=>number;
+  monsterCellSize:(mob:number,pose:number)=>number;
   paintMonster:(g:CanvasRenderingContext2D,size:number,mob:number,pose:number,portraits?:boolean)=>boolean;
   action:(f:Frame,a:Point,b:Point,cue?:Cast)=>{
     cue?:Cast;p:number;frame:number;dx:number;dy:number;dash:number;gather:number;

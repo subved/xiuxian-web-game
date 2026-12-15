@@ -6,7 +6,7 @@ const {context,art,W,H,loadImage}=require('./offscreen.cjs');
 const {prepare,canvasPainter}=require('../../build/bench/scene.js');
 const {gpuPainter}=require('../../build/bench/pixi.js');
 async function main(){
-  for(const name of ['sword-jade','legends2','duel2','realmscapes'])
+  for(const name of ['sword-jade','legends8','duel8','realmscapes'])
     art.install(name,await loadImage(path.join(__dirname,'../../art/'+name+'.webp')));
   const scene=prepare(art),paint=canvasPainter();
   console.log(context.getParameter(context.RENDERER));

@@ -57,16 +57,18 @@ test('男女修士各 16 格动作裁切互不重叠，完整绘入纹理',()=>{
   }
 });
 test('每种妖兽的待机、攻击和受击图均从对应图集独立裁切',()=>{
-  for(let start=0;start<beasts.length;start+=16){
-    const deck=start>>4,count=Math.min(16,beasts.length-start);
+  for(let start=0;start<beasts.length;start+=4){
+    const deck=start>>2,count=Math.min(4,beasts.length-start);
     checkSheet('legends'+deck,count,(g,s,i)=>art.paintMonster(g,s,start+i,0));
     checkSheet('duel'+deck,count*2,(g,s,i)=>art.paintMonster(g,s,start+(i>>1),1+i%2));
+    assert.deepEqual([0,1,2].map(pose=>art.monsterCellSize(start,pose)),[320,256,256]);
   }
 });
 
 test('未加载动作图时沿用同一妖兽的待机姿势',()=>{
-  const old=sheet('legends2');
-  art.install('duel2',null);
+  const old=sheet('legends8');
+  art.install('duel8',null);
+  assert.equal(art.monsterCellSize(35,1),320);
   const boxes=[];
   const ctx={save(){},restore(){},drawImage(img,...box){
     assert.equal(img,old);
@@ -76,4 +78,10 @@ test('未加载动作图时沿用同一妖兽的待机姿势',()=>{
   assert.deepEqual(boxes[1],boxes[0]);
   assert.deepEqual(boxes[2],boxes[0]);
   assert.equal(art.paintMonster(ctx,96,112),false);
+});
+
+test('先收到动作图时不在全身和头像之间来回切换',()=>{
+  art.install('legends8',null);
+  sheet('duel8');
+  for(const pose of [0,1,2])assert.equal(art.paintMonster({},180,35,pose),false);
 });

@@ -2,7 +2,7 @@
 export function loadEngine(base:string){
   return new Promise<void>((resolve,reject)=>{
     const script=document.createElement('script');
-    script.src=base+'pixi/engine.js?v=v14.4';
+    script.src=base+'pixi/engine.js?v=v14.5';
     const timer=setTimeout(()=>finish(false),12000);
     const finish=(ok:boolean)=>{
       clearTimeout(timer);script.remove();script.onload=script.onerror=null;

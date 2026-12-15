@@ -139,15 +139,17 @@ export const createBattle:Factory=async (art,onLoss)=>{
   function drawEnemy(f:Frame,index:number,px:number){
     const {mob,arena}=f;
     const {portraits}=f.settings;
-    if(portraits)index=0;
-    const deck=mob>>4;
-    const loaded=portraits?art.revision(art.faceSheet(mob)):art.revision('legends'+deck)+2*art.revision('duel'+deck);
-    const side=Math.min(portraits?336:192,px);
-    const key=[mob,side,portraits,loaded].join('/');
+    const deck=art.monsterDeck(mob);
+    if(portraits||!art.revision('duel'+deck))index=0;
+    const loaded=art.revision(portraits?art.faceSheet(mob):'legends'+deck);
+    // One cache per opponent and display size. Changing pose or receiving
+    // the action sheet must not evict the already sharp idle texture.
+    const key=[mob,px,portraits,loaded].join('/');
     if(monsterKey!==key){clearMonster();monsterKey=key}
     // Keep at most three enemy textures, including multiple counters in one fight.
-    let next=monsterPoses.get(index);
+    let next=loaded?monsterPoses.get(index):Texture.EMPTY;
     if(!next){
+      const side=Math.min(portraits?336:art.monsterCellSize(mob,index),px);
       let ready=false;
       const drawn=bitmap(side,side,g=>{ready=art.paintMonster(g,side,mob,index,portraits)});
       if(!ready)drawn.destroy(true);

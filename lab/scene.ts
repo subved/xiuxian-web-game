@@ -19,14 +19,15 @@ function paint(w:number,h:number,draw:(g:Paint)=>void){
   return c;
 }
 export async function createScene(){
-  const names=['sword-jade','legends2','duel2','realmscapes'];
+  const names=['sword-jade','legends8','duel8','realmscapes'];
   const sheets=names.map(name=>new Promise<HTMLImageElement>((resolve,reject)=>{
     const img=new Image();
-    img.onload=()=>resolve(img);img.onerror=reject;img.src='../art/'+name+'.webp?v='+(name==='realmscapes'?'v14.3':'v14.4');
+    const version=name==='realmscapes'?'v14.3':name==='sword-jade'?'v14.4':'v14.5';
+    img.onload=()=>resolve(img);img.onerror=reject;img.src='../art/'+name+'.webp?v='+version;
   }));
   const include=(name:string)=>new Promise<void>((resolve,reject)=>{
     const script=document.createElement('script');
-    script.onload=()=>resolve();script.onerror=reject;script.src='../'+name+'.js?v='+(name==='motion'?'v14.3':'v14.4');
+    script.onload=()=>resolve();script.onerror=reject;script.src='../'+name+'.js?v='+(name==='motion'?'v14.3':'v14.5');
     document.head.append(script);
   });
   const [images]=await Promise.all([Promise.all(sheets),include('motion').then(()=>include('landscape'))]);

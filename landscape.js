@@ -78,6 +78,10 @@ const books=new Map();
 const {action,beat,strike}=root.YunMotion||require('./motion.js').YunMotion;
 const heroSheet=(female,portraits=false)=>portraits?'wanderer':female?'sword-peach':'sword-jade';
 const faces=['spirits','ancients','wilds','beyond','thicket','celestials','tempest'];
+// Four enemies per row. The largest repeating route spans eight rows.
+// Hold that route between laps, then drop both sheets on eviction.
+const monsterDeck=mob=>mob>>2;
+const maxDecks=8;
 // Portrait slots follow the two map covers, independently of encounter order.
 const lords=[35,39,43,47,5,13,19,23,2,31];
 function faceSheet(mob){
@@ -99,23 +103,24 @@ function requestSheet(name){
   books.set(name,null);
   img.onload=()=>{if(books.has(name))install(name,img)};
   img.onerror=()=>{setTimeout(()=>{if(!books.get(name)){books.delete(name);currentSheet=null}},30000)};
-  const version=/^(sword-|legends|duel)/.test(name)?'v14.4':'v14.3';
+  const version=/^(legends|duel)/.test(name)?'v14.5':name.startsWith('sword-')?'v14.4':'v14.3';
   img.src=artBase+name+'.webp?v='+version;
 }
 function prepare(mob,female,reduced,portraits){
   requestSheet(heroSheet(female,portraits));requestSheet('realmscapes');
   if(mob>=0&&mob<112){
-    const id=portraits?faceSheet(mob):mob>>4;
+    const id=portraits?faceSheet(mob):monsterDeck(mob);
+    // The idle sheet doubles as the fallback while the action poses load.
+    if(id!==currentSheet)requestSheet(portraits?id:'legends'+id);
     // Motion may be restored without a change of opponent.
     if(!portraits&&!reduced)requestSheet('duel'+id);
     if(id===currentSheet)return;
     currentSheet=id;
-    requestSheet(portraits?id:'legends'+id);
     // Idle and action cels travel as one group in the cache.
     const at=decks.indexOf(id);
     if(at!==-1)decks.splice(at,1);
     decks.push(id);
-    if(decks.length>3){
+    if(decks.length>maxDecks){
       const old=decks.shift();
       if(typeof old==='string')books.delete(old);
       else{books.delete('legends'+old);books.delete('duel'+old)}
@@ -124,8 +129,9 @@ function prepare(mob,female,reduced,portraits){
 }
 function revision(name){return Number(!!books.get(name))}
 function ready(mob,female,reduced=false,portraits=false){
+  const deck=monsterDeck(mob);
   return !!(books.get(heroSheet(female,portraits))&&books.get('realmscapes')&&
-    (portraits?books.get(faceSheet(mob)):books.get('legends'+(mob>>4))&&(reduced||books.get('duel'+(mob>>4)))));
+    (portraits?books.get(faceSheet(mob)):books.get('legends'+deck)&&(reduced||books.get('duel'+deck))));
 }
 function away(now){
   if(lastVisit<0||now-lastVisit<60000)return;
@@ -179,20 +185,23 @@ function paintHero(g,size,female,index,portraits=false){
 // Idle blade tips in units of the character anchor radius, shared by both renderers.
 const bladeTips=[{x:.77,y:-.888},{x:.794,y:-.927}];
 function bladeTip(female){return bladeTips[+female]}
+function monsterCellSize(mob,frame){
+  const deck=monsterDeck(mob),action=frame&&books.get('duel'+deck);
+  return action?action.naturalWidth/8:(books.get('legends'+deck)?.naturalWidth||0)/4;
+}
 function paintMonster(g,size,mob,frame=0,portraits=false){
   if(mob<0||mob>=112||frame<0||frame>2)return false;
-  const deck=mob>>4,slot=mob%16;
   if(portraits){
     const img=books.get(faceSheet(mob)),n=lords.indexOf(mob);
     if(!img)return false;
-    medallion(g,img,size,n<0?4:n<6?3:2,n<0?slot:n%6,'#f6ce87');
+    medallion(g,img,size,n<0?4:n<6?3:2,n<0?mob%16:n%6,'#f6ce87');
     return true;
   }
   // Each row of four idle figures maps to four attack/recoil pairs.
+  const deck=monsterDeck(mob),slot=mob%4,idle=books.get('legends'+deck);
+  if(!idle)return false;
   const action=frame&&books.get('duel'+deck);
-  const img=action||books.get('legends'+deck);
-  if(!img)return false;
-  paintCell(g,img,size,action?8:4,action?slot*2+frame-1:slot);
+  paintCell(g,action||idle,size,action?8:4,action?slot*2+frame-1:slot);
   return true;
 }
 function anchor(host,selector,w,h,side){
@@ -516,5 +525,5 @@ function start(read,sample=()=>{}){
   requestAnimationFrame(loop);
   return {inhale(){data.tap=performance.now()}};
 }
-root.YunScenery={start,revision,install,ready,battleDpr,heroSheet,faceSheet,bladeTip,paintHero,paintMonster,beat,strike,action,anchor,landscape,weatherAt,seal,halo,bolt,adept,circle,line,leaf,temple};
+root.YunScenery={start,revision,install,ready,battleDpr,heroSheet,faceSheet,bladeTip,paintHero,monsterDeck,monsterCellSize,paintMonster,beat,strike,action,anchor,landscape,weatherAt,seal,halo,bolt,adept,circle,line,leaf,temple};
 })(typeof window==='undefined'?module.exports:window);

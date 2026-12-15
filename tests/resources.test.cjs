@@ -61,7 +61,7 @@ test('关闭动态效果跳过妖兽动作图，原地恢复时按需加载一�
   draw(35,{reduced:true});
   assert.equal(scene.ready(35,false,true),true);
   assert.equal(scene.ready(35,false),false);
-  const actions=()=>urls.filter(u=>u.includes('duel2.webp')).length;
+  const actions=()=>urls.filter(u=>u.includes('duel8.webp')).length;
   assert.equal(actions(),0);
   draw(35);draw(35);
   assert.equal(scene.ready(35,false),true);
@@ -82,5 +82,30 @@ test('头像模式只请求当前对手和共用立绘，切回全身后按需�
   const before=urls.length;
   draw(35);draw(35,portraits);draw(35);
   assert.equal(scene.ready(35,false),true);
-  assert.deepEqual(names(before),['duel2','legends2','sword-jade']);
+  assert.deepEqual(names(before),['duel8','legends8','sword-jade']);
+  assert.deepEqual(urls.slice(before),['art/sword-jade.webp?v=v14.4','art/legends8.webp?v=v14.5','art/duel8.webp?v=v14.5']);
+});
+
+test('四只妖兽共用一组，十处秘境各自连战第二轮不再申请图片',()=>{
+  for(const zone of require(path.join(root,'world.js')).zones){
+    const {scene,urls,draw}=battleLoader();
+    for(const mob of zone.mobs)draw(mob);
+    const count=urls.length;
+    assert.equal(count,2+2*new Set(zone.mobs.map(mob=>mob>>2)).size,zone.name);
+    for(const mob of zone.mobs){
+      assert.ok(scene.ready(mob,false),zone.name);
+      draw(mob);
+    }
+    assert.equal(urls.length,count,zone.name);
+  }
+});
+
+test('切换到第九组时只淘汰最久未用的待机和动作图',()=>{
+  const {scene,draw}=battleLoader();
+  for(let i=0;i<8;i++)draw(i*4);
+  draw(1);draw(32);
+  assert.equal(scene.ready(0,false),true);
+  assert.equal(scene.revision('legends1'),0);
+  assert.equal(scene.revision('duel1'),0);
+  assert.equal(scene.ready(32,false),true);
 });

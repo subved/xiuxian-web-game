@@ -28,4 +28,4 @@ add('  进入洞府','wilds');
 add('  山海六境','mountain-lords');
 add('  青竹林路线','spirits','thicket');
 assets.push('pixi/engine.js');
-add('  第一场战斗','sword-jade','realmscapes','legends2','duel2');
+add('  第一场战斗','sword-jade','realmscapes','legends8','duel8');

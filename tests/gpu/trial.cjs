@@ -34,7 +34,7 @@ async function main(){
   global.devicePixelRatio=2;
   const portraits=['wanderer','spirits','ancients','wilds','beyond','thicket','celestials','tempest',
     'mountain-lords','ancient-lords'];
-  for(const name of [...portraits,'sword-jade','sword-peach','realmscapes',...Array.from({length:7},(_,i)=>['legends'+i,'duel'+i]).flat()]){
+  for(const name of [...portraits,'sword-jade','sword-peach','realmscapes',...Array.from({length:Math.ceil(G.beasts.length/4)},(_,i)=>['legends'+i,'duel'+i]).flat()]){
     const image=await loadImage(path.join(__dirname,'../../dist/art/'+name+'.webp'));
     art.install(name,image);
   }
@@ -78,6 +78,23 @@ async function main(){
   engine.draw({...f,settings:smooth,density:art.battleDpr(f.w,f.h,smooth,global.devicePixelRatio)});
   assert.deepEqual([engine.canvas.width,engine.canvas.height],[540,270]);
   assert.deepEqual(sides(false),full,'changing density left stale sprite textures');
+  // At a large physical size, validate the actual GPU upload dimensions.
+  // Repeated hit and attack poses should reuse all three textures.
+  engine.release();
+  const {anchor,paintMonster}=art,uploads=[];
+  art.anchor=(...args)=>({...anchor(...args),r:80});
+  art.paintMonster=(g,size,mob,pose,...args)=>{
+    uploads.push([pose,size]);
+    return paintMonster(g,size,mob,pose,...args);
+  };
+  engine.draw(f);
+  for(const at of [2000,3000]){
+    engine.cast({at,duration:867,school:0,fast:false,incoming:true,mob:0});
+    for(const dt of [283,552,901])engine.draw({...f,now:at+dt});
+  }
+  assert.deepEqual(uploads.sort(),[[0,320],[1,256],[2,256]]);
+  Object.assign(art,{anchor,paintMonster});
+  engine.release();
   const faces=new Set();
   for(let i=0;i<G.beasts.length;i++){
     const g=createCanvas(128,128).getContext('2d');
