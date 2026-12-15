@@ -27,7 +27,7 @@ dialog[data-page="offline"] .facts span{flex-wrap:wrap}
 .route li button{display:flex;flex-direction:column;align-items:center;width:100%;min-width:0}
 .route li button:hover .beast{box-shadow:0 0 0 2px var(--ring),0 3px 12px #304a4448}
 .route li button small{max-width:100%;font-size:clamp(10px,3vw,.81rem)}
-.journey{--warm:#855432;--pale:#e0e9df;font-size:.95rem}
+.journey,.alchemy{--warm:#855432;--pale:#e0e9df;font-size:.95rem}
 .treasure,.cub{display:inline-block;flex:none;aspect-ratio:1;background-repeat:no-repeat}
 .treasure{width:56px;background-image:url(art/treasures.webp?v=v14.3);background-size:400% 400%;background-position:var(--x) var(--y);mix-blend-mode:multiply;mask-image:radial-gradient(ellipse closest-side,#000 83%,transparent 103%)}
 .cub{width:55px;background-image:url(art/cubs.webp?v=v14.3);background-size:300% 300%;border-radius:50%}
@@ -37,15 +37,14 @@ dialog[data-page="offline"] .facts span{flex-wrap:wrap}
 .jBanner small,.towerCover small{color:#bfe1d4;letter-spacing:.16em}
 .jBanner h3,.towerCover h3{margin-top:3px;color:#fff1ca;font-size:1.5rem;letter-spacing:.1em;text-shadow:var(--shadow)}
 .jBannerBtn{background:#183d40b0;white-space:nowrap;border:1px solid #e1d7b687;border-radius:5px;padding:7px 15px}
-.jGrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:14px 0}
+.jGrid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:12px 0}
 .jTile,.jFeature,.jBox,.petMain,.jRow,.jQuick{border:1px solid #99aca45c;border-radius:8px;background:#fffdf6ab;isolation:isolate}
 .jTile,.jFeature,.petMain{background:linear-gradient(112deg,#faf7eb,#fdfbf3 60%,#dfe9e2)}
-.jTile{position:relative;text-align:left;justify-content:flex-start;gap:14px;min-height:100px;padding:9px 14px;box-shadow:0 2px 6px #153a4210}
-.jTile:after{content:'›';margin-left:auto;color:#819b8d;font-size:1.2rem}
+.jTile{position:relative;text-align:left;justify-content:flex-start;gap:9px;min-height:98px;padding:9px 11px;box-shadow:0 2px 6px #153a4210}
 .jTile.waiting{border-color:#c8a163;background:linear-gradient(120deg,#f9efd7,#fffdf5)}
 .jTile.waiting:before,.petPick b{position:absolute;right:8px;top:8px;border-radius:20px;background:#a64e36;color:white}
 .jTile.waiting:before{content:'';width:8px;height:8px}
-.jTile .treasure{width:clamp(50px,6.7vw,77px)}
+.jTile .treasure{width:clamp(48px,6.6vw,66px)}
 .jInfo{display:flex;min-width:0;flex-direction:column;gap:3px;flex:1}
 .jInfo strong,.jFeature h3{font-size:1.2rem;color:var(--pine);letter-spacing:.05em}
 .jInfo small,.jBox small,.jFeature small,.jNote,.jGuard small{font-size:.86rem;line-height:1.6;color:var(--muted)}
@@ -112,11 +111,10 @@ dialog[data-page="offline"] .facts span{flex-wrap:wrap}
 .battlePet{position:absolute;right:7%;top:39%;width:clamp(30px,5vw,56px);border-radius:50%;box-shadow:0 0 0 1px #f0dbaa,0 2px 5px #123339}
 .battlePet i{width:100%;border-radius:50%}
 @media(max-width:780px){
- .jTile{flex-direction:column;justify-content:center;text-align:center;gap:4px;padding:10px 3px}
- .jTile:after{display:none}
- .jTile .treasure{width:60px}
- .jTile .jInfo{flex:none;gap:1px}
- .jGrid{gap:9px}
+ .jTile{min-height:75px;gap:10px;padding:8px 12px}
+ .jTile .treasure{width:54px}
+ .jTile .jInfo{gap:1px}
+ .jGrid{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
 }
 @media(max-width:640px){
  #nav .navItem{font-size:.86rem;text-indent:.04em;letter-spacing:.04em}
@@ -127,10 +125,10 @@ dialog[data-page="offline"] .facts span{flex-wrap:wrap}
  .jBanner small,.towerCover small{font-size:.78rem}
  .jBannerBtn{font-size:.83rem;padding:6px 10px}
  .jGrid{margin:10px 0;gap:8px}
- .jTile{min-height:103px;padding:8px 1px;gap:1px}
- .jTile .treasure{width:min(14vw,7dvh)}
+ .jTile{min-height:69px;padding:6px 7px;gap:6px}
+ .jTile .treasure{width:clamp(36px,11vw,51px)}
  .jTile .jInfo strong{font-size:1rem;letter-spacing:.025em}
- .jTile .jInfo small{font-size:.74rem}
+ .jTile .jInfo small{font-size:.81rem;line-height:1.4}
  .jHead{margin-bottom:9px;font-size:.82rem}
  .supplies{padding:7px;gap:3px 10px;font-size:.77rem}
  .supplies b{font-size:.89rem}
@@ -163,8 +161,8 @@ dialog[data-page="offline"] .facts span{flex-wrap:wrap}
 @media(max-width:365px){
  .mapDrop{flex-wrap:wrap;justify-content:space-around}
  .jTile .jInfo strong{font-size:.94rem}
- .jTile .jInfo small{font-size:.69rem}
- .jTile{min-height:90px}
+ .jTile .jInfo small{font-size:.78rem}
+ .jTile{min-height:62px;padding:5px;gap:4px}
  .jSet{display:flex;flex-direction:column}
  .jMod{font-size:.75rem}
  .petMain{gap:8px}
@@ -266,6 +264,92 @@ dialog[data-page="offline"] .facts span{flex-wrap:wrap}
 .jEntries .jInfo{gap:0}
 .jEntries .jInfo strong{font-size:1rem}
 .jEntries .jInfo small{font-size:.8rem}
+
+/* 丹房、炼器坊共用同一层分栏。 */
+.craftTabs,.forgeZones,.forgeSlots,.kilnOptions,.effectList,.setList{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.craftTabs{gap:4px;background:#e3e9df;border:1px solid #afc1af;border-radius:8px;padding:3px}
+.craftTabs .tab{min-width:0;min-height:40px;font-size:1.03rem;padding:4px 1px;letter-spacing:.04em;border-radius:5px;color:var(--pine)}
+.craftTabs .tab.chosen{background:linear-gradient(105deg,#32665b,#214849);border:0;color:#fff4db;box-shadow:0 2px 4px #17383230}
+.farmLinks{flex-wrap:wrap;gap:4px 12px}
+.farmLinks .link{flex:1;padding-inline:0}
+.craftPreview,.pillEffect{display:flex;align-items:center;gap:12px}
+.craftPreview{padding:11px 16px;background:linear-gradient(112deg,#eee5cc,#faf7ed 46%,#e0ebe1);border-radius:7px;border:1px solid #ab976243;isolation:isolate}
+.craftPreview>.sprite{--size:64px}
+.craftPreview>strong{color:var(--warm);flex:none}
+.smithBox h4{margin-bottom:0;color:var(--pine)}
+.smithBox .jChoices{padding:6px 0 14px}
+.forgeZones{grid-template-columns:repeat(5,minmax(0,1fr))}
+.smithBox .jChoices .btn{padding-inline:2px;min-width:0;min-height:40px}
+.forgeSlots .sprite{--size:30px}
+.smithBox .btn:disabled,.kilnOptions button:disabled{opacity:.64}
+.smithBox .jNote{text-align:center}
+.journey .jBox .actions{flex-wrap:wrap}
+.smithBox .actions{margin-top:10px}
+.smithBox .actions .btn{min-height:40px;font-size:.95rem;padding:7px 18px}
+.setList,.effectList{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.setList .jBox{margin:0;padding:12px 16px}
+.setList h4,.setList .jBox>div{display:flex;align-items:center;justify-content:space-between;gap:6px}
+.setList h4{color:var(--pine);font-size:1.1rem}
+.setList p{font-size:.9rem}
+.setList .jBox>div{border-top:1px solid var(--line2);margin-top:8px;padding-top:6px}
+.setList .link{padding:0;min-height:36px;text-decoration:underline;text-underline-offset:4px}
+.setList .setActive{background:linear-gradient(130deg,#f3f8ed,#fffbf0);border-color:#86aa94}
+.setActive p.jade{font-weight:600}
+.alchemy .jPrompt{flex-wrap:wrap;line-height:1.6}
+.alchemy .spdesc>small{display:block}
+.alchemy .spdesc .jade{color:var(--jade)}
+.alchemy .spBtns button{min-height:40px}
+.alchemy button:disabled{color:#52625c;background:#eceee7;border-color:#ced6ca;box-shadow:none}
+.alchemy .spell{gap:12px;padding:12px 15px}
+.alchemy .spell h4{display:flex;align-items:baseline;gap:3px 9px;flex-wrap:wrap}
+.alchemy .spell h4 small{margin:0}
+.kilnOptions{grid-template-columns:repeat(3,minmax(0,1fr));margin-top:14px}
+.kilnOptions button,.pillEffect{border:1px solid #a2bdb788;border-radius:8px;background:#fffdf6cf;padding:12px;isolation:isolate}
+.kilnOptions button{flex-direction:column;gap:3px;color:var(--pine)}
+.kilnOptions button[aria-pressed=true]{border-color:#4e8574;background:#e0eee4;box-shadow:inset 0 0 0 2px #faf5dd,inset 0 0 0 3px #87a996}
+.kilnOptions strong{font-size:1.07rem}
+.pillEffect>div{flex:1;min-width:0;color:var(--pine)}
+.pillEffect>div>div{font-size:.86rem;line-height:1.5;color:var(--muted);font-variant-numeric:tabular-nums}
+.pillEffect .sprite{--size:44px}
+.pillEffect .btn{min-height:40px}
+@media(max-width:760px){
+ .craftTabs{gap:2px}
+ .craftTabs .tab{font-size:clamp(.86rem,3.85vw,1rem);letter-spacing:0}
+ .alchemy .spell{display:grid;grid-template-columns:45px minmax(0,1fr);padding:10px;gap:7px 10px;align-items:start}
+ .alchemy .spell .token{width:45px}
+ .alchemy .spell .spdesc{min-width:0}
+ .alchemy .spell .spBtns{grid-column:2;margin-left:0}
+ .alchemy .spell .spBtns button{flex:1}
+ .alchemy .spell .spdesc h4{line-height:1.35}
+ .alchemy .spell .spdesc small{font-size:.83rem}
+ .effectList,.setList{grid-template-columns:minmax(0,1fr);gap:7px}
+ .pillEffect{padding:8px;gap:9px}
+ .pillEffect .sprite{--size:36px}
+ .craftPreview{padding:8px;gap:8px}
+ .craftPreview>.sprite{--size:42px}
+ .craftPreview>strong{font-size:.88rem}
+ .smithBox .jChoices{gap:5px}
+ .forgeSlots .btn{flex-direction:column;gap:1px}
+ .kilnOptions{gap:6px}
+ .kilnOptions button{padding:9px 1px}
+ .kilnOptions small{font-size:.8rem}
+ .kilnOptions .sprite{--size:40px}
+ .kilnOptions strong{font-size:1rem}
+}
+@media(max-width:480px){
+ .forgeZones{grid-template-columns:repeat(3,minmax(0,1fr))}
+ .forgeZones button:last-child{grid-column:span 3}
+ .farmLinks{gap:6px}
+ .farmLinks .link{font-size:.85rem}
+ .craftPreview .jInfo small{font-size:.8rem}
+ .alchemy .jHead{flex-wrap:wrap;gap:4px}
+}
+@media(max-width:360px){
+ .craftTabs .tab{padding:2px 0}
+ .alchemy .spell .spBtns{grid-column:1/-1}
+ .forgeSlots .sprite{--size:24px}
+ .craftPreview{flex-wrap:wrap}
+}
 dialog[data-page="road"]{width:min(530px,96vw);max-height:94dvh}
 dialog[data-page="road"] .popbody{padding:13px 18px 18px}
 .roadTop,.roadTitle,.roadTask,.roadFoe{display:flex;align-items:center;justify-content:space-between;gap:10px}

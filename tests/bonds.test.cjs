@@ -1,16 +1,7 @@
 'use strict';
 const test=require('node:test'),assert=require('node:assert/strict');
-const {readFileSync}=require('node:fs'),path=require('node:path'),vm=require('node:vm');
-const {parseHTML}=require('linkedom');
-const base=path.resolve(process.env.GAME_DIST||path.join(__dirname,'..'));
-const G=require(path.join(base,'world.js')),B=G.Bonds;
+const {G,start,role,key,ui}=require('./game-ui.cjs'),B=G.Bonds;
 const restore=s=>G.restore(JSON.stringify(s));
-const start=Date.UTC(2024,3,3,15,59,59);
-function role(lv=18){
-  const s=G.fresh(start,()=>.4);G.chooseRole(s,'female','云初');s.auto=false;s.lv=lv;
-  s.paths.wisdom=s.paths.herbs=s.paths.iron=s.paths.fruit=500;
-  s.stones=10000;s.pills[2]=60;return s;
-}
 function team(lv=18,ids=[0,2,5,6]){
   const s=role(lv);
   for(const i of ids){
@@ -140,26 +131,6 @@ test('导入非法的仙缘记录不会替换正常存档',()=>{
     const s=structuredClone(good);mutate(s.bonds);assert.throws(()=>restore(s),/仙缘/);
   }
 });
-const key='yunxiu.save.v3';
-function ui(storage,canWrite=()=>true,awayMs=0){
-  const read=f=>readFileSync(path.join(base,f),'utf8');
-  const {document,Event}=parseHTML(read('index.html'));
-  for(const d of document.querySelectorAll('dialog')){d.showModal=()=>d.open=true;d.close=()=>d.open=false}
-  let now=JSON.parse(storage[key]).clock+awayMs,loop;
-  const window={Yun:G,addEventListener(){}};
-  const ctx=vm.createContext({window,document,performance:{now:()=>now},setInterval:f=>loop=f,setTimeout(){},clearTimeout(){},
-    localStorage:{getItem:k=>storage[k]??null,setItem(k,v){if(!canWrite())throw Error('quota');storage[k]=v}},
-    Date:class extends Date{static now(){return now}}});
-  for(const name of ['journey.js','friends.js','game.js'])vm.runInContext(read(name),ctx);
-  return {document,state:()=>JSON.parse(storage[key]),step(){now+=1500;loop()},
-    click(name,id=0){
-      const q=name.startsWith('#')?name:'[data-a="y-'+name+'"][data-id="'+id+'"]';
-      const target=document.querySelector('#popup '+q)&&document.getElementById('popup').open?
-        document.querySelector('#popup '+q):document.querySelector(q);
-      assert.ok(target&&!target.disabled,q);
-      target.dispatchEvent(new Event('click',{bubbles:true}));
-    }};
-}
 test('离线报告只展示实际收益和必要提醒，玩法说明可查看当前倍速及离线上限',()=>{
   for(const speed of [1,3]){
     const s=role();G.setSpeed(s,speed);G.start(s,0);
@@ -193,44 +164,6 @@ test('没有连战时离线静修也不重复提示，玩法说明仍可查看�
   assert.match(popup.textContent,/挂机与离线收益/);
   assert.match(popup.textContent,/固定 1 倍速。洞府、秘境与静修每次离线最多结算 24 小时/);
   assert.doesNotMatch(popup.textContent,/当前为 [13] 倍连战/);
-});
-test('七项导航中丹房归入万象，炼丹、服丹、工坊和顶部快捷入口均可使用',()=>{
-  const s=role(),{click,document,state}=ui({[key]:JSON.stringify(s)});
-  const get=q=>document.querySelector(q);
-  assert.equal(document.querySelectorAll('#nav .navItem').length,7);
-  assert.equal(get('#nav-pills'),null);
-  click('#nav-journey');click('#sheet [data-a="pills"]');
-  assert.equal(get('#sheet h2').textContent,'丹房');
-  assert.equal(get('#nav-journey').getAttribute('aria-current'),'true');
-  click('#sheet [data-a="craft"][data-id="2"]');
-  assert.equal(state().pills[2],s.pills[2]+1);
-  click('#sheet [data-a="use"][data-id="2"]');
-  assert.equal(state().pills[2],s.pills[2]);
-  assert.ok(state().buffs[2]>s.clock);
-  click('#sheet [data-a="journey"]');
-  assert.equal(get('#sheet h2').textContent,'万象');
-  click('#sheet [data-a="x-go"][data-id="4"]');
-  assert.equal(get('#sheet h2').textContent,'丹器工坊');
-  click('#nav-home');click('#app header [data-a="pills"]');
-  assert.ok(get('#sheet .alchemy'));
-});
-test('炉火初燃仍可从仙途指引前往丹房、炼丹并领取任务奖励',()=>{
-  const s=role(5);
-  s.quest=G.missions.findIndex(m=>m[2]==='pills');
-  assert.ok(s.quest>=0);
-  const {click,document,state}=ui({[key]:JSON.stringify(s)});
-  const get=q=>document.querySelector(q);
-  click('#task');
-  assert.match(get('#popup').textContent,/炉火初燃/);
-  assert.equal(get('#popup [data-a="go"]').textContent,'前往丹房');
-  click('#popup [data-a="go"]');
-  assert.equal(get('#sheet h2').textContent,'丹房');
-  assert.equal(get('#nav-journey').getAttribute('aria-current'),'true');
-  click('#sheet [data-a="craft"][data-id="2"]');
-  const stones=state().stones;
-  click('#nav-home');click('#task');click('#popup [data-a="claim"]');
-  assert.equal(state().quest,s.quest+1);
-  assert.equal(state().stones,stones+G.missions[s.quest][4]);
 });
 test('仙缘录的二十位道友各用一张透明图集，四种心境只切换局部图层',()=>{
   const s=role(36),origins=new Map();

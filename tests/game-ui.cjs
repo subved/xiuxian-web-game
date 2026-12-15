@@ -1,0 +1,33 @@
+'use strict';
+const assert=require('node:assert/strict');
+const {readFileSync}=require('node:fs'),path=require('node:path'),vm=require('node:vm');
+const {parseHTML}=require('linkedom');
+const base=path.resolve(process.env.GAME_DIST||path.join(__dirname,'..'));
+const G=require(path.join(base,'world.js'));
+const start=Date.UTC(2024,3,3,15,59,59);
+function role(lv=18){
+  const s=G.fresh(start,()=>.4);G.chooseRole(s,'female','云初');s.auto=false;s.lv=lv;
+  s.paths.wisdom=s.paths.herbs=s.paths.iron=s.paths.fruit=500;
+  s.stones=10000;s.pills[2]=60;return s;
+}
+const key='yunxiu.save.v3';
+function ui(storage,canWrite=()=>true,awayMs=0){
+  const read=f=>readFileSync(path.join(base,f),'utf8');
+  const {document,Event}=parseHTML(read('index.html'));
+  for(const d of document.querySelectorAll('dialog')){d.showModal=()=>d.open=true;d.close=()=>d.open=false}
+  let now=JSON.parse(storage[key]).clock+awayMs,loop;
+  const window={Yun:G,addEventListener(){}};
+  const ctx=vm.createContext({window,document,performance:{now:()=>now},setInterval:f=>loop=f,setTimeout(){},clearTimeout(){},
+    localStorage:{getItem:k=>storage[k]??null,setItem(k,v){if(!canWrite())throw Error('quota');storage[k]=v}},
+    Date:class extends Date{static now(){return now}}});
+  for(const name of ['journey.js','friends.js','game.js'])vm.runInContext(read(name),ctx);
+  return {document,state:()=>JSON.parse(storage[key]),step(ms=1500){now+=ms;loop()},
+    click(name,id=0){
+      const q=name.startsWith('#')?name:'[data-a="y-'+name+'"][data-id="'+id+'"]';
+      const target=document.querySelector('#popup '+q)&&document.getElementById('popup').open?
+        document.querySelector('#popup '+q):document.querySelector(q);
+      assert.ok(target&&!target.disabled,q);
+      target.dispatchEvent(new Event('click',{bubbles:true}));
+    }};
+}
+module.exports={G,start,role,key,ui};

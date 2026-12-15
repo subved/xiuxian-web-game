@@ -34,7 +34,7 @@ const testing=document.documentElement?.dataset.edition==='pixi';
 const LIVE='yunxiu.save.v3',KEY=testing?'yunxiu.pixi.save.v3':LIVE,BACK=KEY+'.backup';
 let origin='独立试玩存档';
 let s, lost=false, storageOK=true,paused=false,storedAt=0,view='home',tabId=-1,modal='',toastTimer,tx=0;
-let recycledIds=[],selectedSlot=-1,roleChoice='male',realmTarget=0,chapter=0;
+let recycledIds=[],selectedSlot=-1,roleChoice='male',realmTarget=0,chapter=0,pillTab=0;
 const el=$('popup');
 try {
   let raw=localStorage.getItem(KEY);
@@ -186,7 +186,7 @@ function drawHUD(){
   put('rankEta',max?'已满级':full?(s.xp-cap>=1?'结余 '+short(s.xp-cap):'已圆满'):nextRankHint(gate));
   document.body.dataset.hero=s.sex||'male';
   put('name',s.name);put('member',G.schools[s.sect]?.name||'散修');
-  put('power',short(p.power));put('stones',short(s.stones));put('pills',short(sum(s.pills)));
+  put('power',short(p.power));put('stones',short(s.stones));put('pills',short(pillCount()));
   $('audio').setAttribute('aria-pressed',String(!s.quiet));html('audio',ico(s.quiet?'mute':'audio'));
   put('rank',level);
   put('rate',(max?'九境圆满':full?(gate?'九重圆满 · 待破境':'修为圆满 · 可升重'):'静修 +'+G.rate(s)+'/秒')+'  ›');
@@ -224,7 +224,7 @@ function drawHUD(){
   document.body.classList.toggle('reduce',!!s.reduced);
   FX?.mix();
 }
-function openView(which){
+function openView(which,sub=0){
   close();
   if(view==='bonds'&&which!=='bonds')Y?.leave();
   $('sheet').classList.toggle('bondSheet',which==='bonds');
@@ -234,6 +234,7 @@ function openView(which){
   const section=pages.get(view).section;
   menu.forEach(([v])=>$('nav-'+v).setAttribute('aria-current',String(section===v)));
   if(which==='bag')selectedSlot=-1;
+  if(which==='pills')pillTab=sub;
   if(which==='spells')tabId=s.sect<0?0:s.sect;
   if(!isHome){drawSheet(true);$('sheet').scrollTop=0}
   drawHUD();
@@ -449,7 +450,7 @@ function drawRoad(){
     ${rankSchedule(c)}
     ${goals}
     ${c===3&&!R.has(s,3,1)?'<small class="roadFinal">困难及以上首领可掉落灵纹装备和灵纹石。也可通关装备来源秘境的困难难度后，在行囊铭刻并穿戴两件。</small>':''}
-    ${c===8&&!R.has(s,8,0)?'<small class="roadFinal">上古专属神装可从大荒泽及之后的秘境获得，也可在万象中用精魄和玄铁炼制。</small>':''}
+    ${c===8&&!R.has(s,8,0)?'<small class="roadFinal">上古专属神装可从大荒泽及之后的秘境获得，也可在「炼器坊 · 神装铸造」中用精魄和玄铁铸成。</small>':''}
     <div class="roadFoe">${beast(m.id)}<div><strong>${G.beasts[m.id]} · ${ch.rule}</strong>
     <small>${ch.desc}。限 ${ch.turns} 回合，首胜法术威力 +1%。</small></div></div>
     <div class="actions">${btn('realms','九境图') }${won?'<span class="litSeal">'+ico('check')+' 本章圆满</span>':s.run?btn('zones','查看战斗','btn primary'):
@@ -799,14 +800,98 @@ function drawRates(){
       ${dose?`<small class="paceNote">${f.saved?'剩余药效预计让本重提前 '+shortTime(f.saved)+' 圆满。':'剩余药效无法提前本重圆满。'}</small>`:''}
       <small class="paceNote">静修加成按境界基础相加。凝元丹优先生效，清心丹随后接续。吐纳和聚灵丹按常驻速度结算。</small>`}`);
 }
+// Inventory and effects stay in their original save slots. Only the display combines them.
+const pillCount=()=>sum(s.pills)+sum(s.paths.medicine);
+const pillGrades=['下品','上品','极品'];
+const pillSections=[['基础丹药',basicPills],['进阶灵丹',advancedPills],['自动炼丹',autoPills],['药效管理',pillEffects]];
 function alchemy(){
-  return panel('丹房',`<div class="jHead">${btn('journey','‹ 万象','link')}<span>丹药 <b class="gold">${n(sum(s.pills))}</b> 枚</span>${chip(s.stones)}</div>
-    <button class="paceLink" data-a="rates"><span id="pillHint">${paceHint(G.forecast(s))}</span><b>修速明细 ›</b></button>
-    ${J.quick(4,'丹器工坊 · 进阶丹方与炼器')}
-    ${G.pills.map((p,i)=>`<div class="spell pill"><div class="token">${icon(p.icon)}</div><div class="spdesc"><h4>${p.name} <small>× ${n(s.pills[i])}</small></h4><p>${p.desc}</p>
+  return panel('丹房',`<div class="jHead">${btn('journey','‹ 万象','link')}<span>共 <b class="gold">${n(pillCount())}</b> 枚丹药</span>${chip(s.stones)}</div>
+    ${J.tabs('pillTab',pillSections.map(([title])=>title),pillTab)}
+    ${pillSections[pillTab][1]()}`,'alchemy');
+}
+function ratesLink(){
+  return `<button class="paceLink" data-a="rates"><span id="pillHint">${paceHint(G.forecast(s))}</span><b>修速明细 ›</b></button>`;
+}
+function basicPills(){
+  return ratesLink()+G.pills.map((p,i)=>`<div class="spell pill"><div class="token">${icon(p.icon)}</div><div class="spdesc"><h4>${p.name} <small>× ${n(s.pills[i])}</small></h4><p>${p.desc}</p>
     <small class="jade" id="pill-info-${i}">${pillStatus(i)}</small></div>
-    <div class="spBtns">${btn('craft','炼制'+chip(p.cost),'btn smallbtn',i)}${btn('use','服用','btn primary smallbtn',i,pillDisabled(i))}</div></div>`).join('')}
-    <p class="hint">以灵石炼丹，必定成功。各难度首通必得一枚丹药，重复挑战时首领有 ${dropPct(G.pillRates.boss)} 概率掉落。</p>`,'alchemy');
+    <div class="spBtns">${btn('craft','炼制'+chip(p.cost),'btn smallbtn',i)}${btn('use','服用','btn primary smallbtn',i,pillDisabled(i))}</div></div>`).join('')+
+    `<p class="hint">消耗灵石炼制基础丹药，必定成功。秘境各难度首通必得一枚，重复挑战时首领掉率为 ${dropPct(G.pillRates.boss)}。</p>`;
+}
+function kilnLink(){
+  const level=s.paths.build[3];
+  return `<div class="jPrompt">${level?'丹炉 '+level+' 级':'请先在洞府建造丹炉'}${btn('x-go',level?'洞府经营':'前往建造','link',1)}</div>`;
+}
+function medicineStock(i){
+  const stock=s.paths.medicine.slice(i*3,i*3+3);
+  return {total:sum(stock),grade:[2,1,0].find(q=>stock[q]),text:stock.map((v,q)=>pillGrades[q]+' '+n(v)).join(' · ')};
+}
+function takeMedicine(i,grade){
+  const stop=i===0&&G.practiceStop(s);
+  return btn('x-drink',stop?'修为已足':grade==null?'暂无灵丹':'服'+pillGrades[grade],'btn primary smallbtn',i*3+(grade??0),grade==null||!!stop);
+}
+function advancedPills(){
+  const a=s.paths,level=a.build[3];
+  return (level?`<div class="jPrompt"><span>丹炉 ${level} 级 · 成功率 ${X.success(a)}%</span><span>灵草 ${n(a.herbs)} · 玄铁 ${n(a.iron)}</span></div>`:kilnLink())+
+    X.medicines.map(([name,desc,lv,herbs,ore],i)=>{
+      const stock=medicineStock(i),locked=s.lv<lv;
+      return `<div class="spell pill"><div class="token">${icon(G.pills[i].icon)}</div>
+        <div class="spdesc"><h4>${name} <small>${stock.text}</small></h4><p>${desc}</p>
+        <small>每炉需灵草 ${herbs}${ore?' · 玄铁 '+ore:''}</small>
+        <small class="jade" id="medicine-info-${i}">${effectStatus(i+3)}</small></div>
+        <div class="spBtns">${btn('x-brew',locked?G.rank(lv)+'解锁':'开炉','btn smallbtn',i,locked||!level)}${takeMedicine(i,stock.grade)}</div></div>`;
+    }).join('')+`<p class="hint">开炉失败会损耗材料。下品、上品、极品分别持续 10、20、30 分钟，优先服用品质最高的一枚。同种药效可延长。</p>`;
+}
+function autoPills(){
+  const a=s.paths,level=a.build[3],on=level&&a.autoPill>=0;
+  const capacity=Math.ceil(level/3),harvest=a.crop?0:X.yields(a,!X.waitingForMap(a))[0];
+  const next=Math.min(capacity,Math.floor((a.herbs+harvest)/3));
+  const status=!level?'尚未建造':!on?'已停炉':!next?'等待灵草':'炼制中';
+  return kilnLink()+`<div class="jBox kilnPanel">
+    <div class="craftPreview">${icon(14)}<div class="jInfo"><strong>${on?G.pills[a.autoPill].name:'自动炼丹'}</strong>
+      <small>灵草 ${n(a.herbs)} 株 · 每枚消耗 3 株</small></div><strong>${status}</strong></div>
+    ${level?`<div class="supplies"><span>每 ${X.harvestMinutes} 分钟最多 <b>${capacity}</b> 枚</span>${on?`<span>下次预计 <b>${next}</b> 枚</span><span>距收成 <b id="harvestClock">${duration(X.harvestIn(a))}</b></span>`:''}</div>`:''}
+    <div class="kilnOptions" role="group" aria-label="选择自动丹方">${G.pills.map((p,i)=>
+      `<button data-a="x-autoBrew" data-id="${i+1}" aria-pressed="${a.autoPill===i}" ${level?'':'disabled'}>
+      ${icon(p.icon)}<strong>${p.name}</strong><small>持有 ${n(s.pills[i])} 枚</small></button>`).join('')}</div>
+    <div class="actions">${btn('x-autoBrew','停炉','btn smallbtn',0,!on)}</div>
+    </div><p class="hint">点选一种基础丹药即可自动炼制。每次洞府收成时先收灵草，再炼丹，灵草不足时暂停。离线照常生产，成丹计入炼丹任务和破境条件。</p>`;
+}
+function effectStatus(i){
+  const left=(i<3?s.buffs[i]:s.paths.effects[i-3])-s.clock;
+  if(left<=0){
+    if((i===0||i===2||i===3)&&G.practiceStop(s))return '修为已足';
+    if(i===0)return s.pills[0]?'可服用':'暂无库存';
+    return '未生效';
+  }
+  if(i===0)return '调息中 · '+duration(left);
+  if(i===2&&s.paths.effects[0]>s.clock)return '等待凝元丹结束 · 保留 '+duration(left);
+  return '生效中 · '+duration(left);
+}
+function pillEffects(){
+  return ratesLink()+'<div class="effectList">'+[0,1,2,3,4,5].map(i=>{
+    const base=i<3,k=i%3,p=G.pills[k],stock=base?null:medicineStock(k);
+    const name=base?p.name:X.medicines[k][0],count=base?s.pills[i]:stock.total;
+    return `<div class="pillEffect">${icon(p.icon)}<div><strong>${name}</strong><small> × ${n(count)}</small>
+      <div id="effect-info-${i}">${effectStatus(i)}</div></div>
+      ${base?btn('use','服用','btn smallbtn',i,pillDisabled(i)):takeMedicine(k,stock.grade)}</div>`;
+  }).join('')+'</div><p class="hint">聚灵丹即时增加修为，调息结束后可再服。凝元丹生效时，清心丹的剩余药效会保留，随后自动接续。</p>';
+}
+function tickPills(){
+  if(pillTab===2){put('harvestClock',duration(X.harvestIn(s.paths)));return}
+  if(pillTab!==1)put('pillHint',paceHint(G.forecast(s)));
+  for(let i=0;i<3;i++){
+    if(pillTab===0)put('pill-info-'+i,pillStatus(i));
+    if(pillTab===1)put('medicine-info-'+i,effectStatus(i+3));
+    if(pillTab===3){
+      put('effect-info-'+i,effectStatus(i));
+      put('effect-info-'+(i+3),effectStatus(i+3));
+    }
+    if(pillTab!==1){
+      const use=$('sheet').querySelector(`[data-a="use"][data-id="${i}"]`);
+      if(use)use.disabled=pillDisabled(i);
+    }
+  }
 }
 function pillDisabled(i){
   return !s.pills[i]||(i!==1&&!!G.practiceStop(s))||(i===0&&s.buffs[0]>s.clock);
@@ -831,7 +916,7 @@ function relicGuide(){
         ${btn('demo','试演 ›<small>'+(count?'持有 ×'+count:'未获得')+'</small>','link',i)}</div>`;
     }).join('')}</div>
     <div class="dropOdds"><strong>普通难度 · 独立额外掉落</strong><small>${divineOdds()}。困难、噩梦、炼狱的掉率分别为 2、5、10 倍。在线、离线概率相同，破境试炼与通天塔不掉落。</small></div>
-    <h4 class="jSection">上古四境专属神装</h4>${J.legends(false)}${J.quick(4,'精魄铸造 ›')}
+    <h4 class="jSection">上古四境专属神装</h4>${J.legends(false)}${J.quick(4,'炼器坊 · 神装铸造')}
     <div class="actions">${btn('close','返回')}${btn('vault','我的神藏','btn primary')}</div>`,'legend');
 }
 function demonstrate(i){
@@ -912,7 +997,7 @@ function trialReport(){
     <div class="actions">${btn('fx-graphic','画质设置')}${btn('trial-start',s.run?'返回战斗':'青竹林 3 倍试战','btn primary')}</div>`,'trial');
 }
 function settings(){
-  popup('洞府设置',`<div class="avHead"><small>${testing?'PixiJS 试玩 · V18.7':'万象同战　·　V18.7'}</small><strong>声画与观想</strong></div>
+  popup('洞府设置',`<div class="avHead"><small>${testing?'PixiJS 试玩 · V18.8':'万象同战　·　V18.8'}</small><strong>声画与观想</strong></div>
     ${testing?'<div class="rule"><span>独立试玩存档</span>'+btn('trial-report','查看试玩报告','link')+'</div>':''}
     <div class="avMenu">${btn('fx-sound',ico(s.quiet?'mute':'audio')+'音乐与音效','avCell') }${btn('fx-graphic',ico('cog')+'画质与省电','avCell')}
     ${btn('fx-show',ico('sword')+'演武观景','avCell') }${btn('fx-gallery',ico('lotus')+'破境回顾','avCell')}</div>
@@ -928,7 +1013,9 @@ function guide(){
     <div class="desc"><strong>秘境历练</strong><p>普通妖兽首回合施法，此后每三回合一次。精英每三回合施法。首领第 2 回合起交替使用两种技能，半血狂暴，出招时免疫定身。御剑追击由你手动发动，造成 ${G.sword.percent}% 攻击伤害，冷却 ${G.sword.cd} 回合。</p></div>
     <div class="desc"><strong>挂机与离线收益</strong><p>${G.autoDungeon(s)?'当前为 '+s.speed+' 倍连战。':''}${idleLimits}回到游戏后，未结束的连战会自动恢复到所选倍速。</p></div>
     <div class="desc"><strong>自动连战</strong><p>在战斗页可切换 1 倍和 3 倍速。同样时间里，3 倍速能打 3 倍的回合，每次击杀独立掉落。通关或战败后保留战利品，回满气血，按原难度从第一关重新挑战。关闭连战可在本轮结束后停下，撤离可立即停止。通天塔、破境试炼和问道试炼不连战。</p></div>
-    <div class="desc"><strong>万象</strong><p>打开「万象 · 丹房」可用灵石炼丹或服用丹药。进阶丹方在「丹器工坊」中。在「万象 · 法宝」查看寻宝任务，达标后手动领取。首件自动出战，之后可自由换宝。法宝共享祭炼，各自唤醒器灵。战斗中预约换宝，本轮结束生效。还可孵化灵卵、挑战通天塔。开辟灵田，经营洞府，自动积攒材料。奇遇会等你回来选择。</p></div>
+    <div class="desc"><strong>丹房</strong><p>在「万象 · 丹房」用灵石炼制基础丹药，也可点击顶部丹药数进入。建造丹炉后，可以用灵草和玄铁炼制进阶灵丹，或设置自动炼丹。「药效管理」可查看剩余时间和服用丹药。</p></div>
+    <div class="desc"><strong>炼器坊</strong><p>在「万象 · 炼器坊」选择已通关的秘境和装备部位，利用丹炉定向炼器。上古神装可用对应精魄与玄铁直接铸造。装备淬炼可洗练、重铸、铭刻和镶嵌宝石，套装一览可查看穿戴进度与加成。</p></div>
+    <div class="desc"><strong>万象</strong><p>在「万象 · 法宝」查看寻宝任务，达标后手动领取。首件自动出战，之后可自由换宝。法宝共享祭炼，各自唤醒器灵。战斗中预约换宝，本轮结束生效。还可孵化灵卵、挑战通天塔。开辟灵田，经营洞府，自动积攒材料。奇遇会等你回来选择。</p></div>
     <div class="desc"><strong>灵根与功法</strong><p>灵根品阶影响修炼速度，五行决定天赋。剑修、灵修、体修、水修、炎修资质越高，对应功法威力越强，研习花费越少。灵根不限制拜师。装配两门功法可触发五行效果，在功法页可查看详情和调整施法顺序。</p></div>
     <div class="desc"><strong>装备与神藏</strong><p>每件装备有 1 至 5 个随机词条。各境界均不再随机生成聚气，神戒与套装的固定修速加成不变。普通难度神装掉率为${divineOdds()}，掉落后自动收入神藏。</p></div>
     <div class="desc"><strong>九境破关</strong><p>从炼气一重修至渡劫九重，共八十一重。通关青竹林且炼气九重修为圆满后，消耗一枚聚灵丹即可筑基。每逢九重，修为满后仍会积累。进入九境图，满足条件后手动破境。合体、大乘、渡劫各有一场试炼，通过后再确认破境。</p></div>
@@ -963,6 +1050,7 @@ function act(a,id,target){
   if(a.startsWith('x-'))return J.handle(a.slice(2),id);
   if(pages.has(a)){openView(a);return}
   switch(a){
+    case 'pillTab':openView('pills',id);break;
     case 'go':openView(target.dataset.id);if(s.quest===0)notify('点按下方「凝神吐纳」加速修炼');break;
     case 'close':close();break;
     case 'settings':settings();break;
@@ -1144,6 +1232,8 @@ function update(offline=away){
   if(paused||replayQueue.length)return;
   const pre=FX&&s.lv>=72&&s.lv<G.MAX?FX.before():{lv:s.lv};
   const old=s.lv,was=!!s.run,gear=s.uid,boss=sum(s.clears),loot=sum(s.pills),minute=s.paths.minutes;
+  const crafting=view==='pills'||(view==='journey'&&J.inForge());
+  const kills=s.kills,artifact=s.paths.artifact,hadEnough=R.enough(s);
   const artState=view==='journey'?J.artStatus():null;
   const clock=s.clock,elapsed=s.run?.elapsed;
   const gods=G.divineCount(s),ev=advanceClock(offline);
@@ -1153,15 +1243,10 @@ function update(offline=away){
   const beat=was&&elapsed+(s.clock-clock)*G.battleSpeed(s,offline)>=G.turnMs;
   const second=Math.floor(s.clock/1000)!==Math.floor(clock/1000);
   if(offline||beat||second||s.lv!==old||minute!==s.paths.minutes||was!==!!s.run||ev)drawHUD();
-  if((artState!==null&&artState!==J.artStatus())||(view==='zones'&&(beat||was&&second&&s.lv<12))||minute!==s.paths.minutes||s.lv!==old||s.uid!==gear||sum(s.clears)!==boss||sum(s.pills)!==loot||was!==!!s.run)drawSheet();
+  const craftChange=crafting&&(kills!==s.kills||artifact!==s.paths.artifact||hadEnough!==R.enough(s));
+  if(craftChange||(artState!==null&&artState!==J.artStatus())||(view==='zones'&&(beat||was&&second&&s.lv<12))||minute!==s.paths.minutes||s.lv!==old||s.uid!==gear||sum(s.clears)!==boss||sum(s.pills)!==loot||was!==!!s.run)drawSheet();
   if(view==='journey')put('harvestClock',duration(X.harvestIn(s.paths)));
-  if(view==='pills'){
-    put('pillHint',paceHint(G.forecast(s)));
-    G.pills.forEach((_,i)=>{
-      put('pill-info-'+i,pillStatus(i));
-      $('sheet').querySelector(`[data-a="use"][data-id="${i}"]`).disabled=pillDisabled(i);
-    });
-  }
+  if(view==='pills')tickPills();
   if(modal==='task'&&G.missions[s.quest]?.[3](s)&&!el.querySelector('[data-a="claim"]'))showTask();
   if(modal==='realms')drawRealms();
   if(modal==='road')drawRoad();
