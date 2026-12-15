@@ -1,0 +1,5 @@
+云岫问仙 · Firebase Hosting
+确认仓库是 subved/xiuxian-web-game，项目是 yunxiu-wenxian。
+首次发布并启用 main 分支自动更新，请在当前目录运行
+bash scripts/firebase-first.sh --auto
+发布完成后可访问 https://yunxiu-wenxian.web.app/ 。

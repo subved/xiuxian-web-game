@@ -1,0 +1,62 @@
+// Check the actual public files, including the SDK and both secondary entry points.
+import {readFile, readdir} from 'node:fs/promises';
+import {createHash} from 'node:crypto';
+import {setTimeout as pause} from 'node:timers/promises';
+import assert from 'node:assert/strict';
+import {join} from 'node:path';
+
+const site='yunxiu-wenxian';
+const mode=process.argv[2] || 'local';
+assert.ok(['live','local'].includes(mode));
+const json=async path=>JSON.parse(await readFile(path,'utf8'));
+const hosting=(await json('firebase.json')).hosting;
+assert.equal(hosting.site,site);
+assert.equal(hosting.public,'dist');
+assert.equal((await json('.firebaserc')).projects.default,site);
+const dir=hosting.public;
+const files=[];
+async function visit(folder){
+  for(const item of await readdir(join(dir,folder),{withFileTypes:true})){
+    const name=folder+item.name;
+    assert.ok(!item.isSymbolicLink()&&!item.name.startsWith('.'),'意外文件 '+name);
+    assert.ok(!/firebase-adminsdk|service.account|gha-creds-|firebase\.json|firestore\.rules|\.pem$|\.key$|\.map$|node_modules/i.test(name),'构建中含非发布文件 '+name);
+    if(item.isDirectory())await visit(name+'/');
+    else files.push(name);
+  }
+}
+await visit('');
+const expected=['index.html','game.js','cloud.js','cloud-firebase.js','settlement.worker.js','art/google-signin.png','pixi/index.html','pixi/engine.js','lab/index.html','listen.html'];
+const page=await readFile(join(dir,'index.html'),'utf8');
+assert.ok(page.includes('云岫问仙')&&page.includes('id="app"'));
+for(const [,asset] of page.matchAll(/(?:src|href)="([^"?#]+)/g)){
+  if(!asset.includes(':'))assert.ok(files.includes(asset),'首页缺失 '+asset);
+}
+const hash=bytes=>createHash('sha256').update(bytes).digest('hex');
+const hashes=new Map();
+for(const name of expected) {
+  const bytes=await readFile(join(dir,name));
+  assert.ok(bytes.length>0,name);
+  hashes.set(name,hash(bytes));
+}
+console.log('发布文件检查通过',files.length,'个文件',page.match(/<title>(.*?)<\/title>/)?.[1]);
+if(mode==='live'){
+  const base='https://'+site+'.web.app/';
+  for(let attempt=0;;attempt++){
+    try{
+      await Promise.all([...hashes].map(async ([name,digest])=>{
+        const path=name.replace(/(^|\/)index\.html$/,'$1');
+        const url=new URL(path,base);
+        url.searchParams.set('verify',digest.slice(0,12));
+        const res=await fetch(url,{cache:'no-store',redirect:'error',signal:AbortSignal.timeout(18000)});
+        if(!res.ok)throw Error(name+' HTTP '+res.status);
+        if(hash(Buffer.from(await res.arrayBuffer()))!==digest)throw Error(name+' 线上版本与本次构建不一致');
+      }));
+      console.log('Firebase Hosting 已验证',base,hashes.size,'个关键文件一致');
+      break;
+    }catch(e){
+      if(attempt>=4)throw e;
+      console.warn(e.message,'稍后再次核对');
+      await pause(4000*(attempt+1));
+    }
+  }
+}

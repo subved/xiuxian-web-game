@@ -19,3 +19,8 @@ Thumbs.db
 
 # Local simulation outputs
 results/
+
+# Local Firebase CLI state and short-lived Google credentials
+.firebase/
+gha-creds-*.json
+*-firebase-adminsdk-*.json

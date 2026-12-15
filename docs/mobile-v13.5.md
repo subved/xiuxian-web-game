@@ -1,6 +1,6 @@
 # 轻云入梦 · V13.5
 
-[进入游戏](https://yunxiu-wenxian-su.soft-apple-1848.chatgpt.site/)　[本机战斗帧率对比](https://yunxiu-wenxian-su.soft-apple-1848.chatgpt.site/lab/index.html)
+[进入游戏](https://yunxiu-wenxian.web.app/)　[本机战斗帧率对比](https://yunxiu-wenxian.web.app/lab/index.html)
 
 ## 本次决定
 

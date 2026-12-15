@@ -9,6 +9,8 @@
     "dev": "vite --host 127.0.0.1",
     "typecheck": "tsc --noEmit",
     "build": "npm run typecheck && node scripts/build.mjs",
+    "deploy": "bash scripts/firebase-release.sh",
+    "verify:hosting": "node scripts/check-hosting.mjs live",
     "preview": "vite preview --host 127.0.0.1",
     "size": "node scripts/size.mjs",
     "test": "node --test tests/*.test.cjs",

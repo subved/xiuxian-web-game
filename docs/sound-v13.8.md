@@ -1,6 +1,6 @@
 # 松风清响 · V13.8
 
-[直接试听](https://yunxiu-wenxian-su.soft-apple-1848.chatgpt.site/listen.html)　[正式版](https://yunxiu-wenxian-su.soft-apple-1848.chatgpt.site/)　[PixiJS 试玩版](https://yunxiu-wenxian-su.soft-apple-1848.chatgpt.site/pixi/)
+[直接试听](https://yunxiu-wenxian.web.app/listen.html)　[正式版](https://yunxiu-wenxian.web.app/)　[PixiJS 试玩版](https://yunxiu-wenxian.web.app/pixi/)
 
 试听页与两版游戏共用同一套合成和播放代码。页面打开时保持安静。先点「升级」和「领奖」听单独的提示音，再点「洞府」或「秘境」，配合提示音听混合效果。试听页只保留本次页面上的音量设置，不读写角色存档。
 

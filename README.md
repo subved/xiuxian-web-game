@@ -2,9 +2,11 @@
 
 一款可在手机和电脑浏览器中运行的中文单机放置修仙游戏。从栖云峰炼气一重开始，边静修边探索秘境，最高修至渡劫九重。
 
-[进入正式版](https://yunxiu-wenxian-su.soft-apple-1848.chatgpt.site/)　[PixiJS 战斗试玩版](https://yunxiu-wenxian-su.soft-apple-1848.chatgpt.site/pixi/)　[试听音乐和提示音](https://yunxiu-wenxian-su.soft-apple-1848.chatgpt.site/listen.html)
+[进入正式版](https://yunxiu-wenxian.web.app/)　[PixiJS 战斗试玩版](https://yunxiu-wenxian.web.app/pixi/)　[试听音乐和提示音](https://yunxiu-wenxian.web.app/listen.html)
 
-每次游戏更新同步到 GitHub 公开仓库 [subved/xiuxian-web-game](https://github.com/subved/xiuxian-web-game) 和当前在线站点，仅在明确要求时另行打包离线版。V8 至 V11 在万象篇一同上线，沿用现有角色和境界上限。
+正式发布目标为 Firebase Hosting 的 [yunxiu-wenxian.web.app](https://yunxiu-wenxian.web.app/)，源码保存在 [subved/xiuxian-web-game](https://github.com/subved/xiuxian-web-game) 的 `main` 分支。后续版本只发布到 Firebase，离线包按需制作。
+
+**迁移角色**　请在原设备、原浏览器打开[旧站](https://yunxiu-wenxian-su.soft-apple-1848.chatgpt.site/)，从「设置与存档」导出 JSON。在新网址的选角页点「导入本机存档」。确认道号、境界、装备和道侣后再上传云端。浏览器会按网址分别保存本机进度。
 
 ## 开始游戏
 
@@ -38,7 +40,7 @@ python3 -m http.server 8080 --bind 127.0.0.1
 
 1. Web 应用配置在 `src/cloud/config.ts`。在 Firebase Authentication 中开启 Google 登录，将实际使用的完整主机名加入授权域名，不要添加共享平台的顶级域名。Firebase Hosting 的默认域名与其他域名共用同一项目时可读取同一账号的云档。
 2. 使用默认 Firestore 数据库。在控制台核对并合并 [firestore.rules](firestore.rules) 的 `/yunxiuSaves/{uid}` 规则，保留已有业务规则。避免其他通配规则授予额外读写权限。部署网页不会自动修改 Firebase 权限。
-3. `npm ci` 后运行 `npm run build`，将 `dist` 发布到已授权的站点。Firebase Hosting 为可选目标。切换域名时保留旧入口供玩家备份。
+3. 已有 Firebase 发布权限时，运行 `npm run deploy` 完成安装、构建、测试、仅发布 Hosting 和线上校验。首次启用可参考[发布说明](docs/firebase-hosting.md)。保留旧入口供玩家迁移存档。
 4. `npm test` 运行本机和模拟账号测试。安装 Firebase CLI 与兼容的 Java 后，可运行 `firebase emulators:exec --only firestore --project demo-yunxiu "node --test tests/cloud.emulator.mjs"`，用本地模拟器核对账号隔离、并发和历史规则。
 
 ## V18.9 · 同心仙府
@@ -177,7 +179,7 @@ python3 -m http.server 8080 --bind 127.0.0.1
 
 八个场景分别按 1884 年版《Chinese Music》中的公版曲谱选段重新编配。加入弦乐、箫、琴、筝、扬琴、阮和打击乐，切换页面再回来时接着之前的位置播放。配乐与音效均在本地合成。
 
-[直接试听](https://yunxiu-wenxian-su.soft-apple-1848.chatgpt.site/listen.html) · [配乐出处、声道与测试说明](docs/sound-v13.8.md)
+[直接试听](https://yunxiu-wenxian.web.app/listen.html) · [配乐出处、声道与测试说明](docs/sound-v13.8.md)
 
 ## V13.7 · 修为问道
 
@@ -189,7 +191,7 @@ python3 -m http.server 8080 --bind 127.0.0.1
 
 ## V13.6 · PixiJS 独立试玩
 
-手机打开 [战斗试玩版](https://yunxiu-wenxian-su.soft-apple-1848.chatgpt.site/pixi/)，可在真实连战时切换 PixiJS 和 Canvas。首次访问会尝试复制当前浏览器中的正式版角色，之后分别保存。没有角色时，选择形象后点击「3 倍试战」即可进入青竹林。
+手机打开 [战斗试玩版](https://yunxiu-wenxian.web.app/pixi/)，可在真实连战时切换 PixiJS 和 Canvas。首次访问会尝试复制当前浏览器中的正式版角色，之后分别保存。没有角色时，选择形象后点击「3 倍试战」即可进入青竹林。
 
 建议选固定画质，在同一秘境用相同倍速各打至少 20 秒，点击顶部帧率查看或复制报告。显示「已回退 · Canvas」时，请先检查浏览器的 WebGL 支持。V13.6 的正式版使用 Canvas 2D，V14.0 起会优先加载 PixiJS。
 
@@ -201,7 +203,7 @@ python3 -m http.server 8080 --bind 127.0.0.1
 
 打开「洞府设置 → 画质与省电」，可以自动选档或手动切换省电、流畅、高清和极致。默认开启 5 分钟无操作后自动省电，重新操作恢复原画质。该版本的正式战斗使用 Canvas 2D。
 
-[本机战斗帧率对比](https://yunxiu-wenxian-su.soft-apple-1848.chatgpt.site/lab/index.html) · [性能记录、兼容性及构建说明](docs/mobile-v13.5.md)
+[本机战斗帧率对比](https://yunxiu-wenxian.web.app/lab/index.html) · [性能记录、兼容性及构建说明](docs/mobile-v13.5.md)
 
 ## V12.0 · 仙韵万象（历史版本）
 
