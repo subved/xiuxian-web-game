@@ -51,7 +51,7 @@
     let worker;
     const base = ((_a = document.documentElement) == null ? void 0 : _a.dataset.edition) === "pixi" ? "../" : "";
     try {
-      worker = new Worker(base + "settlement.worker.js?v=v19.2");
+      worker = new Worker(base + "settlement.worker.js?v=v19.3");
     } catch {
       return null;
     }

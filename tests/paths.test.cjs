@@ -270,7 +270,7 @@ test('通天塔未解锁不能进入，撤退和战败均不发奖励，挑战�
 test('逐层实战登顶 81 层，首通奖励只发一次，不污染秘境掉落、通关和连战',()=>{
   const s=hero(G.MAX),x=s.paths;
   G.join(s,2);s.stones=1e7;s.clears[0]=1;s.forge.fill(12);
-  s.divineEquip=[9,6,8,7].map(z=>G.legend(s,z,half));
+  s.equip=[9,6,8,7].map(z=>G.legend(s,z,half));
   for(const id of [6,8])for(let j=0;j<5;j++)G.learn(s,id);
   let total=s.stones;
   for(let f=1;f<=81;f++){

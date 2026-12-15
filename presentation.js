@@ -4,7 +4,8 @@
 'use strict';
 const trial=typeof document!=='undefined'&&document.documentElement?.dataset.edition==='pixi';
 const standardPrefs='yunxiu.senses.v12',prefs=trial?'yunxiu.pixi.senses.v1':standardPrefs;
-const defaults={driver:'pixi',portraits:false,music:47,ambient:30,battle:56,ui:58,ding:68,weather:'auto',quality:1,fps:30,shake:true,eco:false,preset:-1,autoEco:true,sleep:true,skip:true};
+const defaults={driver:'pixi',portraits:false,music:47,dungeonMusic:40,ambient:30,battle:56,ui:58,ding:68,weather:'auto',quality:1,fps:30,shake:true,eco:false,preset:-1,autoEco:true,sleep:true,skip:true};
+const mixer=[['music','背景音乐'],['dungeonMusic','秘境配乐'],['ambient','环境声'],['battle','战斗音效'],['ui','操作音效'],['ding','升级领奖']];
 const choices={driver:['pixi','native'],weather:['auto','clear','mist','rain','snow'],quality:[0,1,2],preset:[-1,0,1,2,3],fps:[30,60]};
 function settings(raw){
   const result={...defaults};
@@ -68,12 +69,12 @@ function create({get,btn,icon,beast,pet,popup,notify,toggle,close,G}){
     }
     const title=modal==='showcase';
     const model=title?{...s,run:{z:selectedZone}}:s;
-    audio.sync({state:model,view:title?'zones':view,boss:!title&&boss,weather,settings:active,paused,preview,cinema:rites.active()});
+    audio.sync({state:model,view:title?'zones':view,showcase:title,boss:!title&&boss,weather,settings:active,paused,preview,cinema:rites.active()});
     const id=audio.info();
     if(modal==='roles'&&$('introSound'))$('introSound').textContent=!s.quiet&&id.state==='running'?'关闭声音':'聆听入山曲';
     if(modal==='sound'){
       const status=$('soundStatus'),curr=root.YunSound.scenes[id.playing];
-      const msg=id.miss?'当前设备未启用声音':s.quiet?'已静音':!o.music?'背景音乐已关闭':curr?curr.name+' · '+curr.title+(id.reduceMix?' · 轻听':''):'点击曲目试听';
+      const msg=id.miss?'当前设备未启用声音':s.quiet?'已静音':!o.music?'背景音乐已关闭':id.dungeonMuted?'秘境配乐已关闭':curr?curr.name+' · '+curr.title+(id.reduceMix?' · 轻听':''):'点击曲目试听';
       if(status&&status.textContent!==msg)status.textContent=msg;
     }
     if(view==='home'){
@@ -126,7 +127,7 @@ function create({get,btn,icon,beast,pet,popup,notify,toggle,close,G}){
     });
     document.addEventListener('input',e=>{
       const k=e.target.dataset.volume;
-      if(!['music','ui','ambient','battle','ding'].includes(k))return;
+      if(!mixer.some(([name])=>name===k))return;
       o[k]=Number(e.target.value);$('val-'+k).textContent=o[k]+'%';store();
       if(k==='ding')audio.hit('gold','ding',.77,0,.27);
       if(k==='ui'||k==='battle')audio.hit(k==='ui'?'tap':'strike',k,.67,0,.2);
@@ -140,7 +141,8 @@ function create({get,btn,icon,beast,pet,popup,notify,toggle,close,G}){
     panel('松风听音',`<div class="avBanner"><b id="soundStatus">随境而奏</b>${toggle('audio',s.quiet?'静音':'有声',!s.quiet)}</div>
       <div class="avLabel"><strong>提示音试听</strong><small>轻点试听</small></div>
       <div class="dingSamples">${samples.map(([label,,pic],i)=>btn('fx-ding',icon(pic)+label,'',i)).join('')}</div>
-      <div class="mixer">${[['music','背景音乐'],['ambient','环境声'],['battle','战斗音效'],['ui','操作音效'],['ding','升级领奖']].map(([k,v])=>`<label>${v}<input aria-label="${v}" type="range" min="0" max="100" value="${o[k]}" data-volume="${k}"><output id="val-${k}">${o[k]}%</output></label>`).join('')}</div>
+      <div class="mixer">${mixer.map(([k,v])=>`<label>${v}<input aria-label="${v}" type="range" min="0" max="100" value="${o[k]}" data-volume="${k}"><output id="val-${k}">${o[k]}%</output></label>`).join('')}</div>
+      <p class="jNote">秘境配乐按背景音乐音量的比例播放，探索和首领战都适用。调至 0% 可单独静音。</p>
       <div class="rule"><span>10 分钟无操作后降低音量</span>${toggle('fx-sleep',o.sleep?'开':'关',o.sleep)}</div>
       <div class="avLabel"><strong>曲目试听</strong>${btn('fx-source','随场景切换','link')}</div>
       <div class="tracks">${Object.values(root.YunSound.scenes).map(({name,title},i)=>btn('fx-track',`<b>${name}</b><small>${title}</small>`,Object.keys(root.YunSound.scenes)[i]===preview?'selected':'',i)).join('')}</div>
@@ -283,7 +285,7 @@ function create({get,btn,icon,beast,pet,popup,notify,toggle,close,G}){
     const defeated=!loss&&(!!b?.between&&!b?.enemy||!b&&s.result?.status==='win');
     const speed=G.battleSpeed(s),gear=drop?5:ev.gear??-1;
     const info={defeated,loss,gear,charge:host?.classList.contains('danger'),guard:ev.guard,stun:ev.stun,reflected:ev.reflected};
-    if(!reduced)root.YunFX.play(host,{event:ev,equipped:s.divineEquip.map(G.divine),speed,drop,...speedOptions(),...info});
+    if(!reduced)root.YunFX.play(host,{event:ev,equipped:s.equip.map(G.divine),speed,drop,...speedOptions(),...info});
     audio.combat(ev,speed,info);
     if(gear===4)rites.notice('goldDrop','仙品降世',icon(9));
     if(ev.boss&&defeated&&(!o.skip||Date.now()-first>90000)){

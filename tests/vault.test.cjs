@@ -37,80 +37,111 @@ test('已出战和待选的旧聚灵宠保留个体数据，转成聪慧后择�
   assert.equal(t.paths.pets[0].lv,9);assert.equal(G.bonuses(t).arts,arts+9);
   assert.deepEqual(reload(t),t);
 });
-test('旧存档移入神藏专属栏，行囊满、镶嵌、锁词条、强化和战斗进度均保留',()=>{
-  const s=role(27);
-  delete s.divineEquip;
-  s.equip=[G.legend(s,9,half),gear(s,1),G.legend(s,8,half),gear(s,3)];
-  Object.assign(s.equip[2],{mark:2,gem:0,pins:[0]});
+function doubleRow(free){
+  const s=role(36);
+  s.equip=G.slots.map((_,i)=>gear(s,i));
+  s.divineEquip=[9,6,8,7].map(z=>G.legend(s,z,half));
+  Object.assign(s.equip[0],{locked:true,gem:0,pins:[0],mark:1});
+  Object.assign(s.divineEquip[2],{mark:2,gem:1,pins:[0]});
   s.forge=[2,3,4,5];s.vault=[G.legend(s,6,half)];
-  s.bag=Array.from({length:G.BAG},(_,i)=>gear(s,i%4));
-  const legacy={...s,divineEquip:[s.equip[0],null,s.equip[2],null],equip:[null,s.equip[1],null,s.equip[3]]};
-  G.start(legacy,0);legacy.run.hp=123;s.run=legacy.run;
-  const t=reload(s);
-  assert.deepEqual(t,legacy);assert.deepEqual(reload(t),t);
-  assert.equal(G.divineCount(t),3);
-  assert.equal(G.unequip(t,1),'行囊已满');
-  assert.equal(G.equip(t,t.vault[0].id),'');assert.deepEqual(t.equip[1],s.equip[1]);
-  assert.equal(G.unequip(t,5),'');assert.deepEqual(t.vault,s.vault);
-  assert.deepEqual(t.bag,s.bag);
-  for(const change of [
-    u=>u.divineEquip.pop(),u=>u.divineEquip[0]=u.equip[1],u=>u.equip[0]=u.divineEquip[0],
-    u=>u.vault.push(u.divineEquip[0]),u=>u.divineEquip[2].locked=false,u=>u.divineEquip[2].slot=0
-  ]){
-    const u=reload(t);change(u);assert.throws(()=>reload(u));
+  s.bag=Array.from({length:G.BAG-free},(_,i)=>gear(s,i%4));
+  return s;
+}
+test('双栏旧档合并，优先神装，锁住换下的普通装备，满包时神装安全回藏',()=>{
+  for(let free=0;free<=4;free++){
+    const old=doubleRow(free),t=reload(old);
+    assert.equal(t.equip.length,4);assert.ok(!('divineEquip' in t));
+    assert.deepEqual(t.equip,old.divineEquip.slice(0,free).concat(old.equip.slice(free)));
+    assert.deepEqual(t.bag,old.bag.concat(old.equip.slice(0,free).map(g=>({...g,locked:true}))));
+    assert.deepEqual(t.vault,old.vault.concat(old.divineEquip.slice(free)));
+    assert.equal(t.bag.length,G.BAG);assert.equal(t.stones,old.stones);
+    assert.deepEqual(t.forge,old.forge);assert.equal(t.uid,old.uid);
+    assert.equal(G.divineCount(t),5);assert.equal(G.Road.goal(G,t,8,0).value,1);
+    assert.ok(G.recycleList(t).every(g=>old.bag.some(b=>b.id===g.id)));
+    assert.deepEqual(reload(t),t);
   }
 });
-test('一键穿戴同时选出八件，神藏页只换神装，普通高分装备不被神装挤掉',()=>{
-  const s=role(36);
-  const regular=G.slots.map((_,i)=>gear(s,i)),myths=[9,6,8,7].map(z=>G.legend(s,z,half));
-  for(const g of [...regular,...myths])G.keep(s,g);
-  assert.deepEqual(G.bestSet(s),regular.concat(myths));assert.deepEqual(G.recycleList(s),[]);
-  assert.equal(G.equipAll(s,true),4);assert.deepEqual(s.divineEquip,myths);
-  assert.deepEqual(s.equip,[null,null,null,null]);
-  const pre=G.stats(s);
+test('单栏旧档原样读取，满包仍能填入神装空位，在途战斗只截去超出新上限的气血',()=>{
+  const s=doubleRow(0);
+  s.equip[1]=null;s.divineEquip[0]=null;
+  const t=reload(s);
+  assert.deepEqual(t.equip,[s.equip[0],s.divineEquip[1],s.equip[2],s.equip[3]]);
+  assert.deepEqual(t.bag,s.bag);
+  assert.deepEqual(reload(t),t);
+  G.start(s,0);s.run.hp=9999999;
+  const mid=reload(s);
+  assert.equal(mid.run.hp,G.stats(mid).hp);
+  s.run.hp=123;assert.deepEqual(reload(s).run,s.run);
+  const v191=role();v191.equip[2]=G.legend(v191,8,half);
+  assert.deepEqual(reload(v191),v191);
+});
+test('拒绝旧专属栏中的错位、伪造、重复、未锁定装备',()=>{
+  for(const change of [
+    u=>u.divineEquip.pop(),u=>u.divineEquip[0]=u.equip[0],u=>u.equip[0]=u.divineEquip[0],
+    u=>u.vault.push(u.divineEquip[0]),u=>u.divineEquip[2].locked=false,u=>u.divineEquip[2].slot=0
+  ]){
+    const u=doubleRow(1);change(u);assert.throws(()=>reload(u));
+  }
+});
+test('一键穿戴仅取每个部位最高评分，换回普通装备后神通、宝石与专属加成都不再生效',()=>{
+  const s=role(36),regular=G.slots.map((_,i)=>gear(s,i)),myths=[9,6,8,7].map(z=>G.legend(s,z,half));
+  myths[2].gem=1;s.equip=regular.slice();
+  const before=G.stats(s);
+  for(const it of myths)G.keep(s,it);
+  assert.deepEqual(G.stats(s),before);
+  const expected=G.stats(s,myths);
+  assert.deepEqual(G.bestSet(s),myths);
   assert.equal(G.equipAll(s),4);assert.equal(G.equipAll(s),0);
-  assert.deepEqual(G.worn(s),regular.concat(myths));assert.equal(G.divineCount(s),4);
-  assert.ok(G.stats(s).power>pre.power);
-  assert.equal(G.Road.goal(G,s,8,0).value,1);
-  assert.equal(s.vault.length+s.bag.length,0);
-  assert.equal(G.unequip(s,0),'');assert.deepEqual(G.recycleList(s),[]);
-  assert.deepEqual(X.feedable(s),[]);
+  assert.equal(G.divineCount(s),4);assert.deepEqual(s.bag,regular);
+  assert.deepEqual(G.stats(s),expected);
+  for(const it of regular)assert.equal(G.equip(s,it.id),'');
+  assert.deepEqual(G.stats(s),before);assert.deepEqual(s.vault,myths);
   assert.deepEqual(reload(s),s);
 });
-test('神戒与普通戒同穿，换装预览与实际一致，超出四件的同套装只生效一次',()=>{
+test('神戒替换普通戒，换装预览、套装、神通和实际修为速度一致',()=>{
   const s=role(36),base=G.bonuses(s);
-  s.equip=G.slots.map((_,i)=>gear(s,i));
-  const standard=G.rate(s),before=G.stats(s);
+  s.equip=G.slots.map((_,i)=>gear(s,i));const old=s.equip[3],before=G.stats(s);
   assert.equal(G.bonuses(s).speed,base.speed+10);
-  const ring=divine(s,3);G.keep(s,ring);
-  const preview=G.worn(s);preview[G.gearIndex(ring)]=ring;
+  const ring=divine(s,3,4);G.keep(s,ring);
+  const preview=s.equip.slice();preview[3]=ring;
   const projected=G.stats(s,preview),rate=G.rate(s,preview);
   assert.equal(G.equip(s,ring.id),'');assert.deepEqual(G.stats(s),projected);
-  assert.equal(G.rate(s),rate);assert.ok(rate>standard);assert.ok(projected.atk>before.atk);
-  assert.equal(X.setCounts(G.worn(s))[0],4);assert.equal(G.bonuses(s).speed,base.speed+10+15);
+  assert.equal(G.rate(s),rate);assert.equal(X.setCounts(s.equip)[0],3);
+  assert.equal(G.bonuses(s).speed,base.speed+15);
   const upgrade=G.legend(s,7,half);G.keep(s,upgrade);G.equip(s,upgrade.id);
-  assert.equal(G.bonuses(s).speed,base.speed+10+15+10);
+  assert.equal(G.bonuses(s).speed,base.speed+15+10);
   assert.deepEqual(s.vault,[ring]);assert.equal(G.divineCount(s),2);
-  G.unequip(s,7);assert.deepEqual(G.stats(s),before);
+  G.equip(s,old.id);assert.deepEqual(G.stats(s),before);
 });
-test('设置署名、神藏栏、强化、淬炼、卸下与穿戴操作指向正确的一排',()=>{
+test('普通装备满包时手动和一键换神装都保留原物，腾出一格后可以正常更换',()=>{
+  const s=reload(doubleRow(0)),snapshot=structuredClone(s),sword=s.vault.find(g=>!g.slot);
+  assert.match(G.equip(s,sword.id),/腾出/);
+  assert.equal(G.equipAll(s),0);assert.deepEqual(s,snapshot);
+  G.recycle(s,[s.bag[0].id]);assert.equal(G.equip(s,sword.id),'');
+  assert.deepEqual(s.bag.at(-1),snapshot.equip[0]);
+  assert.equal(G.unequip(s,0),'');assert.equal(s.vault.at(-1),sword);
+  assert.deepEqual(reload(s),s);
+});
+test('界面只保留四个共用格，神藏筛选、强化、淬炼、换装和卸下都指向同一部位',()=>{
   const s=role(36),ordinary=gear(s,0),myth=G.legend(s,9,half);
   s.paths.gems[0]=1;G.keep(s,ordinary);G.keep(s,myth);
   const {click,document,state}=ui({[key]:JSON.stringify(s)});
   const get=q=>document.querySelector(q);
   click('#app [data-a="settings"]');assert.equal(get('#popup .creator').textContent,'Creator  SubwayXX');
   click('#popup .cross');click('#nav-bag');
-  for(const rack of ['.regularRack','.divineRack'])assert.equal(document.querySelectorAll(rack+' .gear').length,4);
-  click('#sheet .divineRack .gear.empty');click('#sheet [data-a="best"]');
-  assert.equal(state().divineEquip[0].id,myth.id);assert.equal(state().equip[0],null);
-  click('#sheet .divineRack [data-a="detail"]');click('#popup [data-a="forge"]');
+  assert.equal(document.querySelectorAll('#sheet .worn .gear').length,4);
+  assert.equal(get('#sheet .divineRack'),null);
+  click('#sheet [data-a="filter"][data-id="4"]');
+  assert.equal(document.querySelectorAll('#sheet .worn .gear').length,4);
+  click('#sheet [data-a="best"]');
+  assert.equal(state().equip[0].id,myth.id);assert.equal(state().bag[0].id,ordinary.id);
+  click('#sheet .worn [data-a="detail"]');click('#popup [data-a="forge"]');
   assert.equal(state().forge[0],1);assert.match(get('#popup h4').textContent,/雷劫诛魔剑/);
   click('#popup [data-a="x-tune"]');click('#sheet [data-a="x-socket"]');
-  assert.equal(state().divineEquip[0].gem,0);
-  click('#nav-bag');click('#sheet [data-a="best"]');
-  assert.equal(state().equip[0].id,ordinary.id);assert.equal(state().divineEquip[0].id,myth.id);
-  click('#sheet .divineRack [data-a="detail"]');click('#popup [data-a="unequip"]');
+  assert.equal(state().equip[0].gem,0);
+  click('#nav-bag');click('#sheet [data-a="detail"][data-id="'+ordinary.id+'"]');
+  assert.match(get('#popup .compareGear').textContent,/雷劫诛魔剑/);click('#popup [data-a="equip"]');
   assert.equal(state().equip[0].id,ordinary.id);assert.equal(state().vault[0].id,myth.id);
-  click('#sheet .regularRack [data-a="detail"]');click('#popup [data-a="unequip"]');
-  assert.equal(state().bag[0].id,ordinary.id);assert.ok(G.worn(state()).every(g=>!g));
+  click('#sheet .worn [data-a="detail"]');click('#popup [data-a="unequip"]');
+  assert.equal(state().bag[0].id,ordinary.id);assert.ok(state().equip.every(g=>!g));
 });

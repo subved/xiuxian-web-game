@@ -25,7 +25,7 @@ const fields=[
 ];
 function create(){
   let ctx,channels,musicBus,battleBus,room,env,deck,loopTimer,worker,deadline,latest;
-  let ready=false,disabled=false,playing='',ambience='',miss=false,reduceMix=false;
+  let ready=false,disabled=false,playing='',ambience='',miss=false,reduceMix=false,dungeonMuted=false;
   let idleStart=0,duckUntil=0,bossSince=null,bossZone=-1,nextAccent=0,mixKey='';
   let lastDing=-100,queued='',destroyed=false;
   const bank=new Map(),last=new Map(),positions=new Map(),shots=new Set();
@@ -145,13 +145,17 @@ function create(){
       if(at>=now-.085)note(d,e,Math.max(at,now+.003));
     }
   }
-  function change(id,preview){
-    if(playing===id&&(!id||deck?.preview===preview))return;
+  function change(id,preview,level){
+    if(playing===id&&(!id||deck?.preview===preview)){
+      // A live volume change must not restart the track or reset its position.
+      if(deck&&deck.level!==level){deck.level=level;ramp(deck.bus,level,.18)}
+      return;
+    }
     const now=ctx.currentTime;
     if(deck){
       const old=deck;
       if(!old.preview)positions.set(old.id,Math.max(0,now-old.origin)%scenes[old.id].duration);
-      ramp(old.bus,0,preview?.38:.95);
+      ramp(old.bus,0,!id ? .06 : preview ? .38 : .95);
       setTimeout(()=>old.bus.disconnect(),preview?450:1070);
       deck=null;
     }
@@ -160,8 +164,8 @@ function create(){
     const bus=gain(musicBus,0);
     if(room)bus.connect(room);
     const age=preview?0:positions.get(id)||0;
-    deck={id,bus,preview,origin:now+.055-age};
-    position(deck,age);ramp(bus,1,preview?.12:age?.65:.14);schedule();
+    deck={id,bus,preview,level,origin:now+.055-age};
+    position(deck,age);ramp(bus,level,preview?.12:age?.65:.14);schedule();
   }
   function duckForDing(t){
     for(const [bus,v] of [[musicBus,.49],[battleBus,.26]]){
@@ -227,9 +231,15 @@ function create(){
       if(bossSince===null||bossZone!==s.run.z){bossSince=now;bossZone=s.run.z}
       if(now-bossSince<2.4)id=sceneFor(s,view,false);
     }else bossSince=null;
-    if(o.music||o.ambient)prepare();
+    // Keep the trim on the music deck, including its reverb send. Switching
+    // back to the cave must not amplify the previous deck during its fade.
+    const dungeon=preview?o.dungeonMusic!=null&&['travel','abyss','boss'].includes(id):
+      view==='zones'&&s.sex&&!request.showcase&&!s.run?.trial&&!s.run?.vow&&!s.run?.tower;
+    const level=dungeon?(o.dungeonMusic??40)/100:1;
+    dungeonMuted=level===0;
+    if((o.music&&!dungeonMuted)||o.ambient)prepare();
     if(ready){
-      change(o.music?id:'',!!preview);
+      change(o.music&&!dungeonMuted?id:'',!!preview,level);
       if(o.ambient)field(view==='zones'&&s.run?s.run.z:weather==='rain'?10:weather==='snow'?1:11);
       else stopEnv();
     }
@@ -284,7 +294,7 @@ function create(){
       else hit(k,'ding',.79);
     },
     pause,
-    info:()=>({playing,ambience,reduceMix,miss,state:ctx?.state||'waiting'}),
+    info:()=>({playing,ambience,reduceMix,dungeonMuted,miss,state:ctx?.state||'waiting'}),
     destroy(){destroyed=true;stopWorker();clearInterval(loopTimer);if(ctx)ctx.close().catch(()=>{})}};
 }
 root.YunSound={create,scenes,scores,sceneFor,arrange,cues};

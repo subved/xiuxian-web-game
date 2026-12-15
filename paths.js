@@ -236,8 +236,7 @@ function create(rewardDivisor=1){
   }
   function setCounts(equipment){
     const count=list(sets.length);
-    // Both rows contribute to the same set. A fifth piece cannot remove or repeat its bonus.
-    for(const g of equipment)if(g&&count[g.zone]<4)count[g.zone]++;
+    for(const g of equipment)if(g)count[g.zone]++;
     return count;
   }
   function add(s,equipment,a,apply){
@@ -517,7 +516,7 @@ function create(rewardDivisor=1){
 
   const washCost=g=>(g.q+1)*(1+(g.pins?.length||0)*2);
   function gearAction(s,g,key,i=0,rng=Math.random){
-    if(!g||G.findGear(s,g.id)!==g)return '未找到这件装备';
+    if(!g||![...s.equip,...s.bag,...s.vault].includes(g))return '装备不在行囊中';
     const x=s.paths;
     if(key==='inscribe'){
       const level=(g.mark||0)+1;

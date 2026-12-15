@@ -71,6 +71,11 @@ test('影音偏好非法值回退，画质、天气与帧率不写入角色',()=
   const pref=parse({music:120,ambient:0,ui:-1,battle:40,shake:'true',eco:true,fps:120,quality:5,weather:'bad'});
   assert.equal(parse({driver:'native'}).driver,'native');assert.equal(parse({driver:'other'}).driver,'pixi');
   assert.equal(pref.music,47);assert.equal(pref.ambient,0);assert.equal(pref.fps,30);
+  assert.equal(pref.dungeonMusic,40);assert.equal(parse({dungeonMusic:101}).dungeonMusic,40);
+  for(const level of [0,5,73,100]){
+    const settings=parse({music:56,dungeonMusic:level});
+    assert.equal(settings.music,56);assert.equal(settings.dungeonMusic,level);
+  }
   assert.equal(parse({ui:0}).ding,0);assert.equal(parse({ui:0,ding:70}).ding,70);
   assert.equal(pref.weather,'auto');assert.equal(pref.quality,1);assert.ok(pref.eco);assert.equal(pref.shake,true);
   const weather=ui.window.YunScenery.weatherAt;
@@ -117,7 +122,7 @@ test('声音只能在交互后启动，隐藏、静音和长时间挂机时音�
   let context;
   class AudioContext{
     constructor(){this.destination=node();this.state='running';this.currentTime=0;context=this}
-    createGain(){const n={...node(),gain:param()};gains.push(n);return n}
+    createGain(){const n={...node(),gain:param(),connect(target){this.target=target}};gains.push(n);return n}
     createDelay(){return {...node(),delayTime:param()}}
     createDynamicsCompressor(){return {...node(),threshold:param(),ratio:param()}}
     createBiquadFilter(){return node()}
@@ -161,9 +166,34 @@ test('声音只能在交互后启动，隐藏、静音和长时间挂机时音�
   assert.equal(bus.hit('level','ding'),false);assert.equal(bus.hit('gold'),false);
   assert.ok(bus.hit('tap'));assert.equal(gains[3].gain.value,ui);
   o.ding=67;bus.sync(request);assert.equal(gains[5].gain.value,ding);
+  // An exploration track is quieter before both its dry output and its room send.
+  // Other channels and the global music slider must retain their levels.
+  const levels=()=>gains.slice(1,6).map(g=>g.gain.value);
+  const other=levels(),deck=()=>gains.findLast(g=>g.target===gains[6]);
   const fight={...request,state:{...state,sex:'female',run:{z:2},repeat:true},view:'zones',boss:true};
   bus.sync(fight);assert.equal(bus.info().playing,'travel');
+  assert.equal(deck().gain.value,.4);assert.deepEqual(levels(),other);
+  const current=deck();
+  o.dungeonMusic=23;bus.sync(fight);
+  assert.equal(deck(),current);assert.equal(deck().gain.value,.23);
   context.currentTime+=3;bus.sync(fight);assert.equal(bus.info().playing,'boss');
+  assert.equal(deck().gain.value,.23);assert.deepEqual(levels(),other);
+  const route=(run,boss=false,extra={})=>({...fight,state:{...fight.state,run,repeat:false},boss,...extra});
+  for(const [run,boss,id] of [[null,false,'travel'],[{z:6},false,'abyss'],[{z:9},true,'thunder']]){
+    bus.sync(route(run,boss));assert.equal(bus.info().playing,id);assert.equal(deck().gain.value,.23);
+  }
+  for(const run of [{trial:8,z:9},{tower:1,z:4},{vow:1,z:0}]){
+    bus.sync(route(run,true));assert.equal(deck().gain.value,1);
+  }
+  bus.sync(route({z:0},false,{showcase:true}));assert.equal(deck().gain.value,1);
+  o.dungeonMusic=0;bus.sync(fight);assert.equal(bus.info().playing,'');assert.ok(bus.info().dungeonMuted);
+  assert.deepEqual(levels(),other);
+  bus.sync({...fight,view:'home'});assert.equal(bus.info().playing,'home');assert.equal(deck().gain.value,1);
+  o.dungeonMusic=40;bus.sync({...request,preview:'travel'});assert.equal(deck().gain.value,.4);
+  bus.sync({...request,preview:'study'});assert.equal(deck().gain.value,1);
+  o.dungeonMusic=100;bus.sync(fight);assert.equal(deck().gain.value,1);
+  o.music=0;bus.sync(fight);assert.equal(bus.info().playing,'');assert.equal(gains[1].gain.value,0);
+  o.music=60;bus.sync(request);assert.deepEqual(levels(),other);
   const count=sources.length;
   for(const k of Object.keys(scenes)){
     context.currentTime+=3;bus.sync({...request,preview:k});assert.equal(bus.info().playing,k);

@@ -28,11 +28,14 @@ function run(input,seed,home=root){
     thread.postMessage(input);
   });
 }
-test('普通与神装八格同穿，离线线程按同样的属性、神通与修为速度结算',async()=>{
-  const state=G.fresh(0,rng(89));G.chooseRole(state,'male','云川');
-  state.lv=27;
-  state.equip=G.slots.map((_,i)=>G.makeGear(state,0,i,3,rng(i+1)));
-  state.divineEquip=[9,6,8,7].map(z=>G.legend(state,z,rng(z)));
+test('八格合为四格后，离线线程按实际穿戴的属性、神通与修为速度结算',async()=>{
+  const old=G.fresh(0,rng(89));G.chooseRole(old,'male','云川');
+  old.lv=27;
+  old.equip=G.slots.map((_,i)=>G.makeGear(old,0,i,3,rng(i+1)));
+  old.divineEquip=[9,6,8,7].map(z=>G.legend(old,z,rng(z)));
+  const state=G.restore(JSON.stringify(old));
+  assert.deepEqual(state.equip,old.divineEquip);
+  assert.equal(state.bag.length,4);
   G.start(state,0);state.run.hp=1;
   const input={state,now:360000,offline:true};
   const result=await run(input,37,process.env.GAME_DIST||root);

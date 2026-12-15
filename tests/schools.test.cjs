@@ -76,7 +76,7 @@ test('灵犀谷只提高在宗时的功法回复，转宗后保留功法和同�
 test('灵犀谷加成涵盖低血量回春和跨宗灼烧回复，排除神玉回复并遵守气血上限',()=>{
   for(const [id,extra] of [[18,.12],[23,.095]]){
     const s=battle([id],boss);G.join(s,1);
-    s.divineEquip[2]=G.legend(s,8,half);
+    s.equip[2]=G.makeGear(s,4,2,5,half);
     const hp=G.stats(s).hp;s.run.hp=Math.floor(hp*.2);
     if(id===23)s.run.ember={damage:50,turns:1};
     const expected=(G.spells[id].heal*G.skillFactor(s,id)+extra)*1.1+.03;

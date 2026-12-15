@@ -6,13 +6,6 @@ const assert=require('node:assert/strict');
 // Project only the empty household into the V17 field order so the historical
 // checksum still covers the complete fight, rewards, progression and lineups.
 function legacySnapshot(s){
-  // No gear is equipped in this comparison. Verify the new row is empty,
-  // then project the state to the same fields as the original checksum.
-  if(s.divineEquip!==undefined){
-    assert.deepEqual(s.divineEquip,[null,null,null,null]);
-    const {divineEquip,...rest}=s;
-    s=rest;
-  }
   const b=s.bonds;
   if(!b||b.version===1)return s;
   assert.equal(b.version,2);
@@ -37,7 +30,7 @@ function compare(folder){
     s.lv=18+9*(i%7);s.stones=5000000;G.join(s,i%5);
     for(const a of G.schoolArts[i%5])G.learn(s,a.id);
     G.start(s,0);G.setSpeed(s,i%2?1:3);
-    G.advance(s,s.clock+180000,rng,{offline:i%3===0});absorb(legacySnapshot(s));
+    G.advance(s,s.clock+180000,rng,{offline:i%3===0});absorb(s);
     for(const mode of [0,1,2,3]){
       const a=structuredClone(s);
       for(let k=0;k<=i%4;k++){

@@ -122,8 +122,8 @@ function goal(G,s,c,j){
     case 'awake': label='唤醒任一器灵';value=G.X.spiritCount(x);page=3;break;
     case 'spells': label='法术达 '+k+' 重';value=s.known.filter(v=>v>=k).length;page='spells';break;
     case 'style': label='心法达 '+k+' 重';value=x.mastery.filter(v=>v>=k).length;page=6;break;
-    case 'mark': label='穿戴灵纹装备';value=G.worn(s).filter(g=>g?.mark>=k).length;page=5;break;
-    case 'relic': label='拥有上古专属神装';value=[...s.divineEquip,...s.vault].filter(g=>g?.seal!=null).length;page=4;break;
+    case 'mark': label='穿戴灵纹装备';value=s.equip.filter(g=>g?.mark>=k).length;page=5;break;
+    case 'relic': label='拥有上古专属神装';value=[...s.equip,...s.vault].filter(g=>g?.seal!=null).length;page=4;break;
   }
   const target=kind==='tier'?1:n;
   if(kind==='tier')value=+(value>=n);

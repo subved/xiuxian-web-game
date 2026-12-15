@@ -109,7 +109,7 @@ test('每位首领双技能轮换，半血后狂暴，出招时免疫定身',()=
   for(const z of G.zones){
     const s=enter(z.i,1,true),b=s.run;
     // Use a real HP pool so that an imported mid-fight save is already in bounds.
-    s.divineEquip[1]=G.legend(s,6,half);s.equip[2]=G.makeGear(s,9,2,4,half);
+    s.equip[1]=G.legend(s,6,half);s.equip[2]=G.makeGear(s,9,2,4,half);
     s.forge[1]=s.forge[2]=12;b.hp=G.stats(s).hp;
     assert.deepEqual([1,2,3,4,5,6].map(t=>G.special(b,t)?.[0]),
       [undefined,G.powers[z.i][0],undefined,G.tactics[z.i][0],undefined,G.powers[z.i][0]]);
@@ -237,7 +237,7 @@ test('反复战败时离线推进、在线逐步战斗与读档续战一致',()=
     if(ev&&G.pendingResult(r.run)==='loss'){losses++;r=reload(r)}
   }
   G.advance(r,360000,b);assert.ok(losses>=2);assert.equal(e.kills,r.kills);
-  for(const key of ['run','result','equip','divineEquip','bag','vault','paths','clears','kills','stones','pills','lv'])
+  for(const key of ['run','result','equip','bag','vault','paths','clears','kills','stones','pills','lv'])
     assert.deepEqual(r[key],s[key]);
 });
 test('拒绝虚构的难度、词条、铭刻和护盾数据',()=>{
