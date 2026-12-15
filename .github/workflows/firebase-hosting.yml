@@ -1,0 +1,83 @@
+name: Firebase Hosting
+on:
+  push:
+    branches: [main]
+    paths-ignore:
+      - 'docs/**'
+      - 'README.md'
+      - '.github/workflows/firebase-hosting.yml'
+  workflow_dispatch:
+
+permissions: {}
+concurrency:
+  group: yunxiu-firebase-live
+  cancel-in-progress: false
+
+jobs:
+  build:
+    if: github.repository == 'subved/xiuxian-web-game' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - run: npm ci --no-audit --no-fund
+      - run: npm run build
+      - run: npm test
+      - run: node scripts/check-hosting.mjs local
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: yunxiu-site
+          path: dist/
+          if-no-files-found: error
+          retention-days: 2
+  publish:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
+        with:
+          name: yunxiu-site
+          path: dist/
+      - name: Prepare Firebase CLI
+        run: npm install --prefix "$RUNNER_TEMP/hosting-cli" --ignore-scripts --no-audit --no-fund firebase-tools@15.40.0
+      - name: Check main before publishing
+        id: current
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          head=$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq '.sha')
+          if [ "$head" != "$GITHUB_SHA" ]; then
+            echo 'A newer commit is on main. Skipping this older build.'
+            echo 'older=true' >> "$GITHUB_OUTPUT"
+          fi
+      - name: Obtain short-lived hosting credentials
+        if: steps.current.outputs.older != 'true'
+        uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093 # v3
+        with:
+          project_id: yunxiu-wenxian
+          workload_identity_provider: projects/423070452555/locations/global/workloadIdentityPools/yunxiu-hosting/providers/github-main
+          service_account: yunxiu-web-release@yunxiu-wenxian.iam.gserviceaccount.com
+      - name: Publish live and verify https://yunxiu-wenxian.web.app
+        if: steps.current.outputs.older != 'true'
+        env:
+          YUNXIU_CLI: ${{ runner.temp }}/hosting-cli/node_modules/.bin/firebase
+        run: bash scripts/firebase-release.sh --built
