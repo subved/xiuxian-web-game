@@ -31,7 +31,7 @@
 .yUI .yTray .yBtn{flex:1 0 auto}
 .yUI .yRow .yTray{justify-content:flex-end;margin:0;max-width:63%}
 .yUI .yRow .yTray .yBtn{font-size:.86rem;padding-inline:8px}
-.yThumb{background:url(art/bonds/people.webp?v=v18.7) 0 0/500% 400%;display:inline-block;vertical-align:middle;flex:none;width:42px;aspect-ratio:1;border-radius:50%;box-shadow:0 0 0 1.5px #fcf6e6,0 0 0 2.5px #a39770}
+.yThumb{background:url(art/bonds/people.webp?v=v19.1) 0 0/500% 400%;display:inline-block;vertical-align:middle;flex:none;width:42px;aspect-ratio:1;border-radius:50%;box-shadow:0 0 0 1.5px #fcf6e6,0 0 0 2.5px #a39770}
 .yThumb.gilt{box-shadow:0 0 0 2px #ffdc7b,0 0 0 4px #94561d}
 .yUI .yHero,.yEstate,.yWorld{position:relative;overflow:hidden;width:100%;display:block;text-align:left;border-radius:12px;box-shadow:0 3px 9px #18373117;isolation:isolate}
 .yUI .yHero{height:clamp(178px,24vh,260px);background:#214641}
@@ -60,7 +60,21 @@
   left:var(--face-x);top:var(--face-y);width:50%;height:calc(100% / 3);
   background-image:inherit;background-size:300% 300%;background-position:100% var(--mood-row);background-repeat:no-repeat}
 .yBio,.yTalk,.yPair{display:flex;align-items:center;gap:16px;margin:0 auto 14px;max-width:630px}
-.yBio .yFace,.yTalk .yFace{flex:none;width:35%;max-width:158px}
+.yBio .yEnlarge{position:relative;display:block;flex:none;width:40%;max-width:195px}
+.yEnlarge>span{display:inline-block;color:var(--deep);font:600 .85rem/1.6 var(--serif);letter-spacing:.1em;border-bottom:1px solid #b6975b}
+.yTalk .yFace{flex:none;width:39%}
+.yHead>.yTray{margin:0;gap:4px}
+.yHead>.yTray .yBtn{font-size:.88rem;padding-inline:8px}
+dialog[data-page="portraits"]{width:min(460px,95vw);max-height:94vh;max-height:94dvh}
+dialog[data-page="portraits"] .popbody{padding:10px 14px 12px}
+.yGallery .yArtStage{width:min(100%,calc(62vh - 124px));width:min(100%,calc(62dvh - 124px));min-width:130px;margin:auto}
+.yGallery .yFace{-webkit-mask-image:none;mask-image:none}
+.yArtNav{display:grid;grid-template-columns:1fr 1.1fr 1fr;align-items:center;gap:6px;padding:8px 0;border-top:1px solid var(--line)}
+.yArtNav .yBtn{min-height:42px;padding-inline:3px}
+.yArtName{text-align:center;font:600 1.16rem/1.4 var(--serif);letter-spacing:.09em;color:var(--deep)}
+.yArtName small{font:500 .76rem/1.5 var(--sans);color:var(--gold);letter-spacing:.06em}
+.yGallery .yStrip{margin:0;padding:0;border:0}
+.yGallery .yStrip .yBtn{min-height:42px}
 .yBio .yFace.gilt{filter:sepia(.17) saturate(1.25) drop-shadow(0 0 3px #b886397d)}
 .yBio>div{flex:1}
 .yBio h3,.yWorld h3{font:600 1.52rem/1.5 var(--serif);letter-spacing:.09em;margin:2px 0;color:var(--deep)}
@@ -144,7 +158,8 @@ body.reduce #yFightInfo .yBar i{transition:none}
  .yActions .yBtn{padding:7px 1px}
  .yUI .yPaper,.yUI .yBoss{padding:5px 9px}
  .yBio{gap:11px}
- .yBio .yFace{width:36%}
+ .yBio .yEnlarge{width:41%}
+ .yHead>.yTray .yBtn{padding-inline:6px;font-size:.82rem}
  .yBio p{font-size:.8rem}
  .yBio h3{font-size:1.3rem}
  .yHero>span{padding:12px 14px}
@@ -158,6 +173,13 @@ body.reduce #yFightInfo .yBar i{transition:none}
  #bondHome .yThumb{width:34px}
  #nav .navItem{font-size:clamp(.73rem,3.46vw,.92rem);letter-spacing:0;text-indent:0}
  #nav .navItem .sprite{--size:min(8.65vw,5.5dvh)}
+}
+@media(max-height:530px) and (orientation:landscape){
+ dialog[data-page="portraits"]{width:min(630px,95vw)}
+ .yGallery{display:grid;grid-template-columns:min(41%,calc(62vh - 62px)) 1fr;align-items:center;gap:10px 16px}
+ .yGallery .yArtStage{grid-row:span 2;width:100%;min-width:0}
+ .yGallery .yArtNav{align-self:end;border:0}
+ .yGallery .yStrip{align-self:start}
 }
 @media(max-height:530px){.sheet.bondSheet{top:calc(var(--top) + 61px);max-height:calc(100% - var(--top) - var(--nav) - var(--safe) - 68px)}#bondHome{top:calc(var(--top) + 120px)}}
 @media(prefers-reduced-motion:reduce){.yCeremony{animation:none!important}}

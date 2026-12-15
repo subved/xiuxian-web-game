@@ -192,6 +192,36 @@ test('仙缘录的二十位道友各用一张透明图集，四种心境只切�
     }
   }
 });
+test('仙缘画卷能循环预览二十人的四种心境，不改名录、好感和心境',()=>{
+  const s=role(1);
+  assert.ok(B.meet(s,0));
+  s.bonds.people[0].mood=2;
+  const {click,document,state}=ui({[key]:JSON.stringify(s)});
+  click('#nav-bonds');
+  const before=state().bonds;
+  click('gallery');
+  const gallery=document.querySelector('#popup .yGallery');
+  const check=(i,k)=>{
+    const art=gallery.querySelector('.yFace');
+    assert.equal(art.getAttribute('aria-label'),B.roster[i].name+' · '+B.moods[k]);
+    assert.ok(art.style.backgroundImage.includes('art/bonds/p'+i+'.webp?v=v19.1'));
+    assert.equal(gallery.querySelectorAll('[aria-pressed="true"]').length,1);
+    assert.equal(gallery.querySelector('[aria-pressed="true"]').dataset.id,String(k));
+  };
+  check(0,0);
+  click('browse',-1);check(B.roster.length-1,0);
+  for(const r of B.roster){
+    click('browse',1);
+    for(const k of B.moods.keys()){click('mood',k);check(r.id,k)}
+  }
+  click('#popup .cross');
+  assert.deepEqual(state().bonds,before);
+  click('profile',0);click('enlarge',0);
+  assert.equal(document.querySelector('.yGallery .yFace').dataset.mood,'2');
+  click('mood',1);click('browse',1);click('#popup .cross');
+  assert.equal(document.querySelector('.yBio .yFace').getAttribute('aria-label'),'沈清霜 · 牵挂');
+  assert.deepEqual(state().bonds,before);
+});
 test('界面实测：旧角色结识、读传记、赠礼收起、来信领取、刷新后保留',()=>{
   const initial=role(),storage={[key]:JSON.stringify(initial)};
   const {click,document,state}=ui(storage);

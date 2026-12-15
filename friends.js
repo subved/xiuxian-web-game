@@ -16,18 +16,40 @@ function create({G,read,panel,btn,popup,close,notify,safe,n,openView,save,key,ac
   const card=t=>`<div class="yPaper">${t}</div>`;
   const strip=(names,on,k)=>`<div class="yStrip">${names.map((name,i)=>act(k,name,i,i===on?'sel':'')).join('')}</div>`;
   const thumb=i=>i<0?'<i class="sprite s0 yThumb"></i>':`<i class="yThumb ${get(i)?.style?'gilt':''}" style="background-position:${i%5*25}% ${Math.floor(i/5)*100/3}%"></i>`;
-  // Top-left of each 180px expression layer in the 360 × 540 neutral portrait.
+  // Top-left of each 320px expression layer in the 640 × 960 portrait.
   // Indices follow the roster, so a change of mood never replaces the silhouette.
   const faceOrigins=[
-    [118,204],[111,135],[105,134],[104,113],[117,143],
-    [107,135],[103,150],[97,160],[119,146],[107,117],
-    [101,146],[98,138],[105,163],[106,156],[98,135],
-    [105,136],[97,124],[108,133],[133,160],[121,150]
+    [73,204],[309,64],[248,184],[243,113],[313,233],
+    [202,104],[213,169],[107,240],[217,114],[163,132],
+    [191,203],[275,176],[236,194],[245,116],[167,201],
+    [229,250],[178,77],[270,119],[308,118],[152,129]
   ];
   function face(i,k=0){
     const [x,y]=faceOrigins[i];
-    const layer=k?`--face-x:${100*x/360}%;--face-y:${100*y/540}%;--mood-row:${(k-1)*50}%`:'';
-    return `<i class="yFace${get(i)?.style?' gilt':''}" role="img" aria-label="${N[i].name} · ${B.moods[k]}" data-mood="${k}" style="background-image:url(${base}p${i}.webp?v=v18.7);${layer}"></i>`;
+    const layer=k?`--face-x:${100*x/640}%;--face-y:${100*y/960}%;--mood-row:${(k-1)*50}%`:'';
+    return `<i class="yFace${get(i)?.style?' gilt':''}" role="img" aria-label="${N[i].name} · ${B.moods[k]}" data-mood="${k}" style="background-image:url(${base}p${i}.webp?v=v19.1);${layer}"></i>`;
+  }
+  // The gallery is a preview. Keep its cursor separate from the visited companion and their mood.
+  let portraitIndex=0,portraitMood=0;
+  function portraits(i,k){
+    if(!N[i]||!B.moods[k])return;
+    popup('仙缘画卷',`<div class="yUI yGallery">
+      <div class="yArtStage" aria-live="polite"></div>
+      <div class="yArtNav">${act('browse','‹ 上一位',-1,'soft')}<div class="yArtName"></div>${act('browse','下一位 ›',1,'soft')}</div>
+      ${strip(B.moods,k,'mood')}
+    </div>`,'portraits');
+    displayPortrait(i,k);
+  }
+  function displayPortrait(i,k){
+    const gallery=document.querySelector('#popup .yGallery');
+    if(!gallery||!N[i]||!B.moods[k])return;
+    portraitIndex=i;portraitMood=k;
+    gallery.querySelector('.yArtStage').innerHTML=face(i,k);
+    gallery.querySelector('.yArtName').innerHTML=`<b>${N[i].name}</b><small>${i+1} / ${N.length}</small>`;
+    gallery.querySelectorAll('[data-a="y-mood"]').forEach((button,j)=>{
+      button.classList.toggle('sel',j===k);
+      button.setAttribute('aria-pressed',String(j===k));
+    });
   }
   const cg=(i,k=0)=>`<i class="yCG" role="img" aria-label="${N[i].book}" style="background-image:url(${base}c${i}.webp);background-position:${k*50}% 0"></i>`;
   const label=i=>B.titles[B.grade(get(i),!!B.marriage(data(),i))];
@@ -59,7 +81,7 @@ function create({G,read,panel,btn,popup,close,notify,safe,n,openView,save,key,ac
     return `<button class="yHero" data-a="y-profile" data-id="${featured}">
       ${cg(featured,p?.chapter>=4?1:0)}<span><small>${p?label(featured)+' · '+r.sect:'初逢 · '+r.book}</small>
       <b>${r.name}</b><em>${p?B.relationText(s,featured):r.lines[0]}</em><u>${p?'前往拜访':'竹林相遇'}　›</u></span></button>
-      ${heading(filter===4?'道侣　'+b.partners.length+' 位':'仙缘录　'+count+' / '+N.length,act('guide','玩法说明',0,'soft'))}
+      ${heading(filter===4?'道侣　'+b.partners.length+' 位':'仙缘录　'+count+' / '+N.length,tray(act('gallery','赏立绘',featured)+act('guide','玩法说明',0,'soft')))}
       ${strip(['全部','已结识','五宗','云游','道侣'],filter,'filter')}
       <div class="yGrid">${entries.map(r=>{
         const i=r.id,f=get(i),locked=s.lv<r.lv;
@@ -80,7 +102,8 @@ function create({G,read,panel,btn,popup,close,notify,safe,n,openView,save,key,ac
   }
   function profile(){
     const i=selected,r=N[i],p=get(i),s=read();
-    let top=`<div class="yBio">${face(i,p?.mood||0)}<div><small>${r.sect} · ${r.title}</small><h3>${r.name}</h3>
+    const portrait=`<button class="yEnlarge" data-a="y-enlarge" data-id="${i}" aria-label="放大${r.name}的立绘">${face(i,p?.mood||0)}<span>赏立绘</span></button>`;
+    let top=`<div class="yBio">${portrait}<div><small>${r.sect} · ${r.title}</small><h3>${r.name}</h3>
       <p>${r.alias} · ${r.female?'女':'男'}修 · ${B.roles[r.role]}</p><p>${r.temper}　${r.root}灵根</p>
       ${p?`<b>${label(i)}　${p.points} / 1000</b>${bar(p.points/10,'pink')}<small>${G.rank(p.lv)} · ${B.moods[p.mood]} · ${B.motions[p.where]}</small>`:`<small>${r.age} 岁 · 资质 ${r.apt}</small>`}</div></div>`;
     const quote=`<blockquote>「${p?B.relationText(s,i):r.lines[0]}」</blockquote>`;
@@ -484,6 +507,10 @@ function create({G,read,panel,btn,popup,close,notify,safe,n,openView,save,key,ac
     changed=true;until=performance.now()+(fast?340:1130);draw();save();
   }
   function handle(k,id){
+    if(k==='gallery')return portraits(id,0);
+    if(k==='enlarge')return portraits(id,get(id)?.mood||0);
+    if(k==='mood')return displayPortrait(portraitIndex,id);
+    if(k==='browse')return displayPortrait((portraitIndex+id+N.length)%N.length,portraitMood);
     const s=read(),b=data();
     const i=selected,p=get(i),r=N[i];
     changed=true;
