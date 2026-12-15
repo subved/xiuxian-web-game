@@ -618,6 +618,24 @@ dialog[data-page="roles"]:has(.birth) .actions{margin-top:8px}
 .compareGear{margin-top:12px;line-height:1.75;font-size:.87rem;color:var(--muted)}
 .inventory .tabs .tab:last-child{color:#954732}
 .inventory .tabs .tab:last-child.chosen{border-bottom-color:#ac7844;background:linear-gradient(transparent,#dfba813d)}
+.inventory .gearStats{gap:3px 8px;margin-bottom:8px}
+.inventory .gearStats small{font-size:clamp(.73rem,3vw,.86rem)}
+.inventory .regularRack{border:0;padding:0;margin-bottom:10px}
+.divineRack{background:linear-gradient(110deg,#f6eedf,#f5e6db);border-block:1px solid #ba925865;padding:0 0 10px;margin-bottom:12px}
+.divineRack .bar{margin:0;padding-left:7px;color:#89472b}
+.divineRack .bar small{font:500 .83rem var(--sans);letter-spacing:0}
+.divineRack .link{min-height:36px;color:#85432a}
+.divineRack .worn{border:0;padding:0;margin:0}
+.divineRack .empty{border:1px dashed #bf935d;background:#fffaf2b5;color:#824829}
+.divineRack .empty .token{background:none;border:0;filter:saturate(.72)}
+.worn .itemName{max-width:100%}
+.creator{display:flex;align-items:center;justify-content:center;gap:.65em;margin:16px 0 0;color:#596d66;font:500 .86rem/1.4 var(--sans);letter-spacing:.055em}
+.creator:before,.creator:after{content:'';width:2.4em;border-top:1px solid #b29a706e}
+.creator strong{font-weight:600;color:var(--pine)}
+@media(max-width:920px){
+ .worn .gearLevel{position:absolute;top:2px;left:2px;padding:1px 3px;border-radius:4px;background:#1e504c;color:#fff;font:600 .69rem/1.25 var(--sans)}
+ .divineRack .gearLevel{background:#874326;color:#fff4cc}
+}
 .vaultBanner,.legendNotice,.notice.mythNotice{background:linear-gradient(110deg,#3d324c,#5b3549 68%,#57392d);color:#ffedc3;border:1px solid #c8a16c;letter-spacing:.02em;border-radius:7px}
 .vaultBanner,.legendNotice{display:flex;gap:12px;width:100%;padding:12px 15px;margin:12px 0}
 .vaultBanner{text-align:left;font-size:1.2rem}
@@ -652,6 +670,17 @@ dialog[data-page="roles"]:has(.birth) .actions{margin-top:8px}
  .gearLock{top:1px;right:2px;font-size:.65rem}
  .gear .upgrade{font-size:.66rem}
  .worn .gearLock{right:2px}
+ .inventory .worn .gear{padding:5px 1px;gap:4px;font-size:.85rem}
+ .inventory .worn .gearAmount{font-variant-numeric:tabular-nums;font-size:.7rem;letter-spacing:-.02em}
+ .inventory .vaultBanner{padding:6px 10px;margin:7px 0}
+ .inventory .vaultBanner .sigil{width:34px}
+ .inventory .vaultBanner strong{font-size:.94rem}
+ .inventory .vaultBanner small{font-size:.76rem}
+ .inventory .worn .itemMods{display:none}
+ .inventory .worn .token{width:32px}
+ .inventory .inventoryActions{margin-bottom:6px}
+ .inventory .inventoryActions .actions{gap:5px}
+ .inventory .inventoryActions .btn{padding-inline:7px}
  .schoolText p.schoolApt{font-size:.76rem}
 }
 @media(max-width:370px){
@@ -663,6 +692,10 @@ dialog[data-page="roles"]:has(.birth) .actions{margin-top:8px}
  .inventoryActions .btn{font-size:.76rem}
  .inventory .tabs .tab{font-size:.78rem}
  .worn .itemName small{font-size:.68rem}
+ .content.inventory{padding:11px 9px 16px}
+ .inventory .worn .itemName strong{font-size:.71rem}
+ .inventory .worn .gearAmount{font-size:.66rem}
+ .inventory .worn .gearLevel{font-size:.63rem;left:1px;padding:1px 2px}
 }
 @media(max-height:740px){
  dialog[data-page="roles"]:has(.birth) .popbody{padding:12px 15px}

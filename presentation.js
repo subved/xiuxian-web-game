@@ -283,7 +283,7 @@ function create({get,btn,icon,beast,pet,popup,notify,toggle,close,G}){
     const defeated=!loss&&(!!b?.between&&!b?.enemy||!b&&s.result?.status==='win');
     const speed=G.battleSpeed(s),gear=drop?5:ev.gear??-1;
     const info={defeated,loss,gear,charge:host?.classList.contains('danger'),guard:ev.guard,stun:ev.stun,reflected:ev.reflected};
-    if(!reduced)root.YunFX.play(host,{event:ev,equipped:s.equip.map(G.divine),speed,drop,...speedOptions(),...info});
+    if(!reduced)root.YunFX.play(host,{event:ev,equipped:s.divineEquip.map(G.divine),speed,drop,...speedOptions(),...info});
     audio.combat(ev,speed,info);
     if(gear===4)rites.notice('goldDrop','仙品降世',icon(9));
     if(ev.boss&&defeated&&(!o.skip||Date.now()-first>90000)){

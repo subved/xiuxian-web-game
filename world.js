@@ -74,7 +74,12 @@
     ['封灵','你的治疗效果减半']
   ];
   const divine=it=>it?.q===5;
-  const divineCount=s=>s.vault.length+s.equip.filter(divine).length;
+  // Save each four-slot row independently. UI actions and preview arrays use
+  // positions 0–3 for regular gear and 4–7 for the corresponding divine slots.
+  const worn=s=>s.equip.concat(s.divineEquip);
+  const gearIndex=g=>g.slot+(divine(g)?slots.length:0);
+  const findGear=(s,id)=>worn(s).find(g=>g?.id===id)||s.bag.find(g=>g.id===id)||s.vault.find(g=>g.id===id);
+  const divineCount=s=>s.vault.length+s.divineEquip.filter(Boolean).length;
   const rand=(rng,size)=>Math.floor(rng()*size);
   function rollFate(rng){
     const root=rand(rng,roots.length),p=rng();
@@ -94,7 +99,7 @@
   function timedBonus(s){
     return s.paths.effects[0]>s.clock?X.essenceBonus:s.buffs[2]>s.clock?clearBonus:0;
   }
-  function bonuses(s,equipment=s.equip,details=null){
+  function bonuses(s,equipment=worn(s),details=null){
     const root=roots[s.fate.root];
     const a={atk:0,def:0,hp:0,crit:0,critDmg:0,arts:0,speed:0,stones:0};
     // Trace the actual calculation, including alternate equipment previews.
@@ -107,8 +112,8 @@
     if(s.bonds)apply('speed',Bonds.bonus(s),'道侣双修');
     if(s.sect===4)a.crit+=8;
     a[root.key]+=root.value;
-    for(const g of equipment)if(g)for(const [key,val] of g.mods)apply(key,val,details&&slots[g.slot]+' · 聚气');
-    if(divine(equipment[3]))apply('speed',ringBonus,'神戒 · 纳灵');
+    for(const g of equipment)if(g)for(const [key,val] of g.mods)apply(key,val,details&&(divine(g)?'神藏 · ':'')+slots[g.slot]+' · 聚气');
+    if(divine(equipment[slots.length+3]))apply('speed',ringBonus,'神戒 · 纳灵');
     X.add(s,equipment,a,apply);
     a.speed+=timedBonus(s);
     Road.bonus(s,a);
@@ -309,7 +314,7 @@
   const missions = [
     ['凝神吐纳','在洞府凝神吐纳一次','home',s=>s.breaths>0||s.lv>=8,30],
     ['初探秘境','通关一次青竹林','zones',s=>s.clears[0]>0,60],
-    ['灵宝加身','穿戴任意一件装备','bag',s=>s.equip.some(Boolean),60],
+    ['灵宝加身','穿戴任意一件装备','bag',s=>worn(s).some(Boolean),60],
     ['拜入仙门','加入一个宗门','sect',s=>s.sect>=0,100],
     ['初习仙术','学会并装配一门法术','spells',s=>s.active.length>0,100],
     ['炉火初燃','在丹房炼制一枚丹药','pills',s=>s.crafted>0,150],
@@ -387,7 +392,7 @@
     const s={v:3,routeVersion:2,sex:null,fate:rollFate(rng),vault:[],trialWon:0,name:'云归客',lv:0,xp:18,stones:120,sect:-1,clock:now,created:now,
       auto:true,repeat:true,speed:3,quiet:false,reduced:false,paths:X.init(),road:Road.init(),lootCarry:emptyCarry(),
       breaths:0,nextTap:0,crafted:0,quest:0,kills:0,uid:1,gearCount:0,
-      pills:[2,1,1],buffs:[0,0,0],clears:zones.map(()=>0),equip:slots.map(()=>null),
+      pills:[2,1,1],buffs:[0,0,0],clears:zones.map(()=>0),equip:slots.map(()=>null),divineEquip:slots.map(()=>null),
       forge:slots.map(()=>0),bag:[],known:spells.map(()=>0),active:[],logs:[],run:null,result:null};
     log(s,'晨钟初响，踏上问仙之途。');
     log(s,'获赠灵石 ×120、丹药 ×4。','gold');
@@ -401,7 +406,7 @@
   // All speed modifiers add percentages of the same base. Keep three decimals
   // so that even a one-point roll changes early cultivation.
   const rateAt=(lv,pct)=>lv===MAX?0:Math.round(Road.baseRate(lv)*(100+pct)*10)/1000;
-  const rate=(s,equipment=s.equip)=>rateAt(s.lv,bonuses(s,equipment).speed);
+  const rate=(s,equipment)=>rateAt(s.lv,bonuses(s,equipment).speed);
   function instant(s,seconds){
     return Math.round(rateAt(s.lv,bonuses(s).speed-timedBonus(s))*seconds);
   }
@@ -409,7 +414,7 @@
   const earnTime=(amount,speed)=>amount>0?Math.max(1,Math.ceil(Math.round(amount*1e6)/Math.round(speed*1000))):0;
   // Project this rank only. Keep the same expiration boundaries as advance().
   // No future kills, taps, consumables or switches of gear are assumed.
-  function forecast(s,equipment=s.equip){
+  function forecast(s,equipment){
     const sources=[],pct=bonuses(s,equipment,sources).speed-timedBonus(s);
     const permanent=rateAt(s.lv,pct),current=rateAt(s.lv,pct+timedBonus(s));
     const remaining=Math.max(0,need(s.lv)-s.xp);
@@ -468,10 +473,10 @@
     const forgeFactor=1+X.training(s).forge/100*(level??s.forge[it.slot]);
     return Math.max(1,Math.round(value*factor*forgeFactor*(1+tiers[it.mark||0].bonus/100)));
   }
-  function stats(s,equipment=s.equip) {
+  function stats(s,equipment=worn(s)) {
     const b=1.099**s.lv;
     const a=bonuses(s,equipment);
-    const [weapon,armor,jade,ring]=equipment.map(it=>boost(s,it));
+    const [weapon,armor,jade,ring]=slots.map((_,i)=>boost(s,equipment[i])+boost(s,equipment[slots.length+i]));
     const atk=Math.round((22*b+weapon+ring)*(1+a.atk/100)*(s.sect===0?1.15:1)*(s.buffs[1]>s.clock?1.4:1));
     const def=Math.round((5*b+armor)*(1+a.def/100));
     const hp=Math.round((175*b+jade)*(1+a.hp/100)*(s.sect===2?1.25:1));
@@ -484,8 +489,8 @@
       const aid=(link?.target===elementOf(sp)?link.heal:0)+(sp.guard||0)*.12+(sp.reflect||0)*.045;
       return v+((attack+.75*sp.stun+sp.heal*spellHealFactor(s.sect)*5)*k+aid*5)/sp.cd;
     },0);
-    const offense=atk*5*(1+.5*total)*(1+crit*(critDmg-100)/10000)*(divine(equipment[0])?1.18:1);
-    const defense=(def*6+hp*.4)*(divine(equipment[1])?1.25:1)*(divine(equipment[2])?1.15:1)/(s.sect===3?.92:1);
+    const offense=atk*5*(1+.5*total)*(1+crit*(critDmg-100)/10000)*(divine(equipment[slots.length])?1.18:1);
+    const defense=(def*6+hp*.4)*(divine(equipment[slots.length+1])?1.25:1)*(divine(equipment[slots.length+2])?1.15:1)/(s.sect===3?.92:1);
     const pet=X.petAttack(s),x=s.paths;
     const potential=pet*.32+X.training(s).combat*(x.artLv*.012+(x.style<0?0:.06+x.mastery[x.style]*.008));
     return {atk,def,hp,crit,critDmg,bonus:a,power:Math.round((offense+defense)*(1+potential))};
@@ -562,15 +567,15 @@
   function equip(s,id) {
     const pool=s.vault.some(g=>g.id===id)?s.vault:s.bag;
     const i=pool.findIndex(g=>g.id===id);if(i<0)return '物品已移出行囊';
-    const it=pool[i],old=s.equip[it.slot];
-    if(divine(it)&&old&&!divine(old)&&s.bag.length>=BAG)return '请先为换下的装备腾出一格行囊';
-    pool.splice(i,1);if(old)(divine(old)?s.vault:s.bag).push(old);
-    s.equip[it.slot]=it;clampLife(s);return '';
+    const it=pool[i],row=divine(it)?s.divineEquip:s.equip,old=row[it.slot];
+    pool.splice(i,1);if(old)pool.push(old);
+    row[it.slot]=it;clampLife(s);return '';
   }
-  function unequip(s,slot){
-    const g=s.equip[slot];if(!g)return '该部位没有装备';
+  function unequip(s,index){
+    const g=worn(s)[index];if(!g)return '该部位没有装备';
     if(!divine(g)&&s.bag.length>=BAG)return '行囊已满';
-    (divine(g)?s.vault:s.bag).push(g);s.equip[slot]=null;clampLife(s);return '';
+    const row=divine(g)?s.divineEquip:s.equip;
+    (divine(g)?s.vault:s.bag).push(g);row[g.slot]=null;clampLife(s);return '';
   }
   function toggleLock(s,id){
     const g=[...s.equip,...s.bag].find(it=>it?.id===id);
@@ -579,13 +584,16 @@
     g.locked=!g.locked;return '';
   }
   function bestSet(s){
-    const best=s.equip.slice();
-    for(const pool of [s.bag,s.vault])for(const it of pool)if(isBetter(s,it,best[it.slot]))best[it.slot]=it;
+    const best=worn(s);
+    for(const pool of [s.bag,s.vault])for(const it of pool){
+      const i=gearIndex(it);
+      if(isBetter(s,it,best[i]))best[i]=it;
+    }
     return best;
   }
-  function equipAll(s){
-    const list=bestSet(s).filter(g=>g&&s.equip[g.slot]!==g);
-    list.sort((a,b)=>Number(divine(a))-Number(divine(b)));
+  function equipAll(s,divineOnly=false){
+    const current=worn(s);
+    const list=bestSet(s).filter((g,i)=>g&&current[i]!==g&&(!divineOnly||divine(g)));
     return list.filter(g=>!equip(s,g.id)).length;
   }
   function recycleList(s){const best=bestSet(s);return s.bag.filter(it=>!it.locked&&it!==best[it.slot])}
@@ -594,7 +602,7 @@
     s.stones+=amount;return amount;
   }
   function forge(s,i){
-    if(!s.equip[i])return '该部位还没有装备';
+    if(!s.equip[i]&&!s.divineEquip[i])return '该部位还没有装备';
     if(s.forge[i]>=12)return '强化已达上限';
     if(s.forge[i]>=Road.limit(s.lv).forge)return '当前境界的强化已达上限';
     const cost=forgePrice(s,i);if(s.stones<cost)return '灵石不足，试试秘境历练';
@@ -813,7 +821,7 @@
     if(picked.length)line(b,picked.join(' · '));
     return sacred?5:quality;
   }
-  const bossFactor=(s,b)=>isBoss(b)&&divine(s.equip[0])?1.35:1;
+  const bossFactor=(s,b)=>isBoss(b)&&divine(s.divineEquip[0])?1.35:1;
   // All damage sources share one shield and phase transition, including sword and thorns.
   function wound(b,m,amount){
     const blocked=Math.min(b.ward||0,amount);
@@ -880,7 +888,7 @@
     const support=X.support(s,b,p,critical);
     const art=castArt(s,b,m,p,skill,support);
     if(critical)X.record(s.paths,0);
-    const {damage,heal}=Combat.outgoing(b,p,m.def,support,art,state,critical,bossFactor(s,b),divine(s.equip[2]),rng());
+    const {damage,heal}=Combat.outgoing(b,p,m.def,support,art,state,critical,bossFactor(s,b),divine(s.divineEquip[2]),rng());
     b.hp+=heal;
     if(skill)b.cd[cast]=skill.cd;
     const blocked=wound(b,m,damage);
@@ -900,7 +908,7 @@
     if(!aura(b))delete b.ward;
     if(aura(b)==='shield'&&b.turn%4===0)b.ward=Math.round(m.hp*.06);
     const {hit,extra,reflect}=Combat.incoming(b,p,m.atk,b.rage?rageBonus(b.z):0,scale,pierce,burn,
-      event.damage,state,stun,support.guard,divine(s.equip[1]));
+      event.damage,state,stun,support.guard,divine(s.divineEquip[1]));
     if(b.mutation===2)b.enemy=Math.min(m.hp,b.enemy+Math.round(Math.min(b.hp,hit)*.25));
     b.hp=Math.max(0,b.hp-hit);event.incoming=hit;
     if(!b.hp&&b.trial&&!b.protected&&s.bonds?.partners.length){
@@ -1068,6 +1076,7 @@
     }
     if(s?.paths)delete s.paths.autoGuard;
     X.migrateTreasures(s?.paths,s?.run?.nextArtifact);
+    X.migratePetTraits(s?.paths);
     if(!X.valid(s?.paths))throw Error('万象存档不完整');
     if(s.lootCarry===undefined)s.lootCarry={xp:0,stones:0,divisor:10};
     // Keep fractions from V11.12 (10), V11.13 (30) and V11.14 (60).
@@ -1088,6 +1097,13 @@
       if(b.reward.cores===undefined)b.reward.cores=wins;
       if(b.reward.runes===undefined)b.reward.runes=wins*(b.tier||0);
     }
+    // V19.1 and earlier used shared positions. Move, never copy, worn relics.
+    if(s.divineEquip===undefined&&Array.isArray(s.equip)&&s.equip.length===slots.length){
+      s.divineEquip=s.equip.map(g=>divine(g)?g:null);
+      s.equip=s.equip.map(g=>divine(g)?null:g);
+    }
+    const validRow=(row,myth)=>Array.isArray(row)&&row.length===slots.length&&
+      row.every((g,i)=>g===null||(validGear(g)&&g.slot===i&&divine(g)===myth));
     const validLoot=r=>r&&vec(r.pills,3)&&[r.stones,r.xp,r.gear,r.recycled,r.kills,r.divine,r.cores,r.runes].every(x=>integer(x))&&r.divine<=r.gear&&(!r.top||validGear(r.top));
     if(!s||s.v!==3||![null,'male','female'].includes(s.sex)||![0,6,7,8].includes(s.trialWon)||
       !s.fate||!integer(s.fate.root,roots.length-1)||!integer(s.fate.grade,grades.length-1)||
@@ -1100,8 +1116,7 @@
       !Array.isArray(s.active)||s.active.length>2||new Set(s.active).size!==s.active.length||!s.active.every(id=>integer(id,spells.length-1)&&s.known[id])||
       !Array.isArray(s.bag)||s.bag.length>BAG||!s.bag.every(g=>validGear(g)&&!divine(g))||
       !Array.isArray(s.vault)||!s.vault.every(g=>validGear(g)&&divine(g))||
-      !Array.isArray(s.equip)||s.equip.length!==4||
-      !s.equip.every((g,i)=>g===null||(validGear(g)&&g.slot===i))||!Array.isArray(s.logs)||
+      !validRow(s.equip,false)||!validRow(s.divineEquip,true)||!Array.isArray(s.logs)||
       !s.logs.every(l=>typeof l.text==='string'&&Number.isFinite(l.time)))throw Error('存档格式不正确');
     if(s.road===undefined||early){
       s.road=Road.init();
@@ -1114,7 +1129,7 @@
     if(!vec(s.road?.marks,9,15)||
        s.road.marks.some((v,i)=>v>7&&v!==15||v&&s.lv<i*9+(v===15?8:v&4?6:v&2?3:0)))throw Error('百日问道记录无效');
     Road.migrateXP(s);
-    const owned=[...s.equip.filter(Boolean),...s.bag,...s.vault];
+    const owned=[...worn(s).filter(Boolean),...s.bag,...s.vault];
     if(new Set(owned.map(g=>g.id)).size!==owned.length||owned.some(g=>g.id>=s.uid))throw Error('装备序号不正确');
     if(s.run&&(!validNode(s.run)||!integer(s.run.between,3)||
       !vec(s.run.cd,spells.length,10)||!Array.isArray(s.run.history)||!s.run.history.every(x=>typeof x==='string')||
@@ -1164,7 +1179,7 @@
     realm,atGate,gates,requirements,breakthrough,chooseRole,startTrial,foe,isBoss,elite,nodeType,special,
     X,startTower,startVow,moveFor,monsterSkills,makeGear,legend,rollMods,clampLife,
     fresh,restore,rate,forecast,practiceStop,instant,breath,ringBonus,log,gain,ascend,breathe,boost,stats,skillFactor,spellHealFactor,price,forgePrice,sellPrice,item,itemName,isBetter,keep,equip,
-    bestSet,equipAll,recycleList,recycle,forge,craft,consume,join,learn,toggleSkill,claim,lock,monster,start,finish,beat,assist,advance,
+    worn,gearIndex,findGear,bestSet,equipAll,recycleList,recycle,forge,craft,consume,join,learn,toggleSkill,claim,lock,monster,start,finish,beat,assist,advance,
     pendingResult,autoDungeon,battleSpeed,turnMs,setSpeed,setRepeat,settlement};
   X.bind(api);
   if(typeof module!=='undefined'&&module.exports)module.exports=api;

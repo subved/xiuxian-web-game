@@ -28,6 +28,19 @@ function run(input,seed,home=root){
     thread.postMessage(input);
   });
 }
+test('普通与神装八格同穿，离线线程按同样的属性、神通与修为速度结算',async()=>{
+  const state=G.fresh(0,rng(89));G.chooseRole(state,'male','云川');
+  state.lv=27;
+  state.equip=G.slots.map((_,i)=>G.makeGear(state,0,i,3,rng(i+1)));
+  state.divineEquip=[9,6,8,7].map(z=>G.legend(state,z,rng(z)));
+  G.start(state,0);state.run.hp=1;
+  const input={state,now:360000,offline:true};
+  const result=await run(input,37,process.env.GAME_DIST||root);
+  const report=G.advance(state,input.now,rng(37),{offline:true});
+  assert.deepEqual(result.value.report,report);
+  assert.deepEqual(result.value.state,state);
+  assert.deepEqual(G.restore(JSON.stringify(state)),state);
+});
 for(const [hours,offline] of [[24,true],[25,true],[.65,false]]){
   test('独立线程与主线程固定种子结算一致 '+hours+' h '+(offline?'离线':'在线'),async()=>{
     const state=G.fresh(0,rng(88));G.chooseRole(state,'female','南檀');G.join(state,2);

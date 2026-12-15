@@ -104,13 +104,13 @@ function run(school=0,seed=931){
     if(x.style!==1)act('style',1);
     for(const i of [1,2])while(x.mastery[i]<cap.style&&x.wisdom>=X.learnCost(x.mastery[i]))act('study',i);
     for(let lev=0;lev<cap.forge;lev++)for(let k=0;k<4;k++)
-      if(s.equip[k]&&s.forge[k]===lev&&afford(G.forgePrice(s,k)))G.forge(s,k);
+      if((s.equip[k]||s.divineEquip[k])&&s.forge[k]===lev&&afford(G.forgePrice(s,k)))G.forge(s,k);
     collect();
     for(let j=0;j<5;j++)act('promote');
-    for(let j=0;j<4;j++)if(x.cores[j+6]>=240&&x.iron>=120&&!s.equip.concat(s.vault).some(g=>g?.seal===j))act('legend',j);
+    for(let j=0;j<4;j++)if(x.cores[j+6]>=240&&x.iron>=120&&!s.divineEquip.concat(s.vault).some(g=>g?.seal===j))act('legend',j);
     G.equipAll(s);
-    for(const item of s.vault.slice())if(item.seal!=null&&s.equip[item.slot]?.seal==null)G.equip(s,item.id);
-    for(const g of s.equip.filter(Boolean)){
+    for(const item of s.vault.slice())if(item.seal!=null&&s.divineEquip[item.slot]?.seal==null)G.equip(s,item.id);
+    for(const g of G.worn(s).filter(Boolean)){
       if(g.gem==null&&x.gems[0]&&G.divine(g))X.gearAction(s,g,'socket',0);
       if((g.mark||0)<x.depths[g.zone]&&(G.divine(g)||s.lv>=27&&s.lv<=35))X.gearAction(s,g,'inscribe');
     }
@@ -201,7 +201,7 @@ function run(school=0,seed=931){
   const x=s.paths;
   return {school:G.schools[school].name,gateAt,manualAt,early,firstDayRank,grade:G.grades[s.fate.grade].name,seed,spirits:X.spiritCount(x),maxAt,days:days(),rank:G.rank(s.lv),power:power(),snapshots,
     learned:G.schoolArts[school].map(sp=>s.known[sp.id]),claimedAt,progress,badges,marks:s.road.marks,depths:x.depths,tower:x.floor,forge:s.forge,pet:x.pets[x.companion]?.lv,
-    artifact:x.artLv,style:x.mastery[x.style],inscriptions:s.equip.map(g=>g?.mark),relics:s.equip.map(g=>g?.seal),gear:s.equip.map(g=>g?.q),clears:s.clears};
+    artifact:x.artLv,style:x.mastery[x.style],inscriptions:s.equip.map(g=>g?.mark),relics:s.divineEquip.map(g=>g?.seal),gear:s.equip.map(g=>g?.q),clears:s.clears};
 }
 module.exports={run};
 if(require.main===module){

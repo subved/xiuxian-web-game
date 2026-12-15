@@ -145,7 +145,10 @@ window.YunJourney=function({G,read,panel,btn,chip,icon,beast,openView,popup,clos
     if(g.done)return '<span class="artDone">已完成</span>';
     switch(g.kind){
       case 'clear':return s.run?btn('zones','看战斗','link'):btn('zone','去秘境','link',g.k);
-      case 'forge':return s.equip[g.k]?btn('detail','去强化','link',s.equip[g.k].id):btn('bag','去穿戴','link');
+      case 'forge':{
+        const it=s.equip[g.k]||s.divineEquip[g.k];
+        return it?btn('detail','去强化','link',it.id):btn('bag','去穿戴','link');
+      }
       case 'kiln':case 'home':return go(1,'去经营');
       case 'craft':return btn('pills','去炼丹','link');
       case 'tower':return go(8,'去登塔');
@@ -246,13 +249,13 @@ window.YunJourney=function({G,read,panel,btn,chip,icon,beast,openView,popup,clos
       ${legends(true)}`;
   }
   function legends(craft){
-    const s=read(),owned=[...s.equip,...s.vault];
+    const s=read(),owned=[...s.divineEquip,...s.vault];
     return X.legends.map(([name,slot,key,v],j)=>row(tile([2,13,11,0][j]),name,
       G.zones[j+6].name+' · '+G.affixes[key].label+' +'+v+'%<br>'+G.relics[slot].skill+(key==='speed'?' +'+G.ringBonus+'%':'')+' · 精魄 '+x().cores[j+6]+' / 240 · 精魄掉率 '+percent(G.zones[j+6].bossMaterials),
       craft?action('legend','铸造',j,true,x().cores[j+6]<240||x().iron<120):'<small>持有 ×'+owned.filter(g=>g?.seal===j).length+'</small>')).join('');
   }
   function setInfo(g){
-    const a=read(),cnt=X.setCounts(a.equip)[g.zone],[name,k,v,k2,v2]=X.sets[g.zone];
+    const cnt=X.setCounts(G.worn(read()))[g.zone],[name,k,v,k2,v2]=X.sets[g.zone];
     return `<div class="jSet"><strong>${name}套装 · 已穿戴 ${cnt}/4</strong>
       <span class="${cnt>=2?'jade':''}">两件 · ${G.affixes[k].label} +${v}%</span>
       <span class="${cnt>=4?'jade':''}">四件 · ${G.affixes[k2].label} +${v2}%</span>
@@ -271,11 +274,11 @@ window.YunJourney=function({G,read,panel,btn,chip,icon,beast,openView,popup,clos
       </div>`;
   }
   function loadTarget(){
-    const s=read();return [...s.equip,...s.bag,...s.vault].find(v=>v?.id===targetId);
+    return G.findGear(read(),targetId);
   }
   function tuning(){
     const a=x(),s=read(),g=loadTarget();
-    const list=s.equip.map((it,i)=>it?action('tune',G.slots[i],it.id,g===it):'').join('');
+    const list=G.worn(s).map(it=>it?action('tune',(G.divine(it)?'神藏 · ':'')+G.slots[it.slot],it.id,g===it):'').join('');
     const base=strip(['洗髓砂',a.sand],['玄铁',a.iron],['灵纹石',a.runes]);
     if(!g&&!list){
       const haveGear=s.bag.length||s.vault.length;
@@ -299,8 +302,8 @@ window.YunJourney=function({G,read,panel,btn,chip,icon,beast,openView,popup,clos
       <div class="actions">${btn('detail','查看套装与详情','btn',g.id)}${go(7,'兑换宝石 ›')}</div>`;
   }
   function outfits(){
-    const s=read(),counts=X.setCounts(s.equip);
-    return `<div class="jPrompt">同一秘境的装备穿满两件、四件时激活相应加成。${btn('bag','更换装备','link')}</div>
+    const s=read(),counts=X.setCounts(G.worn(s));
+    return `<div class="jPrompt">普通装备与神装合计件数。同一秘境集齐两件、四件各激活一次加成。${btn('bag','更换装备','link')}</div>
       <div class="setList">${X.sets.map(([name,k,v,k2,v2],z)=>{
         const count=counts[z];
         return `<section class="jBox${count>=2?' setActive':''}">
@@ -386,7 +389,7 @@ window.YunJourney=function({G,read,panel,btn,chip,icon,beast,openView,popup,clos
     }
     if(page===5){
       forgeTab=id===4?1:tab;
-      if(forgeTab===2&&!loadTarget())targetId=read().equip.find(Boolean)?.id||0;
+      if(forgeTab===2&&!loadTarget())targetId=G.worn(read()).find(Boolean)?.id||0;
     }
     openView('journey');
   }

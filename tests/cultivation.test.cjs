@@ -11,14 +11,14 @@ function medicine(s,i=0){
 }
 test('常驻明细、试穿、加算和两种药效使用同一份数值',()=>{
   const s=example('max'),f=G.forecast(s);
-  assert.deepEqual(f.sources.map(a=>a[1]),[40,16,16,16,16,15,10,15,40,20,15,15]);
-  assert.equal(f.pct,234);assert.equal(f.current,G.rate(s));
-  const without=s.equip.slice();without[3]=null;
-  assert.equal(G.forecast(s,without).pct,234-16-15-10-15);
+  assert.deepEqual(f.sources.map(a=>a[1]),[40,16,16,16,16,15,10,15,40,15,15]);
+  assert.equal(f.pct,214);assert.equal(f.current,G.rate(s));
+  const without=G.worn(s);without[7]=null;
+  assert.equal(G.forecast(s,without).pct,214-16-15-10-15);
   assert.equal(G.forecast(s,without).current,G.rate(s,without));
-  assert.equal(G.consume(s,2),'');assert.equal(G.bonuses(s).speed,254);
+  assert.equal(G.consume(s,2),'');assert.equal(G.bonuses(s).speed,234);
   medicine(s,2);
-  assert.equal(G.bonuses(s).speed,264);
+  assert.equal(G.bonuses(s).speed,244);
   assert.equal(G.forecast(s).permanent,f.permanent);
   assert.equal(G.forecast(s).current,G.rate(s));
   assert.ok(G.forecast(s).saved>0);
@@ -136,7 +136,7 @@ test('所有境界掉落、炼器、铸造神装、洗练和重铸都只随机�
     assert.match(X.act(s,'legend',1,random),/铸成/);check(s.vault[0]);
     assert.equal(G.equip(s,s.vault[0].id),'');
     assert.equal(G.forecast(s).pct,10+15+10);
-    assert.deepEqual(reload(s).equip,s.equip);
+    assert.deepEqual(reload(s).divineEquip,s.divineEquip);
   }
 });
 test('未满级旧装备可保留聚气，解锁洗练或重铸后永久移除',()=>{
@@ -155,7 +155,7 @@ test('未满级旧装备可保留聚气，解锁洗练或重铸后永久移除',
   }
 });
 test('满级洗练保持旧锁定词条，原有聚气不再提高评分',()=>{
-  const s=example('sword'),r=rng(31415),item=s.equip[0];
+  const s=example('sword'),r=rng(31415),item=s.divineEquip[0];
   item.pins=[0];s.paths.sand=5000;
   const speed=item.mods[0].slice();
   assert.equal(speed[0],'speed');

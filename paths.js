@@ -14,7 +14,12 @@ function create(rewardDivisor=1){
     [14,8,'涅槃','每轮历练濒死时复生一次，回复 35% 气血'],
     [15,9,'龙威','提高攻击、防御与气血各 10%'],[31,9,'连雷','每次出手连击两次']
   ].map(([mob,z,skill,desc],id)=>({id,mob,z,skill,desc}));
-  const traits=[['骁勇','atk',6],['坚韧','def',10],['长生','hp',8],['聪慧','arts',9],['聚灵','speed',10]];
+  const traits=[['骁勇','atk',6],['坚韧','def',10],['长生','hp',8],['聪慧','arts',9]];
+  // Retire 聚灵 without rerolling pets, including the pending second hatch.
+  function migratePetTraits(x){
+    if(!Array.isArray(x?.pets))return;
+    for(const p of [...x.pets,x.hatch])if(p?.trait===4)p.trait=3;
+  }
   const treasures=[
     ['诛仙剑','提高暴击率，暴击追加剑气','剑灵 · 剑气伤害提高 35%'],
     ['混元鼎','每四回合回复气血，提高炼丹与炼器成功率','丹灵 · 回合开始时气血不足一半，获得减伤'],
@@ -231,7 +236,8 @@ function create(rewardDivisor=1){
   }
   function setCounts(equipment){
     const count=list(sets.length);
-    for(const g of equipment)if(g)count[g.zone]++;
+    // Both rows contribute to the same set. A fifth piece cannot remove or repeat its bonus.
+    for(const g of equipment)if(g&&count[g.zone]<4)count[g.zone]++;
     return count;
   }
   function add(s,equipment,a,apply){
@@ -249,7 +255,7 @@ function create(rewardDivisor=1){
     apply('speed',x.build[1]*arrayBonus,'聚灵阵');
     const buddy=x.pets[x.companion];
     if(buddy){
-      const [,key,v]=traits[buddy.trait];apply(key,v*(buddy.rare?2:1),buddy.rare?'变异灵宠 · 聚灵':'灵宠 · 聚灵');
+      const [,key,v]=traits[buddy.trait];a[key]+=v*(buddy.rare?2:1);
       if(x.companion===7){a.atk+=10;a.hp+=10;a.def+=10}
     }
     if(x.artifact===0)a.crit+=artifactStats(s).crit;
@@ -511,7 +517,7 @@ function create(rewardDivisor=1){
 
   const washCost=g=>(g.q+1)*(1+(g.pins?.length||0)*2);
   function gearAction(s,g,key,i=0,rng=Math.random){
-    if(!g||![...s.equip,...s.bag,...s.vault].includes(g))return '装备不在行囊中';
+    if(!g||G.findGear(s,g.id)!==g)return '未找到这件装备';
     const x=s.paths;
     if(key==='inscribe'){
       const level=(g.mark||0)+1;
@@ -604,7 +610,7 @@ function create(rewardDivisor=1){
     for(let j=0;j<r.gems;j++)x.gems[pick(3,rng)]++;
     b.reward.stones=r.stones;b.reward.kills=1;b.wins=1;
   }
-  return {bind:api=>G=api,init,valid,validGear,pets,traits,treasures,buildings,styles,ranks,rankLevel,rankCost,
+  return {bind:api=>G=api,init,valid,validGear,migratePetTraits,pets,traits,treasures,buildings,styles,ranks,rankLevel,rankCost,
     treasureQuest,readyTreasure,deeds,record,spiritCount,spiritCost,needsEssence,canAwaken,migrateTreasures,applySwitch,waitingForMap,cauldronGuard,
     shop,medicines,gems,sets,legends,omens,towerMods,maxFloor,setCounts,add,petNeed,buildCost,artNeed,
     learnCost,success,yields,clock,drops,feedable,foodValue,devour,act,washCost,gearAction,petAttack,support,

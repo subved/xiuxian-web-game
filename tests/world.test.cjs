@@ -453,8 +453,8 @@ test('普通行囊满且全部锁定时，神装仍进神藏，任何分解路�
   const g=godItem(s,0);assert.equal(G.keep(s,g),0);assert.equal(s.vault.length,1);
   assert.equal(G.recycleList(s).length,0);
   assert.equal(G.recycle(s,[...s.bag,g].map(it=>it.id)),0);assert.deepEqual(s.bag,before);
-  assert.equal(G.equip(s,g.id),'');assert(G.toggleLock(s,g.id));assert.equal(s.equip[0].locked,true);
-  assert.equal(G.unequip(s,0),'');assert.equal(s.vault[0],g);
+  assert.equal(G.equip(s,g.id),'');assert(G.toggleLock(s,g.id));assert.equal(s.divineEquip[0].locked,true);
+  assert.equal(G.unequip(s,4),'');assert.equal(s.vault[0],g);
   G.toggleLock(s,s.bag[0].id);assert(G.recycle(s,[s.bag[0].id])>0);
   assert.deepEqual(reload(s),s);
 });
@@ -462,10 +462,10 @@ test('神装具有成长基础属性与四项独立神通',()=>{
   const s=G.fresh(0,half);
   for(let i=0;i<4;i++)G.keep(s,godItem(s,i));
   assert.equal(G.equipAll(s),4);assert.equal(G.divineCount(s),4);
-  const base=G.boost(s,s.equip[0]);s.lv=10;assert(G.boost(s,s.equip[0])>base);
+  const base=G.boost(s,s.divineEquip[0]);s.lv=10;assert(G.boost(s,s.divineEquip[0])>base);
   // Use the same set beyond the three early zones to isolate the relic passives.
-  for(const g of s.equip)g.zone=3;
-  const ordinary=reload(s);
+  for(const g of s.divineEquip)g.zone=3;
+  const ordinary=reload(s);ordinary.equip=ordinary.divineEquip;ordinary.divineEquip=G.slots.map(()=>null);
   for(const g of ordinary.equip){g.value=G.boost(s,g);g.q=4}
   assert.equal(G.bonuses(s).speed-G.bonuses(ordinary).speed,15);
   for(const p of [s,ordinary]){

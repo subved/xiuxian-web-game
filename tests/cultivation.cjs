@@ -16,7 +16,7 @@ function example(name,game=G){
   // Historical V11.6 builds exercise legacy saves. V11.7 no longer rolls speed.
   const stats=['atk','def','hp','arts','critDmg'];
   const slotWithSpeed=mid?2:max?4:3;
-  s.equip=[0,1,2,3].map(i=>{
+  s[mid||!s.divineEquip?'equip':'divineEquip']=[0,1,2,3].map(i=>{
     const z=[9,6,8,7][i],it=mid?game.makeGear(s,3,i,3,random):
       max&&i===0?game.rollRelic(s,7,false,()=>0):game.legend(s,z,random);
     const keys=i<slotWithSpeed?['speed',...stats]:stats;
@@ -26,7 +26,7 @@ function example(name,game=G){
   if(max){
     x.artOwned[4]=true;x.artifact=4;x.artLv=10;x.spirits[4]=true;
     x.eggs[0]=1;game.X.act(s,'hatch',0,random);
-    Object.assign(x.pets[0],{trait:4,rare:true});
+    Object.assign(x.pets[0],{trait:3,rare:true});
   }
   return game.restore(JSON.stringify(s));
 }
@@ -81,14 +81,14 @@ function sensitivity(){
   row(mid,'改为同身份灵犀谷', (s,x)=>{x.rank[1]=x.rank[0];s.sect=1});
   row(mid,'改为外门弟子',(s,x)=>x.rank[s.sect]=0);
   row(mid,'四阶山河图',(_,x)=>{x.artOwned[4]=true;x.artifact=4;x.artLv=4});
-  for(const rare of [false,true])row(mid,rare?'变异聚灵灵宠':'普通聚灵灵宠',(s,x)=>{
+  for(const rare of [false,true])row(mid,rare?'变异聪慧灵宠':'普通聪慧灵宠',(s,x)=>{
     x.eggs[0]=1;G.X.act(s,'hatch',0,rng(712));
-    Object.assign(x.pets[0],{trait:4,rare});
+    Object.assign(x.pets[0],{trait:3,rare});
   });
   row(mid,'少一条 8% 聚气',s=>s.equip[0].mods[0]=['crit',4]);
   row(late,'原配装',()=>{});
-  row(late,'吞星灵戒换普通神戒',s=>delete s.equip[3].seal);
-  row(late,'第 4 件装备增加 14% 聚气',s=>s.equip[3].mods[4]=['speed',14]);
+  row(late,'吞星灵戒换普通神戒',s=>delete s.divineEquip[3].seal);
+  row(late,'第 4 件装备增加 14% 聚气',s=>s.divineEquip[3].mods[4]=['speed',14]);
   row(late,'改为同身份灵犀谷',(s,x)=>{x.rank[1]=x.rank[0];s.sect=1});
   return rows;
 }
