@@ -32,7 +32,9 @@ async function lab(){
 }
 async function main(){
   global.devicePixelRatio=2;
-  for(const name of ['sword-jade','sword-peach','realmscapes',...Array.from({length:7},(_,i)=>['legends'+i,'duel'+i]).flat()]){
+  const portraits=['wanderer','spirits','ancients','wilds','beyond','thicket','celestials','tempest',
+    'mountain-lords','ancient-lords'];
+  for(const name of [...portraits,'sword-jade','sword-peach','realmscapes',...Array.from({length:7},(_,i)=>['legends'+i,'duel'+i]).flat()]){
     const image=await loadImage(path.join(__dirname,'../../dist/art/'+name+'.webp'));
     art.install(name,image);
   }
@@ -57,6 +59,32 @@ async function main(){
   const f={arena,zone:0,mob:0,w:W/2,h:H/2,now:2000,time:1,
     settings:{fps:60,particles:1,eco:false,dpr:2,quality:2,name:'极致'},reduced:false,female:true};
   const {createCanvas}=require('@napi-rs/canvas');
+  // Keep the opponent, stage and clock fixed. Both cached sprites must
+  // change when toggled, and match their original pixels on returning.
+  function sides(portraits){
+    engine.draw({...f,settings:{...f.settings,portraits}});
+    assert.ok(arena.hasAttribute('data-portrait'));
+    return [W/4,3*W/4].map(x=>{
+      const patch=new Uint8Array(96*96*4);
+      gl.readPixels(x-48,H/2-48,96,96,gl.RGBA,gl.UNSIGNED_BYTE,patch);
+      return createHash('sha256').update(patch).digest('hex');
+    });
+  }
+  const full=sides(false),heads=sides(true);
+  assert.notEqual(full[0],heads[0],'hero texture not refreshed');
+  assert.notEqual(full[1],heads[1],'enemy texture not refreshed');
+  assert.deepEqual(sides(false),full);
+  const smooth={...f.settings,quality:0,dpr:1};
+  engine.draw({...f,settings:smooth,density:art.battleDpr(f.w,f.h,smooth,global.devicePixelRatio)});
+  assert.deepEqual([engine.canvas.width,engine.canvas.height],[540,270]);
+  assert.deepEqual(sides(false),full,'changing density left stale sprite textures');
+  const faces=new Set();
+  for(let i=0;i<G.beasts.length;i++){
+    const g=createCanvas(128,128).getContext('2d');
+    assert.ok(art.paintMonster(g,128,i,0,true),'missing portrait '+i);
+    faces.add(createHash('sha256').update(g.getImageData(0,0,128,128).data).digest('hex'));
+  }
+  assert.equal(faces.size,G.beasts.length);
   const enemies=new Set(),actions=new Set(),cells=new Set();
   function verifyCel(paint,label){
     const ctx=createCanvas(180,180).getContext('2d');paint(ctx);

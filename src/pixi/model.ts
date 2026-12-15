@@ -1,10 +1,10 @@
 // Render-only snapshots. This boundary never includes the player's save or RNG.
 export interface DrawSettings {
-  dpr:number; fps:number; particles:number; eco:boolean; quality:number; name:string
+  dpr:number; fps:number; particles:number; eco:boolean; quality:number; name:string; portraits?:boolean
 }
 export interface Frame {
   sky:HTMLCanvasElement; arena:HTMLElement; w:number; h:number; now:number; time:number;
-  settings:DrawSettings; reduced:boolean; female:boolean; zone:number; mob:number;
+  settings:DrawSettings; density?:number; reduced:boolean; female:boolean; zone:number; mob:number;
 }
 export interface Cast {
   at:number; duration:number; school:number; critical:boolean; incoming:boolean;
@@ -21,11 +21,13 @@ export interface GPU {
 export interface Point {x:number;y:number;r:number}
 export interface Graphics {
   revision:(name:string)=>number;
-  heroSheet:(female:boolean)=>string;
+  battleDpr:(w:number,h:number,o:DrawSettings,device:number)=>number;
+  heroSheet:(female:boolean,portraits?:boolean)=>string;
+  faceSheet:(mob:number)=>string;
   bladeTip:(female:boolean)=>{x:number;y:number};
   anchor:(host:HTMLElement,selector:string,w:number,h:number,side:number)=>Point;
-  paintHero:(g:CanvasRenderingContext2D,size:number,female:boolean,index:number)=>void;
-  paintMonster:(g:CanvasRenderingContext2D,size:number,mob:number,pose:number)=>boolean;
+  paintHero:(g:CanvasRenderingContext2D,size:number,female:boolean,index:number,portraits?:boolean)=>void;
+  paintMonster:(g:CanvasRenderingContext2D,size:number,mob:number,pose:number,portraits?:boolean)=>boolean;
   action:(f:Frame,a:Point,b:Point,cue?:Cast)=>{
     cue?:Cast;p:number;frame:number;dx:number;dy:number;dash:number;gather:number;
     enemyFrame:number;move:string;air:number;brace:number;drive:number;reflected:boolean;

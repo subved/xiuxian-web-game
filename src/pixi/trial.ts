@@ -102,7 +102,7 @@ function frame(f:Frame,speed:number,isCovered:boolean){
   const preview=arena.id!=='liveArena';
   if(!testing||f.reduced||isCovered||preview||loading||document.hidden)meter.pause();
   else {
-    const tag=[f.zone,speed,settings.name,settings.fps,f.w,f.h,Math.min(devicePixelRatio||1,settings.dpr)].join('/');
+    const tag=[f.zone,speed,settings.name,settings.fps,f.w,f.h,f.density??Math.min(devicePixelRatio||1,settings.dpr)].join('/');
     meter.tick(current,now,tag);
   }
   if(changed||(testing&&now-lastTick>750)){visible();lastTick=now}
@@ -128,7 +128,7 @@ function report(){
   const note=a&&b&&a.tag!==b.tag?'两次采样的场景、画质或倍速不同，建议固定画质后再测。':
     '保持同一秘境、倍速和画质，两档各运行至少 20 秒。P95 帧间隔和超过 50 毫秒的慢帧占比越低越好。';
   return {note,error,roleSource,rows:[row('pixi'),row('native')],
-    text:['云岫问仙 V14.3 试玩 · '+(renderer?.version||'Canvas 2D'),error,row('pixi'),row('native')].filter(Boolean).join('\n')};
+    text:['云岫问仙 V14.4 试玩 · '+(renderer?.version||'Canvas 2D'),error,row('pixi'),row('native')].filter(Boolean).join('\n')};
 }
 document.addEventListener('visibilitychange',()=>{meter.pause()});
 window.addEventListener('pagehide',()=>{

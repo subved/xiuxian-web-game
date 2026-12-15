@@ -21,10 +21,24 @@ test('正式版、试玩版、试听和离线结算共用相同资源地址',asy
   assert.ok(read('battle.js').includes('pixi/'+trial.match(/src="(engine\.js\?[^"]+)"/)[1]));
 });
 
-test('关闭动态效果跳过妖兽动作图，原地恢复时按需加载一次',()=>{
+test('战斗分辨率按画质提升，受设备密度、长宽和总像素限制',()=>{
+  const {battleDpr}=require(path.join(root,'landscape.js')).YunScenery;
+  for(const [quality,eco,expected] of [[0,true,1],[0,false,1.5],[1,false,2.25],[2,false,3]]){
+    assert.equal(battleDpr(390,240,{quality,eco},3.5),expected);
+  }
+  const high={quality:2,eco:false};
+  assert.equal(battleDpr(390,240,high,2.625),2.625);
+  for(const [w,h] of [[1024,128],[128,768],[750,500]]){
+    assert.equal(battleDpr(w,h,high,3),2,w+'×'+h);
+  }
+});
+
+function battleLoader(){
   const urls=[];
-  let frame,reduced=true;
-  const arena={dataset:{mob:'35'}};
+  let frame,now=0;
+  const arena={dataset:{}};
+  const settings={fps:30,quality:1};
+  const display={state:{sex:'male',speed:3},view:'zones',settings,reduced:false};
   const canvas={parentElement:arena,clientWidth:390,clientHeight:240,dataset:{zone:'0'}};
   const window={YunBattle:{frame:()=>true},Image:class{
     set src(url){urls.push(url);this.onload()}
@@ -34,13 +48,39 @@ test('关闭动态效果跳过妖兽动作图，原地恢复时按需加载一�
   const ctx=vm.createContext({window,document,requestAnimationFrame:cb=>frame=cb,setTimeout:cb=>cb()});
   for(const name of ['motion.js','landscape.js'])vm.runInContext(read(name),ctx);
   const scene=window.YunScenery;
-  scene.start(()=>({state:{sex:'male',speed:3},view:'zones',settings:{fps:30},reduced}));
-  frame(1000);
+  scene.start(()=>display);
+  return {scene,urls,draw(mob,{portraits=false,reduced=false}={}){
+    arena.dataset.mob=String(mob);
+    settings.portraits=portraits;display.reduced=reduced;
+    frame(now+=1000);
+  }};
+}
+
+test('关闭动态效果跳过妖兽动作图，原地恢复时按需加载一次',()=>{
+  const {scene,urls,draw}=battleLoader();
+  draw(35,{reduced:true});
   assert.equal(scene.ready(35,false,true),true);
   assert.equal(scene.ready(35,false),false);
   const actions=()=>urls.filter(u=>u.includes('duel2.webp')).length;
   assert.equal(actions(),0);
-  reduced=false;frame(2010);frame(2100);
+  draw(35);draw(35);
   assert.equal(scene.ready(35,false),true);
   assert.equal(actions(),1);
+});
+
+test('头像模式只请求当前对手和共用立绘，切回全身后按需加载动作',()=>{
+  const {scene,urls,draw}=battleLoader();
+  const names=(from=0)=>urls.slice(from).map(url=>path.basename(url.split('?')[0],'.webp')).sort();
+  const portraits={portraits:true};
+  draw(32,portraits);
+  assert.deepEqual(names(),['realmscapes','wanderer','wilds']);
+  assert.equal(scene.ready(32,false,false,true),true);
+  assert.equal(scene.ready(32,false),false);
+  draw(31,portraits);draw(35,portraits);draw(35,portraits);
+  assert.deepEqual(names(),['ancient-lords','mountain-lords','realmscapes','wanderer','wilds']);
+  assert.equal(scene.ready(35,false,false,true),true);
+  const before=urls.length;
+  draw(35);draw(35,portraits);draw(35);
+  assert.equal(scene.ready(35,false),true);
+  assert.deepEqual(names(before),['duel2','legends2','sword-jade']);
 });

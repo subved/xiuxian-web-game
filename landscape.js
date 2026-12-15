@@ -76,8 +76,21 @@ function temple(g,x,y,s,col){
 const artBase=typeof document!=='undefined'&&document.documentElement?.dataset.edition==='pixi'?'../art/':'art/';
 const books=new Map();
 const {action,beat,strike}=root.YunMotion||require('./motion.js').YunMotion;
-const heroSheet=female=>female?'sword-peach':'sword-jade';
-let currentSheet=-1,lastVisit=-1;
+const heroSheet=(female,portraits=false)=>portraits?'wanderer':female?'sword-peach':'sword-jade';
+const faces=['spirits','ancients','wilds','beyond','thicket','celestials','tempest'];
+// Portrait slots follow the two map covers, independently of encounter order.
+const lords=[35,39,43,47,5,13,19,23,2,31];
+function faceSheet(mob){
+  const n=lords.indexOf(mob);
+  return n<0?faces[mob>>4]:n<6?'mountain-lords':'ancient-lords';
+}
+// Only the small arena gets the extra density. Keep full-screen scenery at
+// its original budget, and cap both GPU and 2D surfaces on large tablets.
+function battleDpr(w,h,o,device=root.devicePixelRatio||1){
+  const cap=o.eco?1:([1.5,2.25,3][o.quality]??o.dpr??1);
+  return Math.min(device,cap,2048/w,1536/h,Math.sqrt(1500000/(w*h)));
+}
+let currentSheet=null,lastVisit=-1;
 const decks=[];
 function install(name,image){books.set(name,image)}
 function requestSheet(name){
@@ -85,36 +98,38 @@ function requestSheet(name){
   const img=new root.Image();
   books.set(name,null);
   img.onload=()=>{if(books.has(name))install(name,img)};
-  img.onerror=()=>{setTimeout(()=>{if(!books.get(name)){books.delete(name);currentSheet=-1}},30000)};
-  img.src=artBase+name+'.webp?v=v14.3';
+  img.onerror=()=>{setTimeout(()=>{if(!books.get(name)){books.delete(name);currentSheet=null}},30000)};
+  const version=/^(sword-|legends|duel)/.test(name)?'v14.4':'v14.3';
+  img.src=artBase+name+'.webp?v='+version;
 }
-function prepare(mob,female,reduced){
-  requestSheet(heroSheet(female));requestSheet('realmscapes');
+function prepare(mob,female,reduced,portraits){
+  requestSheet(heroSheet(female,portraits));requestSheet('realmscapes');
   if(mob>=0&&mob<112){
-    const id=mob>>4;
+    const id=portraits?faceSheet(mob):mob>>4;
     // Motion may be restored without a change of opponent.
-    if(!reduced)requestSheet('duel'+id);
+    if(!portraits&&!reduced)requestSheet('duel'+id);
     if(id===currentSheet)return;
     currentSheet=id;
-    requestSheet('legends'+id);
+    requestSheet(portraits?id:'legends'+id);
     // Idle and action cels travel as one group in the cache.
     const at=decks.indexOf(id);
     if(at!==-1)decks.splice(at,1);
     decks.push(id);
     if(decks.length>3){
       const old=decks.shift();
-      books.delete('legends'+old);books.delete('duel'+old);
+      if(typeof old==='string')books.delete(old);
+      else{books.delete('legends'+old);books.delete('duel'+old)}
     }
   }
 }
 function revision(name){return Number(!!books.get(name))}
-function ready(mob,female,reduced=false){
-  return !!(books.get(heroSheet(female))&&books.get('realmscapes')&&
-    books.get('legends'+(mob>>4))&&(reduced||books.get('duel'+(mob>>4))));
+function ready(mob,female,reduced=false,portraits=false){
+  return !!(books.get(heroSheet(female,portraits))&&books.get('realmscapes')&&
+    (portraits?books.get(faceSheet(mob)):books.get('legends'+(mob>>4))&&(reduced||books.get('duel'+(mob>>4)))));
 }
 function away(now){
   if(lastVisit<0||now-lastVisit<60000)return;
-  books.clear();decks.length=0;currentSheet=-1;lastVisit=-1;
+  books.clear();decks.length=0;currentSheet=null;lastVisit=-1;
 }
 function background(g,w,h,z){
   const img=books.get('realmscapes');
@@ -140,20 +155,39 @@ function paintCell(g,img,size,columns,slot){
   g.drawImage(img,(slot%columns)*side,Math.floor(slot/columns)*side,side,side,0,0,size,size);
   g.restore();
 }
-function paintHero(g,size,female,index){
-  const img=books.get(heroSheet(female));
+function medallion(g,img,size,columns,slot,trim){
+  const r=size/2;
+  g.save();
+  g.beginPath();g.arc(r,r,r*.965,0,tau);g.clip();
+  g.fillStyle='#162e32';g.fillRect(0,0,size,size);
+  paintCell(g,img,size,columns,slot);
+  for(const [radius,width,color] of [[.94,.056,'#10272b'],[.95,.024,trim],[.897,.012,'#ffedbdcf']]){
+    g.beginPath();g.arc(r,r,r*radius,0,tau);
+    g.strokeStyle=color;g.lineWidth=r*width;g.stroke();
+  }
+  g.restore();
+}
+function paintHero(g,size,female,index,portraits=false){
+  const img=books.get(heroSheet(female,portraits));
   if(!img){
     adept(g,size*.5,size*.5,size*.76,0,female,false,index>=5&&index<=8?1:0);
     return;
   }
-  paintCell(g,img,size,4,index);
+  if(portraits)medallion(g,img,size,2,+female,'#a5f0db');
+  else paintCell(g,img,size,4,index);
 }
 // Idle blade tips in units of the character anchor radius, shared by both renderers.
 const bladeTips=[{x:.77,y:-.888},{x:.794,y:-.927}];
 function bladeTip(female){return bladeTips[+female]}
-function paintMonster(g,size,mob,frame=0){
+function paintMonster(g,size,mob,frame=0,portraits=false){
   if(mob<0||mob>=112||frame<0||frame>2)return false;
   const deck=mob>>4,slot=mob%16;
+  if(portraits){
+    const img=books.get(faceSheet(mob)),n=lords.indexOf(mob);
+    if(!img)return false;
+    medallion(g,img,size,n<0?4:n<6?3:2,n<0?slot:n%6,'#f6ce87');
+    return true;
+  }
   // Each row of four idle figures maps to four attack/recoil pairs.
   const action=frame&&books.get('duel'+deck);
   const img=action||books.get('legends'+deck);
@@ -173,8 +207,14 @@ function nativeBattle(g,f,a,b,clock){
   const t=f.reduced||f.settings.eco?0:clock;
   const {arena,mob,female}=f;
   const r=a.r,boss=arena.classList.contains('boss');
-  const size=r*2.64,h=b.r*(boss?2.32:2.04);
-  const right=ey+b.r*1.1-.48*h;
+  const {portraits}=f.settings,dpr=f.density;
+  const size=r*(portraits?2:2.64),h=b.r*(portraits?2:boss?2.32:2.04);
+  const right=portraits?ey:ey+b.r*1.1-.48*h;
+  function place(x,y,span){
+    const px=Math.round(span*dpr);
+    g.translate(Math.round(x*dpr-px/2)/dpr,Math.round(y*dpr-px/2)/dpr);
+    return px/dpr;
+  }
   const charge=arena.classList.contains('danger');
   g.save();
   const shadow=(x,y,s)=>{
@@ -190,19 +230,19 @@ function nativeBattle(g,f,a,b,clock){
   if(brace>0&&!f.settings.eco)halo(g,ex,right,h*.76,'#ffb05b',brace*.39);
   if(cue&&dash&&f.settings.quality&&!f.settings.eco){
     g.save();g.globalAlpha=.25*dash;g.translate(a.x+dx*.41-size*.5,y-size*.5);
-    paintHero(g,size,female,frame<8?Math.max(4,frame-1):7);g.restore();
+    paintHero(g,size,female,frame<8?Math.max(4,frame-1):7,portraits);g.restore();
   }
-  g.save();g.translate(ex-h*.5,right-h*.5-vanished*b.r*.52);
+  g.save();
   g.globalAlpha=1-vanished;
-  const painted=paintMonster(g,h,mob,enemyFrame);
+  const painted=paintMonster(g,place(ex,right-vanished*b.r*.52,h),mob,enemyFrame,portraits);
   if(painted!==arena.hasAttribute('data-portrait'))arena.toggleAttribute('data-portrait',painted);
   g.restore();
-  g.save();g.translate(x-size*.5,y-size*.5);
+  g.save();
   if(cue?.loss)g.globalAlpha=1-fall*.8;
-  paintHero(g,size,female,frame);g.restore();
+  paintHero(g,place(x,y,size),female,frame,portraits);g.restore();
   if(flash)halo(g,ex,right,b.r*1.4,cue?.critical?'#ffcc64':'#a9eeff',flash*.73);
   if(reflected)halo(g,ex,right,b.r,'#74daff',.36*(1-fall));
-  if(!cue&&t&&revision(heroSheet(female))){
+  if(!portraits&&!cue&&t&&revision(heroSheet(female))){
     const tip=bladeTip(female);
     halo(g,x+r*tip.x,y+r*tip.y,r*(.115+.065*sin(t*4)),'#fff2c9',.86);
   }
@@ -415,7 +455,7 @@ function start(read,sample=()=>{}){
   const background=document.createElement('canvas'),data={tap:-1e5,count:42};
   let last=-1e5,cacheKey='',clock=0,previousTarget=null,lastArena,actor,foe;
   const target=(canvas,w,h,dpr)=>{
-    const dw=Math.max(1,Math.floor(w*dpr)),dh=Math.max(1,Math.floor(h*dpr));
+    const dw=Math.max(1,Math.round(w*dpr)),dh=Math.max(1,Math.round(h*dpr));
     if(canvas.width!==dw||canvas.height!==dh){canvas.width=dw;canvas.height=dh}
     const g=canvas.getContext('2d');g.setTransform(dpr,0,0,dpr,0,0);return g;
   };
@@ -442,13 +482,13 @@ function start(read,sample=()=>{}){
     const w=canvas.clientWidth,h=canvas.clientHeight;
     if(w&&h){
       sample(now,fps,!reduced&&!o.eco&&o.preset===-1&&(!modal||modal==='showcase'));
-      const dpr=Math.min(root.devicePixelRatio||1,o.dpr);
+      const dpr=stage?battleDpr(w,h,o):Math.min(root.devicePixelRatio||1,o.dpr);
       // One frame clock drives either renderer. UI and simulation never depend on it.
       const frame=stage&&{
-        sky:stage,arena:stage.parentElement,w,h,now,time:clock,settings:o,reduced,
+        sky:stage,arena:stage.parentElement,w,h,now,time:clock,settings:o,density:dpr,reduced,
         female:s.sex==='female',zone:Number(stage.dataset.zone),mob:Number(stage.parentElement.dataset.mob)
       };
-      if(frame){lastVisit=now;prepare(frame.mob,frame.female,reduced)}
+      if(frame){lastVisit=now;prepare(frame.mob,frame.female,reduced,o.portraits)}
       if(frame&&root.YunBattle?.frame(frame,s.speed,!!modal)){
         if(reduced||o.eco)setTimeout(()=>requestAnimationFrame(loop),o.eco?46:300);
         else requestAnimationFrame(loop);
@@ -476,5 +516,5 @@ function start(read,sample=()=>{}){
   requestAnimationFrame(loop);
   return {inhale(){data.tap=performance.now()}};
 }
-root.YunScenery={start,revision,install,ready,heroSheet,bladeTip,paintHero,paintMonster,beat,strike,action,anchor,landscape,weatherAt,seal,halo,bolt,adept,circle,line,leaf,temple};
+root.YunScenery={start,revision,install,ready,battleDpr,heroSheet,faceSheet,bladeTip,paintHero,paintMonster,beat,strike,action,anchor,landscape,weatherAt,seal,halo,bolt,adept,circle,line,leaf,temple};
 })(typeof window==='undefined'?module.exports:window);

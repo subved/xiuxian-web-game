@@ -4,7 +4,7 @@
   function loadEngine(base) {
     return new Promise((resolve, reject) => {
       const script = document.createElement("script");
-      script.src = base + "pixi/engine.js?v=v14.3";
+      script.src = base + "pixi/engine.js?v=v14.4";
       const timer = setTimeout(() => finish(false), 12e3);
       const finish = (ok) => {
         clearTimeout(timer);
@@ -182,6 +182,7 @@
     visible();
   }
   function frame(f, speed, isCovered) {
+    var _a;
     const { arena, now, settings } = f;
     if (bound !== arena && bound) detach();
     if (selected === "pixi" && !renderer && !loading) void init();
@@ -208,7 +209,7 @@
     const preview = arena.id !== "liveArena";
     if (!testing || f.reduced || isCovered || preview || loading || document.hidden) meter.pause();
     else {
-      const tag = [f.zone, speed, settings.name, settings.fps, f.w, f.h, Math.min(devicePixelRatio || 1, settings.dpr)].join("/");
+      const tag = [f.zone, speed, settings.name, settings.fps, f.w, f.h, (_a = f.density) != null ? _a : Math.min(devicePixelRatio || 1, settings.dpr)].join("/");
       meter.tick(current, now, tag);
     }
     if (changed || testing && now - lastTick > 750) {
@@ -238,7 +239,7 @@
       error,
       roleSource,
       rows: [row("pixi"), row("native")],
-      text: ["云岫问仙 V14.3 试玩 · " + ((renderer == null ? void 0 : renderer.version) || "Canvas 2D"), error, row("pixi"), row("native")].filter(Boolean).join("\n")
+      text: ["云岫问仙 V14.4 试玩 · " + ((renderer == null ? void 0 : renderer.version) || "Canvas 2D"), error, row("pixi"), row("native")].filter(Boolean).join("\n")
     };
   }
   document.addEventListener("visibilitychange", () => {

@@ -36,6 +36,9 @@ test('V12 三档和省电偏好可升级，旧版音量、天气仍然保留',()
   vm.runInNewContext(fs.readFileSync(require.resolve('../presentation.js'),'utf8'),env);
   const parse=env.window.YunPresentation.settings;
   assert.equal(parse(null).preset,-1);
+  assert.equal(parse({preset:2}).portraits,false);
+  assert.equal(parse({portraits:'false'}).portraits,false);
+  assert.equal(parse({portraits:true}).portraits,true);
   for(const quality of [0,1,2]){
     const pref=parse({quality,fps:30,weather:'rain',ambient:18});
     assert.equal(pref.preset,quality+1);

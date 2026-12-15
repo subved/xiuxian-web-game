@@ -4,7 +4,7 @@
 'use strict';
 const trial=typeof document!=='undefined'&&document.documentElement?.dataset.edition==='pixi';
 const standardPrefs='yunxiu.senses.v12',prefs=trial?'yunxiu.pixi.senses.v1':standardPrefs;
-const defaults={driver:'pixi',music:47,ambient:30,battle:56,ui:58,ding:68,weather:'auto',quality:1,fps:30,shake:true,eco:false,preset:-1,autoEco:true,sleep:true,skip:true};
+const defaults={driver:'pixi',portraits:false,music:47,ambient:30,battle:56,ui:58,ding:68,weather:'auto',quality:1,fps:30,shake:true,eco:false,preset:-1,autoEco:true,sleep:true,skip:true};
 const choices={driver:['pixi','native'],weather:['auto','clear','mist','rain','snow'],quality:[0,1,2],preset:[-1,0,1,2,3],fps:[30,60]};
 function settings(raw){
   const result={...defaults};
@@ -152,6 +152,11 @@ function create({get,btn,icon,beast,pet,popup,notify,toggle,close,G}){
     if(motion.matches||get().state.reduced)return '已减少动态效果';
     return (active.idle?'挂机省电':(o.preset===-1?'自动 · ':'')+active.name)+'　'+active.fps+' 帧上限';
   }
+  function battleLook(){
+    return `<div class="avLabel"><strong>战斗形象</strong><small>${o.portraits?'头像特写 · 保留技能特效':'全身动作 · 展示出招与受击'}</small></div>
+      <div class="avSelect" role="group" aria-label="战斗形象">${['全身动作','圆形头像'].map((name,i)=>
+        `<button data-a="fx-look" data-id="${i}" aria-pressed="${o.portraits===!!i}" class="${o.portraits===!!i?'selected':''}">${name}</button>`).join('')}</div>`;
+  }
   function options(){
     const s=get().state;
     const selector=(k,labels)=>`<div class="avSelect">${labels.map((v,i)=>btn('fx-'+k,v,o[k]===choices[k][i]?'selected':'',i)).join('')}</div>`;
@@ -162,7 +167,8 @@ function create({get,btn,icon,beast,pet,popup,notify,toggle,close,G}){
       '<a class="labLink" href="./lab/index.html">测试本机战斗帧率 ›</a>':'';
     panel('画质与省电',`<div class="qualityLine"><strong id="qualityStatus">${summary(status)}</strong><small id="deviceAdvice">设备建议 · ${status.recommended}</small></div>
       <div class="avSelect profiles">${modes.map((name,i)=>`<button data-a="fx-preset" data-id="${i}" aria-pressed="${o.preset===i-1}" class="${o.preset===i-1?'selected':''}">${name}</button>`).join('')}</div>
-      <p class="jNote">省电 15 帧，流畅 30 帧，高清与极致最高 60 帧。自动模式会在持续掉帧时降低画质。</p>
+      <p class="jNote">省电 15 帧，流畅 30 帧，高清与极致最高 60 帧。高分屏可选极致，看清更多衣纹细节。自动模式会在持续掉帧时降低画质。</p>
+      ${battleLook()}
       ${!trial&&root.YunBattle?`<div class="avLabel"><strong>战斗渲染</strong><small id="battleDriver">${root.YunBattle.status()}</small></div>
       <div class="avSelect drivers">${['PixiJS','Canvas'].map((name,i)=>btn('fx-engine',name,root.YunBattle.active()===(i?'native':'pixi')?'selected':'',i)).join('')}</div>`:''}
       ${switcher('autoEco','5 分钟无操作自动省电')}
@@ -192,6 +198,7 @@ function create({get,btn,icon,beast,pet,popup,notify,toggle,close,G}){
       <div class="unit"><div class="rim">${face}</div><strong>${sp.name}</strong></div>
       <div class="unit enemy"><div class="rim">${beast(previewMob)}</div><strong>${G.beasts[previewMob]}</strong></div></div>
       <div class="avLabel"><strong>${G.schools[sp.school].name} · ${sp.name}</strong>${btn('fx-replay','再演一次','btn primary smallbtn')}</div>
+      ${battleLook()}
       <div class="sparControls">
         <select aria-label="演武对手" id="sparringPartner">${opponents}</select>
         <div class="avSelect paceSelect" role="group" aria-label="演武速度">${playback.map((n,i)=>`<button data-a="fx-pace" data-id="${i}" class="${pace===i?'selected':''}" aria-pressed="${pace===i}">${n} 倍</button>`).join('')}</div>
@@ -207,7 +214,7 @@ function create({get,btn,icon,beast,pet,popup,notify,toggle,close,G}){
     // Give the selected opponent time to decode before showing a one-off preview.
     const startWhenReady=()=>{
       if(get().modal!=='showcase')return;
-      if(root.YunScenery.ready(previewMob,get().state.sex==='female',read().reduced)||performance.now()>=deadline)playSkill();
+      if(root.YunScenery.ready(previewMob,get().state.sex==='female',read().reduced,o.portraits)||performance.now()>=deadline)playSkill();
       else timer=setTimeout(startWhenReady,80);
     };
     timer=setTimeout(startWhenReady,160);
@@ -238,6 +245,10 @@ function create({get,btn,icon,beast,pet,popup,notify,toggle,close,G}){
     }
     if(k==='engine'&&!trial){
       o.driver=id?'native':'pixi';root.YunBattle?.select(o.driver);store();return options();
+    }
+    if(k==='look'){
+      o.portraits=id===1;store();
+      return get().modal==='showcase'?showcase():options();
     }
     if(k==='graphic')return options();
     if(k==='gallery')return gallery();

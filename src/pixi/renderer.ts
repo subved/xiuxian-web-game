@@ -16,6 +16,12 @@ function position(o:Sprite,x:number,y:number,size:number,alpha=1,angle=0,ratio=1
   o.position.set(x,y);o.rotation=angle;o.alpha=alpha;
   o.scale.set(size/o.texture.width,size*ratio/o.texture.width);
 }
+// Snap the outer edges, not the center. Odd pixel widths need a half-pixel
+// center to avoid a second linear filter even on perfectly still frames.
+function place(o:Sprite,x:number,y:number,px:number,dpr:number,alpha:number){
+  const half=px/2;
+  position(o,(Math.round(x*dpr-half)+half)/dpr,(Math.round(y*dpr-half)+half)/dpr,px/dpr,alpha);
+}
 // Small monochrome textures are tinted per cast. Keep additive highlights off
 // the faces and reserve the brightest layer for the instant of contact.
 function schoolMark(g:CanvasRenderingContext2D,school:number){
@@ -108,14 +114,14 @@ export const createBattle:Factory=async (art,onLoss)=>{
   const sparks=Array.from({length:32},()=>add(sliver));
   const light=add(orb),spell=add(orb),trail=add(sliver),recoil=add(orb),glint=add(star);
   for(const o of [halo,edge,light,spell,trail,recoil,glint,...sparks])o.blendMode='add';
-  let room='',portrait=-1,poseKey='',portraitReady=-1;
+  let room='',monsterKey='',poseKey='';
   let lastHost:HTMLElement|undefined,actor:Point,foe:Point;
   let cast:Cast|undefined;
   const poses=new Map<number,Texture>(),monsterPoses=new Map<number,Texture>();
   function clearMonster(){
     enemy.texture=Texture.EMPTY;
     for(const tex of monsterPoses.values())if(tex!==Texture.EMPTY)tex.destroy(true);
-    monsterPoses.clear();portrait=-1;portraitReady=-1;
+    monsterPoses.clear();monsterKey='';
   }
   function free(o:Sprite){
     const t=o.texture;o.texture=Texture.EMPTY;
@@ -130,19 +136,20 @@ export const createBattle:Factory=async (art,onLoss)=>{
     clearPoses();free(scene);clearMonster();room='';
     cast=lastHost=undefined;
   }
-  function drawEnemy(f:Frame,index:number,dpr:number){
+  function drawEnemy(f:Frame,index:number,px:number){
     const {mob,arena}=f;
+    const {portraits}=f.settings;
+    if(portraits)index=0;
     const deck=mob>>4;
-    const loaded=art.revision('legends'+deck)+2*art.revision('duel'+deck);
-    if(mob!==portrait||portraitReady!==loaded){
-      clearMonster();portrait=mob;portraitReady=loaded;
-    }
+    const loaded=portraits?art.revision(art.faceSheet(mob)):art.revision('legends'+deck)+2*art.revision('duel'+deck);
+    const side=Math.min(portraits?336:192,px);
+    const key=[mob,side,portraits,loaded].join('/');
+    if(monsterKey!==key){clearMonster();monsterKey=key}
     // Keep at most three enemy textures, including multiple counters in one fight.
     let next=monsterPoses.get(index);
     if(!next){
-      const side=Math.min(304,Math.max(108,Math.ceil(foe.r*2.34*dpr)));
       let ready=false;
-      const drawn=bitmap(side,side,g=>{ready=art.paintMonster(g,side,mob,index)});
+      const drawn=bitmap(side,side,g=>{ready=art.paintMonster(g,side,mob,index,portraits)});
       if(!ready)drawn.destroy(true);
       next=ready?drawn:Texture.EMPTY;
       monsterPoses.set(index,next);
@@ -157,15 +164,15 @@ export const createBattle:Factory=async (art,onLoss)=>{
   function paint(f:Frame){
     if(destroyed||renderer.gl.isContextLost())throw new Error('WebGL context lost');
     const {arena,w,h,zone:z,female,now,settings:o}=f;
-    const dpr=Math.min(globalThis.devicePixelRatio||1,o.dpr,2048/w,1536/h);
+    const dpr=f.density??art.battleDpr(w,h,o,globalThis.devicePixelRatio||1);
     const key=[w,h,z,dpr,art.revision('realmscapes')].join('/');
     if(lastHost!==arena||key!==room){
       actor=art.anchor(arena,'.unit:not(.enemy) .rim',w,h,.26);
       foe=art.anchor(arena,'.unit.enemy .rim',w,h,.74);
       if(lastHost!==arena){cast=undefined;lastHost=arena}
       if(key!==room){
-        renderer.resize(w,h,dpr);portrait=-1;
-        const next=bitmap(w*dpr,h*dpr,g=>{g.scale(dpr,dpr);art.landscape(g,w,h,z)});
+        renderer.resize(w,h,dpr);
+        const next=bitmap(canvas.width,canvas.height,g=>{g.scale(canvas.width/w,canvas.height/h);art.landscape(g,w,h,z)});
         free(scene);scene.texture=next;scene.position.set(w/2,h/2);scene.width=w;scene.height=h;room=key;
       }
     }
@@ -187,13 +194,15 @@ export const createBattle:Factory=async (art,onLoss)=>{
     const a=actor,b=foe,r=a.r;
     const {cue,p,frame,dx,dy,dash,gather,fall,vanished,block,knock,flash,ex,ey,enemyFrame,brace,air:elevation,reflected}=art.action(f,a,b,cast);
     const u=a.x+dx,v=a.y+dy;
-    const side=Math.min(324,Math.max(132,Math.round(r*2.64*dpr)));
-    const identity=[female,side,art.revision(art.heroSheet(female))].join('/');
+    const {portraits}=o,heroSize=r*(portraits?2:2.64);
+    const heroPx=Math.round(heroSize*dpr),side=Math.min(portraits?416:336,heroPx);
+    const identity=[female,side,portraits,art.revision(art.heroSheet(female,portraits))].join('/');
     if(identity!==poseKey){clearPoses();poseKey=identity}
     function cel(index:number){
+      if(portraits)index=0;
       let value=poses.get(index);
       if(!value){
-        value=bitmap(side,side,g=>art.paintHero(g,side,female,index));
+        value=bitmap(side,side,g=>art.paintHero(g,side,female,index,portraits));
         poses.set(index,value);
       }
       return value;
@@ -202,8 +211,8 @@ export const createBattle:Factory=async (art,onLoss)=>{
     const color=cue?.critical?0xffcc65:ink[school]||0x93eeff;
     const charge=arena.classList.contains('danger');
     const boss=arena.classList.contains('boss');
-    const size=b.r*(boss?2.32:2.04);
-    const center=ey+b.r*1.1-size*.48-vanished*b.r*.52;
+    const size=b.r*(portraits?2:boss?2.32:2.04),enemyPx=Math.round(size*dpr);
+    const center=(portraits?ey:ey+b.r*1.1-size*.48)-vanished*b.r*.52;
     position(ground,u,a.y+r*1.12,r*2.48,1,0,.17);
     position(base,ex,b.y+b.r*1.10,b.r*(2.42-elevation*.55),(1-elevation*.69)*(1-vanished),0,.17);
     ring.tint=female?0xffd2e6:0xb8fff2;
@@ -221,16 +230,16 @@ export const createBattle:Factory=async (art,onLoss)=>{
       if(!ghost.visible)continue;
       const previous=frame<8?Math.max(3,frame-1-i):7-i;
       ghost.texture=cel(previous);ghost.tint=color;
-      position(ghost,a.x+dx*(.51-.34*i),v+2*i,r*2.64,(.3-.16*i)*dash);
+      position(ghost,a.x+dx*(.51-.34*i),v+2*i,heroSize,(.3-.16*i)*dash);
     }
     hero.texture=cel(frame);hero.tint=block>.63&&!cue?.guard?0xffc4ad:0xffffff;
-    position(hero,u,v,r*2.64,cue?.loss?1-.8*fall:1);
-    drawEnemy(f,enemyFrame,dpr);
+    place(hero,u,v,heroPx,dpr,cue?.loss?1-.8*fall:1);
+    drawEnemy(f,enemyFrame,enemyPx);
     if(enemy.visible){
-      position(enemy,ex,center,size,1-vanished);
+      place(enemy,ex,center,enemyPx,dpr,1-vanished);
       enemy.tint=reflected?0xbaffff:knock>.52?0xffddbc:charge||brace>.6?0xffd2ae:0xffffff;
     }
-    edge.visible=!cue&&!still&&!!art.revision(art.heroSheet(female));
+    edge.visible=!portraits&&!cue&&!still&&!!art.revision(art.heroSheet(female));
     if(edge.visible){
       const tip=art.bladeTip(female);
       position(edge,u+r*tip.x,v+r*tip.y,r*(.22+.12*sin(t*4)),.76,t*.68);

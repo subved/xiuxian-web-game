@@ -22,11 +22,11 @@ export async function createScene(){
   const names=['sword-jade','legends2','duel2','realmscapes'];
   const sheets=names.map(name=>new Promise<HTMLImageElement>((resolve,reject)=>{
     const img=new Image();
-    img.onload=()=>resolve(img);img.onerror=reject;img.src='../art/'+name+'.webp?v=v14.3';
+    img.onload=()=>resolve(img);img.onerror=reject;img.src='../art/'+name+'.webp?v='+(name==='realmscapes'?'v14.3':'v14.4');
   }));
   const include=(name:string)=>new Promise<void>((resolve,reject)=>{
     const script=document.createElement('script');
-    script.onload=()=>resolve();script.onerror=reject;script.src='../'+name+'.js?v=v14.3';
+    script.onload=()=>resolve();script.onerror=reject;script.src='../'+name+'.js?v='+(name==='motion'?'v14.3':'v14.4');
     document.head.append(script);
   });
   const [images]=await Promise.all([Promise.all(sheets),include('motion').then(()=>include('landscape'))]);
