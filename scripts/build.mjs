@@ -7,24 +7,27 @@ import { compile, entries, target } from './bundles.mjs';
 
 await rm('dist',{recursive:true,force:true});
 await mkdir('dist');
-for (const name of entries) {
-  const code=await compile(name);
-  await writeFile(name+'.js',code);
-  await writeFile('dist/'+name+'.js',code);
-}
-const page=await readFile('index.html','utf8');
-for(const [,file] of page.matchAll(/<script defer src="([\w.-]+\.js)/g)){
-  if(entries.includes(file.slice(0,-3)))continue;
-  const {code}=await transformWithEsbuild(await readFile(file,'utf8'),file,
-    {target,loader:'js',minify:true,legalComments:'inline'});
+
+// Keep readable classic scripts for file://. Only minify the published copies.
+// Output UTF-8 so Chinese text stays three bytes per character, not six.
+async function publishText(file){
+  const css=file.endsWith('.css');
+  const {code}=await transformWithEsbuild(await readFile(file,'utf8'),file,{
+    target:css?['chrome80','safari13']:target,loader:css?'css':'js',
+    charset:'utf8',minify:true,legalComments:'inline'
+  });
   await writeFile('dist/'+file,code);
 }
-for(const file of ['listen.html','listen.css','listen.js','lotus.svg','style.css','journey.css','senses.css','art']){
+for(const name of entries)await writeFile(name+'.js',await compile(name));
+const page=await readFile('index.html','utf8');
+const scripts=new Set([...entries.map(name=>name+'.js'),'listen.js']);
+for(const [,file] of page.matchAll(/<script defer src="([\w.-]+\.js)/g))scripts.add(file);
+for(const file of [...scripts,'listen.css','style.css','journey.css','senses.css'])await publishText(file);
+for(const file of ['listen.html','lotus.svg','art']){
   await cp(file,'dist/'+file,{recursive:true});
 }
 const lab=existsSync('lab/index.html');
 if(lab){
-  // Isolate the optional GPU comparison and all of its dependencies.
   await build({root:'lab',base:'./',configFile:false,
     build:{target,outDir:resolve('dist/lab'),emptyOutDir:true}});
   await cp('lab/NOTICE.txt','dist/lab/NOTICE.txt');

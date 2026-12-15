@@ -1,6 +1,6 @@
 :root{color-scheme:dark;--gold:#f6dda3;--green:#b6e5d5;--border:#c2dcca35;--serif:"Kaiti SC",STKaiti,KaiTi,"Noto Serif CJK SC",serif;font:16px/1.5 "PingFang SC","Microsoft YaHei",system-ui,sans-serif;color:#f8f4e6;background:#10292e}
 *{box-sizing:border-box}
-body{margin:0;min-height:100vh;min-height:100svh;display:grid;align-items:center;background:linear-gradient(0deg,#07181ef5,#0a242c70 37%,#0f29343d),url(art/peaks.webp) 80% center/cover fixed}
+body{margin:0;min-height:100vh;min-height:100svh;display:grid;align-items:center;background:linear-gradient(0deg,#07181ef5,#0a242c70 37%,#0f29343d),url(art/peaks.webp?v=v14.3) 80% center/cover fixed}
 main{width:min(95%,1200px);margin:auto;display:grid;grid-template-columns:minmax(0,1fr) minmax(415px,470px);gap:5%;padding:clamp(20px,4vh,55px) 3%}
 h1,h2,strong,p{margin:0}h1,h2,.brand,strong,button,a{font-family:var(--serif)}
 header{display:flex;flex-direction:column;justify-content:flex-end;text-shadow:0 2px 7px #031c23;padding-bottom:7vh}
@@ -24,7 +24,7 @@ small,footer p{color:#c1d5ce;font-size:.84rem}
 #tracks,#chimes{display:grid;gap:8px;margin:12px 0 19px}
 #chimes{grid-template-columns:repeat(4,1fr)}
 #chimes button{flex-direction:column;padding:9px 0 6px;gap:4px;background:linear-gradient(#e4ce8b14,#cf9b3f0d);border:1px solid #eec98242;border-radius:9px}
-#chimes i{width:41px;aspect-ratio:1;background:url(art/icons.webp) var(--x) var(--y)/400%}
+#chimes i{width:41px;aspect-ratio:1;background:url(art/icons.webp?v=v14.3) var(--x) var(--y)/400%}
 button.ring{animation:shine .45s ease-out}
 @keyframes shine{0%{background-color:#eac17d88;box-shadow:0 0 15px #f8cb767a;transform:translateY(-2px)}}
 #tracks{grid-template-columns:repeat(2,minmax(0,1fr))}
@@ -46,7 +46,7 @@ a{text-decoration:none;font-size:.96rem;color:var(--gold);padding:6px 11px;borde
 @media(max-width:800px){
  body{display:block;background:#0d292f}
  main{display:block;width:100%;padding:0 0 env(safe-area-inset-bottom);max-width:550px}
- header{min-height:clamp(215px,30vh,295px);background:linear-gradient(0deg,#0d292f 1%,#0a222ab0 28%,#0d2a3210 88%),url(art/peaks.webp) center 37%/cover;padding:calc(15px + env(safe-area-inset-top)) 6% 14px;justify-content:space-between}
+ header{min-height:clamp(215px,30vh,295px);background:linear-gradient(0deg,#0d292f 1%,#0a222ab0 28%,#0d2a3210 88%),url(art/peaks.webp?v=v14.3) center 37%/cover;padding:calc(15px + env(safe-area-inset-top)) 6% 14px;justify-content:space-between}
  .brand{font-size:1.04rem;gap:7px}.brand img{width:24px;height:24px}
  h1{font-size:2.12rem;margin:auto 0 10px}
  .player{gap:15px;padding:4px}

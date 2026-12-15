@@ -1,6 +1,23 @@
 /* Generated from src/battle.ts by npm run build. */
 (function() {
   "use strict";
+  function loadEngine(base) {
+    return new Promise((resolve, reject) => {
+      const script = document.createElement("script");
+      script.src = base + "pixi/engine.js?v=v14.3";
+      const timer = setTimeout(() => finish(false), 12e3);
+      const finish = (ok) => {
+        clearTimeout(timer);
+        script.remove();
+        script.onload = script.onerror = null;
+        if (ok) resolve();
+        else reject(Error("Asset unavailable"));
+      };
+      script.onload = () => finish(true);
+      script.onerror = () => finish(false);
+      document.head.append(script);
+    });
+  }
   function empty() {
     return { tag: "", intervals: [] };
   }
@@ -113,30 +130,13 @@
     }
     visible();
   }
-  function loadEngine() {
-    return new Promise((resolve, reject) => {
-      const script = document.createElement("script");
-      script.src = (testing ? "" : "pixi/") + "engine.js?v=v14.2";
-      const timer = setTimeout(() => finish(false), 12e3);
-      const finish = (ok) => {
-        clearTimeout(timer);
-        script.remove();
-        script.onload = script.onerror = null;
-        if (ok) resolve();
-        else reject(Error("Asset unavailable"));
-      };
-      script.onload = () => finish(true);
-      script.onerror = () => finish(false);
-      document.head.append(script);
-    });
-  }
   async function init() {
     if (loading || renderer || selected !== "pixi") return;
     const id = ++attempt;
     loading = true;
     visible();
     try {
-      if (!host.YunPixiFactory) await loadEngine();
+      if (!host.YunPixiFactory) await loadEngine(testing ? "../" : "");
       if (id !== attempt) return;
       if (!host.YunPixiFactory) throw Error("Asset unavailable");
       const instance = await host.YunPixiFactory(host.YunScenery, () => {
@@ -238,7 +238,7 @@
       error,
       roleSource,
       rows: [row("pixi"), row("native")],
-      text: ["云岫问仙 V14.2 试玩 · " + ((renderer == null ? void 0 : renderer.version) || "Canvas 2D"), error, row("pixi"), row("native")].filter(Boolean).join("\n")
+      text: ["云岫问仙 V14.3 试玩 · " + ((renderer == null ? void 0 : renderer.version) || "Canvas 2D"), error, row("pixi"), row("native")].filter(Boolean).join("\n")
     };
   }
   document.addEventListener("visibilitychange", () => {

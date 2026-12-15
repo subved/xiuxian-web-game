@@ -1,3 +1,4 @@
+import {loadEngine} from '../src/pixi/load';
 import {createScene,canvasPainter,type Painter,type Item,W,H} from './scene';
 
 const el=<T extends HTMLElement=HTMLElement>(id:string)=>document.getElementById(id) as T;
@@ -7,7 +8,7 @@ const controls=['normal','dense'].map(id=>el<HTMLButtonElement>(id));
 const paint=canvasPainter();
 let scene:Awaited<ReturnType<typeof createScene>>;
 let count=48,running=false,report='',controller:AbortController|undefined;
-document.body.style.setProperty('--view','url("'+new URL('../art/peaks.webp',document.baseURI).href+'")');
+document.body.style.setProperty('--view','url("'+new URL('../art/peaks.webp?v=v14.3',document.baseURI).href+'")');
 function display(p:Painter){
   if(screen.firstChild!==p.canvas){screen.textContent='';screen.appendChild(p.canvas)}
 }
@@ -71,7 +72,10 @@ async function compare(){
   let stalled=false;
   try{
     try{
-      const {gpuPainter}=await import('./pixi');
+      const host=window as Window & {YunLabPainter?:typeof import('./pixi').gpuPainter};
+      if(!host.YunLabPainter)await loadEngine('../');
+      const gpuPainter=host.YunLabPainter;
+      if(!gpuPainter)throw Error('PixiJS 对比组件加载失败');
       if(signal.aborted)return;
       reason='PixiJS 初始化失败';
       gpu=await gpuPainter(frame(0));
@@ -103,7 +107,7 @@ async function compare(){
     else if(Math.abs(trial.p95-base.p95)<1.5 && Math.abs(trial.fps-base.fps)<3)
       status.textContent='两种画法在这次测试中表现接近。';
     else status.textContent='对比完成。请结合帧率和帧间隔判断流畅度。';
-    report=['云岫问仙 V14.2 · 青竹林',el('size').textContent,
+    report=['云岫问仙 V14.3 · 青竹林',el('size').textContent,
       '平均帧率 / P95 帧间隔 / 超过 50 ms',
       'Canvas 2D '+base.text,'PixiJS '+(trial?.text||'不可用')].join('\n');
     copy.hidden=false;

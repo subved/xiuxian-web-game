@@ -207,7 +207,7 @@ function create({get,btn,icon,beast,pet,popup,notify,toggle,close,G}){
     // Give the selected opponent time to decode before showing a one-off preview.
     const startWhenReady=()=>{
       if(get().modal!=='showcase')return;
-      if(root.YunScenery.ready(previewMob,get().state.sex==='female')||performance.now()>=deadline)playSkill();
+      if(root.YunScenery.ready(previewMob,get().state.sex==='female',read().reduced)||performance.now()>=deadline)playSkill();
       else timer=setTimeout(startWhenReady,80);
     };
     timer=setTimeout(startWhenReady,160);

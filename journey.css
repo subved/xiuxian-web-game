@@ -1,9 +1,9 @@
 /* 万象录 · 延用洞府卷轴的青灰、暖金与宣纸底色。 */
-.beast.wild{background-image:url(art/wilds.webp)}
-.beast.beyond{background-image:url(art/beyond.webp)}
-.beast.thicket{background-image:url(art/thicket.webp)}
-.beast.celestials{background-image:url(art/celestials.webp)}
-.beast.tempest{background-image:url(art/tempest.webp)}
+.beast.wild{background-image:url(art/wilds.webp?v=v14.3)}
+.beast.beyond{background-image:url(art/beyond.webp?v=v14.3)}
+.beast.thicket{background-image:url(art/thicket.webp?v=v14.3)}
+.beast.celestials{background-image:url(art/celestials.webp?v=v14.3)}
+.beast.tempest{background-image:url(art/tempest.webp?v=v14.3)}
 .routeTip{font-size:.84rem;color:var(--muted);text-align:center;margin:8px 0}
 #settling{width:min(320px,88%)}
 #settling progress{width:90%;height:12px;accent-color:var(--jade)}
@@ -24,17 +24,16 @@ dialog[data-page="offline"] .facts span{flex-wrap:wrap}
 }
 #nav .navItem{width:calc(100% / 7)}
 #nav #nav-journey{color:#ffdfa4}
-.zone .wild.s14,.zone .beyond.s14{top:36%;transform:translate(-50%,-45%)}
 .route li button{display:flex;flex-direction:column;align-items:center;width:100%;min-width:0}
 .route li button:hover .beast{box-shadow:0 0 0 2px var(--ring),0 3px 12px #304a4448}
 .route li button small{max-width:100%;font-size:clamp(10px,3vw,.81rem)}
 .journey{--warm:#855432;--pale:#e0e9df;font-size:.95rem}
 .treasure,.cub{display:inline-block;flex:none;aspect-ratio:1;background-repeat:no-repeat}
-.treasure{width:56px;background-image:url(art/treasures.webp);background-size:400% 400%;background-position:var(--x) var(--y);mix-blend-mode:multiply;mask-image:radial-gradient(ellipse closest-side,#000 83%,transparent 103%)}
-.cub{width:55px;background-image:url(art/cubs.webp);background-size:300% 300%;border-radius:50%}
+.treasure{width:56px;background-image:url(art/treasures.webp?v=v14.3);background-size:400% 400%;background-position:var(--x) var(--y);mix-blend-mode:multiply;mask-image:radial-gradient(ellipse closest-side,#000 83%,transparent 103%)}
+.cub{width:55px;background-image:url(art/cubs.webp?v=v14.3);background-size:300% 300%;border-radius:50%}
 .jBanner,.jHead,.jRow,.jTile,.jGuard,.jQuick,.jPrompt,.jFeature,.petMain,.towerCover,.jMod,.jRanks,.jChoices,.supplies,.jButtons,.petLine{display:flex;align-items:center}
 .jBanner,.jHead,.jGuard,.jPrompt,.jQuick,.jMod,.jRanks{justify-content:space-between}
-.jBanner,.towerCover{background:linear-gradient(95deg,#112d38f2,#1935426b 70%,#202e3685),url(art/peaks.webp?v=dusk) center 14%/cover;color:#f9f4de;border-radius:8px;isolation:isolate;gap:15px;padding:17px 24px;min-height:103px}
+.jBanner,.towerCover{background:linear-gradient(95deg,#112d38f2,#1935426b 70%,#202e3685),url(art/peaks.webp?v=v14.3) center 14%/cover;color:#f9f4de;border-radius:8px;isolation:isolate;gap:15px;padding:17px 24px;min-height:103px}
 .jBanner small,.towerCover small{color:#bfe1d4;letter-spacing:.16em}
 .jBanner h3,.towerCover h3{margin-top:3px;color:#fff1ca;font-size:1.5rem;letter-spacing:.1em;text-shadow:var(--shadow)}
 .jBannerBtn{background:#183d40b0;white-space:nowrap;border:1px solid #e1d7b687;border-radius:5px;padding:7px 15px}
@@ -270,7 +269,7 @@ dialog[data-page="road"] .popbody{padding:13px 18px 18px}
 .roadTop small,.roadTask small,.roadFoe small,.roadFinal{display:block;color:var(--muted);font-size:.85rem;line-height:1.55}
 .roadNav{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px}
 .roadNav button{position:relative;justify-content:start;text-align:left;line-height:1.35;gap:8px;padding:6px 7px;color:var(--pine);background:#fffcf5b5;border:1px solid var(--line2);border-radius:7px;font:600 .97rem var(--serif)}
-.roadNav .realmIcon{flex:none;width:clamp(26px,8vw,40px);aspect-ratio:1;border-radius:50%;background:url(art/realms.webp) 0 0/300% 300% no-repeat}
+.roadNav .realmIcon{flex:none;width:clamp(26px,8vw,40px);aspect-ratio:1;border-radius:50%;background:url(art/realms.webp?v=v14.3) 0 0/300% 300% no-repeat}
 .roadNav small{display:block;color:inherit;font:normal .74rem/1.35 var(--sans);opacity:.85;white-space:nowrap}
 .roadNav button[aria-pressed=true]{background:#28504d;color:#fff7dd;border-color:#ba9c60}
 .roadNav button.lit:after{content:'';position:absolute;top:4px;right:4px;width:6px;height:6px;background:#d4903c;box-shadow:0 0 0 1px #fff8e8;border-radius:50%}

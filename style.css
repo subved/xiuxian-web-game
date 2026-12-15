@@ -34,14 +34,16 @@ small,.small{font-size:.875rem;color:var(--muted)}
 #app{width:100%;height:100dvh;min-height:300px;position:relative;overflow:hidden;isolation:isolate;background:#12242a}
 #vista,#wind,.shade,#underlay,.home{position:absolute;inset:0;pointer-events:none}
 /* 让石台下沿在不同屏幕上都能接住修炼区。 */
-#vista{background:url(art/peaks.webp?v=dusk) center 66% /cover no-repeat;bottom:calc(var(--nav)*.90)}
+#vista{background:url(art/peaks.webp?v=v14.3) center 66% /cover no-repeat;bottom:calc(var(--nav)*.90)}
 body[data-hero="female"]{--hero-x:100%}
-body[data-hero="female"] #vista{background-image:url(art/peaks-f.webp)}
+body[data-hero="female"] #vista{background-image:url(art/peaks-f.webp?v=v14.3)}
+/* Wait for the saved role before requesting its landscape. */
+body:not([data-hero]) #vista{background-image:none}
 #wind{width:100%;height:100%}
 .shade{background:linear-gradient(180deg,#10212f5c,transparent 17%,transparent 55%,#0c222b20 63%,#10212bd9 90%,#10242b)}
 @media (min-aspect-ratio:19/10){#vista{background-position:center 64%;bottom:var(--nav)}}
-@media (max-aspect-ratio:4/5){#vista{background-image:url(art/mobile.webp?v=dusk);background-position:center 49%;bottom:0}}
-@media (max-aspect-ratio:4/5){body[data-hero="female"] #vista{background-image:url(art/mobile-f.webp)}}
+@media (max-aspect-ratio:4/5){#vista{background-image:url(art/mobile.webp?v=v14.3);background-position:center 49%;bottom:0}}
+@media (max-aspect-ratio:4/5){body[data-hero="female"] #vista{background-image:url(art/mobile-f.webp?v=v14.3)}}
 header,.home,#nav{color:var(--mist);--pine:#f1e4cc;--muted:#dbe4e1;--jade:var(--dew)}
 header{position:absolute;z-index:5;top:calc(var(--top) + clamp(12px,2.7vh,32px));width:100%;max-width:var(--max);left:50%;transform:translateX(-50%);padding:0 var(--pad);display:flex;align-items:center;justify-content:space-between;pointer-events:none}
 header button,.home button{pointer-events:auto}
@@ -50,11 +52,11 @@ header button,.home button{pointer-events:auto}
 .avatar,.rim{display:grid;place-items:center;flex:none;position:relative;width:clamp(70px,8.9vh,86px);aspect-ratio:1;border-radius:50%;overflow:hidden;border:2px solid #eedfc2;box-shadow:0 0 0 2px #213639,0 0 0 3px #fff3da4f,0 2px 7px #0b253447;background:#1b3135}
 
 .sprite,.beast,.master{display:inline-block;flex-shrink:0;--size:50px;width:var(--size);aspect-ratio:1;background-repeat:no-repeat;background-size:400% 400%;background-position:var(--x) var(--y);vertical-align:middle}
-.sprite{background-image:url(art/icons.webp?v=dusk)}
-.beast{background-image:url(art/spirits.webp?v=dusk)}
+.sprite{background-image:url(art/icons.webp?v=v14.3)}
+.beast{background-image:url(art/spirits.webp?v=v14.3)}
 .s0,.s4,.s8,.s12{--x:0%}.s1,.s5,.s9,.s13{--x:33.3333%}.s2,.s6,.s10,.s14{--x:66.6667%}.s3,.s7,.s11,.s15{--x:100%}
 .s0,.s1,.s2,.s3{--y:0%}.s4,.s5,.s6,.s7{--y:33.3333%}.s8,.s9,.s10,.s11{--y:66.6667%}.s12,.s13,.s14,.s15{--y:100%}
-.sprite.s0{background-image:url(art/wanderer.webp?v=nine);background-size:200% 100%;background-position:var(--hero-x,0%) center}
+.sprite.s0{background-image:url(art/wanderer.webp?v=v14.3);background-size:200% 100%;background-position:var(--hero-x,0%) center}
 .avatar .sprite{--size:100%;border-radius:50%;transform:none}
 .pinfo{min-width:133px}
 .playerline{display:flex;gap:10px;align-items:center}
@@ -185,7 +187,7 @@ h3,h4{font-size:1.19rem;color:var(--pine);letter-spacing:.04em}
 .lootLine .sprite{--size:14%}
 .school{overflow:hidden;text-align:center;isolation:isolate;position:relative;background:#20353d;border:1px solid #56726a99;color:#ecece6;border-radius:7px}
 .current{border-color:#9b8c64;box-shadow:0 0 0 1px #b8a978}
-.master{width:100%;background-size:300% auto;height:clamp(250px,30vh,330px);background-image:url(art/masters.webp?v=14182b50);background-position:var(--side) var(--portrait-top,8%);mask-image:linear-gradient(black 79%,transparent)}
+.master{width:100%;background-size:300% auto;height:clamp(250px,30vh,330px);background-image:url(art/masters.webp?v=v14.3);background-position:var(--side) var(--portrait-top,8%);mask-image:linear-gradient(black 79%,transparent)}
 .m0,.m1{--portrait-top:3%}
 .m0{--side:0%}.m1{--side:50%}.m2{--side:100%}
 .schoolText{padding:0 10px 20px;position:relative;z-index:1;margin-top:-16px}
@@ -231,7 +233,7 @@ h3,h4{font-size:1.19rem;color:var(--pine);letter-spacing:.04em}
 
 .arena{display:flex;align-items:center;justify-content:center;gap:clamp(15px,5vw,64px);padding:20px 0 10px;position:relative;isolation:isolate;overflow:hidden;border:1px solid var(--line);border-radius:10px;background:#ecf4ee}
 .arena:before,.arena:after{content:'';position:absolute;inset:0;z-index:-1}
-.arena:before{background:url(art/peaks.webp?v=dusk) center 18%/cover;filter:blur(2px);opacity:.86}
+.arena:before{background:url(art/peaks.webp?v=v14.3) center 18%/cover;filter:blur(2px);opacity:.86}
 .arena:after{background:linear-gradient(0deg,#122734f2,#122734aa 26%,#23363d1c 80%)}
 .unit,.clash,.summary{display:flex;flex-direction:column;align-items:center;text-align:center}
 .unit{position:relative;width:30%;max-width:235px;gap:6px}
@@ -439,7 +441,7 @@ input::file-selector-button{padding:5px;color:var(--pine);border:1px solid var(-
 @media(prefers-reduced-motion:reduce){.ripple{display:none}}
 
 /* 角色与九境图 */
-body[data-hero="female"] .arena:before{background-image:url(art/peaks-f.webp)}
+body[data-hero="female"] .arena:before{background-image:url(art/peaks-f.webp?v=v14.3)}
 .roleChoice .male{--hero-x:0%}
 .roleChoice .female{--hero-x:100%}
 dialog[data-page="roles"]{width:min(598px,94vw);max-height:92dvh}
@@ -472,7 +474,7 @@ dialog[data-page="realms"] .popbody{padding:13px 19px 18px}
 .pathHead strong{font-size:1.1rem}
 .pathMap{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px}
 .phase{position:relative;gap:10px;padding:9px 4px;border:1px solid #b4c5b9;border-radius:6px;background:#fdfcf6c4;text-align:left}
-.phase .realmIcon{display:block;width:clamp(45px,6.5vh,59px);aspect-ratio:1;flex:none;background:url(art/realms.webp) 0 0/300% 300% no-repeat;border-radius:50%;box-shadow:0 0 0 1px #bdad8b,inset 0 0 0 1px #dadaa999}
+.phase .realmIcon{display:block;width:clamp(45px,6.5vh,59px);aspect-ratio:1;flex:none;background:url(art/realms.webp?v=v14.3) 0 0/300% 300% no-repeat;border-radius:50%;box-shadow:0 0 0 1px #bdad8b,inset 0 0 0 1px #dadaa999}
 .phase strong,.phase small{display:block;white-space:nowrap}
 .phase strong{font-size:1.09rem;font-weight:600;color:var(--pine);letter-spacing:.04em}
 .phase small{font-size:.8rem;line-height:1.45}
@@ -561,7 +563,7 @@ dialog[data-page="realms"] .popbody{padding:13px 19px 18px}
 }
 
 /* 五行灵根、资质和神藏 */
-.sigil{display:inline-block;flex:none;aspect-ratio:1;width:54px;background:url(art/fate.webp) 0 0/300% 300% no-repeat;border-radius:50%;box-shadow:0 0 0 1px #aa915e92,0 2px 4px #0d39372b}
+.sigil{display:inline-block;flex:none;aspect-ratio:1;width:54px;background:url(art/fate.webp?v=v14.3) 0 0/300% 300% no-repeat;border-radius:50%;box-shadow:0 0 0 1px #aa915e92,0 2px 4px #0d39372b}
 .birth{margin:15px 0 0;padding:15px 17px;background:linear-gradient(130deg,#e0ebe3,#f4f4e8 64%,#edf0e4);border:1px solid #a3b7a886;border-radius:8px}
 .birthTop,.aptTitle,.aptList,.apt,.gearTitle,.gearMain,.relicRow,.aptLine,.mapDrop{display:flex;align-items:center;gap:12px}
 .birthTop>div,.gearTitle>div,.relicRow>div{flex:1;min-width:0}
@@ -671,14 +673,15 @@ dialog[data-page="roles"]:has(.birth) .actions{margin-top:8px}
 }
 
 /* 秘境舆图 */
-.beast.ancient{background-image:url(art/ancients.webp)}
+.beast.ancient{background-image:url(art/ancients.webp?v=v14.3)}
 .mapTools .mapTabs{gap:0;border:1px solid var(--edge);padding:3px;border-radius:7px;background:#e7ebe1}
 .mapTabs button{padding:4px 22px;min-height:32px;font:600 1rem/1.6 var(--serif);letter-spacing:.07em;color:var(--pine);border-radius:5px;white-space:nowrap}
 .mapTabs [aria-pressed=true]{color:#fbf4df;background:linear-gradient(130deg,#386962,#214b4b);box-shadow:0 1px 4px #1634372e}
 .zone .steps{position:absolute;top:9px;left:10px;color:#fff5da;font-size:.78rem;letter-spacing:.04em;border:1px solid #f6d79769;border-radius:5px;padding:1px 8px;background:#12272bcd}
 .zones.ancientMaps{grid-template-columns:1fr 1fr}
 .ancientMaps .beast{top:42%;transform:translate(-50%,-48%)}
-.zone .s14{top:0;transform:translate(-50%,-1%)}
+.zone .zoneCover{background-image:url(art/mountain-lords.webp?v=v14.3);background-size:300% 200%}
+.ancientMaps .zoneCover{background-image:url(art/ancient-lords.webp?v=v14.3);background-size:200% 200%}
 @media(min-width:701px){
  .ancientMaps .beast{top:53%;transform:translate(-50%,-41%)}
 }
@@ -761,7 +764,7 @@ dialog[data-page="zone"]{width:min(508px,94vw);max-height:92dvh}
 .demo .sigil{width:clamp(94px,16vh,132px);border-radius:50%}
 
 /* 五宗与功法 */
-.master.m3,.master.m4{background-image:url(art/masters-tide-flame.webp);background-size:200% auto;--portrait-top:4%}
+.master.m3,.master.m4{background-image:url(art/masters-tide-flame.webp?v=v14.3);background-size:200% auto;--portrait-top:4%}
 .m3{--side:0%}.m4{--side:100%}
 .apt3{--hue:#245b91}.apt4{--hue:#a44022}
 .aptList{gap:12px}
@@ -792,7 +795,7 @@ dialog[data-page="zone"]{width:min(508px,94vw);max-height:92dvh}
 .catalogArt p{font-size:.9rem;line-height:1.51}
 .schoolActions{position:sticky;bottom:0;margin-bottom:0;padding:10px 0 0;background:#f4f4edfa;box-shadow:0 -6px 10px #f4f4edc9}
 .techIcon{display:inline-block;width:52px;aspect-ratio:1;flex:none;vertical-align:middle;isolation:isolate;background:#f9f6ed;border:1px solid #bcad9259;border-radius:8px}
-.techIcon:before{display:block;content:"";width:100%;height:100%;background:url(art/arts.webp) var(--col) var(--row)/500% 500% no-repeat;mix-blend-mode:multiply;clip-path:inset(3% round 8px)}
+.techIcon:before{display:block;content:"";width:100%;height:100%;background:url(art/arts.webp?v=v14.3) var(--col) var(--row)/500% 500% no-repeat;mix-blend-mode:multiply;clip-path:inset(3% round 8px)}
 .study .tabs{margin-bottom:5px;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:3px}
 .study .tab{padding:4px 0;white-space:nowrap;letter-spacing:.03em}
 .studyNav{padding:0 5px 5px}

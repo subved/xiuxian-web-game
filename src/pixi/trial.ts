@@ -1,3 +1,4 @@
+import {loadEngine} from './load';
 import {BattleMeter,type Mode} from './meter';
 import type {Cast,Factory,Frame,GPU,Graphics} from './model';
 
@@ -49,24 +50,11 @@ function fail(message:string){
   visible();
 }
 // No WebGL context or engine download until the first encounter on the live page.
-function loadEngine(){
-  return new Promise<void>((resolve,reject)=>{
-    const script=document.createElement('script');
-    script.src=(testing?'':'pixi/')+'engine.js?v=v14.2';
-    const timer=setTimeout(()=>finish(false),12000);
-    const finish=(ok:boolean)=>{
-      clearTimeout(timer);script.remove();script.onload=script.onerror=null;
-      if(ok)resolve();else reject(Error('Asset unavailable'));
-    };
-    script.onload=()=>finish(true);script.onerror=()=>finish(false);
-    document.head.append(script);
-  });
-}
 async function init(){
   if(loading||renderer||selected!=='pixi')return;
   const id=++attempt;loading=true;visible();
   try{
-    if(!host.YunPixiFactory)await loadEngine();
+    if(!host.YunPixiFactory)await loadEngine(testing?'../':'');
     if(id!==attempt)return;
     if(!host.YunPixiFactory)throw Error('Asset unavailable');
     const instance=await host.YunPixiFactory(host.YunScenery,()=>{
@@ -140,7 +128,7 @@ function report(){
   const note=a&&b&&a.tag!==b.tag?'两次采样的场景、画质或倍速不同，建议固定画质后再测。':
     '保持同一秘境、倍速和画质，两档各运行至少 20 秒。P95 帧间隔和超过 50 毫秒的慢帧占比越低越好。';
   return {note,error,roleSource,rows:[row('pixi'),row('native')],
-    text:['云岫问仙 V14.2 试玩 · '+(renderer?.version||'Canvas 2D'),error,row('pixi'),row('native')].filter(Boolean).join('\n')};
+    text:['云岫问仙 V14.3 试玩 · '+(renderer?.version||'Canvas 2D'),error,row('pixi'),row('native')].filter(Boolean).join('\n')};
 }
 document.addEventListener('visibilitychange',()=>{meter.pause()});
 window.addEventListener('pagehide',()=>{

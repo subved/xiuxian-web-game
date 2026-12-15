@@ -86,15 +86,17 @@ function requestSheet(name){
   books.set(name,null);
   img.onload=()=>{if(books.has(name))install(name,img)};
   img.onerror=()=>{setTimeout(()=>{if(!books.get(name)){books.delete(name);currentSheet=-1}},30000)};
-  img.src=artBase+name+'.webp?v=v14.2';
+  img.src=artBase+name+'.webp?v=v14.3';
 }
-function prepare(mob,female){
+function prepare(mob,female,reduced){
   requestSheet(heroSheet(female));requestSheet('realmscapes');
   if(mob>=0&&mob<112){
     const id=mob>>4;
+    // Motion may be restored without a change of opponent.
+    if(!reduced)requestSheet('duel'+id);
     if(id===currentSheet)return;
     currentSheet=id;
-    requestSheet('legends'+id);requestSheet('duel'+id);
+    requestSheet('legends'+id);
     // Idle and action cels travel as one group in the cache.
     const at=decks.indexOf(id);
     if(at!==-1)decks.splice(at,1);
@@ -106,9 +108,9 @@ function prepare(mob,female){
   }
 }
 function revision(name){return Number(!!books.get(name))}
-function ready(mob,female){
+function ready(mob,female,reduced=false){
   return !!(books.get(heroSheet(female))&&books.get('realmscapes')&&
-    books.get('legends'+(mob>>4))&&books.get('duel'+(mob>>4)));
+    books.get('legends'+(mob>>4))&&(reduced||books.get('duel'+(mob>>4))));
 }
 function away(now){
   if(lastVisit<0||now-lastVisit<60000)return;
@@ -446,7 +448,7 @@ function start(read,sample=()=>{}){
         sky:stage,arena:stage.parentElement,w,h,now,time:clock,settings:o,reduced,
         female:s.sex==='female',zone:Number(stage.dataset.zone),mob:Number(stage.parentElement.dataset.mob)
       };
-      if(frame){lastVisit=now;prepare(frame.mob,frame.female)}
+      if(frame){lastVisit=now;prepare(frame.mob,frame.female,reduced)}
       if(frame&&root.YunBattle?.frame(frame,s.speed,!!modal)){
         if(reduced||o.eco)setTimeout(()=>requestAnimationFrame(loop),o.eco?46:300);
         else requestAnimationFrame(loop);

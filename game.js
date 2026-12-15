@@ -206,6 +206,7 @@ function drawHUD(){
   const vow=s.run?.vow||s.result?.vow;
   const creature=s.run?G.foe(s.run).id:tower?X.guardian(tower).id:s.result?.trial?G.gates[s.result.trial].trial.id:G.zones[zone].boss;
   const trial=G.gates[s.run?.trial||s.result?.trial]?.trial;
+  $('hunt').hidden=!s.sex;
   $('hunt').classList.toggle('on',!!s.run);
   const huntProgress=s.run?(s.repeat?s.speed+' 倍连战':'单轮历练')+' · '+(s.run.w+1)+'/'+G.zones[zone].mobs.length:'';
   html('hunt',`<span class="rim">${beast(creature)}</span><span><strong>${vow?'问道试炼':tower?'通天塔':trial?.title||G.zones[zone].name}</strong><small>${s.run?(vow?R.chapters[vow-1].name:tower?'第 '+tower+' 层':trial?'试炼中':huntProgress):s.result?'查看战果':'秘境历练'}</small></span>`);
@@ -460,16 +461,19 @@ function showTrial(to){
 
 function adventure(){
   if(s.result)return resultPanel();
+  // Large cards use a two-row sheet per chapter. Keep the small route
+  // portraits separate so that one 50px badge never pulls a cover sheet.
   const maps=chapter?G.zones.slice(6):G.zones.slice(0,6);
+  const columns=maps.length/2;
   return panel('秘境历练',`<div class="bar mapTools">
     <span class="gold">${ico('sword')} 战力 ${n(G.stats(s).power)}</span>
     <div class="mapTabs">${['山海六境','上古四境'].map((label,j)=>`<button data-a="chapter" data-id="${j}" aria-pressed="${j===chapter}">${label}</button>`).join('')}</div>
     ${toggle('repeat','自动连战',s.repeat)}</div>
     ${!s.clears[0]&&!s.active.length?`<div class="jPrompt">先学一门免费法术，闯关更稳。${s.sect<0?btn('sect','去拜师 ›','link'):btn('spells','去学功法','link')}</div>`:''}
-    <div class="zones ${chapter?'ancientMaps':''}">${maps.map(z=>{
+    <div class="zones ${chapter?'ancientMaps':''}">${maps.map((z,index)=>{
       const lock=G.lock(s,z.i);
       return `<button class="zone ${lock?'locked':''}" style="--color:${z.color}" data-a="zone" data-id="${z.i}">
-      ${beast(z.boss)}<span class="steps">${z.mobs.length} 关</span>
+      <i aria-hidden="true" class="beast zoneCover" style="--x:${index%columns*100/(columns-1)}%;--y:${index<columns?0:100}%"></i><span class="steps">${z.mobs.length} 关</span>
       ${!lock&&s.clears[z.i]?'<span class="tierSeal">'+G.tiers[s.paths.depths[z.i]].name+'已通</span>':''}
       <span class="ztext"><strong>${z.name}</strong><small>${lock?ico('lock')+lock:s.clears[z.i]?'通关 '+n(s.clears[z.i])+' 次':'可挑战'}</small></span></button>`;
     }).join('')}</div>
@@ -895,7 +899,7 @@ function trialReport(){
     <div class="actions">${btn('fx-graphic','画质设置')}${btn('trial-start',s.run?'返回战斗':'青竹林 3 倍试战','btn primary')}</div>`,'trial');
 }
 function settings(){
-  popup('洞府设置',`<div class="avHead"><small>${testing?'PixiJS 试玩 · V14.2':'丹青绘影　·　V14.2'}</small><strong>声画与观想</strong></div>
+  popup('洞府设置',`<div class="avHead"><small>${testing?'PixiJS 试玩 · V14.3':'丹青绘影　·　V14.3'}</small><strong>声画与观想</strong></div>
     ${testing?'<div class="rule"><span>独立试玩存档</span>'+btn('trial-report','查看试玩报告','link')+'</div>':''}
     <div class="avMenu">${btn('fx-sound',ico(s.quiet?'mute':'audio')+'音乐与音效','avCell') }${btn('fx-graphic',ico('cog')+'画质与省电','avCell')}
     ${btn('fx-show',ico('sword')+'演武观景','avCell') }${btn('fx-gallery',ico('lotus')+'破境回顾','avCell')}</div>

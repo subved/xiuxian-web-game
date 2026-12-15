@@ -14,6 +14,22 @@ function digest(){
   assert.ok(pixels.some((p,i)=>i%4!==3&&p>120),'blank output');
   return createHash('sha256').update(pixels).digest('hex');
 }
+// The offscreen harness supplies a single WebGL context per process.
+async function lab(){
+  require('../../dist/pixi/engine.js');
+  const {createCanvas}=require('@napi-rs/canvas');
+  // The comparison page must be able to use this exact build too.
+  const card=createCanvas(60,48),brush=card.getContext('2d');
+  brush.fillStyle='#fafafa';brush.fillRect(0,0,60,48);
+  const sample={image:card,x:100,y:90,angle:0,scale:1,alpha:1};
+  const comparison=await window.YunLabPainter([sample]);
+  comparison.draw([sample]);
+  const left=digest();
+  comparison.draw([{...sample,x:420}]);
+  assert.notEqual(digest(),left);
+  comparison.destroy();
+  console.log('Shared PixiJS lab renderer OK');
+}
 async function main(){
   global.devicePixelRatio=2;
   for(const name of ['sword-jade','sword-peach','realmscapes',...Array.from({length:7},(_,i)=>['legends'+i,'duel'+i]).flat()]){
@@ -89,4 +105,4 @@ async function main(){
   console.log(engine.version,gl.getParameter(gl.RENDERER),frames.size,'distinct frames');
   engine.destroy();
 }
-main().catch(e=>{console.error(e);process.exitCode=1});
+(process.argv.includes('--lab')?lab():main()).catch(e=>{console.error(e);process.exitCode=1});
