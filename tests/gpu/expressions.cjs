@@ -33,11 +33,16 @@ async function check(){
   const people=await loadImage(path.join(root,'art/bonds/people.webp'));
   assert.deepEqual([people.width,people.height],[680,544]);
   g.drawImage(people,0,0);
-  for(const {id} of B.roster.slice(0,B.bambooId))icons.add(digest(g.getImageData(id%5*136,Math.floor(id/5)*136,136,136).data));
-  const icon=await loadImage(path.join(root,'art/bonds/i20.webp'));
-  assert.deepEqual([icon.width,icon.height],[136,136]);
-  g.clearRect(0,0,136,136);g.drawImage(icon,0,0);
-  icons.add(digest(g.getImageData(0,0,136,136).data));
+  const redrawn=[1,9,17];
+  for(const {id} of B.roster.slice(0,B.bambooId)){
+    if(!redrawn.includes(id))icons.add(digest(g.getImageData(id%5*136,Math.floor(id/5)*136,136,136).data));
+  }
+  for(const id of [...redrawn,B.bambooId]){
+    const icon=await loadImage(path.join(root,'art/bonds',redrawn.includes(id)?'v20.9':'','i'+id+'.webp'));
+    assert.deepEqual([icon.width,icon.height],[136,136]);
+    g.clearRect(0,0,136,136);g.drawImage(icon,0,0);
+    icons.add(digest(g.getImageData(0,0,136,136).data));
+  }
   assert.equal(icons.size,B.roster.length);
   for(const {id,name} of B.roster){
     const atlas=await loadImage(path.join(root,'art/bonds/p'+id+'.webp'));
@@ -45,7 +50,17 @@ async function check(){
     g.clearRect(0,0,960,960);
     g.drawImage(atlas,0,0);
     const body=g.getImageData(0,0,640,960).data;
-    paintings.add(digest(body));
+    if(redrawn.includes(id)){
+      const img=await loadImage(path.join(root,'art/bonds/v20.9/p'+id+'.webp'));
+      assert.deepEqual([img.width,img.height],[1024,1536],name);
+      const ctx=createCanvas(640,960).getContext('2d');
+      ctx.drawImage(img,0,0,640,960);
+      const pixels=ctx.getImageData(0,0,640,960).data;
+      const clear=pixels.reduce((n,a,i)=>n+Number(i%4===3&&!a),0);
+      assert.ok(clear>640*960*.1&&clear<640*960*.55,name+' needs transparent margins');
+      assert.notEqual(digest(pixels),digest(body),name);
+      paintings.add(digest(pixels));
+    }else paintings.add(digest(body));
     const transparent=body.reduce((n,a,i)=>n+Number(i%4===3&&!a),0);
     assert.ok(transparent>640*960*.1&&transparent<640*960*.75,name+' must be an isolated portrait');
     const [lx,ly,rx,ry,mx,my]=features[id],d=Math.hypot(rx-lx,ry-ly);

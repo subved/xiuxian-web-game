@@ -15,12 +15,19 @@ function create({G,read,panel,btn,popup,close,notify,safe,n,openView,save,key,ac
   const tray=t=>`<div class="yTray">${t}</div>`;
   const card=t=>`<div class="yPaper">${t}</div>`;
   const strip=(names,on,k)=>`<div class="yStrip">${names.map((name,i)=>act(k,name,i,i===on?'sel':'')).join('')}</div>`;
-  const thumb=i=>i<0?'<i class="sprite s0 yThumb"></i>':i===B.bambooId?
-    `<i class="yThumb ${get(i)?.style?'gilt':''}" style="background-image:url(${base}i20.webp);background-size:100%"></i>`:`<i class="yThumb ${get(i)?.style?'gilt':''}" style="background-position:${i%5*25}% ${Math.floor(i/5)*100/3}%"></i>`;
-  // Always crop the unmodified portrait from the left of the atlas. Mood
-  // still affects dialogue and affinity, independently of the artwork.
+  // New paintings and their icons are separate files. Legacy portraits use
+  // only the left panel of their atlas, independent of the dialogue mood.
+  const paintings=new Set([1,9,17]),edition=base+'v20.9/';
+  function thumb(i){
+    if(i<0)return '<i class="sprite s0 yThumb"></i>';
+    const folder=paintings.has(i)?edition:i===B.bambooId?base:null;
+    const style=folder?`background-image:url(${folder}i${i}.webp);background-size:100%`:
+      `background-position:${i%5*25}% ${Math.floor(i/5)*100/3}%`;
+    return `<i class="yThumb${get(i)?.style?' gilt':''}" style="${style}"></i>`;
+  }
   function face(i){
-    return `<i class="yFace${get(i)?.style?' gilt':''}" role="img" aria-label="${N[i].name} · 立绘" data-mood="0" style="background-image:url(${base}p${i}.webp?v=v19.1)"></i>`;
+    const single=paintings.has(i),src=single?`${edition}p${i}.webp`:`${base}p${i}.webp?v=v19.1`;
+    return `<i class="yFace${single?' single':''}${get(i)?.style?' gilt':''}" role="img" aria-label="${N[i].name} · 立绘" data-mood="0" style="background-image:url(${src})"></i>`;
   }
   let portraitIndex=0;
   function portraits(i){

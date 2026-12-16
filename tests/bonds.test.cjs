@@ -176,9 +176,28 @@ function checkBase(face,id){
   assert.ok(face);
   assert.equal(face.dataset.mood,'0');
   assert.equal(face.getAttribute('aria-label'),B.roster[id].name+' · 立绘');
-  assert.ok(face.style.backgroundImage.includes('art/bonds/p'+id+'.webp?v=v19.1'));
+  const single=[1,9,17].includes(id);
+  assert.equal(face.classList.contains('single'),single);
+  const src=single?`art/bonds/v20.9/p${id}.webp`:`art/bonds/p${id}.webp?v=v19.1`;
+  assert.ok(face.style.backgroundImage.includes(src));
   assert.doesNotMatch(face.getAttribute('style'),/--face-|--mood-row/);
 }
+test('顾长歌、陆离、司命的名录头像和放大立绘均使用新版，其他头像沿用原素材',()=>{
+  const {click,document}=ui({[key]:JSON.stringify(role(1))});
+  click('#nav-bonds');
+  for(const {id,name} of B.roster){
+    const icon=document.querySelector(`.yPerson[data-id="${id}"] .yThumb`);
+    assert.ok(icon,name);
+    if(['顾长歌','陆离','司命'].includes(name)){
+      assert.ok(icon.style.backgroundImage.includes(`art/bonds/v20.9/i${id}.webp`),name);
+      assert.equal(icon.style.backgroundSize,'100%');
+      click('profile',id);click('enlarge',id);
+      checkBase(document.querySelector('.yGallery .yFace'),id);
+      click('#popup .cross');click('page');
+    }else if(id===B.bambooId)assert.ok(icon.style.backgroundImage.includes('art/bonds/i20.webp'));
+    else assert.ok(icon.style.backgroundPosition,name);
+  }
+});
 test('21 人四种心境均显示原始立绘，心境文字、存档和好感加成照常保留',()=>{
   const s=role(36),portraits=new Map();s.clears[0]=1;
   for(const r of B.roster)assert.ok(B.meet(s,r.id));

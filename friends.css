@@ -53,9 +53,10 @@
 .yBar>i{display:block;height:100%;background:linear-gradient(90deg,#29665b,#61a191);border-radius:inherit}
 .yBar.pink>i{background:linear-gradient(90deg,#993d44,#d88268)}
 .yCG{display:block;border-radius:8px;width:100%;aspect-ratio:1.8;background-size:300% 100%;background-color:#d1dfd9}
-/* Left two thirds hold one transparent bust. The right column holds three face patches. */
+/* Legacy atlases have a 2:3 portrait on the left. New images fill the frame. */
 .yFace{display:block;position:relative;width:100%;aspect-ratio:2/3;background:0 0/150% 100% no-repeat;
   -webkit-mask-image:linear-gradient(#000 87%,transparent);mask-image:linear-gradient(#000 87%,transparent)}
+.yFace.single{background-size:100% 100%}
 .yBio,.yTalk,.yPair{display:flex;align-items:center;gap:16px;margin:0 auto 14px;max-width:630px}
 .yBio .yEnlarge{position:relative;display:block;flex:none;width:40%;max-width:195px}
 .yEnlarge>span{display:inline-block;color:var(--deep);font:600 .85rem/1.6 var(--serif);letter-spacing:.1em;border-bottom:1px solid #b6975b}
