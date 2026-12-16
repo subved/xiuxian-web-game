@@ -17,17 +17,18 @@ function create({G,read,panel,btn,popup,close,notify,safe,n,openView,save,key,ac
   const strip=(names,on,k)=>`<div class="yStrip">${names.map((name,i)=>act(k,name,i,i===on?'sel':'')).join('')}</div>`;
   // New paintings and their icons are separate files. Legacy portraits use
   // only the left panel of their atlas, independent of the dialogue mood.
-  const paintings=new Set([1,9,17]),edition=base+'v20.9/';
+  const editions={1:'v20.9',9:'v20.9',17:'v20.9',0:'v20.11',6:'v20.11',8:'v20.11',18:'v20.11'};
+  const paintingDir=i=>editions[i]?base+editions[i]+'/':'';
   function thumb(i){
     if(i<0)return '<i class="sprite s0 yThumb"></i>';
-    const folder=paintings.has(i)?edition:i===B.bambooId?base:null;
+    const folder=paintingDir(i)||(i===B.bambooId?base:null);
     const style=folder?`background-image:url(${folder}i${i}.webp);background-size:100%`:
       `background-position:${i%5*25}% ${Math.floor(i/5)*100/3}%`;
     return `<i class="yThumb${get(i)?.style?' gilt':''}" style="${style}"></i>`;
   }
   function face(i){
-    const single=paintings.has(i),src=single?`${edition}p${i}.webp`:`${base}p${i}.webp?v=v19.1`;
-    return `<i class="yFace${single?' single':''}${get(i)?.style?' gilt':''}" role="img" aria-label="${N[i].name} · 立绘" data-mood="0" style="background-image:url(${src})"></i>`;
+    const folder=paintingDir(i),src=folder?`${folder}p${i}.webp`:`${base}p${i}.webp?v=v19.1`;
+    return `<i class="yFace${folder?' single':''}${get(i)?.style?' gilt':''}" role="img" aria-label="${N[i].name} · 立绘" data-mood="0" style="background-image:url(${src})"></i>`;
   }
   let portraitIndex=0;
   function portraits(i){

@@ -172,24 +172,29 @@ test('没有连战时离线静修也不重复提示，玩法说明仍可查看�
   assert.match(popup.textContent,/固定 1 倍速。洞府、秘境与静修每次离线最多结算 24 小时/);
   assert.doesNotMatch(popup.textContent,/当前为 [13] 倍连战/);
 });
+const portraitEditions={
+  顾长歌:'v20.9',陆离:'v20.9',司命:'v20.9',
+  沈清霜:'v20.11',洛凝月:'v20.11',姬如焰:'v20.11',敖玄:'v20.11'
+};
 function checkBase(face,id){
   assert.ok(face);
   assert.equal(face.dataset.mood,'0');
   assert.equal(face.getAttribute('aria-label'),B.roster[id].name+' · 立绘');
-  const single=[1,9,17].includes(id);
-  assert.equal(face.classList.contains('single'),single);
-  const src=single?`art/bonds/v20.9/p${id}.webp`:`art/bonds/p${id}.webp?v=v19.1`;
+  const edition=portraitEditions[B.roster[id].name];
+  assert.equal(face.classList.contains('single'),!!edition);
+  const src=edition?`art/bonds/${edition}/p${id}.webp`:`art/bonds/p${id}.webp?v=v19.1`;
   assert.ok(face.style.backgroundImage.includes(src));
   assert.doesNotMatch(face.getAttribute('style'),/--face-|--mood-row/);
 }
-test('顾长歌、陆离、司命的名录头像和放大立绘均使用新版，其他头像沿用原素材',()=>{
+test('两批重绘的七位道友各自使用配套头像与立绘，其他头像沿用原素材',()=>{
   const {click,document}=ui({[key]:JSON.stringify(role(1))});
   click('#nav-bonds');
   for(const {id,name} of B.roster){
     const icon=document.querySelector(`.yPerson[data-id="${id}"] .yThumb`);
     assert.ok(icon,name);
-    if(['顾长歌','陆离','司命'].includes(name)){
-      assert.ok(icon.style.backgroundImage.includes(`art/bonds/v20.9/i${id}.webp`),name);
+    const edition=portraitEditions[name];
+    if(edition){
+      assert.ok(icon.style.backgroundImage.includes(`art/bonds/${edition}/i${id}.webp`),name);
       assert.equal(icon.style.backgroundSize,'100%');
       click('profile',id);click('enlarge',id);
       checkBase(document.querySelector('.yGallery .yFace'),id);

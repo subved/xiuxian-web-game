@@ -25,33 +25,45 @@ const features=[
   [304,200,372,185,361,244],[393,228,467,241,405,305],[433,232,504,235,486,293],[276,255,347,233,336,311],[280,275,371,272,331,354]
 ];
 const digest=data=>createHash('sha256').update(data).digest('hex');
+// Decode the exact files referenced by the live gallery and roster, including
+// both batches of standalone artwork. The old atlas is still tested below.
+function imagePath(node){
+  const url=node.style.backgroundImage;
+  const asset=url.match(/art\/bonds\/(?:v[\d.]+\/)?[ip]\d+\.webp/);
+  assert.ok(asset,url);
+  return path.join(root,asset[0]);
+}
 async function check(){
   const {document,click}=ui({[key]:JSON.stringify(role(1))});
-  click('#nav-bonds');click('gallery');
+  click('#nav-bonds');
   const g=createCanvas(960,960).getContext('2d');
   const unique=new Set(),paintings=new Set(),icons=new Set();
   const people=await loadImage(path.join(root,'art/bonds/people.webp'));
   assert.deepEqual([people.width,people.height],[680,544]);
   g.drawImage(people,0,0);
-  const redrawn=[1,9,17];
-  for(const {id} of B.roster.slice(0,B.bambooId)){
-    if(!redrawn.includes(id))icons.add(digest(g.getImageData(id%5*136,Math.floor(id/5)*136,136,136).data));
-  }
-  for(const id of [...redrawn,B.bambooId]){
-    const icon=await loadImage(path.join(root,'art/bonds',redrawn.includes(id)?'v20.9':'','i'+id+'.webp'));
+  const cell=createCanvas(136,136).getContext('2d');
+  for(const {id} of B.roster){
+    const thumb=document.querySelector(`.yPerson[data-id="${id}"] .yThumb`);
+    const original=digest(g.getImageData(id%5*136,Math.floor(id/5)*136,136,136).data);
+    if(!thumb.style.backgroundImage){icons.add(original);continue}
+    const icon=await loadImage(imagePath(thumb));
     assert.deepEqual([icon.width,icon.height],[136,136]);
-    g.clearRect(0,0,136,136);g.drawImage(icon,0,0);
-    icons.add(digest(g.getImageData(0,0,136,136).data));
+    cell.clearRect(0,0,136,136);cell.drawImage(icon,0,0);
+    const active=digest(cell.getImageData(0,0,136,136).data);
+    assert.notEqual(active,original);
+    icons.add(active);
   }
   assert.equal(icons.size,B.roster.length);
+  click('gallery');
   for(const {id,name} of B.roster){
     const atlas=await loadImage(path.join(root,'art/bonds/p'+id+'.webp'));
     assert.deepEqual([atlas.width,atlas.height],[960,960],name);
     g.clearRect(0,0,960,960);
     g.drawImage(atlas,0,0);
     const body=g.getImageData(0,0,640,960).data;
-    if(redrawn.includes(id)){
-      const img=await loadImage(path.join(root,'art/bonds/v20.9/p'+id+'.webp'));
+    const face=document.querySelector('.yGallery .yFace');
+    if(face.classList.contains('single')){
+      const img=await loadImage(imagePath(face));
       assert.deepEqual([img.width,img.height],[1024,1536],name);
       const ctx=createCanvas(640,960).getContext('2d');
       ctx.drawImage(img,0,0,640,960);
@@ -65,7 +77,6 @@ async function check(){
     assert.ok(transparent>640*960*.1&&transparent<640*960*.75,name+' must be an isolated portrait');
     const [lx,ly,rx,ry,mx,my]=features[id],d=Math.hypot(rx-lx,ry-ly);
     const c=(rx-lx)/d,s=(ry-ly)/d;
-    const face=document.querySelector('.yGallery .yFace');
     assert.equal(face.getAttribute('aria-label'),name+' · 立绘');
     assert.equal(face.dataset.mood,'0');
     assert.ok(face.style.backgroundImage.includes('p'+id+'.webp'));
