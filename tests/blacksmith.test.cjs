@@ -84,6 +84,7 @@ test('行囊列出基础概率和最低费用，神装连败后界面立即显�
   assert.equal(popup(p).querySelector('[data-a="forge"] .price').textContent,'600,000');
   click(p,'forge',g.id);
   assert.match(popup(p).textContent,/连败 1\/2/);assert.match(popup(p).textContent,/强化失败.*600,000/);
+  assert.match(popup(p).querySelector('#insideNote.forgeMiss').textContent,/保留 \+11/);
   assert.equal(p.state().stones,1200001);assert.equal(p.state().vault[0].forge,11);
   click(p,'forge',g.id);
   assert.match(popup(p).textContent,/成功率 100%.*本次保底/);assert.equal(p.state().stones,600001);
@@ -91,8 +92,16 @@ test('行囊列出基础概率和最低费用，神装连败后界面立即显�
   assert.match(popup(q).textContent,/本次保底/);
   click(q,'forge',g.id);
   assert.equal(q.state().stones,1);assert.equal(q.state().vault[0].forge,12);
+  assert.equal(popup(q).querySelector('.forgeMiss'),null);
   assert.ok(popup(q).querySelector('[data-a="forge"]').disabled);
   assert.equal(popup(q).querySelector('#forgeOdds'),null);
+});
+test('余额不足时不触发强化失败演出，也不累积连败',()=>{
+  const s=role(80),g=make(s);g.forge=11;s.stones=599999;s.bag.push(g);
+  const p=page(s);p.click('#nav-bag');click(p,'detail',g.id);click(p,'forge',g.id);
+  assert.match(popup(p).querySelector('#insideNote').textContent,/还差 1 灵石/);
+  assert.equal(popup(p).querySelector('.forgeMiss'),null);
+  assert.equal(p.state().bag[0].forgeFails,undefined);assert.equal(p.state().stones,599999);
 });
 
 test('同名同部位两件装备分别计费，强化与战力跟随实物，换装、卸下、配装和读档不复制等级',()=>{

@@ -160,6 +160,9 @@ test('声音只能在交互后启动，隐藏、静音和长时间挂机时音�
   assert.ok(bus.hit('level','ding',.77));
   assert.equal(bus.hit('gold','ding'),false);assert.equal(bus.hit('tap'),false);
   assert.equal(sources.length,first+1);assert.equal(sources.at(-1).playbackRate.value,1);
+  assert.ok(bus.hit('forgeFail','ui')); // A real failure directly after a success.
+  context.currentTime+=.2;o.ui=0;bus.sync(request);
+  assert.equal(bus.hit('forgeFail','ui'),false);o.ui=53;bus.sync(request);
   context.currentTime+=1;
   const ding=gains[5].gain.value;
   o.ding=0;bus.sync(request);assert.equal(gains[5].gain.value,0);
@@ -232,6 +235,42 @@ test('同一场地连续施法只创建一层特效，旧帧不能清掉新招�
   assert.equal(canvas.width,180);assert.equal(created,1);
   frames.shift()(1500);assert.equal(removed,0);
   frames.shift()(1500);assert.equal(removed,1);
+});
+test('强化失败音效和成功音效不同，短促衰减，无削波且不使用游戏随机数',()=>{
+  const window={},env=vm.createContext({window});
+  vm.runInContext('Math.random=()=>{throw Error("不应使用游戏随机数")}',env);
+  vm.runInContext(source('timbres'),env);
+  const {rate,material}=window.YunTimbres;
+  const a=material('forgeFail');
+  assert.ok(a.length<rate*.8&&a.length>rate*.25);
+  assert.ok(a.every(v=>Number.isFinite(v)&&Math.abs(v)<1));
+  assert.equal(a[0],0);assert.equal(Math.abs(a.at(-1)),0);
+  const energy=t=>a.slice(t*rate,(t+.04)*rate).reduce((n,x)=>n+x*x,0);
+  assert.ok(energy(0)>energy(.1)&&energy(.1)>energy(.25)&&energy(.25)>0);
+  for(const other of ['forge','tap'])assert.notDeepEqual(a.slice(0,256),material(other).slice(0,256));
+});
+test('失败演出清除上一击，跟随操作音量、静音、动态效果、震屏及省电设置',()=>{
+  const {document}=require('linkedom').parseHTML('<html><body><dialog id="rite"></dialog><div id="popup"><div class="rewardBloom hammer"></div><div id="insideNote"></div></div></body></html>');
+  const window={YunScenery:{}},env=vm.createContext({window,document});
+  vm.runInContext('Math.random=()=>{throw Error("特效消耗了游戏随机数")}',env);
+  vm.runInContext(source('rites'),env);
+  const note=document.getElementById('insideNote'),sounds=[];
+  const settings={particles:.75,shake:true,eco:false,ui:45};
+  const prefs={settings,state:{quiet:false},reduced:false};
+  const rites=window.YunRites.create({read:()=>prefs,sound:{hit:(k,ch)=>sounds.push([k,ch])}});
+  function show(){
+    note.textContent='强化失败';
+    rites.forgeFailure('<i class="sigil"></i>');
+    assert.equal(note.textContent,'强化失败');
+  }
+  show();assert.deepEqual(sounds,[['forgeFail','ui']]);assert.equal(document.querySelector('.hammer'),null);
+  assert.ok(note.querySelector('.forgeEmbers.recoil .sigil'));
+  assert.equal(note.querySelectorAll('.cinder').length,14);
+  settings.ui=0;settings.shake=false;show();assert.equal(sounds.length,1);assert.equal(note.querySelector('.recoil'),null);
+  settings.ui=45;prefs.state.quiet=true;settings.eco=true;show();
+  assert.equal(sounds.length,1);assert.ok(note.querySelector('.sigil'));assert.equal(note.querySelector('.cinder'),null);
+  prefs.state.quiet=false;prefs.reduced=true;show();assert.equal(sounds.length,2);assert.equal(note.children.length,0);
+  prefs.reduced=false;prefs.paused=true;show();assert.equal(sounds.length,2);assert.equal(note.children.length,0);
 });
 test('四种提示音是独立的单击声，起音短、余音衰减、无削波',()=>{
   const voices=require('../timbres.js').YunTimbres,{cues}=require('../soundscape.js').YunSound;

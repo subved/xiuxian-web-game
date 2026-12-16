@@ -144,7 +144,7 @@ function create({get,btn,icon,pet,popup,notify,toggle,close,G}){
   function soundPanel(){
     const s=get().state;
     panel('松风听音',`<div class="avBanner"><b id="soundStatus">随境而奏</b>${toggle('audio',s.quiet?'静音':'有声',!s.quiet)}</div>
-      <div class="avLabel"><strong>提示音试听</strong><small>轻点试听</small></div>
+      <div class="avLabel"><strong>提示音试听</strong>${btn('fx-forgeFail','预演强化失败','link')}</div>
       <div class="dingSamples">${samples.map(([label,,pic],i)=>btn('fx-ding',icon(pic)+label,'',i)).join('')}</div>
       <div class="mixer">${mixer.map(([k,v])=>`<label>${v}<input aria-label="${v}" type="range" min="0" max="100" value="${o[k]}" data-volume="${k}"><output id="val-${k}">${o[k]}%</output></label>`).join('')}</div>
       <p class="jNote">秘境配乐按背景音乐音量的比例播放，探索和首领战都适用。调至 0% 可单独静音。</p>
@@ -183,7 +183,7 @@ function create({get,btn,icon,pet,popup,notify,toggle,close,G}){
       <div class="rule"><span>动态效果</span>${toggle('reduce',s.reduced?'关':'开',!s.reduced)}</div>
       ${o.preset===-1||o.preset>=2?`<div class="avLabel"><strong>最高帧率</strong>${selector('fps',['30 帧','60 帧'])}</div>`:''}
       <div class="avLabel"><strong>洞府天气</strong></div>${selector('weather',['随时辰','晴','雾','雨','雪'])}
-      ${switcher('shake','高清以上 · 常速暴击及组队命中震屏') }${switcher('skip','自动简化重复演出')}
+      ${switcher('shake','高清以上 · 战斗震屏与强化失败轻震') }${switcher('skip','自动简化重复演出')}
       <p class="jNote">${motion.matches?'当前设备偏好减少动态效果，已采用静态显示。':''}触碰屏幕即可退出自动省电。画质不影响连战倍速和收益。切到后台后，秘境按 1 倍速结算。</p>${link}
       <div class="actions">${btn('settings','返回设置')}${btn('home','查看洞府','btn primary')}</div>`,'graphics');
   }
@@ -244,6 +244,10 @@ function create({get,btn,icon,pet,popup,notify,toggle,close,G}){
       return;
     }
     if(k==='sound')return soundPanel();
+    if(k==='forgeFail'){
+      notify(s.quiet||!o.ui?'静音预演 · 不消耗灵石':'效果预演 · 不消耗灵石','forgeMiss','强化失败');
+      return rites.forgeFailure(icon(8));
+    }
     if(k==='ding'){
       if(s.quiet||!o.ding)return notify(s.quiet?'请先解除静音':'请调高升级领奖音量');
       audio.interact(false);
@@ -325,7 +329,7 @@ function create({get,btn,icon,pet,popup,notify,toggle,close,G}){
     if(k==='acceptImport'||k==='importOK'||k==='restore'||k==='confirmRole')return;
     // Successful actions already played their own cue. A second tap
     // transient would mask the contact of the bell, especially on phones.
-    const own=/^(claim|claimSeal|learn|forge|craft|confirmRecycle|breakthrough|assist|fx-ding|fx-rite|fx-track|fx-listen|fx-source)$/;
+    const own=/^(claim|claimSeal|learn|forge|craft|confirmRecycle|breakthrough|assist|fx-ding|fx-forgeFail|fx-rite|fx-track|fx-listen|fx-source)$/;
     if(!k.startsWith('x-')&&!own.test(k)&&pre?.lv===s.lv){
       const tone={close:'close',audio:'tap',tap:'recover',use:'dew',join:'ink',skill:'ink',equip:'ward',unequip:'page',best:'ward',start:'wind',leave:'page',trial:'bolt',vow:'bolt'};
       audio.hit(tone[k]||(/home|bag|journey|spells|zones|sect|pills|tab|chapter/.test(k)?'page':'tap'),'ui',.36);
@@ -341,7 +345,7 @@ function create({get,btn,icon,pet,popup,notify,toggle,close,G}){
     if(k==='forge'){audio.hit('forge','ui',.32);audio.hit('level','ding',.63,.095);rites.notice('hammer','淬炼成功',icon(9),'强化 +'+i,true);rites.pulse(document.querySelector('#popup .gearTitle'))}
     if(k==='divine'){audio.hit('gem','ding',.77);rites.notice('divineDrop','神装降世',`<i class="sigil" style="background-position:${(i.slot+5)%3*50}% ${Math.floor((i.slot+5)/3)*50}%"></i>`,G.itemName(i)+' · 已入神藏',true)}
   }
-  return {start,encounter,action,options,soundPanel,mix,warm,face,arena,click,combat,before,reward,advance,journey:rites.journey,offline:rites.offline,pause:audio.pause,speedOptions};
+  return {start,encounter,action,options,soundPanel,mix,warm,face,arena,click,combat,before,reward,advance,forgeFailure:rites.forgeFailure,journey:rites.journey,offline:rites.offline,pause:audio.pause,speedOptions};
 }
 root.YunPresentation={create,settings};
 })(window);

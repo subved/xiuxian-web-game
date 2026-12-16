@@ -163,6 +163,18 @@ const textures={
   loss:[.97,105,850,.023,.208,168,60,.35]
 };
 function texture(key,rand){
+  if(key==='forgeFail'){
+    // A blunt impact, rapidly damped metal and a cooling hiss.
+    const out=samples(.57);
+    air(out,rand,650,6200,.78,.001,.014);
+    impact(out,316,82,.072,.64);
+    mode(out,462,.32,.056,.001);
+    mode(out,1077,.22,.038,.001);
+    mode(out,2511,.13,.022,.002);
+    air(out,rand,930,5270,.44,.032,.094,.041);
+    air(out,rand,275,1530,.31,.018,.086,.065);
+    return shape(out,.001,.06,.78);
+  }
   const [len,lo,hi,rise,d,f0,f1,body]=textures[key]||textures.tap;
   const out=samples(len);
   air(out,rand,lo,hi,.94,rise,d);

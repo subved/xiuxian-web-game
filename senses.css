@@ -119,6 +119,31 @@ body[data-motion=off] .homeRelic{display:none}
 .rewardBloom.binding .relicLight{animation:openBook .71s both}
 .rewardBloom.failure{filter:saturate(.4)}
 .rewardBloom.hammer .relicLight{animation:hammer .35s both}
+/* Keep the impact in view even when a long equipment sheet has scrolled. */
+#insideNote.forgeMiss{position:fixed;top:42%;transform:translate(-50%,-50%);width:min(292px,82vw);padding:13px 9px 16px;border-radius:12px;border:1px solid #d69765;
+  color:#fff3da;background:radial-gradient(ellipse at 50% 22%,#693e32 0%,#39282a 54%,#21252b);box-shadow:0 0 0 4px #311e1bd9,0 12px 28px #10172566,inset 0 0 24px #a143221c;
+  font:500 clamp(.86rem,3.6vw,.97rem)/1.55 var(--sans);isolation:isolate;overflow:hidden;animation-duration:.07s}
+#insideNote.forgeMiss strong{display:flex;align-items:center;justify-content:center;gap:11px;color:#ffbd93;letter-spacing:.14em;text-indent:.14em;font:600 1.36rem/1.6 var(--serif)}
+.forgeMiss strong:before,.forgeMiss strong:after{content:"";width:36px;height:1px;background:linear-gradient(90deg,transparent,#d89969)}
+.forgeMiss strong:after{transform:scaleX(-1)}
+.forgeEmbers{position:relative;display:grid;place-items:center;width:62px;aspect-ratio:1;margin:4px auto 9px;border:1px solid #d69465b5;border-radius:50%;background:#261f21;box-shadow:0 0 0 4px #c5754129,inset 0 0 14px #b46042}
+.forgeEmbers>:first-child{width:89%;border-radius:50%;mix-blend-mode:normal;animation:forgeCool .74s ease-out both}
+.forgeEmbers.recoil>:first-child{animation:forgeCool .74s ease-out both,forgeRecoil .32s ease-out}
+.forgeEmbers:before,.forgeEmbers:after{content:"";position:absolute;border-radius:50%;inset:-6px;pointer-events:none}
+.forgeEmbers:before{border:1px solid #ffb86c;box-shadow:inset 0 0 11px #ff762c,0 0 9px #ffa75c;animation:forgeShock .46s ease-out both}
+.forgeEmbers:after{background:radial-gradient(closest-side,#fff6bf,#ff9b49a8 43%,transparent);animation:forgeCoolOff .35s ease-out both}
+.forgeEmbers .cinder{position:absolute;top:50%;left:50%;width:4px;height:3px;border-radius:50%;background:#ffe9aa;box-shadow:0 0 5px 1px #ff7e2f;animation:forgeCinder var(--flight) linear both}
+@keyframes forgeShock{from{opacity:.94;transform:scale(.68)}to{opacity:0;transform:scale(1.65)}}
+@keyframes forgeCoolOff{from{opacity:.94}to{opacity:0}}
+@keyframes forgeRecoil{0%{transform:translate(0,-3px)}18%{transform:translate(-4px,4px) rotate(-9deg)}39%{transform:translate(3px,-2px) rotate(6deg)}65%{transform:translate(-2px,1px) rotate(-3deg)}100%{transform:none}}
+@keyframes forgeCool{from{filter:brightness(1.65)}52%{filter:brightness(.71) saturate(.18)}to{filter:brightness(.96) saturate(.68)}}
+@keyframes forgeCinder{
+  0%{opacity:0;transform:translate(0,0)}
+  14%{opacity:1;transform:translate(calc(var(--dx)*.23),calc(var(--dy)*.5 - 4px)) scale(1.1)}
+  35%{transform:translate(calc(var(--dx)*.53),var(--dy))}
+  60%{opacity:.93;transform:translate(calc(var(--dx)*.8),calc(var(--dy)*1.35 + 12px));background:#ff9c42}
+  100%{opacity:0;transform:translate(var(--dx),calc(var(--dy)*1.65 + 58px)) scale(.18);background:#d1421a}}
+@media(max-height:480px){#insideNote.forgeMiss{top:38%;padding-block:7px}.forgeEmbers{width:40px;margin:3px auto}}
 .powerUp{position:fixed;z-index:66;top:13%;left:50%;transform:translateX(-50%);color:#83ffbf;padding:4px 16px;border:1px solid #90ebc599;border-radius:23px;background:#0a3938e8;white-space:nowrap;font:bold 1.02rem var(--serif);animation:powerFloat 1.58s both;pointer-events:none}
 .gearTitle,.coinsFly{position:relative}
 .fxPulse{display:block;pointer-events:none;position:absolute;inset:0;background:radial-gradient(ellipse,#ffdf82cd,transparent 66%);animation:gemRise .82s reverse both}

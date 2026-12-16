@@ -182,7 +182,8 @@ function create(){
     const t=ctx.currentTime+delay,key=ch+k;
     // A drop and a rank-up may be reported by several views of the same
     // frame. Let one clear strike through, with no synthetic click on top.
-    if(t-(last.get(key)??-100)<gate||t-lastDing<.125&&(ring||ch==='ui'))return false;
+    // A paid failure immediately after a success is a separate outcome.
+    if(t-(last.get(key)??-100)<gate||t-lastDing<.125&&(ring||ch==='ui'&&k!=='forgeFail'))return false;
     last.set(key,t);
     if(ring&&ch==='ding'){lastDing=t;duckForDing(t)}
     const buf=sample(k);

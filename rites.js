@@ -160,6 +160,33 @@ function create({read,sound,icon,pet}){
     }
     setTimeout(()=>{if(id===finished)card.remove()},ms);
   }
+  // The failure notice owns its effects. A retry or a closed dialog removes
+  // the previous impact immediately, including any sparks still in flight.
+  function forgeFailure(picture){
+    const {settings:o,state,paused,reduced}=read();
+    if(paused||document.hidden||stage.open)return;
+    // A player can tap again while the previous successful strike is fading.
+    document.querySelectorAll('#popup .rewardBloom.hammer,#popup .gearTitle .fxPulse,#popup .powerUp').forEach(el=>el.remove());
+    if(!state.quiet&&o.ui)sound.hit('forgeFail','ui',.57);
+    const note=document.getElementById('insideNote');
+    if(!note||reduced)return;
+    const badge=document.createElement('span');
+    badge.className='forgeEmbers'+(o.shake?' recoil':'');
+    badge.setAttribute('aria-hidden','true');
+    badge.innerHTML=picture;
+    // Paired arcs with varied reach, lift and lifetime. No gameplay RNG.
+    const count=o.eco?0:Math.ceil(9*o.particles);
+    for(let i=0;i<count;i++)for(const side of [-1,1]){
+      const spark=document.createElement('i'),j=2*i+(side>0?1:0);
+      spark.className='cinder';
+      spark.style.setProperty('--dx',side*(42+j*19%69)+'px');
+      spark.style.setProperty('--dy',(-49+j*13%66)+'px');
+      spark.style.setProperty('--flight',(436+j*47%296)+'ms');
+      spark.style.animationDelay=(j*17%78)+'ms';
+      badge.append(spark);
+    }
+    note.prepend(badge);
+  }
   function pulse(target,kind='gold'){
     if(!target||read().reduced)return;
     const lens=document.createElement('i');lens.setAttribute('aria-hidden','true');
@@ -222,7 +249,7 @@ function create({read,sound,icon,pet}){
     else if(k==='bind'||k==='deploy')sound.hit('dew');
     else sound.hit('tap','ui',.34);
   }
-  return {rite,notice,pulse,power,offline,journey,end,active:()=>showing>=0};
+  return {rite,notice,pulse,power,offline,journey,forgeFailure,end,active:()=>showing>=0};
 }
 root.YunRites={names,benefits,paint,create};
 })(window);

@@ -170,12 +170,18 @@ function save(){
   if(storageOK)cloud?.saved();
   return storageOK;
 }
-function notify(txt,tone=''){
+function notify(txt,tone='',heading=''){
   const dest=el.open?$('insideNote'):$('toast');
   if(!dest)return;
   if(dest!==$('toast'))$('toast').className='notice';
   dest.textContent=txt;dest.className='notice show '+tone;
-  clearTimeout(toastTimer);toastTimer=setTimeout(()=>dest.className='notice',2300);
+  if(heading){
+    const title=document.createElement('strong');title.textContent=heading;dest.prepend(title);
+  }
+  clearTimeout(toastTimer);toastTimer=setTimeout(()=>{
+    dest.className='notice';
+    if(heading)dest.textContent='';
+  },2300);
 }
 const R=G.Road,X=G.X;
 let J,FX,Y,menu,pages;
@@ -1237,7 +1243,7 @@ function originalSave(){
   try{return localStorage.getItem(damaged)}catch{return null}
 }
 function settings(){
-  popup('洞府设置',`<div class="avHead"><small>${testing?'PixiJS 试玩 · V20.23':'炉火试锋　·　V20.23'}</small><strong>声画与观想</strong></div>
+  popup('洞府设置',`<div class="avHead"><small>${testing?'PixiJS 试玩 · V20.24':'炉火余烬　·　V20.24'}</small><strong>声画与观想</strong></div>
     ${testing?'<div class="rule"><span>独立试玩存档</span>'+btn('trial-report','查看试玩报告','link')+'</div>':''}
     <div class="avMenu">${btn('fx-sound',ico(s.quiet?'mute':'audio')+'音乐与音效','avCell') }${btn('fx-graphic',ico('cog')+'画质与省电','avCell')}
     ${btn('fx-show',ico('sword')+'演武观景','avCell') }${btn('fx-gallery',ico('lotus')+'破境回顾','avCell')}</div>
@@ -1513,10 +1519,13 @@ function act(a,id,target){
     case 'unequip':feedback(G.unequip(s,id),'已卸下装备');break;
     case 'detail':detail(id);break;
     case 'forge':{
-      const g=G.gearById(s,id),fails=g?.forgeFails,err=G.forgeItem(s,id);
+      const g=G.gearById(s,id),fails=g?.forgeFails,before=s.stones,err=G.forgeItem(s,id);
       if(err){
-        if(g?.forgeFails!==fails)html('forgeOdds',forgeOdds(g));
-        notify(err);break;
+        if(g?.forgeFails===fails){notify(err);break}
+        html('forgeOdds',forgeOdds(g));
+        notify('保留 +'+g.forge+' · 消耗 '+n(before-s.stones)+' 灵石','forgeMiss','强化失败');
+        FX?.forgeFailure(gearIcon(g));
+        break;
       }
       detail(id);FX?.reward('forge',g.forge);
       notify(G.itemName(g)+(fails===G.forgePity?' 保底成功，强化至 +':' 强化至 +')+g.forge);
@@ -1588,7 +1597,7 @@ function update(offline=away){
 }
 // Time, loot and lifecycle checkpoints live in update/save. Only pure UI commands
 // may omit the second write. New actions are persistent by default.
-const browse=new Set(('home zones journey bag spells pills sect close guide task settings profile aptInfo refine realms road rates '+
+const browse=new Set(('home zones journey bag spells pills sect close guide task settings profile aptInfo refine realms road rates fx-forgeFail '+
   'filter collection plans cores pace zone scout bagPage detail vault relicGuide mode import export raw-main raw-back new-save '+
   'y-gallery y-enlarge y-browse y-whispers y-whisper y-whisperReply y-heart y-heartEnter y-heartChoice y-heartAgain y-read y-extra y-archive y-tab y-close y-intro y-introReply '+
   'y-filter y-choose y-shop y-links y-hero y-fast y-run y-quit y-report').split(' '));
