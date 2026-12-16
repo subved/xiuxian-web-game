@@ -923,7 +923,8 @@
     return event;
   }
   function kill(s,b,m,rng){
-    delete b.ember;
+    // Regular hits, counters and manual assists can all skip the end of the turn.
+    delete b.ward;delete b.ember;
     if(b.vow){s.road.marks[b.vow-1]|=8;b.wins=1;finish(s,'win');return}
     if(b.tower){X.conquer(s,b,rng);finish(s,'win');return}
     // A trial has no loot or auto-repeat, and never counts as a dungeon clear.
@@ -1042,10 +1043,22 @@
     if(stored||returned)log(s,'装备位已合并。'+(stored?stored+' 件普通装备已锁定并放入行囊。':'')+
       (returned?'行囊已满，'+returned+' 件神装已收入神藏。':''),'gold');
   }
+  const vec=(v,n,t)=>Array.isArray(v)&&v.length===n&&v.every(x=>integer(x,t));
   function restore(raw){
-    const s=JSON.parse(raw);
+    let s,stage='JSON';
+    try{
+      s=JSON.parse(raw);
+      stage='MIGRATE';const early=migrateSave(s);
+      stage='VALIDATE';validateSave(s,early);
+      stage='RESUME';clampLife(s);
+      return s;
+    }catch(error){
+      error.code='SAVE_'+stage;
+      throw error;
+    }
+  }
+  function migrateSave(s){
     if(s?.v===1||s?.v===2)throw Error('灵根版本不支持旧版存档');
-    const vec=(v,n,t)=>Array.isArray(v)&&v.length===n&&v.every(x=>integer(x,t));
     // A six-zone v3 save has the old three-node routes. Preserve finished gates,
     // pending rewards, and the current foe rather than issuing a second boss kill.
     const early=s?.v===3&&vec(s.clears,6);
@@ -1072,7 +1085,6 @@
       s.routeVersion=2;
     }
     if(s?.routeVersion!==2)throw Error('秘境路线版本无效');
-    const validNode=b=>integer(b.z,zones.length-1)&&integer(b.w,zones[b.z].mobs.length-1);
     const legacy=s?.v===3&&(!s.paths||s.paths.depths===undefined);
     if(s?.v===3&&s.paths===undefined)s.paths=X.init();
     // V11 used one toggle and a transient reaction flag. Keep the active run and loot.
@@ -1114,6 +1126,15 @@
       if(b.reward.cores===undefined)b.reward.cores=wins;
       if(b.reward.runes===undefined)b.reward.runes=wins*(b.tier||0);
     }
+    const b=s.run;
+    // V19.6 killed a shield boss exactly as its two-turn ward expired.
+    if(b?.ward===0&&b.enemy===0&&b.hp>0&&b.wins>0&&b.between>=1&&b.between<=3&&
+       isDungeon(b)&&integer(b.z,zones.length-1)&&isBoss(b)&&tactics[b.z][2]==='shield'&&
+       b.turn>=6&&b.turn%4===2)delete b.ward;
+    return early;
+  }
+  function validateSave(s,early){
+    const validNode=b=>integer(b.z,zones.length-1)&&integer(b.w,zones[b.z].mobs.length-1);
     const validLoot=r=>r&&vec(r.pills,3)&&[r.stones,r.xp,r.gear,r.recycled,r.kills,r.divine,r.cores,r.runes].every(x=>integer(x))&&r.divine<=r.gear&&(!r.top||validGear(r.top));
     if(!s||s.v!==3||![null,'male','female'].includes(s.sex)||![0,6,7,8].includes(s.trialWon)||
       !s.fate||!integer(s.fate.root,roots.length-1)||!integer(s.fate.grade,grades.length-1)||
@@ -1181,9 +1202,7 @@
     }
     if(s.lv===MAX)s.xp=0;
     if(s.bonds!==undefined&&!Bonds?.validate(s))throw Error('仙缘存档无效');
-    // Some earlier saves used a larger HP bonus for the same equipment.
-    clampLife(s);
-    return s;
+
   }
   const api={MAX,CAP,ESTATE_CAP,BAG,rank,need,ready,Road,Bonds,slots,props,qualities,pills,schools,spells,zones,beasts,powers,missions,realms,
     schoolArts,elementOf,resonance,studyLock,tiers,sword,gearRates,pillRates,bossGearRate,mutations,tactics,aura,rageBonus,recommended,

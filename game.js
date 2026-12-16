@@ -36,9 +36,21 @@ let origin='独立试玩存档';
 let s, cloud, lost=false, storageOK=true,paused=false,storedAt=0,view='home',tabId=-1,modal='',toastTimer,tx=0;
 let recycledIds=[],selectedSlot=-1,roleChoice='male',realmTarget=0,chapter=0,pillTab=0;
 const el=$('popup');
+let blocked=false,problem='',badPrimary=null,badBackup=null;
+function recoverSlots(){
+  const raw=localStorage.getItem(KEY),old=localStorage.getItem(BACK);
+  if(raw!==null){
+    try{return G.restore(raw)}catch(err){badPrimary=raw;problem=err.code;lost=true}
+  }
+  if(old!==null){
+    lost=true;
+    try{return G.restore(old)}catch(err){badBackup=old;problem=problem||err.code}
+  }
+  blocked=lost;
+}
 try {
-  let raw=localStorage.getItem(KEY);
-  if(testing&&!raw){
+  s=recoverSlots();
+  if(testing&&!s&&!blocked){
     origin='全新试玩角色';
     for(const k of [LIVE,LIVE+'.backup']){
       const candidate=localStorage.getItem(k);
@@ -49,8 +61,7 @@ try {
       }catch{/* Never alter or recover the official slot from the trial. */}
     }
   }
-  if(raw) {try{s=G.restore(raw)}catch{lost=true;const old=localStorage.getItem(BACK);if(old)s=G.restore(old)}}
-}catch{storageOK=false}
+}catch{storageOK=false;blocked=true;problem='SAVE_STORAGE'}
 if(!s)s=G.fresh();
 // A visibility change ends the interval that started in the previous state.
 let away=document.hidden;
@@ -128,12 +139,11 @@ function advanceClock(offline=away){
 // Time preceding load or import always belongs to the saved offline session.
 const onLoad=advanceClock(true);
 function save(){
-  if(paused||replayQueue.length)return false;
+  if(blocked||paused||replayQueue.length)return false;
   try {
     const raw=localStorage.getItem(KEY);
     if(raw&&Date.now()-storedAt>30000&&!lost){localStorage.setItem(BACK,raw);storedAt=Date.now()}
-    lost=false;
-    localStorage.setItem(KEY,JSON.stringify(s));storageOK=true;
+    localStorage.setItem(KEY,JSON.stringify(s));lost=false;storageOK=true;
   }catch{storageOK=false}
   if(storageOK)cloud?.saved();
   return storageOK;
@@ -164,6 +174,7 @@ function popup(title,markup,key='info'){
 }
 function close(){
   if(paused||(!s.sex&&modal==='roles'))return;
+  if(blocked)return recovery();
   if(!s.sex&&(modal==='cloud'||modal==='import')){showRoles();return}
   if(el.open)el.close();modal='';
 }
@@ -1013,7 +1024,7 @@ function trialReport(){
     <div class="actions">${btn('fx-graphic','画质设置')}${btn('trial-start',s.run?'返回战斗':'青竹林 3 倍试战','btn primary')}</div>`,'trial');
 }
 function settings(){
-  popup('洞府设置',`<div class="avHead"><small>${testing?'PixiJS 试玩 · V19.6':'良宵私语　·　V19.6'}</small><strong>声画与观想</strong></div>
+  popup('洞府设置',`<div class="avHead"><small>${testing?'PixiJS 试玩 · V19.7':'归档护持　·　V19.7'}</small><strong>声画与观想</strong></div>
     ${testing?'<div class="rule"><span>独立试玩存档</span>'+btn('trial-report','查看试玩报告','link')+'</div>':''}
     <div class="avMenu">${btn('fx-sound',ico(s.quiet?'mute':'audio')+'音乐与音效','avCell') }${btn('fx-graphic',ico('cog')+'画质与省电','avCell')}
     ${btn('fx-show',ico('sword')+'演武观景','avCell') }${btn('fx-gallery',ico('lotus')+'破境回顾','avCell')}</div>
@@ -1041,10 +1052,18 @@ function guide(){
     <div class="actions">${btn('realms','查看九境图') }${btn('close','知道了','btn primary')}</div>`);
 }
 let pending=null;
-function exportSave(){
-  save();const link=document.createElement('a');
-  const url=URL.createObjectURL(new Blob([JSON.stringify(s)],{type:'application/json'}));
-  link.href=url;link.download=(testing?'云岫问仙-试玩-':'云岫问仙-')+new Date().toISOString().slice(0,10)+'.json';document.body.append(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),8000);
+function recovery(){
+  popup('存档保护',`<p>本机进度读取失败（${safe(problem)}）。已暂停自动保存，主档和备份均保留。建议先导出原文件，再导入可用存档或恢复云端历史。</p>
+    <div class="actions">${badPrimary!==null?btn('raw-main','导出原主档'):''}${badBackup!==null?btn('raw-back','导出原备份'):''}</div>
+    <div class="actions">${btn('import','导入存档','btn primary')}${cloud?btn('cloud-open','云端与历史'):''}${btn('resume','重新读取')}</div>
+    ${btn('new-save','新建角色','link')}`,'recovery');
+  el.querySelector('.cross').hidden=true;
+}
+function exportSave(raw,label=''){
+  if(raw===undefined){save();raw=JSON.stringify(s)}
+  const link=document.createElement('a');
+  const url=URL.createObjectURL(new Blob([raw],{type:'application/json'}));
+  link.href=url;link.download=(testing?'云岫问仙-试玩-':'云岫问仙-')+label+new Date().toISOString().slice(0,10)+'.json';document.body.append(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),8000);
 }
 function importSave(){
   popup('导入存档',`<p class="hint">请选择灵根版本导出的 JSON 存档。早期测试档不兼容。确认前不会覆盖当前进度。</p><input id="file" type="file" accept=".json,application/json"><div id="compare"></div>`,'import');
@@ -1153,10 +1172,24 @@ function act(a,id,target){
       if(modal==='settings')settings();
       else notify(s.repeat?'在线连战 '+s.speed+' 倍，离线固定 1 倍':s.run?'本轮结束后停止连战':'已关闭自动连战');
       break;
+    case 'raw-main':exportSave(badPrimary,'原主档-');break;
+    case 'raw-back':exportSave(badBackup,'原备份-');break;
+    case 'new-save':
+      popup('确认重新开始', '<p>新进度会覆盖原有存档。请先导出原文件。</p><div class="actions">'+btn('close','取消')+btn('confirm-new','确认覆盖并新建')+'</div>','reset');break;
+    case 'confirm-new':
+      if(blocked&&modal==='reset'){
+        cloud?.unlink();s=G.fresh();blocked=false;
+        if(!save()){blocked=true;recovery();notify('无法写入，请先导出原档');break}
+        showRoles();
+      }break;
     case 'export':exportSave();break;
     case 'import':importSave();break;
     case 'acceptImport':if(pending){
       cloud?.unlink();
+      if(blocked){
+        const before=s;s=pending;blocked=false;
+        if(!save()){blocked=true;s=before;notify('导入失败，未能保存');break}
+      }
       s=pending;pending=null;
       const report=advanceClock(true);
       openView('home');
@@ -1281,6 +1314,7 @@ document.addEventListener('click',evt=>{
   if(replayQueue.length)return;
   if(evt.target===el){const r=el.getBoundingClientRect();if(evt.clientX<r.left||evt.clientX>r.right||evt.clientY<r.top||evt.clientY>r.bottom)close();return}
   const b=evt.target.closest('button[data-a]');if(!b||b.disabled)return;
+  if(blocked&&!el.contains(b))return;
   if(b.dataset.a==='resume'){location.reload();return}
   if(paused)return;
   update();if(replayQueue.length||b.disabled||!b.isConnected&&b.dataset.a==='assist'&&!s.run)return;
@@ -1290,6 +1324,7 @@ document.addEventListener('click',evt=>{
   drawHUD();drawSheet();save();FX?.click(b.dataset.a,pre);
 });
 el.addEventListener('cancel',evt=>{
+  if(blocked){evt.preventDefault();recovery();return}
   if(!s.sex&&(modal==='cloud'||modal==='import')){evt.preventDefault();showRoles();return}
   if(paused||(!s.sex&&modal==='roles'))evt.preventDefault();else modal='';
 });
@@ -1320,7 +1355,7 @@ if(!testing&&window.location?.protocol!=='file:'){
     ready:()=>!paused&&!replayQueue.length,
     visible:()=>modal==='cloud'&&el.open&&!paused,
     apply(copy){
-      s=copy;gearHint=null;pending=null;storedAt=Date.now();lost=false;
+      blocked=false;s=copy;gearHint=null;pending=null;storedAt=Date.now();lost=false;
       close();const report=advanceClock(true);
       openView('home');save();
       if(report?.offline)offReport(report);
@@ -1331,7 +1366,8 @@ if(!testing&&window.location?.protocol!=='file:'){
 if(testing)window.YunTrial?.start(origin);
 openView(testing&&s.run?'zones':'home');FX?.start();save();
 const warning=!storageOK?'无法使用浏览器存储，请在设置中导出存档。':recovered?'上次存档损坏，已尝试载入备份。':'';
-if(!s.sex){
+if(blocked)recovery();
+else if(!s.sex){
   showRoles();
   if(warning)el.querySelector('.hint').append(' '+warning);
 }else if(warning)popup('存档提示','<p>'+warning+'</p>'+btn('close','确定','btn'));
