@@ -108,7 +108,7 @@ export function continueSide(s:Character,i:number,k:number,choice=0){
     const r=roster[i]!;
     if((choice!==r.fav&&choice!==r.like)||!b.gifts[choice])return null;
     b.gifts[choice]!--;p.sent|=1<<choice;p.likes|=1<<choice;
-    return '已送出'+gifts[choice]+'，可以完成寄意委托了。';
+    return '已送出'+gifts[choice]+'，可回传记完成「'+(canRomance(s,i)?'寄意':'投其所好')+'」。';
   }
   if(!Number.isInteger(choice)||!travelLines[choice])return null;
   p.travels++;p.visits|=1<<choice;b.visited|=1<<choice;

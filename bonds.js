@@ -633,7 +633,7 @@ var YunBuild = (function(exports) {
       b.gifts[choice]--;
       p.sent |= 1 << choice;
       p.likes |= 1 << choice;
-      return "已送出" + gifts[choice] + "，可以完成寄意委托了。";
+      return "已送出" + gifts[choice] + "，可回传记完成「" + (canRomance(s, i) ? "寄意" : "投其所好") + "」。";
     }
     if (!Number.isInteger(choice) || !travelLines[choice]) return null;
     p.travels++;

@@ -10,6 +10,26 @@ function create({G,read,panel,btn,popup,close,notify,safe,n,openView,save,key,ac
   const dayKey=()=>key+'.world.'+Number(read().created||0);
   let page=0,selected=0,filter=0,tab=0,detail=0,changed=true,lastTime=0,until=0,autoRun=true,fast=false,dispose,stage,owner;
   const act=(k,t,id=0,cl='',off=false)=>btn('y-'+k,t,'yBtn '+cl,id,off);
+  // Both versions share the same objective and one-time reward. Check the
+  // visible button again before handling it, including gift crafting and replays.
+  const branches=[
+    ['side','friendGift',1],['sideMore','friendMore',1],['sideGift','friendSend'],
+    ['makeSide','friendMake'],['secret','friendPast',0]
+  ];
+  function branchButton(i,key,text,id,cl,off){
+    const pair=branches.find(([normal,,slot])=>key===normal&&(slot===undefined||id===slot));
+    return act(pair&&!eligible(i)?pair[1]:key,text,id,cl,off);
+  }
+  function biography(i){
+    const tasks=B.sideGoals(get(i),i);
+    if(eligible(i))return {tasks,gift:'寄意',title:'灯下遗笺',note:B.interludes[i][3],favorite:'挚爱礼物'};
+    // The optional reader can arrive late. Never fall back to a token scene.
+    const r=N[i],lines=root.YunFriendErrands?.[r.name];
+    const [,goal,done]=tasks[1];
+    tasks[1]=['投其所好',goal,done,lines?.[0]||r.name+'收下了礼物，向你道谢。'];
+    return {tasks,gift:'投其所好',title:'故人旧事',note:lines?.[1]||r.name+'同你说起了旧时的经历。',
+      favorite:B.gifts[r.fav]};
+  }
   const bar=(pct,cl='')=>`<i class="yBar ${cl}"><i style="width:${Math.max(0,Math.min(100,pct))}%"></i></i>`;
   const tip=t=>`<p class="yHint">${t}</p>`;
   const row=(a,b='',c='')=>`<div class="yRow"><div><strong>${a}</strong>${b?'<small>'+b+'</small>':''}</div>${c}</div>`;
@@ -171,24 +191,24 @@ function create({G,read,panel,btn,popup,close,notify,safe,n,openView,save,key,ac
       row('夙愿',r.goal)+row('功法 · '+r.skill,'第 '+p.skill+' 重 · 仙盟战斗等级 '+G.rank(B.teamLevel(s,i)))+
       row('修行',G.rank(p.lv)+' · '+(p.lv===80?'圆满':p.need?'等待相助':p.train+' / '+(900+Math.floor(p.lv/9)*310))+' · 相识 '+p.age+' 小时')+
       row('足迹',B.places.filter((_,k)=>B.bit(p.visits,k)).join('、')||'尚未游历')+
-      row('心意',B.gifts.map((g,k)=>B.bit(p.likes,k)?g+' · '+giftGrade(r,k):'').filter(Boolean).join('　')||'品茶、饮酒或送礼可打听偏好'))+
+      row(eligible(i)?'心意':'喜好',B.gifts.map((g,k)=>B.bit(p.likes,k)?g+' · '+giftGrade(r,k):'').filter(Boolean).join('　')||'品茶、饮酒或送礼可打听偏好'))+
       heading('交游')+B.links.filter(l=>l.slice(0,2).includes(i)).map(l=>row(l[2],N[i===l[0]?l[1]:l[0]].name,act('links','共叙'))).join('')+
       tray(act('upgrade','培养道友',i)+act('join',data().party.includes(i)?'撤下':'加入队伍',i,'main',p.points<200||p.chapter<3));
   }
   function giftGrade(r,k){
     const delta=B.change(get(r.id),B.giftValue(r.id,k));
-    return (k===r.fav?'挚爱':k===r.like?'喜欢':k===r.hate?'忌讳':'普通')+(delta<0?' −':' +')+Math.abs(delta);
+    return (k===r.fav?(eligible(r.id)?'挚爱':'最喜欢'):k===r.like?'喜欢':k===r.hate?'忌讳':'普通')+(delta<0?' −':' +')+Math.abs(delta);
   }
   function gifts(storyOnly=false){
     const b=data(),r=N[selected],p=get(selected);
     const intro=storyOnly?'今日已赠礼。可另送一份喜欢的礼物完成支线，消耗 1 件，不重复增加赠礼好感。':
       B.bit(p.acts,1)?'今日已送过礼，明日再来。':'每人每天可赠一份礼物。';
-    open((storyOnly?'寄意':'赠礼')+' · '+r.name,tip(intro)+B.gifts.map((g,k)=>{
+    open((storyOnly?biography(selected).gift:'赠礼')+' · '+r.name,tip(intro)+B.gifts.map((g,k)=>{
       if(storyOnly&&k!==r.fav&&k!==r.like)return '';
       const cost=B.giftCost[k],asset=B.costName[B.giftKeys[k]];
       return row(g+' ×'+b.gifts[k],storyOnly?'支线所需':B.bit(p.likes,k)?giftGrade(r,k):'尚未打听',
-        tray(act(storyOnly?'makeSide':'make',asset+'×'+cost+' 制作',k,'soft',B.available(read(),k)<cost)+
-          act(storyOnly?'sideGift':'give',storyOnly?'送出 1 件':'赠送',k,'main',!b.gifts[k]||!storyOnly&&B.bit(p.acts,1))));
+        tray(branchButton(selected,storyOnly?'makeSide':'make',asset+'×'+cost+' 制作',k,'soft',B.available(read(),k)<cost)+
+          branchButton(selected,storyOnly?'sideGift':'give',storyOnly?'送出 1 件':'赠送',k,'main',!b.gifts[k]||!storyOnly&&B.bit(p.acts,1))));
     }).join(''));
   }
   function sideReply(i,k,arg){
@@ -199,6 +219,7 @@ function create({G,read,panel,btn,popup,close,notify,safe,n,openView,save,key,ac
   }
   function book(i){
     const p=get(i),r=N[i],s=read(),v=B.stories[i];
+    const route=biography(i);
     const more=tale(i),extras=more?card(more.extra.map(([name],k)=>{
       const locked=p.chapter<extraAt[k];
       return row(extraLabels[k]+' · '+name,locked?'读完第'+['三','八'][k]+'章开启':'可重选回应，不影响结局',act('extra',locked?'未开启':'阅读',k,'',locked));
@@ -212,14 +233,14 @@ function create({G,read,panel,btn,popup,close,notify,safe,n,openView,save,key,ac
     }).join(''));
     return heading('《'+r.book+'》',act('archive','前尘往事',i,'soft'))+
       (p.chapter===8?extras+main:main+extras)+heading('支线委托')+
-      card(B.sideGoals(p,i).map(([t,h,ok],k)=>{
+      card(route.tasks.map(([t,h,ok],k)=>{
         const done=B.bit(p.side,k),locked=p.chapter<k+2,activity=B.sideActivities[k];
         const more=B.bit(p.acts,activity);
-        const button=done||locked||ok?act('side',done?'回顾':locked?'未开启':'完成',k,ok&&!done&&!locked?'main':'',!done&&locked):
-          more?act('sideMore',['再叙','寄礼','再游'][k],k,'soft'):act('daily',['交谈','赠礼','游历'][k],activity,'soft');
+        const button=done||locked||ok?branchButton(i,'side',done?'回顾':locked?'未开启':'完成',k,ok&&!done&&!locked?'main':'',!done&&locked):
+          more?branchButton(i,'sideMore',['再叙',eligible(i)?'寄礼':'补赠','再游'][k],k,'soft'):act('daily',['交谈','赠礼','游历'][k],activity,'soft');
         return row(t,'第'+(k+2)+'章后 · '+h,button);
-      }).join(''))+heading('隐事')+card(['读完第五章、三条支线，送过挚爱礼物','完成第一条隐事、全卷及好感 1000'].map((h,k)=>
-      row(['灯下遗笺','岁月回音'][k],h,act('secret',B.bit(p.hidden,k)?'回顾':'探寻',k))).join(''));
+      }).join(''))+heading('隐事')+card(['读完第五章、三条支线，送过'+route.favorite,'完成第一条隐事、全卷及好感 1000'].map((h,k)=>
+      row([route.title,'岁月回音'][k],h,branchButton(i,'secret',B.bit(p.hidden,k)?'回顾':'探寻',k))).join(''));
   }
   function story(k){
     const i=selected,p=get(i),v=B.stories[i],r=N[i],more=tale(i);
@@ -759,6 +780,12 @@ function create({G,read,panel,btn,popup,close,notify,safe,n,openView,save,key,ac
     if(k==='introBook'&&get(id))return person(id,1);
     const s=read(),b=data();
     const i=selected,p=get(i),r=N[i];
+    const branch=branches.find(([normal,friend,slot])=>k===friend||k===normal&&(slot===undefined||slot===id));
+    if(branch){
+      const [normal,friend,slot]=branch;
+      if(!p||slot!==undefined&&slot!==id||k!==(eligible(i)?normal:friend))return;
+      k=normal;
+    }
     changed=true;
     switch(k){
     case 'retryBooks':failed=false;return draw(true);
@@ -831,13 +858,13 @@ function create({G,read,panel,btn,popup,close,notify,safe,n,openView,save,key,ac
     case 'chapter':{const before=p.points;if(B.chapter(s,i,id%10,Math.floor(id/10))){close();notify('传记已收录 · 好感 +'+(p.points-before)+' · 获赠'+B.gifts[r.like])}return;}
     case 'side':{
       const before=p.points,ok=B.side(s,i,id);
-      if(ok||B.bit(p.side,id))open('支线 · '+r.name,tip(B.sideGoals(p,i)[id][3])+(ok?tip('好感 +'+(p.points-before)+' · 获得'+B.gifts[r.fav]):'')+act('close','收起'));return;
+      if(ok||B.bit(p.side,id))open('支线 · '+r.name,tip(biography(i).tasks[id][3])+(ok?tip('好感 +'+(p.points-before)+' · 获得'+B.gifts[r.fav]):'')+act('close','收起'));return;
     }
     case 'secret':{
       const before=p.points,ok=B.secret(s,i,id);
       if(!ok&&!B.bit(p.hidden,id))return notify('尚未满足探寻条件');
-      const note=i===B.bambooId&&!eligible(i)?'竹简上刻着三短一长。青筠在旁边注了一行字。「遇见迷路的人，先回一声，再去找他。有人应答，便不会慌了。」':B.interludes[i][3];
-      return open(id?'岁月回音':'灯下遗笺',cg(i,1)+tip(id?ending(i,12):note)+
+      const route=biography(i);
+      return open(id?'岁月回音':route.title,(id||eligible(i)?cg(i,1)+tip(id?ending(i,12):route.note):voice(i,route.note))+
         (ok?tip(id?'已解锁隐藏结局 · 功法精进':'好感 +'+(p.points-before)+' · 残页 +2'):'')+act('close','收起'));
     }
     case 'archive':return archive(id);

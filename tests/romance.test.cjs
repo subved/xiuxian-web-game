@@ -243,3 +243,99 @@ test('初遇及传记的好友版本也能重读，切换后立即显示另一�
   changeSex(p,'male');p.click('archive',i);assert.match(popup(p).textContent,/舍不得走快/);
   assert.deepEqual(p.state().bonds.people,prior);
 });
+test('21 位道友两种主角性别的赠礼支线与隐事，好友版本隐藏原按钮并有独立的回顾对白',()=>{
+  const seen=new Set();
+  for(const sex of ['male','female']){
+    const s=ready(B.roster.map(r=>r.id),sex);
+    for(const contact of s.bonds.people)contact.hidden=1;
+    const p=ui(slot(s));p.click('#nav-bonds');
+    for(const {id:i,name,token,female,fav} of B.roster){
+      const friend=female===(sex==='female');
+      p.click('profile',i);p.click('tab',1);
+      const original=p.state().bonds,body=sheet(p).textContent;
+      for(const [a,id] of [['side',1],['secret',0]])assert.equal(has(p,a,id),!friend,name);
+      for(const [a,id] of [['friendGift',1],['friendPast',0]])assert.equal(has(p,a,id),friend,name);
+      if(friend){
+        assert.doesNotMatch(body,/寄意|灯下遗笺|挚爱礼物/);
+        assert.ok(body.includes('投其所好')&&body.includes('故人旧事')&&body.includes('送过'+B.gifts[fav]),name);
+      }else assert.ok(body.includes(token+' · 寄意')&&body.includes('灯下遗笺'),name);
+      for(const [cmd,alt,id,pos] of [['side','friendGift',1,1],['secret','friendPast',0,3]]){
+        p.click(friend?alt:cmd,id);
+        const text=popup(p).textContent;
+        if(friend){
+          assert.ok(!text.includes(B.interludes[i][pos]),name);
+          assert.doesNotMatch(text,/寄意|灯下遗笺|挚爱|倾心|恋人|信物|结缘/);
+          const passage=popup(p).querySelector('.yVoice p,.yHint').textContent;
+          assert.ok(passage.length>25&&!seen.has(passage),name);seen.add(passage);
+        }else assert.ok(text.includes(B.interludes[i][pos]),name);
+        close(p);
+      }
+      assert.deepEqual(p.state().bonds,original);p.click('page',0);
+    }
+  }
+  assert.equal(seen.size,42);
+});
+test('好友补赠与故人旧事可完成第七章、终章和岁月回音，切换形象、开关及刷新不重复结算',()=>{
+  const i=7,r=B.roster[i],s=ready([i],'male'),b=s.bonds;
+  Object.assign(b.people[i],{chapter:6,points:1000,side:5,ending:0,talks:2});
+  assert.notEqual(B.give(s,i,0),null);
+  assert.equal(B.next(s,b.people[i]),'先完成三条支线');
+  const storage=slot(s),p=ui(storage);
+  p.click('#nav-bonds');p.click('profile',i);p.click('tab',1);
+  assert.ok(!has(p,'sideMore',1));p.click('friendMore',1);
+  assert.match(popup(p).textContent,/投其所好/);
+  p.click('friendMake',r.fav);
+  assert.equal(p.state().bonds.gifts[r.fav],b.gifts[r.fav]+1);
+  p.click('friendSend',r.fav);
+  assert.match(popup(p).textContent,/投其所好/);assert.doesNotMatch(popup(p).textContent,/寄意/);close(p);
+  assert.equal(p.state().bonds.gifts[r.fav],b.gifts[r.fav]);
+  p.click('friendGift',1);assert.match(popup(p).textContent,/河道/);close(p);
+  assert.equal(p.state().bonds.people[i].side,7);
+  p.click('friendPast',0);assert.match(popup(p).textContent,/樵夫/);close(p);
+  assert.equal(p.state().bonds.shards,b.shards+2);
+  for(const k of [6,7]){p.click('read',k);p.click('chapter',k)}
+  p.click('secret',1);assert.match(popup(p).textContent,/岁月回音/);close(p);
+  const earned=p.state().bonds;
+  assert.equal(earned.people[i].chapter,8);assert.equal(earned.people[i].ending,5);
+  assert.equal(earned.people[i].skill,2);assert.equal(earned.people[i].hidden,3);
+  assert.equal(earned.people[i].token,false);assert.equal(earned.people[i].confess,false);
+  toggle(p);
+  assert.ok(!has(p,'friendGift',1)&&!has(p,'friendPast',0));
+  p.click('side',1);assert.ok(popup(p).textContent.includes(B.interludes[i][1]));close(p);
+  p.click('secret',0);assert.ok(popup(p).textContent.includes(B.interludes[i][3]));close(p);
+  toggle(p);assert.ok(has(p,'friendPast',0));
+  changeSex(p,'female');assert.ok(has(p,'secret',0));changeSex(p,'male');
+  p.click('friendPast',0);assert.match(popup(p).textContent,/故人旧事/);close(p);
+  assert.deepEqual(p.state().bonds,earned);assert.deepEqual(ui(storage).state().bonds,earned);
+});
+test('两个版本的旧按钮均不能在切换后触发剧情、消耗礼物或提前发奖',()=>{
+  const s=ready([0]),fav=B.roster[0].fav,person=s.bonds.people[0];
+  Object.assign(person,{side:5,acts:2});
+  const p=ui(slot(s));p.click('#nav-bonds');p.click('profile',0);p.click('tab',1);
+  function stale(cmd,id){
+    const before=p.state(),el=p.document.createElement('button');
+    el.id='staleTask';el.dataset.a='y-'+cmd;el.dataset.id=String(id);
+    p.document.body.appendChild(el);p.click('#staleTask');el.remove();
+    assert.ok(!popup(p).open,cmd);assert.deepEqual(p.state(),before,cmd);
+  }
+  for(const enabled of [false,true]){
+    if(p.state().sameSexRomance!==enabled)toggle(p);
+    stale(enabled?'friendMore':'sideMore',1);stale(enabled?'friendMake':'makeSide',fav);
+    stale(enabled?'friendSend':'sideGift',fav);
+  }
+  p.click('sideMore',1);p.click('sideGift',fav);close(p);
+  stale('friendGift',1);toggle(p);stale('side',1);
+  p.click('friendGift',1);close(p);stale('secret',0);toggle(p);stale('friendPast',0);
+  p.click('secret',0);close(p);toggle(p);stale('secret',0);stale('side',1);
+});
+test('卷册暂不可用时，好友支线与隐事也不会回退到原版恋爱对白',async()=>{
+  const s=ready([20]);s.bonds.people[20].hidden=1;
+  const p=ui(slot(s),undefined,0,null,()=>false);p.click('#nav-bonds');p.click('profile',20);p.click('tab',1);
+  await new Promise(resolve=>setImmediate(resolve));
+  const before=p.state().bonds;
+  for(const [cmd,id] of [['friendGift',1],['friendPast',0]]){
+    p.click(cmd,id);assert.ok(popup(p).open);
+    assert.doesNotMatch(popup(p).textContent,/寄意|灯下遗笺|并排的小铃|不想撒手/);close(p);
+  }
+  assert.deepEqual(p.state().bonds,before);
+});
