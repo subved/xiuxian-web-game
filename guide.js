@@ -2,6 +2,20 @@
 // Read current rates and limits when opening help. No guide state enters a save.
 window.YunGuide=function({G,s,dropPct,divineOdds,n},topic){
   const X=G.X;
+  function giftTable(){
+    const B=G.Bonds;
+    const rows=B.roster.map(({id,name,fav})=>{
+      const person=s.bonds?.people[id];
+      // The first secret checks sent. Learning a preference via tea only updates likes.
+      const sent=person&&B.bit(person.sent,fav);
+      const cost=B.costName[B.giftKeys[fav]]+' ×'+B.giftCost[fav];
+      return `<tr><th scope="row">${name}</th><td>${B.gifts[fav]}</td><td>${cost}</td>`+
+        `<td${sent?' class="sent"':''}>${!person?'未结识':sent?'已送过':'未送过'}</td></tr>`;
+    });
+    return '<table class="guideGifts" aria-label="道友最喜欢的礼物和赠送记录">'+
+      '<thead><tr><th scope="col">道友</th><th scope="col">最喜欢的礼物</th><th scope="col">制作材料</th><th scope="col">赠送记录</th></tr></thead>'+
+      '<tbody>'+rows.join('')+'</tbody></table>';
+  }
   const groups=[
     ['修行',[
       ['idle','挂机与离线收益',[
@@ -84,11 +98,15 @@ window.YunGuide=function({G,s,dropPct,divineOdds,n},topic){
       ]]
     ]],
     ['仙缘',[
+      ['gifts','最喜欢的礼物',[
+        ['赠礼','「挚爱」和「最喜欢」指同一档礼物。在「相处 → 赠礼」中可以制作并送出。'],
+        ['第一条隐事','读完第五章、完成三条支线，并送过下表中对应的礼物。品茶得知喜好或获得礼物都不算送出。']
+      ],giftTable],
       ['bonds','相识与传记',[
         ['秘境初遇',G.Bonds.firstMeetings.map(m=>G.zones[m.zone].name+'·'+G.Bonds.roster[m.id].name+'（'+m.points+'）').join('、')+'。首次通关自动结识，括号内为初始好感。重刷和高难度首通不会重复增加。'],
         ['重温','离线首通先看战报，再读初遇。未读序章可在仙缘录中打开，已读可在「相处」重温。新序章中的两种回应可重选，不消耗日常次数。'],
         ['相处','其余道友达到对应境界即可结识，转宗不影响关系。各项日常每天生效一次，之后可继续闲聊。好感超过 800 的部分增长约为原来的七分之一，至少增加 1 点。'],
-        ['赠礼','品茶可打听最喜欢的礼物，饮酒可打听忌讳。赠礼页和档案中的「最喜欢」「挚爱」都表示最高礼物偏好，基础好感 +30。结识道友后，每修行六小时另收一份时礼。'],
+        ['赠礼','展开上方「最喜欢的礼物」可查每位道友的偏好和赠送记录。送出最喜欢的礼物基础好感 +30。品茶可打听喜好，饮酒可打听忌讳。结识道友后，每修行六小时另收一份时礼。'],
         ['传记','八章按顺序阅读，不限相识天数。第六章的选择影响第七章与尾声。第三章开启拾遗，第八章开启后日谈。读完第三、五、八章会增加闲聊话题。重读不重复发奖。'],
         ['支线','日常次数用完后，可在支线委托中再叙、补送礼物或再游。补做只推进委托，不重复获得日常好感和物品。补送仍消耗一份礼物。'],
         ['恋爱剧情','在可恋爱道友的传记中，好感 200、500 可读心动与试探。好感 700 并读完第七章后，可在第三段选择回应完成表白。许青筠可直接回应引路铃。表白后可读热恋，私房篇仅限成年玩家与已结缘的道侣。重读不消耗日常次数。'],
@@ -111,13 +129,14 @@ window.YunGuide=function({G,s,dropPct,divineOdds,n},topic){
         ['战术','保护队友会降低自身输出，留招优先破盾。队友气血低于 50% 或 25% 时，分别触发半血救援或濒危援救。'],
         ['培养','仙盟历练和首领挑战可得勋章、残页。点队伍中的道友可提升技能、突破境界或换上锦衣。']
       ]]
-    ]]
+    ],'bonds']
   ];
   const group=groups.find(([,items])=>items.some(([id])=>id===topic))||groups[0];
-  const current=group[1].some(([id])=>id===topic)?topic:group[1][0][0];
-  const tabs=groups.map(g=>`<button data-a="guide" data-id="${g[1][0][0]}" aria-pressed="${g===group}">${g[0]}</button>`).join('');
-  const blocks=group[1].map(([id,label,rows])=>
+  const defaultTopic=([,items,preferred])=>preferred||items[0][0];
+  const current=group[1].some(([id])=>id===topic)?topic:defaultTopic(group);
+  const tabs=groups.map(g=>`<button data-a="guide" data-id="${defaultTopic(g)}" aria-pressed="${g===group}">${g[0]}</button>`).join('');
+  const blocks=group[1].map(([id,label,rows,extra])=>
     `<details name="playGuide" data-topic="${id}"${id===current?' open':''}><summary>${label}</summary>`+
-    rows.map(([title,text])=>`<p><b>${title}</b>${text}</p>`).join('')+'</details>').join('');
+    rows.map(([title,text])=>`<p><b>${title}</b>${text}</p>`).join('')+(extra?extra():'')+'</details>').join('');
   return `<div class="guideTabs" role="group" aria-label="玩法分类">${tabs}</div><div class="guideChapters">${blocks}</div>`;
 };

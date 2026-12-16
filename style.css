@@ -308,6 +308,13 @@ dialog[data-page="guide"] .popbody{padding:14px clamp(12px,4vw,22px) 18px}
 .guideChapters p{padding:9px 0;margin:0 14px;font:.95rem/1.75 var(--sans)}
 .guideChapters p+p{border-top:1px dashed var(--line2)}
 .guideChapters b{color:var(--jade);margin-right:.65em;white-space:nowrap}
+.guideGifts{width:100%;border-collapse:collapse;text-align:center;font-size:clamp(.84rem,3.8vw,.95rem);font-variant-numeric:tabular-nums}
+.guideGifts th,.guideGifts td{padding:7px 2px;border-top:1px solid var(--line2)}
+.guideGifts thead{background:var(--wash);color:var(--pine)}
+.guideGifts tbody th{color:var(--pine);font-family:var(--serif)}
+.guideGifts tbody tr:nth-child(even){background:#e6ede769}
+.guideGifts tbody td:last-child{color:var(--muted)}
+.guideGifts tbody td.sent{color:var(--jade);font-weight:600}
 .facts{display:grid;grid-template-columns:repeat(2,1fr);gap:10px 20px;margin-top:14px;padding:12px;border-radius:8px;background:#e6f2ec}
 .facts span{display:flex;justify-content:space-between;align-items:center;gap:4px;color:var(--muted);font-size:.9rem}
 .facts b{font-size:1rem;color:var(--pine)}

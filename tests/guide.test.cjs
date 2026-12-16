@@ -46,7 +46,7 @@ test('青云剑宗独立立绘覆盖择师、师承详情、宗门事务，主�
   help(p,'school',/首领给 2 至 11 贡献/);
 });
 
-test('洞府设置的玩法介绍分五类，十六个主题均可查阅且初始只展开一个',()=>{
+test('洞府设置的玩法介绍分五类，十七个主题均可查阅且初始只展开一个',()=>{
   const p=start(role(8));
   p.click('#app [data-a=settings]');go(p,'guide',undefined,'#popup');
   const all=()=>Array.from(p.document.querySelectorAll('#popup .guideTabs button'));
@@ -64,7 +64,49 @@ test('洞府设置的玩法介绍分五类，十六个主题均可查阅且初�
       topics.add(item.dataset.topic);
     }
   }
-  assert.equal(topics.size,16);
+  assert.equal(topics.size,17);
+});
+
+const giftRows=p=>Array.from(p.document.querySelectorAll('#popup .guideGifts tbody tr'),
+  row=>Array.from(row.querySelectorAll('th,td'),cell=>cell.textContent));
+
+test('玩法介绍可查全部 21 位道友的最喜欢礼物和制作材料，未结识也可查，不更改存档',()=>{
+  const B=G.Bonds,p=start(role(0)),before=p.state();
+  p.click('#app [data-a=settings]');go(p,'guide',undefined,'#popup');
+  go(p,'guide','bonds','#popup');
+  const entry=find(p,'#popup .guideChapters details');
+  assert.equal(entry.dataset.topic,'gifts');
+  assert.equal(entry.querySelector('summary').textContent,'最喜欢的礼物');
+  assert.match(entry.textContent,/第一条隐事.*第五章.*三条支线/);
+  const rows=giftRows(p);
+  assert.equal(rows.length,21);
+  for(const {name,id,fav} of B.roster){
+    assert.equal(B.giftValue(id,fav),Math.max(...B.gifts.map((_,k)=>B.giftValue(id,k))));
+    assert.deepEqual(rows[id],[name,B.gifts[fav],B.costName[B.giftKeys[fav]]+' ×'+B.giftCost[fav],'未结识']);
+  }
+  p.click('#popup .cross');assert.deepEqual(p.state(),before);
+});
+
+test('仙缘玩法表使用隐事的实际送礼记录，品茶和赠送悟道茶不能代替给许青筠送溪山图',()=>{
+  const B=G.Bonds,i=B.bambooId,{fav,like}=B.roster[i];
+  for(const on of [false,true]){
+    const s=role(8);s.clears[0]=1;s.sameSexRomance=on;
+    assert.ok(B.meet(s,i));assert.ok(B.act(s,i,3));
+    assert.ok(B.bit(s.bonds.people[i].likes,fav));
+    if(on)assert.ok(B.give(s,i,like));
+    const p=start(s);p.click('#nav-bonds');p.click('profile',i);
+    const check=status=>{
+      const before=p.state();
+      p.click('#sheet .panelHelp');
+      assert.deepEqual(giftRows(p)[i],['许青筠','溪山图','灵石 ×50',status]);
+      p.click('#popup .cross');assert.deepEqual(p.state(),before);
+    };
+    check('未送过');
+    if(!on){
+      p.click('daily',1);p.click('give',fav);p.click('#popup .cross');
+      check('已送过');
+    }
+  }
 });
 
 test('点击玩法自动定位对应页签，保留库存、配方、收成倒计时及失败警告',()=>{
