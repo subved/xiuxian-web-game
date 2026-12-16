@@ -11,7 +11,7 @@ function rng(a){
     return ((t^t>>>14)>>>0)/4294967296;
   };
 }
-// Each row is [forge per slot, pet level, artifact tier, style mastery, souls].
+// Each row is [forge per equipped item, pet level, artifact tier, style mastery, souls].
 const stages=[
   [2,5,1,1,30],[3,8,2,2,100],[4,12,3,3,250],[5,16,4,4,500],
   [6,20,5,5,1000],[7,23,6,6,1000],[8,25,7,7,1000],[9,28,8,8,1000],
@@ -54,7 +54,7 @@ function loadout(z,school,i,tier,profile){
       s.equip[g.slot]=g;k++;
     }
   }
-  s.forge.fill(mask&1?forge:minimumForge[z]);
+  for(const g of s.equip)g.forge=mask&1?forge:minimumForge[z];
   const petSeed=rng(9286+i*71);
   if(mask&2){
     const choices=followers[z],id=choices[Math.floor(petSeed()*choices.length)].id;

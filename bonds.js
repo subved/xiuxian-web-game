@@ -1358,7 +1358,7 @@ var YunBuild = (function(exports) {
   }
   function equip(s, i, id, available2) {
     const p = bonds(s).people[i], item = s.bag.find((o) => o.id === id);
-    if (!p || p.points < 200 || p.gear >= 10 || bit(p.acts, 12) || !item || item.locked || item.q >= 5 || !available2.some((x) => x.id === id)) return false;
+    if (!p || p.points < 200 || p.gear >= 10 || bit(p.acts, 12) || !item || item.locked || item.forge || item.q >= 5 || !available2.some((x) => x.id === id)) return false;
     s.bag.splice(s.bag.indexOf(item), 1);
     p.gear = Math.min(10, p.gear + 1 + Number(item.q >= 3));
     p.acts |= 1 << 12;

@@ -18,13 +18,13 @@ function sample(n=100,upgrade=false){
       if(upgrade){
         // Spend only available stones, weakest equipped slot first.
         for(let level=0;level<12;level++)for(let j=0;j<4;j++)
-          if(s.equip[j]&&s.forge[j]===level&&s.stones>=G.forgePrice(s,j))G.forge(s,j);
+          if(s.equip[j]&&s.equip[j].forge===level&&s.stones>=G.forgePrice(s,j))G.forge(s,j);
       }
       const row=rows[t/2];if(!row)continue;
       const r=s.run.reward,x=s.paths;
       row.samples++;row.first+=Number(s.clears[0]>0);row.full+=Number(s.equip.every(Boolean));
       row.gate+=Number(G.atGate(s)&&s.xp>=G.need(s.lv));
-      row.stage+=s.lv+1;row.power+=G.stats(s).power;row.forge+=sum(s.forge);
+      row.stage+=s.lv+1;row.power+=G.stats(s).power;row.forge+=sum(s.equip.map(g=>g?.forge||0));
       row.kills+=s.kills;row.clears+=s.clears[0];row.gear+=r.gear;row.divine+=r.divine;
       row.pills+=sum(r.pills);row.stones+=r.stones;row.xp+=r.xp;
       row.cores+=x.cores[0];row.sand+=x.sand-4;row.herbs+=x.herbs-12;row.iron+=x.iron-6;

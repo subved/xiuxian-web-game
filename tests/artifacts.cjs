@@ -14,7 +14,7 @@ function compare(n=100){
       const i=1+t%n,school=Math.floor(t/n);
       const base=kind==='end'?endgame(i):loadout(z,school,i,tier,kind);
       const cap=G.Road.limit(base.lv);
-      base.forge.fill(cap.forge);base.paths.pets[base.paths.companion].lv=cap.pet;
+      for(const g of base.equip)g.forge=cap.forge;base.paths.pets[base.paths.companion].lv=cap.pet;
       base.paths.mastery[base.paths.style]=cap.style;
       base.paths.artLv=cap.art;
       for(let id=0;id<5;id++){

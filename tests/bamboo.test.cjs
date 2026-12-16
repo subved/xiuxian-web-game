@@ -32,17 +32,17 @@ test('五行资质严格以本属性为首，兼容旧档、全满、同分与�
   assert.deepEqual(restore(old).fate.apt,[88,90,91,78,83]);
 });
 test('洗炼按次扣费，预览存档、保留与采用互斥，换灵根不影响已有修行',()=>{
-  const s=role(0);s.stones=G.fateCost-1;
-  assert.ok(G.refineFate(s));assert.equal(s.stones,G.fateCost-1);
+  const s=role(0);s.stones=G.fateCost(s)-1;
+  assert.ok(G.refineFate(s));assert.equal(s.stones,G.fateCost(s)-1);
   assert.ok(G.reroll(s));assert.equal(s.fateOffer,undefined);
-  s.fate=G.rollFate(()=>.25);s.stones=2*G.fateCost;
+  s.fate=G.rollFate(()=>.25);s.stones=2*G.fateCost(s);
   G.start(s,0);
   const preserved=structuredClone(s);
   assert.equal(G.refineFate(s,()=>.65),'');dominant(s.fateOffer);
-  assert.ok(G.refineFate(s));assert.equal(s.stones,G.fateCost);
+  assert.ok(G.refineFate(s));assert.equal(s.stones,G.fateCost(s));
   const t=restore(s);assert.deepEqual(t.fate,s.fate);
   assert.equal(G.chooseFate(t,false),'');assert.deepEqual(t.fate,preserved.fate);
-  assert.ok(G.chooseFate(t,true));assert.equal(t.stones,G.fateCost);
+  assert.ok(G.chooseFate(t,true));assert.equal(t.stones,G.fateCost(s));
   assert.equal(G.refineFate(t,()=>.65),'');
   const candidate=t.fateOffer,oldHp=t.run.hp;
   assert.equal(G.chooseFate(t,true),'');assert.equal(t.fateOffer,undefined);

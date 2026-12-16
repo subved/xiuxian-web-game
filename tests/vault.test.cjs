@@ -43,7 +43,7 @@ function doubleRow(free){
   s.divineEquip=[9,6,8,7].map(z=>G.legend(s,z,half));
   Object.assign(s.equip[0],{locked:true,gem:0,pins:[0],mark:1});
   Object.assign(s.divineEquip[2],{mark:2,gem:1,pins:[0]});
-  s.forge=[2,3,4,5];s.vault=[G.legend(s,6,half)];
+  delete s.forgeVersion;s.forge=[2,3,4,5];s.vault=[G.legend(s,6,half)];
   s.bag=Array.from({length:G.BAG-free},(_,i)=>gear(s,i%4));
   return s;
 }
@@ -51,11 +51,11 @@ test('双栏旧档合并，优先神装，锁住换下的普通装备，满包�
   for(let free=0;free<=4;free++){
     const old=doubleRow(free),t=reload(old);
     assert.equal(t.equip.length,4);assert.ok(!('divineEquip' in t));
-    assert.deepEqual(t.equip,old.divineEquip.slice(0,free).concat(old.equip.slice(free)));
+    assert.deepEqual(t.equip,old.divineEquip.slice(0,free).concat(old.equip.slice(free)).map((g,i)=>({...g,forge:old.forge[i]})));
     assert.deepEqual(t.bag,old.bag.concat(old.equip.slice(0,free).map(g=>({...g,locked:true}))));
     assert.deepEqual(t.vault,old.vault.concat(old.divineEquip.slice(free)));
     assert.equal(t.bag.length,G.BAG);assert.equal(t.stones,old.stones);
-    assert.deepEqual(t.forge,old.forge);assert.equal(t.uid,old.uid);
+    assert.deepEqual(t.equip.map(g=>g.forge),old.forge);assert.equal(t.forge,undefined);assert.equal(t.uid,old.uid);
     assert.equal(G.divineCount(t),5);assert.equal(G.Road.goal(G,t,8,0).value,1);
     assert.ok(G.recycleList(t).every(g=>old.bag.some(b=>b.id===g.id)));
     assert.deepEqual(reload(t),t);
@@ -65,7 +65,7 @@ test('单栏旧档原样读取，满包仍能填入神装空位，在途战斗�
   const s=doubleRow(0);
   s.equip[1]=null;s.divineEquip[0]=null;
   const t=reload(s);
-  assert.deepEqual(t.equip,[s.equip[0],s.divineEquip[1],s.equip[2],s.equip[3]]);
+  assert.deepEqual(t.equip,[s.equip[0],s.divineEquip[1],s.equip[2],s.equip[3]].map((g,i)=>({...g,forge:s.forge[i]})));
   assert.deepEqual(t.bag,s.bag);
   assert.deepEqual(reload(t),t);
   G.start(s,0);s.run.hp=9999999;
@@ -136,7 +136,7 @@ test('界面只保留四个共用格，神藏筛选、强化、淬炼、换装�
   click('#sheet [data-a="best"]');
   assert.equal(state().equip[0].id,myth.id);assert.equal(state().bag[0].id,ordinary.id);
   click('#sheet .worn [data-a="detail"]');click('#popup [data-a="forge"]');
-  assert.equal(state().forge[0],1);assert.match(get('#popup h4').textContent,/雷劫诛魔剑/);
+  assert.equal(state().equip[0].forge,1);assert.match(get('#popup h4').textContent,/雷劫诛魔剑/);
   click('#popup [data-a="x-tune"]');click('#sheet [data-a="x-socket"]');
   assert.equal(state().equip[0].gem,0);
   click('#nav-bag');click('#sheet [data-a="detail"][data-id="'+ordinary.id+'"]');

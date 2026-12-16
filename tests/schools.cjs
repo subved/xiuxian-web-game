@@ -24,7 +24,7 @@ function sample(n){
       const s=loadout(z,school,i,tier,profile);
       s.fate.apt.fill(85);
       const cap=G.Road.limit(s.lv),x=s.paths;
-      s.forge.fill(cap.forge);x.artLv=cap.art;x.pets[x.companion].lv=cap.pet;
+      for(const g of s.equip)g.forge=cap.forge;x.artLv=cap.art;x.pets[x.companion].lv=cap.pet;
       x.mastery[x.style]=cap.style;
       const result=fight(s,z,tier,i);assert.ok(!result.stalled);
       wins[school]+=result.win;
@@ -49,7 +49,7 @@ function pairs(n,z=9){
     if(!late){
       base.fate.apt.fill(85);base.known.fill(5);
       const cap=G.Road.limit(base.lv),x=base.paths;
-      base.forge.fill(cap.forge);x.artLv=cap.art;x.pets[x.companion].lv=cap.pet;x.mastery[x.style]=cap.style;
+      for(const g of base.equip)g.forge=cap.forge;x.artLv=cap.art;x.pets[x.companion].lv=cap.pet;x.mastery[x.style]=cap.style;
     }
     for(const j of G.schools.keys())for(const item of rows[j]){
       const s=structuredClone(base);s.sect=j;s.paths.rank[j]=late?5:2;s.active=item.ids;

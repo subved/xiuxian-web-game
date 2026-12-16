@@ -8,7 +8,7 @@ const reload=s=>G.restore(JSON.stringify(s));
 const close=(a,b)=>assert.ok(Math.abs(a-b)<1e-9,`${a} ≠ ${b}`);
 test('境界决定强化和养成比例，同境切换地图、难度和关卡不会改变玩家属性',()=>{
   const s=loadout(3,2,61,0,'all');
-  const gear=G.makeGear(s,7,0,3,half);gear.value=100;s.forge[0]=7;
+  const gear=G.makeGear(s,7,0,3,half);gear.value=100;gear.forge=7;
   for(let realm=0;realm<9;realm++){
     const forge=[3,3,4,6,10,12,12,12,12][realm],combat=[.30,.35,.40,.55,.80,1,1,1,1][realm];
     for(const offset of [0,8]){
@@ -26,10 +26,10 @@ test('境界决定强化和养成比例，同境切换地图、难度和关卡�
 test('突破立即释放已投入的等级，进化、资质、祭炼、心法与装备不重置',()=>{
   const s=loadout(2,0,1,0,'all'),x=s.paths;
   s.lv=17;s.xp=G.need(s.lv);s.crafted=3;
-  const before=G.stats(s),saved=[s.equip,s.forge,x.pets,x.artLv,x.mastery].map(v=>JSON.stringify(v));
+  const before=G.stats(s),saved=[s.equip,x.pets,x.artLv,x.mastery].map(v=>JSON.stringify(v));
   assert.equal(G.breakthrough(s,2),'');assert.equal(s.lv,18);
   assert.ok(G.stats(s).power>before.power);
-  assert.deepEqual([s.equip,s.forge,x.pets,x.artLv,x.mastery].map(v=>JSON.stringify(v)),saved);
+  assert.deepEqual([s.equip,x.pets,x.artLv,x.mastery].map(v=>JSON.stringify(v)),saved);
   assert.deepEqual(reload(s),s);
 });
 test('前期的灵宠协战、御灵增幅与法宝各自计算一次，非战斗加成不变',()=>{

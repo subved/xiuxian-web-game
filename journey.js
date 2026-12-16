@@ -41,7 +41,7 @@ window.YunJourney=function({G,read,panel,btn,chip,icon,beast,openView,popup,clos
         const r=X.training({lv:i*9});
         return `<tr ${i===current?'aria-current="true"':''}><th>${realm}${i===5?'及以上':''}</th><td>+${r.forge}%</td><td>${percent(r.combat)}</td></tr>`;
       }).join('')}</tbody></table>
-      <div class="desc"><strong>装备强化</strong>按当前境界，每级提高该部位装备的一定比例主属性。换装保留强化等级。</div>
+      <div class="desc"><strong>装备强化</strong>按当前境界，每级提高这件装备的主属性。强化跟随装备，不会转移给换上的另一件。</div>
       <div class="desc"><strong>战斗加成比例</strong>灵宠协战伤害、法宝和流派的战斗数值按表中比例生效。各页面已计入该比例。灵宠天赋、定身、复生、冷却、静修、炼丹和洞府产出不受影响。</div>
       <div class="actions">${btn('road','百日问道')}${btn('close','知道了','btn primary')}</div>`);
   }
@@ -219,7 +219,7 @@ window.YunJourney=function({G,read,panel,btn,chip,icon,beast,openView,popup,clos
     const items=X.feedable(read());
     if(!items.length)return notify('没有多余装备，前往秘境获取');
     foodIds=items.map(g=>g.id);
-    popup('吞噬装备',`<p>吞噬行囊中 ${items.length} 件多余装备，获得 ${n(items.reduce((v,g)=>v+X.foodValue(g),0))} 器韵。</p><p class="hint">保留各部位评分最高的装备、锁定装备及神装。吞噬后无法找回。</p>
+    popup('吞噬装备',`<p>吞噬行囊中 ${items.length} 件多余装备，获得 ${n(items.reduce((v,g)=>v+X.foodValue(g),0))} 器韵。</p><p class="hint">保留已强化、锁定、配装方案引用、各部位评分最高的装备及神装。吞噬后无法找回。</p>
        <div class="actions">${btn('close','取消')}${action('confirmFood','确认吞噬',0,true)}</div>`);
   }
   const forgeSections=[['定向炼器',smith],['神装铸造',relics],['装备淬炼',tuning],['套装一览',outfits]];

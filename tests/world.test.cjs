@@ -103,8 +103,8 @@ test('每个破境条件都单独生效，缺任一种材料不能扣其他材�
         case 'craft':missing.crafted=r.goal-1;break;
         case 'stones':missing.stones=r.goal-1;break;
         case 'skills':missing.known.fill(0);missing.active=[];break;
-        case 'temper':missing.forge[2]=r.id-1;break;
-        case 'forge':missing.forge.fill(0);break;
+        case 'temper':missing.equip[2].forge=r.id-1;break;
+        case 'forge':for(const g of missing.equip)g.forge=0;break;
         case 'elixirs':missing.pills[1]=r.goal-1;break;
         case 'trial':missing.trialWon=0;break;
         default:assert.fail('未测试的条件');
@@ -229,9 +229,9 @@ test('宗门差异、学习限制、装配上限、转宗保留技能并自动�
   G.join(s,2);assert(G.stats(s).hp>400);
 });
 
-test('穿戴和强化按部位生效，分解不损失最强装备',()=>{
+test('穿戴和强化按装备生效，分解不损失最强装备',()=>{
   const s=G.fresh(0,half);
-  for(let i=0;i<80;i++)G.keep(s,G.item(s,0,false,random(i+789)));
+  for(let i=0;i<G.BAG+32;i++)G.keep(s,G.item(s,0,false,random(i+789)));
   assert.equal(s.bag.length,G.BAG);
   const better=G.item(s,5,true,half);G.keep(s,better);assert(G.bestSet(s).includes(better));
   assert.equal(G.recycleList(s).includes(better),false);assert(G.equipAll(s));assert(s.equip.includes(better));
@@ -303,7 +303,7 @@ test('五宗均能从新档走完九境与十处秘境，不直接改等级、�
       while(G.claim(s)){}
       const reserve=s.lv<27?500:s.lv<54?1500:5000;
       for(const id of ids)while(s.known[id]<5&&s.stones>=G.price(s,id)+reserve&&!G.learn(s,id)){}
-      for(let j=1;j<=12;j++)for(let i=0;i<4;i++)if(s.forge[i]<j&&s.stones>=reserve+G.forgePrice(s,i))G.forge(s,i);
+      for(let j=1;j<=12;j++)for(let i=0;i<4;i++)if(s.equip[i]&&s.equip[i].forge<j&&s.stones>=reserve+G.forgePrice(s,i))G.forge(s,i);
     }
     function clear(z){
       for(let k=0;k<80&&s.clears[z]<5;k++){

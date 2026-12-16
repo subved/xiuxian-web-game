@@ -7,7 +7,7 @@ function endgame(i,companion=6,artifact=2,style=1){
   const r=rng(231*i+6172),s=G.fresh(0,r),x=s.paths;
   G.chooseRole(s,'female','临渊');G.join(s,0);
   s.fate={root:3,grade:3,apt:[95,95,95,95,96]};
-  s.repeat=false;s.lv=80;s.xp=0;s.clears.fill(3);x.depths.fill(2);s.forge.fill(12);
+  s.repeat=false;s.lv=80;s.xp=0;s.clears.fill(3);x.depths.fill(2);
   s.known.fill(5);s.active=[3,2];x.rank[0]=5;
   G.X.act(s,'style',style);x.mastery[style]=10;
   x.artOwned.fill(true);G.X.act(s,'bind',artifact);x.artLv=10;x.spirits[artifact]=true;x.deeds[3]=artifact===3?1000:0;
@@ -22,7 +22,7 @@ function endgame(i,companion=6,artifact=2,style=1){
       const score=it.mods.reduce((total,[key,value])=>total+(weights[key]||0)*value,0);
       if(score>bestScore){best=it;bestScore=score}
     }
-    return best;
+    best.forge=12;return best;
   });
   return s;
 }

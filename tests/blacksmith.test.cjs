@@ -1,0 +1,148 @@
+'use strict';
+const {test}=require('node:test'),assert=require('node:assert/strict');
+const {G,role,key,ui}=require('./game-ui.cjs');
+const restore=s=>G.restore(JSON.stringify(s)),half=()=>.5,high=()=>.999999;
+const make=(s,i=0,z=5,q=3)=>G.makeGear(s,z,i,q,half);
+const click=(p,a,i)=>p.click('[data-a="'+a+'"]'+(i==null?'':'[data-id="'+i+'"]'));
+const page=s=>ui({[key]:JSON.stringify(s)});
+const popup=p=>p.document.getElementById('popup');
+const sheet=p=>p.document.getElementById('sheet');
+const price=n=>Array.from({length:n},(_,i)=>Math.round(40*1.65**i)).reduce((v,w)=>v+w,0);
+
+test('同名同部位两件装备分别计费，强化与战力跟随实物，换装、卸下、配装和读档不复制等级',()=>{
+  const s=role(45),a=make(s),b=make(s);s.equip[0]=a;s.bag.push(b);
+  const before=G.stats(s).atk,balance=s.stones;
+  assert.equal(G.itemName(a),G.itemName(b));
+  for(let j=0;j<5;j++)assert.equal(G.forge(s,0),'');
+  const boosted=G.stats(s).atk;
+  assert.ok(boosted>before);assert.ok(G.score(s,a)>G.score(s,b));
+  assert.equal(G.forgePrice(s,0),Math.round(40*1.65**5));assert.equal(G.itemForgePrice(b),40);
+  G.Plans.save(s,0);assert.equal(G.equip(s,b.id),'');
+  assert.equal(G.stats(s).atk,before);assert.equal(a.forge,5);assert.equal(b.forge,0);
+  G.Plans.save(s,1);
+  assert.equal(G.forgeItem(s,b.id),'');assert.equal(s.stones,balance-price(5)-price(1));
+  const t=restore(s);
+  assert.equal(G.applyPlan(t,0),'');assert.equal(G.stats(t).atk,boosted);assert.equal(t.equip[0].forge,5);
+  assert.equal(G.applyPlan(t,1),'');assert.equal(t.equip[0].forge,1);
+  assert.equal(G.unequip(t,0),'');assert.equal(G.gearById(t,b.id).forge,1);
+  assert.equal(G.equipAll(t),1);assert.equal(t.equip[0].id,a.id);assert.equal(t.equip[0].forge,5);
+  assert.equal(t.forge,undefined);assert.deepEqual(restore(t),t);
+});
+test('神藏、重铸、普通装备各自保留等级。未穿戴的强化不贡献战力、法宝任务、问道或破境进度',()=>{
+  const s=role(65),a=make(s,0,0,2),b=G.legend(s,9,half);
+  s.stones=1e7;s.clears[0]=3;G.keep(s,a);G.keep(s,b);
+  const base=G.stats(s).power;
+  for(let j=0;j<8;j++)assert.equal(G.forgeItem(s,a.id),'');
+  assert.equal(G.stats(s).power,base);
+  assert.equal(G.X.treasureQuest(s,0).ready,false);
+  const levels=()=>G.requirements(s,5).find(x=>x.kind==='forge').value;
+  assert.equal(levels(),0);assert.equal(G.Road.goal(G,s,0,2).value,0);
+  assert.match(G.X.gearAction(s,a,'reforge',0,half),/重铸为/);assert.equal(a.forge,8);
+  G.equip(s,a.id);assert.equal(levels(),8);assert.equal(G.X.treasureQuest(s,0).ready,true);
+  assert.equal(G.Road.goal(G,s,0,2).value,1);
+  assert.equal(G.equip(s,b.id),'');assert.equal(levels(),0);assert.equal(b.forge,0);
+  G.forge(s,0);G.equip(s,a.id);
+  assert.equal(levels(),8);assert.equal(restore(s).vault[0].forge,1);
+  const old=s.stones;assert.ok(G.forgeItem(s,999999));assert.equal(s.stones,old);
+});
+test('旧强化逐件迁移，空格按历史逐级价格返还一次，经再次读档不重发，不接受异常等级',()=>{
+  const s=role(18);s.equip[0]=make(s);s.equip[2]=G.legend(s,8,half);
+  s.bag.push(make(s),make(s,1));s.vault.push(G.legend(s,7,half));
+  delete s.forgeVersion;s.forge=[7,3,12,4];
+  for(const g of [...s.equip,...s.bag,...s.vault])if(g)delete g.forge;
+  const t=restore(s);assert.equal(t.forge,undefined);assert.equal(t.forgeVersion,1);
+  assert.equal(t.stones,s.stones+price(3)+price(4));
+  assert.equal(t.equip[0].forge,7);assert.equal(t.equip[2].forge,12);
+  assert.ok([...t.bag,...t.vault].every(g=>g.forge===0));assert.deepEqual(restore(t),t);
+  G.equip(t,t.bag[1].id);assert.equal(t.equip[1].forge,0);assert.deepEqual(restore(t),t);
+  for(const n of [13,-1,1.5,'3',null]){
+    const bad=structuredClone(s);bad.forge[1]=n;assert.throws(()=>restore(bad));
+    for(const field of ['bag','equip','vault']){
+      const bad=structuredClone(t);bad[field][0].forge=n;assert.throws(()=>restore(bad));
+    }
+  }
+  assert.throws(()=>restore({...t,forge:[1,0,0,0]}));
+});
+test('200 格装满前不分解，满包替换、批量分解、法宝吞噬和赠装均保护强化装备，神藏独立',()=>{
+  const s=role(36),g=make(s,0,0,0);assert.equal(G.BAG,200);G.keep(s,g);G.forgeItem(s,g.id);
+  for(let i=1;i<200;i++)assert.equal(G.keep(s,make(s,i%4)),0);
+  assert.equal(s.bag.length,200);assert.equal(restore(s).bag.length,200);
+  const fresh=make(s,1,9,4);assert.ok(G.keep(s,fresh)>0);
+  assert.ok(s.bag.includes(fresh)&&s.bag.includes(g));assert.equal(s.bag.length,200);
+  assert.ok(!G.recycleList(s).includes(g));assert.ok(!G.X.feedable(s).includes(g));
+  assert.equal(G.recycle(s,[g.id]),0);
+  const b=G.Bonds;b.meet(s,0);s.bonds.people[0].points=300;
+  assert.equal(b.equip(s,0,g.id,[g]),false);
+  const relic=G.legend(s,8,half);G.keep(s,relic);assert.equal(s.vault.length,1);assert.equal(s.bag.length,200);
+  const spare=make(s);s.bag.push(spare);assert.throws(()=>restore(s));s.bag.pop();
+  const p=page(s);p.click('#nav-bag');assert.match(sheet(p).textContent,/200 \/ 200/);
+  click(p,'filter',0);click(p,'filter',-1);for(let i=1;i<=6;i++)click(p,'bagPage',i);
+  assert.match(sheet(p).textContent,/7 \/ 7/);
+  assert.equal(sheet(p).querySelectorAll('.gears:not(.worn) .gear').length,21);
+});
+test('行囊按装备编号强化，确认分解前展示等级损失，单件确认不会移除同名另一件',()=>{
+  const s=role(),a=make(s),b=make(s);s.bag.push(a,b);
+  const p=page(s);p.click('#nav-bag');click(p,'detail',b.id);click(p,'forge',b.id);
+  assert.equal(p.state().bag[0].forge,0);assert.equal(p.state().bag[1].forge,1);
+  assert.match(popup(p).textContent,/强化 \+1/);assert.match(sheet(p).querySelector('[data-a=detail][data-id="2"]').textContent,/\+1/);
+  click(p,'oneRecycle',b.id);assert.match(popup(p).textContent,/强化花费不返还/);
+  click(p,'confirmRecycle',b.id);assert.deepEqual(p.state().bag.map(g=>g.id),[a.id]);
+});
+test('换装前后都显示强化等级下降，选回原装备能恢复原等级',()=>{
+  const s=role(45),first=make(s),other=make(s);
+  first.forge=6;s.equip[0]=first;s.bag=[other];
+  const p=page(s);p.click('#nav-bag');click(p,'detail',other.id);
+  assert.match(popup(p).textContent,/强化从 \+6 变为 \+0/);
+  click(p,'equip',other.id);
+  assert.match(p.document.getElementById('toast').textContent,/灵剑 \+6 → \+0/);
+  click(p,'detail',first.id);click(p,'equip',first.id);
+  assert.equal(p.state().equip[0].forge,6);
+});
+test('炼气一至九重全部按 1 灵石洗炼，筑基起按 5000 收费，跨境看旧结果保留原价',()=>{
+  for(let lv=0;lv<=80;lv++){
+    const s=role(lv),price=lv<9?1:5000;s.stones=price-1;
+    assert.equal(G.fateCost(s),price);assert.ok(G.refineFate(s));assert.equal(s.stones,price-1);
+    s.stones=price;assert.equal(G.refineFate(s,half),'');
+    assert.equal(s.stones,0);assert.equal(s.fateOfferCost,price);
+    assert.ok(G.refineFate(s));assert.equal(G.chooseFate(s,lv%2===0),'');assert.equal(s.stones,0);
+    assert.equal(s.fateOfferCost,undefined);
+  }
+  const s=role(8);s.stones=1;
+  const p=page(s);p.click('#person');click(p,'refine');
+  assert.match(popup(p).textContent,/确认花费 1 灵石/);click(p,'fateRoll',1);
+  const t=p.state();assert.equal(t.stones,0);t.lv=9;
+  const q=page(t);q.click('#person');click(q,'refine');
+  assert.match(popup(q).textContent,/已扣除 1 灵石/);click(q,'fateKeep');click(q,'refine');
+  assert.ok(popup(q).querySelector('[data-a=fateRoll][data-id="5000"]').disabled);
+  delete t.fateOfferCost;t.lv=8;assert.equal(restore(t).fateOfferCost,5000);
+});
+function atBoss(s,z,tier){
+  assert.equal(G.start(s,z,tier),'');s.run.w=G.zones[z].mobs.length-1;s.run.enemy=1;
+}
+test('十境四档逐档首通各入库一枚对应精魄，保底不受随机数和包容量影响，重刷未命中不重复补偿',()=>{
+  const s=role(80);s.xp=0;s.repeat=false;s.kills=5;
+  for(let j=0;j<G.BAG;j++)G.keep(s,make(s,j%4));
+  for(const {i:z,prefix} of G.zones)for(let tier=0;tier<4;tier++){
+    atBoss(s,z,tier);G.beat(s,high);
+    assert.equal(s.result.reward.cores,1);assert.equal(s.paths.cores[z],tier+1);
+    assert.ok(s.logs.some(l=>l.text.includes(prefix+'精魄 +1')));
+    assert.deepEqual(restore(s).paths.cores,s.paths.cores);
+    atBoss(s,z,tier);G.beat(s,high);
+    assert.equal(s.result.reward.cores,0);assert.equal(s.paths.cores[z],tier+1);
+  }
+  assert.deepEqual(s.paths.cores,Array(10).fill(4));
+});
+test('自动连战与离线报告均显示青竹精魄，行囊清单直接定位对应秘境炼器并正确消耗',()=>{
+  const s=role(18);atBoss(s,0,0);
+  const p=page(s);p.click('#nav-zones');p.step(400);
+  assert.equal(p.document.getElementById('haulCores').textContent,'精魄 +1');
+  s.repeat=false;
+  const q=ui({[key]:JSON.stringify(s)},undefined,90000);
+  assert.match(popup(q).textContent,/青竹精魄 \+1/);click(q,'cores');
+  assert.match(popup(q).textContent,/青竹精魄青竹林1 枚/);
+  const t=q.state();t.paths.cores[0]++;t.paths.build[3]=1;
+  const r=page(t);r.click('#nav-bag');click(r,'cores');
+  assert.equal(popup(r).querySelectorAll('.coreRow').length,10);click(r,'x-setForge',0);
+  assert.match(sheet(r).textContent,/青竹精魄 2 \/ 2/);click(r,'x-smith',0);
+  assert.equal(r.state().paths.cores[0],0);assert.equal(r.state().bag.at(-1).forge,0);
+});

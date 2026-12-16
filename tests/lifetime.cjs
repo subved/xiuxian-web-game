@@ -57,13 +57,15 @@ function run(school=0,seed=931,rotate=false,allDay=false,foreground=false){
     }
     if(x.style!==1)act('style',1);
     for(const i of [1,2])while(x.mastery[i]<cap.style&&x.wisdom>=X.learnCost(x.mastery[i]))act('study',i);
-    for(let lev=0;lev<cap.forge;lev++)for(let k=0;k<4;k++)
-      if(s.equip[k]&&s.forge[k]===lev&&afford(G.forgePrice(s,k)))G.forge(s,k);
-    collect();
     for(let j=0;j<5;j++)act('promote');
     for(let j=0;j<4;j++)if(x.cores[j+6]>=240&&x.iron>=120&&!s.equip.concat(s.vault).some(g=>g?.seal===j))act('legend',j);
     G.equipAll(s);
     for(const item of s.vault.slice())if(item.seal!=null&&s.equip[item.slot]?.seal==null)G.equip(s,item.id);
+    // Choose the actual pieces before investing stones. A final swap to a
+    // newly crafted relic would otherwise remove the enhanced item at the gate.
+    for(let lev=0;lev<cap.forge;lev++)for(const g of s.equip)
+      if(g?.forge===lev&&afford(G.itemForgePrice(g)))G.forgeItem(s,g.id);
+    collect();
     for(const g of s.equip.filter(Boolean)){
       if(g.gem==null&&x.gems[0]&&G.divine(g))X.gearAction(s,g,'socket',0);
       if((g.mark||0)<x.depths[g.zone]&&(G.divine(g)||s.lv>=27&&s.lv<=35))X.gearAction(s,g,'inscribe');
@@ -122,7 +124,7 @@ function run(school=0,seed=931,rotate=false,allDay=false,foreground=false){
     if([1,7,14,30,45,60,75,90,95,100].includes(visit))
       snapshots.push([visit,G.rank(s.lv),power()]);
     const x=s.paths;
-    if(s.lv===G.MAX&&s.road.marks.every(v=>v===15)&&s.forge.every(v=>v===12)&&
+    if(s.lv===G.MAX&&s.road.marks.every(v=>v===15)&&s.equip.every(g=>g?.forge===12)&&
       x.pets[x.companion]?.lv===30&&x.artLv===10&&x.mastery[x.style]===10&&(!rotate||X.spiritCount(x)===5))break;
     const z=G.zones.filter(z=>!G.lock(s,z.i)).at(-1).i;
     const start=s.clock;
@@ -146,7 +148,7 @@ function run(school=0,seed=931,rotate=false,allDay=false,foreground=false){
   }
   const x=s.paths;
   return {school:G.schools[school].name,grade:G.grades[s.fate.grade].name,seed,rotate,allDay,foreground,spirits:X.spiritCount(x),maxAt,days:days(),rank:G.rank(s.lv),power:power(),snapshots,
-    learned:G.schoolArts[school].map(sp=>s.known[sp.id]),claimedAt,progress,badges,marks:s.road.marks,depths:x.depths,tower:x.floor,forge:s.forge,pet:x.pets[x.companion]?.lv,
+    learned:G.schoolArts[school].map(sp=>s.known[sp.id]),claimedAt,progress,badges,marks:s.road.marks,depths:x.depths,tower:x.floor,forge:s.equip.map(g=>g?.forge||0),pet:x.pets[x.companion]?.lv,
     artifact:x.artLv,style:x.mastery[x.style],inscriptions:s.equip.map(g=>g?.mark),relics:s.equip.map(g=>g?.seal),gear:s.equip.map(g=>g?.q),clears:s.clears};
 }
 const sampleSeeds=[931,932,933,934,935,936,937,938,939,952];

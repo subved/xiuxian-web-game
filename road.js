@@ -115,7 +115,7 @@ function goal(G,s,c,j){
     case 'tier': label=G.zones[k].name+' · '+G.tiers[n].name;value=x.depths[k];page='zones';break;
     case 'tower': label='通天塔层数';value=x.floor;page=8;break;
     case 'homes': label='洞府建筑总等级';value=total(x.build);page=1;break;
-    case 'forge': label='部位强化至 +'+k;value=s.forge.filter(v=>v>=k).length;page='bag';break;
+    case 'forge': label='穿戴装备强化至 +'+k;value=s.equip.filter(g=>g?.forge>=k).length;page='bag';break;
     case 'pet': label='最高灵宠等级';value=peak(pets(s),'lv');page=2;break;
     case 'evo': label='进化一只灵宠';value=pets(s).filter(p=>p.evo).length;page=2;break;
     case 'art': label='法宝阶数';value=x.artLv;page=3;break;

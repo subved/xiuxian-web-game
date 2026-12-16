@@ -338,7 +338,7 @@ function create({get,btn,icon,pet,popup,notify,toggle,close,G}){
     if(k==='claim'){audio.hit('gold','ding',.77);rites.notice('coins','领取灵石',icon(1),'+'+i)}
     if(k==='craft'){audio.hit('bubbles','ui',.35);audio.hit('gold','ding',.68,.16);rites.notice('kiln','开炉成丹',icon(2),G.pills[i].name)}
     if(k==='learn'){audio.hit('level','ding',.67);rites.notice('study','功法精进',icon(5),G.spells[i].name)}
-    if(k==='forge'){audio.hit('forge','ui',.32);audio.hit('level','ding',.63,.095);rites.notice('hammer','淬炼成功',icon(9),'强化 +'+get().state.forge[i],true);rites.pulse(document.querySelector('#popup .gearTitle'))}
+    if(k==='forge'){audio.hit('forge','ui',.32);audio.hit('level','ding',.63,.095);rites.notice('hammer','淬炼成功',icon(9),'强化 +'+i,true);rites.pulse(document.querySelector('#popup .gearTitle'))}
     if(k==='divine'){audio.hit('gem','ding',.77);rites.notice('divineDrop','神装降世',`<i class="sigil" style="background-position:${(i.slot+5)%3*50}% ${Math.floor((i.slot+5)/3)*50}%"></i>`,G.itemName(i)+' · 已入神藏',true)}
   }
   return {start,encounter,action,options,soundPanel,mix,warm,face,arena,click,combat,before,reward,advance,journey:rites.journey,offline:rites.offline,pause:audio.pause,speedOptions};

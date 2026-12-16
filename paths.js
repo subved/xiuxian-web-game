@@ -65,7 +65,7 @@ function create(rewardDivisor=1){
       let label,value;
       switch(kind){
         case 'clear':label='通关'+G.zones[k].name;value=s.clears[k];break;
-        case 'forge':label=G.slots[k]+'强化至 +'+target;value=s.forge[k];break;
+        case 'forge':label='穿戴'+G.slots[k]+'强化至 +'+target;value=s.equip[k]?.forge||0;break;
         case 'kiln':label='丹炉等级';value=x.build[k];break;
         case 'craft':label='累计炼丹（枚）';value=s.crafted;break;
         case 'tower':label='通天塔通过层数';value=x.floor;break;

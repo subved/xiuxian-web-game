@@ -21,7 +21,7 @@ function timeline(profile){
     times.push(+(s.clock/R.day).toFixed(3));
     if(to===9)break;
     s.pills.fill(9);s.crafted=3;s.stones=5000;s.known.fill(5);
-    s.forge.fill(R.limit(s.lv).forge);s.clears.fill(5);
+    s.equip=G.slots.map((_,i)=>({...G.makeGear(s,0,i,0,()=>.5),forge:R.limit(s.lv).forge}));s.clears.fill(5);
     if(to>=6)s.trialWon=to;
     assert.equal(G.breakthrough(s,to),'');
     if(fast)s=G.restore(JSON.stringify(s));
@@ -32,7 +32,7 @@ function build(c,sect,i){
   const {z,lv}=R.chapters[c];
   const s=loadout(z,sect,i,0,'farmed'),x=s.paths,cap=R.limit(lv);
   s.lv=lv;s.xp=0;s.road.marks.fill(15,0,c);s.road.marks[c]=7;
-  s.forge.fill(cap.forge);x.pets[x.companion].lv=cap.pet;
+  for(const g of s.equip)g.forge=cap.forge;x.pets[x.companion].lv=cap.pet;
   x.artLv=cap.art;x.spirits[x.artifact]=x.artLv>=5;x.mastery[x.style]=cap.style;
   return s;
 }

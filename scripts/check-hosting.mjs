@@ -25,7 +25,7 @@ async function visit(folder){
   }
 }
 await visit('');
-const expected=['index.html','release.json','dungeon.js','world.js','bonds.js','friends.js','alliance.js','style.css','chronicles.js','whispers.js','game.js','cloud.js','cloud-firebase.js','settlement.worker.js','art/google-signin.png','art/bonds/a20.webp','art/bonds/c20.webp','art/bonds/i20.webp','art/bonds/p20.webp','pixi/index.html','pixi/engine.js','lab/index.html','listen.html'];
+const expected=['index.html','release.json','dungeon.js','world.js','paths.js','road.js','journey.js','presentation.js','bonds.js','friends.js','alliance.js','style.css','chronicles.js','whispers.js','game.js','cloud.js','cloud-firebase.js','settlement.worker.js','art/google-signin.png','art/bonds/a20.webp','art/bonds/c20.webp','art/bonds/i20.webp','art/bonds/p20.webp','pixi/index.html','pixi/engine.js','lab/index.html','listen.html'];
 const page=await readFile(join(dir,'index.html'),'utf8');
 assert.ok(page.includes('云岫问仙')&&page.includes('id="app"'));
 for(const [,asset] of page.matchAll(/(?:src|href)="([^"?#]+)/g)){

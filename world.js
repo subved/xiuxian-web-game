@@ -12,7 +12,7 @@
   const realms = ['炼气','筑基','金丹','元婴','化神','炼虚','合体','大乘','渡劫'];
   const digits = '一二三四五六七八九';
   // The saved level is zero-based. There is no extra rank beyond 渡劫九重.
-  const MAX = realms.length * 9 - 1, CAP = Road.day, ESTATE_CAP = CAP, BAG = 48;
+  const MAX = realms.length * 9 - 1, CAP = Road.day, ESTATE_CAP = CAP, BAG = 200;
   const realm = n => Math.floor(n/9);
   const rank = n => realms[realm(n)] + digits[n%9] + '重';
   const atGate = s => s.lv<MAX && s.lv%9===8;
@@ -103,19 +103,20 @@
     if(s.sex!==null)return '请在角色属性中洗炼灵根';
     s.fate=rollFate(rng);return '';
   }
-  const fateCost=5000;
+  const fateCost=s=>realm(s.lv)===0?1:5000;
   function refineFate(s,rng=Math.random){
     if(!s.sex)return '选角时可以免费重测';
     if(s.fateOffer)return '请先决定上一次洗炼结果';
-    if(s.stones<fateCost)return '洗炼需要 '+fateCost+' 灵石';
+    const cost=fateCost(s);
+    if(s.stones<cost)return '洗炼需要 '+cost+' 灵石';
     s.fateOffer=rollFate(rng);
-    s.stones-=fateCost;
+    s.fateOfferCost=cost;s.stones-=cost;
     return '';
   }
   function chooseFate(s,accept){
     if(!s.fateOffer||typeof accept!=='boolean')return '暂无待选的洗炼结果';
     if(accept){s.fate=s.fateOffer;clampLife(s)}
-    delete s.fateOffer;
+    delete s.fateOffer;delete s.fateOfferCost;
     log(s,accept?'洗炼灵根，改为'+grades[s.fate.grade].name+roots[s.fate.root].name+'灵根。':'洗炼后保留了原有灵根和资质。');
     return '';
   }
@@ -384,8 +385,8 @@
         case 'zone': value=s.clears[id];label='通关'+zones[id].name;page='zones';break;
         case 'craft': value=s.crafted;label='累计炼丹';page='pills';break;
         case 'skills': value=s.known.filter(l=>l>=id).length;label=id===1?'已学法术':'法术达到'+digits[id-1]+'重';page='spells';break;
-        case 'forge': value=s.forge.reduce((a,b)=>a+b,0);label='部位强化总等级';page='bag';break;
-        case 'temper': value=s.forge.filter(l=>l>=id).length;label='部位强化至 +'+id;page='bag';break;
+        case 'forge': value=s.equip.reduce((a,g)=>a+(g?.forge||0),0);label='穿戴装备强化总等级';page='bag';break;
+        case 'temper': value=s.equip.filter(g=>g?.forge>=id).length;label='穿戴装备强化至 +'+id;page='bag';break;
         case 'stones': value=s.stones;label='消耗灵石';cost=true;page='zones';break;
         case 'pill': value=s.pills[id];label='消耗'+pills[id].name;cost=true;page='pills';break;
         case 'elixirs': value=Math.min(...s.pills);label='消耗三种丹药各 '+goal+' 枚';cost=true;page='pills';break;
@@ -423,7 +424,7 @@
       auto:true,repeat:true,speed:3,quiet:false,reduced:false,paths:X.init(),road:Road.init(),lootCarry:emptyCarry(),
       breaths:0,nextTap:0,crafted:0,quest:0,kills:0,uid:1,gearCount:0,
       pills:[2,1,1],buffs:[0,0,0],clears:zones.map(()=>0),equip:slots.map(()=>null),
-      forge:slots.map(()=>0),bag:[],known:spells.map(()=>0),active:[],logs:[],run:null,result:null};
+      forgeVersion:1,bag:[],known:spells.map(()=>0),active:[],logs:[],run:null,result:null};
     log(s,'晨钟初响，踏上问仙之途。');
     log(s,'获赠灵石 ×120、丹药 ×4。','gold');
     log(s,'已在栖云峰开始自动修炼。','jade');
@@ -500,7 +501,7 @@
     // Early divine finds remain usable as the player outgrows the original zone.
     const value=divine(it)?Math.max(it.value,baseValues[it.slot]*3.4*1.099**s.lv):it.value;
     const factor=divine(it)?1:1-([.69,.35,.17][it.zone]||0)*(1-.12*it.q);
-    const forgeFactor=1+X.training(s).forge/100*(level??s.forge[it.slot]);
+    const forgeFactor=1+X.training(s).forge/100*(level??it.forge??0);
     return Math.max(1,Math.round(value*factor*forgeFactor*(1+tiers[it.mark||0].bonus/100)));
   }
   function stats(s,equipment=s.equip) {
@@ -534,7 +535,10 @@
     const sp=spells[id],base=s.known[id]?(100+sp.price*.45)*s.known[id]**1.9:sp.price;
     return Math.round(base*(100-aptitude(s,sp.school).discount)/100);
   }
-  const forgePrice=(s,i)=>Math.round(40*1.65**s.forge[i]);
+  const forgeStep=level=>Math.round(40*1.65**level);
+  const itemForgePrice=g=>forgeStep(g?.forge??0);
+  const forgePrice=(s,i)=>itemForgePrice(s.equip[i]);
+  const gearById=(s,id)=>s.equip.find(g=>g?.id===id)||s.bag.find(g=>g.id===id)||s.vault.find(g=>g.id===id);
   const sellPrice=it=>[5,11,25,55,130,0][it.q]*(it.zone+1);
   function rollMods(q,rng,old=[],pins=[]){
     const pool=randomAffixes.filter(k=>!pins.some(i=>old[i][0]===k)),[count,min,max]=rolls[q],mods=[];
@@ -553,11 +557,11 @@
   }
   function makeGear(s,z,slot,quality,rng){
     const value=Math.round(baseValues[slot]*zones[z].scale*(1+quality*.38)*(.96+rng()*.18));
-    return {id:s.uid++,slot,zone:z,q:quality,value,mods:rollMods(quality,rng),locked:false};
+    return {id:s.uid++,slot,zone:z,q:quality,value,mods:rollMods(quality,rng),forge:0,locked:false};
   }
   function makeRelic(s,z,slot,rng){
     const value=Math.round(baseValues[slot]*zones[z].scale*3.4);
-    return {id:s.uid++,slot,zone:z,q:5,value,mods:rollMods(5,rng),locked:true};
+    return {id:s.uid++,slot,zone:z,q:5,value,mods:rollMods(5,rng),forge:0,locked:true};
   }
   function legend(s,z,rng){
     return {...makeRelic(s,z,X.legends[z-6][1],rng),seal:z-6};
@@ -585,17 +589,23 @@
   function keep(s,it){
     if(divine(it)){s.vault.push(it);return 0}
     if(s.bag.length<BAG){s.bag.push(it);return 0}
-    // Compare the incoming drop too, so a better roll may replace the previous best.
-    const best=s.equip.slice();
-    for(const g of s.bag)if(isBetter(s,g,best[g.slot]))best[g.slot]=g;
-    if(isBetter(s,it,best[it.slot]))best[it.slot]=it;
-    let excess=best[it.slot]===it?null:it;
-    for(const g of s.bag){
-      if(!g.locked&&!Plans.kept(s,g)&&g!==best[g.slot]&&(!excess||score(s,g)<score(s,excess)))excess=g;
+    // Score each item once. The newest drop loses ties and the best item
+    // per slot stays protected, even when the bag contains 200 items.
+    const best=s.equip.slice(),high=best.map(g=>score(s,g)),scores=[];
+    function consider(g,value){
+      const i=g.slot;
+      if(!best[i]||value>high[i]||value===high[i]&&g.q>best[i].q){best[i]=g;high[i]=value}
     }
-    if(!excess||excess===it)return sellPrice(it);
-    s.bag[s.bag.indexOf(excess)]=it;
-    return sellPrice(excess);
+    for(const g of s.bag){const value=score(s,g);scores.push(value);consider(g,value)}
+    const incoming=score(s,it);consider(it,incoming);
+    let index=-1,low=best[it.slot]===it?Infinity:incoming;
+    for(let i=0;i<s.bag.length;i++){
+      const g=s.bag[i];
+      if(scores[i]<low&&g!==best[g.slot]&&!protectedGear(s,g)){index=i;low=scores[i]}
+    }
+    if(index<0)return sellPrice(it);
+    const old=s.bag[index];s.bag[index]=it;
+    return sellPrice(old);
   }
   function equip(s,id) {
     const pool=s.vault.some(g=>g.id===id)?s.vault:s.bag;
@@ -626,18 +636,22 @@
     list.sort((a,b)=>Number(divine(a))-Number(divine(b)));
     return list.filter(g=>!equip(s,g.id)).length;
   }
-  function recycleList(s){const best=bestSet(s);return s.bag.filter(it=>!it.locked&&!Plans.kept(s,it)&&it!==best[it.slot])}
-  function recycle(s,ids){
-    let amount=0;s.bag=s.bag.filter(it=>{if(it.locked||divine(it)||Plans.kept(s,it)||!ids.includes(it.id))return true;amount+=sellPrice(it);return false});
+  const protectedGear=(s,g)=>g.locked||g.forge>0||Plans.kept(s,g);
+  function recycleList(s){const best=bestSet(s);return s.bag.filter(it=>!protectedGear(s,it)&&it!==best[it.slot])}
+  function recycle(s,ids,confirmedItem=0){
+    let amount=0;s.bag=s.bag.filter(it=>{if(it.locked||divine(it)||it.forge>0&&confirmedItem!==it.id||Plans.kept(s,it)||!ids.includes(it.id))return true;amount+=sellPrice(it);return false});
     s.stones+=amount;return amount;
   }
-  function forge(s,i){
-    if(!s.equip[i])return '该部位还没有装备';
-    if(s.forge[i]>=12)return '强化已达上限';
-    if(s.forge[i]>=Road.limit(s.lv).forge)return '当前境界的强化已达上限';
-    const cost=forgePrice(s,i);if(s.stones<cost)return '灵石不足，试试秘境历练';
-    s.stones-=cost;s.forge[i]++;return '';
+  function forgeItem(s,id){
+    const g=gearById(s,id);
+    if(!g)return '未找到这件装备';
+    if(g.forge>=12)return '强化已达上限';
+    if(g.forge>=Road.limit(s.lv).forge)return '当前境界的强化已达上限';
+    const cost=itemForgePrice(g);if(s.stones<cost)return '灵石不足，试试秘境历练';
+    s.stones-=cost;g.forge=(g.forge||0)+1;return '';
   }
+  // Simulation callers select a worn item by position, just like unequip().
+  const forge=(s,i)=>s.equip[i]?forgeItem(s,s.equip[i].id):'该部位还没有装备';
   function craft(s,i){
     if(s.stones<pills[i].cost)return '灵石不足，通关秘境可获得灵石';
     s.stones-=pills[i].cost;s.pills[i]++;s.crafted++;X.record(s.paths,1);return '';
@@ -843,6 +857,7 @@
       s.paths.depths[z]=Math.max(tier,s.paths.depths[z]);
       if(materials){
         R.cores++;picked.push(zones[z].prefix+'精魄 +1');
+        if(first)log(s,zones[z].name+' · '+tiers[tier].name+'首通，'+zones[z].prefix+'精魄 +1，现有 '+s.paths.cores[z]+' 枚。','gold');
         if(tier){s.paths.runes+=tier;R.runes+=tier;picked.push('灵纹石 +'+tier)}
       }
     }
@@ -1056,7 +1071,7 @@
   const integer=(n,top=1e12)=>Number.isSafeInteger(n)&&n>=0&&n<=top;
   function validGear(g){
     if(!g||!integer(g.id)||g.id<1||!integer(g.slot,3)||!integer(g.zone,zones.length-1)||
-      !integer(g.q,5)||!integer(g.value,1e7)||!g.value||typeof g.locked!=='boolean'||(divine(g)&&!g.locked))return false;
+      !integer(g.forge,12)||!integer(g.q,5)||!integer(g.value,1e7)||!g.value||typeof g.locked!=='boolean'||(divine(g)&&!g.locked))return false;
     const [count,min,max]=rolls[g.q];
     if(!Array.isArray(g.mods)||g.mods.length!==count||!X.validGear(g)||(!g.locked&&(g.gem!=null||g.pins?.length)))return false;
     const seen=new Set();
@@ -1186,7 +1201,36 @@
        b.turn>=6&&b.turn%4===2)delete b.ward;
     return early;
   }
+  // V20.6 kept four shared levels. Attribute each exactly once, after the
+  // older two-row vault migration has decided which pieces remain equipped.
+  function migrateForge(s){
+    if(s.forgeVersion===1&&s.forge===undefined)return;
+    if(s.forgeVersion!==undefined||!vec(s.forge,4,12))throw Error('强化存档无效');
+    for(const items of [s.equip,s.bag,s.vault,s.divineEquip||[]]){
+      if(!Array.isArray(items))throw Error('装备记录无效');
+      for(const g of items)if(g){
+        if(g.forge!==undefined&&g.forge!==0)throw Error('重复的强化记录');
+        g.forge=0;
+      }
+    }
+    for(const g of [s.run?.reward?.top,s.result?.reward?.top])if(g&&g.forge===undefined)g.forge=0;
+  }
+  function bindLegacyForge(s){
+    if(s.forgeVersion===1)return;
+    let refund=0;
+    s.forge.forEach((level,i)=>{
+      if(s.equip[i])s.equip[i].forge=level;
+      else for(let n=0;n<level;n++)refund+=forgeStep(n);
+    });
+    if(refund){
+      s.stones+=refund;
+      if(!integer(s.stones))throw Error('强化返还金额无效');
+      log(s,'旧档空置装备位的强化已返还 '+refund+' 灵石。','gold');
+    }
+    delete s.forge;s.forgeVersion=1;
+  }
   function validateSave(s,early){
+    migrateForge(s);
     if(!Routes.valid(s,zones))throw Error('秘境战绩无效');
     const validNode=b=>integer(b.z,zones.length-1)&&integer(b.w,zones[b.z].mobs.length-1);
     const validLoot=r=>r&&vec(r.pills,3)&&[r.stones,r.xp,r.gear,r.recycled,r.kills,r.divine,r.cores,r.runes].every(x=>integer(x))&&r.divine<=r.gear&&(!r.top||validGear(r.top));
@@ -1197,7 +1241,7 @@
       typeof s.name!=='string'||s.name.length>32||!Number.isFinite(s.xp)||s.xp<0||s.xp>1e14||
       !integer(s.quest,missions.length)||!Number.isInteger(s.sect)||!integer(s.sect+1,schools.length)||![1,3].includes(s.speed)||
       ![s.stones,s.breaths,s.uid,s.kills,s.gearCount,s.crafted].every(n=>integer(n))||
-      !vec(s.pills,3)||!vec(s.clears,zones.length)||!vec(s.buffs,3,1e14)||!vec(s.forge,4,12)||!vec(s.known,spells.length,5)||
+      !vec(s.pills,3)||!vec(s.clears,zones.length)||!vec(s.buffs,3,1e14)||!vec(s.known,spells.length,5)||
       !Array.isArray(s.active)||s.active.length>2||new Set(s.active).size!==s.active.length||!s.active.every(id=>integer(id,spells.length-1)&&s.known[id])||
       !Array.isArray(s.bag)||s.bag.length>BAG||!s.bag.every(g=>validGear(g)&&!divine(g))||
       !Array.isArray(s.vault)||!s.vault.every(g=>validGear(g)&&divine(g))||
@@ -1210,8 +1254,12 @@
       if(!s.sex||!f||!integer(f.root,roots.length-1)||!integer(f.grade,grades.length-1)||
          !vec(f.apt,schools.length,100)||f.apt.some(v=>v<40)||Math.max(...f.apt)<70)throw Error('洗炼记录无效');
       matchRoot(f,true);
-    }
+      // Pending offers from V20.6 were always purchased at the old rate.
+      if(s.fateOfferCost===undefined)s.fateOfferCost=5000;
+      if(![1,5000].includes(s.fateOfferCost))throw Error('洗炼费用记录无效');
+    }else if(s.fateOfferCost!==undefined)throw Error('洗炼记录不完整');
     mergeDivineEquip(s);
+    bindLegacyForge(s);
     if(s.road===undefined||early){
       s.road=Road.init();
       const old=early?baseNeed(s.lv):oldNeed(s.lv);
@@ -1307,7 +1355,7 @@
     roots,grades,affixes,relics,dropOdds,divine,divineCount,rollFate,reroll,refineFate,chooseFate,fateCost,aptitude,bonuses,score,rollRelic,toggleLock,unequip,
     realm,atGate,gates,requirements,breakthrough,chooseRole,startTrial,foe,isBoss,elite,nodeType,special,
     X,startTower,startVow,moveFor,monsterSkills,makeGear,legend,rollMods,clampLife,
-    fresh,restore,rate,forecast,practiceStop,instant,breath,ringBonus,log,gain,ascend,breathe,boost,stats,skillFactor,spellHealFactor,price,forgePrice,sellPrice,item,itemName,isBetter,keep,equip,
+    fresh,restore,rate,forecast,practiceStop,instant,breath,ringBonus,log,gain,ascend,breathe,boost,stats,skillFactor,spellHealFactor,price,forgePrice,itemForgePrice,gearById,forgeItem,sellPrice,item,itemName,isBetter,keep,equip,
     bestSet,equipAll,recycleList,recycle,forge,craft,consume,join,learn,toggleSkill,claim,lock,monster,start,finish,beat,assist,advance,
     pendingResult,autoDungeon,battleSpeed,turnMs,setSpeed,setRepeat,settlement};
   X.bind(api);

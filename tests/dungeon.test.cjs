@@ -42,6 +42,7 @@ test('3x advances combat exactly once per 350 ms without accelerating the estate
 
 test('the same combat time gives the same seeded loot, including inventory recycling', () => {
   const a=run(1), b=run(3);
+  for(const actor of [a,b])for(let i=0;i<G.BAG;i++)G.keep(actor,G.makeGear(actor,0,i%4,0,()=>.5));
   G.advance(a,start+6*3600000,random());
   G.advance(b,start+2*3600000,random());
   assert.ok(a.run.reward.recycled>0);

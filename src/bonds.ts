@@ -117,9 +117,9 @@ export function spend(s:M.Character,k:number,i:number){
   if(k===5&&p&&b.medals>=6&&!p.style){b.medals-=6;p.style=1;return true}
   return false;
 }
-export function equip(s:M.Character&{bag:{id:number;locked:boolean;q:number}[]},i:number,id:number,available:{id:number}[]){
+export function equip(s:M.Character&{bag:{id:number;locked:boolean;q:number;forge?:number}[]},i:number,id:number,available:{id:number}[]){
   const p=M.bonds(s).people[i],item=s.bag.find(o=>o.id===id);
-  if(!p||p.points<200||p.gear>=10||M.bit(p.acts,12)||!item||item.locked||item.q>=5||!available.some(x=>x.id===id))return false;
+  if(!p||p.points<200||p.gear>=10||M.bit(p.acts,12)||!item||item.locked||item.forge||item.q>=5||!available.some(x=>x.id===id))return false;
   s.bag.splice(s.bag.indexOf(item),1);p.gear=Math.min(10,p.gear+1+Number(item.q>=3));p.acts|=1<<12;M.add(p,10);return true;
 }
 Object.assign(globalThis,{YunBonds:{...R,...M,...C,...P,...Letters,stories,interludes,validate,reconcile,spend,equip}});

@@ -14,7 +14,7 @@ function fresh(){
 function ready(){
   const s=fresh(),x=s.paths;
   s.lv=41;
-  s.clears.splice(0,5,3,1,1,5,1);s.forge=[1,3,0,0];
+  s.clears.splice(0,5,3,1,1,5,1);for(const i of [0,1])s.equip[i]={...G.makeGear(s,0,i,2,rng(i+4)),forge:1+i*2};
   x.floor=10;x.build=[6,6,6,2,5,5];s.crafted=12;
   for(let i=0;i<3;i++){x.eggs[i]++;X.act(s,'hatch',i,rng(i+3))}
   return s;
@@ -39,9 +39,9 @@ test('新角色与仅首通青竹林的角色没有法宝，任务达标仍需�
 });
 test('每项任务少一步都无法领取，真实达标后允许乱序收集且不扣资源',()=>{
   const below=[
-    [0,s=>s.clears[0]=2],[0,s=>s.forge[0]=0],
+    [0,s=>s.clears[0]=2],[0,s=>s.equip[0].forge=0],
     [1,s=>s.clears[1]=0],[1,s=>s.paths.build[3]=1],[1,s=>s.crafted=11],
-    [2,s=>s.paths.floor=9],[2,s=>s.forge[1]=2],
+    [2,s=>s.paths.floor=9],[2,s=>s.equip[1].forge=2],
     [3,s=>s.clears[3]=4],[3,s=>s.paths.pets[2]=null],
     [4,s=>s.clears[4]=0],[4,s=>s.paths.build[0]--]
   ];
@@ -52,7 +52,7 @@ test('每项任务少一步都无法领取，真实达标后允许乱序收集�
     claim(s,i);equip(s,i);assert.deepEqual(s,before);
   }
   const s=ready(),x=s.paths;
-  const resources=()=>JSON.stringify([s.stones,s.forge,s.crafted,s.pills,s.clears,x.pets,x.build,x.wisdom,x.essence]);
+  const resources=()=>JSON.stringify([s.stones,s.equip,s.crafted,s.pills,s.clears,x.pets,x.build,x.wisdom,x.essence]);
   const before=resources();
   for(const i of [3,4,0,2,1]){
     assert.ok(X.treasureQuest(s,i).ready);claim(s,i);
@@ -64,7 +64,7 @@ test('每项任务少一步都无法领取，真实达标后允许乱序收集�
   assert.deepEqual(x.deeds,[0,0,0,0,0]);
 });
 test('自动连战离线达标只亮起奖励，战中领取后下一轮出战，未领法宝不能覆盖预约',()=>{
-  const s=fresh();s.lv=45;s.forge[0]=1;
+  const s=fresh();s.lv=45;s.equip[0]={...G.makeGear(s,0,0,2,rng(4)),forge:1};
   assert.equal(G.start(s,0),'');G.advance(s,180000,rng(85),{offline:true});
   assert.ok(s.clears[0]>=3);assert.equal(X.readyTreasure(s),0);
   assert.equal(s.paths.artifact,-1);assert.equal(s.run.nextArtifact,undefined);
