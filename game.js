@@ -71,7 +71,6 @@ if(!s)s=G.fresh();
 // A visibility change ends the interval that started in the previous state.
 let away=document.hidden;
 const replayQueue=[];
-const idleLimits=`秘境在线按所选倍速战斗，切到后台或关闭页面后固定 1 倍速。洞府、秘境与静修每次离线最多结算 ${G.CAP/3600000} 小时。`;
 // Commit a replay only when complete. Closing this tab leaves the previous save intact.
 let abortReplay;
 function replayDungeon(now,offline){
@@ -266,8 +265,9 @@ function openView(which,sub=0){
   if(!isHome){drawSheet(true);$('sheet').scrollTop=0}
   drawHUD();
 }
-function panel(title,inner,extra=''){
-  return `<div class="panelTitle"><span class="orn"></span><h2>${title}</h2><span class="orn mirror"></span><button aria-label="回到洞府" class="cross" data-a="home">${ico('close')}</button></div><div class="content ${extra}">${inner}</div>`;
+function panel(title,inner,extra='',topic=''){
+  const help=topic?`<button class="panelHelp" data-a="guide" data-id="${topic}" aria-label="${title}玩法介绍">${ico('log')}玩法</button>`:'';
+  return `<div class="panelTitle">${help}<span class="orn"></span><h2>${title}</h2><span class="orn mirror"></span><button aria-label="回到洞府" class="cross" data-a="home">${ico('close')}</button></div><div class="content ${extra}">${inner}</div>`;
 }
 function drawSheet(reset=false) {
   if(view==='home')return;
@@ -323,11 +323,11 @@ function refineDialog(){
   if(s.fateOffer){
     popup('择定灵根', '<h4>当前灵根</h4>'+fatePanel(false,s.fate,true)+
       '<h4>此次洗炼</h4>'+fatePanel(false,s.fateOffer,true)+
-      '<p class="hint">已扣除 '+n(cost)+' 灵石。关闭后可回来选择。两种结果只能保留一套，取舍不再收费。</p>'+
+      '<p class="hint">已扣除 '+n(cost)+' 灵石。二选一，可稍后决定，不再收费。</p>'+
       '<div class="actions">'+btn('fateKeep','保留原有')+btn('fateTake','换用新灵根','btn primary')+'</div>','fateChoice');
   }else{
     popup('洗炼灵根',fatePanel(false,s.fate,true)+
-      '<p class="hint">炼气期每次 1 灵石，筑基后每次 5,000 灵石。本次花费 '+n(cost)+' 灵石重新随机五行、品阶与五项资质。本属性资质必定最高，品阶可能降低。可对比后保留原有结果，费用不退。境界、功法、宗门和装备均保留。</p>'+
+      '<p class="hint">本次重抽五行、品阶与五项资质，品阶可能降低。可对比后保留原结果，费用不退。</p>'+
       '<p class="centertext">持有 '+n(s.stones)+' 灵石</p><div class="actions">'+btn('profile','返回')+
       btn('fateRoll',s.stones<cost?'灵石不足':'确认花费 '+n(cost)+' 灵石','btn primary',cost,s.stones<cost)+'</div>','fateRoll');
   }
@@ -373,7 +373,7 @@ function collection(){
     return '<div class="keepsake"><span><b>'+name+'</b><small>'+text+'</small></span>'+
       btn('previewDecor',box.view===i?'收起':owned?'布置':locked?'未获':cost?cost/10000+' 万灵石':'领取','btn smallbtn',i,locked)+'</div>';
   }).join('');
-  popup('山海藏珍','<p class="jNote">称号与景致只改变外观。永久收藏不随每周变阵重置。</p><h4>洞府景致 · '+short(s.stones)+' 灵石</h4>'+decor+'<h4>称号 · '+counts+' / '+X.names.length+'</h4>'+titles+btn('close','返回','btn'));
+  popup('山海藏珍','<p class="jNote">仅改变外观 · 永久保留</p><h4>洞府景致 · '+short(s.stones)+' 灵石</h4>'+decor+'<h4>称号 · '+counts+' / '+X.names.length+'</h4>'+titles+btn('close','返回','btn'));
 }
 function showProfile(){
   const st=G.stats(s);
@@ -538,7 +538,6 @@ function drawRoad(){
       <span>法宝<b>${caps.art} 阶</b></span><span>心法<b>${caps.style} 重</b></span>
     </div>
     ${c===8?'<small class="roadFinal">五重强化 +11、灵宠 29 级，七重法宝十阶，八重灵宠 30 级、心法十重，九重强化 +12。</small>':''}
-    ${c===0&&s.lv<9?`<p class="jNote">炼气五重可学第二门功法。通关青竹林后，六重可进寒月洞。炼气九重修为圆满后，可在九境图消耗一枚聚灵丹筑基。</p>`:''}
     ${rankSchedule(c)}
     ${goals}
     ${c===3&&!R.has(s,3,1)?'<small class="roadFinal">困难及以上首领可掉落灵纹装备和灵纹石。也可通关装备来源秘境的困难难度后，在行囊铭刻并穿戴两件。</small>':''}
@@ -583,7 +582,7 @@ function adventure(){
       ${!lock&&s.clears[z.i]?'<span class="tierSeal">'+G.tiers[s.paths.depths[z.i]].name+'已通</span>':''}
       <span class="ztext"><strong>${z.name}</strong><small>${lock?ico('lock')+lock:s.clears[z.i]?'通关 '+n(s.clears[z.i])+' 次':'可挑战'}</small></span></button>`;
     }).join('')}</div>
-    <div class="mapDrop">${btn('x-go','通天塔 · '+s.paths.floor+' / 81','link',8)}${btn('tierGuide','难度与奖励','link')}${btn('relicGuide','神装图鉴','link')}</div>`,'map');
+    <div class="mapDrop">${btn('x-go','通天塔 · '+s.paths.floor+' / 81','link',8)}${btn('tierGuide','难度与奖励','link')}${btn('relicGuide','神装图鉴','link')}</div>`,'map','zones');
 }
 function tierGuide(){
   popup('难度与奖励',`<p class="jNote">每处秘境通关后可选下一档。破境只要求普通难度。开启连战后，通关或战败都会按原难度从第一关重来，无需等待重置。</p>
@@ -617,7 +616,7 @@ function scout(i,tier){
     return '<div class="desc"><strong>'+G.tiers[t].name+' · '+r.wins+' / 10 胜</strong><p>'+target+
       '</p><small>每小时约 '+(rate*z.bossMaterials).toFixed(1)+' 精魄'+(i>=6?' · 专属期望 '+(rate*G.tiers[t].drop/G.dropOdds.boss).toFixed(3)+' 件':'')+'</small></div>';
   }).join('');
-  popup(z.name+' · 配装试算','<p class="hint">按当前配装及增益，每个已解锁难度模拟 10 轮自动战斗。按在线 '+s.speed+' 倍估算重复通关的收益，不计首通和手动追击。小样本仅供选图，试算不影响存档。</p>'+rows+
+  popup(z.name+' · 配装试算','<p class="hint">当前配装 · 在线 '+s.speed+' 倍 · 每档试算 10 轮。仅估算自动重刷收益，不影响存档。</p>'+rows+
     '<div class="actions">'+btn('mode','返回路线','btn primary',i*4+tier)+btn('bag','调整装备')+'</div>');
 }
 function zoneInfo(i,tier=0){
@@ -638,9 +637,9 @@ function zoneInfo(i,tier=0){
       return `<li class="${j===len-1?'boss':G.elite(i,j)?'elite':''}">
         <button data-a="x-monster" data-id="${tier*200+i*20+j}"><span>${beast(a)}<b>${j+1}</b></span><small>${G.beasts[a]}</small>${type==='妖兽'?'':'<strong>'+type+'</strong>'}</button></li>`;
     }).join('')}</ol>
-    <p class="routeTip">点头像看招式 · 击败精英回复 15% 气血</p>
+    <p class="routeTip">点头像看招式 · 击败精英回血 15%</p>
     <div class="tactic"><strong>${G.beasts[z.boss]} · 半血狂暴</strong>
-      第 2 回合「${G.powers[i][0]}」，第 4 回合「${G.tactics[i][0]}」，此后交替施放。${tier?'精英随机获得一条特性。':''}${i===9?'进首领战时保留功法冷却，可到「功法」调序。':''}</div>
+      第 2 回合「${G.powers[i][0]}」，第 4 回合「${G.tactics[i][0]}」，此后交替。${tier?'精英有随机特性。':''}${i===9?'进首领战时保留功法冷却，可到「功法」调序。':''}</div>
     <div class="routeRewards"><strong>${shown?'首领掉率':'首通必得'} · ${d.mark}装备${shown?' '+dropPct(G.bossGearRate(tier)):''} · 丹药${shown?' '+dropPct(G.pillRates.boss):''}</strong>
       <p>${shown?dropPct(z.bossMaterials)+' 概率获得':'首通获得'}${z.prefix}精魄 ×1${tier?' 和灵纹石 ×'+tier:shown?'':'，另赠 '+50*(i+1)+' 灵石'}。${shown?'':'重复挑战掉率 '+dropPct(z.bossMaterials)+'。'}${pets?pets+'可结契。':''}</p>
       <p>${btn('cores','持有'+z.prefix+'精魄 '+n(s.paths.cores[i])+' 枚 · 查看用途 ›','link')}</p>
@@ -831,7 +830,7 @@ function schools(){
         <p class="schoolApt">${c.skill}资质 ${s.fate.apt[i]} · 已学 ${G.schoolArts[i].filter(sp=>s.known[sp.id]).length}/5</p>
         ${btn('school',current?'本门功法':s.sect<0?'查看师承':'查看与转宗',current?'btn primary':'btn',i)}</div></article>`;
     }).join('')}</div>
-    <p class="hint">灵根不限制拜师。转宗花费 300 灵石，已学功法可跨宗搭配。各宗的身份、贡献分别保留，只有当前宗门的加成生效。</p>`,'schools');
+    ${s.sect<0?'':'<p class="hint">转宗需 300 灵石，仅当前宗门加成生效。</p>'}`,'schools','school');
 }
 function artRequirement(sp){
   return (sp.lv?G.rank(sp.lv):'入门免费')+(sp.rank?' · '+X.ranks[sp.rank]:'');
@@ -840,7 +839,7 @@ function schoolDetail(i){
   const c=G.schools[i];
   if(s.sect===i)return openView('spells');
   popup(c.name,`<div class="schoolIntro">${master(i)}<div><h4>${elementBadge(i)}${c.style}</h4><p>${c.motto}</p><strong>${c.perk}</strong></div></div>${aptLine(i)}
-    ${i===1?'<p class="hint">入谷后，跨宗功法也享受回复加成。下方数值已计入加成。</p>':''}
+    ${i===1?'<p class="hint">下方已计入灵犀谷回复加成。</p>':''}
     <div class="catalog">${G.schoolArts[i].map(sp=>`<div class="catalogArt">${artIcon(sp)}<div>
       <h4>${sp.name}<small>${artRequirement(sp)}</small></h4><p>${spellText(sp,i)}</p></div></div>`).join('')}</div>
     <p class="hint">${s.sect<0?'拜师与首门功法均免费。':'转宗需 300 灵石。已学功法、各宗贡献和身份都会保留。'}</p>
@@ -897,7 +896,7 @@ function skills(){
         <div class="spBtns">${btn('fx-spell','演示','btn smallbtn',id)}${v?btn('skill',active?'卸下':'装配','btn smallbtn',id):''}${current?btn('learn',unlock,'btn smallbtn primary',id,!!lock||v===5):!v?btn('school',s.sect<0?'前往拜师':'转宗学习','btn smallbtn',tabId):''}</div></div>`;
     }).join('')}</div>
     ${J.quick(6,'修行流派 · '+(s.paths.style<0?'未选择':X.styles[s.paths.style][0]))}
-    <p class="hint">${s.sect===1?'功法面板已计入灵犀谷的回复加成。五行相生、装备、灵宠及法宝的回复量不变。':''}最多装配两门，每回合自动施放首个冷却完毕的功法。已学功法可跨宗装配，回到原宗门可继续精进。</p>`,'study');
+    ${s.sect===1?'<p class="hint">已计入灵犀谷回复加成。</p>':''}`,'study','study');
 }
 function showRates(){
   popup('修速明细',`<div id="practiceBody"></div>
@@ -936,7 +935,7 @@ const pillSections=[['基础丹药',basicPills],['进阶灵丹',advancedPills],[
 function alchemy(){
   return panel('丹房',`<div class="jHead">${btn('journey','‹ 万象','link')}<span>共 <b class="gold">${n(pillCount())}</b> 枚丹药</span>${chip(s.stones)}</div>
     ${J.tabs('pillTab',pillSections.map(([title])=>title),pillTab)}
-    ${pillSections[pillTab][1]()}`,'alchemy');
+    ${pillSections[pillTab][1]()}`,'alchemy','alchemy');
 }
 function ratesLink(){
   return `<button class="paceLink" data-a="rates"><span id="pillHint">${paceHint(G.forecast(s))}</span><b>修速明细 ›</b></button>`;
@@ -945,7 +944,7 @@ function basicPills(){
   return ratesLink()+G.pills.map((p,i)=>`<div class="spell pill"><div class="token">${icon(p.icon)}</div><div class="spdesc"><h4>${p.name} <small>× ${n(s.pills[i])}</small></h4><p>${p.desc}</p>
     <small class="jade" id="pill-info-${i}">${pillStatus(i)}</small></div>
     <div class="spBtns">${btn('craft','炼制'+chip(p.cost),'btn smallbtn',i)}${btn('use','服用','btn primary smallbtn',i,pillDisabled(i))}</div></div>`).join('')+
-    `<p class="hint">消耗灵石炼制基础丹药，必定成功。秘境各难度首通必得一枚，重复挑战时首领掉率为 ${dropPct(G.pillRates.boss)}。</p>`;
+    '<p class="hint">基础丹药 · 炼制成功率 100%</p>';
 }
 function kilnLink(){
   const level=s.paths.build[3];
@@ -969,7 +968,7 @@ function advancedPills(){
         <small>每炉需灵草 ${herbs}${ore?' · 玄铁 '+ore:''}</small>
         <small class="jade" id="medicine-info-${i}">${effectStatus(i+3)}</small></div>
         <div class="spBtns">${btn('x-brew',locked?G.rank(lv)+'解锁':'开炉','btn smallbtn',i,locked||!level)}${takeMedicine(i,stock.grade)}</div></div>`;
-    }).join('')+`<p class="hint">开炉失败会损耗材料。下品、上品、极品分别持续 10、20、30 分钟，优先服用品质最高的一枚。同种药效可延长。</p>`;
+    }).join('')+`<p class="hint">开炉失败会损耗材料。</p>`;
 }
 function autoPills(){
   const a=s.paths,level=a.build[3],on=level&&a.autoPill>=0;
@@ -984,7 +983,7 @@ function autoPills(){
       `<button data-a="x-autoBrew" data-id="${i+1}" aria-pressed="${a.autoPill===i}" ${level?'':'disabled'}>
       ${icon(p.icon)}<strong>${p.name}</strong><small>持有 ${n(s.pills[i])} 枚</small></button>`).join('')}</div>
     <div class="actions">${btn('x-autoBrew','停炉','btn smallbtn',0,!on)}</div>
-    </div><p class="hint">点选一种基础丹药即可自动炼制。每次洞府收成时先收灵草，再炼丹，灵草不足时暂停。离线照常生产，成丹计入炼丹任务和破境条件。</p>`;
+    </div><p class="hint">点选丹方即开炉，灵草不足时暂停。</p>`;
 }
 function effectStatus(i){
   const left=(i<3?s.buffs[i]:s.paths.effects[i-3])-s.clock;
@@ -1004,7 +1003,7 @@ function pillEffects(){
     return `<div class="pillEffect">${icon(p.icon)}<div><strong>${name}</strong><small> × ${n(count)}</small>
       <div id="effect-info-${i}">${effectStatus(i)}</div></div>
       ${base?btn('use','服用','btn smallbtn',i,pillDisabled(i)):takeMedicine(k,stock.grade)}</div>`;
-  }).join('')+'</div><p class="hint">聚灵丹即时增加修为，调息结束后可再服。凝元丹生效时，清心丹的剩余药效会保留，随后自动接续。</p>';
+  }).join('')+'</div>';
 }
 function tickPills(){
   if(pillTab===2){put('harvestClock',duration(X.harvestIn(s.paths)));return}
@@ -1088,7 +1087,7 @@ function plans(){
       btn('savePlan',p?'覆盖':'存入当前','btn smallbtn',i)+
       (p?btn('clearPlan','移除','btn smallbtn',i)+btn('applyPlan','穿戴方案','btn primary smallbtn',i,!!preview.error):'')+'</div></div>';
   });
-  popup('流派配装', '<p class="hint">当前战力 '+n(current)+'。方案记录四件装备、流派、灵宠和出招顺序。引用的装备不会被分解或吞噬。强化跟随每件装备，换装保留战斗冷却。</p>'+rows.join('')+btn('close','返回行囊','btn'));
+  popup('流派配装', '<p class="hint">当前战力 '+n(current)+' · 方案装备受保护，换装保留冷却。</p>'+rows.join('')+btn('close','返回行囊','btn'));
 }
 function coreInventory(){
   const rows=G.zones.map((z,i)=>{
@@ -1097,8 +1096,8 @@ function coreInventory(){
     return '<div class="coreRow"><div><strong>'+z.prefix+'精魄</strong><small>'+z.name+'</small>'+use+'</div><b>'+n(count)+' 枚</b>'+
       (s.clears[i]?btn('x-setForge','去炼器','btn smallbtn',i):btn('zone','去首通','link',i,!!G.lock(s,i)))+'</div>';
   }).join('');
-  popup('秘境精魄','<p class="hint">每个秘境的每档难度首次通关必得 1 枚，重复挑战按首领掉率获取。精魄单独收纳，不占装备格。</p>'+
-    '<p class="hint">定向炼器消耗对应精魄 2 枚。仅上古四境精魄可铸造下列专属神装，每件需要对应精魄 '+X.legendCost.cores+' 枚。</p>'+
+  popup('秘境精魄','<p class="hint">每档首通必得 1 枚，重刷看首领掉率。</p>'+
+    '<p class="hint">定向炼器需 2 枚 · 神装需上古对应精魄 '+X.legendCost.cores+' 枚。</p>'+
     '<div class="coreLedger">'+rows+'</div><div class="actions">'+btn('close','关闭')+btn('x-forgeTab','神装铸造','btn primary',1)+'</div>','cores');
 }
 function bag(){
@@ -1117,9 +1116,9 @@ function bag(){
     <div class="bar gearLinks">${btn('cores','秘境精魄 · '+n(sum(s.paths.cores))+' 枚 ›','link')}${btn('plans','流派配装 ›','link')}</div>
     <div class="bar"><small>${X.styles[s.paths.style]?.[0]||'未运转心法'} · ${X.setCounts(s.equip).map((v,i)=>v>=2?X.sets[i][0]+v+'件':'').filter(Boolean).join('、')||'散件'}</small></div>
     <div class="tabs">${['全部',...G.slots,'神藏'].map((x,i)=>btn('filter',x,'tab '+(selectedSlot===i-1?'chosen':''),i-1)).join('')}</div>
-    ${vault?`<button class="vaultBanner" data-a="relicGuide">${sigil(5)}<span><strong>极品神装图鉴</strong><small>独立收纳 · 与普通装备共用四格</small></span>›</button>`:''}
+    ${vault?`<button class="vaultBanner" data-a="relicGuide">${sigil(5)}<span><strong>极品神装图鉴</strong><small>查看效果与来源</small></span>›</button>`:''}
     ${list.length?`${pager}<div class="gears">${list.slice(bagPage*30,bagPage*30+30).map(it=>showGear(it)).join('')}</div>${pager}`:`<div class="noitems">${vault?sigil(8):icon(6)}<p>${vault?(G.divineCount(s)?'已获得的神装均已穿戴':'尚未获得神装'):s.bag.length?'该分类暂无装备':'行囊中还没有装备'}</p>${btn('zones','前往秘境','btn')}</div>`}
-    <p class="hint">${vault?'普通难度 · '+divineOdds()+'。高难度掉率最高提高至 10 倍。':'强化跟随装备，换装时各自保留。满包时保留强化装备、已锁定装备、方案装备及各部位最高评分装备。'}</p>`,'inventory');
+    ${!vault&&s.bag.length>=G.BAG?'<p class="hint">行囊已满，多余装备将自动分解。</p>':''}`,'inventory',vault?'relic':'bag');
 }
 function detail(id){
   const g=G.gearById(s,id);
@@ -1178,7 +1177,7 @@ function originalSave(){
   try{return localStorage.getItem(damaged)}catch{return null}
 }
 function settings(){
-  popup('洞府设置',`<div class="avHead"><small>${testing?'PixiJS 试玩 · V20.9':'仙缘新绘　·　V20.9'}</small><strong>声画与观想</strong></div>
+  popup('洞府设置',`<div class="avHead"><small>${testing?'PixiJS 试玩 · V20.10':'青云新卷　·　V20.10'}</small><strong>声画与观想</strong></div>
     ${testing?'<div class="rule"><span>独立试玩存档</span>'+btn('trial-report','查看试玩报告','link')+'</div>':''}
     <div class="avMenu">${btn('fx-sound',ico(s.quiet?'mute':'audio')+'音乐与音效','avCell') }${btn('fx-graphic',ico('cog')+'画质与省电','avCell')}
     ${btn('fx-show',ico('sword')+'演武观景','avCell') }${btn('fx-gallery',ico('lotus')+'破境回顾','avCell')}</div>
@@ -1189,22 +1188,14 @@ function settings(){
     ${cloud?'<div class="rule"><span>云端存档</span>'+btn('cloud-open',cloud.status(),'btn smallbtn')+'</div>':''}
     <p class="hint">${storageOK?'进度自动保存在当前浏览器。':'当前环境不能保存进度，请及时导出存档。'} 换设备或清理浏览器前请先备份。</p>
     ${originalSave()!==null?btn('raw-main','导出上次未通过校验的原档','link'):''}
-    <div class="actions">${btn('export','导出存档')}${btn('import','导入存档')}${btn('guide','玩法说明')}</div>
+    <div class="actions">${btn('export','导出存档')}${btn('import','导入存档')}${btn('guide','玩法介绍')}</div>
     <footer class="creator">Creator  <strong>SubwayXX</strong></footer>`,'settings');
 }
-function guide(){
-  popup('问仙小记',`<div class="desc"><strong>洞府修炼</strong><p>修为圆满即可升重。点击每秒修为查看修速明细。吐纳增加 5 秒常驻静修的修为，调息 30 秒。多余修为自动结转。点击百日问道查看阶段目标。点击左上角头像可以改名、切换男女形象，两者共用存档与属性。</p></div>
-    <div class="desc"><strong>秘境历练</strong><p>普通妖兽首回合施法，此后每三回合一次。精英每三回合施法。首领第 2 回合起交替使用两种技能，半血狂暴，出招时免疫定身。御剑追击由你手动发动，造成 ${G.sword.percent}% 攻击伤害，冷却 ${G.sword.cd} 回合。</p></div>
-    <div class="desc"><strong>挂机与离线收益</strong><p>${G.autoDungeon(s)?'当前为 '+s.speed+' 倍连战。':''}${idleLimits}回到游戏后，未结束的连战会自动恢复到所选倍速。</p></div>
-    <div class="desc"><strong>自动连战</strong><p>在战斗页可切换 1 倍和 3 倍速。同样时间里，3 倍速能打 3 倍的回合，每次击杀独立掉落。通关或战败后保留战利品，回满气血，按原难度从第一关重新挑战。关闭连战可在本轮结束后停下，撤离可立即停止。通天塔、破境试炼和问道试炼不连战。</p></div>
-    <div class="desc"><strong>丹房</strong><p>在「万象 · 丹房」用灵石炼制基础丹药，也可点击顶部丹药数进入。建造丹炉后，可以用灵草和玄铁炼制进阶灵丹，或设置自动炼丹。「药效管理」可查看剩余时间和服用丹药。</p></div>
-    <div class="desc"><strong>炼器坊</strong><p>在「万象 · 炼器坊」选择已通关的秘境和装备部位，利用丹炉定向炼器。上古神装可用对应精魄与玄铁直接铸造。装备淬炼可洗练、重铸、铭刻和镶嵌宝石，套装一览可查看穿戴进度与加成。</p></div>
-    <div class="desc"><strong>万象</strong><p>在「万象 · 法宝」查看寻宝任务，达标后手动领取。首件自动出战，之后可自由换宝。法宝共享祭炼，各自唤醒器灵。战斗中预约换宝，本轮结束生效。还可孵化灵卵、挑战通天塔。开辟灵田，经营洞府，自动积攒材料。奇遇会等你回来选择。</p></div>
-    <div class="desc"><strong>灵根与功法</strong><p>灵根品阶影响修炼速度，五行决定天赋。金修、木修、水修、火修、土修中，与灵根同属性的资质最高。点头像可洗炼灵根与资质，炼气期每次 1 灵石，筑基后每次 5,000 灵石。资质越高，对应功法威力越强，研习花费越少。灵根不限制拜师。装配两门功法可触发五行效果，在功法页可查看详情和调整施法顺序。</p></div>
-    <div class="desc"><strong>灵宠天赋</strong><p>灵宠出战后，骁勇、坚韧、长生、聪慧分别提升攻击、防御、气血、法术威力。变异时天赋加成翻倍。</p></div>
-    <div class="desc"><strong>装备与神藏</strong><p>普通装备与神装共用剑、袍、佩、戒四个部位，每个部位只能穿一件。每件装备独立强化，卸下后保留等级，新装备从 +0 开始。一键穿戴按实际评分选择。装备行囊有 ${G.BAG} 格，精魄及神藏单独收纳。</p><p>每件装备有 1 至 5 个随机词条。各境界均不再随机生成聚气，神戒与套装保留固定修速加成。普通难度神装掉率为${divineOdds()}，掉落或卸下后自动收入神藏。</p></div>
-    <div class="desc"><strong>九境破关</strong><p>从炼气一重修至渡劫九重，共八十一重。通关青竹林且炼气九重修为圆满后，消耗一枚聚灵丹即可筑基。每逢九重，修为满后仍会积累。进入九境图，满足条件后手动破境。合体、大乘、渡劫各有一场试炼，通过后再确认破境。</p></div>
-    <div class="actions">${btn('realms','查看九境图') }${btn('close','知道了','btn primary')}</div>`);
+function guide(topic){
+  const switching=el.open&&modal==='guide';
+  popup('玩法介绍',window.YunGuide({G,s,dropPct,divineOdds,n},topic)+
+    `<div class="actions">${btn('realms','查看九境图')}${btn('close','知道了','btn primary')}</div>`,'guide');
+  if(switching)el.querySelector('.guideTabs [aria-pressed="true"]')?.focus({preventScroll:true});
 }
 let pending=null;
 function recovery(){
@@ -1248,7 +1239,7 @@ function act(a,id,target){
     case 'go':openView(target.dataset.id);if(s.quest===0)notify('点按下方「凝神吐纳」加速修炼');break;
     case 'close':close();break;
     case 'settings':settings();break;
-    case 'guide':guide();break;
+    case 'guide':guide(target.dataset.id);break;
     case 'profile':showProfile();break;
     case 'collection':collection();break;
     case 'previewDecor':{
@@ -1525,7 +1516,7 @@ function update(offline=away){
 const browse=new Set(('home zones journey bag spells pills sect close guide task settings profile aptInfo refine realms road rates '+
   'filter collection plans cores pace zone scout bagPage detail vault relicGuide mode import export raw-main raw-back new-save '+
   'y-gallery y-enlarge y-browse y-whispers y-whisper y-whisperReply y-read y-extra y-archive y-tab y-close '+
-  'y-filter y-guide y-choose y-shop y-links y-hero y-fast y-run y-quit y-report').split(' '));
+  'y-filter y-choose y-shop y-links y-hero y-fast y-run y-quit y-report').split(' '));
 document.addEventListener('click',evt=>{
   if(replayQueue.length)return;
   if(evt.target===el){const r=el.getBoundingClientRect();if(evt.clientX<r.left||evt.clientX>r.right||evt.clientY<r.top||evt.clientY>r.bottom)close();return}

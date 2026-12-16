@@ -16,8 +16,8 @@ window.YunJourney=function({G,read,panel,btn,chip,icon,beast,openView,popup,clos
   const row=(pic,t,msg,buttons='')=>`<div class="jRow">${pic}${info(t,msg)}<div class="jButtons">${buttons}</div></div>`;
   // Keep the old quest destinations stable. Route 4 is now a tab inside 5.
   const views=[
-    ['万象',15,hub],['洞府经营',10,farm],['灵宠',11,pets],['法宝',0,artifact],['神装铸造',8],['炼器坊',12,forge],
-    ['修行流派',4,styles],['宗门事务',14,schools],['通天塔',2,tower],['山中奇遇',15,omen]
+    ['万象',15,hub,'farm'],['洞府经营',10,farm,'farm'],['灵宠',11,pets,'pets'],['法宝',0,artifact,'treasure'],['神装铸造',8],['炼器坊',12,forge,'forge'],
+    ['修行流派',4,styles,'study'],['宗门事务',14,schools,'school'],['通天塔',2,tower,'tower'],['山中奇遇',15,omen,'farm']
   ];
   const tabs=(key,labels,current)=>`<div class="tabs craftTabs" role="group" aria-label="${key==='pillTab'?'丹房':'炼器坊'}功能">${labels.map((label,i)=>
     `<button class="tab${i===current?' chosen':''}" data-a="${key}" data-id="${i}" aria-pressed="${i===current}">${label}</button>`).join('')}</div>`;
@@ -75,8 +75,8 @@ window.YunJourney=function({G,read,panel,btn,chip,icon,beast,openView,popup,clos
       cycle+' '+stones+' 灵石、'+ore+' 玄铁',a.autoPill<0?'已停炉':cycle+'最多 '+Math.ceil(a.build[3]/3)+' 枚'+G.pills[a.autoPill].name,
       '出战灵宠'+cycle+' +'+xp+' 经验',cycle+' +'+study+' 心得'];
     return jhead(1,chip(s.stones))+strip(['灵草',a.herbs],['灵果',a.fruit],['玄铁',a.iron],['心得',a.wisdom])+
-      `<p class="jNote">${cycle}收成，离线最多结算 ${G.ESTATE_CAP/3600000} 小时。距下次收成 <b id="harvestClock">${duration(X.harvestIn(a))}</b></p>`+
-      (waiting?'<p class="jNote">持图未满 5 分钟，本次按基础产量结算。继续持图，下一轮享受加成。</p>':'')+
+      `<p class="jNote">${cycle}收成 · 下次收成 <b id="harvestClock">${duration(X.harvestIn(a))}</b></p>`+
+      (waiting?'<p class="jNote">持图未满 5 分钟，本次按基础产量结算。</p>':'')+
       X.buildings.map(([name,desc],i)=>{
         const lv=a.build[i];
         let more='';
@@ -117,7 +117,7 @@ window.YunJourney=function({G,read,panel,btn,chip,icon,beast,openView,popup,clos
         ${p.evo?'':'<p class="hint">满 5 级，用 3 兽印与 150 灵石进化，协战威力提升 60%。</p>'}</div>`:''}
       ${strip(['灵卵',a.eggs[i]],['兽印',a.seals[i]],['灵果',a.fruit],['灵草',a.herbs])}
       <div class="actions">${action('capture','捕捉 · 3 兽印',i,false,a.seals[i]<3)}${action('hatch','孵化灵卵',i,true,!a.eggs[i]||!!a.hatch)}</div>
-      <p class="jNote">在${G.zones[d.z].name}第 ${G.zones[d.z].mobs.indexOf(d.mob)+1} 关遇见。重复挑战有 ${percent(d.mob===G.zones[d.z].boss?G.zones[d.z].bossMaterials:X.materialRate)} 概率掉落兽印。孵化有 4% 概率变异，同种可择优继承等级和进化。${btn('zone','查看路线 ›','link',d.z)}</p>`;
+      <p class="jNote">${G.zones[d.z].name} · 第 ${G.zones[d.z].mobs.indexOf(d.mob)+1} 关 · 重刷兽印 ${percent(d.mob===G.zones[d.z].boss?G.zones[d.z].bossMaterials:X.materialRate)}　${btn('zone','查看路线 ›','link',d.z)}</p>`;
   }
   function compare(){
     const h=x().hatch;if(!h)return;
@@ -132,14 +132,6 @@ window.YunJourney=function({G,read,panel,btn,chip,icon,beast,openView,popup,clos
     if(page!==3)return '';
     const amount=id<0?0:Math.min(a.deeds[id],id===3?1000:X.deeds[id][1]);
     return [id,amount,read().run?.nextArtifact].join('/');
-  }
-  function artGuide(){
-    popup('御宝须知',`<div class="desc"><strong>寻宝任务</strong>点法宝查看任务。五条任务同时累计，离线也算。达标后需手动领取，无须交出装备、灵宠或丹药。</div>
-      <div class="desc"><strong>法宝出战</strong>首件领取后自动出战，战斗中则预约下轮。之后领取的新法宝收入收藏，可免费切换。只有出战法宝生效。</div>
-      <div class="desc"><strong>战时换宝</strong>战斗中可改选或取消预约。本轮通关、战败或撤离后自动更换，普通关卡之间不换宝。读档与离线连战保留预约。</div>
-      <div class="desc"><strong>共享祭炼</strong>五宝共用同一阶数和器韵。换宝不退阶。法宝升至五阶后，完成各自的修行目标即可花费 120 心得与 200 器韵唤醒对应器灵。</div>
-      <div class="desc"><strong>选宝建议</strong>高暴击选诛仙剑，续航选混元鼎，硬扛首领选玄黄塔，稳定追击选万魂幡，离线静修选山河图。</div>
-      <div class="actions">${btn('close','知道了','btn primary')}</div>`);
   }
   function questLink(s,g){
     if(g.done)return '<span class="artDone">已完成</span>';
@@ -164,7 +156,7 @@ window.YunJourney=function({G,read,panel,btn,chip,icon,beast,openView,popup,clos
       </div>${questLink(s,g)}</div>`).join('')}
       <div class="artPrize"><span>奖励 · <strong>${X.treasures[id][0]}</strong></span>
         ${q.ready?action('claimTreasure',claim,id,true):'<small>达标后在此领取</small>'}</div>
-    </section><p class="jNote">五条任务同时累计，离线也算。</p>`;
+    </section>`;
   }
   function artifact(){
     const s=read(),a=x(),active=a.artifact,pending=s.run?.nextArtifact;
@@ -195,7 +187,7 @@ window.YunJourney=function({G,read,panel,btn,chip,icon,beast,openView,popup,clos
        <small>${role[i]} · ${l?l+' 阶':'一阶'}${!owned||!l?'预览':''}</small><h3>${name}</h3><p>${effect}</p>
        </div></div>
        ${owned?`<div class="artSwitch"><span>${status}</span>${switchBtn}</div>`:questCard(s,i,quests[i])}`;
-    const head=jhead(3,btn('x-artGuide','御宝须知','link'))+
+    const head=jhead(3,'器韵 '+n(a.essence))+
       `<div class="artHead"><span>${active<0?'寻宝任务':'出战 · '+X.treasures[active][0]}</span><span>已得 ${a.artOwned.filter(Boolean).length} / 5　器灵 ${X.spiritCount(a)} / 5</span></div>
       <div class="artTabs">${tabs}</div>${detail}
       ${s.run?`<div class="artReturn">${pending!=null&&!queued?action('cancelSwap','取消预约',pending):''}${btn('zones','返回战斗','link')}</div>`:''}`;
@@ -207,12 +199,12 @@ window.YunJourney=function({G,read,panel,btn,chip,icon,beast,openView,popup,clos
       <small>法宝五阶 · 心得 ${X.spiritCost.wisdom} · 器韵 ${X.spiritCost.essence}</small>
       ${equipped?action('awaken','唤醒器灵',i,true,!X.canAwaken(a,i)):''}`}</div>`;
     const shared=`<div class="jBox artForge"><div class="artHeading"><h4>五宝共炼</h4><small>${l?'共 '+l+' 阶 · 本境上限 '+cap+' 阶':'启用后从一阶开始'}</small></div>
-      ${!l?'<small>首次启用免费，五宝共享祭炼阶数与器韵。</small>':
+      ${!l?'<small>首次启用免费。</small>':
         l>=cap?'<p>'+(l===10?'十阶圆满':'已达本境上限，器韵会保留')+'。</p>':
         `<div class="artGoal"><span>升至 ${l+1} 阶</span><b>器韵 ${X.artNeed(l)} · 灵石 ${l*100}</b></div>${bar(a.essence,X.artNeed(l))}`}
       ${l?`<div class="actions">${X.needsEssence(a)?action('consumeGear','吞噬装备'):'<small>器韵已足够唤醒全部器灵</small>'}${l<cap?action('temper','祭炼一阶',0,true,a.essence<X.artNeed(l)||s.stones<l*100):''}</div>`:''}
       </div>`;
-    return head+`${strip(['器韵',a.essence],['心得',a.wisdom],['灵石',s.stones])}
+    return head+`${strip(['心得',a.wisdom],['灵石',s.stones])}
       <div class="artTraining">${soul}${shared}</div>`;
   }
   function consumeGear(){
@@ -237,7 +229,7 @@ window.YunJourney=function({G,read,panel,btn,chip,icon,beast,openView,popup,clos
         <h4>选择部位</h4><div class="jChoices forgeSlots">${G.slots.map((k,j)=>action('slot',icon(8+j)+k,j,j===slot)).join('')}</div>
         <div class="craftPreview">${icon(8+slot)}${info(G.itemName({zone:f,slot}),'珍品至仙品 · 炼成后自动锁定')}<strong>${a.build[3]?'成功率 '+X.success(a)+'%':'未建丹炉'}</strong></div>
         ${strip([zone.prefix+'精魄',a.cores[f],2],['玄铁',a.iron,6],['灵石',s.stones,price])}
-        <p class="jNote">材料按持有量 / 所需量显示。炼器失败会损耗材料。</p>
+        <p class="jNote">炼器失败会损耗材料。</p>
         <div class="actions">${btn('bag','查看行囊')}${action('smith','炼制'+G.slots[slot],f*4+slot,true,!!need||a.cores[f]<2||a.iron<6||s.stones<price)}</div></div>`;
   }
   function relics(){
@@ -246,7 +238,7 @@ window.YunJourney=function({G,read,panel,btn,chip,icon,beast,openView,popup,clos
     return `<section class="coreSummary jBox">
       <div class="jHead"><strong>精魄总计 ${n(total)} 枚</strong>${btn('cores','查看明细 ›','link')}</div>
       <p>前六境 <b>${n(total-ancient)}</b> 枚 · 上古四境 <b>${n(ancient)}</b> 枚 · 玄铁 <b>${n(s.paths.iron)}</b> 份</p>
-      <small>每件神装需下方标明的精魄 ${cost.cores} 枚和玄铁 ${cost.iron} 份，必定铸成。四境精魄分开计算。前六境精魄可用于定向炼器。</small>
+      <small>每件需对应精魄 ${cost.cores} 枚、玄铁 ${cost.iron} 份 · 必成</small>
       <div class="jHead">${btn('x-forgeTab','去定向炼器','link',0)}${btn('vault','我的神藏','link')}</div>
     </section>${legends(true)}`;
   }
@@ -304,19 +296,19 @@ window.YunJourney=function({G,read,panel,btn,chip,icon,beast,openView,popup,clos
     const pin=g.pins||[],cost=(g.q+1)*10;
     return base+choices+`<div class="jBox"><h4 class="q${g.q}">${G.qualities[g.q]} · ${G.itemName(g)}　${G.props[g.slot]} +${n(G.boost(s,g))}</h4>
       ${g.mods.map(([k,v],i)=>`<div class="jMod"><b>${G.affixes[k].name}</b><span>${G.affixes[k].label} +${v}%</span>${action('pin',pin.includes(i)?'已锁定':'锁词条',i,pin.includes(i),g.mods.length===1)}</div>`).join('')}
-      <small>洗练会替换未锁词条。每锁一条增加两倍基础消耗，至少留一条。重铸会重置全部词条并提升一档品质。</small>
+      <small>洗练替换未锁词条，重铸重置全部词条。</small>
       <div class="actions">${action('askWash','洗练 · '+X.washCost(g)+' 砂',0,true)}
       ${g.q<4?action('askForge','重铸 · '+cost+' 铁 '+cost*20+' 灵石'):''}</div></div>
       ${inscription(g)}
       <div class="jBox"><h4>宝石 · ${g.gem==null?'空槽':X.gems[g.gem][0]}</h4>
-      <small>替换或卸下时原石返还。镶嵌、洗练或重铸后装备自动锁定。</small>
+      <small>替换或卸下返还原石。</small>
       ${X.gems.map(([name,k,v],i)=>`<div class="jMod"><b>${name} ×${a.gems[i]}</b><span>${G.affixes[k].label} +${v}%</span>
         ${g.gem===i?action('unsocket','卸下'):action('socket','镶嵌',i,false,!a.gems[i])}</div>`).join('')}</div>
       <div class="actions">${btn('detail','查看套装与详情','btn',g.id)}${go(7,'兑换宝石 ›')}</div>`;
   }
   function outfits(){
     const s=read(),counts=X.setCounts(s.equip);
-    return `<div class="jPrompt">同一秘境的装备穿满两件、四件时激活相应加成。${btn('bag','更换装备','link')}</div>
+    return `<div class="jPrompt">同一秘境 · 两件、四件生效${btn('bag','更换装备','link')}</div>
       <div class="setList">${X.sets.map(([name,k,v,k2,v2],z)=>{
         const count=counts[z];
         return `<section class="jBox${count>=2?' setActive':''}">
@@ -332,12 +324,12 @@ window.YunJourney=function({G,read,panel,btn,chip,icon,beast,openView,popup,clos
     if(j<0)return jhead(7,'散修')+`<div class="jBox"><h4>尚未拜师</h4><p>拜入宗门后，击败精英或首领可积攒贡献。</p>${btn('sect','前往拜师','btn primary')}</div>`;
     const r=a.rank[j],next=r+1,school=G.schools[j];
     return jhead(7,'贡献 '+n(a.merit[j]))+`<div class="jFeature"><i class="master m${j} elderFace" aria-hidden="true"></i><div><h3>${school.name} · ${X.ranks[r]}</h3>
-      <p>${school.element}系 · ${school.perk}</p><small>身份另加攻击与静修速度 ${r*3}%。转宗保留各宗身份和贡献。</small></div></div>
+      <p>${school.element}系 · ${school.perk}</p><small>身份加成 · 攻击与静修 +${r*3}%</small></div></div>
       <div class="jBox sectLegacy"><div class="artHeading"><h4>宗门传承</h4>${btn('spells','研习功法','link')}</div>
       ${G.schoolArts[j].filter(sp=>sp.rank).map(sp=>`<p><b>${sp.name}</b><span>${s.known[sp.id]?'已学至第 '+s.known[sp.id]+' 重':G.studyLock(s,sp)?G.rank(sp.lv)+' · '+X.ranks[sp.rank]:'已解锁'}</span></p>`).join('')}</div>
       <div class="jBox"><div class="jRanks">${X.ranks.map((name,i)=>'<span class="'+(i<=r?'earned':'')+'">'+name+'</span>').join('')}</div>
       ${r===5?'<p>你已执掌宗门。</p>':bar(a.merit[j],X.rankCost[next])+`<p>晋升${X.ranks[next]}需 ${G.rank(X.rankLevel[next])}，消耗 ${X.rankCost[next]} 贡献。</p>${action('promote','晋升',0,true)}`}</div>
-      <h4 class="jSection">捐献丹药</h4><small>每次捐出 5 枚，获得 10 贡献。掉落材料时，精英给 1 贡献，首领给 2 至 11 贡献。精英掉率 ${percent(X.materialRate)}，首领掉率见秘境路线。</small>
+      <h4 class="jSection">捐献丹药</h4><small>每 5 枚换 10 贡献</small>
       <div class="jChoices">${G.pills.map((p,i)=>action('donate',p.name+' ×5',i,false,s.pills[i]<5)).join('')}</div>
       <h4 class="jSection">功勋阁</h4>${X.shop.map(([label,c],i)=>row(tile([5,7,10,13,12][i]),label,'消耗 '+c+' 贡献',action('exchange','兑换',i,false,a.merit[j]<c))).join('')}`;
   }
@@ -353,7 +345,7 @@ window.YunJourney=function({G,read,panel,btn,chip,icon,beast,openView,popup,clos
   }
   function styles(){
     const a=x(),s=read();
-    return jhead(6,'心得 '+n(a.wisdom))+`<p class="jNote">入门后可自由切换一门心法，与已装配的法术同时生效。精进保留。通关秘境或经营藏经阁获得心得。</p>`+
+    return jhead(6,'心得 '+n(a.wisdom))+
       (s.sect<0?btn('sect','先去拜师','btn primary'):'')+
       X.styles.map(([name,move],i)=>{
         const l=a.mastery[i],on=a.style===i,capped=l>=R.limit(s.lv).style;
@@ -372,7 +364,7 @@ window.YunJourney=function({G,read,panel,btn,chip,icon,beast,openView,popup,clos
       const b=s.bonds,book=b?.towerBook,m=b?.raid;
       const allies=G.Bonds.roster.filter(r=>book?.allies&(1<<r.id)).length;
       const team=b?.party.map(i=>G.Bonds.roster[i].name).join('、')||'尚未组队';
-      return heading+'<div class="jFeature">'+tile(2)+info('登临绝顶 · 每周变阵','每周一零点（北京时间）轮换所借塔层。可反复尝试，不占世界首领次数，不影响秘境挂机。')+'</div>'+
+      return heading+'<div class="jFeature">'+tile(2)+info('登临绝顶 · 每周变阵','周一零点轮换 · 可反复挑战')+'</div>'+
         row(tile(6),'并肩道友 · '+allies+' / 20',team,btn('y-towerTeam','调整队伍','btn smallbtn'))+
         (m?btn('y-returnFight','返回'+G.Bonds.nameOf(m)+(m.status?'战报':'战斗'),'btn primary'):'')+
         G.Bonds.formationInfo(s).map((v,i)=>'<div class="jBox"><h4>第 '+v.floor+' 层 · '+v.name+'　限 '+v.cap+' 轮</h4>'+
@@ -384,7 +376,7 @@ window.YunJourney=function({G,read,panel,btn,chip,icon,beast,openView,popup,clos
     const m=X.guardian(f),[name,text]=G.monsterSkills[m.id];
     return heading+`<div class="towerCover">${beast(m.id)}<div><small>通天塔　·　第 ${f} 层</small><h3>${G.beasts[m.id]}</h3><p>${X.towerMods[(f-1)%4]}</p></div></div>
       ${strip(['气血',m.hp],['攻击',m.atk],['防御',m.def])}
-      <div class="jBox"><h4>${name}</h4><p>每三回合发动，${text}。</p><small>每五层与第 81 层有强敌。每次只挑战一层，落败可以重试，不会消耗材料。</small></div>
+      <div class="jBox"><h4>${name}</h4><p>每三回合发动，${text}。</p></div>
       <h4 class="jSection">首通奖励</h4>${prize(f)}
       <div class="actions">${s.run?btn('zones','查看当前战斗','btn primary'):s.clears[0]?action('tower','挑战第 '+f+' 层',0,true):btn('zones','先通关青竹林','btn primary')}</div>`;
   }
@@ -397,12 +389,12 @@ window.YunJourney=function({G,read,panel,btn,chip,icon,beast,openView,popup,clos
   function omen(){
     const a=x(),e=X.omens[a.omen];
     return jhead(9,e?'有缘相逢':'静待机缘')+`<div class="jBanner story"><div><small>栖云峰　·　山行记</small><h3>${e?e[0]:'山静云深'}</h3></div>${tile(15)}</div>
-    <div class="jBox"><p>${e?e[1]:'秘境首通或反复历练有机会遇见奇事。每静修 '+X.omenMinutes+' 分钟，若无待办机缘，也会触发一次。'}</p>
-    ${e?`<div class="storyBtns">${action('omen',e[2],0,true)}${action('omen',e[3],1)}${go(0,'留下标记 · 稍后再来','btn quiet')}</div><small>未选择前会保留本次机缘，挂机与连战继续进行。</small>`:btn('zones','前往历练','btn primary')}</div>`;
+    <div class="jBox"><p>${e?e[1]:'暂无奇遇，可去秘境历练或继续静修。'}</p>
+    ${e?`<div class="storyBtns">${action('omen',e[2],0,true)}${action('omen',e[3],1)}${go(0,'留下标记 · 稍后再来','btn quiet')}</div>`:btn('zones','前往历练','btn primary')}</div>`;
   }
   function render(){
-    const [title,,renderPage]=views[page];
-    return panel(title,renderPage(),'journey');
+    const [title,,renderPage,topic]=views[page];
+    return panel(title,renderPage(),'journey',page===5&&forgeTab===1?'relic':topic);
   }
   function jump(id,tab=2){
     // The relic guide and 百日问道 use 4 for casting and 5 for inscriptions.
@@ -452,7 +444,6 @@ window.YunJourney=function({G,read,panel,btn,chip,icon,beast,openView,popup,clos
     if(key==='forgeTab')return jump(5,i);
     if(key==='setForge'){forgeZone=i;return jump(5,0)}
     if(key==='previewArt'){artPick=i;return}
-    if(key==='artGuide')return artGuide();
     if(key==='consumeGear')return consumeGear();
     if(key==='tune'){targetId=i;return jump(5)}
     if(key==='askWash'||key==='askForge'){

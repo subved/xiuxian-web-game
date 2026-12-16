@@ -141,6 +141,14 @@ h2{font-size:clamp(2rem,4.25vh,3rem);letter-spacing:.13em;line-height:1.4}
 .sheet{position:absolute;max-height:calc(100% - var(--nav) - var(--safe) - var(--top) - clamp(127px,16.6vh,177px));z-index:4;width:min(920px,93%);top:calc(50% - (var(--nav) + var(--safe) - var(--top) - clamp(96px,12.9vh,142px))/2);left:50%;transform:translate(-50%,-50%);overflow:auto;overscroll-behavior:contain}
 .panelTitle,.popTitle{position:sticky;top:0;z-index:3;display:flex;gap:20px;align-items:center;justify-content:center;padding:14px 0 10px;backdrop-filter:blur(7px);margin:0;border-radius:0;background:linear-gradient(105deg,#263e47,#203c46 54%,#294550);border-bottom:1px solid #9b8e70;color:var(--mist)}
 .panelTitle h2,.popTitle h3{font-size:1.55rem;line-height:1.5;letter-spacing:.155em;font-weight:600;color:var(--mist)}
+.panelHelp{position:absolute;left:7px;min-height:40px;gap:5px;padding:0 8px;color:#f4dcac;font:500 .91rem/1 var(--sans);border-radius:5px}
+.panelHelp .ico{width:17px;height:17px}
+.panelHelp:hover,.panelHelp:focus-visible{background:#ffffff17;outline-color:#f4dcac}
+@media(max-width:430px){
+ .panelHelp~.orn{width:6%}
+ .panelHelp{left:4px;padding:0 6px;min-width:44px}
+}
+@media(max-width:355px){.panelHelp .ico,.panelHelp~.orn{display:none}}
 .orn{width:11%;height:1px;position:relative;background:linear-gradient(90deg,transparent,#c7b894)}
 .orn:after,.orn:before{content:'';width:6px;height:6px;position:absolute;top:-3px;right:-4px;rotate:45deg;border:1px solid #629989;border-color:#c7b894}
 .orn:before{right:8px;width:3px;height:3px;top:-2px;background:#c7b894}
@@ -189,7 +197,8 @@ h3,h4{font-size:1.19rem;color:var(--pine);letter-spacing:.04em}
 .current{border-color:#9b8c64;box-shadow:0 0 0 1px #b8a978}
 .master{width:100%;background-size:300% auto;height:clamp(250px,30vh,330px);background-image:url(art/masters.webp?v=v14.3);background-position:var(--side) var(--portrait-top,8%);mask-image:linear-gradient(black 79%,transparent)}
 .m0,.m1{--portrait-top:3%}
-.m0{--side:0%}.m1{--side:50%}.m2{--side:100%}
+.master.m0{background-image:url(art/master-qingyun.webp);background-size:cover;--side:50%}
+.m1{--side:50%}.m2{--side:100%}
 .schoolText{padding:0 10px 20px;position:relative;z-index:1;margin-top:-16px}
 .school h3{text-shadow:var(--shadow);margin-bottom:6px;font-size:1.36rem;letter-spacing:.09em;color:var(--mist)}
 .school p{font-size:.93rem}
@@ -286,6 +295,19 @@ dialog::backdrop{background:#173d4263;backdrop-filter:blur(4px)}
 .desc{margin:14px 0;padding:12px 16px;border-radius:7px;border-left:2px solid #6fa798;background:#e6ebe2}
 .desc strong{display:block;color:var(--pine);letter-spacing:.07em}
 .desc p{font-size:.95rem}
+dialog[data-page="guide"]{width:min(520px,95vw);max-height:91dvh}
+dialog[data-page="guide"] .popbody{padding:14px clamp(12px,4vw,22px) 18px}
+.guideTabs{display:grid;grid-template-columns:repeat(5,1fr);gap:3px;border:1px solid var(--line);padding:3px;background:#e1e9e0;border-radius:8px}
+.guideTabs button{min-height:39px;color:var(--pine);font:600 1rem/1.4 var(--serif);border-radius:6px}
+.guideTabs [aria-pressed="true"]{color:var(--paper);background:var(--pine)}
+.guideChapters details{margin-top:10px;background:#fffdf6b8;border:1px solid var(--line2);border-radius:8px}
+.guideChapters summary{cursor:pointer;color:var(--pine);padding:11px 14px;font:600 1.06rem/1.45 var(--serif);letter-spacing:.045em}
+.guideChapters summary::marker{color:#997337;font-size:.88rem}
+.guideChapters details[open]{border-color:#a7bfb1}
+.guideChapters details[open] summary{background:#e4ede4;border-radius:7px 7px 0 0;border-bottom:1px solid var(--line2)}
+.guideChapters p{padding:9px 0;margin:0 14px;font:.95rem/1.75 var(--sans)}
+.guideChapters p+p{border-top:1px dashed var(--line2)}
+.guideChapters b{color:var(--jade);margin-right:.65em;white-space:nowrap}
 .facts{display:grid;grid-template-columns:repeat(2,1fr);gap:10px 20px;margin-top:14px;padding:12px;border-radius:8px;background:#e6f2ec}
 .facts span{display:flex;justify-content:space-between;align-items:center;gap:4px;color:var(--muted);font-size:.9rem}
 .facts b{font-size:1rem;color:var(--pine)}

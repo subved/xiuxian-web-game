@@ -100,27 +100,13 @@ function create({G,read,panel,btn,popup,close,notify,safe,n,openView,save,key,ac
     return `<button class="yHero" data-a="y-profile" data-id="${featured}">
       ${cg(featured,p?.chapter>=4?1:0)}<span><small>${p?label(featured)+' · '+r.sect:'初逢 · '+r.book}</small>
       <b>${r.name}</b><em>${p?B.relationText(s,featured):r.lines[0]}</em><u>${p?'前往拜访':'竹林相遇'}　›</u></span></button>
-      ${heading(filter===4?'道侣　'+b.partners.length+' 位':'仙缘录　'+count+' / '+N.length,tray(act('gallery','赏立绘',featured)+act('guide','玩法说明',0,'soft')))}
+      ${heading(filter===4?'道侣　'+b.partners.length+' 位':'仙缘录　'+count+' / '+N.length,act('gallery','赏立绘',featured))}
       ${strip(['全部','已结识','五宗','云游','道侣'],filter,'filter')}
       <div class="yGrid">${entries.map(r=>{
         const i=r.id,f=get(i),locked=s.lv<r.lv||i===B.bambooId&&!f;
         return `<button data-a="y-profile" data-id="${i}" class="yPerson ${locked?'locked':''}">
           ${thumb(i)}<span><b>${r.name}${B.marriage(b,i)?' ♡':''}</b><small>${f?label(i)+' · '+f.points:i===B.bambooId?'首通青竹林':locked?G.rank(r.lv)+'结识':r.title+' · 初识'}</small>${f?bar(f.points/10):''}</span></button>`;
-      }).join('')}</div>${filter===4?tip(entries.length?'可在仙府的道侣名录中切换相处对象。':'尚未结缘。进入道友档案，选择「结缘」查看条件。'):tip('全部为本地故事人物。加入或离开宗门都不影响关系。')}`;
-  }
-  function guide(){
-    open('仙缘指南',card(row('初遇','打开人物卡，读完第一章即可继续发展关系。修为达到对应境界，便可跨宗结识。')+
-      row('交往','日常交谈、送礼、游历等每天各计一次。品茶和饮酒能打听偏好。800 以后好感增长约为原来的七分之一，最低增加 1。离线不会降低好感。')+
-      row('人物传记','八章不限制相识天数。好感和支线达标即可往下读，日常次数用完后能在传记页继续完成委托。第六章的选择会影响第七章和尾声，通读后仍能选择知己或结缘。')+
-      row('卷外篇','读完第三章可看「拾遗」，读完第八章可看「后日谈」。两种回应都能重读，不改变传记结局。')+
-      row('闲聊','相处时点「交谈」可追问近况。第三、五、八章后各添一个话题，结缘后另有道侣私语。追问不限次数，只有每日首次交谈增加好感。')+
-      row('结缘','道侣人数不限。达到筑基后，与道友分别完成八章传记、表白、互赠信物，好感满 800 即可举行大典。男女修均可自由选择。首通青竹林救下许青筠后，可直接与她结缘，传记留待日后阅读。')+
-      row('枕边私语','与道侣在仙府或「相处」中点开。约会、传音和道侣闲聊后也能接着聊。每段都能重选，不占每日次数，不改变好感。')+
-      row('同心仙府','点「道侣名录」切换道侣。信物、花笺、纪念日和景致分别保存。双修可分别开关，静修取已开启的最高加成，上限 10%。每场破境试炼最多护法一次。')+
-      row('仙盟','好感 200 且读完第三章即可上阵。金丹期开放组队游历、宗门大比和世界首领。')+
-      row('时间','每日北京时间 0 点刷新，所有世界首领共享一次机会。NPC 修炼按真实时间推进，每次离线最多计 24 小时。')+
-      row('成长','人物每小时按资质修炼，突破和疗伤可赠清心丹。队友出战等级不低于你的境界等级减六级。')+
-      row('关系进度',B.levels.map((x,i)=>x+' '+B.titles[i]).join('　')))+act('close','知道了',0,'main'));
+      }).join('')}</div>${filter===4&&!entries.length?tip('尚未结缘。进入道友档案查看结缘条件。'):''}`;
   }
   function profile(){
     const i=selected,r=N[i],p=get(i),s=read();
@@ -146,7 +132,7 @@ function create({G,read,panel,btn,popup,close,notify,safe,n,openView,save,key,ac
         const locked=p.points<B.limits[k]||k===8&&p.chapter<5,done=B.bit(p.acts,k),off=locked||done&&k!==0&&k!==1;
         return act('daily',name+'<small>'+(locked?k===8&&p.chapter<5?'读完第五章':B.limits[k]+' 好感':done?k===0?'闲聊':k===1?'查看礼盒':'今日已办':
           ['听近况','查喜好','心得 +1','问挚爱','问忌讳','寻珍物','悟功法','试身手','共赏景','炼清心丹','寄相思','灵草 ×2','闲置装备'][k])+'</small>',k,'',off);
-      }).join('')}</div>`+tip('每项每天生效一次，之后仍可闲聊。'+(p.chapter===8?'《'+r.book+'》可在传记中回顾。':'当前夙愿 · '+r.goal));
+      }).join('')}</div>`+(p.chapter===8?'':tip('当前夙愿 · '+r.goal));
   }
   function file(i){
     const p=get(i),r=N[i],s=read(),age=r.age+Math.floor(p.age/8760);
@@ -165,7 +151,7 @@ function create({G,read,panel,btn,popup,close,notify,safe,n,openView,save,key,ac
   function gifts(storyOnly=false){
     const b=data(),r=N[selected],p=get(selected);
     const intro=storyOnly?'今日已赠礼。可另送一份喜欢的礼物完成支线，消耗 1 件，不重复增加赠礼好感。':
-      B.bit(p.acts,1)?'今日已送过礼，明日再来。':'每人每天一份。首次送礼后记录反应。每修行六小时另收一份时礼。';
+      B.bit(p.acts,1)?'今日已送过礼，明日再来。':'每人每天可赠一份礼物。';
     open((storyOnly?'寄意':'赠礼')+' · '+r.name,tip(intro)+B.gifts.map((g,k)=>{
       if(storyOnly&&k!==r.fav&&k!==r.like)return '';
       const cost=B.giftCost[k],asset=B.costName[B.giftKeys[k]];
@@ -195,7 +181,6 @@ function create({G,read,panel,btn,popup,close,notify,safe,n,openView,save,key,ac
     }).join(''));
     return heading('《'+r.book+'》',act('archive','前尘往事',i,'soft'))+
       (p.chapter===8?extras+main:main+extras)+heading('支线委托')+
-      (p.side===7?'':tip('相识当天即可推进。日常次数用完后，可在这里继续交谈、寄礼或游历，仅推进委托。'))+
       card(B.sideGoals(p,i).map(([t,h,ok],k)=>{
         const done=B.bit(p.side,k),locked=p.chapter<k+2,activity=B.sideActivities[k];
         const more=B.bit(p.acts,activity);
@@ -248,7 +233,7 @@ function create({G,read,panel,btn,popup,close,notify,safe,n,openView,save,key,ac
     open(N[i].name+' · 交谈',(reply?'<blockquote class="yQuestion">你问　'+safe(reply[0])+'</blockquote>':'')+
       voice(i,reply?'「'+reply[1]+'」':opening)+(question===5?whisperLink(i,2):'')+
       heading(reply?'再问一句':'想聊点什么？','<small>'+hint+'</small>')+
-      '<div class="yReplies">'+choices+'</div>'+tip('闲聊不限次数，每天首次交谈增加好感。')+
+      '<div class="yReplies">'+choices+'</div>'+
       tray(act('close','告辞')+act('tab','读传记',1,'soft')));
   }
   // Check the current relationship again for every reply. The estate and
@@ -275,7 +260,7 @@ function create({G,read,panel,btn,popup,close,notify,safe,n,openView,save,key,ac
     if(k===undefined){
       const list=parts.map(([name],j)=>act('whisper','<small>'+moments[j]+'</small><span>'+safe(name)+'</span>',i*moments.length+j)).join('');
       return reader(title,header('想听哪一段？','同心仙府 · '+N[i].token)+
-        '<div class="yReplies yNightList">'+list+'</div>'+tip('私语可以重读，也可以换个回应。不计次数，不影响好感。')+
+        '<div class="yReplies yNightList">'+list+'</div>'+
         act('close','改日再叙',0,'soft'));
     }
     if(!parts[k])return;
@@ -299,7 +284,7 @@ function create({G,read,panel,btn,popup,close,notify,safe,n,openView,save,key,ac
       (notes&&(p.token||B.bit(p.ending,1))?row('交换信物 · '+r.token,notes[1]):'')+
       (B.bit(p.ending,1)?heading('结缘 · '+r.token)+cg(i,2):'')+
       (B.bit(p.ending,2)?row('隐藏结局 · 岁月回音',B.stories[i][12]):'')+
-      tip('传记可随时回顾，重复阅读不再发奖。'));
+      tip('回顾不重复发奖。'));
   }
   function bamboo(revisit=false){
     const i=B.bambooId,p=get(i);
@@ -314,11 +299,11 @@ function create({G,read,panel,btn,popup,close,notify,safe,n,openView,save,key,ac
     const m=B.marriage(b,i);
     if(m)return row('同心相守','结缘于 '+hours(m.wedding),act('partner','回仙府',i,'main'));
     if(i===B.bambooId)return card(row('引路铃 · 一见倾心','好感 800 即可结缘。两枚引路铃就是信物，不消耗白玉簪。',act('bambooAsk','回应心意',i,'main',p.points<800)))+
-      tip('结缘不受境界或传记进度限制。八章传记可随时继续阅读，其他道侣的关系保持不变。');
+      tip('可直接结缘，八章传记留待日后阅读。');
     return card(row('一 · 表明心意','好感 700，读完第七章',act('vow',p.confess?'已表白':'表白',0,'',p.confess||p.points<700||p.chapter<7))+
       row('二 · 互赠信物','以白玉簪换取「'+r.token+'」',act('vow',p.token?'已交换':'赠白玉簪',1,'',!p.confess||p.token||!b.gifts[5]))+
       row('三 · 结缘大典','筑基、好感 800、读完八章',act('proposal','立誓',i,'main',!p.token||p.chapter<8||p.points<800||read().lv<9)))+
-      tip('当前白玉簪 ×'+b.gifts[5]+'，可在赠礼中用 3 玄铁制作。道侣人数不限，结缘不会影响已有关系。')+tray(act('daily','打开礼盒',1)+act('tab','查看传记',1));
+      tip('当前白玉簪 ×'+b.gifts[5]+' · 赠礼中可用 3 玄铁制作。')+tray(act('daily','打开礼盒',1)+act('tab','查看传记',1));
   }
   const correspondence=[
     ['更鼓未歇','守关人有个老规矩，天明才能换岗。今夜我敲到第三更，才想起首领已经倒了。城头风大，你把披风落在我这儿了。','去城楼接你','替你值最后一更',
@@ -354,7 +339,7 @@ function create({G,read,panel,btn,popup,close,notify,safe,n,openView,save,key,ac
   }
   function mail(){
     const b=data();
-    return letters()+heading('飞剑传书',act('all','收取全部',0,'soft',!b.mail.some(m=>!m.claimed)))+tip('相识后每四小时一封来信。保留最近 40 封，未收取的信件优先保留。')+
+    return letters()+heading('飞剑传书 · '+b.mail.length+' / 40',act('all','收取全部',0,'soft',!b.mail.some(m=>!m.claimed)))+
       (b.mail.map(m=>{
         const i=m.from,r=N[i],p=get(i);
         const first=m.stamp===p.met&&tale(i)?.notes[0];
@@ -372,11 +357,11 @@ function create({G,read,panel,btn,popup,close,notify,safe,n,openView,save,key,ac
         ${thumb(i)}<span><b>${N[i].name}</b><small>${m.dual?'双修 +'+B.pledgeBonus(m)+'%':'双修暂停'} · 信物 ${m.pledge} 级</small>
         <small>${B.canRecall(s,m)?'可共忆':'结缘第 '+(B.today(s.clock)-B.today(m.wedding)+1)+' 日'}${chosen?' · 当前':''}</small></span></button>`;
     }).join('');
-    open('道侣名录 · '+b.partners.length+' 位','<div class="yGrid ySpouses">'+rows+'</div>'+tip('选择道侣查看各自的仙府。切换不会中断其他道侣的双修。'));
+    open('道侣名录 · '+b.partners.length+' 位','<div class="yGrid ySpouses">'+rows+'</div>');
   }
   function estate(){
     const b=data(),s=read(),m=B.marriage(b);
-    if(!m)return card(heading('仙府待归')+cg(2)+tip('道侣人数不限。达到筑基，与道友分别完成八章传记、表白和互赠信物，好感满 800 即可举行大典。')+
+    if(!m)return card(heading('仙府待归')+cg(2)+tip('在道友档案中查看结缘条件。首通青竹林救出许青筠后，可直接与她结缘。')+
       act('page','前往仙缘录',0,'main'))+afterlife();
     const i=m.id,r=N[i],days=B.today(s.clock)-B.today(m.wedding);
     const list=b.partners,pos=list.indexOf(m),count=list.length;
@@ -391,11 +376,11 @@ function create({G,read,panel,btn,popup,close,notify,safe,n,openView,save,key,ac
       </div><b>${safe(s.name)}　与　${r.name}</b><span>结缘第 ${days+1} 日 · ${label(i)}</span></div>`+
       strip(['竹影小筑','听雪阁','海棠轩'],m.home,'house')+
       whisperLink(i)+
-      card(row('同心双修 · '+(m.dual?'+'+B.pledgeBonus(m)+'%':'已暂停'),'当前静修加成 +'+B.bonus(s)+'%，取已开启双修中的最高值。',act('household',m.dual?'暂停双修':'开始双修',0,'main'))+
-      row(r.token+' · '+m.pledge+' / 14','每精进两次修速 +1%，上限 10%。优先消耗 2 枚花笺，否则用 3 勋章。',act('household','精进',4,'',m.pledge>=14||m.petals<2&&b.medals<3))+
-      row('结缘纪念 · '+n(m.petals)+' 花笺','每 7 日可共忆一次，获得 2 枚花笺与好感。约会另得一枚。',act('household','共忆',5,'',!B.canRecall(s,m))))+
+      card(row('同心双修 · '+(m.dual?'+'+B.pledgeBonus(m)+'%':'已暂停'),'当前静修加成 +'+B.bonus(s)+'%（取最高值）',act('household',m.dual?'暂停双修':'开始双修',0,'main'))+
+      row(r.token+' · '+m.pledge+' / 14','每两级修速 +1% · 优先用 2 花笺，否则 3 勋章',act('household','精进',4,'',m.pledge>=14||m.petals<2&&b.medals<3))+
+      row('结缘纪念 · '+n(m.petals)+' 花笺','每 7 日共忆 · 花笺 +2，提升好感',act('household','共忆',5,'',!B.canRecall(s,m))))+
       tray(act('profile','拜访道侣',i,'main')+act('archive','结缘绘卷',i)+act('separate','解除关系',i,'warn'))+
-      tip('每位道侣均可约会、共炼、传音。与满好感道侣组队可用「同心共命」。每场破境试炼最多护法一次。')+afterlife();
+      afterlife();
   }
   function afterlife(){
     const b=data(),next=B.flyingPartner(b);
@@ -410,14 +395,14 @@ function create({G,read,panel,btn,popup,close,notify,safe,n,openView,save,key,ac
     return (b.raid?resume():'')+heading('仙盟 · 出战 '+(b.party.length+1)+' / 5',act('links','人物关系',0,'soft'))+
       `<div class="yFormation">${[-1,...Array.from({length:4},(_,k)=>b.party[k]??-2)].map((id,k)=>
         act(id===-2?'choose':id<0?'hero':'upgrade',(id===-2?'<i class="yThumb blank">＋</i>':thumb(id))+'<small>'+(id===-2?'邀约':id<0?'主角':N[id].name)+'</small>',id)).join('')}</div>`+
-      tip('组队游历和宗门大比仅带前两位，世界首领可带四位。主角的功法、灵宠和法宝参与协战。')+
-      card(row('当前合击',B.comboName({pair:B.combo(s,b.party)})+' · 优先满好感道侣，其次已解锁的队友羁绊',act('links','共叙'))+
+      tip('游历、大比带前两位 · 世界首领带四位')+
+      card(row('当前合击',B.comboName({pair:B.combo(s,b.party)}),act('links','共叙'))+
         b.party.map((id,k)=>row(N[id].name+' · '+B.roles[N[id].role],B.strategies[b.strategy[id]]+' · '+G.rank(B.teamLevel(s,id)),
           tray(act('upgrade','战术',id,'soft')+(k?act('up','前移',id,'soft'):'')+act('join','撤下',id,'soft')))).join(''))+
       tray(act('choose','邀请道友',0,'main',b.party.length===4)+act('shop','勋章阁 · '+b.medals))+
-      heading('同行历练')+card([1,2].map(k=>row(k===1?'组队游历':'宗门大比',B.lock(s,k,7)||'每日各一次，不占世界首领次数',act('prep','挑战',k*100+7,'',!!B.lock(s,k,7)))).join(''))+
+      heading('同行历练')+card([1,2].map(k=>row(k===1?'组队游历':'宗门大比',B.lock(s,k,7)||'今日可挑战 1 次',act('prep','挑战',k*100+7,'',!!B.lock(s,k,7)))).join(''))+
       tray(act('page','世界首领',4,'main')+act('archiveList','前尘往事'))+
-      tip('好感 200、读完第三章即可入队。当前另有 '+available.length+' 名挚友可邀请。')+afterlife();
+      tip('另有 '+available.length+' 名挚友可邀请。')+afterlife();
   }
   function invite(){
     const b=data();
@@ -428,7 +413,7 @@ function create({G,read,panel,btn,popup,close,notify,safe,n,openView,save,key,ac
     open('邀请道友',tip('好感达到 200 并读完第三章即可入队。')+rows+act('page','去结识',0,'main'));
   }
   function links(){
-    open('故人之间',tip('两人成为挚友后可共叙往事。一起上阵就能发动羁绊合击。')+
+    open('故人之间',tip('两人均为挚友即可共叙。')+
       B.links.map(([a,c,title,name,desc],k)=>card(row(N[a].name+' × '+N[c].name,title+' · '+name+' · '+desc,
         act('joint',B.bit(data().joints,k)?'回顾':'共叙',k,'',!B.bit(data().joints,k)&&!B.activeLinks(read(),a,c))))).join(''));
   }
@@ -438,11 +423,11 @@ function create({G,read,panel,btn,popup,close,notify,safe,n,openView,save,key,ac
       card(row(N[i].skill+' · '+p.skill+' 重','每重提升队伍属性，上限 10 重',act('spend','3 残页',i,'',b.shards<3||p.skill>=10))+
       row('道友突破','提升一个小境界',act('spend','3 勋章',100+i,'',p.lv>=80||b.medals<3))+
       row('金缕锦衣','专属金饰与立绘衣色',act('spend',p.style?'已穿戴':'6 勋章',500+i,'',p.style||b.medals<6)))+
-      (b.party.includes(i)?heading('战术偏好')+tray(B.strategies.map((t,k)=>act('strat',t,i*10+k,b.strategy[i]===k?'sel':'')).join(''))+tip('保护队友会减少自身伤害。留招优先破盾。半血救援和濒危援救在队伍成员低于 50% 和 25% 气血时触发。'):''));
+      (b.party.includes(i)?heading('战术偏好')+tray(B.strategies.map((t,k)=>act('strat',t,i*10+k,b.strategy[i]===k?'sel':'')).join(''))+tip('保护会降低输出 · 留招优先破盾 · 救援线 50% / 25%'):''));
   }
   function shop(){
     const b=data();
-    open('仙盟勋章阁',heading('勋章 '+b.medals+' · 残页 '+b.shards)+tip('仙盟历练与首领挑战所得。残页、突破和锦衣可在队伍人物中使用。')+
+    open('仙盟勋章阁',heading('勋章 '+b.medals+' · 残页 '+b.shards)+tip('在队伍中点选道友可使用残页。')+
       card(row('天罡古卷 · '+Math.min(5,b.heroArt)+' 重','组队时主角额外伤害每重 +3%',act('spend','8 勋章',300,'',b.heroArt>=5||b.medals<8))+
       row('首领法宝 · 山海令','组队时主角额外伤害 +8%',act('spend',b.heroRelic?'已拥有':'10 勋章',400,'',b.heroRelic||b.medals<10)))+
       heading('珍礼 · 每件 2 勋章')+tray(B.gifts.map((g,k)=>act('spend',g,200+k,'',b.medals<2)).join(''))+
@@ -456,16 +441,15 @@ function create({G,read,panel,btn,popup,close,notify,safe,n,openView,save,key,ac
   function world(){
     const b=data(),s=read(),used=b.worldDay>=B.bossDay(s);
     return `<div class="yWorld"><div><small>十方会猎 · ${used?'今日已挑战':'今日可挑战 1 次'}</small><h3>世界首领</h3>
-      <p>七位首领共用一次机会<br>北京时间每日零点刷新</p></div><i style="background-image:url(${base}b6.webp)"></i></div>`+
+      <p>试炼 · 七位共享次数<br>北京时间零点刷新</p></div><i style="background-image:url(${base}b6.webp)"></i></div>`+
       resume()+tray(act('page','调整队伍',3)+act('shop','兑换奖励 · '+b.medals)+(monitor?act('report','五人试阵') : ''))+
-      tip('世界首领固定为试炼。第 5、9、13 轮会发动天威，可留合击抵消额外伤害。免费试阵不扣次、不发奖。')+
-      tip('正式战即使落败或撤退，也按首领气血削减的最高比例发勋章，每削减 25% 另得 1 张残页。回复不会扣回战果。')+
+      tip('试阵免费。正式战伤及首领本体后，落败或撤退也按最高削血进度发奖。')+
       B.bosses.slice(0,7).map(([title,desc],i)=>{
         const reason=B.lock(s,0,i),practiceLock=B.lock(s,0,i,true);
         const best=b.honors?.[i];
         return `<div class="yBoss"><i style="background-image:url(${base}b${i}.webp)"></i><div><b>${title}${B.bit(b.victories,i)?' · 已胜':''}</b><small>${G.realms[i+2]}期 · ${desc}${best?' · 「试炼·'+B.bosses[i][3]+'」最快 '+best+' 轮':''}</small></div>
           <div class="yStarts">${!practiceLock?act('rehearse','试阵',i,'soft'):''}${act('prep',used?'已用完':!b.party.length&&s.lv>=18+i*9?'去组队':reason?'未开放':'挑战',i,'main',!!reason&&!(reason.startsWith('至少')))}</div></div>`;
-      }).join('')+tip('击败首领可获完整奖励。首胜另得称号、5 勋章及 3 残页。');
+      }).join('');
   }
   function prep(code,drill=false){
     const kind=Math.floor(code/100),id=code%100;
@@ -474,7 +458,7 @@ function create({G,read,panel,btn,popup,close,notify,safe,n,openView,save,key,ac
     if(err){if(err.startsWith('至少'))nav(3);notify(err);return}
     const members=kind===3?[]:data().party.slice(0,kind===0?4:2);
     open(drill?'免费试阵':'出战确认',heading(B.nameOf({target:id,kind})+(kind===0?' · 试炼':''))+
-      tip(drill?'仅练习本队阵容，不扣次数，无奖励，不计入战绩。':['所有世界首领每日合计 1 次。开战即扣次，失败或撤退按最高削血比例领取部分奖励。北京时间 0 点刷新。','本次消耗今日组队游历次数，不消耗世界首领次数。','本次消耗今日大比次数，不消耗世界首领次数。','友好切磋，不影响秘境和世界首领次数。'][kind])+
+      tip(drill?'仅练习本队阵容，不扣次数，无奖励，不计入战绩。':['七位首领每日共 1 次，开战即扣次。落败或撤退按最高削血比例结算。','本次消耗今日组队游历次数，不消耗世界首领次数。','本次消耗今日大比次数，不消耗世界首领次数。','友好切磋，不影响秘境和世界首领次数。'][kind])+
       card(row('参战阵容',['主角',...members.map(i=>N[i].name)].join('、'))+row('规则',kind===0?B.bosses[id][1]+' · 试炼 · 限 15 轮':'限 10 轮'))+
       tray(act('close','再想想')+act(drill?'sim':'begin',drill?'开始试阵':kind===0?'确认挑战 · 消耗 1 次':'确认开战',code,'main')));
   }
@@ -673,7 +657,8 @@ function create({G,read,panel,btn,popup,close,notify,safe,n,openView,save,key,ac
     const body=[album,mail,estate,alliance,world,profile,null,arena][page]();
     const title=['仙缘','飞剑传书','同心仙府','仙盟','万界会猎',N[selected].name,'','并肩作战'][page];
     const banner=failed?tray(act('retryBooks','卷册加载失败 · 点击重试',0,'soft')):loading?tip('正在取回传记与私语…'):'';
-    box.innerHTML=panel(title,tabs+banner+body,'yUI');
+    const topic=['bonds','bonds','partner','party','boss',tab===3?'partner':'bonds'][page];
+    box.innerHTML=panel(title,tabs+banner+body,'yUI',topic);
     box._last=null;
     if(page===7){
       if(stage)leave();
@@ -710,7 +695,6 @@ function create({G,read,panel,btn,popup,close,notify,safe,n,openView,save,key,ac
     case 'page':if(id===4)sync();return nav(id);
     case 'mail':return nav(1);
     case 'home':return person(b.mail.find(m=>m.kind===2&&!m.claimed)?.from??b.partner);
-    case 'guide':return guide();
     case 'filter':filter=id;return nav(0);
     case 'profile':return person(id);
     case 'whispers':return whispers(id);
