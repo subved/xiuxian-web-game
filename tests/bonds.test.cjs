@@ -41,14 +41,18 @@ test('每位成年角色的八章、分歧、支线、隐藏事件和结局均�
         for(let j=0;j<3;j++)B.side(s,i,j);
         while(B.chapter(s,i,p.chapter,i%2)){}
       }
-      if(d===0)assert.equal(B.grade(p,false),3);
+      if(d===0)assert.equal(B.grade(p,false),i===B.bambooId?7:4);
       if(p.chapter===8&&b.partner===-1){
-        if(i!==B.bambooId){assert.ok(B.vow(s,i,0));assert.ok(B.vow(s,i,1))}
+        if(i!==B.bambooId){
+          assert.ok(B.vow(s,i,0));
+          if(!b.gifts[5])assert.ok(B.craft(s,5));
+          assert.ok(B.vow(s,i,1));
+        }
         assert.ok(B.vow(s,i,2));marriage=d+1;
       }
       if(p.points===1000)break;
     }
-    assert.equal(marriage,12);assert.equal(p.points,1000);assert.equal(p.side,7);assert.equal(B.bit(p.choices,5),!!(i%2));
+    assert.equal(marriage,i===B.bambooId?2:7);assert.equal(p.points,1000);assert.equal(p.side,7);assert.equal(B.bit(p.choices,5),!!(i%2));
     assert.ok(B.secret(s,i,0));assert.ok(B.secret(s,i,1));assert.equal(p.ending,7);
     const old=JSON.stringify(b);assert.equal(B.chapter(s,i,7,1),false);assert.equal(B.side(s,i,0),false);
     assert.equal(B.secret(s,i,0),false);assert.equal(JSON.stringify(b),old);
@@ -168,60 +172,52 @@ test('没有连战时离线静修也不重复提示，玩法说明仍可查看�
   assert.match(popup.textContent,/固定 1 倍速。洞府、秘境与静修每次离线最多结算 24 小时/);
   assert.doesNotMatch(popup.textContent,/当前为 [13] 倍连战/);
 });
-test('仙缘录的二十一位道友各用一张透明图集，四种心境只切换局部图层',()=>{
-  const s=role(36),origins=new Map();s.clears[0]=1;
+function checkBase(face,id){
+  assert.ok(face);
+  assert.equal(face.dataset.mood,'0');
+  assert.equal(face.getAttribute('aria-label'),B.roster[id].name+' · 立绘');
+  assert.ok(face.style.backgroundImage.includes('art/bonds/p'+id+'.webp?v=v19.1'));
+  assert.doesNotMatch(face.getAttribute('style'),/--face-|--mood-row/);
+}
+test('21 人四种心境均显示原始立绘，心境文字、存档和好感加成照常保留',()=>{
+  const s=role(36),portraits=new Map();s.clears[0]=1;
   for(const r of B.roster)assert.ok(B.meet(s,r.id));
   for(const [mood,name] of B.moods.entries()){
     for(const p of s.bonds.people)p.mood=mood;
-    const {click,document}=ui({[key]:JSON.stringify(s)});
+    const {click,document,state}=ui({[key]:JSON.stringify(s)});
     click('#nav-bonds');
-    for(const {id,name:who} of B.roster){
+    for(const {id} of B.roster){
       click('profile',id);
       const face=document.querySelector('.yBio .yFace');
-      assert.equal(face.dataset.mood,String(mood));
-      assert.equal(face.getAttribute('aria-label'),who+' · '+name);
-      assert.ok(face.style.backgroundImage.includes('art/bonds/p'+id+'.webp'));
-      if(mood){
-        const val=k=>face.style.getPropertyValue('--'+k);
-        const origin=[val('face-x'),val('face-y')];
-        assert.ok(origin.every(x=>parseFloat(x)>0&&parseFloat(x)<50));
-        if(mood===1)origins.set(id,origin);
-        assert.deepEqual(origin,origins.get(id));
-        assert.equal(val('mood-row'),(mood-1)*50+'%');
-      }
+      checkBase(face,id);
+      if(!mood)portraits.set(id,face.outerHTML);
+      assert.equal(face.outerHTML,portraits.get(id));
+      assert.ok(document.querySelector('.yBio').textContent.includes(name));
+      assert.equal(state().bonds.people[id].mood,mood);
       click('page');
     }
+    click('profile',0);click('daily',0);
+    checkBase(document.querySelector('#popup .yFace'),0);
+    assert.equal(state().bonds.people[0].points,mood===1?26:25);
   }
 });
-test('仙缘画卷能循环预览二十人的四种心境，不改名录、好感和心境',()=>{
-  const s=role(1);
-  assert.ok(B.meet(s,0));
-  s.bonds.people[0].mood=2;
+test('画卷循环预览所有原画，放大与赠礼均无表情层，无心境切换按钮',()=>{
+  const s=role(1);assert.ok(B.meet(s,0));s.bonds.people[0].mood=2;
   const {click,document,state}=ui({[key]:JSON.stringify(s)});
-  click('#nav-bonds');
-  const before=state().bonds;
-  click('gallery');
+  click('#nav-bonds');const before=state().bonds;click('gallery');
   const gallery=document.querySelector('#popup .yGallery');
-  const check=(i,k)=>{
-    const art=gallery.querySelector('.yFace');
-    assert.equal(art.getAttribute('aria-label'),B.roster[i].name+' · '+B.moods[k]);
-    assert.ok(art.style.backgroundImage.includes('art/bonds/p'+i+'.webp?v=v19.1'));
-    assert.equal(gallery.querySelectorAll('[aria-pressed="true"]').length,1);
-    assert.equal(gallery.querySelector('[aria-pressed="true"]').dataset.id,String(k));
-  };
-  check(0,0);
-  click('browse',-1);check(B.roster.length-1,0);
-  for(const r of B.roster){
-    click('browse',1);
-    for(const k of B.moods.keys()){click('mood',k);check(r.id,k)}
-  }
-  click('#popup .cross');
-  assert.deepEqual(state().bonds,before);
+  assert.equal(gallery.querySelector('[data-a="y-mood"]'),null);
+  checkBase(gallery.querySelector('.yFace'),0);
+  click('browse',-1);checkBase(gallery.querySelector('.yFace'),B.roster.length-1);
+  for(const r of B.roster){click('browse',1);checkBase(gallery.querySelector('.yFace'),r.id)}
+  click('#popup .cross');assert.deepEqual(state().bonds,before);
   click('profile',0);click('enlarge',0);
-  assert.equal(document.querySelector('.yGallery .yFace').dataset.mood,'2');
-  click('mood',1);click('browse',1);click('#popup .cross');
-  assert.equal(document.querySelector('.yBio .yFace').getAttribute('aria-label'),'沈清霜 · 牵挂');
+  checkBase(document.querySelector('.yGallery .yFace'),0);
+  click('browse',1);click('#popup .cross');
+  checkBase(document.querySelector('.yBio .yFace'),0);
   assert.deepEqual(state().bonds,before);
+  click('daily',1);click('give',6);
+  checkBase(document.querySelector('#popup .yFace'),0);
 });
 test('界面实测：旧角色结识、读传记、赠礼收起、来信领取、刷新后保留',()=>{
   const initial=role(),storage={[key]:JSON.stringify(initial)};

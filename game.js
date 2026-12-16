@@ -1093,11 +1093,12 @@ function plans(){
 function coreInventory(){
   const rows=G.zones.map((z,i)=>{
     const count=s.paths.cores[i];
-    return '<div class="coreRow"><div><strong>'+z.prefix+'精魄</strong><small>'+z.name+'</small></div><b>'+n(count)+' 枚</b>'+
+    const use=i>=6?'<small>可铸'+X.legends[i-6][0]+'</small>':'';
+    return '<div class="coreRow"><div><strong>'+z.prefix+'精魄</strong><small>'+z.name+'</small>'+use+'</div><b>'+n(count)+' 枚</b>'+
       (s.clears[i]?btn('x-setForge','去炼器','btn smallbtn',i):btn('zone','去首通','link',i,!!G.lock(s,i)))+'</div>';
   }).join('');
   popup('秘境精魄','<p class="hint">每个秘境的每档难度首次通关必得 1 枚，重复挑战按首领掉率获取。精魄单独收纳，不占装备格。</p>'+
-    '<p class="hint">定向炼器消耗同名精魄 2 枚。大荒泽及之后的精魄还可用于铸造专属神装，每件需要 240 枚。</p>'+
+    '<p class="hint">定向炼器消耗对应精魄 2 枚。仅上古四境精魄可铸造下列专属神装，每件需要对应精魄 '+X.legendCost.cores+' 枚。</p>'+
     '<div class="coreLedger">'+rows+'</div><div class="actions">'+btn('close','关闭')+btn('x-forgeTab','神装铸造','btn primary',1)+'</div>','cores');
 }
 function bag(){
@@ -1177,7 +1178,7 @@ function originalSave(){
   try{return localStorage.getItem(damaged)}catch{return null}
 }
 function settings(){
-  popup('洞府设置',`<div class="avHead"><small>${testing?'PixiJS 试玩 · V20.7':'百炼成器　·　V20.7'}</small><strong>声画与观想</strong></div>
+  popup('洞府设置',`<div class="avHead"><small>${testing?'PixiJS 试玩 · V20.8':'仙缘展卷　·　V20.8'}</small><strong>声画与观想</strong></div>
     ${testing?'<div class="rule"><span>独立试玩存档</span>'+btn('trial-report','查看试玩报告','link')+'</div>':''}
     <div class="avMenu">${btn('fx-sound',ico(s.quiet?'mute':'audio')+'音乐与音效','avCell') }${btn('fx-graphic',ico('cog')+'画质与省电','avCell')}
     ${btn('fx-show',ico('sword')+'演武观景','avCell') }${btn('fx-gallery',ico('lotus')+'破境回顾','avCell')}</div>
@@ -1505,8 +1506,10 @@ function update(offline=away){
   if(craftChange||(artState!==null&&artState!==J.artStatus())||(view==='zones'&&(beat||was&&second&&s.lv<12))||minute!==s.paths.minutes||s.lv!==old||s.uid!==gear||sum(s.clears)!==boss||sum(s.pills)!==loot||was!==!!s.run)drawSheet();
   if(view==='journey')put('harvestClock',duration(X.harvestIn(s.paths)));
   if(view==='pills')tickPills();
-  if(modal==='cores'&&boss!==sum(s.clears)){
-    const offset=el.scrollTop;coreInventory();el.scrollTop=offset;
+  if((modal==='cores'||modal==='legend')&&(boss!==sum(s.clears)||gods!==G.divineCount(s))){
+    const offset=el.scrollTop;
+    if(modal==='legend')relicGuide();else coreInventory();
+    el.scrollTop=offset;
   }
   if(modal==='task'&&G.missions[s.quest]?.[3](s)&&!el.querySelector('[data-a="claim"]'))showTask();
   if(modal==='realms')drawRealms();
@@ -1521,7 +1524,7 @@ function update(offline=away){
 // may omit the second write. New actions are persistent by default.
 const browse=new Set(('home zones journey bag spells pills sect close guide task settings profile aptInfo refine realms road rates '+
   'filter collection plans cores pace zone scout bagPage detail vault relicGuide mode import export raw-main raw-back new-save '+
-  'y-gallery y-enlarge y-browse y-mood y-whispers y-whisper y-whisperReply y-read y-extra y-archive y-tab y-close '+
+  'y-gallery y-enlarge y-browse y-whispers y-whisper y-whisperReply y-read y-extra y-archive y-tab y-close '+
   'y-filter y-guide y-choose y-shop y-links y-hero y-fast y-run y-quit y-report').split(' '));
 document.addEventListener('click',evt=>{
   if(replayQueue.length)return;

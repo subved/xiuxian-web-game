@@ -283,6 +283,20 @@ dialog[data-page="offline"] .facts span{flex-wrap:wrap}
 .forgeSlots .sprite{--size:30px}
 .smithBox .btn:disabled,.kilnOptions button:disabled{opacity:.64}
 .smithBox .jNote{text-align:center}
+.coreSummary .jHead,.legendHead,.legendNumbers,.legendFoot{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.coreSummary .jHead{margin:0}
+.coreSummary strong,.legendNumbers strong{color:var(--pine)}
+.coreSummary p{font-size:.9rem;margin:6px 0;line-height:1.6}
+.coreSummary b,.legendNumbers b{color:var(--jade);font-variant-numeric:tabular-nums}
+.coreSummary small{display:block;margin-bottom:5px}
+.legendHead{justify-content:flex-start;gap:12px}
+.legendHead .treasure{width:46px;flex:none}
+.legendNumbers{margin-top:10px;font-size:.94rem}
+.legendRecipe .jMeter{margin:5px 0}
+.legendFoot{margin-top:6px;flex-wrap:wrap;font-size:.86rem}
+.legendFoot .shortage{color:#8a4b21}
+.legendFoot .jButtons{margin-left:auto}
+.legendFoot .link{min-height:34px;padding:2px 6px}
 .journey .jBox .actions{flex-wrap:wrap}
 .smithBox .actions{margin-top:10px}
 .smithBox .actions .btn{min-height:40px;font-size:.95rem;padding:7px 18px}

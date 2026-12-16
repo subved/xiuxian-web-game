@@ -17,40 +17,26 @@ function create({G,read,panel,btn,popup,close,notify,safe,n,openView,save,key,ac
   const strip=(names,on,k)=>`<div class="yStrip">${names.map((name,i)=>act(k,name,i,i===on?'sel':'')).join('')}</div>`;
   const thumb=i=>i<0?'<i class="sprite s0 yThumb"></i>':i===B.bambooId?
     `<i class="yThumb ${get(i)?.style?'gilt':''}" style="background-image:url(${base}i20.webp);background-size:100%"></i>`:`<i class="yThumb ${get(i)?.style?'gilt':''}" style="background-position:${i%5*25}% ${Math.floor(i/5)*100/3}%"></i>`;
-  // Top-left of each 320px expression layer in the 640 × 960 portrait.
-  // Indices follow the roster, so a change of mood never replaces the silhouette.
-  const faceOrigins=[
-    [73,204],[309,64],[248,184],[243,113],[313,233],
-    [202,104],[213,169],[107,240],[217,114],[163,132],
-    [191,203],[275,176],[236,194],[245,116],[167,201],
-    [229,250],[178,77],[270,119],[308,118],[152,129],[160,164]
-  ];
-  function face(i,k=0){
-    const [x,y]=faceOrigins[i];
-    const layer=k?`--face-x:${100*x/640}%;--face-y:${100*y/960}%;--mood-row:${(k-1)*50}%`:'';
-    return `<i class="yFace${get(i)?.style?' gilt':''}" role="img" aria-label="${N[i].name} · ${B.moods[k]}" data-mood="${k}" style="background-image:url(${base}p${i}.webp?v=v19.1);${layer}"></i>`;
+  // Always crop the unmodified portrait from the left of the atlas. Mood
+  // still affects dialogue and affinity, independently of the artwork.
+  function face(i){
+    return `<i class="yFace${get(i)?.style?' gilt':''}" role="img" aria-label="${N[i].name} · 立绘" data-mood="0" style="background-image:url(${base}p${i}.webp?v=v19.1)"></i>`;
   }
-  // The gallery is a preview. Keep its cursor separate from the visited companion and their mood.
-  let portraitIndex=0,portraitMood=0;
-  function portraits(i,k){
-    if(!N[i]||!B.moods[k])return;
+  let portraitIndex=0;
+  function portraits(i){
+    if(!N[i])return;
     popup('仙缘画卷',`<div class="yUI yGallery">
       <div class="yArtStage" aria-live="polite"></div>
       <div class="yArtNav">${act('browse','‹ 上一位',-1,'soft')}<div class="yArtName"></div>${act('browse','下一位 ›',1,'soft')}</div>
-      ${strip(B.moods,k,'mood')}
     </div>`,'portraits');
-    displayPortrait(i,k);
+    displayPortrait(i);
   }
-  function displayPortrait(i,k){
+  function displayPortrait(i){
     const gallery=document.querySelector('#popup .yGallery');
-    if(!gallery||!N[i]||!B.moods[k])return;
-    portraitIndex=i;portraitMood=k;
-    gallery.querySelector('.yArtStage').innerHTML=face(i,k);
+    if(!gallery||!N[i])return;
+    portraitIndex=i;
+    gallery.querySelector('.yArtStage').innerHTML=face(i);
     gallery.querySelector('.yArtName').innerHTML=`<b>${N[i].name}</b><small>${i+1} / ${N.length}</small>`;
-    gallery.querySelectorAll('[data-a="y-mood"]').forEach((button,j)=>{
-      button.classList.toggle('sel',j===k);
-      button.setAttribute('aria-pressed',String(j===k));
-    });
   }
   const cg=(i,k=0)=>`<i class="yCG" role="img" aria-label="${N[i].book}" style="background-image:url(${base}c${i}.webp);background-position:${k*50}% 0"></i>`;
   const label=i=>i===B.bambooId&&get(i)?.points>=800&&!B.marriage(data(),i)?'倾心':B.titles[B.grade(get(i),!!B.marriage(data(),i))];
@@ -118,7 +104,7 @@ function create({G,read,panel,btn,popup,close,notify,safe,n,openView,save,key,ac
   function guide(){
     open('仙缘指南',card(row('初遇','打开人物卡，读完第一章即可继续发展关系。修为达到对应境界，便可跨宗结识。')+
       row('交往','日常交谈、送礼、游历等每天各计一次。品茶和饮酒能打听偏好。800 以后好感增长约为原来的七分之一，最低增加 1。离线不会降低好感。')+
-      row('人物传记','好感、相识时长和支线共同解锁八章。第六章的选择会影响第七章和尾声，通读后仍能选择知己或结缘。')+
+      row('人物传记','八章不限制相识天数。好感和支线达标即可往下读，日常次数用完后能在传记页继续完成委托。第六章的选择会影响第七章和尾声，通读后仍能选择知己或结缘。')+
       row('卷外篇','读完第三章可看「拾遗」，读完第八章可看「后日谈」。两种回应都能重读，不改变传记结局。')+
       row('闲聊','相处时点「交谈」可追问近况。第三、五、八章后各添一个话题，结缘后另有道侣私语。追问不限次数，只有每日首次交谈增加好感。')+
       row('结缘','道侣人数不限。达到筑基后，与道友分别完成八章传记、表白、互赠信物，好感满 800 即可举行大典。男女修均可自由选择。首通青竹林救下许青筠后，可直接与她结缘，传记留待日后阅读。')+
@@ -131,7 +117,7 @@ function create({G,read,panel,btn,popup,close,notify,safe,n,openView,save,key,ac
   }
   function profile(){
     const i=selected,r=N[i],p=get(i),s=read();
-    const portrait=`<button class="yEnlarge" data-a="y-enlarge" data-id="${i}" aria-label="放大${r.name}的立绘">${face(i,p?.mood||0)}<span>赏立绘</span></button>`;
+    const portrait=`<button class="yEnlarge" data-a="y-enlarge" data-id="${i}" aria-label="放大${r.name}的立绘">${face(i)}<span>赏立绘</span></button>`;
     let top=`<div class="yBio">${portrait}<div><small>${r.sect} · ${r.title}</small><h3>${r.name}</h3>
       <p>${r.alias} · ${r.female?'女':'男'}修 · ${B.roles[r.role]}</p><p>${r.temper}　${r.root}灵根</p>
       ${p?`<b>${label(i)}　${p.points} / 1000</b>${bar(p.points/10,'pink')}<small>${G.rank(p.lv)} · ${B.moods[p.mood]} · ${B.motions[p.where]}</small>`:`<small>${r.age} 岁 · 资质 ${r.apt}</small>`}</div></div>`;
@@ -169,14 +155,23 @@ function create({G,read,panel,btn,popup,close,notify,safe,n,openView,save,key,ac
     const delta=B.change(get(r.id),B.giftValue(r.id,k));
     return (k===r.fav?'挚爱':k===r.like?'喜欢':k===r.hate?'忌讳':'普通')+(delta<0?' −':' +')+Math.abs(delta);
   }
-  function gifts(){
+  function gifts(storyOnly=false){
     const b=data(),r=N[selected],p=get(selected);
-    open('赠礼 · '+r.name,tip(B.bit(p.acts,1)?'今日已送过礼，明日再来。':'每人每天一份。首次送礼后记录反应。每修行六小时另收一份时礼。')+
-      B.gifts.map((g,k)=>{
-        const cost=B.giftCost[k],asset=B.costName[B.giftKeys[k]];
-        return row(g+' ×'+b.gifts[k],B.bit(p.likes,k)?giftGrade(r,k):'尚未打听',
-          tray(act('make',asset+'×'+cost+' 制作',k,'soft',B.available(read(),k)<cost)+act('give','赠送',k,'main',B.bit(p.acts,1)||!b.gifts[k])));
-      }).join(''));
+    const intro=storyOnly?'今日已赠礼。可另送一份喜欢的礼物完成支线，消耗 1 件，不重复增加赠礼好感。':
+      B.bit(p.acts,1)?'今日已送过礼，明日再来。':'每人每天一份。首次送礼后记录反应。每修行六小时另收一份时礼。';
+    open((storyOnly?'寄意':'赠礼')+' · '+r.name,tip(intro)+B.gifts.map((g,k)=>{
+      if(storyOnly&&k!==r.fav&&k!==r.like)return '';
+      const cost=B.giftCost[k],asset=B.costName[B.giftKeys[k]];
+      return row(g+' ×'+b.gifts[k],storyOnly?'支线所需':B.bit(p.likes,k)?giftGrade(r,k):'尚未打听',
+        tray(act(storyOnly?'makeSide':'make',asset+'×'+cost+' 制作',k,'soft',B.available(read(),k)<cost)+
+          act(storyOnly?'sideGift':'give',storyOnly?'送出 1 件':'赠送',k,'main',!b.gifts[k]||!storyOnly&&B.bit(p.acts,1))));
+    }).join(''));
+  }
+  function sideReply(i,k,arg){
+    const message=B.continueSide(read(),i,k,arg);
+    if(!message){close();notify('请重新查看委托进度');return}
+    open('支线 · '+N[i].name,(k===2?cg(i,1)+tip(message):voice(i,message))+
+      tip('已记入委托进度，不重复发放日常奖励。')+act('close','返回传记',0,'main'));
   }
   function book(i){
     const p=get(i),r=N[i],s=read(),v=B.stories[i];
@@ -185,13 +180,22 @@ function create({G,read,panel,btn,popup,close,notify,safe,n,openView,save,key,ac
       return row(extraLabels[k]+' · '+name,locked?'读完第'+['三','八'][k]+'章开启':'可重选回应，不影响结局',act('extra',locked?'未开启':'阅读',k,'',locked));
     }).join('')):'';
     const main=card(B.chapters.map((c,k)=>{
-      const done=k<p.chapter,ready=k===p.chapter&&!B.next(s,p);
-      return row(c+'　'+B.toName(v[k]),k===p.chapter?B.next(s,p)||'可开启':'',act('read',done?'回顾':ready?'开启':B.needs[k]+' 好感',k,ready?'main':'soft',!ready&&!done));
+      const done=k<p.chapter,current=k===p.chapter,reason=current?B.next(s,p):'',ready=current&&!reason;
+      const needTrip=current&&k===3&&p.points>=B.needs[k]&&!p.travels;
+      const label=done?'回顾':ready?'开启':p.points<B.needs[k]?B.needs[k]+' 好感':current?'待完成':'未开启';
+      return row(c+'　'+B.toName(v[k]),current?reason||'可开启':'',needTrip?act('daily','去游历',5,'main'):
+        act('read',label,k,ready?'main':'soft',!ready&&!done));
     }).join(''));
     return heading('《'+r.book+'》',act('archive','前尘往事',i,'soft'))+
-      (p.chapter===8?extras+main:main+extras)+heading('支线委托')+card(B.sideGoals(p,i).map(([t,h,ok],k)=>{
-      const done=B.bit(p.side,k);return row(t,'第'+(k+2)+'章后 · '+h,act('side',done?'回顾':'完成',k,'',!done&&(!ok||p.chapter<k+2)));
-    }).join(''))+heading('隐事')+card(['读完第五章、三条支线，送过挚爱礼物','完成第一条隐事、全卷及好感 1000'].map((h,k)=>
+      (p.chapter===8?extras+main:main+extras)+heading('支线委托')+
+      (p.side===7?'':tip('相识当天即可推进。日常次数用完后，可在这里继续交谈、寄礼或游历，仅推进委托。'))+
+      card(B.sideGoals(p,i).map(([t,h,ok],k)=>{
+        const done=B.bit(p.side,k),locked=p.chapter<k+2,activity=B.sideActivities[k];
+        const more=B.bit(p.acts,activity);
+        const button=done||locked||ok?act('side',done?'回顾':locked?'未开启':'完成',k,ok&&!done&&!locked?'main':'',!done&&locked):
+          more?act('sideMore',['再叙','寄礼','再游'][k],k,'soft'):act('daily',['交谈','赠礼','游历'][k],activity,'soft');
+        return row(t,'第'+(k+2)+'章后 · '+h,button);
+      }).join(''))+heading('隐事')+card(['读完第五章、三条支线，送过挚爱礼物','完成第一条隐事、全卷及好感 1000'].map((h,k)=>
       row(['灯下遗笺','岁月回音'][k],h,act('secret',B.bit(p.hidden,k)?'回顾':'探寻',k))).join(''));
   }
   function story(k){
@@ -221,7 +225,7 @@ function create({G,read,panel,btn,popup,close,notify,safe,n,openView,save,key,ac
     reader(N[i].name+' · '+extraLabels[k],cg(i,k)+heading(title)+prose(intro)+buttons);
   }
   const topicsAt=[0,0,3,5,8];
-  const voice=(i,line)=>`<div class="yTalk yVoice">${face(i,get(i).mood)}<p>${safe(line)}</p></div>`;
+  const voice=(i,line)=>`<div class="yTalk yVoice">${face(i)}<p>${safe(line)}</p></div>`;
   function conversation(question,opening){
     const i=selected,p=get(i),topics=tale(i)?.talk;
     if(!p||!topics||!B.bit(p.acts,0))return;
@@ -684,10 +688,8 @@ function create({G,read,panel,btn,popup,close,notify,safe,n,openView,save,key,ac
     changed=true;until=performance.now()+(fast?340:1130);draw();save();
   }
   function handle(k,id){
-    if(k==='gallery')return portraits(id,0);
-    if(k==='enlarge')return portraits(id,get(id)?.mood||0);
-    if(k==='mood')return displayPortrait(portraitIndex,id);
-    if(k==='browse')return displayPortrait((portraitIndex+id+N.length)%N.length,portraitMood);
+    if(k==='gallery'||k==='enlarge')return portraits(id);
+    if(k==='browse')return displayPortrait((portraitIndex+id+N.length)%N.length);
     const s=read(),b=data();
     const i=selected,p=get(i),r=N[i];
     changed=true;
@@ -740,12 +742,21 @@ function create({G,read,panel,btn,popup,close,notify,safe,n,openView,save,key,ac
     case 'equipAsk':return open('确认赠送',tip('赠送给'+r.name+'后装备将离开行囊，无法取回。')+tray(act('close','取消')+act('equip','确认赠送',id,'main')));
     case 'equip':{const before=p.points,ok=B.equip(s,i,id,G.recycleList(s));close();notify(ok?'已赠送装备 · 好感 +'+(p.points-before):'该装备已不可赠送');return}
     case 'aid':{const before=p.points;if(B.aid(s,i))notify('出手相助 · 好感 +'+(p.points-before));return}
-    case 'make':if(B.craft(s,id)){gifts();notify('制成'+B.gifts[id]+' ×1')}return;
+    case 'sideMore':
+      if(id===0)return sideReply(i,0,0);
+      if(id===1)return gifts(true);
+      if(id===2)return open('支线 · 再游',tip('选择同行地点。此次计入游历委托，不重复获得好感或物品。')+
+        tray(B.places.map((name,k)=>act('sideWalk',name,k)).join('')));
+      return;
+    case 'sideWalk':return sideReply(i,2,id);
+    case 'sideGift':return sideReply(i,1,id);
+    case 'makeSide':
+    case 'make':if(B.craft(s,id)){gifts(k==='makeSide');notify('制成'+B.gifts[id]+' ×1')}return;
     case 'give':{
       const points=B.give(s,i,id);if(points===null)return;
       const replies=tale(i)?.gift||['你怎么知道，我一直在找这个？','我很喜欢，会好好收着的。','多谢好意。下次还是一同喝茶吧。','这份心意，我记下了。'];
       const reply=replies[id===r.fav?0:id===r.like?1:id===r.hate?2:3];
-      return open('赠予'+r.name,`<div class="yTalk">${face(i,p.mood)}<p>「${reply}」<br>${B.gifts[id]} · 好感 ${points>=0?'+':''}${points}</p></div>`+act('close','收起',0,'main'));
+      return open('赠予'+r.name,`<div class="yTalk">${face(i)}<p>「${reply}」<br>${B.gifts[id]} · 好感 ${points>=0?'+':''}${points}</p></div>`+act('close','收起',0,'main'));
     }
     case 'read':return story(id);
     case 'extra':return extra(id);
@@ -788,7 +799,7 @@ function create({G,read,panel,btn,popup,close,notify,safe,n,openView,save,key,ac
       if(id===2){nav(2);return open('良缘天成',`<div class="yCeremony">${cg(j,2)}<div>${thumb(-1)}<b>${safe(s.name)}　与　${N[j].name}</b>${thumb(j)}</div>
         <p>愿同看山河岁月，共赴云外仙途。</p><small>${hours(B.marriage(b,j).wedding)} · 于栖云峰结缘</small></div>`+act('close','同归仙府',0,'main'))}
       const words=id?(tale(j)?.notes[1]||'以「'+r.token+'」为信，愿你常伴左右。'):r.lines[2];
-      return open(id?'交换信物':'月下表白',`<div class="yTalk">${face(j,1)}<p>${words}</p></div>`+(id?tip('收到信物 · '+r.token):'')+act('close','珍藏此刻'));
+      return open(id?'交换信物':'月下表白',`<div class="yTalk">${face(j)}<p>${words}</p></div>`+(id?tip('收到信物 · '+r.token):'')+act('close','珍藏此刻'));
     }
     case 'house':B.household(s,id+1);return;
     case 'household':{
@@ -809,7 +820,7 @@ function create({G,read,panel,btn,popup,close,notify,safe,n,openView,save,key,ac
     case 'joint':{
       const l=B.links[id],before=l.slice(0,2).map(j=>get(j)?.points),ok=B.joint(s,id);
       if(!ok&&!B.bit(b.joints,id))return;
-      return open(l[2],`<div class="yPair">${face(l[0],1)}${face(l[1],1)}</div>`+tip(l[5])+tip('合击「'+l[3]+'」 · '+l[4])+
+      return open(l[2],`<div class="yPair">${face(l[0])}${face(l[1])}</div>`+tip(l[5])+tip('合击「'+l[3]+'」 · '+l[4])+
         (ok?tip(before.map((points,k)=>N[l[k]].name+'好感 +'+(get(l[k]).points-points)).join(' · ')+' · 残页 +2'):'')+act('close','收起'));
     }
     case 'upgrade':detail=id;return upgrade(id);

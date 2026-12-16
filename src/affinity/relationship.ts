@@ -7,12 +7,10 @@ export const limits=[0,0,100,0,50,100,100,100,500,800,800,50,200];
 const gains=[5,0,7,4,4,14,3,5,12,5,4,17,10];
 export const chapters=['壹','贰','叁','肆','伍','陆','柒','捌'];
 export const toName=(s:string)=>s.split('·')[0];
-export const chapterDays=[0,0,1,3,6,9,10,11];
 export function next(s:Character,p:Friend){
-  const c=p.chapter,days=Math.floor(p.age/24);
+  const c=p.chapter;
   if(c>=8)return '全卷已完结';
   if(p.points<needs[c]!)return '好感达到 '+needs[c]!;
-  if(days<chapterDays[c]!)return '相识满 '+chapterDays[c]+' 天（还需 '+(chapterDays[c]!*24-p.age)+' 小时）';
   if(c===3&&!p.travels)return '先一同游历一次';
   if(c===4&&!p.side)return '先完成任一支线';
   if(c===6&&p.side!==7)return '先完成三条支线';
@@ -30,9 +28,9 @@ export function chapter(s:Character,i:number,c:number,choice:number){
 export function sideGoals(p:Friend,i:number){
   const r=roster[i]!,v=stories[i]!,lines=interludes[i]!;
   return [
-    [toName(v[1]!)+' · 寻访','交谈 2 日',p.talks>=2,lines[0]!],
+    [toName(v[1]!)+' · 寻访','交谈 '+Math.min(2,p.talks)+' / 2 次',p.talks>=2,lines[0]!],
     [r.token+' · 寄意','赠送过'+gifts[r.like]+'或'+gifts[r.fav],bit(p.sent,r.like)||bit(p.sent,r.fav),lines[1]!],
-    [toName(v[3]!)+' · 同行','一起游历 3 次',p.travels>=3,lines[2]!]
+    [toName(v[3]!)+' · 同行','一起游历 '+Math.min(3,p.travels)+' / 3 次',p.travels>=3,lines[2]!]
   ] as const;
 }
 export function side(s:Character,i:number,k:number){
@@ -72,6 +70,24 @@ export function talk(s:Character,i:number){
   ];
   return context[(p.talks+hour+i)%context.length]+' '+relationText(s,i);
 }
+const travelLines=['雨停时，你们用竹叶盛了最后一滴雨。','船行到月影正中，你们谁也没有再划桨。','你们猜中了同一盏灯的谜底。','踏雪的脚印绕了一圈，又在梅树下相遇。','你们为星空里最暗的一颗星取了名字。','渡船误了时辰，你们在岸上编了一对草环。'];
+// After the ordinary interaction is spent, a remaining story objective can
+// advance immediately. This path cannot grant daily loot, affinity or petals.
+export const sideActivities=[0,1,5] as const;
+export function continueSide(s:Character,i:number,k:number,choice=0){
+  const b=bonds(s),p=b.people[i],action=sideActivities[k];
+  if(!p||action===undefined||!bit(p.acts,action)||p.chapter<k+2||bit(p.side,k)||sideGoals(p,i)[k]![2])return null;
+  if(k===0){p.talks++;return talk(s,i)}
+  if(k===1){
+    const r=roster[i]!;
+    if((choice!==r.fav&&choice!==r.like)||!b.gifts[choice])return null;
+    b.gifts[choice]!--;p.sent|=1<<choice;p.likes|=1<<choice;
+    return '已送出'+gifts[choice]+'，可以完成寄意委托了。';
+  }
+  if(!Number.isInteger(choice)||!travelLines[choice])return null;
+  p.travels++;p.visits|=1<<choice;b.visited|=1<<choice;
+  return travelLines[choice]!;
+}
 export function act(s:Character,i:number,k:number,place=0){
   const b=bonds(s),p=b.people[i],r=roster[i];
   if(!p||!r||!activities[k]||k===1||!places[place]||k===8&&p.chapter<5)return null;
@@ -90,7 +106,7 @@ export function act(s:Character,i:number,k:number,place=0){
   if(k===5||k===8){
     p.travels++;p.visits|=1<<place;b.visited|=1<<place;
     const g=(place+i+p.travels)%12;b.gifts[g]!++;
-    msg=['雨停时，你们用竹叶盛了最后一滴雨。','船行到月影正中，你们谁也没有再划桨。','你们猜中了同一盏灯的谜底。','踏雪的脚印绕了一圈，又在梅树下相遇。','你们为星空里最暗的一颗星取了名字。','渡船误了时辰，你们在岸上编了一对草环。'][place]+' 获得'+gifts[g]+'。';
+    msg=travelLines[place]+' 获得'+gifts[g]+'。';
     if(k===8&&spouse)spouse.petals++;
   }
   if(k===9){s.paths.herbs--;const count=1+Number((b.day+i)%4===0);s.pills[2]!+=count;s.crafted+=count;msg='合炉炼成清心丹 ×'+count+'。'}

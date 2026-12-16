@@ -1,5 +1,6 @@
 'use strict';
-// Decode the published atlases and check each layer where the actual UI puts it.
+// Runtime portraits use only the base image. Keep testing the archived
+// layers independently so future artwork can be reviewed without shipping overlays.
 const {createCanvas,loadImage}=require('@napi-rs/canvas');
 const assert=require('node:assert/strict');
 const {createHash}=require('node:crypto');
@@ -10,6 +11,12 @@ const {G:{Bonds:B},ui,role,key}=require('../game-ui.cjs');
 
 // Left eye, right eye and mouth centres on each 640 × 960 painting.
 // Poses and head angles differ. The allowable regions follow the tilt of the eyes.
+const faceOrigins=[
+    [73,204],[309,64],[248,184],[243,113],[313,233],
+    [202,104],[213,169],[107,240],[217,114],[163,132],
+    [191,203],[275,176],[236,194],[245,116],[167,201],
+    [229,250],[178,77],[270,119],[308,118],[152,129],[160,164]
+  ];
 const features=[
   [199,325,268,314,250,400],[432,186,506,173,496,255],[356,317,460,282,444,401],[363,214,444,242,383,312],
   [428,357,518,339,484,436],[327,209,396,229,351,283],[335,301,411,268,411,356],[229,364,305,347,302,435],
@@ -43,12 +50,13 @@ async function check(){
     assert.ok(transparent>640*960*.1&&transparent<640*960*.75,name+' must be an isolated portrait');
     const [lx,ly,rx,ry,mx,my]=features[id],d=Math.hypot(rx-lx,ry-ly);
     const c=(rx-lx)/d,s=(ry-ly)/d;
+    const face=document.querySelector('.yGallery .yFace');
+    assert.equal(face.getAttribute('aria-label'),name+' · 立绘');
+    assert.equal(face.dataset.mood,'0');
+    assert.ok(face.style.backgroundImage.includes('p'+id+'.webp'));
+    assert.ok(!document.querySelector('[data-a="y-mood"]'));
+    const [ox,oy]=faceOrigins[id];
     for(let k=1;k<B.moods.length;k++){
-      click('mood',k);
-      const face=document.querySelector('.yGallery .yFace');
-      assert.equal(face.getAttribute('aria-label'),name+' · '+B.moods[k]);
-      const offset=(axis,n)=>Math.round(parseFloat(face.style.getPropertyValue('--face-'+axis))*n/100);
-      const ox=offset('x',640),oy=offset('y',960);
       const data=g.getImageData(640,(k-1)*320,320,320).data;
       let left=0,right=0,lips=0;
       for(let y=0;y<320;y++)for(let x=0;x<320;x++){
@@ -69,6 +77,6 @@ async function check(){
   }
   assert.equal(paintings.size,B.roster.length);
   assert.equal(unique.size,B.roster.length*(B.moods.length-1));
-  console.log(paintings.size+' transparent portraits, '+icons.size+' icons, '+unique.size+' distinct localized expression layers');
+  console.log(paintings.size+' transparent portraits, '+icons.size+' icons, '+unique.size+' archived layers (disabled)');
 }
 check().catch(e=>{console.error(e);process.exitCode=1});

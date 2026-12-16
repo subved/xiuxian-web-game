@@ -241,15 +241,30 @@ window.YunJourney=function({G,read,panel,btn,chip,icon,beast,openView,popup,clos
         <div class="actions">${btn('bag','查看行囊')}${action('smith','炼制'+G.slots[slot],f*4+slot,true,!!need||a.cores[f]<2||a.iron<6||s.stones<price)}</div></div>`;
   }
   function relics(){
-    return `<div class="jPrompt">玄铁 ${n(x().iron)} · 神装必定铸成${btn('vault','我的神藏','link')}</div>
-      <p class="jNote">每件消耗对应秘境精魄 240 枚、玄铁 120 份。各难度首通必得 1 枚精魄，上古首领也可直接掉落专属神装。</p>
-      ${legends(true)}`;
+    const s=read(),cost=X.legendCost,total=sum(s.paths.cores);
+    const ancient=sum(X.legends.map((_,i)=>X.legendRecipe(s,i).count));
+    return `<section class="coreSummary jBox">
+      <div class="jHead"><strong>精魄总计 ${n(total)} 枚</strong>${btn('cores','查看明细 ›','link')}</div>
+      <p>前六境 <b>${n(total-ancient)}</b> 枚 · 上古四境 <b>${n(ancient)}</b> 枚 · 玄铁 <b>${n(s.paths.iron)}</b> 份</p>
+      <small>每件神装需下方标明的精魄 ${cost.cores} 枚和玄铁 ${cost.iron} 份，必定铸成。四境精魄分开计算。前六境精魄可用于定向炼器。</small>
+      <div class="jHead">${btn('x-forgeTab','去定向炼器','link',0)}${btn('vault','我的神藏','link')}</div>
+    </section>${legends(true)}`;
   }
   function legends(craft){
-    const s=read(),owned=[...s.equip,...s.vault];
-    return X.legends.map(([name,slot,key,v],j)=>row(tile([2,13,11,0][j]),name,
-      G.zones[j+6].name+' · '+G.affixes[key].label+' +'+v+'%<br>'+G.relics[slot].skill+(key==='speed'?' +'+G.ringBonus+'%':'')+' · 精魄 '+x().cores[j+6]+' / 240 · 精魄掉率 '+percent(G.zones[j+6].bossMaterials),
-      craft?action('legend','铸造',j,true,x().cores[j+6]<240||x().iron<120):'<small>持有 ×'+owned.filter(g=>g?.seal===j).length+'</small>')).join('');
+    const s=read(),owned=[...s.equip,...s.vault],cost=X.legendCost;
+    return X.legends.map(([name,slot,key,v],j)=>{
+      const {zone,core,count,ready,reason,missing}=X.legendRecipe(s,j);
+      const lock=G.lock(s,zone.i);
+      const origin=zone.name+' · '+(s.clears[zone.i]?'首领掉率 '+percent(zone.bossMaterials):'首通必得 1 枚');
+      const actions=craft?action('legend','铸造',j,true,!ready)+
+        (missing&&!lock?btn('zone','去获取','link',zone.i):''):'<small>持有 ×'+owned.filter(g=>g?.seal===j).length+'</small>';
+      return `<section class="jBox legendRecipe" data-zone="${zone.i}">
+        <div class="legendHead">${tile([2,13,11,0][j])}${info(name,G.affixes[key].label+' +'+v+'% · '+G.relics[slot].skill+(key==='speed'?' +'+G.ringBonus+'%':''))}</div>
+        <div class="legendNumbers"><strong>${core}</strong><b>${n(count)} / ${cost.cores}</b></div>
+        ${bar(count,cost.cores)}<small>${origin}${lock&&missing?' · '+lock:''}</small>
+        <div class="legendFoot"><span class="${ready?'jade':'shortage'}">${ready?'材料已齐':reason}</span><div class="jButtons">${actions}</div></div>
+      </section>`;
+    }).join('');
   }
   function setInfo(g){
     const a=read(),cnt=X.setCounts(a.equip)[g.zone],[name,k,v,k2,v2]=X.sets[g.zone];

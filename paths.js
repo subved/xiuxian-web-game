@@ -172,6 +172,17 @@ function create(rewardDivisor=1){
   const legends=[
     ['镇海玄武袍',1,'def',32],['吞星灵戒',3,'speed',10],['天狐玲珑佩',2,'arts',35],['雷劫诛魔剑',0,'atk',28]
   ];
+  // Both inventory views and the actual transaction quote this recipe.
+  const legendCost=Object.freeze({cores:240,iron:120});
+  function legendRecipe(s,id){
+    if(!int(id,legends.length-1))return null;
+    const zone=G.zones[id+6],core=zone.prefix+'精魄',count=s.paths.cores[zone.i];
+    const missing=Math.max(0,legendCost.cores-count),ironMissing=Math.max(0,legendCost.iron-s.paths.iron);
+    const lack=[];
+    if(missing)lack.push(core+' ×'+missing);
+    if(ironMissing)lack.push('玄铁 ×'+ironMissing);
+    return {zone,core,count,missing,ironMissing,ready:!lack.length,reason:lack.length?'还缺'+lack.join('、'):''};
+  }
   const omens=[
     ['古修遗府','崖下的石门渗出青光。门上两道阵纹，一道将熄，一道已裂。',
       '以力破阵 · 六成得 3 枚宝石，失手则无所得','以 80 灵石开门 · 得 1 枚宝石与 8 份玄铁'],
@@ -572,9 +583,12 @@ function create(rewardDivisor=1){
         return '炼成'+G.qualities[q]+G.itemName(g)+'，已锁定';
       }
       case 'legend':{
-        if(!legends[i]||x.cores[i+6]<240||x.iron<120)return '需要对应精魄 ×240 和玄铁 ×120';
-        x.cores[i+6]-=240;x.iron-=120;
-        const it=G.legend(s,i+6,rng);G.keep(s,it);s.gearCount++;
+        const recipe=legendRecipe(s,i);
+        if(!recipe)return '未知神装';
+        if(!recipe.ready)return recipe.reason;
+        const z=recipe.zone.i;
+        x.cores[z]-=legendCost.cores;x.iron-=legendCost.iron;
+        const it=G.legend(s,z,rng);G.keep(s,it);s.gearCount++;
         G.log(s,'神装降世 · '+G.itemName(it),'gold');
         return '铸成'+G.itemName(it)+'，已入神藏';
       }
@@ -714,7 +728,7 @@ function create(rewardDivisor=1){
   }
   return {bind:api=>G=api,init,valid,validGear,migratePetTraits,pets,traits,instincts,insight,treasures,buildings,styles,ranks,rankLevel,rankCost,
     treasureQuest,readyTreasure,deeds,record,spiritCount,spiritCost,needsEssence,canAwaken,migrateTreasures,applySwitch,waitingForMap,cauldronGuard,
-    shop,medicines,gems,sets,legends,omens,towerMods,maxFloor,names,scenery,dress,validCollection,setCounts,setGift,schoolsBySet,add,petNeed,buildCost,artNeed,
+    shop,medicines,gems,sets,legends,legendCost,legendRecipe,omens,towerMods,maxFloor,names,scenery,dress,validCollection,setCounts,setGift,schoolsBySet,add,petNeed,buildCost,artNeed,
     learnCost,success,yields,clock,drops,feedable,foodValue,devour,act,washCost,gearAction,petAttack,support,
     arrayBonus,essenceBonus,harvestMinutes,harvestIn,omenMinutes,materialRate,training,artifactStats,styleStats,towerZone,guardian,towerReward,conquer};
 }
