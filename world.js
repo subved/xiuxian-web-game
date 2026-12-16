@@ -538,6 +538,9 @@
   // Indexed by the item's current level. Keep early replacements affordable
   // and reserve the biggest expenses for the last three tribulation upgrades.
   const forgeCosts=Object.freeze([80,150,300,600,1200,2500,5500,15000,35000,90000,250000,600000]);
+  const forgeRates=Object.freeze([100,100,100,95,90,85,80,75,65,55,45,35]);
+  const forgePity=2;
+  const forgeChance=g=>(g.forgeFails||0)>=forgePity?100:forgeRates[g.forge??0]??0;
   const itemForgePrice=g=>forgeCosts[g?.forge??0]??0;
   const forgePrice=(s,i)=>itemForgePrice(s.equip[i]);
   const gearById=(s,id)=>s.equip.find(g=>g?.id===id)||s.bag.find(g=>g.id===id)||s.vault.find(g=>g.id===id);
@@ -644,17 +647,25 @@
     let amount=0;s.bag=s.bag.filter(it=>{if(it.locked||divine(it)||it.forge>0&&confirmedItem!==it.id||Plans.kept(s,it)||!ids.includes(it.id))return true;amount+=sellPrice(it);return false});
     s.stones+=amount;return amount;
   }
-  function forgeItem(s,id){
+  function forgeItem(s,id,rng=Math.random){
     const g=gearById(s,id);
     if(!g)return '未找到这件装备';
     if(g.forge>=forgeCosts.length)return '强化已达上限';
     if(g.forge>=Road.limit(s.lv).forge)return '当前境界的强化已达上限';
     const cost=itemForgePrice(g);
     if(s.stones<cost)return '灵石不足，还差 '+(cost-s.stones).toLocaleString('en-US')+' 灵石';
-    s.stones-=cost;g.forge=(g.forge||0)+1;return '';
+    const chance=forgeChance(g);
+    s.stones-=cost;
+    if(chance<100&&rng()>=chance/100){
+      g.forgeFails=(g.forgeFails||0)+1;
+      return '强化失败，保留 +'+g.forge+' · 消耗 '+cost.toLocaleString('en-US')+' 灵石';
+    }
+    g.forge=(g.forge||0)+1;
+    delete g.forgeFails;
+    return '';
   }
   // Simulation callers select a worn item by position, just like unequip().
-  const forge=(s,i)=>s.equip[i]?forgeItem(s,s.equip[i].id):'该部位还没有装备';
+  const forge=(s,i,rng)=>s.equip[i]?forgeItem(s,s.equip[i].id,rng):'该部位还没有装备';
   function craft(s,i){
     if(s.stones<pills[i].cost)return '灵石不足，通关秘境可获得灵石';
     s.stones-=pills[i].cost;s.pills[i]++;s.crafted++;X.record(s.paths,1);return '';
@@ -1080,7 +1091,9 @@
   const integer=(n,top=1e12)=>Number.isSafeInteger(n)&&n>=0&&n<=top;
   function validGear(g){
     if(!g||!integer(g.id)||g.id<1||!integer(g.slot,3)||!integer(g.zone,zones.length-1)||
-      !integer(g.forge,12)||!integer(g.q,5)||!integer(g.value,1e7)||!g.value||typeof g.locked!=='boolean'||(divine(g)&&!g.locked))return false;
+      !integer(g.forge,forgeCosts.length)||!integer(g.q,5)||!integer(g.value,1e7)||!g.value||typeof g.locked!=='boolean'||(divine(g)&&!g.locked))return false;
+    if(g.forgeFails!==undefined&&(!integer(g.forgeFails,forgePity)||!g.forgeFails||
+      g.forge===forgeRates.length||forgeRates[g.forge]===100))return false;
     const [count,min,max]=rolls[g.q];
     if(!Array.isArray(g.mods)||g.mods.length!==count||!X.validGear(g)||(!g.locked&&(g.gem!=null||g.pins?.length)))return false;
     const seen=new Set();
@@ -1366,7 +1379,8 @@
     roots,grades,affixes,relics,dropOdds,divine,divineCount,rollFate,reroll,refineFate,chooseFate,fateCost,aptitude,bonuses,score,rollRelic,toggleLock,unequip,
     realm,atGate,gates,requirements,breakthrough,chooseRole,startTrial,foe,isBoss,elite,nodeType,special,
     X,startTower,startVow,moveFor,monsterSkills,makeGear,legend,rollMods,clampLife,
-    fresh,restore,rate,forecast,practiceStop,instant,breath,ringBonus,log,gain,ascend,breathe,boost,stats,skillFactor,spellHealFactor,price,forgeCosts,forgePrice,itemForgePrice,gearById,forgeItem,sellPrice,item,itemName,isBetter,keep,equip,
+    fresh,restore,rate,forecast,practiceStop,instant,breath,ringBonus,log,gain,ascend,breathe,boost,stats,skillFactor,spellHealFactor,price,
+    forgeCosts,forgeRates,forgePity,forgeChance,forgePrice,itemForgePrice,gearById,forgeItem,sellPrice,item,itemName,isBetter,keep,equip,
     bestSet,equipAll,recycleList,recycle,forge,craft,consume,join,learn,toggleSkill,claim,lock,monster,start,finish,beat,assist,advance,
     pendingResult,autoDungeon,battleSpeed,turnMs,setSpeed,setRepeat,settlement};
   X.bind(api);

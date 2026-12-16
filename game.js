@@ -1173,6 +1173,13 @@ function bag(){
     ${list.length?`${pager}<div class="gears">${list.slice(bagPage*30,bagPage*30+30).map(it=>showGear(it)).join('')}</div>${pager}`:`<div class="noitems">${vault?sigil(8):icon(6)}<p>${vault?(G.divineCount(s)?'已获得的神装均已穿戴':'尚未获得神装'):s.bag.length?'该分类暂无装备':'行囊中还没有装备'}</p>${btn('zones','前往秘境','btn')}</div>`}
     ${!vault&&s.bag.length>=G.BAG?'<p class="hint">行囊已满，多余装备将自动分解。</p>':''}`,'inventory',vault?'relic':'bag');
 }
+function forgeOdds(g){
+  const chance=G.forgeChance(g),fails=g.forgeFails||0;
+  const progress=fails===G.forgePity?'本次保底':chance===100?'必成':'连败 '+fails+'/'+G.forgePity;
+  return '<div class="forgeOdds'+(fails===G.forgePity?' guaranteed':'')+'">'+
+    '<strong>升至 +'+(g.forge+1)+' · 成功率 '+chance+'%</strong><b>'+progress+'</b>'+
+    (chance<100?'<small>失败扣费不降级，连败 '+G.forgePity+' 次后必成。</small>':'')+'</div>';
+}
 function detail(id){
   const g=G.gearById(s,id);
   if(!g){close();notify('装备已分解');return}
@@ -1205,6 +1212,7 @@ function detail(id){
     ${level&&!worn?'<p class="hint">已强化的装备不会自动分解、批量分解或被吞噬。</p>':''}
     ${G.Plans.kept(s,g)?'<p class="hint">此装备已存入配装方案，移除方案后可分解。</p>':''}
     ${!myth&&g.locked?'<p class="hint">已锁定，满包和分解操作都会保留。</p>':''}
+    ${level<forgeCap?'<div id="forgeOdds" aria-live="polite">'+forgeOdds(g)+'</div>':''}
     <div class="actions">${actions}</div>`,'item');
 }
 function confirmRecycle(id){
@@ -1229,7 +1237,7 @@ function originalSave(){
   try{return localStorage.getItem(damaged)}catch{return null}
 }
 function settings(){
-  popup('洞府设置',`<div class="avHead"><small>${testing?'PixiJS 试玩 · V20.22':'百炼成器　·　V20.22'}</small><strong>声画与观想</strong></div>
+  popup('洞府设置',`<div class="avHead"><small>${testing?'PixiJS 试玩 · V20.23':'炉火试锋　·　V20.23'}</small><strong>声画与观想</strong></div>
     ${testing?'<div class="rule"><span>独立试玩存档</span>'+btn('trial-report','查看试玩报告','link')+'</div>':''}
     <div class="avMenu">${btn('fx-sound',ico(s.quiet?'mute':'audio')+'音乐与音效','avCell') }${btn('fx-graphic',ico('cog')+'画质与省电','avCell')}
     ${btn('fx-show',ico('sword')+'演武观景','avCell') }${btn('fx-gallery',ico('lotus')+'破境回顾','avCell')}</div>
@@ -1505,8 +1513,14 @@ function act(a,id,target){
     case 'unequip':feedback(G.unequip(s,id),'已卸下装备');break;
     case 'detail':detail(id);break;
     case 'forge':{
-      const err=G.forgeItem(s,id);
-      if(err)notify(err);else{const g=G.gearById(s,id);detail(id);FX?.reward('forge',g.forge);notify(G.itemName(g)+' 强化至 +'+g.forge)}break
+      const g=G.gearById(s,id),fails=g?.forgeFails,err=G.forgeItem(s,id);
+      if(err){
+        if(g?.forgeFails!==fails)html('forgeOdds',forgeOdds(g));
+        notify(err);break;
+      }
+      detail(id);FX?.reward('forge',g.forge);
+      notify(G.itemName(g)+(fails===G.forgePity?' 保底成功，强化至 +':' 强化至 +')+g.forge);
+      break;
     }
     case 'cores':coreInventory();break;
     case 'recycle':confirmRecycle();break;

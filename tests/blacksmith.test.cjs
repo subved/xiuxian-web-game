@@ -8,44 +8,98 @@ const page=s=>ui({[key]:JSON.stringify(s)});
 const popup=p=>p.document.getElementById('popup');
 const sheet=p=>p.document.getElementById('sheet');
 const costs=[80,150,300,600,1200,2500,5500,15000,35000,90000,250000,600000];
+const rates=[100,100,100,95,90,85,80,75,65,55,45,35];
 const price=n=>costs.slice(0,n).reduce((v,w)=>v+w,0);
+const noRoll=()=>assert.fail('必成和无效操作不应消耗随机数');
 
 test('十二级强化按单件逐级扣费，差一枚不扣款，满级不能再强化',()=>{
   const s=role(80),g=make(s);s.equip[g.slot]=g;
   for(const [i,cost] of costs.entries()){
     assert.equal(G.itemForgePrice(g),cost);assert.equal(G.forgePrice(s,g.slot),cost);
     s.stones=cost-1;
-    assert.match(G.forgeItem(s,g.id),/还差 1 灵石/);
+    assert.match(G.forgeItem(s,g.id,noRoll),/还差 1 灵石/);
     assert.equal(g.forge,i);assert.equal(s.stones,cost-1);
     s.stones=cost;
-    assert.equal(G.forgeItem(s,g.id),'');
+    assert.equal(G.forgeChance(g),rates[i]);
+    assert.equal(G.forgeItem(s,g.id,i<3?noRoll:()=>rates[i]/100-0.00001),'');
     assert.equal(g.forge,i+1);assert.equal(s.stones,0);
   }
-  s.stones=1000330;assert.match(G.forge(s,g.slot),/上限/);
+  s.stones=1000330;assert.match(G.forge(s,g.slot,noRoll),/上限/);
   assert.equal(s.stones,1000330);assert.equal(g.forge,12);
 });
-test('行囊玩法列出单件逐级和累计费用，神装保留旧等级并按按钮标价扣款',()=>{
-  const s=role(80),g=G.legend(s,9,half);g.forge=11;s.stones=600001;G.keep(s,g);
+test('每档失败扣全价，原装备、战力和等级不变，连败两次后付费必成',()=>{
+  for(let level=3;level<12;level++){
+    const s=role(80),g=make(s);s.equip[0]=g;g.forge=level;
+    const base=G.stats(s),original=structuredClone(g),cost=costs[level];
+    s.stones=3*cost;
+    for(const fails of [1,2]){
+      assert.match(G.forge(s,0,()=>rates[level]/100),/强化失败/);
+      assert.equal(s.stones,(3-fails)*cost);
+      assert.deepEqual(g,{...original,forgeFails:fails});
+      assert.deepEqual(G.stats(s),base);
+      assert.equal(G.forgeChance(g),fails===2?100:rates[level]);
+    }
+    assert.equal(G.forgeItem(s,g.id,noRoll),'');
+    assert.equal(s.stones,0);assert.deepEqual(g,{...original,forge:level+1});
+  }
+});
+test('保底随每件装备单独保存，换装、重铸、读档和无效操作不影响进度，成功清零',()=>{
+  const s=role(45),a=make(s),b=make(s);a.forge=b.forge=3;s.equip[0]=a;G.keep(s,b);
+  assert.match(G.forge(s,0,high),/强化失败/);
+  assert.equal(G.equip(s,b.id),'');assert.equal(b.forgeFails,undefined);
+  assert.match(G.X.gearAction(s,a,'reforge',0,half),/重铸为/);
+  assert.match(G.forgeItem(s,a.id,high),/强化失败/);
+  assert.match(G.forge(s,0,high),/强化失败/);
+  assert.equal(G.forge(s,0,half),'');assert.equal(b.forgeFails,undefined);
+  const copy=restore(s),g=copy.bag[0];assert.equal(g.forgeFails,2);
+  copy.stones=599;assert.match(G.forgeItem(copy,g.id,noRoll),/还差 1/);
+  copy.lv=9;assert.match(G.forgeItem(copy,g.id,noRoll),/上限/);
+  assert.equal(copy.stones,599);assert.equal(g.forgeFails,2);
+  copy.lv=45;copy.stones=600;assert.equal(G.forgeItem(copy,g.id,noRoll),'');
+  assert.equal(g.forge,4);assert.equal(g.forgeFails,undefined);assert.equal(G.forgeChance(g),90);
+});
+test('旧档无连败记录照常载入，拒绝越界次数和必成、满级装备的伪造保底',()=>{
+  const s=role(80),g=make(s);s.bag.push(g);g.forge=5;
+  assert.deepEqual(restore(s).bag[0],g);
+  for(const count of [null,0,-1,1.5,3,'2',true]){
+    g.forgeFails=count;assert.throws(()=>restore(s));
+  }
+  g.forgeFails=1;
+  for(const lv of [0,1,2,12]){g.forge=lv;assert.throws(()=>restore(s))}
+});
+test('行囊列出基础概率和最低费用，神装连败后界面立即显示保底，重进仍然生效',t=>{
+  const s=role(80),g=G.legend(s,9,half);g.forge=11;s.stones=1800001;G.keep(s,g);
+  const attempt=G.forgeItem;
+  t.mock.method(G,'forgeItem',(state,id)=>attempt(state,id,high));
   const p=page(s);p.click('#nav-bag');p.click('#sheet .panelHelp');
   const rows=popup(p).querySelectorAll('details[open] .guideForgeCosts tbody tr');
   assert.equal(rows.length,12);
   for(const [i,cost] of costs.entries()){
     assert.deepEqual(Array.from(rows[i].querySelectorAll('th,td'),c=>c.textContent),
-      ['+'+(i+1),cost.toLocaleString('en-US'),price(i+1).toLocaleString('en-US')]);
+      ['+'+(i+1),rates[i]+'%',cost.toLocaleString('en-US'),price(i+1).toLocaleString('en-US')]);
   }
   p.click('#popup .cross');click(p,'detail',g.id);
-  assert.equal(p.state().stones,600001);
+  assert.equal(p.state().stones,1800001);
+  assert.match(popup(p).textContent,/成功率 35%/);
   assert.equal(popup(p).querySelector('[data-a="forge"] .price').textContent,'600,000');
   click(p,'forge',g.id);
-  assert.equal(p.state().stones,1);assert.equal(p.state().vault[0].forge,12);
-  assert.ok(popup(p).querySelector('[data-a="forge"]').disabled);
+  assert.match(popup(p).textContent,/连败 1\/2/);assert.match(popup(p).textContent,/强化失败.*600,000/);
+  assert.equal(p.state().stones,1200001);assert.equal(p.state().vault[0].forge,11);
+  click(p,'forge',g.id);
+  assert.match(popup(p).textContent,/成功率 100%.*本次保底/);assert.equal(p.state().stones,600001);
+  const q=page(p.state());q.click('#nav-bag');click(q,'detail',g.id);
+  assert.match(popup(q).textContent,/本次保底/);
+  click(q,'forge',g.id);
+  assert.equal(q.state().stones,1);assert.equal(q.state().vault[0].forge,12);
+  assert.ok(popup(q).querySelector('[data-a="forge"]').disabled);
+  assert.equal(popup(q).querySelector('#forgeOdds'),null);
 });
 
 test('同名同部位两件装备分别计费，强化与战力跟随实物，换装、卸下、配装和读档不复制等级',()=>{
   const s=role(45),a=make(s),b=make(s);s.equip[0]=a;s.bag.push(b);
   const before=G.stats(s).atk,balance=s.stones;
   assert.equal(G.itemName(a),G.itemName(b));
-  for(let j=0;j<5;j++)assert.equal(G.forge(s,0),'');
+  for(let j=0;j<5;j++)assert.equal(G.forge(s,0,half),'');
   const boosted=G.stats(s).atk;
   assert.ok(boosted>before);assert.ok(G.score(s,a)>G.score(s,b));
   assert.equal(G.forgePrice(s,0),costs[5]);assert.equal(G.itemForgePrice(b),costs[0]);
@@ -64,7 +118,7 @@ test('神藏、重铸、普通装备各自保留等级。未穿戴的强化不�
   const s=role(65),a=make(s,0,0,2),b=G.legend(s,9,half);
   s.stones=1e7;s.clears[0]=3;G.keep(s,a);G.keep(s,b);
   const base=G.stats(s).power;
-  for(let j=0;j<8;j++)assert.equal(G.forgeItem(s,a.id),'');
+  for(let j=0;j<8;j++)assert.equal(G.forgeItem(s,a.id,half),'');
   assert.equal(G.stats(s).power,base);
   assert.equal(G.X.treasureQuest(s,0).ready,false);
   const levels=()=>G.requirements(s,5).find(x=>x.kind==='forge').value;

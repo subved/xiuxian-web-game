@@ -85,7 +85,7 @@ function prepared(to,school=0){
   for(let i=0;i<4;i++){
     G.keep(s,G.item(s,5,true,()=>i/4+.11));
     G.equipAll(s);
-    for(let l=0;l<Math.min(5,G.Road.limit(s.lv).forge);l++)assert.equal(G.forge(s,i),'');
+    for(let l=0;l<Math.min(5,G.Road.limit(s.lv).forge);l++)assert.equal(G.forge(s,i,half),'');
   }
   for(let id of G.schoolArts[school].slice(0,2).map(sp=>sp.id))for(let l=0;l<5;l++)assert.equal(G.learn(s,id),'');
   return s;
@@ -290,9 +290,12 @@ test('十处秘境均需按顺序解锁，旧三关的终点已成为精英',()=
   }
 });
 
-test('五宗均能从新档走完九境与十处秘境，不直接改等级、资源、掉落或通关记录',()=>{
+for(const risk of [false,true])test('五宗从新档走完九境与十处秘境 · '+(risk?'随机强化并精进法修心法':'沿用原两门法术路线，强化一次成功'),()=>{
+  let failures=0;
   for(const school of G.schools.keys()){
-    const rng=random(517+school);
+    // Keep the original no-failure control. A second route spends earned
+    // insight on mastery and rolls each upgrade independently of the loot RNG.
+    const rng=random(517+school),forgeRoll=risk?random(4000+school):()=>0;
     let s=G.fresh(0,half);
     G.chooseRole(s,'female','云舒');
     G.join(s,school);G.learn(s,G.schoolArts[school][0].id);G.breathe(s);
@@ -303,7 +306,16 @@ test('五宗均能从新档走完九境与十处秘境，不直接改等级、�
       while(G.claim(s)){}
       const reserve=s.lv<27?500:s.lv<54?1500:5000;
       for(const id of ids)while(s.known[id]<5&&s.stones>=G.price(s,id)+reserve&&!G.learn(s,id)){}
-      for(let j=1;j<=12;j++)for(let i=0;i<4;i++)if(s.equip[i]&&s.equip[i].forge<j&&s.stones>=reserve+G.forgePrice(s,i))G.forge(s,i);
+      for(let j=1;j<=G.forgeCosts.length;j++)for(let i=0;i<4;i++){
+        const g=s.equip[i];
+        if(!g||g.forge>=j||g.forge>=G.Road.limit(s.lv).forge||s.stones<reserve+G.forgePrice(s,i))continue;
+        G.forge(s,i,forgeRoll);
+        if(g.forgeFails)failures++;
+      }
+      if(risk){
+        if(s.paths.style<0)G.X.act(s,'style',1);
+        G.X.act(s,'study',1);
+      }
     }
     function clear(z){
       for(let k=0;k<80&&s.clears[z]<5;k++){
@@ -344,6 +356,7 @@ test('五宗均能从新档走完九境与十处秘境，不直接改等级、�
     while(G.claim(s)){}
     assert.equal(s.quest,G.missions.length);assert.deepEqual(reload(s),s);
   }
+  assert.equal(failures>0,risk);
 });
 
 const sequence=(...values)=>()=>values.length?values.shift():.5;

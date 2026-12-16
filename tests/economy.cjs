@@ -9,7 +9,7 @@ const blank=()=>({samples:0,first:0,full:0,gate:0,stage:0,power:0,forge:0,kills:
 function sample(n=100,upgrade=false){
   const rows=Object.fromEntries(checkpoints.map(t=>[t,blank()]));
   for(let sect=0;sect<G.schools.length;sect++)for(let i=1;i<=n;i++){
-    const s=G.fresh(0,rng(3810+i)),fight=rng(912343+317*i);
+    const s=G.fresh(0,rng(3810+i)),fight=rng(912343+317*i),forgeRoll=rng(4000+i);
     G.chooseRole(s,'female','青山客');
     assert.equal(G.join(s,sect),'');assert.equal(G.learn(s,G.schoolArts[sect][0].id),'');
     assert.equal(G.start(s,0),'');
@@ -18,7 +18,7 @@ function sample(n=100,upgrade=false){
       if(upgrade){
         // Spend only available stones, weakest equipped slot first.
         for(let level=0;level<12;level++)for(let j=0;j<4;j++)
-          if(s.equip[j]&&s.equip[j].forge===level&&s.stones>=G.forgePrice(s,j))G.forge(s,j);
+          if(s.equip[j]&&s.equip[j].forge===level&&s.stones>=G.forgePrice(s,j))G.forge(s,j,forgeRoll);
       }
       const row=rows[t/2];if(!row)continue;
       const r=s.run.reward,x=s.paths;

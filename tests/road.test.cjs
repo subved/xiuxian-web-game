@@ -94,7 +94,7 @@ test('final power upgrades unlock at the corresponding tribulation ranks',()=>{
   assert.equal(R.unlock(76,'forge'),80);assert.equal(R.unlock(80,'forge'),null);
   const s=endgame(202);s.lv=79;s.auto=true;s.xp=G.need(79)-1;for(const g of s.equip)g.forge=11;s.stones=1e7;
   assert.match(G.forge(s,0),/上限/);
-  G.gain(s,1);assert.equal(G.forge(s,0),'');assert.equal(s.equip[0].forge,12);
+  G.gain(s,1);assert.equal(G.forge(s,0,()=>0),'');assert.equal(s.equip[0].forge,12);
   assert.equal(save(s).xp,0);
 });
 test('old v3 onboarding, mid-rank percentage, overflow and capped investments survive migration exactly once',()=>{

@@ -5,7 +5,7 @@ const {G,rng}=require('./progression.cjs');
 const assert=require('node:assert/strict');
 const {Road:R,X}=G;
 function run(school=0,seed=931,rotate=false,allDay=false,foreground=false){
-  const random=rng(seed),minute=60000;
+  const random=rng(seed),forgeRoll=rng(seed+4000),minute=60000;
   let s=G.fresh(0,random);
   G.chooseRole(s,'male','云游子');G.join(s,school);G.learn(s,G.schoolArts[school][0].id);G.breathe(s);
   const act=(k,id=0)=>X.act(s,k,id,random);
@@ -64,7 +64,8 @@ function run(school=0,seed=931,rotate=false,allDay=false,foreground=false){
     // Choose the actual pieces before investing stones. A final swap to a
     // newly crafted relic would otherwise remove the enhanced item at the gate.
     for(let lev=0;lev<cap.forge;lev++)for(const g of s.equip)
-      if(g?.forge===lev&&afford(G.itemForgePrice(g)))G.forgeItem(s,g.id);
+      for(let tries=0;tries<=G.forgePity&&g?.forge===lev&&afford(G.itemForgePrice(g));tries++)
+        G.forgeItem(s,g.id,forgeRoll);
     collect();
     for(const g of s.equip.filter(Boolean)){
       if(g.gem==null&&x.gems[0]&&G.divine(g))X.gearAction(s,g,'socket',0);
