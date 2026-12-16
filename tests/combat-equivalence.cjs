@@ -24,11 +24,13 @@ function legacySnapshot(s){
 function compare(folder){
   const G=require(path.resolve(folder,'world.js')),B=G.Bonds,hash=createHash('sha256');
   let duels=0,rounds=0;
-  // The per-route ledger is a new display-only field, tested separately.
-  const absorb=x=>{const {tracks,...original}=x;hash.update(JSON.stringify(original))};
+  // Replay the original forest scene and omit only newer UI preferences
+  // and route summaries. The victory text and the full fight stay hashed.
+  const absorb=x=>{const {tracks,sameSexRomance,...original}=x;hash.update(JSON.stringify(original))};
   for(let i=0;i<70;i++){
     let seed=i+21;const rng=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/2**32);
     const s=G.fresh(1700000000000,rng);G.chooseRole(s,'female','行舟');
+    if('sameSexRomance' in s)s.sameSexRomance=true;
     s.lv=18+9*(i%7);s.stones=5000000;G.join(s,i%5);
     for(const a of G.schoolArts[i%5])G.learn(s,a.id);
     G.start(s,0);G.setSpeed(s,i%2?1:3);

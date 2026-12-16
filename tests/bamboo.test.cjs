@@ -9,7 +9,7 @@ function dominant(f){
   assert.ok(f.apt.every((n,i)=>n>=40&&n<=100&&(i===school||n<f.apt[school])));
 }
 function forest(){
-  const s=role(0);s.repeat=false;
+  const s=role(0);G.chooseRole(s,'male');s.repeat=false;
   assert.equal(G.start(s,0),'');
   s.run.w=G.zones[0].mobs.length-1;s.run.enemy=1;
   return s;
@@ -107,7 +107,7 @@ test('离线先看战报再触发初遇，暂缓后可重温并主动缔结，�
 });
 test('已通关的旧档补发一次，保留旧仙缘、传书、同伴位置与记忆',()=>{
   for(const logged of [true,false]){
-    const old=role(45);old.clears[0]=55;
+    const old=role(45);G.chooseRole(old,'male');old.clears[0]=55;
     if(logged){
       B.meet(old,0);Object.assign(old.bonds.people[0],{chapter:8,points:825,ending:1});
       for(let step=0;step<3;step++)assert.ok(B.vow(old,0,step));

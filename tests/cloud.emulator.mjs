@@ -25,7 +25,7 @@ function device(name,uid,provider='google.com'){
 const id='player-a',phone=device('phone',id),pc=device('pc',id),other=device('other','player-b');
 const visitor=device('guest'),notGoogle=device('notGoogle',id,'anonymous');
 const state=role(80);
-state.clears.fill(1);
+state.clears.fill(1);state.sameSexRomance=true;
 for(const {id:i} of G.Bonds.roster){
   const B=G.Bonds;
   if(i)assert.ok(B.craft(state,5));

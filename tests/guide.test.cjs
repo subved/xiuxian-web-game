@@ -98,7 +98,7 @@ test('点击玩法自动定位对应页签，保留库存、配方、收成倒�
 });
 
 test('仙缘各页按相处、结缘、队伍和首领显示规则，确认挑战仍提示扣次',()=>{
-  const s=role(35);G.Bonds.meet(s,0);
+  const s=role(35);G.chooseRole(s,'male');G.Bonds.meet(s,0);
   const friend=s.bonds.people[0];friend.points=350;friend.chapter=3;s.bonds.party=[0];
   const p=start(s);p.click('#nav-bonds');
   help(p,'bonds',/不限相识天数/);

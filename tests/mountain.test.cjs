@@ -63,8 +63,8 @@ test('三位同伴在正式胜利后寄信，试阵无信，回信和下次游�
   assert.equal(p.state().bonds.memories[0],3);p.click('profile',5);p.click('daily',5);p.click('travel',50);
   assert.equal(p.state().bonds.memories[0],5);
   assert.match(p.document.getElementById('popup').textContent,/卸下护臂/);
-  const saved=roundtrip(p.state());assert.equal(B.respond(saved.bonds,0,0),false);
-  B.remember(saved.bonds,0);assert.equal(saved.bonds.memories[0],5);
+  const saved=roundtrip(p.state());assert.equal(B.respond(saved,0,0),false);
+  B.remember(saved,0);assert.equal(saved.bonds.memories[0],5);
 });
 test('三阵复用组队战斗，逐轮加载，跨周重置周榜但保留最快、无倒地、阵容及收藏',()=>{
   let s=veteran();const before=s.stones;

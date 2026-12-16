@@ -1,5 +1,5 @@
-import {activeLinks,add,bit,bonds,canRecall,grade,letter,marriage,type Character,type Friend} from './model';
-import {bambooId,day,gifts,links,needs,places,roster,today} from './roster';
+import {activeLinks,activePartner,add,bit,bonds,canRecall,canRomance,grade,letter,marriage,type Character,type Friend} from './model';
+import {bambooId,day,gifts,links,needs,places,roster,titles,today} from './roster';
 import {interludes,stories} from './stories';
 
 export const activities=['交谈','赠礼','论道','品茶','饮酒','游历','请教','切磋','约会','共炼','传音','委托','赠装'];
@@ -50,8 +50,34 @@ export function secret(s:Character,i:number,k:number){
   }
   return false;
 }
+export function relationTitle(s:Character,i:number){
+  const p=s.bonds?.people[i]??null;
+  const r=grade(p,!!activePartner(s,i));
+  if(i===bambooId&&p&&p.points>=800&&r<8)return canRomance(s,i)?'倾心':'知己';
+  if(r>=6&&!canRomance(s,i))return r===7?'生死之交':'莫逆之交';
+  return titles[r];
+}
+// High affinity still gets a personal line on the friendship route.
+const confidants=[
+  '明日来试第九招吧。那一式的名字，该由咱们两个一起定。','你往台下一坐，我就知道，今儿有个敢挑我错音的行家。',
+  '药圃那块空地归你试种。咱们说好，谁先收成谁请客。','上回那桩疑案，我想再听听你的看法。茶泡好了。',
+  '背后就交给你了。过桥时咱们再比一回脚程！','点名时我多留了一块铜牌。你也是守过这座城的人。',
+  '湖面结了新冰。还记得咱们辨钟声的法子吗？','新绘的水图先给你校一遍。挑得出错，渡口那碗面我请。',
+  '小火肯听你的，劳烦这位大功臣把它从厨房领出来！','新炉开工，第一声铃留给老朋友敲。',
+  '渡口的狐狸都认得你啦。报我的名字，船钱照旧得交！','灯上的字旁人未必肯认。你来读，我放心。',
+  '账本上那笔人情还没算清。算了，咱们合伙再做一桩。','我在玉简上写了四个字，你看，故友来访。',
+  '学堂缺个敢给我挑错的先生。你可不能推辞。','明日开城门，替我看看新贴的告示。字可还认得？',
+  '船桨交给你，我偷个懒。江上能让我放心打盹的人可不多。','我重排了星盘。若再漏算了谁，还得请你提个醒。',
+  '归墟的门向你敞着。咱们一同扛过潮，这点规矩自然免了。','今年第一把稻种给你留着。等收成了，咱们再比谁的谷穗长。',
+  '往后你若在山里迷了路，就吹三短一长。我认得你的哨声。'
+];
 export function relationText(s:Character,i:number){
   const b=bonds(s),p=b.people[i]!,n=roster[i]!;
+  if(!canRomance(s,i)){
+    const rank=grade(p,false);
+    if(rank>=6||i===bambooId)return confidants[i]??n.lines[1]!;
+    return n.lines[rank>=3?1:0]!;
+  }
   const r=grade(p,!!marriage(b,i));
   if(i===bambooId&&p.points>=800&&r<8)return n.lines[2]!;
   return n.lines[r>=8?3:r>=6?2:r>=3?1:0]!;
@@ -89,6 +115,7 @@ export function continueSide(s:Character,i:number,k:number,choice=0){
   return travelLines[choice]!;
 }
 export function act(s:Character,i:number,k:number,place=0){
+  if(k>=8&&k<=10&&!canRomance(s,i))return null;
   const b=bonds(s),p=b.people[i],r=roster[i];
   if(!p||!r||!activities[k]||k===1||!places[place]||k===8&&p.chapter<5)return null;
   if(k===0&&bit(p.acts,0))return talk(s,i);
@@ -123,6 +150,7 @@ export function aid(s:Character,i:number){
   return true;
 }
 export function vow(s:Character,i:number,step:number){
+  if(!canRomance(s,i))return false;
   const b=bonds(s),p=b.people[i];
   if(!p||!Number.isInteger(i))return false;
   const spouse=marriage(b,i);
@@ -160,8 +188,9 @@ export function joint(s:Character,k:number){
   return true;
 }
 export function household(s:Character,k:number,i?:number){
-  const b=bonds(s),m=marriage(b,i);
+  const m=activePartner(s,i);
   if(!m)return false;
+  const b=bonds(s);
   if(k===0){m.dual=!m.dual;return true}
   if(k>=1&&k<=3){m.home=k-1;return true}
   if(k===4&&m.pledge<14&&(m.petals>=2||b.medals>=3)){

@@ -8,7 +8,7 @@ const env={window:{}};
 vm.runInNewContext(read('chronicles.js'),env);
 const tales=env.window.YunTales;
 function visit(i,chapter=8,choice=0,married=false){
-  const s=role(72);
+  const s=role(72);s.sameSexRomance=true;
   const scene=B.meetingFor(i);if(scene)s.clears[scene.zone]=1;
   B.meet(s,i);
   const p=s.bonds.people[i];

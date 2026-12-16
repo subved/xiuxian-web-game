@@ -3,6 +3,7 @@ const test=require('node:test'),assert=require('node:assert/strict');
 const {G,start,role,key,ui}=require('./game-ui.cjs'),B=G.Bonds;
 const restore=s=>G.restore(JSON.stringify(s));
 function prepare(s,id,points=850){
+  s.sameSexRomance=true;
   const meeting=B.meetingFor(id);if(meeting)s.clears[meeting.zone]=1;
   if(!s.bonds?.people[id])assert.ok(B.meet(s,id));
   const p=s.bonds.people[id];Object.assign(p,{chapter:8,points,ending:1});
@@ -17,7 +18,7 @@ function days(s,k){
   for(let day=0;day<k;day++)G.advance(s,s.clock+B.day,()=>.5,{offline:true});
 }
 test('同一存档可与全名录结缘，仍按人校验条件，不可重复立誓或重复收礼',()=>{
-  const s=role(80);
+  const s=role(80);s.sameSexRomance=true;
   for(const {id} of B.roster){
     if(id)assert.ok(B.craft(s,5));
     const before=s.bonds?.gifts[5]??1;

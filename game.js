@@ -204,6 +204,10 @@ function canUpgrade(){
     gearHint={owner:s,uid:s.uid,lv:s.lv,on:G.bestSet(s).some((g,i)=>g!==s.equip[i])};
   return gearHint.on;
 }
+function logText(l){
+  // Older saves could record a confession in the forest victory log.
+  return safe(l.text==='青竹林救下许青筠，她对你一见倾心。'&&!G.Bonds.canRomance(s,G.Bonds.bambooId)?'青竹林救下许青筠 · 好感 800':l.text);
+}
 function drawHUD(){
   const p=G.stats(s),level=G.rank(s.lv),cap=G.need(s.lv),max=s.lv===G.MAX,full=G.ready(s);
   const gate=G.atGate(s),target=G.realms[G.realm(s.lv)+1];
@@ -229,7 +233,7 @@ function drawHUD(){
   $('meditate').disabled=wait;
   const m=G.missions[s.quest],done=m&&m[3](s);
   html('task',icon(3)+`<span><strong>${m?'仙途指引':'仙途圆满'}</strong><small class="${done?'ready':''}">${m?(done?'领取奖励 · 灵石 ×'+m[4]:m[1]):'查看成就'}</small></span>`);
-  html('lines',s.logs.slice(0,3).map(l=>`<span class="${safe(l.tone)}"><time>${time(l.time)}</time>${safe(l.text)}</span>`).join(''));
+  html('lines',s.logs.slice(0,3).map(l=>`<span class="${safe(l.tone)}"><time>${time(l.time)}</time>${logText(l)}</span>`).join(''));
   const effects=[];
   if(s.buffs[1]>s.clock)effects.push(btn('pills',icon(G.pills[1].icon)+duration(s.buffs[1]-s.clock),'buff'));
   const essence=s.paths.effects[0]>s.clock;
@@ -293,7 +297,7 @@ function drawSheet(reset=false) {
   if(view==='zones')FX?.encounter();
 }
 function journal(){
-  return s.logs.map(l=>`<div class="entry ${safe(l.tone)}"><time>${time(l.time)}</time> ${safe(l.text)}</div>`).join('');
+  return s.logs.map(l=>`<div class="entry ${safe(l.tone)}"><time>${time(l.time)}</time> ${logText(l)}</div>`).join('');
 }
 function showTask(){
   const m=G.missions[s.quest];
@@ -355,7 +359,7 @@ function showRoles(){
     </div>
     <label class="nameField">道号<input id="heroName" value="${safe(s.name)}" maxlength="8" autocomplete="off"></label>
     ${!s.sex?`<div id="birthRoll" aria-live="polite">${fatePanel(true)}</div>`:''}
-    <p class="hint">${!s.sex?'选角时可免费重测。本属性资质最高，入道后可用灵石洗炼。':'切换形象会保留灵根、功法资质和全部修行进度。'}</p>
+    <p class="hint">${!s.sex?'选角时可免费重测。本属性资质最高，入道后可用灵石洗炼。':'切换形象会保留修行和仙缘进度。'+(s.sameSexRomance?'':'恋爱剧情随当前性别切换。')}</p>
     ${testing&&!s.sex?'<p class="trialCopy">独立试玩存档 · 不影响正式版角色</p>':''}
     <div class="actions">${s.sex?'':testing?btn('trial-new','3 倍试战','btn'):'<button class="link" id="introSound" data-a="fx-listen">聆听入山曲</button>'}${btn('confirmRole',s.sex?'确认更换':'踏入仙途','btn primary roleCTA')}</div>
     ${!s.sex&&!testing?'<div class="yunRestore">'+(cloud?btn('cloud-open','读取云端存档','link'):'')+btn('import','导入本机存档','link')+'</div>':''}`,'roles');
@@ -1184,7 +1188,7 @@ function originalSave(){
   try{return localStorage.getItem(damaged)}catch{return null}
 }
 function settings(){
-  popup('洞府设置',`<div class="avHead"><small>${testing?'PixiJS 试玩 · V20.12':'秘境初遇　·　V20.12'}</small><strong>声画与观想</strong></div>
+  popup('洞府设置',`<div class="avHead"><small>${testing?'PixiJS 试玩 · V20.13':'仙缘相知　·　V20.13'}</small><strong>声画与观想</strong></div>
     ${testing?'<div class="rule"><span>独立试玩存档</span>'+btn('trial-report','查看试玩报告','link')+'</div>':''}
     <div class="avMenu">${btn('fx-sound',ico(s.quiet?'mute':'audio')+'音乐与音效','avCell') }${btn('fx-graphic',ico('cog')+'画质与省电','avCell')}
     ${btn('fx-show',ico('sword')+'演武观景','avCell') }${btn('fx-gallery',ico('lotus')+'破境回顾','avCell')}</div>
@@ -1192,6 +1196,7 @@ function settings(){
     <div class="rule"><span>秘境通关或战败后</span>${toggle('repeat','自动连战',s.repeat)}</div>
     <div class="rule"><span>在线战斗倍速</span>${btn('speed',s.speed+' 倍速','btn smallbtn')}</div>
     <div class="rule"><span>角色形象 · ${s.sex==='female'?'女修':'男修'}</span>${btn('roles','切换形象','btn smallbtn')}</div>
+    <div class="rule"><span>恋爱对象 · ${s.sameSexRomance?'不限性别':'仅异性'}</span>${toggle('sameSexRomance','同性恋爱',s.sameSexRomance)}</div>
     ${cloud?'<div class="rule"><span>云端存档</span>'+btn('cloud-open',cloud.status(),'btn smallbtn')+'</div>':''}
     <p class="hint">${storageOK?'进度自动保存在当前浏览器。':'当前环境不能保存进度，请及时导出存档。'} 换设备或清理浏览器前请先备份。</p>
     ${originalSave()!==null?btn('raw-main','导出上次未通过校验的原档','link'):''}
@@ -1351,6 +1356,14 @@ function act(a,id,target){
       else if(G.autoDungeon(s))notify('在线连战 '+s.speed+' 倍，离线固定 1 倍');
       break;
     case 'auto':s.auto=!s.auto;G.ascend(s);if(modal==='settings')settings();else notify(s.auto?'小境界自动升重，大境界手动突破':'修为圆满后，可手动升重');break;
+    case 'sameSexRomance':{
+      if(modal!=='settings')break;
+      s.sameSexRomance=!s.sameSexRomance;
+      const scroll=el.scrollTop;
+      settings();el.scrollTop=scroll;
+      el.querySelector('[data-a=sameSexRomance]').focus({preventScroll:true});
+      break;
+    }
     case 'repeat':
       G.setRepeat(s,!s.repeat);
       if(modal==='settings')settings();

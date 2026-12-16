@@ -32,7 +32,7 @@ test('每位成年角色的八章、分歧、支线、隐藏事件和结局均�
     const i=n.id,v=B.stories[i];assert.equal(v.length,13);assert.notEqual(v[10],v[11]);
     const [firstGrade,weddingDay]=milestones[i]||[4,7];
     for(const line of v.slice(0,8))chapters.add(line);
-    const s=role(80);s.clears.fill(1);assert.ok(B.meet(s,i));assert.equal(B.meet(s,i),false);
+    const s=role(80);s.sameSexRomance=true;s.clears.fill(1);assert.ok(B.meet(s,i));assert.equal(B.meet(s,i),false);
     const b=s.bonds,p=b.people[i];
     let marriage=0;
     for(let d=0;d<36;d++){
@@ -74,7 +74,7 @@ test('偏好线索不算作送礼；授礼、来信与缺货都遵循资源约�
   assert.equal(B.give(s,0,3),-3);assert.ok(B.validate(s));
 });
 test('结缘仍需八章、修为、好感和信物，多位道侣独立双修，静修取最高值',()=>{
-  const s=team(),b=s.bonds,rate=G.rate(s);
+  const s=team(),b=s.bonds,rate=G.rate(s);s.sameSexRomance=true;
   for(const i of [0,2]){
     const p=b.people[i];p.chapter=8;p.points=830;
     assert.ok(B.vow(s,i,0));if(!b.gifts[5])B.craft(s,5);assert.ok(B.vow(s,i,1));
@@ -273,7 +273,7 @@ test('首领面板：取消不扣次、确定即入档、退出重开可续战�
 });
 
 test('仙府展示同伴、切换景致，亲密阶段预览与实际好感一致',()=>{
-  const s=team(),p=s.bonds.people[0];Object.assign(p,{chapter:8,points:965,confess:true,token:true,likes:1<<6});
+  const s=team(),p=s.bonds.people[0];s.sameSexRomance=true;Object.assign(p,{chapter:8,points:965,confess:true,token:true,likes:1<<6});
   const storage={[key]:JSON.stringify(s)},game=ui(storage),{click,document,state}=game;
   click('#nav-bonds');click('profile');click('tab',3);click('proposal');click('vow',2);click('close');
   assert.equal(state().bonds.partner,0);click('house',2);

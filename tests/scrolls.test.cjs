@@ -107,7 +107,7 @@ test('旧档仍有好感、章节和支线条件，达标后无须等相识日�
   const t=q.state().bonds.people[0];assert.equal(t.choices,32);assert.equal(t.chapter,8);assert.equal(t.age,0);
 });
 test('炼气期许青筠当天可在传记页完成交谈、寄礼、游历及终章，既有结缘不受影响',()=>{
-  const s=role(0),id=B.bambooId;s.clears[0]=1;B.meet(s,id);B.vow(s,id,2);
+  const s=role(0),id=B.bambooId;G.chooseRole(s,'male');s.clears[0]=1;B.meet(s,id);B.vow(s,id,2);
   const {click,state,document}=ui(save(s));
   click('#nav-bonds');click('profile',id);click('daily',1);click('give',0);click('close');click('tab',1);
   function read(k){click('read',k);click('chapter',k)}

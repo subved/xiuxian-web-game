@@ -8,7 +8,7 @@ const env={window:{}};
 vm.runInNewContext(read('whispers.js'),env);
 const lines=env.window.YunWhispers;
 function visit(ids=[],friend){
-  const s=role(80);
+  const s=role(80);s.sameSexRomance=true;
   for(const id of [...ids,...(friend===undefined?[]:[friend])]){
     const scene=B.meetingFor(id);if(scene)s.clears[scene.zone]=1;
     assert.ok(B.meet(s,id));

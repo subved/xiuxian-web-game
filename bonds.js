@@ -179,10 +179,23 @@ var YunBuild = (function(exports) {
     return (_a = s.bonds) != null ? _a : s.bonds = create(s);
   };
   const marriage = (b, i = b.partner) => b.partners.find((m) => m.id === i);
+  function canRomance(s, i) {
+    const npc = roster[i];
+    return !!npc && (s.sex === "male" || s.sex === "female") && (s.sameSexRomance === true || npc.female !== (s.sex === "female"));
+  }
+  const visiblePartners = (s) => {
+    var _a, _b;
+    return (_b = (_a = s.bonds) == null ? void 0 : _a.partners.filter((m) => canRomance(s, m.id))) != null ? _b : [];
+  };
+  function activePartner(s, i) {
+    const b = s.bonds;
+    if (!b) return;
+    if (i !== void 0) return canRomance(s, i) ? marriage(b, i) : void 0;
+    return canRomance(s, b.partner) ? marriage(b) : b.partners.find((m) => canRomance(s, m.id));
+  }
   function selectPartner(s, i) {
-    const b = bonds(s);
-    if (!marriage(b, i)) return false;
-    b.partner = i;
+    if (!activePartner(s, i)) return false;
+    s.bonds.partner = i;
     return true;
   }
   const pledgeBonus = (m) => Math.min(10, 3 + Math.floor(m.pledge / 2));
@@ -351,6 +364,7 @@ var YunBuild = (function(exports) {
   const M = /* @__PURE__ */ Object.freeze(/* @__PURE__ */ Object.defineProperty({
     __proto__: null,
     activeLinks,
+    activePartner,
     add,
     archivedArrival,
     available,
@@ -360,6 +374,7 @@ var YunBuild = (function(exports) {
     bossDay,
     canMeet,
     canRecall,
+    canRomance,
     catchUpMeetings,
     change,
     contact,
@@ -382,7 +397,8 @@ var YunBuild = (function(exports) {
     selectPartner,
     teamLevel,
     tick,
-    timeSlice
+    timeSlice,
+    visiblePartners
   }, Symbol.toStringTag, { value: "Module" }));
   const featured = [5, 12, 7];
   const totalLetters = featured.length + roster.length;
@@ -390,33 +406,39 @@ var YunBuild = (function(exports) {
     var _a;
     return (_a = featured[index]) != null ? _a : index - featured.length;
   }
-  function remember(b, index) {
+  function canReadMemory(s, index) {
+    return Number.isInteger(index) && index >= 0 && index < totalLetters && (index < featured.length || canRomance(s, author(index)));
+  }
+  function remember(s, index) {
     var _a;
-    if (!Number.isInteger(index) || index < 0 || index >= totalLetters || !b.people[author(index)]) return;
-    if (index >= featured.length && !marriage(b, author(index))) return;
+    const b = s.bonds;
+    if (!b || !canReadMemory(s, index) || !b.people[author(index)]) return;
+    if (index >= featured.length && !activePartner(s, author(index))) return;
     const book = (_a = b.memories) != null ? _a : b.memories = Array(totalLetters).fill(0);
     if (!book[index]) book[index] = 1;
   }
-  function recallWin(b, m) {
+  function recallWin(s, m) {
     if (m.status !== 1 || m.drill || m.kind === 3) return;
     for (const ally of m.team.slice(1)) {
       const index = featured.indexOf(ally.id);
-      if (index >= 0 && m.kind === 0) remember(b, index);
-      if (marriage(b, ally.id) && m.kind === 0) remember(b, featured.length + ally.id);
+      if (index >= 0 && m.kind === 0) remember(s, index);
+      if (m.kind === 0) remember(s, featured.length + ally.id);
     }
   }
-  function respond(b, index, answer) {
+  function respond(s, index, answer) {
     var _a;
-    if (((_a = b.memories) == null ? void 0 : _a[index]) !== 1 || ![0, 1].includes(answer)) return false;
+    const b = s.bonds;
+    if (!canReadMemory(s, index) || ((_a = b == null ? void 0 : b.memories) == null ? void 0 : _a[index]) !== 1 || ![0, 1].includes(answer)) return false;
     b.memories[index] = 2 + answer;
     return true;
   }
-  function followUp(b, id) {
+  function followUp(s, id) {
     var _a;
     const next2 = [];
-    (_a = b.memories) == null ? void 0 : _a.forEach((state, index) => {
-      if (author(index) === id && (state === 2 || state === 3)) {
-        b.memories[index] = state + 2;
+    const book = (_a = s.bonds) == null ? void 0 : _a.memories;
+    book == null ? void 0 : book.forEach((state, index) => {
+      if (canReadMemory(s, index) && author(index) === id && (state === 2 || state === 3)) {
+        book[index] = state + 2;
         next2.push(index);
       }
     });
@@ -425,6 +447,7 @@ var YunBuild = (function(exports) {
   const Letters = /* @__PURE__ */ Object.freeze(/* @__PURE__ */ Object.defineProperty({
     __proto__: null,
     author,
+    canReadMemory,
     featured,
     followUp,
     recallWin,
@@ -538,8 +561,45 @@ var YunBuild = (function(exports) {
     }
     return false;
   }
+  function relationTitle(s, i) {
+    var _a, _b;
+    const p = (_b = (_a = s.bonds) == null ? void 0 : _a.people[i]) != null ? _b : null;
+    const r = grade(p, !!activePartner(s, i));
+    if (i === bambooId && p && p.points >= 800 && r < 8) return canRomance(s, i) ? "倾心" : "知己";
+    if (r >= 6 && !canRomance(s, i)) return r === 7 ? "生死之交" : "莫逆之交";
+    return titles[r];
+  }
+  const confidants = [
+    "明日来试第九招吧。那一式的名字，该由咱们两个一起定。",
+    "你往台下一坐，我就知道，今儿有个敢挑我错音的行家。",
+    "药圃那块空地归你试种。咱们说好，谁先收成谁请客。",
+    "上回那桩疑案，我想再听听你的看法。茶泡好了。",
+    "背后就交给你了。过桥时咱们再比一回脚程！",
+    "点名时我多留了一块铜牌。你也是守过这座城的人。",
+    "湖面结了新冰。还记得咱们辨钟声的法子吗？",
+    "新绘的水图先给你校一遍。挑得出错，渡口那碗面我请。",
+    "小火肯听你的，劳烦这位大功臣把它从厨房领出来！",
+    "新炉开工，第一声铃留给老朋友敲。",
+    "渡口的狐狸都认得你啦。报我的名字，船钱照旧得交！",
+    "灯上的字旁人未必肯认。你来读，我放心。",
+    "账本上那笔人情还没算清。算了，咱们合伙再做一桩。",
+    "我在玉简上写了四个字，你看，故友来访。",
+    "学堂缺个敢给我挑错的先生。你可不能推辞。",
+    "明日开城门，替我看看新贴的告示。字可还认得？",
+    "船桨交给你，我偷个懒。江上能让我放心打盹的人可不多。",
+    "我重排了星盘。若再漏算了谁，还得请你提个醒。",
+    "归墟的门向你敞着。咱们一同扛过潮，这点规矩自然免了。",
+    "今年第一把稻种给你留着。等收成了，咱们再比谁的谷穗长。",
+    "往后你若在山里迷了路，就吹三短一长。我认得你的哨声。"
+  ];
   function relationText(s, i) {
+    var _a;
     const b = bonds(s), p = b.people[i], n = roster[i];
+    if (!canRomance(s, i)) {
+      const rank = grade(p, false);
+      if (rank >= 6 || i === bambooId) return (_a = confidants[i]) != null ? _a : n.lines[1];
+      return n.lines[rank >= 3 ? 1 : 0];
+    }
     const r = grade(p, !!marriage(b, i));
     if (i === bambooId && p.points >= 800 && r < 8) return n.lines[2];
     return n.lines[r >= 8 ? 3 : r >= 6 ? 2 : r >= 3 ? 1 : 0];
@@ -582,6 +642,7 @@ var YunBuild = (function(exports) {
     return travelLines[choice];
   }
   function act(s, i, k, place = 0) {
+    if (k >= 8 && k <= 10 && !canRomance(s, i)) return null;
     const b = bonds(s), p = b.people[i], r = roster[i];
     if (!p || !r || !activities[k] || k === 1 || !places[place] || k === 8 && p.chapter < 5) return null;
     if (k === 0 && bit(p.acts, 0)) return talk(s, i);
@@ -650,6 +711,7 @@ var YunBuild = (function(exports) {
   }
   function vow(s, i, step) {
     var _a, _b;
+    if (!canRomance(s, i)) return false;
     const b = bonds(s), p = b.people[i];
     if (!p || !Number.isInteger(i)) return false;
     const spouse = marriage(b, i);
@@ -700,8 +762,9 @@ var YunBuild = (function(exports) {
     return true;
   }
   function household(s, k, i) {
-    const b = bonds(s), m = marriage(b, i);
+    const m = activePartner(s, i);
     if (!m) return false;
+    const b = bonds(s);
     if (k === 0) {
       m.dual = !m.dual;
       return true;
@@ -765,6 +828,7 @@ var YunBuild = (function(exports) {
     limits,
     next,
     relationText,
+    relationTitle,
     secret,
     side,
     sideActivities,
@@ -1230,7 +1294,7 @@ var YunBuild = (function(exports) {
     m.status = withdraw ? 3 : win ? 1 : 2;
     if (m.formation !== void 0) return finishFormation(b, m);
     if (m.drill || m.kind === 0 && !m.peak) return;
-    recallWin(b, m);
+    recallWin(s, m);
     if (win && m.kind === 0 && m.difficulty) {
       const times = (_a = b.honors) != null ? _a : b.honors = Array(14).fill(0);
       const id = 7 * (m.difficulty - 1) + m.target;

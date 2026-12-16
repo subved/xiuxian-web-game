@@ -137,7 +137,7 @@
     };
     const grade=grades[s.fate.grade];
     apply('speed',grade.speed,grade.name+'灵根');
-    if(s.bonds)apply('speed',Bonds.bonus(s),'道侣双修');
+    if(s.bonds)apply('speed',Bonds.bonus(s),details&&s.bonds.partners.some(m=>m.dual&&!Bonds.canRomance(s,m.id))?'仙缘修炼加成':'道侣双修');
     if(s.sect===4)a.crit+=8;
     a[root.key]+=root.value;
     for(const g of equipment)if(g)for(const [key,val] of g.mods)apply(key,val,details&&slots[g.slot]+' · 聚气');
@@ -421,7 +421,7 @@
   }
   function fresh(now=Date.now(),rng=Math.random) {
     const s={v:3,routeVersion:2,sex:null,fate:rollFate(rng),vault:[],trialWon:0,name:'云归客',lv:0,xp:18,stones:120,sect:-1,clock:now,created:now,
-      auto:true,repeat:true,speed:3,quiet:false,reduced:false,paths:X.init(),road:Road.init(),lootCarry:emptyCarry(),
+      auto:true,repeat:true,speed:3,quiet:false,reduced:false,sameSexRomance:false,paths:X.init(),road:Road.init(),lootCarry:emptyCarry(),
       breaths:0,nextTap:0,crafted:0,quest:0,kills:0,uid:1,gearCount:0,
       pills:[2,1,1],buffs:[0,0,0],clears:zones.map(()=>0),equip:slots.map(()=>null),
       forgeVersion:1,bag:[],known:spells.map(()=>0),active:[],logs:[],run:null,result:null};
@@ -958,9 +958,9 @@
     if(b.mutation===2)b.enemy=Math.min(m.hp,b.enemy+Math.round(Math.min(b.hp,hit)*.25));
     b.hp=Math.max(0,b.hp-hit);event.incoming=hit;
     if(!b.hp&&b.trial&&!b.protected&&s.bonds?.partners.length){
-      const household=s.bonds;
-      Bonds.remember(household,Bonds.featured.length+household.partner);
-      b.protected=true;event.rescued=true;b.hp=Math.ceil(p.hp*.12);line(b,'道侣护法 · 留住一线生机');
+      const partner=Bonds.activePartner(s);
+      if(partner)Bonds.remember(s,Bonds.featured.length+partner.id);
+      b.protected=true;event.rescued=true;b.hp=Math.ceil(p.hp*.12);line(b,(partner?'道侣':'故友')+'护法 · 留住一线生机');
     }
     if(!stun&&hit>0)X.record(s.paths,2);
     event.counter=name;event.stun=!!stun;event.guard=!!(hit&&support.guard<1);
@@ -990,7 +990,9 @@
       s.clears[b.z]++;b.wins++;
       if(s.clears[b.z]===1&&Bonds.meetOnClear(s,b.z)){
         const scene=Bonds.meetingAt(b.z);
-        log(s,b.z?zones[b.z].name+'初遇'+Bonds.roster[scene.id].name+' · 好感 '+scene.points:'青竹林救下许青筠，她对你一见倾心。','gold');
+        const notice=b.z?zones[b.z].name+'初遇'+Bonds.roster[scene.id].name+' · 好感 '+scene.points:
+          Bonds.canRomance(s,scene.id)?'青竹林救下许青筠，她对你一见倾心。':'青竹林救下许青筠 · 好感 '+scene.points;
+        log(s,notice,'gold');
       }
       endRound(s,'win');return gear;
     }
@@ -1130,6 +1132,7 @@
   }
   function migrateSave(s){
     if(s?.v===1||s?.v===2)throw Error('灵根版本不支持旧版存档');
+    if(s?.v===3&&s.sameSexRomance===undefined)s.sameSexRomance=false;
     // A six-zone v3 save has the old three-node routes. Preserve finished gates,
     // pending rewards, and the current foe rather than issuing a second boss kill.
     const early=s?.v===3&&vec(s.clears,6);
@@ -1240,7 +1243,7 @@
     if(!s||s.v!==3||![null,'male','female'].includes(s.sex)||![0,6,7,8].includes(s.trialWon)||
       !s.fate||!integer(s.fate.root,roots.length-1)||!integer(s.fate.grade,grades.length-1)||
       !vec(s.fate.apt,schools.length,100)||s.fate.apt.some(v=>v<40)||Math.max(...s.fate.apt)<70||
-      !integer(s.nextTap,1e14)||![s.auto,s.repeat,s.quiet,s.reduced].every(f=>typeof f==='boolean')||!integer(s.lv,MAX)||!integer(s.clock,1e14)||s.clock>Date.now()+300000||
+      !integer(s.nextTap,1e14)||![s.auto,s.repeat,s.quiet,s.reduced,s.sameSexRomance].every(f=>typeof f==='boolean')||!integer(s.lv,MAX)||!integer(s.clock,1e14)||s.clock>Date.now()+300000||
       typeof s.name!=='string'||s.name.length>32||!Number.isFinite(s.xp)||s.xp<0||s.xp>1e14||
       !integer(s.quest,missions.length)||!Number.isInteger(s.sect)||!integer(s.sect+1,schools.length)||![1,3].includes(s.speed)||
       ![s.stones,s.breaths,s.uid,s.kills,s.gearCount,s.crafted].every(n=>integer(n))||

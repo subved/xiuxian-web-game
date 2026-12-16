@@ -104,7 +104,7 @@ function settle(s:Character,m:Match,withdraw=false){
   const win=!m.hp;m.status=withdraw?3:win?1:2;
   if(m.formation!==undefined)return finishFormation(b,m);
   if(m.drill||m.kind===0&&!m.peak)return;
-  recallWin(b,m);
+  recallWin(s,m);
   if(win&&m.kind===0&&m.difficulty){
     const times=b.honors??(b.honors=Array(14).fill(0));
     const id=7*(m.difficulty-1)+m.target;

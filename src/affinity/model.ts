@@ -3,7 +3,7 @@ export interface Character {
   clock:number; created:number; lv:number; sect:number; name:string; sex:string; stones:number; kills:number; crafted:number;
   pills:number[]; clears:number[]; active:number[]; known:number[];
   paths:{herbs:number;iron:number;wisdom:number;fruit:number;companion:number;artifact:number;artLv:number;rank:number[];floor:number};
-  bonds?:Bonds;
+  bonds?:Bonds; sameSexRomance?:boolean;
 }
 export interface World {
   stats(s:Character):{hp:number;atk:number;def:number;crit:number;power:number};
@@ -52,10 +52,24 @@ export type Bonds=ReturnType<typeof create> & {bambooPending?:boolean;honors?:nu
 export const bonds=(s:Character):Bonds=>s.bonds??(s.bonds=create(s));
 // partner remembers the estate being viewed. Membership lives only in partners.
 export const marriage=(b:Bonds,i=b.partner)=>b.partners.find(m=>m.id===i);
+// Consult the current portrait, never the sex at the time of meeting. The
+// setting only changes which stories and interactions are available. Stored
+// vows, the selected estate and earned passive bonuses survive either switch.
+export function canRomance(s:Character,i:number){
+  const npc=roster[i];
+  return !!npc&&(s.sex==='male'||s.sex==='female')&&
+    (s.sameSexRomance===true||npc.female!==(s.sex==='female'));
+}
+export const visiblePartners=(s:Character)=>s.bonds?.partners.filter(m=>canRomance(s,m.id))??[];
+export function activePartner(s:Character,i?:number){
+  const b=s.bonds;
+  if(!b)return;
+  if(i!==undefined)return canRomance(s,i)?marriage(b,i):undefined;
+  return canRomance(s,b.partner)?marriage(b):b.partners.find(m=>canRomance(s,m.id));
+}
 export function selectPartner(s:Character,i:number){
-  const b=bonds(s);
-  if(!marriage(b,i))return false;
-  b.partner=i;
+  if(!activePartner(s,i))return false;
+  s.bonds!.partner=i;
   return true;
 }
 export const pledgeBonus=(m:Marriage)=>Math.min(10,3+Math.floor(m.pledge/2));
