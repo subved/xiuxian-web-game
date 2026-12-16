@@ -1,4 +1,4 @@
-import {day,roster,today} from './roster';
+import {bambooId,day,roster,today} from './roster';
 export interface Character {
   clock:number; created:number; lv:number; sect:number; name:string; sex:string; stones:number; kills:number; crafted:number;
   pills:number[]; clears:number[]; active:number[]; known:number[];
@@ -30,7 +30,7 @@ export interface Unit {
   dealt:number;taken:number;healed:number;control:number;guard:number;revived:boolean;frozen:number;
 }
 export interface Match {
-  difficulty?:number; drill?:boolean; formation?:number;
+  difficulty?:number; drill?:boolean; formation?:number; peak?:number;
   tally?:{uses:number;damage:number;blocked:number};
   kind:number; target:number; when:number; turn:number; cap:number; team:Unit[];
   hp:number;max:number;power:number;shield:number;minions:number;poison:number;burn:number;
@@ -45,7 +45,7 @@ export function create(s:Character){
     victories:0,medals:0,shards:0,gear:0,heroArt:0,heroRelic:false,leagueWins:0,
     visited:0,chosen:-1,ascend:0,flying:0,worldWins:0};
 }
-export type Bonds=ReturnType<typeof create> & {honors?:number[];memories?:number[];towerBook?:import('../combat/formation').RecordBook};
+export type Bonds=ReturnType<typeof create> & {bambooPending?:boolean;honors?:number[];memories?:number[];towerBook?:import('../combat/formation').RecordBook};
 export const bonds=(s:Character):Bonds=>s.bonds??(s.bonds=create(s));
 // partner remembers the estate being viewed. Membership lives only in partners.
 export const marriage=(b:Bonds,i=b.partner)=>b.partners.find(m=>m.id===i);
@@ -108,9 +108,10 @@ export function tick(s:Character,ms:number){
   const elapsed=Math.floor(b.elapsed/timeSlice);
   b.elapsed%=timeSlice;
   if(!elapsed)return;
-  const known=b.people.flatMap((p,i)=>p?[i]:[]);
+  const members=b.people.flatMap((p,i)=>p?[i]:[]);
   for(let step=elapsed-1;step>=0;step--){
     const t=++b.hours,stamp=s.clock-b.elapsed-step*timeSlice;
+    const known=members.filter(i=>b.people[i]!.met<=stamp);
     if(!known.length)continue;
     for(const i of known){
       const p=b.people[i]!;
@@ -138,9 +139,21 @@ export function tick(s:Character,ms:number){
 }
 export function meet(s:Character,i:number){
   const b=bonds(s),n=roster[i];
-  if(!n||b.people[i]||s.lv<n.lv)return false;
-  b.people[i]=contact(s,i);b.chosen=i;
+  if(!n||b.people[i]||s.lv<n.lv||i===bambooId&&!s.clears[0])return false;
+  const p=contact(s,i);
+  if(i===bambooId){p.points=800;p.mood=1}
+  b.people[i]=p;b.chosen=i;
   letter(b,i,0,s.clock,n.like);
+  return true;
+}
+// Only the first successful encounter creates a contact. A dismissed or
+// separated relationship is never replaced on a later clear or reload.
+export function rescue(s:Character){
+  if(!s.sex||!s.clears[0]||s.bonds?.people[bambooId])return false;
+  const prior=s.bonds?.chosen??-1;
+  if(!meet(s,bambooId))return false;
+  const b=bonds(s);b.bambooPending=true;
+  if(prior!==-1)b.chosen=prior;
   return true;
 }
 export function activeLinks(s:Character,i:number,j:number){

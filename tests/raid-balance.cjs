@@ -1,15 +1,15 @@
 // Reuse actual saves immediately after each day's offline settlement. No rewards
-// or party actions from the three parallel fights enter the growth simulation.
+// or party actions from the trial enter the growth simulation.
 'use strict';
 const G=require('../world.js'),{run}=require('./daily50.cjs'),{strict:assert}=require('node:assert');
-function assess(s,mode){
+function assess(s){
   const B=G.Bonds;
   if(s.run)G.finish(s,'leave');
   for(const id of [0,2,5,7]){
     B.meet(s,id);Object.assign(s.bonds.people[id],{chapter:3,points:200});
     assert.ok(B.join(s,id));
   }
-  assert.ok(B.begin(G,s,0,Math.min(6,Math.floor((s.lv-18)/9)),mode));
+  assert.ok(B.begin(G,s,0,Math.min(6,Math.floor((s.lv-18)/9))));
   const m=s.bonds.raid;
   let combos=0;
   while(B.turn(G,s,false))if(m.combo)combos++;
@@ -19,7 +19,7 @@ function sample(school,seed){
   const restore=G.restore,rows=[];
   G.restore=raw=>{
     const s=restore(raw);
-    if(s.lv>=18)rows.push([0,1,2].map(i=>assess(structuredClone(s),i)));
+    if(s.lv>=18)rows.push(assess(structuredClone(s)));
     return s;
   };
   try{return {growth:run(school,seed),rows}}finally{G.restore=restore}

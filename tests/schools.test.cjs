@@ -14,7 +14,7 @@ function hero(){
 function battle(active,w=0){
   const s=hero();
   s.lv=36;s.known.fill(1);s.active=active.slice();
-  s.clears.fill(1);s.fate.root=1;
+  s.clears.fill(1);s.fate.root=1;s.fate.apt[1]=72;
   assert.equal(G.start(s,4),'');
   const b=s.run;b.w=w;b.enemy=G.foe(b).hp;
   return s;
@@ -166,12 +166,12 @@ test('五宗的高阶功法在对应条件下触发，冷却跨回合保留',()=
   const noBurn=reload(f);delete noBurn.run.ember;
   assert.ok(G.beat(f,half).heal>G.beat(noBurn,half).heal);
 });
-test('V11.9 读档补齐两宗资质、贡献、功法和冷却，不重掷原有属性',()=>{
+test('V11.9 读档补齐两宗资质、贡献、功法和冷却，保留其他属性并校正木修资质',()=>{
   const s=battle([8,4]);s.sect=2;
   s.fate.apt=[99,67,81];s.known=[0,0,0,1,5,0,1,0,4];s.run.cd=[0,0,0,0,3,0,0,0,2];
   s.paths.rank=[0,2,3];s.paths.merit=[13,76,54];
   const t=reload(s);
-  assert.deepEqual(t.fate.apt,[99,67,81,74,90]);assert.deepEqual(t.active,s.active);
+  assert.deepEqual(t.fate.apt,[99,100,81,74,90]);assert.deepEqual(t.active,s.active);
   assert.deepEqual(t.paths.rank,[0,2,3,0,0]);assert.deepEqual(t.paths.merit,[13,76,54,0,0]);
   assert.deepEqual(t.known,s.known.concat(Array(16).fill(0)));
   assert.deepEqual(t.run.cd,s.run.cd.concat(Array(16).fill(0)));

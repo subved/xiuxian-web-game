@@ -49,8 +49,10 @@ var YunBuild = (function(exports) {
     ["萧无尘", "云游散修", "江湖", "豁达念旧", "木", 6, 0, 3, 4, 5, 81, "山风逐影", "青竹笛", "空舟寻师", "寻访失踪多年的摆渡师父", "顺路么？搭我的船不收钱。", "又到渡头了，给你留了个靠窗的座。", "走遍了山水，忽然想在一处停一停。", "船系好了，明早一起去看日出。"],
     ["司命", "观星使", "天机阁", "缜密疏朗", "星", 4, 27, 11, 7, 1, 99, "移星换斗", "缺齿星盘", "星轨之外", "改写星盘预示的灾劫", "你的命星不在这张图上。奇怪。", "有些事算不准，倒也挺好。", "今夜我不问星，只问你。", "我把明日空出来了，不管星象如何。"],
     ["敖玄", "龙族遗裔", "归墟", "骄矜守信", "水", 1, 36, 9, 8, 2, 99, "龙鳞镇海", "逆鳞", "海眼归潮", "让枯竭的龙脉重现潮汐", "水里没有路标。跟紧我。", "你若想看海，随时唤我的名。", "龙族只赠一次逆鳞，你愿意收下吗？", "听，今夜海潮也来贺我们。"],
-    ["林凡", "散修", "栖云村", "朴实坚毅", "五行", 6, 0, 1, 10, 11, 63, "草木皆兵", "一穗灵稻", "一粟问天", "让凡土种出灵稻", "这田埂窄，小心脚下。", "我也能御风了！先送你一程。", "我没什么宝物，明年的第一穗稻留给你。", "粥熬好了，趁热喝吧。"]
+    ["林凡", "散修", "栖云村", "朴实坚毅", "五行", 6, 0, 1, 10, 11, 63, "草木皆兵", "一穗灵稻", "一粟问天", "让凡土种出灵稻", "这田埂窄，小心脚下。", "我也能御风了！先送你一程。", "我没什么宝物，明年的第一穗稻留给你。", "粥熬好了，趁热喝吧。"],
+    ["许青筠", "引路使", "青篁坞", "明快坦率", "木", 4, 0, 7, 4, 6, 92, "翠铃护阵", "一对引路铃", "竹里有归人", "为每一个迷途的人画出归路", "你循着铃声来的？我还以为，再没有人能听见了。", "山里有条近道，我只领你走。", "从你握住我手的那一刻起，我就盼着与你走得远些。", "今日不必辨方向。牵住我，无论走到哪儿都算回家。"]
   ];
+  const bambooId = 20;
   const roster = data.map(([name, title, sect, temper, root, role, lv, fav, like, hate, apt, skill, token, book, goal, ...lines], id) => ({
     id,
     name,
@@ -69,12 +71,13 @@ var YunBuild = (function(exports) {
     book,
     goal,
     lines,
-    female: [0, 2, 4, 6, 8, 10, 11, 12, 13, 14].includes(id),
-    age: [27, 26, 24, 30, 24, 37, 32, 29, 25, 28, 136, 33, 31, 816, 24, 36, 39, 82, 240, 23][id],
-    alias: ["照雪", "醉剑", "晚晴", "青瓶", "飞绫", "守岳", "寒池", "听潮", "丹霞", "星冶", "桃隐", "照夜", "金缕", "浮梦", "疏梅", "玄烬", "孤帆", "观辰", "澄海", "稻香"][id]
+    female: [0, 2, 4, 6, 8, 10, 11, 12, 13, 14, bambooId].includes(id),
+    age: [27, 26, 24, 30, 24, 37, 32, 29, 25, 28, 136, 33, 31, 816, 24, 36, 39, 82, 240, 23, 20][id],
+    alias: ["照雪", "醉剑", "晚晴", "青瓶", "飞绫", "守岳", "寒池", "听潮", "丹霞", "星冶", "桃隐", "照夜", "金缕", "浮梦", "疏梅", "玄烬", "孤帆", "观辰", "澄海", "稻香", "翠铃"][id]
   }));
   const R = /* @__PURE__ */ Object.freeze(/* @__PURE__ */ Object.defineProperty({
     __proto__: null,
+    bambooId,
     day,
     gifts,
     levels,
@@ -223,9 +226,10 @@ var YunBuild = (function(exports) {
     const elapsed = Math.floor(b.elapsed / timeSlice);
     b.elapsed %= timeSlice;
     if (!elapsed) return;
-    const known = b.people.flatMap((p, i) => p ? [i] : []);
+    const members = b.people.flatMap((p, i) => p ? [i] : []);
     for (let step = elapsed - 1; step >= 0; step--) {
       const t = ++b.hours, stamp = s.clock - b.elapsed - step * timeSlice;
+      const known = members.filter((i) => b.people[i].met <= stamp);
       if (!known.length) continue;
       for (const i of known) {
         const p = b.people[i];
@@ -258,10 +262,25 @@ var YunBuild = (function(exports) {
   }
   function meet(s, i) {
     const b = bonds(s), n = roster[i];
-    if (!n || b.people[i] || s.lv < n.lv) return false;
-    b.people[i] = contact(s, i);
+    if (!n || b.people[i] || s.lv < n.lv || i === bambooId && !s.clears[0]) return false;
+    const p = contact(s, i);
+    if (i === bambooId) {
+      p.points = 800;
+      p.mood = 1;
+    }
+    b.people[i] = p;
     b.chosen = i;
     letter(b, i, 0, s.clock, n.like);
+    return true;
+  }
+  function rescue(s) {
+    var _a, _b, _c;
+    if (!s.sex || !s.clears[0] || ((_a = s.bonds) == null ? void 0 : _a.people[bambooId])) return false;
+    const prior = (_c = (_b = s.bonds) == null ? void 0 : _b.chosen) != null ? _c : -1;
+    if (!meet(s, bambooId)) return false;
+    const b = bonds(s);
+    b.bambooPending = true;
+    if (prior !== -1) b.chosen = prior;
     return true;
   }
   function activeLinks(s, i, j) {
@@ -330,13 +349,14 @@ var YunBuild = (function(exports) {
     meet,
     pledgeBonus,
     receive,
+    rescue,
     selectPartner,
     teamLevel,
     tick,
     timeSlice
   }, Symbol.toStringTag, { value: "Module" }));
   const featured = [5, 12, 7];
-  const totalLetters = featured.length + 20;
+  const totalLetters = featured.length + roster.length;
   function author(index) {
     var _a;
     return (_a = featured[index]) != null ? _a : index - featured.length;
@@ -403,7 +423,8 @@ var YunBuild = (function(exports) {
     "雨渡·萧无尘吹了三遍短笛，一条空船逆水靠岸。|空蓑衣·船尾挂着师父的旧蓑衣，内袋有一封没送出的信。|收信人·信上那位老太太说，摆渡人十年前就死了。|第七渡·一路问到第七个渡口，竟有七座不同的衣冠冢。|接力·风灾那年，七位摆渡人轮流穿同一件蓑衣救人。|笛声·半夜江心响起第四遍笛声，空船朝漩涡中驶去。|归岸·漩涡散开，老人在孤岛上修船。他说，总要有人把救生船补好。|传灯·无尘给七只小船系上灯，吹了一段以前怎么也学不会的送别调。|把老人接到渡头|留下来帮他修船|老人把船桨交到了徒弟手里。|七个渡口都有了一条永远靠岸的空船。|旧蓑衣里还藏着一张学徒契，落款是七个手印。",
     "孤星·司命把一颗星从盘面抹去，天上却多了一点光。|历书·同一天写了两遍，一页是庙会，一页是天火。|观星人·守台弟子说，预言最早出自司命十年后的笔迹。|旧轮·你们拆开星盘，里面塞着上百封内容不同的求救信。|逆算·每当他试图救城，星盘就重置这一天，只有你能记住。|焚书·司命停下推算，第一次走下观星台。庙会的灯已经亮了。|离轨·人群沿着你们画的星路退到山外，天火落进空城。|次日·历书空白的下一页出现了日期。司命睡了个没有预言的好觉。|把天象告诉全城|用灯会引众人出城|人们学会了读星，观星台向所有人开放。|那夜的灯河从山脚一直流到天亮。|盘里最后一封信是他写给自己的，只有一句「也救救你」。",
     "退潮·龙宫外的珊瑚已干成白骨。敖玄却在沙上听见了潮声。|逆鳞·一片遗落的龙鳞指向海眼深处，那里封着最后一颗定海珠。|珠中城·珠中有一座小城，住着当年被海啸吞没的人。|借水·每次龙脉复苏，珠中之城就要少一口井。|龙诏·先祖留下的诏书命他碎珠复海。他沉默着游了很久。|两海·你在珠面发现潮纹。珠里珠外的潮汐恰好相反。|开眼·敖玄以逆鳞为闸，第一次让两股海水在月下交汇。|归潮·海面升起一列灯船。城里的人划着小舟，来看三百年后的日出。|教城民按潮开闸|与他一起引流入海|珠中城有了第一批凡人守潮使。|龙宫的石碑上并列刻下了两枚掌印。|一只幼龙从白珊瑚里探头，怯生生喊了声兄长。",
-    "种子·林凡把仅有的五粒灵种埋进了凡土。路过的修士都笑他。|不发芽·春天过去，灵田绿了，他的地里只长出几株野草。|野草·你们拔起一株，根上竟缠着五色灵气。|笨法子·村人教他将五种草轮流种下，贫瘠的土一点点有了生机。|地契·宗门看中了这块地，愿用一个内门名额换走全部种子。|霜夜·第一穗稻将熟时，半山都下了霜。林凡只会最简单的引火术。|微光·村民把家中的灶灰撒满田埂。天亮时，稻穗仍在风中摇动。|留种·他把收成分成几十袋，每袋只有五粒。明年，山下家家都有灵田。|请宗门立约共种|留下种子自己开垦|宗门第一次在山下开办了农学堂。|陡坡一层层开出梯田，收成留给了村里。|第一粒发芽的种子，是他偷偷放在你脚印里的那一颗。"
+    "种子·林凡把仅有的五粒灵种埋进了凡土。路过的修士都笑他。|不发芽·春天过去，灵田绿了，他的地里只长出几株野草。|野草·你们拔起一株，根上竟缠着五色灵气。|笨法子·村人教他将五种草轮流种下，贫瘠的土一点点有了生机。|地契·宗门看中了这块地，愿用一个内门名额换走全部种子。|霜夜·第一穗稻将熟时，半山都下了霜。林凡只会最简单的引火术。|微光·村民把家中的灶灰撒满田埂。天亮时，稻穗仍在风中摇动。|留种·他把收成分成几十袋，每袋只有五粒。明年，山下家家都有灵田。|请宗门立约共种|留下种子自己开垦|宗门第一次在山下开办了农学堂。|陡坡一层层开出梯田，收成留给了村里。|第一粒发芽的种子，是他偷偷放在你脚印里的那一颗。",
+    "青绳结·脱困时你手上留了一道红痕。青筠给你敷药，忽然说少画了一笔。她指的是你来时的那条路。|走倒的溪水·青筠带你去找图上的白石桥。桥早被冲走了，水上的竹叶却逆流而上，一片接着一片。|第三个脚印·两双鞋印之间，多了一行小小的赤足印。你们跟到一间荒茶棚，灶膛里还有余温。|十七盏灯·天黑前，十七盏灯从山腰升起。青筠照旧图数过三回，那片山坡明明只住着十六户人家。|空屋里的饭·多出的一盏挂在废弃的引路铺。桌上两副碗筷，饭是热的，给引路使的那一碗压着一枚旧铜钱。|渡口两端·涨水淹了归路。村民们守在两岸，等青筠决定先修好传声的铃阵，还是循旧渡架起一座竹桥。|山中第一声·天色将明，雾里响起那熟悉的三短一长。引路铺的门开了，一个白发老妇赤脚站在门口。|落笔处·一卷新图晾在屋檐下。青筠提笔在图尾空了许久，最后把你拉到身边，郑重请你添上一个地名。|先接通两岸铃阵|先架起渡口竹桥|此后竹海里每逢雾起，两岸便此起彼伏地响起报平安的铃声。青筠总能听出，哪一声是你。|竹桥的第七块踏板踩上去会吱呀作响。多少年过去，青筠也舍不得换，她说那声音最像你推门回来。|图背还有一条极细的线，从她第一次见你的地方绕了足足半座山，才到你家门前。旁边写着「舍不得走快」。"
   ];
   const stories = text.map((x) => x.split("|"));
   const interludes = [
@@ -426,7 +447,8 @@ var YunBuild = (function(exports) {
     "旧蓑衣里掉出七枚铜钱。萧无尘把它们排成一列，恰是七处渡口的位置。|他吹了半支送客调，忽然改口。「你还没走，先学迎客的吧。」|第七处渡口的船娘一听笛声，伸手递来半张桨叶，断口正合船上的旧桨。|「师父从没收过我的船钱。第一回我自己摆渡，才知道他都替我付给了谁。」",
     "你在第二张同日历书上画了只猫。次日翻开第一页，它竟从纸角探出了脑袋。|他把礼物放到星盘旁。仪针第一次离开北方，稳稳指向了你的座位。|每封求救信都提到天亮前的梆声。你们走遍全城，只有一座更楼没有影子。|「我算过一万种明日。今天你画那只猫的时候，是第一万零一种。」",
     "他请你把耳朵贴在沙上。微弱的浪声中，竟有人在叫卖新鲜的桃子。|他拿逆鳞轻触礼物。鳞上的潮纹分成两道，一道向海，一道朝你。|你们沿海眼绕行，拾到一只写着井号的木桶。桶里盛的竟是淡水。|「先祖教我数海潮，从没教我数井。今天是城里第三十一口，我记下了。」",
-    "他小心翻开田土。五颗瘪掉的种子旁，各有一根野草把根伸了过去。|林凡腾出家里唯一的瓷罐装礼物，原来的种子揣进怀里，一路捂到了地头。|你们把五块田的土捏成团，晒干后，只有轮种过的那块一掰就松开了。|「我娘看不懂灵根图，倒一眼认出了那五种草。她问我，仙人也跟咱们学种田吗？」"
+    "他小心翻开田土。五颗瘪掉的种子旁，各有一根野草把根伸了过去。|林凡腾出家里唯一的瓷罐装礼物，原来的种子揣进怀里，一路捂到了地头。|你们把五块田的土捏成团，晒干后，只有轮种过的那块一掰就松开了。|「我娘看不懂灵根图，倒一眼认出了那五种草。她问我，仙人也跟咱们学种田吗？」",
+    "她找来两片大小相同的竹叶，分别放入溪心与岸边。贴岸那片打了个转，果真又回到了你脚边。|青筠写了张小笺系在礼物上，落款处画了两枚并排的小铃。她说以后搬家也不会认错这一箱。|第三次路过茶棚，你们终于等到送油的老樵夫。他挑的两桶灯油，一桶给村子，一桶却留在了空屋里。|竹简上的第一句写得很用力。「你来救我之前，我已经把求救的铃摇到手心发疼。可你来了，我倒不想撒手了。」"
   ].map((line) => line.split("|"));
   const activities = ["交谈", "赠礼", "论道", "品茶", "饮酒", "游历", "请教", "切磋", "约会", "共炼", "传音", "委托", "赠装"];
   const limits = [0, 0, 100, 0, 50, 100, 100, 100, 500, 800, 800, 50, 200];
@@ -492,6 +514,7 @@ var YunBuild = (function(exports) {
   function relationText(s, i) {
     const b = bonds(s), p = b.people[i], n = roster[i];
     const r = grade(p, !!marriage(b, i));
+    if (i === bambooId && p.points >= 800 && r < 8) return n.lines[2];
     return n.lines[r >= 8 ? 3 : r >= 6 ? 2 : r >= 3 ? 1 : 0];
   }
   function talk(s, i) {
@@ -589,7 +612,13 @@ var YunBuild = (function(exports) {
       if (b.partner === i) b.partner = (_b = (_a = b.partners[0]) == null ? void 0 : _a.id) != null ? _b : -1;
       return true;
     }
-    if (spouse || p.points < 700 || p.chapter < 7) return false;
+    const bamboo = i === bambooId && !!s.clears[0];
+    if (bamboo) {
+      if (spouse || step !== 2 || p.points < 800) return false;
+      p.confess = true;
+      p.token = true;
+      delete b.bambooPending;
+    } else if (spouse || p.points < 700 || p.chapter < 7) return false;
     if (step === 0 && !p.confess) {
       p.confess = true;
       return true;
@@ -600,13 +629,13 @@ var YunBuild = (function(exports) {
       add(p, 30);
       return true;
     }
-    if (step === 2 && s.lv >= 9 && p.token && p.confess && p.chapter === 8 && p.points >= 800) {
+    if (step === 2 && (bamboo || s.lv >= 9 && p.chapter === 8) && p.token && p.confess && p.points >= 800) {
       b.partners.push({ id: i, wedding: s.clock, dual: true, home: 0, pledge: 0, decor: 0, petals: 0 });
       b.partner = i;
       p.partnerDays = 0;
       p.ending |= 2;
       p.mood = 1;
-      letter(b, i, 9, s.clock, 5);
+      if (!bamboo) letter(b, i, 9, s.clock, 5);
       return true;
     }
     return false;
@@ -772,6 +801,7 @@ var YunBuild = (function(exports) {
     return hit2;
   }
   function hit(m, u, n, swarm = false) {
+    var _a, _b, _c;
     let d = Math.round(n);
     if (swarm && m.minions > 0) {
       const a = Math.min(d, m.minions);
@@ -791,12 +821,14 @@ var YunBuild = (function(exports) {
     u.dealt += d;
     if (m.formation === 1 && d) hurt(u, Math.min(u.max * 0.06, d * 0.12));
     if (m.formation === void 0 && m.kind === 0 && m.target === 2 && m.phase === 0 && m.hp <= m.max * 0.2) {
+      m.peak = Math.max((_a = m.peak) != null ? _a : 0, Math.min(m.max - 1, m.max - m.hp));
       m.phase = 1;
       m.hp += Math.round(m.max * 0.3);
       write(m, "朱雀涅槃，重燃三成气血");
     }
     if (m.formation === void 0 && m.kind === 0 && m.target === 6) m.phase = m.hp <= m.max * 0.35 ? 2 : m.hp <= m.max * 0.7 ? 1 : 0;
-    m.earned = Math.max(m.earned, Math.floor((m.max - m.hp) * 4 / m.max));
+    if (m.kind === 0 && m.formation === void 0) m.peak = Math.max((_b = m.peak) != null ? _b : Math.ceil(m.max * m.earned / 4), m.max - m.hp);
+    m.earned = Math.max(m.earned, Math.floor(((_c = m.peak) != null ? _c : m.max - m.hp) * 4 / m.max));
   }
   function snapshot(m) {
     return m.team.map((u) => ({
@@ -1012,6 +1044,7 @@ var YunBuild = (function(exports) {
   }
   const difficultyNames = ["普通", "试炼", "绝境"];
   const healthScale = [1, 3, 4];
+  const trialLevel = 1;
   function lock(s, kind, id, drill = false) {
     const b = bonds(s), d = bossDay(s);
     if (b.raid) return "请先完成当前战斗并查看战报";
@@ -1036,12 +1069,13 @@ var YunBuild = (function(exports) {
     const linked = links.findIndex(([a, c], k) => bit(b.joints, k) && ids.includes(a) && ids.includes(c));
     return b.partners.some((m) => ids.includes(m.id) && b.people[m.id].points >= 1e3) ? -2 : linked;
   }
-  function begin(G, s, kind, target, difficulty = 0, drill = false, formation) {
+  function begin(G, s, kind, target, legacyLevel = 0, drill = false, formation) {
     var _a, _b;
+    const difficulty = kind === 0 && formation === void 0 ? trialLevel : 0;
     const b = bonds(s);
     if (formation !== void 0) {
-      if (!Number.isInteger(formation) || ((_a = formations[formation]) == null ? void 0 : _a.boss) !== target || s.paths.floor !== 81 || b.raid || !b.party.length || !drill || difficulty !== 0 || kind !== 0) return false;
-    } else if (!Number.isInteger(difficulty) || !healthScale[difficulty] || typeof drill !== "boolean" || kind !== 0 && (difficulty || drill) || lock(s, kind, target, drill)) return false;
+      if (!Number.isInteger(formation) || ((_a = formations[formation]) == null ? void 0 : _a.boss) !== target || s.paths.floor !== 81 || b.raid || !b.party.length || !drill || legacyLevel !== 0 || kind !== 0) return false;
+    } else if (!Number.isInteger(legacyLevel) || !healthScale[legacyLevel] || typeof drill !== "boolean" || kind !== 0 && (legacyLevel || drill) || lock(s, kind, target, drill)) return false;
     const d = bossDay(s), ids = kind === 3 ? [] : b.party.slice(0, kind === 0 ? 4 : 2);
     const st = G.stats(s);
     function unit(id, hp, atk, def, role, plan2, skill) {
@@ -1113,6 +1147,7 @@ var YunBuild = (function(exports) {
       m.tally = { uses: 0, damage: 0, blocked: 0 };
     }
     if (formation !== void 0) prepare(G, m, formation);
+    if (kind === 0 && formation === void 0) m.peak = 0;
     b.raid = m;
     if (kind === 0 && !drill) b.worldDay = d;
     if (kind === 1) b.expDay = d;
@@ -1121,17 +1156,29 @@ var YunBuild = (function(exports) {
     return true;
   }
   const nameOf = (m) => m.formation !== void 0 ? formations[m.formation].name : m.kind === 3 ? roster[m.target].name : m.kind === 2 ? "镇岳金狮 · 宗门大比" : m.kind === 1 ? "镇岳金狮 · 试剑台" : bosses[m.target][0];
+  function progress(m) {
+    var _a;
+    return Math.min(1, Math.max((_a = m.peak) != null ? _a : 0, m.max - m.hp, Math.ceil(m.max * m.earned / 4)) / m.max);
+  }
   function prize(m) {
-    return 1 + m.earned * (1 + (m.kind === 0 ? m.target : 0)) + (m.first ? 5 : 0);
+    if (m.drill) return 0;
+    if (m.kind !== 0) return 1 + m.earned;
+    if (m.peak === void 0 && m.status) return 1 + m.earned * (1 + m.target) + (m.first ? 5 : 0);
+    const fraction = progress(m);
+    return fraction > 0 ? 1 + Math.floor(fraction * 4 * (m.target + 1)) + (m.first ? 5 : 0) : 0;
   }
   function settle(s, m, withdraw = false) {
     var _a;
     const b = bonds(s);
     if (m.status) return;
+    if (m.kind === 0 && m.formation === void 0) {
+      m.peak = Math.round(progress(m) * m.max);
+      m.earned = Math.floor(4 * m.peak / m.max);
+    }
     const win = !m.hp;
     m.status = withdraw ? 3 : win ? 1 : 2;
     if (m.formation !== void 0) return finishFormation(b, m);
-    if (m.drill) return;
+    if (m.drill || m.kind === 0 && !m.peak) return;
     recallWin(b, m);
     if (win && m.kind === 0 && m.difficulty) {
       const times = (_a = b.honors) != null ? _a : b.honors = Array(14).fill(0);
@@ -1195,11 +1242,14 @@ var YunBuild = (function(exports) {
     nameOf,
     plan,
     prize,
+    progress,
     surgeAt,
     surrender,
+    trialLevel,
     turn,
     week
   }, Symbol.toStringTag, { value: "Module" }));
+  const last = roster.length - 1;
   const num = (v, max = 1e14, min = 0) => Number.isSafeInteger(v) && v >= min && v <= max;
   const vec = (v, length, max = 1e12) => Array.isArray(v) && v.length === length && v.every((n) => num(n, max));
   const unique = (ids) => new Set(ids).size === ids.length;
@@ -1208,7 +1258,8 @@ var YunBuild = (function(exports) {
     var _a;
     const form = m == null ? void 0 : m.formation;
     if (form !== void 0 && (!num(form, 2) || !m.drill || m.difficulty !== 0 || m.target !== formations[form].boss)) return false;
-    if (!m || !num(m.kind, 3) || !num(m.target, m.kind === 3 ? 19 : m.kind === 0 ? 6 : 7) || !num(m.status, 3) || !num(m.turn, m.cap) || m.cap !== (form !== void 0 ? formations[form].cap : m.kind === 0 ? 15 : 10) || !num(m.when, b.day) || m.kind === 0 && !m.drill && m.when !== b.worldDay || m.kind === 3 && !b.people[m.target] || !num(m.max) || !m.max || !num(m.hp, m.max) || !num(m.earned, m.kind === 3 ? 6 : 4) || !num(m.event, 5) || !num(m.charge, 3) || !num(m.pair, links.length - 1, -2) || !num(m.art, 24, -1) || !num(m.artifact, 4, -1) || !Number.isFinite(m.pet) || m.pet < 0 || m.pet > 1e3 || !Array.isArray(m.team) || !m.team.length || m.team.length > 5 || ((_a = m.team[0]) == null ? void 0 : _a.id) !== -1 || !num(m.focus, m.team.length - 1) || !Array.isArray(m.logs) || m.logs.length > 48 || m.logs.some((x) => typeof x !== "string" || x.length > 160)) return false;
+    if (!m || !num(m.kind, 3) || !num(m.target, m.kind === 3 ? last : m.kind === 0 ? 6 : 7) || !num(m.status, 3) || !num(m.turn, m.cap) || m.cap !== (form !== void 0 ? formations[form].cap : m.kind === 0 ? 15 : 10) || !num(m.when, b.day) || m.kind === 0 && !m.drill && m.when !== b.worldDay || m.kind === 3 && !b.people[m.target] || !num(m.max) || !m.max || !num(m.hp, m.max) || !num(m.earned, m.kind === 3 ? 6 : 4) || !num(m.event, 5) || !num(m.charge, 3) || !num(m.pair, links.length - 1, -2) || !num(m.art, 24, -1) || !num(m.artifact, 4, -1) || !Number.isFinite(m.pet) || m.pet < 0 || m.pet > 1e3 || !Array.isArray(m.team) || !m.team.length || m.team.length > 5 || ((_a = m.team[0]) == null ? void 0 : _a.id) !== -1 || !num(m.focus, m.team.length - 1) || !Array.isArray(m.logs) || m.logs.length > 48 || m.logs.some((x) => typeof x !== "string" || x.length > 160)) return false;
+    if (m.peak !== void 0 && (m.kind !== 0 || form !== void 0 || !num(m.peak, m.max))) return false;
     if (m.drill !== void 0 || m.difficulty !== void 0 || m.tally !== void 0) {
       if (m.kind !== 0 || typeof m.drill !== "boolean" || !num(m.difficulty, 2) || !m.tally || !num(m.tally.uses, m.turn) || !num(m.tally.damage) || !num(m.tally.blocked)) return false;
       const base = Math.round(1.099 ** (18 + m.target * 9) * (1580 + m.target * 75));
@@ -1216,7 +1267,7 @@ var YunBuild = (function(exports) {
     }
     for (const k of ["combo", "auto", "first"]) if (typeof m[k] !== "boolean") return false;
     if (![m.power, m.shield, m.minions, m.poison, m.burn, m.phase, m.weaken, m.mastery, m.tactic, m.ward].every((n) => num(n))) return false;
-    return m.team.every((u) => u && num(u.id, 19, -1) && (u.id === -1 || b.people[u.id]) && num(u.hp, u.max) && num(u.max) && u.max > 0 && num(u.plan, 6) && num(u.role, 7) && typeof u.revived === "boolean" && [u.atk, u.def, u.skill, u.dealt, u.taken, u.healed, u.control, u.guard, u.frozen].every((n) => num(n))) && unique(m.team.map((u) => u.id));
+    return m.team.every((u) => u && num(u.id, last, -1) && (u.id === -1 || b.people[u.id]) && num(u.hp, u.max) && num(u.max) && u.max > 0 && num(u.plan, 6) && num(u.role, 7) && typeof u.revived === "boolean" && [u.atk, u.def, u.skill, u.dealt, u.taken, u.healed, u.control, u.guard, u.frozen].every((n) => num(n))) && unique(m.team.map((u) => u.id));
   }
   function validatePartners(b, clock) {
     const valid = (m) => num(m.wedding, clock) && typeof m.dual === "boolean" && num(m.home, 2) && num(m.pledge, 14) && num(m.decor) && num(m.petals);
@@ -1234,7 +1285,7 @@ var YunBuild = (function(exports) {
     for (const m of b.partners) {
       if (!m || !num(m.id, b.people.length - 1) || ids.has(m.id) || !valid(m)) return false;
       const p = b.people[m.id];
-      if (!(p == null ? void 0 : p.token) || !p.confess || p.chapter !== 8) return false;
+      if (!(p == null ? void 0 : p.token) || !p.confess || m.id !== bambooId && p.chapter !== 8) return false;
       ids.add(m.id);
     }
     return ids.size ? ids.has(b.partner) : b.partner === -1;
@@ -1243,18 +1294,24 @@ var YunBuild = (function(exports) {
     var _a;
     const b = s.bonds;
     if (b === void 0) return true;
+    if (Array.isArray(b == null ? void 0 : b.people) && Array.isArray(b.strategy) && b.people.length === 20 && b.strategy.length === 20) {
+      b.people.push(null);
+      b.strategy.push(0);
+      if (Array.isArray(b.memories) && b.memories.length === totalLetters - 1) b.memories.push(0);
+    }
     const book = b == null ? void 0 : b.towerBook;
-    if (book !== void 0 && (s.paths.floor !== 81 || !book || !num(book.week, week(b.day)) || !vec(book.times, 3, 12) || !vec(book.best, 3, 12) || !num(book.flawless, 7) || !num(book.allies, 1048575) || book.best.some((v, i) => v > formations[i].cap || book.times[i] > formations[i].cap || book.times[i] && (!v || v > book.times[i])))) return false;
+    if (book !== void 0 && (s.paths.floor !== 81 || !book || !num(book.week, week(b.day)) || !vec(book.times, 3, 12) || !vec(book.best, 3, 12) || !num(book.flawless, 7) || !num(book.allies, 2 ** roster.length - 1) || book.best.some((v, i) => v > formations[i].cap || book.times[i] > formations[i].cap || book.times[i] && (!v || v > book.times[i])))) return false;
     if (((_a = b == null ? void 0 : b.raid) == null ? void 0 : _a.formation) !== void 0 && s.paths.floor !== 81) return false;
     if ((b == null ? void 0 : b.honors) !== void 0 && !vec(b.honors, 14, 15)) return false;
-    if (!b || !num(b.day, today(s.clock)) || !num(b.elapsed, timeSlice - 1) || !num(b.partner, roster.length - 1, -1) || !num(b.chosen, 19, -1) || !num(b.flying, 19) || !num(b.ascend, 2) || !num(b.joints, 8191) || !num(b.victories, 127) || ![b.worldDay, b.expDay, b.leagueDay].every((d) => num(d, b.day, -1)) || ![b.hours, b.serial, b.medals, b.shards, b.gear, b.heroArt, b.leagueWins, b.visited, b.worldWins].every((n) => num(n)) || typeof b.heroRelic !== "boolean" || !vec(b.gifts, 12) || !vec(b.strategy, roster.length, 6) || !Array.isArray(b.people) || b.people.length !== roster.length || !Array.isArray(b.party) || b.party.length > 4 || !unique(b.party) || b.party.some((i) => !num(i, 19) || !b.people[i]) || !validatePartners(b, s.clock) || b.ascend && !b.people[b.flying]) return false;
+    if (!b || !num(b.day, today(s.clock)) || !num(b.elapsed, timeSlice - 1) || !num(b.partner, roster.length - 1, -1) || !num(b.chosen, last, -1) || !num(b.flying, last) || !num(b.ascend, 2) || !num(b.joints, 8191) || !num(b.victories, 127) || ![b.worldDay, b.expDay, b.leagueDay].every((d) => num(d, b.day, -1)) || ![b.hours, b.serial, b.medals, b.shards, b.gear, b.heroArt, b.leagueWins, b.visited, b.worldWins].every((n) => num(n)) || typeof b.heroRelic !== "boolean" || !vec(b.gifts, 12) || !vec(b.strategy, roster.length, 6) || !Array.isArray(b.people) || b.people.length !== roster.length || !Array.isArray(b.party) || b.party.length > 4 || !unique(b.party) || b.party.some((i) => !num(i, last) || !b.people[i]) || !validatePartners(b, s.clock) || b.ascend && !b.people[b.flying]) return false;
+    if (b.people[bambooId] && !s.clears[0] || b.bambooPending !== void 0 && (b.bambooPending !== true || !b.people[bambooId] || marriage(b, bambooId))) return false;
     for (const p of b.people) {
       if (p === null) continue;
       if (p && p.sent === void 0) p.sent = 0;
       if (!check(p) || !Object.keys(contact(s, 0)).every((key) => Object.hasOwnProperty.call(p, key)) || !num(p.lv, 80) || !num(p.chapter, 8) || !num(p.points, 1e3, 10) || !num(p.mood, 3) || !num(p.where, 7) || !num(p.need, 2) || !num(p.side, 7) || !num(p.hidden, 3) || !num(p.skill, 10, 1) || !num(p.gear, 10) || !num(p.style, 2) || typeof p.confess !== "boolean" || typeof p.token !== "boolean") return false;
     }
     if (b.memories !== void 0 && (!vec(b.memories, totalLetters, 5) || b.memories.some((state, i) => state && !b.people[author(i)]))) return false;
-    return Array.isArray(b.mail) && b.mail.length <= 40 && b.mail.every((m) => m && num(m.from, 19) && b.people[m.from] && num(m.kind, 9) && num(m.id, b.serial) && num(m.gift, 11) && num(m.stamp) && typeof m.claimed === "boolean") && unique(b.mail.map((m) => m.id)) && (b.raid === null || validFight(b.raid, b));
+    return Array.isArray(b.mail) && b.mail.length <= 40 && b.mail.every((m) => m && num(m.from, last) && b.people[m.from] && num(m.kind, 9) && num(m.id, b.serial) && num(m.gift, 11) && num(m.stamp) && typeof m.claimed === "boolean") && unique(b.mail.map((m) => m.id)) && (b.raid === null || validFight(b.raid, b));
   }
   function reconcile(s, used) {
     var _a;

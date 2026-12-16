@@ -14,8 +14,9 @@ async function sheet(name){
 }
 async function main(){
   const unique=new Set();
-  for(let i=0;i<28;i++){
-    const cols=i<20?6:3,img=await sheet('bonds/'+(i<20?'a'+i:'b'+(i-20)));
+  const count=B.roster.length;
+  for(let i=0;i<count+8;i++){
+    const cols=i<count?6:3,img=await sheet('bonds/'+(i<count?'a'+i:'b'+(i-count)));
     assert.equal(img.width,cols*img.height);
     for(let pose=0;pose<cols;pose++){
       const c=createCanvas(128,128),g=c.getContext('2d');
@@ -26,10 +27,11 @@ async function main(){
       unique.add(createHash('sha256').update(data).digest('hex'));
     }
   }
-  assert.equal(unique.size,144);
+  assert.equal(unique.size,count*6+24);
   await sheet('realmscapes');await sheet('sword-jade');
   const s=G.fresh(0,()=>.4);G.chooseRole(s,'male','行舟');s.lv=72;
-  for(const i of [0,2,5,8]){B.meet(s,i);Object.assign(s.bonds.people[i],{points:400,chapter:5});B.join(s,i)}
+  s.clears[0]=1;
+  for(const i of [0,2,5,B.bambooId]){B.meet(s,i);Object.assign(s.bonds.people[i],{points:400,chapter:5});B.join(s,i)}
   assert.ok(B.begin(G,s,0,6));
   const m=s.bonds.raid;
   const {art}=require('./offscreen.cjs');
@@ -84,7 +86,7 @@ async function main(){
   const held=renderer.bytes();assert.ok(held>0&&held<32*1048576);
   destroy();assert.equal(disposed,1);assert.ok(renderer.bytes()<held);
   // Reuse the exact same WebGL context for a duel and the ordinary encounter.
-  s.bonds.raid=null;assert.ok(B.begin(G,s,3,0));
+  s.bonds.raid=null;assert.ok(B.begin(G,s,3,B.bambooId));
   const disposeDuel=root.YunAlliance(node,s.bonds.raid,'male');
   turn(true);assert.notEqual(draw(2660),idle);disposeDuel();
   const {parseHTML}=require('linkedom');
@@ -92,6 +94,6 @@ async function main(){
   arena.getBoundingClientRect=()=>({width:W,height:H});
   renderer.draw({arena,w:W,h:H,density:1,now:3000,time:3,zone:0,female:false,mob:3,settings:{fps:60,quality:2,particles:1}});
   assert.notEqual(digest(),idle);renderer.destroy();
-  console.log('144 poses, formation / duel / dungeon, 1 WebGL context. Texture sample '+(held/1048576).toFixed(2)+' MiB');
+  console.log(unique.size+' poses, formation / duel / dungeon, 1 WebGL context. Texture sample '+(held/1048576).toFixed(2)+' MiB');
 }
 main().catch(e=>{console.error(e);process.exitCode=1});

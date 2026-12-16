@@ -76,16 +76,48 @@
   const divine=it=>it?.q===5;
   const divineCount=s=>s.vault.length+s.equip.filter(divine).length;
   const rand=(rng,size)=>Math.floor(rng()*size);
-  function rollFate(rng){
+  // School IDs and root IDs are both persisted, but in different orders.
+  function matchRoot(f,legacy=false){
+    const target=schools.findIndex(school=>school.element===roots[f.root].name);
+    const a=f.apt,high=Math.max(...a),index=a.indexOf(high);
+    if(a[target]<high){
+      // A legacy player may have trained around an existing aptitude. Preserve
+      // it where possible. New rolls only move the strongest value into place.
+      if(!legacy)a[index]=a[target];
+      a[target]=high;
+    }
+    if(a.some((v,i)=>i!==target&&v===high)){
+      if(high<100)a[target]++;
+      else for(let i=0;i<a.length;i++)if(i!==target&&a[i]===100)a[i]=99;
+    }
+    return f;
+  }
+  function rollFate(rng=Math.random){
     const root=rand(rng,roots.length),p=rng();
     const grade=p<.03?3:p<.18?2:p<.50?1:0;
     const apt=schools.map(()=>40+rand(rng,61));
     if(Math.max(...apt)<70)apt[rand(rng,schools.length)]=70+rand(rng,31);
-    return {root,grade,apt};
+    return matchRoot({root,grade,apt});
   }
   function reroll(s,rng=Math.random){
-    if(s.sex!==null)return '踏入仙途后无法重测';
+    if(s.sex!==null)return '请在角色属性中洗炼灵根';
     s.fate=rollFate(rng);return '';
+  }
+  const fateCost=5000;
+  function refineFate(s,rng=Math.random){
+    if(!s.sex)return '选角时可以免费重测';
+    if(s.fateOffer)return '请先决定上一次洗炼结果';
+    if(s.stones<fateCost)return '洗炼需要 '+fateCost+' 灵石';
+    s.fateOffer=rollFate(rng);
+    s.stones-=fateCost;
+    return '';
+  }
+  function chooseFate(s,accept){
+    if(!s.fateOffer||typeof accept!=='boolean')return '暂无待选的洗炼结果';
+    if(accept){s.fate=s.fateOffer;clampLife(s)}
+    delete s.fateOffer;
+    log(s,accept?'洗炼灵根，改为'+grades[s.fate.grade].name+roots[s.fate.root].name+'灵根。':'洗炼后保留了原有灵根和资质。');
+    return '';
   }
   function aptitude(s,school){
     const value=s.fate.apt[school];
@@ -120,11 +152,11 @@
     {name:'清心丹', icon:13, cost:110, desc:'静修速度 +'+clearBonus+'%，持续 10 分钟。重复服用延长时间，遇凝元丹暂停并保留剩余药效。'}
   ];
   const schools = [
-    { name:'青云剑宗', element:'金', motto:'一剑乘风，万里青云。', perk:'攻击 +15%', skill:'剑修', style:'剑气斩杀' },
-    { name:'灵犀谷', element:'木', motto:'草木有灵，生息不绝。', perk:'功法回复量 +'+valleyHealBonus+'%', skill:'灵修', style:'回春续航' },
-    { name:'玄天门', element:'土', motto:'引雷入体，山海为盾。', perk:'气血 +25%', skill:'体修', style:'护体反震' },
+    { name:'青云剑宗', element:'金', motto:'一剑乘风，万里青云。', perk:'攻击 +15%', skill:'金修', style:'剑气斩杀' },
+    { name:'灵犀谷', element:'木', motto:'草木有灵，生息不绝。', perk:'功法回复量 +'+valleyHealBonus+'%', skill:'木修', style:'回春续航' },
+    { name:'玄天门', element:'土', motto:'引雷入体，山海为盾。', perk:'气血 +25%', skill:'土修', style:'护体反震' },
     { name:'沧澜宫', element:'水', motto:'潮来月满，冰封万川。', perk:'受击减伤 8%', skill:'水修', style:'凝冰控场' },
-    { name:'赤霄殿', element:'火', motto:'一念燃灯，万里燎原。', perk:'暴击率 +8%', skill:'炎修', style:'灼烧追击' }
+    { name:'赤霄殿', element:'火', motto:'一念燃灯，万里燎原。', perk:'暴击率 +8%', skill:'火修', style:'灼烧追击' }
   ];
   // Keep the original nine IDs stable. Add the two new schools' basic arts,
   // then append the advanced pair for each school.
@@ -939,7 +971,11 @@
     // A trial has no loot or auto-repeat, and never counts as a dungeon clear.
     if(b.trial){s.trialWon=b.trial;b.wins=1;finish(s,'win');return}
     line(b,'击败'+beasts[m.id]+'！');const gear=loot(s,b,rng);
-    if(isBoss(b)){s.clears[b.z]++;b.wins++;endRound(s,'win');return gear}
+    if(isBoss(b)){
+      s.clears[b.z]++;b.wins++;
+      if(!b.z&&s.clears[0]===1&&Bonds.rescue(s))log(s,'青竹林救下许青筠，她对你一见倾心。','gold');
+      endRound(s,'win');return gear;
+    }
     if(elite(b.z,b.w)){
       const max=stats(s).hp,heal=Math.min(max-b.hp,Math.round(max*.15));
       if(heal>0){b.hp+=heal;line(b,'击破精英，气血回复 '+heal)}
@@ -964,6 +1000,7 @@
   // and one report so the estate cap and timed effects are processed once.
   function* settlement(s,now,rng=Math.random,{offline=false}={},batch=2048) {
     if(!Number.isFinite(now)||now<=s.clock)return null;
+    const hadBonds=!!s.bonds;
     const gap=now-s.clock,practice=Math.min(gap,CAP);
     // Both timestamps keep their own remaining time, including on old v3 saves.
     // Freeze the weaker effect during the full overlap, even over an offline gap.
@@ -1000,7 +1037,10 @@
       if(batch&&++steps%batch===0&&s.clock<end)yield 1-(end-s.clock)/practice;
     }
     s.clock=now;
-    if(s.bonds)Bonds.tick(s,practice);
+    if(s.bonds){
+      const met=s.bonds.people[Bonds.bambooId]?.met;
+      Bonds.tick(s,!hadBonds&&met!==undefined?Math.max(0,end-met):practice);
+    }
     if(gap>=60000){
       if(offline)log(s,'离线修炼 '+Math.floor(practice/60000)+' 分钟，修为 +'+Math.floor(amount)+'。','jade');
       const materials=[x.herbs,x.iron,x.wisdom,x.fruit,s.crafted,x.runes,x.sand].map((v,i)=>v-startMat[i]);
@@ -1164,6 +1204,13 @@
       !Array.isArray(s.equip)||s.equip.length!==4||
       !s.equip.every((g,i)=>g===null||(validGear(g)&&g.slot===i))||!Array.isArray(s.logs)||
       !s.logs.every(l=>typeof l.text==='string'&&Number.isFinite(l.time)))throw Error('存档格式不正确');
+    matchRoot(s.fate,true);
+    if(s.fateOffer!==undefined){
+      const f=s.fateOffer;
+      if(!s.sex||!f||!integer(f.root,roots.length-1)||!integer(f.grade,grades.length-1)||
+         !vec(f.apt,schools.length,100)||f.apt.some(v=>v<40)||Math.max(...f.apt)<70)throw Error('洗炼记录无效');
+      matchRoot(f,true);
+    }
     mergeDivineEquip(s);
     if(s.road===undefined||early){
       s.road=Road.init();
@@ -1257,7 +1304,7 @@
   }
   const api={Plans,applyPlan,previewRoute,routeStats,MAX,CAP,ESTATE_CAP,BAG,rank,need,ready,Road,Bonds,slots,props,qualities,pills,schools,spells,zones,beasts,powers,missions,realms,
     schoolArts,elementOf,resonance,studyLock,tiers,sword,gearRates,pillRates,bossGearRate,mutations,tactics,aura,rageBonus,recommended,
-    roots,grades,affixes,relics,dropOdds,divine,divineCount,rollFate,reroll,aptitude,bonuses,score,rollRelic,toggleLock,unequip,
+    roots,grades,affixes,relics,dropOdds,divine,divineCount,rollFate,reroll,refineFate,chooseFate,fateCost,aptitude,bonuses,score,rollRelic,toggleLock,unequip,
     realm,atGate,gates,requirements,breakthrough,chooseRole,startTrial,foe,isBoss,elite,nodeType,special,
     X,startTower,startVow,moveFor,monsterSkills,makeGear,legend,rollMods,clampLife,
     fresh,restore,rate,forecast,practiceStop,instant,breath,ringBonus,log,gain,ascend,breathe,boost,stats,skillFactor,spellHealFactor,price,forgePrice,sellPrice,item,itemName,isBetter,keep,equip,

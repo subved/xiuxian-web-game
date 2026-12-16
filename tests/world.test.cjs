@@ -350,7 +350,7 @@ const sequence=(...values)=>()=>values.length?values.shift():.5;
 const godItem=(s,slot)=>G.rollRelic(s,0,false,sequence(0,(slot+.5)/4));
 test('灵根阶品影响修速，五行有各自天赋，重测只在开局有效',()=>{
   const s=G.fresh(0,half);
-  assert.deepEqual(s.fate,{root:2,grade:0,apt:[70,70,70,70,70]});
+  assert.deepEqual(s.fate,{root:2,grade:0,apt:[70,70,70,71,70]});
   const speeds=[];
   for(const x of [.9,.25,.1,.02]){
     assert.equal(G.reroll(s,sequence(.2,x,0,0,0,0,.9)),'');
@@ -366,7 +366,7 @@ test('灵根阶品影响修速，五行有各自天赋，重测只在开局有�
   G.join(s,1);assert.deepEqual(reload(s).fate,f);
 });
 test('功法按所属宗门计算资质，影响学习、精进、额外伤害和治疗',()=>{
-  const s=G.fresh(0,sequence(.1,.9,0,.5,.999));s.lv=17;s.stones=2600;
+  const s=G.fresh(0,sequence(.9,.9,0,.5,.999));s.lv=17;s.stones=2600;
   assert.deepEqual(s.fate.apt,[40,70,100,70,70]);
   assert.equal(G.price(s,0),0);assert.equal(G.price(s,1),144);assert.equal(G.price(s,7),120);
   G.join(s,0);G.learn(s,0);assert.equal(G.price(s,0),90);

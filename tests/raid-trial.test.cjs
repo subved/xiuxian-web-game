@@ -9,13 +9,15 @@ function party(){
   }
   return s;
 }
-test('七位首领共享一次，普通、试炼、绝境仅改变气血与指定机制，免费试阵可续战且无收益',()=>{
+test('七位首领共享一次，旧难度参数均进入试炼，免费试阵可续战且无收益',()=>{
   for(let i=0;i<7;i++)for(const d of [0,1,2]){
     const s=party(),ref=structuredClone(s);
     assert.ok(B.begin(G,ref,0,i));
     assert.ok(B.begin(G,s,0,i,d));
     const b=s.bonds,m=b.raid;
-    assert.equal(m.max,ref.bonds.raid.max*[1,3,4][d]);assert.equal(m.power,ref.bonds.raid.power);
+    assert.equal(m.difficulty,1);
+    assert.equal(m.max,3*Math.round(1.099**(18+i*9)*(1580+i*75)));
+    assert.equal(m.max,ref.bonds.raid.max);assert.equal(m.power,ref.bonds.raid.power);
     while(B.turn(G,s))reload(s);
     assert.ok(m.status);b.raid=null;
     assert.ok(!B.begin(G,s,0,0));const before=structuredClone(s);
@@ -27,19 +29,74 @@ test('七位首领共享一次，普通、试炼、绝境仅改变气血与指�
 test('试炼第五轮手动合击可抵挡天威，气势与战报可读档，不能篡改倍率',()=>{
   const s=party();B.begin(G,s,0,6,2);
   const m=s.bonds.raid;m.auto=false;
-  for(const u of m.team){u.atk=20;u.hp=u.max=10000000;u.def=20}
+  for(const u of m.team){u.atk=20;u.hp=u.max=500000;u.def=20}
   while(m.turn<4)B.turn(G,s);
   const t=reload(s);
   assert.ok(B.surgeAt(m));assert.ok(B.turn(G,s,true));B.turn(G,t);
   assert.ok(m.tally.blocked>0&&m.tally.damage>0);
   assert.equal(m.tally.blocked,m.team.reduce((v,u,i)=>v+u.hp-t.bonds.raid.team[i].hp,0));
   assert.deepEqual(reload(s),s);
-  m.difficulty=1;assert.throws(()=>reload(s));
+  m.difficulty=2;assert.throws(()=>reload(s));
 });
 test('界面试阵不消耗首领次数，试炼实战确认才落档',()=>{
   const p=ui({[key]:JSON.stringify(party())});
-  p.click('#nav-bonds');p.click('page',4);p.click('difficulty',1);p.click('rehearse',6);p.click('sim',6);
+  p.click('#nav-bonds');p.click('page',4);assert.equal(p.document.querySelector('[data-a=y-difficulty]'),null);p.click('rehearse',6);p.click('sim',6);
   assert.ok(p.state().bonds.raid.drill);assert.equal(p.state().bonds.worldDay,-1);
   p.click('quit');p.click('surrender');p.click('finish');p.click('prep',6);p.click('begin',6);
   const b=p.state().bonds;assert.equal(b.raid.difficulty,1);assert.equal(b.worldDay,b.day);
+});
+test('正式战从首次有效伤害开始发勋章，按最高削血进度另发残页，撤退及读档只发一次',()=>{
+  for(const pct of [0,.0001,.24,.25,.49,.5,.74,.75,.99]){
+    const s=party();assert.ok(B.begin(G,s,0,6));
+    const m=s.bonds.raid;
+    m.peak=Math.ceil(m.max*pct);
+    // Healing can refill the visible health bar but cannot erase the best result.
+    m.hp=m.max;
+    const t=reload(s);assert.ok(B.surrender(t));
+    const b=t.bonds;
+    assert.equal(b.medals,pct?1+Math.floor(28*pct):0);
+    assert.equal(b.shards,Math.floor(4*pct));assert.equal(b.worldWins,0);
+    assert.equal(b.victories,0);assert.equal(b.raid.first,false);
+    assert.equal(b.medals,B.prize(b.raid));
+    assert.equal(b.gifts[8],1);assert.equal(b.honors,undefined);
+    const done=reload(t);assert.equal(B.surrender(done),false);assert.equal(B.turn(G,done),false);
+    assert.deepEqual(done,t);done.bonds.raid=null;assert.equal(B.begin(G,done,0,1),false);
+  }
+});
+test('试炼落败保留实际伤害进度，护盾与小怪不计，朱雀涅槃保留原伤害但不发首胜',()=>{
+  const s=party();B.begin(G,s,0,6);
+  const b=s.bonds,m=b.raid;
+  m.shield=1e8;assert.ok(B.turn(G,s));assert.equal(m.hp,m.max);
+  assert.equal(B.progress(m),0);
+  m.shield=0;
+  for(const u of m.team){u.atk=1000;u.max=u.hp=1e6}
+  while(B.turn(G,s)){}
+  assert.equal(m.status,2);assert.ok(B.progress(m)>0&&B.progress(m)<1);
+  assert.equal(b.medals,1+Math.floor(B.progress(m)*28));assert.equal(b.shards,Math.floor(4*B.progress(m)));
+  assert.equal(reload(s).bonds.medals,b.medals);
+  const t=party();B.begin(G,t,0,2);
+  const n=t.bonds.raid;
+  n.hp=Math.floor(n.max*.201);n.team[0].atk=Math.round(n.max*.05);
+  for(const u of n.team.slice(1))u.atk=1;
+  B.turn(G,t);assert.equal(n.phase,1);
+  assert.ok(B.progress(n)>.8&&n.hp>n.max*.3);
+  assert.ok(B.surrender(t));assert.equal(t.bonds.shards,3);assert.equal(t.bonds.victories,0);
+  const x=party();B.begin(G,x,0,0);
+  const w=x.bonds.raid;w.tactic=1;w.minions=1e8;
+  for(const u of w.team.slice(1))u.plan=1;
+  B.turn(G,x);assert.equal(B.progress(w),0);
+  w.peak=w.max+1;assert.throws(()=>reload(x));
+});
+test('旧普通和绝境战斗按原血量续打，跨日新开正式战一律为试炼',()=>{
+  for(const old of [0,2]){
+    const s=party();assert.ok(B.begin(G,s,0,3));
+    const m=s.bonds.raid;delete m.peak;
+    if(!old){delete m.difficulty;delete m.drill;delete m.tally}
+    else m.difficulty=old;
+    m.max=m.hp=m.max/3*B.healthScale[old];
+    const t=reload(s);assert.equal(t.bonds.raid.max,m.max);
+    B.turn(G,t);B.surrender(t);t.bonds.raid=null;
+    G.advance(t,t.clock+B.day);assert.ok(B.begin(G,t,0,3));
+    assert.equal(t.bonds.raid.difficulty,1);
+  }
 });

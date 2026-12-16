@@ -72,9 +72,9 @@ function setup(fps=60){
   }
   return {ctrl,scene,click,get,state,tick,poses,events,urls,art:window.YunScenery,settings};
 }
-test('V17.0 快照对照，70 组挂机、280 场试炼与 1862 个结算回合',()=>{
+test('V20.6 快照对照，70 组挂机、280 场试炼与 2059 个结算回合',()=>{
   assert.deepEqual(require('./combat-equivalence.cjs').compare(base),{
-    duels:280,rounds:1862,checksum:'66c8e711b63f307e5b883a4b7d6c79877396a4a9580be3b95d480059203151c6'
+    duels:280,rounds:2059,checksum:'17cdffd609f0c1823e329a710672530d1bedd978e24f8559751f8c06fce7d69b'
   });
 });
 for(const fps of [30,60])for(const quick of [false,true]){
@@ -85,12 +85,12 @@ for(const fps of [30,60])for(const quick of [false,true]){
     if(quick)click('fast');
     tick(2900);assert.equal(sky.width,810);assert.equal(sky.height,405);
     assert.ok(button===get('[data-a="y-fast"]'));
-    tick(10000);
-    assert.equal(t.events.length,9);assert.ok(t.events.some(e=>e.combo));
+    tick(20000);
+    assert.equal(t.events.length,15);assert.ok(t.events.some(e=>e.combo));
     const strikes=t.events.filter(e=>e.reply>=0);
-    assert.equal(strikes.length,8);
+    assert.equal(strikes.length,15);
     for(const e of strikes)assert.ok(t.poses.get(e.turn)?.has(1),'missing counter '+e.turn);
-    assert.equal(t.state().bonds.medals,34);
+    assert.equal(t.state().bonds.medals,23);
     assert.ok(sky===get('.partySky'));assert.ok(line===get('.yLineup'));
     assert.ok(scene().sleeping);click('finish');assert.equal(scene(),undefined);
     assert.ok(!get('.partySky'));

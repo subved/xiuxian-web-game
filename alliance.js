@@ -83,7 +83,7 @@ const signatures=[
   ['ice',0,0],['slice',8,1],['lotus',2,2],['vine',5,3],['impact',9,1],
   ['seal',1,0],['ice',3,2],['seal',3,3],['wing',10,2],['bolt',1,1],
   ['wing',4,3],['dart',7,2],['seal',8,1],['lotus',4,3],['vine',9,2],
-  ['slice',7,0],['wing',2,1],['spark',4,2],['bolt',0,3],['vine',2,0]
+  ['slice',7,0],['wing',2,1],['spark',4,2],['bolt',0,3],['vine',2,0],['seal',2,3]
 ];
 const bonds=['slice','lotus','ice','wing','seal','wing'];
 root.YunAlliance=function(node,m,sex,bench=false){

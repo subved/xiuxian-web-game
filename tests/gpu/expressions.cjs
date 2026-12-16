@@ -15,7 +15,7 @@ const features=[
   [428,357,518,339,484,436],[327,209,396,229,351,283],[335,301,411,268,411,356],[229,364,305,347,302,435],
   [340,221,414,238,377,281],[291,257,355,237,348,313],[299,341,403,296,401,413],[392,299,478,284,449,388],
   [350,328,443,291,431,396],[362,243,447,220,444,312],[290,317,364,316,342,388],[340,368,437,363,394,459],
-  [304,200,372,185,361,244],[393,228,467,241,405,305],[433,232,504,235,486,293],[276,255,347,233,336,311]
+  [304,200,372,185,361,244],[393,228,467,241,405,305],[433,232,504,235,486,293],[276,255,347,233,336,311],[280,275,371,272,331,354]
 ];
 const digest=data=>createHash('sha256').update(data).digest('hex');
 async function check(){
@@ -26,7 +26,11 @@ async function check(){
   const people=await loadImage(path.join(root,'art/bonds/people.webp'));
   assert.deepEqual([people.width,people.height],[680,544]);
   g.drawImage(people,0,0);
-  for(const {id} of B.roster)icons.add(digest(g.getImageData(id%5*136,Math.floor(id/5)*136,136,136).data));
+  for(const {id} of B.roster.slice(0,B.bambooId))icons.add(digest(g.getImageData(id%5*136,Math.floor(id/5)*136,136,136).data));
+  const icon=await loadImage(path.join(root,'art/bonds/i20.webp'));
+  assert.deepEqual([icon.width,icon.height],[136,136]);
+  g.clearRect(0,0,136,136);g.drawImage(icon,0,0);
+  icons.add(digest(g.getImageData(0,0,136,136).data));
   assert.equal(icons.size,B.roster.length);
   for(const {id,name} of B.roster){
     const atlas=await loadImage(path.join(root,'art/bonds/p'+id+'.webp'));

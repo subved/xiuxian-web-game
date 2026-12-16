@@ -20,17 +20,20 @@ test('同一存档可与全名录结缘，仍按人校验条件，不可重复�
   for(const {id} of B.roster){
     if(id)assert.ok(B.craft(s,5));
     const before=s.bonds?.gifts[5]??1;
+    if(id===B.bambooId)s.clears[0]=1;
     assert.ok(B.meet(s,id));
     const p=s.bonds.people[id];p.points=800;p.chapter=6;
     assert.equal(B.vow(s,id,0),false);
-    p.chapter=7;assert.ok(B.vow(s,id,0));assert.equal(B.vow(s,id,2),false);
-    assert.ok(B.vow(s,id,1));assert.equal(B.vow(s,id,2),false);
+    if(id!==B.bambooId){
+      p.chapter=7;assert.ok(B.vow(s,id,0));assert.equal(B.vow(s,id,2),false);
+      assert.ok(B.vow(s,id,1));assert.equal(B.vow(s,id,2),false);
+    }
     p.chapter=8;p.points=799;assert.equal(B.vow(s,id,2),false);
     p.points=800;assert.ok(B.vow(s,id,2));
     const after=structuredClone(s.bonds);
     for(const k of [0,1,2])assert.equal(B.vow(s,id,k),false);
     assert.deepEqual(s.bonds,after);
-    assert.equal(s.bonds.gifts[5],before-1);
+    assert.equal(s.bonds.gifts[5],before-Number(id!==B.bambooId));
   }
   const b=restore(s).bonds;
   assert.equal(b.partners.length,B.roster.length);

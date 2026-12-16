@@ -10,18 +10,19 @@ const lines=env.window.YunWhispers;
 function visit(ids=[],friend){
   const s=role(80);
   for(const id of [...ids,...(friend===undefined?[]:[friend])]){
+    if(id===B.bambooId)s.clears[0]=1;
     assert.ok(B.meet(s,id));
     Object.assign(s.bonds.people[id],{chapter:8,points:850,ending:1});
     if(id===friend)continue;
     if(!s.bonds.gifts[5])assert.ok(B.craft(s,5));
-    for(const step of [0,1,2])assert.ok(B.vow(s,id,step));
+    for(const step of id===B.bambooId?[2]:[0,1,2])assert.ok(B.vow(s,id,step));
   }
   const t=ui({[key]:JSON.stringify(s)});
   t.click('#nav-bonds');
   const dialog=t.document.getElementById('popup'),sheet=t.document.getElementById('sheet');
   return {...t,dialog,sheet,shows:text=>dialog.open&&dialog.textContent.includes(text)};
 }
-test('枕边私语在进入仙缘后加载，20 位成年道侣各有三段独立私语、六个不同后续',()=>{
+test('枕边私语在进入仙缘后加载，21 位成年道侣各有三段独立私语、六个不同后续',()=>{
   const page=read('index.html'),seen=new Set();
   assert.ok(page.indexOf('whispers.js?')>=0&&page.indexOf('whispers.js?')<page.indexOf('friends.js?'));
   assert.ok(!read('settlement.worker.js').includes('YunWhispers'));
@@ -41,7 +42,7 @@ test('枕边私语在进入仙缘后加载，20 位成年道侣各有三段独�
     }
   }
 });
-test('每段可重读或直接离开，全部一百二十个回应分别显示对应后续且存档不变',()=>{
+test('每段可重读或直接离开，全部一百二十六个回应分别显示对应后续且存档不变',()=>{
   for(const {id,name} of B.roster){
     const {click,state,shows,dialog}=visit([id]);
     click('profile',id);

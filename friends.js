@@ -15,14 +15,15 @@ function create({G,read,panel,btn,popup,close,notify,safe,n,openView,save,key,ac
   const tray=t=>`<div class="yTray">${t}</div>`;
   const card=t=>`<div class="yPaper">${t}</div>`;
   const strip=(names,on,k)=>`<div class="yStrip">${names.map((name,i)=>act(k,name,i,i===on?'sel':'')).join('')}</div>`;
-  const thumb=i=>i<0?'<i class="sprite s0 yThumb"></i>':`<i class="yThumb ${get(i)?.style?'gilt':''}" style="background-position:${i%5*25}% ${Math.floor(i/5)*100/3}%"></i>`;
+  const thumb=i=>i<0?'<i class="sprite s0 yThumb"></i>':i===B.bambooId?
+    `<i class="yThumb ${get(i)?.style?'gilt':''}" style="background-image:url(${base}i20.webp);background-size:100%"></i>`:`<i class="yThumb ${get(i)?.style?'gilt':''}" style="background-position:${i%5*25}% ${Math.floor(i/5)*100/3}%"></i>`;
   // Top-left of each 320px expression layer in the 640 × 960 portrait.
   // Indices follow the roster, so a change of mood never replaces the silhouette.
   const faceOrigins=[
     [73,204],[309,64],[248,184],[243,113],[313,233],
     [202,104],[213,169],[107,240],[217,114],[163,132],
     [191,203],[275,176],[236,194],[245,116],[167,201],
-    [229,250],[178,77],[270,119],[308,118],[152,129]
+    [229,250],[178,77],[270,119],[308,118],[152,129],[160,164]
   ];
   function face(i,k=0){
     const [x,y]=faceOrigins[i];
@@ -52,7 +53,7 @@ function create({G,read,panel,btn,popup,close,notify,safe,n,openView,save,key,ac
     });
   }
   const cg=(i,k=0)=>`<i class="yCG" role="img" aria-label="${N[i].book}" style="background-image:url(${base}c${i}.webp);background-position:${k*50}% 0"></i>`;
-  const label=i=>B.titles[B.grade(get(i),!!B.marriage(data(),i))];
+  const label=i=>i===B.bambooId&&get(i)?.points>=800&&!B.marriage(data(),i)?'倾心':B.titles[B.grade(get(i),!!B.marriage(data(),i))];
   const open=(title,body)=>popup(title,`<div class="yUI">${body}</div>`,'bonds');
   // Extra reading and follow-up questions are UI only. Existing chapter,
   // relationship and branch flags decide what can be read on every device.
@@ -109,9 +110,9 @@ function create({G,read,panel,btn,popup,close,notify,safe,n,openView,save,key,ac
       ${heading(filter===4?'道侣　'+b.partners.length+' 位':'仙缘录　'+count+' / '+N.length,tray(act('gallery','赏立绘',featured)+act('guide','玩法说明',0,'soft')))}
       ${strip(['全部','已结识','五宗','云游','道侣'],filter,'filter')}
       <div class="yGrid">${entries.map(r=>{
-        const i=r.id,f=get(i),locked=s.lv<r.lv;
+        const i=r.id,f=get(i),locked=s.lv<r.lv||i===B.bambooId&&!f;
         return `<button data-a="y-profile" data-id="${i}" class="yPerson ${locked?'locked':''}">
-          ${thumb(i)}<span><b>${r.name}${B.marriage(b,i)?' ♡':''}</b><small>${f?label(i)+' · '+f.points:locked?G.rank(r.lv)+'结识':r.title+' · 初识'}</small>${f?bar(f.points/10):''}</span></button>`;
+          ${thumb(i)}<span><b>${r.name}${B.marriage(b,i)?' ♡':''}</b><small>${f?label(i)+' · '+f.points:i===B.bambooId?'首通青竹林':locked?G.rank(r.lv)+'结识':r.title+' · 初识'}</small>${f?bar(f.points/10):''}</span></button>`;
       }).join('')}</div>${filter===4?tip(entries.length?'可在仙府的道侣名录中切换相处对象。':'尚未结缘。进入道友档案，选择「结缘」查看条件。'):tip('全部为本地故事人物。加入或离开宗门都不影响关系。')}`;
   }
   function guide(){
@@ -120,7 +121,7 @@ function create({G,read,panel,btn,popup,close,notify,safe,n,openView,save,key,ac
       row('人物传记','好感、相识时长和支线共同解锁八章。第六章的选择会影响第七章和尾声，通读后仍能选择知己或结缘。')+
       row('卷外篇','读完第三章可看「拾遗」，读完第八章可看「后日谈」。两种回应都能重读，不改变传记结局。')+
       row('闲聊','相处时点「交谈」可追问近况。第三、五、八章后各添一个话题，结缘后另有道侣私语。追问不限次数，只有每日首次交谈增加好感。')+
-      row('结缘','道侣人数不限。达到筑基后，与每位道友分别完成八章传记、表白、互赠信物，好感满 800 即可举行大典。男女修均可自由选择。')+
+      row('结缘','道侣人数不限。达到筑基后，与道友分别完成八章传记、表白、互赠信物，好感满 800 即可举行大典。男女修均可自由选择。首通青竹林救下许青筠后，可直接与她结缘，传记留待日后阅读。')+
       row('枕边私语','与道侣在仙府或「相处」中点开。约会、传音和道侣闲聊后也能接着聊。每段都能重选，不占每日次数，不改变好感。')+
       row('同心仙府','点「道侣名录」切换道侣。信物、花笺、纪念日和景致分别保存。双修可分别开关，静修取已开启的最高加成，上限 10%。每场破境试炼最多护法一次。')+
       row('仙盟','好感 200 且读完第三章即可上阵。金丹期开放组队游历、宗门大比和世界首领。')+
@@ -135,6 +136,7 @@ function create({G,read,panel,btn,popup,close,notify,safe,n,openView,save,key,ac
       <p>${r.alias} · ${r.female?'女':'男'}修 · ${B.roles[r.role]}</p><p>${r.temper}　${r.root}灵根</p>
       ${p?`<b>${label(i)}　${p.points} / 1000</b>${bar(p.points/10,'pink')}<small>${G.rank(p.lv)} · ${B.moods[p.mood]} · ${B.motions[p.where]}</small>`:`<small>${r.age} 岁 · 资质 ${r.apt}</small>`}</div></div>`;
     const quote=`<blockquote>「${p?B.relationText(s,i):r.lines[0]}」</blockquote>`;
+    if(!p&&i===B.bambooId)return top+quote+card(heading('青竹林 · 林深闻铃')+tip('首次通关青竹林，循着铃声找到被困的引路使。'))+tray(act('page','返回名录')+btn('zones','前往秘境','btn primary'));
     if(!p)return top+quote+tray(act('page','返回名录')+act('meet',s.lv>=r.lv?'结识'+r.name:G.rank(r.lv)+'开放',i,'main',s.lv<r.lv))+
       card(heading('《'+r.book+'》')+tip('夙愿 · '+r.goal)+cg(i));
     return top+strip(['相处','传记 '+p.chapter+'/8','档案','结缘'],tab,'tab')+
@@ -142,7 +144,7 @@ function create({G,read,panel,btn,popup,close,notify,safe,n,openView,save,key,ac
   }
   function daily(i){
     const p=get(i),r=N[i],s=read();
-    return letters(i)+(p.chapter<8?row('《'+r.book+'》 · '+B.chapters[p.chapter],B.next(s,p)||'新篇章可以开启',act('tab','读传记',1,'main')):
+    return letters(i)+(i===B.bambooId?row('林深闻铃',B.marriage(data(),i)?'青竹林 · 初遇':'青竹林 · 可在「结缘」中回应她的心意',act('bamboo','重温初遇')):'')+(p.chapter<8?row('《'+r.book+'》 · '+B.chapters[p.chapter],B.next(s,p)||'新篇章可以开启',act('tab','读传记',1,'main')):
       tale(i)?row('后日谈 · '+tale(i).extra[1][0],'八章已读完 · 可重选回应',act('extra','阅读',1,'main')):'')+
       (p.need?row(p.need===1?'突破瓶颈':'历练负伤','清心丹 ×1 · 好感 +'+B.change(p,30),act('aid','出手相助',i,'main',!s.pills[2])):'')+
       whisperLink(i)+
@@ -288,10 +290,20 @@ function create({G,read,panel,btn,popup,close,notify,safe,n,openView,save,key,ac
       (B.bit(p.ending,2)?row('隐藏结局 · 岁月回音',B.stories[i][12]):'')+
       tip('传记可随时回顾，重复阅读不再发奖。'));
   }
+  function bamboo(revisit=false){
+    const i=B.bambooId,p=get(i);
+    if(!p)return;
+    const choice=!revisit&&!B.marriage(data(),i)&&p.points>=800;
+    reader('青竹林 · 林深闻铃',cg(i,0)+prose('林中重归寂静。你走了几步，身后忽有铃声，三短一长。拨开竹丛，一条红绳从雾里递了出来。|「别进来！拉住绳子，往你来时的方向走。」|你收紧红绳，循着绳上的结解开最后一道阵扣。雾散时，一名青衣少女跌出阵来，你伸手扶住了她。她还攥着半幅画满岔路的图，手心全是墨。|「我叫许青筠，青篁坞的引路使。山里走失的三个人都送出去了，偏偏把自己落在阵里。」|她把一对铜铃分开，递给你一枚，又把手缩了回去。|「等一等。谢你救我，是该行个礼的。这只铃却有别的意思。」|她认真行了一礼，抬眼时，脸颊已经红透。|「雾散的那一眼，我就喜欢上你了。你若也愿意，咱们便结为道侣。若想慢慢相识，明日我还来这儿，带你看竹海。」')+
+      tip('结识许青筠 · 初始好感 800　《竹里有归人》八章可日后阅读。')+
+      (choice?tray(act('close','先做朋友')+act('bambooAsk','回应心意',i,'main')):act('close','合卷',0,'main')));
+  }
   function romance(i){
     const b=data(),p=get(i),r=N[i];
     const m=B.marriage(b,i);
     if(m)return row('同心相守','结缘于 '+hours(m.wedding),act('partner','回仙府',i,'main'));
+    if(i===B.bambooId)return card(row('引路铃 · 一见倾心','好感 800 即可结缘。两枚引路铃就是信物，不消耗白玉簪。',act('bambooAsk','回应心意',i,'main',p.points<800)))+
+      tip('结缘不受境界或传记进度限制。八章传记可随时继续阅读，其他道侣的关系保持不变。');
     return card(row('一 · 表明心意','好感 700，读完第七章',act('vow',p.confess?'已表白':'表白',0,'',p.confess||p.points<700||p.chapter<7))+
       row('二 · 互赠信物','以白玉簪换取「'+r.token+'」',act('vow',p.token?'已交换':'赠白玉簪',1,'',!p.confess||p.token||!b.gifts[5]))+
       row('三 · 结缘大典','筑基、好感 800、读完八章',act('proposal','立誓',i,'main',!p.token||p.chapter<8||p.points<800||read().lv<9)))+
@@ -353,7 +365,7 @@ function create({G,read,panel,btn,popup,close,notify,safe,n,openView,save,key,ac
   }
   function estate(){
     const b=data(),s=read(),m=B.marriage(b);
-    if(!m)return card(heading('仙府待归')+cg(2)+tip('道侣人数不限。达到筑基，与每位道友分别完成八章传记、表白和互赠信物，好感满 800 即可举行大典。')+
+    if(!m)return card(heading('仙府待归')+cg(2)+tip('道侣人数不限。达到筑基，与道友分别完成八章传记、表白和互赠信物，好感满 800 即可举行大典。')+
       act('page','前往仙缘录',0,'main'))+afterlife();
     const i=m.id,r=N[i],days=B.today(s.clock)-B.today(m.wedding);
     const list=b.partners,pos=list.indexOf(m),count=list.length;
@@ -429,22 +441,20 @@ function create({G,read,panel,btn,popup,close,notify,safe,n,openView,save,key,ac
     const m=data().raid;
     return m?card(row(B.nameOf(m),'第 '+m.turn+' 轮 · '+(m.status?'已结算':'进度已保存'),act('page',m.status?'查看战报':'继续战斗',7,'main'))):'';
   }
-  let difficulty=0;
   const form=m=>m.formation!==undefined?'通天塔 · '+B.floorFor(m.when,m.formation)+' 层':B.difficultyNames[m.difficulty||0]+(m.drill?' · 试阵':'');
   function world(){
     const b=data(),s=read(),used=b.worldDay>=B.bossDay(s);
     return `<div class="yWorld"><div><small>十方会猎 · ${used?'今日已挑战':'今日可挑战 1 次'}</small><h3>世界首领</h3>
       <p>七位首领共用一次机会<br>北京时间每日零点刷新</p></div><i style="background-image:url(${base}b6.webp)"></i></div>`+
       resume()+tray(act('page','调整队伍',3)+act('shop','兑换奖励 · '+b.medals)+(monitor?act('report','五人试阵') : ''))+
-      strip(['普通 · 1 倍','试炼 · 3 倍','绝境 · 4 倍'],difficulty,'difficulty')+
-      tip('倍率仅调整气血。三档共享每日一次，基础奖励相同。试阵可反复练习，不扣次、不发奖。'+
-        (difficulty?'第 5、9、13 轮追加天威，保留合击到该轮可抵消额外伤害。取胜记入战绩。':''))+
+      tip('世界首领固定为试炼。第 5、9、13 轮会发动天威，可留合击抵消额外伤害。免费试阵不扣次、不发奖。')+
+      tip('正式战即使落败或撤退，也按首领气血削减的最高比例发勋章，每削减 25% 另得 1 张残页。回复不会扣回战果。')+
       B.bosses.slice(0,7).map(([title,desc],i)=>{
         const reason=B.lock(s,0,i),practiceLock=B.lock(s,0,i,true);
-        const best=difficulty&&b.honors?.[(difficulty-1)*7+i];
-        return `<div class="yBoss"><i style="background-image:url(${base}b${i}.webp)"></i><div><b>${title}${B.bit(b.victories,i)?' · 已胜':''}</b><small>${G.realms[i+2]}期 · ${desc}${best?' · 「'+B.difficultyNames[difficulty]+'·'+B.bosses[i][3]+'」最快 '+best+' 轮':''}</small></div>
+        const best=b.honors?.[i];
+        return `<div class="yBoss"><i style="background-image:url(${base}b${i}.webp)"></i><div><b>${title}${B.bit(b.victories,i)?' · 已胜':''}</b><small>${G.realms[i+2]}期 · ${desc}${best?' · 「试炼·'+B.bosses[i][3]+'」最快 '+best+' 轮':''}</small></div>
           <div class="yStarts">${!practiceLock?act('rehearse','试阵',i,'soft'):''}${act('prep',used?'已用完':!b.party.length&&s.lv>=18+i*9?'去组队':reason?'未开放':'挑战',i,'main',!!reason&&!(reason.startsWith('至少')))}</div></div>`;
-      }).join('')+tip('依次打掉 25%、50%、75%、100% 气血可得勋章与残页。首胜另得称号、5 勋章及 3 残页。');
+      }).join('')+tip('击败首领可获完整奖励。首胜另得称号、5 勋章及 3 残页。');
   }
   function prep(code,drill=false){
     const kind=Math.floor(code/100),id=code%100;
@@ -452,9 +462,9 @@ function create({G,read,panel,btn,popup,close,notify,safe,n,openView,save,key,ac
     const err=B.lock(read(),kind,id,drill);
     if(err){if(err.startsWith('至少'))nav(3);notify(err);return}
     const members=kind===3?[]:data().party.slice(0,kind===0?4:2);
-    open(drill?'免费试阵':'出战确认',heading(B.nameOf({target:id,kind})+(kind===0?' · '+B.difficultyNames[difficulty]:''))+
-      tip(drill?'仅练习本队阵容，不扣次数，无奖励，不计入战绩。':['所有世界首领每日合计 1 次。确认开战即消耗今日唯一机会，战败、撤退不返还。北京时间 0 点刷新。','本次消耗今日组队游历次数，不消耗世界首领次数。','本次消耗今日大比次数，不消耗世界首领次数。','友好切磋，不影响秘境和世界首领次数。'][kind])+
-      card(row('参战阵容',['主角',...members.map(i=>N[i].name)].join('、'))+row('规则',kind===0?B.bosses[id][1]+' · '+B.healthScale[difficulty]+' 倍气血 · 限 15 轮':'限 10 轮'))+
+    open(drill?'免费试阵':'出战确认',heading(B.nameOf({target:id,kind})+(kind===0?' · 试炼':''))+
+      tip(drill?'仅练习本队阵容，不扣次数，无奖励，不计入战绩。':['所有世界首领每日合计 1 次。开战即扣次，失败或撤退按最高削血比例领取部分奖励。北京时间 0 点刷新。','本次消耗今日组队游历次数，不消耗世界首领次数。','本次消耗今日大比次数，不消耗世界首领次数。','友好切磋，不影响秘境和世界首领次数。'][kind])+
+      card(row('参战阵容',['主角',...members.map(i=>N[i].name)].join('、'))+row('规则',kind===0?B.bosses[id][1]+' · 试炼 · 限 15 轮':'限 10 轮'))+
       tray(act('close','再想想')+act(drill?'sim':'begin',drill?'开始试阵':kind===0?'确认挑战 · 消耗 1 次':'确认开战',code,'main')));
   }
   function begin(code,drill=false){
@@ -463,7 +473,7 @@ function create({G,read,panel,btn,popup,close,notify,safe,n,openView,save,key,ac
     const reason=B.lock(s,kind,id,drill);
     if(reason){close();notify(reason);return}
     const before=JSON.stringify(data());
-    if(!B.begin(G,s,kind,id,kind===0?difficulty:0,drill))return;
+    if(!B.begin(G,s,kind,id,0,drill))return;
     if(kind===0){
       // Persist the entire active fight before allowing the first animation or reward.
       if(!save()){s.bonds=JSON.parse(before);notify('存档写入失败，本次未开战');return}
@@ -546,6 +556,7 @@ function create({G,read,panel,btn,popup,close,notify,safe,n,openView,save,key,ac
     if(!practice)return;
     nav(4);report();
   }
+  const percentLost=m=>B.progress(m)>0&&B.progress(m)<.001?'不足 0.1%':Math.floor(1000*B.progress(m))/10+'%';
   function battleResult(m){
     const stats=`<div class="yStats"><b>参战</b><b>输出</b><b>承伤</b><b>治疗</b><b>封招</b>${m.team.map(u=>
       `<span>${u.id<0?'主角':N[u.id].name}</span><span>${n(u.dealt)}</span><span>${n(u.taken)}</span><span>${n(u.healed)}</span><span>${u.control}</span>`).join('')}</div>`;
@@ -553,11 +564,12 @@ function create({G,read,panel,btn,popup,close,notify,safe,n,openView,save,key,ac
     if(m.first)rewards+=' · 首胜称号「'+B.bosses[m.target][3]+'」';
     if(m.status===1&&m.kind!==3)rewards+=[' · 凤凰翎羽 ×1',' · '+B.gifts[(m.when+1)%12]+' ×1',' · 心得 ×3'][m.kind];
     const battleInfo=m.tally?tip(form(m)+' · 合击 '+m.tally.uses+' 次，伤害 '+n(m.tally.damage)+' · 抵消天威伤害 '+n(m.tally.blocked)):'';
-    if(m.difficulty&&!m.drill&&m.status===1)rewards+=' · '+B.difficultyNames[m.difficulty]+'「'+B.bosses[m.target][3]+'」';
+    if(m.difficulty&&!m.drill&&m.status===1&&!m.first)rewards+=' · '+B.difficultyNames[m.difficulty]+'「'+B.bosses[m.target][3]+'」';
     if(m.formation!==undefined){
       const detail=m.status===1?'已有记录 · '+m.turn+' 轮'+(m.team.every(u=>u.hp&&!u.revived)?' · 全员未倒地':''):'可以调整队伍再战。';
       return card(heading(B.nameOf(m)+' · '+outcomes[m.status])+tip(detail)+battleInfo+stats+tray(act('finish','返回变阵',0,'main')));
     }
+    if(m.kind===0&&!m.drill)rewards='最高削血 '+percentLost(m)+' · '+(m.status===1?'胜利奖励':B.prize(m)?'部分奖励':'未造成有效伤害')+' · '+rewards;
     const lettersReady=!m.drill&&m.kind===0&&m.status===1&&data().memories?.some((v,k)=>v===1&&m.team.some(u=>u.id===B.author(k)));
     return card(heading(outcomes[m.status]+(m.drill?' · 试阵结束':' · 奖励已结算'))+battleInfo+(lettersReady?tip('有同伴留下短笺，收起战报后可去传书回信。'):'')+tip(m.drill?'未消耗次数，没有奖励。':rewards)+stats+tray(act('finish','收起战报',0,'main')));
   }
@@ -592,7 +604,7 @@ function create({G,read,panel,btn,popup,close,notify,safe,n,openView,save,key,ac
         if(!warn.hidden)text(warn,'下一轮 · '+B.bosses[m.target][2]+'引动天威，全队额外受创 '+(m.difficulty===2?23:15)+'% 气血。'+(m.charge>=3?'本轮合击可抵消！':'合击气势不足。'));
         text(round,m.turn+' / '+m.cap+' 轮');
         fill(bars[0],m);text(health,n(m.hp)+' / '+n(m.max));
-        text(state,m.shield?'护盾 '+n(m.shield):m.minions?'树卫 '+n(m.minions):m.kind===0?'达成 '+m.earned+' / 4 档':outcomes[m.status]);
+        text(state,m.shield?'护盾 '+n(m.shield):m.minions?'树卫 '+n(m.minions):m.formation!==undefined?'变阵':m.kind===0?'削血 '+percentLost(m):outcomes[m.status]);
         m.team.forEach((u,k)=>{
           fill(bars[k+1],u);text(hp[k],!u.hp?'倒下':u.frozen?'冰封':n(u.hp));
         });
@@ -760,10 +772,20 @@ function create({G,read,panel,btn,popup,close,notify,safe,n,openView,save,key,ac
     case 'confirmSeparate':
       if(B.vow(s,id,3)){nav(2);notify('已与'+N[id].name+'解除关系，过往仍存于传记')}
       return;
+    case 'bamboo':return bamboo(true);
+    case 'bambooAsk':{
+      const j=B.bambooId;
+      if(!get(j)||get(j).points<800||B.marriage(b,j))return;
+      return open('一对引路铃',cg(j,0)+(tale(j)?prose(tale(j).notes[1]):'')+tip('许青筠轻轻摇了摇手里的铜铃。「你愿意收下另一枚，与我结为道侣吗？」')+
+        tip('现在结缘不消耗白玉簪，八章传记仍可从头阅读。也可日后在「仙缘 → 许青筠 → 结缘」中回应。')+
+        tray(act('close','再想想')+act('bambooYes','结为道侣',j,'main')));
+    }
+    case 'bambooYes':
     case 'vow':{
-      const j=i;
+      const j=k==='bambooYes'?B.bambooId:i;
+      if(k==='bambooYes')id=2;
       if(id===3||!B.vow(s,j,id))return notify('结缘条件尚未满足');
-      if(id===2){nav(2);return open('良缘天成',`<div class="yCeremony">${cg(j,2)}<div>${thumb(-1)}<b>${safe(s.name)}　与　${r.name}</b>${thumb(j)}</div>
+      if(id===2){nav(2);return open('良缘天成',`<div class="yCeremony">${cg(j,2)}<div>${thumb(-1)}<b>${safe(s.name)}　与　${N[j].name}</b>${thumb(j)}</div>
         <p>愿同看山河岁月，共赴云外仙途。</p><small>${hours(B.marriage(b,j).wedding)} · 于栖云峰结缘</small></div>`+act('close','同归仙府',0,'main'))}
       const words=id?(tale(j)?.notes[1]||'以「'+r.token+'」为信，愿你常伴左右。'):r.lines[2];
       return open(id?'交换信物':'月下表白',`<div class="yTalk">${face(j,1)}<p>${words}</p></div>`+(id?tip('收到信物 · '+r.token):'')+act('close','珍藏此刻'));
@@ -804,7 +826,6 @@ function create({G,read,panel,btn,popup,close,notify,safe,n,openView,save,key,ac
       if(!save()){b.raid=null;notify('本机写档失败，未开战');return}
       autoRun=true;nav(7);return;
     }
-    case 'difficulty':difficulty=id;return draw(true);
     case 'rehearse':return prep(id,true);
     case 'sim':return begin(id,true);
     case 'prep':return prep(id);
@@ -815,7 +836,7 @@ function create({G,read,panel,btn,popup,close,notify,safe,n,openView,save,key,ac
     case 'comboMode':if(b.raid)b.raid.auto=!b.raid.auto;return;
     case 'combo':return advance(true);
     case 'focus':if(b.raid)b.raid.tactic=1-b.raid.tactic;return;
-    case 'quit':return open('撤退确认',tip(b.raid?.formation!==undefined?'本次不记录成绩，可随时重试。':b.raid?.drill?'结束本次试阵，不扣次数。':'本次挑战将结束，按当前已达档位发奖。已消耗的次数不返还。')+tray(act('close','继续战斗')+act('surrender','确认撤退',0,'warn')));
+    case 'quit':return open('撤退确认',tip(b.raid?.formation!==undefined?'本次不记录成绩，可随时重试。':b.raid?.drill?'结束本次试阵，不扣次数。':'本次挑战将结束，按已达进度发奖。已消耗的次数不返还。')+tray(act('close','继续战斗')+act('surrender','确认撤退',0,'warn')));
     case 'surrender':B.surrender(s);close();return;
     case 'finish':if(b.raid?.status){const {kind,target,formation}=b.raid;b.raid=null;if(formation!==undefined)return returnTower();if(kind===3)person(target);else nav(kind===0?4:3)}return;
     case 'ascend':if(!B.ascend(s))return notify('尚未满足飞升条件');
@@ -828,7 +849,7 @@ function create({G,read,panel,btn,popup,close,notify,safe,n,openView,save,key,ac
       tip('你们在仙庭种下第一株灵稻，天罡古卷精进一重。人间故友仍可通过传书联系。')+
       tray(act('profile','拜访司命',17)+act('profile','拜访云梦瑶',13)));
   }
-  return {alert,start,home,handle,draw,leave,pulse};
+  return {alert,start,home,handle,draw,leave,pulse,bamboo};
 }
 root.YunFriends={create};
 })(window);

@@ -1,10 +1,11 @@
+import {roster} from './roster';
 import type {Bonds,Match} from './model';
 import {marriage} from './model';
 
 // 0 unseen, 1 waiting for a reply, 2/3 choice, 4/5 journey completed.
 // Keep story progress outside the expiring gift queue. No extra daily claims.
 export const featured=[5,12,7];
-export const totalLetters=featured.length+20;
+export const totalLetters=featured.length+roster.length;
 export function author(index:number){return featured[index]??index-featured.length}
 export function remember(b:Bonds,index:number){
   if(!Number.isInteger(index)||index<0||index>=totalLetters||!b.people[author(index)])return;

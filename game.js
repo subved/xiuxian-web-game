@@ -136,6 +136,8 @@ $('settling').addEventListener('cancel',e=>e.preventDefault());
 function advanceClock(offline=away){
   const now=Date.now();
   if(!s.sex){s.clock=now;return null}
+  // Catch up characters who passed the forest before the encounter existed.
+  if(s.clears[0]&&!s.bonds?.people[G.Bonds.bambooId])G.Bonds.rescue(s);
   if(G.autoDungeon(s)&&now-s.clock>=1800000){
     replayDungeon(now,offline);return null;
   }
@@ -300,26 +302,44 @@ const sigil=i=>`<i class="sigil" aria-hidden="true" style="background-position:$
 const gearIcon=g=>G.divine(g)?sigil(5+g.slot):icon(8+g.slot);
 const dropPct=rate=>+(rate*100).toFixed(2)+'%';
 const divineOdds=(tier=0)=>`普通与精英每只 1/${n(G.dropOdds.mob/G.tiers[tier].drop)}，首领每只 1/${n(G.dropOdds.boss/G.tiers[tier].drop)}`;
-function fatePanel(picking=false){
-  const f=s.fate,root=G.roots[f.root],grade=G.grades[f.grade];
+const elementOrder=G.roots.map(root=>G.schools.findIndex(school=>school.element===root.name));
+function fatePanel(picking=false,f=s.fate,preview=false){
+  const root=G.roots[f.root],grade=G.grades[f.grade];
   const high=f.apt.indexOf(Math.max(...f.apt));
   return `<div class="birth">
     <div class="birthTop">${sigil(f.root)}
       <div><h4>${root.name}灵根 <span class="originGrade grade${f.grade}">${grade.name}</span></h4>
       <small><span>修炼 +${grade.speed}%</span> · <span>${G.affixes[root.key].label} +${root.value}%</span></small></div>
-      ${picking?btn('reroll','重测','btn smallbtn'):btn('aptInfo','详情','link')}</div>
+      ${preview?'':picking?btn('reroll','重测','btn smallbtn'):btn('aptInfo','详情','link')}</div>
     <div class="aptTitle"><strong>功法资质</strong><small>推荐 · ${G.schools[high].name}</small></div>
-    <div class="aptList">${G.schools.map((school,i)=>`<div class="apt apt${i}"><span>${school.skill}</span><b>${f.apt[i]}</b><i style="--ratio:${f.apt[i]}%"></i></div>`).join('')}</div>
+    <div class="aptList">${elementOrder.map(i=>`<div class="apt apt${i}${i===high?' rootPeak':''}"><span>${G.schools[i].skill}</span><b>${f.apt[i]}</b><i style="--ratio:${f.apt[i]}%"></i></div>`).join('')}</div>
   </div>`;
+}
+function fateAction(){
+  return btn('refine',s.fateOffer?'查看洗炼结果':'洗炼灵根 · '+n(G.fateCost)+' 灵石','btn smallbtn');
+}
+function refineDialog(){
+  const cost=G.fateCost;
+  if(s.fateOffer){
+    popup('择定灵根', '<h4>当前灵根</h4>'+fatePanel(false,s.fate,true)+
+      '<h4>此次洗炼</h4>'+fatePanel(false,s.fateOffer,true)+
+      '<p class="hint">已扣除 '+n(cost)+' 灵石。关闭后可回来选择。两种结果只能保留一套，取舍不再收费。</p>'+
+      '<div class="actions">'+btn('fateKeep','保留原有')+btn('fateTake','换用新灵根','btn primary')+'</div>','fateChoice');
+  }else{
+    popup('洗炼灵根',fatePanel(false,s.fate,true)+
+      '<p class="hint">花费 '+n(cost)+' 灵石重新随机五行、品阶与五项资质。本属性资质必定最高，品阶可能降低。可对比后保留原有结果，费用不退。境界、功法、宗门和装备均保留。</p>'+
+      '<p class="centertext">持有 '+n(s.stones)+' 灵石</p><div class="actions">'+btn('profile','返回')+
+      btn('fateRoll',s.stones<cost?'灵石不足':'确认花费 '+n(cost)+' 灵石','btn primary',0,s.stones<cost)+'</div>','fateRoll');
+  }
 }
 function aptitudeInfo(){
   popup('灵根与资质',`<p>五行决定战斗天赋。灵根品阶提供静修加成，${G.grades.map(g=>g.name+' +'+g.speed+'%').join('、')}。灵根不限制拜师，功法资质影响法术和研习花费。</p>
-    ${G.schools.map((school,i)=>{
-      const a=G.aptitude(s,i);
-      return `<div class="desc"><strong>${school.name} · ${school.element} · ${school.skill} ${a.value}/100</strong><small>法术威力 +${a.bonus}% · 学习与精进花费 −${a.discount}%</small></div>`;
+    ${elementOrder.map(i=>{
+      const school=G.schools[i],a=G.aptitude(s,i);
+      return `<div class="desc"><strong>${school.name} · ${school.skill} ${a.value}/100</strong><small>法术威力 +${a.bonus}% · 学习与精进花费 −${a.discount}%</small></div>`;
     }).join('')}
     <p class="hint">资质跟随法术所属宗门，影响额外伤害与回复。转宗和切换角色形象都会保留资质。</p>
-    <div class="actions">${btn('profile','返回属性')}${btn('spells','宗门功法','btn primary')}</div>`);
+    <div class="actions">${fateAction()}${btn('profile','返回属性')}${btn('spells','宗门功法','btn primary')}</div>`);
 }
 function showRoles(){
   roleChoice=s.sex||'male';
@@ -332,7 +352,7 @@ function showRoles(){
     </div>
     <label class="nameField">道号<input id="heroName" value="${safe(s.name)}" maxlength="8" autocomplete="off"></label>
     ${!s.sex?`<div id="birthRoll" aria-live="polite">${fatePanel(true)}</div>`:''}
-    <p class="hint">${!s.sex?'可免费重测灵根与资质，踏入仙途后固定。':'切换形象会保留灵根、功法资质和全部修行进度。'}</p>
+    <p class="hint">${!s.sex?'选角时可免费重测。本属性资质最高，入道后可用灵石洗炼。':'切换形象会保留灵根、功法资质和全部修行进度。'}</p>
     ${testing&&!s.sex?'<p class="trialCopy">独立试玩存档 · 不影响正式版角色</p>':''}
     <div class="actions">${s.sex?'':testing?btn('trial-new','3 倍试战','btn'):'<button class="link" id="introSound" data-a="fx-listen">聆听入山曲</button>'}${btn('confirmRole',s.sex?'确认更换':'踏入仙途','btn primary roleCTA')}</div>
     ${!s.sex&&!testing?'<div class="yunRestore">'+(cloud?btn('cloud-open','读取云端存档','link'):'')+btn('import','导入本机存档','link')+'</div>':''}`,'roles');
@@ -358,7 +378,7 @@ function collection(){
 function showProfile(){
   const st=G.stats(s);
   popup('道友名录',`<div class="summary"><span class="avatar">${icon(0)}</span><h4>${safe(s.name)} ${btn('rename',ico('edit')+'改名','link')}</h4><p>${G.rank(s.lv)} · ${G.schools[s.sect]?.name||'散修'}</p></div>
-    ${fatePanel()}
+    ${fatePanel()}<div class="actions">${fateAction()}</div>
     ${btn('collection','山海藏珍 · 称号与景致 ›','link')}${J.trainingLink()}
     <div class="facts">${[['战力',n(st.power)],['气血',n(st.hp)],['攻击',n(st.atk)],['防御',n(st.def)],['暴击率',st.crit+'%'],['暴击伤害',st.critDmg+'%'],['击败妖兽',n(s.kills)],['神装',G.divineCount(s)+' 件'],['通关秘境',n(sum(s.clears))+' 次'],['仙途指引',s.quest+' / '+G.missions.length]].map(([k,v])=>`<span>${k} <b>${v}</b></span>`).join('')}</div>
     <div class="actions profileLinks">${btn('roles','切换形象','btn smallbtn') }${btn('rates','修速明细','btn smallbtn')}${btn('realms','九境图','btn smallbtn')}</div>
@@ -1131,7 +1151,7 @@ function originalSave(){
   try{return localStorage.getItem(damaged)}catch{return null}
 }
 function settings(){
-  popup('洞府设置',`<div class="avHead"><small>${testing?'PixiJS 试玩 · V20.5':'山海同游　·　V20.5'}</small><strong>声画与观想</strong></div>
+  popup('洞府设置',`<div class="avHead"><small>${testing?'PixiJS 试玩 · V20.6':'竹铃初遇　·　V20.6'}</small><strong>声画与观想</strong></div>
     ${testing?'<div class="rule"><span>独立试玩存档</span>'+btn('trial-report','查看试玩报告','link')+'</div>':''}
     <div class="avMenu">${btn('fx-sound',ico(s.quiet?'mute':'audio')+'音乐与音效','avCell') }${btn('fx-graphic',ico('cog')+'画质与省电','avCell')}
     ${btn('fx-show',ico('sword')+'演武观景','avCell') }${btn('fx-gallery',ico('lotus')+'破境回顾','avCell')}</div>
@@ -1153,7 +1173,7 @@ function guide(){
     <div class="desc"><strong>丹房</strong><p>在「万象 · 丹房」用灵石炼制基础丹药，也可点击顶部丹药数进入。建造丹炉后，可以用灵草和玄铁炼制进阶灵丹，或设置自动炼丹。「药效管理」可查看剩余时间和服用丹药。</p></div>
     <div class="desc"><strong>炼器坊</strong><p>在「万象 · 炼器坊」选择已通关的秘境和装备部位，利用丹炉定向炼器。上古神装可用对应精魄与玄铁直接铸造。装备淬炼可洗练、重铸、铭刻和镶嵌宝石，套装一览可查看穿戴进度与加成。</p></div>
     <div class="desc"><strong>万象</strong><p>在「万象 · 法宝」查看寻宝任务，达标后手动领取。首件自动出战，之后可自由换宝。法宝共享祭炼，各自唤醒器灵。战斗中预约换宝，本轮结束生效。还可孵化灵卵、挑战通天塔。开辟灵田，经营洞府，自动积攒材料。奇遇会等你回来选择。</p></div>
-    <div class="desc"><strong>灵根与功法</strong><p>灵根品阶影响修炼速度，五行决定天赋。剑修、灵修、体修、水修、炎修资质越高，对应功法威力越强，研习花费越少。灵根不限制拜师。装配两门功法可触发五行效果，在功法页可查看详情和调整施法顺序。</p></div>
+    <div class="desc"><strong>灵根与功法</strong><p>灵根品阶影响修炼速度，五行决定天赋。金修、木修、水修、火修、土修中，与灵根同属性的资质最高。点头像可用灵石洗炼。资质越高，对应功法威力越强，研习花费越少。灵根不限制拜师。装配两门功法可触发五行效果，在功法页可查看详情和调整施法顺序。</p></div>
     <div class="desc"><strong>灵宠天赋</strong><p>灵宠出战后，骁勇、坚韧、长生、聪慧分别提升攻击、防御、气血、法术威力。变异时天赋加成翻倍。</p></div>
     <div class="desc"><strong>装备与神藏</strong><p>普通装备与神装共用剑、袍、佩、戒四个部位，每个部位只能穿一件。换装保留部位强化等级，一键穿戴按部位选择最高评分装备。</p><p>每件装备有 1 至 5 个随机词条。各境界均不再随机生成聚气，神戒与套装保留固定修速加成。普通难度神装掉率为${divineOdds()}，掉落或卸下后自动收入神藏。</p></div>
     <div class="desc"><strong>九境破关</strong><p>从炼气一重修至渡劫九重，共八十一重。通关青竹林且炼气九重修为圆满后，消耗一枚聚灵丹即可筑基。每逢九重，修为满后仍会积累。进入九境图，满足条件后手动破境。合体、大乘、渡劫各有一场试炼，通过后再确认破境。</p></div>
@@ -1217,6 +1237,23 @@ function act(a,id,target){
       if(error)notify(error);else collection();break;
     }
     case 'aptInfo':aptitudeInfo();break;
+    case 'refine':refineDialog();break;
+    case 'fateRoll':{
+      if(modal!=='fateRoll')break;
+      const balance=s.stones,error=G.refineFate(s);
+      if(error)notify(error);
+      else if(!save()){
+        s.stones=balance;delete s.fateOffer;
+        notify('存档写入失败，未扣除灵石');
+      }else refineDialog();
+      break;
+    }
+    case 'fateTake':case 'fateKeep':{
+      if(modal!=='fateChoice')break;
+      const error=G.chooseFate(s,a==='fateTake');
+      if(error)notify(error);else{showProfile();notify(a==='fateTake'?'新灵根已生效':'已保留原灵根')}
+      break;
+    }
     case 'reroll':if(!G.reroll(s))html('birthRoll',fatePanel(true));break;
     case 'roles':showRoles();break;
     case 'pickRole':choosePortrait(target.dataset.id);break;
@@ -1444,7 +1481,7 @@ function update(offline=away){
 }
 // Time, loot and lifecycle checkpoints live in update/save. Only pure UI commands
 // may omit the second write. New actions are persistent by default.
-const browse=new Set(('home zones journey bag spells pills sect close guide task settings profile aptInfo realms road rates '+
+const browse=new Set(('home zones journey bag spells pills sect close guide task settings profile aptInfo refine realms road rates '+
   'filter collection plans pace zone scout bagPage detail vault relicGuide mode import export raw-main raw-back new-save '+
   'y-gallery y-enlarge y-browse y-mood y-whispers y-whisper y-whisperReply y-read y-extra y-archive y-tab y-close '+
   'y-filter y-guide y-choose y-shop y-links y-hero y-fast y-run y-quit y-report').split(' '));
@@ -1512,5 +1549,10 @@ else if(!s.sex){
   if(warning)el.querySelector('.hint').append(' '+warning);
 }else if(warning)popup('存档提示','<p>'+warning+'</p>'+btn('close','确定','btn'));
 else if(onLoad?.offline)offReport(onLoad);
-setInterval(()=>{if(!document.hidden)update()},180);
+function encounter(){
+  if(!Y||!s.bonds?.bambooPending||blocked||paused||replayQueue.length||document.hidden||el.open||$('rite')?.open)return;
+  Y.bamboo();delete s.bonds.bambooPending;save();
+}
+encounter();
+setInterval(()=>{if(!document.hidden){update();encounter()}},180);
 })();

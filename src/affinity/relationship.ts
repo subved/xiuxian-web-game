@@ -1,5 +1,5 @@
 import {activeLinks,add,bit,bonds,canRecall,grade,letter,marriage,type Character,type Friend} from './model';
-import {day,gifts,links,needs,places,roster,today} from './roster';
+import {bambooId,day,gifts,links,needs,places,roster,today} from './roster';
 import {interludes,stories} from './stories';
 
 export const activities=['交谈','赠礼','论道','品茶','饮酒','游历','请教','切磋','约会','共炼','传音','委托','赠装'];
@@ -55,6 +55,7 @@ export function secret(s:Character,i:number,k:number){
 export function relationText(s:Character,i:number){
   const b=bonds(s),p=b.people[i]!,n=roster[i]!;
   const r=grade(p,!!marriage(b,i));
+  if(i===bambooId&&p.points>=800&&r<8)return n.lines[2]!;
   return n.lines[r>=8?3:r>=6?2:r>=3?1:0]!;
 }
 export function talk(s:Character,i:number){
@@ -117,15 +118,22 @@ export function vow(s:Character,i:number,step:number){
     if(b.partner===i)b.partner=b.partners[0]?.id??-1;
     return true;
   }
-  if(spouse||p.points<700||p.chapter<7)return false;
+  // Her paired bells are a separate invitation. No chapter rewards, other
+  // partners' tokens or ordinary proposal requirements are consumed here.
+  const bamboo=i===bambooId&&!!s.clears[0];
+  if(bamboo){
+    if(spouse||step!==2||p.points<800)return false;
+    p.confess=true;p.token=true;
+    delete b.bambooPending;
+  }else if(spouse||p.points<700||p.chapter<7)return false;
   if(step===0&&!p.confess){p.confess=true;return true}
   if(step===1&&p.confess&&!p.token&&b.gifts[5]!>0){
     b.gifts[5]!--;p.token=true;add(p,30);return true;
   }
-  if(step===2&&s.lv>=9&&p.token&&p.confess&&p.chapter===8&&p.points>=800){
+  if(step===2&&(bamboo||s.lv>=9&&p.chapter===8)&&p.token&&p.confess&&p.points>=800){
     b.partners.push({id:i,wedding:s.clock,dual:true,home:0,pledge:0,decor:0,petals:0});
     b.partner=i;p.partnerDays=0;p.ending|=2;p.mood=1;
-    letter(b,i,9,s.clock,5);return true;
+    if(!bamboo)letter(b,i,9,s.clock,5);return true;
   }
   return false;
 }

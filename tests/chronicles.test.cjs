@@ -9,15 +9,16 @@ vm.runInNewContext(read('chronicles.js'),env);
 const tales=env.window.YunTales;
 function visit(i,chapter=8,choice=0,married=false){
   const s=role(72);
+  if(i===B.bambooId)s.clears[0]=1;
   B.meet(s,i);
   const p=s.bonds.people[i];
   Object.assign(p,{chapter,points:850,age:360,travels:3,side:7,choices:choice<<5,ending:chapter===8?1:0});
-  if(married)for(const step of [0,1,2])assert.ok(B.vow(s,i,step));
+  if(married)for(const step of i===B.bambooId?[2]:[0,1,2])assert.ok(B.vow(s,i,step));
   const data={[key]:JSON.stringify(s)},t=ui(data),dialog=t.document.getElementById('popup');
   t.click('#nav-bonds');t.click('profile',i);
   return {...t,data,dialog,text:()=>dialog.textContent,has:q=>!!dialog.querySelector(q)};
 }
-test('20 本传记的扩写、两路回响、双选卷外篇与互动全部独立，正文不写入结算脚本',()=>{
+test('21 本传记的扩写、两路回响、双选卷外篇与互动全部独立，正文不写入结算脚本',()=>{
   const page=read('index.html');
   assert.ok(page.includes('chronicles.js?')&&page.indexOf('chronicles.js?')<page.indexOf('friends.js?'));
   assert.ok(!read('settlement.worker.js').includes('chronicles'));
@@ -115,8 +116,14 @@ test('四类礼物、信物、仙府共忆均按道友取词，奖励保持原�
       click('daily',1);click('give',g);assert.ok(text().includes(t.gift[k]));
       assert.equal(state().bonds.people[r.id].points,p.points+B.change(p,B.giftValue(r.id,g)));
     }
-    const {click,text,state}=visit(r.id);click('tab',3);click('vow',0);click('close');click('vow',1);
-    assert.ok(text().includes(t.notes[1]));click('close');click('proposal',r.id);click('vow',2);click('close');
+    const {click,text,state}=visit(r.id);click('tab',3);
+    if(r.id===B.bambooId){
+      click('bambooAsk',r.id);assert.ok(text().includes(t.notes[1]));click('bambooYes',r.id);
+    }else{
+      click('vow',0);click('close');click('vow',1);
+      assert.ok(text().includes(t.notes[1]));click('close');click('proposal',r.id);click('vow',2);
+    }
+    click('close');
     const old=state();old.clock+=8*B.day;
     const q=ui({[key]:JSON.stringify(old)});q.click('#nav-bonds');q.click('page',2);q.click('household',5);
     assert.ok(q.document.getElementById('popup').textContent.includes(t.notes[2]));

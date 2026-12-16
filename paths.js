@@ -194,7 +194,7 @@ function create(rewardDivisor=1){
     ['长明使','三种变阵均曾全员无倒地',s=>s.bonds?.towerBook?.flawless===7],
     ['山海知交','与八位不同同伴赢过变阵',s=>(s.bonds?.towerBook?.allies||0).toString(2).split('1').length>=9],
     ['试锋','试炼首领首胜',s=>s.bonds?.honors?.slice(0,7).some(Boolean)],
-    ['镇八荒','绝境首领首胜',s=>s.bonds?.honors?.slice(7).some(Boolean)],
+    ['镇八荒','试炼击败七位首领',s=>s.bonds?.honors?.slice(7).some(Boolean)||s.bonds?.honors?.slice(0,7).every(Boolean)],
     ['纸上春秋','收到三位挚友的短笺并续写结局',s=>s.bonds?.memories?.slice(0,3).every(v=>v>=4)]
   ];
   const scenery=[

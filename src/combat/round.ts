@@ -23,10 +23,14 @@ function hit(m:Match,u:Unit,n:number,swarm=false){
   d=Math.min(m.hp,d);m.hp-=d;u.dealt+=d;
   if(m.formation===1&&d)hurt(u,Math.min(u.max*.06,d*.12));
   if(m.formation===undefined&&m.kind===0&&m.target===2&&m.phase===0&&m.hp<=m.max*.2){
+    // The phoenix can revive even from a lethal hit. Preserve the pre-heal
+    // milestone, reserving 100% and the final shard for its actual defeat.
+    m.peak=Math.max(m.peak??0,Math.min(m.max-1,m.max-m.hp));
     m.phase=1;m.hp+=Math.round(m.max*.3);write(m,'朱雀涅槃，重燃三成气血');
   }
   if(m.formation===undefined&&m.kind===0&&m.target===6)m.phase=m.hp<=m.max*.35?2:m.hp<=m.max*.7?1:0;
-  m.earned=Math.max(m.earned,Math.floor((m.max-m.hp)*4/m.max));
+  if(m.kind===0&&m.formation===undefined)m.peak=Math.max(m.peak??Math.ceil(m.max*m.earned/4),m.max-m.hp);
+  m.earned=Math.max(m.earned,Math.floor((m.peak??(m.max-m.hp))*4/m.max));
 }
 
 // Capture deltas in a transient turn event. Never serialize them.

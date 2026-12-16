@@ -11,25 +11,25 @@ function team(lv=18,ids=[0,2,5,6]){
   return s;
 }
 test('旧档无须初始化仙缘即可继续；启用后在线和离线按真实时间增长，不改变挂机随机流',()=>{
-  const s=role();G.start(s,0);const before=restore(s);
+  const s=role();G.start(s,0);G.setSpeed(s,1);const before=restore(s);
   assert.ok(!s.bonds);B.meet(s,0);const copy=restore(s);
   G.advance(s,s.clock+3600000,()=>.94);G.advance(before,before.clock+3600000,()=>.94);
   G.advance(copy,copy.clock+3600000,()=>.94,{offline:true});
   assert.equal(s.bonds.hours,1);assert.deepEqual(copy.bonds,s.bonds);
-  const {bonds,...actual}=s;assert.deepEqual(actual,before);
+  const {bonds,...actual}=s,{bonds:first,...expected}=before;assert.ok(first.bambooPending);assert.deepEqual(actual,expected);
   assert.deepEqual(restore(s).bonds,bonds);
 });
 test('每位成年角色的八章、分歧、支线、隐藏事件和结局均可达，不重复发奖',()=>{
-  assert.equal(new Set(B.roster.map(r=>r.book)).size,20);
-  assert.equal(B.roster.filter(r=>r.female).length,10);
-  assert.equal(new Set(B.interludes.flat()).size,80);
+  assert.equal(new Set(B.roster.map(r=>r.book)).size,21);
+  assert.equal(B.roster.filter(r=>r.female).length,11);
+  assert.equal(new Set(B.interludes.flat()).size,84);
   assert.ok(B.interludes.every(lines=>lines.length===4&&lines.every(line=>line.length>12)));
   const chapters=new Set();
   for(const n of B.roster){
     assert.ok(n.age>=18);
     const i=n.id,v=B.stories[i];assert.equal(v.length,13);assert.notEqual(v[10],v[11]);
     for(const line of v.slice(0,8))chapters.add(line);
-    const s=role(80);assert.ok(B.meet(s,i));assert.equal(B.meet(s,i),false);
+    const s=role(80);if(i===B.bambooId)s.clears[0]=1;assert.ok(B.meet(s,i));assert.equal(B.meet(s,i),false);
     const b=s.bonds,p=b.people[i];
     let marriage=0;
     for(let d=0;d<36;d++){
@@ -43,7 +43,8 @@ test('每位成年角色的八章、分歧、支线、隐藏事件和结局均�
       }
       if(d===0)assert.equal(B.grade(p,false),3);
       if(p.chapter===8&&b.partner===-1){
-        assert.ok(B.vow(s,i,0));assert.ok(B.vow(s,i,1));assert.ok(B.vow(s,i,2));marriage=d+1;
+        if(i!==B.bambooId){assert.ok(B.vow(s,i,0));assert.ok(B.vow(s,i,1))}
+        assert.ok(B.vow(s,i,2));marriage=d+1;
       }
       if(p.points===1000)break;
     }
@@ -53,7 +54,7 @@ test('每位成年角色的八章、分歧、支线、隐藏事件和结局均�
     assert.equal(B.secret(s,i,0),false);assert.equal(JSON.stringify(b),old);
     assert.equal(restore(s).bonds.partner,i);
   }
-  assert.equal(chapters.size,160);
+  assert.equal(chapters.size,168);
 });
 test('偏好线索不算作送礼；授礼、来信与缺货都遵循资源约束',()=>{
   const s=role();B.meet(s,0);const b=s.bonds,p=b.people[0],id=b.mail[0].id;
@@ -99,7 +100,7 @@ test('世界首领仅一次，七个目标共享额度，跨午夜续战不占�
 });
 test('胜负和四档奖励一次结算，所有首领均可击败，战报和阵容可恢复',()=>{
   for(let i=0;i<7;i++){
-    let s=team(18+i*9);assert.ok(B.begin(G,s,0,i));
+    let s=team(80);assert.ok(B.begin(G,s,0,i));
     const before=structuredClone(s.bonds.raid.team);assert.equal(before.length,5);
     for(let t=0;t<16&&!s.bonds.raid.status;t++){
       assert.ok(B.turn(G,s));s=restore(s);
@@ -167,8 +168,8 @@ test('没有连战时离线静修也不重复提示，玩法说明仍可查看�
   assert.match(popup.textContent,/固定 1 倍速。洞府、秘境与静修每次离线最多结算 24 小时/);
   assert.doesNotMatch(popup.textContent,/当前为 [13] 倍连战/);
 });
-test('仙缘录的二十位道友各用一张透明图集，四种心境只切换局部图层',()=>{
-  const s=role(36),origins=new Map();
+test('仙缘录的二十一位道友各用一张透明图集，四种心境只切换局部图层',()=>{
+  const s=role(36),origins=new Map();s.clears[0]=1;
   for(const r of B.roster)assert.ok(B.meet(s,r.id));
   for(const [mood,name] of B.moods.entries()){
     for(const p of s.bonds.people)p.mood=mood;

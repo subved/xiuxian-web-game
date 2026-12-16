@@ -14,7 +14,9 @@ export function join(s:Character,i:number){
   b.party.push(i);return true;
 }
 export const difficultyNames=['普通','试炼','绝境'];
+// Older records may contain a normal or extreme encounter already in progress.
 export const healthScale=[1,3,4];
+export const trialLevel=1;
 export function lock(s:Character,kind:number,id:number,drill=false){
   const b=bonds(s),d=bossDay(s);
   if(b.raid)return '请先完成当前战斗并查看战报';
@@ -39,13 +41,14 @@ export function combo(s:Character,ids:number[]){
   const linked=links.findIndex(([a,c],k)=>bit(b.joints,k)&&ids.includes(a)&&ids.includes(c));
   return b.partners.some(m=>ids.includes(m.id)&&b.people[m.id]!.points>=1000)?-2:linked;
 }
-export function begin(G:World,s:Character,kind:number,target:number,difficulty=0,drill=false,formation?:number){
+export function begin(G:World,s:Character,kind:number,target:number,legacyLevel=0,drill=false,formation?:number){
+  const difficulty=kind===0&&formation===undefined?trialLevel:0;
   const b=bonds(s);
   if(formation!==undefined){
     if(!Number.isInteger(formation)||formations[formation]?.boss!==target||s.paths.floor!==81||
-       b.raid||!b.party.length||!drill||difficulty!==0||kind!==0)return false;
-  }else if(!Number.isInteger(difficulty)||!healthScale[difficulty]||typeof drill!=='boolean'||
-    (kind!==0&&(difficulty||drill))||lock(s,kind,target,drill))return false;
+       b.raid||!b.party.length||!drill||legacyLevel!==0||kind!==0)return false;
+  }else if(!Number.isInteger(legacyLevel)||!healthScale[legacyLevel]||typeof drill!=='boolean'||
+    (kind!==0&&(legacyLevel||drill))||lock(s,kind,target,drill))return false;
   const d=bossDay(s),ids=kind===3?[]:b.party.slice(0,kind===0?4:2);
   const st=G.stats(s);
   function unit(id:number,hp:number,atk:number,def:number,role:number,plan:number,skill:number):Unit{
@@ -71,6 +74,7 @@ export function begin(G:World,s:Character,kind:number,target:number,difficulty=0
     m.difficulty=difficulty;m.drill=drill;m.tally={uses:0,damage:0,blocked:0};
   }
   if(formation!==undefined)prepare(G,m,formation);
+  if(kind===0&&formation===undefined)m.peak=0;
   b.raid=m;
   if(kind===0&&!drill)b.worldDay=d;
   if(kind===1)b.expDay=d;
@@ -79,12 +83,27 @@ export function begin(G:World,s:Character,kind:number,target:number,difficulty=0
   return true;
 }
 export const nameOf=(m:Match)=>m.formation!==undefined?formations[m.formation]!.name:m.kind===3?roster[m.target]!.name:m.kind===2?'镇岳金狮 · 宗门大比':m.kind===1?'镇岳金狮 · 试剑台':bosses[m.target]![0];
-export function prize(m:Match){return 1+m.earned*(1+(m.kind===0?m.target:0))+(m.first?5:0)}
+// Measure the deepest HP loss reached, excluding damage to shields and
+// minions. Recovery never removes a milestone or pays for the same HP twice.
+export function progress(m:Match){
+  return Math.min(1,Math.max(m.peak??0,m.max-m.hp,Math.ceil(m.max*m.earned/4))/m.max);
+}
+export function prize(m:Match){
+  if(m.drill)return 0;
+  if(m.kind!==0)return 1+m.earned;
+  if(m.peak===undefined&&m.status)return 1+m.earned*(1+m.target)+(m.first?5:0);
+  const fraction=progress(m);
+  return fraction>0?1+Math.floor(fraction*4*(m.target+1))+(m.first?5:0):0;
+}
 function settle(s:Character,m:Match,withdraw=false){
   const b=bonds(s);if(m.status)return;
+  if(m.kind===0&&m.formation===undefined){
+    m.peak=Math.round(progress(m)*m.max);
+    m.earned=Math.floor(4*m.peak/m.max);
+  }
   const win=!m.hp;m.status=withdraw?3:win?1:2;
   if(m.formation!==undefined)return finishFormation(b,m);
-  if(m.drill)return;
+  if(m.drill||m.kind===0&&!m.peak)return;
   recallWin(b,m);
   if(win&&m.kind===0&&m.difficulty){
     const times=b.honors??(b.honors=Array(14).fill(0));

@@ -5,6 +5,7 @@ import * as C from './affinity/relationship';
 import * as P from './affinity/party';
 import {interludes,stories} from './affinity/stories';
 
+const last=R.roster.length-1;
 const num=(v:number,max=1e14,min=0)=>Number.isSafeInteger(v)&&v>=min&&v<=max;
 const vec=(v:number[],length:number,max=1e12)=>Array.isArray(v)&&v.length===length&&v.every(n=>num(n,max));
 const unique=(ids:number[])=>new Set(ids).size===ids.length;
@@ -12,7 +13,7 @@ const check=(o:object)=>!!o&&Object.values(o).every(x=>typeof x==='boolean'||num
 function validFight(m:M.Match,b:M.Bonds){
   const form=m?.formation;
   if(form!==undefined&&(!num(form,2)||!m.drill||m.difficulty!==0||m.target!==P.formations[form]!.boss))return false;
-  if(!m||!num(m.kind,3)||!num(m.target,m.kind===3?19:m.kind===0?6:7)||
+  if(!m||!num(m.kind,3)||!num(m.target,m.kind===3?last:m.kind===0?6:7)||
     !num(m.status,3)||!num(m.turn,m.cap)||m.cap!==(form!==undefined?P.formations[form]!.cap:m.kind===0?15:10)||!num(m.when,b.day)||
     (m.kind===0&&!m.drill&&m.when!==b.worldDay)||(m.kind===3&&!b.people[m.target])||
     !num(m.max)||!m.max||!num(m.hp,m.max)||!num(m.earned,m.kind===3?6:4)||!num(m.event,5)||
@@ -20,6 +21,7 @@ function validFight(m:M.Match,b:M.Bonds){
     !Number.isFinite(m.pet)||m.pet<0||m.pet>1000||!Array.isArray(m.team)||!m.team.length||m.team.length>5||
     m.team[0]?.id!==-1||!num(m.focus,m.team.length-1)||
     !Array.isArray(m.logs)||m.logs.length>48||m.logs.some(x=>typeof x!=='string'||x.length>160))return false;
+  if(m.peak!==undefined&&(m.kind!==0||form!==undefined||!num(m.peak,m.max)))return false;
   if(m.drill!==undefined||m.difficulty!==undefined||m.tally!==undefined){
     if(m.kind!==0||typeof m.drill!=='boolean'||!num(m.difficulty!,2)||!m.tally||
       !num(m.tally.uses,m.turn)||!num(m.tally.damage)||!num(m.tally.blocked))return false;
@@ -28,7 +30,7 @@ function validFight(m:M.Match,b:M.Bonds){
   }
   for(const k of ['combo','auto','first'] as const)if(typeof m[k]!=='boolean')return false;
   if(![m.power,m.shield,m.minions,m.poison,m.burn,m.phase,m.weaken,m.mastery,m.tactic,m.ward].every(n=>num(n)))return false;
-  return m.team.every(u=>u&&num(u.id,19,-1)&&(u.id===-1||b.people[u.id])&&
+  return m.team.every(u=>u&&num(u.id,last,-1)&&(u.id===-1||b.people[u.id])&&
     num(u.hp,u.max)&&num(u.max)&&u.max>0&&num(u.plan,6)&&num(u.role,7)&&typeof u.revived==='boolean'&&
     [u.atk,u.def,u.skill,u.dealt,u.taken,u.healed,u.control,u.guard,u.frozen].every(n=>num(n)))&&unique(m.team.map(u=>u.id));
 }
@@ -50,7 +52,7 @@ function validatePartners(b:M.Bonds,clock:number){
   for(const m of b.partners){
     if(!m||!num(m.id,b.people.length-1)||ids.has(m.id)||!valid(m))return false;
     const p=b.people[m.id];
-    if(!p?.token||!p.confess||p.chapter!==8)return false;
+    if(!p?.token||!p.confess||m.id!==R.bambooId&&p.chapter!==8)return false;
     ids.add(m.id);
   }
   return ids.size?ids.has(b.partner):b.partner===-1;
@@ -58,22 +60,30 @@ function validatePartners(b:M.Bonds,clock:number){
 function validate(s:M.Character){
   const b=s.bonds;
   if(b===undefined)return true;
+  // The pre-20.6 arrays used stable IDs 0–19. Never renumber contacts,
+  // pending letters, partner lists, team members or strategy assignments.
+  if(Array.isArray(b?.people)&&Array.isArray(b.strategy)&&b.people.length===20&&b.strategy.length===20){
+    b.people.push(null);b.strategy.push(0);
+    if(Array.isArray(b.memories)&&b.memories.length===Letters.totalLetters-1)b.memories.push(0);
+  }
   const book=b?.towerBook;
   if(book!==undefined&&(s.paths.floor!==81||!book||!num(book.week,P.week(b.day))||!vec(book.times,3,12)||
-     !vec(book.best,3,12)||!num(book.flawless,7)||!num(book.allies,1048575)||
+     !vec(book.best,3,12)||!num(book.flawless,7)||!num(book.allies,2**R.roster.length-1)||
      book.best.some((v,i)=>v>P.formations[i]!.cap||book.times[i]!>P.formations[i]!.cap||
        book.times[i]&&(!v||v>book.times[i]!))))return false;
   if(b?.raid?.formation!==undefined&&s.paths.floor!==81)return false;
   if(b?.honors!==undefined&&!vec(b.honors,14,15))return false;
-  if(!b||!num(b.day,R.today(s.clock))||!num(b.elapsed,M.timeSlice-1)||!num(b.partner,R.roster.length-1,-1)||!num(b.chosen,19,-1)||
-    !num(b.flying,19)||!num(b.ascend,2)||!num(b.joints,8191)||!num(b.victories,127)||
+  if(!b||!num(b.day,R.today(s.clock))||!num(b.elapsed,M.timeSlice-1)||!num(b.partner,R.roster.length-1,-1)||!num(b.chosen,last,-1)||
+    !num(b.flying,last)||!num(b.ascend,2)||!num(b.joints,8191)||!num(b.victories,127)||
     ![b.worldDay,b.expDay,b.leagueDay].every(d=>num(d,b.day,-1))||
     ![b.hours,b.serial,b.medals,b.shards,b.gear,b.heroArt,b.leagueWins,b.visited,b.worldWins].every(n=>num(n))||
     typeof b.heroRelic!=='boolean'||!vec(b.gifts,12)||!vec(b.strategy,R.roster.length,6)||
     !Array.isArray(b.people)||b.people.length!==R.roster.length||!Array.isArray(b.party)||b.party.length>4||
-    !unique(b.party)||b.party.some(i=>!num(i,19)||!b.people[i])||
+    !unique(b.party)||b.party.some(i=>!num(i,last)||!b.people[i])||
     !validatePartners(b,s.clock)||
     b.ascend&&!b.people[b.flying])return false;
+  if(b.people[R.bambooId]&&!s.clears[0]||b.bambooPending!==undefined&&
+     (b.bambooPending!==true||!b.people[R.bambooId]||M.marriage(b,R.bambooId)))return false;
   for(const p of b.people){
     if(p===null)continue;
     if(p&&p.sent===undefined)p.sent=0;
@@ -84,7 +94,7 @@ function validate(s:M.Character){
   }
   if(b.memories!==undefined&&(!vec(b.memories,Letters.totalLetters,5)||
      b.memories.some((state,i)=>state&&!b.people[Letters.author(i)])))return false;
-  return Array.isArray(b.mail)&&b.mail.length<=40&&b.mail.every(m=>m&&num(m.from,19)&&b.people[m.from]&&
+  return Array.isArray(b.mail)&&b.mail.length<=40&&b.mail.every(m=>m&&num(m.from,last)&&b.people[m.from]&&
      num(m.kind,9)&&num(m.id,b.serial)&&num(m.gift,11)&&num(m.stamp)&&typeof m.claimed==='boolean')&&
     unique(b.mail.map(m=>m.id))&&(b.raid===null||validFight(b.raid,b));
 }
