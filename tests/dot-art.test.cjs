@@ -63,9 +63,9 @@ test('点阵图集逐格检查透明边缘、主体、唯一姿势、角色编�
 test('仙府 23 人的眉眼与衣袍都保有细节，防止身体退回成块放大的旧图',async()=>{
   // Eyes and robes are sampled in the same 192 px sprite.
   const eyes=[
-    [128,42],[126,47],[125,47],[126,40],[126,45],[124,38],[127,44],[121,34],
-    [127,47],[124,37],[125,45],[120,38],[134,48],[124,46],[125,48],[128,47],
-    [122,43],[123,36],[128,40],[124,38],[127,38],[117,40],[122,45]
+    [126,34],[126,47],[125,47],[123,31],[126,45],[121,31],[127,44],[123,26],
+    [127,47],[124,30],[125,45],[114,28],[134,48],[124,46],[125,48],[128,47],
+    [122,43],[128,29],[119,28],[113,28],[129,28],[110,29],[122,45]
   ];
   const {data,info}=await sharp(path.join(base,'art/bonds/garden.webp')).ensureAlpha().raw().toBuffer({resolveWithObject:true});
   assert.equal(eyes.length,2+G.Bonds.roster.length);
@@ -91,6 +91,34 @@ test('仙府 23 人的眉眼与衣袍都保有细节，防止身体退回成块�
       if(data.readUInt32LE(a)!==data.readUInt32LE(a+4))detail++;
     }
     assert.ok(samples>1200&&detail>samples*.5,label+' 衣袍与脸部精度不匹配');
+  }
+});
+
+test('仙府 42 种双人组合脚底对齐，人物与手持物相向时留有空隙',async()=>{
+  const {data,info}=await sharp(path.join(base,'art/bonds/garden.webp')).ensureAlpha().raw().toBuffer({resolveWithObject:true});
+  const side=192,cols=4;
+  // The garden uses 40% wide cells with -5% margins on both sides.
+  // Their origins are 30% of the garden width apart. The second is mirrored.
+  const offset=side*30/40;
+  const names=['男修','女修',...G.Bonds.roster.map(a=>a.name)];
+  const edges=names.map((name,k)=>{
+    const right=new Int16Array(side).fill(-1);
+    for(let y=0;y<side;y++){
+      const row=(Math.floor(k/cols)*side+y)*info.width+k%cols*side;
+      for(let x=side-1;x>=0;x--)if(data[4*(row+x)+3]){
+        right[y]=x;
+        break;
+      }
+    }
+    assert.equal(right.findLastIndex(x=>x>=0),181,name+' 落脚位置');
+    return right;
+  });
+  for(const lead of [0,1])for(let k=2;k<names.length;k++){
+    for(let y=0;y<side;y++){
+      if(edges[lead][y]<0||edges[k][y]<0)continue;
+      const gap=offset+side-2-edges[lead][y]-edges[k][y];
+      assert.ok(gap>0,names[lead]+' 与 '+names[k]+' 在第 '+y+' 行重叠');
+    }
   }
 });
 
