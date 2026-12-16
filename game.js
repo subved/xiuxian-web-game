@@ -189,6 +189,7 @@ function mountViews(){
 }
 function glow(id,on){$('nav-'+id).querySelector('.dot').hidden=!on}
 function popup(title,markup,key='info'){
+  if(modal==='roles')window.YunArrival?.stop();
   modal=key;
   el.dataset.page=key;
   el.innerHTML=`<div class="popTitle"><h3>${title}</h3><button aria-label="关闭" data-a="close" class="cross">${ico('close')}</button></div><div class="popbody">${markup}</div><div id="insideNote" class="notice" role="status"></div>`;
@@ -203,6 +204,7 @@ function close(){
   if(paused||(!s.sex&&modal==='roles'))return;
   if(blocked)return recovery();
   if(!s.sex&&(modal==='cloud'||modal==='import')){showRoles();return}
+  if(modal==='roles'&&!mounting)window.YunArrival?.stop();
   if(el.open)el.close();
   clearModal();
 }
@@ -1214,7 +1216,7 @@ function originalSave(){
   try{return localStorage.getItem(damaged)}catch{return null}
 }
 function settings(){
-  popup('洞府设置',`<div class="avHead"><small>${testing?'PixiJS 试玩 · V20.19':'轻装入山　·　V20.19'}</small><strong>声画与观想</strong></div>
+  popup('洞府设置',`<div class="avHead"><small>${testing?'PixiJS 试玩 · V20.20':'云岫初开　·　V20.20'}</small><strong>声画与观想</strong></div>
     ${testing?'<div class="rule"><span>独立试玩存档</span>'+btn('trial-report','查看试玩报告','link')+'</div>':''}
     <div class="avMenu">${btn('fx-sound',ico(s.quiet?'mute':'audio')+'音乐与音效','avCell') }${btn('fx-graphic',ico('cog')+'画质与省电','avCell')}
     ${btn('fx-show',ico('sword')+'演武观景','avCell') }${btn('fx-gallery',ico('lotus')+'破境回顾','avCell')}</div>
@@ -1656,7 +1658,8 @@ function begin(){
     !window.YunSound||!document.querySelector('link[data-skin]')?.sheet)){
     if(el.open)el.close();
     delete document.body.dataset.hero;
-    $('arrival').querySelector('span').textContent='资源载入失败';
+    window.YunArrival?.stop();
+    $('arrivalTitle').textContent='资源载入失败';
     $('arrival').querySelector('button').style.animation='none';
     return;
   }
@@ -1674,6 +1677,7 @@ function begin(){
     if(warning)el.querySelector('.hint').append(' '+warning);
   }else if(warning)popup('存档提示','<p>'+warning+'</p>'+btn('close','确定','btn'));
   else if(onLoad?.offline)offReport(onLoad);
+  window.YunArrival?.started();
   encounter();
   setInterval(()=>{if(!document.hidden){update();encounter()}},180);
   if(pendingAction?.isConnected&&editing&&!blocked){
@@ -1687,6 +1691,7 @@ if(staged){
     document.body.dataset.starting='yes';
     document.body.dataset.hero='pending';
     showRoles();
+    window.YunArrival?.editor(el);
   }
   document.addEventListener('DOMContentLoaded',begin,{once:true});
 }else begin();

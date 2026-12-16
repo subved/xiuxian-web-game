@@ -4,20 +4,111 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#1a3039">
-<title>云岫问仙 · 轻装入山 V20.19</title>
+<title>云岫问仙 · 云岫初开 V20.20</title>
 <meta name="description" content="国风修仙放置游戏。经营洞府、闯荡十大秘境、结识二十一位道友，读个人传记、结为道侣、组队挑战世界首领，从炼气一重修至渡劫九重。">
 <link rel="icon" href="lotus.svg?v=dusk" type="image/svg+xml">
 <style>
   html,body{margin:0;background:#14272e}
   body:not([data-hero]) #app,body[data-hero] #arrival{display:none}
   body[data-starting] #app>:not(dialog):not(#vista){display:none}
-  #arrival{position:fixed;inset:0;display:grid;place-content:center;text-align:center;background:radial-gradient(ellipse at 52% 65%,#345856,#142736 76%);color:#fff8e6}
-  #arrival strong{font:600 1.95rem/1.8 var(--serif,serif);letter-spacing:.25em;text-indent:.25em}
-  #arrival span{font:1rem/2 var(--serif,serif);letter-spacing:.12em;color:#d2e5d9}
-  #arrival span:before,#arrival span:after{content:"";display:inline-block;width:2em;margin:0 .7em;vertical-align:middle;border-top:1px solid #cbad76}
-  #arrival button{position:absolute;bottom:17%;justify-self:center;color:inherit;background:none;border:1px solid #e3d0a0a1;border-radius:5px;padding:8px 18px;animation:offerRetry 0s 10s both}
+  #arrival{position:fixed;inset:0;display:grid;place-content:center;justify-items:center;text-align:center;background:radial-gradient(ellipse at 50% 73%,#4b766f,#203e46 54%,#10222e);color:#fff8e6;isolation:isolate}
+  #arrival>svg{position:absolute;inset:auto 0 0;width:100%;height:39%;z-index:-1}
+  #arrival strong{position:relative;font:600 clamp(2rem,8.8vw,2.7rem)/1.65 var(--serif,serif);letter-spacing:.23em;text-indent:.23em;text-shadow:0 3px 12px #08192266}
+  #arrival strong i{position:absolute;top:17%;left:103%;writing-mode:vertical-rl;letter-spacing:.1em;text-indent:0;font:500 12px/1.22 var(--serif,serif);color:#fff3db;background:#a14838;border:1px solid #c58164;border-radius:3px;padding:3px 1px;transform:rotate(4deg)}
+  #arrivalTitle{font:1rem/2 var(--serif,serif);letter-spacing:.12em;color:#d2e5d9}
+  #arrivalTitle:before,#arrivalTitle:after{content:"";display:inline-block;width:2em;margin:0 .7em;vertical-align:middle;border-top:1px solid #cbad76}
+  #arrivalMeter{width:min(75vw,340px);margin:26px 0 8vh;color:#e6f2eb;font:14px/1.6 var(--sans,sans-serif);font-variant-numeric:tabular-nums}
+  #arrivalMeter label{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:7px}
+  #arrivalPercent{font:600 18px/1.4 Georgia,serif;color:#ffe3ab}
+  #arrivalBar{display:block;appearance:none;-webkit-appearance:none;width:100%;height:8px;background:#0e2734;border:0;border-radius:8px;overflow:hidden;box-shadow:0 0 0 1px #b2d2c55e,inset 0 2px 3px #07182166;accent-color:#a0e1cd;--fill:linear-gradient(90deg,#5dbaa6,#bfe8ce 75%,#ffe1a1)}
+  #arrivalBar::-webkit-progress-bar{background:transparent}
+  #arrivalBar::-webkit-progress-value{background:var(--fill);border-radius:8px}
+  #arrivalBar::-moz-progress-bar{background:var(--fill);border-radius:8px}
+  #arrival button{position:absolute;bottom:14%;justify-self:center;color:inherit;background:#142f39a6;border:1px solid #e3d0a0a1;border-radius:5px;padding:9px 19px;animation:offerRetry 0s 10s both}
+  #arrival[data-failed] button{animation:none}
   @keyframes offerRetry{from{visibility:hidden}to{visibility:visible}}
+  #popup .popTitle #arrivalMeter{position:absolute;inset:0;margin:0;width:100%;pointer-events:none}
+  #popup #arrivalMeter label{position:absolute;right:14px;top:50%;transform:translateY(-50%);margin:0}
+  #popup #arrivalFiles{display:none}
+  #popup #arrivalPercent{font-size:15px}
+  #popup #arrivalBar{position:absolute;bottom:0;height:3px;border-radius:0;box-shadow:none}
+  @media(max-height:410px){#arrivalMeter{margin:12px 0 3vh}#arrival button{bottom:4%}}
 </style>
+<script id="arrivalTracker">
+// Listen before the first hint. A deferred script can finish downloading
+// long before it runs, and the stylesheet and its preload share a URL.
+(()=>{
+  const selector='script[defer][src],link[rel="stylesheet"],link[rel="preload"][as="style"],link[rel="preload"][as="image"]';
+  const files=new Map(),url=node=>node.src||node.href;
+  let box,meter,bar,observer,ready=false;
+  function render(){
+    if(!bar)return;
+    let done=0,failed=false;
+    for(const state of files.values()){
+      if(state===1)done++;
+      if(state===-1)failed=true;
+    }
+    bar.max=files.size;
+    bar.value=done;
+    const label='已载入 '+done+' / '+files.size+' 个文件';
+    meter.querySelector('#arrivalFiles').textContent=label;
+    meter.querySelector('#arrivalPercent').textContent=Math.floor(done*100/files.size)+'%';
+    bar.setAttribute('aria-valuetext',label);
+    box.toggleAttribute('data-failed',failed);
+    const title=box.querySelector('#arrivalTitle');
+    const message=failed?'资源载入失败':done===files.size?'正在准备洞府':'正在入山';
+    if(title.textContent!==message)title.textContent=message;
+    if(ready&&(failed||done===files.size))stop();
+  }
+  function record(key,state){
+    if(!key||(bar&&!files.has(key))||files.get(key)===state)return;
+    files.set(key,state);render();
+  }
+  function event(e){
+    if(e.target.matches?.(selector))record(url(e.target),e.type==='load'?1:-1);
+  }
+  document.addEventListener('load',event,true);
+  document.addEventListener('error',event,true);
+  function mount(){
+    box=document.getElementById('arrival');
+    meter=document.getElementById('arrivalMeter');
+    for(const node of document.querySelectorAll(selector)){
+      const key=url(node);
+      if(key&&!files.has(key))files.set(key,0);
+    }
+    bar=document.getElementById('arrivalBar');
+    render();
+    // Browsers without resource status support still report load/error above.
+    if(window.PerformanceObserver)try{
+      observer=new PerformanceObserver(list=>{
+        for(const e of list.getEntries()){
+          if(files.get(e.name)===0&&((e.responseStatus>=200&&e.responseStatus<300)||e.responseStatus===304))
+            record(e.name,1);
+        }
+      });
+      observer.observe({type:'resource',buffered:true});
+    }catch{}
+  }
+  function stop(){
+    observer?.disconnect();
+    document.removeEventListener('load',event,true);
+    document.removeEventListener('error',event,true);
+    if(meter.parentElement!==box)box.insertBefore(meter,box.querySelector('button'));
+    delete window.YunArrival;
+  }
+  window.YunArrival={
+    mount,stop,
+    editor(dialog){
+      if(bar.value<bar.max)dialog.querySelector('.popTitle').appendChild(meter);
+    },
+    started(){
+      ready=true;
+      if(meter.parentElement===box)stop();
+      else render();
+    }
+  };
+})();
+</script>
 <script>
 // Speculative hints only. Game startup still validates both saves before use.
 (()=>{
@@ -35,16 +126,16 @@
   }
 })();
 </script>
-<link rel="stylesheet" href="style.css?v=v20.19">
-<link rel="stylesheet" href="journey.css?v=v20.19">
-<script defer src="runtime.js?v=v20.19"></script>
-<script defer src="paths.js?v=v20.19"></script>
-<script defer src="road.js?v=v20.19"></script>
-<script defer src="dungeon.js?v=v20.19"></script>
-<script defer src="bonds.js?v=v20.19"></script>
-<script defer src="world.js?v=v20.19"></script>
-<script defer src="combat-fx.js?v=v20.19"></script>
-<script defer src="journey.js?v=v20.19"></script>
+<link rel="stylesheet" href="style.css?v=v20.20">
+<link rel="stylesheet" href="journey.css?v=v20.20">
+<script defer src="runtime.js?v=v20.20"></script>
+<script defer src="paths.js?v=v20.20"></script>
+<script defer src="road.js?v=v20.20"></script>
+<script defer src="dungeon.js?v=v20.20"></script>
+<script defer src="bonds.js?v=v20.20"></script>
+<script defer src="world.js?v=v20.20"></script>
+<script defer src="combat-fx.js?v=v20.20"></script>
+<script defer src="journey.js?v=v20.20"></script>
 <link rel="stylesheet" href="senses.css?v=v19.4">
 <script defer src="orchestra.js?v=v14.3"></script>
 <script defer src="timbres.js?v=v14.3"></script>
@@ -53,20 +144,34 @@
 <script defer src="landscape.js?v=v19.4"></script>
 <script defer src="battle.js?v=v18.9"></script>
 <script defer src="rites.js?v=v14.3"></script>
-<script defer src="presentation.js?v=v20.19"></script>
-<link rel="stylesheet" href="friends.css?v=v20.19">
-<script defer src="alliance.js?v=v20.19"></script>
-<meta name="tales" content="chronicles.js?v=v20.19">
-<meta name="whispers" content="whispers.js?v=v20.19">
-<meta name="hearts" content="hearts.js?v=v20.19">
-<meta name="chambers" content="chambers.js?v=v20.19">
-<script defer src="friends.js?v=v20.19"></script>
-<script defer src="cloud.js?v=v20.19"></script>
-<script defer src="guide.js?v=v20.19"></script>
-<script defer src="game.js?v=v20.19"></script>
+<script defer src="presentation.js?v=v20.20"></script>
+<link rel="stylesheet" href="friends.css?v=v20.20">
+<script defer src="alliance.js?v=v20.20"></script>
+<meta name="tales" content="chronicles.js?v=v20.20">
+<meta name="whispers" content="whispers.js?v=v20.20">
+<meta name="hearts" content="hearts.js?v=v20.20">
+<meta name="chambers" content="chambers.js?v=v20.20">
+<script defer src="friends.js?v=v20.20"></script>
+<script defer src="cloud.js?v=v20.20"></script>
+<script defer src="guide.js?v=v20.20"></script>
+<script defer src="game.js?v=v20.20"></script>
 </head>
 <body>
-<div id="arrival" role="status"><strong>云岫问仙</strong><span>正在入山</span><button type="button" onclick="location.reload()">重新载入</button></div>
+<div id="arrival">
+  <svg viewBox="0 0 800 240" preserveAspectRatio="none" aria-hidden="true">
+    <path fill="#9ac4b21c" d="M0 30 62 63 110 52 188 91 248 74 333 115 375 96 450 115 517 74 570 85 645 48 671 55 732 28 800 51V240H0Z"/>
+    <path fill="#18333f63" d="M0 68 45 47 120 106 175 90 220 128 295 111 396 163 481 144 490 133 546 119 612 127 703 74 732 80 800 43V240H0Z"/>
+    <path fill="#132c37a6" d="M0 96 37 126 76 118 130 161 220 150 266 189 300 183 385 214 484 168 524 179 608 126 675 161 744 111 800 118V240H0Z"/>
+  </svg>
+  <strong>云岫问仙<i aria-hidden="true">長生</i></strong>
+  <span id="arrivalTitle" role="status">正在入山</span>
+  <div id="arrivalMeter">
+    <label for="arrivalBar"><span id="arrivalFiles">正在载入文件</span><span id="arrivalPercent">0%</span></label>
+    <progress id="arrivalBar" aria-label="游戏文件载入进度" value="0" max="1"></progress>
+  </div>
+  <button type="button" onclick="location.reload()">重新载入</button>
+</div>
+<script>window.YunArrival.mount()</script>
 <noscript><style>#arrival{display:none}</style></noscript>
 <svg class="defs" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
 <defs>

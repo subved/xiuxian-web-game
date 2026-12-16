@@ -21,9 +21,11 @@ function launch(storage={}){
   const context=vm.createContext({window,document,localStorage:window.localStorage,
     performance:{now:()=>1},setTimeout(){},clearTimeout(){},setInterval(){}});
   const run=file=>vm.runInContext(read(file+'.js'),context);
-  run('game');
   const node=id=>document.getElementById(id);
-  return {document,node,writes,storage,events,
+  vm.runInContext(node('arrivalTracker').textContent,context);
+  window.YunArrival.mount();
+  run('game');
+  return {document,node,writes,storage,events,window,
     click(selector){const b=document.querySelector(selector);assert.ok(b,selector);b.dispatchEvent(new Event('click',{bubbles:true}))},
     finish(ok=true){
       if(ok){run('journey');run('friends');window.YunPresentation={create:()=>null};window.YunSound={}}
@@ -70,4 +72,51 @@ test('快速选角期间另一页写入新进度，本页继续暂停',()=>{
   const p=launch();p.click('[data-a="confirmRole"]');
   p.events.storage({key,newValue:'other'});p.finish();
   assert.deepEqual(p.writes,[]);assert.match(p.node('popup').textContent,/其他页面/);
+  assert.equal(p.window.YunArrival,undefined);
+  assert.ok(p.node('arrival').contains(p.node('arrivalMeter')));
+});
+test('入山按文件计数，提前完成、缓存命中和重复使用样式都只计一次',()=>{
+  const {document,Event}=parseHTML(read('index.html'));
+  const node=id=>document.getElementById(id);
+  let timing,disconnected=false;
+  class PerformanceObserver{
+    constructor(cb){timing=(...entries)=>cb({getEntries:()=>entries})}
+    observe(options){assert.equal(options.type,'resource');assert.ok(options.buffered)}
+    disconnect(){disconnected=true}
+  }
+  const code=node('arrivalTracker').textContent,window={PerformanceObserver};
+  document.head.innerHTML='<link rel="preload" as="style" href="skin.css"><link rel="stylesheet" href="skin.css">'+
+    '<script defer src="code.js"></script><link rel="preload" as="image" href="face.webp">';
+  document.querySelector('[data-skin]')?.remove();
+  const [hint,style,script,image]=document.head.children;
+  const send=(el,type='load')=>el.dispatchEvent(new Event(type,{bubbles:true}));
+  vm.runInNewContext(code,{window,document,PerformanceObserver});
+  send(hint);
+  window.YunArrival.mount();
+  const bar=node('arrivalBar');
+  assert.equal(bar.max,3);assert.equal(bar.value,1);
+  send(style);send(hint);
+  timing({name:script.src,responseStatus:304},{name:image.href,responseStatus:404},{name:'extra.js',responseStatus:200});
+  assert.equal(bar.value,2);
+  send(script);
+  assert.equal(bar.value,2);assert.equal(node('arrivalPercent').textContent,'66%');
+  assert.equal(bar.getAttribute('aria-valuetext'),'已载入 2 / 3 个文件');
+  const dialog=node('popup');dialog.innerHTML='<div class="popTitle"></div>';
+  window.YunArrival.editor(dialog);window.YunArrival.started();
+  assert.ok(dialog.contains(bar));
+  send(image);
+  assert.equal(bar.value,3);assert.equal(node('arrivalPercent').textContent,'100%');
+  assert.ok(disconnected);assert.equal(window.YunArrival,undefined);
+  assert.ok(node('arrival').contains(bar));
+});
+test('没有资源计时接口时仍按事件更新，脚本失败不算完成并恢复入山页',()=>{
+  const p=launch(),bar=p.node('arrivalBar');
+  assert.ok(p.node('popup').contains(bar));
+  const [a,b]=p.document.querySelectorAll('script[defer][src]');
+  const send=(el,type)=>el.dispatchEvent(new p.document.defaultView.Event(type,{bubbles:true}));
+  send(a,'load');send(a,'load');send(b,'error');
+  assert.equal(bar.value,1);assert.ok(p.node('arrival').hasAttribute('data-failed'));
+  p.finish(false);
+  assert.equal(p.window.YunArrival,undefined);assert.ok(p.node('arrival').contains(bar));
+  assert.deepEqual(p.writes,[]);
 });
