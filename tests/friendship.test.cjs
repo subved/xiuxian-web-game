@@ -240,3 +240,76 @@ test('同一角色四种赠礼回应均取好友版，礼物仍能正常交付',
     }
   }
 });
+
+test('21 位同性好友从首读到两路结局，支线、隐事与后日谈沿用同一版内容',()=>{
+  const labels={11:'在旧庙重排灯位',13:'记下街坊的晨课',18:'分守两处引潮口'};
+  for(const r of B.roster)for(const branch of [0,1]){
+    const i=r.id,s=role(80);s.xp=0;G.chooseRole(s,same(r));s.sameSexRomance=false;
+    const scene=B.meetingFor(i);if(scene)s.clears[scene.zone]=1;
+    assert.ok(B.meet(s,i));
+    Object.assign(s.bonds.people[i],{points:1000,travels:3,talks:2,sent:1<<r.fav});
+    const p=visit(s,i),dialog=pop(p),book=w.YunFriendTales[r.name];
+    const choice=branch&&labels[i]||B.stories[i][8+branch];
+    p.click('tab',1);
+    function take(cmd,id){
+      p.click(cmd,id);assert.ok(dialog.open,r.name+cmd);checkFriend(dialog);
+      const line=dialog.querySelector('.yVoice p,.yHint').textContent;
+      close(p);return line;
+    }
+    const side=['side','friendGift','side'],past=['friendPast','secret'],lines=[];
+    for(let chapter=0;chapter<8;chapter++){
+      p.click('read',chapter);checkFriend(dialog);
+      const body=dialog.textContent;
+      assert.ok(body.includes(book.lines[chapter].replaceAll('|','')),r.name+chapter);
+      if(chapter===5){
+        const buttons=[...dialog.querySelectorAll('[data-a=y-chapter]')];
+        assert.equal(buttons.length,2);
+        assert.equal(buttons[branch].textContent,choice);
+      }
+      if(chapter===6){
+        assert.ok(body.includes('此前 · '+choice));
+        assert.ok(body.includes(book.turn[branch]));
+      }
+      if(chapter===7)assert.match(body,/收录全卷 · 完结/);
+      p.click('chapter',chapter===5?5+10*branch:chapter);
+      if(chapter>=1&&chapter<=3)lines.push(take(side[chapter-1],chapter-1));
+      if(chapter===4)lines.push(take(past[0],0));
+    }
+    lines.push(take(past[1],1));
+    const before=p.state(),f=before.bonds.people[i];
+    assert.deepEqual([f.chapter,f.side,f.hidden,f.ending,f.choices],[8,7,3,5,branch<<5]);
+    assert.deepEqual([...side.map(take),...past.map(take)],lines);
+    p.click('read',5);checkFriend(dialog);assert.ok(dialog.textContent.includes('你的选择 · '+choice));close(p);
+    p.click('archive',i);checkFriend(dialog);assert.ok(dialog.textContent.includes(lines[4]));close(p);
+    p.click('extra',1);checkFriend(dialog);p.click('answer',2+branch);checkFriend(dialog);
+    assert.ok(dialog.textContent.includes(book.extra[1][3+2*branch]));close(p);
+    assert.deepEqual(p.state(),before);
+    if(labels[i]&&branch){
+      change(p);p.click('read',5);assert.ok(dialog.textContent.includes(B.stories[i][9]));close(p);
+      p.click('read',6);assert.ok(dialog.textContent.includes(w.YunTales[r.name].turn[1]));close(p);
+      change(p);p.click('read',6);assert.ok(dialog.textContent.includes('此前 · '+choice));close(p);
+      assert.deepEqual(p.state(),before);
+    }
+  }
+});
+test('好友传记分别核对简介、分歧、旧事和卷外篇，不让主文之外的旧措辞重新出现',async()=>{
+  const cases=[
+    [6,'side',0,'松针','比耳语更轻'],[7,'extra',1,'悬赏','铺盖'],
+    [11,'read',5,'点名','黑暗中她请你喊她一声'],[11,'friendGift',1,'经手人','随身的字帖'],
+    [13,'side',2,'两张梦签','轻声唤她'],[13,'read',5,'街坊的晨课','陪她记住'],
+    [15,'extra',0,'替街坊赢一锅','雨夜借宿'],[17,'secret',1,'把自己也算上','也救救你'],
+    [18,'read',6,'回鼓','宽袖替你'],[19,'extra',1,'看水势','两只缺口碗'],
+    [20,'read',0,'旧图','给你敷药']
+  ];
+  for(const [i,action,id,expected,previous] of cases){
+    const s=oldPartner(B.roster[i]);
+    for(const unavailable of [false,true]){
+      if(unavailable&&(action==='extra'||action==='friendGift'||(action==='read'&&id===6)))continue;
+      const p=visit(s,i,unavailable?()=>false:undefined);
+      if(unavailable)await flush();
+      p.click('tab',1);p.click(action,id);checkFriend(pop(p));
+      const t=pop(p).textContent;
+      assert.ok(t.includes(expected)&&!t.includes(previous),t);
+    }
+  }
+});

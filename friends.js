@@ -20,13 +20,20 @@ function create({G,read,panel,btn,popup,close,notify,safe,n,openView,save,key,ac
     const pair=branches.find(([normal,,slot])=>key===normal&&(slot===undefined||id===slot));
     return act(pair&&!eligible(i)?pair[1]:key,text,id,cl,off);
   }
+  // These lines are also shown while the optional story volume is loading.
+  const friendErrands={
+    0:{0:'清霜把七截竹枝排在白纸上。你们分头拓下竹节的纹路，拼在一起，恰好填上旧谱里空缺的那一行。'},
+    6:{0:'凝月在冰上撒了些松针，请你在岸边敲一敲冰面。你只敲了三下，松针却跳了四回。她在守湖簿上重重画了个圈。',
+       2:'守湖旧屋的墙上钉着两排木牌。你擦去灰，才看清两宗弟子的名字轮流排在同一张值夜表上。'},
+    13:{0:'你们给云阶编号。到日落时，她已经忘了起点在哪里，却还记得要给最后一处岔路挂块路牌。',
+        2:'梦湖边有一朵合不上的白莲。你照着花瓣上的记号翻出两张梦签。梦瑶一拍额头，「难怪，给一朵花派了两份差事！」'}
+  };
   function biography(i){
     const tasks=B.sideGoals(get(i),i);
     if(eligible(i))return {tasks,gift:'寄意',title:'灯下遗笺',note:B.interludes[i][3],favorite:'挚爱礼物'};
     // The optional reader can arrive late. Never fall back to a token scene.
     const r=N[i],lines=root.YunFriendErrands?.[r.name];
-    if(i===0)tasks[0][3]='清霜把七截竹枝排在白纸上。你们分头拓下竹节的纹路，拼在一起，恰好填上旧谱里空缺的那一行。';
-    if(i===13)tasks[0][3]='你们给云阶编号。到日落时，她已经忘了起点在哪里，却还记得要给最后一处岔路挂块路牌。';
+    for(const k of [0,2])if(friendErrands[i]?.[k])tasks[k][3]=friendErrands[i][k];
     const [,goal,done]=tasks[1];
     tasks[1]=['投其所好',goal,done,lines?.[0]||r.name+'收下了礼物，向你道谢。'];
     return {tasks,gift:'投其所好',title:'故人旧事',note:lines?.[1]||r.name+'同你说起了旧时的经历。',
@@ -83,8 +90,15 @@ function create({G,read,panel,btn,popup,close,notify,safe,n,openView,save,key,ac
     0:{5:'长老送来忘情水。饮下就能拔出旧伤里的剑意，代价是忘记师父传下的最后一课。'},
     4:{6:'两岸鼓点终于合拍，红绫托住最后一块山岩，你带队护送众人过河。'},
     6:{1:'冰纹组成昔日同门的名字。她把字迹拓在纸上，取来守湖簿核对。'},
-    13:{0:'云梦瑶守在云阶尽头，对着手里的旧图叹气。「这条路，怎么一走就走了三千年？」',7:'第二天清早，她在云阶上叫出你的道号，还准确报出了昨日量过的每一段路程。'},
-    20:{7:'一卷新图晾在屋檐下。青筠在图尾留出一块空白，把笔递给你，请你给新铺子起个名字。'}
+    11:{5:'夜雨冲进庙门，百盏灯一齐熄了。宁无心翻开白书，借着闪电看清扉页上缝着的两个字，「点名」。'},
+    13:{0:'云梦瑶守在云阶尽头，对着手里的旧图叹气。「这条路，怎么一走就走了三千年？」',7:'第二天清早，梦瑶在山门挂出一张新图。昨日量过的每一段路程，她一处也没记错。'},
+    20:{0:'雾散以后，青筠把旧图摊在茶棚的桌上。你拿树枝沿着来路比了一遍，图上少了一处转弯。',
+        7:'一卷新图晾在屋檐下。青筠在图尾留出一块空白，把笔递给你，请你给新铺子起个名字。'}
+  };
+  // A saved branch is an index. Show the same wording at the choice, in
+  // the chapter review and before the following chapter, even without tales.
+  const friendSecondChoice={
+    11:'在旧庙重排灯位',13:'记下街坊的晨课',18:'分守两处引潮口'
   };
   const endings={
     1:{12:'长歌在新戏单上给你留了个差事。开场时坐在最后一排，听听每句唱词能不能传到河岸。'},
@@ -92,6 +106,7 @@ function create({G,read,panel,btn,popup,close,notify,safe,n,openView,save,key,ac
     6:{10:'两宗重订了守湖的旧例，每年开湖时都派弟子来听钟，合写一本水文簿。',12:'冰封前最后的钟声藏在一只蚌壳里。蚌壳打开，十年前两班弟子的报数声一声不少。'},
     10:{12:'九道影子里有一道总落后半步。你循着它走，找到了渡口最后一只落单的小狐狸。'},
     13:{12:'她记得的三千年，其实是三千场凡人的梦。玉简上留着每个托梦人的姓名。'},
+    17:{12:'盘里最后一封信，收信人和落款都写着司命。信上只一句，「下回清点出城的人，记得把自己也算上。」'},
     18:{11:'龙宫的石碑上刻下了两地共用的潮表，落款是珠中城与归墟的守潮使。'},
     19:{12:'第一株发芽的灵种，长在那张记雨的纸上画着鸡爪印的地方。'},
     20:{10:'铃阵接通后，两岸的孩子都学会了三短一长。后来你再进山，隔着三道山梁都有人回应。',
@@ -267,16 +282,17 @@ function create({G,read,panel,btn,popup,close,notify,safe,n,openView,save,key,ac
     if(!p||!B.chapters[k]||k>p.chapter||k===p.chapter&&B.next(read(),p))return;
     const past=k<p.chapter,branch=Number(B.bit(p.choices,5));
     const [title,...body]=v[k].split('·');
-    const echo=k===6&&more?'<blockquote><small>此前 · '+v[8+branch]+'</small>'+more.turn[branch]+'</blockquote>':'';
+    const friend=!eligible(i),choices=[v[8],(friend&&friendSecondChoice[i])||v[9]];
+    const echo=k===6&&more?'<blockquote><small>此前 · '+choices[branch]+'</small>'+more.turn[branch]+'</blockquote>':'';
     const end=k===7?'<blockquote>'+ending(i,10+branch)+'</blockquote>':'';
     const next=past&&k+1<p.chapter;
-    const decision=past?(k===5?tip('你的选择 · '+v[8+branch]):'')+
+    const decision=past?(k===5?tip('你的选择 · '+choices[branch]):'')+
       tray((k?act('read','‹ 上一章',k-1):'')+act('close','合卷')+(next?act('read','下一章 ›',k+1,'main'):
         k===7&&more?act('extra','后日谈 ›',1,'main'):'')):
-      k===5?tip('此处的选择将改变第七章与尾声。')+tray(act('chapter',v[8],k,'main')+act('chapter',v[9],k+10)):
-      act('chapter',k===7?'相知于心 · 完结':'记入传记',k,'main');
+      k===5?tip('此处的选择将改变第七章与尾声。')+tray(act('chapter',choices[0],k,'main')+act('chapter',choices[1],k+10)):
+      act('chapter',k===7?(friend?'收录全卷 · 完结':'相知于心 · 完结'):'记入传记',k,'main');
     reader(r.book+' · '+B.chapters[k],cg(i,k>=4?1:0)+heading(title,'<b>'+r.name+'</b>')+echo+
-      prose([(!eligible(i)&&friendChapters[i]?.[k])||body.join('·'),more?.lines[k]].filter(Boolean).join('|'))+end+decision);
+      prose([(friend&&friendChapters[i]?.[k])||body.join('·'),more?.lines[k]].filter(Boolean).join('|'))+end+decision);
   }
   function extra(k,choice){
     const i=selected,p=get(i),part=tale(i)?.extra[k];
