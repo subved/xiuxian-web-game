@@ -1,4 +1,5 @@
 import {manifest,shared} from './release.mjs';
+import {packSprites} from './sprites.mjs';
 import {packEntry} from './entry.mjs';
 import { publishTrial } from './trial.mjs';
 import { build, transformWithEsbuild } from 'vite';
@@ -29,6 +30,7 @@ for(const file of [...scripts,'listen.css','style.css','journey.css','senses.css
 for(const file of ['listen.html','lotus.svg','art']){
   await cp(file,'dist/'+file,{recursive:true});
 }
+await packSprites();
 const lab=existsSync('lab/index.html');
 if(lab){
   await build({root:'lab',base:'./',configFile:false,

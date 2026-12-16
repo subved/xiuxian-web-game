@@ -35,13 +35,13 @@ test('点阵图集逐格检查透明边缘、主体、唯一姿势、角色编�
       signatures.add(hash);keys.add(label);
     }
   }
-  for(const female of [false,true])await validate(art.heroSheet(female,false,true),80,4,0,32);
+  for(const female of [false,true])await validate(art.heroSheet(female,false,true),128,4,0,32);
   assert.equal(G.beasts.length,112);
   for(let id=0;id<G.beasts.length;id++){
     const {name,start,side,cols}=art.dotEnemy(id);
     const elite=G.zones.some(z=>G.elite(z.i,z.mobs.indexOf(id)));
-    const stride=side===128?128:80;
-    assert.equal(side,G.zones.some(z=>z.boss===id)?128:elite?80:64);
+    const stride=side===160?160:96;
+    assert.equal(side,G.zones.some(z=>z.boss===id)?160:elite?96:80);
     await validate(name,side,cols,start,3,stride);
     for(let pose=0;pose<3;pose++){
       const ctx={save(){},restore(){},drawImage(img,x,y,w,h){
@@ -51,21 +51,21 @@ test('点阵图集逐格检查透明边缘、主体、唯一姿势、角色编�
       assert.equal(art.paintMonster(ctx,156,id,pose,false,true),true);
     }
   }
-  for(const a of G.Bonds.roster)await validate('dot/c'+Math.floor(a.id/3),80,6,(a.id%3)*6,6);
-  for(let i=0;i<G.Bonds.bosses.length;i++)await validate('dot/b'+i,160,3,0,i===2?6:i===6?9:3);
-  await validate('dot/pets',48,9,0,G.X.pets.length*3);
+  for(const a of G.Bonds.roster)await validate('dot/c'+Math.floor(a.id/3),96,6,(a.id%3)*6,6);
+  for(let i=0;i<G.Bonds.bosses.length;i++)await validate('dot/b'+i,192,3,0,i===2?6:i===6?9:3);
+  await validate('dot/pets',64,9,0,G.X.pets.length*3);
   assert.equal(keys.size,586);
   assert.equal(cache.size,38);
   assert.deepEqual([...cache.keys()].map(n=>n.slice(4)+'.webp').sort(),fs.readdirSync(path.join(base,'art/dot')).sort());
-  await validate('bonds/garden',360,4,0,2+G.Bonds.roster.length);
+  await validate('bonds/garden',192,4,0,2+G.Bonds.roster.length);
 });
 
-test('仙府每张侧脸的眼睛保留明暗细节，避免退回低分辨率放大图',async()=>{
-  // Eye centres within each 360 px cell, in the same order as the garden.
+test('仙府 23 人的眉眼与衣袍都保有细节，防止身体退回成块放大的旧图',async()=>{
+  // Eyes and robes are sampled in the same 192 px sprite.
   const eyes=[
-    [232,71],[232,83],[236,82],[222,66],[227,80],[228,71],[232,76],[224,57],
-    [231,82],[223,72],[230,82],[215,74],[238,84],[228,83],[228,88],[232,80],
-    [225,74],[216,64],[234,68],[218,63],[232,64],[211,72],[221,82]
+    [128,42],[126,47],[125,47],[126,40],[126,45],[124,38],[127,44],[121,34],
+    [127,47],[124,37],[125,45],[120,38],[134,48],[124,46],[125,48],[128,47],
+    [122,43],[123,36],[128,40],[124,38],[127,38],[117,40],[122,45]
   ];
   const {data,info}=await sharp(path.join(base,'art/bonds/garden.webp')).ensureAlpha().raw().toBuffer({resolveWithObject:true});
   assert.equal(eyes.length,2+G.Bonds.roster.length);
@@ -73,7 +73,7 @@ test('仙府每张侧脸的眼睛保留明暗细节，避免退回低分辨率�
     const label=k<2?['男修','女修'][k]:G.Bonds.roster[k-2].name;
     let dark=0,light=0,changes=0;
     for(let dy=-3;dy<=4;dy++)for(let dx=-4;dx<=4;dx++){
-      const a=((Math.floor(k/4)*360+y+dy)*info.width+k%4*360+x+dx)*4;
+      const a=((Math.floor(k/4)*192+y+dy)*info.width+k%4*192+x+dx)*4;
       assert.equal(data[a+3],255,label+' 眼部透明');
       const value=.3*data[a]+.6*data[a+1]+.1*data[a+2];
       if(value<110)dark++;
@@ -82,6 +82,15 @@ test('仙府每张侧脸的眼睛保留明暗细节，避免退回低分辨率�
     }
     // A 3× nearest-neighbour copy can only change at 3 boundaries per row.
     assert.ok(dark>=10&&light>=3&&changes>24,label+' 眼部细节丢失');
+    // Check opaque neighbours in the torso and skirt, excluding contours.
+    let samples=0,detail=0;
+    for(let row=76;row<164;row++)for(let col=1;col<191;col++){
+      const a=((Math.floor(k/4)*192+row)*info.width+k%4*192+col)*4;
+      if(!data[a+3]||!data[a+7])continue;
+      samples++;
+      if(data.readUInt32LE(a)!==data.readUInt32LE(a+4))detail++;
+    }
+    assert.ok(samples>1200&&detail>samples*.5,label+' 衣袍与脸部精度不匹配');
   }
 });
 
@@ -107,6 +116,48 @@ test('点阵出招、受击、濒危和救援共用原回合时钟，省电静�
   assert.equal(dotFrame(0,.99,1,false,true,false,false),31);
   assert.equal(dotFrame(0,.76,1,false,false,true,false),31);
   assert.equal(dotFrame(0,.99,1,false,false,true,false),0);
-  assert.equal(art.spritePx(154,2,80),320);
-  assert.equal(art.spritePx(120,1,80),120);
+  assert.equal(art.spritePx(124,2,128),256);
+  assert.equal(art.spritePx(100,1,128),100);
+});
+
+
+test('点阵命中姿势覆盖三倍速的刷新间隙，收招不重复挥剑',()=>{
+  const {dotFrame}=motion;
+  for(const fps of [15,30,60])for(const skill of [false,true]){
+    const expected=skill?26:7;
+    assert.equal(dotFrame(0,.26,0,skill,false,false,false,true,fps),expected);
+    for(let offset=0;offset<1000/fps;offset+=2){
+      let seen=false;
+      const duration=motion.duration(3);
+      for(let ms=offset;ms<duration;ms+=1000/fps){
+        const p=ms/duration;
+        const frame=motion.heroFrame(p,true,false,false,fps<=30,fps<=15);
+        if(dotFrame(frame,p,0,skill,false,false,false,true,fps)===expected)seen=true;
+      }
+      assert.ok(seen,'未显示命中姿势 '+fps+' Hz / '+offset+' ms');
+    }
+  }
+  for(const frame of [9,10])assert.equal(dotFrame(frame,.89,0,false,false,false,false),11);
+  assert.equal(dotFrame(0,1,0,false,true,false,true),31);
+});
+
+test('点阵护盾挡下攻击时不闪白，击败后先受击再淡出',()=>{
+  const at=(p,flags)=>motion.action({arena:{},settings:{dots:true,fps:60},mob:3,w:344,now:p*1000,time:0},
+    {r:55,x:90,y:80},{r:55,x:253,y:80},{at:0,duration:1000,mob:3,...flags});
+  assert.equal(at(.28,{absorbed:true}).flash,0);
+  assert.equal(at(.28,{absorbed:true}).enemyFrame,0);
+  assert.ok(at(.28,{}).flash>0);
+  assert.equal(at(1,{loss:true}).frame,31);
+  assert.equal(at(1,{loss:true,mob:7}).frame,16);
+  assert.equal(at(.60,{defeated:true}).vanished,0);
+  assert.equal(at(.60,{defeated:true}).enemyFrame,2);
+  for(const reflected of [false,true]){
+    let prev=0;
+    for(let i=0;i<=100;i++){
+      const opacity=at(i/100,{defeated:true,reflected}).vanished;
+      assert.ok(opacity>=prev&&opacity<=1);
+      prev=opacity;
+    }
+    assert.equal(prev,1);
+  }
 });

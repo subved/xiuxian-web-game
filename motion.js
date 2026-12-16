@@ -72,28 +72,40 @@ function duration(speed,finisher=false,party=false){
 function progress(now,cue){
   return cue?beat(clamp((now-cue.at)/cue.duration),cue.critical,cue.fast):1;
 }
-// Pixel sheets retain the sixteen original sword slots. The lower half
-// adds a breathing cycle, hand seals, release and a four-pose collapse.
+// Frame 7 and the spell release share the hit window on both renderers.
+// Retain the extended hand through the hit, then lower it before recoiling.
 const rest=[16,17,18,19,18,17];
-function dotFrame(frame,p,t,skill,down,revive,still){
+const seals=[20,21,22,23,24,25];
+function dotFrame(frame,p,t,skill,down,revive,still,fast=false,fps=60){
   if(still)return down?31:0;
-  if(revive&&p>=.58&&p<.965){
-    const step=clamp((p-.58)/.385);
-    return 28+Math.round(3*arc(step));
-  }
   if(down&&p>=.64)return 28+Math.min(3,Math.floor((p-.64)*12));
-  if(p>=1)return rest[Math.floor(t*5.5)%rest.length];
-  if(skill&&p<.54){
-    if(p<.215)return 20+Math.floor(p/.043);
-    return p<.28?25:p<.38?26:27;
+  if(p>=1)return rest[Math.floor(t*4)%rest.length];
+  if(revive&&p>=.58){
+    // A rescue reaches the ground once and rises through the same poses.
+    if(p>=.95)return 0;
+    const step=clamp((p-.58)/.37);
+    return 28+Math.round(3*(1-Math.abs(2*step-1)));
   }
+  const sparse=fast&&fps<=15,compact=fast&&fps<=30;
+  if(skill&&p<.55){
+    if(sparse)return p<.22?22:p<.47?26:27;
+    if(compact)return p<.10?21:p<.21?24:p<.37?26:27;
+    if(p<.245)return seals[Math.floor(p*seals.length/.245)];
+    return p<.37?26:p<.495?27:11;
+  }
+  // Fast playback must show a strike, even between consecutive refreshes.
+  const contact=compact ? .22 : .235;
+  const release=sparse ? .47 : compact ? .345 : .349;
+  if(!skill&&p>=contact&&p<release)return 7;
+  // Avoid another overhead attack after recoil.
+  if(p>.85&&frame>=9&&frame<=10)return 11;
   return frame;
 }
 function familiarFrame(f,enemy){
   const cue=attacks.get(f.arena);
   if(!cue||f.reduced||f.settings.eco||cue.mob!=null&&cue.mob!==f.mob)return 0;
   const p=progress(f.now,cue);
-  if(enemy)return p>.55&&p<.79&&canReturn(cue)?1:p>.26&&p<.39?2:0;
+  if(enemy)return p>.55&&p<.79&&canReturn(cue)?1:p>=.26&&p<.43&&!cue.absorbed?2:0;
   return p>.13&&p<.38?1:p>.6&&p<.75&&cue.incoming?2:0;
 }
 function track(p,actor,hero,lead,fast,fps){
@@ -128,6 +140,7 @@ function action(f,a,b,cue){
   // A downed enemy stays out until the encounter changes, including the
   // small delay between the end of a visual and the next simulation tick.
   const down=p===1&&!!cue?.defeated&&cue.mob!=null;
+  const fallen=p===1&&f.settings.dots&&cue?.loss&&cue.mob!=null;
   if(p===1)cue=undefined;
   const phase=(start,duration)=>clamp((p-start)/duration);
   const move=family(f.mob);
@@ -136,14 +149,16 @@ function action(f,a,b,cue){
   const compact=!!cue?.fast&&f.settings.fps<=30;
   const low=compact&&f.settings.fps<=15;
   let frame=heroFrame(p,hit,cue?.guard,cue?.loss,compact,low);
-  if(f.settings.dots)frame=dotFrame(frame,p,t,cue?.skill,cue?.loss,cue?.revive,still);
+  if(f.settings.dots)frame=dotFrame(frame,p,t,cue?.skill,fallen||cue?.loss,cue?.revive,still,cue?.fast,f.settings.fps);
   const gather=arc(phase(0,.201));
   const dash=smooth(phase(.139,.127))-smooth(phase(.335,.2));
   const block=hit?arc(phase(.619,.239)):0;
-  const flash=p<.26?0:1-phase(.26,.155);
+  const flash=p<.26||(f.settings.dots&&cue?.absorbed)?0:1-phase(.26,.155);
   const r=a.r,run=Math.min(Math.max(0,b.x-a.x-b.r*.83-r*1.09),r*(cue?.skill?1.22:1.69));
-  const dx=still?0:run*dash-r*(.102*gather+(cue?.guard ? .075:.225)*block);
-  const dy=still?0:Math.sin(t*2.65)*1.4+r*(.046*gather-.105*arc(phase(.14,.223))-.074*block);
+  const cast=f.settings.dots&&cue?.skill;
+  const glide=cast?arc(phase(.075,.41)):0;
+  const dx=still?0:run*dash*(cast ? .47 : 1)-r*(.102*gather+(cue?.guard ? .075:.225)*block);
+  const dy=still?0:Math.sin(t*2.65)*1.4+r*(.046*gather-(cast ? .15*glide : .105*arc(phase(.14,.223)))-.074*block);
   const stagger=cue?.reflected&&p>=.687;
   const contact=stagger ? .687:.26;
   const hurt=!!cue&&(!cue.absorbed||stagger);
@@ -152,7 +167,9 @@ function action(f,a,b,cue){
   const heavy=cue?.critical||cue?.charged;
   const fallAt=cue?.reflected&&cue.defeated ? .76 : .58;
   const fall=cue?.defeated||cue?.loss ? smooth(phase(fallAt,1-fallAt)) : 0;
-  const vanished=down?1:cue?.defeated?fall:0;
+  // Hold the last reaction briefly before the monster dissolves.
+  const vanished=down?1:!cue?.defeated?0:f.settings.dots?
+    smooth(phase(fallAt+.05,.95-fallAt)):fall;
   const dying=(cue?.defeated&&!cue.reflected)||stagger;
   const hurtEnd=dying ? 1 : cue?.stun ? .706 : heavy ? .467 : .421;
   const hurtPose=hurt&&p>=contact&&p<hurtEnd;

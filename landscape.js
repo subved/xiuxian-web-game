@@ -98,12 +98,12 @@ const dotOrder=[
   110,111,15,31
 ];
 const dotEnemies=[];
-// Elite species get an 80px drawing. The smaller 64px cels use a gutter
-// inside the same 80px grid, so a route needs no extra elite downloads.
+// One 96 px stride. Regular sprites have 8 px of padding on every side.
+const dotSizes=Object.freeze({hero:128,regular:80,elite:96,lord:160,pet:64});
 const dotElites=new Set([34,67,37,70,4,41,76,8,9,81,46,50,85,51,25,90,60,18,95,10,11,21,100,22,58,55,105,26,14,30,62,27,111,15]);
 dotOrder.forEach((id,i)=>{
   const lord=lords.includes(id);
-  dotEnemies[id]={name:lord?'dot/l'+id:'dot/m'+Math.floor(i/12),side:lord?128:dotElites.has(id)?80:64,cols:lord?3:6,start:lord?0:i%12*3};
+  dotEnemies[id]={name:lord?'dot/l'+id:'dot/m'+Math.floor(i/12),side:lord?dotSizes.lord:dotElites.has(id)?dotSizes.elite:dotSizes.regular,cols:lord?3:6,start:lord?0:i%12*3};
 });
 function dotEnemy(id){return dotEnemies[id]}
 // Prefer whole device pixels per texel. On narrow screens an exact multiple
@@ -115,7 +115,7 @@ function spritePx(span,dpr,cell=0){
 // Both renderers use the same foot lines. A tall raised sword needs a
 // little extra clearance, while the wider boss sprites can fill the lane.
 function dotSpans(a,b,boss,w,dpr,mob,elite){
-  const hero=spritePx(a.r*2.39,dpr,80);
+  const hero=spritePx(a.r*2.39,dpr,dotSizes.hero);
   const foe=spritePx(b.r*(boss?2.68:elite?2.29:2.04),dpr,dotEnemy(mob).side);
   return {hero,foe:Math.min(foe,Math.floor((w-b.x-2)*2*dpr))};
 }
@@ -160,7 +160,7 @@ function requestSheet(name,priority='auto'){
     const step=Math.min(3,(failure?.step??-1)+1);
     failures.set(name,{step,at:Date.now()+[1000,3000,8000,30000][step]});
   };
-  const version=name.startsWith('dot/')?'v20.31':name.startsWith('entry-')?'v19.4':name.startsWith('bonds/')?'v17.0':/^(legends|duel)/.test(name)?'v14.5':name.startsWith('sword-')?'v14.4':'v14.3';
+  const version=name.startsWith('dot/')?'v20.38':name.startsWith('entry-')?'v19.4':name.startsWith('bonds/')?'v17.0':/^(legends|duel)/.test(name)?'v14.5':name.startsWith('sword-')?'v14.4':'v14.3';
   img.src=artBase+name+'.webp?v='+version;
 }
 function sheet(name){
@@ -302,7 +302,7 @@ function familiars(f){
     if(!img){el.classList.remove('dotReady');continue}
     if(!item.canvas){
       item.canvas=document.createElement('canvas');
-      item.canvas.className='dotFamiliar';item.canvas.width=item.canvas.height=48;
+      item.canvas.className='dotFamiliar';item.canvas.width=item.canvas.height=dotSizes.pet;
       item.canvas.setAttribute('aria-hidden','true');
     }
     if(item.canvas.parentNode!==el)el.append(item.canvas);
@@ -310,9 +310,9 @@ function familiars(f){
     if(item.id===id&&item.pose===pose)continue;
     item.id=id;item.pose=pose;
     const g=item.canvas.getContext('2d');
-    g.clearRect(0,0,48,48);g.save();
-    if(!enemy){g.translate(48,0);g.scale(-1,1)}
-    paintCell(g,img,48,cell.cols,cell.start+pose,true,cell.side);g.restore();
+    g.clearRect(0,0,dotSizes.pet,dotSizes.pet);g.save();
+    if(!enemy){g.translate(dotSizes.pet,0);g.scale(-1,1)}
+    paintCell(g,img,dotSizes.pet,cell.cols,cell.start+pose,true,cell.side);g.restore();
   }
 }
 // The Pixi texture cache must invalidate a small cel as soon as the full
@@ -761,5 +761,5 @@ function start(read,sample=()=>{}){
   requestAnimationFrame(loop);
   return {inhale(){data.tap=performance.now()}};
 }
-root.YunScenery={start,warm,backdrop,entryRoster,sheet,failed:name=>failures.has(name),usage,revision,install,ready,battleDpr,heroSheet,faceSheet,bladeTip,paintHero,monsterDeck,dotEnemy,dotSpans,spritePx,monsterCellSize,paintMonster,beat,strike,action,anchor,landscape,weatherAt,seal,halo,bolt,adept,circle,line,leaf,temple};
+root.YunScenery={start,warm,backdrop,entryRoster,sheet,failed:name=>failures.has(name),usage,revision,install,ready,battleDpr,heroSheet,faceSheet,bladeTip,paintHero,monsterDeck,dotSizes,dotEnemy,dotSpans,spritePx,monsterCellSize,paintMonster,beat,strike,action,anchor,landscape,weatherAt,seal,halo,bolt,adept,circle,line,leaf,temple};
 })(typeof window==='undefined'?module.exports:window);

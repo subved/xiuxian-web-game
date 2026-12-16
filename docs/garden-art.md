@@ -1,10 +1,12 @@
 # 仙府眉目 · V20.33
 
+> 本文记录历史版本。[查看 V20.38 的仙府人物与战斗图集](pixel-v20-38.md)。
+
 结缘后从「仙缘 → 仙府」进入同心仙府。主角在左，道侣在右，两人的衣色和发饰沿用战斗点阵人物的设定。听雪阁里能看见洛凝月的冰心铃，竹影小筑里能看见许青筠的竹叶和双铃。三处庭院均可自由切换，人物不受景致限制。
 
-![仙府中的男女主角和 21 位道侣](../art/bonds/garden.webp)
+![仙府中的男女主角和 21 位道侣](https://github.com/subved/xiuxian-web-game/blob/f4ab3bb6993144e1f47e46ab684953ed07c2014a/art/bonds/garden.webp)
 
-[仙府图集](../art/bonds/garden.webp)中每人占 360 × 360 像素，整张无损 WebP 为 1440 × 2160 像素，共 126,528 字节。打开双人庭院时才加载。切换道侣和庭院使用同一张图集，背景和原画立绘独立显示。
+[仙府图集](https://github.com/subved/xiuxian-web-game/blob/f4ab3bb6993144e1f47e46ab684953ed07c2014a/art/bonds/garden.webp)中每人占 360 × 360 像素，整张无损 WebP 为 1440 × 2160 像素，共 126,528 字节。打开双人庭院时才加载。切换道侣和庭院使用同一张图集，背景和原画立绘独立显示。
 
 ## 侧脸修整
 
@@ -27,7 +29,7 @@
 
 ### 男修、女修和沈清霜至陆离
 
-先以第二组庭院人物为排版参考，再参照[男修](../art/dot/h0.webp)、[女修](../art/dot/h1.webp)、[沈清霜等人](../art/dot/c0.webp)和[洛凝月等人](../art/dot/c2.webp)的战斗衣饰。
+先以第二组庭院人物为排版参考，再参照[男修](https://github.com/subved/xiuxian-web-game/blob/f4ab3bb6993144e1f47e46ab684953ed07c2014a/art/dot/h0.webp)、[女修](https://github.com/subved/xiuxian-web-game/blob/f4ab3bb6993144e1f47e46ab684953ed07c2014a/art/dot/h1.webp)、[沈清霜等人](https://github.com/subved/xiuxian-web-game/blob/f4ab3bb6993144e1f47e46ab684953ed07c2014a/art/dot/c0.webp)和[洛凝月等人](https://github.com/subved/xiuxian-web-game/blob/f4ab3bb6993144e1f47e46ab684953ed07c2014a/art/dot/c2.webp)的战斗衣饰。
 
 ```text
 For our original Chinese xianxia game, draw a transparent full-body pixel art sprite sheet of immortal adults relaxing in their private garden. Image 1 is our FINISHED GARDEN EXAMPLE. Match that exact grid layout, silhouette size, facial expressions, facing and style. Fill the last cell too, with all new people in this sheet. Images 2 to 5 are battle references only for wardrobe and color. Make NEW peaceful unarmed idle poses. Wide horizontal 4:3 canvas. Strict grid of 4 equal columns by 3 equal rows of SQUARE CELLS. One distinct person per cell. All are in SIDE VIEW FACING RIGHT looking at the eyes of an unseen companion to the right, quietly standing upright with a soft smile in conversation. Weight on both feet, natural relaxed hands near waist inside long sleeves, robes and ribbons drifting gently back to the left. No fighting, no swords, no weapons or armor props, no lunging. Beautiful refined Chinese 16-bit pixel art, deliberate crisp visible pixel clusters, delicate colored highlights and dark one pixel outlines, restrained rich colors, expressive faces at 80 pixel scale. Mature slim 4.5 to 5 heads tall, elegant adult proportions. Even height and baseline for all characters. Each COMPLETE figure is centered occupying 78 percent of its own cell height and at most 70 percent cell width. Generous transparent gutters between figures. No contact between neighbors, all ornaments and hems fully inside their own cells. Absolutely NO writing, grid lines, border, floor, shadows, particles, scenery or effects. Transparent empty alpha everywhere else. Exact order within each row from LEFT to RIGHT:
@@ -38,7 +40,7 @@ ROW THREE, four people: 1. Serene ice princess, flowing silver white hair, light
 
 ### 白九璃至许青筠
 
-衣饰参照战斗图集 [c3](../art/dot/c3.webp)、[c4](../art/dot/c4.webp)、[c5](../art/dot/c5.webp) 和 [c6](../art/dot/c6.webp)。
+衣饰参照战斗图集 [c3](https://github.com/subved/xiuxian-web-game/blob/f4ab3bb6993144e1f47e46ab684953ed07c2014a/art/dot/c3.webp)、[c4](https://github.com/subved/xiuxian-web-game/blob/f4ab3bb6993144e1f47e46ab684953ed07c2014a/art/dot/c4.webp)、[c5](https://github.com/subved/xiuxian-web-game/blob/f4ab3bb6993144e1f47e46ab684953ed07c2014a/art/dot/c5.webp) 和 [c6](https://github.com/subved/xiuxian-web-game/blob/f4ab3bb6993144e1f47e46ab684953ed07c2014a/art/dot/c6.webp)。
 
 ```text
 For our original Chinese xianxia game, draw a transparent full-body pixel art sprite sheet of immortal adults relaxing in their private garden. Use the supplied battle sheets ONLY as references for wardrobe and precise pixel art rendering style. Make NEW peaceful unarmed idle poses. Different layout from references! Wide horizontal 4:3 canvas. Strict grid of 4 equal columns by 3 equal rows of SQUARE CELLS. One distinct person per cell. All are in SIDE VIEW FACING RIGHT looking at the eyes of an unseen companion to the right, quietly standing upright with a soft smile in conversation. Weight on both feet, natural relaxed hands near waist inside long sleeves, robes and ribbons drifting gently back to the left. No fighting, no swords, no weapons or armor props, no lunging. Beautiful refined Chinese 16-bit pixel art, deliberate crisp visible pixel clusters, delicate colored highlights and dark one pixel outlines, restrained rich colors, expressive faces at 80 pixel scale. Mature slim 4.5 to 5 heads tall, elegant adult proportions. Even height and baseline for all characters. Each COMPLETE figure is centered occupying 78 percent of its own cell height and at most 70 percent cell width. Generous transparent gutters between figures. No contact between neighbors, all ornaments and hems fully inside their own cells. Absolutely NO writing, grid lines, border, floor, shadows, particles, scenery or effects. Transparent empty alpha everywhere else. Exact order within each row from LEFT to RIGHT:

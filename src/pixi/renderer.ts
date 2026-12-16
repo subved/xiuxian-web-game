@@ -207,7 +207,7 @@ export const createBattle:Factory=async (art,onLoss)=>{
     const boss=arena.classList.contains('boss');
     const elite=dots&&arena.classList.contains('elite');
     const dotsPx=dots?art.dotSpans(a,b,boss,w,dpr,f.mob,elite):null;
-    const heroPx=dotsPx?.hero??Math.round(heroSize*dpr),side=dots?80:Math.min(portraits?416:336,heroPx);
+    const heroPx=dotsPx?.hero??Math.round(heroSize*dpr),side=dots?art.dotSizes.hero:Math.min(portraits?416:336,heroPx);
     const identity=[female,side,portraits,dots,art.revision(art.heroSheet(female,portraits,dots))].join('/');
     if(identity!==poseKey){clearPoses();poseKey=identity}
     function cel(index:number){

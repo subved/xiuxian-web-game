@@ -1,5 +1,7 @@
 # 云岫问仙 · 山水点阵 V20.31
 
+> 本文记录历史版本。[查看 V20.38 的仙府人物与战斗图集](pixel-v20-38.md)。
+
 点阵只用于战斗角色。远山、楼阁、竹林和天气仍按原来的精度绘制，剑光、法阵与飘字独立叠加。下面三张图截自本版游戏的移动端模拟环境。
 
 ## 战斗实景
@@ -18,15 +20,15 @@
 
 ## 图集与动作
 
-用内置图像生成工具 image_gen 绘制了 19 张透明动作原稿。把每组动作按轮廓分格，校准脚底与重心，保留发饰、披风、角和尾羽的边缘。各图集限制在 124 色以内，再以无损 WebP 封装。游戏只读取[打包完成的 38 张图集](../art/dot)，合计 694,982 字节。文档截图不随游戏加载。
+用内置图像生成工具 image_gen 绘制了 19 张透明动作原稿。把每组动作按轮廓分格，校准脚底与重心，保留发饰、披风、角和尾羽的边缘。各图集限制在 124 色以内，再以无损 WebP 封装。游戏只读取[打包完成的 38 张图集](https://github.com/subved/xiuxian-web-game/blob/f4ab3bb6993144e1f47e46ab684953ed07c2014a/art/dot)，合计 694,982 字节。文档截图不随游戏加载。
 
 | 角色与文件 | 每格尺寸 | 图集读法 | 实际使用的姿势数 |
 | --- | --- | --- | ---: |
-| [男修](../art/dot/h0.webp)、[女修](../art/dot/h1.webp) | 80 × 80 | 每行四格。前十六格包括出剑、格挡、受击，后十六格包括呼吸、结印、施法、倒地和起身 | 64 |
-| [秘境妖兽](../art/dot/m0.webp) m0 至 m9 与[秘境首领](../art/dot/l35.webp) l 加编号 | 普通 64 × 64、精英 80 × 80、首领 128 × 128 | 每种三格，按待机、出击、受击排列。普通与精英图集每行六格，步长 80。首领单独读取三格大图 | 336 |
-| [仙缘同伴](../art/dot/c0.webp) c0 至 c6 | 80 × 80 | 每图三人，每人一行六格，按待机、蓄力、前冲、出击、收势、受击排列 | 126 |
-| [组队首领](../art/dot/b6.webp) b0 至 b7 | 160 × 160 | 七位世界首领与镇岳金狮。每种形态一行三格，含朱雀涅槃和天龙两次狂暴 | 33 |
-| [出战灵宠](../art/dot/pets.webp) | 48 × 48 | 每行九格，每只三格，按出战灵宠编号读取 | 27 |
+| [男修](https://github.com/subved/xiuxian-web-game/blob/f4ab3bb6993144e1f47e46ab684953ed07c2014a/art/dot/h0.webp)、[女修](https://github.com/subved/xiuxian-web-game/blob/f4ab3bb6993144e1f47e46ab684953ed07c2014a/art/dot/h1.webp) | 80 × 80 | 每行四格。前十六格包括出剑、格挡、受击，后十六格包括呼吸、结印、施法、倒地和起身 | 64 |
+| [秘境妖兽](https://github.com/subved/xiuxian-web-game/blob/f4ab3bb6993144e1f47e46ab684953ed07c2014a/art/dot/m0.webp) m0 至 m9 与[秘境首领](https://github.com/subved/xiuxian-web-game/blob/f4ab3bb6993144e1f47e46ab684953ed07c2014a/art/dot/l35.webp) l 加编号 | 普通 64 × 64、精英 80 × 80、首领 128 × 128 | 每种三格，按待机、出击、受击排列。普通与精英图集每行六格，步长 80。首领单独读取三格大图 | 336 |
+| [仙缘同伴](https://github.com/subved/xiuxian-web-game/blob/f4ab3bb6993144e1f47e46ab684953ed07c2014a/art/dot/c0.webp) c0 至 c6 | 80 × 80 | 每图三人，每人一行六格，按待机、蓄力、前冲、出击、收势、受击排列 | 126 |
+| [组队首领](https://github.com/subved/xiuxian-web-game/blob/f4ab3bb6993144e1f47e46ab684953ed07c2014a/art/dot/b6.webp) b0 至 b7 | 160 × 160 | 七位世界首领与镇岳金狮。每种形态一行三格，含朱雀涅槃和天龙两次狂暴 | 33 |
+| [出战灵宠](https://github.com/subved/xiuxian-web-game/blob/f4ab3bb6993144e1f47e46ab684953ed07c2014a/art/dot/pets.webp) | 48 × 48 | 每行九格，每只三格，按出战灵宠编号读取 | 27 |
 
 共 586 个有效姿势。普通妖兽图集中留出的首领小图位置不重复计数。妖兽图集按出场次序打包，编号映射在 [landscape.js](../landscape.js) 的 `dotOrder` 和 `dotEnemy`。主角和灵宠由 [motion.js](../motion.js) 按本回合的动作进度选帧。首领换形读取战斗已结算的阶段，组队游历不会套用世界首领狂暴状态。
 

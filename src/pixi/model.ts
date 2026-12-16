@@ -27,6 +27,7 @@ export interface Graphics {
   revision:(name:string)=>number;
   battleDpr:(w:number,h:number,o:DrawSettings,device:number)=>number;
   heroSheet:(female:boolean,portraits?:boolean,dots?:boolean)=>string;
+  readonly dotSizes:{readonly hero:number};
   dotEnemy:(id:number)=>{side:number;name:string};
   dotSpans:(a:Point,b:Point,boss:boolean,w:number,dpr:number,mob:number,elite?:boolean)=>{hero:number;foe:number};
   spritePx:(size:number,dpr:number,cell?:number)=>number;

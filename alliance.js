@@ -253,7 +253,7 @@ root.YunAlliance=function(node,m,sex,bench=false,readActor){
     camX=shake*sin(p*101);camY=shake*.51*cos(p*87);
     labels=0;items.length=0;missing=false;
     put(background(),360,180,730,367);
-    const fall=cue?.defeated?unit((p-.38)/.45):Number(!m.hp);
+    const fall=cue?.defeated?unit((p-(dots ? .46 : .38))/.45):Number(!m.hp);
     const side=spar?214:267,ex=544-107*counter+18*impact,ey=288+(still?0:cos(t*2)*2)+25*fall;
     const skin=spar?B.roster[m.target].role:spirit[m.target];
     const attack=reply&&p>=.514&&p<.81;
@@ -280,11 +280,20 @@ root.YunAlliance=function(node,m,sex,bench=false,readActor){
       const lead=live&&(cue.focus===j||combo),k=u.id===8?10:u.role;
       const state=motion.track(p,a,u.id===-1,lead,fast,o.fps);
       const {charge,run,fall:down,rise,recoil:flinch}=state;
-      if(dots&&u.id===-1){
-        state.frame=motion.dotFrame(state.frame,p,t,a.cast||combo,down>0,a.revive,still);
+      if(dots){
+        const fallen=!u.hp&&!a.fall;
+        if(u.id===-1){
+          // A party rescue is at turn start, unlike a mid-turn solo rescue.
+          if(fallen)state.frame=31;
+          else if(a.revive&&p<.32&&!still)state.frame=31-Math.floor(p/.08);
+          else if(!a.damage&&!a.cast&&!combo&&p<.55)state.frame=0;
+          else state.frame=motion.dotFrame(state.frame,p,t,a.cast||combo,down>0,false,still,fast,o.fps);
+        }else if(fallen||down>0)state.frame=5;
+        else if(live&&fast&&o.fps<=15&&(a.damage||a.cast)&&p>=.20&&p<.45)state.frame=3;
       }
       const reach=Math.min(combo?96:140,398-x);
-      const cx=x+run*reach-flinch*13-charge*7,cy=y-size*.45+(still?0:sin(t*2+j)*1.55)-run*14-rise*14+down*17;
+      const casting=dots&&a.cast;
+      const cx=x+run*reach*(casting ? .48 : 1)-flinch*13-charge*7,cy=y-size*.45+(still?0:sin(t*2+j)*1.55)-run*14-rise*14+down*17;
       const alpha=(1-down*.82)*(u.frozen?.57:1);
       put(floor,cx,y,size*.94,size*.165,1-down);
       glyph('seal',combo?8:k,cx,y-3,size*.93,charge*.84+rise*.81,0,.23);
