@@ -84,8 +84,15 @@ function validate(s:M.Character){
     b.ascend&&!b.people[b.flying])return false;
   if(b.people[R.bambooId]&&!s.clears[0]||b.bambooPending!==undefined&&
      (b.bambooPending!==true||!b.people[R.bambooId]||M.marriage(b,R.bambooId)))return false;
-  for(const p of b.people){
+  for(const [id,p] of b.people.entries()){
     if(p===null)continue;
+    // Before V20.12 these six people could be met by rank alone. Their
+    // existing relationships remain valid even without the new clear.
+    if(p?.arrival!==undefined){
+      const scene=R.meetingFor(id);
+      if(!scene||id===R.bambooId||!s.clears[scene.zone]||
+         (p.arrival!==M.pendingArrival&&p.arrival!==M.archivedArrival))return false;
+    }
     if(p&&p.sent===undefined)p.sent=0;
     if(!check(p)||!Object.keys(M.contact(s,0)).every(key=>Object.hasOwnProperty.call(p,key))||
        !num(p.lv,80)||!num(p.chapter,8)||!num(p.points,1000,10)||!num(p.mood,3)||!num(p.where,7)||

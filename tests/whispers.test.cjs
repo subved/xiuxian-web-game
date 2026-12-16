@@ -10,7 +10,7 @@ const lines=env.window.YunWhispers;
 function visit(ids=[],friend){
   const s=role(80);
   for(const id of [...ids,...(friend===undefined?[]:[friend])]){
-    if(id===B.bambooId)s.clears[0]=1;
+    const scene=B.meetingFor(id);if(scene)s.clears[scene.zone]=1;
     assert.ok(B.meet(s,id));
     Object.assign(s.bonds.people[id],{chapter:8,points:850,ending:1});
     if(id===friend)continue;

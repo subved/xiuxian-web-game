@@ -53,6 +53,17 @@ var YunBuild = (function(exports) {
     ["许青筠", "引路使", "青篁坞", "明快坦率", "木", 4, 0, 7, 4, 6, 92, "翠铃护阵", "一对引路铃", "竹里有归人", "为每一个迷途的人画出归路", "你循着铃声来的？我还以为，再没有人能听见了。", "山里有条近道，我只领你走。", "从你握住我手的那一刻起，我就盼着与你走得远些。", "今日不必辨方向。牵住我，无论走到哪儿都算回家。"]
   ];
   const bambooId = 20;
+  const firstMeetings = [
+    { zone: 0, id: bambooId, points: 800, title: "林深闻铃", clue: "循着铃声，救下被困的引路使。" },
+    { zone: 1, id: 14, points: 120, title: "冰中寄梅", clue: "寒潭深处，封着一枝不该在此时开的梅花。" },
+    { zone: 3, id: 11, points: 200, title: "一灯过桥", clue: "鬼将身后，有人独自守着一盏不肯过桥的灯。" },
+    { zone: 5, id: 13, points: 240, title: "请替我记住", clue: "云阶上的姑娘，已向你问了三遍同一个问题。" },
+    { zone: 6, id: 18, points: 300, title: "泽底听潮", clue: "玄武退去，泽底传来一阵敲门声。" },
+    { zone: 7, id: 17, points: 260, title: "星盘少一人", clue: "观星使算尽归舟，岸边却还多着一双湿鞋。" },
+    { zone: 8, id: 10, points: 350, title: "第九盏灯", clue: "天宫的镜子里，藏着一条通往人间渡口的路。" }
+  ];
+  const meetingFor = (id) => firstMeetings.find((m) => m.id === id);
+  const meetingAt = (zone) => firstMeetings.find((m) => m.zone === zone);
   const roster = data.map(([name, title, sect, temper, root, role, lv, fav, like, hate, apt, skill, token, book, goal, ...lines], id) => ({
     id,
     name,
@@ -79,10 +90,13 @@ var YunBuild = (function(exports) {
     __proto__: null,
     bambooId,
     day,
+    firstMeetings,
     gifts,
     levels,
     linkKinds,
     links,
+    meetingAt,
+    meetingFor,
     moods,
     motions,
     needs,
@@ -126,6 +140,7 @@ var YunBuild = (function(exports) {
       style: 0
     };
   }
+  const pendingArrival = 1, archivedArrival = 2;
   function create(s) {
     return {
       version: 2,
@@ -260,28 +275,37 @@ var YunBuild = (function(exports) {
       if (t % 6 === 0) b.gifts[(t / 6 - 1) % 12]++;
     }
   }
+  function canMeet(s, i) {
+    const n = roster[i], scene = meetingFor(i);
+    return !!n && !!s.sex && (scene ? !!s.clears[scene.zone] : s.lv >= n.lv);
+  }
   function meet(s, i) {
+    var _a, _b;
     const b = bonds(s), n = roster[i];
-    if (!n || b.people[i] || s.lv < n.lv || i === bambooId && !s.clears[0]) return false;
+    if (!n || b.people[i] || !canMeet(s, i)) return false;
     const p = contact(s, i);
-    if (i === bambooId) {
-      p.points = 800;
-      p.mood = 1;
-    }
+    p.points = (_b = (_a = meetingFor(i)) == null ? void 0 : _a.points) != null ? _b : p.points;
+    if (i === bambooId) p.mood = 1;
     b.people[i] = p;
     b.chosen = i;
     letter(b, i, 0, s.clock, n.like);
     return true;
   }
-  function rescue(s) {
+  function meetOnClear(s, zone, catchUp = false) {
     var _a, _b, _c;
-    if (!s.sex || !s.clears[0] || ((_a = s.bonds) == null ? void 0 : _a.people[bambooId])) return false;
+    const scene = meetingAt(zone);
+    if (!scene || !s.sex || !s.clears[zone] || ((_a = s.bonds) == null ? void 0 : _a.people[scene.id])) return false;
     const prior = (_c = (_b = s.bonds) == null ? void 0 : _b.chosen) != null ? _c : -1;
-    if (!meet(s, bambooId)) return false;
+    if (!meet(s, scene.id)) return false;
     const b = bonds(s);
-    b.bambooPending = true;
+    if (scene.id === bambooId) b.bambooPending = true;
+    else b.people[scene.id].arrival = catchUp ? archivedArrival : pendingArrival;
     if (prior !== -1) b.chosen = prior;
     return true;
+  }
+  const rescue = (s) => meetOnClear(s, 0);
+  function catchUpMeetings(s) {
+    for (const scene of firstMeetings) meetOnClear(s, scene.zone, true);
   }
   function activeLinks(s, i, j) {
     return [i, j].every((k) => {
@@ -328,12 +352,15 @@ var YunBuild = (function(exports) {
     __proto__: null,
     activeLinks,
     add,
+    archivedArrival,
     available,
     bit,
     bonds,
     bonus,
     bossDay,
+    canMeet,
     canRecall,
+    catchUpMeetings,
     change,
     contact,
     costName,
@@ -347,6 +374,8 @@ var YunBuild = (function(exports) {
     letter,
     marriage,
     meet,
+    meetOnClear,
+    pendingArrival,
     pledgeBonus,
     receive,
     rescue,
@@ -1327,8 +1356,12 @@ var YunBuild = (function(exports) {
     if ((b == null ? void 0 : b.honors) !== void 0 && !vec(b.honors, 14, 15)) return false;
     if (!b || !num(b.day, today(s.clock)) || !num(b.elapsed, timeSlice - 1) || !num(b.partner, roster.length - 1, -1) || !num(b.chosen, last, -1) || !num(b.flying, last) || !num(b.ascend, 2) || !num(b.joints, 8191) || !num(b.victories, 127) || ![b.worldDay, b.expDay, b.leagueDay].every((d) => num(d, b.day, -1)) || ![b.hours, b.serial, b.medals, b.shards, b.gear, b.heroArt, b.leagueWins, b.visited, b.worldWins].every((n) => num(n)) || typeof b.heroRelic !== "boolean" || !vec(b.gifts, 12) || !vec(b.strategy, roster.length, 6) || !Array.isArray(b.people) || b.people.length !== roster.length || !Array.isArray(b.party) || b.party.length > 4 || !unique(b.party) || b.party.some((i) => !num(i, last) || !b.people[i]) || !validatePartners(b, s.clock) || b.ascend && !b.people[b.flying]) return false;
     if (b.people[bambooId] && !s.clears[0] || b.bambooPending !== void 0 && (b.bambooPending !== true || !b.people[bambooId] || marriage(b, bambooId))) return false;
-    for (const p of b.people) {
+    for (const [id, p] of b.people.entries()) {
       if (p === null) continue;
+      if ((p == null ? void 0 : p.arrival) !== void 0) {
+        const scene = meetingFor(id);
+        if (!scene || id === bambooId || !s.clears[scene.zone] || p.arrival !== pendingArrival && p.arrival !== archivedArrival) return false;
+      }
       if (p && p.sent === void 0) p.sent = 0;
       if (!check(p) || !Object.keys(contact(s, 0)).every((key) => Object.hasOwnProperty.call(p, key)) || !num(p.lv, 80) || !num(p.chapter, 8) || !num(p.points, 1e3, 10) || !num(p.mood, 3) || !num(p.where, 7) || !num(p.need, 2) || !num(p.side, 7) || !num(p.hidden, 3) || !num(p.skill, 10, 1) || !num(p.gear, 10) || !num(p.style, 2) || typeof p.confess !== "boolean" || typeof p.token !== "boolean") return false;
     }

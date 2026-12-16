@@ -28,6 +28,22 @@ function run(input,seed,home=root){
     thread.postMessage(input);
   });
 }
+test('离线线程连续通关寒月洞只结识一次慕容雪，初始好感和待阅状态与主线程一致',async()=>{
+  const state=G.fresh(0,rng(91)),B=G.Bonds;
+  G.chooseRole(state,'female','行云');
+  state.lv=80;state.xp=0;state.auto=false;state.repeat=true;state.clears[0]=1;
+  assert.ok(B.meet(state,B.bambooId));
+  assert.equal(G.start(state,1),'');
+  const input={state,now:1800000,offline:true},seed=791;
+  const {value}=await run(input,seed,process.env.GAME_DIST||root);
+  const report=G.advance(state,input.now,rng(seed),{offline:true});
+  assert.deepEqual(value.state,state);assert.deepEqual(value.report,report);
+  assert.ok(state.clears[1]>1);
+  assert.equal(state.bonds.people[14].points,120);
+  assert.equal(state.bonds.people[14].arrival,B.pendingArrival);
+  assert.equal(state.bonds.mail.filter(m=>m.from===14).length,1);
+  assert.deepEqual(G.restore(JSON.stringify(value.state)),state);
+});
 test('八格合为四格后，离线线程按实际穿戴的属性、神通与修为速度结算',async()=>{
   const old=G.fresh(0,rng(89));G.chooseRole(old,'male','云川');
   old.lv=27;

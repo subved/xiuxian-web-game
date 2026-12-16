@@ -67,7 +67,7 @@ test('打开铸造或图鉴时后台战斗首通大荒泽，沧溟精魄从 239 
 });
 test('全名录同日可读八章，两条分歧独立保存，补完支线不重复结算每日奖励',()=>{
   for(const {id,fav,like} of B.roster)for(const route of [0,1]){
-    const s=role(80);s.clears[0]=1;assert.ok(B.meet(s,id));
+    const s=role(80);s.clears.fill(1);assert.ok(B.meet(s,id));
     const b=s.bonds,p=b.people[id],stamp=s.clock;p.points=800;
     const read=k=>assert.ok(B.chapter(s,id,k,k===5?route:0),id+' '+k+' '+B.next(s,p));
     assert.equal(B.chapter(s,id,1,0),false);

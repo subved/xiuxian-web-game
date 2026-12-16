@@ -3,6 +3,7 @@ const test=require('node:test'),assert=require('node:assert/strict');
 const {G,start,role,key,ui}=require('./game-ui.cjs'),B=G.Bonds;
 const restore=s=>G.restore(JSON.stringify(s));
 function prepare(s,id,points=850){
+  const meeting=B.meetingFor(id);if(meeting)s.clears[meeting.zone]=1;
   if(!s.bonds?.people[id])assert.ok(B.meet(s,id));
   const p=s.bonds.people[id];Object.assign(p,{chapter:8,points,ending:1});
   assert.ok(B.vow(s,id,0));
@@ -20,7 +21,7 @@ test('同一存档可与全名录结缘，仍按人校验条件，不可重复�
   for(const {id} of B.roster){
     if(id)assert.ok(B.craft(s,5));
     const before=s.bonds?.gifts[5]??1;
-    if(id===B.bambooId)s.clears[0]=1;
+    const meeting=B.meetingFor(id);if(meeting)s.clears[meeting.zone]=1;
     assert.ok(B.meet(s,id));
     const p=s.bonds.people[id];p.points=800;p.chapter=6;
     assert.equal(B.vow(s,id,0),false);

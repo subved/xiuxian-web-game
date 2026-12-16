@@ -52,6 +52,19 @@ const data:RecordRow[]=[
 ['许青筠','引路使','青篁坞','明快坦率','木',4,0,7,4,6,92,'翠铃护阵','一对引路铃','竹里有归人','为每一个迷途的人画出归路','你循着铃声来的？我还以为，再没有人能听见了。','山里有条近道，我只领你走。','从你握住我手的那一刻起，我就盼着与你走得远些。','今日不必辨方向。牵住我，无论走到哪儿都算回家。']
 ];
 export const bambooId=20;
+// Only the first win in a zone counts. The prose and responses live in the
+// optional story volume, so settlement needs neither a DOM nor story assets.
+export const firstMeetings=[
+  {zone:0,id:bambooId,points:800,title:'林深闻铃',clue:'循着铃声，救下被困的引路使。'},
+  {zone:1,id:14,points:120,title:'冰中寄梅',clue:'寒潭深处，封着一枝不该在此时开的梅花。'},
+  {zone:3,id:11,points:200,title:'一灯过桥',clue:'鬼将身后，有人独自守着一盏不肯过桥的灯。'},
+  {zone:5,id:13,points:240,title:'请替我记住',clue:'云阶上的姑娘，已向你问了三遍同一个问题。'},
+  {zone:6,id:18,points:300,title:'泽底听潮',clue:'玄武退去，泽底传来一阵敲门声。'},
+  {zone:7,id:17,points:260,title:'星盘少一人',clue:'观星使算尽归舟，岸边却还多着一双湿鞋。'},
+  {zone:8,id:10,points:350,title:'第九盏灯',clue:'天宫的镜子里，藏着一条通往人间渡口的路。'}
+] as const;
+export const meetingFor=(id:number)=>firstMeetings.find(m=>m.id===id);
+export const meetingAt=(zone:number)=>firstMeetings.find(m=>m.zone===zone);
 export const roster=data.map(([name,title,sect,temper,root,role,lv,fav,like,hate,apt,skill,token,book,goal,...lines],id)=>({
   id,name,title,sect,temper,root,role,lv,fav,like,hate,apt,skill,token,book,goal,lines,
   female:[0,2,4,6,8,10,11,12,13,14,bambooId].includes(id),

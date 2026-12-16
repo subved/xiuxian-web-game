@@ -135,15 +135,18 @@ $('settling').addEventListener('cancel',e=>e.preventDefault());
 function advanceClock(offline=away){
   const now=Date.now();
   if(!s.sex){s.clock=now;return null}
-  // Catch up characters who passed the forest before the encounter existed.
-  if(s.clears[0]&&!s.bonds?.people[G.Bonds.bambooId])G.Bonds.rescue(s);
   if(G.autoDungeon(s)&&now-s.clock>=1800000){
     replayDungeon(now,offline);return null;
   }
   return G.advance(s,now,Math.random,{offline});
 }
-// Time preceding load or import always belongs to the saved offline session.
-const onLoad=advanceClock(true);
+// Reconcile only the save that actually becomes active (local, imported or
+// cloud). Checking a backup or previewing an import must never grant contacts.
+function resumeClock(){
+  if(s.sex)G.Bonds.catchUpMeetings(s);
+  return advanceClock(true);
+}
+const onLoad=resumeClock();
 function save(){
   if(blocked||paused||replayQueue.length)return false;
   try {
@@ -242,7 +245,7 @@ function drawHUD(){
   const huntProgress=s.run?(s.repeat?s.speed+' 倍连战':'单轮历练')+' · '+(s.run.w+1)+'/'+G.zones[zone].mobs.length:'';
   html('hunt',`<span class="rim">${beast(creature)}</span><span><strong>${vow?'问道试炼':tower?'通天塔':trial?.title||G.zones[zone].name}</strong><small>${s.run?(vow?R.chapters[vow-1].name:tower?'第 '+tower+' 层':trial?'试炼中':huntProgress):s.result?'查看战果':'秘境历练'}</small></span>`);
   glow('journey',J.alert());
-  if(Y){glow('bonds',Y.alert());html('bondHome',Y.home());$('bondHome').hidden=!$('bondHome').innerHTML}
+  if(Y){glow('bonds',Y.alert()||!!Y.unread());html('bondHome',Y.home());$('bondHome').hidden=!$('bondHome').innerHTML}
   glow('bag',canUpgrade());
   glow('spells',G.spells.some(sp=>sp.school===s.sect&&!s.known[sp.id]&&!G.studyLock(s,sp)&&s.stones>=G.price(s,sp.id)));
   glow('zones',!!(s.run||s.result));
@@ -417,6 +420,7 @@ function headline(e){
 }
 function offReport(e){
   const source=G.zones[s.run?.z??s.result?.z];
+  const meeting=G.Bonds.firstMeetings.find(m=>s.bonds?.people[m.id]?.arrival===G.Bonds.pendingArrival);
   const canEnterFoundation=s.lv===8&&G.ready(s)&&G.requirements(s,1).every(r=>r.ok);
   popup('归山有获',`${headline(e)}<div class="summary">${icon(4)}<h4>离线静修 ${shortTime(e.practice,Math.floor)}</h4><p class="jade">静修 +${n(e.amount)} 修为${e.battleXP?' · 秘境 +'+n(e.battleXP)+' 修为':''}</p>${e.gain?'<p>连升 '+e.gain+' 重，现为'+G.rank(s.lv)+'</p>':''}</div>
   ${e.dungeonTime?`<p class="centertext">秘境离线 ${shortTime(e.dungeonTime,Math.floor)} · ${e.dungeonSpeed} 倍速 · ${s.run?(s.repeat?'连战中':'战斗中'):'已结束'}</p>`:''}
@@ -427,6 +431,7 @@ function offReport(e){
   ${e.materials?.some(Boolean)?'<div class="supplies">'+e.materials.map((v,i)=>v?'<span>'+['灵草','玄铁','心得','灵果','炼丹','灵纹石','洗髓砂',(source?.prefix||'')+'精魄'][i]+' '+(v>0?'+':'')+n(v)+'</span>':'').join('')+'</div>':''}
   ${source&&e.materials?.[7]?btn('cores',source.prefix+'精魄 · 现有 '+n(s.paths.cores[source.i])+' 枚 · 查看用途 ›','legendNotice'):''}
   ${J.notices()}
+  ${meeting?btn('y-intro','初遇'+G.Bonds.roster[meeting.id].name+' · '+meeting.title+' ›','legendNotice',meeting.id):''}
   ${Y?.alert()?btn('y-mail','仙缘 · 查收飞剑传书','legendNotice'):''}
   ${e.divine?btn('vault','离线获得极品神装 ×'+e.divine+' · 查看神藏','legendNotice'):''}
   ${canEnterFoundation?'<p class="hint">筑基条件已齐，确认突破将消耗一枚聚灵丹。</p>':G.atGate(s)&&G.ready(s)?'<p class="hint">请在九境图中查看破境条件。</p>':''}
@@ -621,6 +626,7 @@ function scout(i,tier){
 }
 function zoneInfo(i,tier=0){
   const z=G.zones[i],locked=G.lock(s,i,tier),len=z.mobs.length,d=G.tiers[tier],goal=G.recommended(i,tier);
+  const meeting=G.Bonds.meetingAt(i);
   if(!locked)FX?.warm(i,z.mobs[0]);
   const cols=len>12?5:4;
   const power=G.stats(s).power,shown=s.clears[i]&&s.paths.depths[i]>=tier;
@@ -642,6 +648,7 @@ function zoneInfo(i,tier=0){
       第 2 回合「${G.powers[i][0]}」，第 4 回合「${G.tactics[i][0]}」，此后交替。${tier?'精英有随机特性。':''}${i===9?'进首领战时保留功法冷却，可到「功法」调序。':''}</div>
     <div class="routeRewards"><strong>${shown?'首领掉率':'首通必得'} · ${d.mark}装备${shown?' '+dropPct(G.bossGearRate(tier)):''} · 丹药${shown?' '+dropPct(G.pillRates.boss):''}</strong>
       <p>${shown?dropPct(z.bossMaterials)+' 概率获得':'首通获得'}${z.prefix}精魄 ×1${tier?' 和灵纹石 ×'+tier:shown?'':'，另赠 '+50*(i+1)+' 灵石'}。${shown?'':'重复挑战掉率 '+dropPct(z.bossMaterials)+'。'}${pets?pets+'可结契。':''}</p>
+      ${meeting&&!s.clears[i]&&!s.bonds?.people[meeting.id]?'<p class="jade">首通结识 · '+G.Bonds.roster[meeting.id].name+'　初始好感 '+meeting.points+'</p>':''}
       <p>${btn('cores','持有'+z.prefix+'精魄 '+n(s.paths.cores[i])+' 枚 · 查看用途 ›','link')}</p>
       <p>神装掉率 · ${divineOdds(tier)}。${i>=6?'首领专属 · '+X.legends[i-6][0]:''}</p></div>
     <div class="actions routeAction">${locked?`<span>${ico('lock')}${locked}</span>`:`<span class="${power<goal?'red':'jade'}">战力 ${short(power)}</span>`+btn('start','进入'+d.name+'秘境 · '+(s.repeat?'连战 ':'单轮 ')+s.speed+' 倍','btn primary',i*4+tier)}</div>`,'zone');
@@ -1177,7 +1184,7 @@ function originalSave(){
   try{return localStorage.getItem(damaged)}catch{return null}
 }
 function settings(){
-  popup('洞府设置',`<div class="avHead"><small>${testing?'PixiJS 试玩 · V20.11':'仙缘重绘　·　V20.11'}</small><strong>声画与观想</strong></div>
+  popup('洞府设置',`<div class="avHead"><small>${testing?'PixiJS 试玩 · V20.12':'秘境初遇　·　V20.12'}</small><strong>声画与观想</strong></div>
     ${testing?'<div class="rule"><span>独立试玩存档</span>'+btn('trial-report','查看试玩报告','link')+'</div>':''}
     <div class="avMenu">${btn('fx-sound',ico(s.quiet?'mute':'audio')+'音乐与音效','avCell') }${btn('fx-graphic',ico('cog')+'画质与省电','avCell')}
     ${btn('fx-show',ico('sword')+'演武观景','avCell') }${btn('fx-gallery',ico('lotus')+'破境回顾','avCell')}</div>
@@ -1368,7 +1375,7 @@ function act(a,id,target){
         if(!save()){blocked=true;s=before;notify('导入失败，未能保存');break}
       }
       s=pending;pending=null;
-      const report=advanceClock(true);
+      const report=resumeClock();
       openView('home');
       if(!s.sex)showRoles();
       else if(report?.offline)offReport(report);
@@ -1515,7 +1522,7 @@ function update(offline=away){
 // may omit the second write. New actions are persistent by default.
 const browse=new Set(('home zones journey bag spells pills sect close guide task settings profile aptInfo refine realms road rates '+
   'filter collection plans cores pace zone scout bagPage detail vault relicGuide mode import export raw-main raw-back new-save '+
-  'y-gallery y-enlarge y-browse y-whispers y-whisper y-whisperReply y-read y-extra y-archive y-tab y-close '+
+  'y-gallery y-enlarge y-browse y-whispers y-whisper y-whisperReply y-read y-extra y-archive y-tab y-close y-intro y-introReply '+
   'y-filter y-choose y-shop y-links y-hero y-fast y-run y-quit y-report').split(' '));
 document.addEventListener('click',evt=>{
   if(replayQueue.length)return;
@@ -1565,7 +1572,7 @@ if(!testing&&window.location?.protocol!=='file:'){
     visible:()=>modal==='cloud'&&el.open&&!paused,
     apply(copy){
       blocked=false;s=copy;gearHint=null;pending=null;storedAt=Date.now();lost=false;
-      close();const report=advanceClock(true);
+      close();const report=resumeClock();
       openView('home');save();
       if(report?.offline)offReport(report);
       else if(!replayQueue.length)notify('进度已恢复');
@@ -1582,8 +1589,9 @@ else if(!s.sex){
 }else if(warning)popup('存档提示','<p>'+warning+'</p>'+btn('close','确定','btn'));
 else if(onLoad?.offline)offReport(onLoad);
 function encounter(){
-  if(!Y||!s.bonds?.bambooPending||blocked||paused||replayQueue.length||document.hidden||el.open||$('rite')?.open)return;
-  Y.bamboo();delete s.bonds.bambooPending;save();
+  if(!Y||!s.bonds||blocked||paused||replayQueue.length||document.hidden||el.open||$('rite')?.open)return;
+  if(s.bonds.bambooPending){Y.bamboo();delete s.bonds.bambooPending;save();return}
+  Y.showArrival();
 }
 encounter();
 setInterval(()=>{if(!document.hidden){update();encounter()}},180);

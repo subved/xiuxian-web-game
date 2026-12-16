@@ -9,7 +9,7 @@ vm.runInNewContext(read('chronicles.js'),env);
 const tales=env.window.YunTales;
 function visit(i,chapter=8,choice=0,married=false){
   const s=role(72);
-  if(i===B.bambooId)s.clears[0]=1;
+  const scene=B.meetingFor(i);if(scene)s.clears[scene.zone]=1;
   B.meet(s,i);
   const p=s.bonds.people[i];
   Object.assign(p,{chapter,points:850,age:360,travels:3,side:7,choices:choice<<5,ending:chapter===8?1:0});

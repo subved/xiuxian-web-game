@@ -25,20 +25,21 @@ function device(name,uid,provider='google.com'){
 const id='player-a',phone=device('phone',id),pc=device('pc',id),other=device('other','player-b');
 const visitor=device('guest'),notGoogle=device('notGoogle',id,'anonymous');
 const state=role(80);
+state.clears.fill(1);
 for(const {id:i} of G.Bonds.roster){
   const B=G.Bonds;
   if(i)assert.ok(B.craft(state,5));
   assert.ok(B.meet(state,i));
   Object.assign(state.bonds.people[i],{points:900,chapter:8});
-  for(const k of [0,1,2])assert.ok(B.vow(state,i,k));
+  for(const k of i===B.bambooId?[2]:[0,1,2])assert.ok(B.vow(state,i,k));
 }
 const raw=JSON.stringify(state);
 const denied=fn=>assert.rejects(fn,{code:'permission-denied'});
-test('新账号空档、首次上传、跨设备恢复 20 位道侣',async()=>{
+test('新账号空档、首次上传、跨设备恢复全名录道侣',async()=>{
   assert.equal(await phone.read(id),null);
   const saved=await phone.write(id,0,raw);
   assert.deepEqual(await pc.read(id),saved);
-  assert.equal(G.restore(saved.payload).bonds.partners.length,20);
+  assert.equal(G.restore(saved.payload).bonds.partners.length,G.Bonds.roster.length);
   assert.equal(saved.revision,1);
 });
 test('游客、其他账号、非 Google 账号不能读取或写入，禁用列举与删除',async()=>{

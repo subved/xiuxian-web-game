@@ -25,11 +25,14 @@ test('每位成年角色的八章、分歧、支线、隐藏事件和结局均�
   assert.equal(new Set(B.interludes.flat()).size,84);
   assert.ok(B.interludes.every(lines=>lines.length===4&&lines.every(line=>line.length>12)));
   const chapters=new Set();
+  // The same daily routine progresses faster after a dungeon encounter.
+  const milestones={14:[4,6],11:[5,4],13:[6,4],18:[6,3],17:[6,4],10:[6,2],20:[7,2]};
   for(const n of B.roster){
     assert.ok(n.age>=18);
     const i=n.id,v=B.stories[i];assert.equal(v.length,13);assert.notEqual(v[10],v[11]);
+    const [firstGrade,weddingDay]=milestones[i]||[4,7];
     for(const line of v.slice(0,8))chapters.add(line);
-    const s=role(80);if(i===B.bambooId)s.clears[0]=1;assert.ok(B.meet(s,i));assert.equal(B.meet(s,i),false);
+    const s=role(80);s.clears.fill(1);assert.ok(B.meet(s,i));assert.equal(B.meet(s,i),false);
     const b=s.bonds,p=b.people[i];
     let marriage=0;
     for(let d=0;d<36;d++){
@@ -41,7 +44,7 @@ test('每位成年角色的八章、分歧、支线、隐藏事件和结局均�
         for(let j=0;j<3;j++)B.side(s,i,j);
         while(B.chapter(s,i,p.chapter,i%2)){}
       }
-      if(d===0)assert.equal(B.grade(p,false),i===B.bambooId?7:4);
+      if(d===0)assert.equal(B.grade(p,false),firstGrade,n.name);
       if(p.chapter===8&&b.partner===-1){
         if(i!==B.bambooId){
           assert.ok(B.vow(s,i,0));
@@ -52,7 +55,7 @@ test('每位成年角色的八章、分歧、支线、隐藏事件和结局均�
       }
       if(p.points===1000)break;
     }
-    assert.equal(marriage,i===B.bambooId?2:7);assert.equal(p.points,1000);assert.equal(p.side,7);assert.equal(B.bit(p.choices,5),!!(i%2));
+    assert.equal(marriage,weddingDay,n.name);assert.equal(p.points,1000);assert.equal(p.side,7);assert.equal(B.bit(p.choices,5),!!(i%2));
     assert.ok(B.secret(s,i,0));assert.ok(B.secret(s,i,1));assert.equal(p.ending,7);
     const old=JSON.stringify(b);assert.equal(B.chapter(s,i,7,1),false);assert.equal(B.side(s,i,0),false);
     assert.equal(B.secret(s,i,0),false);assert.equal(JSON.stringify(b),old);
@@ -204,7 +207,7 @@ test('两批重绘的七位道友各自使用配套头像与立绘，其他头�
   }
 });
 test('21 人四种心境均显示原始立绘，心境文字、存档和好感加成照常保留',()=>{
-  const s=role(36),portraits=new Map();s.clears[0]=1;
+  const s=role(80),portraits=new Map();s.clears.fill(1);
   for(const r of B.roster)assert.ok(B.meet(s,r.id));
   for(const [mood,name] of B.moods.entries()){
     for(const p of s.bonds.people)p.mood=mood;

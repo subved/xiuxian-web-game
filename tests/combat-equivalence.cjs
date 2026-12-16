@@ -37,7 +37,11 @@ function compare(folder){
       const a=structuredClone(s);
       for(let k=0;k<=i%4;k++){
         const j=(i*7+k)%20;
-        const original=a.lv;a.lv=80;B.meet(a,j);a.lv=original;
+        // Recreate the historical team without changing the V17 route ledger.
+        const original=a.lv,scene=B.meetingFor?.(j),wins=scene&&a.clears[scene.zone];
+        if(scene)a.clears[scene.zone]=1;
+        a.lv=80;B.meet(a,j);a.lv=original;
+        if(scene)a.clears[scene.zone]=wins;
         Object.assign(a.bonds.people[j],{lv:a.lv,points:275,chapter:3,skill:(k+i)%10+1});
         B.join(a,j);B.plan(a,j,(k+i)%7);
       }

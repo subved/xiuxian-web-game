@@ -1,4 +1,4 @@
-import {bambooId,day,roster,today} from './roster';
+import {bambooId,day,firstMeetings,meetingAt,meetingFor,roster,today} from './roster';
 export interface Character {
   clock:number; created:number; lv:number; sect:number; name:string; sex:string; stones:number; kills:number; crafted:number;
   pills:number[]; clears:number[]; active:number[]; known:number[];
@@ -20,7 +20,10 @@ export function contact(s:Character,i:number){
     age:0,lv:Math.min(80,Math.max(s.lv,roster[i]!.lv)+i%4),train:0,skill:1,mood:0,where:0,need:0,
     partnerDays:0,ending:0,confess:false,token:false,gear:0,style:0};
 }
-export type Friend=ReturnType<typeof contact>;
+// 'arrival' is removed after the first reading. The contact itself is the
+// permanent grant record, independent of unread scenes and expiring mail.
+export const pendingArrival=1,archivedArrival=2;
+export type Friend=ReturnType<typeof contact> & {arrival?:typeof pendingArrival|typeof archivedArrival};
 export interface Marriage {
   id:number; wedding:number; dual:boolean; home:number; pledge:number; decor:number; petals:number;
 }
@@ -137,24 +140,36 @@ export function tick(s:Character,ms:number){
     if(t%6===0)b.gifts[(t/6-1)%12]!++;
   }
 }
+export function canMeet(s:Character,i:number){
+  const n=roster[i],scene=meetingFor(i);
+  return !!n&&!!s.sex&&(scene?!!s.clears[scene.zone]:s.lv>=n.lv);
+}
 export function meet(s:Character,i:number){
   const b=bonds(s),n=roster[i];
-  if(!n||b.people[i]||s.lv<n.lv||i===bambooId&&!s.clears[0])return false;
+  if(!n||b.people[i]||!canMeet(s,i))return false;
   const p=contact(s,i);
-  if(i===bambooId){p.points=800;p.mood=1}
+  p.points=meetingFor(i)?.points??p.points;
+  if(i===bambooId)p.mood=1;
   b.people[i]=p;b.chosen=i;
   letter(b,i,0,s.clock,n.like);
   return true;
 }
 // Only the first successful encounter creates a contact. A dismissed or
 // separated relationship is never replaced on a later clear or reload.
-export function rescue(s:Character){
-  if(!s.sex||!s.clears[0]||s.bonds?.people[bambooId])return false;
+export function meetOnClear(s:Character,zone:number,catchUp=false){
+  const scene=meetingAt(zone);
+  if(!scene||!s.sex||!s.clears[zone]||s.bonds?.people[scene.id])return false;
   const prior=s.bonds?.chosen??-1;
-  if(!meet(s,bambooId))return false;
-  const b=bonds(s);b.bambooPending=true;
+  if(!meet(s,scene.id))return false;
+  const b=bonds(s);
+  if(scene.id===bambooId)b.bambooPending=true;
+  else b.people[scene.id]!.arrival=catchUp?archivedArrival:pendingArrival;
   if(prior!==-1)b.chosen=prior;
   return true;
+}
+export const rescue=(s:Character)=>meetOnClear(s,0);
+export function catchUpMeetings(s:Character){
+  for(const scene of firstMeetings)meetOnClear(s,scene.zone,true);
 }
 export function activeLinks(s:Character,i:number,j:number){
   return [i,j].every(k=>{const p=bonds(s).people[k];return p&&p.points>=200&&p.chapter>=3});

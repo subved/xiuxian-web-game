@@ -988,7 +988,10 @@
     line(b,'击败'+beasts[m.id]+'！');const gear=loot(s,b,rng);
     if(isBoss(b)){
       s.clears[b.z]++;b.wins++;
-      if(!b.z&&s.clears[0]===1&&Bonds.rescue(s))log(s,'青竹林救下许青筠，她对你一见倾心。','gold');
+      if(s.clears[b.z]===1&&Bonds.meetOnClear(s,b.z)){
+        const scene=Bonds.meetingAt(b.z);
+        log(s,b.z?zones[b.z].name+'初遇'+Bonds.roster[scene.id].name+' · 好感 '+scene.points:'青竹林救下许青筠，她对你一见倾心。','gold');
+      }
       endRound(s,'win');return gear;
     }
     if(elite(b.z,b.w)){
@@ -1053,7 +1056,7 @@
     }
     s.clock=now;
     if(s.bonds){
-      const met=s.bonds.people[Bonds.bambooId]?.met;
+      const met=hadBonds?undefined:s.bonds.people.find(Boolean)?.met;
       Bonds.tick(s,!hadBonds&&met!==undefined?Math.max(0,end-met):practice);
     }
     if(gap>=60000){
