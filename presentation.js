@@ -292,7 +292,10 @@ function create({get,btn,icon,pet,popup,notify,toggle,close,G}){
     const info={defeated,loss,gear,charge:host?.classList.contains('danger'),guard:ev.guard,stun:ev.stun,reflected:ev.reflected};
     if(!reduced)root.YunFX.play(host,{event:ev,equipped:s.equip.map(G.divine),speed,drop,...speedOptions(),...info});
     audio.combat(ev,speed,info);
-    if(gear===4)rites.notice('goldDrop','仙品降世',icon(9));
+    if(gear===4){
+      const latest=s.bag.find(it=>it.id===s.uid-1&&it.q===4);
+      rites.notice('goldDrop','仙品降世',icon(9),latest?G.itemName(latest)+' · 已入行囊':'');
+    }
     if(ev.boss&&defeated&&(!o.skip||Date.now()-first>90000)){
       first=Date.now();if(gear<4)rites.notice('victory','首领已败',icon(5));
     }
@@ -307,7 +310,8 @@ function create({get,btn,icon,pet,popup,notify,toggle,close,G}){
     const to=G.realm(s.lv);
     if(s.lv===G.MAX||to>G.realm(pre.lv)){
       const p=G.stats(s),base=pre.hp===undefined?G.stats({...s,lv:pre.lv}):pre;
-      rites.rite(s.lv===G.MAX?8:to-1,'气血 +'+(p.hp-base.hp)+'　攻击 +'+(p.atk-base.atk)+'　防御 +'+(p.def-base.def));
+      const delta=p.power-base.power;
+      rites.rite(s.lv===G.MAX?8:to-1,'战力 '+(delta>=0?'+':'')+delta+'　气血 +'+(p.hp-base.hp)+'　攻击 +'+(p.atk-base.atk)+'　防御 +'+(p.def-base.def));
     }else if(!summary){
       audio.hit('level','ding',.77);
       if(!pre.power)rites.power(G.stats(s).power-G.stats({...s,lv:pre.lv}).power);

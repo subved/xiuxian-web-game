@@ -13,6 +13,7 @@ function legacySnapshot(s){
   assert.deepEqual(b.partners,[]);
   const old={};
   for(const [key,value] of Object.entries(b)){
+    if(key==='memories')continue; // Post-battle letters are stored separately from loot.
     if(key==='partners')Object.assign(old,{wedding:0,dual:false,home:0,pledge:0});
     else old[key]=key==='version'?1:value;
     if(key==='gear')old.decor=0;
@@ -23,7 +24,8 @@ function legacySnapshot(s){
 function compare(folder){
   const G=require(path.resolve(folder,'world.js')),B=G.Bonds,hash=createHash('sha256');
   let duels=0,rounds=0;
-  const absorb=x=>hash.update(JSON.stringify(x));
+  // The per-route ledger is a new display-only field, tested separately.
+  const absorb=x=>{const {tracks,...original}=x;hash.update(JSON.stringify(original))};
   for(let i=0;i<70;i++){
     let seed=i+21;const rng=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/2**32);
     const s=G.fresh(1700000000000,rng);G.chooseRole(s,'female','行舟');

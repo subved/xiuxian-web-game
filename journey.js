@@ -66,7 +66,7 @@ window.YunJourney=function({G,read,panel,btn,chip,icon,beast,openView,popup,clos
         if(id===5)return btn('x-forgeTab',art(k)+info(title,hints[id]),'jTile',0);
         return go(id,art(id===3?Math.max(0,ready>=0?ready:a.artifact):k)+info(title,hints[id]),'jTile'+(mark?' waiting':''));
       }).join('')}</div>
-      ${strip(['灵草',a.herbs],['玄铁',a.iron],['心得',a.wisdom],['洗髓砂',a.sand])}${trainingLink()}`;
+      ${strip(['灵草',a.herbs],['玄铁',a.iron],['心得',a.wisdom],['洗髓砂',a.sand])}${btn('collection','山海藏珍 · 称号与景致 ›','link trainingLink')}${trainingLink()}`;
   }
   function farm(){
     const a=x(),s=read(),waiting=X.waitingForMap(a),[field,ore,stones,xp,study]=X.yields(a,!waiting);
@@ -110,7 +110,7 @@ window.YunJourney=function({G,read,panel,btn,chip,icon,beast,openView,popup,clos
       (a.hatch?`<div class="jPrompt">待选 · ${petName(a.hatch.id)}${action('compare','对比天赋',0,true)}</div>`:'')+
       `<div class="petLine">${X.pets.map((_,j)=>btn('x-pet',buddyPic(j)+'<span>'+petName(j)+'</span>'+(a.eggs[j]?'<b>'+a.eggs[j]+'</b>':a.companion===j?'<b>战</b>':''),'petPick'+(i===j?' picked':'')+(!a.pets[j]&&!a.eggs[j]?' ghost':''),j)).join('')}</div>
       <div class="petMain"><div class="petPicture">${buddyPic(i)}</div><div><h3>${petName(i)} ${p?'<small>'+(p.evo?'成兽':'幼兽')+' · '+p.lv+' 级</small>':''}</h3>
-        <p>${d.skill} · ${d.desc}</p>${p?traits(p):'<small>首次击败该兽必得灵卵与兽印。</small>'}</div></div>
+        <p>${d.skill} · ${d.desc}</p><p class="jade">${p?.evo&&p.lv>=20?"已领悟":"进化且满 20 级"} · ${X.instincts[i]}</p>${p?traits(p):'<small>首次击败该兽必得灵卵与兽印。</small>'}</div></div>
       ${p?`<div class="petTrain">${bar(p.xp,X.petNeed(p))}<small>${paused?p.lv===30?'已满级':'达到本境上限 · 暂停培养':'经验 '+p.xp+' / '+X.petNeed(p)+' · 消耗 1 灵果或 5 灵草'}</small>
         <div class="actions">${action('deploy',has?'休息':'出战',i,!has)}${action('feed',paused?'本境已满':'培养 +100',i,true,paused)}
           ${p.evo?'':action('evolve','进化',i)}</div>
@@ -256,6 +256,7 @@ window.YunJourney=function({G,read,panel,btn,chip,icon,beast,openView,popup,clos
     return `<div class="jSet"><strong>${name}套装 · 已穿戴 ${cnt}/4</strong>
       <span class="${cnt>=2?'jade':''}">两件 · ${G.affixes[k].label} +${v}%</span>
       <span class="${cnt>=4?'jade':''}">四件 · ${G.affixes[k2].label} +${v2}%</span>
+      <span>四件共鸣 · ${X.setGift(g.zone)}</span>
       ${g.gem!=null?'<b>镶嵌 · '+X.gems[g.gem][0]+'</b>':''}
       ${g.seal!=null?'<b>上古神通 · '+G.affixes[X.legends[g.seal][2]].label+' +'+X.legends[g.seal][3]+'%'+(g.seal===1?'（含纳灵共 +'+(X.legends[g.seal][3]+G.ringBonus)+'%）':'')+'</b>':''}
       ${g.mark?'<b>'+G.tiers[g.mark].mark+' · 主属性 +'+G.tiers[g.mark].bonus+'%</b>':''}
@@ -341,7 +342,7 @@ window.YunJourney=function({G,read,panel,btn,chip,icon,beast,openView,popup,clos
       (s.sect<0?btn('sect','先去拜师','btn primary'):'')+
       X.styles.map(([name,move],i)=>{
         const l=a.mastery[i],on=a.style===i,capped=l>=R.limit(s.lv).style;
-        return row(tile([0,4,2,5,3][i]),name+' · '+move+' '+l+' 重',styleText(s,i),
+        return row(tile([0,4,2,5,3][i]),name+' · '+move+' '+l+' 重',styleText(s,i)+' · 契合'+X.sets.filter((_,z)=>X.schoolsBySet[z]===i).map(v=>v[0]).join('、')+'套装 · '+(l>=8?'已领悟':'八重领悟')+'「'+X.insight[i]+'」',
           action('style',on?'运转中':'运转',i,on,on||s.sect<0)+action('study',capped?'本境已满':'精进 · '+X.learnCost(l),i,false,capped||s.sect<0));
       }).join('')+`<div class="actions">${btn('spells','装配功法','btn')}${go(1,'建藏经阁 ›')}</div>`;
   }
@@ -352,7 +353,19 @@ window.YunJourney=function({G,read,panel,btn,chip,icon,beast,openView,popup,clos
   function tower(){
     const a=x(),s=read(),f=a.floor+1;
     const heading=jhead(8,'已过 '+a.floor+' / 81 层')+bar(a.floor,81);
-    if(f>81)return heading+`<div class="jFeature">${tile(2)}${info('登临绝顶','八十一层的守关者均已败退。')}</div>`;
+    if(f>81){
+      const b=s.bonds,book=b?.towerBook,m=b?.raid;
+      const allies=G.Bonds.roster.filter(r=>book?.allies&(1<<r.id)).length;
+      const team=b?.party.map(i=>G.Bonds.roster[i].name).join('、')||'尚未组队';
+      return heading+'<div class="jFeature">'+tile(2)+info('登临绝顶 · 每周变阵','每周一零点（北京时间）轮换所借塔层。可反复尝试，不占世界首领次数，不影响秘境挂机。')+'</div>'+
+        row(tile(6),'并肩道友 · '+allies+' / 20',team,btn('y-towerTeam','调整队伍','btn smallbtn'))+
+        (m?btn('y-returnFight','返回'+G.Bonds.nameOf(m)+(m.status?'战报':'战斗'),'btn primary'):'')+
+        G.Bonds.formationInfo(s).map((v,i)=>'<div class="jBox"><h4>第 '+v.floor+' 层 · '+v.name+'　限 '+v.cap+' 轮</h4>'+
+          '<p class="jNote">'+v.hint+'</p><p>本周 '+(v.turns?v.turns+' 轮':'未通关')+' · 最快 '+(v.best?v.best+' 轮':'—')+
+          ((book?.flawless&(1<<i))?' · 全员无伤亡达成':'')+'</p>'+
+          btn('y-formation',v.turns?'再战':'入阵','btn smallbtn primary',i,!!m)+'</div>').join('')+
+        btn('collection','称号与洞府景致 ›','link');
+    }
     const m=X.guardian(f),[name,text]=G.monsterSkills[m.id];
     return heading+`<div class="towerCover">${beast(m.id)}<div><small>通天塔　·　第 ${f} 层</small><h3>${G.beasts[m.id]}</h3><p>${X.towerMods[(f-1)%4]}</p></div></div>
       ${strip(['气血',m.hp],['攻击',m.atk],['防御',m.def])}

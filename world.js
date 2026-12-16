@@ -6,8 +6,8 @@
   const rewardDivisor=3;
   const X=(typeof module!=='undefined'&&module.exports?require('./paths.js'):root.YunPaths)(rewardDivisor);
   const Road=typeof module!=='undefined'&&module.exports?require('./road.js'):root.YunRoad;
-  if(typeof module!=='undefined'&&module.exports)require('./bonds.js');
-  const Bonds=root.YunBonds, Combat=root.YunCombat;
+  if(typeof module!=='undefined'&&module.exports){require('./dungeon.js');require('./bonds.js')}
+  const Bonds=root.YunBonds, Combat=root.YunCombat, Routes=root.YunRoutes, Plans=root.YunPlans;
   const {need,ready}=Road;
   const realms = ['炼气','筑基','金丹','元婴','化神','炼虚','合体','大乘','渡劫'];
   const digits = '一二三四五六七八九';
@@ -292,7 +292,10 @@
   ];
   const aura=b=>dungeonBoss(b)&&b.turn>=4&&b.turn%4<2?tactics[b.z][2]:'';
   const rageBonus=z=>z===0?8:12;
-  const recommended=(z,t=0)=>Math.round(zones[z].power*Math.sqrt(tiers[t].hp*tiers[t].atk));
+  // Late hard routes penalize teams that depend on recovery or unguarded burst.
+  // Keep the entrance rules separate from this approximate reference.
+  const recommended=(z,t=0)=>Math.round(zones[z].power*Math.sqrt(tiers[t].hp*tiers[t].atk)*
+    (t&&z>=5?[1.15,1.15,1,1.2,1][z-5]:1));
   const elite=(z,w)=>zones[z].elites.includes(w+1);
   const nodeType=(z,w)=>isBoss({z,w})?'首领':elite(z,w)?'精英':'妖兽';
   function moveFor(b){
@@ -487,7 +490,10 @@
     const offense=atk*5*(1+.5*total)*(1+crit*(critDmg-100)/10000)*(divine(equipment[0])?1.18:1);
     const defense=(def*6+hp*.4)*(divine(equipment[1])?1.25:1)*(divine(equipment[2])?1.15:1)/(s.sect===3?.92:1);
     const pet=X.petAttack(s),x=s.paths;
-    const potential=pet*.32+X.training(s).combat*(x.artLv*.012+(x.style<0?0:.06+x.mastery[x.style]*.008));
+    // Estimate the evolved companion's utility without applying any combat buff.
+    const instinct=x.pets[x.companion];
+    const utility=instinct?.evo&&instinct.lv>=20?[.03,.065,.06,.045,.07,.075,.09,.08,.085][x.companion]:0;
+    const potential=pet*.32+utility+X.training(s).combat*(x.artLv*.012+(x.style<0?0:.06+x.mastery[x.style]*.008));
     return {atk,def,hp,crit,critDmg,bonus:a,power:Math.round((offense+defense)*(1+potential))};
   }
   const skillFactor=(s,id,a=bonuses(s),link=resonance(s.active))=>(1+Math.max(0,s.known[id]-1)*.2)*
@@ -553,7 +559,7 @@
     if(isBetter(s,it,best[it.slot]))best[it.slot]=it;
     let excess=best[it.slot]===it?null:it;
     for(const g of s.bag){
-      if(!g.locked&&g!==best[g.slot]&&(!excess||score(s,g)<score(s,excess)))excess=g;
+      if(!g.locked&&!Plans.kept(s,g)&&g!==best[g.slot]&&(!excess||score(s,g)<score(s,excess)))excess=g;
     }
     if(!excess||excess===it)return sellPrice(it);
     s.bag[s.bag.indexOf(excess)]=it;
@@ -588,9 +594,9 @@
     list.sort((a,b)=>Number(divine(a))-Number(divine(b)));
     return list.filter(g=>!equip(s,g.id)).length;
   }
-  function recycleList(s){const best=bestSet(s);return s.bag.filter(it=>!it.locked&&it!==best[it.slot])}
+  function recycleList(s){const best=bestSet(s);return s.bag.filter(it=>!it.locked&&!Plans.kept(s,it)&&it!==best[it.slot])}
   function recycle(s,ids){
-    let amount=0;s.bag=s.bag.filter(it=>{if(it.locked||divine(it)||!ids.includes(it.id))return true;amount+=sellPrice(it);return false});
+    let amount=0;s.bag=s.bag.filter(it=>{if(it.locked||divine(it)||Plans.kept(s,it)||!ids.includes(it.id))return true;amount+=sellPrice(it);return false});
     s.stones+=amount;return amount;
   }
   function forge(s,i){
@@ -734,6 +740,7 @@
   }
   function endRound(s,status){
     const b=s.run;
+    if(isDungeon(b))Routes.record(s,b,status==='win');
     if(!autoDungeon(s))return finish(s,status);
     if(status==='loss')line(b,'第 '+(b.w+1)+' 关战败 · 战利品已保留');
     b.between=3;
@@ -904,6 +911,8 @@
     if(b.mutation===2)b.enemy=Math.min(m.hp,b.enemy+Math.round(Math.min(b.hp,hit)*.25));
     b.hp=Math.max(0,b.hp-hit);event.incoming=hit;
     if(!b.hp&&b.trial&&!b.protected&&s.bonds?.partners.length){
+      const household=s.bonds;
+      Bonds.remember(household,Bonds.featured.length+household.partner);
       b.protected=true;event.rescued=true;b.hp=Math.ceil(p.hp*.12);line(b,'道侣护法 · 留住一线生机');
     }
     if(!stun&&hit>0)X.record(s.paths,2);
@@ -960,6 +969,10 @@
     // Freeze the weaker effect during the full overlap, even over an offline gap.
     if(s.buffs[2]>s.clock&&s.paths.effects[0]>s.clock)
       s.buffs[2]+=Math.min(gap,s.paths.effects[0]-s.clock);
+    const origin=gap>=60000?{
+      uid:s.uid,power:stats(s).power,open:zones.map(z=>!lock(s,z.i)),
+      depths:s.clears.map((wins,i)=>wins?s.paths.depths[i]:-1),omen:s.paths.omen
+    }:undefined;
     const startLv=s.lv,initialStones=s.stones,kills=s.kills,gears=s.gearCount,divines=divineCount(s);
     const battle=s.run?.reward,priorXP=battle?.xp||0,priorCores=battle?.cores||0,priorStones=battle?.stones||0;
     const dungeon=isDungeon(s.run)?s.run:null,speedAtStart=battleSpeed(s,offline);
@@ -992,7 +1005,7 @@
       if(offline)log(s,'离线修炼 '+Math.floor(practice/60000)+' 分钟，修为 +'+Math.floor(amount)+'。','jade');
       const materials=[x.herbs,x.iron,x.wisdom,x.fruit,s.crafted,x.runes,x.sand].map((v,i)=>v-startMat[i]);
       materials.push((battle?.cores||0)-priorCores);
-      return {offline,delta:practice,practice,estate:practice,dungeonTime,dungeonSpeed:dungeon?speedAtStart:0,wins:(dungeon?.wins||0)-priorWins,
+      return {offline,...(origin?{origin}:{}),delta:practice,practice,estate:practice,dungeonTime,dungeonSpeed:dungeon?speedAtStart:0,wins:(dungeon?.wins||0)-priorWins,
         pills:(battle?.pills.reduce((a,v)=>a+v,0)||0)-priorPills,
         materials,amount:Math.floor(amount),battleXP:(battle?.xp||0)-priorXP,
         battleStones:dungeon?battle.stones-priorStones:0,
@@ -1134,6 +1147,7 @@
     return early;
   }
   function validateSave(s,early){
+    if(!Routes.valid(s,zones))throw Error('秘境战绩无效');
     const validNode=b=>integer(b.z,zones.length-1)&&integer(b.w,zones[b.z].mobs.length-1);
     const validLoot=r=>r&&vec(r.pills,3)&&[r.stones,r.xp,r.gear,r.recycled,r.kills,r.divine,r.cores,r.runes].every(x=>integer(x))&&r.divine<=r.gear&&(!r.top||validGear(r.top));
     if(!s||s.v!==3||![null,'male','female'].includes(s.sex)||![0,6,7,8].includes(s.trialWon)||
@@ -1162,6 +1176,7 @@
     if(!vec(s.road?.marks,9,15)||
        s.road.marks.some((v,i)=>v>7&&v!==15||v&&s.lv<i*9+(v===15?8:v&4?6:v&2?3:0)))throw Error('百日问道记录无效');
     Road.migrateXP(s);
+    if(!Plans.valid(s))throw Error('配装方案无效');
     const owned=[...s.equip.filter(Boolean),...s.bag,...s.vault];
     if(new Set(owned.map(g=>g.id)).size!==owned.length||owned.some(g=>g.id>=s.uid))throw Error('装备序号不正确');
     if(s.run&&(!validNode(s.run)||!integer(s.run.between,3)||
@@ -1202,9 +1217,45 @@
     }
     if(s.lv===MAX)s.xp=0;
     if(s.bonds!==undefined&&!Bonds?.validate(s))throw Error('仙缘存档无效');
+    if(!X.validCollection(s))throw Error('洞府收藏记录无效');
+    const m=s.bonds?.raid;
+    if(m?.formation!==undefined){
+      const expected=Bonds.formationStats(api,m.when,m.formation);
+      if(m.max!==expected.max||m.power!==expected.power)throw Error('变阵强度异常');
+    }
 
   }
-  const api={MAX,CAP,ESTATE_CAP,BAG,rank,need,ready,Road,Bonds,slots,props,qualities,pills,schools,spells,zones,beasts,powers,missions,realms,
+  // Rehearse on an isolated copy with its own random stream and clock. The
+  // preview never ends the live run or spends a real first-clear reward.
+  function previewRoute(s,z,tier){
+    if(lock(s,z,tier))return null;
+    const original=JSON.stringify({...s,run:null,result:null,repeat:false,tracks:{},speed:1});
+    let wins=0,turns=0;
+    const fails=zones[z].mobs.map(()=>0);
+    for(let i=0;i<10;i++){
+      let seed=(0x1307+i*7919)>>>0;
+      const rng=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);
+      const copy=JSON.parse(original);
+      start(copy,z,tier);
+      let ticks=0;
+      while(copy.run&&++ticks<=600)advance(copy,copy.clock+turnMs,rng);
+      turns+=ticks+3;
+      if(copy.result?.status==='win')wins++;
+      else fails[copy.run?.w??copy.result.w]++;
+    }
+    return {wins,stuck:wins===10?0:1+fails.indexOf(Math.max(...fails)),perHour:wins*3600000/turns/turnMs};
+  }
+  function routeStats(s,z,tier){
+    const log=Routes.summary(s,z,tier);
+    const perHour=log.turns?log.wins*3600000/turnMs/log.turns:0;
+    return {...log,perHour,cores:perHour*zones[z].bossMaterials,unique:z>=6?perHour*tiers[tier].drop/dropOdds.boss:0};
+  }
+  function applyPlan(s,i){
+    const err=Plans.apply(s,i,BAG);
+    if(!err)clampLife(s);
+    return err;
+  }
+  const api={Plans,applyPlan,previewRoute,routeStats,MAX,CAP,ESTATE_CAP,BAG,rank,need,ready,Road,Bonds,slots,props,qualities,pills,schools,spells,zones,beasts,powers,missions,realms,
     schoolArts,elementOf,resonance,studyLock,tiers,sword,gearRates,pillRates,bossGearRate,mutations,tactics,aura,rageBonus,recommended,
     roots,grades,affixes,relics,dropOdds,divine,divineCount,rollFate,reroll,aptitude,bonuses,score,rollRelic,toggleLock,unequip,
     realm,atGate,gates,requirements,breakthrough,chooseRole,startTrial,foe,isBoss,elite,nodeType,special,

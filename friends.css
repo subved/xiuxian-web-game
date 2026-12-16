@@ -229,3 +229,6 @@ dialog[data-page=chronicle] .popbody{padding:15px clamp(16px,4vw,25px) 21px}
  .yNightLink small{font-size:.78rem}
  .yNightList .yBtn{padding:8px 10px;font-size:.95rem}
 }
+.yUI .yBoss>.yStarts{display:grid;align-items:center;gap:5px;flex:0 0 auto}
+.yStarts .yBtn{min-height:32px;padding:5px 12px}
+.yUI #surge:not([hidden]){display:block;margin:8px auto;color:#ffdda0;border:1px solid #bda27370;border-radius:8px;padding:7px 10px;background:#603329}

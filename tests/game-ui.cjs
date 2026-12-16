@@ -11,11 +11,13 @@ function role(lv=18){
   s.stones=10000;s.pills[2]=60;return s;
 }
 const key='yunxiu.save.v3';
-function ui(storage,canWrite=()=>true,awayMs=0,cloudClient){
+function ui(storage,canWrite=()=>true,awayMs=0,cloudClient,fetchStory){
   const read=f=>readFileSync(path.join(base,f),'utf8');
   const {document,Event}=parseHTML(read('index.html'));
   for(const d of document.querySelectorAll('dialog')){d.showModal=()=>d.open=true;d.close=()=>d.open=false}
-  let now=JSON.parse(storage[key]).clock+awayMs,loop;
+  let now=start,loop;
+  try{now=JSON.parse(storage[key])?.clock??start}catch{/* malformed primary for recovery tests */}
+  now+=awayMs;
   const window={Yun:G,addEventListener(){}};
   window.localStorage={getItem:k=>storage[k]??null,setItem(k,v){if(!canWrite(k))throw Error('quota');storage[k]=v},removeItem(k){delete storage[k]}};
   const ctx=vm.createContext({window,document,performance:{now:()=>now},setInterval:f=>loop=f,setTimeout(){},clearTimeout(){},
@@ -26,7 +28,21 @@ function ui(storage,canWrite=()=>true,awayMs=0,cloudClient){
     const make=window.YunCloud.create;
     window.YunCloud.create=options=>make({...options,load:async()=>cloudClient});
   }
-  for(const name of ['journey.js','chronicles.js','whispers.js','friends.js','game.js'])vm.runInContext(read(name),ctx);
+  const books=['chronicles.js','whispers.js'];
+  if(fetchStory){
+    const add=document.head.appendChild.bind(document.head);
+    document.head.appendChild=element=>{
+      add(element);
+      if(element.tagName==='SCRIPT')queueMicrotask(()=>{
+        const file=element.src.split('?')[0];
+        assert.ok(books.includes(file));
+        if(!fetchStory(file))return element.onerror();
+        vm.runInContext(read(file),ctx);element.onload();
+      });
+      return element;
+    };
+  }
+  for(const name of ['journey.js',...(fetchStory?[]:books),'friends.js','game.js'])vm.runInContext(read(name),ctx);
   return {document,state:()=>JSON.parse(storage[key]),step(ms=1500){now+=ms;loop()},
     click(name,id=0){
       const q=name.startsWith('#')||name.startsWith('[')?name:'[data-a="y-'+name+'"][data-id="'+id+'"]';

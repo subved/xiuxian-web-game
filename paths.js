@@ -14,6 +14,24 @@ function create(rewardDivisor=1){
     [14,8,'涅槃','每轮历练濒死时复生一次，回复 35% 气血'],
     [15,9,'龙威','提高攻击、防御与气血各 10%'],[31,9,'连雷','每次出手连击两次']
   ].map(([mob,z,skill,desc],id)=>({id,mob,z,skill,desc}));
+  const instincts=[
+    '逐风 · 换敌首击追猎，非首领受创更重，首击减伤 35%，精英战减伤 20%',
+    '霜缚 · 遇首领招式减伤 22%',
+    '坚壁 · 半血以下额外减伤 25%',
+    '裂甲 · 暴击减伤 20% 并连斩，击碎当前护盾的 70%',
+    '镇海 · 首领狂暴后再减伤 12%',
+    '月华 · 禁疗时获得 12% 减伤',
+    '涅槃 · 沿用每轮一次的复生',
+    '护主 · 每逢首领招式减伤 21%，每三回合回血 4%',
+    '劫雷 · 对首领每回合追加雷击，首领招式减伤 16%'
+  ];
+  const insight=[
+    '叠剑 · 暴击追加剑气，第三回合双剑齐发',
+    '归元 · 每四回合凝法同时回复 2% 气血',
+    '卸力 · 减伤 5%，半血以下反震提高五成',
+    '蛊裂 · 三层起每三回合引爆毒伤，削弱当回合反击',
+    '双生 · 召灵时双影齐攻，同时减伤 24%'
+  ];
   const traits=[['骁勇','atk',6],['坚韧','def',10],['长生','hp',8],['聪慧','arts',9]];
   // Retire 聚灵 without rerolling pets, including the pending second hatch.
   function migratePetTraits(x){
@@ -24,7 +42,7 @@ function create(rewardDivisor=1){
     ['诛仙剑','提高暴击率，暴击追加剑气','剑灵 · 剑气伤害提高 35%'],
     ['混元鼎','每四回合回复气血，提高炼丹与炼器成功率','丹灵 · 回合开始时气血不足一半，获得减伤'],
     ['玄黄塔','常驻减伤，适合越境迎战','塔灵 · 反震部分受击伤害'],
-    ['万魂幡','收集兽魂，每三回合召灵出击','幡灵 · 每两回合召灵一次'],
+    ['万魂幡','收集兽魂，每三回合召灵出击','幡灵 · 每两回合召灵，千魂后召灵当回合减伤 18%'],
     ['山河图','静修与收成加成，每逢偶数回合护体','画灵 · 灵田与玄铁产量翻倍，护体增强']
   ];
   // These are permanent achievements. Progress counts even before the player
@@ -146,6 +164,11 @@ function create(rewardDivisor=1){
     ['幽灯','arts',14,'critDmg',24],['云阙','hp',12,'def',22],['太虚','crit',5,'arts',24],
     ['玄武','def',22,'hp',32],['星潮','speed',15,'atk',22],['天狐','arts',28,'crit',12],['灭世','atk',22,'critDmg',55]
   ];
+  const schoolsBySet=[0,2,0,3,2,1,2,4,4,1];
+  function setGift(z){
+    const id=schoolsBySet[z];
+    return styles[id][0]+'六重 · '+['暴击追加 60% 攻击','开场追加 90% 攻击','受击减伤 7%','三层毒起额外追伤 85%','协战时回复 2% 气血'][id];
+  }
   const legends=[
     ['镇海玄武袍',1,'def',32],['吞星灵戒',3,'speed',10],['天狐玲珑佩',2,'arts',35],['雷劫诛魔剑',0,'atk',28]
   ];
@@ -157,10 +180,50 @@ function create(rewardDivisor=1){
     ['残碑剑意','雨水洗去山壁的苔痕，残缺的剑谱浮现出来。',
       '静观石刻 · 得 25 点心得','淬炼法宝 · 增加 40 点器韵'],
     ['山中客商','夜色里亮起一盏灯，来客只收丹药和灵石。',
-      '用 3 枚聚灵丹换 15 份洗髓砂','用 160 灵石换 2 枚随机宝石']
+      '用 3 枚聚灵丹换 15 份洗髓砂','用 160 灵石换 2 枚随机宝石'],
+    ['衔星白鹿','雾散时，一头白鹿把灵果推到你脚边。它的角上缠着一张破网，网结上凝着三颗露珠。','剪断罗网 · 灵果 ×6','收下露珠放它走 · 洗髓砂 ×18'],
+    ['空舟夜渡','一叶空舟靠了岸，灯下摊着一本浸水的游记。你只来得及救下其中几页。','护住阵图 · 灵纹石 ×2','烘干手记 · 心得 ×36'],
+    ['无名小楼','密室里，机关木偶仍一遍遍温着炉火。案上摊着主人的字条：后来人，可替我关窗？','关窗留火 · 金身丹 ×1','熄炉封门 · 玄铁 ×24']
   ];
   const towerMods=['叠甲 · 防御翻倍','狂战 · 攻击提高 25%','再生 · 每回合回血 3%','碎甲 · 忽略 30% 防御'];
   const maxFloor=81;
+  const names=[
+    ['云游客','十处秘境全部通关',s=>s.clears.every(Boolean)],
+    ['凌云客','登顶通天塔',s=>s.paths.floor===81],
+    ['破阵师','三种变阵均告捷',s=>s.bonds?.towerBook?.best.every(Boolean)],
+    ['长明使','三种变阵均曾全员无倒地',s=>s.bonds?.towerBook?.flawless===7],
+    ['山海知交','与八位不同同伴赢过变阵',s=>(s.bonds?.towerBook?.allies||0).toString(2).split('1').length>=9],
+    ['试锋','试炼首领首胜',s=>s.bonds?.honors?.slice(0,7).some(Boolean)],
+    ['镇八荒','绝境首领首胜',s=>s.bonds?.honors?.slice(7).some(Boolean)],
+    ['纸上春秋','收到三位挚友的短笺并续写结局',s=>s.bonds?.memories?.slice(0,3).every(v=>v>=4)]
+  ];
+  const scenery=[
+    ['松间灯','檐下双灯 · 琥珀头像框',450000],
+    ['澄江月','山间明月 · 玉色头像框',1800000],
+    ['星河渡','星垂云海 · 紫金头像框',4800000],
+    ['长明金阙','三阵全员无倒地 · 金色月轮',0]
+  ];
+  function dress(s,kind,id){
+    const box=s.collection||{title:-1,view:-1,owned:0};
+    if(!Number.isInteger(id)||id<0)return '选择无效';
+    if(kind==='title'){
+      if(!names[id]?.[2](s))return '该称号尚未获得';
+      box.title=box.title===id?-1:id;
+    }else if(kind==='view'&&scenery[id]){
+      if(id===3&&!names[3][2](s))return '先取得长明使称号';
+      if(!(box.owned&(1<<id))){
+        const cost=scenery[id][2];if(s.stones<cost)return '灵石不足';
+        s.stones-=cost;box.owned|=1<<id;
+      }
+      box.view=box.view===id?-1:id;
+    }else return '选择无效';
+    s.collection=box;return '';
+  }
+  function validCollection(s){
+    const c=s.collection;
+    return c===undefined||!!c&&int(c.title,names.length-1,-1)&&int(c.view,scenery.length-1,-1)&&int(c.owned,15)&&
+      (!(c.owned&8)||names[3][2](s))&&(c.title<0||names[c.title][2](s))&&(c.view<0||!!(c.owned&(1<<c.view)));
+  }
   // Keyed only by the character's realm. Equipment and saved levels never change.
   const trainingSteps=[
     {forge:3,combat:.30},{forge:3,combat:.35},{forge:4,combat:.40},
@@ -306,8 +369,8 @@ function create(rewardDivisor=1){
       }
     }
   }
-  function discover(s,rng){
-    s.paths.omen=pick(omens.length,rng);
+  function discover(s,rng,z=0){
+    s.paths.omen=pick(z>=2?omens.length:4,rng);
     G.log(s,'奇遇「'+omens[s.paths.omen][0]+'」待抉择，可在万象中查看。','gold');
   }
   // Each difficulty's first clear guarantees materials. Gear, pills and gems roll separately.
@@ -331,7 +394,7 @@ function create(rewardDivisor=1){
     }
     if(boss){
       if(rng()<(.035+.01*z)*rareRate)x.gems[pick(3,rng)]++;
-      if(x.omen<0&&(!s.clears[z]||rng()<.055*rareRate))discover(s,rng);
+      if(x.omen<0&&(!s.clears[z]||rng()<.055*rareRate))discover(s,rng,z);
     }
     return materials;
   }
@@ -363,6 +426,12 @@ function create(rewardDivisor=1){
     }else if(id===2){
       if(choice){x.essence+=40;reward='器韵 +40'}
       else{x.wisdom+=25;reward='心得 +25'}
+    }else if(id===4){
+      if(choice){x.sand+=18;reward='洗髓砂 +18'}else{x.fruit+=6;reward='灵果 +6'}
+    }else if(id===5){
+      if(choice){x.wisdom+=36;reward='心得 +36'}else{x.runes+=2;reward='灵纹石 +2'}
+    }else if(id===6){
+      if(choice){x.iron+=24;reward='玄铁 +24'}else{x.medicine[1]++;reward='金身丹 ×1'}
     }else if(choice){
       if(s.stones<160)return '还需 160 灵石';s.stones-=160;
       for(let j=0;j<2;j++)x.gems[pick(3,rng)]++;
@@ -572,7 +641,38 @@ function create(rewardDivisor=1){
     if(x.style===2)thorns=Math.round(st.hp*style.thorns);
     if(x.style===3)hit('毒伤×'+Math.min(5,b.turn),Math.min(5,b.turn)*style.poison);
     if(x.style===4&&t%2===0)hit('召灵',style.summon);
+    const origin=s.equip[0]?.zone;
+    if(b.z!=null&&origin!=null&&schoolsBySet[origin]===x.style&&x.mastery[x.style]>=6&&s.equip.every(g=>g?.zone===origin)){
+      const name=sets[origin][0]+'共鸣';
+      if(x.style===0&&critical)hit(name,.6);
+      if(x.style===1&&b.turn===1)hit(name,.9);
+      if(x.style===2)guard*=.93;
+      if(x.style===3&&b.turn>=3)hit(name,.85);
+      if(x.style===4&&id>=0&&t%2===0)healing+=.02;
+    }
+    if(x.mastery[x.style]>=8){
+      if(x.style===0&&critical)hit('叠剑',t%3===0?4.8:2.4);
+      if(x.style===1&&t%4===0)healing+=.02;
+      if(x.style===2){guard*=.95;if(b.hp<st.hp/2)thorns=Math.round(thorns*1.5)}
+      if(x.style===3&&b.turn%3===0){hit('蛊裂',Math.min(5,b.turn)*1.55);guard*=.68}
+      if(x.style===4&&t%2===0){hit('双生',style.summon);guard*=.76}
+    }
     if(id>=0){
+      if(x.pets[id]?.evo&&x.pets[id].lv>=20&&b.z!=null){
+        const boss=G.isBoss(b),move=boss&&G.special(b,b.turn);
+        if(id===0&&b.turn===1){hit('逐风',petAttack(s)*(boss?1:3));guard*=.65}
+        if(id===0&&G.elite(b.z,b.w))guard*=.8;
+        if(id===1&&move)guard*=.78;
+        if(id===2&&b.hp<st.hp/2)guard*=.75;
+        if(id===3&&critical){
+          hit('裂甲',petAttack(s)*1.45);guard*=.80;
+          if(b.ward)damage+=Math.floor(b.ward*.70);
+        }
+        if(id===4&&b.rage)guard*=.88;
+        if(id===5&&boss&&G.aura({...b,turn:b.turn-1})==='ban')guard*=.88;
+        if(id===7&&boss){if(move)guard*=.79;if(b.turn%3===0)healing+=.04}
+        if(id===8&&boss){hit('劫雷',petAttack(s)*1.9);if(move)guard*=.84}
+      }
       if(id===4)guard*=.84;if(id===2)guard*=.92;
       if(t%2===0||id===1&&t%5===0){
         const k=petAttack(s);
@@ -587,7 +687,10 @@ function create(rewardDivisor=1){
       if(art.shelter&&b.hp<st.hp*.5){guard*=1-art.shelter;notes.push('丹灵护心')}
     }
     if(x.artifact===2)guard*=1-art.guard;
-    if(x.artifact===3&&t%art.period===0)hit('摄魂',art.strike);
+    if(x.artifact===3&&t%art.period===0){
+      hit('摄魂',art.strike);
+      if(x.spirits[3]&&x.deeds[3]>=1000){guard*=.82;notes.push('魂衣')}
+    }
     if(x.artifact===4&&b.turn%2===0){guard*=1-art.ward;notes.push('山河护体')}
     if(x.effects[1]>s.clock)guard*=.88;
     return {damage,healing,stun,guard,thorns,reflect:art.reflect||0,notes};
@@ -609,9 +712,9 @@ function create(rewardDivisor=1){
     for(let j=0;j<r.gems;j++)x.gems[pick(3,rng)]++;
     b.reward.stones=r.stones;b.reward.kills=1;b.wins=1;
   }
-  return {bind:api=>G=api,init,valid,validGear,migratePetTraits,pets,traits,treasures,buildings,styles,ranks,rankLevel,rankCost,
+  return {bind:api=>G=api,init,valid,validGear,migratePetTraits,pets,traits,instincts,insight,treasures,buildings,styles,ranks,rankLevel,rankCost,
     treasureQuest,readyTreasure,deeds,record,spiritCount,spiritCost,needsEssence,canAwaken,migrateTreasures,applySwitch,waitingForMap,cauldronGuard,
-    shop,medicines,gems,sets,legends,omens,towerMods,maxFloor,setCounts,add,petNeed,buildCost,artNeed,
+    shop,medicines,gems,sets,legends,omens,towerMods,maxFloor,names,scenery,dress,validCollection,setCounts,setGift,schoolsBySet,add,petNeed,buildCost,artNeed,
     learnCost,success,yields,clock,drops,feedable,foodValue,devour,act,washCost,gearAction,petAttack,support,
     arrayBonus,essenceBonus,harvestMinutes,harvestIn,omenMinutes,materialRate,training,artifactStats,styleStats,towerZone,guardian,towerReward,conquer};
 }

@@ -34,9 +34,14 @@ const testing=document.documentElement?.dataset.edition==='pixi';
 const LIVE='yunxiu.save.v3',KEY=testing?'yunxiu.pixi.save.v3':LIVE,BACK=KEY+'.backup';
 let origin='独立试玩存档';
 let s, cloud, lost=false, storageOK=true,paused=false,storedAt=0,view='home',tabId=-1,modal='',toastTimer,tx=0;
-let recycledIds=[],selectedSlot=-1,roleChoice='male',realmTarget=0,chapter=0,pillTab=0;
+let bagPage=0,recycledIds=[],selectedSlot=-1,roleChoice='male',realmTarget=0,chapter=0,pillTab=0;
 const el=$('popup');
 let blocked=false,problem='',badPrimary=null,badBackup=null;
+const damaged=KEY+'.damaged';
+function preservePrimary(){
+  if(badPrimary===null)return;
+  try{localStorage.setItem(damaged,badPrimary)}catch{/* The original stays available in this session. */}
+}
 function recoverSlots(){
   const raw=localStorage.getItem(KEY),old=localStorage.getItem(BACK);
   if(raw!==null){
@@ -44,7 +49,7 @@ function recoverSlots(){
   }
   if(old!==null){
     lost=true;
-    try{return G.restore(old)}catch(err){badBackup=old;problem=problem||err.code}
+    try{const restored=G.restore(old);preservePrimary();return restored}catch(err){badBackup=old;problem=problem||err.code}
   }
   blocked=lost;
 }
@@ -141,9 +146,10 @@ const onLoad=advanceClock(true);
 function save(){
   if(blocked||paused||replayQueue.length)return false;
   try {
-    const raw=localStorage.getItem(KEY);
+    const raw=localStorage.getItem(KEY),payload=JSON.stringify(s);
+    if(raw===payload&&storedAt&&!lost){storageOK=true;return true}
     if(raw&&Date.now()-storedAt>30000&&!lost){localStorage.setItem(BACK,raw);storedAt=Date.now()}
-    localStorage.setItem(KEY,JSON.stringify(s));lost=false;storageOK=true;
+    localStorage.setItem(KEY,payload);lost=false;storageOK=true;
   }catch{storageOK=false}
   if(storageOK)cloud?.saved();
   return storageOK;
@@ -158,7 +164,7 @@ function notify(txt,tone=''){
 const R=G.Road,X=G.X,J=window.YunJourney({G,read:()=>s,panel,btn,chip,icon,beast,openView,popup,close,notify,detail,duration,n,short,zoneInfo,visual:(...args)=>FX?.journey(...args)});
 const FX=window.YunPresentation?.create({get:()=>({state:s,view,modal,paused}),btn,icon,pet:i=>J.buddyPic(i),popup,notify,toggle,close,G});
 const Y=window.YunFriends?.create({G,read:()=>s,panel,btn,popup,close,notify,safe,n,openView,save,
-  key:KEY,active:()=>view==='bonds'&&!paused&&!replayQueue.length&&!document.hidden&&!el.open});
+  key:KEY,returnTower:()=>J.jump(8),active:()=>view==='bonds'&&!paused&&!replayQueue.length&&!document.hidden&&!el.open});
 const menu=[['home','洞府',4],['zones','秘境',5],['journey','万象',3],...(Y?[['bonds','仙缘',0]]:[]),['bag','行囊',6],['sect','宗门',7],['spells','功法',15]];
 // Tasks can link directly to a page even when its parent owns the navigation tab.
 const pages=new Map(menu.map(([id,title])=>[id,{title,section:id}]));
@@ -201,7 +207,9 @@ function drawHUD(){
   put('xpPct',Math.floor(progress)+'%');
   put('rankEta',max?'已满级':full?(s.xp-cap>=1?'结余 '+short(s.xp-cap):'已圆满'):nextRankHint(gate));
   document.body.dataset.hero=s.sex||'male';
-  put('name',s.name);put('member',G.schools[s.sect]?.name||'散修');
+  put('name',s.name);put('member',X.names[s.collection?.title]?.[0]||G.schools[s.sect]?.name||'散修');
+  const scene=String(s.collection?.view??-1);
+  if(document.body.dataset.garden!==scene)document.body.dataset.garden=scene;
   put('power',short(p.power));put('stones',short(s.stones));put('pills',short(pillCount()));
   $('audio').setAttribute('aria-pressed',String(!s.quiet));html('audio',ico(s.quiet?'mute':'audio'));
   put('rank',level);
@@ -250,7 +258,7 @@ function openView(which,sub=0){
   $('sheet').hidden=isHome;$('underlay').hidden=isHome;$('home').hidden=!isHome;
   const section=pages.get(view).section;
   menu.forEach(([v])=>$('nav-'+v).setAttribute('aria-current',String(section===v)));
-  if(which==='bag')selectedSlot=-1;
+  if(which==='bag'){selectedSlot=-1;bagPage=0}
   if(which==='pills')pillTab=sub;
   if(which==='spells')tabId=s.sect<0?0:s.sect;
   if(!isHome){drawSheet(true);$('sheet').scrollTop=0}
@@ -334,18 +342,62 @@ function choosePortrait(sex){
   roleChoice=sex;
   el.querySelectorAll('.roleChoice').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.id===sex)));
 }
+function collection(){
+  const box=s.collection||{title:-1,view:-1,owned:0};
+  const counts=X.names.filter(t=>t[2](s)).length;
+  const titles=X.names.map(([name,goal,has],i)=>
+    '<div class="keepsake"><span><b>'+name+'</b><small>'+goal+'</small></span>'+
+    btn('wearTitle',box.title===i?'摘下':has(s)?'佩戴':'未获','btn smallbtn'+(has(s)?' primary':''),i,!has(s))+'</div>').join('');
+  const decor=X.scenery.map(([name,text,cost],i)=>{
+    const owned=box.owned&(1<<i),locked=i===3&&!X.names[3][2](s);
+    return '<div class="keepsake"><span><b>'+name+'</b><small>'+text+'</small></span>'+
+      btn('previewDecor',box.view===i?'收起':owned?'布置':locked?'未获':cost?cost/10000+' 万灵石':'领取','btn smallbtn',i,locked)+'</div>';
+  }).join('');
+  popup('山海藏珍','<p class="jNote">称号与景致只改变外观。永久收藏不随每周变阵重置。</p><h4>洞府景致 · '+short(s.stones)+' 灵石</h4>'+decor+'<h4>称号 · '+counts+' / '+X.names.length+'</h4>'+titles+btn('close','返回','btn'));
+}
 function showProfile(){
   const st=G.stats(s);
   popup('道友名录',`<div class="summary"><span class="avatar">${icon(0)}</span><h4>${safe(s.name)} ${btn('rename',ico('edit')+'改名','link')}</h4><p>${G.rank(s.lv)} · ${G.schools[s.sect]?.name||'散修'}</p></div>
     ${fatePanel()}
-    ${J.trainingLink()}
+    ${btn('collection','山海藏珍 · 称号与景致 ›','link')}${J.trainingLink()}
     <div class="facts">${[['战力',n(st.power)],['气血',n(st.hp)],['攻击',n(st.atk)],['防御',n(st.def)],['暴击率',st.crit+'%'],['暴击伤害',st.critDmg+'%'],['击败妖兽',n(s.kills)],['神装',G.divineCount(s)+' 件'],['通关秘境',n(sum(s.clears))+' 次'],['仙途指引',s.quest+' / '+G.missions.length]].map(([k,v])=>`<span>${k} <b>${v}</b></span>`).join('')}</div>
     <div class="actions profileLinks">${btn('roles','切换形象','btn smallbtn') }${btn('rates','修速明细','btn smallbtn')}${btn('realms','九境图','btn smallbtn')}</div>
     <div class="actions">${btn('bag','查看装备')}${btn('spells','查看功法','btn primary')}</div>`);
 }
+function comparison(g){
+  const gear=s.equip.slice();gear[g.slot]=g;
+  const now=G.stats(s),next=G.stats(s,gear),effects=[];
+  for(const [k,name] of [['power','战力'],['atk','攻击'],['def','防御'],['hp','气血']]){
+    const diff=next[k]-now[k];
+    if(diff)effects.push(name+(diff>0?' +':' ')+n(diff));
+  }
+  const before=X.setCounts(s.equip),after=X.setCounts(gear);
+  for(let z=0;z<before.length;z++)for(const threshold of [2,4]){
+    if((before[z]>=threshold)!==(after[z]>=threshold))effects.push((after[z]>=threshold?'激活':'失去')+X.sets[z][0]+threshold+'件');
+  }
+  return effects.join(' · ')||'面板持平，可对比词条';
+}
+function headline(e){
+  const a=e.origin;if(!a)return '';
+  const best=[...s.vault,...s.bag].filter(g=>g.id>=a.uid).sort((u,v)=>v.q-u.q||G.score(s,v)-G.score(s,u))[0];
+  const gain=G.stats(s).power-a.power;
+  const news=G.zones.flatMap(({name,i})=>[
+    !a.open[i]&&!G.lock(s,i)?name+'已开放':'',
+    s.clears[i]&&s.paths.depths[i]>a.depths[i]?name+' · '+G.tiers[s.paths.depths[i]].name+'首通':''
+  ]).filter(Boolean);
+  const event=a.omen<0&&s.paths.omen>=0?X.omens[s.paths.omen][0]:'';
+  if(!best&&!gain&&!news.length&&!event)return '';
+  const title=best?G.qualities[best.q]+' · '+G.itemName(best):news.shift()||(event?'奇遇 · '+event:'战力变化');
+  return '<div class="routeReport rewardLead"><small>此行所得</small><strong>'+title+'</strong>'+
+    (best?'<small>换上后　'+comparison(best)+'</small>':'')+
+    (gain?'<small>本次战力变化　'+(gain>0?'+':'')+n(gain)+'（含临时增益变化）</small>':'')+
+    (news.length?'<small>'+news.join(' · ')+'</small>':'')+
+    '<div class="actions">'+(best?btn('detail','对比装备','btn smallbtn',best.id):'')+
+    (event?btn('x-go',event,'btn smallbtn',9):'')+btn('close',s.run?'继续挂机':'继续修行','btn smallbtn primary')+'</div></div>';
+}
 function offReport(e){
   const canEnterFoundation=s.lv===8&&G.ready(s)&&G.requirements(s,1).every(r=>r.ok);
-  popup('归山有获',`<div class="summary">${icon(4)}<h4>离线静修 ${shortTime(e.practice,Math.floor)}</h4><p class="jade">静修 +${n(e.amount)} 修为${e.battleXP?' · 秘境 +'+n(e.battleXP)+' 修为':''}</p>${e.gain?'<p>连升 '+e.gain+' 重，现为'+G.rank(s.lv)+'</p>':''}</div>
+  popup('归山有获',`${headline(e)}<div class="summary">${icon(4)}<h4>离线静修 ${shortTime(e.practice,Math.floor)}</h4><p class="jade">静修 +${n(e.amount)} 修为${e.battleXP?' · 秘境 +'+n(e.battleXP)+' 修为':''}</p>${e.gain?'<p>连升 '+e.gain+' 重，现为'+G.rank(s.lv)+'</p>':''}</div>
   ${e.dungeonTime?`<p class="centertext">秘境离线 ${shortTime(e.dungeonTime,Math.floor)} · ${e.dungeonSpeed} 倍速 · ${s.run?(s.repeat?'连战中':'战斗中'):'已结束'}</p>`:''}
   ${e.dungeonTime||e.stones?`<div class="facts">
     ${e.dungeonTime?`<span>击败 <b>${n(e.kills)}</b></span><span>通关 <b>${n(e.wins)} 次</b></span><span>装备 <b>+${n(e.gear)}</b></span><span>掉落丹药 <b>+${n(e.pills)}</b></span>`:''}
@@ -522,6 +574,30 @@ function tierGuide(){
     <div class="desc"><strong>精英特性</strong>困难及以上的精英每次登场随机获得一种特性。${G.mutations.map(([name,desc])=>'<p>'+name+' · '+desc+'</p>').join('')}</div>
     <div class="actions">${btn('close','返回秘境','btn primary')}</div>`);
 }
+function fieldGuide(i,tier){
+  const z=G.zones[i],r=G.routeStats(s,i,tier),won=s.clears[i]&&s.paths.depths[i]>=tier;
+  const counter={ban:'禁疗时优先减伤，可试玄黄塔或九尾灵狐',reflect:'反震会消耗气血，优先治疗和护甲',shield:'带进化白虎破盾，留御剑等盾破再用',summon:'协击持续两轮，可带玄武扛伤'};
+  const advice=r.stuck&&r.stuck<z.mobs.length?'先强化法袍与玉佩，或换苍鬃狼王清小怪':counter[G.tactics[i][2]];
+  const fail=r.stuck?'常败于第 '+r.stuck+' 关「'+G.beasts[z.mobs[r.stuck-1]]+'」×'+r.top+' · '+advice:'';
+  const goal=!won?'冲首通':r.total>=3&&r.wins/r.total<.6?'先求稳':i>=6?'刷首领专属':'刷精魄';
+  const freq=r.total?'近 '+r.total+' 轮通关 '+r.wins+' 次（'+Math.round(100*r.wins/r.total)+'%）':'尚无本档战绩';
+  const preview=r.total?'按近况折算每小时连战，含失败与等待。':'建议战力仅供参考，完成一轮后显示收益预估。';
+  const rate=k=>(r.cores*k).toFixed(1)+' 精魄'+(i>=6?' · 专属 '+(r.unique*k).toFixed(3)+' 件':'');
+  return '<div class="routeReport"><strong>'+goal+'　'+freq+'</strong><small>'+(fail||(!r.total?advice:'本轮优先观察通关速度'))+
+    '</small><small>'+preview+'</small>'+(r.total?'<small>离线 1 倍　'+rate(1)+'</small>'+(s.speed===3?'<small>在线 3 倍　'+rate(3)+'</small>':''):'')+'</div>';
+}
+function scout(i,tier){
+  const z=G.zones[i],tested=G.tiers.map((_,t)=>G.previewRoute(s,i,t));
+  const rows=tested.map((r,t)=>{
+    if(!r)return '';
+    const target=r.stuck?'常败于第 '+r.stuck+' 关 · '+G.beasts[z.mobs[r.stuck-1]]:'十轮均通关';
+    const rate=r.perHour*s.speed;
+    return '<div class="desc"><strong>'+G.tiers[t].name+' · '+r.wins+' / 10 胜</strong><p>'+target+
+      '</p><small>每小时约 '+(rate*z.bossMaterials).toFixed(1)+' 精魄'+(i>=6?' · 专属期望 '+(rate*G.tiers[t].drop/G.dropOdds.boss).toFixed(3)+' 件':'')+'</small></div>';
+  }).join('');
+  popup(z.name+' · 配装试算','<p class="hint">按当前配装及增益，每个已解锁难度模拟 10 轮自动战斗。按在线 '+s.speed+' 倍估算重复通关的收益，不计首通和手动追击。小样本仅供选图，试算不影响存档。</p>'+rows+
+    '<div class="actions">'+btn('mode','返回路线','btn primary',i*4+tier)+btn('bag','调整装备')+'</div>');
+}
 function zoneInfo(i,tier=0){
   const z=G.zones[i],locked=G.lock(s,i,tier),len=z.mobs.length,d=G.tiers[tier],goal=G.recommended(i,tier);
   if(!locked)FX?.warm(i,z.mobs[0]);
@@ -534,6 +610,7 @@ function zoneInfo(i,tier=0){
     }).join('')}</div>
     <div class="tierRates"><span>气血 <b>×${d.hp}</b></span><span>攻击 <b>×${d.atk}</b></span><span>神装掉率 <b>×${d.drop}</b></span></div>
     <div class="bar routeHeading"><span>${len} 关 · ${z.elites.length} 精英</span><span>建议战力 <b class="gold">${short(goal)}</b></span></div>
+    ${locked?'':fieldGuide(i,tier)+btn('scout','用当前配装试算各档 · 每档十轮 ›','link',i*4+tier)}
     <ol class="route" aria-label="点头像查看妖兽招式" style="--cols:${cols}">${z.mobs.map((a,j)=>{
       const type=G.nodeType(i,j);
       return `<li class="${j===len-1?'boss':G.elite(i,j)?'elite':''}">
@@ -645,12 +722,15 @@ function battle(reset){
       <div class="battleLog"><p id="log0"></p><p id="log1"></p><p id="log2"></p></div>
       ${single?'':`<div class="haul"><span class="price">${icon(1)}<span id="haulStones"></span></span><span>${icon(9)}<span id="haulGear"></span></span><span>${icon(2)}<span id="haulPills"></span></span></div>`}
       <div class="bar combatBtns ${single?'trialBtns':''}">${btn('leave','撤离','btn quiet')}<button data-a="assist" id="pursue" class="btn primary"></button>${single?'':toggle('repeat','连战',s.repeat)}</div>
+      ${single?'':'<button class="link" data-a="pace" id="pace"></button>'}
       <button id="artSwitch" class="artBattle" data-a="x-go" data-id="3" hidden></button>
       <div class="jGuard${vow?' vowGuard':''}"><small>御剑 · 攻击 ${G.sword.percent}% · 冷却 ${G.sword.cd} 回合</small><small id="fightRule"></small></div>`,'fight');
     sheet.scrollTop=top;
   }
   put('fightNode',name);put('fightGoal',right);put('fightSpeed',single?s.speed+' 倍速':'在线 '+s.speed+' 倍');
   if(!single){
+    const recent=G.routeStats(s,b.z,b.tier);
+    put('pace',recent.total?'近 '+recent.total+' 轮胜 '+recent.wins+' · '+(recent.stuck?'常败于第 '+recent.stuck+' 关':'查看掉落预估')+' ›':'战绩与挂机收益 ›');
     openingGuide();markRoute(sheet.querySelector('.track'),b);
     put('haulStones',n(r.stones));put('haulGear',r.gear);put('haulPills',sum(r.pills));
     sheet.querySelector('[data-a="repeat"]').setAttribute('aria-checked',s.repeat);
@@ -963,17 +1043,39 @@ function showGear(it,worn=false){
     <small class="gearAmount">${G.props[i]} +${short(G.boost(s,it))}</small><small class="itemMods">${worn?(myth?G.relics[i].skill:G.qualities[it.q]+' · '+it.mods.length+'条'):hint}</small></span>
     ${it.locked?`<span class="gearLock" aria-label="已锁定">${ico('lock')}</span>`:!worn&&isUp?'<i class="upgrade">优</i>':''}</button>`;
 }
+function plans(){
+  const current=G.stats(s).power;
+  const rows=Array.from({length:3},(_,i)=>{
+    const p=s.plans?.[i],preview=G.Plans.preview(s,i,G.BAG);
+    let info='尚未保存';
+    if(p){
+      const st=p.style<0?'无流派':X.styles[p.style][0];
+      const stat=preview.error||'预估战力 '+n(G.stats({...s,active:p.skills,paths:{...s.paths,style:p.style,companion:p.pet}},preview.equip).power);
+      info=[st,p.pet<0?'无灵宠':J.petName(p.pet),p.skills.map(id=>G.spells[id].name).join('、')||'普攻',stat].join(' · ');
+      if(!preview.error)info+='<br>'+preview.equip.map(g=>g?G.itemName(g):'空').join(' / ');
+    }
+    return '<div class="desc"><strong>方案 '+(i+1)+'</strong><p>'+info+'</p><div class="actions">'+
+      btn('savePlan',p?'覆盖':'存入当前','btn smallbtn',i)+
+      (p?btn('clearPlan','移除','btn smallbtn',i)+btn('applyPlan','穿戴方案','btn primary smallbtn',i,!!preview.error):'')+'</div></div>';
+  });
+  popup('流派配装', '<p class="hint">当前战力 '+n(current)+'。方案记录四件装备、流派、灵宠和出招顺序。引用的装备不会被分解或吞噬。换装保留部位强化与战斗冷却。</p>'+rows.join('')+btn('close','返回行囊','btn'));
+}
 function bag(){
   const p=G.stats(s),vault=selectedSlot===4;
   const list=(vault?s.vault.slice():[...s.vault,...s.bag].filter(it=>selectedSlot===-1||it.slot===selectedSlot));
   list.sort((a,b)=>Number(G.divine(b))-Number(G.divine(a))||G.score(s,b)-G.score(s,a)||b.id-a.id);
+  const count=Math.ceil(list.length/30);
+  bagPage=Math.max(0,Math.min(count-1,bagPage));
+  const pager=count<2?'':'<div class="actions">'+btn('bagPage','上一页','btn smallbtn',bagPage-1,!bagPage)+
+    '<small>'+ (bagPage+1)+' / '+count+'　共 '+list.length+' 件</small>'+btn('bagPage','下一页','btn smallbtn',bagPage+1,bagPage===count-1)+'</div>';
   const title=vault?'神藏 · '+G.divineCount(s)+' 件':'装备 '+s.bag.length+' / '+G.BAG;
   return panel('乾坤行囊',`<div class="bar wrap gearStats"><b class="gold">已穿戴</b><small>攻击 ${short(p.atk)}　防御 ${short(p.def)}　气血 ${short(p.hp)}</small></div>
     <div class="gears worn" aria-label="已穿戴装备">${s.equip.map((it,i)=>it?showGear(it,true):`<button class="gear empty" data-a="filter" data-id="${i}"><span class="token">${icon(i+8)}</span><span>${G.slots[i]}</span></button>`).join('')}</div>
     <div class="bar wrap inventoryActions"><b class="gold">${title}</b><div class="actions">${vault?'':btn('recycle','分解多余','btn smallbtn')}${btn('best','一键穿戴','btn smallbtn primary')}</div></div>
+    <div class="bar"><small>${X.styles[s.paths.style]?.[0]||'未运转心法'} · ${X.setCounts(s.equip).map((v,i)=>v>=2?X.sets[i][0]+v+'件':'').filter(Boolean).join('、')||'散件'}</small>${btn('plans','流派配装 ›','link')}</div>
     <div class="tabs">${['全部',...G.slots,'神藏'].map((x,i)=>btn('filter',x,'tab '+(selectedSlot===i-1?'chosen':''),i-1)).join('')}</div>
     ${vault?`<button class="vaultBanner" data-a="relicGuide">${sigil(5)}<span><strong>极品神装图鉴</strong><small>独立收纳 · 与普通装备共用四格</small></span>›</button>`:''}
-    ${list.length?`<div class="gears">${list.map(it=>showGear(it)).join('')}</div>`:`<div class="noitems">${vault?sigil(8):icon(6)}<p>${vault?(G.divineCount(s)?'已获得的神装均已穿戴':'尚未获得神装'):s.bag.length?'该分类暂无装备':'行囊中还没有装备'}</p>${btn('zones','前往秘境','btn')}</div>`}
+    ${list.length?`${pager}<div class="gears">${list.slice(bagPage*30,bagPage*30+30).map(it=>showGear(it)).join('')}</div>${pager}`:`<div class="noitems">${vault?sigil(8):icon(6)}<p>${vault?(G.divineCount(s)?'已获得的神装均已穿戴':'尚未获得神装'):s.bag.length?'该分类暂无装备':'行囊中还没有装备'}</p>${btn('zones','前往秘境','btn')}</div>`}
     <p class="hint">${vault?'普通难度 · '+divineOdds()+'。高难度掉率最高提高至 10 倍。':'装备评分综合主属性和词条。点击装备可查看词条、锁定或强化。满包时优先保留锁定装备及各部位高分装备。'}</p>`,'inventory');
 }
 function detail(id){
@@ -990,7 +1092,7 @@ function detail(id){
   }).join('');
   const forgeCap=R.limit(s.lv).forge,forgeNext=R.unlock(s.lv,'forge',level);
   const actions=worn?btn('unequip','卸下','btn',i)+btn('forge',level>=forgeCap?'强化已满':'强化'+chip(G.forgePrice(s,i)),'btn primary',i,level>=forgeCap)
-    :(!g.locked?btn('oneRecycle','分解'+chip(G.sellPrice(g)),'btn',id):'')+btn('equip','穿戴','btn primary',id);
+    :(!g.locked&&!G.Plans.kept(s,g)?btn('oneRecycle','分解'+chip(G.sellPrice(g)),'btn',id):'')+btn('equip','穿戴','btn primary',id);
   popup(myth?'极品神装':G.slots[i]+'详情',`<div class="gearTitle q${g.q}"><span class="token">${gearIcon(g)}</span>
     <div><h4>${G.qualities[g.q]} · ${G.itemName(g)}${worn?' · 已穿戴':''}</h4>
     <small>${myth?'神藏 · ':''}${G.zones[g.zone].name} · 评分 ${n(score)} · 强化 +${s.forge[i]}</small></div>
@@ -1001,14 +1103,15 @@ function detail(id){
     ${worn&&level<forgeCap?`<p class="jNote">下一级 · ${G.props[i]} +${n(G.boost(s,g,level+1))}${G.boost(s,g,level+1)===G.boost(s,g)?'（取整后数值相同，强化等级保留）':''}</p>`:''}
     <div class="mods">${tags}</div>
     ${g.mods.some(([k])=>k==='speed')?'<p class="jNote">聚气为旧版词条，洗掉后无法再获得。</p>':''}
-    ${J.setInfo(g)}
+    ${worn?'':'<p class="jNote">换装后 · '+comparison(g)+'</p>'}${J.setInfo(g)}
     ${myth?`<div class="divineSkill"><strong>神通 · ${G.relics[i].skill}</strong><p>${G.relics[i].effect}</p><small>与普通${G.slots[i]}共用装备位 · 卸下后收入神藏</small></div>`:''}
     ${old&&!worn?`<div class="compareGear">当前 · ${G.itemName(old)}　评分 ${n(G.score(s,old))}<br>${old.mods.map(([k,v])=>G.affixes[k].label+' +'+v+'%').join('　')}</div>`:''}
+    ${G.Plans.kept(s,g)?'<p class="hint">此装备已存入配装方案，移除方案后可分解。</p>':''}
     ${!myth&&g.locked?'<p class="hint">已锁定，满包和分解操作都会保留。</p>':''}
     <div class="actions">${actions}</div>`,'item');
 }
 function confirmRecycle(id){
-  const list=id?s.bag.filter(g=>g.id===id&&!g.locked):G.recycleList(s);
+  const list=id?s.bag.filter(g=>g.id===id&&!g.locked&&!G.Plans.kept(s,g)):G.recycleList(s);
   if(!list.length){notify('暂无多余装备');return}
   recycledIds=list.map(g=>g.id);
   popup('确认分解',`<p>${id?'分解'+G.itemName(list[0]):'保留神装、已锁定、已穿戴及各部位最高评分装备，分解其余 '+list.length+' 件装备'}，返还 ${chip(list.reduce((p,g)=>p+G.sellPrice(g),0))}。</p><p class="hint">分解后无法找回。</p><div class="actions">${btn('close','取消')}${btn('confirmRecycle','确认分解','btn primary')}</div>`);
@@ -1023,8 +1126,12 @@ function trialReport(){
     <div class="actions">${btn('trial-copy','复制结果')}${btn('trial-clear','清空统计')}</div>
     <div class="actions">${btn('fx-graphic','画质设置')}${btn('trial-start',s.run?'返回战斗':'青竹林 3 倍试战','btn primary')}</div>`,'trial');
 }
+function originalSave(){
+  if(badPrimary!==null)return badPrimary;
+  try{return localStorage.getItem(damaged)}catch{return null}
+}
 function settings(){
-  popup('洞府设置',`<div class="avHead"><small>${testing?'PixiJS 试玩 · V19.7':'归档护持　·　V19.7'}</small><strong>声画与观想</strong></div>
+  popup('洞府设置',`<div class="avHead"><small>${testing?'PixiJS 试玩 · V20.5':'山海同游　·　V20.5'}</small><strong>声画与观想</strong></div>
     ${testing?'<div class="rule"><span>独立试玩存档</span>'+btn('trial-report','查看试玩报告','link')+'</div>':''}
     <div class="avMenu">${btn('fx-sound',ico(s.quiet?'mute':'audio')+'音乐与音效','avCell') }${btn('fx-graphic',ico('cog')+'画质与省电','avCell')}
     ${btn('fx-show',ico('sword')+'演武观景','avCell') }${btn('fx-gallery',ico('lotus')+'破境回顾','avCell')}</div>
@@ -1034,6 +1141,7 @@ function settings(){
     <div class="rule"><span>角色形象 · ${s.sex==='female'?'女修':'男修'}</span>${btn('roles','切换形象','btn smallbtn')}</div>
     ${cloud?'<div class="rule"><span>云端存档</span>'+btn('cloud-open',cloud.status(),'btn smallbtn')+'</div>':''}
     <p class="hint">${storageOK?'进度自动保存在当前浏览器。':'当前环境不能保存进度，请及时导出存档。'} 换设备或清理浏览器前请先备份。</p>
+    ${originalSave()!==null?btn('raw-main','导出上次未通过校验的原档','link'):''}
     <div class="actions">${btn('export','导出存档')}${btn('import','导入存档')}${btn('guide','玩法说明')}</div>
     <footer class="creator">Creator  <strong>SubwayXX</strong></footer>`,'settings');
 }
@@ -1095,6 +1203,19 @@ function act(a,id,target){
     case 'settings':settings();break;
     case 'guide':guide();break;
     case 'profile':showProfile();break;
+    case 'collection':collection();break;
+    case 'previewDecor':{
+      const [name,text,cost]=X.scenery[id];
+      if(cost&&!(s.collection?.owned&(1<<id))){
+        popup(name,'<p>'+text+'，一次购入后可随时切换。花费 '+n(cost)+' 灵石，余下 '+n(Math.max(0,s.stones-cost))+' 灵石。</p><div class="actions">'+btn('collection','返回')+btn('buyDecor',s.stones<cost?'灵石不足':'确认购买','btn primary',id,s.stones<cost)+'</div>');
+        break;
+      }
+      const error=X.dress(s,'view',id);if(error)notify(error);else collection();break;
+    }
+    case 'buyDecor':case 'wearTitle':{
+      const error=X.dress(s,a==='buyDecor'?'view':'title',id);
+      if(error)notify(error);else collection();break;
+    }
     case 'aptInfo':aptitudeInfo();break;
     case 'reroll':if(!G.reroll(s))html('birthRoll',fatePanel(true));break;
     case 'roles':showRoles();break;
@@ -1172,7 +1293,7 @@ function act(a,id,target){
       if(modal==='settings')settings();
       else notify(s.repeat?'在线连战 '+s.speed+' 倍，离线固定 1 倍':s.run?'本轮结束后停止连战':'已关闭自动连战');
       break;
-    case 'raw-main':exportSave(badPrimary,'原主档-');break;
+    case 'raw-main':exportSave(originalSave(),'原主档-');break;
     case 'raw-back':exportSave(badBackup,'原备份-');break;
     case 'new-save':
       popup('确认重新开始', '<p>新进度会覆盖原有存档。请先导出原文件。</p><div class="actions">'+btn('close','取消')+btn('confirm-new','确认覆盖并新建')+'</div>','reset');break;
@@ -1211,6 +1332,8 @@ function act(a,id,target){
     }
     case 'adventure':openView('zones');break;
     case 'zone':zoneInfo(id);break;
+    case 'pace':if(s.run)popup('本境战绩',fieldGuide(s.run.z,s.run.tier)+btn('close','继续历练','btn primary'));break;
+    case 'scout':scout(Math.floor(id/4),id%4);break;
     case 'mode':zoneInfo(Math.floor(id/4),id%4);break;
     case 'tierGuide':tierGuide();break;
     case 'chapter':chapter=id;$('sheet').scrollTop=0;break;
@@ -1234,7 +1357,15 @@ function act(a,id,target){
     case 'skill':feedback(G.toggleSkill(s,id),s.active.includes(id)?'已装配':'已卸下');break;
     case 'craft':if(feedback(G.craft(s,id),'炼成'+G.pills[id].name+' ×1'))FX?.reward('craft',id);break;
     case 'use':feedback(G.consume(s,id),id===2&&s.paths.effects[0]>s.clock?'清心丹已保留，凝元丹结束后生效':'服用'+G.pills[id].name);break;
-    case 'filter':selectedSlot=id;break;
+    case 'plans':plans();break;
+    case 'savePlan':case 'clearPlan':
+      if(!s.plans?.[id]){G.Plans.save(s,id);plans();break}
+      popup('确认'+(a==='clearPlan'?'移除':'覆盖')+'方案 '+(id+1),'<p>原方案中的装备会保留，未被其他方案引用的装备解除方案保护。</p><div class="actions">'+btn('plans','取消')+btn(a==='clearPlan'?'erasePlan':'writePlan','确认','btn primary',id)+'</div>');break;
+    case 'erasePlan':G.Plans.clear(s,id);plans();break;
+    case 'writePlan':G.Plans.save(s,id);plans();break;
+    case 'applyPlan':feedback(G.applyPlan(s,id),'已穿戴方案 '+(id+1));break;
+    case 'filter':selectedSlot=id;bagPage=0;break;
+    case 'bagPage':bagPage=id;$('sheet').scrollTop=0;break;
     case 'vault':openVault();break;
     case 'relicGuide':relicGuide();break;
     case 'demo':demonstrate(id);break;
@@ -1280,7 +1411,8 @@ function announceGod(before){
   if(G.divineCount(s)<=before)return;
   const it=s.vault[s.vault.length-1];
   if(!it)return;FX?.reward('divine',it);
-  notify('神装降世 · '+G.itemName(it)+'已收入神藏','mythNotice');
+  const duplicate=[...s.equip,...s.vault].some(g=>g&&g!==it&&G.divine(g)&&g.slot===it.slot&&g.seal===it.seal);
+  notify((duplicate?'再获神装 · ':'初获神装 · ')+G.itemName(it)+'已收入神藏','mythNotice');
 }
 function update(offline=away){
   if(paused||replayQueue.length)return;
@@ -1308,8 +1440,14 @@ function update(offline=away){
   if(ev?.offline&&!el.open)offReport(ev);else if(!offline&&!document.hidden){FX?.advance(pre);announce(old);impact(ev,gods)}
   if(was&&!s.run&&view!=='zones'&&!el.open)notify((s.result?.vow?'问道试炼':s.result?.tower?'通天塔':s.result?.trial?'破境试炼':'秘境历练')+'结束，可查看战果');
   if(!offline&&!ev?.offline)announceGod(gods);
-  if(Date.now()-tx>=3000||was!==!!s.run||s.uid!==gear){tx=Date.now();save()}
+  if(Date.now()-tx>=3000||was!==!!s.run||s.uid!==gear||boss!==sum(s.clears)||s.lv!==old){tx=Date.now();save()}
 }
+// Time, loot and lifecycle checkpoints live in update/save. Only pure UI commands
+// may omit the second write. New actions are persistent by default.
+const browse=new Set(('home zones journey bag spells pills sect close guide task settings profile aptInfo realms road rates '+
+  'filter collection plans pace zone scout bagPage detail vault relicGuide mode import export raw-main raw-back new-save '+
+  'y-gallery y-enlarge y-browse y-mood y-whispers y-whisper y-whisperReply y-read y-extra y-archive y-tab y-close '+
+  'y-filter y-guide y-choose y-shop y-links y-hero y-fast y-run y-quit y-report').split(' '));
 document.addEventListener('click',evt=>{
   if(replayQueue.length)return;
   if(evt.target===el){const r=el.getBoundingClientRect();if(evt.clientX<r.left||evt.clientX>r.right||evt.clientY<r.top||evt.clientY>r.bottom)close();return}
@@ -1321,7 +1459,9 @@ document.addEventListener('click',evt=>{
   const from=s.lv,gods=G.divineCount(s),pre=FX?.before();act(b.dataset.a,Number(b.dataset.id),b);
   if(b.dataset.a==='assist'||b.dataset.a==='x-legend')announceGod(gods);
   if(b.dataset.a!=='acceptImport'){FX?.advance(pre);announce(from)}
-  drawHUD();drawSheet();save();FX?.click(b.dataset.a,pre);
+  if(!browse.has(b.dataset.a)){drawHUD();drawSheet();save()}
+  else if(['filter','bagPage','y-filter','y-tab','y-run','y-fast'].includes(b.dataset.a))drawSheet();
+  FX?.click(b.dataset.a,pre);
 });
 el.addEventListener('cancel',evt=>{
   if(blocked){evt.preventDefault();recovery();return}

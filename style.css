@@ -888,3 +888,24 @@ dialog[data-page="zone"]{width:min(508px,94vw);max-height:92dvh}
  .school .schoolApt{font-size:.81rem}
  .study .tab{font-size:.78rem}
 }
+
+/* Battle records and the return summary share the same compact paper panel. */
+.routeReport{display:grid;gap:4px;margin:9px 0;padding:10px 13px;text-align:left;border:1px solid #c3a87059;border-radius:10px;background:linear-gradient(108deg,#245553,#17333b);line-height:1.55}
+.routeReport strong{color:#f8d896;font-size:14px}.routeReport small{color:#c8dcd5;font-size:12px}
+#pace{display:block;margin:5px auto;padding:6px 14px}
+
+.keepsake{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 0;border-bottom:1px solid var(--line)}
+.keepsake small{display:block;color:var(--muted)}
+.keepsake .btn{flex:none}.keepsake+h4{margin-top:20px}
+.rewardLead strong{font:600 20px/1.4 var(--serif)}
+.rewardLead .actions{margin-top:6px}
+body[data-garden="0"]{--glint:#fbb666}
+body[data-garden="1"]{--glint:#91f1dc}
+body[data-garden="2"]{--glint:#d1baff}
+body[data-garden="3"]{--glint:#ffdf89}
+body[data-garden]:not([data-garden="-1"]) #person .avatar{box-shadow:0 0 0 2px var(--glint),0 0 0 5px #232f38a8,0 0 0 6px var(--glint),0 0 21px var(--glint)}
+body[data-garden="0"] #vista::before,body[data-garden="0"] #vista::after{position:absolute;content:"";top:17%;left:10%;width:clamp(26px,4vw,50px);aspect-ratio:.79;border-radius:45%;background:repeating-linear-gradient(90deg,transparent 0 16%,#d5903645 17% 19%),radial-gradient(ellipse,#fffad5,#ffc266 50%,#bd4524);border-block:4px solid #71432c;box-shadow:0 0 30px #ff9e49,0 0 62px #ffdb8577}
+body[data-garden="0"] #vista::after{left:auto;right:10%;top:23%;transform:scale(.75)}
+body[data-garden="1"] #vista::after,body[data-garden="3"] #vista::after{content:"";position:absolute;right:20%;top:17%;width:clamp(62px,9vw,142px);aspect-ratio:1;border-radius:50%;background:radial-gradient(circle at 35% 38%,#fffee9 15%,var(--glint));box-shadow:0 0 3vw var(--glint),0 0 8vw #fff7cc;opacity:.88}
+body[data-garden="3"] #vista::after{outline:1px solid #ffe2a0;outline-offset:10px;border:4px double #fff8d0}
+body[data-garden="2"] #vista::after{content:"";position:absolute;inset:0 0 47%;background:radial-gradient(ellipse at 44% -40%,#30224d,transparent 77%),radial-gradient(circle at 21% 32%,white 1px,transparent 2px) 0 0/82px 117px,radial-gradient(circle at 77% 61%,#ffda8e 1px,transparent 3px) 0 0/143px 83px,linear-gradient(#291753c2,transparent);mask-image:linear-gradient(black 55%,transparent)}

@@ -48,3 +48,15 @@ test('备份可读则回退到最近角色，损坏的主档不会轮转到备�
   const store={[key]:JSON.stringify({v:2,clock:1234}),[key+'.backup']:backup};
   const p=ui(store);assert.equal(p.state().lv,58);assert.equal(store[key+'.backup'],backup);
 });
+test('护盾耗尽后反震收尾不会留下已失效的盾或重发战利品',()=>{
+  const s=duel(1,5),b=s.run,original=G.X.support;
+  b.enemy=G.stats(s).atk*4;
+  try{
+    G.X.support=()=>({damage:0,healing:0,stun:false,guard:1,thorns:b.enemy*2,reflect:0,notes:[]});
+    const ev=G.beat(s,()=>.99);
+    assert.equal(ev.reflected,true);assert.equal(G.pendingResult(b),'win');
+    assert.equal(b.ward,undefined);
+    const t=reload(s);G.advance(t,t.clock+3*G.turnMs,()=>.5,{offline:true});
+    assert.equal(t.kills,1);assert.equal(t.clears[1],6);
+  }finally{G.X.support=original}
+});

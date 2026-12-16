@@ -1,7 +1,7 @@
 /* All companions are local story characters. Only numeric IDs enter the save. */
 (function(root){
 'use strict';
-function create({G,read,panel,btn,popup,close,notify,safe,n,openView,save,key,active}){
+function create({G,read,panel,btn,popup,close,notify,safe,n,openView,save,key,active,returnTower}){
   const B=G.Bonds,N=B.roster,box=document.getElementById('sheet');
   const base=(document.documentElement.dataset.edition==='pixi'?'../':'')+'art/bonds/';
   const data=()=>B.bonds(read()),get=i=>data().people[i];
@@ -70,11 +70,29 @@ function create({G,read,panel,btn,popup,close,notify,safe,n,openView,save,key,ac
       if(b.worldDay>=0&&(v===null||b.worldDay>Number(v)))localStorage.setItem(key,String(b.worldDay));
     }catch{/* In-memory state keeps its date even if storage is unavailable. */}
   }
-  function alert(){return !!read().bonds?.mail.some(m=>!m.claimed)}
+  function alert(){const b=read().bonds;return !!(b?.memories?.includes(1)||b?.mail.some(m=>!m.claimed))}
   function home(){
     const b=read().bonds;if(!b)return '';
     const visitor=b.mail.find(m=>m.kind===2&&!m.claimed),i=visitor?visitor.from:b.partner;
     return i<0?'':thumb(i)+'<span>'+N[i].name+'<small>'+(visitor?'到访':B.marriage(b)?.dual?'同修中':'在仙府')+'</small></span>';
+  }
+  // Keep the combat tab and roster usable even if the story download fails.
+  let loading=false,failed=false;
+  function loadStories(){
+    if(loading||root.YunTales&&root.YunWhispers)return;
+    const entries=[['tales','YunTales'],['whispers','YunWhispers']].filter(([,name])=>!root[name]);
+    if(!document.querySelector('meta[name="tales"]'))return;
+    failed=false;loading=true;
+    Promise.all(entries.map(([key,name])=>new Promise(resolve=>{
+      const file=document.querySelector('meta[name="'+key+'"]').content;
+      const script=document.createElement('script');
+      script.src=(document.documentElement.dataset.edition==='pixi'?'../':'')+file;
+      script.onload=script.onerror=()=>{script.remove();resolve(!!root[name])};
+      document.head.appendChild(script);
+    }))).then(loaded=>{
+      loading=false;failed=loaded.includes(false);
+      if(box.classList.contains('bondSheet')){changed=true;draw()}
+    });
   }
   function start(){
     leave();sync();selected=Math.max(0,data().chosen);
@@ -124,7 +142,7 @@ function create({G,read,panel,btn,popup,close,notify,safe,n,openView,save,key,ac
   }
   function daily(i){
     const p=get(i),r=N[i],s=read();
-    return (p.chapter<8?row('《'+r.book+'》 · '+B.chapters[p.chapter],B.next(s,p)||'新篇章可以开启',act('tab','读传记',1,'main')):
+    return letters(i)+(p.chapter<8?row('《'+r.book+'》 · '+B.chapters[p.chapter],B.next(s,p)||'新篇章可以开启',act('tab','读传记',1,'main')):
       tale(i)?row('后日谈 · '+tale(i).extra[1][0],'八章已读完 · 可重选回应',act('extra','阅读',1,'main')):'')+
       (p.need?row(p.need===1?'突破瓶颈':'历练负伤','清心丹 ×1 · 好感 +'+B.change(p,30),act('aid','出手相助',i,'main',!s.pills[2])):'')+
       whisperLink(i)+
@@ -279,9 +297,41 @@ function create({G,read,panel,btn,popup,close,notify,safe,n,openView,save,key,ac
       row('三 · 结缘大典','筑基、好感 800、读完八章',act('proposal','立誓',i,'main',!p.token||p.chapter<8||p.points<800||read().lv<9)))+
       tip('当前白玉簪 ×'+b.gifts[5]+'，可在赠礼中用 3 玄铁制作。道侣人数不限，结缘不会影响已有关系。')+tray(act('daily','打开礼盒',1)+act('tab','查看传记',1));
   }
+  const correspondence=[
+    ['更鼓未歇','守关人有个老规矩，天明才能换岗。今夜我敲到第三更，才想起首领已经倒了。城头风大，你把披风落在我这儿了。','去城楼接你','替你值最后一更',
+      '你到时，秦岳已把铜牌上的旧名一个个擦亮。他把披风拢在你肩上，提灯照出石阶上并着走的两道影子。',
+      '秦岳在门边坐下，说好只睡一刻。你敲过最后一声更鼓，他仍睡得很沉。你第一次见他卸下护臂的模样。'],
+    ['小楼的旧账','今日大胜，楼里的伙计要给你立张长生牌位。我把他们赶去洗碗了。倒有件正事，那顿庆功酒，算谁的账？','写在我的名下','请当晚守门的人',
+      '花知意摊开账本。你名下只有一文钱，她说，多一文怕你还清，少一文又没有下次登门催账的由头。',
+      '小楼门口支起两张桌，夜巡的人坐满了长凳。花知意把缺角的算盘往你手里一塞，自己提起了温酒壶。'],
+    ['潮汐阵缺了一角','散阵时水面少了一颗星。我算了半夜，才想起你收招时挪了半步。下次潮起，陪我去江口验一验，可好？','顺流放一只纸舟','在浅滩等星星落下',
+      '纸舟在回水里转了三圈，正停在你们并肩站过的地方。谢听澜在图上圈起一块空白，写下「留给归舟」。',
+      '退潮后，一方旧石碑露出水面，缺角里盛着星光。谢听澜笑着收了阵旗，这一角从此由你来守。']
+  ];
+  function letterText(k){
+    const r=N[B.author(k)];
+    return correspondence[k]||['同归','那一刻我听见了你的呼吸。回到仙府，摸到袖中的'+r.token+'，才确信我们都回来了。下回出门，想去哪里？',
+      '去个能看见山门的地方','今日不问归期',
+      r.name+'选了山门对面的那棵树。你们坐在横枝上，轮流猜测下一盏亮起的灯属于谁家。灯火漫过山腰时，肩头已多了一点暖意。',
+      '走到岔路时，你们同时挑了没有路标的一条。'+r.name+'拿出'+r.token+'在掌心转了一圈。「这一回，慢些走。」'];
+  }
+  function letters(id){
+    return (data().memories||[]).map((stage,k)=>{
+      const who=B.author(k);if(!stage||id!==undefined&&who!==id)return '';
+      return card(row(N[who].name+' · '+letterText(k)[0],stage===1?'新笺待复':stage<=3?'下次游历或约会续写':'同行旧事',act('letter',stage===1?'回信':'重读',k,stage===1?'main':'soft')));
+    }).join('');
+  }
+  function letter(k){
+    const stage=data().memories?.[k];if(!stage)return;
+    const i=B.author(k),v=letterText(k),choice=stage%2;
+    reader(v[0],cg(i,1)+heading(N[i].name+' · 并肩之后')+prose(v[1])+
+      (stage===1?tray(act('reply',v[2],k*2,'main')+act('reply',v[3],k*2+1,'soft'))+tip('回信决定下一次游历的后续。也可以稍后回复。'):
+      '<blockquote>你回道：'+v[2+choice]+'</blockquote>'+(stage<4?tip('相约游历或约会时再续。'):prose(v[4+choice])))+
+      tray(act('profile','去相处',i,'soft')+act('close','收起')));
+  }
   function mail(){
     const b=data();
-    return heading('飞剑传书',act('all','收取全部',0,'soft',!alert()))+tip('相识后每四小时一封来信。保留最近 40 封，未收取的信件优先保留。')+
+    return letters()+heading('飞剑传书',act('all','收取全部',0,'soft',!b.mail.some(m=>!m.claimed)))+tip('相识后每四小时一封来信。保留最近 40 封，未收取的信件优先保留。')+
       (b.mail.map(m=>{
         const i=m.from,r=N[i],p=get(i);
         const first=m.stamp===p.met&&tale(i)?.notes[0];
@@ -379,40 +429,45 @@ function create({G,read,panel,btn,popup,close,notify,safe,n,openView,save,key,ac
     const m=data().raid;
     return m?card(row(B.nameOf(m),'第 '+m.turn+' 轮 · '+(m.status?'已结算':'进度已保存'),act('page',m.status?'查看战报':'继续战斗',7,'main'))):'';
   }
+  let difficulty=0;
+  const form=m=>m.formation!==undefined?'通天塔 · '+B.floorFor(m.when,m.formation)+' 层':B.difficultyNames[m.difficulty||0]+(m.drill?' · 试阵':'');
   function world(){
     const b=data(),s=read(),used=b.worldDay>=B.bossDay(s);
     return `<div class="yWorld"><div><small>十方会猎 · ${used?'今日已挑战':'今日可挑战 1 次'}</small><h3>世界首领</h3>
       <p>七位首领共用一次机会<br>北京时间每日零点刷新</p></div><i style="background-image:url(${base}b6.webp)"></i></div>`+
       resume()+tray(act('page','调整队伍',3)+act('shop','兑换奖励 · '+b.medals)+(monitor?act('report','五人试阵') : ''))+
-      tip('金丹起可挑战。仅在确认开战时扣次，战败或撤退不退还。可中途离开后续战。')+
+      strip(['普通 · 1 倍','试炼 · 3 倍','绝境 · 4 倍'],difficulty,'difficulty')+
+      tip('倍率仅调整气血。三档共享每日一次，基础奖励相同。试阵可反复练习，不扣次、不发奖。'+
+        (difficulty?'第 5、9、13 轮追加天威，保留合击到该轮可抵消额外伤害。取胜记入战绩。':''))+
       B.bosses.slice(0,7).map(([title,desc],i)=>{
-        const reason=B.lock(s,0,i);
-        return `<div class="yBoss"><i style="background-image:url(${base}b${i}.webp)"></i><div><b>${title}${B.bit(b.victories,i)?' · 已胜':''}</b><small>${G.realms[i+2]}期 · ${desc}</small></div>
-          ${act('prep',used?'已用完':!b.party.length&&s.lv>=18+i*9?'去组队':reason?'未开放':'挑战',i,'main',!!reason&&!(reason.startsWith('至少')))}</div>`;
+        const reason=B.lock(s,0,i),practiceLock=B.lock(s,0,i,true);
+        const best=difficulty&&b.honors?.[(difficulty-1)*7+i];
+        return `<div class="yBoss"><i style="background-image:url(${base}b${i}.webp)"></i><div><b>${title}${B.bit(b.victories,i)?' · 已胜':''}</b><small>${G.realms[i+2]}期 · ${desc}${best?' · 「'+B.difficultyNames[difficulty]+'·'+B.bosses[i][3]+'」最快 '+best+' 轮':''}</small></div>
+          <div class="yStarts">${!practiceLock?act('rehearse','试阵',i,'soft'):''}${act('prep',used?'已用完':!b.party.length&&s.lv>=18+i*9?'去组队':reason?'未开放':'挑战',i,'main',!!reason&&!(reason.startsWith('至少')))}</div></div>`;
       }).join('')+tip('依次打掉 25%、50%、75%、100% 气血可得勋章与残页。首胜另得称号、5 勋章及 3 残页。');
   }
-  function prep(code){
+  function prep(code,drill=false){
     const kind=Math.floor(code/100),id=code%100;
     sync();
-    const err=B.lock(read(),kind,id);
+    const err=B.lock(read(),kind,id,drill);
     if(err){if(err.startsWith('至少'))nav(3);notify(err);return}
     const members=kind===3?[]:data().party.slice(0,kind===0?4:2);
-    open('出战确认',heading(B.nameOf({target:id,kind}))+
-      tip(['所有世界首领每日合计 1 次。确认开战即消耗今日唯一机会，战败、撤退不返还。北京时间 0 点刷新。','本次消耗今日组队游历次数，不消耗世界首领次数。','本次消耗今日大比次数，不消耗世界首领次数。','友好切磋，不影响秘境和世界首领次数。'][kind])+
-      card(row('参战阵容',['主角',...members.map(i=>N[i].name)].join('、'))+row('规则',kind===0?B.bosses[id][1]+' · 限 15 轮':'限 10 轮'))+
-      tray(act('close','再想想')+act('begin',kind===0?'确认挑战 · 消耗 1 次':'确认开战',code,'main')));
+    open(drill?'免费试阵':'出战确认',heading(B.nameOf({target:id,kind})+(kind===0?' · '+B.difficultyNames[difficulty]:''))+
+      tip(drill?'仅练习本队阵容，不扣次数，无奖励，不计入战绩。':['所有世界首领每日合计 1 次。确认开战即消耗今日唯一机会，战败、撤退不返还。北京时间 0 点刷新。','本次消耗今日组队游历次数，不消耗世界首领次数。','本次消耗今日大比次数，不消耗世界首领次数。','友好切磋，不影响秘境和世界首领次数。'][kind])+
+      card(row('参战阵容',['主角',...members.map(i=>N[i].name)].join('、'))+row('规则',kind===0?B.bosses[id][1]+' · '+B.healthScale[difficulty]+' 倍气血 · 限 15 轮':'限 10 轮'))+
+      tray(act('close','再想想')+act(drill?'sim':'begin',drill?'开始试阵':kind===0?'确认挑战 · 消耗 1 次':'确认开战',code,'main')));
   }
-  function begin(code){
+  function begin(code,drill=false){
     const s=read(),kind=Math.floor(code/100),id=code%100;
     sync();
-    const reason=B.lock(s,kind,id);
+    const reason=B.lock(s,kind,id,drill);
     if(reason){close();notify(reason);return}
     const before=JSON.stringify(data());
-    if(!B.begin(G,s,kind,id))return;
+    if(!B.begin(G,s,kind,id,kind===0?difficulty:0,drill))return;
     if(kind===0){
       // Persist the entire active fight before allowing the first animation or reward.
       if(!save()){s.bonds=JSON.parse(before);notify('存档写入失败，本次未开战');return}
-      try{localStorage.setItem(dayKey(),String(s.bonds.worldDay))}catch{/* The save itself is authoritative. */}
+      if(!drill)try{localStorage.setItem(dayKey(),String(s.bonds.worldDay))}catch{/* The save itself is authoritative. */}
     }
     autoRun=true;until=performance.now()+1600;nav(7);
   }
@@ -497,19 +552,26 @@ function create({G,read,panel,btn,popup,close,notify,safe,n,openView,save,key,ac
     let rewards=m.kind===3?'切磋好感 +'+m.earned:'勋章 +'+B.prize(m)+' · 残页 +'+(m.earned+(m.first?3:0));
     if(m.first)rewards+=' · 首胜称号「'+B.bosses[m.target][3]+'」';
     if(m.status===1&&m.kind!==3)rewards+=[' · 凤凰翎羽 ×1',' · '+B.gifts[(m.when+1)%12]+' ×1',' · 心得 ×3'][m.kind];
-    return card(heading(outcomes[m.status]+' · 奖励已结算')+tip(rewards)+stats+tray(act('finish','收起战报',0,'main')));
+    const battleInfo=m.tally?tip(form(m)+' · 合击 '+m.tally.uses+' 次，伤害 '+n(m.tally.damage)+' · 抵消天威伤害 '+n(m.tally.blocked)):'';
+    if(m.difficulty&&!m.drill&&m.status===1)rewards+=' · '+B.difficultyNames[m.difficulty]+'「'+B.bosses[m.target][3]+'」';
+    if(m.formation!==undefined){
+      const detail=m.status===1?'已有记录 · '+m.turn+' 轮'+(m.team.every(u=>u.hp&&!u.revived)?' · 全员未倒地':''):'可以调整队伍再战。';
+      return card(heading(B.nameOf(m)+' · '+outcomes[m.status])+tip(detail)+battleInfo+stats+tray(act('finish','返回变阵',0,'main')));
+    }
+    const lettersReady=!m.drill&&m.kind===0&&m.status===1&&data().memories?.some((v,k)=>v===1&&m.team.some(u=>u.id===B.author(k)));
+    return card(heading(outcomes[m.status]+(m.drill?' · 试阵结束':' · 奖励已结算'))+battleInfo+(lettersReady?tip('有同伴留下短笺，收起战报后可去传书回信。'):'')+tip(m.drill?'未消耗次数，没有奖励。':rewards)+stats+tray(act('finish','收起战报',0,'main')));
   }
   const outcomes=['进行中','胜利','未能取胜','已撤退'];
   function arena(){
     if(practice)return benchView();
     const m=match();
-    return heading(B.nameOf(m),'<b id="yRound"></b>')+
+    return heading(B.nameOf(m)+(m.kind===0?' · '+form(m):''),'<b id="yRound"></b>')+
       `<div id="allianceStage" class="yStage" role="img" aria-label="与${B.nameOf(m)}交战">山海入画中…</div>
       <div id="yFightInfo">${bar(100,'pink')}<div class="yHealth"><strong></strong><span></span></div>
       <div class="yLineup">${m.team.map(u=>`<span>${u.id<0?'主角':N[u.id].name}${bar(100)}<small></small></span>`).join('')}</div>
-      <div class="yControls">${tray(act('run','暂停')+act('step','单轮')+act('fast','快进')+
+      <div id="surge" class="yHint" aria-live="polite" hidden></div><div class="yControls">${tray(act('run','暂停')+act('step','单轮')+act('fast','快进')+
           act('comboMode','自动合击')+act('combo','合击',0,'main')+act('focus','集火')+act('quit','撤退',0,'warn'))}</div>
-      ${heading('战况',m.kind===0?'本次首领次数已扣除':'')}<div class="yLog"></div></div>`;
+      ${heading('战况',m.formation!==undefined?'限 '+m.cap+' 轮':m.drill?'免费试阵':m.kind===0?'本次首领次数已扣除':'')}<div class="yLog"></div></div>`;
   }
   function bindPanel(){
     const ui=document.getElementById('yFightInfo'),get=q=>ui.querySelector(q);
@@ -525,6 +587,9 @@ function create({G,read,panel,btn,popup,close,notify,safe,n,openView,save,key,ac
       dispose?.controls?.(!autoRun,fast);
       if(lastTurn!==m.turn||result!==!!m.status){
         lastTurn=m.turn;
+        const warn=get('#surge');
+        warn.hidden=m.status||!B.surgeAt(m);
+        if(!warn.hidden)text(warn,'下一轮 · '+B.bosses[m.target][2]+'引动天威，全队额外受创 '+(m.difficulty===2?23:15)+'% 气血。'+(m.charge>=3?'本轮合击可抵消！':'合击气势不足。'));
         text(round,m.turn+' / '+m.cap+' 轮');
         fill(bars[0],m);text(health,n(m.hp)+' / '+n(m.max));
         text(state,m.shield?'护盾 '+n(m.shield):m.minions?'树卫 '+n(m.minions):m.kind===0?'达成 '+m.earned+' / 4 档':outcomes[m.status]);
@@ -569,6 +634,7 @@ function create({G,read,panel,btn,popup,close,notify,safe,n,openView,save,key,ac
     nav(5);
   }
   function draw(reset=false){
+    if(!failed)loadStories();
     const b=data(),s=read(),m=match();
     if(owner&&owner!==m)leave();
     if(page===7&&!m)page=3;
@@ -583,7 +649,8 @@ function create({G,read,panel,btn,popup,close,notify,safe,n,openView,save,key,ac
     const tabs=strip(menu,page===5?0:page===7?(m.kind===0?4:3):page,'page');
     const body=[album,mail,estate,alliance,world,profile,null,arena][page]();
     const title=['仙缘','飞剑传书','同心仙府','仙盟','万界会猎',N[selected].name,'','并肩作战'][page];
-    box.innerHTML=panel(title,tabs+body,'yUI');
+    const banner=failed?tray(act('retryBooks','卷册加载失败 · 点击重试',0,'soft')):loading?tip('正在取回传记与私语…'):'';
+    box.innerHTML=panel(title,tabs+banner+body,'yUI');
     box._last=null;
     if(page===7){
       if(stage)leave();
@@ -613,6 +680,7 @@ function create({G,read,panel,btn,popup,close,notify,safe,n,openView,save,key,ac
     const i=selected,p=get(i),r=N[i];
     changed=true;
     switch(k){
+    case 'retryBooks':failed=false;return draw(true);
     case 'report':return report();
     case 'record':if(monitor.read().active){monitor.stop();return report()}monitor.start();close();notify('实测开始，可在画质与省电中查看');return;
     case 'bench':return runBench();
@@ -649,10 +717,12 @@ function create({G,read,panel,btn,popup,close,notify,safe,n,openView,save,key,ac
       return open(r.name+' · '+B.activities[id],exchange(i,id,msg)+(id===10?whisperLink(i,1):'')+
         tray(act('close','知道了')+act('tab','读传记',1,'main')));
     }
+    case 'letter':return letter(id);
+    case 'reply':{const index=Math.floor(id/2);if(B.respond(b,index,id%2))return letter(index);return}
     case 'ask':return conversation(id);
     case 'travel':{
       const activity=Math.floor(id/10),msg=B.act(s,i,activity,id%10);
-      if(msg)open(B.places[id%10],cg(i,1)+tip(msg)+(tale(i)?'<blockquote>「'+tale(i).day[scenes[activity]]+'」</blockquote>':'')+
+      if(msg)open(B.places[id%10],cg(i,1)+tip(msg)+B.followUp(b,i).map(k=>heading(letterText(k)[0])+prose(letterText(k)[4+b.memories[k]%2])).join('')+(tale(i)?'<blockquote>「'+tale(i).day[scenes[activity]]+'」</blockquote>':'')+
         (activity===8?whisperLink(i,0):'')+act('close','回山',0,'main'));return;
     }
     case 'equipAsk':return open('确认赠送',tip('赠送给'+r.name+'后装备将离开行囊，无法取回。')+tray(act('close','取消')+act('equip','确认赠送',id,'main')));
@@ -724,6 +794,19 @@ function create({G,read,panel,btn,popup,close,notify,safe,n,openView,save,key,ac
     case 'strat':B.plan(s,Math.floor(id/10),id%10);return upgrade(detail);
     case 'shop':return shop();
     case 'spend':if(B.spend(s,Math.floor(id/100),id%100)){if(id>=200&&id<500)shop();else upgrade(id%100);notify('已兑换')}return;
+    case 'returnFight':if(b.raid)nav(7);return;
+    case 'towerTeam':return nav(3);
+    case 'formation':{
+      if(b.raid)return nav(7);
+      if(!b.party.length){nav(3);notify('先邀请一位挚友加入队伍');return}
+      const target=B.formations[id]?.boss;
+      if(!B.begin(G,s,0,target,0,true,id))return notify('需先登顶通天塔');
+      if(!save()){b.raid=null;notify('本机写档失败，未开战');return}
+      autoRun=true;nav(7);return;
+    }
+    case 'difficulty':difficulty=id;return draw(true);
+    case 'rehearse':return prep(id,true);
+    case 'sim':return begin(id,true);
     case 'prep':return prep(id);
     case 'begin':return begin(id);
     case 'step':return advance(false);
@@ -732,9 +815,9 @@ function create({G,read,panel,btn,popup,close,notify,safe,n,openView,save,key,ac
     case 'comboMode':if(b.raid)b.raid.auto=!b.raid.auto;return;
     case 'combo':return advance(true);
     case 'focus':if(b.raid)b.raid.tactic=1-b.raid.tactic;return;
-    case 'quit':return open('撤退确认',tip('本次挑战将结束，按当前已达档位发奖。已消耗的次数不返还。')+tray(act('close','继续战斗')+act('surrender','确认撤退',0,'warn')));
+    case 'quit':return open('撤退确认',tip(b.raid?.formation!==undefined?'本次不记录成绩，可随时重试。':b.raid?.drill?'结束本次试阵，不扣次数。':'本次挑战将结束，按当前已达档位发奖。已消耗的次数不返还。')+tray(act('close','继续战斗')+act('surrender','确认撤退',0,'warn')));
     case 'surrender':B.surrender(s);close();return;
-    case 'finish':if(b.raid?.status){const {kind,target}=b.raid;b.raid=null;if(kind===3)person(target);else nav(kind===0?4:3)}return;
+    case 'finish':if(b.raid?.status){const {kind,target,formation}=b.raid;b.raid=null;if(formation!==undefined)return returnTower();if(kind===3)person(target);else nav(kind===0?4:3)}return;
     case 'ascend':if(!B.ascend(s))return notify('尚未满足飞升条件');
       if(b.ascend===1)return open('天门初启',cg(b.flying,1)+tip(N[b.flying].name+'与你一同登上最后一级石阶。雷云之后，还藏着最后一场考验。'));
       return epilogue();

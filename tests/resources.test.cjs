@@ -10,10 +10,10 @@ test('正式版、试玩版、试听和离线结算共用相同资源地址',asy
     await (await import('../scripts/trial.mjs')).trialPage(page);
   const shared=[...page.matchAll(/(?:src|href)="([^"]+\.(?:js|css|webp)\?[^"]+)"/g)].map(m=>m[1]);
   for(const url of shared)assert.ok(trial.includes('"../'+url+'"'),url);
-  for(const file of ['paths','road','bonds','world','orchestra','timbres','soundscape']){
+  for(const file of ['paths','road','dungeon','bonds','world','orchestra','timbres','soundscape']){
     const url=shared.find(u=>u.startsWith(file+'.js?'));
     assert.ok(url);
-    const target=['paths','road','bonds','world'].includes(file)?'settlement.worker.js':'listen.html';
+    const target=['paths','road','dungeon','bonds','world'].includes(file)?'settlement.worker.js':'listen.html';
     assert.ok(read(target).includes(url),url);
   }
   assert.ok(!page.includes('engine.js'));

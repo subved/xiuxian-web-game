@@ -7,7 +7,7 @@ export interface Character {
 }
 export interface World {
   stats(s:Character):{hp:number;atk:number;def:number;crit:number;power:number};
-  X:{petAttack(s:Character):number};
+  X:{petAttack(s:Character):number;guardian(floor:number):{hp:number;atk:number}};
   rank(lv:number):string;
   spells:{name:string;mul:number}[];
 }
@@ -30,6 +30,8 @@ export interface Unit {
   dealt:number;taken:number;healed:number;control:number;guard:number;revived:boolean;frozen:number;
 }
 export interface Match {
+  difficulty?:number; drill?:boolean; formation?:number;
+  tally?:{uses:number;damage:number;blocked:number};
   kind:number; target:number; when:number; turn:number; cap:number; team:Unit[];
   hp:number;max:number;power:number;shield:number;minions:number;poison:number;burn:number;
   charge:number; weaken:number; phase:number; logs:string[]; status:number; earned:number; first:boolean;
@@ -43,8 +45,8 @@ export function create(s:Character){
     victories:0,medals:0,shards:0,gear:0,heroArt:0,heroRelic:false,leagueWins:0,
     visited:0,chosen:-1,ascend:0,flying:0,worldWins:0};
 }
-export type Bonds=ReturnType<typeof create>;
-export const bonds=(s:Character)=>s.bonds??(s.bonds=create(s));
+export type Bonds=ReturnType<typeof create> & {honors?:number[];memories?:number[];towerBook?:import('../combat/formation').RecordBook};
+export const bonds=(s:Character):Bonds=>s.bonds??(s.bonds=create(s));
 // partner remembers the estate being viewed. Membership lives only in partners.
 export const marriage=(b:Bonds,i=b.partner)=>b.partners.find(m=>m.id===i);
 export function selectPartner(s:Character,i:number){

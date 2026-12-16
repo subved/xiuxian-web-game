@@ -1,4 +1,4 @@
-import * as Combat from './combat/dungeon';
+import * as Letters from './affinity/memories';
 import * as R from './affinity/roster';
 import * as M from './affinity/model';
 import * as C from './affinity/relationship';
@@ -10,14 +10,22 @@ const vec=(v:number[],length:number,max=1e12)=>Array.isArray(v)&&v.length===leng
 const unique=(ids:number[])=>new Set(ids).size===ids.length;
 const check=(o:object)=>!!o&&Object.values(o).every(x=>typeof x==='boolean'||num(x));
 function validFight(m:M.Match,b:M.Bonds){
+  const form=m?.formation;
+  if(form!==undefined&&(!num(form,2)||!m.drill||m.difficulty!==0||m.target!==P.formations[form]!.boss))return false;
   if(!m||!num(m.kind,3)||!num(m.target,m.kind===3?19:m.kind===0?6:7)||
-    !num(m.status,3)||!num(m.turn,m.cap)||m.cap!==(m.kind===0?15:10)||!num(m.when,b.day)||
-    (m.kind===0&&m.when!==b.worldDay)||(m.kind===3&&!b.people[m.target])||
+    !num(m.status,3)||!num(m.turn,m.cap)||m.cap!==(form!==undefined?P.formations[form]!.cap:m.kind===0?15:10)||!num(m.when,b.day)||
+    (m.kind===0&&!m.drill&&m.when!==b.worldDay)||(m.kind===3&&!b.people[m.target])||
     !num(m.max)||!m.max||!num(m.hp,m.max)||!num(m.earned,m.kind===3?6:4)||!num(m.event,5)||
     !num(m.charge,3)||!num(m.pair,R.links.length-1,-2)||!num(m.art,24,-1)||!num(m.artifact,4,-1)||
     !Number.isFinite(m.pet)||m.pet<0||m.pet>1000||!Array.isArray(m.team)||!m.team.length||m.team.length>5||
     m.team[0]?.id!==-1||!num(m.focus,m.team.length-1)||
     !Array.isArray(m.logs)||m.logs.length>48||m.logs.some(x=>typeof x!=='string'||x.length>160))return false;
+  if(m.drill!==undefined||m.difficulty!==undefined||m.tally!==undefined){
+    if(m.kind!==0||typeof m.drill!=='boolean'||!num(m.difficulty!,2)||!m.tally||
+      !num(m.tally.uses,m.turn)||!num(m.tally.damage)||!num(m.tally.blocked))return false;
+    const base=Math.round(1.099**(18+m.target*9)*(1580+m.target*75));
+    if(form===undefined&&m.max!==base*P.healthScale[m.difficulty!]!)return false;
+  }
   for(const k of ['combo','auto','first'] as const)if(typeof m[k]!=='boolean')return false;
   if(![m.power,m.shield,m.minions,m.poison,m.burn,m.phase,m.weaken,m.mastery,m.tactic,m.ward].every(n=>num(n)))return false;
   return m.team.every(u=>u&&num(u.id,19,-1)&&(u.id===-1||b.people[u.id])&&
@@ -50,6 +58,13 @@ function validatePartners(b:M.Bonds,clock:number){
 function validate(s:M.Character){
   const b=s.bonds;
   if(b===undefined)return true;
+  const book=b?.towerBook;
+  if(book!==undefined&&(s.paths.floor!==81||!book||!num(book.week,P.week(b.day))||!vec(book.times,3,12)||
+     !vec(book.best,3,12)||!num(book.flawless,7)||!num(book.allies,1048575)||
+     book.best.some((v,i)=>v>P.formations[i]!.cap||book.times[i]!>P.formations[i]!.cap||
+       book.times[i]&&(!v||v>book.times[i]!))))return false;
+  if(b?.raid?.formation!==undefined&&s.paths.floor!==81)return false;
+  if(b?.honors!==undefined&&!vec(b.honors,14,15))return false;
   if(!b||!num(b.day,R.today(s.clock))||!num(b.elapsed,M.timeSlice-1)||!num(b.partner,R.roster.length-1,-1)||!num(b.chosen,19,-1)||
     !num(b.flying,19)||!num(b.ascend,2)||!num(b.joints,8191)||!num(b.victories,127)||
     ![b.worldDay,b.expDay,b.leagueDay].every(d=>num(d,b.day,-1))||
@@ -67,6 +82,8 @@ function validate(s:M.Character){
        !num(p.need,2)||!num(p.side,7)||!num(p.hidden,3)||!num(p.skill,10,1)||!num(p.gear,10)||
        !num(p.style,2)||typeof p.confess!=='boolean'||typeof p.token!=='boolean')return false;
   }
+  if(b.memories!==undefined&&(!vec(b.memories,Letters.totalLetters,5)||
+     b.memories.some((state,i)=>state&&!b.people[Letters.author(i)])))return false;
   return Array.isArray(b.mail)&&b.mail.length<=40&&b.mail.every(m=>m&&num(m.from,19)&&b.people[m.from]&&
      num(m.kind,9)&&num(m.id,b.serial)&&num(m.gift,11)&&num(m.stamp)&&typeof m.claimed==='boolean')&&
     unique(b.mail.map(m=>m.id))&&(b.raid===null||validFight(b.raid,b));
@@ -77,7 +94,7 @@ export function reconcile(s:M.Character,used:number){
   const b=M.bonds(s);
   if(num(used,R.today(s.clock),0)&&used>b.worldDay){
     b.worldDay=used;
-    if(b.raid?.kind===0&&b.raid.when<used)b.raid=null;
+    if(b.raid?.kind===0&&!b.raid.drill&&b.raid.when<used)b.raid=null;
   }
 }
 export function spend(s:M.Character,k:number,i:number){
@@ -95,4 +112,4 @@ export function equip(s:M.Character&{bag:{id:number;locked:boolean;q:number}[]},
   if(!p||p.points<200||p.gear>=10||M.bit(p.acts,12)||!item||item.locked||item.q>=5||!available.some(x=>x.id===id))return false;
   s.bag.splice(s.bag.indexOf(item),1);p.gear=Math.min(10,p.gear+1+Number(item.q>=3));p.acts|=1<<12;M.add(p,10);return true;
 }
-Object.assign(globalThis,{YunCombat:Combat,YunBonds:{...R,...M,...C,...P,stories,interludes,validate,reconcile,spend,equip}});
+Object.assign(globalThis,{YunBonds:{...R,...M,...C,...P,...Letters,stories,interludes,validate,reconcile,spend,equip}});

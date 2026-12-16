@@ -21,7 +21,7 @@ function visit(ids=[],friend){
   const dialog=t.document.getElementById('popup'),sheet=t.document.getElementById('sheet');
   return {...t,dialog,sheet,shows:text=>dialog.open&&dialog.textContent.includes(text)};
 }
-test('枕边私语随页面加载，20 位成年道侣各有三段独立私语、六个不同后续',()=>{
+test('枕边私语在进入仙缘后加载，20 位成年道侣各有三段独立私语、六个不同后续',()=>{
   const page=read('index.html'),seen=new Set();
   assert.ok(page.indexOf('whispers.js?')>=0&&page.indexOf('whispers.js?')<page.indexOf('friends.js?'));
   assert.ok(!read('settlement.worker.js').includes('YunWhispers'));
