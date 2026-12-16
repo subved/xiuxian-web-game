@@ -419,9 +419,13 @@ function showProfile(){
     <div class="actions profileLinks">${btn('roles','切换形象','btn smallbtn') }${btn('rates','修速明细','btn smallbtn')}${btn('realms','九境图','btn smallbtn')}</div>
     <div class="actions">${btn('bag','查看装备')}${btn('spells','查看功法','btn primary')}</div>`);
 }
-function comparison(g){
+function gearPreview(g,now=G.stats(s)){
   const gear=s.equip.slice();gear[g.slot]=g;
-  const now=G.stats(s),next=G.stats(s,gear),effects=[];
+  const next=G.stats(s,gear);
+  return {item:g,gear,now,next,delta:next.power-now.power};
+}
+function comparison({gear,now,next}){
+  const effects=[];
   for(const [k,name] of [['power','战力'],['atk','攻击'],['def','防御'],['hp','气血']]){
     const diff=next[k]-now[k];
     if(diff)effects.push(name+(diff>0?' +':' ')+n(diff));
@@ -434,21 +438,28 @@ function comparison(g){
 }
 function headline(e){
   const a=e.origin;if(!a)return '';
-  const best=[...s.vault,...s.bag].filter(g=>g.id>=a.uid).sort((u,v)=>v.q-u.q||G.score(s,v)-G.score(s,u))[0];
-  const gain=G.stats(s).power-a.power;
+  const current=G.stats(s),gain=current.power-a.power;
+  // Compare one swap at a time against the same post-settlement character.
+  let best;
+  for(const pool of [s.vault,s.bag])for(const g of pool){
+    if(g.id<a.uid)continue;
+    const preview=gearPreview(g,current);
+    if(preview.delta<=0)continue;
+    if(!best||preview.delta>best.delta||preview.delta===best.delta&&G.isBetter(s,g,best.item))best=preview;
+  }
   const news=G.zones.flatMap(({name,i})=>[
     !a.open[i]&&!G.lock(s,i)?name+'已开放':'',
     s.clears[i]&&s.paths.depths[i]>a.depths[i]?name+' · '+G.tiers[s.paths.depths[i]].name+'首通':''
   ]).filter(Boolean);
-  const event=a.omen<0&&s.paths.omen>=0?X.omens[s.paths.omen][0]:'';
-  if(!best&&!gain&&!news.length&&!event)return '';
-  const title=best?G.qualities[best.q]+' · '+G.itemName(best):news.shift()||(event?'奇遇 · '+event:'战力变化');
-  return '<div class="routeReport rewardLead"><small>此行所得</small><strong>'+title+'</strong>'+
-    (best?'<small>换上后　'+comparison(best)+'</small>':'')+
-    (gain?'<small>本次战力变化　'+(gain>0?'+':'')+n(gain)+'（含临时增益变化）</small>':'')+
-    (news.length?'<small>'+news.join(' · ')+'</small>':'')+
-    '<div class="actions">'+(best?btn('detail','对比装备','btn smallbtn',best.id):'')+
-    (event?btn('x-go',event,'btn smallbtn',9):'')+btn('close',s.run?'继续挂机':'继续修行','btn smallbtn primary')+'</div></div>';
+  if(gain)news.unshift('本次战力变化　'+(gain>0?'+':'')+n(gain)+'（含临时增益变化）');
+  const event=a.omen<0&&s.paths.omen>=0?btn('x-go','奇遇 · '+X.omens[s.paths.omen][0],'btn smallbtn',9):'';
+  if(!best)return news.map(text=>'<p class="jNote">'+text+'</p>').join('')+event;
+  const g=best.item;
+  return '<div class="routeReport rewardLead"><small>此行所得</small><strong>'+G.qualities[g.q]+' · '+G.itemName(g)+'</strong>'+
+    '<small>换上后　'+comparison(best)+'</small>'+
+    news.map(text=>'<small>'+text+'</small>').join('')+
+    '<div class="actions">'+btn('detail','对比装备','btn smallbtn',g.id)+event+
+    btn('close',s.run?'继续挂机':'继续修行','btn smallbtn primary')+'</div></div>';
 }
 function offReport(e){
   const source=G.zones[s.run?.z??s.result?.z];
@@ -1165,9 +1176,8 @@ function bag(){
 function detail(id){
   const g=G.gearById(s,id);
   if(!g){close();notify('装备已分解');return}
-  const i=g.slot,old=s.equip[i],worn=old===g,myth=G.divine(g),gear=s.equip.slice();
-  gear[i]=g;
-  const delta=G.stats(s,gear).power-G.stats(s).power;
+  const i=g.slot,old=s.equip[i],worn=old===g,myth=G.divine(g);
+  const preview=gearPreview(g),{gear,delta}=preview;
   const change=G.rate(s,gear)-G.rate(s);
   const score=G.score(s,g),level=g.forge,rate=X.training(s).forge;
   const tags=g.mods.map(([key,v])=>{
@@ -1188,7 +1198,7 @@ function detail(id){
     ${level<forgeCap?`<p class="jNote">强化仅作用于此件 · 下一级${G.props[i]} +${n(G.boost(s,g,level+1))}${G.boost(s,g,level+1)===G.boost(s,g)?'（取整后数值相同，强化等级保留）':''}</p>`:''}
     <div class="mods">${tags}</div>
     ${g.mods.some(([k])=>k==='speed')?'<p class="jNote">聚气为旧版词条，洗掉后无法再获得。</p>':''}
-    ${worn?'':'<p class="jNote">换装后 · '+comparison(g)+'</p>'}${J.setInfo(g)}
+    ${worn?'':'<p class="jNote">换装后 · '+comparison(preview)+'</p>'}${J.setInfo(g)}
     ${myth?`<div class="divineSkill"><strong>神通 · ${G.relics[i].skill}</strong><p>${G.relics[i].effect}</p><small>与普通${G.slots[i]}共用装备位 · 卸下后收入神藏</small></div>`:''}
     ${old&&!worn?`<div class="compareGear">当前 · ${G.itemName(old)} +${old.forge}　评分 ${n(G.score(s,old))}<br>${old.mods.map(([k,v])=>G.affixes[k].label+' +'+v+'%').join('　')}</div>`:''}
     ${old&&old.forge>level?'<p class="jNote">换上此件后，'+G.slots[i]+'强化从 +'+old.forge+' 变为 +'+level+'。旧装备保留强化，破境条件按穿戴中的装备计算。</p>':''}
@@ -1219,7 +1229,7 @@ function originalSave(){
   try{return localStorage.getItem(damaged)}catch{return null}
 }
 function settings(){
-  popup('洞府设置',`<div class="avHead"><small>${testing?'PixiJS 试玩 · V20.20':'云岫初开　·　V20.20'}</small><strong>声画与观想</strong></div>
+  popup('洞府设置',`<div class="avHead"><small>${testing?'PixiJS 试玩 · V20.21':'归山择宝　·　V20.21'}</small><strong>声画与观想</strong></div>
     ${testing?'<div class="rule"><span>独立试玩存档</span>'+btn('trial-report','查看试玩报告','link')+'</div>':''}
     <div class="avMenu">${btn('fx-sound',ico(s.quiet?'mute':'audio')+'音乐与音效','avCell') }${btn('fx-graphic',ico('cog')+'画质与省电','avCell')}
     ${btn('fx-show',ico('sword')+'演武观景','avCell') }${btn('fx-gallery',ico('lotus')+'破境回顾','avCell')}</div>

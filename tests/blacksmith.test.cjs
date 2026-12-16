@@ -119,6 +119,54 @@ test('炼气一至九重全部按 1 灵石洗炼，筑基起按 5000 收费，�
 function atBoss(s,z,tier){
   assert.equal(G.start(s,z,tier),'');s.run.w=G.zones[z].mobs.length-1;s.run.enemy=1;
 }
+// A single first clear guarantees a normal drop. Optionally force a relic
+// before it, then resume the same rolls for the ordinary jade pendant.
+function offlineLoot(t,s,withRelic=false){
+  s.repeat=false;s.kills=5;atBoss(s,0,0);
+  const advance=G.advance,first=s.uid;
+  t.mock.method(G,'advance',(state,now,rng,options)=>
+    advance(state,now,()=>withRelic&&state.uid===first?0:.5,options));
+  return ui({[key]:JSON.stringify(s)},undefined,90000);
+}
+function powerChange(s,g){
+  const copy=structuredClone(s);
+  assert.equal(G.equip(copy,g.id),'');
+  return G.stats(copy).power-G.stats(s).power;
+}
+for(const forge of [0,7])test('离线换装战力'+(forge?'下降':'持平')+'时隐藏此行所得，掉落、首通和奇遇照常保留',t=>{
+  const s=role(45),worn=G.item(s,0,true,half);worn.forge=forge;s.equip[worn.slot]=worn;
+  G.keep(s,make(s,1,9,4)); // A powerful older item is outside this trip.
+  const p=offlineLoot(t,s),state=p.state(),box=popup(p);
+  assert.ok(powerChange(state,state.bag[0])>0);
+  const delta=powerChange(state,state.bag[1]);
+  assert.ok(forge?delta<0:delta===0);
+  assert.equal(box.querySelector('.rewardLead'),null);
+  assert.doesNotMatch(box.textContent,/此行所得|换上后|对比装备/);
+  assert.match(box.textContent,/青竹林 · 普通首通/);assert.match(box.textContent,/装备\s*\+1/);
+  assert.ok(box.querySelector('[data-a="x-go"][data-id="9"]'));
+  assert.deepEqual(state.equip,s.equip);
+});
+for(const strong of [true,false])test('离线同时获得神装和普通装备，'+(strong?'跳过降战力神装，推荐激活套装的玉佩':'只推荐战力增幅最大的神装'),t=>{
+  const s=role(45);
+  if(strong){
+    const sword=G.rollRelic(s,0,true,()=>0);sword.forge=7;s.equip[sword.slot]=sword;
+  }
+  s.buffs[1]=s.clock+1000; // Expiry changes actual power, independently of the swap.
+  const p=offlineLoot(t,s,true),state=p.state(),box=popup(p);
+  const relic=state.vault[0],jade=state.bag[0],expected=strong?jade:relic;
+  const gain=powerChange(state,expected);
+  assert.ok(powerChange(state,jade)>0);
+  assert.ok(strong?powerChange(state,relic)<0:gain>powerChange(state,jade));
+  assert.deepEqual(state.equip,s.equip);
+  assert.match(box.textContent,/离线获得极品神装 ×1/);
+  assert.equal(box.querySelectorAll('[data-a="detail"]').length,1);
+  assert.equal(box.querySelector('.rewardLead [data-a="detail"]').dataset.id,String(expected.id));
+  const value='+'+gain.toLocaleString('en-US');
+  assert.ok(box.querySelector('.rewardLead').textContent.includes('战力 '+value));
+  if(strong)assert.match(box.textContent,/激活竹影2件/);
+  click(p,'detail',expected.id);
+  assert.equal(box.querySelector('.gearMain small b').textContent,value);
+});
 test('十境四档逐档首通各入库一枚对应精魄，保底不受随机数和包容量影响，重刷未命中不重复补偿',()=>{
   const s=role(80);s.xp=0;s.repeat=false;s.kills=5;
   for(let j=0;j<G.BAG;j++)G.keep(s,make(s,j%4));
