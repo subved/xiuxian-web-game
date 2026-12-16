@@ -28,7 +28,7 @@ function ui(storage,canWrite=()=>true,awayMs=0,cloudClient,fetchStory){
     const make=window.YunCloud.create;
     window.YunCloud.create=options=>make({...options,load:async()=>cloudClient});
   }
-  const books=['chronicles.js','whispers.js'];
+  const books=['chronicles.js','whispers.js','hearts.js','chambers.js'];
   if(fetchStory){
     const add=document.head.appendChild.bind(document.head);
     document.head.appendChild=element=>{

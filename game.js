@@ -182,11 +182,16 @@ function popup(title,markup,key='info'){
   el.setAttribute('aria-label',title);
   if(!el.open)el.showModal();el.scrollTop=0;
 }
+function clearModal(){
+  if(modal==='chronicle'&&el.querySelector('.yHeartScene'))el.innerHTML='';
+  modal='';
+}
 function close(){
   if(paused||(!s.sex&&modal==='roles'))return;
   if(blocked)return recovery();
   if(!s.sex&&(modal==='cloud'||modal==='import')){showRoles();return}
-  if(el.open)el.close();modal='';
+  if(el.open)el.close();
+  clearModal();
 }
 function float(txt,cl=''){
   const f=document.createElement('span');f.className='gain '+cl;f.textContent=txt;
@@ -1191,7 +1196,7 @@ function originalSave(){
   try{return localStorage.getItem(damaged)}catch{return null}
 }
 function settings(){
-  popup('洞府设置',`<div class="avHead"><small>${testing?'PixiJS 试玩 · V20.16':'同道旧闻　·　V20.16'}</small><strong>声画与观想</strong></div>
+  popup('洞府设置',`<div class="avHead"><small>${testing?'PixiJS 试玩 · V20.17':'两心相悦　·　V20.17'}</small><strong>声画与观想</strong></div>
     ${testing?'<div class="rule"><span>独立试玩存档</span>'+btn('trial-report','查看试玩报告','link')+'</div>':''}
     <div class="avMenu">${btn('fx-sound',ico(s.quiet?'mute':'audio')+'音乐与音效','avCell') }${btn('fx-graphic',ico('cog')+'画质与省电','avCell')}
     ${btn('fx-show',ico('sword')+'演武观景','avCell') }${btn('fx-gallery',ico('lotus')+'破境回顾','avCell')}</div>
@@ -1538,7 +1543,7 @@ function update(offline=away){
 // may omit the second write. New actions are persistent by default.
 const browse=new Set(('home zones journey bag spells pills sect close guide task settings profile aptInfo refine realms road rates '+
   'filter collection plans cores pace zone scout bagPage detail vault relicGuide mode import export raw-main raw-back new-save '+
-  'y-gallery y-enlarge y-browse y-whispers y-whisper y-whisperReply y-read y-extra y-archive y-tab y-close y-intro y-introReply '+
+  'y-gallery y-enlarge y-browse y-whispers y-whisper y-whisperReply y-heart y-heartEnter y-heartChoice y-heartAgain y-read y-extra y-archive y-tab y-close y-intro y-introReply '+
   'y-filter y-choose y-shop y-links y-hero y-fast y-run y-quit y-report').split(' '));
 document.addEventListener('click',evt=>{
   if(replayQueue.length)return;
@@ -1558,7 +1563,8 @@ document.addEventListener('click',evt=>{
 el.addEventListener('cancel',evt=>{
   if(blocked){evt.preventDefault();recovery();return}
   if(!s.sex&&(modal==='cloud'||modal==='import')){evt.preventDefault();showRoles();return}
-  if(paused||(!s.sex&&modal==='roles'))evt.preventDefault();else modal='';
+  if(paused||(!s.sex&&modal==='roles'))evt.preventDefault();
+  else clearModal();
 });
 document.addEventListener('keydown',e=>{
   if(replayQueue.length)return;

@@ -232,3 +232,19 @@ dialog[data-page=chronicle] .popbody{padding:15px clamp(16px,4vw,25px) 21px}
 .yUI .yBoss>.yStarts{display:grid;align-items:center;gap:5px;flex:0 0 auto}
 .yStarts .yBtn{min-height:32px;padding:5px 12px}
 .yUI #surge:not([hidden]){display:block;margin:8px auto;color:#ffdda0;border:1px solid #bda27370;border-radius:8px;padding:7px 10px;background:#603329}
+
+/* Romance sits beside the side quests and hidden stories. */
+.yUI .yHearts{background:linear-gradient(115deg,#fffaf0,#fff4f0 68%,#faece7);border-color:#9c54434a}
+.yHearts .yRow+.yRow{border-color:#a8684c3d}
+.yHearts .yRow strong,.yHeartTitle b{color:#703842}
+.yHearts .yRow small{display:block;padding-left:30px}
+.ySeal{display:inline-grid;place-items:center;flex:0 0 23px;height:23px;border:1px solid #a36856;border-radius:5px 5px 5px 1px;font:600 .86rem var(--serif);color:#913f44}
+.yHearts .yBtn:enabled,.yHeartScene .yReplies .yBtn{background:linear-gradient(110deg,#fffbf3,#f9e6dc);border-color:#b27869aa;color:#793242}
+.yHeartScene .yReplies .yBtn:active,.yHearts .yBtn:active{background:#f2ddd1}
+.yHeartTitle{display:flex;align-items:center;gap:13px;border-bottom:1px solid #ab684952;padding:1px 0 12px;margin-bottom:12px}
+.yHeartTitle .yThumb{width:55px;height:55px;flex:0 0 55px;border-color:#b47d56}
+.yHeartTitle small{color:#925246;display:block;font:500 .86rem/1.6 var(--serif)}
+.yHeartTitle b{font:600 1.25rem/1.55 var(--serif);letter-spacing:.08em}
+.yHeartScene blockquote{color:#7c3040;border-color:#ab5c59;background:#f6e7dc}
+.yHeartScene>.yTray{margin:14px 0 1px}
+.yHeartScene>.yTray .yBtn{min-height:42px;padding-inline:8px;flex:1 1 auto}

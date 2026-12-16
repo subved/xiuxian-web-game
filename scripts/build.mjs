@@ -22,7 +22,7 @@ async function publishText(file){
 for(const name of entries)await writeFile(name+'.js',await compile(name));
 const page=await readFile('index.html','utf8');
 const scripts=new Set([...entries.map(name=>name+'.js'),'listen.js']);
-for(const [,file] of page.matchAll(/<meta name="(?:tales|whispers)" content="([\w.-]+\.js)/g))scripts.add(file);
+for(const [,file] of page.matchAll(/<meta name="(?:tales|whispers|hearts|chambers)" content="([\w.-]+\.js)/g))scripts.add(file);
 for(const [,file] of page.matchAll(/<script defer src="([\w.-]+\.js)/g))scripts.add(file);
 for(const file of [...scripts,'listen.css','style.css','journey.css','senses.css','friends.css'])await publishText(file);
 for(const file of ['listen.html','lotus.svg','art']){

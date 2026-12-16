@@ -138,21 +138,29 @@ function create({G,read,panel,btn,popup,close,notify,safe,n,openView,save,key,ac
   }
   // Keep the combat tab and roster usable even if the story download fails.
   let loading=null,failed=false;
-  const bookReady=key=>key==='whispers'?!!root.YunWhispers:
+  const bookReady=key=>key==='hearts'?!!root.YunHearts:key==='chambers'?!!root.YunChambers:key==='whispers'?!!root.YunWhispers:
     !!(root.YunTales&&root.YunFriendTales&&root.YunMeetings&&root.YunFriendMeetings&&root.YunFriendErrands);
+  const fetching=new Map();
+  function loadBook(key){
+    if(fetching.has(key))return fetching.get(key);
+    const file=document.querySelector('meta[name="'+key+'"]')?.content;
+    if(!file)return Promise.resolve(false);
+    const request=new Promise(resolve=>{
+      const script=document.createElement('script');
+      script.src=(document.documentElement.dataset.edition==='pixi'?'../':'')+file;
+      script.onload=script.onerror=()=>{script.remove();resolve(bookReady(key))};
+      document.head.appendChild(script);
+    }).finally(()=>fetching.delete(key));
+    fetching.set(key,request);
+    return request;
+  }
   function loadStories(talesOnly=false){
     if(loading)return loading;
     const entries=(talesOnly?['tales']:['tales','whispers']).filter(key=>!bookReady(key));
     if(!entries.length)return;
     if(!document.querySelector('meta[name="tales"]'))return;
     failed=false;
-    loading=Promise.all(entries.map(key=>new Promise(resolve=>{
-      const file=document.querySelector('meta[name="'+key+'"]').content;
-      const script=document.createElement('script');
-      script.src=(document.documentElement.dataset.edition==='pixi'?'../':'')+file;
-      script.onload=script.onerror=()=>{script.remove();resolve(bookReady(key))};
-      document.head.appendChild(script);
-    }))).then(loaded=>{
+    loading=Promise.all(entries.map(loadBook)).then(loaded=>{
       loading=null;failed=loaded.includes(false);
       if(box.classList.contains('bondSheet')){changed=true;draw()}
     });
@@ -275,7 +283,118 @@ function create({G,read,panel,btn,popup,close,notify,safe,n,openView,save,key,ac
           more?branchButton(i,'sideMore',['再叙',eligible(i)?'寄礼':'补赠','再游'][k],k,'soft'):act('daily',['交谈','赠礼','游历'][k],activity,'soft');
         return row(t,'第'+(k+2)+'章后 · '+h,button);
       }).join(''))+heading('隐事')+card(['读完第五章、三条支线，送过'+route.favorite,'完成第一条隐事、全卷及好感 1000'].map((h,k)=>
-      row([route.title,'岁月回音'][k],h,branchButton(i,'secret',B.bit(p.hidden,k)?'回顾':'探寻',k))).join(''));
+      row([route.title,'岁月回音'][k],h,branchButton(i,'secret',B.bit(p.hidden,k)?'回顾':'探寻',k))).join(''))+heartList(i);
+  }
+  // Only the titles belong to the index. The two volumes are fetched on demand.
+  const heartTitles={
+    沈清霜:['檐下半步','竹影过墙','雪珏有缺','借一支簪','春雪消时'],
+    顾长歌:['台下那个人','借位','散场以后','忘了唱词','帐里听更'],
+    苏晚棠:['多一张竹椅','脉案留白','今日歇诊','兰香入袖','雨落药窗'],
+    江蓠:['猜第三味','一颗饴糖','不打诳语','讨回利息','瓷瓶落地'],
+    叶红绫:['胜负未分','教你脱身','这回我先说','桥下听鼓','慢半拍'],
+    秦岳:['第十一碗','量衣','关门以前','第一次告假','长夜无更'],
+    洛凝月:['一声多余','冰灯起雾','教我读唇','两枚耳坠','解冻'],
+    谢听澜:['绕远的路','船过窄桥','图外一行字','一舟两客','潮在窗下'],
+    姬如焰:['谁的灯','一寸火候','当着日头说','熄灯令','夜来风'],
+    陆离:['挑一枚铃','试音','第八只铃','学徒出师','今夜封炉'],
+    白九璃:['桃子认人','真身靠近','狐狸的真话','第十个秘密','月照青丘'],
+    宁无心:['灯影成双','面具背面','借我一个名字','只叫一声','灯花落尽'],
+    花知意:['多付一文','柜台底下','亏本买卖','一日不开张','账外春宵'],
+    云梦瑶:['醒来第二回','梦醒之前','写给明早','今日重逢','今夜无梦'],
+    慕容雪:['一扇活窗','袖长几寸','来信免封','同剪灯花','梅影入帷'],
+    墨无涯:['暗号换了','一着险棋','弃子认输','后门的糖','落子无声'],
+    萧无尘:['空船也等','过浅滩','靠岸的理由','一曲走音','系舟入港'],
+    司命:['算漏一刻','近星','无解之问','今日宜迟','星移枕畔'],
+    敖玄:['龙宫回礼','识潮','逆鳞之诺','第一位客卿','海上生月'],
+    林凡:['多种一垄','稻草人作证','一穗两分','明年春天','满仓之夜'],
+    许青筠:['出林以后','铃声太近','多走一程','在图上安家','门前挂铃']
+  };
+  const heartStages=['心动','试探','表白','热恋','私房'];
+  function heartRoute(i){
+    if(!eligible(i)||!(N[i]?.age>=18)||!heartTitles[N[i].name])return;
+    const p=get(i);if(!p)return;
+    const married=!!partner(i),bamboo=i===B.bambooId,confessed=married||p.confess;
+    return [
+      [confessed||p.points>=200,'好感 200'],
+      [confessed||p.points>=500,'好感 500'],
+      [confessed||(bamboo?p.points>=800:p.points>=700&&p.chapter>=7),bamboo?'好感 800':'好感 700 · 读完第七章'],
+      [confessed,bamboo?'结缘后':'表白后'],
+      [married,'结缘后 · 限成年玩家']
+    ];
+  }
+  const heartId=(i,k)=>i*heartStages.length+k;
+  function heartList(i){
+    const route=heartRoute(i);
+    if(!route)return '';
+    return heading('恋爱剧情','<b>'+route.filter(([ok])=>ok).length+' / 5 可读</b>')+
+      '<div class="yPaper yHearts">'+route.map(([ok,req],k)=>
+        row('<span class="ySeal">'+B.chapters[k]+'</span>'+heartTitles[N[i].name][k],
+          heartStages[k]+' · '+req,act('heart',ok?(k===4?'查看':'阅读'):'未开启',heartId(i,k),'',!ok))
+      ).join('')+'</div>';
+  }
+  function heartScene(i,k){
+    if(i!==selected||page!==5||tab!==1||!box.classList.contains('bondSheet')||!heartRoute(i)?.[k]?.[0])return;
+    const name=N[i].name;
+    return k===4?root.YunChambers?.[name]:root.YunHearts?.[name]?.[k];
+  }
+  function heartRead(code,admitted=false,reply){
+    const i=Math.floor(code/heartStages.length),k=code%heartStages.length;
+    if(i!==selected||page!==5||tab!==1||!box.classList.contains('bondSheet'))return;
+    const route=heartRoute(i);if(!route?.[k]?.[0])return;
+    const p=get(i),name=N[i].name,title=name+' · 恋爱剧情',part=heartTitles[name][k];
+    const head='<div class="yHeartTitle">'+thumb(i)+'<div><small>'+B.chapters[k]+'　'+heartStages[k]+'</small><b>'+part+'</b></div></div>';
+    const wrap=(state,body)=>reader(title,'<section class="yHeartScene" data-heart="'+code+'" data-part="'+state+'">'+head+body+'</section>');
+    if(k===4&&!admitted)return wrap('gate',tip('这是你与'+name+'结缘后的私密故事，含成人亲密描写。仅限年满 18 岁的玩家自愿阅读。')+
+      tray(act('close','暂不阅读')+act('heartEnter','我已成年，继续阅读',code,'main')));
+    const scene=heartScene(i,k);
+    if(!scene){
+      const key=k===4?'chambers':'hearts';
+      wrap('loading','<div id="heartLoad" role="status">正在取回卷册…</div>');
+      const node=document.getElementById('heartLoad');
+      loadBook(key).then(ok=>{
+        if(!node?.isConnected||!document.getElementById('popup').open||read().bonds?.people[i]!==p)return;
+        if(!heartRoute(i)?.[k]?.[0]||i!==selected||page!==5||tab!==1)return close();
+        if(ok&&heartScene(i,k))return heartRead(code,admitted);
+        node.innerHTML=tip('卷册暂未取回，请稍后重试。')+act('heart','重新载入',code,'main');
+      });
+      return;
+    }
+    const first=k===2&&i!==B.bambooId&&!p.confess;
+    const invitation=k===2&&i===B.bambooId&&!partner(i);
+    if(reply===undefined){
+      const choices=[0,1].map(c=>act(first?'heartConfess':'heartChoice',safe(scene[1+c*2]),code*2+c)).join('');
+      return wrap('ask',prose(scene[0])+
+        (first?tip('任选一句即向'+name+'表白。也可以先合卷，等准备好了再来。'):
+          invitation?tip('这次回应只影响眼前的对白。之后可以另行确认是否收下引路铃，结为道侣。'):'')+
+        '<div class="yReplies">'+choices+'</div>'+tray(act('close',first?'暂不表白':'合卷')));
+    }
+    const next=k+1,go=route[next]?.[0]?act('heart',heartStages[next]+' ›',code+1,'main'):
+      invitation?act('bambooAsk','回应心意',i,'main'):
+      k===3?act('tab','去结缘',3,'main'):'';
+    wrap('reply',prose(scene[0])+'<blockquote>'+safe(scene[1+reply*2])+'</blockquote>'+prose(scene[2+reply*2])+
+      tray(act('heartAgain','换个回应',code)+act('close','合卷')+go));
+  }
+  function heartAction(action,id,target){
+    if(!Number.isSafeInteger(id)||id<0)return;
+    // The clock can redraw the list between pointer input and dispatch. Recheck
+    // the active profile and route in heartRead. Replies require a live dialog.
+    if(action==='heart')return heartRead(id);
+    if(!target?.isConnected)return;
+    const dialog=document.getElementById('popup');
+    const answer=action==='heartChoice'||action==='heartConfess',code=answer?Math.floor(id/2):id;
+    const state=action==='heartEnter'?'gate':action==='heartAgain'?'reply':'ask';
+    const slot=dialog.querySelector('.yHeartScene[data-heart="'+code+'"][data-part="'+state+'"]');
+    if(!dialog.open||!slot?.contains(target))return;
+    const i=Math.floor(code/heartStages.length),k=code%heartStages.length;
+    if(!answer)return heartRead(code,true);
+    if(!heartScene(i,k))return;
+    const first=k===2&&i!==B.bambooId&&!get(i).confess;
+    if(first!==(action==='heartConfess'))return;
+    if(first){
+      if(!B.vow(read(),i,0))return;
+      changed=true;
+    }
+    return heartRead(code,true,id%2);
   }
   function story(k){
     const i=selected,p=get(i),v=B.stories[i],r=N[i],more=tale(i);
@@ -828,7 +947,7 @@ function create({G,read,panel,btn,popup,close,notify,safe,n,openView,save,key,ac
     if(!active()||!B.turn(G,read(),manual,event=>root.YunBattle?.scenes?.publish(event,fast)))return;
     changed=true;until=performance.now()+(fast?340:1130);draw();save();
   }
-  function handle(k,id){
+  function handle(k,id,target){
     if(k==='gallery'||k==='enlarge')return portraits(id);
     if(k==='browse')return displayPortrait((portraitIndex+id+N.length)%N.length);
     if(k==='intro')return firstMeeting(id);
@@ -842,6 +961,7 @@ function create({G,read,panel,btn,popup,close,notify,safe,n,openView,save,key,ac
       if(!p||slot!==undefined&&slot!==id||k!==(eligible(i)?normal:friend))return;
       k=normal;
     }
+    if(k==='heart'||k==='heartEnter'||k==='heartAgain'||k==='heartChoice'||k==='heartConfess')return heartAction(k,id,target);
     changed=true;
     switch(k){
     case 'retryBooks':failed=false;return draw(true);
