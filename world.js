@@ -535,8 +535,10 @@
     const sp=spells[id],base=s.known[id]?(100+sp.price*.45)*s.known[id]**1.9:sp.price;
     return Math.round(base*(100-aptitude(s,sp.school).discount)/100);
   }
-  const forgeStep=level=>Math.round(40*1.65**level);
-  const itemForgePrice=g=>forgeStep(g?.forge??0);
+  // Indexed by the item's current level. Keep early replacements affordable
+  // and reserve the biggest expenses for the last three tribulation upgrades.
+  const forgeCosts=Object.freeze([80,150,300,600,1200,2500,5500,15000,35000,90000,250000,600000]);
+  const itemForgePrice=g=>forgeCosts[g?.forge??0]??0;
   const forgePrice=(s,i)=>itemForgePrice(s.equip[i]);
   const gearById=(s,id)=>s.equip.find(g=>g?.id===id)||s.bag.find(g=>g.id===id)||s.vault.find(g=>g.id===id);
   const sellPrice=it=>[5,11,25,55,130,0][it.q]*(it.zone+1);
@@ -645,9 +647,10 @@
   function forgeItem(s,id){
     const g=gearById(s,id);
     if(!g)return '未找到这件装备';
-    if(g.forge>=12)return '强化已达上限';
+    if(g.forge>=forgeCosts.length)return '强化已达上限';
     if(g.forge>=Road.limit(s.lv).forge)return '当前境界的强化已达上限';
-    const cost=itemForgePrice(g);if(s.stones<cost)return '灵石不足，试试秘境历练';
+    const cost=itemForgePrice(g);
+    if(s.stones<cost)return '灵石不足，还差 '+(cost-s.stones).toLocaleString('en-US')+' 灵石';
     s.stones-=cost;g.forge=(g.forge||0)+1;return '';
   }
   // Simulation callers select a worn item by position, just like unequip().
@@ -1226,8 +1229,9 @@
     if(s.forgeVersion===1)return;
     let refund=0;
     s.forge.forEach((level,i)=>{
-      if(s.equip[i])s.equip[i].forge=level;
-      else for(let n=0;n<level;n++)refund+=forgeStep(n);
+      if(s.equip[i]){s.equip[i].forge=level;return}
+      // Empty legacy slots refund only the historical prices paid through V20.6.
+      for(let n=0;n<level;n++)refund+=Math.round(40*1.65**n);
     });
     if(refund){
       s.stones+=refund;
@@ -1362,7 +1366,7 @@
     roots,grades,affixes,relics,dropOdds,divine,divineCount,rollFate,reroll,refineFate,chooseFate,fateCost,aptitude,bonuses,score,rollRelic,toggleLock,unequip,
     realm,atGate,gates,requirements,breakthrough,chooseRole,startTrial,foe,isBoss,elite,nodeType,special,
     X,startTower,startVow,moveFor,monsterSkills,makeGear,legend,rollMods,clampLife,
-    fresh,restore,rate,forecast,practiceStop,instant,breath,ringBonus,log,gain,ascend,breathe,boost,stats,skillFactor,spellHealFactor,price,forgePrice,itemForgePrice,gearById,forgeItem,sellPrice,item,itemName,isBetter,keep,equip,
+    fresh,restore,rate,forecast,practiceStop,instant,breath,ringBonus,log,gain,ascend,breathe,boost,stats,skillFactor,spellHealFactor,price,forgeCosts,forgePrice,itemForgePrice,gearById,forgeItem,sellPrice,item,itemName,isBetter,keep,equip,
     bestSet,equipAll,recycleList,recycle,forge,craft,consume,join,learn,toggleSkill,claim,lock,monster,start,finish,beat,assist,advance,
     pendingResult,autoDungeon,battleSpeed,turnMs,setSpeed,setRepeat,settlement};
   X.bind(api);

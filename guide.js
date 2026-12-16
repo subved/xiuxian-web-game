@@ -2,6 +2,16 @@
 // Read current rates and limits when opening help. No guide state enters a save.
 window.YunGuide=function({G,s,dropPct,divineOdds,n},topic){
   const X=G.X;
+  function forgeTable(){
+    let total=0;
+    const rows=G.forgeCosts.map((cost,i)=>{
+      total+=cost;
+      return `<tr><th scope="row">+${i+1}</th><td>${n(cost)}</td><td>${n(total)}</td></tr>`;
+    });
+    return '<table class="guideForgeCosts" aria-label="单件装备强化所需灵石">'+
+      '<thead><tr><th scope="col">目标等级</th><th scope="col">消耗灵石</th><th scope="col">从 +0 累计</th></tr></thead>'+
+      '<tbody>'+rows.join('')+'</tbody></table>';
+  }
   function giftTable(){
     const B=G.Bonds;
     const rows=B.roster.map(({id,name,fav})=>{
@@ -64,10 +74,10 @@ window.YunGuide=function({G,s,dropPct,divineOdds,n},topic){
     ['装备',[
       ['bag','行囊与配装',[
         ['收纳',`行囊有 ${G.BAG} 个装备格。精魄、神装单独收纳，神装和普通装备共用剑、袍、佩、戒四个部位。一键穿戴按实际评分选择。`],
-        ['强化','强化跟随具体装备，换装或卸下后保留原等级。新装备从 +0 开始。强化上限与每级增幅受境界影响。'],
+        ['强化','新装备从 +0 开始，换装或卸下后保留强化等级。普通装备与神装同价。境界决定强化上限与每级增幅。'],
         ['分解','满包时自动分解多余装备。批量或自动分解会保留已强化、已锁定、方案引用及各部位最高评分装备。手动分解强化装备会失去等级，强化费用不返还。'],
         ['方案','流派配装记录四件装备、心法、灵宠和出招顺序。方案引用的装备不能分解或吞噬。换装保留战斗冷却。']
-      ]],
+      ],forgeTable],
       ['forge','炼器与淬炼',[
         ['定向炼器','建好丹炉，选择已通关的秘境和装备部位。材料按持有量 / 所需量显示。每次消耗对应精魄 2 枚、玄铁 6 份和灵石，炼成后自动锁定。'],
         ['词条','每件装备有 1 至 5 个随机词条。新装备不再随机生成聚气，神戒与套装保留固定修速加成。旧聚气词条洗掉后无法恢复。'],

@@ -7,7 +7,39 @@ const click=(p,a,i)=>p.click('[data-a="'+a+'"]'+(i==null?'':'[data-id="'+i+'"]')
 const page=s=>ui({[key]:JSON.stringify(s)});
 const popup=p=>p.document.getElementById('popup');
 const sheet=p=>p.document.getElementById('sheet');
-const price=n=>Array.from({length:n},(_,i)=>Math.round(40*1.65**i)).reduce((v,w)=>v+w,0);
+const costs=[80,150,300,600,1200,2500,5500,15000,35000,90000,250000,600000];
+const price=n=>costs.slice(0,n).reduce((v,w)=>v+w,0);
+
+test('十二级强化按单件逐级扣费，差一枚不扣款，满级不能再强化',()=>{
+  const s=role(80),g=make(s);s.equip[g.slot]=g;
+  for(const [i,cost] of costs.entries()){
+    assert.equal(G.itemForgePrice(g),cost);assert.equal(G.forgePrice(s,g.slot),cost);
+    s.stones=cost-1;
+    assert.match(G.forgeItem(s,g.id),/还差 1 灵石/);
+    assert.equal(g.forge,i);assert.equal(s.stones,cost-1);
+    s.stones=cost;
+    assert.equal(G.forgeItem(s,g.id),'');
+    assert.equal(g.forge,i+1);assert.equal(s.stones,0);
+  }
+  s.stones=1000330;assert.match(G.forge(s,g.slot),/上限/);
+  assert.equal(s.stones,1000330);assert.equal(g.forge,12);
+});
+test('行囊玩法列出单件逐级和累计费用，神装保留旧等级并按按钮标价扣款',()=>{
+  const s=role(80),g=G.legend(s,9,half);g.forge=11;s.stones=600001;G.keep(s,g);
+  const p=page(s);p.click('#nav-bag');p.click('#sheet .panelHelp');
+  const rows=popup(p).querySelectorAll('details[open] .guideForgeCosts tbody tr');
+  assert.equal(rows.length,12);
+  for(const [i,cost] of costs.entries()){
+    assert.deepEqual(Array.from(rows[i].querySelectorAll('th,td'),c=>c.textContent),
+      ['+'+(i+1),cost.toLocaleString('en-US'),price(i+1).toLocaleString('en-US')]);
+  }
+  p.click('#popup .cross');click(p,'detail',g.id);
+  assert.equal(p.state().stones,600001);
+  assert.equal(popup(p).querySelector('[data-a="forge"] .price').textContent,'600,000');
+  click(p,'forge',g.id);
+  assert.equal(p.state().stones,1);assert.equal(p.state().vault[0].forge,12);
+  assert.ok(popup(p).querySelector('[data-a="forge"]').disabled);
+});
 
 test('同名同部位两件装备分别计费，强化与战力跟随实物，换装、卸下、配装和读档不复制等级',()=>{
   const s=role(45),a=make(s),b=make(s);s.equip[0]=a;s.bag.push(b);
@@ -16,7 +48,7 @@ test('同名同部位两件装备分别计费，强化与战力跟随实物，�
   for(let j=0;j<5;j++)assert.equal(G.forge(s,0),'');
   const boosted=G.stats(s).atk;
   assert.ok(boosted>before);assert.ok(G.score(s,a)>G.score(s,b));
-  assert.equal(G.forgePrice(s,0),Math.round(40*1.65**5));assert.equal(G.itemForgePrice(b),40);
+  assert.equal(G.forgePrice(s,0),costs[5]);assert.equal(G.itemForgePrice(b),costs[0]);
   G.Plans.save(s,0);assert.equal(G.equip(s,b.id),'');
   assert.equal(G.stats(s).atk,before);assert.equal(a.forge,5);assert.equal(b.forge,0);
   G.Plans.save(s,1);
@@ -51,7 +83,7 @@ test('旧强化逐件迁移，空格按历史逐级价格返还一次，经再�
   delete s.forgeVersion;s.forge=[7,3,12,4];
   for(const g of [...s.equip,...s.bag,...s.vault])if(g)delete g.forge;
   const t=restore(s);assert.equal(t.forge,undefined);assert.equal(t.forgeVersion,1);
-  assert.equal(t.stones,s.stones+price(3)+price(4));
+  assert.equal(t.stones,s.stones+215+395); // Historical totals for +3 and +4.
   assert.equal(t.equip[0].forge,7);assert.equal(t.equip[2].forge,12);
   assert.ok([...t.bag,...t.vault].every(g=>g.forge===0));assert.deepEqual(restore(t),t);
   G.equip(t,t.bag[1].id);assert.equal(t.equip[1].forge,0);assert.deepEqual(restore(t),t);
