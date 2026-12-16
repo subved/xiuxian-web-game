@@ -160,13 +160,21 @@ test('声音只能在交互后启动，隐藏、静音和长时间挂机时音�
   assert.ok(bus.hit('level','ding',.77));
   assert.equal(bus.hit('gold','ding'),false);assert.equal(bus.hit('tap'),false);
   assert.equal(sources.length,first+1);assert.equal(sources.at(-1).playbackRate.value,1);
-  assert.ok(bus.hit('forgeFail','ui')); // A real failure directly after a success.
+  assert.ok(bus.hit('forgeWin','ui')); // A paid strike is separate from the rank-up.
+  const strike=sources.at(-1);let cutoff;
+  strike.stop=t=>cutoff=t;
+  assert.equal(strike.buffer.duration,.96);
+  assert.ok(bus.hit('forgeFail','ui'));
+  assert.ok(cutoff>context.currentTime&&cutoff<context.currentTime+.03);
+  assert.equal(sources.at(-1).buffer.duration,.57);
   context.currentTime+=.2;o.ui=0;bus.sync(request);
-  assert.equal(bus.hit('forgeFail','ui'),false);o.ui=53;bus.sync(request);
+  assert.equal(bus.hit('forgeFail','ui'),false);
+  assert.equal(bus.hit('forgeWin','ui'),false);o.ui=53;bus.sync(request);
   context.currentTime+=1;
   const ding=gains[5].gain.value;
   o.ding=0;bus.sync(request);assert.equal(gains[5].gain.value,0);
   assert.equal(bus.hit('level','ding'),false);assert.equal(bus.hit('gold'),false);
+  assert.ok(bus.hit('forgeWin','ui'));
   assert.ok(bus.hit('tap'));assert.equal(gains[3].gain.value,ui);
   o.ding=67;bus.sync(request);assert.equal(gains[5].gain.value,ding);
   // An exploration track is quieter before both its dry output and its room send.
@@ -247,10 +255,24 @@ test('强化失败音效和成功音效不同，短促衰减，无削波且不�
   assert.equal(a[0],0);assert.equal(Math.abs(a.at(-1)),0);
   const energy=t=>a.slice(t*rate,(t+.04)*rate).reduce((n,x)=>n+x*x,0);
   assert.ok(energy(0)>energy(.1)&&energy(.1)>energy(.25)&&energy(.25)>0);
-  for(const other of ['forge','tap'])assert.notDeepEqual(a.slice(0,256),material(other).slice(0,256));
+  for(const other of ['forge','forgeWin','tap'])assert.notDeepEqual(a.slice(0,256),material(other).slice(0,256));
 });
-test('失败演出清除上一击，跟随操作音量、静音、动态效果、震屏及省电设置',()=>{
-  const {document}=require('linkedom').parseHTML('<html><body><dialog id="rite"></dialog><div id="popup"><div class="rewardBloom hammer"></div><div id="insideNote"></div></div></body></html>');
+test('强化成功独立金属击响比失败余音更长，平滑收尾且不影响随机数',()=>{
+  const window={},env=vm.createContext({window});
+  vm.runInContext('Math.random=()=>{throw Error("不应使用游戏随机数")}',env);
+  vm.runInContext(source('timbres'),env);
+  const {rate,material}=window.YunTimbres,a=material('forgeWin');
+  assert.ok(a.length>rate*.8&&a.length<=rate);
+  assert.ok(a.every(x=>Number.isFinite(x)&&Math.abs(x)<1));
+  assert.equal(a[0],0);assert.equal(Math.abs(a.at(-1)),0);
+  assert.ok(a.slice(0,rate*.01).some(x=>Math.abs(x)>.65));
+  const power=(clip,t)=>clip.slice(t*rate,(t+.04)*rate).reduce((n,x)=>n+x*x,0);
+  assert.ok(power(a,0)>power(a,.18)&&power(a,.18)>power(a,.4)&&power(a,.4)>power(a,.85));
+  assert.ok(power(a,.4)>power(material('forgeFail'),.4)*10);
+  for(const k of ['forge','level','forgeFail'])assert.notDeepEqual(a.slice(0,512),material(k).slice(0,512));
+});
+for(const win of [false,true])test('强化'+(win?'成功':'失败')+'演出清除上一击，跟随操作音量、静音、动态效果、震屏及省电设置',()=>{
+  const {document}=require('linkedom').parseHTML('<html><body><dialog id="rite"></dialog><div id="popup"><div id="insideNote"></div></div></body></html>');
   const window={YunScenery:{}},env=vm.createContext({window,document});
   vm.runInContext('Math.random=()=>{throw Error("特效消耗了游戏随机数")}',env);
   vm.runInContext(source('rites'),env);
@@ -259,11 +281,14 @@ test('失败演出清除上一击，跟随操作音量、静音、动态效果�
   const prefs={settings,state:{quiet:false},reduced:false};
   const rites=window.YunRites.create({read:()=>prefs,sound:{hit:(k,ch)=>sounds.push([k,ch])}});
   function show(){
-    note.textContent='强化失败';
-    rites.forgeFailure('<i class="sigil"></i>');
-    assert.equal(note.textContent,'强化失败');
+    const label=win?'强化成功':'强化失败';
+    note.textContent=label;
+    rites.forgeResult('<i class="sigil"></i>',win);
+    assert.equal(note.textContent,label);
+    assert.ok(note.querySelectorAll('.forgeEmbers').length<=1);
   }
-  show();assert.deepEqual(sounds,[['forgeFail','ui']]);assert.equal(document.querySelector('.hammer'),null);
+  show();assert.deepEqual(sounds,[[win?'forgeWin':'forgeFail','ui']]);
+  assert.equal(!!note.querySelector('.gilded'),win);
   assert.ok(note.querySelector('.forgeEmbers.recoil .sigil'));
   assert.equal(note.querySelectorAll('.cinder').length,14);
   settings.ui=0;settings.shake=false;show();assert.equal(sounds.length,1);assert.equal(note.querySelector('.recoil'),null);

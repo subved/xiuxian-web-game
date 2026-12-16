@@ -93,6 +93,10 @@ test('行囊列出基础概率和最低费用，神装连败后界面立即显�
   click(q,'forge',g.id);
   assert.equal(q.state().stones,1);assert.equal(q.state().vault[0].forge,12);
   assert.equal(popup(q).querySelector('.forgeMiss'),null);
+  const success=popup(q).querySelector('#insideNote.forgeHit');
+  assert.equal(success.querySelector('strong').textContent,'保底成功');
+  assert.ok(success.textContent.includes(G.itemName(g)));
+  assert.match(success.textContent,/\+11 → \+12.*消耗 600,000 灵石/);
   assert.ok(popup(q).querySelector('[data-a="forge"]').disabled);
   assert.equal(popup(q).querySelector('#forgeOdds'),null);
 });
@@ -100,7 +104,7 @@ test('余额不足时不触发强化失败演出，也不累积连败',()=>{
   const s=role(80),g=make(s);g.forge=11;s.stones=599999;s.bag.push(g);
   const p=page(s);p.click('#nav-bag');click(p,'detail',g.id);click(p,'forge',g.id);
   assert.match(popup(p).querySelector('#insideNote').textContent,/还差 1 灵石/);
-  assert.equal(popup(p).querySelector('.forgeMiss'),null);
+  assert.equal(popup(p).querySelector('.forgeMiss,.forgeHit'),null);
   assert.equal(p.state().bag[0].forgeFails,undefined);assert.equal(p.state().stones,599999);
 });
 
@@ -179,6 +183,10 @@ test('行囊按装备编号强化，确认分解前展示等级损失，单件�
   const s=role(),a=make(s),b=make(s);s.bag.push(a,b);
   const p=page(s);p.click('#nav-bag');click(p,'detail',b.id);click(p,'forge',b.id);
   assert.equal(p.state().bag[0].forge,0);assert.equal(p.state().bag[1].forge,1);
+  const success=popup(p).querySelector('#insideNote.forgeHit');
+  assert.equal(success.querySelector('strong').textContent,'强化成功');
+  assert.equal(success.querySelector('.forgeRank b').textContent,'+1');
+  assert.match(success.textContent,/\+0 → \+1.*消耗 80 灵石/);
   assert.match(popup(p).textContent,/强化 \+1/);assert.match(sheet(p).querySelector('[data-a=detail][data-id="2"]').textContent,/\+1/);
   click(p,'oneRecycle',b.id);assert.match(popup(p).textContent,/强化花费不返还/);
   click(p,'confirmRecycle',b.id);assert.deepEqual(p.state().bag.map(g=>g.id),[a.id]);

@@ -160,18 +160,16 @@ function create({read,sound,icon,pet}){
     }
     setTimeout(()=>{if(id===finished)card.remove()},ms);
   }
-  // The failure notice owns its effects. A retry or a closed dialog removes
-  // the previous impact immediately, including any sparks still in flight.
-  function forgeFailure(picture){
+  // Both outcomes live in the same notice. Replacing it on a retry also
+  // retires the old picture, level and any sparks still in flight.
+  function forgeResult(picture,success){
     const {settings:o,state,paused,reduced}=read();
     if(paused||document.hidden||stage.open)return;
-    // A player can tap again while the previous successful strike is fading.
-    document.querySelectorAll('#popup .rewardBloom.hammer,#popup .gearTitle .fxPulse,#popup .powerUp').forEach(el=>el.remove());
-    if(!state.quiet&&o.ui)sound.hit('forgeFail','ui',.57);
+    if(!state.quiet&&o.ui)sound.hit(success?'forgeWin':'forgeFail','ui',success ? .67 : .57);
     const note=document.getElementById('insideNote');
     if(!note||reduced)return;
     const badge=document.createElement('span');
-    badge.className='forgeEmbers'+(o.shake?' recoil':'');
+    badge.className='forgeEmbers'+(success?' gilded':'')+(o.shake?' recoil':'');
     badge.setAttribute('aria-hidden','true');
     badge.innerHTML=picture;
     // Paired arcs with varied reach, lift and lifetime. No gameplay RNG.
@@ -180,8 +178,8 @@ function create({read,sound,icon,pet}){
       const spark=document.createElement('i'),j=2*i+(side>0?1:0);
       spark.className='cinder';
       spark.style.setProperty('--dx',side*(42+j*19%69)+'px');
-      spark.style.setProperty('--dy',(-49+j*13%66)+'px');
-      spark.style.setProperty('--flight',(436+j*47%296)+'ms');
+      spark.style.setProperty('--dy',((success?-36:-49)+j*13%66)+'px');
+      spark.style.setProperty('--flight',((success?628:436)+j*47%296)+'ms');
       spark.style.animationDelay=(j*17%78)+'ms';
       badge.append(spark);
     }
@@ -249,7 +247,7 @@ function create({read,sound,icon,pet}){
     else if(k==='bind'||k==='deploy')sound.hit('dew');
     else sound.hit('tap','ui',.34);
   }
-  return {rite,notice,pulse,power,offline,journey,forgeFailure,end,active:()=>showing>=0};
+  return {rite,notice,pulse,power,offline,journey,forgeResult,end,active:()=>showing>=0};
 }
 root.YunRites={names,benefits,paint,create};
 })(window);

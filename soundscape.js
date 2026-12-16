@@ -27,7 +27,7 @@ function create(){
   let ctx,channels,musicBus,battleBus,room,env,deck,loopTimer,worker,deadline,latest;
   let ready=false,disabled=false,playing='',ambience='',miss=false,reduceMix=false,dungeonMuted=false;
   let idleStart=0,duckUntil=0,bossSince=null,bossZone=-1,nextAccent=0,mixKey='';
-  let lastDing=-100,queued='',destroyed=false;
+  let lastDing=-100,queued='',destroyed=false,forgeVoice=null;
   const bank=new Map(),last=new Map(),positions=new Map(),shots=new Set();
   let seed=0x72756e65;
   const jitter=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/2147483648-1);
@@ -101,14 +101,17 @@ function create(){
     const stereo=pan&&ctx.createStereoPanner?ctx.createStereoPanner():null;
     if(stereo){stereo.pan.value=pan;src.connect(stereo);stereo.connect(amp)}
     else src.connect(amp);
-    src.onended=()=>{shots.delete(src);src.disconnect();amp.disconnect();stereo?.disconnect()};
+    src.onended=()=>{
+      if(forgeVoice?.src===src)forgeVoice=null;
+      shots.delete(src);src.disconnect();amp.disconnect();stereo?.disconnect();
+    };
     src.start(t);
     if(len){
       const end=t+Math.min(len,buf.duration/rate);
       amp.gain.setValueAtTime(level,end-Math.min(.31,(end-t)*.36));
       amp.gain.linearRampToValueAtTime(0,end);src.stop(end+.004);
     }
-    return src;
+    return {src,amp};
   }
   function note(d,e,t){
     const {voice,pitch,level,len,pan}=e;
@@ -176,20 +179,25 @@ function create(){
   }
   function hit(k,ch='ui',vol=.64,delay=0,gate=.08){
     if(!ctx||disabled||document.hidden||ctx.state==='closed'||!k)return false;
-    const ring=V.chimes.includes(k);
+    const ring=V.chimes.includes(k),forge=k==='forgeWin'||k==='forgeFail';
     if(ch==='ui'&&ring)ch='ding';
     if(!channels[ch]||latest?.settings[ch]===0)return false;
     const t=ctx.currentTime+delay,key=ch+k;
     // A drop and a rank-up may be reported by several views of the same
     // frame. Let one clear strike through, with no synthetic click on top.
-    // A paid failure immediately after a success is a separate outcome.
-    if(t-(last.get(key)??-100)<gate||t-lastDing<.125&&(ring||ch==='ui'&&k!=='forgeFail'))return false;
+    if(!forge&&(t-(last.get(key)??-100)<gate||t-lastDing<.125&&(ring||ch==='ui')))return false;
     last.set(key,t);
     if(ring&&ch==='ding'){lastDing=t;duckForDing(t)}
     const buf=sample(k);
-    const src=play(buf,ch==='battle'?battleBus:channels[ch],Math.max(t,ctx.currentTime+.002),
-      vol,ring?1:1+jitter()*.044);
-    shots.add(src);return true;
+    // Each attempt has its own contact. Fade the last tail on a quick retry.
+    if(forge&&forgeVoice){
+      ramp(forgeVoice.amp,0,.012);
+      forgeVoice.src.stop(ctx.currentTime+.015);
+    }
+    const voice=play(buf,ch==='battle'?battleBus:channels[ch],Math.max(t,ctx.currentTime+.002),
+      vol,ring||forge?1:1+jitter()*.044);
+    if(forge)forgeVoice=voice;
+    shots.add(voice.src);return true;
   }
   function stopEnv(){
     if(!env)return;
@@ -206,7 +214,7 @@ function create(){
       filter.type='bandpass';filter.frequency.value=hz;filter.Q.value=q;filter.connect(g);
       const wave=ctx.createOscillator(),depth=gain(filter.frequency,hz*.21);
       wave.frequency.value=.084;wave.connect(depth);wave.start();
-      const src=play(sample('breeze'),filter,now,.66,1,0,0,true);
+      const {src}=play(sample('breeze'),filter,now,.66,1,0,0,true);
       env={g,src,filter,wave,depth};ramp(g,.67,1.2);ambience=label;nextAccent=now+4;
     }
     if(now>=nextAccent){hit(accent,'ambient',accent==='bird'?.22:.38);nextAccent=now+10+jitter()*3}
@@ -215,7 +223,7 @@ function create(){
     disabled=true;
     if(!ctx)return;
     for(const shot of shots)shot.stop();
-    shots.clear();last.clear();lastDing=-100;
+    shots.clear();last.clear();lastDing=-100;forgeVoice=null;
     if(ctx.state==='running')ctx.suspend().catch(()=>{});
   }
   function sync(request){

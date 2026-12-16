@@ -120,12 +120,12 @@ body[data-motion=off] .homeRelic{display:none}
 .rewardBloom.failure{filter:saturate(.4)}
 .rewardBloom.hammer .relicLight{animation:hammer .35s both}
 /* Keep the impact in view even when a long equipment sheet has scrolled. */
-#insideNote.forgeMiss{position:fixed;top:42%;transform:translate(-50%,-50%);width:min(292px,82vw);padding:13px 9px 16px;border-radius:12px;border:1px solid #d69765;
+#insideNote.forgeMiss,#insideNote.forgeHit{position:fixed;top:42%;transform:translate(-50%,-50%);width:min(292px,82vw);padding:13px 9px 16px;border-radius:12px;border:1px solid #d69765;
   color:#fff3da;background:radial-gradient(ellipse at 50% 22%,#693e32 0%,#39282a 54%,#21252b);box-shadow:0 0 0 4px #311e1bd9,0 12px 28px #10172566,inset 0 0 24px #a143221c;
   font:500 clamp(.86rem,3.6vw,.97rem)/1.55 var(--sans);isolation:isolate;overflow:hidden;animation-duration:.07s}
-#insideNote.forgeMiss strong{display:flex;align-items:center;justify-content:center;gap:11px;color:#ffbd93;letter-spacing:.14em;text-indent:.14em;font:600 1.36rem/1.6 var(--serif)}
-.forgeMiss strong:before,.forgeMiss strong:after{content:"";width:36px;height:1px;background:linear-gradient(90deg,transparent,#d89969)}
-.forgeMiss strong:after{transform:scaleX(-1)}
+#insideNote.forgeMiss strong,#insideNote.forgeHit strong{display:flex;align-items:center;justify-content:center;gap:11px;color:#ffbd93;letter-spacing:.14em;text-indent:.14em;font:600 1.36rem/1.6 var(--serif)}
+.forgeMiss strong:before,.forgeMiss strong:after,.forgeHit strong:before,.forgeHit strong:after{content:"";width:36px;height:1px;background:linear-gradient(90deg,transparent,currentColor)}
+.forgeMiss strong:after,.forgeHit strong:after{transform:scaleX(-1)}
 .forgeEmbers{position:relative;display:grid;place-items:center;width:62px;aspect-ratio:1;margin:4px auto 9px;border:1px solid #d69465b5;border-radius:50%;background:#261f21;box-shadow:0 0 0 4px #c5754129,inset 0 0 14px #b46042}
 .forgeEmbers>:first-child{width:89%;border-radius:50%;mix-blend-mode:normal;animation:forgeCool .74s ease-out both}
 .forgeEmbers.recoil>:first-child{animation:forgeCool .74s ease-out both,forgeRecoil .32s ease-out}
@@ -143,7 +143,29 @@ body[data-motion=off] .homeRelic{display:none}
   35%{transform:translate(calc(var(--dx)*.53),var(--dy))}
   60%{opacity:.93;transform:translate(calc(var(--dx)*.8),calc(var(--dy)*1.35 + 12px));background:#ff9c42}
   100%{opacity:0;transform:translate(var(--dx),calc(var(--dy)*1.65 + 58px)) scale(.18);background:#d1421a}}
-@media(max-height:480px){#insideNote.forgeMiss{top:38%;padding-block:7px}.forgeEmbers{width:40px;margin:3px auto}}
+#insideNote.forgeHit{background:radial-gradient(ellipse at 50% 19%,#516040,#194342 48%,#10292f 89%);border-color:#f5cf7e;color:#d3e7db;
+  box-shadow:0 0 0 4px #0e302ce6,0 12px 28px #10172566,inset 0 0 24px #f9d97e18}
+#insideNote.forgeHit strong{color:#ffe39c;text-shadow:0 1px 2px #39200e,0 0 12px #ffc5425c}
+.forgeRank{display:block;margin:1px auto 5px;color:#fff9dd;font-size:1rem;line-height:1.7}
+.forgeRank b{display:inline-block;margin-left:.26em;color:#ffdf80;font:bold 1.27rem var(--serif);animation:forgeLevel .56s ease-out both}
+.forgePower{display:inline-block;margin-left:.7em;color:#94ffcf;font-weight:600;white-space:nowrap}
+.forgeEmbers.gilded{background:#12302d;border-color:#ffe797;box-shadow:0 0 0 3px #dec06a36,0 0 21px #fdd66465,inset 0 0 15px #c9973e}
+.gilded>:first-child{animation:forgeLight .86s ease-out both}
+.gilded.recoil>:first-child{animation:forgeLight .86s ease-out both,forgeLift .42s ease-out}
+.forgeEmbers.gilded:before{border:1px solid #fff6b8;box-shadow:0 0 0 4px #fff2a542,0 0 14px #ffd04e,inset 0 0 11px #ffa52e;animation:forgeShock .65s ease-out both}
+.forgeEmbers.gilded:after{inset:0;background:linear-gradient(115deg,transparent 39%,#fff7a67a 45%,#ffffed 50%,#fff6a978 55%,transparent 61%) 100% 50%/320% 100%;animation:forgeGlint .57s .06s ease-out both}
+.gilded .cinder{width:4px;height:4px;background:#fffad3;box-shadow:0 0 4px 1px #ffdf4a,0 0 9px 2px #ffbd526b;animation-name:forgeRise;animation-timing-function:ease-out}
+.gilded .cinder:nth-child(3n):after{content:"";position:absolute;inset:-5px;background:#fffdd8;clip-path:polygon(50% 0,61% 40%,100% 50%,61% 60%,50% 100%,39% 60%,0 50%,39% 40%)}
+@keyframes forgeLight{from{filter:brightness(2.2)}42%{filter:brightness(1.5) drop-shadow(0 0 6px #ffe380)}to{filter:brightness(1.17)}}
+@keyframes forgeLift{0%{transform:scale(.88)}34%{transform:translateY(-4px) scale(1.13)}70%{transform:scale(.98)}100%{transform:none}}
+@keyframes forgeGlint{from{background-position:100% 50%}to{background-position:0 50%}}
+@keyframes forgeLevel{0%,14%{color:#fffbd3;transform:scale(.87)}48%{color:#ffffea;text-shadow:0 0 9px #ffcc32;transform:scale(1.22)}to{transform:scale(1)}}
+@keyframes forgeRise{
+  0%{opacity:0;transform:scale(.4)}
+  25%{opacity:1;transform:translate(calc(var(--dx)*.69),calc(var(--dy)*.8)) rotate(45deg)}
+  54%{opacity:.95;transform:translate(calc(var(--dx)*.88),calc(var(--dy) - 5px)) rotate(90deg) scale(.85)}
+  100%{opacity:0;transform:translate(var(--dx),calc(var(--dy) - 34px)) rotate(135deg) scale(.16)}}
+@media(max-height:480px){#insideNote.forgeMiss,#insideNote.forgeHit{top:38%;padding-block:7px}.forgeEmbers{width:40px;margin:3px auto}.forgeRank{margin:0;line-height:1.35}}
 .powerUp{position:fixed;z-index:66;top:13%;left:50%;transform:translateX(-50%);color:#83ffbf;padding:4px 16px;border:1px solid #90ebc599;border-radius:23px;background:#0a3938e8;white-space:nowrap;font:bold 1.02rem var(--serif);animation:powerFloat 1.58s both;pointer-events:none}
 .gearTitle,.coinsFly{position:relative}
 .fxPulse{display:block;pointer-events:none;position:absolute;inset:0;background:radial-gradient(ellipse,#ffdf82cd,transparent 66%);animation:gemRise .82s reverse both}
@@ -204,6 +226,10 @@ body[data-motion=eco] #vista,body[data-motion=eco] .homeRelic{animation:none!imp
 .dingSamples button{display:flex;gap:5px;min-height:45px;padding:6px 2px;border-radius:7px;border:1px solid #bca56b88;background:linear-gradient(#fffdf4,#f3e6c8);color:#4d4026;font:600 .92rem var(--serif)}
 .dingSamples .sprite{width:24px;height:24px;flex:none}
 .dingSamples button:active{background:#ead3a7;box-shadow:inset 0 1px 5px #a36d3450}
+.forgeSamples{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.forgeSamples button{border:1px solid #96b6a9;background:#e1efe6;color:#145045;border-radius:7px;min-height:41px;padding:4px 1px;font:600 .92rem var(--serif)}
+.forgeSamples button+button{border-color:#d6ab8a;background:#fbebdf;color:#843f29}
+.forgeSamples button:active{box-shadow:inset 0 1px 5px #5337043d}
 [data-page="sound"] .tracks button{align-items:flex-start;flex-direction:column;justify-content:center;gap:2px;min-height:54px}
 [data-page="sound"] .tracks button small{font-size:.8rem}
 @media(max-width:375px){

@@ -163,6 +163,21 @@ const textures={
   loss:[.97,105,850,.023,.208,168,60,.35]
 };
 function texture(key,rand){
+  if(key==='forgeWin'){
+    // A single clean hammer strike. Close, inharmonic steel resonances
+    // leave a bright shimmer after the short contact noise has died out.
+    const out=samples(.96);
+    impact(out,540,176,.033,.51);
+    air(out,rand,1060,8600,.76,.0006,.009);
+    mode(out,627,.24,.067,.001);
+    mode(out,1186,.44,.19,.001);
+    mode(out,1192,.15,.135,.001);
+    mode(out,1989,.27,.148,.001);
+    mode(out,3067,.16,.093,.0007);
+    mode(out,5089,.09,.034,.0005);
+    air(out,rand,2840,7300,.14,.03,.094,.014);
+    return shape(out,.001,.093,.84);
+  }
   if(key==='forgeFail'){
     // A blunt impact, rapidly damped metal and a cooling hiss.
     const out=samples(.57);

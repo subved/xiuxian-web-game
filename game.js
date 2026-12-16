@@ -183,11 +183,24 @@ function notify(txt,tone='',heading=''){
     if(heading)dest.textContent='';
   },2300);
 }
+// The real attempt and the free preview use the same read-only result card.
+function forgeNotice({success,picture,caption,name,level,pity}){
+  notify(caption,success?'forgeHit':'forgeMiss',success?(pity?'保底成功':'强化成功'):'强化失败');
+  const note=$('insideNote');
+  if(success&&note){
+    const row=document.createElement('span'),target=document.createElement('b');
+    row.className='forgeRank';
+    row.textContent=name+' +'+(level-1)+' → ';
+    target.textContent='+'+level;row.append(target);
+    note.querySelector('strong').after(row);
+  }
+  FX?.forgeResult(picture,success);
+}
 const R=G.Road,X=G.X;
 let J,FX,Y,menu,pages;
 function mountViews(){
   J=window.YunJourney({G,read:()=>s,panel,btn,chip,icon,beast,openView,popup,close,notify,detail,duration,n,short,zoneInfo,visual:(...args)=>FX?.journey(...args)});
-  FX=window.YunPresentation?.create({get:()=>({state:s,view,modal,paused}),btn,icon,pet:i=>J.buddyPic(i),popup,notify,toggle,close,G});
+  FX=window.YunPresentation?.create({get:()=>({state:s,view,modal,paused}),btn,icon,pet:i=>J.buddyPic(i),popup,notify,forgeNotice,toggle,close,G});
   Y=window.YunFriends?.create({G,read:()=>s,panel,btn,popup,close,notify,safe,n,openView,save,
     key:KEY,returnTower:()=>J.jump(8),active:()=>view==='bonds'&&!paused&&!replayQueue.length&&!document.hidden&&!el.open});
   menu=[['home','洞府',4],['zones','秘境',5],['journey','万象',3],...(Y?[['bonds','仙缘',0]]:[]),['bag','行囊',6],['sect','宗门',7],['spells','功法',15]];
@@ -1243,7 +1256,7 @@ function originalSave(){
   try{return localStorage.getItem(damaged)}catch{return null}
 }
 function settings(){
-  popup('洞府设置',`<div class="avHead"><small>${testing?'PixiJS 试玩 · V20.24':'炉火余烬　·　V20.24'}</small><strong>声画与观想</strong></div>
+  popup('洞府设置',`<div class="avHead"><small>${testing?'PixiJS 试玩 · V20.25':'金鸣淬锋　·　V20.25'}</small><strong>声画与观想</strong></div>
     ${testing?'<div class="rule"><span>独立试玩存档</span>'+btn('trial-report','查看试玩报告','link')+'</div>':''}
     <div class="avMenu">${btn('fx-sound',ico(s.quiet?'mute':'audio')+'音乐与音效','avCell') }${btn('fx-graphic',ico('cog')+'画质与省电','avCell')}
     ${btn('fx-show',ico('sword')+'演武观景','avCell') }${btn('fx-gallery',ico('lotus')+'破境回顾','avCell')}</div>
@@ -1520,15 +1533,18 @@ function act(a,id,target){
     case 'detail':detail(id);break;
     case 'forge':{
       const g=G.gearById(s,id),fails=g?.forgeFails,before=s.stones,err=G.forgeItem(s,id);
+      if(err&&g?.forgeFails===fails){notify(err);break}
+      const fee='消耗 '+n(before-s.stones)+' 灵石';
       if(err){
-        if(g?.forgeFails===fails){notify(err);break}
         html('forgeOdds',forgeOdds(g));
-        notify('保留 +'+g.forge+' · 消耗 '+n(before-s.stones)+' 灵石','forgeMiss','强化失败');
-        FX?.forgeFailure(gearIcon(g));
-        break;
+      }else{
+        // Keep the action row in reach on a scrolled equipment sheet.
+        const bottom=el.scrollTop>0?el.scrollHeight-el.scrollTop:null;
+        detail(id);
+        if(bottom!==null)el.scrollTop=el.scrollHeight-bottom;
       }
-      detail(id);FX?.reward('forge',g.forge);
-      notify(G.itemName(g)+(fails===G.forgePity?' 保底成功，强化至 +':' 强化至 +')+g.forge);
+      forgeNotice({success:!err,picture:gearIcon(g),name:G.itemName(g),level:g.forge,pity:fails===G.forgePity,
+        caption:err?'保留 +'+g.forge+' · '+fee:fee});
       break;
     }
     case 'cores':coreInventory();break;
@@ -1597,7 +1613,7 @@ function update(offline=away){
 }
 // Time, loot and lifecycle checkpoints live in update/save. Only pure UI commands
 // may omit the second write. New actions are persistent by default.
-const browse=new Set(('home zones journey bag spells pills sect close guide task settings profile aptInfo refine realms road rates fx-forgeFail '+
+const browse=new Set(('home zones journey bag spells pills sect close guide task settings profile aptInfo refine realms road rates fx-forgeWin fx-forgeFail '+
   'filter collection plans cores pace zone scout bagPage detail vault relicGuide mode import export raw-main raw-back new-save '+
   'y-gallery y-enlarge y-browse y-whispers y-whisper y-whisperReply y-heart y-heartEnter y-heartChoice y-heartAgain y-read y-extra y-archive y-tab y-close y-intro y-introReply '+
   'y-filter y-choose y-shop y-links y-hero y-fast y-run y-quit y-report').split(' '));

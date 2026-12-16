@@ -22,7 +22,7 @@ function settings(raw){
   if(!raw)result.fps=60;
   return result;
 }
-function create({get,btn,icon,pet,popup,notify,toggle,close,G}){
+function create({get,btn,icon,pet,popup,notify,forgeNotice,toggle,close,G}){
   const $=id=>document.getElementById(id),audio=root.YunSound.create();
   const samples=root.YunSound.cues;
   const motion=matchMedia('(prefers-reduced-motion: reduce)');
@@ -144,8 +144,9 @@ function create({get,btn,icon,pet,popup,notify,toggle,close,G}){
   function soundPanel(){
     const s=get().state;
     panel('松风听音',`<div class="avBanner"><b id="soundStatus">随境而奏</b>${toggle('audio',s.quiet?'静音':'有声',!s.quiet)}</div>
-      <div class="avLabel"><strong>提示音试听</strong>${btn('fx-forgeFail','预演强化失败','link')}</div>
+      <div class="avLabel"><strong>提示音试听</strong></div>
       <div class="dingSamples">${samples.map(([label,,pic],i)=>btn('fx-ding',icon(pic)+label,'',i)).join('')}</div>
+      <div class="forgeSamples">${btn('fx-forgeWin','预演强化成功','')}${btn('fx-forgeFail','预演强化失败','')}</div>
       <div class="mixer">${mixer.map(([k,v])=>`<label>${v}<input aria-label="${v}" type="range" min="0" max="100" value="${o[k]}" data-volume="${k}"><output id="val-${k}">${o[k]}%</output></label>`).join('')}</div>
       <p class="jNote">秘境配乐按背景音乐音量的比例播放，探索和首领战都适用。调至 0% 可单独静音。</p>
       <div class="rule"><span>10 分钟无操作后降低音量</span>${toggle('fx-sleep',o.sleep?'开':'关',o.sleep)}</div>
@@ -183,7 +184,7 @@ function create({get,btn,icon,pet,popup,notify,toggle,close,G}){
       <div class="rule"><span>动态效果</span>${toggle('reduce',s.reduced?'关':'开',!s.reduced)}</div>
       ${o.preset===-1||o.preset>=2?`<div class="avLabel"><strong>最高帧率</strong>${selector('fps',['30 帧','60 帧'])}</div>`:''}
       <div class="avLabel"><strong>洞府天气</strong></div>${selector('weather',['随时辰','晴','雾','雨','雪'])}
-      ${switcher('shake','高清以上 · 战斗震屏与强化失败轻震') }${switcher('skip','自动简化重复演出')}
+      ${switcher('shake','高清以上 · 战斗震屏与装备强化轻震') }${switcher('skip','自动简化重复演出')}
       <p class="jNote">${motion.matches?'当前设备偏好减少动态效果，已采用静态显示。':''}触碰屏幕即可退出自动省电。画质不影响连战倍速和收益。切到后台后，秘境按 1 倍速结算。</p>${link}
       <div class="actions">${btn('settings','返回设置')}${btn('home','查看洞府','btn primary')}</div>`,'graphics');
   }
@@ -244,9 +245,9 @@ function create({get,btn,icon,pet,popup,notify,toggle,close,G}){
       return;
     }
     if(k==='sound')return soundPanel();
-    if(k==='forgeFail'){
-      notify(s.quiet||!o.ui?'静音预演 · 不消耗灵石':'效果预演 · 不消耗灵石','forgeMiss','强化失败');
-      return rites.forgeFailure(icon(8));
+    if(k==='forgeWin'||k==='forgeFail'){
+      return forgeNotice({success:k==='forgeWin',picture:icon(8),name:'灵剑',level:6,
+        caption:s.quiet||!o.ui?'静音预演 · 不消耗灵石':'效果预演 · 不消耗灵石'});
     }
     if(k==='ding'){
       if(s.quiet||!o.ding)return notify(s.quiet?'请先解除静音':'请调高升级领奖音量');
@@ -329,12 +330,21 @@ function create({get,btn,icon,pet,popup,notify,toggle,close,G}){
     if(k==='acceptImport'||k==='importOK'||k==='restore'||k==='confirmRole')return;
     // Successful actions already played their own cue. A second tap
     // transient would mask the contact of the bell, especially on phones.
-    const own=/^(claim|claimSeal|learn|forge|craft|confirmRecycle|breakthrough|assist|fx-ding|fx-forgeFail|fx-rite|fx-track|fx-listen|fx-source)$/;
+    const own=/^(claim|claimSeal|learn|forge|craft|confirmRecycle|breakthrough|assist|fx-ding|fx-forgeWin|fx-forgeFail|fx-rite|fx-track|fx-listen|fx-source)$/;
     if(!k.startsWith('x-')&&!own.test(k)&&pre?.lv===s.lv){
       const tone={close:'close',audio:'tap',tap:'recover',use:'dew',join:'ink',skill:'ink',equip:'ward',unequip:'page',best:'ward',start:'wind',leave:'page',trial:'bolt',vow:'bolt'};
       audio.hit(tone[k]||(/home|bag|journey|spells|zones|sect|pills|tab|chapter/.test(k)?'page':'tap'),'ui',.36);
     }
-    if(pre)rites.power(G.stats(s).power-pre.power);
+    if(pre){
+      const gain=G.stats(s).power-pre.power;
+      if(k==='forge'&&gain>0){
+        const result=document.querySelector('#insideNote.forgeHit');
+        if(result){
+          const power=document.createElement('span');power.className='forgePower';
+          power.textContent='战力 +'+gain.toLocaleString('en-US');result.append(' ',power);
+        }
+      }else rites.power(gain);
+    }
   }
   function reward(k,i=0){
     if(k==='tap'){scene?.inhale();audio.hit('wind','ui',.5)}
@@ -342,10 +352,9 @@ function create({get,btn,icon,pet,popup,notify,toggle,close,G}){
     if(k==='claim'){audio.hit('gold','ding',.77);rites.notice('coins','领取灵石',icon(1),'+'+i)}
     if(k==='craft'){audio.hit('bubbles','ui',.35);audio.hit('gold','ding',.68,.16);rites.notice('kiln','开炉成丹',icon(2),G.pills[i].name)}
     if(k==='learn'){audio.hit('level','ding',.67);rites.notice('study','功法精进',icon(5),G.spells[i].name)}
-    if(k==='forge'){audio.hit('forge','ui',.32);audio.hit('level','ding',.63,.095);rites.notice('hammer','淬炼成功',icon(9),'强化 +'+i,true);rites.pulse(document.querySelector('#popup .gearTitle'))}
     if(k==='divine'){audio.hit('gem','ding',.77);rites.notice('divineDrop','神装降世',`<i class="sigil" style="background-position:${(i.slot+5)%3*50}% ${Math.floor((i.slot+5)/3)*50}%"></i>`,G.itemName(i)+' · 已入神藏',true)}
   }
-  return {start,encounter,action,options,soundPanel,mix,warm,face,arena,click,combat,before,reward,advance,forgeFailure:rites.forgeFailure,journey:rites.journey,offline:rites.offline,pause:audio.pause,speedOptions};
+  return {start,encounter,action,options,soundPanel,mix,warm,face,arena,click,combat,before,reward,advance,forgeResult:rites.forgeResult,journey:rites.journey,offline:rites.offline,pause:audio.pause,speedOptions};
 }
 root.YunPresentation={create,settings};
 })(window);
