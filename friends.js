@@ -625,6 +625,11 @@ function create({G,read,panel,btn,popup,close,notify,safe,n,openView,save,key,ac
     }).join('');
     open('道侣名录 · '+list.length+' 位','<div class="yGrid ySpouses">'+rows+'</div>');
   }
+  // Garden atlas, 4 columns × 6 rows. The two leads precede the roster.
+  function gardenFigure(slot){
+    const x=slot%4*100/3,y=Math.floor(slot/4)*20;
+    return `<i aria-hidden="true" style="background-position:${x}% ${y}%"></i>`;
+  }
   function estate(){
     const b=data(),s=read(),m=partner();
     if(!m)return card(heading('仙府待归')+cg(eligible(2)?2:1)+tip('在道友档案中查看结缘条件。'+(eligible(B.bambooId)?'首通青竹林救出许青筠后，可直接与她结缘。':''))+
@@ -637,8 +642,7 @@ function create({G,read,panel,btn,popup,close,notify,safe,n,openView,save,key,ac
       ${count>1?act('partner','下一位',list[(pos+1)%count].id,'soft'):''}</div>`;
     return picker+`<div class="yEstate e${m.home}">
       <div class="yGarden" role="img" aria-label="与${r.name}同游仙府">
-        <i style="background-image:url(${base}../sword-${s.sex==='female'?'peach':'jade'}.webp?v=v14.4)"></i>
-        <i style="background-image:url(${base}a${i}.webp?v=v17.0)"></i>
+        ${gardenFigure(s.sex==='female'?1:0)}${gardenFigure(i+2)}
       </div><b>${safe(s.name)}　与　${r.name}</b><span>结缘第 ${days+1} 日 · ${label(i)}</span></div>`+
       strip(['竹影小筑','听雪阁','海棠轩'],m.home,'house')+
       whisperLink(i)+

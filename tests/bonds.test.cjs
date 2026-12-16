@@ -278,7 +278,9 @@ test('仙府展示同伴、切换景致，亲密阶段预览与实际好感一�
   click('#nav-bonds');click('profile');click('tab',3);click('proposal');click('vow',2);click('close');
   assert.equal(state().bonds.partner,0);click('house',2);
   assert.equal(document.querySelectorAll('.yEstate.e2 .yGarden i').length,2);
-  assert.ok(document.querySelector('.yGarden i').getAttribute('style').includes('sword-peach'));
+  const [lead,companion]=document.querySelectorAll('.yGarden i');
+  assert.equal(lead.style.backgroundPosition,`${100/3}% 0%`);
+  assert.equal(companion.style.backgroundPosition,`${200/3}% 0%`);
   click('profile');click('daily',1);assert.match(document.getElementById('popup').textContent,/挚爱 \+4/);
   click('give',6);assert.equal(state().bonds.people[0].points,969);
 });

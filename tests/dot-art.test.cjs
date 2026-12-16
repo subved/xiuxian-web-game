@@ -57,6 +57,7 @@ test('点阵图集逐格检查透明边缘、主体、唯一姿势、角色编�
   assert.equal(keys.size,586);
   assert.equal(cache.size,38);
   assert.deepEqual([...cache.keys()].map(n=>n.slice(4)+'.webp').sort(),fs.readdirSync(path.join(base,'art/dot')).sort());
+  await validate('bonds/garden',120,4,0,2+G.Bonds.roster.length);
 });
 
 test('点阵出招、受击、濒危和救援共用原回合时钟，省电静帧不抖动',()=>{

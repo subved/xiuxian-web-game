@@ -154,6 +154,23 @@ test('旧档同性道侣按好友展示，信物、共忆、婚书、纪念日�
   p.click('page',1);assert.ok(has(p,'letter',k));
   assert.deepEqual(p.state().bonds,before);
 });
+test('仙府两人使用各自点阵格，切换道侣、主角和恋爱偏好后仍对应当前可见的人物',()=>{
+  const s=ready(B.roster.map(r=>r.id));s.sameSexRomance=true;
+  for(const {id} of B.roster)marry(s,id);
+  const p=ui(slot(s));p.click('#nav-bonds');p.click('page',2);
+  const position=k=>`${k%4*100/3}% ${Math.floor(k/4)*20}%`;
+  function check(hero,id){
+    const garden=sheet(p).querySelector('.yGarden');
+    assert.ok(garden.getAttribute('aria-label').includes(B.roster[id].name));
+    assert.deepEqual([...garden.querySelectorAll('i')].map(n=>n.style.backgroundPosition),[position(hero),position(id+2)]);
+  }
+  for(const {id} of B.roster){
+    p.click('partner',id);check(1,id);
+  }
+  toggle(p);check(1,1);
+  changeSex(p,'male');check(0,B.bambooId);
+  assert.equal(p.state().bonds.partners.length,B.roster.length);
+});
 test('混合道侣名录只遍历可见对象，仙府操作与私语均跟随可见角色，无需重选或修改隐藏关系',()=>{
   const s=ready([1,3,0]);s.sameSexRomance=true;
   for(const i of [1,3,0])marry(s,i);
