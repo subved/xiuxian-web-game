@@ -210,3 +210,22 @@ dialog[data-page=chronicle] .popbody{padding:15px clamp(16px,4vw,25px) 21px}
   .yVoice .yFace{width:29%}
   .yVoice+.yHead small{font-size:.76rem}
 }
+
+/* Only the invitation appears in the normal activity list. */
+.yUI .yNightLink{display:flex;align-items:center;width:100%;margin:10px 0;gap:9px;padding:11px 14px;border-color:#98614973;background:linear-gradient(108deg,#fff8ea,#f6e5dc);color:#803140}
+.yNightLink span{font:600 1.04rem var(--serif);letter-spacing:.08em;flex-shrink:0}
+.yNightLink small{margin-left:auto;color:#774a3c;text-align:right;font-weight:400}
+.yNightLink:after{content:'›';color:#915538;font:1.35rem/1 var(--serif)}
+.yNightTitle{display:flex;gap:13px;align-items:center;padding:13px 16px;margin:0 0 13px;background:radial-gradient(ellipse at top right,#86424c,transparent 85%),#422b3b;border-radius:9px;box-shadow:inset 0 0 0 3px #ecc18422;color:#fff8e9}
+.yNightTitle small{font:500 .82rem/1.5 var(--serif);letter-spacing:.15em;color:#ffdaa1}
+.yNightTitle b{font:600 1.18rem/1.5 var(--serif);letter-spacing:.05em}
+.yNightList .yBtn{gap:9px;border-color:#caa68c;color:#6c3441;min-height:46px;background:linear-gradient(105deg,#fffdf6,#fcf0e8);font:500 1rem/1.6 var(--serif)}
+.yNightList .yBtn small{color:#845437;flex:none;padding-right:10px;border-right:1px solid #d1b69f}
+.yNightList .yBtn:after{margin-left:auto}
+.yNightList .yBtn:active,.yNightLink:active{background:#f2dfd4}
+.yNightTitle~blockquote{border-color:#a15253;background:#f7e9df;color:#763745}
+@media(max-width:375px){
+ .yUI .yNightLink{padding-inline:9px;gap:4px}
+ .yNightLink small{font-size:.78rem}
+ .yNightList .yBtn{padding:8px 10px;font-size:.95rem}
+}

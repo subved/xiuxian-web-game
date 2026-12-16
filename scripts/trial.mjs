@@ -6,7 +6,7 @@ import {target} from './bundles.mjs';
 export async function trialPage(page){
   const bar=await readFile('src/pixi/bar.html','utf8');
   const html=page.replace('<html lang="zh-CN"', '<html lang="zh-CN" data-edition="pixi"')
-    .replace(/<title>.*?<\/title>/,'<title>云岫问仙 · PixiJS 试玩版 V19.5</title>\n<meta name="robots" content="noindex">')
+    .replace(/<title>.*?<\/title>/,'<title>云岫问仙 · PixiJS 试玩版 V19.6</title>\n<meta name="robots" content="noindex">')
     .replace(/(<(?:script|link) [^>]*?(?:src|href)=")([^"#]+)/g,'$1../$2')
     .replace('<script defer src="../game.js',
       '<link rel="stylesheet" href="trial.css?v=v14.3">\n'+

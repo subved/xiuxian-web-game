@@ -103,6 +103,7 @@ function create({G,read,panel,btn,popup,close,notify,safe,n,openView,save,key,ac
       row('卷外篇','读完第三章可看「拾遗」，读完第八章可看「后日谈」。两种回应都能重读，不改变传记结局。')+
       row('闲聊','相处时点「交谈」可追问近况。第三、五、八章后各添一个话题，结缘后另有道侣私语。追问不限次数，只有每日首次交谈增加好感。')+
       row('结缘','道侣人数不限。达到筑基后，与每位道友分别完成八章传记、表白、互赠信物，好感满 800 即可举行大典。男女修均可自由选择。')+
+      row('枕边私语','与道侣在仙府或「相处」中点开。约会、传音和道侣闲聊后也能接着聊。每段都能重选，不占每日次数，不改变好感。')+
       row('同心仙府','点「道侣名录」切换道侣。信物、花笺、纪念日和景致分别保存。双修可分别开关，静修取已开启的最高加成，上限 10%。每场破境试炼最多护法一次。')+
       row('仙盟','好感 200 且读完第三章即可上阵。金丹期开放组队游历、宗门大比和世界首领。')+
       row('时间','每日北京时间 0 点刷新，所有世界首领共享一次机会。NPC 修炼按真实时间推进，每次离线最多计 24 小时。')+
@@ -126,6 +127,7 @@ function create({G,read,panel,btn,popup,close,notify,safe,n,openView,save,key,ac
     return (p.chapter<8?row('《'+r.book+'》 · '+B.chapters[p.chapter],B.next(s,p)||'新篇章可以开启',act('tab','读传记',1,'main')):
       tale(i)?row('后日谈 · '+tale(i).extra[1][0],'八章已读完 · 可重选回应',act('extra','阅读',1,'main')):'')+
       (p.need?row(p.need===1?'突破瓶颈':'历练负伤','清心丹 ×1 · 好感 +'+B.change(p,30),act('aid','出手相助',i,'main',!s.pills[2])):'')+
+      whisperLink(i)+
       `<div class="yActions">${B.activities.map((name,k)=>{
         if(k>=9&&k<=10&&!B.marriage(data(),i))return '';
         const locked=p.points<B.limits[k]||k===8&&p.chapter<5,done=B.bit(p.acts,k),off=locked||done&&k!==0&&k!==1;
@@ -213,9 +215,46 @@ function create({G,read,panel,btn,popup,close,notify,safe,n,openView,save,key,ac
     const hint=next?'第'+'一二三四五六七八'[next-1]+'章后再添话题':spouse?'道侣私语已开启':'结缘后可听道侣私语';
     const choices=topics.slice(0,count).map(([ask],k)=>k===question?'':act('ask',(k===5?'私语 · ':'')+ask,k)).join('');
     open(N[i].name+' · 交谈',(reply?'<blockquote class="yQuestion">你问　'+safe(reply[0])+'</blockquote>':'')+
-      voice(i,reply?'「'+reply[1]+'」':opening)+heading(reply?'再问一句':'想聊点什么？','<small>'+hint+'</small>')+
+      voice(i,reply?'「'+reply[1]+'」':opening)+(question===5?whisperLink(i,2):'')+
+      heading(reply?'再问一句':'想聊点什么？','<small>'+hint+'</small>')+
       '<div class="yReplies">'+choices+'</div>'+tip('闲聊不限次数，每天首次交谈增加好感。')+
       tray(act('close','告辞')+act('tab','读传记',1,'soft')));
+  }
+  // Check the current relationship again for every reply. The estate and
+  // the profile can point to different partners, and endings survive a split.
+  const moments=['约会归来','夜半传音','同榻私语'];
+  function privateScenes(i){
+    const b=data();
+    if(i!==(page===2?b.partner:page===5?selected:-1)||!(N[i]?.age>=18)||!get(i)||!B.marriage(b,i))return;
+    return root.YunWhispers?.[N[i].name];
+  }
+  function whisperLink(i,k){
+    const parts=privateScenes(i);
+    if(!parts)return '';
+    const menu=k===undefined;
+    return act(menu?'whispers':'whisper','<span>枕边私语</span><small>'+
+      (menu?'与'+N[i].name+'独处':moments[k]+' · '+safe(parts[k][0]))+'</small>',
+      menu?i:i*moments.length+k,'yNightLink');
+  }
+  function whispers(i,k,choice){
+    const parts=privateScenes(i);
+    if(!parts)return;
+    const title=N[i].name+' · 枕边私语';
+    const header=(name,sub)=>'<div class="yNightTitle">'+thumb(i)+'<div><small>'+sub+'</small><b>'+safe(name)+'</b></div></div>';
+    if(k===undefined){
+      const list=parts.map(([name],j)=>act('whisper','<small>'+moments[j]+'</small><span>'+safe(name)+'</span>',i*moments.length+j)).join('');
+      return reader(title,header('想听哪一段？','同心仙府 · '+N[i].token)+
+        '<div class="yReplies yNightList">'+list+'</div>'+tip('私语可以重读，也可以换个回应。不计次数，不影响好感。')+
+        act('close','改日再叙',0,'soft'));
+    }
+    if(!parts[k])return;
+    const [name,intro,left,a,right,b]=parts[k],scene=i*moments.length+k;
+    const reply=choice===undefined?
+      '<div class="yReplies yNightList">'+act('whisperReply',safe(left),scene*2)+act('whisperReply',safe(right),scene*2+1)+'</div>':
+      '<blockquote>'+safe([left,right][choice])+'</blockquote>'+prose([a,b][choice]);
+    reader(title,header(name,moments[k])+prose(intro)+reply+
+      tray((choice===undefined?'':act('whisper','换个回应',scene,'soft'))+
+        act('whispers','其他私语',i)+act('close','道晚安',0,'main')));
   }
   const scenes={2:0,3:1,4:2,5:3,6:4,8:5,9:6,10:7,11:8};
   function exchange(i,k,msg){
@@ -278,6 +317,7 @@ function create({G,read,panel,btn,popup,close,notify,safe,n,openView,save,key,ac
         <i style="background-image:url(${base}a${i}.webp?v=v17.0)"></i>
       </div><b>${safe(s.name)}　与　${r.name}</b><span>结缘第 ${days+1} 日 · ${label(i)}</span></div>`+
       strip(['竹影小筑','听雪阁','海棠轩'],m.home,'house')+
+      whisperLink(i)+
       card(row('同心双修 · '+(m.dual?'+'+B.pledgeBonus(m)+'%':'已暂停'),'当前静修加成 +'+B.bonus(s)+'%，取已开启双修中的最高值。',act('household',m.dual?'暂停双修':'开始双修',0,'main'))+
       row(r.token+' · '+m.pledge+' / 14','每精进两次修速 +1%，上限 10%。优先消耗 2 枚花笺，否则用 3 勋章。',act('household','精进',4,'',m.pledge>=14||m.petals<2&&b.medals<3))+
       row('结缘纪念 · '+n(m.petals)+' 花笺','每 7 日可共忆一次，获得 2 枚花笺与好感。约会另得一枚。',act('household','共忆',5,'',!B.canRecall(s,m))))+
@@ -584,6 +624,12 @@ function create({G,read,panel,btn,popup,close,notify,safe,n,openView,save,key,ac
     case 'guide':return guide();
     case 'filter':filter=id;return nav(0);
     case 'profile':return person(id);
+    case 'whispers':return whispers(id);
+    case 'whisper':
+    case 'whisperReply':{
+      const reply=k==='whisperReply',scene=reply?Math.floor(id/2):id;
+      return whispers(Math.floor(scene/moments.length),scene%moments.length,reply?id%2:undefined);
+    }
     case 'meet':if(B.meet(s,id)){person(id,1);story(0)}return;
     case 'tab':tab=id;return nav(5);
     case 'daily':{
@@ -600,12 +646,14 @@ function create({G,read,panel,btn,popup,close,notify,safe,n,openView,save,key,ac
       const msg=B.act(s,i,id);
       if(!msg){notify('材料不足或今日已完成');return}
       if(id===0&&tale(i))return conversation(chatted?-1:undefined,msg);
-      return open(r.name+' · '+B.activities[id],exchange(i,id,msg)+tray(act('close','知道了')+act('tab','读传记',1,'main')));
+      return open(r.name+' · '+B.activities[id],exchange(i,id,msg)+(id===10?whisperLink(i,1):'')+
+        tray(act('close','知道了')+act('tab','读传记',1,'main')));
     }
     case 'ask':return conversation(id);
     case 'travel':{
       const activity=Math.floor(id/10),msg=B.act(s,i,activity,id%10);
-      if(msg)open(B.places[id%10],cg(i,1)+tip(msg)+(tale(i)?'<blockquote>「'+tale(i).day[scenes[activity]]+'」</blockquote>':'')+act('close','回山',0,'main'));return;
+      if(msg)open(B.places[id%10],cg(i,1)+tip(msg)+(tale(i)?'<blockquote>「'+tale(i).day[scenes[activity]]+'」</blockquote>':'')+
+        (activity===8?whisperLink(i,0):'')+act('close','回山',0,'main'));return;
     }
     case 'equipAsk':return open('确认赠送',tip('赠送给'+r.name+'后装备将离开行囊，无法取回。')+tray(act('close','取消')+act('equip','确认赠送',id,'main')));
     case 'equip':{const before=p.points,ok=B.equip(s,i,id,G.recycleList(s));close();notify(ok?'已赠送装备 · 好感 +'+(p.points-before):'该装备已不可赠送');return}
