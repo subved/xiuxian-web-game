@@ -785,7 +785,10 @@ function battle(reset){
     put('fightEffect',!b.between&&tags?tags:boss?'半血狂暴 · 每两回合施法':G.elite(b.z,b.w)?'击败精英可回复 15% 气血':z.desc);
   }
   $('fightHint').classList.toggle('charging',!!warning);put('fightHint',hint);
-  for(let i=0;i<3;i++)put('log'+i,b.history[i]||'');
+  for(let i=0;i<3;i++){
+    const entry=b.history[i]||'';
+    put('log'+i,entry.startsWith('道侣护法')&&!G.Bonds.activePartner(s)?entry.replace('道侣护法','故友护法'):entry);
+  }
   put('pursue',b.cooldown?'冷却 '+b.cooldown+' 回合':'御剑追击');
   $('pursue').disabled=!!(b.between||b.cooldown);
   $('artSwitch').hidden=!s.clears[0];$('artSwitch').classList.toggle('artReady',ready>=0);put('artSwitch',artLabel);
@@ -1188,7 +1191,7 @@ function originalSave(){
   try{return localStorage.getItem(damaged)}catch{return null}
 }
 function settings(){
-  popup('洞府设置',`<div class="avHead"><small>${testing?'PixiJS 试玩 · V20.14':'知交旧事　·　V20.14'}</small><strong>声画与观想</strong></div>
+  popup('洞府设置',`<div class="avHead"><small>${testing?'PixiJS 试玩 · V20.15':'同道同行　·　V20.15'}</small><strong>声画与观想</strong></div>
     ${testing?'<div class="rule"><span>独立试玩存档</span>'+btn('trial-report','查看试玩报告','link')+'</div>':''}
     <div class="avMenu">${btn('fx-sound',ico(s.quiet?'mute':'audio')+'音乐与音效','avCell') }${btn('fx-graphic',ico('cog')+'画质与省电','avCell')}
     ${btn('fx-show',ico('sword')+'演武观景','avCell') }${btn('fx-gallery',ico('lotus')+'破境回顾','avCell')}</div>

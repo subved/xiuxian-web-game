@@ -127,7 +127,7 @@ export function surrender(s:Character){
 export function turn(G:World,s:Character,manual=false,publish?:(event:RoundEvent)=>void){
   const b=bonds(s),m=b.raid;
   if(!m||m.status||manual&&m.charge<3)return false;
-  const event=resolveRound(G,b,m,manual);
+  const event=resolveRound(G,s,m,manual);
   if(event.finished)settle(s,m);
   publish?.(event);
   return true;

@@ -68,11 +68,14 @@ test('逐章回看保留原文，按旧档第六章分支读回响和结尾，�
   }
 });
 test('新角色按原条件解锁，初识书信可翻阅，首次选第六章继续正确推进',()=>{
-  const s=role(),{click,document,state}=ui({[key]:JSON.stringify(s)}),pop=document.getElementById('popup');
-  click('#nav-bonds');click('profile',0);click('meet',0);
-  assert.ok(pop.textContent.includes(tales.沈清霜.lines[0].split('|')[0]));
-  click('chapter',0);assert.equal(state().bonds.people[0].chapter,1);
-  click('page',1);assert.ok(document.getElementById('sheet').textContent.includes(tales.沈清霜.notes[0]));
+  for(const [sex,on,book] of [['female',false,env.window.YunFriendTales],['male',false,tales],['female',true,tales]]){
+    const s=role();G.chooseRole(s,sex);s.sameSexRomance=on;
+    const {click,document,state}=ui({[key]:JSON.stringify(s)}),pop=document.getElementById('popup');
+    click('#nav-bonds');click('profile',0);click('meet',0);
+    assert.ok(pop.textContent.includes(book.沈清霜.lines[0].split('|')[0]));
+    click('chapter',0);assert.equal(state().bonds.people[0].chapter,1);
+    click('page',1);assert.ok(document.getElementById('sheet').textContent.includes(book.沈清霜.notes[0]));
+  }
   for(const c of [0,2,3,5,7,8]){
     const t=visit(0,c);
     t.click('tab',1);

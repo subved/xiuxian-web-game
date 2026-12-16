@@ -1,5 +1,5 @@
 import {roster,linkKinds} from '../affinity/roster';
-import type {Bonds,World,Unit,Match} from '../affinity/model';
+import type {Character,World,Unit,Match} from '../affinity/model';
 import {bosses,comboName} from './catalog';
 
 const write=(m:Match,msg:string)=>{m.logs.unshift('第 '+m.turn+' 轮 · '+msg);if(m.logs.length>48)m.logs.pop()};
@@ -39,7 +39,8 @@ function snapshot(m:Match){
     cast:false,hit:false}));
 }
 type History=ReturnType<typeof snapshot>;
-function alliesAttack(G:World,b:Bonds,m:Match,z:number,t:number,history:History){
+function alliesAttack(G:World,s:Character,m:Match,z:number,t:number,history:History){
+  const b=s.bonds!;
   let stop=false;
   const allies=alive(m);
   if(m.combo){
@@ -53,7 +54,7 @@ function alliesAttack(G:World,b:Bonds,m:Match,z:number,t:number,history:History)
     if(type===2){m.shield=0;m.weaken=3}
     if(type===3){stop=true;lead.control++}
     if(type===4||type===5)for(const u of allies)u.guard+=Math.round(u.max*.25);
-    write(m,comboName(m)+'发动');
+    write(m,comboName(m,s)+'发动');
   }
   let aura=0,protector:Unit|undefined;
   const special=z===3&&t%3===1&&t>1;
@@ -135,12 +136,12 @@ function retaliate(m:Match,z:number,t:number,aura:number,protector:Unit|undefine
 }
 
 export const surgeAt=(m:Match,t=m.turn+1)=>!!m.difficulty&&t>=5&&t%4===1;
-export function resolveRound(G:World,b:Bonds,m:Match,manual:boolean){
+export function resolveRound(G:World,s:Character,m:Match,manual:boolean){
   const t=++m.turn,z=m.kind===0&&m.formation===undefined?m.target:-1;
   if(m.formation===0&&t>1&&t%3===1){m.shield=Math.round(m.max*.14);write(m,'玄壁重铸')}
   const start=m.hp,phase=m.phase,history=snapshot(m);
   m.combo=m.charge>=3&&(manual||m.auto);m.event=0;
-  const {stop,aura,protector}=alliesAttack(G,b,m,z,t,history);
+  const {stop,aura,protector}=alliesAttack(G,s,m,z,t,history);
   const deltas=m.team.map((u,i)=>u.dealt-history[i]!.damage);
   m.focus=deltas.reduce((best,v,i)=>v>deltas[best]!?i:best,0);
   if(m.hp&&alive(m).length&&!stop)retaliate(m,z,t,aura,protector,history);

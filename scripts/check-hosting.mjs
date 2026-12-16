@@ -25,7 +25,7 @@ async function visit(folder){
   }
 }
 await visit('');
-const expected=['index.html','release.json','dungeon.js','world.js','paths.js','road.js','journey.js','presentation.js','bonds.js','friends.js','alliance.js','style.css','journey.css','friends.css','chronicles.js','whispers.js','game.js','cloud.js','cloud-firebase.js','settlement.worker.js','guide.js','art/master-qingyun.webp','art/google-signin.png','art/bonds/a20.webp','art/bonds/c20.webp','art/bonds/i20.webp','art/bonds/p20.webp','pixi/index.html','pixi/engine.js','lab/index.html','listen.html'];
+const expected=['index.html','release.json','dungeon.js','world.js','paths.js','road.js','journey.js','presentation.js','combat-fx.js','bonds.js','friends.js','alliance.js','style.css','journey.css','friends.css','chronicles.js','whispers.js','game.js','cloud.js','cloud-firebase.js','settlement.worker.js','guide.js','art/master-qingyun.webp','art/google-signin.png','art/bonds/a20.webp','art/bonds/c20.webp','art/bonds/i20.webp','art/bonds/p20.webp','pixi/index.html','pixi/engine.js','lab/index.html','listen.html'];
 for(const [edition,ids] of Object.entries({'v20.9':[1,9,17],'v20.11':[0,6,8,18]})){
   for(const id of ids)expected.push(`art/bonds/${edition}/p${id}.webp`,`art/bonds/${edition}/i${id}.webp`);
 }

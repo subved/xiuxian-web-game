@@ -53,7 +53,7 @@ function create({G,read,key,popup,visible,btn,safe,notify,ready,apply,load=sdk,s
   }
   function card(name,s,extra=''){
     return '<div class="yunSlot"><small>'+name+extra+'</small>'+(s?.sex?
-      '<b>'+safe(s.name)+' · '+safe(G.rank(s.lv))+'</b><span>灵石 '+Math.floor(s.stones).toLocaleString('zh-CN')+' · 道侣 '+(s.bonds?.partners?.length||0)+' 位</span><time>'+safe(stamp(s.clock))+'</time>':
+      '<b>'+safe(s.name)+' · '+safe(G.rank(s.lv))+'</b><span>灵石 '+Math.floor(s.stones).toLocaleString('zh-CN')+' · 道侣 '+G.Bonds.visiblePartners(s).length+' 位</span><time>'+safe(stamp(s.clock))+'</time>':
       '<b>暂无角色</b>')+'</div>';
   }
   function selected(){

@@ -86,7 +86,7 @@ const signatures=[
   ['slice',7,0],['wing',2,1],['spark',4,2],['bolt',0,3],['vine',2,0],['seal',2,3]
 ];
 const bonds=['slice','lotus','ice','wing','seal','wing'];
-root.YunAlliance=function(node,m,sex,bench=false){
+root.YunAlliance=function(node,m,sex,bench=false,readActor){
   const art=root.YunScenery,driver=root.YunBattle,motion=root.YunMotion;
   if(!art||!driver?.scenes||!motion)return;
   const B=root.Yun.Bonds,sky=document.createElement('canvas');
@@ -282,7 +282,7 @@ root.YunAlliance=function(node,m,sex,bench=false){
     }
     if(live){
       const special=cue.actors[cue.focus],cast=cue.actors.find(a=>a.cast&&a.id>=0);
-      const label=combo?B.comboName(m):special.cast&&special.id<0?root.Yun.spells[m.art]?.name:
+      const label=combo?B.comboName(m,readActor?.()):special.cast&&special.id<0?root.Yun.spells[m.art]?.name:
         cast?B.roster[cast.id].skill:'';
       const returning=reply&&p>.49;
       const name=returning?(spar?B.roster[m.target].skill:m.turn%3===0?B.bosses[m.target][2]:''):label;

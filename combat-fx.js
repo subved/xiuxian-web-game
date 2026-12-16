@@ -499,7 +499,7 @@
       if(guard)at(left,ev.counter?(t-.62)/.38:(t-.39)/.61,p=>relic(p,1));
       if(drop)at(right,retreat,p=>{seal(p,gold,63);burst(p,gold,31)});
       if(ev.previewing)return;
-      if(ev.revived||ev.rescued)caption(left,(t-.56)/.44,ev.revived?'神凰涅槃':'同心护法',ev.revived?gold:jade,-.24);
+      if(ev.revived||ev.rescued)caption(left,(t-.56)/.44,ev.revived?'神凰涅槃':ev.friendAid?'故友护法':'同心护法',ev.revived?gold:jade,-.24);
       const num=v=>v>=10000?+(v/10000).toFixed(1)+'万':v;
       const skill=ev.skill==='普攻'?(sword?'诛邪':!fast&&ev.combo?.split('·')[0]):ev.skill;
       if(skill)title(skill,t,sword||ev.school===4?'#ffe0a8':'#c2fff1');

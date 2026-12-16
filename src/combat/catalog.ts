@@ -1,5 +1,5 @@
 import {links} from '../affinity/roster';
-import type {Match} from '../affinity/model';
+import {canRomance,type Character,type Match} from '../affinity/model';
 export const bosses=[
  ['上古树皇','召唤树卫，树卫存活时每回合回复气血','枯木逢春','青枝引'],
  ['深海魔蛟','每三回合封冻一人，医修能提前解冻','玄海冰牢','沧海潮'],
@@ -10,4 +10,11 @@ export const bosses=[
  ['混沌天龙','气血降至 70% 和 35% 时狂暴，末阶段全体雷击','万雷陨世','雷龙珠'],
  ['镇岳金狮','金狮镇守，破阵后可得演武勋章','金狮长啸','狮心令']
 ] as const;
-export function comboName(m:Match){return m.pair===-2?'同心共命':links[m.pair]?.[3]??'同道合击'}
+export function comboName(m:Pick<Match,'pair'>&Partial<Pick<Match,'team'>>,s?:Character){
+  if(m.pair!==-2)return links[m.pair]?.[3]??'同道合击';
+  // The earned combat effect is unchanged. A hidden vow cannot name the
+  // skill on the party preview, an active battle, or an old battle report.
+  if(s&&!s.bonds?.partners.some(({id})=>canRomance(s,id)&&s.bonds!.people[id]!.points>=1000&&
+      (m.team?m.team.some(u=>u.id===id):s.bonds!.party.includes(id))))return '同袍协力';
+  return '同心共命';
+}

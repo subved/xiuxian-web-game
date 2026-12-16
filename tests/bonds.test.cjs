@@ -219,7 +219,7 @@ test('21 人四种心境均显示原始立绘，心境文字、存档和好感�
       checkBase(face,id);
       if(!mood)portraits.set(id,face.outerHTML);
       assert.equal(face.outerHTML,portraits.get(id));
-      assert.ok(document.querySelector('.yBio').textContent.includes(name));
+      assert.ok(document.querySelector('.yBio').textContent.includes(mood===2&&!B.canRomance(s,id)?'忧心':name));
       assert.equal(state().bonds.people[id].mood,mood);
       click('page');
     }

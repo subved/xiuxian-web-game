@@ -960,7 +960,8 @@
     if(!b.hp&&b.trial&&!b.protected&&s.bonds?.partners.length){
       const partner=Bonds.activePartner(s);
       if(partner)Bonds.remember(s,Bonds.featured.length+partner.id);
-      b.protected=true;event.rescued=true;b.hp=Math.ceil(p.hp*.12);line(b,(partner?'道侣':'故友')+'护法 · 留住一线生机');
+      b.protected=true;event.rescued=true;if(!partner)event.friendAid=true;
+      b.hp=Math.ceil(p.hp*.12);line(b,(partner?'道侣':'故友')+'护法 · 留住一线生机');
     }
     if(!stun&&hit>0)X.record(s.paths,2);
     event.counter=name;event.stun=!!stun;event.guard=!!(hit&&support.guard<1);

@@ -57,6 +57,23 @@ export function relationTitle(s:Character,i:number){
   if(r>=6&&!canRomance(s,i))return r===7?'生死之交':'莫逆之交';
   return titles[r];
 }
+// These also serve as ordinary letters while the optional reader loads.
+const friendNews=[
+  '扫竹林时找到了师父的旧笔记。你可认得这枚印章？','新戏正缺一位挑错的行家。敢不敢坐头排？',
+  '药圃里的兰花开了，正好给新来的学徒认一认。','药市上有桩奇事，我说给你听，你来猜个究竟。',
+  '桥修好以后，咱们办场两岸的擂台赛吧！','关楼换班了。今夜的名册，劳烦你再帮我核一遍。',
+  '冰下的红鱼浮上来透气了。开湖就在这几天。','纸舟在下游打了个转，那里八成还有一道暗渠。',
+  '今天小火又替人点了三家灶，总算没烧糊饭。','铺子里来了个新学徒，头一天就会给账本画花边了。',
+  '渡口的桃子熟了。把篮子带上，咱们去帮船家收桃！','庙后新立了一排石碑，刻的都是找回来的名字。',
+  '今日市集开得早，替我瞧瞧米铺的价钱。','我把云阶编上了号。今天走到哪里，我一查就知道。',
+  '学堂新收了几个学生，人人都想给老梅树画张像。','北门通车了，茶铺的长凳也添了两条。',
+  '船家们在重排渡船的班次，过江前记得看看告示。','昨日的推演差了半刻。一起找找是哪里算错了？',
+  '归墟今日开市，城里的孩子头一回见着海鱼了。','田边那五株草又冒了新芽。我画了张图，你也来瞧瞧。',
+  '茶棚旁多了块指路牌。往后起雾，商队也认得这条路了。'
+];
+export function ordinaryLetter(s:Character,i:number){
+  return canRomance(s,i)?roster[i]!.lines[1]!:friendNews[i]!;
+}
 // High affinity still gets a personal line on the friendship route.
 const confidants=[
   '明日来试第九招吧。那一式的名字，该由咱们两个一起定。','你往台下一坐，我就知道，今儿有个敢挑我错音的行家。',
@@ -76,7 +93,7 @@ export function relationText(s:Character,i:number){
   if(!canRomance(s,i)){
     const rank=grade(p,false);
     if(rank>=6||i===bambooId)return confidants[i]??n.lines[1]!;
-    return n.lines[rank>=3?1:0]!;
+    return rank>=3?friendNews[i]!:n.lines[0]!;
   }
   const r=grade(p,!!marriage(b,i));
   if(i===bambooId&&p.points>=800&&r<8)return n.lines[2]!;
@@ -87,7 +104,8 @@ export function talk(s:Character,i:number){
   const hour=Math.floor((s.clock+28800000)%day/(day/24));
   const around=links.find(([a,c],k)=>(a===i||c===i)&&bit(b.joints,k));
   const context=[
-    hour<6||hour>18?'灯还亮着，进来坐坐吧。':'趁着天光正好，我们出去走走。',
+    canRomance(s,i)?(hour<6||hour>18?'灯还亮着，进来坐坐吧。':'趁着天光正好，我们出去走走。'):
+      (hour<6||hour>18?'夜巡的队伍刚回来，有几桩新鲜事。':'天光正好，去看看山下的集市吧。'),
     s.sect===Math.floor(i/2)&&i<10?'方才师门还在问你的近况。':'今日有人从'+n.sect+'送来一封信。',
     '上回说过的「'+n.goal+'」，我又有了些眉目。',
     '这几日常梦见'+toName(stories[i]![Math.max(0,p.chapter-1)]!)+'那一幕。',
@@ -97,6 +115,12 @@ export function talk(s:Character,i:number){
   return context[(p.talks+hour+i)%context.length]+' '+relationText(s,i);
 }
 const travelLines=['雨停时，你们用竹叶盛了最后一滴雨。','船行到月影正中，你们谁也没有再划桨。','你们猜中了同一盏灯的谜底。','踏雪的脚印绕了一圈，又在梅树下相遇。','你们为星空里最暗的一颗星取了名字。','渡船误了时辰，你们在岸上编了一对草环。'];
+const friendTravel=[
+  '你们循着竹林里的雨声，找到了山泉的源头。','船家指给你们看，寒潭里有一群通体透明的小鱼。',
+  '你们各猜中三道灯谜，摊主加出的那道却谁也没猜出来。','循着雪地里的爪印，你们在老梅树下发现了一窝松鼠。',
+  '你们对着星图校准方位，替观星台补上了一处漏标。','渡船晚了半个时辰，你们帮采药人把草药按产地分了筐。'
+];
+const travelText=(s:Character,i:number,place:number)=>(canRomance(s,i)?travelLines:friendTravel)[place]!;
 // After the ordinary interaction is spent, a remaining story objective can
 // advance immediately. This path cannot grant daily loot, affinity or petals.
 export const sideActivities=[0,1,5] as const;
@@ -112,7 +136,7 @@ export function continueSide(s:Character,i:number,k:number,choice=0){
   }
   if(!Number.isInteger(choice)||!travelLines[choice])return null;
   p.travels++;p.visits|=1<<choice;b.visited|=1<<choice;
-  return travelLines[choice]!;
+  return travelText(s,i,choice);
 }
 export function act(s:Character,i:number,k:number,place=0){
   if(k>=8&&k<=10&&!canRomance(s,i))return null;
@@ -133,7 +157,7 @@ export function act(s:Character,i:number,k:number,place=0){
   if(k===5||k===8){
     p.travels++;p.visits|=1<<place;b.visited|=1<<place;
     const g=(place+i+p.travels)%12;b.gifts[g]!++;
-    msg=travelLines[place]+' 获得'+gifts[g]+'。';
+    msg=travelText(s,i,place)+' 获得'+gifts[g]+'。';
     if(k===8&&spouse)spouse.petals++;
   }
   if(k===9){s.paths.herbs--;const count=1+Number((b.day+i)%4===0);s.pills[2]!+=count;s.crafted+=count;msg='合炉炼成清心丹 ×'+count+'。'}
