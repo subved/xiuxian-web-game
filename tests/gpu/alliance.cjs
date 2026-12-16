@@ -29,6 +29,7 @@ async function main(){
   }
   assert.equal(unique.size,count*6+24);
   await sheet('realmscapes');await sheet('sword-jade');
+  for(const file of require('node:fs').readdirSync(path.join(base,'art/dot')))await sheet('dot/'+file.slice(0,-5));
   const s=G.fresh(0,()=>.4);G.chooseRole(s,'male','行舟');s.lv=72;
   s.clears[0]=1;
   for(const i of [0,2,5,B.bambooId]){B.meet(s,i);Object.assign(s.bonds.people[i],{points:400,chapter:5});B.join(s,i)}
@@ -57,10 +58,12 @@ async function main(){
     assert.equal(gl.getError(),gl.NO_ERROR);
     return createHash('sha256').update(pixels).digest('hex');
   }
+  let dots=false;
   function draw(ms,compare=false,capture=''){
     clock=ms;
-    const frame={now:ms,time:ms/1000,w:W,h:H,density:1,arena:node,settings:{quality:2,particles:1,fps:60,shake:true}};
+    const frame={now:ms,time:ms/1000,w:W,h:H,density:1,arena:node,settings:{quality:2,particles:1,fps:60,shake:true,dots}};
     active.compose(frame);
+    if(dots)assert.ok(frame.party.filter(i=>i.pixel).length>=s.bonds.raid.team.length+1);
     renderer.draw(frame);
     const hash=digest();
     if(compare||capture){
@@ -75,6 +78,12 @@ async function main(){
     return hash;
   }
   const idle=draw(0,true);
+  dots=true;
+  const phase=m.phase;
+  const forms=[0,1,2].map(k=>{m.phase=k;return draw(0,true)});
+  assert.equal(new Set([idle,...forms]).size,4);
+  m.phase=phase;dots=false;
+  assert.equal(draw(0,true),idle);
   const turn=fast=>B.turn(G,s,false,event=>active.dispatch(event,fast));
   assert.ok(turn(false));const wind=draw(80),attack=draw(243,true),reply=draw(584,true);
   assert.equal(new Set([idle,wind,attack,reply]).size,4);
@@ -83,6 +92,9 @@ async function main(){
   const counter=draw(1400,true);assert.notEqual(counter,idle);
   clock=1700;turn(true);clock=2200;turn(false);assert.ok(m.combo);
   draw(2460,true,'battle-v18-combo');
+  dots=true;
+  draw(2460,true);
+  draw(2730,true);
   const held=renderer.bytes();assert.ok(held>0&&held<32*1048576);
   destroy();assert.equal(disposed,1);assert.ok(renderer.bytes()<held);
   // Reuse the exact same WebGL context for a duel and the ordinary encounter.

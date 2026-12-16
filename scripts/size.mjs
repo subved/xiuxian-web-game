@@ -19,7 +19,8 @@ function report(label,names,transfer=false){
 }
 report('全部发布文件',files);
 report('  图片图集',files.filter(f=>f.startsWith('art/')));
-report('  战斗动作',files.filter(f=>/^art\/(duel|legends|sword-)/.test(f)));
+report('  原画主角及秘境妖兽',files.filter(f=>/^art\/(duel|legends|sword-)/.test(f)));
+report('  全部点阵图集',files.filter(f=>f.startsWith('art/dot/')));
 
 // Male, portrait, new save. One URL per asset, scripts and styles gzip-compressed.
 // Applies to the standard edition, excluding the favicon and optional panels.
@@ -33,6 +34,10 @@ function add(label,...files){
 console.log('竖屏新角色累计资源估算（含预取的资源从使用阶段开始计）');
 add('  选角所需','art/wanderer.webp',small('fate'));
 add('  进入洞府',...shell,small('icons'),small('route-0'),'art/mobile.webp','art/bonds/nav.webp');
-add('  山海六境','art/mountain-lords.webp','art/sword-jade.webp','art/entry-0.webp',small('scene-0'));
-add('  青竹林路线','art/legends8.webp');
-add('  第一场战斗（含下一组预取）','pixi/engine.js','art/duel8.webp','art/legends0.webp','art/duel0.webp');
+const common=['art/mountain-lords.webp',small('scene-0')];
+const classic=[...assets,...common,'art/sword-jade.webp','art/entry-0.webp','art/legends8.webp',
+  'pixi/engine.js','art/duel8.webp','art/legends0.webp','art/duel0.webp'];
+add('  山海六境',...common,'art/dot/h0.webp');
+add('  青竹林路线','art/dot/m0.webp');
+add('  第一场战斗（点阵）','pixi/engine.js');
+report('  第一场战斗（原画，含下一组预取）',classic,true);

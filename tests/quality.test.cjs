@@ -56,3 +56,13 @@ test('旧 WebView 的弹窗可以打开、关闭和叠放',()=>{
   wait.close();assert.ok(panel.open&&!wait.open);
   panel.close();assert.ok(!panel.open);
 });
+
+test('默认精致点阵，保留圆形头像偏好，可切回全身原画',()=>{
+  vm.runInNewContext(fs.readFileSync(require.resolve('../presentation.js'),'utf8'),env);
+  const parse=env.window.YunPresentation.settings;
+  assert.equal(parse(null).dots,true);
+  assert.equal(parse({portraits:true}).dots,false);
+  assert.equal(parse({portraits:true,dots:true}).dots,false);
+  assert.equal(parse({portraits:false,dots:false}).dots,false);
+  assert.equal(parse({portraits:false,dots:true}).dots,true);
+});

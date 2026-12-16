@@ -155,3 +155,27 @@ test('独立背景失败时回退原图集，试玩版保持相对路径',()=>{
   assert.equal(t.art.backdrop(0).name,'realmscapes');
   t.meet(1,0);assert.equal(t.latest('scene-1'),undefined);
 });
+
+test('点阵按需加载，预取按行进顺序，慢图和失败回退不串用旧妖兽',()=>{
+  const t=stage(),{art}=t;
+  t.display.settings.dots=true;
+  art.warm(true,false,0,32,true);
+  t.meet(0,0);
+  assert.deepEqual(t.names(),['h1','m0','realmscapes']);
+  t.load('h1','m0','realmscapes');t.tick();
+  assert.ok(art.ready(32,true,false,false,true));
+  assert.ok(t.attrs.has('data-dot')&&t.attrs.has('data-hero-ready'));
+  t.meet(0,1);assert.equal(t.images.length,3);
+  t.meet(0,9);assert.equal(t.latest('l35').fetchPriority,'low');
+  t.latest('l35').onerror();t.meet(0,10);
+  assert.equal(t.attrs.has('data-dot'),false);
+  assert.ok(t.latest('sword-peach')&&t.latest('legends8'));
+  t.tick(1200);t.load('l35');t.tick();
+  assert.ok(t.attrs.has('data-dot'));assert.ok(art.ready(35,true,false,false,true));
+  t.display.settings.dots=false;t.tick();
+  assert.equal(t.attrs.has('data-dot'),false);
+  t.display.settings.dots=true;
+  for(const z of G.zones)for(const w of z.mobs.keys())t.meet(z.i,w);
+  assert.ok(art.usage().sheets<15);
+  t.display.view='bag';t.tick(61000);assert.ok(art.usage().sheets<=2);
+});

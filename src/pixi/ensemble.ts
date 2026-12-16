@@ -15,8 +15,8 @@ export function ensemble(renderer:WebGLRenderer){
   function draw(f:Frame){
     const {w,h,density=1,party}=f;
     if(!party)return;
-    const size=[w,h,density].join('/');
-    if(size!==key){renderer.resize(w,h,density);key=size}
+    const size=[w,h,density,!!f.settings.dots].join('/');
+    if(size!==key){release();renderer.resize(w,h,density);key=size}
     const sx=w/720,sy=h/360;
     for(let i=0;i<party.length;i++){
       const item=party[i]!;
@@ -25,10 +25,20 @@ export function ensemble(renderer:WebGLRenderer){
       const img=item.image;
       let tex=textures.get(img);
       if(!tex){
-        tex=Texture.from(img,true);textures.set(img,tex);bytes+=img.width*img.height*4;
+        tex=Texture.from(img,true);
+        if(item.pixel)tex.source.scaleMode='nearest';
+        textures.set(img,tex);bytes+=img.width*img.height*4;
       }
-      s.visible=true;s.texture=tex;s.position.set(item.x*sx,item.y*sy);
-      s.scale.set(item.w*sx/img.width,item.h*sy/img.height);
+      s.visible=true;s.texture=tex;
+      if(item.pixel){
+        const px=Math.round(item.w*sx*density),half=px/2;
+        s.position.set((Math.round(item.x*sx*density-half)+half)/density,
+          (Math.round(item.y*sy*density-half)+half)/density);
+        s.scale.set(px/density/img.width);
+      }else{
+        s.position.set(item.x*sx,item.y*sy);
+        s.scale.set(item.w*sx/img.width,item.h*sy/img.height);
+      }
       s.rotation=item.angle;s.alpha=item.alpha;
     }
     for(let i=party.length;i<sprites.length;i++)sprites[i]!.visible=false;

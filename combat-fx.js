@@ -8,7 +8,7 @@
 
   // One backing store per live arena. A new cast invalidates the old animation.
   const layers=new WeakMap();
-  function play(host,{event:ev,equipped=[],preview,speed=1,drop=false,loss=false,defeated=false,quality=2,fps=60,shake=true,gear=-1,particles=1,eco=false}={}){
+  function play(host,{event:ev,equipped=[],preview,speed=1,drop=false,loss=false,defeated=false,quality=2,fps=60,shake=true,gear=-1,particles=1,eco=false,dots=false}={}){
     if(!host||document.hidden||reduced.matches)return;
     const box=host.getBoundingClientRect(),dpr=Math.min(devicePixelRatio||1,[1,1.5,2][quality]);
     if(!box.width||!box.height)return;
@@ -66,6 +66,14 @@
       for(let j=0;j<count;j++){
         const a=j*2.39996+t*(leaves?1.5:.12),len=ease(t)*(30+((j*37)%60));
         const [x,y]=polar(len,a);
+        if(dots&&!eco&&j%2===0){
+          const px=Math.round(x/2)*2,py=Math.round((y+(leaves?-18*t:18*t*t))/2)*2;
+          const r=1+Math.round(2*(1-t));
+          c.save();c.globalAlpha*=1-t*t;c.fillStyle=color;
+          c.fillRect(px-2*r,py-r,4*r,2*r);c.fillRect(px-r,py-2*r,2*r,4*r);
+          c.fillStyle='#fffce4';c.fillRect(px-r,py-r,2*r,2*r);c.restore();
+          continue;
+        }
         group(x,y+(leaves?-16*t:15*t*t),1,a+(leaves?2*t:0),()=>{
           c.beginPath();c.moveTo(0,0);
           if(leaves){
@@ -306,7 +314,7 @@
     const start=performance.now();
     const cue=ev&&left&&right&&{
       at:start,duration,school:ev.school??0,critical:!!ev.critical,incoming:!!ev.incoming,
-      defeated,loss,fast,skill:ev.skill!=='普攻',guard:!!ev.guard,drop,mob,
+      defeated,loss,revive:!!(ev.revived||ev.rescued),fast,skill:ev.skill!=='普攻',guard:!!ev.guard,drop,mob,
       stun:!!ev.stun,charged:!!ev.counter,reflected:!!ev.reflected,absorbed:!!ev.blocked&&!ev.damage
     };
     if(cue)window.YunScenery?.strike(host,cue);

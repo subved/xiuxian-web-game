@@ -16,7 +16,10 @@ function brush(kind,k){
     g.translate(68,68);g.fillStyle=hue;g.strokeStyle=hue;g.lineWidth=2;
     g.shadowBlur=5;g.shadowColor=hue;
     const circle=(r,start=0,span=pi*2)=>{g.beginPath();g.arc(0,0,r,start,start+span);g.stroke()};
-    if(kind==='glow'||kind==='shadow'){
+    if(kind==='shard'){
+      g.fillStyle=hue;g.fillRect(-20,-50,40,100);g.fillRect(-50,-20,100,40);
+      g.fillStyle='#fff9cf';g.fillRect(-16,-16,32,32);
+    }else if(kind==='glow'||kind==='shadow'){
       const grad=g.createRadialGradient(0,0,1,0,0,68);
       grad.addColorStop(0,kind==='shadow'?'#010e1bf2':'#fffbe9');
       grad.addColorStop(.37,kind==='shadow'?'#07121cc9':hue+'aa');
@@ -107,22 +110,46 @@ root.YunAlliance=function(node,m,sex,bench=false,readActor){
     return brushes.get(key);
   };
   const floor=stamp('shadow'),hero=art.heroSheet(sex==='female');
-  function sheet(name,cols,flip=false){
+  function sheet(name,cols,flip=false,offset=0,backup){
     const poses=new Map();let image=art.sheet(name);
     return index=>{
-      if(!image){image=art.sheet(name);if(!image)return null}
+      if(!image){image=art.sheet(name);if(!image)return backup&&art.failed(name)?backup(index):null}
       if(!poses.has(index)){
         const size=image.naturalWidth/cols;
-        poses.set(index,surface(size,size,g=>{
+        const cell=index+offset,cel=surface(size,size,g=>{
           if(flip){g.translate(size,0);g.scale(-1,1)}
-          g.drawImage(image,index%cols*size,Math.floor(index/cols)*size,size,size,0,0,size,size);
-        }));
+          g.drawImage(image,cell%cols*size,Math.floor(cell/cols)*size,size,size,0,0,size,size);
+        });
+        if(backup)cel.pixelCel=true;
+        poses.set(index,cel);
       }
       return poses.get(index);
     };
   }
-  const enemy=sheet('bonds/'+(spar?'a':'b')+m.target,spar?6:3,spar);
-  const sprites=m.team.map(u=>u.id===-1?sheet(hero,4):sheet('bonds/a'+u.id,6));
+  let enemy,dots,usingDots,sprites=[];
+  // A five-person formation can touch more sheets than the global LRU
+  // when switching styles. Keep only this room's two sets until it closes.
+  const styles=new Map();
+  function bind(pixel){
+    usingDots=pixel;
+    const held=styles.get(pixel);
+    if(held){enemy=held.enemy;sprites=held.sprites;return}
+    sprites=[];
+    const ally=(id,flip=false)=>{
+      const legacy=()=>sheet('bonds/a'+id,6,flip);
+      if(!pixel)return legacy();
+      let fallback;
+      return sheet('dot/c'+Math.floor(id/3),6,flip,(id%3)*6,i=>(fallback??=legacy())(i));
+    };
+    const boss=()=>sheet('bonds/b'+m.target,3),lead=()=>sheet(hero,4);
+    let oldBoss,oldLead;
+    enemy=spar?ally(m.target,true):pixel?sheet('dot/b'+m.target,3,false,0,i=>(oldBoss??=boss())(i%3)):boss();
+    for(const [i,u] of m.team.entries()){
+      sprites[i]=u.id!==-1?ally(u.id):pixel?sheet(art.heroSheet(sex==='female',false,true),4,false,0,
+        k=>(oldLead??=lead())(k<16?k:k<20?0:k<28?7:14)):lead();
+    }
+    styles.set(pixel,{sprites,enemy});
+  }
   let bg,bgReady=false;
   function background(){
     if(bgReady)return bg;
@@ -146,7 +173,7 @@ root.YunAlliance=function(node,m,sex,bench=false,readActor){
     if(alpha<=.005||w<=0||h<=0)return;
     const i=items.length,part=pool[i]||(pool[i]={});
     part.image=image;part.x=x+camX;part.y=y+camY;part.w=w;part.h=h;
-    part.alpha=unit(alpha);part.angle=angle;
+    part.alpha=unit(alpha);part.angle=angle;part.pixel=!!image.pixelCel;
     items.push(part);
   }
   function glyph(shape,k,x,y,size,alpha=1,angle=0,ratio=1){
@@ -163,7 +190,7 @@ root.YunAlliance=function(node,m,sex,bench=false,readActor){
     if(progress<=0||progress>=1)return;
     for(let i=0;i<count;i++){
       const angle=i*2.39996+.29*progress,r=(.3+i%5*.15)*radius*(1-(1-progress)**3);
-      glyph(i%4?'dart':'spark',k,x+cos(angle)*r,y+sin(angle)*r*.72+22*progress*progress,14+26*(1-progress),1-progress,angle);
+      glyph(dots?'shard':i%4?'dart':'spark',k,x+cos(angle)*r,y+sin(angle)*r*.72+22*progress*progress,dots?9+14*(1-progress):14+26*(1-progress),1-progress,dots?0:angle);
     }
   }
   let event,pausedAt=null,suspendedAt=null,disposed=false;
@@ -190,6 +217,13 @@ root.YunAlliance=function(node,m,sex,bench=false,readActor){
       const sx=f.density*f.w/720,sy=f.density*f.h/360;
       g.save();
       for(const a of items){
+        if(a.pixel){
+          const side=Math.round(a.w*sx);
+          g.setTransform(1,0,0,1,Math.round(sx*a.x-side/2),Math.round(sy*a.y-side/2));
+          g.globalAlpha=a.alpha;g.imageSmoothingEnabled=false;
+          g.drawImage(a.image,0,0,side,side);g.imageSmoothingEnabled=true;
+          continue;
+        }
         if(a.angle){
           const c=cos(a.angle),s=sin(a.angle);
           g.setTransform(sx*c,sy*s,-sx*s,sy*c,sx*a.x,sy*a.y);
@@ -199,13 +233,15 @@ root.YunAlliance=function(node,m,sex,bench=false,readActor){
       g.restore();
     },
     destroy(){
-      disposed=true;brushes.clear();pool.length=items.length=sprites.length=0;
+      disposed=true;brushes.clear();styles.clear();enemy=null;pool.length=items.length=sprites.length=0;
       event=bg=null;words.remove();sky.remove();
     }
   };
   const idle=m.team.map(u=>({id:u.id,role:u.role,hp:u.hp,damage:0}));
   function compose(f){
     const o=f.settings,still=o.eco||f.reduced;
+    dots=!!o.dots;
+    if(usingDots!==dots)bind(dots);
     const cue=event,p=still||!cue?1:motion.progress(pausedAt??f.now,cue);
     const live=p<1,fast=!!cue?.fast,combo=live&&cue.combo;
     const reply=live&&cue.reply>=0,from=reply?places[cue.reply]:null;
@@ -222,10 +258,13 @@ root.YunAlliance=function(node,m,sex,bench=false,readActor){
     const skin=spar?B.roster[m.target].role:spirit[m.target];
     const attack=reply&&p>=.514&&p<.81;
     const pose=attack?(spar?(p<.588?2:3):1):impact>.1||fall>0?(spar?5:2):0;
+    // Follow the resolved phase, including revivals and multi-threshold hits.
+    // An expedition can share a boss sheet without inheriting its raid phase.
+    const phase=dots&&m.kind===0&&m.formation===undefined&&(m.target===2||m.target===6)?m.phase||0:0;
     put(floor,ex,ey,side,side*.16,1-fall);
     if(m.shield||m.minions)glyph('seal',8,ex,ey-side*.39,side,.46,t*.4);
     if(reply)glyph('seal',skin,ex,ey,side*.86,wave(p,.375,.66)*.79,0,.24);
-    put(enemy(pose),ex,ey-side*.46,side,side,1-.84*fall,-fall*.24);
+    put(enemy(pose+phase*3),ex,ey-side*.46,side,side,1-.84*fall,dots?0:-fall*.24);
     if(cue?.rebirth&&live){
       glyph('wing',10,ex,ey-145,245,wave(p,.31,.98));
       glyph('glow',8,ex,ey-80,207,wave(p,.42,.91));
@@ -241,6 +280,9 @@ root.YunAlliance=function(node,m,sex,bench=false,readActor){
       const lead=live&&(cue.focus===j||combo),k=u.id===8?10:u.role;
       const state=motion.track(p,a,u.id===-1,lead,fast,o.fps);
       const {charge,run,fall:down,rise,recoil:flinch}=state;
+      if(dots&&u.id===-1){
+        state.frame=motion.dotFrame(state.frame,p,t,a.cast||combo,down>0,a.revive,still);
+      }
       const reach=Math.min(combo?96:140,398-x);
       const cx=x+run*reach-flinch*13-charge*7,cy=y-size*.45+(still?0:sin(t*2+j)*1.55)-run*14-rise*14+down*17;
       const alpha=(1-down*.82)*(u.frozen?.57:1);
@@ -249,7 +291,7 @@ root.YunAlliance=function(node,m,sex,bench=false,readActor){
       if(lead&&run>.32&&o.quality>=1&&!fast){
         put(sprites[j](state.frame),cx-run*26,cy+3,size,size,alpha*.22*run);
       }
-      put(sprites[j](state.frame),cx,cy,size,size,alpha,-down*.46-flinch*.075);
+      put(sprites[j](state.frame),cx,cy,size,size,alpha,dots?0:-down*.46-flinch*.075);
       if(u.frozen)glyph('ice',3,cx,cy,size*.79,.65);
       if(u.guard>0||a.shield&&live)glyph('seal',8,cx,cy,size*.93,.33+.31*flinch,.19*t);
       if(a.heal||a.revive){

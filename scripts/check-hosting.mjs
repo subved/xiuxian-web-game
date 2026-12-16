@@ -27,6 +27,9 @@ async function visit(folder){
 await visit('');
 const expected=['index.html','release.json','dungeon.js','world.js','paths.js','road.js','journey.js','presentation.js','timbres.js','soundscape.js','combat-fx.js','bonds.js','friends.js','alliance.js','style.css','journey.css','friends.css','chronicles.js','whispers.js','hearts.js','chambers.js','game.js','cloud.js','cloud-firebase.js','settlement.worker.js','guide.js','art/master-qingyun.webp','art/google-signin.png','art/bonds/a20.webp','art/bonds/c20.webp','art/bonds/i20.webp','art/bonds/p20.webp','pixi/index.html','pixi/engine.js','lab/index.html','listen.html'];
 const release=await json('dist/release.json');
+const dots=files.filter(name=>/^art\/dot\/.+\.webp$/.test(name));
+assert.equal(dots.length,38,'精致点阵图集不完整');
+expected.push(...dots);
 for(const file of Object.keys(release.packs)){
   const bytes=await readFile(join(dir,file));
   assert.ok(file.includes(createHash('sha256').update(bytes).digest('hex').slice(0,16)),file+' 缓存路径与内容不一致');

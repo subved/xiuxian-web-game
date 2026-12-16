@@ -75,8 +75,8 @@ function temple(g,x,y,s,col){
 const artBase=typeof document!=='undefined'&&document.documentElement?.dataset.edition==='pixi'?'../art/':'art/';
 const packs=typeof document!=='undefined'&&document.documentElement?.dataset.sheets;
 const books=new Map();
-const {action,beat,strike}=root.YunMotion||require('./motion.js').YunMotion;
-const heroSheet=(female,portraits=false)=>portraits?'wanderer':female?'sword-peach':'sword-jade';
+const {action,beat,strike,familiarFrame}=root.YunMotion||require('./motion.js').YunMotion;
+const heroSheet=(female,portraits=false,dots=false)=>dots?'dot/h'+Number(female):portraits?'wanderer':female?'sword-peach':'sword-jade';
 const faces=['spirits','ancients','wilds','beyond','thicket','celestials','tempest'];
 // Four enemies per row. The largest repeating route spans eight rows.
 // Hold that route between laps, then drop both sheets on eviction.
@@ -84,6 +84,41 @@ const monsterDeck=mob=>mob>>2;
 const maxDecks=8;
 // Portrait slots follow the two map covers, independently of encounter order.
 const lords=[35,39,43,47,5,13,19,23,2,31];
+// Packed in encounter order. Each enemy has an idle, attack and hit cel.
+const dotOrder=[
+  32,33,34,1,64,65,66,67,68,0,35,36,
+  3,37,69,38,70,71,72,4,73,39,40,6,
+  41,74,75,42,76,7,77,8,78,43,44,45,
+  9,79,80,81,10,82,46,83,47,48,49,50,
+  84,52,85,54,86,12,87,51,88,5,24,61,
+  25,89,90,59,91,92,60,93,13,16,17,18,
+  94,53,95,96,97,11,98,19,56,20,21,99,
+  57,100,101,22,102,58,103,23,55,104,105,106,
+  26,107,14,108,2,28,29,30,63,62,109,27,
+  110,111,15,31
+];
+const dotEnemies=[];
+// Elite species get an 80px drawing. The smaller 64px cels use a gutter
+// inside the same 80px grid, so a route needs no extra elite downloads.
+const dotElites=new Set([34,67,37,70,4,41,76,8,9,81,46,50,85,51,25,90,60,18,95,10,11,21,100,22,58,55,105,26,14,30,62,27,111,15]);
+dotOrder.forEach((id,i)=>{
+  const lord=lords.includes(id);
+  dotEnemies[id]={name:lord?'dot/l'+id:'dot/m'+Math.floor(i/12),side:lord?128:dotElites.has(id)?80:64,cols:lord?3:6,start:lord?0:i%12*3};
+});
+function dotEnemy(id){return dotEnemies[id]}
+// Prefer whole device pixels per texel. On narrow screens an exact multiple
+// can clip the sprite, so keep the bounded footprint and snap both edges.
+function spritePx(span,dpr,cell=0){
+  const px=Math.round(span*dpr),near=cell&&Math.round(px/cell)*cell;
+  return near&&Math.abs(near-px)<=px*.075?near:px;
+}
+// Both renderers use the same foot lines. A tall raised sword needs a
+// little extra clearance, while the wider boss sprites can fill the lane.
+function dotSpans(a,b,boss,w,dpr,mob,elite){
+  const hero=spritePx(a.r*2.39,dpr,80);
+  const foe=spritePx(b.r*(boss?2.68:elite?2.29:2.04),dpr,dotEnemy(mob).side);
+  return {hero,foe:Math.min(foe,Math.floor((w-b.x-2)*2*dpr))};
+}
 function faceSheet(mob){
   const n=lords.indexOf(mob);
   return n<0?faces[mob>>4]:n<6?'mountain-lords':'ancient-lords';
@@ -125,11 +160,11 @@ function requestSheet(name,priority='auto'){
     const step=Math.min(3,(failure?.step??-1)+1);
     failures.set(name,{step,at:Date.now()+[1000,3000,8000,30000][step]});
   };
-  const version=name.startsWith('entry-')?'v19.4':name.startsWith('bonds/')?'v17.0':/^(legends|duel)/.test(name)?'v14.5':name.startsWith('sword-')?'v14.4':'v14.3';
+  const version=name.startsWith('dot/')?'v20.31':name.startsWith('entry-')?'v19.4':name.startsWith('bonds/')?'v17.0':/^(legends|duel)/.test(name)?'v14.5':name.startsWith('sword-')?'v14.4':'v14.3';
   img.src=artBase+name+'.webp?v='+version;
 }
 function sheet(name){
-  if(name.startsWith('bonds/')){
+  if(name.startsWith('bonds/')||/^dot\/[bc]/.test(name)){
     const i=guests.indexOf(name);
     if(i!==-1)guests.splice(i,1);
     guests.push(name);
@@ -193,15 +228,31 @@ function backdrop(zone){
   }
   return sheet('realmscapes');
 }
-function warm(female,portraits,zone,mob){
+function warm(female,portraits,zone,mob,dots=false){
   lastVisit=performance.now();
-  if(!portraits&&zone!=null)entryFor(zone);
+  if(!portraits&&!dots&&zone!=null)entryFor(zone);
   if(packs&&zone!=null)backdrop(zone);
-  requestSheet(heroSheet(female,portraits),zone==null?'low':'auto');
-  if(mob!=null)deckFor(portraits?faceSheet(mob):monsterDeck(mob),false);
+  requestSheet(heroSheet(female,portraits,dots),zone==null?'low':'auto');
+  if(mob!=null)deckFor(dots?dotEnemy(mob).name:portraits?faceSheet(mob):monsterDeck(mob),false);
 }
 function prepare(f,run){
   const {mob,female,reduced,zone,arena}=f,{portraits}=f.settings;
+  if(f.settings.dots&&dotEnemy(mob)){
+    const hero=heroSheet(female,false,true),id=dotEnemy(mob).name;
+    requestSheet(hero);deckFor(id,false);
+    if(!failures.has(id)&&!failures.has(hero)){
+      entry=null;entryMob=mob;
+      if(arena.hasAttribute&&arena.hasAttribute('data-hero-ready')!==!!books.get(hero))
+        arena.toggleAttribute('data-hero-ready',!!books.get(hero));
+      if(books.get(id)&&run?.z===zone&&!run.trial&&!run.tower&&!run.vow&&!root.navigator?.connection?.saveData){
+        const next=dotEnemy(root.Yun?.zones?.[zone]?.mobs[run.w+1]);
+        if(next&&next.name!==id)deckFor(next.name,false,'low');
+      }
+      currentScene=sceneKey(zone);backdrop(zone);return;
+    }
+    // Network/decoder failure: display the original set during retry backoff.
+    f.settings={...f.settings,dots:false};
+  }
   entry=portraits?null:entryFor(zone);
   entryMob=mob;
   const hero=heroSheet(female,portraits);
@@ -226,6 +277,44 @@ function prepare(f,run){
   backdrop(zone);
 }
 function standby(){return entry&&books.get(entry.name)}
+// Reuse the HUD's familiar slots so a low-power redraw and WebGL both
+// show identical pets. The original icon stays until the atlas is decoded.
+const companionSlots=new WeakMap();
+function familiars(f){
+  const host=f.arena,dots=!!f.settings.dots;
+  if(!host.toggleAttribute)return;
+  if(host.hasAttribute('data-dot')!==dots)host.toggleAttribute('data-dot',dots);
+  if(host.id!=='liveArena')return;
+  let slots=companionSlots.get(host);
+  if(!slots){
+    slots=Array.from(host.querySelectorAll('.battlePet'),el=>({el,enemy:el.id==='foeAlly'}));
+    companionSlots.set(host,slots);
+  }
+  for(const item of slots){
+    const {el,enemy}=item;
+    if(!dots||el.hidden){el.classList.remove('dotReady');continue}
+    const id=Number(enemy?el.dataset.helper:el.dataset.pet);
+    const pose=familiarFrame(f,enemy);
+    const cell=enemy?dotEnemy(id):{name:'dot/pets',cols:9,start:3*id};
+    if(!cell)continue;
+    if(enemy)deckFor(cell.name,false,'low');else requestSheet(cell.name);
+    const img=books.get(cell.name);
+    if(!img){el.classList.remove('dotReady');continue}
+    if(!item.canvas){
+      item.canvas=document.createElement('canvas');
+      item.canvas.className='dotFamiliar';item.canvas.width=item.canvas.height=48;
+      item.canvas.setAttribute('aria-hidden','true');
+    }
+    if(item.canvas.parentNode!==el)el.append(item.canvas);
+    if(!el.classList.contains('dotReady'))el.classList.add('dotReady');
+    if(item.id===id&&item.pose===pose)continue;
+    item.id=id;item.pose=pose;
+    const g=item.canvas.getContext('2d');
+    g.clearRect(0,0,48,48);g.save();
+    if(!enemy){g.translate(48,0);g.scale(-1,1)}
+    paintCell(g,img,48,cell.cols,cell.start+pose,true,cell.side);g.restore();
+  }
+}
 // The Pixi texture cache must invalidate a small cel as soon as the full
 // sheet arrives. ready() below still means that the requested poses exist.
 function revision(name){
@@ -235,7 +324,8 @@ function revision(name){
     name==='legends'+monsterDeck(entryMob)&&entry.mobs.includes(entryMob)))return 2;
   return 0;
 }
-function ready(mob,female,reduced=false,portraits=false){
+function ready(mob,female,reduced=false,portraits=false,dots=false){
+  if(dots)return !!(books.get(heroSheet(female,false,true))&&revision('realmscapes')&&books.get(dotEnemy(mob)?.name));
   const deck=monsterDeck(mob);
   return !!(books.get(heroSheet(female,portraits))&&revision('realmscapes')&&
     (portraits?books.get(faceSheet(mob)):books.get('legends'+deck)&&(reduced||books.get('duel'+deck))));
@@ -265,10 +355,10 @@ function background(g,w,h,z){
 }
 // Cels are foot-aligned in square slots, with a transparent gutter to
 // keep adjacent brush strokes out of the filter footprint at mobile sizes.
-function paintCell(g,img,size,columns,slot){
-  const side=img.naturalWidth/columns;
-  g.save();g.imageSmoothingEnabled=true;g.imageSmoothingQuality='high';
-  g.drawImage(img,(slot%columns)*side,Math.floor(slot/columns)*side,side,side,0,0,size,size);
+function paintCell(g,img,size,columns,slot,dots=false,crop){
+  const stride=img.naturalWidth/columns,side=crop||stride,inset=(stride-side)/2;
+  g.save();g.imageSmoothingEnabled=!dots;if(!dots)g.imageSmoothingQuality='high';
+  g.drawImage(img,(slot%columns)*stride+inset,Math.floor(slot/columns)*stride+inset,side,side,0,0,size,size);
   g.restore();
 }
 function medallion(g,img,size,columns,slot,trim){
@@ -283,8 +373,9 @@ function medallion(g,img,size,columns,slot,trim){
   }
   g.restore();
 }
-function paintHero(g,size,female,index,portraits=false){
-  const img=books.get(heroSheet(female,portraits));
+function paintHero(g,size,female,index,portraits=false,dots=false){
+  const img=books.get(heroSheet(female,portraits,dots));
+  if(dots){if(img)paintCell(g,img,size,4,index,true);return}
   if(!img){
     if(!portraits&&standby())paintCell(g,standby(),size,5,+female);
     return;
@@ -300,8 +391,12 @@ function monsterCellSize(mob,frame){
   if(!idle)return (standby()?.naturalWidth||0)/5;
   return action?action.naturalWidth/8:idle.naturalWidth/4;
 }
-function paintMonster(g,size,mob,frame=0,portraits=false){
+function paintMonster(g,size,mob,frame=0,portraits=false,dots=false){
   if(mob<0||mob>=112||frame<0||frame>2)return false;
+  if(dots){
+    const cell=dotEnemy(mob),img=books.get(cell.name);if(!img)return false;
+    paintCell(g,img,size,cell.cols,cell.start+frame,true,cell.side);return true;
+  }
   if(portraits){
     const img=books.get(faceSheet(mob)),n=lords.indexOf(mob);
     if(!img)return false;
@@ -332,9 +427,12 @@ function nativeBattle(g,f,a,b,clock){
   const t=f.reduced||f.settings.eco?0:clock;
   const {arena,mob,female}=f;
   const r=a.r,boss=arena.classList.contains('boss');
-  const {portraits}=f.settings,dpr=f.density;
+  const {portraits,dots}=f.settings,dpr=f.density;
   const size=r*(portraits?2:2.64),h=b.r*(portraits?2:boss?2.32:2.04);
-  const right=portraits?ey:ey+b.r*1.1-.48*h;
+  const elite=dots&&arena.classList.contains('elite');
+  const cells=dots?dotSpans(a,b,boss,f.w,dpr,mob,elite):null;
+  const heroSpan=cells?cells.hero/dpr:size,enemySpan=cells?cells.foe/dpr:h;
+  const right=portraits?ey:ey+b.r*1.1-(dots ? .45 : .48)*enemySpan;
   function place(x,y,span){
     const px=Math.round(span*dpr);
     g.translate(Math.round(x*dpr-px/2)/dpr,Math.round(y*dpr-px/2)/dpr);
@@ -348,26 +446,27 @@ function nativeBattle(g,f,a,b,clock){
     grad.addColorStop(0,'#07131cba');grad.addColorStop(1,'#06172400');
     g.fillStyle=grad;g.fillRect(-s,-s,2*s,2*s);g.restore();
   };
-  const x=a.x+dx,y=a.y+dy;
+  const x=a.x+dx,y=a.y+dy+(dots?(size-heroSpan)*.425:0);
   shadow(x,a.y+r*1.12,r*1.24);g.globalAlpha=1-vanished;shadow(ex,b.y+b.r*1.1,b.r*(1.19-.35*air));g.globalAlpha=1;
   seal(g,x,a.y+r*1.08,r*(.98+.035*sin(t*2)),t,female?'#ffcdde':'#a8ffdf',.155);
   if(charge||brace>.1)seal(g,ex,b.y+b.r*1.04,b.r*(.76+.24*brace),t,'#ff8258',.19);
+  else if(elite&&!vanished)seal(g,ex,b.y+b.r*1.04,b.r*.95,-t,'#ffd477',.20);
   if(brace>0&&!f.settings.eco)halo(g,ex,right,h*.76,'#ffb05b',brace*.39);
   if(cue&&dash&&f.settings.quality&&!f.settings.eco){
-    g.save();g.globalAlpha=.25*dash;g.translate(a.x+dx*.41-size*.5,y-size*.5);
-    paintHero(g,size,female,frame<8?Math.max(4,frame-1):7,portraits);g.restore();
+    g.save();g.globalAlpha=.25*dash;g.translate(a.x+dx*.41-heroSpan*.5,y-heroSpan*.5);
+    paintHero(g,heroSpan,female,frame>=16?frame:frame<8?Math.max(4,frame-1):7,portraits,dots);g.restore();
   }
   g.save();
   g.globalAlpha=1-vanished;
-  const painted=paintMonster(g,place(ex,right-vanished*b.r*.52,h),mob,enemyFrame,portraits);
+  const painted=paintMonster(g,place(ex,right-vanished*b.r*.52,enemySpan),mob,enemyFrame,portraits,dots);
   if(painted!==arena.hasAttribute('data-portrait'))arena.toggleAttribute('data-portrait',painted);
   g.restore();
   g.save();
   if(cue?.loss)g.globalAlpha=1-fall*.8;
-  paintHero(g,place(x,y,size),female,frame,portraits);g.restore();
+  paintHero(g,place(x,y,heroSpan),female,frame,portraits,dots);g.restore();
   if(flash)halo(g,ex,right,b.r*1.4,cue?.critical?'#ffcc64':'#a9eeff',flash*.73);
   if(reflected)halo(g,ex,right,b.r,'#74daff',.36*(1-fall));
-  if(!portraits&&!cue&&t&&revision(heroSheet(female))){
+  if(!dots&&!portraits&&!cue&&t&&revision(heroSheet(female))){
     const tip=bladeTip(female);
     halo(g,x+r*tip.x,y+r*tip.y,r*(.115+.065*sin(t*4)),'#fff2c9',.86);
   }
@@ -628,7 +727,10 @@ function start(read,sample=()=>{}){
         if(party){
           party.size=w;party.profile=o;party.reduced=reduced;
           party.compose(frame);
-        }else prepare(frame,modal==='showcase'?null:s.run);
+        }else{
+          prepare(frame,modal==='showcase'?null:s.run);
+          familiars(frame);
+        }
         paintedVersion=sheetVersion;lastMob=mob;
       }
       if(frame&&root.YunBattle?.frame(frame,party?(party.fast?3:1):s.speed,!!modal||!!party?.paused)){
@@ -659,5 +761,5 @@ function start(read,sample=()=>{}){
   requestAnimationFrame(loop);
   return {inhale(){data.tap=performance.now()}};
 }
-root.YunScenery={start,warm,backdrop,entryRoster,sheet,usage,revision,install,ready,battleDpr,heroSheet,faceSheet,bladeTip,paintHero,monsterDeck,monsterCellSize,paintMonster,beat,strike,action,anchor,landscape,weatherAt,seal,halo,bolt,adept,circle,line,leaf,temple};
+root.YunScenery={start,warm,backdrop,entryRoster,sheet,failed:name=>failures.has(name),usage,revision,install,ready,battleDpr,heroSheet,faceSheet,bladeTip,paintHero,monsterDeck,dotEnemy,dotSpans,spritePx,monsterCellSize,paintMonster,beat,strike,action,anchor,landscape,weatherAt,seal,halo,bolt,adept,circle,line,leaf,temple};
 })(typeof window==='undefined'?module.exports:window);

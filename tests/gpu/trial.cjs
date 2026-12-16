@@ -61,8 +61,8 @@ async function main(){
   const {createCanvas}=require('@napi-rs/canvas');
   // Keep the opponent, stage and clock fixed. Both cached sprites must
   // change when toggled, and match their original pixels on returning.
-  function sides(portraits){
-    engine.draw({...f,settings:{...f.settings,portraits}});
+  function sides(portraits,dots=false){
+    engine.draw({...f,settings:{...f.settings,portraits,dots}});
     assert.ok(arena.hasAttribute('data-portrait'));
     return [W/4,3*W/4].map(x=>{
       const patch=new Uint8Array(96*96*4);
@@ -73,6 +73,11 @@ async function main(){
   const full=sides(false),heads=sides(true);
   assert.notEqual(full[0],heads[0],'hero texture not refreshed');
   assert.notEqual(full[1],heads[1],'enemy texture not refreshed');
+  for(const file of require('node:fs').readdirSync(path.join(__dirname,'../../dist/art/dot'))){
+    art.install('dot/'+file.slice(0,-5),await loadImage(path.join(__dirname,'../../dist/art/dot',file)));
+  }
+  const tiny=sides(false,true);
+  assert.ok(tiny.every((v,i)=>v!==full[i]&&v!==heads[i]));
   assert.deepEqual(sides(false),full);
   const smooth={...f.settings,quality:0,dpr:1};
   engine.draw({...f,settings:smooth,density:art.battleDpr(f.w,f.h,smooth,global.devicePixelRatio)});
@@ -147,6 +152,20 @@ async function main(){
   }
   assert.equal(actions.size,32);assert.equal(cells.size,368);
   console.log(enemies.size,'enemy states,',actions.size,'character frames,',cells.size,'unique cels');
+  engine.release();
+  const dotStates=new Set(),dot={...f,settings:{...f.settings,dots:true}};
+  for(let mob=0;mob<G.beasts.length;mob++){
+    // Attach the arena before sending its first cast, just like the full-size pass above.
+    engine.draw({...dot,mob,now:1900});
+    engine.cast({at:2000,duration:867,school:0,fast:false,incoming:true,mob});
+    for(const dt of [0,283,552]){
+      engine.draw({...dot,mob,now:2000+dt});
+      assert.ok(arena.hasAttribute('data-portrait'));
+      dotStates.add(digest());
+    }
+  }
+  assert.equal(dotStates.size,336);
+  console.log('Pixel mode',dotStates.size,'enemy states, portrait and original mode restored');
   console.log(engine.version,gl.getParameter(gl.RENDERER),frames.size,'distinct frames');
   engine.destroy();
 }

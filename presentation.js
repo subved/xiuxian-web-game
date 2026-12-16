@@ -4,7 +4,7 @@
 'use strict';
 const trial=typeof document!=='undefined'&&document.documentElement?.dataset.edition==='pixi';
 const standardPrefs='yunxiu.senses.v12',prefs=trial?'yunxiu.pixi.senses.v1':standardPrefs;
-const defaults={driver:'pixi',portraits:false,music:47,dungeonMusic:40,ambient:30,battle:56,ui:58,ding:68,weather:'auto',quality:1,fps:30,shake:true,eco:false,preset:-1,autoEco:true,sleep:true,skip:true};
+const defaults={driver:'pixi',portraits:false,dots:true,music:47,dungeonMusic:40,ambient:30,battle:56,ui:58,ding:68,weather:'auto',quality:1,fps:30,shake:true,eco:false,preset:-1,autoEco:true,sleep:true,skip:true};
 const mixer=[['music','背景音乐'],['dungeonMusic','秘境配乐'],['ambient','环境声'],['battle','战斗音效'],['ui','操作音效'],['ding','升级领奖']];
 const choices={driver:['pixi','native'],weather:['auto','clear','mist','rain','snow'],quality:[0,1,2],preset:[-1,0,1,2,3],fps:[30,60]};
 function settings(raw){
@@ -15,6 +15,7 @@ function settings(raw){
     else if(typeof v==='boolean'){if(typeof x==='boolean')result[k]=x}
     else if(Number.isInteger(x)&&x>=0&&x<=100)result[k]=x;
   }
+  if(result.portraits)result.dots=false;
   // Keep the old device's choices when upgrading an existing V12 profile.
   if(raw&&raw.preset===undefined&&(raw.quality!==undefined||raw.eco===true))
     result.preset=result.eco?0:result.quality+1;
@@ -44,7 +45,7 @@ function create({get,btn,icon,pet,popup,notify,forgeNotice,toggle,close,G}){
   };
   const rites=root.YunRites.create({read,sound:audio,icon,pet});
   let scene,preview='',selectedSkill=1,selectedZone=0,lastBoss=null,lastPet='',lastArt='',lastMix='',timer,first=0;
-  const speedOptions=()=>device.current(o);
+  const speedOptions=()=>effective();
   const playback=[.5,1,3];
   let previewMob=G.zones[0].boss,pace=1;
   const panel=(title,content,id)=>popup(title,content,id);
@@ -52,7 +53,7 @@ function create({get,btn,icon,pet,popup,notify,forgeNotice,toggle,close,G}){
   function warm(zone,mob){
     const {state:s,paused}=get();
     if(!document.hidden&&!paused&&s.sex&&!navigator.connection?.saveData)
-      root.YunScenery.warm(s.sex==='female',o.portraits,zone,mob);
+      root.YunScenery.warm(s.sex==='female',o.portraits,zone,mob,o.dots);
   }
   function mix(){
     const {state:s,view,modal,reduced,paused,settings:active}=read();
@@ -161,9 +162,11 @@ function create({get,btn,icon,pet,popup,notify,forgeNotice,toggle,close,G}){
     return (active.idle?'挂机省电':(o.preset===-1?'自动 · ':'')+active.name)+'　'+active.fps+' 帧上限';
   }
   function battleLook(){
-    return `<div class="avLabel"><strong>战斗形象</strong><small>${o.portraits?'头像特写 · 保留技能特效':'全身动作 · 展示出招与受击'}</small></div>
-      <div class="avSelect" role="group" aria-label="战斗形象">${['全身动作','圆形头像'].map((name,i)=>
-        `<button data-a="fx-look" data-id="${i}" aria-pressed="${o.portraits===!!i}" class="${o.portraits===!!i?'selected':''}">${name}</button>`).join('')}</div>`;
+    const mode=o.dots?2:o.portraits?1:0;
+    const hint=['全身动作 · 原画招式','头像特写 · 保留技能特效','点阵人物 · 山水原景'][mode];
+    return '<div class="avLabel"><strong>战斗形象</strong><small>'+hint+'</small></div>'+
+      '<div class="avSelect battleLook" role="group" aria-label="战斗形象">'+['全身动作','圆形头像','精致点阵'].map((name,i)=>
+        '<button data-a="fx-look" data-id="'+i+'" aria-pressed="'+(mode===i)+'" class="'+(mode===i?'selected':'')+'">'+name+'</button>').join('')+'</div>';
   }
   function options(){
     const s=get().state;
@@ -203,7 +206,8 @@ function create({get,btn,icon,pet,popup,notify,forgeNotice,toggle,close,G}){
     const map=G.zones.map((z,i)=>({id:i,name:z.name}));
     const groups=G.schools.map((v,i)=>({id:i,name:v.name}));
     const opponents=[...new Set(z.mobs)].map(m=>`<option value="${m}"${m===previewMob?' selected':''}>${G.beasts[m]}${m===z.boss?' · 首领':''}</option>`).join('');
-    panel('演武观景',`<div class="arena previewArena${previewMob===z.boss?' boss':''}" data-mob="${previewMob}" style="--color:${z.color}">${arena(z.i)}
+    const rank=previewMob===z.boss?' boss':G.elite(z.i,z.mobs.indexOf(previewMob))?' elite':'';
+    panel('演武观景',`<div class="arena previewArena${rank}" data-mob="${previewMob}" style="--color:${z.color}">${arena(z.i)}
       <div class="unit"><div class="rim">${face}</div><strong>${sp.name}</strong></div>
       <div class="unit enemy"><div class="rim">${face}</div><strong>${G.beasts[previewMob]}</strong></div></div>
       <div class="avLabel"><strong>${G.schools[sp.school].name} · ${sp.name}</strong>${btn('fx-replay','再演一次','btn primary smallbtn')}</div>
@@ -223,7 +227,7 @@ function create({get,btn,icon,pet,popup,notify,forgeNotice,toggle,close,G}){
     // Give the selected opponent time to decode before showing a one-off preview.
     const startWhenReady=()=>{
       if(get().modal!=='showcase')return;
-      if(root.YunScenery.ready(previewMob,get().state.sex==='female',read().reduced,o.portraits)||performance.now()>=deadline)playSkill();
+      if(root.YunScenery.ready(previewMob,get().state.sex==='female',read().reduced,o.portraits,o.dots)||performance.now()>=deadline)playSkill();
       else timer=setTimeout(startWhenReady,80);
     };
     timer=setTimeout(startWhenReady,160);
@@ -260,7 +264,7 @@ function create({get,btn,icon,pet,popup,notify,forgeNotice,toggle,close,G}){
       o.driver=id?'native':'pixi';root.YunBattle?.select(o.driver);store();return options();
     }
     if(k==='look'){
-      o.portraits=id===1;store();
+      o.portraits=id===1;o.dots=id===2;store();
       return get().modal==='showcase'?showcase():options();
     }
     if(k==='graphic')return options();

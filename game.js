@@ -804,7 +804,7 @@ function battle(reset){
       ${single?'':progressTrack(b,z)}
       <div id="liveArena" data-room="${key}" class="arena" style="--color:${z.color}">
         ${FX?.arena(z.i)||''}
-        <div class="unit" id="playerUnit"><div class="rim">${battleFigure()}</div>${pet>=0?'<div class="battlePet" title="'+J.petName(pet)+'">'+J.buddyPic(pet)+'</div>':''}<strong id="fighterName"></strong>${hpbar('player')}</div>
+        <div class="unit" id="playerUnit"><div class="rim">${battleFigure()}</div>${pet>=0?'<div class="battlePet" data-pet="'+pet+'" title="'+J.petName(pet)+'">'+J.buddyPic(pet)+'</div>':''}<strong id="fighterName"></strong>${hpbar('player')}</div>
         <div class="clash">${icon(5)}<small id="turnName"></small></div>
         <div class="unit enemy" id="foeUnit"><div class="rim" id="foePic"></div><div class="battlePet enemyPet" id="foeAlly" hidden></div><strong id="foeName"></strong>${hpbar('enemy')}</div>
       </div>
@@ -829,13 +829,17 @@ function battle(reset){
   const arena=$('liveArena');
   if(arena.dataset.mob!==String(m.id))arena.dataset.mob=m.id;
   arena.classList.toggle('danger',!!warning);arena.classList.toggle('boss',boss);
+  arena.classList.toggle('elite',!single&&!boss&&G.elite(b.z,b.w));
   if(!boss||b.turn>0){
     arena.classList.remove('enterBoss');
     const intro=arena.querySelector('.foeIntro');if(intro&&!intro.hidden)intro.hidden=true;
   }
   put('fighterName',s.name);put('foeName',G.beasts[m.id]);html('foePic',battleFigure(m.id));
   const ally=!b.between&&state==='summon';
-  $('foeAlly').hidden=!ally;if(ally)html('foeAlly',beast(G.tactics[b.z][3]));
+  const helper=$('foeAlly');helper.hidden=!ally;
+  if(ally&&helper.dataset.helper!==String(G.tactics[b.z][3])){
+    helper.dataset.helper=G.tactics[b.z][3];html('foeAlly',beast(G.tactics[b.z][3]));
+  }
   life('player',b.hp,p.hp);life('enemy',b.enemy,m.hp);
   put('turnName',lost?'本轮战败':b.between?'已击败':'第 '+(b.turn+1)+' 回合');
   if(!single||vow){
@@ -1256,7 +1260,7 @@ function originalSave(){
   try{return localStorage.getItem(damaged)}catch{return null}
 }
 function settings(){
-  popup('洞府设置',`<div class="avHead"><small>${testing?'PixiJS 试玩 · V20.25':'金鸣淬锋　·　V20.25'}</small><strong>声画与观想</strong></div>
+  popup('洞府设置',`<div class="avHead"><small>${testing?'PixiJS 试玩 · V20.31':'山水点阵　·　V20.31'}</small><strong>声画与观想</strong></div>
     ${testing?'<div class="rule"><span>独立试玩存档</span>'+btn('trial-report','查看试玩报告','link')+'</div>':''}
     <div class="avMenu">${btn('fx-sound',ico(s.quiet?'mute':'audio')+'音乐与音效','avCell') }${btn('fx-graphic',ico('cog')+'画质与省电','avCell')}
     ${btn('fx-show',ico('sword')+'演武观景','avCell') }${btn('fx-gallery',ico('lotus')+'破境回顾','avCell')}</div>

@@ -142,20 +142,21 @@ export const createBattle:Factory=async (art,onLoss)=>{
   }
   function drawEnemy(f:Frame,index:number,px:number){
     const {mob,arena}=f;
-    const {portraits}=f.settings;
+    const {portraits,dots}=f.settings;
     const deck=art.monsterDeck(mob);
-    if(portraits||!art.revision('duel'+deck))index=0;
-    const loaded=art.revision(portraits?art.faceSheet(mob):'legends'+deck);
+    if(portraits||(!dots&&!art.revision('duel'+deck)))index=0;
+    const loaded=art.revision(dots?art.dotEnemy(mob).name:portraits?art.faceSheet(mob):'legends'+deck);
     // One cache per opponent and display size. Changing pose or receiving
     // the action sheet must not evict the already sharp idle texture.
-    const key=[mob,px,portraits,loaded].join('/');
+    const key=[mob,px,portraits,dots,loaded].join('/');
     if(monsterKey!==key){clearMonster();monsterKey=key}
     // Keep at most three enemy textures, including multiple counters in one fight.
     let next=loaded?monsterPoses.get(index):Texture.EMPTY;
     if(!next){
-      const side=Math.min(portraits?336:art.monsterCellSize(mob,index),px);
+      const side=dots?art.dotEnemy(mob).side:Math.min(portraits?336:art.monsterCellSize(mob,index),px);
       let ready=false;
-      const drawn=bitmap(side,side,g=>{ready=art.paintMonster(g,side,mob,index,portraits)});
+      const drawn=bitmap(side,side,g=>{ready=art.paintMonster(g,side,mob,index,portraits,dots)});
+      if(dots)drawn.source.scaleMode='nearest';
       if(!ready)drawn.destroy(true);
       next=ready?drawn:Texture.EMPTY;
       monsterPoses.set(index,next);
@@ -202,15 +203,19 @@ export const createBattle:Factory=async (art,onLoss)=>{
     const a=actor,b=foe,r=a.r;
     const {cue,p,frame,dx,dy,dash,gather,fall,vanished,block,knock,flash,ex,ey,enemyFrame,brace,air:elevation,reflected}=art.action(f,a,b,cast);
     const u=a.x+dx,v=a.y+dy;
-    const {portraits}=o,heroSize=r*(portraits?2:2.64);
-    const heroPx=Math.round(heroSize*dpr),side=Math.min(portraits?416:336,heroPx);
-    const identity=[female,side,portraits,art.revision(art.heroSheet(female,portraits))].join('/');
+    const {portraits,dots}=o,heroSize=r*(portraits?2:2.64);
+    const boss=arena.classList.contains('boss');
+    const elite=dots&&arena.classList.contains('elite');
+    const dotsPx=dots?art.dotSpans(a,b,boss,w,dpr,f.mob,elite):null;
+    const heroPx=dotsPx?.hero??Math.round(heroSize*dpr),side=dots?80:Math.min(portraits?416:336,heroPx);
+    const identity=[female,side,portraits,dots,art.revision(art.heroSheet(female,portraits,dots))].join('/');
     if(identity!==poseKey){clearPoses();poseKey=identity}
     function cel(index:number){
       if(portraits)index=0;
       let value=poses.get(index);
       if(!value){
-        value=bitmap(side,side,g=>art.paintHero(g,side,female,index,portraits));
+        value=bitmap(side,side,g=>art.paintHero(g,side,female,index,portraits,dots));
+        if(dots)value.source.scaleMode='nearest';
         poses.set(index,value);
       }
       return value;
@@ -218,17 +223,17 @@ export const createBattle:Factory=async (art,onLoss)=>{
     const school=Math.min(4,Math.max(0,cue?.school??0));
     const color=cue?.critical?0xffcc65:ink[school]||0x93eeff;
     const charge=arena.classList.contains('danger');
-    const boss=arena.classList.contains('boss');
-    const size=b.r*(portraits?2:boss?2.32:2.04),enemyPx=Math.round(size*dpr);
-    const center=(portraits?ey:ey+b.r*1.1-size*.48)-vanished*b.r*.52;
+    const size=b.r*(portraits?2:boss?2.32:2.04),enemyPx=dotsPx?.foe??Math.round(size*dpr);
+    const center=(portraits?ey:ey+b.r*1.1-(dots?enemyPx/dpr*.45:size*.48))-vanished*b.r*.52;
     position(ground,u,a.y+r*1.12,r*2.48,1,0,.17);
     position(base,ex,b.y+b.r*1.10,b.r*(2.42-elevation*.55),(1-elevation*.69)*(1-vanished),0,.17);
     ring.tint=female?0xffd2e6:0xb8fff2;
     position(ring,u,a.y+r*1.08,r*(2.3+.08*sin(t*2)),.86,0,.4);
-    warning.visible=charge||(!still&&brace>.03);
+    const sigil=elite&&!charge&&brace<=.03&&!vanished;
+    warning.visible=!!sigil||charge||(!still&&brace>.03);
     if(warning.visible){
-      warning.tint=0xff8056;
-      position(warning,ex,b.y+b.r*1.04,b.r*(2.24+.19*sin(t*7)+brace*.25),charge ? .93 : brace*.77,0,.48);
+      warning.tint=sigil?0xffd477:0xff8056;
+      position(warning,ex,b.y+b.r*1.04,b.r*(sigil?2.05:2.24+.19*sin(t*7)+brace*.25),sigil ? .65 : charge ? .93 : brace*.77,0,.48);
     }
     halo.tint=color;
     position(halo,u,v,r*3.25,.1+.22*gather);
@@ -236,18 +241,18 @@ export const createBattle:Factory=async (art,onLoss)=>{
       const ghost=echoes[i]!;
       ghost.visible=!still&&o.quality>0&&dash>.05&&(!i||(!cue?.fast&&o.quality===2));
       if(!ghost.visible)continue;
-      const previous=frame<8?Math.max(3,frame-1-i):7-i;
+      const previous=frame>=16?frame:frame<8?Math.max(3,frame-1-i):7-i;
       ghost.texture=cel(previous);ghost.tint=color;
-      position(ghost,a.x+dx*(.51-.34*i),v+2*i,heroSize,(.3-.16*i)*dash);
+      position(ghost,a.x+dx*(.51-.34*i),v+2*i+(dots?(heroSize-heroPx/dpr)*.425:0),heroPx/dpr,(.3-.16*i)*dash);
     }
     hero.texture=cel(frame);hero.tint=block>.63&&!cue?.guard?0xffc4ad:0xffffff;
-    place(hero,u,v,heroPx,dpr,cue?.loss?1-.8*fall:1);
+    place(hero,u,v+(dots?(heroSize-heroPx/dpr)*.425:0),heroPx,dpr,cue?.loss?1-.8*fall:1);
     drawEnemy(f,enemyFrame,enemyPx);
     if(enemy.visible){
       place(enemy,ex,center,enemyPx,dpr,1-vanished);
       enemy.tint=reflected?0xbaffff:knock>.52?0xffddbc:charge||brace>.6?0xffd2ae:0xffffff;
     }
-    edge.visible=!portraits&&!cue&&!still&&!!art.revision(art.heroSheet(female));
+    edge.visible=!dots&&!portraits&&!cue&&!still&&!!art.revision(art.heroSheet(female));
     if(edge.visible){
       const tip=art.bladeTip(female);
       position(edge,u+r*tip.x,v+r*tip.y,r*(.22+.12*sin(t*4)),.76,t*.68);

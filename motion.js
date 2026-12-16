@@ -72,6 +72,30 @@ function duration(speed,finisher=false,party=false){
 function progress(now,cue){
   return cue?beat(clamp((now-cue.at)/cue.duration),cue.critical,cue.fast):1;
 }
+// Pixel sheets retain the sixteen original sword slots. The lower half
+// adds a breathing cycle, hand seals, release and a four-pose collapse.
+const rest=[16,17,18,19,18,17];
+function dotFrame(frame,p,t,skill,down,revive,still){
+  if(still)return down?31:0;
+  if(revive&&p>=.58&&p<.965){
+    const step=clamp((p-.58)/.385);
+    return 28+Math.round(3*arc(step));
+  }
+  if(down&&p>=.64)return 28+Math.min(3,Math.floor((p-.64)*12));
+  if(p>=1)return rest[Math.floor(t*5.5)%rest.length];
+  if(skill&&p<.54){
+    if(p<.215)return 20+Math.floor(p/.043);
+    return p<.28?25:p<.38?26:27;
+  }
+  return frame;
+}
+function familiarFrame(f,enemy){
+  const cue=attacks.get(f.arena);
+  if(!cue||f.reduced||f.settings.eco||cue.mob!=null&&cue.mob!==f.mob)return 0;
+  const p=progress(f.now,cue);
+  if(enemy)return p>.55&&p<.79&&canReturn(cue)?1:p>.26&&p<.39?2:0;
+  return p>.13&&p<.38?1:p>.6&&p<.75&&cue.incoming?2:0;
+}
 function track(p,actor,hero,lead,fast,fps){
   const phase=(x,d)=>clamp((p-x)/d);
   const gone=!actor.hp,fall=actor.fall?smooth(phase(.68,.29)):Number(gone);
@@ -111,7 +135,8 @@ function action(f,a,b,cue){
   const response=canReturn(cue),hit=!!cue?.incoming;
   const compact=!!cue?.fast&&f.settings.fps<=30;
   const low=compact&&f.settings.fps<=15;
-  const frame=heroFrame(p,hit,cue?.guard,cue?.loss,compact,low);
+  let frame=heroFrame(p,hit,cue?.guard,cue?.loss,compact,low);
+  if(f.settings.dots)frame=dotFrame(frame,p,t,cue?.skill,cue?.loss,cue?.revive,still);
   const gather=arc(phase(0,.201));
   const dash=smooth(phase(.139,.127))-smooth(phase(.335,.2));
   const block=hit?arc(phase(.619,.239)):0;
@@ -140,7 +165,8 @@ function action(f,a,b,cue){
   }
   const space=Math.max(0,b.x-a.x-a.r*.98-b.r*.83);
   const pull=knock*weight*(heavy?1.26:1)+wind*brace;
-  const push=Math.min(pull*b.r,Math.max(0,(f.w||b.x*1.36)-b.x-b.r*1.12-1));
+  const wide=f.settings.dots&&f.arena?.classList?.contains('boss');
+  const push=Math.min(pull*b.r,Math.max(0,(f.w||b.x*1.36)-b.x-b.r*(wide?1.34:1.12)-1));
   const stride=drive*Math.min(space,b.r*reach*(cue?.charged?1.11:1));
   // The flier crests *before* contact. Heavy bodies drop at the impact point.
   const airborne=response?arc(phase(move==='wing' ? .423:.5,move==='wing' ? .22:.145)):0;
@@ -148,9 +174,9 @@ function action(f,a,b,cue){
   const rise=jump*airborne+lift*knock+(floating ? .068*drive:-.044*brace);
   const ex=b.x+(still?0:push-stride);
   const baseline=still?0:Math.sin(t*(floating ? 3.1 : 2.1)+(f.mob||0)*.78)*(floating?3:1.2);
-  const ey=b.y+(still?0:baseline-Math.min(b.r*rise,Math.max(0,b.y-b.r*1.11-2)));
+  const ey=b.y+(still?0:baseline-Math.min(b.r*rise,Math.max(0,b.y-b.r*(wide?1.41:1.11)-2)));
   return {cue,p,frame,dx,dy,dash,gather,fall,vanished,block,knock,flash,ex,ey,
     enemyFrame,move,brace,drive,air:still?0:rise,reflected:!!stagger};
 }
-root.YunMotion={action,beat,heroFrame,canReturn,family,strike,track,progress,duration};
+root.YunMotion={action,beat,heroFrame,dotFrame,familiarFrame,canReturn,family,strike,track,progress,duration};
 })(typeof window==='undefined'?module.exports:window);
