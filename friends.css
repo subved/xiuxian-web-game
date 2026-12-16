@@ -95,7 +95,7 @@ dialog[data-page="portraits"] .popbody{padding:10px 14px 12px}
 .yGarden{width:100%;aspect-ratio:2;display:flex;justify-content:center;align-items:end;background:linear-gradient(transparent 75%,#1d3f36),url(art/realmscapes.webp?v=v14.3) 0% 0%/200% 500%}
 .e1 .yGarden{background-image:linear-gradient(transparent 75%,#23384a),url(art/realmscapes.webp?v=v14.3);background-position:100% 0%}
 .e2 .yGarden{background-image:linear-gradient(transparent 75%,#643539),url(art/realmscapes.webp?v=v14.3);background-position:0% 100%}
-.yGarden i{display:block;width:40%;aspect-ratio:1;margin:0 -6% 2.5%;background:url(art/bonds/garden.webp?v=v20.32) no-repeat 0 0/400% 600%;image-rendering:pixelated;filter:drop-shadow(0 3px 2px #09212aa6)}
+.yGarden i{display:block;width:40%;aspect-ratio:1;margin:0 -6% 2.5%;background:url(art/bonds/garden.webp?v=v20.33) no-repeat 0 0/400% 600%;image-rendering:auto;filter:drop-shadow(0 3px 2px #09212aa6)}
 .yGarden i+i{transform:scaleX(-1)}
 .yEstate b,.yEstate span{display:block;position:relative;text-shadow:0 2px 5px #330d0d}
 .yEstate b{font:600 1.16rem/1.6 var(--serif)}

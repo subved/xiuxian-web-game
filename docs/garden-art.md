@@ -1,10 +1,16 @@
-# 仙府相伴 · V20.32
+# 仙府眉目 · V20.33
 
 结缘后从「仙缘 → 仙府」进入同心仙府。主角在左，道侣在右，两人的衣色和发饰沿用战斗点阵人物的设定。听雪阁里能看见洛凝月的冰心铃，竹影小筑里能看见许青筠的竹叶和双铃。三处庭院均可自由切换，人物不受景致限制。
 
 ![仙府中的男女主角和 21 位道侣](../art/bonds/garden.webp)
 
-[仙府图集](../art/bonds/garden.webp)由内置绘图工具 image_gen 绘制的两组透明人物整理而成。按衣摆和鞋底对齐后，每人单独采样为 120 × 120 像素，再打包成一张 480 × 720 的无损 WebP，共 69,244 字节。打开双人庭院时才加载。切换人物使用同一张图集，背景和原画立绘独立显示。
+[仙府图集](../art/bonds/garden.webp)中每人占 360 × 360 像素，整张无损 WebP 为 1440 × 2160 像素，共 126,528 字节。打开双人庭院时才加载。切换道侣和庭院使用同一张图集，背景和原画立绘独立显示。
+
+## 侧脸修整
+
+旧图每人只有 120 × 120 像素。侧脸仅占其中很小一块，眉眼容易连在一起，嘴角也会在缩小时消失。用内置绘图工具 image_gen 以两组原稿的面部特写为参考，逐人修整了眉眼、鼻尖、嘴角和下颌。以眼睛为定位点把新侧脸对齐到发际和衣领。衣饰、持物、站姿仍按原有的点阵大小显示。
+
+图集打包时已合并人物与脸部。浏览器直接缩放完整人物，避免在较小的屏幕上跳过瞳孔与嘴角的细线。没有启用动态表情或新增面部图层。[点阵测试](../tests/dot-art.test.cjs)逐一检查 23 个角色的眼部细节，覆盖透明缺口、明暗对比和低分辨率图片直接放大的情况。
 
 | 行 | 第一列 | 第二列 | 第三列 | 第四列 |
 | --- | --- | --- | --- | --- |
@@ -17,7 +23,7 @@
 
 [仙府界面](../friends.js)依照主角性别和当前可见道侣编号选格。[样式表](../friends.css)只将右边的人物镜像，给两人保留相同的落脚高度。游戏里的「战斗形象」仍只控制战斗。没有可见道侣时，仙府沿用「仙府待归」页面。
 
-## 绘制提示词
+## V20.32 人物原稿提示词
 
 ### 男修、女修和沈清霜至陆离
 
@@ -39,4 +45,20 @@ For our original Chinese xianxia game, draw a transparent full-body pixel art sp
 ROW ONE, four people: 1. White-haired fox princess in rose and ivory gown, fox ears and a cluster of fluffy cream tails curling tightly behind her. 2. Woman with purple-black hair, black and deep violet layered dress, holding a single little lantern. 3. Cheerful woman with elaborate upswept hair and golden flowers in peach-orange and gold gown, holding a pale round silk fan. 4. Ethereal long silver-lilac haired woman with long pastel lavender and white robes holding a pale jade tablet.
 ROW TWO, four people: 1. Dark haired woman with little plum blossom ornament, silver-white and cool blue dress, holding a pink plum sprig. 2. Stern handsome male noble with black hair trailing down back, elegant black and dark crimson layered robes trimmed in gold, arms folded. 3. Male wanderer with high dark ponytail and beige scarf, billowing olive brown cloak, holding small green bamboo flute low against waist. 4. Elegant male astrologer with long dark hair and high gold crown, deep navy robes with golden stars, cradling a gold armillary sphere.
 ROW THREE: 1. Male dragon prince with white flowing hair, gold antler horns, deep emerald and gold scale coat under green cape, hands together. 2. Modest young adult male farmer in earthy brown robes with mustard scarf, simple messy brown topknot and a small sheaf of golden rice. 3. Gentle adult female guide, dark hair bun with bamboo hairpin, pale mint-green and white gown, vibrant emerald ribbons and two small golden bells in her hands. 4. Leave this last cell transparent and empty. Exactly eleven original individual characters in the grid.
+```
+
+## V20.33 侧脸修整提示词
+
+每组保持原来的四列排布，输入取自上面两组人物原稿中相同位置的面部特写。
+
+### 男修、女修和沈清霜至陆离
+
+```text
+Edit the provided existing character sprite FACE atlas for an original Chinese xianxia pixel art RPG. This is a precision texture revision. Preserve the EXACT current tight crop of the profiles, location of each face, grid spacing, size of each cheek/eye/chin and the 4 columns x 3 rows of square cells. Side view facing RIGHT ONLY, one visible eye, exactly the same characters, hair silhouettes, ears, colors, costumes, posture, and accessories. The hair runs off the left and top and collars run off bottom just as in original, NO zooming out. Only fix the small faces. Clean highly legible and attractive mature anime pixel art profiles for an in-game tiny sprite, expert pixel clusters like a beautiful 32-bit fantasy JRPG. Each face will be viewed only 24 pixels high. Show ONE slightly larger expressive and unmistakable open eye per face, with a solid dark upper lash, a distinct dark iris looking to the RIGHT with one bright catchlight. Set the eyebrow apart from the eye leaving a small band of skin. Elegant short narrow eyebrow. Readable dark plum contour, warm lit skin with subtle blush, graceful small nose tip in profile and softly tapered chin. Clearly visible short distinct muted dark rose closed mouth with natural understated corner smile, relaxed emotion. Give the men handsome sharp eyes, confident brow, more defined jaw. No exaggerated grin. No noise. Keep the small in-game facial features clearly separated with high contrast on skin. Do not change character identity. Keep portraits precisely tile-aligned to original. Transparent background and clean edge alpha to the right of each face. No grid marks, lettering, borders or added objects. The twelve faces in order by row are male, female, female, male / female, male, female, mature bearded male / ice-blue eyed silver-haired woman, man, red-haired woman, man. Keep the original beard and moustache for the bearded man.
+```
+
+### 白九璃至许青筠
+
+```text
+Edit the provided existing character sprite FACE atlas for an original Chinese xianxia pixel art RPG. This is a precision texture revision. Preserve the EXACT current tight crop of the profiles, location of each face, grid spacing, size of each cheek/eye/chin and the 4 columns x 3 rows of square cells. Side view facing RIGHT ONLY, one visible eye, exactly the same characters, hair silhouettes, ears, colors, costumes, posture, and accessories. The hair runs off the left and top and collars run off bottom just as in original, NO zooming out. Only fix the small faces. Clean highly legible and attractive mature anime pixel art profiles for an in-game tiny sprite, expert pixel clusters like a beautiful 32-bit fantasy JRPG. Each face will be viewed only 24 pixels high. Show ONE slightly larger expressive and unmistakable open eye per face, with a solid dark upper lash, a distinct dark iris looking to the RIGHT with one bright catchlight. Set the eyebrow apart from the eye leaving a small band of skin. Elegant short narrow eyebrow. Readable dark plum contour, warm lit skin with subtle blush, graceful small nose tip in profile and softly tapered chin. Clearly visible short distinct muted dark rose closed mouth with natural understated corner smile, relaxed emotion. Give the men handsome sharp eyes, confident brow, more defined jaw. No exaggerated grin. No noise. Keep the small in-game facial features clearly separated with high contrast on skin. Do not change character identity. Keep portraits precisely tile-aligned to original. Transparent background and clean edge alpha to the right of each face. No grid marks, lettering, borders or added objects. All eleven faces in order by row are four women / woman and three men / silver-haired man, brown haired man, dark haired woman and the bottom right cell stays transparent empty. Keep the pointed ears in the two silver-haired characters. Use the same gentle closed-lip smile for the third woman in the top row too.
 ```

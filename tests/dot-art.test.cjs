@@ -57,7 +57,32 @@ test('点阵图集逐格检查透明边缘、主体、唯一姿势、角色编�
   assert.equal(keys.size,586);
   assert.equal(cache.size,38);
   assert.deepEqual([...cache.keys()].map(n=>n.slice(4)+'.webp').sort(),fs.readdirSync(path.join(base,'art/dot')).sort());
-  await validate('bonds/garden',120,4,0,2+G.Bonds.roster.length);
+  await validate('bonds/garden',360,4,0,2+G.Bonds.roster.length);
+});
+
+test('仙府每张侧脸的眼睛保留明暗细节，避免退回低分辨率放大图',async()=>{
+  // Eye centres within each 360 px cell, in the same order as the garden.
+  const eyes=[
+    [232,71],[232,83],[236,82],[222,66],[227,80],[228,71],[232,76],[224,57],
+    [231,82],[223,72],[230,82],[215,74],[238,84],[228,83],[228,88],[232,80],
+    [225,74],[216,64],[234,68],[218,63],[232,64],[211,72],[221,82]
+  ];
+  const {data,info}=await sharp(path.join(base,'art/bonds/garden.webp')).ensureAlpha().raw().toBuffer({resolveWithObject:true});
+  assert.equal(eyes.length,2+G.Bonds.roster.length);
+  for(const [k,[x,y]] of eyes.entries()){
+    const label=k<2?['男修','女修'][k]:G.Bonds.roster[k-2].name;
+    let dark=0,light=0,changes=0;
+    for(let dy=-3;dy<=4;dy++)for(let dx=-4;dx<=4;dx++){
+      const a=((Math.floor(k/4)*360+y+dy)*info.width+k%4*360+x+dx)*4;
+      assert.equal(data[a+3],255,label+' 眼部透明');
+      const value=.3*data[a]+.6*data[a+1]+.1*data[a+2];
+      if(value<110)dark++;
+      if(value>190)light++;
+      if(data.readUInt32LE(a)!==data.readUInt32LE(a+4))changes++;
+    }
+    // A 3× nearest-neighbour copy can only change at 3 boundaries per row.
+    assert.ok(dark>=10&&light>=3&&changes>24,label+' 眼部细节丢失');
+  }
 });
 
 test('点阵出招、受击、濒危和救援共用原回合时钟，省电静帧不抖动',()=>{
