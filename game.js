@@ -59,6 +59,9 @@ function recoverSlots(){
   }
   blocked=lost;
 }
+// A cached reload can deliver the outgoing document's storage events after
+// the new listener is installed. The read below already includes those writes.
+const saveReadStarted=window.performance?.now()??0;
 try {
   s=recoverSlots();
   if(testing&&!s&&!blocked){
@@ -1608,7 +1611,11 @@ function suspend(){
   popup('存档已在其他页面打开','<p>此页面已暂停，避免覆盖另一页的修行进度。</p><div class="actions">'+btn('resume','读取最新进度','btn primary')+'</div>');
   el.querySelector('.cross').hidden=true;
 }
-window.addEventListener('storage',e=>{if(e.key===KEY&&e.newValue)suspend()});
+window.addEventListener('storage',e=>{
+  if(e.key!==KEY||!e.newValue)return;
+  if(e.timeStamp>0&&e.timeStamp<saveReadStarted)return;
+  suspend();
+});
 document.addEventListener('visibilitychange',()=>{
   const offline=away;
   away=document.hidden;

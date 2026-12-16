@@ -18,8 +18,9 @@ function launch(storage={}){
   const events={},window={Yun:G,addEventListener:(k,fn)=>events[k]=fn,navigator:{connection:{saveData:true}}};
   const writes=[];
   window.localStorage={getItem:k=>storage[k]??null,setItem(k,value){writes.push(k);storage[k]=value}};
+  window.performance={now:()=>20};
   const context=vm.createContext({window,document,localStorage:window.localStorage,
-    performance:{now:()=>1},setTimeout(){},clearTimeout(){},setInterval(){}});
+    performance:window.performance,setTimeout(){},clearTimeout(){},setInterval(){}});
   const run=file=>vm.runInContext(read(file+'.js'),context);
   const node=id=>document.getElementById(id);
   vm.runInContext(node('arrivalTracker').textContent,context);
@@ -74,6 +75,15 @@ test('快速选角期间另一页写入新进度，本页继续暂停',()=>{
   assert.deepEqual(p.writes,[]);assert.match(p.node('popup').textContent,/其他页面/);
   assert.equal(p.window.YunArrival,undefined);
   assert.ok(p.node('arrival').contains(p.node('arrivalMeter')));
+});
+test('快速刷新时忽略读档前已排队的存档通知，读档后其他页面的写入仍会暂停本页',()=>{
+  const p=launch({[key]:JSON.stringify(G.fresh())});
+  p.events.storage({key,newValue:'last-page',timeStamp:15});
+  assert.equal(p.node('popup').dataset.page,'roles');
+  p.finish();
+  assert.equal(p.node('popup').dataset.page,'roles');
+  p.events.storage({key,newValue:'new-progress',timeStamp:21});
+  assert.match(p.node('popup').textContent,/其他页面/);
 });
 test('入山按文件计数，提前完成、缓存命中和重复使用样式都只计一次',()=>{
   const {document,Event}=parseHTML(read('index.html'));
