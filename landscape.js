@@ -73,6 +73,7 @@ function temple(g,x,y,s,col){
 }
 // Native and GPU use the same original cels and one combat clock.
 const artBase=typeof document!=='undefined'&&document.documentElement?.dataset.edition==='pixi'?'../art/':'art/';
+const packs=typeof document!=='undefined'&&document.documentElement?.dataset.sheets;
 const books=new Map();
 const {action,beat,strike}=root.YunMotion||require('./motion.js').YunMotion;
 const heroSheet=(female,portraits=false)=>portraits?'wanderer':female?'sword-peach':'sword-jade';
@@ -170,10 +171,33 @@ function deckFor(id,actions,priority='auto'){
     else{evict('legends'+old);evict('duel'+old)}
   }
 }
+// The foreground, party and preview all use the same cache. A cropped
+// scene counts as ready only for its own zone. Fall back to the source atlas
+// if an asset is missing, or for loose files without a generated manifest.
+const landscapes=[];
+let currentScene='realmscapes';
+function sceneKey(zone){
+  return packs&&Number.isInteger(zone)&&zone>=0&&zone<10?packs+'/scene-'+zone:'realmscapes';
+}
+function backdrop(zone){
+  const key=sceneKey(zone);
+  if(key!=='realmscapes'&&!books.get('realmscapes')){
+    if(landscapes[landscapes.length-1]!==key){
+      const pos=landscapes.indexOf(key);
+      if(pos>=0)landscapes.splice(pos,1);
+      landscapes.push(key);
+      if(landscapes.length>3)evict(landscapes.shift());
+    }
+    if(!failures.has(key))requestSheet(key,'high');
+    if(!failures.has(key))return books.get(key);
+  }
+  return sheet('realmscapes');
+}
 function warm(female,portraits,zone,mob){
   lastVisit=performance.now();
   if(!portraits&&zone!=null)entryFor(zone);
-  requestSheet(heroSheet(female,portraits));
+  if(packs&&zone!=null)backdrop(zone);
+  requestSheet(heroSheet(female,portraits),zone==null?'low':'auto');
   if(mob!=null)deckFor(portraits?faceSheet(mob):monsterDeck(mob),false);
 }
 function prepare(f,run){
@@ -198,12 +222,14 @@ function prepare(f,run){
       }
     }
   }
-  requestSheet('realmscapes');
+  currentScene=sceneKey(zone);
+  backdrop(zone);
 }
 function standby(){return entry&&books.get(entry.name)}
 // The Pixi texture cache must invalidate a small cel as soon as the full
 // sheet arrives. ready() below still means that the requested poses exist.
 function revision(name){
+  if(name==='realmscapes'&&books.get(currentScene))return 1;
   if(books.get(name))return 1;
   if(standby()&&(name.startsWith('sword-')||
     name==='legends'+monsterDeck(entryMob)&&entry.mobs.includes(entryMob)))return 2;
@@ -211,25 +237,26 @@ function revision(name){
 }
 function ready(mob,female,reduced=false,portraits=false){
   const deck=monsterDeck(mob);
-  return !!(books.get(heroSheet(female,portraits))&&books.get('realmscapes')&&
+  return !!(books.get(heroSheet(female,portraits))&&revision('realmscapes')&&
     (portraits?books.get(faceSheet(mob)):books.get('legends'+deck)&&(reduced||books.get('duel'+deck))));
 }
 function away(now){
   if(lastVisit<0||now-lastVisit<60000)return;
   // Keep only the two compact entry sheets. Full action sets are disposable.
   for(const name of books.keys())if(!name.startsWith('entry-'))evict(name);
-  failures.clear();decks.length=guests.length=0;entry=null;lastVisit=-1;
+  failures.clear();decks.length=guests.length=landscapes.length=0;entry=null;lastVisit=-1;
 }
 function background(g,w,h,z){
-  const img=books.get('realmscapes');
+  const img=books.get(sceneKey(z))||books.get('realmscapes');
   if(!img)return false;
-  const cw=img.naturalWidth/2,ch=img.naturalHeight/5;
+  const atlas=img===books.get('realmscapes');
+  const cw=img.naturalWidth/(atlas?2:1),ch=img.naturalHeight/(atlas?5:1);
   // Align the illustrated platform with the feet while allowing wide screens
   // to crop some of the sky. The last few pixels of each cell are gutters.
   const dw=Math.max(w,h*1.78),dh=Math.max(h*.87,w*.41);
   const y=Math.min(0,h*.68-dh*.76);
   g.fillStyle='#0b1820';g.fillRect(0,0,w,h);
-  g.drawImage(img,cw*(z%2)+3,Math.floor(z/2)*ch+4,cw-6,ch-8,(w-dw)/2,y,dw,dh+1);
+  g.drawImage(img,atlas?cw*(z%2)+3:3,atlas?Math.floor(z/2)*ch+4:4,cw-6,ch-8,(w-dw)/2,y,dw,dh+1);
   const fade=g.createLinearGradient(0,0,0,h);
   fade.addColorStop(0,'#07162342');fade.addColorStop(.3,'#0e263a42');
   fade.addColorStop(.63,'#08203555');fade.addColorStop(.81,'#071720d4');fade.addColorStop(.87,'#091922');
@@ -564,7 +591,7 @@ function start(read,sample=()=>{}){
     const frozen=paused||document.hidden||!!(party&&modal);
     if(room)room.suspend(frozen||!party);
     const stage=modal==='showcase'?document.querySelector('#popup .skyline'):view==='zones'?document.querySelector('#sheet .skyline'):party?.sky;
-    const canvas=stage||(view==='home'?home:null);
+    const canvas=stage||(view==='home'&&s.sex?home:null);
     if(!stage){
       root.YunBattle?.leave();lastArena=null;away(now);
       if(cacheKey){background.width=background.height=1;cacheKey=''}
@@ -632,5 +659,5 @@ function start(read,sample=()=>{}){
   requestAnimationFrame(loop);
   return {inhale(){data.tap=performance.now()}};
 }
-root.YunScenery={start,warm,entryRoster,sheet,usage,revision,install,ready,battleDpr,heroSheet,faceSheet,bladeTip,paintHero,monsterDeck,monsterCellSize,paintMonster,beat,strike,action,anchor,landscape,weatherAt,seal,halo,bolt,adept,circle,line,leaf,temple};
+root.YunScenery={start,warm,backdrop,entryRoster,sheet,usage,revision,install,ready,battleDpr,heroSheet,faceSheet,bladeTip,paintHero,monsterDeck,monsterCellSize,paintMonster,beat,strike,action,anchor,landscape,weatherAt,seal,halo,bolt,adept,circle,line,leaf,temple};
 })(typeof window==='undefined'?module.exports:window);

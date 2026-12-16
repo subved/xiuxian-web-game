@@ -4,20 +4,47 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#1a3039">
-<title>云岫问仙 · 道友赠礼 V20.18</title>
+<title>云岫问仙 · 轻装入山 V20.19</title>
 <meta name="description" content="国风修仙放置游戏。经营洞府、闯荡十大秘境、结识二十一位道友，读个人传记、结为道侣、组队挑战世界首领，从炼气一重修至渡劫九重。">
 <link rel="icon" href="lotus.svg?v=dusk" type="image/svg+xml">
-<link rel="preload" as="image" href="art/wanderer.webp?v=v14.3">
-<link rel="stylesheet" href="style.css?v=v20.18">
-<link rel="stylesheet" href="journey.css?v=v20.18">
-<script defer src="runtime.js?v=v20.18"></script>
-<script defer src="paths.js?v=v20.18"></script>
-<script defer src="road.js?v=v20.18"></script>
-<script defer src="dungeon.js?v=v20.18"></script>
-<script defer src="bonds.js?v=v20.18"></script>
-<script defer src="world.js?v=v20.18"></script>
-<script defer src="combat-fx.js?v=v20.18"></script>
-<script defer src="journey.js?v=v20.18"></script>
+<style>
+  html,body{margin:0;background:#14272e}
+  body:not([data-hero]) #app,body[data-hero] #arrival{display:none}
+  body[data-starting] #app>:not(dialog):not(#vista){display:none}
+  #arrival{position:fixed;inset:0;display:grid;place-content:center;text-align:center;background:radial-gradient(ellipse at 52% 65%,#345856,#142736 76%);color:#fff8e6}
+  #arrival strong{font:600 1.95rem/1.8 var(--serif,serif);letter-spacing:.25em;text-indent:.25em}
+  #arrival span{font:1rem/2 var(--serif,serif);letter-spacing:.12em;color:#d2e5d9}
+  #arrival span:before,#arrival span:after{content:"";display:inline-block;width:2em;margin:0 .7em;vertical-align:middle;border-top:1px solid #cbad76}
+  #arrival button{position:absolute;bottom:17%;justify-self:center;color:inherit;background:none;border:1px solid #e3d0a0a1;border-radius:5px;padding:8px 18px;animation:offerRetry 0s 10s both}
+  @keyframes offerRetry{from{visibility:hidden}to{visibility:visible}}
+</style>
+<script>
+// Speculative hints only. Game startup still validates both saves before use.
+(()=>{
+  const {edition,sheets}=document.documentElement.dataset,trial=edition==='pixi';
+  try{
+    const keys=trial?['yunxiu.pixi.save.v3','yunxiu.save.v3']:['yunxiu.save.v3'];
+    if(keys.some(key=>localStorage.getItem(key)!==null||localStorage.getItem(key+'.backup')!==null))return;
+  }catch{return}
+  document.documentElement.dataset.new="";
+  for(const file of ['wanderer.webp?v=v14.3',sheets&&sheets+'/fate.webp']){
+    if(!file)continue;
+    const hint=document.createElement('link');
+    hint.rel='preload';hint.as='image';hint.href=(trial?'../art/':'art/')+file;
+    document.head.appendChild(hint);
+  }
+})();
+</script>
+<link rel="stylesheet" href="style.css?v=v20.19">
+<link rel="stylesheet" href="journey.css?v=v20.19">
+<script defer src="runtime.js?v=v20.19"></script>
+<script defer src="paths.js?v=v20.19"></script>
+<script defer src="road.js?v=v20.19"></script>
+<script defer src="dungeon.js?v=v20.19"></script>
+<script defer src="bonds.js?v=v20.19"></script>
+<script defer src="world.js?v=v20.19"></script>
+<script defer src="combat-fx.js?v=v20.19"></script>
+<script defer src="journey.js?v=v20.19"></script>
 <link rel="stylesheet" href="senses.css?v=v19.4">
 <script defer src="orchestra.js?v=v14.3"></script>
 <script defer src="timbres.js?v=v14.3"></script>
@@ -26,19 +53,21 @@
 <script defer src="landscape.js?v=v19.4"></script>
 <script defer src="battle.js?v=v18.9"></script>
 <script defer src="rites.js?v=v14.3"></script>
-<script defer src="presentation.js?v=v20.18"></script>
-<link rel="stylesheet" href="friends.css?v=v20.18">
-<script defer src="alliance.js?v=v20.18"></script>
-<meta name="tales" content="chronicles.js?v=v20.18">
-<meta name="whispers" content="whispers.js?v=v20.18">
-<meta name="hearts" content="hearts.js?v=v20.18">
-<meta name="chambers" content="chambers.js?v=v20.18">
-<script defer src="friends.js?v=v20.18"></script>
-<script defer src="cloud.js?v=v20.18"></script>
-<script defer src="guide.js?v=v20.18"></script>
-<script defer src="game.js?v=v20.18"></script>
+<script defer src="presentation.js?v=v20.19"></script>
+<link rel="stylesheet" href="friends.css?v=v20.19">
+<script defer src="alliance.js?v=v20.19"></script>
+<meta name="tales" content="chronicles.js?v=v20.19">
+<meta name="whispers" content="whispers.js?v=v20.19">
+<meta name="hearts" content="hearts.js?v=v20.19">
+<meta name="chambers" content="chambers.js?v=v20.19">
+<script defer src="friends.js?v=v20.19"></script>
+<script defer src="cloud.js?v=v20.19"></script>
+<script defer src="guide.js?v=v20.19"></script>
+<script defer src="game.js?v=v20.19"></script>
 </head>
 <body>
+<div id="arrival" role="status"><strong>云岫问仙</strong><span>正在入山</span><button type="button" onclick="location.reload()">重新载入</button></div>
+<noscript><style>#arrival{display:none}</style></noscript>
 <svg class="defs" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
 <defs>
 <symbol viewBox="0 0 24 24" id="i-lotus"><path d="M12 20Q3 20 1 10Q8 10 12 20Q16 10 23 10Q21 20 12 20M12 20Q4 11 12 2Q20 11 12 20M5 11L4 6L9 8M19 11L20 6L15 8M4 21Q12 19 20 21"/></symbol>

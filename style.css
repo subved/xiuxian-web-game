@@ -34,7 +34,7 @@ small,.small{font-size:.875rem;color:var(--muted)}
 #app{width:100%;height:100dvh;min-height:300px;position:relative;overflow:hidden;isolation:isolate;background:#12242a}
 #vista,#wind,.shade,#underlay,.home{position:absolute;inset:0;pointer-events:none}
 /* 让石台下沿在不同屏幕上都能接住修炼区。 */
-#vista{background:url(art/peaks.webp?v=v14.3) center 66% /cover no-repeat;bottom:calc(var(--nav)*.90)}
+#vista{background-image:url(art/peaks.webp?v=v14.3);background-position:center 66%;background-size:cover;background-repeat:no-repeat;bottom:calc(var(--nav)*.90)}
 body[data-hero="female"]{--hero-x:100%}
 body[data-hero="female"] #vista{background-image:url(art/peaks-f.webp?v=v14.3)}
 /* Wait for the saved role before requesting its landscape. */

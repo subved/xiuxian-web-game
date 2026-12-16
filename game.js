@@ -24,6 +24,12 @@ function shortTime(ms,round=Math.ceil){
 const ico=k=>`<svg class="ico" aria-hidden="true"><use href="#i-${k}"/></svg>`;
 const icon=i=>`<i aria-hidden="true" class="sprite s${i}"></i>`;
 const beast=i=>`<i aria-hidden="true" class="beast ${['','ancient','wild','beyond','thicket','celestials','tempest'][Math.floor(i/16)]} s${i%16}"></i>`;
+// Only routes and the home shortcut use the per-zone sheet. Other screens
+// (and unbuilt copies) keep resolving portraits by their original IDs.
+const routeBadge=(i,z)=>{
+  const k=document.documentElement?.dataset.sheets?z.mobs.indexOf(i):-1;
+  return k<0?beast(i):`<i aria-hidden="true" class="beast" data-route="${z.i}" style="--mx:${k%4*100/3}%;--my:${Math.floor(k/4)*100/3}%"></i>`;
+};
 const master=i=>`<i aria-hidden="true" class="master m${i}"></i>`;
 const btn=(a,txt,cls='btn',id='',disabled=false)=>`<button data-a="${a}" data-id="${id}" class="${cls}" ${disabled?'disabled':''}>${txt}</button>`;
 const chip=(amount)=>`<span class="price">${icon(1)}${n(amount)}</span>`;
@@ -34,7 +40,7 @@ const testing=document.documentElement?.dataset.edition==='pixi';
 const LIVE='yunxiu.save.v3',KEY=testing?'yunxiu.pixi.save.v3':LIVE,BACK=KEY+'.backup';
 let origin='独立试玩存档';
 let s, cloud, lost=false, storageOK=true,paused=false,storedAt=0,view='home',tabId=-1,modal='',toastTimer,tx=0;
-let bagPage=0,recycledIds=[],selectedSlot=-1,roleChoice='male',realmTarget=0,chapter=0,pillTab=0;
+let bagPage=0,recycledIds=[],selectedSlot=-1,roleChoice='male',previewSex='',realmTarget=0,chapter=0,pillTab=0;
 const el=$('popup');
 let blocked=false,problem='',badPrimary=null,badBackup=null;
 const damaged=KEY+'.damaged';
@@ -146,7 +152,10 @@ function resumeClock(){
   if(s.sex)G.Bonds.catchUpMeetings(s);
   return advanceClock(true);
 }
-const onLoad=resumeClock();
+// In the hosted build the real character editor can run before the larger
+// presentation bundle. A single state, dialog and roll survive that handoff.
+const staged=document.currentScript?.hasAttribute('data-launch');
+let mounting=!!staged,pendingAction;
 function save(){
   if(blocked||paused||replayQueue.length)return false;
   try {
@@ -165,15 +174,19 @@ function notify(txt,tone=''){
   dest.textContent=txt;dest.className='notice show '+tone;
   clearTimeout(toastTimer);toastTimer=setTimeout(()=>dest.className='notice',2300);
 }
-const R=G.Road,X=G.X,J=window.YunJourney({G,read:()=>s,panel,btn,chip,icon,beast,openView,popup,close,notify,detail,duration,n,short,zoneInfo,visual:(...args)=>FX?.journey(...args)});
-const FX=window.YunPresentation?.create({get:()=>({state:s,view,modal,paused}),btn,icon,pet:i=>J.buddyPic(i),popup,notify,toggle,close,G});
-const Y=window.YunFriends?.create({G,read:()=>s,panel,btn,popup,close,notify,safe,n,openView,save,
-  key:KEY,returnTower:()=>J.jump(8),active:()=>view==='bonds'&&!paused&&!replayQueue.length&&!document.hidden&&!el.open});
-const menu=[['home','洞府',4],['zones','秘境',5],['journey','万象',3],...(Y?[['bonds','仙缘',0]]:[]),['bag','行囊',6],['sect','宗门',7],['spells','功法',15]];
-// Tasks can link directly to a page even when its parent owns the navigation tab.
-const pages=new Map(menu.map(([id,title])=>[id,{title,section:id}]));
-pages.set('pills',{title:'丹房',section:'journey'});
-$('nav').innerHTML=menu.map(([id,name,i])=>`<button class="navItem" id="nav-${id}" data-a="${id}">${icon(i)}<span>${name}</span><i class="dot" hidden></i></button>`).join('');
+const R=G.Road,X=G.X;
+let J,FX,Y,menu,pages;
+function mountViews(){
+  J=window.YunJourney({G,read:()=>s,panel,btn,chip,icon,beast,openView,popup,close,notify,detail,duration,n,short,zoneInfo,visual:(...args)=>FX?.journey(...args)});
+  FX=window.YunPresentation?.create({get:()=>({state:s,view,modal,paused}),btn,icon,pet:i=>J.buddyPic(i),popup,notify,toggle,close,G});
+  Y=window.YunFriends?.create({G,read:()=>s,panel,btn,popup,close,notify,safe,n,openView,save,
+    key:KEY,returnTower:()=>J.jump(8),active:()=>view==='bonds'&&!paused&&!replayQueue.length&&!document.hidden&&!el.open});
+  menu=[['home','洞府',4],['zones','秘境',5],['journey','万象',3],...(Y?[['bonds','仙缘',0]]:[]),['bag','行囊',6],['sect','宗门',7],['spells','功法',15]];
+  // Tasks can link directly to a page even when its parent owns the navigation tab.
+  pages=new Map(menu.map(([id,title])=>[id,{title,section:id}]));
+  pages.set('pills',{title:'丹房',section:'journey'});
+  $('nav').innerHTML=menu.map(([id,name,i])=>`<button class="navItem" id="nav-${id}" data-a="${id}">${icon(i)}<span>${name}</span><i class="dot" hidden></i></button>`).join('');
+}
 function glow(id,on){$('nav-'+id).querySelector('.dot').hidden=!on}
 function popup(title,markup,key='info'){
   modal=key;
@@ -219,7 +232,7 @@ function drawHUD(){
   const progress=max?100:Math.min(100,s.xp/cap*100);
   put('xpPct',Math.floor(progress)+'%');
   put('rankEta',max?'已满级':full?(s.xp-cap>=1?'结余 '+short(s.xp-cap):'已圆满'):nextRankHint(gate));
-  document.body.dataset.hero=s.sex||'male';
+  document.body.dataset.hero=s.sex||previewSex||'pending';
   put('name',s.name);put('member',X.names[s.collection?.title]?.[0]||G.schools[s.sect]?.name||'散修');
   const scene=String(s.collection?.view??-1);
   if(document.body.dataset.garden!==scene)document.body.dataset.garden=scene;
@@ -252,7 +265,7 @@ function drawHUD(){
   $('hunt').hidden=!s.sex;
   $('hunt').classList.toggle('on',!!s.run);
   const huntProgress=s.run?(s.repeat?s.speed+' 倍连战':'单轮历练')+' · '+(s.run.w+1)+'/'+G.zones[zone].mobs.length:'';
-  html('hunt',`<span class="rim">${beast(creature)}</span><span><strong>${vow?'问道试炼':tower?'通天塔':trial?.title||G.zones[zone].name}</strong><small>${s.run?(vow?R.chapters[vow-1].name:tower?'第 '+tower+' 层':trial?'试炼中':huntProgress):s.result?'查看战果':'秘境历练'}</small></span>`);
+  html('hunt',`<span class="rim">${routeBadge(creature,G.zones[zone])}</span><span><strong>${vow?'问道试炼':tower?'通天塔':trial?.title||G.zones[zone].name}</strong><small>${s.run?(vow?R.chapters[vow-1].name:tower?'第 '+tower+' 层':trial?'试炼中':huntProgress):s.result?'查看战果':'秘境历练'}</small></span>`);
   glow('journey',J.alert());
   if(Y){glow('bonds',Y.alert()||!!Y.unread());html('bondHome',Y.home());$('bondHome').hidden=!$('bondHome').innerHTML}
   glow('bag',canUpgrade());
@@ -267,7 +280,11 @@ function openView(which,sub=0){
   $('sheet').classList.toggle('bondSheet',which==='bonds');
   if(which==='zones'&&view!=='zones')chapter=Number((s.run?.z??s.result?.z??(G.lock(s,6)?0:6))>=6);
   view=which;const isHome=view==='home';
-  if(which==='zones')FX?.warm(s.run?.z,s.run?G.foe(s.run).id:undefined);
+  if(which==='zones'&&!s.result){
+    // Only one destination is available before the first clear.
+    const opening=!s.run&&!s.clears[0]&&!G.lock(s,0);
+    FX?.warm(s.run?.z??(opening?0:undefined),s.run?G.foe(s.run).id:undefined);
+  }
   $('sheet').hidden=isHome;$('underlay').hidden=isHome;$('home').hidden=!isHome;
   const section=pages.get(view).section;
   menu.forEach(([v])=>$('nav-'+v).setAttribute('aria-current',String(section===v)));
@@ -372,6 +389,7 @@ function showRoles(){
 }
 function choosePortrait(sex){
   roleChoice=sex;
+  if(!s.sex)document.body.dataset.hero=previewSex=sex;
   el.querySelectorAll('.roleChoice').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.id===sex)));
 }
 function collection(){
@@ -650,7 +668,7 @@ function zoneInfo(i,tier=0){
     <ol class="route" aria-label="点头像查看妖兽招式" style="--cols:${cols}">${z.mobs.map((a,j)=>{
       const type=G.nodeType(i,j);
       return `<li class="${j===len-1?'boss':G.elite(i,j)?'elite':''}">
-        <button data-a="x-monster" data-id="${tier*200+i*20+j}"><span>${beast(a)}<b>${j+1}</b></span><small>${G.beasts[a]}</small>${type==='妖兽'?'':'<strong>'+type+'</strong>'}</button></li>`;
+        <button data-a="x-monster" data-id="${tier*200+i*20+j}"><span>${routeBadge(a,z)}<b>${j+1}</b></span><small>${G.beasts[a]}</small>${type==='妖兽'?'':'<strong>'+type+'</strong>'}</button></li>`;
     }).join('')}</ol>
     <p class="routeTip">点头像看招式 · 击败精英回血 15%</p>
     <div class="tactic"><strong>${G.beasts[z.boss]} · 半血狂暴</strong>
@@ -1196,7 +1214,7 @@ function originalSave(){
   try{return localStorage.getItem(damaged)}catch{return null}
 }
 function settings(){
-  popup('洞府设置',`<div class="avHead"><small>${testing?'PixiJS 试玩 · V20.18':'道友赠礼　·　V20.18'}</small><strong>声画与观想</strong></div>
+  popup('洞府设置',`<div class="avHead"><small>${testing?'PixiJS 试玩 · V20.19':'轻装入山　·　V20.19'}</small><strong>声画与观想</strong></div>
     ${testing?'<div class="rule"><span>独立试玩存档</span>'+btn('trial-report','查看试玩报告','link')+'</div>':''}
     <div class="avMenu">${btn('fx-sound',ico(s.quiet?'mute':'audio')+'音乐与音效','avCell') }${btn('fx-graphic',ico('cog')+'画质与省电','avCell')}
     ${btn('fx-show',ico('sword')+'演武观景','avCell') }${btn('fx-gallery',ico('lotus')+'破境回顾','avCell')}</div>
@@ -1552,6 +1570,16 @@ document.addEventListener('click',evt=>{
   if(blocked&&!el.contains(b))return;
   if(b.dataset.a==='resume'){location.reload();return}
   if(paused)return;
+  if(mounting){
+    if(modal!=='roles'||!el.contains(b))return;
+    if(b.dataset.a==='pickRole')choosePortrait(b.dataset.id);
+    else if(b.dataset.a==='reroll'){G.reroll(s);html('birthRoll',fatePanel(true))}
+    else if(!pendingAction){
+      pendingAction=b;notify('正在准备洞府…');
+      if(b.dataset.a==='confirmRole')document.body.dataset.hero=previewSex=roleChoice;
+    }
+    return;
+  }
   update();if(replayQueue.length||b.disabled||!b.isConnected&&b.dataset.a==='assist'&&!s.run)return;
   const from=s.lv,gods=G.divineCount(s),pre=FX?.before();act(b.dataset.a,Number(b.dataset.id),b);
   if(b.dataset.a==='assist'||b.dataset.a==='x-legend')announceGod(gods);
@@ -1582,15 +1610,16 @@ window.addEventListener('storage',e=>{if(e.key===KEY&&e.newValue)suspend()});
 document.addEventListener('visibilitychange',()=>{
   const offline=away;
   away=document.hidden;
+  if(mounting)return;
   if(replayQueue.length){replayQueue.push({now:Date.now(),offline});return}
   update(offline);save();
 });
-window.addEventListener('pagehide',()=>{if(!paused&&!replayQueue.length&&!document.hidden){advanceClock();save()}});
+window.addEventListener('pagehide',()=>{if(!mounting&&!paused&&!replayQueue.length&&!document.hidden){advanceClock();save()}});
 window.addEventListener('pageshow',e=>{if(e.persisted)location.reload()});
 const recovered=lost;
 if(!testing&&window.location?.protocol!=='file:'){
   cloud=window.YunCloud?.create({G,key:KEY,read:()=>s,popup,btn,safe,notify,
-    ready:()=>!paused&&!replayQueue.length,
+    ready:()=>!mounting&&!paused&&!replayQueue.length,
     visible:()=>modal==='cloud'&&el.open&&!paused,
     apply(copy){
       blocked=false;s=copy;gearHint=null;pending=null;storedAt=Date.now();lost=false;
@@ -1601,20 +1630,64 @@ if(!testing&&window.location?.protocol!=='file:'){
     }
   });
 }
-if(testing)window.YunTrial?.start(origin);
-openView(testing&&s.run?'zones':'home');FX?.start();save();
-const warning=!storageOK?'无法使用浏览器存储，请在设置中导出存档。':recovered?'上次存档损坏，已尝试载入备份。':'';
-if(blocked)recovery();
-else if(!s.sex){
-  showRoles();
-  if(warning)el.querySelector('.hint').append(' '+warning);
-}else if(warning)popup('存档提示','<p>'+warning+'</p>'+btn('close','确定','btn'));
-else if(onLoad?.offline)offReport(onLoad);
 function encounter(){
   if(!Y||!s.bonds||blocked||paused||replayQueue.length||document.hidden||el.open||$('rite')?.open)return;
   if(s.bonds.bambooPending){Y.bamboo();delete s.bonds.bambooPending;save();return}
   Y.showArrival();
 }
-encounter();
-setInterval(()=>{if(!document.hidden){update();encounter()}},180);
+function primeHome(){
+  // The starting route is shared by either choice. Its map and shortcut
+  // share the same image URL. Skip prefetch on Data Saver or a 2G connection.
+  const network=window.navigator?.connection;
+  const folder=document.documentElement?.dataset.sheets;
+  if(!folder||testing||document.hidden||network?.saveData||/2g/.test(network?.effectiveType))return;
+  const badge=new Image();
+  badge.fetchPriority='low';
+  badge.src='art/'+folder+'/route-0.webp';
+  // Let a quick switch to the other portrait win before requesting the vista.
+  setTimeout(()=>{
+    if(!paused&&!document.hidden&&!s.sex&&modal==='roles'&&!previewSex)
+      document.body.dataset.hero=previewSex=roleChoice;
+  },650);
+}
+function begin(){
+  if(paused)return;
+  if(staged&&(!window.YunJourney||!window.YunFriends||!window.YunPresentation||
+    !window.YunSound||!document.querySelector('link[data-skin]')?.sheet)){
+    if(el.open)el.close();
+    delete document.body.dataset.hero;
+    $('arrival').querySelector('span').textContent='资源载入失败';
+    $('arrival').querySelector('button').style.animation='none';
+    return;
+  }
+  const editing=modal==='roles'&&el.open;
+  const onLoad=resumeClock();
+  mountViews();mounting=false;
+  delete document.body.dataset.starting;
+  if(testing)window.YunTrial?.start(origin);
+  openView(testing&&s.run?'zones':'home');FX?.start();save();
+  const warning=!storageOK?'无法使用浏览器存储，请在设置中导出存档。':recovered?'上次存档损坏，已尝试载入备份。':'';
+  if(blocked)recovery();
+  else if(!s.sex){
+    if(!editing)showRoles();
+    if(staged&&!pendingAction&&!lost)primeHome();
+    if(warning)el.querySelector('.hint').append(' '+warning);
+  }else if(warning)popup('存档提示','<p>'+warning+'</p>'+btn('close','确定','btn'));
+  else if(onLoad?.offline)offReport(onLoad);
+  encounter();
+  setInterval(()=>{if(!document.hidden){update();encounter()}},180);
+  if(pendingAction?.isConnected&&editing&&!blocked){
+    $('insideNote').className='notice';
+    pendingAction.click();
+  }
+  pendingAction=null;
+}
+if(staged){
+  if(!s.sex&&!blocked&&!lost&&!testing){
+    document.body.dataset.starting='yes';
+    document.body.dataset.hero='pending';
+    showRoles();
+  }
+  document.addEventListener('DOMContentLoaded',begin,{once:true});
+}else begin();
 })();

@@ -8,13 +8,29 @@ test('正式版、试玩版、试听和离线结算共用相同资源地址',asy
   const page=read('index.html');
   const trial=process.env.GAME_DIST?read('pixi/index.html'):
     await (await import('../scripts/trial.mjs')).trialPage(page);
-  const shared=[...page.matchAll(/(?:src|href)="([^"]+\.(?:js|css|webp)\?[^"]+)"/g)].map(m=>m[1]);
+  const shared=[...page.matchAll(/(?:src|href)="([^"]+\.(?:js|css|webp)(?:\?[^"]+)?)"/g)].map(m=>m[1]);
   for(const url of shared)assert.ok(trial.includes('"../'+url+'"'),url);
-  for(const file of ['paths','road','dungeon','bonds','world','orchestra','timbres','soundscape']){
+  const models=['paths','road','dungeon','bonds','world'].map(n=>n+'.js');
+  const worker=read('settlement.worker.js');
+  if(process.env.GAME_DIST){
+    const {packs}=JSON.parse(read('release.json'));
+    const model=shared.find(u=>u.startsWith('pack/model-'));
+    assert.deepEqual(packs[model],models);
+    assert.ok(worker.includes(model));
+    assert.ok(packs[shared.find(u=>u.startsWith('pack/client-'))].includes('friends.js'));
+    assert.deepEqual(packs[shared.find(u=>u.startsWith('pack/style-'))],['style.css','journey.css','senses.css','friends.css']);
+    assert.equal(shared.filter(u=>u.endsWith('.js')||u.includes('.js?')).length,7);
+    for(const [file,parts] of Object.entries(packs)){
+      assert.ok(shared.includes(file));
+      assert.ok(!parts.some(p=>shared.some(u=>u.startsWith(p+'?'))));
+      if(file.endsWith('.js'))assert.equal(read(file),parts.map(read).join('\n;\n'));
+    }
+  }else{
+    for(const file of models)assert.ok(worker.includes(shared.find(u=>u.startsWith(file+'?'))));
+  }
+  for(const file of ['orchestra','timbres','soundscape']){
     const url=shared.find(u=>u.startsWith(file+'.js?'));
-    assert.ok(url);
-    const target=['paths','road','dungeon','bonds','world'].includes(file)?'settlement.worker.js':'listen.html';
-    assert.ok(read(target).includes(url),url);
+    assert.ok(url&&read('listen.html').includes(url),url);
   }
   assert.ok(!page.includes('engine.js'));
   assert.ok(!page.includes('art/fate.webp'));

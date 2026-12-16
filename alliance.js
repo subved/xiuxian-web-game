@@ -126,13 +126,14 @@ root.YunAlliance=function(node,m,sex,bench=false,readActor){
   let bg,bgReady=false;
   function background(){
     if(bgReady)return bg;
-    const image=art.sheet('realmscapes');
+    const image=art.backdrop(zone);
     if(bg&&!image)return bg;
     bgReady=!!image;
     bg=surface(image?1152:2,image?576:1,g=>{
       if(!image){g.fillStyle='#253d48';g.fillRect(0,0,2,1);return}
-      const w=image.naturalWidth/2,h=image.naturalHeight/5;
-      g.drawImage(image,zone%2*w+4,(zone>>1)*h+3,w-8,h-6,0,0,1152,576);
+      const atlas=image.naturalHeight>image.naturalWidth;
+      const w=image.naturalWidth/(atlas?2:1),h=image.naturalHeight/(atlas?5:1);
+      g.drawImage(image,atlas?zone%2*w+4:4,atlas?(zone>>1)*h+3:3,w-8,h-6,0,0,1152,576);
       const fade=g.createLinearGradient(0,0,0,576);
       fade.addColorStop(0,'#071b36a0');fade.addColorStop(.45,'#0f2a3a38');fade.addColorStop(1,'#031a24eb');
       g.fillStyle=fade;g.fillRect(0,0,1152,576);

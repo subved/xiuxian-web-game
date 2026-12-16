@@ -1,4 +1,5 @@
-import {manifest} from './release.mjs';
+import {manifest,shared} from './release.mjs';
+import {packEntry} from './entry.mjs';
 import { publishTrial } from './trial.mjs';
 import { build, transformWithEsbuild } from 'vite';
 import { cp, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
@@ -34,8 +35,9 @@ if(lab){
     build:{target,outDir:resolve('dist/lab'),emptyOutDir:true}});
   await cp('lab/NOTICE.txt','dist/lab/NOTICE.txt');
 }
-await writeFile('dist/index.html',lab?page.replace('data-lab="off"','data-lab="on"'):page);
-await publishTrial(page);
+const entry=await packEntry(page,shared);
+await writeFile('dist/index.html',lab?entry.page.replace('data-lab="off"','data-lab="on"'):entry.page);
+await publishTrial(entry.page);
 
 // Serve the Firebase SDK from the same origin, only after opting in.
 const cloud=await build({
@@ -48,4 +50,4 @@ const cloud=await build({
 await writeFile('cloud-firebase.js','/*! Firebase JS SDK, Google LLC. See FIREBASE-NOTICE.txt */\n'+cloud.output[0].code);
 await cp('FIREBASE-NOTICE.txt','dist/FIREBASE-NOTICE.txt');
 await cp('cloud-firebase.js','dist/cloud-firebase.js');
-await manifest();
+await manifest(entry);

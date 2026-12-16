@@ -51,7 +51,7 @@ function create({get,btn,icon,pet,popup,notify,toggle,close,G}){
   const face='<i class="summonLight" aria-hidden="true"></i>';
   function warm(zone,mob){
     const {state:s,paused}=get();
-    if(!document.hidden&&!paused&&s.sex)
+    if(!document.hidden&&!paused&&s.sex&&!navigator.connection?.saveData)
       root.YunScenery.warm(s.sex==='female',o.portraits,zone,mob);
   }
   function mix(){

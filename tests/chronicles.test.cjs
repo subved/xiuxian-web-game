@@ -20,7 +20,7 @@ function visit(i,chapter=8,choice=0,married=false){
 }
 test('21 本传记的扩写、两路回响、双选卷外篇与互动全部独立，正文不写入结算脚本',()=>{
   const page=read('index.html');
-  assert.ok(page.includes('chronicles.js?')&&page.indexOf('chronicles.js?')<page.indexOf('friends.js?'));
+  assert.ok(page.includes('chronicles.js?')&&page.indexOf('chronicles.js?')<page.indexOf(process.env.GAME_DIST?'pack/client-':'friends.js?'));
   assert.ok(!read('settlement.worker.js').includes('chronicles'));
   const seen=new Set();
   assert.equal(Object.keys(tales).length,B.roster.length);

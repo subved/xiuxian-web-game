@@ -3,15 +3,16 @@ const test=require('node:test'),assert=require('node:assert/strict');
 const fs=require('node:fs'),path=require('node:path'),vm=require('node:vm');
 const base=path.resolve(process.env.GAME_DIST||path.join(__dirname,'..'));
 const G=require(path.join(base,'world.js'));
-function stage(){
+function stage(dataset={}){
   let now=0,step;
   const images=[],attrs=new Set();
   const arena={dataset:{},hasAttribute:k=>attrs.has(k),toggleAttribute:(k,on)=>on?attrs.add(k):attrs.delete(k)};
   const canvas={parentElement:arena,dataset:{},clientWidth:390,clientHeight:230};
   const display={view:'zones',state:{sex:'female',speed:3},settings:{fps:30,quality:1,portraits:false}};
-  const document={documentElement:{dataset:{}},getElementById:()=>canvas,createElement:()=>canvas,querySelector:()=>canvas};
+  const document={documentElement:{dataset},getElementById:()=>canvas,createElement:()=>canvas,querySelector:()=>canvas};
   const window={Yun:G,YunBattle:{frame:()=>true,leave(){}},Image:class {
     set src(url){
+      this.url=url;
       this.name=path.basename(url.split('?')[0],'.webp');
       this.naturalWidth=this.name.startsWith('entry-')?480:1280;
       this.naturalHeight=this.name.startsWith('entry-')?384:320;
@@ -128,4 +129,29 @@ test('手选圆形头像仍按头像加载，减少动态效果只预取待机�
   s.meet(0,0);s.load('legends8','entry-0');s.tick();
   assert.ok(s.latest('legends0'));assert.ok(!s.names().some(k=>k.startsWith('duel')));
   assert.ok(s.attrs.has('data-hero-ready'));
+});
+
+test('按当前秘境加载单张背景，切换不串图，旧图迟到不覆盖当前秘境',()=>{
+  const t=stage({sheets:'small/demo'}),{art}=t;
+  art.warm(false,false,0);t.meet(0,0);
+  assert.equal(t.names().filter(n=>n==='scene-0').length,1);
+  assert.equal(t.latest('scene-0').fetchPriority,'high');
+  t.meet(1,0);t.load('scene-0');
+  assert.equal(art.revision('realmscapes'),0);
+  t.load('scene-1');assert.equal(art.revision('realmscapes'),1);
+  assert.equal(art.backdrop(1).name,'scene-1');
+  t.meet(2,0);t.meet(3,0);assert.equal(art.revision('scene-0'),0);
+  assert.ok(!t.names().includes('realmscapes'));
+  t.load('scene-3');t.meet(1,0);
+  assert.equal(t.names().filter(n=>n==='scene-1').length,1);
+});
+test('独立背景失败时回退原图集，试玩版保持相对路径',()=>{
+  const t=stage({edition:'pixi',sheets:'small/test'});
+  t.meet(0,0);t.latest('scene-0').onerror();t.tick();
+  assert.ok(t.latest('scene-0').url.startsWith('../art/small/test/scene-0.webp'));
+  assert.ok(t.latest('realmscapes'));
+  t.load('realmscapes');t.tick();
+  assert.equal(t.art.revision('realmscapes'),1);
+  assert.equal(t.art.backdrop(0).name,'realmscapes');
+  t.meet(1,0);assert.equal(t.latest('scene-1'),undefined);
 });

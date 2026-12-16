@@ -24,7 +24,7 @@ function visit(ids=[],friend){
 }
 test('枕边私语在进入仙缘后加载，21 位成年道侣各有三段独立私语、六个不同后续',()=>{
   const page=read('index.html'),seen=new Set();
-  assert.ok(page.indexOf('whispers.js?')>=0&&page.indexOf('whispers.js?')<page.indexOf('friends.js?'));
+  assert.ok(page.indexOf('whispers.js?')>=0&&page.indexOf('whispers.js?')<page.indexOf(process.env.GAME_DIST?'pack/client-':'friends.js?'));
   assert.ok(!read('settlement.worker.js').includes('YunWhispers'));
   assert.equal(Object.keys(lines).length,B.roster.length);
   for(const {name,age} of B.roster){
