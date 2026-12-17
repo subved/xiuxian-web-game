@@ -287,7 +287,12 @@ function drawHUD(){
   html('task',icon(3)+`<span><strong>${m?'仙途指引':'仙途圆满'}</strong><small class="${done?'ready':''}">${m?(done?'领取奖励 · 灵石 ×'+m[4]:m[1]):'查看成就'}</small></span>`);
   html('lines',s.logs.slice(0,3).map(l=>`<span class="${safe(l.tone)}"><time>${time(l.time)}</time>${logText(l)}</span>`).join(''));
   const effects=[];
-  if(s.buffs[1]>s.clock)effects.push(btn('pills',icon(G.pills[1].icon)+duration(s.buffs[1]-s.clock),'buff'));
+  for(const group of X.pillGroups){
+    const id=X.activePill(s,group);
+    if(id<0)continue;
+    const left=(id===1?s.buffs[1]:s.paths.effects[id-3])-s.clock;
+    effects.push(btn('battleDoses','<b>'+X.battlePills[id].name+'</b>'+shortTime(left),'buff battleDose'));
+  }
   const essence=s.paths.effects[0]>s.clock;
   if(!max&&(essence||s.buffs[2]>s.clock))effects.push(btn('rates',icon(essence?2:13)+duration((essence?s.paths.effects[0]:s.buffs[2])-s.clock),'buff'));
   html('effects',effects.join(''));
@@ -1238,7 +1243,7 @@ function loadReport(){
     <div class="actions">${btn('settings','返回设置')}${btn('close','知道了','btn primary')}</div>`,'loadReport');
 }
 function settings(){
-  popup('洞府设置',`<div class="avHead"><small>${testing?'PixiJS 试玩 · V20.62':'仙府英姿　·　V20.62'}</small><strong>声画与观想</strong></div>
+  popup('洞府设置',`<div class="avHead"><small>${testing?'PixiJS 试玩 · V20.63':'仙府英姿　·　V20.63'}</small><strong>声画与观想</strong></div>
     ${testing?'<div class="rule"><span>独立试玩存档</span>'+btn('trial-report','查看试玩报告','link')+'</div>':''}
     <div class="avMenu">${btn('fx-sound',ico(s.quiet?'mute':'audio')+'音乐与音效','avCell') }${btn('fx-graphic',ico('cog')+'画质与省电','avCell')}
     ${btn('fx-show',ico('sword')+'演武观景','avCell') }${btn('fx-gallery',ico('lotus')+'破境回顾','avCell')}</div>
@@ -1301,6 +1306,7 @@ function act(a,id,target){
   if(pages.has(a)){openView(a);return}
   switch(a){
     case 'pillTab':openView('pills',id);break;
+    case 'battleDoses':openView('pills',3);break;
     case 'go':openView(target.dataset.id);if(s.quest===0)notify('点按下方「凝神吐纳」加速修炼');break;
     case 'close':close();break;
     case 'settings':settings();break;
@@ -1610,7 +1616,7 @@ function update(offline=away){
 // Time, loot and lifecycle checkpoints live in update/save. Only pure UI commands
 // may omit the second write. New actions are persistent by default.
 const browse=new Set(('home zones journey bag spells pills sect close guide task settings loadReport profile aptInfo refine realms road rates fx-forgeWin fx-forgeFail '+
-  'pillTab askCraft x-askBrew filter collection plans cores pace zone scout bagPage detail vault relicGuide mode import export raw-main raw-back new-save '+
+  'pillTab battleDoses askCraft x-askBrew filter collection plans cores pace zone scout bagPage detail vault relicGuide mode import export raw-main raw-back new-save '+
   'y-gallery y-enlarge y-browse y-whispers y-whisper y-whisperReply y-heart y-heartEnter y-heartChoice y-heartAgain y-read y-extra y-archive y-tab y-close y-intro y-introReply '+
   'y-filter y-choose y-shop y-links y-hero y-fast y-run y-quit y-report').split(' '));
 document.addEventListener('click',evt=>{

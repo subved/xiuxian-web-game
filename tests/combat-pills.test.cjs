@@ -1,0 +1,114 @@
+'use strict';
+const test=require('node:test'),assert=require('node:assert/strict');
+const {G,role,ui,key}=require('./game-ui.cjs'),{X,Bonds:B}=G;
+const reload=s=>G.restore(JSON.stringify(s)),min=60000;
+const take=(s,id,grade=0)=>id===1?G.consume(s,1):X.drink(s,3*(id-3)+grade);
+function ready(){
+  const s=role(18);
+  s.paths.eggs[0]=1;X.act(s,'hatch',0,()=>.4);
+  s.paths.medicine.fill(1);
+  return s;
+}
+test('三攻两守的六种搭配，正反顺序、精确倍率、独立到期',()=>{
+  for(const a of [1,6,5])for(const d of [4,7])for(const order of [[a,d],[d,a]]){
+    const s=ready(),base=G.stats(s),pet=X.petAttack(s),b=1.099**s.lv;
+    assert.ok(pet>0);
+    for(const id of order)assert.equal(take(s,id,id===d?1:0),'');
+    const t=reload(s),st=G.stats(t);
+    assert.deepEqual([X.attackPill(t),X.defensePill(t)],[a,d]);
+    assert.equal(st.atk,a===1?Math.round(22*b*1.08):base.atk);
+    assert.equal(st.crit,base.crit+(a===6?10:0));
+    assert.equal(X.petAttack(t),pet*(a===5?2:1));
+    assert.equal(st.def,d===7?Math.round(5*b*(1+G.bonuses(s).def/100)*1.3):base.def);
+    assert.equal(X.support(t,{round:1,turn:1,hp:200},st,false).guard,d===4?.94:1);
+    G.advance(t,t.clock+10*min);
+    assert.deepEqual([X.attackPill(t),X.defensePill(t)],[-1,d]);
+    G.advance(t,t.clock+10*min);
+    assert.deepEqual([X.attackPill(t),X.defensePill(t)],[-1,-1]);
+  }
+});
+test('连续换攻丹和防丹只暂停同类，库存不足不换，离线后可免费恢复并续时',()=>{
+  const s=ready();
+  for(const id of [1,4])assert.equal(take(s,id),'');
+  G.advance(s,s.clock+12345);
+  for(const id of [6,7])assert.equal(take(s,id,1),'');
+  assert.deepEqual(s.paths.pausedPills,{1:10*min-12345,4:10*min-12345});
+  G.advance(s,s.clock+789);
+  assert.equal(take(s,5,2),'');
+  const before=structuredClone(s);
+  assert.ok(take(s,1));assert.ok(take(s,4));assert.ok(X.activatePill(s,5));
+  assert.deepEqual(s,before);
+  const t=reload(s);
+  G.advance(t,t.clock+60*min);
+  assert.deepEqual([X.attackPill(t),X.defensePill(t)],[-1,-1]);
+  assert.deepEqual(t.paths.pausedPills,{1:10*min-12345,4:10*min-12345,6:20*min-789});
+  for(const id of [1,4])assert.equal(X.activatePill(t,id),'');
+  assert.deepEqual(t.paths.medicine,before.paths.medicine);assert.deepEqual(t.pills,before.pills);
+  assert.equal(t.buffs[1]-t.clock,10*min-12345);
+  assert.equal(t.paths.effects[1]-t.clock,10*min-12345);
+  assert.equal(take(t,6),'');
+  assert.equal(t.paths.effects[3]-t.clock,30*min-789);
+  assert.deepEqual(t.paths.pausedPills,{1:10*min-12345});
+  assert.deepEqual(reload(t),t);
+});
+test('旧档按保存时点各留最长一枚，重复读档与校时不重复计入，损坏的余时记录会被拒绝',()=>{
+  const s=ready();
+  s.buffs[1]=s.clock+3*min;
+  for(const [i,n] of [12,6,9,13,11].entries())s.paths.effects[i]=s.clock+n*min;
+  const t=reload(s);
+  assert.deepEqual([X.attackPill(t),X.defensePill(t)],[6,7]);
+  assert.deepEqual(t.paths.pausedPills,{1:3*min,4:6*min,5:9*min});
+  assert.deepEqual(reload(t),t);
+  G.syncSavedClock(t,t.clock-2*min);
+  assert.deepEqual(t.paths.pausedPills,{1:3*min,4:6*min,5:9*min});
+  assert.equal(t.paths.effects[3]-t.clock,13*min);
+  assert.equal(t.paths.effects[4]-t.clock,11*min);
+  assert.deepEqual(reload(t),t);
+  for(const invalid of [null,[],{1:0},{4:-1},{1:.5},{2:1},{6:100},{'05':100},{7:'1'}]){
+    t.paths.pausedPills=invalid;assert.throws(()=>reload(t));
+  }
+});
+test('聚灵丹调息及凝元丹优先接续清心丹与两种战丹独立',()=>{
+  const s=ready(),xp=s.xp+G.instant(s,60);
+  assert.equal(G.consume(s,0),'');assert.equal(s.xp,xp);assert.equal(s.buffs[0]-s.clock,5*min);
+  assert.equal(G.consume(s,2),'');assert.equal(X.drink(s,0),'');
+  const forecast=G.forecast(s);
+  assert.deepEqual(forecast.queue,[['凝元丹',30,10*min],['清心丹',20,10*min]]);
+  for(const id of [1,7,5,4,6])assert.equal(take(s,id),'');
+  assert.deepEqual(G.forecast(reload(s)),forecast);
+  G.advance(s,s.clock+10*min);
+  assert.deepEqual(G.forecast(s).queue,[['清心丹',20,10*min]]);
+});
+test('世界首领沿用个人属性和协战倍率，金身只保护本人，换丹和重载不改已开战的属性',()=>{
+  for(const a of [1,5,6])for(const d of [4,7]){
+    const s=ready();
+    B.meet(s,0);Object.assign(s.bonds.people[0],{points:210,chapter:3});assert.ok(B.join(s,0));
+    for(const id of [a,d])assert.equal(take(s,id),'');
+    const st=G.stats(s),pet=X.petAttack(s);
+    assert.ok(B.begin(G,s,0,0,0,true));
+    assert.equal(take(s,d===4?7:4),'');assert.equal(take(s,a===1?5:1),'');
+    const t=reload(s),m=t.bonds.raid;
+    assert.equal(m.team[0].atk,Math.round(st.atk*(1+st.crit/240)));
+    assert.equal(m.team[0].def,st.def);assert.equal(m.pet,pet);
+    assert.equal(m.goldPill,d===4?true:undefined);
+    m.turn=2;B.turn(G,t);
+    for(const u of m.team){
+      const raw=Math.max(1,m.power*.84-u.def);
+      assert.equal(u.taken,Math.round(raw*(u.id===-1&&d===4?.94:1)));
+    }
+    m.goldPill=2;assert.throws(()=>reload(t));
+  }
+});
+test('药效管理中显示一攻一守，零库存仍可恢复，切换不消耗已服丹药',()=>{
+  const s=ready();
+  for(const id of [1,4,5,7])assert.equal(take(s,id),'');
+  const p=ui({[key]:JSON.stringify(s)});
+  p.click('#app header [data-a=pills]');p.click('#sheet [data-a=pillTab][data-id="3"]');
+  const active=()=>Array.from(p.document.querySelectorAll('#sheet .pillEffect[data-state="active"]'),el=>+el.dataset.pill);
+  assert.deepEqual(active(),[5,7]);
+  for(const id of [1,4])p.click(`#sheet [data-a=resumeDan][data-id="${id}"]`);
+  assert.deepEqual(active(),[1,4]);
+  const t=p.state();
+  assert.deepEqual(t.pills,s.pills);assert.deepEqual(t.paths.medicine,s.paths.medicine);
+  assert.deepEqual(t.paths.pausedPills,{5:10*min,7:10*min});
+});

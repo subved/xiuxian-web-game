@@ -1110,7 +1110,7 @@ var YunBuild = (function(exports) {
     }
     return { stop, aura, protector, cast };
   }
-  function retaliate(m, z, t, aura, protector, history, cast) {
+  function retaliate(G, m, z, t, aura, protector, history, cast) {
     var _a;
     const live = alive(m), strong = t % 3 === 0;
     const pressure = m.rules === 56 && z >= 0 ? t >= 11 ? 30 : t >= 6 ? 15 : 0 : 0;
@@ -1144,6 +1144,7 @@ var YunBuild = (function(exports) {
       const extra = surge ? Math.round(v.max * (m.difficulty === 2 ? 0.23 : 0.15)) : 0;
       const bleed = m.bleed && m.team[m.bleed.slot] === v ? v.max * 0.035 : 0;
       let strike = (direct + bleed + (z === 2 ? v.max * 0.035 : 0) + (m.minions ? m.power * 0.26 : 0)) * (v.id < 0 && cast ? cast.guard : 1);
+      if (v.id < 0 && m.goldPill) strike *= G.X.goldGuard;
       const w = (_a = m.magic) == null ? void 0 : _a.weave;
       if (v.id < 0 && (w == null ? void 0 : w.shell)) {
         const blocked = Math.min(w.shell, Math.round(strike));
@@ -1180,7 +1181,7 @@ var YunBuild = (function(exports) {
     m.event = 0;
     const before = m.teamDamage;
     const { stop, aura, protector, cast } = alliesAttack(G, s, m, z, t, history);
-    if (m.hp && alive(m).length && !stop) retaliate(m, z, t, aura, protector, history, cast);
+    if (m.hp && alive(m).length && !stop) retaliate(G, m, z, t, aura, protector, history, cast);
     const deltas = m.team.map((u, i) => u.dealt - history[i].damage);
     m.focus = deltas.reduce((best, v, i) => v > deltas[best] ? i : best, 0);
     if (m.formation === 2 && m.hp && t % 3 === 0 && !stop) {
@@ -1351,6 +1352,7 @@ var YunBuild = (function(exports) {
     }
     if (formation !== void 0) prepare(G, m, formation);
     if (kind === 0 && formation === void 0) m.teamDamage = 0;
+    if (G.X.goldPill(s)) m.goldPill = true;
     m.magic = G.partyArts(s);
     b.raid = m;
     if (kind === 0 && !drill) b.worldDay = d;
@@ -1479,6 +1481,7 @@ var YunBuild = (function(exports) {
     const form = m == null ? void 0 : m.formation;
     if (form !== void 0 && (!num(form, 2) || !m.drill || m.difficulty !== 0 || m.target !== formations[form].boss)) return false;
     if (!m || !num(m.kind, 3) || !num(m.target, m.kind === 3 ? last : m.kind === 0 ? 8 : 7) || m.kind === 0 && !worldIds.includes(m.target) || !num(m.status, 3) || !num(m.turn, m.cap) || m.cap !== (form !== void 0 ? formations[form].cap : m.kind === 0 ? 15 : 10) || !num(m.when, b.day) || m.kind === 0 && !m.drill && m.when !== b.worldDay || m.kind === 3 && !b.people[m.target] || !num(m.max) || !m.max || !num(m.hp, m.max) || !num(m.earned, m.kind === 3 ? 6 : 4) || !num(m.event, 5) || !num(m.charge, 3) || !num(m.pair, links.length - 1, -2) || !num(m.art, 24, -1) || !num(m.artifact, 4, -1) || !Number.isFinite(m.pet) || m.pet < 0 || m.pet > 1e3 || !Array.isArray(m.team) || !m.team.length || m.team.length > 5 || ((_a = m.team[0]) == null ? void 0 : _a.id) !== -1 || !num(m.focus, m.team.length - 1) || !Array.isArray(m.logs) || m.logs.length > 48 || m.logs.some((x) => typeof x !== "string" || x.length > 160)) return false;
+    if (m.goldPill !== void 0 && m.goldPill !== true) return false;
     if (m.teamDamage !== void 0 && (m.kind !== 0 || form !== void 0 || !num(m.teamDamage, 16 * m.max))) return false;
     if (m.bleed !== void 0 && (m.kind !== 0 || m.target !== 8 || !m.bleed || !num(m.bleed.slot, m.team.length - 1) || !num(m.bleed.turns, 2, 1))) return false;
     if (m.kind === 0 && m.target === 8 && (!m.magic || m.earned > 2)) return false;

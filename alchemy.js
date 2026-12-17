@@ -24,13 +24,21 @@ window.YunAlchemy=function({G,read,tab,tabs,btn,chip,panel,n,put,duration,total,
     const grade=choices[k]===-1?[2,1,0].find(g=>items[g]>0):choices[k];
     return {count:items[0]+items[1]+items[2],grade,items,id:k*3+(grade??0)};
   }
+  const held=i=>read().paths.pausedPills?.[i]||0;
+  function replaced(i){
+    const group=X.pillGroup(i);
+    if(!group)return '';
+    const prev=X.activePill(read(),group);
+    return prev!==i&&prev>=0?names[prev]:'';
+  }
   function status(i){
     const s=read(),a=s.paths;
+    if(held(i))return '已暂停 · '+duration(held(i));
     const left=(i<3?s.buffs[i]:a.effects[i-3])-s.clock;
     if(left<=0){
       if((i===0||i===2||i===3)&&G.practiceStop(s))return '修为已足';
       if(i===0)return s.pills[0]?'可服用':'暂无库存';
-      if(i>=3&&X.medicineStop(s,i-3))return '待'+X.medicineStop(s,i-3).replace('生效中','')+'结束';
+      if(replaced(i)&&available(i))return '换用将暂停'+replaced(i);
       return '未生效';
     }
     if(i===0)return '调息中 · '+duration(left)+(s.queuedPills?' · 待服 '+s.queuedPills+' 枚':'');
@@ -47,10 +55,12 @@ window.YunAlchemy=function({G,read,tab,tabs,btn,chip,panel,n,put,duration,total,
     if((i===0||i===2||i===3)&&G.practiceStop(s))return '修为已足';
     if(i===0&&s.queuedPills>=G.doseLimit)return '已排满';
     if(i===0&&s.buffs[0]>s.clock)return '续服';
-    if(i>=3&&X.medicineStop(s,i-3))return '药性相冲';
-    return i<3?'服用':v.grade==null?'暂无灵丹':'服'+grades[v.grade];
+    if(i>=3&&v.grade==null)return '暂无灵丹';
+    if(replaced(i)&&available(i))return i<3?'换用':'换'+grades[v.grade];
+    return i<3?'服用':'服'+grades[v.grade];
   }
   function doseButton(i){
+    if(held(i))return `<button data-a="resumeDan" data-id="${i}" class="btn smallbtn doseBtn danResume" aria-label="恢复${names[i]}，不消耗丹药">恢复</button>`;
     const v=stock(i);
     return `<button class="btn smallbtn primary doseBtn" data-dose="${i}" data-a="${i<3?'use':'x-drink'}" data-id="${v.id}" aria-label="${names[i]} · ${doseLabel(i)}" ${available(i)?'':'disabled'}>${doseLabel(i)}</button>`;
   }
@@ -76,8 +86,10 @@ window.YunAlchemy=function({G,read,tab,tabs,btn,chip,panel,n,put,duration,total,
     const cost=materials(q).map(([t,own,need])=>own>=need?t+' '+n(need):`<b class="red">${t} ${n(need)}（缺${n(need-own)}）</b>`).join(' · ');
     const desc=i===0?'即时修为 +<span id="instantGain">'+n(G.instant(s,book.seconds))+'</span> · 调息 5 分钟':
       basic?book.desc:book[1];
+    const group=X.pillGroup(i);
+    const tag=group?`<span class="danKind ${group===X.pillGroups[0]?'attack':'defense'}">${group.name}</span>`:'';
     return `<section class="danRecipe">
-      <div class="danTitle">${pill(i)}<div><h4>${names[i]} <small>× <span id="danStock-${i}">${n(v.count)}</span></small></h4>
+      <div class="danTitle">${pill(i)}<div><h4>${names[i]} <small>× <span id="danStock-${i}">${n(v.count)}</span></small>${tag}</h4>
         <p>${desc}</p></div></div>
       ${basic?'':gradeLine(i,v)}
       <div class="danCost">每炉需${cost}</div>
@@ -136,12 +148,24 @@ window.YunAlchemy=function({G,read,tab,tabs,btn,chip,panel,n,put,duration,total,
       <div class="actions">${btn('x-autoBrew','停炉','btn smallbtn',0,!on)}</div>
       </div><p class="danGuide">点选丹方即开炉，离线照常炼制。达到库存目标或触及灵草留量时暂停，条件满足后自动续炼。手动开炉不受留量限制。</p>`;
   }
-  function effects(){
-    return tips+'<div class="effectList">'+names.map((name,i)=>{
-      const v=stock(i);
-      return `<div class="pillEffect">${pill(i)}<div><strong>${name}</strong><small> × <span id="danStock-${i}">${n(v.count)}</span></small>
+  function effectRow(i){
+    const v=stock(i),battle=X.battlePills[i];
+    const info=battle?`<small class="danStat">${X.pillBonus(i)}</small>`:'';
+    return `<div class="pillEffect" data-pill="${i}" data-state="${rowState(i)}">${pill(i)}
+      <div><strong>${names[i]}</strong><small> × <span id="danStock-${i}">${n(v.count)}</span></small>${info}
         <div id="effect-info-${i}">${status(i)}</div>${i===0?queued():''}</div>${doseButton(i)}</div>`;
-    }).join('')+'</div>'+rateLink();
+  }
+  function rowState(i){
+    const group=X.pillGroup(i);
+    return !group?'':held(i)?'paused':X.activePill(read(),group)===i?'active':'';
+  }
+  function effects(){
+    const battle=X.pillGroups.map(({name,ids})=>
+      `<section class="danGroup"><h4>${name}<small>${ids.length===3?'三选一':'二选一'}</small></h4>
+        <div class="effectList">${ids.map(effectRow).join('')}</div></section>`).join('');
+    return `<p class="danGuide">攻击丹、防御丹各生效一种。换用会暂停同类药效，点「恢复」不耗丹。</p>
+      ${battle}<section class="danGroup"><h4>修炼丹</h4>
+      <div class="effectList">${[0,2,3].map(effectRow).join('')}</div></section>`+tips+rateLink();
   }
 
   function quoteBatch(i){
@@ -182,13 +206,13 @@ window.YunAlchemy=function({G,read,tab,tabs,btn,chip,panel,n,put,duration,total,
   }
   function once(i){
     const s=read(),v=stock(i),queued=i===0&&s.buffs[0]>s.clock;
-    const error=take(i);
+    const prior=replaced(i),error=take(i);
     if(error)return notify(error);
     if(i===0&&queued)return notify('待续服 '+s.queuedPills+' 枚聚灵丹，每 5 分钟一枚');
     if(i===2&&s.paths.effects[0]>s.clock)return notify('清心丹已保留，凝元丹结束后生效');
     const message=i<3?'服用'+names[i]:names[i]+'生效，时长 +'+(v.grade+1)*10+' 分钟';
     if(i>=3)visual('drink',v.id,message);
-    notify(message);
+    notify(message+(prior?' · '+prior+'已暂停':''));
   }
   function handle(action,id){
     switch(action){
@@ -202,6 +226,12 @@ window.YunAlchemy=function({G,read,tab,tabs,btn,chip,panel,n,put,duration,total,
         const k=Math.floor(id/3),g=id%3;
         choices[k]=choices[k]===g?-1:g;
         notify(names[k+3]+(choices[k]===-1?' · 自动先用极品':' · 只服'+grades[g]));break;
+      }
+      case 'resumeDan':{
+        const prev=replaced(id),error=X.activatePill(read(),id);
+        if(error)return notify(error);
+        notify('已恢复'+names[id]+(prev?' · '+prev+'已暂停':''));
+        break;
       }
       case 'takeBack':notify('已取回聚灵丹 ×'+G.returnDoses(read()));break;
       case 'use':once(id);break;
@@ -218,6 +248,10 @@ window.YunAlchemy=function({G,read,tab,tabs,btn,chip,panel,n,put,duration,total,
     for(const b of $('sheet').querySelectorAll('[data-dose]')){
       const i=+b.dataset.dose;
       put((tab()===3?'effect-info-':'danStatus-')+i,status(i));
+      if(tab()===3&&X.battlePills[i]){
+        const row=b.closest('.pillEffect'),state=rowState(i);
+        if(row.dataset.state!==state)row.dataset.state=state;
+      }
       if(hold?.button===b)continue;
       b.disabled=!available(i);
       const label=doseLabel(i);

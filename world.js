@@ -152,7 +152,7 @@
   }
   const pills = [
     {name:'聚灵丹', icon:2, cost:65, seconds:60, cooldown:300000, desc:'获得 60 秒常驻静修的修为，不受限时丹药加成。调息 5 分钟，期间可照常破境。'},
-    {name:'赤阳丹', icon:12, cost:95, desc:'攻击 +40% · 每枚 10 分钟'},
+    {name:X.battlePills[1].name, icon:12, cost:95, desc:X.pillBonus(1)+' · 每枚 10 分钟'},
     {name:'清心丹', icon:13, cost:110, desc:'静修速度 +'+clearBonus+'% · 每枚 10 分钟，凝元丹优先'}
   ];
   const schools = [
@@ -553,10 +553,11 @@
     const b=1.099**s.lv;
     const a=bonuses(s,equipment);
     const [weapon,armor,jade,ring]=equipment.map(it=>boost(s,it));
-    const atk=Math.round((22*b+weapon+ring)*(1+a.atk/100)*(s.sect===0?1.15:1)*(s.buffs[1]>s.clock?1.4:1));
-    const def=Math.round((5*b+armor)*(1+a.def/100)*(s.paths.effects[4]>s.clock?1.18:1));
+    const attackDan=X.attackPill(s),defenseDan=X.defensePill(s);
+    const atk=Math.round((22*b+weapon+ring)*(1+a.atk/100)*(s.sect===0?1.15:1)*(attackDan===1?1+X.battlePills[1].value/100:1));
+    const def=Math.round((5*b+armor)*(1+a.def/100)*(defenseDan===7?1+X.battlePills[7].value/100:1));
     const hp=Math.round((175*b+jade)*(1+a.hp/100)*(s.sect===2?1.25:1));
-    const crit=Math.min(100,10+Math.min(15,Math.floor(s.lv/4))+a.crit+(s.paths.effects[3]>s.clock?6:0));
+    const crit=Math.min(100,10+Math.min(15,Math.floor(s.lv/4))+a.crit+(attackDan===6?X.battlePills[6].value:0));
     const critDmg=160+a.critDmg;
     const link=resonance(s.active);
     const total=s.active.reduce((v,id)=>{
@@ -737,11 +738,14 @@
     if(!Number.isInteger(i)||!s.pills[i])return '丹药不足';
     if(i===0||i===2){const stop=practiceStop(s);if(stop)return stop}
     if(i===0&&s.buffs[0]>s.clock)return '聚灵丹药力尚未化开';
+    if(i===1){
+      const err=X.activatePill(s,1,600000);if(err)return err;
+    }
     s.pills[i]--;
     if(i===0){
       gain(s,instant(s,pills[0].seconds));
       s.buffs[0]=s.clock+pills[0].cooldown;
-    }else s.buffs[i]=Math.max(s.clock,s.buffs[i])+600000;
+    }else if(i===2)s.buffs[i]=Math.max(s.clock,s.buffs[i])+600000;
     if(!silent)log(s,'服用'+pills[i].name+'。','jade');
     return '';
   }
@@ -1668,7 +1672,7 @@
     if(s.bonds!==undefined&&!Bonds?.validate(calendar))throw Error('仙缘存档无效');
     if(s.queuedPills!==undefined&&(!integer(s.queuedPills,doseLimit)||!s.queuedPills||
       s.buffs[0]<=s.clock||s.buffs[0]-s.clock>pills[0].cooldown||s.pills[0]+s.queuedPills>1e12))throw Error('聚灵丹续服记录无效');
-    if(s.paths.effects[3]>s.clock&&s.paths.effects[4]>s.clock)throw Error('战丹药效冲突');
+    X.restoreBattlePills(s);
     const {market}=s.paths;
     if(market!==undefined&&(!market||!integer(market.day,2e6)||!integer(market.used,X.marketLimits[realm(s.lv)])||market.used%5))throw Error('坊市记录无效');
     if(!X.validCollection(s))throw Error('洞府收藏记录无效');

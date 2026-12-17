@@ -169,7 +169,7 @@ test('丹药增益按实际时长生效，重复服用延长，过期不多算',
   assert.equal(s.buffs[2],1200000);
   G.advance(s,1300000);assert.equal(s.xp,18+1200*.65+100*.55);assert.equal(G.rate(s),.55);
   const gold=s.stones;assert(G.craft(s,1));assert.equal(s.stones,gold);
-  assert.equal(G.consume(s,1),'');assert.equal(G.stats(s).atk,31);G.advance(s,1900000);assert.equal(G.stats(s).atk,22);
+  assert.equal(G.consume(s,1),'');assert.equal(G.stats(s).atk,24);G.advance(s,1900000);assert.equal(G.stats(s).atk,22);
 });
 
 function disciple(){

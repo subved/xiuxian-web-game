@@ -175,7 +175,7 @@ test('丹房、工坊和丹炉均按成丹数累计，炼制失败不计数，�
   assert.equal(support(1).guard,1);x.spirits[1]=true;
   assert.equal(support(50).guard,1);assert.equal(support(49).guard,.85);assert.ok(support(49).healing>0);
   x.medicine[5]=1;X.act(s,'drink',5);assert.equal(x.effects[1]-s.clock,1800000);
-  choose(s,0);assert.equal(support(1).guard,.88);
+  choose(s,0);assert.equal(support(1).guard,.94);
   G.advance(s,600000,half);assert.equal(x.deeds[1],4);
 });
 

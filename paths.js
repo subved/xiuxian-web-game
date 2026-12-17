@@ -158,12 +158,78 @@ function create(rewardDivisor=1){
   // Recipe costs are per attempt. Mastery comes from existing successful crafts,
   // so returning characters and automatic production count without a second ledger.
   const basicHerbs=3,brewBatch=10;
+  // Stable ids match the medicine screen: 0..2 basic, 3..7 advanced.
+  // Only the active medicine uses a deadline. Paused entries store milliseconds
+  // left so that offline time and clock corrections never consume them.
+  const battlePills=Object.freeze({
+    1:{name:'赤阳丹',stat:'攻击',value:8},
+    6:{name:'破妄丹',stat:'暴击率',value:10},
+    5:{name:'御灵丹',stat:'灵宠协战伤害',value:100},
+    4:{name:'金身丹',stat:'减伤',value:6},
+    7:{name:'玄甲丹',stat:'防御',value:30}
+  });
+  const pillGroups=[{name:'攻击丹',ids:[1,6,5]},{name:'防御丹',ids:[4,7]}];
+  const pillGroup=id=>pillGroups.find(group=>group.ids.includes(id));
+  const pillBonus=id=>battlePills[id].stat+' +'+battlePills[id].value+'%';
+  const goldGuard=1-battlePills[4].value/100;
+  const deadline=(s,id)=>id===1?s.buffs[1]:s.paths.effects[id-3];
+  function setDeadline(s,id,value){
+    if(id===1)s.buffs[1]=value;else s.paths.effects[id-3]=value;
+  }
+  function activePill(s,group){
+    let active=-1,until=s.clock;
+    for(const id of group.ids){
+      const end=deadline(s,id);
+      if(end>until){active=id;until=end}
+    }
+    return active;
+  }
+  const attackPill=s=>activePill(s,pillGroups[0]);
+  const defensePill=s=>activePill(s,pillGroups[1]);
+  const goldPill=s=>defensePill(s)===4;
+  function pauseOthers(s,group,keep){
+    for(const id of group.ids){
+      if(id===keep)continue;
+      const left=deadline(s,id)-s.clock;
+      if(left>0){
+        (s.paths.pausedPills??={})[id]=left;
+        setDeadline(s,id,0);
+      }
+    }
+  }
+  function restoreBattlePills(s){
+    const held=s.paths.pausedPills;
+    if(held!==undefined){
+      if(!held||typeof held!=='object'||Array.isArray(held))throw Error('战丹记录无效');
+      for(const [key,ms] of Object.entries(held)){
+        const id=Number(key);
+        if(String(id)!==key||!pillGroup(id)||!int(ms,1e14,1)||deadline(s,id)!==0)
+          throw Error('战丹余时无效');
+      }
+    }
+    // V20.62 allowed multiple medicines of the same group. Resolve at the
+    // save timestamp before offline replay, retaining the longest in each.
+    for(const group of pillGroups)pauseOthers(s,group,activePill(s,group));
+  }
+  function activatePill(s,id,added=0){
+    const group=pillGroup(id),held=s.paths.pausedPills;
+    if(!group||(!added&&!held?.[id]))return '没有可恢复的药效';
+    const end=Math.max(s.clock,deadline(s,id))+(held?.[id]||0)+added;
+    if(!int(end,1e14))return '药效时长超出上限';
+    pauseOthers(s,group,id);
+    if(held?.[id]){
+      delete held[id];
+      if(!Object.keys(held).length)delete s.paths.pausedPills;
+    }
+    setDeadline(s,id,end);
+    return '';
+  }
   const medicines=[
     ['凝元丹','静修 +'+essenceBonus+'%，优先于清心丹',0,6,0,0,0],
-    ['金身丹','受到伤害 −12%',5,12,8,0,0],
-    ['御灵丹','灵宠协战伤害翻倍',12,16,12,30,0],
-    ['破妄丹','暴击率 +6%，与玄甲丹互斥',18,18,0,40,60],
-    ['玄甲丹','防御 +18%，与破妄丹互斥',18,18,32,0,60]
+    [battlePills[4].name,pillBonus(4),5,12,8,0,0],
+    [battlePills[5].name,pillBonus(5),12,16,12,30,0],
+    [battlePills[6].name,pillBonus(6),18,18,0,40,60],
+    [battlePills[7].name,pillBonus(7),18,18,32,0,60]
   ];
   const fires=['常火','文火','武火'];
   const grades=['下品','上品','极品'];
@@ -206,17 +272,19 @@ function create(rewardDivisor=1){
     return '炼成'+q.name+' ×'+made+'，'+results.map((v,k)=>grades[k]+v).join(' · ')+' · 失败'+(count-made);
   }
   function medicineStop(s,k){
-    if(k===0)return G.practiceStop(s);
-    const other=k===3?4:k===4?3:-1;
-    return other>=0&&s.paths.effects[other]>s.clock?medicines[other][0]+'生效中':'';
+    return k===0?G.practiceStop(s):'';
   }
   function drink(s,i){
     const x=s.paths;
     if(!int(i,x.medicine.length-1)||!x.medicine[i])return '灵丹不足';
     const k=Math.floor(i/3),stop=medicineStop(s,k);
     if(stop)return stop;
+    const ms=((i%3)+1)*600000;
+    if(k===0)x.effects[0]=Math.max(s.clock,x.effects[0])+ms;
+    else{
+      const err=activatePill(s,k+3,ms);if(err)return err;
+    }
     x.medicine[i]--;
-    x.effects[k]=Math.max(s.clock,x.effects[k])+((i%3)+1)*600000;
     return '';
   }
   const reserves=[0,30,100,300,1000],targets=[0,12,36,72,144];
@@ -752,7 +820,7 @@ function create(rewardDivisor=1){
     if(!p)return 0;
     const base=(.12+p.power*.0015+p.lv*p.growth*.00008)*training(s).combat;
     return base*(p.evo?1.6:1)*(p.rare?1.25:1)*
-      (x.effects[2]>s.clock?2:1)*(x.style===4?1+styleStats(s).pet:1);
+      (attackPill(s)===5?1+battlePills[5].value/100:1)*(x.style===4?1+styleStats(s).pet:1);
   }
   function support(s,b,st,critical){
     const x=s.paths,id=x.companion,t=b.round,style=styleStats(s),art=artifactStats(s);
@@ -815,7 +883,7 @@ function create(rewardDivisor=1){
       if(x.spirits[3]&&x.deeds[3]>=1000){guard*=.82;notes.push('魂衣')}
     }
     if(x.artifact===4&&b.turn%2===0){guard*=1-art.ward;notes.push('山河护体')}
-    if(x.effects[1]>s.clock)guard*=.88;
+    if(goldPill(s))guard*=goldGuard;
     return {damage,healing,stun,guard,thorns,reflect:art.reflect||0,notes};
   }
   const towerZone=n=>Math.min(9,Math.floor((n-1)/8));
@@ -840,6 +908,7 @@ function create(rewardDivisor=1){
   }
   return {bind:api=>G=api,wares,marketLimits,allowance,sellable,trade,buildSupply,temperQuote,init,valid,validGear,migratePetTraits,pets,traits,instincts,insight,treasures,buildings,styles,ranks,rankLevel,rankCost,
     treasureQuest,readyTreasure,deeds,record,spiritCount,spiritCost,needsEssence,canAwaken,migrateTreasures,applySwitch,waitingForMap,cauldronGuard,
+    battlePills,pillGroups,pillGroup,pillBonus,activePill,attackPill,defensePill,goldPill,goldGuard,activatePill,restoreBattlePills,
     shop,medicines,basicHerbs,fires,grades,alchemyRank,brewOdds,brewQuote,brewBatch,medicineStop,drink,reserves,targets,autoYield,gems,sets,legends,smithIron,legendCost,legendRecipe,omens,towerMods,maxFloor,names,scenery,dress,validCollection,setCounts,setGift,schoolsBySet,add,petNeed,feedCost,canFeed,buildCost,artNeed,
     learnCost,success,yields,clock,drops,feedable,foodValue,devour,act,washBase,washCost,gearAction,petAttack,support,
     arrayBonus,essenceBonus,harvestMinutes,harvestIn,omenMinutes,materialRate,training,artifactStats,styleStats,towerZone,guardian,towerReward,conquer};

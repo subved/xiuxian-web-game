@@ -89,6 +89,8 @@ export function begin(G:World,s:Character,kind:number,target:number,legacyLevel=
   }
   if(formation!==undefined)prepare(G,m,formation);
   if(kind===0&&formation===undefined)m.teamDamage=0;
+  // Freeze the personal guard with the other opening stats, across reloads.
+  if(G.X.goldPill(s))m.goldPill=true;
   m.magic=G.partyArts(s);
   b.raid=m;
   if(kind===0&&!drill)b.worldDay=d;

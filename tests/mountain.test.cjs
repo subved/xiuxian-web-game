@@ -69,6 +69,12 @@ test('三位同伴在正式胜利后寄信，试阵无信，回信和下次游�
 test('三阵复用组队战斗，逐轮加载，跨周重置周榜但保留最快、无倒地、阵容及收藏',()=>{
   let s=veteran();const before=s.stones;
   for(const [k,def] of B.formations.entries()){
+    // 逆潮阵限八轮，改用御灵丹追击。金身丹应保留，赤阳丹不能叠加。
+    if(k===2){
+      s.paths.medicine[6]=1;assert.equal(X.drink(s,6),'');
+      assert.deepEqual([X.attackPill(s),X.defensePill(s)],[5,4]);
+      assert.equal(s.paths.pausedPills[1],600000);
+    }
     assert.ok(B.begin(G,s,0,def.boss,0,true,k));
     while(B.turn(G,s))s=roundtrip(s);
     assert.equal(s.bonds.raid.status,1);s.bonds.raid=null;

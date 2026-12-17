@@ -59,7 +59,7 @@ test('连炼途中升阶，下炉立即享受新的极品率，单炉与十炉�
   for(let j=0;j<10;j++)X.act(other,'brew',1,()=>.19);
   assert.deepEqual(s,other);assert.deepEqual(s.paths.medicine.slice(3,6),[0,1,9]);
 });
-test('两种战丹金丹期解锁，同种续时，冲突不扣，读档与到期属性正确',()=>{
+test('金丹期解锁破妄和玄甲，同种续时，一攻一守可同时生效，到期独立',()=>{
   const s=role(17),x=s.paths;x.build[3]=10;
   const old=structuredClone(s);
   for(const i of [3,4])assert.match(X.act(s,'brew',i),/未达/);
@@ -67,14 +67,14 @@ test('两种战丹金丹期解锁，同种续时，冲突不扣，读档与到�
   s.lv=18;
   for(const i of [3,4])X.act(s,'brew',i,()=>0);
   const base=G.stats(s);
-  assert.equal(X.drink(s,11),'');assert.equal(G.stats(s).crit,base.crit+6);
+  assert.equal(X.drink(s,11),'');assert.equal(G.stats(s).crit,base.crit+10);
   x.medicine[9]=1;assert.equal(X.drink(s,9),'');
   assert.equal(x.effects[3]-s.clock,40*min);
-  const copy=reload(s);assert.match(X.drink(s,14),/破妄/);assert.deepEqual(s,copy);
-  G.advance(s,s.clock+40*min);assert.equal(G.stats(s).crit,base.crit);
   assert.equal(X.drink(s,14),'');assert.ok(G.stats(s).def>base.def);
-  assert.equal(G.stats(reload(s)).def,G.stats(s).def);
+  assert.equal(G.stats(s).crit,base.crit+10);assert.deepEqual(reload(s),s);
   G.advance(s,s.clock+30*min);assert.equal(G.stats(s).def,base.def);
+  assert.equal(G.stats(s).crit,base.crit+10);
+  G.advance(s,s.clock+10*min);assert.equal(G.stats(s).crit,base.crit);
 });
 test('自动炼丹先收后炼，保留灵草且不超过目标，离线分段与停炉一致',()=>{
   const s=role(),x=s.paths;x.build[0]=4;x.build[3]=10;x.herbs=31;
@@ -96,7 +96,7 @@ test('旧九格库存原位扩展，时钟回拨保留续服，拒绝冲突药�
   assert.deepEqual(t.paths.effects,[...x.effects,0,0]);assert.deepEqual(reload(t),t);
   G.consume(t,0);G.reserveDose(t);G.syncSavedClock(t,t.clock-1000);
   assert.equal(t.buffs[0]-t.clock,5*min);assert.deepEqual(reload(t),t);
-  for(const patch of [{fire:3},{herbReserve:-1},{pillTarget:1.5},{effects:[0,0,0,s.clock+1,s.clock+2]},{medicine:[1]}]){
+  for(const patch of [{fire:3},{herbReserve:-1},{pillTarget:1.5},{effects:[0,0,0,-1,s.clock+2]},{pausedPills:{2:60000}},{pausedPills:{5:-1}},{medicine:[1]}]){
     const v=structuredClone(t);Object.assign(v.paths,patch);assert.throws(()=>reload(v));
   }
   for(const v of [0,-1,1.5,289])assert.throws(()=>reload({...t,queuedPills:v}));

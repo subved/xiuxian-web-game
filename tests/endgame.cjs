@@ -13,7 +13,7 @@ function endgame(i,companion=6,artifact=2,style=1){
   x.artOwned.fill(true);G.X.act(s,'bind',artifact);x.artLv=10;x.spirits[artifact]=true;x.deeds[3]=artifact===3?1000:0;
   x.eggs[companion]=1;G.X.act(s,'hatch',companion,r);
   Object.assign(x.pets[companion],{lv:30,power:96,growth:140,trait:0,evo:true,rare:true});
-  assert.equal(G.consume(s,1),'');x.effects[1]=x.effects[2]=600000;
+  assert.equal(G.consume(s,1),'');x.effects[1]=600000;
   const weights={atk:3,def:1,hp:1.35,arts:1.3,crit:3,critDmg:1};
   s.equip=[9,6,8,7].map(z=>{
     let best,bestScore=-1;

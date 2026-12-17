@@ -85,7 +85,10 @@ test('丹房沿用旧档的灵丹库存、药效和品质优先顺序，灵丹�
   use('use',1);assert.match(get('#effect-info-1').textContent,/生效中/);
   const reopened=ui(storage).state();
   assert.deepEqual(reopened.paths.medicine,fresh.paths.medicine);
-  assert.deepEqual(reopened.paths.effects,fresh.paths.effects);
+  assert.equal(reopened.paths.effects[0],fresh.paths.effects[0]);
+  assert.equal(reopened.paths.effects[2],0);
+  assert.equal(reopened.paths.pausedPills[5],fresh.paths.effects[2]-reopened.clock);
+  assert.equal(reopened.buffs[1]-reopened.clock,600000);
 });
 test('灵丹可先获得再建炉，未建炉时不能开炉，生效倒计时与调息结束都实时刷新',()=>{
   const s=role(0);s.paths.medicine[0]=1;s.buffs[0]=start+1000;s.buffs[2]=start+5000;

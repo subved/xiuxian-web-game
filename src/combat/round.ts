@@ -109,7 +109,7 @@ function alliesAttack(G:World,s:Character,m:Match,z:number,t:number,history:Hist
   }
   return {stop,aura,protector,cast};
 }
-function retaliate(m:Match,z:number,t:number,aura:number,protector:Unit|undefined,history:History,cast?:Cast){
+function retaliate(G:World,m:Match,z:number,t:number,aura:number,protector:Unit|undefined,history:History,cast?:Cast){
   const live=alive(m),strong=t%3===0;
   const pressure=m.rules===56&&z>=0?(t>=11?30:t>=6?15:0):0;
   if(pressure&&(t===6||t===11))write(m,'首领威压 · 攻击提高 '+pressure+'%');
@@ -138,6 +138,7 @@ function retaliate(m:Match,z:number,t:number,aura:number,protector:Unit|undefine
     const extra=surge?Math.round(v.max*(m.difficulty===2?.23:.15)):0;
     const bleed=m.bleed&&m.team[m.bleed.slot]===v?v.max*.035:0;
     let strike=(direct+bleed+(z===2?v.max*.035:0)+(m.minions?m.power*.26:0))*(v.id<0&&cast?cast.guard:1);
+    if(v.id<0&&m.goldPill)strike*=G.X.goldGuard;
     const w=m.magic?.weave;
     if(v.id<0&&w?.shell){
       const blocked=Math.min(w.shell,Math.round(strike));w.shell-=blocked;strike=Math.max(0,strike-blocked);
@@ -165,7 +166,7 @@ export function resolveRound(G:World,s:Character,m:Match,manual:boolean){
   m.combo=m.charge>=3&&(manual||m.auto);m.event=0;
   const before=m.teamDamage;
   const {stop,aura,protector,cast}=alliesAttack(G,s,m,z,t,history);
-  if(m.hp&&alive(m).length&&!stop)retaliate(m,z,t,aura,protector,history,cast);
+  if(m.hp&&alive(m).length&&!stop)retaliate(G,m,z,t,aura,protector,history,cast);
   const deltas=m.team.map((u,i)=>u.dealt-history[i]!.damage);
   m.focus=deltas.reduce((best,v,i)=>v>deltas[best]!?i:best,0);
   if(m.formation===2&&m.hp&&t%3===0&&!stop){
