@@ -795,8 +795,9 @@ function create({G,read,panel,btn,popup,close,notify,safe,n,openView,save,key,ac
     open(drill?'免费试阵':'出战确认',heading(B.nameOf({target:id,kind})+(kind===0?' · 试炼':''))+
       tip(drill?'仅练习本队阵容，不扣次数，无奖励，不计入战绩。':['八位首领每日共 1 次，开战即扣次。按全队累计本体伤害结算，回血不扣进度，奖励最多计满一条血。','本次消耗今日组队游历次数，不消耗世界首领次数。','本次消耗今日大比次数，不消耗世界首领次数。','友好切磋，不影响秘境和世界首领次数。'][kind])+
       card(row('参战阵容',['主角',...members.map(i=>N[i].name)].join('、'))+row('规则',kind===0?B.bosses[id][1]+' · 试炼 · 限 15 轮':'限 10 轮'))+
-      (kind===0?tip('合计 '+(members.length+1)+' 人 · 首领气血 '+n(B.worldHP(id,members.length+1))+'（'+B.partyScale(members.length+1)+'%） · 奖励不分摊'+
-        (drill?'':'。伤害达标可得 '+(id===8?3:5+4*id)+' 勋章、'+(id===8?2:4)+' 残页。击败后首胜另计。')):'')+
+      (kind===0?tip('合计 '+(members.length+1)+' 人 · 首领气血 '+n(B.worldHP(id))+' · 攻击 '+n(B.worldPower(id))+
+        '。2～5 人统一 100% 气血，奖励不分摊。第 6 轮起攻击 +15%，第 11 轮起提高至 30%'+
+        (drill?'。':'。伤害达标可得 '+(id===8?3:5+4*id)+' 勋章、'+(id===8?2:4)+' 残页。击败后首胜另计。')):'')+
       tray(act('close','再想想')+act(drill?'sim':'begin',drill?'开始试阵':kind===0?'确认挑战 · 消耗 1 次':'确认开战',code,'main')));
   }
   function begin(code,drill=false){
@@ -1165,7 +1166,7 @@ function create({G,read,panel,btn,popup,close,notify,safe,n,openView,save,key,ac
     case 'join':if(!B.join(s,id))return notify('需为挚友，队伍最多四位同伴');close();notify(b.party.includes(id)?'已加入仙盟队伍':'已撤下');return;
     case 'up':{const k=b.party.indexOf(id);if(k>0)[b.party[k-1],b.party[k]]=[id,b.party[k-1]];return}
     case 'choose':return invite();
-    case 'hero':return open('主角协战',tip('世界首领按开战时的属性、两门主动功法及应变位出战。主角的定身使首领当轮攻击降低 18%。游历、大比、切磋仅携带第一门功法。灵宠追击和法宝提供额外伤害。组队不占秘境挂机位置。'));
+    case 'hero':return open('主角协战',tip('主角按开战时的属性和功法顺序出战。主角的定身使首领当轮攻击降低 18%。游历、大比、切磋同样使用已装配的功法。灵宠追击和法宝提供额外伤害。组队不占秘境挂机位置。'));
     case 'links':return links();
     case 'joint':{
       const l=B.links[id],before=l.slice(0,2).map(j=>get(j)?.points),ok=B.joint(s,id);

@@ -658,7 +658,7 @@ function adventure(){
     <div class="mapDrop">${btn('x-go','通天塔 · '+s.paths.floor+' / 81','link',8)}${btn('tierGuide','难度与奖励','link')}${btn('relicGuide','神装图鉴','link')}</div>`,'map','zones');
 }
 function tierGuide(){
-  popup('难度与奖励',`<p class="jNote">每处秘境通关后可选下一档。破境只要求普通难度。开启连战后，通关或战败都会按原难度从第一关重来，无需等待重置。</p>
+  popup('难度与奖励',`<p class="jNote">表中为基础倍率，精英和首领另有调整。每处秘境通关后可选下一档。破境只要求普通难度。开启连战后，通关或战败都会按原难度从第一关重来，无需等待重置。</p>
     <div class="desc"><strong>在线 1 倍或 3 倍 · 离线固定 1 倍</strong>3 倍速下，每回合由 ${G.turnMs/1000} 秒缩短至 ${G.turnMs/3000} 秒。每次击杀独立结算，各档倍速的单次掉率相同。洞府产出和静修按实际时间计算。离线每次最多结算 ${G.CAP/3600000} 小时。</div>
     <table class="tierTable"><thead><tr><th>难度</th><th>气血</th><th>攻击</th><th>首领掉装</th><th>神装</th></tr></thead>
     <tbody>${G.tiers.map((d,i)=>`<tr><th>${d.name}</th><td>×${d.hp}</td><td>×${d.atk}</td><td>${dropPct(G.bossGearRate(i))}</td><td>×${d.drop}</td></tr>`).join('')}</tbody></table>
@@ -703,7 +703,7 @@ function zoneInfo(i,tier=0){
       const lock=G.lock(s,i,j);
       return `<button data-a="mode" data-id="${i*4+j}" aria-pressed="${j===tier}" class="tier${j}">${lock?ico('lock'):''}${t.name}</button>`;
     }).join('')}</div>
-    <div class="tierRates"><span>气血 <b>×${d.hp}</b></span><span>攻击 <b>×${d.atk}</b></span><span>神装掉率 <b>×${d.drop}</b></span></div>
+    <div class="tierRates"><span>基础气血 <b>×${d.hp}</b></span><span>基础攻击 <b>×${d.atk}</b></span><span>神装掉率 <b>×${d.drop}</b></span></div>
     <div class="bar routeHeading"><span>${len} 关 · ${z.elites.length} 精英</span><span>建议战力 <b class="gold">${short(goal)}</b></span></div>
     ${locked?'':fieldGuide(i,tier)+btn('scout','用当前配装试算各档 · 每档十轮 ›','link',i*4+tier)}
     <ol class="route" aria-label="点头像查看妖兽招式" style="--cols:${cols}">${z.mobs.map((a,j)=>{
@@ -951,43 +951,41 @@ function aptLine(i){
 }
 function elementHelp(){
   popup('五行合参',`<div class="phaseRow">${[0,3,1,4,2].map(i=>`<span>${elementBadge(i)}${G.schools[i].name}</span>`).join('')}</div>
-    <p>灵根决定个人天赋，宗门决定功法五行。装配两门功法会触发一种效果，任意组合都能获益。</p>
+    <p>灵根决定个人天赋，宗门决定功法五行。前两格决定五行效果，第三格也能参与跨宗连招。</p>
     <div class="desc"><strong>同源 · 稳定输出</strong>同系两门功法威力提高 3%，计入功法面板。</div>
     <div class="desc"><strong>相生 · 回复气血</strong>金生水、水生木、木生火、火生土、土生金。受生一方施法时额外回复气血上限的 2%。例如装配金、水两系，水系每次施法都会触发。</div>
     <div class="desc"><strong>相克 · 挑战强敌</strong>金克木、木克土、土克水、水克火、火克金。两门功法对精英和首领的额外直接伤害提高 5%，灼烧不计。</div>
-    <div class="desc"><strong>跨宗连招</strong>同一敌人，前后两次施法分属对应两宗即可触发，普攻不打断。应变技也可触发。</div>
+    <div class="desc"><strong>跨宗连招</strong>同一敌人，前后两次施法分属对应两宗即可触发，普攻不打断。</div>
     ${Object.entries({'23':'沧澜宫 × 玄天门','14':'赤霄殿 × 灵犀谷','04':'青云剑宗 × 赤霄殿','13':'沧澜宫 × 灵犀谷'}).map(([key,name])=>`<div class="desc"><strong>${name}</strong>${G.duo(...key.split('').map(Number)).join(' · ')}</div>`).join('')}
-    <p class="jNote">调序只改变施法优先级。定身不能打断秘境首领施法。灼烧覆盖旧效果，换敌后清除。</p>
+    <p class="jNote">每回合从左到右，施放第一门冷却完毕的功法。点 ⇄ 交换相邻功法。定身不能打断秘境首领施法。灼烧覆盖旧效果，换敌后清除。</p>
     <div class="actions">${btn('close','知道了','btn primary')}</div>`);
 }
-function selectReaction(id){
-  const available=G.spells.filter(sp=>s.known[sp.id]&&!s.active.includes(sp.id));
-  if(id<0){
-    popup('应变位 · 选择功法',`<p class="jNote">满足条件时优先施放，替代本回合出招。每名敌人最多一次，仍受功法冷却限制。</p>
-      <div class="reactionChoices">${available.map(sp=>btn('triggerPick',artIcon(sp)+sp.name+' · '+G.disciplines[sp.school],'btn',sp.id)).join('')}</div>
-      ${available.length?'':'<p>请再学习一门功法，或从主动位卸下一门。</p>'}
-      <div class="actions">${btn('close','取消')}${s.reaction?btn('triggerClear','卸下应变技'):''}</div>`);return;
-  }
-  if(!G.spells[id]||!s.known[id]||s.active.includes(id))return;
-  popup('应变 · '+G.spells[id].name,`<p>请选择自动施放的条件。每名敌人最多一次，基础功法额外伤害和治疗按 75% 计算。</p>
-    <div class="reactionChoices">${G.triggers.map((msg,i)=>btn('triggerSet',msg,'btn'+(s.reaction?.id===id&&s.reaction.when===i?' primary':''),id*4+i)).join('')}</div>
-    <div class="actions">${btn('triggerPick','换功法','btn',-1)}${btn('close','取消')}</div>`);
+function chooseReplacement(id){
+  popup('装配'+G.spells[id].name,`<p>选择一门功法替换，其他位置保持不变。</p>
+    <div class="artChoices">${s.active.map((old,j)=>{
+      const sp=G.spells[old];
+      return btn('replaceArt','第'+(j+1)+'格　'+artIcon(sp)+sp.name,'btn',id*3+j);
+    }).join('')}</div><div class="actions">${btn('close','取消')}</div>`);
 }
 function skills(){
   const link=G.resonance(s.active),current=s.sect===tabId,school=G.schools[tabId];
-  const reaction=s.reaction,chain=link&&G.duo(...s.active.map(i=>G.spells[i].school));
+  const schools=[...new Set(s.active.map(i=>G.spells[i].school))];
+  const chains=schools.flatMap((a,i)=>schools.slice(i+1).map(b=>G.duo(a,b))).filter(Boolean);
   return panel('宗门功法',`<div class="tabs">${G.schools.map((v,i)=>btn('tab',v.name,'tab '+(i===tabId?'chosen':''),i)).join('')}</div>
     <div class="studyNav"><span>${elementBadge(tabId)}${school.style} · ${current?X.ranks[s.paths.rank[tabId]]:s.sect<0?'尚未拜师':'他宗功法'}</span>
       ${current?btn('x-go','宗门事务','link',7):btn('school',s.sect<0?'前往拜师':'查看与转宗','link',tabId)}</div>
     ${aptLine(tabId)}
     <div class="castPanel">
-      <div class="activeSkills"><span>优先</span>${[0,1].map(j=>{
-        const id=s.active[j],sp=G.spells[id];return sp?btn('skill',artIcon(sp)+sp.name+ico('close'),'slot',id):'<span class="emptySlot">空位</span>';
-      }).join('')}${btn('swapOrder','调序','link',0,!link)}</div>
-      <div class="reactionSlot"><b>应变</b>${s.lv<9?'<span>筑基期解锁第三格</span>':btn('triggerPick',reaction?
-        G.spells[reaction.id].name+' · '+G.triggers[reaction.when]+'　›':'＋ 选择条件触发功法','link',-1)}</div>
-      <div class="castLink"><span>${link?`<b>${link.name}</b> · ${link.effect}`:'装配两门功法后触发五行效果'}</span>${btn('elements','五行合参','link')}</div>
-      ${chain?`<div class="comboHint">交替施法 · ${chain.join(' · ')}</div>`:''}
+      <div class="castCaption">从左到右，优先施放已冷却的功法</div>
+      <div class="activeSkills">${[0,1,2].map(j=>{
+        const id=s.active[j],sp=G.spells[id];
+        const swap=j?`<button data-a="swapOrder" data-id="${j-1}" class="swapArts" aria-label="交换第${j}、${j+1}格" ${sp?'':'disabled'}>⇄</button>`:'';
+        const slot=sp?`<button data-a="skill" data-id="${id}" class="slot" aria-label="卸下${sp.name}">${artIcon(sp)}${sp.name}${ico('close')}</button>`:
+          `<span class="emptySlot">${j<G.Plans.capacity(s)?'空位':'筑基解锁'}</span>`;
+        return swap+slot;
+      }).join('')}</div>
+      <div class="castLink"><span>${link?`前两格 · <b>${link.name}</b><br>${link.effect}`:'装配两门功法后触发五行效果'}</span>${btn('elements','五行合参','link')}</div>
+      ${chains.map(pair=>`<div class="comboHint">连招 · ${pair.join(' · ')}</div>`).join('')}
     </div>
     <p class="jNote schoolLaw"><strong>${G.disciplines[tabId]}</strong>　${G.artsHelp[tabId]}。</p>
     <div class="spellList">${G.schoolArts[tabId].map(sp=>{
@@ -996,8 +994,8 @@ function skills(){
       const note=s.active.length===1&&!active?G.resonance([s.active[0],id]).name:'';
       return `<div class="spell${active?' equippedArt':''}">${artIcon(sp)}<div class="spdesc">
         <h4>${sp.name}<small>${v?'第'+'一二三四五'[v-1]+'重':'未学'}${note?' · '+note:''}</small></h4>
-        <p>${spellText(sp)}</p>${reaction?.id===id?'<small class="jade">应变位 · '+G.triggers[reaction.when]+'</small>':''}${current&&v&&v<5?'<small>精进另需心得 '+G.insightCost(s,id)+' · 持有 '+n(s.paths.wisdom)+'</small>':''}${sp.rank&&!v?`<small class="artReq">传承条件 · ${artRequirement(sp)}</small>`:''}</div>
-        <div class="spBtns">${btn('fx-spell','演示','btn smallbtn',id)}${v&&reaction?.id!==id?btn('skill',active?'卸下':'装配','btn smallbtn',id):''}${current?btn('learn',unlock,'btn smallbtn primary',id,!!lock||v===5):!v?btn('school',s.sect<0?'前往拜师':'转宗学习','btn smallbtn',tabId):''}</div></div>`;
+        <p>${spellText(sp)}</p>${current&&v&&v<5?'<small>精进另需心得 '+G.insightCost(s,id)+' · 持有 '+n(s.paths.wisdom)+'</small>':''}${sp.rank&&!v?`<small class="artReq">传承条件 · ${artRequirement(sp)}</small>`:''}</div>
+        <div class="spBtns">${btn('fx-spell','演示','btn smallbtn',id)}${v?btn('skill',active?'卸下':'装配','btn smallbtn',id):''}${current?btn('learn',unlock,'btn smallbtn primary',id,!!lock||v===5):!v?btn('school',s.sect<0?'前往拜师':'转宗学习','btn smallbtn',tabId):''}</div></div>`;
     }).join('')}</div>
     ${J.quick(6,'修行流派 · '+(s.paths.style<0?'未选择':X.styles[s.paths.style][0]))}
     ${s.sect===1?'<p class="hint">已计入灵犀谷回复加成。</p>':''}`,'study','study');
@@ -1184,7 +1182,7 @@ function plans(){
     if(p){
       const st=p.style<0?'无流派':X.styles[p.style][0];
       const stat=preview.error||'预估战力 '+n(G.stats({...s,active:p.skills,paths:{...s.paths,style:p.style,companion:p.pet}},preview.equip).power);
-      info=[st,p.pet<0?'无灵宠':J.petName(p.pet),(p.skills.map(id=>G.spells[id].name).join('、')||'普攻')+(p.reaction?' / 应变 '+G.spells[p.reaction.id].name+'（'+G.triggers[p.reaction.when]+'）':''),stat].join(' · ');
+      info=[st,p.pet<0?'无灵宠':J.petName(p.pet),(p.skills.map(id=>G.spells[id].name).join('、')||'普攻'),stat].join(' · ');
       if(!preview.error)info+='<br>'+preview.equip.map(g=>g?G.itemName(g)+' +'+g.forge:'空').join(' / ');
     }
     return '<div class="desc"><strong>方案 '+(i+1)+'</strong><p>'+info+'</p><div class="actions">'+
@@ -1302,7 +1300,7 @@ function loadReport(){
     <div class="actions">${btn('settings','返回设置')}${btn('close','知道了','btn primary')}</div>`,'loadReport');
 }
 function settings(){
-  popup('洞府设置',`<div class="avHead"><small>${testing?'PixiJS 试玩 · V20.55':'仙府英姿　·　V20.55'}</small><strong>声画与观想</strong></div>
+  popup('洞府设置',`<div class="avHead"><small>${testing?'PixiJS 试玩 · V20.56':'仙府英姿　·　V20.56'}</small><strong>声画与观想</strong></div>
     ${testing?'<div class="rule"><span>独立试玩存档</span>'+btn('trial-report','查看试玩报告','link')+'</div>':''}
     <div class="avMenu">${btn('fx-sound',ico(s.quiet?'mute':'audio')+'音乐与音效','avCell') }${btn('fx-graphic',ico('cog')+'画质与省电','avCell')}
     ${btn('fx-show',ico('sword')+'演武观景','avCell') }${btn('fx-gallery',ico('lotus')+'破境回顾','avCell')}</div>
@@ -1541,18 +1539,19 @@ function act(a,id,target){
     case 'join':if(feedback(G.join(s,id),'拜入'+G.schools[id].name))openView('spells');break;
     case 'tab':tabId=id;break;
     case 'elements':elementHelp();break;
-    case 'triggerPick':selectReaction(id);break;
-    case 'triggerSet':{
-      const err=G.setTrigger(s,Math.floor(id/4),id%4);close();feedback(err,'应变位已更新');break;
+    case 'replaceArt':{
+      const err=G.toggleSkill(s,Math.floor(id/3),id%3);close();feedback(err,'已替换第'+(id%3+1)+'格');break;
     }
-    case 'triggerClear':G.setTrigger(s,-1);close();notify('已卸下应变技');break;
-    case 'swapOrder':if(s.active.length===2){s.active.reverse();notify('优先施放'+G.spells[s.active[0]].name)}break;
+    case 'swapOrder':if(G.swapArts(s,id))notify('已交换第'+(id+1)+'、'+(id+2)+'格');break;
     case 'learn':{
       const lvl=s.known[id];const err=G.learn(s,id);
       if(!err)FX?.reward('learn',id);
-      feedback(err,lvl?'功法已精进':s.active.includes(id)?'功法已学会并自动装配':'已学会，卸下其他功法后可装配');break
+      feedback(err,lvl?'功法已精进':s.active.includes(id)?'功法已学会并自动装配':'已学会，点装配可替换功法');break
     }
-    case 'skill':feedback(G.toggleSkill(s,id),s.active.includes(id)?'已装配':'已卸下');break;
+    case 'skill':
+      if(s.known[id]&&!s.active.includes(id)&&s.active.length===G.Plans.capacity(s))chooseReplacement(id);
+      else feedback(G.toggleSkill(s,id),s.active.includes(id)?'已装配':'已卸下');
+      break;
     case 'craft':if(feedback(G.craft(s,id),'炼成'+G.pills[id].name+' ×1'))FX?.reward('craft',id);break;
     case 'use':feedback(G.consume(s,id),id===2&&s.paths.effects[0]>s.clock?'清心丹已保留，凝元丹结束后生效':'服用'+G.pills[id].name);break;
     case 'plans':plans();break;
@@ -1619,7 +1618,7 @@ function announce(from){
   if(el.open)return;
   const str='突破至'+G.rank(s.lv);
   let unlock='';
-  if(from<9&&s.lv>=9)unlock='筑基成功 · 解锁应变位与世界首领，装备可强化至 +'+R.limit(9).forge+'，灵宠可升至 '+R.limit(9).pet+' 级';
+  if(from<9&&s.lv>=9)unlock='筑基成功 · 解锁第三格主动功法与世界首领，装备可强化至 +'+R.limit(9).forge+'，灵宠可升至 '+R.limit(9).pet+' 级';
   else if(from<5&&s.lv>=5)unlock=s.clears[0]?'寒月洞已开启':'通关青竹林后可进寒月洞';
   else if(from<4&&s.lv>=4)unlock=s.sect<0?'拜师后可学第二门功法':'可研习'+G.schoolArts[s.sect][1].name;
   if(view==='home'&&(!FX||s.reduced))float(str,'breakthrough');

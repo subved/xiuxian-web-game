@@ -35,7 +35,7 @@ test('五宗各五门，旧九门编号不变，二十五门均可习至五重',
       const before=s.stones;assert.ok(G.learn(s,sp.id));assert.equal(s.stones,before);
     }
   }
-  assert.deepEqual(s.active,[0,1]);assert.deepEqual(reload(s),s);
+  assert.deepEqual(s.active,[0,1,2]);assert.deepEqual(reload(s),s);
 });
 test('灵根不限制拜师，转宗保留旧功法、五宗贡献与身份，门派加成只取当前宗门',()=>{
   for(let root=0;root<5;root++){
@@ -122,6 +122,16 @@ test('同源只影响两门已装配功法，相生只在受生一方施法时�
   const p=G.stats(s),expected=Math.round(p.hp*(.035*factor+.02));
   assert.equal(compare([9,0]),expected);assert.ok(expected>compare([9]));
   assert.equal(compare([0,9]),compare([0]));
+});
+test('第三格享受完整功法效果，战力和实战均仅对前两格应用五行',()=>{
+  const s=battle([9,10,11]);
+  assert.equal(G.skillFactor(s,11),G.skillFactor(battle([11]),11));
+  const t=battle([0,10,9]);t.run.cd[0]=t.run.cd[10]=3;t.run.hp=1;
+  const single=battle([9]);single.run.hp=1;
+  const power=ids=>G.stats(battle(ids)).power;
+  assert.ok(Math.abs((power([0,10,9])-power([0,10]))-(power([9])-power([])))<=2);
+  const cast=G.beat(t,half),alone=G.beat(single,half);
+  assert.equal(cast.skill,alone.skill);assert.equal(cast.heal,alone.heal);assert.equal(cast.damage,alone.damage);
 });
 test('相克只加强精英和首领的直接法术伤害，普通怪和普攻不变',()=>{
   const damage=(ids,w,blocked=false)=>{

@@ -10,6 +10,13 @@ const num=(v:number,max=1e14,min=0)=>Number.isSafeInteger(v)&&v>=min&&v<=max;
 const vec=(v:number[],length:number,max=1e12)=>Array.isArray(v)&&v.length===length&&v.every(n=>num(n,max));
 const unique=(ids:number[])=>new Set(ids).size===ids.length;
 const check=(o:object)=>!!o&&Object.values(o).every(x=>typeof x==='boolean'||num(x));
+// Read-only compatibility with fights already paid for before V20.56.
+// The legacy max is checked here only; no new match uses these percentages.
+function archivedHP(m:M.Match){
+  const base=Math.round(1.099**P.bossLevel(m.target)*(m.target===8?1180:1580+m.target*75));
+  const scale=m.magic?([100,100,75,85,95,100][m.team.length]??100):100;
+  return Math.round(base*P.healthScale[m.difficulty!]!*scale/100);
+}
 function validFight(m:M.Match,b:M.Bonds){
   const form=m?.formation;
   if(form!==undefined&&(!num(form,2)||!m.drill||m.difficulty!==0||m.target!==P.formations[form]!.boss))return false;
@@ -26,18 +33,24 @@ function validFight(m:M.Match,b:M.Bonds){
   if(m.kind===0&&m.target===8&&(!m.magic||m.earned>2))return false;
   if(m.magic!==undefined){
     const a=m.magic;
-    if(m.teamDamage!==m.team.reduce((sum,u)=>sum+(u?.dealt??0),0)||m.team.length<2||
-      m.difficulty!==P.trialLevel||typeof m.drill!=='boolean')return false;
-    if(!a||m.teamDamage===undefined||!num(a.sect,4,-1)||!Array.isArray(a.active)||a.active.length>2||
+    if(m.kind===0&&form===undefined){
+      if(m.teamDamage!==m.team.reduce((sum,u)=>sum+(u?.dealt??0),0)||m.team.length<2||
+        m.difficulty!==P.trialLevel||typeof m.drill!=='boolean')return false;
+    }else if(m.rules!==56)return false;
+    if(!a||!num(a.sect,4,-1)||!Array.isArray(a.active)||a.active.length>3||
       !a.active.every(i=>num(i,24))||!unique(a.active)||!vec(a.cd,25,10)||!vec(a.factors,25,100000)||
-      a.ember!==undefined&&(!a.ember||!num(a.ember.turns,2,1)||!num(a.ember.damage,1e12,1))||
-      a.reaction!==undefined&&(!a.reaction||!num(a.reaction.id,24)||a.active.includes(a.reaction.id)||!num(a.reaction.when,3)))return false;
+      a.ember!==undefined&&(!a.ember||!num(a.ember.turns,2,1)||!num(a.ember.damage,1e12,1)))return false;
   }
+  if(m.rules!==undefined&&(m.rules!==56||!m.magic))return false;
   if(m.peak!==undefined&&(m.kind!==0||form!==undefined||!num(m.peak,m.max)))return false;
   if(m.drill!==undefined||m.difficulty!==undefined||m.tally!==undefined){
     if(m.kind!==0||typeof m.drill!=='boolean'||!num(m.difficulty!,2)||!m.tally||
       !num(m.tally.uses,m.turn)||!num(m.tally.damage)||!num(m.tally.blocked))return false;
-    if(form===undefined&&m.max!==P.worldHP(m.target,m.magic?m.team.length:5,m.difficulty!))return false;
+    if(form===undefined){
+      if(m.rules===56){
+        if(m.max!==P.worldHP(m.target)||m.power!==P.worldPower(m.target))return false;
+      }else if(m.max!==archivedHP(m))return false;
+    }
   }
   for(const k of ['combo','auto','first'] as const)if(typeof m[k]!=='boolean')return false;
   if(![m.power,m.shield,m.minions,m.poison,m.burn,m.phase,m.weaken,m.mastery,m.tactic,m.ward].every(n=>num(n)))return false;

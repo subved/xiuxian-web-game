@@ -25,6 +25,22 @@ test('V11 战斗中升级，旧开关及待生效的标记不再影响出招或�
   assert.equal(G.beat(r,half).counter,'凝冰覆鳞');assert.ok(r.run.ward);
   assert.deepEqual(reload(r),r);assert.equal(G.lock(r,1,1),'');
 });
+test('前两境沿用原数值，中段加强，普通末两境平滑过渡，旧战斗换敌后切换',()=>{
+  for(const z of G.zones)for(let tier=0;tier<4;tier++){
+    const w=z.mobs.length-1,now=G.monster(z.i,w,tier),old=G.foe({rules:55,z:z.i,w,tier});
+    if(z.i<2)assert.deepEqual(now,old);
+    if(z.i>=4&&z.i<=6)assert.ok(now.hp>old.hp&&now.atk>old.atk);
+    if(z.i>=8&&!tier)assert.ok(now.hp<old.hp&&now.atk<old.atk);
+  }
+  const s=enter(9,0,true),b=s.run;delete b.rules;
+  b.enemy=G.foe({...b,rules:55}).hp;
+  const t=reload(s);assert.equal(t.run.rules,55);assert.equal(t.run.enemy,b.enemy);
+  assert.ok(G.foe(t.run).hp>G.foe(b).hp);
+  const x=enter(4,1);delete x.run.rules;x.run.between=1;x.run.enemy=0;
+  const y=reload(x);G.beat(y,half);
+  assert.equal(y.run.rules,56);assert.equal(y.run.w,1);
+  assert.equal(y.run.enemy,G.foe(y.run).hp);assert.deepEqual(reload(y).run,y.run);
+});
 test('十处秘境四档难度均不可手动追击，旧冷却可读档且不影响敌技',()=>{
   for(const z of G.zones)for(const tier of [0,1,2,3])for(const boss of [true,false]){
     const s=enter(z.i,tier,boss);s.run.turn=1;
@@ -88,7 +104,7 @@ test('难度倍率只影响秘境，神装概率边界精确，普通神装与�
       assert.equal(it.q,5);assert.equal(it.seal,boss?2:undefined);
       assert.equal(G.rollRelic(s,8,boss,()=>edge,tier),null);
     }
-    const b={trial:6,z:3,w:G.zones[3].mobs.length-1,tier};assert.equal(G.foe(b).hp,215*210);
+    const b={trial:6,z:3,w:G.zones[3].mobs.length-1,tier};assert.equal(G.foe(b).hp,570*210);
     assert.equal(G.special(b,2),null);assert.equal(G.special(b,4)[0],'蚀魂');
     assert.deepEqual(G.foe({tower:3,tier}),G.X.guardian(3));
   }

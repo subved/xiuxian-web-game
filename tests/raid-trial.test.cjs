@@ -16,7 +16,7 @@ test('原七位首领共享一次，旧难度参数均进入试炼，免费试�
     assert.ok(B.begin(G,s,0,i,d));
     const b=s.bonds,m=b.raid;
     assert.equal(m.difficulty,1);
-    assert.equal(m.max,3*Math.round(1.099**(18+i*9)*(1580+i*75)));
+    assert.equal(m.max,B.worldHP(i));
     assert.equal(m.max,ref.bonds.raid.max);assert.equal(m.power,ref.bonds.raid.power);
     while(B.turn(G,s))reload(s);
     assert.ok(m.status);b.raid=null;
@@ -90,10 +90,10 @@ test('试炼落败保留实际伤害进度，护盾与小怪不计，朱雀涅�
 test('旧普通和绝境战斗按原血量续打，跨日新开正式战一律为试炼',()=>{
   for(const old of [0,2]){
     const s=party();assert.ok(B.begin(G,s,0,3));
-    const m=s.bonds.raid;delete m.peak;delete m.teamDamage;delete m.magic;
+    const m=s.bonds.raid;delete m.rules;delete m.peak;delete m.teamDamage;delete m.magic;
     if(!old){delete m.difficulty;delete m.drill;delete m.tally}
     else m.difficulty=old;
-    m.max=m.hp=m.max/3*B.healthScale[old];
+    m.max=m.hp=Math.round(1.099**45*(1580+3*75))*B.healthScale[old];
     const t=reload(s);assert.equal(t.bonds.raid.max,m.max);
     B.turn(G,t);B.surrender(t);t.bonds.raid=null;
     G.advance(t,t.clock+B.day);assert.ok(B.begin(G,t,0,3));

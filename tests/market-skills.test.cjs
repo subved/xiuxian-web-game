@@ -51,23 +51,43 @@ test('灵果宴不超过一天，离线到期、切换与校时不放大加成',
   G.advance(s,s.clock+86400000,half,{offline:true});
   assert.equal(X.petAttack(s),base);
 });
-test('第三格筑基解锁，四种触发条件只占一回合且同一敌人仅触发一次，配装和读档保留',()=>{
-  for(let i=0;i<4;i++){
-    const s=role(8);s.known.fill(1);s.active=[0,1];
-    assert.match(G.setTrigger(s,2,i),/筑基/);
-    s.lv=18;assert.ok(G.setTrigger(s,0,i));assert.equal(G.setTrigger(s,2,i),'');G.Plans.save(s,1);
-    G.setTrigger(s,-1);assert.equal(G.applyPlan(s,1),'');assert.deepEqual(s.reaction,{id:2,when:i});
-    assert.equal(G.start(s,0),'');const b=s.run;
-    b.w=G.zones[0].mobs.length-1;b.enemy=Math.ceil(G.foe(b).hp*.2);
-    if(!i)b.hp=1;if(i===2)b.ember={damage:2,turns:2};
-    const e=G.beat(s,half);
-    assert.equal(e.skill,'斩月式');assert.match(e.combo,/应变/);assert.equal(b.cd[0],0);
-    assert.deepEqual(reload(s).reaction,s.reaction);
-    const book=G.partyArts(s);if(i===2)book.ember={damage:2,turns:2};
-    const casts=Array.from({length:20},()=>G.raidCast(book,{hp:15,max:100,atk:10},10,100,false).id);
-    assert.equal(casts.filter(id=>id===2).length,1);
-    s.reaction.id=0;assert.throws(()=>reload(s));
+test('筑基开放第三主动位，按顺序循环施放，冷却独立，调序和配装读档可保留',()=>{
+  const s=role(8);s.known.fill(1);s.active=[0,1];
+  assert.ok(G.toggleSkill(s,2));assert.throws(()=>reload({...s,active:[0,1,2]}));
+  s.lv=9;assert.equal(G.toggleSkill(s,2),'');G.Plans.save(s,1);
+  assert.ok(G.toggleSkill(s,3));assert.ok(G.swapArts(s,1));assert.deepEqual(s.active,[0,2,1]);
+  assert.equal(G.swapArts(s,2),false);assert.ok(G.toggleSkill(s,0,2));
+  assert.equal(G.toggleSkill(s,3,0),'');assert.deepEqual(s.active,[3,2,1]);
+  assert.equal(G.applyPlan(s,1),'');assert.deepEqual(reload(s).active,[0,1,2]);
+  const book=G.partyArts(s);
+  const casts=Array.from({length:24},()=>G.raidCast(book,{hp:100,max:100,atk:10},1000,1000,false).id);
+  assert.deepEqual(casts.slice(0,4),[0,1,2,0]);
+  assert.ok(casts.filter(id=>id===2).length>=2);
+  assert.equal(G.start(s,0),'');const b=s.run;b.cd[0]=b.cd[1]=3;
+  assert.equal(G.beat(s,half).skill,'斩月式');
+  assert.equal(b.cd[2],G.spells[2].cd);assert.deepEqual(reload(s).active,[0,1,2]);
+  assert.throws(()=>reload({...s,active:[0,1,2,3]}));
+});
+test('四种旧条件都迁入第三格，配装同样保留，重复、越界和未学功法拒绝读入',()=>{
+  for(let when=0;when<4;when++){
+    const s=role(18);s.known.fill(1);s.active=[0,1];G.Plans.save(s,0);
+    s.reaction={id:2,when};s.plans[0].reaction={id:3,when};
+    const t=reload(s);assert.deepEqual(t.active,[0,1,2]);assert.equal(t.reaction,undefined);
+    assert.equal(t.plans[0].reaction,undefined);assert.equal(G.applyPlan(t,0),'');
+    assert.deepEqual(reload(t).active,[0,1,3]);
+    for(const reaction of [{id:1,when},{id:2,when:4},{id:25,when}])assert.throws(()=>reload({...s,reaction}));
+    s.known[2]=0;assert.throws(()=>reload(s));
   }
+});
+test('满格可直接替换和交换相邻两格，未筑基显示锁定',()=>{
+  const s=role(8);G.join(s,0);s.known.fill(1);s.active=[0,1];
+  const show=()=>{const p=ui({[key]:JSON.stringify(s)});p.click('#nav-spells');return p};
+  const early=show();assert.match(early.document.querySelector('.activeSkills').textContent,/筑基解锁/);
+  s.lv=18;s.active.push(2);const p=show();
+  go(p,'swapOrder',1);assert.deepEqual(p.state().active,[0,2,1]);
+  const id=G.schoolArts[0][3].id;
+  go(p,'skill',id);go(p,'replaceArt',id*3+1);assert.deepEqual(p.state().active,[0,id,1]);
+  go(p,'skill',id);assert.deepEqual(p.state().active,[0,1]);
 });
 test('五宗积累与四种跨宗连招共用主角功法逻辑，按施法顺序双向触发',()=>{
   const s=role(36);s.known.fill(1);
@@ -85,7 +105,7 @@ test('五宗积累与四种跨宗连招共用主角功法逻辑，按施法顺�
     assert.ok(run([id],Array(count).fill(id)).at(-1).notes.includes(note),note);
 });
 test('带第三格的挂机结算在线一倍速、离线和断点续打结果一致',()=>{
-  const s=role(22);s.clears.fill(5);s.known.fill(2);s.active=[9,6];G.setTrigger(s,12,3);
+  const s=role(22);s.clears.fill(5);s.known.fill(2);s.active=[9,6,12];
   G.setSpeed(s,1);assert.equal(G.start(s,3),'');const t=reload(s);
   G.advance(s,s.clock+63000,half,{offline:true});
   let part=t;

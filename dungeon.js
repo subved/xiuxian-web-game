@@ -67,13 +67,10 @@
   }, Symbol.toStringTag, { value: "Module" }));
   const index = (n) => Number.isInteger(n) && n >= 0 && n < 3;
   const unique = (values) => new Set(values).size === values.length;
-  function validTrigger(s, ids, t) {
-    return t === void 0 || !!t && s.lv >= 9 && Number.isInteger(t.id) && !!s.known[t.id] && !ids.includes(t.id) && Number.isInteger(t.when) && t.when >= 0 && t.when <= 3;
-  }
+  const capacity = (s) => s.lv >= 9 ? 3 : 2;
   function valid(s) {
-    if (!validTrigger(s, s.active, s.reaction)) return false;
     if (s.plans === void 0) return true;
-    return Array.isArray(s.plans) && s.plans.length === 3 && s.plans.every((p) => p === null || !!p && Number.isInteger(p.style) && p.style >= -1 && p.style < 5 && (p.style < 0 || s.sect >= 0) && Number.isInteger(p.pet) && (p.pet === -1 || !!s.paths.pets[p.pet]) && Array.isArray(p.skills) && p.skills.length <= 2 && unique(p.skills) && p.skills.every((i) => Number.isInteger(i) && s.known[i]) && validTrigger(s, p.skills, p.reaction) && Array.isArray(p.ids) && p.ids.length === 4 && unique(p.ids.filter((x) => x !== null)) && p.ids.every((id) => id === null || Number.isSafeInteger(id) && id > 0 && id < s.uid));
+    return Array.isArray(s.plans) && s.plans.length === 3 && s.plans.every((p) => p === null || !!p && Number.isInteger(p.style) && p.style >= -1 && p.style < 5 && (p.style < 0 || s.sect >= 0) && Number.isInteger(p.pet) && (p.pet === -1 || !!s.paths.pets[p.pet]) && Array.isArray(p.skills) && p.skills.length <= capacity(s) && unique(p.skills) && p.skills.every((i) => Number.isInteger(i) && s.known[i]) && Array.isArray(p.ids) && p.ids.length === 4 && unique(p.ids.filter((x) => x !== null)) && p.ids.every((id) => id === null || Number.isSafeInteger(id) && id > 0 && id < s.uid));
   }
   function kept(s, g) {
     var _a;
@@ -83,7 +80,7 @@
     var _a;
     if (!index(i)) return false;
     const entries = (_a = s.plans) != null ? _a : s.plans = [null, null, null];
-    entries[i] = { ...s.reaction ? { reaction: { ...s.reaction } } : {}, ids: s.equip.map((g) => {
+    entries[i] = { ids: s.equip.map((g) => {
       var _a2;
       return (_a2 = g == null ? void 0 : g.id) != null ? _a2 : null;
     }), style: s.paths.style, pet: s.paths.companion, skills: s.active.slice() };
@@ -107,7 +104,7 @@
     if (p.ids.some((id, j) => id !== null && !equip[j])) return { error: "方案中的装备已失效，请重新保存" };
     const rest = inventory.filter((g) => !p.ids.includes(g.id)), bag = rest.filter((g) => g.q !== 5);
     if (bag.length > limit) return { error: "请先为换下的装备腾出行囊空间" };
-    return { equip, bag, vault: rest.filter((g) => g.q === 5), reaction: p.reaction && { ...p.reaction }, active: p.skills.slice(), style: p.style, pet: p.pet };
+    return { equip, bag, vault: rest.filter((g) => g.q === 5), active: p.skills.slice(), style: p.style, pet: p.pet };
   }
   function apply(s, i, limit) {
     const plan = preview(s, i, limit);
@@ -116,8 +113,6 @@
     s.bag = plan.bag;
     s.vault = plan.vault;
     s.active = plan.active;
-    if (plan.reaction) s.reaction = plan.reaction;
-    else delete s.reaction;
     s.paths.style = plan.style;
     s.paths.companion = plan.pet;
     return "";
@@ -125,12 +120,12 @@
   const Plans = /* @__PURE__ */ Object.freeze(/* @__PURE__ */ Object.defineProperty({
     __proto__: null,
     apply,
+    capacity,
     clear,
     kept,
     preview,
     save,
-    valid,
-    validTrigger
+    valid
   }, Symbol.toStringTag, { value: "Module" }));
   Object.assign(globalThis, { YunCombat: Combat, YunRoutes: Routes, YunPlans: Plans });
 })();

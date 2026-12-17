@@ -20,11 +20,15 @@ export const trialLevel=1;
 // Keep the seven historical world ids and the expedition lion (7) stable.
 export const worldIds=[8,0,1,2,3,4,5,6];
 export const bossLevel=(id:number)=>id===8?9:18+id*9;
-export const partyScale=(size:number)=>[100,100,75,85,95,100][size]??100;
-export function worldHP(id:number,size:number,difficulty=trialLevel){
+// Fixed per boss, indexed by the original boss id. The expedition lion
+// is not a world boss. Neither team size nor player power enters this table.
+const fortitude=[2.1,3.4,3.9,5.7,5.1,7.25,9.8,0,2.45];
+const force=[58,64,63,74,77,84,94,0,44];
+export function worldHP(id:number){
   const base=Math.round(1.099**bossLevel(id)*(id===8?1180:1580+id*75));
-  return Math.round(base*healthScale[difficulty]!*partyScale(size)/100);
+  return Math.round(base*healthScale[trialLevel]!*fortitude[id]!);
 }
+export const worldPower=(id:number)=>Math.round(1.099**bossLevel(id)*force[id]!);
 export const victoryId=(id:number)=>id===8?7:id;
 export function lock(s:Character,kind:number,id:number,drill=false){
   const b=bonds(s),d=bossDay(s);
@@ -73,9 +77,10 @@ export function begin(G:World,s:Character,kind:number,target:number,legacyLevel=
   }
   const lv=kind===0?bossLevel(target):kind===3?teamLevel(s,target):s.lv;
   const base=1.099**lv;
-  const max=kind===0?worldHP(target,team.length,difficulty):Math.round(base*(kind===3?155:kind===1?550:750));
+  const realm=Math.floor(lv/9);
+  const max=kind===0?worldHP(target):Math.round(base*(kind===3?350+realm*425:kind===1?1120+realm*665:1600+realm*920));
   const art=s.active[0]??-1;
-  const m:Match={kind,target,when:d,turn:0,cap:kind===0?15:10,team,hp:max,max,power:Math.round(base*(kind===0?(target===8?30:38):kind===3?26:28)),
+  const m:Match={rules:56,kind,target,when:d,turn:0,cap:kind===0?15:10,team,hp:max,max,power:kind===0?worldPower(target):Math.round(base*(kind===3?28+realm*6:kind===1?30+realm*7:38+realm*9)),
     shield:0,minions:0,poison:0,burn:0,charge:0,weaken:0,phase:0,logs:[],status:0,earned:0,first:false,
     auto:true,focus:0,tactic:0,pair:combo(s,ids),pet:G.X.petAttack(s),artifact:s.paths.artifact,combo:false,
     art,mastery:art<0?0:s.known[art]!,ward:b.partners.reduce((v,m)=>ids.includes(m.id)?Math.max(v,m.pledge+1):v,0),event:0};
@@ -83,7 +88,8 @@ export function begin(G:World,s:Character,kind:number,target:number,legacyLevel=
     m.difficulty=difficulty;m.drill=drill;m.tally={uses:0,damage:0,blocked:0};
   }
   if(formation!==undefined)prepare(G,m,formation);
-  if(kind===0&&formation===undefined){m.teamDamage=0;m.magic=G.partyArts(s)}
+  if(kind===0&&formation===undefined)m.teamDamage=0;
+  m.magic=G.partyArts(s);
   b.raid=m;
   if(kind===0&&!drill)b.worldDay=d;
   if(kind===1)b.expDay=d;

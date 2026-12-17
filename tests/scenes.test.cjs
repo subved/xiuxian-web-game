@@ -8,7 +8,7 @@ const read=f=>fs.readFileSync(path.join(base,f),'utf8');
 function setup(fps=60){
   const start=1700000000000;
   const s=G.fresh(start,()=>.4);
-  G.chooseRole(s,'male','行舟');s.lv=72;s.auto=false;
+  G.chooseRole(s,'male','行舟');s.lv=80;s.auto=false;
   for(const i of [0,2,5,8]){
     B.meet(s,i);Object.assign(s.bonds.people[i],{points:255,chapter:3});B.join(s,i);
   }
@@ -72,9 +72,9 @@ function setup(fps=60){
   }
   return {ctrl,scene,click,get,state,tick,poses,events,urls,art:window.YunScenery,settings};
 }
-test('V20.55 快照对照，70 组挂机、280 场试炼与 2061 个结算回合',()=>{
+test('V20.56 快照对照，70 组挂机、280 场试炼与 2446 个结算回合',()=>{
   assert.deepEqual(require('./combat-equivalence.cjs').compare(base),{
-    duels:280,rounds:2061,checksum:'b71f5d6ad35595f61663e1c01b4caaf68272f3122360e9d19fde9a404b586478'
+    duels:280,rounds:2446,checksum:'818e4c9bc40dc7bbdc7dad70a0965333ddf1cb62d359afaf1824912d54e0b326'
   });
 });
 for(const fps of [30,60])for(const quick of [false,true]){
@@ -90,7 +90,7 @@ for(const fps of [30,60])for(const quick of [false,true]){
     const strikes=t.events.filter(e=>e.reply>=0);
     assert.equal(strikes.length,15);
     for(const e of strikes)assert.ok(t.poses.get(e.turn)?.has(1),'missing counter '+e.turn);
-    assert.equal(t.state().bonds.medals,23);
+    assert.equal(t.state().bonds.medals,11);
     assert.ok(sky===get('.partySky'));assert.ok(line===get('.yLineup'));
     assert.ok(scene().sleeping);click('finish');assert.equal(scene(),undefined);
     assert.ok(!get('.partySky'));

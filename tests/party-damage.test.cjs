@@ -9,7 +9,7 @@ function team(size=2,lv=18){
   }
   return s;
 }
-test('八位共用次数，狼王从筑基起开放，金狮不占首领位置，人数只影响气血',()=>{
+test('八位共用次数，狼王从筑基起开放，金狮不占首领位置，人数不改变气血与奖励',()=>{
   assert.deepEqual(B.worldIds,[8,0,1,2,3,4,5,6]);
   assert.ok(B.lock(team(2,8),0,8));assert.ok(B.lock(team(1,9),0,8));
   for(const size of [2,3,4,5]){
@@ -17,7 +17,7 @@ test('八位共用次数，狼王从筑基起开放，金狮不占首领位置�
     assert.equal(B.lock(s,0,8),'');assert.ok(B.lock(s,0,0));assert.ok(B.lock(s,0,7));
     assert.ok(B.begin(G,s,0,8));
     const m=s.bonds.raid;assert.equal(m.team.length,size);
-    assert.equal(m.max,Math.round(B.worldHP(8,5)*[75,85,95,100][size-2]/100));
+    assert.equal(m.max,B.worldHP(8));
     m.team[0].atk=1e6;B.turn(G,s);
     assert.equal(m.teamDamage,m.max);assert.equal(m.status,1);
     const b=reload(s).bonds;
@@ -27,6 +27,34 @@ test('八位共用次数，狼王从筑基起开放，金狮不占首领位置�
     assert.ok(B.begin(G,s,0,8,0,true));B.surrender(s);
     assert.deepEqual([s.bonds.medals,s.bonds.shards],[8,2]);
   }
+});
+test('八位世界首领同一血量与攻击，2～5 人均可试阵，血量超过旧满队两倍，威压分段提高',()=>{
+  for(const k of B.worldIds){
+    const base=1.099**B.bossLevel(k);
+    assert.ok(B.worldHP(k)>6*Math.round(base*(k===8?1180:1580+k*75)));
+    assert.ok(B.worldPower(k)>Math.round(base*(k===8?30:38)));
+    for(const size of [2,3,4,5]){
+      const s=team(size,80);assert.ok(B.begin(G,s,0,k,0,true));
+      const m=s.bonds.raid;
+      assert.deepEqual([m.max,m.hp,m.power,m.cap],[B.worldHP(k),B.worldHP(k),B.worldPower(k),15]);
+      for(const u of m.team){u.atk=1;u.hp=u.max=1e7}
+      while(m.turn<11)assert.ok(B.turn(G,s));
+      assert.deepEqual(m.logs.filter(x=>x.includes('威压')).map(x=>x.match(/\d+%/)[0]),['30%','15%']);
+      assert.deepEqual(reload(s).bonds.raid,m);
+    }
+  }
+});
+test('旧双人战斗带应变功法续打，不重算血量、不重复扣次，新开试阵固定满血',()=>{
+  const s=team();s.known.fill(1);s.active=[0,1];B.begin(G,s,0,0);
+  const m=s.bonds.raid;delete m.rules;m.magic.reaction={id:2,when:3};
+  m.max=Math.round(3*Math.round(1.099**18*1580)*.75);m.hp=m.max-100;
+  m.teamDamage=m.team[0].dealt=100;m.power=Math.round(1.099**18*38);
+  const t=reload(s),b=t.bonds;
+  assert.deepEqual(b.raid.magic.active,[0,1,2]);assert.equal(b.raid.magic.reaction,undefined);
+  assert.equal(b.raid.hp,m.hp);assert.equal(b.raid.max,m.max);
+  B.turn(G,t);assert.ok(b.raid.teamDamage>=100);B.surrender(t);b.raid=null;
+  assert.equal(B.begin(G,t,0,0),false);assert.ok(B.begin(G,t,0,0,0,true));
+  assert.equal(b.raid.max,B.worldHP(0));
 });
 test('狼啸、撕咬和群攻可续打，伤害汇总包含同伴，未满队不按人头分奖',()=>{
   for(const size of [2,3,4,5]){
@@ -68,24 +96,24 @@ test('涅槃可使累计超过一条血，满额仍需击败才有首胜。承�
   assert.ok(m.hp>0&&m.teamDamage>m.max);assert.equal(B.progress(m),1);B.surrender(s);
   assert.deepEqual([s.bonds.medals,s.bonds.shards,s.bonds.victories],[13,4,0]);
   const old=team();B.begin(G,old,0,0);const prior=old.bonds.raid;
-  delete prior.magic;delete prior.teamDamage;
-  prior.hp=prior.max=B.worldHP(0,5);prior.peak=7000;prior.earned=1;
+  delete prior.rules;delete prior.magic;delete prior.teamDamage;
+  prior.hp=prior.max=3*Math.round(1.099**18*1580);prior.peak=7000;prior.earned=1;
   const t=reload(old);B.turn(G,t);
   const next=t.bonds.raid;
   assert.equal(next.teamDamage,7000+next.team.reduce((n,u)=>n+u.dealt,0));
   assert.deepEqual(reload(t),t);
 });
-test('世界首领主角锁定两门主动和应变，刷新与改装不影响在途战斗，拒绝损坏的战斗记录',()=>{
-  const s=team(2,27);s.known.fill(2);s.active=[12,13];G.setTrigger(s,2,2);
-  B.begin(G,s,0,1);const t=reload(s);t.active=[6,9];delete t.reaction;
+test('世界首领主角锁定三门主动功法，刷新与改装不影响在途战斗，拒绝损坏的战斗记录',()=>{
+  const s=team(2,27);s.known.fill(2);s.active=[12,13,2];
+  B.begin(G,s,0,1);const t=reload(s);t.active=[6,9];
   const ids=[];
   for(let i=0;i<4;i++){
     B.turn(G,s,false,e=>ids.push(e.art));B.turn(G,t);
     assert.deepEqual(s.bonds.raid,reload(t).bonds.raid);
   }
-  assert.deepEqual(ids.slice(0,3),[12,2,13]);
+  assert.deepEqual(ids.slice(0,3),[12,13,2]);
   for(const bad of [m=>m.magic.active=[1,1],m=>m.magic.cd[0]=99,m=>m.magic.weave.cold=2,
-    m=>m.magic.reaction.id=12,m=>m.teamDamage=-1,m=>m.max++]){
+    m=>m.magic.active.push(1),m=>m.power++,m=>m.teamDamage=-1,m=>m.max++]){
     const x=structuredClone(s);bad(x.bonds.raid);assert.throws(()=>reload(x));
   }
 });
@@ -93,7 +121,7 @@ test('界面两人可挑战狼王、查看累计伤害和战报，其他首领�
   const s=team(2,9),p=ui({[key]:JSON.stringify(s)});
   p.click('#nav-bonds');p.click('page',4);
   assert.equal(p.document.querySelectorAll('.yBoss').length,8);
-  p.click('prep',8);assert.match(p.document.querySelector('#popup').textContent,/2 人.*75%/);
+  p.click('prep',8);assert.match(p.document.querySelector('#popup').textContent,/2 人.*100%.*第 6 轮.*第 11 轮/);
   p.click('begin',8);p.click('run');p.click('step');p.click('quit');p.click('surrender');
   assert.match(p.document.querySelector('#sheet').textContent,/全队累计伤害/);
   assert.equal(p.state().bonds.raid.team.length,2);

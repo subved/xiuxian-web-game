@@ -87,7 +87,7 @@ function run(school=0,seed=931,expanded=false){
     }
     if(expanded){
       const third=G.schoolArts[school][2].id;
-      if(s.known[third]&&!s.reaction)assert.equal(G.setTrigger(s,third,school===1?0:3),'');
+      if(s.known[third]&&s.active.length<3&&!s.active.includes(third))assert.equal(G.toggleSkill(s,third),'');
       if(x.fruit>=1500&&x.companion>=0&&!(x.feast>s.clock))act('feast',24);
       for(const i of [4,2,1,3,0]){
         const over=x[X.wares[i][0]]-2000;

@@ -13,9 +13,11 @@ export function formationInfo(s:Character){
   return formations.map((entry,i)=>({...entry,floor:floorFor(date,i),
     turns:book?.week===week(date)?book.times[i]:0,best:book?.best[i]||0}));
 }
-export function formationStats(G:World,day:number,k:number){
-  const guard=G.X.guardian(floorFor(day,k));
-  return {max:Math.round(guard.hp*[3.05,5.04,4.725][k]!),power:Math.round(guard.atk*.78)};
+export function formationStats(G:World,day:number,k:number,legacy=false){
+  // Weekly formations have their own weights, independent of solo tower scaling.
+  const guard=G.X.guardian(floorFor(day,k),true);
+  const weights=legacy?[3.05,5.04,4.725]:[4.1,6.1,5.8];
+  return {max:Math.round(guard.hp*weights[k]!),power:Math.round(guard.atk*(legacy?.78:.91))};
 }
 export function prepare(G:World,m:Match,k:number){
   const def=formations[k]!,stats=formationStats(G,m.when,k);

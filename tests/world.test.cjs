@@ -224,8 +224,8 @@ test('宗门差异、学习限制、装配上限、转宗保留技能并自动�
   assert(G.learn(s,1));G.learn(s,0);assert.deepEqual(s.active,[0]);
   G.start(s,0);assert.equal(G.beat(s,half).skill,'流云剑诀');G.finish(s,'leave');
   s.stones=5000;s.lv=9;G.learn(s,1);G.join(s,1);G.learn(s,3);
-  assert(G.toggleSkill(s,3));assert.equal(s.active.length,2);
-  G.toggleSkill(s,0);G.toggleSkill(s,3);assert.deepEqual(s.active,[1,3]);assert.equal(s.known[0],1);
+  assert.deepEqual(s.active,[0,1,3]);
+  G.toggleSkill(s,0);assert.deepEqual(s.active,[1,3]);assert.equal(s.known[0],1);
   G.join(s,2);assert(G.stats(s).hp>400);
 });
 

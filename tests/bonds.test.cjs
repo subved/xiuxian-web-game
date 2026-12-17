@@ -107,7 +107,12 @@ test('世界首领仅一次，七个目标共享额度，跨午夜续战不占�
 });
 test('胜负和四档奖励一次结算，所有首领均可击败，战报和阵容可恢复',()=>{
   for(let i=0;i<7;i++){
-    let s=team(80);assert.ok(B.begin(G,s,0,i));
+    let s=require('./endgame.cjs').endgame(1);s.active.push(12);
+    for(const id of [0,2,5,6]){
+      B.meet(s,id);Object.assign(s.bonds.people[id],{points:800,chapter:8,lv:80,skill:6,gear:5});
+      assert.ok(B.join(s,id));
+    }
+    assert.ok(B.begin(G,s,0,i));
     const before=structuredClone(s.bonds.raid.team);assert.equal(before.length,5);
     for(let t=0;t<16&&!s.bonds.raid.status;t++){
       assert.ok(B.turn(G,s));s=restore(s);
@@ -117,6 +122,8 @@ test('胜负和四档奖励一次结算，所有首领均可击败，战报和�
     assert.equal(B.turn(G,s),false);assert.equal(B.surrender(s),false);
     b.raid=null;assert.equal(B.begin(G,s,0,0),false);
   }
+  const bare=team(80);assert.ok(B.begin(G,bare,0,6));while(B.turn(G,bare)){}
+  assert.equal(bare.bonds.raid.status,2);
   const solo=team(18,[0]);B.begin(G,solo,0,0);while(B.turn(G,solo)){}
   assert.equal(solo.bonds.raid.status,2);solo.bonds.raid=null;
   assert.equal(B.begin(G,solo,0,0),false);

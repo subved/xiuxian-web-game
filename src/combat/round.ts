@@ -110,6 +110,8 @@ function alliesAttack(G:World,s:Character,m:Match,z:number,t:number,history:Hist
 }
 function retaliate(m:Match,z:number,t:number,aura:number,protector:Unit|undefined,history:History,cast?:Cast){
   const live=alive(m),strong=t%3===0;
+  const pressure=m.rules===56&&z>=0?(t>=11?30:t>=6?15:0):0;
+  if(pressure&&(t===6||t===11))write(m,'首领威压 · 攻击提高 '+pressure+'%');
   if(z===0){
     if(t%4===1)m.minions=Math.round(m.max*.045);
     if(m.minions)m.hp=Math.min(m.max,m.hp+Math.round(m.max*.024));
@@ -129,7 +131,7 @@ function retaliate(m:Match,z:number,t:number,aura:number,protector:Unit|undefine
   if(howl)write(m,'狼啸 · 接下来两次攻击威力 +18%');
   if(bite){m.bleed={slot:m.event-1,turns:2};write(m,'撕咬 · '+user(target)+'流血两轮')}
   for(const v of live){
-    const power=m.power*(1+m.phase*.18)*(m.weaken?.77:1)*(1-aura)*(m.ward?.96:1)*(z===8&&!howl?1.18:1)*(cast?.slow ? .82 : 1);
+    const power=m.power*(1+pressure/100)*(1+m.phase*.18)*(m.weaken?.77:1)*(1-aura)*(m.ward?.96:1)*(z===8&&!howl?1.18:1)*(cast?.slow ? .82 : 1);
     const direct=all||target===v?Math.max(1,power*(all?.84:1.22)-v.def):0;
     history[m.team.indexOf(v)]!.hit=all||target===v;
     const extra=surge?Math.round(v.max*(m.difficulty===2?.23:.15)):0;

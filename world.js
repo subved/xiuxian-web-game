@@ -203,9 +203,10 @@
   const generates={金:'水',水:'木',木:'火',火:'土',土:'金'};
   const overcomes={金:'木',木:'土',土:'水',水:'火',火:'金'};
   const elementOf=sp=>schools[sp.school].element;
-  // The equipped pair alone determines the effect. Order changes cast priority only.
+  // The first two slots define resonance. All three can chain spells.
+  const inPair=(active,id)=>active[0]===id||active[1]===id;
   function resonance(active){
-    if(active.length!==2)return null;
+    if(active.length<2)return null;
     const a=elementOf(spells[active[0]]),b=elementOf(spells[active[1]]);
     if(a===b)return {kind:'same',name:a+'行同源',effect:'两门功法威力提高 3%',power:1.03};
     for(const [first,last] of [[a,b],[b,a]]){
@@ -328,9 +329,21 @@
   ];
   const aura=b=>dungeonBoss(b)&&b.turn>=4&&b.turn%4<2?tactics[b.z][2]:'';
   const rageBonus=z=>z===0?8:12;
+  // Only elites and bosses use these encounter adjustments. Keep normal
+  // farming and introductory fights stable, with a gentler final inferno.
+  const encounters=[
+    // Boss HP, attack, elite HP, attack, in percent. Rows are difficulty tiers.
+    [[100,100,100,100],[100,100,100,100],[100,100,100,100],[100,100,100,100]], // opening
+    [[108,100,103,100],[119,104,108,102],[112,103,106,101],[100,100,100,100]], // valleys
+    [[122,103,107,101],[134,109,114,103],[128,106,110,102],[117,104,106,102]], // midgame
+    [[100,100,100,100],[119,104,106,102],[113,103,104,101],[104,101,102,100]], // sea
+    [[92,93,94,94],[110,103,104,101],[106,102,103,100],[100,100,100,100]], // palace
+    [[85,87,90,91],[108,102,103,100],[103,101,100,100],[99,100,98,96]]    // thunder
+  ];
+  const encounter=(z,t)=>encounters[[0,0,1,1,2,2,2,3,4,5][z]][t];
   // Late hard routes penalize teams that depend on recovery or unguarded burst.
   // Keep the entrance rules separate from this approximate reference.
-  const recommended=(z,t=0)=>Math.round(zones[z].power*Math.sqrt(tiers[t].hp*tiers[t].atk)*
+  const recommended=(z,t=0)=>Math.round(zones[z].power*Math.sqrt(tiers[t].hp*tiers[t].atk*encounter(z,t)[0]*encounter(z,t)[1]/10000)*
     (t&&z>=5?[1.15,1.15,1,1.2,1][z-5]:1));
   const elite=(z,w)=>zones[z].elites.includes(w+1);
   const nodeType=(z,w)=>isBoss({z,w})?'首领':elite(z,w)?'精英':'妖兽';
@@ -520,7 +533,7 @@
     const total=s.active.reduce((v,id)=>{
       const sp=spells[id],k=skillFactor(s,id,a,link);
       const attack=sp.mul*(1+((sp.opening||sp.execute||0)*.5))+(sp.burn||0)*2;
-      const aid=(link?.target===elementOf(sp)?link.heal:0)+(sp.guard||0)*.12+(sp.reflect||0)*.045;
+      const aid=(link?.target===elementOf(sp)&&inPair(s.active,id)?link.heal:0)+(sp.guard||0)*.12+(sp.reflect||0)*.045;
       return v+((attack+.75*sp.stun+sp.heal*spellHealFactor(s.sect)*5)*k+aid*5)/sp.cd;
     },0);
     const offense=atk*5*(1+.5*total)*(1+crit*(critDmg-100)/10000)*(divine(equipment[0])?1.18:1);
@@ -533,7 +546,7 @@
     return {atk,def,hp,crit,critDmg,bonus:a,power:Math.round((offense+defense)*(1+potential))};
   }
   const skillFactor=(s,id,a=bonuses(s),link=resonance(s.active))=>(1+Math.max(0,s.known[id]-1)*.2)*
-    (1+(aptitude(s,spells[id].school).bonus+a.arts)/100)*(link?.power&&s.active.includes(id)?link.power:1);
+    (1+(aptitude(s,spells[id].school).bonus+a.arts)/100)*(link?.power&&inPair(s.active,id)?link.power:1);
   function price(s,id){
     const sp=spells[id],base=s.known[id]?(100+sp.price*.45)*s.known[id]**1.9:sp.price;
     return Math.round(base*(100-aptitude(s,sp.school).discount)/100*(s.known[id] ? .5 : 1));
@@ -703,22 +716,22 @@
     const study=insightCost(s,id);
     if(s.paths.wisdom<study)return '心得不足，还差 '+(study-s.paths.wisdom)+' 份';
     s.stones-=cost;s.paths.wisdom-=study;s.known[id]++;
-    if(s.known[id]===1&&s.active.length<2)s.active.push(id);
+    if(s.known[id]===1&&s.active.length<Plans.capacity(s))s.active.push(id);
     log(s,'习得'+sp.name+'第'+digits[s.known[id]-1]+'重。','jade');return '';
   }
-  const triggers=['自身气血低于 40%','敌方气血低于 30%','敌方处于灼烧','遭遇精英或首领'];
-  function setTrigger(s,id,when){
-    if(id===-1){delete s.reaction;return ''}
-    if(s.lv<9)return '筑基期开放应变位';
-    if(!Plans.validTrigger(s,s.active,{id,when}))return '请选择已学会且未在前两格的功法';
-    s.reaction={id,when};return '';
-  }
-  function toggleSkill(s,id){
+  function toggleSkill(s,id,slot){
     if(!Number.isInteger(id)||!s.known[id])return '请先学习法术';
+    if(slot!==undefined){
+      if(!Number.isInteger(slot)||slot<0||slot>=s.active.length||s.active.includes(id))return '请选择要替换的功法';
+      s.active[slot]=id;return '';
+    }
     if(s.active.includes(id)){s.active=s.active.filter(k=>k!==id);return ''}
-    if(s.reaction?.id===id)return '请先从应变位卸下';
-    if(s.active.length>=2)return s.lv>=9?'主动位已满，可使用应变位':'只能装配两门法术，请先卸下一门';
+    if(s.active.length>=Plans.capacity(s))return '功法位已满，请选择替换';
     s.active.push(id);return '';
+  }
+  function swapArts(s,i){
+    if(!Number.isInteger(i)||i<0||i+1>=s.active.length)return false;
+    [s.active[i],s.active[i+1]]=[s.active[i+1],s.active[i]];return true;
   }
   function claim(s){
     const m=missions[s.quest];if(!m||!m[3](s))return 0;
@@ -741,20 +754,24 @@
     const base=hp*(zone.scale*zone.difficulty)*(boss?([1.18,1.13,1.12,1.04][z]||1):1);
     return Math.round(base*tiers[tier].hp*(old?1:boss?zone.bossHealth:zone.mobHp));
   }
-  function monster(z,w,tier=0,mutation=-1){
+  function monster(z,w,tier=0,mutation=-1,legacy=false){
     const zone=zones[z],depth=w/(zone.mobs.length-1),boss=isBoss({z,w}),strong=elite(z,w);
     const atk=boss?25:(strong?16+5*depth:12+5*depth)*zone.mobAtk;
     const def=boss?5:strong?3.5:1+2*depth;
     const scale=zone.scale*zone.difficulty,d=tiers[tier];
-    return {id:zone.mobs[w],hp:monsterHealth(zone,w,tier),atk:Math.round(atk*scale*d.atk*(mutation===1?1.16:1)),
+    const tuning=!legacy&&(strong||boss)?encounter(z,tier):null;
+    const hpRate=tuning?tuning[boss?0:2]/100:1,atkRate=tuning?tuning[boss?1:3]/100:1;
+    return {id:zone.mobs[w],hp:Math.round(monsterHealth(zone,w,tier)*hpRate),atk:Math.round(atk*scale*d.atk*(mutation===1?1.16:1)*atkRate),
       def:Math.round(def*scale*(mutation===0?1.7:1))};
   }
   function foe(b){
-    if(b.vow)return Road.opponent(api,b.vow);
-    if(b.tower)return X.guardian(b.tower);
-    if(!b.trial)return monster(b.z,b.w,b.tier,b.mutation);
+    const legacy=b.rules===55;
+    if(b.vow)return Road.opponent(api,b.vow,legacy);
+    if(b.tower)return X.guardian(b.tower,legacy);
+    if(!b.trial)return monster(b.z,b.w,b.tier,b.mutation,legacy);
     const {scale,id}=gates[b.trial].trial;
-    return {id,hp:215*scale,atk:21*scale,def:4*scale};
+    const [hp,atk]=legacy?[215,21]:[[570,23],[635,24],[670,25]][b.trial-6];
+    return {id,hp:hp*scale,atk:atk*scale,def:4*scale};
   }
   const rewards=()=>({stones:0,xp:0,gear:0,pills:[0,0,0],recycled:0,kills:0,top:null,divine:0,cores:0,runes:0});
   function start(s,z,tier=0){
@@ -788,7 +805,7 @@
   function begin(s,z,trial,tower=0,tier=0,vow=0){
     const place=vow?Road.chapters[vow-1].name:tower?'通天塔 · '+tower+' 层':trial?gates[trial].trial.title:zones[z].name+' · '+tiers[tier].name;
     s.result=null;
-    s.run={z,trial,tower,tier,w:trial||tower||vow?zones[z].mobs.length-1:0,turn:0,round:0,hp:stats(s).hp,cooldown:0,
+    s.run={rules:56,z,trial,tower,tier,w:trial||tower||vow?zones[z].mobs.length-1:0,turn:0,round:0,hp:stats(s).hp,cooldown:0,
       cd:spells.map(()=>0),between:0,elapsed:0,reward:rewards(),history:['踏入'+place+'，灵力渐起。'],wins:0};
     if(vow)s.run.vow=vow;
     s.run.enemy=foe(s.run).hp;
@@ -925,18 +942,10 @@
   const duos={'23':['感电','追加攻击 55% 的雷击'],'14':['燃尽','续燃两回合并强化灼烧'],
     '04':['熔甲','两回合内忽略 30% 防御'],'13':['回春','回复气血上限的 5%']};
   const duo=(a,b)=>duos[a<b?''+a+b:''+b+a];
-  function pickArt(s,b,hp,enemy,elite){
-    const t=s.reaction;
-    if(t&&!b.weave?.used&&!b.cd[t.id]&&
-       (t.when===0?b.hp<.4*hp:t.when===1?b.enemy<.3*enemy:t.when===2?!!b.ember:elite)){
-      (b.weave??={}).used=true;return t.id;
-    }
-    return s.active.find(id=>b.cd[id]===0);
-  }
-  function weave(b,skill,p,art,a,trigger){
+  const pickArt=(s,b)=>s.active.find(id=>b.cd[id]===0);
+  function weave(b,skill,p,art,a){
     const w=b.weave??={},j=skill.school;
     const note=msg=>a.notes.push(msg);
-    if(trigger){art.mul*=.75;art.heal*=.75;note('应变')}
     const combo=duo(w.last,j)?.[0];
     if(combo){
       if(combo==='感电')art.mul+=.55;
@@ -977,7 +986,7 @@
     if(extra){b.weave.shell=extra;notes.push('生息护盾 '+extra)}
   }
   function castArt(s,b,m,p,skill,support,party=false){
-    const link=skill&&s.active.includes(skill.id)?resonance(s.active):null,burn=b.ember?.damage||0;
+    const link=skill&&inPair(s.active,skill.id)?resonance(s.active):null,burn=b.ember?.damage||0;
     if(burn){
       support.notes.push('灼烧 '+burn);
       if(--b.ember.turns===0)delete b.ember;
@@ -1004,21 +1013,21 @@
       support.notes.push(skill.flavor);
     // The sect boosts healing from the art itself, including conditional effects.
     const art={mul,heal:heal*spellHealFactor(s.sect)+linkHeal,burn};
-    weave(b,skill,p,art,support,s.reaction?.id===skill.id);
+    weave(b,skill,p,art,support);
     return art;
   }
   // Freeze skills and scaling at raid entry, including through save/restore.
   function partyArts(s){
     const a=bonuses(s),link=resonance(s.active);
     const factors=spells.map(sp=>Math.round(skillFactor(s,sp.id,a,link)*1000));
-    return {active:s.active.slice(),...(s.reaction?{reaction:{...s.reaction}}:{}),
+    return {active:s.active.slice(),
       sect:s.sect,factors,cd:spells.map(()=>0)};
   }
   function raidCast(book,u,target,max,sealed){
     const p={hp:u.max,atk:u.atk},support={guard:1,reflect:0,notes:[]};
     for(let i=0;i<book.cd.length;i++)if(book.cd[i])book.cd[i]--;
     const b={hp:u.hp,enemy:target,cd:book.cd,ember:book.ember,weave:book.weave};
-    const id=sealed?undefined:pickArt(book,b,u.max,max,true),skill=spells[id];
+    const id=sealed?undefined:pickArt(book,b),skill=spells[id];
     const art=castArt(book,b,{hp:max},p,skill,support,true);
     if(skill)book.cd[id]=skill.cd;
     if(b.ember)book.ember=b.ember;else delete book.ember;
@@ -1046,7 +1055,7 @@
         delete b.revived;
         b.w=0;b.hp=stats(s).hp;b.round=0;b.cd.fill(0);b.cooldown=0;
       }else b.w++;
-      b.turn=0;delete b.rage;delete b.ward;delete b.mutation;delete b.ember;delete b.weave;
+      b.rules=56;b.turn=0;delete b.rage;delete b.ward;delete b.mutation;delete b.ember;delete b.weave;
       if(b.tier&&elite(b.z,b.w))b.mutation=rand(rng,mutations.length);
       const m=foe(b);b.enemy=m.hp;
       line(b,'遭遇'+beasts[m.id]+(b.mutation==null?'':' · '+mutations[b.mutation][0])+'！');return null;
@@ -1055,7 +1064,7 @@
     const m=foe(b),p=stats(s);b.turn++;b.round++;
     b.cooldown=Math.max(0,b.cooldown-1);
     for(let j=0;j<b.cd.length;j++)if(b.cd[j])b.cd[j]--;
-    const cast=pickArt(s,b,p.hp,m.hp,isBoss(b)||elite(b.z,b.w));
+    const cast=pickArt(s,b);
     const skill=spells[cast],critical=rng()<p.crit/100;
     const support=X.support(s,b,p,critical);
     const art=castArt(s,b,m,p,skill,support);
@@ -1286,9 +1295,24 @@
       throw error;
     }
   }
+  // Transfer the selected spell without resetting any per-spell cooldown.
+  // Validate the old record before dropping its condition.
+  function migrateSlots(s,owner,key){
+    if(owner?.reaction===undefined)return;
+    const t=owner.reaction,ids=owner[key];
+    if(!t||s.lv<9||!integer(t.id,spells.length-1)||!s.known?.[t.id]||!integer(t.when,3)||
+      !Array.isArray(ids)||ids.length>2||ids.includes(t.id))throw Error('旧功法槽记录无效');
+    ids.push(t.id);delete owner.reaction;
+  }
   function migrateSave(s){
     if(s?.v===1||s?.v===2)throw Error('灵根版本不支持旧版存档');
     if(s?.v===3&&s.sameSexRomance===undefined)s.sameSexRomance=false;
+    if(s?.v===3){
+      migrateSlots(s,s,'active');
+      if(Array.isArray(s.plans))for(const p of s.plans)migrateSlots(s,p,'skills');
+      migrateSlots(s,s.bonds?.raid?.magic,'active');
+      if(s.run&&s.run.rules===undefined)s.run.rules=55;
+    }
     // A six-zone v3 save has the old three-node routes. Preserve finished gates,
     // pending rewards, and the current foe rather than issuing a second boss kill.
     const early=s?.v===3&&vec(s.clears,6);
@@ -1406,7 +1430,7 @@
       !integer(s.quest,missions.length)||!Number.isInteger(s.sect)||!integer(s.sect+1,schools.length)||![1,3].includes(s.speed)||
       ![s.stones,s.breaths,s.uid,s.kills,s.gearCount,s.crafted].every(n=>integer(n))||
       !vec(s.pills,3)||!vec(s.clears,zones.length)||!vec(s.buffs,3,1e14)||!vec(s.known,spells.length,5)||
-      !Array.isArray(s.active)||s.active.length>2||new Set(s.active).size!==s.active.length||!s.active.every(id=>integer(id,spells.length-1)&&s.known[id])||
+      !Array.isArray(s.active)||s.active.length>Plans.capacity(s)||new Set(s.active).size!==s.active.length||!s.active.every(id=>integer(id,spells.length-1)&&s.known[id])||
       !Array.isArray(s.bag)||s.bag.length>BAG||!s.bag.every(g=>validGear(g)&&!divine(g))||
       !Array.isArray(s.vault)||!s.vault.every(g=>validGear(g)&&divine(g))||
       !Array.isArray(s.equip)||s.equip.length!==4||
@@ -1438,7 +1462,7 @@
     if(!Plans.valid(s))throw Error('配装方案无效');
     const owned=[...s.equip.filter(Boolean),...s.bag,...s.vault];
     if(new Set(owned.map(g=>g.id)).size!==owned.length||owned.some(g=>g.id>=s.uid))throw Error('装备序号不正确');
-    if(s.run&&(!validWeave(s.run.weave)||!validNode(s.run)||!integer(s.run.between,3)||
+    if(s.run&&(![55,56].includes(s.run.rules)||!validWeave(s.run.weave)||!validNode(s.run)||!integer(s.run.between,3)||
       !vec(s.run.cd,spells.length,10)||!Array.isArray(s.run.history)||!s.run.history.every(x=>typeof x==='string')||
       (s.run.ember!==undefined&&(![1,2].includes(s.run.ember?.turns)||!integer(s.run.ember.damage)||!s.run.ember.damage))||
       ![s.run.hp,s.run.enemy,s.run.elapsed,s.run.wins,s.run.cooldown,s.run.turn,s.run.round].every(x=>integer(x))||
@@ -1483,9 +1507,9 @@
     if(!X.validCollection(s))throw Error('洞府收藏记录无效');
     const m=s.bonds?.raid;
     if(m?.magic&&(!validWeave(m.magic.weave)||!m.magic.active.every(id=>s.known[id])||
-      !Plans.validTrigger(s,m.magic.active,m.magic.reaction)))throw Error('首领功法状态异常');
+      m.magic.active.length>Plans.capacity(s)))throw Error('首领功法状态异常');
     if(m?.formation!==undefined){
-      const expected=Bonds.formationStats(api,m.when,m.formation);
+      const expected=Bonds.formationStats(api,m.when,m.formation,m.rules!==56);
       if(m.max!==expected.max||m.power!==expected.power)throw Error('变阵强度异常');
     }
 
@@ -1521,7 +1545,7 @@
     return err;
   }
   const api={Plans,applyPlan,previewRoute,routeStats,MAX,CAP,ESTATE_CAP,BAG,rank,need,ready,Road,Bonds,slots,props,qualities,pills,schools,spells,zones,beasts,powers,missions,realms,
-    triggers,disciplines,artsHelp,duo,setTrigger,partyArts,raidCast,schoolArts,elementOf,resonance,studyLock,tiers,sword,gearRates,pillRates,bossGearRate,mutations,tactics,aura,rageBonus,recommended,
+    swapArts,disciplines,artsHelp,duo,partyArts,raidCast,schoolArts,elementOf,resonance,studyLock,tiers,sword,gearRates,pillRates,bossGearRate,mutations,tactics,aura,rageBonus,recommended,
     roots,grades,affixes,relics,dropOdds,divine,divineCount,rollFate,reroll,refineFate,chooseFate,fateCost,aptitude,bonuses,score,rollRelic,toggleLock,unequip,
     realm,atGate,gates,requirements,breakthrough,chooseRole,startTrial,foe,isBoss,elite,nodeType,special,
     X,startTower,startVow,moveFor,monsterSkills,makeGear,legend,rollMods,clampLife,

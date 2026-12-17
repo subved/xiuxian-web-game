@@ -95,7 +95,7 @@ test('四类养成都已投入时，五宗都能在炼虚以后的正常强度�
     const s=loadout(6,school,1,0,'farmed');assert.equal(fight(s,6,0,1).win,1);
   }
   const wins=[];
-  for(let i=1;i<=12;i++){
+  for(let i=1;i<=60;i++){
     const r=fight(endgame(i),9,3,i);assert.equal(r.stalled,0);wins.push(r.win);
   }
   assert.ok(wins.includes(1)&&wins.includes(0));

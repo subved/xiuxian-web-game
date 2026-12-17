@@ -6,7 +6,7 @@ export interface Character {
   bonds?:Bonds; sameSexRomance?:boolean;
 }
 export interface Magic {
-  active:number[];reaction?:{id:number;when:number};sect:number;factors:number[];cd:number[];
+  active:number[];sect:number;factors:number[];cd:number[];
   weave?:{shell?:number};ember?:{turns:number;damage:number};
 }
 export interface Cast {id?:number;extra:number;heal:number;guard:number;reflect:number;slow:boolean;notes:string[]}
@@ -14,7 +14,7 @@ export interface World {
   partyArts(s:Character):Magic;
   raidCast(book:Magic,hero:Unit,hp:number,max:number,sealed:boolean):Cast;
   stats(s:Character):{hp:number;atk:number;def:number;crit:number;power:number};
-  X:{petAttack(s:Character):number;guardian(floor:number):{hp:number;atk:number}};
+  X:{petAttack(s:Character):number;guardian(floor:number,legacy?:boolean):{hp:number;atk:number}};
   rank(lv:number):string;
   spells:{name:string;mul:number}[];
 }
@@ -40,7 +40,7 @@ export interface Unit {
   dealt:number;taken:number;healed:number;control:number;guard:number;revived:boolean;frozen:number;
 }
 export interface Match {
-  teamDamage?:number;magic?:Magic;bleed?:{slot:number;turns:number};
+  rules?:56;teamDamage?:number;magic?:Magic;bleed?:{slot:number;turns:number};
   difficulty?:number; drill?:boolean; formation?:number; peak?:number;
   tally?:{uses:number;damage:number;blocked:number};
   kind:number; target:number; when:number; turn:number; cap:number; team:Unit[];

@@ -141,11 +141,12 @@ function claim(G,s,id){
   G.log(s,chapters[c].name+' · '+t.label+'，'+rewards[j][0]+' +1%。','gold');
   return '';
 }
-function opponent(G,id){
+function opponent(G,id,legacy=false){
   const chapter=chapters[id-1],z=chapter.z,base=G.monster(z,G.zones[z].mobs.length-1);
   const k=1.099**chapter.lv;
-  return {id:base.id,hp:Math.round(k*[740,2204,3360,4214,4708,5120,8470,9700,46800][id-1]),
-    atk:Math.round(k*[27,47,59,69,76,78,108,121,280][id-1]),def:Math.round(k*(4+id))};
+  const health=legacy?[740,2204,3360,4214,4708,5120,8470,9700,46800]:[740,2400,4180,6450,8360,11200,17500,22200,49300];
+  const attack=legacy?[27,47,59,69,76,78,108,121,280]:[27,49,63,78,89,95,134,155,290];
+  return {id:base.id,hp:Math.round(k*health[id-1]),atk:Math.round(k*attack[id-1]),def:Math.round(k*(4+id))};
 }
 const api={day,baseRate,need,enough,ready,init,migrateXP,limit,unlock,chapters,rewards,has,bonus,goal,claim,opponent};
 if(typeof module!=='undefined'&&module.exports)module.exports=api;
