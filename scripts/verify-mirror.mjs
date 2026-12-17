@@ -1,11 +1,11 @@
 import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
 import {readFile} from 'node:fs/promises';
-import {inventory,trustedOrigin} from './mirror.mjs';
+import {inventory,trustedOrigin,cloudflareOrigin} from './mirror.mjs';
 import {sites} from '../src/lines/common.mjs';
 
-const origin=trustedOrigin(process.argv[2]);
-assert.ok(origin,'需要 Workers 的正式地址');
+const origin=trustedOrigin(process.argv[2] || cloudflareOrigin);
+assert.ok(origin,'需要 Pages 的正式地址');
 const {version}=JSON.parse(await readFile('dist/release.json','utf8'));
 const {build,files}=await inventory(version);
 async function get(path) {
@@ -22,4 +22,4 @@ for(let i=0;i<queue.length;i+=8)await Promise.all(queue.slice(i,i+8).map(async (
   const res=await get(name);
   assert.equal('sha256-'+createHash('sha256').update(Buffer.from(await res.arrayBuffer())).digest('base64'),expected,name);
 }));
-console.log('已验证 Workers 静态资源',origin,version,queue.length);
+console.log('已验证 Pages 静态资源',origin,version,queue.length);

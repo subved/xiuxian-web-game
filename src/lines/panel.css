@@ -13,16 +13,16 @@
 #linePanel button:disabled{cursor:default;color:#6a7a74;background:#f1f2eb}
 #linePanel button:focus-visible{outline:2px solid #bc8d47;outline-offset:2px}
 #linePanel #lineClose{position:absolute;right:8px;top:6px;min-width:42px;font:28px/1 system-ui,sans-serif;color:inherit;border:none;background:transparent}
-#linePanel .lineBody{padding:18px clamp(14px,4vw,23px) 20px}
+#linePanel .lineBody{padding:14px clamp(12px,4vw,21px) 16px}
 #linePanel p{font-size:14px;line-height:1.65;margin:0;color:#4e625f}
-#lineOptions{display:grid;gap:10px;margin:14px 0}
+#lineOptions{display:grid;gap:8px;margin:8px 0 12px}
 #linePanel .lineRow{display:flex;align-items:center;justify-content:space-between;gap:6px;
- border:1px solid #cedbd3;border-radius:8px;background:#fffef9;padding:11px 13px}
+ border:1px solid #cedbd3;border-radius:8px;background:#fffef9;padding:8px 12px}
 #linePanel .lineRow b{font-size:17px;font-weight:600;letter-spacing:.08em}
 #linePanel .lineRow span{display:block;line-height:1.5;font:14px/1.5 system-ui,sans-serif;overflow-wrap:anywhere}
-#linePanel .lineRow small{display:block;margin-top:4px;color:#32695f;font:13px/1.45 system-ui,sans-serif}
+#linePanel .lineRow small{display:block;margin-top:2px;color:#32695f;font:13px/1.45 system-ui,sans-serif}
 #linePanel .lineRow[data-current]{background:#e5f0e7;border-color:#689488}
-#linePanel .lineRow[data-current] button{background:transparent;color:#205f55;border-color:transparent;opacity:1}
+#linePanel .lineRow[data-current] button:disabled{background:transparent;color:#205f55;border-color:transparent;opacity:1}
 #linePanel .lineRow[data-error] small,#linePanel #lineStatus[data-error]{color:#a04037}
 #linePanel footer{display:flex;gap:12px;margin-top:16px}
 #linePanel footer button{flex:1;min-height:44px}
@@ -31,3 +31,30 @@
 #linePanel a{display:inline-block;margin-top:4px;color:#135c50;text-underline-offset:3px}
 #popup .yunRestore{flex-wrap:wrap;column-gap:8px;row-gap:0}
 #popup .yunRestore [data-a="lines"]{white-space:nowrap}
+#linePanel #lineAuto{display:flex;align-items:center;justify-content:space-between;gap:6px;width:100%;
+ margin-top:12px;padding:11px 12px;background:#fffef9;text-align:left;border-radius:8px;opacity:1}
+#linePanel #lineAuto b{font-size:17px;letter-spacing:.08em}
+#linePanel #lineAuto small{display:block;font-size:13px;margin-top:3px;color:#536c67}
+#linePanel #lineAuto strong{flex-shrink:0;color:#245e59;text-align:center;min-width:68px;font-size:14px}
+#linePanel #lineAuto[aria-pressed=true]{background:linear-gradient(105deg,#164945,#265f59);border-color:#1d544e;color:#fffbee}
+#linePanel #lineAuto[aria-pressed=true] small{color:#d1e6db}
+#linePanel #lineAuto[aria-pressed=true] strong{color:#ffe1aa}
+#linePanel .lineRow em{display:none;font:500 12px/1.6 system-ui,sans-serif;color:#20574c;background:#cfe4d6;
+ vertical-align:2px;padding:2px 6px;border-radius:4px;margin-left:8px;white-space:nowrap}
+#linePanel .lineRow[data-current] em{display:inline}
+#linePanel .lineRow small{font-variant-numeric:tabular-nums}
+#linePanel .lineRow[data-error] button{color:#84625a}
+#linePanel #lineStatus{min-height:1.65em}
+#linePanel #lineDone{letter-spacing:.04em}
+@media(max-height:700px){
+ #linePanel{max-height:96vh;max-height:96dvh}
+ #linePanel h3{margin:7px 0;font-size:19px}
+ #linePanel #lineClose{top:1px}
+ #linePanel .lineBody{padding:10px 14px 12px}
+ #linePanel .lineRow,#linePanel #lineAuto{padding:6px 10px}
+ #linePanel .lineRow span,#linePanel .lineRow small{line-height:1.3}
+ #linePanel p{line-height:1.45}
+ #linePanel #lineAuto,#linePanel footer{margin-top:8px}
+ #linePanel #lineOptions{gap:5px;margin:6px 0}
+ #linePanel .lineRow b{font-size:15px}
+}

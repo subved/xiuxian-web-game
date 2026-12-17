@@ -43,8 +43,8 @@ entry.garden=garden;
 entry.page=entry.page.replace('<html lang="zh-CN"',`<html lang="zh-CN" data-garden="${garden}"`);
 Object.assign(entry,await publishEngine(entry.page));
 const origin=trustedOrigin(cloudflareOrigin);
-const workers=process.argv.includes('--workers');
-const mirror=origin||workers?await inventory(version,workers?mirrorRoot:''):null;
+const pages=process.argv.includes('--pages');
+const mirror=origin||pages?await inventory(version,pages?mirrorRoot:''):null;
 entry.page=await installLines(entry.page,origin?{origin,...mirror}:undefined);
 await writeFile('dist/index.html',entry.page);
 

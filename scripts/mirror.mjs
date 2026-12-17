@@ -2,15 +2,15 @@ import {createHash} from 'node:crypto';
 import {readFile,readdir,mkdir,writeFile,rm} from 'node:fs/promises';
 import {dirname,join} from 'node:path';
 
-// Enable only after this project's permanent Workers URL has been verified.
+// Only the production Pages project can supply the content-pinned assets.
 // Neither a player nor a URL parameter can supply a mirror.
-export const cloudflareOrigin = 'https://yunxiu-assets.sbw412488869.workers.dev';
-export const mirrorRoot = 'build/worker-assets';
+export const cloudflareOrigin = 'https://yunxiu-wenxian-assets.pages.dev';
+export const mirrorRoot = 'build/pages-assets';
 
 export function trustedOrigin(value) {
   if (!value) return '';
-  if (!/^https:\/\/yunxiu-assets\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.workers\.dev$/.test(value))
-    throw Error('请使用 yunxiu-assets 的正式 workers.dev 地址');
+  if (value !== 'https://yunxiu-wenxian-assets.pages.dev')
+    throw Error('只允许已核验的云岫问仙 Pages 正式域名');
   return value;
 }
 
@@ -55,7 +55,7 @@ export async function inventory(version, output = '') {
   if (output) {
     await writeFile(output+'/_headers',headers);
     await writeFile(output+'/line.json',JSON.stringify({version,build}));
-    console.log('Workers 静态资源',Object.keys(files).length,'个，版本',version,'指纹',build);
+    console.log('Pages 静态资源',Object.keys(files).length,'个，版本',version,'指纹',build);
   }
   return {build,files};
 }

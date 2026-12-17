@@ -117,6 +117,6 @@ test('主域名不可达时仍测对照域名，丢弃迟到的消息',async()=>
   send(t,old,web,{done:true});
   await finish(t,alt);await p;
   await t.el('copy').onclick();
-  assert.match(copied,/探测页未响应/);assert.match(copied,/对照域名.*首页 3\/3/);
+  assert.match(copied,/探测页未响应/);assert.match(copied,/firebaseapp.com.*首页 3\/3/);
   assert.equal(t.listeners.size,0);
 });

@@ -1,10 +1,14 @@
 // Only these two public domains receive the same Firebase Hosting deployment.
 // Never accept a host from a query string, a message, or a saved character.
 export const sites = ['https://yunxiu-wenxian.web.app', 'https://yunxiu-wenxian.firebaseapp.com'];
-// The optional third line is a build-time asset mirror, never a game origin.
+// IDs 0 and 1 keep their pre-20.48 meanings in storage. Display order is
+// independent. The retired Workers choice is never reused as a Pages opt-in.
 export const mirror = typeof __CF_ORIGIN__ === 'string' ? __CF_ORIGIN__ : '';
 export const mirrorLine = sites.length;
 export const validLine = i => Number.isInteger(i) && i >= 0 && (i < sites.length || (i === mirrorLine && !!mirror));
+export const priority = [1, mirrorLine, 0].filter(validLine);
+export const buildId = typeof __CF_BUILD__ === 'string' ? __CF_BUILD__ : '';
+export const maxAge = 15 * 60 * 1000;
 export const samplePath = '/art/dot/c0.webp';
 export const workerPath = '/line-worker.js';
 export const channel = 'yunxiu-lines-v1';

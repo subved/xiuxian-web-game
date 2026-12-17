@@ -70,10 +70,12 @@ assert.ok(page.includes('id="linePicker"')&&page.includes('id="lineOpen"')&&page
 if (trustedOrigin(cloudflareOrigin)) {
   const worker=await readFile(join(dir,'line-worker.js'),'utf8');
   const {files:pins,build}=await inventory(release.version);
-  assert.ok(page.includes(cloudflareOrigin)&&worker.includes(cloudflareOrigin),'线路三地址不一致');
-  assert.ok(page.includes(build)&&page.includes(pins[samplePath]),'线路三资源清单或测速图片指纹不一致');
+  assert.ok(!page.includes('.workers.dev')&&!worker.includes('.workers.dev'),'退役线路仍出现在正式版');
+  assert.ok(page.includes('id="lineAuto"') && page.includes('Cloudflare Pages'),'缺少自动选线或 Pages');
+  assert.ok(page.includes(cloudflareOrigin)&&worker.includes(cloudflareOrigin),'Pages地址不一致');
+  assert.ok(page.includes(build)&&page.includes(pins[samplePath]),'Pages资源清单或测速图片指纹不一致');
   for(const [name,digest] of Object.entries(pins)) {
-    assert.ok(worker.includes(JSON.stringify(name)+':'+JSON.stringify(digest)),'线路三资源校验值不一致 '+name);
+    assert.ok(worker.includes(JSON.stringify(name)+':'+JSON.stringify(digest)),'Pages资源校验值不一致 '+name);
   }
 }
 assert.ok(!/data-lab="on"|data-edition="pixi"|id="trialBar"/.test(page));

@@ -81,7 +81,7 @@ footer{border-top:1px solid var(--line);margin-top:17px;padding-top:14px}
 <button id="go" type="button">开始测速</button>
 <progress id="meter" max="12" value="0" hidden aria-label="测速进度"></progress>
 <p id="notice" role="status">每轮约 1 MB 流量。请保持页面在前台，测完再换网络。</p>
-<p class="small" id="note">无需登录，不读取游戏存档。结果只在本页显示，关闭后清除。</p>
+<p class="small" id="note">这里对比两个 Firebase 首页。三条资源线路请在游戏内「洞府设置 → 切换线路」测速。无需登录，不读取存档。</p>
 <noscript><p>请启用浏览器的 JavaScript 后再试。</p></noscript>
 </section>
 <section id="results" hidden>
@@ -109,7 +109,7 @@ footer{border-top:1px solid var(--line);margin-top:17px;padding-top:14px}
 'use strict';
 (() => {
 const sites=['https://yunxiu-wenxian.web.app','https://yunxiu-wenxian.firebaseapp.com'];
-const labels=['正式域名 · web.app','对照域名 · firebaseapp.com'];
+const labels=['线路三 · web.app','线路一 · firebaseapp.com'];
 const tasks=['首页 1','首页 2','首页 3','客户端','洞府背景','主角点阵'];
 const $=id=>document.getElementById(id);
 const valid=n=>Number.isFinite(n)&&n>=0;
