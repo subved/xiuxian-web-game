@@ -5,10 +5,11 @@ const fs=require('node:fs'),vm=require('node:vm'),path=require('node:path');
 const base=path.resolve(process.env.GAME_DIST||path.join(__dirname,'..'));
 const G=require(path.join(base,'world.js')),B=G.Bonds;
 const read=f=>fs.readFileSync(path.join(base,f),'utf8');
-function setup(fps=60){
+function setup(fps=60,active){
   const start=1700000000000;
   const s=G.fresh(start,()=>.4);
   G.chooseRole(s,'male','行舟');s.lv=80;s.auto=false;
+  if(active){s.known.fill(1);s.active=active}
   for(const i of [0,2,5,8]){
     B.meet(s,i);Object.assign(s.bonds.people[i],{points:255,chapter:3});B.join(s,i);
   }
@@ -42,7 +43,7 @@ function setup(fps=60){
     performance:{now:()=>now},setInterval(fn,ms){interval=fn;step=ms},
     localStorage:{getItem:k=>storage[k]??null,setItem:(k,v)=>storage[k]=v},
     requestAnimationFrame:fn=>{frame=fn},setTimeout:(fn,t)=>timeouts.push([now+t,fn]),clearTimeout(){}});
-  for(const f of ['motion','landscape','battle','alliance','journey','friends','game'])vm.runInContext(read(f+'.js'),context);
+  for(const f of ['motion','landscape','battle','elements','alliance','journey','friends','game'])vm.runInContext(read(f+'.js'),context);
   const ctrl=window.YunBattle;ctrl.select('native');
   const scene=()=>ctrl.scenes.current();
   const state=()=>JSON.parse(storage[main]);
@@ -171,4 +172,20 @@ test('后台冻结、返回后的降画质和切页不会遗留上一场引用',
   click('page',4);click('page',7);assert.notEqual(active,scene());
   assert.ok(!sky.isConnected);
   const next=scene();ctrl.scenes.suspend(false);assert.equal(scene(),next);
+});
+test('组队流光和追击共用一张特效画布，普通回合隐藏，离场销毁',()=>{
+  const t=setup(30,[1,21,2]);
+  t.click('prep',6);t.click('begin',6);
+  function at(turn){
+    for(let n=0;n<100&&t.events.length<turn;n++)t.tick(35);
+    assert.equal(t.events.length,turn);t.tick(265);return t.events.at(-1);
+  }
+  at(1);assert.ok(!t.get('.yElements'));
+  assert.equal(at(2).arts.chain,'03');
+  const canvas=t.get('.yElements');assert.ok(canvas&&!canvas.hidden);
+  at(3);assert.ok(canvas.hidden);
+  assert.equal(at(4).arts.chain,'echo');assert.equal(t.get('.yElements'),canvas);
+  assert.ok(!canvas.hidden);
+  t.tick(20000);assert.ok(canvas.hidden);
+  t.click('finish');assert.ok(!t.get('.yElements'));
 });

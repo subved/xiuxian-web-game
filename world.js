@@ -215,11 +215,11 @@
   // Cache the 15 symmetric links. No combat state lives on the descriptors.
   function makeLink(i,j){
     const a=schools[i].element,b=schools[j].element;
-    if(a===b)return {kind:'same',name:a+'行同源',effect:'威力 +5% · '+sameSchool[i],power:1.05};
-    for(const [first,last] of [[a,b],[b,a]]){
-      if(generates[first]===last)return {kind:'grow',name:first+'生'+last,target:last,
+    if(a===b)return {kind:'same',from:i,to:i,name:a+'行同源',effect:'威力 +5% · '+sameSchool[i],power:1.05};
+    for(const [first,last,from,to] of [[a,b,i,j],[b,a,j,i]]){
+      if(generates[first]===last)return {kind:'grow',from,to,name:first+'生'+last,target:last,
         effect:last+'系施法回血 3%，当回合减伤 12%',heal:.03,guard:.12};
-      if(overcomes[first]===last)return {kind:'counter',name:first+'克'+last,
+      if(overcomes[first]===last)return {kind:'counter',from,to,name:first+'克'+last,
         effect:'对精英和首领的法术额外直伤 +9%',damage:1.09};
     }
   }
@@ -752,7 +752,7 @@
     ...schoolArts.map((list,i)=>[schools[i].style,'本宗前三门，按修为开放。',list.slice(0,3).map(a=>a.id)]),
     ['长途续航','水木交替回血，适合多波秘境。',[3,9,5]],
     ['焰铠追击','先点燃，再以雷法护身，接赤焰轮引爆。',[12,6,13]],
-    ['剑雨凝霜','剑、水交替缩短冷却，用定身抢回合。',[15,21,2]],
+    ['剑雨凝霜','金水交替凝聚剑影，定身后以普攻追击。',[15,21,2]],
     ['破甲速攻','飞剑起手，凤火续伤。适合限时首领。',[15,16,24]],
     ['雷盾反震','叠雷印破防，水月镜反震。适合爬塔。',[20,19,11]],
     ['护体渡劫','减伤承受重击，低血量时青帝回天救急。',[22,20,18]],
@@ -984,7 +984,7 @@
   const duos={
     '01':['截脉','目标半血及以下追加攻击 140%，否则追加 40%'],
     '02':['藏锋','追加攻击 70%，当回合减伤 15%'],
-    '03':['流光','上一门功法剩余冷却超过 2 回合时，缩短 1 回合'],
+    '03':['流光','凝聚 1 道剑影，下次普攻追加攻击力 180% 的伤害。最多 1 道，换敌清除'],
     '04':['熔甲','两回合内忽略 30% 防御，协战改为追加攻击 22%'],
     '12':['盘根','获得气血上限 5% 的生息护盾，同类盾取较高值'],
     '13':['回春','额外回复气血上限的 5%'],
@@ -1002,11 +1002,12 @@
     const w=b.weave??={},j=skill.school;
     const note=msg=>a.notes.push(msg);
     const key=duoKey(w.last,j),combo=duos[key];
-    if(combo&&(key!=='03'||b.cd[w.prev]>2)){
+    if(combo&&(key!=='03'||!w.echo)){
+      a.arts.chain=key;
       switch(key){
         case '01':art.mul+=low?1.4:.4;break;
         case '02':art.mul+=.7;a.guard*=.85;break;
-        case '03':b.cd[w.prev]--;break;
+        case '03':w.echo=true;break;
         case '04':w.pierce=2;break;
         case '12':art.root=true;break;
         case '13':art.heal+=.05;break;
@@ -1017,32 +1018,32 @@
         }
         case '23':art.mul+=1.05;break;
         case '24':a.guard*=.8;a.reflect+=.75;break;
-        case '34':if(art.burn)art.mul+=1.4;else a.guard*=.82;break;
+        case '34':if(art.burn){art.mul+=1.4;a.arts.hot=true}else a.guard*=.82;break;
       }
       note(combo[0]);
     }
     w.last=j;w.prev=skill.id;
     if(j===0){
       w.sword=((w.sword||0)+1)%3;
-      if(!w.sword)art.mul+=1.2;
+      if(!w.sword){art.mul+=1.2;a.arts.pulse=0}
       note(w.sword?'剑意 ×'+w.sword:'剑意迸发');
     }else if(j===1){
-      if(w.shell){art.burn+=w.shell;w.shell=0;note('生息反击')}
+      if(w.shell){a.arts.pulse=1;art.burn+=w.shell;w.shell=0;note('生息反击')}
       art.grow=true;
     }else if(j===2){
       w.thunder=(w.thunder||0)+1;
       if(w.thunder>=(same?2:3))w.thunder=0;
-      if(!w.thunder){art.mul+=1.1;w.pierce=2}
+      if(!w.thunder){a.arts.pulse=2;art.mul+=1.1;w.pierce=2}
       note(w.thunder?'雷印 ×'+w.thunder:'雷印破防');
     }else if(j===3){
       w.cold=w.cold?0:1;
       if(w.cold)a.guard*=.85;
-      else{art.mul+=same?1.95:.85;art.freeze=true}
+      else{a.arts.pulse=3;art.mul+=same?1.95:.85;art.freeze=true}
       note(w.cold?'凝寒':'碎冰');
     }else{
       w.flame=(w.flame||0)+1;
       if(w.flame===3||skill.kindle&&art.burn){
-        art.mul+=.35*w.flame;art.heal+=.04;w.flame=0;note('焰印引爆');
+        a.arts.pulse=4;art.mul+=.35*w.flame;art.heal+=.04;w.flame=0;note('焰印引爆');
       }else{
         if(b.ember&&w.flame>1)b.ember.damage=boostBurn(b.ember.damage,1.25,p.atk);
         note('焰印 ×'+w.flame);
@@ -1053,22 +1054,34 @@
     const extra=Math.min(Math.round(p.hp*.06),Math.max(0,Math.round(offered)-(p.hp-b.hp)));
     if(extra>(b.weave.shell||0)){b.weave.shell=extra;notes.push('生息护盾 '+extra)}
   }
-  function castArt(s,b,m,p,skill,support,party=false){
+  function castArt(s,b,m,p,skill,support,party=false,sealed=false){
     const link=skill&&inPair(s.active,skill.id)?resonance(s.active):null,burn=b.ember?.damage||0;
     if(burn){
       support.notes.push('灼烧 '+burn);
       if(--b.ember.turns===0)delete b.ember;
     }
     if(s.sect===3)support.guard*=.92;
-    if(!skill)return {mul:0,heal:0,burn};
+    if(!skill){
+      // An imposed seal is not a voluntary basic attack. Keep the charge for the next one.
+      if(!sealed&&b.weave?.echo){
+        delete b.weave.echo;
+        support.arts={chain:'echo'};
+        support.notes.push('剑影追击');
+        return {mul:1.8,heal:0,burn};
+      }
+      return {mul:0,heal:0,burn};
+    }
+    // Only report bonuses that actually applied. Never persist a rendering cue.
+    const fx=support.arts={};
     const k=party?s.factors[skill.id]/1000:skillFactor(s,skill.id,p.bonus,link),hurt=b.hp*2<p.hp;
     let mul=skill.mul*k,heal=skill.heal*k;
     const linkHeal=link?.target===elementOf(skill)?link.heal:0;
     const same=link?.kind==='same',low=b.enemy*2<=m.hp;
+    if(same||linkHeal)fx.link=link;
     if(linkHeal){support.guard*=1-link.guard;support.notes.push(link.name)}
     if(same&&skill.school===0&&low){mul*=1.1;support.notes.push('决胜')}
     if(link?.damage&&(party||isBoss(b)||elite(b.z,b.w))){
-      mul*=link.damage;support.notes.push(link.name);
+      fx.link=link;mul*=link.damage;support.notes.push(link.name);
     }
     if(skill.guard)support.guard*=1-skill.guard;
     if(skill.reflect)support.reflect+=skill.reflect;
@@ -1087,7 +1100,7 @@
     if((same||party)&&skill.school===1&&art.heal){
       const recovery=party ? .6 : aura(b)==='ban' ? 0 : (b.mutation===4||b.vow===3||b.vow===9) ? .5 : 1;
       const excess=Math.max(0,art.heal*recovery-(1-b.hp/p.hp));
-      if(excess){art.mul+=Math.min(same?3.4:1.6,excess*(same?16:8));support.notes.push('灵刺')}
+      if(excess){fx.pulse=1;art.mul+=Math.min(same?3.4:1.6,excess*(same?16:8));support.notes.push('灵刺')}
     }
     // A control spell still contributes damage against foes immune to a stun.
     if((skill.stun||art.freeze)&&(party||dungeonBoss(b)&&special(b,b.turn))){
@@ -1108,7 +1121,7 @@
     for(let i=0;i<book.cd.length;i++)if(book.cd[i])book.cd[i]--;
     const b={hp:u.hp,enemy:target,cd:book.cd,ember:book.ember,weave:book.weave};
     const id=sealed?undefined:pickArt(book,b),skill=spells[id];
-    const art=castArt(book,b,{hp:max},p,skill,support,true);
+    const art=castArt(book,b,{hp:max},p,skill,support,true,sealed);
     if(skill)book.cd[id]=skill.cd;
     if(b.ember)book.ember=b.ember;else delete book.ember;
     if(b.weave)book.weave=b.weave;
@@ -1116,13 +1129,13 @@
     if(art.grow)shield(b,p,heal,support.notes);
     const pierced=b.weave?.pierce>0;
     if(pierced)b.weave.pierce--;
-    return {id,extra:(u.atk*art.mul+art.burn)*.27+(pierced ? .22*u.atk : 0),
+    return {id,arts:support.arts,extra:(u.atk*art.mul+art.burn)*.27+(pierced ? .22*u.atk : 0),
       heal,guard:support.guard,reflect:support.reflect,slow:!!(skill?.stun||art.freeze),notes:support.notes};
   }
   const counters={last:4,prev:24,sword:2,cold:1,flame:2,thunder:2,pierce:2,shell:1e12};
   function validWeave(w){
     return w===undefined||!!w&&typeof w==='object'&&!Array.isArray(w)&&
-      Object.entries(w).every(([k,v])=>k==='used'?v===true:Object.hasOwn(counters,k)&&integer(v,counters[k]));
+      Object.entries(w).every(([k,v])=>(k==='used'||k==='echo')?v===true:Object.hasOwn(counters,k)&&integer(v,counters[k]));
   }
   function beat(s,rng=Math.random){
     const b=s.run;if(!b)return null;
@@ -1162,7 +1175,7 @@
     b.hp+=heal;
     if(skill)b.cd[cast]=skill.cd;
     const blocked=wound(b,m,damage);
-    const event={damage:damage-blocked,blocked,critical,heal,skill:skill?.name||'普攻',school:skill?.school,boss:isBoss(b),incoming:0,combo:support.notes.join('·')};
+    const event={damage:damage-blocked,blocked,critical,heal,skill:skill?.name||'普攻',school:skill?.school,boss:isBoss(b),incoming:0,arts:support.arts,combo:support.notes.join('·')};
     if(support.notes.length)line(b,event.combo+(support.damage?' · 协战 +'+support.damage:''));
     event.burning=!!(b.ember||art.burn);event.shatter=!!blocked&&!b.ward;
     if(!b.enemy){event.gear=kill(s,b,m,rng);return event}

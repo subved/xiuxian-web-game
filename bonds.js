@@ -998,7 +998,7 @@ var YunBuild = (function(exports) {
     }));
   }
   function alliesAttack(G, s, m, z, t, history) {
-    var _a, _b;
+    var _a, _b, _c;
     const b = s.bonds;
     let stop = false;
     const allies = alive(m);
@@ -1047,8 +1047,9 @@ var YunBuild = (function(exports) {
           if (cast.heal) heal(u, u, cast.heal);
           if (cast.slow) cast.notes.push("迟滞");
           if (cast.id !== void 0) write(m, "主角 · " + G.spells[cast.id].name + " " + cast.notes.join(" · "));
+          else if (((_b = cast.arts) == null ? void 0 : _b.chain) === "echo") write(m, "主角 · 普攻 · " + cast.notes.join(" · "));
           dmg += cast.extra;
-        } else if (skill && m.art >= 0) dmg += u.atk * (((_b = G.spells[m.art]) == null ? void 0 : _b.mul) || 1) * (0.45 + 0.1 * m.mastery);
+        } else if (skill && m.art >= 0) dmg += u.atk * (((_c = G.spells[m.art]) == null ? void 0 : _c.mul) || 1) * (0.45 + 0.1 * m.mastery);
       } else {
         if (u.plan === 2 || u.plan === 3) {
           guard.guard += Math.round(u.def * 0.7);
@@ -1215,6 +1216,7 @@ var YunBuild = (function(exports) {
       actors,
       stopped: stop,
       art: (_a = cast == null ? void 0 : cast.id) != null ? _a : m.magic ? -1 : m.art,
+      arts: cast == null ? void 0 : cast.arts,
       damage: before === void 0 ? Math.max(0, start - m.hp) : m.teamDamage - before,
       defeated: !m.hp,
       rebirth: z === 2 && phase === 0 && m.phase === 1,

@@ -119,6 +119,7 @@ dialog[data-page="portraits"] .popbody{padding:10px 14px 12px}
 .yStage[data-pixi] .partySky{visibility:hidden}
 .yStage::after{content:'';position:absolute;inset:0;pointer-events:none;border-radius:9px;box-shadow:inset 0 0 0 1px #ffdd9775,inset 0 0 16px #03223862}
 .yStrikes{z-index:1}
+.yStrikes .yElements[hidden]{display:none}
 .yStage canvas{transform:translateZ(0)}
 body:is([data-view=bonds],[data-view=zones]) :is(#nav,.panelTitle,#underlay,.currency,.round,#person:before){backdrop-filter:none}
 body:is([data-view=bonds],[data-view=zones]) #underlay{background:#0c202aa3}

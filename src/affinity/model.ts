@@ -7,9 +7,13 @@ export interface Character {
 }
 export interface Magic {
   active:number[];sect:number;factors:number[];cd:number[];
-  weave?:{shell?:number};ember?:{turns:number;damage:number};
+  weave?:{shell?:number;echo?:true};ember?:{turns:number;damage:number};
 }
-export interface Cast {id?:number;extra:number;heal:number;guard:number;reflect:number;slow:boolean;notes:string[]}
+export interface ArtCue {
+  link?:{kind:'same'|'grow'|'counter';from:number;to:number;name:string};
+  chain?:string;hot?:boolean;pulse?:number;
+}
+export interface Cast {id?:number;arts?:ArtCue;extra:number;heal:number;guard:number;reflect:number;slow:boolean;notes:string[]}
 export interface World {
   partyArts(s:Character):Magic;
   raidCast(book:Magic,hero:Unit,hp:number,max:number,sealed:boolean):Cast;

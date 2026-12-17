@@ -848,7 +848,7 @@ function battle(reset){
     helper.dataset.helper=G.tactics[b.z][3];html('foeAlly',beast(G.tactics[b.z][3]));
   }
   life('player',b.hp,p.hp);life('enemy',b.enemy,m.hp);
-  put('turnName',lost?'本轮战败':b.between?'已击败':'第 '+(b.turn+1)+' 回合');
+  put('turnName',lost?'本轮战败':b.between?'已击败':'第 '+(b.turn+1)+' 回合'+(b.weave?.echo?' · 剑影待发':''));
   if(!single||vow){
     $('fightEffect').classList.toggle('triggered',!!(!b.between&&tags));
     put('fightEffect',!b.between&&tags?tags:boss?'半血狂暴 · 每两回合施法':G.elite(b.z,b.w)?'击败精英可回复 15% 气血':z.desc);
@@ -965,13 +965,13 @@ function elementHelp(){
   const rows=Object.entries(G.duos).sort((a,b)=>Number(selected.includes(b[1]))-Number(selected.includes(a[1])));
   popup('五行合参',`<div class="phaseRow">${[0,3,1,4,2].map(i=>`<span>${elementBadge(i)}${G.schools[i].name}</span>`).join('')}</div>
     ${link?`<div class="artsNow"><b>前两格 · ${link.name}</b><br>${link.effect}</div>`:''}
-    <h4>前两格 · 五行加成</h4>
+    <div class="artDemoLink"><h4>前两格 · 五行加成</h4>${FX?btn('fx-elements','特效演示','btn smallbtn'):''}</div>
     <div class="desc"><strong>同源</strong>同系两门功法威力提高 5%，已计入面板。另有各系专长。</div>
     ${G.sameSchool.map((effect,i)=>`<div class="artsRule">${elementBadge(i)}<span>${effect}</span></div>`).join('')}
     <div class="desc"><strong>相生</strong>金生水、水生木、木生火、火生土、土生金。受生一方施法时回复气血上限的 3%，当回合减伤 12%。</div>
     <div class="desc"><strong>相克</strong>金克木、木克土、土克水、水克火、火克金。两门功法对精英和首领的额外直接伤害提高 9%，灼烧不计。</div>
     <h4>三格连招 · ${selected.length} 种可用</h4>
-    <p class="jNote">对同一敌人先后施放两系功法即可触发，顺序不限，普攻不打断。换敌清除印记与护盾，冷却保留。</p>
+    <p class="jNote">对同一敌人先后施放两系功法即可触发，顺序不限，普攻不打断。换敌清除剑影、印记与护盾，冷却保留。</p>
     ${rows.map(([key,pair])=>`<div class="artsRule${selected.includes(pair)?' enabledArt':''}">
       <b>${key.split('').map(i=>G.schools[i].element).join('')}<br>${pair[0]}</b><span>${pair[1]}</span></div>`).join('')}
     <div class="desc"><strong>协战与控制</strong>定身不能打断秘境首领出招，此时会追加伤害。协战中定身转为追加伤害和当轮敌方攻击 −18%。木法溢出治疗可追加最多 160% 攻击的灵刺，木行同源改为最多 340%。</div>
@@ -1331,7 +1331,7 @@ function loadReport(){
     <div class="actions">${btn('settings','返回设置')}${btn('close','知道了','btn primary')}</div>`,'loadReport');
 }
 function settings(){
-  popup('洞府设置',`<div class="avHead"><small>${testing?'PixiJS 试玩 · V20.58':'仙府英姿　·　V20.58'}</small><strong>声画与观想</strong></div>
+  popup('洞府设置',`<div class="avHead"><small>${testing?'PixiJS 试玩 · V20.59':'仙府英姿　·　V20.59'}</small><strong>声画与观想</strong></div>
     ${testing?'<div class="rule"><span>独立试玩存档</span>'+btn('trial-report','查看试玩报告','link')+'</div>':''}
     <div class="avMenu">${btn('fx-sound',ico(s.quiet?'mute':'audio')+'音乐与音效','avCell') }${btn('fx-graphic',ico('cog')+'画质与省电','avCell')}
     ${btn('fx-show',ico('sword')+'演武观景','avCell') }${btn('fx-gallery',ico('lotus')+'破境回顾','avCell')}</div>

@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 const read=f=>readFile(f,'utf8');
 export const version=JSON.parse(await read('package.json')).version.replace(/\.0$/,'');
 export const shared=['paths','road','dungeon','bonds','world'];
-const files=[...shared,'combat-fx','landscape','battle','runtime','settlement.worker','guide','game','presentation','alliance','journey','friends','chronicles','whispers','hearts','chambers','cloud'].map(n=>n+'.js').concat('friends.css','style.css','journey.css');
+const files=[...shared,'elements','combat-fx','landscape','battle','runtime','settlement.worker','guide','game','presentation','alliance','journey','friends','chronicles','whispers','hearts','chambers','cloud'].map(n=>n+'.js').concat('friends.css','style.css','journey.css');
 async function refresh(file){
   const src=await read(file);
   const out=src.replace(/([\w.-]+\.(?:js|css))\?v=v[\d.]+/g,(match,resource)=>files.includes(resource)?resource+'?v=v'+version:match)

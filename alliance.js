@@ -199,6 +199,25 @@ root.YunAlliance=function(node,m,sex,bench=false,readActor){
       glyph(dots?'shard':i%4?'dart':'spark',k,x+cos(angle)*r,y+sin(angle)*r*.72+22*progress*progress,dots?9+14*(1-progress):14+26*(1-progress),1-progress,dots?0:angle);
     }
   }
+  // A transparent pass shared by WebGL and native rooms. Only allocate it
+  // on the first elemental cast. compose() also owns pause, speed and teardown.
+  let layer,pen;
+  function elements(f,arts,p,owner,target,small,particles){
+    const painter=root.YunElements;
+    if(!owner||!painter?.visible(arts)||p>=1){
+      if(layer&&!layer.hidden)layer.hidden=true;
+      return;
+    }
+    if(!layer){
+      layer=document.createElement('canvas');layer.className='yElements';
+      pen=layer.getContext('2d');words.prepend(layer);
+    }
+    if(!pen)return;
+    const w=Math.min(1152,Math.round(f.w*Math.min(2,f.density||1))),h=Math.round(w/2);
+    if(layer.width!==w||layer.height!==h){layer.width=w;layer.height=h}
+    layer.hidden=false;pen.setTransform(w/720,0,0,h/360,0,0);pen.clearRect(0,0,720,360);
+    painter.paint(pen,arts,p,owner,target,small,particles);
+  }
   let event,pausedAt=null,suspendedAt=null,disposed=false;
   const now=()=>performance.now();
   const room={
@@ -281,6 +300,7 @@ root.YunAlliance=function(node,m,sex,bench=false,readActor){
         glyph('spark',skin,(a+t*(4+i))%720,15+(a*13+(i%3+1)*t*3)%280,6+i%4,.36+.2*sin(t+i),t+i);
       }
     }
+    let owner;
     for(const j of order){
       const u=m.team[j],a=cue?.actors[j]||idle[j],[x,y,size]=places[j];
       const lead=live&&(cue.focus===j||combo),k=u.id===8?10:u.role;
@@ -300,6 +320,7 @@ root.YunAlliance=function(node,m,sex,bench=false,readActor){
       const reach=Math.min(combo?96:140,398-x);
       const casting=dots&&a.cast;
       const cx=x+run*reach*(casting ? .48 : 1)-flinch*13-charge*7,cy=y-size*.45+(still?0:sin(t*2+j)*1.55)-run*14-rise*14+down*17;
+      if(j===0&&live&&cue.arts)owner={x:cx+camX,y:cy+camY,r:size*.46};
       const alpha=(1-down*.82)*(u.frozen?.57:1);
       put(floor,cx,y,size*.94,size*.165,1-down);
       glyph('seal',combo?8:k,cx,y-3,size*.93,charge*.84+rise*.81,0,.23);
@@ -343,7 +364,10 @@ root.YunAlliance=function(node,m,sex,bench=false,readActor){
       const label=combo?B.comboName(m,readActor?.()):special.cast&&special.id<0?root.Yun.spells[cue.art??m.art]?.name:
         cast?B.roster[cast.id].skill:'';
       const returning=reply&&p>.49;
-      const name=returning?(spar?B.roster[m.target].skill:m.turn%3===0?B.bosses[m.target][2]:''):label;
+      const tag=cue.arts&&root.YunElements?.label(cue.arts);
+      const ownerName=combo?label:cue.art>=0?root.Yun.spells[cue.art]?.name:'';
+      const name=returning?(spar?B.roster[m.target].skill:m.turn%3===0?B.bosses[m.target][2]:''):
+        tag?(ownerName&&ownerName.length<=6?ownerName+' · ':'')+tag:label;
       if(name)caption(0,name,360,30,combo?'#ffe8a3':'#fff2cd',returning?wave(p,.49,.985):wave(p,0,.52));
       if(p>.211&&p<.75)caption(1,cue.stopped?'封招':cue.rebirth?'涅槃':cue.damage?'−'+number(cue.damage):'护盾',550,95-p*58,combo?'#ffe097':'#fff6d9',wave(p,.211,.75));
       glyph('glow',hue,ex-55,ey-115,combo?249:157,.77*impact);
@@ -364,6 +388,7 @@ root.YunAlliance=function(node,m,sex,bench=false,readActor){
         if(m.turn%3===0)glyph('bolt',skin,tx,ty-51,175,recoil*.72);
       }
     }
+    if(layer||owner)elements(f,cue?.arts,p,owner,{x:ex+camX,y:ey-side*.46+camY,r:side*.38},fast||o.quality===0,fx);
     for(let j=0;j<badges.length;j++)badges[j].hidden=!(labels&(1<<j));
     f.party=items;f.scene=room.scene;
     room.dirty=false;

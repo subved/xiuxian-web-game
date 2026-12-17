@@ -77,6 +77,7 @@ function alliesAttack(G:World,s:Character,m:Match,z:number,t:number,history:Hist
         // A world boss resists hard control. Convert it to team mitigation.
         if(cast.slow)cast.notes.push('迟滞');
         if(cast.id!==undefined)write(m,'主角 · '+G.spells[cast.id]!.name+' '+cast.notes.join(' · '));
+        else if(cast.arts?.chain==='echo')write(m,'主角 · 普攻 · '+cast.notes.join(' · '));
         dmg+=cast.extra;
       }else if(skill&&m.art>=0)dmg+=u.atk*(G.spells[m.art]?.mul||1)*(.45+.1*m.mastery);
     }else{
@@ -180,7 +181,7 @@ export function resolveRound(G:World,s:Character,m:Match,manual:boolean){
       healed:u.healed-prev.healed,shield:u.guard>prev.guard,fall:prev.hp>0&&!u.hp,revive:!prev.revived&&u.revived};
   });
   return {turn:t,combo:m.combo,focus:m.focus,reply:m.event-1,actors,stopped:stop,
-    art:cast?.id??(m.magic?-1:m.art),damage:before===undefined?Math.max(0,start-m.hp):m.teamDamage!-before,defeated:!m.hp,rebirth:z===2&&phase===0&&m.phase===1,
+    art:cast?.id??(m.magic?-1:m.art),arts:cast?.arts,damage:before===undefined?Math.max(0,start-m.hp):m.teamDamage!-before,defeated:!m.hp,rebirth:z===2&&phase===0&&m.phase===1,
     finished:!m.hp||!alive(m).length||t>=m.cap};
 }
 export type RoundEvent=ReturnType<typeof resolveRound>;

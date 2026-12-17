@@ -26,8 +26,8 @@ const studio=()=>{
   const scope=vm.createContext({window,document,Path2D:class {constructor(d){assert.ok(!/NaN|undefined|Infinity/.test(d))}},matchMedia:()=>({matches:false}),
     performance:{now:()=>now},requestAnimationFrame:cb=>frame=cb,devicePixelRatio:2});
   vm.runInContext('Math.random=()=>{throw Error("特效消耗了游戏随机数")}',scope);
-  for(const f of ['motion','landscape','combat-fx','rites','presentation'])vm.runInContext(source(f),scope);
-  return {window,ctx,host,get drawn(){return commands.length},clear(){commands=[]},hide(){hidden=true},get connected(){return canvas.isConnected},
+  for(const f of ['motion','landscape','elements','combat-fx','rites','presentation'])vm.runInContext(source(f),scope);
+  return {window,ctx,host,get drawn(){return commands.length},get trace(){return JSON.stringify(commands)},clear(){commands=[]},hide(){hidden=true},get connected(){return canvas.isConnected},
     advance(t){now=t;if(frame){const call=frame;frame=null;call(now)}},
     reset(){now=0;commands=[];frame=null}};
 };
@@ -374,4 +374,35 @@ test('界面点击、翻页、关闭和确认各有独立短音，首毫秒内�
     transients.add(Buffer.from(data.slice(0,128).buffer).toString('base64'));
   }
   assert.equal(transients.size,4);
+});
+test('五行合参十五式、十组连招、蒸腾两态与剑影追击有独立动效，可在低画质与三倍速收尾',()=>{
+  const ui=studio(),fx=ui.window.YunElements;
+  const cases=Object.keys(G.duos).map(chain=>({chain}));
+  cases.push({chain:'34',hot:true},{chain:'echo'});
+  for(let i=0;i<5;i++)for(let j=i;j<5;j++)cases.push({link:G.resonance([i*3,j*3+1])});
+  const a={x:66,y:80,r:45},b={x:249,y:80,r:55};
+  assert.equal(cases.length,27);
+  for(const small of [false,true]){
+    const seen=new Set();
+    for(const arts of cases){
+      Object.freeze(arts);ui.reset();
+      assert.ok(fx.visible(arts));assert.ok(fx.label(arts));
+      fx.paint(ui.ctx,arts,0,a,b,small);fx.paint(ui.ctx,arts,1,a,b,small);
+      assert.equal(ui.drawn,0);
+      for(const t of [.19,.43,.68])fx.paint(ui.ctx,arts,t,a,b,small);
+      assert.ok(ui.drawn>12,fx.label(arts));seen.add(ui.trace);
+      ui.reset();
+      const speed=small?3:1;
+      ui.window.YunFX.play(ui.host,{event:{arts,skill:arts.chain==='echo'?'普攻':'万剑归宗',damage:777},
+        speed,quality:small?0:2});
+      for(const t of [100,260,440,680])ui.advance(t/speed);
+      assert.ok(ui.trace.includes(fx.label(arts)));
+      ui.advance(1060/speed);assert.ok(!ui.connected);
+    }
+    assert.equal(seen.size,cases.length);
+  }
+  for(let i=0;i<5;i++){
+    ui.reset();fx.paint(ui.ctx,{pulse:i},.5,a,b);assert.ok(ui.drawn>10);
+  }
+  ui.reset();fx.paint(ui.ctx,{},.6,a,b);assert.equal(ui.drawn,0);
 });

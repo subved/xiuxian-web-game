@@ -201,6 +201,78 @@ function create({get,btn,icon,pet,popup,notify,forgeNotice,toggle,close,G}){
   }
 
   function arena(z){return `<canvas class="skyline" data-zone="${z}" aria-hidden="true"></canvas><span class="foeIntro" hidden></span>`}
+  // Browse the same immutable relations and chain descriptions as the resolver.
+  // The only state here is the selected card. Never advance a real encounter.
+  let categories,section=0,choice=0;
+  function artGallery(){
+    const chains=Object.keys(G.duos).sort().map(chain=>{
+      const [name,effect]=G.duos[chain];
+      const pair=[...chain].map(i=>G.schools[i].element).join('');
+      const item={name,title:pair+' · '+name,effect,arts:{chain}};
+      if(chain==='03')Object.assign(item,{follow:{chain:'echo'},legends:['凝聚剑影','普攻追击']});
+      if(chain==='34')Object.assign(item,{follow:{chain,hot:true},legends:['水雾护体','灼烧爆发']});
+      return item;
+    });
+    const all=[];
+    for(let i=0;i<G.schools.length;i++)for(let j=i;j<G.schools.length;j++){
+      const link=G.resonance([G.schoolArts[i][0].id,G.schoolArts[j][Number(i===j)].id]);
+      all.push({name:link.name,title:link.name,effect:link.effect,arts:{link}});
+    }
+    return [chains,...['same','grow','counter'].map(kind=>all.filter(v=>v.arts.link.kind===kind))];
+  }
+  function showArts(){
+    categories??=artGallery();
+    section=0;choice=categories[0].findIndex(row=>row.arts.chain==='03');
+    const z=G.zones[0];
+    panel('五行合参 · 特效演示',`<div class="artGallery">
+      <div class="arena previewArena boss" data-mob="${z.boss}" style="--color:${z.color}">${arena(z.i)}
+        <div class="unit"><div class="rim">${face}</div><strong>我方</strong></div>
+        <div class="unit enemy"><div class="rim">${face}</div><strong>${G.beasts[z.boss]}</strong></div>
+      </div>
+      <div class="avLabel"><strong id="artName"></strong>${btn('fx-artReplay','再演一次','btn primary smallbtn','',read().reduced)}</div>
+      <p id="artText" aria-live="polite"></p>
+      <div class="avSelect artKinds" role="group" aria-label="效果类型">
+        ${['跨宗连招','同源','相生','相克'].map((v,i)=>btn('fx-artSection',v,'',i)).join('')}
+      </div>
+      <div class="artPicks" role="group" aria-label="选择效果"></div>
+      <p class="jNote">${read().reduced?'动态效果已关闭。':'选择招式即可观看演示。'}不消耗资源，不影响出战功法。</p>
+      <div class="actions">${btn('elements','返回五行合参')}${btn('close','完成','btn primary')}</div></div>`,'showcase');
+    pickSection(section,choice);
+  }
+  function pickSection(index,id=0){
+    const list=document.querySelector('#popup .artPicks');
+    if(!list||!categories?.[index])return;
+    section=index;
+    for(const b of document.querySelectorAll('#popup .artKinds button')){
+      const active=+b.dataset.id===section;
+      b.classList.toggle('selected',active);b.setAttribute('aria-pressed',active);
+    }
+    list.innerHTML=categories[section].map(({name,arts},i)=>{
+      const split=arts.link?.kind==='same';
+      return btn('fx-artPick',split?'<b>'+name.slice(0,2)+'</b>同源':name,split?'samePick':'',i);
+    }).join('');
+    playArt(id);
+  }
+  function playArt(id){
+    const host=document.querySelector('#popup .artGallery .previewArena');
+    const row=categories?.[section]?.[id];
+    if(!host||!row||get().modal!=='showcase')return;
+    choice=id;clearTimeout(timer);
+    $('artName').textContent=row.title;$('artText').textContent=row.effect;
+    for(const b of document.querySelectorAll('#popup .artPicks button')){
+      const active=+b.dataset.id===choice;
+      b.classList.toggle('selected',active);b.setAttribute('aria-pressed',active);
+    }
+    const mob=G.zones[0].boss,until=performance.now()+2400;
+    function ready(){
+      if(!host.isConnected||get().modal!=='showcase'||read().reduced)return;
+      if(!root.YunScenery.ready(mob,get().state.sex==='female',false,o.portraits,o.dots)&&performance.now()<until){
+        timer=setTimeout(ready,80);return;
+      }
+      root.YunFX.play(host,{event:{...row,skill:'普攻',previewing:true,artsOnly:true},...speedOptions(),shake:false});
+    }
+    ready();
+  }
   function showcase(){
     const z=G.zones[selectedZone],sp=G.spells[selectedSkill];
     const choices=(items,k,j)=>items.map(x=>btn('fx-'+k,x.name,x.id===j?'selected':'',x.id)).join('');
@@ -226,8 +298,9 @@ function create({get,btn,icon,pet,popup,notify,forgeNotice,toggle,close,G}){
     clearTimeout(timer);
     const deadline=performance.now()+2400;
     // Give the selected opponent time to decode before showing a one-off preview.
+    const view=document.querySelector('#popup .previewArena');
     const startWhenReady=()=>{
-      if(get().modal!=='showcase')return;
+      if(get().modal!=='showcase'||!view?.isConnected)return;
       if(root.YunScenery.ready(previewMob,get().state.sex==='female',read().reduced,o.portraits,o.dots)||performance.now()>=deadline)playSkill();
       else timer=setTimeout(startWhenReady,80);
     };
@@ -268,6 +341,10 @@ function create({get,btn,icon,pet,popup,notify,forgeNotice,toggle,close,G}){
       o.portraits=id===1;o.dots=id===2;store();
       return get().modal==='showcase'?showcase():options();
     }
+    if(k==='elements')return showArts();
+    if(k==='artSection')return pickSection(id);
+    if(k==='artPick')return playArt(id);
+    if(k==='artReplay')return playArt(choice);
     if(k==='graphic')return options();
     if(k==='gallery')return gallery();
     if(k==='rite')return rites.rite(id,'',true);

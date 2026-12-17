@@ -309,10 +309,12 @@
       }
     }
 
-    const duration=preview!==undefined?1450:window.YunMotion.duration(fast?3:speed,defeated&&ev.boss);
+    const elements=window.YunElements,art=elements?.visible(ev?.arts)?ev.arts:null;
+    const duration=ev?.artsOnly?(ev.follow?2660:1750):preview!==undefined?1450:window.YunMotion.duration(fast?3:speed,defeated&&ev.boss);
     const mob=host.dataset?.mob==null?undefined:Number(host.dataset.mob);
     const start=performance.now();
-    const cue=ev&&left&&right&&{
+    // Isolate the technique during a gallery demonstration, without a second attack.
+    const cue=ev&&!ev.artsOnly&&left&&right&&{
       at:start,duration,school:ev.school??0,critical:!!ev.critical,incoming:!!ev.incoming,
       defeated,loss,revive:!!(ev.revived||ev.rescued),fast,skill:ev.skill!=='普攻',guard:!!ev.guard,drop,mob,
       stun:!!ev.stun,charged:!!ev.counter,reflected:!!ev.reflected,absorbed:!!ev.blocked&&!ev.damage
@@ -432,7 +434,7 @@
       const x=(left.x+right.x)*.5,y=Math.max(41,left.y-left.r*.71);
       const font=Math.max(13,Math.min(19,Math.floor(box.width*.043)));
       c.save();c.font='bold '+font+'px "Noto Serif CJK SC",serif';c.textAlign='center';c.textBaseline='middle';
-      const r=Math.min(box.width*.23,c.measureText(text).width/2+17);
+      const r=Math.min(box.width*(art?.31:.23),c.measureText(text).width/2+17);
       c.globalAlpha=clamp(t*12)*clamp((.84-t)*4);
       c.translate(x,y+5*(1-ease(clamp(t*5))));
       const bg=c.createLinearGradient(-r,0,r,0);
@@ -448,6 +450,12 @@
         at(center,t,p=>{seal(p,color,44+15*p);burst(p,color,22);if(drop)glow(0,0,70,gold,.68)});
         return;
       }
+      if(ev.artsOnly){
+        const next=ev.follow&&t>=.5,p=ev.follow?t*2-(next?1:0):t;
+        elements.paint(c,next?ev.follow:art,p,left,right,small,particles);
+        if(ev.follow)title(ev.legends[next?1:0],p,next?gold:aqua);
+        return;
+      }
       const sword=ev.boss&&equipped[0],guard=ev.incoming&&equipped[1],heal=ev.heal&&equipped[2];
       const retreat=(t-.593)/.407;
       contact(t);answer(t);
@@ -459,7 +467,9 @@
         });
       }
       at(right,(t-.175)*1.23,p=>{
-        group(0,0,small?.78:.91,0,()=>{c.globalAlpha*=.89;skillArt(p)});
+        group(0,0,art?.71:small?.78:.91,0,()=>{
+          c.globalAlpha*=art?.64*(1-.82*p):.89;skillArt(p);
+        });
         if(defeated&&p>.46)burst((p-.46)/.54,ev.boss?gold:aqua,19,true);
         if(sword&&!small)ring(62*ease(p),gold,3);
         if(ev.blocked)shield(p,aqua,ev.shatter);
@@ -506,11 +516,14 @@
       });
       if(guard)at(left,ev.counter?(t-.62)/.38:(t-.39)/.61,p=>relic(p,1));
       if(drop)at(right,retreat,p=>{seal(p,gold,63);burst(p,gold,31)});
+      if(art)elements.paint(c,art,t,left,right,small,particles);
       if(ev.previewing)return;
       if(ev.revived||ev.rescued)caption(left,(t-.56)/.44,ev.revived?'神凰涅槃':ev.friendAid?'故友护法':'同心护法',ev.revived?gold:jade,-.24);
       const num=v=>v>=10000?+(v/10000).toFixed(1)+'万':v;
       const skill=ev.skill==='普攻'?(sword?'诛邪':!fast&&ev.combo?.split('·')[0]):ev.skill;
-      if(skill)title(skill,t,sword||ev.school===4?'#ffe0a8':'#c2fff1');
+      const tag=art&&elements.label(art);
+      const name=tag&&ev.skill==='普攻'?tag:tag&&skill?skill+' · '+tag:skill;
+      if(name)title(name,t,tag||sword||ev.school===4?'#ffe0a8':'#c2fff1');
       caption(right,(t-.224)/.776,ev.blocked&&!ev.damage?'护盾 '+num(ev.blocked):(ev.critical?'暴击 ':'')+'−'+num(ev.damage),ev.critical?'#ffe173':'#fff7cf',-.43,ev.critical);
       if(ev.incoming&&!(fast&&mend))caption(left,retreat,(guard?'御虚 ':'')+'−'+num(ev.incoming),'#ffb69b',.48);
       if(mend&&fast)caption(left,t,'+'+num(ev.heal)+(ev.incoming?'  −'+num(ev.incoming):''),jade,.45);

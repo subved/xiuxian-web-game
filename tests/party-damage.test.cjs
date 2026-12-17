@@ -126,3 +126,15 @@ test('界面两人可挑战狼王、查看累计伤害和战报，其他首领�
   assert.match(p.document.querySelector('#sheet').textContent,/全队累计伤害/);
   assert.equal(p.state().bonds.raid.team.length,2);
 });
+test('组队传递合参及剑影事件，读档后追击一次，动画信息不进入存档',()=>{
+  const s=team(2,27);s.known.fill(2);s.active=[1,21,2];assert.ok(B.begin(G,s,0,1));
+  const events=[],turn=x=>assert.ok(B.turn(G,x,false,e=>events.push(e)));
+  turn(s);turn(s);assert.equal(events[1].arts.chain,'03');assert.equal(events[1].arts.link.name,'金生水');
+  const t=reload(s);turn(t);turn(t);const m=t.bonds.raid;
+  assert.equal(events[3].art,-1);assert.equal(events[3].arts.chain,'echo');
+  assert.ok(m.logs.some(msg=>msg.includes('剑影追击')));
+  assert.ok(!m.magic.weave.echo);assert.equal(m.arts,undefined);
+  assert.equal(m.teamDamage,m.team.reduce((n,u)=>n+u.dealt,0));
+  const invalid=structuredClone(t);invalid.bonds.raid.magic.weave.echo='yes';assert.throws(()=>reload(invalid));
+  assert.deepEqual(reload(t).bonds.raid,m);
+});

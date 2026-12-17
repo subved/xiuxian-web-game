@@ -39,9 +39,9 @@ test('同源只影响前两格，灵刺限额、雷印提前破防、碎冰和�
   assert.ok(G.raidCast(metal,unit,5000,10000,false).notes.includes('决胜'));
   assert.equal(G.resonance([0,1]).power,1.05);assert.equal(G.resonance([0,3]).damage,1.09);
 });
-test('流光只缩短上一次施法的冷却，盘根不叠盾，反复续燃有上限',()=>{
+test('流光不改变技能冷却，盘根不叠盾，反复续燃有上限',()=>{
   const book=G.partyArts(caster([1,10,0]));cast(book);cast(book);
-  assert.equal(book.cd[1],G.spells[1].cd-2);assert.equal(book.cd[10],G.spells[10].cd);
+  assert.equal(book.cd[1],G.spells[1].cd-1);assert.equal(book.cd[10],G.spells[10].cd);
   const root=G.partyArts(caster([3,6,7]));cast(root);cast(root);
   assert.equal(root.weave.shell,50);
   const burn=G.partyArts(caster([12,3]));
@@ -127,4 +127,64 @@ test('秘境高伤续燃可中途读档，离线与在线保持一致',()=>{
   G.advance(s,s.clock+G.turnMs,()=>.5);
   G.advance(t,t.clock+G.turnMs,()=>.5,{offline:true});
   assert.deepEqual(s.run.ember,{damage:tick,turns:2});assert.deepEqual(reload(s).run,t.run);
+});
+test('流光双向凝剑，冷却仅自然递减，封招不消耗，下一次普攻只追击一次',()=>{
+  for(const ids of [[1,21,2],[21,1,22],[0,9],[9,0]]){
+    const book=G.partyArts(caster(ids));
+    assert.equal(cast(book).id,ids[0]);
+    const cast2=cast(book);assert.equal(cast2.arts.chain,'03');
+    assert.equal(book.cd[ids[0]],G.spells[ids[0]].cd-1);
+    assert.equal(book.weave.echo,true);
+    if(ids.length===3){
+      const third=cast(book);assert.equal(third.id,ids[2]);assert.ok(!third.arts.chain);
+      assert.equal(book.weave.echo,true);
+      const skip=G.raidCast(book,unit,9000,10000,true);assert.equal(skip.extra,0);assert.ok(book.weave.echo);
+    }
+    const basic=cast(book);assert.equal(basic.id,undefined);
+    assert.equal(basic.arts.chain,'echo');assert.ok(basic.notes.includes('剑影追击'));
+    assert.ok(Math.abs(basic.extra-unit.atk*1.8*.27)<1e-7);
+    assert.equal(book.weave.echo,undefined);
+    book.cd.fill(2);assert.equal(cast(book).extra,0);
+  }
+});
+test('十五种合参只在对应的功法和敌人上生效，连招可由第三格触发',()=>{
+  const all=new Set();
+  for(let i=0;i<5;i++)for(let j=0;j<5;j++){
+    const ids=[i*3,j*3+1],link=G.resonance(ids),book=G.partyArts(caster(ids));
+    const first=cast(book),second=cast(book);
+    for(const [k,v] of [first,second].entries()){
+      const active=link.kind!=='grow'||link.to===G.spells[ids[k]].school;
+      assert.deepEqual(v.arts.link,active?link:undefined);
+      if(active)all.add(v.arts.link.name);
+    }
+    assert.equal(second.arts.chain,i===j?undefined:[i,j].sort().join(''));
+  }
+  assert.equal(all.size,15);
+  const s=caster([0,3,9]);s.clears.fill(1);G.start(s,4);
+  const first=G.beat(s,()=>.5);assert.equal(first.arts.link,undefined);
+  const b=G.partyArts(s);cast(b);cast(b);const third=cast(b);
+  assert.equal(third.arts.link,undefined);assert.equal(third.arts.chain,'13');
+  for(const id of [12,13]){
+    const steam=G.partyArts(caster([id,9]));cast(steam);const v=cast(steam);
+    assert.equal(v.arts.chain,'34');assert.equal(!!v.arts.hot,id===12);
+  }
+});
+test('剑影可跨存档，离线追击与在线相同，换敌时清除，旧版连招状态可读',()=>{
+  const s=require('./endgame.cjs').endgame(1);s.active=[1,21,2];
+  assert.equal(G.start(s,9,3),'');G.setSpeed(s,1);
+  const b=s.run;b.w=G.zones[9].mobs.length-1;b.enemy=G.foe(b).hp;
+  G.beat(s,()=>.5);const second=G.beat(s,()=>.5);
+  assert.equal(second.arts.chain,'03');assert.ok(b.weave.echo);
+  const t=reload(s),other=reload(s);
+  assert.equal(G.beat(other,()=>.5).skill,'斩月式');
+  const hit=G.beat(other,()=>.5);assert.equal(hit.arts.chain,'echo');assert.equal(hit.skill,'普攻');
+  assert.match(hit.combo,/剑影追击/);
+  G.advance(s,s.clock+2*G.turnMs,()=>.5);G.advance(t,t.clock+2*G.turnMs,()=>.5,{offline:true});
+  assert.deepEqual(reload(s).run,t.run);
+  assert.ok(!s.run.weave.echo);
+  const legacy=reload(s);legacy.run.weave={last:3,prev:21,used:true};
+  assert.deepEqual(reload(legacy).run.weave,legacy.run.weave);
+  const bad=reload(s);bad.run.weave.echo=2;assert.throws(()=>reload(bad));
+  b.w=0;b.between=1;b.enemy=0;b.weave.echo=true;G.beat(s,()=>.5);
+  assert.equal(b.w,1);assert.equal(b.weave,undefined);
 });

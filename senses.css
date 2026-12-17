@@ -349,3 +349,24 @@ body[data-motion=off] #liveArena .health i{transition:none}
 .yunSlot time{color:#5c675d}
 .yunWarn{background:#fff1d7;color:#81402b;padding:9px 12px;border-radius:7px;font-size:.94rem;margin-top:12px}
 @media(max-width:410px){.yunSlots{grid-template-columns:1fr}.yunSlot{display:grid;grid-template-columns:1fr auto;padding:9px 11px}.yunSlot b{font-size:.94rem;text-align:right}.yunSlot time,.yunSlot span{grid-column:1/-1}}
+
+/* 五行合参 · keep the stage mounted when changing cards. */
+.artDemoLink{display:flex;justify-content:space-between;align-items:center;gap:4px;margin:12px 0 5px}
+.artDemoLink h4{margin:0}
+.artGallery #artText{margin:5px 0 10px;font-size:.94rem;line-height:1.52;min-height:3.05em;color:#365650}
+.artGallery .avLabel{margin-top:10px}
+.artGallery #artName{font:700 1.16rem/1.4 var(--serif);color:var(--pine)}
+.artKinds{margin-bottom:8px}
+.artPicks{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:5px}
+.artPicks button{min-height:41px;padding:5px 0;border:1px solid #b8c3ad;border-radius:6px;background:#fff9eb;color:#27514e;font:600 clamp(.83rem,3.6vw,.99rem)/1.32 var(--serif)}
+.artPicks button.selected{color:#6d3d12;border-color:#b28339;background:linear-gradient(#fff7d9,#efcf92);box-shadow:inset 0 0 0 2px #fff3d1}
+.artPicks .samePick{flex-direction:column;line-height:1.35;font-size:.84rem}
+.artPicks button b{font-size:1.13em;font-weight:700}
+.artPicks button:focus-visible,.artKinds button:focus-visible{outline:2px solid #257068;outline-offset:1px}
+@media(max-width:390px){
+  .artGallery #artText{min-height:4.56em}
+  .artGallery .artPicks{gap:3px}
+  .artGallery .artPicks button{font-size:.82rem}
+}
+
+@media(max-width:360px){dialog[data-page=showcase] .popTitle h3{font-size:1.05rem;letter-spacing:.09em}}
