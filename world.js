@@ -380,29 +380,31 @@
   // New objectives have no legacy id. The route id drives both checks and links.
   const original=(legacy,...row)=>Object.assign(row,{legacy});
   const clearMission=(legacy,name,z,gold)=>original(legacy,name,'通关'+(z?'':'一次')+zones[z].name,'zones',s=>s.clears[z]>0,gold,z);
+  // Preserve the original amount for saves that claimed a lesson in V20.72.
+  const lesson=(name,goal,route,done,oldGold,gold)=>Object.assign([name,goal,route,done,gold],{bonus:gold-oldGold});
   const missions = [
     original(0,'凝神吐纳','在洞府凝神吐纳一次','home',s=>s.breaths>0||s.lv>=8,30),
     original(3,'拜入仙门','加入一个宗门','sect',s=>s.sect>=0,100),
     original(4,'初习仙术','学会并装配一门法术','spells',s=>s.active.length>0,100),
     clearMission(1,'初探秘境',0,60),
     original(2,'灵宝加身','穿戴任意一件装备','bag',s=>s.equip.some(Boolean),60),
-    ['安家栖云','建造一座洞府建筑','estate',s=>s.paths.build.some(Boolean),30],
+    lesson('安家栖云','建造一座洞府建筑','estate',s=>s.paths.build.some(Boolean),30,150),
     original(5,'炉火初燃','在丹房炼制一枚丹药','pills',s=>s.crafted>0,150),
-    ['灵卵初生','孵化一只灵宠','pet',s=>s.paths.pets.some(Boolean),40],
-    ['初试锋芒','拥有一件强化至 +1 的装备','enhance',s=>[s.equip,s.bag,s.vault].some(items=>items.some(g=>g?.forge>=1)),60],
-    ['心法入门','运转一门心法','style',s=>s.paths.style>=0,50],
-    ['道印初明','点亮一枚道印','seal',s=>s.road.marks.some(Boolean),40],
-    ['五行合参','同时装配两门功法','pair',s=>s.active.length>=2,80],
+    lesson('灵卵初生','孵化一只灵宠','pet',s=>s.paths.pets.some(Boolean),40,200),
+    lesson('初试锋芒','拥有一件强化至 +1 的装备','enhance',s=>[s.equip,s.bag,s.vault].some(items=>items.some(g=>g?.forge>=1)),60,300),
+    lesson('心法入门','运转一门心法','style',s=>s.paths.style>=0,50,250),
+    lesson('道印初明','点亮一枚道印','seal',s=>s.road.marks.some(Boolean),40,200),
+    lesson('五行合参','同时装配两门功法','pair',s=>s.active.length>=2,80,400),
     clearMission(6,'寒月试炼',1,260),
-    ['展卷识友','读完一位道友的传记第一章','story',s=>!!s.bonds?.people.some(p=>p?.chapter>=1),60],
-    ['登塔试剑','通过通天塔第一层','tower',s=>s.paths.floor>=1,80],
+    lesson('展卷识友','读完一位道友的传记第一章','story',s=>!!s.bonds?.people.some(p=>p?.chapter>=1),60,300),
+    lesson('登塔试剑','通过通天塔第一层','tower',s=>s.paths.floor>=1,80,400),
     original(7,'筑就道基','突破至筑基期','home',s=>s.lv>=9,400),
-    ['同道同行','邀请一位挚友入队','party',s=>!!s.bonds?.party.length,100],
-    ['万界初会','完成一次世界首领试阵或挑战','boss',s=>!!s.bonds?.worldLesson,100],
+    lesson('同道同行','邀请一位挚友入队','party',s=>!!s.bonds?.party.length,100,500),
+    lesson('万界初会','完成一次世界首领试阵或挑战','boss',s=>!!s.bonds?.worldLesson,100,500),
     clearMission(8,'烈焰淬身',2,600),
-    ['名列内门','在任一宗门晋升为内门弟子','promotion',s=>s.paths.rank.some(r=>r>=1),160],
+    lesson('名列内门','在任一宗门晋升为内门弟子','promotion',s=>s.paths.rank.some(r=>r>=1),160,800),
     original(9,'金丹大道','突破至金丹期','home',s=>s.lv>=18,1000),
-    ['寻宝有成','领取一件法宝','treasure',s=>s.paths.artOwned.some(Boolean),220],
+    lesson('寻宝有成','领取一件法宝','treasure',s=>s.paths.artOwned.some(Boolean),220,1100),
     clearMission(10,'踏破幽冥',3,1500),
     clearMission(11,'凌霄之巅',4,2200),
     clearMission(12,'踏雷问道',5,5000),
@@ -873,6 +875,19 @@
     return ids===undefined||Array.isArray(ids)&&ids.length>0&&ids.length<=18&&
       ids.every((v,i)=>integer(v,missions.length-1,s.quest+1)&&missions[v].legacy!==undefined&&(!i||v>ids[i-1]));
   }
+  // Keep the credited difference in the save, including new claims. This
+  // also covers switching devices when one is still running V20.72.
+  function settleQuestBonus(s){
+    const due=missions.reduce((sum,m,i)=>sum+(m.bonus&&missionPaid(s,i)?m.bonus:0),0);
+    const credited=s.questBonus===undefined?0:s.questBonus;
+    if(!integer(credited,due))throw Error('主线补发记录无效');
+    if(credited===due)return;
+    const amount=Math.min(due-credited,1e12-s.stones);
+    if(amount>0){
+      s.stones+=amount;s.questBonus=credited+amount;
+      log(s,'仙途指引奖励上调，已补发 '+amount+' 灵石。','gold');
+    }
+  }
   function claim(s){
     const m=missions[s.quest];if(!m||!m[3](s))return 0;
     s.quest=nextQuest(s);
@@ -880,6 +895,7 @@
       s.questCarry=s.questCarry.filter(i=>i>s.quest);
       if(!s.questCarry.length)delete s.questCarry;
     }
+    if(m.bonus)s.questBonus=(s.questBonus||0)+m.bonus;
     s.stones+=m[4];log(s,'完成「'+m[0]+'」，灵石 +'+m[4]+'。','gold');return m[4];
   }
   function lock(s,z,tier=0){
@@ -1555,6 +1571,7 @@
       s=JSON.parse(raw);
       stage='MIGRATE';const early=migrateSave(s);
       stage='VALIDATE';validateSave(s,early);
+      settleQuestBonus(s);
       // Retired prepaid pet bonus. Offline replay uses the new rules from
       // the saved clock onward, so refund the unused minutes at that clock.
       if(s.paths.feast!==undefined){

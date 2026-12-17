@@ -47,7 +47,7 @@ test('破境指引直接读实际缺口，筑基、金丹、满级分别定位�
   const s=role(8);s.quest=task('筑就道基');s.clears[0]=1;s.pills[0]=0;s.xp=G.need(8);
   let p=play(s);p.click('#task');assert.match(focus(p).textContent,/聚灵丹.*还缺 1 枚/);
   press(p,'pills');assert.equal(get(p,'#sheet h2').textContent,'丹房');
-  s.quest=task('金丹大道');s.lv=17;s.clears[1]=1;s.crafted=1;s.stones=123;
+  s.quest=task('金丹大道');s.lv=17;s.clears[1]=1;s.crafted=1;s.questBonus=3200;s.stones=123;
   p=play(s);p.click('#task');assert.match(focus(p).textContent,/再炼 2 枚.*还缺 77 枚/);
   press(p,'realms');assert.match(get(p,'#pathDetail').textContent,/金丹/);
   s.lv=79;s.quest=task('渡劫圆满');p=play(s);p.click('#task');press(p,'road');
@@ -99,7 +99,7 @@ test('早期已领渡劫奖励的角色补完新任务后跳过渡劫，不漏�
   assert.equal(get(p,'#questFocus h4').textContent,'天宫问心');
   assert.match(focus(p).textContent,/万雷归寂/);
   press(p,'claim');assert.equal(p.state().quest,29);
-  press(p,'claim');assert.equal(p.state().quest,30);assert.equal(p.state().stones,s.stones+1020+9000+20000);
+  press(p,'claim');assert.equal(p.state().quest,30);assert.equal(p.state().stones,s.stones+5100+9000+20000);
   assert.equal(get(p,'#questFocus [data-a=claim]'),null);
   assert.deepEqual(reload(p.state()),p.state());
 });
@@ -166,7 +166,7 @@ function completed(){
 }
 test('已提前达成的 30 项主线逐项领取，重开无重复奖励',()=>{
   const s=completed();
-  const p=play(s),amounts=[30,100,100,60,60,30,150,40,60,50,40,80,260,60,80,400,100,100,600,160,1000,220,1500,2200,5000,6000,8000,9000,10000,20000];
+  const p=play(s),amounts=[30,100,100,60,60,150,150,200,300,250,200,400,260,300,400,400,500,500,600,800,1000,1100,1500,2200,5000,6000,8000,9000,10000,20000];
   assert.equal(G.missions.length,30);assert.equal(new Set(G.missions.map(m=>m[0])).size,30);
   p.click('#task');
   let stones=s.stones;
@@ -194,7 +194,7 @@ test('V20.71 的 19 个领奖进度都保留原任务身份，插入任务可补
       assert.equal(G.claim(s),m[4]);s=reload(s);
     }
     assert.equal(s.quest,30);assert.equal(s.questCarry,undefined);assert.equal(G.claim(s),0);
-    assert.equal(s.stones-old.stones,1020+oldGold.slice(k).reduce((n,v)=>n+v,0));
+    assert.equal(s.stones-old.stones,5100+oldGold.slice(k).reduce((n,v)=>n+v,0));
   }
   assert.throws(()=>reload({...fixture,quest:19}));
   for(const questCarry of [[0],[1,1],[3,1],[5],[31],['3'],42]){
@@ -218,13 +218,13 @@ test('十二项新主线均需实际达成，指引直达目标且打开页面�
     const B=G.Bonds;B.catchUpMeetings(s);
     if(['同道同行','万界初会'].includes(name))for(let i=0;i<3;i++)assert.ok(B.chapter(s,B.bambooId,i,0));
     if(name==='万界初会')B.join(s,B.bambooId);
-    const p=play(s);p.click('#task');clean(focus(p));
+    const p=play(s),before=p.state();p.click('#task');clean(focus(p));
     assert.equal(G.claim(s),0,name);assert.equal(get(p,'#questFocus [data-a=claim]'),null);
     p.click('#questFocus .btn.primary');
     const where=popup(p).open?'#popup h3':'#sheet h2';
     assert.equal(get(p,where).textContent,title,name);
     if(name==='道印初明')assert.match(popup(p).textContent,/初入云山/);
-    const t=p.state();assert.equal(t.quest,s.quest);assert.equal(t.stones,s.stones);
+    const t=p.state();assert.equal(t.quest,s.quest);assert.equal(t.stones,before.stones);
     assert.equal(t.run,null);assert.equal(t.bonds.raid,null);
     assert.equal(B.worldRemaining(t),B.worldLimit);
   }
@@ -233,14 +233,14 @@ test('十二项新主线均需实际达成，指引直达目标且打开页面�
 test('免费试阵在战报结算后才满足主线，刷新后可领奖一次，不扣次数，不额外结算首领奖励',()=>{
   const s=role(9),B=G.Bonds;s.quest=task('万界初会');s.clears[0]=1;
   B.catchUpMeetings(s);for(let i=0;i<3;i++)B.chapter(s,B.bambooId,i,0);B.join(s,B.bambooId);
-  const p=play(s);p.click('#task');assert.match(focus(p).textContent,/试阵不扣/);
+  const p=play(s),before=p.state();p.click('#task');assert.match(focus(p).textContent,/试阵不扣/);
   press(p,'y-world');p.click('rehearse',8);p.click('sim',8);
   assert.equal(G.claim(p.state()),0);assert.equal(B.worldRemaining(p.state()),B.worldLimit);
   watchRaid(p);p.click('finish');const t=p.state();
   assert.equal(t.bonds.medals,0);assert.equal(t.bonds.shards,0);assert.equal(t.bonds.worldWins,0);
-  assert.equal(t.stones,s.stones);assert.equal(t.bonds.worldLesson,true);
+  assert.equal(t.stones,before.stones);assert.equal(t.bonds.worldLesson,true);
   const next=play(t);next.click('#task');press(next,'claim');
-  assert.equal(next.state().stones,s.stones+100);assert.equal(next.state().quest,s.quest+1);
+  assert.equal(next.state().stones,before.stones+500);assert.equal(next.state().quest,s.quest+1);
   assert.equal(B.worldRemaining(next.state()),B.worldLimit);
 });
 test('世界首领败北也算，通天塔变阵和宗门大比不算，旧档首场扣次未结算不可提前领取',()=>{
@@ -256,4 +256,39 @@ test('世界首领败北也算，通天塔变阵和宗门大比不算，旧档�
   delete s.bonds.worldLesson;s.bonds.raid=null;
   assert.equal(reload(s).bonds.worldLesson,true);
   assert.throws(()=>reload({...s,questVersion:2,bonds:{...s.bonds,worldLesson:1}}));
+});
+
+test('V20.72 任一主线进度只补已领任务的差额，补领与新档最终收益一致',()=>{
+  const old=[30,100,100,60,60,30,150,40,60,50,40,80,260,60,80,400,100,100,600,160,1000,220,1500,2200,5000,6000,8000,9000,10000,20000];
+  const fixture=completed(),balance=fixture.stones;
+  for(let quest=0;quest<=30;quest++){
+    const claimed=old.slice(0,quest).reduce((sum,n)=>sum+n,0);
+    const expected=old.slice(0,quest).reduce((sum,n,i)=>sum+(G.missions[i].legacy===undefined?n*4:0),0);
+    const s=reload({...fixture,quest,stones:balance+claimed});
+    assert.equal(s.stones,balance+claimed+expected);
+    assert.equal(s.logs.filter(l=>l.text.includes('已补发')).length,expected?1:0);
+    assert.equal(s.quest,quest);assert.deepEqual(reload(s),s);
+    while(G.claim(s)){}
+    assert.equal(s.stones,balance+69560);
+    assert.equal(s.questBonus,4080);assert.deepEqual(reload(s),s);
+  }
+  assert.throws(()=>reload({...fixture,quest:30,questBonus:4081}));
+  assert.throws(()=>reload({...fixture,quest:0,questBonus:-1}));
+});
+test('从 18 项旧档跳过已领主线，分批更新和切换设备只补未付部分',()=>{
+  const old=completed();delete old.questVersion;old.quest=18;
+  const s=reload(old);assert.equal(G.paidCount(s),18);assert.equal(s.stones,old.stones);
+  // The first two lessons were claimed for 30 and 40 before V20.73.
+  const half={...s,quest:8,questCarry:s.questCarry.filter(i=>i>8),stones:s.stones+70};
+  const p=play(half);const paid=p.state();
+  assert.equal(paid.stones,old.stones+350);assert.equal(G.paidCount(paid),20);
+  assert.ok(paid.logs.some(l=>l.text.includes('已补发 280 灵石')));
+  p.click('#task');assert.match(focus(p).textContent,/300 灵石/);
+  press(p,'claim');const next=p.state();assert.equal(next.stones,old.stones+650);
+  assert.deepEqual(reload(next),next);
+  // An older client still in use paid only 50 for the following lesson.
+  const again=reload({...next,quest:10,stones:next.stones+50});
+  assert.equal(again.stones,old.stones+900);assert.deepEqual(reload(again),again);
+  while(G.claim(again)){}
+  assert.equal(again.stones,old.stones+5100);assert.deepEqual(reload(again),again);
 });
