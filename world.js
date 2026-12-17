@@ -1467,6 +1467,31 @@
       s.calendarThrough=Math.max(s.calendarThrough||0,s.clock);
     s.clock=now;
   }
+  function resumeRaid(s,m){
+    if(!m||m.status)return;
+    if(!m.magic?.kit&&!m.archived){
+      const magic=m.magic,hero=m.team[0];
+      const actor=m.rules===64?{...s,paths:{...s.paths,style:m.moves.style}}:s;
+      const f=partyArts(actor);
+      if(magic)Object.assign(f,magic);
+      else f.active=m.art>=0?[m.art]:[];
+      // Older parties baked their average crit bonus into the opening attack.
+      f.kit.pet=m.pet;f.kit.gold=!!m.goldPill;f.stats.crit=0;
+      Object.assign(f.stats,{hp:hero.max,atk:hero.atk,def:hero.def});
+      if(magic)m.magic=f;else m.archived=f;
+    }
+    if(m.rules!==64||m.moves.style!==4||!m.pet||m.petRestored)return;
+    // Decode the old save once, including fights already resumed by V20.65.
+    // Keep the original pet and pill product. Do not re-equip a live pet or
+    // reapply the current pill when reconstructing the missing passive.
+    const kit=m.magic.kit;
+    const bonus=kit.style===4?kit.passive.pet:X.styleStats(s,4).pet;
+    const base=m.pet/(1+.35*bonus);
+    const full=base*(1+bonus);
+    if(!Number.isFinite(full)||full>1000)throw Error('旧战斗灵宠数值无效');
+    m.pet=kit.pet=full;
+    m.petRestored=true;
+  }
   function restore(raw){
     let s,stage='JSON';
     try{
@@ -1487,17 +1512,7 @@
       }
       stage='RESUME';
       if(s.run&&!s.run.fighter)s.run.fighter=battleLoadout(s);
-      const match=s.bonds?.raid;
-      if(match&&!match.status&&!match.magic?.kit&&!match.archived){
-        const magic=match.magic,hero=match.team[0],f=partyArts(s);
-        if(magic)Object.assign(f,magic);
-        else f.active=match.art>=0?[match.art]:[];
-        // Older parties saved effective pet damage and hero attack, including
-        // an averaged critical bonus. Restore actual crit rolls only for new fights.
-        f.kit.pet=match.pet;f.kit.gold=!!match.goldPill;f.stats.crit=0;
-        Object.assign(f.stats,{hp:hero.max,atk:hero.atk,def:hero.def});
-        if(magic)match.magic=f;else match.archived=f;
-      }
+      resumeRaid(s,s.bonds?.raid);
       clampLife(s);
       return s;
     }catch(error){

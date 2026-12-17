@@ -29,6 +29,8 @@ function validFight(m:M.Match,b:M.Bonds){
     m.team[0]?.id!==-1||!num(m.focus,m.team.length-1)||
     !Array.isArray(m.logs)||m.logs.length>48||m.logs.some(x=>typeof x!=='string'||x.length>160))return false;
   if(m.goldPill!==undefined&&m.goldPill!==true)return false;
+  if(m.petRestored!==undefined&&(m.petRestored!==true||m.rules!==64||
+    m.moves?.style!==4||!m.magic?.kit||m.pet!==m.magic.kit.pet))return false;
   if(m.teamDamage!==undefined&&(m.kind!==0||form!==undefined||!num(m.teamDamage,16*m.max)))return false;
   if(m.bleed!==undefined&&(m.kind!==0||m.target!==8||!m.bleed||!num(m.bleed.slot,m.team.length-1)||!num(m.bleed.turns,2,1)))return false;
   if(m.kind===0&&m.target===8&&(!m.magic||m.earned>2))return false;

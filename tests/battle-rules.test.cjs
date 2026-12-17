@@ -122,3 +122,63 @@ test('定身能阻止首领在本回合上盾、禁疗和召唤，读档后不�
     assert.equal(G.aura(reload(s).run),'');
   }
 });
+test('八位首领的实战和试阵全额结算功法与御灵协战，御灵丹只翻倍一次',()=>{
+  for(const id of B.worldIds)for(const size of [2,5])for(const drill of [false,true])for(const pill of [false,true]){
+    const s=role(80);
+    s.clears.fill(1);s.known[1]=1;s.active=[1];
+    for(const i of [0,2,5,7].slice(0,size-1)){
+      B.meet(s,i);Object.assign(s.bonds.people[i],{points:230,chapter:3});assert.ok(B.join(s,i));
+    }
+    s.lv=B.bossLevel(id);
+    s.equip[0]=G.makeGear(s,G.realm(s.lv),0,4,()=>.5);
+    s.paths.eggs[1]=1;X.act(s,'hatch',1,()=>.5);
+    const base=X.petAttack(s);
+    s.paths.style=4;s.paths.mastery[4]=Math.min(10,G.realm(s.lv)+1);
+    if(pill){s.paths.medicine[6]=1;assert.equal(X.drink(s,6),'')}
+    const passive=X.styleStats(s),pet=base*(1+passive.pet)*(pill?2:1);
+    assert.equal(G.start(s,0),'');assert.ok(B.begin(G,s,0,id,0,drill));
+    const m=s.bonds.raid,u=m.team[0],f=s.run.fighter;
+    assert.equal(f.kit.pet,pet);assert.equal(m.magic.kit.pet,pet);assert.equal(m.pet,pet);
+    assert.equal(m.magic.factors[1],f.factors[1]);
+    // Compute the solo weapon hit, then check the actual damage credited by
+    // the team resolver, including the boss's own defense and any shield.
+    const roll=()=>((f.seed=(Math.imul(f.seed,1664525)+1013904223)>>>0)/4294967296);
+    for(const t of [1,2]){
+      const p=f.stats,crit=roll()<p.crit/100?p.critDmg/100:1;
+      const skill=t===1?G.spells[1].mul*(f.factors[1]/1000):0;
+      const weapon=Math.max(1,Math.round(p.atk*(1+skill)*crit*(.94+.12*roll())-Math.round(m.power*.9)));
+      const support=t===2?Math.round(p.atk*pet)+(f.kit.mastered?2:1)*Math.round(p.atk*passive.summon):0;
+      const prior=u.dealt,expected=Math.min(m.hp,Math.max(0,weapon+support-m.shield));
+      if(t===1)assert.ok(weapon>1&&expected===weapon,'首击必须能识别功法减伤 '+[id,weapon,expected,p.atk,m.hp,m.power]);
+      assert.ok(B.turn(G,s));
+      assert.equal(u.dealt-prior,expected,[id,size,drill,pill,t].join('/'));
+    }
+  }
+});
+test('V20.64 御灵旧战斗及 V20.65 中途续档只还原一次，保留原丹药、气势和伤害',()=>{
+  for(const resumed of [false,true])for(const pill of [false,true])for(const drill of [false,true]){
+    const s=hero([1]);ally(s);
+    const base=X.petAttack(s);s.paths.style=4;s.paths.mastery[4]=8;
+    if(pill){s.paths.medicine[6]=1;assert.equal(X.drink(s,6),'')}
+    const full=X.petAttack(s);
+    assert.ok(B.begin(G,s,0,5,0,drill));const m=s.bonds.raid;
+    m.rules=64;m.max=B.previousWorldHP(5);m.hp=Math.round(m.max*.61);
+    m.turn=3;m.charge=3;m.team[0].dealt=m.teamDamage=m.max-m.hp;
+    Object.assign(m.moves,{style:4,potency:0,reached:1});
+    const {sect,active,factors,cd,kit}=m.magic;
+    m.pet=kit.pet=base*(1+.35*kit.passive.pet)*(pill?2:1);
+    if(!resumed)m.magic={sect,active,factors,cd};
+    s.paths.style=0;s.paths.effects.fill(0);
+    if(resumed)s.paths.mastery[4]=9;
+    const t=reload(s),r=t.bonds.raid;
+    assert.ok(Math.abs(r.magic.kit.pet-full)<1e-12);assert.equal(r.pet,r.magic.kit.pet);
+    assert.equal(r.magic.kit.style,4);
+    assert.deepEqual({...r,magic:m.magic,pet:m.pet,petRestored:undefined},{...m,petRestored:undefined});
+    assert.equal(t.bonds.worldDay,s.bonds.worldDay);
+    assert.deepEqual(reload(reload(t)),t);
+    const other=reload(t);other.paths.style=2;other.paths.mastery[4]=10;
+    assert.ok(B.turn(G,t));const u=reload(other);assert.ok(B.turn(G,u));
+    assert.deepEqual(u.bonds.raid,t.bonds.raid);
+    assert.deepEqual(reload(u),u);
+  }
+});

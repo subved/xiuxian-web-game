@@ -51,6 +51,7 @@ export interface Unit {
 export interface Match {
   moves?:{reached:number;used:number;broken:number;style?:number;potency?:number};
   rules?:56|64|65;goldPill?:true;teamDamage?:number;magic?:Magic;archived?:Magic;bleed?:{slot:number;turns:number};
+  petRestored?:true;
   difficulty?:number; drill?:boolean; formation?:number; peak?:number;
   tally?:{uses:number;damage:number;blocked:number};
   kind:number; target:number; when:number; turn:number; cap:number; team:Unit[];
