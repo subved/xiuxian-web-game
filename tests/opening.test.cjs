@@ -4,10 +4,10 @@ const assert=require('node:assert/strict');
 const G=require('../world.js');
 const R=G.Road,hour=3600000,minute=60000;
 const reload=s=>G.restore(JSON.stringify(s));
-test('开局九档修为对应原 12 小时目标，实际静修随灵根变化',()=>{
+test('开局前三次升重不变，炼气四至九重下调四成，实际静修随灵根变化',()=>{
   const {minutes,prices}=require('./xp-curve.cjs');
-  assert.deepEqual(minutes.slice(0,9),[.5,1.5,3,10,25,50,120,210,300]);
-  assert.equal(minutes.slice(0,9).reduce((a,b)=>a+b)*minute,12*hour);
+  assert.deepEqual(minutes.slice(0,9),[.5,1.5,3,6,15,30,72,126,180]);
+  assert.equal(minutes.slice(0,9).reduce((a,b)=>a+b)*minute,434*minute);
   let previous=Infinity;
   for(const grade of G.grades.keys()){
     const s=G.fresh(0,()=>.5);s.fate.grade=grade;
@@ -27,7 +27,7 @@ test('五宗四品阶在线 50 分钟后转离线，修为满后手动筑基只�
     const s=G.fresh(0,()=>.5);s.fate.grade=grade;
     G.chooseRole(s,'female');G.join(s,school);G.learn(s,G.schoolArts[school][0].id);
     assert.equal(G.start(s,0),'');
-    G.advance(s,50*minute,()=>.5);assert.ok(s.lv>=4&&s.lv<=5);assert.ok(s.clears[0]);
+    G.advance(s,50*minute,()=>.5);assert.ok(s.lv>=5&&s.lv<=6);assert.ok(s.clears[0]);
     const t=reload(s);
     const report=G.advance(t,16*hour,()=>.5,{offline:true});
     assert.equal(report.dungeonSpeed,1);assert.equal(t.lv,8);

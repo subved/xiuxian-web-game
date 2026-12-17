@@ -16,7 +16,7 @@ function opening(school,seed){
   assert.equal(G.start(s,0),'');
   const online=G.advance(s,50*60000,random,{offline:false});
   assert.equal(online.dungeonSpeed,3);
-  assert.ok(s.lv>=4&&s.lv<=5);
+  assert.ok(s.lv>=5&&s.lv<=6);
   const t=G.restore(JSON.stringify(s));
   while(!G.ready(t)&&t.clock<deadline){
     const offline=G.advance(t,Math.min(deadline,t.clock+10*60000),random,{offline:true});

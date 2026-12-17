@@ -176,6 +176,14 @@ test('声音只能在交互后启动，隐藏、静音和长时间挂机时音�
   assert.equal(bus.hit('level','ding'),false);assert.equal(bus.hit('gold'),false);
   assert.ok(bus.hit('forgeWin','ui'));
   assert.ok(bus.hit('tap'));assert.equal(gains[3].gain.value,ui);
+  const buttonStart=sources.length;
+  for(const key of ['page','close','select'])assert.equal(bus.hit(key,'ui'),false);
+  assert.equal(sources.length,buttonStart);
+  context.currentTime+=.055;assert.ok(bus.hit('page','ui'));
+  assert.equal(sources.at(-1).playbackRate.value,1);
+  assert.equal(sources.at(-1).buffer.duration,.046);
+  context.currentTime+=.09;o.ui=0;bus.sync(request);
+  assert.equal(bus.hit('select','ui'),false);o.ui=53;bus.sync(request);
   o.ding=67;bus.sync(request);assert.equal(gains[5].gain.value,ding);
   // An exploration track is quieter before both its dry output and its room send.
   // Other channels and the global music slider must retain their levels.
@@ -347,4 +355,23 @@ test('所有场景的每个段落都可渲染，手机端的同时发声数有�
     }
     assert.ok(peak<=32,id+' · '+peak);
   }
+});
+
+test('界面点击、翻页、关闭和确认各有独立短音，首毫秒内起峰且无削波或长尾',()=>{
+  const {material,rate,buttonKeys}=require('../timbres.js').YunTimbres;
+  const sizes={tap:36,page:46,close:40,select:50};
+  assert.deepEqual(buttonKeys,Object.keys(sizes));
+  const transients=new Set();
+  for(const key of buttonKeys){
+    const data=material(key);
+    assert.equal(data.length,rate*sizes[key]/1000,key);
+    assert.deepEqual(data,material(key));
+    assert.equal(data[0],0);assert.equal(Math.abs(data.at(-1)),0);
+    assert.ok(data.every(x=>Number.isFinite(x)&&Math.abs(x)<.9));
+    assert.ok(data.slice(0,rate/1000).some(x=>Math.abs(x)>.7));
+    const energy=a=>a.reduce((total,x)=>total+x*x,0);
+    assert.ok(energy(data.slice(0,rate*.02))>energy(data)*.98,key);
+    transients.add(Buffer.from(data.slice(0,128).buffer).toString('base64'));
+  }
+  assert.equal(transients.size,4);
 });

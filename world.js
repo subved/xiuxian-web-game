@@ -100,24 +100,27 @@
     return matchRoot({root,grade,apt});
   }
   function reroll(s,rng=Math.random){
-    if(s.sex!==null)return '请在角色属性中洗炼灵根';
+    if(s.sex!==null)return '请在角色属性中选择「逆天改命」';
     s.fate=rollFate(rng);return '';
   }
-  const fateCost=s=>realm(s.lv)===0?1:5000;
+  // Quote by current realm. A paid offer retains its own price across promotions.
+  const fateFees=[1,300,800,1500,3000,6000,10000,15000,20000];
+  const legacyFateFee=5000;
+  const fateCost=s=>fateFees[realm(s.lv)];
   function refineFate(s,rng=Math.random){
     if(!s.sex)return '选角时可以免费重测';
-    if(s.fateOffer)return '请先决定上一次洗炼结果';
+    if(s.fateOffer)return '请先选择上次逆天改命的结果';
     const cost=fateCost(s);
-    if(s.stones<cost)return '洗炼需要 '+cost+' 灵石';
+    if(s.stones<cost)return '逆天改命需要 '+cost+' 灵石';
     s.fateOffer=rollFate(rng);
     s.fateOfferCost=cost;s.stones-=cost;
     return '';
   }
   function chooseFate(s,accept){
-    if(!s.fateOffer||typeof accept!=='boolean')return '暂无待选的洗炼结果';
+    if(!s.fateOffer||typeof accept!=='boolean')return '暂无待选的改命结果';
     if(accept){s.fate=s.fateOffer;clampLife(s)}
     delete s.fateOffer;delete s.fateOfferCost;
-    log(s,accept?'洗炼灵根，改为'+grades[s.fate.grade].name+roots[s.fate.root].name+'灵根。':'洗炼后保留了原有灵根和资质。');
+    log(s,accept?'逆天改命，改为'+grades[s.fate.grade].name+roots[s.fate.root].name+'灵根。':'逆天改命后保留了原有灵根和资质。');
     return '';
   }
   function aptitude(s,school){
@@ -1276,12 +1279,12 @@
     if(s.fateOffer!==undefined){
       const f=s.fateOffer;
       if(!s.sex||!f||!integer(f.root,roots.length-1)||!integer(f.grade,grades.length-1)||
-         !vec(f.apt,schools.length,100)||f.apt.some(v=>v<40)||Math.max(...f.apt)<70)throw Error('洗炼记录无效');
+         !vec(f.apt,schools.length,100)||f.apt.some(v=>v<40)||Math.max(...f.apt)<70)throw Error('逆天改命记录无效');
       matchRoot(f,true);
-      // Pending offers from V20.6 were always purchased at the old rate.
-      if(s.fateOfferCost===undefined)s.fateOfferCost=5000;
-      if(![1,5000].includes(s.fateOfferCost))throw Error('洗炼费用记录无效');
-    }else if(s.fateOfferCost!==undefined)throw Error('洗炼记录不完整');
+      // V20.6 omitted the paid amount. Later saves can still contain its flat fee.
+      if(s.fateOfferCost===undefined)s.fateOfferCost=legacyFateFee;
+      if(s.fateOfferCost!==legacyFateFee&&!fateFees.includes(s.fateOfferCost))throw Error('逆天改命费用记录无效');
+    }else if(s.fateOfferCost!==undefined)throw Error('逆天改命记录不完整');
     mergeDivineEquip(s);
     bindLegacyForge(s);
     if(s.road===undefined||early){

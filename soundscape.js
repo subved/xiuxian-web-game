@@ -177,15 +177,19 @@ function create(){
       a.linearRampToValueAtTime(1,t+.51);
     }
   }
-  function hit(k,ch='ui',vol=.64,delay=0,gate=.08){
+  function hit(k,ch='ui',vol=.64,delay=0,gate){
     if(!ctx||disabled||document.hidden||ctx.state==='closed'||!k)return false;
     const ring=V.chimes.includes(k),forge=k==='forgeWin'||k==='forgeFail';
     if(ch==='ui'&&ring)ch='ding';
     if(!channels[ch]||latest?.settings[ch]===0)return false;
-    const t=ctx.currentTime+delay,key=ch+k;
+    // Share one short gate across buttons so changing pages cannot stack
+    // different contacts. Longer explicit limits (e.g. the slider) still win.
+    const button=ch==='ui'&&V.buttonKeys.includes(k);
+    const t=ctx.currentTime+delay,key=button?'ui-contact':ch+k;
+    const interval=button?Math.max(.052,gate??0):(gate??.08);
     // A drop and a rank-up may be reported by several views of the same
     // frame. Let one clear strike through, with no synthetic click on top.
-    if(!forge&&(t-(last.get(key)??-100)<gate||t-lastDing<.125&&(ring||ch==='ui')))return false;
+    if(!forge&&(t-(last.get(key)??-100)<interval||t-lastDing<.125&&(ring||ch==='ui')))return false;
     last.set(key,t);
     if(ring&&ch==='ding'){lastDing=t;duckForDing(t)}
     const buf=sample(k);
@@ -195,7 +199,7 @@ function create(){
       forgeVoice.src.stop(ctx.currentTime+.015);
     }
     const voice=play(buf,ch==='battle'?battleBus:channels[ch],Math.max(t,ctx.currentTime+.002),
-      vol,ring||forge?1:1+jitter()*.044);
+      vol,button||ring||forge?1:1+jitter()*.044);
     if(forge)forgeVoice=voice;
     shots.add(voice.src);return true;
   }

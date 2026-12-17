@@ -144,11 +144,29 @@ function percussion(key,rand){
   }else air(out,rand,2900,7900,.9,.033,.048);
   return shape(out,.0015,.03,wood?.8:.52);
 }
+// UI contacts are single, dry impacts. The short noise burst marks contact,
+// the irregular, heavily damped modes give it body on a phone speaker.
+// Milliseconds, pressure impulse, surface resonances and their decay.
+const buttons={
+  tap:    [36, 1050, 1670, 3710, .0060],
+  page:   [46,  830, 1320, 2930, .0074],
+  close:  [40,  640, 1010, 2350, .0061],
+  select: [50, 1170, 1870, 4010, .0083]
+};
+const buttonKeys=Object.keys(buttons);
+function contact(key,rand){
+  const [ms,body,mid,edge,decay]=buttons[key],out=samples(ms/1000);
+  air(out,rand,1400,8000,.89,.00024,.00155);
+  impact(out,body,body*.57,.0029,.42);
+  mode(out,mid,.39,decay,.00022);
+  mode(out,edge,.16,decay*.55,.00035);
+  mode(out,mid*.43,.22,decay*.8,.00053);
+  return shape(out,.00032,.008,.77);
+}
 // length, low / high air cutoffs, attack, decay, contact pitch, resting pitch,
 // contact level. Sweeps, shocks and surfaces have different transient shapes.
 const textures={
-  tap:[.096,750,4100,.001,.009,917,570,.58],page:[.266,240,2900,.026,.04,0,0,0],
-  close:[.16,600,2500,.003,.021,568,352,.48],ink:[.31,470,3300,.025,.055,0,0,0],
+  ink:[.31,470,3300,.025,.055,0,0,0],
   strike:[.25,360,3800,.002,.031,287,94,.46],heavy:[.59,145,1620,.006,.07,205,49,.73],
   blade:[.49,1360,7400,.038,.081,0,0,0],leaf:[.53,550,4100,.058,.093,0,0,0],
   ice:[.6,2530,7400,.014,.083,0,0,0],fire:[.78,153,1850,.041,.15,160,51,.27],
@@ -190,7 +208,9 @@ function texture(key,rand){
     air(out,rand,275,1530,.31,.018,.086,.065);
     return shape(out,.001,.06,.78);
   }
-  const [len,lo,hi,rise,d,f0,f1,body]=textures[key]||textures.tap;
+  if(buttonKeys.includes(key))return contact(key,rand);
+  if(!textures[key])return contact('tap',rand);
+  const [len,lo,hi,rise,d,f0,f1,body]=textures[key];
   const out=samples(len);
   air(out,rand,lo,hi,.94,rise,d);
   if(body)impact(out,f0,f1,d*1.36,body);
@@ -204,7 +224,7 @@ function texture(key,rand){
   if(key==='bubbles')for(let i=0;i<5;i++)impact(out,372+rand()*60,700+rand()*160,.028,.21,.082*i);
   if(key==='recover'||key==='dew')mode(out,1210,.062,.126,.021);
   if(key==='roar')mode(out,126,.07,.2,.15);
-  if(key==='page'||key==='ink')air(out,rand,780,4900,.35,.012,.029,.058);
+  if(key==='ink')air(out,rand,780,4900,.35,.012,.029,.058);
   return shape(out,Math.min(.004,rise),.042,key==='strike'?.61:.71);
 }
 function material(key){
@@ -237,7 +257,7 @@ function hall(sampleRate,side){
 // Reuse this script as a short-lived sample builder in browsers. The
 // script URL already includes the right version and the Pixi relative path.
 const workerURL=typeof document!=='undefined'?document.currentScript?.src:'';
-root.YunTimbres={material,rate,roots,tune,hall,chimes,workerURL};
+root.YunTimbres={material,rate,roots,tune,hall,chimes,buttonKeys,workerURL};
 if(typeof importScripts==='function'&&typeof document==='undefined'){
   root.onmessage=({data:{sampleRate}})=>{
     const bank={};

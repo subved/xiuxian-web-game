@@ -31,7 +31,7 @@ test('五行资质严格以本属性为首，兼容旧档、全满、同分与�
   const old=role(1);old.fate={root:4,grade:1,apt:[88,90,40,78,83]};
   assert.deepEqual(restore(old).fate.apt,[88,90,91,78,83]);
 });
-test('洗炼按次扣费，预览存档、保留与采用互斥，换灵根不影响已有修行',()=>{
+test('逆天改命按次扣费，预览存档、保留与采用互斥，换灵根不影响已有修行',()=>{
   const s=role(0);s.stones=G.fateCost(s)-1;
   assert.ok(G.refineFate(s));assert.equal(s.stones,G.fateCost(s)-1);
   assert.ok(G.reroll(s));assert.equal(s.fateOffer,undefined);
@@ -51,14 +51,16 @@ test('洗炼按次扣费，预览存档、保留与采用互斥，换灵根不�
   assert.equal(t.stones,0);assert.deepEqual(restore(t).fate,candidate);
   const corrupt=structuredClone(s);corrupt.fateOffer.apt[2]=101;assert.throws(()=>restore(corrupt));
 });
-test('角色页可比较洗炼结果，关窗重进不重复收费，存储不可写时不展示付费结果',()=>{
-  const save=slot(role()),p=ui(save);p.click('#person');p.click('[data-a=refine]');
+test('角色页可比较逆天改命结果，关窗重进不重复收费，存储不可写时不展示付费结果',()=>{
+  const s=role(),fee=G.fateCost(s);s.stones=fee*2;
+  const save=slot(s),p=ui(save);p.click('#person');p.click('[data-a=refine]');
+  assert.match(p.document.getElementById('popup').textContent,/逆天改命/);
   const popup=p.document.getElementById('popup');
   assert.deepEqual([...popup.querySelectorAll('.apt span')].map(el=>el.textContent),['金修','木修','水修','火修','土修']);
   p.click('[data-a=fateRoll]');assert.equal(popup.querySelectorAll('.rootPeak').length,2);
-  const pending=p.state();assert.equal(pending.stones,5000);dominant(pending.fateOffer);
+  const pending=p.state();assert.equal(pending.stones,fee);dominant(pending.fateOffer);
   const q=ui(save);q.click('#person');q.click('[data-a=refine]');q.click('[data-a=fateTake]');
-  assert.deepEqual(q.state().fate,pending.fateOffer);assert.equal(q.state().stones,5000);
+  assert.deepEqual(q.state().fate,pending.fateOffer);assert.equal(q.state().stones,fee);
   let writable=true;
   const t=ui(save,()=>writable);t.click('#person');t.click('[data-a=refine]');writable=false;
   t.click('[data-a=fateRoll]');assert.equal(t.document.querySelectorAll('#popup .rootPeak').length,1);

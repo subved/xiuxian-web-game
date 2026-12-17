@@ -1,7 +1,7 @@
 'use strict';
 // Design targets only. No elapsed-time table is imported into the game.
 const {baseRate}=require('../road.js');
-const minutes=[
+const originalMinutes=[
   [.5,1.5,3,10,25,50,120,210,300],
   [360,410,460,510,560,610,660,710,760],
   [800,840,880,930,970,1010,1040,1070,1100],
@@ -19,14 +19,19 @@ const reference=[
 ];
 const opening=[39,63,139,530,1570,3250,8200,15300,23200];
 function factor(lv){
-  if(lv<9)return (opening[lv]-(lv===0?18:0))/(baseRate(lv)*minutes[lv]*60);
+  if(lv<9)return (opening[lv]-(lv===0?18:0))/(baseRate(lv)*originalMinutes[lv]*60);
   for(let i=1;i<reference.length;i++){
     const [a,low]=reference[i-1],[b,high]=reference[i];
     if(lv<=b)return low+(high-low)*(lv-a)/(b-a);
   }
 }
-const prices=minutes.map((m,i)=>i<9?opening[i]:Math.round(m*60*baseRate(i)*factor(i)));
+const originalPrices=originalMinutes.map((m,i)=>i<9?opening[i]:Math.round(m*60*baseRate(i)*factor(i)));
+// Compare to the integer V20.45 price before rounding the discounted cost.
+// The reference minutes are for pacing comparisons, not a minimum wait.
+function percent(lv){return lv<3?100:lv<9?60:lv<18?75:lv<27?85:lv<45?90:100}
+const prices=originalPrices.map((x,i)=>Math.round(x*percent(i)/100));
+const minutes=originalMinutes.map((x,i)=>x*percent(i)/100);
 if(require.main===module){
   for(let i=0;i<prices.length;i+=9)console.log('  '+prices.slice(i,i+9).join(',')+',');
 }
-module.exports={minutes,prices,factor};
+module.exports={minutes,prices,factor,originalMinutes,originalPrices,percent};

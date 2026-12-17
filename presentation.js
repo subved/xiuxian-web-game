@@ -310,9 +310,19 @@ function create({get,btn,icon,pet,popup,notify,forgeNotice,toggle,close,G}){
       first=Date.now();if(gear<4)rites.notice('victory','首领已败',icon(5));
     }
   }
-  function before(){
+  // Issue navigation feedback on the accepted click, before building a
+  // new sheet. Pointer-down can turn into a scroll and should stay silent.
+  const buttonVolume=.5;
+  function navigation(k){
+    if(/^(close|y-close|y-quit|roadBack|fateKeep|leave|unequip)$/.test(k))return 'close';
+    if(/^(home|bag|journey|bonds|spells|zones|sect|pills|go|tab|chapter|guide|bagPage|y-page|y-tab|x-go|x-forgeTab)$/.test(k))return 'page';
+    if(/^(profile|settings|aptInfo|refine|detail|filter|x-(training|monster|slot|zoneSelect|pet|compare|setForge|previewArt|consumeGear|tune|askWash|askForge))$/.test(k))return 'tap';
+  }
+  function before(k){
+    const cue=k&&navigation(k);
+    const sounded=!!cue&&audio.hit(cue,'ui',buttonVolume);
     const s=get().state,p=G.stats(s);
-    return {lv:s.lv,power:p.power,atk:p.atk,hp:p.hp,def:p.def};
+    return {lv:s.lv,power:p.power,atk:p.atk,hp:p.hp,def:p.def,sounded};
   }
   function advance(pre,summary=false){
     const s=get().state;
@@ -336,9 +346,11 @@ function create({get,btn,icon,pet,popup,notify,forgeNotice,toggle,close,G}){
     // Successful actions already played their own cue. A second tap
     // transient would mask the contact of the bell, especially on phones.
     const own=/^(claim|claimSeal|learn|forge|craft|confirmRecycle|breakthrough|assist|fx-ding|fx-forgeWin|fx-forgeFail|fx-rite|fx-track|fx-listen|fx-source)$/;
-    if(!k.startsWith('x-')&&!own.test(k)&&pre?.lv===s.lv){
-      const tone={close:'close',audio:'tap',tap:'recover',use:'dew',join:'ink',skill:'ink',equip:'ward',unequip:'page',best:'ward',start:'wind',leave:'page',trial:'bolt',vow:'bolt'};
-      audio.hit(tone[k]||(/home|bag|journey|spells|zones|sect|pills|tab|chapter/.test(k)?'page':'tap'),'ui',.36);
+    const nav=navigation(k);
+    if(!pre?.sounded&&(nav||!k.startsWith('x-'))&&!own.test(k)&&pre?.lv===s.lv){
+      const special={tap:'recover',use:'dew',join:'ink',start:'wind',trial:'bolt',vow:'bolt'}[k];
+      const select=/^(fateRoll|fateTake|reroll|equip|best|skill|repeat|speed|auto|sameSexRomance)$/.test(k);
+      audio.hit(special||nav||(select?'select':'tap'),'ui',special ? .36 : buttonVolume);
     }
     if(pre){
       const gain=G.stats(s).power-pre.power;

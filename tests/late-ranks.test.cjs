@@ -13,14 +13,15 @@ function role(lv,grade=0){
 
 test('金丹至渡劫的 62 档价格对应逐渐增加的参考时长，九重封顶',()=>{
   const curve=require('./xp-curve.cjs');
-  assert.equal(curve.minutes.reduce((a,b)=>a+b)*minute,100*R.day);
+  assert.equal(curve.originalMinutes.reduce((a,b)=>a+b)*minute,100*R.day);
   assert.equal(G.MAX-18,62);
-  let previous=760;
+  let previous=curve.minutes[17];
   for(let lv=18;lv<G.MAX;lv++){
     const minutes=curve.minutes[lv];
-    assert.equal(G.need(lv),Math.round(minutes*60*R.baseRate(lv)*curve.factor(lv)));
-    assert.ok(Number.isInteger(minutes));
-    assert.ok(minutes-previous>=30&&minutes-previous<=60,G.rank(lv));
+    const old=Math.round(curve.originalMinutes[lv]*60*R.baseRate(lv)*curve.factor(lv));
+    assert.equal(G.need(lv),Math.round(old*curve.percent(lv)/100));
+    assert.ok(minutes>previous,G.rank(lv));
+    if(lv%9)assert.ok(minutes-previous<=60,G.rank(lv));
     assert.ok(G.need(lv)>G.need(lv-1),G.rank(lv));
     previous=minutes;
   }
@@ -29,12 +30,14 @@ test('金丹至渡劫的 62 档价格对应逐渐增加的参考时长，九重�
 });
 
 test('四种灵根逐重验证静修用时，跨日离线结算与倒计时一致，破境仍需手动确认',()=>{
+  const {percent}=require('./xp-curve.cjs');
+  const curveScale=lv=>percent(lv)/percent(lv-1);
   for(const grade of G.grades.keys()){
     let previous=0;
     for(let lv=18;lv<G.MAX;lv++){
       const s=role(lv,grade),wait=G.forecast(s).wait;
       assert.ok(wait>previous,G.rank(lv));
-      if(previous)assert.ok(wait<previous*1.08,G.rank(lv));
+      if(previous)assert.ok(wait<previous*1.08*curveScale(lv),G.rank(lv));
       previous=wait;
       while(wait-s.clock>R.day)G.advance(s,s.clock+R.day,()=>.5,{offline:true});
       G.advance(s,wait-1,()=>.5,{offline:true});

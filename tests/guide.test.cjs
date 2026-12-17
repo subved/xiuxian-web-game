@@ -113,7 +113,7 @@ test('点击玩法自动定位对应页签，保留库存、配方、收成倒�
   const s=role(25);s.clears[0]=1;s.paths.build[3]=2;s.paths.cores[0]=13;
   const p=start(s);
   for(const [nav,topic,hint] of [
-    ['zones','zones',/战败后保留/],['sect','school',/5,000 灵石/],['spells','study',/最多装配两门/],['bag','bag',/200 个装备格/]
+    ['zones','zones',/战败后保留/],['sect','school',/逆天改命.*炼气 1、筑基 300、金丹 800、元婴 1,500、化神 3,000、炼虚 6,000、合体 10,000、大乘 15,000、渡劫 20,000/],['spells','study',/最多装配两门/],['bag','bag',/200 个装备格/]
   ]){
     p.click('#nav-'+nav);
     help(p,topic,hint);

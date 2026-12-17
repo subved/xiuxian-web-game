@@ -201,12 +201,14 @@ test('换装前后都显示强化等级下降，选回原装备能恢复原等�
   click(p,'detail',first.id);click(p,'equip',first.id);
   assert.equal(p.state().equip[0].forge,6);
 });
-test('炼气一至九重全部按 1 灵石洗炼，筑基起按 5000 收费，跨境看旧结果保留原价',()=>{
+test('逆天改命按九个大境界计价，81 个等级均按次扣费，跨境沿用支付时价格',()=>{
+  const fees=[1,300,800,1500,3000,6000,10000,15000,20000];
   for(let lv=0;lv<=80;lv++){
-    const s=role(lv),price=lv<9?1:5000;s.stones=price-1;
+    const s=role(lv),price=fees[G.realm(lv)];s.xp=0;s.stones=price-1;
     assert.equal(G.fateCost(s),price);assert.ok(G.refineFate(s));assert.equal(s.stones,price-1);
     s.stones=price;assert.equal(G.refineFate(s,half),'');
     assert.equal(s.stones,0);assert.equal(s.fateOfferCost,price);
+    assert.deepEqual(restore(s),s);
     assert.ok(G.refineFate(s));assert.equal(G.chooseFate(s,lv%2===0),'');assert.equal(s.stones,0);
     assert.equal(s.fateOfferCost,undefined);
   }
@@ -216,8 +218,14 @@ test('炼气一至九重全部按 1 灵石洗炼，筑基起按 5000 收费，�
   const t=p.state();assert.equal(t.stones,0);t.lv=9;
   const q=page(t);q.click('#person');click(q,'refine');
   assert.match(popup(q).textContent,/已扣除 1 灵石/);click(q,'fateKeep');click(q,'refine');
-  assert.ok(popup(q).querySelector('[data-a=fateRoll][data-id="5000"]').disabled);
+  assert.ok(popup(q).querySelector('[data-a=fateRoll][data-id="300"]').disabled);
   delete t.fateOfferCost;t.lv=8;assert.equal(restore(t).fateOfferCost,5000);
+  t.lv=44;t.fateOfferCost=5000;
+  const old=page(t);old.click('#person');click(old,'refine');
+  assert.match(popup(old).textContent,/已扣除 5,000 灵石/);
+  click(old,'fateKeep');assert.equal(old.state().stones,0);click(old,'refine');
+  assert.match(popup(old).textContent,/化神期每次 3,000 灵石/);
+  for(const bad of [0,-1,2,4999,'300',null])assert.throws(()=>restore({...t,fateOfferCost:bad}),/费用记录无效/);
 });
 function atBoss(s,z,tier){
   assert.equal(G.start(s,z,tier),'');s.run.w=G.zones[z].mobs.length-1;s.run.enemy=1;

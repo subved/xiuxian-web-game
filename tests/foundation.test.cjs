@@ -12,9 +12,9 @@ function role(lv,grade=0){
   return s;
 }
 
-test('筑基每重所需修为按原节奏递增，离线跨重后同一毫秒切换修速',()=>{
+test('筑基每重所需修为降低四分之一后仍逐重递增，离线跨重后同一毫秒切换修速',()=>{
   const {prices,minutes}=require('./xp-curve.cjs');
-  assert.deepEqual(minutes.slice(8,19),[300,360,410,460,510,560,610,660,710,760,800]);
+  assert.deepEqual(minutes.slice(8,19),[180,270,307.5,345,382.5,420,457.5,495,532.5,570,680]);
   const s=role(9);
   for(let lv=9;lv<=17;lv++){
     assert.equal(G.need(lv),prices[lv]);
@@ -53,7 +53,7 @@ test('V11.17 筑基每重的半程、满额与溢出修为保留，读档不会�
       const t=reload(s);
       assert.equal(t.lv,lv);
       assert.deepEqual(t.road,R.init());
-      assert.equal(t.xp,G.need(lv)*share+extra);
+      assert.equal(t.xp,Math.max(s.xp,G.need(lv)*share+extra));
       assert.equal(G.ready(t),share===1);
       assert.deepEqual(reload(t),t);
     }
@@ -67,7 +67,7 @@ test('V13.6 存档保留原进度、结余和道印，旧时长不影响资格',
       const s=role(lv),extra=share===1?27.25:0;
       s.xp=cost*share+extra;s.road={pace:4,time,marks:[1,...Array(8).fill(0)]};
       const t=reload(s);
-      assert.equal(t.lv,lv);assert.equal(t.xp,G.need(lv)*share+extra);
+      assert.equal(t.lv,lv);assert.equal(t.xp,Math.max(s.xp,G.need(lv)*share+extra));
       assert.deepEqual(t.road,{marks:s.road.marks,xpVersion:1});
       assert.equal(G.ready(t),share===1);assert.deepEqual(reload(t),t);
       if(share===1&&lv%9!==8){
@@ -76,20 +76,44 @@ test('V13.6 存档保留原进度、结余和道印，旧时长不影响资格',
     }
   }
 });
-test('80 次升级所需修为均高于上一版，旧档每一重的半程与超额修为均只折算一次',()=>{
-  const {minutes}=require('./xp-curve.cjs');
+test('V13.6 旧档逐重保留修为原值和进度折算值中的较高者，超额不重复折算',()=>{
+  const {originalMinutes:minutes}=require('./xp-curve.cjs');
   for(let lv=0;lv<G.MAX;lv++){
     const realm=G.realm(lv);
     const base=(2+lv*.22)*(1+realm*.42)*.25;
     const multiplier=lv===0?2:realm===0?1.09:realm===1?(109+9*(lv-8))/100:2+.6*(lv-18)/61;
     const old=Math.round(minutes[lv]*60*base*multiplier);
-    assert.ok(G.need(lv)>old,G.rank(lv));
     for(const fraction of [.5,1]){
       const s=role(lv),surplus=fraction===1?95.375:0;
       s.road={time:0,marks:s.road.marks,pace:4};s.xp=old*fraction+surplus;
       const migrated=reload(s);
-      assert.equal(migrated.xp,G.need(lv)*fraction+surplus,G.rank(lv));
+      assert.equal(migrated.xp,Math.max(s.xp,G.need(lv)*fraction+surplus),G.rank(lv));
       assert.deepEqual(reload(migrated),migrated);
     }
   }
+});
+
+test('V20.45 旧档原值续算，42 个降低门槛的等级不重复发放修为或自动跨境',()=>{
+  const {originalPrices}=require('./xp-curve.cjs');
+  const base=G.fresh(0,()=>.5);G.chooseRole(base,'female');
+  let changed=0;
+  for(let lv=0;lv<G.MAX;lv++){
+    const old=originalPrices[lv],cost=G.need(lv);
+    const pct=lv<3?100:[60,75,85,90,90,100,100,100,100][G.realm(lv)];
+    assert.equal(cost,Math.round(old*pct/100),G.rank(lv));
+    if(cost===old)continue;
+    changed++;
+    for(const auto of [true,false]){
+      const s={...base,auto,lv,xp:old-.25};
+      const t=reload(s);
+      assert.equal(t.lv,lv);assert.equal(t.xp,s.xp);assert.deepEqual(reload(t),t);
+      G.advance(t,1,()=>.5,{offline:true});
+      const promoted=auto&&lv%9!==8;
+      assert.equal(t.lv,lv+Number(promoted));
+      assert.ok(Math.abs(t.xp-(s.xp-(promoted?cost:0)+G.rate(t)/1000))<1e-6);
+      assert.deepEqual(t.pills,s.pills);assert.equal(t.stones,s.stones);
+      assert.deepEqual(reload(t),t);
+    }
+  }
+  assert.equal(changed,42);
 });

@@ -837,6 +837,22 @@ dialog[data-page="zone"]{width:min(508px,94vw);max-height:92dvh}
 .demo:after{background:radial-gradient(ellipse,#1a272f1c,#182735d9)}
 .demo .sigil{width:clamp(94px,16vh,132px);border-radius:50%}
 
+/* 逆天改命 */
+.fateQuote{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));margin-top:12px;padding:8px 0;border-block:1px solid var(--line2);color:var(--muted);text-align:center;font-size:.83rem}
+.fateQuote span+span{border-left:1px solid var(--line2)}
+.fateQuote b{display:block;color:var(--pine);font-size:1rem;overflow-wrap:anywhere}
+dialog[data-page=fateChoice]{max-height:min(94dvh,820px)}
+dialog[data-page=fateChoice] .birth{margin-top:5px}
+dialog[data-page=fateChoice] .birth+h4{margin-top:10px}
+@media(max-height:720px),(max-width:375px){
+ dialog[data-page=fateChoice] .popbody{padding:10px 14px 14px}
+ dialog[data-page=fateChoice] .popbody>h4{font-size:.92rem}
+ dialog[data-page=fateChoice] .birth{padding:8px 10px}
+ dialog[data-page=fateChoice] .aptTitle{margin-top:5px;padding-top:4px}
+ dialog[data-page=fateChoice] .hint{margin-top:8px;line-height:1.5}
+ dialog[data-page=fateChoice] .actions{margin-top:10px}
+}
+
 /* 五宗与功法 */
 .master.m3,.master.m4{background-image:url(art/masters-tide-flame.webp?v=v14.3);background-size:200% auto;--portrait-top:4%}
 .m3{--side:0%}.m4{--side:100%}

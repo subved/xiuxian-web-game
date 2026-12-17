@@ -373,19 +373,20 @@ function fatePanel(picking=false,f=s.fate,preview=false){
   </div>`;
 }
 function fateAction(){
-  return btn('refine',s.fateOffer?'查看洗炼结果':'洗炼灵根 · '+n(G.fateCost(s))+' 灵石','btn smallbtn');
+  return btn('refine',s.fateOffer?'逆天改命 · 查看结果':'逆天改命 · '+n(G.fateCost(s))+' 灵石','btn smallbtn');
 }
 function refineDialog(){
   const cost=s.fateOffer?s.fateOfferCost:G.fateCost(s);
   if(s.fateOffer){
-    popup('择定灵根', '<h4>当前灵根</h4>'+fatePanel(false,s.fate,true)+
-      '<h4>此次洗炼</h4>'+fatePanel(false,s.fateOffer,true)+
-      '<p class="hint">已扣除 '+n(cost)+' 灵石。二选一，可稍后决定，不再收费。</p>'+
+    popup('逆天改命', '<h4>当前灵根</h4>'+fatePanel(false,s.fate,true)+
+      '<h4>新灵根</h4>'+fatePanel(false,s.fateOffer,true)+
+      '<p class="hint">已扣除 '+n(cost)+' 灵石。可稍后选择，不再收费。</p>'+
       '<div class="actions">'+btn('fateKeep','保留原有')+btn('fateTake','换用新灵根','btn primary')+'</div>','fateChoice');
   }else{
-    popup('洗炼灵根',fatePanel(false,s.fate,true)+
-      '<p class="hint">本次重抽五行、品阶与五项资质，品阶可能降低。可对比后保留原结果，费用不退。</p>'+
-      '<p class="centertext">持有 '+n(s.stones)+' 灵石</p><div class="actions">'+btn('profile','返回')+
+    popup('逆天改命',fatePanel(false,s.fate,true)+
+      '<p class="hint">重抽五行、品阶和五项资质，品阶可能降低。可保留原灵根，费用不退。</p>'+
+      '<div class="fateQuote"><span>'+G.realms[G.realm(s.lv)]+'期每次 <b>'+n(cost)+' 灵石</b></span>'+
+      '<span>当前持有 <b>'+n(s.stones)+' 灵石</b></span></div><div class="actions">'+btn('profile','返回')+
       btn('fateRoll',s.stones<cost?'灵石不足':'确认花费 '+n(cost)+' 灵石','btn primary',cost,s.stones<cost)+'</div>','fateRoll');
   }
 }
@@ -409,7 +410,7 @@ function showRoles(){
     </div>
     <label class="nameField">道号<input id="heroName" value="${safe(s.name)}" maxlength="8" autocomplete="off"></label>
     ${!s.sex?`<div id="birthRoll" aria-live="polite">${fatePanel(true)}</div>`:''}
-    <p class="hint">${!s.sex?'选角时可免费重测。本属性资质最高，入道后可用灵石洗炼。':'切换形象会保留修行和仙缘进度。'+(s.sameSexRomance?'':'恋爱剧情随当前性别切换。')}</p>
+    <p class="hint">${!s.sex?'选角时可免费重测。本属性资质最高，入道后可花费灵石「逆天改命」。':'切换形象会保留修行和仙缘进度。'+(s.sameSexRomance?'':'恋爱剧情随当前性别切换。')}</p>
     ${testing&&!s.sex?'<p class="trialCopy">独立试玩存档 · 不影响正式版角色</p>':''}
     <div class="actions">${s.sex?'':testing?btn('trial-new','3 倍试战','btn'):'<button class="link" id="introSound" data-a="fx-listen">聆听入山曲</button>'}${btn('confirmRole',s.sex?'确认更换':'踏入仙途','btn primary roleCTA')}</div>
     ${!s.sex&&!testing?'<div class="yunRestore">'+(cloud?btn('cloud-open','读取云端存档','link'):'')+btn('import','导入本机存档','link')+(window.YunLines?btn('lines','切换线路','link'):'')+'</div>':''}`,'roles');
@@ -1280,7 +1281,7 @@ function loadReport(){
     <div class="actions">${btn('settings','返回设置')}${btn('close','知道了','btn primary')}</div>`,'loadReport');
 }
 function settings(){
-  popup('洞府设置',`<div class="avHead"><small>${testing?'PixiJS 试玩 · V20.45':'仙府英姿　·　V20.45'}</small><strong>声画与观想</strong></div>
+  popup('洞府设置',`<div class="avHead"><small>${testing?'PixiJS 试玩 · V20.46':'仙府英姿　·　V20.46'}</small><strong>声画与观想</strong></div>
     ${testing?'<div class="rule"><span>独立试玩存档</span>'+btn('trial-report','查看试玩报告','link')+'</div>':''}
     <div class="avMenu">${btn('fx-sound',ico(s.quiet?'mute':'audio')+'音乐与音效','avCell') }${btn('fx-graphic',ico('cog')+'画质与省电','avCell')}
     ${btn('fx-show',ico('sword')+'演武观景','avCell') }${btn('fx-gallery',ico('lotus')+'破境回顾','avCell')}</div>
@@ -1663,7 +1664,7 @@ document.addEventListener('click',evt=>{
     return;
   }
   update();if(replayQueue.length||b.disabled||!b.isConnected&&b.dataset.a==='assist'&&!s.run)return;
-  const from=s.lv,gods=G.divineCount(s),pre=FX?.before();act(b.dataset.a,Number(b.dataset.id),b);
+  const from=s.lv,gods=G.divineCount(s),pre=FX?.before(b.dataset.a);act(b.dataset.a,Number(b.dataset.id),b);
   if(b.dataset.a==='assist'||b.dataset.a==='x-legend')announceGod(gods);
   if(b.dataset.a!=='acceptImport'){FX?.advance(pre);announce(from)}
   if(!browse.has(b.dataset.a)){drawHUD();drawSheet();save()}
