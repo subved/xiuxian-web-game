@@ -204,8 +204,8 @@ function create(rewardDivisor=1){
     ['破阵师','三种变阵均告捷',s=>s.bonds?.towerBook?.best.every(Boolean)],
     ['长明使','三种变阵均曾全员无倒地',s=>s.bonds?.towerBook?.flawless===7],
     ['山海知交','与八位不同同伴赢过变阵',s=>(s.bonds?.towerBook?.allies||0).toString(2).split('1').length>=9],
-    ['试锋','试炼首领首胜',s=>s.bonds?.honors?.slice(0,7).some(Boolean)],
-    ['镇八荒','试炼击败七位首领',s=>s.bonds?.honors?.slice(7).some(Boolean)||s.bonds?.honors?.slice(0,7).every(Boolean)],
+    ['试锋','试炼首领首胜',s=>s.bonds?.wolfBest||s.bonds?.honors?.slice(0,7).some(Boolean)],
+    ['镇八荒','击败金丹至渡劫的七位试炼首领',s=>s.bonds?.honors?.slice(7).some(Boolean)||s.bonds?.honors?.slice(0,7).every(Boolean)],
     ['纸上春秋','收到三位挚友的短笺并续写结局',s=>s.bonds?.memories?.slice(0,3).every(v=>v>=4)]
   ];
   const scenery=[
@@ -351,7 +351,36 @@ function create(rewardDivisor=1){
     return {id:i,power:50+pick(51,rng),growth:80+pick(71,rng),trait:pick(traits.length,rng),
       rare:rng()<.04,lv:1,xp:0,evo:false};
   }
-  const buildCost=l=>Math.round(40*2.25**l);
+  const buildCost=l=>Math.round(30*2.25**l);
+  const buildSupply=l=>[0,1,2,4,8,16,32,64,120,240][l]||0;
+  // Only spend early-zone cores here. The final four are reserved for divine gear.
+  function temperQuote(x){
+    const need=x.artLv,iron=8*need;
+    let left=need;
+    const parts=x.cores.slice(0,6).map(stock=>{
+      const take=Math.min(left,stock);left-=take;return take;
+    });
+    return {need,iron,parts,left};
+  }
+  const wares=[['herbs','灵草',15],['iron','玄铁',20],['fruit','灵果',15],['wisdom','心得',10],['sand','洗髓砂',30]];
+  const marketLimits=[600,1800,5000,9000,14000,22000,32000,42000,60000];
+  function allowance(s){
+    const x=s.paths,day=G.Bonds.today(s.clock),limit=marketLimits[G.realm(s.lv)];
+    const used=x.market&&x.market.day>=day?x.market.used:0;
+    return {day:Math.max(day,x.market?.day??0),limit,used,left:Math.max(0,limit-used)};
+  }
+  function sellable(s,i){
+    if(!int(i,wares.length-1))return 0;
+    const [key,,price]=wares[i];
+    return Math.min(Math.floor(s.paths[key]/10),Math.floor(allowance(s).left/price),Math.floor((1e12-s.stones)/price));
+  }
+  function trade(s,i,lots){
+    if(!Number.isSafeInteger(lots)||lots<=0||lots>sellable(s,i))return '库存或今日额度不足';
+    const [key,name,price]=wares[i],gain=lots*price,{day,used}=allowance(s);
+    s.paths[key]-=lots*10;s.stones+=gain;s.paths.market={day,used:used+gain};
+    G.log(s,'坊市出售'+name+' ×'+lots*10+'，灵石 +'+gain+'。','gold');
+    return '';
+  }
   const artNeed=l=>25*l*l;
   const learnCost=l=>10*(l+1)**2;
   const success=x=>Math.min(100,72+3*x.build[3]+(x.artifact===1?8+x.artLv:0));
@@ -461,6 +490,9 @@ function create(rewardDivisor=1){
         if(i>=buildings.length)return '建筑不存在';
         const l=x.build[i];if(l>=10)return '建筑已满级';
         if(s.stones<buildCost(l))return '灵石不足';
+        const need=buildSupply(l);
+        if(x.herbs<need||x.iron<need)return '升级需要灵草、玄铁各 '+need+' 份';
+        x.herbs-=need;x.iron-=need;
         s.stones-=buildCost(l);x.build[i]++;return buildings[i][0]+'升至 '+(l+1)+' 级';
       }
       case 'sow':
@@ -508,11 +540,22 @@ function create(rewardDivisor=1){
       case 'cancelSwap':
         if(s.run?.nextArtifact!==i)return '该预约已结束';
         delete s.run.nextArtifact;return '已取消换宝';
+      case 'feast':{
+        if(x.companion<0||!x.pets[x.companion])return '请先让灵宠出战';
+        if(![1,6,24].includes(i))return '时长无效';
+        if(x.fruit<60*i)return '灵果不足';
+        const until=Math.max(s.clock,x.feast||0)+i*3600000;
+        if(until-s.clock>86400000)return '最多储备 24 小时，请选择较短时长';
+        x.fruit-=60*i;x.feast=until;return '灵果宴 · 灵宠协战伤害提升 10%';
+      }
       case 'temper':{
         const l=x.artLv;
         if(!l||l>=10)return '无法继续祭炼';
         if(l>=G.Road.limit(s.lv).art)return '当前境界的法宝祭炼已达上限';
         if(x.essence<artNeed(l)||s.stones<100*l)return '器韵或灵石不足';
+        const q=temperQuote(x);
+        if(q.left||x.iron<q.iron)return '需要前六境精魄共 '+l+' 枚、玄铁 '+q.iron+' 份';
+        x.iron-=q.iron;q.parts.forEach((take,j)=>x.cores[j]-=take);
         x.essence-=artNeed(l);s.stones-=100*l;x.artLv++;return '祭炼成功，法宝 '+x.artLv+' 阶';
       }
       case 'awaken':{
@@ -642,7 +685,7 @@ function create(rewardDivisor=1){
     const x=s.paths,p=x.pets[x.companion];
     if(!p)return 0;
     const base=(.12+p.power*.0015+p.lv*p.growth*.00008)*training(s).combat;
-    return base*(p.evo?1.6:1)*(p.rare?1.25:1)*
+    return base*(x.feast>s.clock?1.1:1)*(p.evo?1.6:1)*(p.rare?1.25:1)*
       (x.effects[2]>s.clock?2:1)*(x.style===4?1+styleStats(s).pet:1);
   }
   function support(s,b,st,critical){
@@ -726,7 +769,7 @@ function create(rewardDivisor=1){
     for(let j=0;j<r.gems;j++)x.gems[pick(3,rng)]++;
     b.reward.stones=r.stones;b.reward.kills=1;b.wins=1;
   }
-  return {bind:api=>G=api,init,valid,validGear,migratePetTraits,pets,traits,instincts,insight,treasures,buildings,styles,ranks,rankLevel,rankCost,
+  return {bind:api=>G=api,wares,marketLimits,allowance,sellable,trade,buildSupply,temperQuote,init,valid,validGear,migratePetTraits,pets,traits,instincts,insight,treasures,buildings,styles,ranks,rankLevel,rankCost,
     treasureQuest,readyTreasure,deeds,record,spiritCount,spiritCost,needsEssence,canAwaken,migrateTreasures,applySwitch,waitingForMap,cauldronGuard,
     shop,medicines,gems,sets,legends,legendCost,legendRecipe,omens,towerMods,maxFloor,names,scenery,dress,validCollection,setCounts,setGift,schoolsBySet,add,petNeed,buildCost,artNeed,
     learnCost,success,yields,clock,drops,feedable,foodValue,devour,act,washCost,gearAction,petAttack,support,

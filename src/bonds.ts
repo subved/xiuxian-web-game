@@ -13,7 +13,7 @@ const check=(o:object)=>!!o&&Object.values(o).every(x=>typeof x==='boolean'||num
 function validFight(m:M.Match,b:M.Bonds){
   const form=m?.formation;
   if(form!==undefined&&(!num(form,2)||!m.drill||m.difficulty!==0||m.target!==P.formations[form]!.boss))return false;
-  if(!m||!num(m.kind,3)||!num(m.target,m.kind===3?last:m.kind===0?6:7)||
+  if(!m||!num(m.kind,3)||!num(m.target,m.kind===3?last:m.kind===0?8:7)||(m.kind===0&&!P.worldIds.includes(m.target))||
     !num(m.status,3)||!num(m.turn,m.cap)||m.cap!==(form!==undefined?P.formations[form]!.cap:m.kind===0?15:10)||!num(m.when,b.day)||
     (m.kind===0&&!m.drill&&m.when!==b.worldDay)||(m.kind===3&&!b.people[m.target])||
     !num(m.max)||!m.max||!num(m.hp,m.max)||!num(m.earned,m.kind===3?6:4)||!num(m.event,5)||
@@ -21,12 +21,23 @@ function validFight(m:M.Match,b:M.Bonds){
     !Number.isFinite(m.pet)||m.pet<0||m.pet>1000||!Array.isArray(m.team)||!m.team.length||m.team.length>5||
     m.team[0]?.id!==-1||!num(m.focus,m.team.length-1)||
     !Array.isArray(m.logs)||m.logs.length>48||m.logs.some(x=>typeof x!=='string'||x.length>160))return false;
+  if(m.teamDamage!==undefined&&(m.kind!==0||form!==undefined||!num(m.teamDamage,16*m.max)))return false;
+  if(m.bleed!==undefined&&(m.kind!==0||m.target!==8||!m.bleed||!num(m.bleed.slot,m.team.length-1)||!num(m.bleed.turns,2,1)))return false;
+  if(m.kind===0&&m.target===8&&(!m.magic||m.earned>2))return false;
+  if(m.magic!==undefined){
+    const a=m.magic;
+    if(m.teamDamage!==m.team.reduce((sum,u)=>sum+(u?.dealt??0),0)||m.team.length<2||
+      m.difficulty!==P.trialLevel||typeof m.drill!=='boolean')return false;
+    if(!a||m.teamDamage===undefined||!num(a.sect,4,-1)||!Array.isArray(a.active)||a.active.length>2||
+      !a.active.every(i=>num(i,24))||!unique(a.active)||!vec(a.cd,25,10)||!vec(a.factors,25,100000)||
+      a.ember!==undefined&&(!a.ember||!num(a.ember.turns,2,1)||!num(a.ember.damage,1e12,1))||
+      a.reaction!==undefined&&(!a.reaction||!num(a.reaction.id,24)||a.active.includes(a.reaction.id)||!num(a.reaction.when,3)))return false;
+  }
   if(m.peak!==undefined&&(m.kind!==0||form!==undefined||!num(m.peak,m.max)))return false;
   if(m.drill!==undefined||m.difficulty!==undefined||m.tally!==undefined){
     if(m.kind!==0||typeof m.drill!=='boolean'||!num(m.difficulty!,2)||!m.tally||
       !num(m.tally.uses,m.turn)||!num(m.tally.damage)||!num(m.tally.blocked))return false;
-    const base=Math.round(1.099**(18+m.target*9)*(1580+m.target*75));
-    if(form===undefined&&m.max!==base*P.healthScale[m.difficulty!]!)return false;
+    if(form===undefined&&m.max!==P.worldHP(m.target,m.magic?m.team.length:5,m.difficulty!))return false;
   }
   for(const k of ['combo','auto','first'] as const)if(typeof m[k]!=='boolean')return false;
   if(![m.power,m.shield,m.minions,m.poison,m.burn,m.phase,m.weaken,m.mastery,m.tactic,m.ward].every(n=>num(n)))return false;
@@ -72,9 +83,10 @@ function validate(s:M.Character){
      book.best.some((v,i)=>v>P.formations[i]!.cap||book.times[i]!>P.formations[i]!.cap||
        book.times[i]&&(!v||v>book.times[i]!))))return false;
   if(b?.raid?.formation!==undefined&&s.paths.floor!==81)return false;
+  if(b?.wolfBest!==undefined&&!num(b.wolfBest,15,1))return false;
   if(b?.honors!==undefined&&!vec(b.honors,14,15))return false;
   if(!b||!num(b.day,R.today(s.clock))||!num(b.elapsed,M.timeSlice-1)||!num(b.partner,R.roster.length-1,-1)||!num(b.chosen,last,-1)||
-    !num(b.flying,last)||!num(b.ascend,2)||!num(b.joints,8191)||!num(b.victories,127)||
+    !num(b.flying,last)||!num(b.ascend,2)||!num(b.joints,8191)||!num(b.victories,255)||
     ![b.worldDay,b.expDay,b.leagueDay].every(d=>num(d,b.day,-1))||
     ![b.hours,b.serial,b.medals,b.shards,b.gear,b.heroArt,b.leagueWins,b.visited,b.worldWins].every(n=>num(n))||
     typeof b.heroRelic!=='boolean'||!vec(b.gifts,12)||!vec(b.strategy,R.roster.length,6)||

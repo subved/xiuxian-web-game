@@ -29,7 +29,7 @@ function loadout(z,school,i,tier,profile){
   const [forge,level,art,mastery,souls]=max?[12,30,10,10,1000]:stages[z];
   const s=G.fresh(0,rng(i+3810)),x=s.paths;
   G.chooseRole(s,'male','流云');G.join(s,school);
-  s.lv=G.zones[z].lv;s.xp=0;s.stones=1e6;s.repeat=false;
+  s.lv=G.zones[z].lv;s.xp=0;s.stones=1e6;x.wisdom=1e5;s.repeat=false;
   s.clears=s.clears.map((_,k)=>k<z||k===0||k===z&&tier>0?3:0);
   x.depths[z]=Math.max(0,tier-1);
   const spells=farmed||max?Math.min(5,z+2):0;

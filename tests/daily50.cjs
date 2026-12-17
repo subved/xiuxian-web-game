@@ -17,7 +17,7 @@ function rng(n){
 }
 const assert=require('node:assert/strict');
 const {Road:R,X}=G;
-function run(school=0,seed=931){
+function run(school=0,seed=931,expanded=false){
   const random=rng(seed),forgeRoll=rng(seed+4000),minute=60000;
   let s=G.fresh(0,random);
   G.chooseRole(s,'male','云游子');G.join(s,school);G.learn(s,G.schoolArts[school][0].id);G.breathe(s);
@@ -85,6 +85,18 @@ function run(school=0,seed=931){
     for(const {id} of G.schoolArts[school]){
       while(s.known[id]<5&&afford(G.price(s,id))&&!G.learn(s,id)){}
     }
+    if(expanded){
+      const third=G.schoolArts[school][2].id;
+      if(s.known[third]&&!s.reaction)assert.equal(G.setTrigger(s,third,school===1?0:3),'');
+      if(x.fruit>=1500&&x.companion>=0&&!(x.feast>s.clock))act('feast',24);
+      for(const i of [4,2,1,3,0]){
+        const over=x[X.wares[i][0]]-2000;
+        if(over>=10&&s.stones<50000){
+          const count=Math.min(X.sellable(s,i),Math.floor(over/10));
+          if(count>0)assert.equal(X.trade(s,i,count),'');
+        }
+      }
+    }
     for(let i=0;i<3;i++)if(s.crafted<3&&s.stones>=G.pills[i].cost)G.craft(s,i);
     for(const id of [1,2,0,5,4,3])if(x.build[id]<10&&afford(X.buildCost(x.build[id])))act('build',id);
     if(x.build[0]&&!x.crop)act('sow');
@@ -99,7 +111,7 @@ function run(school=0,seed=931){
     }
     if(x.artifact>=0){
       if(x.artLv>=5&&!x.spirits[x.artifact])act('awaken',x.artifact);
-      while(x.artLv<cap.art&&afford(x.artLv*100)&&x.essence>=X.artNeed(x.artLv))act('temper');
+      while(x.artLv<cap.art&&afford(x.artLv*100)&&x.essence>=X.artNeed(x.artLv)){const old=x.artLv;act('temper');if(x.artLv===old)break}
     }
     if(x.style!==1)act('style',1);
     for(const i of [1,2])while(x.mastery[i]<cap.style&&x.wisdom>=X.learnCost(x.mastery[i]))act('study',i);
@@ -209,7 +221,7 @@ function run(school=0,seed=931){
 }
 module.exports={run};
 if(require.main===module){
-  const result=run(Number(process.argv[2]||0),Number(process.argv[3]||931));
+  const result=run(Number(process.argv[2]||0),Number(process.argv[3]||931),process.argv[5]==='expanded');
   console.log(JSON.stringify(result));
   assert.ok(result.maxAt>0&&result.rank===G.rank(G.MAX));
 }

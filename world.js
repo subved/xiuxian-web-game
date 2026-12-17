@@ -536,11 +536,14 @@
     (1+(aptitude(s,spells[id].school).bonus+a.arts)/100)*(link?.power&&s.active.includes(id)?link.power:1);
   function price(s,id){
     const sp=spells[id],base=s.known[id]?(100+sp.price*.45)*s.known[id]**1.9:sp.price;
-    return Math.round(base*(100-aptitude(s,sp.school).discount)/100);
+    return Math.round(base*(100-aptitude(s,sp.school).discount)/100*(s.known[id] ? .5 : 1));
   }
   // Indexed by the item's current level. Keep early replacements affordable
   // and reserve the biggest expenses for the last three tribulation upgrades.
-  const forgeCosts=Object.freeze([80,150,300,600,1200,2500,5500,15000,35000,90000,250000,600000]);
+  const insightCost=(s,id)=>s.known[id]*(1+spells[id].slot)**2;
+  const forgeCosts=Object.freeze([56,105,210,420,840,1750,3850,10500,24500,63000,175000,420000]);
+  const ironCosts=Object.freeze([1,1,1,2,3,6,12,32,100,300,800,1600]);
+  const forgeIron=g=>ironCosts[g?.forge??0]??0;
   const forgeRates=Object.freeze([100,100,100,95,90,85,80,75,65,55,45,35]);
   const forgePity=2;
   const forgeChance=g=>(g.forgeFails||0)>=forgePity?100:forgeRates[g.forge??0]??0;
@@ -657,11 +660,12 @@
     if(g.forge>=Road.limit(s.lv).forge)return '当前境界的强化已达上限';
     const cost=itemForgePrice(g);
     if(s.stones<cost)return '灵石不足，还差 '+(cost-s.stones).toLocaleString('en-US')+' 灵石';
-    const chance=forgeChance(g);
-    s.stones-=cost;
+    const chance=forgeChance(g),iron=forgeIron(g);
+    if(s.paths.iron<iron)return '玄铁不足，还差 '+(iron-s.paths.iron)+' 份';
+    s.stones-=cost;s.paths.iron-=iron;
     if(chance<100&&rng()>=chance/100){
       g.forgeFails=(g.forgeFails||0)+1;
-      return '强化失败，保留 +'+g.forge+' · 消耗 '+cost.toLocaleString('en-US')+' 灵石';
+      return '强化失败，保留 +'+g.forge+' · 消耗 '+cost.toLocaleString('en-US')+' 灵石、'+iron+' 玄铁';
     }
     g.forge=(g.forge||0)+1;
     delete g.forgeFails;
@@ -696,14 +700,24 @@
     if(s.known[id]>=5)return '已修至圆满';
     const lock=studyLock(s,sp);if(lock)return lock;
     const cost=price(s,id);if(s.stones<cost)return '还差 '+(cost-s.stones)+' 灵石';
-    s.stones-=cost;s.known[id]++;
+    const study=insightCost(s,id);
+    if(s.paths.wisdom<study)return '心得不足，还差 '+(study-s.paths.wisdom)+' 份';
+    s.stones-=cost;s.paths.wisdom-=study;s.known[id]++;
     if(s.known[id]===1&&s.active.length<2)s.active.push(id);
     log(s,'习得'+sp.name+'第'+digits[s.known[id]-1]+'重。','jade');return '';
+  }
+  const triggers=['自身气血低于 40%','敌方气血低于 30%','敌方处于灼烧','遭遇精英或首领'];
+  function setTrigger(s,id,when){
+    if(id===-1){delete s.reaction;return ''}
+    if(s.lv<9)return '筑基期开放应变位';
+    if(!Plans.validTrigger(s,s.active,{id,when}))return '请选择已学会且未在前两格的功法';
+    s.reaction={id,when};return '';
   }
   function toggleSkill(s,id){
     if(!Number.isInteger(id)||!s.known[id])return '请先学习法术';
     if(s.active.includes(id)){s.active=s.active.filter(k=>k!==id);return ''}
-    if(s.active.length>=2)return '只能装配两门法术，请先卸下一门';
+    if(s.reaction?.id===id)return '请先从应变位卸下';
+    if(s.active.length>=2)return s.lv>=9?'主动位已满，可使用应变位':'只能装配两门法术，请先卸下一门';
     s.active.push(id);return '';
   }
   function claim(s){
@@ -868,7 +882,14 @@
     if(first||rng()<(boss?pillRates.boss:pillRates.mob)){
       const p=Math.floor(rng()*3);s.pills[p]++;R.pills[p]++;picked.push(pills[p].name);
     }
-    if(boss&&!s.clears[z]){stone+=50*(z+1);picked.push('首通奖励')}
+    if(boss&&!s.clears[z]){
+      stone+=50*(z+1);picked.push('首通奖励');
+      // A bounded first-clear supply for characters who do not build an estate.
+      if(z>0){
+        const ore=6*(z+1),study=3*(z+1);
+        s.paths.iron+=ore;s.paths.wisdom+=study;picked.push('玄铁 +'+ore,'心得 +'+study);
+      }
+    }
     const materials=X.drops(s,b,foe(b).id,rng,first);
     if(boss){
       s.paths.depths[z]=Math.max(tier,s.paths.depths[z]);
@@ -897,19 +918,77 @@
   }
   // Resolve the equipped techniques once for this turn. Burns tick on the
   // next two turns of this enemy only. A new application replaces the old one.
-  function castArt(s,b,m,p,skill,support){
-    const link=resonance(s.active),burn=b.ember?.damage||0;
+  const disciplines=['剑意','生息','雷印','寒气','焰印'];
+  const artsHelp=['三次施剑消耗剑意，追加攻击 120% 的剑气','溢出治疗转为护盾，上限为气血的 6%。禁疗时一半法术治疗转盾，再施木法将余盾化为反击',
+    '第三枚雷印爆发，追加攻击 80% 的伤害并破防两回合','第一次凝寒减伤 15%，第二次碎冰追加攻击 65% 的伤害并定身',
+    '火法叠加焰印，第三次引爆。赤焰轮也可提前引爆灼烧'];
+  const duos={'23':['感电','追加攻击 55% 的雷击'],'14':['燃尽','续燃两回合并强化灼烧'],
+    '04':['熔甲','两回合内忽略 30% 防御'],'13':['回春','回复气血上限的 5%']};
+  const duo=(a,b)=>duos[a<b?''+a+b:''+b+a];
+  function pickArt(s,b,hp,enemy,elite){
+    const t=s.reaction;
+    if(t&&!b.weave?.used&&!b.cd[t.id]&&
+       (t.when===0?b.hp<.4*hp:t.when===1?b.enemy<.3*enemy:t.when===2?!!b.ember:elite)){
+      (b.weave??={}).used=true;return t.id;
+    }
+    return s.active.find(id=>b.cd[id]===0);
+  }
+  function weave(b,skill,p,art,a,trigger){
+    const w=b.weave??={},j=skill.school;
+    const note=msg=>a.notes.push(msg);
+    if(trigger){art.mul*=.75;art.heal*=.75;note('应变')}
+    const combo=duo(w.last,j)?.[0];
+    if(combo){
+      if(combo==='感电')art.mul+=.55;
+      if(combo==='回春')art.heal+=.05;
+      if(combo==='熔甲')w.pierce=2;
+      if(combo==='燃尽')b.ember={damage:Math.max(1,Math.round((b.ember?.damage||art.burn||p.atk*.22)*1.2)),turns:2};
+      note(combo);
+    }
+    w.last=j;
+    if(j===0){
+      w.sword=((w.sword||0)+1)%3;
+      if(!w.sword)art.mul+=1.2;
+      note(w.sword?'剑意 ×'+w.sword:'剑意迸发');
+    }else if(j===1){
+      if(w.shell){art.burn+=w.shell;w.shell=0;note('生息反击')}
+      art.grow=true;
+    }else if(j===2){
+      w.thunder=((w.thunder||0)+1)%3;
+      if(!w.thunder){art.mul+=.8;w.pierce=2}
+      note(w.thunder?'雷印 ×'+w.thunder:'雷印破防');
+    }else if(j===3){
+      w.cold=w.cold?0:1;
+      if(w.cold)a.guard*=.85;
+      else{art.mul+=.65;art.freeze=true}
+      note(w.cold?'凝寒':'碎冰');
+    }else{
+      w.flame=(w.flame||0)+1;
+      if(w.flame===3||skill.kindle&&art.burn){
+        art.mul+=.35*w.flame;w.flame=0;note('焰印引爆');
+      }else{
+        if(b.ember&&w.flame>1)b.ember.damage=Math.round(b.ember.damage*1.25);
+        note('焰印 ×'+w.flame);
+      }
+    }
+  }
+  function shield(b,p,offered,notes){
+    const extra=Math.min(Math.round(p.hp*.06),Math.max(0,Math.round(offered)-(p.hp-b.hp)));
+    if(extra){b.weave.shell=extra;notes.push('生息护盾 '+extra)}
+  }
+  function castArt(s,b,m,p,skill,support,party=false){
+    const link=skill&&s.active.includes(skill.id)?resonance(s.active):null,burn=b.ember?.damage||0;
     if(burn){
       support.notes.push('灼烧 '+burn);
       if(--b.ember.turns===0)delete b.ember;
     }
     if(s.sect===3)support.guard*=.92;
     if(!skill)return {mul:0,heal:0,burn};
-    const k=skillFactor(s,skill.id,p.bonus,link),hurt=b.hp*2<p.hp;
+    const k=party?s.factors[skill.id]/1000:skillFactor(s,skill.id,p.bonus,link),hurt=b.hp*2<p.hp;
     let mul=skill.mul*k,heal=skill.heal*k;
     const linkHeal=link?.target===elementOf(skill)?link.heal:0;
     if(linkHeal)support.notes.push(link.name);
-    if(link?.damage&&(isBoss(b)||elite(b.z,b.w))){
+    if(link?.damage&&(party||isBoss(b)||elite(b.z,b.w))){
       mul*=link.damage;support.notes.push(link.name);
     }
     if(skill.guard)support.guard*=1-skill.guard;
@@ -924,7 +1003,37 @@
       skill.rescue&&hurt||skill.opening&&b.enemy*2>m.hp||skill.execute&&b.enemy*2<=m.hp)
       support.notes.push(skill.flavor);
     // The sect boosts healing from the art itself, including conditional effects.
-    return {mul,heal:heal*spellHealFactor(s.sect)+linkHeal,burn};
+    const art={mul,heal:heal*spellHealFactor(s.sect)+linkHeal,burn};
+    weave(b,skill,p,art,support,s.reaction?.id===skill.id);
+    return art;
+  }
+  // Freeze skills and scaling at raid entry, including through save/restore.
+  function partyArts(s){
+    const a=bonuses(s),link=resonance(s.active);
+    const factors=spells.map(sp=>Math.round(skillFactor(s,sp.id,a,link)*1000));
+    return {active:s.active.slice(),...(s.reaction?{reaction:{...s.reaction}}:{}),
+      sect:s.sect,factors,cd:spells.map(()=>0)};
+  }
+  function raidCast(book,u,target,max,sealed){
+    const p={hp:u.max,atk:u.atk},support={guard:1,reflect:0,notes:[]};
+    for(let i=0;i<book.cd.length;i++)if(book.cd[i])book.cd[i]--;
+    const b={hp:u.hp,enemy:target,cd:book.cd,ember:book.ember,weave:book.weave};
+    const id=sealed?undefined:pickArt(book,b,u.max,max,true),skill=spells[id];
+    const art=castArt(book,b,{hp:max},p,skill,support,true);
+    if(skill)book.cd[id]=skill.cd;
+    if(b.ember)book.ember=b.ember;else delete book.ember;
+    if(b.weave)book.weave=b.weave;
+    const heal=art.heal*p.hp*.6;
+    if(art.grow)shield(b,p,heal,support.notes);
+    const pierced=b.weave?.pierce>0;
+    if(pierced)b.weave.pierce--;
+    return {id,extra:(u.atk*art.mul+art.burn)*.28+(pierced ? .22*u.atk : 0),
+      heal,guard:support.guard,reflect:support.reflect,slow:!!(skill?.stun||art.freeze),notes:support.notes};
+  }
+  const counters={last:4,sword:2,cold:1,flame:2,thunder:2,pierce:2,shell:1e12};
+  function validWeave(w){
+    return w===undefined||!!w&&typeof w==='object'&&!Array.isArray(w)&&
+      Object.entries(w).every(([k,v])=>k==='used'?v===true:Object.hasOwn(counters,k)&&integer(v,counters[k]));
   }
   function beat(s,rng=Math.random){
     const b=s.run;if(!b)return null;
@@ -937,7 +1046,7 @@
         delete b.revived;
         b.w=0;b.hp=stats(s).hp;b.round=0;b.cd.fill(0);b.cooldown=0;
       }else b.w++;
-      b.turn=0;delete b.rage;delete b.ward;delete b.mutation;delete b.ember;
+      b.turn=0;delete b.rage;delete b.ward;delete b.mutation;delete b.ember;delete b.weave;
       if(b.tier&&elite(b.z,b.w))b.mutation=rand(rng,mutations.length);
       const m=foe(b);b.enemy=m.hp;
       line(b,'遭遇'+beasts[m.id]+(b.mutation==null?'':' · '+mutations[b.mutation][0])+'！');return null;
@@ -946,12 +1055,21 @@
     const m=foe(b),p=stats(s);b.turn++;b.round++;
     b.cooldown=Math.max(0,b.cooldown-1);
     for(let j=0;j<b.cd.length;j++)if(b.cd[j])b.cd[j]--;
-    const cast=s.active.find(id=>b.cd[id]===0);
+    const cast=pickArt(s,b,p.hp,m.hp,isBoss(b)||elite(b.z,b.w));
     const skill=spells[cast],critical=rng()<p.crit/100;
     const support=X.support(s,b,p,critical);
     const art=castArt(s,b,m,p,skill,support);
     if(critical)X.record(s.paths,0);
-    const {damage,heal}=Combat.outgoing(b,p,m.def,support,art,state,critical,bossFactor(s,b),divine(s.equip[2]),rng());
+    const pierced=b.weave?.pierce>0;
+    if(pierced)b.weave.pierce--;
+    if(art.grow){
+      const amount=p.hp*art.heal;
+      // A seal still prevents healing. Channel half the blocked spell into a shield.
+      const offered=state==='ban'?p.hp-b.hp+p.hp*art.heal*.5:
+        amount*(b.mutation===4||b.vow===3||b.vow===9 ? .5 : 1);
+      shield(b,p,offered,support.notes);
+    }
+    const {damage,heal}=Combat.outgoing(b,p,pierced?m.def*.7:m.def,support,art,state,critical,bossFactor(s,b),divine(s.equip[2]),rng());
     b.hp+=heal;
     if(skill)b.cd[cast]=skill.cd;
     const blocked=wound(b,m,damage);
@@ -960,7 +1078,7 @@
     event.burning=!!(b.ember||art.burn);event.shatter=!!blocked&&!b.ward;
     if(!b.enemy){event.gear=kill(s,b,m,rng);return event}
     const next=special(b,b.turn);
-    const stun=(skill?.stun||support.stun)&&!(dungeonBoss(b)&&next);
+    const stun=(skill?.stun||art.freeze||support.stun)&&!(dungeonBoss(b)&&next);
     const move=!stun&&next;
     const [name,,scale=1,pierce=0,burn=0,restore=0,delay=0]=move||[];
     const extraDelay=delay+Number(b.vow===5&&!!move);
@@ -970,8 +1088,10 @@
     if(restore)b.enemy=Math.min(m.hp,b.enemy+Math.round(m.hp*restore));
     if(!aura(b))delete b.ward;
     if(aura(b)==='shield'&&b.turn%4===0)b.ward=Math.round(m.hp*.06);
-    const {hit,extra,reflect}=Combat.incoming(b,p,m.atk,b.rage?rageBonus(b.z):0,scale,pierce,burn,
+    const {hit:rawHit,extra,reflect}=Combat.incoming(b,p,m.atk,b.rage?rageBonus(b.z):0,scale,pierce,burn,
       event.damage,state,stun,support.guard,divine(s.equip[1]));
+    const absorbed=Math.min(b.weave?.shell||0,rawHit),hit=rawHit-absorbed;
+    if(absorbed){b.weave.shell-=absorbed;line(b,'生息抵挡 '+absorbed)}
     if(b.mutation===2)b.enemy=Math.min(m.hp,b.enemy+Math.round(Math.min(b.hp,hit)*.25));
     b.hp=Math.max(0,b.hp-hit);event.incoming=hit;
     if(!b.hp&&b.trial&&!b.protected&&s.bonds?.partners.length){
@@ -981,7 +1101,7 @@
       b.hp=Math.ceil(p.hp*.12);line(b,(partner?'道侣':'故友')+'护法 · 留住一线生机');
     }
     if(!stun&&hit>0)X.record(s.paths,2);
-    event.counter=name;event.stun=!!stun;event.guard=!!(hit&&support.guard<1);
+    event.counter=name;event.stun=!!stun;event.guard=!!(absorbed||hit&&support.guard<1);
     const clash=stun?'定身':name||'受击';
     line(b,event.skill+(critical?'暴击':'')+' −'+event.damage+(blocked?' 盾吸收 '+blocked:'')+(heal?' 回复 '+heal:'')+
       '  '+clash+(extra&&!stun?'·协击':'')+(reflect?'·反弹':'')+(hit?' −'+hit:''));
@@ -1146,6 +1266,7 @@
     s.nextTap=deadline(s.nextTap);
     s.buffs=s.buffs.map(deadline);
     s.paths.effects=s.paths.effects.map(deadline);
+    if(s.paths.feast!==undefined)s.paths.feast=deadline(s.paths.feast);
     // Daily attempts and weddings are historical. Never reset them on rollback.
     const b=s.bonds;
     if(b&&(b.day>Bonds.today(now)||b.partners.some(m=>m.wedding>now)))
@@ -1317,7 +1438,7 @@
     if(!Plans.valid(s))throw Error('配装方案无效');
     const owned=[...s.equip.filter(Boolean),...s.bag,...s.vault];
     if(new Set(owned.map(g=>g.id)).size!==owned.length||owned.some(g=>g.id>=s.uid))throw Error('装备序号不正确');
-    if(s.run&&(!validNode(s.run)||!integer(s.run.between,3)||
+    if(s.run&&(!validWeave(s.run.weave)||!validNode(s.run)||!integer(s.run.between,3)||
       !vec(s.run.cd,spells.length,10)||!Array.isArray(s.run.history)||!s.run.history.every(x=>typeof x==='string')||
       (s.run.ember!==undefined&&(![1,2].includes(s.run.ember?.turns)||!integer(s.run.ember.damage)||!s.run.ember.damage))||
       ![s.run.hp,s.run.enemy,s.run.elapsed,s.run.wins,s.run.cooldown,s.run.turn,s.run.round].every(x=>integer(x))||
@@ -1356,8 +1477,13 @@
     if(s.lv===MAX)s.xp=0;
     const calendar=s.calendarThrough>s.clock?{...s,clock:s.calendarThrough}:s;
     if(s.bonds!==undefined&&!Bonds?.validate(calendar))throw Error('仙缘存档无效');
+    const {market,feast}=s.paths;
+    if(market!==undefined&&(!market||!integer(market.day,2e6)||!integer(market.used,X.marketLimits[realm(s.lv)])||market.used%5))throw Error('坊市记录无效');
+    if(feast!==undefined&&!integer(feast,s.clock+CAP))throw Error('灵果宴时长无效');
     if(!X.validCollection(s))throw Error('洞府收藏记录无效');
     const m=s.bonds?.raid;
+    if(m?.magic&&(!validWeave(m.magic.weave)||!m.magic.active.every(id=>s.known[id])||
+      !Plans.validTrigger(s,m.magic.active,m.magic.reaction)))throw Error('首领功法状态异常');
     if(m?.formation!==undefined){
       const expected=Bonds.formationStats(api,m.when,m.formation);
       if(m.max!==expected.max||m.power!==expected.power)throw Error('变阵强度异常');
@@ -1395,12 +1521,12 @@
     return err;
   }
   const api={Plans,applyPlan,previewRoute,routeStats,MAX,CAP,ESTATE_CAP,BAG,rank,need,ready,Road,Bonds,slots,props,qualities,pills,schools,spells,zones,beasts,powers,missions,realms,
-    schoolArts,elementOf,resonance,studyLock,tiers,sword,gearRates,pillRates,bossGearRate,mutations,tactics,aura,rageBonus,recommended,
+    triggers,disciplines,artsHelp,duo,setTrigger,partyArts,raidCast,schoolArts,elementOf,resonance,studyLock,tiers,sword,gearRates,pillRates,bossGearRate,mutations,tactics,aura,rageBonus,recommended,
     roots,grades,affixes,relics,dropOdds,divine,divineCount,rollFate,reroll,refineFate,chooseFate,fateCost,aptitude,bonuses,score,rollRelic,toggleLock,unequip,
     realm,atGate,gates,requirements,breakthrough,chooseRole,startTrial,foe,isBoss,elite,nodeType,special,
     X,startTower,startVow,moveFor,monsterSkills,makeGear,legend,rollMods,clampLife,
     fresh,restore,syncSavedClock,rate,forecast,practiceStop,instant,breath,ringBonus,log,gain,ascend,breathe,boost,stats,skillFactor,spellHealFactor,price,
-    forgeCosts,forgeRates,forgePity,forgeChance,forgePrice,itemForgePrice,gearById,forgeItem,sellPrice,item,itemName,isBetter,keep,equip,
+    forgeCosts,ironCosts,forgeIron,insightCost,forgeRates,forgePity,forgeChance,forgePrice,itemForgePrice,gearById,forgeItem,sellPrice,item,itemName,isBetter,keep,equip,
     bestSet,equipAll,recycleList,recycle,forge,craft,consume,join,learn,toggleSkill,claim,lock,monster,start,finish,beat,assist,advance,
     pendingResult,autoDungeon,battleSpeed,turnMs,setSpeed,setRepeat,settlement};
   X.bind(api);

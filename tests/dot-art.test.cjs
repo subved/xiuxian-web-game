@@ -52,7 +52,10 @@ test('点阵图集逐格检查透明边缘、主体、唯一姿势、角色编�
     }
   }
   for(const a of G.Bonds.roster)await validate('dot/c'+Math.floor(a.id/3),96,6,(a.id%3)*6,6);
-  for(let i=0;i<G.Bonds.bosses.length;i++)await validate('dot/b'+i,192,3,0,i===2?6:i===6?9:3);
+  // The new wolf uses the three validated poses from the first dungeon.
+  assert.equal(G.Bonds.bosses[8][0],'碧眼妖狼王');
+  assert.equal(art.dotEnemy(35).name,'dot/l35');
+  for(let i=0;i<8;i++)await validate('dot/b'+i,192,3,0,i===2?6:i===6?9:3);
   await validate('dot/pets',64,9,0,G.X.pets.length*3);
   assert.equal(keys.size,586);
   assert.equal(cache.size,38);

@@ -22,8 +22,8 @@ test('已得五件法宝时可任意切换，只有出战法宝生效，祭炼�
   for(let i=0;i<5;i++)choose(s,i);
   assert.equal(x.artifact,-1);assert.equal(x.artLv,0);
   x.artOwned.fill(true);choose(s,4);assert.equal(x.artLv,1);
-  s.lv=9;x.essence=25;X.act(s,'temper');
-  assert.deepEqual([x.artLv,x.essence,s.stones],[2,0,20]);
+  s.lv=9;x.essence=25;x.iron=8;x.cores[0]=1;X.act(s,'temper');
+  assert.deepEqual([x.artLv,x.essence,s.stones,x.iron,x.cores[0]],[2,0,20,0,0]);
   choose(s,2);
   const stats=G.bonuses(s),rate=G.rate(s),craft=X.success(x);
   for(const i of [0,3,4,1,2,4,0]){

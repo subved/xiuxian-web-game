@@ -9,7 +9,7 @@ function party(){
   }
   return s;
 }
-test('七位首领共享一次，旧难度参数均进入试炼，免费试阵可续战且无收益',()=>{
+test('原七位首领共享一次，旧难度参数均进入试炼，免费试阵可续战且无收益',()=>{
   for(let i=0;i<7;i++)for(const d of [0,1,2]){
     const s=party(),ref=structuredClone(s);
     assert.ok(B.begin(G,ref,0,i));
@@ -45,11 +45,11 @@ test('界面试阵不消耗首领次数，试炼实战确认才落档',()=>{
   p.click('quit');p.click('surrender');p.click('finish');p.click('prep',6);p.click('begin',6);
   const b=p.state().bonds;assert.equal(b.raid.difficulty,1);assert.equal(b.worldDay,b.day);
 });
-test('正式战从首次有效伤害开始发勋章，按最高削血进度另发残页，撤退及读档只发一次',()=>{
+test('正式战从首次有效伤害开始发勋章，按全队本体伤害另发残页，撤退及读档只发一次',()=>{
   for(const pct of [0,.0001,.24,.25,.49,.5,.74,.75,.99]){
     const s=party();assert.ok(B.begin(G,s,0,6));
     const m=s.bonds.raid;
-    m.peak=Math.ceil(m.max*pct);
+    m.teamDamage=Math.ceil(m.max*pct);m.team[0].dealt=m.teamDamage;
     // Healing can refill the visible health bar but cannot erase the best result.
     m.hp=m.max;
     const t=reload(s);assert.ok(B.surrender(t));
@@ -76,7 +76,7 @@ test('试炼落败保留实际伤害进度，护盾与小怪不计，朱雀涅�
   assert.equal(reload(s).bonds.medals,b.medals);
   const t=party();B.begin(G,t,0,2);
   const n=t.bonds.raid;
-  n.hp=Math.floor(n.max*.201);n.team[0].atk=Math.round(n.max*.05);
+  n.hp=Math.floor(n.max*.201);n.teamDamage=n.max-n.hp;n.team[0].dealt=n.teamDamage;n.team[0].atk=Math.round(n.max*.05);
   for(const u of n.team.slice(1))u.atk=1;
   B.turn(G,t);assert.equal(n.phase,1);
   assert.ok(B.progress(n)>.8&&n.hp>n.max*.3);
@@ -85,12 +85,12 @@ test('试炼落败保留实际伤害进度，护盾与小怪不计，朱雀涅�
   const w=x.bonds.raid;w.tactic=1;w.minions=1e8;
   for(const u of w.team.slice(1))u.plan=1;
   B.turn(G,x);assert.equal(B.progress(w),0);
-  w.peak=w.max+1;assert.throws(()=>reload(x));
+  w.teamDamage=-1;assert.throws(()=>reload(x));
 });
 test('旧普通和绝境战斗按原血量续打，跨日新开正式战一律为试炼',()=>{
   for(const old of [0,2]){
     const s=party();assert.ok(B.begin(G,s,0,3));
-    const m=s.bonds.raid;delete m.peak;
+    const m=s.bonds.raid;delete m.peak;delete m.teamDamage;delete m.magic;
     if(!old){delete m.difficulty;delete m.drill;delete m.tally}
     else m.difficulty=old;
     m.max=m.hp=m.max/3*B.healthScale[old];

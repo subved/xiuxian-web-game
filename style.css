@@ -974,3 +974,13 @@ body[data-garden="0"] #vista::after{left:auto;right:10%;top:23%;transform:scale(
 body[data-garden="1"] #vista::after,body[data-garden="3"] #vista::after{content:"";position:absolute;right:20%;top:17%;width:clamp(62px,9vw,142px);aspect-ratio:1;border-radius:50%;background:radial-gradient(circle at 35% 38%,#fffee9 15%,var(--glint));box-shadow:0 0 3vw var(--glint),0 0 8vw #fff7cc;opacity:.88}
 body[data-garden="3"] #vista::after{outline:1px solid #ffe2a0;outline-offset:10px;border:4px double #fff8d0}
 body[data-garden="2"] #vista::after{content:"";position:absolute;inset:0 0 47%;background:radial-gradient(ellipse at 44% -40%,#30224d,transparent 77%),radial-gradient(circle at 21% 32%,white 1px,transparent 2px) 0 0/82px 117px,radial-gradient(circle at 77% 61%,#ffda8e 1px,transparent 3px) 0 0/143px 83px,linear-gradient(#291753c2,transparent);mask-image:linear-gradient(black 55%,transparent)}
+
+.reactionSlot{display:flex;gap:10px;align-items:center;border-top:1px solid #90b5b547;margin-top:8px;padding-top:5px;font-size:.88rem}
+.reactionSlot b{color:#ecd5ac;white-space:nowrap;font-weight:500}
+.reactionSlot span{color:#bee1d7}
+.castPanel .reactionSlot .link{flex:1;white-space:normal;text-align:left;line-height:1.5}
+.comboHint{font-size:.84rem;color:#ffd98e;line-height:1.55}
+.schoolLaw strong{color:var(--pine)}
+.reactionChoices{display:grid;gap:9px;margin:12px 0}
+.reactionChoices .btn{min-height:42px;white-space:normal}
+.reactionChoices .techIcon{width:28px}

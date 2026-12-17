@@ -5,7 +5,14 @@ export interface Character {
   paths:{herbs:number;iron:number;wisdom:number;fruit:number;companion:number;artifact:number;artLv:number;rank:number[];floor:number};
   bonds?:Bonds; sameSexRomance?:boolean;
 }
+export interface Magic {
+  active:number[];reaction?:{id:number;when:number};sect:number;factors:number[];cd:number[];
+  weave?:{shell?:number};ember?:{turns:number;damage:number};
+}
+export interface Cast {id?:number;extra:number;heal:number;guard:number;reflect:number;slow:boolean;notes:string[]}
 export interface World {
+  partyArts(s:Character):Magic;
+  raidCast(book:Magic,hero:Unit,hp:number,max:number,sealed:boolean):Cast;
   stats(s:Character):{hp:number;atk:number;def:number;crit:number;power:number};
   X:{petAttack(s:Character):number;guardian(floor:number):{hp:number;atk:number}};
   rank(lv:number):string;
@@ -33,6 +40,7 @@ export interface Unit {
   dealt:number;taken:number;healed:number;control:number;guard:number;revived:boolean;frozen:number;
 }
 export interface Match {
+  teamDamage?:number;magic?:Magic;bleed?:{slot:number;turns:number};
   difficulty?:number; drill?:boolean; formation?:number; peak?:number;
   tally?:{uses:number;damage:number;blocked:number};
   kind:number; target:number; when:number; turn:number; cap:number; team:Unit[];
@@ -48,7 +56,7 @@ export function create(s:Character){
     victories:0,medals:0,shards:0,gear:0,heroArt:0,heroRelic:false,leagueWins:0,
     visited:0,chosen:-1,ascend:0,flying:0,worldWins:0};
 }
-export type Bonds=ReturnType<typeof create> & {bambooPending?:boolean;honors?:number[];memories?:number[];towerBook?:import('../combat/formation').RecordBook};
+export type Bonds=ReturnType<typeof create> & {bambooPending?:boolean;honors?:number[];wolfBest?:number;memories?:number[];towerBook?:import('../combat/formation').RecordBook};
 export const bonds=(s:Character):Bonds=>s.bonds??(s.bonds=create(s));
 // partner remembers the estate being viewed. Membership lives only in partners.
 export const marriage=(b:Bonds,i=b.partner)=>b.partners.find(m=>m.id===i);

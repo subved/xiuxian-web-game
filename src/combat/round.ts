@@ -1,5 +1,5 @@
 import {roster,linkKinds} from '../affinity/roster';
-import type {Character,World,Unit,Match} from '../affinity/model';
+import type {Character,World,Unit,Match,Cast} from '../affinity/model';
 import {bosses,comboName} from './catalog';
 
 const write=(m:Match,msg:string)=>{m.logs.unshift('第 '+m.turn+' 轮 · '+msg);if(m.logs.length>48)m.logs.pop()};
@@ -15,22 +15,21 @@ function hurt(u:Unit,n:number){
 }
 function hit(m:Match,u:Unit,n:number,swarm=false){
   let d=Math.round(n);
-  if(swarm&&m.minions>0){const a=Math.min(d,m.minions);m.minions-=a;u.dealt+=a;d-=a}
+  if(swarm&&m.minions>0){const a=Math.min(d,m.minions);m.minions-=a;if(m.teamDamage===undefined)u.dealt+=a;d-=a}
   if(m.shield>0){
-    const shield=Math.min(d,m.shield);m.shield-=shield;d-=shield;u.dealt+=shield;
+    const shield=Math.min(d,m.shield);m.shield-=shield;d-=shield;if(m.teamDamage===undefined)u.dealt+=shield;
     if(m.formation===undefined&&m.kind===0&&m.target===4)hurt(u,shield*.18);
   }
   d=Math.min(m.hp,d);m.hp-=d;u.dealt+=d;
+  // Exactly one credit point after adds, shields and overkill, before healing.
+  if(m.teamDamage!==undefined)m.teamDamage+=d;
   if(m.formation===1&&d)hurt(u,Math.min(u.max*.06,d*.12));
   if(m.formation===undefined&&m.kind===0&&m.target===2&&m.phase===0&&m.hp<=m.max*.2){
-    // The phoenix can revive even from a lethal hit. Preserve the pre-heal
-    // milestone, reserving 100% and the final shard for its actual defeat.
-    m.peak=Math.max(m.peak??0,Math.min(m.max-1,m.max-m.hp));
     m.phase=1;m.hp+=Math.round(m.max*.3);write(m,'朱雀涅槃，重燃三成气血');
   }
   if(m.formation===undefined&&m.kind===0&&m.target===6)m.phase=m.hp<=m.max*.35?2:m.hp<=m.max*.7?1:0;
-  if(m.kind===0&&m.formation===undefined)m.peak=Math.max(m.peak??Math.ceil(m.max*m.earned/4),m.max-m.hp);
-  m.earned=Math.max(m.earned,Math.floor((m.peak??(m.max-m.hp))*4/m.max));
+  const damage=Math.min(m.max,m.teamDamage??(m.max-m.hp));
+  m.earned=Math.max(m.earned,Math.floor(damage*(m.kind===0&&m.target===8?2:4)/m.max));
 }
 
 // Capture deltas in a transient turn event. Never serialize them.
@@ -56,7 +55,7 @@ function alliesAttack(G:World,s:Character,m:Match,z:number,t:number,history:Hist
     if(type===4||type===5)for(const u of allies)u.guard+=Math.round(u.max*.25);
     write(m,comboName(m,s)+'发动');
   }
-  let aura=0,protector:Unit|undefined;
+  let aura=0,protector,cast:Cast|undefined;
   const special=z===3&&t%3===1&&t>1;
   for(const u of allies){
     if(u.hp<=0||!m.hp)continue;
@@ -71,7 +70,15 @@ function alliesAttack(G:World,s:Character,m:Match,z:number,t:number,history:Hist
     let dmg=u.atk*(skill?1.55:1);
     if(u.id<0){
       dmg+=u.atk*(m.pet+(m.artifact>=0?.14:0)+(b.heroRelic?.08:0)+Math.min(.2,b.heroArt*.03));
-      if(skill&&m.art>=0)dmg+=u.atk*(G.spells[m.art]?.mul||1)*(.45+.1*m.mastery);
+      if(m.magic){
+        cast=G.raidCast(m.magic,u,m.hp,m.max,special);
+        history[0]!.cast=cast.id!==undefined;
+        if(cast.heal)heal(u,u,cast.heal);
+        // A world boss resists hard control. Convert it to team mitigation.
+        if(cast.slow)cast.notes.push('迟滞');
+        if(cast.id!==undefined)write(m,'主角 · '+G.spells[cast.id]!.name+' '+cast.notes.join(' · '));
+        dmg+=cast.extra;
+      }else if(skill&&m.art>=0)dmg+=u.atk*(G.spells[m.art]?.mul||1)*(.45+.1*m.mastery);
     }else{
       if(u.plan===2||u.plan===3){guard.guard+=Math.round(u.def*.7);dmg*=.92}
       if(support&&skill){heal(u,low,low.max*(u.plan===6?.29:.14));dmg*=.65}
@@ -99,9 +106,9 @@ function alliesAttack(G:World,s:Character,m:Match,z:number,t:number,history:Hist
     hit(m,first,m.max*((m.poison?.015:0)+(m.burn?.018:0)));
     if(m.poison)m.poison--;if(m.burn)m.burn--;
   }
-  return {stop,aura,protector};
+  return {stop,aura,protector,cast};
 }
-function retaliate(m:Match,z:number,t:number,aura:number,protector:Unit|undefined,history:History){
+function retaliate(m:Match,z:number,t:number,aura:number,protector:Unit|undefined,history:History,cast?:Cast){
   const live=alive(m),strong=t%3===0;
   if(z===0){
     if(t%4===1)m.minions=Math.round(m.max*.045);
@@ -117,21 +124,33 @@ function retaliate(m:Match,z:number,t:number,aura:number,protector:Unit|undefine
   const surge=surgeAt(m,t),all=strong||m.phase===2||surge;
   const target=protector?.hp?protector:live[t%live.length]!;
   m.event=m.team.indexOf(target)+1;
-  let total=0;
+  let total=0,back=0;
+  const howl=z===8&&t%3===1,bite=z===8&&t%3===2;
+  if(howl)write(m,'狼啸 · 接下来两次攻击威力 +18%');
+  if(bite){m.bleed={slot:m.event-1,turns:2};write(m,'撕咬 · '+user(target)+'流血两轮')}
   for(const v of live){
-    const power=m.power*(1+m.phase*.18)*(m.weaken?.77:1)*(1-aura)*(m.ward?.96:1);
+    const power=m.power*(1+m.phase*.18)*(m.weaken?.77:1)*(1-aura)*(m.ward?.96:1)*(z===8&&!howl?1.18:1)*(cast?.slow ? .82 : 1);
     const direct=all||target===v?Math.max(1,power*(all?.84:1.22)-v.def):0;
     history[m.team.indexOf(v)]!.hit=all||target===v;
     const extra=surge?Math.round(v.max*(m.difficulty===2?.23:.15)):0;
-    const strike=direct+(z===2?v.max*.035:0)+(m.minions?m.power*.26:0);
+    const bleed=m.bleed&&m.team[m.bleed.slot]===v?v.max*.035:0;
+    let strike=(direct+bleed+(z===2?v.max*.035:0)+(m.minions?m.power*.26:0))*(v.id<0&&cast?cast.guard:1);
+    const w=m.magic?.weave;
+    if(v.id<0&&w?.shell){
+      const blocked=Math.min(w.shell,Math.round(strike));w.shell-=blocked;strike=Math.max(0,strike-blocked);
+    }
     if(m.combo&&extra&&m.tally){
       const damage=(n:number)=>Math.min(v.hp,Math.max(0,Math.round(n)-v.guard));
       m.tally.blocked+=damage(strike+extra)-damage(strike);
     }
-    total+=hurt(v,strike+(m.combo?0:extra));
+    const lost=hurt(v,strike+(m.combo?0:extra));
+    total+=lost;
+    if(v.id<0&&cast?.reflect)back=Math.round(lost*cast.reflect);
   }
+  if(m.bleed&&!--m.bleed.turns)delete m.bleed;
+  if(back){hit(m,m.team[0]!,back);write(m,'主角 · 反震 '+back)}
   if(surge)write(m,m.combo?'合击抵消天威':'天威降临 · 全队受创');
-  if(z===3&&strong)m.hp=Math.min(m.max,m.hp+total);
+  if(z===3&&strong&&m.hp)m.hp=Math.min(m.max,m.hp+total);
   if(strong&&z>=0)write(m,bosses[z]![2]+' · 伤害 '+total);
 }
 
@@ -141,10 +160,11 @@ export function resolveRound(G:World,s:Character,m:Match,manual:boolean){
   if(m.formation===0&&t>1&&t%3===1){m.shield=Math.round(m.max*.14);write(m,'玄壁重铸')}
   const start=m.hp,phase=m.phase,history=snapshot(m);
   m.combo=m.charge>=3&&(manual||m.auto);m.event=0;
-  const {stop,aura,protector}=alliesAttack(G,s,m,z,t,history);
+  const before=m.teamDamage;
+  const {stop,aura,protector,cast}=alliesAttack(G,s,m,z,t,history);
+  if(m.hp&&alive(m).length&&!stop)retaliate(m,z,t,aura,protector,history,cast);
   const deltas=m.team.map((u,i)=>u.dealt-history[i]!.damage);
   m.focus=deltas.reduce((best,v,i)=>v>deltas[best]!?i:best,0);
-  if(m.hp&&alive(m).length&&!stop)retaliate(m,z,t,aura,protector,history);
   if(m.formation===2&&m.hp&&t%3===0&&!stop){
     m.hp=Math.min(m.max,m.hp+Math.round(m.max*.05));m.charge=Math.max(0,m.charge-1);
     write(m,'逆潮回涌 · 回复 5%，气势 −1');
@@ -158,7 +178,7 @@ export function resolveRound(G:World,s:Character,m:Match,manual:boolean){
       healed:u.healed-prev.healed,shield:u.guard>prev.guard,fall:prev.hp>0&&!u.hp,revive:!prev.revived&&u.revived};
   });
   return {turn:t,combo:m.combo,focus:m.focus,reply:m.event-1,actors,stopped:stop,
-    damage:Math.max(0,start-m.hp),defeated:!m.hp,rebirth:z===2&&phase===0&&m.phase===1,
+    art:cast?.id??(m.magic?-1:m.art),damage:before===undefined?Math.max(0,start-m.hp):m.teamDamage!-before,defeated:!m.hp,rebirth:z===2&&phase===0&&m.phase===1,
     finished:!m.hp||!alive(m).length||t>=m.cap};
 }
 export type RoundEvent=ReturnType<typeof resolveRound>;

@@ -53,7 +53,7 @@ function run(school=0,seed=931,rotate=false,allDay=false,foreground=false){
     }
     if(x.artifact>=0){
       if(x.artLv>=5&&!x.spirits[x.artifact])act('awaken',x.artifact);
-      while(x.artLv<cap.art&&afford(x.artLv*100)&&x.essence>=X.artNeed(x.artLv))act('temper');
+      while(x.artLv<cap.art&&afford(x.artLv*100)&&x.essence>=X.artNeed(x.artLv)){const old=x.artLv;act('temper');if(x.artLv===old)break}
     }
     if(x.style!==1)act('style',1);
     for(const i of [1,2])while(x.mastery[i]<cap.style&&x.wisdom>=X.learnCost(x.mastery[i]))act('study',i);

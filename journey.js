@@ -17,7 +17,7 @@ window.YunJourney=function({G,read,panel,btn,chip,icon,beast,openView,popup,clos
   // Keep the old quest destinations stable. Route 4 is now a tab inside 5.
   const views=[
     ['万象',15,hub,'farm'],['洞府经营',10,farm,'farm'],['灵宠',11,pets,'pets'],['法宝',0,artifact,'treasure'],['神装铸造',8],['炼器坊',12,forge,'forge'],
-    ['修行流派',4,styles,'study'],['宗门事务',14,schools,'school'],['通天塔',2,tower,'tower'],['山中奇遇',15,omen,'farm']
+    ['修行流派',4,styles,'study'],['宗门事务',14,schools,'school'],['通天塔',2,tower,'tower'],['山中奇遇',15,omen,'farm'],['坊市',7,market,'farm']
   ];
   const tabs=(key,labels,current)=>`<div class="tabs craftTabs" role="group" aria-label="${key==='pillTab'?'丹房':'炼器坊'}功能">${labels.map((label,i)=>
     `<button class="tab${i===current?' chosen':''}" data-a="${key}" data-id="${i}" aria-pressed="${i===current}">${label}</button>`).join('')}</div>`;
@@ -61,12 +61,33 @@ window.YunJourney=function({G,read,panel,btn,chip,icon,beast,openView,popup,clos
         ${btn('road',icon(3)+info('百日问道',G.realms[G.realm(s.lv)]+'篇'),'jQuick')}
         ${btn('pills',icon(14)+info('丹房','炼丹 · 服丹'),'jQuick')}
       </div>
+      ${go(10,'<span>'+icon(1)+'坊市 · 出售余料</span><span>今日余 '+n(X.allowance(s).left)+' 灵石 ›</span>','jQuick marketEntry')}
       <div class="jGrid">${[1,2,3,5,6,7,8,9].map(id=>{
         const [title,k]=views[id],mark=id===2&&(a.hatch||sum(a.eggs))||id===9&&a.omen>=0||id===3&&(reward||X.treasures.some((_,j)=>X.canAwaken(a,j)));
         if(id===5)return btn('x-forgeTab',art(k)+info(title,hints[id]),'jTile',0);
         return go(id,art(id===3?Math.max(0,ready>=0?ready:a.artifact):k)+info(title,hints[id]),'jTile'+(mark?' waiting':''));
       }).join('')}</div>
       ${strip(['灵草',a.herbs],['玄铁',a.iron],['心得',a.wisdom],['洗髓砂',a.sand])}${btn('collection','山海藏珍 · 称号与景致 ›','link trainingLink')}${trainingLink()}`;
+  }
+  let sale=null;
+  function market(){
+    const s=read(),q=X.allowance(s);
+    return jhead(10,chip(s.stones))+
+      `<div class="jBox marketHead"><small>今日还可换取</small><h3>${n(q.left)} / ${n(q.limit)} 灵石</h3>
+       ${bar(q.used,q.limit)}<p>${G.realms[G.realm(s.lv)]}期额度 · 北京时间零点刷新。每 10 份一组，确认后才扣除材料。</p></div>`+
+      X.wares.map(([k,title,price],i)=>row(tile([5,7,9,10,12][i]),title+' · '+n(s.paths[k])+' 份',
+        '10 份换 '+price+' 灵石',action('offer','出售',i,true,!X.sellable(s,i)))).join('')+
+      '<p class="jNote">玄铁用于强化，心得用于精进功法。灵草、玄铁还能升级洞府，请留足所需材料。</p>';
+  }
+  function offer(i){
+    const s=read(),max=X.sellable(s,i);
+    if(!max)return notify('库存或今日额度不足');
+    const [k,name,price]=X.wares[i];
+    sale={i,max,day:X.allowance(s).day};
+    popup('出售'+name,`<p>持有 ${n(s.paths[k])} 份 · 每 10 份换 ${price} 灵石</p>
+      <div class="marketChoices">${[...new Set([1,10,100,max].filter(v=>v<=max))].map(v=>
+        action('quote','出售 '+n(10*v)+' 份'+(max===v?'（最多）':'')+' · '+n(price*v)+' 灵石',v)).join('')}</div>
+      <div class="actions">${btn('close','取消')}</div>`);
   }
   function farm(){
     const a=x(),s=read(),waiting=X.waitingForMap(a),[field,ore,stones,xp,study]=X.yields(a,!waiting);
@@ -83,7 +104,7 @@ window.YunJourney=function({G,read,panel,btn,chip,icon,beast,openView,popup,clos
         if(i===0&&lv)more=action('sow',a.crop?'改种灵草':'改种灵果');
         if(i===1)more=btn('rates','修速明细','link');
         if(i===3&&lv)more=btn('pillTab','自动炼丹','btn smallbtn',2);
-        return row(tile(i+5),name+' · '+(lv?lv+' 级':'未建'),lv?per[i]:desc,
+        return row(tile(i+5),name+' · '+(lv?lv+' 级':'未建'),(lv?per[i]:desc)+(X.buildSupply(lv)?' · 升级需灵草、玄铁各 '+X.buildSupply(lv):''),
           more+action('build',lv===10?'已满级':(lv?'升级':'建造')+chip(X.buildCost(lv)),i,true,lv===10));
       }).join('')+`<div class="actions farmLinks">${btn('pills','丹房','link')}${btn('x-forgeTab','炼器坊','link',0)}${go(2,'灵兽园')}${go(6,'参悟心得')}</div>`;
   }
@@ -115,6 +136,8 @@ window.YunJourney=function({G,read,panel,btn,chip,icon,beast,openView,popup,clos
         <div class="actions">${action('deploy',has?'休息':'出战',i,!has)}${action('feed',paused?'本境已满':'培养 +100',i,true,paused)}
           ${p.evo?'':action('evolve','进化',i)}</div>
         ${p.evo?'':'<p class="hint">满 5 级，用 3 兽印与 150 灵石进化，协战威力提升 60%。</p>'}</div>`:''}
+      ${has?`<div class="jBox"><h4>灵果宴 · 协战伤害 +10%</h4><p>每小时消耗 60 灵果，最多储备 24 小时。${a.feast>read().clock?'剩余 '+duration(a.feast-read().clock):'未开启'}</p>
+        <div class="actions">${[1,6,24].map(h=>action('feast',h+' 小时',h,false,a.fruit<h*60||Math.max(0,(a.feast||0)-read().clock)+3600000*h>86400000)).join('')}</div></div>`:''}
       ${strip(['灵卵',a.eggs[i]],['兽印',a.seals[i]],['灵果',a.fruit],['灵草',a.herbs])}
       <div class="actions">${action('capture','捕捉 · 3 兽印',i,false,a.seals[i]<3)}${action('hatch','孵化灵卵',i,true,!a.eggs[i]||!!a.hatch)}</div>
       <p class="jNote">${G.zones[d.z].name} · 第 ${G.zones[d.z].mobs.indexOf(d.mob)+1} 关 · 重刷兽印 ${percent(d.mob===G.zones[d.z].boss?G.zones[d.z].bossMaterials:X.materialRate)}　${btn('zone','查看路线 ›','link',d.z)}</p>`;
@@ -159,6 +182,7 @@ window.YunJourney=function({G,read,panel,btn,chip,icon,beast,openView,popup,clos
     </section>`;
   }
   function artifact(){
+    const supply=X.temperQuote(x());
     const s=read(),a=x(),active=a.artifact,pending=s.run?.nextArtifact;
     const i=artPick>=0?artPick:active>=0?active:0;
     const equipped=i===active,queued=i===pending,owned=a.artOwned[i];
@@ -201,8 +225,9 @@ window.YunJourney=function({G,read,panel,btn,chip,icon,beast,openView,popup,clos
     const shared=`<div class="jBox artForge"><div class="artHeading"><h4>五宝共炼</h4><small>${l?'共 '+l+' 阶 · 本境上限 '+cap+' 阶':'启用后从一阶开始'}</small></div>
       ${!l?'<small>首次启用免费。</small>':
         l>=cap?'<p>'+(l===10?'十阶圆满':'已达本境上限，器韵会保留')+'。</p>':
-        `<div class="artGoal"><span>升至 ${l+1} 阶</span><b>器韵 ${X.artNeed(l)} · 灵石 ${l*100}</b></div>${bar(a.essence,X.artNeed(l))}`}
-      ${l?`<div class="actions">${X.needsEssence(a)?action('consumeGear','吞噬装备'):'<small>器韵已足够唤醒全部器灵</small>'}${l<cap?action('temper','祭炼一阶',0,true,a.essence<X.artNeed(l)||s.stones<l*100):''}</div>`:''}
+        `<div class="artGoal"><span>升至 ${l+1} 阶</span><b>器韵 ${X.artNeed(l)} · 灵石 ${l*100}</b></div>${bar(a.essence,X.artNeed(l))}
+        <p class="jNote">另需玄铁 ${supply.iron}、前六境精魄共 ${l} 枚。${supply.parts.map((v,i)=>v?G.zones[i].prefix+' ×'+v:'').filter(Boolean).join('、')}${supply.left?' · 还缺 '+supply.left+' 枚':''}</p>`}
+      ${l?`<div class="actions">${X.needsEssence(a)?action('consumeGear','吞噬装备'):'<small>器韵已足够唤醒全部器灵</small>'}${l<cap?action('temper','祭炼一阶',0,true,a.essence<X.artNeed(l)||s.stones<l*100||a.iron<supply.iron||!!supply.left):''}</div>`:''}
       </div>`;
     return head+`${strip(['心得',a.wisdom],['灵石',s.stones])}
       <div class="artTraining">${soul}${shared}</div>`;
@@ -430,6 +455,19 @@ window.YunJourney=function({G,read,panel,btn,chip,icon,beast,openView,popup,clos
   function handle(key,i){
     const s=read(),a=x();
     if(key==='go')return jump(i);
+    if(key==='offer')return offer(i);
+    if(key==='quote'&&sale&&i>0&&i<=sale.max){
+      const [k,name,price]=X.wares[sale.i];
+      sale.lots=i;
+      return popup('确认出售',`<div class="jBox"><h4>${name} × ${n(10*i)}</h4><p>可得 ${chip(price*i)} 灵石，剩余 ${n(s.paths[k]-10*i)} 份${name}。</p></div>
+        <div class="actions">${btn('close','取消')}${action('trade','确认出售',i,true)}</div>`);
+    }
+    if(key==='trade'){
+      const order=sale;sale=null;close();
+      if(!order||order.lots!==i||order.day!==X.allowance(s).day)return notify('请重新选择出售数量');
+      const msg=X.trade(s,order.i,i);
+      return notify(msg||'出售成功 · 灵石 +'+n(i*X.wares[order.i][2]));
+    }
     if(key==='training')return trainingGuide();
     if(key==='monster')return showMonster(i);
     if(key==='tower'){
@@ -463,5 +501,5 @@ window.YunJourney=function({G,read,panel,btn,chip,icon,beast,openView,popup,clos
     if(key==='hatch'&&a.hatch)return compare();
     notify(msg);
   }
-  return {render,alert,jump,artStatus,handle,quick,notices,setInfo,result,legends,buddyPic,petName,trainingLink,tabs,inForge:()=>page===5,reset(){page=0;artPick=-1;chosen=-1;forgeZone=-1;targetId=0}};
+  return {render,alert,jump,artStatus,handle,quick,notices,setInfo,result,legends,buddyPic,petName,trainingLink,tabs,inForge:()=>page===5,reset(){sale=null;page=0;artPick=-1;chosen=-1;forgeZone=-1;targetId=0}};
 };

@@ -72,9 +72,9 @@ function setup(fps=60){
   }
   return {ctrl,scene,click,get,state,tick,poses,events,urls,art:window.YunScenery,settings};
 }
-test('V20.7 快照对照，70 组挂机、280 场试炼与 2059 个结算回合',()=>{
+test('V20.55 快照对照，70 组挂机、280 场试炼与 2061 个结算回合',()=>{
   assert.deepEqual(require('./combat-equivalence.cjs').compare(base),{
-    duels:280,rounds:2059,checksum:'7a228dd410108adbaf07726c5a57f2238da73614188147dc7f58bcdc47d2ff28'
+    duels:280,rounds:2061,checksum:'b71f5d6ad35595f61663e1c01b4caaf68272f3122360e9d19fde9a404b586478'
   });
 });
 for(const fps of [30,60])for(const quick of [false,true]){

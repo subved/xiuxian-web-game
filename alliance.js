@@ -5,7 +5,7 @@ const pi=Math.PI,{sin,cos}=Math,unit=x=>Math.max(0,Math.min(1,x));
 const wave=(p,a,b)=>sin(pi*unit((p-a)/(b-a)));
 const inks=['#b1f0ff','#ffd48e','#7ff5c6','#87cfff','#e1beff','#c1ff71','#ffba79','#ff737e','#ffe895','#f39088','#ff9450'];
 const sceneNames=['首领','游历','大比','切磋'];
-const spirit=[5,3,10,7,1,4,0,1];
+const spirit=[5,3,10,7,1,4,0,1,5];
 function surface(w,h,paint){
   const c=document.createElement('canvas');c.width=w;c.height=h;paint(c.getContext('2d'));return c;
 }
@@ -99,7 +99,7 @@ root.YunAlliance=function(node,m,sex,bench=false,readActor){
   const badges=Array.from({length:m.team.length+2},()=>{
     const text=document.createElement('span');words.append(text);return text;
   });
-  const spar=m.kind===3,zone=spar?0:[0,7,2,3,6,5,9,4][m.target];
+  const spar=m.kind===3,zone=spar?0:[0,7,2,3,6,5,9,4,0][m.target];
   const places=m.team.length===1?[[161,292,244]]:m.team.length<=3?
     [[235,282,194],[87,181,137],[100,326,154]]:[[289,256,165],[73,166,129],[193,160,127],[70,321,144],[192,331,143]];
   const order=m.team.map((_,i)=>i).sort((a,b)=>places[a][1]-places[b][1]);
@@ -144,7 +144,12 @@ root.YunAlliance=function(node,m,sex,bench=false,readActor){
     };
     const boss=()=>sheet('bonds/b'+m.target,3),lead=()=>sheet(hero,4);
     let oldBoss,oldLead;
-    enemy=spar?ally(m.target,true):pixel?sheet('dot/b'+m.target,3,false,0,i=>(oldBoss??=boss())(i%3)):boss();
+    if(!spar&&m.target===8){
+      // Reuse the game's three wolf poses in both visual styles.
+      const idle=sheet('legends8',4,false,3),action=sheet('duel8',8,false,6);
+      const wolf=i=>i?(action(i-1)||idle(0)):idle(0);
+      enemy=pixel?sheet('dot/l35',3,false,0,wolf):wolf;
+    }else enemy=spar?ally(m.target,true):pixel?sheet('dot/b'+m.target,3,false,0,i=>(oldBoss??=boss())(i%3)):boss();
     for(const [i,u] of m.team.entries()){
       sprites[i]=u.id!==-1?ally(u.id):pixel?sheet(art.heroSheet(sex==='female',false,true),4,false,0,
         k=>(oldLead??=lead())(k<16?k:k<20?0:k<28?7:14)):lead();
@@ -335,7 +340,7 @@ root.YunAlliance=function(node,m,sex,bench=false,readActor){
     }
     if(live){
       const special=cue.actors[cue.focus],cast=cue.actors.find(a=>a.cast&&a.id>=0);
-      const label=combo?B.comboName(m,readActor?.()):special.cast&&special.id<0?root.Yun.spells[m.art]?.name:
+      const label=combo?B.comboName(m,readActor?.()):special.cast&&special.id<0?root.Yun.spells[cue.art??m.art]?.name:
         cast?B.roster[cast.id].skill:'';
       const returning=reply&&p>.49;
       const name=returning?(spar?B.roster[m.target].skill:m.turn%3===0?B.bosses[m.target][2]:''):label;
@@ -354,7 +359,7 @@ root.YunAlliance=function(node,m,sex,bench=false,readActor){
       if(reply){
         const q=unit((p-.485)/.178),v=sin(q*pi),tx=from[0],ty=from[1]-from[2]*.44;
         glyph('dart',skin,ex+(tx-ex)*q,180+(ty-180)*q,120,v,Math.atan2(ty-180,tx-ex));
-        const form=spar?signatures[m.target][0]:['vine','ice','wing','slice','seal','spark','bolt','impact'][m.target];
+        const form=spar?signatures[m.target][0]:['vine','ice','wing','slice','seal','spark','bolt','impact','slice'][m.target];
         glyph(form,skin,tx,ty,120+38*recoil,recoil*.93,p*.42);
         if(m.turn%3===0)glyph('bolt',skin,tx,ty-51,175,recoil*.72);
       }

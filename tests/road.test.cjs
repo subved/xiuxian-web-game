@@ -79,7 +79,7 @@ test('investment cap applies before spending and also to pet garden XP',()=>{
   s.equip[0]=G.makeGear(s,0,0,2,()=>.5);s.equip[0].forge=2;
   x.eggs[0]=1;X.act(s,'hatch',0,rng(457));x.build[4]=10;
   X.clock(s,G.ESTATE_CAP,rng(126));assert.equal(x.pets[0].lv,5);
-  s.clears[0]=3;X.act(s,'claimTreasure',0);x.essence=1000;x.fruit=10;x.wisdom=1000;x.mastery[1]=1;
+  s.clears[0]=3;X.act(s,'claimTreasure',0);x.essence=1000;x.cores[0]=1;x.iron=12;x.fruit=10;x.wisdom=1000;x.mastery[1]=1;
   const before=JSON.stringify(s);
   for(const message of [G.forge(s,0),X.act(s,'feed',0),X.act(s,'temper'),X.act(s,'study',1)])assert.match(message,/上限/);
   assert.equal(JSON.stringify(s),before);
@@ -92,7 +92,7 @@ test('final power upgrades unlock at the corresponding tribulation ranks',()=>{
   assert.deepEqual([72,76,78,79,80].map(l=>Object.values(R.limit(l))),
     [[10,28,9,9],[11,29,9,9],[11,29,10,9],[11,30,10,10],[12,30,10,10]]);
   assert.equal(R.unlock(76,'forge'),80);assert.equal(R.unlock(80,'forge'),null);
-  const s=endgame(202);s.lv=79;s.auto=true;s.xp=G.need(79)-1;for(const g of s.equip)g.forge=11;s.stones=1e7;
+  const s=endgame(202);s.lv=79;s.paths.iron=1600;s.auto=true;s.xp=G.need(79)-1;for(const g of s.equip)g.forge=11;s.stones=1e7;
   assert.match(G.forge(s,0),/上限/);
   G.gain(s,1);assert.equal(G.forge(s,0,()=>0),'');assert.equal(s.equip[0].forge,12);
   assert.equal(save(s).xp,0);

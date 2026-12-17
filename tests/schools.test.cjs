@@ -23,7 +23,7 @@ test('五宗各五门，旧九门编号不变，二十五门均可习至五重',
   assert.equal(G.schools.length,5);assert.equal(G.spells.length,25);
   assert.equal(new Set(G.spells.map(v=>v.name)).size,25);
   assert.deepEqual(G.spells.slice(0,9).map(v=>v.name),['流云剑诀','万剑归宗','斩月式','回春术','缠藤咒','枯木逢春','惊雷诀','玄武印','九霄雷狱']);
-  const s=hero();s.lv=80;s.xp=0;
+  const s=hero();s.lv=80;s.xp=0;s.paths.wisdom=1e6;
   for(const [i,arts] of G.schoolArts.entries()){
     assert.equal(G.join(s,i),'');s.paths.rank[i]=4;
     assert.deepEqual(arts.map(v=>v.lv),[0,4,13,18,54]);

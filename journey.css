@@ -550,3 +550,9 @@ dialog[data-page="rates"] .popbody{padding:15px 18px 18px}
 }
 
 #guideAction{margin-left:auto}.battleLog p:empty{display:none}
+
+.marketEntry{width:100%;margin:10px 0;gap:6px;flex-wrap:wrap}
+.marketEntry span:last-child{font-size:.86rem}
+.marketHead h3{margin:.25rem 0 .55rem;color:var(--pine)}
+.marketChoices{display:grid;gap:.6rem;margin-top:1rem}
+.marketChoices .btn{min-height:42px;white-space:normal}

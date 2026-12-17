@@ -129,7 +129,7 @@ test('领取法宝后可切换，吞噬保留高分、锁定、镶嵌、神装�
   X.devour(s,[...list,s.equip[1],s.vault[0]].map(g=>g.id));
   assert.deepEqual(s.bag,list.slice(1));assert.ok(s.equip[1]);assert.equal(s.vault.length,1);
   assert.equal(x.essence,X.foodValue(list[0]));
-  s.lv=36;x.essence=10000;x.wisdom=120;s.stones=10000;
+  s.lv=36;x.essence=10000;x.iron=80;x.cores[1]=10;x.wisdom=120;s.stones=10000;
   X.act(s,'awaken');assert.ok(!x.spirits[3]);
   for(let j=0;j<4;j++)X.act(s,'temper');
   x.deeds[3]=300;X.act(s,'awaken');assert.ok(reload(s).paths.spirits[3]);assert.equal(x.wisdom,0);
@@ -137,7 +137,7 @@ test('领取法宝后可切换，吞噬保留高分、锁定、镶嵌、神装�
 });
 
 test('洞府在线与离线共用收成时间，切种、停炉及全天上限均生效',()=>{
-  const s=hero(),x=s.paths;s.stones=240;s.auto=false;
+  const s=hero(),x=s.paths;s.stones=180;s.auto=false;
   for(let i=0;i<6;i++)X.act(s,'build',i);
   assert.deepEqual(x.build,[1,1,1,1,1,1]);assert.equal(s.stones,0);
   X.act(s,'autoBrew',2);pet(s,0);const other=reload(s);

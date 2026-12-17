@@ -80,7 +80,7 @@ test('离线、服丹与连战不能替玩家消耗破境材料，手动确认�
 
 function prepared(to,school=0){
   const s=G.fresh(0,half);s.lv=to*9-1;s.xp=G.need(s.lv);s.auto=false;
-  s.stones=200000;s.pills.fill(12);s.clears.fill(5);s.crafted=3;
+  s.stones=200000;s.paths.iron=500;s.paths.wisdom=500;s.pills.fill(12);s.clears.fill(5);s.crafted=3;
   G.join(s,school);
   for(let i=0;i<4;i++){
     G.keep(s,G.item(s,5,true,()=>i/4+.11));
@@ -346,6 +346,14 @@ for(const risk of [false,true])test('五宗从新档走完九境与十处秘境 
         const ids=kind==='pill'?[id]:kind==='elixirs'?[0,1,2]:[];
         for(const i of ids)while(s.pills[i]<goal)assert.equal(G.craft(s,i),'');
       }
+      // Pill purchases can dip below the reserve after the last upgrade.
+      // Use only earned surplus, in real market lots, without changing the gate.
+      const fee=G.requirements(s,to).find(r=>r.kind==='stones')?.goal||0;
+      for(const i of [4,0,2,1,3]){
+        if(s.stones>=fee)break;
+        const lots=Math.min(G.X.sellable(s,i),Math.ceil((fee-s.stones)/G.X.wares[i][2]));
+        if(lots)assert.equal(G.X.trade(s,i,lots),'');
+      }
       assert.deepEqual(G.requirements(s,to).filter(r=>!r.ok),[]);
       assert.equal(G.breakthrough(s,to),'');
       s=reload(s);assert.equal(G.realm(s.lv),to);
@@ -382,7 +390,7 @@ test('功法按所属宗门计算资质，影响学习、精进、额外伤害�
   const s=G.fresh(0,sequence(.9,.9,0,.5,.999));s.lv=17;s.stones=2600;
   assert.deepEqual(s.fate.apt,[40,70,100,70,70]);
   assert.equal(G.price(s,0),0);assert.equal(G.price(s,1),144);assert.equal(G.price(s,7),120);
-  G.join(s,0);G.learn(s,0);assert.equal(G.price(s,0),90);
+  G.join(s,0);G.learn(s,0);assert.equal(G.price(s,0),45);
   G.learn(s,0);assert.equal(G.skillFactor(s,0),1.44);
   G.join(s,1);G.learn(s,3);assert.equal(G.skillFactor(s,0),1.44);
   assert.equal(G.skillFactor(s,3),1.35);
