@@ -4,7 +4,7 @@ import {dirname,join} from 'node:path';
 
 // Enable only after this project's permanent Workers URL has been verified.
 // Neither a player nor a URL parameter can supply a mirror.
-export const cloudflareOrigin = '';
+export const cloudflareOrigin = 'https://yunxiu-assets.sbw412488869.workers.dev';
 export const mirrorRoot = 'build/worker-assets';
 
 export function trustedOrigin(value) {

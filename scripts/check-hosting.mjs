@@ -4,6 +4,8 @@ import {createHash} from 'node:crypto';
 import {setTimeout as pause} from 'node:timers/promises';
 import assert from 'node:assert/strict';
 import {join} from 'node:path';
+import {cloudflareOrigin,inventory,trustedOrigin} from './mirror.mjs';
+import {samplePath} from '../src/lines/common.mjs';
 
 const site='yunxiu-wenxian';
 const mode=process.argv[2] || 'local';
@@ -65,6 +67,15 @@ for(const [edition,ids] of Object.entries({'v20.9':[1,9,17],'v20.11':[0,6,8,18]}
 const page=await readFile(join(dir,'index.html'),'utf8');
 assert.ok(page.includes('云岫问仙')&&page.includes('id="app"'));
 assert.ok(page.includes('id="linePicker"')&&page.includes('id="lineOpen"')&&page.includes('id="linePanel"'));
+if (trustedOrigin(cloudflareOrigin)) {
+  const worker=await readFile(join(dir,'line-worker.js'),'utf8');
+  const {files:pins,build}=await inventory(release.version);
+  assert.ok(page.includes(cloudflareOrigin)&&worker.includes(cloudflareOrigin),'线路三地址不一致');
+  assert.ok(page.includes(build)&&page.includes(pins[samplePath]),'线路三资源清单或测速图片指纹不一致');
+  for(const [name,digest] of Object.entries(pins)) {
+    assert.ok(worker.includes(JSON.stringify(name)+':'+JSON.stringify(digest)),'线路三资源校验值不一致 '+name);
+  }
+}
 assert.ok(!/data-lab="on"|data-edition="pixi"|id="trialBar"/.test(page));
 const renderer=await readFile(join(dir,release.engine),'utf8');
 assert.ok(renderer.includes('YunPixiFactory')&&!renderer.includes('YunLabPainter'),'正式渲染引擎错误');
