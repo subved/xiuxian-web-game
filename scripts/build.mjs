@@ -1,4 +1,5 @@
 import {manifest,shared} from './release.mjs';
+import {installLines} from './lines.mjs';
 import {packBooks} from './books.mjs';
 import {packSprites,packGarden} from './sprites.mjs';
 import {packEntry} from './entry.mjs';
@@ -49,6 +50,7 @@ if(lab){
   const bench=await readFile('dist/lab/index.html','utf8');
   await writeFile('dist/lab/index.html',bench.replace('<html ',`<html data-engine="${entry.engine}" `));
 }
+entry.page=await installLines(entry.page);
 await writeFile('dist/index.html',lab?entry.page.replace('data-lab="off"','data-lab="on"'):entry.page);
 
 // Serve the Firebase SDK from the same origin, only after opting in.

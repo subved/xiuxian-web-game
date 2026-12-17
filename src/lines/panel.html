@@ -1,0 +1,28 @@
+<dialog id="linePanel" aria-labelledby="lineTitle" aria-describedby="lineDetails">
+  <div class="lineTitleBar">
+    <h3 id="lineTitle">切换线路</h3>
+    <button type="button" id="lineClose" aria-label="关闭线路选择">×</button>
+  </div>
+  <div class="lineBody">
+    <p id="lineDetails">切换首页和游戏资源的下载线路。网址、角色存档和登录状态保持不变。</p>
+    <div id="lineOptions">
+      <div class="lineRow">
+        <div><b>线路一</b><span>web.app</span><small role="status">检测中…</small></div>
+        <button type="button" disabled>切换</button>
+      </div>
+      <div class="lineRow">
+        <div><b>线路二</b><span>firebaseapp.com</span><small role="status">检测中…</small></div>
+        <button type="button" disabled>切换</button>
+      </div>
+    </div>
+    <p id="lineStatus" role="status"></p>
+    <div id="lineHelp" hidden>
+      <p>直接打开另一网址时，本机存档不互通。请先导出或上传存档，再到新网址恢复。</p>
+      <a target="_blank" rel="noopener noreferrer">另开备用入口 ↗</a>
+    </div>
+    <footer>
+      <button type="button" id="lineRetry">重新测速</button>
+      <button type="button" id="lineDone">返回游戏</button>
+    </footer>
+  </div>
+</dialog>

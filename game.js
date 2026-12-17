@@ -412,7 +412,7 @@ function showRoles(){
     <p class="hint">${!s.sex?'选角时可免费重测。本属性资质最高，入道后可用灵石洗炼。':'切换形象会保留修行和仙缘进度。'+(s.sameSexRomance?'':'恋爱剧情随当前性别切换。')}</p>
     ${testing&&!s.sex?'<p class="trialCopy">独立试玩存档 · 不影响正式版角色</p>':''}
     <div class="actions">${s.sex?'':testing?btn('trial-new','3 倍试战','btn'):'<button class="link" id="introSound" data-a="fx-listen">聆听入山曲</button>'}${btn('confirmRole',s.sex?'确认更换':'踏入仙途','btn primary roleCTA')}</div>
-    ${!s.sex&&!testing?'<div class="yunRestore">'+(cloud?btn('cloud-open','读取云端存档','link'):'')+btn('import','导入本机存档','link')+'</div>':''}`,'roles');
+    ${!s.sex&&!testing?'<div class="yunRestore">'+(cloud?btn('cloud-open','读取云端存档','link'):'')+btn('import','导入本机存档','link')+(window.YunLines?btn('lines','切换线路','link'):'')+'</div>':''}`,'roles');
   if(!s.sex)el.querySelector('.cross').hidden=true;
 }
 function choosePortrait(sex){
@@ -1278,10 +1278,11 @@ function loadReport(){
     <div class="actions">${btn('settings','返回设置')}${btn('close','知道了','btn primary')}</div>`,'loadReport');
 }
 function settings(){
-  popup('洞府设置',`<div class="avHead"><small>${testing?'PixiJS 试玩 · V20.43':'仙府英姿　·　V20.43'}</small><strong>声画与观想</strong></div>
+  popup('洞府设置',`<div class="avHead"><small>${testing?'PixiJS 试玩 · V20.44':'仙府英姿　·　V20.44'}</small><strong>声画与观想</strong></div>
     ${testing?'<div class="rule"><span>独立试玩存档</span>'+btn('trial-report','查看试玩报告','link')+'</div>':''}
     <div class="avMenu">${btn('fx-sound',ico(s.quiet?'mute':'audio')+'音乐与音效','avCell') }${btn('fx-graphic',ico('cog')+'画质与省电','avCell')}
     ${btn('fx-show',ico('sword')+'演武观景','avCell') }${btn('fx-gallery',ico('lotus')+'破境回顾','avCell')}</div>
+    ${window.YunLines?'<div class="rule"><span>网络线路</span>'+btn('lines','切换线路','btn smallbtn')+'</div>':''}
     ${boot?'<div class="rule"><span>启动与缓存</span>'+btn('loadReport','本次加载','btn smallbtn')+'</div>':''}
     <div class="rule"><span>修为圆满时</span>${toggle('auto','自动升重',s.auto)}</div>
     <div class="rule"><span>秘境通关或战败后</span>${toggle('repeat','自动连战',s.repeat)}</div>
@@ -1647,6 +1648,7 @@ document.addEventListener('click',evt=>{
   const b=evt.target.closest('button[data-a]');if(!b||b.disabled)return;
   if(blocked&&!el.contains(b))return;
   if(b.dataset.a==='resume'){location.reload();return}
+  if(b.dataset.a==='lines'){window.YunLines?.open();return}
   if(paused)return;
   if(mounting){
     if(modal!=='roles'||!el.contains(b))return;
