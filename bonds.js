@@ -1537,6 +1537,7 @@ var YunBuild = (function(exports) {
     const b = bonds(s);
     if (m.status) return;
     if (m.kind === 0 && m.formation === void 0) {
+      b.worldLesson = true;
       m.teamDamage = damageTotal(m);
       m.earned = Math.floor((m.target === 8 ? 2 : 4) * Math.min(m.max, m.teamDamage) / m.max);
     }
@@ -1717,6 +1718,7 @@ var YunBuild = (function(exports) {
     if (book !== void 0 && (s.paths.floor !== 81 || !book || !num(book.week, week(b.day)) || !vec(book.times, 3, 12) || !vec(book.best, 3, 12) || !num(book.flawless, 7) || !num(book.allies, 2 ** roster.length - 1) || book.best.some((v, i) => v > formations[i].cap || book.times[i] > formations[i].cap || book.times[i] && (!v || v > book.times[i])))) return false;
     if (((_a = b == null ? void 0 : b.raid) == null ? void 0 : _a.formation) !== void 0 && s.paths.floor !== 81) return false;
     if ((b == null ? void 0 : b.wolfBest) !== void 0 && !num(b.wolfBest, worldRounds, 1)) return false;
+    if ((b == null ? void 0 : b.worldLesson) !== void 0 && b.worldLesson !== true) return false;
     if ((b == null ? void 0 : b.worldUsed) !== void 0 && (b.worldDay < 0 || !num(b.worldUsed, worldLimit, 1))) return false;
     if ((b == null ? void 0 : b.seen) !== void 0 && (!b.seen || !num(b.seen.mail, b.serial) || !num(b.seen.letters, 2 ** totalLetters - 1) || !num(b.seen.arrivals, 2 ** roster.length - 1))) return false;
     if ((b == null ? void 0 : b.honors) !== void 0 && !vec(b.honors, 14, worldRounds)) return false;

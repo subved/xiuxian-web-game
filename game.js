@@ -436,7 +436,7 @@ function taskBackButton(){
 }
 function taskList(){
   rememberTask();
-  popup('主线一览',`<p class="questOrder">按顺序领取奖励，提前达成的目标也能在轮到时领取。</p>${tasks().outline()}`,'taskList');
+  popup('主线一览',`<p class="questOrder">已领 ${G.paidCount(s)} / ${G.missions.length} 项 · 按顺序领取，已领的任务会自动跳过。</p>${tasks().outline()}`,'taskList');
   taskBackButton();
   el.querySelector('[aria-current="step"]')?.scrollIntoView?.({block:'center'});
 }
@@ -530,7 +530,7 @@ function showProfile(){
   popup('道友名录',`<div class="summary"><span class="avatar">${icon(0)}</span><h4>${safe(s.name)} ${btn('rename',ico('edit')+'改名','link')}</h4><p>${G.rank(s.lv)} · ${G.schools[s.sect]?.name||'散修'}</p></div>
     ${fatePanel()}<div class="actions">${fateAction()}</div>
     ${btn('collection','山海藏珍 · 称号与景致 ›','link')}${J.trainingLink()}
-    <div class="facts">${[['战力',n(st.power)],['气血',n(st.hp)],['攻击',n(st.atk)],['防御',n(st.def)],['暴击率',st.crit+'%'],['暴击伤害',st.critDmg+'%'],['击败妖兽',n(s.kills)],['神装',G.divineCount(s)+' 件'],['通关秘境',n(sum(s.clears))+' 次'],['仙途指引',s.quest+' / '+G.missions.length]].map(([k,v])=>`<span>${k} <b>${v}</b></span>`).join('')}</div>
+    <div class="facts">${[['战力',n(st.power)],['气血',n(st.hp)],['攻击',n(st.atk)],['防御',n(st.def)],['暴击率',st.crit+'%'],['暴击伤害',st.critDmg+'%'],['击败妖兽',n(s.kills)],['神装',G.divineCount(s)+' 件'],['通关秘境',n(sum(s.clears))+' 次'],['仙途指引',G.paidCount(s)+' / '+G.missions.length]].map(([k,v])=>`<span>${k} <b>${v}</b></span>`).join('')}</div>
     <div class="actions profileLinks">${btn('roles','切换形象','btn smallbtn') }${btn('rates','修速明细','btn smallbtn')}${btn('realms','九境图','btn smallbtn')}</div>
     <div class="actions">${btn('bag','查看装备')}${btn('spells','查看功法','btn primary')}</div>`);
 }
@@ -1314,7 +1314,7 @@ function loadReport(){
     <div class="actions">${btn('settings','返回设置')}${btn('close','知道了','btn primary')}</div>`,'loadReport');
 }
 function settings(){
-  popup('洞府设置',`<div class="avHead"><small>${testing?'PixiJS 试玩 · V20.71':'仙府英姿　·　V20.71'}</small><strong>声画与观想</strong></div>
+  popup('洞府设置',`<div class="avHead"><small>${testing?'PixiJS 试玩 · V20.72':'仙府英姿　·　V20.72'}</small><strong>声画与观想</strong></div>
     ${testing?'<div class="rule"><span>独立试玩存档</span>'+btn('trial-report','查看试玩报告','link')+'</div>':''}
     <div class="avMenu">${btn('fx-sound',ico(s.quiet?'mute':'audio')+'音乐与音效','avCell') }${btn('fx-graphic',ico('cog')+'画质与省电','avCell')}
     ${btn('fx-show',ico('sword')+'演武观景','avCell') }${btn('fx-gallery',ico('lotus')+'破境回顾','avCell')}</div>

@@ -116,6 +116,7 @@ function validate(s:M.Character){
        book.times[i]&&(!v||v>book.times[i]!))))return false;
   if(b?.raid?.formation!==undefined&&s.paths.floor!==81)return false;
   if(b?.wolfBest!==undefined&&!num(b.wolfBest,P.worldRounds,1))return false;
+  if(b?.worldLesson!==undefined&&b.worldLesson!==true)return false;
   if(b?.worldUsed!==undefined&&(b.worldDay<0||!num(b.worldUsed,M.worldLimit,1)))return false;
   if(b?.seen!==undefined&&(!b.seen||!num(b.seen.mail,b.serial)||!num(b.seen.letters,2**Letters.totalLetters-1)||
      !num(b.seen.arrivals,2**R.roster.length-1)))return false;

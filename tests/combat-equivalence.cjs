@@ -15,6 +15,8 @@ function legacySnapshot(s){
   for(const [key,value] of Object.entries(b)){
     // This fixture opens one official fight. The historical day alone encodes that attempt.
     if(key==='worldUsed'){assert.ok(b.worldDay>=0);assert.equal(value,1);continue}
+    // The guide now also records the completion of that same fight.
+    if(key==='worldLesson'){assert.equal(value,true);assert.equal(b.raid.kind,0);assert.ok(b.raid.status);continue}
     if(key==='memories')continue; // Post-battle letters are stored separately from loot.
     if(key==='partners')Object.assign(old,{wedding:0,dual:false,home:0,pledge:0});
     else old[key]=key==='version'?1:value;
@@ -29,7 +31,9 @@ function compare(folder,legacy=false){
   // Replay the original forest scene and omit only newer UI preferences
   // and route summaries. The victory text and the full fight stay hashed.
   const absorb=x=>{
-    const {tracks,sameSexRomance,...original}=x;
+    const {tracks,sameSexRomance,questVersion,...original}=x;
+    // No quest is claimed during the historical replay. Keep the cursor in the hash.
+    if(questVersion!==undefined){assert.equal(questVersion,2);assert.equal(original.quest,0)}
     const p=original.paths;
     // No elixirs are used in this replay. Require all new slots to be empty
     // before comparing the legacy inventory and the rest of the original save.

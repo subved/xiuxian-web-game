@@ -299,6 +299,27 @@ for(const risk of [false,true])test('五宗从新档走完九境与十处秘境 
     let s=G.fresh(0,half);
     G.chooseRole(s,'female','云舒');
     G.join(s,school);G.learn(s,G.schoolArts[school][0].id);G.breathe(s);
+    function train(){
+      const x=s.paths,B=G.Bonds;
+      if(!x.build[0])G.X.act(s,'build',0);
+      if(!x.pets[0]&&x.eggs[0])G.X.act(s,'hatch',0,half);
+      if(x.style<0)G.X.act(s,'style',1);
+      if(!s.road.marks[0]&&s.clears[0])G.Road.claim(G,s,0);
+      if(!x.rank[school]&&x.merit[school]>=20)G.X.act(s,'promote');
+      if(x.floor<1&&s.clears[1]&&!s.run){
+        assert.equal(G.startTower(s),'');G.advance(s,s.clock+60000,half);assert.equal(s.run,null);
+      }
+      if(s.clears[0]&&!s.bonds.party.length){
+        for(let c=0;c<3;c++)assert.ok(B.chapter(s,B.bambooId,c,0));
+        assert.ok(B.join(s,B.bambooId));
+      }
+      if(s.lv>=9&&!s.bonds.worldLesson){
+        assert.ok(B.begin(G,s,0,8,0,true));while(B.turn(G,s)){}
+        assert.equal(B.worldRemaining(s),B.worldLimit);s.bonds.raid=null;
+      }
+      const ready=G.X.readyTreasure(s);
+      if(ready>=0&&!x.artOwned.some(Boolean))G.X.act(s,'claimTreasure',ready);
+    }
     function upgrade(refit){
       // A forged weapon can outrank an unrefined drop even when the new base
       // is much stronger. Invest spare materials before comparing on a stall.
@@ -314,7 +335,7 @@ for(const risk of [false,true])test('五宗从新档走完九境与十处秘境 
       if(s.bag.length)G.recycle(s,G.recycleList(s).map(g=>g.id));
       G.equipAll(s);
       const ids=G.schoolArts[school].slice(0,2).map(sp=>sp.id);
-      while(G.claim(s)){}
+      train();while(G.claim(s)){}
       const reserve=s.lv<27?500:s.lv<54?1500:5000;
       for(const id of ids)while(s.known[id]<5&&s.stones>=G.price(s,id)+reserve&&!G.learn(s,id)){}
       for(let j=1;j<=G.forgeCosts.length;j++)for(let i=0;i<4;i++){
@@ -323,10 +344,10 @@ for(const risk of [false,true])test('五宗从新档走完九境与十处秘境 
         G.forge(s,i,forgeRoll);
         if(g.forgeFails)failures++;
       }
-      if(risk){
-        if(s.paths.style<0)G.X.act(s,'style',1);
-        G.X.act(s,'study',1);
-      }
+      if(risk)G.X.act(s,'study',1);
+      // A new sword can replace this one at the next stop. Collect the
+      // treasure while the just-forged item is still equipped.
+      train();while(G.claim(s)){}
     }
     function clear(z){
       for(let k=0;k<80&&s.clears[z]<5;k++){
@@ -374,8 +395,8 @@ for(const risk of [false,true])test('五宗从新档走完九境与十处秘境 
     for(let i=0;i<180&&s.lv<G.MAX;i++)G.advance(s,s.clock+G.Road.day/3,rng);
     assert.equal(G.rank(s.lv),'渡劫九重');assert.equal(s.sex,'female');
     clear(9);
-    while(G.claim(s)){}
-    assert.equal(s.quest,G.missions.length);assert.deepEqual(reload(s),s);
+    train();while(G.claim(s)){}
+    assert.equal(s.quest,G.missions.length,G.missions[s.quest]?.[0]);assert.deepEqual(reload(s),s);
   }
   assert.equal(failures>0,risk);
 });
@@ -604,8 +625,10 @@ test('旧灵根版保留修为进度、六区战绩、在途首领和试炼，�
   assert.deepEqual(reload(migrated),migrated);
   const end=G.fresh(0,half);end.lv=G.MAX;end.xp=0;end.quest=14;end.clears=[1,1,1,1,1,1];
   const r=reload(end);r.clears.fill(1);
-  const start=r.stones;while(G.claim(r)){}
-  assert.equal(r.stones-start,6000+8000+9000+20000);assert.equal(r.quest,G.missions.length);
+  assert.equal(G.paidCount(r),14);assert.equal(G.claim(r),0);
+  const remaining=G.missions.filter((m,i)=>m.legacy!==undefined&&!G.missionPaid(r,i));
+  assert.deepEqual(remaining.map(m=>m[4]),[6000,8000,9000,20000]);
+  assert.deepEqual(reload(r),r);
 });
 
 test('末关战斗与战果可存取，拒绝越界关卡及已废弃的临时状态',()=>{

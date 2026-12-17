@@ -254,8 +254,79 @@ window.YunTasks=function({G,s,btn,icon,n}){
       case 'bag':return s.bag.length||s.vault.length?
         ['在行囊点「一键穿戴」，或选一件装备单独穿上。强化等级跟着装备走，换装前可先看战力变化。',bag,explain('bag')]:
         ['再去青竹林击败妖兽获得装备。打开行囊，点「一键穿戴」。',zone(0),bag];
-      case 'sect':return [teacher,sect,explain('school')];
+      case 'sect':return [teacher+'点「查看师承」后确认拜师。',sect,explain('school')];
       case 'spells':return [learn,school?arts:sect,explain('study')];
+      case 'estate':{
+        const cost=X.buildCost(0);
+        return [`从「万象」进入洞府经营，任选一处点「建造」。初建需 ${cost} 灵石。推荐先建灵田，每 ${X.harvestMinutes} 分钟收获灵草，留给下一步炼丹。`,farm,explain('farm')];
+      }
+      case 'pet':{
+        const egg=x.eggs.findIndex(Boolean);
+        if(egg<0)return ['首次击败可结契的灵兽会得到灵卵。去青竹林找苍鬃狼王，或在灵宠页查看其他灵兽的出没地点。',zone(0),link('x-go','查看灵宠',2)];
+        return [`在灵宠页选中${G.beasts[X.pets[egg].mob]}，点「孵化灵卵」。首只灵宠会自动出战，之后可用灵果或灵草培养。`,link('x-go','前往灵宠',2),explain('pets')];
+      }
+      case 'enhance':{
+        const g=s.equip.find(Boolean)||s.bag[0]||s.vault[0];
+        if(!g)return ['击败秘境妖兽获取装备，再从行囊打开装备详情。',zone(0),bag];
+        const cost=G.itemForgePrice(g),iron=G.forgeIron(g);
+        return [`在装备详情点「强化」。升至 +1 需要 ${cost} 灵石、${iron} 份玄铁，成功率 ${G.forgeChance(g)}%。${x.iron<iron?'玄铁不足，可在洞府建灵矿。':'强化只跟随这件装备，换装后等级仍保留。'}`,
+          link('detail','查看'+G.slots[g.slot],g.id),x.iron<iron?farm:bag];
+      }
+      case 'style':
+        return !school?[teacher,sect,explain('school')]:['进入万象的「修行流派」，任选一门心法点「运转」。剑修提升暴击，体修增加气血。切换免费，心法可与主动功法同时生效。',link('x-go','修行流派',6),explain('study')];
+      case 'seal':
+        return [`在百日问道的炼气篇「${R.chapters[0].name}」，找到「${R.goal(G,s,0,0).label}」并点「点亮」，永久提高气血 1%。其他章节的道印也算。`,link('roadBack','前往炼气篇',0),explain('idle')];
+      case 'pair':{
+        if(!school)return [teacher,sect,explain('school')];
+        const sp=G.schoolArts[s.sect][1],available=G.spells.find(v=>s.known[v.id]&&!s.active.includes(v.id));
+        const hint=available?`在${G.schools[available.school].name}找到已学的「${available.name}」，点「装配」。`:
+          s.lv<sp.lv?`当前${title}，修至${G.rank(sp.lv)}可学「${sp.name}」。`:
+          `在${school.name}学习「${sp.name}」，需 ${G.price(s,sp.id)} 灵石。`;
+        return [hint+`已装配 ${s.active.length} / 2 门。前两格决定五行效果，同宗功法也可搭配。`,arts,!available&&s.lv<sp.lv?road:explain('study')];
+      }
+      case 'story':{
+        const id=b?.people[B.bambooId]?B.bambooId:b?.people.findIndex(Boolean)??-1;
+        if(id<0)return ['从仙缘录中任选一位可结识的道友，打开传记第一章。读完后点「记入传记」。',link('bonds','前往仙缘'),explain('bonds')];
+        return [`打开${B.roster[id].name}的《${B.roster[id].book}》，点第一章「开启」，读完后点「记入传记」。读其他道友的第一章也可以。`,link('y-introBook','前往传记',id),explain('bonds')];
+      }
+      case 'tower':{
+        const tower=link('x-go','前往通天塔',8);
+        if(s.run)return [run?'登塔与秘境共用战斗场地。回战斗页点左上角「撤退」可立即停下，已有掉落会保留。再从万象进入通天塔。':'等当前战斗结束，再从万象进入通天塔。',battle,tower];
+        return ['从万象进入通天塔，点「挑战第 1 层」。每次挑战一层，获胜可得心得、玄铁与宝石，失败不消耗材料。',tower,explain('tower')];
+      }
+      case 'party':{
+        const ready=b?.people.findIndex(p=>p?.chapter>=3&&p.points>=200)??-1;
+        const team=link('y-page','前往仙盟',3);
+        if(ready>=0)return [`${B.roster[ready].name}已符合条件。在「仙盟」点「邀请道友」，任选一位挚友加入队伍。世界首领只需一位队友即可开战。`,team,explain('party')];
+        const id=b?.people[B.bambooId]?B.bambooId:b?.people.findIndex(Boolean)??-1;
+        if(id<0)return ['先在仙缘录结识道友。好感达到 200 并读完第三章，再到仙盟邀请入队。',link('bonds','前往仙缘'),team];
+        const person=b.people[id],personName=B.roster[id].name;
+        const read=person.chapter<3&&!B.next(s,person);
+        return [`同一位道友好感达到 200 并读完第三章后可入队。${personName}好感 ${person.points}，已读 ${person.chapter} 章。${read?'可接着读传记。':'先通过交谈或赠礼增加好感。'}`,read?link('y-introBook','继续阅读',id):link('y-profile','前往相处',id),team];
+      }
+      case 'boss':{
+        const firstBoss=B.worldIds[0],required=B.bossLevel(firstBoss);
+        if(s.lv<required)return [`到${G.rank(required)}后，带一名挚友即可免费试阵。`,gate,explain('boss')];
+        if(b?.raid)return ['已有一场组队战斗。先回去续战或查看战报，再开始新的试阵。',link('y-returnFight','返回组队战'),explain('boss')];
+        if(!b?.party.length)return ['先在仙盟邀请一位挚友入队，再到世界首领选择免费试阵。',link('y-page','前往仙盟',3),explain('party')];
+        return [`选${B.bosses[firstBoss][0]}，点「试阵」再点「开始试阵」。胜负都算，试阵不扣每日次数。正式挑战也算，开战会消耗 1 次。`,link('y-world','世界首领'),explain('boss')];
+      }
+      case 'promotion':{
+        if(!school)return [teacher,sect,explain('school')];
+        const need=X.rankCost[1],earned=x.merit[s.sect];
+        const hint=earned<need?'重刷秘境，精英和首领掉落材料时可得贡献。也可捐 5 枚同种丹药换 10 贡献。':'在「宗门事务」点「晋升」，可提高攻击与静修速度。';
+        return [`${school.name}贡献 ${n(earned)}，${G.rank(X.rankLevel[1])}起可花 ${need} 贡献晋升内门。`+hint,link('x-go','宗门事务',7),explain('school')];
+      }
+      case 'treasure':{
+        const ready=X.readyTreasure(s),to=link('x-go','前往法宝',3);
+        if(ready>=0){
+          const job=X.treasureQuest(s,ready),when=job.goals.some(g=>g.kind==='forge')?'换装前先':'现在可';
+          return [`「${job.name}」已完成。${when}去法宝页领取${X.treasures[ready][0]}。首件自动出战，战斗中会先预约。`,to,explain('treasure')];
+        }
+        const path=X.treasureQuest(s,0),[clear,sword]=path.goals;
+        const missing=clear.done?'穿上强化至 +1 或更高的灵剑，换装前先领法宝。':`还需通关青竹林 ${clear.target-clear.value} 次。`;
+        return [`可先做「${path.name}」。${missing}青竹林 ${clear.value}/${clear.target} 次，灵剑${sword.done?'已达标':'未达标'}。五件法宝任选一件，达标后手动领取。`,to,clear.done?bag:zone(0)];
+      }
       case 'pills':return [brew+(x.herbs<q.herbs?'灵草不足，可在洞府经营中建灵田。':''),link('go','前往丹房','pills'),x.herbs<q.herbs?farm:explain('alchemy')];
     }
   }
@@ -266,7 +337,8 @@ window.YunTasks=function({G,s,btn,icon,n}){
       done?[next?'领取后继续「'+next[0]+'」 · '+next[1]+'。':'最后一步已达成，记得领取灵石。',link('claim','领取奖励',s.quest)]:
       nextStep();
     const index=Math.min(s.quest+1,G.missions.length);
-    return `<div class="questTop">${btn('taskList','主线 '+index+' / '+G.missions.length+'　总览 ›','questIndex')}
+    const progress=s.questCarry?'已领 '+G.paidCount(s):'主线 '+index;
+    return `<div class="questTop">${btn('taskList',progress+' / '+G.missions.length+'　总览 ›','questIndex')}
       ${m?' <span>奖励 '+icon(1)+' '+n(m[4])+' 灵石</span>':'<span>全部完成</span>'}</div>
       <div class="questName">${icon(3)}<div><h4>${m?m[0]:'仙途圆满'}</h4><span>${done?'已达成 · ':''}${m?m[1]:title}</span></div></div>
       <p>${hint}</p><div class="questActions">${more?render(more):''}${render(action,'btn primary')}</div>`;
@@ -327,7 +399,7 @@ window.YunTasks=function({G,s,btn,icon,n}){
         ['结识道友与赠礼',`结识 ${people.length} / ${B.roster.length} 人`,
           '首通青竹林会遇见许青筠。进入仙缘录，选中道友后交谈、赠礼或游历。下方玩法详解可查每个人最喜欢的礼物和制作材料。',friends,'gifts'],
         ['传记与传书',`信箱 ${b?.mail.length||0} 封`,
-          '在相处页按顺序读传记。好感足够就能接着读，无须等到第二天。传书中的附件要手动领取，进入仙缘消除红点后仍可查看。',link('y-mail','查收传书'),'bonds'],
+          '在传记页按顺序阅读。满足好感与本章条件后可接着读，无须等到第二天。传书中的附件要手动领取，进入仙缘消除红点后仍可查看。',link('y-mail','查收传书'),'bonds'],
         ['邀请挚友组队',`队友 ${party} / 4 人`,
           '同一位道友的好感达到 200 并读完第三章，就能在仙盟邀请入队。金丹后可带前两位队友游历，拜师后还可参加宗门大比。',link('y-page','前往仙盟',3),'party'],
         ['世界首领与试阵',bossOpen?`今日余 ${B.worldRemaining(s)} / ${B.worldLimit} 次`:'筑基开启',

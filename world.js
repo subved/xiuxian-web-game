@@ -376,28 +376,41 @@
     if(isBoss(b))return turn%2?null:turn%4===2?powers[b.z]:tactics[b.z].slice(0,2);
     return turn%3===(elite(b.z,b.w)?0:1)?moveFor(b):null;
   }
-  // The quest index is persisted. Keep the order and payout, and use the
-  // same zone id for the objective, completion check and guide shortcut.
-  const clearMission=(name,z,gold)=>[name,'通关'+(z?'':'一次')+zones[z].name,'zones',s=>s.clears[z]>0,gold,z];
+  // The legacy id is the zero-based position in the original 18-step save.
+  // New objectives have no legacy id. The route id drives both checks and links.
+  const original=(legacy,...row)=>Object.assign(row,{legacy});
+  const clearMission=(legacy,name,z,gold)=>original(legacy,name,'通关'+(z?'':'一次')+zones[z].name,'zones',s=>s.clears[z]>0,gold,z);
   const missions = [
-    ['凝神吐纳','在洞府凝神吐纳一次','home',s=>s.breaths>0||s.lv>=8,30],
-    clearMission('初探秘境',0,60),
-    ['灵宝加身','穿戴任意一件装备','bag',s=>s.equip.some(Boolean),60],
-    ['拜入仙门','加入一个宗门','sect',s=>s.sect>=0,100],
-    ['初习仙术','学会并装配一门法术','spells',s=>s.active.length>0,100],
-    ['炉火初燃','在丹房炼制一枚丹药','pills',s=>s.crafted>0,150],
-    clearMission('寒月试炼',1,260),
-    ['筑就道基','突破至筑基期','home',s=>s.lv>=9,400],
-    clearMission('烈焰淬身',2,600),
-    ['金丹大道','突破至金丹期','home',s=>s.lv>=18,1000],
-    clearMission('踏破幽冥',3,1500),
-    clearMission('凌霄之巅',4,2200),
-    clearMission('踏雷问道',5,5000),
-    clearMission('雾锁大荒',6,6000),
-    clearMission('星河归海',7,8000),
-    clearMission('天宫问心',8,9000),
-    ['渡劫圆满','修至渡劫九重','home',s=>s.lv===MAX,10000],
-    clearMission('万雷归寂',9,20000)
+    original(0,'凝神吐纳','在洞府凝神吐纳一次','home',s=>s.breaths>0||s.lv>=8,30),
+    original(3,'拜入仙门','加入一个宗门','sect',s=>s.sect>=0,100),
+    original(4,'初习仙术','学会并装配一门法术','spells',s=>s.active.length>0,100),
+    clearMission(1,'初探秘境',0,60),
+    original(2,'灵宝加身','穿戴任意一件装备','bag',s=>s.equip.some(Boolean),60),
+    ['安家栖云','建造一座洞府建筑','estate',s=>s.paths.build.some(Boolean),30],
+    original(5,'炉火初燃','在丹房炼制一枚丹药','pills',s=>s.crafted>0,150),
+    ['灵卵初生','孵化一只灵宠','pet',s=>s.paths.pets.some(Boolean),40],
+    ['初试锋芒','拥有一件强化至 +1 的装备','enhance',s=>[s.equip,s.bag,s.vault].some(items=>items.some(g=>g?.forge>=1)),60],
+    ['心法入门','运转一门心法','style',s=>s.paths.style>=0,50],
+    ['道印初明','点亮一枚道印','seal',s=>s.road.marks.some(Boolean),40],
+    ['五行合参','同时装配两门功法','pair',s=>s.active.length>=2,80],
+    clearMission(6,'寒月试炼',1,260),
+    ['展卷识友','读完一位道友的传记第一章','story',s=>!!s.bonds?.people.some(p=>p?.chapter>=1),60],
+    ['登塔试剑','通过通天塔第一层','tower',s=>s.paths.floor>=1,80],
+    original(7,'筑就道基','突破至筑基期','home',s=>s.lv>=9,400),
+    ['同道同行','邀请一位挚友入队','party',s=>!!s.bonds?.party.length,100],
+    ['万界初会','完成一次世界首领试阵或挑战','boss',s=>!!s.bonds?.worldLesson,100],
+    clearMission(8,'烈焰淬身',2,600),
+    ['名列内门','在任一宗门晋升为内门弟子','promotion',s=>s.paths.rank.some(r=>r>=1),160],
+    original(9,'金丹大道','突破至金丹期','home',s=>s.lv>=18,1000),
+    ['寻宝有成','领取一件法宝','treasure',s=>s.paths.artOwned.some(Boolean),220],
+    clearMission(10,'踏破幽冥',3,1500),
+    clearMission(11,'凌霄之巅',4,2200),
+    clearMission(12,'踏雷问道',5,5000),
+    clearMission(13,'雾锁大荒',6,6000),
+    clearMission(14,'星河归海',7,8000),
+    clearMission(15,'天宫问心',8,9000),
+    original(16,'渡劫圆满','修至渡劫九重','home',s=>s.lv===MAX,10000),
+    clearMission(17,'万雷归寂',9,20000)
   ];
   // Indexed by the destination realm. Conditions without a cost are milestones.
   const gates = [
@@ -459,7 +472,7 @@
   function fresh(now=Date.now(),rng=Math.random) {
     const s={v:3,routeVersion:2,sex:null,fate:rollFate(rng),vault:[],trialWon:0,name:'云归客',lv:0,xp:18,stones:120,sect:-1,clock:now,created:now,
       auto:true,repeat:true,speed:3,quiet:false,reduced:false,sameSexRomance:false,paths:X.init(),road:Road.init(),lootCarry:emptyCarry(),
-      breaths:0,nextTap:0,crafted:0,quest:0,kills:0,uid:1,gearCount:0,
+      breaths:0,nextTap:0,crafted:0,questVersion:2,quest:0,kills:0,uid:1,gearCount:0,
       pills:[2,1,1],buffs:[0,0,0],clears:zones.map(()=>0),equip:slots.map(()=>null),
       forgeVersion:1,bag:[],known:spells.map(()=>0),active:[],logs:[],run:null,result:null};
     log(s,'晨钟初响，踏上问仙之途。');
@@ -829,12 +842,44 @@
     if(!Number.isInteger(i)||i<0||i+1>=s.active.length)return false;
     [s.active[i],s.active[i+1]]=[s.active[i+1],s.active[i]];return true;
   }
-  // Some early saves have already collected the cap reward out of order.
-  const missionPaid=(s,i)=>i<s.quest||!!(s.claimedCap&&missions[i]?.[0]==='渡劫圆满');
-  const nextQuest=s=>s.quest+(missionPaid(s,s.quest+1)?2:1);
+  // Only migrated characters can have paid milestones beyond the first
+  // unpaid one. Never infer payouts from gear, level or the reward log.
+  const missionPaid=(s,i)=>i<s.quest||!!s.questCarry?.includes(i);
+  const paidCount=s=>s.quest+(s.questCarry?.length||0);
+  function nextQuest(s){
+    let i=s.quest+1;
+    while(i<missions.length&&missionPaid(s,i))i++;
+    return i;
+  }
+  function migrateQuests(s){
+    if(!integer(s.quest,18)||s.claimedCap!==undefined&&typeof s.claimedCap!=='boolean')throw Error('旧版指引进度无效');
+    const paid=missions.map(({legacy})=>legacy!==undefined&&(legacy<s.quest||legacy===16&&s.claimedCap===true));
+    s.questVersion=2;
+    s.quest=paid.indexOf(false);
+    if(s.quest<0)s.quest=missions.length;
+    const extra=paid.flatMap((done,i)=>done&&i>s.quest?[i]:[]);
+    if(extra.length)s.questCarry=extra;
+    delete s.claimedCap;
+    // Old saves kept paid attempts and victories, but not dismissed drills.
+    // The first paid attempt is debited on entry and may still be running.
+    const b=s.bonds,m=b?.raid;
+    const world=m?.kind===0&&m.formation===undefined;
+    if(b&&(b.worldWins>0||world&&(m.status===1||m.status===2)||
+      b.worldDay>=0&&(!world||m.drill||Bonds.worldCount(b)>1)))b.worldLesson=true;
+  }
+  function validQuests(s){
+    if(s.questVersion!==2||!integer(s.quest,missions.length))return false;
+    const ids=s.questCarry;
+    return ids===undefined||Array.isArray(ids)&&ids.length>0&&ids.length<=18&&
+      ids.every((v,i)=>integer(v,missions.length-1,s.quest+1)&&missions[v].legacy!==undefined&&(!i||v>ids[i-1]));
+  }
   function claim(s){
     const m=missions[s.quest];if(!m||!m[3](s))return 0;
     s.quest=nextQuest(s);
+    if(s.questCarry){
+      s.questCarry=s.questCarry.filter(i=>i>s.quest);
+      if(!s.questCarry.length)delete s.questCarry;
+    }
     s.stones+=m[4];log(s,'完成「'+m[0]+'」，灵石 +'+m[4]+'。','gold');return m[4];
   }
   function lock(s,z,tier=0){
@@ -1566,6 +1611,7 @@
         if(b.w===2)b.w=zones[b.z].mobs.length-1;
       }
     }
+    if(s?.v===3&&(early||s.questVersion===undefined))migrateQuests(s);
     // Match each old encounter by monster ID, including pending wins and defeats.
     if(s?.v===3&&s.routeVersion===undefined){
       if(!early)for(const b of [s.run,s.result])if(b){
@@ -1669,7 +1715,7 @@
       !integer(s.nextTap,1e14)||![s.auto,s.repeat,s.quiet,s.reduced,s.sameSexRomance].every(f=>typeof f==='boolean')||!integer(s.lv,MAX)||!integer(s.clock,1e14)||
       (s.calendarThrough!==undefined&&!integer(s.calendarThrough,1e14))||
       typeof s.name!=='string'||s.name.length>32||!Number.isFinite(s.xp)||s.xp<0||s.xp>1e14||
-      !integer(s.quest,missions.length)||!Number.isInteger(s.sect)||!integer(s.sect+1,schools.length)||![1,3].includes(s.speed)||
+      !validQuests(s)||!Number.isInteger(s.sect)||!integer(s.sect+1,schools.length)||![1,3].includes(s.speed)||
       ![s.stones,s.breaths,s.uid,s.kills,s.gearCount,s.crafted].every(n=>integer(n))||
       !vec(s.pills,3)||!vec(s.clears,zones.length)||!vec(s.buffs,3,1e14)||!vec(s.known,spells.length,5)||
       !Array.isArray(s.active)||s.active.length>Plans.capacity(s)||new Set(s.active).size!==s.active.length||!s.active.every(id=>integer(id,spells.length-1)&&s.known[id])||
@@ -1794,7 +1840,7 @@
     if(!err)clampLife(s);
     return err;
   }
-  const api={Plans,applyPlan,previewRoute,routeStats,MAX,CAP,ESTATE_CAP,BAG,rank,need,ready,Road,Bonds,slots,props,qualities,pills,schools,spells,zones,beasts,powers,missions,missionPaid,nextQuest,realms,
+  const api={Plans,applyPlan,previewRoute,routeStats,MAX,CAP,ESTATE_CAP,BAG,rank,need,ready,Road,Bonds,slots,props,qualities,pills,schools,spells,zones,beasts,powers,missions,missionPaid,paidCount,nextQuest,realms,
     swapArts,artSet,artSets,useArtSet,disciplines,artsHelp,duo,duos,sameSchool,partyArts,raidCast,schoolArts,elementOf,resonance,studyLock,tiers,gearRates,pillRates,bossGearRate,mutations,tactics,aura,marshRecovery,rageBonus,recommended,
     roots,grades,affixes,relics,dropOdds,divine,divineCount,rollFate,reroll,refineFate,chooseFate,fateCost,aptitude,bonuses,score,rollRelic,toggleLock,unequip,
     realm,atGate,gates,requirements,breakthrough,chooseRole,startTrial,foe,isBoss,elite,nodeType,special,

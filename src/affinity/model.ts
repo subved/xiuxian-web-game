@@ -69,7 +69,7 @@ export function create(s:Character){
 }
 export type Bonds=ReturnType<typeof create> & {
   bambooPending?:boolean;honors?:number[];wolfBest?:number;memories?:number[];towerBook?:import('../combat/formation').RecordBook;
-  worldUsed?:number;
+  worldUsed?:number;worldLesson?:true;
   seen?:{mail:number;letters:number;arrivals:number};
 };
 export const bonds=(s:Character):Bonds=>s.bonds??(s.bonds=create(s));

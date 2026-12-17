@@ -133,6 +133,8 @@ export function prize(m:Match){
 function settle(s:Character,m:Match){
   const b=bonds(s);if(m.status)return;
   if(m.kind===0&&m.formation===undefined){
+    // One tutorial credit on settlement, even in a free drill. No raid payout changes.
+    b.worldLesson=true;
     m.teamDamage=damageTotal(m);
     m.earned=Math.floor((m.target===8?2:4)*Math.min(m.max,m.teamDamage)/m.max);
   }
