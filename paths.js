@@ -162,8 +162,8 @@ function create(rewardDivisor=1){
   // Only the active medicine uses a deadline. Paused entries store milliseconds
   // left so that offline time and clock corrections never consume them.
   const battlePills=Object.freeze({
-    1:{name:'赤阳丹',stat:'攻击',value:8},
-    6:{name:'破妄丹',stat:'暴击率',value:10},
+    1:{name:'赤阳丹',stat:'攻击',value:10},
+    6:{name:'破妄丹',stat:'暴击率',value:15},
     5:{name:'御灵丹',stat:'灵宠协战伤害',value:100},
     4:{name:'金身丹',stat:'减伤',value:6},
     7:{name:'玄甲丹',stat:'防御',value:30}

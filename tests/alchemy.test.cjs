@@ -67,13 +67,13 @@ test('金丹期解锁破妄和玄甲，同种续时，一攻一守可同时生�
   s.lv=18;
   for(const i of [3,4])X.act(s,'brew',i,()=>0);
   const base=G.stats(s);
-  assert.equal(X.drink(s,11),'');assert.equal(G.stats(s).crit,base.crit+10);
+  assert.equal(X.drink(s,11),'');assert.equal(G.stats(s).crit,base.crit+15);
   x.medicine[9]=1;assert.equal(X.drink(s,9),'');
   assert.equal(x.effects[3]-s.clock,40*min);
   assert.equal(X.drink(s,14),'');assert.ok(G.stats(s).def>base.def);
-  assert.equal(G.stats(s).crit,base.crit+10);assert.deepEqual(reload(s),s);
+  assert.equal(G.stats(s).crit,base.crit+15);assert.deepEqual(reload(s),s);
   G.advance(s,s.clock+30*min);assert.equal(G.stats(s).def,base.def);
-  assert.equal(G.stats(s).crit,base.crit+10);
+  assert.equal(G.stats(s).crit,base.crit+15);
   G.advance(s,s.clock+10*min);assert.equal(G.stats(s).crit,base.crit);
 });
 test('自动炼丹先收后炼，保留灵草且不超过目标，离线分段与停炉一致',()=>{

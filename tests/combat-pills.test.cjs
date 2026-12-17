@@ -16,8 +16,8 @@ test('三攻两守的六种搭配，正反顺序、精确倍率、独立到期',
     for(const id of order)assert.equal(take(s,id,id===d?1:0),'');
     const t=reload(s),st=G.stats(t);
     assert.deepEqual([X.attackPill(t),X.defensePill(t)],[a,d]);
-    assert.equal(st.atk,a===1?Math.round(22*b*1.08):base.atk);
-    assert.equal(st.crit,base.crit+(a===6?10:0));
+    assert.equal(st.atk,a===1?Math.round(22*b*1.10):base.atk);
+    assert.equal(st.crit,base.crit+(a===6?15:0));
     assert.equal(X.petAttack(t),pet*(a===5?2:1));
     assert.equal(st.def,d===7?Math.round(5*b*(1+G.bonuses(s).def/100)*1.3):base.def);
     assert.equal(X.support(t,{round:1,turn:1,hp:200},st,false).guard,d===4?.94:1);
@@ -111,4 +111,49 @@ test('药效管理中显示一攻一守，零库存仍可恢复，切换不消�
   const t=p.state();
   assert.deepEqual(t.pills,s.pills);assert.deepEqual(t.paths.medicine,s.paths.medicine);
   assert.deepEqual(t.paths.pausedPills,{5:10*min,7:10*min});
+});
+
+test('赤阳攻击提高一成，破妄加十五个百分点，配方与药效管理显示相同数值',()=>{
+  const s=ready(),p=ui({[key]:JSON.stringify(s)});
+  p.click('#app header [data-a=pills]');
+  const tab=id=>p.click('#sheet [data-a=pillTab][data-id="'+id+'"]');
+  const recipe=id=>p.document.querySelector('#danStock-'+id).closest('.danRecipe').textContent;
+  assert.match(recipe(1),/赤阳丹.*攻击 \+10%/s);
+  tab(1);assert.match(recipe(6),/破妄丹.*暴击率 \+15%/s);
+  tab(3);
+  for(const [i,stat] of [[1,'攻击 +10%'],[6,'暴击率 +15%']]){
+    assert.equal(p.document.querySelector('.pillEffect[data-pill="'+i+'"] .danStat').textContent,stat);
+  }
+  assert.equal(X.pillBonus(1),'攻击 +10%');assert.equal(X.pillBonus(6),'暴击率 +15%');
+});
+test('破妄直接增加暴击率，三种品级只改变持续时间，百点封顶，切回赤阳不叠加',()=>{
+  for(const grade of [0,1,2]){
+    const s=ready(),base=G.stats(s);
+    assert.equal(take(s,6,grade),'');assert.equal(G.stats(s).crit,base.crit+15);
+    assert.equal(s.paths.effects[3]-s.clock,(grade+1)*10*min);
+    assert.equal(take(s,1),'');assert.equal(G.stats(s).crit,base.crit);
+    assert.equal(X.activatePill(s,6),'');assert.equal(G.stats(s).atk,base.atk);
+  }
+  const high=ready();
+  for(let i=0;i<4;i++){
+    high.equip[i]=G.makeGear(high,1,i,4,()=>.4);
+    high.equip[i].mods=[['crit',19]];
+  }
+  const base=G.stats(high);assert.ok(base.crit>85&&base.crit<100);
+  assert.equal(take(high,6),'');assert.equal(G.stats(high).crit,100);
+});
+test('单人和组队锁定同一战丹数值，战中换丹或重载只影响下一场',()=>{
+  for(const id of [1,6]){
+    const s=ready();B.meet(s,0);Object.assign(s.bonds.people[0],{points:230,chapter:3});assert.ok(B.join(s,0));
+    const base=G.stats(s);assert.equal(take(s,id),'');assert.equal(G.start(s,0),'');assert.ok(B.begin(G,s,0,0,0,true));
+    const {stats}=s.run.fighter;assert.deepEqual(s.bonds.raid.magic.stats,stats);
+    assert.equal(stats.atk,id===1?Math.round(22*1.099**s.lv*1.1):base.atk);
+    assert.equal(stats.crit,base.crit+(id===6?15:0));
+    assert.equal(take(s,id===1?6:1),'');const t=reload(s);
+    assert.deepEqual(t.run.fighter.stats,stats);assert.deepEqual(t.bonds.raid.magic.stats,stats);
+    assert.notEqual(G.stats(t).atk,stats.atk);assert.notEqual(G.stats(t).crit,stats.crit);
+    while(B.turn(G,t)){}
+    t.bonds.raid=null;assert.ok(B.begin(G,t,0,0,0,true));
+    assert.equal(t.bonds.raid.magic.stats.crit,G.stats(t).crit);assert.equal(t.bonds.raid.magic.stats.atk,G.stats(t).atk);
+  }
 });
