@@ -38,7 +38,7 @@ test('前两境沿用原数值，中段加强，普通末两境平滑过渡，�
   assert.ok(G.foe(t.run).hp>G.foe(b).hp);
   const x=enter(4,1);delete x.run.rules;x.run.between=1;x.run.enemy=0;
   const y=reload(x);G.beat(y,half);
-  assert.equal(y.run.rules,56);assert.equal(y.run.w,1);
+  assert.equal(y.run.rules,57);assert.equal(y.run.w,1);
   assert.equal(y.run.enemy,G.foe(y.run).hp);assert.deepEqual(reload(y).run,y.run);
 });
 test('十处秘境四档难度均不可手动追击，旧冷却可读档且不影响敌技',()=>{

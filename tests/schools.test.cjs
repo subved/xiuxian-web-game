@@ -70,8 +70,8 @@ test('灵犀谷只提高在宗时的功法回复，转宗后保留功法和同�
   assert.deepEqual(G.forecast(s),G.forecast(t));
   s.run.hp=t.run.hp=1;
   const base=.072*G.skillFactor(t,3);
-  assert.equal(G.beat(t,half).heal,Math.round((base*1.1+.02)*p.hp));
-  assert.equal(G.beat(s,half).heal,Math.round((base+.02)*p.hp));
+  assert.equal(G.beat(t,half).heal,Math.round((base*1.1+.03)*p.hp));
+  assert.equal(G.beat(s,half).heal,Math.round((base+.03)*p.hp));
 });
 test('灵犀谷加成涵盖低血量回春和跨宗灼烧回复，排除神玉回复并遵守气血上限',()=>{
   for(const [id,extra] of [[18,.12],[23,.095]]){
@@ -113,13 +113,13 @@ test('所有 300 种双功法组合恰有一种关系，调序不改变五行关
 });
 test('同源只影响两门已装配功法，相生只在受生一方施法时回血，不加速静修',()=>{
   const s=battle([9]),factor=G.skillFactor(s,9),reserve=G.skillFactor(s,11),rate=G.rate(s);
-  s.active.push(10);assert.equal(G.skillFactor(s,9),factor*1.03);
+  s.active.push(10);assert.equal(G.skillFactor(s,9),factor*1.05);
   assert.equal(G.skillFactor(s,11),reserve);assert.equal(G.rate(s),rate);
   const compare=ids=>{
     const t=battle(ids);t.run.hp=5;
     return G.beat(t,half).heal;
   };
-  const p=G.stats(s),expected=Math.round(p.hp*(.035*factor+.02));
+  const p=G.stats(s),expected=Math.round(p.hp*(.035*factor+.03));
   assert.equal(compare([9,0]),expected);assert.ok(expected>compare([9]));
   assert.equal(compare([0,9]),compare([0]));
 });

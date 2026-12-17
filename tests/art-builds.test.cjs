@@ -1,0 +1,91 @@
+'use strict';
+const {test}=require('node:test');
+const assert=require('node:assert/strict');
+const {G,role,key,ui}=require('./game-ui.cjs');
+const {orders}=require('./arts-balance.cjs');
+const reload=s=>G.restore(JSON.stringify(s));
+function caster(ids,lv=80){
+  const s=role(lv);G.join(s,0);s.known.fill(5);s.active=ids.slice();return s;
+}
+const unit={hp:800,max:1000,atk:100};
+const cast=(book,u=unit)=>G.raidCast(book,u,9000,10000,false);
+test('所有双、三功法顺序都能轮转，流光不会挤掉第三格。所有连招双向可用',()=>{
+  const all=orders(),s=caster([]);
+  assert.equal(new Set(all.map(ids=>ids.join())).size,14400);
+  assert.equal(all.filter(ids=>ids.length===2).length,600);
+  for(const ids of all){
+    s.active=ids;const book=G.partyArts(s);
+    for(const id of ids)assert.equal(cast(book).id,id);
+  }
+  const ids=[1,4,7,10,13];
+  assert.equal(Object.keys(G.duos).length,10);
+  for(const a of ids)for(const b of ids)if(a!==b){
+    s.active=[a,b];const book=G.partyArts(s);cast(book);
+    const [label]=G.duo(G.spells[a].school,G.spells[b].school);
+    assert.ok(cast(book).notes.includes(label),label);
+  }
+});
+test('同源只影响前两格，灵刺限额、雷印提前破防、碎冰和灼烧专长生效',()=>{
+  const book=ids=>G.partyArts(caster(ids));
+  const wood=book([5,3,18]),full={...unit,hp:1000};
+  const burst=cast(wood,full),low=cast(book([5,3,18]),{...unit,hp:1});
+  assert.ok(burst.notes.includes('灵刺'));assert.ok(!low.notes.includes('灵刺'));
+  assert.ok(Math.abs(burst.extra-low.extra-100*3.4*.27)<1e-6);
+  const earth=book([6,7,8]);cast(earth);assert.ok(cast(earth).notes.includes('雷印破防'));
+  const water=book([9,10,11]);cast(water);assert.ok(cast(water).notes.includes('碎冰'));
+  const fire=book([14,13,24]);cast(fire);
+  assert.equal(fire.ember.damage,Math.round(unit.atk*G.spells[14].burn*fire.factors[14]/1000*1.2));
+  const metal=book([16,2,0]);
+  assert.ok(G.raidCast(metal,unit,5000,10000,false).notes.includes('决胜'));
+  assert.equal(G.resonance([0,1]).power,1.05);assert.equal(G.resonance([0,3]).damage,1.09);
+});
+test('流光只缩短上一次施法的冷却，盘根不叠盾，反复续燃有上限',()=>{
+  const book=G.partyArts(caster([1,10,0]));cast(book);cast(book);
+  assert.equal(book.cd[1],G.spells[1].cd-2);assert.equal(book.cd[10],G.spells[10].cd);
+  const root=G.partyArts(caster([3,6,7]));cast(root);cast(root);
+  assert.equal(root.weave.shell,50);
+  const burn=G.partyArts(caster([12,3]));
+  for(let i=0;i<50;i++){
+    burn.cd.fill(8);burn.cd[i%2?3:12]=0;cast(burn);
+    assert.ok(burn.ember.damage<=200);
+  }
+});
+test('推荐搭配不跨越学习和筑基要求，不消耗资源，配装方案与出战快照保留',()=>{
+  const s=caster([0,1],8);s.known.fill(0);s.known[0]=s.known[1]=1;
+  const before=structuredClone(s);
+  for(const id of [5,-1,99,1.5])assert.ok(G.useArtSet(s,id));
+  assert.deepEqual(s,before);
+  s.lv=18;assert.ok(G.useArtSet(s,5));s.known.fill(1);G.Plans.save(s,0);
+  const gold=s.stones,known=s.known.slice(),book=G.partyArts(s);
+  for(let i=0;i<G.artSets.length;i++){
+    assert.equal(G.useArtSet(s,i),'');assert.deepEqual(reload(s).active,G.artSets[i][2]);
+    assert.equal(s.stones,gold);assert.deepEqual(s.known,known);
+    assert.deepEqual(s.plans[0].skills,[0,1]);assert.deepEqual(book.active,[0,1]);
+  }
+});
+test('功法页可预览十种连招、查看未学功法、直接装配与换位',()=>{
+  const s=caster([0,1,2]);s.known[24]=0;
+  const p=ui({[key]:JSON.stringify(s)}),pop=p.document.querySelector('#popup');
+  p.click('#nav-spells');p.click('[data-a=artSets]');
+  assert.equal(pop.querySelectorAll('.artSet').length,8);assert.match(pop.textContent,/赤霄殿 · 未学/);
+  p.click('[data-a=useArtSet][data-id="5"]');assert.deepEqual(p.state().active,[3,9,5]);
+  p.click('[data-a=elements]');assert.equal(pop.querySelectorAll('.artsRule').length,15);
+  assert.match(pop.textContent,/水生木/);assert.match(pop.textContent,/盘根/);
+  p.click('[data-a=close]');p.click('[data-a=skill][data-id="0"]');
+  assert.match(pop.textContent,/流光/);assert.match(pop.textContent,/截脉/);
+});
+test('旧雷狱战斗保留原始属性，大荒泽久战时敌方回复和护盾衰减，读档不重置',()=>{
+  const s=caster([3,4,5]);s.clears.fill(3);s.paths.depths.fill(3);
+  assert.equal(G.start(s,9,1),'');const b=s.run;
+  b.rules=56;b.w=G.zones[9].mobs.length-1;b.enemy=G.foe(b).hp;
+  assert.ok(b.enemy>G.foe({...b,rules:57}).hp);
+  assert.deepEqual(reload(s).run,b);
+  const t=caster([]);t.clears.fill(3);assert.equal(G.start(t,6),'');
+  const x=t.run;x.w=G.zones[6].mobs.length-1;x.turn=19;x.enemy=G.foe(x).hp;
+  assert.equal(G.marshRecovery(x),1);G.beat(t,()=>.5);
+  assert.equal(x.ward,Math.round(G.foe(x).hp*.03));
+  assert.equal(G.marshRecovery(reload(t).run),.5);
+  x.turn=31;delete x.ward;x.enemy=G.foe(x).hp;G.beat(t,()=>.5);
+  assert.equal(x.ward,undefined);assert.equal(G.marshRecovery(reload(t).run),0);
+  x.turn=33;const hp=x.enemy,e=G.beat(t,()=>.5);assert.equal(x.enemy,Math.max(0,hp-e.damage));
+});

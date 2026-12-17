@@ -753,13 +753,14 @@ function create(rewardDivisor=1){
     return {damage,healing,stun,guard,thorns,reflect:art.reflect||0,notes};
   }
   const towerZone=n=>Math.min(9,Math.floor((n-1)/8));
-  function guardian(n,legacy=false){
+  function guardian(n,legacy=false,previous=false){
     const z=towerZone(n),pool=G.zones[z].originalMobs;
     const id=n%5===0||n===maxFloor?pool[pool.length-1]:pool[(n-1)%(pool.length-1)];
     const k=1.099**(n-1)*(1+n/32),strong=n%5===0||n===maxFloor;
     const depth=legacy?0:Math.max(0,n-10)/(maxFloor-10);
-    return {id,hp:Math.round(k*(strong?520:275)*(1+n/50)*(1+depth*(strong?2.1:2.7))),
-      atk:Math.round(k*(strong?29:22)*(n%4===2?1.25:1)*(1+.3*depth)),def:Math.round(k*(n%4===1?10:5))};
+    const summit=legacy||previous?0:Math.max(0,n-60)/21;
+    return {id,hp:Math.round(k*(strong?520:275)*(1+n/50)*(1+depth*(strong?2.1:2.7))*(1+.24*summit)),
+      atk:Math.round(k*(strong?29:22)*(n%4===2?1.25:1)*(1+.3*depth)*(1+.42*summit)),def:Math.round(k*(n%4===1?10:5))};
   }
   function towerReward(n){
     return {stones:120*n,wisdom:10+n,iron:3+n,sand:2+n,gems:n%5===0?3:1};

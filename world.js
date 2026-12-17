@@ -170,30 +170,30 @@
   ];
   const spells = [
     ['流云剑诀',3,1.55,.02,0,'飞剑追击'],
-    ['万剑归宗',5,3.5,0,0,'剑阵齐发'],
-    ['斩月式',7,5,.08,0,'斩月回生'],
+    ['万剑归宗',5,3.4,0,0,'剑阵齐发',{guard:.14}],
+    ['斩月式',7,4.65,.07,0,'斩月回生'],
     ['回春术',3,.95,.072,0,'灵叶回春'],
-    ['缠藤咒',5,1.65,0,1,'藤蔓束缚'],
-    ['枯木逢春',6,2.6,.25,0,'万木复苏'],
-    ['惊雷诀',4,2.05,.015,0,'雷霆落下'],
-    ['玄武印',5,1.25,.06,1,'玄武镇压'],
-    ['九霄雷狱',7,3.8,0,1,'天雷降世'],
-    ['潮生诀',3,1.35,.035,0,'潮汐护体',{guard:.16}],
-    ['霜华引',5,2.05,0,1,'寒霜凝滞'],
-    ['水月镜',6,2.9,.09,0,'镜面反震',{reflect:.6}],
-    ['焚心诀',3,1.5,.03,0,'点燃心火',{burn:.15}],
-    ['赤焰轮',5,2.8,0,0,'趁火追击',{kindle:.3}],
-    ['火莲劫',7,3.8,.055,0,'火莲绽放',{burn:.55}],
-    ['追风剑式',4,2.35,0,0,'乘风破阵',{opening:.22}],
-    ['天外飞仙',7,4.65,.035,0,'残血斩杀',{execute:.36}],
-    ['灵藤护心',5,2.05,.09,0,'护心生息',{guard:.25}],
-    ['青帝回天',8,3.75,.17,0,'濒危回春',{rescue:.12}],
-    ['镇岳印',4,2.05,.025,0,'山岳护体',{guard:.27}],
+    ['缠藤咒',5,2.24,0,1,'藤蔓束缚',{rescue:.045}],
+    ['枯木逢春',6,2.82,.205,0,'万木复苏'],
+    ['惊雷诀',4,2.28,.025,0,'雷霆落下'],
+    ['玄武印',5,1.9,.065,1,'玄武镇压'],
+    ['九霄雷狱',7,4.05,0,1,'天雷降世'],
+    ['潮生诀',3,1.39,.035,0,'潮汐护体',{guard:.14}],
+    ['霜华引',5,2.3,0,1,'寒霜凝滞'],
+    ['水月镜',6,3.12,.09,0,'镜面反震',{reflect:.85}],
+    ['焚心诀',3,1.5,.03,0,'点燃心火',{burn:.2}],
+    ['赤焰轮',5,2.92,.02,0,'趁火追击',{kindle:.42}],
+    ['火莲劫',7,3.65,.055,0,'火莲绽放',{burn:.46}],
+    ['追风剑式',4,2.42,.015,0,'乘风破阵',{opening:.22}],
+    ['天外飞仙',7,4.35,.035,0,'残血斩杀',{execute:.32}],
+    ['灵藤护心',5,2.25,.09,0,'护心生息',{guard:.25}],
+    ['青帝回天',8,3.9,.17,0,'濒危回春',{rescue:.12}],
+    ['镇岳印',4,2.28,.025,0,'山岳护体',{guard:.27}],
     ['天罡震岳',7,4.35,.035,0,'天罡反震',{reflect:1.25,guard:.2}],
-    ['冰封千里',6,3.15,.04,1,'凝冰封脉'],
-    ['沧海归墟',7,4.1,.085,0,'沧海御势',{guard:.48}],
-    ['离火归元',5,2.9,.035,0,'离火回气',{leech:.095}],
-    ['凤舞九霄',8,5.6,0,0,'凤火燎原',{burn:.7}]
+    ['冰封千里',6,3.25,.04,1,'凝冰封脉'],
+    ['沧海归墟',7,3.95,.075,0,'沧海御势',{guard:.42}],
+    ['离火归元',5,2.95,.035,0,'离火回气',{leech:.095}],
+    ['凤舞九霄',8,4.55,0,0,'凤火燎原',{burn:.5}]
   ].map(([name,cd,mul,heal,stun,flavor,effects],id)=>{
     const school=id<15?Math.floor(id/3):Math.floor((id-15)/2);
     const slot=id<15?id%3:3+(id-15)%2;
@@ -205,16 +205,27 @@
   const elementOf=sp=>schools[sp.school].element;
   // The first two slots define resonance. All three can chain spells.
   const inPair=(active,id)=>active[0]===id||active[1]===id;
-  function resonance(active){
-    if(active.length<2)return null;
-    const a=elementOf(spells[active[0]]),b=elementOf(spells[active[1]]);
-    if(a===b)return {kind:'same',name:a+'行同源',effect:'两门功法威力提高 3%',power:1.03};
+  const sameSchool=[
+    '目标半血及以下，额外直伤再提高 10%',
+    '溢出治疗化为灵刺，最多追加攻击的 340%',
+    '第二枚雷印即破防',
+    '碎冰再追加攻击的 110%',
+    '新施加的灼烧伤害提高 20%'
+  ];
+  // Cache the 15 symmetric links. No combat state lives on the descriptors.
+  function makeLink(i,j){
+    const a=schools[i].element,b=schools[j].element;
+    if(a===b)return {kind:'same',name:a+'行同源',effect:'威力 +5% · '+sameSchool[i],power:1.05};
     for(const [first,last] of [[a,b],[b,a]]){
       if(generates[first]===last)return {kind:'grow',name:first+'生'+last,target:last,
-        effect:last+'系施法时额外回复 2% 气血',heal:.02};
+        effect:last+'系施法回血 3%，当回合减伤 12%',heal:.03,guard:.12};
       if(overcomes[first]===last)return {kind:'counter',name:first+'克'+last,
-        effect:'对精英和首领的法术额外直伤提高 5%',damage:1.05};
+        effect:'对精英和首领的法术额外直伤 +9%',damage:1.09};
     }
+  }
+  const links=schools.map((_,i)=>schools.map((_,j)=>Object.freeze(makeLink(i,j))));
+  function resonance(active){
+    return active.length<2?null:links[spells[active[0]].school][spells[active[1]].school];
   }
   function studyLock(s,sp){
     if(s.lv<sp.lv)return rank(sp.lv)+'解锁';
@@ -328,9 +339,11 @@
     ['天罚雷印','雷劫侵体，两回合内无法治疗','ban']
   ];
   const aura=b=>dungeonBoss(b)&&b.turn>=4&&b.turn%4<2?tactics[b.z][2]:'';
+  // In the marsh, sustained builds could fight the restoring turtle forever.
+  // Use the existing per-enemy counter so reloading cannot reset its fatigue.
+  const marshRecovery=b=>b.z===6&&!b.vow&&dungeonBoss(b)&&b.turn>=20?(b.turn>=32?0:.5):1;
   const rageBonus=z=>z===0?8:12;
-  // Only elites and bosses use these encounter adjustments. Keep normal
-  // farming and introductory fights stable, with a gentler final inferno.
+  // Keep the old enemy when resuming an encounter. A fresh enemy uses the new tuning.
   const encounters=[
     // Boss HP, attack, elite HP, attack, in percent. Rows are difficulty tiers.
     [[100,100,100,100],[100,100,100,100],[100,100,100,100],[100,100,100,100]], // opening
@@ -340,7 +353,12 @@
     [[92,93,94,94],[110,103,104,101],[106,102,103,100],[100,100,100,100]], // palace
     [[85,87,90,91],[108,102,103,100],[103,101,100,100],[99,100,98,96]]    // thunder
   ];
-  const encounter=(z,t)=>encounters[[0,0,1,1,2,2,2,3,4,5][z]][t];
+  const lateEncounters=[
+    [[100,100,100,100],[110,101,104,101],[121,109,107,102],[112,106,106,102]],
+    [[92,93,94,94],[99,97,101,99],[113,106,105,101],[108,106,103,101]],
+    [[85,87,90,91],[96,93,97,96],[114,108,103,102],[102,93,96,94]]
+  ];
+  const encounter=(z,t,previous=false)=>z>=7&&!previous?lateEncounters[z-7][t]:encounters[[0,0,1,1,2,2,2,3,4,5][z]][t];
   // Late hard routes penalize teams that depend on recovery or unguarded burst.
   // Keep the entrance rules separate from this approximate reference.
   const recommended=(z,t=0)=>Math.round(zones[z].power*Math.sqrt(tiers[t].hp*tiers[t].atk*encounter(z,t)[0]*encounter(z,t)[1]/10000)*
@@ -729,6 +747,29 @@
     if(s.active.length>=Plans.capacity(s))return '功法位已满，请选择替换';
     s.active.push(id);return '';
   }
+  // Shortcuts use the normal active slots. They never learn, spend or edit saved plans.
+  const artSets=[
+    ...schoolArts.map((list,i)=>[schools[i].style,'本宗前三门，按修为开放。',list.slice(0,3).map(a=>a.id)]),
+    ['长途续航','水木交替回血，适合多波秘境。',[3,9,5]],
+    ['焰铠追击','先点燃，再以雷法护身，接赤焰轮引爆。',[12,6,13]],
+    ['剑雨凝霜','剑、水交替缩短冷却，用定身抢回合。',[15,21,2]],
+    ['破甲速攻','飞剑起手，凤火续伤。适合限时首领。',[15,16,24]],
+    ['雷盾反震','叠雷印破防，水月镜反震。适合爬塔。',[20,19,11]],
+    ['护体渡劫','减伤承受重击，低血量时青帝回天救急。',[22,20,18]],
+    ['烈火斩杀','火莲点燃，赤焰追击，飞仙收尾。',[14,13,16]]
+  ];
+  function artSet(s,i){
+    if(!Number.isInteger(i)||!artSets[i])return null;
+    const [name,detail,arts]=artSets[i],ids=arts.slice(0,i<schools.length&&s.lv<13?2:3);
+    const missing=ids.filter(id=>!s.known[id]);
+    const locked=ids.length>Plans.capacity(s)?'筑基解锁第三格':missing.length?'尚缺'+missing.length+'门':'';
+    return {name,detail,ids,missing,locked};
+  }
+  function useArtSet(s,i){
+    const set=artSet(s,i);
+    if(!set||set.locked)return set?.locked||'无此搭配';
+    s.active=set.ids;return '';
+  }
   function swapArts(s,i){
     if(!Number.isInteger(i)||i<0||i+1>=s.active.length)return false;
     [s.active[i],s.active[i+1]]=[s.active[i+1],s.active[i]];return true;
@@ -754,21 +795,21 @@
     const base=hp*(zone.scale*zone.difficulty)*(boss?([1.18,1.13,1.12,1.04][z]||1):1);
     return Math.round(base*tiers[tier].hp*(old?1:boss?zone.bossHealth:zone.mobHp));
   }
-  function monster(z,w,tier=0,mutation=-1,legacy=false){
+  function monster(z,w,tier=0,mutation=-1,legacy=false,previous=false){
     const zone=zones[z],depth=w/(zone.mobs.length-1),boss=isBoss({z,w}),strong=elite(z,w);
     const atk=boss?25:(strong?16+5*depth:12+5*depth)*zone.mobAtk;
     const def=boss?5:strong?3.5:1+2*depth;
     const scale=zone.scale*zone.difficulty,d=tiers[tier];
-    const tuning=!legacy&&(strong||boss)?encounter(z,tier):null;
+    const tuning=!legacy&&(strong||boss)?encounter(z,tier,previous):null;
     const hpRate=tuning?tuning[boss?0:2]/100:1,atkRate=tuning?tuning[boss?1:3]/100:1;
     return {id:zone.mobs[w],hp:Math.round(monsterHealth(zone,w,tier)*hpRate),atk:Math.round(atk*scale*d.atk*(mutation===1?1.16:1)*atkRate),
       def:Math.round(def*scale*(mutation===0?1.7:1))};
   }
   function foe(b){
     const legacy=b.rules===55;
-    if(b.vow)return Road.opponent(api,b.vow,legacy);
-    if(b.tower)return X.guardian(b.tower,legacy);
-    if(!b.trial)return monster(b.z,b.w,b.tier,b.mutation,legacy);
+    if(b.vow)return Road.opponent(api,b.vow,legacy,b.rules===56);
+    if(b.tower)return X.guardian(b.tower,legacy,b.rules===56);
+    if(!b.trial)return monster(b.z,b.w,b.tier,b.mutation,legacy,b.rules===56);
     const {scale,id}=gates[b.trial].trial;
     const [hp,atk]=legacy?[215,21]:[[570,23],[635,24],[670,25]][b.trial-6];
     return {id,hp:hp*scale,atk:atk*scale,def:4*scale};
@@ -805,7 +846,7 @@
   function begin(s,z,trial,tower=0,tier=0,vow=0){
     const place=vow?Road.chapters[vow-1].name:tower?'通天塔 · '+tower+' 层':trial?gates[trial].trial.title:zones[z].name+' · '+tiers[tier].name;
     s.result=null;
-    s.run={rules:56,z,trial,tower,tier,w:trial||tower||vow?zones[z].mobs.length-1:0,turn:0,round:0,hp:stats(s).hp,cooldown:0,
+    s.run={rules:57,z,trial,tower,tier,w:trial||tower||vow?zones[z].mobs.length-1:0,turn:0,round:0,hp:stats(s).hp,cooldown:0,
       cd:spells.map(()=>0),between:0,elapsed:0,reward:rewards(),history:['踏入'+place+'，灵力渐起。'],wins:0};
     if(vow)s.run.vow=vow;
     s.run.enemy=foe(s.run).hp;
@@ -937,24 +978,47 @@
   // next two turns of this enemy only. A new application replaces the old one.
   const disciplines=['剑意','生息','雷印','寒气','焰印'];
   const artsHelp=['三次施剑消耗剑意，追加攻击 120% 的剑气','溢出治疗转为护盾，上限为气血的 6%。禁疗时一半法术治疗转盾，再施木法将余盾化为反击',
-    '第三枚雷印爆发，追加攻击 80% 的伤害并破防两回合','第一次凝寒减伤 15%，第二次碎冰追加攻击 65% 的伤害并定身',
-    '火法叠加焰印，第三次引爆。赤焰轮也可提前引爆灼烧'];
-  const duos={'23':['感电','追加攻击 55% 的雷击'],'14':['燃尽','续燃两回合并强化灼烧'],
-    '04':['熔甲','两回合内忽略 30% 防御'],'13':['回春','回复气血上限的 5%']};
-  const duo=(a,b)=>duos[a<b?''+a+b:''+b+a];
+    '三枚雷印追加攻击 110% 的伤害并破防两回合','第一次凝寒减伤 15%，第二次碎冰追加攻击 85% 的伤害并定身',
+    '三枚焰印引爆并回血 4%。赤焰轮也可提前引爆灼烧'];
+  // The help panel and the combat resolver use the same pair keys.
+  const duos={
+    '01':['截脉','目标半血及以下追加攻击 140%，否则追加 40%'],
+    '02':['藏锋','追加攻击 70%，当回合减伤 15%'],
+    '03':['流光','上一门功法剩余冷却超过 2 回合时，缩短 1 回合'],
+    '04':['熔甲','两回合内忽略 30% 防御，协战改为追加攻击 22%'],
+    '12':['盘根','获得气血上限 5% 的生息护盾，同类盾取较高值'],
+    '13':['回春','额外回复气血上限的 5%'],
+    '14':['燃尽','续燃两回合，灼烧提高 20%，增幅后每跳至多为攻击的两倍'],
+    '23':['感电','追加攻击 105% 的雷击'],
+    '24':['焰铠','当回合减伤 20%，反震所受伤害的 75%'],
+    '34':['蒸腾','目标灼烧时追加攻击 140%，否则当回合减伤 18%']
+  };
+  const duoKey=(a,b)=>a<b?''+a+b:''+b+a;
+  const duo=(a,b)=>duos[duoKey(a,b)];
   const pickArt=(s,b)=>s.active.find(id=>b.cd[id]===0);
-  function weave(b,skill,p,art,a){
+  function weave(b,skill,p,art,a,same,low){
     const w=b.weave??={},j=skill.school;
     const note=msg=>a.notes.push(msg);
-    const combo=duo(w.last,j)?.[0];
-    if(combo){
-      if(combo==='感电')art.mul+=.55;
-      if(combo==='回春')art.heal+=.05;
-      if(combo==='熔甲')w.pierce=2;
-      if(combo==='燃尽')b.ember={damage:Math.max(1,Math.round((b.ember?.damage||art.burn||p.atk*.22)*1.2)),turns:2};
-      note(combo);
+    const key=duoKey(w.last,j),combo=duos[key];
+    if(combo&&(key!=='03'||b.cd[w.prev]>2)){
+      switch(key){
+        case '01':art.mul+=low?1.4:.4;break;
+        case '02':art.mul+=.7;a.guard*=.85;break;
+        case '03':b.cd[w.prev]--;break;
+        case '04':w.pierce=2;break;
+        case '12':art.root=true;break;
+        case '13':art.heal+=.05;break;
+        case '14':{
+          const tick=b.ember?.damage||art.burn||p.atk*.22;
+          b.ember={damage:Math.max(1,Math.round(Math.min(tick*1.2,p.atk*2))),turns:2};break;
+        }
+        case '23':art.mul+=1.05;break;
+        case '24':a.guard*=.8;a.reflect+=.75;break;
+        case '34':if(art.burn)art.mul+=1.4;else a.guard*=.82;break;
+      }
+      note(combo[0]);
     }
-    w.last=j;
+    w.last=j;w.prev=skill.id;
     if(j===0){
       w.sword=((w.sword||0)+1)%3;
       if(!w.sword)art.mul+=1.2;
@@ -963,27 +1027,28 @@
       if(w.shell){art.burn+=w.shell;w.shell=0;note('生息反击')}
       art.grow=true;
     }else if(j===2){
-      w.thunder=((w.thunder||0)+1)%3;
-      if(!w.thunder){art.mul+=.8;w.pierce=2}
+      w.thunder=(w.thunder||0)+1;
+      if(w.thunder>=(same?2:3))w.thunder=0;
+      if(!w.thunder){art.mul+=1.1;w.pierce=2}
       note(w.thunder?'雷印 ×'+w.thunder:'雷印破防');
     }else if(j===3){
       w.cold=w.cold?0:1;
       if(w.cold)a.guard*=.85;
-      else{art.mul+=.65;art.freeze=true}
+      else{art.mul+=same?1.95:.85;art.freeze=true}
       note(w.cold?'凝寒':'碎冰');
     }else{
       w.flame=(w.flame||0)+1;
       if(w.flame===3||skill.kindle&&art.burn){
-        art.mul+=.35*w.flame;w.flame=0;note('焰印引爆');
+        art.mul+=.35*w.flame;art.heal+=.04;w.flame=0;note('焰印引爆');
       }else{
-        if(b.ember&&w.flame>1)b.ember.damage=Math.round(b.ember.damage*1.25);
+        if(b.ember&&w.flame>1)b.ember.damage=Math.round(Math.max(b.ember.damage,Math.min(b.ember.damage*1.25,p.atk*2)));
         note('焰印 ×'+w.flame);
       }
     }
   }
   function shield(b,p,offered,notes){
     const extra=Math.min(Math.round(p.hp*.06),Math.max(0,Math.round(offered)-(p.hp-b.hp)));
-    if(extra){b.weave.shell=extra;notes.push('生息护盾 '+extra)}
+    if(extra>(b.weave.shell||0)){b.weave.shell=extra;notes.push('生息护盾 '+extra)}
   }
   function castArt(s,b,m,p,skill,support,party=false){
     const link=skill&&inPair(s.active,skill.id)?resonance(s.active):null,burn=b.ember?.damage||0;
@@ -996,7 +1061,9 @@
     const k=party?s.factors[skill.id]/1000:skillFactor(s,skill.id,p.bonus,link),hurt=b.hp*2<p.hp;
     let mul=skill.mul*k,heal=skill.heal*k;
     const linkHeal=link?.target===elementOf(skill)?link.heal:0;
-    if(linkHeal)support.notes.push(link.name);
+    const same=link?.kind==='same',low=b.enemy*2<=m.hp;
+    if(linkHeal){support.guard*=1-link.guard;support.notes.push(link.name)}
+    if(same&&skill.school===0&&low){mul*=1.1;support.notes.push('决胜')}
     if(link?.damage&&(party||isBoss(b)||elite(b.z,b.w))){
       mul*=link.damage;support.notes.push(link.name);
     }
@@ -1007,13 +1074,23 @@
     if(skill.rescue&&hurt)heal+=skill.rescue;
     if(skill.kindle&&burn)mul*=1+skill.kindle;
     if(skill.leech&&burn)heal+=skill.leech;
-    if(skill.burn)b.ember={damage:Math.max(1,Math.round(p.atk*skill.burn*k)),turns:2};
+    if(skill.burn)b.ember={damage:Math.max(1,Math.round(p.atk*skill.burn*k*(same?1.2:1))),turns:2};
     if(skill.guard||skill.reflect||skill.burn||(skill.kindle||skill.leech)&&burn||
       skill.rescue&&hurt||skill.opening&&b.enemy*2>m.hp||skill.execute&&b.enemy*2<=m.hp)
       support.notes.push(skill.flavor);
     // The sect boosts healing from the art itself, including conditional effects.
     const art={mul,heal:heal*spellHealFactor(s.sect)+linkHeal,burn};
-    weave(b,skill,p,art,support);
+    weave(b,skill,p,art,support,same,low);
+    if((same||party)&&skill.school===1&&art.heal){
+      const recovery=party ? .6 : aura(b)==='ban' ? 0 : (b.mutation===4||b.vow===3||b.vow===9) ? .5 : 1;
+      const excess=Math.max(0,art.heal*recovery-(1-b.hp/p.hp));
+      if(excess){art.mul+=Math.min(same?3.4:1.6,excess*(same?16:8));support.notes.push('灵刺')}
+    }
+    // A control spell still contributes damage against foes immune to a stun.
+    if((skill.stun||art.freeze)&&(party||dungeonBoss(b)&&special(b,b.turn))){
+      art.mul+=.48*k;support.notes.push('破势');
+    }
+    if(art.root)shield(b,p,p.hp-b.hp+.05*p.hp,support.notes);
     return art;
   }
   // Freeze skills and scaling at raid entry, including through save/restore.
@@ -1036,10 +1113,10 @@
     if(art.grow)shield(b,p,heal,support.notes);
     const pierced=b.weave?.pierce>0;
     if(pierced)b.weave.pierce--;
-    return {id,extra:(u.atk*art.mul+art.burn)*.28+(pierced ? .22*u.atk : 0),
+    return {id,extra:(u.atk*art.mul+art.burn)*.27+(pierced ? .22*u.atk : 0),
       heal,guard:support.guard,reflect:support.reflect,slow:!!(skill?.stun||art.freeze),notes:support.notes};
   }
-  const counters={last:4,sword:2,cold:1,flame:2,thunder:2,pierce:2,shell:1e12};
+  const counters={last:4,prev:24,sword:2,cold:1,flame:2,thunder:2,pierce:2,shell:1e12};
   function validWeave(w){
     return w===undefined||!!w&&typeof w==='object'&&!Array.isArray(w)&&
       Object.entries(w).every(([k,v])=>k==='used'?v===true:Object.hasOwn(counters,k)&&integer(v,counters[k]));
@@ -1055,7 +1132,7 @@
         delete b.revived;
         b.w=0;b.hp=stats(s).hp;b.round=0;b.cd.fill(0);b.cooldown=0;
       }else b.w++;
-      b.rules=56;b.turn=0;delete b.rage;delete b.ward;delete b.mutation;delete b.ember;delete b.weave;
+      b.rules=57;b.turn=0;delete b.rage;delete b.ward;delete b.mutation;delete b.ember;delete b.weave;
       if(b.tier&&elite(b.z,b.w))b.mutation=rand(rng,mutations.length);
       const m=foe(b);b.enemy=m.hp;
       line(b,'遭遇'+beasts[m.id]+(b.mutation==null?'':' · '+mutations[b.mutation][0])+'！');return null;
@@ -1094,9 +1171,11 @@
     if(extraDelay)for(let j=0;j<b.cd.length;j++)if(b.cd[j])b.cd[j]=Math.min(10,b.cd[j]+extraDelay);
     if(b.vow===7&&b.turn%3===0)b.enemy=Math.min(m.hp,b.enemy+Math.round(m.hp*.04));
     if(b.tower&&b.tower%4===3&&!stun)b.enemy=Math.min(m.hp,b.enemy+Math.round(m.hp*.03));
-    if(restore)b.enemy=Math.min(m.hp,b.enemy+Math.round(m.hp*restore));
-    if(!aura(b))delete b.ward;
-    if(aura(b)==='shield'&&b.turn%4===0)b.ward=Math.round(m.hp*.06);
+    const recovery=marshRecovery(b);
+    if(recovery<1&&(b.turn===20||b.turn===32))line(b,recovery?'玄甲渐裂 · 首领回血和新护盾减半':'玄甲破碎 · 首领不再回血或补盾');
+    if(restore&&recovery)b.enemy=Math.min(m.hp,b.enemy+Math.round(m.hp*restore*recovery));
+    if(!aura(b)||!recovery)delete b.ward;
+    if(recovery&&aura(b)==='shield'&&b.turn%4===0)b.ward=Math.round(m.hp*.06*recovery);
     const {hit:rawHit,extra,reflect}=Combat.incoming(b,p,m.atk,b.rage?rageBonus(b.z):0,scale,pierce,burn,
       event.damage,state,stun,support.guard,divine(s.equip[1]));
     const absorbed=Math.min(b.weave?.shell||0,rawHit),hit=rawHit-absorbed;
@@ -1462,7 +1541,7 @@
     if(!Plans.valid(s))throw Error('配装方案无效');
     const owned=[...s.equip.filter(Boolean),...s.bag,...s.vault];
     if(new Set(owned.map(g=>g.id)).size!==owned.length||owned.some(g=>g.id>=s.uid))throw Error('装备序号不正确');
-    if(s.run&&(![55,56].includes(s.run.rules)||!validWeave(s.run.weave)||!validNode(s.run)||!integer(s.run.between,3)||
+    if(s.run&&(![55,56,57].includes(s.run.rules)||!validWeave(s.run.weave)||!validNode(s.run)||!integer(s.run.between,3)||
       !vec(s.run.cd,spells.length,10)||!Array.isArray(s.run.history)||!s.run.history.every(x=>typeof x==='string')||
       (s.run.ember!==undefined&&(![1,2].includes(s.run.ember?.turns)||!integer(s.run.ember.damage)||!s.run.ember.damage))||
       ![s.run.hp,s.run.enemy,s.run.elapsed,s.run.wins,s.run.cooldown,s.run.turn,s.run.round].every(x=>integer(x))||
@@ -1545,7 +1624,7 @@
     return err;
   }
   const api={Plans,applyPlan,previewRoute,routeStats,MAX,CAP,ESTATE_CAP,BAG,rank,need,ready,Road,Bonds,slots,props,qualities,pills,schools,spells,zones,beasts,powers,missions,realms,
-    swapArts,disciplines,artsHelp,duo,partyArts,raidCast,schoolArts,elementOf,resonance,studyLock,tiers,sword,gearRates,pillRates,bossGearRate,mutations,tactics,aura,rageBonus,recommended,
+    swapArts,artSet,artSets,useArtSet,disciplines,artsHelp,duo,duos,sameSchool,partyArts,raidCast,schoolArts,elementOf,resonance,studyLock,tiers,sword,gearRates,pillRates,bossGearRate,mutations,tactics,aura,marshRecovery,rageBonus,recommended,
     roots,grades,affixes,relics,dropOdds,divine,divineCount,rollFate,reroll,refineFate,chooseFate,fateCost,aptitude,bonuses,score,rollRelic,toggleLock,unequip,
     realm,atGate,gates,requirements,breakthrough,chooseRole,startTrial,foe,isBoss,elite,nodeType,special,
     X,startTower,startVow,moveFor,monsterSkills,makeGear,legend,rollMods,clampLife,
