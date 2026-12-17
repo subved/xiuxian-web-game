@@ -69,7 +69,7 @@ window.YunJourney=function({G,read,panel,btn,chip,icon,beast,openView,popup,clos
       }).join('')}</div>
       ${strip(['灵草',a.herbs],['玄铁',a.iron],['心得',a.wisdom],['洗髓砂',a.sand])}${btn('collection','山海藏珍 · 称号与景致 ›','link trainingLink')}${trainingLink()}`;
   }
-  let sale=null;
+  let sale=null,batch=null;
   function market(){
     const s=read(),q=X.allowance(s);
     return jhead(10,chip(s.stones))+
@@ -127,18 +127,18 @@ window.YunJourney=function({G,read,panel,btn,chip,icon,beast,openView,popup,clos
   function pets(){
     const a=x(),i=petIndex(),p=a.pets[i],d=X.pets[i];
     const has=a.companion===i,cap=R.limit(read().lv).pet,paused=p&&p.lv>=cap;
+    const food=p&&X.feedCost(p.lv);
     return jhead(2,has?'基础协战伤害 '+percent(X.petAttack(read())):a.companion<0?'尚未出战':petName(a.companion)+'出战')+
       (a.hatch?`<div class="jPrompt">待选 · ${petName(a.hatch.id)}${action('compare','对比天赋',0,true)}</div>`:'')+
       `<div class="petLine">${X.pets.map((_,j)=>btn('x-pet',buddyPic(j)+'<span>'+petName(j)+'</span>'+(a.eggs[j]?'<b>'+a.eggs[j]+'</b>':a.companion===j?'<b>战</b>':''),'petPick'+(i===j?' picked':'')+(!a.pets[j]&&!a.eggs[j]?' ghost':''),j)).join('')}</div>
       <div class="petMain"><div class="petPicture">${buddyPic(i)}</div><div><h3>${petName(i)} ${p?'<small>'+(p.evo?'成兽':'幼兽')+' · '+p.lv+' 级</small>':''}</h3>
         <p>${d.skill} · ${d.desc}</p><p class="jade">${p?.evo&&p.lv>=20?"已领悟":"进化且满 20 级"} · ${X.instincts[i]}</p>${p?traits(p):'<small>首次击败该兽必得灵卵与兽印。</small>'}</div></div>
-      ${p?`<div class="petTrain">${bar(p.xp,X.petNeed(p))}<small>${paused?p.lv===30?'已满级':'达到本境上限 · 暂停培养':'经验 '+p.xp+' / '+X.petNeed(p)+' · 消耗 1 灵果或 5 灵草'}</small>
-        <div class="actions">${action('deploy',has?'休息':'出战',i,!has)}${action('feed',paused?'本境已满':'培养 +100',i,true,paused)}
+      ${p?`<div class="petTrain">${bar(p.xp,X.petNeed(p))}<small>${paused?p.lv===30?'已满级':'达到本境上限 · 暂停培养':'经验 '+p.xp+' / '+X.petNeed(p)+' · 每次 '+food+' 灵果或 '+5*food+' 灵草，优先用灵果'}</small>
+        <div class="actions">${action('deploy',has?'休息':'出战',i,!has)}${action('feed',paused?'本境已满':a.fruit>=food?'灵果培养 +100':'灵草培养 +100',i,true,paused||!X.canFeed(a,p))}
           ${p.evo?'':action('evolve','进化',i)}</div>
         ${p.evo?'':'<p class="hint">满 5 级，用 3 兽印与 150 灵石进化，协战威力提升 60%。</p>'}</div>`:''}
-      ${has?`<div class="jBox"><h4>灵果宴 · 协战伤害 +10%</h4><p>每小时消耗 60 灵果，最多储备 24 小时。${a.feast>read().clock?'剩余 '+duration(a.feast-read().clock):'未开启'}</p>
-        <div class="actions">${[1,6,24].map(h=>action('feast',h+' 小时',h,false,a.fruit<h*60||Math.max(0,(a.feast||0)-read().clock)+3600000*h>86400000)).join('')}</div></div>`:''}
       ${strip(['灵卵',a.eggs[i]],['兽印',a.seals[i]],['灵果',a.fruit],['灵草',a.herbs])}
+      ${p&&read().lv>=12?'<p class="jNote">灵果也能炼制御灵丹，满级灵宠仍可受益。'+btn('pillTab','前往丹房 ›','link',1)+'</p>':''}
       <div class="actions">${action('capture','捕捉 · 3 兽印',i,false,a.seals[i]<3)}${action('hatch','孵化灵卵',i,true,!a.eggs[i]||!!a.hatch)}</div>
       <p class="jNote">${G.zones[d.z].name} · 第 ${G.zones[d.z].mobs.indexOf(d.mob)+1} 关 · 重刷兽印 ${percent(d.mob===G.zones[d.z].boss?G.zones[d.z].bossMaterials:X.materialRate)}　${btn('zone','查看路线 ›','link',d.z)}</p>`;
   }
@@ -226,7 +226,7 @@ window.YunJourney=function({G,read,panel,btn,chip,icon,beast,openView,popup,clos
       ${!l?'<small>首次启用免费。</small>':
         l>=cap?'<p>'+(l===10?'十阶圆满':'已达本境上限，器韵会保留')+'。</p>':
         `<div class="artGoal"><span>升至 ${l+1} 阶</span><b>器韵 ${X.artNeed(l)} · 灵石 ${l*100}</b></div>${bar(a.essence,X.artNeed(l))}
-        <p class="jNote">另需玄铁 ${supply.iron}、前六境精魄共 ${l} 枚。${supply.parts.map((v,i)=>v?G.zones[i].prefix+' ×'+v:'').filter(Boolean).join('、')}${supply.left?' · 还缺 '+supply.left+' 枚':''}</p>`}
+        <p class="jNote">玄铁 ${n(a.iron)} / ${n(supply.iron)} · 前六境精魄共 ${supply.need} 枚。${supply.parts.map((v,i)=>v?G.zones[i].prefix+' ×'+v:'').filter(Boolean).join('、')}${supply.left?' · 还缺 '+supply.left+' 枚':''}</p>`}
       ${l?`<div class="actions">${X.needsEssence(a)?action('consumeGear','吞噬装备'):'<small>器韵已足够唤醒全部器灵</small>'}${l<cap?action('temper','祭炼一阶',0,true,a.essence<X.artNeed(l)||s.stones<l*100||a.iron<supply.iron||!!supply.left):''}</div>`:''}
       </div>`;
     return head+`${strip(['心得',a.wisdom],['灵石',s.stones])}
@@ -245,7 +245,7 @@ window.YunJourney=function({G,read,panel,btn,chip,icon,beast,openView,popup,clos
   }
   function smith(){
     const a=x(),s=read(),f=forgeZone<0?s.clears.reduce((k,v,i)=>v?i:k,0):forgeZone;
-    const zone=G.zones[f],price=(f+1)*80,full=s.bag.length>=G.BAG;
+    const zone=G.zones[f],price=(f+1)*80,iron=X.smithIron[f],full=s.bag.length>=G.BAG;
     const need=!a.build[3]?'请先在洞府建造丹炉':!s.clears[f]?'通关'+zone.name+'后可炼制该境装备':full?'行囊已满，请先腾出一个空位':'';
     const help=!a.build[3]?go(1,'前往建造'):!s.clears[f]?btn('zone','前往秘境','link',f):btn('bag','整理行囊','link');
     return (need?`<div class="jPrompt">${need}${help}</div>`:'')+
@@ -253,9 +253,9 @@ window.YunJourney=function({G,read,panel,btn,chip,icon,beast,openView,popup,clos
         <h4>选择秘境</h4><div class="jChoices forgeZones">${G.zones.map((z,j)=>action('zoneSelect',z.name,j,f===j,!s.clears[j])).join('')}</div>
         <h4>选择部位</h4><div class="jChoices forgeSlots">${G.slots.map((k,j)=>action('slot',icon(8+j)+k,j,j===slot)).join('')}</div>
         <div class="craftPreview">${icon(8+slot)}${info(G.itemName({zone:f,slot}),'珍品至仙品 · 炼成后自动锁定')}<strong>${a.build[3]?'成功率 '+X.success(a)+'%':'未建丹炉'}</strong></div>
-        ${strip([zone.prefix+'精魄',a.cores[f],2],['玄铁',a.iron,6],['灵石',s.stones,price])}
+        ${strip([zone.prefix+'精魄',a.cores[f],2],['玄铁',a.iron,iron],['灵石',s.stones,price])}
         <p class="jNote">炼器失败会损耗材料。</p>
-        <div class="actions">${btn('bag','查看行囊')}${action('smith','炼制'+G.slots[slot],f*4+slot,true,!!need||a.cores[f]<2||a.iron<6||s.stones<price)}</div></div>`;
+        <div class="actions">${btn('bag','查看行囊')}${action('smith','炼制'+G.slots[slot],f*4+slot,true,!!need||a.cores[f]<2||a.iron<iron||s.stones<price)}</div></div>`;
   }
   function relics(){
     const s=read(),cost=X.legendCost,total=sum(s.paths.cores);
@@ -468,6 +468,19 @@ window.YunJourney=function({G,read,panel,btn,chip,icon,beast,openView,popup,clos
       const msg=X.trade(s,order.i,i);
       return notify(msg||'出售成功 · 灵石 +'+n(i*X.wares[order.i][2]));
     }
+    if(key==='askBrew'){
+      const q=X.brewQuote(s,i,X.brewBatch);
+      if(!q?.ready)return notify('丹方材料不足');
+      batch=i;
+      const costs=[['灵草',a.herbs,q.herbs],['玄铁',a.iron,q.iron],['灵果',a.fruit,q.fruit]].filter(row=>row[2]);
+      return popup('连炼'+X.brewBatch+'炉 · '+q.name,`<p>每炉成功率 ${X.success(a)}%，各炉独立判定。失败也消耗该炉材料。</p>
+        <div class="jBox"><h4>本次合计消耗</h4>${costs.map(([name,v,c])=>'<p>'+name+' ×'+n(c)+' · 余 '+n(v-c)+'</p>').join('')}</div>
+        <div class="actions">${btn('close','取消')}${action('brewTen','确认开炉',i,true)}</div>`);
+    }
+    if(key==='brewTen'){
+      if(batch!==i)return notify('请重新选择丹方');
+      batch=null;
+    }
     if(key==='training')return trainingGuide();
     if(key==='monster')return showMonster(i);
     if(key==='tower'){
@@ -497,9 +510,9 @@ window.YunJourney=function({G,read,panel,btn,chip,icon,beast,openView,popup,clos
     else if(key==='confirmFood')msg=X.devour(s,foodIds);
     else msg=X.act(s,key,i);
     G.clampLife(s);close();
-    visual?.(key,i,msg,key==='wash'?loadTarget():null);
+    visual?.(key==='brewTen'?'brew':key,i,msg,key==='wash'?loadTarget():null);
     if(key==='hatch'&&a.hatch)return compare();
     notify(msg);
   }
-  return {render,alert,jump,artStatus,handle,quick,notices,setInfo,result,legends,buddyPic,petName,trainingLink,tabs,inForge:()=>page===5,reset(){sale=null;page=0;artPick=-1;chosen=-1;forgeZone=-1;targetId=0}};
+  return {render,alert,jump,artStatus,handle,quick,notices,setInfo,result,legends,buddyPic,petName,trainingLink,tabs,inForge:()=>page===5,reset(){sale=batch=null;page=0;artPick=-1;chosen=-1;forgeZone=-1;targetId=0}};
 };

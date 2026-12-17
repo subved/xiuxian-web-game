@@ -193,10 +193,10 @@ test('四境专属神装只由相应首领随机掉落，也可以消耗对应�
 
 test('锁词条洗练保留原位，重铸按标价扣除，镶嵌与替换返还原石',()=>{
   const s=hero(),x=s.paths,g=G.makeGear(s,2,1,3,low);
-  s.bag.push(g);x.sand=12;x.iron=40;s.stones=800;
+  s.bag.push(g);x.sand=18;x.iron=40;s.stones=800;
   const pinned=g.mods[1];
   X.gearAction(s,g,'pin',1);
-  assert.equal(X.washCost(g),12);X.gearAction(s,g,'wash',0,high);
+  assert.equal(X.washCost(g),18);X.gearAction(s,g,'wash',0,high);
   assert.ok(g.locked);assert.equal(g.mods[1],pinned);assert.equal(x.sand,0);
   assert.equal(new Set(g.mods.map(m=>m[0])).size,3);
   X.gearAction(s,g,'reforge',0,half);assert.equal(g.q,3);assert.equal(s.stones,800);

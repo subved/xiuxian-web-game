@@ -68,7 +68,7 @@ test('旧档无连败记录照常载入，拒绝越界次数和必成、满级�
   for(const lv of [0,1,2,12]){g.forge=lv;assert.throws(()=>restore(s))}
 });
 test('行囊列出基础概率和最低费用，神装连败后界面立即显示保底，重进仍然生效',t=>{
-  const s=role(80),g=G.legend(s,9,half);g.forge=11;s.stones=1260001;s.paths.iron=4800;G.keep(s,g);
+  const s=role(80),g=G.legend(s,9,half);g.forge=11;s.stones=1260001;s.paths.iron=3*G.forgeIron(g);G.keep(s,g);
   const attempt=G.forgeItem;
   t.mock.method(G,'forgeItem',(state,id)=>attempt(state,id,high));
   const p=page(s);p.click('#nav-bag');p.click('#sheet .panelHelp');

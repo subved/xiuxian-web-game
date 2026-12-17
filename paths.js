@@ -156,8 +156,17 @@ function create(rewardDivisor=1){
   const rankLevel=[0,4,12,25,45,68],rankCost=[0,20,120,600,2400,9000];
   const shop=[['灵草 ×20',6],['玄铁 ×12',10],['心得 ×30',16],['随机宝石 ×1',48],['洗髓砂 ×10',15]];
   const medicines=[
-    ['凝元丹','静修 +'+essenceBonus+'%，优先于清心丹',0,6,0],['金身丹','受到伤害 −12%',5,8,3],['御灵丹','灵宠攻击翻倍',12,12,6]
+    ['凝元丹','静修 +'+essenceBonus+'%，优先于清心丹',0,6,0,0],
+    ['金身丹','受到伤害 −12%',5,12,8,0],['御灵丹','灵宠攻击翻倍',12,16,12,30]
   ];
+  const brewBatch=10;
+  function brewQuote(s,i,count=1){
+    if(!int(i,medicines.length-1)||(count!==1&&count!==brewBatch))return null;
+    const [name,,lv,h,o,f]=medicines[i],x=s.paths;
+    const herbs=count*h,iron=count*o,fruit=count*f;
+    const unlocked=s.lv>=lv&&x.build[3]>0;
+    return {name,herbs,iron,fruit,unlocked,ready:unlocked&&x.herbs>=herbs&&x.iron>=iron&&x.fruit>=fruit};
+  }
   const gems=[['赤晶','atk',6],['青璧','def',10],['金髓','crit',4]];
   const sets=[
     ['竹影','atk',5,'speed',10],['月魄','def',10,'hp',14],['灼日','atk',8,'crit',6],
@@ -173,6 +182,7 @@ function create(rewardDivisor=1){
     ['镇海玄武袍',1,'def',32],['吞星灵戒',3,'speed',10],['天狐玲珑佩',2,'arts',35],['雷劫诛魔剑',0,'atk',28]
   ];
   // Both inventory views and the actual transaction quote this recipe.
+  const smithIron=Object.freeze([6,6,12,24,48,90,150,240,360,480]);
   const legendCost=Object.freeze({cores:240,iron:120});
   function legendRecipe(s,id){
     if(!int(id,legends.length-1))return null;
@@ -352,10 +362,14 @@ function create(rewardDivisor=1){
       rare:rng()<.04,lv:1,xp:0,evo:false};
   }
   const buildCost=l=>Math.round(30*2.25**l);
-  const buildSupply=l=>[0,1,2,4,8,16,32,64,120,240][l]||0;
+  const buildSupply=l=>[0,1,2,4,8,20,40,80,150,300][l]||0;
+  // The quote follows the pet, so changing realms never raises a new pet's first meal.
+  const feedCost=lv=>[1,3,6,12,24,48][Math.floor((lv-1)/5)];
+  const canFeed=(x,p)=>x.fruit>=feedCost(p.lv)||x.herbs>=5*feedCost(p.lv);
+  const temperCores=[0,1,2,3,4,10,24,48,90,150,0];
   // Only spend early-zone cores here. The final four are reserved for divine gear.
   function temperQuote(x){
-    const need=x.artLv,iron=8*need;
+    const need=temperCores[x.artLv],iron=8*need;
     let left=need;
     const parts=x.cores.slice(0,6).map(stock=>{
       const take=Math.min(left,stock);left-=take;return take;
@@ -382,7 +396,7 @@ function create(rewardDivisor=1){
     return '';
   }
   const artNeed=l=>25*l*l;
-  const learnCost=l=>10*(l+1)**2;
+  const learnCost=l=>[10,40,90,160,400,1200,3200,9000,16000,28000][l]??0;
   const success=x=>Math.min(100,72+3*x.build[3]+(x.artifact===1?8+x.artLv:0));
   function yields(x,full=true){
     const m=x.artifact===4&&full?mapYield(x):1;
@@ -525,8 +539,9 @@ function create(rewardDivisor=1){
         const p=x.pets[i];
         if(!p||p.lv>=30)return '无法继续培养';
         if(p.lv>=G.Road.limit(s.lv).pet)return '当前境界的灵宠培养已达上限';
-        if(!x.fruit&&x.herbs<5)return '需要 1 枚灵果或 5 株灵草';
-        if(x.fruit)x.fruit--;else x.herbs-=5;
+        const cost=feedCost(p.lv);
+        if(!canFeed(x,p))return '需要 '+cost+' 枚灵果或 '+5*cost+' 株灵草';
+        if(x.fruit>=cost)x.fruit-=cost;else x.herbs-=5*cost;
         petXp(s,p,100);return '灵宠经验 +100';
       }
       case 'evolve':{
@@ -540,21 +555,13 @@ function create(rewardDivisor=1){
       case 'cancelSwap':
         if(s.run?.nextArtifact!==i)return '该预约已结束';
         delete s.run.nextArtifact;return '已取消换宝';
-      case 'feast':{
-        if(x.companion<0||!x.pets[x.companion])return '请先让灵宠出战';
-        if(![1,6,24].includes(i))return '时长无效';
-        if(x.fruit<60*i)return '灵果不足';
-        const until=Math.max(s.clock,x.feast||0)+i*3600000;
-        if(until-s.clock>86400000)return '最多储备 24 小时，请选择较短时长';
-        x.fruit-=60*i;x.feast=until;return '灵果宴 · 灵宠协战伤害提升 10%';
-      }
       case 'temper':{
         const l=x.artLv;
         if(!l||l>=10)return '无法继续祭炼';
         if(l>=G.Road.limit(s.lv).art)return '当前境界的法宝祭炼已达上限';
         if(x.essence<artNeed(l)||s.stones<100*l)return '器韵或灵石不足';
         const q=temperQuote(x);
-        if(q.left||x.iron<q.iron)return '需要前六境精魄共 '+l+' 枚、玄铁 '+q.iron+' 份';
+        if(q.left||x.iron<q.iron)return '需要前六境精魄共 '+q.need+' 枚、玄铁 '+q.iron+' 份';
         x.iron-=q.iron;q.parts.forEach((take,j)=>x.cores[j]-=take);
         x.essence-=artNeed(l);s.stones-=100*l;x.artLv++;return '祭炼成功，法宝 '+x.artLv+' 阶';
       }
@@ -597,15 +604,22 @@ function create(rewardDivisor=1){
         if(i===3)x.gems[pick(3,rng)]++;if(i===4)x.sand+=10;
         return '换得'+shop[i][0];
       }
-      case 'brew':{
-        const recipe=medicines[i];
-        if(!recipe||s.lv<recipe[2]||!x.build[3])return '未达丹方要求或尚未建造丹炉';
-        if(x.herbs<recipe[3]||x.iron<recipe[4])return '丹方材料不足';
-        x.herbs-=recipe[3];x.iron-=recipe[4];
-        if(rng()*100>=success(x))return '丹火过盛，材料损毁';
-        const r=rng(),q=r<.08+.01*x.build[3]?2:r<.42?1:0;
-        s.crafted++;x.medicine[i*3+q]++;record(x,1);
-        return '炼成'+['下品','上品','极品'][q]+recipe[0];
+      case 'brew':
+      case 'brewTen':{
+        const count=key==='brew'?1:brewBatch,quote=brewQuote(s,i,count);
+        if(!quote?.unlocked)return '未达丹方要求或尚未建造丹炉';
+        if(!quote.ready)return '丹方材料不足';
+        x.herbs-=quote.herbs;x.iron-=quote.iron;x.fruit-=quote.fruit;
+        // Keep the RNG sequence and the quest credit of consecutive single brews.
+        let made=0,grade;
+        for(let j=0;j<count;j++){
+          if(rng()*100>=success(x))continue;
+          const r=rng();grade=r<.08+.01*x.build[3]?2:r<.42?1:0;
+          made++;s.crafted++;x.medicine[i*3+grade]++;record(x,1);
+        }
+        if(!made)return '丹火过盛，材料损毁';
+        if(count===1)return '炼成'+['下品','上品','极品'][grade]+quote.name;
+        return '炼成'+quote.name+' ×'+made+'，失败 '+(count-made)+' 炉';
       }
       case 'drink':{
         if(!x.medicine[i])return '灵丹不足';
@@ -618,8 +632,8 @@ function create(rewardDivisor=1){
         const z=Math.floor(i/4),slot=i%4;
         if(!s.clears[z]||!x.build[3])return '需建造丹炉并通关对应秘境';
         if(s.bag.length>=G.BAG)return '先腾出一个行囊位置';
-        if(x.cores[z]<2||x.iron<6||s.stones<80*(z+1))return '材料或灵石不足';
-        x.cores[z]-=2;x.iron-=6;s.stones-=80*(z+1);
+        if(x.cores[z]<2||x.iron<smithIron[z]||s.stones<80*(z+1))return '材料或灵石不足';
+        x.cores[z]-=2;x.iron-=smithIron[z];s.stones-=80*(z+1);
         if(rng()*100>=success(x))return '炉火失控，炼器材料损毁';
         const r=rng(),q=r<.08+.01*x.build[3]?4:r<.5?3:2;
         const g=G.makeGear(s,z,slot,q,rng);g.locked=true;G.keep(s,g);s.gearCount++;
@@ -640,7 +654,8 @@ function create(rewardDivisor=1){
     }
   }
 
-  const washCost=g=>(g.q+1)*(1+(g.pins?.length||0)*2);
+  const washBase=Object.freeze([1,2,3,6,12,24]);
+  const washCost=g=>washBase[g.q]*(1+(g.pins?.length||0)*2);
   function gearAction(s,g,key,i=0,rng=Math.random){
     if(!g||![...s.equip,...s.bag,...s.vault].includes(g))return '装备不在行囊中';
     const x=s.paths;
@@ -685,7 +700,7 @@ function create(rewardDivisor=1){
     const x=s.paths,p=x.pets[x.companion];
     if(!p)return 0;
     const base=(.12+p.power*.0015+p.lv*p.growth*.00008)*training(s).combat;
-    return base*(x.feast>s.clock?1.1:1)*(p.evo?1.6:1)*(p.rare?1.25:1)*
+    return base*(p.evo?1.6:1)*(p.rare?1.25:1)*
       (x.effects[2]>s.clock?2:1)*(x.style===4?1+styleStats(s).pet:1);
   }
   function support(s,b,st,critical){
@@ -774,8 +789,8 @@ function create(rewardDivisor=1){
   }
   return {bind:api=>G=api,wares,marketLimits,allowance,sellable,trade,buildSupply,temperQuote,init,valid,validGear,migratePetTraits,pets,traits,instincts,insight,treasures,buildings,styles,ranks,rankLevel,rankCost,
     treasureQuest,readyTreasure,deeds,record,spiritCount,spiritCost,needsEssence,canAwaken,migrateTreasures,applySwitch,waitingForMap,cauldronGuard,
-    shop,medicines,gems,sets,legends,legendCost,legendRecipe,omens,towerMods,maxFloor,names,scenery,dress,validCollection,setCounts,setGift,schoolsBySet,add,petNeed,buildCost,artNeed,
-    learnCost,success,yields,clock,drops,feedable,foodValue,devour,act,washCost,gearAction,petAttack,support,
+    shop,medicines,brewQuote,brewBatch,gems,sets,legends,smithIron,legendCost,legendRecipe,omens,towerMods,maxFloor,names,scenery,dress,validCollection,setCounts,setGift,schoolsBySet,add,petNeed,feedCost,canFeed,buildCost,artNeed,
+    learnCost,success,yields,clock,drops,feedable,foodValue,devour,act,washBase,washCost,gearAction,petAttack,support,
     arrayBonus,essenceBonus,harvestMinutes,harvestIn,omenMinutes,materialRate,training,artifactStats,styleStats,towerZone,guardian,towerReward,conquer};
 }
 if(typeof module!=='undefined'&&module.exports)module.exports=create;

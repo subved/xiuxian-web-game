@@ -571,9 +571,14 @@
   }
   // Indexed by the item's current level. Keep early replacements affordable
   // and reserve the biggest expenses for the last three tribulation upgrades.
-  const insightCost=(s,id)=>s.known[id]*(1+spells[id].slot)**2;
+  const insightSteps=[0,1,3,9,27],insightBySlot=[1,4,16,48,128];
+  // The first two techniques must still reach rank five without the library.
+  function insightCost(s,id){
+    const slot=spells[id].slot,known=s.known[id];
+    return (slot<2?known:insightSteps[known]??0)*insightBySlot[slot];
+  }
   const forgeCosts=Object.freeze([56,105,210,420,840,1750,3850,10500,24500,63000,175000,420000]);
-  const ironCosts=Object.freeze([1,1,1,2,3,6,12,32,100,300,800,1600]);
+  const ironCosts=Object.freeze([1,1,1,3,5,16,60,180,500,1400,3600,7200]);
   const forgeIron=g=>ironCosts[g?.forge??0]??0;
   const forgeRates=Object.freeze([100,100,100,95,90,85,80,75,65,55,45,35]);
   const forgePity=2;
@@ -1370,7 +1375,6 @@
     s.nextTap=deadline(s.nextTap);
     s.buffs=s.buffs.map(deadline);
     s.paths.effects=s.paths.effects.map(deadline);
-    if(s.paths.feast!==undefined)s.paths.feast=deadline(s.paths.feast);
     // Daily attempts and weddings are historical. Never reset them on rollback.
     const b=s.bonds;
     if(b&&(b.day>Bonds.today(now)||b.partners.some(m=>m.wedding>now)))
@@ -1383,6 +1387,18 @@
       s=JSON.parse(raw);
       stage='MIGRATE';const early=migrateSave(s);
       stage='VALIDATE';validateSave(s,early);
+      // Retired prepaid pet bonus. Offline replay uses the new rules from
+      // the saved clock onward, so refund the unused minutes at that clock.
+      if(s.paths.feast!==undefined){
+        const end=s.paths.feast;
+        if(!integer(end,s.clock+CAP))throw Error('旧版灵宠计时无效');
+        const fruit=Math.min(1e12-s.paths.fruit,Math.ceil((end-s.clock)/60000));
+        delete s.paths.feast;
+        if(fruit>0){
+          s.paths.fruit+=fruit;
+          log(s,'灵宠协战预付时长已退还，灵果 +'+fruit+'。','jade');
+        }
+      }
       stage='RESUME';clampLife(s);
       return s;
     }catch(error){
@@ -1596,9 +1612,8 @@
     if(s.lv===MAX)s.xp=0;
     const calendar=s.calendarThrough>s.clock?{...s,clock:s.calendarThrough}:s;
     if(s.bonds!==undefined&&!Bonds?.validate(calendar))throw Error('仙缘存档无效');
-    const {market,feast}=s.paths;
+    const {market}=s.paths;
     if(market!==undefined&&(!market||!integer(market.day,2e6)||!integer(market.used,X.marketLimits[realm(s.lv)])||market.used%5))throw Error('坊市记录无效');
-    if(feast!==undefined&&!integer(feast,s.clock+CAP))throw Error('灵果宴时长无效');
     if(!X.validCollection(s))throw Error('洞府收藏记录无效');
     const m=s.bonds?.raid;
     if(m?.magic&&(!validWeave(m.magic.weave)||!m.magic.active.every(id=>s.known[id])||

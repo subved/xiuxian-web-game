@@ -41,15 +41,26 @@ test('材料短缺不扣灵石，低境精魄按序扣，后四境精魄不参�
   x.cores[5]=2;assert.match(X.act(s,'temper'),/成功/);
   assert.deepEqual([x.cores[0],x.cores[5],x.cores[6],x.iron],[0,0,300,0]);
 });
-test('灵果宴不超过一天，离线到期、切换与校时不放大加成',()=>{
-  let s=role(9);s.paths.eggs[0]=1;X.act(s,'hatch',0,half);s.paths.fruit=1500;
-  const base=X.petAttack(s);
-  X.act(s,'feast',24);assert.equal(s.paths.fruit,60);assert.ok(Math.abs(X.petAttack(s)/base-1.1)<1e-8);
-  assert.match(X.act(s,'feast',1),/最多/);assert.equal(s.paths.fruit,60);
-  s=reload(s);G.syncSavedClock(s,s.clock-5000);
-  assert.equal(s.paths.feast-s.clock,86400000);
-  G.advance(s,s.clock+86400000,half,{offline:true});
-  assert.equal(X.petAttack(s),base);
+test('旧计时按存档时刻退还未用灵果，恢复后不再加伤、扣费或重复返还',()=>{
+  const s=role(9);s.paths.eggs[0]=1;X.act(s,'hatch',0,half);s.paths.fruit=60;
+  const base=X.petAttack(s),stones=s.stones;
+  for(const [delta,count] of [[-1,0],[0,0],[1,1],[60000,1],[60001,2],[6*3600000,360],[G.CAP,1440]]){
+    const old=structuredClone(s);old.paths.feast=old.clock+delta;
+    const t=reload(old);assert.equal(t.paths.fruit,60+count);
+    assert.equal(t.stones,stones);assert.ok(!Object.hasOwn(t.paths,'feast'));
+    assert.equal(X.petAttack(t),base);assert.deepEqual(reload(t),t);
+    const prior=structuredClone(t);assert.equal(X.act(t,'feast',24),'未知操作');assert.deepEqual(t,prior);
+    G.syncSavedClock(t,t.clock-5000);
+    G.advance(t,t.clock+G.CAP,half,{offline:true});assert.equal(reload(t).paths.fruit,60+count);
+  }
+  for(const bad of [s.clock+G.CAP+1,1.5,'3600',null]){
+    const t=structuredClone(s);t.paths.feast=bad;assert.throws(()=>reload(t));
+  }
+  s.paths.feast=s.clock+G.CAP;
+  const p=ui({[key]:JSON.stringify(s)});p.click('#nav-journey');go(p,'x-go',2);
+  assert.equal(p.document.querySelector('[data-a=x-feast]'),null);
+  assert.doesNotMatch(p.document.getElementById('sheet').textContent,/灵果宴/);
+  assert.equal(p.state().paths.fruit,1500);
 });
 test('筑基开放第三主动位，按顺序循环施放，冷却独立，调序和配装读档可保留',()=>{
   const s=role(8);s.known.fill(1);s.active=[0,1];
@@ -111,4 +122,46 @@ test('带第三格的挂机结算在线一倍速、离线和断点续打结果�
   let part=t;
   for(let i=0;i<60;i++){G.advance(part,part.clock+1050,half);if(i===19)part=reload(part)}
   assert.deepEqual(s.run,part.run);assert.deepEqual(s.paths,part.paths);
+});
+test('培养按灵宠等级计价，灵果优先，材料不足和境界封顶不扣费',()=>{
+  for(const [lv,cost] of [[1,1],[5,1],[6,3],[11,6],[16,12],[21,24],[26,48],[29,48]]){
+    const s=role(80),a=s.paths;a.eggs[0]=1;X.act(s,'hatch',0,half);a.pets[0].lv=lv;
+    assert.equal(X.feedCost(lv),cost);
+    a.fruit=cost-1;a.herbs=cost*5-1;
+    const before=structuredClone(s);assert.match(X.act(s,'feed',0),/需要/);assert.deepEqual(s,before);
+    a.herbs++;X.act(s,'feed',0);assert.equal(a.herbs,0);assert.equal(a.fruit,cost-1);
+    const t=structuredClone(before);t.paths.fruit++;t.paths.herbs++;
+    X.act(t,'feed',0);assert.equal(t.paths.fruit,0);assert.equal(t.paths.herbs,cost*5);
+    assert.equal(t.stones,s.stones);
+  }
+});
+test('前两门精进维持原价，高阶耗材按等级递增，灵石费用表和保底不变',()=>{
+  const s=role(80);s.known.fill(4);
+  assert.deepEqual([0,1,2,15,16].map(id=>G.insightCost(s,id)),[4,16,432,1296,3456]);
+  s.known.fill(0);assert.ok(G.spells.every(sp=>G.insightCost(s,sp.id)===0));
+  assert.deepEqual(G.forgeCosts,[56,105,210,420,840,1750,3850,10500,24500,63000,175000,420000]);
+  assert.deepEqual(G.ironCosts,[1,1,1,3,5,16,60,180,500,1400,3600,7200]);assert.equal(G.forgePity,2);
+  assert.deepEqual([0,1,2,3,4,5].map(q=>X.washCost({q})),[1,2,3,6,12,24]);
+  assert.equal(X.washCost({q:5,pins:[0,1]}),120);
+  assert.equal(X.learnCost(0),10);assert.equal(X.learnCost(9),28000);
+  assert.equal(X.buildSupply(9),300);
+});
+test('高阶祭炼精魄按库存分摊，保留上古四境，缺一种材料整笔不扣',()=>{
+  const s=role(80),a=s.paths;a.artOwned[0]=true;X.act(s,'bind',0);
+  a.artLv=9;a.essence=X.artNeed(9);a.iron=1200;a.cores=[0,21,10,0,0,118,240,240,240,240];
+  const old=structuredClone(s);assert.match(X.act(s,'temper'),/150/);assert.deepEqual(s,old);
+  a.cores[1]++;assert.equal(X.temperQuote(a).need,150);
+  assert.match(X.act(s,'temper'),/成功/);assert.equal(s.stones,old.stones-900);assert.equal(a.iron,0);
+  assert.deepEqual(a.cores,[0,0,0,0,0,0,240,240,240,240]);
+});
+test('高境定向炼器按选中秘境报价，灵石与精魄数量不变，材料不足不扣',()=>{
+  const s=role(80);s.clears.fill(1);s.paths.build[3]=10;s.paths.cores[9]=2;
+  const a=s.paths;a.iron=479;
+  const old=structuredClone(s);assert.match(X.act(s,'smith',36,half),/不足/);assert.deepEqual(s,old);
+  a.iron++;
+  const p=ui({[key]:JSON.stringify(s)});p.click('#nav-journey');go(p,'x-forgeTab',0);
+  assert.match(p.document.getElementById('sheet').textContent,/玄铁 480 \/ 480/);
+  go(p,'x-smith',36);
+  const after=p.state();assert.equal(after.paths.iron,0);assert.equal(after.paths.cores[9],0);
+  assert.equal(after.stones,s.stones-800);assert.equal(after.bag[0].zone,9);
 });

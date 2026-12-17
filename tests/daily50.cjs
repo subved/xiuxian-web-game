@@ -88,7 +88,6 @@ function run(school=0,seed=931,expanded=false){
     if(expanded){
       const third=G.schoolArts[school][2].id;
       if(s.known[third]&&s.active.length<3&&!s.active.includes(third))assert.equal(G.toggleSkill(s,third),'');
-      if(x.fruit>=1500&&x.companion>=0&&!(x.feast>s.clock))act('feast',24);
       for(const i of [4,2,1,3,0]){
         const over=x[X.wares[i][0]]-2000;
         if(over>=10&&s.stones<50000){
@@ -106,7 +105,7 @@ function run(school=0,seed=931,expanded=false){
     if(x.pets[6]&&x.companion!==6)act('deploy',6);
     const p=x.pets[x.companion];
     if(p){
-      while(p.lv<cap.pet&&(x.fruit||x.herbs>=5))act('feed',p.id);
+      while(p.lv<cap.pet&&(X.canFeed?X.canFeed(x,p):x.fruit||x.herbs>=5))act('feed',p.id);
       if(!p.evo&&afford(150))act('evolve',p.id);
     }
     if(x.artifact>=0){

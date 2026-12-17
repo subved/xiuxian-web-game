@@ -1093,14 +1093,15 @@ function takeMedicine(i,grade){
 }
 function advancedPills(){
   const a=s.paths,level=a.build[3];
-  return (level?`<div class="jPrompt"><span>丹炉 ${level} 级 · 成功率 ${X.success(a)}%</span><span>灵草 ${n(a.herbs)} · 玄铁 ${n(a.iron)}</span></div>`:kilnLink())+
-    X.medicines.map(([name,desc,lv,herbs,ore],i)=>{
+  return (level?`<div class="jPrompt"><span>丹炉 ${level} 级 · 成功率 ${X.success(a)}%</span><span>灵草 ${n(a.herbs)} · 玄铁 ${n(a.iron)} · 灵果 ${n(a.fruit)}</span></div>`:kilnLink())+
+    X.medicines.map(([name,desc,lv],i)=>{
       const stock=medicineStock(i),locked=s.lv<lv;
+      const q=X.brewQuote(s,i),batch=X.brewQuote(s,i,X.brewBatch);
       return `<div class="spell pill"><div class="token">${icon(G.pills[i].icon)}</div>
         <div class="spdesc"><h4>${name} <small>${stock.text}</small></h4><p>${desc}</p>
-        <small>每炉需灵草 ${herbs}${ore?' · 玄铁 '+ore:''}</small>
+        <small>每炉需灵草 ${q.herbs}${q.iron?' · 玄铁 '+q.iron:''}${q.fruit?' · 灵果 '+q.fruit:''}</small>
         <small class="jade" id="medicine-info-${i}">${effectStatus(i+3)}</small></div>
-        <div class="spBtns">${btn('x-brew',locked?G.rank(lv)+'解锁':'开炉','btn smallbtn',i,locked||!level)}${takeMedicine(i,stock.grade)}</div></div>`;
+        <div class="spBtns">${btn('x-brew',locked?G.rank(lv)+'解锁':'开炉','btn smallbtn',i,!q.ready)}${q.unlocked?btn('x-askBrew','连炼'+X.brewBatch+'炉','btn smallbtn',i,!batch.ready):''}${takeMedicine(i,stock.grade)}</div></div>`;
     }).join('')+`<p class="hint">开炉失败会损耗材料。</p>`;
 }
 function autoPills(){
@@ -1331,7 +1332,7 @@ function loadReport(){
     <div class="actions">${btn('settings','返回设置')}${btn('close','知道了','btn primary')}</div>`,'loadReport');
 }
 function settings(){
-  popup('洞府设置',`<div class="avHead"><small>${testing?'PixiJS 试玩 · V20.60':'仙府英姿　·　V20.60'}</small><strong>声画与观想</strong></div>
+  popup('洞府设置',`<div class="avHead"><small>${testing?'PixiJS 试玩 · V20.61':'仙府英姿　·　V20.61'}</small><strong>声画与观想</strong></div>
     ${testing?'<div class="rule"><span>独立试玩存档</span>'+btn('trial-report','查看试玩报告','link')+'</div>':''}
     <div class="avMenu">${btn('fx-sound',ico(s.quiet?'mute':'audio')+'音乐与音效','avCell') }${btn('fx-graphic',ico('cog')+'画质与省电','avCell')}
     ${btn('fx-show',ico('sword')+'演武观景','avCell') }${btn('fx-gallery',ico('lotus')+'破境回顾','avCell')}</div>

@@ -48,7 +48,7 @@ function run(school=0,seed=931,rotate=false,allDay=false,foreground=false){
     if(x.pets[6]&&x.companion!==6)act('deploy',6);
     const p=x.pets[x.companion];
     if(p){
-      while(p.lv<cap.pet&&(x.fruit||x.herbs>=5))act('feed',p.id);
+      while(p.lv<cap.pet&&(X.canFeed?X.canFeed(x,p):x.fruit||x.herbs>=5))act('feed',p.id);
       if(!p.evo&&afford(150))act('evolve',p.id);
     }
     if(x.artifact>=0){

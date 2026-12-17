@@ -71,7 +71,8 @@ test('丹房沿用旧档的灵丹库存、药效和品质优先顺序，灵丹�
   assert.equal(state().paths.effects[0]-state().clock,1800000);
   use('x-brew',1);use('x-brew',2);
   const fresh=state();
-  assert.equal(fresh.paths.herbs,s.paths.herbs-20);assert.equal(fresh.paths.iron,s.paths.iron-9);
+  assert.equal(fresh.paths.herbs,s.paths.herbs-28);assert.equal(fresh.paths.iron,s.paths.iron-20);
+  assert.equal(fresh.paths.fruit,s.paths.fruit-30);assert.equal(fresh.stones,s.stones);
   assert.equal(fresh.crafted,2);assert.deepEqual(fresh.pills,s.pills);
   for(const i of [1,2])assert.equal(fresh.paths.medicine.slice(i*3,i*3+3).reduce((n,v)=>n+v,0),1);
   use('pillTab',3);step();
@@ -180,4 +181,29 @@ test('未穿戴装备的修士可从淬炼页前往秘境或在行囊选装备',
     use(equipped?'bag':'zones');
     assert.equal(document.querySelector('#nav [aria-current="true"]').textContent,equipped?'行囊':'秘境');
   }
+});
+test('连炼十炉逐炉判定，库存、任务与十次单炼一致，缺料时不抽取也不扣款',()=>{
+  const X=G.X;
+  for(const id of [0,1,2]){
+    const s=role(40);s.paths.build[3]=1;s.paths.artOwned[1]=true;X.act(s,'bind',1);
+    const t=structuredClone(s);const stream=()=>{let i=0;return ()=>[.99,.12,.6,.2,.09,.3,.22][i++%7]};
+    const random=stream();for(let i=0;i<10;i++)X.act(t,'brew',id,random);
+    assert.match(X.act(s,'brewTen',id,stream()),/炼成/);assert.deepEqual(s,t);assert.ok(s.crafted>0&&s.crafted<10);
+    for(const k of ['herbs','iron','fruit']){
+      const need=X.brewQuote(s,id,10)[k];if(!need)continue;
+      const v=structuredClone(s);v.paths[k]=need-1;const old=structuredClone(v);
+      assert.match(X.act(v,'brewTen',id,()=>assert.fail('缺料仍在判定')),/不足/);assert.deepEqual(v,old);
+    }
+  }
+});
+test('御灵丹列明灵果用量，连炼需要确认，取消不扣费，库存不足无法再点',()=>{
+  const s=role(18);s.paths.build[3]=10;
+  const {use,click,text,get,state}=open(s);use('pills',null,'#app header');use('pillTab',1);
+  assert.match(text(),/每炉需灵草 16 · 玄铁 12 · 灵果 30/);
+  use('x-askBrew',2);assert.match(get('#popup').textContent,/灵果 ×300/);
+  click('#popup .cross');assert.equal(state().paths.fruit,500);
+  use('x-askBrew',2);use('x-brewTen',2,'#popup');
+  const a=state().paths;assert.deepEqual([a.herbs,a.iron,a.fruit],[340,380,200]);
+  assert.equal(state().stones,s.stones);assert.equal(state().crafted,10);
+  assert.ok(get('#sheet [data-a=x-askBrew][data-id="2"]').disabled);
 });
