@@ -2,6 +2,64 @@
 const test=require('node:test'),assert=require('node:assert/strict');
 const {G,role,key,ui}=require('./game-ui.cjs');
 const reload=s=>G.restore(JSON.stringify(s));
+test('时间超前的主档优先于备份，恢复时保留剩余药效和回合，不补发时间差',()=>{
+  const s=role(),ahead=8*3600000;
+  s.clock=Date.now()+ahead;
+  const now=s.clock-ahead;
+  s.nextTap=s.clock+5000;
+  s.buffs=[0,s.clock-1,s.clock+60000];
+  s.paths.effects=[s.clock+30000,0,s.clock-1000];
+  assert.equal(G.start(s,0),'');
+  const raw=JSON.stringify(s);
+  assert.deepEqual(G.restore(raw),s);
+  const store={[key]:raw,[key+'.backup']:JSON.stringify(role(2))};
+  const p=ui(store,undefined,-ahead),t=p.state();
+  assert.equal(t.clock,now);assert.equal(t.created,s.created);
+  assert.equal(t.lv,s.lv);assert.equal(t.xp,s.xp);assert.equal(t.stones,s.stones);
+  assert.deepEqual(t.run,s.run);assert.equal(t.nextTap,now+5000);
+  assert.deepEqual(t.buffs,[0,now,now+60000]);
+  assert.deepEqual(t.paths.effects,[now+30000,0,now]);
+  assert.equal(store[key+'.backup'],raw);
+  assert.deepEqual(reload(t),t);
+  p.step(3500);
+  assert.equal(p.state().clock,now+3500);assert.ok(p.state().xp>t.xp);
+  assert.notDeepEqual(p.state().run,t.run);
+  for(const clock of [null,-1,1.5,'123',1e14+1])
+    assert.throws(()=>reload({...s,clock}),{code:'SAVE_VALIDATE'});
+  assert.throws(()=>reload({...s,speed:0}),{code:'SAVE_VALIDATE'});
+});
+test('跨日回拨保留仙缘日期、世界首领次数，时钟追上后正常刷新',()=>{
+  const s=role(80),B=G.Bonds;
+  s.xp=0;s.clock+=10000;
+  B.meet(s,0);Object.assign(s.bonds.people[0],{chapter:8,points:900});
+  s.sameSexRomance=true;
+  for(const action of [0,1,2])assert.ok(B.vow(s,0,action));
+  const stamp=s.clock,b=s.bonds;
+  b.worldDay=b.day;b.people[0].acts=3;
+  const t=reload(s);
+  G.syncSavedClock(t,stamp-20000);
+  assert.deepEqual(reload(t),t);assert.deepEqual(t.bonds,b);
+  assert.equal(t.calendarThrough,stamp);
+  assert.equal(B.bossDay(t),b.worldDay);
+  G.advance(t,stamp,()=>.5);
+  assert.equal(t.calendarThrough,undefined);assert.equal(t.bonds.people[0].acts,3);
+  assert.deepEqual(reload(t),t);
+  G.advance(t,stamp+B.day,()=>.5);
+  assert.equal(t.bonds.people[0].acts,0);
+  assert.ok(B.bossDay(t)>t.bonds.worldDay);
+});
+test('文件预览保留原时间，确认导入超前档后立刻继续，原本可读的进度不受影响',async()=>{
+  const before=role(6),s=role(17);s.clock=Date.now()+3600000;
+  const raw=JSON.stringify(s),store={[key]:JSON.stringify(before)},p=ui(store);
+  const click=a=>p.click('[data-a="'+a+'"]');
+  click('settings');click('import');
+  await p.document.getElementById('file').onchange({target:{files:[{size:raw.length,text:async()=>raw}]}});
+  assert.equal(p.state().lv,before.lv);
+  click('acceptImport');
+  const t=G.restore(store[key]);
+  assert.equal(t.lv,s.lv);assert.equal(t.clock,before.clock);
+  assert.equal(t.xp,s.xp);assert.equal(t.stones,s.stones);
+});
 function duel(z,turn){
   const s=role(80);s.clears.fill(5);s.repeat=true;assert.equal(G.start(s,z),'');
   const b=s.run;

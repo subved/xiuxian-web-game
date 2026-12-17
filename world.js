@@ -1075,6 +1075,7 @@
       if(batch&&++steps%batch===0&&s.clock<end)yield 1-(end-s.clock)/practice;
     }
     s.clock=now;
+    if(s.calendarThrough!==undefined&&now>=s.calendarThrough)delete s.calendarThrough;
     if(s.bonds){
       const met=hadBonds?undefined:s.bonds.people.find(Boolean)?.met;
       Bonds.tick(s,!hadBonds&&met!==undefined?Math.max(0,end-met):practice);
@@ -1137,6 +1138,20 @@
       (returned?'行囊已满，'+returned+' 件神装已收入神藏。':''),'gold');
   }
   const vec=(v,n,t)=>Array.isArray(v)&&v.length===n&&v.every(x=>integer(x,t));
+  // Only activate a save here. A preview must keep its original time and timers.
+  function syncSavedClock(s,now){
+    if(s.clock<=now)return;
+    const ahead=s.clock-now;
+    const deadline=t=>t>s.clock?t-ahead:Math.min(t,now);
+    s.nextTap=deadline(s.nextTap);
+    s.buffs=s.buffs.map(deadline);
+    s.paths.effects=s.paths.effects.map(deadline);
+    // Daily attempts and weddings are historical. Never reset them on rollback.
+    const b=s.bonds;
+    if(b&&(b.day>Bonds.today(now)||b.partners.some(m=>m.wedding>now)))
+      s.calendarThrough=Math.max(s.calendarThrough||0,s.clock);
+    s.clock=now;
+  }
   function restore(raw){
     let s,stage='JSON';
     try{
@@ -1264,7 +1279,8 @@
     if(!s||s.v!==3||![null,'male','female'].includes(s.sex)||![0,6,7,8].includes(s.trialWon)||
       !s.fate||!integer(s.fate.root,roots.length-1)||!integer(s.fate.grade,grades.length-1)||
       !vec(s.fate.apt,schools.length,100)||s.fate.apt.some(v=>v<40)||Math.max(...s.fate.apt)<70||
-      !integer(s.nextTap,1e14)||![s.auto,s.repeat,s.quiet,s.reduced,s.sameSexRomance].every(f=>typeof f==='boolean')||!integer(s.lv,MAX)||!integer(s.clock,1e14)||s.clock>Date.now()+300000||
+      !integer(s.nextTap,1e14)||![s.auto,s.repeat,s.quiet,s.reduced,s.sameSexRomance].every(f=>typeof f==='boolean')||!integer(s.lv,MAX)||!integer(s.clock,1e14)||
+      (s.calendarThrough!==undefined&&!integer(s.calendarThrough,1e14))||
       typeof s.name!=='string'||s.name.length>32||!Number.isFinite(s.xp)||s.xp<0||s.xp>1e14||
       !integer(s.quest,missions.length)||!Number.isInteger(s.sect)||!integer(s.sect+1,schools.length)||![1,3].includes(s.speed)||
       ![s.stones,s.breaths,s.uid,s.kills,s.gearCount,s.crafted].every(n=>integer(n))||
@@ -1338,7 +1354,8 @@
         (b===s.run&&(b.between||b.enemy>foe(b).hp||s.trialWon===b.trial)))throw Error('试炼存档无效');
     }
     if(s.lv===MAX)s.xp=0;
-    if(s.bonds!==undefined&&!Bonds?.validate(s))throw Error('仙缘存档无效');
+    const calendar=s.calendarThrough>s.clock?{...s,clock:s.calendarThrough}:s;
+    if(s.bonds!==undefined&&!Bonds?.validate(calendar))throw Error('仙缘存档无效');
     if(!X.validCollection(s))throw Error('洞府收藏记录无效');
     const m=s.bonds?.raid;
     if(m?.formation!==undefined){
@@ -1382,7 +1399,7 @@
     roots,grades,affixes,relics,dropOdds,divine,divineCount,rollFate,reroll,refineFate,chooseFate,fateCost,aptitude,bonuses,score,rollRelic,toggleLock,unequip,
     realm,atGate,gates,requirements,breakthrough,chooseRole,startTrial,foe,isBoss,elite,nodeType,special,
     X,startTower,startVow,moveFor,monsterSkills,makeGear,legend,rollMods,clampLife,
-    fresh,restore,rate,forecast,practiceStop,instant,breath,ringBonus,log,gain,ascend,breathe,boost,stats,skillFactor,spellHealFactor,price,
+    fresh,restore,syncSavedClock,rate,forecast,practiceStop,instant,breath,ringBonus,log,gain,ascend,breathe,boost,stats,skillFactor,spellHealFactor,price,
     forgeCosts,forgeRates,forgePity,forgeChance,forgePrice,itemForgePrice,gearById,forgeItem,sellPrice,item,itemName,isBetter,keep,equip,
     bestSet,equipAll,recycleList,recycle,forge,craft,consume,join,learn,toggleSkill,claim,lock,monster,start,finish,beat,assist,advance,
     pendingResult,autoDungeon,battleSpeed,turnMs,setSpeed,setRepeat,settlement};

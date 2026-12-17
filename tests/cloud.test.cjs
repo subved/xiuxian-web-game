@@ -38,6 +38,28 @@ async function send(p){
   assert.match(text(p),/已上传/);
   click(p,'close');
 }
+test('时间超前的云端主档及五份历史均可读取，恢复历史不写回云端',async()=>{
+  const svc=fake(),s=role(14);s.clock=Date.now()+8*3600000;
+  for(let i=0;i<6;i++){
+    s.stones+=1;s.clock+=300000;
+    await svc.write('owner',i,JSON.stringify(s));
+  }
+  const original=structuredClone(svc.head);
+  for(const history of [true,false]){
+    const p=device(svc,role(3));await p.open();
+    assert.doesNotMatch(text(p),/版本不兼容|无法读取/);
+    if(history){
+      click(p,'cloud-history');assert.equal(text(p).split('筑基六重').length-1,5);
+      click(p,'cloud-past');
+    }else click(p,'cloud-download');
+    await confirm(p);
+    assert.equal(p.state().stones,s.stones-Number(history));
+    assert.equal(p.state().clock,start);
+    assert.equal(p.state().xp,s.xp);
+    if(history)p.step(310000);
+    await flush();assert.deepEqual(svc.head,original);
+  }
+});
 test('游客不载入 Firebase，首次登录不自动上传，退出后停止同步',async()=>{
   const svc=fake();svc.user=null;
   const p=device(svc);p.step(6*60000);

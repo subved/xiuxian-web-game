@@ -145,8 +145,7 @@ function replayDungeon(now,offline){
   progress(0);timer=setTimeout(next,0);
 }
 $('settling').addEventListener('cancel',e=>e.preventDefault());
-function advanceClock(offline=away){
-  const now=Date.now();
+function advanceClock(offline=away,now=Date.now()){
   if(!s.sex){s.clock=now;return null}
   if(G.autoDungeon(s)&&now-s.clock>=1800000){
     replayDungeon(now,offline);return null;
@@ -156,8 +155,10 @@ function advanceClock(offline=away){
 // Reconcile only the save that actually becomes active (local, imported or
 // cloud). Checking a backup or previewing an import must never grant contacts.
 function resumeClock(){
+  const now=Date.now();
+  G.syncSavedClock(s,now);
   if(s.sex)G.Bonds.catchUpMeetings(s);
-  return advanceClock(true);
+  return advanceClock(true,now);
 }
 // In the hosted build the real character editor can run before the larger
 // presentation bundle. A single state, dialog and roll survive that handoff.
@@ -1281,7 +1282,7 @@ function loadReport(){
     <div class="actions">${btn('settings','返回设置')}${btn('close','知道了','btn primary')}</div>`,'loadReport');
 }
 function settings(){
-  popup('洞府设置',`<div class="avHead"><small>${testing?'PixiJS 试玩 · V20.48':'仙府英姿　·　V20.48'}</small><strong>声画与观想</strong></div>
+  popup('洞府设置',`<div class="avHead"><small>${testing?'PixiJS 试玩 · V20.49':'仙府英姿　·　V20.49'}</small><strong>声画与观想</strong></div>
     ${testing?'<div class="rule"><span>独立试玩存档</span>'+btn('trial-report','查看试玩报告','link')+'</div>':''}
     <div class="avMenu">${btn('fx-sound',ico(s.quiet?'mute':'audio')+'音乐与音效','avCell') }${btn('fx-graphic',ico('cog')+'画质与省电','avCell')}
     ${btn('fx-show',ico('sword')+'演武观景','avCell') }${btn('fx-gallery',ico('lotus')+'破境回顾','avCell')}</div>

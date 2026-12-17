@@ -671,7 +671,7 @@ function create({G,read,panel,btn,popup,close,notify,safe,n,openView,save,key,ac
       const i=m.id,chosen=m===current;
       return `<button class="yPerson ySpouse" data-a="y-partner" data-id="${i}" aria-pressed="${chosen}">
         ${thumb(i)}<span><b>${N[i].name}</b><small>${m.dual?'双修 +'+B.pledgeBonus(m)+'%':'双修暂停'} · 信物 ${m.pledge} 级</small>
-        <small>${B.canRecall(s,m)?'可共忆':'结缘第 '+(B.today(s.clock)-B.today(m.wedding)+1)+' 日'}${chosen?' · 当前':''}</small></span></button>`;
+        <small>${B.canRecall(s,m)?'可共忆':'结缘第 '+(Math.max(0,B.today(s.clock)-B.today(m.wedding))+1)+' 日'}${chosen?' · 当前':''}</small></span></button>`;
     }).join('');
     open('道侣名录 · '+list.length+' 位','<div class="yGrid ySpouses">'+rows+'</div>');
   }
@@ -697,7 +697,7 @@ function create({G,read,panel,btn,popup,close,notify,safe,n,openView,save,key,ac
     const b=data(),s=read(),m=partner();
     if(!m)return card(heading('仙府待归')+cg(eligible(2)?2:1)+tip('在道友档案中查看结缘条件。'+(eligible(B.bambooId)?'首通青竹林救出许青筠后，可直接与她结缘。':''))+
       act('page','前往仙缘录',0,'main'))+afterlife();
-    const i=m.id,r=N[i],days=B.today(s.clock)-B.today(m.wedding);
+    const i=m.id,r=N[i],days=Math.max(0,B.today(s.clock)-B.today(m.wedding));
     const list=B.visiblePartners(s),pos=list.indexOf(m),count=list.length;
     const picker=`<div class="yPartnerNav">
       ${count>1?act('partner','上一位',list[(pos+count-1)%count].id,'soft'):''}
