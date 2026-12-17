@@ -6,6 +6,7 @@ import {recallWin} from './memories';
 import {bosses} from '../combat/catalog';
 import {resolveRound,type RoundEvent} from '../combat/round';
 export {surgeAt} from '../combat/round';
+export {bossMoves,thresholds,chargedMove} from '../combat/thresholds';
 export {bosses,comboName} from '../combat/catalog';
 export function join(s:Character,i:number){
   const b=bonds(s),p=b.people[i];
@@ -28,7 +29,11 @@ export function worldHP(id:number){
   const base=Math.round(1.099**bossLevel(id)*(id===8?1180:1580+id*75));
   return Math.round(base*healthScale[trialLevel]!*fortitude[id]!);
 }
-export const worldPower=(id:number)=>Math.round(1.099**bossLevel(id)*force[id]!);
+// A saved fight keeps its original power and rules. Tower formations use
+// their own power and never take on the world boss's new move set.
+export const previousWorldPower=(id:number)=>Math.round(1.099**bossLevel(id)*force[id]!);
+const attackRaise=[8,12,12,12,4,10,20,0,8];
+export const worldPower=(id:number)=>Math.round(previousWorldPower(id)*(1+attackRaise[id]!/100));
 export const victoryId=(id:number)=>id===8?7:id;
 export function lock(s:Character,kind:number,id:number,drill=false){
   const b=bonds(s),d=bossDay(s);
@@ -80,15 +85,22 @@ export function begin(G:World,s:Character,kind:number,target:number,legacyLevel=
   const realm=Math.floor(lv/9);
   const max=kind===0?worldHP(target):Math.round(base*(kind===3?350+realm*425:kind===1?1120+realm*665:1600+realm*920));
   const art=s.active[0]??-1;
+  // Only the style passive is scaled here. Base pet damage and the medicine
+  // multiplier use the same formula in all scenes.
   const m:Match={rules:56,kind,target,when:d,turn:0,cap:kind===0?15:10,team,hp:max,max,power:kind===0?worldPower(target):Math.round(base*(kind===3?28+realm*6:kind===1?30+realm*7:38+realm*9)),
     shield:0,minions:0,poison:0,burn:0,charge:0,weaken:0,phase:0,logs:[],status:0,earned:0,first:false,
-    auto:true,focus:0,tactic:0,pair:combo(s,ids),pet:G.X.petAttack(s),artifact:s.paths.artifact,combo:false,
+    auto:true,focus:0,tactic:0,pair:combo(s,ids),pet:G.X.petAttack(s,kind===0&&formation===undefined ? .35 : 1),artifact:s.paths.artifact,combo:false,
     art,mastery:art<0?0:s.known[art]!,ward:b.partners.reduce((v,m)=>ids.includes(m.id)?Math.max(v,m.pledge+1):v,0),event:0};
   if(difficulty||drill){
     m.difficulty=difficulty;m.drill=drill;m.tally={uses:0,damage:0,blocked:0};
   }
   if(formation!==undefined)prepare(G,m,formation);
-  if(kind===0&&formation===undefined)m.teamDamage=0;
+  if(kind===0&&formation===undefined){
+    m.rules=64;m.teamDamage=0;
+    const {style}=s.paths,{blade,poison,thorns}=G.X.styleStats(s);
+    // The other two styles are already reflected in spell factors and pet power.
+    m.moves={reached:0,used:0,broken:0,style,potency:blade??poison??thorns??0};
+  }
   // Freeze the personal guard with the other opening stats, across reloads.
   if(G.X.goldPill(s))m.goldPill=true;
   m.magic=G.partyArts(s);

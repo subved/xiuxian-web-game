@@ -90,7 +90,7 @@ test('试炼落败保留实际伤害进度，护盾与小怪不计，朱雀涅�
 test('旧普通和绝境战斗按原血量续打，跨日新开正式战一律为试炼',()=>{
   for(const old of [0,2]){
     const s=party();assert.ok(B.begin(G,s,0,3));
-    const m=s.bonds.raid;delete m.rules;delete m.peak;delete m.teamDamage;delete m.magic;
+    const m=s.bonds.raid;delete m.rules;delete m.moves;delete m.peak;delete m.teamDamage;delete m.magic;
     if(!old){delete m.difficulty;delete m.drill;delete m.tally}
     else m.difficulty=old;
     m.max=m.hp=Math.round(1.099**45*(1580+3*75))*B.healthScale[old];

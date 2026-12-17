@@ -815,12 +815,12 @@ function create(rewardDivisor=1){
     if(key==='unsocket'&&g.gem!=null){x.gems[g.gem]++;delete g.gem;return '宝石已返还'}
     return '操作不可用';
   }
-  function petAttack(s){
+  function petAttack(s,styleScale=1){
     const x=s.paths,p=x.pets[x.companion];
     if(!p)return 0;
     const base=(.12+p.power*.0015+p.lv*p.growth*.00008)*training(s).combat;
     return base*(p.evo?1.6:1)*(p.rare?1.25:1)*
-      (attackPill(s)===5?1+battlePills[5].value/100:1)*(x.style===4?1+styleStats(s).pet:1);
+      (attackPill(s)===5?1+battlePills[5].value/100:1)*(x.style===4?1+styleStats(s).pet*styleScale:1);
   }
   function support(s,b,st,critical){
     const x=s.paths,id=x.companion,t=b.round,style=styleStats(s),art=artifactStats(s);

@@ -2,7 +2,7 @@ import {bambooId,day,firstMeetings,meetingAt,meetingFor,roster,today} from './ro
 export interface Character {
   clock:number; created:number; lv:number; sect:number; name:string; sex:string; stones:number; kills:number; crafted:number;
   pills:number[]; clears:number[]; active:number[]; known:number[];
-  paths:{herbs:number;iron:number;wisdom:number;fruit:number;companion:number;artifact:number;artLv:number;rank:number[];floor:number};
+  paths:{style:number;herbs:number;iron:number;wisdom:number;fruit:number;companion:number;artifact:number;artLv:number;rank:number[];floor:number};
   bonds?:Bonds; sameSexRomance?:boolean;
 }
 export interface Magic {
@@ -18,7 +18,12 @@ export interface World {
   partyArts(s:Character):Magic;
   raidCast(book:Magic,hero:Unit,hp:number,max:number,sealed:boolean):Cast;
   stats(s:Character):{hp:number;atk:number;def:number;crit:number;power:number};
-  X:{petAttack(s:Character):number;goldPill(s:Character):boolean;goldGuard:number;guardian(floor:number,legacy?:boolean):{hp:number;atk:number}};
+  X:{
+    styleStats(s:Character):{blade?:number;poison?:number;thorns?:number};
+    petAttack(s:Character,styleScale?:number):number;
+    goldPill(s:Character):boolean;goldGuard:number;
+    guardian(floor:number,legacy?:boolean):{hp:number;atk:number};
+  };
   rank(lv:number):string;
   spells:{name:string;mul:number}[];
 }
@@ -44,7 +49,8 @@ export interface Unit {
   dealt:number;taken:number;healed:number;control:number;guard:number;revived:boolean;frozen:number;
 }
 export interface Match {
-  rules?:56;goldPill?:true;teamDamage?:number;magic?:Magic;bleed?:{slot:number;turns:number};
+  moves?:{reached:number;used:number;broken:number;style:number;potency:number};
+  rules?:56|64;goldPill?:true;teamDamage?:number;magic?:Magic;bleed?:{slot:number;turns:number};
   difficulty?:number; drill?:boolean; formation?:number; peak?:number;
   tally?:{uses:number;damage:number;blocked:number};
   kind:number; target:number; when:number; turn:number; cap:number; team:Unit[];

@@ -786,6 +786,12 @@ function create({G,read,panel,btn,popup,close,notify,safe,n,openView,save,key,ac
           <div class="yStarts">${!practiceLock?act('rehearse','试阵',i,'soft'):''}${act('prep',used?'已用完':!b.party.length&&s.lv>=B.bossLevel(i)?'去组队':reason?'未开放':'挑战',i,'main',!!reason&&!(reason.startsWith('至少')))}</div></div>`;
       }).join('');
   }
+  function movePreview(id){
+    const moves=B.bossMoves(id);
+    return '<div class="yMoveBook">'+moves.map((move,k)=>
+      `<div><b>${B.thresholds[k]}%</b><span><strong>${move.name}</strong>${move.hint}</span></div>`
+    ).join('')+'</div>'+tip('首次降到对应血量时蓄势，下一轮可用合击打断。遇到天威，绝招顺延。');
+  }
   function prep(code,drill=false){
     const kind=Math.floor(code/100),id=code%100;
     sync();
@@ -798,6 +804,7 @@ function create({G,read,panel,btn,popup,close,notify,safe,n,openView,save,key,ac
       (kind===0?tip('合计 '+(members.length+1)+' 人 · 首领气血 '+n(B.worldHP(id))+' · 攻击 '+n(B.worldPower(id))+
         '。2～5 人统一 100% 气血，奖励不分摊。第 6 轮起攻击 +15%，第 11 轮起提高至 30%'+
         (drill?'。':'。伤害达标可得 '+(id===8?3:5+4*id)+' 勋章、'+(id===8?2:4)+' 残页。击败后首胜另计。')):'')+
+      (kind===0?movePreview(id):'')+
       tray(act('close','再想想')+act(drill?'sim':'begin',drill?'开始试阵':kind===0?'确认挑战 · 消耗 1 次':'确认开战',code,'main')));
   }
   function begin(code,drill=false){
@@ -896,7 +903,8 @@ function create({G,read,panel,btn,popup,close,notify,safe,n,openView,save,key,ac
     let rewards=m.kind===3?'切磋好感 +'+m.earned:'勋章 +'+B.prize(m)+' · 残页 +'+(m.earned+(m.first&&m.target!==8?3:0));
     if(m.first)rewards+=' · 首胜称号「'+B.bosses[m.target][3]+'」';
     if(m.status===1&&m.kind!==3)rewards+=[' · 凤凰翎羽 ×1',' · '+B.gifts[(m.when+1)%12]+' ×1',' · 心得 ×3'][m.kind];
-    const battleInfo=m.tally?tip(form(m)+' · 合击 '+m.tally.uses+' 次，伤害 '+n(m.tally.damage)+' · 抵消天威伤害 '+n(m.tally.blocked)):'';
+    const battleInfo=m.tally?tip(form(m)+' · 合击 '+m.tally.uses+' 次，伤害 '+n(m.tally.damage)+' · 抵消天威伤害 '+n(m.tally.blocked)+
+      (m.moves?' · 首领绝招 '+m.moves.used+' 次，打断 '+m.moves.broken+' 次':'')):'';
     if(m.difficulty&&!m.drill&&m.status===1&&!m.first)rewards+=' · '+B.difficultyNames[m.difficulty]+'「'+B.bosses[m.target][3]+'」';
     if(m.formation!==undefined){
       const detail=m.status===1?'已有记录 · '+m.turn+' 轮'+(m.team.every(u=>u.hp&&!u.revived)?' · 全员未倒地':''):'可以调整队伍再战。';
@@ -912,7 +920,8 @@ function create({G,read,panel,btn,popup,close,notify,safe,n,openView,save,key,ac
     const m=match();
     return heading(B.nameOf(m)+(m.kind===0?' · '+form(m):''),'<b id="yRound"></b>')+
       `<div id="allianceStage" class="yStage" role="img" aria-label="与${B.nameOf(m)}交战">山海入画中…</div>
-      <div id="yFightInfo">${bar(100,'pink')}<div class="yHealth"><strong></strong><span></span></div>
+      <div id="yFightInfo">${m.moves?`<i class="yBar pink yGates"><i></i>${B.thresholds.map(v=>`<b style="left:${v}%"></b>`).join('')}</i>`:bar(100,'pink')}<div class="yHealth"><strong></strong><span></span></div>
+      ${m.moves?'<div id="yTell" aria-live="polite" hidden></div>':''}
       <small class="yObstacle" hidden></small><div class="yLineup">${m.team.map(u=>`<span>${u.id<0?'主角':N[u.id].name}${bar(100)}<small></small></span>`).join('')}</div>
       <div id="surge" class="yHint" aria-live="polite" hidden></div><div class="yControls">${tray(act('run','暂停')+act('step','单轮')+act('fast','快进')+
           act('comboMode','自动合击')+act('combo','合击',0,'main')+act('focus','集火')+act('quit','撤退',0,'warn'))}</div>
@@ -927,10 +936,24 @@ function create({G,read,panel,btn,popup,close,notify,safe,n,openView,save,key,ac
     const log=get('.yLog'),controls=get('.yControls');
     const text=(el,value)=>{if(el.textContent!==value)el.textContent=value};
     const fill=(bar,u)=>{bar.style.width=100*u.hp/u.max+'%'};
+    const tell=get('#yTell'),marks=ui.querySelectorAll('.yGates>b');
+    function showMove(m){
+      if(!tell||!m.moves)return;
+      const q=m.moves,armed=B.chargedMove(m),surge=B.surgeAt(m);
+      marks.forEach((mark,i)=>{mark.hidden=i<q.reached});
+      tell.hidden=!!m.status||q.used===B.thresholds.length;
+      if(tell.hidden)return;
+      const move=B.bossMoves(m.target)[q.used];
+      tell.dataset.ready=armed?'yes':'no';
+      const lead=!armed?'气血 '+B.thresholds[q.used]+'%':surge?'天威后':'下一轮';
+      const cancel=surge?'':m.charge<3?'气势不足':m.auto?'将自动合击打断':'可合击打断';
+      text(tell,lead+' · '+move.name+(armed&&cancel?' · '+cancel:'')+'\n'+move.hint);
+    }
     let lastTurn=-1,lastCombo='',result=false;
     return m=>{
       dispose?.controls?.(!autoRun,fast);
       const label=B.comboName(m,practice?.actor||read());
+      showMove(m);
       if(lastTurn!==m.turn||result!==!!m.status||lastCombo!==label){
         lastCombo=label;
         lastTurn=m.turn;
@@ -938,7 +961,7 @@ function create({G,read,panel,btn,popup,close,notify,safe,n,openView,save,key,ac
         warn.hidden=m.status||!B.surgeAt(m);
         if(!warn.hidden)text(warn,'下一轮 · '+B.bosses[m.target][2]+'引动天威，全队额外受创 '+(m.difficulty===2?23:15)+'% 气血。'+(m.charge>=3?'本轮合击可抵消！':'合击气势不足。'));
         text(round,m.turn+' / '+m.cap+' 轮');
-        fill(bars[0],m);text(health,n(m.hp)+' / '+n(m.max));
+        fill(bars[0],m);text(health,n(m.hp)+' / '+n(m.max)+(m.moves?' · '+Math.ceil(1000*m.hp/m.max)/10+'%':''));
         const barrier=m.shield?'护盾 '+n(m.shield):m.minions?'树卫 '+n(m.minions):'';
         text(state,m.formation!==undefined?barrier||'变阵':m.kind===0?'累计 '+n(B.damageTotal(m))+' · '+percentLost(m):outcomes[m.status]);
         const obstacle=get('.yObstacle');
@@ -953,6 +976,8 @@ function create({G,read,panel,btn,popup,close,notify,safe,n,openView,save,key,ac
           const count=m.logs.length;
           for(let k=0;k<count;k++){
             const el=log.children[k]||log.appendChild(document.createElement('p'));
+            if(m.moves)el.className=m.logs[k].includes('打断 · ')?'yBlockLog':
+              B.bossMoves(m.target).some(move=>m.logs[k].includes(move.name))?'yMoveLog':'';
             text(el,m.pair===-2?m.logs[k].replace(/(?:同心共命|同袍协力)发动/,label+'发动'):m.logs[k]);
           }
         }
@@ -975,7 +1000,13 @@ function create({G,read,panel,btn,popup,close,notify,safe,n,openView,save,key,ac
   }
   function nav(which){
     close();changed=true;page=which;box.scrollTop=0;
-    if(which!==7)leave();else until=performance.now()+1600;
+    if(which!==7)leave();
+    else{
+      const m=match();
+      // Do not lose a manual interrupt while a saved fight loads its sprites.
+      if(!practice&&m&&!m.auto&&B.chargedMove(m))autoRun=false;
+      until=performance.now()+1600;
+    }
     if(box.hidden||!box.classList.contains('bondSheet'))openView('bonds');
     else draw(true);
   }
@@ -1020,7 +1051,9 @@ function create({G,read,panel,btn,popup,close,notify,safe,n,openView,save,key,ac
   }
   function advance(manual){
     if(!active()||!B.turn(G,read(),manual,event=>root.YunBattle?.scenes?.publish(event,fast)))return;
-    changed=true;until=performance.now()+(fast?340:1130);draw();save();
+    const m=data().raid;
+    const armed=!m.status&&B.chargedMove(m)&&!B.surgeAt(m);
+    changed=true;until=performance.now()+(armed?(fast?900:2200):(fast?340:1130));draw();save();
   }
   function handle(k,id,target){
     if(k==='gallery'||k==='enlarge')return portraits(id);

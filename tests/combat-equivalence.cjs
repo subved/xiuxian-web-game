@@ -21,7 +21,7 @@ function legacySnapshot(s){
   }
   return {...s,bonds:old};
 }
-function compare(folder){
+function compare(folder,legacy=false){
   const G=require(path.resolve(folder,'world.js')),B=G.Bonds,hash=createHash('sha256');
   let duels=0,rounds=0;
   // Replay the original forest scene and omit only newer UI preferences
@@ -60,6 +60,11 @@ function compare(folder){
       }
       for(let k=0;k<B.links.length;k++)B.joint(a,k);
       assert.ok(B.begin(G,a,mode,mode===0?i%7:mode===3?a.bonds.party[0]:7));duels++;
+      if(legacy&&mode===0&&a.bonds.raid.rules===64){
+        // Recreate the unchanged V20.57 pre-battle snapshot for the compatibility run.
+        const m=a.bonds.raid;assert.equal(m.moves.style,-1);
+        m.rules=56;m.power=B.previousWorldPower(m.target);delete m.moves;
+      }
       while(B.turn(G,a)){rounds++;absorb(a.bonds.raid)}
       absorb(legacySnapshot(a));
     }

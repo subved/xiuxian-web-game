@@ -42,14 +42,21 @@ function validFight(m:M.Match,b:M.Bonds){
       !a.active.every(i=>num(i,24))||!unique(a.active)||!vec(a.cd,25,10)||!vec(a.factors,25,100000)||
       a.ember!==undefined&&(!a.ember||!num(a.ember.turns,2,1)||!num(a.ember.damage,1e12,1)))return false;
   }
-  if(m.rules!==undefined&&(m.rules!==56||!m.magic))return false;
+  if(m.rules!==undefined&&((m.rules!==56&&m.rules!==64)||!m.magic))return false;
+  if(m.rules===64){
+    const q=m.moves;
+    if(m.kind!==0||form!==undefined||!q||!num(q.reached,2)||!num(q.used,q.reached)||q.used>m.turn||
+      !num(q.broken,q.used)||!num(q.style,4,-1)||!Number.isFinite(q.potency)||q.potency<0||
+      q.potency>(q.style===0?1.56:q.style===2 ? .096 : q.style===3 ? .34 : 0))return false;
+  }else if(m.moves!==undefined)return false;
   if(m.peak!==undefined&&(m.kind!==0||form!==undefined||!num(m.peak,m.max)))return false;
   if(m.drill!==undefined||m.difficulty!==undefined||m.tally!==undefined){
     if(m.kind!==0||typeof m.drill!=='boolean'||!num(m.difficulty!,2)||!m.tally||
       !num(m.tally.uses,m.turn)||!num(m.tally.damage)||!num(m.tally.blocked))return false;
     if(form===undefined){
-      if(m.rules===56){
-        if(m.max!==P.worldHP(m.target)||m.power!==P.worldPower(m.target))return false;
+      if(m.rules===56||m.rules===64){
+        const power=m.rules===64?P.worldPower(m.target):P.previousWorldPower(m.target);
+        if(m.max!==P.worldHP(m.target)||m.power!==power)return false;
       }else if(m.max!==archivedHP(m))return false;
     }
   }

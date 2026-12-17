@@ -81,6 +81,10 @@ function brush(kind,k){
   });
 }
 const effects=['slice','impact','lotus','ice','seal','vine','wing','slice','seal','slice','bolt'];
+// Each threshold has a distinct silhouette. Only the transient turn cue can
+// launch a projectile. Reopening the battle shows the charge, never a replay.
+const bossSigns=[['vine','dart'],['ice','impact'],['wing','spark'],['slice','seal'],
+  ['seal','impact'],['spark','ice'],['bolt','wing'],[],['slice','dart']];
 // Stable roster order. Each technique has a brush, palette and path.
 const signatures=[
   ['ice',0,0],['slice',8,1],['lotus',2,2],['vine',5,3],['impact',9,1],
@@ -270,6 +274,7 @@ root.YunAlliance=function(node,m,sex,bench=false,readActor){
     const cue=event,p=still||!cue?1:motion.progress(pausedAt??f.now,cue);
     const live=p<1,fast=!!cue?.fast,combo=live&&cue.combo;
     const reply=live&&cue.reply>=0,from=reply?places[cue.reply]:null;
+    const move=live&&cue.technique;
     const t=still?0:f.time,fx=(o.particles??1)*(fast?.55:1);
     const impact=wave(p,.229,.478),counter=reply?wave(p,.495,.852):0,recoil=reply?wave(p,.595,.885):0;
     const focus=cue?.actors[cue.focus],star=focus?.id>=0&&focus.cast?signatures[focus.id]:null;
@@ -290,6 +295,16 @@ root.YunAlliance=function(node,m,sex,bench=false,readActor){
     if(m.shield||m.minions)glyph('seal',8,ex,ey-side*.39,side,.46,t*.4);
     if(reply)glyph('seal',skin,ex,ey,side*.86,wave(p,.375,.66)*.79,0,.24);
     put(enemy(pose+phase*3),ex,ey-side*.46,side,side,1-.84*fall,dots?0:-fall*.24);
+    if(m.moves&&!m.status&&B.chargedMove(m)&&!B.surgeAt(m)){
+      glyph('seal',8,ex,ey-107,216,.54,t*.57);
+      glyph(bossSigns[m.target][m.moves.used],skin,ex,ey-106,114,.63+.17*cos(t*5));
+    }
+    if(move){
+      const pulse=wave(p,.31,.88);
+      glyph('seal',move.blocked?8:skin,ex,ey-110,150+130*p,pulse*.88,-p*2.4);
+      if(move.blocked)glyph('slice',8,ex,ey-113,240,pulse,-.34);
+      else glyph(bossSigns[m.target][move.index],skin,ex,ey-119,212,pulse);
+    }
     if(cue?.rebirth&&live){
       glyph('wing',10,ex,ey-145,245,wave(p,.31,.98));
       glyph('glow',8,ex,ey-80,207,wave(p,.42,.91));
@@ -329,6 +344,13 @@ root.YunAlliance=function(node,m,sex,bench=false,readActor){
       }
       put(sprites[j](state.frame),cx,cy,size,size,alpha,dots?0:-down*.46-flinch*.075);
       if(u.frozen)glyph('ice',3,cx,cy,size*.79,.65);
+      if(move&&!move.blocked&&a.hit&&(move.all||j===cue.reply)){
+        const q=unit((p-.43)/.23),r=wave(p,.53,.98);
+        const sign=bossSigns[m.target][move.index];
+        glyph(sign,skin,ex+(cx-ex)*q,170+(cy-170)*q-67*sin(pi*q),90,sin(pi*q),q*.6);
+        glyph(sign,skin,cx,cy,size*(.85+r*.44),r,-.34);
+        if(!fast&&o.quality)glyph('impact',skin,cx,y-8,size*1.4,r,p*2,.36);
+      }
       if(u.guard>0||a.shield&&live)glyph('seal',8,cx,cy,size*.93,.33+.31*flinch,.19*t);
       if(a.heal||a.revive){
         const pulse=wave(p,.045,.675);
@@ -366,9 +388,11 @@ root.YunAlliance=function(node,m,sex,bench=false,readActor){
       const returning=reply&&p>.49;
       const tag=cue.arts&&root.YunElements?.label(cue.arts);
       const ownerName=combo?label:cue.art>=0?root.Yun.spells[cue.art]?.name:'';
-      const name=returning?(spar?B.roster[m.target].skill:m.turn%3===0?B.bosses[m.target][2]:''):
+      const name=move&&p>.49?(move.blocked?'破招 · ':'')+move.name:
+        returning?(spar?B.roster[m.target].skill:m.turn%3===0?B.bosses[m.target][2]:''):
         tag?(ownerName&&ownerName.length<=6?ownerName+' · ':'')+tag:label;
-      if(name)caption(0,name,360,30,combo?'#ffe8a3':'#fff2cd',returning?wave(p,.49,.985):wave(p,0,.52));
+      if(name)caption(0,name,360,30,move&&p>.49?(move.blocked?'#baffdd':'#ffcf9b'):combo?'#ffe8a3':'#fff2cd',
+        returning||move&&p>.49?wave(p,.49,.985):wave(p,0,.52));
       if(p>.211&&p<.75)caption(1,cue.stopped?'封招':cue.rebirth?'涅槃':cue.damage?'−'+number(cue.damage):'护盾',550,95-p*58,combo?'#ffe097':'#fff6d9',wave(p,.211,.75));
       glyph('glow',hue,ex-55,ey-115,combo?249:157,.77*impact);
       glyph(star&&!combo?star[0]:effects[hue],hue,ex-19,ey-118,combo?185:129,impact,.42-p*1.5);
@@ -380,7 +404,7 @@ root.YunAlliance=function(node,m,sex,bench=false,readActor){
         glyph('wing',accent,358,102,110,wave(p,.05,.37)*.65);
       }
       scatter(ex-47,ey-117,Math.ceil((combo?22:12)*fx),unit((p-.241)/.4),hue,129);
-      if(reply){
+      if(reply&&(!move||move.blocked)){
         const q=unit((p-.485)/.178),v=sin(q*pi),tx=from[0],ty=from[1]-from[2]*.44;
         glyph('dart',skin,ex+(tx-ex)*q,180+(ty-180)*q,120,v,Math.atan2(ty-180,tx-ex));
         const form=spar?signatures[m.target][0]:['vine','ice','wing','slice','seal','spark','bolt','impact','slice'][m.target];

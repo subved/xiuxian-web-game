@@ -1,0 +1,150 @@
+'use strict';
+const test=require('node:test'),assert=require('node:assert/strict');
+const {G,role,ui,key}=require('./game-ui.cjs'),{Bonds:B,X}=G;
+const reload=s=>G.restore(JSON.stringify(s));
+function team(n=2,first=0){
+  const s=role(80);s.xp=0;
+  for(const id of [first,2,5,7].slice(0,n-1)){
+    B.meet(s,id);Object.assign(s.bonds.people[id],{points:210,chapter:3});assert.ok(B.join(s,id));
+  }
+  return s;
+}
+function trial(id,size=2,first=0){
+  const s=team(size,first);assert.ok(B.begin(G,s,0,id,0,true));
+  const m=s.bonds.raid;m.auto=false;
+  for(const u of m.team){u.atk=1;u.hp=u.max=1e7;u.def=0}
+  return s;
+}
+function lower(m,pct){
+  const loss=m.hp-Math.floor(m.max*pct/100);
+  assert.ok(loss>=0);m.teamDamage+=loss;m.team[0].dealt+=loss;m.hp-=loss;
+}
+function tick(s,manual=false){
+  let event;assert.ok(B.turn(G,s,manual,x=>event=x));
+  assert.equal(s.bonds.raid.teamDamage,s.bonds.raid.team.reduce((n,u)=>n+u.dealt,0));
+  return event;
+}
+test('八位首领十六种绝招，二至五人血量与攻击相同，跨两道血线先预告再逐轮施放',()=>{
+  assert.deepEqual(B.thresholds,[65,30]);
+  const seen=new Set();
+  for(const id of B.worldIds){
+    const moves=B.bossMoves(id);assert.equal(moves.length,2);
+    for(const move of moves)seen.add(move.name);
+    for(const size of [2,3,4,5]){
+      let s=trial(id,size),m=s.bonds.raid;
+      assert.equal(m.power,B.worldPower(id));assert.ok(m.power>B.previousWorldPower(id));
+      assert.equal(m.max,B.worldHP(id));assert.equal(B.chargedMove(m),undefined);
+      lower(m,29);
+      assert.equal(tick(s).technique,undefined);
+      assert.deepEqual([m.moves.reached,m.moves.used],[2,0]);
+      for(const k of [0,1]){
+        s=reload(s);m=s.bonds.raid;
+        assert.equal(B.chargedMove(m).name,moves[k].name);
+        const c=tick(s).technique;
+        assert.deepEqual([c.index,c.name,c.blocked],[k,moves[k].name,false]);
+        assert.equal(m.moves.used,k+1);
+        if(k===0){
+          if(id===0)assert.ok(m.minions);
+          if(id===1)assert.equal(m.team[0].frozen,1);
+          if(id===4)assert.ok(m.shield);
+          if(id===5)assert.equal(m.charge,1);
+          if(id===8)assert.equal(m.bleed.turns,2);
+        }
+      }
+      assert.equal(B.chargedMove(m),undefined);
+      assert.equal(tick(s).technique,undefined);
+      assert.deepEqual(reload(s),s);
+      B.surrender(s);assert.equal(s.bonds.medals,0);assert.equal(s.bonds.worldDay,-1);
+    }
+  }
+  assert.equal(seen.size,16);
+});
+test('伤害实际扣到本体才越线，回血不重置，最后一击不会触发临死反击',()=>{
+  const s=trial(6),m=s.bonds.raid;
+  lower(m,66);m.shield=1e6;
+  tick(s);assert.equal(m.moves.reached,0);
+  m.shield=0;lower(m,65);tick(s);assert.equal(m.moves.reached,1);
+  m.hp=m.max;assert.equal(tick(s).technique.index,0);
+  lower(m,60);assert.equal(tick(s).technique,undefined);assert.equal(m.moves.reached,1);
+  m.team[0].atk=m.max;
+  const ev=tick(s);assert.ok(ev.defeated);assert.equal(ev.technique,undefined);
+  assert.equal(B.chargedMove(m),undefined);
+  assert.ok(ev.actors.every(a=>a.taken===0));
+});
+test('朱雀涅槃前记下血线，回复后跨过同一血线也不会重复释放',()=>{
+  let s=trial(2);const m=s.bonds.raid;
+  lower(m,20);tick(s);
+  assert.ok(m.hp>m.max*.3);assert.equal(m.phase,1);assert.equal(m.moves.reached,2);
+  s=reload(s);tick(s);tick(s);
+  lower(s.bonds.raid,28);tick(s);tick(s);assert.equal(tick(s).technique,undefined);
+  assert.equal(s.bonds.raid.moves.used,2);
+});
+test('天威优先，绝招顺延。合击只打断当前绝招，暂停读档不丢下一招',()=>{
+  let s=trial(6),m=s.bonds.raid;
+  for(let i=0;i<3;i++)tick(s);
+  lower(m,29);tick(s);assert.ok(B.surgeAt(m));
+  assert.equal(tick(s).technique,undefined);
+  assert.equal(m.moves.used,0);assert.ok(m.logs.some(x=>x.includes('天威降临')));
+  const control=reload(s),armed=tick(control);
+  assert.equal(armed.technique.blocked,false);
+  s=reload(s);m=s.bonds.raid;const block=tick(s,true);
+  assert.ok(block.technique.blocked);
+  assert.ok(block.actors[0].taken<armed.actors[0].taken);
+  assert.deepEqual([m.moves.broken,m.moves.used,m.charge],[1,1,1]);
+  assert.equal(B.chargedMove(m).name,'灭世龙息');
+  const last=tick(s);assert.ok(last.technique.all);assert.ok(last.actors.every(a=>a.hit));
+  assert.deepEqual(reload(s),s);
+});
+test('封招与自动合击均可打断，冻结和吸血等附加效果不会穿过打断',()=>{
+  const s=trial(1),m=s.bonds.raid;lower(m,64);tick(s);m.charge=3;m.auto=true;
+  assert.equal(tick(s).technique.blocked,true);assert.equal(m.team[0].frozen,0);
+  const t=trial(3,2,6),r=t.bonds.raid;
+  lower(r,29);tick(t);tick(t);
+  // 洛凝月在第三轮施法封招。
+  const ev=tick(t);assert.ok(ev.stopped);assert.ok(ev.technique.blocked);
+  assert.ok(ev.actors.every(a=>a.taken===0));assert.equal(r.moves.broken,1);
+});
+test('旧规则 56 按原攻击续战，没有补发招式，试剑台和变阵也没有首领血线',()=>{
+  for(const id of B.worldIds){
+    const s=trial(id),m=s.bonds.raid;
+    m.rules=56;m.power=B.previousWorldPower(id);delete m.moves;
+    lower(m,25);const t=reload(s);
+    for(let k=0;k<4;k++)assert.equal(tick(t).technique,undefined);
+    assert.deepEqual(reload(t),t);
+    t.bonds.raid.power=B.worldPower(id);assert.throws(()=>reload(t));
+  }
+  const s=team();B.begin(G,s,1,7);assert.equal(s.bonds.raid.moves,undefined);
+  s.bonds.raid=null;s.paths.floor=81;
+  assert.ok(B.begin(G,s,0,4,0,true,0));assert.equal(s.bonds.raid.moves,undefined);
+});
+test('世界首领保留战丹倍率，流派和功法在开战时确定，拒绝损坏的招式进度',()=>{
+  const base=team();base.paths.eggs[0]=1;X.act(base,'hatch',0,()=>.4);
+  for(let id=0;id<5;id++){
+    const s=structuredClone(base);s.paths.style=id;s.paths.mastery[id]=10;
+    const t=structuredClone(s);t.paths.medicine[6]=1;assert.equal(X.drink(t,6),'');
+    for(const a of [s,t])assert.ok(B.begin(G,a,0,6,0,true));
+    assert.ok(s.bonds.raid.pet>0);assert.equal(t.bonds.raid.pet,2*s.bonds.raid.pet);
+    const copy=reload(t);copy.paths.style=-1;copy.active=[];
+    for(let n=0;n<3;n++){tick(t);tick(copy)}
+    assert.deepEqual(t.bonds.raid,copy.bonds.raid);
+  }
+  const s=trial(6);
+  for(const o of [{reached:3},{used:1},{broken:1},{potency:-1},{style:5}]){
+    const bad=structuredClone(s);Object.assign(bad.bonds.raid.moves,o);assert.throws(()=>reload(bad));
+  }
+});
+test('出战预览、气血刻度、蓄势文本、手动打断和战报一致',()=>{
+  const p=ui({[key]:JSON.stringify(team())});
+  p.click('#nav-bonds');p.click('page',4);p.click('rehearse',6);
+  assert.match(p.document.querySelector('#popup').textContent,/65%.*惊雷锁魄.*30%.*灭世龙息/);
+  const s=trial(6),m=s.bonds.raid;lower(m,60);tick(s);m.charge=3;
+  const q=ui({[key]:JSON.stringify(s)});
+  q.click('#nav-bonds');q.click('page',4);q.click('page',7);
+  assert.equal(q.document.querySelectorAll('.yGates>b').length,2);
+  assert.equal(q.document.querySelector('[data-a=y-run]').textContent,'继续');
+  q.step(8000);assert.equal(q.state().bonds.raid.turn,m.turn);
+  assert.match(q.document.querySelector('#yTell').textContent,/惊雷锁魄.*可合击打断/);
+  q.click('combo');assert.equal(q.state().bonds.raid.moves.broken,1);
+  q.click('quit');q.click('surrender');
+  assert.match(q.document.querySelector('#sheet').textContent,/首领绝招 1 次，打断 1 次/);
+});

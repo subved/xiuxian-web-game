@@ -52,6 +52,20 @@
 .yBar{display:block;overflow:hidden;background:#dde4dd;margin:6px 0 0;border-radius:9px;height:6px;width:100%}
 .yBar>i{display:block;height:100%;background:linear-gradient(90deg,#29665b,#61a191);border-radius:inherit}
 .yBar.pink>i{background:linear-gradient(90deg,#993d44,#d88268)}
+.yMoveBook{background:#fff8e9;border:1px solid #c1a57280;border-radius:9px;padding:2px 11px}
+.yMoveBook>div{display:flex;gap:11px;align-items:center;padding:8px 0;font-size:.86rem;line-height:1.55}
+.yMoveBook>div+div{border-top:1px solid #b59e7040}
+.yMoveBook b{font:700 1.12rem var(--serif);color:#963e2d;min-width:39px;text-align:center}
+.yMoveBook strong{display:block;color:#533c24;font:700 .97rem/1.5 var(--serif)}
+.yBar.yGates{position:relative;height:9px}
+.yGates b{position:absolute;top:0;bottom:0;width:3px;background:#fff5bd;box-shadow:0 0 0 1px #66382198}
+.yUI #yTell:not([hidden]){white-space:pre-line;font:400 .83rem/1.55 var(--sans);padding:6px 10px;margin-top:6px;border-left:3px solid #a28659;color:#524831;background:#ede9dd;border-radius:3px 7px 7px 3px}
+.yUI #yTell::first-line{font-weight:700;color:#77461f}
+.yUI #yTell[data-ready=yes]:not([hidden]){background:#642d29;border-color:#ecc07c;color:#ffedd6}
+.yUI #yTell[data-ready=yes]::first-line{color:#ffdc91}
+.yUI .yLog .yMoveLog{color:#873a27;font-weight:600}
+.yUI .yLog .yBlockLog{color:#196053;font-weight:600}
+.yGates+.yHealth{flex-wrap:wrap;gap:1px 6px;font-variant-numeric:tabular-nums;font-size:.8rem}
 .yCG{display:block;border-radius:8px;width:100%;aspect-ratio:1.8;background-size:300% 100%;background-color:#d1dfd9}
 /* Legacy atlases have a 2:3 portrait on the left. New images fill the frame. */
 .yFace{display:block;position:relative;width:100%;aspect-ratio:2/3;background:0 0/150% 100% no-repeat;
