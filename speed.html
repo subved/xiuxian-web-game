@@ -1,0 +1,391 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#133d3e">
+<meta name="robots" content="noindex,nofollow">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self'; frame-src 'self' https://yunxiu-wenxian.web.app https://yunxiu-wenxian.firebaseapp.com; img-src data:; base-uri 'none'; form-action 'none'">
+<link rel="icon" href="data:,">
+<title>网络测速 · 云岫问仙</title>
+<style>
+*{box-sizing:border-box}
+:root{font:16px/1.55 system-ui,sans-serif;color:#193d3b;background:#f4f4ec;--ink:#133d3e;--teal:#11675d;--muted:#536967;--line:#d5dfd9}
+body{margin:0}main{max-width:690px;margin:auto;padding:0 16px calc(32px + env(safe-area-inset-bottom))}
+header{position:relative;overflow:hidden;color:white;background:linear-gradient(120deg,#103536,#21615c)}
+.hero{position:relative;max-width:690px;margin:auto;padding:calc(24px + env(safe-area-inset-top)) 22px 52px;isolation:isolate}
+.hero svg{position:absolute;width:67%;height:100%;bottom:0;right:0;z-index:-1}
+.brand{font:600 15px serif;letter-spacing:.26em;color:#f4d9a5}
+h1,h2,p{margin:0}h1{font:700 clamp(28px,6vw,36px)/1.5 'Songti SC','Noto Serif CJK SC',serif;letter-spacing:.065em;margin:7px 0 4px}
+h2{font-size:17px;line-height:1.4;color:var(--ink)}
+.hero p{font-size:14px;color:#e0f4e9;text-shadow:0 1px 4px #133d3e}
+.box{padding:18px;background:#fffefa;border:1px solid #dde5db;border-radius:16px;margin:14px 0;box-shadow:0 4px 15px #194c4510}
+.control{position:relative;margin-top:-32px}
+label,.small,summary,#notice{font-size:13px;color:var(--muted)}
+.fields{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:14px 0}
+select,button,textarea{font:inherit;font-size:16px;max-width:100%}
+select{width:100%;margin-top:5px;min-height:44px;background:#f6f9f5;color:var(--ink);border:1px solid #c6d6cd;border-radius:9px;padding:7px 4px}
+button{width:100%;min-height:47px;border:1px solid var(--teal);color:white;border-radius:10px;background:var(--teal);cursor:pointer;font-weight:600;letter-spacing:.03em}
+:focus-visible{outline:3px solid #ba7c28;outline-offset:3px}
+button:disabled{opacity:.65;cursor:wait}
+#go[data-running]{background:#fdf5e7;border-color:#a5723d;color:#84450e}
+#notice{margin-top:12px}#note{margin-top:7px}
+progress{display:block;accent-color:var(--teal);width:100%;height:7px;margin:13px 0 4px}
+[hidden]{display:none!important}
+.meta{display:flex;justify-content:space-between;align-items:baseline;gap:7px;flex-wrap:wrap}
+.meta span{font-size:13px;color:var(--muted);font-variant-numeric:tabular-nums}
+.panel{margin-top:14px;padding-top:14px;border-top:1px solid var(--line)}
+.panel strong{font-size:15px}.panel b{font-size:14px;color:#0b6b52}.panel b.warn,.warn{color:#a3471e}
+.facts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;text-align:center;padding:11px 3px;background:#edf5f0;border-radius:10px;margin:10px 0}
+.facts span{font-size:12px;color:#455f5c}.facts strong{display:block;font-size:clamp(16px,4.2vw,21px);font-variant-numeric:tabular-nums}
+.facts span+span{border-left:1px solid #ccdcd2}
+summary{padding:9px 0;color:#1b625b;cursor:pointer;font-weight:600}
+details p{margin:5px 0}
+table{width:100%;border-collapse:collapse;font-size:13px;font-variant-numeric:tabular-nums;text-align:right;margin-bottom:6px}
+th{font-size:12px;color:var(--muted);font-weight:500}th:first-child,td:first-child{text-align:left}
+td,th{padding:6px 1px;border-bottom:1px solid #e1e8e2}
+.help{font-size:14px;padding:0 3px;color:#465f5b}.help summary{font-size:14px}
+#copy{background:transparent;color:var(--teal);margin-top:8px}
+textarea{width:100%;background:#fff;color:var(--ink);border:1px solid var(--line);height:145px;margin:8px 0}
+a{color:var(--teal);text-decoration:underline;text-underline-offset:3px}
+.notice{padding:10px 12px;background:#fbf2df;border-radius:8px;font-size:13px;color:#744915}
+footer{border-top:1px solid var(--line);margin-top:17px;padding-top:14px}
+@media(max-width:385px){.box{padding:14px}main{padding-inline:10px}.fields{gap:5px}select{padding-inline:2px}.hero{padding-inline:17px}td,th{font-size:12px}}
+</style>
+</head>
+<body>
+<header>
+<div class="hero">
+<svg viewBox="0 0 360 200" preserveAspectRatio="xMaxYMax slice" aria-hidden="true">
+<circle cx="282" cy="65" r="28" fill="#f8dfad" opacity=".92"/>
+<path fill="#8ab8aa" opacity=".46" d="M8 167L125 104L158 111L222 53L259 86L277 79L310 105L360 68V200H8Z"/>
+<path fill="#a0c6b6" opacity=".35" d="M17 154L136 113L160 121L198 92L230 115L261 104L289 126L355 83L360 88V200H17Z"/>
+<path d="M78 166Q175 118 236 121T360 88V200H78Z" fill="#286157"/>
+<path d="M60 180L172 149L224 156L273 133L304 139L360 98V200H60Z" fill="#174a46"/>
+<path fill="none" stroke="#d7ecdc" opacity=".63" stroke-linecap="round" d="M199 94q20-6 52 2t61-3m-54 15q34-4 66-2m-178 32q40-7 100-3m-72-80 6 1 4-5m11-9 4 1 4-4"/>
+</svg>
+<div class="brand">云岫问仙</div>
+<h1>网络测速</h1>
+<p>检查当前网络访问游戏资源的速度</p>
+</div>
+</header>
+<main>
+<section class="box control">
+<div class="meta"><h2>当前网络</h2><span>选填 · 方便对照</span></div>
+<div class="fields">
+<label>连接方式<select id="link"><option>不确定</option><option>Wi-Fi</option><option>5G</option><option>4G</option><option>有线</option><option>其他</option></select></label>
+<label>运营商<select id="isp"><option>不确定</option><option>电信</option><option>联通</option><option>移动</option><option>广电</option><option>其他</option></select></label>
+<label>所在地区<select id="area"><option>不填写</option></select></label>
+</div>
+<button id="go" type="button">开始测速</button>
+<progress id="meter" max="12" value="0" hidden aria-label="测速进度"></progress>
+<p id="notice" role="status">每轮约 1 MB 流量。请保持页面在前台，测完再换网络。</p>
+<p class="small" id="note">无需登录，不读取游戏存档。结果只在本页显示，关闭后清除。</p>
+<noscript><p>请启用浏览器的 JavaScript 后再试。</p></noscript>
+</section>
+<section id="results" hidden>
+<div id="current" class="box"></div>
+<button type="button" id="copy" hidden>复制测速结果</button>
+<p class="small" id="copied" role="status"></p>
+<textarea id="manual" readonly hidden aria-label="手动复制测速结果"></textarea>
+<details id="previous" class="box" hidden><summary>上次测速</summary><div id="older"></div></details>
+</section>
+<details class="help">
+<summary>怎么对比 Wi-Fi 和手机流量？</summary>
+<p>先测一次，等结果出来再切换网络，更新上方选项并重测。保留最近两轮，点复制后可以自行发给开发者。请勿提供账号、存档或详细地址。</p>
+<p>如果两个测速网址都打不开，请记录时间、网络和浏览器显示的错误码。不能打开的情况无法计入本页。</p>
+</details>
+<details class="help">
+<summary>这些时间代表什么？</summary>
+<p>分别从两个域名取回同一游戏的首页、客户端脚本、洞府背景和战斗主角。只读取文件，不运行游戏。每个域名最多测三次首页，每个文件限时 10 秒。</p>
+<p>首字节从发起请求算到开始接收，下载从收到首字节算到收完正文。摘要取成功样本的中位数。每项单独取中位数，不能相加。</p>
+<p>测速页建连单独列出，可能复用已有连接。页面跳过浏览器的文件缓存，网络节点仍可能有缓存。短横线表示没有可用数据。网络错误不等于证书故障。</p>
+<p>这里不测游戏启动、读档、图片解码和离线结算。测速会向两个游戏域名正常请求文件，不会向服务器提交表单或测速结果。</p>
+</details>
+<footer class="small"><p id="entry"></p><p id="other"></p></footer>
+</main>
+<script>
+'use strict';
+(() => {
+const sites=['https://yunxiu-wenxian.web.app','https://yunxiu-wenxian.firebaseapp.com'];
+const labels=['正式域名 · web.app','对照域名 · firebaseapp.com'];
+const tasks=['首页 1','首页 2','首页 3','客户端','洞府背景','主角点阵'];
+const $=id=>document.getElementById(id);
+const valid=n=>Number.isFinite(n)&&n>=0;
+const ms=n=>valid(n)?Math.round(n):null;
+const diff=(end,start)=>valid(start)&&start>0&&valid(end)&&end>=start?ms(end-start):null;
+const median=values=>{
+  const arr=values.filter(valid).sort((a,b)=>a-b), n=arr.length;
+  return n?ms((arr[(n-1)>>1]+arr[n>>1])/2):null;
+};
+function span(entry){
+  if(!entry)return {};
+  const tcp=entry.connectEnd>entry.connectStart;
+  return {
+    dns:entry.domainLookupEnd>entry.domainLookupStart?diff(entry.domainLookupEnd,entry.domainLookupStart):null,
+    conn:tcp?diff(entry.connectEnd,entry.connectStart):null,
+    tls:tcp&&entry.secureConnectionStart>0?diff(entry.connectEnd,entry.secureConnectionStart):null,
+    first:diff(entry.responseStart,entry.requestStart),
+    body:diff(entry.responseEnd,entry.responseStart),
+    total:entry.responseEnd>0?ms(entry.responseEnd-entry.startTime):null
+  };
+}
+function navigation(){
+  const n=performance.getEntriesByType?.('navigation')?.[0];
+  return n?{...span(n),protocol:/^(h[23]|http\/[12](\.[01])?)$/.test(n.nextHopProtocol)?n.nextHopProtocol:''}:{};
+}
+// Read only the current release's fingerprinted bundle. Never interpret downloaded markup or JS.
+function identify(html){
+  const path=html.match(/\bsrc="(pack\/client-[a-f0-9]{16}\.js)"/);
+  const title=html.match(/<title>云岫问仙[^<]*?\bV([\d.]{1,15})<\/title>/);
+  return title&&path?{version:title[1],client:'/'+path[1]}:null;
+}
+async function request(path,index){
+  const signal=new AbortController();
+  let expired=false;
+  const timer=setTimeout(()=>{expired=true;signal.abort()},10000);
+  const url=new URL(path,location.origin).href;
+  const start=performance.now();
+  try{
+    const res=await fetch(url,{credentials:'omit',cache:'no-store',mode:'same-origin',redirect:'error',referrerPolicy:'no-referrer',signal:signal.signal});
+    const data=await res.arrayBuffer();
+    const end=performance.now();
+    const row={index,total:ms(end-start)};
+    if(res.status!==200)return {...row,error:'HTTP '+res.status};
+    const mime=res.headers.get('content-type')||'';
+    const entry=index<3?identify(new TextDecoder().decode(data)):null;
+    if(!data.byteLength||(index<3?!entry:index===3?!/javascript|ecmascript/i.test(mime):!/^image\/webp/i.test(mime)))
+      return {...row,error:'内容异常'};
+    // Some webviews expose a resource entry one task after the body resolves.
+    await new Promise(resolve=>setTimeout(resolve,0));
+    const e=(performance.getEntriesByName?.(url,'resource')||[]).filter(x=>x.startTime>=start-1&&x.responseEnd>0).pop();
+    const phases=span(e);
+    return {...row,...phases,total:phases.total??row.total,encoded:e?.encodedBodySize>0?e.encodedBodySize:null,entry};
+  }catch{
+    return {index,error:expired?'超时':'网络错误',total:ms(performance.now()-start)};
+  }finally{clearTimeout(timer)}
+}
+async function measure(report){
+  let release;
+  for(let i=0;i<3;i++){
+    const row=await request('/',i);
+    if(row.entry)release=row.entry;
+    const {entry,...result}=row;
+    report({row:result,version:entry?.version});
+  }
+  if(release){
+    const paths=[release.client,'/art/mobile.webp?v=v14.3','/art/dot/h0.webp?v=v20.38'];
+    for(let i=0;i<paths.length;i++)report({row:await request(paths[i],3+i)});
+  }
+  report({done:true});
+}
+// Both Firebase origins serve this same file. The parent controls the target list.
+// The child accepts no URL or player data, and can report only to a known parent.
+const local=sites.indexOf(location.origin);
+if(window.parent!==window){
+  if(location.search==='?probe=1'&&local>=0){
+    const receive=event=>{
+      if(event.source!==parent||!sites.includes(event.origin)||event.data!=='yun-speed-v1')return;
+      window.removeEventListener('message',receive);
+      const send=msg=>parent.postMessage({kind:'yun-speed-v1',...msg},event.origin);
+      send({ready:true,nav:navigation()});
+      measure(send).catch(()=>send({failed:true}));
+    };
+    window.addEventListener('message',receive);
+  }
+  return;
+}
+const elem=(tag,text,cls)=>{
+  const el=document.createElement(tag);
+  if(text!=null)el.textContent=text;
+  if(cls)el.className=cls;
+  return el;
+};
+const value=n=>valid(n)?String(n):'—';
+const fmt=n=>valid(n)?n+' ms':'—';
+const success=r=>!r.error;
+const home=t=>t.rows.filter(r=>r.index<3&&success(r));
+const mid=(t,k)=>median(home(t).map(r=>r[k]));
+const summary=t=>[mid(t,'total'),mid(t,'first'),mid(t,'body')];
+const short=['首页总耗时','等待首字节','正文下载'];
+function status(t){
+  if(t.issue)return t.issue;
+  const a=home(t).length, n=t.rows.length;
+  if(!t.done)return n?'已测 '+n+'/6':'正在连接';
+  return '首页 '+a+'/3 · 资源 '+(a?t.rows.filter(r=>r.index>=3&&success(r)).length+'/3':'未测');
+}
+function navText(n){
+  const s=[];
+  if(n.protocol)s.push(n.protocol);
+  if(valid(n.dns))s.push('解析 '+fmt(n.dns));
+  if(valid(n.conn))s.push('建连 '+fmt(n.conn));
+  if(valid(n.tls))s.push('其中 TLS '+fmt(n.tls));
+  if(!valid(n.conn))s.push('连接复用或无分段数据');
+  if(valid(n.first))s.push('请求等待 '+fmt(n.first));
+  return s.join(' · ');
+}
+function describe(t){
+  if(t.issue==='手动停止')return '已保留停止前收到的数据。';
+  if(t.issue)return '无法区分网络、浏览器限制或站点故障。';
+  if(!t.done)return '正在取回游戏文件，请保持页面在前台。';
+  if(!home(t).length)return '首页未能完整取回，已跳过大文件。可以换网络后再测。';
+  if(t.rows.some(r=>r.error))return '部分请求未成功，请展开明细查看。';
+  const times=summary(t);
+  if(!valid(times[1])||!valid(times[2]))return '已取回文件，浏览器没有提供完整的分段时间。';
+  return '本轮用时最长的文件是'+tasks[t.rows.reduce((a,b)=>a.total>=b.total?a:b).index]+'。';
+}
+function renderRound(box,round){
+  const expanded=Array.from(box.querySelectorAll('details')).map(d=>d.open);
+  box.textContent='';
+  const head=elem('div',null,'meta');
+  head.append(elem('h2',round.network),elem('span',round.time));
+  box.append(head);
+  if(round.interrupted)box.append(elem('p','曾切到后台，计时可能偏长，建议保持前台重测。','notice'));
+  if(round.stopped)box.append(elem('p','已停止，本轮仅显示收到的数据。','notice'));
+  round.parts.forEach((t,i)=>{
+    const panel=elem('div',null,'panel'),line=elem('div',null,'meta');
+    line.append(elem('strong',labels[i]),elem('b',status(t),t.issue||t.rows.some(r=>r.error)?'warn':''));
+    panel.append(line);
+    if(home(t).length){
+      const facts=elem('div',null,'facts');
+      summary(t).forEach((val,k)=>{
+        const name=elem('span',short[k]);name.prepend(elem('strong',fmt(val)));facts.append(name);
+      });
+      panel.append(facts);
+    }
+    panel.append(elem('p',describe(t),'small'));
+    const d=elem('details');
+    const title='分段明细'+(t.version?' · V'+t.version:'');
+    d.append(elem('summary',title));
+    if(t.nav)d.append(elem('p','探测页 · '+navText(t.nav),'small'));
+    const table=elem('table'),row=elem('tr');
+    for(const k of ['文件','总计','等首字节','下载','结果'])row.append(elem('th',k));
+    table.append(row);
+    for (let j=0;j<tasks.length;j++){
+      const r=t.rows.find(x=>x.index===j),tr=elem('tr');
+      const last=r?r.error||'200':t.done?'未测':'等待';
+      [tasks[j],value(r?.total),value(r?.first),value(r?.body),last].forEach(k=>tr.append(elem('td',k)));
+      if(r?.error)tr.className='warn';
+      table.append(tr);
+    }
+    d.append(table,elem('p','耗时单位为毫秒。总计包含请求准备时间，可能复用连接。','small'));
+    d.open=Boolean(expanded[i]);panel.append(d);box.append(panel);
+  });
+}
+function asText(round){
+  const lines=[round.time+' · '+round.network+(round.stopped?' · 已停止':'')+(round.interrupted?' · 曾切到后台':'')];
+  round.parts.forEach((t,i)=>{
+    lines.push(labels[i]+(t.version?' V'+t.version:'')+'  '+status(t));
+    if(t.nav)lines.push('探测页 '+navText(t.nav));
+    if(home(t).length)lines.push('首页中位数 '+summary(t).map(value).join('/'));
+    t.rows.forEach(r=>lines.push(tasks[r.index]+' '+(r.error||'200')+' '+[r.total,r.first,r.body].map(value).join('/')+(r.encoded?' '+Math.round(r.encoded/1000)+' KB':'')));
+  });
+  return lines.join('\n');
+}
+for(const province of '北京 天津 河北 山西 内蒙古 辽宁 吉林 黑龙江 上海 江苏 浙江 安徽 福建 江西 山东 河南 湖北 湖南 广东 广西 海南 重庆 四川 贵州 云南 西藏 陕西 甘肃 青海 宁夏 新疆 香港 澳门 台湾 海外'.split(' ')){
+  $('area').append(elem('option',province));
+}
+if(local<0||!window.fetch||!window.AbortController||!window.TextDecoder){
+  $('go').disabled=true;
+  $('notice').textContent='请使用较新版本的浏览器打开游戏站的测速网址。';
+  return;
+}
+const opening=navigation();
+$('entry').textContent='本页首次载入 · '+labels[local]+' · '+fmt(opening.total)+'。'+navText(opening);
+const other=elem('a','打开另一测速网址');
+other.href=sites[1-local]+'/speed.html';other.target='_blank';other.rel='noopener noreferrer';
+$('other').append(other,' · 两个网址都只用于测速');
+const selects=['link','isp','area'].map($);
+const go=$('go'),meter=$('meter'),notice=$('notice'),copy=$('copy');
+let current,previous,active=false,stopProbe;
+function probe(i,part,paint){
+  return new Promise(resolve=>{
+    const origin=sites[i],frame=elem('iframe');
+    frame.hidden=true;frame.title='测速 '+(i+1);frame.referrerPolicy='no-referrer';
+    let closed=false,ready=false,timer;
+    function finish(issue){
+      if(closed)return;
+      closed=true;part.done=true;part.issue=issue;
+      clearTimeout(timer);window.removeEventListener('message',listen);frame.remove();stopProbe=null;
+      paint();resolve();
+    }
+    function watch(duration,message){
+      clearTimeout(timer);timer=setTimeout(()=>finish(message),duration);
+    }
+    function listen(event){
+      const msg=event.data;
+      if(closed||event.source!==frame.contentWindow||event.origin!==origin||msg?.kind!=='yun-speed-v1')return;
+      if(msg.ready&&!ready){
+        ready=true;part.nav=msg.nav;
+      }else if(ready&&msg.row&&msg.row.index===part.rows.length&&part.rows.length<tasks.length){
+        part.rows.push(msg.row);
+        if(msg.version)part.version=msg.version;
+      }else if(msg.done&&ready){finish('');return}
+      else if(msg.failed){finish('检测中断');return}
+      else return;
+      watch(12800,'等待响应超时');
+      paint();
+    }
+    stopProbe=()=>finish('手动停止');
+    window.addEventListener('message',listen);
+    frame.onload=()=>{if(!closed&&!ready)frame.contentWindow?.postMessage('yun-speed-v1',origin)};
+    frame.onerror=()=>finish('探测页未载入');
+    // Never use a user-provided host, query string, referrer or arbitrary ping target.
+    frame.src=origin+'/speed.html?probe=1';
+    watch(12000,'探测页未响应');
+    document.body.append(frame);
+  });
+}
+function paint(){
+  renderRound($('current'),current);
+  meter.value=current.parts.reduce((n,p)=>n+(p.done?6:p.rows.length),0);
+  const t=current.parts[current.parts.length-1];
+  if(t&&!t.done)notice.textContent=labels[current.parts.length-1]+' · '+(t.nav?'正在测试'+(tasks[t.rows.length]||'结果'):'正在建立连接')+'…';
+}
+document.addEventListener('visibilitychange',()=>{
+  if(active&&document.hidden)current.interrupted=true;
+});
+go.onclick=async()=>{
+  if(active){current.stopped=true;stopProbe?.();return}
+  active=true;
+  previous=current;
+  current={time:new Date().toLocaleString('zh-CN',{hour12:false}),network:selects.map(el=>el.value).join(' · '),parts:[]};
+  $('previous').hidden=!previous;$('previous').open=false;
+  if(previous)renderRound($('older'),previous);
+  $('results').hidden=false;copy.hidden=true;$('copied').textContent='';
+  $('manual').hidden=true;$('manual').value='';
+  selects.forEach(el=>el.disabled=true);
+  go.dataset.running='1';go.textContent='停止测速';meter.hidden=false;meter.value=0;
+  try{
+    for(let i=0;i<sites.length&&!current.stopped;i++){
+      const part={rows:[],done:false};
+      current.parts.push(part);paint();
+      await probe(i,part,paint);
+    }
+    notice.textContent=current.stopped?'已停止。可以重新测速。':'本轮结束。切换网络并更新选项后，可再测一次。';
+  }catch{
+    current.stopped=true;stopProbe?.();notice.textContent='测速中断，请换浏览器或网络后重试。';
+  }finally{
+    active=false;stopProbe=null;meter.hidden=true;delete go.dataset.running;
+    go.textContent='重新测速';copy.hidden=false;copy.textContent=previous?'复制两轮结果':'复制测速结果';
+    selects.forEach(el=>el.disabled=false);
+    paint();
+  }
+};
+copy.onclick=async()=>{
+  const text=['云岫问仙 · 网络测速','单位 ms · 总计/请求等首字节/下载','首次打开 '+labels[local]+' '+fmt(opening.total)+' · '+navText(opening),...[previous,current].filter(Boolean).map(asText)].join('\n');
+  const round=current;
+  try{
+    await navigator.clipboard.writeText(text);
+    if(round===current)$('copied').textContent='已复制，请自行选择是否分享。';
+  }catch{
+    if(round!==current)return;
+    const field=$('manual');field.value=text;field.hidden=false;field.focus();field.select?.();
+    $('copied').textContent='浏览器不支持直接复制，请长按下方文字复制。';
+  }
+};
+})();
+</script>
+</body>
+</html>
