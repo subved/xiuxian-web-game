@@ -38,7 +38,7 @@ function build(stored,mode='ok',live=false){
   const load=window.YunPixiFactory;
   if(mode==='lazy')delete window.YunPixiFactory;
   vm.runInContext(controls,ctx);
-  for(const f of ['journey.js','game.js'])vm.runInContext(src(f),ctx);
+  for(const f of ['journey.js','alchemy.js','game.js'])vm.runInContext(src(f),ctx);
   const get=q=>document.querySelector(q),click=q=>get(q).dispatchEvent(new Event('click',{bubbles:true}));
   return {get,click,writes,ctrl:window.YunBattle,trial:window.YunTrial,
     supply(){window.YunPixiFactory=load;get(engineSelector).onload()},

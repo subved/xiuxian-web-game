@@ -152,8 +152,8 @@
   }
   const pills = [
     {name:'聚灵丹', icon:2, cost:65, seconds:60, cooldown:300000, desc:'获得 60 秒常驻静修的修为，不受限时丹药加成。调息 5 分钟，期间可照常破境。'},
-    {name:'赤阳丹', icon:12, cost:95, desc:'攻击提高 40%，持续 10 分钟。重复服用延长时间。'},
-    {name:'清心丹', icon:13, cost:110, desc:'静修速度 +'+clearBonus+'%，持续 10 分钟。重复服用延长时间，遇凝元丹暂停并保留剩余药效。'}
+    {name:'赤阳丹', icon:12, cost:95, desc:'攻击 +40% · 每枚 10 分钟'},
+    {name:'清心丹', icon:13, cost:110, desc:'静修速度 +'+clearBonus+'% · 每枚 10 分钟，凝元丹优先'}
   ];
   const schools = [
     { name:'青云剑宗', element:'金', motto:'一剑乘风，万里青云。', perk:'攻击 +15%', skill:'金修', style:'剑气斩杀' },
@@ -478,7 +478,7 @@
   // Match gain()'s millionths of XP to avoid losing a millisecond to float drift.
   const earnTime=(amount,speed)=>amount>0?Math.max(1,Math.ceil(Math.round(amount*1e6)/Math.round(speed*1000))):0;
   // Project this rank only. Keep the same expiration boundaries as advance().
-  // No future kills, taps, consumables or switches of gear are assumed.
+  // Include committed doses, but no unplanned pills, kills or changes of gear.
   function forecast(s,equipment=s.equip){
     const sources=[],pct=bonuses(s,equipment,sources).speed-timedBonus(s);
     const permanent=rateAt(s.lv,pct),current=rateAt(s.lv,pct+timedBonus(s));
@@ -487,14 +487,24 @@
     const queue=[];
     if(s.paths.effects[0]>s.clock)queue.push(['凝元丹',X.essenceBonus,s.paths.effects[0]-s.clock]);
     if(s.buffs[2]>s.clock)queue.push(['清心丹',clearBonus,s.buffs[2]-s.clock]);
-    let due=remaining,elapsed=0;
-    for(const [,value,ms] of queue){
-      if(!due)break;
-      const speed=rateAt(s.lv,pct+value),time=earnTime(due,speed);
-      if(time<=ms){elapsed+=time;due=0;break}
-      elapsed+=ms;due-=ms*speed/1000;
+    let due=remaining,elapsed=0,doses=s.queuedPills||0,next=s.buffs[0]-s.clock;
+    // Count the cooldown at real time even while a weaker speed effect is paused.
+    for(const [,value,ms] of [...queue,['',0,Infinity]]){
+      if(due<=0)break;
+      const speed=rateAt(s.lv,pct+value),end=elapsed+ms;
+      while(due>0&&elapsed<end){
+        const time=earnTime(due,speed);
+        const step=Math.min(time,end-elapsed,doses?next-elapsed:Infinity);
+        elapsed+=step;
+        if(step===time){due=0;break}
+        due=Math.round((due-step*speed/1000)*1e6)/1e6;
+        if(doses&&elapsed===next){
+          due-=Math.round(permanent*pills[0].seconds);
+          doses--;next+=pills[0].cooldown;
+        }
+      }
     }
-    const wait=elapsed+earnTime(due,permanent);
+    const wait=elapsed;
     return {pct,sources,permanent,current,queue,remaining,xpTime:wait,wait,saved:Math.max(0,plain-wait)};
   }
   // Only earlier ranks can bank surplus XP for future ranks.
@@ -519,6 +529,7 @@
     // Integer additions avoid drift between short ticks and offline settlement.
     s.xp=s.xp+value<9e9?(Math.round(s.xp*1e6)+Math.round(value*1e6))/1e6:s.xp+value;
     ascend(s);
+    if(s.queuedPills&&practiceStop(s))returnDoses(s);
   }
   function breathe(s){
     if(s.lv===MAX)return '道已圆满';
@@ -543,9 +554,9 @@
     const a=bonuses(s,equipment);
     const [weapon,armor,jade,ring]=equipment.map(it=>boost(s,it));
     const atk=Math.round((22*b+weapon+ring)*(1+a.atk/100)*(s.sect===0?1.15:1)*(s.buffs[1]>s.clock?1.4:1));
-    const def=Math.round((5*b+armor)*(1+a.def/100));
+    const def=Math.round((5*b+armor)*(1+a.def/100)*(s.paths.effects[4]>s.clock?1.18:1));
     const hp=Math.round((175*b+jade)*(1+a.hp/100)*(s.sect===2?1.25:1));
-    const crit=Math.min(100,10+Math.min(15,Math.floor(s.lv/4))+a.crit);
+    const crit=Math.min(100,10+Math.min(15,Math.floor(s.lv/4))+a.crit+(s.paths.effects[3]>s.clock?6:0));
     const critDmg=160+a.critDmg;
     const link=resonance(s.active);
     const total=s.active.reduce((v,id)=>{
@@ -709,12 +720,21 @@
   }
   // Simulation callers select a worn item by position, just like unequip().
   const forge=(s,i,rng)=>s.equip[i]?forgeItem(s,s.equip[i].id,rng):'该部位还没有装备';
-  function craft(s,i){
-    if(s.stones<pills[i].cost)return '灵石不足，通关秘境可获得灵石';
-    s.stones-=pills[i].cost;s.pills[i]++;s.crafted++;X.record(s.paths,1);return '';
+  function craftQuote(s,i,count=1){
+    if(!Number.isInteger(i)||!pills[i]||(count!==1&&count!==X.brewBatch))return null;
+    const herbs=count*X.basicHerbs,stones=pills[i].cost*count;
+    return {name:pills[i].name,herbs,stones,ready:s.paths.herbs>=herbs&&s.stones>=stones};
   }
-  function consume(s,i){
-    if(!s.pills[i])return '丹药不足';
+  function craft(s,i,count=1){
+    const q=craftQuote(s,i,count);
+    if(!q)return '丹方或数量无效';
+    if(s.paths.herbs<q.herbs)return '灵草不足，还差 '+(q.herbs-s.paths.herbs)+' 株';
+    if(s.stones<q.stones)return '灵石不足，通关秘境可获得灵石';
+    s.paths.herbs-=q.herbs;s.stones-=q.stones;s.pills[i]+=count;s.crafted+=count;
+    X.record(s.paths,1,count);return '';
+  }
+  function consume(s,i,silent=false){
+    if(!Number.isInteger(i)||!s.pills[i])return '丹药不足';
     if(i===0||i===2){const stop=practiceStop(s);if(stop)return stop}
     if(i===0&&s.buffs[0]>s.clock)return '聚灵丹药力尚未化开';
     s.pills[i]--;
@@ -722,7 +742,30 @@
       gain(s,instant(s,pills[0].seconds));
       s.buffs[0]=s.clock+pills[0].cooldown;
     }else s.buffs[i]=Math.max(s.clock,s.buffs[i])+600000;
-    log(s,'服用'+pills[i].name+'。','jade');return '';
+    if(!silent)log(s,'服用'+pills[i].name+'。','jade');
+    return '';
+  }
+  // Only explicitly reserved pills can trigger on cooldown. Never pull from
+  // future drops or the supply needed for a breakthrough.
+  const doseLimit=Math.floor(CAP/pills[0].cooldown);
+  function reserveDose(s){
+    if(s.buffs[0]<=s.clock)return consume(s,0);
+    const stop=practiceStop(s);if(stop)return stop;
+    if(!s.pills[0])return '聚灵丹不足';
+    if(s.queuedPills>=doseLimit)return '续服已排满一天';
+    s.pills[0]--;s.queuedPills=(s.queuedPills||0)+1;return '';
+  }
+  function returnDoses(s){
+    const count=s.queuedPills||0;
+    s.pills[0]+=count;delete s.queuedPills;return count;
+  }
+  function advanceDose(s){
+    if(practiceStop(s)){returnDoses(s);return 0}
+    if(s.buffs[0]>s.clock)return 0;
+    const xp=instant(s,pills[0].seconds);
+    s.queuedPills--;if(!s.queuedPills)delete s.queuedPills;
+    gain(s,xp);s.buffs[0]=s.clock+pills[0].cooldown;
+    return xp;
   }
   function join(s,i){
     if(!Number.isInteger(i)||!schools[i])return '无此宗门';
@@ -1282,12 +1325,13 @@
     const dungeon=isDungeon(s.run)?s.run:null,speedAtStart=battleSpeed(s,offline);
     const priorWins=dungeon?.wins||0,priorPills=battle?.pills.reduce((a,v)=>a+v,0)||0;
     const end=s.clock+practice;
-    let amount=0,event=null,dungeonTime=0,steps=0;
+    let amount=0,event=null,dungeonTime=0,steps=0,doses=0;
     const x=s.paths,startMat=[x.herbs,x.iron,x.wisdom,x.fruit,s.crafted,x.runes,x.sand];
     if(s.auto&&ready(s)&&!atGate(s))ascend(s);
     while(s.clock<end) {
       const speed=rate(s),b=s.run;
       let step=Math.min(end-s.clock,60000-x.rest);
+      if(s.queuedPills&&s.buffs[0]>s.clock)step=Math.min(step,s.buffs[0]-s.clock);
       if(x.effects[0]>s.clock)step=Math.min(step,x.effects[0]-s.clock);
       if(s.buffs[2]>s.clock)step=Math.min(step,s.buffs[2]-s.clock);
       // Split at the precise XP boundary so the next step uses the new rate.
@@ -1295,6 +1339,10 @@
       if(b)step=Math.min(step,Math.ceil((turnMs-b.elapsed)/speedAtStart));
       s.clock+=step;
       if(s.lv<MAX){const add=step*speed/1000;amount+=add;gain(s,add)}
+      if(s.queuedPills){
+        const added=advanceDose(s);
+        if(added){amount+=added;doses++}
+      }
       X.clock(s,step,rng);
       if(b&&b===dungeon)dungeonTime+=step;
       if(b){
@@ -1309,6 +1357,7 @@
       const met=hadBonds?undefined:s.bonds.people.find(Boolean)?.met;
       Bonds.tick(s,!hadBonds&&met!==undefined?Math.max(0,end-met):practice);
     }
+    if(doses)log(s,'续服聚灵丹 ×'+doses+'。','jade');
     if(gap>=60000){
       if(offline)log(s,'离线修炼 '+Math.floor(practice/60000)+' 分钟，修为 +'+Math.floor(amount)+'。','jade');
       const materials=[x.herbs,x.iron,x.wisdom,x.fruit,s.crafted,x.runes,x.sand].map((v,i)=>v-startMat[i]);
@@ -1419,6 +1468,11 @@
     if(s?.v===1||s?.v===2)throw Error('灵根版本不支持旧版存档');
     if(s?.v===3&&s.sameSexRomance===undefined)s.sameSexRomance=false;
     if(s?.v===3){
+      // The first three recipes use the same grade and effect indices as V20.61.
+      const x=s.paths;
+      if(Array.isArray(x?.medicine)&&x.medicine.length===9&&Array.isArray(x.effects)&&x.effects.length===3){
+        x.medicine.push(0,0,0,0,0,0);x.effects.push(0,0);
+      }
       migrateSlots(s,s,'active');
       if(Array.isArray(s.plans))for(const p of s.plans)migrateSlots(s,p,'skills');
       migrateSlots(s,s.bonds?.raid?.magic,'active');
@@ -1612,6 +1666,9 @@
     if(s.lv===MAX)s.xp=0;
     const calendar=s.calendarThrough>s.clock?{...s,clock:s.calendarThrough}:s;
     if(s.bonds!==undefined&&!Bonds?.validate(calendar))throw Error('仙缘存档无效');
+    if(s.queuedPills!==undefined&&(!integer(s.queuedPills,doseLimit)||!s.queuedPills||
+      s.buffs[0]<=s.clock||s.buffs[0]-s.clock>pills[0].cooldown||s.pills[0]+s.queuedPills>1e12))throw Error('聚灵丹续服记录无效');
+    if(s.paths.effects[3]>s.clock&&s.paths.effects[4]>s.clock)throw Error('战丹药效冲突');
     const {market}=s.paths;
     if(market!==undefined&&(!market||!integer(market.day,2e6)||!integer(market.used,X.marketLimits[realm(s.lv)])||market.used%5))throw Error('坊市记录无效');
     if(!X.validCollection(s))throw Error('洞府收藏记录无效');
@@ -1661,7 +1718,7 @@
     X,startTower,startVow,moveFor,monsterSkills,makeGear,legend,rollMods,clampLife,
     fresh,restore,syncSavedClock,rate,forecast,practiceStop,instant,breath,ringBonus,log,gain,ascend,breathe,boost,stats,skillFactor,spellHealFactor,price,
     forgeCosts,ironCosts,forgeIron,insightCost,forgeRates,forgePity,forgeChance,forgePrice,itemForgePrice,gearById,forgeItem,sellPrice,item,itemName,isBetter,keep,equip,
-    bestSet,equipAll,recycleList,recycle,forge,craft,consume,join,learn,toggleSkill,claim,lock,monster,start,finish,beat,assist,advance,
+    bestSet,equipAll,recycleList,recycle,forge,craftQuote,craft,consume,doseLimit,reserveDose,returnDoses,join,learn,toggleSkill,claim,lock,monster,start,finish,beat,assist,advance,
     pendingResult,autoDungeon,battleSpeed,turnMs,setSpeed,setRepeat,settlement};
   X.bind(api);
   if(typeof module!=='undefined'&&module.exports)module.exports=api;

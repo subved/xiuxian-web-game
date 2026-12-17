@@ -202,9 +202,13 @@ function forgeNotice({success,picture,caption,name,level,pity}){
   FX?.forgeResult(picture,success);
 }
 const R=G.Road,X=G.X;
-let J,FX,Y,menu,pages;
+let J,FX,Y,menu,pages,dan;
 function mountViews(){
   J=window.YunJourney({G,read:()=>s,panel,btn,chip,icon,beast,openView,popup,close,notify,detail,duration,n,short,zoneInfo,visual:(...args)=>FX?.journey(...args)});
+  dan=window.YunAlchemy({G,read:()=>s,tab:()=>pillTab,tabs:J.tabs,btn,chip,panel,n,put,duration,total:pillCount,paceHint,notify,popup,close,
+    confirming:()=>modal==='danBatch'&&el.open,reward:id=>FX?.reward('craft',id),visual:(...args)=>FX?.journey(...args),
+    active:()=>view==='pills'&&!document.hidden&&!paused&&!blocked&&!mounting&&!replayQueue.length&&!el.open&&!$('rite')?.open,
+    prepare:update,promote:announce,flush(){drawHUD();drawSheet();save()}});
   FX=window.YunPresentation?.create({get:()=>({state:s,view,modal,paused}),btn,icon,pet:i=>J.buddyPic(i),popup,notify,forgeNotice,toggle,close,G});
   Y=window.YunFriends?.create({G,read:()=>s,panel,btn,popup,close,notify,safe,n,openView,save,
     key:KEY,returnTower:()=>J.jump(8),active:()=>view==='bonds'&&!paused&&!replayQueue.length&&!document.hidden&&!el.open});
@@ -216,6 +220,7 @@ function mountViews(){
 }
 function glow(id,on){$('nav-'+id).querySelector('.dot').hidden=!on}
 function popup(title,markup,key='info'){
+  dan?.cancel();
   if(modal==='roles')window.YunArrival?.stop();
   modal=key;
   el.dataset.page=key;
@@ -304,6 +309,7 @@ function drawHUD(){
   FX?.mix();
 }
 function openView(which,sub=0){
+  dan?.cancel();
   close();
   if(view==='bonds'&&which!=='bonds')Y?.leave();
   $('sheet').classList.toggle('bondSheet',which==='bonds');
@@ -328,12 +334,13 @@ function panel(title,inner,extra='',topic=''){
   return `<div class="panelTitle">${help}<span class="orn"></span><h2>${title}</h2><span class="orn mirror"></span><button aria-label="回到洞府" class="cross" data-a="home">${ico('close')}</button></div><div class="content ${extra}">${inner}</div>`;
 }
 function drawSheet(reset=false) {
+  if(view==='pills'&&dan.holding())return;
   if(view==='home')return;
   if(view==='bonds')return Y.draw(reset);
   if(view==='zones'&&s.run){
     battle(reset);FX?.encounter();return;
   }
-  const render={journey:J.render,zones:adventure,bag:bag,sect:schools,spells:skills,pills:alchemy}[view];
+  const render={journey:J.render,zones:adventure,bag:bag,sect:schools,spells:skills,pills:dan.render}[view];
   const pos=reset?0:$('sheet').scrollTop;
   const markup=render();
   if(reset||$('sheet')._last!==markup){
@@ -1044,7 +1051,8 @@ function paceHint(f){
 }
 function drawRates(){
   const f=G.forecast(s),max=s.lv===G.MAX;
-  const dose=f.queue.map(([name,bonus,ms],i)=>`<div class="rateRow"><span>${name} · ${i?'待生效':'生效中'} ${duration(ms)}</span><b>+${bonus}%</b></div>`).join('');
+  const reserve=s.queuedPills?'<div class="rateRow"><span>聚灵丹 · 待服 '+s.queuedPills+' 枚</span><b>下次 '+duration(s.buffs[0]-s.clock)+'</b></div>':'';
+  const dose=reserve+f.queue.map(([name,bonus,ms],i)=>`<div class="rateRow"><span>${name} · ${i?'待生效':'生效中'} ${duration(ms)}</span><b>+${bonus}%</b></div>`).join('');
   html('practiceBody',`<div class="paceBox">
       <small>${max?'九境圆满':G.rank(s.lv)+' · 当前静修'}</small>
       <strong>${max?'渡劫九重':f.current+' 修为 / 秒'}</strong>
@@ -1052,7 +1060,7 @@ function drawRates(){
     ${max?'<p class="hint">旧装备的聚气词条已保留，满级后不计入评分。洗练未锁定的聚气或重铸装备会永久移除该词条。</p>':`
       <div class="paceTimes"><span>本重所需<b>${n(G.need(s.lv))}</b></span><span>${f.remaining?'当前修为':'结余修为'}<b>${n(f.remaining?s.xp:s.xp-G.need(s.lv))}</b></span></div>
       <div class="rateRow total"><strong>本重圆满</strong><b>${f.wait?'约 '+shortTime(f.wait):'已圆满'}</b></div>
-      <small class="paceNote">已计入剩余药效。按当前配装连续静修估算，未计后续服丹、战斗和破境材料。</small>
+      <small class="paceNote">按当前配装估算，计入现有药效和待服聚灵丹，未计战斗和破境材料。</small>
       <h4>常驻加成 · +${f.pct}%</h4>
       <div class="rateRow"><span>境界基础</span><b>${+R.baseRate(s.lv).toFixed(4)}/秒</b></div>
       ${f.sources.map(([name,v])=>`<div class="rateRow"><span>${name}</span><b>+${v}%</b></div>`).join('')}
@@ -1063,108 +1071,6 @@ function drawRates(){
 }
 // Inventory and effects stay in their original save slots. Only the display combines them.
 const pillCount=()=>sum(s.pills)+sum(s.paths.medicine);
-const pillGrades=['下品','上品','极品'];
-const pillSections=[['基础丹药',basicPills],['进阶灵丹',advancedPills],['自动炼丹',autoPills],['药效管理',pillEffects]];
-function alchemy(){
-  return panel('丹房',`<div class="jHead">${btn('journey','‹ 万象','link')}<span>共 <b class="gold">${n(pillCount())}</b> 枚丹药</span>${chip(s.stones)}</div>
-    ${J.tabs('pillTab',pillSections.map(([title])=>title),pillTab)}
-    ${pillSections[pillTab][1]()}`,'alchemy','alchemy');
-}
-function ratesLink(){
-  return `<button class="paceLink" data-a="rates"><span id="pillHint">${paceHint(G.forecast(s))}</span><b>修速明细 ›</b></button>`;
-}
-function basicPills(){
-  return ratesLink()+G.pills.map((p,i)=>`<div class="spell pill"><div class="token">${icon(p.icon)}</div><div class="spdesc"><h4>${p.name} <small>× ${n(s.pills[i])}</small></h4><p>${p.desc}</p>
-    <small class="jade" id="pill-info-${i}">${pillStatus(i)}</small></div>
-    <div class="spBtns">${btn('craft','炼制'+chip(p.cost),'btn smallbtn',i)}${btn('use','服用','btn primary smallbtn',i,pillDisabled(i))}</div></div>`).join('')+
-    '<p class="hint">基础丹药 · 炼制成功率 100%</p>';
-}
-function kilnLink(){
-  const level=s.paths.build[3];
-  return `<div class="jPrompt">${level?'丹炉 '+level+' 级':'请先在洞府建造丹炉'}${btn('x-go',level?'洞府经营':'前往建造','link',1)}</div>`;
-}
-function medicineStock(i){
-  const stock=s.paths.medicine.slice(i*3,i*3+3);
-  return {total:sum(stock),grade:[2,1,0].find(q=>stock[q]),text:stock.map((v,q)=>pillGrades[q]+' '+n(v)).join(' · ')};
-}
-function takeMedicine(i,grade){
-  const stop=i===0&&G.practiceStop(s);
-  return btn('x-drink',stop?'修为已足':grade==null?'暂无灵丹':'服'+pillGrades[grade],'btn primary smallbtn',i*3+(grade??0),grade==null||!!stop);
-}
-function advancedPills(){
-  const a=s.paths,level=a.build[3];
-  return (level?`<div class="jPrompt"><span>丹炉 ${level} 级 · 成功率 ${X.success(a)}%</span><span>灵草 ${n(a.herbs)} · 玄铁 ${n(a.iron)} · 灵果 ${n(a.fruit)}</span></div>`:kilnLink())+
-    X.medicines.map(([name,desc,lv],i)=>{
-      const stock=medicineStock(i),locked=s.lv<lv;
-      const q=X.brewQuote(s,i),batch=X.brewQuote(s,i,X.brewBatch);
-      return `<div class="spell pill"><div class="token">${icon(G.pills[i].icon)}</div>
-        <div class="spdesc"><h4>${name} <small>${stock.text}</small></h4><p>${desc}</p>
-        <small>每炉需灵草 ${q.herbs}${q.iron?' · 玄铁 '+q.iron:''}${q.fruit?' · 灵果 '+q.fruit:''}</small>
-        <small class="jade" id="medicine-info-${i}">${effectStatus(i+3)}</small></div>
-        <div class="spBtns">${btn('x-brew',locked?G.rank(lv)+'解锁':'开炉','btn smallbtn',i,!q.ready)}${q.unlocked?btn('x-askBrew','连炼'+X.brewBatch+'炉','btn smallbtn',i,!batch.ready):''}${takeMedicine(i,stock.grade)}</div></div>`;
-    }).join('')+`<p class="hint">开炉失败会损耗材料。</p>`;
-}
-function autoPills(){
-  const a=s.paths,level=a.build[3],on=level&&a.autoPill>=0;
-  const capacity=Math.ceil(level/3),harvest=a.crop?0:X.yields(a,!X.waitingForMap(a))[0];
-  const next=Math.min(capacity,Math.floor((a.herbs+harvest)/3));
-  const status=!level?'尚未建造':!on?'已停炉':!next?'等待灵草':'炼制中';
-  return kilnLink()+`<div class="jBox kilnPanel">
-    <div class="craftPreview">${icon(14)}<div class="jInfo"><strong>${on?G.pills[a.autoPill].name:'自动炼丹'}</strong>
-      <small>灵草 ${n(a.herbs)} 株 · 每枚消耗 3 株</small></div><strong>${status}</strong></div>
-    ${level?`<div class="supplies"><span>每 ${X.harvestMinutes} 分钟最多 <b>${capacity}</b> 枚</span>${on?`<span>下次预计 <b>${next}</b> 枚</span><span>距收成 <b id="harvestClock">${duration(X.harvestIn(a))}</b></span>`:''}</div>`:''}
-    <div class="kilnOptions" role="group" aria-label="选择自动丹方">${G.pills.map((p,i)=>
-      `<button data-a="x-autoBrew" data-id="${i+1}" aria-pressed="${a.autoPill===i}" ${level?'':'disabled'}>
-      ${icon(p.icon)}<strong>${p.name}</strong><small>持有 ${n(s.pills[i])} 枚</small></button>`).join('')}</div>
-    <div class="actions">${btn('x-autoBrew','停炉','btn smallbtn',0,!on)}</div>
-    </div><p class="hint">点选丹方即开炉，灵草不足时暂停。</p>`;
-}
-function effectStatus(i){
-  const left=(i<3?s.buffs[i]:s.paths.effects[i-3])-s.clock;
-  if(left<=0){
-    if((i===0||i===2||i===3)&&G.practiceStop(s))return '修为已足';
-    if(i===0)return s.pills[0]?'可服用':'暂无库存';
-    return '未生效';
-  }
-  if(i===0)return '调息中 · '+duration(left);
-  if(i===2&&s.paths.effects[0]>s.clock)return '等待凝元丹结束 · 保留 '+duration(left);
-  return '生效中 · '+duration(left);
-}
-function pillEffects(){
-  return ratesLink()+'<div class="effectList">'+[0,1,2,3,4,5].map(i=>{
-    const base=i<3,k=i%3,p=G.pills[k],stock=base?null:medicineStock(k);
-    const name=base?p.name:X.medicines[k][0],count=base?s.pills[i]:stock.total;
-    return `<div class="pillEffect">${icon(p.icon)}<div><strong>${name}</strong><small> × ${n(count)}</small>
-      <div id="effect-info-${i}">${effectStatus(i)}</div></div>
-      ${base?btn('use','服用','btn smallbtn',i,pillDisabled(i)):takeMedicine(k,stock.grade)}</div>`;
-  }).join('')+'</div>';
-}
-function tickPills(){
-  if(pillTab===2){put('harvestClock',duration(X.harvestIn(s.paths)));return}
-  if(pillTab!==1)put('pillHint',paceHint(G.forecast(s)));
-  for(let i=0;i<3;i++){
-    if(pillTab===0)put('pill-info-'+i,pillStatus(i));
-    if(pillTab===1)put('medicine-info-'+i,effectStatus(i+3));
-    if(pillTab===3){
-      put('effect-info-'+i,effectStatus(i));
-      put('effect-info-'+(i+3),effectStatus(i+3));
-    }
-    if(pillTab!==1){
-      const use=$('sheet').querySelector(`[data-a="use"][data-id="${i}"]`);
-      if(use)use.disabled=pillDisabled(i);
-    }
-  }
-}
-function pillDisabled(i){
-  return !s.pills[i]||(i!==1&&!!G.practiceStop(s))||(i===0&&s.buffs[0]>s.clock);
-}
-function pillStatus(i){
-  if(i!==1&&R.enough(s))return '修为已足，保留丹药';
-  if(i===0)return s.buffs[0]>s.clock?duration(s.buffs[0]-s.clock)+' 后可再服':'本次修为 +'+n(G.instant(s,G.pills[0].seconds));
-  if(i===2&&s.buffs[2]>s.clock&&s.paths.effects[0]>s.clock)return '待凝元丹结束 · 保留 '+duration(s.buffs[2]-s.clock);
-  return s.buffs[i]>s.clock?'剩余 '+duration(s.buffs[i]-s.clock):'';
-}
-
 
 function openVault(){
   openView('bag');selectedSlot=4;drawSheet(true);$('sheet').scrollTop=0;
@@ -1332,7 +1238,7 @@ function loadReport(){
     <div class="actions">${btn('settings','返回设置')}${btn('close','知道了','btn primary')}</div>`,'loadReport');
 }
 function settings(){
-  popup('洞府设置',`<div class="avHead"><small>${testing?'PixiJS 试玩 · V20.61':'仙府英姿　·　V20.61'}</small><strong>声画与观想</strong></div>
+  popup('洞府设置',`<div class="avHead"><small>${testing?'PixiJS 试玩 · V20.62':'仙府英姿　·　V20.62'}</small><strong>声画与观想</strong></div>
     ${testing?'<div class="rule"><span>独立试玩存档</span>'+btn('trial-report','查看试玩报告','link')+'</div>':''}
     <div class="avMenu">${btn('fx-sound',ico(s.quiet?'mute':'audio')+'音乐与音效','avCell') }${btn('fx-graphic',ico('cog')+'画质与省电','avCell')}
     ${btn('fx-show',ico('sword')+'演武观景','avCell') }${btn('fx-gallery',ico('lotus')+'破境回顾','avCell')}</div>
@@ -1390,6 +1296,7 @@ function act(a,id,target){
   if(a==='bonds')Y?.start();
   if(a.startsWith('fx-'))return FX?.action(a.slice(3),id);
   if(a==='journey')J.reset();
+  if(view==='pills'&&dan.handle(a,id))return;
   if(a.startsWith('x-'))return J.handle(a.slice(2),id);
   if(pages.has(a)){openView(a);return}
   switch(a){
@@ -1590,8 +1497,6 @@ function act(a,id,target){
       if(s.known[id]&&!s.active.includes(id)&&s.active.length===G.Plans.capacity(s))chooseReplacement(id);
       else feedback(G.toggleSkill(s,id),s.active.includes(id)?'已装配':'已卸下');
       break;
-    case 'craft':if(feedback(G.craft(s,id),'炼成'+G.pills[id].name+' ×1'))FX?.reward('craft',id);break;
-    case 'use':feedback(G.consume(s,id),id===2&&s.paths.effects[0]>s.clock?'清心丹已保留，凝元丹结束后生效':'服用'+G.pills[id].name);break;
     case 'plans':plans();break;
     case 'savePlan':case 'clearPlan':
       if(!s.plans?.[id]){G.Plans.save(s,id);plans();break}
@@ -1674,7 +1579,7 @@ function update(offline=away){
   const pre=FX&&s.lv>=72&&s.lv<G.MAX?FX.before():{lv:s.lv};
   const old=s.lv,was=!!s.run,gear=s.uid,boss=sum(s.clears),loot=sum(s.pills),minute=s.paths.minutes;
   const crafting=view==='pills'||(view==='journey'&&J.inForge());
-  const kills=s.kills,artifact=s.paths.artifact,hadEnough=R.enough(s);
+  const kills=s.kills,artifact=s.paths.artifact,hadEnough=R.enough(s),queued=s.queuedPills;
   const artState=view==='journey'?J.artStatus():null;
   const clock=s.clock,elapsed=s.run?.elapsed;
   const gods=G.divineCount(s),ev=advanceClock(offline);
@@ -1685,9 +1590,9 @@ function update(offline=away){
   const second=Math.floor(s.clock/1000)!==Math.floor(clock/1000);
   if(offline||beat||second||s.lv!==old||minute!==s.paths.minutes||was!==!!s.run||ev)drawHUD();
   const craftChange=crafting&&(kills!==s.kills||artifact!==s.paths.artifact||hadEnough!==R.enough(s));
-  if(craftChange||(artState!==null&&artState!==J.artStatus())||(view==='zones'&&(beat||was&&second&&s.lv<12))||minute!==s.paths.minutes||s.lv!==old||s.uid!==gear||sum(s.clears)!==boss||sum(s.pills)!==loot||was!==!!s.run)drawSheet();
+  if(queued!==s.queuedPills||craftChange||(artState!==null&&artState!==J.artStatus())||(view==='zones'&&(beat||was&&second&&s.lv<12))||minute!==s.paths.minutes||s.lv!==old||s.uid!==gear||sum(s.clears)!==boss||sum(s.pills)!==loot||was!==!!s.run)drawSheet();
   if(view==='journey')put('harvestClock',duration(X.harvestIn(s.paths)));
-  if(view==='pills')tickPills();
+  if(view==='pills')dan.tick();
   if((modal==='cores'||modal==='legend')&&(boss!==sum(s.clears)||gods!==G.divineCount(s))){
     const offset=el.scrollTop;
     if(modal==='legend')relicGuide();else coreInventory();
@@ -1705,11 +1610,11 @@ function update(offline=away){
 // Time, loot and lifecycle checkpoints live in update/save. Only pure UI commands
 // may omit the second write. New actions are persistent by default.
 const browse=new Set(('home zones journey bag spells pills sect close guide task settings loadReport profile aptInfo refine realms road rates fx-forgeWin fx-forgeFail '+
-  'filter collection plans cores pace zone scout bagPage detail vault relicGuide mode import export raw-main raw-back new-save '+
+  'pillTab askCraft x-askBrew filter collection plans cores pace zone scout bagPage detail vault relicGuide mode import export raw-main raw-back new-save '+
   'y-gallery y-enlarge y-browse y-whispers y-whisper y-whisperReply y-heart y-heartEnter y-heartChoice y-heartAgain y-read y-extra y-archive y-tab y-close y-intro y-introReply '+
   'y-filter y-choose y-shop y-links y-hero y-fast y-run y-quit y-report').split(' '));
 document.addEventListener('click',evt=>{
-  if(replayQueue.length)return;
+  if(dan?.suppress(evt)||replayQueue.length)return;
   if(evt.target===el){const r=el.getBoundingClientRect();if(evt.clientX<r.left||evt.clientX>r.right||evt.clientY<r.top||evt.clientY>r.bottom)close();return}
   const b=evt.target.closest('button[data-a]');if(!b||b.disabled)return;
   if(blocked&&!el.contains(b))return;
@@ -1748,7 +1653,7 @@ document.addEventListener('keydown',e=>{
   if(e.key==='Enter'&&e.target.id==='heroName'&&modal==='roles')el.querySelector('[data-a=confirmRole]').click();
 });
 function suspend(){
-  if(paused)return;paused=true;abortReplay?.();FX?.pause();
+  if(paused)return;paused=true;dan?.cancel();abortReplay?.();FX?.pause();
   popup('存档已在其他页面打开','<p>此页面已暂停，避免覆盖另一页的修行进度。</p><div class="actions">'+btn('resume','读取最新进度','btn primary')+'</div>');
   el.querySelector('.cross').hidden=true;
 }
@@ -1801,7 +1706,7 @@ function primeHome(){
 }
 function begin(){
   if(paused)return;
-  if(staged&&(!window.YunJourney||!window.YunFriends||!window.YunPresentation||
+  if(staged&&(!window.YunAlchemy||!window.YunJourney||!window.YunFriends||!window.YunPresentation||
     !window.YunSound||!document.querySelector('link[data-skin]')?.sheet)){
     if(el.open)el.close();
     delete document.body.dataset.hero;

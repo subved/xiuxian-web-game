@@ -29,7 +29,7 @@ function launch(storage={}){
   return {document,node,writes,storage,events,window,
     click(selector){const b=document.querySelector(selector);assert.ok(b,selector);b.dispatchEvent(new Event('click',{bubbles:true}))},
     finish(ok=true){
-      if(ok){run('journey');run('friends');window.YunPresentation={create:()=>null};window.YunSound={}}
+      if(ok){run('journey');run('alchemy');run('friends');window.YunPresentation={create:()=>null};window.YunSound={}}
       document.dispatchEvent(new Event('DOMContentLoaded'));
     }};
 }

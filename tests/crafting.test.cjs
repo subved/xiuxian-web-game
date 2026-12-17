@@ -76,12 +76,12 @@ test('丹房沿用旧档的灵丹库存、药效和品质优先顺序，灵丹�
   assert.equal(fresh.crafted,2);assert.deepEqual(fresh.pills,s.pills);
   for(const i of [1,2])assert.equal(fresh.paths.medicine.slice(i*3,i*3+3).reduce((n,v)=>n+v,0),1);
   use('pillTab',3);step();
-  assert.equal(tab(),'药效管理');assert.equal(get('#sheet').querySelectorAll('.pillEffect').length,6);
+  assert.equal(tab(),'药效管理');assert.equal(get('#sheet').querySelectorAll('.pillEffect').length,8);
   assert.match(get('#effect-info-2').textContent,/等待凝元丹/);
   assert.match(get('#effect-info-3').textContent,/生效中/);
   assert.match(get('#effect-info-5').textContent,/生效中/);
   use('use',0);assert.match(get('#effect-info-0').textContent,/调息/);
-  assert.ok(get('#sheet [data-a="use"][data-id="0"]').disabled);
+  assert.equal(get('#sheet [data-a="use"][data-id="0"]').textContent,'续服');
   use('use',1);assert.match(get('#effect-info-1').textContent,/生效中/);
   const reopened=ui(storage).state();
   assert.deepEqual(reopened.paths.medicine,fresh.paths.medicine);

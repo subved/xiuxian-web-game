@@ -19,7 +19,7 @@ function session(start,novice=false,runtime){
     showModal(){this.open=true},close(){this.open=false}
   };
   const document={hidden:false,createElement:()=>({remove(){}}),body:node('body'),getElementById:node,addEventListener:(key,fn)=>{events[key]=fn}};
-  const window={Yun:G,YunRuntime:runtime,YunJourney:()=>({alert:()=>false,notices:()=>''}),addEventListener:(key,fn)=>{events[key]=fn}};
+  const window={Yun:G,YunRuntime:runtime,YunAlchemy:()=>({cancel(){},suppress:()=>false}),YunJourney:()=>({alert:()=>false,notices:()=>''}),addEventListener:(key,fn)=>{events[key]=fn}};
   const key='yunxiu.save.v3';
   const localStorage={getItem:k=>k===key?save:null,setItem(k,v){if(k===key)save=v}};
   vm.runInNewContext(source,{

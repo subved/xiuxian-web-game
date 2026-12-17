@@ -27,7 +27,7 @@ function scene(folder=root,novice=true){
     Math:Object.assign(Object.create(Math),{random:half}),Date:class extends Date{static now(){return now}},
     setTimeout(){},clearTimeout(){},setInterval(fn){tick=fn},performance:{now:()=>now}
   });
-  for(const file of ['journey.js','game.js'])vm.runInContext(load(file),context);
+  for(const file of ['journey.js','alchemy.js','game.js'])vm.runInContext(load(file),context);
   const get=q=>document.querySelector(q);
   const click=q=>get(q).dispatchEvent(new Event('click',{bubbles:true}));
   click('#nav-zones');scans=stats=full=0;

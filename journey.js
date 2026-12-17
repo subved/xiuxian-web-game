@@ -69,7 +69,7 @@ window.YunJourney=function({G,read,panel,btn,chip,icon,beast,openView,popup,clos
       }).join('')}</div>
       ${strip(['灵草',a.herbs],['玄铁',a.iron],['心得',a.wisdom],['洗髓砂',a.sand])}${btn('collection','山海藏珍 · 称号与景致 ›','link trainingLink')}${trainingLink()}`;
   }
-  let sale=null,batch=null;
+  let sale=null;
   function market(){
     const s=read(),q=X.allowance(s);
     return jhead(10,chip(s.stones))+
@@ -468,19 +468,6 @@ window.YunJourney=function({G,read,panel,btn,chip,icon,beast,openView,popup,clos
       const msg=X.trade(s,order.i,i);
       return notify(msg||'出售成功 · 灵石 +'+n(i*X.wares[order.i][2]));
     }
-    if(key==='askBrew'){
-      const q=X.brewQuote(s,i,X.brewBatch);
-      if(!q?.ready)return notify('丹方材料不足');
-      batch=i;
-      const costs=[['灵草',a.herbs,q.herbs],['玄铁',a.iron,q.iron],['灵果',a.fruit,q.fruit]].filter(row=>row[2]);
-      return popup('连炼'+X.brewBatch+'炉 · '+q.name,`<p>每炉成功率 ${X.success(a)}%，各炉独立判定。失败也消耗该炉材料。</p>
-        <div class="jBox"><h4>本次合计消耗</h4>${costs.map(([name,v,c])=>'<p>'+name+' ×'+n(c)+' · 余 '+n(v-c)+'</p>').join('')}</div>
-        <div class="actions">${btn('close','取消')}${action('brewTen','确认开炉',i,true)}</div>`);
-    }
-    if(key==='brewTen'){
-      if(batch!==i)return notify('请重新选择丹方');
-      batch=null;
-    }
     if(key==='training')return trainingGuide();
     if(key==='monster')return showMonster(i);
     if(key==='tower'){
@@ -510,9 +497,9 @@ window.YunJourney=function({G,read,panel,btn,chip,icon,beast,openView,popup,clos
     else if(key==='confirmFood')msg=X.devour(s,foodIds);
     else msg=X.act(s,key,i);
     G.clampLife(s);close();
-    visual?.(key==='brewTen'?'brew':key,i,msg,key==='wash'?loadTarget():null);
+    visual?.(key,i,msg,key==='wash'?loadTarget():null);
     if(key==='hatch'&&a.hatch)return compare();
     notify(msg);
   }
-  return {render,alert,jump,artStatus,handle,quick,notices,setInfo,result,legends,buddyPic,petName,trainingLink,tabs,inForge:()=>page===5,reset(){sale=batch=null;page=0;artPick=-1;chosen=-1;forgeZone=-1;targetId=0}};
+  return {render,alert,jump,artStatus,handle,quick,notices,setInfo,result,legends,buddyPic,petName,trainingLink,tabs,inForge:()=>page===5,reset(){sale=null;page=0;artPick=-1;chosen=-1;forgeZone=-1;targetId=0}};
 };

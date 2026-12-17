@@ -11,7 +11,7 @@ function role(lv=18){
   s.stones=10000;s.pills[2]=60;return s;
 }
 const key='yunxiu.save.v3';
-function ui(storage,canWrite=()=>true,awayMs=0,cloudClient,fetchStory){
+function ui(storage,canWrite=()=>true,awayMs=0,cloudClient,fetchStory,timers={}){
   const read=f=>readFileSync(path.join(base,f),'utf8');
   const {document,Event}=parseHTML(read('index.html'));
   for(const d of document.querySelectorAll('dialog')){d.showModal=()=>d.open=true;d.close=()=>d.open=false}
@@ -21,7 +21,7 @@ function ui(storage,canWrite=()=>true,awayMs=0,cloudClient,fetchStory){
   const {dotActor,sheetUrl}=require(path.join(base,'landscape.js')).YunScenery;
   const window={Yun:G,YunScenery:{dotActor,sheetUrl},addEventListener(){}};
   window.localStorage={getItem:k=>storage[k]??null,setItem(k,v){if(!canWrite(k))throw Error('quota');storage[k]=v},removeItem(k){delete storage[k]}};
-  const ctx=vm.createContext({window,document,performance:{now:()=>now},setInterval:f=>loop=f,setTimeout(){},clearTimeout(){},
+  const ctx=vm.createContext({window,document,performance:{now:()=>now},setInterval:f=>loop=f,setTimeout(){},clearTimeout(){},...timers,
     localStorage:window.localStorage,
     Date:class extends Date{static now(){return now}}});
   if(cloudClient){
@@ -45,7 +45,7 @@ function ui(storage,canWrite=()=>true,awayMs=0,cloudClient,fetchStory){
       return element;
     };
   }
-  for(const name of ['journey.js',...(fetchStory?[]:books),'friends.js','guide.js','game.js'])vm.runInContext(read(name),ctx);
+  for(const name of ['journey.js','alchemy.js',...(fetchStory?[]:books),'friends.js','guide.js','game.js'])vm.runInContext(read(name),ctx);
   return {document,state:()=>JSON.parse(storage[key]),step(ms=1500){now+=ms;loop()},
     click(name,id=0){
       const q=name.startsWith('#')||name.startsWith('[')?name:'[data-a="y-'+name+'"][data-id="'+id+'"]';

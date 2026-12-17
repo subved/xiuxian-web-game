@@ -155,17 +155,77 @@ function create(rewardDivisor=1){
   const ranks=['外门弟子','内门弟子','真传弟子','执事','长老','宗主'];
   const rankLevel=[0,4,12,25,45,68],rankCost=[0,20,120,600,2400,9000];
   const shop=[['灵草 ×20',6],['玄铁 ×12',10],['心得 ×30',16],['随机宝石 ×1',48],['洗髓砂 ×10',15]];
+  // Recipe costs are per attempt. Mastery comes from existing successful crafts,
+  // so returning characters and automatic production count without a second ledger.
+  const basicHerbs=3,brewBatch=10;
   const medicines=[
-    ['凝元丹','静修 +'+essenceBonus+'%，优先于清心丹',0,6,0,0],
-    ['金身丹','受到伤害 −12%',5,12,8,0],['御灵丹','灵宠攻击翻倍',12,16,12,30]
+    ['凝元丹','静修 +'+essenceBonus+'%，优先于清心丹',0,6,0,0,0],
+    ['金身丹','受到伤害 −12%',5,12,8,0,0],
+    ['御灵丹','灵宠协战伤害翻倍',12,16,12,30,0],
+    ['破妄丹','暴击率 +6%，与玄甲丹互斥',18,18,0,40,60],
+    ['玄甲丹','防御 +18%，与破妄丹互斥',18,18,32,0,60]
   ];
-  const brewBatch=10;
+  const fires=['常火','文火','武火'];
+  const grades=['下品','上品','极品'];
+  const masterySteps=[0,30,150,600,2000];
+  function alchemyRank(s){
+    const tier=masterySteps.filter(n=>s.crafted>=n).length-1;
+    return {tier,bonus:tier*2,start:masterySteps[tier],next:masterySteps[tier+1]};
+  }
+  function brewOdds(s){
+    const x=s.paths,fire=x.fire??0,base=success(x);
+    if(fire===1)return {chance:Math.min(100,base+20),quality:[0,100,0]};
+    const extra=fire===2?30:0,bonus=alchemyRank(s).bonus;
+    return {chance:base-(fire===2?15:0),quality:[58-bonus-extra,34-x.build[3],8+x.build[3]+bonus+extra]};
+  }
   function brewQuote(s,i,count=1){
     if(!int(i,medicines.length-1)||(count!==1&&count!==brewBatch))return null;
-    const [name,,lv,h,o,f]=medicines[i],x=s.paths;
-    const herbs=count*h,iron=count*o,fruit=count*f;
+    const [name,,lv,h,o,f,w]=medicines[i],x=s.paths;
+    const herbs=count*(x.fire===1?h*1.5:h),iron=count*o,fruit=count*f,wisdom=count*w;
     const unlocked=s.lv>=lv&&x.build[3]>0;
-    return {name,herbs,iron,fruit,unlocked,ready:unlocked&&x.herbs>=herbs&&x.iron>=iron&&x.fruit>=fruit};
+    const ready=unlocked&&x.herbs>=herbs&&x.iron>=iron&&x.fruit>=fruit&&x.wisdom>=wisdom;
+    return {name,herbs,iron,fruit,wisdom,unlocked,ready};
+  }
+  function brew(s,i,count=1,rng=Math.random){
+    const q=brewQuote(s,i,count),x=s.paths;
+    if(!q?.unlocked)return '未达丹方要求或尚未建造丹炉';
+    if(!q.ready)return '丹方材料不足';
+    x.herbs-=q.herbs;x.iron-=q.iron;x.fruit-=q.fruit;x.wisdom-=q.wisdom;
+    let made=0,grade;
+    const results=[0,0,0];
+    for(let j=0;j<count;j++){
+      // Re-evaluate mastery on each success, including a rank-up during a batch.
+      const {chance,quality}=brewOdds(s);
+      if(rng()*100>=chance)continue;
+      const r=rng()*100;
+      grade=r<quality[2]?2:r<quality[2]+quality[1]?1:0;
+      results[grade]++;made++;s.crafted++;x.medicine[i*3+grade]++;record(x,1);
+    }
+    if(!made)return '丹火过盛，材料损毁';
+    if(count===1)return '炼成'+grades[grade]+q.name;
+    return '炼成'+q.name+' ×'+made+'，'+results.map((v,k)=>grades[k]+v).join(' · ')+' · 失败'+(count-made);
+  }
+  function medicineStop(s,k){
+    if(k===0)return G.practiceStop(s);
+    const other=k===3?4:k===4?3:-1;
+    return other>=0&&s.paths.effects[other]>s.clock?medicines[other][0]+'生效中':'';
+  }
+  function drink(s,i){
+    const x=s.paths;
+    if(!int(i,x.medicine.length-1)||!x.medicine[i])return '灵丹不足';
+    const k=Math.floor(i/3),stop=medicineStop(s,k);
+    if(stop)return stop;
+    x.medicine[i]--;
+    x.effects[k]=Math.max(s.clock,x.effects[k])+((i%3)+1)*600000;
+    return '';
+  }
+  const reserves=[0,30,100,300,1000],targets=[0,12,36,72,144];
+  function autoYield(s,herbs=s.paths.herbs){
+    const x=s.paths,id=x.autoPill;
+    if(id<0||!x.build[3])return 0;
+    const material=Math.floor((herbs-(x.herbReserve||0))/basicHerbs);
+    const limit=x.pillTarget?x.pillTarget-s.pills[id]:Infinity;
+    return Math.max(0,Math.min(Math.ceil(x.build[3]/3),material,limit));
   }
   const gems=[['赤晶','atk',6],['青璧','def',10],['金髓','crit',4]];
   const sets=[
@@ -276,7 +336,7 @@ function create(rewardDivisor=1){
   }
   function init(){
     return {herbs:12,iron:6,sand:4,wisdom:10,fruit:2,cores:list(10),gems:list(3),build:list(6),
-      crop:0,autoPill:-1,rest:0,minutes:0,medicine:list(9),effects:list(3),seals:list(9),eggs:list(9),
+      crop:0,autoPill:-1,rest:0,minutes:0,medicine:list(medicines.length*3),effects:list(medicines.length),seals:list(9),eggs:list(9),
       pets:Array(9).fill(null),hatch:null,companion:-1,artifact:-1,essence:0,artLv:0,
       artOwned:treasures.map(()=>false),spirits:treasures.map(()=>false),deeds:list(5),mapHold:0,
       style:-1,mastery:list(5),merit:list(G.schools.length),rank:list(G.schools.length),floor:0,omen:-1,depths:list(10),runes:0};
@@ -299,7 +359,10 @@ function create(rewardDivisor=1){
   function valid(x){
     return x&&['herbs','iron','sand','wisdom','fruit','minutes','essence'].every(k=>int(x[k]))&&
       vec(x.cores,10)&&vec(x.gems,3)&&vec(x.build,6,10)&&int(x.crop,1)&&int(x.autoPill,2,-1)&&int(x.rest,59999)&&
-      vec(x.medicine,9)&&vec(x.effects,3,1e14)&&vec(x.seals,9)&&vec(x.eggs,9)&&Array.isArray(x.pets)&&x.pets.length===9&&
+      vec(x.medicine,medicines.length*3)&&vec(x.effects,medicines.length,1e14)&&
+      (x.fire===undefined||int(x.fire,fires.length-1))&&
+      (x.herbReserve===undefined||reserves.includes(x.herbReserve))&&(x.pillTarget===undefined||targets.includes(x.pillTarget))&&
+      vec(x.seals,9)&&vec(x.eggs,9)&&Array.isArray(x.pets)&&x.pets.length===9&&
       x.pets.every((p,i)=>p===null||(petOK(p)&&p.id===i))&&
       (x.hatch===null||(petOK(x.hatch)&&int(x.hatch.id,8)&&x.pets[x.hatch.id]))&&
       int(x.companion,8,-1)&&(x.companion<0||x.pets[x.companion])&&int(x.artifact,4,-1)&&int(x.artLv,10)&&
@@ -418,8 +481,8 @@ function create(rewardDivisor=1){
       x.iron+=ore;s.stones+=stones;x.wisdom+=study;
       petXp(s,x.pets[x.companion],xp);
       if(x.autoPill>=0&&x.build[3]){
-        const made=Math.min(Math.floor(x.herbs/3),Math.ceil(x.build[3]/3));
-        x.herbs-=3*made;s.pills[x.autoPill]+=made;s.crafted+=made;record(x,1,made);
+        const made=autoYield(s);
+        x.herbs-=basicHerbs*made;s.pills[x.autoPill]+=made;s.crafted+=made;record(x,1,made);
       }
     }
   }
@@ -512,6 +575,15 @@ function create(rewardDivisor=1){
       case 'sow':
         if(!x.build[0])return '请先开辟灵田';
         x.crop=1-x.crop;return x.crop?'改种灵果':'改种灵草';
+      case 'fire':
+        if(!fires[i])return '火候无效';
+        x.fire=i;return '已切换至'+fires[i];
+      case 'herbReserve':
+        if(i>=reserves.length)return '留存量无效';
+        x.herbReserve=reserves[i];return '自动炼丹保留 '+x.herbReserve+' 株灵草';
+      case 'pillTarget':
+        if(i>=targets.length)return '库存目标无效';
+        x.pillTarget=targets[i];return x.pillTarget?'自动补至 '+x.pillTarget+' 枚':'自动炼丹不限库存';
       case 'autoBrew':
         if(!x.build[3]||i>3)return '请先建造丹炉';
         x.autoPill=i-1;return i?'自动炼制'+G.pills[i-1].name:'已停炉';
@@ -605,29 +677,8 @@ function create(rewardDivisor=1){
         return '换得'+shop[i][0];
       }
       case 'brew':
-      case 'brewTen':{
-        const count=key==='brew'?1:brewBatch,quote=brewQuote(s,i,count);
-        if(!quote?.unlocked)return '未达丹方要求或尚未建造丹炉';
-        if(!quote.ready)return '丹方材料不足';
-        x.herbs-=quote.herbs;x.iron-=quote.iron;x.fruit-=quote.fruit;
-        // Keep the RNG sequence and the quest credit of consecutive single brews.
-        let made=0,grade;
-        for(let j=0;j<count;j++){
-          if(rng()*100>=success(x))continue;
-          const r=rng();grade=r<.08+.01*x.build[3]?2:r<.42?1:0;
-          made++;s.crafted++;x.medicine[i*3+grade]++;record(x,1);
-        }
-        if(!made)return '丹火过盛，材料损毁';
-        if(count===1)return '炼成'+['下品','上品','极品'][grade]+quote.name;
-        return '炼成'+quote.name+' ×'+made+'，失败 '+(count-made)+' 炉';
-      }
-      case 'drink':{
-        if(!x.medicine[i])return '灵丹不足';
-        const n=Math.floor(i/3),duration=(i%3+1)*10;
-        if(n===0){const stop=G.practiceStop(s);if(stop)return stop}
-        x.medicine[i]--;x.effects[n]=Math.max(s.clock,x.effects[n])+duration*60000;
-        return medicines[n][0]+'生效，时长 +'+duration+' 分钟';
-      }
+      case 'brewTen':return brew(s,i,key==='brew'?1:brewBatch,rng);
+      case 'drink':return drink(s,i)||medicines[Math.floor(i/3)][0]+'生效，时长 +'+(i%3+1)*10+' 分钟';
       case 'smith':{
         const z=Math.floor(i/4),slot=i%4;
         if(!s.clears[z]||!x.build[3])return '需建造丹炉并通关对应秘境';
@@ -789,7 +840,7 @@ function create(rewardDivisor=1){
   }
   return {bind:api=>G=api,wares,marketLimits,allowance,sellable,trade,buildSupply,temperQuote,init,valid,validGear,migratePetTraits,pets,traits,instincts,insight,treasures,buildings,styles,ranks,rankLevel,rankCost,
     treasureQuest,readyTreasure,deeds,record,spiritCount,spiritCost,needsEssence,canAwaken,migrateTreasures,applySwitch,waitingForMap,cauldronGuard,
-    shop,medicines,brewQuote,brewBatch,gems,sets,legends,smithIron,legendCost,legendRecipe,omens,towerMods,maxFloor,names,scenery,dress,validCollection,setCounts,setGift,schoolsBySet,add,petNeed,feedCost,canFeed,buildCost,artNeed,
+    shop,medicines,basicHerbs,fires,grades,alchemyRank,brewOdds,brewQuote,brewBatch,medicineStop,drink,reserves,targets,autoYield,gems,sets,legends,smithIron,legendCost,legendRecipe,omens,towerMods,maxFloor,names,scenery,dress,validCollection,setCounts,setGift,schoolsBySet,add,petNeed,feedCost,canFeed,buildCost,artNeed,
     learnCost,success,yields,clock,drops,feedable,foodValue,devour,act,washBase,washCost,gearAction,petAttack,support,
     arrayBonus,essenceBonus,harvestMinutes,harvestIn,omenMinutes,materialRate,training,artifactStats,styleStats,towerZone,guardian,towerReward,conquer};
 }

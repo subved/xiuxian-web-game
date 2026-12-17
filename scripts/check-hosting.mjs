@@ -29,7 +29,7 @@ async function visit(folder){
 await visit('');
 assert.deepEqual(files.filter(f=>/\.html?$/i.test(f)).sort(),['index.html','speed.html']);
 assert.ok(!files.some(f=>/^(pixi\/|lab\/|listen\.)/i.test(f)),'发布包含开发专用文件');
-const expected=['index.html','release.json','dungeon.js','world.js','paths.js','road.js','journey.js','presentation.js','timbres.js','soundscape.js','elements.js','combat-fx.js','bonds.js','friends.js','alliance.js','style.css','journey.css','friends.css','chronicles.js','whispers.js','hearts.js','chambers.js','game.js','cloud.js','cloud-firebase.js','settlement.worker.js','guide.js','art/master-qingyun.webp','art/google-signin.png','art/bonds/a20.webp','art/bonds/c20.webp','art/bonds/i20.webp','art/bonds/p20.webp','speed.html'];
+const expected=['index.html','release.json','dungeon.js','world.js','paths.js','road.js','journey.js','alchemy.js','presentation.js','timbres.js','soundscape.js','elements.js','combat-fx.js','bonds.js','friends.js','alliance.js','style.css','journey.css','friends.css','chronicles.js','whispers.js','hearts.js','chambers.js','game.js','cloud.js','cloud-firebase.js','settlement.worker.js','guide.js','art/master-qingyun.webp','art/google-signin.png','art/bonds/a20.webp','art/bonds/c20.webp','art/bonds/i20.webp','art/bonds/p20.webp','speed.html'];
 const release=await json('dist/release.json');
 assert.ok(!files.includes('art/bonds/garden.webp'),'不再发布旧版仙府图集');
 expected.push('line-worker.js');

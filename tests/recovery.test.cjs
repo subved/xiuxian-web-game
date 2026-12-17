@@ -8,7 +8,7 @@ test('时间超前的主档优先于备份，恢复时保留剩余药效和回�
   const now=s.clock-ahead;
   s.nextTap=s.clock+5000;
   s.buffs=[0,s.clock-1,s.clock+60000];
-  s.paths.effects=[s.clock+30000,0,s.clock-1000];
+  s.paths.effects=[s.clock+30000,0,s.clock-1000,0,0];
   assert.equal(G.start(s,0),'');
   const raw=JSON.stringify(s);
   assert.deepEqual(G.restore(raw),s);
@@ -18,7 +18,7 @@ test('时间超前的主档优先于备份，恢复时保留剩余药效和回�
   assert.equal(t.lv,s.lv);assert.equal(t.xp,s.xp);assert.equal(t.stones,s.stones);
   assert.deepEqual(t.run,s.run);assert.equal(t.nextTap,now+5000);
   assert.deepEqual(t.buffs,[0,now,now+60000]);
-  assert.deepEqual(t.paths.effects,[now+30000,0,now]);
+  assert.deepEqual(t.paths.effects,[now+30000,0,now,0,0]);
   assert.equal(store[key+'.backup'],raw);
   assert.deepEqual(reload(t),t);
   p.step(3500);

@@ -96,11 +96,11 @@ function run(school=0,seed=931,expanded=false){
         }
       }
     }
-    for(let i=0;i<3;i++)if(s.crafted<3&&s.stones>=G.pills[i].cost)G.craft(s,i);
+    for(let i=0;i<3;i++)if(s.crafted<3&&s.stones>=G.pills[i].cost&&x.herbs>=(X.basicHerbs||0))G.craft(s,i);
     for(const id of [1,2,0,5,4,3])if(x.build[id]<10&&afford(X.buildCost(x.build[id])))act('build',id);
     if(x.build[0]&&!x.crop)act('sow');
     if(s.clears[1]&&x.build[3]>=2)
-      while(s.crafted<12&&afford(G.pills[0].cost))assert.equal(G.craft(s,0),'');
+      while(s.crafted<12&&x.herbs>=(X.basicHerbs||0)&&afford(G.pills[0].cost))assert.equal(G.craft(s,0),'');
     for(const i of [0,1,2,6])if(x.eggs[i]&&!x.pets[i])act('hatch',i);
     if(x.pets[6]&&x.companion!==6)act('deploy',6);
     const p=x.pets[x.companion];
@@ -173,7 +173,7 @@ function run(school=0,seed=931,expanded=false){
       const a=s.paths;
       if(a.artOwned[1]&&a.deeds[1]<30){
         equipArt(1);
-        while(a.deeds[1]<30&&s.stones>=1000+G.pills[0].cost)assert.equal(G.craft(s,0),'');
+        while(a.deeds[1]<30&&a.herbs>=(X.basicHerbs||0)&&s.stones>=1000+G.pills[0].cost)assert.equal(G.craft(s,0),'');
       }
       for(let i=0;i<5;i++)if(X.canAwaken(a,i)){equipArt(i);act('awaken',i)}
       equipArt(2);

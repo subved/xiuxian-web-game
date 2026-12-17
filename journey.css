@@ -309,14 +309,6 @@ dialog[data-page="offline"] .facts span{flex-wrap:wrap}
 .setList .link{padding:0;min-height:36px;text-decoration:underline;text-underline-offset:4px}
 .setList .setActive{background:linear-gradient(130deg,#f3f8ed,#fffbf0);border-color:#86aa94}
 .setActive p.jade{font-weight:600}
-.alchemy .jPrompt{flex-wrap:wrap;line-height:1.6}
-.alchemy .spdesc>small{display:block}
-.alchemy .spdesc .jade{color:var(--jade)}
-.alchemy .spBtns button{min-height:40px}
-.alchemy button:disabled{color:#52625c;background:#eceee7;border-color:#ced6ca;box-shadow:none}
-.alchemy .spell{gap:12px;padding:12px 15px}
-.alchemy .spell h4{display:flex;align-items:baseline;gap:3px 9px;flex-wrap:wrap}
-.alchemy .spell h4 small{margin:0}
 .kilnOptions{grid-template-columns:repeat(3,minmax(0,1fr));margin-top:14px}
 .kilnOptions button,.pillEffect{border:1px solid #a2bdb788;border-radius:8px;background:#fffdf6cf;padding:12px;isolation:isolate}
 .kilnOptions button{flex-direction:column;gap:3px;color:var(--pine)}
@@ -329,13 +321,6 @@ dialog[data-page="offline"] .facts span{flex-wrap:wrap}
 @media(max-width:760px){
  .craftTabs{gap:2px}
  .craftTabs .tab{font-size:clamp(.86rem,3.85vw,1rem);letter-spacing:0}
- .alchemy .spell{display:grid;grid-template-columns:45px minmax(0,1fr);padding:10px;gap:7px 10px;align-items:start}
- .alchemy .spell .token{width:45px}
- .alchemy .spell .spdesc{min-width:0}
- .alchemy .spell .spBtns{grid-column:2;margin-left:0}
- .alchemy .spell .spBtns button{flex:1}
- .alchemy .spell .spdesc h4{line-height:1.35}
- .alchemy .spell .spdesc small{font-size:.83rem}
  .effectList,.setList{grid-template-columns:minmax(0,1fr);gap:7px}
  .pillEffect{padding:8px;gap:9px}
  .pillEffect .sprite{--size:36px}
@@ -360,7 +345,6 @@ dialog[data-page="offline"] .facts span{flex-wrap:wrap}
 }
 @media(max-width:360px){
  .craftTabs .tab{padding:2px 0}
- .alchemy .spell .spBtns{grid-column:1/-1}
  .forgeSlots .sprite{--size:24px}
  .craftPreview{flex-wrap:wrap}
 }
@@ -556,3 +540,90 @@ dialog[data-page="rates"] .popbody{padding:15px 18px 18px}
 .marketHead h3{margin:.25rem 0 .55rem;color:var(--pine)}
 .marketChoices{display:grid;gap:.6rem;margin-top:1rem}
 .marketChoices .btn{min-height:42px;white-space:normal}
+/* 丹房 */
+.alchemy .jHead{margin:0 0 7px;gap:3px 8px;flex-wrap:wrap;font-variant-numeric:tabular-nums}
+.alchemy .jHead .danField{font:600 .9rem var(--sans);padding:0}
+.alchemy .craftTabs{margin-bottom:8px}
+.danMaster,.danLevel,.danNotice,.danTitle,.danActions,.danStatus,.danOdds,.danOptions,.gradeLine{display:flex;align-items:center;gap:8px}
+.danMaster{padding:12px 18px;border-radius:8px;color:var(--paper);isolation:isolate;background:linear-gradient(103deg,#173642 5%,#264d4aff 35%,#274a48b8),url(art/peaks.webp?v=v14.3) center 24%/cover;box-shadow:inset 0 0 0 3px #153537, inset 0 0 0 4px #d6bd815c}
+.danMaster .treasure{width:56px;mix-blend-mode:normal;filter:drop-shadow(0 2px 4px #102c38)}
+.danMaster>div,.danTitle>div{flex:1;min-width:0}
+.danLevel,.danNotice{justify-content:space-between}
+.danLevel{flex-wrap:wrap;gap:0 6px;font-size:.83rem}
+.danLevel strong{font-size:1.15rem;letter-spacing:.08em;color:#ffe2a8}
+.danMaster small{display:block;font-size:.82rem;color:#d3e6dd;line-height:1.4}
+.danLevel .link{color:#faebc9;min-height:24px;padding:0;font-size:.84rem}
+.danMaster .jMeter{margin:4px 0;background:#17293288;height:5px}
+.danMaster .jMeter i{background:linear-gradient(90deg,#e0b267,#ffedb0)}
+.danNotice{color:var(--pine);font-size:.9rem;line-height:1.5}
+.danNotice .link,.danStatus .link,.pillEffect .takeBack{min-height:31px;padding:1px 0}
+.doseTip,.danGuide,.danMaterials,.danHeat p,.danCost,.danStatus,.danOdds{font-size:.86rem;line-height:1.6;color:var(--muted);font-variant-numeric:tabular-nums}
+.doseTip{margin:0 0 9px}
+.alchemy .danGuide{line-height:1.5;margin:5px 0 10px}
+.danHeat{background:#fffaf0cf;border:1px solid #bfa77375;border-radius:8px;overflow:hidden;margin:6px 0}
+.danOptions{gap:4px}
+.danOptions button{flex:1;min-height:36px;line-height:1.25;border:1px solid transparent;border-radius:5px;font-size:.91rem;color:var(--pine)}
+.danOptions [aria-pressed=true]{background:#dfeee3;border-color:#659182;box-shadow:inset 0 0 0 2px #fffaf0}
+.danHeat .danOptions{background:#ece6d6;gap:0}
+.danHeat .danOptions button{font:600 1.03rem var(--serif);letter-spacing:.1em;border-radius:0}
+.danHeat .danOptions [aria-pressed=true]{background:#825331;color:#fff1cc;box-shadow:inset 0 -2px 0 #c7984c;border-color:#86522c}
+.danHeat p,.danOdds{padding:5px 11px}
+.danOdds{border-top:1px solid #aa865842;flex-wrap:wrap;gap:2px 9px}
+.danOdds b{color:#975020;font-size:.93rem}
+.danMaterials{color:var(--warm);font-weight:500}
+.danGrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,332px),1fr));gap:10px;margin-bottom:10px}
+.danRecipe{display:flex;flex-direction:column;padding:12px 14px;border:1px solid #97aa975c;border-radius:8px;background:linear-gradient(110deg,#fffdf6,#f8f7ef);box-shadow:0 2px 5px #183e3e0a;min-width:0}
+.danTitle{gap:12px;margin-bottom:4px}
+.danTitle h4{font-size:1.14rem;line-height:1.4}
+.danTitle h4 small{letter-spacing:0;font-family:var(--sans);font-weight:500;color:var(--warm)}
+.danTitle p{font-size:.89rem;color:var(--ink);line-height:1.55}
+.danCost{color:var(--warm);margin-top:3px}
+.danStatus{color:var(--jade);justify-content:space-between;gap:0 4px;flex-wrap:wrap;min-height:24px;margin-bottom:6px}
+.danStatus .link,.pillEffect .takeBack{color:#9b4f25;font-size:.84rem;text-decoration:underline;text-underline-offset:3px}
+.danActions{margin-top:auto;gap:7px}
+.danActions .btn{flex:1;padding:5px 3px;min-height:40px;min-width:0}
+.gradeLine{font-size:.84rem;gap:2px;color:#a2844f;line-height:1.3;margin:4px 0 0}
+.gradeLine button{flex:1;min-width:0;gap:3px;min-height:32px;background:#f0f0e6;border:1px solid transparent;border-radius:5px;color:var(--muted);flex-wrap:wrap}
+.gradeLine button:nth-child(2){color:#265a58;background:#e4eee6}
+.gradeLine button:nth-child(3){color:#885221;background:#f6ecd4}
+.gradeLine button[aria-pressed=true]{box-shadow:inset 0 0 0 2px #fffef5;border-color:var(--pine);color:white;background:var(--pine)}
+.danOrb{display:inline-grid;place-items:center;position:relative;width:42px;aspect-ratio:1;border-radius:50%;flex:none;background:radial-gradient(ellipse,#93663430 10%,#e6dcc28c 68%,#fbf8eb 69%);border:1px solid #c6b48f;box-shadow:0 0 0 2px #eee7d6}
+.danOrb:before,.danOrb:after{content:"";position:absolute;border-radius:50%}
+.danOrb:before{inset:14%;background:radial-gradient(ellipse 13% 11% at 33% 21%,#ffffffef,transparent),radial-gradient(circle at 40% 28%,#fff6cd7a,transparent 48%),radial-gradient(at 54% 40%,transparent 24%,#2e18176b 63%,#f9db9d80 79%),var(--dan);box-shadow:inset 0 0 1px 1px #74471873,0 3px 3px #723c212d}
+.danOrb:after{inset:35% 23%;border-top:1px solid #fff1bcb0;border-bottom:1px solid #eec894d9;transform:rotate(-28deg) scale(1.23,.78)}
+.danSetting{margin:14px 0;font-size:.95rem}
+.danSetting .danOptions{margin:5px 0;background:#ededdf80;border-radius:6px;padding:2px}
+.alchemy .doseBtn{-webkit-touch-callout:none;touch-action:pan-y;user-select:none;-webkit-user-select:none;font-variant-numeric:tabular-nums}
+.alchemy .doseBtn.pressing{background:#96592c;color:#fff1c6;border-color:#9b5525;box-shadow:inset 0 0 0 2px #f9d89e67,0 0 7px #cb883355}
+.alchemy button:disabled{color:#52625c;background:#eceee7;border-color:#ced6ca;box-shadow:none}
+.alchemy .effectList{margin-bottom:10px}
+.alchemy .pillEffect{min-width:0}
+.alchemy .pillEffect .doseBtn{min-width:82px;padding-inline:7px}
+@media(max-width:470px){
+ .danRecipe{padding:10px 11px}
+ .danMaster{padding:7px 12px}
+ .danMaster .treasure{width:45px}
+ .danSetting .danOptions{gap:1px}
+ .danSetting .danOptions button{font-size:.82rem}
+ .danOrb{width:37px}
+ .danOdds{gap:0 5px;font-size:.8rem}
+ .danOdds span{display:none}
+ .danHeat p,.danOdds{padding:4px 8px;font-size:.81rem}
+ .danLevel .link{font-size:.79rem}
+ .alchemy .danGuide{font-size:.82rem}
+ .alchemy .jHead .link,.alchemy .jHead .price{font-size:.89rem}
+ .alchemy .jHead .price{gap:0}
+ .danTitle p{font-size:.86rem}
+ .danLevel strong{font-size:1.04rem}
+ .pillEffect .danOrb{width:33px}
+}
+@media(max-width:355px){
+ .danLevel,.danMaster small,.gradeLine,.danSetting .danOptions button{font-size:.77rem}
+ .danTitle{gap:8px}
+ .danMaster .treasure{width:38px}
+ .danStatus,.danMaterials,.danGuide,.danNotice,.doseTip{font-size:.81rem}
+ .danActions{gap:4px}
+ .danActions .btn{font-size:.86rem}
+ .danRecipe{padding:9px}
+ .alchemy .pillEffect .doseBtn{min-width:70px;font-size:.84rem}
+}

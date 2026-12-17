@@ -246,7 +246,7 @@ function create({G,read,panel,btn,popup,close,notify,safe,n,openView,save,key,ac
         if(k===8&&!eligible(i)||k>=9&&k<=10&&!partner(i))return '';
         const locked=p.points<B.limits[k]||k===8&&p.chapter<5,done=B.bit(p.acts,k),off=locked||done&&k!==0&&k!==1;
         return act('daily',name+'<small>'+(locked?k===8&&p.chapter<5?'读完第五章':B.limits[k]+' 好感':done?k===0?'闲聊':k===1?'查看礼盒':'今日已办':
-          ['听近况','查喜好','心得 +1','问喜好','问忌讳','寻珍物','悟功法','试身手','共赏景','炼清心丹','寄相思','灵草 ×2','闲置装备'][k])+'</small>',k,'',off);
+          ['听近况','查喜好','心得 +1','问喜好','问忌讳','寻珍物','悟功法','试身手','共赏景','清心丹 · 灵草×1','寄相思','灵草 ×2','闲置装备'][k])+'</small>',k,'',off);
       }).join('')}</div>`+(p.chapter===8?'':tip('当前夙愿 · '+r.goal));
   }
   function file(i){

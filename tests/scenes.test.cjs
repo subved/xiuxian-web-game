@@ -43,7 +43,7 @@ function setup(fps=60,active){
     performance:{now:()=>now},setInterval(fn,ms){interval=fn;step=ms},
     localStorage:{getItem:k=>storage[k]??null,setItem:(k,v)=>storage[k]=v},
     requestAnimationFrame:fn=>{frame=fn},setTimeout:(fn,t)=>timeouts.push([now+t,fn]),clearTimeout(){}});
-  for(const f of ['motion','landscape','battle','elements','alliance','journey','friends','game'])vm.runInContext(read(f+'.js'),context);
+  for(const f of ['motion','landscape','battle','elements','alliance','journey','alchemy','friends','game'])vm.runInContext(read(f+'.js'),context);
   const ctrl=window.YunBattle;ctrl.select('native');
   const scene=()=>ctrl.scenes.current();
   const state=()=>JSON.parse(storage[main]);

@@ -26,7 +26,18 @@ function compare(folder){
   let duels=0,rounds=0;
   // Replay the original forest scene and omit only newer UI preferences
   // and route summaries. The victory text and the full fight stay hashed.
-  const absorb=x=>{const {tracks,sameSexRomance,...original}=x;hash.update(JSON.stringify(original))};
+  const absorb=x=>{
+    const {tracks,sameSexRomance,...original}=x;
+    const p=original.paths;
+    // No elixirs are used in this replay. Require all new slots to be empty
+    // before comparing the legacy inventory and the rest of the original save.
+    if(p?.medicine?.length===15){
+      assert.deepEqual(p.medicine.slice(9),[0,0,0,0,0,0]);
+      assert.deepEqual(p.effects.slice(3),[0,0]);
+      original.paths={...p,medicine:p.medicine.slice(0,9),effects:p.effects.slice(0,3)};
+    }
+    hash.update(JSON.stringify(original));
+  };
   for(let i=0;i<70;i++){
     let seed=i+21;const rng=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/2**32);
     const s=G.fresh(1700000000000,rng);G.chooseRole(s,'female','行舟');
