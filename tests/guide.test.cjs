@@ -145,7 +145,7 @@ test('仙缘各页按相处、结缘、队伍和首领显示规则，确认挑�
   const p=start(s);p.click('#nav-bonds');
   help(p,'bonds',/不限相识天数/);
   p.click('profile',0);p.click('tab',3);help(p,'partner',/无须筑基或白玉簪/);
-  for(const [i,topic,rule] of [[1,'bonds',/每四小时/],[2,'partner',/同心共命/],[3,'party',/前两位/],[4,'boss',/第 5、9、13 轮/]]){
+  for(const [i,topic,rule] of [[1,'bonds',/每四小时/],[2,'partner',/同心共命/],[3,'party',/前两位/],[4,'boss',/限 30 轮.*第 5 轮起每隔 4 轮.*第 29 轮/s]]){
     p.click('page',i);help(p,topic,rule);
   }
   assert.doesNotMatch(find(p,'#sheet').textContent,/天威|每削减 25%/);

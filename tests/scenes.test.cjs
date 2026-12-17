@@ -10,7 +10,7 @@ function setup(fps=60,active,speed=3){
   const s=G.fresh(start,()=>.4);
   G.chooseRole(s,'male','行舟');s.lv=80;s.auto=false;s.speed=speed;
   if(active){s.known.fill(1);s.active=active}
-  // A defensive fixture survives all 15 counters, with no offensive loadout.
+  // Protective gear plus the healing loadout can survive all 30 counters.
   s.paths.style=2;s.paths.mastery[2]=10;s.sect=2;
   for(const id of [1,2]){
     s.equip[id]=G.makeGear(s,9,id,4,()=>.5);s.equip[id].forge=12;
@@ -90,16 +90,17 @@ test('V20.65 新战斗对照，70 组挂机、280 场试炼与 2520 个结算回
 });
 for(const fps of [30,60])for(const quick of [false,true]){
   test('首领反击逐轮可见，保留画布、队伍与控件 '+fps+' FPS '+(quick?'快进':'常速'),()=>{
-    const t=setup(fps,undefined,quick?3:1),{click,get,tick,scene}=t;
+    const t=setup(fps,[3,5],quick?3:1),{click,get,tick,scene}=t;
     click('prep',6);click('begin',6);
     const sky=get('.partySky'),line=get('.yLineup'),label=get('#yComboLabel');
     assert.ok(label);assert.equal(get('[data-a="y-fast"]'),null);
     tick(2900);assert.equal(sky.width,810);assert.equal(sky.height,405);
     assert.equal(label,get('#yComboLabel'));
-    tick(20000);
-    assert.equal(t.events.length,15);assert.ok(t.events.some(e=>e.combo));
+    tick(quick?18000:44000);
+    assert.equal(t.events.length,30);assert.ok(t.events.some(e=>e.combo));
+    assert.equal(get('#yRound').textContent,'30 / 30 轮');
     const strikes=t.events.filter(e=>e.reply>=0);
-    assert.equal(strikes.length,15);
+    assert.equal(strikes.length,30);
     for(const e of strikes)assert.ok(t.poses.get(e.turn)?.has(1),'missing counter '+e.turn);
     assert.equal(t.state().bonds.medals,B.prize(t.state().bonds.raid));
     assert.ok(sky===get('.partySky'));assert.ok(line===get('.yLineup'));

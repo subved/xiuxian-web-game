@@ -62,6 +62,13 @@ function compare(folder,legacy=false){
       }
       for(let k=0;k<B.links.length;k++)B.joint(a,k);
       assert.ok(B.begin(G,a,mode,mode===0?i%7:mode===3?a.bonds.party[0]:7));duels++;
+      // Keep the original V20.65 encounter in the historical replay, including
+      // its cap and statistics. Current world encounters are tested separately.
+      if(mode===0&&a.bonds.raid.rules===70){
+        const m=a.bonds.raid;
+        m.rules=65;m.cap=15;m.hp=m.max=B.v65WorldHP(m.target);m.power=B.v65WorldPower(m.target);
+        a=G.restore(JSON.stringify(a));
+      }
       if(legacy&&a.bonds.raid.rules===65){
         // Resume an old-format party, including the original cooldown layout,
         // crit baked into the hero's attack, and saved pre-rebalance target.

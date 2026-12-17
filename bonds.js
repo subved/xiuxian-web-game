@@ -1388,11 +1388,15 @@ var YunBuild = (function(exports) {
     return Math.round(base * healthScale[trialLevel] * fortitude[id]);
   }
   const vitality = [3.1, 4.4, 3.65, 4.1, 3.7, 4.5, 4.1, 1, 2.4];
-  const worldHP = (id) => Math.round(previousWorldHP(id) * vitality[id]);
+  const v65WorldHP = (id) => Math.round(previousWorldHP(id) * vitality[id]);
   const previousWorldPower = (id) => Math.round(1.099 ** bossLevel(id) * force[id]);
   const attackRaise = [8, 12, 12, 12, 4, 10, 20, 0, 8];
   const v64WorldPower = (id) => Math.round(previousWorldPower(id) * (1 + attackRaise[id] / 100));
-  const worldPower = (id) => id === 6 ? Math.round(1.099 ** bossLevel(id) * 209) : v64WorldPower(id);
+  const v65WorldPower = (id) => id === 6 ? Math.round(1.099 ** bossLevel(id) * 209) : v64WorldPower(id);
+  const worldRounds = 30;
+  const healthPercent = [180, 190, 205, 195, 125, 195, 190, 100, 220];
+  const worldHP = (id) => Math.round(v65WorldHP(id) * healthPercent[id] / 100);
+  const worldPower = (id) => Math.round(v65WorldPower(id) * 115 / 100);
   const victoryId = (id) => id === 8 ? 7 : id;
   function lock(s, kind, id, drill = false) {
     const b = bonds(s), d = bossDay(s);
@@ -1420,7 +1424,8 @@ var YunBuild = (function(exports) {
   }
   function begin(G, s, kind, target, legacyLevel = 0, drill = false, formation) {
     var _a, _b;
-    const difficulty = kind === 0 && formation === void 0 ? trialLevel : 0;
+    const world = kind === 0 && formation === void 0;
+    const difficulty = world ? trialLevel : 0;
     const b = bonds(s);
     if (formation !== void 0) {
       if (!Number.isInteger(formation) || ((_a = formations[formation]) == null ? void 0 : _a.boss) !== target || s.paths.floor !== 81 || b.raid || !b.party.length || !drill || legacyLevel !== 0 || kind !== 0) return false;
@@ -1459,13 +1464,13 @@ var YunBuild = (function(exports) {
     const max = kind === 0 ? worldHP(target) : Math.round(base * (kind === 3 ? 660 + realm * 1280 : kind === 1 ? 2340 + realm * 2230 : 3e3 + realm * 3220));
     const art = (_b = s.active[0]) != null ? _b : -1;
     const m = {
-      rules: 65,
+      rules: world ? 70 : 65,
       magic,
       kind,
       target,
       when: d,
       turn: 0,
-      cap: kind === 0 ? 15 : 10,
+      cap: world ? worldRounds : 10,
       team,
       hp: max,
       max,
@@ -1499,7 +1504,7 @@ var YunBuild = (function(exports) {
       m.tally = { uses: 0, damage: 0, blocked: 0 };
     }
     if (formation !== void 0) prepare(G, m, formation);
-    if (kind === 0 && formation === void 0) {
+    if (world) {
       m.teamDamage = 0;
       m.moves = { reached: 0, used: 0, broken: 0 };
     }
@@ -1610,11 +1615,14 @@ var YunBuild = (function(exports) {
     trialLevel,
     turn,
     v64WorldPower,
+    v65WorldHP,
+    v65WorldPower,
     victoryId,
     week,
     worldHP,
     worldIds,
-    worldPower
+    worldPower,
+    worldRounds
   }, Symbol.toStringTag, { value: "Module" }));
   const last = roster.length - 1;
   const num = (v, max = 1e14, min = 0) => Number.isSafeInteger(v) && v >= min && v <= max;
@@ -1630,8 +1638,11 @@ var YunBuild = (function(exports) {
   function validFight(m, b) {
     var _a, _b, _c, _d;
     const form = m == null ? void 0 : m.formation;
+    const currentWorld = (m == null ? void 0 : m.rules) === 70;
+    if (currentWorld && (m.kind !== 0 || form !== void 0 || !m.status && m.turn >= worldRounds)) return false;
     if (form !== void 0 && (!num(form, 2) || !m.drill || m.difficulty !== 0 || m.target !== formations[form].boss)) return false;
-    if (!m || !num(m.kind, 3) || !num(m.target, m.kind === 3 ? last : m.kind === 0 ? 8 : 7) || m.kind === 0 && !worldIds.includes(m.target) || !num(m.status, 3) || !num(m.turn, m.cap) || m.cap !== (form !== void 0 ? formations[form].cap : m.kind === 0 ? 15 : 10) || !num(m.when, b.day) || m.kind === 0 && !m.drill && m.when !== b.worldDay || m.kind === 3 && !b.people[m.target] || !num(m.max) || !m.max || !num(m.hp, m.max) || !num(m.earned, m.kind === 3 ? 6 : 4) || !num(m.event, 5) || !num(m.charge, 3) || !num(m.pair, links.length - 1, -2) || !num(m.art, 24, -1) || !num(m.artifact, 4, -1) || !Number.isFinite(m.pet) || m.pet < 0 || m.pet > 1e3 || !Array.isArray(m.team) || !m.team.length || m.team.length > 5 || ((_a = m.team[0]) == null ? void 0 : _a.id) !== -1 || !num(m.focus, m.team.length - 1) || !Array.isArray(m.logs) || m.logs.length > 48 || m.logs.some((x) => typeof x !== "string" || x.length > 160)) return false;
+    const cap = form !== void 0 ? formations[form].cap : currentWorld ? worldRounds : (m == null ? void 0 : m.kind) === 0 ? 15 : 10;
+    if (!m || !num(m.kind, 3) || !num(m.target, m.kind === 3 ? last : m.kind === 0 ? 8 : 7) || m.kind === 0 && !worldIds.includes(m.target) || !num(m.status, 3) || !num(m.turn, m.cap) || m.cap !== cap || !num(m.when, b.day) || m.kind === 0 && !m.drill && m.when !== b.worldDay || m.kind === 3 && !b.people[m.target] || !num(m.max) || !m.max || !num(m.hp, m.max) || !num(m.earned, m.kind === 3 ? 6 : 4) || !num(m.event, 5) || !num(m.charge, 3) || !num(m.pair, links.length - 1, -2) || !num(m.art, 24, -1) || !num(m.artifact, 4, -1) || !Number.isFinite(m.pet) || m.pet < 0 || m.pet > 1e3 || !Array.isArray(m.team) || !m.team.length || m.team.length > 5 || ((_a = m.team[0]) == null ? void 0 : _a.id) !== -1 || !num(m.focus, m.team.length - 1) || !Array.isArray(m.logs) || m.logs.length > 48 || m.logs.some((x) => typeof x !== "string" || x.length > 160)) return false;
     if (m.goldPill !== void 0 && m.goldPill !== true) return false;
     if (m.petRestored !== void 0 && (m.petRestored !== true || m.rules !== 64 || ((_b = m.moves) == null ? void 0 : _b.style) !== 4 || !((_c = m.magic) == null ? void 0 : _c.kit) || m.pet !== m.magic.kit.pet)) return false;
     if (m.teamDamage !== void 0 && (m.kind !== 0 || form !== void 0 || !num(m.teamDamage, 16 * m.max))) return false;
@@ -1647,10 +1658,10 @@ var YunBuild = (function(exports) {
       } else if (m.rules !== 56 && m.rules !== 65) return false;
       if (!a || !num(a.sect, 4, -1) || !Array.isArray(a.active) || a.active.length > 3 || !a.active.every((i) => num(i, 24)) || !unique(a.active) || !vec(a.cd, 25, 10) || !vec(a.factors, 25, 1e5) || a.ember !== void 0 && (!a.ember || !num(a.ember.turns, 2, 1) || !num(a.ember.damage, 1e12, 1))) return false;
     }
-    if (m.rules !== void 0 && (m.rules !== 56 && m.rules !== 64 && m.rules !== 65 || !m.magic)) return false;
+    if (m.rules !== void 0 && (m.rules !== 56 && m.rules !== 64 && m.rules !== 65 && !currentWorld || !m.magic)) return false;
     if (m.phoenix !== void 0 && m.phoenix !== true) return false;
-    if (m.rules === 65 && !((_d = m.magic) == null ? void 0 : _d.kit)) return false;
-    if (m.rules === 64 || m.rules === 65 && m.kind === 0 && form === void 0) {
+    if ((m.rules === 65 || currentWorld) && !((_d = m.magic) == null ? void 0 : _d.kit)) return false;
+    if (currentWorld || m.rules === 64 || m.rules === 65 && m.kind === 0 && form === void 0) {
       const q = m.moves;
       if (m.kind !== 0 || form !== void 0 || !q || !num(q.reached, 2) || !num(q.used, q.reached) || q.used > m.turn || !num(q.broken, q.used)) return false;
       if (m.rules === 64 && (!num(q.style, 4, -1) || !Number.isFinite(q.potency) || q.potency < 0 || q.potency > (q.style === 0 ? 1.56 : q.style === 2 ? 0.096 : q.style === 3 ? 0.34 : 0))) return false;
@@ -1659,9 +1670,11 @@ var YunBuild = (function(exports) {
     if (m.drill !== void 0 || m.difficulty !== void 0 || m.tally !== void 0) {
       if (m.kind !== 0 || typeof m.drill !== "boolean" || !num(m.difficulty, 2) || !m.tally || !num(m.tally.uses, m.turn) || !num(m.tally.damage) || !num(m.tally.blocked)) return false;
       if (form === void 0) {
-        if (m.rules === 56 || m.rules === 64 || m.rules === 65) {
-          const power = m.rules === 56 ? previousWorldPower(m.target) : m.rules === 64 ? v64WorldPower(m.target) : worldPower(m.target);
-          const hp = m.rules === 65 ? worldHP(m.target) : previousWorldHP(m.target);
+        if (currentWorld) {
+          if (m.max !== worldHP(m.target) || m.power !== worldPower(m.target)) return false;
+        } else if (m.rules === 56 || m.rules === 64 || m.rules === 65) {
+          const power = m.rules === 56 ? previousWorldPower(m.target) : m.rules === 64 ? v64WorldPower(m.target) : v65WorldPower(m.target);
+          const hp = m.rules === 65 ? v65WorldHP(m.target) : previousWorldHP(m.target);
           if (m.max !== hp || m.power !== power) return false;
         } else if (m.max !== archivedHP(m)) return false;
       }
@@ -1703,10 +1716,10 @@ var YunBuild = (function(exports) {
     const book = b == null ? void 0 : b.towerBook;
     if (book !== void 0 && (s.paths.floor !== 81 || !book || !num(book.week, week(b.day)) || !vec(book.times, 3, 12) || !vec(book.best, 3, 12) || !num(book.flawless, 7) || !num(book.allies, 2 ** roster.length - 1) || book.best.some((v, i) => v > formations[i].cap || book.times[i] > formations[i].cap || book.times[i] && (!v || v > book.times[i])))) return false;
     if (((_a = b == null ? void 0 : b.raid) == null ? void 0 : _a.formation) !== void 0 && s.paths.floor !== 81) return false;
-    if ((b == null ? void 0 : b.wolfBest) !== void 0 && !num(b.wolfBest, 15, 1)) return false;
+    if ((b == null ? void 0 : b.wolfBest) !== void 0 && !num(b.wolfBest, worldRounds, 1)) return false;
     if ((b == null ? void 0 : b.worldUsed) !== void 0 && (b.worldDay < 0 || !num(b.worldUsed, worldLimit, 1))) return false;
     if ((b == null ? void 0 : b.seen) !== void 0 && (!b.seen || !num(b.seen.mail, b.serial) || !num(b.seen.letters, 2 ** totalLetters - 1) || !num(b.seen.arrivals, 2 ** roster.length - 1))) return false;
-    if ((b == null ? void 0 : b.honors) !== void 0 && !vec(b.honors, 14, 15)) return false;
+    if ((b == null ? void 0 : b.honors) !== void 0 && !vec(b.honors, 14, worldRounds)) return false;
     if (!b || !num(b.day, today(s.clock)) || !num(b.elapsed, timeSlice - 1) || !num(b.partner, roster.length - 1, -1) || !num(b.chosen, last, -1) || !num(b.flying, last) || !num(b.ascend, 2) || !num(b.joints, 8191) || !num(b.victories, 255) || ![b.worldDay, b.expDay, b.leagueDay].every((d) => num(d, b.day, -1)) || ![b.hours, b.serial, b.medals, b.shards, b.gear, b.heroArt, b.leagueWins, b.visited, b.worldWins].every((n) => num(n)) || typeof b.heroRelic !== "boolean" || !vec(b.gifts, 12) || !vec(b.strategy, roster.length, 6) || !Array.isArray(b.people) || b.people.length !== roster.length || !Array.isArray(b.party) || b.party.length > 4 || !unique(b.party) || b.party.some((i) => !num(i, last) || !b.people[i]) || !validatePartners(b, s.clock) || b.ascend && !b.people[b.flying]) return false;
     if (b.people[bambooId] && !s.clears[0] || b.bambooPending !== void 0 && (b.bambooPending !== true || !b.people[bambooId] || marriage(b, bambooId))) return false;
     for (const [id, p] of b.people.entries()) {

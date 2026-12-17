@@ -20,6 +20,8 @@ function measure(s,id,arts,box){
   while(B.turn(G,s)){}
   assert.ok(m.status);
   box.n++;
+  box.turns+=m.turn;
+  if(m.turn>15){box.late++;if(m.status===1)box.lateWins++}
   if(m.status===1)box.win++;
   else if(m.team.some(u=>u.hp))box.timeout++;
   else box.wipe++;
@@ -31,7 +33,7 @@ function measure(s,id,arts,box){
 }
 function group(){
   const rows={};
-  const cell=(name,col)=>((rows[name]??=[])[col]??={n:0,win:0,wipe:0,timeout:0,down:0,health:0,output:0,special:0});
+  const cell=(name,col)=>((rows[name]??=[])[col]??={n:0,win:0,wipe:0,timeout:0,down:0,health:0,output:0,special:0,turns:0,late:0,lateWins:0});
   return {cell,rows};
 }
 function compare(n,k){

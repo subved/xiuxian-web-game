@@ -1744,7 +1744,7 @@
     const m=s.bonds?.raid;
     if(m?.archived&&(m.magic||m.rules!==undefined||!validBuild(m.archived)||
       !validWeave(m.archived.weave)||!vec(m.archived.cd,spells.length,10)))throw Error('旧战斗记录无效');
-    if(m?.magic&&(((m.rules===65||m.magic.kit!==undefined)&&!validBuild(m.magic))||!validWeave(m.magic.weave)||!m.magic.active.every(id=>s.known[id])||
+    if(m?.magic&&(((m.rules===65||m.rules===70||m.magic.kit!==undefined)&&!validBuild(m.magic))||!validWeave(m.magic.weave)||!m.magic.active.every(id=>s.known[id])||
       m.magic.active.length>Plans.capacity(s)))throw Error('首领功法状态异常');
     if(m?.formation!==undefined){
       const expected=Bonds.formationStats(api,m.when,m.formation,m.rules!==56&&m.rules!==65);

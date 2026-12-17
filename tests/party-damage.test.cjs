@@ -37,7 +37,7 @@ test('八位世界首领同一血量与攻击，2～5 人均可试阵，血量�
     for(const size of [2,3,4,5]){
       const s=team(size,80);assert.ok(B.begin(G,s,0,k,0,true));
       const m=s.bonds.raid;
-      assert.deepEqual([m.max,m.hp,m.power,m.cap],[B.worldHP(k),B.worldHP(k),B.worldPower(k),15]);
+      assert.deepEqual([m.max,m.hp,m.power,m.cap],[B.worldHP(k),B.worldHP(k),B.worldPower(k),30]);
       for(const u of m.team){u.atk=1;u.hp=u.max=1e7}
       while(m.turn<11)assert.ok(B.turn(G,s));
       assert.deepEqual(m.logs.filter(x=>x.includes('威压')).map(x=>x.match(/\d+%/)[0]),['30%','15%']);
@@ -47,7 +47,7 @@ test('八位世界首领同一血量与攻击，2～5 人均可试阵，血量�
 });
 test('旧双人战斗带应变功法续打，不重算血量、不重复扣次，新开试阵固定满血',()=>{
   const s=team();s.known.fill(1);s.active=[0,1];B.begin(G,s,0,0);
-  const m=s.bonds.raid;delete m.rules;delete m.moves;m.magic.reaction={id:2,when:3};
+  const m=s.bonds.raid;m.cap=15;delete m.rules;delete m.moves;m.magic.reaction={id:2,when:3};
   m.max=Math.round(3*Math.round(1.099**18*1580)*.75);m.hp=m.max-100;
   m.teamDamage=m.team[0].dealt=100;m.power=Math.round(1.099**18*38);
   const t=reload(s),b=t.bonds;
@@ -97,7 +97,7 @@ test('涅槃可使累计超过一条血，满额仍需击败才有首胜。承�
   assert.ok(m.hp>0&&m.teamDamage>m.max);assert.equal(B.progress(m),1);expireRaid(s);
   assert.deepEqual([s.bonds.medals,s.bonds.shards,s.bonds.victories],[13,4,0]);
   const old=team();B.begin(G,old,0,0);const prior=old.bonds.raid;
-  delete prior.rules;delete prior.moves;delete prior.magic;delete prior.teamDamage;
+  prior.cap=15;delete prior.rules;delete prior.moves;delete prior.magic;delete prior.teamDamage;
   prior.hp=prior.max=3*Math.round(1.099**18*1580);prior.peak=7000;prior.earned=1;
   const t=reload(old);B.turn(G,t);
   const next=t.bonds.raid;

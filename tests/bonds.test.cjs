@@ -123,7 +123,7 @@ test('胜负和四档奖励一次结算，所有首领均可击败，战报和�
     }
     assert.ok(B.begin(G,s,0,i));
     const before=structuredClone(s.bonds.raid.team);assert.equal(before.length,5);
-    for(let t=0;t<16&&!s.bonds.raid.status;t++){
+    for(let t=0;t<s.bonds.raid.cap&&!s.bonds.raid.status;t++){
       assert.ok(B.turn(G,s));s=restore(s);
     }
     const b=s.bonds,m=b.raid;assert.equal(m.status,1);assert.equal(m.earned,4);assert.ok(m.first);

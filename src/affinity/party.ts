@@ -31,13 +31,18 @@ export function previousWorldHP(id:number){
 }
 // Independent encounter budgets. Never scale with party size or player stats.
 const vitality=[3.1,4.4,3.65,4.1,3.7,4.5,4.1,1,2.4];
-export const worldHP=(id:number)=>Math.round(previousWorldHP(id)*vitality[id]!);
+export const v65WorldHP=(id:number)=>Math.round(previousWorldHP(id)*vitality[id]!);
 // A saved fight keeps its original power and rules. Tower formations use
 // their own power and never take on the world boss's new move set.
 export const previousWorldPower=(id:number)=>Math.round(1.099**bossLevel(id)*force[id]!);
 const attackRaise=[8,12,12,12,4,10,20,0,8];
 export const v64WorldPower=(id:number)=>Math.round(previousWorldPower(id)*(1+attackRaise[id]!/100));
-export const worldPower=(id:number)=>id===6?Math.round(1.099**bossLevel(id)*209):v64WorldPower(id);
+export const v65WorldPower=(id:number)=>id===6?Math.round(1.099**bossLevel(id)*209):v64WorldPower(id);
+// New world fights only. Xuanwu's recurring shield scales with its maximum HP.
+export const worldRounds=30;
+const healthPercent=[180,190,205,195,125,195,190,100,220];
+export const worldHP=(id:number)=>Math.round(v65WorldHP(id)*healthPercent[id]!/100);
+export const worldPower=(id:number)=>Math.round(v65WorldPower(id)*115/100);
 export const victoryId=(id:number)=>id===8?7:id;
 export function lock(s:Character,kind:number,id:number,drill=false){
   const b=bonds(s),d=bossDay(s);
@@ -64,7 +69,8 @@ export function combo(s:Character,ids:number[]){
   return b.partners.some(m=>ids.includes(m.id)&&b.people[m.id]!.points>=1000)?-2:linked;
 }
 export function begin(G:World,s:Character,kind:number,target:number,legacyLevel=0,drill=false,formation?:number){
-  const difficulty=kind===0&&formation===undefined?trialLevel:0;
+  const world=kind===0&&formation===undefined;
+  const difficulty=world?trialLevel:0;
   const b=bonds(s);
   if(formation!==undefined){
     if(!Number.isInteger(formation)||formations[formation]?.boss!==target||s.paths.floor!==81||
@@ -89,7 +95,7 @@ export function begin(G:World,s:Character,kind:number,target:number,legacyLevel=
   const realm=Math.floor(lv/9);
   const max=kind===0?worldHP(target):Math.round(base*(kind===3?660+realm*1280:kind===1?2340+realm*2230:3000+realm*3220));
   const art=s.active[0]??-1;
-  const m:Match={rules:65,magic,kind,target,when:d,turn:0,cap:kind===0?15:10,team,hp:max,max,power:kind===0?worldPower(target):Math.round(base*(kind===3?28+realm*6:kind===1?30+realm*7:38+realm*9)),
+  const m:Match={rules:world?70:65,magic,kind,target,when:d,turn:0,cap:world?worldRounds:10,team,hp:max,max,power:kind===0?worldPower(target):Math.round(base*(kind===3?28+realm*6:kind===1?30+realm*7:38+realm*9)),
     shield:0,minions:0,poison:0,burn:0,charge:0,weaken:0,phase:0,logs:[],status:0,earned:0,first:false,
     auto:true,focus:0,tactic:0,pair:combo(s,ids),pet:magic.kit!.pet,artifact:s.paths.artifact,combo:false,
     art,mastery:art<0?0:s.known[art]!,ward:b.partners.reduce((v,m)=>ids.includes(m.id)?Math.max(v,m.pledge+1):v,0),event:0};
@@ -97,7 +103,7 @@ export function begin(G:World,s:Character,kind:number,target:number,legacyLevel=
     m.difficulty=difficulty;m.drill=drill;m.tally={uses:0,damage:0,blocked:0};
   }
   if(formation!==undefined)prepare(G,m,formation);
-  if(kind===0&&formation===undefined){
+  if(world){
     m.teamDamage=0;
     m.moves={reached:0,used:0,broken:0};
   }

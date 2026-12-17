@@ -107,7 +107,7 @@ test('封招与自动合击均可打断，冻结和吸血等附加效果不会�
 test('旧规则 56 按原攻击续战，没有补发招式，试剑台和变阵也没有首领血线',()=>{
   for(const id of B.worldIds){
     const s=trial(id),m=s.bonds.raid;
-    m.rules=56;m.max=m.hp=B.previousWorldHP(id);m.power=B.previousWorldPower(id);delete m.moves;
+    m.rules=56;m.cap=15;m.max=m.hp=B.previousWorldHP(id);m.power=B.previousWorldPower(id);delete m.moves;
     lower(m,25);const t=reload(s);
     for(let k=0;k<4;k++)assert.equal(tick(t).technique,undefined);
     assert.deepEqual(reload(t),t);

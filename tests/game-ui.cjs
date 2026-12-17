@@ -70,7 +70,7 @@ function expireRaid(s){
   return G.Bonds.turn(G,s);
 }
 function watchRaid(p){
-  for(let i=0;i<16&&!p.state().bonds.raid.status;i++)p.step(2600);
+  for(let i=0;i<p.state().bonds.raid.cap&&!p.state().bonds.raid.status;i++)p.step(2600);
   assert.ok(p.state().bonds.raid.status);
 }
 module.exports={G,start,role,key,ui,completeRaid,expireRaid,watchRaid};

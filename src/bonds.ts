@@ -19,9 +19,12 @@ function archivedHP(m:M.Match){
 }
 function validFight(m:M.Match,b:M.Bonds){
   const form=m?.formation;
+  const currentWorld=m?.rules===70;
+  if(currentWorld&&(m.kind!==0||form!==undefined||!m.status&&m.turn>=P.worldRounds))return false;
   if(form!==undefined&&(!num(form,2)||!m.drill||m.difficulty!==0||m.target!==P.formations[form]!.boss))return false;
+  const cap=form!==undefined?P.formations[form]!.cap:currentWorld?P.worldRounds:m?.kind===0?15:10;
   if(!m||!num(m.kind,3)||!num(m.target,m.kind===3?last:m.kind===0?8:7)||(m.kind===0&&!P.worldIds.includes(m.target))||
-    !num(m.status,3)||!num(m.turn,m.cap)||m.cap!==(form!==undefined?P.formations[form]!.cap:m.kind===0?15:10)||!num(m.when,b.day)||
+    !num(m.status,3)||!num(m.turn,m.cap)||m.cap!==cap||!num(m.when,b.day)||
     (m.kind===0&&!m.drill&&m.when!==b.worldDay)||(m.kind===3&&!b.people[m.target])||
     !num(m.max)||!m.max||!num(m.hp,m.max)||!num(m.earned,m.kind===3?6:4)||!num(m.event,5)||
     !num(m.charge,3)||!num(m.pair,R.links.length-1,-2)||!num(m.art,24,-1)||!num(m.artifact,4,-1)||
@@ -44,10 +47,10 @@ function validFight(m:M.Match,b:M.Bonds){
       !a.active.every(i=>num(i,24))||!unique(a.active)||!vec(a.cd,25,10)||!vec(a.factors,25,100000)||
       a.ember!==undefined&&(!a.ember||!num(a.ember.turns,2,1)||!num(a.ember.damage,1e12,1)))return false;
   }
-  if(m.rules!==undefined&&((m.rules!==56&&m.rules!==64&&m.rules!==65)||!m.magic))return false;
+  if(m.rules!==undefined&&((m.rules!==56&&m.rules!==64&&m.rules!==65&&!currentWorld)||!m.magic))return false;
   if(m.phoenix!==undefined&&m.phoenix!==true)return false;
-  if(m.rules===65&&!m.magic?.kit)return false;
-  if(m.rules===64||m.rules===65&&m.kind===0&&form===undefined){
+  if((m.rules===65||currentWorld)&&!m.magic?.kit)return false;
+  if(currentWorld||m.rules===64||m.rules===65&&m.kind===0&&form===undefined){
     const q=m.moves;
     if(m.kind!==0||form!==undefined||!q||!num(q.reached,2)||!num(q.used,q.reached)||q.used>m.turn||
       !num(q.broken,q.used))return false;
@@ -59,9 +62,11 @@ function validFight(m:M.Match,b:M.Bonds){
     if(m.kind!==0||typeof m.drill!=='boolean'||!num(m.difficulty!,2)||!m.tally||
       !num(m.tally.uses,m.turn)||!num(m.tally.damage)||!num(m.tally.blocked))return false;
     if(form===undefined){
-      if(m.rules===56||m.rules===64||m.rules===65){
-        const power=m.rules===56?P.previousWorldPower(m.target):m.rules===64?P.v64WorldPower(m.target):P.worldPower(m.target);
-        const hp=m.rules===65?P.worldHP(m.target):P.previousWorldHP(m.target);
+      if(currentWorld){
+        if(m.max!==P.worldHP(m.target)||m.power!==P.worldPower(m.target))return false;
+      }else if(m.rules===56||m.rules===64||m.rules===65){
+        const power=m.rules===56?P.previousWorldPower(m.target):m.rules===64?P.v64WorldPower(m.target):P.v65WorldPower(m.target);
+        const hp=m.rules===65?P.v65WorldHP(m.target):P.previousWorldHP(m.target);
         if(m.max!==hp||m.power!==power)return false;
       }else if(m.max!==archivedHP(m))return false;
     }
@@ -110,11 +115,11 @@ function validate(s:M.Character){
      book.best.some((v,i)=>v>P.formations[i]!.cap||book.times[i]!>P.formations[i]!.cap||
        book.times[i]&&(!v||v>book.times[i]!))))return false;
   if(b?.raid?.formation!==undefined&&s.paths.floor!==81)return false;
-  if(b?.wolfBest!==undefined&&!num(b.wolfBest,15,1))return false;
+  if(b?.wolfBest!==undefined&&!num(b.wolfBest,P.worldRounds,1))return false;
   if(b?.worldUsed!==undefined&&(b.worldDay<0||!num(b.worldUsed,M.worldLimit,1)))return false;
   if(b?.seen!==undefined&&(!b.seen||!num(b.seen.mail,b.serial)||!num(b.seen.letters,2**Letters.totalLetters-1)||
      !num(b.seen.arrivals,2**R.roster.length-1)))return false;
-  if(b?.honors!==undefined&&!vec(b.honors,14,15))return false;
+  if(b?.honors!==undefined&&!vec(b.honors,14,P.worldRounds))return false;
   if(!b||!num(b.day,R.today(s.clock))||!num(b.elapsed,M.timeSlice-1)||!num(b.partner,R.roster.length-1,-1)||!num(b.chosen,last,-1)||
     !num(b.flying,last)||!num(b.ascend,2)||!num(b.joints,8191)||!num(b.victories,255)||
     ![b.worldDay,b.expDay,b.leagueDay].every(d=>num(d,b.day,-1))||
