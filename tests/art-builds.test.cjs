@@ -89,3 +89,42 @@ test('旧雷狱战斗保留原始属性，大荒泽久战时敌方回复和护�
   assert.equal(x.ward,undefined);assert.equal(G.marshRecovery(reload(t).run),0);
   x.turn=33;const hp=x.enemy,e=G.beat(t,()=>.5);assert.equal(x.enemy,Math.max(0,hp-e.damage));
 });
+test('燃尽只封顶增幅，低伤正常增长，达到上限或超限时只刷新两回合',()=>{
+  const u={...unit,atk:1000};
+  for(const [tick,expected] of [[1000,1200],[1800,2000],[2000,2000],[3276,3276]]){
+    for(const turns of [1,2]){
+      const book=G.partyArts(caster([5]));
+      book.weave={last:4,prev:14};book.ember={damage:tick,turns};
+      const event=cast(book,u);
+      assert.ok(event.notes.includes('灼烧 '+tick)&&event.notes.includes('燃尽'));
+      assert.deepEqual(book.ember,{damage:expected,turns:2});
+      for(let i=1;i<=2;i++){
+        const next=cast(book,u);
+        assert.equal(next.id,undefined);assert.ok(next.notes.includes('灼烧 '+expected));
+      }
+      assert.equal(book.ember,undefined);
+    }
+  }
+});
+test('木接火同时点燃时保留更高灼烧，非燃尽仍按原规则替换',()=>{
+  for(const last of [1,0]){
+    const book=G.partyArts(caster([12]));
+    book.ember={damage:3276,turns:1};book.weave={last,prev:last?5:0};
+    const u={...unit,atk:1000};cast(book,u);
+    const normal=Math.round(u.atk*G.spells[12].burn*book.factors[12]/1000);
+    assert.deepEqual(book.ember,{damage:last?3276:normal,turns:2});
+  }
+  const book=G.partyArts(caster([24]));
+  book.ember={damage:1000,turns:1};book.weave={last:1,prev:5};book.factors[24]=6000;
+  cast(book,{...unit,atk:1000});assert.deepEqual(book.ember,{damage:3000,turns:2});
+});
+test('秘境高伤续燃可中途读档，离线与在线保持一致',()=>{
+  const s=require('./endgame.cjs').endgame(1);s.active=[5];
+  assert.equal(G.start(s,9,3),'');
+  const b=s.run;b.w=G.zones[9].mobs.length-1;b.enemy=G.foe(b).hp;
+  const tick=G.stats(s).atk*3;b.ember={damage:tick,turns:1};b.weave={last:4,prev:14};
+  const t=reload(s);G.setSpeed(s,1);G.setSpeed(t,1);
+  G.advance(s,s.clock+G.turnMs,()=>.5);
+  G.advance(t,t.clock+G.turnMs,()=>.5,{offline:true});
+  assert.deepEqual(s.run.ember,{damage:tick,turns:2});assert.deepEqual(reload(s).run,t.run);
+});

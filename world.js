@@ -988,7 +988,7 @@
     '04':['熔甲','两回合内忽略 30% 防御，协战改为追加攻击 22%'],
     '12':['盘根','获得气血上限 5% 的生息护盾，同类盾取较高值'],
     '13':['回春','额外回复气血上限的 5%'],
-    '14':['燃尽','续燃两回合，灼烧提高 20%，增幅后每跳至多为攻击的两倍'],
+    '14':['燃尽','续燃 2 回合，每跳提高 20%，最多增至攻击的 200%。已达或超过时保留伤害'],
     '23':['感电','追加攻击 105% 的雷击'],
     '24':['焰铠','当回合减伤 20%，反震所受伤害的 75%'],
     '34':['蒸腾','目标灼烧时追加攻击 140%，否则当回合减伤 18%']
@@ -996,6 +996,8 @@
   const duoKey=(a,b)=>a<b?''+a+b:''+b+a;
   const duo=(a,b)=>duos[duoKey(a,b)];
   const pickArt=(s,b)=>s.active.find(id=>b.cd[id]===0);
+  // The cap applies only to growth. Never truncate an existing stronger burn.
+  const boostBurn=(tick,factor,atk)=>Math.max(1,Math.round(Math.max(tick,Math.min(tick*factor,atk*2))));
   function weave(b,skill,p,art,a,same,low){
     const w=b.weave??={},j=skill.school;
     const note=msg=>a.notes.push(msg);
@@ -1009,8 +1011,9 @@
         case '12':art.root=true;break;
         case '13':art.heal+=.05;break;
         case '14':{
-          const tick=b.ember?.damage||art.burn||p.atk*.22;
-          b.ember={damage:Math.max(1,Math.round(Math.min(tick*1.2,p.atk*2))),turns:2};break;
+          // The previous tick may have just expired or been replaced by this fire spell.
+          const tick=Math.max(art.burn,b.ember?.damage||0)||p.atk*.22;
+          b.ember={damage:boostBurn(tick,1.2,p.atk),turns:2};break;
         }
         case '23':art.mul+=1.05;break;
         case '24':a.guard*=.8;a.reflect+=.75;break;
@@ -1041,7 +1044,7 @@
       if(w.flame===3||skill.kindle&&art.burn){
         art.mul+=.35*w.flame;art.heal+=.04;w.flame=0;note('焰印引爆');
       }else{
-        if(b.ember&&w.flame>1)b.ember.damage=Math.round(Math.max(b.ember.damage,Math.min(b.ember.damage*1.25,p.atk*2)));
+        if(b.ember&&w.flame>1)b.ember.damage=boostBurn(b.ember.damage,1.25,p.atk);
         note('焰印 ×'+w.flame);
       }
     }
