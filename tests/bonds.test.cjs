@@ -89,20 +89,29 @@ test('结缘仍需八章、修为、好感和信物，多位道侣独立双修�
   assert.ok(B.vow(s,0,3));assert.equal(b.people[0].chapter,8);
   assert.equal(B.vow(s,2,2),false);assert.equal(restore(s).bonds.partner,2);
 });
-test('世界首领仅一次，七个目标共享额度，跨午夜续战不占第二天机会',()=>{
+test('八位世界首领每日共享三次，跨午夜续战不占第二天机会',()=>{
   let s=team(80);const d=B.today(start);
+  assert.equal(B.worldRemaining(s),3);
   assert.ok(B.begin(G,s,0,1));assert.equal(s.bonds.worldDay,d);
+  assert.equal(B.worldRemaining(s),2);
   assert.ok(B.turn(G,s));s=restore(s);assert.equal(s.bonds.raid.turn,1);
   assert.equal(B.begin(G,s,0,2),false);
   G.advance(s,s.clock+999);assert.equal(B.bossDay(s),d);
   G.advance(s,s.clock+1);assert.equal(B.bossDay(s),d+1);
+  assert.equal(B.worldRemaining(s),3);
   assert.equal(B.begin(G,s,0,2),false);
   completeRaid(s);s.bonds.raid=null;
   assert.ok(B.begin(G,s,0,4));completeRaid(s);const rewards=s.bonds.medals;
   assert.equal(completeRaid(s),false);assert.equal(B.turn(G,s),false);assert.equal(s.bonds.medals,rewards);
   s.bonds.raid=null;s=restore(s);
-  for(let i=0;i<7;i++)assert.equal(B.begin(G,s,0,i),false);
-  const old=team(80);B.reconcile(old,d);assert.equal(B.begin(G,old,0,6),false);
+  for(const [i,id] of [8,4].entries()){
+    assert.equal(B.worldRemaining(s),2-i);
+    assert.ok(B.begin(G,s,0,id));completeRaid(s);s.bonds.raid=null;s=restore(s);
+  }
+  assert.equal(B.worldRemaining(s),0);
+  for(const target of B.worldIds)assert.equal(B.begin(G,s,0,target),false);
+  const old=team(80);B.reconcile(old,d);assert.equal(B.worldRemaining(old),2);
+  assert.ok(B.begin(G,old,0,6));assert.equal(B.worldRemaining(old),1);
   assert.ok(B.begin(G,s,1,7));assert.equal(s.bonds.raid.team.length,3);
 });
 test('胜负和四档奖励一次结算，所有首领均可击败，战报和阵容可恢复',()=>{
@@ -120,13 +129,14 @@ test('胜负和四档奖励一次结算，所有首领均可击败，战报和�
     const b=s.bonds,m=b.raid;assert.equal(m.status,1);assert.equal(m.earned,4);assert.ok(m.first);
     assert.equal(b.medals,10+4*i);assert.ok(m.team.some(u=>u.dealt>0));
     assert.equal(B.turn(G,s),false);assert.equal(completeRaid(s),false);
-    b.raid=null;assert.equal(B.begin(G,s,0,0),false);
+    const medals=b.medals;b.raid=null;assert.ok(B.begin(G,s,0,i));completeRaid(s);
+    assert.ok(!b.raid.first);assert.equal(b.medals,medals+5+4*i);
   }
   const bare=team(80);assert.ok(B.begin(G,bare,0,6));while(B.turn(G,bare)){}
   assert.equal(bare.bonds.raid.status,2);
   const solo=team(18,[0]);B.begin(G,solo,0,0);while(B.turn(G,solo)){}
   assert.equal(solo.bonds.raid.status,2);solo.bonds.raid=null;
-  assert.equal(B.begin(G,solo,0,0),false);
+  assert.equal(B.worldRemaining(solo),2);assert.ok(B.begin(G,solo,0,0));
 });
 test('自动合击、成员限制、独立切磋和仙庭后日谈',()=>{
   const s=team(80,[0,1,2,3]),b=s.bonds;
@@ -276,7 +286,8 @@ test('首领面板：取消不扣次、确定即入档、退出重开可续战�
   assert.equal(game.state().bonds.worldDay,d);
   storage[key]=raw;game=ui(storage);game.click('#nav-bonds');game.click('page',4);
   assert.equal(game.state().bonds.worldDay,d);
-  assert.ok([...game.document.querySelectorAll('[data-a="y-prep"]')].every(b=>b.disabled));
+  assert.equal(B.worldRemaining(game.state()),2); // The restored backup predates midnight.
+  assert.equal(game.state().bonds.worldUsed,1);
 });
 
 test('仙府展示同伴、切换景致，亲密阶段预览与实际好感一致',()=>{
@@ -305,7 +316,7 @@ test('世界首领开战时若存档无法写入，可在恢复后重新确认�
   ok=true;click('begin',0);
   assert.equal(state().bonds.worldDay,B.today(start));assert.equal(state().bonds.raid.target,0);
 });
-test('同一设备先导入已挑战的存档，再读当天旧备份，首领挑战仍锁定',()=>{
+test('同一设备先导入已挑战的存档，再读当天旧备份，保留最高使用次数',()=>{
   const s=team(80),backup=JSON.stringify(s);
   B.begin(G,s,0,1);completeRaid(s);s.bonds.raid=null;
   const storage={[key]:JSON.stringify(s)};
@@ -313,5 +324,6 @@ test('同一设备先导入已挑战的存档，再读当天旧备份，首领�
   storage[key]=backup;
   const next=ui(storage);next.click('#nav-bonds');next.click('page',4);
   assert.equal(next.state().bonds.worldDay,B.today(start));
-  assert.ok([...next.document.querySelectorAll('[data-a="y-prep"]')].every(b=>b.disabled));
+  assert.equal(B.worldRemaining(next.state()),2);
+  assert.ok([...next.document.querySelectorAll('[data-a="y-prep"]')].every(b=>!b.disabled));
 });

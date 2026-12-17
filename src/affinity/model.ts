@@ -43,7 +43,7 @@ export type Friend=ReturnType<typeof contact> & {arrival?:typeof pendingArrival|
 export interface Marriage {
   id:number; wedding:number; dual:boolean; home:number; pledge:number; decor:number; petals:number;
 }
-export type Mail={id:number;from:number;kind:number;stamp:number;gift:number;claimed:boolean};
+export type Mail={id:number;from:number;kind:number;stamp:number;gift:number;claimed:boolean;visited?:true};
 export interface Unit {
   id:number; hp:number;max:number; atk:number; def:number;plan:number; role:number;skill:number;
   dealt:number;taken:number;healed:number;control:number;guard:number;revived:boolean;frozen:number;
@@ -67,7 +67,11 @@ export function create(s:Character){
     victories:0,medals:0,shards:0,gear:0,heroArt:0,heroRelic:false,leagueWins:0,
     visited:0,chosen:-1,ascend:0,flying:0,worldWins:0};
 }
-export type Bonds=ReturnType<typeof create> & {bambooPending?:boolean;honors?:number[];wolfBest?:number;memories?:number[];towerBook?:import('../combat/formation').RecordBook};
+export type Bonds=ReturnType<typeof create> & {
+  bambooPending?:boolean;honors?:number[];wolfBest?:number;memories?:number[];towerBook?:import('../combat/formation').RecordBook;
+  worldUsed?:number;
+  seen?:{mail:number;letters:number;arrivals:number};
+};
 export const bonds=(s:Character):Bonds=>s.bonds??(s.bonds=create(s));
 // partner remembers the estate being viewed. Membership lives only in partners.
 export const marriage=(b:Bonds,i=b.partner)=>b.partners.find(m=>m.id===i);
@@ -123,6 +127,13 @@ export function teamLevel(s:Character,i:number){
   return Math.min(80,Math.max(p.lv,s.lv-6));
 }
 export const bossDay=(s:Character)=>Math.max(today(s.clock),s.bonds?.day??-1);
+export const worldLimit=3;
+// Older saves have only a date. That date represents one paid attempt.
+export const worldCount=(b:Bonds)=>b.worldDay<0?0:(b.worldUsed??1);
+export function worldRemaining(s:Character){
+  const b=s.bonds;
+  return worldLimit-(b&&b.worldDay===bossDay(s)?worldCount(b):0);
+}
 export function letter(b:Bonds,from:number,kind:number,stamp:number,gift:number){
   if(b.mail.length>=40){
     const old=b.mail.findIndex(m=>m.claimed);

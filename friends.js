@@ -119,22 +119,58 @@ function create({G,read,panel,btn,popup,close,notify,safe,n,openView,save,key,ac
   const extraLabels=['拾遗','后日谈'],extraAt=[3,8];
   const talked=new Map();
   const hours=stamp=>new Date(stamp+28800000).toISOString().slice(5,16).replace('T',' ');
+  let syncedRole,syncedDay;
   function sync(){
-    const s=read(),b=B.bonds(s);
+    const s=read();
+    syncedRole=s;syncedDay=B.bossDay(s);
     try{
-      const key=dayKey(),v=localStorage.getItem(key);
-      if(v!==null)B.reconcile(s,Number(v));
-      if(b.worldDay>=0&&(v===null||b.worldDay>Number(v)))localStorage.setItem(key,String(b.worldDay));
-    }catch{/* In-memory state keeps its date even if storage is unavailable. */}
+      const key=dayKey(),raw=localStorage.getItem(key);
+      // A pre-20.69 marker was the day alone, equivalent to one attempt.
+      const match=/^(\d+)(?::(\d+))?$/.exec(raw||'');
+      const day=match?Number(match[1]):-1,count=Number(match?.[2]??1);
+      if(match)B.reconcile(s,day,count);
+      const b=s.bonds;
+      if(b&&b.worldDay>=0&&b.worldDay>=day){
+        const value=b.worldDay+':'+B.worldCount(b);
+        if(raw!==value)localStorage.setItem(key,value);
+      }
+    }catch{/* The main save still contains the paid count. */}
   }
-  function alert(){const b=read().bonds;return !!(b?.memories?.some(waiting)||b?.mail.some(m=>!m.claimed))}
+  function worldFight(){
+    const m=read().bonds?.raid;
+    return m?.kind===0&&m.formation===undefined?m:null;
+  }
+  function worldHome(){
+    const s=read();
+    if(!s.sex||s.lv<B.bossLevel(B.worldIds[0]))return null;
+    if(s!==syncedRole||B.bossDay(s)!==syncedDay)sync();
+    const m=worldFight(),left=B.worldRemaining(s);
+    return {left,status:m?(m.status?'战报':'续战'):''};
+  }
+  // Acknowledging an alert never consumes the attachment, chooses a reply,
+  // or marks an unread story as read. Story IDs and letter slots are stable.
+  function acknowledge(album){
+    const b=data();
+    const seen=b.seen??{mail:0,letters:0,arrivals:0};
+    seen.mail=b.serial;
+    b.memories?.forEach((v,i)=>{if(waiting(v,i))seen.letters|=1<<i});
+    if(album)b.people.forEach((p,i)=>{if(p?.arrival)seen.arrivals|=1<<i});
+    if(seen.mail||seen.letters||seen.arrivals)b.seen=seen;
+  }
+  function alert(){
+    const b=read().bonds;
+    return !!b&&(b.mail.some(m=>!m.claimed&&!m.visited&&m.id>(b.seen?.mail??0))||
+      !!b.memories?.some((v,i)=>waiting(v,i)&&!B.bit(b.seen?.letters??0,i)));
+  }
   function unread(){
-    return read().bonds?.people.some(p=>p?.arrival);
+    const b=read().bonds;
+    return !!b?.people.some((p,i)=>p?.arrival&&!B.bit(b.seen?.arrivals??0,i));
   }
+  const visitor=b=>b.mail.find(m=>m.kind===2&&!m.claimed&&!m.visited&&m.id>(b.seen?.mail??0));
   function home(){
     const b=read().bonds;if(!b)return '';
-    const visitor=b.mail.find(m=>m.kind===2&&!m.claimed),m=partner(),i=visitor?.from??m?.id;
-    return i===undefined?'':thumb(i)+'<span>'+N[i].name+'<small>'+(visitor?'到访':m.dual?'同修中':'在仙府')+'</small></span>';
+    const visit=visitor(b),m=partner(),i=visit?.from??m?.id;
+    return i===undefined?'':thumb(i)+'<span>'+N[i].name+'<small>'+(visit?'到访':m.dual?'同修中':'在仙府')+'</small></span>';
   }
   // Keep the combat tab and roster usable even if the story download fails.
   const fetching=new Map(),failed=new Set(),watching=new Set();
@@ -188,7 +224,7 @@ function create({G,read,panel,btn,popup,close,notify,safe,n,openView,save,key,ac
     return tip('正在取回仙缘卷册…');
   }
   function start(){
-    leave();sync();selected=Math.max(0,data().chosen);
+    leave();sync();acknowledge(true);selected=Math.max(0,data().chosen);
     page=0;filter=0;tab=0;changed=true;
   }
   function album(){
@@ -772,9 +808,9 @@ function create({G,read,panel,btn,popup,close,notify,safe,n,openView,save,key,ac
   }
   const form=m=>m.formation!==undefined?'通天塔 · '+B.floorFor(m.when,m.formation)+' 层':B.difficultyNames[m.difficulty||0]+(m.drill?' · 试阵':'');
   function world(){
-    const b=data(),s=read(),used=b.worldDay>=B.bossDay(s);
-    return `<div class="yWorld"><div><small>十方会猎 · ${used?'今日已挑战':'今日可挑战 1 次'}</small><h3>世界首领</h3>
-      <p>试炼 · 八位共享次数<br>北京时间零点刷新</p></div><i style="background-image:url(${base}b6.webp)"></i></div>`+
+    const b=data(),s=read(),left=B.worldRemaining(s),used=!left;
+    return `<div class="yWorld"><div><small>${used?'今日次数已用完':'今日剩余 '+left+' 次'}</small><h3>世界首领</h3>
+      <p>八位每日共享 ${B.worldLimit} 次<br>北京时间零点刷新</p></div><i style="background-image:url(${base}b6.webp)"></i></div>`+
       resume()+tray(act('page','调整队伍',3)+act('shop','兑换奖励 · '+b.medals)+(monitor?act('report','演武测试') : ''))+
       tip('2～5 人可挑战，试阵免费。按全队对首领本体的累计伤害发奖，不按人数平分。落败也能结算。')+
       B.worldIds.map(i=>{
@@ -799,7 +835,7 @@ function create({G,read,panel,btn,popup,close,notify,safe,n,openView,save,key,ac
     if(err){if(err.startsWith('至少'))nav(3);notify(err);return}
     const members=kind===3?[]:data().party.slice(0,kind===0?4:2);
     open(drill?'免费试阵':'出战确认',heading(B.nameOf({target:id,kind})+(kind===0?' · 试炼':''))+
-      tip(drill?'仅练习本队阵容，不扣次数，无奖励，不计入战绩。':['八位首领每日共 1 次，开战即扣次。按全队累计本体伤害结算，回血不扣进度，奖励最多计满一条血。','本次消耗今日组队游历次数，不消耗世界首领次数。','本次消耗今日大比次数，不消耗世界首领次数。','友好切磋，不影响秘境和世界首领次数。'][kind])+
+      tip(drill?'仅练习本队阵容，不扣次数，无奖励，不计入战绩。':['八位首领每日共享 '+B.worldLimit+' 次，今日剩余 '+B.worldRemaining(read())+' 次，开战即扣次。按全队累计本体伤害结算，回血不扣进度，奖励最多计满一条血。','本次消耗今日组队游历次数，不消耗世界首领次数。','本次消耗今日大比次数，不消耗世界首领次数。','友好切磋，不影响秘境和世界首领次数。'][kind])+
       card(row('参战阵容',['主角',...members.map(i=>N[i].name)].join('、'))+row('战前功法',read().active.map(i=>G.spells[i].name).join(' · ')||'普攻')+row('规则',kind===0?B.bosses[id][1]+' · 试炼 · 限 15 轮':'限 10 轮'))+
       (kind===0?tip('合计 '+(members.length+1)+' 人 · 首领气血 '+n(B.worldHP(id))+' · 攻击 '+n(B.worldPower(id))+
         '。2～5 人统一 100% 气血，奖励不分摊。第 6 轮起攻击 +15%，第 11 轮起提高至 30%'+
@@ -817,7 +853,7 @@ function create({G,read,panel,btn,popup,close,notify,safe,n,openView,save,key,ac
     if(kind===0){
       // Persist the entire active fight before allowing the first animation or reward.
       if(!save()){s.bonds=JSON.parse(before);notify('存档写入失败，本次未开战');return}
-      if(!drill)try{localStorage.setItem(dayKey(),String(s.bonds.worldDay))}catch{/* The save itself is authoritative. */}
+      if(!drill)sync();
     }
     until=performance.now()+1600;nav(7);
   }
@@ -1021,7 +1057,8 @@ function create({G,read,panel,btn,popup,close,notify,safe,n,openView,save,key,ac
       updateFight(m);return;
     }
     const scroll=reset?0:box.scrollTop;
-    const menu=['仙缘录','传书'+(alert()?' •':''),'仙府','仙盟','首领'];
+    const pending=b.mail.filter(m=>!m.claimed).length+(b.memories?.filter(waiting).length||0);
+    const menu=['仙缘录','传书'+(pending?' '+pending:''),'仙府','仙盟','首领'];
     const tabs=strip(menu,page===5?0:page===7?(m.kind===0?4:3):page,'page');
     const body=[album,mail,estate,alliance,world,profile,null,arena][page]();
     const title=['仙缘','飞剑传书','同心仙府','仙盟','万界会猎',N[selected].name,'','并肩作战'][page];
@@ -1073,9 +1110,14 @@ function create({G,read,panel,btn,popup,close,notify,safe,n,openView,save,key,ac
     case 'bench':return runBench();
     case 'stopBench':return stopBench();
     case 'close':return close();
-    case 'page':if(id===4)sync();return nav(id);
-    case 'mail':return nav(1);
-    case 'home':return person(b.mail.find(m=>m.kind===2&&!m.claimed)?.from??partner()?.id);
+    case 'page':if(id===4)sync();if(id===0||id===1)acknowledge(id===0);return nav(id);
+    case 'world':sync();return nav(worldFight()?7:4);
+    case 'mail':acknowledge(false);return nav(1);
+    case 'home':{
+      const visit=visitor(b);
+      if(visit)visit.visited=true;
+      return person(visit?.from??partner()?.id);
+    }
     case 'filter':filter=id;return nav(0);
     case 'profile':return person(id);
     case 'whispers':return whispers(id);
@@ -1232,7 +1274,7 @@ function create({G,read,panel,btn,popup,close,notify,safe,n,openView,save,key,ac
       tip('你们在仙庭种下第一株灵稻，天罡古卷精进一重。人间故友仍可通过传书联系。')+
       tray(act('profile','拜访司命',17)+act('profile','拜访云梦瑶',13)));
   }
-  return {alert,unread,start,home,handle,draw,leave,pulse,bamboo,showArrival};
+  return {alert,unread,start,home,worldHome,handle,draw,leave,pulse,bamboo,showArrival};
 }
 root.YunFriends={create};
 })(window);

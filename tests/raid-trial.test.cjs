@@ -9,7 +9,7 @@ function party(){
   }
   return s;
 }
-test('原七位首领共享一次，旧难度参数均进入试炼，免费试阵可续战且无收益',()=>{
+test('原七位首领共享三次，旧难度参数均进入试炼，免费试阵可续战且无收益',()=>{
   for(let i=0;i<7;i++)for(const d of [0,1,2]){
     const s=party(),ref=structuredClone(s);
     assert.ok(B.begin(G,ref,0,i));
@@ -20,7 +20,7 @@ test('原七位首领共享一次，旧难度参数均进入试炼，免费试�
     assert.equal(m.max,ref.bonds.raid.max);assert.equal(m.power,ref.bonds.raid.power);
     while(B.turn(G,s))reload(s);
     assert.ok(m.status);b.raid=null;
-    assert.ok(!B.begin(G,s,0,0));const before=structuredClone(s);
+    assert.equal(B.worldRemaining(s),2);const before=structuredClone(s);
     assert.ok(B.begin(G,s,0,i,d,true));const t=reload(s);
     while(B.turn(G,t))reload(t);
     t.bonds.raid=null;assert.deepEqual(t,before);
@@ -60,7 +60,7 @@ test('正式战从首次有效伤害开始发勋章，按全队本体伤害另�
     assert.equal(b.medals,B.prize(b.raid));
     assert.equal(b.gifts[8],1);assert.equal(b.honors,undefined);
     const done=reload(t);assert.equal(completeRaid(done),false);assert.equal(B.turn(G,done),false);
-    assert.deepEqual(done,t);done.bonds.raid=null;assert.equal(B.begin(G,done,0,1),false);
+    assert.deepEqual(done,t);done.bonds.raid=null;assert.equal(B.worldRemaining(done),2);
   }
 });
 test('试炼落败保留实际伤害进度，护盾与小怪不计，朱雀涅槃保留原伤害但不发首胜',()=>{

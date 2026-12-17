@@ -13,6 +13,8 @@ function legacySnapshot(s){
   assert.deepEqual(b.partners,[]);
   const old={};
   for(const [key,value] of Object.entries(b)){
+    // This fixture opens one official fight. The historical day alone encodes that attempt.
+    if(key==='worldUsed'){assert.ok(b.worldDay>=0);assert.equal(value,1);continue}
     if(key==='memories')continue; // Post-battle letters are stored separately from loot.
     if(key==='partners')Object.assign(old,{wedding:0,dual:false,home:0,pledge:0});
     else old[key]=key==='version'?1:value;

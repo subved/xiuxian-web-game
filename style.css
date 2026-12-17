@@ -119,6 +119,10 @@ h2{font-size:clamp(2rem,4.25vh,3rem);letter-spacing:.13em;line-height:1.4}
 .history{display:flex;flex-direction:column;align-items:flex-start;position:absolute;left:var(--pad);bottom:clamp(20px,4vh,50px);max-width:27%;text-align:left;text-shadow:var(--shadow);border-radius:9px;background:linear-gradient(110deg,#0d21294d,transparent);padding:10px 0;box-shadow:none;backdrop-filter:none}
 .history strong{display:flex;align-items:center;gap:9px;letter-spacing:2px;font-size:1.06rem;color:var(--pine);margin-bottom:6px}
 .history strong:after{content:'';width:min(8vw,114px);height:1px;background:linear-gradient(90deg,#cfbc968a,transparent)}
+#worldHome{position:absolute;top:calc(var(--top) + clamp(108px,15.5vh,158px));right:var(--pad);min-height:39px;gap:6px;padding:0 12px;color:#ffdfa1;border-radius:22px;background:linear-gradient(115deg,#3e3025db,#1a2b31eb);border:1px solid #f3d498a1;backdrop-filter:blur(5px);font:600 .96rem/1 var(--serif);white-space:nowrap}
+#worldState{font:600 .85rem/1 var(--sans);font-variant-numeric:tabular-nums;color:#fff2ce;border-left:1px solid #f4deb354;padding-left:7px}
+#worldHome.spent{background:var(--shell);border-color:#dce1d070;color:#d7dfdb}
+#worldHome.spent #worldState{color:inherit}
 #lines{display:grid;gap:4px;font-size:.875rem;width:100%}
 #lines>span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #lines time{font:500 .81rem Georgia,serif;margin-right:10px;color:#bdcfce}
@@ -392,6 +396,8 @@ input::file-selector-button{padding:5px;color:var(--pine);border:1px solid var(-
  .history{bottom:auto;top:calc(var(--top) + 151px);left:11px;padding:5px 9px;border-radius:16px;max-width:unset;background:var(--shell);border:1px solid #dce1d07a;box-shadow:none;backdrop-filter:blur(6px)}
  .history strong{margin:0;font-size:.82rem;gap:4px;letter-spacing:1px;font-weight:500;color:#f3e7d1}
  .history strong .ico{height:17px}#lines{display:none}
+ #worldHome{top:calc(var(--top) + 151px);left:114px;right:auto;min-height:33px;gap:4px;padding:0 9px;font-size:.83rem}
+ #worldState{font-size:.77rem;padding-left:5px}
  #effects{top:calc(var(--top) + 192px);left:11px}
  .meditate{width:min(81%,385px);bottom:clamp(20px,3.3dvh,34px)}
  .meditate:before{display:block;inset:-26px -15% -23px}
@@ -449,6 +455,18 @@ input::file-selector-button{padding:5px;color:var(--pine);border:1px solid var(-
  .popbody{padding:14px}.schoolText{padding:6px}.schoolText p{font-size:.8rem}
  .btn{padding:6px 10px}.worn .itemName strong{font-size:.775rem}
 }
+@media(max-width:383px){
+ #worldHome .ico{display:none}
+ #worldHome{left:107px;padding:0 7px}
+ .history{padding-inline:6px}
+}
+@media(max-width:400px){
+ #hunt.on small{font-size:.76rem;letter-spacing:0;padding-inline:4px}
+}
+@media(max-width:345px){
+ .history strong .ico{display:none}
+ #worldHome{left:87px}
+}
 @media(max-width:640px),(max-height:480px) and (orientation:landscape){
  .buff{height:24px;font-size:.75rem;gap:3px;padding:0 5px}
  .buff b span{display:none}
@@ -469,6 +487,7 @@ input::file-selector-button{padding:5px;color:var(--pine);border:1px solid var(-
  .playerline strong{font-size:1rem}.logo{font-size:1.23rem}
  .task{top:68px;padding:5px 16px 5px 5px;min-width:0}.task .sprite{--size:32px}.task strong{font-size:.9rem}.task small{font-size:.8rem}
  #effects{top:133px}
+ #worldHome{top:71px;left:auto;right:var(--pad);min-height:34px;font-size:.84rem}
  .navItem{flex-direction:row;gap:5px;padding-top:3px;font-size:.93rem}.navItem .sprite{--size:34px}
  .meditate{bottom:12px;width:40%}.titleline h2{font-size:1.46rem}
  .rate{font-size:.81rem}.tap{min-height:35px;font-size:1rem;width:160px}
@@ -485,6 +504,8 @@ input::file-selector-button{padding:5px;color:var(--pine);border:1px solid var(-
 }
 @media(max-height:365px) and (orientation:landscape){
  #effects{top:73px;left:auto;right:var(--pad)}
+ #worldHome{top:133px;left:var(--pad);right:auto;padding-inline:8px}
+ #worldHome .ico{display:none}
 }
 @media(max-height:480px) and (orientation:landscape){
  .meditate .titleline{display:none}.history #lines{display:none}.meditate{width:42%}.rate{letter-spacing:0}

@@ -111,6 +111,9 @@ function validate(s:M.Character){
        book.times[i]&&(!v||v>book.times[i]!))))return false;
   if(b?.raid?.formation!==undefined&&s.paths.floor!==81)return false;
   if(b?.wolfBest!==undefined&&!num(b.wolfBest,15,1))return false;
+  if(b?.worldUsed!==undefined&&(b.worldDay<0||!num(b.worldUsed,M.worldLimit,1)))return false;
+  if(b?.seen!==undefined&&(!b.seen||!num(b.seen.mail,b.serial)||!num(b.seen.letters,2**Letters.totalLetters-1)||
+     !num(b.seen.arrivals,2**R.roster.length-1)))return false;
   if(b?.honors!==undefined&&!vec(b.honors,14,15))return false;
   if(!b||!num(b.day,R.today(s.clock))||!num(b.elapsed,M.timeSlice-1)||!num(b.partner,R.roster.length-1,-1)||!num(b.chosen,last,-1)||
     !num(b.flying,last)||!num(b.ascend,2)||!num(b.joints,8191)||!num(b.victories,255)||
@@ -141,17 +144,20 @@ function validate(s:M.Character){
   if(b.memories!==undefined&&(!vec(b.memories,Letters.totalLetters,5)||
      b.memories.some((state,i)=>state&&!b.people[Letters.author(i)])))return false;
   return Array.isArray(b.mail)&&b.mail.length<=40&&b.mail.every(m=>m&&num(m.from,last)&&b.people[m.from]&&
-     num(m.kind,9)&&num(m.id,b.serial)&&num(m.gift,11)&&num(m.stamp)&&typeof m.claimed==='boolean')&&
+     num(m.kind,9)&&num(m.id,b.serial)&&num(m.gift,11)&&num(m.stamp)&&typeof m.claimed==='boolean'&&
+     (m.visited===undefined||m.kind===2&&m.visited===true))&&
     unique(b.mail.map(m=>m.id))&&(b.raid===null||validFight(b.raid,b));
 }
 // One local calendar record per character, shared by all world bosses. Backups
-// and imports keep the later usage date. Trial and live games use separate keys.
-export function reconcile(s:M.Character,used:number){
+// and imports keep the later date, then the higher count on that date.
+export function reconcile(s:M.Character,used:number,count=1){
+  if(!num(used,M.bossDay(s))||!num(count,M.worldLimit,1))return;
   const b=M.bonds(s);
-  if(num(used,R.today(s.clock),0)&&used>b.worldDay){
-    b.worldDay=used;
-    if(b.raid?.kind===0&&!b.raid.drill&&b.raid.when<used)b.raid=null;
-  }
+  if(used<b.worldDay||used===b.worldDay&&count<=M.worldCount(b))return;
+  if(used>b.day)M.tick(s,0);
+  // A still older pending encounter has already been superseded on this device.
+  if(b.raid?.kind===0&&!b.raid.drill)b.raid=null;
+  b.worldDay=used;b.worldUsed=count;
 }
 export function spend(s:M.Character,k:number,i:number){
   const b=M.bonds(s),p=b.people[i];

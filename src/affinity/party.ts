@@ -1,5 +1,5 @@
 import {roster,links,strategies} from './roster';
-import {add,bit,bonds,bossDay,teamLevel,type Character,type World,type Unit,type Match} from './model';
+import {add,bit,bonds,bossDay,worldRemaining,worldLimit,teamLevel,type Character,type World,type Unit,type Match} from './model';
 import {formations,prepare,finishFormation} from '../combat/formation';
 export {formations,formationInfo,floorFor,week,formationStats} from '../combat/formation';
 import {recallWin} from './memories';
@@ -48,7 +48,7 @@ export function lock(s:Character,kind:number,id:number,drill=false){
   }
   if(kind===0){
     if(!worldIds.includes(id))return '未知首领';
-    if(!drill&&b.worldDay>=d)return '今日世界首领次数已用完';
+    if(!drill&&!worldRemaining(s))return '今日世界首领次数已用完';
     if(s.lv<bossLevel(id))return '需达到对应境界';
   }else if(kind===1||kind===2){
     if(!bosses[id]||id!==7)return '未知对手';
@@ -102,7 +102,10 @@ export function begin(G:World,s:Character,kind:number,target:number,legacyLevel=
     m.moves={reached:0,used:0,broken:0};
   }
   b.raid=m;
-  if(kind===0&&!drill)b.worldDay=d;
+  if(kind===0&&!drill){
+    b.worldUsed=worldLimit-worldRemaining(s)+1;
+    b.worldDay=d;
+  }
   if(kind===1)b.expDay=d;
   if(kind===2)b.leagueDay=d;
   if(kind===3)b.people[target]!.acts|=1<<7;

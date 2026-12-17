@@ -2,7 +2,7 @@
 (function() {
   "use strict";
   const scope = globalThis;
-  scope.importScripts("paths.js?v=v20.68", "road.js?v=v20.68", "dungeon.js?v=v20.68", "bonds.js?v=v20.68", "world.js?v=v20.68");
+  scope.importScripts("paths.js?v=v20.69", "road.js?v=v20.69", "dungeon.js?v=v20.69", "bonds.js?v=v20.69", "world.js?v=v20.69");
   scope.onmessage = ({ data }) => {
     try {
       const { state, now, offline } = data;

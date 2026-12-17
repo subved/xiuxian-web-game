@@ -334,7 +334,18 @@ function drawHUD(){
   const huntProgress=s.run?(s.repeat?s.speed+' 倍连战':'单轮历练')+' · '+(s.run.w+1)+'/'+G.zones[zone].mobs.length:'';
   html('hunt',`<span class="rim">${routeBadge(creature,G.zones[zone])}</span><span><strong>${vow?'问道试炼':tower?'通天塔':trial?.title||G.zones[zone].name}</strong><small>${s.run?(vow?R.chapters[vow-1].name:tower?'第 '+tower+' 层':trial?'试炼中':huntProgress):s.result?'查看战果':'秘境历练'}</small></span>`);
   glow('journey',J.alert());
-  if(Y){glow('bonds',Y.alert()||!!Y.unread());html('bondHome',Y.home());$('bondHome').hidden=!$('bondHome').innerHTML}
+  if(Y){
+    const boss=Y.worldHome(),link=$('worldHome');
+    link.hidden=!boss;
+    if(boss){
+      const count=boss.left+'/'+G.Bonds.worldLimit;
+      const title='世界首领 · 今日剩余 '+count+' 次'+(boss.status?' · '+boss.status:boss.left?'':' · 可免费试阵');
+      put('worldState',boss.status||count);
+      link.classList.toggle('spent',!boss.left&&!boss.status);
+      if(link.title!==title){link.title=title;link.setAttribute('aria-label',title)}
+    }
+    glow('bonds',Y.alert()||Y.unread());html('bondHome',Y.home());$('bondHome').hidden=!$('bondHome').innerHTML;
+  }
   glow('bag',canUpgrade());
   glow('spells',G.spells.some(sp=>sp.school===s.sect&&!s.known[sp.id]&&!G.studyLock(s,sp)&&s.stones>=G.price(s,sp.id)));
   glow('zones',!!(s.run||s.result));
@@ -1262,7 +1273,7 @@ function loadReport(){
     <div class="actions">${btn('settings','返回设置')}${btn('close','知道了','btn primary')}</div>`,'loadReport');
 }
 function settings(){
-  popup('洞府设置',`<div class="avHead"><small>${testing?'PixiJS 试玩 · V20.68':'仙府英姿　·　V20.68'}</small><strong>声画与观想</strong></div>
+  popup('洞府设置',`<div class="avHead"><small>${testing?'PixiJS 试玩 · V20.69':'仙府英姿　·　V20.69'}</small><strong>声画与观想</strong></div>
     ${testing?'<div class="rule"><span>独立试玩存档</span>'+btn('trial-report','查看试玩报告','link')+'</div>':''}
     <div class="avMenu">${btn('fx-sound',ico(s.quiet?'mute':'audio')+'音乐与音效','avCell') }${btn('fx-graphic',ico('cog')+'画质与省电','avCell')}
     ${btn('fx-show',ico('sword')+'演武观景','avCell') }${btn('fx-gallery',ico('lotus')+'破境回顾','avCell')}</div>

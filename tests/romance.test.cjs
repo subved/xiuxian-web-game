@@ -141,6 +141,7 @@ test('旧档同性道侣按好友展示，信物、共忆、婚书、纪念日�
   assert.equal(B.bonus(p.state()),bonus);assert.ok(!B.activePartner(p.state()));
   assert.ok(!p.document.getElementById('bondHome').textContent.includes('沈清霜'));
   p.click('#nav-bonds');p.click('filter',4);
+  before.seen={mail:b.serial,letters:0,arrivals:0};
   assert.equal(sheet(p).querySelectorAll('.yPerson').length,0);
   p.click('page',2);assert.ok(!has(p,'household')&&!has(p,'separate')&&!has(p,'whispers'));
   p.click('page',1);assert.ok(!has(p,'letter',k));assert.ok(!sheet(p).textContent.includes(B.roster[0].lines[3]));
@@ -152,6 +153,7 @@ test('旧档同性道侣按好友展示，信物、共忆、婚书、纪念日�
   assert.match(sheet(p).textContent,/沈清霜/);assert.match(sheet(p).textContent,/8 花笺/);
   p.click('archive',0);assert.match(popup(p).textContent,/交换信物/);close(p);
   p.click('page',1);assert.ok(has(p,'letter',k));
+  before.seen.letters=1<<k;
   assert.deepEqual(p.state().bonds,before);
 });
 test('仙府两人使用各自点阵格，切换道侣、主角和恋爱偏好后仍对应当前可见的人物',()=>{

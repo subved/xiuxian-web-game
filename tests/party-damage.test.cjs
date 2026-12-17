@@ -23,7 +23,8 @@ test('八位共用次数，狼王从筑基起开放，金狮不占首领位置�
     const b=reload(s).bonds;
     assert.deepEqual([b.medals,b.shards,b.victories,b.wolfBest],[8,2,128,1]);
     s.bonds.raid=null;s.lv=80;
-    for(const id of B.worldIds)assert.ok(B.lock(s,0,id));
+    assert.equal(B.worldRemaining(s),2);
+    for(const id of B.worldIds)assert.equal(B.lock(s,0,id),'');
     assert.ok(B.begin(G,s,0,8,0,true));completeRaid(s);
     assert.deepEqual([s.bonds.medals,s.bonds.shards],[8,2]);
   }
@@ -53,7 +54,7 @@ test('旧双人战斗带应变功法续打，不重算血量、不重复扣次�
   assert.deepEqual(b.raid.magic.active,[0,1,2]);assert.equal(b.raid.magic.reaction,undefined);
   assert.equal(b.raid.hp,m.hp);assert.equal(b.raid.max,m.max);
   B.turn(G,t);assert.ok(b.raid.teamDamage>=100);completeRaid(t);b.raid=null;
-  assert.equal(B.begin(G,t,0,0),false);assert.ok(B.begin(G,t,0,0,0,true));
+  assert.equal(B.worldRemaining(t),2);assert.ok(B.begin(G,t,0,0,0,true));
   assert.equal(b.raid.max,B.worldHP(0));
 });
 test('狼啸、撕咬和群攻可续打，伤害汇总包含同伴，未满队不按人头分奖',()=>{

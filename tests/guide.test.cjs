@@ -149,7 +149,7 @@ test('仙缘各页按相处、结缘、队伍和首领显示规则，确认挑�
     p.click('page',i);help(p,topic,rule);
   }
   assert.doesNotMatch(find(p,'#sheet').textContent,/天威|每削减 25%/);
-  assert.match(find(p,'#sheet').textContent,/今日可挑战 1 次/);
+  assert.match(find(p,'#sheet').textContent,/今日剩余 3 次.*八位每日共享 3 次/s);
   p.click('prep',0);assert.match(find(p,'#popup').textContent,/开战即扣次/);
   p.click('#popup .cross');assert.equal(p.state().bonds.worldDay,-1);
 });

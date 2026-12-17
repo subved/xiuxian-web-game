@@ -234,6 +234,15 @@ var YunBuild = (function(exports) {
     var _a, _b;
     return Math.max(today(s.clock), (_b = (_a = s.bonds) == null ? void 0 : _a.day) != null ? _b : -1);
   };
+  const worldLimit = 3;
+  const worldCount = (b) => {
+    var _a;
+    return b.worldDay < 0 ? 0 : (_a = b.worldUsed) != null ? _a : 1;
+  };
+  function worldRemaining(s) {
+    const b = s.bonds;
+    return worldLimit - (b && b.worldDay === bossDay(s) ? worldCount(b) : 0);
+  }
   function letter(b, from, kind, stamp, gift) {
     if (b.mail.length >= 40) {
       const old = b.mail.findIndex((m) => m.claimed);
@@ -398,7 +407,10 @@ var YunBuild = (function(exports) {
     teamLevel,
     tick,
     timeSlice,
-    visiblePartners
+    visiblePartners,
+    worldCount,
+    worldLimit,
+    worldRemaining
   }, Symbol.toStringTag, { value: "Module" }));
   const featured = [5, 12, 7];
   const totalLetters = featured.length + roster.length;
@@ -1391,7 +1403,7 @@ var YunBuild = (function(exports) {
     }
     if (kind === 0) {
       if (!worldIds.includes(id)) return "未知首领";
-      if (!drill && b.worldDay >= d) return "今日世界首领次数已用完";
+      if (!drill && !worldRemaining(s)) return "今日世界首领次数已用完";
       if (s.lv < bossLevel(id)) return "需达到对应境界";
     } else if (kind === 1 || kind === 2) {
       if (!bosses[id] || id !== 7) return "未知对手";
@@ -1492,7 +1504,10 @@ var YunBuild = (function(exports) {
       m.moves = { reached: 0, used: 0, broken: 0 };
     }
     b.raid = m;
-    if (kind === 0 && !drill) b.worldDay = d;
+    if (kind === 0 && !drill) {
+      b.worldUsed = worldLimit - worldRemaining(s) + 1;
+      b.worldDay = d;
+    }
     if (kind === 1) b.expDay = d;
     if (kind === 2) b.leagueDay = d;
     if (kind === 3) b.people[target].acts |= 1 << 7;
@@ -1689,6 +1704,8 @@ var YunBuild = (function(exports) {
     if (book !== void 0 && (s.paths.floor !== 81 || !book || !num(book.week, week(b.day)) || !vec(book.times, 3, 12) || !vec(book.best, 3, 12) || !num(book.flawless, 7) || !num(book.allies, 2 ** roster.length - 1) || book.best.some((v, i) => v > formations[i].cap || book.times[i] > formations[i].cap || book.times[i] && (!v || v > book.times[i])))) return false;
     if (((_a = b == null ? void 0 : b.raid) == null ? void 0 : _a.formation) !== void 0 && s.paths.floor !== 81) return false;
     if ((b == null ? void 0 : b.wolfBest) !== void 0 && !num(b.wolfBest, 15, 1)) return false;
+    if ((b == null ? void 0 : b.worldUsed) !== void 0 && (b.worldDay < 0 || !num(b.worldUsed, worldLimit, 1))) return false;
+    if ((b == null ? void 0 : b.seen) !== void 0 && (!b.seen || !num(b.seen.mail, b.serial) || !num(b.seen.letters, 2 ** totalLetters - 1) || !num(b.seen.arrivals, 2 ** roster.length - 1))) return false;
     if ((b == null ? void 0 : b.honors) !== void 0 && !vec(b.honors, 14, 15)) return false;
     if (!b || !num(b.day, today(s.clock)) || !num(b.elapsed, timeSlice - 1) || !num(b.partner, roster.length - 1, -1) || !num(b.chosen, last, -1) || !num(b.flying, last) || !num(b.ascend, 2) || !num(b.joints, 8191) || !num(b.victories, 255) || ![b.worldDay, b.expDay, b.leagueDay].every((d) => num(d, b.day, -1)) || ![b.hours, b.serial, b.medals, b.shards, b.gear, b.heroArt, b.leagueWins, b.visited, b.worldWins].every((n) => num(n)) || typeof b.heroRelic !== "boolean" || !vec(b.gifts, 12) || !vec(b.strategy, roster.length, 6) || !Array.isArray(b.people) || b.people.length !== roster.length || !Array.isArray(b.party) || b.party.length > 4 || !unique(b.party) || b.party.some((i) => !num(i, last) || !b.people[i]) || !validatePartners(b, s.clock) || b.ascend && !b.people[b.flying]) return false;
     if (b.people[bambooId] && !s.clears[0] || b.bambooPending !== void 0 && (b.bambooPending !== true || !b.people[bambooId] || marriage(b, bambooId))) return false;
@@ -1702,15 +1719,17 @@ var YunBuild = (function(exports) {
       if (!check(p) || !Object.keys(contact(s, 0)).every((key) => Object.hasOwnProperty.call(p, key)) || !num(p.lv, 80) || !num(p.chapter, 8) || !num(p.points, 1e3, 10) || !num(p.mood, 3) || !num(p.where, 7) || !num(p.need, 2) || !num(p.side, 7) || !num(p.hidden, 3) || !num(p.skill, 10, 1) || !num(p.gear, 10) || !num(p.style, 2) || typeof p.confess !== "boolean" || typeof p.token !== "boolean") return false;
     }
     if (b.memories !== void 0 && (!vec(b.memories, totalLetters, 5) || b.memories.some((state, i) => state && !b.people[author(i)]))) return false;
-    return Array.isArray(b.mail) && b.mail.length <= 40 && b.mail.every((m) => m && num(m.from, last) && b.people[m.from] && num(m.kind, 9) && num(m.id, b.serial) && num(m.gift, 11) && num(m.stamp) && typeof m.claimed === "boolean") && unique(b.mail.map((m) => m.id)) && (b.raid === null || validFight(b.raid, b));
+    return Array.isArray(b.mail) && b.mail.length <= 40 && b.mail.every((m) => m && num(m.from, last) && b.people[m.from] && num(m.kind, 9) && num(m.id, b.serial) && num(m.gift, 11) && num(m.stamp) && typeof m.claimed === "boolean" && (m.visited === void 0 || m.kind === 2 && m.visited === true)) && unique(b.mail.map((m) => m.id)) && (b.raid === null || validFight(b.raid, b));
   }
-  function reconcile(s, used) {
+  function reconcile(s, used, count = 1) {
     var _a;
+    if (!num(used, bossDay(s)) || !num(count, worldLimit, 1)) return;
     const b = bonds(s);
-    if (num(used, today(s.clock), 0) && used > b.worldDay) {
-      b.worldDay = used;
-      if (((_a = b.raid) == null ? void 0 : _a.kind) === 0 && !b.raid.drill && b.raid.when < used) b.raid = null;
-    }
+    if (used < b.worldDay || used === b.worldDay && count <= worldCount(b)) return;
+    if (used > b.day) tick(s, 0);
+    if (((_a = b.raid) == null ? void 0 : _a.kind) === 0 && !b.raid.drill) b.raid = null;
+    b.worldDay = used;
+    b.worldUsed = count;
   }
   function spend(s, k, i) {
     const b = bonds(s), p = b.people[i];
