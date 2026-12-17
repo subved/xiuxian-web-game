@@ -8,10 +8,12 @@ const root=path.resolve(__dirname,'..');
 const launcher=`
   const {parentPort,workerData}=require('node:worker_threads');
   const vm=require('node:vm'),fs=require('node:fs'),path=require('node:path');
+  const release=path.join(workerData.home,'release.json');
+  const script=fs.existsSync(release)?JSON.parse(fs.readFileSync(release,'utf8')).replay:'settlement.worker.js';
   const run=file=>vm.runInContext(fs.readFileSync(path.join(workerData.home,file.split('?')[0]),'utf8'),context);
-  const context=vm.createContext({importScripts:(...files)=>files.forEach(run),postMessage:data=>parentPort.postMessage(data),
+  const context=vm.createContext({importScripts:(...files)=>files.forEach(f=>run(path.join(path.dirname(script),f))),postMessage:data=>parentPort.postMessage(data),
     Math:Object.assign(Object.create(Math),{random:require(workerData.rng).rng(workerData.seed)})});
-  run('settlement.worker.js');
+  run(script);
   parentPort.on('message',data=>context.onmessage({data}));
 `;
 function run(input,seed,home=root){

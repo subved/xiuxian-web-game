@@ -35,8 +35,10 @@ function ui(storage,canWrite=()=>true,awayMs=0,cloudClient,fetchStory){
       add(element);
       if(element.tagName==='SCRIPT')queueMicrotask(()=>{
         const file=element.src.split('?')[0];
-        assert.ok(books.includes(file));
-        if(!fetchStory(file))return element.onerror();
+        const key=file.match(/^pack\/(tales|whispers|hearts|chambers)-[a-f0-9]{16}\/(?:\d+|mail)\.js$/)?.[1];
+        const volume=key?key==='tales'?'chronicles.js':key+'.js':file;
+        assert.ok(books.includes(volume),file);
+        if(!fetchStory(volume,file))return element.onerror();
         vm.runInContext(read(file),ctx);element.onload();
       });
       return element;

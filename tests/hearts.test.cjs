@@ -160,22 +160,22 @@ test('切换主角性别即时隐藏或恢复，解除关系后热恋和私房�
 });
 test('按需加载。进入仙缘不预取，连读也须确认成年，取消和再次阅读都不跳过确认',async()=>{
   const requests=[],p=visit(ready(0,{married:true}),0,file=>{requests.push(file);return true});
-  await flush();assert.deepEqual(requests,['chronicles.js','whispers.js']);
+  await flush();assert.deepEqual(requests,['chronicles.js']);
   p.click('heart',0);await flush();
-  assert.deepEqual(requests,['chronicles.js','whispers.js','hearts.js']);
+  assert.deepEqual(requests,['chronicles.js','hearts.js']);
   for(let k=0;k<4;k++){p.click('heartChoice',k*2);p.click('heart',k+1)}
-  await flush();assert.equal(requests.length,3);
+  await flush();assert.equal(requests.length,2);
   assert.match(pop(p).textContent,/暂不阅读/);p.click('close');
   assert.equal(pop(p).open,false);
   p.click('heart',4);assert.match(pop(p).textContent,/我已成年/);
   p.click('heartEnter',4);assert.match(pop(p).textContent,/正在取回/);
-  await flush();assert.deepEqual(requests,['chronicles.js','whispers.js','hearts.js','chambers.js']);
+  await flush();assert.deepEqual(requests,['chronicles.js','hearts.js','chambers.js']);
   const start=books.YunChambers.沈清霜[0].split('|')[0];
   assert.ok(pop(p).textContent.includes(start));close(p);
   assert.ok(!pop(p).textContent.includes(start));
   p.click('heart',4);assert.match(pop(p).textContent,/我已成年/);
   assert.ok(!pop(p).textContent.includes(start));p.click('heartEnter',4);
-  await flush();assert.ok(pop(p).textContent.includes(start));assert.equal(requests.length,4);
+  await flush();assert.ok(pop(p).textContent.includes(start));assert.equal(requests.length,3);
 });
 test('卷册请求失败可重试，网络延迟期间关闭弹窗或更换设置不会重新弹出剧情',async()=>{
   const requests=[],p=visit(ready(0,{same:true,on:true,married:true}),0,file=>{
@@ -190,17 +190,17 @@ test('卷册请求失败可重试，网络延迟期间关闭弹窗或更换设�
   p.click('heart',4);assert.match(pop(p).textContent,/我已成年/);p.click('heartEnter',4);close(p);
   toggle(p);await flush();
   assert.ok(!pop(p).open);assert.deepEqual(available(p),[]);
-  assert.deepEqual(requests.slice(2),['hearts.js','hearts.js','chambers.js','chambers.js']);
+  assert.deepEqual(requests.slice(1),['hearts.js','hearts.js','chambers.js','chambers.js']);
   toggle(p);p.click('heart',4);assert.match(pop(p).textContent,/我已成年/);
 });
 test('正文分卷直达。未结缘或被开关限制时，旧入口不会发起正文请求',async()=>{
   for(const blocked of [{married:false},{same:true,married:true}]){
     const requests=[],p=visit(ready(0,blocked),0,file=>{requests.push(file);return true});
     await flush();forceRead(p,4);await flush();assert.ok(!pop(p).open);
-    assert.deepEqual(requests,['chronicles.js','whispers.js']);
+    assert.deepEqual(requests,['chronicles.js']);
   }
   const requests=[],p=visit(ready(0,{married:true}),0,file=>{requests.push(file);return true});
   await flush();p.click('heart',4);p.click('heartEnter',4);await flush();
-  assert.deepEqual(requests,['chronicles.js','whispers.js','chambers.js']);
+  assert.deepEqual(requests,['chronicles.js','chambers.js']);
   assert.ok(pop(p).querySelector('[data-a=y-heartChoice]'));
 });

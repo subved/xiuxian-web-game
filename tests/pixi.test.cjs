@@ -7,6 +7,7 @@ const G=require('../world.js'),root=path.join(__dirname,'..');
 const main='yunxiu.save.v3',demo='yunxiu.pixi.save.v3';
 const src=name=>fs.readFileSync(path.join(process.env.GAME_DIST||root,name),'utf8');
 let page,controls;
+const engineSelector=process.env.GAME_DIST?'script[src^="pack/engine-"]':'script[src^="pixi/engine.js"]';
 before(async()=>{
   if(process.env.GAME_DIST){page=src('pixi/index.html');controls=src('battle.js');return}
   const {trialPage}=await import('../scripts/trial.mjs');
@@ -41,7 +42,7 @@ function build(stored,mode='ok',live=false){
   for(const f of ['journey.js','game.js'])vm.runInContext(src(f),ctx);
   const get=q=>document.querySelector(q),click=q=>get(q).dispatchEvent(new Event('click',{bubbles:true}));
   return {get,click,writes,ctrl:window.YunBattle,trial:window.YunTrial,
-    supply(){window.YunPixiFactory=load;get('script[src^="pixi/engine.js"]').onload()},
+    supply(){window.YunPixiFactory=load;get(engineSelector).onload()},
     lose:()=>loss(),counts:()=>({draws,disposed}),
     advance(ticks){for(let i=0;i<ticks;i++){now+=180;interval()}},
     frame(t,covered=false){
@@ -100,12 +101,12 @@ test('正式版进入首战按需加载 PixiJS，手动切换和上下文中断�
   assert.equal(p.ctrl.active(),'pixi');
   assert.equal(p.get('#trialBar'),null);
   assert.ok(Number.isInteger(Number(arena.dataset.mob)));
-  assert.equal(p.get('script[src^="pixi/engine.js"]'),null);
+  assert.equal(p.get(engineSelector),null);
   assert.equal(p.frame(0),false);
-  const pending=p.get('script[src^="pixi/engine.js"]');
+  const pending=p.get(engineSelector);
   assert.ok(pending);
   assert.equal(p.frame(110),false);
-  assert.equal(pending,p.get('script[src^="pixi/engine.js"]'));
+  assert.equal(pending,p.get(engineSelector));
   p.supply();await new Promise(setImmediate);
   assert.ok(p.frame(150));
   assert.equal(arena.querySelectorAll('.pixiScene').length,1);
@@ -124,10 +125,10 @@ test('正式版进入首战按需加载 PixiJS，手动切换和上下文中断�
 test('正式版载入失败后停止自动重试，保留战斗和手动重试',async()=>{
   const p=build({[main]:role()},'lazy',true);p.click('#nav-zones');
   assert.equal(p.frame(0),false);
-  p.get('script[src^="pixi/engine.js"]').onerror();
+  p.get(engineSelector).onerror();
   await new Promise(setImmediate);
   for(let i=1;i<=25;i++)assert.equal(p.frame(i*30),false);
-  assert.equal(p.get('script[src^="pixi/engine.js"]'),null);
+  assert.equal(p.get(engineSelector),null);
   p.ctrl.select('pixi');p.supply();await new Promise(setImmediate);
   assert.equal(p.frame(900),true);
   p.ctrl.leave();assert.equal(p.get('.pixiScene'),null);
@@ -209,4 +210,19 @@ test('三倍速下改变首帧相位，省电和流畅两档都能看到命中�
       assert.ok(enemy.has(2)&&enemy.has(1));
     }
   }
+});
+test('生产版预载只发一个低优先级提示，进入战斗才执行同一路径的引擎',async()=>{
+  const p=build({[main]:role()},'lazy',true);
+  const doc=p.get('html').ownerDocument;
+  doc.documentElement.dataset.engine='pack/engine-1234567890abcdef.js';
+  p.ctrl.prefetch();p.ctrl.prefetch();
+  const links=[...doc.querySelectorAll('link[rel=preload]')].filter(l=>l.as==='script');
+  assert.equal(links.length,1);assert.equal(links[0].fetchPriority,'low');
+  assert.equal(links[0].href,doc.documentElement.dataset.engine);
+  assert.ok(!p.get('script[src^="pack/engine-"]'));
+  p.click('#nav-zones');assert.equal(p.frame(0),false);
+  const script=p.get('script[src^="pack/engine-"]');
+  assert.equal(script.src,links[0].href);
+  script.onerror();await new Promise(setImmediate);
+  assert.equal(p.ctrl.active(),'native');
 });

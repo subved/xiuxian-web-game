@@ -130,3 +130,13 @@ test('没有资源计时接口时仍按事件更新，脚本失败不算完成�
   assert.equal(p.window.YunArrival,undefined);assert.ok(p.node('arrival').contains(bar));
   assert.deepEqual(p.writes,[]);
 });
+test('分段耗时独立于进度条，恢复、选角、挂载及可交互均只记一次',()=>{
+  const p=launch();const t=p.window.YunBoot;
+  assert.equal(t.read().editor,20);assert.equal(t.read().interactive,undefined);
+  p.finish();p.window.performance.now=()=>100;
+  t.mark('interactive');
+  const {launch:start,restored,client,mounted,interactive,measured}=t.read();
+  assert.deepEqual([start,restored,client,mounted,interactive,measured],[20,20,20,20,20,0]);
+  p.click('[data-a="confirmRole"]');p.click('#app [data-a="settings"]');p.click('[data-a="loadReport"]');
+  assert.match(p.node('popup').textContent,/启动完成/);assert.doesNotMatch(p.node('popup').textContent,/undefined|NaN/);
+});

@@ -22,7 +22,7 @@ function visit(ids=[],friend){
   const dialog=t.document.getElementById('popup'),sheet=t.document.getElementById('sheet');
   return {...t,dialog,sheet,shows:text=>dialog.open&&dialog.textContent.includes(text)};
 }
-test('枕边私语在进入仙缘后加载，21 位成年道侣各有三段独立私语、六个不同后续',()=>{
+test('枕边私语只在选读时加载，21 位成年道侣各有三段独立私语、六个不同后续',()=>{
   const page=read('index.html'),seen=new Set();
   assert.ok(page.indexOf('whispers.js?')>=0&&page.indexOf('whispers.js?')<page.indexOf(process.env.GAME_DIST?'pack/client-':'friends.js?'));
   assert.ok(!read('settlement.worker.js').includes('YunWhispers'));
@@ -100,4 +100,19 @@ test('仙府与人物档案各自选中正确道侣，知己和已解缘者看�
   click('page');click('profile',0);assert.equal(sheet.querySelector(link),null);
   sheet.append(stale);click('#sheet [data-a="y-whisperReply"]');
   assert.ok(!dialog.open);
+});
+test('进入仙府无需私语卷册，点开才取，失败可以重试，合卷后迟到响应不会弹窗',async()=>{
+  const s=role(80);s.sameSexRomance=true;
+  assert.ok(B.meet(s,0));Object.assign(s.bonds.people[0],{chapter:8,points:850,ending:1});
+  for(const step of [0,1,2])assert.ok(B.vow(s,0,step));
+  const requests=[],flush=()=>new Promise(resolve=>setImmediate(resolve));
+  const p=ui({[key]:JSON.stringify(s)},undefined,0,null,(file,url)=>{requests.push(url);return requests.length>1});
+  const popup=p.document.getElementById('popup');
+  p.click('#nav-bonds');p.click('page',2);await flush();
+  assert.deepEqual(requests,[]);p.click('whispers',0);await flush();
+  assert.match(popup.textContent,/重新载入/);
+  p.click('whispers',0);p.click('#popup .cross');await flush();assert.ok(!popup.open);
+  p.click('whispers',0);assert.ok(popup.querySelector('.yNightList'));
+  assert.equal(requests.length,2);assert.equal(requests[1],requests[0]);
+  assert.match(requests[0],process.env.GAME_DIST?/^pack\/whispers-\w+\/0\.js$/:/^whispers\.js$/);
 });

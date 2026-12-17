@@ -19,7 +19,10 @@ test('正式版、试玩版、试听和离线结算共用相同资源地址',asy
     assert.ok(worker.includes(model));
     assert.ok(packs[shared.find(u=>u.startsWith('pack/client-'))].includes('friends.js'));
     assert.deepEqual(packs[shared.find(u=>u.startsWith('pack/style-'))],['style.css','journey.css','senses.css','friends.css']);
-    assert.equal(shared.filter(u=>u.endsWith('.js')||u.includes('.js?')).length,7);
+    assert.equal(shared.filter(u=>u.endsWith('.js')||u.includes('.js?')).length,5);
+    assert.ok(shared.every(u=>u.startsWith('pack/')));
+    assert.ok(page.indexOf('pack/launch-')<page.indexOf('pack/client-'));
+    assert.deepEqual(packs[shared.find(u=>u.startsWith('pack/launch-'))],['cloud.js','game.js']);
     for(const [file,parts] of Object.entries(packs)){
       assert.ok(shared.includes(file));
       assert.ok(!parts.some(p=>shared.some(u=>u.startsWith(p+'?'))));
@@ -29,12 +32,17 @@ test('正式版、试玩版、试听和离线结算共用相同资源地址',asy
     for(const file of models)assert.ok(worker.includes(shared.find(u=>u.startsWith(file+'?'))));
   }
   for(const file of ['orchestra','timbres','soundscape']){
-    const url=shared.find(u=>u.startsWith(file+'.js?'));
+    const url=process.env.GAME_DIST?shared.find(u=>u.startsWith(file==='timbres'?'pack/timbres-':'pack/sound-')):
+      shared.find(u=>u.startsWith(file+'.js?'));
     assert.ok(url&&read('listen.html').includes(url),url);
   }
   assert.ok(!page.includes('engine.js'));
   assert.ok(!page.includes('art/fate.webp'));
-  assert.ok(read('battle.js').includes('pixi/'+trial.match(/src="(engine\.js\?[^"]+)"/)[1]));
+  if(process.env.GAME_DIST){
+    const {engine}=JSON.parse(read('release.json'));
+    assert.ok(page.includes('data-engine="'+engine+'"')&&trial.includes('src="../'+engine+'"'));
+    assert.equal(read(engine),read('pixi/engine.js'));
+  }else assert.ok(read('battle.js').includes('pixi/'+trial.match(/src="(engine\.js\?[^"]+)"/)[1]));
 });
 
 test('战斗分辨率按画质提升，受设备密度、长宽和总像素限制',()=>{

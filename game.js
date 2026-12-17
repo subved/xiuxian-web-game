@@ -61,6 +61,8 @@ function recoverSlots(){
 }
 // A cached reload can deliver the outgoing document's storage events after
 // the new listener is installed. The read below already includes those writes.
+const boot=window.YunBoot;
+boot?.mark('launch');
 const saveReadStarted=window.performance?.now()??0;
 try {
   s=recoverSlots();
@@ -77,6 +79,7 @@ try {
   }
 }catch{storageOK=false;blocked=true;problem='SAVE_STORAGE'}
 if(!s)s=G.fresh();
+boot?.mark('restored');
 // A visibility change ends the interval that started in the previous state.
 let away=document.hidden;
 const replayQueue=[];
@@ -108,6 +111,7 @@ function replayDungeon(now,offline){
     index++;
     if(index<replayQueue.length){timer=setTimeout(next,0);return}
     s=copy;cleanup();save();drawHUD();drawSheet();
+    boot?.mark('interactive');
     if(report?.offline&&!el.open)offReport(report);
     else notify('秘境结算完成 · 击败 '+n(report?.kills||0)+' 只妖兽');
   }
@@ -307,7 +311,7 @@ function openView(which,sub=0){
   if(which==='zones'&&!s.result){
     // Only one destination is available before the first clear.
     const opening=!s.run&&!s.clears[0]&&!G.lock(s,0);
-    FX?.warm(s.run?.z??(opening?0:undefined),s.run?G.foe(s.run).id:undefined);
+    FX?.warm(s.run?.z??(opening?0:undefined),s.run?G.foe(s.run).id:opening?G.zones[0].mobs[0]:undefined);
   }
   $('sheet').hidden=isHome;$('underlay').hidden=isHome;$('home').hidden=!isHome;
   const section=pages.get(view).section;
@@ -689,7 +693,7 @@ function scout(i,tier){
 function zoneInfo(i,tier=0){
   const z=G.zones[i],locked=G.lock(s,i,tier),len=z.mobs.length,d=G.tiers[tier],goal=G.recommended(i,tier);
   const meeting=G.Bonds.meetingAt(i);
-  if(!locked)FX?.warm(i,z.mobs[0]);
+  if(!locked)FX?.warm(i,z.mobs[0],true);
   const cols=len>12?5:4;
   const power=G.stats(s).power,shown=s.clears[i]&&s.paths.depths[i]>=tier;
   const pets=X.pets.filter(p=>p.z===i).map(p=>G.beasts[p.mob]).join('、');
@@ -1259,11 +1263,26 @@ function originalSave(){
   if(badPrimary!==null)return badPrimary;
   try{return localStorage.getItem(damaged)}catch{return null}
 }
+function loadReport(){
+  if(!boot)return;
+  const t=boot.read();
+  const row=(label,value)=>Number.isFinite(value)?'<div class="rule"><span>'+label+'</span><b>'+value+' ms</b></div>':'';
+  const cache=t.measured?'<div class="rule"><span>首屏缓存命中</span><b>'+t.cached+' / '+t.measured+'</b></div>'+
+    '<div class="rule"><span>首屏资源传输</span><b>'+(t.bytes/1024).toFixed(1)+' KiB</b></div>':'';
+  popup('本次加载',`<p class="hint">以下时间从打开页面算起，部分阶段会同时进行。</p>
+    ${row('首页首字节',t.firstByte)}${row('首页接收完成',t.html)}${row('主程序开始',t.launch)}
+    ${row('选角可操作',t.editor)}${row('界面脚本就绪',t.client)}${row('界面挂载完成',t.mounted)}
+    ${row('启动完成（含离线结算）',t.interactive)}
+    ${row('其中，读取或新建存档耗时',t.restored-t.launch)}${cache}
+    <p class="hint">缓存仅统计浏览器提供大小的启动脚本、样式和预载图。数据只在本页显示。</p>
+    <div class="actions">${btn('settings','返回设置')}${btn('close','知道了','btn primary')}</div>`,'loadReport');
+}
 function settings(){
-  popup('洞府设置',`<div class="avHead"><small>${testing?'PixiJS 试玩 · V20.39':'仙府英姿　·　V20.39'}</small><strong>声画与观想</strong></div>
+  popup('洞府设置',`<div class="avHead"><small>${testing?'PixiJS 试玩 · V20.43':'仙府英姿　·　V20.43'}</small><strong>声画与观想</strong></div>
     ${testing?'<div class="rule"><span>独立试玩存档</span>'+btn('trial-report','查看试玩报告','link')+'</div>':''}
     <div class="avMenu">${btn('fx-sound',ico(s.quiet?'mute':'audio')+'音乐与音效','avCell') }${btn('fx-graphic',ico('cog')+'画质与省电','avCell')}
     ${btn('fx-show',ico('sword')+'演武观景','avCell') }${btn('fx-gallery',ico('lotus')+'破境回顾','avCell')}</div>
+    ${boot?'<div class="rule"><span>启动与缓存</span>'+btn('loadReport','本次加载','btn smallbtn')+'</div>':''}
     <div class="rule"><span>修为圆满时</span>${toggle('auto','自动升重',s.auto)}</div>
     <div class="rule"><span>秘境通关或战败后</span>${toggle('repeat','自动连战',s.repeat)}</div>
     <div class="rule"><span>在线战斗倍速</span>${btn('speed',s.speed+' 倍速','btn smallbtn')}</div>
@@ -1323,6 +1342,7 @@ function act(a,id,target){
     case 'go':openView(target.dataset.id);if(s.quest===0)notify('点按下方「凝神吐纳」加速修炼');break;
     case 'close':close();break;
     case 'settings':settings();break;
+    case 'loadReport':loadReport();break;
     case 'guide':guide(target.dataset.id);break;
     case 'profile':showProfile();break;
     case 'collection':collection();break;
@@ -1617,7 +1637,7 @@ function update(offline=away){
 }
 // Time, loot and lifecycle checkpoints live in update/save. Only pure UI commands
 // may omit the second write. New actions are persistent by default.
-const browse=new Set(('home zones journey bag spells pills sect close guide task settings profile aptInfo refine realms road rates fx-forgeWin fx-forgeFail '+
+const browse=new Set(('home zones journey bag spells pills sect close guide task settings loadReport profile aptInfo refine realms road rates fx-forgeWin fx-forgeFail '+
   'filter collection plans cores pace zone scout bagPage detail vault relicGuide mode import export raw-main raw-back new-save '+
   'y-gallery y-enlarge y-browse y-whispers y-whisper y-whisperReply y-heart y-heartEnter y-heartChoice y-heartAgain y-read y-extra y-archive y-tab y-close y-intro y-introReply '+
   'y-filter y-choose y-shop y-links y-hero y-fast y-run y-quit y-report').split(' '));
@@ -1699,16 +1719,15 @@ function encounter(){
 }
 function primeHome(){
   // The starting route is shared by either choice. Its map and shortcut
-  // share the same image URL. Skip prefetch on Data Saver or a 2G connection.
-  const network=window.navigator?.connection;
+  // share the same image URL. Avoid competing for bandwidth on weak networks.
   const folder=document.documentElement?.dataset.sheets;
-  if(!folder||testing||document.hidden||network?.saveData||/2g/.test(network?.effectiveType))return;
+  if(!folder||testing||!window.YunScenery?.canPrefetch())return;
   const badge=new Image();
   badge.fetchPriority='low';
   badge.src='art/'+folder+'/route-0.webp';
   // Let a quick switch to the other portrait win before requesting the vista.
   setTimeout(()=>{
-    if(!paused&&!document.hidden&&!s.sex&&modal==='roles'&&!previewSex)
+    if(!paused&&window.YunScenery?.canPrefetch()&&!s.sex&&modal==='roles'&&!previewSex)
       document.body.dataset.hero=previewSex=roleChoice;
   },650);
 }
@@ -1724,6 +1743,7 @@ function begin(){
     return;
   }
   const editing=modal==='roles'&&el.open;
+  boot?.mark('client');
   const onLoad=resumeClock();
   mountViews();mounting=false;
   delete document.body.dataset.starting;
@@ -1738,6 +1758,7 @@ function begin(){
   }else if(warning)popup('存档提示','<p>'+warning+'</p>'+btn('close','确定','btn'));
   else if(onLoad?.offline)offReport(onLoad);
   window.YunArrival?.started();
+  if(!replayQueue.length)boot?.mark('interactive');
   encounter();
   setInterval(()=>{if(!document.hidden){update();encounter()}},180);
   if(pendingAction?.isConnected&&editing&&!blocked){

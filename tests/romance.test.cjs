@@ -163,6 +163,9 @@ test('仙府两人使用各自点阵格，切换道侣、主角和恋爱偏好�
     const garden=sheet(p).querySelector('.yGarden');
     assert.ok(garden.getAttribute('aria-label').includes(B.roster[id].name));
     assert.deepEqual([...garden.querySelectorAll('i')].map(n=>n.style.backgroundPosition),[position(hero),position(id+2)]);
+    const folder=p.document.documentElement.dataset.garden;
+    const images=[...garden.querySelectorAll('img')].map(img=>img.src);
+    assert.deepEqual(images,folder?[hero,id+2].map(i=>'art/bonds/'+folder+'/'+i+'.webp'):[]);
   }
   for(const {id} of B.roster){
     p.click('partner',id);check(1,id);

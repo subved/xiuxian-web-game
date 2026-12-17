@@ -31,12 +31,29 @@ expected.push('art/bonds/garden.webp');
 const dots=files.filter(name=>/^art\/dot\/.+\.webp$/.test(name));
 assert.equal(dots.length,38,'精致点阵图集不完整');
 expected.push(...dots);
-for(const file of Object.keys(release.packs)){
+for(const file of [...Object.keys(release.packs),release.engine,release.replay]){
   const bytes=await readFile(join(dir,file));
   assert.ok(file.includes(createHash('sha256').update(bytes).digest('hex').slice(0,16)),file+' 缓存路径与内容不一致');
   expected.push(file);
 }
 const firstImages=['fate','avatar','icons'];
+const characters=Array.from({length:21},(_,i)=>i);
+for(const [key,folder] of Object.entries(release.books)){
+  const hash=createHash('sha256');
+  for(const i of key==='tales'?[...characters,'mail']:characters){
+    const name=i+'.js',file=folder+'/'+name;
+    hash.update(name).update(await readFile(join(dir,file)));
+    expected.push(file);
+  }
+  assert.ok(folder.endsWith(hash.digest('hex').slice(0,16)),key+' 卷册指纹不一致');
+}
+const portraits=createHash('sha256');
+for(const i of [...characters,21,22]){
+  const file='art/bonds/'+release.garden+'/'+i+'.webp';
+  portraits.update(await readFile(join(dir,file)));
+  expected.push(file);
+}
+assert.ok(release.garden.endsWith(portraits.digest('hex').slice(0,16)),'仙府图集指纹不一致');
 for(let i=0;i<10;i++)firstImages.push('route-'+i,'scene-'+i);
 for(const file of firstImages)expected.push('art/'+release.folder+'/'+file+'.webp');
 for(const [edition,ids] of Object.entries({'v20.9':[1,9,17],'v20.11':[0,6,8,18]})){
@@ -59,7 +76,8 @@ if(mode==='live'){
   const base='https://'+site+'.web.app/';
   for(let attempt=0;;attempt++){
     try{
-      await Promise.all([...hashes].map(async ([name,digest])=>{
+      const queue=[...hashes];
+      for(let i=0;i<queue.length;i+=12)await Promise.all(queue.slice(i,i+12).map(async ([name,digest])=>{
         const path=name.replace(/(^|\/)index\.html$/,'$1');
         const url=new URL(path,base);
         url.searchParams.set('verify',digest.slice(0,12));

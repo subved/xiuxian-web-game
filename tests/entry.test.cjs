@@ -3,14 +3,14 @@ const test=require('node:test'),assert=require('node:assert/strict');
 const fs=require('node:fs'),path=require('node:path'),vm=require('node:vm');
 const base=path.resolve(process.env.GAME_DIST||path.join(__dirname,'..'));
 const G=require(path.join(base,'world.js'));
-function stage(dataset={}){
+function stage(dataset={},connection){
   let now=0,step;
   const images=[],attrs=new Set();
   const arena={dataset:{},hasAttribute:k=>attrs.has(k),toggleAttribute:(k,on)=>on?attrs.add(k):attrs.delete(k)};
   const canvas={parentElement:arena,dataset:{},clientWidth:390,clientHeight:230};
   const display={view:'zones',state:{sex:'female',speed:3},settings:{fps:30,quality:1,portraits:false}};
   const document={documentElement:{dataset},getElementById:()=>canvas,createElement:()=>canvas,querySelector:()=>canvas};
-  const window={Yun:G,YunBattle:{frame:()=>true,leave(){}},Image:class {
+  const window={navigator:{connection},Yun:G,YunBattle:{frame:()=>true,leave(){}},Image:class {
     set src(url){
       this.url=url;
       this.name=path.basename(url.split('?')[0],'.webp');
@@ -178,4 +178,34 @@ test('点阵按需加载，预取按行进顺序，慢图和失败回退不串�
   for(const z of G.zones)for(const w of z.mobs.keys())t.meet(z.i,w);
   assert.ok(art.usage().sheets<15);
   t.display.view='bag';t.tick(61000);assert.ok(art.usage().sheets<=2);
+});
+
+test('节流、弱网与高延迟下不探路，战中先出小图，当前完整图到达后再加载动作',()=>{
+  for(const network of [{saveData:true},{effectiveType:'slow-2g'},{effectiveType:'3g'},{downlink:1},{rtt:600}]){
+    const t=stage({sheets:'small/test'},network);
+    t.art.warm(true,false,0,32);
+    assert.deepEqual(t.names(),[]);
+    t.meet(0,0);assert.deepEqual(t.names(),['entry-0','scene-0']);
+    t.load('entry-0','scene-0');t.tick();
+    assert.deepEqual(t.draw(),[['entry-0',1],['entry-0',2]]);
+    assert.ok(!t.latest('duel8'));t.load('sword-peach','legends8');t.tick();
+    assert.ok(t.latest('duel8')&&!t.latest('legends0'));
+    Object.assign(network,{saveData:false,effectiveType:'4g',downlink:9,rtt:50});t.tick();
+    assert.ok(t.latest('legends0'));
+  }
+});
+test('弱网当前点阵照常请求，不抢下载下一组，失败优先复用入场小图',()=>{
+  const t=stage({}, {saveData:true});t.display.settings.dots=true;
+  t.meet(0,9);t.load('h1','m0');t.tick();assert.ok(!t.latest('l35'));
+  t.meet(0,10);t.latest('l35').onerror();t.tick();
+  t.load('entry-0');t.tick();assert.ok(!t.latest('sword-peach')&&!t.latest('legends8'));
+  t.tick(1200);t.load('l35');t.tick();assert.ok(t.attrs.has('data-dot'));
+});
+test('长时间无响应的小图会让位给原图，过期回包无法覆盖重试结果',()=>{
+  const t=stage({}, {effectiveType:'3g'});t.meet(0,0);
+  const stale=t.latest('entry-0');t.tick(15001);
+  assert.ok(t.latest('sword-peach')&&t.latest('legends8'));
+  stale.onload();assert.equal(t.art.revision('entry-0'),0);
+  t.tick(1001);assert.notEqual(t.latest('entry-0'),stale);
+  t.load('entry-0');assert.equal(t.art.revision('entry-0'),1);
 });

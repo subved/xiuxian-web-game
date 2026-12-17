@@ -28,15 +28,37 @@ test('回看传记不写入主档，阅读期间保留定时进度',()=>{
   const old=writes;p.click('read',0);p.click('read',1);p.click('[data-a="close"]');
   assert.equal(writes,old);p.step(3100);assert.ok(writes>old);
 });
-test('进入仙缘才请求两部卷册，失败只补失败的一份，不影响组队',async()=>{
+const flush=()=>new Promise(resolve=>setImmediate(resolve));
+test('名录、仙盟和首领不下载剧情，人物卷册失败只重试当前卷，浏览其他页不受影响',async()=>{
   const s=role(52),requests=[];
-  const p=ui({[key]:JSON.stringify(s)},undefined,0,null,name=>{
-    requests.push(name);return name==='chronicles.js'||requests.length>2;
+  G.Bonds.meet(s,0);
+  const p=ui({[key]:JSON.stringify(s)},undefined,0,null,(name,file)=>{
+    requests.push(file);return requests.length>1;
   });
-  p.click('#nav-zones');assert.deepEqual(requests,[]);p.click('#nav-bonds');
-  await new Promise(resolve=>setImmediate(resolve));assert.deepEqual(requests,['chronicles.js','whispers.js']);
+  p.click('#nav-zones');p.click('#nav-bonds');p.click('page',3);p.click('page',4);
+  await flush();assert.deepEqual(requests,[]);
+  p.click('page',0);p.click('profile',0);p.click('tab',1);
+  await flush();assert.equal(requests.length,1);
+  assert.ok(p.document.querySelector('[data-a="y-retryBooks"]'));
   p.click('page',4);assert.ok(p.document.querySelector('[data-a="y-prep"]'));
-  p.click('retryBooks');await new Promise(resolve=>setImmediate(resolve));
-  assert.deepEqual(requests,['chronicles.js','whispers.js','whispers.js']);
   assert.ok(!p.document.querySelector('[data-a="y-retryBooks"]'));
+  p.click('page',0);p.click('profile',0);p.click('retryBooks');await flush();
+  assert.deepEqual(requests,[requests[0],requests[0]]);
+  assert.match(requests[0],process.env.GAME_DIST?/^pack\/tales-\w+\/0\.js$/:/^chronicles\.js$/);
+  assert.ok(!p.document.querySelector('[data-a="y-retryBooks"]'));
+});
+test('人物卷册按人合并，连续切换人物不串档，传记未到时关闭不会再打开',async()=>{
+  const s=role(52),requests=[];
+  for(const i of [0,1]){G.Bonds.meet(s,i);s.bonds.people[i].chapter=3}
+  const p=ui({[key]:JSON.stringify(s)},undefined,0,null,(name,file)=>{requests.push(file);return true});
+  p.click('#nav-bonds');p.click('profile',0);p.click('tab',1);p.click('read',0);
+  p.click('#popup .cross');p.click('page',0);p.click('profile',1);
+  await flush();
+  assert.equal(p.document.getElementById('popup').open,false);
+  assert.ok(p.document.getElementById('sheet').textContent.includes(G.Bonds.roster[1].name));
+  if(process.env.GAME_DIST){
+    assert.equal(requests.length,2);assert.match(requests[0],/\/0\.js$/);assert.match(requests[1],/\/1\.js$/);
+  }else assert.deepEqual(requests,['chronicles.js']);
+  p.click('page',0);p.click('profile',0);p.click('tab',1);p.click('read',0);await flush();
+  assert.ok(p.document.querySelector('#popup .yProse'));assert.equal(requests.length,process.env.GAME_DIST?2:1);
 });

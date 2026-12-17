@@ -5,7 +5,7 @@ export function startReplay(request:Request, progress:(ratio:number)=>void,
   if(location.protocol==='file:' || typeof Worker==='undefined') return null;
   let worker:Worker;
   const base=document.documentElement?.dataset.edition==='pixi'?'../':'';
-  try {worker=new Worker(base+'settlement.worker.js?v=v20.39')}
+  try {worker=new Worker(base+(document.documentElement?.dataset.worker||'settlement.worker.js'))}
   catch {return null}
   let stopped=false, timeout:number;
   const stop=()=>{

@@ -140,15 +140,32 @@ function entryRoster(G,zone){
 function install(name,image){books.set(name,image);sheetVersion++}
 // Cache source sheets separately from scene textures. Tokens prevent a slow
 // decode from reinstalling art evicted during a scene switch.
-const pending=new Map(),guests=[],failures=new Map();
+const pending=new Map(),requestedAt=new WeakMap(),guests=[],failures=new Map();
 function evict(name){pending.delete(name);books.delete(name);failures.delete(name)}
+// Re-evaluate on each scene change. Unknown network APIs keep the normal path.
+function constrained(){
+  const nav=root.navigator,c=nav?.connection;
+  return nav?.onLine===false||!!(c&&(c.saveData||/^(slow-2g|2g|3g)$/.test(c.effectiveType)||
+    c.downlink>0&&c.downlink<1.5||c.rtt>=400));
+}
+function canPrefetch(){
+  return !constrained()&&!(typeof document!=='undefined'&&document.hidden);
+}
 function requestSheet(name,priority='auto'){
-  if(books.has(name)||!root.Image)return;
+  if(books.has(name)||!root.Image){
+    const img=pending.get(name);
+    if(img&&priority!=='low'){
+      if(Date.now()-requestedAt.get(img)>15000)img.onerror();
+      else if(img.fetchPriority==='low')img.fetchPriority=priority;
+    }
+    return;
+  }
   const failure=failures.get(name);
   if(failure&&Date.now()<failure.at)return;
   const img=new root.Image();
+  img.decoding='async';
   img.fetchPriority=priority;
-  books.set(name,null);pending.set(name,img);
+  books.set(name,null);pending.set(name,img);requestedAt.set(img,Date.now());
   img.onload=()=>{
     if(pending.get(name)!==img)return;
     pending.delete(name);failures.delete(name);install(name,img);
@@ -229,6 +246,7 @@ function backdrop(zone){
   return sheet('realmscapes');
 }
 function warm(female,portraits,zone,mob,dots=false){
+  if(!canPrefetch())return;
   lastVisit=performance.now();
   if(!portraits&&!dots&&zone!=null)entryFor(zone);
   if(packs&&zone!=null)backdrop(zone);
@@ -237,6 +255,7 @@ function warm(female,portraits,zone,mob,dots=false){
 }
 function prepare(f,run){
   const {mob,female,reduced,zone,arena}=f,{portraits}=f.settings;
+  let dotFallback=false;
   if(f.settings.dots&&dotEnemy(mob)){
     const hero=heroSheet(female,false,true),id=dotEnemy(mob).name;
     requestSheet(hero);deckFor(id,false);
@@ -244,28 +263,33 @@ function prepare(f,run){
       entry=null;entryMob=mob;
       if(arena.hasAttribute&&arena.hasAttribute('data-hero-ready')!==!!books.get(hero))
         arena.toggleAttribute('data-hero-ready',!!books.get(hero));
-      if(books.get(id)&&run?.z===zone&&!run.trial&&!run.tower&&!run.vow&&!root.navigator?.connection?.saveData){
+      if(books.get(id)&&run?.z===zone&&!run.trial&&!run.tower&&!run.vow&&canPrefetch()){
         const next=dotEnemy(root.Yun?.zones?.[zone]?.mobs[run.w+1]);
         if(next&&next.name!==id)deckFor(next.name,false,'low');
       }
       currentScene=sceneKey(zone);backdrop(zone);return;
     }
     // Network/decoder failure: display the original set during retry backoff.
+    dotFallback=true;
     f.settings={...f.settings,dots:false};
   }
   entry=portraits?null:entryFor(zone);
   entryMob=mob;
   const hero=heroSheet(female,portraits);
-  requestSheet(hero);
+  // Under congestion, let the small poses arrive first. During a dot retry
+  // they can cover both actors without pulling a second full set of textures.
+  const compact=entry&&constrained()&&!failures.has(entry.name)&&entry.mobs.includes(mob);
+  const wait=compact&&(!standby()||dotFallback);
+  if(!wait)requestSheet(hero);
   const shown=!!revision(hero);
   if(arena.hasAttribute&&arena.hasAttribute('data-hero-ready')!==shown)
     arena.toggleAttribute('data-hero-ready',shown);
-  if(mob>=0&&mob<112){
+  if(!wait&&mob>=0&&mob<112){
     const id=portraits?faceSheet(mob):monsterDeck(mob);
-    deckFor(id,!reduced);
+    deckFor(id,!reduced&&(!compact||!!books.get('legends'+id)));
     // Scout just the next different group, once the current idle is available.
     if(!portraits&&run?.z===zone&&!run.trial&&!run.tower&&!run.vow&&
-      !root.navigator?.connection?.saveData&&books.get('legends'+id)){
+      canPrefetch()&&books.get('legends'+id)){
       const route=root.Yun?.zones?.[zone]?.mobs;
       for(let i=run.w+1;i<route?.length;i++){
         const next=monsterDeck(route[i]);
@@ -761,5 +785,5 @@ function start(read,sample=()=>{}){
   requestAnimationFrame(loop);
   return {inhale(){data.tap=performance.now()}};
 }
-root.YunScenery={start,warm,backdrop,entryRoster,sheet,failed:name=>failures.has(name),usage,revision,install,ready,battleDpr,heroSheet,faceSheet,bladeTip,paintHero,monsterDeck,dotSizes,dotEnemy,dotSpans,spritePx,monsterCellSize,paintMonster,beat,strike,action,anchor,landscape,weatherAt,seal,halo,bolt,adept,circle,line,leaf,temple};
+root.YunScenery={start,warm,canPrefetch,backdrop,entryRoster,sheet,failed:name=>failures.has(name),usage,revision,install,ready,battleDpr,heroSheet,faceSheet,bladeTip,paintHero,monsterDeck,dotSizes,dotEnemy,dotSpans,spritePx,monsterCellSize,paintMonster,beat,strike,action,anchor,landscape,weatherAt,seal,halo,bolt,adept,circle,line,leaf,temple};
 })(typeof window==='undefined'?module.exports:window);

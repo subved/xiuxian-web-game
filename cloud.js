@@ -2,7 +2,7 @@
 (function(root){
 'use strict';
 const every=5*60*1000, retry=60*1000;
-const sdk=()=>import('./cloud-firebase.js?v=19.0');
+const sdk=()=>import(new URL('cloud-firebase.js?v=19.0',document.baseURI).href);
 const errors={
   'auth/popup-closed-by-user':'已取消 Google 登录，本机进度不变。',
   'auth/cancelled-popup-request':'已取消 Google 登录。',

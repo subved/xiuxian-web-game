@@ -137,34 +137,55 @@ function create({G,read,panel,btn,popup,close,notify,safe,n,openView,save,key,ac
     return i===undefined?'':thumb(i)+'<span>'+N[i].name+'<small>'+(visitor?'到访':m.dual?'同修中':'在仙府')+'</small></span>';
   }
   // Keep the combat tab and roster usable even if the story download fails.
-  let loading=null,failed=false;
-  const bookReady=key=>key==='hearts'?!!root.YunHearts:key==='chambers'?!!root.YunChambers:key==='whispers'?!!root.YunWhispers:
-    !!(root.YunTales&&root.YunFriendTales&&root.YunMeetings&&root.YunFriendMeetings&&root.YunFriendErrands);
-  const fetching=new Map();
-  function loadBook(key){
-    if(fetching.has(key))return fetching.get(key);
-    const file=document.querySelector('meta[name="'+key+'"]')?.content;
-    if(!file)return Promise.resolve(false);
-    const request=new Promise(resolve=>{
-      const script=document.createElement('script');
-      script.src=(document.documentElement.dataset.edition==='pixi'?'../':'')+file;
-      script.onload=script.onerror=()=>{script.remove();resolve(bookReady(key))};
-      document.head.appendChild(script);
-    }).finally(()=>fetching.delete(key));
-    fetching.set(key,request);
-    return request;
+  const fetching=new Map(),failed=new Set(),watching=new Set();
+  const prefix=document.documentElement.dataset.edition==='pixi'?'../':'';
+  function bookReady(key,i){
+    const name=N[i]?.name;
+    if(key==='hearts')return !!root.YunHearts?.[name];
+    if(key==='chambers')return !!root.YunChambers?.[name];
+    if(key==='whispers')return !!root.YunWhispers?.[name];
+    if(i==='mail')return !!(root.YunFirstLetters||root.YunTales&&root.YunFriendTales&&!bookFolder(key));
+    return !!(root.YunTales?.[name]&&root.YunFriendTales?.[name]&&root.YunFriendErrands?.[name]&&
+      (!B.meetingFor(i)||i===B.bambooId||root.YunMeetings?.[name]&&root.YunFriendMeetings?.[name]));
   }
-  function loadStories(talesOnly=false){
-    if(loading)return loading;
-    const entries=(talesOnly?['tales']:['tales','whispers']).filter(key=>!bookReady(key));
-    if(!entries.length)return;
-    if(!document.querySelector('meta[name="tales"]'))return;
-    failed=false;
-    loading=Promise.all(entries.map(loadBook)).then(loaded=>{
-      loading=null;failed=loaded.includes(false);
-      if(box.classList.contains('bondSheet')){changed=true;draw()}
-    });
-    return loading;
+  const volume=key=>document.querySelector('meta[name="'+key+'"]');
+  const bookFolder=key=>volume(key)?.dataset.book;
+  function loadBook(key,i){
+    if(bookReady(key,i))return Promise.resolve(true);
+    const folder=bookFolder(key),file=folder?folder+'/'+i+'.js':volume(key)?.content;
+    if(!file)return Promise.resolve(false);
+    if(!fetching.has(file)){
+      const request=new Promise(resolve=>{
+        const script=document.createElement('script');
+        script.src=prefix+file;
+        const finish=()=>{
+          clearTimeout(timer);script.onload=script.onerror=null;script.remove();resolve();
+        };
+        const timer=setTimeout(finish,15000);
+        script.onload=script.onerror=finish;
+        document.head.appendChild(script);
+      }).finally(()=>fetching.delete(file));
+      fetching.set(file,request);
+    }
+    return fetching.get(file).then(()=>bookReady(key,i));
+  }
+  function currentBook(){
+    if(page===5&&get(selected)&&tab!==2)return selected;
+    if(page===1&&data().mail.some(m=>!m.kind&&m.stamp===get(m.from)?.met))return 'mail';
+  }
+  function storyBanner(){
+    const i=currentBook();
+    if(i===undefined||bookReady('tales',i)||!volume('tales'))return '';
+    if(failed.has(i))return tray(act('retryBooks','卷册加载失败 · 点击重试',0,'soft'));
+    if(!watching.has(i)){
+      watching.add(i);
+      loadBook('tales',i).then(ok=>{
+        watching.delete(i);
+        if(!ok)failed.add(i);
+        if(box.classList.contains('bondSheet')&&currentBook()===i){changed=true;draw()}
+      });
+    }
+    return tip('正在取回仙缘卷册…');
   }
   function start(){
     leave();sync();selected=Math.max(0,data().chosen);
@@ -351,7 +372,7 @@ function create({G,read,panel,btn,popup,close,notify,safe,n,openView,save,key,ac
       const key=k===4?'chambers':'hearts';
       wrap('loading','<div id="heartLoad" role="status">正在取回卷册…</div>');
       const node=document.getElementById('heartLoad');
-      loadBook(key).then(ok=>{
+      loadBook(key,i).then(ok=>{
         if(!node?.isConnected||!document.getElementById('popup').open||read().bonds?.people[i]!==p)return;
         if(!heartRoute(i)?.[k]?.[0]||i!==selected||page!==5||tab!==1)return close();
         if(ok&&heartScene(i,k))return heartRead(code,admitted);
@@ -396,9 +417,18 @@ function create({G,read,panel,btn,popup,close,notify,safe,n,openView,save,key,ac
     }
     return heartRead(code,true,id%2);
   }
-  function story(k){
+  function story(k,fallback=false){
     const i=selected,p=get(i),v=B.stories[i],r=N[i],more=tale(i);
     if(!p||!B.chapters[k]||k>p.chapter||k===p.chapter&&B.next(read(),p))return;
+    if(!more&&!fallback&&!failed.has(i)&&volume('tales')){
+      reader(r.book+' · '+B.chapters[k],'<div id="chapterLoad" role="status">正在取回传记…</div>'+act('close','合卷'));
+      const node=document.getElementById('chapterLoad');
+      loadBook('tales',i).then(ok=>{
+        if(node?.isConnected&&document.getElementById('popup').open&&read().bonds?.people[i]===p&&selected===i)
+          story(k,!ok);
+      });
+      return;
+    }
     const past=k<p.chapter,branch=Number(B.bit(p.choices,5));
     const [title,...body]=v[k].split('·');
     const friend=!eligible(i),choices=[v[8],(friend&&friendSecondChoice[i])||v[9]];
@@ -446,22 +476,30 @@ function create({G,read,panel,btn,popup,close,notify,safe,n,openView,save,key,ac
   // Check the current relationship again for every reply. The estate and
   // the profile can point to different partners, and endings survive a split.
   const moments=['约会归来','夜半传音','同榻私语'];
-  function privateScenes(i){
-    if(i!==(page===2?partner()?.id:page===5?selected:-1)||!(N[i]?.age>=18)||!get(i)||!partner(i))return;
-    return root.YunWhispers?.[N[i].name];
+  function canWhisper(i){
+    return i===(page===2?partner()?.id:page===5?selected:-1)&&N[i]?.age>=18&&get(i)&&partner(i);
   }
   function whisperLink(i,k){
-    const parts=privateScenes(i);
-    if(!parts)return '';
-    const menu=k===undefined;
+    if(!canWhisper(i))return '';
+    const parts=root.YunWhispers?.[N[i].name],menu=k===undefined;
     return act(menu?'whispers':'whisper','<span>枕边私语</span><small>'+
-      (menu?'与'+N[i].name+'独处':moments[k]+' · '+safe(parts[k][0]))+'</small>',
+      (menu?'与'+N[i].name+'独处':moments[k]+(parts?' · '+safe(parts[k][0]):''))+'</small>',
       menu?i:i*moments.length+k,'yNightLink');
   }
   function whispers(i,k,choice){
-    const parts=privateScenes(i);
-    if(!parts)return;
-    const title=N[i].name+' · 枕边私语';
+    if(!canWhisper(i))return;
+    const parts=root.YunWhispers?.[N[i].name],title=N[i].name+' · 枕边私语';
+    if(!parts){
+      const p=get(i);
+      reader(title,'<div id="whisperLoad" role="status">正在取回卷册…</div>'+act('close','合卷'));
+      const node=document.getElementById('whisperLoad');
+      loadBook('whispers',i).then(ok=>{
+        if(!node?.isConnected||!document.getElementById('popup').open||read().bonds?.people[i]!==p||!canWhisper(i))return;
+        if(ok)return whispers(i,k,choice);
+        node.innerHTML=tip('卷册暂未取回，请稍后重试。')+act('whispers','重新载入',i,'main');
+      });
+      return;
+    }
     const header=(name,sub)=>'<div class="yNightTitle">'+thumb(i)+'<div><small>'+sub+'</small><b>'+safe(name)+'</b></div></div>';
     if(k===undefined){
       const list=parts.map(([name],j)=>act('whisper','<small>'+moments[j]+'</small><span>'+safe(name)+'</span>',i*moments.length+j)).join('');
@@ -498,6 +536,18 @@ function create({G,read,panel,btn,popup,close,notify,safe,n,openView,save,key,ac
     const pending=B.firstMeetings.find(m=>get(m.id)?.arrival===B.pendingArrival);
     if(pending)firstMeeting(pending.id);
   }
+  // Resolve optional text without replaying the interaction or its rewards.
+  function storyNote(i,index,fallback=''){
+    const line=tale(i)?.notes[index];
+    if(line)return prose(line);
+    const p=get(i);
+    loadBook('tales',i).then(ok=>{
+      if(!ok||read().bonds?.people[i]!==p||!document.getElementById('popup').open)return;
+      const node=document.getElementById('storyNote'),text=tale(i)?.notes[index];
+      if(node&&text&&node.dataset.owner===i+'-'+index)node.innerHTML=prose(text);
+    });
+    return `<div id="storyNote" data-owner="${i}-${index}">${fallback?prose(fallback):''}</div>`;
+  }
   function firstMeeting(i,reply){
     const scene=B.meetingFor(i),p=get(i),r=N[i];
     if(!scene||i===B.bambooId||!p||!read().clears[scene.zone])return;
@@ -510,7 +560,7 @@ function create({G,read,panel,btn,popup,close,notify,safe,n,openView,save,key,ac
       if(p.arrival===B.pendingArrival){p.arrival=B.archivedArrival;changed=true;save()}
       reader(title,header+tip(scene.clue)+'<div id="arrivalLoad">正在取回初遇卷册…</div>'+tray(act('close','稍后在仙缘录阅读')));
       const node=document.getElementById('arrivalLoad');
-      Promise.resolve(loadStories(true)).then(()=>{
+      loadBook('tales',i).then(()=>{
         if(!node?.isConnected||!document.getElementById('popup').open||read().bonds?.people[i]!==p)return;
         if(opening(i))firstMeeting(i);
         else node.innerHTML=tip('卷册暂未取回，结识进度已保留。')+act('intro','重新载入',i,'main');
@@ -601,7 +651,7 @@ function create({G,read,panel,btn,popup,close,notify,safe,n,openView,save,key,ac
     return letters()+heading('飞剑传书 · '+b.mail.length+' / 40',act('all','收取全部',0,'soft',!b.mail.some(m=>!m.claimed)))+
       (b.mail.map(m=>{
         const i=m.from,r=N[i],p=get(i);
-        const first=m.stamp===p.met&&tale(i)?.notes[0];
+        const first=m.stamp===p.met&&(tale(i)?.notes[0]||root.YunFirstLetters?.[r.name]?.[Number(eligible(i))]);
         const romance=eligible(i);
         const msg=[first||B.ordinaryLetter(read(),i),'途经'+B.places[(i+m.id)%6]+'，得了一份小礼，送你。',
           romance?'我到你洞府门外了，今日有空来坐坐吗？':'我刚到山门，带了份新绘的秘境地图，请道友帮忙核对。',
@@ -625,10 +675,19 @@ function create({G,read,panel,btn,popup,close,notify,safe,n,openView,save,key,ac
     }).join('');
     open('道侣名录 · '+list.length+' 位','<div class="yGrid ySpouses">'+rows+'</div>');
   }
+  // On failed tiles restore the original sheet at the same coordinates.
+  const garden=document.documentElement.dataset.garden,missingTiles=new Set();
+  if(garden)box.addEventListener('error',e=>{
+    const img=e.target;
+    if(!img.matches?.('.yGarden i[data-tile] > img'))return;
+    missingTiles.add(img.parentElement.dataset.tile);
+    img.parentElement.removeAttribute('data-tile');img.remove();
+  },true);
   // Garden atlas, 4 columns × 6 rows. The two leads precede the roster.
   function gardenFigure(slot){
     const x=slot%4*100/3,y=Math.floor(slot/4)*20;
-    return `<i aria-hidden="true" style="background-position:${x}% ${y}%"></i>`;
+    const tile=garden&&!missingTiles.has(String(slot))?`<img alt="" decoding="async" src="${base}${garden}/${slot}.webp">`:'';
+    return `<i aria-hidden="true" ${tile?'data-tile="'+slot+'"':''} style="background-position:${x}% ${y}%">${tile}</i>`;
   }
   function estate(){
     const b=data(),s=read(),m=partner();
@@ -913,7 +972,6 @@ function create({G,read,panel,btn,popup,close,notify,safe,n,openView,save,key,ac
     nav(5);
   }
   function draw(reset=false){
-    if(!failed)loadStories();
     const b=data(),s=read(),m=match();
     if(owner&&owner!==m)leave();
     if(page===7&&!m)page=3;
@@ -928,7 +986,7 @@ function create({G,read,panel,btn,popup,close,notify,safe,n,openView,save,key,ac
     const tabs=strip(menu,page===5?0:page===7?(m.kind===0?4:3):page,'page');
     const body=[album,mail,estate,alliance,world,profile,null,arena][page]();
     const title=['仙缘','飞剑传书','同心仙府','仙盟','万界会猎',N[selected].name,'','并肩作战'][page];
-    const banner=failed?tray(act('retryBooks','卷册加载失败 · 点击重试',0,'soft')):loading?tip('正在取回仙缘卷册…'):'';
+    const banner=storyBanner();
     const topic=['bonds','bonds','partner','party','boss',tab===3?'partner':'bonds'][page];
     box.innerHTML=panel(title,tabs+banner+body,'yUI',topic);
     box._last=null;
@@ -968,7 +1026,7 @@ function create({G,read,panel,btn,popup,close,notify,safe,n,openView,save,key,ac
     if(k==='heart'||k==='heartEnter'||k==='heartAgain'||k==='heartChoice'||k==='heartConfess')return heartAction(k,id,target);
     changed=true;
     switch(k){
-    case 'retryBooks':failed=false;return draw(true);
+    case 'retryBooks':failed.delete(currentBook());return draw(true);
     case 'report':return report();
     case 'record':if(monitor.read().active){monitor.stop();return report()}monitor.start();close();notify('实测开始，可在画质与省电中查看');return;
     case 'bench':return runBench();
@@ -1065,7 +1123,7 @@ function create({G,read,panel,btn,popup,close,notify,safe,n,openView,save,key,ac
     case 'bambooAsk':{
       const j=B.bambooId;
       if(!eligible(j)||!get(j)||get(j).points<800||B.marriage(b,j))return;
-      return open('一对引路铃',cg(j,0)+(tale(j)?prose(tale(j).notes[1]):'')+tip('许青筠轻轻摇了摇手里的铜铃。「你愿意收下另一枚，与我结为道侣吗？」')+
+      return open('一对引路铃',cg(j,0)+storyNote(j,1)+tip('许青筠轻轻摇了摇手里的铜铃。「你愿意收下另一枚，与我结为道侣吗？」')+
         tip('现在结缘不消耗白玉簪，八章传记仍可从头阅读。也可日后在「仙缘 → 许青筠 → 结缘」中回应。')+
         tray(act('close','再想想')+act('bambooYes','结为道侣',j,'main')));
     }
@@ -1085,8 +1143,8 @@ function create({G,read,panel,btn,popup,close,notify,safe,n,openView,save,key,ac
       const m=partner();if(!m)return;
       const who=get(m.id),before=who.points;
       if(B.household(s,id)&&id===5){
-        const words=tale(m.id)?.notes[2]||'还记得结缘那天的风么？我把一片落花夹在了我们的书里。';
-        open('又是七日 · '+N[m.id].name,cg(m.id,2)+prose(words)+tip('花笺 +2，好感 +'+(who.points-before)+'。')+act('close','珍藏此刻'));
+        const note=storyNote(m.id,2,'还记得结缘那天的风么？我把一片落花夹在了我们的书里。');
+        open('又是七日 · '+N[m.id].name,cg(m.id,2)+note+tip('花笺 +2，好感 +'+(who.points-before)+'。')+act('close','珍藏此刻'));
       }
       return;
     }

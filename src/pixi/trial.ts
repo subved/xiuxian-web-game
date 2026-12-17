@@ -1,6 +1,6 @@
 import {createDirector} from './director';
 import {monitor} from './monitor';
-import {loadEngine} from './load';
+import {enginePath,loadEngine} from './load';
 import {BattleMeter,type Mode} from './meter';
 import type {Cast,Factory,Frame,GPU,Graphics} from './model';
 
@@ -69,7 +69,17 @@ function fail(message:string){
   if(scenes.current())scenes.current()!.dirty=true;
   visible();
 }
-// No WebGL context or engine download until the first encounter on the live page.
+// Only hint after the player chooses an unlocked route. No execution or GPU
+// allocation until battle. Failed prefetches never disable the regular loader.
+let hinted=false;
+function prefetch(){
+  if(hinted||testing||selected!=='pixi'||renderer||loading||host.YunPixiFactory||document.hidden||
+    !document.documentElement.dataset.engine)return;
+  const hint=document.createElement('link');
+  hint.rel='preload';hint.as='script';hint.fetchPriority='low';hint.href=enginePath();
+  hint.onerror=()=>hint.remove();
+  document.head.append(hint);hinted=true;
+}
 async function init(){
   if(loading||renderer||selected!=='pixi')return;
   const id=++attempt;loading=true;visible();
@@ -153,7 +163,7 @@ function report(){
   const note=a&&b&&a.tag!==b.tag?'两次采样的场景、画质或倍速不同，建议固定画质后再测。':
     '保持同一秘境、倍速和画质，两档各运行至少 20 秒。P95 帧间隔和超过 50 毫秒的慢帧占比越低越好。';
   return {note,error,roleSource,rows:[row('pixi'),row('native')],
-    text:['云岫问仙 V20.39 试玩 · '+(renderer?.version||'Canvas 2D'),error,row('pixi'),row('native')].filter(Boolean).join('\n')};
+    text:['云岫问仙 V'+document.documentElement.dataset.version+' 试玩 · '+(renderer?.version||'Canvas 2D'),error,row('pixi'),row('native')].filter(Boolean).join('\n')};
 }
 document.addEventListener('visibilitychange',()=>{
   meter.pause();profile.pause();scenes.suspend(document.hidden);
@@ -162,7 +172,7 @@ document.addEventListener('visibilitychange',()=>{
 window.addEventListener('pagehide',()=>{
   ++attempt;loading=false;scenes.clear();cancelRelease();renderer?.destroy();renderer=undefined;meter.pause();
 });
-const controller={frame,cast,leave,report,status,select,active:()=>selected,reset:()=>meter.reset(),
+const controller={frame,cast,leave,report,status,select,prefetch,active:()=>selected,reset:()=>meter.reset(),
   scenes,profile,
   start:(source:string)=>{roleSource=source;void init()}};
 Object.assign(window,{YunBattle:controller});

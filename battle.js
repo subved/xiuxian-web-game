@@ -121,10 +121,14 @@
     }
     return { start, stop, read, pause, tick };
   }
+  const enginePath = () => {
+    var _a;
+    return ((_a = document.documentElement) == null ? void 0 : _a.dataset.engine) || "pixi/engine.js?v=v20.38";
+  };
   function loadEngine(base) {
     return new Promise((resolve, reject) => {
       const script = document.createElement("script");
-      script.src = base + "pixi/engine.js?v=v20.38";
+      script.src = base + enginePath();
       const timer = setTimeout(() => finish(false), 12e3);
       const finish = (ok) => {
         clearTimeout(timer);
@@ -278,6 +282,18 @@
     if (scenes.current()) scenes.current().dirty = true;
     visible();
   }
+  let hinted = false;
+  function prefetch() {
+    if (hinted || testing || selected !== "pixi" || renderer || loading || host.YunPixiFactory || document.hidden || !document.documentElement.dataset.engine) return;
+    const hint = document.createElement("link");
+    hint.rel = "preload";
+    hint.as = "script";
+    hint.fetchPriority = "low";
+    hint.href = enginePath();
+    hint.onerror = () => hint.remove();
+    document.head.append(hint);
+    hinted = true;
+  }
   async function init() {
     if (loading || renderer || selected !== "pixi") return;
     const id = ++attempt;
@@ -400,7 +416,7 @@
       error,
       roleSource,
       rows: [row("pixi"), row("native")],
-      text: ["云岫问仙 V20.39 试玩 · " + ((renderer == null ? void 0 : renderer.version) || "Canvas 2D"), error, row("pixi"), row("native")].filter(Boolean).join("\n")
+      text: ["云岫问仙 V" + document.documentElement.dataset.version + " 试玩 · " + ((renderer == null ? void 0 : renderer.version) || "Canvas 2D"), error, row("pixi"), row("native")].filter(Boolean).join("\n")
     };
   }
   document.addEventListener("visibilitychange", () => {
@@ -426,6 +442,7 @@
     report,
     status,
     select,
+    prefetch,
     active: () => selected,
     reset: () => meter.reset(),
     scenes,

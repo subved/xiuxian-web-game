@@ -1,5 +1,6 @@
 import {manifest,shared} from './release.mjs';
-import {packSprites} from './sprites.mjs';
+import {packBooks} from './books.mjs';
+import {packSprites,packGarden} from './sprites.mjs';
 import {packEntry} from './entry.mjs';
 import { publishTrial } from './trial.mjs';
 import { build, transformWithEsbuild } from 'vite';
@@ -37,9 +38,18 @@ if(lab){
     build:{target,outDir:resolve('dist/lab'),emptyOutDir:true}});
   await cp('lab/NOTICE.txt','dist/lab/NOTICE.txt');
 }
-const entry=await packEntry(page,shared);
+const garden=await packGarden();
+const volumes=await packBooks(page);
+const entry=await packEntry(volumes.page,shared);
+entry.books=volumes.books;
+entry.garden=garden;
+entry.page=entry.page.replace('<html lang="zh-CN"',`<html lang="zh-CN" data-garden="${garden}"`);
+Object.assign(entry,await publishTrial(entry.page));
+if(lab){
+  const bench=await readFile('dist/lab/index.html','utf8');
+  await writeFile('dist/lab/index.html',bench.replace('<html ',`<html data-engine="${entry.engine}" `));
+}
 await writeFile('dist/index.html',lab?entry.page.replace('data-lab="off"','data-lab="on"'):entry.page);
-await publishTrial(entry.page);
 
 // Serve the Firebase SDK from the same origin, only after opting in.
 const cloud=await build({

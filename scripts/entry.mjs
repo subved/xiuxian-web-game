@@ -66,6 +66,7 @@ export async function packEntry(page,shared){
   const url=name=>'url(../art/'+folder+'/'+name+'.webp)';
   css=css.replace('url(../art/icons.webp?v=v14.3)',url('icons'));
   css+='\nhtml:not([data-new]) #person .sprite.s0{background-image:'+url('avatar')+'}'+
+    'html[data-new] .roleChoice .sprite.s0{background-image:url(../art/wanderer.webp?v=v14.3),'+url('avatar')+'}'+
     '#birthRoll .sigil{background-image:'+url('fate')+'}'+
     '.beast[data-route]{background-position:var(--mx) var(--my)}'+rules;
   // Inline sub-kilobyte previews in the skin. CSS composites the matching
@@ -81,7 +82,7 @@ export async function packEntry(page,shared){
   css+='body[data-hero=pending] #vista{background-image:var(--preview)}';
   const skin=await emit('style','css',css,styles);
   const entries=[...page.matchAll(/<script defer src="([\w.-]+\.js)\?[^"]+"><\/script>/g)].map(m=>m[1]);
-  // Worklet and dynamic import URLs are relative to their original script.
+  // Keep the sample worker standalone. Resolve the opt-in SDK from the document.
   const separate=new Set(['orchestra.js','timbres.js','soundscape.js','cloud.js']);
   const core=shared.map(name=>name+'.js');
   const client=entries.filter(f=>!core.includes(f)&&!separate.has(f)&&f!=='game.js');
@@ -89,22 +90,34 @@ export async function packEntry(page,shared){
   assert.equal(entries.at(-1),'game.js');
   const bundle=async (name,files)=>emit(name,'js',(await Promise.all(files.map(read))).join('\n;\n'),files);
   const model=await bundle('model',core),ui=await bundle('client',client);
+  const launch=await bundle('launch',['cloud.js','game.js']);
+  const timbres=await bundle('timbres',['timbres.js']);
+  const sound=await bundle('sound',['orchestra.js','soundscape.js']);
+  const listen=(await read('listen.html')).replace(/<script defer src="orchestra[.]js[^]*?(?=<script defer src="listen[.]js)/,
+    `<script defer src="${timbres}"></script>\n<script defer src="${sound}"></script>\n`);
+  assert.ok(listen.includes(timbres)&&listen.includes(sound));
+  await writeFile('dist/listen.html',listen);
   const worker=await read('settlement.worker.js');
   const imports=worker.match(/\.importScripts\(([^)]*)\)/);
   assert.deepEqual(JSON.parse('['+imports[1]+']').map(u=>u.split('?')[0]),core);
   await writeFile('dist/settlement.worker.js',worker.replace(imports[0],'.importScripts("'+model+'")'));
-  page=page.replace('<html lang="zh-CN"',`<html lang="zh-CN" data-sheets="${folder}"`)
+  const job=worker.replace(imports[0],'.importScripts("../'+model+'")');
+  const replay='pack/replay-'+digest(job)+'.js';
+  await writeFile('dist/'+replay,job);
+  page=page.replace(/data-worker="[^"]+"/,`data-worker="${replay}"`)
+    .replace('<html lang="zh-CN"',`<html lang="zh-CN" data-sheets="${folder}"`)
     .replace(/<link rel="stylesheet" href="([\w.-]+\.css)\?[^"]+">\n/g,(_,file)=>
-      file===styles[0]?`<link rel="preload" as="style" href="${skin}">\n`:'')
+      file===styles[0]?`<link rel="preload" as="style" fetchpriority="high" href="${skin}">\n`:'')
     .replace(/<script defer src="([\w.-]+\.js)\?[^"]+"><\/script>\n/g,(tag,file)=>{
-      if(separate.has(file))return tag;
-      if(file===core[0])return `<script defer src="${model}"></script>\n`;
-      if(file==='game.js')return tag.replace('></script>',' data-launch></script>')+
+      if(file===core[0])return `<script defer src="${model}" fetchpriority="high"></script>\n`+
+        `<script defer src="${launch}" fetchpriority="high" data-launch></script>\n`;
+      if(file==='game.js')return `<script defer src="${timbres}" fetchpriority="low"></script>\n`+
+        `<script defer src="${sound}" fetchpriority="low"></script>\n`+
         `<script defer src="${ui}" fetchpriority="low"></script>\n`;
       return '';
     });
   // The small startup view can paint before the game sheet is ready. The
   // stylesheet precedes the app and deferred scripts still wait for it.
   page=page.replace('<main id="app">',`<link rel="stylesheet" href="${skin}" data-skin>\n<main id="app">`);
-  return {page,packs,folder};
+  return {page,packs,folder,replay};
 }

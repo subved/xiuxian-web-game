@@ -1,10 +1,10 @@
 <!doctype html>
-<html lang="zh-CN" data-lab="off">
+<html lang="zh-CN" data-lab="off" data-version="20.43" data-worker="settlement.worker.js?v=v20.43">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#1a3039">
-<title>云岫问仙 · 仙府英姿 V20.39</title>
+<title>云岫问仙 · 仙府英姿 V20.43</title>
 <meta name="description" content="国风修仙放置游戏。经营洞府、闯荡十大秘境、结识二十一位道友，读个人传记、结为道侣、组队挑战世界首领，从炼气一重修至渡劫九重。">
 <link rel="icon" href="lotus.svg?v=dusk" type="image/svg+xml">
 <style>
@@ -41,6 +41,23 @@
   const selector='script[defer][src],link[rel="stylesheet"],link[rel="preload"][as="style"],link[rel="preload"][as="image"]';
   const files=new Map(),url=node=>node.src||node.href;
   let box,meter,bar,observer,ready=false;
+  // Only this document's first startup. Never record save contents, URLs or user input.
+  const perf=window.performance,marks=Object.create(null);
+  function mark(key){
+    if(!perf?.now||marks[key]!==undefined)return;
+    marks[key]=Math.round(perf.now());
+    try{perf.mark?.('yun:'+key)}catch{}
+  }
+  window.YunBoot={mark,read(){
+    const nav=perf?.getEntriesByType?.('navigation')?.[0];
+    const entries=(perf?.getEntriesByType?.('resource')||[]).filter(e=>files.has(e.name));
+    const timed=entries.filter(e=>Number.isFinite(e.transferSize)&&e.decodedBodySize>0);
+    return {...marks,firstByte:nav?.responseStart?Math.round(nav.responseStart):undefined,
+      html:nav?.responseEnd?Math.round(nav.responseEnd):undefined,
+      measured:timed.length,cached:timed.filter(e=>e.transferSize===0).length,
+      bytes:timed.reduce((n,e)=>n+e.transferSize,0)};
+  }};
+  mark('tracker');
   function render(){
     if(!bar)return;
     let done=0,failed=false;
@@ -48,6 +65,7 @@
       if(state===1)done++;
       if(state===-1)failed=true;
     }
+    if(files.size&&done===files.size)mark('resources');
     bar.max=files.size;
     bar.value=done;
     const label='已载入 '+done+' / '+files.size+' 个文件';
@@ -99,9 +117,11 @@
   window.YunArrival={
     mount,stop,
     editor(dialog){
+      mark('editor');
       if(bar.value<bar.max)dialog.querySelector('.popTitle').appendChild(meter);
     },
     started(){
+      mark('mounted');
       ready=true;
       if(meter.parentElement===box)stop();
       else render();
@@ -118,43 +138,44 @@
     if(keys.some(key=>localStorage.getItem(key)!==null||localStorage.getItem(key+'.backup')!==null))return;
   }catch{return}
   document.documentElement.dataset.new="";
-  for(const file of ['wanderer.webp?v=v14.3',sheets&&sheets+'/fate.webp']){
+  // The small portrait paints both choices while the original is downloaded.
+  for(const file of [sheets?sheets+'/avatar.webp':'wanderer.webp?v=v14.3',sheets&&sheets+'/fate.webp']){
     if(!file)continue;
     const hint=document.createElement('link');
-    hint.rel='preload';hint.as='image';hint.href=(trial?'../art/':'art/')+file;
+    hint.rel='preload';hint.as='image';hint.fetchPriority='low';hint.href=(trial?'../art/':'art/')+file;
     document.head.appendChild(hint);
   }
 })();
 </script>
-<link rel="stylesheet" href="style.css?v=v20.39">
-<link rel="stylesheet" href="journey.css?v=v20.39">
-<script defer src="runtime.js?v=v20.39"></script>
-<script defer src="paths.js?v=v20.39"></script>
-<script defer src="road.js?v=v20.39"></script>
-<script defer src="dungeon.js?v=v20.39"></script>
-<script defer src="bonds.js?v=v20.39"></script>
-<script defer src="world.js?v=v20.39"></script>
-<script defer src="combat-fx.js?v=v20.39"></script>
-<script defer src="journey.js?v=v20.39"></script>
+<link rel="stylesheet" href="style.css?v=v20.43">
+<link rel="stylesheet" href="journey.css?v=v20.43">
+<script defer src="runtime.js?v=v20.43"></script>
+<script defer src="paths.js?v=v20.43"></script>
+<script defer src="road.js?v=v20.43"></script>
+<script defer src="dungeon.js?v=v20.43"></script>
+<script defer src="bonds.js?v=v20.43"></script>
+<script defer src="world.js?v=v20.43"></script>
+<script defer src="combat-fx.js?v=v20.43"></script>
+<script defer src="journey.js?v=v20.43"></script>
 <link rel="stylesheet" href="senses.css?v=v20.38">
 <script defer src="orchestra.js?v=v14.3"></script>
 <script defer src="timbres.js?v=v20.25"></script>
 <script defer src="soundscape.js?v=v20.25"></script>
 <script defer src="motion.js?v=v20.38"></script>
-<script defer src="landscape.js?v=v20.38"></script>
+<script defer src="landscape.js?v=v20.43"></script>
 <script defer src="battle.js?v=v20.39"></script>
 <script defer src="rites.js?v=v20.25"></script>
-<script defer src="presentation.js?v=v20.39"></script>
-<link rel="stylesheet" href="friends.css?v=v20.39">
-<script defer src="alliance.js?v=v20.38"></script>
-<meta name="tales" content="chronicles.js?v=v20.39">
-<meta name="whispers" content="whispers.js?v=v20.39">
-<meta name="hearts" content="hearts.js?v=v20.39">
-<meta name="chambers" content="chambers.js?v=v20.39">
-<script defer src="friends.js?v=v20.39"></script>
-<script defer src="cloud.js?v=v20.39"></script>
-<script defer src="guide.js?v=v20.39"></script>
-<script defer src="game.js?v=v20.39"></script>
+<script defer src="presentation.js?v=v20.43"></script>
+<link rel="stylesheet" href="friends.css?v=v20.43">
+<script defer src="alliance.js?v=v20.43"></script>
+<meta name="tales" content="chronicles.js?v=v20.43">
+<meta name="whispers" content="whispers.js?v=v20.43">
+<meta name="hearts" content="hearts.js?v=v20.43">
+<meta name="chambers" content="chambers.js?v=v20.43">
+<script defer src="friends.js?v=v20.43"></script>
+<script defer src="cloud.js?v=v20.43"></script>
+<script defer src="guide.js?v=v20.43"></script>
+<script defer src="game.js?v=v20.43"></script>
 </head>
 <body>
 <div id="arrival">

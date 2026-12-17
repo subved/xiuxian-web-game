@@ -50,10 +50,11 @@ function create({get,btn,icon,pet,popup,notify,forgeNotice,toggle,close,G}){
   let previewMob=G.zones[0].boss,pace=1;
   const panel=(title,content,id)=>popup(title,content,id);
   const face='<i class="summonLight" aria-hidden="true"></i>';
-  function warm(zone,mob){
+  function warm(zone,mob,routeChosen=false){
     const {state:s,paused}=get();
-    if(!document.hidden&&!paused&&s.sex&&!navigator.connection?.saveData)
-      root.YunScenery.warm(s.sex==='female',o.portraits,zone,mob,o.dots);
+    if(paused||!s.sex||!root.YunScenery?.canPrefetch())return;
+    root.YunScenery.warm(s.sex==='female',o.portraits,zone,mob,o.dots);
+    if(routeChosen&&o.driver==='pixi')root.YunBattle?.prefetch?.();
   }
   function mix(){
     const {state:s,view,modal,reduced,paused,settings:active}=read();

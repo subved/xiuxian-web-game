@@ -143,7 +143,7 @@ test('旧版按境界结识的角色不会重新上锁，后来首通保留原�
   s.clears[7]=1;finishLine(s,8);G.beat(s,()=>.61);
   assert.deepEqual(s.bonds.people[10],prior);assert.equal(s.clears[8],1);
 });
-test('初遇只取传记卷册，转到相处页才取私语，首次打开仍显示初始好感',async()=>{
+test('初遇只取传记卷册，转到相处页不取私语，首次打开仍显示初始好感',async()=>{
   const requests=[],s=finishLine(ready(1),1);
   const p=ui(slot(s),undefined,0,null,file=>{requests.push(file);return true});
   assert.deepEqual(requests,[]);p.step(500);await wait();
@@ -153,7 +153,7 @@ test('初遇只取传记卷册，转到相处页才取私语，首次打开仍�
   assert.equal(p.state().bonds.people[14].arrival,undefined);
   p.click('profile',14);await wait();
   assert.ok(sheet(p).textContent.includes('重温初遇'));
-  assert.deepEqual(requests,['chronicles.js','whispers.js']);
+  assert.deepEqual(requests,['chronicles.js']);
 });
 test('初遇卷册加载失败时保留解锁和待阅标记，重试不重复发信，迟到的卷册不覆盖其他弹窗',async()=>{
   let tries=0;
