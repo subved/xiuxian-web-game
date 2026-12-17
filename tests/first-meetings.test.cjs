@@ -55,7 +55,7 @@ test('各境最低开放等级即可初遇，试算、撤离和落败不授予�
       finishLine(s,z);G.finish(s,status);assert.equal(s.clears[z],0);assert.equal(b.people[id],null);
     }
     for(const tier of [0,0,1,2,3]){
-      finishLine(s,z,tier);G.assist(s,()=>.58);
+      finishLine(s,z,tier);G.beat(s,()=>.58);
       const p=b.people[id];assert.ok(p,name);
       if(s.clears[z]===1)assert.ok(s.logs.some(entry=>entry.text.includes('初遇'+name)));
       assert.equal(p.points,points);assert.equal(p.chapter,0);assert.equal(p.arrival,B.pendingArrival);

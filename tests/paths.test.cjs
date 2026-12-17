@@ -68,17 +68,15 @@ test('普通妖兽的毒伤、破甲、吸血及封脉直接改变实战结果',
   assert.equal(G.beat(silk,half).counter,'寒丝');assert.equal(silk.run.cd[0],3);
 });
 
-test('御剑只造成主动伤害，换怪时可以立即保存、不能提前再次使用',()=>{
+test('旧秘境存档切换妖兽时可正常续战，冷却结束也无法手动追击',()=>{
   const s=fight(0,0),b=s.run;
-  const ev=G.assist(s,half);
-  assert.equal(ev.skill,'御剑追击');
-  assert.equal(ev.damage,Math.round(G.stats(s).atk*1.2));
-  assert.equal(b.cooldown,6);assert.equal(G.assist(s,half),null);
+  assert.equal(G.assist(s,half),null);
   assert.equal(b.turn,0);assert.equal(G.special(b)[0],'啮足');
+  b.cooldown=2;
   b.enemy=1;G.beat(s,half);
   assert.equal(b.between,1);assert.equal(b.interrupted,undefined);
   const mid=reload(s);G.beat(mid,half);assert.equal(mid.run.w,1);
-  assert.equal(G.beat(mid,half).counter,'双镰斩');assert.equal(mid.run.cooldown,4);
+  assert.equal(G.beat(mid,half).counter,'双镰斩');assert.equal(mid.run.cooldown,0);assert.equal(G.assist(mid,half),null);
 });
 
 test('灵宠均可在指定秘境获得，首杀给灵卵，再战积累兽印',()=>{

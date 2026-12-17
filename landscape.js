@@ -106,6 +106,13 @@ dotOrder.forEach((id,i)=>{
   dotEnemies[id]={name:lord?'dot/l'+id:'dot/m'+Math.floor(i/12),side:lord?dotSizes.lord:dotElites.has(id)?dotSizes.elite:dotSizes.regular,cols:lord?3:6,start:lord?0:i%12*3};
 });
 function dotEnemy(id){return dotEnemies[id]}
+// Slots 0 and 1 are the leads. Each companion owns one row of six poses.
+// Both the garden and the party renderer take the first pose as standing idle.
+function dotActor(slot){
+  if(slot<2)return {name:heroSheet(slot===1,false,true),side:dotSizes.hero,cols:4,rows:8,row:0};
+  const id=slot-2;
+  return {name:'dot/c'+Math.floor(id/3),side:96,cols:6,rows:3,row:id%3};
+}
 // Prefer whole device pixels per texel. On narrow screens an exact multiple
 // can clip the sprite, so keep the bounded footprint and snap both edges.
 function spritePx(span,dpr,cell=0){
@@ -151,6 +158,10 @@ function constrained(){
 function canPrefetch(){
   return !constrained()&&!(typeof document!=='undefined'&&document.hidden);
 }
+function sheetUrl(name){
+  const version=name.startsWith('dot/')?'v20.38':name.startsWith('entry-')?'v19.4':name.startsWith('bonds/')?'v17.0':/^(legends|duel)/.test(name)?'v14.5':name.startsWith('sword-')?'v14.4':'v14.3';
+  return artBase+name+'.webp?v='+version;
+}
 function requestSheet(name,priority='auto'){
   if(books.has(name)||!root.Image){
     const img=pending.get(name);
@@ -177,8 +188,7 @@ function requestSheet(name,priority='auto'){
     const step=Math.min(3,(failure?.step??-1)+1);
     failures.set(name,{step,at:Date.now()+[1000,3000,8000,30000][step]});
   };
-  const version=name.startsWith('dot/')?'v20.38':name.startsWith('entry-')?'v19.4':name.startsWith('bonds/')?'v17.0':/^(legends|duel)/.test(name)?'v14.5':name.startsWith('sword-')?'v14.4':'v14.3';
-  img.src=artBase+name+'.webp?v='+version;
+  img.src=sheetUrl(name);
 }
 function sheet(name){
   if(name.startsWith('bonds/')||/^dot\/[bc]/.test(name)){
@@ -785,5 +795,5 @@ function start(read,sample=()=>{}){
   requestAnimationFrame(loop);
   return {inhale(){data.tap=performance.now()}};
 }
-root.YunScenery={start,warm,canPrefetch,backdrop,entryRoster,sheet,failed:name=>failures.has(name),usage,revision,install,ready,battleDpr,heroSheet,faceSheet,bladeTip,paintHero,monsterDeck,dotSizes,dotEnemy,dotSpans,spritePx,monsterCellSize,paintMonster,beat,strike,action,anchor,landscape,weatherAt,seal,halo,bolt,adept,circle,line,leaf,temple};
+root.YunScenery={start,warm,canPrefetch,backdrop,entryRoster,sheet,failed:name=>failures.has(name),usage,revision,install,ready,battleDpr,heroSheet,faceSheet,bladeTip,paintHero,monsterDeck,dotSizes,dotActor,sheetUrl,dotEnemy,dotSpans,spritePx,monsterCellSize,paintMonster,beat,strike,action,anchor,landscape,weatherAt,seal,halo,bolt,adept,circle,line,leaf,temple};
 })(typeof window==='undefined'?module.exports:window);

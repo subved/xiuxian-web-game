@@ -57,68 +57,56 @@ test('点阵图集逐格检查透明边缘、主体、唯一姿势、角色编�
   assert.equal(keys.size,586);
   assert.equal(cache.size,38);
   assert.deepEqual([...cache.keys()].map(n=>n.slice(4)+'.webp').sort(),fs.readdirSync(path.join(base,'art/dot')).sort());
-  await validate('bonds/garden',192,4,0,2+G.Bonds.roster.length);
 });
 
-test('仙府 23 人的眉眼与衣袍都保有细节，防止身体退回成块放大的旧图',async()=>{
-  // Eyes and robes are sampled in the same 192 px sprite.
-  const eyes=[
-    [126,34],[126,47],[125,47],[123,31],[126,45],[121,31],[127,44],[123,26],
-    [127,47],[124,30],[125,45],[114,28],[134,48],[124,46],[125,48],[128,47],
-    [122,43],[128,29],[119,28],[113,28],[129,28],[110,29],[122,45]
-  ];
-  const {data,info}=await sharp(path.join(base,'art/bonds/garden.webp')).ensureAlpha().raw().toBuffer({resolveWithObject:true});
-  assert.equal(eyes.length,2+G.Bonds.roster.length);
-  for(const [k,[x,y]] of eyes.entries()){
-    const label=k<2?['男修','女修'][k]:G.Bonds.roster[k-2].name;
-    let dark=0,light=0,changes=0;
-    for(let dy=-3;dy<=4;dy++)for(let dx=-4;dx<=4;dx++){
-      const a=((Math.floor(k/4)*192+y+dy)*info.width+k%4*192+x+dx)*4;
-      assert.equal(data[a+3],255,label+' 眼部透明');
-      const value=.3*data[a]+.6*data[a+1]+.1*data[a+2];
-      if(value<110)dark++;
-      if(value>190)light++;
-      if(data.readUInt32LE(a)!==data.readUInt32LE(a+4))changes++;
-    }
-    // A 3× nearest-neighbour copy can only change at 3 boundaries per row.
-    assert.ok(dark>=10&&light>=3&&changes>24,label+' 眼部细节丢失');
-    // Check opaque neighbours in the torso and skirt, excluding contours.
-    let samples=0,detail=0;
-    for(let row=76;row<164;row++)for(let col=1;col<191;col++){
-      const a=((Math.floor(k/4)*192+row)*info.width+k%4*192+col)*4;
-      if(!data[a+3]||!data[a+7])continue;
-      samples++;
-      if(data.readUInt32LE(a)!==data.readUInt32LE(a+4))detail++;
-    }
-    assert.ok(samples>1200&&detail>samples*.5,label+' 衣袍与脸部精度不匹配');
+const names=['男修','女修',...G.Bonds.roster.map(a=>a.name)];
+async function standing(slot){
+  const {name,row,cols,rows,side}=art.dotActor(slot);
+  const id=slot-2;
+  assert.equal(name,id<0?'dot/h'+slot:'dot/c'+Math.floor(id/3));
+  assert.equal(row,id<0?0:id%3);
+  assert.equal(side,id<0?128:96);
+  const file=path.join(base,'art',name+'.webp');
+  const src=sharp(file).ensureAlpha();
+  const info=await src.metadata();
+  assert.equal(info.width,side*cols);assert.equal(info.height,side*rows);
+  return {side,pixels:await src.extract({left:0,top:row*side,width:side,height:side}).raw().toBuffer()};
+}
+test('仙府 23 张人物小图与对应战斗站姿的 RGBA 逐像素一致，主角和同伴均无缩放',async()=>{
+  const folder=process.env.GAME_DIST&&JSON.parse(fs.readFileSync(path.join(base,'release.json'),'utf8')).garden;
+  const signatures=new Set();
+  for(const [slot,label] of names.entries()){
+    const {side,pixels}=await standing(slot);
+    signatures.add(createHash('sha256').update(pixels).digest('hex'));
+    if(!folder)continue; // Unbuilt pages read the battle sheets directly.
+    const file=path.join(base,'art/bonds',folder,slot+'.webp');
+    const {info,data}=await sharp(file).ensureAlpha().raw().toBuffer({resolveWithObject:true});
+    assert.equal(info.width,side,label);assert.equal(info.height,side,label);
+    assert.ok(pixels.equals(data),label);
   }
+  assert.equal(signatures.size,names.length);
 });
 
 test('仙府 42 种双人组合脚底对齐，人物与手持物相向时留有空隙',async()=>{
-  const {data,info}=await sharp(path.join(base,'art/bonds/garden.webp')).ensureAlpha().raw().toBuffer({resolveWithObject:true});
-  const side=192,cols=4;
-  // The garden uses 40% wide cells with -5% margins on both sides.
-  // Their origins are 30% of the garden width apart. The second is mirrored.
-  const offset=side*30/40;
-  const names=['男修','女修',...G.Bonds.roster.map(a=>a.name)];
-  const edges=names.map((name,k)=>{
-    const right=new Int16Array(side).fill(-1);
-    for(let y=0;y<side;y++){
-      const row=(Math.floor(k/cols)*side+y)*info.width+k%cols*side;
-      for(let x=side-1;x>=0;x--)if(data[4*(row+x)+3]){
-        right[y]=x;
-        break;
-      }
+  // The same percentage margins apply to tile and sheet fallback. Use the
+  // full horizontal ink bounds, which also protect against subpixel rounding.
+  const edges=[];
+  for(const [slot,label] of names.entries()){
+    const {side,pixels}=await standing(slot);
+    let bottom=0,right=0;
+    for(let y=0;y<side;y++)for(let x=0;x<side;x++){
+      if(!pixels[4*(y*side+x)+3])continue;
+      right=Math.max(right,x+1);bottom=y+1;
     }
-    assert.equal(right.findLastIndex(x=>x>=0),181,name+' 落脚位置');
-    return right;
-  });
+    assert.ok(bottom>0&&bottom<side&&right<side,label);
+    edges.push({feet:(slot<2?2.5:3.2292)+40*(1-bottom/side),right:40*right/side});
+  }
   for(const lead of [0,1])for(let k=2;k<names.length;k++){
-    for(let y=0;y<side;y++){
-      if(edges[lead][y]<0||edges[k][y]<0)continue;
-      const gap=offset+side-2-edges[lead][y]-edges[k][y];
-      assert.ok(gap>0,names[lead]+' 与 '+names[k]+' 在第 '+y+' 行重叠');
-    }
+    const label=names[lead]+' 与 '+names[k];
+    assert.ok(Math.abs(edges[lead].feet-edges[k].feet)<.001,label+' 落脚位置');
+    // Each cell is 40% wide and adjacent cells share two -4% margins.
+    const gap=40+32-edges[lead].right-edges[k].right;
+    assert.ok(gap>1,label+' 间距不足');
   }
 });
 

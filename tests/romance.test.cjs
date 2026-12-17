@@ -158,11 +158,12 @@ test('仙府两人使用各自点阵格，切换道侣、主角和恋爱偏好�
   const s=ready(B.roster.map(r=>r.id));s.sameSexRomance=true;
   for(const {id} of B.roster)marry(s,id);
   const p=ui(slot(s));p.click('#nav-bonds');p.click('page',2);
-  const position=k=>`${k%4*100/3}% ${Math.floor(k/4)*20}%`;
   function check(hero,id){
     const garden=sheet(p).querySelector('.yGarden');
     assert.ok(garden.getAttribute('aria-label').includes(B.roster[id].name));
-    assert.deepEqual([...garden.querySelectorAll('i')].map(n=>n.style.backgroundPosition),[position(hero),position(id+2)]);
+    const nodes=[...garden.querySelectorAll('i')];
+    assert.deepEqual(nodes.map(n=>n.style.backgroundPosition),['0% 0%','0% '+(id%3)*50+'%']);
+    assert.deepEqual(nodes.map(n=>n.dataset.sheet.match(/dot\/([hc]\d+)\.webp/)[1]),['h'+hero,'c'+Math.floor(id/3)]);
     const folder=p.document.documentElement.dataset.garden;
     const images=[...garden.querySelectorAll('img')].map(img=>img.src);
     assert.deepEqual(images,folder?[hero,id+2].map(i=>'art/bonds/'+folder+'/'+i+'.webp'):[]);
@@ -173,6 +174,28 @@ test('仙府两人使用各自点阵格，切换道侣、主角和恋爱偏好�
   toggle(p);check(1,1);
   changeSex(p,'male');check(0,B.bambooId);
   assert.equal(p.state().bonds.partners.length,B.roster.length);
+});
+test('仙府独立小图失败只恢复当前人的战斗站姿，切换角色不受影响',()=>{
+  const s=ready([1,3]);for(const i of [1,3])marry(s,i);
+  const game=ui(slot(s));
+  if(!game.document.documentElement.dataset.garden){
+    game.click('#nav-bonds');game.click('page',2);
+    const other=sheet(game).querySelectorAll('.yGarden i')[1];
+    assert.equal(other.style.backgroundImage,'url(art/dot/c1.webp?v=v20.38)');
+    assert.equal(other.querySelector('img'),null);return;
+  }
+  game.click('#nav-bonds');game.click('page',2);
+  const garden=()=>sheet(game).querySelector('.yGarden');
+  const [lead,other]=garden().querySelectorAll('i');
+  assert.equal(garden().querySelectorAll('img').length,2);
+  other.querySelector('img').dispatchEvent(new game.document.defaultView.Event('error',{bubbles:true}));
+  assert.equal(garden().querySelectorAll('img').length,1);
+  assert.ok(lead.querySelector('img').src.endsWith('/1.webp'));
+  assert.equal(other.style.backgroundImage,'url(art/dot/c1.webp?v=v20.38)');
+  assert.equal(other.style.backgroundPosition,'0% 0%');
+  game.click('partner',1);assert.equal(garden().querySelectorAll('img').length,2);
+  game.click('partner',3);assert.equal(garden().querySelectorAll('img').length,1);
+  assert.equal(garden().querySelectorAll('i')[1].style.backgroundImage,other.style.backgroundImage);
 });
 test('混合道侣名录只遍历可见对象，仙府操作与私语均跟随可见角色，无需重选或修改隐藏关系',()=>{
   const s=ready([1,3,0]);s.sameSexRomance=true;

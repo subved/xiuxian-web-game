@@ -1018,7 +1018,7 @@
     b.between=1;return gear;
   }
   function assist(s,rng=Math.random) {
-    const b=s.run;if(!b||b.between||b.cooldown)return null;
+    const b=s.run;if(!b||isDungeon(b)||b.between||b.cooldown)return null;
     b.cooldown=sword.cd;
     const m=foe(b),attack=Math.round(stats(s).atk*sword.percent/100*bossFactor(s,b));
     const blocked=wound(b,m,attack),damage=attack-blocked;

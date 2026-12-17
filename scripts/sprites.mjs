@@ -9,7 +9,6 @@ import sharp from 'sharp';
 const rgba=bytes=>sharp(bytes).ensureAlpha().raw().toBuffer({resolveWithObject:true});
 export async function packSprites(){
   const names=(await readdir('dist/art/dot')).filter(n=>n.endsWith('.webp')).map(n=>'dot/'+n);
-  names.push('bonds/garden.webp');
   let before=0,after=0;
   const sizes=new Map();
   for(const name of names){
@@ -28,24 +27,30 @@ export async function packSprites(){
     before+=src.length;after+=bytes;
   }
   const first=hero=>sizes.get('dot/'+hero+'.webp')+sizes.get('dot/m0.webp');
-  console.log('点阵无损打包',names.length,'张',before,'→',after,'字节，仙府',sizes.get('bonds/garden.webp'),
-    '字节，青竹林首战点阵（男修 / 女修）',first('h0'),'/',first('h1'),'字节');
+  console.log('点阵无损打包',names.length,'张',before,'→',after,'字节，青竹林首战点阵（男修 / 女修）',first('h0'),'/',first('h1'),'字节');
 }
 
 // Extract from decoded RGBA, never resample. A build fails if one channel changes.
 export async function packGarden(){
-  const {Bonds:{roster}}=createRequire(import.meta.url)('../world.js');
-  const source=await readFile('art/bonds/garden.webp');
-  const {info,data}=await rgba(source);
-  const side=192,count=roster.length+2;
-  assert.equal(info.width,4*side);
-  assert.equal(info.height,Math.ceil(count/4)*side);
+  const require=createRequire(import.meta.url);
+  const {Bonds:{roster}}=require('../world.js');
+  const {dotActor}=require('../landscape.js').YunScenery;
+  const count=roster.length+2;
   const hash=createHash('sha256'),tiles=[];
+  let current,atlas;
   for(let slot=0;slot<count;slot++){
-    const x=slot%4*side,y=Math.floor(slot/4)*side;
+    const {name,side,cols,rows,row}=dotActor(slot);
+    if(name!==current){
+      atlas=await rgba(await readFile('art/'+name+'.webp'));
+      current=name;
+    }
+    const {info,data}=atlas;
+    assert.equal(info.width,cols*side,name);
+    assert.equal(info.height,rows*side,name);
+    const y=row*side;
     const pixels=Buffer.alloc(side*side*4);
     for(let i=0;i<side;i++){
-      const start=((y+i)*info.width+x)*4;
+      const start=(y+i)*info.width*4;
       data.copy(pixels,i*side*4,start,start+side*4);
     }
     const tile=await sharp(pixels,{raw:{width:side,height:side,channels:4}})
@@ -59,6 +64,6 @@ export async function packGarden(){
   await mkdir('dist/art/bonds/'+garden,{recursive:true});
   await Promise.all(tiles.map((data,i)=>writeFile('dist/art/bonds/'+garden+'/'+i+'.webp',data)));
   const pairs=tiles.slice(0,2).flatMap(lead=>tiles.slice(2).map(p=>lead.length+p.length));
-  console.log('仙府人物逐像素比对通过',count,'张，双人',Math.min(...pairs),'~',Math.max(...pairs),'字节');
+  console.log('仙府与战斗待机帧逐像素比对通过',count,'张，双人',Math.min(...pairs),'~',Math.max(...pairs),'字节');
   return garden;
 }

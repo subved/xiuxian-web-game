@@ -279,8 +279,10 @@ test('仙府展示同伴、切换景致，亲密阶段预览与实际好感一�
   assert.equal(state().bonds.partner,0);click('house',2);
   assert.equal(document.querySelectorAll('.yEstate.e2 .yGarden i').length,2);
   const [lead,companion]=document.querySelectorAll('.yGarden i');
-  assert.equal(lead.style.backgroundPosition,`${100/3}% 0%`);
-  assert.equal(companion.style.backgroundPosition,`${200/3}% 0%`);
+  assert.match(lead.dataset.sheet,/dot\/h1\.webp/);
+  assert.match(companion.dataset.sheet,/dot\/c0\.webp/);
+  assert.equal(lead.style.backgroundSize,'400% 800%');
+  assert.equal(companion.style.backgroundSize,'600% 300%');
   click('profile');click('daily',1);assert.match(document.getElementById('popup').textContent,/挚爱 \+4/);
   click('give',6);assert.equal(state().bonds.people[0].points,969);
 });

@@ -675,19 +675,23 @@ function create({G,read,panel,btn,popup,close,notify,safe,n,openView,save,key,ac
     }).join('');
     open('道侣名录 · '+list.length+' 位','<div class="yGrid ySpouses">'+rows+'</div>');
   }
-  // On failed tiles restore the original sheet at the same coordinates.
+  // A failed tile uses that character’s original battle sheet, including in the Pixi entry.
   const garden=document.documentElement.dataset.garden,missingTiles=new Set();
   if(garden)box.addEventListener('error',e=>{
     const img=e.target;
     if(!img.matches?.('.yGarden i[data-tile] > img'))return;
-    missingTiles.add(img.parentElement.dataset.tile);
-    img.parentElement.removeAttribute('data-tile');img.remove();
+    const cell=img.parentElement;
+    missingTiles.add(cell.dataset.tile);
+    cell.style.backgroundImage='url('+cell.dataset.sheet+')';
+    cell.removeAttribute('data-tile');img.remove();
   },true);
-  // Garden atlas, 4 columns × 6 rows. The two leads precede the roster.
   function gardenFigure(slot){
-    const x=slot%4*100/3,y=Math.floor(slot/4)*20;
+    const {name,cols,rows,row}=root.YunScenery.dotActor(slot);
+    const sheet=root.YunScenery.sheetUrl(name);
+    // Relative URLs must resolve against the entry page, not the packed CSS folder.
+    const style=`background-size:${cols*100}% ${rows*100}%;background-position:0% ${row*100/(rows-1)}%`;
     const tile=garden&&!missingTiles.has(String(slot))?`<img alt="" decoding="async" src="${base}${garden}/${slot}.webp">`:'';
-    return `<i aria-hidden="true" ${tile?'data-tile="'+slot+'"':''} style="background-position:${x}% ${y}%">${tile}</i>`;
+    return `<i aria-hidden="true" data-sheet="${sheet}" ${tile?'data-tile="'+slot+'"':''} style="${style}${tile?'':';background-image:url('+sheet+')'}">${tile}</i>`;
   }
   function estate(){
     const b=data(),s=read(),m=partner();

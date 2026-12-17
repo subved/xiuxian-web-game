@@ -668,7 +668,7 @@ function tierGuide(){
 }
 function fieldGuide(i,tier){
   const z=G.zones[i],r=G.routeStats(s,i,tier),won=s.clears[i]&&s.paths.depths[i]>=tier;
-  const counter={ban:'禁疗时优先减伤，可试玄黄塔或九尾灵狐',reflect:'反震会消耗气血，优先治疗和护甲',shield:'带进化白虎破盾，留御剑等盾破再用',summon:'协击持续两轮，可带玄武扛伤'};
+  const counter={ban:'禁疗时优先减伤，可试玄黄塔或九尾灵狐',reflect:'反震会消耗气血，优先治疗和护甲',shield:'带进化白虎破盾',summon:'协击持续两轮，可带玄武扛伤'};
   const advice=r.stuck&&r.stuck<z.mobs.length?'先强化法袍与玉佩，或换苍鬃狼王清小怪':counter[G.tactics[i][2]];
   const fail=r.stuck?'常败于第 '+r.stuck+' 关「'+G.beasts[z.mobs[r.stuck-1]]+'」×'+r.top+' · '+advice:'';
   const goal=!won?'冲首通':r.total>=3&&r.wins/r.total<.6?'先求稳':i>=6?'刷首领专属':'刷精魄';
@@ -816,10 +816,10 @@ function battle(reset){
       <div id="fightHint" class="fightMsg"></div>
       <div class="battleLog"><p id="log0"></p><p id="log1"></p><p id="log2"></p></div>
       ${single?'':`<div class="haul"><span class="price">${icon(1)}<span id="haulStones"></span></span><span>${icon(9)}<span id="haulGear"></span></span><span>${icon(2)}<span id="haulPills"></span></span><button class="link haulCore" data-a="cores" id="haulCores"></button></div>`}
-      <div class="bar combatBtns ${single?'trialBtns':''}">${btn('leave','撤离','btn quiet')}<button data-a="assist" id="pursue" class="btn primary"></button>${single?'':toggle('repeat','连战',s.repeat)}</div>
+      <div class="bar combatBtns ${single?'trialBtns':''}">${btn('leave','撤离','btn quiet')}${single?'<button data-a="assist" id="pursue" class="btn primary"></button>':toggle('repeat','连战',s.repeat)}</div>
       ${single?'':'<button class="link" data-a="pace" id="pace"></button>'}
       <button id="artSwitch" class="artBattle" data-a="x-go" data-id="3" hidden></button>
-      <div class="jGuard${vow?' vowGuard':''}"><small>御剑 · 攻击 ${G.sword.percent}% · 冷却 ${G.sword.cd} 回合</small><small id="fightRule"></small></div>`,'fight');
+      <div class="jGuard${vow?' vowGuard':''}">${single?`<small>御剑 · 攻击 ${G.sword.percent}% · 冷却 ${G.sword.cd} 回合</small>`:''}<small id="fightRule"></small></div>`,'fight');
     sheet.scrollTop=top;
   }
   put('fightNode',name);put('fightGoal',right);put('fightSpeed',single?s.speed+' 倍速':'在线 '+s.speed+' 倍');
@@ -855,8 +855,10 @@ function battle(reset){
     const entry=b.history[i]||'';
     put('log'+i,entry.startsWith('道侣护法')&&!G.Bonds.activePartner(s)?entry.replace('道侣护法','故友护法'):entry);
   }
-  put('pursue',b.cooldown?'冷却 '+b.cooldown+' 回合':'御剑追击');
-  $('pursue').disabled=!!(b.between||b.cooldown);
+  if(single){
+    put('pursue',b.cooldown?'冷却 '+b.cooldown+' 回合':'御剑追击');
+    $('pursue').disabled=!!(b.between||b.cooldown);
+  }
   $('artSwitch').hidden=!s.clears[0];$('artSwitch').classList.toggle('artReady',ready>=0);put('artSwitch',artLabel);
   put('fightRule',vow?vow.rule+' · '+vow.desc:b.tower?X.towerMods[(b.tower-1)%4]:trial?'试炼不消耗破境材料。':pet>=0?J.petName(pet)+' · '+X.pets[pet].skill:b.tier?'灵纹石 +'+n(r.runes):'击败精英回血');
 }
@@ -888,7 +890,7 @@ function resultPanel(){
     ${r.cores?'<p class="centertext">'+btn('cores',G.zones[z].prefix+'精魄 +'+n(r.cores)+' · 持有 '+n(s.paths.cores[z])+' 枚 ›','link')+(r.runes?'　灵纹石 +'+n(r.runes):'')+'</p>':''}
     ${J.notices()}
     ${r.recycled?'<p class="hint">背包已满，自动分解了 '+r.recycled+' 件多余装备，所得灵石计入总数。</p>':''}
-    ${status==='loss'?`<p class="hint">${s.sect<0?'先拜入宗门，免费学会第一门法术。':'先把战利品穿上，也可以服用赤阳丹提高攻击。'}${tier?'也可先降低难度，收集更好的装备。':'御剑可额外造成伤害。'}</p>`:''}
+    ${status==='loss'?`<p class="hint">${s.sect<0?'先拜入宗门，免费学会第一门法术。':'先把战利品穿上，也可以服用赤阳丹提高攻击。'}${tier?'也可先降低难度，收集更好的装备。':''}</p>`:''}
     <div class="tierReturn">${btn('mode',wins&&tier<3?'挑战'+G.tiers[tier+1].name+'难度':'更换难度','link',z*4+(wins&&tier<3?tier+1:tier))}</div>
     <div class="actions">${btn('worldmap','返回秘境')}${status==='loss'&&s.sect<0?btn('sect','拜入宗门'):btn('resultBag','整理行囊')}${btn('start','再次挑战','btn primary',z*4+tier)}</div>`,'outcome');
 }
@@ -1278,7 +1280,7 @@ function loadReport(){
     <div class="actions">${btn('settings','返回设置')}${btn('close','知道了','btn primary')}</div>`,'loadReport');
 }
 function settings(){
-  popup('洞府设置',`<div class="avHead"><small>${testing?'PixiJS 试玩 · V20.44':'仙府英姿　·　V20.44'}</small><strong>声画与观想</strong></div>
+  popup('洞府设置',`<div class="avHead"><small>${testing?'PixiJS 试玩 · V20.45':'仙府英姿　·　V20.45'}</small><strong>声画与观想</strong></div>
     ${testing?'<div class="rule"><span>独立试玩存档</span>'+btn('trial-report','查看试玩报告','link')+'</div>':''}
     <div class="avMenu">${btn('fx-sound',ico(s.quiet?'mute':'audio')+'音乐与音效','avCell') }${btn('fx-graphic',ico('cog')+'画质与省电','avCell')}
     ${btn('fx-show',ico('sword')+'演武观景','avCell') }${btn('fx-gallery',ico('lotus')+'破境回顾','avCell')}</div>

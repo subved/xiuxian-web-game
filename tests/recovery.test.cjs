@@ -10,7 +10,7 @@ function duel(z,turn){
   return s;
 }
 test('两位护盾首领，第 4 至 7 回合击败、读档、离线继续均只发一次奖励',()=>{
-  for(const z of [1,6])for(const turn of [3,4,5,6])for(const attack of [G.beat,G.assist]){
+  for(const z of [1,6])for(const turn of [3,4,5,6])for(const attack of [G.beat,(s,r)=>G.advance(s,s.clock+350,r)]){
     const s=reload(duel(z,turn));
     attack(s,()=>.5);assert.equal(G.pendingResult(s.run),'win');
     assert.equal(s.run.ward,undefined);

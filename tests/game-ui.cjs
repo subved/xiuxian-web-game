@@ -18,7 +18,8 @@ function ui(storage,canWrite=()=>true,awayMs=0,cloudClient,fetchStory){
   let now=start,loop;
   try{now=JSON.parse(storage[key])?.clock??start}catch{/* malformed primary for recovery tests */}
   now+=awayMs;
-  const window={Yun:G,addEventListener(){}};
+  const {dotActor,sheetUrl}=require(path.join(base,'landscape.js')).YunScenery;
+  const window={Yun:G,YunScenery:{dotActor,sheetUrl},addEventListener(){}};
   window.localStorage={getItem:k=>storage[k]??null,setItem(k,v){if(!canWrite(k))throw Error('quota');storage[k]=v},removeItem(k){delete storage[k]}};
   const ctx=vm.createContext({window,document,performance:{now:()=>now},setInterval:f=>loop=f,setTimeout(){},clearTimeout(){},
     localStorage:window.localStorage,

@@ -139,7 +139,8 @@ root.YunAlliance=function(node,m,sex,bench=false,readActor){
       const legacy=()=>sheet('bonds/a'+id,6,flip);
       if(!pixel)return legacy();
       let fallback;
-      return sheet('dot/c'+Math.floor(id/3),6,flip,(id%3)*6,i=>(fallback??=legacy())(i));
+      const {name,cols,row}=art.dotActor(id+2);
+      return sheet(name,cols,flip,row*cols,i=>(fallback??=legacy())(i));
     };
     const boss=()=>sheet('bonds/b'+m.target,3),lead=()=>sheet(hero,4);
     let oldBoss,oldLead;

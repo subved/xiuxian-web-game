@@ -27,7 +27,8 @@ async function visit(folder){
 await visit('');
 const expected=['index.html','release.json','dungeon.js','world.js','paths.js','road.js','journey.js','presentation.js','timbres.js','soundscape.js','combat-fx.js','bonds.js','friends.js','alliance.js','style.css','journey.css','friends.css','chronicles.js','whispers.js','hearts.js','chambers.js','game.js','cloud.js','cloud-firebase.js','settlement.worker.js','guide.js','art/master-qingyun.webp','art/google-signin.png','art/bonds/a20.webp','art/bonds/c20.webp','art/bonds/i20.webp','art/bonds/p20.webp','pixi/index.html','pixi/engine.js','lab/index.html','listen.html','speed.html'];
 const release=await json('dist/release.json');
-expected.push('art/bonds/garden.webp','line-worker.js');
+assert.ok(!files.includes('art/bonds/garden.webp'),'不再发布旧版仙府图集');
+expected.push('line-worker.js');
 const dots=files.filter(name=>/^art\/dot\/.+\.webp$/.test(name));
 assert.equal(dots.length,38,'精致点阵图集不完整');
 expected.push(...dots);

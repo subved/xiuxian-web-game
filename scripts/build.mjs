@@ -32,6 +32,8 @@ for(const file of [...scripts,'listen.css','style.css','journey.css','senses.css
 for(const file of ['listen.html','speed.html','lotus.svg','art']){
   await cp(file,'dist/'+file,{recursive:true});
 }
+// Keep the historical garden painting in source only. Live fallback uses battle frames.
+await rm('dist/art/bonds/garden.webp',{force:true});
 await packSprites();
 const lab=existsSync('lab/index.html');
 if(lab){

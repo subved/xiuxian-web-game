@@ -25,14 +25,28 @@ test('V11 战斗中升级，旧开关及待生效的标记不再影响出招或�
   assert.equal(G.beat(r,half).counter,'凝冰覆鳞');assert.ok(r.run.ward);
   assert.deepEqual(reload(r),r);assert.equal(G.lock(r,1,1),'');
 });
-test('无论敌技是否蓄力，御剑手动发动只扣敌方气血，六次交手后恢复',()=>{
-  const s=enter(0,3,true),b=s.run;b.turn=1;b.hp=8000;
+test('十处秘境四档难度均不可手动追击，旧冷却可读档且不影响敌技',()=>{
+  for(const z of G.zones)for(const tier of [0,1,2,3])for(const boss of [true,false]){
+    const s=enter(z.i,tier,boss);s.run.turn=1;
+    const before=structuredClone(s);
+    assert.equal(G.assist(s,()=>assert.fail('秘境不能消耗随机数')),null);
+    assert.deepEqual(s,before);
+    if(!boss)continue;
+    s.run.cooldown=4;
+    const copy=reload(s);
+    assert.equal(G.assist(copy,half),null);
+    assert.deepEqual(G.beat(copy,half),G.beat(before,half));
+    assert.equal(copy.run?.enemy,before.run?.enemy);assert.deepEqual(copy.result,before.result);
+  }
+});
+test('通天塔保留御剑伤害和六回合冷却',()=>{
+  const s=hero();s.clears[0]=1;
+  assert.equal(G.startTower(s),'');
+  const b=s.run;b.hp=8000;b.enemy=100000;
   const foe=b.enemy,atk=G.stats(s).atk;
-  assert.equal(G.special(b)[0],'群狼扑杀');
   const ev=G.assist(s,half);assert.equal(ev.damage,Math.round(atk*1.2));
-  assert.equal(b.enemy,foe-ev.damage);assert.equal(b.turn,1);assert.equal(b.hp,8000);
-  assert.equal(G.beat(s,half).counter,'群狼扑杀');assert.ok(b.hp<8000);
-  for(let i=0;i<5;i++){assert.equal(G.assist(s,half),null);G.beat(s,half)}
+  assert.equal(b.enemy,foe-ev.damage);assert.equal(b.turn,0);assert.equal(b.hp,8000);
+  for(let i=0;i<6;i++){assert.equal(G.assist(s,half),null);G.beat(s,half)}
   assert.equal(b.cooldown,0);assert.ok(G.assist(s,half));
 });
 test('旧属性不能触发自动御剑，三倍速与单倍速同样结算',()=>{
@@ -121,13 +135,13 @@ test('每位首领双技能轮换，半血后狂暴，出招时免疫定身',()=
     assert.equal(G.aura(b),'');assert.equal(b.ward,undefined);
   }
 });
-test('首领的召唤、反弹、禁疗、护盾实装，护盾也能吸收追击',()=>{
+test('首领的召唤、反弹、禁疗、护盾实装，护盾可吸收普攻',()=>{
   for(const z of [0,4,2,1]){
     const s=enter(z,2,true),b=s.run;b.turn=3;b.hp=1e7;
     G.beat(s,half);const m=G.foe(b),p=G.stats(s);
     if(z===1){
       const raw=b.enemy,ward=b.ward;
-      const ev=G.assist(s,half);assert.equal(ev.damage,0);assert.ok(ev.blocked);
+      const ev=G.beat(s,half);assert.equal(ev.damage,0);assert.ok(ev.blocked);
       assert.equal(b.enemy,raw);assert.equal(b.ward,ward-ev.blocked);
     }
     if(z===2){G.join(s,1);G.learn(s,3);b.hp=p.hp-50}

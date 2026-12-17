@@ -65,11 +65,11 @@ test('角色页可比较洗炼结果，关窗重进不重复收费，存储不�
   writable=true;t.click('[data-a=fateRoll]');assert.equal(t.state().stones,0);
   t.click('[data-a=fateKeep]');assert.deepEqual(t.state().fate,pending.fateOffer);
 });
-test('首通青竹林前不得结识，失败与试算不触发。普通攻击、御剑和离线击败均只救一次',()=>{
+test('首通青竹林前不得结识，失败与试算不触发。普通攻击、在线和离线击败均只救一次',()=>{
   const locked=role(80);assert.equal(B.meet(locked,id),false);assert.equal(B.rescue(locked),false);
   G.previewRoute(locked,0,0);assert.ok(!locked.bonds.people[id]);
   const f=forest();G.finish(f,'leave');assert.ok(!f.bonds);
-  for(const kill of [s=>G.beat(s),s=>G.assist(s),s=>G.advance(s,s.clock+120000,()=>.6,{offline:true})]){
+  for(const kill of [s=>G.beat(s),s=>G.advance(s,s.clock+350,()=>.6),s=>G.advance(s,s.clock+120000,()=>.6,{offline:true})]){
     const s=forest();kill(s);assert.equal(s.clears[0],1);
     const b=s.bonds,p=b.people[id];assert.equal(b.bambooPending,true);assert.equal(p.points,800);
     assert.equal(p.chapter,0);assert.equal(b.partners.length,0);assert.equal(b.mail.length,1);

@@ -239,8 +239,8 @@ test('穿戴和强化按装备生效，分解不损失最强装备',()=>{
   assert(G.recycle(s,G.recycleList(s).map(g=>g.id))>0);assert.equal(s.bag.length,0);
 });
 
-test('战斗中保存和读取恢复敌人气血、助战冷却、回合及收益',()=>{
-  const s=G.fresh(0,half);G.start(s,0);G.assist(s,half);assert.equal(G.assist(s,half),null);
+test('战斗中保存和读取恢复敌人气血、旧冷却、回合及收益',()=>{
+  const s=G.fresh(0,half);G.start(s,0);s.run.cooldown=6;assert.equal(G.assist(s,half),null);
   G.advance(s,1500,half);const r=G.restore(JSON.stringify(s));assert.deepEqual(r,s);
   G.advance(r,40000,half);G.advance(s,40000,half);assert.deepEqual(r,s);
   assert.deepEqual(G.restore(JSON.stringify(s)),s);
@@ -448,9 +448,9 @@ test('神装按每只妖兽独立判定，概率边界精确，不挤掉普通�
   assert.equal(s.result.reward.divine,2);assert.equal(s.result.reward.top.q,5);
   assert.deepEqual(reload(s),s);
 });
-test('离线连战与御剑助战可以触发神装，破境试炼不掉落',()=>{
+test('在线与离线连战可以触发神装，破境试炼不掉落',()=>{
   const s=G.fresh(0,half);s.lv=30;s.repeat=true;G.start(s,0);
-  G.assist(s,()=>0);assert.equal(s.vault.length,1);
+  G.beat(s,()=>0);assert.equal(s.vault.length,1);
   const e=G.advance(s,60000,()=>0);
   assert(e.divine>0);assert.equal(e.divine,e.kills);
   assert.equal(s.vault.length,1+e.divine);assert.equal(s.run.reward.divine,s.vault.length);
@@ -516,14 +516,14 @@ test('聚灵丹按常驻修速计 60 秒，读档与跨界不解除调息，不�
   G.advance(r,300000);assert.equal(G.consume(r,0),'');assert.equal(r.pills[0],0);
 });
 
-test('御剑追击不会阻止精英第 3 回合重击，击败回复 15%，无首通奖励',()=>{
+test('秘境精英第 3 回合重击，击败回复 15%，无首通奖励',()=>{
   let s=G.fresh(0,half);
   G.start(s,0);
   const b=s.run;b.w=2;b.turn=2;b.enemy=G.foe(b).hp;
   assert.equal(G.special(b)[0],'冲撞');
   const c=reload(s),ev=G.beat(c,half);
   assert.equal(ev.counter,'冲撞');assert.equal(ev.incoming,Math.round(G.foe(b).atk*1.5-G.stats(s).def));
-  assert.equal(G.assist(s,half).skill,'御剑追击');
+  assert.equal(G.assist(s,half),null);
   s=reload(s);assert(G.assist(s,half)===null);
   const counter=G.beat(s,half);assert.equal(counter.incoming,ev.incoming);assert.equal(counter.counter,'冲撞');
   assert(G.beat(s,half).incoming>0);
@@ -534,7 +534,7 @@ test('御剑追击不会阻止精英第 3 回合重击，击败回复 15%，无�
   G.beat(s,half);assert.equal(s.run.w,3);assert.equal(s.run.turn,0);
 });
 
-test('十境首领第二回合发动主招，御剑不改变其伤害和效果',()=>{
+test('十境首领第二回合发动主招，旧追击操作不改变其伤害和效果',()=>{
   for(const z of G.zones){
     const s=G.fresh(0,half);s.clears.fill(1);s.lv=G.MAX;s.xp=0;G.start(s,z.i);
     const b=s.run;b.w=z.mobs.length-1;b.turn=1;
@@ -542,7 +542,7 @@ test('十境首领第二回合发动主招，御剑不改变其伤害和效果',
     b.enemy=z.i<6?1e6:Math.floor(m.hp*.6);
     const other=reload(s);
     assert.equal(G.special(b)[0],G.powers[z.i][0]);
-    G.assist(other,half);assert.equal(G.beat(other,half).counter,G.powers[z.i][0]);
+    assert.equal(G.assist(other,half),null);assert.equal(G.beat(other,half).counter,G.powers[z.i][0]);
     const before=b.enemy,hit=G.beat(s,half);assert(hit.boss);
     assert.equal(hit.counter,G.powers[z.i][0]);assert(!G.special(b));
     if(z.i===6)assert.equal(b.enemy,before-hit.damage+Math.round(m.hp*.12));
