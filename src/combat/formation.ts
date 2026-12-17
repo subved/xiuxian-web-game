@@ -3,7 +3,7 @@ import {bossDay} from '../affinity/model';
 export const formations=[
   {name:'玄壁阵',boss:4,cap:12,hint:'每三轮重铸护盾，破盾策略能提高伤害。'},
   {name:'照心阵',boss:2,cap:10,hint:'每次攻击反震，单次最多损失自身气血的 6%。带上护卫与医修。'},
-  {name:'逆潮阵',boss:6,cap:8,hint:'每三轮消耗气势并回血，蓄满合击后宜尽早出手。'}
+  {name:'逆潮阵',boss:6,cap:8,hint:'每三轮消耗气势并回血。定身能阻止回涌。'}
 ] as const;
 export type RecordBook={week:number;times:number[];best:number[];flawless:number;allies:number};
 export const week=(day:number)=>Math.floor((day+3)/7); // Beijing Monday, 00:00

@@ -2,26 +2,26 @@ import {bambooId,day,firstMeetings,meetingAt,meetingFor,roster,today} from './ro
 export interface Character {
   clock:number; created:number; lv:number; sect:number; name:string; sex:string; stones:number; kills:number; crafted:number;
   pills:number[]; clears:number[]; active:number[]; known:number[];
-  paths:{style:number;herbs:number;iron:number;wisdom:number;fruit:number;companion:number;artifact:number;artLv:number;rank:number[];floor:number};
+  paths:{herbs:number;iron:number;wisdom:number;fruit:number;companion:number;artifact:number;artLv:number;rank:number[];floor:number};
   bonds?:Bonds; sameSexRomance?:boolean;
 }
 export interface Magic {
   active:number[];sect:number;factors:number[];cd:number[];
+  stats?:{hp:number;atk:number;def:number;crit:number;critDmg:number};
+  kit?:{companion:number;pet:number;artifact:number;gold:boolean};seed?:number;
   weave?:{shell?:number;echo?:true};ember?:{turns:number;damage:number};
 }
 export interface ArtCue {
   link?:{kind:'same'|'grow'|'counter';from:number;to:number;name:string};
   chain?:string;hot?:boolean;pulse?:number;
 }
-export interface Cast {id?:number;arts?:ArtCue;extra:number;heal:number;guard:number;reflect:number;slow:boolean;notes:string[]}
+export interface Cast {id?:number;arts?:ArtCue;damage:number;heal:number;guard:number;reflect:number;thorns:number;stun:boolean;critical:boolean;notes:string[]}
 export interface World {
   partyArts(s:Character):Magic;
-  raidCast(book:Magic,hero:Unit,hp:number,max:number,sealed:boolean):Cast;
+  raidCast(book:Magic,hero:Unit,hp:number,max:number,sealed:boolean,
+    target:{turn:number;frozen?:boolean;shield:number;rage:boolean;def:number;boss:boolean;elite:boolean;move:boolean}):Cast;
   stats(s:Character):{hp:number;atk:number;def:number;crit:number;power:number};
   X:{
-    styleStats(s:Character):{blade?:number;poison?:number;thorns?:number};
-    petAttack(s:Character,styleScale?:number):number;
-    goldPill(s:Character):boolean;goldGuard:number;
     guardian(floor:number,legacy?:boolean):{hp:number;atk:number};
   };
   rank(lv:number):string;
@@ -49,13 +49,13 @@ export interface Unit {
   dealt:number;taken:number;healed:number;control:number;guard:number;revived:boolean;frozen:number;
 }
 export interface Match {
-  moves?:{reached:number;used:number;broken:number;style:number;potency:number};
-  rules?:56|64;goldPill?:true;teamDamage?:number;magic?:Magic;bleed?:{slot:number;turns:number};
+  moves?:{reached:number;used:number;broken:number;style?:number;potency?:number};
+  rules?:56|64|65;goldPill?:true;teamDamage?:number;magic?:Magic;archived?:Magic;bleed?:{slot:number;turns:number};
   difficulty?:number; drill?:boolean; formation?:number; peak?:number;
   tally?:{uses:number;damage:number;blocked:number};
   kind:number; target:number; when:number; turn:number; cap:number; team:Unit[];
   hp:number;max:number;power:number;shield:number;minions:number;poison:number;burn:number;
-  charge:number; weaken:number; phase:number; logs:string[]; status:number; earned:number; first:boolean;
+  charge:number; phoenix?:true; weaken:number; phase:number; logs:string[]; status:number; earned:number; first:boolean;
   auto:boolean;focus:number; tactic:number; pair:number; pet:number;artifact:number;combo:boolean;
   art:number;mastery:number;ward:number;event:number;
 }

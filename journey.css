@@ -232,16 +232,16 @@ dialog[data-page="offline"] .facts span{flex-wrap:wrap}
  .fight .unit{gap:4px}
  .fight .unit .rim{width:clamp(60px,11dvh,84px)}
  .fight .haul{padding:6px 0;margin:0}
- .fight .combatBtns{order:1;position:sticky;bottom:0;z-index:3;padding:6px 0;margin:0;background:#eef0e8}
+
  .fight .jGuard{order:2;margin:0}
  .fight .battleLog{order:3;margin:6px auto 0;width:100%;height:5.4em}
  .fight .foeEffect:not(.triggered){display:none}
  .fight .fightMsg{margin:5px 0}
- .fight .trialBtns{margin-top:0}
+
 }
 @media(max-height:680px) and (orientation:portrait){
  .fight .haul{order:4}
- .fight .combatBtns{order:0}
+
  .fight .unit .rim{width:clamp(52px,10dvh,66px)}
  .fight .unit strong{font-size:.94rem}
  .fight .fightMsg{font-size:.84rem;margin:3px 0}
@@ -519,7 +519,7 @@ dialog[data-page="rates"] .popbody{padding:15px 18px 18px}
   .openingGuide~.arena .unit .rim{width:clamp(66px,11.5dvh,138px)}
   .openingGuide~.haul{padding-block:6px}
   .openingGuide~.track{margin-bottom:7px}
-  .openingGuide~.combatBtns{position:sticky;bottom:0;z-index:2;background:#eff0e8;padding:5px 0 9px}
+
 }
 
 .rankSchedule{margin-block:9px;padding:0 10px;border-radius:7px;background:#e2ebe2;color:var(--pine)}

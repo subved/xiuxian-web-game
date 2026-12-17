@@ -46,7 +46,7 @@ test('逆天改命按次扣费，预览存档、保留与采用互斥，换灵�
   assert.equal(G.refineFate(t,()=>.65),'');
   const candidate=t.fateOffer,oldHp=t.run.hp;
   assert.equal(G.chooseFate(t,true),'');assert.equal(t.fateOffer,undefined);
-  assert.deepEqual(t.fate,candidate);assert.ok(t.run.hp<oldHp);assert.equal(t.run.hp,G.stats(t).hp);
+  assert.deepEqual(t.fate,candidate);assert.ok(G.stats(t).hp<oldHp);assert.equal(t.run.hp,oldHp);assert.equal(restore(t).run.hp,oldHp);
   for(const field of ['lv','sect','known','active','equip','paths'])assert.deepEqual(t[field],preserved[field]);
   assert.equal(t.stones,0);assert.deepEqual(restore(t).fate,candidate);
   const corrupt=structuredClone(s);corrupt.fateOffer.apt[2]=101;assert.throws(()=>restore(corrupt));

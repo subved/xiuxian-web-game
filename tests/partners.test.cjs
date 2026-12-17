@@ -1,6 +1,6 @@
 'use strict';
 const test=require('node:test'),assert=require('node:assert/strict');
-const {G,start,role,key,ui}=require('./game-ui.cjs'),B=G.Bonds;
+const {completeRaid,G,start,role,key,ui}=require('./game-ui.cjs'),B=G.Bonds;
 const restore=s=>G.restore(JSON.stringify(s));
 function prepare(s,id,points=850){
   s.sameSexRomance=true;
@@ -110,7 +110,7 @@ test('合击和护法只看实际出战队员，切换仙府不会改变战斗�
   assert.ok(B.begin(G,s,1,7));assert.equal(b.raid.pair,-2);assert.equal(b.raid.ward,11);
   const before=structuredClone(b.raid);
   B.selectPartner(s,2);assert.deepEqual(restore(s).bonds.raid,before);
-  B.surrender(s);b.raid=null;b.victories=1;
+  completeRaid(s);b.raid=null;b.victories=1;
   assert.equal(B.flyingPartner(b),1);B.selectPartner(s,3);
   assert.ok(B.ascend(s));assert.equal(b.flying,3);
   B.selectPartner(s,1);assert.equal(restore(s).bonds.flying,3);

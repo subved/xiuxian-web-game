@@ -1,6 +1,6 @@
 'use strict';
 const test=require('node:test'),assert=require('node:assert/strict');
-const {G,role,ui,key}=require('./game-ui.cjs'),{Bonds:B,X}=G;
+const {completeRaid,watchRaid,G,role,ui,key}=require('./game-ui.cjs'),{Bonds:B,X}=G;
 const reload=s=>G.restore(JSON.stringify(s));
 function team(n=2,first=0){
   const s=role(80);s.xp=0;
@@ -19,8 +19,8 @@ function lower(m,pct){
   const loss=m.hp-Math.floor(m.max*pct/100);
   assert.ok(loss>=0);m.teamDamage+=loss;m.team[0].dealt+=loss;m.hp-=loss;
 }
-function tick(s,manual=false){
-  let event;assert.ok(B.turn(G,s,manual,x=>event=x));
+function tick(s){
+  let event;assert.ok(B.turn(G,s,false,x=>event=x));
   assert.equal(s.bonds.raid.teamDamage,s.bonds.raid.team.reduce((n,u)=>n+u.dealt,0));
   return event;
 }
@@ -54,7 +54,7 @@ test('八位首领十六种绝招，二至五人血量与攻击相同，跨两�
       assert.equal(B.chargedMove(m),undefined);
       assert.equal(tick(s).technique,undefined);
       assert.deepEqual(reload(s),s);
-      B.surrender(s);assert.equal(s.bonds.medals,0);assert.equal(s.bonds.worldDay,-1);
+      completeRaid(s);assert.equal(s.bonds.medals,0);assert.equal(s.bonds.worldDay,-1);
     }
   }
   assert.equal(seen.size,16);
@@ -79,7 +79,7 @@ test('朱雀涅槃前记下血线，回复后跨过同一血线也不会重复�
   lower(s.bonds.raid,28);tick(s);tick(s);assert.equal(tick(s).technique,undefined);
   assert.equal(s.bonds.raid.moves.used,2);
 });
-test('天威优先，绝招顺延。合击只打断当前绝招，暂停读档不丢下一招',()=>{
+test('天威优先，绝招顺延。合击只打断当前绝招，中途读档不丢下一招',()=>{
   let s=trial(6),m=s.bonds.raid;
   for(let i=0;i<3;i++)tick(s);
   lower(m,29);tick(s);assert.ok(B.surgeAt(m));
@@ -87,7 +87,7 @@ test('天威优先，绝招顺延。合击只打断当前绝招，暂停读档�
   assert.equal(m.moves.used,0);assert.ok(m.logs.some(x=>x.includes('天威降临')));
   const control=reload(s),armed=tick(control);
   assert.equal(armed.technique.blocked,false);
-  s=reload(s);m=s.bonds.raid;const block=tick(s,true);
+  m.charge=3;s=reload(s);m=s.bonds.raid;assert.equal(B.turn(G,s,true),false);const block=tick(s);
   assert.ok(block.technique.blocked);
   assert.ok(block.actors[0].taken<armed.actors[0].taken);
   assert.deepEqual([m.moves.broken,m.moves.used,m.charge],[1,1,1]);
@@ -107,7 +107,7 @@ test('封招与自动合击均可打断，冻结和吸血等附加效果不会�
 test('旧规则 56 按原攻击续战，没有补发招式，试剑台和变阵也没有首领血线',()=>{
   for(const id of B.worldIds){
     const s=trial(id),m=s.bonds.raid;
-    m.rules=56;m.power=B.previousWorldPower(id);delete m.moves;
+    m.rules=56;m.max=m.hp=B.previousWorldHP(id);m.power=B.previousWorldPower(id);delete m.moves;
     lower(m,25);const t=reload(s);
     for(let k=0;k<4;k++)assert.equal(tick(t).technique,undefined);
     assert.deepEqual(reload(t),t);
@@ -129,11 +129,16 @@ test('世界首领保留战丹倍率，流派和功法在开战时确定，拒�
     assert.deepEqual(t.bonds.raid,copy.bonds.raid);
   }
   const s=trial(6);
-  for(const o of [{reached:3},{used:1},{broken:1},{potency:-1},{style:5}]){
+  for(const o of [{reached:3},{used:1},{broken:1}]){
     const bad=structuredClone(s);Object.assign(bad.bonds.raid.moves,o);assert.throws(()=>reload(bad));
   }
 });
-test('出战预览、气血刻度、蓄势文本、手动打断和战报一致',()=>{
+test('拒绝损坏的流派及灵宠快照',()=>{
+  for(const o of [{style:5},{pet:-1},{gold:1}]){
+    const bad=trial(6);Object.assign(bad.bonds.raid.magic.kit,o);assert.throws(()=>reload(bad));
+  }
+});
+test('出战预览、气血刻度、蓄势文本、自动打断和战报一致',()=>{
   const p=ui({[key]:JSON.stringify(team())});
   p.click('#nav-bonds');p.click('page',4);p.click('rehearse',6);
   assert.match(p.document.querySelector('#popup').textContent,/65%.*惊雷锁魄.*30%.*灭世龙息/);
@@ -141,10 +146,11 @@ test('出战预览、气血刻度、蓄势文本、手动打断和战报一致',
   const q=ui({[key]:JSON.stringify(s)});
   q.click('#nav-bonds');q.click('page',4);q.click('page',7);
   assert.equal(q.document.querySelectorAll('.yGates>b').length,2);
-  assert.equal(q.document.querySelector('[data-a=y-run]').textContent,'继续');
-  q.step(8000);assert.equal(q.state().bonds.raid.turn,m.turn);
-  assert.match(q.document.querySelector('#yTell').textContent,/惊雷锁魄.*可合击打断/);
-  q.click('combo');assert.equal(q.state().bonds.raid.moves.broken,1);
-  q.click('quit');q.click('surrender');
+  for(const action of ['run','step','combo','quit','surrender','fast','tactic']){
+    assert.equal(q.document.querySelector('[data-a=y-'+action+']'),null);
+  }
+  assert.match(q.document.querySelector('#yTell').textContent,/惊雷锁魄.*将自动合击打断/);
+  q.step(2600);assert.equal(q.state().bonds.raid.moves.broken,1);
+  watchRaid(q);
   assert.match(q.document.querySelector('#sheet').textContent,/首领绝招 1 次，打断 1 次/);
 });

@@ -37,26 +37,30 @@ function validFight(m:M.Match,b:M.Bonds){
     if(m.kind===0&&form===undefined){
       if(m.teamDamage!==m.team.reduce((sum,u)=>sum+(u?.dealt??0),0)||m.team.length<2||
         m.difficulty!==P.trialLevel||typeof m.drill!=='boolean')return false;
-    }else if(m.rules!==56)return false;
+    }else if(m.rules!==56&&m.rules!==65)return false;
     if(!a||!num(a.sect,4,-1)||!Array.isArray(a.active)||a.active.length>3||
       !a.active.every(i=>num(i,24))||!unique(a.active)||!vec(a.cd,25,10)||!vec(a.factors,25,100000)||
       a.ember!==undefined&&(!a.ember||!num(a.ember.turns,2,1)||!num(a.ember.damage,1e12,1)))return false;
   }
-  if(m.rules!==undefined&&((m.rules!==56&&m.rules!==64)||!m.magic))return false;
-  if(m.rules===64){
+  if(m.rules!==undefined&&((m.rules!==56&&m.rules!==64&&m.rules!==65)||!m.magic))return false;
+  if(m.phoenix!==undefined&&m.phoenix!==true)return false;
+  if(m.rules===65&&!m.magic?.kit)return false;
+  if(m.rules===64||m.rules===65&&m.kind===0&&form===undefined){
     const q=m.moves;
     if(m.kind!==0||form!==undefined||!q||!num(q.reached,2)||!num(q.used,q.reached)||q.used>m.turn||
-      !num(q.broken,q.used)||!num(q.style,4,-1)||!Number.isFinite(q.potency)||q.potency<0||
-      q.potency>(q.style===0?1.56:q.style===2 ? .096 : q.style===3 ? .34 : 0))return false;
+      !num(q.broken,q.used))return false;
+    if(m.rules===64&&(!num(q.style!,4,-1)||!Number.isFinite(q.potency)||q.potency!<0||
+      q.potency!>(q.style===0?1.56:q.style===2 ? .096 : q.style===3 ? .34 : 0)))return false;
   }else if(m.moves!==undefined)return false;
   if(m.peak!==undefined&&(m.kind!==0||form!==undefined||!num(m.peak,m.max)))return false;
   if(m.drill!==undefined||m.difficulty!==undefined||m.tally!==undefined){
     if(m.kind!==0||typeof m.drill!=='boolean'||!num(m.difficulty!,2)||!m.tally||
       !num(m.tally.uses,m.turn)||!num(m.tally.damage)||!num(m.tally.blocked))return false;
     if(form===undefined){
-      if(m.rules===56||m.rules===64){
-        const power=m.rules===64?P.worldPower(m.target):P.previousWorldPower(m.target);
-        if(m.max!==P.worldHP(m.target)||m.power!==power)return false;
+      if(m.rules===56||m.rules===64||m.rules===65){
+        const power=m.rules===56?P.previousWorldPower(m.target):m.rules===64?P.v64WorldPower(m.target):P.worldPower(m.target);
+        const hp=m.rules===65?P.worldHP(m.target):P.previousWorldHP(m.target);
+        if(m.max!==hp||m.power!==power)return false;
       }else if(m.max!==archivedHP(m))return false;
     }
   }

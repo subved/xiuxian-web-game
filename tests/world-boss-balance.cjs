@@ -39,6 +39,7 @@ function compare(n,k){
   for(const size of [2,5]){
     for(let i=0;i<Math.max(n,k);i++){
       const base=hero(size===2?7:4,i),s=structuredClone(base);
+      s.created=s.clock=1200000+i*98317;s.bonds.day=B.today(s.clock);
       const order=roll(i);
       for(const [j,dose] of doses.entries()){
         prepare(s,dose);

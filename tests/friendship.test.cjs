@@ -192,7 +192,7 @@ test('旧档同队加成照常生效，合击名、自动合击、旧战报与�
   assert.ok(B.begin(G,s,0,6,0,true));const m=s.bonds.raid;
   assert.equal(m.pair,-2);m.charge=3;
   const original=structuredClone(s);original.sameSexRomance=true;
-  for(const state of [s,original])assert.ok(B.turn(G,state,true));
+  for(const state of [s,original])assert.ok(B.turn(G,state));
   const old=original.bonds.raid;
   assert.ok(old.logs.some(msg=>msg.includes('同心共命')));
   assert.ok(m.logs.some(msg=>msg.includes('同袍协力')));
@@ -202,7 +202,7 @@ test('旧档同队加成照常生效，合击名、自动合击、旧战报与�
   assert.match(sheet(p).textContent,/同袍协力/);p.click('page',7);
   for(const shown of [false,true,false]){
     if(p.state().sameSexRomance!==shown)change(p);
-    for(const selector of ['.yLog','[data-a=y-combo]']){
+    for(const selector of ['.yLog','#yComboLabel']){
       const label=sheet(p).querySelector(selector).textContent;
       assert.equal(label.includes('同袍协力'),!shown);
       assert.equal(label.includes('同心共命'),shown);

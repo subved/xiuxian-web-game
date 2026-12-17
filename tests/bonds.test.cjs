@@ -1,6 +1,6 @@
 'use strict';
 const test=require('node:test'),assert=require('node:assert/strict');
-const {G,start,role,key,ui}=require('./game-ui.cjs'),B=G.Bonds;
+const {completeRaid,watchRaid,G,start,role,key,ui}=require('./game-ui.cjs'),B=G.Bonds;
 const restore=s=>G.restore(JSON.stringify(s));
 function team(lv=18,ids=[0,2,5,6]){
   const s=role(lv);
@@ -97,9 +97,9 @@ test('世界首领仅一次，七个目标共享额度，跨午夜续战不占�
   G.advance(s,s.clock+999);assert.equal(B.bossDay(s),d);
   G.advance(s,s.clock+1);assert.equal(B.bossDay(s),d+1);
   assert.equal(B.begin(G,s,0,2),false);
-  B.surrender(s);s.bonds.raid=null;
-  assert.ok(B.begin(G,s,0,4));B.surrender(s);const rewards=s.bonds.medals;
-  assert.equal(B.surrender(s),false);assert.equal(B.turn(G,s),false);assert.equal(s.bonds.medals,rewards);
+  completeRaid(s);s.bonds.raid=null;
+  assert.ok(B.begin(G,s,0,4));completeRaid(s);const rewards=s.bonds.medals;
+  assert.equal(completeRaid(s),false);assert.equal(B.turn(G,s),false);assert.equal(s.bonds.medals,rewards);
   s.bonds.raid=null;s=restore(s);
   for(let i=0;i<7;i++)assert.equal(B.begin(G,s,0,i),false);
   const old=team(80);B.reconcile(old,d);assert.equal(B.begin(G,old,0,6),false);
@@ -119,7 +119,7 @@ test('胜负和四档奖励一次结算，所有首领均可击败，战报和�
     }
     const b=s.bonds,m=b.raid;assert.equal(m.status,1);assert.equal(m.earned,4);assert.ok(m.first);
     assert.equal(b.medals,10+4*i);assert.ok(m.team.some(u=>u.dealt>0));
-    assert.equal(B.turn(G,s),false);assert.equal(B.surrender(s),false);
+    assert.equal(B.turn(G,s),false);assert.equal(completeRaid(s),false);
     b.raid=null;assert.equal(B.begin(G,s,0,0),false);
   }
   const bare=team(80);assert.ok(B.begin(G,bare,0,6));while(B.turn(G,bare)){}
@@ -128,15 +128,15 @@ test('胜负和四档奖励一次结算，所有首领均可击败，战报和�
   assert.equal(solo.bonds.raid.status,2);solo.bonds.raid=null;
   assert.equal(B.begin(G,solo,0,0),false);
 });
-test('战术合击、成员限制、独立切磋和仙庭后日谈',()=>{
+test('自动合击、成员限制、独立切磋和仙庭后日谈',()=>{
   const s=team(80,[0,1,2,3]),b=s.bonds;
   assert.ok(B.joint(s,0));assert.equal(B.joint(s,0),false);
   B.meet(s,4);assert.equal(B.join(s,4),false);assert.ok(B.plan(s,0,5));
-  assert.ok(B.begin(G,s,3,0));assert.equal(b.worldDay,-1);B.surrender(s);b.raid=null;
+  assert.ok(B.begin(G,s,3,0));assert.equal(b.worldDay,-1);completeRaid(s);b.raid=null;
   assert.equal(B.begin(G,s,3,0),false);assert.ok(B.begin(G,s,0,6));
   const m=b.raid;m.auto=false;assert.equal(B.comboName(m),'双剑归宗');
   assert.equal(B.turn(G,s,true),false);for(let i=0;i<3;i++)B.turn(G,s);
-  assert.ok(B.turn(G,s,true));assert.ok(m.combo);
+  assert.equal(B.turn(G,s,true),false);assert.equal(m.turn,3);assert.ok(B.turn(G,s));assert.ok(m.combo);
   b.people[0].chapter=8;b.people[0].points=1000;b.victories=64;
   assert.ok(B.ascend(s));assert.ok(B.ascend(s));assert.equal(B.ascend(s),false);
   assert.equal(restore(s).bonds.ascend,2);
@@ -271,8 +271,8 @@ test('首领面板：取消不扣次、确定即入档、退出重开可续战�
   assert.equal(state().bonds.worldDay,-1);click('prep',6);click('begin',6);
   const d=state().bonds.worldDay;assert.equal(d,B.today(s.clock));
   game=ui(storage);game.click('#nav-bonds');game.click('page',4);game.click('page',7);
-  game.click('run');game.click('step');assert.equal(game.state().bonds.raid.turn,1);
-  game.click('quit');game.click('surrender');game.click('finish');
+  game.step(2500);assert.equal(game.state().bonds.raid.turn,1);
+  watchRaid(game);game.click('finish');
   assert.equal(game.state().bonds.worldDay,d);
   storage[key]=raw;game=ui(storage);game.click('#nav-bonds');game.click('page',4);
   assert.equal(game.state().bonds.worldDay,d);
@@ -307,7 +307,7 @@ test('世界首领开战时若存档无法写入，可在恢复后重新确认�
 });
 test('同一设备先导入已挑战的存档，再读当天旧备份，首领挑战仍锁定',()=>{
   const s=team(80),backup=JSON.stringify(s);
-  B.begin(G,s,0,1);B.surrender(s);s.bonds.raid=null;
+  B.begin(G,s,0,1);completeRaid(s);s.bonds.raid=null;
   const storage={[key]:JSON.stringify(s)};
   ui(storage).click('#nav-bonds');
   storage[key]=backup;

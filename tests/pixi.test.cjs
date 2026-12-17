@@ -54,10 +54,10 @@ test('首次试玩复制角色，试战读写、备份与再次进入均不修�
   const p=build(store);await new Promise(setImmediate);
   assert.ok(p.get('#liveArena'));assert.equal(p.get('#fighterName').textContent,'南溪');
   p.advance(190);p.click('#fightSpeed');
-  assert.equal(JSON.parse(store[demo]).speed,1);assert.ok(JSON.parse(store[demo]).kills>0);
+  assert.equal(JSON.parse(store[demo]).speed,3);assert.ok(JSON.parse(store[demo]).kills>0);
   assert.ok(p.writes.every(k=>k===demo||k===demo+'.backup'));assert.ok(store[demo+'.backup']);
   assert.equal(store[main],raw);assert.equal(store[main+'.backup'],'untouched');
-  const next=build(store);assert.equal(next.get('#fightSpeed').textContent,'在线 1 倍');
+  const next=build(store);assert.equal(next.get('#fightSpeed').textContent,'在线 3 倍');
   assert.equal(store[main],raw);
 });
 test('没有角色时一键进入青竹林 3 倍速实际连战，非演示回放',async()=>{

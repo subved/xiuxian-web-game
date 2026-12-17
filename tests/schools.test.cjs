@@ -11,10 +11,11 @@ function hero(){
   s.stones=1e7;
   return s;
 }
-function battle(active,w=0){
+function battle(active,w=0,prepare=()=>{}){
   const s=hero();
   s.lv=36;s.known.fill(1);s.active=active.slice();
   s.clears.fill(1);s.fate.root=1;s.fate.apt[1]=72;
+  prepare(s);
   assert.equal(G.start(s,4),'');
   const b=s.run;b.w=w;b.enemy=G.foe(b).hp;
   return s;
@@ -65,7 +66,7 @@ test('灵犀谷只提高在宗时的功法回复，转宗后保留功法和同�
   assert.equal(G.join(s,1),'');assert.equal(G.schools[1].perk,'功法回复量 +10%');
   assert.equal(G.bonuses(s).speed,G.grades[s.fate.grade].speed+6);
   assert.ok(G.rate(s)>rate);
-  const t=reload(s),p=G.stats(t);
+  const t=battle([3,9],0,h=>{h.paths.rank.fill(2);G.join(h,1)}),p=G.stats(t);
   assert.equal(G.join(s,4),'');assert.deepEqual(s.active,t.active);
   assert.deepEqual(G.forecast(s),G.forecast(t));
   s.run.hp=t.run.hp=1;
@@ -75,14 +76,13 @@ test('灵犀谷只提高在宗时的功法回复，转宗后保留功法和同�
 });
 test('灵犀谷加成涵盖低血量回春和跨宗灼烧回复，排除神玉回复并遵守气血上限',()=>{
   for(const [id,extra] of [[18,.12],[23,.095]]){
-    const s=battle([id],boss);G.join(s,1);
-    s.equip[2]=G.makeGear(s,4,2,5,half);
+    const s=battle([id],boss,h=>{G.join(h,1);h.equip[2]=G.makeGear(h,4,2,5,half)});
     const hp=G.stats(s).hp;s.run.hp=Math.floor(hp*.2);
     if(id===23)s.run.ember={damage:50,turns:1};
     const expected=(G.spells[id].heal*G.skillFactor(s,id)+extra)*1.1+.03;
     assert.equal(G.beat(s,half).heal,Math.round(hp*expected));
   }
-  const s=battle([5]);G.join(s,1);s.run.hp=G.stats(s).hp-7;
+  const s=battle([5],0,h=>G.join(h,1));s.run.hp=G.stats(s).hp-7;
   assert.equal(G.beat(s,half).heal,7);
 });
 test('传承需同时满足本宗身份和境界，拒绝操作不扣费，不能使用别宗职位',()=>{

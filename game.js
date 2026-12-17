@@ -645,7 +645,7 @@ function showTrial(to){
   popup(t.title,`<div class="summary"><span class="rim">${beast(m.id)}</span><h4>${G.beasts[m.id]} · 法相</h4>
     <p>气血 ${n(m.hp)}　攻击 ${n(m.atk)}　防御 ${n(m.def)}</p></div>
     <div class="desc"><strong>每四回合发动「${t.move[0]}」</strong>${t.move[1]}。</div>
-    <p class="hint">单独挑战一位守关法相，可手动御剑追击。胜利后回九境图破境。试炼不连战，无掉落，失败或撤离不扣材料。</p>
+    <p class="hint">开战后自动挑战守关法相。胜利后回九境图破境。试炼不连战，无掉落，失败不扣材料。</p>
     <div class="actions">${btn('realms','返回') }${btn('trial','开始试炼','btn primary',to)}</div>`);
 }
 
@@ -725,7 +725,7 @@ function zoneInfo(i,tier=0){
     }).join('')}</ol>
     <p class="routeTip">点头像看招式 · 击败精英回血 15%</p>
     <div class="tactic"><strong>${G.beasts[z.boss]} · 半血狂暴</strong>
-      第 2 回合「${G.powers[i][0]}」，第 4 回合「${G.tactics[i][0]}」，此后交替。${tier?'精英有随机特性。':''}${i===9?'进首领战时保留功法冷却，可到「功法」调序。':''}</div>
+      第 2 回合「${G.powers[i][0]}」，第 4 回合「${G.tactics[i][0]}」，此后交替。${tier?'精英有随机特性。':''}${i===9?'进首领战时保留功法冷却，开战前可到「功法」调序。':''}</div>
     <div class="routeRewards"><strong>${shown?'首领掉率':'首通必得'} · ${d.mark}装备${shown?' '+dropPct(G.bossGearRate(tier)):''} · 丹药${shown?' '+dropPct(G.pillRates.boss):''}</strong>
       <p>${shown?dropPct(z.bossMaterials)+' 概率获得':'首通获得'}${z.prefix}精魄 ×1${tier?' 和灵纹石 ×'+tier:shown?'':'，另赠 '+50*(i+1)+' 灵石'}。${shown?'':'重复挑战掉率 '+dropPct(z.bossMaterials)+'。'}${pets?pets+'可结契。':''}</p>
       ${meeting&&!s.clears[i]&&!s.bonds?.people[meeting.id]?'<p class="jade">首通结识 · '+G.Bonds.roster[meeting.id].name+'　初始好感 '+meeting.points+'</p>':''}
@@ -789,7 +789,7 @@ function battleFigure(mob){
   return `<i aria-hidden="true" style="width:100%;height:100%;background:url(${url}) ${hero?0:mob%4*100/3}% top / 400% auto no-repeat"></i>`;
 }
 function battle(reset){
-  const b=s.run,z=G.zones[b.z],m=G.foe(b),p=G.stats(s),r=b.reward,trial=G.gates[b.trial]?.trial;
+  const b=s.run,z=G.zones[b.z],m=G.foe(b),p=b.fighter.stats,r=b.reward,trial=G.gates[b.trial]?.trial;
   const vow=R.chapters[b.vow-1];
   const boss=G.isBoss(b),warning=!b.between&&G.special(b),single=b.tower||trial||vow;
   const state=G.aura(b),mut=G.mutations[b.mutation];
@@ -799,18 +799,14 @@ function battle(reset){
     G.marshRecovery(b)<1?(G.marshRecovery(b)?'首领回血与新盾减半':'首领无法回血与补盾'):'',
     mut?mut[0]+' · '+mut[1]:''
   ].filter(Boolean).join('　');
-  const pet=s.paths.companion;
-  const ready=X.readyTreasure(s),held=s.paths.artifact;
-  const artLabel=ready>=0?'法宝 · 领取'+X.treasures[ready][0]:
-    (held<0?'寻宝任务':'法宝 · '+X.treasures[held][0])+
-    (b.nextArtifact!=null?'　下轮换'+X.treasures[b.nextArtifact][0]:held>=0?'　换宝':'');
+  const pet=b.fighter.kit.companion;
   const title=vow?vow.name+' · 问道':b.tower?'通天塔 · '+b.tower+' 层':trial?.title||z.name+' · '+G.tiers[b.tier].name;
   const name=vow?'问道试炼':b.tower?'守关者':trial?'破境试炼':G.nodeType(b.z,b.w)+' · '+(b.w+1)+' / '+z.mobs.length;
   const right=vow?'回合 '+b.turn+' / '+vow.turns:b.tower?X.towerMods[(b.tower-1)%4].split(' · ')[0]:trial?'目标 · '+G.realms[b.trial]+'期':'已通关 '+n(b.wins)+' 次';
   const lost=G.pendingResult(b)==='loss';
   const hint=lost?'即将回满气血，从第 1 关重新挑战':b.between?(boss?'已通关，即将再次进入':G.elite(b.z,b.w)?'精英已败 · 气血回复 15%':'妖兽已败，前往下一场'):
     warning?'蓄力 · '+warning[0]+'，'+warning[1]:
-    '敌技 · '+G.moveFor(b)[0]+'　'+(s.active.map(id=>G.spells[id].name).join(' · ')||'拜师可习法术');
+    '敌技 · '+G.moveFor(b)[0]+'　'+(b.fighter.active.map(id=>G.spells[id].name).join(' · ')||'普攻');
   // The sheet owns the layout. Keep both canvases, input focus and scroll
   // across turns, kills, boss arrivals and automatic route restarts.
   const key=[b.z,b.tier,b.tower,b.trial,b.vow,pet,s.lv<12].join('/');
@@ -818,7 +814,7 @@ function battle(reset){
   if(reset||!$('liveArena')||$('liveArena').dataset.room!==key){
     const top=reset?0:sheet.scrollTop;
     sheet._last=null;
-    sheet.innerHTML=panel(title,`<div class="bar"><span class="gold" id="fightNode"></span><span id="fightGoal"></span><button data-a="speed" id="fightSpeed" class="btn smallbtn"></button></div>
+    sheet.innerHTML=panel(title,`<div class="bar"><span class="gold" id="fightNode"></span><span id="fightGoal"></span><small id="fightSpeed" class="jade"></small></div>
       ${!single&&s.lv<12?'<div id="openingGuide" class="openingGuide"><strong id="guideRank"></strong><span id="guideTime"></span><span id="guideAction"></span></div>':''}
       ${single?'':progressTrack(b,z)}
       <div id="liveArena" data-room="${key}" class="arena" style="--color:${z.color}">
@@ -831,10 +827,9 @@ function battle(reset){
       <div id="fightHint" class="fightMsg"></div>
       <div class="battleLog"><p id="log0"></p><p id="log1"></p><p id="log2"></p></div>
       ${single?'':`<div class="haul"><span class="price">${icon(1)}<span id="haulStones"></span></span><span>${icon(9)}<span id="haulGear"></span></span><span>${icon(2)}<span id="haulPills"></span></span><button class="link haulCore" data-a="cores" id="haulCores"></button></div>`}
-      <div class="bar combatBtns ${single?'trialBtns':''}">${btn('leave','撤离','btn quiet')}${single?'<button data-a="assist" id="pursue" class="btn primary"></button>':toggle('repeat','连战',s.repeat)}</div>
+      <div class="autoBattle"><b id="battleMode"></b><span>本轮配置已锁定</span></div>
       ${single?'':'<button class="link" data-a="pace" id="pace"></button>'}
-      <button id="artSwitch" class="artBattle" data-a="x-go" data-id="3" hidden></button>
-      <div class="jGuard${vow?' vowGuard':''}">${single?`<small>御剑 · 攻击 ${G.sword.percent}% · 冷却 ${G.sword.cd} 回合</small>`:''}<small id="fightRule"></small></div>`,'fight');
+      <div class="jGuard${vow?' vowGuard':''}"><small id="fightRule"></small></div>`,'fight');
     sheet.scrollTop=top;
   }
   put('fightNode',name);put('fightGoal',right);put('fightSpeed',single?s.speed+' 倍速':'在线 '+s.speed+' 倍');
@@ -843,7 +838,7 @@ function battle(reset){
     put('pace',recent.total?'近 '+recent.total+' 轮胜 '+recent.wins+' · '+(recent.stuck?'常败于第 '+recent.stuck+' 关':'查看掉落预估')+' ›':'战绩与挂机收益 ›');
     openingGuide();markRoute(sheet.querySelector('.track'),b);
     put('haulStones',n(r.stones));put('haulGear',r.gear);put('haulPills',sum(r.pills));put('haulCores','精魄 +'+n(r.cores));
-    sheet.querySelector('[data-a="repeat"]').setAttribute('aria-checked',s.repeat);
+
   }
   const arena=$('liveArena');
   if(arena.dataset.mob!==String(m.id))arena.dataset.mob=m.id;
@@ -870,11 +865,7 @@ function battle(reset){
     const entry=b.history[i]||'';
     put('log'+i,entry.startsWith('道侣护法')&&!G.Bonds.activePartner(s)?entry.replace('道侣护法','故友护法'):entry);
   }
-  if(single){
-    put('pursue',b.cooldown?'冷却 '+b.cooldown+' 回合':'御剑追击');
-    $('pursue').disabled=!!(b.between||b.cooldown);
-  }
-  $('artSwitch').hidden=!s.clears[0];$('artSwitch').classList.toggle('artReady',ready>=0);put('artSwitch',artLabel);
+  put('battleMode',single?'自动战斗':s.repeat?'自动连战':'本轮结束后停止');
   put('fightRule',vow?vow.rule+' · '+vow.desc:b.tower?X.towerMods[(b.tower-1)%4]:trial?'试炼不消耗破境材料。':pet>=0?J.petName(pet)+' · '+X.pets[pet].skill:b.tier?'灵纹石 +'+n(r.runes):'击败精英回血');
 }
 function resultPanel(){
@@ -986,7 +977,7 @@ function elementHelp(){
     <p class="jNote">对同一敌人先后施放两系功法即可触发，顺序不限，普攻不打断。换敌清除剑影、印记与护盾，冷却保留。</p>
     ${rows.map(([key,pair])=>`<div class="artsRule${selected.includes(pair)?' enabledArt':''}">
       <b>${key.split('').map(i=>G.schools[i].element).join('')}<br>${pair[0]}</b><span>${pair[1]}</span></div>`).join('')}
-    <div class="desc"><strong>协战与控制</strong>定身不能打断秘境首领出招，此时会追加伤害。协战中定身转为追加伤害和当轮敌方攻击 −18%。木法溢出治疗可追加最多 160% 攻击的灵刺，木行同源改为最多 340%。</div>
+    <div class="desc"><strong>功法规则</strong>所有战斗共用同一套效果。定身使对手本回合无法出手，破防忽略目标 30% 防御。木行同源的溢出治疗可转为灵刺，最多追加攻击的 340%。</div>
     <div class="actions">${btn('close','返回')}${btn('artSets','搭配推荐','btn primary')}</div>`,'artBook');
 }
 function artSets(){
@@ -1243,7 +1234,7 @@ function loadReport(){
     <div class="actions">${btn('settings','返回设置')}${btn('close','知道了','btn primary')}</div>`,'loadReport');
 }
 function settings(){
-  popup('洞府设置',`<div class="avHead"><small>${testing?'PixiJS 试玩 · V20.64':'仙府英姿　·　V20.64'}</small><strong>声画与观想</strong></div>
+  popup('洞府设置',`<div class="avHead"><small>${testing?'PixiJS 试玩 · V20.65':'仙府英姿　·　V20.65'}</small><strong>声画与观想</strong></div>
     ${testing?'<div class="rule"><span>独立试玩存档</span>'+btn('trial-report','查看试玩报告','link')+'</div>':''}
     <div class="avMenu">${btn('fx-sound',ico(s.quiet?'mute':'audio')+'音乐与音效','avCell') }${btn('fx-graphic',ico('cog')+'画质与省电','avCell')}
     ${btn('fx-show',ico('sword')+'演武观景','avCell') }${btn('fx-gallery',ico('lotus')+'破境回顾','avCell')}</div>
@@ -1476,10 +1467,6 @@ function act(a,id,target){
     case 'worldmap':s.result=null;openView('zones');break;
     case 'resultBag':s.result=null;openView('bag');break;
     case 'start':if(feedback(G.start(s,Math.floor(id/4),id%4)))openView('zones');break;
-    case 'assist':{
-      const count=G.divineCount(s),ev=G.assist(s);drawSheet();impact(ev,count);break
-    }
-    case 'leave':G.finish(s,'leave');break;
     case 'school':schoolDetail(id);break;
     case 'join':if(feedback(G.join(s,id),'拜入'+G.schools[id].name))openView('spells');break;
     case 'tab':tabId=id;break;
@@ -1618,7 +1605,7 @@ function update(offline=away){
 const browse=new Set(('home zones journey bag spells pills sect close guide task settings loadReport profile aptInfo refine realms road rates fx-forgeWin fx-forgeFail '+
   'pillTab battleDoses askCraft x-askBrew filter collection plans cores pace zone scout bagPage detail vault relicGuide mode import export raw-main raw-back new-save '+
   'y-gallery y-enlarge y-browse y-whispers y-whisper y-whisperReply y-heart y-heartEnter y-heartChoice y-heartAgain y-read y-extra y-archive y-tab y-close y-intro y-introReply '+
-  'y-filter y-choose y-shop y-links y-hero y-fast y-run y-quit y-report').split(' '));
+  'y-filter y-choose y-shop y-links y-hero y-fast y-report').split(' '));
 document.addEventListener('click',evt=>{
   if(dan?.suppress(evt)||replayQueue.length)return;
   if(evt.target===el){const r=el.getBoundingClientRect();if(evt.clientX<r.left||evt.clientX>r.right||evt.clientY<r.top||evt.clientY>r.bottom)close();return}
@@ -1637,12 +1624,12 @@ document.addEventListener('click',evt=>{
     }
     return;
   }
-  update();if(replayQueue.length||b.disabled||!b.isConnected&&b.dataset.a==='assist'&&!s.run)return;
+  update();if(replayQueue.length||b.disabled)return;
   const from=s.lv,gods=G.divineCount(s),pre=FX?.before(b.dataset.a);act(b.dataset.a,Number(b.dataset.id),b);
-  if(b.dataset.a==='assist'||b.dataset.a==='x-legend')announceGod(gods);
+  if(b.dataset.a==='x-legend')announceGod(gods);
   if(b.dataset.a!=='acceptImport'){FX?.advance(pre);announce(from)}
   if(!browse.has(b.dataset.a)){drawHUD();drawSheet();save()}
-  else if(['filter','bagPage','y-filter','y-tab','y-run','y-fast'].includes(b.dataset.a))drawSheet();
+  else if(['filter','bagPage','y-filter','y-tab','y-fast'].includes(b.dataset.a))drawSheet();
   FX?.click(b.dataset.a,pre);
 });
 el.addEventListener('cancel',evt=>{

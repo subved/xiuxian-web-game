@@ -422,7 +422,7 @@ function create({get,btn,icon,pet,popup,notify,forgeNotice,toggle,close,G}){
     if(k==='acceptImport'||k==='importOK'||k==='restore'||k==='confirmRole')return;
     // Successful actions already played their own cue. A second tap
     // transient would mask the contact of the bell, especially on phones.
-    const own=/^(claim|claimSeal|learn|forge|craft|confirmRecycle|breakthrough|assist|fx-ding|fx-forgeWin|fx-forgeFail|fx-rite|fx-track|fx-listen|fx-source)$/;
+    const own=/^(claim|claimSeal|learn|forge|craft|confirmRecycle|breakthrough|fx-ding|fx-forgeWin|fx-forgeFail|fx-rite|fx-track|fx-listen|fx-source)$/;
     const nav=navigation(k);
     if(!pre?.sounded&&(nav||!k.startsWith('x-'))&&!own.test(k)&&pre?.lv===s.lv){
       const special={tap:'recover',use:'dew',join:'ink',start:'wind',trial:'bolt',vow:'bolt'}[k];

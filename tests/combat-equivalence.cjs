@@ -47,7 +47,7 @@ function compare(folder,legacy=false){
     G.start(s,0);G.setSpeed(s,i%2?1:3);
     G.advance(s,s.clock+180000,rng,{offline:i%3===0});absorb(s);
     for(const mode of [0,1,2,3]){
-      const a=structuredClone(s);
+      let a=structuredClone(s);
       for(let k=0;k<=i%4;k++){
         const j=(i*7+k)%20;
         // Recreate the historical team without changing the V17 route ledger.
@@ -60,10 +60,23 @@ function compare(folder,legacy=false){
       }
       for(let k=0;k<B.links.length;k++)B.joint(a,k);
       assert.ok(B.begin(G,a,mode,mode===0?i%7:mode===3?a.bonds.party[0]:7));duels++;
-      if(legacy&&mode===0&&a.bonds.raid.rules===64){
-        // Recreate the unchanged V20.57 pre-battle snapshot for the compatibility run.
-        const m=a.bonds.raid;assert.equal(m.moves.style,-1);
-        m.rules=56;m.power=B.previousWorldPower(m.target);delete m.moves;
+      if(legacy&&a.bonds.raid.rules===65){
+        // Resume an old-format party, including the original cooldown layout,
+        // crit baked into the hero's attack, and saved pre-rebalance target.
+        const m=a.bonds.raid,{active,sect,factors,cd,stats}=m.magic;
+        m.magic={active,sect,factors,cd};m.auto=false;
+        m.team[0].atk=Math.round(stats.atk*(1+stats.crit/240));
+        m.rules=56;
+        if(mode===0){
+          m.max=m.hp=B.previousWorldHP(m.target);
+          if(i%2){
+            m.rules=64;m.power=B.v64WorldPower(m.target);
+            Object.assign(m.moves,{style:-1,potency:0});
+          }else{
+            m.power=B.previousWorldPower(m.target);delete m.moves;
+          }
+        }
+        a=G.restore(JSON.stringify(a));assert.ok(a.bonds.raid.magic.kit);
       }
       while(B.turn(G,a)){rounds++;absorb(a.bonds.raid)}
       absorb(legacySnapshot(a));

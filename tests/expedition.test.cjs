@@ -8,9 +8,10 @@ function hero(level=0){
   const s=G.fresh(0,half);G.chooseRole(s,'male','明川');s.lv=level;s.xp=0;s.repeat=false;
   return s;
 }
-function enter(z=0,tier=0,atBoss=false){
+function enter(z=0,tier=0,atBoss=false,prepare=()=>{}){
   const s=hero(G.zones[z].lv);
   s.clears.fill(1);s.paths.depths[z]=Math.max(tier-1,0);
+  prepare(s);
   assert.equal(G.start(s,z,tier),'');
   if(atBoss){s.run.w=G.zones[z].mobs.length-1;s.run.enemy=G.foe(s.run).hp}
   return s;
@@ -38,7 +39,7 @@ test('前两境沿用原数值，中段加强，普通末两境平滑过渡，�
   assert.ok(G.foe(t.run).hp>G.foe(b).hp);
   const x=enter(4,1);delete x.run.rules;x.run.between=1;x.run.enemy=0;
   const y=reload(x);G.beat(y,half);
-  assert.equal(y.run.rules,57);assert.equal(y.run.w,1);
+  assert.equal(y.run.rules,65);assert.equal(y.run.w,1);
   assert.equal(y.run.enemy,G.foe(y.run).hp);assert.deepEqual(reload(y).run,y.run);
 });
 test('十处秘境四档难度均不可手动追击，旧冷却可读档且不影响敌技',()=>{
@@ -55,15 +56,15 @@ test('十处秘境四档难度均不可手动追击，旧冷却可读档且不�
     assert.equal(copy.run?.enemy,before.run?.enemy);assert.deepEqual(copy.result,before.result);
   }
 });
-test('通天塔保留御剑伤害和六回合冷却',()=>{
+test('通天塔自动出招，旧御剑请求不造成伤害或改变冷却',()=>{
   const s=hero();s.clears[0]=1;
   assert.equal(G.startTower(s),'');
   const b=s.run;b.hp=8000;b.enemy=100000;
-  const foe=b.enemy,atk=G.stats(s).atk;
-  const ev=G.assist(s,half);assert.equal(ev.damage,Math.round(atk*1.2));
-  assert.equal(b.enemy,foe-ev.damage);assert.equal(b.turn,0);assert.equal(b.hp,8000);
-  for(let i=0;i<6;i++){assert.equal(G.assist(s,half),null);G.beat(s,half)}
-  assert.equal(b.cooldown,0);assert.ok(G.assist(s,half));
+  for(let i=0;i<6;i++){
+    const before=structuredClone(b);
+    assert.equal(G.assist(s,half),null);assert.deepEqual(b,before);
+    assert.ok(G.beat(s,half).damage>0);assert.equal(b.cooldown,0);
+  }
 });
 test('旧属性不能触发自动御剑，三倍速与单倍速同样结算',()=>{
   const s=enter(2,0,true);s.run.turn=1;
@@ -121,12 +122,12 @@ test('高难度首领实战掉落专属神装、带灵纹的装备与灵纹石�
 });
 test('五种随机精英特性入场判定、读档不重抽，普通难度无特性',()=>{
   for(let i=0;i<5;i++){
-    const s=enter(0,1),b=s.run;b.w=1;b.enemy=0;b.between=1;
+    const s=enter(0,1,false,h=>{G.join(h,1);G.learn(h,3)}),b=s.run;b.w=1;b.enemy=0;b.between=1;
     G.beat(s,()=>(i+.1)/5);
     assert.equal(b.w,2);assert.equal(b.mutation,i);assert.equal(reload(s).run.mutation,i);
     const m=G.foe(b),base=G.monster(0,2,1);
     assert.equal(m.atk>base.atk,i===1);assert.equal(m.def>base.def,i===0);
-    G.join(s,1);G.learn(s,3);b.hp=50;
+    b.hp=50;
     const ev=G.beat(s,half);
     if(i===2)assert.ok(b.enemy>m.hp-ev.damage);
     if(i===3)assert.ok(ev.incoming>m.atk-G.stats(s).def);
@@ -135,15 +136,19 @@ test('五种随机精英特性入场判定、读档不重抽，普通难度无�
   }
   const s=enter();s.run.w=1;s.run.between=1;G.beat(s,half);assert.equal(s.run.mutation,undefined);
 });
-test('每位首领双技能轮换，半血后狂暴，出招时免疫定身',()=>{
+test('每位首领双技能轮换，半血后狂暴，定身也能封住绝招',()=>{
   for(const z of G.zones){
-    const s=enter(z.i,1,true),b=s.run;
-    // Use a real HP pool so that an imported mid-fight save is already in bounds.
-    s.equip[1]=G.legend(s,6,half);s.equip[2]=G.makeGear(s,9,2,4,half);
-    s.equip[1].forge=s.equip[2].forge=12;b.hp=G.stats(s).hp;
+    const equip=s=>{
+      s.equip[1]=G.legend(s,6,half);s.equip[2]=G.makeGear(s,9,2,4,half);
+      s.equip[1].forge=s.equip[2].forge=12;
+    };
+    const freeze=enter(z.i,1,true,h=>{equip(h);h.known[4]=1;h.active=[4]});
+    freeze.run.turn=1;const stopped=G.beat(freeze,half);
+    assert.ok(stopped.stun);assert.equal(stopped.incoming,0);assert.ok(!stopped.counter);
+    const s=enter(z.i,1,true,equip),b=s.run;
     assert.deepEqual([1,2,3,4,5,6].map(t=>G.special(b,t)?.[0]),
       [undefined,G.powers[z.i][0],undefined,G.tactics[z.i][0],undefined,G.powers[z.i][0]]);
-    b.turn=1;b.enemy=Math.floor(b.enemy/2);s.known[4]=1;s.active=[4];
+    b.turn=1;b.enemy=Math.floor(b.enemy/2);
     const skill=G.beat(s,half);assert.equal(skill.counter,G.powers[z.i][0]);
     assert.ok(b.rage);assert.ok(skill.incoming>0);
     b.turn=3;assert.equal(G.beat(s,half).counter,G.tactics[z.i][0]);assert.equal(G.aura(b),G.tactics[z.i][2]);
@@ -153,14 +158,14 @@ test('每位首领双技能轮换，半血后狂暴，出招时免疫定身',()=
 });
 test('首领的召唤、反弹、禁疗、护盾实装，护盾可吸收普攻',()=>{
   for(const z of [0,4,2,1]){
-    const s=enter(z,2,true),b=s.run;b.turn=3;b.hp=1e7;
+    const s=enter(z,2,true,h=>{if(z===2){G.join(h,1);G.learn(h,3)}}),b=s.run;b.turn=3;b.hp=1e7;
     G.beat(s,half);const m=G.foe(b),p=G.stats(s);
     if(z===1){
       const raw=b.enemy,ward=b.ward;
       const ev=G.beat(s,half);assert.equal(ev.damage,0);assert.ok(ev.blocked);
       assert.equal(b.enemy,raw);assert.equal(b.ward,ward-ev.blocked);
     }
-    if(z===2){G.join(s,1);G.learn(s,3);b.hp=p.hp-50}
+    if(z===2){b.cd[3]=0;b.hp=p.hp-50}
     const next=G.beat(s,half);
     if(z===0)assert.equal(next.incoming,m.atk-p.def+Math.round(m.atk*.25));
     if(z===4)assert.ok(next.incoming>m.atk-p.def);

@@ -363,7 +363,7 @@ window.YunJourney=function({G,read,panel,btn,chip,icon,beast,openView,popup,clos
     switch(id){
       case 0:return `暴击率 +${v.crit}%，每三回合追加攻击的 ${percent(v.blade)}`;
       case 1:return `法术威力 +${v.arts}%，每四回合法术冷却缩短一回合`;
-      case 2:return `气血 +${v.hp}%，受击时反震气血上限的 ${percent(v.thorns)}`;
+      case 2:return `气血 +${v.hp}%${v.atk?'，攻击 +'+v.atk+'%':''}，受击时反震气血上限的 ${percent(v.thorns)}`;
       case 3:return `每回合叠一层毒，每层造成攻击的 ${percent(v.poison)}，至多五层，换敌重置`;
       case 4:return `灵宠协战 +${percent(v.pet)}，每两回合召灵追加攻击的 ${percent(v.summon)}`;
     }
@@ -447,7 +447,7 @@ window.YunJourney=function({G,read,panel,btn,chip,icon,beast,openView,popup,clos
       ${strip(['气血',m.hp],['攻击',m.atk],['防御',m.def])}
       <div class="desc"><strong>${name}</strong>${timing}施放，${desc}。</div>
       ${G.isBoss(b)?`<div class="desc"><strong>${G.tactics[z][0]}</strong>每四回合施放，${G.tactics[z][1]}。</div>
-      <div class="desc"><strong>狂暴</strong>气血降至一半时，攻击提高 ${G.rageBonus(z)}%，持续至战斗结束。首领施放技能时免疫定身。</div>`:''}
+      <div class="desc"><strong>狂暴</strong>气血降至一半时，攻击提高 ${G.rageBonus(z)}%，持续至战斗结束。定身可阻止当回合出招。</div>`:''}
       ${tier&&G.elite(z,w)?'<div class="desc"><strong>随机特性</strong>入场时随机获得 '+G.mutations.map(m=>m[0]).join('、')+' 中的一种。上方属性为基础值。</div>':''}
       ${X.pets.some(p=>p.mob===m.id&&p.z===z)?'<p class="jade">可结契 · 首次击败必得灵卵。</p>':''}
       <div class="actions">${btn('mode','返回路线','btn primary',z*4+tier)}</div>`);

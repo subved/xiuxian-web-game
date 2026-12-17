@@ -55,4 +55,22 @@ function ui(storage,canWrite=()=>true,awayMs=0,cloudClient,fetchStory,timers={})
       target.dispatchEvent(new Event('click',{bubbles:true}));
     }};
 }
-module.exports={G,start,role,key,ui};
+// Test helpers only. A real fight always advances through automatic rounds.
+function completeRaid(s){
+  if(!s.bonds.raid||s.bonds.raid.status)return false;
+  while(G.Bonds.turn(G,s)){}
+  return !!s.bonds.raid.status;
+}
+function expireRaid(s){
+  const m=s.bonds.raid;
+  if(!m||m.status)return false;
+  // No outgoing damage while testing a specific payout boundary.
+  m.turn=m.cap-1;m.charge=m.burn=m.poison=0;
+  for(const u of m.team)u.frozen=1;
+  return G.Bonds.turn(G,s);
+}
+function watchRaid(p){
+  for(let i=0;i<16&&!p.state().bonds.raid.status;i++)p.step(2600);
+  assert.ok(p.state().bonds.raid.status);
+}
+module.exports={G,start,role,key,ui,completeRaid,expireRaid,watchRaid};

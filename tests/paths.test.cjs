@@ -11,8 +11,9 @@ function hero(lv=0){
   s.lv=lv;s.xp=0;
   return s;
 }
-function fight(z,w){
+function fight(z,w,setup=()=>{}){
   const s=hero();s.clears.fill(1);s.lv=G.zones[z].lv;
+  setup(s);
   assert.equal(G.start(s,z),'');
   const b=s.run;b.w=w;b.enemy=G.foe(b).hp;
   return s;
@@ -108,10 +109,11 @@ test('灵宠培养、变异、进化、同种取舍可读档，重新出战不�
 });
 
 test('寒潭蟒冻结、玄武减伤，神凰在同一轮仅可救主一次',()=>{
-  const s=fight(0,G.zones[0].mobs.length-1),b=s.run;s.repeat=false;pet(s,1);b.round=4;
-  assert.equal(G.beat(s,half).incoming,0);
+  const boss=G.zones[0].mobs.length-1,frost=fight(0,boss,h=>pet(h,1));frost.run.round=4;
+  assert.equal(G.beat(frost,half).incoming,0);
+  const s=fight(0,boss,h=>pet(h,6)),b=s.run;s.repeat=false;
   pet(s,4);X.act(s,'deploy',4);assert.equal(X.support(s,b,G.stats(s),false).guard,.84);
-  pet(s,6);X.act(s,'deploy',6);b.hp=1;G.beat(s,half);
+  assert.equal(b.fighter.kit.companion,6);b.hp=1;G.beat(s,half);
   assert.equal(b.hp,Math.ceil(G.stats(s).hp*.35));assert.ok(reload(s).run.revived);
   b.hp=1;G.beat(s,half);assert.equal(s.result.status,'loss');
 });

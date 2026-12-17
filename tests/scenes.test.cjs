@@ -5,11 +5,16 @@ const fs=require('node:fs'),vm=require('node:vm'),path=require('node:path');
 const base=path.resolve(process.env.GAME_DIST||path.join(__dirname,'..'));
 const G=require(path.join(base,'world.js')),B=G.Bonds;
 const read=f=>fs.readFileSync(path.join(base,f),'utf8');
-function setup(fps=60,active){
+function setup(fps=60,active,speed=3){
   const start=1700000000000;
   const s=G.fresh(start,()=>.4);
-  G.chooseRole(s,'male','行舟');s.lv=80;s.auto=false;
+  G.chooseRole(s,'male','行舟');s.lv=80;s.auto=false;s.speed=speed;
   if(active){s.known.fill(1);s.active=active}
+  // A defensive fixture survives all 15 counters, with no offensive loadout.
+  s.paths.style=2;s.paths.mastery[2]=10;s.sect=2;
+  for(const id of [1,2]){
+    s.equip[id]=G.makeGear(s,9,id,4,()=>.5);s.equip[id].forge=12;
+  }
   for(const i of [0,2,5,8]){
     B.meet(s,i);Object.assign(s.bonds.people[i],{points:255,chapter:3});B.join(s,i);
   }
@@ -73,41 +78,40 @@ function setup(fps=60,active){
   }
   return {ctrl,scene,click,get,state,tick,poses,events,urls,art:window.YunScenery,settings};
 }
-test('V20.57 快照对照，70 组挂机、280 场试炼与 2452 个结算回合',()=>{
+test('V20.65 旧战斗恢复对照，70 组挂机、280 场试炼与 2604 个结算回合',()=>{
   assert.deepEqual(require('./combat-equivalence.cjs').compare(base,true),{
-    duels:280,rounds:2452,checksum:'584f3f30580b4f9730384f65fa1144d28042a513234d0085fa1d3d4e5b045687'
+    duels:280,rounds:2604,checksum:'f30330392a5280842ff02064ccc918cfb2a53b223b1a239323695a4ae614f934'
   });
 });
-test('V20.64 新战斗对照，70 组挂机、280 场试炼与 2426 个结算回合',()=>{
+test('V20.65 新战斗对照，70 组挂机、280 场试炼与 2520 个结算回合',()=>{
   assert.deepEqual(require('./combat-equivalence.cjs').compare(base),{
-    duels:280,rounds:2426,checksum:'249a15992f75a18531410564440212a789aba7c84e265d837dda03c26a45c0f6'
+    duels:280,rounds:2520,checksum:'4acb913b4e14ea832d2145a0704b179c3aa4bb770293506f991259d4e658d1c0'
   });
 });
 for(const fps of [30,60])for(const quick of [false,true]){
   test('首领反击逐轮可见，保留画布、队伍与控件 '+fps+' FPS '+(quick?'快进':'常速'),()=>{
-    const t=setup(fps),{click,get,tick,scene}=t;
+    const t=setup(fps,undefined,quick?3:1),{click,get,tick,scene}=t;
     click('prep',6);click('begin',6);
-    const sky=get('.partySky'),line=get('.yLineup'),button=get('[data-a="y-fast"]');
-    if(quick)click('fast');
+    const sky=get('.partySky'),line=get('.yLineup'),label=get('#yComboLabel');
+    assert.ok(label);assert.equal(get('[data-a="y-fast"]'),null);
     tick(2900);assert.equal(sky.width,810);assert.equal(sky.height,405);
-    assert.ok(button===get('[data-a="y-fast"]'));
+    assert.equal(label,get('#yComboLabel'));
     tick(20000);
     assert.equal(t.events.length,15);assert.ok(t.events.some(e=>e.combo));
     const strikes=t.events.filter(e=>e.reply>=0);
     assert.equal(strikes.length,15);
     for(const e of strikes)assert.ok(t.poses.get(e.turn)?.has(1),'missing counter '+e.turn);
-    assert.equal(t.state().bonds.medals,11);
+    assert.equal(t.state().bonds.medals,B.prize(t.state().bonds.raid));
     assert.ok(sky===get('.partySky'));assert.ok(line===get('.yLineup'));
     assert.ok(scene().sleeping);click('finish');assert.equal(scene(),undefined);
     assert.ok(!get('.partySky'));
   });
 }
-test('测试场景隔离未完成的真实首领战，手动暂停和离开都不额外结算',()=>{
+test('测试场景隔离未完成的真实首领战，离开不额外结算，再次回到战斗自动继续',()=>{
   const {get,click,scene,state,tick,ctrl}=setup();
-  click('prep',6);click('begin',6);click('run');tick(2000);
-  assert.equal(state().bonds.raid.turn,0);
-  click('step');tick(1250);assert.equal(state().bonds.raid.turn,1);
-  assert.ok(scene().sleeping);const before=state().bonds;
+  click('prep',6);click('begin',6);tick(2050);
+  assert.ok(!get('[data-a=y-run]')&&!get('[data-a=y-step]'));
+  const before=state().bonds;assert.ok(before.raid.turn>0&&!before.raid.status);
   click('page',4);click('report');click('bench');
   assert.ok(scene().bench);tick(2200);click('fast');tick(6000);
   assert.match(get('#benchStats').textContent,/FPS/);
@@ -115,7 +119,7 @@ test('测试场景隔离未完成的真实首领战，手动暂停和离开都�
   click('stopBench');assert.equal(ctrl.profile.read().active,false);
   assert.equal(scene(),undefined);click('close');click('page',7);tick(2000);
   assert.equal(state().bonds.worldDay,before.worldDay);
-  assert.deepEqual(state().bonds.raid,before.raid);
+  assert.ok(state().bonds.raid.turn>before.raid.turn);
 });
 test('试阵 15 分钟自动停止且不消耗次数、切页释放、图集有界复用',()=>{
   const {click,scene,state,tick,ctrl,art,urls}=setup();

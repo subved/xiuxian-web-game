@@ -8,7 +8,7 @@ function create({G,read,panel,btn,popup,close,notify,safe,n,openView,save,key,ac
   const eligible=i=>B.canRomance(read(),i),partner=i=>B.activePartner(read(),i);
   const waiting=(v,k)=>v===1&&B.canReadMemory(read(),k);
   const dayKey=()=>key+'.world.'+Number(read().created||0);
-  let page=0,selected=0,filter=0,tab=0,detail=0,changed=true,lastTime=0,until=0,autoRun=true,fast=false,dispose,stage,owner;
+  let page=0,selected=0,filter=0,tab=0,detail=0,changed=true,lastTime=0,until=0,fast=false,dispose,stage,owner;
   const act=(k,t,id=0,cl='',off=false)=>btn('y-'+k,t,'yBtn '+cl,id,off);
   // Both versions share the same objective and one-time reward. Check the
   // visible button again before handling it, including gift crafting and replays.
@@ -761,8 +761,8 @@ function create({G,read,panel,btn,popup,close,notify,safe,n,openView,save,key,ac
   function shop(){
     const b=data();
     open('仙盟勋章阁',heading('勋章 '+b.medals+' · 残页 '+b.shards)+tip('在队伍中点选道友可使用残页。')+
-      card(row('天罡古卷 · '+Math.min(5,b.heroArt)+' 重','组队时主角额外伤害每重 +3%',act('spend','8 勋章',300,'',b.heroArt>=5||b.medals<8))+
-      row('首领法宝 · 山海令','组队时主角额外伤害 +8%',act('spend',b.heroRelic?'已拥有':'10 勋章',400,'',b.heroRelic||b.medals<10)))+
+      card(row('天罡古卷 · '+Math.min(5,b.heroArt)+' 重','主角每次出手追加攻击的 3% × 重数',act('spend','8 勋章',300,'',b.heroArt>=5||b.medals<8))+
+      row('首领法宝 · 山海令','主角每次出手追加攻击的 8%',act('spend',b.heroRelic?'已拥有':'10 勋章',400,'',b.heroRelic||b.medals<10)))+
       heading('珍礼 · 每件 2 勋章')+tray(B.gifts.map((g,k)=>act('spend',g,200+k,'',b.medals<2)).join(''))+
       heading('首胜称号')+tip(B.worldIds.map(i=>B.bit(b.victories,B.victoryId(i))?B.bosses[i][3]:'').filter(Boolean).join(' · ')||'首次击败世界首领可解锁'));
   }
@@ -776,7 +776,7 @@ function create({G,read,panel,btn,popup,close,notify,safe,n,openView,save,key,ac
     return `<div class="yWorld"><div><small>十方会猎 · ${used?'今日已挑战':'今日可挑战 1 次'}</small><h3>世界首领</h3>
       <p>试炼 · 八位共享次数<br>北京时间零点刷新</p></div><i style="background-image:url(${base}b6.webp)"></i></div>`+
       resume()+tray(act('page','调整队伍',3)+act('shop','兑换奖励 · '+b.medals)+(monitor?act('report','演武测试') : ''))+
-      tip('2～5 人可挑战，试阵免费。按全队对首领本体的累计伤害发奖，不按人数平分。落败、撤退也能结算。')+
+      tip('2～5 人可挑战，试阵免费。按全队对首领本体的累计伤害发奖，不按人数平分。落败也能结算。')+
       B.worldIds.map(i=>{
         const [title,desc]=B.bosses[i];
         const reason=B.lock(s,0,i),practiceLock=B.lock(s,0,i,true);
@@ -790,7 +790,7 @@ function create({G,read,panel,btn,popup,close,notify,safe,n,openView,save,key,ac
     const moves=B.bossMoves(id);
     return '<div class="yMoveBook">'+moves.map((move,k)=>
       `<div><b>${B.thresholds[k]}%</b><span><strong>${move.name}</strong>${move.hint}</span></div>`
-    ).join('')+'</div>'+tip('首次降到对应血量时蓄势，下一轮可用合击打断。遇到天威，绝招顺延。');
+    ).join('')+'</div>'+tip('血量首次降到标记处时蓄势。绝招遇天威顺延，遇合击或定身自动打断。');
   }
   function prep(code,drill=false){
     const kind=Math.floor(code/100),id=code%100;
@@ -800,12 +800,12 @@ function create({G,read,panel,btn,popup,close,notify,safe,n,openView,save,key,ac
     const members=kind===3?[]:data().party.slice(0,kind===0?4:2);
     open(drill?'免费试阵':'出战确认',heading(B.nameOf({target:id,kind})+(kind===0?' · 试炼':''))+
       tip(drill?'仅练习本队阵容，不扣次数，无奖励，不计入战绩。':['八位首领每日共 1 次，开战即扣次。按全队累计本体伤害结算，回血不扣进度，奖励最多计满一条血。','本次消耗今日组队游历次数，不消耗世界首领次数。','本次消耗今日大比次数，不消耗世界首领次数。','友好切磋，不影响秘境和世界首领次数。'][kind])+
-      card(row('参战阵容',['主角',...members.map(i=>N[i].name)].join('、'))+row('规则',kind===0?B.bosses[id][1]+' · 试炼 · 限 15 轮':'限 10 轮'))+
+      card(row('参战阵容',['主角',...members.map(i=>N[i].name)].join('、'))+row('战前功法',read().active.map(i=>G.spells[i].name).join(' · ')||'普攻')+row('规则',kind===0?B.bosses[id][1]+' · 试炼 · 限 15 轮':'限 10 轮'))+
       (kind===0?tip('合计 '+(members.length+1)+' 人 · 首领气血 '+n(B.worldHP(id))+' · 攻击 '+n(B.worldPower(id))+
         '。2～5 人统一 100% 气血，奖励不分摊。第 6 轮起攻击 +15%，第 11 轮起提高至 30%'+
         (drill?'。':'。伤害达标可得 '+(id===8?3:5+4*id)+' 勋章、'+(id===8?2:4)+' 残页。击败后首胜另计。')):'')+
       (kind===0?movePreview(id):'')+
-      tray(act('close','再想想')+act(drill?'sim':'begin',drill?'开始试阵':kind===0?'确认挑战 · 消耗 1 次':'确认开战',code,'main')));
+      tray(act('close','返回')+act(drill?'sim':'begin',drill?'开始试阵':kind===0?'确认挑战 · 消耗 1 次':'确认开战',code,'main')));
   }
   function begin(code,drill=false){
     const s=read(),kind=Math.floor(code/100),id=code%100;
@@ -819,7 +819,7 @@ function create({G,read,panel,btn,popup,close,notify,safe,n,openView,save,key,ac
       if(!save()){s.bonds=JSON.parse(before);notify('存档写入失败，本次未开战');return}
       if(!drill)try{localStorage.setItem(dayKey(),String(s.bonds.worldDay))}catch{/* The save itself is authoritative. */}
     }
-    autoRun=true;until=performance.now()+1600;nav(7);
+    until=performance.now()+1600;nav(7);
   }
   // The performance scene owns a separate character. Its simulated world day,
   // awards and battle report never reach localStorage or the active raid.
@@ -854,9 +854,9 @@ function create({G,read,panel,btn,popup,close,notify,safe,n,openView,save,key,ac
     }
     if(!B.begin(G,actor,0,6))return;
     leave();monitor.start();
-    practice={actor,initial:JSON.stringify(actor.bonds.raid),previousFast:fast,previousRun:autoRun,
+    practice={actor,initial:JSON.stringify(actor.bonds.raid),previousFast:fast,
       elapsed:0,last:performance.now(),refresh:-1,count:0};
-    fast=false;autoRun=true;nav(7);
+    fast=false;nav(7);
   }
   function benchView(){
     return heading('五人试阵 · 混沌天龙','<b id="yRound"></b>')+
@@ -923,14 +923,14 @@ function create({G,read,panel,btn,popup,close,notify,safe,n,openView,save,key,ac
       <div id="yFightInfo">${m.moves?`<i class="yBar pink yGates"><i></i>${B.thresholds.map(v=>`<b style="left:${v}%"></b>`).join('')}</i>`:bar(100,'pink')}<div class="yHealth"><strong></strong><span></span></div>
       ${m.moves?'<div id="yTell" aria-live="polite" hidden></div>':''}
       <small class="yObstacle" hidden></small><div class="yLineup">${m.team.map(u=>`<span>${u.id<0?'主角':N[u.id].name}${bar(100)}<small></small></span>`).join('')}</div>
-      <div id="surge" class="yHint" aria-live="polite" hidden></div><div class="yControls">${tray(act('run','暂停')+act('step','单轮')+act('fast','快进')+
-          act('comboMode','自动合击')+act('combo','合击',0,'main')+act('focus','集火')+act('quit','撤退',0,'warn'))}</div>
+      <div id="surge" class="yHint" aria-live="polite" hidden></div><div class="yControls">
+        <div class="yAutoFight"><span>自动战斗</span><strong id="yComboLabel"></strong><span class="yCharge" aria-label="合击气势"><i></i><i></i><i></i></span></div>
+      </div>
       ${heading('战况',m.formation!==undefined?'限 '+m.cap+' 轮':m.drill?'免费试阵':m.kind===0?'本次首领次数已扣除':'')}<div class="yLog"></div></div>`;
   }
   function bindPanel(){
     const ui=document.getElementById('yFightInfo'),get=q=>ui.querySelector(q);
-    const keys=['run','step','fast','comboMode','combo','focus'];
-    const buttons=keys.map(k=>get('[data-a="y-'+k+'"]'));
+    const combo=get('#yComboLabel'),pips=ui.querySelectorAll('.yCharge i');
     const round=document.getElementById('yRound'),health=get('.yHealth strong'),state=get('.yHealth span');
     const bars=ui.querySelectorAll('.yBar>i'),hp=ui.querySelectorAll('.yLineup small');
     const log=get('.yLog'),controls=get('.yControls');
@@ -946,12 +946,12 @@ function create({G,read,panel,btn,popup,close,notify,safe,n,openView,save,key,ac
       const move=B.bossMoves(m.target)[q.used];
       tell.dataset.ready=armed?'yes':'no';
       const lead=!armed?'气血 '+B.thresholds[q.used]+'%':surge?'天威后':'下一轮';
-      const cancel=surge?'':m.charge<3?'气势不足':m.auto?'将自动合击打断':'可合击打断';
+      const cancel=!surge&&m.charge>=3?'将自动合击打断':'';
       text(tell,lead+' · '+move.name+(armed&&cancel?' · '+cancel:'')+'\n'+move.hint);
     }
     let lastTurn=-1,lastCombo='',result=false;
     return m=>{
-      dispose?.controls?.(!autoRun,fast);
+      dispose?.controls?.(false,fast);
       const label=B.comboName(m,practice?.actor||read());
       showMove(m);
       if(lastTurn!==m.turn||result!==!!m.status||lastCombo!==label){
@@ -959,7 +959,7 @@ function create({G,read,panel,btn,popup,close,notify,safe,n,openView,save,key,ac
         lastTurn=m.turn;
         const warn=get('#surge');
         warn.hidden=m.status||!B.surgeAt(m);
-        if(!warn.hidden)text(warn,'下一轮 · '+B.bosses[m.target][2]+'引动天威，全队额外受创 '+(m.difficulty===2?23:15)+'% 气血。'+(m.charge>=3?'本轮合击可抵消！':'合击气势不足。'));
+        if(!warn.hidden)text(warn,'下一轮 · '+B.bosses[m.target][2]+'引动天威，全队额外受创 '+(m.difficulty===2?23:15)+'% 气血。'+(m.charge>=3?'合击将自动抵消。':''));
         text(round,m.turn+' / '+m.cap+' 轮');
         fill(bars[0],m);text(health,n(m.hp)+' / '+n(m.max)+(m.moves?' · '+Math.ceil(1000*m.hp/m.max)/10+'%':''));
         const barrier=m.shield?'护盾 '+n(m.shield):m.minions?'树卫 '+n(m.minions):'';
@@ -986,25 +986,20 @@ function create({G,read,panel,btn,popup,close,notify,safe,n,openView,save,key,ac
         if(!result)controls.innerHTML=battleResult(m);
         result=true;return;
       }
-      const [run,step,quick,mode,combo,focus]=buttons;
-      text(run,autoRun?'暂停':'继续');step.disabled=autoRun;
-      text(quick,fast?'快进中':'快进');quick.setAttribute('aria-pressed',String(fast));
-      text(mode,m.auto?'自动合击':'手动合击');text(combo,label+' '+m.charge+'/3');
-      combo.disabled=m.charge<3;text(focus,m.tactic?'主角清怪':'主角集火');
+      text(combo,label+' '+m.charge+'/3');
+      pips.forEach((el,i)=>el.classList.toggle('lit',i<m.charge));
     };
   }
   let updateFight;
   function leave(){
     dispose?.();dispose=stage=updateFight=null;owner=null;
-    if(practice){monitor.stop();fast=practice.previousFast;autoRun=practice.previousRun;practice=null}
+    if(practice){monitor.stop();fast=practice.previousFast;practice=null}
   }
   function nav(which){
     close();changed=true;page=which;box.scrollTop=0;
     if(which!==7)leave();
     else{
-      const m=match();
-      // Do not lose a manual interrupt while a saved fight loads its sprites.
-      if(!practice&&m&&!m.auto&&B.chargedMove(m))autoRun=false;
+      if(!practice)fast=read().speed===3;
       until=performance.now()+1600;
     }
     if(box.hidden||!box.classList.contains('bondSheet'))openView('bonds');
@@ -1046,11 +1041,11 @@ function create({G,read,panel,btn,popup,close,notify,safe,n,openView,save,key,ac
     if(!active())return;
     if(practice){benchPulse();return}
     const m=data().raid;
-    if(page===7&&m&&!m.status&&autoRun&&performance.now()>=until)advance(false);
+    if(page===7&&m&&!m.status&&performance.now()>=until)advance();
     else draw();
   }
-  function advance(manual){
-    if(!active()||!B.turn(G,read(),manual,event=>root.YunBattle?.scenes?.publish(event,fast)))return;
+  function advance(){
+    if(!active()||!B.turn(G,read(),false,event=>root.YunBattle?.scenes?.publish(event,fast)))return;
     const m=data().raid;
     const armed=!m.status&&B.chargedMove(m)&&!B.surgeAt(m);
     changed=true;until=performance.now()+(armed?(fast?900:2200):(fast?340:1130));draw();save();
@@ -1199,7 +1194,7 @@ function create({G,read,panel,btn,popup,close,notify,safe,n,openView,save,key,ac
     case 'join':if(!B.join(s,id))return notify('需为挚友，队伍最多四位同伴');close();notify(b.party.includes(id)?'已加入仙盟队伍':'已撤下');return;
     case 'up':{const k=b.party.indexOf(id);if(k>0)[b.party[k-1],b.party[k]]=[id,b.party[k-1]];return}
     case 'choose':return invite();
-    case 'hero':return open('主角协战',tip('主角按开战时的属性和功法顺序出战。主角的定身使首领当轮攻击降低 18%。游历、大比、切磋同样使用已装配的功法。灵宠追击和法宝提供额外伤害。组队不占秘境挂机位置。'));
+    case 'hero':return open('主角协战',tip('开战时锁定队伍、功法、装备与丹药。单人和组队共用功法、流派、灵宠和法宝效果。气势满后自动合击。组队不占秘境挂机位置。'));
     case 'links':return links();
     case 'joint':{
       const l=B.links[id],before=l.slice(0,2).map(j=>get(j)?.points),ok=B.joint(s,id);
@@ -1219,20 +1214,13 @@ function create({G,read,panel,btn,popup,close,notify,safe,n,openView,save,key,ac
       const target=B.formations[id]?.boss;
       if(!B.begin(G,s,0,target,0,true,id))return notify('需先登顶通天塔');
       if(!save()){b.raid=null;notify('本机写档失败，未开战');return}
-      autoRun=true;nav(7);return;
+      nav(7);return;
     }
     case 'rehearse':return prep(id,true);
     case 'sim':return begin(id,true);
     case 'prep':return prep(id);
     case 'begin':return begin(id);
-    case 'step':return advance(false);
-    case 'run':autoRun=!autoRun;until=performance.now()+700;return;
-    case 'fast':fast=!fast;return;
-    case 'comboMode':if(b.raid)b.raid.auto=!b.raid.auto;return;
-    case 'combo':return advance(true);
-    case 'focus':if(b.raid)b.raid.tactic=1-b.raid.tactic;return;
-    case 'quit':return open('撤退确认',tip(b.raid?.formation!==undefined?'本次不记录成绩，可随时重试。':b.raid?.drill?'结束本次试阵，不扣次数。':'本次挑战将结束，按已达进度发奖。已消耗的次数不返还。')+tray(act('close','继续战斗')+act('surrender','确认撤退',0,'warn')));
-    case 'surrender':B.surrender(s);close();return;
+    case 'fast':if(practice)fast=!fast;return;
     case 'finish':if(b.raid?.status){const {kind,target,formation}=b.raid;b.raid=null;if(formation!==undefined)return returnTower();if(kind===3)person(target);else nav(kind===0?4:3)}return;
     case 'ascend':if(!B.ascend(s))return notify('尚未满足飞升条件');
       if(b.ascend===1)return open('天门初启',cg(b.flying,1)+tip(N[b.flying].name+'与你一同登上最后一级石阶。雷云之后，还藏着最后一场考验。'));

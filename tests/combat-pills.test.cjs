@@ -88,15 +88,15 @@ test('世界首领沿用个人属性和协战倍率，金身只保护本人，�
     assert.ok(B.begin(G,s,0,0,0,true));
     assert.equal(take(s,d===4?7:4),'');assert.equal(take(s,a===1?5:1),'');
     const t=reload(s),m=t.bonds.raid;
-    assert.equal(m.team[0].atk,Math.round(st.atk*(1+st.crit/240)));
+    assert.equal(m.team[0].atk,st.atk);
     assert.equal(m.team[0].def,st.def);assert.equal(m.pet,pet);
-    assert.equal(m.goldPill,d===4?true:undefined);
+    assert.equal(m.magic.kit.gold,d===4);assert.equal(m.magic.stats.crit,st.crit);
     m.turn=2;B.turn(G,t);
     for(const u of m.team){
       const raw=Math.max(1,m.power*.84-u.def);
       assert.equal(u.taken,Math.round(raw*(u.id===-1&&d===4?.94:1)));
     }
-    m.goldPill=2;assert.throws(()=>reload(t));
+    m.magic.kit.gold=2;assert.throws(()=>reload(t));
   }
 });
 test('药效管理中显示一攻一守，零库存仍可恢复，切换不消耗已服丹药',()=>{

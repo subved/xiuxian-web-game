@@ -395,10 +395,10 @@ function create(rewardDivisor=1){
     const l=s.paths.mastery[id],k=training(s).combat;
     switch(id){
       case 0:return {crit:Math.round((4+l)*k),blade:(.55+.1*l)*k};
-      case 1:return {arts:Math.round((12+l*3)*k)};
-      case 2:return {hp:Math.round((12+l*3)*k),thorns:(.035+.006*l)*k};
-      case 3:return {poison:(.12+.021*l)*k};
-      case 4:return {summon:(.54+.1*l)*k,pet:(.55+.06*l)*k};
+      case 1:return {arts:Math.round((12+l*2)*k)};
+      case 2:return {atk:Math.round(Math.max(0,l-7)*15*k),hp:Math.round((12+l*3)*k),thorns:(.035+.006*l)*k};
+      case 3:return {poison:(.12+.021*l+.02*Math.max(0,l-7))*k};
+      case 4:return {summon:(.54+.1*l+.72*Math.max(0,l-7))*k,pet:(.55+.06*l)*k};
       default:return {};
     }
   }
@@ -478,7 +478,7 @@ function create(rewardDivisor=1){
     a.atk+=rank*3;apply('speed',rank*3,'宗门身份');
     if(x.style===0)a.crit+=styleStats(s).crit;
     if(x.style===1)a.arts+=styleStats(s).arts;
-    if(x.style===2)a.hp+=styleStats(s).hp;
+    if(x.style===2){const stats=styleStats(s);a.hp+=stats.hp;a.atk+=stats.atk}
   }
   const petNeed=p=>p.lv*25;
   function petXp(s,p,n){
@@ -573,7 +573,8 @@ function create(rewardDivisor=1){
     }
     if(materials){
       record(x,3,1+z);
-      if(s.sect>=0&&(boss||elite))x.merit[s.sect]+=boss?2+z:1;
+      const sect=b.fighter?.sect??s.sect;
+      if(sect>=0&&(boss||elite))x.merit[sect]+=boss?2+z:1;
       if(elite){x.herbs++;x.iron+=1+Math.floor(z/3)}
       if(boss){x.cores[z]++;x.sand+=1+Math.floor(z/3);x.wisdom+=1+z}
     }
@@ -815,15 +816,23 @@ function create(rewardDivisor=1){
     if(key==='unsocket'&&g.gem!=null){x.gems[g.gem]++;delete g.gem;return '宝石已返还'}
     return '操作不可用';
   }
-  function petAttack(s,styleScale=1){
+  function petAttack(s){
     const x=s.paths,p=x.pets[x.companion];
     if(!p)return 0;
     const base=(.12+p.power*.0015+p.lv*p.growth*.00008)*training(s).combat;
     return base*(p.evo?1.6:1)*(p.rare?1.25:1)*
-      (attackPill(s)===5?1+battlePills[5].value/100:1)*(x.style===4?1+styleStats(s).pet*styleScale:1);
+      (attackPill(s)===5?1+battlePills[5].value/100:1)*(x.style===4?1+styleStats(s).pet:1);
   }
-  function support(s,b,st,critical){
-    const x=s.paths,id=x.companion,t=b.round,style=styleStats(s),art=artifactStats(s);
+  // Copy just the combat values, never live references to gear, pets or timers.
+  function combatKit(s){
+    const x=s.paths,id=x.companion,p=x.pets[id],origin=s.equip[0]?.zone;
+    const complete=origin!=null&&schoolsBySet[origin]===x.style&&x.mastery[x.style]>=6&&s.equip.every(g=>g?.zone===origin);
+    return {companion:id,pet:petAttack(s),grown:!!(p?.evo&&p.lv>=20),
+      style:x.style,mastered:x.mastery[x.style]>=8,origin:complete?origin:-1,passive:styleStats(s),
+      artifact:x.artifact,art:artifactStats(s),soul:!!(x.spirits[3]&&x.deeds[3]>=1000),gold:goldPill(s)};
+  }
+  function support(s,b,st,critical,target){
+    const x=s.kit||combatKit(s),id=x.companion,t=b.round,style=x.passive,art=x.art,origin=x.origin;
     let damage=0,healing=0,stun=false,guard=1,thorns=0;
     const notes=[];
     const hit=(name,k)=>{damage+=Math.round(st.atk*k);notes.push(name)};
@@ -832,8 +841,7 @@ function create(rewardDivisor=1){
     if(x.style===2)thorns=Math.round(st.hp*style.thorns);
     if(x.style===3)hit('毒伤×'+Math.min(5,b.turn),Math.min(5,b.turn)*style.poison);
     if(x.style===4&&t%2===0)hit('召灵',style.summon);
-    const origin=s.equip[0]?.zone;
-    if(b.z!=null&&origin!=null&&schoolsBySet[origin]===x.style&&x.mastery[x.style]>=6&&s.equip.every(g=>g?.zone===origin)){
+    if(origin>=0&&(target||b.z!=null)){
       const name=sets[origin][0]+'共鸣';
       if(x.style===0&&critical)hit(name,.6);
       if(x.style===1&&b.turn===1)hit(name,.9);
@@ -841,7 +849,7 @@ function create(rewardDivisor=1){
       if(x.style===3&&b.turn>=3)hit(name,.85);
       if(x.style===4&&id>=0&&t%2===0)healing+=.02;
     }
-    if(x.mastery[x.style]>=8){
+    if(x.mastered){
       if(x.style===0&&critical)hit('叠剑',t%3===0?4.8:2.4);
       if(x.style===1&&t%4===0)healing+=.02;
       if(x.style===2){guard*=.95;if(b.hp<st.hp/2)thorns=Math.round(thorns*1.5)}
@@ -849,24 +857,24 @@ function create(rewardDivisor=1){
       if(x.style===4&&t%2===0){hit('双生',style.summon);guard*=.76}
     }
     if(id>=0){
-      if(x.pets[id]?.evo&&x.pets[id].lv>=20&&b.z!=null){
-        const boss=G.isBoss(b),move=boss&&G.special(b,b.turn);
-        if(id===0&&b.turn===1){hit('逐风',petAttack(s)*(boss?1:3));guard*=.65}
-        if(id===0&&G.elite(b.z,b.w))guard*=.8;
+      if(x.grown&&(target||b.z!=null)){
+        const boss=target?target.boss:G.isBoss(b),move=boss&&(target?target.move:G.special(b,b.turn));
+        if(id===0&&b.turn===1){hit('逐风',x.pet*(boss?1:3));guard*=.65}
+        if(id===0&&(target?target.elite:G.elite(b.z,b.w)))guard*=.8;
         if(id===1&&move)guard*=.78;
         if(id===2&&b.hp<st.hp/2)guard*=.75;
         if(id===3&&critical){
-          hit('裂甲',petAttack(s)*1.45);guard*=.80;
+          hit('裂甲',x.pet*1.45);guard*=.80;
           if(b.ward)damage+=Math.floor(b.ward*.70);
         }
         if(id===4&&b.rage)guard*=.88;
-        if(id===5&&boss&&G.aura({...b,turn:b.turn-1})==='ban')guard*=.88;
+        if(id===5&&boss&&(target?target.ban:G.aura({...b,turn:b.turn-1})==='ban'))guard*=.88;
         if(id===7&&boss){if(move)guard*=.79;if(b.turn%3===0)healing+=.04}
-        if(id===8&&boss){hit('劫雷',petAttack(s)*1.9);if(move)guard*=.84}
+        if(id===8&&boss){hit('劫雷',x.pet*1.9);if(move)guard*=.84}
       }
       if(id===4)guard*=.84;if(id===2)guard*=.92;
       if(t%2===0||id===1&&t%5===0){
-        const k=petAttack(s);
+        const k=x.pet;
         hit(pets[id].skill,k*(id===0?1.45:id===8||id===3&&critical?2:1));
         if(id===1&&t%5===0||id===5&&t%6===0)stun=true;
         if(id===5)healing+=.035;
@@ -880,10 +888,10 @@ function create(rewardDivisor=1){
     if(x.artifact===2)guard*=1-art.guard;
     if(x.artifact===3&&t%art.period===0){
       hit('摄魂',art.strike);
-      if(x.spirits[3]&&x.deeds[3]>=1000){guard*=.82;notes.push('魂衣')}
+      if(x.soul){guard*=.82;notes.push('魂衣')}
     }
     if(x.artifact===4&&b.turn%2===0){guard*=1-art.ward;notes.push('山河护体')}
-    if(goldPill(s))guard*=goldGuard;
+    if(x.gold)guard*=goldGuard;
     return {damage,healing,stun,guard,thorns,reflect:art.reflect||0,notes};
   }
   const towerZone=n=>Math.min(9,Math.floor((n-1)/8));
@@ -910,7 +918,7 @@ function create(rewardDivisor=1){
     treasureQuest,readyTreasure,deeds,record,spiritCount,spiritCost,needsEssence,canAwaken,migrateTreasures,applySwitch,waitingForMap,cauldronGuard,
     battlePills,pillGroups,pillGroup,pillBonus,activePill,attackPill,defensePill,goldPill,goldGuard,activatePill,restoreBattlePills,
     shop,medicines,basicHerbs,fires,grades,alchemyRank,brewOdds,brewQuote,brewBatch,medicineStop,drink,reserves,targets,autoYield,gems,sets,legends,smithIron,legendCost,legendRecipe,omens,towerMods,maxFloor,names,scenery,dress,validCollection,setCounts,setGift,schoolsBySet,add,petNeed,feedCost,canFeed,buildCost,artNeed,
-    learnCost,success,yields,clock,drops,feedable,foodValue,devour,act,washBase,washCost,gearAction,petAttack,support,
+    learnCost,success,yields,clock,drops,feedable,foodValue,devour,act,washBase,washCost,gearAction,petAttack,combatKit,support,
     arrayBonus,essenceBonus,harvestMinutes,harvestIn,omenMinutes,materialRate,training,artifactStats,styleStats,towerZone,guardian,towerReward,conquer};
 }
 if(typeof module!=='undefined'&&module.exports)module.exports=create;

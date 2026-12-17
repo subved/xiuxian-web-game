@@ -2,10 +2,11 @@
 const {test}=require('node:test');
 const assert=require('node:assert/strict');
 const {scene}=require('./render.cjs');
-test('3 倍速连战途中复用场景和行动按钮，关卡、血条、战报和状态持续更新',()=>{
+test('3 倍速连战途中复用场景和只读状态栏，关卡、血条、战报和状态持续更新',()=>{
   const {get,advance,click,stats,read}=scene();
-  const arena=get('.arena'),repeat=get('[data-a="repeat"]');
-  assert.ok(repeat);assert.equal(get('[data-a="assist"]'),null);
+  const arena=get('.arena'),mode=get('#battleMode');
+  assert.equal(mode.textContent,'自动连战');
+  for(const op of ['assist','leave','repeat','speed'])assert.equal(get('[data-a="'+op+'"]'),null);
   assert.doesNotMatch(get('.jGuard').textContent,/御剑|冷却/);
   const enemy=get('#foePic').innerHTML;
   // This DOM-only fixture also exercises a missing presentation script.
@@ -23,32 +24,28 @@ test('3 倍速连战途中复用场景和行动按钮，关卡、血条、战报
   assert.equal(get('.track li').classList.contains('done'),true);
   assert.equal(get('.track .here').getAttribute('aria-current'),'step');
   advance(325);
-  assert.ok(get('.arena')===arena);assert.equal(get('#pursue'),null);assert.equal(get('[data-a="repeat"]'),repeat);
+  assert.ok(get('.arena')===arena);assert.equal(get('#pursue'),null);assert.equal(get('#battleMode'),mode);
   assert.equal(stats().full,0);assert.ok(stats().scans<10);
   assert.ok(get('#log0').textContent);
-  click('#fightSpeed');assert.equal(read().speed,1);
-  assert.equal(get('#fightSpeed').textContent,'在线 1 倍');
+  click('#fightSpeed');assert.equal(read().speed,3);
+  assert.equal(get('#fightSpeed').textContent,'在线 3 倍');
   click('#nav-home');click('#nav-zones');
   assert.ok(get('#liveArena'));assert.ok(get('#foeName').textContent);
-  click('[data-a="leave"]');
-  assert.equal(get('#liveArena'),null);assert.ok(get('.outcome'));
+  assert.equal(get('[data-a="leave"]'),null);assert.ok(read().run);
 });
-test('通天塔、破境和问道试炼仍可手动御剑，追击后按钮进入冷却',()=>{
+test('通天塔、破境和问道试炼均自动进行，不显示御剑、撤离或变更战斗的按钮',()=>{
   const {G,role,ui,key}=require('./game-ui.cjs');
   for(const mode of ['tower','trial','vow']){
     const s=role(mode==='trial'?53:8);
     s.clears[0]=1;s.xp=G.need(s.lv);s.road.marks[0]=7;
     assert.equal(mode==='trial'?G.startTrial(s,6):mode==='tower'?G.startTower(s):G.startVow(s,0),'');
     const game=ui({[key]:JSON.stringify(s)});game.click('#nav-zones');
-    const button=game.document.querySelector('#pursue');
-    assert.equal(button.textContent,'御剑追击');assert.equal(button.disabled,false);
-    assert.equal(game.document.querySelector('.combatBtns [data-a=repeat]'),null);
-    game.click('#pursue');
-    assert.ok(game.state().run.enemy<s.run.enemy);assert.equal(game.state().run.cooldown,6);
-    assert.equal(button.disabled,true);
+    assert.equal(game.document.querySelector('#battleMode').textContent,'自动战斗');
+    assert.equal(game.document.querySelector('#pursue,[data-a=assist],[data-a=leave],#artSwitch,.combatBtns button'),null);
+    game.step(3100);assert.ok(game.state().run?.turn||game.state().result);
   }
 });
-test('首领反复进入仍使用同一战斗节点，通关后出现法宝入口',()=>{
+test('首领反复进入仍使用同一战斗节点，通关后不再出现临场法宝入口',()=>{
   const {get,advance,stats}=scene(undefined,false);
   const stage=get('#liveArena');let boss=false,after=false;
   for(let i=0;i<850;i++){
@@ -57,7 +54,7 @@ test('首领反复进入仍使用同一战斗节点，通关后出现法宝入�
     else if(boss)after=true;
   }
   assert.ok(boss&&after);assert.equal(stats().full,0);
-  assert.equal(get('#liveArena'),stage);assert.equal(get('#artSwitch').hidden,false);
+  assert.equal(get('#liveArena'),stage);assert.equal(get('#artSwitch'),null);
 });
 test('洞府进度、修速预估、九章明细和九境图使用同一套修为数据',()=>{
   const {get,click,read,advance}=scene();

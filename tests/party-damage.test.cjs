@@ -1,6 +1,6 @@
 'use strict';
 const {test}=require('node:test'),assert=require('node:assert/strict');
-const {G,role,key,ui}=require('./game-ui.cjs'),B=G.Bonds;
+const {completeRaid,expireRaid,watchRaid,G,role,key,ui}=require('./game-ui.cjs'),B=G.Bonds;
 const reload=s=>G.restore(JSON.stringify(s));
 function team(size=2,lv=18){
   const s=role(lv);s.xp=0;
@@ -24,7 +24,7 @@ test('八位共用次数，狼王从筑基起开放，金狮不占首领位置�
     assert.deepEqual([b.medals,b.shards,b.victories,b.wolfBest],[8,2,128,1]);
     s.bonds.raid=null;s.lv=80;
     for(const id of B.worldIds)assert.ok(B.lock(s,0,id));
-    assert.ok(B.begin(G,s,0,8,0,true));B.surrender(s);
+    assert.ok(B.begin(G,s,0,8,0,true));completeRaid(s);
     assert.deepEqual([s.bonds.medals,s.bonds.shards],[8,2]);
   }
 });
@@ -52,7 +52,7 @@ test('旧双人战斗带应变功法续打，不重算血量、不重复扣次�
   const t=reload(s),b=t.bonds;
   assert.deepEqual(b.raid.magic.active,[0,1,2]);assert.equal(b.raid.magic.reaction,undefined);
   assert.equal(b.raid.hp,m.hp);assert.equal(b.raid.max,m.max);
-  B.turn(G,t);assert.ok(b.raid.teamDamage>=100);B.surrender(t);b.raid=null;
+  B.turn(G,t);assert.ok(b.raid.teamDamage>=100);completeRaid(t);b.raid=null;
   assert.equal(B.begin(G,t,0,0),false);assert.ok(B.begin(G,t,0,0,0,true));
   assert.equal(b.raid.max,B.worldHP(0));
 });
@@ -69,31 +69,31 @@ test('狼啸、撕咬和群攻可续打，伤害汇总包含同伴，未满队�
     }
     const m=s.bonds.raid;
     assert.ok(m.logs.some(a=>a.includes('群狼突袭'))&&m.logs.some(a=>a.includes('狼啸')));
-    assert.ok(m.tally.uses);assert.ok(B.surrender(s));
+    assert.ok(m.tally.uses);assert.ok(completeRaid(s));
     assert.equal(s.bonds.medals,1);assert.equal(s.bonds.shards,0);
   }
 });
-test('治疗后再次打出的本体伤害累计。打盾与树卫不计，合击、持续伤害计入，撤退只发一次',()=>{
+test('治疗后再次打出的本体伤害累计。打盾与树卫不计，合击、持续伤害计入，超时只发一次',()=>{
   let s=team();B.begin(G,s,0,0);
   for(const u of s.bonds.raid.team){u.max=u.hp=1e6;u.atk=240}
   let m=s.bonds.raid;m.shield=1e6;B.turn(G,s);
-  assert.equal(m.teamDamage,0);m.shield=0;m.tactic=1;m.team[1].plan=1;m.minions=1e6;
+  assert.equal(m.teamDamage,0);m.shield=0;m.team[0].frozen=1;m.team[1].plan=1;m.minions=1e6;
   B.turn(G,s);assert.equal(m.teamDamage,0);
-  m.tactic=0;m.team[1].plan=0;m.poison=3;m.burn=3;
+  m.team[1].plan=0;m.poison=3;m.burn=3;
   for(let k=0;k<6;k++){B.turn(G,s);s=reload(s)}
   m=s.bonds.raid;
   assert.ok(m.teamDamage>m.max-m.hp);
   assert.ok(m.tally.uses&&m.team[1].dealt>0);
   assert.equal(m.teamDamage,m.team.reduce((n,u)=>n+u.dealt,0));
-  assert.ok(B.surrender(s));
+  assert.ok(completeRaid(s));
   const expected=Math.floor(4*Math.min(m.teamDamage,m.max)/m.max);
   assert.deepEqual([s.bonds.medals,s.bonds.shards],[1+expected,expected]);
-  assert.equal(B.surrender(s),false);assert.deepEqual(reload(s),s);
+  assert.equal(completeRaid(s),false);assert.deepEqual(reload(s),s);
 });
 test('涅槃可使累计超过一条血，满额仍需击败才有首胜。承接历史战斗最高进度',()=>{
   const s=team(2,36);B.begin(G,s,0,2);
-  const m=s.bonds.raid;m.team[0].atk=m.max;m.team[1].atk=1;B.turn(G,s);
-  assert.ok(m.hp>0&&m.teamDamage>m.max);assert.equal(B.progress(m),1);B.surrender(s);
+  const m=s.bonds.raid;m.team[0].atk=2*m.max;m.team[1].atk=1;B.turn(G,s);
+  assert.ok(m.hp>0&&m.teamDamage>m.max);assert.equal(B.progress(m),1);expireRaid(s);
   assert.deepEqual([s.bonds.medals,s.bonds.shards,s.bonds.victories],[13,4,0]);
   const old=team();B.begin(G,old,0,0);const prior=old.bonds.raid;
   delete prior.rules;delete prior.moves;delete prior.magic;delete prior.teamDamage;
@@ -122,7 +122,7 @@ test('界面两人可挑战狼王、查看累计伤害和战报，其他首领�
   p.click('#nav-bonds');p.click('page',4);
   assert.equal(p.document.querySelectorAll('.yBoss').length,8);
   p.click('prep',8);assert.match(p.document.querySelector('#popup').textContent,/2 人.*100%.*第 6 轮.*第 11 轮/);
-  p.click('begin',8);p.click('run');p.click('step');p.click('quit');p.click('surrender');
+  p.click('begin',8);watchRaid(p);
   assert.match(p.document.querySelector('#sheet').textContent,/全队累计伤害/);
   assert.equal(p.state().bonds.raid.team.length,2);
 });

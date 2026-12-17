@@ -68,10 +68,10 @@ test('单栏旧档原样读取，满包仍能填入神装空位，在途战斗�
   assert.deepEqual(t.equip,[s.equip[0],s.divineEquip[1],s.equip[2],s.equip[3]].map((g,i)=>({...g,forge:s.forge[i]})));
   assert.deepEqual(t.bag,s.bag);
   assert.deepEqual(reload(t),t);
-  G.start(s,0);s.run.hp=9999999;
+  G.start(s,0);delete s.run.fighter;s.run.rules=57;s.run.hp=9999999;
   const mid=reload(s);
   assert.equal(mid.run.hp,G.stats(mid).hp);
-  s.run.hp=123;assert.deepEqual(reload(s).run,s.run);
+  s.run.hp=123;assert.deepEqual(reload(s).run,{...s.run,fighter:mid.run.fighter});
   const v191=role();v191.equip[2]=G.legend(v191,8,half);
   assert.deepEqual(reload(v191),v191);
 });

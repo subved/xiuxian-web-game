@@ -282,7 +282,6 @@
     function skillArt(p){
       const q=ease(p),a=p*tau;
       switch(ev.skill){
-        case '御剑追击':comet(p,gold,3);fan(p,gold,true);break;
         case '流云剑诀':comet(p,aqua,2);blade(85*q-59,8,-.28,.85,aqua);break;
         case '万剑归宗':
           seal(p,aqua,64);

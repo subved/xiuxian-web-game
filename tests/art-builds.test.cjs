@@ -30,7 +30,7 @@ test('同源只影响前两格，灵刺限额、雷印提前破防、碎冰和�
   const wood=book([5,3,18]),full={...unit,hp:1000};
   const burst=cast(wood,full),low=cast(book([5,3,18]),{...unit,hp:1});
   assert.ok(burst.notes.includes('灵刺'));assert.ok(!low.notes.includes('灵刺'));
-  assert.ok(Math.abs(burst.extra-low.extra-100*3.4*.27)<1e-6);
+  assert.ok(Math.abs(burst.extra-low.extra-100*3.4)<1e-6);
   const earth=book([6,7,8]);cast(earth);assert.ok(cast(earth).notes.includes('雷印破防'));
   const water=book([9,10,11]);cast(water);assert.ok(cast(water).notes.includes('碎冰'));
   const fire=book([14,13,24]);cast(fire);
@@ -142,7 +142,7 @@ test('流光双向凝剑，冷却仅自然递减，封招不消耗，下一次�
     }
     const basic=cast(book);assert.equal(basic.id,undefined);
     assert.equal(basic.arts.chain,'echo');assert.ok(basic.notes.includes('剑影追击'));
-    assert.ok(Math.abs(basic.extra-unit.atk*1.8*.27)<1e-7);
+    assert.ok(Math.abs(basic.extra-unit.atk*1.8)<1e-7);
     assert.equal(book.weave.echo,undefined);
     book.cd.fill(2);assert.equal(cast(book).extra,0);
   }

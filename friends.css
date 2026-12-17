@@ -265,3 +265,9 @@ dialog[data-page=chronicle] .popbody{padding:15px clamp(16px,4vw,25px) 21px}
 .yHeartScene blockquote{color:#7c3040;border-color:#ab5c59;background:#f6e7dc}
 .yHeartScene>.yTray{margin:14px 0 1px}
 .yHeartScene>.yTray .yBtn{min-height:42px;padding-inline:8px;flex:1 1 auto}
+
+.yAutoFight{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;background:linear-gradient(110deg,#e0eee7,#f8f1de);border:1px solid #346f5533;border-radius:8px;padding:8px 12px;color:#20514f;font-size:.85rem}
+.yAutoFight strong{margin-left:auto;font-family:var(--serif)}
+.yCharge{display:inline-flex;gap:4px;transform:skewX(-16deg)}
+.yCharge i{width:13px;height:9px;background:#d6dcd3;border:1px solid #9caf9e;border-radius:2px}
+.yCharge .lit{border-color:#9b6422;background:linear-gradient(160deg,#ffe4aa,#d19c4c)}

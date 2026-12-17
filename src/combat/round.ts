@@ -41,7 +41,6 @@ function snapshot(m:Match){
 }
 type History=ReturnType<typeof snapshot>;
 function alliesAttack(G:World,s:Character,m:Match,z:number,t:number,history:History){
-  const b=s.bonds!;
   let stop=false;
   const allies=alive(m);
   if(m.combo){
@@ -61,7 +60,8 @@ function alliesAttack(G:World,s:Character,m:Match,z:number,t:number,history:Hist
   const special=z===3&&t%3===1&&t>1;
   for(const u of allies){
     if(u.hp<=0||!m.hp)continue;
-    if(u.frozen){u.frozen--;continue}
+    const frozen=!!u.frozen;
+    if(frozen){u.frozen--;if(u.id>=0)continue}
     const living=alive(m);
     const low=living.slice().sort((a,c)=>health(a)-health(c))[0]!;
     const hero=m.team[0]!,guard=u.plan===2&&hero.hp?hero:low;
@@ -71,26 +71,18 @@ function alliesAttack(G:World,s:Character,m:Match,z:number,t:number,history:Hist
     history[m.team.indexOf(u)]!.cast=skill&&(u.id>=0||m.art>=0);
     let dmg=u.atk*(skill?1.55:1);
     if(u.id<0){
-      dmg+=u.atk*(m.pet+(m.artifact>=0?.14:0)+(b.heroRelic?.08:0)+Math.min(.2,b.heroArt*.03));
-      const q=m.moves;
-      if(q?.style===0&&t%3===0)dmg+=u.atk*q.potency*.26;
-      if(q?.style===3)dmg+=u.atk*Math.min(t,5)*q.potency*.22;
-      if(m.magic){
-        cast=G.raidCast(m.magic,u,m.hp,m.max,special);
-        history[0]!.cast=cast.id!==undefined;
-        if(cast.heal){
-          const excess=Math.max(0,cast.heal-u.max+u.hp);
-          if(q&&excess){dmg+=Math.min(.72*u.atk,excess*2.6);cast.notes.push('余疗追击')}
-          heal(u,u,cast.heal);
-        }
-        // A world boss resists hard control. Convert it to team mitigation.
-        if(cast.slow)cast.notes.push('迟滞');
-        if(q?.style===0&&t%3===0)cast.notes.push('剑气');
-        if(q?.style===3)cast.notes.push('毒伤 ×'+Math.min(t,5));
-        if(cast.id!==undefined)write(m,'主角 · '+G.spells[cast.id]!.name+' '+cast.notes.join(' · '));
-        else if(cast.arts?.chain==='echo')write(m,'主角 · 普攻 · '+cast.notes.join(' · '));
-        dmg+=cast.extra*(q ? .92 : 1);
-      }else if(skill&&m.art>=0)dmg+=u.atk*(G.spells[m.art]?.mul||1)*(.45+.1*m.mastery);
+      const book=(m.magic??m.archived)!;
+      cast=G.raidCast(book,u,m.hp,m.max,special,{
+        turn:t,frozen,shield:m.shield,rage:m.phase>0,def:Math.round(m.power*.9),
+        boss:m.kind!==3,elite:false,move:t%3===0||surgeAt(m,t)||!!chargedMove(m)
+      });
+      if(frozen){history[0]!.cast=false;continue}
+      history[0]!.cast=cast.id!==undefined;
+      if(cast.heal)heal(u,u,cast.heal);
+      if(cast.stun){stop=true;u.control++}
+      const title=cast.id===undefined?'普攻':G.spells[cast.id]!.name;
+      if(cast.id!==undefined||cast.notes.length)write(m,'主角 · '+title+(cast.critical?'暴击':'')+' '+cast.notes.join(' · '));
+      dmg=cast.damage;
     }else{
       if(u.plan===2||u.plan===3){guard.guard+=Math.round(u.def*.7);dmg*=.92}
       if(support&&skill){heal(u,low,low.max*(u.plan===6?.29:.14));dmg*=.65}
@@ -111,7 +103,7 @@ function alliesAttack(G:World,s:Character,m:Match,z:number,t:number,history:Hist
         write(m,user(u)+' · '+roster[u.id]!.skill);
       }
     }
-    hit(m,u,dmg*(1+aura+(m.weaken?.2:0)),u.plan===1||u.id===-1&&m.tactic===1);
+    hit(m,u,dmg*(1+aura+(m.weaken?.2:0)),u.plan===1);
   }
   const first=alive(m)[0];
   if(m.hp&&first&&(m.poison||m.burn)){
@@ -120,7 +112,7 @@ function alliesAttack(G:World,s:Character,m:Match,z:number,t:number,history:Hist
   }
   return {stop,aura,protector,cast};
 }
-function retaliate(G:World,m:Match,z:number,t:number,aura:number,protector:Unit|undefined,history:History,cast?:Cast,move?:Move){
+function retaliate(m:Match,z:number,t:number,aura:number,protector:Unit|undefined,history:History,cast?:Cast,move?:Move){
   const live=alive(m),strong=t%3===0;
   const pressure=m.rules!==undefined&&z>=0?(t>=11?30:t>=6?15:0):0;
   if(pressure&&(t===6||t===11))write(m,'首领威压 · 攻击提高 '+pressure+'%');
@@ -133,8 +125,7 @@ function retaliate(G:World,m:Match,z:number,t:number,aura:number,protector:Unit|
     live[t%live.length]!.frozen=1;
     if(z===5){m.charge=0;live[(t+1)%live.length]!.frozen=1}
   }
-  // In harder forms, charge a telegraphed party-wide strike one turn after
-  // the earliest combo. The player can hold charge, interrupt, or burst early.
+  // A full automatic combo blocks the telegraphed surge on this round.
   const surge=surgeAt(m,t),all=strong||m.phase===2||surge;
   const target=protector?.hp?protector:live[t%live.length]!;
   const marked=move?aimAt(move,live):target;
@@ -144,20 +135,20 @@ function retaliate(G:World,m:Match,z:number,t:number,aura:number,protector:Unit|
   if(howl)write(m,'狼啸 · 接下来两次攻击威力 +18%');
   if(bite){m.bleed={slot:m.team.indexOf(target),turns:2};write(m,'撕咬 · '+user(target)+'流血两轮')}
   for(const v of live){
-    const power=m.power*(1+pressure/100)*(1+m.phase*.18)*(m.weaken?.77:1)*(1-aura)*(m.ward?.96:1)*(z===8&&!howl?1.18:1)*(cast?.slow ? .82 : 1);
+    const power=m.power*(1+pressure/100)*(1+m.phase*.18)*(m.weaken?.77:1)*(1-aura)*(m.ward?.96:1)*(z===8&&!howl?1.18:1);
     const direct=all||target===v?Math.max(1,power*(all?.84:1.22)-v.def):0;
     const struck=!!move&&(move.aim==='all'||v===marked);
     history[m.team.indexOf(v)]!.hit=all||target===v||struck;
     if(struck&&move.effect==='dispel'){
       v.guard=0;
-      if(v.id<0&&m.magic?.weave)delete m.magic.weave.shell;
+      const weave=(m.magic??m.archived)?.weave;if(v.id<0&&weave)delete weave.shell;
     }
     const specialHit=struck?moveHit(m,move,v,power):0;
-    const extra=surge?Math.round(v.max*(m.difficulty===2?.23:.15)):0;
+    const mitigation=v.id<0&&cast?cast.guard:1;
+    const extra=surge?Math.round(v.max*(m.difficulty===2?.23:.15)*mitigation):0;
     const bleed=m.bleed&&m.team[m.bleed.slot]===v?v.max*.035:0;
-    let strike=(direct+specialHit+bleed+(z===2?v.max*.035:0)+(m.minions?m.power*.26:0))*(v.id<0&&cast?cast.guard:1);
-    if(v.id<0&&m.goldPill)strike*=G.X.goldGuard;
-    const w=m.magic?.weave;
+    let strike=(direct+specialHit+bleed+(z===2?v.max*.035:0)+(m.minions?m.power*.26:0))*mitigation;
+    const w=(m.magic??m.archived)?.weave;
     if(v.id<0&&w?.shell){
       const blocked=Math.min(w.shell,Math.round(strike));w.shell-=blocked;strike=Math.max(0,strike-blocked);
     }
@@ -167,9 +158,11 @@ function retaliate(G:World,m:Match,z:number,t:number,aura:number,protector:Unit|
     }
     const lost=hurt(v,strike+(m.combo?0:extra));
     total+=lost;
-    if(v.id<0&&cast?.reflect)back=Math.round(lost*cast.reflect);
-    if(v.id<0&&lost&&m.moves?.style===2){
-      back+=Math.round(v.max*m.moves.potency*2.45);
+    if(v.id<0){
+      if(cast&&lost)back=cast.thorns+Math.round(lost*cast.reflect);
+      if(!v.hp&&!m.phoenix&&(m.magic??m.archived)?.kit?.companion===6){
+        m.phoenix=true;v.hp=Math.ceil(v.max*.35);write(m,'神凰涅槃 · 重燃生机');
+      }
     }
   }
   if(m.bleed&&!--m.bleed.turns)delete m.bleed;
@@ -184,11 +177,11 @@ function retaliate(G:World,m:Match,z:number,t:number,aura:number,protector:Unit|
 }
 
 export const surgeAt=(m:Match,t=m.turn+1)=>!!m.difficulty&&t>=5&&t%4===1;
-export function resolveRound(G:World,s:Character,m:Match,manual:boolean){
+export function resolveRound(G:World,s:Character,m:Match){
   const t=++m.turn,z=m.kind===0&&m.formation===undefined?m.target:-1;
   if(m.formation===0&&t>1&&t%3===1){m.shield=Math.round(m.max*.14);write(m,'玄壁重铸')}
   const start=m.hp,phase=m.phase,history=snapshot(m);
-  m.combo=m.charge>=3&&(manual||m.auto);m.event=0;
+  m.combo=m.charge>=3;m.event=0;
   // Only a move already announced on the previous turn may resolve.
   // Natural surges have priority. A burst crossing both gates queues both.
   const q=m.moves,armed=surgeAt(m,t)?undefined:chargedMove(m);
@@ -203,7 +196,7 @@ export function resolveRound(G:World,s:Character,m:Match,manual:boolean){
       technique={index:q.used-1,name:armed.name,blocked,all:armed.aim==='all'};
       if(blocked){q.broken++;write(m,(stop?'封招':'合击')+'打断 · '+armed.name)}
     }
-    if(!stop)retaliate(G,m,z,t,aura,protector,history,cast,m.combo?undefined:armed);
+    if(!stop)retaliate(m,z,t,aura,protector,history,cast,m.combo?undefined:armed);
   }
   const deltas=m.team.map((u,i)=>u.dealt-history[i]!.damage);
   m.focus=deltas.reduce((best,v,i)=>v>deltas[best]!?i:best,0);

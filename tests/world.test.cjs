@@ -299,7 +299,18 @@ for(const risk of [false,true])test('五宗从新档走完九境与十处秘境 
     let s=G.fresh(0,half);
     G.chooseRole(s,'female','云舒');
     G.join(s,school);G.learn(s,G.schoolArts[school][0].id);G.breathe(s);
-    function upgrade(){
+    function upgrade(refit){
+      // A forged weapon can outrank an unrefined drop even when the new base
+      // is much stronger. Invest spare materials before comparing on a stall.
+      if(refit){
+        for(const old of s.equip){
+          if(!old||old.q===5)continue;
+          const best=s.bag.filter(g=>g.slot===old.slot&&g.value>old.value*1.15)
+            .sort((a,b)=>b.value-a.value)[0];
+          if(!best)continue;
+          while(best.forge<old.forge&&!G.forgeItem(s,best.id,forgeRoll)){}
+        }
+      }
       if(s.bag.length)G.recycle(s,G.recycleList(s).map(g=>g.id));
       G.equipAll(s);
       const ids=G.schoolArts[school].slice(0,2).map(sp=>sp.id);
@@ -322,8 +333,10 @@ for(const risk of [false,true])test('五宗从新档走完九境与十处秘境 
         if(s.buffs[1]<=s.clock&&s.pills[1])G.consume(s,1);
         assert.equal(G.start(s,z),'');
         G.advance(s,s.clock+(z===0?1800000:600000),rng);
-        if(s.run)G.finish(s,'leave');
-        upgrade();
+        G.setRepeat(s,false);
+        if(s.run)G.advance(s,s.clock+120000,rng);
+        assert.equal(s.run,null,'停在一整轮的结尾');G.setRepeat(s,true);
+        upgrade(!risk&&k>=20);
       }
       assert(s.clears[z]>=5,G.schools[school].name+' · '+G.zones[z].name);
     }
