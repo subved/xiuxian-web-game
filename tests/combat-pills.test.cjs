@@ -113,6 +113,43 @@ test('药效管理中显示一攻一守，零库存仍可恢复，切换不消�
   assert.deepEqual(t.paths.pausedPills,{5:10*min,7:10*min});
 });
 
+test('洞府只列生效中的一攻一守一修，计时刷新保留按钮和两个原有入口',()=>{
+  const s=ready();
+  for(const id of [1,4,6,7])assert.equal(take(s,id),'');
+  assert.equal(G.consume(s,2),'');assert.equal(X.drink(s,0),'');
+  const p=ui({[key]:JSON.stringify(s)}),get=q=>p.document.querySelector(q);
+  const strip=get('#effects'),doses=()=>Array.from(strip.querySelectorAll('button'));
+  assert.deepEqual(doses().map(b=>b.querySelector('b').textContent),['破妄丹','玄甲丹','凝元丹']);
+  const [attack,defense,practice]=doses();
+  assert.ok(strip.classList.contains('full'));
+  assert.equal(attack.lastElementChild.textContent,'10:00');
+  p.step(1000);
+  assert.equal(doses()[0],attack);
+  assert.equal(attack.lastElementChild.textContent,'09:59');
+  assert.match(defense.getAttribute('aria-label'),/玄甲丹.*9分59秒.*药效管理/);
+  assert.match(practice.getAttribute('aria-label'),/凝元丹.*9分59秒.*修速明细/);
+  p.click('#effects [data-a=rates]');assert.match(get('#practiceBody').textContent,/凝元丹.*清心丹/s);
+  p.click('#popup .cross');p.click('#effects [data-kind=defense]');
+  assert.equal(get('#sheet .craftTabs .chosen').textContent,'药效管理');
+  p.click('#nav-home');
+  p.step(10*min-1000);
+  assert.equal(doses().length,1);assert.match(strip.textContent,/清心丹10:00/);
+  assert.ok(!strip.classList.contains('full'));
+  p.step(10*min);assert.equal(strip.innerHTML,'');
+});
+
+test('洞府长时药效显示时分或天时，倒计时在一小时内恢复分秒，满级隐藏修炼丹',()=>{
+  const s=ready();s.buffs[1]=s.clock+60*min;s.paths.effects[1]=s.clock+26*60*min;
+  s.paths.effects[0]=s.clock+125*min;
+  const p=ui({[key]:JSON.stringify(s)}),timers=()=>Array.from(p.document.querySelectorAll('#effects button'),b=>b.lastElementChild.textContent);
+  assert.deepEqual(timers(),['1时00分','1天2时','2时05分']);
+  p.step(1000);assert.deepEqual(timers(),['59:59','1天1时','2时04分']);
+  s.lv=G.MAX;
+  const strip=ui({[key]:JSON.stringify(s)}).document.querySelector('#effects');
+  assert.equal(strip.querySelectorAll('button').length,2);
+  assert.equal(strip.querySelector('[data-a=rates]'),null);
+});
+
 test('赤阳攻击提高一成，破妄加十五个百分点，配方与药效管理显示相同数值',()=>{
   const s=ready(),p=ui({[key]:JSON.stringify(s)});
   p.click('#app header [data-a=pills]');

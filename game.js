@@ -260,6 +260,43 @@ function logText(l){
   // Older saves could record a confession in the forest victory log.
   return safe(l.text==='青竹林救下许青筠，她对你一见倾心。'&&!G.Bonds.canRomance(s,G.Bonds.bambooId)?'青竹林救下许青筠 · 好感 800':l.text);
 }
+function doseClock(ms){
+  const sec=Math.ceil(ms/1000),min=Math.floor(sec/60),hours=Math.floor(min/60);
+  const two=n=>String(n).padStart(2,'0');
+  const days=Math.floor(hours/24);
+  if(days>=100)return days>999?'999天+':days+'天';
+  if(days)return days+'天'+hours%24+'时';
+  if(hours)return hours+'时'+two(min%60)+'分';
+  return two(min)+':'+two(sec%60);
+}
+function drawDoses(max){
+  const doses=[];
+  for(const group of X.pillGroups){
+    const id=X.activePill(s,group);
+    if(id<0)continue;
+    const end=id===1?s.buffs[1]:s.paths.effects[id-3];
+    doses.push({id,name:X.battlePills[id].name,kind:group===X.pillGroups[0]?'attack':'defense',left:end-s.clock});
+  }
+  const essence=s.paths.effects[0]>s.clock;
+  if(!max&&(essence||s.buffs[2]>s.clock)){
+    const end=essence?s.paths.effects[0]:s.buffs[2];
+    doses.push({id:essence?3:2,name:essence?X.medicines[0][0]:G.pills[2].name,kind:'practice',left:end-s.clock});
+  }
+  // Keep the touch targets and keyboard focus stable while the timers tick.
+  html('effects',doses.map(({id,name,kind})=>{
+    const practice=kind==='practice';
+    return `<button class="buff${practice?'':' battleDose'}" data-a="${practice?'rates':'battleDoses'}" data-kind="${kind}" id="dose-${id}"><b>${name.slice(0,-1)}<span>丹</span></b><span id="doseTime-${id}"></span></button>`;
+  }).join(''));
+  $('effects').classList.toggle('full',doses.length===3);
+  for(const {id,name,kind,left} of doses){
+    const button=$('dose-'+id),label=name+' · 剩余'+duration(left)+' · '+(kind==='practice'?'修速明细':'药效管理');
+    if(button.title!==label){
+      button.title=label;
+      button.setAttribute('aria-label',label);
+      put('doseTime-'+id,doseClock(left));
+    }
+  }
+}
 function drawHUD(){
   const p=G.stats(s),level=G.rank(s.lv),cap=G.need(s.lv),max=s.lv===G.MAX,full=G.ready(s);
   const gate=G.atGate(s),target=G.realms[G.realm(s.lv)+1];
@@ -286,16 +323,7 @@ function drawHUD(){
   const m=G.missions[s.quest],done=m&&m[3](s);
   html('task',icon(3)+`<span><strong>${m?'仙途指引':'仙途圆满'}</strong><small class="${done?'ready':''}">${m?(done?'领取奖励 · 灵石 ×'+m[4]:m[1]):'查看成就'}</small></span>`);
   html('lines',s.logs.slice(0,3).map(l=>`<span class="${safe(l.tone)}"><time>${time(l.time)}</time>${logText(l)}</span>`).join(''));
-  const effects=[];
-  for(const group of X.pillGroups){
-    const id=X.activePill(s,group);
-    if(id<0)continue;
-    const left=(id===1?s.buffs[1]:s.paths.effects[id-3])-s.clock;
-    effects.push(btn('battleDoses','<b>'+X.battlePills[id].name+'</b>'+shortTime(left),'buff battleDose'));
-  }
-  const essence=s.paths.effects[0]>s.clock;
-  if(!max&&(essence||s.buffs[2]>s.clock))effects.push(btn('rates',icon(essence?2:13)+duration((essence?s.paths.effects[0]:s.buffs[2])-s.clock),'buff'));
-  html('effects',effects.join(''));
+  drawDoses(max);
   const zone=s.run?.z??s.result?.z??G.zones.reduce((i,z)=>G.lock(s,z.i)?i:z.i,0);
   const tower=s.run?.tower||s.result?.tower;
   const vow=s.run?.vow||s.result?.vow;
@@ -1234,7 +1262,7 @@ function loadReport(){
     <div class="actions">${btn('settings','返回设置')}${btn('close','知道了','btn primary')}</div>`,'loadReport');
 }
 function settings(){
-  popup('洞府设置',`<div class="avHead"><small>${testing?'PixiJS 试玩 · V20.67':'仙府英姿　·　V20.67'}</small><strong>声画与观想</strong></div>
+  popup('洞府设置',`<div class="avHead"><small>${testing?'PixiJS 试玩 · V20.68':'仙府英姿　·　V20.68'}</small><strong>声画与观想</strong></div>
     ${testing?'<div class="rule"><span>独立试玩存档</span>'+btn('trial-report','查看试玩报告','link')+'</div>':''}
     <div class="avMenu">${btn('fx-sound',ico(s.quiet?'mute':'audio')+'音乐与音效','avCell') }${btn('fx-graphic',ico('cog')+'画质与省电','avCell')}
     ${btn('fx-show',ico('sword')+'演武观景','avCell') }${btn('fx-gallery',ico('lotus')+'破境回顾','avCell')}</div>
