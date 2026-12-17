@@ -38,7 +38,7 @@ async function main(){
   const {art}=require('./offscreen.cjs');
   for(const [name,img] of images)art.install(name,img);
   require(path.join(base,'motion.js'));const motion=window.YunMotion;
-  require(path.join(base,'pixi/engine.js'));
+  require(path.join(base,require(path.join(base,'release.json')).engine));
   let clock=0,active,layer,scene,disposed=0;
   const renderer=await window.YunPixiFactory(art,()=>assert.fail('unexpected loss'));
   const root={Yun:G,YunScenery:art,YunMotion:motion,YunBattle:{scenes:{mount(room){

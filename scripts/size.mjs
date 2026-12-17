@@ -5,7 +5,7 @@ import {gzipSync} from 'node:zlib';
 const root=resolve('dist');
 const files=readdirSync(root,{recursive:true}).filter(f=>statSync(resolve(root,f)).isFile());
 const page=readFileSync(resolve(root,'index.html'),'utf8');
-const {folder}=JSON.parse(readFileSync(resolve(root,'release.json'),'utf8'));
+const {folder,engine}=JSON.parse(readFileSync(resolve(root,'release.json'),'utf8'));
 function report(label,names,transfer=false){
   const resources=[...new Set(names)];
   let bytes=0,encoded=0;
@@ -37,9 +37,9 @@ add('  选角原图与界面就绪','art/wanderer.webp',...shell);
 add('  进入洞府',...shell,small('icons'),small('route-0'),'art/mobile.webp','art/bonds/nav.webp');
 const common=['art/mountain-lords.webp',small('scene-0')];
 const classic=[...assets,...common,'art/sword-jade.webp','art/entry-0.webp','art/legends8.webp',
-  'pixi/engine.js','art/duel8.webp','art/legends0.webp','art/duel0.webp'];
+  engine,'art/duel8.webp','art/legends0.webp','art/duel0.webp'];
 add('  山海六境',...common,'art/dot/h0.webp','art/dot/m0.webp');
-add('  青竹林首战（点阵）','pixi/engine.js');
+add('  青竹林首战（点阵）',engine);
 report('  第一场战斗（原画，含下一组预取）',classic,true);
 const {garden,books}=JSON.parse(readFileSync(resolve(root,'release.json'),'utf8'));
 report('仙府男修与沈清霜', [0,2].map(i=>'art/bonds/'+garden+'/'+i+'.webp'),true);

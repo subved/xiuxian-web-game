@@ -93,10 +93,6 @@ export async function packEntry(page,shared){
   const launch=await bundle('launch',['cloud.js','game.js']);
   const timbres=await bundle('timbres',['timbres.js']);
   const sound=await bundle('sound',['orchestra.js','soundscape.js']);
-  const listen=(await read('listen.html')).replace(/<script defer src="orchestra[.]js[^]*?(?=<script defer src="listen[.]js)/,
-    `<script defer src="${timbres}"></script>\n<script defer src="${sound}"></script>\n`);
-  assert.ok(listen.includes(timbres)&&listen.includes(sound));
-  await writeFile('dist/listen.html',listen);
   const worker=await read('settlement.worker.js');
   const imports=worker.match(/\.importScripts\(([^)]*)\)/);
   assert.deepEqual(JSON.parse('['+imports[1]+']').map(u=>u.split('?')[0]),core);

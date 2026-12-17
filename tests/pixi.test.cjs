@@ -9,7 +9,6 @@ const src=name=>fs.readFileSync(path.join(process.env.GAME_DIST||root,name),'utf
 let page,controls;
 const engineSelector=process.env.GAME_DIST?'script[src^="pack/engine-"]':'script[src^="pixi/engine.js"]';
 before(async()=>{
-  if(process.env.GAME_DIST){page=src('pixi/index.html');controls=src('battle.js');return}
   const {trialPage}=await import('../scripts/trial.mjs');
   page=await trialPage(src('index.html'));controls=src('battle.js');
 });

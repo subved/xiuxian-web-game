@@ -1,12 +1,12 @@
-# 云岫问仙 · 仙府英姿 V20.46
+# 云岫问仙 · 仙府英姿 V20.47
 
 V19.7 修复寒月洞和大荒泽的过期护盾，主备均无法读取时暂停写档。可在存档保护页导出原文件，恢复云端历史，或确认后新建。
 
 一款可在手机和电脑浏览器中运行的中文单机放置修仙游戏。从栖云峰炼气一重开始，边静修边探索秘境，最高修至渡劫九重。
 
-[进入正式版](https://yunxiu-wenxian.web.app/)　[PixiJS 战斗试玩版](https://yunxiu-wenxian.web.app/pixi/)　[试听音乐和提示音](https://yunxiu-wenxian.web.app/listen.html)
+[进入正式版](https://yunxiu-wenxian.web.app/)　[网络测速](https://yunxiu-wenxian.web.app/speed.html)
 
-正式发布目标为 Firebase Hosting 的 [yunxiu-wenxian.web.app](https://yunxiu-wenxian.web.app/)，源码保存在 [subved/xiuxian-web-game](https://github.com/subved/xiuxian-web-game) 的 `main` 分支。后续版本只发布到 Firebase，离线包按需制作。
+正式发布目标为 Firebase Hosting 的 [yunxiu-wenxian.web.app](https://yunxiu-wenxian.web.app/)，源码保存在 [subved/xiuxian-web-game](https://github.com/subved/xiuxian-web-game) 的 `main` 分支。Firebase 负责游戏入口和账号服务，可选的 Cloudflare Workers 线路只分发静态资源。
 
 **迁移角色**　请在原设备、原浏览器打开[旧站](https://yunxiu-wenxian-su.soft-apple-1848.chatgpt.site/)，从「设置与存档」导出 JSON。在新网址的选角页点「导入本机存档」。确认道号、境界、装备和道侣后再上传云端。浏览器会按网址分别保存本机进度。
 
@@ -18,7 +18,7 @@ V19.7 修复寒月洞和大荒泽的过期护盾，主备均无法读取时暂�
 python3 -m http.server 8080 --bind 127.0.0.1
 ```
 
-主游戏保留可直接打开的静态入口。开发和发布使用 Vite 与 TypeScript。直接打开本地文件时使用分批离线结算，完整的对比测试页在构建后的在线版提供。
+主游戏保留可直接打开的静态入口。开发和发布使用 Vite 与 TypeScript。直接打开本地文件时使用分批离线结算，开发时用 `npm run dev` 启动本地服务，打开 `/pixi/`、`/lab/` 或 `/listen.html`。这些页面仅供本地验证。
 
 ## 初入仙途
 
@@ -28,6 +28,12 @@ python3 -m http.server 8080 --bind 127.0.0.1
 4. 每处秘境有 11 至 15 场战斗。点关卡头像可看对手属性和技能。普通妖兽、精英、首领都有招式。进入后自动交战，可切换倍速和连战。每档难度首次通关必得装备、丹药和精魄，重复通关按概率掉落。战败或撤离会保留已获得的物品。
 5. 在行囊一键穿戴，再点具体装备强化。旧装备保留自己的强化等级，换上的装备按自身等级计算。点击钟意的装备可以锁定，防止满包或批量分解时丢失。
 6. 新角色默认开启自动连战，在线默认 3 倍速。战斗页和「洞府设置」均可切换 1 倍与 3 倍。通关或战败后按原难度从第一关重新挑战。关闭连战后打完本轮即停，撤离则立即停止。
+
+## V20.47 · 精简正式发布包
+
+正式站保留游戏首页和网络测速页。移除 PixiJS 试玩、战斗帧率对比和音乐试听三个独立入口。正式版继续按需加载 PixiJS，保留 Canvas 回退和游戏内音效。
+
+支持可选的 [Cloudflare Workers 静态资源线路](docs/workers.md)。绑定项目地址后，在「洞府设置 → 切换线路」查看第三条线路。点击面板后才开始测速。未绑定时继续使用原有两个入口。资源版本或文件校验失败时不会使用不匹配的内容。
 
 ## V20.46 · 修行提速与逆天改命
 
@@ -536,7 +542,7 @@ node tests/endgame.cjs 500
 
 八个场景分别按 1884 年版《Chinese Music》中的公版曲谱选段重新编配。加入弦乐、箫、琴、筝、扬琴、阮和打击乐，切换页面再回来时接着之前的位置播放。配乐与音效均在本地合成。
 
-[直接试听](https://yunxiu-wenxian.web.app/listen.html) · [配乐出处、声道与测试说明](docs/sound-v13.8.md)
+直接试听（本地 `/listen.html`） · [配乐出处、声道与测试说明](docs/sound-v13.8.md)
 
 ## V13.7 · 修为问道
 
@@ -548,7 +554,7 @@ node tests/endgame.cjs 500
 
 ## V13.6 · PixiJS 独立试玩
 
-手机打开 [战斗试玩版](https://yunxiu-wenxian.web.app/pixi/)，可在真实连战时切换 PixiJS 和 Canvas。首次访问会尝试复制当前浏览器中的正式版角色，之后分别保存。没有角色时，选择形象后点击「3 倍试战」即可进入青竹林。
+手机打开 战斗试玩版（本地 `/pixi/`），可在真实连战时切换 PixiJS 和 Canvas。首次访问会尝试复制当前浏览器中的正式版角色，之后分别保存。没有角色时，选择形象后点击「3 倍试战」即可进入青竹林。
 
 建议选固定画质，在同一秘境用相同倍速各打至少 20 秒，点击顶部帧率查看或复制报告。显示「已回退 · Canvas」时，请先检查浏览器的 WebGL 支持。V13.6 的正式版使用 Canvas 2D，V14.0 起会优先加载 PixiJS。
 
@@ -560,7 +566,7 @@ node tests/endgame.cjs 500
 
 打开「洞府设置 → 画质与省电」，可以自动选档或手动切换省电、流畅、高清和极致。默认开启 5 分钟无操作后自动省电，重新操作恢复原画质。该版本的正式战斗使用 Canvas 2D。
 
-[本机战斗帧率对比](https://yunxiu-wenxian.web.app/lab/index.html) · [性能记录、兼容性及构建说明](docs/mobile-v13.5.md)
+本机战斗帧率对比（本地 `/lab/index.html`） · [性能记录、兼容性及构建说明](docs/mobile-v13.5.md)
 
 ## V12.0 · 仙韵万象（历史版本）
 

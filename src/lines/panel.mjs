@@ -1,4 +1,4 @@
-import {sites, channel, workerPath, download} from './common.mjs';
+import {sites, channel, workerPath, download, mirror, mirrorLine, validLine, samplePath} from './common.mjs';
 
 const home = sites.indexOf(location.origin);
 if (home >= 0 && ['/', '/index.html'].includes(location.pathname)) setup();
@@ -11,7 +11,16 @@ function setup() {
     return;
   }
   const status = $('lineStatus'), help = $('lineHelp');
-  const note = '耗时为本机单次下载首页的时间。选定线路失效时会尝试原入口。';
+  if (mirror) {
+    const row = rows[0].cloneNode(true);
+    row.querySelector('b').textContent = '线路三';
+    row.querySelector('span').textContent = 'Cloudflare · 仅资源';
+    $('lineOptions').append(row);
+    rows.push(row);
+    $('lineDetails').textContent = '线路三仅切换图片、脚本和样式。网址、角色存档和登录状态保持不变。';
+  }
+  const note = mirror ? '耗时为校验版本后下载同一张图片的时间。资源异常时自动回到原入口。'
+    : '耗时为本机单次下载首页的时间。选定线路失效时会尝试原入口。';
   let service;
   try { service = navigator.serviceWorker } catch { /* Storage may be blocked in a WebView. */ }
   let line = home, busy = false, generation = 0, checks = [], usable = false;
@@ -40,7 +49,7 @@ function setup() {
       const finish = value => {
         clearTimeout(timer);
         port.port1.close();
-        if (value?.line === 0 || value?.line === 1) resolve(value);
+        if (validLine(value?.line)) resolve(value);
         else reject(Error('worker'));
       };
       const timer = setTimeout(() => finish(null), 3500);
@@ -83,7 +92,7 @@ function setup() {
       if (result.line !== i) throw Error('line');
       line = result.line;
       help.hidden = true;
-      say('已切换到线路' + (i === 0 ? '一' : '二') + '，下次请求新资源时生效。');
+      say('已切换到' + rows[i].querySelector('b').textContent + '，下次请求新资源时生效。');
       // During a failed initial load the game has not mounted yet. Only then
       // reload the same URL. Never discard a character editor or live game.
       if (!document.body.hasAttribute('data-hero') && !document.querySelector('#popup[open]'))
@@ -107,14 +116,28 @@ function setup() {
     const controller = new AbortController();
     checks[i] = {controller};
     const timer = setTimeout(() => controller.abort(), 8000);
-    const start = performance.now();
+    let start = performance.now();
     try {
-      const {version} = await download(sites[i] + '/', 'html',controller.signal,true);
+      const external = i === mirrorLine;
+      const origin = external ? mirror : sites[i];
+      const result = await download(origin+(external?'/line.json':'/'), external?'json':'html', controller.signal, true);
       if (round !== generation) return;
+      const {version,build} = external ? JSON.parse(new TextDecoder().decode(result.body)) : result;
+      if (version !== document.documentElement.dataset.version) {
+        checks[i] = {error:true,text:'版本不同 · V'+version};
+        return;
+      }
+      if (external && build !== __CF_BUILD__) {
+        checks[i] = {error:true,text:'资源尚未同步'};
+        return;
+      }
+      if (mirror) {
+        start = performance.now();
+        await download(origin+samplePath, 'image', controller.signal, true, __CF_SAMPLE__);
+        if (round !== generation) return;
+      }
       const ms = Math.round(performance.now() - start);
-      checks[i] = version === document.documentElement.dataset.version
-        ? {ok:true,text:ms+' ms · V'+version}
-        : {error:true,text:'版本不同 · V'+version};
+      checks[i] = {ok:true,text:ms+' ms · V'+version};
     } catch {
       if (round !== generation) return;
       checks[i] = {error:true,text:controller.signal.aborted ? '连接超时' : '暂时无法连接'};
@@ -131,7 +154,7 @@ function setup() {
     help.hidden = true;
     say(note);
     render();
-    sites.forEach((_,i) => probe(i,round));
+    rows.forEach((_,i) => probe(i,round));
     try {
       if (!service || !window.caches || (service.controller && !own(service.controller))) throw Error('unsupported');
       const current = service.controller ? await call(service.controller,'read') : {line:home};

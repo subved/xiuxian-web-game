@@ -1,6 +1,11 @@
 // Only these two public domains receive the same Firebase Hosting deployment.
 // Never accept a host from a query string, a message, or a saved character.
 export const sites = ['https://yunxiu-wenxian.web.app', 'https://yunxiu-wenxian.firebaseapp.com'];
+// The optional third line is a build-time asset mirror, never a game origin.
+export const mirror = typeof __CF_ORIGIN__ === 'string' ? __CF_ORIGIN__ : '';
+export const mirrorLine = sites.length;
+export const validLine = i => Number.isInteger(i) && i >= 0 && (i < sites.length || (i === mirrorLine && !!mirror));
+export const samplePath = '/art/dot/c0.webp';
 export const workerPath = '/line-worker.js';
 export const channel = 'yunxiu-lines-v1';
 
@@ -28,12 +33,12 @@ export function assetKind(request, origin) {
       /^\/pack\/[a-z]+-[a-f0-9]{16}(?:\/(?:\d+|mail))?\.js$/.test(path)) return 'js';
 }
 
-export async function download(url, kind, signal, probe = false) {
+export async function download(url, kind, signal, probe = false, integrity = '') {
   const response = await fetch(url, {mode:'cors', credentials:'omit', redirect:'error',
-    referrerPolicy:'no-referrer', cache:probe || kind === 'html' ? 'no-store' : 'default', signal});
+    referrerPolicy:'no-referrer', integrity, cache:probe || kind === 'html' ? 'no-store' : 'default', signal});
   const type = (response.headers.get('content-type') || '').split(';')[0].trim().toLowerCase();
   const accepted = {html:['text/html'], js:['text/javascript','application/javascript'],
-    css:['text/css'], image:['image/webp','image/png']};
+    json:['application/json'], css:['text/css'], image:['image/webp','image/png']};
   if (response.status !== 200 || !accepted[kind].includes(type)) throw Error('type');
   const body = await response.arrayBuffer();
   if (!body.byteLength) throw Error('empty');

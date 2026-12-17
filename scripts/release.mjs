@@ -14,14 +14,14 @@ async function refresh(file){
 }
 for(const file of ['index.html','src/settlement.worker.ts','lab/main.ts','game.js'])await refresh(file);
 export async function manifest({packs,folder,books,garden,engine,replay}){
-  const page=await read('dist/index.html'),other=await read('dist/pixi/index.html');
+  const page=await read('dist/index.html');
   const worker=await read('dist/settlement.worker.js');
   const packed=new Set(Object.values(packs).flat());
   const scripts=files.filter(f=>!packed.has(f)).map(f=>f==='settlement.worker.js'?replay:f+'?v=v'+version)
     .concat(Object.keys(packs),engine);
   for(const url of scripts){
     await read('dist/'+url.split('?')[0]);
-    assert.ok(page.includes(url)&&other.includes(url),url);
+    assert.ok(page.includes(url),url);
   }
   const model=Object.keys(packs).find(k=>k.startsWith('pack/model-'));
   assert.ok(worker.includes(model));

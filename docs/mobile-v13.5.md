@@ -1,6 +1,6 @@
 # 轻云入梦 · V13.5
 
-[进入游戏](https://yunxiu-wenxian.web.app/)　[本机战斗帧率对比](https://yunxiu-wenxian.web.app/lab/index.html)
+[进入游戏](https://yunxiu-wenxian.web.app/)　本机战斗帧率对比（本地 `/lab/index.html`）
 
 ## 本次决定
 

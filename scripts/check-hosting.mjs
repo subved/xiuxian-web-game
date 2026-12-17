@@ -1,4 +1,4 @@
-// Check the actual public files, including the SDK and both secondary entry points.
+// Check the actual public files, including the SDK, battle engine and speed test.
 import {readFile, readdir} from 'node:fs/promises';
 import {createHash} from 'node:crypto';
 import {setTimeout as pause} from 'node:timers/promises';
@@ -25,7 +25,9 @@ async function visit(folder){
   }
 }
 await visit('');
-const expected=['index.html','release.json','dungeon.js','world.js','paths.js','road.js','journey.js','presentation.js','timbres.js','soundscape.js','combat-fx.js','bonds.js','friends.js','alliance.js','style.css','journey.css','friends.css','chronicles.js','whispers.js','hearts.js','chambers.js','game.js','cloud.js','cloud-firebase.js','settlement.worker.js','guide.js','art/master-qingyun.webp','art/google-signin.png','art/bonds/a20.webp','art/bonds/c20.webp','art/bonds/i20.webp','art/bonds/p20.webp','pixi/index.html','pixi/engine.js','lab/index.html','listen.html','speed.html'];
+assert.deepEqual(files.filter(f=>/\.html?$/i.test(f)).sort(),['index.html','speed.html']);
+assert.ok(!files.some(f=>/^(pixi\/|lab\/|listen\.)/i.test(f)),'发布包含开发专用文件');
+const expected=['index.html','release.json','dungeon.js','world.js','paths.js','road.js','journey.js','presentation.js','timbres.js','soundscape.js','combat-fx.js','bonds.js','friends.js','alliance.js','style.css','journey.css','friends.css','chronicles.js','whispers.js','hearts.js','chambers.js','game.js','cloud.js','cloud-firebase.js','settlement.worker.js','guide.js','art/master-qingyun.webp','art/google-signin.png','art/bonds/a20.webp','art/bonds/c20.webp','art/bonds/i20.webp','art/bonds/p20.webp','speed.html'];
 const release=await json('dist/release.json');
 assert.ok(!files.includes('art/bonds/garden.webp'),'不再发布旧版仙府图集');
 expected.push('line-worker.js');
@@ -63,7 +65,9 @@ for(const [edition,ids] of Object.entries({'v20.9':[1,9,17],'v20.11':[0,6,8,18]}
 const page=await readFile(join(dir,'index.html'),'utf8');
 assert.ok(page.includes('云岫问仙')&&page.includes('id="app"'));
 assert.ok(page.includes('id="linePicker"')&&page.includes('id="lineOpen"')&&page.includes('id="linePanel"'));
-assert.ok(!(await readFile(join(dir,'pixi/index.html'),'utf8')).includes('id="linePicker"'));
+assert.ok(!/data-lab="on"|data-edition="pixi"|id="trialBar"/.test(page));
+const renderer=await readFile(join(dir,release.engine),'utf8');
+assert.ok(renderer.includes('YunPixiFactory')&&!renderer.includes('YunLabPainter'),'正式渲染引擎错误');
 for(const [,asset] of page.matchAll(/(?:src|href)="([^"?#]+)/g)){
   if(!asset.includes(':'))assert.ok(files.includes(asset),'首页缺失 '+asset);
 }

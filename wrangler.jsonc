@@ -1,0 +1,12 @@
+{
+  "name": "yunxiu-assets",
+  "compatibility_date": "2026-07-01",
+  "workers_dev": true,
+  "preview_urls": false,
+  "build": { "command": "npm run build:workers" },
+  "assets": {
+    "directory": "./build/worker-assets",
+    "html_handling": "none",
+    "not_found_handling": "none"
+  }
+}

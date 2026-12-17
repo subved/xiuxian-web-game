@@ -16,9 +16,9 @@ function digest(){
 }
 // The offscreen harness supplies a single WebGL context per process.
 async function lab(){
-  require('../../dist/pixi/engine.js');
+  require('../../pixi/engine.js');
   const {createCanvas}=require('@napi-rs/canvas');
-  // The comparison page must be able to use this exact build too.
+  // Only the development build contains the comparison painter.
   const card=createCanvas(60,48),brush=card.getContext('2d');
   brush.fillStyle='#fafafa';brush.fillRect(0,0,60,48);
   const sample={image:card,x:100,y:90,angle:0,scale:1,alpha:1};
@@ -38,7 +38,7 @@ async function main(){
     const image=await loadImage(path.join(__dirname,'../../dist/art/'+name+'.webp'));
     art.install(name,image);
   }
-  require('../../dist/pixi/engine.js');
+  require('../../dist/'+require('../../dist/release.json').engine);
   const engine=await window.YunPixiFactory(art,()=>{throw Error('lost context')});
   const frames=new Set();
   for(const z of G.zones){

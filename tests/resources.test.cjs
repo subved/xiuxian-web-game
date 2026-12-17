@@ -1,13 +1,12 @@
 'use strict';
 const test=require('node:test'),assert=require('node:assert/strict');
-const {readFileSync}=require('node:fs'),path=require('node:path'),vm=require('node:vm');
+const {readFileSync,existsSync}=require('node:fs'),path=require('node:path'),vm=require('node:vm');
 const root=path.resolve(process.env.GAME_DIST||path.join(__dirname,'..'));
 const read=name=>readFileSync(path.join(root,name),'utf8');
 
-test('正式版、试玩版、试听和离线结算共用相同资源地址',async()=>{
+test('正式版按需加载战斗引擎，测试页仅在开发环境提供',async()=>{
   const page=read('index.html');
-  const trial=process.env.GAME_DIST?read('pixi/index.html'):
-    await (await import('../scripts/trial.mjs')).trialPage(page);
+  const trial=await (await import('../scripts/trial.mjs')).trialPage(page);
   const shared=[...page.matchAll(/(?:src|href)="([^"]+\.(?:js|css|webp)(?:\?[^"]+)?)"/g)].map(m=>m[1]);
   for(const url of shared)assert.ok(trial.includes('"../'+url+'"'),url);
   const models=['paths','road','dungeon','bonds','world'].map(n=>n+'.js');
@@ -34,14 +33,19 @@ test('正式版、试玩版、试听和离线结算共用相同资源地址',asy
   for(const file of ['orchestra','timbres','soundscape']){
     const url=process.env.GAME_DIST?shared.find(u=>u.startsWith(file==='timbres'?'pack/timbres-':'pack/sound-')):
       shared.find(u=>u.startsWith(file+'.js?'));
-    assert.ok(url&&read('listen.html').includes(url),url);
+    assert.ok(url);
+    if(!process.env.GAME_DIST)assert.ok(read('listen.html').includes(url),url);
   }
   assert.ok(!page.includes('engine.js'));
   assert.ok(!page.includes('art/fate.webp'));
   if(process.env.GAME_DIST){
     const {engine}=JSON.parse(read('release.json'));
-    assert.ok(page.includes('data-engine="'+engine+'"')&&trial.includes('src="../'+engine+'"'));
-    assert.equal(read(engine),read('pixi/engine.js'));
+    assert.ok(page.includes('data-engine="'+engine+'"'));
+    assert.ok(read(engine).includes('YunPixiFactory'));
+    assert.ok(!read(engine).includes('YunLabPainter'));
+    assert.doesNotMatch(page,/data-lab="on"|id="trialBar"|data-edition="pixi"/);
+    for(const name of ['pixi','lab','listen.html','listen.js','listen.css'])
+      assert.equal(existsSync(path.join(root,name)),false,name);
   }else assert.ok(read('battle.js').includes('pixi/'+trial.match(/src="(engine\.js\?[^"]+)"/)[1]));
 });
 

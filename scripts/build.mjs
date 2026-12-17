@@ -1,12 +1,12 @@
-import {manifest,shared} from './release.mjs';
+import {cloudflareOrigin,trustedOrigin,inventory,mirrorRoot} from './mirror.mjs';
+import {manifest,shared,version} from './release.mjs';
 import {installLines} from './lines.mjs';
 import {packBooks} from './books.mjs';
 import {packSprites,packGarden} from './sprites.mjs';
 import {packEntry} from './entry.mjs';
-import { publishTrial } from './trial.mjs';
+import { publishEngine } from './trial.mjs';
 import { build, transformWithEsbuild } from 'vite';
 import { cp, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
-import { existsSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { compile, entries, target } from './bundles.mjs';
 
@@ -25,35 +25,28 @@ async function publishText(file){
 }
 for(const name of entries)await writeFile(name+'.js',await compile(name));
 const page=await readFile('index.html','utf8');
-const scripts=new Set([...entries.map(name=>name+'.js'),'listen.js']);
+const scripts=new Set(entries.map(name=>name+'.js'));
 for(const [,file] of page.matchAll(/<meta name="(?:tales|whispers|hearts|chambers)" content="([\w.-]+\.js)/g))scripts.add(file);
 for(const [,file] of page.matchAll(/<script defer src="([\w.-]+\.js)/g))scripts.add(file);
-for(const file of [...scripts,'listen.css','style.css','journey.css','senses.css','friends.css'])await publishText(file);
-for(const file of ['listen.html','speed.html','lotus.svg','art']){
+for(const file of [...scripts,'style.css','journey.css','senses.css','friends.css'])await publishText(file);
+for(const file of ['speed.html','lotus.svg','art']){
   await cp(file,'dist/'+file,{recursive:true});
 }
 // Keep the historical garden painting in source only. Live fallback uses battle frames.
 await rm('dist/art/bonds/garden.webp',{force:true});
 await packSprites();
-const lab=existsSync('lab/index.html');
-if(lab){
-  await build({root:'lab',base:'./',configFile:false,
-    build:{target,outDir:resolve('dist/lab'),emptyOutDir:true}});
-  await cp('lab/NOTICE.txt','dist/lab/NOTICE.txt');
-}
 const garden=await packGarden();
 const volumes=await packBooks(page);
 const entry=await packEntry(volumes.page,shared);
 entry.books=volumes.books;
 entry.garden=garden;
 entry.page=entry.page.replace('<html lang="zh-CN"',`<html lang="zh-CN" data-garden="${garden}"`);
-Object.assign(entry,await publishTrial(entry.page));
-if(lab){
-  const bench=await readFile('dist/lab/index.html','utf8');
-  await writeFile('dist/lab/index.html',bench.replace('<html ',`<html data-engine="${entry.engine}" `));
-}
-entry.page=await installLines(entry.page);
-await writeFile('dist/index.html',lab?entry.page.replace('data-lab="off"','data-lab="on"'):entry.page);
+Object.assign(entry,await publishEngine(entry.page));
+const origin=trustedOrigin(cloudflareOrigin);
+const workers=process.argv.includes('--workers');
+const mirror=origin||workers?await inventory(version,workers?mirrorRoot:''):null;
+entry.page=await installLines(entry.page,origin?{origin,...mirror}:undefined);
+await writeFile('dist/index.html',entry.page);
 
 // Serve the Firebase SDK from the same origin, only after opting in.
 const cloud=await build({

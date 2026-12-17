@@ -22,5 +22,6 @@ results/
 
 # Local Firebase CLI state and short-lived Google credentials
 .firebase/
+.wrangler/
 gha-creds-*.json
 *-firebase-adminsdk-*.json

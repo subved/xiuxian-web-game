@@ -1,6 +1,6 @@
 import {build} from 'vite';
 import {createHash} from 'node:crypto';
-import {readFile,mkdir,writeFile,cp} from 'node:fs/promises';
+import {readFile,mkdir,writeFile} from 'node:fs/promises';
 import {resolve} from 'node:path';
 import {target} from './bundles.mjs';
 
@@ -19,7 +19,7 @@ export async function trialPage(page){
   return html;
 }
 export async function trialBundle(name){
-  if(name!=='engine')throw Error('Invalid entry point');
+  if(name!=='engine'&&name!=='live')throw Error('Invalid entry point');
   const [bundle]=await build({configFile:false,publicDir:false,logLevel:'error',
     define:{'process.env.NODE_ENV':'"production"'},
     build:{write:false,target,minify:'esbuild',
@@ -27,19 +27,15 @@ export async function trialBundle(name){
       rollupOptions:{output:{inlineDynamicImports:true}}}});
   return bundle.output[0].code;
 }
-export async function publishTrial(page){
-  await mkdir('dist/pixi',{recursive:true});
-  // Keep the downloaded, unbuilt game usable with PixiJS and without a CDN.
-  const code='/*!\n'+await readFile('lab/NOTICE.txt','utf8')+'\n*/\n'+(await trialBundle('engine')).replace(/[ \t]+$/gm,'');
+// Keep the local trial and benchmark available to Vite without shipping them.
+export async function publishEngine(page){
+  const notice='/*!\n'+await readFile('lab/NOTICE.txt','utf8')+'\n*/\n';
+  const bundle=async name=>notice+(await trialBundle(name)).replace(/[ \t]+$/gm,'');
   await mkdir('pixi',{recursive:true});
-  await writeFile('pixi/engine.js',code);
-  await writeFile('dist/pixi/engine.js',code);
+  await writeFile('pixi/engine.js',await bundle('engine'));
+  const code=await bundle('live');
   const engine='pack/engine-'+createHash('sha256').update(code).digest('hex').slice(0,16)+'.js';
   await writeFile('dist/'+engine,code);
   page=page.replace('<html lang="zh-CN"',`<html lang="zh-CN" data-engine="${engine}"`);
-  const trial=(await trialPage(page)).replace('src="engine.js?v=v20.38"',`src="../${engine}"`);
-  await writeFile('dist/pixi/index.html',trial);
-  await cp('src/pixi/trial.css','dist/pixi/trial.css');
-  await cp('lab/NOTICE.txt','dist/pixi/NOTICE.txt');
   return {page,engine};
 }

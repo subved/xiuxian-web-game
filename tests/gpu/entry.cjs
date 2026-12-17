@@ -42,7 +42,7 @@ function delta(a,b){
 async function main(){
   await Promise.all(['realmscapes','sword-jade','sword-peach',...G.zones.map(z=>'entry-'+z.i),
     ...Array.from({length:28},(_,i)=>'legends'+i)].map(load));
-  require('../../dist/pixi/engine.js');
+  require('../../dist/'+require('../../dist/release.json').engine);
   engine=await window.YunPixiFactory(art,()=>{throw Error('GL context lost')});
   art.install('realmscapes',images.get('realmscapes'));
   art.start(()=>app);

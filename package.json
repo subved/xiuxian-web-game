@@ -1,6 +1,6 @@
 {
   "name": "yunxiu-wenxian",
-  "version": "20.46.0",
+  "version": "20.47.0",
   "private": true,
   "engines": {
     "node": "^20.19.0 || >=22.12.0"
@@ -9,6 +9,7 @@
     "dev": "vite --host 127.0.0.1",
     "typecheck": "tsc --noEmit",
     "build": "npm run typecheck && node scripts/build.mjs",
+    "build:workers": "npm run typecheck && node scripts/build.mjs --workers",
     "deploy": "bash scripts/firebase-release.sh",
     "verify:hosting": "node scripts/check-hosting.mjs live",
     "preview": "vite preview --host 127.0.0.1",

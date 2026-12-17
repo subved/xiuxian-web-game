@@ -33,4 +33,4 @@ ANGLE_DEFAULT_PLATFORM=swiftshader npm run test:trial
 ANGLE_DEFAULT_PLATFORM=swiftshader npm run test:graphics
 ```
 
-WebGL 离屏测试读取构建后的引擎与图片，逐个检查全部妖兽、两套主角姿势和十大秘境。对比页用相同素材测量两种渲染器。软件渲染数据无法推断手机的帧率或耗电。真机可打开 [对比试玩](https://yunxiu-wenxian.web.app/pixi/)，固定同一秘境、画质、帧率上限和倍速，各运行至少 20 秒，查看顶部报告中的 P95 帧间隔和慢帧占比。
+WebGL 离屏测试读取构建后的引擎与图片，逐个检查全部妖兽、两套主角姿势和十大秘境。对比页用相同素材测量两种渲染器。软件渲染数据无法推断手机的帧率或耗电。真机可打开 对比试玩（本地 `/pixi/`），固定同一秘境、画质、帧率上限和倍速，各运行至少 20 秒，查看顶部报告中的 P95 帧间隔和慢帧占比。
