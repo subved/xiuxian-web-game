@@ -261,7 +261,7 @@ body[data-motion=eco] #vista,body[data-motion=eco] .homeRelic{animation:none!imp
 .arena[data-portrait] .unit.enemy>.rim>.beast{animation:none}
 #liveArena .clash{
   position:absolute;top:6px;left:50%;transform:translateX(-50%);
-  min-width:86px;pointer-events:none;
+  min-width:86px;width:max-content;max-width:100%;white-space:nowrap;pointer-events:none;
 }
 #liveArena .clash .sprite{display:none}
 #liveArena .clash small{

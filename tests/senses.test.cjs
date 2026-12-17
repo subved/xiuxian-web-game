@@ -406,3 +406,23 @@ test('五行合参十五式、十组连招、蒸腾两态与剑影追击有独�
   }
   ui.reset();fx.paint(ui.ctx,{},.6,a,b);assert.equal(ui.drawn,0);
 });
+test('窄屏实战的连招名、暴击数字与归元回复分行显示，数字不越过各自半场',()=>{
+  const ui=studio(),arts=Object.freeze({chain:'03',link:G.resonance([1,21])});
+  ui.host.id='liveArena';
+  for(const width of [280,352]){
+    const rect=ui.host.getBoundingClientRect;
+    ui.host.getBoundingClientRect=()=>({...rect(),width});
+    ui.host.querySelector=sel=>({getBoundingClientRect:()=>({left:sel.includes('enemy')&&!sel.includes(':not')?width*.75-50:width*.25-50,top:15,width:100,height:100})});
+    ui.reset();ui.window.YunFX.play(ui.host,{event:{skill:'冰封千里',school:3,heal:613012,damage:26843121,critical:true,arts},equipped:[false,false,true]});
+    ui.advance(335);
+    const trace=JSON.parse(ui.trace),title=trace.findIndex(v=>v[0]==='fillText'&&v[1].includes('流光'));
+    assert.ok(title>=0);
+    const base=trace.slice(0,title).filter(x=>x[0]==='translate').at(-1)[2];
+    const numbers=trace.filter(x=>x[0]==='fillText'&&x[1].includes('万'));
+    assert.equal(numbers.length,2);
+    for(const [,,x,y,max] of numbers){
+      assert.ok(y-base>22);assert.ok(max<width/2&&x-max/2>=0&&x+max/2<=width);
+    }
+    ui.advance(1100);
+  }
+});

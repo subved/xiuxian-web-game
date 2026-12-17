@@ -186,14 +186,20 @@
         draw(t);
       });
     }
+    // Keep the live turn, art and actor numbers on separate baselines.
+    const live=host.id==='liveArena',nameSize=Math.max(13,Math.min(19,Math.floor(box.width*.043)));
+    const nameY=Math.ceil(30+.75*nameSize);
     function caption(a,t,str,color,dy,big=false){
       if(t<=0||t>=1)return;
       const size=Math.round(Math.max(13,Math.min(22,a.r*.34))*(big?1.34:1));
-      const y=Math.max(size*.65,a.y+a.r*dy-ease(t)*a.r*.52);
+      const lift=ease(t);
+      const floor=live?nameY+nameSize*.75+size*(dy>0?1.78:.62)+5+(1-lift)*Math.min(15,a.r*.28):size*.65;
+      const y=Math.max(floor,a.y+a.r*dy-lift*a.r*.52);
+      const width=Math.max(1,2*Math.min(a.x,box.width-a.x,box.width*.23)-6);
       c.save();c.globalAlpha=clamp(12*t)*clamp((1-t)*3);
       c.textAlign='center';c.textBaseline='middle';c.font='bold '+size+'px Georgia, "Noto Serif CJK SC", serif';
-      c.strokeStyle='#10202aec';c.lineWidth=3.6;c.strokeText(str,a.x,y);
-      c.fillStyle=color;c.fillText(str,a.x,y);c.restore();
+      c.strokeStyle='#10202aec';c.lineWidth=3.6;c.strokeText(str,a.x,y,width);
+      c.fillStyle=color;c.fillText(str,a.x,y,width);c.restore();
     }
     // Local paths in portrait coordinates. Timing and particles only depend
     // on the already resolved event, never on the simulation's RNG.
@@ -431,12 +437,12 @@
     }
     function title(text,t,ink){
       if(t<=0||t>=.84)return;
-      const x=(left.x+right.x)*.5,y=Math.max(41,left.y-left.r*.71);
-      const font=Math.max(13,Math.min(19,Math.floor(box.width*.043)));
+      const x=(left.x+right.x)*.5,y=live?nameY:Math.max(41,left.y-left.r*.71);
+      const font=nameSize;
       c.save();c.font='bold '+font+'px "Noto Serif CJK SC",serif';c.textAlign='center';c.textBaseline='middle';
       const r=Math.min(box.width*(art?.31:.23),c.measureText(text).width/2+17);
       c.globalAlpha=clamp(t*12)*clamp((.84-t)*4);
-      c.translate(x,y+5*(1-ease(clamp(t*5))));
+      c.translate(x,y+(live?0:5*(1-ease(clamp(t*5)))));
       const bg=c.createLinearGradient(-r,0,r,0);
       bg.addColorStop(0,'#08142a00');bg.addColorStop(.23,'#0b1d2de3');bg.addColorStop(.77,'#0b1d2de3');bg.addColorStop(1,'#08142a00');
       c.fillStyle=bg;c.fillRect(-r,-font*.74,r*2,font*1.5);
@@ -499,7 +505,7 @@
       }
       // Keep the face and damage legible when all four relics are worn.
       const absorb=defeated&&equipped[3],mend=ev.heal>1;
-      const early=mend&&(absorb||guard||ev.counter)?t*2.3:t;
+      const early=mend&&(absorb||guard||ev.counter||ev.stun||ev.reflected)?t*2.3:t;
       if(ev.revived||ev.rescued)at(left,(t-.56)/.44,p=>{
         const hue=ev.revived?gold:jade;
         seal(p,hue,23+ease(p)*42);glow(0,-24*p,45,hue,.72);burst(p,hue,10,true);
