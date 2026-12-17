@@ -376,25 +376,28 @@
     if(isBoss(b))return turn%2?null:turn%4===2?powers[b.z]:tactics[b.z].slice(0,2);
     return turn%3===(elite(b.z,b.w)?0:1)?moveFor(b):null;
   }
+  // The quest index is persisted. Keep the order and payout, and use the
+  // same zone id for the objective, completion check and guide shortcut.
+  const clearMission=(name,z,gold)=>[name,'通关'+(z?'':'一次')+zones[z].name,'zones',s=>s.clears[z]>0,gold,z];
   const missions = [
     ['凝神吐纳','在洞府凝神吐纳一次','home',s=>s.breaths>0||s.lv>=8,30],
-    ['初探秘境','通关一次青竹林','zones',s=>s.clears[0]>0,60],
+    clearMission('初探秘境',0,60),
     ['灵宝加身','穿戴任意一件装备','bag',s=>s.equip.some(Boolean),60],
     ['拜入仙门','加入一个宗门','sect',s=>s.sect>=0,100],
     ['初习仙术','学会并装配一门法术','spells',s=>s.active.length>0,100],
     ['炉火初燃','在丹房炼制一枚丹药','pills',s=>s.crafted>0,150],
-    ['寒月试炼','通关寒月洞','zones',s=>s.clears[1]>0,260],
+    clearMission('寒月试炼',1,260),
     ['筑就道基','突破至筑基期','home',s=>s.lv>=9,400],
-    ['烈焰淬身','通关赤焰谷','zones',s=>s.clears[2]>0,600],
+    clearMission('烈焰淬身',2,600),
     ['金丹大道','突破至金丹期','home',s=>s.lv>=18,1000],
-    ['踏破幽冥','通关幽冥渊','zones',s=>s.clears[3]>0,1500],
-    ['凌霄之巅','通关凌霄殿','zones',s=>s.clears[4]>0,2200],
-    ['踏雷问道','通关天外天','zones',s=>s.clears[5]>0,5000],
-    ['雾锁大荒','通关大荒泽','zones',s=>s.clears[6]>0,6000],
-    ['星河归海','通关葬星海','zones',s=>s.clears[7]>0,8000],
-    ['天宫问心','通关青丘天宫','zones',s=>s.clears[8]>0,9000],
+    clearMission('踏破幽冥',3,1500),
+    clearMission('凌霄之巅',4,2200),
+    clearMission('踏雷问道',5,5000),
+    clearMission('雾锁大荒',6,6000),
+    clearMission('星河归海',7,8000),
+    clearMission('天宫问心',8,9000),
     ['渡劫圆满','修至渡劫九重','home',s=>s.lv===MAX,10000],
-    ['万雷归寂','通关太初雷狱','zones',s=>s.clears[9]>0,20000]
+    clearMission('万雷归寂',9,20000)
   ];
   // Indexed by the destination realm. Conditions without a cost are milestones.
   const gates = [
@@ -826,10 +829,12 @@
     if(!Number.isInteger(i)||i<0||i+1>=s.active.length)return false;
     [s.active[i],s.active[i+1]]=[s.active[i+1],s.active[i]];return true;
   }
+  // Some early saves have already collected the cap reward out of order.
+  const missionPaid=(s,i)=>i<s.quest||!!(s.claimedCap&&missions[i]?.[0]==='渡劫圆满');
+  const nextQuest=s=>s.quest+(missionPaid(s,s.quest+1)?2:1);
   function claim(s){
     const m=missions[s.quest];if(!m||!m[3](s))return 0;
-    s.quest++;
-    if(s.claimedCap&&missions[s.quest]?.[0]==='渡劫圆满')s.quest++;
+    s.quest=nextQuest(s);
     s.stones+=m[4];log(s,'完成「'+m[0]+'」，灵石 +'+m[4]+'。','gold');return m[4];
   }
   function lock(s,z,tier=0){
@@ -925,6 +930,13 @@
     s.repeat=on;
     const pending=pendingResult(s.run);
     if(!on&&pending)finish(s,pending);
+  }
+  function retreat(s){
+    if(!isDungeon(s.run))return false;
+    // A round in the retry delay has already paid out and been recorded.
+    // Leaving an unfinished round never rolls loot or records a win/loss.
+    finish(s,pendingResult(s.run)||'leave');
+    return true;
   }
   function endRound(s,status){
     const b=s.run;
@@ -1782,7 +1794,7 @@
     if(!err)clampLife(s);
     return err;
   }
-  const api={Plans,applyPlan,previewRoute,routeStats,MAX,CAP,ESTATE_CAP,BAG,rank,need,ready,Road,Bonds,slots,props,qualities,pills,schools,spells,zones,beasts,powers,missions,realms,
+  const api={Plans,applyPlan,previewRoute,routeStats,MAX,CAP,ESTATE_CAP,BAG,rank,need,ready,Road,Bonds,slots,props,qualities,pills,schools,spells,zones,beasts,powers,missions,missionPaid,nextQuest,realms,
     swapArts,artSet,artSets,useArtSet,disciplines,artsHelp,duo,duos,sameSchool,partyArts,raidCast,schoolArts,elementOf,resonance,studyLock,tiers,gearRates,pillRates,bossGearRate,mutations,tactics,aura,marshRecovery,rageBonus,recommended,
     roots,grades,affixes,relics,dropOdds,divine,divineCount,rollFate,reroll,refineFate,chooseFate,fateCost,aptitude,bonuses,score,rollRelic,toggleLock,unequip,
     realm,atGate,gates,requirements,breakthrough,chooseRole,startTrial,foe,isBoss,elite,nodeType,special,
@@ -1790,7 +1802,7 @@
     fresh,restore,syncSavedClock,rate,forecast,practiceStop,instant,breath,ringBonus,log,gain,ascend,breathe,boost,stats,skillFactor,spellHealFactor,price,
     forgeCosts,ironCosts,forgeIron,insightCost,forgeRates,forgePity,forgeChance,forgePrice,itemForgePrice,gearById,forgeItem,sellPrice,item,itemName,isBetter,keep,equip,
     bestSet,equipAll,recycleList,recycle,forge,craftQuote,craft,consume,doseLimit,reserveDose,returnDoses,join,learn,toggleSkill,claim,lock,monster,start,finish,beat,assist,advance,
-    pendingResult,autoDungeon,battleSpeed,turnMs,setSpeed,setRepeat,settlement};
+    pendingResult,isDungeon,retreat,autoDungeon,battleSpeed,turnMs,setSpeed,setRepeat,settlement};
   X.bind(api);
   if(typeof module!=='undefined'&&module.exports)module.exports=api;
   else root.Yun=api;

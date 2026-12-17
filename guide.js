@@ -80,7 +80,7 @@ window.YunGuide=function({G,s,dropPct,divineOdds,n},topic){
       ['treasure','法宝与器灵',[
         ['祭炼用料','除器韵与灵石外，每阶还要玄铁、前六处秘境的精魄，按秘境顺序扣除。神装需要的后四境精魄不参与祭炼。'],
         ['寻宝','五条任务同时累计，离线也算。达标后手动领取，无须交出装备、灵宠或丹药。首件自动出战，之后领取的法宝收入收藏。'],
-        ['换宝','只有出战法宝生效。战斗中可预约、改选或取消，本轮通关或战败后换宝。读档与离线连战保留预约。'],
+        ['换宝','只有出战法宝生效。战斗中可预约、改选或取消，本轮通关、战败或撤退后换宝。读档与离线连战保留预约。'],
         ['祭炼',`五宝共用阶数和器韵。五阶后，完成各自的修行目标，再用 ${X.spiritCost.wisdom} 心得与 ${X.spiritCost.essence} 器韵唤醒对应器灵。换宝后保留觉醒进度。`],
         ['选宝','高暴击可选诛仙剑，续航选混元鼎，抵御首领选玄黄塔，稳定追击选万魂幡，离线静修选山河图。']
       ]]
@@ -108,7 +108,8 @@ window.YunGuide=function({G,s,dropPct,divineOdds,n},topic){
     ['历练',[
       ['zones','秘境与连战',[
         ['连战',`在洞府设置中切换 1 倍和 3 倍速。每回合分别耗时 ${G.turnMs/1000} 秒和 ${G.turnMs/3000} 秒，单次掉率相同。离线固定 1 倍速，每次最多结算 ${G.CAP/3600000} 小时。`],
-        ['重试','通关或战败后保留战利品，回满气血，按原难度从第一关重来。关闭连战可在本轮结束后停下。通天塔、破境试炼和问道试炼不连战。'],
+        ['中途撤退','点战斗页左上角「撤退」立即结束本次秘境，保留所得，未打完的一轮不计胜负。再次进入从第一关开始，沿用原来的连战设置。右上角「×」只回洞府，战斗仍会继续。'],
+        ['重试','开启连战时，通关或战败后保留战利品，回满气血，按原难度从第一关重来。想打完本轮再停，可在洞府设置中关闭自动连战。通天塔、破境试炼和问道试炼不连战。'],
         ['敌技','点路线头像可看招式。普通妖兽首回合施法，此后每三回合一次。精英每三回合施法，击败后回复 15% 气血。首领第 2 回合起交替使用两种技能，半血狂暴。大荒泽首领第 20 回合起回血和新护盾减半，第 32 回合起不再回血或补盾。'],
         ['配装试算','模拟秘境自动战斗，不计首通奖励。']
       ]],
@@ -172,4 +173,183 @@ window.YunGuide=function({G,s,dropPct,divineOdds,n},topic){
     `<details name="playGuide" data-topic="${id}"${id===current?' open':''}><summary>${label}</summary>`+
     rows.map(([title,text])=>`<p><b>${title}</b>${text}</p>`).join('')+(extra?extra():'')+'</details>').join('');
   return `<div class="guideTabs" role="group" aria-label="玩法分类">${tabs}</div><div class="guideChapters">${blocks}</div>`;
+};
+
+// The main quest is the only reward ledger. All other hints are read-only
+// projections of the current character, including old saves and offline gains.
+window.YunTasks=function({G,s,btn,icon,n}){
+  const {X,Bonds:B,Road:R}=G,x=s.paths,b=s.bonds,m=G.missions[s.quest];
+  const count=items=>items.filter(Boolean).length;
+  const total=items=>items.reduce((a,v)=>a+v,0);
+  const title=G.rank(s.lv),realm=G.realm(s.lv),school=G.schools[s.sect];
+  const best=s.fate.apt.indexOf(Math.max(...s.fate.apt));
+  const first=school&&G.schoolArts[s.sect][0];
+  const teacher=`你的${G.schools[best].skill}资质最高，可先看${G.schools[best].name}的师承。首次拜师免费，五宗任选。`;
+  const learn=!school?teacher:s.known[first.id]?'在已学的功法旁点「装配」。靠左的功法会优先施放。':
+    `在「功法」找到${school.name}的「${first.name}」，点「免费学习」。有空位时会自动装配。`;
+  const q=G.craftQuote(s,0);
+  const brew=`在丹房的「基础丹药」里，点聚灵丹下的「炼一炉」。需要 ${q.herbs} 株灵草和 ${q.stones} 灵石，无需丹炉。`;
+  const link=(a,label,id='')=>[a,label,id];
+  const render=(action,cls='btn')=>btn(action[0],action[1],cls,action[2]);
+  const explain=id=>link('guide','玩法详解',id);
+  const run=G.isDungeon(s.run),battle=link('zones','查看战斗');
+  const gate=link('realms','查看九境图'),road=link('road','百日问道');
+  const sect=link('sect','前往宗门'),arts=link('spells','前往功法');
+  const bag=link('bag','前往行囊'),farm=link('x-go','洞府经营',1);
+  const zone=i=>s.run?battle:link('zone','前往'+G.zones[i].name,i);
+  function dungeonHint(i){
+    const z=G.zones[i],lock=G.lock(s,i),target=zone(i);
+    if(lock){
+      if(s.lv<z.lv)return [`当前${title}，${z.name}在${lock}。`+
+        (realm<G.realm(z.lv)?'先在九境图查看下一境所需材料。':'可在百日问道查看逐重修为和道印。'),realm<G.realm(z.lv)?gate:road];
+      return [lock+'，再来挑战'+z.name+'。',zone(i-1)];
+    }
+    if(s.run&&!run)return ['先等当前战斗结束，再从秘境地图进入'+z.name+'。',battle];
+    if(run&&s.run.z!==i)return [`你正在${G.zones[s.run.z].name}历练。想换秘境，可点战斗页左上角「撤退」，已得物品会保留。`,battle];
+    if(!s.active.length){
+      const tip=!school?'建议先去「宗门」拜师，免费学一门功法再战。':learn;
+      return [tip+(run?'新配置从下一轮生效。':'全程自动战斗。'),target,school?arts:sect];
+    }
+    if(i===0)return [`击败第 ${z.mobs.length} 关的${G.beasts[z.boss]}即可通关。首杀妖兽必得装备，打不过可先去行囊一键穿戴。`,target,bag];
+    const recent=G.routeStats(s,i,0);
+    const intro=recent.top>=2?`普通难度有 ${recent.top} 次败在第 ${recent.stuck} 关，点路线中的头像可看招式。`:
+      `普通难度即可。${G.beasts[z.boss]}第 4 回合会用「${G.tactics[i][0]}」。`;
+    const tips=[
+      '', '护盾挡伤，试试精进攻击功法，或战前服赤阳丹。',
+      '留意禁疗，别只靠回血。筑基后能装第三门功法。',
+      '召来的白骨校尉会追击两回合，先强化法袍和玉佩。',
+      '白虎会反弹伤害，可带回复功法，或运转体修心法提高气血。',
+      '雷印会封住治疗，可在下一轮前服用防御丹。',
+      '第 20 回合起首领回血和新盾减半，第 32 回合起都停止。',
+      '首领会召唤逐星鲨，战前可搭配防御丹和回复功法。',
+      '首领能延长冷却并反弹伤害，可先试算配装，再调整功法顺序。',
+      '雷龙会封住治疗，进入首领战时功法冷却延续。先试算普通难度。'
+    ];
+    return [intro+tips[i],target,explain('zones')];
+  }
+  function promotion(){
+    if(realm===G.realms.length-1)return [`当前${title}。在百日问道查看剩余修为，升至渡劫九重即达满级。`,road];
+    const next=realm+1,missing=G.requirements(s,next).filter(r=>!r.ok);
+    const rank=G.rank(next*9-1),dest=G.realms[next];
+    const need=missing.map(r=>{
+      const left=r.goal-r.value;
+      if(r.kind==='pill')return '备齐'+G.pills[r.id].name+'（还缺 '+left+' 枚）';
+      if(r.kind==='stones')return '攒够灵石（还缺 '+n(left)+' 枚）';
+      if(r.kind==='craft')return '再炼 '+left+' 枚丹药';
+      if(r.kind==='zone')return r.label+' '+left+' 次';
+      if(r.kind==='elixirs')return '备齐三种基础丹药各 '+r.goal+' 枚';
+      return r.kind==='trial'?r.label:r.label+'（'+r.value+'/'+r.goal+'）';
+    });
+    const tip=G.atGate(s)&&G.ready(s)?rank+'修为已满。':`当前${title}，先修满${rank}。`;
+    const prepare=missing.find(r=>r.page!=='trial');
+    const helper=prepare?{pills:link('pills','前往丹房'),zones:link('zones','前往秘境'),bag,spells:school?arts:sect}[prepare.page]:road;
+    return [tip+(need.length?'还需'+need.join('、')+'。':'材料与历练条件已齐。')+`在九境图手动突破至${dest}。`,gate,helper];
+  }
+  function nextStep(){
+    switch(m[2]){
+      case 'home':
+        if(s.quest===0)return [G.ready(s)?'先在洞府升重，再点「凝神吐纳」。':'在洞府下方点「凝神吐纳」，立刻获得 '+G.breath.seconds+' 秒静修的修为。完成后回这里领灵石。',link('go','前往洞府','home'),explain('idle')];
+        return promotion();
+      case 'zones':return dungeonHint(m[5]);
+      case 'bag':return s.bag.length||s.vault.length?
+        ['在行囊点「一键穿戴」，或选一件装备单独穿上。强化等级跟着装备走，换装前可先看战力变化。',bag,explain('bag')]:
+        ['再去青竹林击败妖兽获得装备。打开行囊，点「一键穿戴」。',zone(0),bag];
+      case 'sect':return [teacher,sect,explain('school')];
+      case 'spells':return [learn,school?arts:sect,explain('study')];
+      case 'pills':return [brew+(x.herbs<q.herbs?'灵草不足，可在洞府经营中建灵田。':''),link('go','前往丹房','pills'),x.herbs<q.herbs?farm:explain('alchemy')];
+    }
+  }
+  function focus(){
+    const done=m&&m[3](s),next=G.missions[G.nextQuest(s)];
+    const [hint,action,more]=!m?
+      ['主线奖励已全部领取。还可收集道印、挑战每周变阵，或在仙缘中读完道友传记。',road,link('profile','查看成就')]:
+      done?[next?'领取后继续「'+next[0]+'」 · '+next[1]+'。':'最后一步已达成，记得领取灵石。',link('claim','领取奖励',s.quest)]:
+      nextStep();
+    const index=Math.min(s.quest+1,G.missions.length);
+    return `<div class="questTop">${btn('taskList','主线 '+index+' / '+G.missions.length+'　总览 ›','questIndex')}
+      ${m?' <span>奖励 '+icon(1)+' '+n(m[4])+' 灵石</span>':'<span>全部完成</span>'}</div>
+      <div class="questName">${icon(3)}<div><h4>${m?m[0]:'仙途圆满'}</h4><span>${done?'已达成 · ':''}${m?m[1]:title}</span></div></div>
+      <p>${hint}</p><div class="questActions">${more?render(more):''}${render(action,'btn primary')}</div>`;
+  }
+  function lessons(group){
+    const pills=link('pills','前往丹房'),friends=link('bonds','前往仙缘');
+    const people=b?.people.filter(Boolean)||[],party=b?.party.length||0;
+    const bossOpen=s.lv>=B.bossLevel(B.worldIds[0]);
+    const treasure=X.readyTreasure(s),equipped=count(s.equip);
+    const seals=total(s.road.marks.map(mask=>mask.toString(2).replace(/0/g,'').length));
+    // Title, current progress, what to do, destination and corresponding handbook entry.
+    switch(group){
+      case 0:return [
+        ['拜师与第一门功法',school?school.name:'尚未拜师',
+          school?learn:teacher+'点「查看师承」确认拜师，再到功法页免费学习。',school?arts:sect,school?'study':'school'],
+        ['吐纳、升重与破境',title,
+          '静修会持续积累修为。开启自动升重后，修满九重仍要在九境图手动破境。筑基前记得留一枚聚灵丹。',gate,'idle'],
+        ['秘境挂机与撤退',run?G.zones[s.run.z].name:s.repeat?'连战 '+s.speed+' 倍':'单轮 '+s.speed+' 倍',
+          `从青竹林开始，全程自动战斗。右上角「×」回洞府继续打，左上角「撤退」立即停，已有掉落保留。想打完再停，在洞府设置关闭自动连战。切到后台按 1 倍结算，最多 ${G.CAP/3600000} 小时。`,s.run?battle:link('zones','前往秘境'),'zones'],
+        ['换装与强化',`已穿 ${equipped} / ${G.slots.length} 件`,
+          `先一键穿戴，再点装备强化。本境可强化至 +${R.limit(s.lv).forge}。换装不继承原装备的强化，锁定可防止误分解。`,bag,'bag'],
+        ['炼丹与服丹',`炼成 ${n(s.crafted)} 枚`,
+          brew+'聚灵丹补修为，清心丹加快静修，赤阳丹提高攻击。',pills,'alchemy'],
+        ['换设备与备份','洞府设置',
+          '本机进度跟随浏览器和网址。换设备或清理数据前，先在原网址导出存档或上传云端。想换线路，直接在设置中切换即可。',link('settings','洞府设置')]
+      ];
+      case 1:return [
+        ['建造洞府',`已建 ${count(x.build)} / ${X.buildings.length} 处`,
+          `先建灵田收灵草，灵矿出玄铁和灵石，聚灵阵提高修速。每 ${X.harvestMinutes} 分钟收成一次。建好丹炉后，可在丹房设置自动炼丹。`,farm,'farm'],
+        ['孵化灵宠',total(x.eggs)?`灵卵 ${n(total(x.eggs))} 枚`:`已孵化 ${count(x.pets)} 种`,
+          '首次击败苍鬃狼王可得灵卵。到万象的「灵宠」孵化，确认出战后用灵果培养，灵草也可代替。',link('x-go','查看灵宠',2),'pets'],
+        ['寻宝与祭炼',treasure>=0?X.treasures[treasure][0]+'可领':`已得 ${count(x.artOwned)} / ${X.treasures.length} 件`,
+          '通关青竹林三次，穿上强化至 +1 或以上的灵剑，可去领取诛仙剑。五件法宝的任务同时累计，达标后手动领取。',link('x-go','查看法宝',3),'treasure'],
+        ['运转心法',x.style<0?'尚未运转':X.styles[x.style][0]+'心法',
+          '拜师后在「修行流派」选一门心法运转。想提高气血可试体修，依靠灵宠协战可试御灵。切换保留精进进度。',school?link('x-go','修行流派',6):sect,'study'],
+        ['功法顺序与连招',`装配 ${s.active.length} / ${G.Plans.capacity(s)} 门`,
+          '每回合从左往右选第一门已冷却的功法。用 ⇄ 调序，前两格决定五行效果。点「搭配推荐」查看已学齐的组合。',school?arts:sect,'study'],
+        ['宗门贡献与晋升',school?`贡献 ${n(x.merit[s.sect])}`:'尚未拜师',
+          '拜师后，秘境精英和首领掉落材料时可获得贡献。也可捐丹，或用贡献兑换玄铁、心得等。部分功法需要先晋升宗门身份。',school?link('x-go','宗门事务',7):sect,'school'],
+        ['灵石不够用',`持有 ${n(s.stones)} 灵石`,
+          '先领主线奖励，再去坊市按十份一组出售余料。灵草要留给炼丹，玄铁要留给强化。也可在行囊分解多余装备。',link('x-go','前往坊市',10),'farm']
+      ];
+      case 2:return [
+        ['卡在秘境怎么办',`已通 ${count(s.clears)} / ${G.zones.length} 境`,
+          '在秘境路线点头像看招式，先用当前配装试算。常败于小怪时先穿齐装备，遇到首领再按招式调整功法和战丹。开战后改动下一轮生效。',s.run?battle:link('zones','前往秘境'),'zones'],
+        ['点亮道印',`${seals} / ${R.chapters.length*4} 枚`,
+          '在百日问道点亮已达成的道印。每章三印齐全且达到对应境界九重后，可挑战问道试炼。首胜永久提升法术威力。',road,'idle'],
+        ['通天塔与每周变阵',s.clears[0]?`已过 ${x.floor} / ${X.maxFloor} 层`:'通关青竹林开启',
+          '通关青竹林后，从万象逐层登塔，获取心得、玄铁等奖励。登顶后可组队挑战每周变阵，失败可以再试。',s.clears[0]?link('x-go','前往通天塔',8):zone(0),'tower'],
+        ['定向炼器与淬炼',x.build[3]?'丹炉 '+x.build[3]+' 级':'尚未建丹炉',
+          '缺某个部位时，建好丹炉，用已通关秘境的精魄定向炼器。失败会损耗材料。已有装备可在淬炼页洗练、铭刻和镶嵌。',x.build[3]?link('x-forgeTab','定向炼器',0):farm,'forge'],
+        ['山中奇遇',x.omen<0?'等待机缘':'有待办奇遇',
+          `秘境历练可能触发奇遇。没有待办奇遇时，每静修 ${X.omenMinutes} 分钟也会遇到一次。可以先看两种选择，稍后再决定，连战照常继续。`,link('x-go','查看奇遇',9),'farm'],
+        ['精魄与神装',`神装 ${n(G.divineCount(s))} 件`,
+          `每处秘境每档难度首通必得一枚精魄。铸造上古四境的专属神装，每件需对应精魄 ${X.legendCost.cores} 枚和玄铁 ${X.legendCost.iron} 份。先在炼器坊核对库存。`,link('x-forgeTab','神装铸造',1),'relic']
+      ];
+      case 3:return [
+        ['结识道友与赠礼',`结识 ${people.length} / ${B.roster.length} 人`,
+          '首通青竹林会遇见许青筠。进入仙缘录，选中道友后交谈、赠礼或游历。下方玩法详解可查每个人最喜欢的礼物和制作材料。',friends,'gifts'],
+        ['传记与传书',`信箱 ${b?.mail.length||0} 封`,
+          '在相处页按顺序读传记。好感足够就能接着读，无须等到第二天。传书中的附件要手动领取，进入仙缘消除红点后仍可查看。',link('y-mail','查收传书'),'bonds'],
+        ['邀请挚友组队',`队友 ${party} / 4 人`,
+          '同一位道友的好感达到 200 并读完第三章，就能在仙盟邀请入队。金丹后可带前两位队友游历，拜师后还可参加宗门大比。',link('y-page','前往仙盟',3),'party'],
+        ['世界首领与试阵',bossOpen?`今日余 ${B.worldRemaining(s)} / ${B.worldLimit} 次`:'筑基开启',
+          `筑基后带至少一位挚友，先免费试阵。正式挑战限 ${B.worldRounds} 轮，${B.worldIds.length} 位首领每天共用 ${B.worldLimit} 次机会。开战即扣次，按全队对首领本体的累计伤害领奖。`,bossOpen?link('y-world','世界首领'):gate,'boss'],
+        ['结缘与仙府',`已结缘 ${B.visiblePartners(s).length} 人`,
+          '一般需筑基、好感达到 800、读完八章、表白并互赠信物。'+(B.canRomance(s,B.bambooId)?'救出许青筠后可直接回应心意。':'')+'结缘后可去仙府相伴、约会。',link('y-page','前往仙府',2),'partner']
+      ];
+    }
+  }
+  function outline(){
+    return '<ol class="questList">'+G.missions.map(([name,goal,,test,gold,z],i)=>{
+      const paid=G.missionPaid(s,i),active=i===s.quest;
+      const status=paid?'已领取':active?(test(s)?'待领取':'进行中'):test(s)?'已达成':'待开启';
+      const note=z==null?'':G.rank(G.zones[z].lv)+' · '+G.zones[z].mobs.length+' 关';
+      return `<li${active?' aria-current="step"':''}><span>${i+1}</span><div><b>${name}</b><small>${goal}${note?'<br>'+note:''}</small></div><span>${status}<small>${n(gold)} 灵石</small></span></li>`;
+    }).join('')+'</ol>';
+  }
+  function handbook(group){
+    return lessons(group).map(([label,progress,hint,to,topic])=>({
+      label,progress,
+      body:`<p>${hint}</p><div class="lessonActions">${topic?render(explain(topic),'link'):''}${render(to,'btn smallbtn')}</div>`
+    }));
+  }
+  return {focus,handbook,outline};
 };

@@ -282,3 +282,33 @@ test('拒绝虚构的难度、词条、铭刻和护盾数据',()=>{
     const t=reload(s);change(t);assert.throws(()=>reload(t));
   }
 });
+
+test('单轮与连战中撤退保留击杀所得和连战偏好，不记胜负、首通或重复奖励',()=>{
+  for(const repeat of [false,true])for(const between of [false,true]){
+    const s=enter(0,0,false,s=>s.clears.fill(0));
+    G.setRepeat(s,repeat);s.run.enemy=1;G.beat(s,half);
+    if(!between)G.beat(s,half);
+    const earned=structuredClone(s.run.reward),before=structuredClone({...s,run:null,logs:null,result:null});
+    assert.equal(earned.kills,1);assert.equal(G.retreat(s),true);
+    assert.equal(s.result.status,'leave');assert.deepEqual(s.result.reward,earned);
+    assert.deepEqual({...s,run:null,logs:null,result:null},before);
+    const t=reload(s);assert.equal(G.retreat(t),false);assert.deepEqual(t,s);
+    G.advance(t,t.clock+60000,half,{offline:true});assert.equal(t.run,null);
+    assert.equal(t.repeat,repeat);assert.equal(t.kills,s.kills);
+    assert.equal(G.start(t,0),'');assert.equal(t.run.w,0);assert.equal(t.run.reward.kills,0);
+  }
+});
+test('连战等待时撤退，保留已经判定的通关或战败与奖励，未打完首领则无首通',()=>{
+  for(const outcome of ['win','loss','leave']){
+    const s=enter(0,0,true,s=>s.clears.fill(0));G.setRepeat(s,true);
+    if(outcome==='win')s.run.enemy=1;
+    if(outcome==='loss')s.run.hp=1;
+    if(outcome!=='leave')G.beat(s,half);
+    assert.equal(G.pendingResult(s.run),outcome==='leave'?null:outcome);
+    const reward=structuredClone(s.run.reward),record=G.routeStats(s,0,0);
+    assert.ok(G.retreat(s));assert.equal(s.result.status,outcome);
+    assert.equal(s.clears[0],Number(outcome==='win'));
+    assert.deepEqual(s.result.reward,reward);assert.deepEqual(G.routeStats(s,0,0),record);
+    assert.deepEqual(reload(s),s);
+  }
+});

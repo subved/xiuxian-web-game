@@ -321,7 +321,7 @@ function drawHUD(){
   $('meditate').classList.toggle('cool',wait);
   $('meditate').disabled=wait;
   const m=G.missions[s.quest],done=m&&m[3](s);
-  html('task',icon(3)+`<span><strong>${m?'仙途指引':'仙途圆满'}</strong><small class="${done?'ready':''}">${m?(done?'领取奖励 · 灵石 ×'+m[4]:m[1]):'查看成就'}</small></span>`);
+  html('task',icon(3)+`<span><strong>仙途指引</strong><small class="${done?'ready':''}">${m?(done?'领取奖励 · 灵石 ×'+m[4]:m[1]):'仙途圆满 · 修行手册'}</small></span>`);
   html('lines',s.logs.slice(0,3).map(l=>`<span class="${safe(l.tone)}"><time>${time(l.time)}</time>${logText(l)}</span>`).join(''));
   drawDoses(max);
   const zone=s.run?.z??s.result?.z??G.zones.reduce((i,z)=>G.lock(s,z.i)?i:z.i,0);
@@ -373,8 +373,8 @@ function openView(which,sub=0){
   if(!isHome){drawSheet(true);$('sheet').scrollTop=0}
   drawHUD();
 }
-function panel(title,inner,extra='',topic=''){
-  const help=topic?`<button class="panelHelp" data-a="guide" data-id="${topic}" aria-label="${title}玩法介绍">${ico('log')}玩法</button>`:'';
+function panel(title,inner,extra='',topic='',left=''){
+  const help=topic?`<button class="panelHelp" data-a="guide" data-id="${topic}" aria-label="${title}玩法介绍">${ico('log')}玩法</button>`:left;
   return `<div class="panelTitle">${help}<span class="orn"></span><h2>${title}</h2><span class="orn mirror"></span><button aria-label="回到洞府" class="cross" data-a="home">${ico('close')}</button></div><div class="content ${extra}">${inner}</div>`;
 }
 function drawSheet(reset=false) {
@@ -401,11 +401,50 @@ function drawSheet(reset=false) {
 function journal(){
   return s.logs.map(l=>`<div class="entry ${safe(l.tone)}"><time>${time(l.time)}</time> ${logText(l)}</div>`).join('');
 }
-function showTask(){
-  const m=G.missions[s.quest];
-  if(!m)return showProfile();
-  const action=m[3](s)?btn('claim','领取奖励','btn primary'):btn('go','前往'+pages.get(m[2]).title,'btn primary',m[2]);
-  popup('仙途指引',`<div class="summary">${icon(3)}<h4>${m[0]}</h4><p>${m[1]}</p><p class="gold">奖励 ${chip(m[4])}</p></div><div class="actions">${action}</div>`,'task');
+const taskTabs=['入门','养成','历练','仙缘'];
+let taskGroup=0,taskReturn=null;
+const tasks=()=>window.YunTasks({G,s,btn,icon,n});
+function showTask(back=null){
+  popup('仙途指引',`<section id="questFocus" class="questFocus" aria-live="polite"></section>
+    <div class="lessonHeading"><h4>修行手册</h4>${btn('guide','全部玩法 ›','link','idle')}</div>
+    <div class="guideTabs lessonTabs" role="group" aria-label="修行手册分类">${taskTabs.map((t,i)=>
+      `<button data-a="taskTab" data-id="${i}" aria-pressed="${taskGroup===i}">${t}</button>`).join('')}</div>
+    <div id="taskLessons" class="guideChapters"></div>`,'task');
+  drawTask(true);
+  if(back){
+    const items=el.querySelectorAll('#taskLessons details');
+    items.forEach((it,i)=>it.toggleAttribute('open',back.open.includes(i)));
+    el.scrollTop=back.scroll;
+  }
+}
+// Keep expanded entries, focus and scroll intact during automatic battles.
+function drawTask(reset=false){
+  const book=tasks(),entries=book.handbook(taskGroup);
+  html('questFocus',book.focus());
+  if(reset)$('taskLessons').innerHTML=entries.map(({label},i)=>
+    `<details name="taskLessons"${i===0?' open':''}><summary>${label}<small id="lessonState${i}"></small></summary><div id="lessonBody${i}"></div></details>`).join('');
+  entries.forEach(({progress,body},i)=>{
+    put('lessonState'+i,progress);
+    html('lessonBody'+i,body);
+  });
+}
+function rememberTask(){
+  taskReturn={scroll:el.scrollTop,open:Array.from(el.querySelectorAll('#taskLessons details'),(it,i)=>it.hasAttribute('open')?i:-1)};
+}
+function taskBackButton(){
+  el.querySelector('.popTitle').insertAdjacentHTML('afterbegin',btn('taskBack','‹ 指引','panelHelp'));
+}
+function taskList(){
+  rememberTask();
+  popup('主线一览',`<p class="questOrder">按顺序领取奖励，提前达成的目标也能在轮到时领取。</p>${tasks().outline()}`,'taskList');
+  taskBackButton();
+  el.querySelector('[aria-current="step"]')?.scrollIntoView?.({block:'center'});
+}
+function taskTab(i){
+  if(modal!=='task'||!taskTabs[i]||taskGroup===i)return;
+  taskGroup=i;
+  el.querySelectorAll('[data-a="taskTab"]').forEach(b=>b.setAttribute('aria-pressed',String(Number(b.dataset.id)===i)));
+  drawTask(true);
 }
 const sigil=i=>`<i class="sigil" aria-hidden="true" style="background-position:${i%3*50}% ${Math.floor(i/3)*50}%"></i>`;
 const gearIcon=g=>G.divine(g)?sigil(5+g.slot):icon(8+g.slot);
@@ -830,7 +869,7 @@ function battleFigure(mob){
 function battle(reset){
   const b=s.run,z=G.zones[b.z],m=G.foe(b),p=b.fighter.stats,r=b.reward,trial=G.gates[b.trial]?.trial;
   const vow=R.chapters[b.vow-1];
-  const boss=G.isBoss(b),warning=!b.between&&G.special(b),single=b.tower||trial||vow;
+  const boss=G.isBoss(b),warning=!b.between&&G.special(b),single=!G.isDungeon(b);
   const state=G.aura(b),mut=G.mutations[b.mutation];
   const tags=[
     b.ember&&!b.between?'灼烧 · '+b.ember.turns+' 回合':'',b.rage?'狂暴 +'+G.rageBonus(b.z)+'%':'',b.ward?'护盾 '+short(b.ward):'',
@@ -868,7 +907,8 @@ function battle(reset){
       ${single?'':`<div class="haul"><span class="price">${icon(1)}<span id="haulStones"></span></span><span>${icon(9)}<span id="haulGear"></span></span><span>${icon(2)}<span id="haulPills"></span></span><button class="link haulCore" data-a="cores" id="haulCores"></button></div>`}
       <div class="autoBattle"><b id="battleMode"></b><span>本轮配置已锁定</span></div>
       ${single?'':'<button class="link" data-a="pace" id="pace"></button>'}
-      <div class="jGuard${vow?' vowGuard':''}"><small id="fightRule"></small></div>`,'fight');
+      <div class="jGuard${vow?' vowGuard':''}"><small id="fightRule"></small></div>`,'fight','',
+      single?'':btn('leave','撤退','panelHelp retreatBtn'));
     sheet.scrollTop=top;
   }
   put('fightNode',name);put('fightGoal',right);put('fightSpeed',single?s.speed+' 倍速':'在线 '+s.speed+' 倍');
@@ -929,7 +969,8 @@ function resultPanel(){
   const foe=G.zones[z].mobs[w];
   return panel(title,`<div class="summary"><span class="rim">${beast(foe)}</span><h4>${G.zones[z].name} · ${G.tiers[tier].name} · 击败 ${n(r.kills)} 只</h4>
     ${status==='win'?'':`<span>第 ${w+1} / ${G.zones[z].mobs.length} 关 · ${G.beasts[foe]}</span>`}
-    <span class="jade">${wins?'成功通关 '+n(wins)+' 次 · ':''}战利品已存入行囊</span></div>
+    <span class="jade">${wins?'成功通关 '+n(wins)+' 次 · ':''}战利品已存入行囊</span>
+    ${status==='leave'?'<p>已撤退，本轮未计胜负。再次挑战将从第一关开始。</p>':''}</div>
     <div class="lootGrid">${[[1,'灵石',r.stones],[9,'装备',r.gear],...G.pills.map((p,i)=>[p.icon,p.name,r.pills[i]]),[4,'修为',r.xp]].filter(x=>x[2]).map(([i,t,v])=>`<div>${icon(i)}<span>${t}</span><b>+${n(v)}</b></div>`).join('')}</div>
     ${r.divine?btn('vault','极品神装 · '+G.itemName(r.top)+'　查看神藏 ›','legendNotice'):r.top?`<p class="centertext q${r.top.q}">本次最佳掉落 · ${G.qualities[r.top.q]}${G.itemName(r.top)} · ${r.top.mods.length} 词条</p>`:''}
     ${r.cores?'<p class="centertext">'+btn('cores',G.zones[z].prefix+'精魄 +'+n(r.cores)+' · 持有 '+n(s.paths.cores[z])+' 枚 ›','link')+(r.runes?'　灵纹石 +'+n(r.runes):'')+'</p>':''}
@@ -1273,7 +1314,7 @@ function loadReport(){
     <div class="actions">${btn('settings','返回设置')}${btn('close','知道了','btn primary')}</div>`,'loadReport');
 }
 function settings(){
-  popup('洞府设置',`<div class="avHead"><small>${testing?'PixiJS 试玩 · V20.70':'仙府英姿　·　V20.70'}</small><strong>声画与观想</strong></div>
+  popup('洞府设置',`<div class="avHead"><small>${testing?'PixiJS 试玩 · V20.71':'仙府英姿　·　V20.71'}</small><strong>声画与观想</strong></div>
     ${testing?'<div class="rule"><span>独立试玩存档</span>'+btn('trial-report','查看试玩报告','link')+'</div>':''}
     <div class="avMenu">${btn('fx-sound',ico(s.quiet?'mute':'audio')+'音乐与音效','avCell') }${btn('fx-graphic',ico('cog')+'画质与省电','avCell')}
     ${btn('fx-show',ico('sword')+'演武观景','avCell') }${btn('fx-gallery',ico('lotus')+'破境回顾','avCell')}</div>
@@ -1292,8 +1333,11 @@ function settings(){
 }
 function guide(topic){
   const switching=el.open&&modal==='guide';
+  if(modal==='task')rememberTask();
+  else if(!switching)taskReturn=null;
   popup('玩法介绍',window.YunGuide({G,s,dropPct,divineOdds,n},topic)+
     `<div class="actions">${btn('realms','查看九境图')}${btn('close','知道了','btn primary')}</div>`,'guide');
+  if(taskReturn)taskBackButton();
   if(switching)el.querySelector('.guideTabs [aria-pressed="true"]')?.focus({preventScroll:true});
 }
 let pending=null;
@@ -1485,8 +1529,14 @@ function act(a,id,target){
       else if(!replayQueue.length)notify('进度已恢复');
     }break;
     case 'task':showTask();break;
+    case 'taskTab':taskTab(id);break;
+    case 'taskList':taskList();break;
+    case 'taskBack':showTask(taskReturn);break;
     case 'claim':{
-      const gold=G.claim(s);if(gold){close();FX?.reward('claim',gold);notify('领取灵石 ×'+gold)}break
+      if(modal!=='task'||id!==s.quest)break;
+      const gold=G.claim(s);
+      if(gold){showTask();FX?.reward('claim',gold);notify('领取灵石 ×'+gold)}
+      break;
     }
     case 'tap':{
       if(s.lv===G.MAX||G.atGate(s)&&G.ready(s)){showRealms();break}
@@ -1498,6 +1548,12 @@ function act(a,id,target){
     }
     case 'adventure':openView('zones');break;
     case 'zone':zoneInfo(id);break;
+    case 'leave':
+      if(view==='zones'&&!el.open&&G.retreat(s)){
+        $('sheet').scrollTop=0;
+        if(s.result.status!=='leave')notify('已停止连战，保留本轮战果');
+      }
+      break;
     case 'pace':if(s.run)popup('本境战绩',fieldGuide(s.run.z,s.run.tier)+btn('close','继续历练','btn primary'));break;
     case 'scout':scout(Math.floor(id/4),id%4);break;
     case 'mode':zoneInfo(Math.floor(id/4),id%4);break;
@@ -1630,7 +1686,10 @@ function update(offline=away){
     if(modal==='legend')relicGuide();else coreInventory();
     el.scrollTop=offset;
   }
-  if(modal==='task'&&G.missions[s.quest]?.[3](s)&&!el.querySelector('[data-a="claim"]'))showTask();
+  if(modal==='task'&&(s.lv!==old||was!==!!s.run||boss!==sum(s.clears)||queued!==s.queuedPills||
+    minute!==s.paths.minutes||gear!==s.uid||second)){
+    drawTask();
+  }
   if(modal==='realms')drawRealms();
   if(modal==='road')drawRoad();
   if(modal==='rates')drawRates();
@@ -1641,7 +1700,7 @@ function update(offline=away){
 }
 // Time, loot and lifecycle checkpoints live in update/save. Only pure UI commands
 // may omit the second write. New actions are persistent by default.
-const browse=new Set(('home zones journey bag spells pills sect close guide task settings loadReport profile aptInfo refine realms road rates fx-forgeWin fx-forgeFail '+
+const browse=new Set(('home zones journey bag spells pills sect close guide task taskTab taskList taskBack settings loadReport profile aptInfo refine realms road rates fx-forgeWin fx-forgeFail '+
   'pillTab battleDoses askCraft x-askBrew filter collection plans cores pace zone scout bagPage detail vault relicGuide mode import export raw-main raw-back new-save '+
   'y-gallery y-enlarge y-browse y-whispers y-whisper y-whisperReply y-heart y-heartEnter y-heartChoice y-heartAgain y-read y-extra y-archive y-tab y-close y-intro y-introReply '+
   'y-filter y-choose y-shop y-links y-hero y-fast y-report').split(' '));

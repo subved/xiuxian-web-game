@@ -2,11 +2,13 @@
 const {test}=require('node:test');
 const assert=require('node:assert/strict');
 const {scene}=require('./render.cjs');
-test('3 倍速连战途中复用场景和只读状态栏，关卡、血条、战报和状态持续更新',()=>{
+test('3 倍速连战途中复用场景和撤退入口，关卡、血条、战报和状态持续更新',()=>{
   const {get,advance,click,stats,read}=scene();
   const arena=get('.arena'),mode=get('#battleMode');
   assert.equal(mode.textContent,'自动连战');
-  for(const op of ['assist','leave','repeat','speed'])assert.equal(get('[data-a="'+op+'"]'),null);
+  const retreat=get('.panelTitle [data-a=leave]');
+  assert.equal(retreat.textContent,'撤退');
+  for(const op of ['assist','repeat','speed'])assert.equal(get('[data-a="'+op+'"]'),null);
   assert.doesNotMatch(get('.jGuard').textContent,/御剑|冷却/);
   const enemy=get('#foePic').innerHTML;
   // This DOM-only fixture also exercises a missing presentation script.
@@ -29,9 +31,13 @@ test('3 倍速连战途中复用场景和只读状态栏，关卡、血条、战
   assert.ok(get('#log0').textContent);
   click('#fightSpeed');assert.equal(read().speed,3);
   assert.equal(get('#fightSpeed').textContent,'在线 3 倍');
+  assert.equal(get('[data-a=leave]'),retreat);
   click('#nav-home');click('#nav-zones');
   assert.ok(get('#liveArena'));assert.ok(get('#foeName').textContent);
-  assert.equal(get('[data-a="leave"]'),null);assert.ok(read().run);
+  assert.ok(get('.panelTitle [data-a=leave]'));assert.ok(read().run);
+  click('[data-a=leave]');assert.equal(read().run,null);
+  assert.ok(get('.outcome'));assert.equal(get('[data-a=leave]'),null);
+  advance(50);assert.equal(read().run,null);
 });
 test('通天塔、破境和问道试炼均自动进行，不显示御剑、撤离或变更战斗的按钮',()=>{
   const {G,role,ui,key}=require('./game-ui.cjs');
@@ -39,6 +45,7 @@ test('通天塔、破境和问道试炼均自动进行，不显示御剑、撤�
     const s=role(mode==='trial'?53:8);
     s.clears[0]=1;s.xp=G.need(s.lv);s.road.marks[0]=7;
     assert.equal(mode==='trial'?G.startTrial(s,6):mode==='tower'?G.startTower(s):G.startVow(s,0),'');
+    const before=structuredClone(s);assert.equal(G.retreat(s),false);assert.deepEqual(s,before);
     const game=ui({[key]:JSON.stringify(s)});game.click('#nav-zones');
     assert.equal(game.document.querySelector('#battleMode').textContent,'自动战斗');
     assert.equal(game.document.querySelector('#pursue,[data-a=assist],[data-a=leave],#artSwitch,.combatBtns button'),null);
