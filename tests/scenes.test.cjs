@@ -5,7 +5,7 @@ const fs=require('node:fs'),vm=require('node:vm'),path=require('node:path');
 const base=path.resolve(process.env.GAME_DIST||path.join(__dirname,'..'));
 const G=require(path.join(base,'world.js')),B=G.Bonds;
 const read=f=>fs.readFileSync(path.join(base,f),'utf8');
-function setup(fps=60,active,speed=3){
+function setup(fps=60,active,speed=3,withSound=false){
   const start=1700000000000;
   const s=G.fresh(start,()=>.4);
   G.chooseRole(s,'male','行舟');s.lv=80;s.auto=false;s.speed=speed;
@@ -48,7 +48,20 @@ function setup(fps=60,active,speed=3){
     performance:{now:()=>now},setInterval(fn,ms){interval=fn;step=ms},
     localStorage:{getItem:k=>storage[k]??null,setItem:(k,v)=>storage[k]=v},
     requestAnimationFrame:fn=>{frame=fn},setTimeout:(fn,t)=>timeouts.push([now+t,fn]),clearTimeout(){}});
-  for(const f of ['motion','landscape','battle','elements','alliance','journey','alchemy','friends','game'])vm.runInContext(read(f+'.js'),context);
+  const audio={views:[],hits:[],rounds:[]};
+  const load=f=>vm.runInContext(read(f+'.js'),context);
+  if(withSound){
+    Object.assign(context,{matchMedia:()=>({matches:false}),navigator:{}});
+    window.YunRuntime={createQuality:()=>({current:()=>settings,sample(){},input(){}})};
+    window.YunRites={create:()=>({active:()=>false,power(){}})};
+    window.YunSound={create:()=>({
+      hit:k=>audio.hits.push(k),sync:r=>audio.views.push(r.view),info:()=>({}),interact(){},pause(){},
+      worldCombat:(e,o)=>audio.rounds.push([e,o])
+    })};
+  }
+  for(const f of ['motion','landscape','battle','elements','alliance','journey','alchemy','friends'])load(f);
+  if(withSound){load('combat-fx');load('presentation')}
+  load('game');
   const ctrl=window.YunBattle;ctrl.select('native');
   const scene=()=>ctrl.scenes.current();
   const state=()=>JSON.parse(storage[main]);
@@ -59,7 +72,7 @@ function setup(fps=60,active,speed=3){
   };
   click('#nav-bonds');click('page',4);
   let next=step;
-  window.YunScenery.start(()=>({view:'bonds',state:s,settings,reduced:false,paused:false,modal:''}));
+  if(!withSound)window.YunScenery.start(()=>({view:'bonds',state:s,settings,reduced:false,paused:false,modal:''}));
   const events=[];
   const mount=ctrl.scenes.mount;
   ctrl.scenes.mount=room=>{
@@ -76,7 +89,7 @@ function setup(fps=60,active,speed=3){
       if(render&&frame){const fn=frame;frame=null;fn(now)}
     }while(now<end);
   }
-  return {ctrl,scene,click,get,state,tick,poses,events,urls,art:window.YunScenery,settings};
+  return {audio,ctrl,scene,click,get,state,tick,poses,events,urls,art:window.YunScenery,settings};
 }
 test('V20.65 旧战斗恢复对照，70 组挂机、280 场试炼与 2604 个结算回合',()=>{
   assert.deepEqual(require('./combat-equivalence.cjs').compare(base,true),{
@@ -198,4 +211,33 @@ test('组队流光和追击共用一张特效画布，普通回合隐藏，离�
   assert.ok(!canvas.hidden);
   t.tick(20000);assert.ok(canvas.hidden);
   t.click('finish');assert.ok(!t.get('.yElements'));
+});
+
+for(const drill of [true,false])test('世界首领'+(drill?'试阵':'正式战')+' · 音画只随前台对局与真实回合推进',()=>{
+  const {click,tick,get,events,audio,state}=setup(30,[12,6,13],drill?3:1,true);
+  const latest=()=>audio.views.at(-1);
+  assert.equal(latest(),'bonds');
+  click(drill?'rehearse':'prep',6);assert.equal(latest(),'bonds');
+  click(drill?'sim':'begin',6);
+  assert.equal(latest(),'world');
+  assert.equal(audio.hits.filter(x=>x==='roar').length,1);
+  assert.equal(audio.rounds.length,0);
+  for(let i=0;i<60&&!events.length;i++)tick(32);
+  tick(drill?95:270);
+  const cast=get('.yElements');
+  assert.ok(cast&&!cast.hidden);
+  assert.equal(events[0].art,12);
+  assert.equal(audio.rounds.length,1);
+  assert.equal(audio.rounds[0][0],events[0]);assert.equal(audio.rounds[0][1].school,4);
+  assert.equal(audio.rounds[0][1].seconds,drill ? .3 : .867);
+  click('page',4);tick(2600);
+  assert.equal(latest(),'bonds');assert.ok(!cast.isConnected);assert.equal(audio.rounds.length,1);
+  click('page',7);assert.equal(latest(),'world');assert.equal(audio.hits.filter(x=>x==='roar').length,1);
+  tick(53000,false);
+  assert.ok(state().bonds.raid.status);
+  assert.equal(latest(),'bonds');
+  assert.deepEqual(audio.rounds.map(([e])=>e.turn),events.map(e=>e.turn));
+  assert.ok(audio.rounds.some(([e])=>e.combo));
+  assert.ok(audio.rounds.some(([,o])=>o.armed));
+  assert.equal(audio.rounds.at(-1)[0].finished,true);
 });

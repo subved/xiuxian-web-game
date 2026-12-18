@@ -140,8 +140,8 @@ body:is([data-view=bonds],[data-view=zones]) #underlay{background:#0c202aa3}
 #battleDriver{max-width:68%;text-align:right}
 .yStrikes span{position:absolute;transform:translate(-50%,-50%);font:700 clamp(12px,3.4vw,20px)/1.2 var(--serif);white-space:nowrap;text-shadow:0 1px 2px #030d1c,0 0 4px #000,0 0 8px #071830}
 .yStrikes span[hidden]{display:none}
-.yStrikes span:first-child{background:linear-gradient(90deg,transparent,#0e243cdb 25% 75%,transparent);padding:3px 29px;letter-spacing:.17em}
-.yStrikes span:nth-child(2){font-size:clamp(15px,4.3vw,25px)}
+.yStrikes span:first-of-type{background:linear-gradient(90deg,transparent,#0e243cdb 25% 75%,transparent);padding:3px 29px;letter-spacing:.17em}
+.yStrikes span:nth-of-type(2){font-size:clamp(15px,4.3vw,25px)}
 .yControls button[aria-pressed=true]{color:#fff6d4;background:#27635b}
 .yLineup .yBar i,#yFightInfo>.yBar i{transition:width .16s ease-out}
 @media(prefers-reduced-motion:reduce){#yFightInfo .yBar i{transition:none}}

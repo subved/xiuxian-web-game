@@ -208,6 +208,19 @@ test('声音只能在交互后启动，隐藏、静音和长时间挂机时音�
   o.dungeonMusic=0;bus.sync(fight);assert.equal(bus.info().playing,'');assert.ok(bus.info().dungeonMuted);
   assert.deepEqual(levels(),other);
   bus.sync({...fight,view:'home'});assert.equal(bus.info().playing,'home');assert.equal(deck().gain.value,1);
+  // World encounters remain audible with a muted background dungeon, even
+  // before the 2.4 second repeat grace period. Menu navigation restores study.
+  const world={...fight,view:'world'};
+  bus.sync(world);assert.equal(bus.info().playing,'boss');assert.equal(deck().gain.value,1);
+  assert.equal(bus.info().dungeonMuted,false);
+  const round={actors:[{hit:true,taken:18}],damage:26,chargeMove:{kind:'strike'}};
+  const opts={seconds:.867,school:4,target:8,armed:true};
+  const start=sources.length;
+  bus.worldCombat(round,opts);assert.equal(sources.length,start+3);
+  context.currentTime+=2;
+  o.battle=0;bus.sync(world);const silent=sources.length;bus.worldCombat(round,opts);
+  assert.equal(sources.length,silent);assert.equal(bus.info().playing,'boss');
+  o.battle=65;bus.sync({...world,view:'bonds'});assert.equal(bus.info().playing,'study');
   o.dungeonMusic=40;bus.sync({...request,preview:'travel'});assert.equal(deck().gain.value,.4);
   bus.sync({...request,preview:'study'});assert.equal(deck().gain.value,1);
   o.dungeonMusic=100;bus.sync(fight);assert.equal(deck().gain.value,1);
@@ -424,5 +437,21 @@ test('窄屏实战的连招名、暴击数字与归元回复分行显示，数�
       assert.ok(y-base>22);assert.ok(max<width/2&&x-max/2>=0&&x+max/2<=width);
     }
     ui.advance(1100);
+  }
+});
+
+test('世界首领的 25 门主动功法在快进、常速和五行连招时直接使用组队时钟绘制',()=>{
+  const ui=studio(),from={x:98,y:590,r:55},to={x:361,y:190,r:160};
+  for(const small of [false,true]){
+    const variants=new Set();
+    for(const skill of G.spells){
+      ui.reset();
+      const paint=ui.window.YunFX.worldSpell(ui.ctx,skill,small,small ? .2 : 1,true);
+      paint(0,from,to,false);assert.equal(ui.drawn,0);
+      for(const t of [.1,.28,.35,.53,.7])paint(t,from,to,small);
+      assert.ok(ui.drawn>20,skill.name);variants.add(ui.trace);
+      ui.clear();paint(.85,from,to,false);assert.equal(ui.drawn,0);
+    }
+    assert.equal(variants.size,25);
   }
 });

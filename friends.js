@@ -1,7 +1,7 @@
 /* All companions are local story characters. Only numeric IDs enter the save. */
 (function(root){
 'use strict';
-function create({G,read,panel,btn,popup,close,notify,safe,n,openView,save,key,active,returnTower}){
+function create({G,read,panel,btn,popup,close,notify,safe,n,openView,save,key,active,returnTower,onWorldRound}){
   const B=G.Bonds,N=B.roster,box=document.getElementById('sheet');
   const base=(document.documentElement.dataset.edition==='pixi'?'../':'')+'art/bonds/';
   const data=()=>B.bonds(read()),get=i=>data().people[i];
@@ -139,6 +139,12 @@ function create({G,read,panel,btn,popup,close,notify,safe,n,openView,save,key,ac
   function worldFight(){
     const m=read().bonds?.raid;
     return m?.kind===0&&m.formation===undefined?m:null;
+  }
+  // A parked raid is still in the save while browsing the roster or forge.
+  // Only the visible encounter owns the soundscape. A benchmark has its own actor.
+  function watchingWorld(){
+    const m=page===7&&!practice?worldFight():null;
+    return m&&!m.status?m:null;
   }
   function worldHome(){
     const s=read();
@@ -1272,13 +1278,15 @@ function create({G,read,panel,btn,popup,close,notify,safe,n,openView,save,key,ac
     else draw();
   }
   function advance(){
+    let resolved;
     if(!active()||!B.turn(G,read(),false,event=>{
-      lastMove=event.chargeMove;
+      resolved=event;lastMove=event.chargeMove;
       root.YunBattle?.scenes?.publish(event,fast);
     }))return;
     const m=data().raid;
     const armed=worldStage(m)?B.preview(m):!m.status&&B.chargedMove(m)&&!B.surgeAt(m);
     changed=true;until=performance.now()+(armed?(fast?900:2200):(fast?340:1130));draw();save();
+    if(resolved&&worldFight()===m)onWorldRound?.(m,resolved,fast,!!armed);
   }
   function handle(k,id,target){
     if(k==='gallery'||k==='enlarge')return portraits(id);
@@ -1477,7 +1485,7 @@ function create({G,read,panel,btn,popup,close,notify,safe,n,openView,save,key,ac
       tip('你们在仙庭种下第一株灵稻，天罡古卷精进一重。人间故友仍可通过传书联系。')+
       tray(act('profile','拜访司命',17)+act('profile','拜访云梦瑶',13)));
   }
-  return {alert,unread,start,home,worldHome,handle,draw,leave,pulse,bamboo,showArrival};
+  return {alert,unread,start,home,worldHome,watchingWorld,handle,draw,leave,pulse,bamboo,showArrival};
 }
 root.YunFriends={create};
 })(window);

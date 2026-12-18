@@ -6,30 +6,10 @@
   const polar=(r,a)=>[r*Math.cos(a),r*Math.sin(a)];
   const reduced=matchMedia('(prefers-reduced-motion: reduce)');
 
-  // One backing store per live arena. A new cast invalidates the old animation.
-  const layers=new WeakMap();
-  function play(host,{event:ev,equipped=[],preview,speed=1,drop=false,loss=false,defeated=false,quality=2,fps=60,shake=true,gear=-1,particles=1,eco=false,dots=false}={}){
-    if(!host||document.hidden||reduced.matches)return;
-    const box=host.getBoundingClientRect(),dpr=Math.min(devicePixelRatio||1,[1,1.5,2][quality]);
-    if(!box.width||!box.height)return;
-    function anchor(sel){
-      const r=host.querySelector(sel)?.getBoundingClientRect();
-      if(r)return {x:r.left-box.left+r.width/2,y:r.top-box.top+r.height/2,r:r.width/2};
-    }
-    const center=anchor('.rim')||anchor('.sigil');
-    if(!center)return;
-    const left=anchor('.unit:not(.enemy) .rim'),right=anchor('.unit.enemy .rim');
-    const previous=layers.get(host);
-    const canvas=previous?.canvas||document.createElement('canvas');
-    const layer={canvas};layers.set(host,layer);
-    canvas.className='combatFx';canvas.setAttribute('aria-hidden','true');
-    const width=Math.round(box.width*dpr),height=Math.round(box.height*dpr);
-    if(canvas.width!==width)canvas.width=width;
-    if(canvas.height!==height)canvas.height=height;
-    const c=canvas.getContext('2d');if(!c)return;
-    if(canvas.parentNode!==host)host.append(canvas);
-    c.setTransform(dpr,0,0,dpr,0,0);c.clearRect(0,0,box.width,box.height);
-    c.lineJoin='round';c.lineCap='round';
+  const pi=Math.PI,ink=['#8de8fc','#9af7a5','#ffd888','#92d6ff','#ff9954'];
+  // Both combat stages paint the same 25 spells in local coordinates.
+  // This brush owns neither a canvas nor a clock.
+  function brushes(c,ev,small,particles,dots,eco){
     function group(x,y,scale,angle,fn){
       c.save();c.translate(x,y);c.scale(scale,scale);c.rotate(angle);fn();c.restore();
     }
@@ -186,26 +166,6 @@
         draw(t);
       });
     }
-    // Keep the live turn, art and actor numbers on separate baselines.
-    const live=host.id==='liveArena',nameSize=Math.max(13,Math.min(19,Math.floor(box.width*.043)));
-    const nameY=Math.ceil(30+.75*nameSize);
-    function caption(a,t,str,color,dy,big=false){
-      if(t<=0||t>=1)return;
-      const size=Math.round(Math.max(13,Math.min(22,a.r*.34))*(big?1.34:1));
-      const lift=ease(t);
-      const floor=live?nameY+nameSize*.75+size*(dy>0?1.78:.62)+5+(1-lift)*Math.min(15,a.r*.28):size*.65;
-      const y=Math.max(floor,a.y+a.r*dy-lift*a.r*.52);
-      const width=Math.max(1,2*Math.min(a.x,box.width-a.x,box.width*.23)-6);
-      c.save();c.globalAlpha=clamp(12*t)*clamp((1-t)*3);
-      c.textAlign='center';c.textBaseline='middle';c.font='bold '+size+'px Georgia, "Noto Serif CJK SC", serif';
-      c.strokeStyle='#10202aec';c.lineWidth=3.6;c.strokeText(str,a.x,y,width);
-      c.fillStyle=color;c.fillText(str,a.x,y,width);c.restore();
-    }
-    // Local paths in portrait coordinates. Timing and particles only depend
-    // on the already resolved event, never on the simulation's RNG.
-    const fast=speed===3,small=fast||quality===0,pi=Math.PI;
-    const ink=['#8de8fc','#9af7a5','#ffd888','#92d6ff','#ff9954'];
-    const color=ink[ev?.school]||aqua;
     function stroke(points,col,w=1.6,fill){
       c.beginPath();points.forEach(([x,y],j)=>j?c.lineTo(x,y):c.moveTo(x,y));
       if(fill){c.closePath();c.fillStyle=fill;c.fill()}
@@ -314,6 +274,86 @@
       }
     }
 
+    return {group,line,light,glow,ring,seal,burst,lightning,slash,relic,at,shield,ice,skillArt};
+  }
+
+  // A single painter per cast. Reuse the party's overlay, pause state and
+  // camera anchors instead of scheduling a second animation loop.
+  function worldSpell(c,spell,small,particles,dots){
+    const {group,light,glow,ring,skillArt}=brushes(c,{skill:spell.name},small,particles,dots,false);
+    const color=ink[spell.school]||aqua;
+    return (t,from,to,linked)=>{
+      if(t<=0||t>=.73)return;
+      c.save();c.lineJoin='round';c.lineCap='round';
+      const dx=to.x-from.x,dy=to.y-from.y,angle=Math.atan2(dy,dx);
+      const flight=clamp((t-.045)/.24);
+      if(flight<1){
+        group(from.x,from.y,1,angle,()=>{
+          const span=Math.hypot(dx,dy),arc=u=>-Math.sin(u*pi)*Math.min(58,.13*span);
+          c.globalAlpha=Math.sin(flight*pi);
+          const start=Math.max(0,flight-.44);
+          c.beginPath();c.moveTo(start*span,arc(start));
+          for(let j=1;j<=6;j++){
+            const u=start+(flight-start)*j/6;
+            c.lineTo(u*span,arc(u));
+          }
+          light(color,3);glow(flight*span,arc(flight),33,color,.98);
+        });
+      }
+      const p=clamp((t-.16)/.57);
+      if(p>0&&p<1)group(to.x,to.y,to.r/(linked?88:68),0,()=>{
+        c.globalAlpha=clamp(p*10)*clamp((1-p)*2.2)*(linked ? .72 : .98);
+        ring(58*ease(p),color,2.2,1-p);
+        skillArt(p);
+      });
+      c.restore();
+    };
+  }
+
+  // One backing store per live arena. A new cast invalidates the old animation.
+  const layers=new WeakMap();
+  function play(host,{event:ev,equipped=[],preview,speed=1,drop=false,loss=false,defeated=false,quality=2,fps=60,shake=true,gear=-1,particles=1,eco=false,dots=false}={}){
+    if(!host||document.hidden||reduced.matches)return;
+    const box=host.getBoundingClientRect(),dpr=Math.min(devicePixelRatio||1,[1,1.5,2][quality]);
+    if(!box.width||!box.height)return;
+    function anchor(sel){
+      const r=host.querySelector(sel)?.getBoundingClientRect();
+      if(r)return {x:r.left-box.left+r.width/2,y:r.top-box.top+r.height/2,r:r.width/2};
+    }
+    const center=anchor('.rim')||anchor('.sigil');
+    if(!center)return;
+    const left=anchor('.unit:not(.enemy) .rim'),right=anchor('.unit.enemy .rim');
+    const previous=layers.get(host);
+    const canvas=previous?.canvas||document.createElement('canvas');
+    const layer={canvas};layers.set(host,layer);
+    canvas.className='combatFx';canvas.setAttribute('aria-hidden','true');
+    const width=Math.round(box.width*dpr),height=Math.round(box.height*dpr);
+    if(canvas.width!==width)canvas.width=width;
+    if(canvas.height!==height)canvas.height=height;
+    const c=canvas.getContext('2d');if(!c)return;
+    if(canvas.parentNode!==host)host.append(canvas);
+    c.setTransform(dpr,0,0,dpr,0,0);c.clearRect(0,0,box.width,box.height);
+    c.lineJoin='round';c.lineCap='round';
+    // Keep the live turn, art and actor numbers on separate baselines.
+    const live=host.id==='liveArena',nameSize=Math.max(13,Math.min(19,Math.floor(box.width*.043)));
+    const nameY=Math.ceil(30+.75*nameSize);
+    function caption(a,t,str,color,dy,big=false){
+      if(t<=0||t>=1)return;
+      const size=Math.round(Math.max(13,Math.min(22,a.r*.34))*(big?1.34:1));
+      const lift=ease(t);
+      const floor=live?nameY+nameSize*.75+size*(dy>0?1.78:.62)+5+(1-lift)*Math.min(15,a.r*.28):size*.65;
+      const y=Math.max(floor,a.y+a.r*dy-lift*a.r*.52);
+      const width=Math.max(1,2*Math.min(a.x,box.width-a.x,box.width*.23)-6);
+      c.save();c.globalAlpha=clamp(12*t)*clamp((1-t)*3);
+      c.textAlign='center';c.textBaseline='middle';c.font='bold '+size+'px Georgia, "Noto Serif CJK SC", serif';
+      c.strokeStyle='#10202aec';c.lineWidth=3.6;c.strokeText(str,a.x,y,width);
+      c.fillStyle=color;c.fillText(str,a.x,y,width);c.restore();
+    }
+    // Local paths in portrait coordinates. Timing and particles only depend
+    // on the already resolved event, never on the simulation's RNG.
+    const fast=speed===3,small=fast||quality===0;
+    const {group,line,light,glow,ring,seal,burst,lightning,slash,relic,at,shield,ice,skillArt}=brushes(c,ev,small,particles,dots,eco);
+    const color=ink[ev?.school]||aqua;
     const elements=window.YunElements,art=elements?.visible(ev?.arts)?ev.arts:null;
     const duration=ev?.artsOnly?(ev.follow?2660:1750):preview!==undefined?1450:window.YunMotion.duration(fast?3:speed,defeated&&ev.boss);
     const mob=host.dataset?.mob==null?undefined:Number(host.dataset.mob);
@@ -549,5 +589,5 @@
     }
     requestAnimationFrame(animate);
   }
-  window.YunFX={play};
+  window.YunFX={play,worldSpell};
 })();

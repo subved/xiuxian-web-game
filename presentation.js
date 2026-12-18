@@ -44,7 +44,7 @@ function create({get,btn,icon,pet,popup,notify,forgeNotice,toggle,close,G}){
     return {...state,settings:effective(),reduced:state.state.reduced||motion.matches};
   };
   const rites=root.YunRites.create({read,sound:audio,icon,pet});
-  let scene,preview='',selectedSkill=1,selectedZone=0,lastBoss=null,lastPet='',lastArt='',lastMix='',timer,first=0;
+  let scene,preview='',selectedSkill=1,selectedZone=0,lastWorld=null,lastBoss=null,lastPet='',lastArt='',lastMix='',timer,first=0;
   const speedOptions=()=>effective();
   const playback=[.5,1,3];
   let previewMob=G.zones[0].boss,pace=1;
@@ -57,7 +57,7 @@ function create({get,btn,icon,pet,popup,notify,forgeNotice,toggle,close,G}){
     if(routeChosen&&o.driver==='pixi')root.YunBattle?.prefetch?.();
   }
   function mix(){
-    const {state:s,view,modal,reduced,paused,settings:active}=read();
+    const {state:s,view,modal,reduced,paused,settings:active,world}=read();
     const b=s.run,boss=!!b&&G.isBoss(b);
     if(modal!=='sound')preview='';
     const weather=root.YunScenery.weatherAt(o.weather,Date.now());
@@ -76,7 +76,12 @@ function create({get,btn,icon,pet,popup,notify,forgeNotice,toggle,close,G}){
     }
     const title=modal==='showcase';
     const model=title?{...s,run:{z:selectedZone}}:s;
-    audio.sync({state:model,view:title?'zones':view,showcase:title,boss:!title&&boss,weather,settings:active,paused,preview,cinema:rites.active()});
+    const raid=!title&&world;
+    audio.sync({state:model,view:title?'zones':raid?'world':view,showcase:title,boss:!title&&boss,weather,settings:active,paused,preview,cinema:rites.active()});
+    if(raid!==lastWorld){
+      lastWorld=raid;
+      if(raid&&!raid.turn&&!paused&&!s.quiet&&!document.hidden)audio.hit('roar','battle',.65,0,1.5);
+    }
     const id=audio.info();
     if(modal==='roles'&&$('introSound'))$('introSound').textContent=!s.quiet&&id.state==='running'?'关闭声音':'聆听入山曲';
     if(modal==='sound'){
@@ -150,7 +155,7 @@ function create({get,btn,icon,pet,popup,notify,forgeNotice,toggle,close,G}){
       <div class="dingSamples">${samples.map(([label,,pic],i)=>btn('fx-ding',icon(pic)+label,'',i)).join('')}</div>
       <div class="forgeSamples">${btn('fx-forgeWin','预演强化成功','')}${btn('fx-forgeFail','预演强化失败','')}</div>
       <div class="mixer">${mixer.map(([k,v])=>`<label>${v}<input aria-label="${v}" type="range" min="0" max="100" value="${o[k]}" data-volume="${k}"><output id="val-${k}">${o[k]}%</output></label>`).join('')}</div>
-      <p class="jNote">秘境配乐按背景音乐音量的比例播放，探索和首领战都适用。调至 0% 可单独静音。</p>
+      <p class="jNote">秘境配乐只调节秘境探索和秘境首领。世界首领跟随背景音乐音量，招式与合击跟随战斗音效音量。</p>
       <div class="rule"><span>10 分钟无操作后降低音量</span>${toggle('fx-sleep',o.sleep?'开':'关',o.sleep)}</div>
       <div class="avLabel"><strong>曲目试听</strong>${btn('fx-source','随场景切换','link')}</div>
       <div class="tracks">${Object.values(root.YunSound.scenes).map(({name,title},i)=>btn('fx-track',`<b>${name}</b><small>${title}</small>`,Object.keys(root.YunSound.scenes)[i]===preview?'selected':'',i)).join('')}</div>
@@ -371,6 +376,14 @@ function create({get,btn,icon,pet,popup,notify,forgeNotice,toggle,close,G}){
     store();
     if(k==='sleep')soundPanel();else options();
   }
+  function worldRound(m,ev,fast,armed){
+    const {state,paused,view}=get();
+    if(paused||document.hidden||state.quiet||view!=='bonds'||state.bonds?.raid!==m)return;
+    const seconds=root.YunMotion.duration(fast?3:1,false,true)/1000;
+    audio.worldCombat(ev,{fast,seconds,school:G.spells[ev.art]?.school,target:m.target,
+      surge:G.Bonds.surgeAt(m,ev.turn),armed,won:m.status===1});
+    if(ev.finished)mix();
+  }
   function combat(host,ev,drop){
     const {state:s,reduced}=read(),b=s.run;
     const loss=s.result?.status==='loss'||G.pendingResult(b)==='loss';
@@ -448,7 +461,7 @@ function create({get,btn,icon,pet,popup,notify,forgeNotice,toggle,close,G}){
     if(k==='learn'){audio.hit('level','ding',.67);rites.notice('study','功法精进',icon(5),G.spells[i].name)}
     if(k==='divine'){audio.hit('gem','ding',.77);rites.notice('divineDrop','神装降世',`<i class="sigil" style="background-position:${(i.slot+5)%3*50}% ${Math.floor((i.slot+5)/3)*50}%"></i>`,G.itemName(i)+' · 已入神藏',true)}
   }
-  return {start,encounter,action,options,soundPanel,mix,warm,face,arena,click,combat,before,reward,advance,forgeResult:rites.forgeResult,journey:rites.journey,offline:rites.offline,pause:audio.pause,speedOptions};
+  return {start,encounter,action,options,soundPanel,mix,warm,face,arena,click,combat,worldRound,before,reward,advance,forgeResult:rites.forgeResult,journey:rites.journey,offline:rites.offline,pause:audio.pause,speedOptions};
 }
 root.YunPresentation={create,settings};
 })(window);

@@ -8,6 +8,7 @@ const {scenes,scores,arrange}=root.YunOrchestra||require('./orchestra.js').YunOr
 const V=root.YunTimbres||require('./timbres.js').YunTimbres;
 function sceneFor(s,view,boss){
   if(!s.sex)return 'arrival';
+  if(view==='world')return 'boss';
   if(view==='zones'){
     const b=s.run;
     if(b?.trial===8||b?.z===9&&(b.trial||boss))return 'thunder';
@@ -270,11 +271,33 @@ function create(){
       }
     }
   }
+  const castSounds=['blade','leaf','bolt','ice','fire'];
+  // One mix per resolved round, not one voice per ally. Share the duration of
+  // the on-screen attack so fast-forward cannot stack five hit sounds at once.
+  function worldCombat(ev,{fast,seconds,school,target,surge,armed,won}){
+    const move=ev.chargeMove,hero=ev.actors[0],impact=seconds*.26,reply=seconds*.62;
+    const cast=castSounds[school],special=move||ev.technique;
+    if(ev.combo)hit('heavy','battle',.77,impact,.12);
+    else if(cast)hit(cast,'battle',.55,0,fast ? .45 : .12);
+    else if(ev.damage)hit('strike','battle',.48,impact,fast ? .52 : .12);
+    if(special?.blocked||ev.stopped||surge&&ev.combo)hit('ward','battle',.56,reply,.12);
+    else if(special&&!move?.empty){
+      const sound=['leaf','ice','fire','blade','heavy','bolt','bolt',null,'roar'][target];
+      hit(sound,'battle',move?.resisted ? .38 : .65,seconds*.51,.12);
+    }else if(surge)hit('bolt','battle',.53,reply,.28);
+    else if(ev.actors.some(a=>a.hit)){
+      const hurt=ev.actors.some(a=>a.taken);
+      hit(hurt?'hurt':'ward','battle',fast ? .28 : .4,reply,fast ? .67 : .16);
+    }
+    if(ev.finished)hit(won?'win':'loss','battle',.63,seconds*.84);
+    else if(armed)hit('charge','battle',.42,seconds*.8,.36);
+    else if(!fast&&hero.heal>0&&!special)hit('recover','battle',.27,impact,.7);
+  }
   function combat(ev,speed,{defeated,loss,gear,guard,stun,reflected,charge}){
     const fast=speed===3,gap=fast?.71:.12;
     const duration=speed===.5?1.734:fast?.303:defeated&&ev.boss?1:.867;
     const impact=duration*.26,answer=duration*(ev.critical&&!fast?.657:.62);
-    if(ev.skill!=='普攻')hit(['blade','leaf','bolt','ice','fire'][ev.school]||'blade','battle',.53,0,gap);
+    if(ev.skill!=='普攻')hit(castSounds[ev.school]||'blade','battle',.53,0,gap);
     else hit('strike','battle',.46,0,gap);
     if(ev.critical)hit('heavy','battle',.82,impact,fast?1:.2);
     else if(ev.blocked)hit('ward','battle',.48,impact,gap);
@@ -300,7 +323,7 @@ function create(){
       if(queued){const k=queued;queued='';hit(k,'ding',.79)}
     }
   }
-  return {interact,sync,hit,combat,duck(sec){if(ctx)duckUntil=ctx.currentTime+sec},
+  return {interact,sync,hit,combat,worldCombat,duck(sec){if(ctx)duckUntil=ctx.currentTime+sec},
     offline(k){
       if(latest?.state.quiet||latest?.paused||latest?.settings.ding===0)return;
       if(!ctx||disabled||document.hidden)queued=k;
