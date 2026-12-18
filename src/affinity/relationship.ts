@@ -238,6 +238,6 @@ export function ascend(s:Character){
   const friend=flyingPartner(b);
   if(friend<0)return false;
   if(!b.ascend){b.ascend=1;b.flying=friend;return true}
-  if(b.ascend===1&&bit(b.victories,6)){b.ascend=2;b.heroArt++;return true}
+  if(b.ascend===1&&bit(b.victories,6)){b.ascend=2;return true}
   return false;
 }

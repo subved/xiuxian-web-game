@@ -856,7 +856,6 @@ var YunBuild = (function(exports) {
     }
     if (b.ascend === 1 && bit(b.victories, 6)) {
       b.ascend = 2;
-      b.heroArt++;
       return true;
     }
     return false;
@@ -2290,7 +2289,7 @@ var YunBuild = (function(exports) {
     if ((b == null ? void 0 : b.worldUsed) !== void 0 && (b.worldDay < 0 || !num(b.worldUsed, worldLimit, 1))) return false;
     if ((b == null ? void 0 : b.seen) !== void 0 && (!b.seen || !num(b.seen.mail, b.serial) || !num(b.seen.letters, 2 ** totalLetters - 1) || !num(b.seen.arrivals, 2 ** roster.length - 1))) return false;
     if ((b == null ? void 0 : b.honors) !== void 0 && !vec(b.honors, 14, worldRounds)) return false;
-    if (!b || !num(b.day, today(s.clock)) || !num(b.elapsed, timeSlice - 1) || !num(b.partner, roster.length - 1, -1) || !num(b.chosen, last, -1) || !num(b.flying, last) || !num(b.ascend, 2) || !num(b.joints, 8191) || !num(b.victories, 255) || ![b.worldDay, b.expDay, b.leagueDay].every((d) => num(d, b.day, -1)) || ![b.hours, b.serial, b.medals, b.shards, b.gear, b.heroArt, b.leagueWins, b.visited, b.worldWins].every((n) => num(n)) || typeof b.heroRelic !== "boolean" || !vec(b.gifts, 12) || !vec(b.strategy, roster.length, 6) || !Array.isArray(b.people) || b.people.length !== roster.length || !Array.isArray(b.party) || b.party.length > 4 || !unique(b.party) || b.party.some((i) => !num(i, last) || !b.people[i]) || !validatePartners(b, s.clock) || b.ascend && !b.people[b.flying]) return false;
+    if (!b || !num(b.day, today(s.clock)) || !num(b.elapsed, timeSlice - 1) || !num(b.partner, roster.length - 1, -1) || !num(b.chosen, last, -1) || !num(b.flying, last) || !num(b.ascend, 2) || !num(b.joints, 8191) || !num(b.victories, 255) || ![b.worldDay, b.expDay, b.leagueDay].every((d) => num(d, b.day, -1)) || ![b.hours, b.serial, b.medals, b.shards, b.gear, b.leagueWins, b.visited, b.worldWins].every((n) => num(n)) || !num(b.heroArt, b.ascend === 2 ? 6 : 5) || typeof b.heroRelic !== "boolean" || !vec(b.gifts, 12) || !vec(b.strategy, roster.length, 6) || !Array.isArray(b.people) || b.people.length !== roster.length || !Array.isArray(b.party) || b.party.length > 4 || !unique(b.party) || b.party.some((i) => !num(i, last) || !b.people[i]) || !validatePartners(b, s.clock) || b.ascend && !b.people[b.flying]) return false;
     if (b.ores === void 0) b.ores = worldIds.map((id) => bit(b.victories, victoryId(id)) ? firstOre : 0);
     if (!vec(b.ores, worldIds.length)) return false;
     if (b.people[bambooId] && !s.clears[0] || b.bambooPending !== void 0 && (b.bambooPending !== true || !b.people[bambooId] || marriage(b, bambooId))) return false;
@@ -2332,16 +2331,6 @@ var YunBuild = (function(exports) {
     if (k === 2 && b.medals >= 2 && gifts[i]) {
       b.medals -= 2;
       b.gifts[i]++;
-      return true;
-    }
-    if (k === 3 && b.medals >= 8 && b.heroArt < 5) {
-      b.medals -= 8;
-      b.heroArt++;
-      return true;
-    }
-    if (k === 4 && b.medals >= 10 && !b.heroRelic) {
-      b.medals -= 10;
-      b.heroRelic = true;
       return true;
     }
     if (k === 5 && p && b.medals >= 6 && !p.style) {

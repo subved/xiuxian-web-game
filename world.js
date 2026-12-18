@@ -1253,7 +1253,7 @@
     return {stats:{atk,def,hp,crit,critDmg},active:s.active.slice(),sect:s.sect,factors,seed,
       ...(divinity&&{divinity}),
       kit:X.combatKit(s),stones:bonus.stones,relics:relicFlags,partner:!!s.bonds?.partners.length,
-      relicBonus:(s.bonds?.heroRelic?8:0)+3*(s.bonds?.heroArt||0)};
+      relicBonus:0}; // Keep the snapshot format readable by older clients.
   }
   function combatRoll(f){
     f.seed=(Math.imul(f.seed,1664525)+1013904223)>>>0;
@@ -1261,7 +1261,8 @@
   }
   function partyArts(s){return {...battleLoadout(s),cd:spells.map(()=>0)}}
   function validBuild(f,turn=0){
-    if(!f||!integer(f.seed,4294967295)||!integer(f.sect,4,-1)||!integer(f.relicBonus,23)||!integer(f.stones,10000)||
+    // Five purchased ranks plus the free ascension rank and token could reach 26.
+    if(!f||!integer(f.seed,4294967295)||!integer(f.sect,4,-1)||(!integer(f.relicBonus,23)&&f.relicBonus!==26)||!integer(f.stones,10000)||
       typeof f.partner!=='boolean'||!Array.isArray(f.relics)||f.relics.length!==4||
       !f.relics.every(v=>typeof v==='boolean')||!Combat.validDivinity(f.divinity,f.relics,turn)||!Array.isArray(f.active)||f.active.length>3||
       !f.active.every(i=>integer(i,spells.length-1))||new Set(f.active).size!==f.active.length||
@@ -1295,6 +1296,7 @@
     const d=f.divinity;
     const direct=d?Combat.relicAttack(d,!!skill,target.boss,b.hp,p.hp,b.enemy,m.hp,aid):
       target.boss&&f.relics[0]?1.35:1;
+    // Only an encounter already underway before V20.78 can carry this bonus.
     if(f.relicBonus)aid.damage+=Math.round(p.atk*f.relicBonus/100);
     const defense=m.def*(pierced ? .7 : 1);
     const {damage,heal}=Combat.outgoing(b,p,defense,aid,art,target.ban?'ban':'',critical,
@@ -1588,6 +1590,20 @@
     m.pet=kit.pet=full;
     m.petRestored=true;
   }
+  function refundRetiredUpgrades(s){
+    const b=s.bonds;
+    if(!b||(!b.heroArt&&!b.heroRelic))return;
+    // Ascension awarded one free rank, including to players already at five.
+    const paid=Math.max(0,b.heroArt-(b.ascend===2?1:0));
+    const refund=Math.min(1e14-b.medals,paid*8+(b.heroRelic?10:0));
+    // Clear the purchase records in the same save as the credit. They remain
+    // at zero for older readers and cannot pay out again on the next restore.
+    b.heroArt=0;b.heroRelic=false;
+    if(refund){
+      b.medals+=refund;
+      log(s,'仙盟已取消主角强化，返还 '+refund+' 枚勋章。','gold');
+    }
+  }
   function restore(raw){
     let s,stage='JSON';
     try{
@@ -1600,6 +1616,7 @@
         log(s,'世界首领 · 已按首胜记录补发'+names.join('、')+'各 '+Bonds.firstOre+' 份。','gold');
       }
       settleQuestBonus(s);
+      refundRetiredUpgrades(s);
       // Retired prepaid pet bonus. Offline replay uses the new rules from
       // the saved clock onward, so refund the unused minutes at that clock.
       if(s.paths.feast!==undefined){

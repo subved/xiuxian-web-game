@@ -841,10 +841,8 @@ function create({G,read,panel,btn,popup,close,notify,safe,n,openView,save,key,ac
   }
   function shop(){
     const b=data();
-    open('仙盟勋章阁',heading('勋章 '+b.medals+' · 残页 '+b.shards)+tip('在队伍中点选道友可使用残页。')+
-      card(row('天罡古卷 · '+Math.min(5,b.heroArt)+' 重','主角每次出手追加攻击的 3% × 重数',act('spend','8 勋章',300,'',b.heroArt>=5||b.medals<8))+
-      row('首领法宝 · 山海令','主角每次出手追加攻击的 8%',act('spend',b.heroRelic?'已拥有':'10 勋章',400,'',b.heroRelic||b.medals<10)))+
-      heading('珍礼 · 每件 2 勋章')+tray(B.gifts.map((g,k)=>act('spend',g,200+k,'',b.medals<2)).join(''))+
+    open('仙盟勋章阁',heading('珍礼 · 每件 2 勋章','持有 '+b.medals+' 勋章')+
+      tray(B.gifts.map((g,k)=>act('spend',g,200+k,'',b.medals<2)).join(''))+
       heading('首胜称号')+tip(B.worldIds.map(i=>B.bit(b.victories,B.victoryId(i))?B.bosses[i][3]:'').filter(Boolean).join(' · ')||'首次击败世界首领可解锁'));
   }
   function resume(){
@@ -1516,7 +1514,7 @@ function create({G,read,panel,btn,popup,close,notify,safe,n,openView,save,key,ac
     case 'upgrade':return upgrade(id);
     case 'strat':B.plan(s,Math.floor(id/10),id%10);return upgrade(detail);
     case 'shop':return shop();
-    case 'spend':if(B.spend(s,Math.floor(id/100),id%100)){if(id>=200&&id<500)shop();else upgrade(id%100);notify('已兑换')}return;
+    case 'spend':if(B.spend(s,Math.floor(id/100),id%100)){if(id>=200&&id<300)shop();else upgrade(id%100);notify('已兑换')}return;
     case 'returnFight':if(b.raid)nav(7);return;
     case 'towerTeam':return nav(3);
     case 'formation':{
@@ -1550,7 +1548,7 @@ function create({G,read,panel,btn,popup,close,notify,safe,n,openView,save,key,ac
   }}
   function epilogue(){
     open('云外同行',cg(data().flying,1)+tip('你与'+N[data().flying].name+'并肩穿过雷门。司命收起星盘，云梦瑶指向云海深处的一片梯田。「原来，凡间的种子也能在这里开花。」')+
-      tip('你们在仙庭种下第一株灵稻，天罡古卷精进一重。人间故友仍可通过传书联系。')+
+      tip('你们在仙庭种下第一株灵稻。人间故友仍可通过传书联系。')+
       tray(act('profile','拜访司命',17)+act('profile','拜访云梦瑶',13)));
   }
   return {alert,unread,start,home,worldHome,watchingWorld,handle,draw,leave,pulse,bamboo,showArrival};

@@ -176,7 +176,8 @@ function validate(s:M.Character){
   if(!b||!num(b.day,R.today(s.clock))||!num(b.elapsed,M.timeSlice-1)||!num(b.partner,R.roster.length-1,-1)||!num(b.chosen,last,-1)||
     !num(b.flying,last)||!num(b.ascend,2)||!num(b.joints,8191)||!num(b.victories,255)||
     ![b.worldDay,b.expDay,b.leagueDay].every(d=>num(d,b.day,-1))||
-    ![b.hours,b.serial,b.medals,b.shards,b.gear,b.heroArt,b.leagueWins,b.visited,b.worldWins].every(n=>num(n))||
+    ![b.hours,b.serial,b.medals,b.shards,b.gear,b.leagueWins,b.visited,b.worldWins].every(n=>num(n))||
+    !num(b.heroArt,b.ascend===2?6:5)||
     typeof b.heroRelic!=='boolean'||!vec(b.gifts,12)||!vec(b.strategy,R.roster.length,6)||
     !Array.isArray(b.people)||b.people.length!==R.roster.length||!Array.isArray(b.party)||b.party.length>4||
     !unique(b.party)||b.party.some(i=>!num(i,last)||!b.people[i])||
@@ -227,8 +228,7 @@ export function spend(s:M.Character,k:number,i:number){
   if(k===0&&p&&b.shards>=3&&p.skill<10){b.shards-=3;p.skill++;return true}
   if(k===1&&p&&b.medals>=3&&p.lv<80){b.medals-=3;p.lv++;p.need=0;return true}
   if(k===2&&b.medals>=2&&R.gifts[i]){b.medals-=2;b.gifts[i]!++;return true}
-  if(k===3&&b.medals>=8&&b.heroArt<5){b.medals-=8;b.heroArt++;return true}
-  if(k===4&&b.medals>=10&&!b.heroRelic){b.medals-=10;b.heroRelic=true;return true}
+  // IDs 3 and 4 belonged to retired hero upgrades. Never reuse them.
   if(k===5&&p&&b.medals>=6&&!p.style){b.medals-=6;p.style=1;return true}
   return false;
 }
