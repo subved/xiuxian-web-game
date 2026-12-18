@@ -146,7 +146,7 @@ test('八位首领的实战和试阵全额结算功法与御灵协战，御灵�
     for(const t of [1,2]){
       const p=f.stats,crit=roll()<p.crit/100?p.critDmg/100:1;
       const skill=t===1?G.spells[1].mul*(f.factors[1]/1000):0;
-      const weapon=Math.max(1,Math.round(p.atk*(1+skill)*crit*(.94+.12*roll())-Math.round(m.power*.9)));
+      const weapon=Math.max(1,Math.round(p.atk*(1+skill)*crit*(.94+.12*roll())-Math.round(B.v74WorldPower(id)*.9)));
       const support=t===2?Math.round(p.atk*pet)+(f.kit.mastered?2:1)*Math.round(p.atk*passive.summon):0;
       const prior=u.dealt,expected=Math.min(m.hp,Math.max(0,weapon+support-m.shield));
       if(t===1)assert.ok(weapon>1&&expected===weapon,'首击必须能识别功法减伤 '+[id,weapon,expected,p.atk,m.hp,m.power]);

@@ -98,7 +98,7 @@ test('一键穿戴仅取每个部位最高评分，换回普通装备后神通�
   assert.deepEqual(G.stats(s),before);assert.deepEqual(s.vault,myths);
   assert.deepEqual(reload(s),s);
 });
-test('神戒替换普通戒，换装预览、套装、神通和实际修为速度一致',()=>{
+test('换下竹影四件套后，两仪、引星均无额外静修加成，试穿与实际一致',()=>{
   const s=role(36),base=G.bonuses(s);
   s.equip=G.slots.map((_,i)=>gear(s,i));const old=s.equip[3],before=G.stats(s);
   assert.equal(G.bonuses(s).speed,base.speed+10);
@@ -107,9 +107,9 @@ test('神戒替换普通戒，换装预览、套装、神通和实际修为速�
   const projected=G.stats(s,preview),rate=G.rate(s,preview);
   assert.equal(G.equip(s,ring.id),'');assert.deepEqual(G.stats(s),projected);
   assert.equal(G.rate(s),rate);assert.equal(X.setCounts(s.equip)[0],3);
-  assert.equal(G.bonuses(s).speed,base.speed+15);
+  assert.equal(G.bonuses(s).speed,base.speed);
   const upgrade=G.legend(s,7,half);G.keep(s,upgrade);G.equip(s,upgrade.id);
-  assert.equal(G.bonuses(s).speed,base.speed+15+10);
+  assert.equal(G.bonuses(s).speed,base.speed);
   assert.deepEqual(s.vault,[ring]);assert.equal(G.divineCount(s),2);
   G.equip(s,old.id);assert.deepEqual(G.stats(s),before);
 });

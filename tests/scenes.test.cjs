@@ -9,7 +9,7 @@ function setup(fps=60,active,speed=3){
   const start=1700000000000;
   const s=G.fresh(start,()=>.4);
   G.chooseRole(s,'male','行舟');s.lv=80;s.auto=false;s.speed=speed;
-  if(active){s.known.fill(1);s.active=active}
+  if(active){for(const id of active)s.known[id]=5;s.active=active}
   // Protective gear plus the healing loadout can survive all 30 counters.
   s.paths.style=2;s.paths.mastery[2]=10;s.sect=2;
   for(const id of [1,2]){

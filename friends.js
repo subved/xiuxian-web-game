@@ -807,6 +807,28 @@ function create({G,read,panel,btn,popup,close,notify,safe,n,openView,save,key,ac
     return m?card(row(B.nameOf(m),'第 '+m.turn+' 轮 · '+(m.status?'已结算':'进度已保存'),act('page',m.status?'查看战报':'继续战斗',7,'main'))):'';
   }
   const form=m=>m.formation!==undefined?'通天塔 · '+B.floorFor(m.when,m.formation)+' 层':B.difficultyNames[m.difficulty||0]+(m.drill?' · 试阵':'');
+  function forgeGoal(id){
+    const index=B.worldIds.indexOf(id),{gear,ore,owned,ready}=G.X.bossRecipe(read(),index);
+    const state=owned?'已铸成':ready?'可铸造':ore>=gear.need?'锻材已齐':'还差 '+(gear.need-ore)+' 份';
+    return `<div class="yForgeGoal"><span><strong>${gear.name}</strong> · ${state}
+      <small>${gear.ore} ${n(ore)} / ${gear.need}</small></span>${btn('x-bossRecipe','查看配方','yBtn soft',index)}</div>`;
+  }
+  // Quote the same integer cutoffs as settlement. Medals can grow between
+  // two material tiers, so label them as the minimum at each breakpoint.
+  function lootPreview(id){
+    const gear=G.X.bossGear[B.worldIds.indexOf(id)],cleared=B.bit(data().victories,B.victoryId(id));
+    const rows=[...B.rewardSteps,null].map(step=>{
+      const r=B.worldLoot(id,step===null?100:step||1,100,step===null);
+      const label=step===null?'击败':step?step+'%':'有伤害';
+      return `<tr><th scope="row">${label}</th><td>${r.ore}</td><td>${n(r.stones)}</td><td>${r.iron}</td><td>${r.medals}</td><td>${r.shards}</td></tr>`;
+    }).join('');
+    return forgeGoal(id)+`<details class="yRaidRules yLootTable"><summary>正式战奖励 · 各伤害档明细</summary>
+      <table aria-label="${gear.ore}与常规奖励"><thead><tr><th>本体</th><th>锻材</th><th>灵石</th><th>玄铁</th><th>勋章</th><th>残页</th></tr></thead>
+      <tbody>${rows}</tbody></table>
+      <small>按本体累计伤害取最高档。勋章列出刚达标时的数量，随伤害递增。100% 未击败只结算 6 份，未造成有效伤害无奖励。</small>
+      <small>击败另得凤凰翎羽 ×1。参战道友好感各 +10，有效未胜各 +2。</small>
+      <small>${cleared?'首胜已领':'首胜另赠'} · ${gear.ore} ×${B.firstOre}、勋章 +5${id===8?'':'、残页 +3'}、称号「${B.bosses[id][3]}」</small></details>`;
+  }
   function world(){
     const b=data(),s=read(),left=B.worldRemaining(s),used=!left;
     return `<div class="yWorld"><div><small>${used?'今日次数已用完':'今日剩余 '+left+' 次'}</small><h3>世界首领</h3>
@@ -819,15 +841,16 @@ function create({G,read,panel,btn,popup,close,notify,safe,n,openView,save,key,ac
         const best=i===8?b.wolfBest:b.honors?.[i];
         const pic=i===8?`background-image:url(${base}../dot/l35.webp);image-rendering:pixelated`:`background-image:url(${base}b${i}.webp)`;
         return `<div class="yBoss"><i style="${pic}"></i><div><b>${title}${B.bit(b.victories,B.victoryId(i))?' · 已胜':''}</b><small>${G.realms[B.bossLevel(i)/9]}期 · ${desc}${best?' · 「试炼·'+B.bosses[i][3]+'」最快 '+best+' 轮':''}</small></div>
-          <div class="yStarts">${!practiceLock?act('rehearse','试阵',i,'soft'):''}${act('prep',used?'已用完':!b.party.length&&s.lv>=B.bossLevel(i)?'去组队':reason?'未开放':'挑战',i,'main',!!reason&&!(reason.startsWith('至少')))}</div></div>`;
+          <div class="yStarts">${!practiceLock?act('rehearse','试阵',i,'soft'):''}${act('prep',used?'已用完':!b.party.length&&s.lv>=B.bossLevel(i)?'去组队':reason?'未开放':'挑战',i,'main',!!reason&&!(reason.startsWith('至少')))}</div>
+          <div class="yHuntPreview">${lootPreview(i)}</div></div>`;
       }).join('');
   }
-  const worldStage=m=>!practice&&m?.rules===74&&m.kind===0&&m.formation===undefined;
+  const worldStage=m=>!practice&&(m?.rules===74||m?.rules===75)&&m.kind===0&&m.formation===undefined;
   const scopeLabel=spec=>({single:'单体',pair:'双人',all:'全队'})[spec.scope];
   function movePreview(id){
     const moves=B.bossMoves(id),spec=B.signature(id);
     return '<div class="yMoveBook">'+moves.map((move,k)=>
-      `<div><b>${B.thresholds[k]}%</b><span><strong>${move.name}</strong>${move.hint}</span></div>`
+      `<div><b>${B.thresholds[k]}%</b><span><strong>${move.name} · 攻击 +${B.stageRaise(k+1)}%</strong>${move.hint}</span></div>`
     ).join('')+`<div><b>杀招</b><span><strong>${spec.name} · ${scopeLabel(spec)}</strong>${spec.hint}。第 8 / 18 轮分别计入每位目标当前气血的 ${spec.percent/2}% / ${spec.percent}%，命中震散一半队伍护盾。</span></div></div>`+
       tip('血量绝招和杀招每次蓄势抗封 1 次。一人封招使招式伤害减半，同轮两人封招或自动合击可打断。首个血量绝招被打断后，隔一轮可再出一次半威力余招，余招不抗封。')+
       '<details class="yRaidRules"><summary>查看攻击与蓄势顺序</summary>'+
@@ -845,8 +868,7 @@ function create({G,read,panel,btn,popup,close,notify,safe,n,openView,save,key,ac
       tip(drill?'仅练习本队阵容，不扣次数，无奖励，不计入战绩。':['八位首领每日共享 '+B.worldLimit+' 次，今日剩余 '+B.worldRemaining(read())+' 次，开战即扣次。按全队累计本体伤害结算，回血不扣进度，奖励最多计满一条血。','本次消耗今日组队游历次数，不消耗世界首领次数。','本次消耗今日大比次数，不消耗世界首领次数。','友好切磋，不影响秘境和世界首领次数。'][kind])+
       card(row('参战阵容',['主角',...members.map(i=>N[i].name)].join('、'))+row('战前功法',read().active.map(i=>G.spells[i].name).join(' · ')||'普攻')+row('规则',kind===0?B.bosses[id][1]+' · 试炼 · 限 '+B.worldRounds+' 轮':'限 10 轮'))+
       (kind===0?tip('合计 '+(members.length+1)+' 人 · 首领气血 '+n(B.worldHP(id))+' · 攻击 '+n(B.worldPower(id))+
-        '。2～5 人统一 100% 气血，奖励不分摊。第 6 轮起攻击 +15%，第 11 轮起提高至 30%'+
-        (drill?'。':'。伤害达标可得 '+(id===8?3:5+4*id)+' 勋章、'+(id===8?2:4)+' 残页。击败后首胜另计。')):'')+
+        '。2～5 人统一 100% 气血，奖励不分摊。第 6 轮起攻击 +15%，第 11 轮起提高至 30%。气血降低时另有增攻，两档只取最高，打断招式仍会增攻。')+lootPreview(id):'')+
       (kind===0?movePreview(id):'')+
       tray(act('close','返回')+act(drill?'sim':'begin',drill?'开始试阵':kind===0?'确认挑战 · 消耗 1 次':'确认开战',code,'main')));
   }
@@ -950,6 +972,25 @@ function create({G,read,panel,btn,popup,close,notify,safe,n,openView,save,key,ac
       (waiting?`<span class="yNotReached">未触及 ${waiting} 气血线</span>`:'')+
       `<span class="yReport">杀招 · 施放 ${q.strikeCast||0} 次 · 被打断 ${q.strikeBroken||0} 次<br>余招 · ${echo}　抵挡封招共 ${q.resisted||0} 次</span>`;
   }
+  function lootReport(m){
+    const id=m.target,gear=G.X.bossGear[B.worldIds.indexOf(id)],reward=B.raidLoot(m,false);
+    const first=reward.units&&m.status===1&&(m.drill?!B.bit(data().victories,B.victoryId(id)):m.first);
+    const label=m.drill?'预计奖励 · 试阵未发放':m.status===1?'胜利奖励':reward.units?'部分奖励':'未造成有效伤害';
+    const step=B.rewardSteps.find(k=>B.damageTotal(m)*100<k*m.max);
+    let next='';
+    if(m.status!==1){
+      const aim=step??100,quote=B.worldLoot(id,aim,100,step===undefined);
+      next='下场'+(step?'达到 '+aim+'%':'击败首领')+'可得 '+quote.ore+' 份'+gear.ore+'和 '+n(quote.stones)+' 灵石。';
+    }
+    return `<section class="yHuntLoot">
+      <strong>${label}</strong><small>全队累计伤害 ${n(B.damageTotal(m))} · 奖励进度 ${percentLost(m)}</small>
+      ${reward.units?`<div class="yLootAmounts"><b>${gear.ore} ×${reward.ore}</b><span>灵石 +${n(reward.stones)}</span><span>玄铁 +${reward.iron}</span>
+        <span>勋章 +${reward.medals}</span><span>残页 +${reward.shards}</span>${reward.feathers?'<span>凤凰翎羽 ×1</span>':''}</div>
+        <small>参战道友好感各 +${reward.affinity}（上限 1,000）</small>`:'<small>零本体伤害，无奖励。</small>'}
+      ${first?`<div class="yLootFirst">${m.drill?'正式首胜可另得':'首胜加奖'} · ${gear.ore} ×${B.firstOre}、勋章 +5${id===8?'':'、残页 +3'}、称号「${B.bosses[id][3]}」</div>`:''}
+      ${next?'<small>'+next+'</small>':''}${forgeGoal(id)}
+    </section>`;
+  }
   function battleResult(m){
     const stats=`<div class="yStats"><b>参战</b><b>输出</b><b>承伤</b><b>治疗</b><b>封招</b>${m.team.map(u=>
       `<span>${u.id<0?'主角':N[u.id].name}</span><span>${n(u.dealt)}</span><span>${n(u.taken)}</span><span>${n(u.healed)}</span><span>${u.control}</span>`).join('')}</div>`;
@@ -962,10 +1003,14 @@ function create({G,read,panel,btn,popup,close,notify,safe,n,openView,save,key,ac
       const detail=m.status===1?'已有记录 · '+m.turn+' 轮'+(m.team.every(u=>u.hp&&!u.revived)?' · 全员未倒地':''):'可以调整队伍再战。';
       return card(heading(B.nameOf(m)+' · '+outcomes[m.status])+tip(detail)+battleInfo+stats+tray(act('finish','返回变阵',0,'main')));
     }
-    if(m.kind===0&&!m.drill)rewards=(m.teamDamage===undefined?'旧战报 · 最高削血 ':'全队累计伤害 '+n(m.teamDamage)+' · 奖励进度 ')+percentLost(m)+' · '+(m.status===1?'胜利奖励':B.prize(m)?'部分奖励':'未造成有效伤害')+' · '+rewards;
+    if(m.kind===0&&!m.drill&&m.rules!==75){
+      rewards=(m.teamDamage===undefined?'旧战报 · 最高削血 ':'全队累计伤害 '+n(m.teamDamage)+' · 奖励进度 ')+percentLost(m)+' · '+(m.status===1?'胜利奖励':B.prize(m)?'部分奖励':'未造成有效伤害')+' · '+rewards;
+      if(m.first)rewards+=' · 首胜补发 '+G.X.bossGear[B.worldIds.indexOf(m.target)].ore+' ×'+B.firstOre;
+    }
     const lettersReady=!m.drill&&m.kind===0&&m.status===1&&data().memories?.some((v,k)=>waiting(v,k)&&m.team.some(u=>u.id===B.author(k)));
     const details=worldStage(m)?act('details','查看战况'):'';
-    return card(heading(outcomes[m.status]+(m.drill?' · 试阵结束':' · 奖励已结算'))+battleInfo+(lettersReady?tip('有同伴留下短笺，收起战报后可去传书回信。'):'')+tip(m.drill?'未消耗次数，没有奖励。':rewards)+stats+tray(details+act('finish','收起战报',0,'main')));
+    const loot=m.rules===75&&!practice?lootReport(m):tip(m.drill?'未消耗次数，没有奖励。':rewards);
+    return card(heading(outcomes[m.status]+(m.drill?' · 试阵结束':' · 奖励已结算'))+loot+battleInfo+(lettersReady?tip('有同伴留下短笺，收起战报后可去传书回信。'):'')+stats+tray(details+act('finish','收起战报',0,'main')));
   }
   const outcomes=['进行中','胜利','未能取胜','已撤退'];
   function arena(){
@@ -1016,6 +1061,7 @@ function create({G,read,panel,btn,popup,close,notify,safe,n,openView,save,key,ac
     const label=B.comboName(m,read());
     open(B.nameOf(m)+' · 战况',heading('第 '+m.turn+' / '+m.cap+' 轮',m.drill?'免费试阵':'正式挑战')+
       tip('首领气血 '+n(m.hp)+' / '+n(m.max)+' · 全队累计伤害 '+n(B.damageTotal(m))+' · 奖励进度 '+percentLost(m))+
+      (m.rules===75?tip('基础攻击 '+n(m.power)+' · 气血阶段增攻 +'+B.stageRaise(m.moves.reached)+'%'):'')+
       card(m.team.map(u=>row(slotName(u),'气血 '+n(u.hp)+' / '+n(u.max)+(u.guard?' · 盾 '+n(u.guard):''),'输出 '+n(u.dealt))).join(''))+
       tip('合击「'+label+'」 · 气势 '+m.charge+' / 3'+moveReport(m))+
       '<div class="yLog yRaidBook">'+m.logs.map(line=>'<p>'+safe(titleOf(m,line,label))+'</p>').join('')+'</div>'+
@@ -1404,6 +1450,14 @@ function create({G,read,panel,btn,popup,close,notify,safe,n,openView,save,key,ac
       if(!B.begin(G,s,0,target,0,true,id))return notify('需先登顶通天塔');
       if(!save()){b.raid=null;notify('本机写档失败，未开战');return}
       nav(7);return;
+    }
+    case 'hunt':{
+      const boss=B.worldIds[id];
+      if(boss===undefined)return;
+      sync();
+      if(b.raid)return nav(7);
+      nav(4);
+      return prep(boss,!B.worldRemaining(s));
     }
     case 'rehearse':return prep(id,true);
     case 'sim':return begin(id,true);

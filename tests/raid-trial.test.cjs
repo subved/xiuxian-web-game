@@ -54,8 +54,8 @@ test('正式战从首次有效伤害开始发勋章，按全队本体伤害另�
     m.hp=m.max;
     const t=reload(s);assert.ok(expireRaid(t));
     const b=t.bonds;
-    assert.equal(b.medals,pct?1+Math.floor(28*pct):0);
-    assert.equal(b.shards,Math.floor(4*pct));assert.equal(b.worldWins,0);
+    assert.equal(b.medals,pct?2*(1+Math.floor(28*pct)):0);
+    assert.equal(b.shards,Math.floor(4*pct)+(pct>=.5?2:pct>=.1?1:0));assert.equal(b.worldWins,0);
     assert.equal(b.victories,0);assert.equal(b.raid.first,false);
     assert.equal(b.medals,B.prize(b.raid));
     assert.equal(b.gifts[8],1);assert.equal(b.honors,undefined);
@@ -72,7 +72,8 @@ test('试炼落败保留实际伤害进度，护盾与小怪不计，朱雀涅�
   for(const u of m.team){u.atk=1000;u.max=u.hp=1e6}
   while(B.turn(G,s)){}
   assert.equal(m.status,2);assert.ok(B.progress(m)>0&&B.progress(m)<1);
-  assert.equal(b.medals,1+Math.floor(B.progress(m)*28));assert.equal(b.shards,Math.floor(4*B.progress(m)));
+  const pct=B.progress(m);
+  assert.equal(b.medals,2*(1+Math.floor(pct*28)));assert.equal(b.shards,Math.floor(4*pct)+(pct>=.5?2:pct>=.1?1:0));
   assert.equal(reload(s).bonds.medals,b.medals);
   const t=party();B.begin(G,t,0,2);
   const n=t.bonds.raid;
@@ -80,7 +81,7 @@ test('试炼落败保留实际伤害进度，护盾与小怪不计，朱雀涅�
   for(const u of n.team.slice(1))u.atk=1;
   B.turn(G,t);assert.equal(n.phase,1);
   assert.ok(B.progress(n)>.8&&n.hp>n.max*.3);
-  assert.ok(expireRaid(t));assert.equal(t.bonds.shards,3);assert.equal(t.bonds.victories,0);
+  assert.ok(expireRaid(t));assert.equal(t.bonds.shards,5);assert.equal(t.bonds.victories,0);
   const x=party();B.begin(G,x,0,0);
   const w=x.bonds.raid;w.team[0].frozen=1;w.minions=1e8;
   for(const u of w.team.slice(1))u.plan=1;

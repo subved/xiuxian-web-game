@@ -3,7 +3,7 @@ const {test}=require('node:test'),assert=require('node:assert/strict');
 const {G,role,completeRaid,key,ui}=require('./game-ui.cjs'),B=G.Bonds;
 const reload=s=>G.restore(JSON.stringify(s));
 function party(size=5){
-  const s=role(80);s.xp=0;s.sect=2;s.known.fill(1);s.active=[3,5];
+  const s=role(80);s.xp=0;s.sect=2;s.known[3]=s.known[5]=5;s.active=[3,5];
   s.paths.style=2;s.paths.mastery[2]=10;
   for(const slot of [1,2]){
     s.equip[slot]=G.makeGear(s,9,slot,4,()=>.5);
@@ -22,9 +22,11 @@ test('八位首领的实战和试阵都限三十轮，按原固定属性增强�
     const live=party(size),practice=structuredClone(live);
     assert.ok(B.begin(G,live,0,id));assert.ok(B.begin(G,practice,0,id,0,true));
     const m=live.bonds.raid;
-    assert.equal(m.cap,30);assert.equal(m.rules,74);
+    assert.equal(m.cap,30);assert.equal(m.rules,75);
     assert.equal(m.max,Math.round(B.v65WorldHP(id)*hp[i]/100));
-    assert.equal(m.power,Math.round(B.v65WorldPower(id)*115/100));
+    const oldPower=Math.round(B.v65WorldPower(id)*115/100);
+    assert.equal(m.power,Math.round(oldPower*1.25));
+    assert.equal(B.worldDefense(id),Math.round(oldPower*.9));
     assert.deepEqual({...m,drill:true},practice.bonds.raid);
     completeRaid(live);completeRaid(practice);
     const trial=practice.bonds.raid;
@@ -92,7 +94,7 @@ test('游历、大比、切磋、通天塔变阵的上限不变。两种首领�
   for(const op of ['prep','rehearse']){
     p.click(op,6);
     const preview=p.document.getElementById('popup').textContent;
-    assert.match(preview,/限 30 轮/);assert.match(preview,/416,116,194.*215,119/);
+    assert.match(preview,/限 30 轮/);assert.match(preview,/416,116,194.*268,899/);
     p.click('close');
   }
 });

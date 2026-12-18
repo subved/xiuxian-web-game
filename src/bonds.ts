@@ -22,7 +22,7 @@ function archivedHP(m:M.Match){
 // the warning from the same end-of-round snapshot, without advancing combat.
 function validCharges(m:M.Match,q:M.BossProgress){
   const {lock,echo,echoResult,resisted,strikeCast,strikeBroken}=q;
-  if(m.rules!==74)return [lock,echo,echoResult,resisted,strikeCast,strikeBroken].every(v=>v===undefined);
+  if(m.rules!==74&&m.rules!==75)return [lock,echo,echoResult,resisted,strikeCast,strikeBroken].every(v=>v===undefined);
   const live=!m.status&&m.hp>0&&m.team.some(u=>u.hp>0);
   if(live&&(m.turn===7||m.turn===17)&&q.used===q.reached){
     const slots=selectTargets(m);
@@ -45,7 +45,7 @@ function validCharges(m:M.Match,q:M.BossProgress){
 }
 function validFight(m:M.Match,b:M.Bonds){
   const form=m?.formation;
-  const currentWorld=m?.rules===70||m?.rules===74;
+  const currentWorld=m?.rules===70||m?.rules===74||m?.rules===75;
   if(currentWorld&&(m.kind!==0||form!==undefined||!m.status&&m.turn>=P.worldRounds))return false;
   if(form!==undefined&&(!num(form,2)||!m.drill||m.difficulty!==0||m.target!==P.formations[form]!.boss))return false;
   const cap=form!==undefined?P.formations[form]!.cap:currentWorld?P.worldRounds:m?.kind===0?15:10;
@@ -89,7 +89,7 @@ function validFight(m:M.Match,b:M.Bonds){
       !num(m.tally.uses,m.turn)||!num(m.tally.damage)||!num(m.tally.blocked))return false;
     if(form===undefined){
       if(currentWorld){
-        if(m.max!==P.worldHP(m.target)||m.power!==P.worldPower(m.target))return false;
+        if(m.max!==P.worldHP(m.target)||m.power!==(m.rules===75?P.worldPower:P.v74WorldPower)(m.target))return false;
       }else if(m.rules===56||m.rules===64||m.rules===65){
         const power=m.rules===56?P.previousWorldPower(m.target):m.rules===64?P.v64WorldPower(m.target):P.v65WorldPower(m.target);
         const hp=m.rules===65?P.v65WorldHP(m.target):P.previousWorldHP(m.target);
@@ -157,6 +157,10 @@ function validate(s:M.Character){
     !unique(b.party)||b.party.some(i=>!num(i,last)||!b.people[i])||
     !validatePartners(b,s.clock)||
     b.ascend&&!b.people[b.flying])return false;
+  // A missing inventory identifies a save from before V20.75. Once created,
+  // even eight zeroes are authoritative (materials may already be spent).
+  if(b.ores===undefined)b.ores=P.worldIds.map(id=>M.bit(b.victories,P.victoryId(id))?P.firstOre:0);
+  if(!vec(b.ores,P.worldIds.length))return false;
   if(b.people[R.bambooId]&&!s.clears[0]||b.bambooPending!==undefined&&
      (b.bambooPending!==true||!b.people[R.bambooId]||M.marriage(b,R.bambooId)))return false;
   for(const [id,p] of b.people.entries()){

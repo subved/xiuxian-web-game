@@ -11,14 +11,14 @@ function medicine(s,i=0){
 }
 test('常驻明细、试穿、加算和两种药效使用同一份数值',()=>{
   const s=example('max'),f=G.forecast(s);
-  assert.deepEqual(f.sources.map(a=>a[1]),[40,16,16,16,16,15,10,15,40,15,15]);
-  assert.equal(f.pct,214);assert.equal(f.current,G.rate(s));
+  assert.deepEqual(f.sources.map(a=>a[1]),[40,16,16,16,15,40,15,15]);
+  assert.equal(f.pct,173);assert.equal(f.current,G.rate(s));
   const without=s.equip.slice();without[3]=null;
-  assert.equal(G.forecast(s,without).pct,214-16-15-10-15);
+  assert.equal(G.forecast(s,without).pct,173-15);
   assert.equal(G.forecast(s,without).current,G.rate(s,without));
-  assert.equal(G.consume(s,2),'');assert.equal(G.bonuses(s).speed,234);
+  assert.equal(G.consume(s,2),'');assert.equal(G.bonuses(s).speed,193);
   medicine(s,2);
-  assert.equal(G.bonuses(s).speed,244);
+  assert.equal(G.bonuses(s).speed,203);
   assert.equal(G.forecast(s).permanent,f.permanent);
   assert.equal(G.forecast(s).current,G.rate(s));
   assert.ok(G.forecast(s).saved>0);
@@ -135,7 +135,7 @@ test('所有境界掉落、炼器、铸造神装、洗练和重铸都只随机�
     assert.match(X.gearAction(s,item,'reforge',0,()=>.8),/重铸为/);check(item);
     assert.match(X.act(s,'legend',1,random),/铸成/);check(s.vault[0]);
     assert.equal(G.equip(s,s.vault[0].id),'');
-    assert.equal(G.forecast(s).pct,10+15+10);
+    assert.equal(G.forecast(s).pct,10);
     assert.deepEqual(reload(s).equip,s.equip);
   }
 });
@@ -177,5 +177,6 @@ test('单项对照验证不同阶段的修速收益',()=>{
   assert.ok(rows.find(r=>r.label==='四阶山河图').hoursSaved>0);
   assert.ok(rows.at(-1).hours>0);
   assert.ok(rows.filter(r=>r.label==='改为同身份灵犀谷').every(r=>r.hoursSaved===0));
-  assert.ok(rows.at(-2).hours<rows.at(-1).hours);
+  assert.equal(rows.find(r=>r.label==='吞星灵戒换普通神戒').hoursSaved,0);
+  assert.equal(rows.find(r=>r.label==='第 4 件装备增加 14% 聚气').hoursSaved,0);
 });

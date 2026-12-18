@@ -170,3 +170,26 @@ test('世界首领指引与八种杀招共用锁定规则，抗封、余招和�
     assert.equal(rows[i].querySelector('td').textContent,spec.hint);
   }
 });
+
+test('仙途指引按所在境界列出神装库存与铸后兑换，直达配方且只读',()=>{
+  const s=role(12),b=G.Bonds.bonds(s);
+  s.paths.cores[2]=160;s.paths.iron=30;b.ores[0]=32;
+  for(const made of [false,true]){
+    if(made)assert.match(G.X.act(s,'huntForge',0),/铸成啸月狼牙剑/);
+    const p=start(s),before=p.state();
+    p.click('#task');go(p,'taskTab',2,'#popup');
+    const entry=find(p,'#taskLessons [data-a="x-bossRecipe"][data-id="0"]').closest('details');
+    assert.doesNotMatch(entry.textContent,/undefined|NaN|null|\[object Object\]/);
+    assert.match(entry.textContent,made?/已铸成啸月狼牙剑.*8 份.*碧瞳狼牙.*24 份洗髓砂/:/碧瞳狼牙 32\/24.*赤霄精魄 160\/160.*玄铁 30\/30/);
+    go(p,'x-bossRecipe',0,'#popup');
+    const recipe=find(p,'#sheet [data-hunt="0"]');
+    assert.match(recipe.textContent,made?/已铸成.*碧瞳狼牙 ×8.*24 份洗髓砂/s:/铸造啸月狼牙剑/);
+    assert.doesNotMatch(recipe.textContent,/undefined|NaN|null|\[object Object\]/);
+    p.click('#sheet .panelHelp');
+    const guide=find(p,'#popup details[open]');
+    assert.equal(guide.querySelectorAll('.guideRelics tbody tr').length,16);
+    assert.match(guide.textContent,/8 份同种锻材换成 24 份洗髓砂.*乾坤戒两仪.*吞星灵戒引星/s);
+    assert.doesNotMatch(guide.textContent,/纳灵|undefined|NaN/);
+    assert.deepEqual(p.state(),before);
+  }
+});

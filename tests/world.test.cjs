@@ -454,7 +454,7 @@ test('不同品质随机词条数量正确，不重名，取值和落盘一致',
 });
 test('七类随机词条和旧版聚气分别作用于实战、静修和妖兽掉落，卸下即解除',()=>{
   const s=G.fresh(0,half);s.lv=30;
-  const gear=G.item(s,1,false,sequence(.9,.04));G.keep(s,gear);G.equip(s,gear.id);
+  const gear=G.item(s,1,false,sequence(.1,.04));G.keep(s,gear);G.equip(s,gear.id);
   gear.mods=[['atk',8],['def',12],['hp',12]];
   const st=G.stats(s);gear.mods=[['crit',4],['critDmg',16],['arts',12]];
   const alt=G.stats(s);assert(st.hp>alt.hp&&st.def>alt.def&&st.atk>alt.atk);
@@ -522,12 +522,12 @@ test('神装具有成长基础属性与四项独立神通',()=>{
   for(const g of s.equip)g.zone=3;
   const ordinary=reload(s);
   for(const g of ordinary.equip){g.value=G.boost(s,g);g.q=4}
-  assert.equal(G.bonuses(s).speed-G.bonuses(ordinary).speed,15);
+  assert.equal(G.bonuses(s).speed,G.bonuses(ordinary).speed);
   for(const p of [s,ordinary]){
     G.start(p,0);p.run.w=G.zones[0].mobs.length-1;p.run.enemy=1e5;p.run.hp=1;
   }
   const v=G.beat(s,half),o=G.beat(ordinary,half);
-  assert(Math.abs(v.damage-o.damage*1.35)<2);assert.equal(v.heal,Math.round(G.stats(s).hp*.03));
+  assert(Math.abs(v.damage-o.damage*1.43)<2);assert.equal(v.heal,Math.round(G.stats(s).hp*.03));
   assert.equal(v.incoming,Math.max(1,Math.round(.8*o.incoming)));
 });
 test('词条参与装备评分、推荐和批量分解保护',()=>{

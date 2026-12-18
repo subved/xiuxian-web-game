@@ -166,7 +166,7 @@ root.YunAlliance=function(node,m,sex,bench=false,readActor){
     const text=document.createElement('span');words.append(text);return text;
   });
   const spar=m.kind===3,zone=spar?0:[0,7,2,3,6,5,9,4,0][m.target];
-  const world=!bench&&m.rules===74&&m.kind===0&&m.formation===undefined;
+  const world=!bench&&(m.rules===74||m.rules===75)&&m.kind===0&&m.formation===undefined;
   const places=m.team.length===1?[[161,292,244]]:m.team.length<=3?
     [[235,282,194],[87,181,137],[100,326,154]]:[[289,256,165],[73,166,129],[193,160,127],[70,321,144],[192,331,143]];
   const order=m.team.map((_,i)=>i).sort((a,b)=>places[a][1]-places[b][1]);

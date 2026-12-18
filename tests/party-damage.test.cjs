@@ -21,12 +21,12 @@ test('八位共用次数，狼王从筑基起开放，金狮不占首领位置�
     m.team[0].atk=1e6;B.turn(G,s);
     assert.equal(m.teamDamage,m.max);assert.equal(m.status,1);
     const b=reload(s).bonds;
-    assert.deepEqual([b.medals,b.shards,b.victories,b.wolfBest],[8,2,128,1]);
+    assert.deepEqual([b.medals,b.shards,b.victories,b.wolfBest],[11,4,128,1]);
     s.bonds.raid=null;s.lv=80;
     assert.equal(B.worldRemaining(s),2);
     for(const id of B.worldIds)assert.equal(B.lock(s,0,id),'');
     assert.ok(B.begin(G,s,0,8,0,true));completeRaid(s);
-    assert.deepEqual([s.bonds.medals,s.bonds.shards],[8,2]);
+    assert.deepEqual([s.bonds.medals,s.bonds.shards],[11,4]);
   }
 });
 test('八位世界首领同一血量与攻击，2～5 人均可试阵，血量超过旧满队两倍，威压分段提高',()=>{
@@ -71,7 +71,7 @@ test('狼啸、撕咬和群攻可续打，伤害汇总包含同伴，未满队�
     const m=s.bonds.raid;
     assert.ok(m.logs.some(a=>a.includes('群狼突袭'))&&m.logs.some(a=>a.includes('狼啸')));
     assert.ok(m.tally.uses);assert.ok(completeRaid(s));
-    assert.equal(s.bonds.medals,1);assert.equal(s.bonds.shards,0);
+    assert.equal(s.bonds.medals,2);assert.equal(s.bonds.shards,0);
   }
 });
 test('治疗后再次打出的本体伤害累计。打盾与树卫不计，合击、持续伤害计入，超时只发一次',()=>{
@@ -88,14 +88,14 @@ test('治疗后再次打出的本体伤害累计。打盾与树卫不计，合�
   assert.equal(m.teamDamage,m.team.reduce((n,u)=>n+u.dealt,0));
   assert.ok(completeRaid(s));
   const expected=Math.floor(4*Math.min(m.teamDamage,m.max)/m.max);
-  assert.deepEqual([s.bonds.medals,s.bonds.shards],[1+expected,expected]);
+  assert.deepEqual([s.bonds.medals,s.bonds.shards],[2*(1+expected),expected+(B.progress(m)>=.5?2:B.progress(m)>=.1?1:0)]);
   assert.equal(completeRaid(s),false);assert.deepEqual(reload(s),s);
 });
 test('涅槃可使累计超过一条血，满额仍需击败才有首胜。承接历史战斗最高进度',()=>{
   const s=team(2,36);B.begin(G,s,0,2);
   const m=s.bonds.raid;m.team[0].atk=2*m.max;m.team[1].atk=1;B.turn(G,s);
   assert.ok(m.hp>0&&m.teamDamage>m.max);assert.equal(B.progress(m),1);expireRaid(s);
-  assert.deepEqual([s.bonds.medals,s.bonds.shards,s.bonds.victories],[13,4,0]);
+  assert.deepEqual([s.bonds.medals,s.bonds.shards,s.bonds.victories],[26,6,0]);
   const old=team();B.begin(G,old,0,0);const prior=old.bonds.raid;
   prior.cap=15;delete prior.rules;delete prior.moves;delete prior.magic;delete prior.teamDamage;
   prior.hp=prior.max=3*Math.round(1.099**18*1580);prior.peak=7000;prior.earned=1;

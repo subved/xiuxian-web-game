@@ -6,6 +6,7 @@ export interface Character {
   bonds?:Bonds; sameSexRomance?:boolean;
 }
 export interface Magic {
+  divinity?:import('../combat/divinity').Divinity;
   active:number[];sect:number;factors:number[];cd:number[];
   stats?:{hp:number;atk:number;def:number;crit:number;critDmg:number};
   kit?:{companion:number;pet:number;artifact:number;gold:boolean};seed?:number;
@@ -57,7 +58,7 @@ export interface BossProgress {
 }
 export interface Match {
   moves?:BossProgress;
-  rules?:56|64|65|70|74;goldPill?:true;teamDamage?:number;magic?:Magic;archived?:Magic;bleed?:{slot:number;turns:number};
+  rules?:56|64|65|70|74|75;goldPill?:true;teamDamage?:number;magic?:Magic;archived?:Magic;bleed?:{slot:number;turns:number};
   petRestored?:true;
   difficulty?:number; drill?:boolean; formation?:number; peak?:number;
   tally?:{uses:number;damage:number;blocked:number};
@@ -71,7 +72,7 @@ export function create(s:Character){
   return {version:2,day:today(s.clock),hours:0,elapsed:0,serial:0,people:roster.map(()=>null as Friend|null),
     gifts:roster.slice(0,12).map(()=>1),mail:[] as Mail[],partner:-1,partners:[] as Marriage[],
     party:[] as number[],strategy:roster.map(()=>0),joints:0,worldDay:-1,expDay:-1,leagueDay:-1,raid:null as Match|null,
-    victories:0,medals:0,shards:0,gear:0,heroArt:0,heroRelic:false,leagueWins:0,
+    victories:0,ores:Array<number>(8).fill(0),medals:0,shards:0,gear:0,heroArt:0,heroRelic:false,leagueWins:0,
     visited:0,chosen:-1,ascend:0,flying:0,worldWins:0};
 }
 export type Bonds=ReturnType<typeof create> & {

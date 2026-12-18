@@ -1096,3 +1096,23 @@ dialog[data-page="task"] .popbody,dialog[data-page="taskList"] .popbody{padding:
  .questTop{font-size:.82rem}
  .questName .sprite{--size:40px}
 }
+
+/* 神藏图鉴、精魄和锻材清单 */
+.relicJump{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin:12px 0}
+.relicJump .btn{min-width:0;padding-inline:2px;min-height:38px}
+.relicAnchor{scroll-margin-top:4rem}
+.mods .inactiveMod,.mods .inactiveMod strong{color:var(--muted)}
+.mods .inactiveMod s{font:500 .89rem var(--sans)}
+.supplyTabs .tab{min-width:0;padding-inline:2px}
+.inventory .gearLinks{justify-content:space-between;flex-wrap:wrap;gap:0 4px}
+.inventory .gearLinks .link{padding-inline:1px;letter-spacing:0}
+@media(max-width:440px){
+ .inventory .gearLinks{padding:2px 7px}
+ .inventory .gearLinks .link{font-size:clamp(.72rem,3.4vw,.87rem)}
+ .coreRow{gap:6px;padding-inline:0;grid-template-columns:minmax(0,1fr) minmax(0,max-content) 4.7em}
+ .coreRow b{overflow-wrap:anywhere}
+ .coreRow .btn{padding-inline:2px}
+ .coreRow small{font-size:.76rem}
+ .relicJump .btn{font-size:.85rem;letter-spacing:0}
+ .mods .inactiveMod{font-size:.8rem}
+}

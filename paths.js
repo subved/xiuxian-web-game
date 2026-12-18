@@ -307,8 +307,36 @@ function create(rewardDivisor=1){
     return styles[id][0]+'六重 · '+['暴击追加 60% 攻击','开场追加 90% 攻击','受击减伤 7%','三层毒起额外追伤 85%','协战时回复 2% 气血'][id];
   }
   const legends=[
-    ['镇海玄武袍',1,'def',32],['吞星灵戒',3,'speed',10],['天狐玲珑佩',2,'arts',35],['雷劫诛魔剑',0,'atk',28]
+    ['镇海玄武袍',1,'def',32,'镇海','防御 +32%。每次受击，最大气血 20% 以内的部分减伤 30%，超出部分照常承受。'],
+    ['吞星灵戒',3,null,0,'引星','灵宠、法宝和心法的额外攻击伤害 +40%。不影响反震、治疗或道友。'],
+    ['天狐玲珑佩',2,'arts',35,'灵心','法术威力 +35%。每次主动施法回复最大气血的 4%。'],
+    ['雷劫诛魔剑',0,'atk',28,'天罚','攻击 +28%。出手前目标气血不高于 60% 时，直伤 +55%。']
   ];
+  const ancients=legends.map(([name,slot,key,value,skill,effect])=>({name,slot,key,value,skill,effect,type:2}));
+  // Stable hunt indices follow realm order, not the older monster IDs.
+  const bossGear=[
+    ['啸月狼牙剑',0,'碧瞳狼牙',24,'逐月','每次交战前两次出手直伤 +55%，其后 +25%。'],
+    ['青帝回春佩',2,'万年树心',30,'长青','气血上限 +10%。受伤后存活且气血不高于 40% 时回复 25% 最大气血，每场一次。'],
+    ['沧浪蛟鳞袍',1,'玄海蛟鳞',36,'化浪','每次受击，最大气血 20% 以内的部分减伤 10%，超出部分减伤 50%。'],
+    ['南明离火戒',3,'朱雀心焰',42,'南明','第 1、5、9 次及此后每隔 4 次主动施法，直伤 +35%。'],
+    ['九幽蚀心佩',2,'九幽魂玉',48,'逆命','出手前气血不高于 70% 时直伤 +25%，不高于 50% 时另回复 5% 最大气血。'],
+    ['山河镇岳袍',1,'玄武甲片',54,'不动','每场前 5 回合减伤 10%，第 6 回合起减伤 28%。'],
+    ['烛阴流光戒',3,'烛阴龙瞳',60,'回溯','每完成 5 次主动施法，所有已装配功法的剩余冷却减少 1 回合。'],
+    ['混沌天龙剑',0,'混沌龙髓',72,'龙吟','每次主动施法后，后续直伤 +12%，最多 5 层。']
+  ].map(([name,slot,ore,need,skill,effect],i)=>({name,slot,ore,need,skill,effect,
+    type:i<4?3:4,zone:i+2,cores:160+i*20,iron:(i+1)*30,...(i===1?{key:'hp',value:10}:{})}));
+  const oreTrade={ore:8,sand:24};
+  function bossRecipe(s,i){
+    if(!int(i,bossGear.length-1))return null;
+    const gear=bossGear[i],boss=G.Bonds.worldIds[i],lv=G.Bonds.bossLevel(boss);
+    const zone=G.zones[gear.zone],core=zone.prefix+'精魄',count=s.paths.cores[gear.zone];
+    const ore=s.bonds?.ores?.[i]??0,owned=s.vault.find(g=>g.hunt===i)||s.equip.find(g=>g?.hunt===i);
+    const lack=[];
+    for(const [label,missing] of [[gear.ore,gear.need-ore],[core,gear.cores-count],['玄铁',gear.iron-s.paths.iron]])
+      if(missing>0)lack.push(label+' ×'+missing);
+    const reason=owned?'已铸成，每种限一件':s.lv<lv?G.rank(lv)+'开放':lack.length?'还缺'+lack.join('、'):'';
+    return {gear,boss,lv,zone,core,count,ore,owned,reason,ready:!reason};
+  }
   // Both inventory views and the actual transaction quote this recipe.
   const smithIron=Object.freeze([6,6,12,24,48,90,150,240,360,480]);
   const legendCost=Object.freeze({cores:240,iron:120});
@@ -445,13 +473,15 @@ function create(rewardDivisor=1){
   function validGear(g){
     return (g.gem===undefined||int(g.gem,2))&&
       (g.mark===undefined||int(g.mark,3,1))&&
+      (g.hunt===undefined||(int(g.hunt,bossGear.length-1)&&g.seal===undefined&&g.q===5&&
+        g.zone===bossGear[g.hunt].zone&&g.slot===bossGear[g.hunt].slot))&&
       (g.seal===undefined||(int(g.seal,3)&&g.zone===g.seal+6&&g.q===5&&g.slot===legends[g.seal][1]))&&
       (g.pins===undefined||(Array.isArray(g.pins)&&g.pins.length<g.mods.length&&
       new Set(g.pins).size===g.pins.length&&g.pins.every(i=>int(i,g.mods.length-1))));
   }
   function setCounts(equipment){
     const count=list(sets.length);
-    for(const g of equipment)if(g)count[g.zone]++;
+    for(const g of equipment)if(g&&g.hunt===undefined)count[g.zone]++;
     return count;
   }
   function add(s,equipment,a,apply){
@@ -460,7 +490,8 @@ function create(rewardDivisor=1){
     const count=setCounts(equipment);
     for(const it of equipment)if(it){
       if(it.gem!=null){const [,k,v]=gems[it.gem];a[k]+=v}
-      if(it.seal!=null){const [name,,k,v]=legends[it.seal];apply(k,v,name+'专属')}
+      const power=G.relicInfo(it);
+      if(power?.key)apply(power.key,power.value,power.name+'专属')
     }
     for(let z=0;z<count.length;z++)if(count[z]>=2){
       const [name,key,v,key2,v2]=sets[z];
@@ -759,6 +790,24 @@ function create(rewardDivisor=1){
         const g=G.makeGear(s,z,slot,q,rng);g.locked=true;G.keep(s,g);s.gearCount++;
         return '炼成'+G.qualities[q]+G.itemName(g)+'，已锁定';
       }
+      case 'oreTrade':{
+        const r=bossRecipe(s,i);
+        if(!r?.owned)return '先铸成对应首领神装';
+        if(r.ore<oreTrade.ore)return r.gear.ore+'不足';
+        s.bonds.ores[i]-=oreTrade.ore;x.sand+=oreTrade.sand;
+        return r.gear.ore+' −'+oreTrade.ore+'，洗髓砂 +'+oreTrade.sand;
+      }
+      case 'huntForge':{
+        const r=bossRecipe(s,i);
+        if(!r)return '未知首领神装';
+        if(!r.ready)return r.reason;
+        // Roll first. A rejected order cannot consume materials or a gear ID.
+        const it=G.huntRelic(s,i,rng);
+        s.bonds.ores[i]-=r.gear.need;x.cores[r.zone.i]-=r.gear.cores;x.iron-=r.gear.iron;
+        G.keep(s,it);s.gearCount++;
+        G.log(s,'首领神装 · '+r.gear.name+'已入神藏','gold');
+        return '铸成'+r.gear.name+'，已入神藏';
+      }
       case 'legend':{
         const recipe=legendRecipe(s,i);
         if(!recipe)return '未知神装';
@@ -826,7 +875,7 @@ function create(rewardDivisor=1){
   // Copy just the combat values, never live references to gear, pets or timers.
   function combatKit(s){
     const x=s.paths,id=x.companion,p=x.pets[id],origin=s.equip[0]?.zone;
-    const complete=origin!=null&&schoolsBySet[origin]===x.style&&x.mastery[x.style]>=6&&s.equip.every(g=>g?.zone===origin);
+    const complete=origin!=null&&schoolsBySet[origin]===x.style&&x.mastery[x.style]>=6&&s.equip.every(g=>g?.zone===origin&&g.hunt===undefined);
     return {companion:id,pet:petAttack(s),grown:!!(p?.evo&&p.lv>=20),
       style:x.style,mastered:x.mastery[x.style]>=8,origin:complete?origin:-1,passive:styleStats(s),
       artifact:x.artifact,art:artifactStats(s),soul:!!(x.spirits[3]&&x.deeds[3]>=1000),gold:goldPill(s)};
@@ -917,7 +966,7 @@ function create(rewardDivisor=1){
   return {bind:api=>G=api,wares,marketLimits,allowance,sellable,trade,buildSupply,temperQuote,init,valid,validGear,migratePetTraits,pets,traits,instincts,insight,treasures,buildings,styles,ranks,rankLevel,rankCost,
     treasureQuest,readyTreasure,deeds,record,spiritCount,spiritCost,needsEssence,canAwaken,migrateTreasures,applySwitch,waitingForMap,cauldronGuard,
     battlePills,pillGroups,pillGroup,pillBonus,activePill,attackPill,defensePill,goldPill,goldGuard,activatePill,restoreBattlePills,
-    shop,medicines,basicHerbs,fires,grades,alchemyRank,brewOdds,brewQuote,brewBatch,medicineStop,drink,reserves,targets,autoYield,gems,sets,legends,smithIron,legendCost,legendRecipe,omens,towerMods,maxFloor,names,scenery,dress,validCollection,setCounts,setGift,schoolsBySet,add,petNeed,feedCost,canFeed,buildCost,artNeed,
+    shop,medicines,basicHerbs,fires,grades,alchemyRank,brewOdds,brewQuote,brewBatch,medicineStop,drink,reserves,targets,autoYield,gems,sets,legends,ancients,bossGear,bossRecipe,oreTrade,smithIron,legendCost,legendRecipe,omens,towerMods,maxFloor,names,scenery,dress,validCollection,setCounts,setGift,schoolsBySet,add,petNeed,feedCost,canFeed,buildCost,artNeed,
     learnCost,success,yields,clock,drops,feedable,foodValue,devour,act,washBase,washCost,gearAction,petAttack,combatKit,support,
     arrayBonus,essenceBonus,harvestMinutes,harvestIn,omenMinutes,materialRate,training,artifactStats,styleStats,towerZone,guardian,towerReward,conquer};
 }

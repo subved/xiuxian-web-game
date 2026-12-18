@@ -45,14 +45,14 @@
   // Keep speed in the registry for legacy saves, fixed bonuses and pinned lines.
   const randomAffixes=Object.keys(affixes).filter(key=>key!=='speed');
   const rolls = [[1,1,2],[1,3,4],[2,4,6],[3,5,8],[4,7,10],[5,12,16]];
-  const ringBonus=15,clearBonus=20,valleyHealBonus=10;
+  const clearBonus=20,valleyHealBonus=10;
   const spellHealFactor=sect=>sect===1?1+valleyHealBonus/100:1;
   const breath={seconds:5,cooldown:30000};
   const relics = [
     {name:'太初剑',skill:'诛邪',effect:'对首领与试炼法相伤害 +35%'},
     {name:'九霄袍',skill:'御虚',effect:'受到的伤害 −20%'},
     {name:'长生佩',skill:'归元',effect:'每回合回复最大气血的 3%'},
-    {name:'乾坤戒',skill:'纳灵',effect:'静修速度 +'+ringBonus+'%'}
+    {name:'乾坤戒',skill:'两仪',effect:'普攻与主动法术的直伤 +8%'}
   ];
   const dropOdds={mob:100000*rewardDivisor,boss:10000*rewardDivisor};
   const tiers=[
@@ -143,8 +143,10 @@
     if(s.bonds)apply('speed',Bonds.bonus(s),details&&s.bonds.partners.some(m=>m.dual&&!Bonds.canRomance(s,m.id))?'仙缘修炼加成':'道侣双修');
     if(s.sect===4)a.crit+=8;
     a[root.key]+=root.value;
-    for(const g of equipment)if(g)for(const [key,val] of g.mods)apply(key,val,details&&slots[g.slot]+' · 聚气');
-    if(divine(equipment[3]))apply('speed',ringBonus,'神戒 · 纳灵');
+    for(const g of equipment)if(g)for(const [key,val] of g.mods){
+      if(g.slot===3&&key==='speed')continue;
+      apply(key,val,details&&slots[g.slot]+' · 聚气');
+    }
     X.add(s,equipment,a,apply);
     a.speed+=timedBonus(s);
     Road.bonus(s,a);
@@ -640,6 +642,14 @@
     const value=Math.round(baseValues[slot]*zones[z].scale*3.4);
     return {id:s.uid++,slot,zone:z,q:5,value,mods:rollMods(5,rng),forge:0,locked:true};
   }
+  function huntRelic(s,i,rng=Math.random){
+    const {zone,slot}=X.bossGear[i];
+    return {...makeRelic(s,zone,slot,rng),hunt:i};
+  }
+  function relicInfo(g){
+    if(!divine(g))return null;
+    return g.hunt!=null?X.bossGear[g.hunt]:g.seal!=null?X.ancients[g.seal]:relics[g.slot];
+  }
   function legend(s,z,rng){
     return {...makeRelic(s,z,X.legends[z-6][1],rng),seal:z-6};
   }
@@ -649,13 +659,13 @@
     if(boss&&z>=6)return legend(s,z,rng);
     return makeRelic(s,z,rand(rng,4),rng);
   }
-  const itemName=it=>it.seal!=null?X.legends[it.seal][0]:divine(it)?relics[it.slot].name:
+  const itemName=it=>divine(it)?relicInfo(it).name:
     (it.mark?tiers[it.mark].mark+'·':'')+zones[it.zone].prefix+['剑','袍','玉佩','戒'][it.slot];
   // Normalize different slots and include utility rolls that do not increase combat power.
   function score(s,it){
     if(!it)return 0;
-    const lines=it.mods.reduce((v,[key,n])=>v+(key==='speed'&&s.lv===MAX?0:n/affixes[key].scale),0);
-    return Math.round(100*boost(s,it)/baseValues[it.slot]+1.099**s.lv*(lines*3+(divine(it)?150:0)+(it.seal!=null?140:0)+(it.gem!=null?25:0)));
+    const lines=it.mods.reduce((v,[key,n])=>v+(key==='speed'&&(it.slot===3||s.lv===MAX)?0:n/affixes[key].scale),0);
+    return Math.round(100*boost(s,it)/baseValues[it.slot]+1.099**s.lv*(lines*3+(divine(it)?150:0)+(it.gem!=null?25:0)));
   }
   function isBetter(s,a,b){
     if(!a||a===b)return false;
@@ -1236,8 +1246,13 @@
     const {atk,def,hp,crit,critDmg,bonus}=stats(s),link=resonance(s.active);
     const factors=spells.map(sp=>Math.round(skillFactor(s,sp.id,bonus,link)*1000));
     const seed=((s.created>>>0)^Math.imul(s.lv+1,0x9e3779b1)^Math.imul(s.kills+1,0x85ebca6b))>>>0;
+    const relicFlags=s.equip.map(divine);
+    const divinity=relicFlags.some(Boolean)?{
+      types:s.equip.map(g=>divine(g)?relicInfo(g).type||1:0),actions:0,casts:0,rescued:false
+    }:undefined;
     return {stats:{atk,def,hp,crit,critDmg},active:s.active.slice(),sect:s.sect,factors,seed,
-      kit:X.combatKit(s),stones:bonus.stones,relics:s.equip.map(divine),partner:!!s.bonds?.partners.length,
+      ...(divinity&&{divinity}),
+      kit:X.combatKit(s),stones:bonus.stones,relics:relicFlags,partner:!!s.bonds?.partners.length,
       relicBonus:(s.bonds?.heroRelic?8:0)+3*(s.bonds?.heroArt||0)};
   }
   function combatRoll(f){
@@ -1245,10 +1260,10 @@
     return f.seed/4294967296;
   }
   function partyArts(s){return {...battleLoadout(s),cd:spells.map(()=>0)}}
-  function validBuild(f){
+  function validBuild(f,turn=0){
     if(!f||!integer(f.seed,4294967295)||!integer(f.sect,4,-1)||!integer(f.relicBonus,23)||!integer(f.stones,10000)||
       typeof f.partner!=='boolean'||!Array.isArray(f.relics)||f.relics.length!==4||
-      !f.relics.every(v=>typeof v==='boolean')||!Array.isArray(f.active)||f.active.length>3||
+      !f.relics.every(v=>typeof v==='boolean')||!Combat.validDivinity(f.divinity,f.relics,turn)||!Array.isArray(f.active)||f.active.length>3||
       !f.active.every(i=>integer(i,spells.length-1))||new Set(f.active).size!==f.active.length||
       !vec(f.factors,spells.length,100000))return false;
     const p=f.stats,x=f.kit;
@@ -1276,25 +1291,30 @@
       const amount=p.hp*art.heal;
       shield(b,p,target.ban?p.hp-b.hp+amount*.5:amount*(target.reduced ? .5 : 1),aid.notes);
     }
+    // Old fights keep their recorded slot effects until their next loadout.
+    const d=f.divinity;
+    const direct=d?Combat.relicAttack(d,!!skill,target.boss,b.hp,p.hp,b.enemy,m.hp,aid):
+      target.boss&&f.relics[0]?1.35:1;
     if(f.relicBonus)aid.damage+=Math.round(p.atk*f.relicBonus/100);
     const defense=m.def*(pierced ? .7 : 1);
     const {damage,heal}=Combat.outgoing(b,p,defense,aid,art,target.ban?'ban':'',critical,
-      target.boss&&f.relics[0]?1.35:1,f.relics[2],rng?rng():combatRoll(f));
+      direct,d?d.types[2]===1:f.relics[2],rng?rng():combatRoll(f));
     if(skill)b.cd[id]=skill.cd;
+    if(d)Combat.finishAction(d,!!skill,f.active,b.cd,aid.notes);
     return {...aid,id,critical,damage,heal,extra:p.atk*art.mul+art.burn,burning:!!(b.ember||art.burn),
-      guard:aid.guard*(f.relics[1] ? .8 : 1),pierced,stun:!!(skill?.stun||art.freeze||aid.stun)};
+      guard:aid.guard*(f.divinity?Combat.robeGuard(f.divinity,b.turn):f.relics[1] ? .8 : 1),pierced,stun:!!(skill?.stun||art.freeze||aid.stun)};
   }
   // Adapter for the team round's saved rotation. It passes the same stats and
   // enemy conditions to heroTurn that a solo run uses.
   function raidCast(book,u,enemy,max,sealed,info={}){
     const b={hp:u.hp,enemy,cd:book.cd,ember:book.ember,weave:book.weave,turn:info.turn||1,
       round:info.turn||1,ward:info.shield||0,rage:!!info.rage};
-    const target={boss:info.boss??true,elite:!!info.elite,move:!!info.move,sealed};
+    const target={boss:info.boss??true,elite:!!info.elite,move:!!info.move,sealed,ban:!!info.ban,reduced:!!info.reduced};
     const f={...book,stats:{...book.stats,hp:u.max,atk:u.atk}};
     if(info.frozen){
       // Passive defenses remain active, without spending a skill, a cooldown or a roll.
       const aid=X.support(f,{...b,cd:b.cd.slice()},f.stats,false,target);
-      const guard=aid.guard*(f.relics[1] ? .8 : 1)*(f.sect===3 ? .92 : 1);
+      const guard=aid.guard*(f.divinity?Combat.robeGuard(f.divinity,b.turn):f.relics[1] ? .8 : 1)*(f.sect===3 ? .92 : 1);
       return {guard,reflect:aid.reflect,thorns:aid.thorns,damage:0,heal:0,stun:false,critical:false,notes:[]};
     }
     const cast=heroTurn(f,b,{hp:max,def:info.def||0},target);
@@ -1321,6 +1341,7 @@
         b.fighter=battleLoadout(s);b.fighter.seed=seed;
         b.w=0;b.hp=b.fighter.stats.hp;b.round=0;b.cd.fill(0);b.cooldown=0;
       }else b.w++;
+      Combat.resetDivinity(b.fighter.divinity);
       b.rules=65;b.turn=0;delete b.rage;delete b.silenced;delete b.ward;delete b.mutation;delete b.ember;delete b.weave;
       if(b.tier&&elite(b.z,b.w))b.mutation=Math.floor((roll?roll():combatRoll(b.fighter))*mutations.length);
       const m=foe(b);b.enemy=m.hp;
@@ -1358,11 +1379,13 @@
     if(!aura(b)||!recovery)delete b.ward;
     if(recovery&&aura(b)==='shield'&&b.turn%4===0)b.ward=Math.round(m.hp*.06*recovery);
     const {hit:rawHit,extra,reflect}=Combat.incoming(b,p,m.atk,b.rage?rageBonus(b.z):0,scale,pierce,burn,
-      event.damage,state,stun,support.guard,false);
+      event.damage,state,stun,support.guard,false,f.divinity);
     const absorbed=Math.min(b.weave?.shell||0,rawHit),hit=rawHit-absorbed;
     if(absorbed){b.weave.shell-=absorbed;line(b,'生息抵挡 '+absorbed)}
     if(b.mutation===2)b.enemy=Math.min(m.hp,b.enemy+Math.round(Math.min(b.hp,hit)*.25));
     b.hp=Math.max(0,b.hp-hit);event.incoming=hit;
+    const restored=Combat.rescue(f.divinity,b.hp,p.hp,hit,target.ban,target.reduced);
+    if(restored){b.hp+=restored;event.heal+=restored;line(b,'长青 · 回复 '+restored+' 气血')}
     if(!b.hp&&b.trial&&!b.protected&&f.partner){
       const partner=Bonds.activePartner(s);
       if(partner)Bonds.remember(s,Bonds.featured.length+partner.id);
@@ -1570,7 +1593,12 @@
     try{
       s=JSON.parse(raw);
       stage='MIGRATE';const early=migrateSave(s);
+      const firstOres=s.bonds?.victories&&s.bonds.ores===undefined;
       stage='VALIDATE';validateSave(s,early);
+      if(firstOres){
+        const names=X.bossGear.filter((_,i)=>s.bonds.ores[i]>0).map(g=>g.ore);
+        log(s,'世界首领 · 已按首胜记录补发'+names.join('、')+'各 '+Bonds.firstOre+' 份。','gold');
+      }
       settleQuestBonus(s);
       // Retired prepaid pet bonus. Offline replay uses the new rules from
       // the saved clock onward, so refund the unused minutes at that clock.
@@ -1766,9 +1794,11 @@
     Road.migrateXP(s);
     if(!Plans.valid(s))throw Error('配装方案无效');
     const owned=[...s.equip.filter(Boolean),...s.bag,...s.vault];
+    const uniqueGear=owned.filter(g=>g.hunt!==undefined).map(g=>g.hunt);
+    if(new Set(uniqueGear).size!==uniqueGear.length)throw Error('首领神装记录重复');
     if(new Set(owned.map(g=>g.id)).size!==owned.length||owned.some(g=>g.id>=s.uid))throw Error('装备序号不正确');
     if(s.run&&(![55,56,57,65].includes(s.run.rules)||
-      ((s.run.rules===65||s.run.fighter!==undefined)&&(!validBuild(s.run.fighter)||
+      ((s.run.rules===65||s.run.fighter!==undefined)&&(!validBuild(s.run.fighter,s.run.turn)||
         !s.run.fighter.active.every(id=>s.known[id])||s.run.fighter.active.length>Plans.capacity(s)))||
       !validWeave(s.run.weave)||!validNode(s.run)||!integer(s.run.between,3)||
       !vec(s.run.cd,spells.length,10)||!Array.isArray(s.run.history)||!s.run.history.every(x=>typeof x==='string')||
@@ -1817,9 +1847,9 @@
     if(market!==undefined&&(!market||!integer(market.day,2e6)||!integer(market.used,X.marketLimits[realm(s.lv)])||market.used%5))throw Error('坊市记录无效');
     if(!X.validCollection(s))throw Error('洞府收藏记录无效');
     const m=s.bonds?.raid;
-    if(m?.archived&&(m.magic||m.rules!==undefined||!validBuild(m.archived)||
+    if(m?.archived&&(m.magic||m.rules!==undefined||!validBuild(m.archived,m.turn)||
       !validWeave(m.archived.weave)||!vec(m.archived.cd,spells.length,10)))throw Error('旧战斗记录无效');
-    if(m?.magic&&(((m.rules===65||m.rules===70||m.rules===74||m.magic.kit!==undefined)&&!validBuild(m.magic))||!validWeave(m.magic.weave)||!m.magic.active.every(id=>s.known[id])||
+    if(m?.magic&&(((m.rules===65||m.rules===70||m.rules===74||m.rules===75||m.magic.kit!==undefined)&&!validBuild(m.magic,m.turn))||!validWeave(m.magic.weave)||!m.magic.active.every(id=>s.known[id])||
       m.magic.active.length>Plans.capacity(s)))throw Error('首领功法状态异常');
     if(m?.formation!==undefined){
       const expected=Bonds.formationStats(api,m.when,m.formation,m.rules!==56&&m.rules!==65);
@@ -1861,8 +1891,8 @@
     swapArts,artSet,artSets,useArtSet,disciplines,artsHelp,duo,duos,sameSchool,partyArts,raidCast,schoolArts,elementOf,resonance,studyLock,tiers,gearRates,pillRates,bossGearRate,mutations,tactics,aura,marshRecovery,rageBonus,recommended,
     roots,grades,affixes,relics,dropOdds,divine,divineCount,rollFate,reroll,refineFate,chooseFate,fateCost,aptitude,bonuses,score,rollRelic,toggleLock,unequip,
     realm,atGate,gates,requirements,breakthrough,chooseRole,startTrial,foe,isBoss,elite,nodeType,special,
-    X,startTower,startVow,moveFor,monsterSkills,makeGear,legend,rollMods,clampLife,
-    fresh,restore,syncSavedClock,rate,forecast,practiceStop,instant,breath,ringBonus,log,gain,ascend,breathe,boost,stats,skillFactor,spellHealFactor,price,
+    X,startTower,startVow,moveFor,monsterSkills,makeGear,legend,huntRelic,relicInfo,rollMods,clampLife,
+    fresh,restore,syncSavedClock,rate,forecast,practiceStop,instant,breath,log,gain,ascend,breathe,boost,stats,skillFactor,spellHealFactor,price,
     forgeCosts,ironCosts,forgeIron,insightCost,forgeRates,forgePity,forgeChance,forgePrice,itemForgePrice,gearById,forgeItem,sellPrice,item,itemName,isBetter,keep,equip,
     bestSet,equipAll,recycleList,recycle,forge,craftQuote,craft,consume,doseLimit,reserveDose,returnDoses,join,learn,toggleSkill,claim,lock,monster,start,finish,beat,assist,advance,
     pendingResult,isDungeon,retreat,autoDungeon,battleSpeed,turnMs,setSpeed,setRepeat,settlement};

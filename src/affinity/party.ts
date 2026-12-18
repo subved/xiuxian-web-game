@@ -5,6 +5,8 @@ export {formations,formationInfo,floorFor,week,formationStats} from '../combat/f
 import {recallWin} from './memories';
 import {bosses} from '../combat/catalog';
 import {resolveRound,type RoundEvent} from '../combat/round';
+import {worldIds,bossLevel,worldPower,victoryId,worldLoot,firstOre} from '../combat/world';
+export * from '../combat/world';
 export {surgeAt} from '../combat/round';
 export {bossMoves,thresholds,chargedMove} from '../combat/thresholds';
 export {signature,preview} from '../combat/charged';
@@ -19,13 +21,9 @@ export const difficultyNames=['普通','试炼','绝境'];
 // Older records may contain a normal or extreme encounter already in progress.
 export const healthScale=[1,3,4];
 export const trialLevel=1;
-// Keep the seven historical world ids and the expedition lion (7) stable.
-export const worldIds=[8,0,1,2,3,4,5,6];
-export const bossLevel=(id:number)=>id===8?9:18+id*9;
 // Fixed per boss, indexed by the original boss id. The expedition lion
 // is not a world boss. Neither team size nor player power enters this table.
 const fortitude=[2.1,3.4,3.9,5.7,5.1,7.25,9.8,0,2.45];
-const force=[58,64,63,74,77,84,94,0,44];
 export function previousWorldHP(id:number){
   const base=Math.round(1.099**bossLevel(id)*(id===8?1180:1580+id*75));
   return Math.round(base*healthScale[trialLevel]!*fortitude[id]!);
@@ -33,18 +31,10 @@ export function previousWorldHP(id:number){
 // Independent encounter budgets. Never scale with party size or player stats.
 const vitality=[3.1,4.4,3.65,4.1,3.7,4.5,4.1,1,2.4];
 export const v65WorldHP=(id:number)=>Math.round(previousWorldHP(id)*vitality[id]!);
-// A saved fight keeps its original power and rules. Tower formations use
-// their own power and never take on the world boss's new move set.
-export const previousWorldPower=(id:number)=>Math.round(1.099**bossLevel(id)*force[id]!);
-const attackRaise=[8,12,12,12,4,10,20,0,8];
-export const v64WorldPower=(id:number)=>Math.round(previousWorldPower(id)*(1+attackRaise[id]!/100));
-export const v65WorldPower=(id:number)=>id===6?Math.round(1.099**bossLevel(id)*209):v64WorldPower(id);
 // New world fights only. Xuanwu's recurring shield scales with its maximum HP.
 export const worldRounds=30;
 const healthPercent=[180,190,205,195,125,195,190,100,220];
 export const worldHP=(id:number)=>Math.round(v65WorldHP(id)*healthPercent[id]!/100);
-export const worldPower=(id:number)=>Math.round(v65WorldPower(id)*115/100);
-export const victoryId=(id:number)=>id===8?7:id;
 export function lock(s:Character,kind:number,id:number,drill=false){
   const b=bonds(s),d=bossDay(s);
   if(b.raid)return '请先完成当前战斗并查看战报';
@@ -96,7 +86,7 @@ export function begin(G:World,s:Character,kind:number,target:number,legacyLevel=
   const realm=Math.floor(lv/9);
   const max=kind===0?worldHP(target):Math.round(base*(kind===3?660+realm*1280:kind===1?2340+realm*2230:3000+realm*3220));
   const art=s.active[0]??-1;
-  const m:Match={rules:world?74:65,magic,kind,target,when:d,turn:0,cap:world?worldRounds:10,team,hp:max,max,power:kind===0?worldPower(target):Math.round(base*(kind===3?28+realm*6:kind===1?30+realm*7:38+realm*9)),
+  const m:Match={rules:world?75:65,magic,kind,target,when:d,turn:0,cap:world?worldRounds:10,team,hp:max,max,power:kind===0?worldPower(target):Math.round(base*(kind===3?28+realm*6:kind===1?30+realm*7:38+realm*9)),
     shield:0,minions:0,poison:0,burn:0,charge:0,weaken:0,phase:0,logs:[],status:0,earned:0,first:false,
     auto:true,focus:0,tactic:0,pair:combo(s,ids),pet:magic.kit!.pet,artifact:s.paths.artifact,combo:false,
     art,mastery:art<0?0:s.known[art]!,ward:b.partners.reduce((v,m)=>ids.includes(m.id)?Math.max(v,m.pledge+1):v,0),event:0};
@@ -123,9 +113,13 @@ export const nameOf=(m:Match)=>m.formation!==undefined?formations[m.formation]!.
 // opening balance; from then on count actual HP damage from all sources.
 export const damageTotal=(m:Match)=>m.teamDamage??Math.max(m.peak??0,m.max-m.hp,Math.ceil(m.max*m.earned/4));
 export const progress=(m:Match)=>Math.min(1,damageTotal(m)/m.max);
+export function raidLoot(m:Match,first=m.first){
+  return worldLoot(m.target,damageTotal(m),m.max,m.status===1,first);
+}
 export function prize(m:Match){
   if(m.drill)return 0;
   if(m.kind!==0)return 1+m.earned;
+  if(m.rules===75)return raidLoot(m).medals;
   if(m.teamDamage===undefined&&m.peak===undefined&&m.status)return 1+m.earned*(1+m.target)+(m.first?5:0);
   const count=m.target===8?2:4*(m.target+1);
   const total=damageTotal(m);
@@ -152,11 +146,21 @@ function settle(s:Character,m:Match){
   if(m.kind===3){m.earned=add(b.people[m.target]!,win?6:3);return}
   if(win&&m.kind===0){
     m.first=!bit(b.victories,victoryId(m.target));b.victories|=1<<victoryId(m.target);b.worldWins++;
-    b.gifts[8]!++;if(m.first&&m.target!==8)b.shards+=3;
+    b.gifts[8]!++;
+    // Preserve pre-upgrade settlement for an already paid fight. If it awards
+    // a new title, it also earns the same one-time ore as a migrated title.
+    if(m.rules!==75&&m.first){
+      if(m.target!==8)b.shards+=3;
+      b.ores[worldIds.indexOf(m.target)]!+=firstOre;
+    }
   }
   if(win&&m.kind===2){b.leagueWins++;s.paths.wisdom+=3}
   if(win&&m.kind===1)b.gifts[(m.when+1)%12]!++;
-  b.medals+=prize(m);b.shards+=m.earned;
+  if(m.rules===75){
+    const loot=raidLoot(m);
+    b.ores[loot.index]!+=loot.ore;s.stones+=loot.stones;s.paths.iron+=loot.iron;
+    b.medals+=loot.medals;b.shards+=loot.shards;
+  }else{b.medals+=prize(m);b.shards+=m.earned}
   for(const u of m.team.slice(1))add(b.people[u.id]!,win?10:2);
 }
 export function turn(G:World,s:Character,legacyManual=false,publish?:(event:RoundEvent)=>void){

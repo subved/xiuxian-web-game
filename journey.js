@@ -2,7 +2,7 @@
 /* 万象 · 仅保存翻页和选中状态，持有物及结算均以当前存档为准。 */
 window.YunJourney=function({G,read,panel,btn,chip,icon,beast,openView,popup,close,notify,detail,duration,n,short,zoneInfo,visual}){
   const X=G.X,R=G.Road;
-  let page=0,chosen=-1,artPick=-1,forgeZone=-1,forgeTab=0,slot=0,targetId=0,foodIds=[];
+  let page=0,chosen=-1,artPick=-1,forgeZone=-1,forgeTab=0,hunt=-1,slot=0,targetId=0,foodIds=[];
   const x=()=>read().paths;
   const percent=v=>Math.round(10000*v)/100+'%';
   const tile=i=>`<i class="treasure s${i}" aria-hidden="true"></i>`;
@@ -241,7 +241,8 @@ window.YunJourney=function({G,read,panel,btn,chip,icon,beast,openView,popup,clos
   }
   const forgeSections=[['定向炼器',smith],['神装铸造',relics],['装备淬炼',tuning],['套装一览',outfits]];
   function forge(){
-    return jhead(5,chip(read().stones))+tabs('x-forgeTab',forgeSections.map(([title])=>title),forgeTab)+forgeSections[forgeTab][1]();
+    const head=forgeTab===1&&hunt>=0?`<div class="jHead huntLinks">${go(0,'‹ 万象')}${btn('cores','材料明细 ›','link')}${btn('vault','我的神藏 ›','link')}</div>`:jhead(5,chip(read().stones));
+    return head+tabs('x-forgeTab',forgeSections.map(([title])=>title),forgeTab)+forgeSections[forgeTab][1]();
   }
   function smith(){
     const a=x(),s=read(),f=forgeZone<0?s.clears.reduce((k,v,i)=>v?i:k,0):forgeZone;
@@ -260,37 +261,86 @@ window.YunJourney=function({G,read,panel,btn,chip,icon,beast,openView,popup,clos
   function relics(){
     const s=read(),cost=X.legendCost,total=sum(s.paths.cores);
     const ancient=sum(X.legends.map((_,i)=>X.legendRecipe(s,i).count));
-    return `<section class="coreSummary jBox">
+    const ready=X.bossGear.findIndex((_,i)=>X.bossRecipe(s,i).ready);
+    const tab=(key,id,label,on)=>`<button data-a="${key}" data-id="${id}" aria-pressed="${on}">${label}</button>`;
+    const groups=`<div class="relicGroups" role="group" aria-label="神装来源">
+      ${tab('x-forgeTab',1,'上古神装',hunt<0)}
+      ${tab('x-bossRecipe',hunt>=0?hunt:Math.max(0,ready),'首领神装'+(ready>=0?' · 可铸':''),hunt>=0)}
+    </div>`;
+    if(hunt>=0)return groups+hunting(s);
+    return groups+`<section class="coreSummary jBox">
       <div class="jHead"><strong>精魄总计 ${n(total)} 枚</strong>${btn('cores','查看明细 ›','link')}</div>
       <p>前六境 <b>${n(total-ancient)}</b> 枚 · 上古四境 <b>${n(ancient)}</b> 枚 · 玄铁 <b>${n(s.paths.iron)}</b> 份</p>
-      <small>每件需对应精魄 ${cost.cores} 枚、玄铁 ${cost.iron} 份 · 必成</small>
+      <small>上古神装每件需对应精魄 ${cost.cores} 枚、玄铁 ${cost.iron} 份 · 必成</small>
       <div class="jHead">${btn('x-forgeTab','去定向炼器','link',0)}${btn('vault','我的神藏','link')}</div>
     </section>${legends(true)}`;
   }
+  const relicHead=g=>`<div class="legendHead">${tile([0,2,11,13][g.slot])}
+    ${info(g.name+' · '+g.skill,G.slots[g.slot]+' · '+g.effect)}</div>`;
   function legends(craft){
     const s=read(),owned=[...s.equip,...s.vault],cost=X.legendCost;
-    return X.legends.map(([name,slot,key,v],j)=>{
+    return X.ancients.map((relic,j)=>{
       const {zone,core,count,ready,reason,missing}=X.legendRecipe(s,j);
-      const lock=G.lock(s,zone.i);
+      const lock=G.lock(s,zone.i),shared=X.bossGear[zone.i-2];
       const origin=zone.name+' · '+(s.clears[zone.i]?'首领掉率 '+percent(zone.bossMaterials):'首通必得 1 枚');
       const actions=craft?action('legend','铸造',j,true,!ready)+
         (missing&&!lock?btn('zone','去获取','link',zone.i):''):'<small>持有 ×'+owned.filter(g=>g?.seal===j).length+'</small>';
       return `<section class="jBox legendRecipe" data-zone="${zone.i}">
-        <div class="legendHead">${tile([2,13,11,0][j])}${info(name,G.affixes[key].label+' +'+v+'% · '+G.relics[slot].skill+(key==='speed'?' +'+G.ringBonus+'%':''))}</div>
+        ${relicHead(relic)}
         <div class="legendNumbers"><strong>${core}</strong><b>${n(count)} / ${cost.cores}</b></div>
         ${bar(count,cost.cores)}<small>${origin}${lock&&missing?' · '+lock:''}</small>
+        ${craft?`<small class="sharedCore">${ready?'铸后余 '+core+' '+n(count-cost.cores)+' 枚、玄铁 '+n(s.paths.iron-cost.iron)+' 份。':''}${shared.name}也需此精魄 ${shared.cores} 枚。</small>`:''}
         <div class="legendFoot"><span class="${ready?'jade':'shortage'}">${ready?'材料已齐':reason}</span><div class="jButtons">${actions}</div></div>
       </section>`;
     }).join('');
   }
+  function bossItems(){
+    const s=read();
+    return X.bossGear.map((gear,i)=>{
+      const {boss,ore,owned}=X.bossRecipe(s,i);
+      return `<section class="jBox huntEntry">${relicHead(gear)}
+        <div class="legendFoot"><span>${G.Bonds.bosses[boss][0]} · ${owned?'已铸成':gear.ore+' '+n(ore)+' / '+gear.need}</span>
+        ${btn('x-bossRecipe','查看配方 ›','link',i)}</div></section>`;
+    }).join('');
+  }
+  function hunting(s){
+    const {gear,boss,lv,zone,core,count,ore,owned,ready,reason}=X.bossRecipe(s,hunt);
+    const trade=X.oreTrade,iron=s.paths.iron,source=G.Bonds.bosses[boss][0];
+    const shared=zone.i<6?'法宝祭炼也会消耗前六境精魄。':X.ancients[zone.i-6].name+'也需此精魄 '+X.legendCost.cores+' 枚。';
+    const row=(label,stock,cost,link)=>`<div class="huntCost">
+      <div><strong>${label}</strong>${link}</div><div>${bar(stock,cost)}</div>
+      <div><b>${n(stock)} / ${n(cost)}</b><small class="${stock<cost?'shortage':'jade'}">${stock<cost?'还差 '+n(cost-stock):'铸后余 '+n(stock-cost)}</small></div></div>`;
+    const toBoss=btn('y-hunt',source+' ›','link',hunt,s.lv<lv);
+    const toZone=btn('zone',zone.name+' ›','link',zone.i);
+    const choices=X.bossGear.map((g,i)=>{
+      const r=X.bossRecipe(s,i);
+      return `<button data-a="x-bossRecipe" data-id="${i}" aria-pressed="${i===hunt}">${g.name}
+        <small>${r.owned?'已铸成':r.ready?'可铸造':s.lv<r.lv?G.rank(r.lv):Math.min(r.ore,g.need)+'/'+g.need}</small></button>`;
+    }).join('');
+    return `<div class="huntPick" role="group" aria-label="选择首领神装">${choices}</div>
+      <section class="jBox huntRecipe" data-hunt="${hunt}">${relicHead(gear)}
+      <small class="sharedCore">首领散件 · 不计入套装 · 铭刻看${zone.name}通关难度</small>
+      ${owned?`<div class="legendFoot"><strong class="jade">已铸成 · 强化 +${owned.forge}</strong>
+        ${btn('detail','查看装备','btn primary smallbtn',owned.id)}</div>
+        <div class="legendNumbers"><strong>${gear.ore} ×${n(ore)}</strong>${toBoss}</div>
+        <small>每 ${trade.ore} 份同种锻材可换 ${trade.sand} 份洗髓砂。现有洗髓砂 ${n(s.paths.sand)} 份。</small>
+        <div class="actions">${action('oreTrade','兑换 '+trade.sand+' 洗髓砂',hunt,false,ore<trade.ore)}${toZone}</div>`:
+        row(gear.ore,ore,gear.need,toBoss)+row(core,count,gear.cores,toZone)+row('玄铁',iron,gear.iron,go(1,'洞府经营 ›'))+
+        `<div class="legendFoot"><span class="${ready?'jade':'shortage'}">${ready?'必成 · 限一件':s.lv<lv?reason:'材料不足'}</span>
+          ${action('huntForge','铸造'+gear.name,hunt,true,!ready)}</div>
+        <small class="sharedCore">${shared}每种限铸一件，必成，自动锁定并收入神藏。</small>`}
+      </section>`;
+  }
   function setInfo(g){
     const a=read(),cnt=X.setCounts(a.equip)[g.zone],[name,k,v,k2,v2]=X.sets[g.zone];
-    return `<div class="jSet"><strong>${name}套装 · 已穿戴 ${cnt}/4</strong>
+    const set=g.hunt!=null?`<strong>首领散件 · 不计入套装</strong><span>铭刻依据${G.zones[g.zone].name}通关难度</span>
+      ${btn('x-bossRecipe','配方与兑换 ›','link',g.hunt)}`:
+      `<strong>${name}套装 · 已穿戴 ${cnt}/4</strong>
       <span class="${cnt>=2?'jade':''}">两件 · ${G.affixes[k].label} +${v}%</span>
       <span class="${cnt>=4?'jade':''}">四件 · ${G.affixes[k2].label} +${v2}%</span>
-      <span>四件共鸣 · ${X.setGift(g.zone)}</span>
+      <span>四件共鸣 · ${X.setGift(g.zone)}</span>`;
+    return `<div class="jSet">${set}
       ${g.gem!=null?'<b>镶嵌 · '+X.gems[g.gem][0]+'</b>':''}
-      ${g.seal!=null?'<b>上古神通 · '+G.affixes[X.legends[g.seal][2]].label+' +'+X.legends[g.seal][3]+'%'+(g.seal===1?'（含纳灵共 +'+(X.legends[g.seal][3]+G.ringBonus)+'%）':'')+'</b>':''}
       ${g.mark?'<b>'+G.tiers[g.mark].mark+' · 主属性 +'+G.tiers[g.mark].bonus+'%</b>':''}
       ${action('tune','洗练、铭刻与镶嵌',g.id)}</div>`;
   }
@@ -320,7 +370,7 @@ window.YunJourney=function({G,read,panel,btn,chip,icon,beast,openView,popup,clos
     if(!g)return base+choices;
     const pin=g.pins||[],cost=(g.q+1)*10;
     return base+choices+`<div class="jBox"><h4 class="q${g.q}">${G.qualities[g.q]} · ${G.itemName(g)}　${G.props[g.slot]} +${n(G.boost(s,g))}</h4>
-      ${g.mods.map(([k,v],i)=>`<div class="jMod"><b>${G.affixes[k].name}</b><span>${G.affixes[k].label} +${v}%</span>${action('pin',pin.includes(i)?'已锁定':'锁词条',i,pin.includes(i),g.mods.length===1)}</div>`).join('')}
+      ${g.mods.map(([k,v],i)=>`<div class="jMod"><b>${G.affixes[k].name}</b><span>${g.slot===3&&k==='speed'?'旧词条 · 不生效':G.affixes[k].label+' +'+v+'%'}</span>${action('pin',pin.includes(i)?'已锁定':'锁词条',i,pin.includes(i),g.mods.length===1)}</div>`).join('')}
       <small>洗练替换未锁词条，重铸重置全部词条。</small>
       <div class="actions">${action('askWash','洗练 · '+X.washCost(g)+' 砂',0,true)}
       ${g.q<4?action('askForge','重铸 · '+cost+' 铁 '+cost*20+' 灵石'):''}</div></div>
@@ -421,7 +471,7 @@ window.YunJourney=function({G,read,panel,btn,chip,icon,beast,openView,popup,clos
     const [title,,renderPage,topic]=views[page];
     return panel(title,renderPage(),'journey',page===5&&forgeTab===1?'relic':topic);
   }
-  function jump(id,tab=2){
+  function jump(id,tab=2,recipe=-1){
     // The relic guide and 百日问道 use 4 for casting and 5 for inscriptions.
     page=id===4?5:id;
     if(page===2)chosen=-1;
@@ -430,7 +480,7 @@ window.YunJourney=function({G,read,panel,btn,chip,icon,beast,openView,popup,clos
       artPick=ready>=0?ready:read().run?.nextArtifact??(x().artifact>=0?x().artifact:Math.max(0,x().artOwned.indexOf(true)));
     }
     if(page===5){
-      forgeTab=id===4?1:tab;
+      forgeTab=id===4?1:tab;hunt=recipe;
       if(forgeTab===2&&!loadTarget())targetId=read().equip.find(Boolean)?.id||0;
     }
     openView('journey');
@@ -479,6 +529,7 @@ window.YunJourney=function({G,read,panel,btn,chip,icon,beast,openView,popup,clos
     if(key==='zoneSelect'){forgeZone=i;return}
     if(key==='pet'){chosen=i;return}
     if(key==='compare')return compare();
+    if(key==='bossRecipe'&&X.bossGear[i])return jump(5,1,i);
     if(key==='forgeTab')return jump(5,i);
     if(key==='setForge'){forgeZone=i;return jump(5,0)}
     if(key==='previewArt'){artPick=i;return}
@@ -501,5 +552,5 @@ window.YunJourney=function({G,read,panel,btn,chip,icon,beast,openView,popup,clos
     if(key==='hatch'&&a.hatch)return compare();
     notify(msg);
   }
-  return {render,alert,jump,artStatus,handle,quick,notices,setInfo,result,legends,buddyPic,petName,trainingLink,tabs,inForge:()=>page===5,reset(){sale=null;page=0;artPick=-1;chosen=-1;forgeZone=-1;targetId=0}};
+  return {render,alert,jump,artStatus,handle,quick,notices,setInfo,result,legends,bossItems,buddyPic,petName,trainingLink,tabs,inForge:()=>page===5,reset(){sale=null;page=0;artPick=-1;chosen=-1;forgeZone=-1;targetId=0}};
 };

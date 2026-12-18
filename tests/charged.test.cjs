@@ -11,7 +11,7 @@ function fight(id,ids=[0],bind=false){
     assert.ok(B.join(s,i));
   }
   assert.ok(B.begin(G,s,0,id,0,true));
-  const m=s.bonds.raid;assert.equal(m.rules,74);
+  const m=s.bonds.raid;assert.equal(m.rules,75);
   // Keep test battles alive while isolating one effect at a time.
   for(const u of m.team){u.hp=u.max=1e7;u.atk=1;u.def=0}
   if(bind)m.magic.cd[4]=3; // 缠藤咒与洛凝月在第三轮同时封招
@@ -33,10 +33,11 @@ function corrupt(s,fields){
 }
 
 test('普攻与群攻只在普通轮扣防前增加 10% 和 5%，天威、合击打断轮不增伤',()=>{
-  for(const rules of [70,74]){
+  for(const rules of [70,74,75]){
     const s=fight(1),m=s.bonds.raid;m.rules=rules;
+    if(rules<75)m.power=B.v74WorldPower(m.target);
     for(const u of m.team)u.def=400;
-    const hit=(factor,bonus=0)=>Math.round(m.power*factor*(1+(rules===74?bonus:0))-400);
+    const hit=(factor,bonus=0)=>Math.round(m.power*factor*(1+(rules>=74?bonus:0))-400);
     assert.equal(tick(s).actors[1].taken,hit(1.22,.10));
     tick(s);
     assert.equal(tick(s).actors[0].taken,hit(.84,.05));
@@ -45,7 +46,7 @@ test('普攻与群攻只在普通轮扣防前增加 10% 和 5%，天威、合击
     lower(m);tick(s);m.charge=3;
     const ev=tick(s);
     assert.ok(ev.technique.blocked);
-    assert.equal(ev.actors[1].taken,hit(1.22*1.15));
+    assert.equal(ev.actors[1].taken,hit(1.22*1.15*(rules===75?1.25:1)));
   }
 });
 
@@ -115,8 +116,8 @@ test('一次封招只令血量绝招伤害减半，保留冰封；同轮双封�
     assert.equal(m.team[0].frozen,blocked?0:1);
     assert.equal(!!m.moves.echo,blocked);
     if(!blocked){
-      const special=m.power*1.25+m.team[0].max*.14;
-      assert.equal(e.actors[0].taken,Math.round(m.power*.84+special*(mode==='single'?.5:1)));
+      const power=m.power*1.25,special=power*1.25+m.team[0].max*.14;
+      assert.equal(e.actors[0].taken,Math.round(power*.84+special*(mode==='single'?.5:1)));
     }else assert.ok(e.actors.every(x=>!x.taken));
   }
 });
@@ -165,7 +166,7 @@ test('余招间隔一轮、伤害减半、不破盾、整场限一次，读档�
   m.team[0].guard=1e7;
   const t=reload(s),e=tick(s);assert.deepEqual(tick(t),e);
   assert.equal(e.technique,undefined);assert.equal(e.chargeMove.kind,'echo');
-  const expected=m.power*1.22+(m.power*1.7+1e7*.2)*.5;
+  const power=m.power*1.25,expected=power*1.22+(power*1.7+1e7*.2)*.5;
   assert.equal(m.team[0].guard,1e7-Math.round(expected));
   assert.equal(m.moves.echoResult,'cast');assert.equal(m.moves.echo,undefined);
   lower(m,29);tick(s);m.charge=3;assert.ok(tick(s).technique.blocked);
@@ -194,14 +195,15 @@ test('天威顺延余招，余招可被单封，优先施放的血量招会取�
 });
 
 test('玄武每人每轮累计反震上限 12%，旧局仍用原反震，旧局与试剑台都不生成杀招',()=>{
-  for(const rules of [70,74]){
+  for(const rules of [70,74,75]){
     const s=fight(4),m=s.bonds.raid;m.rules=rules;
+    if(rules<75)m.power=B.v74WorldPower(m.target);
     const h=m.team[0];h.hp=h.max=1e5;h.atk=1e5;m.shield=1e7;m.charge=3;
     const e=tick(s);
-    if(rules===74)assert.equal(e.actors[0].taken,12000);
+    if(rules>=74)assert.equal(e.actors[0].taken,12000);
     else assert.ok(e.actors[0].taken>12000);
   }
-  const s=fight(1,[6]),m=s.bonds.raid;m.rules=70;
+  const s=fight(1,[6]),m=s.bonds.raid;m.rules=70;m.power=B.v74WorldPower(1);
   tick(s);lower(m);tick(s);assert.ok(tick(s).technique.blocked);assert.equal(m.moves.echo,undefined);
   const old=reload(s);
   while(!old.bonds.raid.status){

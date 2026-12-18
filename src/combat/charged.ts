@@ -54,7 +54,7 @@ export interface ChargeMove extends Preview {
 // or queued threshold preempts a fixed strike. An echo waits for a free turn.
 export function preview(m:Match):Preview|undefined{
   const q=m.moves,t=m.turn+1;
-  if(m.rules!==74||!q||m.status||!m.hp||t>m.cap||surgeAt(m,t))return;
+  if((m.rules!==74&&m.rules!==75)||!q||m.status||!m.hp||t>m.cap||surgeAt(m,t))return;
   const original=chargedMove(m);
   if(!original&&(t===8||t===18)){
     const spec=signature(m.target);

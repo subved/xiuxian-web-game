@@ -248,6 +248,25 @@ dialog[data-page=chronicle] .popbody{padding:15px clamp(16px,4vw,25px) 21px}
 }
 .yUI .yBoss>.yStarts{display:grid;align-items:center;gap:5px;flex:0 0 auto}
 .yStarts .yBtn{min-height:32px;padding:5px 12px}
+.yUI .yBoss{display:grid;grid-template-columns:auto minmax(0,1fr) auto;row-gap:5px}
+.yUI .yBoss>.yHuntPreview{grid-column:1/-1}
+.yForgeGoal{display:flex;align-items:center;justify-content:space-between;gap:5px;padding-top:6px;border-top:1px solid var(--line);line-height:1.5;font-size:.84rem}
+.yForgeGoal strong{font:700 .96rem var(--serif);color:#855519}
+.yForgeGoal .yBtn{flex:none;padding:5px 10px;font-size:.87rem}
+.yUI .yLootTable{margin:1px 0 2px}
+.yLootTable table{border-collapse:collapse;width:100%;text-align:right;font-size:clamp(12px,3.3vw,14px);font-variant-numeric:tabular-nums;margin:5px 0 8px}
+.yLootTable :is(th,td){padding:4px 2px}
+.yLootTable tr>:first-child{text-align:left}
+.yLootTable thead{background:#24514c;color:#fff7dc}
+.yLootTable tbody tr:nth-child(even){background:#e9eee6}
+.yLootTable tbody tr:last-child{background:#f7ebd3;color:#794911;font-weight:600}
+.yLootTable small+small{margin-top:5px}
+.yUI .yHuntLoot{background:#fffdf6;border:1px solid #c4af816e;border-radius:9px;padding:9px 11px;color:#264f49;font-size:.89rem;line-height:1.55}
+.yHuntLoot>.yForgeGoal{margin-top:6px}
+.yLootAmounts{display:flex;flex-wrap:wrap;gap:1px 12px;padding:5px 0;font-variant-numeric:tabular-nums}
+.yLootAmounts b,.yLootFirst{color:#824d12}
+.yLootFirst{margin:4px 0;background:#faf0d8;border-radius:5px;padding:5px 7px}
+.yRaid .yControls>.yPaper{min-width:0}
 .yUI #surge:not([hidden]){display:block;margin:8px auto;color:#ffdda0;border:1px solid #bda27370;border-radius:8px;padding:7px 10px;background:#603329}
 
 /* Romance sits beside the side quests and hidden stories. */

@@ -17,6 +17,12 @@ function legacySnapshot(s){
     if(key==='worldUsed'){assert.ok(b.worldDay>=0);assert.equal(value,1);continue}
     // The guide now also records the completion of that same fight.
     if(key==='worldLesson'){assert.equal(value,true);assert.equal(b.raid.kind,0);assert.ok(b.raid.status);continue}
+    // Pre-75 encounters pay the historical rewards and only backfill the
+    // new first-clear ore. Validate that delta before hashing the old fields.
+    if(key==='ores'){
+      assert.deepEqual(value,[0,...Array.from({length:7},(_,i)=>b.victories&(1<<i)?8:0)]);
+      continue;
+    }
     if(key==='memories')continue; // Post-battle letters are stored separately from loot.
     if(key==='partners')Object.assign(old,{wedding:0,dual:false,home:0,pledge:0});
     else old[key]=key==='version'?1:value;
@@ -34,6 +40,12 @@ function compare(folder,legacy=false){
     const {tracks,sameSexRomance,questVersion,...original}=x;
     // No quest is claimed during the historical replay. Keep the cursor in the hash.
     if(questVersion!==undefined){assert.equal(questVersion,2);assert.equal(original.quest,0)}
+    // The solo first-clear can introduce friends before a raid. No world
+    // reward belongs in this snapshot yet.
+    if(original.bonds?.ores){
+      const {ores,...bonds}=original.bonds;
+      assert.deepEqual(ores,Array(8).fill(0));original.bonds=bonds;
+    }
     const p=original.paths;
     // No elixirs are used in this replay. Require all new slots to be empty
     // before comparing the legacy inventory and the rest of the original save.
@@ -68,7 +80,7 @@ function compare(folder,legacy=false){
       assert.ok(B.begin(G,a,mode,mode===0?i%7:mode===3?a.bonds.party[0]:7));duels++;
       // Keep the original V20.65 encounter in the historical replay, including
       // its cap and statistics. Current world encounters are tested separately.
-      if(mode===0&&[70,74].includes(a.bonds.raid.rules)){
+      if(mode===0&&[70,74,75].includes(a.bonds.raid.rules)){
         const m=a.bonds.raid;
         m.rules=65;m.cap=15;m.hp=m.max=B.v65WorldHP(m.target);m.power=B.v65WorldPower(m.target);
         a=G.restore(JSON.stringify(a));

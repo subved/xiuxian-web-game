@@ -114,7 +114,7 @@ test('八位世界首领每日共享三次，跨午夜续战不占第二天机�
   assert.ok(B.begin(G,old,0,6));assert.equal(B.worldRemaining(old),1);
   assert.ok(B.begin(G,s,1,7));assert.equal(s.bonds.raid.team.length,3);
 });
-test('胜负和四档奖励一次结算，所有首领均可击败，战报和阵容可恢复',()=>{
+test('胜负和首胜奖励一次结算，所有首领均可击败，战报和阵容可恢复',()=>{
   for(let i=0;i<7;i++){
     let s=require('./endgame.cjs').endgame(1);s.active.push(12);
     for(const id of [0,2,5,6]){
@@ -127,10 +127,10 @@ test('胜负和四档奖励一次结算，所有首领均可击败，战报和�
       assert.ok(B.turn(G,s));s=restore(s);
     }
     const b=s.bonds,m=b.raid;assert.equal(m.status,1);assert.equal(m.earned,4);assert.ok(m.first);
-    assert.equal(b.medals,10+4*i);assert.ok(m.team.some(u=>u.dealt>0));
+    assert.equal(b.medals,15+8*i);assert.ok(m.team.some(u=>u.dealt>0));
     assert.equal(B.turn(G,s),false);assert.equal(completeRaid(s),false);
     const medals=b.medals;b.raid=null;assert.ok(B.begin(G,s,0,i));completeRaid(s);
-    assert.ok(!b.raid.first);assert.equal(b.medals,medals+5+4*i);
+    assert.ok(!b.raid.first);assert.equal(b.medals,medals+10+8*i);
   }
   const bare=team(80);assert.ok(B.begin(G,bare,0,6));while(B.turn(G,bare)){}
   assert.equal(bare.bonds.raid.status,2);

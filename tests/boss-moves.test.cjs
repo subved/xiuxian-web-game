@@ -98,7 +98,7 @@ test('天威优先，绝招顺延。合击只打断当前绝招，中途读档�
 test('合击仍可打断冻结，旧版战斗的单次封招仍可打断吸血',()=>{
   const s=trial(1),m=s.bonds.raid;lower(m,64);tick(s);m.charge=3;m.auto=true;
   assert.equal(tick(s).technique.blocked,true);assert.equal(m.team[0].frozen,0);
-  const older=trial(3,2,6);older.bonds.raid.rules=70;
+  const older=trial(3,2,6);older.bonds.raid.rules=70;older.bonds.raid.power=B.v74WorldPower(3);
   const t=reload(older),r=t.bonds.raid;
   lower(r,29);tick(t);tick(t);
   // 洛凝月在第三轮施法封招。
@@ -182,7 +182,7 @@ test('新版续战显示已锁定的道友，切换观战速度、收起和重�
 });
 
 test('进行中的 70 版首领战不显示新抗封、定时杀招或新版全屏控件',()=>{
-  const s=trial(6),m=s.bonds.raid;m.rules=70;m.turn=7;
+  const s=trial(6),m=s.bonds.raid;m.rules=70;m.power=B.v74WorldPower(6);m.turn=7;
   const p=ui({[key]:JSON.stringify(s)});p.click('#worldHome');
   assert.ok(p.document.querySelector('#allianceStage'));
   assert.equal(p.document.querySelector('.yBossScreen,#yWard,[data-a=y-pace]'),null);
