@@ -140,7 +140,7 @@ test('前两门精进维持原价，高阶耗材按等级递增，灵石费用�
   assert.deepEqual([0,1,2,15,16].map(id=>G.insightCost(s,id)),[4,16,432,1296,3456]);
   s.known.fill(0);assert.ok(G.spells.every(sp=>G.insightCost(s,sp.id)===0));
   assert.deepEqual(G.forgeCosts,[56,105,210,420,840,1750,3850,10500,24500,63000,175000,420000]);
-  assert.deepEqual(G.ironCosts,[1,2,2,4,8,24,120,360,1000,2800,7200,14400]);assert.equal(G.forgePity,2);
+  assert.deepEqual(G.ironCosts,[1,1,1,3,5,16,60,180,500,1400,3600,7200]);assert.equal(G.forgePity,2);
   assert.deepEqual([0,1,2,3,4,5].map(q=>X.washCost({q})),[1,2,3,6,12,24]);
   assert.equal(X.washCost({q:5,pins:[0,1]}),120);
   assert.equal(X.learnCost(0),10);assert.equal(X.learnCost(9),28000);

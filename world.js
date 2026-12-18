@@ -611,7 +611,7 @@
   }
   const forgeCosts=Object.freeze([56,105,210,420,840,1750,3850,10500,24500,63000,175000,420000]);
   // Four +1 pieces for the first Road chapter still fit in the starting six iron.
-  const ironCosts=Object.freeze([1,2,2,4,8,24,120,360,1000,2800,7200,14400]);
+  const ironCosts=Object.freeze([1,1,1,3,5,16,60,180,500,1400,3600,7200]);
   const forgeIron=g=>ironCosts[g?.forge??0]??0;
   const forgeRates=Object.freeze([100,100,100,95,90,85,80,75,65,55,45,35]);
   const forgePity=2;
