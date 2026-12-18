@@ -722,7 +722,7 @@ function drawRoad(){
     ${rankSchedule(c)}
     ${goals}
     ${c===3&&!R.has(s,3,1)?'<small class="roadFinal">困难及以上首领可掉落灵纹装备和灵纹石。也可通关装备来源秘境的困难难度后，在行囊铭刻并穿戴两件。</small>':''}
-    ${c===8&&!R.has(s,8,0)?'<small class="roadFinal">上古专属神装可从大荒泽及之后的秘境获得，也可在「炼器坊 · 神装铸造」中用精魄和玄铁铸成。</small>':''}
+    ${c===8&&!R.has(s,8,0)?'<small class="roadFinal">秘境掉落的基础神装和炼器坊铸造的首领神装都能点亮此印，穿戴或收入神藏均可。</small>':''}
     <div class="roadFoe">${beast(m.id)}<div><strong>${G.beasts[m.id]} · ${ch.rule}</strong>
     <small>${ch.desc}。限 ${ch.turns} 回合，首胜法术威力 +1%。</small></div></div>
     <div class="actions">${btn('realms','九境图') }${won?'<span class="litSeal">'+ico('check')+' 本章圆满</span>':s.run?btn('zones','查看战斗','btn primary'):
@@ -781,10 +781,10 @@ function fieldGuide(i,tier){
   const counter={ban:'禁疗时优先减伤，可试玄黄塔或九尾灵狐',reflect:'反震会消耗气血，优先治疗和护甲',shield:'带进化白虎破盾',summon:'协击持续两轮，可带玄武扛伤'};
   const advice=r.stuck&&r.stuck<z.mobs.length?'先强化法袍与玉佩，或换苍鬃狼王清小怪':counter[G.tactics[i][2]];
   const fail=r.stuck?'常败于第 '+r.stuck+' 关「'+G.beasts[z.mobs[r.stuck-1]]+'」×'+r.top+' · '+advice:'';
-  const goal=!won?'冲首通':r.total>=3&&r.wins/r.total<.6?'先求稳':i>=6?'刷首领专属':'刷精魄';
+  const goal=!won?'冲首通':r.total>=3&&r.wins/r.total<.6?'先求稳':'刷精魄';
   const freq=r.total?'近 '+r.total+' 轮通关 '+r.wins+' 次（'+Math.round(100*r.wins/r.total)+'%）':'尚无本档战绩';
   const preview=r.total?'按近况折算每小时连战，含失败与等待。':'建议战力仅供参考，完成一轮后显示收益预估。';
-  const rate=k=>(r.cores*k).toFixed(1)+' 精魄'+(i>=6?' · 专属 '+(r.unique*k).toFixed(3)+' 件':'');
+  const rate=k=>(r.cores*k).toFixed(1)+' 精魄';
   return '<div class="routeReport"><strong>'+goal+'　'+freq+'</strong><small>'+(fail||(!r.total?advice:'本轮优先观察通关速度'))+
     '</small><small>'+preview+'</small>'+(r.total?'<small>离线 1 倍　'+rate(1)+'</small>'+(s.speed===3?'<small>在线 3 倍　'+rate(3)+'</small>':''):'')+'</div>';
 }
@@ -795,7 +795,7 @@ function scout(i,tier){
     const target=r.stuck?'常败于第 '+r.stuck+' 关 · '+G.beasts[z.mobs[r.stuck-1]]:'十轮均通关';
     const rate=r.perHour*s.speed;
     return '<div class="desc"><strong>'+G.tiers[t].name+' · '+r.wins+' / 10 胜</strong><p>'+target+
-      '</p><small>每小时约 '+(rate*z.bossMaterials).toFixed(1)+' 精魄'+(i>=6?' · 专属期望 '+(rate*G.tiers[t].drop/G.dropOdds.boss).toFixed(3)+' 件':'')+'</small></div>';
+      '</p><small>每小时约 '+(rate*z.bossMaterials).toFixed(1)+' 精魄</small></div>';
   }).join('');
   popup(z.name+' · 配装试算','<p class="hint">当前配装 · 在线 '+s.speed+' 倍 · 每档试算 10 轮。仅估算自动重刷收益，不影响存档。</p>'+rows+
     '<div class="actions">'+btn('mode','返回路线','btn primary',i*4+tier)+btn('bag','调整装备')+'</div>');
@@ -826,7 +826,7 @@ function zoneInfo(i,tier=0){
       <p>${shown?dropPct(z.bossMaterials)+' 概率获得':'首通获得'}${z.prefix}精魄 ×1${tier?' 和灵纹石 ×'+tier:shown?'':'，另赠 '+50*(i+1)+' 灵石'}。${shown?'':'重复挑战掉率 '+dropPct(z.bossMaterials)+'。'}${pets?pets+'可结契。':''}</p>
       ${meeting&&!s.clears[i]&&!s.bonds?.people[meeting.id]?'<p class="jade">首通结识 · '+G.Bonds.roster[meeting.id].name+'　初始好感 '+meeting.points+'</p>':''}
       <p>${btn('cores','持有'+z.prefix+'精魄 '+n(s.paths.cores[i])+' 枚 · 查看用途 ›','link')}</p>
-      <p>神装掉率 · ${divineOdds(tier)}。${i>=6?'首领专属 · '+X.legends[i-6][0]:''}</p></div>
+      <p>基础神装掉率 · ${divineOdds(tier)}。</p></div>
     <div class="actions routeAction">${locked?`<span>${ico('lock')}${locked}</span>`:`<span class="${power<goal?'red':'jade'}">战力 ${short(power)}</span>`+btn('start','进入'+d.name+'秘境 · '+(s.repeat?'连战 ':'单轮 ')+s.speed+' 倍','btn primary',i*4+tier)}</div>`,'zone');
 }
 function progressTrack(b,z){
@@ -1172,9 +1172,9 @@ function openVault(){
 function relicGuide(){
   const owned=[...s.equip,...s.vault];
   const found=new Set(owned.filter(G.divine).map(G.itemName)).size;
-  popup('神装图鉴',`<div class="bar"><strong class="gold">神藏收集 · ${found} / 16</strong>${btn('vault','查看神藏 ›','link')}</div>
+  popup('神装图鉴',`<div class="bar"><strong class="gold">神藏收集 · ${found} / ${G.relics.length+X.bossGear.length}</strong>${btn('vault','查看神藏 ›','link')}</div>
     <p class="relicIntro">所有神装均为散件，不计入秘境套装。每件有五条高阶词条和一种专属神通，基础属性随境界成长。同部位只能穿一件，换下后神通失效，装备回到神藏并永久锁定。</p>
-    <div class="relicJump">${['基础四件','上古四件','首领八件'].map((v,j)=>btn('relicJump',v,'btn smallbtn',j)).join('')}</div>
+    <div class="relicJump">${['基础四件','首领八件'].map((v,j)=>btn('relicJump',v,'btn smallbtn',j)).join('')}</div>
     <h4 class="jSection relicAnchor">基础神装 · 秘境掉落</h4>
     <div class="relics">${G.relics.map((r,i)=>{
       const count=owned.filter(g=>G.relicInfo(g)===r).length;
@@ -1182,9 +1182,8 @@ function relicGuide(){
         ${btn('demo','试演 ›<small>'+(count?'持有 ×'+count:'未获得')+'</small>','link',i)}</div>`;
     }).join('')}</div>
     <div class="dropOdds"><strong>普通难度 · 独立额外掉落</strong><small>${divineOdds()}。困难、噩梦、炼狱的掉率分别为 2、5、10 倍。在线、离线概率相同，破境试炼与通天塔不掉落。</small></div>
-    <h4 class="jSection relicAnchor">上古四境专属神装</h4>${J.legends(false)}${J.quick(4,'炼器坊 · 神装铸造')}
     <h4 class="jSection relicAnchor">首领神装 · 专属锻材铸造</h4>
-    <p class="relicIntro">挑战世界首领收集锻材，再备齐对应精魄与玄铁。每种限铸一件，按精魄来源解锁铭刻，不计入秘境套装。</p>${J.bossItems()}
+    <p class="relicIntro">挑战世界首领收集锻材，再备齐对应精魄与玄铁。每种限铸一件，按精魄来源解锁铭刻，不计入秘境套装。</p>${J.quick(4,'炼器坊 · 神装铸造')}${J.bossItems()}
     <div class="actions">${btn('close','返回')}${btn('vault','我的神藏','btn primary')}</div>`,'legend');
 }
 function demonstrate(i){
@@ -1242,7 +1241,7 @@ function coreInventory(ore=false){
       <div><b>${n(r.ore)} 份</b><small>${goal}</small></div>${btn('x-bossRecipe',r.owned?'去兑换':'看配方','btn smallbtn',i)}</div>`;
   }).join(''):G.zones.map((z,i)=>{
     const count=s.paths.cores[i];
-    const use=(i>=6?'<small>可铸'+X.legends[i-6][0]+'</small>':'<small>可用于祭炼法宝</small>')+
+    const use=(i<6?'<small>可用于祭炼法宝</small>':'')+
       (i>=2?'<small>可铸'+X.bossGear[i-2].name+'</small>':'');
     return '<div class="coreRow"><div><strong>'+z.prefix+'精魄</strong><small>'+z.name+'</small>'+use+'</div><b>'+n(count)+' 枚</b>'+
       (s.clears[i]?btn('x-setForge','去炼器','btn smallbtn',i):btn('zone','去首通','link',i,!!G.lock(s,i)))+'</div>';
@@ -1250,7 +1249,7 @@ function coreInventory(ore=false){
   const tabs='<div class="tabs supplyTabs" role="group" aria-label="材料分类">'+
     ['秘境精魄','首领锻材'].map((label,i)=>btn('cores',label,'tab'+(i===Number(ore)?' chosen':''),i)).join('')+'</div>';
   const hint=ore?'正式挑战只要伤到本体就有锻材。铸成后，每 '+X.oreTrade.ore+' 份同种锻材可换 '+X.oreTrade.sand+' 份洗髓砂。':
-    '每档首通必得 1 枚，重刷看首领掉率。定向炼器需 2 枚，上古神装需 '+X.legendCost.cores+' 枚，首领神装需 '+X.bossGear[0].cores+' 至 '+X.bossGear[X.bossGear.length-1].cores+' 枚。';
+    '每档首通必得 1 枚，重刷看首领掉率。定向炼器需 2 枚，首领神装需 '+X.bossGear[0].cores+' 至 '+X.bossGear[X.bossGear.length-1].cores+' 枚。';
   popup('炼器材料',tabs+'<p class="hint">'+hint+'</p><div class="coreLedger">'+rows+'</div><div class="actions">'+btn('close','关闭')+btn('x-forgeTab','神装铸造','btn primary',1)+'</div>',ore?'ores':'cores');
 }
 function bag(){
@@ -1269,7 +1268,7 @@ function bag(){
     <div class="bar gearLinks">${btn('cores','秘境精魄 · '+short(sum(s.paths.cores))+' ›','link')}${btn('cores','首领锻材 ›','link',1)}${btn('plans','流派配装 ›','link')}</div>
     <div class="bar"><small>${X.styles[s.paths.style]?.[0]||'未运转心法'} · ${X.setCounts(s.equip).map((v,i)=>v>=2?X.sets[i][0]+v+'件':'').filter(Boolean).join('、')||'散件'}</small></div>
     <div class="tabs">${['全部',...G.slots,'神藏'].map((x,i)=>btn('filter',x,'tab '+(selectedSlot===i-1?'chosen':''),i-1)).join('')}</div>
-    ${vault?`<button class="vaultBanner" data-a="relicGuide">${sigil(5)}<span><strong>极品神装图鉴</strong><small>十六种专属神通 · 查看来源与配方</small></span>›</button>`:''}
+    ${vault?`<button class="vaultBanner" data-a="relicGuide">${sigil(5)}<span><strong>极品神装图鉴</strong><small>${G.relics.length+X.bossGear.length} 种专属神通 · 查看来源与配方</small></span>›</button>`:''}
     ${list.length?`${pager}<div class="gears">${list.slice(bagPage*30,bagPage*30+30).map(it=>showGear(it)).join('')}</div>${pager}`:`<div class="noitems">${vault?sigil(8):icon(6)}<p>${vault?(G.divineCount(s)?'已获得的神装均已穿戴':'尚未获得神装'):s.bag.length?'该分类暂无装备':'行囊中还没有装备'}</p>${btn('zones','前往秘境','btn')}</div>`}
     ${!vault&&s.bag.length>=G.BAG?'<p class="hint">行囊已满，多余装备将自动分解。</p>':''}`,'inventory',vault?'relic':'bag');
 }
@@ -1285,7 +1284,7 @@ function detail(id){
   if(!g){close();notify('装备已分解');return}
   const i=g.slot,old=s.equip[i],worn=old===g,myth=G.relicInfo(g);
   const source=g.hunt!=null?G.Bonds.bosses[G.Bonds.worldIds[g.hunt]][0]+' · 锻材铸造':
-    g.seal!=null?G.zones[g.zone].name+'首领掉落或炼器坊铸造':G.zones[g.zone].name+'掉落';
+    G.zones[g.zone].name+(g.seal!=null?' · 旧版装备，暂按基础神装生效':'掉落');
   const preview=gearPreview(g),{gear,delta}=preview;
   const change=G.rate(s,gear)-G.rate(s);
   const score=G.score(s,g),level=g.forge,rate=X.training(s).forge;
@@ -1354,7 +1353,7 @@ function loadReport(){
     <div class="actions">${btn('settings','返回设置')}${btn('close','知道了','btn primary')}</div>`,'loadReport');
 }
 function settings(){
-  popup('洞府设置',`<div class="avHead"><small>${testing?'PixiJS 试玩 · V20.79':'仙府英姿　·　V20.79'}</small><strong>声画与观想</strong></div>
+  popup('洞府设置',`<div class="avHead"><small>${testing?'PixiJS 试玩 · V20.80':'仙府英姿　·　V20.80'}</small><strong>声画与观想</strong></div>
     ${testing?'<div class="rule"><span>独立试玩存档</span>'+btn('trial-report','查看试玩报告','link')+'</div>':''}
     <div class="avMenu">${btn('fx-sound',ico(s.quiet?'mute':'audio')+'音乐与音效','avCell') }${btn('fx-graphic',ico('cog')+'画质与省电','avCell')}
     ${btn('fx-show',ico('sword')+'演武观景','avCell') }${btn('fx-gallery',ico('lotus')+'破境回顾','avCell')}</div>
@@ -1765,7 +1764,7 @@ document.addEventListener('click',evt=>{
   }
   update();if(replayQueue.length||b.disabled)return;
   const from=s.lv,gods=G.divineCount(s),pre=FX?.before(b.dataset.a);act(b.dataset.a,Number(b.dataset.id),b);
-  if(b.dataset.a==='x-legend'||b.dataset.a==='x-huntForge')announceGod(gods);
+  if(b.dataset.a==='x-huntForge')announceGod(gods);
   if(b.dataset.a!=='acceptImport'){FX?.advance(pre);announce(from)}
   if(!browse.has(b.dataset.a)){drawHUD();drawSheet();save()}
   else if(['filter','bagPage','y-filter','y-tab','y-fast'].includes(b.dataset.a))drawSheet();

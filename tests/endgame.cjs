@@ -15,10 +15,10 @@ function endgame(i,companion=6,artifact=2,style=1){
   Object.assign(x.pets[companion],{lv:30,power:96,growth:140,trait:0,evo:true,rare:true});
   assert.equal(G.consume(s,1),'');x.effects[1]=600000;
   const weights={atk:3,def:1,hp:1.35,arts:1.3,crit:3,critDmg:1};
-  s.equip=[9,6,8,7].map(z=>{
+  s.equip=[7,5,4,6].map(id=>{
     let best,bestScore=-1;
     for(let j=0;j<40;j++){
-      const it=G.legend(s,z,r);it.gem=0;it.mark=2;
+      const it=G.huntRelic(s,id,r);it.gem=0;it.mark=2;
       const score=it.mods.reduce((total,[key,value])=>total+(weights[key]||0)*value,0);
       if(score>bestScore){best=it;bestScore=score}
     }

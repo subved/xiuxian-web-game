@@ -3,8 +3,8 @@ const test=require('node:test'),assert=require('node:assert/strict');
 const {G,role}=require('./game-ui.cjs');
 const {X,Bonds:B}=G,half=()=>.5,reload=s=>G.restore(JSON.stringify(s));
 
-// Each row is one way to fill the four slots. Use actual items so that the
-// forge identity, saved rotation and combat code agree on the selected skill.
+// Row 1 is a V20.79 fixture. Only a battle already in progress can still
+// carry type 2. Newly built fighters use the basic skill for these items.
 const sets=[
   ['诛邪','御虚','归元','两仪'],['天罚','镇海','灵心','引星'],
   ['逐月','化浪','长青','南明'],['龙吟','不动','逆命','回溯']
@@ -13,32 +13,32 @@ function hero(...skills){
   const s=role(80);s.clears.fill(1);s.paths.depths.fill(3);s.known.fill(1);
   for(const name of skills){
     const row=sets.findIndex(line=>line.includes(name)),slot=sets[row].indexOf(name);
-    const rolls=[0,(slot+.5)/4];
+    const rolls=[0,(slot+.5)/4],zone=[9,6,8,7][slot];
     s.equip[slot]=row===0?G.rollRelic(s,3,false,()=>rolls.shift()??.5)
-      :row===1?G.legend(s,[9,6,8,7][slot],half)
+      :row===1?{...G.makeRelic(s,zone,slot,half),seal:zone-6}
       :G.huntRelic(s,X.bossGear.findIndex(g=>g.skill===name),half);
   }
   return s;
 }
-test('十六件神装逐件读档，专属神通、基础加成和套装归属相互独立',()=>{
+test('十二种神装与四种旧藏品逐件读档，专属神通、基础加成和套装归属相互独立',()=>{
   for(const [i,group] of sets.entries())for(const [slot,name] of group.entries()){
     const s=reload(hero(name)),item=s.equip[slot],info=G.relicInfo(item);
-    assert.equal(info.skill,name);assert.equal(G.itemName(item),info.name);
-    assert.deepEqual(G.partyArts(s).divinity.types,G.slots.map((_,j)=>j===slot?i+1:0));
+    assert.equal(info.skill,i===1?sets[0][slot]:name);assert.equal(G.itemName(item),info.name);
+    assert.deepEqual(G.partyArts(s).divinity.types,G.slots.map((_,j)=>j===slot?(i===1?1:i+1):0));
     const base=structuredClone(item);delete base.seal;delete base.hunt;
     assert.equal(G.score(s,item),G.score(s,base));
     const plain=s.equip.slice();plain[slot]=base;
     const expected=G.bonuses(s,plain);
-    const passive={天罚:['atk',28],镇海:['def',32],灵心:['arts',35],长青:['hp',10]}[name];
+    const passive={长青:['hp',10]}[name];
     if(passive)expected[passive[0]]+=passive[1];
     assert.deepEqual(G.bonuses(s),expected,name);
     assert.equal(X.setCounts(s.equip)[item.zone],0);
   }
   const s=hero('灵心','回溯');
   assert.equal(X.setCounts(s.equip)[8],0);
-  assert.equal(G.Road.goal(G,hero('龙吟'),8,0).value,0);
+  assert.equal(G.Road.goal(G,hero('龙吟'),8,0).value,1);
 });
-test('上古神装保留铭刻和神通，只有同源普通装备可激活两件、四件属性和六重共鸣',()=>{
+test('旧神装保留铭刻并使用基础神通，只有同源普通装备可激活两件、四件属性和六重共鸣',()=>{
   // Keep the same affixes, but give every ordinary item a different source.
   const unpaired=(s,gear)=>G.bonuses(s,gear.map((g,i)=>!g||G.divine(g)?g:{...g,zone:i}));
   for(const name of sets[1]){
@@ -55,7 +55,7 @@ test('上古神装保留铭刻和神通，只有同源普通装备可激活两�
       assert.equal(G.bonuses(saved)[key],base[key]+(n>=2?bonus:0));
       assert.equal(G.bonuses(saved)[key4],base[key4]);
       assert.equal(G.partyArts(saved).kit.origin,-1);
-      assert.equal(G.partyArts(saved).divinity.types[slot],2);
+      assert.equal(G.partyArts(saved).divinity.types[slot],1);
       assert.equal(saved.equip[slot].mark,1);
     }
     const regular=s.equip.slice();
@@ -66,7 +66,7 @@ test('上古神装保留铭刻和神通，只有同源普通装备可激活两�
     assert.equal(G.partyArts(reload(s)).kit.origin,z);
   }
 });
-test('普通戒和四种神戒的旧聚气保留存档，静修、离线、评分均不受影响',()=>{
+test('普通戒、三种神戒及旧神戒的旧聚气保留存档，静修、离线、评分均不受影响',()=>{
   for(const name of [null,...sets.map(row=>row[3])]){
     const s=name?hero(name):hero();s.lv=78;
     const g=s.equip[3]??=G.makeGear(s,4,3,4,half);
@@ -84,9 +84,16 @@ test('普通戒和四种神戒的旧聚气保留存档，静修、离线、评�
 
 // Hold stats, initial roll and target defense fixed. Basic attacks and casts
 // run through the real shared rotation, including damage over time.
+function oldRotation(f,names){
+  for(const name of names){
+    const slot=sets[1].indexOf(name);
+    if(slot>=0)f.divinity.types[slot]=2;
+  }
+  return f;
+}
 function book(...names){
   const s=hero(...names);s.active=[1];
-  const f=G.partyArts(s);f.stats.crit=0;f.factors.fill(1000);
+  const f=oldRotation(G.partyArts(s),names);f.stats.crit=0;f.factors.fill(1000);
   return f;
 }
 function hit(f,{hp=8000,enemy=10000,boss=false,cast=false,frozen=false,turn=1}={}){
@@ -150,7 +157,7 @@ test('归元每回合回复，灵心只在施法回复，逆命先判定气血�
 // have no enemy skill, so a discrepancy comes from the mitigation order.
 function encounter(name,raw,turn,hp=10000,boss=false){
   const s=hero(name);assert.equal(G.start(s,9),'');
-  const b=s.run;if(boss)b.w=G.zones[9].mobs.length-1;
+  const b=s.run;oldRotation(b.fighter,[name]);if(boss)b.w=G.zones[9].mobs.length-1;
   const foe=G.foe(b);
   b.enemy=foe.hp;b.hp=hp;b.turn=b.round=turn-1;
   Object.assign(b.fighter.stats,{atk:100,def:foe.atk-raw,hp:10000});
@@ -221,7 +228,7 @@ test('秘境逐敌重置施法、出手和长青，战中换装与刷新保留�
   assert.deepEqual(s.run.fighter.divinity,{...expected,actions:0,casts:0,rescued:false});
 });
 test('五人试阵途中刷新，换装不影响原神通，异常层数与伪造触发记录被拒绝',()=>{
-  const s=hero('龙吟','不动','灵心','回溯');s.active=[1,6,10];
+  const s=hero('龙吟','不动','归元','回溯');s.active=[1,6,10];
   for(const i of [0,2,5,7]){
     B.meet(s,i);Object.assign(s.bonds.people[i],{chapter:3,points:300});assert.ok(B.join(s,i));
   }
@@ -237,7 +244,7 @@ test('五人试阵途中刷新，换装不影响原神通，异常层数与伪�
   while(B.turn(G,t)){assert.ok(B.turn(G,s));assert.deepEqual(t.bonds.raid,s.bonds.raid)}
   assert.deepEqual(reload(t).bonds.raid,s.bonds.raid);
 });
-test('相同属性、状态和随机序列下，四组神装在秘境与组队的每次出手一致',()=>{
+test('相同属性、状态和随机序列下，三组神装和旧藏品在秘境与组队的每次出手一致',()=>{
   for(const group of sets){
     const s=hero(...group);
     s.active=[1,6,10];s.paths.eggs[0]=1;X.act(s,'hatch',0,half);
@@ -257,7 +264,22 @@ test('相同属性、状态和随机序列下，四组神装在秘境与组队�
     }
   }
 });
-test('升级前已开战的上古装备沿用旧战斗快照，下一场使用各自专属神通',()=>{
+test('旧藏品兼容战斗快照，保留强化、宝石、灵纹、词条、原始标记与配装引用',()=>{
+  const s=hero(...sets[1]);
+  for(const [slot,g] of s.equip.entries())Object.assign(g,{forge:8+slot,mark:2,gem:slot%3,pins:[0]});
+  G.Plans.save(s,0);
+  assert.equal(G.start(s,9),'');
+  oldRotation(s.run.fighter,sets[1]);
+  const t=reload(s);
+  assert.deepEqual(t.equip,s.equip);assert.deepEqual(t.plans,s.plans);
+  assert.deepEqual(t.run.fighter.divinity.types,[2,2,2,2]);
+  assert.deepEqual(G.partyArts(t).divinity.types,[1,1,1,1]);
+  assert.deepEqual(t.equip.map(G.itemName),G.relics.map(g=>g.name));
+  G.finish(t,'leave');assert.equal(G.start(t,9),'');
+  assert.deepEqual(t.run.fighter.divinity.types,[1,1,1,1]);
+  assert.deepEqual(reload(t),t);
+});
+test('V20.74 及以前的旧战斗保留原快照，新战斗使用基础神通',()=>{
   const s=hero(...sets[1]);assert.equal(G.start(s,9),'');
   delete s.run.fighter.divinity; // V20.74 had only the four boolean flags
   const t=reload(s);
@@ -267,5 +289,5 @@ test('升级前已开战的上古装备沿用旧战斗快照，下一场使用�
   assert.deepEqual([strike.damage,strike.heal,strike.guard],[damage(35),300,.8]);
   const updated=G.partyArts(t);updated.stats.crit=0;
   const next=hit(updated,{boss:true,enemy:9000});
-  assert.deepEqual([next.damage,next.heal,next.guard],[damage(),0,1]);
+  assert.deepEqual([next.damage,next.heal,next.guard],[damage(43),300,.8]);
 });

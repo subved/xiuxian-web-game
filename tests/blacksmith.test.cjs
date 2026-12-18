@@ -68,7 +68,7 @@ test('旧档无连败记录照常载入，拒绝越界次数和必成、满级�
   for(const lv of [0,1,2,12]){g.forge=lv;assert.throws(()=>restore(s))}
 });
 test('行囊列出基础概率和最低费用，神装连败后界面立即显示保底，重进仍然生效',t=>{
-  const s=role(80),g=G.legend(s,9,half);g.forge=11;s.stones=1260001;s.paths.iron=3*G.forgeIron(g);G.keep(s,g);
+  const s=role(80),g=G.makeRelic(s,9,0,half);g.forge=11;s.stones=1260001;s.paths.iron=3*G.forgeIron(g);G.keep(s,g);
   const attempt=G.forgeItem;
   t.mock.method(G,'forgeItem',(state,id)=>attempt(state,id,high));
   const p=page(s);p.click('#nav-bag');p.click('#sheet .panelHelp');
@@ -128,7 +128,7 @@ test('同名同部位两件装备分别计费，强化与战力跟随实物，�
   assert.equal(t.forge,undefined);assert.deepEqual(restore(t),t);
 });
 test('神藏、重铸、普通装备各自保留等级。未穿戴的强化不贡献战力、法宝任务、问道或破境进度',()=>{
-  const s=role(65),a=make(s,0,0,2),b=G.legend(s,9,half);
+  const s=role(65),a=make(s,0,0,2),b=G.makeRelic(s,9,0,half);
   s.stones=1e7;s.clears[0]=3;G.keep(s,a);G.keep(s,b);
   const base=G.stats(s).power;
   for(let j=0;j<8;j++)assert.equal(G.forgeItem(s,a.id,half),'');
@@ -145,8 +145,8 @@ test('神藏、重铸、普通装备各自保留等级。未穿戴的强化不�
   const old=s.stones;assert.ok(G.forgeItem(s,999999));assert.equal(s.stones,old);
 });
 test('旧强化逐件迁移，空格按历史逐级价格返还一次，经再次读档不重发，不接受异常等级',()=>{
-  const s=role(18);s.equip[0]=make(s);s.equip[2]=G.legend(s,8,half);
-  s.bag.push(make(s),make(s,1));s.vault.push(G.legend(s,7,half));
+  const s=role(18);s.equip[0]=make(s);s.equip[2]=G.makeRelic(s,8,2,half);
+  s.bag.push(make(s),make(s,1));s.vault.push(G.makeRelic(s,7,3,half));
   delete s.forgeVersion;s.forge=[7,3,12,4];
   for(const g of [...s.equip,...s.bag,...s.vault])if(g)delete g.forge;
   const t=restore(s);assert.equal(t.forge,undefined);assert.equal(t.forgeVersion,1);
@@ -172,7 +172,7 @@ test('200 格装满前不分解，满包替换、批量分解、法宝吞噬和�
   assert.equal(G.recycle(s,[g.id]),0);
   const b=G.Bonds;b.meet(s,0);s.bonds.people[0].points=300;
   assert.equal(b.equip(s,0,g.id,[g]),false);
-  const relic=G.legend(s,8,half);G.keep(s,relic);assert.equal(s.vault.length,1);assert.equal(s.bag.length,200);
+  const relic=G.makeRelic(s,8,2,half);G.keep(s,relic);assert.equal(s.vault.length,1);assert.equal(s.bag.length,200);
   const spare=make(s);s.bag.push(spare);assert.throws(()=>restore(s));s.bag.pop();
   const p=page(s);p.click('#nav-bag');assert.match(sheet(p).textContent,/200 \/ 200/);
   click(p,'filter',0);click(p,'filter',-1);for(let i=1;i<=6;i++)click(p,'bagPage',i);

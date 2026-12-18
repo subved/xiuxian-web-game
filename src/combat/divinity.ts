@@ -1,5 +1,5 @@
-// Column per slot in the illustrated catalogue: none, original, ancient,
-// early world boss, late world boss. Only the equipped column can trigger.
+// Persisted combat codes: 0 empty, 1 basic, 3/4 world bosses. Code 2 only
+// resumes battles started before V20.80. Never renumber a saved rotation.
 export interface Divinity {
   types:number[];actions:number;casts:number;rescued:boolean;
 }

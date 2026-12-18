@@ -14,10 +14,10 @@ window.YunGuide=function({G,s,dropPct,divineOdds,n},topic){
   }
   function relicTable(){
     const rows=G.relics.map((basic,slot)=>{
-      const items=[basic,...X.ancients.filter(g=>g.slot===slot),...X.bossGear.filter(g=>g.slot===slot)];
+      const items=[basic,...X.bossGear.filter(g=>g.slot===slot)];
       return items.map(g=>`<tr><th scope="row">${g.name}<br>${g.skill}</th><td>${g.effect}</td></tr>`).join('');
     });
-    return '<table class="guideBoss guideRelics" aria-label="十六件神装与专属神通">'+
+    return '<table class="guideBoss guideRelics" aria-label="神装与专属神通">'+
       '<thead><tr><th scope="col">神装与神通</th><th scope="col">穿戴效果</th></tr></thead>'+
       '<tbody>'+rows.join('')+'</tbody></table>';
   }
@@ -120,12 +120,12 @@ window.YunGuide=function({G,s,dropPct,divineOdds,n},topic){
       ]],
       ['relic','精魄与神装',[
         ['来源','每处秘境的每档难度首次通关必得 1 枚对应精魄。重打按首领掉率获得。点行囊中的「秘境精魄」可查看各境库存和用途。'],
-        ['上古神装',`大荒泽及之后四境的秘境首领有机会掉落对应上古神装。也可在炼器坊用对应精魄 ${X.legendCost.cores} 枚、玄铁 ${X.legendCost.iron} 份直接铸造。百日问道的「上古专属神装」只认这四件。`],
+        ['基础神装','十处秘境的妖兽、精英和首领都有机会掉落太初剑、九霄袍、长生佩或乾坤戒。百日问道的「天门问道」要求拥有任意一件基础神装或首领神装。'],
         ['首领神装','在「洞府 → 世界首领」选定目标，用正式挑战攒专属锻材，同时挂机对应秘境收集精魄。前六境精魄还会用于法宝祭炼。各境精魄、各首领锻材分别计数。'],
-        ['铸造',`到「万象 → 炼器坊 → 神装铸造」核对锻材、精魄和玄铁。首领神装无需首胜，集齐材料必定铸成，每种限一件。铸成后可将每 ${X.oreTrade.ore} 份同种锻材换成 ${X.oreTrade.sand} 份洗髓砂。`],
-        ['套装','基础、上古和首领神装均为散件，不计入两件套、四件套或流派共鸣。装备来源仍决定铭刻条件。换上神装后，剩余两件同源普通装备仍可激活两件套。'],
+        ['铸造',`到「万象 → 炼器坊 → 神装铸造」核对锻材、精魄和玄铁。每件需玄铁 ${n(X.bossGear[0].iron)} 至 ${n(X.bossGear[X.bossGear.length-1].iron)} 份，可从洞府灵矿、秘境精英和世界首领取得。首领神装无需首胜，集齐材料必定铸成，每种限一件。铸成后可将每 ${X.oreTrade.ore} 份同种锻材换成 ${X.oreTrade.sand} 份洗髓砂。`],
+        ['套装','基础神装和首领神装均为散件，不计入两件套、四件套或流派共鸣。装备来源仍决定铭刻条件。换上神装后，剩余两件同源普通装备仍可激活两件套。'],
         ['神藏',`秘境普通难度下，${divineOdds()}。最高难度的神装掉率是普通难度的 ${G.tiers[G.tiers.length-1].drop} 倍。掉落、铸成或卸下的神装自动收入神藏。首领神装只能铸造。`],
-        ['一件一神通','同一部位四选一，换下即失去该件神通。每次换敌，层数、出手和施法计数、急救次数重置。续战保留进度。'],
+        ['一件一神通','同一部位三选一，换下即失去该件神通。每次换敌，层数、出手和施法计数、急救次数重置。续战保留进度。'],
         ['直伤','只算佩戴者普攻和主动法术本次命中的伤害。灼烧、毒伤、反震、灵宠、道友与合击另算。多项直伤加成相加，逐月与南明同时触发时提高 90%。']
       ],relicTable]
     ]],
@@ -383,7 +383,7 @@ window.YunTasks=function({G,s,btn,icon,n}){
   function relicLesson(){
     const id=Math.max(0,realm-1),r=X.bossRecipe(s,id);
     const goal=r.owned?`已铸成${r.gear.name}。每 ${X.oreTrade.ore} 份多余的${r.gear.ore}可换 ${X.oreTrade.sand} 份洗髓砂。`:
-      `${r.gear.name}需要${B.bosses[r.boss][0]}的${r.gear.ore} ${n(r.ore)}/${r.gear.need}、${r.zone.name}的${r.core} ${n(r.count)}/${r.gear.cores}、玄铁 ${n(x.iron)}/${r.gear.iron}。`;
+      `${r.gear.name}需要${B.bosses[r.boss][0]}的${r.gear.ore} ${n(r.ore)}/${r.gear.need}、${r.zone.name}的${r.core} ${n(r.count)}/${r.gear.cores}、玄铁 ${n(x.iron)}/${n(r.gear.iron)}。`;
     return ['精魄与神装',`神装 ${n(G.divineCount(s))} 件`,goal+'每处秘境每档难度首通必得一枚精魄。'+
       (s.lv<r.lv?`${G.rank(r.lv)}开启首领挑战。`:'正式战打伤首领就能攒锻材。'),link('x-bossRecipe','查看配方',id),'relic'];
   }

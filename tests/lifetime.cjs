@@ -58,11 +58,8 @@ function run(school=0,seed=931,rotate=false,allDay=false,foreground=false){
     if(x.style!==1)act('style',1);
     for(const i of [1,2])while(x.mastery[i]<cap.style&&x.wisdom>=X.learnCost(x.mastery[i]))act('study',i);
     for(let j=0;j<5;j++)act('promote');
-    for(let j=0;j<4;j++)if(x.cores[j+6]>=240&&x.iron>=120&&!s.equip.concat(s.vault).some(g=>g?.seal===j))act('legend',j);
+    // Equip what has actually dropped before investing in upgrades.
     G.equipAll(s);
-    for(const item of s.vault.slice())if(item.seal!=null&&s.equip[item.slot]?.seal==null)G.equip(s,item.id);
-    // Choose the actual pieces before investing stones. A final swap to a
-    // newly crafted relic would otherwise remove the enhanced item at the gate.
     for(let lev=0;lev<cap.forge;lev++)for(const g of s.equip)
       for(let tries=0;tries<=G.forgePity&&g?.forge===lev&&afford(G.itemForgePrice(g));tries++)
         G.forgeItem(s,g.id,forgeRoll);
@@ -150,7 +147,7 @@ function run(school=0,seed=931,rotate=false,allDay=false,foreground=false){
   const x=s.paths;
   return {school:G.schools[school].name,grade:G.grades[s.fate.grade].name,seed,rotate,allDay,foreground,spirits:X.spiritCount(x),maxAt,days:days(),rank:G.rank(s.lv),power:power(),snapshots,
     learned:G.schoolArts[school].map(sp=>s.known[sp.id]),claimedAt,progress,badges,marks:s.road.marks,depths:x.depths,tower:x.floor,forge:s.equip.map(g=>g?.forge||0),pet:x.pets[x.companion]?.lv,
-    artifact:x.artLv,style:x.mastery[x.style],inscriptions:s.equip.map(g=>g?.mark),relics:s.equip.map(g=>g?.seal),gear:s.equip.map(g=>g?.q),clears:s.clears};
+    artifact:x.artLv,style:x.mastery[x.style],inscriptions:s.equip.map(g=>g?.mark),relics:s.equip.map(g=>G.relicInfo(g)?.name),gear:s.equip.map(g=>g?.q),clears:s.clears};
 }
 const sampleSeeds=[931,932,933,934,935,936,937,938,939,952];
 function completed(r){

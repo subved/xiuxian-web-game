@@ -86,7 +86,7 @@ test('换网址首次选角可以直接读取，云档不覆盖游客，换档�
 });
 test('独立栏云档中的神装与旧宠在本机迁移，下一次同步再上传，换设备不重复搬动',async()=>{
   const svc=fake(),old=role(27);
-  old.divineEquip=[null,null,null,G.legend(old,7,()=>.5)];
+  old.divineEquip=[null,null,null,{...G.makeRelic(old,7,3,()=>.5),seal:1}];
   old.equip[3]=G.makeGear(old,2,3,3,()=>.5);old.equip[0]=G.item(old,2,false,()=>.02);
   old.paths.eggs[0]=1;G.X.act(old,'hatch',0,()=>.5);old.paths.pets[0].trait=4;
   await svc.write('owner',0,JSON.stringify(old));

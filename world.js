@@ -638,7 +638,7 @@
     const value=Math.round(baseValues[slot]*zones[z].scale*(1+quality*.38)*(.96+rng()*.18));
     return {id:s.uid++,slot,zone:z,q:quality,value,mods:rollMods(quality,rng),forge:0,locked:false};
   }
-  function makeRelic(s,z,slot,rng){
+  function makeRelic(s,z,slot,rng=Math.random){
     const value=Math.round(baseValues[slot]*zones[z].scale*3.4);
     return {id:s.uid++,slot,zone:z,q:5,value,mods:rollMods(5,rng),forge:0,locked:true};
   }
@@ -648,15 +648,13 @@
   }
   function relicInfo(g){
     if(!divine(g))return null;
-    return g.hunt!=null?X.bossGear[g.hunt]:g.seal!=null?X.ancients[g.seal]:relics[g.slot];
-  }
-  function legend(s,z,rng){
-    return {...makeRelic(s,z,X.legends[z-6][1],rng),seal:z-6};
+    // Retain legacy seals in the save. The same base item now supplies the
+    // name, passive and combat skill in every mode, including offline play.
+    return g.hunt!=null?X.bossGear[g.hunt]:relics[g.slot];
   }
   function rollRelic(s,z,boss,rng=Math.random,tier=0){
     const odds=boss?dropOdds.boss:dropOdds.mob;
     if(rng()>=tiers[tier].drop/odds)return null;
-    if(boss&&z>=6)return legend(s,z,rng);
     return makeRelic(s,z,rand(rng,4),rng);
   }
   const itemName=it=>divine(it)?relicInfo(it).name:
@@ -1897,7 +1895,7 @@
   function routeStats(s,z,tier){
     const log=Routes.summary(s,z,tier);
     const perHour=log.turns?log.wins*3600000/turnMs/log.turns:0;
-    return {...log,perHour,cores:perHour*zones[z].bossMaterials,unique:z>=6?perHour*tiers[tier].drop/dropOdds.boss:0};
+    return {...log,perHour,cores:perHour*zones[z].bossMaterials};
   }
   function applyPlan(s,i){
     const err=Plans.apply(s,i,BAG);
@@ -1908,7 +1906,7 @@
     swapArts,artSet,artSets,useArtSet,disciplines,artsHelp,duo,duos,sameSchool,partyArts,raidCast,schoolArts,elementOf,resonance,studyLock,tiers,gearRates,pillRates,bossGearRate,mutations,tactics,aura,marshRecovery,rageBonus,recommended,
     roots,grades,affixes,relics,dropOdds,divine,divineCount,rollFate,reroll,refineFate,chooseFate,fateCost,aptitude,bonuses,score,rollRelic,toggleLock,unequip,
     realm,atGate,gates,requirements,breakthrough,chooseRole,startTrial,foe,isBoss,elite,nodeType,special,
-    X,startTower,startVow,moveFor,monsterSkills,makeGear,legend,huntRelic,relicInfo,rollMods,clampLife,
+    X,startTower,startVow,moveFor,monsterSkills,makeGear,makeRelic,huntRelic,relicInfo,rollMods,clampLife,
     fresh,restore,syncSavedClock,rate,forecast,practiceStop,instant,breath,log,gain,ascend,breathe,boost,stats,skillFactor,spellHealFactor,price,
     forgeCosts,ironCosts,forgeIron,insightCost,forgeRates,forgePity,forgeChance,forgePrice,itemForgePrice,gearById,forgeItem,sellPrice,item,itemName,isBetter,keep,equip,
     bestSet,equipAll,recycleList,recycle,forge,craftQuote,craft,consume,doseLimit,reserveDose,returnDoses,join,learn,toggleSkill,claim,lock,monster,start,finish,beat,assist,advance,

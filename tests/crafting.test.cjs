@@ -125,7 +125,7 @@ test('洞府只建造和升级丹炉，丹房切换自动丹方、停炉和读�
   after.click('#sheet [data-a="x-autoBrew"][data-id="0"]');assert.equal(after.state().paths.autoPill,-1);
 });
 test('炼器坊定向炼器、套装来源、神装图鉴和铸造共用一处入口，资源只扣一次',()=>{
-  const s=role(72),x=s.paths;x.build[3]=10;s.clears.fill(1);x.cores[1]=2;x.cores[6]=240;
+  const s=role(72),x=s.paths;x.build[3]=10;s.clears.fill(1);x.cores[1]=2;x.cores[6]=240;x.iron=3100;G.Bonds.bonds(s).ores[4]=48;
   const {click,get,tab,use,text,state}=open(s);
   click('#nav-journey');use('x-forgeTab',0);assert.equal(tab(),'定向炼器');
   assert.match(text(),/珍品至仙品 · 仅仙品自动锁定/);
@@ -138,11 +138,12 @@ test('炼器坊定向炼器、套装来源、神装图鉴和铸造共用一处�
   assert.equal(state().paths.iron,x.iron-6);assert.equal(state().stones,s.stones-160);
   assert.ok(get('#sheet [data-a="x-smith"]').disabled);
   click('#nav-bag');use('filter',4);use('relicGuide');use('x-go',4,'#popup');
-  assert.equal(tab(),'神装铸造');use('x-legend',0);
-  assert.equal(state().vault[0].seal,0);assert.equal(state().paths.cores[6],0);
+  assert.equal(tab(),'神装铸造');assert.equal(get('#sheet .huntRecipe').dataset.hunt,'4');use('x-huntForge',4);
+  assert.equal(state().vault[0].hunt,4);assert.equal(state().paths.cores[6],0);
   assert.ok(state().vault[0].locked);
-  assert.equal(state().paths.iron,x.iron-126);
-  assert.ok(get('#sheet [data-a="x-legend"]').disabled);
+  assert.equal(state().paths.iron,x.iron-3006);
+  assert.equal(get('#sheet [data-a="x-huntForge"]'),null);
+  assert.equal(get('#sheet .huntRecipe').dataset.hunt,'4');
   use('vault');assert.match(text(),/神藏 · 1 件/);
 });
 test('行囊详情直达选中装备，淬炼、灵纹、宝石和套装加成均可使用',()=>{
@@ -160,7 +161,7 @@ test('行囊详情直达选中装备，淬炼、灵纹、宝石和套装加成�
   assert.match(text(),/竹影套装 .*已穿戴 4\/4/);
   assert.equal(get('#sheet .setActive').querySelectorAll('.jade').length,2);
 });
-test('百日问道的灵纹与上古神装任务分别直达淬炼和铸造',()=>{
+test('百日问道的灵纹与神装任务分别直达淬炼和铸造',()=>{
   const {click,use,tab}=open(role(72));
   click('#home [data-a="road"]');use('x-go',4,'#popup');assert.equal(tab(),'神装铸造');
   click('#nav-home');click('#home [data-a="road"]');use('roadPage',3,'#popup');

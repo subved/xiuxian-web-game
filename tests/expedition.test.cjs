@@ -94,7 +94,7 @@ test('十境逐级通关，失败不解锁，难度解锁只限同一秘境',()=
   }
   assert.equal(s.paths.runes,60);
 });
-test('难度倍率只影响秘境，神装概率边界精确，普通神装与四境专属仍分开判定',()=>{
+test('难度倍率只影响秘境，神装概率边界精确，首领和普通妖兽均掉落基础神装',()=>{
   for(const [tier,d] of G.tiers.entries()){
     assert.deepEqual([d.hp,d.atk,d.drop],[[1,1,1],[2.5,1.5,2],[6,2.5,5],[15,4,10]][tier]);
     const s=enter(0,tier),m=G.foe(s.run);
@@ -102,7 +102,7 @@ test('难度倍率只影响秘境，神装概率边界精确，普通神装与�
     for(const boss of [true,false]){
       const edge=d.drop/(boss?30000:300000);
       const it=G.rollRelic(s,8,boss,()=>edge-1e-8,tier);
-      assert.equal(it.q,5);assert.equal(it.seal,boss?2:undefined);
+      assert.equal(it.q,5);assert.equal(it.seal,undefined);assert.equal(G.relicInfo(it),G.relics[0]);
       assert.equal(G.rollRelic(s,8,boss,()=>edge,tier),null);
     }
     const b={trial:6,z:3,w:G.zones[3].mobs.length-1,tier};assert.equal(G.foe(b).hp,570*210);
@@ -110,12 +110,12 @@ test('难度倍率只影响秘境，神装概率边界精确，普通神装与�
     assert.deepEqual(G.foe({tower:3,tier}),G.X.guardian(3));
   }
 });
-test('高难度首领实战掉落专属神装、带灵纹的装备与灵纹石，连战不降档',()=>{
+test('高难度首领实战掉落基础神装、带灵纹的装备与灵纹石，连战不降档',()=>{
   const s=enter(8,3,true);s.repeat=true;s.run.enemy=1;
   const seq=[.6,.6,.6,.0003333];
   G.beat(s,()=>seq.shift()??.6);
   assert.equal(s.paths.runes,3);assert.equal(s.paths.depths[8],3);
-  assert.equal(s.bag[0].mark,3);assert.equal(s.vault[0].seal,2);assert.equal(s.run.wins,1);
+  assert.equal(s.bag[0].mark,3);assert.equal(G.relicInfo(s.vault[0]),G.relics[2]);assert.equal(s.run.wins,1);
   for(let i=0;i<3;i++)G.beat(s,half);
   assert.equal(s.run.tier,3);assert.equal(s.run.w,0);assert.equal(s.run.enemy,G.monster(8,0,3).hp);
   assert.ok(!s.run.mutation&&!s.run.ward&&!s.run.rage);assert.deepEqual(reload(s),s);
@@ -139,7 +139,7 @@ test('五种随机精英特性入场判定、读档不重抽，普通难度无�
 test('每位首领双技能轮换，半血后狂暴，定身也能封住绝招',()=>{
   for(const z of G.zones){
     const equip=s=>{
-      s.equip[1]=G.legend(s,6,half);s.equip[2]=G.makeGear(s,9,2,4,half);
+      s.equip[1]=G.makeRelic(s,6,1,half);s.equip[2]=G.makeGear(s,9,2,4,half);
       s.equip[1].forge=s.equip[2].forge=12;
     };
     const freeze=enter(z.i,1,true,h=>{equip(h);h.known[4]=1;h.active=[4]});
@@ -174,7 +174,7 @@ test('首领的召唤、反弹、禁疗、护盾实装，护盾可吸收普攻',
 });
 test('铭刻需要同一秘境通关，消耗灵纹石并保留神通、宝石、词条与品质',()=>{
   const s=hero(80),x=s.paths;s.clears.fill(1);
-  const g=G.legend(s,9,half);G.keep(s,g);x.gems[0]=1;G.X.gearAction(s,g,'socket',0);
+  const g=G.huntRelic(s,7,half);G.keep(s,g);x.gems[0]=1;G.X.gearAction(s,g,'socket',0);
   const lines=JSON.stringify(g.mods),base=G.boost(s,g);x.runes=48;x.depths[0]=3;
   G.X.gearAction(s,g,'inscribe');assert.equal(g.mark,undefined);assert.equal(x.runes,48);
   x.depths[9]=3;
@@ -182,7 +182,7 @@ test('铭刻需要同一秘境通关，消耗灵纹石并保留神通、宝石�
     G.X.gearAction(s,g,'inscribe');assert.equal(g.mark,t);
     assert.ok(Math.abs(G.boost(s,g)/base-(1+.08*t))<.001);
   }
-  assert.equal(x.runes,0);assert.equal(g.seal,3);assert.equal(g.q,5);assert.equal(g.gem,0);
+  assert.equal(x.runes,0);assert.equal(g.hunt,7);assert.equal(g.q,5);assert.equal(g.gem,0);
   assert.equal(JSON.stringify(g.mods),lines);assert.deepEqual(reload(s),s);
 });
 test('高难度在线分步、离线和读档续战完全一致，灵纹奖励不重复',()=>{

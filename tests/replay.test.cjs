@@ -50,7 +50,7 @@ test('八格合为四格后，离线线程按实际穿戴的属性、神通与�
   const old=G.fresh(0,rng(89));G.chooseRole(old,'male','云川');
   old.lv=27;
   old.equip=G.slots.map((_,i)=>G.makeGear(old,0,i,3,rng(i+1)));
-  old.divineEquip=[9,6,8,7].map(z=>G.legend(old,z,rng(z)));
+  old.divineEquip=[9,6,8,7].map((z,slot)=>({...G.makeRelic(old,z,slot,rng(z)),seal:z-6}));
   const state=G.restore(JSON.stringify(old));
   assert.deepEqual(state.equip,old.divineEquip);
   assert.equal(state.bag.length,4);

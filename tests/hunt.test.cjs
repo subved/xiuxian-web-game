@@ -110,11 +110,11 @@ test('旧局跨日续战保留旧攻击、旧奖励，首胜补锻材。新局�
 });
 test('八件首领神装按境界解锁，每件只铸一次，材料足额才扣，余料只可折本件洗髓砂',()=>{
   const s=team(),x=s.paths,b=s.bonds;
-  assert.deepEqual(X.legendCost,{cores:240,iron:120});
+  assert.deepEqual(X.bossGear.map(g=>g.iron),[600,1200,1800,2400,3000,3600,4200,4800]);
   assert.equal(X.bossGear.length,8);
   const names=['啸月狼牙剑','青帝回春佩','沧浪蛟鳞袍','南明离火戒','九幽蚀心佩','山河镇岳袍','烛阴流光戒','混沌天龙剑'];
   for(const [i,id] of B.worldIds.entries()){
-    const cores=160+20*i,need=[24,30,36,42,48,54,60,72][i],iron=30*(i+1),z=i+2;
+    const cores=160+20*i,need=[24,30,36,42,48,54,60,72][i],iron=600*(i+1),z=i+2;
     const r=X.bossRecipe(s,i);
     assert.deepEqual([r.gear.name,r.boss,r.gear.cores,r.gear.need,r.gear.iron,r.zone.i],[names[i],id,cores,need,iron,z]);
     s.lv=B.bossLevel(id);x.cores[z]=cores;x.iron=iron;b.ores[i]=need;
@@ -147,7 +147,7 @@ test('八件首领神装按境界解锁，每件只铸一次，材料足额才�
 test('首领页到战报和配方，区分预估与到账，首胜分列，铸造折砂后收起、重进不重复发放',()=>{
   const s=team();
   // A first victory completes the recipe with exactly one trade left.
-  s.bonds.ores[0]=16;s.paths.cores[2]=160;
+  s.bonds.ores[0]=16;s.paths.cores[2]=160;s.paths.iron=700;
   const store={[key]:JSON.stringify(s)};
   let p=ui(store);
   const find=q=>p.document.querySelector(q);
@@ -168,16 +168,16 @@ test('首领页到战报和配方，区分预估与到账，首胜分列，铸�
       assert.equal(B.worldRemaining(p.state()),3);
     }else{
       assert.match(report,/首胜加奖/);assert.match(report,/碧瞳狼牙 32 \/ 24/);
-      assert.deepEqual(resources(p.state()),[11600,508,11,4,2,...Array(4).fill(260),...only(0,32)]);
+      assert.deepEqual(resources(p.state()),[11600,708,11,4,2,...Array(4).fill(260),...only(0,32)]);
     }
   }
   p.click('[data-a="x-bossRecipe"][data-id="0"]');
-  assert.match(find('.huntRecipe').textContent,/啸月狼牙剑.*铸后余 8.*赤霄精魄.*160 \/ 160.*铸后余 478/s);
+  assert.match(find('.huntRecipe').textContent,/啸月狼牙剑.*铸后余 8.*赤霄精魄.*160 \/ 160.*铸后余 108/s);
   p.click('[data-a="x-huntForge"]');
   assert.equal(find('[data-a="x-huntForge"]'),null);
   p.click('[data-a="x-oreTrade"]');assert.ok(find('[data-a="x-oreTrade"]').disabled);
   const after=p.state();
-  assert.deepEqual([after.vault[0].hunt,after.paths.cores[2],after.paths.sand,after.paths.iron,after.bonds.ores[0]],[0,0,28,478,0]);
+  assert.deepEqual([after.vault[0].hunt,after.paths.cores[2],after.paths.sand,after.paths.iron,after.bonds.ores[0]],[0,0,28,108,0]);
   p=ui(store);p.click('#worldHome');assert.match(find('.yHuntLoot').textContent,/已铸成/);
   p.click('finish');p=ui(store);
   assert.equal(p.state().bonds.raid,null);assert.equal(B.worldRemaining(p.state()),2);

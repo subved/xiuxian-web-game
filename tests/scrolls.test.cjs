@@ -11,59 +11,67 @@ const go=(p,a,id,root='#sheet')=>p.click(root+' [data-a="'+a+'"]'+(id==null?'':'
 function forge(p){
   p.click('#nav-journey');go(p,'x-forgeTab',0);go(p,'x-forgeTab',1);
 }
-test('行囊有前六境的精魄，铸造显示真实总数、可用各类、缺口和来源，不会混用',()=>{
+const retired=/上古神装|上古专属|上古四件|上古四境专属|镇海玄武袍|吞星灵戒|天狐玲珑佩|雷劫诛魔剑|刷首领专属|专属期望|undefined|NaN/;
+test('图鉴只列十二种，旧藏品按部位去重，精魄和秘境指引不再推荐旧配方',()=>{
   const s=inventory([12,6,2,3,4,18,0,0,0,0]);
-  const p=ui(save(s));p.click('#nav-bag');go(p,'cores');go(p,'x-forgeTab',1,'#popup');
-  const title=by(p,'.coreSummary').textContent;
-  assert.match(title,/精魄总计 45 枚/);assert.match(title,/前六境 45 枚/);assert.match(title,/上古四境 0 枚/);
-  for(const [id,name] of ['沧溟','星澜','青丘','劫天'].entries()){
-    const line=by(p,'.legendRecipe[data-zone="'+(id+6)+'"]');
-    assert.ok(line.textContent.includes(G.zones[id+6].name));
-    assert.ok(line.textContent.includes(name+'精魄0 / 240'));
-    assert.ok(line.textContent.includes('还缺'+name+'精魄 ×240'));
-    assert.ok(line.querySelector('[data-a=x-legend]').disabled);
-    const copy=structuredClone(s);assert.match(X.act(copy,'legend',id),/还缺/);assert.deepEqual(copy,s);
+  for(const [slot,z] of [9,6,8,7].entries()){
+    s.vault.push({...G.makeRelic(s,z,slot,()=>.5),seal:z-6});
+    s.vault.push(G.makeRelic(s,z,slot,()=>.5));
   }
-  go(p,'cores');assert.ok(by(p,'#popup').textContent.includes('可铸镇海玄武袍'));
-  go(p,'close',null,'#popup');go(p,'zone',6);assert.match(by(p,'#popup').textContent,/大荒泽/);
+  for(let i=0;i<8;i++)s.vault.push(G.huntRelic(s,i,()=>.5));
+  const p=ui(save(s));p.click('#nav-bag');go(p,'filter',4);go(p,'relicGuide');
+  const popup=()=>by(p,'#popup').textContent;
+  assert.match(popup(),/神藏收集 · 12 \/ 12/);assert.doesNotMatch(popup(),retired);
+  assert.equal(p.document.querySelectorAll('#popup .relicAnchor').length,2);
+  assert.equal(p.document.querySelectorAll('#popup .relicRow').length,4);
+  assert.equal(p.document.querySelectorAll('#popup .huntEntry').length,8);
+  go(p,'close',null,'#popup');go(p,'cores');
+  assert.doesNotMatch(popup(),retired);assert.match(popup(),/可铸九幽蚀心佩/);
+  go(p,'x-forgeTab',1,'#popup');
+  assert.match(by(p,'.coreSummary').textContent,/精魄总计 45 枚/);
+  assert.equal(by(p,'[data-a="x-legend"]'),null);
+  assert.equal(p.document.querySelectorAll('.huntPick button').length,8);
+  for(let i=4;i<8;i++){
+    go(p,'x-bossRecipe',i);assert.doesNotMatch(by(p,'#sheet').textContent,retired);
+    go(p,'zone',i+2);assert.match(popup(),/基础神装掉率/);assert.doesNotMatch(popup(),retired);
+    go(p,'scout',(i+2)*4,'#popup');assert.doesNotMatch(popup(),retired);
+    p.click('#popup .cross');
+  }
 });
-test('四件神装逐项展示对应库存，玄铁不足或精魄差一枚时不能误扣，铸造和读档后同步',()=>{
-  for(let id=0;id<4;id++){
-    const z=id+6,core=G.zones[z].prefix+'精魄';
-    for(const [count,iron] of [[239,120],[240,119],[241,120]]){
-      const s=inventory([5,7,9,11,13,15,26,48,71,360],iron);s.paths.cores[z]=count;
+test('八个配方显示玄铁真实缺口，差一份不能铸，足量扣款后保留选中项，重进不重复扣款',()=>{
+  for(const [id,gear] of X.bossGear.entries()){
+    for(const delta of [-1,0]){
+      const s=inventory([5,7,9,11,13,15,26,48,71,360],gear.iron+delta);
+      s.paths.cores[gear.zone]=gear.cores+1;s.bonds.ores[id]=gear.need;
       const p=ui(save(s));forge(p);
-      const row=()=>by(p,'#sheet .legendRecipe[data-zone="'+z+'"]');
-      assert.ok(row().textContent.includes(core+count+' / 240'));
-      if(count<240||iron<120){
-        assert.ok(row().querySelector('[data-a=x-legend]').disabled);
-        assert.ok(row().textContent.includes((iron<120?'玄铁':core)+' ×1'));
-        assert.deepEqual(p.state().paths.cores,s.paths.cores);
+      if(delta<0)go(p,'x-bossRecipe',id);
+      const row=()=>by(p,'#sheet .huntRecipe');
+      assert.equal(row().dataset.hunt,String(id));
+      const cost=row().querySelectorAll('.huntCost')[2];
+      assert.ok(cost.textContent.includes((gear.iron+delta).toLocaleString('en-US')+' / '+gear.iron.toLocaleString('en-US')));
+      if(delta<0){
+        assert.ok(row().querySelector('[data-a=x-huntForge]').disabled);
+        assert.match(cost.textContent,/还差 1$/);assert.deepEqual(p.state().paths,s.paths);
       }else{
-        go(p,'x-legend',id);const after=p.state(),want=[...s.paths.cores];want[z]=1;
-        assert.equal(after.vault.at(-1).seal,id);assert.equal(after.paths.iron,0);
-        assert.deepEqual(after.paths.cores,want);assert.ok(row().textContent.includes(core+'1 / 240'));
-        assert.ok(row().querySelector('[data-a=x-legend]').disabled);
-        const q=ui(save(after));q.click('#nav-bag');go(q,'filter',4);go(q,'relicGuide');
-        const detail=by(q,'#popup .legendRecipe[data-zone="'+z+'"]');
-        assert.ok(detail.textContent.includes(core+'1 / 240'));assert.match(detail.textContent,/持有 ×1/);
+        go(p,'x-huntForge',id);const after=p.state(),want=[...s.paths.cores];want[gear.zone]=1;
+        assert.equal(after.vault.at(-1).hunt,id);assert.equal(after.paths.iron,0);
+        assert.deepEqual(after.paths.cores,want);assert.equal(after.bonds.ores[id],0);
+        assert.equal(row().dataset.hunt,String(id));assert.match(row().textContent,/已铸成/);
+        const q=ui(save(after));forge(q);go(q,'x-bossRecipe',id);
+        assert.equal(by(q,'[data-a=x-huntForge]'),null);assert.deepEqual(q.state().paths,after.paths);
       }
     }
   }
 });
-test('打开铸造或图鉴时后台战斗首通大荒泽，沧溟精魄从 239 增至 240 并立即点亮铸造',()=>{
-  for(const guide of [false,true]){
-    const s=inventory([6,0,0,0,0,0,239,0,0,0]);
-    s.clears.fill(0,6);s.repeat=false;
-    assert.equal(G.start(s,6),'');s.run.w=G.zones[6].mobs.length-1;s.run.enemy=1;
-    const p=ui(save(s));
-    if(guide){p.click('#nav-bag');go(p,'filter',4);go(p,'relicGuide')}else forge(p);
-    const row=()=>by(p,(guide?'#popup':'#sheet')+' .legendRecipe[data-zone="6"]');
-    assert.match(row().textContent,/沧溟精魄239 \/ 240/);p.step(400);
-    assert.equal(p.state().paths.cores[6],240);assert.match(row().textContent,/沧溟精魄240 \/ 240/);
-    assert.match(row().textContent,/材料已齐/);
-    if(!guide)assert.equal(!!row().querySelector('[data-a=x-legend]').disabled,false);
-  }
+test('后台首通大荒泽，沧溟精魄从 239 到 240，选中的九幽蚀心佩立即可铸',()=>{
+  const s=inventory([6,0,0,0,0,0,239,0,0,0],3000);
+  s.clears.fill(0,6);s.repeat=false;s.bonds.ores[4]=48;
+  assert.equal(G.start(s,6),'');s.run.w=G.zones[6].mobs.length-1;s.run.enemy=1;
+  const p=ui(save(s));forge(p);go(p,'x-bossRecipe',4);
+  const row=()=>by(p,'#sheet .huntRecipe[data-hunt="4"]');
+  assert.match(row().textContent,/沧溟精魄.*239 \/ 240/s);p.step(400);
+  assert.equal(p.state().paths.cores[6],240);assert.match(row().textContent,/沧溟精魄.*240 \/ 240/s);
+  assert.equal(!!row().querySelector('[data-a=x-huntForge]').disabled,false);
 });
 test('全名录同日可读八章，两条分歧独立保存，补完支线不重复结算每日奖励',()=>{
   for(const {id,fav,like} of B.roster)for(const route of [0,1]){

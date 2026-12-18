@@ -123,6 +123,18 @@ test('seal unlocks use both current gear or milestones and minimum rank',()=>{
   assert.equal(R.claim(G,s,10),'');G.unequip(s,0);
   assert.equal(R.goal(G,save(s),3,1).done,true);
 });
+test('天门问道可凭掉落或铸造的神装点亮，穿戴和神藏均有效，旧道印不可重复领取',()=>{
+  for(const hunt of [false,true])for(const wear of [false,true]){
+    const s=novice();s.lv=72;
+    assert.match(R.claim(G,s,24),/尚未/);
+    const item=hunt?G.huntRelic(s,0,rng(2)):G.rollRelic(s,9,true,()=>0);
+    G.keep(s,item);if(wear)assert.equal(G.equip(s,item.id),'');
+    assert.equal(R.goal(G,s,8,0).label,'拥有任意一件神装');
+    assert.equal(R.claim(G,s,24),'');assert.match(R.claim(G,save(s),24),/已点亮/);
+  }
+  const old=novice();old.lv=72;old.road.marks[8]=1;
+  assert.equal(R.goal(G,save(old),8,0).done,true);assert.match(R.claim(G,save(old),24),/已点亮/);
+});
 test('27 claims and nine one-off bosses give exactly nine points per attribute without normal drops or repeats',()=>{
   let s=endgame(33);s.repeat=true;
   s.clears.fill(10);s.paths.floor=81;s.paths.build.fill(5);s.paths.mastery.fill(10);

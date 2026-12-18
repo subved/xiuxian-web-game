@@ -306,13 +306,9 @@ function create(rewardDivisor=1){
     const id=schoolsBySet[z];
     return styles[id][0]+'六重 · '+['暴击追加 60% 攻击','开场追加 90% 攻击','受击减伤 7%','三层毒起额外追伤 85%','协战时回复 2% 气血'][id];
   }
-  const legends=[
-    ['镇海玄武袍',1,'def',32,'镇海','防御 +32%。每次受击，最大气血 20% 以内的部分减伤 30%，超出部分照常承受。'],
-    ['吞星灵戒',3,null,0,'引星','灵宠、法宝和心法的额外攻击伤害 +40%。不影响反震、治疗或道友。'],
-    ['天狐玲珑佩',2,'arts',35,'灵心','法术威力 +35%。每次主动施法回复最大气血的 4%。'],
-    ['雷劫诛魔剑',0,'atk',28,'天罚','攻击 +28%。出手前目标气血不高于 60% 时，直伤 +55%。']
-  ];
-  const ancients=legends.map(([name,slot,key,value,skill,effect])=>({name,slot,key,value,skill,effect,type:2}));
+  // Saves through V20.79 may carry a seal. Keep it for a future redesign,
+  // validating the original zone and slot without granting a second skill.
+  const legacySealSlots=[1,3,2,0];
   // Stable hunt indices follow realm order, not the older monster IDs.
   const bossGear=[
     ['啸月狼牙剑',0,'碧瞳狼牙',24,'逐月','每次交战前两次出手直伤 +55%，其后 +25%。'],
@@ -324,7 +320,7 @@ function create(rewardDivisor=1){
     ['烛阴流光戒',3,'烛阴龙瞳',60,'回溯','每完成 5 次主动施法，所有已装配功法的剩余冷却减少 1 回合。'],
     ['混沌天龙剑',0,'混沌龙髓',72,'龙吟','每次主动施法后，后续直伤 +12%，最多 5 层。']
   ].map(([name,slot,ore,need,skill,effect],i)=>({name,slot,ore,need,skill,effect,
-    type:i<4?3:4,zone:i+2,cores:160+i*20,iron:(i+1)*30,...(i===1?{key:'hp',value:10}:{})}));
+    type:i<4?3:4,zone:i+2,cores:160+i*20,iron:(i+1)*600,...(i===1?{key:'hp',value:10}:{})}));
   const oreTrade={ore:8,sand:24};
   function bossRecipe(s,i){
     if(!int(i,bossGear.length-1))return null;
@@ -339,16 +335,6 @@ function create(rewardDivisor=1){
   }
   // Both inventory views and the actual transaction quote this recipe.
   const smithIron=Object.freeze([6,6,12,24,48,90,150,240,360,480]);
-  const legendCost=Object.freeze({cores:240,iron:120});
-  function legendRecipe(s,id){
-    if(!int(id,legends.length-1))return null;
-    const zone=G.zones[id+6],core=zone.prefix+'精魄',count=s.paths.cores[zone.i];
-    const missing=Math.max(0,legendCost.cores-count),ironMissing=Math.max(0,legendCost.iron-s.paths.iron);
-    const lack=[];
-    if(missing)lack.push(core+' ×'+missing);
-    if(ironMissing)lack.push('玄铁 ×'+ironMissing);
-    return {zone,core,count,missing,ironMissing,ready:!lack.length,reason:lack.length?'还缺'+lack.join('、'):''};
-  }
   const omens=[
     ['古修遗府','崖下的石门渗出青光。门上两道阵纹，一道将熄，一道已裂。',
       '以力破阵 · 六成得 3 枚宝石，失手则无所得','以 80 灵石开门 · 得 1 枚宝石与 8 份玄铁'],
@@ -475,7 +461,7 @@ function create(rewardDivisor=1){
       (g.mark===undefined||int(g.mark,3,1))&&
       (g.hunt===undefined||(int(g.hunt,bossGear.length-1)&&g.seal===undefined&&g.q===5&&
         g.zone===bossGear[g.hunt].zone&&g.slot===bossGear[g.hunt].slot))&&
-      (g.seal===undefined||(int(g.seal,3)&&g.zone===g.seal+6&&g.q===5&&g.slot===legends[g.seal][1]))&&
+      (g.seal===undefined||(int(g.seal,legacySealSlots.length-1)&&g.zone===g.seal+6&&g.q===5&&g.slot===legacySealSlots[g.seal]))&&
       (g.pins===undefined||(Array.isArray(g.pins)&&g.pins.length<g.mods.length&&
       new Set(g.pins).size===g.pins.length&&g.pins.every(i=>int(i,g.mods.length-1))));
   }
@@ -539,7 +525,7 @@ function create(rewardDivisor=1){
   const feedCost=lv=>[1,3,6,12,24,48][Math.floor((lv-1)/5)];
   const canFeed=(x,p)=>x.fruit>=feedCost(p.lv)||x.herbs>=5*feedCost(p.lv);
   const temperCores=[0,1,2,3,4,10,24,48,90,150,0];
-  // Only spend early-zone cores here. The final four are reserved for divine gear.
+  // Only spend early-zone cores here. The final four are available for smithing and boss recipes.
   function temperQuote(x){
     const need=temperCores[x.artLv],iron=8*need;
     let left=need;
@@ -818,16 +804,6 @@ function create(rewardDivisor=1){
         G.log(s,'首领神装 · '+r.gear.name+'已入神藏','gold');
         return '铸成'+r.gear.name+'，已入神藏';
       }
-      case 'legend':{
-        const recipe=legendRecipe(s,i);
-        if(!recipe)return '未知神装';
-        if(!recipe.ready)return recipe.reason;
-        const z=recipe.zone.i;
-        x.cores[z]-=legendCost.cores;x.iron-=legendCost.iron;
-        const it=G.legend(s,z,rng);G.keep(s,it);s.gearCount++;
-        G.log(s,'神装降世 · '+G.itemName(it),'gold');
-        return '铸成'+G.itemName(it)+'，已入神藏';
-      }
       case 'omen':return encounter(s,i,rng);
       default:return '未知操作';
     }
@@ -975,7 +951,7 @@ function create(rewardDivisor=1){
   return {bind:api=>G=api,wares,marketLimits,allowance,sellable,trade,buildSupply,temperQuote,init,valid,validGear,migratePetTraits,pets,traits,instincts,insight,treasures,buildings,styles,ranks,rankLevel,rankCost,
     treasureQuest,readyTreasure,deeds,record,spiritCount,spiritCost,needsEssence,canAwaken,migrateTreasures,applySwitch,waitingForMap,cauldronGuard,
     battlePills,pillGroups,pillGroup,pillBonus,activePill,attackPill,defensePill,goldPill,goldGuard,activatePill,restoreBattlePills,
-    shop,medicines,basicHerbs,fires,grades,alchemyRank,brewOdds,brewQuote,brewBatch,medicineStop,drink,reserves,targets,autoYield,gems,sets,legends,ancients,bossGear,bossRecipe,oreTrade,smithIron,legendCost,legendRecipe,omens,towerMods,maxFloor,names,scenery,dress,validCollection,setCounts,resonantSet,setGift,schoolsBySet,add,petNeed,feedCost,canFeed,buildCost,artNeed,
+    shop,medicines,basicHerbs,fires,grades,alchemyRank,brewOdds,brewQuote,brewBatch,medicineStop,drink,reserves,targets,autoYield,gems,sets,bossGear,bossRecipe,oreTrade,smithIron,omens,towerMods,maxFloor,names,scenery,dress,validCollection,setCounts,resonantSet,setGift,schoolsBySet,add,petNeed,feedCost,canFeed,buildCost,artNeed,
     learnCost,success,yields,clock,drops,feedable,foodValue,devour,act,washBase,washCost,gearAction,petAttack,combatKit,support,
     arrayBonus,essenceBonus,harvestMinutes,harvestIn,omenMinutes,materialRate,training,artifactStats,styleStats,towerZone,guardian,towerReward,conquer};
 }

@@ -127,7 +127,7 @@ test('领取法宝后可切换，吞噬保留高分、锁定、镶嵌、神装�
   const list=[0,1,2,3,4].map(q=>G.makeGear(s,0,0,q,half));s.bag=list.slice();
   list[1].locked=true;x.gems[0]=1;X.gearAction(s,list[2],'socket',0);
   X.gearAction(s,list[3],'pin',0);
-  s.equip[1]=G.makeGear(s,0,1,0,half);G.keep(s,G.legend(s,7,half));
+  s.equip[1]=G.makeGear(s,0,1,0,half);G.keep(s,G.makeRelic(s,7,3,half));
   X.devour(s,[...list,s.equip[1],s.vault[0]].map(g=>g.id));
   assert.deepEqual(s.bag,list.slice(1));assert.ok(s.equip[1]);assert.equal(s.vault.length,1);
   assert.equal(x.essence,X.foodValue(list[0]));
@@ -197,18 +197,18 @@ test('定向炼器仅仙品自动锁定，珍品和玄品可手动锁定，失�
   assert.equal(s.gearCount,3);assert.equal(x.cores[1]+x.iron+s.stones,0);
 });
 
-test('四境专属神装只由相应首领随机掉落，也可以消耗对应精魄保底铸造',()=>{
+test('十境的首领和小怪都只掉基础神装，旧铸造指令不扣材料也不占用装备序号',()=>{
   const s=hero(80),x=s.paths;
-  for(const [id,[name,slot]] of X.legends.entries()){
-    const z=id+6,it=G.rollRelic(s,z,true,low);
-    assert.equal(G.itemName(it),name);assert.equal(it.slot,slot);assert.equal(it.seal,id);
-    assert.equal(G.rollRelic(s,z,true,()=>.001),null);
-    assert.equal(G.rollRelic(s,z,false,low).seal,undefined);
-    x.cores[z]=239;x.iron=120;X.act(s,'legend',id,half);assert.equal(x.iron,120);
-    x.cores[z]++;X.act(s,'legend',id,half);
-    assert.equal(G.itemName(s.vault.at(-1)),name);assert.equal(x.iron,0);assert.equal(x.cores[z],0);
+  for(const {i:z} of G.zones)for(const boss of [false,true])for(const [slot,info] of G.relics.entries()){
+    const seq=[0,(slot+.5)/4],it=G.rollRelic(s,z,boss,()=>seq.shift()??.5);
+    assert.equal(G.relicInfo(it),info);assert.equal(it.zone,z);assert.equal(it.slot,slot);
+    assert.equal(it.seal,undefined);assert.equal(it.hunt,undefined);assert.ok(it.locked);
+    assert.equal(G.rollRelic(s,z,boss,()=>.001),null);
   }
-  assert.equal(reload(s).vault.length,4);
+  x.cores.fill(1000);x.iron=5000;
+  const before=structuredClone(s);
+  for(let id=0;id<4;id++)assert.equal(X.act(s,'legend',id,half),'未知操作');
+  assert.deepEqual(s,before);assert.equal(G.legend,undefined);assert.equal(X.legendRecipe,undefined);
 });
 
 test('锁词条洗练保留原位，重铸按标价扣除，镶嵌与替换返还原石',()=>{
@@ -288,7 +288,7 @@ test('通天塔未解锁不能进入，撤退和战败均不发奖励，挑战�
 test('逐层实战登顶 81 层，首通奖励只发一次，不污染秘境掉落、通关和连战',()=>{
   const s=hero(G.MAX),x=s.paths;
   G.join(s,2);s.stones=1e7;s.clears[0]=1;
-  s.equip=[9,6,8,7].map(z=>({...G.legend(s,z,half),forge:12}));
+  s.equip=[7,5,4,6].map(i=>({...G.huntRelic(s,i,half),forge:12}));
   for(const id of [6,8])for(let j=0;j<5;j++)G.learn(s,id);
   let total=s.stones;
   for(let f=1;f<=81;f++){

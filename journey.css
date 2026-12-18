@@ -283,19 +283,15 @@ dialog[data-page="offline"] .facts span{flex-wrap:wrap}
 .forgeSlots .sprite{--size:30px}
 .smithBox .btn:disabled,.kilnOptions button:disabled{opacity:.64}
 .smithBox .jNote{text-align:center}
-.coreSummary .jHead,.legendHead,.legendNumbers,.legendFoot{display:flex;align-items:center;justify-content:space-between;gap:8px}
-.coreSummary .jHead{margin:0}
-.coreSummary strong,.legendNumbers strong{color:var(--pine)}
-.coreSummary p{font-size:.9rem;margin:6px 0;line-height:1.6}
+.legendHead,.legendNumbers,.legendFoot{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.coreSummary{margin-top:9px;text-align:center;font-size:.9rem;color:var(--pine)}
+.legendNumbers strong{color:var(--pine)}
 .coreSummary b,.legendNumbers b{color:var(--jade);font-variant-numeric:tabular-nums}
-.coreSummary small{display:block;margin-bottom:5px}
 .legendHead{justify-content:flex-start;gap:12px}
 .legendHead .treasure{width:46px;flex:none}
 .legendNumbers{margin-top:10px;font-size:.94rem}
-.legendRecipe .jMeter{margin:5px 0}
 .legendFoot{margin-top:6px;flex-wrap:wrap;font-size:.86rem}
 .legendFoot .shortage{color:#8a4b21}
-.legendFoot .jButtons{margin-left:auto}
 .legendFoot .link{min-height:34px;padding:2px 6px}
 .journey .jBox .actions{flex-wrap:wrap}
 .smithBox .actions{margin-top:10px}
@@ -647,16 +643,15 @@ dialog[data-page="rates"] .popbody{padding:15px 18px 18px}
  .danGroup .danStat,.danGroup .pillEffect>div>div{font-size:.81rem}
 }
 
-/* 万象 · 上古与首领神装 */
+/* 万象 · 首领神装 */
 .huntLinks .link{padding-block:0;min-height:33px}
-.relicGroups,.huntPick{display:grid;gap:6px;margin:10px 0;grid-template-columns:repeat(2,minmax(0,1fr))}
-.relicGroups button,.huntPick button{min-width:0;color:var(--pine);border:1px solid var(--line2);border-radius:6px;padding:7px 3px;min-height:38px;background:#fffdf6aa;font-weight:600;line-height:1.45}
-.relicGroups button[aria-pressed=true],.huntPick button[aria-pressed=true]{background:#e1ede2;border-color:#538574;color:#195744;box-shadow:inset 0 -2px #427362}
-.huntPick{grid-template-columns:repeat(4,minmax(0,1fr))}
+.huntPick{display:grid;gap:6px;margin:10px 0;grid-template-columns:repeat(4,minmax(0,1fr))}
+.huntPick button{min-width:0;color:var(--pine);border:1px solid var(--line2);border-radius:6px;padding:7px 3px;min-height:38px;background:#fffdf6aa;font-weight:600;line-height:1.45}
+.huntPick button[aria-pressed=true]{background:#e1ede2;border-color:#538574;color:#195744;box-shadow:inset 0 -2px #427362}
 .huntPick button{display:flex;flex-direction:column;justify-content:center;align-items:center;font-size:.95rem;overflow-wrap:anywhere}
 .huntPick small{font-size:.76rem;color:var(--muted);font-weight:400}
-.huntRecipe .legendHead,.huntEntry .legendHead,.legendRecipe .legendHead{align-items:flex-start}
-.huntRecipe .sharedCore,.legendRecipe .sharedCore{display:block;margin-top:6px}
+.huntRecipe .legendHead,.huntEntry .legendHead{align-items:flex-start}
+.huntRecipe .sharedCore{display:block;margin-top:6px}
 .huntCost{display:grid;grid-template-columns:auto minmax(15px,1fr) auto;gap:14px;align-items:center;padding:8px 0;border-top:1px solid var(--line2);font-size:.92rem;font-variant-numeric:tabular-nums}
 .sharedCore+.huntCost{margin-top:7px}
 .huntCost strong,.huntCost b{display:block;color:var(--pine)}
@@ -668,13 +663,12 @@ dialog[data-page="rates"] .popbody{padding:15px 18px 18px}
 .huntRecipe .legendFoot,.huntEntry .legendFoot{padding-top:8px;border-top:1px solid var(--line2)}
 .jSet button[data-a=x-bossRecipe]{grid-column:1;grid-row:auto;justify-self:start;min-height:32px;padding:2px 0}
 @media(max-width:570px){
- .relicGroups,.huntPick{gap:4px;margin:6px 0}
- .relicGroups button{padding:3px;min-height:34px}
+ .huntPick{gap:4px;margin:6px 0}
  .huntPick button{padding:4px 0;font-size:clamp(11.5px,3.4vw,.9rem)}
  .huntPick small{font-size:.71rem}
  .huntCost{gap:7px;padding:3px 0;font-size:.86rem}
  .huntCost .link{min-height:25px}
  .huntRecipe.jBox{margin-top:6px}
- .huntRecipe .legendHead,.huntEntry .legendHead,.legendRecipe .legendHead{gap:8px}
- .huntRecipe .jInfo strong,.huntEntry .jInfo strong,.legendRecipe .jInfo strong{font-size:1rem;letter-spacing:0}
+ .huntRecipe .legendHead,.huntEntry .legendHead{gap:8px}
+ .huntRecipe .jInfo strong,.huntEntry .jInfo strong{font-size:1rem;letter-spacing:0}
 }

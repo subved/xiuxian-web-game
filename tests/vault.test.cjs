@@ -3,6 +3,7 @@ const test=require('node:test'),assert=require('node:assert/strict');
 const {G,role,key,ui}=require('./game-ui.cjs');
 const {X}=G,half=()=>.5;
 const reload=s=>G.restore(JSON.stringify(s));
+const legacy=(s,z)=>({...G.makeRelic(s,z,[1,3,2,0][z-6],half),seal:z-6});
 const gear=(s,i,z=0)=>G.makeGear(s,z,i,3,half);
 function divine(s,i,z=0){
   const r=G.rollRelic(s,z,false,()=>0);r.slot=i;
@@ -40,10 +41,10 @@ test('已出战和待选的旧聚灵宠保留个体数据，转成聪慧后择�
 function doubleRow(free){
   const s=role(36);
   s.equip=G.slots.map((_,i)=>gear(s,i));
-  s.divineEquip=[9,6,8,7].map(z=>G.legend(s,z,half));
+  s.divineEquip=[9,6,8,7].map(z=>legacy(s,z));
   Object.assign(s.equip[0],{locked:true,gem:0,pins:[0],mark:1});
   Object.assign(s.divineEquip[2],{mark:2,gem:1,pins:[0]});
-  delete s.forgeVersion;s.forge=[2,3,4,5];s.vault=[G.legend(s,6,half)];
+  delete s.forgeVersion;s.forge=[2,3,4,5];s.vault=[legacy(s,6)];
   s.bag=Array.from({length:G.BAG-free},(_,i)=>gear(s,i%4));
   return s;
 }
@@ -72,7 +73,7 @@ test('单栏旧档原样读取，满包仍能填入神装空位，在途战斗�
   const mid=reload(s);
   assert.equal(mid.run.hp,G.stats(mid).hp);
   s.run.hp=123;assert.deepEqual(reload(s).run,{...s.run,fighter:mid.run.fighter});
-  const v191=role();v191.equip[2]=G.legend(v191,8,half);
+  const v191=role();v191.equip[2]=legacy(v191,8);
   assert.deepEqual(reload(v191),v191);
 });
 test('拒绝旧专属栏中的错位、伪造、重复、未锁定装备',()=>{
@@ -84,7 +85,7 @@ test('拒绝旧专属栏中的错位、伪造、重复、未锁定装备',()=>{
   }
 });
 test('一键穿戴仅取每个部位最高评分，换回普通装备后神通、宝石与专属加成都不再生效',()=>{
-  const s=role(36),regular=G.slots.map((_,i)=>gear(s,i)),myths=[9,6,8,7].map(z=>G.legend(s,z,half));
+  const s=role(36),regular=G.slots.map((_,i)=>gear(s,i)),myths=[9,6,8,7].map(z=>legacy(s,z));
   myths[2].gem=1;s.equip=regular.slice();
   const before=G.stats(s);
   for(const it of myths)G.keep(s,it);
@@ -98,7 +99,7 @@ test('一键穿戴仅取每个部位最高评分，换回普通装备后神通�
   assert.deepEqual(G.stats(s),before);assert.deepEqual(s.vault,myths);
   assert.deepEqual(reload(s),s);
 });
-test('换下竹影四件套后，两仪、引星均无额外静修加成，试穿与实际一致',()=>{
+test('换下竹影四件套后，新旧神戒均无额外静修加成，试穿与实际一致',()=>{
   const s=role(36),base=G.bonuses(s);
   s.equip=G.slots.map((_,i)=>gear(s,i));const old=s.equip[3],before=G.stats(s);
   assert.equal(G.bonuses(s).speed,base.speed+10);
@@ -108,7 +109,7 @@ test('换下竹影四件套后，两仪、引星均无额外静修加成，试�
   assert.equal(G.equip(s,ring.id),'');assert.deepEqual(G.stats(s),projected);
   assert.equal(G.rate(s),rate);assert.equal(X.setCounts(s.equip)[0],3);
   assert.equal(G.bonuses(s).speed,base.speed);
-  const upgrade=G.legend(s,7,half);G.keep(s,upgrade);G.equip(s,upgrade.id);
+  const upgrade=legacy(s,7);G.keep(s,upgrade);G.equip(s,upgrade.id);
   assert.equal(G.bonuses(s).speed,base.speed);
   assert.deepEqual(s.vault,[ring]);assert.equal(G.divineCount(s),2);
   G.equip(s,old.id);assert.deepEqual(G.stats(s),before);
@@ -122,8 +123,8 @@ test('普通装备满包时手动和一键换神装都保留原物，腾出一�
   assert.equal(G.unequip(s,0),'');assert.equal(s.vault.at(-1),sword);
   assert.deepEqual(reload(s),s);
 });
-test('只剩一件太初雷狱普通装备时，换上雷劫诛魔剑会提示失去灭世两件效果',()=>{
-  const s=role(80),sword=G.legend(s,9,half);
+test('只剩一件太初雷狱普通装备时，换上太初剑会提示失去灭世两件效果',()=>{
+  const s=role(80),sword=legacy(s,9);
   s.clears.fill(1);s.equip[0]=gear(s,0,9);s.equip[3]=gear(s,3,9);G.keep(s,sword);
   const {click,document}=ui({[key]:JSON.stringify(s)});
   click('#nav-bag');click('#sheet [data-a="filter"][data-id="4"]');
@@ -132,15 +133,17 @@ test('只剩一件太初雷狱普通装备时，换上雷劫诛魔剑会提示�
   assert.match(note,/失去灭世2件（攻击 \+22%）/);
   assert.doesNotMatch(note,/失去灭世4件|失去灭世四件共鸣/);
 });
-test('换上雷劫诛魔剑预览失去灭世四件属性与共鸣，保留普通三件组成的两件套',()=>{
-  const s=role(80),sword=G.legend(s,9,half);
+test('换上太初剑预览失去灭世四件属性与共鸣，保留普通三件组成的两件套',()=>{
+  const s=role(80),sword=legacy(s,9);
   s.clears.fill(1);s.paths.style=X.schoolsBySet[9];s.paths.mastery[s.paths.style]=6;
   s.equip=G.slots.map((_,i)=>gear(s,i,9));G.keep(s,sword);
   const {click,document}=ui({[key]:JSON.stringify(s)});
   click('#nav-bag');click('#sheet [data-a="filter"][data-id="4"]');
   click('#sheet [data-a="detail"][data-id="'+sword.id+'"]');
   const note=document.querySelector('#popup').textContent;
-  assert.match(note,/上古散件 · 不计入套装/);
+  assert.match(note,/基础散件 · 不计入套装/);
+  assert.match(note,/旧版装备，暂按基础神装生效/);
+  assert.doesNotMatch(note,/雷劫诛魔剑|天罚|上古散件/);
   assert.match(note,/失去灭世4件/);
   assert.match(note,/失去灭世四件共鸣/);
   assert.doesNotMatch(note,/失去灭世2件/);
@@ -163,7 +166,7 @@ test('流派配装仅切换心法时，预览的四件共鸣变化与穿戴方�
   }
 });
 test('界面只保留四个共用格，神藏筛选、强化、淬炼、换装和卸下都指向同一部位',()=>{
-  const s=role(36),ordinary=gear(s,0),myth=G.legend(s,9,half);
+  const s=role(36),ordinary=gear(s,0),myth=legacy(s,9);
   s.paths.gems[0]=1;G.keep(s,ordinary);G.keep(s,myth);
   const {click,document,state}=ui({[key]:JSON.stringify(s)});
   const get=q=>document.querySelector(q);
@@ -176,11 +179,11 @@ test('界面只保留四个共用格，神藏筛选、强化、淬炼、换装�
   click('#sheet [data-a="best"]');
   assert.equal(state().equip[0].id,myth.id);assert.equal(state().bag[0].id,ordinary.id);
   click('#sheet .worn [data-a="detail"]');click('#popup [data-a="forge"]');
-  assert.equal(state().equip[0].forge,1);assert.match(get('#popup h4').textContent,/雷劫诛魔剑/);
+  assert.equal(state().equip[0].forge,1);assert.match(get('#popup h4').textContent,/太初剑/);
   click('#popup [data-a="x-tune"]');click('#sheet [data-a="x-socket"]');
   assert.equal(state().equip[0].gem,0);
   click('#nav-bag');click('#sheet [data-a="detail"][data-id="'+ordinary.id+'"]');
-  assert.match(get('#popup .compareGear').textContent,/雷劫诛魔剑/);click('#popup [data-a="equip"]');
+  assert.match(get('#popup .compareGear').textContent,/太初剑/);click('#popup [data-a="equip"]');
   assert.equal(state().equip[0].id,ordinary.id);assert.equal(state().vault[0].id,myth.id);
   click('#sheet .worn [data-a="detail"]');click('#popup [data-a="unequip"]');
   assert.equal(state().bag[0].id,ordinary.id);assert.ok(state().equip.every(g=>!g));

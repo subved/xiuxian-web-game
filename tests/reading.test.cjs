@@ -3,7 +3,7 @@ const test=require('node:test'),assert=require('node:assert/strict');
 const {G,key,role,ui}=require('./game-ui.cjs');
 test('神藏 300 件只绘制当前页，浏览不写档，换装立即持久化',()=>{
   const s=role(80);
-  for(let j=0;j<300;j++)s.vault.push(G.legend(s,6+j%4,()=>.5));
+  for(let j=0;j<300;j++)s.vault.push(G.makeRelic(s,6+j%4,j%4,()=>.5));
   let writes=0;
   const p=ui({[key]:JSON.stringify(s)},k=>{if(k===key)writes++;return true});
   const start=writes;

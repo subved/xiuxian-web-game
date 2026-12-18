@@ -28,7 +28,7 @@ test('常驻明细、试穿、加算和两种药效使用同一份数值',()=>{
 test('同源神装不参与星潮，换上两件葬星海普通装备仍有 15% 修速',()=>{
   const s=example('max'),half=()=>.5;
   assert.equal(G.itemName(s.equip[0]),'太初剑');
-  assert.equal(G.itemName(s.equip[3]),'吞星灵戒');
+  assert.equal(G.itemName(s.equip[3]),'乾坤戒');
   s.equip[0]=G.makeGear(s,7,0,0,half);
   const one=G.forecast(s);
   assert.ok(!one.sources.some(([name])=>name==='星潮两件'));
@@ -140,13 +140,19 @@ test('所有境界掉落、炼器、铸造神装、洗练和重铸都只随机�
     }
     check(G.rollRelic(s,0,false,()=>0));
     check(G.rollRelic(s,7,true,()=>0));
-    s.clears[0]=1;x.build[3]=10;x.cores[0]=2;x.cores[7]=240;
-    x.iron=300;x.sand=100;s.stones=5000;
+    s.clears[0]=1;x.build[3]=10;x.cores[0]=2;x.cores[2]=160;G.Bonds.bonds(s).ores[0]=24;
+    x.iron=700;x.sand=100;s.stones=5000;
     assert.match(X.act(s,'smith',0,()=>.8),/炼成/);
     const item=s.bag[0];check(item);
     assert.match(X.gearAction(s,item,'wash',0,()=>.8),/洗练完成/);check(item);
     assert.match(X.gearAction(s,item,'reforge',0,()=>.8),/重铸为/);check(item);
-    assert.match(X.act(s,'legend',1,random),/铸成/);check(s.vault[0]);
+    if(s.lv>=G.Bonds.bossLevel(G.Bonds.worldIds[0])){
+      assert.match(X.act(s,'huntForge',0,random),/铸成/);
+    }else{
+      assert.match(X.act(s,'huntForge',0,random),/开放/);
+      G.keep(s,G.rollRelic(s,0,true,()=>0));
+    }
+    check(s.vault[0]);
     assert.equal(G.equip(s,s.vault[0].id),'');
     assert.equal(G.forecast(s).pct,10);
     assert.deepEqual(reload(s).equip,s.equip);
@@ -181,7 +187,7 @@ test('满级洗练保持旧锁定词条，原有聚气不再提高评分',()=>{
   assert.ok(item.mods.every(([key])=>key!=='speed'));
   assert.equal(reload(s).lv,80);
   for(let i=0;i<100;i++){
-    for(const g of [G.item(s,8,true,r),G.legend(s,7,r)])assert.ok(g.mods.every(([key])=>key!=='speed'));
+    for(const g of [G.item(s,8,true,r),G.makeRelic(s,7,3,r)])assert.ok(g.mods.every(([key])=>key!=='speed'));
   }
 });
 test('单项对照验证不同阶段的修速收益',()=>{
@@ -190,6 +196,6 @@ test('单项对照验证不同阶段的修速收益',()=>{
   assert.ok(rows.find(r=>r.label==='四阶山河图').hoursSaved>0);
   assert.ok(rows.at(-1).hours>0);
   assert.ok(rows.filter(r=>r.label==='改为同身份灵犀谷').every(r=>r.hoursSaved===0));
-  assert.equal(rows.find(r=>r.label==='吞星灵戒换普通神戒').hoursSaved,0);
+  assert.equal(rows.find(r=>r.label==='旧神戒移除历史标记').hoursSaved,0);
   assert.equal(rows.find(r=>r.label==='第 4 件装备增加 14% 聚气').hoursSaved,0);
 });

@@ -1098,7 +1098,7 @@ dialog[data-page="task"] .popbody,dialog[data-page="taskList"] .popbody{padding:
 }
 
 /* 神藏图鉴、精魄和锻材清单 */
-.relicJump{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin:12px 0}
+.relicJump{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;margin:12px 0}
 .relicJump .btn{min-width:0;padding-inline:2px;min-height:38px}
 .relicAnchor{scroll-margin-top:4rem}
 .mods .inactiveMod,.mods .inactiveMod strong{color:var(--muted)}

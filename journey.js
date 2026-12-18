@@ -239,9 +239,9 @@ window.YunJourney=function({G,read,panel,btn,chip,icon,beast,openView,popup,clos
     popup('吞噬装备',`<p>吞噬行囊中 ${items.length} 件多余装备，获得 ${n(items.reduce((v,g)=>v+X.foodValue(g),0))} 器韵。</p><p class="hint">保留已强化、锁定、配装方案引用、各部位评分最高的装备及神装。吞噬后无法找回。</p>
        <div class="actions">${btn('close','取消')}${action('confirmFood','确认吞噬',0,true)}</div>`);
   }
-  const forgeSections=[['定向炼器',smith],['神装铸造',relics],['装备淬炼',tuning],['套装一览',outfits]];
+  const forgeSections=[['定向炼器',smith],['神装铸造',hunting],['装备淬炼',tuning],['套装一览',outfits]];
   function forge(){
-    const head=forgeTab===1&&hunt>=0?`<div class="jHead huntLinks">${go(0,'‹ 万象')}${btn('cores','材料明细 ›','link')}${btn('vault','我的神藏 ›','link')}</div>`:jhead(5,chip(read().stones));
+    const head=forgeTab===1?`<div class="jHead huntLinks">${go(0,'‹ 万象')}${btn('cores','材料明细 ›','link')}${btn('vault','我的神藏 ›','link')}</div>`:jhead(5,chip(read().stones));
     return head+tabs('x-forgeTab',forgeSections.map(([title])=>title),forgeTab)+forgeSections[forgeTab][1]();
   }
   function smith(){
@@ -258,43 +258,8 @@ window.YunJourney=function({G,read,panel,btn,chip,icon,beast,openView,popup,clos
         <p class="jNote">炼器失败会损耗材料。</p>
         <div class="actions">${btn('bag','查看行囊')}${action('smith','炼制'+G.slots[slot],f*4+slot,true,!!need||a.cores[f]<2||a.iron<iron||s.stones<price)}</div></div>`;
   }
-  function relics(){
-    const s=read(),cost=X.legendCost,total=sum(s.paths.cores);
-    const ancient=sum(X.legends.map((_,i)=>X.legendRecipe(s,i).count));
-    const ready=X.bossGear.findIndex((_,i)=>X.bossRecipe(s,i).ready);
-    const tab=(key,id,label,on)=>`<button data-a="${key}" data-id="${id}" aria-pressed="${on}">${label}</button>`;
-    const groups=`<div class="relicGroups" role="group" aria-label="神装来源">
-      ${tab('x-forgeTab',1,'上古神装',hunt<0)}
-      ${tab('x-bossRecipe',hunt>=0?hunt:Math.max(0,ready),'首领神装'+(ready>=0?' · 可铸':''),hunt>=0)}
-    </div>`;
-    if(hunt>=0)return groups+hunting(s);
-    return groups+`<section class="coreSummary jBox">
-      <div class="jHead"><strong>精魄总计 ${n(total)} 枚</strong>${btn('cores','查看明细 ›','link')}</div>
-      <p>前六境 <b>${n(total-ancient)}</b> 枚 · 上古四境 <b>${n(ancient)}</b> 枚 · 玄铁 <b>${n(s.paths.iron)}</b> 份</p>
-      <small>上古神装每件需对应精魄 ${cost.cores} 枚、玄铁 ${cost.iron} 份 · 必成</small>
-      <small>上古神装拥有专属神通，不计入秘境套装。</small>
-      <div class="jHead">${btn('x-forgeTab','去定向炼器','link',0)}${btn('vault','我的神藏','link')}</div>
-    </section>${legends(true)}`;
-  }
   const relicHead=g=>`<div class="legendHead">${tile([0,2,11,13][g.slot])}
     ${info(g.name+' · '+g.skill,G.slots[g.slot]+' · '+g.effect)}</div>`;
-  function legends(craft){
-    const s=read(),owned=[...s.equip,...s.vault],cost=X.legendCost;
-    return X.ancients.map((relic,j)=>{
-      const {zone,core,count,ready,reason,missing}=X.legendRecipe(s,j);
-      const lock=G.lock(s,zone.i),shared=X.bossGear[zone.i-2];
-      const origin=zone.name+' · '+(s.clears[zone.i]?'首领掉率 '+percent(zone.bossMaterials):'首通必得 1 枚');
-      const actions=craft?action('legend','铸造',j,true,!ready)+
-        (missing&&!lock?btn('zone','去获取','link',zone.i):''):'<small>持有 ×'+owned.filter(g=>g?.seal===j).length+'</small>';
-      return `<section class="jBox legendRecipe" data-zone="${zone.i}">
-        ${relicHead(relic)}
-        <div class="legendNumbers"><strong>${core}</strong><b>${n(count)} / ${cost.cores}</b></div>
-        ${bar(count,cost.cores)}<small>${origin}${lock&&missing?' · '+lock:''}</small>
-        ${craft?`<small class="sharedCore">${ready?'铸后余 '+core+' '+n(count-cost.cores)+' 枚、玄铁 '+n(s.paths.iron-cost.iron)+' 份。':''}${shared.name}也需此精魄 ${shared.cores} 枚。</small>`:''}
-        <div class="legendFoot"><span class="${ready?'jade':'shortage'}">${ready?'材料已齐':reason}</span><div class="jButtons">${actions}</div></div>
-      </section>`;
-    }).join('');
-  }
   function bossItems(){
     const s=read();
     return X.bossGear.map((gear,i)=>{
@@ -304,10 +269,11 @@ window.YunJourney=function({G,read,panel,btn,chip,icon,beast,openView,popup,clos
         ${btn('x-bossRecipe','查看配方 ›','link',i)}</div></section>`;
     }).join('');
   }
-  function hunting(s){
+  function hunting(){
+    const s=read();
     const {gear,boss,lv,zone,core,count,ore,owned,ready,reason}=X.bossRecipe(s,hunt);
     const trade=X.oreTrade,iron=s.paths.iron,source=G.Bonds.bosses[boss][0];
-    const shared=zone.i<6?'法宝祭炼也会消耗前六境精魄。':X.ancients[zone.i-6].name+'也需此精魄 '+X.legendCost.cores+' 枚。';
+    const shared=zone.i<6?'法宝祭炼也会消耗前六境精魄。':'';
     const row=(label,stock,cost,link)=>`<div class="huntCost">
       <div><strong>${label}</strong>${link}</div><div>${bar(stock,cost)}</div>
       <div><b>${n(stock)} / ${n(cost)}</b><small class="${stock<cost?'shortage':'jade'}">${stock<cost?'还差 '+n(cost-stock):'铸后余 '+n(stock-cost)}</small></div></div>`;
@@ -318,7 +284,8 @@ window.YunJourney=function({G,read,panel,btn,chip,icon,beast,openView,popup,clos
       return `<button data-a="x-bossRecipe" data-id="${i}" aria-pressed="${i===hunt}">${g.name}
         <small>${r.owned?'已铸成':r.ready?'可铸造':s.lv<r.lv?G.rank(r.lv):Math.min(r.ore,g.need)+'/'+g.need}</small></button>`;
     }).join('');
-    return `<div class="huntPick" role="group" aria-label="选择首领神装">${choices}</div>
+    return `<div class="coreSummary">首领神装 · 精魄总计 <b>${n(sum(s.paths.cores))}</b> 枚 · 玄铁 <b>${n(iron)}</b> 份</div>
+      <div class="huntPick" role="group" aria-label="选择首领神装">${choices}</div>
       <section class="jBox huntRecipe" data-hunt="${hunt}">${relicHead(gear)}
       <small class="sharedCore">首领散件 · 不计入套装 · 铭刻看${zone.name}通关难度</small>
       ${owned?`<div class="legendFoot"><strong class="jade">已铸成 · 强化 +${owned.forge}</strong>
@@ -334,7 +301,7 @@ window.YunJourney=function({G,read,panel,btn,chip,icon,beast,openView,popup,clos
   }
   function setInfo(g){
     const a=read(),cnt=X.setCounts(a.equip)[g.zone],[name,k,v,k2,v2]=X.sets[g.zone];
-    const set=G.divine(g)?`<strong>${g.hunt!=null?'首领':g.seal!=null?'上古':'基础'}散件 · 不计入套装</strong><span>铭刻依据${G.zones[g.zone].name}通关难度</span>
+    const set=G.divine(g)?`<strong>${g.hunt!=null?'首领':'基础'}散件 · 不计入套装</strong><span>铭刻依据${G.zones[g.zone].name}通关难度</span>
       ${g.hunt!=null?btn('x-bossRecipe','配方与兑换 ›','link',g.hunt):''}`:
       `<strong>${name}套装 · 已穿戴 ${cnt}/4</strong>
       <span class="${cnt>=2?'jade':''}">两件 · ${G.affixes[k].label} +${v}%</span>
@@ -481,7 +448,17 @@ window.YunJourney=function({G,read,panel,btn,chip,icon,beast,openView,popup,clos
       artPick=ready>=0?ready:read().run?.nextArtifact??(x().artifact>=0?x().artifact:Math.max(0,x().artOwned.indexOf(true)));
     }
     if(page===5){
-      forgeTab=id===4?1:tab;hunt=recipe;
+      forgeTab=id===4?1:tab;
+      if(forgeTab===1){
+        // Pick once on entry. A harvest or the forge action must not switch
+        // the selected recipe underneath the player.
+        const s=read();
+        hunt=X.bossGear[recipe]?recipe:X.bossGear.findIndex((_,i)=>X.bossRecipe(s,i).ready);
+        if(hunt<0)hunt=Math.max(0,X.bossGear.findIndex((_,i)=>{
+          const r=X.bossRecipe(s,i);
+          return !r.owned&&s.lv>=r.lv;
+        }));
+      }
       if(forgeTab===2&&!loadTarget())targetId=read().equip.find(Boolean)?.id||0;
     }
     openView('journey');
@@ -553,5 +530,5 @@ window.YunJourney=function({G,read,panel,btn,chip,icon,beast,openView,popup,clos
     if(key==='hatch'&&a.hatch)return compare();
     notify(msg);
   }
-  return {render,alert,jump,artStatus,handle,quick,notices,setInfo,result,legends,bossItems,buddyPic,petName,trainingLink,tabs,inForge:()=>page===5,reset(){sale=null;page=0;artPick=-1;chosen=-1;forgeZone=-1;targetId=0}};
+  return {render,alert,jump,artStatus,handle,quick,notices,setInfo,result,bossItems,buddyPic,petName,trainingLink,tabs,inForge:()=>page===5,reset(){sale=null;page=0;artPick=-1;chosen=-1;forgeZone=-1;targetId=0}};
 };
