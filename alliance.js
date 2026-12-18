@@ -155,6 +155,8 @@ const signatures=[
   ['wing',4,3],['dart',7,2],['seal',8,1],['lotus',4,3],['vine',9,2],
   ['slice',7,0],['wing',2,1],['spark',4,2],['bolt',0,3],['vine',2,0],['seal',2,3]
 ];
+// Shape, hue and path for the five schools, in G.schools order.
+const heritage=[['slice',0,0],['lotus',2,2],['bolt',1,1],['ice',3,2],['wing',10,3]];
 const bonds=['slice','lotus','ice','wing','seal','wing'];
 root.YunAlliance=function(node,m,sex,bench=false,readActor){
   const art=root.YunScenery,driver=root.YunBattle,motion=root.YunMotion;
@@ -163,13 +165,23 @@ root.YunAlliance=function(node,m,sex,bench=false,readActor){
   sky.className='partySky';sky.setAttribute('aria-hidden','true');
   const words=document.createElement('div');words.className='yStrikes';words.setAttribute('aria-hidden','true');
   node.replaceChildren(sky,words);
-  const badges=Array.from({length:m.team.length+2},()=>{
-    const text=document.createElement('span');words.append(text);return text;
+  const castOffset=m.team.length+2;
+  const badges=Array.from({length:castOffset+m.team.length},(_,i)=>{
+    const text=document.createElement('span');
+    if(i>=castOffset)text.className='yCastName';
+    words.append(text);return text;
   });
+  function technique(a){
+    if(!a?.cast||a.id<0)return;
+    return a.skill===2?heritage[root.Yun.spells[a.spell].school]:signatures[a.id];
+  }
   const spar=m.kind===3,zone=spar?0:[0,7,2,3,6,5,9,4,0][m.target];
   const world=!bench&&(m.rules===74||m.rules===75)&&m.kind===0&&m.formation===undefined;
   const places=m.team.length===1?[[161,292,244]]:m.team.length<=3?
     [[235,282,194],[87,181,137],[100,326,154]]:[[289,256,165],[73,166,129],[193,160,127],[70,321,144],[192,331,143]];
+  // The shared three- and five-slot layouts have one unused anchor when
+  // only two or four players join. Portrait and wide layouts are exact.
+  places.length=m.team.length;
   const order=m.team.map((_,i)=>i).sort((a,b)=>places[a][1]-places[b][1]);
   let height=360,tall=false,stageRatio=1,planned,planTurn=-1,arranged=false;
   function arrange(f){
@@ -269,10 +281,21 @@ root.YunAlliance=function(node,m,sex,bench=false,readActor){
   }
   function caption(index,text,x,y,color,alpha){
     const e=badges[index];
-    if(world&&index>1)x=Math.min(651,Math.max(69,x));
+    if(world&&index>1&&index<castOffset)x=Math.min(651,Math.max(69,x));
     if(e.textContent!==text)e.textContent=text;
     e.style.cssText=`left:${x/7.2}%;top:${y*stageRatio/3.6}%;color:${color};opacity:${unit(alpha)}`;
     labels|=1<<index;
+  }
+  // Names belong to formation slots. Projectiles and rushing sprites converge
+  // on the boss, so using their moving coordinates would stack all five names.
+  function castName(j,a,cue,p,still,cy){
+    const text=j===0?root.Yun.spells[cue.art??m.art]?.name:a.name||B.roster[a.id].skill;
+    if(!text)return;
+    const [x,y,size]=places[j];
+    const left=tall||m.team.length<4?x:Math.max(69,x+(j===0?36:j>=3?14:0));
+    const top=Math.max(still&&planned?height*(tall?.706:.344):21,Math.min(y-size*.97,cy-size*.54));
+    const color=j===0?'#ffe2a1':a.skill===2?'#abebff':'#acffdc';
+    caption(castOffset+j,text,left,top,color,still?1:unit((.59-p)*10));
   }
   function number(n){return n>=10000?+(n/10000).toFixed(1)+'万':n}
   function scatter(x,y,count,progress,k,radius){
@@ -353,11 +376,11 @@ root.YunAlliance=function(node,m,sex,bench=false,readActor){
   }
   // World spells and elemental links share one overlay for native and Pixi.
   // Start it only on a real cast, never on a forecast or a restored report.
-  let layer,pen,spellPaint;
-  function effectsPass(f,cue,p,owner,target,small,particles){
+  let layer,pen,spellPaint,allyPaint,featured;
+  function effectsPass(f,cue,p,owner,ally,target,small,particles){
     const painter=root.YunElements,arts=cue?.arts,linked=!!painter?.visible(arts);
-    const spell=world&&cue?.actors[0]?.cast&&root.YunFX?.worldSpell&&root.Yun.spells[cue.art];
-    if(!owner||p>=1||!linked&&(!spell||p>=.73)){
+    const spell=owner&&world&&cue.actors[0].cast&&root.YunFX?.worldSpell&&root.Yun.spells[cue.art];
+    if(p>=1||!(owner&&linked)&&(!(spell||ally)||p>=.73)){
       if(layer&&!layer.hidden)layer.hidden=true;
       return;
     }
@@ -369,11 +392,18 @@ root.YunAlliance=function(node,m,sex,bench=false,readActor){
     const w=Math.min(1152,Math.round(f.w*Math.min(2,f.density||1,1536/f.h))),h=Math.round(w*height/720);
     if(layer.width!==w||layer.height!==h){layer.width=w;layer.height=h}
     layer.hidden=false;pen.setTransform(w/720,0,0,h/height,0,0);pen.clearRect(0,0,720,height);
+    // At normal speed add one full inheritance spell at the flank. Other
+    // casts keep their own school tracers without multiplying canvas passes.
+    if(ally){
+      allyPaint??=root.YunFX.worldSpell(pen,root.Yun.spells[cue.actors[featured].spell],true,particles*.45,dots);
+      const r=target.r*.58;
+      allyPaint(p,ally,{x:target.x+(ally.x<target.x?-r:r),y:target.y+r*.42,r},true);
+    }
     if(spell){
       spellPaint??=root.YunFX.worldSpell(pen,spell,small,particles,dots);
       spellPaint(p,owner,target,linked);
     }
-    if(linked)painter.paint(pen,arts,p,owner,target,small,particles);
+    if(owner&&linked)painter.paint(pen,arts,p,owner,target,small,particles);
   }
   let event,pausedAt=null,suspendedAt=null,disposed=false;
   const now=()=>performance.now();
@@ -382,7 +412,8 @@ root.YunAlliance=function(node,m,sex,bench=false,readActor){
     sky,bench,scene:bench?'试阵':sceneNames[m.kind],dirty:true,paused:false,fast:false,sleeping:false,
     dispatch(data,fast){
       if(disposed)return;
-      const t=now();pausedAt=null;spellPaint=null;
+      const t=now();pausedAt=null;spellPaint=allyPaint=null;
+      featured=data.actors[data.focus]?.skill===2?data.focus:data.actors.findIndex(a=>a.skill===2);
       event={...data,fast,at:t,duration:motion.duration(fast?3:1,false,true),critical:data.combo};
       room.dirty=true;room.sleeping=false;
     },
@@ -418,7 +449,7 @@ root.YunAlliance=function(node,m,sex,bench=false,readActor){
     },
     destroy(){
       disposed=true;brushes.clear();styles.clear();enemy=null;pool.length=items.length=sprites.length=0;
-      spellPaint=pen=layer=event=bg=null;words.remove();sky.remove();
+      spellPaint=allyPaint=pen=layer=event=bg=null;words.remove();sky.remove();
     }
   };
   const idle=m.team.map(u=>({id:u.id,role:u.role,hp:u.hp,damage:0}));
@@ -442,7 +473,7 @@ root.YunAlliance=function(node,m,sex,bench=false,readActor){
     const land=wave(entry,.51,1);
     const t=still?0:f.time,fx=(o.particles??1)*(fast?.55:1);
     const impact=wave(p,.229,.478),counter=reply?wave(p,.495,.852):0,recoil=reply?wave(p,.595,.885):0;
-    const focus=cue?.actors[cue.focus],star=focus?.id>=0&&focus.cast?signatures[focus.id]:null;
+    const star=technique(cue?.actors[cue.focus]);
     const hue=combo?8:star?star[1]:m.team[cue?.focus||0].role;
     const shake=o.shake&&!still&&!fast?land*3+impact*(combo?4:1.45)+recoil*(strike&&casting?6:m.turn%3?1:3):0;
     camX=shake*sin(p*101);camY=shake*.51*cos(p*87);
@@ -506,7 +537,7 @@ root.YunAlliance=function(node,m,sex,bench=false,readActor){
         glyph('spark',skin,(a+t*(4+i))%720,15+(a*13+(i%3+1)*t*3)%(world?height-40:280),6+i%4,.36+.2*sin(t+i),t+i);
       }
     }
-    let owner;
+    let owner,ally;
     for(const j of order){
       const u=m.team[j],a=cue?.actors[j]||idle[j],[x,y,size]=places[j];
       const lead=live&&(cue.focus===j||combo),k=u.id===8?10:u.role;
@@ -529,6 +560,7 @@ root.YunAlliance=function(node,m,sex,bench=false,readActor){
       const cy=y-size*.45+(still?0:sin(t*2+j)*1.55)-run*14-rise*14+down*17
         +(world?rush*(sy-y+size*.45)*(combo?.29:.41):0);
       if(j===0&&live&&(cue.arts||world&&a.cast))owner={x:cx+camX,y:cy+camY,r:size*.46};
+      if(j===featured&&live&&!small&&root.YunFX?.worldSpell)ally={x:cx+camX,y:cy+camY,r:size*.46};
       const alpha=(1-down*.82)*(u.frozen?.57:1);
       const foot=world?cy+size*.45:y;
       put(floor,cx,foot,size*.94,size*.165,1-down);
@@ -562,12 +594,12 @@ root.YunAlliance=function(node,m,sex,bench=false,readActor){
         glyph('glow',2,cx,cy+size*.36,size*.84,pulse*.34);
       }
       if(live&&(a.cast||lead||a.damage)){
-        const signature=a.cast&&u.id>=0?signatures[u.id]:null;
+        const signature=technique(a);
         const path=signature?signature[2]:0;
         const q=unit((p-.127)/.172),v=sin(pi*q),x1=cx+27+(sx-cx-27)*q;
         const bend=path===3?sin(2*pi*q)*38:path===2?-93*v:path===1?21*v:-32*v;
         const y1=cy+(sy-cy)*q+bend;
-        const hue=combo?8:signature?signature[1]:k;
+        const hue=signature?signature[1]:combo?8:k;
         const angle=Math.atan2(sy-cy,sx-cx)-.23*cos(q*pi);
         glyph('dart',hue,x1,y1,(lead?104:62)+v*22,v*.96,angle);
         if(a.cast||combo){
@@ -579,23 +611,21 @@ root.YunAlliance=function(node,m,sex,bench=false,readActor){
         glyph('spark',a.taken?9:8,cx+16,cy,size*.65,flinch);
         if(!fast||j===cue.reply)scatter(cx+18,cy,Math.ceil(7*fx),unit((p-.61)/.34),9,58);
       }
+      if(a.cast&&(p<.59||still))castName(j,a,cue,p,still,cy);
       if(live){
-        if(a.revive&&p<.58)caption(j+2,'复苏',cx,cy-29,'#acffd6',1);
-        else if(a.heal>0&&p<.53)caption(j+2,'+'+number(a.heal),cx,cy-18-46*p,'#acffd6',wave(p,0,.53));
+        if(a.revive&&p<.58)caption(j+2,'复苏',x,y-size*.2,'#acffd6',1);
+        else if(a.heal>0&&p<.53)caption(j+2,'+'+number(a.heal),x,y-size*(.16+p*.54),'#acffd6',wave(p,0,.53));
         else if((a.taken||a.hit)&&p>.57)caption(j+2,a.taken?'−'+number(a.taken):'格挡',cx,cy-15-60*(p-.57),'#ffcfbf',wave(p,.57,1));
       }
     }
     if(live){
-      const special=cue.actors[cue.focus],cast=cue.actors.find(a=>a.cast&&a.id>=0);
-      const label=combo?B.comboName(m,readActor?.()):special.cast&&special.id<0?root.Yun.spells[cue.art??m.art]?.name:
-        cast?B.roster[cast.id].skill:'';
+      const label=combo?B.comboName(m,readActor?.()):'';
       const returning=reply&&p>.49;
       const tag=cue.arts&&root.YunElements?.label(cue.arts);
-      const ownerName=combo?label:cue.art>=0?root.Yun.spells[cue.art]?.name:'';
       const prefix=move?.blocked?(world?'打断 · ':'破招 · '):move?.resisted?'抗封减半 · ':move?.empty?'落空 · ':'';
       const name=move&&p>.49?prefix+move.name:
         returning?(spar?B.roster[m.target].skill:m.turn%3===0?B.bosses[m.target][2]:''):
-        tag?(ownerName&&ownerName.length<=6?ownerName+' · ':'')+tag:world&&ownerName?ownerName:label;
+        tag&&label?label+' · '+tag:tag||label;
       if(name&&!(world&&!tall&&tell))caption(0,name,360,world?height*.085:30,move&&p>.49?(move.blocked?'#baffdd':'#ffcf9b'):combo?'#ffe8a3':'#fff2cd',
         returning||move&&p>.49?wave(p,.49,.985):wave(p,0,.52));
       if(p>.211&&p<.75)caption(1,cue.stopped?'封招':cue.rebirth?'涅槃':cue.damage?'−'+number(cue.damage):'护盾',world?bx:550,(world?base:95)-p*58,combo?'#ffe097':'#fff6d9',wave(p,.211,.75));
@@ -621,11 +651,11 @@ root.YunAlliance=function(node,m,sex,bench=false,readActor){
     // No movement in battery saver or reduced-motion mode. Retain the result
     // until the following round, without obscuring a queued attack warning.
     if(still&&world&&cue&&!m.status&&!planned){
-      const label=cue.chargeMove?.name||(cue.combo?B.comboName(m,readActor?.()):root.Yun.spells[cue.art]?.name);
+      const label=cue.chargeMove?.name||(cue.combo?B.comboName(m,readActor?.()):'');
       if(label)caption(0,label,360,height*.085,'#fff2cd',1);
       if(cue.damage)caption(1,'−'+number(cue.damage),bx,by+side*.35,'#fff6d9',1);
     }
-    if(layer||owner)effectsPass(f,cue,p,owner,{x:ex+camX,y:ey-side*.46+camY,r:side*.38},fast||o.quality===0,fx);
+    if(layer||owner||ally)effectsPass(f,cue,p,owner,ally,{x:ex+camX,y:ey-side*.46+camY,r:side*.38},fast||o.quality===0,fx);
     for(let j=0;j<badges.length;j++)badges[j].hidden=!(labels&(1<<j));
     f.party=items;f.scene=room.scene;
     room.dirty=false;

@@ -26,7 +26,8 @@ export interface World {
     guardian(floor:number,legacy?:boolean):{hp:number;atk:number};
   };
   rank(lv:number):string;
-  spells:{name:string;mul:number}[];
+  spells:{name:string;cd:number;mul:number;heal:number;stun:number;rescue?:number;opening?:number;
+    execute?:number;burn?:number;kindle?:number;leech?:number;guard?:number;reflect?:number}[];
 }
 export const giftKeys=['herbs','fruit','pill','stones','herbs','iron','wisdom','stones','iron','iron','herbs','wisdom'] as const;
 export const giftCost=[2,1,1,30,3,3,3,50,6,4,5,4];
@@ -40,7 +41,7 @@ export function contact(s:Character,i:number){
 // 'arrival' is removed after the first reading. The contact itself is the
 // permanent grant record, independent of unread scenes and expiring mail.
 export const pendingArrival=1,archivedArrival=2;
-export type Friend=ReturnType<typeof contact> & {arrival?:typeof pendingArrival|typeof archivedArrival};
+export type Friend=ReturnType<typeof contact> & {arrival?:typeof pendingArrival|typeof archivedArrival;choice?:number};
 export interface Marriage {
   id:number; wedding:number; dual:boolean; home:number; pledge:number; decor:number; petals:number;
 }
@@ -48,6 +49,9 @@ export type Mail={id:number;from:number;kind:number;stamp:number;gift:number;cla
 export interface Unit {
   id:number; hp:number;max:number; atk:number; def:number;plan:number; role:number;skill:number;
   dealt:number;taken:number;healed:number;control:number;guard:number;revived:boolean;frozen:number;
+  // Only new battles snapshot technique choices. Companion slots are signature,
+  // heritage. The hero counts the three loadout slots and uses Magic.cd.
+  arts?:{choice:number;favor:number;cd:[number,number];counts:number[];ember?:{damage:number;turns:number}};
 }
 export interface BossProgress {
   reached:number;used:number;broken:number;style?:number;potency?:number;
@@ -58,6 +62,7 @@ export interface BossProgress {
 }
 export interface Match {
   moves?:BossProgress;
+  bossState?:{silence?:boolean;howl?:number};
   rules?:56|64|65|70|74|75;goldPill?:true;teamDamage?:number;magic?:Magic;archived?:Magic;bleed?:{slot:number;turns:number};
   petRestored?:true;
   difficulty?:number; drill?:boolean; formation?:number; peak?:number;

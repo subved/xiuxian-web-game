@@ -64,7 +64,7 @@ test('八位首领在第 7、17 轮按战况预告，读档后锁定名单与轻
       u.guard=i===2?5e6:2e6;
       m.teamDamage+=u.dealt;
     }
-    m.hp-=m.teamDamage;m.team[3].healed=100;m.team[1].def=400;
+    m.hp-=m.teamDamage;m.team[3].healed=1e7;m.team[1].def=400; // Keep the healing leader ahead of the opening casts.
     tick(s);
     assert.deepEqual(m.moves.lock,slots,name);
     const cast=reload(s),next=B.preview(cast.bonds.raid);
@@ -124,6 +124,8 @@ test('一次封招只令血量绝招伤害减半，保留冰封；同轮双封�
 
 test('蓄势保护也适用于固定杀招，压低招式伤害但保留常规群攻和破盾',()=>{
   const s=fight(3,[6]),m=s.bonds.raid;m.turn=16;m.team[1].healed=100;
+  // This fixture jumps straight to round 17. 月落冰封 is due one round later.
+  m.team[1].arts.cd[0]=1;
   tick(s);m.team[1].guard=1000;m.team[1].hp=4e6;
   const e=tick(s),power=m.power*1.3;
   assert.equal(e.chargeMove.kind,'strike');

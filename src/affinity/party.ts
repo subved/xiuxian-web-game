@@ -1,5 +1,6 @@
+import {openingDelay} from '../combat/companion';
 import {roster,links,strategies} from './roster';
-import {add,bit,bonds,bossDay,worldRemaining,worldLimit,teamLevel,type Character,type World,type Unit,type Match} from './model';
+import {add,bit,bonds,bossDay,worldRemaining,worldLimit,teamLevel,type Character,type World,type Unit,type Match,type Friend} from './model';
 import {formations,prepare,finishFormation} from '../combat/formation';
 export {formations,formationInfo,floorFor,week,formationStats} from '../combat/formation';
 import {recallWin} from './memories';
@@ -11,6 +12,20 @@ export {surgeAt} from '../combat/round';
 export {bossMoves,thresholds,chargedMove} from '../combat/thresholds';
 export {signature,preview} from '../combat/charged';
 export {bosses,comboName} from '../combat/catalog';
+export const companionUnlock=[200,400,800] as const;
+// A disliked gift or a separation can put an unlocked technique out of reach.
+// Keep the preference, but equip only a technique available at battle start.
+export function companionChoice(p:Friend){
+  const choice=p.choice??0;
+  return p.points>=companionUnlock[choice]! ? choice : 0;
+}
+export function chooseCompanion(s:Character,id:number,choice:number){
+  const p=s.bonds?.people[id];
+  if(!Number.isInteger(id)||!p||!Number.isInteger(choice)||choice<0||choice>=companionUnlock.length||
+     p.points<companionUnlock[choice]!)return false;
+  p.choice=choice;
+  return true;
+}
 export function join(s:Character,i:number){
   const b=bonds(s),p=b.people[i];
   if(b.party.includes(i)){b.party=b.party.filter(j=>j!==i);return true}
@@ -70,16 +85,18 @@ export function begin(G:World,s:Character,kind:number,target:number,legacyLevel=
     (kind!==0&&(legacyLevel||drill))||lock(s,kind,target,drill))return false;
   const d=bossDay(s),ids=kind===3?[]:b.party.slice(0,kind===0?4:2);
   const magic=G.partyArts(s),st=magic.stats!;
-  function unit(id:number,hp:number,atk:number,def:number,role:number,plan:number,skill:number):Unit{
+  function unit(id:number,hp:number,atk:number,def:number,role:number,plan:number,p?:Friend):Unit{
     const max=Math.round(hp);
-    return {id,hp:max,max,atk:Math.round(atk),def:Math.round(def),role,plan,skill,
+    return {id,hp:max,max,atk:Math.round(atk),def:Math.round(def),role,plan,skill:p?.skill??1,
+      arts:p?{choice:companionChoice(p),favor:p.points,cd:[openingDelay(id),0],counts:[0,0]}:
+        {choice:0,favor:0,cd:[0,0],counts:[0,0,0]},
       dealt:0,taken:0,healed:0,control:0,guard:0,revived:false,frozen:0};
   }
-  const team=[unit(-1,st.hp,st.atk,st.def,0,0,1)];
+  const team=[unit(-1,st.hp,st.atk,st.def,0,0)];
   for(const i of ids){
     const p=b.people[i]!,r=roster[i]!,lvl=teamLevel(s,i);
     const power=1.099**Math.min(s.lv+6,lvl),scale=(.85+r.apt/500+p.points/4000+p.gear*.035+p.skill*.045);
-    team.push(unit(i,(r.role===1?340:210)*power*scale,(26+2.5*lvl)*power*scale,7*power*scale,r.role,b.strategy[i]!,p.skill));
+    team.push(unit(i,(r.role===1?340:210)*power*scale,(26+2.5*lvl)*power*scale,7*power*scale,r.role,b.strategy[i]!,p));
   }
   const lv=kind===0?bossLevel(target):kind===3?teamLevel(s,target):s.lv;
   const base=1.099**lv;
@@ -97,6 +114,7 @@ export function begin(G:World,s:Character,kind:number,target:number,legacyLevel=
   if(world){
     m.teamDamage=0;
     m.moves={reached:0,used:0,broken:0};
+    m.bossState={};
   }
   b.raid=m;
   if(kind===0&&!drill){

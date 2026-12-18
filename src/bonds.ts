@@ -5,6 +5,7 @@ import * as C from './affinity/relationship';
 import * as P from './affinity/party';
 import {interludes,stories} from './affinity/stories';
 import {selectTargets} from './combat/charged';
+import {companionInfo,companionEffect} from './combat/companion';
 
 const last=R.roster.length-1;
 const num=(v:number,max=1e14,min=0)=>Number.isSafeInteger(v)&&v>=min&&v<=max;
@@ -42,6 +43,30 @@ function validCharges(m:M.Match,q:M.BossProgress){
       if(!P.surgeAt(m,t)&&t!==8&&t!==18&&--remaining<0)return false;
   }else if(live&&m.turn+2<=m.cap&&q.broken&&q.used===q.broken&&echoResult===undefined)return false;
   return true;
+}
+// The encounter snapshot is authoritative even if a player changes a loadout
+// or gains affinity while the fight is put away. Older encounters have none
+// of these fields and keep their original rotation through settlement.
+function validArts(m:M.Match){
+  const state=m.bossState;
+  if(m.team[0]!.arts===undefined)return state===undefined&&m.team.every(u=>u.arts===undefined);
+  if(m.kind===0&&m.formation===undefined){
+    if(!state||typeof state!=='object'||Array.isArray(state)||
+       Object.keys(state).some(key=>key!=='silence'&&key!=='howl')||
+       state.silence!==undefined&&(m.target!==3||typeof state.silence!=='boolean')||
+       state.howl!==undefined&&(m.target!==8||!num(state.howl,2)))return false;
+  }else if(state!==undefined)return false;
+  const slots=(m.magic??m.archived)?.active?.length??0;
+  return m.team.every(u=>{
+    const a=u.arts,hero=u.id===-1;
+    if(!a||!vec(a.counts,hero?3:2,m.turn)||a.counts.reduce((n,v)=>n+v,0)>m.turn||
+       !vec(a.cd,2,hero?0:7)||a.cd[0]>4)return false;
+    if(hero)return a.favor===0&&a.choice===0&&a.ember===undefined&&a.counts.every((v,i)=>!v||i<slots);
+    if(a.ember!==undefined&&(!a.ember||!a.counts[1]||!num(a.ember.turns,2,1)||
+       !num(a.ember.damage,Math.max(1,u.atk),1)))return false;
+    return num(a.favor,1000,10)&&num(a.choice,P.companionUnlock.length-1)&&
+      (a.choice===0||a.favor>=P.companionUnlock[a.choice]!);
+  });
 }
 function validFight(m:M.Match,b:M.Bonds){
   const form=m?.formation;
@@ -102,7 +127,7 @@ function validFight(m:M.Match,b:M.Bonds){
   return m.team.every(u=>u&&num(u.id,last,-1)&&(u.id===-1||b.people[u.id])&&
     num(u.hp,u.max)&&num(u.max)&&u.max>0&&num(u.plan,6)&&num(u.role,7)&&typeof u.revived==='boolean'&&
     [u.atk,u.def,u.skill,u.dealt,u.taken,u.healed,u.control,u.guard,u.frozen].every(n=>num(n)))&&unique(m.team.map(u=>u.id))&&
-    (!m.moves||validCharges(m,m.moves));
+    validArts(m)&&(!m.moves||validCharges(m,m.moves));
 }
 function validatePartners(b:M.Bonds,clock:number){
   const valid=(m:M.Marriage)=>num(m.wedding,clock)&&typeof m.dual==='boolean'&&num(m.home,2)&&
@@ -176,7 +201,8 @@ function validate(s:M.Character){
     if(!check(p)||!Object.keys(M.contact(s,0)).every(key=>Object.hasOwnProperty.call(p,key))||
        !num(p.lv,80)||!num(p.chapter,8)||!num(p.points,1000,10)||!num(p.mood,3)||!num(p.where,7)||
        !num(p.need,2)||!num(p.side,7)||!num(p.hidden,3)||!num(p.skill,10,1)||!num(p.gear,10)||
-       !num(p.style,2)||typeof p.confess!=='boolean'||typeof p.token!=='boolean')return false;
+       !num(p.style,2)||p.choice!==undefined&&!num(p.choice,P.companionUnlock.length-1)||
+       typeof p.confess!=='boolean'||typeof p.token!=='boolean')return false;
   }
   if(b.memories!==undefined&&(!vec(b.memories,Letters.totalLetters,5)||
      b.memories.some((state,i)=>state&&!b.people[Letters.author(i)])))return false;
@@ -211,4 +237,5 @@ export function equip(s:M.Character&{bag:{id:number;locked:boolean;q:number;forg
   if(!p||p.points<200||p.gear>=10||M.bit(p.acts,12)||!item||item.locked||item.forge||item.q>=5||!available.some(x=>x.id===id))return false;
   s.bag.splice(s.bag.indexOf(item),1);p.gear=Math.min(10,p.gear+1+Number(item.q>=3));p.acts|=1<<12;M.add(p,10);return true;
 }
-Object.assign(globalThis,{YunBonds:{...R,...M,...C,...P,...Letters,stories,interludes,validate,reconcile,spend,equip}});
+Object.assign(globalThis,{YunBonds:{...R,...M,...C,...P,...Letters,stories,interludes,validate,reconcile,spend,equip,
+  companionInfo,companionEffect}});

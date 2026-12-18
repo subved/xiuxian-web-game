@@ -5,7 +5,7 @@ const fs=require('node:fs'),vm=require('node:vm'),path=require('node:path');
 const base=path.resolve(process.env.GAME_DIST||path.join(__dirname,'..'));
 const G=require(path.join(base,'world.js')),B=G.Bonds;
 const read=f=>fs.readFileSync(path.join(base,f),'utf8');
-function setup(fps=60,active,speed=3,withSound=false){
+function setup(fps=60,active,speed=3,withSound=false,partySize=5){
   const start=1700000000000;
   const s=G.fresh(start,()=>.4);
   G.chooseRole(s,'male','行舟');s.lv=80;s.auto=false;s.speed=speed;
@@ -15,7 +15,7 @@ function setup(fps=60,active,speed=3,withSound=false){
   for(const id of [1,2]){
     s.equip[id]=G.makeGear(s,9,id,4,()=>.5);s.equip[id].forge=12;
   }
-  for(const i of [0,2,5,8]){
+  for(const i of [0,2,5,8].slice(0,partySize-1)){
     B.meet(s,i);Object.assign(s.bonds.people[i],{points:255,chapter:3});B.join(s,i);
   }
   const main='yunxiu.save.v3',storage={[main]:JSON.stringify(s)};
@@ -240,4 +240,34 @@ for(const drill of [true,false])test('世界首领'+(drill?'试阵':'正式战')
   assert.ok(audio.rounds.some(([e])=>e.combo));
   assert.ok(audio.rounds.some(([,o])=>o.armed));
   assert.equal(audio.rounds.at(-1)[0].finished,true);
+});
+
+test('五人同轮出招分别显示名称，主角按下一轮展示冷却，战报逐招核对实际施放',()=>{
+  const {click,tick,events,get,state}=setup(60,[12,6,13],1,true);
+  click('rehearse',6);click('sim',6);
+  for(let i=0;i<60&&!events.length;i++)tick(32);
+  tick(180);
+  const names=Array.from(get('.yStrikes').querySelectorAll('.yCastName:not([hidden])'),node=>node.textContent);
+  assert.deepEqual(names,['焚心诀','追风剑式','春回百脉','镇关玄壁','凤火燎原']);
+  assert.deepEqual(Array.from(get('.yHeroArts').querySelectorAll('b'),node=>node.textContent),['2轮','就绪','就绪']);
+  tick(53000,false);
+  const m=state().bonds.raid,report=get('.yControls .yCastReport');
+  assert.ok(m.status&&report);
+  const rows=report.querySelectorAll('div');
+  assert.equal(rows.length,m.team.length);
+  for(const [i,u] of m.team.entries()){
+    const expected=(i?[1,2]:m.magic.active).map(id=>events.filter(e=>i?e.actors[i].skill===id:e.art===id).length);
+    assert.deepEqual(Array.from(rows[i].querySelectorAll('b'),node=>node.textContent),expected.map(n=>'×'+n));
+  }
+});
+
+test('并肩作战按实到人数绘制，二至五人阵型都能在首轮显示招式',()=>{
+  for(const size of [2,3,4,5]){
+    const {click,tick,events,get}=setup(60,[12,6,13],1,true,size);
+    click('rehearse',6);click('sim',6);
+    for(let i=0;i<60&&!events.length;i++)tick(32);
+    tick(180);
+    assert.equal(events[0].actors.length,size);
+    assert.equal(get('.yStrikes').querySelectorAll('.yCastName:not([hidden])').length,size);
+  }
 });

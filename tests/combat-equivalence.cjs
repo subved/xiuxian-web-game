@@ -78,6 +78,10 @@ function compare(folder,legacy=false){
       }
       for(let k=0;k<B.links.length;k++)B.joint(a,k);
       assert.ok(B.begin(G,a,mode,mode===0?i%7:mode===3?a.bonds.party[0]:7));duels++;
+      // V20.65 predates the independent companion cooldowns and boss triggers.
+      // Rebuild that starting save before taking the first actual action.
+      delete a.bonds.raid.bossState;
+      for(const member of a.bonds.raid.team)delete member.arts;
       // Keep the original V20.65 encounter in the historical replay, including
       // its cap and statistics. Current world encounters are tested separately.
       if(mode===0&&[70,74,75].includes(a.bonds.raid.rules)){

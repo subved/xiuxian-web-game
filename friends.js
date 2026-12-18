@@ -294,7 +294,8 @@ function create({G,read,panel,btn,popup,close,notify,safe,n,openView,save,key,ac
   function file(i){
     const p=get(i),r=N[i],s=read(),age=r.age+Math.floor(p.age/8760);
     return card(row('道号 · '+r.alias,age+' 岁 · 寿元 '+Math.max(r.age+100,150+Math.floor(p.lv/9)*250)+' 岁 · 资质 '+r.apt)+
-      row('夙愿',r.goal)+row('功法 · '+r.skill,'第 '+p.skill+' 重 · 仙盟战斗等级 '+G.rank(B.teamLevel(s,i)))+
+      row('夙愿',r.goal)+row('专属 · '+r.skill+' '+p.skill+' 重','仙盟战斗等级 '+G.rank(B.teamLevel(s,i)))+
+      companionLine(i)+
       row('修行',G.rank(p.lv)+' · '+(p.lv===80?'圆满':p.need?'等待相助':p.train+' / '+(900+Math.floor(p.lv/9)*310))+' · 相识 '+p.age+' 小时')+
       row('足迹',B.places.filter((_,k)=>B.bit(p.visits,k)).join('、')||'尚未游历')+
       row(eligible(i)?'心意':'喜好',B.gifts.map((g,k)=>B.bit(p.likes,k)?g+' · '+giftGrade(r,k):'').filter(Boolean).join('　')||'品茶、饮酒或送礼可打听偏好'))+
@@ -772,8 +773,9 @@ function create({G,read,panel,btn,popup,close,notify,safe,n,openView,save,key,ac
         act(id===-2?'choose':id<0?'hero':'upgrade',(id===-2?'<i class="yThumb blank">＋</i>':thumb(id))+'<small>'+(id===-2?'邀约':id<0?'主角':N[id].name)+'</small>',id)).join('')}</div>`+
       tip('游历、大比带前两位 · 世界首领可带 1～4 名挚友，两人即可开战')+
       card(row('当前合击',B.comboName({pair:B.combo(s,b.party)},s),act('links','共叙'))+
-        b.party.map((id,k)=>row(N[id].name+' · '+B.roles[N[id].role],B.strategies[b.strategy[id]]+' · '+G.rank(B.teamLevel(s,id)),
-          tray(act('upgrade','战术',id,'soft')+(k?act('up','前移',id,'soft'):'')+act('join','撤下',id,'soft')))).join(''))+
+        b.party.map((id,k)=>row(N[id].name+' · '+B.roles[N[id].role],B.strategies[b.strategy[id]]+' · '+G.rank(B.teamLevel(s,id))+
+          '<br>'+N[id].skill+' · '+heritageName(id),
+          tray(act('arts','功法',id)+act('upgrade','战术',id,'soft')+(k?act('up','前移',id,'soft'):'')+act('join','撤下',id,'soft')))).join(''))+
       tray(act('choose','邀请道友',0,'main',b.party.length===4)+act('shop','勋章阁 · '+b.medals))+
       heading('同行历练')+card([1,2].map(k=>row(k===1?'组队游历':'宗门大比',B.lock(s,k,7)||'今日可挑战 1 次',act('prep','挑战',k*100+7,'',!!B.lock(s,k,7)))).join(''))+
       tray(act('page','世界首领',4,'main')+act('archiveList','前尘往事'))+
@@ -783,7 +785,7 @@ function create({G,read,panel,btn,popup,close,notify,safe,n,openView,save,key,ac
     const b=data();
     const rows=N.filter(r=>get(r.id)&&!b.party.includes(r.id)).map(r=>{
       const p=get(r.id),ok=p.chapter>=3&&p.points>=200;
-      return row(thumb(r.id)+r.name+' · '+B.roles[r.role],ok?r.skill:'好感 '+p.points+'/200 · 已读 '+p.chapter+' 章',act(ok?'join':'profile',ok?'加入':'拜访',r.id,ok?'main':'soft'));
+      return row(thumb(r.id)+r.name+' · '+B.roles[r.role],ok?r.skill+' · '+heritageName(r.id):'好感 '+p.points+'/200 · 已读 '+p.chapter+' 章',act(ok?'join':'profile',ok?'加入':'拜访',r.id,ok?'main':'soft'));
     }).join('');
     open('邀请道友',tip('好感达到 200 并读完第三章即可入队。')+rows+act('page','去结识',0,'main'));
   }
@@ -792,13 +794,50 @@ function create({G,read,panel,btn,popup,close,notify,safe,n,openView,save,key,ac
       B.links.map(([a,c,title,name,desc],k)=>card(row(N[a].name+' × '+N[c].name,title+' · '+name+' · '+desc,
         act('joint',B.bit(data().joints,k)?'回顾':'共叙',k,'',!B.bit(data().joints,k)&&!B.activeLinks(read(),a,c))))).join(''));
   }
+  function heritageName(i){
+    const p=get(i);
+    return p.points<B.companionUnlock[0]?'待解锁':B.companionInfo(G,i,B.companionChoice(p)).name;
+  }
+  function companionLine(i){
+    const p=get(i),info=B.companionInfo(G,i);
+    return row('传承 · '+heritageName(i),'被动 · '+info.passive+(p.points<600?'（600 好感解锁）':''),
+      act('arts','查看功法',i,'soft'));
+  }
+  function companionArts(i){
+    const p=get(i),r=N[i];
+    if(!p||!r)return;
+    const choice=B.companionChoice(p),info=B.companionInfo(G,i,choice);
+    const pending=(p.choice??0)!==choice;
+    const options=B.companionUnlock.map((need,k)=>{
+      const art=B.companionInfo(G,i,k),locked=p.points<need,on=!locked&&k===choice;
+      return `<button class="yHeritage" data-a="y-setArt" data-id="${i*3+k}" aria-pressed="${on}" ${locked||on&&!pending?'disabled':''}>
+        <span><strong>${art.name}</strong> · 冷却 ${art.cd} 轮<small>${art.text}</small></span>
+        <span><b>${locked?'待解锁':on?pending?'设为常用':'已装配':'装配'}</b><small>${need} 好感</small></span>
+      </button>`;
+    }).join('');
+    const entry=(title,effect,need)=>`<div class="yArtTrait"><strong>${title}</strong>`+
+      `<b>${need?p.points>=need?'已生效':need+' 好感解锁':'冷却 '+info.signatureCd+' 轮'}</b><small>${effect}</small></div>`;
+    open(r.name+' · 功法',`<section class="yCompanionArts">`+
+      heading(r.sect+' · '+B.roles[r.role],'<b>好感 '+p.points+' / 1000</b>')+
+      (p.chapter<3||p.points<200?tip('好感达到 200 并读完传记第三章即可入队。'):'')+
+      card(entry('专属 · '+r.skill+' '+p.skill+' 重','第 '+info.readyOn+' 轮就绪。'+info.signatureText)+
+        entry('被动 · '+info.passive,info.passiveText,600)+entry('专属强化',info.mastery,1000))+
+      heading('传承功法','<b>三选一 · 免费切换</b>')+
+      (pending?tip('好感恢复到 '+B.companionUnlock[p.choice]+' 时会自动换回「'+B.companionInfo(G,i,p.choice).name+'」。重新装配可取消。'):'')+
+      options+
+      tip('每轮自动出手一次。专属优先，冷却中可用传承。切换功法从下一场生效。')+
+      tray(act('upgrade',data().party.includes(i)?'培养与战术':'培养道友',i)+act('close','完成',0,'main'))+'</section>');
+  }
   function upgrade(i){
-    const p=get(i),b=data(),s=read();
+    const p=get(i),b=data();
+    if(!p)return;
+    detail=i;
     open(N[i].name+' · 培养',row(thumb(i)+G.rank(p.lv),'勋章 '+b.medals+' · 残页 '+b.shards,act('profile','拜访',i))+
-      card(row(N[i].skill+' · '+p.skill+' 重','每重提升队伍属性，上限 10 重',act('spend','3 残页',i,'',b.shards<3||p.skill>=10))+
+      card(companionLine(i)+row(N[i].skill+' · '+p.skill+' 重','每重提升道友出战属性，上限 10 重',act('spend','3 残页',i,'',b.shards<3||p.skill>=10))+
       row('道友突破','提升一个小境界',act('spend','3 勋章',100+i,'',p.lv>=80||b.medals<3))+
       row('金缕锦衣','专属金饰与立绘衣色',act('spend',p.style?'已穿戴':'6 勋章',500+i,'',p.style||b.medals<6)))+
-      (b.party.includes(i)?heading('战术偏好')+tray(B.strategies.map((t,k)=>act('strat',t,i*10+k,b.strategy[i]===k?'sel':'')).join(''))+tip('保护会降低输出 · 留招优先破盾 · 救援线 50% / 25%'):''));
+      (b.party.includes(i)?heading('战术偏好')+tray(B.strategies.map((t,k)=>act('strat',t,i*10+k,b.strategy[i]===k?'sel':'')).join(''))+
+        tip('保护队友会降低输出。破盾留招只保留专属，等敌方有盾或最后三轮再用。半血和濒危救援在释放专属时触发，救援线为 50% 和 25%。'):''));
   }
   function shop(){
     const b=data();
@@ -997,9 +1036,21 @@ function create({G,read,panel,btn,popup,close,notify,safe,n,openView,save,key,ac
       ${next?'<small>'+next+'</small>':''}${forgeGoal(id)}
     </section>`;
   }
+  // Read the locked loadout, not the roster's selection for the next raid.
+  // Older saved encounters do not have a complete per-spell history.
+  function castReport(m){
+    if(!m.team[0].arts)return '';
+    const rows=m.team.map(u=>{
+      const names=u.id<0?(m.magic??m.archived).active.map(i=>G.spells[i].name):
+        [N[u.id].skill,B.companionInfo(G,u.id,u.arts.choice).name];
+      const cells=names.map((name,i)=>`<span>${name} <b>×${u.arts.counts[i]}</b></span>`).join('');
+      return `<div><strong>${slotName(u)}</strong>${cells||'<span>未装配</span>'}</div>`;
+    }).join('');
+    return `<details class="yCastReport"><summary>招式统计 · 施放次数</summary>${rows}</details>`;
+  }
   function battleResult(m){
     const stats=`<div class="yStats"><b>参战</b><b>输出</b><b>承伤</b><b>治疗</b><b>封招</b>${m.team.map(u=>
-      `<span>${u.id<0?'主角':N[u.id].name}</span><span>${n(u.dealt)}</span><span>${n(u.taken)}</span><span>${n(u.healed)}</span><span>${u.control}</span>`).join('')}</div>`;
+      `<span>${u.id<0?'主角':N[u.id].name}</span><span>${n(u.dealt)}</span><span>${n(u.taken)}</span><span>${n(u.healed)}</span><span>${u.control}</span>`).join('')}</div>`+castReport(m);
     let rewards=m.kind===3?'切磋好感 +'+m.earned:'勋章 +'+B.prize(m)+' · 残页 +'+(m.earned+(m.first&&m.target!==8?3:0));
     if(m.first)rewards+=' · 首胜称号「'+B.bosses[m.target][3]+'」';
     if(m.status===1&&m.kind!==3)rewards+=[' · 凤凰翎羽 ×1',' · '+B.gifts[(m.when+1)%12]+' ×1',' · 心得 ×3'][m.kind];
@@ -1054,6 +1105,8 @@ function create({G,read,panel,btn,popup,close,notify,safe,n,openView,save,key,ac
         <div class="yRaidAim"><strong></strong><span></span></div>
         <div id="surge" aria-live="polite" hidden></div>
         <div class="yLineup">${m.team.map(u=>`<span><b>${slotName(u)}</b>${bar(100)}<small></small></span>`).join('')}</div>
+        <div class="yHeroArts" role="group" aria-label="主角功法 · 冷却剩余轮数">${m.magic?.active.map(id=>
+          `<span>${G.spells[id].name}<b></b></span>`).join('')||''}</div>
         <div class="yAutoFight"><span>自动战斗</span><strong id="yComboLabel"></strong>
           <span class="yCharge" aria-label="合击气势"><i></i><i></i><i></i></span>${act('pace','常速')}</div>
         ${act('details','<span></span><b>战况 ›</b>',0,'yRaidTicker')}
@@ -1069,7 +1122,7 @@ function create({G,read,panel,btn,popup,close,notify,safe,n,openView,save,key,ac
       tip('首领气血 '+n(m.hp)+' / '+n(m.max)+' · 全队累计伤害 '+n(B.damageTotal(m))+' · 奖励进度 '+percentLost(m))+
       (m.rules===75?tip('基础攻击 '+n(m.power)+' · 气血阶段增攻 +'+B.stageRaise(m.moves.reached)+'%'):'')+
       card(m.team.map(u=>row(slotName(u),'气血 '+n(u.hp)+' / '+n(u.max)+(u.guard?' · 盾 '+n(u.guard):''),'输出 '+n(u.dealt))).join(''))+
-      tip('合击「'+label+'」 · 气势 '+m.charge+' / 3'+moveReport(m))+
+      castReport(m)+tip('合击「'+label+'」 · 气势 '+m.charge+' / 3'+moveReport(m))+
       '<div class="yLog yRaidBook">'+m.logs.map(line=>'<p>'+safe(titleOf(m,line,label))+'</p>').join('')+'</div>'+
       tray(btn('guide','玩法介绍','yBtn','boss')+act('close',m.status?'返回战报':'继续观战',0,'main')));
   }
@@ -1081,6 +1134,7 @@ function create({G,read,panel,btn,popup,close,notify,safe,n,openView,save,key,ac
     const health=get('.yHealth strong'),progress=get('.yHealth span'),boss=get('.yGates>i');
     const gates=ui.querySelectorAll('.yGates>b'),round=get('#yRound'),barrier=get('.yObstacle');
     const chips=Array.from(ui.querySelectorAll('.yLineup>span'),el=>({el,bar:el.querySelector('.yBar>i'),hp:el.querySelector('small')}));
+    const clocks=ui.querySelectorAll('.yHeroArts b');
     const aim=get('.yRaidAim'),why=get('.yRaidAim strong'),ratio=get('.yRaidAim span'),surge=get('#surge');
     const tell=get('#yTell'),name=get('#yTell strong'),detail=get('#yTell span'),ward=get('#yWard');
     const label=get('#yComboLabel'),pips=ui.querySelectorAll('.yCharge i'),pace=get('[data-a=y-pace]');
@@ -1135,6 +1189,13 @@ function create({G,read,panel,btn,popup,close,notify,safe,n,openView,save,key,ac
         bar.style.width=pct(u);
         set(hp,!u.hp?'倒下':u.frozen?'冰封':pct(u));
         el.setAttribute('aria-label',slotName(u)+(locked?' 已锁定':'')+' 气血 '+n(u.hp)+' / '+n(u.max));
+      });
+      clocks.forEach((el,i)=>{
+        // heroTurn advances cooldowns before choosing the first available art.
+        const wait=m.magic.cd[m.magic.active[i]]-1,hero=m.team[0];
+        const state=!hero.hp?'倒下':hero.frozen?'冰封':m.bossState?.silence?'封术':wait>0?wait+'轮':'就绪';
+        el.classList.toggle('ready',state==='就绪');
+        set(el,state);
       });
       set(label,combo+' '+m.charge+'/3');
       pips.forEach((el,i)=>el.classList.toggle('lit',i<m.charge));
@@ -1445,7 +1506,14 @@ function create({G,read,panel,btn,popup,close,notify,safe,n,openView,save,key,ac
       return open(l[2],`<div class="yPair">${face(l[0])}${face(l[1])}</div>`+tip(l[5])+tip('合击「'+l[3]+'」 · '+l[4])+
         (ok?tip(before.map((points,k)=>N[l[k]].name+'好感 +'+(get(l[k]).points-points)).join(' · ')+' · 残页 +2'):'')+act('close','收起'));
     }
-    case 'upgrade':detail=id;return upgrade(id);
+    case 'arts':return companionArts(id);
+    case 'setArt':{
+      const who=Math.floor(id/3),choice=id%3;
+      if(!B.chooseCompanion(s,who,choice))return notify('此功法尚未解锁');
+      companionArts(who);
+      return notify('已装配「'+heritageName(who)+'」 · 下一场生效');
+    }
+    case 'upgrade':return upgrade(id);
     case 'strat':B.plan(s,Math.floor(id/10),id%10);return upgrade(detail);
     case 'shop':return shop();
     case 'spend':if(B.spend(s,Math.floor(id/100),id%100)){if(id>=200&&id<500)shop();else upgrade(id%100);notify('已兑换')}return;

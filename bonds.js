@@ -886,6 +886,214 @@ var YunBuild = (function(exports) {
     toName,
     vow
   }, Symbol.toStringTag, { value: "Module" }));
+  function talent(spells, signatureCd, passive, when, test, bonus2, mastery) {
+    return { spells, signatureCd, passive, when, test, bonus: bonus2, mastery };
+  }
+  const talents = [
+    talent([15, 1, 16], 3, "雪照锋芒", "敌方气血过半时", (m) => m.hp * 2 > m.max, { damage: 12 }, { damage: 20 }),
+    talent([1, 0, 2], 3, "酒酣剑意", "每逢合击轮", (m) => m.combo, { damage: 25 }, { damage: 16, heal: 2 }),
+    talent([3, 17, 18], 3, "悬壶", "出手时有队员气血不足一半", (_m, _u, v) => v.hp * 2 < v.max, { heal: 5 }, { heal: 6, guard: 4 }),
+    talent([4, 5, 17], 4, "百草入骨", "敌方中毒时", (m) => m.poison > 0, { damage: 10 }, { damage: 18, heal: 3 }),
+    talent([6, 7, 20], 3, "红绫卸劲", "自身气血不足一半时", (_m, u) => u.hp * 2 < u.max, { protect: 12 }, { reflect: 35 }),
+    talent([19, 8, 20], 3, "石心", "自身有盾时", (_m, u) => u.guard > 0, { protect: 8 }, { guard: 6 }),
+    talent([10, 11, 21], 3, "寒月", "每逢常规群攻轮", (m) => m.turn % 3 === 0, { damage: 18 }, { damage: 16, protect: 8 }),
+    talent([9, 11, 22], 3, "回潮", "施放传承时", (_m, _u, _v, k) => k === 2, { guard: 5 }, { guard: 4, heal: 3 }),
+    talent([13, 14, 24], 4, "浴火", "敌方正被灼烧时", (m) => burning(m), { damage: 10 }, { damage: 20 }),
+    talent([12, 23, 14], 3, "熔金", "敌方有盾时", (m) => m.shield > 0, { damage: 24 }, { damage: 17, guard: 3 }),
+    talent(
+      [[15, "灵狐幻影"], [17, "青丘灵露"], [16, "九尾追魂"]],
+      3,
+      "摄心",
+      "敌方虚弱时",
+      (m) => m.weaken > 0,
+      { damage: 10 },
+      { damage: 18 }
+    ),
+    talent(
+      [[0, "幽冥刺"], [11, "夜雨照魂"], [16, "百灯送夜"]],
+      3,
+      "灯下无影",
+      "自身气血不足一半时",
+      (_m, u) => u.hp * 2 < u.max,
+      { damage: 15 },
+      { damage: 12, heal: 4 }
+    ),
+    talent(
+      [[19, "聚宝灵阵"], [1, "万宝齐发"], [17, "金玉护心"]],
+      3,
+      "珠联",
+      "自身有盾时",
+      (_m, u) => u.guard > 0,
+      { damage: 8 },
+      { guard: 5 }
+    ),
+    talent(
+      [[3, "仙露甘霖"], [11, "梦回水镜"], [18, "太虚续命"]],
+      3,
+      "回梦",
+      "队中有人已复生时",
+      (m) => m.team.some((v) => v.revived && v.hp > 0),
+      { heal: 4 },
+      { guard: 8 }
+    ),
+    talent(
+      [[15, "寒梅剑诀"], [2, "疏影横斜"], [16, "踏雪寻梅"]],
+      3,
+      "傲雪",
+      "敌方气血不高于一半时",
+      (m) => m.hp * 2 <= m.max,
+      { damage: 13 },
+      { damage: 22 }
+    ),
+    talent(
+      [[12, "血煞诀"], [23, "饮血归元"], [20, "孤城反照"]],
+      3,
+      "孤城",
+      "有队员倒下时",
+      (m) => m.team.some((v) => !v.hp),
+      { protect: 14 },
+      { heal: 5, protect: 12 }
+    ),
+    talent(
+      [[15, "御风诀"], [4, "青笛引藤"], [16, "乘风千里"]],
+      3,
+      "踏风",
+      "自身气血过半时",
+      (_m, u) => u.hp * 2 > u.max,
+      { damage: 9 },
+      { damage: 14, protect: 10 }
+    ),
+    talent(
+      [[6, "星辰引"], [11, "斗转星移"], [8, "天河坠星"]],
+      3,
+      "星盘",
+      "每逢合击轮",
+      (m) => m.combo,
+      { guard: 5 },
+      { guard: 3, protect: 15 }
+    ),
+    talent(
+      [[9, "龙息诀"], [20, "逆鳞震海"], [22, "归墟怒潮"]],
+      3,
+      "逆鳞",
+      "自身气血不足一半时",
+      (_m, u) => u.hp * 2 < u.max,
+      { reflect: 22 },
+      { protect: 18 }
+    ),
+    talent(
+      [[3, "五行诀"], [6, "春雷动"], [14, "山火连营"]],
+      3,
+      "生生不息",
+      "普通攻击时",
+      (_m, _u, _v, k) => k === 0,
+      { heal: 3 },
+      { damage: 12, guard: 4 }
+    ),
+    talent(
+      [[3, "青竹灵息"], [17, "灵篁护心"], [4, "缚影青藤"]],
+      3,
+      "竹露",
+      "出手时气血比例最低者无盾",
+      (_m, _u, v) => !v.guard,
+      { heal: 3 },
+      { guard: 4, heal: 3 }
+    )
+  ];
+  const signatures = [
+    "以剑气重创敌方",
+    "为保护目标加盾，盾量为自身气血上限的 24%",
+    "复生一名未复生过的队员，若无需复生则为危者回复 31% 气血",
+    "尝试封招",
+    "给全队每人附加自身气血上限 9% 的护盾",
+    "使敌方中毒三轮",
+    "驱灵追加攻击",
+    "耗自身气血上限的 7% 发动重击，至少留 1 点气血"
+  ];
+  function signatureText(id) {
+    if (id === 8) return "使敌方灼烧三轮";
+    const description2 = signatures[roster[id].role];
+    return id === 9 || id === 10 ? description2 + "，使敌方虚弱两轮" : description2;
+  }
+  const rate = 0.75;
+  function description(sp) {
+    const pct = (n) => Math.round(n * 1e4) / 100 + "%";
+    const parts = ["追加攻击的 " + pct(sp.mul * rate) + " 伤害"];
+    if (sp.opening) parts.push("敌方气血过半时追加伤害提高 " + pct(sp.opening));
+    if (sp.execute) parts.push("敌方半血及以下时追加伤害提高 " + pct(sp.execute));
+    if (sp.burn) parts.push("灼烧两轮，每轮造成攻击的 " + pct(sp.burn * rate) + " 伤害");
+    if (sp.kindle) parts.push("对灼烧目标的追加伤害提高 " + pct(sp.kindle));
+    if (sp.heal) parts.push("为危者回复自身气血上限的 " + pct(sp.heal * rate));
+    if (sp.rescue) parts.push("危者不足半血时再回复 " + pct(sp.rescue * rate));
+    if (sp.leech) parts.push("命中灼烧目标时再回复 " + pct(sp.leech * rate));
+    if (sp.guard) parts.push("本轮自身减伤 " + pct(sp.guard * rate));
+    if (sp.reflect) parts.push("本轮反震所受伤害的 " + pct(sp.reflect * rate));
+    if (sp.stun) parts.push("每三轮的群攻或蓄势时可封招，全队传承每轮限一人封招");
+    return parts.join("，");
+  }
+  function bonusText(b) {
+    const parts = [];
+    if (b.damage) parts.push("本次直伤提高 " + b.damage + "%");
+    if (b.heal) parts.push("为危者回复自身气血上限的 " + b.heal + "%");
+    if (b.guard) parts.push("为保护目标加盾，盾量为自身气血上限的 " + b.guard + "%");
+    if (b.protect) parts.push("本轮自身减伤 " + b.protect + "%");
+    if (b.reflect) parts.push("本轮反震所受伤害的 " + b.reflect + "%");
+    return parts.join("，");
+  }
+  function openingDelay(id) {
+    return 2 - id % 3;
+  }
+  function companionCast(G, id, choice = 0) {
+    const t = talents[id], variant = t.spells[choice];
+    const spell = typeof variant === "number" ? variant : variant[0], sp = G.spells[spell];
+    return { name: typeof variant === "number" ? sp.name : variant[1], spell, cd: sp.cd, signatureCd: t.signatureCd };
+  }
+  function companionInfo(G, id, choice = 0) {
+    const t = talents[id], cast = companionCast(G, id, choice);
+    return {
+      ...cast,
+      readyOn: openingDelay(id) + 1,
+      text: description(G.spells[cast.spell]),
+      signatureText: signatureText(id),
+      passive: t.passive,
+      passiveText: t.when + "，" + bonusText(t.bonus),
+      mastery: bonusText(t.mastery)
+    };
+  }
+  function burning(m) {
+    var _a;
+    return !!(m.burn || ((_a = m.magic) == null ? void 0 : _a.ember) || m.team.some((v) => {
+      var _a2;
+      return v.hp > 0 && ((_a2 = v.arts) == null ? void 0 : _a2.ember);
+    }));
+  }
+  function companionEffect(G, m, u, low, kind, choice, points) {
+    var _a, _b, _c, _d, _e, _f;
+    const t = talents[u.id], arts = u.arts, ember = arts.ember;
+    const e = { mul: 1, heal: 0, guard: 0, stun: false, reflect: 0, protect: 0, burn: (_a = ember == null ? void 0 : ember.damage) != null ? _a : 0 };
+    if (ember && !--ember.turns) delete arts.ember;
+    if (kind === 2) {
+      const variant = t.spells[choice], sp = G.spells[typeof variant === "number" ? variant : variant[0]];
+      const hot = (sp.kindle || sp.leech) && (ember || burning(m));
+      const bonus2 = m.hp * 2 > m.max ? sp.opening : sp.execute;
+      e.mul += sp.mul * rate * (1 + (bonus2 != null ? bonus2 : 0)) * (1 + (hot ? (_b = sp.kindle) != null ? _b : 0 : 0));
+      e.heal = u.max * rate * (sp.heal + (low.hp * 2 < low.max ? (_c = sp.rescue) != null ? _c : 0 : 0) + (hot ? (_d = sp.leech) != null ? _d : 0 : 0));
+      e.stun = !!sp.stun;
+      e.protect = ((_e = sp.guard) != null ? _e : 0) * rate;
+      e.reflect = ((_f = sp.reflect) != null ? _f : 0) * rate;
+      if (sp.burn) arts.ember = { damage: Math.max(1, Math.round(u.atk * sp.burn * rate)), turns: 2 };
+    }
+    function add2(b) {
+      if (b.damage) e.mul *= 1 + b.damage / 100;
+      if (b.guard) e.guard += u.max * b.guard / 100;
+      if (b.heal) e.heal += u.max * b.heal / 100;
+      if (b.protect) e.protect += b.protect / 100;
+      if (b.reflect) e.reflect += b.reflect / 100;
+    }
+    if (points >= 600 && t.test(m, u, low, kind)) add2(t.bonus);
+    if (points >= 1e3 && kind === 1) add2(t.mastery);
+    return e;
+  }
   const formations = [
     { name: "玄壁阵", boss: 4, cap: 12, hint: "每三轮重铸护盾，破盾策略能提高伤害。" },
     { name: "照心阵", boss: 2, cap: 10, hint: "每次攻击反震，单次最多损失自身气血的 6%。带上护卫与医修。" },
@@ -1169,8 +1377,8 @@ var YunBuild = (function(exports) {
   }
   function strikeDamage(cue, u, power) {
     const factor = cue.index === 0 ? 0.5 : 1;
-    const rate = cue.percent / (100 * factor);
-    const hit2 = Math.max(0, power + u.hp * rate - u.def * 0.5);
+    const rate2 = cue.percent / (100 * factor);
+    const hit2 = Math.max(0, power + u.hp * rate2 - u.def * 0.5);
     return Math.min(u.max * 0.35, hit2) * factor * (cue.resisted ? 0.5 : 1);
   }
   const write = (m, msg) => {
@@ -1180,11 +1388,11 @@ var YunBuild = (function(exports) {
   const alive = (m) => m.team.filter((u) => u.hp > 0);
   const health = (u) => u.hp / u.max;
   const user = (u) => u.id < 0 ? "你" : roster[u.id].name;
-  function heal(who, u, n) {
+  function heal(who, u, n, thaw = true) {
     const amount = Math.min(u.max - u.hp, Math.round(n));
     who.healed += amount;
     u.hp += amount;
-    u.frozen = 0;
+    if (thaw) u.frozen = 0;
   }
   function hurt(m, u, n) {
     var _a, _b;
@@ -1252,12 +1460,44 @@ var YunBuild = (function(exports) {
       revived: u.revived,
       cast: false,
       hit: false,
-      recoil: 0
+      recoil: 0,
+      reflect: 0,
+      protect: 0,
+      skill: 0,
+      spell: void 0,
+      name: void 0
     }));
+  }
+  function companionTurn(G, m, u, entry, blocked, support) {
+    const hold = u.plan === 5 && !m.shield && m.turn < m.cap - 2;
+    const arts = u.arts;
+    if (!arts) {
+      if (!blocked && !hold && ((m.turn + u.id + 1) % 3 === 1 || support || u.plan === 5 && m.shield > 0)) entry.skill = 1;
+    } else {
+      const { cd, counts, choice, favor } = arts;
+      if (!blocked) {
+        if (!hold && !cd[0]) entry.skill = 1;
+        else if (favor >= 200 && !cd[1]) entry.skill = 2;
+      }
+      if (cd[0]) cd[0]--;
+      if (cd[1]) cd[1]--;
+      if (entry.skill) {
+        const info = companionCast(G, u.id, choice), slot = entry.skill === 1 ? 0 : 1;
+        cd[slot] = (slot === 0 ? info.signatureCd : info.cd) - 1;
+        counts[slot]++;
+        if (slot === 1) {
+          entry.spell = info.spell;
+          entry.name = info.name;
+        }
+      }
+    }
+    if (entry.skill === 1) entry.name = roster[u.id].skill;
+    entry.cast = entry.skill !== 0;
+    return entry.skill === 1;
   }
   function alliesAttack(G, s, m, z, t, history, cue) {
     var _a, _b;
-    let stop = false, resisted;
+    let stop = false, resisted, heritageSeal = false;
     function seal(u) {
       if ((cue == null ? void 0 : cue.resist) && !m.combo && !resisted) {
         resisted = u;
@@ -1292,21 +1532,16 @@ var YunBuild = (function(exports) {
       write(m, comboName(m, s) + "发动");
     }
     let aura = 0, protector, cast;
-    const special = z === 3 && t % 3 === 1 && t > 1;
+    const special = z === 3 && (m.bossState ? !!m.bossState.silence : t % 3 === 1 && t > 1);
+    if (special && m.bossState) {
+      delete m.bossState.silence;
+      write(m, "噬灵夺魄 · 本轮全队术法被封");
+    }
     for (const u of allies) {
       if (u.hp <= 0 || !m.hp) continue;
-      const frozen = !!u.frozen;
-      if (frozen) {
-        u.frozen--;
-        if (u.id >= 0) continue;
-      }
-      const living = alive(m);
-      const low = living.slice().sort((a, c) => health(a) - health(c))[0];
-      const hero = m.team[0], guard = u.plan === 2 && hero.hp ? hero : low;
-      const support = u.plan === 4 && health(low) < 0.5 || u.plan === 6 && health(low) < 0.25;
-      const skill = !special && ((t + u.id + 1) % 3 === 1 || support || u.plan === 5 && m.shield > 0) && (u.plan !== 5 || m.shield > 0 || t >= m.cap - 2);
-      history[m.team.indexOf(u)].cast = skill && (u.id >= 0 || m.art >= 0);
-      let dmg = u.atk * (skill ? 1.55 : 1);
+      const frozen = !!u.frozen, entry = history[m.team.indexOf(u)];
+      if (frozen) u.frozen--;
+      let dmg;
       if (u.id < 0) {
         const book = (_b = m.magic) != null ? _b : m.archived;
         cast = G.raidCast(book, u, m.hp, m.max, special, {
@@ -1319,42 +1554,51 @@ var YunBuild = (function(exports) {
           elite: false,
           move: t % 3 === 0 || surgeAt(m, t) || !!cue || !!chargedMove(m)
         });
-        if (frozen) {
-          history[0].cast = false;
-          continue;
+        if (frozen) continue;
+        entry.cast = cast.id !== void 0;
+        if (u.arts && cast.id !== void 0) {
+          const slot = book.active.indexOf(cast.id);
+          if (slot >= 0) u.arts.counts[slot]++;
         }
-        history[0].cast = cast.id !== void 0;
         if (cast.heal) heal(u, u, cast.heal);
         if (cast.stun) seal(u);
         const title = cast.id === void 0 ? "普攻" : G.spells[cast.id].name;
         if (cast.id !== void 0 || cast.notes.length) write(m, "主角 · " + title + (cast.critical ? "暴击" : "") + " " + cast.notes.join(" · "));
         dmg = cast.damage;
       } else {
+        const living = alive(m);
+        const low = living.reduce((a, b) => health(a) <= health(b) ? a : b);
+        const hero = m.team[0], guard = u.plan === 2 && hero.hp ? hero : low;
+        const support = u.plan === 4 && health(low) < 0.5 || u.plan === 6 && health(low) < 0.25;
+        const signature2 = companionTurn(G, m, u, entry, special || frozen, support);
+        if (frozen) continue;
+        const effect = u.arts && companionEffect(G, m, u, low, entry.skill, u.arts.choice, u.arts.favor);
+        dmg = u.atk * (signature2 ? 1.55 : 1);
         if (u.plan === 2 || u.plan === 3) {
           guard.guard += Math.round(u.def * 0.7);
           dmg *= 0.92;
         }
-        if (support && skill) {
+        if (support && signature2) {
           heal(u, low, low.max * (u.plan === 6 ? 0.29 : 0.14));
           dmg *= 0.65;
         }
         if (u.role === 1) {
           protector = u;
-          if (skill) guard.guard += Math.round(u.max * 0.24);
+          if (signature2) guard.guard += Math.round(u.max * 0.24);
         }
         if (u.role === 2 && !special) {
           const dead = m.team.find((v) => !v.hp && !v.revived);
-          if (dead && skill) {
+          if (dead && signature2) {
             dead.revived = true;
             heal(u, dead, dead.max * 0.33);
             write(m, user(u) + "起死回生");
-          } else heal(u, low, low.max * (skill ? 0.31 : 0.075));
+          } else heal(u, low, low.max * (signature2 ? 0.31 : 0.075));
         }
         if (u.role === 4) {
           aura = 0.15;
-          if (skill) for (const v of living) v.guard += Math.round(v.max * 0.09);
+          if (signature2) for (const v of living) v.guard += Math.round(v.max * 0.09);
         }
-        if (skill) {
+        if (signature2) {
           if (u.role === 0) {
             dmg *= 1.38;
             if (u.id === 9) m.weaken = 2;
@@ -1373,8 +1617,19 @@ var YunBuild = (function(exports) {
             dmg *= 1.8;
           }
           if (u.plan === 5 && m.shield) dmg *= 2;
-          write(m, user(u) + " · " + roster[u.id].skill);
         }
+        if (effect) {
+          entry.reflect = effect.reflect;
+          entry.protect = effect.protect;
+          dmg = dmg * effect.mul + effect.burn;
+          if (effect.heal > 0) heal(u, low, effect.heal, u.role === 2);
+          if (effect.guard > 0) guard.guard += Math.round(effect.guard);
+          if (effect.stun && (t % 3 === 0 || cue) && !heritageSeal) {
+            seal(u);
+            heritageSeal = true;
+          }
+        }
+        if (entry.cast) write(m, user(u) + " · " + entry.name);
       }
       hit(m, u, dmg * (1 + aura + (m.weaken ? 0.2 : 0)), history, u.plan === 1);
     }
@@ -1413,15 +1668,25 @@ var YunBuild = (function(exports) {
     m.event = ((_a = strikeCue == null ? void 0 : strikeCue.targets[0]) != null ? _a : m.team.indexOf(marked)) + 1;
     const losses = [], others = [];
     let total = 0, back = 0;
+    const counters = [];
     const howl = z === 8 && t % 3 === 1, bite = z === 8 && t % 3 === 2;
-    if (howl) write(m, "狼啸 · 接下来两次攻击威力 +18%");
+    const state = m.bossState;
+    const furious = z === 8 && (state ? !!state.howl : !howl);
+    if (furious && (state == null ? void 0 : state.howl)) {
+      state.howl--;
+      if (!state.howl) delete state.howl;
+    }
+    if (howl) {
+      if (state) state.howl = 2;
+      write(m, "狼啸 · 接下来两次攻击威力 +18%");
+    }
     if (bite) {
       m.bleed = { slot: m.team.indexOf(target), turns: 2 };
       write(m, "撕咬 · " + user(target) + "流血两轮");
     }
     const attack = m.rules === 75 ? m.power * (1 + stageRaise(m.moves.reached) / 100) : m.power;
     for (const v of live) {
-      const power = attack * (1 + pressure / 100) * (1 + m.phase * 0.18) * (m.weaken ? 0.77 : 1) * (1 - aura) * (m.ward ? 0.96 : 1) * (z === 8 && !howl ? 1.18 : 1);
+      const power = attack * (1 + pressure / 100) * (1 + m.phase * 0.18) * (m.weaken ? 0.77 : 1) * (1 - aura) * (m.ward ? 0.96 : 1) * (furious ? 1.18 : 1);
       const slot = m.team.indexOf(v);
       let direct = all || target === v ? Math.max(1, power * (all ? 0.84 : 1.22) * scale - v.def) : 0;
       const selected = strikeCue == null ? void 0 : strikeCue.targets.includes(slot);
@@ -1437,7 +1702,7 @@ var YunBuild = (function(exports) {
         if (v.id < 0 && weave) delete weave.shell;
       }
       const specialHit = struck ? moveHit(m, move2, v, power) * (echo || (action == null ? void 0 : action.resisted) ? 0.5 : 1) : 0;
-      const mitigation = v.id < 0 && cast ? cast.guard : 1;
+      const mitigation = v.id < 0 && cast ? cast.guard : 1 - history[slot].protect;
       const divinity = v.id < 0 ? (_e = (_d = m.magic) != null ? _d : m.archived) == null ? void 0 : _e.divinity : void 0;
       const extra = surge ? Math.round(robeHit(divinity, v.max * (m.difficulty === 2 ? 0.23 : 0.15) * mitigation, v.max)) : 0;
       const bleed = m.bleed && m.team[m.bleed.slot] === v ? v.max * 0.035 : 0;
@@ -1454,6 +1719,8 @@ var YunBuild = (function(exports) {
         m.tally.blocked += damage(strike2 + extra) - damage(strike2);
       }
       const lost = hurt(m, v, strike2 + (m.combo ? 0 : extra));
+      const reflected = Math.round(lost * history[slot].reflect);
+      if (v.id >= 0 && reflected) counters.push([v, reflected]);
       if (action && !action.blocked && history[slot].hit) {
         const label = user(v) + (lost ? " −" + lost : " 未损血");
         if (struck || selected) losses.push(label);
@@ -1474,8 +1741,19 @@ var YunBuild = (function(exports) {
       hit(m, m.team[0], back, history);
       write(m, "主角 · 反震 " + back);
     }
+    for (const [u, n] of counters) {
+      if (!m.hp) break;
+      hit(m, u, n, history);
+      write(m, user(u) + " · 反震 " + n);
+    }
     if (surge) write(m, m.combo ? "合击抵消天威" : "天威降临 · 全队受创");
-    if (z === 3 && strong && m.hp) m.hp = Math.min(m.max, m.hp + total);
+    if (z === 3 && strong && m.hp) {
+      m.hp = Math.min(m.max, m.hp + total);
+      if (state) {
+        state.silence = true;
+        write(m, "噬灵夺魄 · 下一轮全队封术");
+      }
+    }
     if (move2 && m.hp && !echo) applyMove(m, move2, marked, total);
     if (action && !action.blocked) {
       if (others.length) write(m, (all ? "同轮群攻" : "同轮普攻") + " · " + others.join("、"));
@@ -1558,6 +1836,7 @@ var YunBuild = (function(exports) {
         role: u.role,
         hp: u.hp,
         cast: prev.cast,
+        ...u.id >= 0 && u.arts && { skill: prev.skill, spell: prev.spell, name: prev.name },
         damage: deltas[i],
         taken,
         hit: prev.hit,
@@ -1584,6 +1863,19 @@ var YunBuild = (function(exports) {
       rebirth: z === 2 && phase === 0 && m.phase === 1,
       finished
     };
+  }
+  const companionUnlock = [200, 400, 800];
+  function companionChoice(p) {
+    var _a;
+    const choice = (_a = p.choice) != null ? _a : 0;
+    return p.points >= companionUnlock[choice] ? choice : 0;
+  }
+  function chooseCompanion(s, id, choice) {
+    var _a;
+    const p = (_a = s.bonds) == null ? void 0 : _a.people[id];
+    if (!Number.isInteger(id) || !p || !Number.isInteger(choice) || choice < 0 || choice >= companionUnlock.length || p.points < companionUnlock[choice]) return false;
+    p.choice = choice;
+    return true;
   }
   function join(s, i) {
     const b = bonds(s), p = b.people[i];
@@ -1642,7 +1934,8 @@ var YunBuild = (function(exports) {
     } else if (!Number.isInteger(legacyLevel) || !healthScale[legacyLevel] || typeof drill !== "boolean" || kind !== 0 && (legacyLevel || drill) || lock(s, kind, target, drill)) return false;
     const d = bossDay(s), ids = kind === 3 ? [] : b.party.slice(0, kind === 0 ? 4 : 2);
     const magic = G.partyArts(s), st = magic.stats;
-    function unit(id, hp, atk, def, role, plan2, skill) {
+    function unit(id, hp, atk, def, role, plan2, p) {
+      var _a2;
       const max2 = Math.round(hp);
       return {
         id,
@@ -1652,7 +1945,8 @@ var YunBuild = (function(exports) {
         def: Math.round(def),
         role,
         plan: plan2,
-        skill,
+        skill: (_a2 = p == null ? void 0 : p.skill) != null ? _a2 : 1,
+        arts: p ? { choice: companionChoice(p), favor: p.points, cd: [openingDelay(id), 0], counts: [0, 0] } : { choice: 0, favor: 0, cd: [0, 0], counts: [0, 0, 0] },
         dealt: 0,
         taken: 0,
         healed: 0,
@@ -1662,11 +1956,11 @@ var YunBuild = (function(exports) {
         frozen: 0
       };
     }
-    const team = [unit(-1, st.hp, st.atk, st.def, 0, 0, 1)];
+    const team = [unit(-1, st.hp, st.atk, st.def, 0, 0)];
     for (const i of ids) {
       const p = b.people[i], r = roster[i], lvl = teamLevel(s, i);
       const power = 1.099 ** Math.min(s.lv + 6, lvl), scale = 0.85 + r.apt / 500 + p.points / 4e3 + p.gear * 0.035 + p.skill * 0.045;
-      team.push(unit(i, (r.role === 1 ? 340 : 210) * power * scale, (26 + 2.5 * lvl) * power * scale, 7 * power * scale, r.role, b.strategy[i], p.skill));
+      team.push(unit(i, (r.role === 1 ? 340 : 210) * power * scale, (26 + 2.5 * lvl) * power * scale, 7 * power * scale, r.role, b.strategy[i], p));
     }
     const lv = kind === 0 ? bossLevel(target) : kind === 3 ? teamLevel(s, target) : s.lv;
     const base = 1.099 ** lv;
@@ -1717,6 +2011,7 @@ var YunBuild = (function(exports) {
     if (world) {
       m.teamDamage = 0;
       m.moves = { reached: 0, used: 0, broken: 0 };
+      m.bossState = {};
     }
     b.raid = m;
     if (kind === 0 && !drill) {
@@ -1820,8 +2115,11 @@ var YunBuild = (function(exports) {
     bossMoves,
     bosses,
     chargedMove,
+    chooseCompanion,
     combo,
     comboName,
+    companionChoice,
+    companionUnlock,
     damageTotal,
     difficultyNames,
     firstOre,
@@ -1890,6 +2188,22 @@ var YunBuild = (function(exports) {
     } else if (live && m.turn + 2 <= m.cap && q.broken && q.used === q.broken && echoResult === void 0) return false;
     return true;
   }
+  function validArts(m) {
+    var _a, _b, _c, _d;
+    const state = m.bossState;
+    if (m.team[0].arts === void 0) return state === void 0 && m.team.every((u) => u.arts === void 0);
+    if (m.kind === 0 && m.formation === void 0) {
+      if (!state || typeof state !== "object" || Array.isArray(state) || Object.keys(state).some((key) => key !== "silence" && key !== "howl") || state.silence !== void 0 && (m.target !== 3 || typeof state.silence !== "boolean") || state.howl !== void 0 && (m.target !== 8 || !num(state.howl, 2))) return false;
+    } else if (state !== void 0) return false;
+    const slots = (_d = (_c = (_b = (_a = m.magic) != null ? _a : m.archived) == null ? void 0 : _b.active) == null ? void 0 : _c.length) != null ? _d : 0;
+    return m.team.every((u) => {
+      const a = u.arts, hero = u.id === -1;
+      if (!a || !vec(a.counts, hero ? 3 : 2, m.turn) || a.counts.reduce((n, v) => n + v, 0) > m.turn || !vec(a.cd, 2, hero ? 0 : 7) || a.cd[0] > 4) return false;
+      if (hero) return a.favor === 0 && a.choice === 0 && a.ember === void 0 && a.counts.every((v, i) => !v || i < slots);
+      if (a.ember !== void 0 && (!a.ember || !a.counts[1] || !num(a.ember.turns, 2, 1) || !num(a.ember.damage, Math.max(1, u.atk), 1))) return false;
+      return num(a.favor, 1e3, 10) && num(a.choice, companionUnlock.length - 1) && (a.choice === 0 || a.favor >= companionUnlock[a.choice]);
+    });
+  }
   function validFight(m, b) {
     var _a, _b, _c, _d;
     const form = m == null ? void 0 : m.formation;
@@ -1936,7 +2250,7 @@ var YunBuild = (function(exports) {
     }
     for (const k of ["combo", "auto", "first"]) if (typeof m[k] !== "boolean") return false;
     if (![m.power, m.shield, m.minions, m.poison, m.burn, m.phase, m.weaken, m.mastery, m.tactic, m.ward].every((n) => num(n))) return false;
-    return m.team.every((u) => u && num(u.id, last, -1) && (u.id === -1 || b.people[u.id]) && num(u.hp, u.max) && num(u.max) && u.max > 0 && num(u.plan, 6) && num(u.role, 7) && typeof u.revived === "boolean" && [u.atk, u.def, u.skill, u.dealt, u.taken, u.healed, u.control, u.guard, u.frozen].every((n) => num(n))) && unique(m.team.map((u) => u.id)) && (!m.moves || validCharges(m, m.moves));
+    return m.team.every((u) => u && num(u.id, last, -1) && (u.id === -1 || b.people[u.id]) && num(u.hp, u.max) && num(u.max) && u.max > 0 && num(u.plan, 6) && num(u.role, 7) && typeof u.revived === "boolean" && [u.atk, u.def, u.skill, u.dealt, u.taken, u.healed, u.control, u.guard, u.frozen].every((n) => num(n))) && unique(m.team.map((u) => u.id)) && validArts(m) && (!m.moves || validCharges(m, m.moves));
   }
   function validatePartners(b, clock) {
     const valid = (m) => num(m.wedding, clock) && typeof m.dual === "boolean" && num(m.home, 2) && num(m.pledge, 14) && num(m.decor) && num(m.petals);
@@ -1987,7 +2301,7 @@ var YunBuild = (function(exports) {
         if (!scene || id === bambooId || !s.clears[scene.zone] || p.arrival !== pendingArrival && p.arrival !== archivedArrival) return false;
       }
       if (p && p.sent === void 0) p.sent = 0;
-      if (!check(p) || !Object.keys(contact(s, 0)).every((key) => Object.hasOwnProperty.call(p, key)) || !num(p.lv, 80) || !num(p.chapter, 8) || !num(p.points, 1e3, 10) || !num(p.mood, 3) || !num(p.where, 7) || !num(p.need, 2) || !num(p.side, 7) || !num(p.hidden, 3) || !num(p.skill, 10, 1) || !num(p.gear, 10) || !num(p.style, 2) || typeof p.confess !== "boolean" || typeof p.token !== "boolean") return false;
+      if (!check(p) || !Object.keys(contact(s, 0)).every((key) => Object.hasOwnProperty.call(p, key)) || !num(p.lv, 80) || !num(p.chapter, 8) || !num(p.points, 1e3, 10) || !num(p.mood, 3) || !num(p.where, 7) || !num(p.need, 2) || !num(p.side, 7) || !num(p.hidden, 3) || !num(p.skill, 10, 1) || !num(p.gear, 10) || !num(p.style, 2) || p.choice !== void 0 && !num(p.choice, companionUnlock.length - 1) || typeof p.confess !== "boolean" || typeof p.token !== "boolean") return false;
     }
     if (b.memories !== void 0 && (!vec(b.memories, totalLetters, 5) || b.memories.some((state, i) => state && !b.people[author(i)]))) return false;
     return Array.isArray(b.mail) && b.mail.length <= 40 && b.mail.every((m) => m && num(m.from, last) && b.people[m.from] && num(m.kind, 9) && num(m.id, b.serial) && num(m.gift, 11) && num(m.stamp) && typeof m.claimed === "boolean" && (m.visited === void 0 || m.kind === 2 && m.visited === true)) && unique(b.mail.map((m) => m.id)) && (b.raid === null || validFight(b.raid, b));
@@ -2046,7 +2360,21 @@ var YunBuild = (function(exports) {
     add(p, 10);
     return true;
   }
-  Object.assign(globalThis, { YunBonds: { ...R, ...M, ...C, ...P, ...Letters, stories, interludes, validate, reconcile, spend, equip } });
+  Object.assign(globalThis, { YunBonds: {
+    ...R,
+    ...M,
+    ...C,
+    ...P,
+    ...Letters,
+    stories,
+    interludes,
+    validate,
+    reconcile,
+    spend,
+    equip,
+    companionInfo,
+    companionEffect
+  } });
   exports.equip = equip;
   exports.reconcile = reconcile;
   exports.spend = spend;
