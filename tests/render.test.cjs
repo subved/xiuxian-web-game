@@ -39,6 +39,22 @@ test('3 倍速连战途中复用场景和撤退入口，关卡、血条、战报
   assert.ok(get('.outcome'));assert.equal(get('[data-a=leave]'),null);
   advance(50);assert.equal(read().run,null);
 });
+test('秘境红点随战斗和战果显示，返回洞府保留，返回秘境或整理行囊清除',()=>{
+  const {G,role,ui,key}=require('./game-ui.cjs');
+  const dot=p=>!p.document.querySelector('#nav-zones .dot').hidden;
+  for(const action of ['worldmap','resultBag']){
+    const s=role(18);s.clears[0]=1;
+    assert.equal(dot(ui({[key]:JSON.stringify(s)})),false);
+    assert.equal(G.start(s,0),'');
+    const p=ui({[key]:JSON.stringify(s)});
+    assert.ok(dot(p));p.click('#nav-zones');p.click('#nav-home');assert.ok(dot(p));
+    p.click('#nav-zones');p.click('#sheet [data-a=leave]');
+    assert.equal(p.state().run,null);assert.ok(p.state().result);assert.ok(dot(p));
+    p.click('#nav-home');assert.ok(dot(p));
+    p.click('#nav-zones');p.click('#sheet [data-a='+action+']');
+    assert.equal(p.state().result,null);assert.equal(dot(p),false);
+  }
+});
 test('通天塔、破境和问道试炼均自动进行，不显示御剑、撤离或变更战斗的按钮',()=>{
   const {G,role,ui,key}=require('./game-ui.cjs');
   for(const mode of ['tower','trial','vow']){

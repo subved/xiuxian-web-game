@@ -3,12 +3,14 @@
 window.YunGuide=function({G,s,dropPct,divineOdds,n},topic){
   const X=G.X;
   function forgeTable(){
-    let total=0;
+    let stones=0,iron=0;
+    const fees=(ore,gold)=>`<td>${n(ore)} 玄铁<br>${n(gold)} 灵石</td>`;
     const rows=G.forgeCosts.map((cost,i)=>{
-      total+=cost;
-      return `<tr><th scope="row">+${i+1}</th><td>${G.forgeRates[i]}%</td><td>${n(cost)}</td><td>${n(total)}</td></tr>`;
+      const ore=G.ironCosts[i];
+      stones+=cost;iron+=ore;
+      return `<tr><th scope="row">+${i+1}</th><td>${G.forgeRates[i]}%</td>${fees(ore,cost)}${fees(iron,stones)}</tr>`;
     });
-    return '<table class="guideForgeCosts" aria-label="单件装备强化成功率和灵石费用">'+
+    return '<table class="guideForgeCosts" aria-label="单件装备强化成功率、玄铁和灵石费用">'+
       '<thead><tr><th scope="col">升至</th><th scope="col">基础成功率</th><th scope="col">单次消耗</th><th scope="col">最低累计</th></tr></thead>'+
       '<tbody>'+rows.join('')+'</tbody></table>';
   }
@@ -107,7 +109,7 @@ window.YunGuide=function({G,s,dropPct,divineOdds,n},topic){
     ['装备',[
       ['bag','行囊与配装',[
         ['收纳',`行囊有 ${G.BAG} 个装备格。精魄、锻材、神装单独收纳，神装和普通装备共用剑、袍、佩、戒四个部位。一键穿戴按各部位的单件评分选择，可能失去套装加成。点装备可预览换装后的战力。`],
-        ['强化',`新装备从 +0 开始，换装或卸下后保留强化等级。普通装备与神装同价。每级所需玄铁依次为 ${G.ironCosts.join("、")}。境界决定强化上限与每级增幅。`],
+        ['强化','新装备从 +0 开始，换装或卸下后保留强化等级。普通装备与神装同价。境界决定强化上限与每级增幅。下表列出每次强化和从 +0 升至目标等级所需的玄铁与灵石。'],
         ['保底',`每次尝试都扣全额灵石和玄铁，失败保留等级。同一件装备连败 ${G.forgePity} 次后，下次强化必成，仍按原价扣费。换装、重铸和读档保留连败次数，成功后清零。表中最低累计按从 +0 起每级一次成功计算。`],
         ['分解','满包时自动分解多余装备。批量或自动分解会保留已强化、已锁定、方案引用及各部位最高评分装备。手动分解强化装备会失去等级，强化费用不返还。'],
         ['方案','流派配装记录四件装备、心法、灵宠和出招顺序。方案引用的装备不能分解或吞噬。换装保留战斗冷却。']
@@ -132,6 +134,7 @@ window.YunGuide=function({G,s,dropPct,divineOdds,n},topic){
     ['历练',[
       ['zones','秘境与连战',[
         ['连战',`在洞府设置中切换 1 倍和 3 倍速。每回合分别耗时 ${G.turnMs/1000} 秒和 ${G.turnMs/3000} 秒，单次掉率相同。离线固定 1 倍速，每次最多结算 ${G.CAP/3600000} 小时。`],
+        ['秘境红点','战斗进行中或战果尚未关闭时，主界面的「秘境」会亮红点。自动连战时会一直亮。战利品已自动入账，结束后在战果页点「返回秘境」即可消除红点。'],
         ['中途撤退','点战斗页左上角「撤退」立即结束本次秘境，保留所得，未打完的一轮不计胜负。再次进入从第一关开始，沿用原来的连战设置。右上角「×」只回洞府，战斗仍会继续。'],
         ['重试','开启连战时，通关或战败后保留战利品，回满气血，按原难度从第一关重来。想打完本轮再停，可在洞府设置中关闭自动连战。通天塔、破境试炼和问道试炼不连战。'],
         ['敌技','点路线头像可看招式。普通妖兽首回合施法，此后每三回合一次。精英每三回合施法，击败后回复 15% 气血。首领第 2 回合起交替使用两种技能，半血狂暴。大荒泽首领第 20 回合起回血和新护盾减半，第 32 回合起不再回血或补盾。'],
