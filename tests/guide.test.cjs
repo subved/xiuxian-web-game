@@ -153,3 +153,20 @@ test('仙缘各页按相处、结缘、队伍和首领显示规则，确认挑�
   p.click('prep',0);assert.match(find(p,'#popup').textContent,/开战即扣次/);
   p.click('#popup .cross');assert.equal(p.state().bonds.worldDay,-1);
 });
+
+test('世界首领指引与八种杀招共用锁定规则，抗封、余招和系数均有说明',()=>{
+  const s=role(80),p=start(s);
+  p.click('#worldHome');p.click('#sheet .panelHelp');
+  const guide=find(p,'#popup details[open]');
+  assert.equal(guide.dataset.topic,'boss');
+  assert.match(guide.textContent,/单体取 30%.*双人各取 20%.*全队各取 10%/);
+  assert.match(guide.textContent,/蓄势抗封.*伤害减半.*同轮第二名队员.*余招/);
+  const rows=guide.querySelectorAll('.guideBoss tbody tr');
+  assert.equal(rows.length,G.Bonds.worldIds.length);
+  for(const [i,id] of G.Bonds.worldIds.entries()){
+    const spec=G.Bonds.signature(id);
+    assert.ok(rows[i].textContent.includes(G.Bonds.bosses[id][0]));
+    assert.ok(rows[i].textContent.includes(spec.name));
+    assert.equal(rows[i].querySelector('td').textContent,spec.hint);
+  }
+});

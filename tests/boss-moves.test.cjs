@@ -95,10 +95,11 @@ test('天威优先，绝招顺延。合击只打断当前绝招，中途读档�
   const last=tick(s);assert.ok(last.technique.all);assert.ok(last.actors.every(a=>a.hit));
   assert.deepEqual(reload(s),s);
 });
-test('封招与自动合击均可打断，冻结和吸血等附加效果不会穿过打断',()=>{
+test('合击仍可打断冻结，旧版战斗的单次封招仍可打断吸血',()=>{
   const s=trial(1),m=s.bonds.raid;lower(m,64);tick(s);m.charge=3;m.auto=true;
   assert.equal(tick(s).technique.blocked,true);assert.equal(m.team[0].frozen,0);
-  const t=trial(3,2,6),r=t.bonds.raid;
+  const older=trial(3,2,6);older.bonds.raid.rules=70;
+  const t=reload(older),r=t.bonds.raid;
   lower(r,29);tick(t);tick(t);
   // 洛凝月在第三轮施法封招。
   const ev=tick(t);assert.ok(ev.stopped);assert.ok(ev.technique.blocked);
@@ -152,5 +153,40 @@ test('出战预览、气血刻度、蓄势文本、自动打断和战报一致',
   assert.match(q.document.querySelector('#yTell').textContent,/惊雷锁魄.*将自动合击打断/);
   q.step(2600);assert.equal(q.state().bonds.raid.moves.broken,1);
   watchRaid(q);
-  assert.match(q.document.querySelector('#sheet').textContent,/首领绝招 1 次，打断 1 次/);
+  assert.match(q.document.querySelector('.yControls .yReport').textContent,/首领绝招.*成功施放 0 次.*被打断 1 次.*已蓄势未出手 0 次/);
+});
+
+test('新版续战显示已锁定的道友，切换观战速度、收起和重进不改变战果',()=>{
+  const s=trial(3,5),m=s.bonds.raid;
+  m.turn=6;m.team[2].healed=100000;tick(s);
+  assert.deepEqual(m.moves.lock,[2]);
+  const expected=structuredClone(s);completeRaid(expected);
+  const store={[key]:JSON.stringify(s)},p=ui(store);
+  p.click('#worldHome');
+  const find=selector=>p.document.querySelector(selector);
+  assert.ok(find('#sheet.yBossScreen #allianceStage.yWorldStage'));
+  assert.match(find('#yTell').textContent,/冥王夺魄.*苏晚棠/);
+  assert.equal(find('#yWard').hidden,false);
+  assert.match(find('.yLineup .locked').textContent,/苏晚棠/);
+  assert.equal(p.document.querySelectorAll('.yLineup .locked').length,1);
+  p.click('pace');p.click('page',4);
+  assert.equal(find('#sheet.yBossScreen'),null);
+  p.step(5000);
+  assert.deepEqual(p.state().bonds.raid,m);
+  const q=ui(store);q.click('#worldHome');
+  assert.match(q.document.querySelector('#yTell').textContent,/冥王夺魄.*苏晚棠/);
+  watchRaid(q);
+  assert.deepEqual(q.state().bonds.raid,expected.bonds.raid);
+  assert.match(q.document.querySelector('.yControls').textContent,/杀招.*余招.*抵挡封招/s);
+  q.click('finish');assert.equal(q.document.querySelector('#sheet.yBossScreen'),null);
+});
+
+test('进行中的 70 版首领战不显示新抗封、定时杀招或新版全屏控件',()=>{
+  const s=trial(6),m=s.bonds.raid;m.rules=70;m.turn=7;
+  const p=ui({[key]:JSON.stringify(s)});p.click('#worldHome');
+  assert.ok(p.document.querySelector('#allianceStage'));
+  assert.equal(p.document.querySelector('.yBossScreen,#yWard,[data-a=y-pace]'),null);
+  p.step(2600);
+  assert.equal(p.state().bonds.raid.turn,8);
+  assert.equal(p.state().bonds.raid.moves.strikeCast,undefined);
 });

@@ -271,3 +271,195 @@ dialog[data-page=chronicle] .popbody{padding:15px clamp(16px,4vw,25px) 21px}
 .yCharge{display:inline-flex;gap:4px;transform:skewX(-16deg)}
 .yCharge i{width:13px;height:9px;background:#d6dcd3;border:1px solid #9caf9e;border-radius:2px}
 .yCharge .lit{border-color:#9b6422;background:linear-gradient(160deg,#ffe4aa,#d19c4c)}
+
+/* New world encounters have their own full-height stage. Leave the shared
+   sheet, trial benchmark, other activities and saved legacy fights alone. */
+.yRaidRules{font-size:.86rem;color:#446158;margin:8px 0}
+.yRaidRules summary{cursor:pointer;color:#27645b;padding:4px 0}
+.yUI .yRaidBook{max-height:40vh;overscroll-behavior:contain;padding:5px 10px;background:#e9efe8}
+.yReport,.yNotReached{display:block}
+.yNotReached{color:#6d7677;font-size:.82rem}
+#app:has(>.yBossScreen) :is(header,#nav){visibility:hidden}
+.sheet.bondSheet.yBossScreen{
+ inset:0;transform:none;max-height:none;width:100%;height:100%;border:none;border-radius:0;box-shadow:none;z-index:9;
+ background:radial-gradient(ellipse at 50% 48%,#163640,#06141f 90%);overflow:hidden;scrollbar-gutter:auto;
+ padding:var(--top) env(safe-area-inset-right,0px) var(--safe) env(safe-area-inset-left,0px)
+}
+.yRaid{
+ --sun:#ffe1a5;--mint:#8fe2d4;--ivory:#fff9eb;--muted:#bcd2d1;--edge:#37555e;--gutter:clamp(10px,4vw,20px);
+ display:grid;grid-template-areas:"head" "stage" "party";
+ grid-template-columns:minmax(0,1fr);grid-template-rows:108px minmax(0,1fr) 246px;
+ width:min(100%,960px);height:100%;position:relative;margin:auto;isolation:isolate;
+ color:var(--ivory);background:#0a1e29;font:14px/1.4 var(--sans);font-variant-numeric:tabular-nums
+}
+.yRaid button:focus-visible{outline:2px solid var(--mint);outline-offset:-2px}
+.yRaid .yRaidHead{
+ grid-area:head;display:grid;grid-template-rows:1fr 32px 8px 25px;padding:0 var(--gutter);
+ background:linear-gradient(#0b1c2a,#122c39 58%,#0b202c);border-bottom:1px solid #a99468
+}
+.yRaidNav,.yRaidTitle,.yRaidAim,.yRaid .yHealth{display:flex;align-items:center;gap:8px;justify-content:space-between}
+.yRaidNav{margin:0 -5px}
+.yRaidNav h2{letter-spacing:.24em;text-indent:.24em;font:600 14px/1 var(--serif);color:var(--sun)}
+.yRaid .yRaidNav .yBtn{color:var(--muted);min-height:100%;font:13px/1 var(--sans);background:transparent;border:none;box-shadow:none;min-width:58px;padding:0 5px;position:relative}
+.yRaid .yRaidNav .yBtn:after{content:'';position:absolute;inset:0;min-height:44px}
+.yRaid .yRaidNav .yBtn:first-child{justify-content:flex-start}
+.yRaid .yRaidNav .yBtn:last-child{justify-content:flex-end}
+.yRaidTitle{padding-bottom:4px}
+.yRaidTitle h3{color:var(--ivory);font:700 21px/1.2 var(--serif);letter-spacing:.04em}
+.yRaidTitle small{margin-right:auto;color:var(--mint);font-size:12px}
+.yRaid #yRound{font:600 13px/1 var(--sans);color:var(--sun)}
+.yRaid .yBar{background:#304450;margin:0;height:5px}
+.yRaid .yGates{height:100%}
+.yRaid .yGates>i{background:linear-gradient(90deg,#c85b54,#f18d69)}
+.yRaid .yGates b{width:6px;height:6px;top:50%;transform:translate(-50%,-50%) rotate(45deg);background:var(--sun)}
+.yRaid .yHealth{font-size:12px;color:var(--muted);margin:0}
+.yRaid .yHealth strong{font:inherit;color:var(--ivory)}
+.yWorldField{grid-area:stage;position:relative;container-type:size;min-height:0;isolation:isolate;overflow:hidden}
+.yWorldField .yWorldStage{position:absolute;inset:0;aspect-ratio:auto;height:100%;border-radius:0}
+.yWorldStage:after{border-radius:0;box-shadow:inset 0 0 19px #03223862}
+.yWorldField #yWard,.yWorldField .yObstacle{
+ position:absolute;right:12px;top:12px;color:var(--sun);font:600 13px/1.5 var(--sans);
+ border:1px solid #ffdc9ad9;border-radius:5px;background:#0a1e29ed;padding:3px 10px;pointer-events:none
+}
+.yWorldField #yWard:before,.yRaid #yTell:before,.yRaid #yTell:after{
+ content:"";display:inline-block;width:6px;height:6px;transform:rotate(45deg);background:currentColor;margin:0 9px 2px 0
+}
+.yWorldField .yObstacle{left:12px;right:auto;color:var(--mint);border-color:#82c4bcaa}
+.yRaid .yWorldField #yTell[data-ready=yes]:not([hidden]){
+ position:absolute;top:58%;left:50%;transform:translate(-50%,-50%);margin:0;padding:5px 17px;
+ display:grid;gap:1px;text-align:center;pointer-events:none;white-space:normal;
+ width:min(81%,354px);border:1px solid #b4cafa;border-radius:5px;
+ color:#cedaff;background:linear-gradient(110deg,#081625ef,#13213df0,#081625ef);box-shadow:0 4px 16px #0004
+}
+.yRaid #yTell:before,.yRaid #yTell:after{position:absolute;top:calc(50% - 3px);margin:0;left:12px}
+.yRaid #yTell:after{left:auto;right:12px}
+.yRaid #yTell strong{font:700 clamp(16px,4cqh,22px)/1.28 var(--serif);color:var(--sun)}
+.yRaid #yTell span{color:var(--ivory);font:13px/1.35 var(--sans)}
+.yRaid .yRaidParty{
+ grid-area:party;display:grid;grid-template-rows:1fr 1.55fr 1.2fr 1.1fr;align-items:center;
+ padding:0 var(--gutter) 12px;border-top:1px solid #c8a979;background:linear-gradient(#0b2230,#091c26)
+}
+.yRaidAim{font-size:14px}
+.yRaidAim strong{color:var(--sun);font:600 1em/1.3 var(--sans)}
+.yRaidAim span{color:#c1d2ff;text-align:right;font-size:.93em}
+.yRaid #surge:not([hidden]){margin:0;text-align:center;line-height:1.2;padding:6px;font-size:13px}
+.yRaid .yLineup{margin:0;gap:5px;align-self:stretch}
+.yRaid .yLineup>span{
+ padding:4px 6px;gap:5px;min-width:0;justify-content:center;font-size:14px;
+ background:#163342;border-radius:5px;border:1px solid transparent
+}
+.yRaid .yLineup b{font:600 1em/1.2 var(--serif)}
+.yRaid .yLineup small{font:12px/1.25 var(--sans);color:#dbefea}
+.yRaid .yLineup .locked{background:#cd693022;border-color:#efaa77;color:var(--sun)}
+.yRaid .yLineup .down{opacity:.6}
+.yRaid .yLineup .yBar i{background:linear-gradient(90deg,#4eaa99,#8addbd)}
+.yRaid .yAutoFight{gap:10px;background:none;border:0;color:var(--mint);padding:0;flex-wrap:nowrap;white-space:nowrap}
+.yRaid .yAutoFight strong{color:var(--muted);font:13px/1.3 var(--sans)}
+.yRaid .yCharge{transform:none;gap:7px}
+.yRaid .yCharge i{width:7px;height:7px;border:none;border-radius:1px;background:#445c67;transform:rotate(45deg)}
+.yRaid .yCharge i.lit{background:var(--sun)}
+.yRaid :is(.yAutoFight,.yRaidHistory) .yBtn{background:#163642;color:var(--mint);border-color:#52747a;min-height:40px;min-width:44px;padding:4px 10px;font:13px/1.4 var(--sans)}
+.yRaid .yRaidTicker.yBtn{
+ min-height:40px;background:#132f3a;color:var(--ivory);border:1px solid #264451;box-shadow:none;
+ display:flex;justify-content:space-between;gap:6px;font:13px/1.4 var(--sans);padding:7px 10px
+}
+.yRaidTicker span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.yRaidTicker b{color:var(--mint);flex:none;font:inherit}
+.yRaidHistory{display:none}
+.yRaid .yControls{
+ position:absolute;z-index:3;inset:0;display:grid;place-items:center;overflow:auto;overscroll-behavior:contain;
+ padding:12px;background:#051824b5;color:#204441
+}
+.yRaid .yControls.yAfterHit{animation:yOutcome .22s var(--resolve-time) both}
+@keyframes yOutcome{from{opacity:0;visibility:hidden}to{opacity:1;visibility:visible}}
+body.reduce .yRaid .yControls{animation:none}
+@media(prefers-reduced-motion:reduce){.yRaid .yControls.yAfterHit{animation:none}}
+.yRaid .yControls>.yPaper{width:min(100%,550px);margin:auto;background:linear-gradient(145deg,#fdf9eb,#edf4eb);padding:6px 15px 9px;box-shadow:0 12px 35px #030d17aa}
+.yRaid .yStats{font-size:clamp(10px,2.8vw,13px);grid-template-columns:minmax(3em,auto) repeat(3,minmax(0,1fr)) 2.25em;font-variant-numeric:tabular-nums}
+.yRaid .yStats span{word-break:break-all}
+.yRaid .yReport{border-top:1px solid #bcccbf;padding-top:5px;margin-top:5px;color:#215a54}
+/* A narrow portrait keeps the five bars and both controls in view. */
+@media(max-height:759px){
+ .yRaid{grid-template-rows:94px minmax(0,1fr) 185px}
+ .yRaid .yRaidHead{grid-template-rows:1fr 28px 7px 21px}
+ .yRaid .yRaidParty{padding-bottom:6px;grid-template-rows:1fr 55px 45px 40px}
+ .yRaid .yRaidTicker.yBtn{min-height:38px}
+}
+@media(max-height:629px){
+ .yRaid{grid-template-rows:83px minmax(0,1fr) 149px}
+ .yRaid .yRaidHead{grid-template-rows:1fr 24px 6px 20px}
+ .yRaidTitle h3{font-size:17px}
+ .yRaid .yRaidParty{padding-bottom:3px;grid-template-rows:26px 43px 40px 36px}
+ .yRaid .yLineup>span{gap:2px;padding-block:0}
+ .yRaid .yAutoFight .yBtn,.yRaid .yRaidTicker.yBtn{min-height:35px;padding-block:3px}
+ .yRaid #surge:not([hidden]){font-size:12px;padding:3px}
+}
+@media(max-width:374px){
+ .yRaid .yRaidAim,.yRaid .yAutoFight,.yRaid .yAutoFight strong,.yRaid .yLineup>span{font-size:12px}
+ .yRaid .yLineup{gap:3px}
+ .yRaid .yLineup>span{padding-inline:3px}
+ .yRaid .yControls>.yPaper{padding-inline:8px}
+}
+/* On a short landscape phone the battle fills the left side. */
+@media(orientation:landscape) and (max-height:619px){
+ .yRaid{width:100%;grid-template-areas:"stage head" "stage party";grid-template-columns:minmax(0,1fr) clamp(208px,26.54vw,270px);grid-template-rows:94px minmax(0,1fr);--gutter:9px}
+ .yRaid .yRaidHead{grid-template-rows:1fr 23px 6px 20px;border:0}
+ .yRaidTitle{gap:4px}
+ .yRaidTitle h3{font-size:16px}
+ .yRaidTitle small{font-size:11px}
+ .yRaid #yRound,.yRaid .yHealth{font-size:11px}
+ .yRaidNav h2{font-size:12px;letter-spacing:0;text-indent:0}
+ .yRaid .yRaidNav .yBtn{min-width:44px;font-size:12px}
+ .yRaid .yRaidParty{grid-template-rows:43px minmax(0,1fr) 46px 40px;border-color:var(--edge);padding-bottom:4px}
+ .yRaid .yRaidAim{display:grid;gap:1px;font-size:12px}
+ .yRaid .yRaidAim span{text-align:left;font-size:12px}
+ .yRaid .yLineup{flex-direction:column;gap:2px}
+ .yRaid .yLineup>span{min-height:0;display:grid;grid-template-columns:3.4em minmax(0,1fr) 3.6em;font-size:12px;gap:4px;padding:0 3px}
+ .yRaid .yLineup small{font-size:11px;text-align:right}
+ .yRaid .yAutoFight{gap:6px}
+ .yRaid .yAutoFight strong{font-size:11px;margin:0}
+ .yRaid .yAutoFight>span:first-child{display:none}
+ .yRaid .yAutoFight .yBtn{padding-inline:6px;min-height:39px}
+ .yRaid .yRaidTicker.yBtn{font-size:12px;padding-inline:6px}
+}
+@media(orientation:landscape) and (max-height:330px){
+ .yRaid{grid-template-rows:81px minmax(0,1fr)}
+ .yRaid .yRaidParty{grid-template-rows:36px minmax(0,1fr) 42px 36px}
+}
+/* Desktop keeps the log in sight, without covering the actors. */
+@media(min-width:1020px) and (min-height:620px){
+ .yRaid{width:min(100%,1240px);grid-template-areas:"head log" "stage log" "party log";grid-template-columns:minmax(0,1fr) clamp(228px,22.58vw,280px);grid-template-rows:84px minmax(0,1fr) 98px}
+ .yRaid .yRaidHead{grid-template-columns:auto 1fr;grid-template-rows:1fr 8px 25px;column-gap:30px;align-items:center}
+ .yRaid .yGates,.yRaid .yHealth{grid-column:1/-1}
+ .yRaidNav{gap:22px}
+ .yRaid .yRaidNav .yBtn{min-height:38px}
+ .yRaidTitle{padding:0}
+ .yRaid .yRaidParty{grid-template-columns:minmax(0,1fr) 280px;grid-template-rows:35px 1fr;padding-bottom:9px;column-gap:18px}
+ .yRaid .yLineup{grid-column:1;grid-row:2}
+ .yRaid .yLineup>span{gap:3px}
+ .yRaid .yAutoFight{grid-column:2;grid-row:1/3}
+ .yRaid .yRaidTicker.yBtn{display:none}
+ .yRaidHistory{display:flex;flex-direction:column;gap:10px;grid-area:log;min-height:0;border-left:1px solid var(--edge);background:#0e2531;padding:16px}
+ .yRaidHistory h3{font:600 18px/1.5 var(--serif);letter-spacing:.12em;color:var(--sun)}
+ .yRaidHistory .yLog{max-height:none;flex:1;line-height:1.6;scrollbar-width:thin;color:var(--muted);font-size:13px}
+ .yRaidHistory .yLog p{margin:0;padding:8px 0;border-bottom:1px solid #8fabae21}
+ .yRaidHistory .yLog .yMoveLog{color:var(--sun)}
+ .yRaidHistory .yLog .yBlockLog{color:var(--mint)}
+}
+@container (min-aspect-ratio: 23 / 20){
+ .yRaid .yWorldField #yTell[data-ready=yes]:not([hidden]){left:3%;top:7%;transform:none;width:42%}
+ .yRaid #yTell strong{font-size:clamp(14px,3cqh,21px)}
+ .yWorldField .yObstacle{top:48px;left:auto;right:12px;font-size:12px}
+}
+@container (max-height:365px){
+ .yRaid #yTell span{font-size:12px}
+ .yWorldField #yWard,.yWorldField .yObstacle{font-size:11px;top:6px;padding:2px 6px}
+ .yWorldField #yWard{right:6px}
+ .yWorldField .yObstacle{left:auto;right:6px;top:34px}
+}
+@container (max-height:415px) and (max-aspect-ratio:23 / 20){
+ .yRaid .yWorldField #yTell[data-ready=yes]:not([hidden]){top:59%;padding:4px 10px;width:92%;display:flex;justify-content:center;align-items:center;gap:7px}
+ .yRaid #yTell:before,.yRaid #yTell:after{display:none}
+ .yRaid #yTell strong{font-size:14px;flex-shrink:0}
+ .yRaid #yTell span{font-size:12px;line-height:1.25}
+}

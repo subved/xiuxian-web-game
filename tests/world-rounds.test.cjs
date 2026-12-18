@@ -22,7 +22,7 @@ test('八位首领的实战和试阵都限三十轮，按原固定属性增强�
     const live=party(size),practice=structuredClone(live);
     assert.ok(B.begin(G,live,0,id));assert.ok(B.begin(G,practice,0,id,0,true));
     const m=live.bonds.raid;
-    assert.equal(m.cap,30);assert.equal(m.rules,70);
+    assert.equal(m.cap,30);assert.equal(m.rules,74);
     assert.equal(m.max,Math.round(B.v65WorldHP(id)*hp[i]/100));
     assert.equal(m.power,Math.round(B.v65WorldPower(id)*115/100));
     assert.deepEqual({...m,drill:true},practice.bonds.raid);

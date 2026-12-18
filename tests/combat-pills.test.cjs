@@ -93,7 +93,7 @@ test('世界首领沿用个人属性和协战倍率，金身只保护本人，�
     assert.equal(m.magic.kit.gold,d===4);assert.equal(m.magic.stats.crit,st.crit);
     m.turn=2;B.turn(G,t);
     for(const u of m.team){
-      const raw=Math.max(1,m.power*.84-u.def);
+      const raw=Math.max(1,m.power*.84*1.05-u.def);
       assert.equal(u.taken,Math.round(raw*(u.id===-1&&d===4?.94:1)));
     }
     m.magic.kit.gold=2;assert.throws(()=>reload(t));

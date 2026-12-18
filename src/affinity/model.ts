@@ -48,9 +48,16 @@ export interface Unit {
   id:number; hp:number;max:number; atk:number; def:number;plan:number; role:number;skill:number;
   dealt:number;taken:number;healed:number;control:number;guard:number;revived:boolean;frozen:number;
 }
+export interface BossProgress {
+  reached:number;used:number;broken:number;style?:number;potency?:number;
+  // V20.74 stores team slots between the warning and impact. A pending
+  // echo and a resolved echo are mutually exclusive, even across reloads.
+  lock?:number[];echo?:{index:number;due:number};echoResult?:'cast'|'blocked';
+  resisted?:number;strikeCast?:number;strikeBroken?:number;
+}
 export interface Match {
-  moves?:{reached:number;used:number;broken:number;style?:number;potency?:number};
-  rules?:56|64|65|70;goldPill?:true;teamDamage?:number;magic?:Magic;archived?:Magic;bleed?:{slot:number;turns:number};
+  moves?:BossProgress;
+  rules?:56|64|65|70|74;goldPill?:true;teamDamage?:number;magic?:Magic;archived?:Magic;bleed?:{slot:number;turns:number};
   petRestored?:true;
   difficulty?:number; drill?:boolean; formation?:number; peak?:number;
   tally?:{uses:number;damage:number;blocked:number};

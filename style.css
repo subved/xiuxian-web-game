@@ -332,6 +332,7 @@ dialog[data-page="guide"] .popbody{padding:14px clamp(12px,4vw,22px) 18px}
 .guideChapters tbody th{color:var(--pine);font-family:var(--serif)}
 .guideChapters tbody tr:nth-child(even){background:#e6ede769}
 .guideChapters tbody td:last-child{color:var(--muted)}
+.guideBoss th:first-child{width:38%}.guideBoss tbody td{text-align:left;padding-inline:10px}
 .guideGifts tbody td.sent{color:var(--jade);font-weight:600}
 .facts{display:grid;grid-template-columns:repeat(2,1fr);gap:10px 20px;margin-top:14px;padding:12px;border-radius:8px;background:#e6f2ec}
 .facts span{display:flex;justify-content:space-between;align-items:center;gap:4px;color:var(--muted);font-size:.9rem}

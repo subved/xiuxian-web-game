@@ -1024,6 +1024,109 @@ var YunBuild = (function(exports) {
         break;
     }
   }
+  const surgeAt = (m, t = m.turn + 1) => !!m.difficulty && t >= 5 && t % 4 === 1;
+  const percentages = { single: 30, pair: 20, all: 10 };
+  function strike(name, scope, hint) {
+    return { name, scope, hint, percent: percentages[scope] };
+  }
+  const strikes = {
+    8: strike("裂月噬心", "single", "护盾最高，同值时优先气血比例低者"),
+    0: strike("万根锁魂", "pair", "当前气血最高的两人"),
+    1: strike("冰棺沉渊", "pair", "累计输出最高的两人"),
+    2: strike("赤羽坠日", "all", "全体存活队员"),
+    3: strike("冥王夺魄", "single", "治疗量最高，同值时优先气血比例低者"),
+    4: strike("镇岳沉碑", "single", "优先体修，再选防御最高者"),
+    5: strike("刹那千年", "pair", "气血比例最低的两人"),
+    6: strike("九霄劫雷", "all", "全体存活队员")
+  };
+  const signature = (id) => strikes[id];
+  const fraction = (u) => u.hp / u.max;
+  function compare(id, a, b) {
+    switch (id) {
+      case 8:
+        return b.guard - a.guard || fraction(a) - fraction(b);
+      case 0:
+        return b.hp - a.hp;
+      case 1:
+        return b.dealt - a.dealt;
+      case 3:
+        return b.healed - a.healed || fraction(a) - fraction(b);
+      case 4:
+        return Number(b.role === 1) - Number(a.role === 1) || b.def - a.def;
+      case 5:
+        return fraction(a) - fraction(b);
+      default:
+        return 0;
+    }
+  }
+  const livingSlots = (m) => m.team.map((_, i) => i).filter((i) => m.team[i].hp > 0);
+  function selectTargets(m) {
+    const spec = signature(m.target);
+    if (!spec) return [];
+    const slots = livingSlots(m);
+    if (spec.scope === "all") return slots;
+    slots.sort((a, b) => compare(m.target, m.team[a], m.team[b]) || a - b);
+    return slots.slice(0, spec.scope === "single" ? 1 : 2);
+  }
+  function preview(m) {
+    var _a, _b;
+    const q = m.moves, t = m.turn + 1;
+    if (m.rules !== 74 || !q || m.status || !m.hp || t > m.cap || surgeAt(m, t)) return;
+    const original = chargedMove(m);
+    if (!original && (t === 8 || t === 18)) {
+      const spec = signature(m.target);
+      if (!spec) return;
+      return {
+        kind: "strike",
+        index: t === 8 ? 0 : 1,
+        name: spec.name,
+        hint: spec.hint,
+        all: spec.scope === "all",
+        targets: (_b = (_a = q.lock) == null ? void 0 : _a.slice()) != null ? _b : selectTargets(m),
+        percent: spec.percent * (t === 8 ? 0.5 : 1),
+        resist: true
+      };
+    }
+    if (!original && (!q.echo || q.echo.due > t)) return;
+    const index = original ? q.used : q.echo.index, move2 = original != null ? original : bossMoves(m.target)[index];
+    const all = move2.aim === "all";
+    return {
+      kind: original ? "health" : "echo",
+      index,
+      name: move2.name,
+      all,
+      targets: all ? livingSlots(m) : [],
+      percent: 0,
+      hint: original ? move2.hint : "半威力余招，可封招打断，无附加效果",
+      resist: !!original
+    };
+  }
+  function impact(m, cue, blocked, resisted) {
+    var _a, _b, _c;
+    const q = m.moves;
+    let targets;
+    if (cue.kind === "strike") {
+      targets = cue.targets.filter((i) => m.team[i].hp > 0);
+      if (blocked) q.strikeBroken = ((_a = q.strikeBroken) != null ? _a : 0) + 1;
+      else if (targets.length) q.strikeCast = ((_b = q.strikeCast) != null ? _b : 0) + 1;
+    } else {
+      const move2 = bossMoves(m.target)[cue.index];
+      targets = cue.all ? livingSlots(m) : [m.team.indexOf(aimAt(move2, m.team.filter((u) => u.hp > 0)))];
+      if (cue.kind === "echo") {
+        delete q.echo;
+        q.echoResult = blocked ? "blocked" : "cast";
+      } else if (!blocked) delete q.echo;
+      else if (cue.index === 0 && m.turn + 2 <= m.cap) q.echo = { index: cue.index, due: m.turn + 2 };
+    }
+    if (resisted) q.resisted = ((_c = q.resisted) != null ? _c : 0) + 1;
+    return { ...cue, targets, blocked, resisted, empty: !targets.length };
+  }
+  function strikeDamage(cue, u, power) {
+    const factor = cue.index === 0 ? 0.5 : 1;
+    const rate = cue.percent / (100 * factor);
+    const hit2 = Math.max(0, power + u.hp * rate - u.def * 0.5);
+    return Math.min(u.max * 0.35, hit2) * factor * (cue.resisted ? 0.5 : 1);
+  }
   const write = (m, msg) => {
     m.logs.unshift("第 " + m.turn + " 轮 · " + msg);
     if (m.logs.length > 48) m.logs.pop();
@@ -1045,7 +1148,7 @@ var YunBuild = (function(exports) {
     u.taken += hit2;
     return hit2;
   }
-  function hit(m, u, n, swarm = false) {
+  function hit(m, u, n, history, swarm = false) {
     var _a;
     let d = Math.round(n);
     if (swarm && m.minions > 0) {
@@ -1059,7 +1162,15 @@ var YunBuild = (function(exports) {
       m.shield -= shield;
       d -= shield;
       if (m.teamDamage === void 0) u.dealt += shield;
-      if (m.formation === void 0 && m.kind === 0 && m.target === 4) hurt(u, shield * (m.moves ? 0.13 : 0.18));
+      if (m.formation === void 0 && m.kind === 0 && m.target === 4) {
+        let recoil = Math.round(shield * (m.moves ? 0.13 : 0.18));
+        if (m.rules === 74) {
+          const spent = history[m.team.indexOf(u)];
+          recoil = Math.min(recoil, Math.round(u.max * 0.12) - spent.recoil);
+          spent.recoil += recoil;
+        }
+        hurt(u, recoil);
+      }
     }
     d = Math.min(m.hp, d);
     m.hp -= d;
@@ -1085,18 +1196,29 @@ var YunBuild = (function(exports) {
       guard: u.guard,
       revived: u.revived,
       cast: false,
-      hit: false
+      hit: false,
+      recoil: 0
     }));
   }
-  function alliesAttack(G, s, m, z, t, history) {
+  function alliesAttack(G, s, m, z, t, history, cue) {
     var _a, _b;
-    let stop = false;
+    let stop = false, resisted;
+    function seal(u) {
+      if ((cue == null ? void 0 : cue.resist) && !m.combo && !resisted) {
+        resisted = u;
+        return;
+      }
+      if (u !== resisted) {
+        stop = true;
+        u.control++;
+      }
+    }
     const allies = alive(m);
     if (m.combo) {
       const lead = allies[0], type = m.pair === -2 ? 5 : (_a = linkKinds[m.pair]) != null ? _a : -1;
       m.charge = 0;
       const before = lead.dealt;
-      hit(m, lead, allies.reduce((v, u) => v + u.atk, 0) * (type === 0 ? 2 : type === -1 ? 0.65 : 1.14), true);
+      hit(m, lead, allies.reduce((v, u) => v + u.atk, 0) * (type === 0 ? 2 : type === -1 ? 0.65 : 1.14), history, true);
       if (m.tally) {
         m.tally.uses++;
         m.tally.damage += lead.dealt - before;
@@ -1140,7 +1262,7 @@ var YunBuild = (function(exports) {
           def: Math.round(m.power * 0.9),
           boss: m.kind !== 3,
           elite: false,
-          move: t % 3 === 0 || surgeAt(m, t) || !!chargedMove(m)
+          move: t % 3 === 0 || surgeAt(m, t) || !!cue || !!chargedMove(m)
         });
         if (frozen) {
           history[0].cast = false;
@@ -1148,10 +1270,7 @@ var YunBuild = (function(exports) {
         }
         history[0].cast = cast.id !== void 0;
         if (cast.heal) heal(u, u, cast.heal);
-        if (cast.stun) {
-          stop = true;
-          u.control++;
-        }
+        if (cast.stun) seal(u);
         const title = cast.id === void 0 ? "普攻" : G.spells[cast.id].name;
         if (cast.id !== void 0 || cast.notes.length) write(m, "主角 · " + title + (cast.critical ? "暴击" : "") + " " + cast.notes.join(" · "));
         dmg = cast.damage;
@@ -1187,10 +1306,7 @@ var YunBuild = (function(exports) {
           }
           if (u.role === 3) {
             if (u.id === 8) m.burn = 3;
-            else {
-              stop = true;
-              u.control++;
-            }
+            else seal(u);
           }
           if (u.role === 5) m.poison = 3;
           if (u.role === 6) {
@@ -1205,18 +1321,18 @@ var YunBuild = (function(exports) {
           write(m, user(u) + " · " + roster[u.id].skill);
         }
       }
-      hit(m, u, dmg * (1 + aura + (m.weaken ? 0.2 : 0)), u.plan === 1);
+      hit(m, u, dmg * (1 + aura + (m.weaken ? 0.2 : 0)), history, u.plan === 1);
     }
     const first = alive(m)[0];
     if (m.hp && first && (m.poison || m.burn)) {
-      hit(m, first, m.max * ((m.poison ? 0.015 : 0) + (m.burn ? 0.018 : 0)));
+      hit(m, first, m.max * ((m.poison ? 0.015 : 0) + (m.burn ? 0.018 : 0)), history);
       if (m.poison) m.poison--;
       if (m.burn) m.burn--;
     }
-    return { stop, aura, protector, cast };
+    return { stop, aura, protector, cast, resisted };
   }
-  function retaliate(m, z, t, aura, protector, history, cast, move2) {
-    var _a, _b, _c, _d, _e, _f, _g;
+  function retaliate(m, z, t, aura, protector, history, cast, move2, action) {
+    var _a, _b, _c, _d, _e, _f, _g, _h;
     const live = alive(m), strong = t % 3 === 0;
     const pressure = m.rules !== void 0 && z >= 0 ? t >= 11 ? 30 : t >= 6 ? 15 : 0 : 0;
     if (pressure && (t === 6 || t === 11)) write(m, "首领威压 · 攻击提高 " + pressure + "%");
@@ -1233,9 +1349,14 @@ var YunBuild = (function(exports) {
       }
     }
     const surge = surgeAt(m, t), all = strong || m.phase === 2 || surge;
+    const ordinary = m.rules === 74 && m.moves && !action && !surge;
+    const scale = ordinary ? all ? 1.05 : 1.1 : 1;
+    const strikeCue = (action == null ? void 0 : action.kind) === "strike" && !action.blocked ? action : void 0;
+    const echo = (action == null ? void 0 : action.kind) === "echo";
     const target = (protector == null ? void 0 : protector.hp) ? protector : live[t % live.length];
     const marked = move2 ? aimAt(move2, live) : target;
-    m.event = m.team.indexOf(marked) + 1;
+    m.event = ((_a = strikeCue == null ? void 0 : strikeCue.targets[0]) != null ? _a : m.team.indexOf(marked)) + 1;
+    const losses = [], others = [];
     let total = 0, back = 0;
     const howl = z === 8 && t % 3 === 1, bite = z === 8 && t % 3 === 2;
     if (howl) write(m, "狼啸 · 接下来两次攻击威力 +18%");
@@ -1245,34 +1366,45 @@ var YunBuild = (function(exports) {
     }
     for (const v of live) {
       const power = m.power * (1 + pressure / 100) * (1 + m.phase * 0.18) * (m.weaken ? 0.77 : 1) * (1 - aura) * (m.ward ? 0.96 : 1) * (z === 8 && !howl ? 1.18 : 1);
-      const direct = all || target === v ? Math.max(1, power * (all ? 0.84 : 1.22) - v.def) : 0;
+      const slot = m.team.indexOf(v);
+      let direct = all || target === v ? Math.max(1, power * (all ? 0.84 : 1.22) * scale - v.def) : 0;
+      const selected = strikeCue == null ? void 0 : strikeCue.targets.includes(slot);
+      if (strikeCue && selected) {
+        v.guard = Math.round(v.guard * 0.5);
+        direct = Math.max(direct, strikeDamage(strikeCue, v, power));
+      }
       const struck = !!move2 && (move2.aim === "all" || v === marked);
-      history[m.team.indexOf(v)].hit = all || target === v || struck;
-      if (struck && move2.effect === "dispel") {
+      history[slot].hit = all || target === v || struck || !!selected;
+      if (!echo && struck && move2.effect === "dispel") {
         v.guard = 0;
-        const weave = (_b = (_a = m.magic) != null ? _a : m.archived) == null ? void 0 : _b.weave;
+        const weave = (_c = (_b = m.magic) != null ? _b : m.archived) == null ? void 0 : _c.weave;
         if (v.id < 0 && weave) delete weave.shell;
       }
-      const specialHit = struck ? moveHit(m, move2, v, power) : 0;
+      const specialHit = struck ? moveHit(m, move2, v, power) * (echo || (action == null ? void 0 : action.resisted) ? 0.5 : 1) : 0;
       const mitigation = v.id < 0 && cast ? cast.guard : 1;
       const extra = surge ? Math.round(v.max * (m.difficulty === 2 ? 0.23 : 0.15) * mitigation) : 0;
       const bleed = m.bleed && m.team[m.bleed.slot] === v ? v.max * 0.035 : 0;
-      let strike = (direct + specialHit + bleed + (z === 2 ? v.max * 0.035 : 0) + (m.minions ? m.power * 0.26 : 0)) * mitigation;
-      const w = (_d = (_c = m.magic) != null ? _c : m.archived) == null ? void 0 : _d.weave;
+      let strike2 = (direct + specialHit + bleed + (z === 2 ? v.max * 0.035 : 0) + (m.minions ? m.power * 0.26 : 0)) * mitigation;
+      const w = (_e = (_d = m.magic) != null ? _d : m.archived) == null ? void 0 : _e.weave;
       if (v.id < 0 && (w == null ? void 0 : w.shell)) {
-        const blocked = Math.min(w.shell, Math.round(strike));
+        const blocked = Math.min(w.shell, Math.round(strike2));
         w.shell -= blocked;
-        strike = Math.max(0, strike - blocked);
+        strike2 = Math.max(0, strike2 - blocked);
       }
       if (m.combo && extra && m.tally) {
         const damage = (n) => Math.min(v.hp, Math.max(0, Math.round(n) - v.guard));
-        m.tally.blocked += damage(strike + extra) - damage(strike);
+        m.tally.blocked += damage(strike2 + extra) - damage(strike2);
       }
-      const lost = hurt(v, strike + (m.combo ? 0 : extra));
+      const lost = hurt(v, strike2 + (m.combo ? 0 : extra));
+      if (action && !action.blocked && history[slot].hit) {
+        const label = user(v) + (lost ? " −" + lost : " 未损血");
+        if (struck || selected) losses.push(label);
+        else others.push(label);
+      }
       total += lost;
       if (v.id < 0) {
         if (cast && lost) back = cast.thorns + Math.round(lost * cast.reflect);
-        if (!v.hp && !m.phoenix && ((_g = (_f = (_e = m.magic) != null ? _e : m.archived) == null ? void 0 : _f.kit) == null ? void 0 : _g.companion) === 6) {
+        if (!v.hp && !m.phoenix && ((_h = (_g = (_f = m.magic) != null ? _f : m.archived) == null ? void 0 : _g.kit) == null ? void 0 : _h.companion) === 6) {
           m.phoenix = true;
           v.hp = Math.ceil(v.max * 0.35);
           write(m, "神凰涅槃 · 重燃生机");
@@ -1281,20 +1413,24 @@ var YunBuild = (function(exports) {
     }
     if (m.bleed && !--m.bleed.turns) delete m.bleed;
     if (back) {
-      hit(m, m.team[0], back);
+      hit(m, m.team[0], back, history);
       write(m, "主角 · 反震 " + back);
     }
     if (surge) write(m, m.combo ? "合击抵消天威" : "天威降临 · 全队受创");
     if (z === 3 && strong && m.hp) m.hp = Math.min(m.max, m.hp + total);
-    if (move2) {
-      if (m.hp) applyMove(m, move2, marked, total);
+    if (move2 && m.hp && !echo) applyMove(m, move2, marked, total);
+    if (action && !action.blocked) {
+      if (others.length) write(m, (all ? "同轮群攻" : "同轮普攻") + " · " + others.join("、"));
+      const label = echo ? "余招" : strikeCue ? "杀招" : "绝招";
+      write(m, label + " · " + action.name + " · " + (action.empty ? "目标已倒下，未命中" : losses.join("、")));
+    } else if (move2) {
       write(m, move2.name + " · " + (move2.aim === "all" ? "全队" : user(marked)) + " · 本轮伤害 " + total);
     }
-    if (strong && z >= 0) write(m, bosses[z][2] + " · 伤害 " + total);
+    if (strong && z >= 0) write(m, bosses[z][2] + (action ? " · 本轮合计损血 " : " · 伤害 ") + total);
   }
-  const surgeAt = (m, t = m.turn + 1) => !!m.difficulty && t >= 5 && t % 4 === 1;
   function resolveRound(G, s, m) {
     var _a, _b;
+    const cue = preview(m);
     const t = ++m.turn, z = m.kind === 0 && m.formation === void 0 ? m.target : -1;
     if (m.formation === 0 && t > 1 && t % 3 === 1) {
       m.shield = Math.round(m.max * 0.14);
@@ -1304,21 +1440,32 @@ var YunBuild = (function(exports) {
     m.combo = m.charge >= 3;
     m.event = 0;
     const q = m.moves, armed = surgeAt(m, t) ? void 0 : chargedMove(m);
+    if (q == null ? void 0 : q.lock) delete q.lock;
     const prior = (_a = q == null ? void 0 : q.reached) != null ? _a : 0;
     const before = m.teamDamage;
-    const { stop, aura, protector, cast } = alliesAttack(G, s, m, z, t, history);
+    const { stop, aura, protector, cast, resisted } = alliesAttack(G, s, m, z, t, history, cue);
     let technique;
+    let chargeMove;
     if (m.hp && alive(m).length) {
+      const blocked = stop || m.combo;
+      if (cue) {
+        chargeMove = impact(m, cue, blocked, !!resisted);
+        if (resisted) write(m, user(resisted) + "的封招被抵挡" + (blocked ? "" : " · 本次招式伤害减半"));
+        if (blocked) {
+          const reason = m.combo ? "合击" : resisted ? "双人封招" : "封招";
+          write(m, reason + "打断 · " + (cue.kind === "echo" ? "余招 " : "") + cue.name);
+        }
+      }
       if (q && armed) {
         q.used++;
-        const blocked = stop || m.combo;
         technique = { index: q.used - 1, name: armed.name, blocked, all: armed.aim === "all" };
         if (blocked) {
           q.broken++;
-          write(m, (stop ? "封招" : "合击") + "打断 · " + armed.name);
+          if (!cue) write(m, (stop ? "封招" : "合击") + "打断 · " + armed.name);
         }
       }
-      if (!stop) retaliate(m, z, t, aura, protector, history, cast, m.combo ? void 0 : armed);
+      const move2 = (cue == null ? void 0 : cue.kind) === "echo" ? bossMoves(z)[cue.index] : armed;
+      if (!stop) retaliate(m, z, t, aura, protector, history, cast, m.combo ? void 0 : move2, chargeMove);
     }
     const deltas = m.team.map((u, i) => u.dealt - history[i].damage);
     m.focus = deltas.reduce((best, v, i) => v > deltas[best] ? i : best, 0);
@@ -1330,8 +1477,20 @@ var YunBuild = (function(exports) {
     if (m.weaken) m.weaken--;
     if ((armed == null ? void 0 : armed.effect) !== "delay" || !technique || technique.blocked) m.charge = Math.min(3, m.charge + 1);
     write(m, (stop ? "封招成功 · " : "") + "敌方气血 " + (m.hp > start ? "+" : "−") + Math.abs(start - m.hp));
-    if (q && q.reached > prior && m.hp && t < m.cap && alive(m).length) {
+    const finished = !m.hp || !alive(m).length || t >= m.cap;
+    if (q && q.reached > prior && !finished) {
       for (let i = prior; i < q.reached; i++) write(m, "气血降至 " + thresholds[i] + "% · " + bossMoves(z)[i].name + "蓄势");
+    }
+    if (q && m.rules === 74) {
+      if (finished) delete q.echo;
+      else if (t === 7 || t === 17 || q.echo) {
+        const next2 = preview(m);
+        if ((next2 == null ? void 0 : next2.kind) === "strike") {
+          q.lock = next2.targets;
+          const names = next2.targets.map((i) => user(m.team[i])).join("、");
+          write(m, next2.name + "蓄势 · 锁定" + names + " · 当前气血 " + next2.percent + "% · 抗封 1 次");
+        } else if ((next2 == null ? void 0 : next2.kind) === "echo") write(m, next2.name + "余招蓄势 · 半威力，可打断");
+      }
     }
     const actors = m.team.map((u, i) => {
       const prev = history[i], taken = u.taken - prev.taken;
@@ -1353,6 +1512,7 @@ var YunBuild = (function(exports) {
     return {
       turn: t,
       technique,
+      ...chargeMove && { chargeMove },
       combo: m.combo,
       focus: m.focus,
       reply: m.event - 1,
@@ -1363,7 +1523,7 @@ var YunBuild = (function(exports) {
       damage: before === void 0 ? Math.max(0, start - m.hp) : m.teamDamage - before,
       defeated: !m.hp,
       rebirth: z === 2 && phase === 0 && m.phase === 1,
-      finished: !m.hp || !alive(m).length || t >= m.cap
+      finished
     };
   }
   function join(s, i) {
@@ -1464,7 +1624,7 @@ var YunBuild = (function(exports) {
     const max = kind === 0 ? worldHP(target) : Math.round(base * (kind === 3 ? 660 + realm * 1280 : kind === 1 ? 2340 + realm * 2230 : 3e3 + realm * 3220));
     const art = (_b = s.active[0]) != null ? _b : -1;
     const m = {
-      rules: world ? 70 : 65,
+      rules: world ? 74 : 65,
       magic,
       kind,
       target,
@@ -1607,10 +1767,12 @@ var YunBuild = (function(exports) {
     lock,
     nameOf,
     plan,
+    preview,
     previousWorldHP,
     previousWorldPower,
     prize,
     progress,
+    signature,
     surgeAt,
     thresholds,
     trialLevel,
@@ -1636,10 +1798,29 @@ var YunBuild = (function(exports) {
     const scale = m.magic ? (_a = [100, 100, 75, 85, 95, 100][m.team.length]) != null ? _a : 100 : 100;
     return Math.round(base * healthScale[m.difficulty] * scale / 100);
   }
+  function validCharges(m, q) {
+    const { lock: lock2, echo, echoResult, resisted, strikeCast, strikeBroken } = q;
+    if (m.rules !== 74) return [lock2, echo, echoResult, resisted, strikeCast, strikeBroken].every((v) => v === void 0);
+    const live = !m.status && m.hp > 0 && m.team.some((u) => u.hp > 0);
+    if (live && (m.turn === 7 || m.turn === 17) && q.used === q.reached) {
+      const slots = selectTargets(m);
+      if (!Array.isArray(lock2) || lock2.length !== slots.length || slots.some((slot, i) => lock2[i] !== slot)) return false;
+    } else if (lock2 !== void 0) return false;
+    const strikes2 = Number(m.turn >= 8) + Number(m.turn >= 18);
+    if (strikeCast !== void 0 && !num(strikeCast, strikes2) || strikeBroken !== void 0 && !num(strikeBroken, strikes2 - (strikeCast != null ? strikeCast : 0)) || resisted !== void 0 && !num(resisted, q.used + strikes2)) return false;
+    if (echoResult !== void 0 && (!q.broken || m.turn < 4 || echoResult !== "cast" && echoResult !== "blocked")) return false;
+    if (echo !== void 0) {
+      if (!live || !echo || echo.index !== 0 || echoResult !== void 0 || !q.broken || q.used !== q.broken || !num(echo.due, Math.min(m.cap, m.turn + 2), 4) || surgeAt(m, echo.due - 2)) return false;
+      let remaining = q.used - 1;
+      for (let t = echo.due; t <= m.turn; t++)
+        if (!surgeAt(m, t) && t !== 8 && t !== 18 && --remaining < 0) return false;
+    } else if (live && m.turn + 2 <= m.cap && q.broken && q.used === q.broken && echoResult === void 0) return false;
+    return true;
+  }
   function validFight(m, b) {
     var _a, _b, _c, _d;
     const form = m == null ? void 0 : m.formation;
-    const currentWorld = (m == null ? void 0 : m.rules) === 70;
+    const currentWorld = (m == null ? void 0 : m.rules) === 70 || (m == null ? void 0 : m.rules) === 74;
     if (currentWorld && (m.kind !== 0 || form !== void 0 || !m.status && m.turn >= worldRounds)) return false;
     if (form !== void 0 && (!num(form, 2) || !m.drill || m.difficulty !== 0 || m.target !== formations[form].boss)) return false;
     const cap = form !== void 0 ? formations[form].cap : currentWorld ? worldRounds : (m == null ? void 0 : m.kind) === 0 ? 15 : 10;
@@ -1682,7 +1863,7 @@ var YunBuild = (function(exports) {
     }
     for (const k of ["combo", "auto", "first"]) if (typeof m[k] !== "boolean") return false;
     if (![m.power, m.shield, m.minions, m.poison, m.burn, m.phase, m.weaken, m.mastery, m.tactic, m.ward].every((n) => num(n))) return false;
-    return m.team.every((u) => u && num(u.id, last, -1) && (u.id === -1 || b.people[u.id]) && num(u.hp, u.max) && num(u.max) && u.max > 0 && num(u.plan, 6) && num(u.role, 7) && typeof u.revived === "boolean" && [u.atk, u.def, u.skill, u.dealt, u.taken, u.healed, u.control, u.guard, u.frozen].every((n) => num(n))) && unique(m.team.map((u) => u.id));
+    return m.team.every((u) => u && num(u.id, last, -1) && (u.id === -1 || b.people[u.id]) && num(u.hp, u.max) && num(u.max) && u.max > 0 && num(u.plan, 6) && num(u.role, 7) && typeof u.revived === "boolean" && [u.atk, u.def, u.skill, u.dealt, u.taken, u.healed, u.control, u.guard, u.frozen].every((n) => num(n))) && unique(m.team.map((u) => u.id)) && (!m.moves || validCharges(m, m.moves));
   }
   function validatePartners(b, clock) {
     const valid = (m) => num(m.wedding, clock) && typeof m.dual === "boolean" && num(m.home, 2) && num(m.pledge, 14) && num(m.decor) && num(m.petals);

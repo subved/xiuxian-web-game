@@ -98,7 +98,7 @@ for(const fps of [30,60])for(const quick of [false,true]){
     assert.equal(label,get('#yComboLabel'));
     tick(quick?18000:44000);
     assert.equal(t.events.length,30);assert.ok(t.events.some(e=>e.combo));
-    assert.equal(get('#yRound').textContent,'30 / 30 轮');
+    assert.equal(get('#yRound').textContent,'第 30 / 30 轮');
     const strikes=t.events.filter(e=>e.reply>=0);
     assert.equal(strikes.length,30);
     for(const e of strikes)assert.ok(t.poses.get(e.turn)?.has(1),'missing counter '+e.turn);

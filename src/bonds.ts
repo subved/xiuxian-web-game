@@ -4,6 +4,7 @@ import * as M from './affinity/model';
 import * as C from './affinity/relationship';
 import * as P from './affinity/party';
 import {interludes,stories} from './affinity/stories';
+import {selectTargets} from './combat/charged';
 
 const last=R.roster.length-1;
 const num=(v:number,max=1e14,min=0)=>Number.isSafeInteger(v)&&v>=min&&v<=max;
@@ -17,9 +18,34 @@ function archivedHP(m:M.Match){
   const scale=m.magic?([100,100,75,85,95,100][m.team.length]??100):100;
   return Math.round(base*P.healthScale[m.difficulty!]!*scale/100);
 }
+// Check the newly saved intents only after validating the team. Reconstruct
+// the warning from the same end-of-round snapshot, without advancing combat.
+function validCharges(m:M.Match,q:M.BossProgress){
+  const {lock,echo,echoResult,resisted,strikeCast,strikeBroken}=q;
+  if(m.rules!==74)return [lock,echo,echoResult,resisted,strikeCast,strikeBroken].every(v=>v===undefined);
+  const live=!m.status&&m.hp>0&&m.team.some(u=>u.hp>0);
+  if(live&&(m.turn===7||m.turn===17)&&q.used===q.reached){
+    const slots=selectTargets(m);
+    if(!Array.isArray(lock)||lock.length!==slots.length||slots.some((slot,i)=>lock[i]!==slot))return false;
+  }else if(lock!==undefined)return false;
+  const strikes=Number(m.turn>=8)+Number(m.turn>=18);
+  if(strikeCast!==undefined&&!num(strikeCast,strikes)||
+     strikeBroken!==undefined&&!num(strikeBroken,strikes-(strikeCast??0))||
+     resisted!==undefined&&!num(resisted,q.used+strikes))return false;
+  if(echoResult!==undefined&&(!q.broken||m.turn<4||echoResult!=='cast'&&echoResult!=='blocked'))return false;
+  if(echo!==undefined){
+    if(!live||!echo||echo.index!==0||echoResult!==undefined||!q.broken||q.used!==q.broken||
+       !num(echo.due,Math.min(m.cap,m.turn+2),4)||P.surgeAt(m,echo.due-2))return false;
+    // A due echo can wait for a surge, a fixed strike, or the second gate.
+    let remaining=q.used-1;
+    for(let t=echo.due;t<=m.turn;t++)
+      if(!P.surgeAt(m,t)&&t!==8&&t!==18&&--remaining<0)return false;
+  }else if(live&&m.turn+2<=m.cap&&q.broken&&q.used===q.broken&&echoResult===undefined)return false;
+  return true;
+}
 function validFight(m:M.Match,b:M.Bonds){
   const form=m?.formation;
-  const currentWorld=m?.rules===70;
+  const currentWorld=m?.rules===70||m?.rules===74;
   if(currentWorld&&(m.kind!==0||form!==undefined||!m.status&&m.turn>=P.worldRounds))return false;
   if(form!==undefined&&(!num(form,2)||!m.drill||m.difficulty!==0||m.target!==P.formations[form]!.boss))return false;
   const cap=form!==undefined?P.formations[form]!.cap:currentWorld?P.worldRounds:m?.kind===0?15:10;
@@ -75,7 +101,8 @@ function validFight(m:M.Match,b:M.Bonds){
   if(![m.power,m.shield,m.minions,m.poison,m.burn,m.phase,m.weaken,m.mastery,m.tactic,m.ward].every(n=>num(n)))return false;
   return m.team.every(u=>u&&num(u.id,last,-1)&&(u.id===-1||b.people[u.id])&&
     num(u.hp,u.max)&&num(u.max)&&u.max>0&&num(u.plan,6)&&num(u.role,7)&&typeof u.revived==='boolean'&&
-    [u.atk,u.def,u.skill,u.dealt,u.taken,u.healed,u.control,u.guard,u.frozen].every(n=>num(n)))&&unique(m.team.map(u=>u.id));
+    [u.atk,u.def,u.skill,u.dealt,u.taken,u.healed,u.control,u.guard,u.frozen].every(n=>num(n)))&&unique(m.team.map(u=>u.id))&&
+    (!m.moves||validCharges(m,m.moves));
 }
 function validatePartners(b:M.Bonds,clock:number){
   const valid=(m:M.Marriage)=>num(m.wedding,clock)&&typeof m.dual==='boolean'&&num(m.home,2)&&
