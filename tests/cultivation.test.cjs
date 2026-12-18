@@ -11,18 +11,31 @@ function medicine(s,i=0){
 }
 test('常驻明细、试穿、加算和两种药效使用同一份数值',()=>{
   const s=example('max'),f=G.forecast(s);
-  assert.deepEqual(f.sources.map(a=>a[1]),[40,16,16,16,15,40,15,15]);
-  assert.equal(f.pct,173);assert.equal(f.current,G.rate(s));
+  assert.deepEqual(f.sources.map(a=>a[1]),[40,16,16,16,40,15,15]);
+  assert.equal(f.pct,158);assert.equal(f.current,G.rate(s));
+  assert.ok(!f.sources.some(([name])=>name==='星潮两件'));
   const without=s.equip.slice();without[3]=null;
-  assert.equal(G.forecast(s,without).pct,173-15);
+  assert.equal(G.forecast(s,without).pct,f.pct);
   assert.equal(G.forecast(s,without).current,G.rate(s,without));
-  assert.equal(G.consume(s,2),'');assert.equal(G.bonuses(s).speed,193);
+  assert.equal(G.consume(s,2),'');assert.equal(G.bonuses(s).speed,178);
   medicine(s,2);
-  assert.equal(G.bonuses(s).speed,203);
+  assert.equal(G.bonuses(s).speed,188);
   assert.equal(G.forecast(s).permanent,f.permanent);
   assert.equal(G.forecast(s).current,G.rate(s));
   assert.ok(G.forecast(s).saved>0);
   assert.deepEqual(G.forecast(reload(s)),G.forecast(s));
+});
+test('同源神装不参与星潮，换上两件葬星海普通装备仍有 15% 修速',()=>{
+  const s=example('max'),half=()=>.5;
+  assert.equal(G.itemName(s.equip[0]),'太初剑');
+  assert.equal(G.itemName(s.equip[3]),'吞星灵戒');
+  s.equip[0]=G.makeGear(s,7,0,0,half);
+  const one=G.forecast(s);
+  assert.ok(!one.sources.some(([name])=>name==='星潮两件'));
+  s.equip[3]=G.makeGear(s,7,3,0,half);
+  const two=G.forecast(reload(s));
+  assert.equal(two.pct,one.pct+15);
+  assert.deepEqual(two.sources.filter(([name])=>name==='星潮两件'),[['星潮两件',15]]);
 });
 test('只有灵根品阶影响出生修速，五行、功法资质与战斗倍速不重复加成',()=>{
   const s=example('start');s.fate.apt.fill(100);

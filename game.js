@@ -540,14 +540,19 @@ function gearPreview(g,now=G.stats(s)){
   const next=G.stats(s,gear);
   return {item:g,gear,now,next,delta:next.power-now.power};
 }
-function setChanges(gear){
+function setChanges(gear,afterState=s){
   const before=X.setCounts(s.equip),after=X.setCounts(gear),effects=[];
+  const oldResonance=X.resonantSet(s),newResonance=X.resonantSet(afterState,gear);
   X.sets.forEach(([name,key,v,key2,v2],z)=>{
     for(const [threshold,stat,value] of [[2,key,v],[4,key2,v2]]){
       if((before[z]>=threshold)===(after[z]>=threshold))continue;
       effects.push((after[z]>=threshold?'激活':'失去')+name+threshold+'件（'+G.affixes[stat].label+' +'+value+'%）');
     }
   });
+  if(oldResonance!==newResonance){
+    if(oldResonance>=0)effects.push('失去'+X.sets[oldResonance][0]+'四件共鸣');
+    if(newResonance>=0)effects.push('激活'+X.sets[newResonance][0]+'四件共鸣');
+  }
   return effects;
 }
 function comparison({gear,now,next}){
@@ -1168,7 +1173,7 @@ function relicGuide(){
   const owned=[...s.equip,...s.vault];
   const found=new Set(owned.filter(G.divine).map(G.itemName)).size;
   popup('神装图鉴',`<div class="bar"><strong class="gold">神藏收集 · ${found} / 16</strong>${btn('vault','查看神藏 ›','link')}</div>
-    <p class="relicIntro">每件神装有五条高阶词条和一种专属神通，基础属性随境界成长。同部位只能穿一件，换下后神通失效，装备回到神藏并永久锁定。</p>
+    <p class="relicIntro">所有神装均为散件，不计入秘境套装。每件有五条高阶词条和一种专属神通，基础属性随境界成长。同部位只能穿一件，换下后神通失效，装备回到神藏并永久锁定。</p>
     <div class="relicJump">${['基础四件','上古四件','首领八件'].map((v,j)=>btn('relicJump',v,'btn smallbtn',j)).join('')}</div>
     <h4 class="jSection relicAnchor">基础神装 · 秘境掉落</h4>
     <div class="relics">${G.relics.map((r,i)=>{
@@ -1214,11 +1219,12 @@ function plans(){
     let info='尚未保存';
     if(p){
       const st=p.style<0?'无流派':X.styles[p.style][0];
-      const stat=preview.error||'预估战力 '+n(G.stats({...s,active:p.skills,paths:{...s.paths,style:p.style,companion:p.pet}},preview.equip).power);
+      const planned={...s,active:p.skills,paths:{...s.paths,style:p.style,companion:p.pet}};
+      const stat=preview.error||'预估战力 '+n(G.stats(planned,preview.equip).power);
       info=[st,p.pet<0?'无灵宠':J.petName(p.pet),(p.skills.map(id=>G.spells[id].name).join('、')||'普攻'),stat].join(' · ');
       if(!preview.error){
         info+='<br>'+preview.equip.map(g=>g?G.itemName(g)+' +'+g.forge:'空').join(' / ');
-        const effects=setChanges(preview.equip);
+        const effects=setChanges(preview.equip,planned);
         if(effects.length)info+='<br>'+effects.join(' · ');
       }
     }
@@ -1348,7 +1354,7 @@ function loadReport(){
     <div class="actions">${btn('settings','返回设置')}${btn('close','知道了','btn primary')}</div>`,'loadReport');
 }
 function settings(){
-  popup('洞府设置',`<div class="avHead"><small>${testing?'PixiJS 试玩 · V20.78':'仙府英姿　·　V20.78'}</small><strong>声画与观想</strong></div>
+  popup('洞府设置',`<div class="avHead"><small>${testing?'PixiJS 试玩 · V20.79':'仙府英姿　·　V20.79'}</small><strong>声画与观想</strong></div>
     ${testing?'<div class="rule"><span>独立试玩存档</span>'+btn('trial-report','查看试玩报告','link')+'</div>':''}
     <div class="avMenu">${btn('fx-sound',ico(s.quiet?'mute':'audio')+'音乐与音效','avCell') }${btn('fx-graphic',ico('cog')+'画质与省电','avCell')}
     ${btn('fx-show',ico('sword')+'演武观景','avCell') }${btn('fx-gallery',ico('lotus')+'破境回顾','avCell')}</div>

@@ -479,10 +479,20 @@ function create(rewardDivisor=1){
       (g.pins===undefined||(Array.isArray(g.pins)&&g.pins.length<g.mods.length&&
       new Set(g.pins).size===g.pins.length&&g.pins.every(i=>int(i,g.mods.length-1))));
   }
+  // Divine gear keeps its source zone for inscriptions, never for set effects.
+  const setZone=g=>g&&!G.divine(g)?g.zone:null;
   function setCounts(equipment){
     const count=list(sets.length);
-    for(const g of equipment)if(g&&g.hunt===undefined)count[g.zone]++;
+    for(const g of equipment){
+      const z=setZone(g);
+      if(z!=null)count[z]++;
+    }
     return count;
+  }
+  function resonantSet(s,equipment=s.equip){
+    const x=s.paths,z=setZone(equipment[0]);
+    return z!=null&&equipment.length===4&&schoolsBySet[z]===x.style&&x.mastery[x.style]>=6&&
+      equipment.every(g=>setZone(g)===z)?z:-1;
   }
   function add(s,equipment,a,apply){
     const x=s.paths;
@@ -787,8 +797,8 @@ function create(rewardDivisor=1){
         x.cores[z]-=2;x.iron-=smithIron[z];s.stones-=80*(z+1);
         if(rng()*100>=success(x))return '炉火失控，炼器材料损毁';
         const r=rng(),q=r<.08+.01*x.build[3]?4:r<.5?3:2;
-        const g=G.makeGear(s,z,slot,q,rng);g.locked=true;G.keep(s,g);s.gearCount++;
-        return '炼成'+G.qualities[q]+G.itemName(g)+'，已锁定';
+        const g=G.makeGear(s,z,slot,q,rng);g.locked=q===4;G.keep(s,g);s.gearCount++;
+        return '炼成'+G.qualities[q]+G.itemName(g)+(g.locked?'，已锁定':'，已收入行囊');
       }
       case 'oreTrade':{
         const r=bossRecipe(s,i);
@@ -874,10 +884,9 @@ function create(rewardDivisor=1){
   }
   // Copy just the combat values, never live references to gear, pets or timers.
   function combatKit(s){
-    const x=s.paths,id=x.companion,p=x.pets[id],origin=s.equip[0]?.zone;
-    const complete=origin!=null&&schoolsBySet[origin]===x.style&&x.mastery[x.style]>=6&&s.equip.every(g=>g?.zone===origin&&g.hunt===undefined);
+    const x=s.paths,id=x.companion,p=x.pets[id];
     return {companion:id,pet:petAttack(s),grown:!!(p?.evo&&p.lv>=20),
-      style:x.style,mastered:x.mastery[x.style]>=8,origin:complete?origin:-1,passive:styleStats(s),
+      style:x.style,mastered:x.mastery[x.style]>=8,origin:resonantSet(s),passive:styleStats(s),
       artifact:x.artifact,art:artifactStats(s),soul:!!(x.spirits[3]&&x.deeds[3]>=1000),gold:goldPill(s)};
   }
   function support(s,b,st,critical,target){
@@ -966,7 +975,7 @@ function create(rewardDivisor=1){
   return {bind:api=>G=api,wares,marketLimits,allowance,sellable,trade,buildSupply,temperQuote,init,valid,validGear,migratePetTraits,pets,traits,instincts,insight,treasures,buildings,styles,ranks,rankLevel,rankCost,
     treasureQuest,readyTreasure,deeds,record,spiritCount,spiritCost,needsEssence,canAwaken,migrateTreasures,applySwitch,waitingForMap,cauldronGuard,
     battlePills,pillGroups,pillGroup,pillBonus,activePill,attackPill,defensePill,goldPill,goldGuard,activatePill,restoreBattlePills,
-    shop,medicines,basicHerbs,fires,grades,alchemyRank,brewOdds,brewQuote,brewBatch,medicineStop,drink,reserves,targets,autoYield,gems,sets,legends,ancients,bossGear,bossRecipe,oreTrade,smithIron,legendCost,legendRecipe,omens,towerMods,maxFloor,names,scenery,dress,validCollection,setCounts,setGift,schoolsBySet,add,petNeed,feedCost,canFeed,buildCost,artNeed,
+    shop,medicines,basicHerbs,fires,grades,alchemyRank,brewOdds,brewQuote,brewBatch,medicineStop,drink,reserves,targets,autoYield,gems,sets,legends,ancients,bossGear,bossRecipe,oreTrade,smithIron,legendCost,legendRecipe,omens,towerMods,maxFloor,names,scenery,dress,validCollection,setCounts,resonantSet,setGift,schoolsBySet,add,petNeed,feedCost,canFeed,buildCost,artNeed,
     learnCost,success,yields,clock,drops,feedable,foodValue,devour,act,washBase,washCost,gearAction,petAttack,combatKit,support,
     arrayBonus,essenceBonus,harvestMinutes,harvestIn,omenMinutes,materialRate,training,artifactStats,styleStats,towerZone,guardian,towerReward,conquer};
 }

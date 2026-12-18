@@ -261,6 +261,8 @@ for(const strong of [true,false])test('离线同时获得神装和普通装备�
   const s=role(45);
   if(strong){
     const sword=G.rollRelic(s,0,true,()=>0);sword.forge=7;s.equip[sword.slot]=sword;
+    // The ordinary robe and the incoming jade complete the set. The relic sword is a standalone item.
+    s.equip[1]=make(s,1,0);
   }
   s.buffs[1]=s.clock+1000; // Expiry changes actual power, independently of the swap.
   const p=offlineLoot(t,s,true),state=p.state(),box=popup(p);

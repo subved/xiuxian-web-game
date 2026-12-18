@@ -179,6 +179,24 @@ test('定向炼器受通关、丹炉和容量限制，成功后按指定部位�
   X.act(s,'smith',7,low);assert.equal(x.cores[1],2);assert.equal(s.stones,160);reload(s);
 });
 
+test('定向炼器仅仙品自动锁定，珍品和玄品可手动锁定，失败不改变已有装备',()=>{
+  const s=hero(18),x=s.paths;
+  s.clears[1]=1;x.build[3]=1;x.cores[1]=8;x.iron=24;s.stones=640;
+  for(const [roll,q,locked] of [[.5,2,false],[.2,3,false],[0,4,true]]){
+    const rolls=[0,roll];
+    const msg=X.act(s,'smith',7,()=>rolls.shift()??.5);
+    const item=s.bag.at(-1);
+    assert.equal(item.q,q);assert.equal(item.locked,locked);
+    assert.equal(msg,'炼成'+G.qualities[q]+G.itemName(item)+(locked?'，已锁定':'，已收入行囊'));
+  }
+  assert.deepEqual(reload(s).bag.map(g=>g.locked),[false,false,true]);
+  for(const g of s.bag.slice(0,2))G.toggleLock(s,g.id);
+  const before=structuredClone(s.bag);
+  assert.match(X.act(s,'smith',7,high),/炉火失控/);
+  assert.deepEqual(reload(s).bag,before);assert.ok(before.every(g=>g.locked));
+  assert.equal(s.gearCount,3);assert.equal(x.cores[1]+x.iron+s.stones,0);
+});
+
 test('四境专属神装只由相应首领随机掉落，也可以消耗对应精魄保底铸造',()=>{
   const s=hero(80),x=s.paths;
   for(const [id,[name,slot]] of X.legends.entries()){

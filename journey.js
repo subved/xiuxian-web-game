@@ -253,7 +253,7 @@ window.YunJourney=function({G,read,panel,btn,chip,icon,beast,openView,popup,clos
       `<div class="jBox smithBox">
         <h4>选择秘境</h4><div class="jChoices forgeZones">${G.zones.map((z,j)=>action('zoneSelect',z.name,j,f===j,!s.clears[j])).join('')}</div>
         <h4>选择部位</h4><div class="jChoices forgeSlots">${G.slots.map((k,j)=>action('slot',icon(8+j)+k,j,j===slot)).join('')}</div>
-        <div class="craftPreview">${icon(8+slot)}${info(G.itemName({zone:f,slot}),'珍品至仙品 · 炼成后自动锁定')}<strong>${a.build[3]?'成功率 '+X.success(a)+'%':'未建丹炉'}</strong></div>
+        <div class="craftPreview">${icon(8+slot)}${info(G.itemName({zone:f,slot}),'珍品至仙品 · 仅仙品自动锁定')}<strong>${a.build[3]?'成功率 '+X.success(a)+'%':'未建丹炉'}</strong></div>
         ${strip([zone.prefix+'精魄',a.cores[f],2],['玄铁',a.iron,iron],['灵石',s.stones,price])}
         <p class="jNote">炼器失败会损耗材料。</p>
         <div class="actions">${btn('bag','查看行囊')}${action('smith','炼制'+G.slots[slot],f*4+slot,true,!!need||a.cores[f]<2||a.iron<iron||s.stones<price)}</div></div>`;
@@ -272,6 +272,7 @@ window.YunJourney=function({G,read,panel,btn,chip,icon,beast,openView,popup,clos
       <div class="jHead"><strong>精魄总计 ${n(total)} 枚</strong>${btn('cores','查看明细 ›','link')}</div>
       <p>前六境 <b>${n(total-ancient)}</b> 枚 · 上古四境 <b>${n(ancient)}</b> 枚 · 玄铁 <b>${n(s.paths.iron)}</b> 份</p>
       <small>上古神装每件需对应精魄 ${cost.cores} 枚、玄铁 ${cost.iron} 份 · 必成</small>
+      <small>上古神装拥有专属神通，不计入秘境套装。</small>
       <div class="jHead">${btn('x-forgeTab','去定向炼器','link',0)}${btn('vault','我的神藏','link')}</div>
     </section>${legends(true)}`;
   }
@@ -333,8 +334,8 @@ window.YunJourney=function({G,read,panel,btn,chip,icon,beast,openView,popup,clos
   }
   function setInfo(g){
     const a=read(),cnt=X.setCounts(a.equip)[g.zone],[name,k,v,k2,v2]=X.sets[g.zone];
-    const set=g.hunt!=null?`<strong>首领散件 · 不计入套装</strong><span>铭刻依据${G.zones[g.zone].name}通关难度</span>
-      ${btn('x-bossRecipe','配方与兑换 ›','link',g.hunt)}`:
+    const set=G.divine(g)?`<strong>${g.hunt!=null?'首领':g.seal!=null?'上古':'基础'}散件 · 不计入套装</strong><span>铭刻依据${G.zones[g.zone].name}通关难度</span>
+      ${g.hunt!=null?btn('x-bossRecipe','配方与兑换 ›','link',g.hunt):''}`:
       `<strong>${name}套装 · 已穿戴 ${cnt}/4</strong>
       <span class="${cnt>=2?'jade':''}">两件 · ${G.affixes[k].label} +${v}%</span>
       <span class="${cnt>=4?'jade':''}">四件 · ${G.affixes[k2].label} +${v2}%</span>
@@ -379,11 +380,11 @@ window.YunJourney=function({G,read,panel,btn,chip,icon,beast,openView,popup,clos
       <small>替换或卸下返还原石。</small>
       ${X.gems.map(([name,k,v],i)=>`<div class="jMod"><b>${name} ×${a.gems[i]}</b><span>${G.affixes[k].label} +${v}%</span>
         ${g.gem===i?action('unsocket','卸下'):action('socket','镶嵌',i,false,!a.gems[i])}</div>`).join('')}</div>
-      <div class="actions">${btn('detail','查看套装与详情','btn',g.id)}${go(7,'兑换宝石 ›')}</div>`;
+      <div class="actions">${btn('detail',G.divine(g)?'查看神通与详情':'查看套装与详情','btn',g.id)}${go(7,'兑换宝石 ›')}</div>`;
   }
   function outfits(){
     const s=read(),counts=X.setCounts(s.equip);
-    return `<div class="jPrompt">同一秘境 · 两件、四件生效${btn('bag','更换装备','link')}</div>
+    return `<div class="jPrompt">同一秘境 · 仅凡品至仙品计入套装${btn('bag','更换装备','link')}</div>
       <div class="setList">${X.sets.map(([name,k,v,k2,v2],z)=>{
         const count=counts[z];
         return `<section class="jBox${count>=2?' setActive':''}">

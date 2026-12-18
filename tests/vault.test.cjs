@@ -122,6 +122,46 @@ test('普通装备满包时手动和一键换神装都保留原物，腾出一�
   assert.equal(G.unequip(s,0),'');assert.equal(s.vault.at(-1),sword);
   assert.deepEqual(reload(s),s);
 });
+test('只剩一件太初雷狱普通装备时，换上雷劫诛魔剑会提示失去灭世两件效果',()=>{
+  const s=role(80),sword=G.legend(s,9,half);
+  s.clears.fill(1);s.equip[0]=gear(s,0,9);s.equip[3]=gear(s,3,9);G.keep(s,sword);
+  const {click,document}=ui({[key]:JSON.stringify(s)});
+  click('#nav-bag');click('#sheet [data-a="filter"][data-id="4"]');
+  click('#sheet [data-a="detail"][data-id="'+sword.id+'"]');
+  const note=document.querySelector('#popup').textContent;
+  assert.match(note,/失去灭世2件（攻击 \+22%）/);
+  assert.doesNotMatch(note,/失去灭世4件|失去灭世四件共鸣/);
+});
+test('换上雷劫诛魔剑预览失去灭世四件属性与共鸣，保留普通三件组成的两件套',()=>{
+  const s=role(80),sword=G.legend(s,9,half);
+  s.clears.fill(1);s.paths.style=X.schoolsBySet[9];s.paths.mastery[s.paths.style]=6;
+  s.equip=G.slots.map((_,i)=>gear(s,i,9));G.keep(s,sword);
+  const {click,document}=ui({[key]:JSON.stringify(s)});
+  click('#nav-bag');click('#sheet [data-a="filter"][data-id="4"]');
+  click('#sheet [data-a="detail"][data-id="'+sword.id+'"]');
+  const note=document.querySelector('#popup').textContent;
+  assert.match(note,/上古散件 · 不计入套装/);
+  assert.match(note,/失去灭世4件/);
+  assert.match(note,/失去灭世四件共鸣/);
+  assert.doesNotMatch(note,/失去灭世2件/);
+});
+test('流派配装仅切换心法时，预览的四件共鸣变化与穿戴方案一致',()=>{
+  const style=X.schoolsBySet[9];
+  for(const [before,after,change] of [[2,style,'激活'],[style,2,'失去'],[style,style,'']]){
+    const s=role(80);G.join(s,1);
+    s.equip=G.slots.map((_,i)=>gear(s,i,9));
+    s.paths.mastery[style]=s.paths.mastery[2]=6;
+    s.paths.style=after;G.Plans.save(s,0);s.paths.style=before;
+    const {click,document,state}=ui({[key]:JSON.stringify(s)});
+    click('#nav-bag');click('#sheet [data-a="plans"]');
+    const note=document.querySelector('#popup .desc').textContent;
+    assert.deepEqual(note.match(/(?:激活|失去)灭世四件共鸣/g)||[],change?[change+'灭世四件共鸣']:[]);
+    assert.equal(state().paths.style,before);
+    click('#popup [data-a="applyPlan"][data-id="0"]');
+    assert.equal(state().paths.style,after);
+    assert.equal(X.combatKit(state()).origin,after===style?9:-1);
+  }
+});
 test('界面只保留四个共用格，神藏筛选、强化、淬炼、换装和卸下都指向同一部位',()=>{
   const s=role(36),ordinary=gear(s,0),myth=G.legend(s,9,half);
   s.paths.gems[0]=1;G.keep(s,ordinary);G.keep(s,myth);

@@ -32,11 +32,39 @@ test('十六件神装逐件读档，专属神通、基础加成和套装归属�
     const passive={天罚:['atk',28],镇海:['def',32],灵心:['arts',35],长青:['hp',10]}[name];
     if(passive)expected[passive[0]]+=passive[1];
     assert.deepEqual(G.bonuses(s),expected,name);
-    assert.equal(X.setCounts(s.equip)[item.zone],i<2?1:0);
+    assert.equal(X.setCounts(s.equip)[item.zone],0);
   }
   const s=hero('灵心','回溯');
-  assert.equal(X.setCounts(s.equip)[8],1);
+  assert.equal(X.setCounts(s.equip)[8],0);
   assert.equal(G.Road.goal(G,hero('龙吟'),8,0).value,0);
+});
+test('上古神装保留铭刻和神通，只有同源普通装备可激活两件、四件属性和六重共鸣',()=>{
+  // Keep the same affixes, but give every ordinary item a different source.
+  const unpaired=(s,gear)=>G.bonuses(s,gear.map((g,i)=>!g||G.divine(g)?g:{...g,zone:i}));
+  for(const name of sets[1]){
+    const s=hero(name),x=s.paths;
+    const it=s.equip.find(Boolean),z=it.zone,slot=it.slot;
+    const [,key,bonus,key4,bonus4]=X.sets[z];
+    x.style=X.schoolsBySet[z];x.mastery[x.style]=6;x.runes=100;
+    X.gearAction(s,it,'inscribe',0);
+    assert.equal(it.mark,1);
+    for(let n=1;n<=3;n++){
+      s.equip[(slot+n)%4]=G.makeGear(s,z,(slot+n)%4,0,half);
+      const saved=reload(s),base=unpaired(saved,saved.equip);
+      assert.equal(X.setCounts(saved.equip)[z],n);
+      assert.equal(G.bonuses(saved)[key],base[key]+(n>=2?bonus:0));
+      assert.equal(G.bonuses(saved)[key4],base[key4]);
+      assert.equal(G.partyArts(saved).kit.origin,-1);
+      assert.equal(G.partyArts(saved).divinity.types[slot],2);
+      assert.equal(saved.equip[slot].mark,1);
+    }
+    const regular=s.equip.slice();
+    regular[slot]=G.makeGear(s,z,slot,0,half);
+    assert.equal(X.resonantSet(s,regular),z);
+    assert.equal(G.bonuses(s,regular)[key4],unpaired(s,regular)[key4]+bonus4);
+    s.equip=regular;
+    assert.equal(G.partyArts(reload(s)).kit.origin,z);
+  }
 });
 test('普通戒和四种神戒的旧聚气保留存档，静修、离线、评分均不受影响',()=>{
   for(const name of [null,...sets.map(row=>row[3])]){
