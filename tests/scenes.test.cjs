@@ -93,12 +93,12 @@ function setup(fps=60,active,speed=3,withSound=false,partySize=5){
 }
 test('V20.65 旧战斗恢复对照，70 组挂机、280 场试炼与 2604 个结算回合',()=>{
   assert.deepEqual(require('./combat-equivalence.cjs').compare(base,true),{
-    duels:280,rounds:2604,checksum:'f30330392a5280842ff02064ccc918cfb2a53b223b1a239323695a4ae614f934'
+    duels:280,rounds:2604,checksum:'0f4a9171d951df32c04561748f83cb5549340006a578cb6b034db73eb6dbd428'
   });
 });
 test('V20.65 新战斗对照，70 组挂机、280 场试炼与 2520 个结算回合',()=>{
   assert.deepEqual(require('./combat-equivalence.cjs').compare(base),{
-    duels:280,rounds:2520,checksum:'4acb913b4e14ea832d2145a0704b179c3aa4bb770293506f991259d4e658d1c0'
+    duels:280,rounds:2520,checksum:'035db12ee50aefd6fa5b7eff73bf4a14782aebc05f664a0b65297360dcab7e6c'
   });
 });
 for(const fps of [30,60])for(const quick of [false,true]){

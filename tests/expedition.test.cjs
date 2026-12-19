@@ -172,9 +172,9 @@ test('首领的召唤、反弹、禁疗、护盾实装，护盾可吸收普攻',
     if(z===2)assert.equal(next.heal,0);
   }
 });
-test('铭刻需要同一秘境通关，消耗灵纹石并保留神通、宝石、词条与品质',()=>{
+test('铭刻需要同一秘境通关，消耗灵纹石并保留神通、淬炼属性、词条与品质',()=>{
   const s=hero(80),x=s.paths;s.clears.fill(1);
-  const g=G.huntRelic(s,7,half);G.keep(s,g);x.gems[0]=1;G.X.gearAction(s,g,'socket',0);
+  const g=G.huntRelic(s,7,half);G.keep(s,g);G.X.gearAction(s,g,'attune',0);
   const lines=JSON.stringify(g.mods),base=G.boost(s,g);x.runes=48;x.depths[0]=3;
   G.X.gearAction(s,g,'inscribe');assert.equal(g.mark,undefined);assert.equal(x.runes,48);
   x.depths[9]=3;
@@ -182,7 +182,7 @@ test('铭刻需要同一秘境通关，消耗灵纹石并保留神通、宝石�
     G.X.gearAction(s,g,'inscribe');assert.equal(g.mark,t);
     assert.ok(Math.abs(G.boost(s,g)/base-(1+.08*t))<.001);
   }
-  assert.equal(x.runes,0);assert.equal(g.hunt,7);assert.equal(g.q,5);assert.equal(g.gem,0);
+  assert.equal(x.runes,0);assert.equal(g.hunt,7);assert.equal(g.q,5);assert.equal(g.attune,0);
   assert.equal(JSON.stringify(g.mods),lines);assert.deepEqual(reload(s),s);
 });
 test('高难度在线分步、离线和读档续战完全一致，灵纹奖励不重复',()=>{

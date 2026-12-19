@@ -4,7 +4,7 @@ V20.48 使用 [yunxiu-wenxian-assets 的正式清单](https://yunxiu-wenxian-ass
 
 ## 同步新版本
 
-GitHub 提交到 `main` 会自动发布 Firebase。当前 Pages 项目使用直接上传，需要同步更新。先在同一份准备发布的代码上构建镜像。
+每次正式发布《云岫问仙》时，默认同步更新两条 Firebase 线路和线路二的 Cloudflare Pages 生产项目 `yunxiu-wenxian-assets`。线路二仅分发同版本的静态资源，发布包不含玩家存档。推送到 `main` 会自动发布 Firebase，Pages 使用直接上传。先在同一份准备发布的代码上构建镜像。
 
 ```sh
 npm ci

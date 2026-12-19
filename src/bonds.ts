@@ -223,10 +223,22 @@ export function reconcile(s:M.Character,used:number,count=1){
   if(b.raid?.kind===0&&!b.raid.drill)b.raid=null;
   b.worldDay=used;b.worldUsed=count;
 }
+// The next skill rank and the companion's current realm share the same nine price bands.
+const trainingPrices=Object.freeze([3,5,8,12,18,25,35,50,70]);
+const skillPrice=(skill:number)=>trainingPrices[skill-1]??0;
+const levelPrice=(lv:number)=>lv>=80?0:trainingPrices[Math.floor(lv/9)]??0;
 export function spend(s:M.Character,k:number,i:number){
   const b=M.bonds(s),p=b.people[i];
-  if(k===0&&p&&b.shards>=3&&p.skill<10){b.shards-=3;p.skill++;return true}
-  if(k===1&&p&&b.medals>=3&&p.lv<80){b.medals-=3;p.lv++;p.need=0;return true}
+  if(k===0&&p){
+    const cost=skillPrice(p.skill);
+    if(!cost||b.shards<cost)return false;
+    b.shards-=cost;p.skill++;return true;
+  }
+  if(k===1&&p){
+    const cost=levelPrice(p.lv);
+    if(!cost||b.medals<cost)return false;
+    b.medals-=cost;p.lv++;p.need=0;return true;
+  }
   if(k===2&&b.medals>=2&&R.gifts[i]){b.medals-=2;b.gifts[i]!++;return true}
   // IDs 3 and 4 belonged to retired hero upgrades. Never reuse them.
   if(k===5&&p&&b.medals>=6&&!p.style){b.medals-=6;p.style=1;return true}
@@ -237,5 +249,5 @@ export function equip(s:M.Character&{bag:{id:number;locked:boolean;q:number;forg
   if(!p||p.points<200||p.gear>=10||M.bit(p.acts,12)||!item||item.locked||item.forge||item.q>=5||!available.some(x=>x.id===id))return false;
   s.bag.splice(s.bag.indexOf(item),1);p.gear=Math.min(10,p.gear+1+Number(item.q>=3));p.acts|=1<<12;M.add(p,10);return true;
 }
-Object.assign(globalThis,{YunBonds:{...R,...M,...C,...P,...Letters,stories,interludes,validate,reconcile,spend,equip,
+Object.assign(globalThis,{YunBonds:{...R,...M,...C,...P,...Letters,stories,interludes,validate,reconcile,trainingPrices,skillPrice,levelPrice,spend,equip,
   companionInfo,companionEffect}});

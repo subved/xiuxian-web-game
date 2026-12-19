@@ -1299,7 +1299,8 @@ function coreInventory(ore=false){
       <div><b>${n(r.ore)} 份</b><small>${goal}</small></div>${btn('x-bossRecipe',r.owned?'去兑换':'看配方','btn smallbtn',i)}</div>`;
   }).join(''):G.zones.map((z,i)=>{
     const count=s.paths.cores[i];
-    const use=(i<6?'<small>可用于祭炼法宝</small>':'')+
+    const pets=X.pets.filter(d=>d.z===i).map(d=>G.beasts[d.mob]);
+    const use=(pets.length?'<small>捕捉、进化 · '+pets.join('、')+'</small>':'')+(i<6?'<small>可用于祭炼法宝</small>':'')+
       (i>=2?'<small>可铸'+X.bossGear[i-2].name+'</small>':'');
     return '<div class="coreRow"><div><strong>'+z.prefix+'精魄</strong><small>'+z.name+'</small>'+use+'</div><b>'+n(count)+' 枚</b>'+
       (s.clears[i]?btn('x-setForge','去炼器','btn smallbtn',i):btn('zone','去首通','link',i,!!G.lock(s,i)))+'</div>';
@@ -1307,7 +1308,7 @@ function coreInventory(ore=false){
   const tabs='<div class="tabs supplyTabs" role="group" aria-label="材料分类">'+
     ['秘境精魄','首领锻材'].map((label,i)=>btn('cores',label,'tab'+(i===Number(ore)?' chosen':''),i)).join('')+'</div>';
   const hint=ore?'正式挑战只要伤到本体就有锻材。铸成后，每 '+X.oreTrade.ore+' 份同种锻材可换 '+X.oreTrade.sand+' 份洗髓砂。':
-    '每档首通必得 1 枚，重刷看首领掉率。定向炼器需 2 枚，首领神装需 '+X.bossGear[0].cores+' 至 '+X.bossGear[X.bossGear.length-1].cores+' 枚。';
+    '每档首通必得 1 枚，重刷看首领掉率。捕捉灵宠需 3 或 6 枚，进化需 3 枚，定向炼器需 2 枚，首领神装需 '+X.bossGear[0].cores+' 至 '+X.bossGear[X.bossGear.length-1].cores+' 枚。';
   popup('炼器材料',tabs+'<p class="hint">'+hint+'</p><div class="coreLedger">'+rows+'</div><div class="actions">'+btn('close','关闭')+btn('x-forgeTab','神装铸造','btn primary',1)+'</div>',ore?'ores':'cores');
 }
 function bag(){
@@ -1411,7 +1412,7 @@ function loadReport(){
     <div class="actions">${btn('settings','返回设置')}${btn('close','知道了','btn primary')}</div>`,'loadReport');
 }
 function settings(){
-  popup('洞府设置',`<div class="avHead"><small>${testing?'PixiJS 试玩 · V20.83':'仙府英姿　·　V20.83'}</small><strong>声画与观想</strong></div>
+  popup('洞府设置',`<div class="avHead"><small>${testing?'PixiJS 试玩 · V20.84':'仙府英姿　·　V20.84'}</small><strong>声画与观想</strong></div>
     ${testing?'<div class="rule"><span>独立试玩存档</span>'+btn('trial-report','查看试玩报告','link')+'</div>':''}
     <div class="avMenu">${btn('fx-sound',ico(s.quiet?'mute':'audio')+'音乐与音效','avCell') }${btn('fx-graphic',ico('cog')+'画质与省电','avCell')}
     ${btn('fx-show',ico('sword')+'演武观景','avCell') }${btn('fx-gallery',ico('lotus')+'破境回顾','avCell')}</div>
@@ -1776,7 +1777,8 @@ function update(offline=away){
   const second=Math.floor(s.clock/1000)!==Math.floor(clock/1000);
   if(offline||beat||second||s.lv!==old||minute!==s.paths.minutes||was!==!!s.run||ev)drawHUD();
   const craftChange=crafting&&(kills!==s.kills||artifact!==s.paths.artifact||hadEnough!==R.enough(s));
-  if(queued!==s.queuedPills||craftChange||(artState!==null&&artState!==J.artStatus())||(view==='zones'&&(beat||was&&second&&s.lv<12))||minute!==s.paths.minutes||s.lv!==old||s.uid!==gear||sum(s.clears)!==boss||sum(s.pills)!==loot||was!==!!s.run)drawSheet();
+  const newDay=view==='journey'&&G.Bonds.today(clock)!==G.Bonds.today(s.clock);
+  if(newDay||queued!==s.queuedPills||craftChange||(artState!==null&&artState!==J.artStatus())||(view==='zones'&&(beat||was&&second&&s.lv<12))||minute!==s.paths.minutes||s.lv!==old||s.uid!==gear||sum(s.clears)!==boss||sum(s.pills)!==loot||was!==!!s.run)drawSheet();
   if(view==='travel'&&s.run&&(beat||second))updateTravelStep();
   if(view==='journey')put('harvestClock',duration(X.harvestIn(s.paths)));
   if(view==='pills')dan.tick();
@@ -1800,7 +1802,7 @@ function update(offline=away){
 // Time, loot and lifecycle checkpoints live in update/save. Only pure UI commands
 // may omit the second write. New actions are persistent by default.
 const browse=new Set(('home zones travel adventure journey bag spells pills sect close guide task taskTab taskList taskBack settings loadReport profile aptInfo refine realms road rates fx-forgeWin fx-forgeFail '+
-  'pillTab battleDoses askCraft x-askBrew filter collection plans cores pace zone scout bagPage detail vault relicGuide relicJump mode import export raw-main raw-back new-save '+
+  'pillTab battleDoses askCraft x-askBrew x-exchange x-donate x-orderSize filter collection plans cores pace zone scout bagPage detail vault relicGuide relicJump mode import export raw-main raw-back new-save '+
   'y-gallery y-enlarge y-browse y-whispers y-whisper y-whisperReply y-heart y-heartEnter y-heartChoice y-heartAgain y-read y-extra y-archive y-tab y-close y-intro y-introReply '+
   'y-filter y-choose y-shop y-links y-hero y-fast y-report y-worldList y-pickWorld y-rewardList y-focusMember y-swapMember').split(' '));
 document.addEventListener('click',evt=>{

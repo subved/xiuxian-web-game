@@ -41,7 +41,7 @@ test('青云剑宗独立立绘覆盖择师、师承详情、宗门事务，主�
   go(p,'join',0,'#popup');
   p.click('#nav-journey');go(p,'x-go',7);
   assert.ok(find(p,'#sheet .master.m0.elderFace'));
-  assert.match(find(p,'#sheet').textContent,/5 枚换 10 贡献/);
+  assert.match(find(p,'#sheet').textContent,/每组 5 枚同种丹药，换取 10 贡献/);
   assert.doesNotMatch(find(p,'#sheet').textContent,/精英材料掉率/);
   help(p,'school',/首领给 2 至 11 贡献/);
 });

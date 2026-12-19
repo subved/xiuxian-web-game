@@ -80,16 +80,17 @@ test('旧秘境存档切换妖兽时可正常续战，冷却结束也无法手�
   assert.equal(G.beat(mid,half).counter,'双镰斩');assert.equal(mid.run.cooldown,0);assert.equal(G.assist(mid,half),null);
 });
 
-test('灵宠均可在指定秘境获得，首杀给灵卵，再战积累兽印',()=>{
+test('灵宠均可在指定秘境获得，首杀给灵卵，再捕捉消耗来源秘境精魄',()=>{
   for(const {mob,id,z} of X.pets){
     const w=G.zones[z].mobs.indexOf(mob);assert.ok(w>=0);
     const s=fight(z,w),x=s.paths;
     s.run.enemy=1;G.beat(s,half);
-    assert.equal(x.eggs[id],1);assert.equal(x.seals[id],1);
-    X.drops(s,{z,w},mob,half);assert.equal(x.seals[id],1);
-    for(let k=0;k<2;k++)X.drops(s,{z,w},mob,low);
-    assert.equal(x.eggs[id],1);assert.equal(x.seals[id],3);
-    X.act(s,'capture',id);assert.equal(x.eggs[id],2);assert.equal(x.seals[id],0);
+    assert.equal(x.eggs[id],1);assert.equal(x.seals,undefined);
+    for(const rng of [half,low,low])X.drops(s,{z,w},mob,rng);
+    const cost=id===6||id===7?6:3;
+    assert.equal(x.eggs[id],1);x.cores[z]=cost-1;
+    X.act(s,'capture',id);assert.equal(x.eggs[id],1);assert.equal(x.cores[z],cost-1);
+    x.cores[z]++;X.act(s,'capture',id);assert.equal(x.eggs[id],2);assert.equal(x.cores[z],0);
     assert.equal(reload(s).paths.eggs[id],2);
   }
 });
@@ -99,8 +100,8 @@ test('灵宠培养、变异、进化、同种取舍可读档，重新出战不�
   assert.equal(x.companion,0);assert.equal(wolf.rare,false);
   for(let j=0;j<3;j++)X.act(s,'feed',0);
   assert.equal(wolf.lv,5);assert.equal(wolf.xp,50);
-  const base=X.petAttack(s);x.seals[0]=3;s.stones=150;
-  X.act(s,'evolve',0);assert.ok(wolf.evo);assert.equal(X.petAttack(s),base*1.6);
+  const base=X.petAttack(s);x.cores[0]=3;s.stones=150;
+  X.act(s,'evolve',0);assert.ok(wolf.evo);assert.equal(x.cores[0],0);assert.equal(s.stones,0);assert.equal(X.petAttack(s),base*1.6);
   pet(s,0,low);assert.ok(x.hatch.rare);
   const copy=reload(s);X.act(copy,'adopt',1);
   const kept=copy.paths.pets[0];assert.ok(kept.evo&&kept.rare);assert.equal(kept.lv,5);assert.equal(kept.xp,50);
@@ -118,14 +119,14 @@ test('寒潭蟒冻结、玄武减伤，神凰在同一轮仅可救主一次',()=
   b.hp=1;G.beat(s,half);assert.equal(s.result.status,'loss');
 });
 
-test('领取法宝后可切换，吞噬保留高分、锁定、镶嵌、神装和已穿戴装备',()=>{
+test('领取法宝后可切换，吞噬保留高分、锁定、锁词条、神装和已穿戴装备',()=>{
   const s=hero(),x=s.paths;
   X.act(s,'bind',0);assert.equal(x.artifact,-1);s.clears[0]=1;
   s.clears[1]=1;s.crafted=12;x.build[3]=2;X.act(s,'claimTreasure',1);
   s.clears[3]=5;for(const id of [0,1,2])pet(s,id);
   X.act(s,'claimTreasure',3);X.act(s,'bind',3);assert.equal(x.artifact,3);
   const list=[0,1,2,3,4].map(q=>G.makeGear(s,0,0,q,half));s.bag=list.slice();
-  list[1].locked=true;x.gems[0]=1;X.gearAction(s,list[2],'socket',0);
+  list[1].locked=true;X.gearAction(s,list[2],'attune',0);list[2].locked=true;
   X.gearAction(s,list[3],'pin',0);
   s.equip[1]=G.makeGear(s,0,1,0,half);G.keep(s,G.makeRelic(s,7,3,half));
   X.devour(s,[...list,s.equip[1],s.vault[0]].map(g=>g.id));
@@ -211,7 +212,7 @@ test('十境的首领和小怪都只掉基础神装，旧铸造指令不扣材�
   assert.deepEqual(s,before);assert.equal(G.legend,undefined);assert.equal(X.legendRecipe,undefined);
 });
 
-test('锁词条洗练保留原位，重铸按标价扣除，镶嵌与替换返还原石',()=>{
+test('锁词条洗练保留原位，重铸按标价扣除，属性切换不改变锁定状态',()=>{
   const s=hero(),x=s.paths,g=G.makeGear(s,2,1,3,low);
   s.bag.push(g);x.sand=18;x.iron=40;s.stones=800;
   const pinned=g.mods[1];
@@ -222,19 +223,21 @@ test('锁词条洗练保留原位，重铸按标价扣除，镶嵌与替换返�
   X.gearAction(s,g,'reforge',0,half);assert.equal(g.q,3);assert.equal(s.stones,800);
   X.gearAction(s,g,'pin',1);X.gearAction(s,g,'reforge',0,half);
   assert.equal(g.q,4);assert.equal(g.mods.length,4);assert.equal(x.iron,0);assert.equal(s.stones,0);
-  x.gems=[1,1,0];X.gearAction(s,g,'socket',0);X.gearAction(s,g,'socket',1);
-  assert.deepEqual(x.gems,[1,0,0]);assert.ok(G.toggleLock(s,g.id));assert.equal(G.recycle(s,[g.id]),0);
-  X.gearAction(s,g,'unsocket');assert.deepEqual(x.gems,[1,1,0]);assert.equal(g.gem,undefined);reload(s);
+  X.gearAction(s,g,'attune',0);assert.equal(g.attune,undefined);
+  s.clears[1]=1;X.gearAction(s,g,'attune',0);assert.equal(g.attune,0);
+  X.gearAction(s,g,'attune',1);assert.equal(g.attune,1);
+  assert.ok(g.locked);assert.equal(G.recycle(s,[g.id]),0);
+  X.gearAction(s,g,'attune',3);assert.equal(g.attune,undefined);assert.equal(G.toggleLock(s,g.id),'');reload(s);
 });
 
-test('两件和四件套装与宝石加成在穿脱时实时计算',()=>{
+test('两件和四件套装与淬炼属性在穿脱时实时计算',()=>{
   const s=hero(),x=s.paths;
   for(let slot=0;slot<4;slot++)s.equip[slot]=G.makeGear(s,0,slot,0,half);
   const base=G.bonuses(s,[null,null,null,null]);
   const two=G.bonuses(s,[...s.equip.slice(0,2),null,null]);
   assert.equal(two.atk-base.atk,5);assert.equal(two.speed,base.speed);
   assert.equal(G.bonuses(s).speed-base.speed,10);
-  x.gems[0]=1;X.gearAction(s,s.equip[0],'socket',0);
+  s.clears[0]=1;X.gearAction(s,s.equip[0],'attune',0);
   assert.equal(G.bonuses(s).atk-base.atk,11);
   G.unequip(s,0);assert.equal(G.bonuses(s).speed,base.speed);assert.equal(G.bonuses(s).atk,two.atk);
 });
@@ -257,7 +260,7 @@ test('五宗贡献、兑换和晋升按宗门保留，境界不足时不扣贡�
   X.act(s,'donate',1);X.act(s,'donate',1);X.act(s,'promote');
   assert.equal(x.rank[0],0);assert.equal(x.merit[0],20);assert.equal(s.pills[1],0);
   s.lv=4;X.act(s,'promote');assert.equal(x.merit[0],0);assert.equal(x.rank[0],1);
-  x.merit[0]=48;X.act(s,'exchange',3,half);assert.equal(x.gems[1],1);assert.equal(x.merit[0],0);
+  x.merit[0]=48;const before=x.wisdom;X.sectTrade(s,'exchange',2,3,false);assert.equal(x.wisdom,before+90);assert.equal(x.merit[0],0);
   s.stones=600;G.join(s,1);X.drops(s,{z:0,w:2},34,low);X.drops(s,{z:0,w:G.zones[0].mobs.length-1},35,low);
   assert.deepEqual(x.merit,[0,3,0,0,0]);G.join(s,0);assert.deepEqual(x.rank,[1,0,0,0,0]);
   s.lv=80;x.merit[0]=X.rankCost.slice(2).reduce((n,v)=>n+v,0);
@@ -270,8 +273,8 @@ test('奇遇可暂缓，条件不足不清除，已领奖不能再次领取',()=
   tick(s,3600000,low);assert.equal(reload(s).paths.omen,3);
   X.act(s,'omen',1,low);assert.equal(x.omen,3);
   s.stones=160;X.act(s,'omen',1,low);X.act(s,'omen',1,low);
-  assert.equal(x.gems[0],2);assert.equal(s.stones,0);assert.equal(x.omen,-1);
-  x.omen=0;X.act(s,'omen',0,high);assert.equal(x.omen,-1);assert.equal(x.gems[0],2);
+  assert.equal(x.sand,16);assert.equal(s.stones,0);assert.equal(x.omen,-1);
+  x.omen=0;X.act(s,'omen',0,high);assert.equal(x.omen,-1);assert.equal(x.sand,16);
   x.omen=1;X.act(s,'omen',1);assert.equal(x.medicine[0],1);
   x.omen=2;X.act(s,'omen',1);assert.equal(x.essence,40);
 });
@@ -299,7 +302,7 @@ test('逐层实战登顶 81 层，首通奖励只发一次，不污染秘境掉�
     assert.equal(s.stones,total);assert.equal(reload(s).paths.floor,f);
   }
   assert.ok(G.startTower(s));assert.equal(s.stones,total);
-  assert.deepEqual(x.gems,[0,113,0]);assert.ok(x.cores.every(n=>n===0));
+  assert.equal(x.gems,undefined);assert.equal(x.sand,4+2*81+81*82/2+113);assert.ok(x.cores.every(n=>n===0));
   assert.equal(s.kills,0);assert.equal(s.gearCount,0);assert.equal(s.clears.join(''),'1000000000');
 });
 
@@ -308,7 +311,7 @@ test('拒绝损坏的宠物、词条、宝石、建筑、法宝和跳层记录',
   s.bag[0].locked=true;s.clears[0]=1;G.startTower(s);reload(s);
   for(const change of [
     r=>r.paths.pets[0]=null,r=>r.paths.hatch.id=2,r=>r.paths.pets[0].lv=31,
-    r=>r.paths.companion=5,r=>r.bag[0].pins=[0,0],r=>r.bag[0].gem=3,
+    r=>r.paths.companion=5,r=>r.bag[0].pins=[0,0],r=>r.bag[0].gem=3,r=>r.bag[0].attune=3,
     r=>r.paths.build[3]=-2,r=>r.paths.awake=true,r=>r.run.tower=4,r=>r.paths.rest=60000
   ]){
     const t=reload(s);change(t);assert.throws(()=>reload(t));

@@ -869,13 +869,16 @@ function create({G,read,travelPanel,travelScene,markSection,btn,popup,close,noti
       tip('每轮自动出手一次。专属优先，冷却中可用传承。切换功法从下一场生效。')+
       tray(act('upgrade',data().party.includes(i)?'培养与战术':'培养道友',i)+act('close','完成',0,'main'))+'</section>');
   }
+  let shownTraining;
   function upgrade(i){
     const p=get(i),b=data();
     if(!p)return;
     detail=i;
+    const skill=B.skillPrice(p.skill),level=B.levelPrice(p.lv);
+    shownTraining={i,skill:p.skill,lv:p.lv};
     open(N[i].name+' · 培养',row(thumb(i)+G.rank(p.lv),'勋章 '+b.medals+' · 残页 '+b.shards,act('profile','拜访',i))+
-      card(companionLine(i)+row(N[i].skill+' · '+p.skill+' 重','每重提升道友出战属性，上限 10 重',act('spend','3 残页',i,'',b.shards<3||p.skill>=10))+
-      row('道友突破','提升一个小境界',act('spend','3 勋章',100+i,'',p.lv>=80||b.medals<3))+
+      card(companionLine(i)+row(N[i].skill+' · '+p.skill+' 重','每重提升道友出战属性，上限 10 重',act('spend',skill?skill+' 残页':'已满重',i,'',!skill||b.shards<skill))+
+      row('道友突破',level?'提升至'+G.rank(p.lv+1):'境界圆满',act('spend',level?level+' 勋章':'已满级',100+i,'',!level||b.medals<level))+
       row('金缕锦衣','专属金饰与立绘衣色',act('spend',p.style?'已穿戴':'6 勋章',500+i,'',p.style||b.medals<6)))+
       (b.party.includes(i)?heading('战术偏好')+tray(B.strategies.map((t,k)=>act('strat',t,i*10+k,b.strategy[i]===k?'sel':'')).join(''))+
         tip('保护队友会降低输出。破盾留招只保留专属，等敌方有盾或最后三轮再用。半血和濒危救援在释放专属时触发，救援线为 50% 和 25%。'):''));
@@ -1511,7 +1514,7 @@ function create({G,read,travelPanel,travelScene,markSection,btn,popup,close,noti
       if(id===5||id===8)return open(id===8?'两心相约':'结伴游历',tip('选一处想去的地方。'+(eligible(i)?'游历和约会各有一次机会。':''))+
         tray(B.places.map((l,k)=>act('travel',l+(B.bit(p.visits,k)?' · 去过':''),id*10+k)).join('')));
       if(id===12){
-        const items=G.recycleList(s).filter(g=>g.gem==null&&!g.pins?.length);
+        const items=G.recycleList(s).filter(g=>!g.pins?.length);
         return open('赠送闲置装备',tip('只显示可分解的备用装备。赠送后物品移出行囊，永久增加同伴装备等级。当前 '+p.gear+' / 10。')+
           (items.map(g=>row(safe(G.itemName(g)),'装备等级 +'+(g.q>=3?2:1),act('equipAsk','选中',g.id,'',p.gear>=10))).join('')||tip('暂无可赠装备。')));
       }
@@ -1653,7 +1656,17 @@ function create({G,read,travelPanel,travelScene,markSection,btn,popup,close,noti
     case 'upgrade':return upgrade(id);
     case 'strat':B.plan(s,Math.floor(id/10),id%10);return upgrade(detail);
     case 'shop':return shop();
-    case 'spend':if(B.spend(s,Math.floor(id/100),id%100)){if(id>=200&&id<300)shop();else upgrade(id%100);notify('已兑换')}return;
+    case 'spend':{
+      const k=Math.floor(id/100),i=id%100;
+      if(k===0||k===1){
+        const prop=k===0?'skill':'lv';
+        if(shownTraining?.i!==i||get(i)?.[prop]!==shownTraining[prop]){
+          upgrade(i);notify('道友修为已变化，请核对所需材料');return;
+        }
+      }
+      if(B.spend(s,k,i)){if(k===2)shop();else upgrade(i);notify('已兑换')}
+      return;
+    }
     case 'returnFight':if(b.raid)nav(7);return;
     case 'towerTeam':return nav(3);
     case 'formation':{

@@ -158,3 +158,22 @@ test('云档预览分别按各存档的性别和开关计数，不改写已隐�
   assert.deepEqual(p.state().bonds.partners,s.bonds.partners);
   assert.equal(svc.writes,1);
 });
+test('旧云档和历史恢复时同样折算灵宠和已镶嵌属性，重读不重复补发，原始备份不改写',async()=>{
+  const svc=fake(),s=role(28);
+  s.paths.seals=[8,0,0,0,0,0,0,0,0];s.paths.gems=[300,50,6];
+  s.equip[1]={...G.makeGear(s,0,1,2,()=>.5),gem:2,locked:true};
+  await svc.write('owner',0,JSON.stringify(s));s.paths.seals[0]=9;
+  await svc.write('owner',1,JSON.stringify(s));
+  const original=structuredClone(svc.head);
+  for(const history of [false,true]){
+    const p=device(svc,role(3));await p.open();
+    if(history){click(p,'cloud-history');click(p,'cloud-past')}else click(p,'cloud-download');
+    await confirm(p);
+    const t=p.state();
+    assert.equal(t.paths.eggs[0],history?2:3);assert.equal(t.paths.cores[0],history?2:0);
+    assert.equal(t.equip[1].attune,2);assert.ok(t.equip[1].locked);
+    assert.deepEqual(t.paths.legacyCrystals,[300,50,6]);assert.equal(t.paths.seals,undefined);
+    assert.deepEqual(G.restore(JSON.stringify(t)).paths,t.paths);
+    await flush();assert.deepEqual(svc.head,original);
+  }
+});

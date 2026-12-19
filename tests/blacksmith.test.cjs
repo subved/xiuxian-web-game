@@ -329,7 +329,7 @@ test('自动连战与离线报告均显示青竹精魄，行囊清单直接定�
   s.repeat=false;
   const q=ui({[key]:JSON.stringify(s)},undefined,90000);
   assert.match(popup(q).textContent,/青竹精魄 \+1/);click(q,'cores');
-  assert.match(popup(q).textContent,/青竹精魄青竹林可用于祭炼法宝1 枚/);
+  assert.match(popup(q).textContent,/青竹精魄青竹林捕捉、进化 · 苍鬃狼王可用于祭炼法宝1 枚/);
   const t=q.state();t.paths.cores[0]++;t.paths.build[3]=1;
   const r=page(t);r.click('#nav-bag');click(r,'cores');
   assert.equal(popup(r).querySelectorAll('.coreRow').length,10);click(r,'x-setForge',0);

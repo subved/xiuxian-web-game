@@ -266,11 +266,13 @@ test('相同属性、状态和随机序列下，三组神装和旧藏品在秘�
 });
 test('旧藏品兼容战斗快照，保留强化、宝石、灵纹、词条、原始标记与配装引用',()=>{
   const s=hero(...sets[1]);
-  for(const [slot,g] of s.equip.entries())Object.assign(g,{forge:8+slot,mark:2,gem:slot%3,pins:[0]});
+  for(const [slot,g] of s.equip.entries())Object.assign(g,{forge:8+slot,mark:2,attune:slot%3,pins:[0]});
   G.Plans.save(s,0);
   assert.equal(G.start(s,9),'');
   oldRotation(s.run.fighter,sets[1]);
-  const t=reload(s);
+  const stored=structuredClone(s);
+  for(const g of stored.equip){g.gem=g.attune;delete g.attune}
+  const t=reload(stored);
   assert.deepEqual(t.equip,s.equip);assert.deepEqual(t.plans,s.plans);
   assert.deepEqual(t.run.fighter.divinity.types,[2,2,2,2]);
   assert.deepEqual(G.partyArts(t).divinity.types,[1,1,1,1]);

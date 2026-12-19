@@ -18,7 +18,7 @@ function endgame(i,companion=6,artifact=2,style=1){
   s.equip=[7,5,4,6].map(id=>{
     let best,bestScore=-1;
     for(let j=0;j<40;j++){
-      const it=G.huntRelic(s,id,r);it.gem=0;it.mark=2;
+      const it=G.huntRelic(s,id,r);it.attune=0;it.mark=2;
       const score=it.mods.reduce((total,[key,value])=>total+(weights[key]||0)*value,0);
       if(score>bestScore){best=it;bestScore=score}
     }

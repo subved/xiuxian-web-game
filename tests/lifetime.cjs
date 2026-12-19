@@ -65,7 +65,7 @@ function run(school=0,seed=931,rotate=false,allDay=false,foreground=false){
         G.forgeItem(s,g.id,forgeRoll);
     collect();
     for(const g of s.equip.filter(Boolean)){
-      if(g.gem==null&&x.gems[0]&&G.divine(g))X.gearAction(s,g,'socket',0);
+      if(g.attune==null&&G.divine(g)&&X.canAttune(s,g))X.gearAction(s,g,'attune',0);
       if((g.mark||0)<x.depths[g.zone]&&(G.divine(g)||s.lv>=27&&s.lv<=35))X.gearAction(s,g,'inscribe');
     }
     if(s.pills[2]>12&&s.buffs[2]<=s.clock)G.consume(s,2);

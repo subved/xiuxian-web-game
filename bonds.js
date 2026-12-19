@@ -2315,15 +2315,28 @@ var YunBuild = (function(exports) {
     b.worldDay = used;
     b.worldUsed = count;
   }
+  const trainingPrices = Object.freeze([3, 5, 8, 12, 18, 25, 35, 50, 70]);
+  const skillPrice = (skill) => {
+    var _a;
+    return (_a = trainingPrices[skill - 1]) != null ? _a : 0;
+  };
+  const levelPrice = (lv) => {
+    var _a;
+    return lv >= 80 ? 0 : (_a = trainingPrices[Math.floor(lv / 9)]) != null ? _a : 0;
+  };
   function spend(s, k, i) {
     const b = bonds(s), p = b.people[i];
-    if (k === 0 && p && b.shards >= 3 && p.skill < 10) {
-      b.shards -= 3;
+    if (k === 0 && p) {
+      const cost = skillPrice(p.skill);
+      if (!cost || b.shards < cost) return false;
+      b.shards -= cost;
       p.skill++;
       return true;
     }
-    if (k === 1 && p && b.medals >= 3 && p.lv < 80) {
-      b.medals -= 3;
+    if (k === 1 && p) {
+      const cost = levelPrice(p.lv);
+      if (!cost || b.medals < cost) return false;
+      b.medals -= cost;
       p.lv++;
       p.need = 0;
       return true;
@@ -2359,6 +2372,9 @@ var YunBuild = (function(exports) {
     interludes,
     validate,
     reconcile,
+    trainingPrices,
+    skillPrice,
+    levelPrice,
     spend,
     equip,
     companionInfo,

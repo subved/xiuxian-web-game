@@ -59,7 +59,7 @@ function loadout(z,school,i,tier,profile){
   if(mask&2){
     const choices=followers[z],id=choices[Math.floor(petSeed()*choices.length)].id;
     x.eggs[id]=1;G.X.act(s,'hatch',id,petSeed);
-    x.pets[id].lv=level;x.seals[id]=3;G.X.act(s,'evolve',id);
+    x.pets[id].lv=level;x.cores[G.X.pets[id].z]=3;G.X.act(s,'evolve',id);
     assert.ok(x.pets[id].evo);
   }
   if(mask&4){

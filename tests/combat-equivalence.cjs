@@ -54,6 +54,14 @@ function compare(folder,legacy=false){
       assert.deepEqual(p.effects.slice(3),[0,0]);
       original.paths={...p,medicine:p.medicine.slice(0,9),effects:p.effects.slice(0,3)};
     }
+    // Also run this fixture against V20.83. Only the two retired stocks
+    // are excluded so the original rolls, drops and combat remain comparable.
+    if(p?.seals){
+      const {seals,gems,...live}=original.paths;
+      assert.deepEqual(seals,[p.cores[0],0,0,0,0,0,0,0,0]);
+      assert.equal(gems.length,3);
+      original.paths=live;
+    }
     hash.update(JSON.stringify(original));
   };
   for(let i=0;i<70;i++){

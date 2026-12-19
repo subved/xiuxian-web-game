@@ -30,7 +30,7 @@ test('每档首通保底，之后装备、丹药和材料可以全部落空，�
     assert.equal(first.gear,1);assert.equal(first.top.mark||0,t);
     assert.equal(sum(first.pills),1);assert.equal(first.cores,1);assert.equal(first.runes,t);
     assert.equal(s.paths.depths[0],t);assert.equal(s.paths.cores[0],1);assert.equal(s.paths.runes,t);
-    assert.equal(s.paths.eggs[0],1);assert.equal(s.paths.seals[0],1);
+    assert.equal(s.paths.eggs[0],1);assert.equal(s.paths.seals,undefined);
     const again=reload(s);
     assert.equal(G.start(again,0,t),'');again.run.w=boss;again.run.enemy=1;
     const r=kill(again);

@@ -243,7 +243,7 @@ function create({read,sound,icon,pet}){
     }else if(/^(炼成|重铸为|已铭刻)/.test(msg)){
       const brew=k==='brew';sound.hit(brew?'bubbles':'forge','ui',.34);sound.hit(brew?'gold':'level','ding',.63,.12);notice(brew?'kiln':'hammer',brew?'灵丹出炉':'淬炼成功',icon(brew?2:9),msg.split('，')[0]);
     }else if(/升至 |精进至 |^晋升为/.test(msg))sound.hit('level','ding',.68);
-    else if(/^(获得|换得|宗门贡献 |随机宝石|灵石 |心得 |洗髓砂 |灵草 |玄铁 |灵果 )/.test(msg))sound.hit('gold','ding',.7);
+    else if(/^(获得|换得|宗门贡献 |灵石 |心得 |洗髓砂 |灵草 |玄铁 |灵果 )/.test(msg))sound.hit('gold','ding',.7);
     else if(k==='bind'||k==='deploy')sound.hit('dew');
     else sound.hit('tap','ui',.34);
   }

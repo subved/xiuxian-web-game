@@ -664,7 +664,7 @@
   function score(s,it){
     if(!it)return 0;
     const lines=it.mods.reduce((v,[key,n])=>v+(key==='speed'&&(it.slot===3||s.lv===MAX)?0:n/affixes[key].scale),0);
-    return Math.round(100*boost(s,it)/baseValues[it.slot]+1.099**s.lv*(lines*3+(divine(it)?150:0)+(it.gem!=null?25:0)));
+    return Math.round(100*boost(s,it)/baseValues[it.slot]+1.099**s.lv*(lines*3+(divine(it)?150:0)+(it.attune!=null?25:0)));
   }
   function isBetter(s,a,b){
     if(!a||a===b)return false;
@@ -709,7 +709,7 @@
   function toggleLock(s,id){
     const g=[...s.equip,...s.bag].find(it=>it?.id===id);
     if(!g||divine(g))return '无法更改锁定状态';
-    if(g.gem!=null||g.pins?.length)return '请先卸下宝石并解除词条锁定';
+    if(g.pins?.length)return '请先解除词条锁定';
     g.locked=!g.locked;return '';
   }
   function bestSet(s){
@@ -1511,7 +1511,7 @@
     if(g.forgeFails!==undefined&&(!integer(g.forgeFails,forgePity)||!g.forgeFails||
       g.forge===forgeRates.length||forgeRates[g.forge]===100))return false;
     const [count,min,max]=rolls[g.q];
-    if(!Array.isArray(g.mods)||g.mods.length!==count||!X.validGear(g)||(!g.locked&&(g.gem!=null||g.pins?.length)))return false;
+    if(!Array.isArray(g.mods)||g.mods.length!==count||!X.validGear(g)||(!g.locked&&g.pins?.length))return false;
     const seen=new Set();
     for(const mod of g.mods){
       if(!Array.isArray(mod)||mod.length!==2)return false;
@@ -1709,6 +1709,7 @@
     if(s?.paths)delete s.paths.autoGuard;
     X.migrateTreasures(s?.paths,s?.run?.nextArtifact);
     X.migratePetTraits(s?.paths);
+    X.migrateResources(s);
     if(!X.valid(s?.paths))throw Error('万象存档不完整');
     if(s.lootCarry===undefined)s.lootCarry={xp:0,stones:0,divisor:10};
     // Keep fractions from V11.12 (10), V11.13 (30) and V11.14 (60).

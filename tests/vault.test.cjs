@@ -42,8 +42,8 @@ function doubleRow(free){
   const s=role(36);
   s.equip=G.slots.map((_,i)=>gear(s,i));
   s.divineEquip=[9,6,8,7].map(z=>legacy(s,z));
-  Object.assign(s.equip[0],{locked:true,gem:0,pins:[0],mark:1});
-  Object.assign(s.divineEquip[2],{mark:2,gem:1,pins:[0]});
+  Object.assign(s.equip[0],{locked:true,attune:0,pins:[0],mark:1});
+  Object.assign(s.divineEquip[2],{mark:2,attune:1,pins:[0]});
   delete s.forgeVersion;s.forge=[2,3,4,5];s.vault=[legacy(s,6)];
   s.bag=Array.from({length:G.BAG-free},(_,i)=>gear(s,i%4));
   return s;
@@ -84,9 +84,9 @@ test('拒绝旧专属栏中的错位、伪造、重复、未锁定装备',()=>{
     const u=doubleRow(1);change(u);assert.throws(()=>reload(u));
   }
 });
-test('一键穿戴仅取每个部位最高评分，换回普通装备后神通、宝石与专属加成都不再生效',()=>{
+test('一键穿戴仅取每个部位最高评分，换回普通装备后神通、淬炼属性与专属加成都不再生效',()=>{
   const s=role(36),regular=G.slots.map((_,i)=>gear(s,i)),myths=[9,6,8,7].map(z=>legacy(s,z));
-  myths[2].gem=1;s.equip=regular.slice();
+  myths[2].attune=1;s.equip=regular.slice();
   const before=G.stats(s);
   for(const it of myths)G.keep(s,it);
   assert.deepEqual(G.stats(s),before);
@@ -167,7 +167,7 @@ test('流派配装仅切换心法时，预览的四件共鸣变化与穿戴方�
 });
 test('界面只保留四个共用格，神藏筛选、强化、淬炼、换装和卸下都指向同一部位',()=>{
   const s=role(36),ordinary=gear(s,0),myth=legacy(s,9);
-  s.paths.gems[0]=1;G.keep(s,ordinary);G.keep(s,myth);
+  s.clears[0]=1;G.keep(s,ordinary);G.keep(s,myth);
   const {click,document,state}=ui({[key]:JSON.stringify(s)});
   const get=q=>document.querySelector(q);
   click('#app [data-a="settings"]');assert.equal(get('#popup .creator').textContent,'Creator  SubwayXX');
@@ -180,8 +180,8 @@ test('界面只保留四个共用格，神藏筛选、强化、淬炼、换装�
   assert.equal(state().equip[0].id,myth.id);assert.equal(state().bag[0].id,ordinary.id);
   click('#sheet .worn [data-a="detail"]');click('#popup [data-a="forge"]');
   assert.equal(state().equip[0].forge,1);assert.match(get('#popup h4').textContent,/太初剑/);
-  click('#popup [data-a="x-tune"]');click('#sheet [data-a="x-socket"]');
-  assert.equal(state().equip[0].gem,0);
+  click('#popup [data-a="x-tune"]');click('#sheet [data-a="x-attune"]');
+  assert.equal(state().equip[0].attune,0);
   click('#nav-bag');click('#sheet [data-a="detail"][data-id="'+ordinary.id+'"]');
   assert.match(get('#popup .compareGear').textContent,/太初剑/);click('#popup [data-a="equip"]');
   assert.equal(state().equip[0].id,ordinary.id);assert.equal(state().vault[0].id,myth.id);

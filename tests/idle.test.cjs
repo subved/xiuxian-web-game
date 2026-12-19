@@ -81,7 +81,7 @@ test('V11.12 与 V11.13 秘境余数无损迁移，读档不重复放大',()=>{
   assert.deepEqual(a.lootCarry,{xp:12,stones:99,divisor:180});
   assert.throws(()=>reload({...s,lootCarry:{xp:1,stones:2,divisor:29}}));
 });
-test('装备、丹药、精英材料分开调节，宝石和奇遇保持独立概率',()=>{
+test('装备、丹药、精英材料分开调节，奇遇保持独立概率',()=>{
   assert.equal(G.gearRates.normal,.01/3);assert.equal(G.gearRates.elite,.01);
   assert.equal(G.pillRates.mob,.005/3);assert.equal(G.pillRates.boss,.04/3);
   assert.equal(G.X.materialRate,.04);
@@ -93,7 +93,7 @@ test('装备、丹药、精英材料分开调节，宝石和奇遇保持独立�
       const eps=hit?1e-8:0;
       const values=[.9,(.035+.01*z.i)*(.2/3)-eps,...(hit?[.5]:[]),.055*(.2/3)-eps,.5];
       G.X.drops(s,b,z.boss,()=>values.shift());
-      assert.equal(s.paths.gems[1],Number(hit));
+      assert.equal(s.paths.gems,undefined);
       assert.equal(s.paths.omen>=0,hit);
     }
   }

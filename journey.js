@@ -127,20 +127,30 @@ window.YunJourney=function({G,read,panel,btn,chip,icon,beast,openView,popup,clos
   function pets(){
     const a=x(),i=petIndex(),p=a.pets[i],d=X.pets[i];
     const has=a.companion===i,cap=R.limit(read().lv).pet,paused=p&&p.lv>=cap;
-    const food=p&&X.feedCost(p.lv);
+    const food=p&&X.feedCost(p.lv),core=G.zones[d.z].prefix+'精魄',count=a.cores[d.z];
+    const after=count-d.capture,recipe=X.bossGear.findIndex(g=>g.zone===d.z);
+    const casting=recipe>=0?X.bossRecipe(read(),recipe):null;
+    const gap=casting&&!casting.owned?Math.max(0,casting.gear.cores-Math.max(0,after)):0;
+    const others=X.pets.filter(v=>v.z===d.z&&v.id!==i).map(v=>petName(v.id));
     return jhead(2,has?'基础协战伤害 '+percent(X.petAttack(read())):a.companion<0?'尚未出战':petName(a.companion)+'出战')+
       (a.hatch?`<div class="jPrompt">待选 · ${petName(a.hatch.id)}${action('compare','对比天赋',0,true)}</div>`:'')+
       `<div class="petLine">${X.pets.map((_,j)=>btn('x-pet',buddyPic(j)+'<span>'+petName(j)+'</span>'+(a.eggs[j]?'<b>'+a.eggs[j]+'</b>':a.companion===j?'<b>战</b>':''),'petPick'+(i===j?' picked':'')+(!a.pets[j]&&!a.eggs[j]?' ghost':''),j)).join('')}</div>
       <div class="petMain"><div class="petPicture">${buddyPic(i)}</div><div><h3>${petName(i)} ${p?'<small>'+(p.evo?'成兽':'幼兽')+' · '+p.lv+' 级</small>':''}</h3>
-        <p>${d.skill} · ${d.desc}</p><p class="jade">${p?.evo&&p.lv>=20?"已领悟":"进化且满 20 级"} · ${X.instincts[i]}</p>${p?traits(p):'<small>首次击败该兽必得灵卵与兽印。</small>'}</div></div>
+        <p>${d.skill} · ${d.desc}</p><p class="jade">${p?.evo&&p.lv>=20?"已领悟":"进化且满 20 级"} · ${X.instincts[i]}</p>${p?traits(p):'<small>首次击败该兽必得一枚灵卵。</small>'}</div></div>
       ${p?`<div class="petTrain">${bar(p.xp,X.petNeed(p))}<small>${paused?p.lv===30?'已满级':'达到本境上限 · 暂停培养':'经验 '+p.xp+' / '+X.petNeed(p)+' · 每次 '+food+' 灵果或 '+5*food+' 灵草，优先用灵果'}</small>
         <div class="actions">${action('deploy',has?'休息':'出战',i,!has)}${action('feed',paused?'本境已满':a.fruit>=food?'灵果培养 +100':'灵草培养 +100',i,true,paused||!X.canFeed(a,p))}
-          ${p.evo?'':action('evolve','进化',i)}</div>
-        ${p.evo?'':'<p class="hint">满 5 级，用 3 兽印与 150 灵石进化，协战威力提升 60%。</p>'}</div>`:''}
-      ${strip(['灵卵',a.eggs[i]],['兽印',a.seals[i]],['灵果',a.fruit],['灵草',a.herbs])}
+          ${p.evo?'':action('evolve','进化',i,false,p.lv<5||count<3||read().stones<150)}</div>
+        ${p.evo?'':'<p class="hint">满 5 级，用 3 枚'+core+'与 150 灵石进化，协战威力提升 60%。</p>'}</div>`:''}
+      ${strip(['灵卵',a.eggs[i]],[core,count],['灵果',a.fruit],['灵草',a.herbs])}
       ${p&&read().lv>=12?'<p class="jNote">灵果也能炼制御灵丹，满级灵宠仍可受益。'+btn('pillTab','前往丹房 ›','link',1)+'</p>':''}
-      <div class="actions">${action('capture','捕捉 · 3 兽印',i,false,a.seals[i]<3)}${action('hatch','孵化灵卵',i,true,!a.eggs[i]||!!a.hatch)}</div>
-      <p class="jNote">${G.zones[d.z].name} · 第 ${G.zones[d.z].mobs.indexOf(d.mob)+1} 关 · 重刷兽印 ${percent(d.mob===G.zones[d.z].boss?G.zones[d.z].bossMaterials:X.materialRate)}　${btn('zone','查看路线 ›','link',d.z)}</p>`;
+      <div class="jBox petCapture"><div class="artHeading"><h4>捕捉灵卵</h4>${btn('zone',G.zones[d.z].name+' · 第 '+(G.zones[d.z].mobs.indexOf(d.mob)+1)+' 关 ›','link',d.z)}</div>
+        <p>${core} ${n(count)} 枚 · ${after>=0?'捕捉后剩 '+n(after)+' 枚':'还差 '+n(-after)+' 枚'}</p>
+        ${others.length?'<small>与'+others.join('、')+'共用'+core+'。</small>':''}
+        ${gap?'<small>按捕捉后余额计算，铸造'+casting.gear.name+'还需 '+n(gap)+' 枚'+core+'。</small>':''}
+        ${p&&!p.evo&&p.lv>=5&&count>=3&&after>=0&&after<3?'<small class="red">捕捉后精魄将不足以进化，请优先进化。</small>':''}
+        <div class="actions">${action('capture','捕捉 · '+d.capture+' 枚精魄',i,false,after<0)}${action('hatch','孵化灵卵',i,true,!a.eggs[i]||!!a.hatch)}</div>
+        <small>首通必得精魄，重刷首领掉率 ${percent(G.zones[d.z].bossMaterials)}。</small>
+      </div>`;
   }
   function compare(){
     const h=x().hatch;if(!h)return;
@@ -308,15 +318,15 @@ window.YunJourney=function({G,read,panel,btn,chip,icon,beast,openView,popup,clos
       <span class="${cnt>=4?'jade':''}">四件 · ${G.affixes[k2].label} +${v2}%</span>
       <span>四件共鸣 · ${X.setGift(g.zone)}</span>`;
     return `<div class="jSet">${set}
-      ${g.gem!=null?'<b>镶嵌 · '+X.gems[g.gem][0]+'</b>':''}
+      ${g.attune!=null?'<b>淬炼 · '+X.attuneText(g.attune)+'</b>':''}
       ${g.mark?'<b>'+G.tiers[g.mark].mark+' · 主属性 +'+G.tiers[g.mark].bonus+'%</b>':''}
-      ${action('tune','洗练、铭刻与镶嵌',g.id)}</div>`;
+      ${action('tune','洗练、铭刻与属性选择',g.id)}</div>`;
   }
   function inscription(g){
     const a=x(),lvl=g.mark||0,next=G.tiers[lvl+1],can=a.depths[g.zone]>lvl;
     return `<div class="jBox">
       <h4>灵纹 · ${lvl?G.tiers[lvl].mark+'　主属性 +'+G.tiers[lvl].bonus+'%':'未铭刻'}</h4>
-      ${next?`<small>持有灵纹石 ${n(a.runes)} 枚。铭刻${next.mark}后主属性加成提升至 ${next.bonus}%，保留原词条和宝石。</small>
+      ${next?`<small>持有灵纹石 ${n(a.runes)} 枚。铭刻${next.mark}后主属性加成提升至 ${next.bonus}%，保留原词条和淬炼属性。</small>
       <div class="actions">${can?action('inscribe','铭刻'+next.mark+' · '+next.cost+' 灵纹石',0,true,a.runes<next.cost):
         btn('mode','通关'+G.zones[g.zone].name+' · '+next.name+'后解锁','link',g.zone*4+lvl+1)}</div>`:'<small>天纹已成，灵纹达到最高阶。</small>'}
       </div>`;
@@ -331,7 +341,7 @@ window.YunJourney=function({G,read,panel,btn,chip,icon,beast,openView,popup,clos
     if(!g&&!list){
       const haveGear=s.bag.length||s.vault.length;
       return base+`<div class="jBox"><h4>${haveGear?'选择一件装备':'尚无可淬炼的装备'}</h4>
-        <p>${haveGear?'在行囊中点开装备详情，选择「洗练、铭刻与镶嵌」。':'从秘境获得装备后，可在此洗练、铭刻和镶嵌宝石。'}</p>
+        <p>${haveGear?'在行囊中点开装备详情，选择「洗练、铭刻与属性选择」。':'从秘境获得装备后，可在此洗练、铭刻和选择属性。'}</p>
         <div class="actions">${haveGear?btn('bag','打开行囊','btn primary'):btn('zones','前往秘境','btn primary')}</div></div>`;
     }
     const choices=`<div class="jChoices">${list}${btn('bag','行囊选装备','link')}</div>`;
@@ -343,11 +353,13 @@ window.YunJourney=function({G,read,panel,btn,chip,icon,beast,openView,popup,clos
       <div class="actions">${action('askWash','洗练 · '+X.washCost(g)+' 砂',0,true)}
       ${g.q<4?action('askForge','重铸 · '+cost+' 铁 '+cost*20+' 灵石'):''}</div></div>
       ${inscription(g)}
-      <div class="jBox"><h4>宝石 · ${g.gem==null?'空槽':X.gems[g.gem][0]}</h4>
-      <small>替换或卸下返还原石。</small>
-      ${X.gems.map(([name,k,v],i)=>`<div class="jMod"><b>${name} ×${a.gems[i]}</b><span>${G.affixes[k].label} +${v}%</span>
-        ${g.gem===i?action('unsocket','卸下'):action('socket','镶嵌',i,false,!a.gems[i])}</div>`).join('')}</div>
-      <div class="actions">${btn('detail',G.divine(g)?'查看神通与详情':'查看套装与详情','btn',g.id)}${go(7,'兑换宝石 ›')}</div>`;
+      <div class="jBox tuneBox"><div class="artHeading"><h4>淬炼属性</h4><b>${X.attuneText(g.attune)}</b></div>
+        ${X.canAttune(s,g)?`<div class="tuneChoices" role="group" aria-label="淬炼属性">${[0,1,2,3].map(i=>
+          `<button class="btn smallbtn" data-a="x-attune" data-id="${i}" aria-pressed="${(g.attune??3)===i}">${i===3?'留空':X.attuneText(i)}</button>`).join('')}</div>
+          <small>每件装备可选一项，免费切换。战斗中调整从下一场生效。</small>`:
+          `<p>首通${G.zones[g.slot].name}后开放${G.slots[g.slot]}的属性选择。</p>${btn('zone','查看秘境 ›','link',g.slot)}`}
+      </div>
+      <div class="actions">${btn('detail',G.divine(g)?'查看神通与详情':'查看套装与详情','btn',g.id)}</div>`;
   }
   function outfits(){
     const s=read(),counts=X.setCounts(s.equip);
@@ -372,9 +384,60 @@ window.YunJourney=function({G,read,panel,btn,chip,icon,beast,openView,popup,clos
       ${G.schoolArts[j].filter(sp=>sp.rank).map(sp=>`<p><b>${sp.name}</b><span>${s.known[sp.id]?'已学至第 '+s.known[sp.id]+' 重':G.studyLock(s,sp)?G.rank(sp.lv)+' · '+X.ranks[sp.rank]:'已解锁'}</span></p>`).join('')}</div>
       <div class="jBox"><div class="jRanks">${X.ranks.map((name,i)=>'<span class="'+(i<=r?'earned':'')+'">'+name+'</span>').join('')}</div>
       ${r===5?'<p>你已执掌宗门。</p>':bar(a.merit[j],X.rankCost[next])+`<p>晋升${X.ranks[next]}需 ${G.rank(X.rankLevel[next])}，消耗 ${X.rankCost[next]} 贡献。</p>${action('promote','晋升',0,true)}`}</div>
-      <h4 class="jSection">捐献丹药</h4><small>每 5 枚换 10 贡献</small>
-      <div class="jChoices">${G.pills.map((p,i)=>action('donate',p.name+' ×5',i,false,s.pills[i]<5)).join('')}</div>
-      <h4 class="jSection">功勋阁</h4>${X.shop.map(([label,c],i)=>row(tile([5,7,10,13,12][i]),label,'消耗 '+c+' 贡献',action('exchange','兑换',i,false,a.merit[j]<c))).join('')}`;
+      <h4 class="jSection">捐献丹药</h4><small>每组 5 枚同种丹药，换取 10 贡献。</small>
+      <div class="jChoices">${G.pills.map((p,i)=>action('donate',p.name+' ×'+n(s.pills[i]),i,false,s.pills[i]<5)).join('')}</div>
+      <h4 class="jSection">功勋阁</h4><p class="jNote">可批量兑换，默认预留下次晋升所需贡献。各宗的灵石限购次数共用，北京时间零点刷新。</p>
+      ${[3,4,2,1,0].map(i=>{
+        const q=X.sectQuote(s,'exchange',i,false);
+        return row(q.limit?icon(1):tile([5,7,10,0,12][i]),q.name+' ×'+n(q.amount),'每组 '+q.cost+' 贡献'+(q.limit?' · 今日余 '+q.left+'/'+q.limit+' 次':''),
+          action('exchange',q.left===0?'今日已兑完':'兑换',i,!!q.limit,!q.max));
+      }).join('')}`;
+  }
+  // Use a separate quote for each dialog. Preview and payment use the same limits.
+  let sectOrder=null;
+  function orderDialog(kind,id){
+    const s=read(),q=X.sectQuote(s,kind,id);
+    if(!q)return;
+    const order=sectOrder={s,school:s.sect,kind,id,day:q.day,reserve:true};
+    const title=q.donate?'捐献'+q.name:'兑换'+q.name;
+    const cap=q.limit?'今日余 '+q.left+'/'+q.limit+' 次':q.donate?'持有 '+n(q.stock)+' 枚':'';
+    const preset=(v,t)=>action('orderSize',t||String(v),v);
+    popup(title,`<section class="sectOrder">
+      <div class="artHeading"><strong>${G.schools[s.sect].name}</strong><b>贡献 ${n(q.balance)}</b></div>
+      <p class="orderRate"><span>${q.donate?'每组 5 枚'+q.name+'换 10 贡献':'每组 '+q.cost+' 贡献换 '+n(q.amount)+' '+q.name}</span>${cap?'<span>'+cap+'</span>':''}</p>
+      ${q.keep?`<label class="keepMerit"><input id="keepMerit" type="checkbox" checked>预留晋升${X.ranks[s.paths.rank[s.sect]+1]}的 ${n(q.keep)} 贡献</label>`:''}
+      <div class="orderControls"><label for="orderLots">组数</label><input type="number" id="orderLots" min="1" value="1" step="1" inputmode="numeric">
+        ${preset(1)}${q.limit?preset(0,'今日可兑'):preset(10)+preset(100)+preset(0,'最大')}</div>
+      <div class="orderPreview" aria-live="polite"></div><div class="actions">${btn('close','取消')}${action('orderPay',q.donate?'确认捐献':'确认兑换',0,true)}</div></section>`,'sectOrder');
+    const form=document.querySelector('.sectOrder'),input=form.querySelector('#orderLots'),keep=form.querySelector('#keepMerit');
+    const preview=()=>{
+      order.reserve=!keep||keep.checked;
+      const now=X.sectQuote(s,kind,id,order.reserve),v=Number(input.value);
+      const valid=Number.isSafeInteger(v)&&v>0&&v<=now.max;
+      input.max=String(now.max);
+      const all=form.querySelector('[data-a="x-orderSize"][data-id="0"]');
+      if(q.limit)all.textContent='最多 '+now.max+' 组';
+      else all.title='最多 '+n(now.max)+' 组';
+      form.querySelector('[data-a="x-orderPay"]').disabled=!valid;
+      for(const pick of form.querySelectorAll('[data-a="x-orderSize"]'))pick.disabled=!now.max||Number(pick.dataset.id)>now.max;
+      form.querySelector('.orderPreview').textContent=valid?
+        (q.donate?'捐出 '+n(v*q.cost)+' 枚'+q.name+'，获得 '+n(v*q.amount)+' 贡献，结余 '+n(now.balance+v*q.amount)+' 贡献。':
+        '消耗 '+n(v*q.cost)+' 贡献，获得 '+n(v*q.amount)+' '+q.name+'，结余 '+n(now.balance-v*q.cost)+' 贡献。'):
+        now.max?'请输入 1 至 '+n(now.max)+' 的整数组数。':
+        now.keep&&now.balance-now.keep<now.cost?'预留晋升贡献后余额不足，可取消预留。':'当前没有可用额度。';
+    };
+    order.input=input;order.preview=preview;
+    input.addEventListener('input',preview);
+    if(keep){keep.checked=true;keep.addEventListener('change',preview)}
+    preview();
+  }
+  function confirmOrder(){
+    const order=sectOrder,s=read();
+    if(!order||!order.input.isConnected||!document.getElementById('popup').open)return;
+    const {school,day,kind,id,input,reserve}=order;
+    sectOrder=null;close();
+    if(s!==order.s||school!==s.sect||G.Bonds.today(s.clock)!==day)return notify('宗门或日期已变，请重新选择数量');
+    notify(X.sectTrade(s,kind,id,Number(input.value),reserve));
   }
   function styleText(s,id){
     const v=X.styleStats(s,id);
@@ -398,7 +461,7 @@ window.YunJourney=function({G,read,panel,btn,chip,icon,beast,openView,popup,clos
   }
   function prize(f){
     const r=X.towerReward(f);
-    return strip(['灵石',r.stones],['心得',r.wisdom],['玄铁',r.iron],['洗髓砂',r.sand],['宝石',r.gems]);
+    return strip(['灵石',r.stones],['心得',r.wisdom],['玄铁',r.iron],['洗髓砂',r.sand]);
   }
   function tower(){
     const a=x(),s=read(),f=a.floor+1;
@@ -483,6 +546,14 @@ window.YunJourney=function({G,read,panel,btn,chip,icon,beast,openView,popup,clos
   function handle(key,i){
     const s=read(),a=x();
     if(key==='go')return jump(i);
+    if(key==='donate'||key==='exchange')return orderDialog(key,i);
+    if(key==='orderSize'){
+      if(!sectOrder?.input.isConnected)return;
+      const {kind,id,reserve,input,preview}=sectOrder;
+      input.value=String(i||X.sectQuote(s,kind,id,reserve).max);
+      preview();return;
+    }
+    if(key==='orderPay')return confirmOrder();
     if(key==='offer')return offer(i);
     if(key==='quote'&&sale&&i>0&&i<=sale.max){
       const [k,name,price]=X.wares[sale.i];
@@ -522,7 +593,7 @@ window.YunJourney=function({G,read,panel,btn,chip,icon,beast,openView,popup,clos
         <div class="actions">${btn('close','取消')}${action(wash?'wash':'reforge','确认',0,true)}</div>`);
     }
     let msg;
-    if(['socket','unsocket','pin','wash','reforge','inscribe'].includes(key))msg=X.gearAction(s,loadTarget(),key,i);
+    if(['attune','pin','wash','reforge','inscribe'].includes(key))msg=X.gearAction(s,loadTarget(),key,i);
     else if(key==='confirmFood')msg=X.devour(s,foodIds);
     else msg=X.act(s,key,i);
     G.clampLife(s);close();
@@ -530,5 +601,5 @@ window.YunJourney=function({G,read,panel,btn,chip,icon,beast,openView,popup,clos
     if(key==='hatch'&&a.hatch)return compare();
     notify(msg);
   }
-  return {render,alert,jump,artStatus,handle,quick,notices,setInfo,result,bossItems,buddyPic,petName,trainingLink,tabs,inForge:()=>page===5,reset(){sale=null;page=0;artPick=-1;chosen=-1;forgeZone=-1;targetId=0}};
+  return {render,alert,jump,artStatus,handle,quick,notices,setInfo,result,bossItems,buddyPic,petName,trainingLink,tabs,inForge:()=>page===5,reset(){sale=sectOrder=null;page=0;artPick=-1;chosen=-1;forgeZone=-1;targetId=0}};
 };
