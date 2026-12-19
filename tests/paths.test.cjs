@@ -126,7 +126,7 @@ test('领取法宝后可切换，吞噬保留高分、锁定、锁词条、神�
   s.clears[3]=5;for(const id of [0,1,2])pet(s,id);
   X.act(s,'claimTreasure',3);X.act(s,'bind',3);assert.equal(x.artifact,3);
   const list=[0,1,2,3,4].map(q=>G.makeGear(s,0,0,q,half));s.bag=list.slice();
-  list[1].locked=true;X.gearAction(s,list[2],'attune',0);list[2].locked=true;
+  list[1].locked=true;x.iron=10;X.gearAction(s,list[2],'attune',0);assert.equal(list[2].attune,0);list[2].locked=true;
   X.gearAction(s,list[3],'pin',0);
   s.equip[1]=G.makeGear(s,0,1,0,half);G.keep(s,G.makeRelic(s,7,3,half));
   X.devour(s,[...list,s.equip[1],s.vault[0]].map(g=>g.id));
@@ -223,11 +223,11 @@ test('锁词条洗练保留原位，重铸按标价扣除，属性切换不改�
   X.gearAction(s,g,'reforge',0,half);assert.equal(g.q,3);assert.equal(s.stones,800);
   X.gearAction(s,g,'pin',1);X.gearAction(s,g,'reforge',0,half);
   assert.equal(g.q,4);assert.equal(g.mods.length,4);assert.equal(x.iron,0);assert.equal(s.stones,0);
-  X.gearAction(s,g,'attune',0);assert.equal(g.attune,undefined);
+  x.iron=150;X.gearAction(s,g,'attune',0);assert.equal(g.attune,undefined);assert.equal(x.iron,150);
   s.clears[1]=1;X.gearAction(s,g,'attune',0);assert.equal(g.attune,0);
   X.gearAction(s,g,'attune',1);assert.equal(g.attune,1);
   assert.ok(g.locked);assert.equal(G.recycle(s,[g.id]),0);
-  X.gearAction(s,g,'attune',3);assert.equal(g.attune,undefined);assert.equal(G.toggleLock(s,g.id),'');reload(s);
+  X.gearAction(s,g,'attune',3);assert.equal(g.attune,undefined);assert.equal(x.iron,0);assert.equal(G.toggleLock(s,g.id),'');reload(s);
 });
 
 test('两件和四件套装与淬炼属性在穿脱时实时计算',()=>{

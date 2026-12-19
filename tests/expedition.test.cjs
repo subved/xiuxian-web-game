@@ -174,7 +174,7 @@ test('首领的召唤、反弹、禁疗、护盾实装，护盾可吸收普攻',
 });
 test('铭刻需要同一秘境通关，消耗灵纹石并保留神通、淬炼属性、词条与品质',()=>{
   const s=hero(80),x=s.paths;s.clears.fill(1);
-  const g=G.huntRelic(s,7,half);G.keep(s,g);G.X.gearAction(s,g,'attune',0);
+  const g=G.huntRelic(s,7,half);G.keep(s,g);x.iron=100;G.X.gearAction(s,g,'attune',0);assert.equal(x.iron,0);
   const lines=JSON.stringify(g.mods),base=G.boost(s,g);x.runes=48;x.depths[0]=3;
   G.X.gearAction(s,g,'inscribe');assert.equal(g.mark,undefined);assert.equal(x.runes,48);
   x.depths[9]=3;

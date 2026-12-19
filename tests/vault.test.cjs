@@ -180,7 +180,9 @@ test('界面只保留四个共用格，神藏筛选、强化、淬炼、换装�
   assert.equal(state().equip[0].id,myth.id);assert.equal(state().bag[0].id,ordinary.id);
   click('#sheet .worn [data-a="detail"]');click('#popup [data-a="forge"]');
   assert.equal(state().equip[0].forge,1);assert.match(get('#popup h4').textContent,/太初剑/);
+  const iron=state().paths.iron;
   click('#popup [data-a="x-tune"]');click('#sheet [data-a="x-attune"]');
+  click('#popup [data-a="x-confirmAttune"]');assert.equal(state().paths.iron,iron-100);
   assert.equal(state().equip[0].attune,0);
   click('#nav-bag');click('#sheet [data-a="detail"][data-id="'+ordinary.id+'"]');
   assert.match(get('#popup .compareGear').textContent,/太初剑/);click('#popup [data-a="equip"]');

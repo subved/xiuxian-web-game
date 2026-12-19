@@ -333,9 +333,23 @@ function create(rewardDivisor=1){
     const limit=x.pillTarget?x.pillTarget-s.pills[id]:Infinity;
     return Math.max(0,Math.min(Math.ceil(x.build[3]/3),material,limit));
   }
-  const attunements=[['攻击','atk',6],['防御','def',10],['暴击率','crit',4]];
+  const attunements=[['攻击','atk',6,'锋锐'],['防御','def',10,'坚壁'],['暴击率','crit',4,'会心']];
+  const attuneCosts=Object.freeze([2,5,10,20,50,100]);
   const canAttune=(s,g)=>s.clears[g.slot]>0||!!(s.paths.legacySlots&(1<<g.slot));
-  const attuneText=id=>id==null?'未选择':attunements[id][0]+' +'+attunements[id][2]+(id===2?' 个百分点':'%');
+  function attuneEffect(id){
+    const [label,,bonus]=attunements[id];
+    return label+' +'+bonus+(id===2?' 个百分点':'%');
+  }
+  const attuneText=id=>id==null||id===3?'留空':attunements[id][3]+' · '+attuneEffect(id);
+  // A change is priced by this item's current quality, including a reset to empty.
+  function attuneQuote(s,g,id){
+    const cost=attuneCosts[g.q],current=(g.attune??3)===id;
+    const reason=!int(id,3)||!int(g.q,attuneCosts.length-1)?'无效的淬炼选择':
+      !canAttune(s,g)?'首通'+G.zones[g.slot].name+'后开放此部位':
+      current?(id===3?'当前已留空':'该属性已生效'):
+      s.paths.iron<cost?'玄铁不足，还差 '+(cost-s.paths.iron)+' 份':'';
+    return {cost,current,reason};
+  }
   const sets=[
     ['竹影','atk',5,'speed',10],['月魄','def',10,'hp',14],['灼日','atk',8,'crit',6],
     ['幽灯','arts',14,'critDmg',24],['云阙','hp',12,'def',22],['太虚','crit',5,'arts',24],
@@ -909,11 +923,13 @@ function create(rewardDivisor=1){
       g.value=Math.max(g.value+1,Math.round(g.value*(1+(g.q+1)*.38)/(1+g.q*.38)));
       g.q++;g.mods=G.rollMods(g.q,rng);g.locked=true;return '重铸为'+G.qualities[g.q]+'，装备已锁定';
     }
-    if(key==='attune'&&int(i,3)){
-      if(i===3){delete g.attune;return '已清除淬炼属性'}
-      if(!canAttune(s,g))return '首通'+G.zones[g.slot].name+'后开放此部位';
-      g.attune=i;
-      return '已选择'+attuneText(i);
+    if(key==='attune'){
+      const {cost,reason}=attuneQuote(s,g,i);
+      if(reason)return reason;
+      x.iron-=cost;
+      if(i===3)delete g.attune;
+      else g.attune=i;
+      return (i===3?'已清除淬炼属性':'已淬炼为'+attunements[i][3])+'，玄铁 −'+cost;
     }
     return '操作不可用';
   }
@@ -1016,7 +1032,7 @@ function create(rewardDivisor=1){
   return {bind:api=>G=api,wares,marketLimits,allowance,sellable,trade,buildSupply,temperQuote,init,valid,validGear,migratePetTraits,pets,traits,instincts,insight,treasures,buildings,styles,ranks,rankLevel,rankCost,
     treasureQuest,readyTreasure,deeds,record,spiritCount,spiritCost,needsEssence,canAwaken,migrateTreasures,applySwitch,waitingForMap,cauldronGuard,
     battlePills,pillGroups,pillGroup,pillBonus,activePill,attackPill,defensePill,goldPill,goldGuard,activatePill,restoreBattlePills,
-    shop,sectQuote,sectTrade,migrateResources,medicines,basicHerbs,fires,grades,alchemyRank,brewOdds,brewQuote,brewBatch,medicineStop,drink,reserves,targets,autoYield,attunements,canAttune,attuneText,sets,bossGear,bossRecipe,oreTrade,smithIron,omens,towerMods,maxFloor,names,scenery,dress,validCollection,setCounts,resonantSet,setGift,schoolsBySet,add,petNeed,feedCost,canFeed,buildCost,artNeed,
+    shop,sectQuote,sectTrade,migrateResources,medicines,basicHerbs,fires,grades,alchemyRank,brewOdds,brewQuote,brewBatch,medicineStop,drink,reserves,targets,autoYield,attunements,attuneCosts,attuneQuote,canAttune,attuneEffect,attuneText,sets,bossGear,bossRecipe,oreTrade,smithIron,omens,towerMods,maxFloor,names,scenery,dress,validCollection,setCounts,resonantSet,setGift,schoolsBySet,add,petNeed,feedCost,canFeed,buildCost,artNeed,
     learnCost,success,yields,clock,drops,feedable,foodValue,devour,act,washBase,washCost,gearAction,petAttack,combatKit,support,
     arrayBonus,essenceBonus,harvestMinutes,harvestIn,omenMinutes,materialRate,training,artifactStats,styleStats,towerZone,guardian,towerReward,conquer};
 }

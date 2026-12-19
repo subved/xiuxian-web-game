@@ -1412,7 +1412,7 @@ function loadReport(){
     <div class="actions">${btn('settings','返回设置')}${btn('close','知道了','btn primary')}</div>`,'loadReport');
 }
 function settings(){
-  popup('洞府设置',`<div class="avHead"><small>${testing?'PixiJS 试玩 · V20.84':'仙府英姿　·　V20.84'}</small><strong>声画与观想</strong></div>
+  popup('洞府设置',`<div class="avHead"><small>${testing?'PixiJS 试玩 · V20.85':'仙府英姿　·　V20.85'}</small><strong>声画与观想</strong></div>
     ${testing?'<div class="rule"><span>独立试玩存档</span>'+btn('trial-report','查看试玩报告','link')+'</div>':''}
     <div class="avMenu">${btn('fx-sound',ico(s.quiet?'mute':'audio')+'音乐与音效','avCell') }${btn('fx-graphic',ico('cog')+'画质与省电','avCell')}
     ${btn('fx-show',ico('sword')+'演武观景','avCell') }${btn('fx-gallery',ico('lotus')+'破境回顾','avCell')}</div>
@@ -1768,7 +1768,7 @@ function update(offline=away){
   const crafting=view==='pills'||(view==='journey'&&J.inForge());
   const kills=s.kills,artifact=s.paths.artifact,hadEnough=R.enough(s),queued=s.queuedPills;
   const artState=view==='journey'?J.artStatus():null;
-  const clock=s.clock,elapsed=s.run?.elapsed;
+  const clock=s.clock,elapsed=s.run?.elapsed,iron=s.paths.iron;
   const gods=G.divineCount(s),ev=advanceClock(offline);
   if(replayQueue.length)return;
   // Compute every clock boundary, repaint only after a full beat or visible change.
@@ -1782,6 +1782,7 @@ function update(offline=away){
   if(view==='travel'&&s.run&&(beat||second))updateTravelStep();
   if(view==='journey')put('harvestClock',duration(X.harvestIn(s.paths)));
   if(view==='pills')dan.tick();
+  if(modal==='attune'&&iron!==s.paths.iron)J.refreshAttune();
   if((modal==='cores'||modal==='legend')&&(boss!==sum(s.clears)||gods!==G.divineCount(s))){
     const offset=el.scrollTop;
     if(modal==='legend')relicGuide();else coreInventory();
@@ -1802,7 +1803,7 @@ function update(offline=away){
 // Time, loot and lifecycle checkpoints live in update/save. Only pure UI commands
 // may omit the second write. New actions are persistent by default.
 const browse=new Set(('home zones travel adventure journey bag spells pills sect close guide task taskTab taskList taskBack settings loadReport profile aptInfo refine realms road rates fx-forgeWin fx-forgeFail '+
-  'pillTab battleDoses askCraft x-askBrew x-exchange x-donate x-orderSize filter collection plans cores pace zone scout bagPage detail vault relicGuide relicJump mode import export raw-main raw-back new-save '+
+  'pillTab battleDoses askCraft x-askBrew x-attune x-exchange x-donate x-orderSize filter collection plans cores pace zone scout bagPage detail vault relicGuide relicJump mode import export raw-main raw-back new-save '+
   'y-gallery y-enlarge y-browse y-whispers y-whisper y-whisperReply y-heart y-heartEnter y-heartChoice y-heartAgain y-read y-extra y-archive y-tab y-close y-intro y-introReply '+
   'y-filter y-choose y-shop y-links y-hero y-fast y-report y-worldList y-pickWorld y-rewardList y-focusMember y-swapMember').split(' '));
 document.addEventListener('click',evt=>{

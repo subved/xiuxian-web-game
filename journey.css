@@ -677,9 +677,35 @@ dialog[data-page="rates"] .popbody{padding:15px 18px 18px}
 .petCapture small{display:block}
 .petCapture .actions{margin:10px 0}
 .tuneBox .artHeading b,.sectOrder .artHeading b{font-size:.91rem;color:var(--jade);font-weight:600}
-.tuneChoices{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;margin:12px 0 8px}
-.tuneChoices .btn{min-height:42px;white-space:normal;line-height:1.4}
-.tuneChoices .btn[aria-pressed=true]{background:#e0eee6;border-color:#398276;color:#155045;box-shadow:inset 0 0 0 1px #398276;font-weight:600}
+.tuneStatus{color:var(--muted);font-size:.91rem;margin:8px 0}
+.tuneChoices{display:grid;gap:7px;margin:10px 0}
+.tuneRow,.attuneChange>div{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.tuneRow{border:1px solid var(--line2);border-radius:7px;background:#fffdf8;padding:7px 9px}
+.tuneRow>div{display:flex;flex-wrap:wrap;align-items:baseline;gap:1px 12px}
+.tuneRow strong{font:600 1rem/1.45 var(--serif);color:var(--pine)}
+.tuneRow span,.attuneOrder small{font-size:.88rem;line-height:1.55;color:var(--muted)}
+.tuneRow .btn{flex:none;min-height:42px;padding-inline:12px;color:var(--jade);border-color:#92b4a9}
+.tuneRow.selected,.attuneChange{background:#e7f1ea;border:1px solid #83aa99;border-radius:7px}
+.tuneRow.selected .btn{color:#145946;box-shadow:none;background:transparent;opacity:1;filter:none;border-color:transparent}
+.tuneBox .tuneClear{font-size:.85rem;min-height:38px;color:var(--warm);padding:2px 0}
+.tuneBox small{display:block}
+.tuneBox small.red{color:var(--red)}
+.attuneOrder{color:var(--pine);font-variant-numeric:tabular-nums}
+.attuneOrder h4{margin:0 0 12px}
+.attuneChange{padding:10px 12px;font-size:.94rem}
+.attuneChange>div+div{color:var(--jade);border-top:1px solid #bad1c2;margin-top:8px;padding-top:8px}
+.attuneChange span{flex:none;color:var(--muted);font-size:.85rem}
+.attuneChange b{text-align:right}
+.attuneOrder p{margin:9px 0}
+#attuneBalance{font-size:.92rem;color:var(--muted);text-wrap:balance}
+.attuneOrder .actions .btn{flex:1;min-height:44px;padding-inline:6px}
+@media(max-width:520px){
+ .tuneRow>div{flex-direction:column}
+ .tuneRow span{font-size:.8rem}
+ .tuneBox .tuneRow .btn{padding-inline:8px;font-size:.82rem}
+ .tuneStatus,.attuneChange{font-size:.87rem}
+ .attuneChange{padding:9px}
+}
 .sectOrder{font-variant-numeric:tabular-nums;color:var(--pine)}
 .orderRate{display:flex;flex-wrap:wrap;justify-content:space-between;gap:1px 10px;margin:8px 0;font-size:.93rem}
 .orderRate span+span{color:var(--muted)}
@@ -694,7 +720,6 @@ dialog[data-page="rates"] .popbody{padding:15px 18px 18px}
 .orderPreview{border:1px solid #9cbca880;background:#e9f1e9;border-radius:7px;padding:10px 12px;font-size:.93rem;line-height:1.7}
 .sectOrder .actions .btn{flex:1}
 @media(max-width:420px){
- .tuneBox .tuneChoices .btn{padding-inline:3px;font-size:.79rem}
  .sectOrder .artHeading{flex-wrap:wrap}
  .petCapture .actions .btn{padding-inline:7px}
 }

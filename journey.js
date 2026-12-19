@@ -334,6 +334,55 @@ window.YunJourney=function({G,read,panel,btn,chip,icon,beast,openView,popup,clos
   function loadTarget(){
     const s=read();return [...s.equip,...s.bag,...s.vault].find(v=>v?.id===targetId);
   }
+  function attunePanel(s,g){
+    const iron=s.paths.iron,cost=X.attuneCosts[g.q];
+    const head=`<div class="artHeading"><h4>属性淬炼</h4><b>玄铁 ${n(iron)}</b></div>`;
+    if(!X.canAttune(s,g))return `<div class="jBox tuneBox">${head}
+      <p>首通${G.zones[g.slot].name}后开放${G.slots[g.slot]}的属性选择。</p>${btn('zone','查看秘境 ›','link',g.slot)}</div>`;
+    const choices=X.attunements.map(([,,,name],id)=>{
+      const q=X.attuneQuote(s,g,id),effect=X.attuneEffect(id);
+      return `<div class="tuneRow${q.current?' selected':''}"><div><strong>${name}</strong><span>${effect}</span></div>
+        ${action('attune',q.current?'已生效':'淬炼 · '+q.cost+' 玄铁',id,false,!!q.reason)}</div>`;
+    }).join('');
+    return `<div class="jBox tuneBox">${head}
+      <div class="tuneStatus">当前属性　${X.attuneText(g.attune)}</div>
+      <div class="tuneChoices" role="group" aria-label="淬炼属性">${choices}</div>
+      ${g.attune==null?'':btn('x-attune','清除属性 · '+cost+' 玄铁','link tuneClear',3,iron<cost)}
+      ${iron<cost?'<small class="red">玄铁不足，还差 '+n(cost-iron)+' 份。</small>':''}
+      <small>必定成功，属性随装备保留。下场战斗生效。</small></div>`;
+  }
+  let attuneOrder=null;
+  function askAttune(id){
+    const s=read(),g=loadTarget();
+    if(!g)return notify('装备已移出行囊');
+    const {cost,reason}=X.attuneQuote(s,g,id);
+    if(reason)return notify(reason);
+    const clear=id===3;
+    popup(clear?'确认清除属性':'确认属性淬炼',`<section class="attuneOrder">
+      <h4 class="q${g.q}">${G.qualities[g.q]} · ${G.itemName(g)}</h4>
+      <div class="attuneChange"><div><span>当前</span><b>${X.attuneText(g.attune)}</b></div>
+        <div><span>${clear?'清除后':'淬炼后'}</span><b>${X.attuneText(id)}</b></div></div>
+      <p>消耗 <strong>${cost} 玄铁</strong></p><p id="attuneBalance" aria-live="polite"></p>
+      <small>${clear?'清除后不返还材料，再次淬炼仍需消耗玄铁。':'必定成功，保留装备原有词条、灵纹和强化等级。'}战斗中调整从下一场生效。</small>
+      <div class="actions">${btn('close','取消')}${action('confirmAttune',clear?'确认清除':'确认淬炼',id,true)}</div></section>`,'attune');
+    attuneOrder={g,id,cost,from:g.attune,balance:document.getElementById('attuneBalance')};
+    refreshAttune();
+  }
+  function refreshAttune(){
+    if(!attuneOrder?.balance.isConnected)return;
+    const {balance,cost}=attuneOrder,iron=x().iron;
+    balance.textContent='现有 '+n(iron)+'，'+(iron>=cost?'剩余 '+n(iron-cost)+' 玄铁':'还差 '+n(cost-iron)+' 玄铁');
+  }
+  function confirmAttune(id){
+    const order=attuneOrder;
+    if(!order?.balance.isConnected||!document.getElementById('popup').open)return;
+    attuneOrder=null;close();
+    const g=loadTarget();
+    if(id!==order.id||g!==order.g||g.attune!==order.from||X.attuneCosts[g.q]!==order.cost)
+      return notify('装备已变化，请重新选择属性');
+    const s=read(),msg=X.gearAction(s,g,'attune',id);
+    G.clampLife(s);notify(msg);
+  }
   function tuning(){
     const a=x(),s=read(),g=loadTarget();
     const list=s.equip.map((it,i)=>it?action('tune',G.slots[i],it.id,g===it):'').join('');
@@ -353,12 +402,7 @@ window.YunJourney=function({G,read,panel,btn,chip,icon,beast,openView,popup,clos
       <div class="actions">${action('askWash','洗练 · '+X.washCost(g)+' 砂',0,true)}
       ${g.q<4?action('askForge','重铸 · '+cost+' 铁 '+cost*20+' 灵石'):''}</div></div>
       ${inscription(g)}
-      <div class="jBox tuneBox"><div class="artHeading"><h4>淬炼属性</h4><b>${X.attuneText(g.attune)}</b></div>
-        ${X.canAttune(s,g)?`<div class="tuneChoices" role="group" aria-label="淬炼属性">${[0,1,2,3].map(i=>
-          `<button class="btn smallbtn" data-a="x-attune" data-id="${i}" aria-pressed="${(g.attune??3)===i}">${i===3?'留空':X.attuneText(i)}</button>`).join('')}</div>
-          <small>每件装备可选一项，免费切换。战斗中调整从下一场生效。</small>`:
-          `<p>首通${G.zones[g.slot].name}后开放${G.slots[g.slot]}的属性选择。</p>${btn('zone','查看秘境 ›','link',g.slot)}`}
-      </div>
+      ${attunePanel(s,g)}
       <div class="actions">${btn('detail',G.divine(g)?'查看神通与详情':'查看套装与详情','btn',g.id)}</div>`;
   }
   function outfits(){
@@ -584,6 +628,8 @@ window.YunJourney=function({G,read,panel,btn,chip,icon,beast,openView,popup,clos
     if(key==='previewArt'){artPick=i;return}
     if(key==='consumeGear')return consumeGear();
     if(key==='tune'){targetId=i;return jump(5)}
+    if(key==='attune')return askAttune(i);
+    if(key==='confirmAttune')return confirmAttune(i);
     if(key==='askWash'||key==='askForge'){
       const g=loadTarget();if(!g)return notify('装备已移出行囊');
       const wash=key==='askWash';
@@ -593,7 +639,7 @@ window.YunJourney=function({G,read,panel,btn,chip,icon,beast,openView,popup,clos
         <div class="actions">${btn('close','取消')}${action(wash?'wash':'reforge','确认',0,true)}</div>`);
     }
     let msg;
-    if(['attune','pin','wash','reforge','inscribe'].includes(key))msg=X.gearAction(s,loadTarget(),key,i);
+    if(['pin','wash','reforge','inscribe'].includes(key))msg=X.gearAction(s,loadTarget(),key,i);
     else if(key==='confirmFood')msg=X.devour(s,foodIds);
     else msg=X.act(s,key,i);
     G.clampLife(s);close();
@@ -601,5 +647,5 @@ window.YunJourney=function({G,read,panel,btn,chip,icon,beast,openView,popup,clos
     if(key==='hatch'&&a.hatch)return compare();
     notify(msg);
   }
-  return {render,alert,jump,artStatus,handle,quick,notices,setInfo,result,bossItems,buddyPic,petName,trainingLink,tabs,inForge:()=>page===5,reset(){sale=sectOrder=null;page=0;artPick=-1;chosen=-1;forgeZone=-1;targetId=0}};
+  return {render,alert,jump,artStatus,handle,refreshAttune,quick,notices,setInfo,result,bossItems,buddyPic,petName,trainingLink,tabs,inForge:()=>page===5,reset(){sale=sectOrder=attuneOrder=null;page=0;artPick=-1;chosen=-1;forgeZone=-1;targetId=0}};
 };

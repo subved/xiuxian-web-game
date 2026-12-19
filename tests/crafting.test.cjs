@@ -152,10 +152,12 @@ test('行囊详情直达选中装备，洗练、灵纹、淬炼属性和套装�
   const item=s.equip[1],{click,use,tab,get,text,state}=open(s);
   click('#nav-bag');use('detail',item.id);use('x-tune',item.id,'#popup');
   assert.equal(tab(),'装备淬炼');assert.match(text(),/青竹袍/);
-  use('x-attune',0);assert.equal(state().equip[1].attune,0);
+  use('x-attune',0);assert.equal(state().equip[1].attune,undefined);
+  use('x-confirmAttune',0,'#popup');assert.equal(state().equip[1].attune,0);assert.equal(state().paths.iron,x.iron-10);
   use('x-inscribe',0);assert.equal(state().equip[1].mark,1);assert.equal(state().paths.runes,0);
   use('x-askWash');use('x-wash',0,'#popup');assert.equal(state().paths.sand,97);
-  use('x-attune',3);assert.equal(state().equip[1].attune,undefined);
+  use('x-attune',3);use('x-confirmAttune',3,'#popup');
+  assert.equal(state().equip[1].attune,undefined);assert.equal(state().paths.iron,x.iron-20);
   use('x-forgeTab',3);assert.equal(tab(),'套装一览');
   assert.equal(get('#sheet .setList').querySelectorAll('section').length,10);
   assert.match(text(),/竹影套装 .*已穿戴 4\/4/);
