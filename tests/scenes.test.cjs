@@ -70,7 +70,7 @@ function setup(fps=60,active,speed=3,withSound=false,partySize=5){
     const el=get('#popup')?.open?get('#popup '+q):get(q);
     assert.ok(el&&!el.disabled,q);el.dispatchEvent(new Event('click',{bubbles:true}));
   };
-  click('#nav-bonds');click('page',4);
+  click('#nav-zones');click('page',4);
   let next=step;
   if(!withSound)window.YunScenery.start(()=>({view:'bonds',state:s,settings,reduced:false,paused:false,modal:''}));
   const events=[];
@@ -139,7 +139,7 @@ test('试阵 15 分钟自动停止且不消耗次数、切页释放、图集有�
   const {click,scene,state,tick,ctrl,art,urls}=setup();
   click('report');click('bench');tick(2200);
   const old=scene();click('#nav-bonds');assert.equal(scene(),undefined);
-  click('page',4);click('report');click('bench');tick(1800);
+  click('#nav-zones');click('page',4);click('report');click('bench');tick(1800);
   assert.notEqual(old,scene());assert.equal(urls.filter(u=>u.includes('bonds/a0.')).length,1);
   tick(900000,false);
   assert.equal(ctrl.profile.read().active,false);assert.equal(scene(),undefined);

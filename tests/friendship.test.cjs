@@ -198,7 +198,7 @@ test('旧档同队加成照常生效，合击名、自动合击、旧战报与�
   assert.ok(m.logs.some(msg=>msg.includes('同袍协力')));
   assert.deepEqual({...m,logs:[]},{...old,logs:[]});
   original.sameSexRomance=false;
-  const p=ui(save(original));p.click('#nav-bonds');p.click('page',3);
+  const p=ui(save(original));p.click('#nav-zones');p.click('page',3);
   assert.match(sheet(p).textContent,/同袍协力/);p.click('page',7);
   for(const shown of [false,true,false]){
     if(p.state().sameSexRomance!==shown)change(p);

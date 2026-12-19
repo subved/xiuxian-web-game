@@ -40,7 +40,7 @@ test('试炼第五轮自动合击可抵挡天威，气势与战报可读档，�
 });
 test('界面试阵不消耗首领次数，试炼实战确认才落档',()=>{
   const p=ui({[key]:JSON.stringify(party())});
-  p.click('#nav-bonds');p.click('page',4);assert.equal(p.document.querySelector('[data-a=y-difficulty]'),null);p.click('rehearse',6);p.click('sim',6);
+  p.click('#nav-zones');p.click('page',4);assert.equal(p.document.querySelector('[data-a=y-difficulty]'),null);p.click('rehearse',6);p.click('sim',6);
   assert.ok(p.state().bonds.raid.drill);assert.equal(p.state().bonds.worldDay,-1);
   watchRaid(p);p.click('finish');p.click('prep',6);p.click('begin',6);
   const b=p.state().bonds;assert.equal(b.raid.difficulty,1);assert.equal(b.worldDay,b.day);

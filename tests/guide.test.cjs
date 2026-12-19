@@ -61,6 +61,7 @@ test('洞府设置的玩法介绍分五类，十七个主题均可查阅且初�
       assert.ok(item.querySelector('summary').textContent);
       assert.ok(item.querySelectorAll('p').length>=2);
       assert.doesNotMatch(item.textContent,/NaN|undefined|\[object Object\]/);
+      if(['party','boss'].includes(item.dataset.topic))assert.equal(button.textContent,'历练');
       topics.add(item.dataset.topic);
     }
   }
@@ -139,17 +140,19 @@ test('点击玩法自动定位对应页签，保留库存、配方、收成倒�
   help(p,'alchemy',/先收灵草，再炼丹/);
 });
 
-test('仙缘各页按相处、结缘、队伍和首领显示规则，确认挑战仍提示扣次',()=>{
+test('仙缘与历练分别按相处、结缘、队伍和首领显示规则，确认挑战仍提示扣次',()=>{
   const s=role(35);G.chooseRole(s,'male');G.Bonds.meet(s,0);
   const friend=s.bonds.people[0];friend.points=350;friend.chapter=3;s.bonds.party=[0];
   const p=start(s);p.click('#nav-bonds');
   help(p,'bonds',/不限相识天数/);
   p.click('profile',0);p.click('tab',3);help(p,'partner',/无须筑基或白玉簪/);
   for(const [i,topic,rule] of [[1,'bonds',/每四小时/],[2,'partner',/同心共命/],[3,'party',/前两位/],[4,'boss',/限 30 轮.*第 5 轮起每隔 4 轮.*第 29 轮/s]]){
+    if(i===3)p.click('#nav-zones');
     p.click('page',i);help(p,topic,rule);
   }
   assert.doesNotMatch(find(p,'#sheet').textContent,/天威|每削减 25%/);
-  assert.match(find(p,'#sheet').textContent,/今日剩余 3 次.*八位每日共享 3 次/s);
+  assert.match(find(p,'.yWorldQuota').textContent,/今日剩余\s*3\s*\/\s*3 次.*八位共享/s);
+  p.click('worldList');p.click('pickWorld',0);
   p.click('prep',0);assert.match(find(p,'#popup').textContent,/开战即扣次/);
   p.click('#popup .cross');assert.equal(p.state().bonds.worldDay,-1);
 });

@@ -186,7 +186,8 @@ test('未穿戴装备的修士可从淬炼页前往秘境或在行囊选装备',
     click('#nav-journey');use('x-forgeTab',0);use('x-forgeTab',2);
     assert.equal(document.querySelectorAll('#sheet [data-a="bag"],#sheet [data-a="zones"]').length,1);
     use(equipped?'bag':'zones');
-    assert.equal(document.querySelector('#nav [aria-current="true"]').textContent,equipped?'行囊':'秘境');
+    assert.equal(document.querySelector('#nav [aria-current="true"] span').textContent,equipped?'行囊':'历练');
+    if(!equipped)assert.equal(document.querySelector('.travelTabs [aria-pressed=true]').textContent,'秘境');
   }
 });
 test('连炼十炉逐炉判定，库存、任务与十次单炼一致，缺料时不抽取也不扣款',()=>{

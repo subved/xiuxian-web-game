@@ -324,7 +324,7 @@ test('十境四档逐档首通各入库一枚对应精魄，保底不受随机�
 });
 test('自动连战与离线报告均显示青竹精魄，行囊清单直接定位对应秘境炼器并正确消耗',()=>{
   const s=role(18);atBoss(s,0,0);
-  const p=page(s);p.click('#nav-zones');p.step(400);
+  const p=page(s);p.click('#nav-zones');p.click('#sheet [data-a=adventure]');p.step(400);
   assert.equal(p.document.getElementById('haulCores').textContent,'精魄 +1');
   s.repeat=false;
   const q=ui({[key]:JSON.stringify(s)},undefined,90000);

@@ -10,6 +10,14 @@ const popup=p=>get(p,'#popup');
 const focus=p=>get(p,'#questFocus');
 const press=(p,a,id,root='#popup')=>p.click(root+' [data-a="'+a+'"]'+(id==null?'':'[data-id="'+id+'"]'));
 const tab=(p,i)=>press(p,'taskTab',i);
+function destination(p){
+  if(popup(p).open)return get(p,'#popup h3').textContent;
+  const profile=get(p,'#sheet .yBio h3');
+  if(profile)return profile.textContent;
+  const title=get(p,'#sheet h2').textContent;
+  const current=get(p,'#sheet .travelTabs [aria-pressed=true]');
+  return current?title+' · '+current.textContent.replace(/\d+$/,''):title;
+}
 const clean=el=>assert.doesNotMatch(el.textContent,/NaN|undefined|null|\[object Object\]/);
 
 test('从吐纳到青竹林，领奖后直接显示下一步，拜师和免费学法术都能从指引前往',()=>{
@@ -120,7 +128,8 @@ test('其他秘境进行中可从指引返回战斗，撤退执行预约且刷�
     G.start(s,0);s.run.enemy=1;G.beat(s,()=>.5);G.X.act(s,'bind',1);
     const store={[key]:JSON.stringify(s)},p=ui(store);
     p.click('#task');assert.match(focus(p).textContent,/青竹林.*撤退/);
-    press(p,'zones');assert.equal(popup(p).open,false);press(p,'home',null,'#sheet');
+    press(p,'adventure');assert.equal(popup(p).open,false);assert.ok(get(p,'#liveArena'));
+    press(p,'home',null,'#sheet');
     p.click('#hunt');assert.ok(p.state().run);
     press(p,'leave',null,'#sheet');const out=p.state();
     assert.equal(out.paths.artifact,1);assert.equal(out.run,null);assert.equal(out.result.status,'leave');
@@ -135,16 +144,16 @@ test('修行手册各条直达实际页面，低境界与满级均不会自动�
     const s=role(late?80:0);
     if(late){s.clears.fill(1);s.paths.build.fill(1);G.join(s,0);G.learn(s,0)}
     const pages=[
-      [late?'宗门功法':'仙门择师','九境图','秘境历练','行囊','丹房','洞府设置'],
+      [late?'宗门功法':'仙门择师','九境图','历练 · 秘境','行囊','丹房','洞府设置'],
       ['洞府经营','灵宠','法宝',late?'修行流派':'仙门择师',late?'宗门功法':'仙门择师',late?'宗门事务':'仙门择师','坊市'],
-      ['秘境历练','百日问道',late?'通天塔':'青竹林',late?'炼器坊':'洞府经营','山中奇遇','炼器坊'],
-      ['仙缘','飞剑传书','仙盟',late?'万界会猎':'九境图','同心仙府']
+      ['历练 · 秘境','百日问道',late?'通天塔':'青竹林',late?'炼器坊':'洞府经营','山中奇遇','炼器坊','历练 · 仙盟',late?'历练 · 世界首领':'九境图'],
+      ['仙缘 · 仙缘录','仙缘 · 传书','仙缘 · 仙府']
     ];
     for(const [i,group] of pages.entries())for(const [j,label] of group.entries()){
       const p=play(s);p.click('#task');tab(p,i);
       p.click('#taskLessons details:nth-child('+(j+1)+') .lessonActions .btn');
-      const where=popup(p).open?'#popup h3':'#sheet h2';
-      assert.ok(get(p,where)?.textContent.includes(label),[late,i,j,label,get(p,where)?.textContent].join(' / '));
+      const page=destination(p);
+      assert.ok(page.includes(label),[late,i,j,label,page].join(' / '));
       const after=p.state();
       assert.equal(after.run,null);assert.equal(after.stones,s.stones);assert.equal(after.quest,s.quest);
       assert.equal(G.Bonds.worldRemaining(after),G.Bonds.worldLimit);
@@ -206,7 +215,7 @@ test('十二项新主线均需实际达成，指引直达目标且打开页面�
   const cases=[
     ['安家栖云','洞府经营'],['灵卵初生','灵宠'],['初试锋芒','灵剑详情'],['心法入门','修行流派'],
     ['道印初明','百日问道'],['五行合参','宗门功法'],['展卷识友','许青筠'],['登塔试剑','通天塔'],
-    ['同道同行','仙盟'],['万界初会','万界会猎'],['名列内门','宗门事务'],['寻宝有成','法宝']
+    ['同道同行','历练 · 仙盟'],['万界初会','历练 · 世界首领'],['名列内门','宗门事务'],['寻宝有成','法宝']
   ];
   assert.equal(cases.length,G.missions.filter(m=>m.legacy===undefined).length);
   for(const [name,title] of cases){
@@ -221,8 +230,7 @@ test('十二项新主线均需实际达成，指引直达目标且打开页面�
     const p=play(s),before=p.state();p.click('#task');clean(focus(p));
     assert.equal(G.claim(s),0,name);assert.equal(get(p,'#questFocus [data-a=claim]'),null);
     p.click('#questFocus .btn.primary');
-    const where=popup(p).open?'#popup h3':'#sheet h2';
-    assert.equal(get(p,where).textContent,title,name);
+    assert.equal(destination(p),title,name);
     if(name==='道印初明')assert.match(popup(p).textContent,/初入云山/);
     const t=p.state();assert.equal(t.quest,s.quest);assert.equal(t.stones,before.stones);
     assert.equal(t.run,null);assert.equal(t.bonds.raid,null);

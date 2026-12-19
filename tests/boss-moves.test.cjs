@@ -141,11 +141,11 @@ test('拒绝损坏的流派及灵宠快照',()=>{
 });
 test('出战预览、气血刻度、蓄势文本、自动打断和战报一致',()=>{
   const p=ui({[key]:JSON.stringify(team())});
-  p.click('#nav-bonds');p.click('page',4);p.click('rehearse',6);
+  p.click('#nav-zones');p.click('page',4);p.click('rehearse',6);
   assert.match(p.document.querySelector('#popup').textContent,/65%.*惊雷锁魄.*30%.*灭世龙息/);
   const s=trial(6),m=s.bonds.raid;lower(m,60);tick(s);m.charge=3;
   const q=ui({[key]:JSON.stringify(s)});
-  q.click('#nav-bonds');q.click('page',4);q.click('page',7);
+  q.click('#nav-zones');q.click('page',4);q.click('page',7);
   assert.equal(q.document.querySelectorAll('.yGates>b').length,2);
   for(const action of ['run','step','combo','quit','surrender','fast','tactic']){
     assert.equal(q.document.querySelector('[data-a=y-'+action+']'),null);

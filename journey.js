@@ -159,7 +159,7 @@ window.YunJourney=function({G,read,panel,btn,chip,icon,beast,openView,popup,clos
   function questLink(s,g){
     if(g.done)return '<span class="artDone">已完成</span>';
     switch(g.kind){
-      case 'clear':return s.run?btn('zones','看战斗','link'):btn('zone','去秘境','link',g.k);
+      case 'clear':return s.run?btn('adventure','看战斗','link'):btn('zone','去秘境','link',g.k);
       case 'forge':return s.equip[g.k]?btn('detail','去强化','link',s.equip[g.k].id):btn('bag','去穿戴','link');
       case 'kiln':case 'home':return go(1,'去经营');
       case 'craft':return btn('pills','去炼丹','link');
@@ -214,7 +214,7 @@ window.YunJourney=function({G,read,panel,btn,chip,icon,beast,openView,popup,clos
     const head=jhead(3,'器韵 '+n(a.essence))+
       `<div class="artHead"><span>${active<0?'寻宝任务':'出战 · '+X.treasures[active][0]}</span><span>已得 ${a.artOwned.filter(Boolean).length} / 5　器灵 ${X.spiritCount(a)} / 5</span></div>
       <div class="artTabs">${tabs}</div>${detail}
-      ${s.run?`<div class="artReturn">${pending!=null&&!queued?action('cancelSwap','取消预约',pending):''}${btn('zones','返回战斗','link')}</div>`:''}`;
+      ${s.run?`<div class="artReturn">${pending!=null&&!queued?action('cancelSwap','取消预约',pending):''}${btn('adventure','返回战斗','link')}</div>`:''}`;
     if(!owned)return head;
     const soul=`<div class="jBox artSoul"><div class="artHeading"><h4>${spirit.split(' · ')[0]}</h4><small>${awake?'已唤醒':progress===goal?'修行完成':'出战时积累'}</small></div>
       <p>${spirit.split(' · ')[1]}${i===1?' '+percent(X.cauldronGuard(s)):''}。</p>
@@ -421,7 +421,7 @@ window.YunJourney=function({G,read,panel,btn,chip,icon,beast,openView,popup,clos
       ${strip(['气血',m.hp],['攻击',m.atk],['防御',m.def])}
       <div class="jBox"><h4>${name}</h4><p>每三回合发动，${text}。</p></div>
       <h4 class="jSection">首通奖励</h4>${prize(f)}
-      <div class="actions">${s.run?btn('zones','查看当前战斗','btn primary'):s.clears[0]?action('tower','挑战第 '+f+' 层',0,true):btn('zones','先通关青竹林','btn primary')}</div>`;
+      <div class="actions">${s.run?btn('adventure','查看当前战斗','btn primary'):s.clears[0]?action('tower','挑战第 '+f+' 层',0,true):btn('zones','先通关青竹林','btn primary')}</div>`;
   }
   function result(r){
     const f=r.tower,win=r.status==='win';

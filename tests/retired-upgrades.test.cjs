@@ -16,7 +16,7 @@ test('勋章阁仅兑换珍礼，保留称号和道友培养，旧版强化指�
   for(const k of [3,4])assert.equal(B.spend(s,k,0),false);
   assert.deepEqual(b,before);
   const p=ui({[key]:JSON.stringify(s)});
-  p.click('#nav-bonds');p.click('page',3);p.click('shop');
+  p.click('#nav-zones');p.click('page',3);p.click('shop');
   const box=p.document.getElementById('popup');
   assert.doesNotMatch(box.textContent,/天罡古卷|首领法宝|山海令|追加攻击/);
   assert.match(box.textContent,/首胜称号.*雷龙珠/);
@@ -47,7 +47,7 @@ test('飞升后只解锁后日谈，不再追加战力，普通战和组队战�
   assert.ok(B.ascend(s));assert.ok(B.ascend(s));assert.equal(b.ascend,2);
   assert.equal(b.heroArt,0);assert.equal(b.medals,60);
   const p=ui({[key]:JSON.stringify(s)});
-  p.click('#nav-bonds');p.click('page',3);p.click('epilogue');
+  p.click('#nav-zones');p.click('page',3);p.click('epilogue');
   const ending=p.document.getElementById('popup').textContent;
   assert.match(ending,/第一株灵稻/);assert.doesNotMatch(ending,/古卷|山海令/);
   const normal=G.partyArts(s);

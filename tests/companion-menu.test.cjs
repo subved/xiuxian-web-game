@@ -75,7 +75,7 @@ test('仙盟与培养共用传承，切换不影响已开始的首领战、战�
   const s=ready(800),id=20;
   s.bonds.shards=3;
   assert.ok(B.join(s,id));assert.ok(B.begin(G,s,0,8,0,true));
-  const p=album(s);p.click('page',3);
+  const p=ui({[key]:JSON.stringify(s)});p.click('#nav-zones');p.click('page',3);
   p.click('arts',id);p.click('setArt',id*3+1);
   const skill=B.companionInfo(G,id,1);
   p.click('upgrade',id);

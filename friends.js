@@ -1,7 +1,7 @@
 /* All companions are local story characters. Only numeric IDs enter the save. */
 (function(root){
 'use strict';
-function create({G,read,panel,btn,popup,close,notify,safe,n,openView,save,key,active,returnTower,onWorldRound}){
+function create({G,read,travelPanel,travelScene,markSection,btn,popup,close,notify,safe,n,openView,save,key,active,returnTower,onWorldRound}){
   const B=G.Bonds,N=B.roster,box=document.getElementById('sheet');
   const base=(document.documentElement.dataset.edition==='pixi'?'../':'')+'art/bonds/';
   const data=()=>B.bonds(read()),get=i=>data().people[i];
@@ -158,19 +158,23 @@ function create({G,read,panel,btn,popup,close,notify,safe,n,openView,save,key,ac
   function acknowledge(album){
     const b=data();
     const seen=b.seen??{mail:0,letters:0,arrivals:0};
-    seen.mail=b.serial;
-    b.memories?.forEach((v,i)=>{if(waiting(v,i))seen.letters|=1<<i});
     if(album)b.people.forEach((p,i)=>{if(p?.arrival)seen.arrivals|=1<<i});
+    else{
+      seen.mail=b.serial;
+      b.memories?.forEach((v,i)=>{if(waiting(v,i))seen.letters|=1<<i});
+    }
     if(seen.mail||seen.letters||seen.arrivals)b.seen=seen;
   }
-  function alert(){
-    const b=read().bonds;
-    return !!b&&(b.mail.some(m=>!m.claimed&&!m.visited&&m.id>(b.seen?.mail??0))||
-      !!b.memories?.some((v,i)=>waiting(v,i)&&!B.bit(b.seen?.letters??0,i)));
-  }
+  // The same unseen letters drive both counters. Visiting the album, fighting
+  // or leaving a gift unclaimed must never light or clear the mail badge.
   function unread(){
     const b=read().bonds;
-    return !!b?.people.some((p,i)=>p?.arrival&&!B.bit(b.seen?.arrivals??0,i));
+    if(!b)return 0;
+    const seen=b.seen;
+    let count=0;
+    for(const m of b.mail)if(!m.claimed&&!m.visited&&m.id>(seen?.mail??0))count++;
+    b.memories?.forEach((v,i)=>{if(waiting(v,i)&&!B.bit(seen?.letters??0,i))count++});
+    return count;
   }
   const visitor=b=>b.mail.find(m=>m.kind===2&&!m.claimed&&!m.visited&&m.id>(b.seen?.mail??0));
   function home(){
@@ -230,7 +234,7 @@ function create({G,read,panel,btn,popup,close,notify,safe,n,openView,save,key,ac
     return tip('正在取回仙缘卷册…');
   }
   function start(){
-    leave();sync();acknowledge(true);selected=Math.max(0,data().chosen);
+    leave(true);sync();acknowledge(true);selected=Math.max(0,data().chosen);
     page=0;filter=0;tab=0;changed=true;
   }
   function album(){
@@ -765,30 +769,67 @@ function create({G,read,panel,btn,popup,close,notify,safe,n,openView,save,key,ac
        (b.ascend?row('二 · 与'+N[b.flying].name+'同行','击败混沌天龙后登临仙庭，解锁仙界后日谈。',act('ascend',b.ascend===2?'已飞升':eligible(b.flying)?'携手飞升':'结伴飞升',1,'main',b.ascend===2)):'')+
        (b.ascend===2?row('仙界 · 云外来客','司命与云梦瑶在云阶尽头相迎。',act('epilogue','重温')):''));
   }
+  // Selection is presentation state. An active raid keeps its own frozen lineup.
+  let focusedMember=-1,replacingMember=-1;
+  function teamSlot(s,id){
+    if(id===-2)return act('choose','<b>＋</b>邀约',0,'ySlot yVacant');
+    const hero=id===-1;
+    const name=hero?safe(s.name):N[id].name,role=hero?'主角':B.roles[N[id].role];
+    const art=hero?'<i class="sprite s0"></i>':face(id);
+    return `<button class="yBtn ySlot" data-a="y-${hero?'hero':'focusMember'}" data-id="${id}"${hero?'':' aria-pressed="'+(focusedMember===id)+'"'}>
+      <span class="yTeamArt" aria-hidden="true">${art}</span><b>${name}</b><small>${role}</small></button>`;
+  }
+  function teamDetail(s,b){
+    const id=focusedMember,r=N[id];
+    if(!r)return card(tip('好感达到 200 并读完传记第三章即可入队。邀请一名挚友，就能组队挑战世界首领。')+
+      act('choose','邀请道友',0,'main yTeamInvite'));
+    return `<div class="yTeamDetail">
+      <div class="yTeamBar"><strong>${r.name}</strong><span class="yTeamRole">${B.roles[r.role]}</span><small>${G.rank(B.teamLevel(s,id))}</small>
+        ${act('swapMember','更换 ›',id,'yTeamLink')}</div>
+      <div class="yTeamSkills"><span>${r.skill} · ${heritageName(id)}</span><span>战术 · ${B.strategies[b.strategy[id]]}</span></div>
+      <div class="yTeamActions">${act('arts','功法',id)}${act('upgrade','战术',id)}${act('up','前移',id,'',b.party[0]===id)}${act('join','撤下',id)}</div>
+    </div>`;
+  }
   function alliance(){
-    const s=read(),b=data();
-    const available=N.filter(r=>{const p=get(r.id);return p?.chapter>=3&&p.points>=200&&!b.party.includes(r.id)});
-    return (b.raid?resume():'')+heading('仙盟 · 出战 '+(b.party.length+1)+' / 5',act('links','人物关系',0,'soft'))+
-      `<div class="yFormation">${[-1,...Array.from({length:4},(_,k)=>b.party[k]??-2)].map((id,k)=>
-        act(id===-2?'choose':id<0?'hero':'upgrade',(id===-2?'<i class="yThumb blank">＋</i>':thumb(id))+'<small>'+(id===-2?'邀约':id<0?'主角':N[id].name)+'</small>',id)).join('')}</div>`+
-      tip('游历、大比带前两位 · 世界首领可带 1～4 名挚友，两人即可开战')+
-      card(row('当前合击',B.comboName({pair:B.combo(s,b.party)},s),act('links','共叙'))+
-        b.party.map((id,k)=>row(N[id].name+' · '+B.roles[N[id].role],B.strategies[b.strategy[id]]+' · '+G.rank(B.teamLevel(s,id))+
-          '<br>'+N[id].skill+' · '+heritageName(id),
-          tray(act('arts','功法',id)+act('upgrade','战术',id,'soft')+(k?act('up','前移',id,'soft'):'')+act('join','撤下',id,'soft')))).join(''))+
-      tray(act('choose','邀请道友',0,'main',b.party.length===4)+act('shop','勋章阁 · '+b.medals))+
-      heading('同行历练')+card([1,2].map(k=>row(k===1?'组队游历':'宗门大比',B.lock(s,k,7)||'今日可挑战 1 次',act('prep','挑战',k*100+7,'',!!B.lock(s,k,7)))).join(''))+
-      tray(act('page','世界首领',4,'main')+act('archiveList','前尘往事'))+
-      tip('另有 '+available.length+' 名挚友可邀请。')+afterlife();
-  }
-  function invite(){
-    const b=data();
-    const rows=N.filter(r=>get(r.id)&&!b.party.includes(r.id)).map(r=>{
-      const p=get(r.id),ok=p.chapter>=3&&p.points>=200;
-      return row(thumb(r.id)+r.name+' · '+B.roles[r.role],ok?r.skill+' · '+heritageName(r.id):'好感 '+p.points+'/200 · 已读 '+p.chapter+' 章',act(ok?'join':'profile',ok?'加入':'拜访',r.id,ok?'main':'soft'));
+    const s=read(),b=data(),party=b.party;
+    if(!party.includes(focusedMember))focusedMember=party[0]??-1;
+    const back=returningToWorld(),world=worldHome();
+    const status=world?(world.status||'今日余 '+world.left+' / '+B.worldLimit+' 次'):'筑基期开放';
+    const combo=party.length?B.comboName({pair:B.combo(s,party)},s):'待组队';
+    const events=[1,2].map(kind=>{
+      const lock=B.lock(s,kind,7);
+      return act('prep',`<span aria-hidden="true">${cg(kind===1?2:5)}</span><b>${kind===1?'组队游历':'宗门大比'}</b>
+        <small>${lock||'今日余 1 次 ›'}</small>`,kind*100+7,'yTeamEvent',!!lock);
     }).join('');
-    open('邀请道友',tip('好感达到 200 并读完第三章即可入队。')+rows+act('page','去结识',0,'main'));
+    return `<section class="yTeam">
+      ${back?act('page','‹ 返回'+worldSelectionName(),4,'yTeamBack'):''}${b.raid?resume():''}
+      ${heading('出战阵容 <span>'+(party.length+1)+' / 5</span>',act('choose','邀请道友 ›',0,'yTeamLink'))}
+      <div class="yFormation">${[-1,...Array.from({length:4},(_,k)=>party[k]??-2)].map(id=>teamSlot(s,id)).join('')}</div>
+      ${teamDetail(s,b)}
+      <div class="yTeamBar yTeamCombo"><span><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="4"/><path d="M2 20c0-4 3-6 7-6s7 2 7 6m-1-7c4 0 7 2 7 5M15 4a4 4 0 0 1 0 8"/></svg>合击</span><strong>${combo}</strong>${act('links','人物关系 ›',0,'yTeamLink')}</div>
+      ${heading('同行历练',act('shop','勋章阁 ›',0,'yTeamLink yTeamShop'))}
+      <div class="yTeamEvents">${events}</div>
+      <div class="yTeamBar yTeamRule"><small>游历、大比仅带前两位挚友</small>${act('archiveList','前尘往事 ›',0,'yTeamLink')}</div>
+      ${back?act('page','返回'+worldSelectionName()+' ›',4,'main yTeamBack'):
+        act('page','<b><svg class="ico" aria-hidden="true"><use href="#i-sword"/></svg>世界首领</b><span>'+status+' ›</span>',4,'yTeamWorld')}
+      ${afterlife()}
+    </section>`;
   }
+  function invite(swap=-1){
+    const b=data(),party=b.party;
+    replacingMember=party.includes(swap)?swap:party.length===4?focusedMember:-1;
+    const replacing=party.includes(replacingMember);
+    const available=N.filter(r=>get(r.id)&&!party.includes(r.id));
+    const ready=r=>get(r.id).chapter>=3&&get(r.id).points>=200;
+    const rows=available.sort((a,b)=>Number(ready(b))-Number(ready(a))).map(r=>{
+      const p=get(r.id),ok=ready(r);
+      const action=ok?act(replacing?'replaceMember':'join',replacing?'替换':'加入',r.id,'main'):act('visitInvite','拜访',r.id,'soft');
+      return row(thumb(r.id)+r.name+' · '+B.roles[r.role],ok?r.skill+' · '+heritageName(r.id):'好感 '+p.points+'/200 · 已读 '+p.chapter+' 章',action);
+    }).join('');
+    open(replacing?'替换'+N[replacingMember].name:'邀请道友',tip('好感达到 200 并读完第三章即可入队。')+
+      (rows||tip('尚无可邀请的道友，先去仙缘录结识新朋友。'))+act('visitInvite','前往仙缘录结识道友 ›',-1,'yTeamInvite'));
+  }
+  function teamInviteResume(){invite(replacingMember)}
   function links(){
     open('故人之间',tip('两人均为挚友即可共叙。')+
       B.links.map(([a,c,title,name,desc],k)=>card(row(N[a].name+' × '+N[c].name,title+' · '+name+' · '+desc,
@@ -850,43 +891,101 @@ function create({G,read,panel,btn,popup,close,notify,safe,n,openView,save,key,ac
     return m?card(row(B.nameOf(m),'第 '+m.turn+' 轮 · '+(m.status?'已结算':'进度已保存'),act('page',m.status?'查看战报':'继续战斗',7,'main'))):'';
   }
   const form=m=>m.formation!==undefined?'通天塔 · '+B.floorFor(m.when,m.formation)+' 层':B.difficultyNames[m.difficulty||0]+(m.drill?' · 试阵':'');
-  function forgeGoal(id){
+  function forgeGoal(id,feature=false){
     const index=B.worldIds.indexOf(id),{gear,ore,owned,ready}=G.X.bossRecipe(read(),index);
     const state=owned?'已铸成':ready?'可铸造':ore>=gear.need?'锻材已齐':'还差 '+(gear.need-ore)+' 份';
+    if(feature){
+      const r=B.worldLoot(id,50,100);
+      return `<div class="yWorldGoal">
+        <div class="yWorldRow"><strong>${gear.name}</strong>${btn('x-bossRecipe','查看配方 ›','yBtn yWorldLink',index)}</div>
+        <div class="yWorldRow"><span>${gear.ore}　${n(ore)} / ${gear.need}</span><span>${state}</span></div>
+        ${bar(owned?100:ore*100/gear.need)}
+        <div class="yWorldRow"><b>伤害 50% 档</b>${act('rewardList','全部奖励 ›',id,'yWorldLink')}</div>
+        <div class="yWorldRow"><span>${gear.ore} ×${r.ore}</span><span>灵石 ${n(r.stones)}</span><span>玄铁 ${n(r.iron)}</span></div>
+      </div>`;
+    }
     return `<div class="yForgeGoal"><span><strong>${gear.name}</strong> · ${state}
       <small>${gear.ore} ${n(ore)} / ${gear.need}</small></span>${btn('x-bossRecipe','查看配方','yBtn soft',index)}</div>`;
   }
   // Quote the same integer cutoffs as settlement. Medals can grow between
   // two material tiers, so label them as the minimum at each breakpoint.
-  function lootPreview(id){
+  function lootPreview(id,expanded=false){
     const gear=G.X.bossGear[B.worldIds.indexOf(id)],cleared=B.bit(data().victories,B.victoryId(id));
     const rows=[...B.rewardSteps,null].map(step=>{
       const r=B.worldLoot(id,step===null?100:step||1,100,step===null);
       const label=step===null?'击败':step?step+'%':'有伤害';
       return `<tr><th scope="row">${label}</th><td>${r.ore}</td><td>${n(r.stones)}</td><td>${r.iron}</td><td>${r.medals}</td><td>${r.shards}</td></tr>`;
     }).join('');
-    return forgeGoal(id)+`<details class="yRaidRules yLootTable"><summary>正式战奖励 · 各伤害档明细</summary>
+    return (expanded?'':forgeGoal(id))+`<details class="yRaidRules yLootTable" ${expanded?'open':''}><summary>正式战奖励 · 各伤害档明细</summary>
       <table aria-label="${gear.ore}与常规奖励"><thead><tr><th>本体</th><th>锻材</th><th>灵石</th><th>玄铁</th><th>勋章</th><th>残页</th></tr></thead>
       <tbody>${rows}</tbody></table>
       <small>按本体累计伤害取最高档。勋章列出刚达标时的数量，随伤害递增。100% 未击败只结算 6 份，未造成有效伤害无奖励。</small>
       <small>击败另得凤凰翎羽 ×1。参战道友好感各 +10，有效未胜各 +2。</small>
       <small>${cleared?'首胜已领':'首胜另赠'} · ${gear.ore} ×${B.firstOre}、勋章 +5${id===8?'':'、残页 +3'}、称号「${B.bosses[id][3]}」</small></details>`;
   }
+  // Selection belongs to this character's open UI only. Never persist a preview
+  // in the save or change an in-progress fight when inspecting another boss.
+  let worldRole,worldFocus;
+  function rememberWorld(id){
+    if(!B.worldIds.includes(id))return;
+    worldRole=read();worldFocus=id;
+  }
+  function worldSelection(){
+    const s=read();
+    if(worldRole!==s)rememberWorld(worldFight()?.target??B.worldIds.reduce((last,id)=>
+      s.lv>=B.bossLevel(id)?id:last,B.worldIds[0]));
+    return worldFocus;
+  }
+  const worldSelectionName=()=>B.bosses[worldSelection()][0];
+  const worldRealm=id=>G.realms[B.bossLevel(id)/9]+'期';
+  function worldArt(id){
+    const key=id===8?'dot/l35':'bonds/b'+id;
+    const url=root.YunScenery?.sheetUrl?.(key)??prefix+'art/'+key+'.webp';
+    return `<i aria-hidden="true" style="background-image:url(${url})${id===8?';image-rendering:pixelated':''}"></i>`;
+  }
+  function worldList(){
+    const s=read(),b=data(),chosen=worldSelection();
+    open('切换首领',tip('八位首领每日共享 '+B.worldLimit+' 次挑战，北京时间零点刷新。可先查看尚未开放的首领。')+
+      '<div class="yWorldPick">'+B.worldIds.map((id,index)=>{
+        const best=id===8?b.wolfBest:b.honors?.[id],won=B.bit(b.victories,B.victoryId(id));
+        return `<button data-a="y-pickWorld" data-id="${id}" class="yBoss" aria-pressed="${id===chosen}">
+          ${worldArt(id)}<span><b>${B.bosses[id][0]}${won?' · 已胜':''}</b>
+          <small>${worldRealm(id)}${s.lv<B.bossLevel(id)?'开放':''} · ${G.X.bossGear[index].ore}</small>
+          ${best?'<small>试炼 · '+B.bosses[id][3]+'　最快 '+best+' 轮</small>':''}</span>
+          <span>${id===chosen?'已选':'选择 ›'}</span></button>`;
+      }).join('')+'</div>');
+  }
+  function worldActions(id,left){
+    const s=read(),b=data();
+    if(b.raid)return '<div class="yWorldActions">'+resume()+'</div>';
+    const lock=B.lock(s,0,id),drillLock=B.lock(s,0,id,true);
+    const invite=!b.party.length&&s.lv>=B.bossLevel(id);
+    const canStart=!lock||invite&&left>0;
+    const hint=s.lv<B.bossLevel(id)?'达到'+worldRealm(id)+'后可挑战或免费试阵。':
+      invite?'邀请 1～4 名挚友，可与主角一同出战。':'按全队对首领本体的累计伤害发奖，落败也可结算。';
+    const sword='<svg class="ico" aria-hidden="true"><use href="#i-sword"/></svg>';
+    const start=!left?'已用完':invite?'去组队':lock?'未开放':sword+'挑战首领';
+    return `<div class="yWorldActions"><small>${hint}</small>${tray(
+      act('rehearse','免费试阵',id,'',!!drillLock&&!invite)+
+      act('prep',start,id,'main',!canStart))}</div>`;
+  }
   function world(){
-    const b=data(),s=read(),left=B.worldRemaining(s),used=!left;
-    return `<div class="yWorld"><div><small>${used?'今日次数已用完':'今日剩余 '+left+' 次'}</small><h3>世界首领</h3>
-      <p>八位每日共享 ${B.worldLimit} 次<br>北京时间零点刷新</p></div><i style="background-image:url(${base}b6.webp)"></i></div>`+
-      resume()+tray(act('page','调整队伍',3)+act('shop','兑换奖励 · '+b.medals)+(monitor?act('report','演武测试') : ''))+
-      tip('2～5 人可挑战，试阵免费。按全队对首领本体的累计伤害发奖，不按人数平分。落败也能结算。')+
-      B.worldIds.map(i=>{
-        const [title,desc]=B.bosses[i];
-        const reason=B.lock(s,0,i),practiceLock=B.lock(s,0,i,true);
-        const best=i===8?b.wolfBest:b.honors?.[i];
-        const pic=i===8?`background-image:url(${base}../dot/l35.webp);image-rendering:pixelated`:`background-image:url(${base}b${i}.webp)`;
-        return `<div class="yBoss"><i style="${pic}"></i><div><b>${title}${B.bit(b.victories,B.victoryId(i))?' · 已胜':''}</b><small>${G.realms[B.bossLevel(i)/9]}期 · ${desc}${best?' · 「试炼·'+B.bosses[i][3]+'」最快 '+best+' 轮':''}</small></div>
-          <div class="yStarts">${!practiceLock?act('rehearse','试阵',i,'soft'):''}${act('prep',used?'已用完':!b.party.length&&s.lv>=B.bossLevel(i)?'去组队':reason?'未开放':'挑战',i,'main',!!reason&&!(reason.startsWith('至少')))}</div>
-          <div class="yHuntPreview">${lootPreview(i)}</div></div>`;
-      }).join('');
+    const s=read(),b=data(),id=worldSelection(),index=B.worldIds.indexOf(id),left=B.worldRemaining(s);
+    const [title,desc]=B.bosses[id],won=B.bit(b.victories,B.victoryId(id));
+    const scene=[0,6,7,2,3,4,2,9][index],team=[-1,...b.party];
+    const quota=left?'今日剩余 <b>'+left+'</b> / '+B.worldLimit+' 次':'今日次数已用完';
+    return `<div class="yWorldScroll">
+      <div class="yWorldRow"><span class="yWorldQuota">${quota} <span>八位共享</span></span>
+        ${monitor?act('report','演武测试',0,'yWorldLink'):''}${act('shop','勋章阁 ›',0,'yWorldLink')}</div>
+      <div class="yWorld" data-boss="${id}" style="${travelScene(scene)}">
+        <div><small>${worldRealm(id)}${won?' · 已胜':''}</small><h3>${title}</h3>${act('worldList','⇄　切换首领')}</div>
+        ${worldArt(id)}<p>${desc}</p>
+      </div>
+      <div class="yWorldRow yWorldTeam"><strong>出战阵容 <span>${team.length} / 5</span></strong>
+        <span aria-label="${team.map(k=>k<0?'主角':N[k].name).join('、')}">${team.map(thumb).join('')}</span>
+        ${act('page',b.party.length?'调整队伍 ›':'去组队 ›',3,'yWorldLink')}</div>
+      ${forgeGoal(id,true)}
+    </div>`+worldActions(id,left);
   }
   const worldStage=m=>!practice&&(m?.rules===74||m?.rules===75)&&m.kind===0&&m.formation===undefined;
   const scopeLabel=spec=>({single:'单体',pair:'双人',all:'全队'})[spec.scope];
@@ -904,6 +1003,7 @@ function create({G,read,panel,btn,popup,close,notify,safe,n,openView,save,key,ac
   function prep(code,drill=false){
     const kind=Math.floor(code/100),id=code%100;
     sync();
+    if(kind===0)rememberWorld(id);
     const err=B.lock(read(),kind,id,drill);
     if(err){if(err.startsWith('至少'))nav(3);notify(err);return}
     const members=kind===3?[]:data().party.slice(0,kind===0?4:2);
@@ -913,7 +1013,7 @@ function create({G,read,panel,btn,popup,close,notify,safe,n,openView,save,key,ac
       (kind===0?tip('合计 '+(members.length+1)+' 人 · 首领气血 '+n(B.worldHP(id))+' · 攻击 '+n(B.worldPower(id))+
         '。2～5 人统一 100% 气血，奖励不分摊。第 6 轮起攻击 +15%，第 11 轮起提高至 30%。气血降低时另有增攻，两档只取最高，打断招式仍会增攻。')+lootPreview(id):'')+
       (kind===0?movePreview(id):'')+
-      tray(act('close','返回')+act(drill?'sim':'begin',drill?'开始试阵':kind===0?'确认挑战 · 消耗 1 次':'确认开战',code,'main')));
+      tray(act('close','返回')+(kind===0?act('page','调整队伍',3):'')+act(drill?'sim':'begin',drill?'开始试阵':kind===0?'确认挑战 · 消耗 1 次':'确认开战',code,'main')));
   }
   function begin(code,drill=false){
     const s=read(),kind=Math.floor(code/100),id=code%100;
@@ -1278,12 +1378,20 @@ function create({G,read,panel,btn,popup,close,notify,safe,n,openView,save,key,ac
     };
   }
   let updateFight;
-  function leave(){
+  // These two breadcrumbs are navigation-only. Never write them into a save.
+  let fromWorld=false,fromInvite=false;
+  const returningToWorld=()=>fromWorld;
+  function leave(exiting=false){
+    if(exiting)fromWorld=fromInvite=false;
     dispose?.();dispose=stage=updateFight=null;owner=null;
     box.classList.remove('yBossScreen');lastMove=undefined;
     if(practice){monitor.stop();fast=practice.previousFast;practice=null}
   }
   function nav(which){
+    if(which===3){
+      if(!fromInvite&&page!==3)fromWorld=page===4&&box.classList.contains('bondSheet');
+      fromInvite=false;
+    }else if(which===4||which===7)fromWorld=fromInvite=false;
     close();changed=true;page=which;box.scrollTop=0;
     if(which!==7)leave();
     else{
@@ -1309,25 +1417,26 @@ function create({G,read,panel,btn,popup,close,notify,safe,n,openView,save,key,ac
     if(page===7&&stage&&m===owner&&stage.isConnected){
       updateFight(m);return;
     }
-    const scroll=reset?0:box.scrollTop;
-    const pending=b.mail.filter(m=>!m.claimed).length+(b.memories?.filter(waiting).length||0);
-    const menu=['仙缘录','传书'+(pending?' '+pending:''),'仙府','仙盟','首领'];
-    const tabs=strip(menu,page===5?0:page===7?(m.kind===0?4:3):page,'page');
+    const scroller=()=>box.querySelector('.yWorldScroll')||box.querySelector('.travelBody')||box;
+    const scroll=reset?0:scroller().scrollTop;
     const body=[album,mail,estate,alliance,world,profile,null,arena][page]();
-    const title=['仙缘','飞剑传书','同心仙府','仙盟','万界会猎',N[selected].name,'','并肩作战'][page];
-    const banner=storyBanner();
     const topic=['bonds','bonds','partner','party','boss',tab===3?'partner':'bonds'][page];
     const full=page===7&&worldStage(m);
     if(page===7&&stage)leave();
     box.classList.toggle('yBossScreen',full);
-    box.innerHTML=full?body:panel(title,tabs+banner+body,'yUI',topic);
+    const arenaTab=m?.kind===3?'album':m?.kind===0&&m.formation===undefined?'boss':'team';
+    const key=['album','mail','estate','team','boss','album',null,arenaTab][page];
+    const combat=key==='team'||key==='boss';
+    markSection(combat?'zones':'bonds',!full);
+    const back=fromInvite&&!combat?act('backInvite','‹ 返回仙盟邀请',0,'yBackInvite'):'';
+    box.innerHTML=full?body:travelPanel(key,back+storyBanner()+body,topic,combat?0:unread(),page===7);
     box._last=null;
     if(page===7){
       stage=document.getElementById('allianceStage');owner=m;
       dispose=root.YunAlliance?.(stage,m,s.sex,!!practice,()=>practice?.actor||read());
       updateFight=practice?updateBench:full?bindWorld(m):bindPanel();updateFight(m);
     }
-    box.scrollTop=scroll;
+    scroller().scrollTop=scroll;
   }
   function pulse(){
     if(!active())return;
@@ -1373,6 +1482,13 @@ function create({G,read,panel,btn,popup,close,notify,safe,n,openView,save,key,ac
     case 'page':if(id===4)sync();if(id===0||id===1)acknowledge(id===0);return nav(id);
     case 'world':sync();return nav(worldFight()?7:4);
     case 'mail':acknowledge(false);return nav(1);
+    case 'visitInvite':
+      fromInvite=true;
+      if(N[id])return person(id);
+      filter=0;acknowledge(true);return nav(0);
+    case 'backInvite':
+      if(fromInvite){nav(3);teamInviteResume()}
+      return;
     case 'home':{
       const visit=visitor(b);
       if(visit)visit.visited=true;
@@ -1493,7 +1609,30 @@ function create({G,read,panel,btn,popup,close,notify,safe,n,openView,save,key,ac
     }
     case 'receive':B.receive(s,id);return;
     case 'all':for(const m of b.mail)B.receive(s,m.id);return;
-    case 'join':if(!B.join(s,id))return notify('需为挚友，队伍最多四位同伴');close();notify(b.party.includes(id)?'已加入仙盟队伍':'已撤下');return;
+    case 'focusMember':{
+      if(page!==3||!b.party.includes(id))return;
+      focusedMember=id;
+      draw();
+      box.querySelector('.ySlot[aria-pressed=true]')?.focus?.({preventScroll:true});
+      return;
+    }
+    case 'swapMember':if(page===3&&b.party.includes(id))return invite(id);return;
+    case 'replaceMember':{
+      const slot=b.party.indexOf(replacingMember);
+      if(page!==3||slot<0||!N[id]||b.party.includes(id))return;
+      // Check the existing join rules on a draft, without first removing a teammate.
+      const draft={...b,party:b.party.filter(member=>member!==replacingMember)};
+      if(!B.join({...s,bonds:draft},id))return notify('好感达到 200 并读完第三章即可入队');
+      b.party[slot]=focusedMember=id;
+      replacingMember=-1;
+      close();notify(N[id].name+'已上阵');return;
+    }
+    case 'join':{
+      if(!B.join(s,id))return notify('需为挚友，队伍最多四位同伴');
+      const joined=b.party.includes(id);
+      if(joined)focusedMember=id;
+      close();notify(joined?'已加入仙盟队伍':'已撤下');return;
+    }
     case 'up':{const k=b.party.indexOf(id);if(k>0)[b.party[k-1],b.party[k]]=[id,b.party[k-1]];return}
     case 'choose':return invite();
     case 'hero':return open('主角协战',tip('开战时锁定队伍、功法、装备与丹药。单人和组队共用功法、流派、灵宠和法宝效果。气势满后自动合击。组队不占秘境挂机位置。'));
@@ -1525,12 +1664,15 @@ function create({G,read,panel,btn,popup,close,notify,safe,n,openView,save,key,ac
       if(!save()){b.raid=null;notify('本机写档失败，未开战');return}
       nav(7);return;
     }
+    case 'worldList':return worldList();
+    case 'pickWorld':if(B.worldIds.includes(id)){rememberWorld(id);nav(4)}return;
+    case 'rewardList':if(B.worldIds.includes(id))return open(B.bosses[id][0]+' · 全部奖励',lootPreview(id,true));return;
     case 'hunt':{
       const boss=B.worldIds[id];
       if(boss===undefined)return;
       sync();
       if(b.raid)return nav(7);
-      nav(4);
+      rememberWorld(boss);nav(4);
       return prep(boss,!B.worldRemaining(s));
     }
     case 'rehearse':return prep(id,true);
@@ -1540,7 +1682,14 @@ function create({G,read,panel,btn,popup,close,notify,safe,n,openView,save,key,ac
     case 'prep':return prep(id);
     case 'begin':return begin(id);
     case 'fast':if(practice)fast=!fast;return;
-    case 'finish':if(b.raid?.status){const {kind,target,formation}=b.raid;b.raid=null;if(formation!==undefined)return returnTower();if(kind===3)person(target);else nav(kind===0?4:3)}return;
+    case 'finish':{
+      if(!b.raid?.status)return;
+      const {kind,target,formation}=b.raid;b.raid=null;
+      if(formation!==undefined)return returnTower();
+      if(kind===0)rememberWorld(target);
+      if(kind===3)return person(target);
+      return nav(kind===0?4:3);
+    }
     case 'ascend':if(!B.ascend(s))return notify('尚未满足飞升条件');
       if(b.ascend===1)return open('天门初启',cg(b.flying,1)+tip(N[b.flying].name+'与你一同登上最后一级石阶。雷云之后，还藏着最后一场考验。'));
       return epilogue();
@@ -1551,7 +1700,7 @@ function create({G,read,panel,btn,popup,close,notify,safe,n,openView,save,key,ac
       tip('你们在仙庭种下第一株灵稻。人间故友仍可通过传书联系。')+
       tray(act('profile','拜访司命',17)+act('profile','拜访云梦瑶',13)));
   }
-  return {alert,unread,start,home,worldHome,watchingWorld,handle,draw,leave,pulse,bamboo,showArrival};
+  return {unread,start,home,worldHome,watchingWorld,handle,draw,leave,pulse,bamboo,showArrival};
 }
 root.YunFriends={create};
 })(window);

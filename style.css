@@ -787,7 +787,6 @@ dialog[data-page="roles"]:has(.birth) .actions{margin-top:8px}
 
 /* 秘境舆图 */
 .beast.ancient{background-image:url(art/ancients.webp?v=v14.3)}
-.mapTools .mapTabs{gap:0;border:1px solid var(--edge);padding:3px;border-radius:7px;background:#e7ebe1}
 .mapTabs button{padding:4px 22px;min-height:32px;font:600 1rem/1.6 var(--serif);letter-spacing:.07em;color:var(--pine);border-radius:5px;white-space:nowrap}
 .mapTabs [aria-pressed=true]{color:#fbf4df;background:linear-gradient(130deg,#386962,#214b4b);box-shadow:0 1px 4px #1634372e}
 .zone .steps{position:absolute;top:9px;left:10px;color:#fff5da;font-size:.78rem;letter-spacing:.04em;border:1px solid #f6d79769;border-radius:5px;padding:1px 8px;background:#12272bcd}
@@ -838,9 +837,6 @@ dialog[data-page="zone"]{width:min(508px,94vw);max-height:92dvh}
 .relicRow .link{padding:3px 5px;min-height:32px;display:flex;flex-direction:column;gap:0;font-size:.84rem}
 .relicRow .link small{color:var(--muted);font-size:.74rem}
 @media(max-width:700px){
- .mapTools{flex-wrap:wrap;font-size:.88rem}
- .mapTools .mapTabs{order:3;flex:0 0 100%;margin-top:3px}
- .mapTabs button{flex:1 1 50%;padding:2px 6px;min-height:28px;font-size:.95rem}
  .zone .steps{top:6px;left:6px;padding:0 6px;font-size:.74rem}
  .zones:not(.ancientMaps) .zone{height:clamp(102px,14.2dvh,163px)}
  .zone .beast,.ancientMaps .beast{width:max(102%,min(47vw,19dvh))}
@@ -1115,4 +1111,132 @@ dialog[data-page="task"] .popbody,dialog[data-page="taskList"] .popbody{padding:
  .coreRow small{font-size:.76rem}
  .relicJump .btn{font-size:.85rem;letter-spacing:0}
  .mods .inactiveMod{font-size:.8rem}
+}
+
+/* 历练与仙缘共用卷首、三栏标签与独立滚动区域。 */
+#underlay.travelShade{background:linear-gradient(#06293287,#0b282ee6);backdrop-filter:none}
+#sheet.travelSheet{
+ --inset:clamp(11px,3.5vw,22px);--hud:clamp(90px,12vh,120px);
+ top:calc(var(--top) + var(--hud));bottom:calc(var(--nav) + var(--safe) + 9px);max-height:none;
+ width:min(850px,96%);display:flex;flex-direction:column;overflow:hidden;scrollbar-gutter:auto;
+ transform:translateX(-50%);background:transparent;box-shadow:none;border:none;border-radius:0
+}
+.travelSheet>.panelTitle{
+ flex:none;padding:0 0 1px;height:52px;background:none;backdrop-filter:none;border:0;text-shadow:var(--shadow)
+}
+.travelSheet>.panelTitle h2{font-size:24px;letter-spacing:.2em;text-indent:.2em;color:#fff6dc;font-weight:700}
+.travelSheet .panelHelp{left:0;font:500 14px var(--serif);color:#fff3d7}
+.travelSheet .panelTitle .cross{right:1px;color:#fff3d7}
+.travelSheet .panelTitle .orn{width:min(10%,48px)}
+.travelSheet .content.travelWindow{
+ position:relative;flex:1;min-height:0;display:flex;flex-direction:column;overflow:hidden;padding:0;
+ background:radial-gradient(ellipse at -12% 6%,#d9e8deae,transparent 60%),radial-gradient(ellipse at 97% 101%,#ecdfc98c,transparent 49%),#f8f6ed;
+ border:1px solid #d6c5a0;border-radius:14px 14px 9px 9px;box-shadow:0 7px 16px #091d2354
+}
+.travelWindow:before{content:"";position:absolute;inset:2px;pointer-events:none;border:1px solid #977f492d;border-radius:11px 11px 7px 7px;z-index:2}
+.travelTabs{display:flex;flex:none;margin:0 var(--inset);height:49px;border-bottom:1px solid #b6c7b7}
+.travelTabs button{flex:1;position:relative;font:600 clamp(14px,4.2vw,18px) var(--serif);color:#536863;gap:6px;letter-spacing:1px}
+.travelTabs button+button:before{content:"";position:absolute;width:1px;height:33%;left:0;background:#b5c1b3}
+.travelTabs [aria-pressed=true]{
+ color:#105349;font-weight:700;
+ background:linear-gradient(90deg,transparent 9%,#236b60 37%,#236b60 63%,transparent 91%) center bottom/100% 3px no-repeat,radial-gradient(ellipse at bottom,#97bcaa45,transparent 72%)
+}
+.travelTabs [aria-pressed=true]:after{content:"";position:absolute;height:8px;width:8px;bottom:-3px;background:#236b60;transform:rotate(45deg);box-shadow:0 0 0 2px #f4f3e8;z-index:1}
+.travelWindow button:focus-visible{outline-offset:-2px}
+.travelBody{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;padding:0 var(--inset) 12px;scrollbar-width:thin}
+.travelBody.travel-boss{display:flex;flex-direction:column;overflow:hidden;padding-bottom:0}
+.travelBody.travel-album,.travelBody.travel-mail,.travelBody.travel-estate{padding-top:13px}
+.travelBody .yBtn.yBackInvite{background:#e1ebdc;color:#17564f;border:0;width:100%;margin:0 0 10px}
+.travel-album .yHero{height:clamp(187px,24.5dvh,235px);border-radius:10px}
+.travel-album .yHero>span{padding:13px 15px;gap:4px;background:linear-gradient(90deg,#0d3239f5,#0b3340bb 37%,#0a253123 78%,transparent),linear-gradient(0deg,#061f297d,transparent 55%)}
+@media(max-width:500px){.travel-album .yHero .yCG{max-width:100%;width:100%;aspect-ratio:auto;background-size:300% 100%}}
+.travel-album .yHero b{font-size:27px;color:#fff8e8}
+.travel-album .yHero em{font:400 13px/1.75 var(--sans);max-width:min(55%,290px)}
+.travel-album .yHero u{border:0;padding:0;font-size:15px;margin-top:5px}
+.travel-album .yHero+.yRow{padding:12px 0;border-bottom:1px solid var(--line)}
+.travel-album .yHero+.yRow strong:before{content:"";display:inline-block;width:28px;aspect-ratio:1;background:url(art/icons.webp?v=v14.3) 100% 0/400% 400%}
+.travel-album .yHero+.yRow small{padding-left:35px}
+.travel-album .yHead .yBtn,.travel-album .yHero+.yRow .yBtn{color:#175d55;background:#fffdf688;border:1px solid #86a497;font-size:14px;box-shadow:none}
+.travel-album .yHead .yBtn{background:none;border:0;padding:0 3px}
+.travel-album .yHead{margin:4px 0}
+.travel-album .yHead h4{font-size:17px}
+.travelBody.travel-album .yStrip{padding-bottom:0;border:0}
+.travelBody.travel-album .yStrip .yBtn{font-size:14px;min-height:37px}
+.travel-album .yPerson{background:#fffef7ab;border-color:#cbd2c3;min-height:76px}
+#nav-zones.running .dot{background:#87e2ba;border-color:#20554c;box-shadow:none}
+#nav-bonds .dot,.travelTabs .mailCount{
+ background:#a64132;color:#fff7ed;font:600 11px/17px var(--sans);letter-spacing:0;text-align:center;
+ border-radius:18px;min-width:17px;width:auto;height:17px;padding:0 4px;border:0;text-indent:0
+}
+#nav-bonds .dot{left:calc(50% + 9px);top:9%}
+@media(max-width:760px){
+ #sheet.travelSheet{--hud:58px;width:calc(100% - 14px);bottom:calc(var(--safe) + var(--nav) + 6px)}
+ #app:has(>.travelSheet) header{top:calc(var(--top) + 9px)}
+ #app:has(>.travelSheet) header .avatar{width:44px}
+ .travel-album .yGrid{gap:8px;grid-template-columns:repeat(2,minmax(0,1fr))}
+ .travel-album .yPerson{padding:9px;gap:9px}.travel-album .yThumb{width:40px}
+ .travel-album .yPerson b{font-size:15px}.travel-album .yPerson small{font-size:12px}
+}
+@media(max-width:353px){
+ .travel-album .yPerson{padding:6px;gap:6px}.travel-album .yThumb{width:31px}
+ .travel-album .yHero em{font-size:12px}
+ .travelBody.travel-album .yStrip .yBtn{font-size:13px}
+}
+@media(max-height:730px){
+ #sheet.travelSheet{--hud:59px}.travelSheet>.panelTitle{height:43px}
+ .travelSheet>.panelTitle h2{font-size:21px}.travelTabs{height:44px}
+}
+@media(max-height:525px) and (orientation:landscape){
+ #sheet.travelSheet{--hud:1px}.travelSheet>.panelTitle{height:38px}.travelTabs{height:38px}
+ #app:has(>.travelSheet) header{visibility:hidden}
+ .travelSheet>.panelTitle h2{font-size:19px}
+}
+
+/* 历练 · 选图与观战。场景沿用当前秘境战斗图。 */
+.travel-zones .mapTools{min-height:45px;margin:0;color:var(--muted);font-size:13px;gap:5px}
+.travel-zones .mapTools strong{color:var(--ink);font-size:14px}
+.travel-zones .mapTools .toggle{min-height:40px;font-size:13px;flex-direction:row-reverse}
+.travel-zones .mapTabs{display:flex;gap:0;padding:3px;margin:0 0 12px;background:#e6eae0;border:1px solid #cbd4c6;border-radius:8px}
+.travel-zones .mapTabs button{flex:1;padding:2px;min-height:34px;font-size:15px}
+.travel-zones .mapTabs [aria-pressed=true]{background:linear-gradient(100deg,#34796a,#1a514c);color:#fff3d5}
+.travelRun{position:relative;isolation:isolate;overflow:hidden;width:100%;min-height:clamp(106px,14.1dvh,132px);justify-content:space-between;gap:5px;margin-bottom:12px;padding:12px 15px;border-radius:10px;background:#1a3e40;color:#fff8e6;font-size:13px;text-align:left;text-shadow:var(--shadow)}
+.travelRun::before{content:'';position:absolute;z-index:-1;width:100%;aspect-ratio:2;min-height:100%;left:0;top:50%;transform:translateY(-50%);background:linear-gradient(90deg,#0e353bee,#15393d65 51%,#0b2d3b1f),linear-gradient(0deg,#051d26a3,transparent 65%),var(--travel-scene) var(--tx) var(--ty)/var(--ts) no-repeat}
+.travelRun strong{display:block;font:700 clamp(21px,6.2vw,25px)/1.55 var(--serif);letter-spacing:2px}
+.travelRun .runState,.travel-zones .runMark{display:flex;align-items:center;color:#d3f5e1;gap:7px}
+.travelRun.live .runState::before,.travel-zones .runMark::before{content:'';width:7px;height:7px;border-radius:50%;background:#97f6c7;box-shadow:0 0 0 3px #8ef1c329}
+.travelRun .watchRun{display:inline-flex;align-items:center;justify-content:center;align-self:flex-end;gap:5px;min-height:39px;flex:none;border:1px solid #f0d8a0bb;border-radius:7px;background:#122f35a6;color:#ffe8b5;padding:0 12px;font:600 15px var(--serif);letter-spacing:1px}
+.travel-zones .zones{gap:10px}
+.travel-zones .zone{--cardHeight:clamp(124px,18dvh,204px);height:var(--cardHeight)}
+.travel-zones .ancientMaps .zone{--cardHeight:clamp(145px,22dvh,211px)}
+.travel-zones .zones.withRun .zone{--cardHeight:clamp(119px,17dvh,169px)}
+.travel-zones .zone .zoneCover{left:50%;top:43%;transform:translate(-50%,-43%);width:max(100%,var(--cardHeight));height:auto}
+.travel-zones .zone::before{background:linear-gradient(0deg,#0b2630ef,#0a29338a 32%,transparent 75%)}
+.travelRun::after,.travel-zones .zone::after{content:'';position:absolute;inset:0;border-radius:inherit;pointer-events:none;box-shadow:inset 0 0 0 1px #795b2b50,inset 0 0 0 3px #142b3242,inset 0 0 0 4px #fff4ca4a}
+.travel-zones .currentRun::after{box-shadow:inset 0 0 0 2px #215e54,inset 0 0 0 3px #e7e1af}
+.travel-zones .zone .steps,.travel-zones .runMark{position:absolute;top:9px;font-size:12px;border-radius:4px;padding:1px 6px}
+.travel-zones .zone .steps{left:9px;font:500 12px var(--serif);background:#0c2e36a6;border-color:#efdaac70}
+.travel-zones .runMark{right:9px;background:#0e4a43e8}
+.travel-zones .ztext{display:block;padding:8px 12px 10px}
+.travel-zones .ztext strong{font-size:clamp(17px,5.1vw,21px);letter-spacing:1px}
+.travel-zones .ztext small{font-size:12px;color:#e2e8df;gap:3px}
+.travel-zones .mapDrop{border-top:1px solid var(--line);gap:0;display:grid;grid-template-columns:1.33fr 1fr 1fr}
+.travel-zones .mapDrop .link{position:relative;min-height:40px;white-space:nowrap;color:var(--jade);font:600 clamp(12px,3.5vw,15px) var(--serif)}
+.travel-zones .mapDrop .link+.link::before{content:'';width:1px;height:14px;left:0;position:absolute;background:var(--line)}
+@media(max-width:360px){
+ .travelRun{padding-inline:11px;font-size:12px}
+ .travelRun .watchRun{font-size:14px;padding-inline:9px}
+ .travel-zones .ztext{padding-inline:8px}
+ .travel-zones .ztext small{font-size:11px}
+ .travel-zones .zone .steps,.travel-zones .runMark{font-size:11px;padding-inline:5px}
+}
+@media(max-width:760px) and (max-height:810px){
+ .travel-zones .mapTools{min-height:40px}
+ .travelRun{min-height:94px;padding-block:7px;margin-bottom:8px}
+ .travel-zones .mapTabs{margin-bottom:8px}
+ .travel-zones .zones.withRun .zone{--cardHeight:clamp(99px,15dvh,124px)}
+ .travel-zones .ztext{padding-bottom:6px}
+}
+@media(min-width:761px) and (max-height:970px){
+ .travel-zones .zones.ancientMaps.withRun{grid-template-columns:repeat(4,minmax(0,1fr))}
+ .travel-zones .ancientMaps.withRun .zone{--cardHeight:clamp(142px,calc(62dvh - 284px),238px)}
 }

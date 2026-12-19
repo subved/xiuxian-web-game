@@ -94,7 +94,7 @@ test('WebGL 不可用时保留真实 Canvas 战斗并明确显示状态',async()
 });
 test('正式版进入首战按需加载 PixiJS，手动切换和上下文中断不改存档', async()=>{
   const store={[main]:role(),[demo]:'independent'},p=build(store,'lazy',true);
-  assert.equal(p.get('#liveArena'),null);p.click('#nav-zones');
+  assert.equal(p.get('#liveArena'),null);p.click('#hunt');
   const arena=p.get('#liveArena'),before=store[main];
   assert.equal(p.trial,undefined);
   assert.equal(p.ctrl.active(),'pixi');
@@ -122,7 +122,7 @@ test('正式版进入首战按需加载 PixiJS，手动切换和上下文中断�
   assert.ok(p.writes.every(k=>k===main||k===main+'.backup'));
 });
 test('正式版载入失败后停止自动重试，保留战斗和手动重试',async()=>{
-  const p=build({[main]:role()},'lazy',true);p.click('#nav-zones');
+  const p=build({[main]:role()},'lazy',true);p.click('#hunt');
   assert.equal(p.frame(0),false);
   p.get(engineSelector).onerror();
   await new Promise(setImmediate);
@@ -219,7 +219,7 @@ test('生产版预载只发一个低优先级提示，进入战斗才执行同�
   assert.equal(links.length,1);assert.equal(links[0].fetchPriority,'low');
   assert.equal(links[0].href,doc.documentElement.dataset.engine);
   assert.ok(!p.get('script[src^="pack/engine-"]'));
-  p.click('#nav-zones');assert.equal(p.frame(0),false);
+  p.click('#hunt');assert.equal(p.frame(0),false);
   const script=p.get('script[src^="pack/engine-"]');
   assert.equal(script.src,links[0].href);
   script.onerror();await new Promise(setImmediate);

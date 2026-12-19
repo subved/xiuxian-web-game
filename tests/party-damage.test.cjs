@@ -120,8 +120,10 @@ test('世界首领主角锁定三门主动功法，刷新与改装不影响在�
 });
 test('界面两人可挑战狼王、查看累计伤害和战报，其他首领保持原顺序',()=>{
   const s=team(2,9),p=ui({[key]:JSON.stringify(s)});
-  p.click('#nav-bonds');p.click('page',4);
-  assert.equal(p.document.querySelectorAll('.yBoss').length,8);
+  p.click('#nav-zones');p.click('page',4);
+  p.click('worldList');
+  assert.deepEqual(Array.from(p.document.querySelectorAll('#popup [data-a=y-pickWorld]'),el=>+el.dataset.id),B.worldIds);
+  p.click('pickWorld',8);
   p.click('prep',8);assert.match(p.document.querySelector('#popup').textContent,/2 人.*100%.*第 6 轮.*第 11 轮/);
   p.click('begin',8);watchRaid(p);
   assert.match(p.document.querySelector('#sheet').textContent,/全队累计伤害/);

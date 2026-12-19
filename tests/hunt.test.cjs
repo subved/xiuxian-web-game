@@ -151,7 +151,7 @@ test('首领页到战报和配方，区分预估与到账，首胜分列，铸�
   const store={[key]:JSON.stringify(s)};
   let p=ui(store);
   const find=q=>p.document.querySelector(q);
-  p.click('#worldHome');
+  p.click('#worldHome');p.click('worldList');p.click('pickWorld',8);
   for(const trial of [true,false]){
     p.click(trial?'rehearse':'prep',8);
     const rows=p.document.querySelectorAll('#popup .yLootTable tbody tr');

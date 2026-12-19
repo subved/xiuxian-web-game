@@ -30,7 +30,7 @@ function scene(folder=root,novice=true){
   for(const file of ['journey.js','alchemy.js','game.js'])vm.runInContext(load(file),context);
   const get=q=>document.querySelector(q);
   const click=q=>get(q).dispatchEvent(new Event('click',{bubbles:true}));
-  click('#nav-zones');scans=stats=full=0;
+  click('#hunt');scans=stats=full=0;
   return {document,click,get,read:()=>JSON.parse(raw),
     advance(n){for(let i=0;i<n;i++){now+=180;tick()}},
     stats:()=>({ms:now,full,scans,stats})};

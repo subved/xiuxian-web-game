@@ -123,11 +123,6 @@ dialog[data-page="portraits"] .popbody{padding:10px 14px 12px}
 .yFormation .yBtn,.yLineup>span{display:flex;flex:1;flex-direction:column;align-items:center;background:transparent;border:none;box-shadow:none;padding:4px 0;gap:6px}
 .yFormation .blank{display:grid;place-items:center;background:#e1ece3;font-size:1.25rem}
 .yFormation .yThumb,.yCeremony .yThumb{width:clamp(38px,10vw,58px)}
-.yUI .yWorld{display:flex;justify-content:space-between;align-items:center;padding:16px;background:radial-gradient(ellipse at 78% 50%,#536878,#122635 65%)}
-.yWorld h3{color:#fff2d4;font-size:1.6rem}
-.yWorld p{color:#deeee7;font-size:.9rem;margin:0}
-.yWorld i,.yBoss i{display:block;flex:none;width:38%;max-width:174px;aspect-ratio:1;background-size:300% 100%;background-position:0 50%}
-.yBoss i{width:72px}
 .yStage{position:relative;isolation:isolate;contain:layout paint;overflow:hidden;aspect-ratio:2;width:100%;display:grid;place-items:center;background:#163746;color:#efdba9;border-radius:9px}
 .yStage canvas,.yStrikes{position:absolute;inset:0;width:100%;height:100%;display:block;pointer-events:none;max-width:100%;z-index:0}
 .yStage[data-pixi] .partySky{visibility:hidden}
@@ -182,7 +177,6 @@ body.reduce #yFightInfo .yBar i{transition:none}
  .yHero>span{padding:12px 14px}
  .yHero b{font-size:1.62rem}
  .yHero em{font-size:.87rem;max-width:60%}
- .yBoss i{width:56px}
  .yUI .yRow .yTray{gap:3px}
  .yUI .yRow .yTray .yBtn{padding:6px 4px;font-size:.81rem}
  .yUI .yRow strong{font-size:.96rem}
@@ -250,10 +244,6 @@ dialog[data-page=chronicle] .popbody{padding:15px clamp(16px,4vw,25px) 21px}
  .yNightLink small{font-size:.78rem}
  .yNightList .yBtn{padding:8px 10px;font-size:.95rem}
 }
-.yUI .yBoss>.yStarts{display:grid;align-items:center;gap:5px;flex:0 0 auto}
-.yStarts .yBtn{min-height:32px;padding:5px 12px}
-.yUI .yBoss{display:grid;grid-template-columns:auto minmax(0,1fr) auto;row-gap:5px}
-.yUI .yBoss>.yHuntPreview{grid-column:1/-1}
 .yForgeGoal{display:flex;align-items:center;justify-content:space-between;gap:5px;padding-top:6px;border-top:1px solid var(--line);line-height:1.5;font-size:.84rem}
 .yForgeGoal strong{font:700 .96rem var(--serif);color:#855519}
 .yForgeGoal .yBtn{flex:none;padding:5px 10px;font-size:.87rem}
@@ -523,3 +513,141 @@ body.reduce .yRaid .yControls{animation:none}
 .yHeritage:disabled b{color:#627067}
 .yHeritage[aria-pressed=true]{background:#e0eee1;border-color:#47907b;box-shadow:inset 3px 0 #297966}
 .yHeritage[aria-pressed=true] b{color:#175b45}
+
+/* The current formation stays visible while inspecting one teammate. */
+.yTeam{container-type:inline-size}
+.yTeam .yHead{min-height:45px;margin:0}
+.yTeam .yHead h4{display:flex;align-items:center;gap:7px;font:700 17px/1.45 var(--serif);letter-spacing:.5px}
+.yTeam .yHead h4:before{content:'';width:5px;height:13px;box-sizing:border-box;border:1px solid #588e7c;background:#508270;box-shadow:inset 0 0 0 1px #f6f6df;transform:skew(-12deg)}
+.yTeam .yHead h4 span{font:15px Georgia,serif;color:#8c5726;letter-spacing:1px}
+.yTeam .yBtn.yTeamLink{background:none;border:0;box-shadow:none;padding:0 2px;flex-shrink:0;color:#175d55;font:600 14px/1.4 var(--serif)}
+.yTeam .yBtn.yTeamShop{color:#8c5726}
+.yTeam .yFormation{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:5px;padding:1px}
+.yTeam .ySlot{position:relative;isolation:isolate;overflow:hidden;min-height:clamp(118px,15.85dvh,151px);align-items:center;justify-content:flex-end;gap:2px;padding:0 0 8px;border:1px solid #6f897c;border-radius:7px;background:linear-gradient(175deg,#bfd3c6,#ebdfbe 42%,#305854);color:#fff9ea;text-shadow:0 1px 4px #09262b}
+.yTeamArt{overflow:hidden;position:absolute;inset:0;z-index:-2}
+.yTeamArt .sprite,.yTeamArt .yFace{width:auto;height:110%;position:absolute;top:0;left:50%;transform:translateX(-50%)}
+.yTeamArt .sprite{height:79%}
+.yTeamArt .gilt{filter:sepia(.17) saturate(1.25) drop-shadow(0 0 3px #b886397d)}
+/* The portraits face different directions. Keep eyes inside narrow cards. */
+.ySlot:is([data-id="0"],[data-id="7"]) .yFace{transform:translateX(-38%)}
+.ySlot:is([data-id="1"],[data-id="2"],[data-id="3"],[data-id="6"],[data-id="8"],[data-id="11"],[data-id="12"],[data-id="13"],[data-id="15"],[data-id="18"]) .yFace{transform:translateX(-61%)}
+.ySlot[data-id="4"] .yFace{transform:translateX(-68%)}
+.yTeamArt:before,.yTeamArt:after{content:'';position:absolute;z-index:1;inset:0;background:linear-gradient(0deg,#0a2b32,#102e35da 24%,transparent 60%)}
+.yTeamArt:after{inset:2px;border:1px solid #fae6bb5e;border-radius:5px;background:none}
+.ySlot b{max-width:100%;font-size:clamp(12px,4.1cqw,16px);display:block;line-height:1.7;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ySlot small{font:500 12px/1.15 var(--serif);color:#d0e2d8}
+.yTeam .ySlot[aria-pressed=true]{outline:2px solid #be8232;border-color:#ffe6a5}
+.yTeam .ySlot:focus-visible{outline:2px solid var(--jade);outline-offset:2px}
+.ySlot[aria-pressed=true] .yTeamArt:after{border-color:#f7d496}
+.ySlot[aria-pressed=true] b,.ySlot[aria-pressed=true] small{color:#ffdfa0}
+.yTeam .yVacant{color:#175d55;text-shadow:none;justify-content:center;padding:0;background:#d8e6db80;border-style:dashed}
+.yVacant b{font:22px/1 var(--sans)}
+.yTeamDetail{background:#fffef7b0;border:1px solid #cbd2c3;border-radius:10px;margin-top:13px;padding:5px 12px 0}
+.yTeamBar{display:flex;align-items:center;gap:8px;justify-content:flex-start}
+.yTeamBar strong{font-size:18px}
+.yTeamRole{font:500 12px var(--sans);padding:1px 6px;border-radius:4px;color:#3c6757;background:#e4ede0}
+.yTeamBar .yTeamLink{margin-left:auto}
+.yTeamSkills{display:flex;flex-wrap:wrap;font:13px/1.8 var(--sans);gap:0 10px;color:#53695f}
+.yTeamSkills span+span{padding-left:10px;background:linear-gradient(#b5c5b7,#b5c5b7) left center/1px 12px no-repeat}
+.yTeamActions{display:flex;border-top:1px solid var(--line);margin-top:8px}
+.yTeam .yTeamActions .yBtn{flex:1;position:relative;font-size:14px;color:#175d55;min-height:40px;background:none;border:0;box-shadow:none;padding:0}
+.yTeamActions .yBtn+.yBtn:before{content:'';width:1px;height:14px;position:absolute;left:0;background:var(--line)}
+.yTeam .yTeamActions .yBtn:last-child{color:#884b36}
+.yTeam .yTeamActions .yBtn:disabled{color:#89928a}
+.yTeamCombo{border-bottom:1px solid var(--line);padding:4px 1px;font:500 14px var(--serif);gap:16px}
+.yTeamCombo strong{color:#8c5829;font-size:15px}
+.yTeamEvents{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.yTeamEvents .yBtn.yTeamEvent{position:relative;overflow:hidden;isolation:isolate;min-height:clamp(85px,11.3dvh,115px);flex-direction:column;align-items:flex-start;text-align:left;gap:4px;padding:12px;border:0;border-radius:10px;color:#fff8e6;text-shadow:0 1px 5px #0f2b2e;background:#1a3e40}
+.yTeamEvent>span{position:absolute;inset:0;z-index:-2}
+.yTeamEvent .yCG{position:absolute;top:26%;transform:translateY(-26%);min-height:100%;border-radius:0}
+.yTeamEvent:before,.yTeamEvent:after{content:'';position:absolute;inset:0;z-index:-1;background:linear-gradient(90deg,#092b32ec,#122f38b2 35%,transparent 85%),linear-gradient(0deg,#0b292e75,transparent)}
+.yTeamEvent:after{background:none;border-radius:inherit;box-shadow:inset 0 0 0 1px #795b2b50,inset 0 0 0 3px #142b3242,inset 0 0 0 4px #fff4ca4a}
+.yTeamEvent b{font-size:18px;letter-spacing:1px}
+.yTeamEvent small{font:12px/1.45 var(--sans);color:#ffedc0}
+.yTeamEvent:disabled{filter:saturate(.45)}
+.yTeamRule{padding-top:3px;gap:4px}
+.yTeamRule small{font-size:13px}
+.yTeam .yBtn.yTeamWorld{display:flex;width:100%;min-height:42px;justify-content:space-between;border-radius:7px;color:#17564f;border:1px solid #adbeae;background:linear-gradient(105deg,#dae7db,#f6f1de);padding:0 11px;font:600 14px var(--serif);margin-top:3px}
+.yTeamWorld b,.yTeamCombo span{display:flex;align-items:center;gap:7px}
+.yTeamWorld span{font:13px var(--sans)}
+.yUI .yBtn.yTeamInvite,.yTeam .yBtn.yTeamBack{width:100%;margin:8px 0 4px}
+.yTeam .yTeamBack:not(.main){background:#e1ebdc;border:none;font-size:14px}
+@container (max-width:320px){
+ .yTeam .yHead h4,.yTeamEvent b{font-size:16px}
+ .yTeam .yBtn.yTeamLink{font-size:13px}
+ .yTeam .yTeamRule small,.yTeamSkills{font-size:12px}
+ .yTeamDetail{padding-inline:8px}
+ .yTeamBar{gap:5px}
+}
+@container (min-width:510px){
+ .yTeam .yFormation{gap:9px}
+ .yTeam .ySlot{min-height:clamp(160px,28cqw,220px)}
+ .yTeam .yTeamEvent{min-height:130px}
+}
+
+/* World hunt: the selected boss and team scroll above the two actions. */
+.travel-boss .yWorldScroll{flex:1;min-height:0;overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;padding:0 1px 10px}
+.yWorldRow{display:flex;align-items:center;justify-content:space-between;gap:6px}
+.yWorldScroll>.yWorldRow:first-child{min-height:45px}
+.yWorldQuota{font-size:14px;margin-right:auto;white-space:nowrap}
+.yWorldQuota b{font-size:21px;color:#86501f}
+.yWorldQuota span{font-size:12px;color:#53695f;margin-left:5px}
+.yUI .yBtn.yWorldLink{font:600 14px/1.4 var(--serif);color:#175e53;white-space:nowrap;background:transparent;border:0;box-shadow:none;padding:4px 1px}
+.yWorldScroll [data-a="y-shop"],.yWorldGoal [data-a="x-bossRecipe"]{color:#8b5626}
+.yWorldScroll [data-a="y-report"]{font-size:12px;font-weight:500;color:#4c655e;margin-right:5px}
+.yUI .yWorld{position:relative;isolation:isolate;display:block;color:#fff8e8;overflow:hidden;height:clamp(170px,24dvh,248px);border-radius:10px;text-shadow:0 1px 4px #0a1524;
+ background:linear-gradient(90deg,#141f34eb,#16253d80 45%,transparent 84%),var(--travel-scene) var(--tx) var(--ty)/var(--ts) no-repeat,#222538}
+.yWorld:after{content:"";position:absolute;inset:0;pointer-events:none;border-radius:inherit;box-shadow:inset 0 0 0 3px #121e3066,inset 0 0 0 4px #fff1c354;background:linear-gradient(0deg,#0d1d31fa,#0d1d31a8 14%,transparent 34%)}
+.yWorld>div{position:absolute;left:4.6%;top:12%;z-index:1}
+.yUI .yWorld small{display:inline-block;font:500 12px/1.6 var(--serif);letter-spacing:1px;color:#ffe1a5;background:#0d203778;border:1px solid #e2c894cc;border-radius:4px;padding:0 6px}
+.yUI .yWorld h3{padding:0;margin:0;border:0;color:#fffae9;font:700 clamp(22px,6.6vw,30px)/1.8 var(--serif);letter-spacing:1px}
+.yUI .yWorld .yBtn{color:#ffedc4;background:#0d223777;border:1px solid #f0d8a0bb;font-size:14px;min-height:36px;padding:4px 10px;margin-top:3px}
+.yUI .yWorld p{position:absolute;left:4.6%;right:4%;bottom:11px;z-index:1;font:13px/1.45 var(--sans);color:#fff7e5;padding:0;margin:0}
+.yWorld>i,.yWorldPick .yBoss i{display:block;aspect-ratio:1;background-size:300% 100%;background-position:0% 50%;background-repeat:no-repeat}
+.yWorld>i{position:absolute;width:min(56%,24dvh);top:38%;right:0;transform:translateY(-50%);filter:drop-shadow(2px 6px 9px #0b13385c)}
+.yWorldTeam{min-height:clamp(53px,7.6dvh,72px)}
+.yWorldTeam strong{font-size:15px;white-space:nowrap}
+.yWorldTeam strong span{font:14px Georgia,serif;color:#895321}
+.yWorldTeam>span{display:flex;align-items:center}
+.yWorldTeam .yThumb{width:clamp(23px,7.5vw,35px)}
+.yWorldTeam .yThumb+.yThumb{margin-left:-4px}
+.yWorldGoal{padding:7px 13px 14px;background:#fffef8ba;border:1px solid #c9d3c4;border-radius:10px;font-size:13px;line-height:1.6}
+.yWorldGoal strong{font-size:17px}
+.yWorldGoal b{font-size:14px}
+.yWorldGoal .yWorldRow:nth-child(2){color:#526b61}
+.yWorldGoal .yBar{height:5px;margin:8px 0 4px}
+.yWorldGoal .yWorldRow:last-child span:first-child{color:#935122}
+.yUI .yWorldActions{flex-shrink:0;text-align:center;padding:6px 1px 11px;border-top:1px solid #c8d2c1}
+.yWorldActions small{font-size:12px}
+.yWorldActions .yPaper{margin:0}
+.yWorldActions .yRow{padding:3px 0;text-align:left}
+.yWorldActions .yTray{flex-wrap:nowrap;gap:10px;margin:8px 0 0}
+.yWorldActions .yTray .yBtn{flex:1;min-height:45px;font-size:15px;letter-spacing:1px}
+.yWorldActions .yTray .main{flex:1.45}
+.yWorldActions .main:enabled{background:linear-gradient(110deg,#287266,#144b47);color:#ffefd0;box-shadow:inset 0 0 0 2px #245c51,inset 0 0 0 3px #f3d38c66}
+.yWorldPick .yBoss{display:grid;grid-template-columns:auto 1fr auto;align-items:center;text-align:left;width:100%;background:transparent;border:0;border-radius:0;border-bottom:1px solid var(--line);box-shadow:none;padding:6px 8px;margin:0}
+.yWorldPick .yBoss i{width:clamp(44px,14vw,60px)}
+.yWorldPick .yBoss[aria-pressed=true]{background:#d8e9dd;color:#14534a}
+.yWorldPick .yBoss span:last-child{color:#175e53;font:600 14px var(--serif)}
+@media(min-width:760px){
+ .yWorldGoal{display:grid;grid-auto-flow:column;grid-template-columns:1fr 1fr;grid-template-rows:auto auto auto;gap:1px 34px;padding:6px 16px}
+ .yWorldGoal .yWorldRow:last-child{align-self:center}
+}
+@media(max-width:365px){
+ .yWorldQuota{font-size:13px}.yWorldQuota span{font-size:11px;margin-left:1px}
+ .yWorldScroll [data-a="y-report"]{font-size:11px;margin:0}
+ .yUI .yWorld h3{font-size:21px}.yUI .yWorld p,.yWorldGoal{font-size:12px}
+ .yUI .yBtn.yWorldLink{font-size:13px}
+ .yWorldGoal{padding-inline:9px}.yWorldTeam strong span{display:none}
+ .yWorldTeam .yThumb+.yThumb{margin-left:-6px}
+}
+@media(max-height:730px){
+ .yWorld>div{top:8%}.yUI .yWorld h3{line-height:1.5}.yUI .yWorld p{bottom:9px}
+ .yWorldActions{padding-top:4px}.yWorldActions .yTray{margin-top:4px}
+ .yWorldScroll>.yWorldRow:first-child{min-height:40px}.yWorldTeam{min-height:48px}
+ .yUI .yWorld{height:164px}.yWorldGoal{padding-block:3px 8px}.yWorldGoal .yBar{margin:5px 0 1px}
+}
+@media(max-height:510px){
+ .yUI .yWorldActions{padding:2px 1px 7px}.yWorldActions>small{display:none}.yWorldActions .yTray{margin-top:0}.yWorldActions .yTray .yBtn{min-height:36px}
+ .yWorld>i{width:min(48%,170px)}
+}

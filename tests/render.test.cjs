@@ -32,14 +32,14 @@ test('3 倍速连战途中复用场景和撤退入口，关卡、血条、战报
   click('#fightSpeed');assert.equal(read().speed,3);
   assert.equal(get('#fightSpeed').textContent,'在线 3 倍');
   assert.equal(get('[data-a=leave]'),retreat);
-  click('#nav-home');click('#nav-zones');
+  click('#nav-home');click('#nav-zones');click('#sheet [data-a=adventure]');
   assert.ok(get('#liveArena'));assert.ok(get('#foeName').textContent);
   assert.ok(get('.panelTitle [data-a=leave]'));assert.ok(read().run);
   click('[data-a=leave]');assert.equal(read().run,null);
   assert.ok(get('.outcome'));assert.equal(get('[data-a=leave]'),null);
   advance(50);assert.equal(read().run,null);
 });
-test('秘境红点随战斗和战果显示，返回洞府保留，返回秘境或整理行囊清除',()=>{
+test('历练标记随战斗和战果显示，返回洞府保留，返回秘境或整理行囊清除',()=>{
   const {G,role,ui,key}=require('./game-ui.cjs');
   const dot=p=>!p.document.querySelector('#nav-zones .dot').hidden;
   for(const action of ['worldmap','resultBag']){
@@ -48,10 +48,10 @@ test('秘境红点随战斗和战果显示，返回洞府保留，返回秘境�
     assert.equal(G.start(s,0),'');
     const p=ui({[key]:JSON.stringify(s)});
     assert.ok(dot(p));p.click('#nav-zones');p.click('#nav-home');assert.ok(dot(p));
-    p.click('#nav-zones');p.click('#sheet [data-a=leave]');
+    p.click('#nav-zones');p.click('#sheet [data-a=adventure]');p.click('#sheet [data-a=leave]');
     assert.equal(p.state().run,null);assert.ok(p.state().result);assert.ok(dot(p));
     p.click('#nav-home');assert.ok(dot(p));
-    p.click('#nav-zones');p.click('#sheet [data-a='+action+']');
+    p.click('#nav-zones');p.click('#sheet [data-a=adventure]');p.click('#sheet [data-a='+action+']');
     assert.equal(p.state().result,null);assert.equal(dot(p),false);
   }
 });
@@ -62,7 +62,7 @@ test('通天塔、破境和问道试炼均自动进行，不显示御剑、撤�
     s.clears[0]=1;s.xp=G.need(s.lv);s.road.marks[0]=7;
     assert.equal(mode==='trial'?G.startTrial(s,6):mode==='tower'?G.startTower(s):G.startVow(s,0),'');
     const before=structuredClone(s);assert.equal(G.retreat(s),false);assert.deepEqual(s,before);
-    const game=ui({[key]:JSON.stringify(s)});game.click('#nav-zones');
+    const game=ui({[key]:JSON.stringify(s)});game.click('#nav-zones');game.click('#sheet [data-a=adventure]');
     assert.equal(game.document.querySelector('#battleMode').textContent,'自动战斗');
     assert.equal(game.document.querySelector('#pursue,[data-a=assist],[data-a=leave],#artSwitch,.combatBtns button'),null);
     game.step(3100);assert.ok(game.state().run?.turn||game.state().result);
