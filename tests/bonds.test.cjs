@@ -194,7 +194,9 @@ test('没有连战时离线静修也不重复提示，玩法说明仍可查看�
 });
 const portraitEditions={
   顾长歌:'v20.9',陆离:'v20.9',司命:'v20.9',
-  沈清霜:'v20.11',洛凝月:'v20.11',姬如焰:'v20.11',敖玄:'v20.11'
+  洛凝月:'v20.11',姬如焰:'v20.11',敖玄:'v20.11',
+  沈清霜:'v20.87',苏晚棠:'v20.87',江蓠:'v20.87',叶红绫:'v20.87',秦岳:'v20.87',
+  谢听澜:'v20.87',白九璃:'v20.87',宁无心:'v20.87'
 };
 function checkBase(face,id){
   assert.ok(face);
@@ -206,7 +208,7 @@ function checkBase(face,id){
   assert.ok(face.style.backgroundImage.includes(src));
   assert.doesNotMatch(face.getAttribute('style'),/--face-|--mood-row/);
 }
-test('两批重绘的七位道友各自使用配套头像与立绘，其他头像沿用原素材',()=>{
+test('三批重绘的十四位道友各自使用配套头像与立绘，其他头像沿用原素材',()=>{
   const {click,document}=ui({[key]:JSON.stringify(role(1))});
   click('#nav-bonds');
   for(const {id,name} of B.roster){
