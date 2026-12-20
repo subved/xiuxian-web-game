@@ -572,7 +572,7 @@
   function stats(s,equipment=s.equip) {
     return panelStats(s,equipment,bonuses(s,equipment),equipment.map(it=>boost(s,it)));
   }
-  // Within a gear search these factors never depend on the selected items.
+  // Original stat sheet used by battle snapshots and historical comparisons.
   function panelContext(s){
     const b=1.099**s.lv;
     const attackDan=X.attackPill(s),defenseDan=X.defensePill(s);
@@ -592,17 +592,21 @@
       return v+((attack+.75*sp.stun+sp.heal*spellHealFactor(s.sect)*5)*k+aid*5)/sp.cd;
     },0);
   }
-  function panelStats(s,equipment,a,[weapon,armor,jade,ring],ctx=panelContext(s)){
-    const {b,attackDan,defenseDan,potential}=ctx;
+  function panelAttributes(s,a,[weapon,armor,jade,ring],ctx){
+    const {b,attackDan,defenseDan}=ctx;
     const atk=Math.round((22*b+weapon+ring)*(1+a.atk/100)*(s.sect===0?1.15:1)*(attackDan===1?1+X.battlePills[1].value/100:1));
     const def=Math.round((5*b+armor)*(1+a.def/100)*(defenseDan===7?1+X.battlePills[7].value/100:1));
     const hp=Math.round((175*b+jade)*(1+a.hp/100)*(s.sect===2?1.25:1));
     const crit=Math.min(100,10+Math.min(15,Math.floor(s.lv/4))+a.crit+(attackDan===6?X.battlePills[6].value:0));
     const critDmg=160+a.critDmg;
-    const total=ctx.weights?(ctx.weights[a.arts]??=spellWeight(s,a)):spellWeight(s,a);
+    return {atk,def,hp,crit,critDmg,bonus:a};
+  }
+  function panelStats(s,equipment,a,values,ctx=panelContext(s)){
+    const p=panelAttributes(s,a,values,ctx);
+    const {atk,def,hp,crit,critDmg}=p,total=spellWeight(s,a),{potential}=ctx;
     const offense=atk*5*(1+.5*total)*(1+crit*(critDmg-100)/10000)*(divine(equipment[0])?1.18:1);
     const defense=(def*6+hp*.4)*(divine(equipment[1])?1.25:1)*(divine(equipment[2])?1.15:1)/(s.sect===3?.92:1);
-    return {atk,def,hp,crit,critDmg,bonus:a,power:Math.round((offense+defense)*(1+potential))};
+    p.power=Math.round((offense+defense)*(1+potential));return p;
   }
   const skillFactor=(s,id,a=bonuses(s),link=resonance(s.active))=>(1+Math.max(0,s.known[id]-1)*.2)*
     (1+(aptitude(s,spells[id].school).bonus+a.arts)/100)*(link?.power&&inPair(s.active,id)?link.power:1);
@@ -702,11 +706,12 @@
     const old=s.bag[index];s.bag[index]=it;
     return sellPrice(old);
   }
+  const canSwapGear=(s,g)=>s.bag.length<BAG||!divine(g)||!s.equip[g.slot]||divine(s.equip[g.slot]);
   function equip(s,id) {
     const pool=s.vault.some(g=>g.id===id)?s.vault:s.bag;
     const i=pool.findIndex(g=>g.id===id);if(i<0)return '物品已移出行囊';
     const it=pool[i],old=s.equip[it.slot];
-    if(divine(it)&&old&&!divine(old)&&s.bag.length>=BAG)return '请先为换下的装备腾出一格行囊';
+    if(!canSwapGear(s,it))return '请先为换下的装备腾出一格行囊';
     pool.splice(i,1);if(old)(divine(old)?s.vault:s.bag).push(old);
     s.equip[it.slot]=it;clampLife(s);return '';
   }
@@ -726,80 +731,118 @@
     for(const pool of [s.bag,s.vault])for(const it of pool)if(isBetter(s,it,best[it.slot]))best[it.slot]=it;
     return best;
   }
-  // Compare a single swap against the same four equipped items as the detail panel.
-  function gearPreview(s,item,now=stats(s)){
+  // Single swaps, including those in the offline report, use the same
+  // equipment and displayed power as the item detail dialog.
+  function gearPreview(s,item,now=displayStats(s),ctx){
     const gear=s.equip.slice();gear[item.slot]=item;
-    const next=stats(s,gear);
+    const next=displayStats(s,gear,ctx);
     return {item,gear,now,next,delta:next.power-now.power};
   }
   const combatKeys=['atk','def','hp','crit','critDmg','arts'];
-  // Each internal node is an optimistic item. It takes the largest primary
-  // stat and each largest bonus independently, plus every possible set origin.
-  function gearTree(list,lo=0,hi=list.length){
+  // Weights affect traversal order only. Actual scoring always uses rateRow.
+  function gearTree(list,weights,lo=0,hi=list.length){
     if(hi-lo===1)return list[lo];
-    const mid=(lo+hi)>>1,a=gearTree(list,lo,mid),b=gearTree(list,mid,hi);
+    // Split on the largest weighted spread. Clustering similar pieces keeps
+    // the optimistic item close to a real choice even in a full vault.
+    if(hi-lo>2){
+      let axis='hp',spread=0;
+      for(const key of combatKeys){
+        let loVal=Infinity,hiVal=-Infinity;
+        for(let j=lo;j<hi;j++){
+          const value=list[j].bonus[key];
+          loVal=Math.min(loVal,value);hiVal=Math.max(hiVal,value);
+        }
+        const size=(hiVal-loVal)*weights[key];
+        if(size>spread){spread=size;axis=key}
+      }
+      const part=list.slice(lo,hi).sort((a,b)=>a.mask-b.mask||b.bonus[axis]-a.bonus[axis]||b.peak-a.peak);
+      for(let j=lo;j<hi;j++)list[j]=part[j-lo];
+    }
+    const mid=(lo+hi)>>1,a=gearTree(list,weights,lo,mid),b=gearTree(list,weights,mid,hi);
     const bonus={};
     for(const key of combatKeys)bonus[key]=Math.max(a.bonus[key],b.bonus[key]);
-    return {size:hi-lo,bonus,main:Math.max(a.main,b.main),q:Math.max(a.q,b.q),mask:a.mask|b.mask,
+    return {size:hi-lo,bonus,main:Math.max(a.main,b.main),mask:a.mask|b.mask,fixed:a.fixed&b.fixed,
+      minArts:Math.min(a.minArts,b.minArts),minCrit:Math.min(a.minCrit,b.minCrit),
       peak:Math.max(a.peak,b.peak),left:a.peak>=b.peak?a:b,right:a.peak>=b.peak?b:a};
   }
-  // Group alike items to keep bounds tight. Remove dominated items only
-  // when source, storage and signature skill are interchangeable.
-  function gearOptions(s,list,i){
-    const worn=s.equip[i];
+  // Never prune across signature skills or set origins. Triggered shields,
+  // rescues and retaliation can make increasing arts or crit non-monotone.
+  function gearOptions(s,list,i,strictArts){
     const kept=[];
-    list.sort((a,b)=>a.mask-b.mask||b.peak-a.peak);
+    const critGuard=s.paths.companion===3&&s.paths.pets[3]?.evo;
+    list.sort((a,b)=>a.mask-b.mask||b.peak-a.peak||(a.g?.id||0)-(b.g?.id||0));
     for(const node of list){
-      if(node.g!==worn&&kept.some(other=>other.mask===node.mask&&other.main>=node.main&&
-        relicInfo(other.g)?.skill===relicInfo(node.g)?.skill&&
-        combatKeys.every(k=>other.bonus[k]>=node.bonus[k])))continue;
+      if(node.g!==s.equip[i]&&kept.some(o=>o.mask===node.mask&&o.main>=node.main&&
+        (strictArts?o.bonus.arts===node.bonus.arts:o.bonus.arts>=node.bonus.arts)&&
+        (critGuard?o.bonus.crit===node.bonus.crit:o.bonus.crit>=node.bonus.crit)&&
+        o.bonus.atk>=node.bonus.atk&&o.bonus.def>=node.bonus.def&&
+        o.bonus.hp>=node.bonus.hp&&o.bonus.critDmg>=node.bonus.critDmg))continue;
       kept.push(node);
     }
-    kept.sort((a,b)=>a.mask-b.mask||b.bonus.atk-a.bonus.atk||b.bonus.crit-a.bonus.crit||
-      b.bonus.arts-a.bonus.arts||b.peak-a.peak);
-    return gearTree(kept);
+    return gearTree(kept,{atk:1,def:.55,hp:1.8,crit:1.4,critDmg:.35,arts:s.active.length?.6:0});
   }
-  function gearAdvice(s){
-    const now=stats(s),initial=now.power,gains=new Map(),top=[null,null,null,null];
+  // A navigation dot can stop at a feasible single swap. Without one it
+  // still searches combinations, since a pair may be the only improvement.
+  function gearAdvice(s,indicatorOnly=false){
+    const panel=panelContext(s),ctx={...ratingContext(s),panel};
+    const initialStats=displayStats(s,s.equip,ctx),initial=initialStats.power;
+    const gains=new Map(),top=[null,null,null,null];
     const result={best:s.equip.slice(),gain:0,gains,top,blocked:false};
     if(!s.bag.length&&!s.vault.length)return result;
-    const empty=bonuses(s,[]),groups=slots.map(()=>[]);
+    const empty=bonuses(s,[]),groups=slots.map(()=>new Map());
     const origin=X.resonantSet(s),skills=s.equip.map(g=>relicInfo(g)?.skill);
     function choice(g,i,delta){
       const bonus=g?bonuses(s,[g]):{...empty};
       for(const key of combatKeys)bonus[key]-=empty[key];
-      const mask=g&&!divine(g)?1<<g.zone:0;
-      groups[i].push({g,size:1,bonus,mask,main:boost(s,g),q:g?.q??0,peak:delta});
+      const mask=g&&!divine(g)?1<<g.zone:0,type=g?gearType(g):-1;
+      if(!groups[i].has(type))groups[i].set(type,[]);
+      groups[i].get(type).push({g,size:1,bonus,mask,fixed:mask,main:boost(s,g),peak:delta,
+        minArts:bonus.arts,minCrit:bonus.crit});
     }
     for(const pool of [s.bag,s.vault])for(const g of pool){
-      const i=g.slot,{delta}=gearPreview(s,g,now);
+      const i=g.slot,{delta}=gearPreview(s,g,initialStats,ctx);
       choice(g,i,delta);
       if(delta<=0)continue;
+      if(!canSwapGear(s,g)){result.blocked=true;continue}
+      if(indicatorOnly)return {gain:delta,partial:true};
       gains.set(g.id,delta);
       const prev=top[i],high=prev?gains.get(prev.id):0;
       if(delta>high||delta===high&&g.id<prev.id)top[i]=g;
-      if(s.bag.length>=BAG&&divine(g)&&s.equip[i]&&!divine(s.equip[i]))result.blocked=true;
     }
-    // All equipment contributes nonnegative stats. Keeping an empty slot
-    // when an item is available cannot improve power or free inventory space.
-    const nodes=groups.map((list,i)=>{
-      if(s.equip[i]||!list.length)choice(s.equip[i],i,0);
-      return gearOptions(s,list,i);
+    // A signature fixes storage (ordinary or vault) and the actual divine
+    // effects. Sort by single-swap gain only to get a good incumbent early.
+    s.equip.forEach((g,i)=>choice(g,i,0));
+    // An earlier rescue, reflected hit or thorn proc can be lost behind a
+    // larger shield. Keep every arts value whenever this could matter.
+    const canShield=s.active.some(id=>spells[id].school===1);
+    const canRetaliate=ctx.kit.art.reflect>0||ctx.kit.style===2||
+      s.active.some(id=>spells[id].reflect||spells[id].school===2);
+    const strictArts=groups[2].has(3)||canShield&&canRetaliate;
+    const options=groups.map((group,i)=>{
+      return [...group].map(([type,list])=>({type:Math.max(0,type),tree:gearOptions(s,list,i,strictArts)}))
+        .sort((a,b)=>b.tree.peak-a.tree.peak);
     });
-    // Each normal item must fit either on the character or in the bag.
     const needed=s.bag.length+s.equip.filter(g=>g&&!divine(g)).length-BAG;
-    const totals={...empty},values=[0,0,0,0],ctx=panelContext(s);
-    ctx.weights=[];
+    const nodes=[],types=[],totals={...empty},values=[0,0,0,0];
+    const style=s.paths.style;
+    let origins=0;
+    if(style>=0&&s.paths.mastery[style]>=6)X.schoolsBySet.forEach((k,z)=>{if(style===k)origins|=1<<z});
     let best=initial,penalty=Infinity;
+    function visit(i,ordinary){
+      if(ordinary+4-i<needed)return;
+      if(i===4){search();return}
+      for(const {type,tree} of options[i]){
+        nodes[i]=tree;types[i]=type;
+        visit(i+1,ordinary+Number(!!tree.mask));
+      }
+    }
     function search(){
-      let split=-1,width=1,possible=0;
+      let split=-1,width=1;
       for(let i=0;i<4;i++){
         const node=nodes[i];
-        if(node.mask)possible++;
         if(node.size>width){width=node.size;split=i}
         values[i]=node.main;
       }
-      if(possible<needed)return;
       const [a,b,c,d]=nodes;
       totals.atk=empty.atk+a.bonus.atk+b.bonus.atk+c.bonus.atk+d.bonus.atk;
       totals.def=empty.def+a.bonus.def+b.bonus.def+c.bonus.def+d.bonus.def;
@@ -807,28 +850,39 @@
       totals.crit=empty.crit+a.bonus.crit+b.bonus.crit+c.bonus.crit+d.bonus.crit;
       totals.critDmg=empty.critDmg+a.bonus.critDmg+b.bonus.critDmg+c.bonus.critDmg+d.bonus.critDmg;
       totals.arts=empty.arts+a.bonus.arts+b.bonus.arts+c.bonus.arts+d.bonus.arts;
-      // The panel is monotone in these stats. Credit every reachable set,
-      // even mutually exclusive sets, for a safe bound. At leaves it is exact.
-      const four=a.mask&b.mask&c.mask&d.mask;
+      let lowArts=empty.arts+a.minArts+b.minArts+c.minArts+d.minArts;
+      let lowCrit=empty.crit+a.minCrit+b.minCrit+c.minCrit+d.minCrit;
+      const four=a.mask&b.mask&c.mask&d.mask,always=a.fixed&b.fixed&c.fixed&d.fixed;
+      const certain=(a.fixed&b.fixed)|(c.fixed&d.fixed)|((a.fixed|b.fixed)&(c.fixed|d.fixed));
       let pairs=(a.mask&b.mask)|(c.mask&d.mask)|((a.mask|b.mask)&(c.mask|d.mask));
       while(pairs){
         const z=31-Math.clz32(pairs),bit=1<<z,[,k,v,k2,v2]=X.sets[z];
         if(k!=='speed')totals[k]+=v;
         if((four&bit)&&k2!=='speed')totals[k2]+=v2;
+        if(certain&bit){if(k==='arts')lowArts+=v;if(k==='crit')lowCrit+=v}
+        if(always&bit){if(k2==='arts')lowArts+=v2;if(k2==='crit')lowCrit+=v2}
         pairs^=bit;
       }
-      const power=panelStats(s,nodes,totals,values,ctx).power;
-      if(power<=initial||power<best)return;
+      const p=panelAttributes(s,totals,values,panel);
+      const links=four&origins,link=links?31-Math.clz32(links):-1;
       if(split>=0){
+        // All matching sets confer the same resonance effect for this style.
+        // When only some descendants resonate, bound both possibilities.
+        const minCrit=Math.min(100,10+Math.min(15,Math.floor(s.lv/4))+lowCrit+
+          (panel.attackDan===6?X.battlePills[6].value:0));
+        const cutoff=Math.max(best,initial+1);
+        if(!(links&&possible(p,minCrit,lowArts,link,cutoff))&&
+           ((always&origins)||!possible(p,minCrit,lowArts,-1,cutoff)))return;
         const parent=nodes[split];
         nodes[split]=parent.left;search();
         nodes[split]=parent.right;search();
         nodes[split]=parent;
         return;
       }
+      const power=rateRow(p,ratingRow(s,ctx,types,link,totals.arts)).power;
+      if(power<=initial||power<best)return;
       const gear=nodes.map(node=>node.g);
-      // On power ties keep active resonance and signature skills, then minimize swaps.
-      let loss=origin>=0&&X.resonantSet(s,gear)!==origin?1:0,changes=0;
+      let loss=origin>=0&&link!==origin?1:0,changes=0;
       for(let i=0;i<4;i++)if(gear[i]!==s.equip[i]){
         changes++;
         if(skills[i]&&skills[i]!==relicInfo(gear[i])?.skill)loss++;
@@ -837,13 +891,28 @@
       if(power===best&&cost>=penalty)return;
       best=power;penalty=cost;result.best=gear;result.gain=best-initial;
     }
-    search();
+    // For fixed signature and arts, output and survival are affine in crit.
+    // Bound each by its larger endpoint. The remaining stats are monotone.
+    function possible(p,minCrit,lo,link,cutoff){
+      const row=ratingRow(s,ctx,types,link,totals.arts),a=row.plain,b=row.critical;
+      const c=p.crit/100,k=minCrit/100,variable=!!s.active.length&&totals.arts!==lo;
+      // In the fixed rotation stronger arts cannot reduce direct damage,
+      // burns, recovery or shields. For variable arts, also bound reflection
+      // before shields and allow a full rescue regardless of the HP threshold.
+      const u=variable?a.maxReact:a.react,v=variable?b.maxReact:b.react;
+      const x=variable?a.maxLife:a.life,y=variable?b.maxLife:b.life;
+      const diff=row.criticalDamage(p.critDmg)-a.damage;
+      const output=p.atk*(a.damage+diff*(diff>=0?c:k))+p.hp*(u+(v-u)*(v>=u?c:k));
+      const survival=p.hp*(x+(y-x)*(y>=x?c:k))+10*p.def;
+      return Math.round(4*Math.cbrt(output*survival*survival))>=cutoff;
+    }
+    visit(0,0);
     return result;
   }
   const bestSet=s=>gearAdvice(s).best;
   function equipAll(s){
     const next=bestSet(s);
-    if(stats(s,next).power<=stats(s).power)return 0;
+    if(displayStats(s,next).power<=displayStats(s).power)return 0;
     const changes=next.filter((g,i)=>g&&g!==s.equip[i]);
     // Exchange the whole feasible set at once. Do not partially equip a
     // set or clamp health against an intermediate, weaker loadout.
@@ -855,8 +924,8 @@
   }
   const protectedGear=(s,g)=>g.locked||g.forge>0||Plans.kept(s,g);
   function recycleList(s){
-    const leaders=scoreLeaders(s),recommended=bestSet(s);
-    return s.bag.filter(g=>!protectedGear(s,g)&&g!==leaders[g.slot]&&g!==recommended[g.slot]);
+    const leaders=scoreLeaders(s),{best:recommended,top}=gearAdvice(s);
+    return s.bag.filter(g=>!protectedGear(s,g)&&g!==leaders[g.slot]&&g!==recommended[g.slot]&&g!==top[g.slot]);
   }
   function recycle(s,ids,confirmedItem=0){
     let amount=0;s.bag=s.bag.filter(it=>{if(it.locked||divine(it)||it.forge>0&&confirmedItem!==it.id||Plans.kept(s,it)||!ids.includes(it.id))return true;amount+=sellPrice(it);return false});
@@ -1412,7 +1481,7 @@
   }
   // A single player turn for ordinary enemies, bosses, duels and groups.
   // Targets supply defenses and conditions, never a second set of skill rules.
-  function heroTurn(f,b,m,target,rng){
+  function heroTurn(f,b,m,target,rng,record){
     const p=f.stats;
     for(let j=0;j<b.cd.length;j++)if(b.cd[j])b.cd[j]--;
     const id=target.sealed?undefined:pickArt(f,b),skill=spells[id];
@@ -1431,6 +1500,8 @@
       target.boss&&f.relics[0]?1.35:1;
     // Only an encounter already underway before V20.78 can carry this bonus.
     if(f.relicBonus)aid.damage+=Math.round(p.atk*f.relicBonus/100);
+    // Only the isolated panel benchmark supplies an observer.
+    if(record)record(art,aid,direct);
     const defense=m.def*(pierced ? .7 : 1);
     const {damage,heal}=Combat.outgoing(b,p,defense,aid,art,target.ban?'ban':'',critical,
       direct,d?d.types[2]===1:f.relics[2],rng?rng():combatRoll(f));
@@ -2045,39 +2116,57 @@
     {rounds:2,weight:.10},{rounds:4,weight:.18,elite:true},{rounds:20,weight:.72,boss:true}
   ];
   const healthBands=[1,.84,.60,.42,.72,.54,.34,.68];
-  // Display-only estimates. Never write them to a save, battle snapshot,
-  // recommendation, recycle list or an enemy's combat parameters.
+  // The panel, previews and gear search share exactly the same benchmarks.
+  // Only isolated benchmark actors use this cache. No state or random numbers
+  // from a live fight enter the estimate.
   const displayCache=new WeakMap();
-  function displayRating(s,equipment=s.equip,p=stats(s,equipment)){
-    const unit=100000,link=resonance(s.active),factors=[];
-    for(const id of s.active)factors[id]=Math.round(skillFactor(s,id,p.bonus,link)*1000);
-    const types=equipment.map(g=>divine(g)?relicInfo(g).type||1:0);
+  const gearType=g=>divine(g)?relicInfo(g).type||1:0;
+  const skillCode=types=>types[0]|types[1]<<3|types[2]<<6|types[3]<<9;
+  function ratingContext(s){
     const kit=X.combatKit(s);
-    kit.origin=X.resonantSet(s,equipment);
-    const key=JSON.stringify([s.sect,s.active,factors,types,kit,p.critDmg]);
-    let cache=displayCache.get(s);
-    if(!cache){cache=new Map();displayCache.set(s,cache)}
-    let pair=cache.get(key);
-    if(!pair){
-      // heroTurn uses only these private objects and the supplied constant roll.
-      // The two passes keep critical damage separate from companion hits and burns.
-      pair=[replay(0),replay(100)];
-      if(cache.size>=256)cache.clear();
-      cache.set(key,pair);
+    kit.origin=-1;
+    const key=JSON.stringify([s.sect,s.active,s.active.map(id=>s.known[id]),s.fate.apt,kit]);
+    let ctx=displayCache.get(s);
+    if(ctx?.key!==key){
+      ctx={key,kit,link:resonance(s.active),rows:new Map()};
+      displayCache.set(s,ctx);
     }
-    const [plain,critical]=pair,c=p.crit/100;
-    const mean=k=>plain[k]+(critical[k]-plain[k])*c;
-    const output=p.atk*mean('damage')+p.hp*mean('react');
-    const survival=p.hp*mean('life')+10*p.def;
-    const power=Math.round(4*Math.cbrt(output*survival*survival));
-    return {power,output:Math.round(output),survival:Math.round(survival)};
+    return ctx;
+  }
+  function ratingRow(s,ctx,types,origin,arts){
+    if(!s.active.length)arts=0;
+    const key=skillCode(types)+4096*(origin+1+16*arts);
+    let row=ctx.rows.get(key);
+    if(row)return row;
+    const unit=100000,kit={...ctx.kit,origin},factors=[];
+    for(const id of s.active)factors[id]=Math.round(skillFactor(s,id,{arts},ctx.link)*1000);
+    const strikes=[];
+    const plain=replay(0),critical=replay(100),damage=new Map();
+    // Critical damage only enters outgoing direct damage. Retain the exact
+    // per-hit rounding and evaluation order for any critical multiplier.
+    function criticalDamage(critDmg){
+      const existing=damage.get(critDmg);if(existing!=null)return existing;
+      let n=0;
+      for(const hit of strikes){
+        const direct=Math.max(1,Math.round(hit.base*(critDmg/100)*(.94+.12*.5)*hit.mult));
+        n+=hit.weight*(hit.extra+direct)/unit/hit.rounds;
+      }
+      damage.set(critDmg,n);return n;
+    }
+    row={plain,critical,criticalDamage};
+    if(ctx.rows.size>=1024)ctx.rows.clear();
+    ctx.rows.set(key,row);
+    return row;
     function replay(crit){
-      const stats={atk:unit,def:0,hp:unit,crit,critDmg:p.critDmg};
+      const stats={atk:unit,def:0,hp:unit,crit,critDmg:100};
       const f={stats,active:s.active,sect:s.sect,factors,kit,divinity:{types}};
-      let damage=0,react=0,life=0;
+      let damage=0,react=0,life=0,maxReact=0,maxLife=0;
       for(const {rounds,weight,boss=false,elite=false} of benchmarks){
         Combat.resetDivinity(f.divinity);
         const b={cd:spells.map(()=>0)},m={hp:unit,def:0};
+        const record=crit?(art,aid,mult)=>strikes.push({
+          base:unit*(1+art.mul),extra:aid.damage+art.burn,mult,weight,rounds
+        }):null;
         let hits=0,pressure=0,recovered=0,rescued=0;
         for(let t=1;t<=rounds;t++){
           b.turn=b.round=t;b.hp=unit*healthBands[(t-1)%healthBands.length];
@@ -2085,7 +2174,7 @@
           const move=t%3===0,ban=boss&&t===8;
           const target={boss,elite,move,ban,reduced:elite};
           if(elite)b.mutation=4;
-          const cast=heroTurn(f,b,m,target,()=>.5);
+          const cast=heroTurn(f,b,m,target,()=>.5,record);
           damage+=weight*cast.damage/unit/rounds;
           const attack=unit*(move?.40:.16);
           const {hit}=Combat.incoming(b,stats,attack,0,1,0,0,0,'',cast.stun,cast.guard,false,f.divinity);
@@ -2093,19 +2182,32 @@
           if(absorbed)b.weave.shell-=absorbed;
           hits+=loss;pressure+=attack;recovered+=cast.heal;
           rescued+=Combat.rescue(f.divinity,b.hp+cast.heal-loss,unit,loss,ban,elite);
+          if(hit>0)maxReact+=weight*(cast.thorns+hit*cast.reflect)/unit/rounds;
           if(loss>0)react+=weight*(cast.thorns+loss*cast.reflect)/unit/rounds;
         }
-        // Discount healing beyond the standard exposure window. A resurrection
-        // and a once-per-encounter rescue are each credited at most once.
         const recovery=recovered/unit/rounds*Math.min(rounds,7);
-        life+=weight*(1+recovery+rescued/unit+(kit.companion===6?.35:0))/Math.max(.18,hits/pressure);
+        const guard=Math.max(.18,hits/pressure);
+        life+=weight*(1+recovery+rescued/unit+(kit.companion===6?.35:0))/guard;
+        maxLife+=weight*(1+recovery+(types[2]===3?.25:0)+(kit.companion===6?.35:0))/guard;
       }
-      return {damage,react,life};
+      return {damage,react,life,maxReact,maxLife};
     }
   }
-  function displayStats(s,equipment=s.equip){
-    const p=stats(s,equipment);
-    return {...p,power:displayRating(s,equipment,p).power};
+  function rateRow(p,row){
+    const {plain,critical}=row,c=p.crit/100;
+    const damage=plain.damage+(row.criticalDamage(p.critDmg)-plain.damage)*c;
+    const output=p.atk*damage+p.hp*(plain.react+(critical.react-plain.react)*c);
+    const survival=p.hp*(plain.life+(critical.life-plain.life)*c)+10*p.def;
+    const power=Math.round(4*Math.cbrt(output*survival*survival));
+    return {power,output:Math.round(output),survival:Math.round(survival)};
+  }
+  function displayRating(s,equipment=s.equip,p=stats(s,equipment),ctx=ratingContext(s)){
+    return rateRow(p,ratingRow(s,ctx,equipment.map(gearType),X.resonantSet(s,equipment),p.bonus.arts));
+  }
+  function displayStats(s,equipment=s.equip,ctx){
+    const p=panelAttributes(s,bonuses(s,equipment),equipment.map(it=>boost(s,it)),ctx?.panel??panelContext(s));
+    p.power=displayRating(s,equipment,p,ctx).power;
+    return p;
   }
   // For the map label only. Enemy stats and entrance checks do not read
   // these values. Reproduce with tests/power-calibration.cjs.
@@ -2123,7 +2225,7 @@
     X,startTower,startVow,moveFor,monsterSkills,makeGear,makeRelic,huntRelic,relicInfo,rollMods,clampLife,
     fresh,restore,syncSavedClock,rate,forecast,practiceStop,instant,breath,log,gain,ascend,breathe,boost,stats,skillFactor,spellHealFactor,price,
     forgeCosts,ironCosts,forgeIron,insightCost,forgeRates,forgePity,forgeChance,forgePrice,itemForgePrice,gearById,forgeItem,sellPrice,item,itemName,isBetter,keep,equip,
-    gearPreview,gearAdvice,bestSet,equipAll,recycleList,recycle,forge,craftQuote,craft,consume,doseLimit,reserveDose,returnDoses,join,learn,toggleSkill,claim,lock,monster,start,finish,beat,assist,advance,
+    canSwapGear,gearPreview,gearAdvice,bestSet,equipAll,recycleList,recycle,forge,craftQuote,craft,consume,doseLimit,reserveDose,returnDoses,join,learn,toggleSkill,claim,lock,monster,start,finish,beat,assist,advance,
     pendingResult,isDungeon,retreat,autoDungeon,battleSpeed,turnMs,setSpeed,setRepeat,settlement};
   X.bind(api);
   if(typeof module!=='undefined'&&module.exports)module.exports=api;

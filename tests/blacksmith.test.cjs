@@ -271,7 +271,7 @@ function offlineLoot(t,s,withRelic=false){
 function powerChange(s,g){
   const copy=structuredClone(s);
   assert.equal(G.equip(copy,g.id),'');
-  return G.stats(copy).power-G.stats(s).power;
+  return G.displayStats(copy).power-G.displayStats(s).power;
 }
 for(const forge of [0,7])test('离线换装战力'+(forge?'下降':'持平')+'时隐藏此行所得，掉落、首通和奇遇照常保留',t=>{
   const s=role(45),worn=G.item(s,0,true,half);worn.forge=forge;s.equip[worn.slot]=worn;
@@ -303,9 +303,10 @@ for(const strong of [true,false])test('离线同时获得神装和普通装备�
   assert.match(box.textContent,/离线获得极品神装 ×1/);
   assert.equal(box.querySelectorAll('[data-a="detail"]').length,1);
   assert.equal(box.querySelector('.rewardLead [data-a="detail"]').dataset.id,String(expected.id));
-  // Drop ranking stays on the legacy rules. Only display the new panel delta.
+  // The report, detail preview and actual swap must agree.
   const gear=state.equip.slice();gear[expected.slot]=expected;
   const diff=G.displayStats(state,gear).power-G.displayStats(state).power;
+  assert.equal(diff,gain);
   const value=(diff>0?'+':'')+diff.toLocaleString('en-US');
   assert.ok(box.querySelector('.rewardLead').textContent.includes('战力 '+value));
   if(strong)assert.match(box.textContent,/激活竹影2件/);

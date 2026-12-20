@@ -72,25 +72,35 @@ test('八位世界首领的基础属性、满队快照、每轮伤害和最后�
     assert.deepEqual(a,b);
   }
 });
-test('战力显示变化不改穿戴选择，选装和战力方向不同也照实显示负数',()=>{
+test('一键穿戴拦住旧算法误选，反向换装时优标、预览、实际战力增幅一致',()=>{
   const s=role(48),r=rng(1);s.active=[0,3,8];s.known.fill(5);
   s.equip=G.slots.map((_,i)=>G.makeGear(s,6,i,3,r));
   const g=G.makeGear(s,6,0,3,r);G.keep(s,g);
-  const advice=G.gearAdvice(s),before=structuredClone(s);
-  assert.equal(advice.gain,1680);
-  const delta=shown(s,advice.best)-shown(s);assert.ok(delta<0);
-  assert.deepEqual(s,before);assert.deepEqual(G.gearAdvice(s),advice);
+  const candidate=G.gearPreview(s,g);
+  assert.equal(G.stats(s,candidate.gear).power-G.stats(s).power,1680);
+  assert.equal(candidate.delta,-10885);
+  const reject=play(s),before=structuredClone(s);
+  assert.equal(G.gearAdvice(s).gain,0);assert.equal(G.equipAll(s),0);assert.deepEqual(s,before);
+  reject.click('#nav-bag');
+  assert.equal(reject.document.querySelector('#nav-bag .dot').hidden,true);
+  assert.equal(reject.document.querySelector('.upgrade'),null);
+  reject.click('#sheet [data-a="best"]');assert.deepEqual(reject.state().equip,s.equip);
+  const original=s.equip[0];assert.equal(G.equip(s,g.id),'');
+  const advice=G.gearAdvice(s);
+  assert.equal(advice.gain,10885);assert.equal(advice.top[0],original);
   const u=play(s),doc=u.document;u.click('#nav-bag');
   assert.equal(doc.querySelector('#nav-bag .dot').hidden,false);
-  const label='战力 '+fmt(delta);
+  const label='战力 +'+fmt(advice.gain);
   assert.ok(doc.querySelector('.gearAdvice').textContent.includes(label));
   assert.ok(doc.querySelector('.upgrade.topPick').title.includes(label));
   u.click('#sheet [data-a="gearPlan"]');
-  assert.ok(doc.querySelector('#popup').textContent.includes(label));
+  const text=doc.querySelector('#popup').textContent;
+  assert.ok(text.includes(label));assert.ok(text.includes(fmt(shown(s))+' → '+fmt(shown(s,advice.best))));
   u.click('#popup [data-a="best"]');
   assert.ok(doc.querySelector('#toast').textContent.includes(label));
-  assert.equal(u.state().equip[0].id,g.id);
+  assert.equal(u.state().equip[0].id,original.id);
   assert.equal(shown(u.state()),shown(s,advice.best));
+  assert.equal(doc.querySelector('#nav-bag .dot').hidden,true);
 });
 test('角色、秘境和装备对比使用相同的显示战力，十境四档建议数字只做展示',()=>{
   const s=endgame(11);s.active.push(1);const u=play(s),d=u.document,p=shown(s);

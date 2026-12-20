@@ -17,7 +17,7 @@ test('单件试穿和详情同源，寻宝高评分不触发优标、红点或�
   const s=role(18),a=item(s,0,0),b=item(s,0,0,true);
   s.equip[0]=a;G.keep(s,b);
   assert.ok(G.score(s,b)>G.score(s,a));
-  assert.equal(G.gearPreview(s,b).delta,-22);
+  assert.equal(G.gearPreview(s,b).delta,-25);
   const p=inventory(s);assert.equal(p.card(b).querySelector('.upgrade'),null);assert.ok(!p.dot());
   p.click('#sheet [data-a="best"]');assert.equal(p.state().equip[0].id,a.id);
   G.equip(s,b.id);
@@ -52,24 +52,27 @@ test('候选跨页同分只标一件金优，换装后平分保留原装且没�
 test('失去星潮四件攻击加成会降战力，整套比较阻止误换；同评分淬炼按试穿结果判断',()=>{
   const s=role(68);s.equip=G.slots.map((_,i)=>item(s,7,i));
   const robe=item(s,8,1);G.keep(s,robe);
-  assert.ok(G.score(s,robe)>G.score(s,s.equip[1]));assert.equal(G.gearPreview(s,robe).delta,-6245);
+  // With the V20.88 survival estimate, the unrefined swap is now good.
+  assert.equal(G.gearPreview(s,robe).delta,29578);assert.equal(G.gearAdvice(s).gain,29578);
+  s.equip[1].forge=6;
+  assert.ok(G.score(s,robe)>G.score(s,s.equip[1]));assert.equal(G.gearPreview(s,robe).delta,-3902);
   assert.equal(G.gearAdvice(s).gain,0);assert.equal(G.equipAll(s),0);
   const t=role(72),sword=item(t,8,0);t.clears.fill(1);t.equip[0]=item(t,8,0);
   t.equip[0].attune=1;sword.attune=0;G.keep(t,sword);
   assert.equal(G.score(t,sword),G.score(t,t.equip[0]));
-  assert.equal(G.gearAdvice(t).gains.get(sword.id),9416);
+  assert.equal(G.gearAdvice(t).gains.get(sword.id),2035);
   assert.equal(G.equipAll(t),1);assert.equal(t.equip[0],sword);
 });
 test('两件单换均降战力但合穿更强，行囊显示搭配红点，保护推荐实物并整套穿戴',()=>{
-  const s=role(24);for(const slot of [1,2]){s.equip[slot]=item(s,0,slot);G.keep(s,item(s,1,slot))}
-  const before=G.stats(s).power,a=G.gearAdvice(s);
-  assert.deepEqual(s.bag.map(g=>G.gearPreview(s,g).delta),[-7,-16]);
-  assert.equal(a.gains.size,0);assert.equal(a.gain,68);
+  const s=role(31);for(const slot of [1,2]){s.equip[slot]=item(s,0,slot);G.keep(s,item(s,1,slot))}
+  const before=G.displayStats(s).power,a=G.gearAdvice(s);
+  assert.deepEqual(s.bag.map(g=>G.gearPreview(s,g).delta),[-27,-4]);
+  assert.equal(a.gains.size,0);assert.equal(a.gain,237);
   assert.deepEqual(G.recycleList(s),[]);
   const p=inventory(s);assert.ok(p.dot());assert.equal(p.get('#sheet .upgrade'),null);
   p.click('#sheet [data-a="gearPlan"]');assert.match(p.get('#popup').textContent,/激活月魄2件/);
   p.click('#popup [data-a="best"]');assert.ok(!p.get('#popup').open);assert.ok(!p.dot());
-  const t=p.state();assert.equal(G.stats(t).power,before+68);assert.ok(t.equip[1].zone===1&&t.equip[2].zone===1);
+  const t=p.state();assert.equal(G.displayStats(t).power,before+237);assert.ok(t.equip[1].zone===1&&t.equip[2].zone===1);
   assert.deepEqual(t.paths,s.paths);assert.deepEqual(reload(t),t);
 });
 test('方案预览提示神通与共鸣变化，正在执行的战斗快照和已保存方案不变',()=>{
@@ -87,7 +90,7 @@ test('满包不允许的提升不会亮红点，有其他部位同时腾格时�
   const sword=G.huntRelic(s,7,half);G.keep(s,sword);
   for(let i=0;i<G.BAG;i++)G.keep(s,item(s,0,0));
   const a=G.gearAdvice(s);assert.ok(a.blocked);assert.equal(a.gain,0);
-  assert.ok(!inventory(s).dot());const before=structuredClone(s);
+  assert.ok(!inventory(s).dot());assert.equal(a.gains.has(sword.id),false);const before=structuredClone(s);
   assert.equal(G.equipAll(s),0);assert.deepEqual(s,before);
   s.bag.pop();const robe=item(s,3,1);G.keep(s,robe);
   const all=()=>[...s.bag,...s.vault,...s.equip.filter(Boolean)].map(g=>g.id).sort((a,b)=>a-b);
@@ -113,13 +116,54 @@ test('不同境界、战丹、词条、套装和神装的组合搜索与穷举�
       }
       return options;
     });
-    const before=G.stats(s).power;let max=before;
+    const before=G.displayStats(s).power;let max=before;
     for(const a of choices[0])for(const b of choices[1])for(const c of choices[2])for(const d of choices[3])
-      max=Math.max(max,G.stats(s,[a,b,c,d]).power);
+      max=Math.max(max,G.displayStats(s,[a,b,c,d]).power);
     const advice=G.gearAdvice(s);
     assert.equal(advice.gain,max-before,'seed '+seed);
-    assert.equal(G.stats(s,advice.best).power,max);
+    assert.equal(G.displayStats(s,advice.best).power,max);
     for(const g of [...s.bag,...s.vault])assert.equal(advice.gains.get(g.id)??0,Math.max(0,G.gearPreview(s,g).delta));
-    G.equipAll(s);assert.equal(G.stats(s).power,max);assert.equal(G.equipAll(s),0);
+    G.equipAll(s);assert.equal(G.displayStats(s).power,max);assert.equal(G.equipAll(s),0);
+  }
+});
+test('玄甲丹到期后再按一键穿戴，重新计算推荐并关闭过期的搭配预览',()=>{
+  const r=rng(3),s=role(70);s.active=[3,6,1];s.known.fill(5);s.clears.fill(1);
+  s.equip=G.slots.map((_,i)=>G.makeGear(s,7,i,4,r));const g=G.makeGear(s,7,1,4,r);G.keep(s,g);
+  assert.equal(G.gearPreview(s,g).delta,-432);
+  s.paths.effects[4]=s.clock+2000;
+  assert.equal(G.gearAdvice(s).gain,4765);
+  const p=inventory(s);assert.ok(p.dot());p.click('#sheet [data-a="gearPlan"]');
+  assert.ok(p.get('#popup').open);p.step(3000);
+  assert.ok(!p.get('#popup').open);assert.ok(!p.dot());assert.equal(p.get('.gearAdvice'),null);
+  assert.equal(p.card(g).querySelector('.upgrade'),null);
+  p.click('#sheet [data-a="best"]');assert.deepEqual(p.state().equip,s.equip);
+});
+test('普通装备、神通和四件共鸣的组合在满背包下也按实际容量求最优解',()=>{
+  for(let seed=1;seed<=8;seed++){
+    const r=rng(819*seed),s=role(80);s.known.fill(5);s.active=[3,19,14];
+    s.clears.fill(3);s.paths.style=X.schoolsBySet[9];s.paths.mastery.fill(10);
+    s.paths.artifact=2;s.paths.artOwned[2]=true;s.paths.spirits[2]=true;s.paths.artLv=10;
+    s.equip=G.slots.map((_,i)=>i<seed%4?G.makeRelic(s,9,i,r):G.makeGear(s,9,i,4,r));
+    const candidates=G.slots.map((_,i)=>{
+      const regular=G.makeGear(s,9,i,4,r);G.keep(s,regular);
+      const list=[s.equip[i],regular];
+      for(const [index,info] of X.bossGear.entries())if(info.slot===i){
+        const g=G.huntRelic(s,index,r);G.keep(s,g);list.push(g);
+      }
+      return list;
+    });
+    while(s.bag.length<G.BAG)G.keep(s,{...s.bag[0],id:s.uid++});
+    let max=G.displayStats(s).power;
+    const occupied=s.equip.filter(G.divine).length;
+    for(const a of candidates[0])for(const b of candidates[1])for(const c of candidates[2])for(const d of candidates[3]){
+      const gear=[a,b,c,d];
+      if(gear.filter(G.divine).length>occupied)continue;
+      max=Math.max(max,G.displayStats(s,gear).power);
+    }
+    const before=G.displayStats(s).power,advice=G.gearAdvice(s);
+    assert.equal(advice.gain,max-before);
+    assert.equal(G.displayStats(s,advice.best).power,max);
+    assert.equal(!!G.gearAdvice(s,true).gain,!!advice.gain);
+    G.equipAll(s);assert.equal(G.displayStats(s).power,max);assert.ok(s.bag.length<=G.BAG);assert.equal(G.equipAll(s),0);
   }
 });

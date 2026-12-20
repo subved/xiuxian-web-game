@@ -261,14 +261,18 @@ function nextRankHint(gate){
 }
 // Cache only until the next drop, character change, timed combat effect or edit.
 let gearHint;
-function equipmentAdvice(){
+function equipmentAdvice(indicatorOnly=false){
   const x=s.paths,pet=x.pets[x.companion];
   const key=[s.uid,s.lv,s.sect,s.bag.length,s.vault.length,X.attackPill(s),X.defensePill(s),
-    x.companion,pet?.lv,x.artifact,x.artLv,x.style].join('/');
-  if(gearHint?.owner!==s||gearHint.key!==key)gearHint={owner:s,key,advice:G.gearAdvice(s)};
+    x.companion,pet?.lv,x.artifact,x.artLv,x.style,x.artifact===3?Math.min(1000,x.deeds[3]):0,
+    x.mastery[x.style],...s.active.map(id=>id*10+s.known[id])].join('/');
+  if(gearHint?.owner!==s||gearHint.key!==key)gearHint={owner:s,key};
+  if(!gearHint.advice||(!indicatorOnly&&gearHint.advice.partial)){
+    gearHint.advice=G.gearAdvice(s,indicatorOnly);
+  }
   return gearHint.advice;
 }
-function canUpgrade(){return equipmentAdvice().gain>0}
+function canUpgrade(){return equipmentAdvice(view!=='bag').gain>0}
 function logText(l){
   // Older saves could record a confession in the forest victory log.
   return safe(l.text==='青竹林救下许青筠，她对你一见倾心。'&&!G.Bonds.canRomance(s,G.Bonds.bambooId)?'青竹林救下许青筠 · 好感 800':l.text);
@@ -572,11 +576,6 @@ function showProfile(){
     <div class="actions">${btn('bag','查看装备')}${btn('spells','查看功法','btn primary')}</div>`);
 }
 const signedPower=diff=>(diff>0?'+':'')+n(diff);
-function gearPreview(g){
-  const gear=s.equip.slice();gear[g.slot]=g;
-  const now=G.displayStats(s),next=G.displayStats(s,gear);
-  return {item:g,gear,now,next,delta:next.power-now.power};
-}
 function setChanges(gear,afterState=s){
   const before=X.setCounts(s.equip),after=X.setCounts(gear),effects=[];
   const oldResonance=X.resonantSet(s),newResonance=X.resonantSet(afterState,gear);
@@ -612,14 +611,14 @@ function comparison({gear,now,next}){
 }
 function headline(e){
   const a=e.origin;if(!a)return '';
-  const current=G.stats(s),gain=G.displayStats(s).power-a.power;
+  const current=G.displayStats(s),gain=current.power-a.power;
   // Compare one swap at a time against the same post-settlement character.
   let best;
   for(const pool of [s.vault,s.bag])for(const g of pool){
-    if(g.id<a.uid)continue;
+    if(g.id<a.uid||!G.canSwapGear(s,g))continue;
     const preview=G.gearPreview(s,g,current);
     if(preview.delta<=0)continue;
-    if(!best||preview.delta>best.delta||preview.delta===best.delta&&G.isBetter(s,g,best.item))best=preview;
+    if(!best||preview.delta>best.delta||preview.delta===best.delta&&g.id<best.item.id)best=preview;
   }
   const news=G.zones.flatMap(({name,i})=>[
     !a.open[i]&&!G.lock(s,i)?name+'已开放':'',
@@ -630,7 +629,7 @@ function headline(e){
   if(!best)return news.map(text=>'<p class="jNote">'+text+'</p>').join('')+event;
   const g=best.item;
   return '<div class="routeReport rewardLead"><small>此行所得</small><strong>'+G.qualities[g.q]+' · '+G.itemName(g)+'</strong>'+
-    '<small>换上后　'+comparison(gearPreview(g))+'</small>'+
+    '<small>换上后　'+comparison(best)+'</small>'+
     news.map(text=>'<small>'+text+'</small>').join('')+
     '<div class="actions">'+btn('detail','对比装备','btn smallbtn',g.id)+event+
     btn('close',s.run?'继续挂机':'继续修行','btn smallbtn primary')+'</div></div>';
@@ -1270,7 +1269,7 @@ function demonstrate(i){
 function showGear(it,worn=false){
   const i=it.slot,relic=G.relicInfo(it),advice=equipmentAdvice();
   const delta=worn?0:advice.gains.get(it.id),best=advice.top[i]===it;
-  const label=delta?(best?'同部位首选':'单件推荐')+'，战力 '+signedPower(gearPreview(it).delta):'';
+  const label=delta?(best?'同部位单件提升最高':'单件提升')+'，战力 '+signedPower(delta):'';
   const preview=it.mods.map(([key])=>i===3&&key==='speed'?'聚气已停用':G.affixes[key].name).slice(0,2).join(' · ');
   const hint=relic?relic.skill+' · '+(it.mark?G.tiers[it.mark].mark:'五词条'):preview+(it.mods.length>2?' 等':'');
   const name=G.itemName(it),level=it.forge?` <span class="gearLevel">+${it.forge}</span>`:'';
@@ -1334,18 +1333,19 @@ function gearSummary(){
   if(!gain)return blocked?'<p class="jNote">行囊已满，腾出空位后可换上更强的神装。</p>':'';
   const count=best.filter((g,i)=>s.equip[i]!==g).length;
   const effects=loadoutChanges(best);
-  const diff=G.displayStats(s,best).power-G.displayStats(s).power;
-  return `<div class="gearAdvice"><div><strong>推荐换 ${count} 件 · <span class="${diff<0?'red':''}">战力 ${signedPower(diff)}</span></strong>${btn('gearPlan','查看搭配 ›','link')}</div>
+  return `<div class="gearAdvice"><div><strong>推荐换 ${count} 件 · 战力 ${signedPower(gain)}</strong>${btn('gearPlan','查看搭配 ›','link')}</div>
     ${effects.length?'<small>'+effects.join(' · ')+'</small>':''}</div>`;
 }
 function gearPlan(){
   const {best,gain}=equipmentAdvice();
-  if(!gain)return notify('当前没有其他推荐搭配');
+  if(!gain)return notify('当前没有能提升战力的搭配');
   const item=g=>g?G.itemName(g)+' +'+g.forge:'空位';
   const rows=best.map((g,i)=>g===s.equip[i]?'':`<div class="desc"><strong>${G.slots[i]} · ${G.qualities[g.q]}</strong>
     ${item(s.equip[i])} → ${item(g)}${g.attune==null?'':' · '+X.attuneText(g.attune)}</div>`).join('');
-  popup('推荐搭配',rows+'<p class="jade">'+comparison({gear:best,now:G.displayStats(s),next:G.displayStats(s,best)})+'</p>'+
-    '<p class="jNote">「优」和一键穿戴沿用原选装规则。显示战力还会估算神通、共鸣和技能循环，换装前请留意增减。</p>'+
+  const now=G.displayStats(s),next=G.displayStats(s,best);
+  popup('推荐搭配','<p class="jade">整套战力 '+n(now.power)+' → '+n(next.power)+'</p>'+rows+
+    '<p class="jade">'+comparison({gear:best,now,next})+'</p>'+
+    '<p class="jNote">一键穿戴选择当前能穿上的最高面板战力组合。「优」只看单件，金色代表同部位提升最高。已计入当前战丹，药效结束后推荐可能变化。</p>'+
     '<div class="actions">'+btn('close','返回行囊')+btn('best','一键穿戴','btn primary')+'</div>','gearPlan');
 }
 function bag(){
@@ -1382,7 +1382,7 @@ function detail(id){
   const i=g.slot,old=s.equip[i],worn=old===g,myth=G.relicInfo(g);
   const source=g.hunt!=null?G.Bonds.bosses[G.Bonds.worldIds[g.hunt]][0]+' · 锻材铸造':
     G.zones[g.zone].name+(g.seal!=null?' · 旧版装备，暂按基础神装生效':'掉落');
-  const preview=gearPreview(g),{gear,delta}=preview;
+  const preview=G.gearPreview(s,g),{gear,delta}=preview;
   const change=G.rate(s,gear)-G.rate(s);
   const score=G.score(s,g),level=g.forge,rate=X.training(s).forge;
   const tags=g.mods.map(([key,v])=>{
@@ -1419,7 +1419,7 @@ function confirmRecycle(id){
   if(!list.length){notify('暂无多余装备');return}
   recycledIds=list.map(g=>g.id);
   const upgraded=id&&list[0].forge>0;
-  popup('确认分解',`<p>${id?'分解'+G.itemName(list[0]):'保留已强化、已锁定、配装方案、神装、已穿戴、推荐搭配及各部位最高评分装备，分解其余 '+list.length+' 件装备'}，返还 ${chip(list.reduce((p,g)=>p+G.sellPrice(g),0))}。</p><p class="hint">${upgraded?'此件已强化至 +'+list[0].forge+'，分解将失去强化等级，强化花费不返还。':''}分解后无法找回。</p><div class="actions">${btn('close','取消')}${btn('confirmRecycle','确认分解','btn primary',upgraded?id:0)}</div>`);
+  popup('确认分解',`<p>${id?'分解'+G.itemName(list[0]):'保留已强化、已锁定、配装方案、神装、已穿戴、推荐搭配、金色优标及各部位最高评分装备，分解其余 '+list.length+' 件装备'}，返还 ${chip(list.reduce((p,g)=>p+G.sellPrice(g),0))}。</p><p class="hint">${upgraded?'此件已强化至 +'+list[0].forge+'，分解将失去强化等级，强化花费不返还。':''}分解后无法找回。</p><div class="actions">${btn('close','取消')}${btn('confirmRecycle','确认分解','btn primary',upgraded?id:0)}</div>`);
 }
 function trialReport(){
   if(!testing||!window.YunTrial)return;
@@ -1450,7 +1450,7 @@ function loadReport(){
     <div class="actions">${btn('settings','返回设置')}${btn('close','知道了','btn primary')}</div>`,'loadReport');
 }
 function settings(){
-  popup('洞府设置',`<div class="avHead"><small>${testing?'PixiJS 试玩 · V20.88':'仙府英姿　·　V20.88'}</small><strong>声画与观想</strong></div>
+  popup('洞府设置',`<div class="avHead"><small>${testing?'PixiJS 试玩 · V20.89':'仙府英姿　·　V20.89'}</small><strong>声画与观想</strong></div>
     ${testing?'<div class="rule"><span>独立试玩存档</span>'+btn('trial-report','查看试玩报告','link')+'</div>':''}
     <div class="avMenu">${btn('fx-sound',ico(s.quiet?'mute':'audio')+'音乐与音效','avCell') }${btn('fx-graphic',ico('cog')+'画质与省电','avCell')}
     ${btn('fx-show',ico('sword')+'演武观景','avCell') }${btn('fx-gallery',ico('lotus')+'破境回顾','avCell')}</div>
@@ -1747,7 +1747,7 @@ function act(a,id,target){
       if(modal==='gearPlan')close();
       const previous=s.equip.slice(),before=G.displayStats(s).power,k=G.equipAll(s);
       if(k)notify('已更换 '+k+' 件 · 战力 '+signedPower(G.displayStats(s).power-before)+forgeDrop(previous));
-      else notify(equipmentAdvice().blocked?'请先腾出行囊位置，再穿戴神装':'当前没有其他推荐搭配');
+      else notify(equipmentAdvice().blocked?'请先腾出行囊位置，再穿戴神装':'当前没有能提升战力的搭配');
       break;
     }
     case 'equip':{
