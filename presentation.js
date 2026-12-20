@@ -411,7 +411,7 @@ function create({get,btn,icon,pet,popup,notify,forgeNotice,toggle,close,G}){
   function before(k){
     const cue=k&&navigation(k);
     const sounded=!!cue&&audio.hit(cue,'ui',buttonVolume);
-    const s=get().state,p=G.stats(s);
+    const s=get().state,p=G.displayStats(s);
     return {lv:s.lv,power:p.power,atk:p.atk,hp:p.hp,def:p.def,sounded};
   }
   function advance(pre,summary=false){
@@ -419,12 +419,12 @@ function create({get,btn,icon,pet,popup,notify,forgeNotice,toggle,close,G}){
     if(s.lv<=pre.lv)return;
     const to=G.realm(s.lv);
     if(s.lv===G.MAX||to>G.realm(pre.lv)){
-      const p=G.stats(s),base=pre.hp===undefined?G.stats({...s,lv:pre.lv}):pre;
+      const p=G.displayStats(s),base=pre.hp===undefined?G.displayStats({...s,lv:pre.lv}):pre;
       const delta=p.power-base.power;
       rites.rite(s.lv===G.MAX?8:to-1,'战力 '+(delta>=0?'+':'')+delta+'　气血 +'+(p.hp-base.hp)+'　攻击 +'+(p.atk-base.atk)+'　防御 +'+(p.def-base.def));
     }else if(!summary){
       audio.hit('level','ding',.77);
-      if(!pre.power)rites.power(G.stats(s).power-G.stats({...s,lv:pre.lv}).power);
+      if(!pre.power)rites.power(G.displayStats(s).power-G.displayStats({...s,lv:pre.lv}).power);
       rites.pulse($('cultivation'));
       rites.notice('rankRise','踏入'+G.rank(s.lv),icon(4),s.lv-pre.lv>1?'连升 '+(s.lv-pre.lv)+' 重':'修为圆满');
     }
@@ -443,7 +443,7 @@ function create({get,btn,icon,pet,popup,notify,forgeNotice,toggle,close,G}){
       audio.hit(special||nav||(select?'select':'tap'),'ui',special ? .36 : buttonVolume);
     }
     if(pre){
-      const gain=G.stats(s).power-pre.power;
+      const gain=G.displayStats(s).power-pre.power;
       if(k==='forge'&&gain>0){
         const result=document.querySelector('#insideNote.forgeHit');
         if(result){

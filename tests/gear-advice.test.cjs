@@ -22,7 +22,7 @@ test('单件试穿和详情同源，寻宝高评分不触发优标、红点或�
   p.click('#sheet [data-a="best"]');assert.equal(p.state().equip[0].id,a.id);
   G.equip(s,b.id);
   const q=inventory(s);assert.ok(q.card(a).querySelector('.upgrade.topPick'));assert.ok(q.dot());
-  q.click('#sheet [data-a="detail"][data-id="'+a.id+'"]');assert.match(q.get('.gearMain').textContent,/战力 \+22/);
+  q.click('#sheet [data-a="detail"][data-id="'+a.id+'"]');assert.match(q.get('.gearMain').textContent,/战力 \+25/);
   q.click('#popup .cross');q.click('#sheet [data-a="best"]');
   assert.equal(q.state().equip[0].id,a.id);assert.ok(!q.dot());
 });

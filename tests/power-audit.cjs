@@ -31,10 +31,10 @@ function dragon(s){
   assert.ok(m.status&&m.turn<=m.cap);
   return {win:Number(m.status===1),stalled:0,damage:m.teamDamage,turn:m.turn,alive:Number(m.team[0].hp>0)};
 }
-function run(n,mode='paired'){
+function run(n,mode='paired',display=false){
   assert.ok(['paired','fixed','three','dragon','dragon0'].includes(mode));
   const boss=mode==='dragon'||mode==='dragon0';
-  const target=G.recommended(9,3);
+  const target=display?G.displayRecommended(9,3):G.recommended(9,3);
   assert.ok(Number.isSafeInteger(n)&&n>0);
   const rows=Object.fromEntries(Object.keys(cases).map(k=>[k,{sum:0,wins:0,same:0,higher:0,onlyHere:0,onlyBase:0,above:0,aboveWins:0,damage:0,alive:0,turns:0}]));
   for(let seed=1;seed<=n;seed++){
@@ -49,7 +49,7 @@ function run(n,mode='paired'){
     for(const [key,change] of Object.entries(cases)){
       const candidate=structuredClone(model);
       change(candidate);
-      const s=G.restore(JSON.stringify(candidate)),power=G.stats(s).power;
+      const s=G.restore(JSON.stringify(candidate)),power=(display?G.displayStats(s):G.stats(s)).power;
       const {win,stalled,damage,alive,turn}=boss?dragon(s):fight(s,9,3,seed);
       assert.equal(stalled,0);
       baseline??={win,power};
@@ -68,4 +68,4 @@ function run(n,mode='paired'){
     ...(boss?{teamDamage:Math.round(r.damage/n),alive:r.alive,meanTurns:(r.turns/n).toFixed(2)}:{atOrAbove:r.above,wonAbove:r.aboveWins})}));
 }
 module.exports={run};
-if(require.main===module)console.table(run(Number(process.argv[2]||2000),process.argv[3]));
+if(require.main===module)console.table(run(Number(process.argv[2]||2000),process.argv[3],process.argv[4]==='--display'));

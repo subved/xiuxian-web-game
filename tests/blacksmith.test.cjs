@@ -303,7 +303,10 @@ for(const strong of [true,false])test('离线同时获得神装和普通装备�
   assert.match(box.textContent,/离线获得极品神装 ×1/);
   assert.equal(box.querySelectorAll('[data-a="detail"]').length,1);
   assert.equal(box.querySelector('.rewardLead [data-a="detail"]').dataset.id,String(expected.id));
-  const value='+'+gain.toLocaleString('en-US');
+  // Drop ranking stays on the legacy rules. Only display the new panel delta.
+  const gear=state.equip.slice();gear[expected.slot]=expected;
+  const diff=G.displayStats(state,gear).power-G.displayStats(state).power;
+  const value=(diff>0?'+':'')+diff.toLocaleString('en-US');
   assert.ok(box.querySelector('.rewardLead').textContent.includes('战力 '+value));
   if(strong)assert.match(box.textContent,/激活竹影2件/);
   click(p,'detail',expected.id);

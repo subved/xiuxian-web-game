@@ -2038,7 +2038,85 @@
     if(!err)clampLife(s);
     return err;
   }
-  const api={Plans,applyPlan,previewRoute,routeStats,MAX,CAP,ESTATE_CAP,BAG,rank,need,ready,Road,Bonds,slots,props,qualities,pills,schools,spells,zones,beasts,powers,missions,missionPaid,paidCount,nextQuest,realms,
+  // A fixed sequence of health and enemy phases keeps a stronger item from
+  // losing score simply because it skipped a low-health proc or an enemy turn.
+  // heroTurn, incoming and rescue are also used in live combat.
+  const benchmarks=[
+    {rounds:2,weight:.10},{rounds:4,weight:.18,elite:true},{rounds:20,weight:.72,boss:true}
+  ];
+  const healthBands=[1,.84,.60,.42,.72,.54,.34,.68];
+  // Display-only estimates. Never write them to a save, battle snapshot,
+  // recommendation, recycle list or an enemy's combat parameters.
+  const displayCache=new WeakMap();
+  function displayRating(s,equipment=s.equip,p=stats(s,equipment)){
+    const unit=100000,link=resonance(s.active),factors=[];
+    for(const id of s.active)factors[id]=Math.round(skillFactor(s,id,p.bonus,link)*1000);
+    const types=equipment.map(g=>divine(g)?relicInfo(g).type||1:0);
+    const kit=X.combatKit(s);
+    kit.origin=X.resonantSet(s,equipment);
+    const key=JSON.stringify([s.sect,s.active,factors,types,kit,p.critDmg]);
+    let cache=displayCache.get(s);
+    if(!cache){cache=new Map();displayCache.set(s,cache)}
+    let pair=cache.get(key);
+    if(!pair){
+      // heroTurn uses only these private objects and the supplied constant roll.
+      // The two passes keep critical damage separate from companion hits and burns.
+      pair=[replay(0),replay(100)];
+      if(cache.size>=256)cache.clear();
+      cache.set(key,pair);
+    }
+    const [plain,critical]=pair,c=p.crit/100;
+    const mean=k=>plain[k]+(critical[k]-plain[k])*c;
+    const output=p.atk*mean('damage')+p.hp*mean('react');
+    const survival=p.hp*mean('life')+10*p.def;
+    const power=Math.round(4*Math.cbrt(output*survival*survival));
+    return {power,output:Math.round(output),survival:Math.round(survival)};
+    function replay(crit){
+      const stats={atk:unit,def:0,hp:unit,crit,critDmg:p.critDmg};
+      const f={stats,active:s.active,sect:s.sect,factors,kit,divinity:{types}};
+      let damage=0,react=0,life=0;
+      for(const {rounds,weight,boss=false,elite=false} of benchmarks){
+        Combat.resetDivinity(f.divinity);
+        const b={cd:spells.map(()=>0)},m={hp:unit,def:0};
+        let hits=0,pressure=0,recovered=0,rescued=0;
+        for(let t=1;t<=rounds;t++){
+          b.turn=b.round=t;b.hp=unit*healthBands[(t-1)%healthBands.length];
+          b.enemy=unit*(rounds-t+.5)/rounds;b.rage=boss&&b.enemy<unit*.35;
+          const move=t%3===0,ban=boss&&t===8;
+          const target={boss,elite,move,ban,reduced:elite};
+          if(elite)b.mutation=4;
+          const cast=heroTurn(f,b,m,target,()=>.5);
+          damage+=weight*cast.damage/unit/rounds;
+          const attack=unit*(move?.40:.16);
+          const {hit}=Combat.incoming(b,stats,attack,0,1,0,0,0,'',cast.stun,cast.guard,false,f.divinity);
+          const absorbed=Math.min(hit,b.weave?.shell||0),loss=hit-absorbed;
+          if(absorbed)b.weave.shell-=absorbed;
+          hits+=loss;pressure+=attack;recovered+=cast.heal;
+          rescued+=Combat.rescue(f.divinity,b.hp+cast.heal-loss,unit,loss,ban,elite);
+          if(loss>0)react+=weight*(cast.thorns+loss*cast.reflect)/unit/rounds;
+        }
+        // Discount healing beyond the standard exposure window. A resurrection
+        // and a once-per-encounter rescue are each credited at most once.
+        const recovery=recovered/unit/rounds*Math.min(rounds,7);
+        life+=weight*(1+recovery+rescued/unit+(kit.companion===6?.35:0))/Math.max(.18,hits/pressure);
+      }
+      return {damage,react,life};
+    }
+  }
+  function displayStats(s,equipment=s.equip){
+    const p=stats(s,equipment);
+    return {...p,power:displayRating(s,equipment,p).power};
+  }
+  // For the map label only. Enemy stats and entrance checks do not read
+  // these values. Reproduce with tests/power-calibration.cjs.
+  const displayTargets=[
+    [612,1080,1970,3560],[1780,3120,5860,10500],[5160,9770,18100,31500],
+    [15100,26700,48200,83400],[52300,98700,175000,305000],[165000,311000,567000,1020000],
+    [469000,878000,1530000,2600000],[1240000,2240000,4390000,7420000],
+    [3540000,6700000,13600000,23800000],[8620000,16500000,35000000,53200000]
+  ];
+  const displayRecommended=(z,t=0)=>displayTargets[z][t];
+  const api={displayRating,displayStats,displayRecommended,Plans,applyPlan,previewRoute,routeStats,MAX,CAP,ESTATE_CAP,BAG,rank,need,ready,Road,Bonds,slots,props,qualities,pills,schools,spells,zones,beasts,powers,missions,missionPaid,paidCount,nextQuest,realms,
     swapArts,artSet,artSets,useArtSet,disciplines,artsHelp,duo,duos,sameSchool,partyArts,raidCast,schoolArts,elementOf,resonance,studyLock,tiers,gearRates,pillRates,bossGearRate,mutations,tactics,aura,marshRecovery,rageBonus,recommended,
     roots,grades,affixes,relics,dropOdds,divine,divineCount,rollFate,reroll,refineFate,chooseFate,fateCost,aptitude,bonuses,score,rollRelic,toggleLock,unequip,
     realm,atGate,gates,requirements,breakthrough,chooseRole,startTrial,foe,isBoss,elite,nodeType,special,
