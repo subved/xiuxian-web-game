@@ -84,7 +84,7 @@ test('拒绝旧专属栏中的错位、伪造、重复、未锁定装备',()=>{
     const u=doubleRow(1);change(u);assert.throws(()=>reload(u));
   }
 });
-test('一键穿戴仅取每个部位最高评分，换回普通装备后神通、淬炼属性与专属加成都不再生效',()=>{
+test('一键穿戴按整套面板战力选择，换回普通装备后神通、淬炼属性与专属加成都不再生效',()=>{
   const s=role(36),regular=G.slots.map((_,i)=>gear(s,i)),myths=[9,6,8,7].map(z=>legacy(s,z));
   myths[2].attune=1;s.equip=regular.slice();
   const before=G.stats(s);

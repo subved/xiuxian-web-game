@@ -450,7 +450,10 @@ function create({get,btn,icon,pet,popup,notify,forgeNotice,toggle,close,G}){
           const power=document.createElement('span');power.className='forgePower';
           power.textContent='战力 +'+gain.toLocaleString('en-US');result.append(' ',power);
         }
-      }else rites.power(gain);
+      }else if(k!=='best'){
+        // One-click gear changes already include the exact gain in the swap notice.
+        rites.power(gain);
+      }
     }
   }
   function reward(k,i=0){

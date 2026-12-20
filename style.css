@@ -692,7 +692,18 @@ dialog[data-page="roles"]:has(.birth) .actions{margin-top:8px}
 .gear.q5{background:linear-gradient(135deg,#fff5e4,#f8e9dd);border-color:#c99e60}
 .gear.q5 .token,.gearTitle.q5 .token{background:transparent;border:none}
 .token .sigil{width:96%}
-.gearLock{position:absolute;top:2px;right:3px;display:grid;color:var(--accent);font-size:.71rem}
+.gearLock{position:absolute;top:0;left:0;display:grid;place-items:center;color:#34514d;background:#f3ecdb;border-radius:6px 0 6px 0;border:1px solid #a3936b55;font-size:.71rem;width:1.6em;height:1.6em}
+.gear .upgrade.topPick{color:#573602;background:linear-gradient(140deg,#ffe4a0,#edba5e);box-shadow:inset 0 0 0 1px #a977304a;font-weight:700}
+.gear:has(.upgrade) .itemName{padding-right:10px}
+.gearAdvice{padding:6px 12px;margin:8px 0;border-radius:7px;border:1px solid #a4c1b488;background:#edf5ed;color:var(--jade);font-variant-numeric:tabular-nums}
+.gearAdvice>div{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:1px 6px}
+.gearAdvice strong{font-weight:600;font-size:.92rem}
+.gearAdvice .link{min-height:35px;padding:2px;font-size:.88rem}
+.gearAdvice small{display:block;color:#705024;line-height:1.6;padding-bottom:4px}
+@media(max-width:450px){
+ .gearAdvice{padding:4px 8px}
+ .gearAdvice strong,.gearAdvice .link,.gearAdvice small{font-size:.8rem}
+}
 .itemMods{color:var(--accent);font-size:.78rem;line-height:1.6}
 .itemName small,.itemName strong{max-width:100%;text-overflow:ellipsis;overflow:hidden}
 .itemName strong{display:block}
@@ -713,7 +724,7 @@ dialog[data-page="roles"]:has(.birth) .actions{margin-top:8px}
 .creator:before,.creator:after{content:'';width:2.4em;border-top:1px solid #b29a706e}
 .creator strong{font-weight:600;color:var(--pine)}
 @media(max-width:920px){
- .worn .gearLevel{position:absolute;top:2px;left:2px;padding:1px 3px;border-radius:4px;background:#1e504c;color:#fff;font:600 .69rem/1.25 var(--sans)}
+ .worn .gearLevel{position:absolute;top:2px;right:2px;padding:1px 3px;border-radius:4px;background:#1e504c;color:#fff;font:600 .69rem/1.25 var(--sans)}
  .worn .gear.q5 .gearLevel{background:#874326;color:#fff4cc}
 }
 .vaultBanner,.legendNotice,.notice.mythNotice{background:linear-gradient(110deg,#3d324c,#5b3549 68%,#57392d);color:#ffedc3;border:1px solid #c8a16c;letter-spacing:.02em;border-radius:7px}
@@ -747,9 +758,8 @@ dialog[data-page="roles"]:has(.birth) .actions{margin-top:8px}
  .gearMain{padding:7px 9px}
  .mods>div{padding:6px 4px}
  .gear{min-height:72px}
- .gearLock{top:1px;right:2px;font-size:.65rem}
+ .gearLock{font-size:.65rem}
  .gear .upgrade{font-size:.66rem}
- .worn .gearLock{right:2px}
  .inventory .worn .gear{padding:5px 1px;gap:4px;font-size:.85rem}
  .inventory .worn .gearAmount{font-variant-numeric:tabular-nums;font-size:.7rem;letter-spacing:-.02em}
  .inventory .vaultBanner{padding:6px 10px;margin:7px 0}
@@ -775,7 +785,7 @@ dialog[data-page="roles"]:has(.birth) .actions{margin-top:8px}
  .content.inventory{padding:11px 9px 16px}
  .inventory .worn .itemName strong{font-size:.71rem}
  .inventory .worn .gearAmount{font-size:.66rem}
- .inventory .worn .gearLevel{font-size:.63rem;left:1px;padding:1px 2px}
+ .inventory .worn .gearLevel{font-size:.63rem;right:1px;padding:1px 2px}
 }
 @media(max-height:740px){
  dialog[data-page="roles"]:has(.birth) .popbody{padding:12px 15px}
