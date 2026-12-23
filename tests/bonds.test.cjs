@@ -196,7 +196,8 @@ const portraitEditions={
   顾长歌:'v20.9',陆离:'v20.9',司命:'v20.9',
   洛凝月:'v20.11',姬如焰:'v20.11',敖玄:'v20.11',
   沈清霜:'v20.87',苏晚棠:'v20.87',江蓠:'v20.87',叶红绫:'v20.87',秦岳:'v20.87',
-  谢听澜:'v20.87',白九璃:'v20.87',宁无心:'v20.87'
+  谢听澜:'v20.87',白九璃:'v20.87',宁无心:'v20.87',花知意:'v20.87',云梦瑶:'v20.87',
+  慕容雪:'v20.87',墨无涯:'v20.87',萧无尘:'v20.87',林凡:'v20.87'
 };
 function checkBase(face,id){
   assert.ok(face);
@@ -208,7 +209,7 @@ function checkBase(face,id){
   assert.ok(face.style.backgroundImage.includes(src));
   assert.doesNotMatch(face.getAttribute('style'),/--face-|--mood-row/);
 }
-test('三批重绘的十四位道友各自使用配套头像与立绘，其他头像沿用原素材',()=>{
+test('三批重绘的二十位道友各自使用配套头像与立绘，其他头像沿用原素材',()=>{
   const {click,document}=ui({[key]:JSON.stringify(role(1))});
   click('#nav-bonds');
   for(const {id,name} of B.roster){

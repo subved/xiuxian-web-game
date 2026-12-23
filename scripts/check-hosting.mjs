@@ -61,7 +61,7 @@ for(const i of [...characters,21,22]){
 assert.ok(release.garden.endsWith(portraits.digest('hex').slice(0,16)),'仙府图集指纹不一致');
 for(let i=0;i<10;i++)firstImages.push('route-'+i,'scene-'+i);
 for(const file of firstImages)expected.push('art/'+release.folder+'/'+file+'.webp');
-for(const [edition,ids] of Object.entries({'v20.9':[1,9,17],'v20.11':[6,8,18],'v20.87':[0,2,3,4,5,7,10,11]})){
+for(const [edition,ids] of Object.entries({'v20.9':[1,9,17],'v20.11':[6,8,18],'v20.87':[0,2,3,4,5,7,10,11,12,13,14,15,16,19]})){
   for(const id of ids)expected.push(`art/bonds/${edition}/p${id}.webp`,`art/bonds/${edition}/i${id}.webp`);
 }
 const page=await readFile(join(dir,'index.html'),'utf8');
