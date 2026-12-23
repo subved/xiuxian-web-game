@@ -145,14 +145,16 @@ test('暂停过的自动同步不会自行恢复，账号切换后必须再次�
   assert.equal(svc.writes,1);
   svc.auth({uid:'second',name:'另一个账号'});p.step(310000);await flush();assert.equal(svc.writes,1);
 });
-test('云档预览分别按各存档的性别和开关计数，不改写已隐藏的关系',async()=>{
-  const s=role(80),B=G.Bonds;s.sameSexRomance=true;s.xp=0;
+test('云档预览分别按各存档的形象和恋爱对象计数，不改写已隐藏的关系',async()=>{
+  const s=role(80),B=G.Bonds;s.romanceTarget='any';s.xp=0;
   for(const id of [0,1]){
     assert.ok(B.meet(s,id));Object.assign(s.bonds.people[id],{points:900,chapter:8,ending:1});
     if(!s.bonds.gifts[5])assert.ok(B.craft(s,5));
     for(const action of [0,1,2])assert.ok(B.vow(s,id,action));
   }
-  const svc=fake();await svc.write('owner',0,JSON.stringify(s));s.sameSexRomance=false;
+  const svc=fake();
+  const legacy={...s,sameSexRomance:true};delete legacy.romanceTarget;
+  await svc.write('owner',0,JSON.stringify(legacy));s.romanceTarget='same';
   const p=device(svc,s);await p.open();
   assert.match(text(p),/道侣 1 位/);assert.match(text(p),/道侣 2 位/);
   assert.deepEqual(p.state().bonds.partners,s.bonds.partners);

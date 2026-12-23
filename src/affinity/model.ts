@@ -1,9 +1,10 @@
 import {bambooId,day,firstMeetings,meetingAt,meetingFor,roster,today} from './roster';
+export const romanceTargets={opposite:'异性',same:'同性',any:'任意'} as const;
 export interface Character {
   clock:number; created:number; lv:number; sect:number; name:string; sex:string; stones:number; kills:number; crafted:number;
   pills:number[]; clears:number[]; active:number[]; known:number[];
   paths:{herbs:number;iron:number;wisdom:number;fruit:number;companion:number;artifact:number;artLv:number;rank:number[];floor:number};
-  bonds?:Bonds; sameSexRomance?:boolean;
+  bonds?:Bonds; romanceTarget:keyof typeof romanceTargets;
 }
 export interface Magic {
   divinity?:import('../combat/divinity').Divinity;
@@ -90,11 +91,12 @@ export const bonds=(s:Character):Bonds=>s.bonds??(s.bonds=create(s));
 export const marriage=(b:Bonds,i=b.partner)=>b.partners.find(m=>m.id===i);
 // Consult the current portrait, never the sex at the time of meeting. The
 // setting only changes which stories and interactions are available. Stored
-// vows, the selected estate and earned passive bonuses survive either switch.
+// vows, the selected estate and earned passive bonuses survive each change.
 export function canRomance(s:Character,i:number){
   const npc=roster[i];
-  return !!npc&&(s.sex==='male'||s.sex==='female')&&
-    (s.sameSexRomance===true||npc.female!==(s.sex==='female'));
+  if(!npc||(s.sex!=='male'&&s.sex!=='female'))return false;
+  const same=npc.female===(s.sex==='female');
+  return s.romanceTarget==='any'||s.romanceTarget===(same?'same':'opposite');
 }
 export const visiblePartners=(s:Character)=>s.bonds?.partners.filter(m=>canRomance(s,m.id))??[];
 export function activePartner(s:Character,i?:number){

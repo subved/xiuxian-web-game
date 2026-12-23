@@ -475,7 +475,7 @@
   }
   function fresh(now=Date.now(),rng=Math.random) {
     const s={v:3,routeVersion:2,sex:null,fate:rollFate(rng),vault:[],trialWon:0,name:'云归客',lv:0,xp:18,stones:120,sect:-1,clock:now,created:now,
-      auto:true,repeat:true,speed:3,quiet:false,reduced:false,sameSexRomance:false,paths:X.init(),road:Road.init(),lootCarry:emptyCarry(),
+      auto:true,repeat:true,speed:3,quiet:false,reduced:false,romanceTarget:'opposite',paths:X.init(),road:Road.init(),lootCarry:emptyCarry(),
       breaths:0,nextTap:0,crafted:0,questVersion:2,quest:0,kills:0,uid:1,gearCount:0,
       pills:[2,1,1],buffs:[0,0,0],clears:zones.map(()=>0),equip:slots.map(()=>null),
       forgeVersion:1,bag:[],known:spells.map(()=>0),active:[],logs:[],run:null,result:null};
@@ -1854,8 +1854,11 @@
   }
   function migrateSave(s){
     if(s?.v===1||s?.v===2)throw Error('灵根版本不支持旧版存档');
-    if(s?.v===3&&s.sameSexRomance===undefined)s.sameSexRomance=false;
     if(s?.v===3){
+      // The old switch added same-sex stories without hiding opposite-sex ones.
+      if(s.sameSexRomance!==undefined&&typeof s.sameSexRomance!=='boolean')throw Error('恋爱对象设置无效');
+      if(s.romanceTarget===undefined)s.romanceTarget=s.sameSexRomance?'any':'opposite';
+      delete s.sameSexRomance;
       // The first three recipes use the same grade and effect indices as V20.61.
       const x=s.paths;
       if(Array.isArray(x?.medicine)&&x.medicine.length===9&&Array.isArray(x.effects)&&x.effects.length===3){
@@ -1979,7 +1982,8 @@
     if(!s||s.v!==3||![null,'male','female'].includes(s.sex)||![0,6,7,8].includes(s.trialWon)||
       !s.fate||!integer(s.fate.root,roots.length-1)||!integer(s.fate.grade,grades.length-1)||
       !vec(s.fate.apt,schools.length,100)||s.fate.apt.some(v=>v<40)||Math.max(...s.fate.apt)<70||
-      !integer(s.nextTap,1e14)||![s.auto,s.repeat,s.quiet,s.reduced,s.sameSexRomance].every(f=>typeof f==='boolean')||!integer(s.lv,MAX)||!integer(s.clock,1e14)||
+      !Object.keys(Bonds.romanceTargets).includes(s.romanceTarget)||
+      !integer(s.nextTap,1e14)||![s.auto,s.repeat,s.quiet,s.reduced].every(f=>typeof f==='boolean')||!integer(s.lv,MAX)||!integer(s.clock,1e14)||
       (s.calendarThrough!==undefined&&!integer(s.calendarThrough,1e14))||
       typeof s.name!=='string'||s.name.length>32||!Number.isFinite(s.xp)||s.xp<0||s.xp>1e14||
       !validQuests(s)||!Number.isInteger(s.sect)||!integer(s.sect+1,schools.length)||![1,3].includes(s.speed)||

@@ -8,7 +8,7 @@ const env={window:{}};
 vm.runInNewContext(read('chronicles.js'),env);
 const tales=env.window.YunTales;
 function visit(i,chapter=8,choice=0,married=false){
-  const s=role(72);s.sameSexRomance=true;
+  const s=role(72);s.romanceTarget='any';
   const scene=B.meetingFor(i);if(scene)s.clears[scene.zone]=1;
   B.meet(s,i);
   const p=s.bonds.people[i];
@@ -69,7 +69,7 @@ test('逐章回看保留原文，按旧档第六章分支读回响和结尾，�
 });
 test('新角色按原条件解锁，初识书信可翻阅，首次选第六章继续正确推进',()=>{
   for(const [sex,on,book] of [['female',false,env.window.YunFriendTales],['male',false,tales],['female',true,tales]]){
-    const s=role();G.chooseRole(s,sex);s.sameSexRomance=on;
+    const s=role();G.chooseRole(s,sex);s.romanceTarget=on?'any':'opposite';
     const {click,document,state}=ui({[key]:JSON.stringify(s)}),pop=document.getElementById('popup');
     click('#nav-bonds');click('profile',0);click('meet',0);
     assert.ok(pop.textContent.includes(book.沈清霜.lines[0].split('|')[0]));

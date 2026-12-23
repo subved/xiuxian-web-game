@@ -37,7 +37,7 @@ function compare(folder,legacy=false){
   // Replay the original forest scene and omit only newer UI preferences
   // and route summaries. The victory text and the full fight stay hashed.
   const absorb=x=>{
-    const {tracks,sameSexRomance,questVersion,...original}=x;
+    const {tracks,romanceTarget,sameSexRomance,questVersion,...original}=x;
     // No quest is claimed during the historical replay. Keep the cursor in the hash.
     if(questVersion!==undefined){assert.equal(questVersion,2);assert.equal(original.quest,0)}
     // The solo first-clear can introduce friends before a raid. No world
@@ -67,7 +67,8 @@ function compare(folder,legacy=false){
   for(let i=0;i<70;i++){
     let seed=i+21;const rng=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/2**32);
     const s=G.fresh(1700000000000,rng);G.chooseRole(s,'female','行舟');
-    if('sameSexRomance' in s)s.sameSexRomance=true;
+    if('romanceTarget' in s)s.romanceTarget='any';
+    else if('sameSexRomance' in s)s.sameSexRomance=true;
     s.lv=18+9*(i%7);s.stones=5000000;G.join(s,i%5);
     for(const a of G.schoolArts[i%5])G.learn(s,a.id);
     G.start(s,0);G.setSpeed(s,i%2?1:3);

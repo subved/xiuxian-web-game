@@ -4,17 +4,17 @@ const {G,role,key,ui}=require('./game-ui.cjs'),B=G.Bonds;
 const slot=s=>({[key]:JSON.stringify(s)}),reload=s=>G.restore(JSON.stringify(s));
 const popup=p=>p.document.getElementById('popup'),sheet=p=>p.document.getElementById('sheet');
 const close=p=>p.click('#popup .cross'),setting=p=>p.click('#app [data-a=settings]');
-const switchButton='#popup [data-a=sameSexRomance]';
-function toggle(p){
+function selectTarget(p,target){
   setting(p);
-  const before=p.state().sameSexRomance;
-  const button=()=>p.document.querySelector(switchButton);
-  assert.equal(button().getAttribute('role'),'switch');
-  assert.equal(button().getAttribute('aria-checked'),String(before));
-  p.click(switchButton);
-  assert.equal(button().getAttribute('aria-checked'),String(!before));
-  assert.equal(p.state().sameSexRomance,!before);close(p);
+  const controls=()=>[...popup(p).querySelectorAll('[data-a=romanceTarget]')];
+  assert.deepEqual(controls().map(b=>b.textContent),['异性','同性','任意']);
+  const selected=()=>controls().filter(b=>b.getAttribute('aria-pressed')==='true').map(b=>b.dataset.id);
+  assert.deepEqual(selected(),[p.state().romanceTarget]);
+  p.click('#popup [data-a=romanceTarget][data-id='+target+']');
+  assert.deepEqual(selected(),[target]);
+  assert.equal(p.state().romanceTarget,target);close(p);
 }
+const toggle=p=>selectTarget(p,p.state().romanceTarget==='any'?'opposite':'any');
 function changeSex(p,sex){
   setting(p);p.click('#popup [data-a=roles]');
   p.click('#popup [data-a=pickRole][data-id='+sex+']');p.click('#popup [data-a=confirmRole]');
@@ -41,21 +41,32 @@ function has(p,a,id){
   return !!sheet(p).querySelector('[data-a="y-'+a+'"]'+(id===undefined?'':'[data-id="'+id+'"]'));
 }
 const romanceWords=/一见倾心|结为道侣|回应心意|情投意合|倾心|私语|同心相守|约会|共炼|寄相思|交换信物|表白|结缘|两心相约|♡/;
-test('未设置的旧档与新档默认仅异性。开关只接受布尔值并跟随本机存档',()=>{
+test('新档默认异性，旧档开关迁移并校验，三种设置可以存取并保留形象切换',()=>{
   const s=role();
-  assert.equal(s.sameSexRomance,false);delete s.sameSexRomance;
-  assert.equal(reload(s).sameSexRomance,false);
+  assert.equal(s.romanceTarget,'opposite');
+  delete s.romanceTarget;
+  for(const legacy of [undefined,false,true]){
+    const t=reload({...s,sameSexRomance:legacy});
+    assert.equal(t.romanceTarget,legacy?'any':'opposite');
+    assert.ok(!('sameSexRomance' in t));
+    assert.deepEqual(reload(t),t);
+  }
   for(const v of ['true','false',0,1,null,{},[]])assert.throws(()=>reload({...s,sameSexRomance:v}));
-  const store=slot(s),p=ui(store);toggle(p);
-  const q=ui(store);assert.equal(q.state().sameSexRomance,true);
-  changeSex(q,'male');assert.equal(q.state().sameSexRomance,true);
-  toggle(q);assert.equal(ui(store).state().sameSexRomance,false);
+  for(const v of [true,false,'all','',0,1,null,{},['any'],'constructor'])assert.throws(()=>reload({...s,romanceTarget:v}));
+  const store=slot({...s,sameSexRomance:true});
+  assert.equal(ui(store).state().romanceTarget,'any');
+  for(const target of ['same','opposite','any']){
+    const p=ui(store);selectTarget(p,target);
+    changeSex(p,p.state().sex==='male'?'female':'male');
+    assert.equal(ui(store).state().romanceTarget,target);
+    assert.ok(!('sameSexRomance' in p.state()));
+  }
 });
-test('男修女修 × 21 人 × 开关。好友能组队、读传记、赠礼和游历，不能越过限制消耗道具或次数',()=>{
-  for(const sex of ['female','male'])for(const {id:i,female,name} of B.roster)for(const on of [false,true]){
+test('男修女修 × 21 人 × 三档。好友能组队、读传记、赠礼和游历，不能越过限制消耗道具或次数',()=>{
+  for(const sex of ['female','male'])for(const {id:i,female,name} of B.roster)for(const target of ['opposite','same','any']){
     const s=ready([i],sex),p=s.bonds.people[i];
-    s.sameSexRomance=on;
-    const ok=on||female!==(sex==='female');
+    s.romanceTarget=target;
+    const ok=target==='any'||(target==='same')===(female===(sex==='female'));
     assert.equal(B.canRomance(s,i),ok,name);
     assert.ok(B.join(s,i));assert.ok(B.act(s,i,5,0));assert.ok(B.give(s,i,1));
     if(ok){
@@ -76,7 +87,7 @@ test('男修女修 × 21 人 × 开关。好友能组队、读传记、赠礼和
     assert.deepEqual(reload(s).bonds,s.bonds);
   }
 });
-test('全名录界面立即随当前性别切换，同性不显示约会、结缘和私语，交友入口一直保留',()=>{
+test('全名录界面按当前形象和恋爱对象切换，交友入口一直保留',()=>{
   const s=ready(B.roster.map(r=>r.id)),store=slot(s),p=ui(store);
   p.click('#nav-bonds');
   function check(i,allowed){
@@ -87,9 +98,13 @@ test('全名录界面立即随当前性别切换，同性不显示约会、结�
   }
   for(const sex of ['female','male']){
     if(sex!==s.sex)changeSex(p,sex);
-    for(const r of B.roster){
-      p.click('profile',r.id);check(r.id,r.female!==(sex==='female'));
-      p.click('page',0);
+    for(const target of ['same','any','opposite']){
+      selectTarget(p,target);
+      for(const r of B.roster){
+        const same=r.female===(sex==='female');
+        p.click('profile',r.id);check(r.id,target==='any'||(target==='same'?same:!same));
+        p.click('page',0);
+      }
     }
   }
   p.click('profile',1);check(1,false);
@@ -101,12 +116,12 @@ test('全名录界面立即随当前性别切换，同性不显示约会、结�
 });
 test('青竹林在线、离线及重温始终依据当前设置，好友初遇保留 800 好感，日后可以自主结缘',()=>{
   const i=B.bambooId;
-  for(const [sex,on,away] of [['female',false,0],['female',false,90000],['female',true,0],['male',false,0]]){
-    const s=role(0);G.chooseRole(s,sex);s.sameSexRomance=on;s.repeat=false;
+  for(const [sex,target,away] of [['female','opposite',0],['female','opposite',90000],['female','any',0],['male','opposite',0],['male','same',90000],['female','same',0]]){
+    const s=role(0);G.chooseRole(s,sex);s.romanceTarget=target;s.repeat=false;
     assert.equal(G.start(s,0),'');s.run.w=G.zones[0].mobs.length-1;s.run.enemy=1;
     const p=ui(slot(s),undefined,away);
     if(away){assert.equal(popup(p).dataset.page,'offline');close(p)}
-    p.step(1000);const ok=sex==='male'||on;
+    p.step(1000);const ok=target==='any'||(target==='same'?sex==='female':sex==='male');
     assert.match(popup(p).textContent,/林深闻铃/);
     assert.equal(!!popup(p).querySelector('[data-a=y-bambooAsk]'),ok);
     assert.equal(popup(p).textContent.includes('我就喜欢上你了'),ok);
@@ -118,26 +133,26 @@ test('青竹林在线、离线及重温始终依据当前设置，好友初遇�
       assert.ok(!p.state().logs.some(l=>l.text.includes('倾心')));
       close(p);p.click('#nav-bonds');p.click('profile',i);p.click('bamboo');
       assert.doesNotMatch(popup(p).textContent,romanceWords);close(p);
-      if(away)changeSex(p,'male');else toggle(p);
+      if(away)changeSex(p,sex==='female'?'male':'female');else toggle(p);
       p.click('bamboo');assert.match(popup(p).textContent,/我就喜欢上你了/);close(p);
       p.click('tab',3);
     }
     p.click('bambooAsk',i);p.click('bambooYes',i);assert.equal(p.state().bonds.partner,i);
     assert.equal(p.state().bonds.people[i].chapter,0);
-    close(p);if(p.state().sameSexRomance)toggle(p);else changeSex(p,'female');
+    close(p);if(p.state().romanceTarget==='opposite')changeSex(p,'female');else selectTarget(p,'opposite');
     assert.ok(!sheet(p).querySelector('.yEstate'));
     assert.ok(!p.document.getElementById('lines').textContent.includes('倾心'));
     assert.equal(p.state().bonds.partners.length,1);
   }
 });
 test('旧档同性道侣按好友展示，信物、共忆、婚书、纪念日和已获加成可原样恢复',()=>{
-  const s=ready([0]);s.sameSexRomance=true;marry(s,0);
+  const s=ready([0]);s.romanceTarget='any';marry(s,0);
   const b=s.bonds,m=b.partners[0];Object.assign(m,{pledge:10,home:2,petals:8});
   const k=B.featured.length;B.remember(s,k);
   b.people[0].points=1000;b.people[0].ending=7;b.people[0].hidden=3;
   const before=structuredClone(s.bonds),bonus=B.bonus(s);
-  delete s.sameSexRomance;
-  const p=ui(slot(s));assert.equal(p.state().sameSexRomance,false);
+  delete s.romanceTarget;
+  const p=ui(slot(s));assert.equal(p.state().romanceTarget,'opposite');
   assert.equal(B.bonus(p.state()),bonus);assert.ok(!B.activePartner(p.state()));
   assert.ok(!p.document.getElementById('bondHome').textContent.includes('沈清霜'));
   p.click('#nav-bonds');p.click('filter',4);
@@ -157,7 +172,7 @@ test('旧档同性道侣按好友展示，信物、共忆、婚书、纪念日�
   assert.deepEqual(p.state().bonds,before);
 });
 test('仙府两人使用各自点阵格，切换道侣、主角和恋爱偏好后仍对应当前可见的人物',()=>{
-  const s=ready(B.roster.map(r=>r.id));s.sameSexRomance=true;
+  const s=ready(B.roster.map(r=>r.id));s.romanceTarget='any';
   for(const {id} of B.roster)marry(s,id);
   const p=ui(slot(s));p.click('#nav-bonds');p.click('page',2);
   function check(hero,id){
@@ -200,11 +215,11 @@ test('仙府独立小图失败只恢复当前人的战斗站姿，切换角色�
   assert.equal(garden().querySelectorAll('i')[1].style.backgroundImage,other.style.backgroundImage);
 });
 test('混合道侣名录只遍历可见对象，仙府操作与私语均跟随可见角色，无需重选或修改隐藏关系',()=>{
-  const s=ready([1,3,0]);s.sameSexRomance=true;
+  const s=ready([1,3,0]);s.romanceTarget='any';
   for(const i of [1,3,0])marry(s,i);
   const b=s.bonds;assert.equal(b.partner,0);
   b.partners[0].wedding-=B.day*8;
-  s.sameSexRomance=false;
+  s.romanceTarget='opposite';
   const p=ui(slot(s));p.click('#nav-bonds');p.click('page',2);
   assert.equal(p.state().bonds.partner,0);
   assert.equal(B.activePartner(p.state()).id,1);
@@ -216,16 +231,24 @@ test('混合道侣名录只遍历可见对象，仙府操作与私语均跟随�
   assert.deepEqual([...popup(p).querySelectorAll('.ySpouse')].map(o=>o.dataset.id),['1','3']);
   p.click('partner',3);assert.equal(p.state().bonds.partner,3);
   p.click('partner',1);assert.equal(p.state().bonds.partner,1);
-  toggle(p);p.click('partners');assert.equal(popup(p).querySelectorAll('.ySpouse').length,3);
+  const before=structuredClone(p.state().bonds);
+  selectTarget(p,'same');
+  assert.deepEqual(B.visiblePartners(p.state()).map(m=>m.id),[0]);
+  assert.equal(sheet(p).querySelector('.yNightLink').dataset.id,'0');
+  assert.equal(B.bonus(p.state()),B.bonus({bonds:before}));
+  selectTarget(p,'any');
+  assert.equal(B.activePartner(p.state()).id,1);
+  assert.deepEqual(p.state().bonds,before);
+  p.click('partners');assert.equal(popup(p).querySelectorAll('.ySpouse').length,3);
 });
 test('关闭时保留私信分支，好友战后信仍可回信，游历不会推进隐藏的道侣剧情',()=>{
   const i=12,s=ready([i]),k=B.featured.length+i;
-  s.sameSexRomance=true;marry(s,i);s.sameSexRomance=false;
+  s.romanceTarget='any';marry(s,i);s.romanceTarget='opposite';
   const battle={status:1,kind:0,drill:false,team:[{id:-1},{id:i}]};
   B.recallWin(s,battle);
   assert.equal(s.bonds.memories[1],1);
   assert.equal(s.bonds.memories[k],0);
-  s.sameSexRomance=true;B.recallWin(s,battle);s.sameSexRomance=false;
+  s.romanceTarget='any';B.recallWin(s,battle);s.romanceTarget='opposite';
   assert.equal(s.bonds.memories[k],1);assert.equal(B.respond(s,k,1),false);
   assert.ok(B.respond(s,1,1));
   for(const mail of s.bonds.mail)mail.claimed=true;
@@ -239,14 +262,14 @@ test('关闭时保留私信分支，好友战后信仍可回信，游历不会�
   assert.equal(p.state().bonds.memories[k],2);assert.equal(p.state().bonds.memories[1],5);
   assert.doesNotMatch(popup(p).textContent,/同归/);close(p);
   const copy=reload(p.state());assert.deepEqual(B.followUp(copy,i),[]);
-  copy.sameSexRomance=true;assert.deepEqual(B.followUp(copy,i),[k]);
+  copy.romanceTarget='any';assert.deepEqual(B.followUp(copy,i),[k]);
   assert.equal(copy.bonds.memories[k],4);
 });
 test('旧道侣仍可护法，当前为好友时不触发同归短笺，结缘对象切换后不会错发',()=>{
   for(const other of [true,false]){
-    const s=ready(other?[1,0]:[0]);s.sameSexRomance=true;
+    const s=ready(other?[1,0]:[0]);s.romanceTarget='any';
     if(other)marry(s,1);
-    marry(s,0);s.sameSexRomance=false;s.lv=53;s.xp=G.need(53);
+    marry(s,0);s.romanceTarget='opposite';s.lv=53;s.xp=G.need(53);
     assert.equal(G.startTrial(s,6),'');s.run.hp=1;
     assert.ok(G.beat(s,()=>.6).rescued);
     const copy=reload(s);
@@ -256,8 +279,8 @@ test('旧道侣仍可护法，当前为好友时不触发同归短笺，结缘�
   }
 });
 test('关闭期间，旧按钮和旧弹窗不能触发表白、约会、私语、来信或解除关系',()=>{
-  const s=ready([0,B.bambooId]);s.sameSexRomance=true;marry(s,0);
-  B.remember(s,B.featured.length);s.sameSexRomance=false;
+  const s=ready([0,B.bambooId]);s.romanceTarget='any';marry(s,0);
+  B.remember(s,B.featured.length);s.romanceTarget='opposite';
   const p=ui(slot(s));p.click('#nav-bonds');p.click('profile',0);
   const state=p.state(),b=state.bonds;
   const before=structuredClone(state);
@@ -364,7 +387,7 @@ test('两个版本的旧按钮均不能在切换后触发剧情、消耗礼物�
     assert.ok(!popup(p).open,cmd);assert.deepEqual(p.state(),before,cmd);
   }
   for(const enabled of [false,true]){
-    if(p.state().sameSexRomance!==enabled)toggle(p);
+    if((p.state().romanceTarget==='any')!==enabled)toggle(p);
     stale(enabled?'friendMore':'sideMore',1);stale(enabled?'friendMake':'makeSide',fav);
     stale(enabled?'friendSend':'sideGift',fav);
   }

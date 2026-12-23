@@ -1414,7 +1414,7 @@ function create({G,read,travelPanel,travelScene,markSection,btn,popup,close,noti
     const b=data(),s=read(),m=match();
     if(owner&&owner!==m)leave();
     if(page===7&&!m)page=3;
-    const stamp=[b.day,b.hours,s.lv,b.serial,s.sex,s.sameSexRomance].join('-');
+    const stamp=[b.day,b.hours,s.lv,b.serial,s.sex,s.romanceTarget].join('-');
     if(!changed&&!reset&&lastTime===stamp)return;
     lastTime=stamp;changed=false;
     if(page===7&&stage&&m===owner&&stage.isConnected){

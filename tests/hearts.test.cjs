@@ -17,10 +17,10 @@ function ready(i,{same=false,on=false,married=false,points=850,chapter=8}={}){
   assert.ok(B.meet(s,i));
   Object.assign(s.bonds.people[i],{points,chapter,ending:chapter===8?1:0,side:chapter>=4?7:0,travels:3});
   if(married){
-    s.sameSexRomance=true;
+    s.romanceTarget='any';
     for(const step of i===B.bambooId?[2]:[0,1,2])assert.ok(B.vow(s,i,step));
   }
-  s.sameSexRomance=on;
+  s.romanceTarget=on?'any':'opposite';
   return s;
 }
 function visit(s,i,fetchStory,write){
@@ -29,7 +29,7 @@ function visit(s,i,fetchStory,write){
   return p;
 }
 function toggle(p){
-  settings(p);p.click('#popup [data-a=sameSexRomance]');close(p);
+  settings(p);p.click('#popup [data-a=romanceTarget][data-id='+(p.state().romanceTarget==='any'?'opposite':'any')+']');close(p);
 }
 function switchTo(p,sex){
   settings(p);p.click('#popup [data-a=roles]');
@@ -63,7 +63,7 @@ test('恋爱剧情收录 21 位成年道友的 105 篇独立场景和 210 种不
   }
   assert.deepEqual([intros.size,options.size,answers.size],[105,210,210]);
 });
-test('关闭同性恋爱时，21 位同性道侣旧档全部隐藏栏目且不能直接打开，切换不抹去关系',()=>{
+test('选择异性时，21 位同性道侣旧档全部隐藏栏目且不能直接打开，切换不抹去关系',()=>{
   for(const {id:i,name} of B.roster){
     const s=ready(i,{same:true,married:true}),p=visit(s,i);
     const checkHidden=()=>{
@@ -79,7 +79,7 @@ test('关闭同性恋爱时，21 位同性道侣旧档全部隐藏栏目且不�
     assert.deepEqual(p.state().bonds.partners,s.bonds.partners);
   }
 });
-test('异性默认可读，同性开启后可读。逐篇点选两个分支，重读不改存档、不再表白',()=>{
+test('异性默认可读，同性在任意档可读。逐篇点选两个分支，重读不改存档、不再表白',()=>{
   for(const {id:i,name} of B.roster){
     let writes=0;
     const same=i%2===1;

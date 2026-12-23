@@ -32,7 +32,7 @@ test('跨日回拨保留仙缘日期、世界首领次数，时钟追上后正�
   const s=role(80),B=G.Bonds;
   s.xp=0;s.clock+=10000;
   B.meet(s,0);Object.assign(s.bonds.people[0],{chapter:8,points:900});
-  s.sameSexRomance=true;
+  s.romanceTarget='any';
   for(const action of [0,1,2])assert.ok(B.vow(s,0,action));
   const stamp=s.clock,b=s.bonds;
   b.worldDay=b.day;b.people[0].acts=3;

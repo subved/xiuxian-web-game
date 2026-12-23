@@ -8,7 +8,7 @@ const env={window:{}};
 vm.runInNewContext(read('whispers.js'),env);
 const lines=env.window.YunWhispers;
 function visit(ids=[],friend){
-  const s=role(80);s.sameSexRomance=true;
+  const s=role(80);s.romanceTarget='any';
   for(const id of [...ids,...(friend===undefined?[]:[friend])]){
     const scene=B.meetingFor(id);if(scene)s.clears[scene.zone]=1;
     assert.ok(B.meet(s,id));
@@ -102,7 +102,7 @@ test('仙府与人物档案各自选中正确道侣，知己和已解缘者看�
   assert.ok(!dialog.open);
 });
 test('进入仙府无需私语卷册，点开才取，失败可以重试，合卷后迟到响应不会弹窗',async()=>{
-  const s=role(80);s.sameSexRomance=true;
+  const s=role(80);s.romanceTarget='any';
   assert.ok(B.meet(s,0));Object.assign(s.bonds.people[0],{chapter:8,points:850,ending:1});
   for(const step of [0,1,2])assert.ok(B.vow(s,0,step));
   const requests=[],flush=()=>new Promise(resolve=>setImmediate(resolve));

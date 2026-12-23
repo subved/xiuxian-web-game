@@ -107,6 +107,7 @@ var YunBuild = (function(exports) {
     titles,
     today
   }, Symbol.toStringTag, { value: "Module" }));
+  const romanceTargets = { opposite: "异性", same: "同性", any: "任意" };
   const giftKeys = ["herbs", "fruit", "pill", "stones", "herbs", "iron", "wisdom", "stones", "iron", "iron", "herbs", "wisdom"];
   const giftCost = [2, 1, 1, 30, 3, 3, 3, 50, 6, 4, 5, 4];
   const costName = { herbs: "灵草", fruit: "灵果", pill: "清心丹", stones: "灵石", iron: "玄铁", wisdom: "心得" };
@@ -182,7 +183,9 @@ var YunBuild = (function(exports) {
   const marriage = (b, i = b.partner) => b.partners.find((m) => m.id === i);
   function canRomance(s, i) {
     const npc = roster[i];
-    return !!npc && (s.sex === "male" || s.sex === "female") && (s.sameSexRomance === true || npc.female !== (s.sex === "female"));
+    if (!npc || s.sex !== "male" && s.sex !== "female") return false;
+    const same = npc.female === (s.sex === "female");
+    return s.romanceTarget === "any" || s.romanceTarget === (same ? "same" : "opposite");
   }
   const visiblePartners = (s) => {
     var _a, _b;
@@ -404,6 +407,7 @@ var YunBuild = (function(exports) {
     pledgeBonus,
     receive,
     rescue: rescue$1,
+    romanceTargets,
     selectPartner,
     teamLevel,
     tick,

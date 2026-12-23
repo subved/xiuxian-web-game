@@ -7,7 +7,7 @@ const w={};vm.runInNewContext(readFileSync(path.join(base,'chronicles.js'),'utf8
 const save=s=>({[key]:JSON.stringify(s)}),sheet=p=>p.document.getElementById('sheet'),pop=p=>p.document.getElementById('popup');
 const close=p=>p.click('#popup .cross');
 const flush=()=>new Promise(resolve=>setImmediate(resolve));
-const change=p=>{p.click('#app [data-a=settings]');p.click('#popup [data-a=sameSexRomance]');close(p)};
+const change=p=>{p.click('#app [data-a=settings]');p.click('#popup [data-a=romanceTarget][data-id='+(p.state().romanceTarget==='any'?'opposite':'any')+']');close(p)};
 const same=r=>r.female?'female':'male';
 const noFlirt=/同榻|私语|恋人|交换信物|赠白玉簪|倾心|约会|情投意合|寄意|灯下遗笺|挚爱|结缘|共炼|寄相思|回应心意|表白|立誓|今夜不走|贴到你胸前|依着你的心跳|勾住你的指头|今日约在这里|你胸前|牵着你|我只领你走|两人共躲的雨|你的位置|替她把松脱的鞋带|你的手掌|你还没走|两人共伞|发梢才好看|舍不得走快|你手心写|一对草环|红着耳根|你来牵我的手|你也来挤挤|我还没想好怎么留你|你舍得等么|你肩上|你掌心余下|今夜有人接|我想你了|红透|脸一红|你会不会再来|在渡口候你|等你的影子|你日常去竹林赴约|两道指痕|情意|♡/;
 const offButtons=['bambooAsk','bambooYes','proposal','vow','partner','whispers','whisper','whisperReply','household','separate','confirmSeparate','sideGift','makeSide'];
@@ -25,12 +25,12 @@ function checkFriend(el){
   assert.ok(![...el.querySelectorAll('.yCG')].some(e=>e.style.backgroundPosition==='100% 0'));
 }
 function oldPartner(r){
-  const s=role(80);G.chooseRole(s,same(r));s.xp=0;s.sameSexRomance=true;
+  const s=role(80);G.chooseRole(s,same(r));s.xp=0;s.romanceTarget='any';
   const scene=B.meetingFor(r.id);if(scene)s.clears[scene.zone]=1;
   assert.ok(B.meet(s,r.id));const p=s.bonds.people[r.id];
   Object.assign(p,{points:1000,chapter:8,choices:32,ending:5,side:7,hidden:3,travels:4,likes:4095});
   for(const step of r.id===20?[2]:[0,1,2])assert.ok(B.vow(s,r.id,step));
-  B.remember(s,3+r.id);p.mood=2;p.where=6;s.sameSexRomance=false;
+  B.remember(s,3+r.id);p.mood=2;p.where=6;s.romanceTarget='opposite';
   return s;
 }
 function visit(s,i,load){
@@ -40,7 +40,7 @@ function visit(s,i,load){
 test('礼物最高偏好只随当前对象切换标签，品茶解锁后两处预览与实际好感增量相同',()=>{
   for(const [sex,on,label] of [['female',false,'最喜欢'],['female',true,'挚爱'],['male',false,'挚爱']]){
     for(const pts of [20,965]){
-      const s=role();G.chooseRole(s,sex);s.sameSexRomance=on;B.meet(s,0);
+      const s=role();G.chooseRole(s,sex);s.romanceTarget=on?'any':'opposite';B.meet(s,0);
       const contact=s.bonds.people[0],r=B.roster[0];contact.points=pts;
       const p=visit(s,0);p.click('daily',1);
       assert.ok(!pop(p).textContent.includes(label));close(p);
@@ -150,7 +150,7 @@ test('秘境初遇的六段正文与全部回应成套切换，原剧情和好�
     for(const [step,on] of [false,true,false].entries()){
       if(step)change(p);
       const text=(on?w.YunMeetings:w.YunFriendMeetings)[r.name];
-      assert.equal(p.state().sameSexRomance,on);
+      assert.equal(p.state().romanceTarget,on?'any':'opposite');
       for(const j of [0,1]){
         p.click('intro',i);assert.ok(pop(p).textContent.includes(text.story.replaceAll('|','')));
         if(!on)checkFriend(pop(p));
@@ -187,21 +187,21 @@ test('三位同伴的战后短笺与两种回复均有独立好友文本，不�
     assert.deepEqual(p.state().bonds,before);
   }
 });
-test('旧档同队加成照常生效，合击名、自动合击、旧战报与角色开关同步',()=>{
+test('旧档同队加成照常生效，合击名、自动合击、旧战报与恋爱对象设置同步',()=>{
   const s=oldPartner(B.roster[0]);assert.ok(B.join(s,0));
   assert.ok(B.begin(G,s,0,6,0,true));const m=s.bonds.raid;
   assert.equal(m.pair,-2);m.charge=3;
-  const original=structuredClone(s);original.sameSexRomance=true;
+  const original=structuredClone(s);original.romanceTarget='any';
   for(const state of [s,original])assert.ok(B.turn(G,state));
   const old=original.bonds.raid;
   assert.ok(old.logs.some(msg=>msg.includes('同心共命')));
   assert.ok(m.logs.some(msg=>msg.includes('同袍协力')));
   assert.deepEqual({...m,logs:[]},{...old,logs:[]});
-  original.sameSexRomance=false;
+  original.romanceTarget='opposite';
   const p=ui(save(original));p.click('#nav-zones');p.click('page',3);
   assert.match(sheet(p).textContent,/同袍协力/);p.click('page',7);
   for(const shown of [false,true,false]){
-    if(p.state().sameSexRomance!==shown)change(p);
+    if((p.state().romanceTarget==='any')!==shown)change(p);
     for(const selector of ['.yLog','#yComboLabel']){
       const label=sheet(p).querySelector(selector).textContent;
       assert.equal(label.includes('同袍协力'),!shown);
@@ -244,7 +244,7 @@ test('同一角色四种赠礼回应均取好友版，礼物仍能正常交付',
 test('21 位同性好友从首读到两路结局，支线、隐事与后日谈沿用同一版内容',()=>{
   const labels={11:'在旧庙重排灯位',13:'记下街坊的晨课',18:'分守两处引潮口'};
   for(const r of B.roster)for(const branch of [0,1]){
-    const i=r.id,s=role(80);s.xp=0;G.chooseRole(s,same(r));s.sameSexRomance=false;
+    const i=r.id,s=role(80);s.xp=0;G.chooseRole(s,same(r));s.romanceTarget='opposite';
     const scene=B.meetingFor(i);if(scene)s.clears[scene.zone]=1;
     assert.ok(B.meet(s,i));
     Object.assign(s.bonds.people[i],{points:1000,travels:3,talks:2,sent:1<<r.fav});

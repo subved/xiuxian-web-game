@@ -91,7 +91,7 @@ test('玩法介绍可查全部 21 位道友的最喜欢礼物和制作材料，�
 test('仙缘玩法表使用隐事的实际送礼记录，品茶和赠送悟道茶不能代替给许青筠送溪山图',()=>{
   const B=G.Bonds,i=B.bambooId,{fav,like}=B.roster[i];
   for(const on of [false,true]){
-    const s=role(8);s.clears[0]=1;s.sameSexRomance=on;
+    const s=role(8);s.clears[0]=1;s.romanceTarget=on?'any':'opposite';
     assert.ok(B.meet(s,i));assert.ok(B.act(s,i,3));
     assert.ok(B.bit(s.bonds.people[i].likes,fav));
     if(on)assert.ok(B.give(s,i,like));
@@ -195,4 +195,48 @@ test('仙途指引按所在境界列出神装库存与铸后兑换，直达配�
     assert.doesNotMatch(guide.textContent,/纳灵|上古神装|吞星灵戒|四选一|undefined|NaN/);
     assert.deepEqual(p.state(),before);
   }
+});
+
+test('洞府设置展示与发布版本一致的摘要，更新按版本倒序排列，阅读和返回保留恋爱对象及存档',()=>{
+  const s=role(18);s.romanceTarget='same';
+  const p=start(s),before=p.state();
+  const version=require('../package.json').version.replace(/\.0$/,'');
+  assert.equal(p.document.documentElement.dataset.version,version);
+  go(p,'settings',undefined,'#app');
+  const entry=find(p,'#popup [data-a=releaseNotes]');
+  assert.ok(entry.textContent.includes('版本更新'));
+  go(p,'releaseNotes',undefined,'#popup');
+  const current=find(p,'#popup .releaseNow');
+  assert.equal(current.querySelector('span').textContent,'V'+version);
+  assert.ok(entry.textContent.includes(current.querySelector('h4').textContent));
+  const records=[current,...p.document.querySelectorAll('#popup .releaseHistory details')];
+  const versions=records.map(note=>note.querySelector('span').textContent);
+  assert.equal(new Set(versions).size,versions.length);
+  assert.deepEqual(versions,[...versions].sort((a,b)=>b.localeCompare(a,'en',{numeric:true})));
+  for(let v=90;v>=55;v--)assert.ok(versions.includes('V20.'+v));
+  assert.ok(records.every(note=>note.querySelector('li')?.textContent));
+  assert.match(records[versions.indexOf('V20.90')].textContent,/异性、同性或任意/);
+  assert.match(records[versions.indexOf('V20.87')].textContent,/重绘/);
+  assert.match(records[versions.indexOf('V20.82')].textContent,/恢复到 V20.80/);
+  const from=find(p,'#releaseFrom');
+  const visible=()=>records.filter(r=>!r.hidden).map(r=>r.querySelector('span').textContent);
+  function compare(value){
+    const option=from.querySelector(`option[value="${value}"]`);
+    assert.ok(option);
+    option.selected=true;
+    from.dispatchEvent(new p.document.defaultView.Event('change',{bubbles:true}));
+  }
+  assert.deepEqual(visible(),versions);
+  for(const v of ['20.86',versions[1].slice(1),'20.9','19.0']){
+    compare(v);
+    const expected=versions.slice(0,versions.indexOf('V'+v));
+    assert.deepEqual(visible(),expected);
+    assert.equal(p.document.querySelectorAll('.releaseHistory details[open]').length,expected.length-1);
+  }
+  compare('');
+  assert.deepEqual(visible(),versions);
+  assert.equal(p.document.querySelectorAll('.releaseHistory details[open]').length,0);
+  go(p,'settings',undefined,'#popup');
+  assert.equal(find(p,'#popup [data-a=romanceTarget][aria-pressed=true]').dataset.id,'same');
+  assert.deepEqual(p.state(),before);
 });

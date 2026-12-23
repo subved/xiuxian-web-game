@@ -439,7 +439,7 @@ function create({get,btn,icon,pet,popup,notify,forgeNotice,toggle,close,G}){
     const nav=navigation(k);
     if(!pre?.sounded&&(nav||!k.startsWith('x-'))&&!own.test(k)&&pre?.lv===s.lv){
       const special={tap:'recover',use:'dew',join:'ink',start:'wind',trial:'bolt',vow:'bolt'}[k];
-      const select=/^(fateRoll|fateTake|reroll|equip|best|skill|repeat|speed|auto|sameSexRomance)$/.test(k);
+      const select=/^(fateRoll|fateTake|reroll|equip|best|skill|repeat|speed|auto|romanceTarget)$/.test(k);
       audio.hit(special||nav||(select?'select':'tap'),'ui',special ? .36 : buttonVolume);
     }
     if(pre){

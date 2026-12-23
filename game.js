@@ -542,7 +542,7 @@ function showRoles(){
     </div>
     <label class="nameField">道号<input id="heroName" value="${safe(s.name)}" maxlength="8" autocomplete="off"></label>
     ${!s.sex?`<div id="birthRoll" aria-live="polite">${fatePanel(true)}</div>`:''}
-    <p class="hint">${!s.sex?'选角时可免费重测。本属性资质最高，入道后可花费灵石「逆天改命」。':'切换形象会保留修行和仙缘进度。'+(s.sameSexRomance?'':'恋爱剧情随当前性别切换。')}</p>
+    <p class="hint">${!s.sex?'选角时可免费重测。本属性资质最高，入道后可花费灵石「逆天改命」。':'切换形象会保留修行和仙缘进度。'+(s.romanceTarget==='any'?'':'恋爱剧情随当前性别切换。')}</p>
     ${testing&&!s.sex?'<p class="trialCopy">独立试玩存档 · 不影响正式版角色</p>':''}
     <div class="actions">${s.sex?'':testing?btn('trial-new','3 倍试战','btn'):'<button class="link" id="introSound" data-a="fx-listen">聆听入山曲</button>'}${btn('confirmRole',s.sex?'确认更换':'踏入仙途','btn primary roleCTA')}</div>
     ${!s.sex&&!testing?'<div class="yunRestore">'+(cloud?btn('cloud-open','读取云端存档','link'):'')+btn('import','导入本机存档','link')+(window.YunLines?btn('lines','切换线路','link'):'')+'</div>':''}`,'roles');
@@ -1449,23 +1449,64 @@ function loadReport(){
     <p class="hint">缓存仅统计浏览器提供大小的启动脚本、样式和预载图。数据只在本页显示。</p>
     <div class="actions">${btn('settings','返回设置')}${btn('close','知道了','btn primary')}</div>`,'loadReport');
 }
+function releaseNotes(){
+  const [current,...history]=window.YunGuide.releases;
+  const [version,title,...changes]=current;
+  const notes=lines=>'<ul>'+lines.map(line=>'<li>'+safe(line)+'</li>').join('')+'</ul>';
+  popup('版本更新',`<div class="releaseRange">
+    <label for="releaseFrom">上次游玩版本</label>
+    <select id="releaseFrom"><option value="">查看全部</option>${history.map(([v])=>
+      `<option value="${safe(v)}">V${safe(v)}</option>`
+    ).join('')}</select>
+    </div>
+    <section class="releaseNow">
+    <div><span>V${safe(version)}</span><small>当前版本</small></div>
+    <h4>${safe(title)}</h4>${notes(changes)}
+    </section><h4 class="releasePast" aria-live="polite">历次更新</h4>
+    <div class="releaseHistory">${history.map(([v,name,...lines])=>
+      `<details><summary><span>V${safe(v)}</span>${safe(name)}</summary>${notes(lines)}</details>`
+    ).join('')}</div>`,'releaseNotes');
+  el.querySelector('.popTitle').insertAdjacentHTML('afterbegin',btn('settings','‹ 设置','panelHelp'));
+  // Compare by release order. For example, V20.9 and V20.90 are distinct builds.
+  const from=$('releaseFrom');
+  from.addEventListener('change',()=>{
+    const at=history.findIndex(([v])=>v===from.value);
+    el.querySelector('.releasePast').textContent=at<0?'历次更新':
+      at===0?'上次游玩后仅更新了本版':`V${from.value} 之后的其他 ${at} 次更新`;
+    el.querySelectorAll('.releaseHistory details').forEach((row,i)=>{
+      row.hidden=at>=0&&i>=at;
+      row.toggleAttribute('open',i<at);
+    });
+  });
+  el.querySelector('[data-a=settings]').focus({preventScroll:true});
+}
 function settings(){
-  popup('洞府设置',`<div class="avHead"><small>${testing?'PixiJS 试玩 · V20.89':'仙府英姿　·　V20.89'}</small><strong>声画与观想</strong></div>
+  const returning=modal==='releaseNotes';
+  const latest=window.YunGuide?.releases?.[0];
+  const choices=Object.entries(G.Bonds.romanceTargets).map(([value,label])=>
+    `<button data-a="romanceTarget" data-id="${value}" aria-pressed="${s.romanceTarget===value}">${label}</button>`
+  ).join('');
+  popup('洞府设置',`<div class="avHead"><small>${testing?'PixiJS 试玩':'仙府英姿'} · V${document.documentElement.dataset.version}</small><strong>声画与观想</strong></div>
     ${testing?'<div class="rule"><span>独立试玩存档</span>'+btn('trial-report','查看试玩报告','link')+'</div>':''}
     <div class="avMenu">${btn('fx-sound',ico(s.quiet?'mute':'audio')+'音乐与音效','avCell') }${btn('fx-graphic',ico('cog')+'画质与省电','avCell')}
     ${btn('fx-show',ico('sword')+'演武观景','avCell') }${btn('fx-gallery',ico('lotus')+'破境回顾','avCell')}</div>
+    ${latest?btn('releaseNotes','<strong>版本更新</strong><span>'+safe(latest[1])+'</span>','releaseLink'):''}
     ${window.YunLines?'<div class="rule"><span>网络线路</span>'+btn('lines','切换线路','btn smallbtn')+'</div>':''}
     ${boot?'<div class="rule"><span>启动与缓存</span>'+btn('loadReport','本次加载','btn smallbtn')+'</div>':''}
     <div class="rule"><span>修为圆满时</span>${toggle('auto','自动升重',s.auto)}</div>
     <div class="rule"><span>秘境通关或战败后</span>${toggle('repeat','自动连战',s.repeat)}</div>
     <div class="rule"><span>在线战斗倍速</span>${btn('speed',s.speed+' 倍速','btn smallbtn')}</div>
     <div class="rule"><span>角色形象 · ${s.sex==='female'?'女修':'男修'}</span>${btn('roles','切换形象','btn smallbtn')}</div>
-    <div class="rule"><span>恋爱对象 · ${s.sameSexRomance?'不限性别':'仅异性'}</span>${toggle('sameSexRomance','同性恋爱',s.sameSexRomance)}</div>
+    <div class="rule romanceRule"><span id="romanceLabel">恋爱对象</span>
+      <div class="romanceChoices" role="group" aria-labelledby="romanceLabel" aria-describedby="romanceHelp">${choices}</div>
+      <small id="romanceHelp">以当前形象为准。范围外的道友按好友相处，已有关系和加成保留。</small>
+    </div>
     ${cloud?'<div class="rule"><span>云端存档</span>'+btn('cloud-open',cloud.status(),'btn smallbtn')+'</div>':''}
     <p class="hint">${storageOK?'进度自动保存在当前浏览器。':'当前环境不能保存进度，请及时导出存档。'} 换设备或清理浏览器前请先备份。</p>
     ${originalSave()!==null?btn('raw-main','导出上次未通过校验的原档','link'):''}
     <div class="actions">${btn('export','导出存档')}${btn('import','导入存档')}${btn('guide','玩法介绍')}</div>
     <footer class="creator">Creator  <strong>SubwayXX</strong></footer>`,'settings');
+  if(returning)el.querySelector('[data-a=releaseNotes]')?.focus({preventScroll:true});
 }
 function guide(topic){
   const switching=el.open&&modal==='guide';
@@ -1521,6 +1562,7 @@ function act(a,id,target){
     case 'go':openView(target.dataset.id);if(s.quest===0)notify('点按下方「凝神吐纳」加速修炼');break;
     case 'close':close();break;
     case 'settings':settings();break;
+    case 'releaseNotes':if(modal==='settings')releaseNotes();break;
     case 'loadReport':loadReport();break;
     case 'guide':guide(target.dataset.id);break;
     case 'profile':showProfile();break;
@@ -1626,12 +1668,11 @@ function act(a,id,target){
       else if(G.autoDungeon(s))notify('在线连战 '+s.speed+' 倍，离线固定 1 倍');
       break;
     case 'auto':s.auto=!s.auto;G.ascend(s);if(modal==='settings')settings();else notify(s.auto?'小境界自动升重，大境界手动突破':'修为圆满后，可手动升重');break;
-    case 'sameSexRomance':{
-      if(modal!=='settings')break;
-      s.sameSexRomance=!s.sameSexRomance;
-      const scroll=el.scrollTop;
-      settings();el.scrollTop=scroll;
-      el.querySelector('[data-a=sameSexRomance]').focus({preventScroll:true});
+    case 'romanceTarget':{
+      const choice=target.dataset.id;
+      if(modal!=='settings'||!Object.keys(G.Bonds.romanceTargets).includes(choice))break;
+      s.romanceTarget=choice;
+      el.querySelectorAll('[data-a=romanceTarget]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.id===choice)));
       break;
     }
     case 'repeat':
@@ -1848,7 +1889,7 @@ function update(offline=away){
 }
 // Time, loot and lifecycle checkpoints live in update/save. Only pure UI commands
 // may omit the second write. New actions are persistent by default.
-const browse=new Set(('home zones travel adventure journey bag spells pills sect close guide task taskTab taskList taskBack settings loadReport profile aptInfo refine realms road rates fx-forgeWin fx-forgeFail '+
+const browse=new Set(('home zones travel adventure journey bag spells pills sect close guide task taskTab taskList taskBack settings releaseNotes loadReport profile aptInfo refine realms road rates fx-forgeWin fx-forgeFail '+
   'pillTab battleDoses askCraft x-askBrew x-attune x-exchange x-donate x-orderSize filter collection plans cores pace zone scout bagPage detail gearPlan vault relicGuide relicJump mode import export raw-main raw-back new-save '+
   'y-gallery y-enlarge y-browse y-whispers y-whisper y-whisperReply y-heart y-heartEnter y-heartChoice y-heartAgain y-read y-extra y-archive y-tab y-close y-intro y-introReply '+
   'y-filter y-choose y-shop y-links y-hero y-fast y-report y-worldList y-pickWorld y-rewardList y-focusMember y-swapMember').split(' '));
