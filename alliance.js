@@ -405,9 +405,9 @@ root.YunAlliance=function(node,m,sex,bench=false,readActor,onAction){
     }
     if(owner&&linked)painter.paint(pen,arts,p,owner,target,small,particles);
   }
-  let event,sequence,pausedAt=null,suspendedAt=null,disposed=false;
+  let event,sequence,pausedAt=null,suspendedAt=null,suspendedMs=0,disposed=false;
   const now=()=>performance.now();
-  let entrance=now();
+  const entrance=now();
   // A turn is atomic for saves but has separate, non-overlapping visual
   // actions. Use the room clock so suspending a tab also freezes the HUD.
   function show(data,fast,t){
@@ -454,18 +454,23 @@ root.YunAlliance=function(node,m,sex,bench=false,readActor,onAction){
   }
   const room={
     sky,bench,scene:bench?'试阵':sceneNames[m.kind],dirty:true,paused:false,fast:false,sleeping:false,
+    // Static renderers can sleep between the wind-up, impact and next cast.
+    get nextFrameAt(){
+      return sequence?event.at+event.duration*(event.state===event.before?event.contact:1):Infinity;
+    },
     dispatch(data,fast){
       if(disposed)return;
       pausedAt=null;room.fast=fast;
       sequence=world&&data.steps?.length?{steps:data.steps,index:0,finished:data.finished}:undefined;
-      show(sequence?sequence.steps[0]:data,fast,now());
+      // The UI pulse can return from a dialog before the renderer does.
+      show(sequence?sequence.steps[0]:data,fast,suspendedAt??now());
     },
     suspend(on){
       if(on){if(suspendedAt===null)suspendedAt=now();return}
       if(suspendedAt!==null){
         const delta=now()-suspendedAt;
         if(event)event.at+=delta;
-        entrance+=delta;
+        suspendedMs+=delta;
         if(pausedAt!==null)pausedAt+=delta;
         suspendedAt=null;room.dirty=true;
       }
@@ -508,6 +513,7 @@ root.YunAlliance=function(node,m,sex,bench=false,readActor,onAction){
     dots=!!o.dots;
     if(styleKey!==Number(dots)+2*Number(tall))bind(dots);
     const cue=event,bossStep=cue?.kind==='boss',attackStep=cue?.kind==='ally';
+    const pending=sequence&&cue.state===cue.before,holdPose=still&&pending;
     const progress=still||!cue?1:motion.progress(pausedAt??f.now,cue);
     // The shared solo track winds up in the first half and replies in the
     // second. A solo enemy step uses only the latter part, never a phantom hit.
@@ -520,7 +526,7 @@ root.YunAlliance=function(node,m,sex,bench=false,readActor,onAction){
     const tell=world&&p>.78&&!m.status&&planned;
     const aim=tell?unit((p-.78)/.22):move?unit(1-(p-.34)/.29):0;
     const locks=tell||move,small=fast||!o.quality||still;
-    const entry=world&&!m.turn&&!still?unit(((pausedAt??f.now)-entrance)/645):1;
+    const entry=world&&!m.turn&&!still?unit(((pausedAt??f.now)-entrance-suspendedMs)/645):1;
     const land=wave(entry,.51,1);
     const t=still?0:f.time,fx=(o.particles??1)*(fast?.55:1);
     const outgoing=!sequence||attackStep||combo||cue.kind==='status';
@@ -532,7 +538,7 @@ root.YunAlliance=function(node,m,sex,bench=false,readActor,onAction){
     labels=0;items.length=0;missing=false;
     const field=Math.max(height,360);
     put(background(),360,height/2,field*2+10,field+7);
-    const fall=cue?.defeated?(bossStep?unit((p-.66)/.33):unit((p-(dots ? .46 : .38))/.45)):Number(!view.hp);
+    const fall=!holdPose&&cue?.defeated?(bossStep?unit((p-.66)/.33):unit((p-(dots ? .46 : .38))/.45)):Number(!view.hp);
     const zoom=world&&!tall&&strike&&casting&&height<510?wave(p,.385,.846)*.46:0;
     const side=world?(tall?Math.min(480,height*.66):Math.min(444,height*.92))*(1+zoom):spar?214:267;
     const ex=world?(tall?374-23*counter:491-60*counter)+impact*13:544-107*counter+18*impact;
@@ -593,7 +599,10 @@ root.YunAlliance=function(node,m,sex,bench=false,readActor,onAction){
     for(const j of order){
       const u=view.team[j],a=cue?.poses?.[j]||cue?.actors[j]||idle[j],[x,y,size]=places[j];
       const lead=live&&(sequence?attackStep&&cue.slot===j:cue.focus===j||combo),k=u.id===8?10:u.role;
-      const state=motion.track(p,a,u.id===-1,lead,fast,o.fps);
+      // Between actions and before a static impact, pose from the visible
+      // health snapshot. The saved raid may already be a full turn ahead.
+      if(!cue||holdPose)idle[j].hp=u.hp;
+      const state=motion.track(p,holdPose?idle[j]:a,u.id===-1,lead,fast,o.fps);
       const {charge,run,fall:down,rise,recoil:flinch}=state;
       if(dots){
         const fallen=!u.hp&&!a.fall;
@@ -664,7 +673,7 @@ root.YunAlliance=function(node,m,sex,bench=false,readActor,onAction){
         if(!fast||j===cue.reply)scatter(cx+18,cy,Math.ceil(7*fx),unit((p-.61)/.34),9,58);
       }
       if(a.cast&&(p<.59||still))castName(j,a,cue,p,still,cy);
-      if(live){
+      if(live&&!pending){
         if(a.revive&&p<.58)caption(j+2,'复苏',x,y-size*.2,'#acffd6',1);
         else if(a.heal>0&&p<.53)caption(j+2,'+'+number(a.heal),x,y-size*(.16+p*.54),'#acffd6',wave(p,0,.53));
         else if((a.taken||a.hit)&&p>.57)caption(j+2,a.taken?'−'+number(a.taken):'格挡',cx,cy-15-60*(p-.57),'#ffcfbf',wave(p,.57,1));
@@ -681,9 +690,9 @@ root.YunAlliance=function(node,m,sex,bench=false,readActor,onAction){
         tag&&label?label+' · '+tag:tag||label;
       if(name&&!(world&&!tall&&tell))caption(0,name,360,world?height*.085:30,move&&p>.49?(move.blocked?'#baffdd':'#ffcf9b'):combo?'#ffe8a3':'#fff2cd',
         returning||move&&p>.49?wave(p,.49,.985):wave(p,0,.52));
-      if(bossStep&&p>.56&&(cue.stopped||cue.damage))
+      if(!pending&&bossStep&&p>.56&&(cue.stopped||cue.damage))
         caption(1,cue.stopped?'封招':'反震 −'+number(cue.damage),bx,base-30,'#ffe097',wave(p,.56,1));
-      if(outgoing&&p>.211&&p<.75)caption(1,cue.stopped?'封招':cue.rebirth?'涅槃':cue.damage?'−'+number(cue.damage):cue.before?.minions&&cue.before.minions>view.minions?'树卫':'护盾',world?bx:550,(world?base:95)-p*58,combo?'#ffe097':'#fff6d9',wave(p,.211,.75));
+      if(!pending&&outgoing&&p>.211&&p<.75)caption(1,cue.stopped?'封招':cue.rebirth?'涅槃':cue.damage?'−'+number(cue.damage):cue.before?.minions&&cue.before.minions>view.minions?'树卫':'护盾',world?bx:550,(world?base:95)-p*58,combo?'#ffe097':'#fff6d9',wave(p,.211,.75));
       glyph('glow',hue,world?bx:ex-55,world?by:ey-115,combo?249:157,.77*impact);
       glyph(star&&!combo?star[0]:effects[hue],hue,world?bx:ex-19,world?by:ey-118,combo?185:129,impact,.42-p*1.5);
       if(combo){
@@ -708,7 +717,7 @@ root.YunAlliance=function(node,m,sex,bench=false,readActor,onAction){
     if(still&&world&&cue&&(!m.status||sequence)&&!planned){
       const label=cue.chargeMove?.name||(cue.combo?B.comboName(m,readActor?.()):'');
       if(label)caption(0,label,360,height*.085,'#fff2cd',1);
-      if(cue.damage)caption(1,'−'+number(cue.damage),bx,by+side*.35,'#fff6d9',1);
+      if(cue.damage&&!pending)caption(1,'−'+number(cue.damage),bx,by+side*.35,'#fff6d9',1);
     }
     if(layer||owner||ally)effectsPass(f,cue,p,owner,ally,{x:ex+camX,y:ey-side*.46+camY,r:side*.38},fast||o.quality===0,fx);
     for(let j=0;j<badges.length;j++)badges[j].hidden=!(labels&(1<<j));
@@ -717,6 +726,8 @@ root.YunAlliance=function(node,m,sex,bench=false,readActor,onAction){
     room.sleeping=!sequence&&!missing&&bgReady&&(pausedAt!==null||!live&&(room.paused||!!m.status||still));
   }
   const release=driver.scenes.mount(room);
+  // Use this clock for the opening countdown and warnings between rounds.
+  if(world)release.clock=()=>(suspendedAt??now())-suspendedMs;
   // The low-frequency UI pulse also advances still/eco scenes.
   release.advance=advance;
   release.controls=(pause,fast)=>{

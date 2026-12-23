@@ -1029,8 +1029,8 @@ var YunBuild = (function(exports) {
     if (sp.heal) parts.push("为危者回复自身气血上限的 " + pct(sp.heal * rate));
     if (sp.rescue) parts.push("危者不足半血时再回复 " + pct(sp.rescue * rate));
     if (sp.leech) parts.push("命中灼烧目标时再回复 " + pct(sp.leech * rate));
-    if (sp.guard) parts.push("本轮自身减伤 " + pct(sp.guard * rate));
-    if (sp.reflect) parts.push("本轮反震所受伤害的 " + pct(sp.reflect * rate));
+    if (sp.guard) parts.push("敌方下次行动时自身减伤 " + pct(sp.guard * rate));
+    if (sp.reflect) parts.push("敌方下次行动时反震所受伤害的 " + pct(sp.reflect * rate));
     if (sp.stun) parts.push("每三轮的群攻或蓄势时可封招，全队传承每轮限一人封招");
     return parts.join("，");
   }
@@ -1039,8 +1039,8 @@ var YunBuild = (function(exports) {
     if (b.damage) parts.push("本次直伤提高 " + b.damage + "%");
     if (b.heal) parts.push("为危者回复自身气血上限的 " + b.heal + "%");
     if (b.guard) parts.push("为保护目标加盾，盾量为自身气血上限的 " + b.guard + "%");
-    if (b.protect) parts.push("本轮自身减伤 " + b.protect + "%");
-    if (b.reflect) parts.push("本轮反震所受伤害的 " + b.reflect + "%");
+    if (b.protect) parts.push("敌方下次行动时自身减伤 " + b.protect + "%");
+    if (b.reflect) parts.push("敌方下次行动时反震所受伤害的 " + b.reflect + "%");
     return parts.join("，");
   }
   function openingDelay(id) {
@@ -1169,7 +1169,7 @@ var YunBuild = (function(exports) {
     d.rescued = true;
     return Math.min(max - hp, Math.round(max * (reduced ? 0.125 : 0.25)));
   }
-  function treasureHit(x, r, n, max, direct) {
+  function treasureHit(x, r, n, max, direct, beforeHero = false) {
     var _a, _b;
     if (!x || n <= 0) return n;
     const a = x.art;
@@ -1184,7 +1184,7 @@ var YunBuild = (function(exports) {
       }
     }
     const e = x.echo;
-    if ((e == null ? void 0 : e.shell) && r < e.until) {
+    if ((e == null ? void 0 : e.shell) && r - (beforeHero ? 1 : 0) < e.until) {
       const blocked = Math.min(e.shell, n);
       e.shell -= blocked;
       n -= blocked;
@@ -1641,6 +1641,7 @@ var YunBuild = (function(exports) {
   function actInOrder(G, s, m, z, t, history, cue, armed, frames) {
     var _a, _b, _c, _d, _e;
     const sorted = ordered(m), q = m.moves;
+    const specialAttack = t % 3 === 0 || surgeAt(m, t) || !!cue;
     let afterBoss = false;
     let stop = false, resisted, heritageSeal = false;
     function seal(u) {
@@ -1687,7 +1688,6 @@ var YunBuild = (function(exports) {
     let aura = 0, protector, cast;
     let technique, chargeMove;
     function enemyTurn() {
-      var _a2;
       if (!m.hp || !alive(m).length) return;
       const hero = m.team[0];
       let defense = cast;
@@ -1697,8 +1697,10 @@ var YunBuild = (function(exports) {
           delete u.response;
           if (!u.hp) continue;
           if (u.role === 1 && !u.frozen) protector = u;
-          if (!i) defense = (_a2 = cast != null ? cast : previous) != null ? _a2 : G.raidGuard(m.magic, hero, t, t % 3 === 0 || surgeAt(m, t) || !!cue, m.phase > 0);
-          else if (previous) {
+          if (!i && !cast) {
+            const passive = G.raidGuard(m.magic, hero, t, specialAttack, m.phase > 0);
+            defense = previous ? { guard: passive.guard * previous.guard, reflect: previous.reflect, thorns: passive.thorns } : passive;
+          } else if (previous) {
             history[i].protect = 1 - previous.guard;
             history[i].reflect = previous.reflect;
           }
@@ -1748,12 +1750,13 @@ var YunBuild = (function(exports) {
         cast = G.raidCast(book, u, m.hp, m.max, special, {
           turn: t,
           frozen,
+          afterBoss,
           shield: m.shield,
           rage: m.phase > 0,
           def: m.rules === 75 ? worldDefense(z) : Math.round(m.power * 0.9),
           boss: m.kind !== 3,
           elite: false,
-          move: t % 3 === 0 || surgeAt(m, t) || !!cue || !!chargedMove(m)
+          move: specialAttack || !sorted && !!chargedMove(m)
         });
         if (afterBoss && u.hp) u.response = { guard: cast.guard, reflect: cast.reflect, thorns: cast.thorns };
         if (cast.frozen) {
@@ -1931,7 +1934,8 @@ var YunBuild = (function(exports) {
       const book = (_g = m.magic) != null ? _g : m.archived;
       if (v.id < 0 && (book == null ? void 0 : book.kit) && [1, 2, 7].includes(book.kit.artifact)) {
         const raw = Math.round(strike2 + (m.combo ? 0 : extra));
-        const remaining = treasureHit(book.kit, t, raw, v.max, history[slot].hit);
+        const beforeHero = ordered(m) && bossInitiative(z) > initiative(v.id);
+        const remaining = treasureHit(book.kit, t, raw, v.max, history[slot].hit, beforeHero);
         if (remaining < raw) write(m, "法宝抵挡 " + (raw - remaining));
         strike2 = remaining - (m.combo ? 0 : extra);
       }
@@ -2398,12 +2402,13 @@ var YunBuild = (function(exports) {
     } else if (live && m.turn + 2 <= m.cap && q.broken && q.used === q.broken && echoResult === void 0) return false;
     return true;
   }
+  const maxHeroReflect = 1.25 + 1.25 + 0.75 + 0.22;
   function validArts(m) {
     var _a, _b, _c, _d;
     const state = m.bossState;
     for (const u of m.team) {
       const r = u.response;
-      if (r !== void 0 && (!r || !ordered(m) || !m.turn || initiative(u.id) >= bossInitiative(m.target) || !Number.isFinite(r.guard) || r.guard < 0 || r.guard > 1 || !Number.isFinite(r.reflect) || r.reflect < 0 || r.reflect > 3 || !num(r.thorns, u.id < 0 ? u.max : 0) || r.seal !== void 0 && r.seal !== true)) return false;
+      if (r !== void 0 && (!r || !ordered(m) || !m.turn || initiative(u.id) >= bossInitiative(m.target) || !Number.isFinite(r.guard) || r.guard < 0 || r.guard > 1 || !Number.isFinite(r.reflect) || r.reflect < 0 || r.reflect > (u.id < 0 ? maxHeroReflect : 3) || !num(r.thorns, u.id < 0 ? u.max : 0) || r.seal !== void 0 && r.seal !== true)) return false;
     }
     if (m.team[0].arts === void 0) return state === void 0 && m.team.every((u) => u.arts === void 0);
     if (m.kind === 0 && m.formation === void 0) {

@@ -1404,7 +1404,7 @@
       support.notes.push('灼烧 '+burn);
       if(--b.ember.turns===0)delete b.ember;
     }
-    if(s.sect===3)support.guard*=.92;
+    if(s.sect===3&&!target.afterBoss)support.guard*=.92;
     if(!skill){
       // An imposed seal is not a voluntary basic attack. Keep the charge for the next one.
       if(!target.sealed&&b.weave?.echo){
@@ -1559,12 +1559,13 @@
     if(skill)b.cd[id]=skill.cd;
     if(d)Combat.finishAction(d,!!skill,f.active,b.cd,aid.notes);
     return {...aid,id,critical,damage,heal,extra:p.atk*art.mul+art.burn,burning:!!(b.ember||art.burn),
-      guard:aid.guard*(f.divinity?Combat.robeGuard(f.divinity,b.turn):f.relics[1] ? .8 : 1),pierced,stun:!!(skill?.stun||art.freeze||aid.stun)};
+      guard:target.afterBoss?aid.guard:aid.guard*(f.divinity?Combat.robeGuard(f.divinity,b.turn):f.relics[1] ? .8 : 1),pierced,stun:!!(skill?.stun||art.freeze||aid.stun)};
   }
-  // A fast enemy can reach the hero before the first cast. Evaluate only
-  // passive defense on a disposable kit, without rolling or spending a charge.
+  // Read passive defense on a disposable kit, without rolling or spending a
+  // charge. A delayed robe shadow belongs to the hero's next action.
   function raidGuard(book,u,turn,move,rage){
     const kit=book.kit,copy={...kit,echo:kit.echo&&{...kit.echo}};
+    if(copy.echo)delete copy.echo.robe;
     const stats={...book.stats,hp:u.max,atk:u.atk};
     const b={hp:u.hp,turn,round:turn,cd:book.cd.slice(),rage};
     const aid=X.support({...book,kit:copy},b,stats,false,{boss:true,move,frozen:true});
@@ -1576,7 +1577,7 @@
   function raidCast(book,u,enemy,max,sealed,info={}){
     const b={hp:u.hp,enemy,cd:book.cd,ember:book.ember,weave:book.weave,turn:info.turn||1,
       round:info.turn||1,ward:info.shield||0,rage:!!info.rage};
-    const target={boss:info.boss??true,elite:!!info.elite,move:!!info.move,sealed,ban:!!info.ban,reduced:!!info.reduced};
+    const target={boss:info.boss??true,elite:!!info.elite,move:!!info.move,sealed,ban:!!info.ban,reduced:!!info.reduced,afterBoss:!!info.afterBoss};
     const f={...book,stats:{...book.stats,hp:u.max,atk:u.atk}};
     if(info.reduced)b.mutation=4;
     if(info.frozen&&Combat.deflect(f.kit,b.round,'freeze'))target.mirrored=true;
@@ -1584,7 +1585,7 @@
       target.frozen=true;
       // Passive defenses remain active, without spending a skill, a cooldown or a roll.
       const aid=X.support(f,{...b,cd:b.cd.slice()},f.stats,false,target);
-      const guard=aid.guard*(f.divinity?Combat.robeGuard(f.divinity,b.turn):f.relics[1] ? .8 : 1)*(f.sect===3 ? .92 : 1);
+      const guard=target.afterBoss?aid.guard:aid.guard*(f.divinity?Combat.robeGuard(f.divinity,b.turn):f.relics[1] ? .8 : 1)*(f.sect===3 ? .92 : 1);
       return {frozen:true,guard,reflect:aid.reflect,thorns:aid.thorns,damage:0,heal:0,stun:false,critical:false,notes:[]};
     }
     if(sealed&&Combat.deflect(f.kit,b.round,'seal')){target.sealed=false;target.mirrored=true}

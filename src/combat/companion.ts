@@ -76,8 +76,8 @@ function description(sp:Art){
   if(sp.heal)parts.push('为危者回复自身气血上限的 '+pct(sp.heal*rate));
   if(sp.rescue)parts.push('危者不足半血时再回复 '+pct(sp.rescue*rate));
   if(sp.leech)parts.push('命中灼烧目标时再回复 '+pct(sp.leech*rate));
-  if(sp.guard)parts.push('本轮自身减伤 '+pct(sp.guard*rate));
-  if(sp.reflect)parts.push('本轮反震所受伤害的 '+pct(sp.reflect*rate));
+  if(sp.guard)parts.push('敌方下次行动时自身减伤 '+pct(sp.guard*rate));
+  if(sp.reflect)parts.push('敌方下次行动时反震所受伤害的 '+pct(sp.reflect*rate));
   if(sp.stun)parts.push('每三轮的群攻或蓄势时可封招，全队传承每轮限一人封招');
   return parts.join('，');
 }
@@ -86,8 +86,8 @@ function bonusText(b:Bonus){
   if(b.damage)parts.push('本次直伤提高 '+b.damage+'%');
   if(b.heal)parts.push('为危者回复自身气血上限的 '+b.heal+'%');
   if(b.guard)parts.push('为保护目标加盾，盾量为自身气血上限的 '+b.guard+'%');
-  if(b.protect)parts.push('本轮自身减伤 '+b.protect+'%');
-  if(b.reflect)parts.push('本轮反震所受伤害的 '+b.reflect+'%');
+  if(b.protect)parts.push('敌方下次行动时自身减伤 '+b.protect+'%');
+  if(b.reflect)parts.push('敌方下次行动时反震所受伤害的 '+b.reflect+'%');
   return parts.join('，');
 }
 // Stagger the opening turns as in pre-20.77 parties. Later cooldowns run independently.

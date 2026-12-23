@@ -730,13 +730,20 @@ function start(read,sample=()=>{}){
     const still=(reduced||o.eco)&&!stage;
     const fps=o.fps;
     const dt=now-last;
+    // A short world-boss action may fit entirely between two static frames.
+    // Wake at its next visible change while keeping other scenes throttled.
+    function nextFrame(delay){
+      if(!reduced&&!o.eco){requestAnimationFrame(loop);return}
+      const pending=(party?.nextFrameAt??Infinity)-now;
+      setTimeout(()=>requestAnimationFrame(loop),Math.min(delay,Math.max(0,pending)));
+    }
     // Deliver a newly loaded cel on the next frame, including static mode.
     const mob=stage&&!party?stage.parentElement.dataset.mob:undefined;
     const stillRole=still?s.sex+Math.floor(s.lv/9):null;
     const unchanged=paintedVersion===sheetVersion&&(stage?lastMob===mob:lastStill===stillRole);
-    if(canvas===previousTarget&&!party?.dirty&&(dt<1000/fps-1||unchanged&&(reduced||still)&&dt<900)){
-      if(reduced||o.eco)setTimeout(()=>requestAnimationFrame(loop),still?180:o.eco?12:200);
-      else requestAnimationFrame(loop);
+    const due=(reduced||o.eco)&&party?.nextFrameAt<=now;
+    if(canvas===previousTarget&&!party?.dirty&&!due&&(dt<1000/fps-1||unchanged&&(reduced||still)&&dt<900)){
+      nextFrame(still?180:o.eco?12:200);
       return;
     }
     if(!reduced)clock+=Math.min(dt,90)/1000;
@@ -762,8 +769,7 @@ function start(read,sample=()=>{}){
         paintedVersion=sheetVersion;lastMob=mob;
       }
       if(frame&&root.YunBattle?.frame(frame,party?(party.fast?3:1):s.speed,!!modal||!!party?.paused)){
-        if(reduced||o.eco)setTimeout(()=>requestAnimationFrame(loop),o.eco?46:300);
-        else requestAnimationFrame(loop);
+        nextFrame(o.eco?46:300);
         return;
       }
       const g=target(canvas,w,h,dpr);
@@ -787,8 +793,7 @@ function start(read,sample=()=>{}){
         lastStill=stillRole;paintedVersion=sheetVersion;
       }
     }
-    if(reduced||o.eco)setTimeout(()=>requestAnimationFrame(loop),still?180:o.eco?46:300);
-    else requestAnimationFrame(loop);
+    nextFrame(still?180:o.eco?46:300);
   }
   requestAnimationFrame(loop);
   return {inhale(){data.tap=performance.now()}};

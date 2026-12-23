@@ -106,21 +106,23 @@
     const e = a.form === void 0 ? {} : (_b = x.echo) != null ? _b : x.echo = {};
     if (t === 1) {
       if (i === 0 || i === 3) delete e.count;
-      if (i === 2) delete e.first;
+      if (i === 2 && !target.afterBoss) delete e.first;
       if (i === 5) {
         delete e.ring;
         delete e.robe;
       }
     }
     const cast = target.spell !== void 0;
-    if (i === 1 && a.shelter && b.hp < p.hp * 0.5) {
-      aid.guard *= 1 - a.shelter;
-      aid.notes.push("丹灵护心");
-    }
-    if (i === 2) aid.guard *= 1 - a.guard;
-    if (i === 3 && x.soul && r % a.period === 0) {
-      aid.guard *= 0.82;
-      aid.notes.push("魂衣");
+    if (!target.afterBoss) {
+      if (i === 1 && a.shelter && b.hp < p.hp * 0.5) {
+        aid.guard *= 1 - a.shelter;
+        aid.notes.push("丹灵护心");
+      }
+      if (i === 2) aid.guard *= 1 - a.guard;
+      if (i === 3 && x.soul && r % a.period === 0) {
+        aid.guard *= 0.82;
+        aid.notes.push("魂衣");
+      }
     }
     if (i === 5 && e.robe) {
       aid.guard *= 1 - e.robe;
@@ -278,7 +280,7 @@
         break;
     }
   }
-  function treasureHit(x, r, n, max, direct) {
+  function treasureHit(x, r, n, max, direct, beforeHero = false) {
     var _a, _b;
     if (!x || n <= 0) return n;
     const a = x.art;
@@ -293,7 +295,7 @@
       }
     }
     const e = x.echo;
-    if ((e == null ? void 0 : e.shell) && r < e.until) {
+    if ((e == null ? void 0 : e.shell) && r - (beforeHero ? 1 : 0) < e.until) {
       const blocked = Math.min(e.shell, n);
       e.shell -= blocked;
       n -= blocked;

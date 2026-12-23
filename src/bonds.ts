@@ -44,6 +44,8 @@ function validCharges(m:M.Match,q:M.BossProgress){
   }else if(live&&m.turn+2<=m.cap&&q.broken&&q.used===q.broken&&echoResult===undefined)return false;
   return true;
 }
+// The hero and a wild pet can both cast 天罡震岳 alongside 焰铠 and the awakened tower.
+const maxHeroReflect=1.25+1.25+.75+.22;
 // The encounter snapshot is authoritative even if a player changes a loadout
 // or gains affinity while the fight is put away. Older encounters have none
 // of these fields and keep their original rotation through settlement.
@@ -52,7 +54,8 @@ function validArts(m:M.Match){
   for(const u of m.team){
     const r=u.response;
     if(r!==undefined&&(!r||!P.ordered(m)||!m.turn||P.initiative(u.id)>=P.bossInitiative(m.target)||
-       !Number.isFinite(r.guard)||r.guard<0||r.guard>1||!Number.isFinite(r.reflect)||r.reflect<0||r.reflect>3||
+       !Number.isFinite(r.guard)||r.guard<0||r.guard>1||
+       !Number.isFinite(r.reflect)||r.reflect<0||r.reflect>(u.id<0?maxHeroReflect:3)||
        !num(r.thorns,u.id<0?u.max:0)||r.seal!==undefined&&r.seal!==true))return false;
   }
   if(m.team[0]!.arts===undefined)return state===undefined&&m.team.every(u=>u.arts===undefined);

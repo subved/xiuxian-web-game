@@ -917,7 +917,7 @@ function create(rewardDivisor=1){
   }
   function support(s,b,st,critical,target){
     const x=s.kit||combatKit(s),id=x.companion,t=b.round,style=x.passive,art=x.art,origin=x.origin;
-    let damage=0,healing=0,stun=false,guard=1,thorns=0;
+    let damage=0,healing=0,stun=false,guard=1,castGuard=1,thorns=0;
     const notes=[];
     const hit=(name,k)=>{damage+=Math.round(st.atk*k);notes.push(name)};
     if(x.style===0&&t%3===0)hit('剑气',style.blade);
@@ -948,7 +948,7 @@ function create(rewardDivisor=1){
         if(id===1&&move)guard*=.78;
         if(id===2&&b.hp<st.hp/2)guard*=.75;
         if(id===3&&critical){
-          hit('裂甲',x.pet*1.45);guard*=.80;
+          hit('裂甲',x.pet*1.45);castGuard*=.80;
           if(b.ward)damage+=Math.floor(b.ward*.70);
         }
         if(id===4&&b.rage)guard*=.88;
@@ -964,9 +964,12 @@ function create(rewardDivisor=1){
         if(id===5)healing+=.035;
       }
     }
-    const aid={damage,healing,stun,guard,thorns,reflect:art.reflect||0,notes};
+    // Only reduction triggered by the actual cast follows a late action.
+    // The enemy evaluates passive reduction and thorns on its own turn.
+    if(target?.afterBoss){guard=1;thorns=0}
+    const aid={damage,healing,stun,guard:guard*castGuard,thorns,reflect:art.reflect||0,notes};
     if(x.artifact>=0)root.YunCombat.treasureSupport(x,b,st,critical,target||{},s.active||[],aid);
-    if(x.gold)aid.guard*=goldGuard;
+    if(x.gold&&!target?.afterBoss)aid.guard*=goldGuard;
     return aid;
   }
   const towerZone=n=>Math.min(9,Math.floor((n-1)/8));

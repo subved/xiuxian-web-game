@@ -5,10 +5,10 @@ const fs=require('node:fs'),vm=require('node:vm'),path=require('node:path');
 const base=path.resolve(process.env.GAME_DIST||path.join(__dirname,'..'));
 const G=require(path.join(base,'world.js')),B=G.Bonds;
 const read=f=>fs.readFileSync(path.join(base,f),'utf8');
-function setup(fps=60,active,speed=3,withSound=false,partySize=5){
+function setup(fps=60,active,speed=3,withSound=false,partySize=5,{eco=false,reduced=false}={}){
   const start=1700000000000;
   const s=G.fresh(start,()=>.4);
-  G.chooseRole(s,'male','行舟');s.lv=80;s.auto=false;s.speed=speed;
+  G.chooseRole(s,'male','行舟');s.lv=80;s.auto=false;s.speed=speed;s.reduced=reduced;
   if(active){for(const id of active)s.known[id]=5;s.active=active}
   // Protective gear plus the healing loadout can survive all 30 counters.
   s.paths.style=2;s.paths.mastery[2]=10;s.sect=2;
@@ -23,7 +23,7 @@ function setup(fps=60,active,speed=3,withSound=false,partySize=5){
   const get=q=>document.querySelector(q);
   for(const d of document.querySelectorAll('dialog')){d.showModal=()=>d.open=true;d.close=()=>d.open=false}
   const urls=[],poses=new Map(),timeouts=[];
-  let now=0,interval,step,frame,settings={name:'高清',fps,shake:true,quality:1,dpr:1.5,preset:-1,particles:.75};
+  let now=0,interval,step,frame,settings={name:'高清',fps,shake:true,quality:1,dpr:1.5,preset:-1,particles:.75,eco};
   const window={Yun:G,devicePixelRatio:3,addEventListener(){},Image:class {
     set src(url){
       urls.push(url);this.url=url;this.naturalHeight=336;this.naturalWidth=url.includes('/bonds/b')?1008:url.includes('/bonds/a')?1248:1344;this.onload();
@@ -72,7 +72,7 @@ function setup(fps=60,active,speed=3,withSound=false,partySize=5){
   };
   click('#nav-zones');click('page',4);
   let next=step;
-  if(!withSound)window.YunScenery.start(()=>({view:'bonds',state:s,settings,reduced:false,paused:false,modal:''}));
+  if(!withSound)window.YunScenery.start(()=>({view:'bonds',state:s,settings,reduced,paused:false,modal:''}));
   const events=[];
   const mount=ctrl.scenes.mount;
   ctrl.scenes.mount=room=>{
@@ -89,7 +89,7 @@ function setup(fps=60,active,speed=3,withSound=false,partySize=5){
       if(render&&frame){const fn=frame;frame=null;fn(now)}
     }while(now<end);
   }
-  return {audio,ctrl,scene,click,get,state,tick,poses,events,urls,art:window.YunScenery,settings};
+  return {audio,ctrl,scene,click,get,state,tick,poses,events,urls,art:window.YunScenery,motion:window.YunMotion,settings};
 }
 test('V20.65 旧战斗恢复对照，70 组挂机、280 场试炼与 2604 个结算回合',()=>{
   assert.deepEqual(require('./combat-equivalence.cjs').compare(base,true),{
@@ -298,6 +298,60 @@ test('二至五人，常速和快进逐帧最多一个出招者，首领按身�
     assert.equal(t.events[0].actors.length,size);
     assert.equal(names.length,size);
     assert.deepEqual(order,[4,1,0,-1,2,3].filter(i=>i<size));
+  }
+});
+
+test('常速和快进的招式、飘字与气血同步，省电和减少动态保留每次施法',()=>{
+  for(const profile of [{},{eco:true},{reduced:true}])for(const speed of [1,3]){
+    const t=setup(30,[12,6,13],speed,true,5,profile),{get,click}=t;
+    click('rehearse',6);click('sim',6);
+    const damage=()=>Array.from(get('.yStrikes').querySelectorAll('span:not([hidden])')).some(el=>el.textContent.startsWith('−'));
+    waitUntil(t,()=>get('.yCastName:not([hidden])'));
+    if(speed===1){
+      assert.equal(get('.yGates>i').style.width,'100%');
+      assert.equal(damage(),false);
+    }
+    waitUntil(t,damage,500);
+    assert.notEqual(get('.yGates>i').style.width,'100%');
+    assert.match(get('.yRaidTicker span').textContent,/凤火燎原.*−/);
+    const {names,order}=watchOpening(t);
+    assert.deepEqual(names,['凤火燎原','追风剑式','焚心诀','春回百脉','镇关玄壁']);
+    assert.deepEqual(order,[4,1,0,-1,2,3]);
+  }
+});
+
+test('开场和杀招预警时查看战况，返回后保留剩余时间，不重复等待弹窗时长',()=>{
+  const t=setup(30,[12,6,13],3,true),{click,tick,events,audio,get}=t;
+  click('rehearse',6);click('sim',6);
+  tick(700);click('details');tick(6077);click('close');
+  tick(650);assert.equal(events.length,0);
+  waitUntil(t,()=>audio.rounds.length===1,900);
+  waitUntil(t,()=>audio.rounds.length===2,350);
+  waitUntil(t,()=>!get('#yTell').hidden,20000);
+  const turn=events.length,warning=get('#yTell').textContent;
+  click('details');tick(6100);click('close');tick(450);
+  assert.equal(events.length,turn);
+  assert.equal(get('#yTell').hidden,false);
+  assert.equal(get('#yTell').textContent,warning);
+  waitUntil(t,()=>events.length===turn+1,850);
+});
+
+test('首领蓄势期间倒下的同伴保持倒地，画面与阵容气血一致',()=>{
+  const t=setup(30,[12,6,13],3,true),{motion,get,click,events,scene}=t;
+  const track=motion.track,poses=new Map();
+  motion.track=(p,a,...args)=>{
+    const state=track(p,a,...args);
+    poses.set(a.id,state);
+    return state;
+  };
+  click('rehearse',6);click('sim',6);
+  waitUntil(t,()=>!get('#yTell').hidden&&!scene().dirty,20000);
+  const actors=events.at(-1).actors;
+  assert.ok(actors.some(a=>!a.hp));
+  const chips=get('.yLineup').querySelectorAll('span');
+  for(const [i,a] of actors.entries()){
+    assert.equal(chips[i].classList.contains('down'),!a.hp);
+    assert.equal(poses.get(a.id).fall,Number(!a.hp));
   }
 });
 

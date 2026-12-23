@@ -23,7 +23,7 @@ export interface World {
   partyArts(s:Character):Magic;
   raidGuard(book:Magic,hero:Unit,turn:number,move:boolean,rage:boolean):Defense;
   raidCast(book:Magic,hero:Unit,hp:number,max:number,sealed:boolean,
-    target:{turn:number;frozen?:boolean;shield:number;rage:boolean;def:number;boss:boolean;elite:boolean;move:boolean}):Cast;
+    target:{turn:number;frozen?:boolean;afterBoss?:boolean;shield:number;rage:boolean;def:number;boss:boolean;elite:boolean;move:boolean}):Cast;
   stats(s:Character):{hp:number;atk:number;def:number;crit:number;power:number};
   X:{
     guardian(floor:number,legacy?:boolean):{hp:number;atk:number};

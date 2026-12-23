@@ -1246,6 +1246,7 @@ function create({G,read,travelPanel,travelScene,markSection,btn,popup,close,noti
   // Keep the last action out of the save. Reopening a raid only displays
   // the next queued action; reloading a report should not replay the hit.
   let lastMove,playing;
+  const battleClock=()=>dispose?.clock?.()??performance.now();
   function actionName(step,m){
     if(step.kind==='combo')return B.comboName(m,read())+' · 合击';
     if(step.kind==='status')return '持续伤害';
@@ -1261,7 +1262,7 @@ function create({G,read,travelPanel,travelScene,markSection,btn,popup,close,noti
     if(!step){
       playing=undefined;
       const warning=B.preview(m)||B.surgeAt(m);
-      until=performance.now()+(warning?(fast?665:1550):(fast?45:130));
+      until=battleClock()+(warning?(fast?665:1550):(fast?45:130));
       updateFight(m);
       return;
     }
@@ -1458,7 +1459,7 @@ function create({G,read,travelPanel,travelScene,markSection,btn,popup,close,noti
     else{
       if(!practice)fast=read().speed===3;
       const m=match();
-      until=performance.now()+(worldStage(m)&&B.preview(m)?fast?900:2200:1600);
+      until=battleClock()+(worldStage(m)&&B.preview(m)?fast?900:2200:1600);
     }
     if(box.hidden||!box.classList.contains('bondSheet'))openView('bonds');
     else draw(true);
@@ -1504,7 +1505,7 @@ function create({G,read,travelPanel,travelScene,markSection,btn,popup,close,noti
     if(practice){benchPulse();return}
     const m=data().raid;
     if(playing){dispose.advance();return}
-    if(page===7&&m&&!m.status&&performance.now()>=until)advance();
+    if(page===7&&m&&!m.status&&battleClock()>=until)advance();
     else draw();
   }
   function advance(){
@@ -1516,7 +1517,7 @@ function create({G,read,travelPanel,travelScene,markSection,btn,popup,close,noti
     const m=data().raid;
     if(playing){save();return}
     const armed=worldStage(m)?B.preview(m):!m.status&&B.chargedMove(m)&&!B.surgeAt(m);
-    changed=true;until=performance.now()+(armed?(fast?900:2200):(fast?340:1130));draw();save();
+    changed=true;until=battleClock()+(armed?(fast?900:2200):(fast?340:1130));draw();save();
     if(resolved&&worldFight()===m)onWorldRound?.(m,resolved,fast,!!armed);
   }
   function handle(k,id,target){

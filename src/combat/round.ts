@@ -2,7 +2,7 @@ import {roster,linkKinds} from '../affinity/roster';
 import type {Character,World,Unit,Match,Cast,Defense} from '../affinity/model';
 import {robeHit,rescue} from './divinity';
 import {borrow,repaid,treasureHit} from './treasure';
-import {ordered,worldOrder} from './initiative';
+import {ordered,worldOrder,initiative,bossInitiative} from './initiative';
 import {worldDefense,stageRaise} from './world';
 import {bosses,comboName} from './catalog';
 import {companionCast,companionEffect} from './companion';
@@ -147,6 +147,8 @@ function recordActions(m:Match,history:History){
 function actInOrder(G:World,s:Character,m:Match,z:number,t:number,history:History,cue:Preview|undefined,
   armed:Move|undefined,frames?:ReturnType<typeof recordActions>){
   const sorted=ordered(m),q=m.moves;
+  // A threshold crossed by a faster ally is a warning for next round.
+  const specialAttack=t%3===0||surgeAt(m,t)||!!cue;
   let afterBoss=false;
   let stop=false,resisted:Unit|undefined,heritageSeal=false;
   // The hero's skill and support effects are already folded into cast.stun.
@@ -192,7 +194,13 @@ function actInOrder(G:World,s:Character,m:Match,z:number,t:number,history:Histor
         // Interception is a passive stance. Active shields and on-cast
         // defenses must wait for the tank's actual action.
         if(u.role===1&&!u.frozen)protector=u;
-        if(!i)defense=cast??previous??G.raidGuard(m.magic!,hero,t,t%3===0||surgeAt(m,t)||!!cue,m.phase>0);
+        if(!i&&!cast){
+          // Evaluate opening, low-HP and special-move passives at the hit.
+          // A late cast carries its active guard and total reflection rate
+          // (including the fixed artifact bonus), never last round's passives.
+          const passive=G.raidGuard(m.magic!,hero,t,specialAttack,m.phase>0);
+          defense=previous?{guard:passive.guard*previous.guard,reflect:previous.reflect,thorns:passive.thorns}:passive;
+        }
         else if(previous){
           history[i]!.protect=1-previous.guard;
           history[i]!.reflect=previous.reflect;
@@ -238,8 +246,8 @@ function actInOrder(G:World,s:Character,m:Match,z:number,t:number,history:Histor
     const debt=u.id<0&&book.kit?.echo?.owed;
     if(u.id<0){
       cast=G.raidCast(book,u,m.hp,m.max,special,{
-        turn:t,frozen,shield:m.shield,rage:m.phase>0,def:m.rules===75?worldDefense(z):Math.round(m.power*.9),
-        boss:m.kind!==3,elite:false,move:t%3===0||surgeAt(m,t)||!!cue||!!chargedMove(m)
+        turn:t,frozen,afterBoss,shield:m.shield,rage:m.phase>0,def:m.rules===75?worldDefense(z):Math.round(m.power*.9),
+        boss:m.kind!==3,elite:false,move:specialAttack||(!sorted&&!!chargedMove(m))
       });
       if(afterBoss&&u.hp)u.response={guard:cast.guard,reflect:cast.reflect,thorns:cast.thorns};
       if(cast.frozen){frames?.add('frozen',slot);continue}
@@ -380,7 +388,8 @@ function retaliate(m:Match,z:number,t:number,aura:number,protector:Unit|undefine
     const book=m.magic??m.archived;
     if(v.id<0&&book?.kit&&[1,2,7].includes(book.kit.artifact)){
       const raw=Math.round(strike+(m.combo?0:extra));
-      const remaining=treasureHit(book.kit,t,raw,v.max,history[slot]!.hit);
+      const beforeHero=ordered(m)&&bossInitiative(z)>initiative(v.id);
+      const remaining=treasureHit(book.kit,t,raw,v.max,history[slot]!.hit,beforeHero);
       if(remaining<raw)write(m,'法宝抵挡 '+(raw-remaining));
       // The surge is added separately below. Retain the attack as one hit
       // for the tower's single-hit threshold and the shield's capacity.

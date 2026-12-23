@@ -101,6 +101,30 @@ test('灵宠战前功法锁定，换招不干扰秘境和世界首领，战后�
   assert.deepEqual(cast.notes,['协击']);
   assert.equal(k.kit.wild.cd,0);
 });
+test('后手焰铠、主宠天罡震岳与法宝反震可叠到 347%，续战不丢失也不重复',()=>{
+  for(const tower of [false,true]){
+    const s=owner(),x=s.paths;
+    s.lv=80;s.active=[12,20];companion(s,1,{arts:[20],spell:20});
+    if(tower){x.artifact=2;x.artOwned[2]=true;x.spirits[2]=true;x.artLv=10}
+    B.meet(s,0);Object.assign(s.bonds.people[0],{chapter:3,points:200});assert.ok(B.join(s,0));
+    assert.ok(B.begin(G,s,0,5,0,true));
+    assert.ok(B.turn(G,s));assert.ok(B.turn(G,s));
+    const hero=s.bonds.raid.team[0];
+    assert.ok(Math.abs(hero.response.reflect-(tower?3.47:3.25))<1e-10);
+    const resumed=reload(s);
+    for(const value of [-.01,3.471,'3.47',null]){
+      const bad=structuredClone(s);bad.bonds.raid.team[0].response.reflect=value;
+      assert.throws(()=>reload(bad),{code:'SAVE_VALIDATE'});
+    }
+    const rate=hero.response.reflect;
+    let boss;
+    assert.ok(B.turn(G,s));assert.ok(B.turn(G,resumed,false,e=>boss=e.steps.find(a=>a.kind==='boss')));
+    assert.ok(boss.actors[0].taken>0);
+    assert.equal(boss.damage,Math.round(boss.actors[0].taken*rate));
+    assert.deepEqual(resumed.bonds.raid,s.bonds.raid);
+    assert.equal(hero.response.reflect,tower?.22:0);
+  }
+});
 test('奇遇宠存档校验覆盖来源、偷师、故事、出战身份与战斗冷却',()=>{
   const s=owner(),i=companion(s);assert.equal(G.start(s,0),'');
   for(const edit of [

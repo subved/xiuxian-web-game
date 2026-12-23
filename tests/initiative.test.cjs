@@ -104,6 +104,84 @@ test('体修后手传承的减伤和反震保护下一轮，读档后精确到�
   assert.equal(tank.response,undefined);
 });
 
+test('后手主角的逐风只护首轮，霜缚只护招式轮，主动减伤仍作用于下一击',()=>{
+  for(const companion of [0,1]){
+    const s=raid(2,[2],[20]),m=s.bonds.raid;
+    Object.assign(m.magic.kit,{companion,grown:true,pet:0});
+    const burn=m.team[0].max*.035,normal=burn+m.power*1.22*1.1,group=burn+m.power*.84*1.05;
+    // 朱雀首轮只灼烧主角。主角施放的天罡震岳从第二轮生效。
+    assert.equal(next(s).actors[0].taken,Math.round(burn*(companion===0?.65:1)));
+    const resumed=reload(s),second=next(s);
+    assert.deepEqual(next(resumed),second);
+    assert.equal(second.actors[0].taken,Math.round(normal*.8));
+    assert.equal(second.steps[0].damage,Math.round(second.actors[0].taken*1.25));
+    assert.equal(next(s).actors[0].taken,Math.round(group*(companion===1?.78:1)));
+    assert.equal(next(s).actors[0].taken,Math.round(normal));
+  }
+});
+
+test('快于主角的道友压过血线时，霜缚不会把当轮普攻误认成下轮的蓄势招式',()=>{
+  const s=raid(6,[0]),m=s.bonds.raid;
+  m.turn=1;m.hp=Math.ceil(m.max*.65)+1;
+  m.teamDamage=m.team[0].dealt=m.max-m.hp;
+  const bare=structuredClone(s);
+  Object.assign(m.magic.kit,{companion:1,grown:true,pet:0});
+  const plain=next(s);
+  assert.deepEqual(order(plain),[1,0,-1]);
+  assert.equal(plain.steps[0].view.moves.reached,1);
+  assert.equal(plain.chargeMove,undefined);
+  assert.equal(plain.actors[0].taken,next(bare).actors[0].taken);
+  const charged=next(s);
+  assert.equal(charged.chargeMove.kind,'health');
+  assert.ok(charged.actors[0].taken<next(bare).actors[0].taken);
+});
+
+function treasure(s,id,form){
+  s.paths.artOwned.fill(true);s.paths.artLv=10;
+  const art=G.X.artifactStats(s,id,form);
+  Object.assign(s.bonds.raid.magic.kit,{artifact:id,art});
+  return art;
+}
+test('流火散钱的单轮阴钱盾在后手施放后，能抵挡下一击且可读档',()=>{
+  const s=raid(2,[2]),m=s.bonds.raid,art=treasure(s,7,1);
+  m.magic.seed=3; // 第一轮阴面，第二轮阳面
+  next(s);
+  const shell=Math.round(m.team[0].max*art.shield);
+  assert.equal(m.magic.kit.echo.shell,shell);
+  const resumed=reload(s),second=next(s);
+  assert.deepEqual(next(resumed),second);
+  assert.equal(second.actors[0].taken,Math.round(m.team[0].max*.035+m.power*1.22*1.1)-shell);
+  assert.equal(m.magic.kit.echo.shell,0);
+});
+
+test('后手凝露护盾在随后的两轮抵挡伤害，第三轮即使有余量也会失效',()=>{
+  const s=raid(2,[2]),m=s.bonds.raid;
+  treasure(s,1,1);
+  m.turn=3;m.charge=2; // 第五轮合击抵消天威，保留足够盾量以检查到期时间。
+  next(s);
+  assert.ok(m.magic.kit.echo.shell>0);
+  const resumed=reload(s);
+  assert.equal(next(resumed).actors[0].taken,0);
+  assert.equal(next(resumed).actors[0].taken,0);
+  assert.ok(resumed.bonds.raid.magic.kit.echo.shell>0);
+  assert.equal(next(resumed).actors[0].taken,Math.round(m.team[0].max*.035));
+});
+
+test('寒甲只挡第一次直接攻击，后手行动不会重置，朱雀的单独灼烧不消耗寒甲',()=>{
+  const s=raid(5,[2]),m=s.bonds.raid,art=treasure(s,2,1);
+  m.team[1].hp=0; // 烛九阴开场直接命中主角。
+  const raw=Math.round(m.power*1.22*1.1*(1-art.guard));
+  assert.equal(next(s).actors[0].taken,raw-Math.round(raw*art.cold));
+  assert.equal(m.magic.kit.echo.first,true);
+  assert.equal(next(reload(s)).actors[0].taken,raw);
+  const fire=raid(2,[2]),kit=fire.bonds.raid.magic.kit;
+  treasure(fire,2,1);
+  const first=next(fire).actors[0];
+  assert.ok(!first.hit&&first.taken>0);
+  assert.ok(!kit.echo.first);
+  assert.ok(next(fire).actors[0].hit&&kit.echo.first);
+});
+
 test('旧战斗结算顺序保留，非法身法标记和伪造的跨轮效果被拒绝',()=>{
   const s=raid(6),m=s.bonds.raid;
   delete m.bossState.initiative;

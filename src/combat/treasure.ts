@@ -15,7 +15,7 @@ interface Echo {
 export interface Kit {artifact:number;art:Power;echo?:Echo;skin?:true;soul:boolean}
 interface Room {turn:number;round:number;cd:number[];hp:number}
 interface Actor {atk:number;hp:number}
-interface Target {sealed?:boolean;frozen?:boolean;spell?:number;flip?:number;mirrored?:boolean}
+interface Target {sealed?:boolean;frozen?:boolean;spell?:number;flip?:number;mirrored?:boolean;afterBoss?:boolean}
 interface Aid {damage:number;healing:number;guard:number;notes:string[];direct?:number;cost?:number}
 const cycle=(e:Echo,n:number)=>!(e.count=((e.count??0)+1)%n);
 const valid=(n:number,hi:number)=>Number.isSafeInteger(n)&&n>=0&&n<=hi;
@@ -92,13 +92,16 @@ export function treasureSupport(x:Kit,b:Room,p:Actor,critical:boolean,target:Tar
   const e:Echo=a.form===undefined?{}:(x.echo??={});
   if(t===1){
     if(i===0||i===3)delete e.count;
-    if(i===2)delete e.first;
+    // A faster boss may already have spent this encounter's opening guard.
+    if(i===2&&!target.afterBoss)delete e.first;
     if(i===5){delete e.ring;delete e.robe}
   }
   const cast=target.spell!==undefined;
-  if(i===1&&a.shelter&&b.hp<p.hp*.5){aid.guard*=1-a.shelter;aid.notes.push('丹灵护心')}
-  if(i===2)aid.guard*=1-a.guard;
-  if(i===3&&x.soul&&r%a.period===0){aid.guard*=.82;aid.notes.push('魂衣')}
+  if(!target.afterBoss){
+    if(i===1&&a.shelter&&b.hp<p.hp*.5){aid.guard*=1-a.shelter;aid.notes.push('丹灵护心')}
+    if(i===2)aid.guard*=1-a.guard;
+    if(i===3&&x.soul&&r%a.period===0){aid.guard*=.82;aid.notes.push('魂衣')}
+  }
   if(i===5&&e.robe){
     aid.guard*=1-e.robe;delete e.robe;aid.notes.push('袍影延护');
   }
@@ -204,7 +207,7 @@ export function treasureSupport(x:Kit,b:Room,p:Actor,critical:boolean,target:Tar
 }
 // Guard and robes have already applied. Resolve one incoming strike, before
 // ordinary shields. A non-direct tick never spends the tower's opening guard.
-export function treasureHit(x:Kit|undefined,r:number,n:number,max:number,direct:boolean){
+export function treasureHit(x:Kit|undefined,r:number,n:number,max:number,direct:boolean,beforeHero=false){
   if(!x||n<=0)return n;
   const a=x.art;
   if(x.artifact===2&&a.form){
@@ -217,7 +220,9 @@ export function treasureHit(x:Kit|undefined,r:number,n:number,max:number,direct:
     }
   }
   const e=x.echo;
-  if(e?.shell&&r<e.until!){
+  // Only a shield's lifetime starts at the caster's action. Tower cooldowns
+  // above use the actual hit round even against a faster boss.
+  if(e?.shell&&r-(beforeHero?1:0)<e.until!){
     const blocked=Math.min(e.shell,n);e.shell-=blocked;n-=blocked;
   }
   return n;
