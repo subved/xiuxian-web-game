@@ -69,7 +69,7 @@ function create(rewardDivisor=1){
         case 'kiln':label='丹炉等级';value=x.build[k];break;
         case 'craft':label='累计炼丹（枚）';value=s.crafted;break;
         case 'tower':label='通天塔通过层数';value=x.floor;break;
-        case 'pets':label='孵化不同种类的灵宠';value=x.pets.filter(Boolean).length;break;
+        case 'pets':label='孵化不同种类的灵宠';value=x.pets.slice(0,pets.length).filter(Boolean).length;break;
         case 'home':label='洞府建筑总等级';value=x.build.reduce((a,b)=>a+b,0);break;
       }
       return {kind,k,label,value:Math.min(value,target),target,done:value>=target};
@@ -479,6 +479,78 @@ function create(rewardDivisor=1){
   }
   const petOK=p=>p&&int(p.power,100,50)&&int(p.growth,150,80)&&int(p.trait,traits.length-1)&&
     typeof p.rare==='boolean'&&int(p.lv,30,1)&&int(p.xp)&&typeof p.evo==='boolean'&&(!p.evo||p.lv>=5);
+  // The first nine indices are fixed egg species. Each mountain companion owns
+  // a separate stable slot. Releasing one must not renumber a saved build.
+  const wildCap=30;
+  const wildFull=s=>s.paths.pets.length>=pets.length+wildCap&&!s.paths.pets.slice(pets.length).includes(null);
+  function wildOK(w){
+    return w&&int(w.id,1e12,1)&&int(w.z,G.zones.length-1)&&G.Wild.info(w)?.z===w.z&&
+      int(w.wins)&&int(w.grade,4)&&typeof w.awakened==='boolean'&&
+      Array.isArray(w.arts)&&w.arts.length>=1&&w.arts.length<=3&&new Set(w.arts).size===w.arts.length&&
+      w.arts.every(i=>int(i,G.spells.length-1))&&(w.spell===-1||w.arts.includes(w.spell))&&
+      Array.isArray(w.story)&&w.story.length<=3&&w.story.every(v=>typeof v==='string'&&v.length<=180)&&w.story.join('').length<=240;
+  }
+  function validWildBindings(s){
+    const seen=new Set();
+    for(const p of s.paths.pets.slice(pets.length))if(p){
+      if(seen.has(p.wild.id)||!p.wild.arts.every(id=>s.known[id]))return false;
+      seen.add(p.wild.id);
+    }
+    const raid=s.bonds?.raid;
+    return [s.run?.fighter,raid?.magic,raid?.archived].every(actor=>{
+      const k=actor?.kit;
+      if(!k||k.companion<pets.length)return k?.wild===undefined;
+      const w=s.paths.pets[k.companion]?.wild;
+      return w&&k.wild?.id===w.id&&k.wild.mob===w.mob&&(k.wild.spell===-1||w.arts.includes(k.wild.spell));
+    });
+  }
+  function adoptWild(s,info,rng=Math.random){
+    const x=s.paths;
+    if(!info||wildFull(s)||x.pets.some(p=>p?.wild?.id===info.id))return -1;
+    const {id,mob,z,wins,arts,grade,talent,rare,awakened,story,spell}=info;
+    if(!int(talent,3,-1)||typeof rare!=='boolean'||!Array.isArray(story)||!Array.isArray(arts))return -1;
+    // Only keep a compact personal keepsake alongside the full encounter book.
+    // It remains available even when newer tales supersede the book entry.
+    const memories=[],retry=story.findIndex(line=>typeof line==='string'&&line.includes('百折不挠'));
+    for(const i of new Set([story.length-1,0,retry>=0?retry:story.length-2])){
+      const line=story[i];
+      if(typeof line==='string'&&line&&line.length+memories.reduce((n,j)=>n+story[j].length,0)<=240)memories.push(i);
+    }
+    const wild={id,mob,z,wins,arts:arts.slice(),grade,awakened,story:memories.sort((a,b)=>a-b).map(i=>story[i]),spell};
+    if(!wildOK(wild)||!arts.every(i=>s.known[i]))return -1;
+    let slot=x.pets.indexOf(null,pets.length);
+    if(slot<0)slot=x.pets.length;
+    const pet=petRoll(slot,rng);
+    pet.wild=wild;pet.rare=rare;
+    if(talent>=0)pet.trait=talent;
+    pet.power=Math.min(100,pet.power+grade*3+(awakened?5:0));
+    pet.growth=Math.min(150,pet.growth+grade*4+(awakened?8:0));
+    x.pets[slot]=pet;
+    if(x.companion<0)x.companion=slot;
+    return slot;
+  }
+  function teachWild(s,slot,spell){
+    const w=s.paths.pets[slot]?.wild;
+    if(!w||!(spell===-1||w.arts.includes(spell)))return '未曾学过这门功法';
+    w.spell=spell;
+    return '下场战斗使用'+(spell===-1?'本能协击':G.spells[spell].name);
+  }
+  function releaseLock(s,slot){
+    if(!s.paths.pets[slot]?.wild)return '仅可送奇遇灵宠归山';
+    if(s.paths.companion===slot)return '请先让这只灵宠休息';
+    if(s.plans?.some(p=>p?.pet===slot))return '配装方案仍在使用这只灵宠';
+    const raid=s.bonds?.raid;
+    if([s.run?.fighter,raid?.magic,raid?.archived].some(f=>f?.kit?.companion===slot))return '本场战斗结束后再送它归山';
+    return '';
+  }
+  function releaseWild(s,slot,id){
+    const reason=releaseLock(s,slot),all=s.paths.pets;
+    if(reason)return reason;
+    if(all[slot].wild.id!==id)return '请重新选择要放归的灵宠';
+    all[slot]=null;
+    while(all.length>pets.length&&!all.at(-1))all.pop();
+    return '';
+  }
   function migrateTreasures(x,queued){
     if(!x||x.artOwned!==undefined)return;
     if(x.spirits===undefined&&x.deeds===undefined&&x.mapHold===undefined){
@@ -531,10 +603,11 @@ function create(rewardDivisor=1){
       vec(x.medicine,medicines.length*3)&&vec(x.effects,medicines.length,1e14)&&
       (x.fire===undefined||int(x.fire,fires.length-1))&&
       (x.herbReserve===undefined||reserves.includes(x.herbReserve))&&(x.pillTarget===undefined||targets.includes(x.pillTarget))&&
-      vec(x.eggs,9)&&Array.isArray(x.pets)&&x.pets.length===9&&
-      x.pets.every((p,i)=>p===null||(petOK(p)&&p.id===i))&&
+      vec(x.eggs,9)&&Array.isArray(x.pets)&&int(x.pets.length,pets.length+wildCap,pets.length)&&
+      (x.pets.length===pets.length||x.pets.at(-1)!==null)&&
+      x.pets.every((p,i)=>p===null||(petOK(p)&&p.id===i&&(i<pets.length?p.wild===undefined:wildOK(p.wild))))&&
       (x.hatch===null||(petOK(x.hatch)&&int(x.hatch.id,8)&&x.pets[x.hatch.id]))&&
-      int(x.companion,8,-1)&&(x.companion<0||x.pets[x.companion])&&int(x.artifact,4,-1)&&int(x.artLv,10)&&
+      int(x.companion,x.pets.length-1,-1)&&(x.companion<0||x.pets[x.companion])&&int(x.artifact,4,-1)&&int(x.artLv,10)&&
       ((x.artifact<0)===(x.artLv===0))&&x.awake===undefined&&x.souls===undefined&&
       Array.isArray(x.artOwned)&&x.artOwned.length===5&&x.artOwned.every(v=>typeof v==='boolean')&&
       (x.artifact<0||x.artOwned[x.artifact])&&
@@ -802,7 +875,7 @@ function create(rewardDivisor=1){
       case 'evolve':{
         const p=x.pets[i];
         if(!p||p.lv<5||p.evo)return '需未进化且达到 5 级';
-        const z=pets[i].z;
+        const z=(p.wild||pets[i]).z;
         if(x.cores[z]<3||s.stones<150)return '需要 3 枚'+G.zones[z].prefix+'精魄与 150 灵石';
         s.stones-=150;x.cores[z]-=3;p.evo=true;return '灵宠化形成兽，协战伤害提升 60%';
       }
@@ -937,13 +1010,14 @@ function create(rewardDivisor=1){
     const x=s.paths,p=x.pets[x.companion];
     if(!p)return 0;
     const base=(.12+p.power*.0015+p.lv*p.growth*.00008)*training(s).combat;
-    return base*(p.evo?1.6:1)*(p.rare?1.25:1)*
+    return base*(p.evo?1.6:1)*(p.rare?1.25:1)*(p.wild&&p.evo&&p.lv>=20?1.15:1)*
       (attackPill(s)===5?1+battlePills[5].value/100:1)*(x.style===4?1+styleStats(s).pet:1);
   }
   // Copy just the combat values, never live references to gear, pets or timers.
   function combatKit(s){
     const x=s.paths,id=x.companion,p=x.pets[id];
     return {companion:id,pet:petAttack(s),grown:!!(p?.evo&&p.lv>=20),
+      ...(p?.wild&&{wild:{id:p.wild.id,mob:p.wild.mob,spell:p.wild.spell,cd:0}}),
       style:x.style,mastered:x.mastery[x.style]>=8,origin:resonantSet(s),passive:styleStats(s),
       artifact:x.artifact,art:artifactStats(s),soul:!!(x.spirits[3]&&x.deeds[3]>=1000),gold:goldPill(s)};
   }
@@ -972,7 +1046,7 @@ function create(rewardDivisor=1){
       if(x.style===3&&b.turn%3===0){hit('蛊裂',Math.min(5,b.turn)*1.55);guard*=.68}
       if(x.style===4&&t%2===0){hit('双生',style.summon);guard*=.76}
     }
-    if(id>=0){
+    if(id>=0&&id<pets.length){
       if(x.grown&&(target||b.z!=null)){
         const boss=target?target.boss:G.isBoss(b),move=boss&&(target?target.move:G.special(b,b.turn));
         if(id===0&&b.turn===1){hit('逐风',x.pet*(boss?1:3));guard*=.65}
@@ -1030,6 +1104,7 @@ function create(rewardDivisor=1){
     b.reward.stones=r.stones;b.reward.kills=1;b.wins=1;
   }
   return {bind:api=>G=api,wares,marketLimits,allowance,sellable,trade,buildSupply,temperQuote,init,valid,validGear,migratePetTraits,pets,traits,instincts,insight,treasures,buildings,styles,ranks,rankLevel,rankCost,
+    adoptWild,teachWild,releaseLock,releaseWild,wildCap,wildFull,validWildBindings,
     treasureQuest,readyTreasure,deeds,record,spiritCount,spiritCost,needsEssence,canAwaken,migrateTreasures,applySwitch,waitingForMap,cauldronGuard,
     battlePills,pillGroups,pillGroup,pillBonus,activePill,attackPill,defensePill,goldPill,goldGuard,activatePill,restoreBattlePills,
     shop,sectQuote,sectTrade,migrateResources,medicines,basicHerbs,fires,grades,alchemyRank,brewOdds,brewQuote,brewBatch,medicineStop,drink,reserves,targets,autoYield,attunements,attuneCosts,attuneQuote,canAttune,attuneEffect,attuneText,sets,bossGear,bossRecipe,oreTrade,smithIron,omens,towerMods,maxFloor,names,scenery,dress,validCollection,setCounts,resonantSet,setGift,schoolsBySet,add,petNeed,feedCost,canFeed,buildCost,artNeed,

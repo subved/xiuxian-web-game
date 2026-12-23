@@ -392,7 +392,7 @@
     original(2,'灵宝加身','穿戴任意一件装备','bag',s=>s.equip.some(Boolean),60),
     lesson('安家栖云','建造一座洞府建筑','estate',s=>s.paths.build.some(Boolean),30,150),
     original(5,'炉火初燃','在丹房炼制一枚丹药','pills',s=>s.crafted>0,150),
-    lesson('灵卵初生','孵化一只灵宠','pet',s=>s.paths.pets.some(Boolean),40,200),
+    lesson('灵卵初生','孵化一只灵宠','pet',s=>s.paths.pets.slice(0,X.pets.length).some(Boolean),40,200),
     lesson('初试锋芒','拥有一件强化至 +1 的装备','enhance',s=>[s.equip,s.bag,s.vault].some(items=>items.some(g=>g?.forge>=1)),60,300),
     lesson('心法入门','运转一门心法','style',s=>s.paths.style>=0,50,250),
     lesson('道印初明','点亮一枚道印','seal',s=>s.road.marks.some(Boolean),40,200),
@@ -579,7 +579,7 @@
     const pet=X.petAttack(s),x=s.paths;
     // Estimate the evolved companion's utility without applying any combat buff.
     const instinct=x.pets[x.companion];
-    const utility=instinct?.evo&&instinct.lv>=20?[.03,.065,.06,.045,.07,.075,.09,.08,.085][x.companion]:0;
+    const utility=instinct?.evo&&instinct.lv>=20&&!instinct.wild?[.03,.065,.06,.045,.07,.075,.09,.08,.085][x.companion]:0;
     const potential=pet*.32+utility+X.training(s).combat*(x.artLv*.012+(x.style<0?0:.06+x.mastery[x.style]*.008));
     return {b,attackDan,defenseDan,potential};
   }
@@ -1017,7 +1017,9 @@
     if(s.paths.wisdom<study)return '心得不足，还差 '+(study-s.paths.wisdom)+' 份';
     s.stones-=cost;s.paths.wisdom-=study;s.known[id]++;
     if(s.known[id]===1&&s.active.length<Plans.capacity(s))s.active.push(id);
-    log(s,'习得'+sp.name+'第'+digits[s.known[id]-1]+'重。','jade');return '';
+    log(s,'习得'+sp.name+'第'+digits[s.known[id]-1]+'重。','jade');
+    if(s.wild&&!s.wild.seen)api.Wild.tick(s,0,-1);
+    return '';
   }
   function toggleSkill(s,id,slot){
     if(!Number.isInteger(id)||!s.known[id])return '请先学习法术';
@@ -1472,12 +1474,49 @@
     const p=f.stats,x=f.kit;
     if(!p||!integer(p.atk)||!integer(p.def)||!integer(p.hp)||!p.hp||!integer(p.crit,100)||!integer(p.critDmg)||
       !x||!integer(x.style,4,-1)||!integer(x.artifact,4,-1)||!integer(x.origin,zones.length-1,-1)||
-      !integer(x.companion,X.pets.length-1,-1)||!Number.isFinite(x.pet)||x.pet<0||x.pet>1000||
+      !integer(x.companion,X.pets.length+X.wildCap-1,-1)||!Number.isFinite(x.pet)||x.pet<0||x.pet>1000||
       ![x.gold,x.grown,x.mastered,x.soul].every(v=>typeof v==='boolean'))return false;
+    const w=x.wild;
+    if(w&&(!integer(w.cd,spells[w.spell]?.cd||0)||!validWeave(w.weave)||
+      w.ember!==undefined&&(![1,2].includes(w.ember?.turns)||!integer(w.ember.damage)||!w.ember.damage)))return false;
     const ok=(record,fields)=>!!record&&!Array.isArray(record)&&typeof record==='object'&&
       fields.every(k=>Number.isFinite(record[k]))&&Object.values(record).every(v=>Number.isFinite(v)&&v>=0&&v<=1000);
     return ok(x.passive,[['blade'],['arts'],['thorns'],['poison'],['summon','pet']][x.style]||[])&&
       ok(x.art,[['blade'],['period','heal','shelter'],['guard','reflect'],['period','strike'],['ward']][x.artifact]||[]);
+  }
+  // A mountain companion uses its own attack and one learned spell instead
+  // of its normal strike. Cooldown and elemental marks belong to this build,
+  // never to a live pet or one of the hero's three spell slots.
+  const familiarArts={active:[],sect:-1,factors:spells.map(()=>1000)};
+  function familiarTurn(kit,b,m,p,target,aid){
+    const w=kit.wild;
+    if(b.turn===1){delete w.weave;delete w.ember}
+    if(w.cd)w.cd--;
+    const strikes=b.round%2===0;
+    const skill=strikes&&!w.cd&&!target.sealed?spells[w.spell]:undefined;
+    if(!strikes&&!w.ember)return;
+    const actor={atk:p.atk*kit.pet,hp:p.hp};
+    const room={enemy:b.enemy,hp:b.hp,weave:w.weave,ember:w.ember};
+    // A pre-existing shield protects the same body, regardless of its caster.
+    if(b.weave?.shell)(room.weave??={}).shell=b.weave.shell;
+    const fx={guard:1,reflect:0,notes:[]};
+    const art=castArt(familiarArts,room,m,actor,skill,fx,target);
+    if(art.grow)shield(room,actor,target.ban?p.hp-b.hp+actor.hp*art.heal*.5:actor.hp*art.heal*(target.reduced?.5:1),fx.notes);
+    if(room.weave){
+      for(const key of ['shell','pierce'])if(room.weave[key]){
+        (b.weave??={})[key]=room.weave[key];delete room.weave[key];
+      }
+      w.weave=room.weave;
+    }
+    if(room.ember)w.ember=room.ember;else delete w.ember;
+    aid.damage+=art.burn;
+    if(!strikes)return;
+    if(skill)w.cd=skill.cd;
+    aid.damage+=Math.round(actor.atk*(w.spell===-1?1.45:1+art.mul));
+    aid.healing+=art.heal;
+    aid.stun||=!!(skill?.stun||art.freeze);
+    aid.guard*=fx.guard;aid.reflect+=fx.reflect;
+    aid.notes.push(skill?'灵宠·'+skill.name:'协击',...fx.notes);
   }
   // A single player turn for ordinary enemies, bosses, duels and groups.
   // Targets supply defenses and conditions, never a second set of skill rules.
@@ -1487,6 +1526,7 @@
     const id=target.sealed?undefined:pickArt(f,b),skill=spells[id];
     const critical=(rng?rng():combatRoll(f))<p.crit/100;
     const aid=X.support(f,b,p,critical,target);
+    if(f.kit.wild)familiarTurn(f.kit,b,m,p,target,aid);
     const art=castArt(f,b,m,p,skill,aid,target);
     const pierced=b.weave?.pierce>0;
     if(pierced)b.weave.pierce--;
@@ -1534,7 +1574,7 @@
     return w===undefined||!!w&&typeof w==='object'&&!Array.isArray(w)&&
       Object.entries(w).every(([k,v])=>(k==='used'||k==='echo')?v===true:Object.hasOwn(counters,k)&&integer(v,counters[k]));
   }
-  function beat(s,rng=Math.random,roll=arguments.length>1?rng:null){
+  function beat(s,rng=Math.random,roll=arguments.length>1?rng:null,rival=null){
     const b=s.run;if(!b)return null;
     if(b.between){
       const pending=pendingResult(b);
@@ -1553,7 +1593,7 @@
       const m=foe(b);b.enemy=m.hp;
       line(b,'遭遇'+beasts[m.id]+(b.mutation==null?'':' · '+mutations[b.mutation][0])+'！');return null;
     }
-    const state=aura(b),m=foe(b),f=b.fighter,p=f.stats;
+    const state=aura(b),m=rival||foe(b),f=b.fighter,p=f.stats;
     b.turn++;b.round++;
     b.cooldown=0;
     const next=special(b,b.turn);
@@ -1567,7 +1607,7 @@
     const event={damage:damage-blocked,blocked,critical,heal,skill:skill?.name||'普攻',school:skill?.school,boss:isBoss(b),incoming:0,arts:support.arts,combo:support.notes.join('·')};
     if(support.notes.length)line(b,event.combo+(support.damage?' · 协战 +'+support.damage:''));
     event.burning=support.burning;event.shatter=!!blocked&&!b.ward;
-    if(!b.enemy){event.gear=kill(s,b,m,rng);return event}
+    if(!b.enemy){if(!rival)event.gear=kill(s,b,m,rng);return event}
     const stun=support.stun;
     // A stopped tactic cannot summon, raise a shield or start a lasting curse.
     if(dungeonBoss(b)&&b.turn%4===0){
@@ -1606,10 +1646,10 @@
     if(!b.hp&&!b.revived&&f.kit.companion===6){
       b.revived=true;event.revived=true;b.hp=Math.ceil(p.hp*.35);line(b,'神凰涅槃 · 重燃生机！');
     }
-    if(b.hp<=0)endRound(s,'loss');
+    if(b.hp<=0){if(!rival)endRound(s,'loss')}
     else if(hit){
       const back=support.thorns+Math.round(hit*support.reflect);
-      if(back){event.reflected=true;const absorbed=wound(b,m,back);line(b,'反震 −'+(back-absorbed));if(!b.enemy)event.gear=kill(s,b,m,rng)}
+      if(back){event.reflected=true;const absorbed=wound(b,m,back);line(b,'反震 −'+(back-absorbed));if(!b.enemy&&!rival)event.gear=kill(s,b,m,rng)}
     }
     if(b.vow&&s.run&&b.turn>=Road.chapters[b.vow-1].turns)finish(s,'loss');
     return event;
@@ -1624,6 +1664,7 @@
     line(b,'击败'+beasts[m.id]+'！');const gear=loot(s,b,rng);
     if(isBoss(b)){
       s.clears[b.z]++;b.wins++;
+      if(!b.z&&s.clears[0]===1)log(s,'竹根下，一只灰竹鼠捡了半截枯枝，悄悄学你比划。','jade');
       if(s.clears[b.z]===1&&Bonds.meetOnClear(s,b.z)){
         const scene=Bonds.meetingAt(b.z);
         const notice=b.z?zones[b.z].name+'初遇'+Bonds.roster[scene.id].name+' · 好感 '+scene.points:
@@ -1688,6 +1729,8 @@
         b.elapsed+=step*speedAtStart;
         if(b.elapsed>=turnMs){b.elapsed-=turnMs;event=beat(s,rng,null)}
       }
+      // A journey advances in real time. A new letter only rolls in a dungeon.
+      if(dungeon||s.wild)api.Wild.tick(s,step,b!=null&&b===dungeon?b.z:-1);
       if(batch&&++steps%batch===0&&s.clock<end)yield 1-(end-s.clock)/practice;
     }
     s.clock=now;
@@ -1995,6 +2038,7 @@
       !Array.isArray(s.equip)||s.equip.length!==4||
       !s.equip.every((g,i)=>g===null||(validGear(g)&&g.slot===i))||!Array.isArray(s.logs)||
       !s.logs.every(l=>typeof l.text==='string'&&Number.isFinite(l.time)))throw Error('存档格式不正确');
+    if(!api.Wild.valid(s))throw Error('放虎归山传书记载无效');
     matchRoot(s.fate,true);
     if(s.fateOffer!==undefined){
       const f=s.fateOffer;
@@ -2018,6 +2062,7 @@
     if(!vec(s.road?.marks,9,15)||
        s.road.marks.some((v,i)=>v>7&&v!==15||v&&s.lv<i*9+(v===15?8:v&4?6:v&2?3:0)))throw Error('百日问道记录无效');
     Road.migrateXP(s);
+    if(!X.validWildBindings(s))throw Error('奇遇灵宠记录无效');
     if(!Plans.valid(s))throw Error('配装方案无效');
     const owned=[...s.equip.filter(Boolean),...s.bag,...s.vault];
     const uniqueGear=owned.filter(g=>g.hunt!==undefined).map(g=>g.hunt);
@@ -2166,6 +2211,7 @@
       const f={stats,active:s.active,sect:s.sect,factors,kit,divinity:{types}};
       let damage=0,react=0,life=0,maxReact=0,maxLife=0;
       for(const {rounds,weight,boss=false,elite=false} of benchmarks){
+        if(kit.wild)kit.wild={...ctx.kit.wild};
         Combat.resetDivinity(f.divinity);
         const b={cd:spells.map(()=>0)},m={hp:unit,def:0};
         const record=crit?(art,aid,mult)=>strikes.push({
@@ -2232,6 +2278,8 @@
     canSwapGear,gearPreview,gearAdvice,bestSet,equipAll,recycleList,recycle,forge,craftQuote,craft,consume,doseLimit,reserveDose,returnDoses,join,learn,toggleSkill,claim,lock,monster,start,finish,beat,assist,advance,
     pendingResult,isDungeon,retreat,autoDungeon,battleSpeed,turnMs,setSpeed,setRepeat,settlement};
   X.bind(api);
+  api.WildCombat=(typeof module!=='undefined'&&module.exports?require('./wild-combat.js'):root.YunWildCombat)(api);
+  api.Wild=(typeof module!=='undefined'&&module.exports?require('./wild.js'):root.YunWild)(api);
   if(typeof module!=='undefined'&&module.exports)module.exports=api;
   else root.Yun=api;
 })(globalThis);

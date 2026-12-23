@@ -3,8 +3,8 @@ import {readFile,writeFile} from 'node:fs/promises';
 import assert from 'node:assert/strict';
 const read=f=>readFile(f,'utf8');
 export const version=JSON.parse(await read('package.json')).version.replace(/\.0$/,'');
-export const shared=['paths','road','dungeon','bonds','world'];
-const files=[...shared,'elements','combat-fx','landscape','battle','runtime','settlement.worker','guide','game','presentation','alliance','journey','alchemy','friends','chronicles','whispers','hearts','chambers','cloud'].map(n=>n+'.js').concat('friends.css','style.css','journey.css');
+export const shared=['paths','road','dungeon','bonds','wild-combat','wild','world'];
+const files=[...shared,'elements','combat-fx','landscape','rites','battle','runtime','settlement.worker','guide','wild-ui','game','presentation','alliance','journey','alchemy','friends','chronicles','whispers','hearts','chambers','cloud'].map(n=>n+'.js').concat('friends.css','style.css','journey.css','wild.css');
 async function refresh(file){
   const src=await read(file);
   const out=src.replace(/([\w.-]+\.(?:js|css))\?v=v[\d.]+/g,(match,resource)=>files.includes(resource)?resource+'?v=v'+version:match)

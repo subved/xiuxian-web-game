@@ -9,7 +9,7 @@ test('正式版按需加载战斗引擎，测试页仅在开发环境提供',asy
   const trial=await (await import('../scripts/trial.mjs')).trialPage(page);
   const shared=[...page.matchAll(/(?:src|href)="([^"]+\.(?:js|css|webp)(?:\?[^"]+)?)"/g)].map(m=>m[1]);
   for(const url of shared)assert.ok(trial.includes('"../'+url+'"'),url);
-  const models=['paths','road','dungeon','bonds','world'].map(n=>n+'.js');
+  const models=['paths','road','dungeon','bonds','wild-combat','wild','world'].map(n=>n+'.js');
   const worker=read('settlement.worker.js');
   if(process.env.GAME_DIST){
     const {packs}=JSON.parse(read('release.json'));
@@ -17,7 +17,7 @@ test('正式版按需加载战斗引擎，测试页仅在开发环境提供',asy
     assert.deepEqual(packs[model],models);
     assert.ok(worker.includes(model));
     assert.ok(packs[shared.find(u=>u.startsWith('pack/client-'))].includes('friends.js'));
-    assert.deepEqual(packs[shared.find(u=>u.startsWith('pack/style-'))],['style.css','journey.css','senses.css','friends.css']);
+    assert.deepEqual(packs[shared.find(u=>u.startsWith('pack/style-'))],['style.css','journey.css','senses.css','friends.css','wild.css']);
     assert.equal(shared.filter(u=>u.endsWith('.js')||u.includes('.js?')).length,5);
     assert.ok(shared.every(u=>u.startsWith('pack/')));
     assert.ok(page.indexOf('pack/launch-')<page.indexOf('pack/client-'));

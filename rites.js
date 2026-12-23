@@ -225,7 +225,8 @@ function create({read,sound,icon,pet}){
     if(k==='hatch'&&/孵化成功|降生/.test(msg)){
       sound.hit('crack');sound.hit('pet','ui',.7,.21);notice('hatching','灵卵初开',pet(i),'灵宠降生',true);
     }else if(k==='evolve'&&/化形/.test(msg)){
-      sound.hit('level');notice('evolving','灵宠化形',`<i class="cub oldCub" style="background-position:${i%3*50}% ${Math.floor(i/3)*50}%"></i>`+pet(i),'协战伤害提升 60%',true);
+      const cub=x.pets[i]?.wild?'':`<i class="cub oldCub" style="background-position:${i%3*50}% ${Math.floor(i/3)*50}%"></i>`;
+      sound.hit('level');notice('evolving','灵宠化形',cub+pet(i),'协战伤害提升 60%',true);
     }else if(k==='feed'&&/经验/.test(msg)){sound.hit('pet');notice('feeding','灵宠经验 +100',pet(i))}
     else if(k==='claimTreasure'&&/^获得/.test(msg)){
       sound.hit('gem');notice('binding','法宝认主',gift(i),root.Yun.X.treasures[i][0],true);

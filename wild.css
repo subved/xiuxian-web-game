@@ -1,0 +1,123 @@
+/* 山中来信。沿用万象的宣纸底色、秘境画轴与原始战斗点阵。 */
+.wEntry,.wSpread,.wNav,.wGoal,.wSign,.wRecord,.wSpecies,.wLoot{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.wEntry{width:100%;border:1px solid var(--line);border-radius:7px;background:linear-gradient(95deg,#f8f2e0,#fffff6a3 38%,#e8efe3);margin-bottom:10px;padding:3px 12px 3px 6px;color:var(--pine)}
+.wEntry>span{display:flex;align-items:center;gap:7px;font-size:1.04rem;white-space:nowrap}
+.wEntry>small{text-align:right;font-weight:500}
+.wEntry.wNew{background:linear-gradient(90deg,#fff6dd,#fbf5e5);border-color:#caaf75}
+.wNew>small{color:#8c4527}
+.wNew>small:before{content:"";display:inline-block;vertical-align:middle;width:7px;height:7px;border-radius:50%;background:#a84d39;margin:0 6px 2px 0}
+.wPixel{display:inline-block;flex:none;aspect-ratio:1;background-repeat:no-repeat;image-rendering:pixelated;filter:drop-shadow(0 3px 2px #142e3440)}
+.wEntry i,.wRecord i,.wSpecies i{width:44px}
+.wNav{margin-bottom:12px;border-bottom:1px solid var(--line)}
+.wNav .link{padding-inline:0;font-weight:600}
+.wNav>div,.wPick,.wChoices,.wPager{display:flex;align-items:center;justify-content:center;gap:7px}
+.wNav [aria-pressed]{border-bottom:2px solid transparent;font:600 1.02rem var(--serif);color:var(--muted);min-height:40px;padding:4px 15px}
+.wNav [aria-pressed=true]{color:var(--pine);background:linear-gradient(transparent,#8dcab736);border-color:var(--jade)}
+.wColumns{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px;align-items:start}
+.wPupil,.wDecision,.wRecord,.wSpecies{border:1px solid #99aca45c;border-radius:9px;background:#fffdf6b8;overflow:hidden;isolation:isolate}
+.wDecision{padding:15px;font-size:.92rem;line-height:1.65}
+.wDecision small,.wLearn small,.wLoot small,.wRecord small,.wSpecies small,.wDetail small{display:block;line-height:1.55}
+.wDecision small+small{margin-top:5px}
+.wDecision small,.wLearn small,.wDetail small{font-size:.84rem}
+.wScene{position:relative;isolation:isolate;overflow:hidden;display:flex;align-items:center;justify-content:space-between;min-height:124px;padding:14px 16px;color:#f7e2b4;text-shadow:var(--shadow);
+ background:linear-gradient(100deg,#0b282ff7,#0f2c32be 45%,#162e3040 82%),var(--travel-scene) var(--tx) var(--ty)/var(--ts) no-repeat,#183438}
+.wScene h3{color:#fff9e2;font-size:1.7rem;letter-spacing:.11em;margin:2px 0}
+.wScene small{color:#d7e9e1;letter-spacing:.075em;font-size:.8rem}
+.wScene>div{position:relative;z-index:1;max-width:72%;font-size:.87rem;font-weight:500}
+.wActor{position:absolute;display:grid;place-items:center;right:3%;width:min(32%,119px);aspect-ratio:1;isolation:isolate}
+.wActor:before,.wActor:after{content:"";position:absolute;inset:10%;border-radius:50%;box-shadow:0 0 35px #fff1af5c,inset 0 0 12px #fffbdb82;border:1px solid #f7efbfa6}
+.wActor:before{background:radial-gradient(circle at 50% 35%,#fffae4c9,#ebecc593 70%,#758e8066);z-index:-1}
+.wActor:after{inset:6%;border-color:#fff8d75c;box-shadow:none}
+.wActor .wPixel{width:100%;filter:drop-shadow(0 5px 2px #10242a52)}
+.wActor .beast{width:80%;border-radius:50%}
+.wAwake .wActor:before,.wFated .wActor:before{background:repeating-conic-gradient(#fffae7c4 0deg 5deg,#f7d58aa1 5deg 10deg);box-shadow:0 0 28px #edc684}
+.wFated .wPixel{filter:drop-shadow(0 0 7px #fff7aa) saturate(1.3) hue-rotate(35deg)}
+.wLetter{padding:13px 17px 8px;background:linear-gradient(115deg,#f1ead6,#fffaf0 62%,#f5ecd9);border-bottom:1px solid #c6b8904f}
+.wLetter p{color:#513e2b;font:1.04rem/1.75 var(--serif);white-space:pre-line}
+.wSign{justify-content:flex-end}
+.wSign .link,.wLoot .link,.wGoal .link{min-height:32px;padding:3px 4px;font-size:.86rem}
+.wStats{display:flex;justify-content:space-around;gap:4px;flex-wrap:wrap;color:var(--muted);padding:8px;background:#e7efe7;font-size:.84rem}
+.wStats b{font:600 .95rem var(--sans);color:var(--pine)}
+.wLearn{padding:10px 15px;line-height:1.55}
+.wLearn b{font-size:1.03rem;color:var(--pine)}
+.wLearn small{color:#835129}
+.wGoal{padding:8px 0;border-bottom:1px solid var(--line2);color:var(--pine)}
+.wSteps{position:relative;display:flex;isolation:isolate;justify-content:space-between}
+.wSteps:before{content:"";position:absolute;inset:12px 8.3% auto;z-index:-1;border-top:1px solid #b8c6bc}
+.wSteps span{display:grid;justify-items:center;flex:1;color:#5d6a60;gap:3px;font-size:.78rem}
+.wSteps i{display:grid;place-items:center;width:25px;height:25px;border:1px solid #b8c6bc;border-radius:50%;background:#faf9f3;font:600 .86rem Georgia,serif}
+.wSteps .past i{background:var(--jade);color:white;border-color:#205951}
+.wSteps .here{color:#884725}
+.wSteps .here i{background:#fff1d0;border-color:#b17c41;box-shadow:0 0 0 3px #b17c411f}
+.wLoot{justify-content:flex-start;flex-wrap:wrap;gap:6px 10px;border-radius:6px;background:#f4eddc;padding:8px 10px;margin-top:10px;isolation:isolate}
+.wLoot .sprite{--size:41px;mix-blend-mode:multiply}
+.wLoot>div{flex:1;min-width:105px}
+.wLoot strong{color:#74441d;font-size:1.01rem}
+.wLoot>small{width:100%;border-top:1px solid #d2bf99;padding-top:6px}
+.wChoices{flex-wrap:wrap;margin-top:10px}
+.wChoices .btn{flex:1;padding-inline:7px}
+.wCourse{margin-top:12px;padding-top:10px;border-top:1px solid var(--line)}
+.wFork,.wAlbum{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:8px 0}
+.wWay{display:grid;grid-template-columns:auto 1fr;align-items:center;justify-items:start;background:linear-gradient(140deg,#e0eee8,#f4f8ef);color:var(--pine);border:1px solid #92afa0;border-radius:7px;padding:7px 10px;gap:0 6px;line-height:1.5}
+.wWay:nth-child(2){background:linear-gradient(140deg,#f6ead7,#fff7ee);border-color:#ccaa79;color:#824e30}
+.wWay i{width:48px;grid-column:1;grid-row:1/4}
+.wWay strong{font-size:1.04rem}
+.wWay small,.wWay span{font-size:.81rem}
+.wWay small,.wWay strong,.wWay span{grid-column:2}
+.wAlbum{grid-template-columns:repeat(auto-fit,minmax(173px,1fr))}
+.wRecord,.wSpecies{justify-content:flex-start;text-align:left;padding:9px;color:var(--pine)}
+.wRecord{width:100%;margin:7px 0}
+.wRecord span{flex:1}
+.wRecord b{color:#864e2a}
+.wFaded i{filter:grayscale(1);opacity:.72}
+.wPager .link{min-width:60px}
+dialog[data-page=wild]{width:min(465px,94vw);max-height:92dvh}
+dialog[data-page=wild] .popbody{padding:14px clamp(12px,4vw,19px) 18px}
+.wDetail{font-size:.92rem}
+.wDetail .wScene{border-radius:7px;min-height:104px}
+.wDetail .wActor{max-width:101px}
+.wDetail .wScene h3{font-size:1.43rem}
+.wDetail .wLoot{margin-top:0}
+.wDetail .wLetter{margin-top:8px}
+.wDetail p,.wDetail h4{margin-block:8px}
+.wDetail .wLearn,.wCompare{background:#e7efe7;border-radius:6px;padding:8px 10px}
+.wCompare .wStats{padding:3px 0 0;justify-content:space-between}
+.wPick{margin-bottom:10px;flex-wrap:wrap}
+.wPick button{flex:1 1 40%;min-height:39px;color:var(--pine);border:1px solid var(--edge);background:#fffdf3;border-radius:5px}
+.wPick [aria-pressed=true]{background:#235551;border-color:var(--pine);color:#fffdf5}
+.wEvents{padding:0;list-style:none;margin:15px 5px}
+.wEvents li{position:relative;padding:0 0 11px 15px;border-left:1px solid var(--line);white-space:pre-line}
+.wEvents li:before{content:"";position:absolute;left:-4px;top:7px;width:7px;height:7px;border-radius:50%;background:#438478}
+.wEvents li:last-child{padding-bottom:0}
+@media(max-width:830px){.wWay{padding-inline:6px;gap:0 2px}.wWay i{width:39px}.wWay strong{font-size:.97rem}}
+@media(max-width:725px){
+ .wColumns{grid-template-columns:minmax(0,1fr);gap:10px}
+ .wPupil,.wDecision{border-radius:7px}
+ .wDecision{padding:11px}
+ .wNav{margin-bottom:8px}
+ .wNav [aria-pressed]{padding-inline:10px;font-size:.98rem}
+ .wScene{min-height:105px;padding:10px 13px}
+ .wScene h3{font-size:1.51rem}
+ .wActor{max-width:102px}
+ .wLetter{padding:10px 12px 6px}
+ .wLetter p{font-size:.98rem}
+ .wLearn{padding:7px 12px}
+ .wEntry>small{font-size:.8rem}
+ .wAlbum{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .wSpecies{gap:4px;padding:8px 3px}
+ .wSpecies small,.wRecord small{font-size:.78rem}
+ .wSpecies i{width:38px}
+ .wStats{padding:5px 3px}
+ .wChoices .btn{min-height:40px}
+}
+@media(max-width:370px){
+ .wNav [aria-pressed]{padding-inline:6px}
+ .wDecision{padding:9px}
+ .wWay i{width:32px}
+ .wWay strong,.wSpecies strong,.wChoices .btn{font-size:.87rem}
+ .wWay span,.wWay small,.wSpecies small{font-size:.75rem}
+ .wAlbum,.wFork,.wChoices{gap:5px}
+ .wSpecies{display:grid;justify-items:center;justify-content:center;text-align:center}
+ .wStats,.wStats b{font-size:.79rem}
+ .wEntry i{width:34px}
+}

@@ -37,7 +37,14 @@ function compare(folder,legacy=false){
   // Replay the original forest scene and omit only newer UI preferences
   // and route summaries. The victory text and the full fight stay hashed.
   const absorb=x=>{
-    const {tracks,romanceTarget,sameSexRomance,questVersion,...original}=x;
+    const {tracks,romanceTarget,sameSexRomance,questVersion,wild,...original}=x;
+    // This historical fixture runs for three minutes, before the first
+    // apprenticeship. Validate its new clock and remove only its tutorial line.
+    if(wild){
+      assert.deepEqual(wild,{time:180000,dry:0,seen:0,active:null,book:[],visits:0});
+      const hint='竹根下，一只灰竹鼠捡了半截枯枝，悄悄学你比划。';
+      original.logs=x.logs.filter(line=>line.text!==hint);
+    }
     // No quest is claimed during the historical replay. Keep the cursor in the hash.
     if(questVersion!==undefined){assert.equal(questVersion,2);assert.equal(original.quest,0)}
     // The solo first-clear can introduce friends before a raid. No world

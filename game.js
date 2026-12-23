@@ -209,9 +209,10 @@ function forgeNotice({success,picture,caption,name,level,pity}){
   FX?.forgeResult(picture,success);
 }
 const R=G.Road,X=G.X;
-let J,FX,Y,menu,pages,dan;
+let J,W,FX,Y,menu,pages,dan;
 function mountViews(){
-  J=window.YunJourney({G,read:()=>s,panel,btn,chip,icon,beast,openView,popup,close,notify,detail,duration,n,short,zoneInfo,visual:(...args)=>FX?.journey(...args)});
+  W=window.YunWildUI?.({G,read:()=>s,panel,btn,icon,beast,popup,close,notify,safe,n,short,duration,travelScene});
+  J=window.YunJourney({G,wild:W,read:()=>s,panel,btn,chip,icon,beast,openView,popup,close,notify,detail,duration,n,short,zoneInfo,visual:(...args)=>FX?.journey(...args)});
   dan=window.YunAlchemy({G,read:()=>s,tab:()=>pillTab,tabs:J.tabs,btn,chip,panel,n,put,duration,total:pillCount,paceHint,notify,popup,close,
     confirming:()=>modal==='danBatch'&&el.open,reward:id=>FX?.reward('craft',id),visual:(...args)=>FX?.journey(...args),
     active:()=>view==='pills'&&!document.hidden&&!paused&&!blocked&&!mounting&&!replayQueue.length&&!el.open&&!$('rite')?.open,
@@ -225,6 +226,7 @@ function mountViews(){
   pages=new Map(menu.map(([id,title])=>[id,{title,section:id}]));
   // Keep 'zones' for the existing battle canvas, replays and result shortcuts.
   pages.set('travel',{title:'历练',section:'zones'});
+  if(W)pages.set('wild',{title:'放虎归山',section:'journey'});
   pages.set('pills',{title:'丹房',section:'journey'});
   $('nav').innerHTML=menu.map(([id,name,i])=>`<button class="navItem" id="nav-${id}" data-a="${id}">${icon(i)}<span>${name}</span><i class="dot" hidden></i></button>`).join('');
 }
@@ -264,7 +266,7 @@ let gearHint;
 function equipmentAdvice(indicatorOnly=false){
   const x=s.paths,pet=x.pets[x.companion];
   const key=[s.uid,s.lv,s.sect,s.bag.length,s.vault.length,X.attackPill(s),X.defensePill(s),
-    x.companion,pet?.lv,x.artifact,x.artLv,x.style,x.artifact===3?Math.min(1000,x.deeds[3]):0,
+    x.companion,pet?.lv,pet?.evo,pet?.wild?.spell,x.artifact,x.artLv,x.style,x.artifact===3?Math.min(1000,x.deeds[3]):0,
     x.mastery[x.style],...s.active.map(id=>id*10+s.known[id])].join('/');
   if(gearHint?.owner!==s||gearHint.key!==key)gearHint={owner:s,key};
   if(!gearHint.advice||(!indicatorOnly&&gearHint.advice.partial)){
@@ -423,7 +425,7 @@ function drawSheet(reset=false) {
   if(view==='zones'&&s.run){
     battle(reset);FX?.encounter();return;
   }
-  const render={journey:J.render,zones:resultPanel,travel:adventure,bag:bag,sect:schools,spells:skills,pills:dan.render}[view];
+  const render={wild:W?.render,journey:J.render,zones:resultPanel,travel:adventure,bag:bag,sect:schools,spells:skills,pills:dan.render}[view];
   const scroller=()=>$('sheet').querySelector('.travelBody')||$('sheet');
   const pos=reset?0:scroller().scrollTop;
   const markup=render();
@@ -646,6 +648,7 @@ function offReport(e){
     <span>灵石合计 <b>+${n(e.stones)}</b></span><span>洞府 <b>${shortTime(e.estate,Math.floor)}</b></span></div>`:''}
   ${e.materials?.some(Boolean)?'<div class="supplies">'+e.materials.map((v,i)=>v?'<span>'+['灵草','玄铁','心得','灵果','炼丹','灵纹石','洗髓砂',(source?.prefix||'')+'精魄'][i]+' '+(v>0?'+':'')+n(v)+'</span>':'').join('')+'</div>':''}
   ${source&&e.materials?.[7]?btn('cores',source.prefix+'精魄 · 现有 '+n(s.paths.cores[source.i])+' 枚 · 查看用途 ›','legendNotice'):''}
+  ${W?.alert()?btn('wild','放虎归山 · '+G.beasts[s.wild.active.mob]+'来信了 ›','legendNotice'):''}
   ${J.notices()}
   ${meeting?btn('y-intro','初遇'+G.Bonds.roster[meeting.id].name+' · '+meeting.title+' ›','legendNotice',meeting.id):''}
   ${Y?.unread()?btn('y-mail','仙缘 · 查收飞剑传书','legendNotice'):''}
@@ -987,7 +990,7 @@ function battle(reset){
       ${single?'':progressTrack(b,z)}
       <div id="liveArena" data-room="${key}" class="arena" style="--color:${z.color}">
         ${FX?.arena(z.i)||''}
-        <div class="unit" id="playerUnit"><div class="rim">${battleFigure()}</div>${pet>=0?'<div class="battlePet" data-pet="'+pet+'" title="'+J.petName(pet)+'">'+J.buddyPic(pet)+'</div>':''}<strong id="fighterName"></strong>${hpbar('player')}</div>
+        <div class="unit" id="playerUnit"><div class="rim">${battleFigure()}</div>${pet>=0?'<div class="battlePet" data-pet="'+pet+'"'+(b.fighter.kit.wild?' data-wild="'+b.fighter.kit.wild.mob+'"':'')+' title="'+J.petName(pet)+'">'+J.buddyPic(pet)+'</div>':''}<strong id="fighterName"></strong>${hpbar('player')}</div>
         <div class="clash">${icon(5)}<small id="turnName"></small></div>
         <div class="unit enemy" id="foeUnit"><div class="rim" id="foePic"></div><div class="battlePet enemyPet" id="foeAlly" hidden></div><strong id="foeName"></strong>${hpbar('enemy')}</div>
       </div>
@@ -1035,7 +1038,8 @@ function battle(reset){
     put('log'+i,entry.startsWith('道侣护法')&&!G.Bonds.activePartner(s)?entry.replace('道侣护法','故友护法'):entry);
   }
   put('battleMode',single?'自动战斗':s.repeat?'自动连战':'本轮结束后停止');
-  put('fightRule',vow?vow.rule+' · '+vow.desc:b.tower?X.towerMods[(b.tower-1)%4]:trial?'试炼不消耗破境材料。':pet>=0?J.petName(pet)+' · '+X.pets[pet].skill:b.tier?'灵纹石 +'+n(r.runes):'击败精英回血');
+  const aid=X.pets[pet]?.skill||G.spells[b.fighter.kit.wild?.spell]?.name||'本能协击';
+  put('fightRule',vow?vow.rule+' · '+vow.desc:b.tower?X.towerMods[(b.tower-1)%4]:trial?'试炼不消耗破境材料。':pet>=0?J.petName(pet)+' · '+aid:b.tier?'灵纹石 +'+n(r.runes):'击败精英回血');
 }
 function resultPanel(){
   const {status,z,w,wins,reward:r,trial,tier}=s.result;
@@ -1064,7 +1068,8 @@ function resultPanel(){
     <div class="lootGrid">${[[1,'灵石',r.stones],[9,'装备',r.gear],...G.pills.map((p,i)=>[p.icon,p.name,r.pills[i]]),[4,'修为',r.xp]].filter(x=>x[2]).map(([i,t,v])=>`<div>${icon(i)}<span>${t}</span><b>+${n(v)}</b></div>`).join('')}</div>
     ${r.divine?btn('vault','极品神装 · '+G.itemName(r.top)+'　查看神藏 ›','legendNotice'):r.top?`<p class="centertext q${r.top.q}">本次最佳掉落 · ${G.qualities[r.top.q]}${G.itemName(r.top)} · ${r.top.mods.length} 词条</p>`:''}
     ${r.cores?'<p class="centertext">'+btn('cores',G.zones[z].prefix+'精魄 +'+n(r.cores)+' · 持有 '+n(s.paths.cores[z])+' 枚 ›','link')+(r.runes?'　灵纹石 +'+n(r.runes):'')+'</p>':''}
-    ${J.notices()}
+    ${W?.alert()?btn('wild','放虎归山 · '+G.beasts[s.wild.active.mob]+'来信了 ›','legendNotice'):''}
+  ${J.notices()}
     ${r.recycled?'<p class="hint">背包已满，自动分解了 '+r.recycled+' 件多余装备，所得灵石计入总数。</p>':''}
     ${status==='loss'?`<p class="hint">${s.sect<0?'先拜入宗门，免费学会第一门法术。':'先把战利品穿上，也可以服用赤阳丹提高攻击。'}${tier?'也可先降低难度，收集更好的装备。':''}</p>`:''}
     <div class="tierReturn">${btn('mode',wins&&tier<3?'挑战'+G.tiers[tier+1].name+'难度':'更换难度','link',z*4+(wins&&tier<3?tier+1:tier))}</div>
@@ -1553,6 +1558,13 @@ function act(a,id,target){
   if(a==='zones')return openView('travel');
   if(a.startsWith('fx-'))return FX?.action(a.slice(3),id);
   if(a==='journey')J.reset();
+  if(a==='wild')W?.reset();
+  if(a==='wild-pets'){
+    close();
+    const latest=s.wild?.book[0]?.id;
+    return J.jump(2,latest?s.paths.pets.findIndex(p=>p?.wild?.id===latest):-1);
+  }
+  if(a.startsWith('wild-'))return W?.handle(a.slice(5),id);
   if(view==='pills'&&dan.handle(a,id))return;
   if(a.startsWith('x-'))return J.handle(a.slice(2),id);
   if(pages.has(a)){openView(a);return}
@@ -1851,6 +1863,7 @@ function update(offline=away){
   const crafting=view==='pills'||(view==='journey'&&J.inForge());
   const kills=s.kills,artifact=s.paths.artifact,hadEnough=R.enough(s),queued=s.queuedPills;
   const artState=view==='journey'?J.artStatus():null;
+  const letter=s.wild?.active?.phase;
   const clock=s.clock,elapsed=s.run?.elapsed,iron=s.paths.iron,oldHint=gearHint;
   const gods=G.divineCount(s),ev=advanceClock(offline);
   if(replayQueue.length)return;
@@ -1865,7 +1878,7 @@ function update(offline=away){
   if(modal==='gearPlan'&&oldHint!==gearHint){
     if(canUpgrade())gearPlan();else close();
   }
-  if(newGear||newDay||queued!==s.queuedPills||craftChange||(artState!==null&&artState!==J.artStatus())||(view==='zones'&&(beat||was&&second&&s.lv<12))||minute!==s.paths.minutes||s.lv!==old||s.uid!==gear||sum(s.clears)!==boss||sum(s.pills)!==loot||was!==!!s.run)drawSheet();
+  if(letter!==s.wild?.active?.phase||newGear||newDay||queued!==s.queuedPills||craftChange||(artState!==null&&artState!==J.artStatus())||(view==='zones'&&(beat||was&&second&&s.lv<12))||minute!==s.paths.minutes||s.lv!==old||s.uid!==gear||sum(s.clears)!==boss||sum(s.pills)!==loot||was!==!!s.run)drawSheet();
   if(view==='travel'&&s.run&&(beat||second))updateTravelStep();
   if(view==='journey')put('harvestClock',duration(X.harvestIn(s.paths)));
   if(view==='pills')dan.tick();
@@ -1913,7 +1926,7 @@ document.addEventListener('click',evt=>{
   }
   update();if(replayQueue.length||b.disabled)return;
   const from=s.lv,gods=G.divineCount(s),pre=FX?.before(b.dataset.a);act(b.dataset.a,Number(b.dataset.id),b);
-  if(b.dataset.a==='x-huntForge')announceGod(gods);
+  if(b.dataset.a==='x-huntForge'||b.dataset.a.startsWith('wild-'))announceGod(gods);
   if(b.dataset.a!=='acceptImport'){FX?.advance(pre);announce(from)}
   if(!browse.has(b.dataset.a)){drawHUD();drawSheet();save()}
   else if(['filter','bagPage','y-filter','y-tab','y-fast'].includes(b.dataset.a))drawSheet();

@@ -329,9 +329,10 @@ function familiars(f){
     if(!dots||el.hidden){el.classList.remove('dotReady');continue}
     const id=Number(enemy?el.dataset.helper:el.dataset.pet);
     const pose=familiarFrame(f,enemy);
-    const cell=enemy?dotEnemy(id):{name:'dot/pets',cols:9,start:3*id};
+    const wild=!enemy&&el.dataset.wild!==undefined;
+    const cell=enemy?dotEnemy(id):wild?dotEnemy(Number(el.dataset.wild)):{name:'dot/pets',cols:9,start:3*id};
     if(!cell)continue;
-    if(enemy)deckFor(cell.name,false,'low');else requestSheet(cell.name);
+    if(enemy||wild)deckFor(cell.name,false,'low');else requestSheet(cell.name);
     const img=books.get(cell.name);
     if(!img){el.classList.remove('dotReady');continue}
     if(!item.canvas){
