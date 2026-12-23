@@ -12,7 +12,7 @@ const cases={
   '锋锐·停用金身丹':s=>s.paths.effects[1]=0,
   '锋锐·改戴基础神戒':s=>delete s.equip[3].hunt,
   '锋锐·改穿基础神袍':s=>delete s.equip[1].hunt,
-  '锋锐·换觉醒山河图':s=>{s.paths.artifact=4;s.paths.spirits[4]=true}
+  '锋锐·换觉醒天机盘':s=>{s.paths.artifact=4;s.paths.spirits[4]=true}
 };
 function addAllies(s){
   const B=G.Bonds;

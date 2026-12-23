@@ -35,7 +35,7 @@ test('同面板下可区分金身丹、法宝、神通，展示缓存跟随实�
     assert.equal(shown(s),initial);
   }
   s.paths.artifact=4;s.paths.spirits[4]=true;
-  assert.deepEqual(G.stats(s),{...base,bonus:{...base.bonus,speed:base.bonus.speed+15}});
+  assert.deepEqual(G.stats(s),base);
   assert.notEqual(shown(s),initial);
   const first=shown(s);s.active.reverse();assert.notEqual(shown(s),first);
   assert.equal(shown(s),shown(structuredClone(s)));

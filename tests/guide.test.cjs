@@ -121,7 +121,7 @@ test('点击玩法自动定位对应页签，保留库存、配方、收成倒�
     help(p,topic,hint);
   }
   go(p,'filter',4);help(p,'relic',/前六境精魄/);
-  for(const [i,topic,rule] of [[1,'farm',/山河图/],[2,'pets',/4%/],[3,'treasure',/五条任务/],[6,'study',/八重/],[8,'tower',/每周一/],[9,'farm',/奇遇/]]){
+  for(const [i,topic,rule] of [[1,'farm',/灵田与灵矿/],[2,'pets',/4%/],[3,'treasure',/十条任务/],[6,'study',/八重/],[8,'tower',/每周一/],[9,'farm',/奇遇/]]){
     p.click('#nav-journey');go(p,'x-go',i);
     help(p,topic,rule);
   }
@@ -214,8 +214,9 @@ test('洞府设置展示与发布版本一致的摘要，更新按版本倒序�
   const versions=records.map(note=>note.querySelector('span').textContent);
   assert.equal(new Set(versions).size,versions.length);
   assert.deepEqual(versions,[...versions].sort((a,b)=>b.localeCompare(a,'en',{numeric:true})));
-  for(let v=91;v>=55;v--)assert.ok(versions.includes('V20.'+v));
+  for(let v=92;v>=55;v--)assert.ok(versions.includes('V20.'+v));
   assert.ok(records.every(note=>note.querySelector('li')?.textContent));
+  assert.match(records[versions.indexOf('V20.92')].textContent,/天机盘.*精魄用量不变.*自动回收/s);
   assert.match(records[versions.indexOf('V20.90')].textContent,/异性、同性或任意/);
   assert.match(records[versions.indexOf('V20.87')].textContent,/重绘/);
   assert.match(records[versions.indexOf('V20.82')].textContent,/恢复到 V20.80/);

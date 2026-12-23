@@ -120,6 +120,7 @@ export function begin(G:World,s:Character,kind:number,target:number,legacyLevel=
   if(kind===0&&!drill){
     b.worldUsed=worldLimit-worldRemaining(s)+1;
     b.worldDay=d;
+    G.Furnace?.challenge(s,bosses[target]![0]);
   }
   if(kind===1)b.expDay=d;
   if(kind===2)b.leagueDay=d;

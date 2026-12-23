@@ -133,7 +133,7 @@ window.YunAlchemy=function({G,read,tab,tabs,btn,chip,panel,n,put,duration,total,
   }
   function automatic(){
     const s=read(),a=s.paths,level=a.build[3],on=level&&a.autoPill>=0;
-    const capacity=Math.ceil(level/3),harvest=a.crop?0:X.yields(a,!X.waitingForMap(a))[0];
+    const capacity=Math.ceil(level/3),harvest=a.crop?0:X.yields(a)[0];
     const next=X.autoYield(s,a.herbs+harvest);
     const status=!level?'尚未建造':!on?'已停炉':a.pillTarget&&a.pillTarget<=s.pills[a.autoPill]?'库存已足':!next?'等待灵草':'炼制中';
     return kiln()+`<div class="jBox kilnPanel">

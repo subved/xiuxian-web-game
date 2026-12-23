@@ -723,3 +723,149 @@ dialog[data-page="rates"] .popbody{padding:15px 18px 18px}
  .sectOrder .artHeading{flex-wrap:wrap}
  .petCapture .actions .btn{padding-inline:7px}
 }
+
+/* 九境十宝 · keep workshop and home sprites distinct from the reliquary. */
+.treasure.relicNew{background-image:url(art/relic-emblems-v1.webp);background-size:300% 200%;mix-blend-mode:normal;--y:0%}
+.treasure:is(.relic4,.relic7){--x:0%}
+.treasure:is(.relic5,.relic8){--x:50%}
+.treasure:is(.relic6,.relic9){--x:100%}
+.treasure:is(.relic7,.relic8,.relic9){--y:100%}
+.artTone4{--aura:#88c3cf}.artTone5{--aura:#a5c5b4}.artTone6{--aura:#e7aa7b}
+.artTone7{--aura:#ebc380}.artTone8{--aura:#97cccb}.artTone9{--aura:#e1b2a6}
+.relicTop{flex-wrap:wrap;column-gap:6px;margin-bottom:8px}
+.relicTop span{font-variant-numeric:tabular-nums}
+.bookTabs{margin:0 0 12px}
+.artStage h3 em{font:600 .95rem/1.5 var(--serif);display:inline-block;white-space:nowrap;color:#885328;letter-spacing:.04em;margin-left:10px}
+.artTabs{gap:6px}
+.artTab{min-height:77px;padding:3px 0 6px}
+.artTab .treasure{width:50px}
+.artTab small{font:500 .7rem/1.5 var(--sans)}
+.artTab:has(.shaped):not([aria-pressed=true]){border-color:#d5a04d;background:linear-gradient(#fef9e7,#f7eace)}
+.artForms .artHeading h4,.artSoul .artHeading h4,.artForge .artHeading h4,.spiritRoll .artHeading h4,.autoBox .artHeading h4,.studyForm h4,.shadowSet h4{margin:0;color:var(--pine);font-size:1.06rem}
+.artSoul p,.soulCost,.artForge p{margin-top:7px}
+.soulCost,.formLine,.echoRow,.slotMarks,.autoRecord,.echoSources,.autoModes,.ruleMask,.heartChoices{display:flex;align-items:center;gap:8px}
+.soulCost,.formLine{justify-content:space-between}
+.soulCost{flex-wrap:wrap}
+.soulCost>.jButtons{margin-left:auto}
+.soulCost>.link,.soulCost>.artOn,.soulCost>.btn{flex:none}
+.formLine{border-top:1px solid var(--line2);padding:10px 0;gap:15px}
+.formLine:first-of-type,.artForms .artHeading{padding-bottom:8px}
+.formLine>div{flex:1}
+.formLine strong,.spiritRow b,.autoRecord b{color:var(--jade);font-weight:600}
+.formLine>div small{color:#895830;margin-left:9px}
+.formLine p,.studyForm p,.furnaceCard p,.autoBox p{font-size:.9rem;line-height:1.6;color:#364e49;margin:5px 0}
+.formLine .link{font-size:.89rem;padding-inline:0;flex:none}
+.spiritRow{width:100%;border-top:1px solid var(--line2);padding:4px;gap:8px;justify-content:space-between;color:var(--pine);font:600 1rem var(--serif)}
+.spiritRow span{min-width:5em;text-align:left}
+.spiritRow small{flex:1;text-align:left}
+.spiritRow b{font:500 .9rem var(--sans)}
+.spiritRow .treasure,.studyForm .treasure{width:40px}
+.spiritRoll>.artHeading,.spiritRoll>small{display:block;margin-bottom:8px}
+.spiritRoll>.artHeading{display:flex}
+.echoRow,.slotMarks,.ruleMask{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));margin:9px 0}
+.echoRow{grid-template-columns:3.3em repeat(4,minmax(0,1fr))}
+.echoRow button,.ruleMask button,.echoSources button,.heartOption,.autoModes button{min-width:0;border:1px solid var(--line);border-radius:7px;background:#faf8ef;color:var(--pine);padding:6px;line-height:1.45;min-height:42px}
+.echoRow [aria-pressed=true],.ruleMask [aria-pressed=true],.echoSources [aria-pressed=true],.autoModes [aria-pressed=true]{background:#dbeae0;border-color:#437a6c;box-shadow:inset 0 0 0 1px #538274}
+.ruleMask [aria-pressed=true]::before{content:'✓';font:600 .83em var(--sans);margin-right:4px;color:#155d50}
+.echoRow .sprite,.slotMarks .sprite{--size:30px}
+.echoRow b{font-size:.9rem}
+.echoSources{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));margin-bottom:8px}
+.echoSources button{flex-direction:column;font-size:.96rem;gap:3px;padding:9px 2px}
+.echoSources small{font-size:.78rem}
+.echoSources b{white-space:nowrap}
+.studyForm .artHeading,.furnaceCard .artHeading,.autoBox .artHeading{flex-wrap:wrap}
+.studyForm h4{flex:1}
+.studyForm .link,.autoBox .link,.furnaceCard .link,.artSoul .link{min-height:36px}
+.studyHelp{font-size:.91rem;line-height:1.6;margin:8px 0;color:var(--muted)}
+.studyHelp summary{cursor:pointer;color:var(--pine);padding:8px 0}
+.studyHelp p{margin:5px 0}
+.heartChoices,.autoModes{display:grid;gap:9px;margin:9px 0 13px}
+.heartOption,.autoModes button{width:100%;text-align:left;flex-direction:column;align-items:stretch;gap:2px;padding:10px 14px}
+.heartOption b,.autoModes b{color:var(--jade);font-size:1.06rem}
+.autoModes button{position:relative;padding-left:40px}
+.autoModes button:before{content:'';position:absolute;left:12px;top:50%;transform:translateY(-50%);width:14px;height:14px;border-radius:50%;border:1px solid #77928a;background:#fff}
+.autoModes button[aria-pressed=true]:before{background:#1c6c5e;box-shadow:inset 0 0 0 3px #f6fcf6}
+#ruleBudget{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:12px 0;padding:9px 0;border-block:1px solid var(--line)}
+#ruleBudget label,#ruleBudget .link{font-size:.9rem;color:var(--pine);padding-inline:0}
+#ruleBudget input{min-width:8ch;max-width:14ch;flex:1;padding:5px 8px;min-height:40px;font-size:16px;user-select:text;background:#fffdf6;border-radius:6px;border:1px solid #92afa2}
+#ruleBudget small{flex-basis:100%}
+#relicOrder h4{margin:7px 0 0}
+#relicOrder .actions{flex-wrap:wrap}
+.furnaceCard .jInfo,.autoRecord>span{flex:1}
+.furnaceCard .jInfo strong{font-size:1.07rem}
+.furnaceCard .artHeading>b{font-size:.92rem;color:var(--pine)}
+.furnaceCard .artHeading>.treasure{width:45px}
+.furnaceCard .jMeter{height:9px}
+.slotMarks span{min-height:34px;display:flex;align-items:center;justify-content:center;background:#efede3;border:1px solid #dcd9ca;border-radius:5px;font-size:.91rem;gap:3px}
+.slotMarks span.lit{color:#205246;background:#deebdd;border-color:#92bca3}
+.slotMarks span:not(.lit) .sprite{filter:grayscale(100%);opacity:.7}
+.warNote{background:#fff2d7;border-left:3px solid #b98641;padding:9px 12px;margin-block:8px;color:#773c21}
+.autoRecord{background:#e7efe5;border-radius:6px;text-align:center;padding:9px 4px;margin-top:10px;font-size:.93rem}
+.autoRecord>span+span{border-left:1px solid var(--line)}
+.autoRecord small,.heldEntry small{display:block}
+.furnaceEntry{margin:6px 0 9px;padding:3px 12px;border:1px solid var(--line);font-weight:400;min-height:43px}
+.furnaceEntry span{gap:6px}
+.furnaceEntry strong{font-size:1.01rem}
+.furnaceEntry small{color:var(--pine);font-size:.88rem}
+.furnaceEntry .treasure{width:36px}
+.heldEntry{background:#f9ecd8;color:#77452f;flex-wrap:wrap}
+.heldEntry .btn,.heldEntry .link{margin-left:auto}
+@media(min-width:900px){
+ .artTabs{grid-template-columns:repeat(10,minmax(0,1fr))}
+ .artTab strong{font-size:.92rem}
+ .artTab .treasure{width:54px}
+}
+@media(max-width:690px){
+ .bookTabs{margin-bottom:8px}
+ .artTabs,.echoSources{gap:4px}
+ .artTab{min-height:64px;padding:3px 0 5px}
+ .artTab .treasure{width:clamp(40px,12vw,48px)}
+ .artTab strong,.echoSources b{font-size:clamp(11px,3.45vw,14px);letter-spacing:0}
+ .artTab small{font-size:.66rem;padding:0 4px}
+ .artStage h3 em{font-size:.83rem;margin-left:6px}
+ .artStage h3{letter-spacing:.04em}
+ .formLine{gap:8px;padding:8px 0}
+ .formLine p,.studyForm p,.furnaceCard p,.autoBox p,.studyHelp,.formLine .link,.furnaceCard .artHeading>b,.autoRecord,.furnaceEntry,.furnaceEntry small{font-size:.83rem}
+ .echoSources button{padding:7px 1px}
+ .echoSources small{font-size:.7rem}
+ .echoRow,.slotMarks,.ruleMask{gap:4px}
+ .echoRow .sprite,.slotMarks .sprite{--size:clamp(18px,6.3vw,28px)}
+ .slotMarks span{font-size:clamp(11px,3.18vw,14px);gap:0}
+ .autoModes button,.heartOption{padding-block:8px}
+ .furnaceEntry{padding:4px 7px}
+ .furnaceEntry span{gap:4px}
+ .furnaceEntry .treasure{width:30px}
+ .furnaceEntry strong,.spiritRow{font-size:.92rem}
+ .spiritRow .treasure{width:36px}
+}
+@media(max-width:370px){
+ .artHead span+span{font-size:.76rem}
+ .furnaceEntry .treasure,.slotMarks .sprite{display:none}
+ .artStage h3 em{display:block;margin:0}
+ .artStage .artHalo{width:62px}
+ .artTab strong,.echoSources b{font-size:clamp(10px,3.25vw,12px)}
+ .ruleMask button,.echoRow button{font-size:.84rem;padding:4px 2px}
+ .studyForm .artHeading h4{font-size:.94rem}
+ .soulCost .jButtons{gap:5px}
+}
+
+/* 器灵化形 · a separate sheet is requested only after preview or unlock. */
+.treasure.relicSeal.shaped{background-image:url(art/relic-spirits-v1.webp);background-size:500% 200%;--y:0%;mix-blend-mode:normal;mask-image:none}
+.treasure.shaped:is(.relic0,.relic5){--x:0%}
+.treasure.shaped:is(.relic1,.relic6){--x:25%}
+.treasure.shaped:is(.relic2,.relic7){--x:50%}
+.treasure.shaped:is(.relic3,.relic8){--x:75%}
+.treasure.shaped:is(.relic4,.relic9){--x:100%}
+.treasure.shaped:is(.relic5,.relic6,.relic7,.relic8,.relic9){--y:100%}
+.shapePreview{display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:205px;padding:20px 10px 15px;background:radial-gradient(ellipse 48% 62% at 50% 47%,#547575b0,transparent),linear-gradient(0deg,#102630,#1b424668),url(art/peaks.webp?v=v14.3) center/cover;color:#ffefc9;border-radius:9px}
+.shapePreview h4{font-size:1.33rem;color:#fff2ce;letter-spacing:.14em;margin:6px 0}
+.shapePreview .shaped{width:120px;filter:drop-shadow(0 0 14px #dfeeafaa)}
+.relicArrival{position:absolute;top:7%;left:4%;z-index:5;pointer-events:none;display:flex;align-items:center;gap:8px;max-width:93%;border-radius:50px 0 0 50px;padding:5px 28px 5px 4px;background:linear-gradient(90deg,#142937dc,#153e43ed 80%,transparent);animation:relicAppear 1.55s both}
+.relicArrival .shaped{width:clamp(40px,9vw,70px);filter:drop-shadow(0 0 6px #fcdf887d)}
+.relicArrival span{display:flex;flex-direction:column;align-items:flex-start;font:500 .81rem/1.45 var(--serif);color:#d6f5e7}
+.relicArrival b{font-size:1.05rem;letter-spacing:.11em;color:#ffe098}
+@keyframes relicAppear{from{opacity:0;transform:translate(-18px,8px)}19%,78%{opacity:1;transform:translate(0,0)}to{opacity:0;transform:translate(0,-12px)}}
+@media(prefers-reduced-motion:no-preference){
+ body:not([data-motion=eco]):not([data-motion=off]) .shapePreview .shaped{animation:spiritRise 2s ease-in-out infinite alternate}
+}
+@keyframes spiritRise{from{transform:translateY(-4px)}to{transform:translateY(4px)}}

@@ -11,15 +11,15 @@ function medicine(s,i=0){
 }
 test('常驻明细、试穿、加算和两种药效使用同一份数值',()=>{
   const s=example('max'),f=G.forecast(s);
-  assert.deepEqual(f.sources.map(a=>a[1]),[40,16,16,16,40,15,15]);
-  assert.equal(f.pct,158);assert.equal(f.current,G.rate(s));
+  assert.deepEqual(f.sources.map(a=>a[1]),[40,16,16,16,40,15]);
+  assert.equal(f.pct,143);assert.equal(f.current,G.rate(s));
   assert.ok(!f.sources.some(([name])=>name==='星潮两件'));
   const without=s.equip.slice();without[3]=null;
   assert.equal(G.forecast(s,without).pct,f.pct);
   assert.equal(G.forecast(s,without).current,G.rate(s,without));
-  assert.equal(G.consume(s,2),'');assert.equal(G.bonuses(s).speed,178);
+  assert.equal(G.consume(s,2),'');assert.equal(G.bonuses(s).speed,163);
   medicine(s,2);
-  assert.equal(G.bonuses(s).speed,188);
+  assert.equal(G.bonuses(s).speed,173);
   assert.equal(G.forecast(s).permanent,f.permanent);
   assert.equal(G.forecast(s).current,G.rate(s));
   assert.ok(G.forecast(s).saved>0);
@@ -193,7 +193,7 @@ test('满级洗练保持旧锁定词条，原有聚气不再提高评分',()=>{
 test('单项对照验证不同阶段的修速收益',()=>{
   const rows=require('./cultivation.cjs').sensitivity();
   assert.ok(rows.find(r=>r.label==='移除八级聚灵阵').hoursSaved<0);
-  assert.ok(rows.find(r=>r.label==='四阶山河图').hoursSaved>0);
+  assert.ok(rows.find(r=>r.label==='四阶天机盘').hoursSaved===0);
   assert.ok(rows.at(-1).hours>0);
   assert.ok(rows.filter(r=>r.label==='改为同身份灵犀谷').every(r=>r.hoursSaved===0));
   assert.equal(rows.find(r=>r.label==='旧神戒移除历史标记').hoursSaved,0);

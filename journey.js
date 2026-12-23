@@ -1,5 +1,9 @@
 'use strict';
 /* 万象 · 仅保存翻页和选中状态，持有物及结算均以当前存档为准。 */
+// The original sheet still supplies general-purpose workshop tiles. Artifact
+// slots above 3 use their own atlas, including the replacement for slot 4.
+window.YunRelicArt=(id,shape=false)=>'<i aria-hidden="true" class="treasure relicSeal relic'+id+
+  (id<4?' s'+id:' relicNew')+(shape?' shaped':'')+'"></i>';
 window.YunJourney=function({G,wild,read,panel,btn,chip,icon,beast,openView,popup,close,notify,detail,duration,n,short,zoneInfo,visual}){
   const X=G.X,R=G.Road;
   let page=0,chosen=-1,artPick=-1,forgeZone=-1,forgeTab=0,hunt=-1,slot=0,targetId=0,foodIds=[];
@@ -66,7 +70,7 @@ window.YunJourney=function({G,wild,read,panel,btn,chip,icon,beast,openView,popup
       <div class="jGrid">${[1,2,3,5,6,7,8,9].map(id=>{
         const [title,k]=views[id],mark=id===2&&(a.hatch||sum(a.eggs))||id===9&&a.omen>=0||id===3&&(reward||X.treasures.some((_,j)=>X.canAwaken(a,j)));
         if(id===5)return btn('x-forgeTab',art(k)+info(title,hints[id]),'jTile',0);
-        return go(id,art(id===3?Math.max(0,ready>=0?ready:a.artifact):k)+info(title,hints[id]),'jTile'+(mark?' waiting':''));
+        return go(id,(id===3?picture(Math.max(0,ready>=0?ready:a.artifact)):art(k))+info(title,hints[id]),'jTile'+(mark?' waiting':''));
       }).join('')}</div>
       ${strip(['灵草',a.herbs],['玄铁',a.iron],['心得',a.wisdom],['洗髓砂',a.sand])}${btn('collection','山海藏珍 · 称号与景致 ›','link trainingLink')}${trainingLink()}`;
   }
@@ -91,14 +95,13 @@ window.YunJourney=function({G,wild,read,panel,btn,chip,icon,beast,openView,popup
       <div class="actions">${btn('close','取消')}</div>`);
   }
   function farm(){
-    const a=x(),s=read(),waiting=X.waitingForMap(a),[field,ore,stones,xp,study]=X.yields(a,!waiting);
+    const a=x(),s=read(),[field,ore,stones,xp,study]=X.yields(a);
     const cycle='每 '+X.harvestMinutes+' 分钟';
     const per=[cycle+' '+field+' '+(a.crop?'灵果':'灵草'),'每级 +'+X.arrayBonus+'% · 静修 +'+a.build[1]*X.arrayBonus+'%',
       cycle+' '+stones+' 灵石、'+ore+' 玄铁',a.autoPill<0?'已停炉':cycle+'最多 '+Math.ceil(a.build[3]/3)+' 枚'+G.pills[a.autoPill].name,
       '出战灵宠'+cycle+' +'+xp+' 经验',cycle+' +'+study+' 心得'];
     return jhead(1,chip(s.stones))+strip(['灵草',a.herbs],['灵果',a.fruit],['玄铁',a.iron],['心得',a.wisdom])+
       `<p class="jNote">${cycle}收成 · 下次收成 <b id="harvestClock">${duration(X.harvestIn(a))}</b></p>`+
-      (waiting?'<p class="jNote">持图未满 5 分钟，本次按基础产量结算。</p>':'')+
       X.buildings.map(([name,desc],i)=>{
         const lv=a.build[i];
         let more='';
@@ -179,12 +182,25 @@ window.YunJourney=function({G,wild,read,panel,btn,chip,icon,beast,openView,popup
       <div class="desc"><strong>新孵化</strong>${traits(h)}</div>
       <div class="actions">${action('adopt','保留原天赋',0)}${action('adopt','改用新天赋',1,true)}</div>`,'pickPet');
   }
+  const F=G.Furnace;
+  let bookTab=0,sourcePick=0,bagOrigin=false,order=null;
+  const nameOf=id=>X.treasures[id][0];
+  const picture=(i,shape=x().relicBook.skins[i])=>window.YunRelicArt(i,shape);
+  const modeNames=['已暂停','灵石优先','补足器韵'];
+  const jumpBook=(tab,id=artPick)=>{
+    page=3;bookTab=tab;
+    if(id>=0&&X.treasures[id])artPick=id;
+    if(artPick<0)artPick=Math.max(0,x().artifact);
+    openView('journey');
+  };
+  const toBook=(tab,label)=>btn('x-bookTab',label,'link',tab);
   function artStatus(){
     const a=x(),id=a.artifact;
     if(page===1||page===0)return String(id);
     if(page!==3)return '';
-    const amount=id<0?0:Math.min(a.deeds[id],id===3?1000:X.deeds[id][1]);
-    return [id,amount,read().run?.nextArtifact].join('/');
+    const f=a.furnace;
+    return [id,Math.min(a.deeds[3],1000),read().run?.nextArtifact,f.rounds,f.count,
+      f.stats.fed,f.held.length,f.seen.join(''),a.essence,a.wisdom].join('/');
   }
   function questLink(s,g){
     if(g.done)return '<span class="artDone">已完成</span>';
@@ -195,6 +211,11 @@ window.YunJourney=function({G,wild,read,panel,btn,chip,icon,beast,openView,popup
       case 'craft':return btn('pills','去炼丹','link');
       case 'tower':return go(8,'去登塔');
       case 'pets':return go(2,'去孵化');
+      case 'arts':return btn('spells','去学功法','link');
+      case 'realm':case 'trial':return btn('realms','看境界','link');
+      case 'dragon':return btn('y-pickWorld','去挑战','link',1);
+      case 'slots':case 'rounds':case 'trained':return toBook(3,'回收炉');
+      default:return '';
     }
   }
   function questCard(s,id,q){
@@ -207,66 +228,317 @@ window.YunJourney=function({G,wild,read,panel,btn,chip,icon,beast,openView,popup
       ${q.goals.map(g=>`<div class="artStep"><div>
         <div class="artGoal"><span>${g.label}</span><b>${g.value} / ${g.target}</b></div>${bar(g.value,g.target)}
       </div>${questLink(s,g)}</div>`).join('')}
-      <div class="artPrize"><span>奖励 · <strong>${X.treasures[id][0]}</strong></span>
+      <div class="artPrize"><span>奖励 · <strong>${nameOf(id)}</strong></span>
         ${q.ready?action('claimTreasure',claim,id,true):'<small>达标后在此领取</small>'}</div>
     </section>`;
   }
-  function artifact(){
-    const supply=X.temperQuote(x());
-    const s=read(),a=x(),active=a.artifact,pending=s.run?.nextArtifact;
-    const i=artPick>=0?artPick:active>=0?active:0;
-    const equipped=i===active,queued=i===pending,owned=a.artOwned[i];
+  // Live values come from the same selector used in the battle snapshot.
+  function effect(s,i,form){
+    const v=X.artifactStats(s,i,form),p=percent;
+    switch(i){
+      case 0:return '暴击率 +'+v.crit+'%，'+['暴击追加攻击力 '+p(v.blade)+' 的剑气。','首道剑气 '+p(1.8*v.blade)+'，后续 '+p(.7*v.blade)+'。','每 3 次暴击追加攻击力 '+p(3.6*v.blade)+' 的剑气，换敌清空。'][form];
+      case 1:return ['每 4 回合回复 '+p(v.heal)+' 气血。','每 4 回合获得 '+p(v.heal)+' 护盾，持续 2 回合。','气血低于 40% 时回复 '+p(v.heal)+'，冷却 6 回合。'][form]+(v.shelter?'回合初不足半血减伤 '+p(v.shelter)+'。':'')+'丹器成功率 +'+v.craft+'%。';
+      case 2:return '常驻减伤 '+p(v.guard)+'。'+(v.reflect?'反震 '+p(v.reflect)+' 伤害。':'')+(v.cold?'每个敌人首次直击额外减伤 '+p(v.cold)+'。':v.block?'受伤达最大气血 30% 时格挡 '+p(v.block)+'，上限 '+p(v.cap)+' 最大气血，冷却 4 回合。':'');
+      case 3:return '每 '+v.period+' 回合召灵，'+['追击 '+p(v.strike),'先潜伏，再追击 '+p(2.3*v.strike),'追击两道 '+p(.85*v.strike)+'，下次轮空'][form]+'。兽魂 '+n(Math.min(s.paths.deeds[3],1000))+' / 1,000。';
+      case 4:return ['功法全在冷却时，普攻回合减伤 '+p(v.guard)+'，最长冷却减 1 回合，缩短效果 4 回合一次。','功法全在冷却时，普攻蓄星。下次主动功法主攻直伤 +'+p(v.fire)+'，最多一颗。','每施放 3 次功法，减伤 '+p(v.guard)+'，其余功法中最长冷却减 1 回合。'][form];
+      case 5:return ['每 4 回合循环，第 2、4 回合依次触发。','每 4 回合同时触发两格器影。','每 4 回合循环，第 1、3 回合依次触发。'][form]+[v.a,v.b].map((slot,j)=>{
+        const k=j&&v.a===v.b ? .75 : 1;
+        return ['剑追击 '+p(v.blade*k),'袍减伤 '+p(v.guard*k),'佩回血 '+p(v.heal*k),'戒下次主攻直伤 +'+p(v.ring*k)][slot];
+      }).join('，')+'。';
+      case 6:return '气血高于 40% 时消耗 '+p(v.cost)+' 最大气血，功法主攻直伤 +'+p(v.fire)+'。每 3 回合至多一次，第三次返还半数消耗。';
+      case 7:return (v.period===1?'每回合':'奇数回合')+'掷钱，追击 '+p(v.blade)+' 或获得 '+p(v.shield)+' 气血护盾。'+(form===2?'锁定首面，每第三次补半效另一面。':'连续三次同面时双发。');
+      case 8:return '每出手 3 次追加 '+p(v.blade)+' 镜光。'+(form===2?'受控后出手补双倍镜光。':'挡'+(form?'冰封':'冰封、封术或延长冷却')+'并补镜光，冷却 '+v.period+' 回合。');
+      case 9:return '濒死借命，每场一次。'+['下次主攻直伤 +'+p(v.fire)+'，须击杀。','立即重现上次主攻直伤的 '+p(v.repeat)+'，须击杀。','主攻直伤减半，须击杀或将气血回复至 20%。'][form];
+    }
+  }
+  function shadows(a){
+    const names=['剑','袍','佩','戒'];
+    return `<div class="jBox shadowSet"><h4>千机匣 · 器影</h4>${a.relicBook.shadows.map((selected,j)=>
+      `<div class="echoRow" role="group" aria-label="第${j+1}格器影"><b>第${j+1}格</b>${names.map((name,k)=>`<button data-a="x-shadow" data-id="${j*4+k}" aria-pressed="${k===selected}">${icon(8+k)}${name}</button>`).join('')}</div>`).join('')}
+      <small>重复时第二格按 75% 生效，第二件袍多护 1 回合。</small></div>`;
+  }
+  function bookForms(s,i){
+    const a=s.paths,owned=a.artOwned[i],form=a.relicBook.forms[i];
+    const rows=X.forms[i].map(([title,desc],k)=>{
+      const known=F.known(s,i,k),active=owned&&form===k;
+      const idx=k?F.list.findIndex(r=>r.forms.some(v=>v.id===i&&v.form===k)):-1;
+      const pick=!known?btn('x-sourceOf',F.list[idx].name+' ›','link',idx):
+        !owned?'<small>领取后可用</small>':active?'<b class="artOn">已选</b>':action('form','选用',3*i+k);
+      return `<div class="formLine"><div><strong>${title}</strong><small>${k?known?'已学':'夺法':'原式'}</small>
+        <p>${desc}</p></div>${pick}</div>`;
+    }).join('');
+    return `<div class="jBox artForms"><div class="artHeading"><h4>招式 · 三选一</h4><small>十阶唤醒效果</small></div>${rows}
+      <small>切换免费，战斗中改选于下轮生效。实际效果见上方。</small></div>`;
+  }
+  function spiritPanel(s,id){
+    const a=s.paths,b=a.relicBook,c=X.spiritCount(a),awake=a.spirits[id],passed=b.passed[id];
+    const [name,desc]=X.treasures[id][2].split(' · '),[shape,chant]=X.skins[id];
+    let detail,cta;
+    if(awake){
+      detail=b.skins[id]?shape+' · '+chant:'化形仅改变外观与出场演出。';
+      cta=action('showShape',b.skins[id]?'观赏化形':'预览化形',id);
+    }else{
+      const fee=X.spiritCost(a);
+      detail='第 '+(c+1)+' 位认主 · '+n(fee.essence)+' 器韵、'+n(fee.wisdom)+' 心得';
+      cta=passed?action('askAwaken','唤醒器灵',id,true,!X.canAwaken(a,id)):action('askHeart','免费问心',id,true);
+      if(c>=a.artLv)cta=toBook(1,'祭炼增名额 ›')+cta;
+      else if(passed&&!X.canAwaken(a,id))detail+=' · 材料不足';
+    }
+    return `<section class="jBox artSoul"><div class="artHeading"><h4>${name} · ${awake?'已认主':passed?'问心已过':'问心试演'}</h4><small>名额 ${c} / ${a.artLv}</small></div>
+      <p>${desc}</p><div class="soulCost"><small>${detail}</small><div class="jButtons">${cta}</div></div></section>`;
+  }
+  function folio(s){
+    const a=s.paths,id=artPick,active=a.artifact,pending=s.run?.nextArtifact,form=a.relicBook.forms[id];
+    const equipped=id===active,queued=id===pending,owned=a.artOwned[id];
     const quests=X.treasures.map((_,j)=>X.treasureQuest(s,j));
-    const [name,,spirit]=X.treasures[i],l=a.artLv,cap=R.limit(s.lv).art;
-    const v=X.artifactStats(s,i),awake=a.spirits[i];
-    const [task,goal,unit]=X.deeds[i],progress=Math.min(goal,a.deeds[i]);
-    const role=['暴击追击','炼丹续航','减伤反震','兽魂协战','静修护体'];
-    const effect=[
-      ()=>`暴击率 +${v.crit}%，暴击追加相当于攻击 ${percent(v.blade)} 的剑气伤害。`,
-      ()=>`每四回合回复 ${percent(v.heal)} 气血。炼丹与炼器成功率 +${v.craft}%，最高 100%。`,
-      ()=>`受到的攻击伤害降低 ${percent(v.guard)}。${v.reflect?'反震所受伤害的 '+percent(v.reflect)+'。':''}`,
-      ()=>`每 ${v.period} 回合追加攻击的 ${percent(v.strike)}。秘境掉落材料时收魂，已有 ${n(a.deeds[3])} 点，最多计入 1,000 点。`,
-      ()=>`静修 +${v.speed}%，每个敌人的偶数回合减伤 ${percent(v.ward)}。持图满 5 分钟后灵田、玄铁产量 ×${v.harvest}。`
-    ][i]();
-    const tabs=X.treasures.map(([t],j)=>{
+    const roles=['暴击追击','炼丹续航','减伤反震','兽魂协战','功法轮转','器影组合','以血换伤','攻防随机','镜光破控','借命反杀'];
+    const tiles=X.order.map(j=>{
       const state=quests[j].ready?'可领':!a.artOwned[j]?'待寻':j===active?'出战':pending===j?'预约':a.spirits[j]?'已醒':X.canAwaken(a,j)?'可醒':'已得';
       const cls=quests[j].ready?'canClaim':!a.artOwned[j]?'toFind':active===j?'isActive':'';
-      return `<button data-a="x-previewArt" data-id="${j}" aria-pressed="${i===j}" class="artTab ${cls}">${tile(j)}<strong>${t}</strong><small>${state}</small></button>`;
+      return `<button data-a="x-previewArt" data-id="${j}" aria-pressed="${id===j}" class="artTab ${cls}">${picture(j)}<strong>${nameOf(j)}</strong><small>${state}</small></button>`;
     }).join('');
-    const switchBtn=queued?action('cancelSwap','取消预约',i):equipped?'<b class="artOn">当前出战</b>':
-      action('bind',s.run?pending!=null?'改约此宝':'预约换宝':active<0?'启用法宝':'切换出战',i,true);
-    const status=pending!=null?`本轮结束换为<strong>${X.treasures[pending][0]}</strong>`:
+    const switchBtn=queued?action('cancelSwap','取消预约',id):equipped?'<b class="artOn">当前出战</b>':
+      action('bind',s.run?pending!=null?'改约此宝':'预约换宝':active<0?'启用法宝':'切换出战',id,true);
+    const status=pending!=null?`本轮结束换为<strong>${nameOf(pending)}</strong>`:
       s.run?'本轮结束后换宝':active<0?'选择已获得的法宝':'切换免费 · 仅出战法宝生效';
-    const detail=`<div class="artStage artTone${i}"><div class="artHalo">${tile(i)}</div><div>
-       <small>${role[i]} · ${l?l+' 阶':'一阶'}${!owned||!l?'预览':''}</small><h3>${name}</h3><p>${effect}</p>
-       </div></div>
-       ${owned?`<div class="artSwitch"><span>${status}</span>${switchBtn}</div>`:questCard(s,i,quests[i])}`;
-    const head=jhead(3,'器韵 '+n(a.essence))+
-      `<div class="artHead"><span>${active<0?'寻宝任务':'出战 · '+X.treasures[active][0]}</span><span>已得 ${a.artOwned.filter(Boolean).length} / 5　器灵 ${X.spiritCount(a)} / 5</span></div>
-      <div class="artTabs">${tabs}</div>${detail}
-      ${s.run?`<div class="artReturn">${pending!=null&&!queued?action('cancelSwap','取消预约',pending):''}${btn('adventure','返回战斗','link')}</div>`:''}`;
-    if(!owned)return head;
-    const soul=`<div class="jBox artSoul"><div class="artHeading"><h4>${spirit.split(' · ')[0]}</h4><small>${awake?'已唤醒':progress===goal?'修行完成':'出战时积累'}</small></div>
-      <p>${spirit.split(' · ')[1]}${i===1?' '+percent(X.cauldronGuard(s)):''}。</p>
-      ${awake?'<small>换宝后保留，出战时生效。</small>':`
-      <div class="artGoal"><span>${task}</span><b>${progress} / ${goal} ${unit}</b></div>${bar(progress,goal)}
-      <small>法宝五阶 · 心得 ${X.spiritCost.wisdom} · 器韵 ${X.spiritCost.essence}</small>
-      ${equipped?action('awaken','唤醒器灵',i,true,!X.canAwaken(a,i)):''}`}</div>`;
-    const shared=`<div class="jBox artForge"><div class="artHeading"><h4>五宝共炼</h4><small>${l?'共 '+l+' 阶 · 本境上限 '+cap+' 阶':'启用后从一阶开始'}</small></div>
-      ${!l?'<small>首次启用免费。</small>':
-        l>=cap?'<p>'+(l===10?'十阶圆满':'已达本境上限，器韵会保留')+'。</p>':
-        `<div class="artGoal"><span>升至 ${l+1} 阶</span><b>器韵 ${X.artNeed(l)} · 灵石 ${l*100}</b></div>${bar(a.essence,X.artNeed(l))}
-        <p class="jNote">玄铁 ${n(a.iron)} / ${n(supply.iron)} · 前六境精魄共 ${supply.need} 枚。${supply.parts.map((v,i)=>v?G.zones[i].prefix+' ×'+v:'').filter(Boolean).join('、')}${supply.left?' · 还缺 '+supply.left+' 枚':''}</p>`}
-      ${l?`<div class="actions">${X.needsEssence(a)?action('consumeGear','吞噬装备'):'<small>器韵已足够唤醒全部器灵</small>'}${l<cap?action('temper','祭炼一阶',0,true,a.essence<X.artNeed(l)||s.stones<l*100||a.iron<supply.iron||!!supply.left):''}</div>`:''}
-      </div>`;
-    return head+`${strip(['心得',a.wisdom],['灵石',s.stones])}
-      <div class="artTraining">${soul}${shared}</div>`;
+    return `<div class="artHead"><span>${active<0?'寻宝任务':'出战 · '+nameOf(active)}</span><span>已得 ${a.artOwned.filter(Boolean).length} / 10　器灵 ${X.spiritCount(a)} / 10</span></div>
+      <div class="artTabs" role="group" aria-label="九境十宝">${tiles}</div>
+      <div class="artStage artTone${id}"><div class="artHalo">${picture(id)}</div><div>
+        <small>${roles[id]} · ${a.artLv||1} 阶${owned?'':'预览'}</small><h3>${nameOf(id)}<em>${X.forms[id][form][0]}</em></h3>
+        <p>${effect(s,id,form)}</p></div></div>
+      ${owned?`<div class="artSwitch"><span>${status}</span>${switchBtn}</div>`:questCard(s,id,quests[id])}
+      ${s.run?`<div class="artReturn">${pending!=null&&!queued?action('cancelSwap','取消预约',pending):''}${btn('adventure','返回战斗','link')}</div>`:''}
+      ${owned?spiritPanel(s,id):''}${id===5&&owned?shadows(a):''}${bookForms(s,id)}`;
+  }
+  function cultivation(s){
+    const a=s.paths,l=a.artLv,cap=R.limit(s.lv).art,supply=X.temperQuote(a),count=X.spiritCount(a),need=X.artNeed(l);
+    const supplyText=supply.parts.map((v,i)=>v?G.zones[i].prefix+' ×'+v:'').filter(Boolean).join('、');
+    const reached=l>=cap;
+    const train=`<div class="artHeading"><h4>十宝共炼</h4><small>本境上限 ${cap} 阶</small></div>`+
+      (!l?'<p>领取第一件法宝，即入一阶。</p>'+toBook(0,'去寻宝 ›'):
+        reached?'<p>'+(l===10?'已达十阶，每位器灵均可认主。':'已达本境上限。突破境界后可继续祭炼。')+'</p>':
+        `<div class="artGoal"><span>${l} 阶 → ${l+1} 阶</span><b>器韵 ${n(a.essence)} / ${n(need)}</b></div>${bar(a.essence,need)}
+        <p>灵石 ${n(s.stones)} / ${n(l*100)}　玄铁 ${n(a.iron)} / ${n(supply.iron)}</p>
+        <p>从前六境扣除精魄 ${supply.need} 枚${supply.left?'，还缺 '+supply.left+' 枚':''}。</p><small>${supplyText}</small>`);
+    const forge=l&&!reached?action('temper','祭炼一阶',0,true,a.essence<need||s.stones<l*100||a.iron<supply.iron||!!supply.left):'';
+    return `<div class="jBox artForge">${train}<div class="actions">${l&&X.needsEssence(a)?action('consumeGear','吞噬装备'):''}${forge}</div></div>
+      <div class="jPrompt">每升一阶多一个认主名额。${btn('cores','精魄明细 ›','link')}</div>
+      <div class="jBox spiritRoll"><div class="artHeading"><h4>器灵认主 · ${count} / ${l}</h4><small>化形 ${a.relicBook.skins.filter(Boolean).length} / 10</small></div>
+      ${count<10?`<small>下一位需 ${n(X.spiritCost(a).essence)} 器韵和 ${n(X.spiritCost(a).wisdom)} 心得。</small>`:''}
+      ${X.order.map(id=>btn('x-findArt',picture(id)+`<span>${nameOf(id)}</span><small>${X.treasures[id][2].split(' · ')[0]}</small>
+        <b>${!a.artOwned[id]?'寻宝':a.relicBook.skins[id]?'已化形':a.spirits[id]?'已认主':a.relicBook.passed[id]?'已问心':'问心'} ›</b>`,'spiritRow',id)).join('')}</div>`;
+  }
+  const sourceRoute=r=>r.world!=null?btn('y-pickWorld','世界首领 ›','link',r.world):btn('zone',G.zones[r.z].name+' ›','link',r.z);
+  function studyBook(s){
+    const a=x(),f=a.furnace,i=sourcePick,r=F.list[i],known=f.learn[i];
+    const entries=F.list.map((source,j)=>{
+      const mark=f.learn[j]===3?'已集齐':f.learn[j]?'已得一式':f.war>=0&&f.war>>1===j?'战帖中':f.seen[j]?'已记录':'未遇';
+      return `<button data-a="x-source" data-id="${j}" aria-pressed="${i===j}"><b>${source.name}</b><small>${mark}</small></button>`;
+    }).join('');
+    const fee=known?'另一式免器韵、心得':n(r.cost)+' 器韵 · 24 心得';
+    const choices=r.forms.map(({id,form,code,name})=>{
+      const q=F.quote(s,code),w=F.quote(s,code,true),learned=F.known(s,id,form);
+      const select=a.artOwned[id]?'查看法宝 ›':'寻宝 ›';
+      const pay=`<div class="jButtons">${action('studyAsk',known?'补习此式':'稳妥研究',code,true,!!q.reason)}
+          ${!known?action('warAsk','接战帖',code,false,!!w.reason):''}</div>`;
+      const reason=q.reason&&w.reason&&q.reason!=='已学会这道夺法'?q.reason:'';
+      return `<section class="jBox studyForm"><div class="artHeading">${picture(id)}<h4>${nameOf(id)} · ${name}</h4>${btn('x-findArt',select,'link',id)}</div>
+        <p>${X.forms[id][form][1]}</p>
+        <div class="soulCost"><small>${learned?'已学会':reason||(!q.reason?'消耗一次研究机会':'可接战帖')}</small>
+        ${learned?a.artOwned[id]?(a.relicBook.forms[id]===form?'<b class="artOn">已选</b>':action('form','选用此式',id*3+form,true)):'领取后可用':pay}</div></section>`;
+    }).join('');
+    return `<div class="jPrompt"><span>研究机会 ${f.credits} 次 · 战帖 ${F.tickets(s)} / 3</span>${toBook(3,'回收炉 ›')}</div>
+      <div class="echoSources" role="group" aria-label="敌招来源">${entries}</div>
+      <div class="artHeading"><h4>${r.name} · ${known===3?'双式齐得':f.seen[i]?'已记录':'未相遇'}</h4>${sourceRoute(r)}</div>
+      <p class="jNote">${!f.seen[i]?'见过敌人出招或将其击败，即可记录。':''}${known===3?'两式均可在所对应法宝中选用。':fee+'。'}下列效果按十阶唤醒展示。</p>
+      ${choices}
+      <details class="studyHelp"><summary>研究与战帖有何区别？</summary>
+      <p>每完成一炉普通回收获得一次研究机会。先选一式，另一式可再用一次机会免费补习。</p>
+      <p>首次研究也可手动接战帖，预留下一个完整回收炉。胜得双式和 150% 分解款，败得预选一式和 75% 分解款。每天恢复一张，最多三张。</p></details>`;
+  }
+  const maskText=f=>G.qualities.slice(0,4).filter((_,i)=>f.mask&(1<<i)).join('、');
+  function autoEntry(s){
+    const f=s.paths.furnace;
+    return btn('x-furnace',`<span>${tile(8)}<strong>自动回收</strong> · ${modeNames[f.mode]}</span><small>${f.war>=0?'战帖':'回收炉'} ${f.count} / ${F.size(s)} ›</small>`,'jQuick furnaceEntry');
+  }
+  function warNote(s){
+    const f=s.paths.furnace;
+    return f.war<0?'':`<p class="jNote">已接${F.list[f.war>>1].name}战帖。${f.pending?'当前炉仍按原价结算，下一整炉':'此炉'}暂存分解款，战胜得 150%，失败得 75%。</p>`;
+  }
+  function heldEntry(s){
+    const f=s.paths.furnace,m=f.held.length;
+    return !m?'':`<div class="jPrompt heldEntry"><span>保护暂存 ${m} / ${G.BAG}<small>${m===G.BAG?'暂存已满，取回后可再入秘境。':'按掉落顺序取回，满额暂停秘境。'}</small></span>
+      ${s.bag.length<G.BAG?action('takeHeld','取回 '+Math.min(G.BAG-s.bag.length,m)+' 件',0,true):btn('bag','先整理行囊 ›','link')}</div>`;
+  }
+  function furnacePanel(s){
+    const a=s.paths,f=a.furnace,has=a.artOwned.some(Boolean),stats=f.stats;
+    const r=f.war<0?null:F.list[f.war>>1],war=r&&!f.pending,goal=F.size(s);
+    const slots=f.slots.map((v,k)=>`<span class="${v?'lit':''}">${icon(8+k)}${G.slots[k]}${v?' ✓':' −'}</span>`).join('');
+    const notice=f.mode===2?'器韵 '+n(a.essence)+' / '+n(f.target)+' · '+(a.essence>=f.target?'已转收灵石':'正在补足器韵'):
+      f.mode?'新掉落按普通分解价换灵石。':'新掉落进入行囊，满时仍会分解多余装备。';
+    const log=f.last;
+    return heldEntry(s)+`<div class="jBox autoBox"><div class="artHeading"><h4>自动回收 · ${modeNames[f.mode]}</h4>${action('configure','设置规则',0,true)}</div>
+      <p>${notice}</p><small>品质 · ${maskText(f)}　${f.mode?'在线与离线均生效':'已保留筛选条件'}</small>
+      <div class="autoRecord"><span>自动分解 <b>${n(stats.sold)}</b> 件<small>原价 ${n(stats.stones)} 灵石</small></span>
+      <span>自动吞噬 <b>${n(stats.fed)}</b> 件<small>获得 ${n(stats.essence)} 器韵</small></span></div>
+      <div class="artHeading"><small>含满包分解，开启时重计</small>${btn('x-previewBag','预览已有装备 ›','link')}</div></div>
+      <div class="jBox furnaceCard"><div class="artHeading">${tile(8)}<div class="jInfo"><strong>第 ${n(f.rounds+1)} 炉 · ${war?'战帖':'普通回收'}</strong>
+        <small>${has?'本炉还需 '+(goal-f.count)+' 件':'领取第一件法宝后累计'}</small></div>${f.count} / ${goal}</div>
+        ${bar(f.count,goal)}<div class="slotMarks">${slots}</div>
+        <small>${f.rounds<3?'前三炉各 12 件。剑、袍、佩、戒都入炉过，金丹可领千机匣。':'化神前每炉 40 件，化神起每炉 60 件。升境时当前炉仍按原要求完成。'}</small>
+        ${r?`<div class="warNote"><strong>${f.pending?'下一整炉迎战':'本炉迎战'} · ${r.name}</strong><p>预选「${r.forms[f.war%2].name}」　暂存 ${n(f.value)} 灵石</p>${warNote(s)}</div>`:
+          '<p class="jNote">每满一炉获得一次研究机会。吞噬只得器韵，不入炉。</p>'}
+        <div class="artHeading"><b>可研究 ${n(f.credits)} 次 · 战帖 ${F.tickets(s)} / 3</b>${toBook(2,'去夺法 ›')}</div></div>
+      ${log?`<div class="jPrompt"><span>${log.name} · ${log.win?'战胜':'惜败'}　+${n(log.stones)} 灵石</span>${btn('x-warLog','战报 ›','link')}</div>`:''}
+      <div class="actions">${btn('bag','整理行囊','btn smallbtn')}${action('teachAsk',f.trained?'已完成教学':'免费教学炉',0,false,!has||f.trained)}</div>`;
+  }
+  function artifact(){
+    const s=read(),a=s.paths;
+    const nav=`<div class="tabs craftTabs bookTabs" role="group" aria-label="法宝功能">${['法宝谱','祭炼','夺法','回收炉'].map((label,j)=>
+      `<button data-a="x-bookTab" data-id="${j}" aria-pressed="${j===bookTab}" class="tab${j===bookTab?' chosen':''}">${label}</button>`).join('')}</div>`;
+    return `<div class="jHead relicTop">${bagOrigin?btn('bag','‹ 行囊','link'):go(0,'‹ 万象')}<span>器韵 ${n(a.essence)} · 心得 ${n(a.wisdom)}</span></div>`+nav+
+      [folio,cultivation,studyBook,furnacePanel][bookTab](s);
+  }
+  // Spending and irreversible choices require a live dialog, matched to the
+  // same character. The furnace also checks the quoted costs and gear IDs.
+  function askOrder(title,body,label,callback){
+    popup(title,`<section id="relicOrder">${body}<div class="actions">${btn('close','取消')}${action('relicOK',label,0,true)}</div></section>`,'relicOrder');
+    order={node:document.getElementById('relicOrder'),owner:read(),callback};
+  }
+  function confirmOrderBook(){
+    const q=order;
+    if(!q||!q.node.isConnected||q.owner!==read()||!document.getElementById('popup').open)return;
+    order=null;
+    q.callback();
+  }
+  function spend(key,id){
+    const msg=X.act(read(),key,id);
+    close();visual?.(key,id,msg);notify(msg);
+  }
+  function askAwaken(i){
+    const a=x(),fee=X.spiritCost(a),num=X.spiritCount(a)+1;
+    askOrder(nameOf(i)+' · 唤醒器灵',`<p>认主将占用第 ${num} 个名额，切换出战法宝后仍保留。</p>
+      <div class="desc"><strong>${X.treasures[i][2]}</strong>消耗 ${n(fee.essence)} 器韵和 ${n(fee.wisdom)} 心得。</div>
+      <p>认主后剩余 ${n(a.essence-fee.essence)} 器韵、${n(a.wisdom-fee.wisdom)} 心得。</p>`,'确认认主',()=>{
+        if(X.spiritCount(x())+1!==num){close();return notify('名额已变化，请重新确认')}
+        spend('awaken',i);
+      });
+  }
+  function showShape(i){
+    const a=x(),owned=a.relicBook.skins[i],[name,chant]=X.skins[i];
+    const body=`<div class="shapePreview">${picture(i,true)}<h4>${name}</h4><p>${chant}</p></div>
+      <p class="jNote">${nameOf(i)}器灵化形 · 改变外观与出场演出，不增加战斗属性。</p>`;
+    if(owned)return popup(name+' · 化形',body+`<div class="actions">${btn('close','收起','btn primary')}</div>`);
+    const price=`<p>解锁消耗 ${n(X.shapeCost)} 器韵，当前持有 ${n(a.essence)}。</p>`;
+    if(a.essence<X.shapeCost)return popup(name+' · 预览',body+price+toBook(3,'前往回收炉 ›'));
+    askOrder(name+' · 预览',body+price,'确认化形',()=>spend('shape',i));
+  }
+  function askHeart(i){
+    const q=X.questions[i];
+    popup('问心 · '+q.title,`<div class="artHeading">${picture(i)}<p>${q.question}</p></div>
+      <p class="jNote">借用十阶器灵试演，无需学会招式。选错可免费重试。</p>
+      <div class="heartChoices">${q.options.map((name,j)=>{
+        const desc=X.forms[i].find(v=>v[0]===name)?.[1]||'';
+        return btn('x-inquire',`<b>${j?'乙':'甲'} · ${name}</b><small>${desc}</small>`,'heartOption',i*2+j);
+      }).join('')}</div>`,'askHeart');
+  }
+  function answerHeart(code){
+    const id=code>>1,q=X.questions[id];
+    if(!q||!document.getElementById('popup').open||artPick!==id)return;
+    const msg=X.act(read(),'inquire',code),ok=x().relicBook.passed[id];
+    popup(ok?'问心通过':'试演未过',`<div class="desc"><strong>${q.title} · ${q.options[q.answer]}</strong>${q.explain}</div>
+      <p class="jNote">${ok?'问心进度已保留，认主时才消耗材料与名额。':'未扣材料，可再演一次。'}</p>
+      <div class="actions">${btn('close','返回法宝谱')}${ok?(X.canAwaken(x(),id)?action('askAwaken','唤醒器灵',id,true):toBook(1,'祭炼 ›')):action('askHeart','再试一次',id,true)}</div>`);
+    visual?.('inquire',code,msg);
+  }
+  function furnaceAction(key,arg){
+    const msg=F.act(read(),key,arg);
+    close();notify(msg);
+  }
+  function askStudy(code,war){
+    const s=read(),q=F.quote(s,code,war);
+    if(q.reason)return notify(q.reason);
+    const {choice:c}=q,e=war?F.opponent(s,code):null;
+    const cost=q.cost?n(q.cost)+' 器韵、'+q.wisdom+' 心得':'不再扣除器韵和心得';
+    const price=`<div class="desc"><strong>${nameOf(c.id)} · ${c.name}</strong>${cost}，另用${war?'一张战帖':'一次研究机会'}。</div>`;
+    const text=war?`<p>${e.name}　气血 ${n(e.hp)} · 攻击 ${n(e.atk)} · 防御 ${n(e.def)}</p>
+      <p class="jNote">${e.skill}。${e.desc}。</p>
+      <p>确认后立即扣费，预留下一个完整回收炉。满炉时按当时的角色配置自动应战，限 30 回合。</p>
+      <p class="jNote">胜得两式及 150% 分解款，失败或超时得预选一式及 75% 分解款。已结算的旧炉不可追加战帖。</p>`:
+      `<p>${X.forms[c.id][c.form][1]}</p><p class="jNote">${q.cost?'另一次研究可补习另一式，无须再付器韵与心得。':'对应法宝未领取时，已学招式仍保留。'}</p>`;
+    askOrder(q.source.name+' · '+(war?'接战帖':'夺法'),price+text,war?'确认接帖':'确认研究',()=>furnaceAction(war?'war':'study',q));
+  }
+  function warLog(){
+    const r=x().furnace.last;
+    if(!r)return;
+    const esc=line=>line.replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;');
+    popup(r.name+' · '+(r.win?'双式齐得':'保留预选式'),`<h4>${r.turns} 回合 · 结算 ${n(r.stones)} 灵石</h4>
+      ${r.log.map(line=>'<p class="jNote">'+esc(line)+'</p>').join('')}<div class="actions">${btn('close','收起','btn primary')}</div>`);
+  }
+  function configure(){
+    const s=read(),a=s.paths,f=a.furnace,has=a.artOwned.some(Boolean);
+    const draft={mode:f.mode,mask:f.mask,target:f.target,stamp:F.stamp(s)};
+    const options=[['暂停处理','保留筛选条件。行囊满时仍有溢出分解保护。'],['灵石优先','新掉落自动分解，累计回收件数与器影。'],
+      ['补足器韵',has?'先吞噬，库存达标后改为回收灵石。':'领取第一件法宝后可开启。']];
+    const panel=`<div class="autoModes" role="group" aria-label="处理方式">${options.map(([name,text],j)=>
+      `<button data-a="x-ruleMode" data-id="${j}" ${j===2&&!has?'disabled':''}><b>${name}</b><small>${text}</small></button>`).join('')}</div>
+      <div id="ruleBudget"><label for="ruleAmount">器韵目标库存</label>
+        <input id="ruleAmount" type="text" inputmode="numeric" maxlength="10" value="${f.target}">
+        ${btn('x-ruleNext','下一项 · '+n(F.target(s)),'link')}
+        <small>已有 ${n(a.essence)}。最后一件完整吞噬，库存可能略超目标。</small></div>
+      <h4>允许处理的品质</h4>
+      <div class="ruleMask" role="group" aria-label="装备品质">${G.qualities.slice(0,4).map((name,j)=>
+        `<button data-a="x-ruleBit" data-id="${j}">${name}</button>`).join('')}</div>
+      <p class="jNote">仅处理保存后在线与离线新增的闲置掉落。保留仙品以上、首通、穿戴、锁定、带灵纹、强化或有失败记录、淬炼、锁词条、定向保留、配装引用、当前推荐和各部位最佳装备。</p>
+      <p class="jNote">已有装备需单独预览并确认。自动回收不会花费器韵或接下战帖。</p>`;
+    askOrder('自动回收',panel,'保存规则',()=>{
+      const value=field.value.trim();
+      if(draft.mode===2&&(!/^[1-9]\d{0,9}$/.test(value)||Number(value)>1e9)){
+        order=prompt;return notify('请填写 1 至 10 亿之间的整数');
+      }
+      if(!draft.mask){order=prompt;return notify('请至少选择一种品质')}
+      if(draft.mode===2)draft.target=Number(value);
+      furnaceAction('config',draft);
+    });
+    const prompt=order,field=document.getElementById('ruleAmount');
+    function update(){
+      for(const b of prompt.node.querySelectorAll('button[data-a="x-ruleMode"]'))
+        b.setAttribute('aria-pressed',String(Number(b.dataset.id)===draft.mode));
+      for(const b of prompt.node.querySelectorAll('button[data-a="x-ruleBit"]'))
+        b.setAttribute('aria-pressed',String(!!(draft.mask&(1<<Number(b.dataset.id)))));
+      document.getElementById('ruleBudget').hidden=draft.mode!==2;
+    }
+    prompt.edit=(key,i)=>{
+      if(key==='ruleMode')draft.mode=i;
+      if(key==='ruleBit')draft.mask^=1<<i;
+      if(key==='ruleNext')field.value=String(F.target(read()));
+      update();
+    };
+    update();
+  }
+  function previewBag(){
+    const s=read(),f=s.paths.furnace,p=F.preview(s);
+    const hint=`<p>${maskText(f)} · ${f.mode===2?'补至 '+n(f.target)+' 器韵后分解':'分解换灵石'}。</p>`;
+    if(!p.ids.length)return popup('预览已有装备',hint+'<p class="jNote">暂无符合规则的闲置装备。保护中的装备已排除。</p>'+action('configure','调整规则'));
+    const rows=(ids,verb)=>ids.length?`<details class="studyHelp"><summary>${verb} ${ids.length} 件 · 查看明细</summary>${ids.map(id=>{
+      const g=G.gearById(s,id);
+      return `<p>${G.qualities[g.q]} · ${G.itemName(g)}　${G.props[g.slot]} +${n(G.boost(s,g))}</p>`;
+    }).join('')}</details>`:'';
+    askOrder('预览已有装备',hint+`<div class="desc"><strong>拟处理 ${p.ids.length} 件 · 保留 ${s.bag.length-p.ids.length} 件</strong>
+      分解原价 ${n(p.stones)} 灵石　吞噬 +${n(p.essence)} 器韵</div>${warNote(s)}
+      ${rows(p.soldIds,'分解')}${rows(p.fedIds,'吞噬')}<p class="jNote">每件仅结算一次。处理后无法找回。</p>`,'确认处理',()=>furnaceAction('apply',p));
+  }
+  function teachAsk(){
+    askOrder('免费教学炉',`<div class="artHeading">${tile(8)}<p>借用剑、袍、佩、戒各 3 件，试着点燃一炉。</p></div>
+      <div class="desc"><strong>第 1 步 · 选择去向</strong>分解得灵石并累计入炉。吞噬只得器韵。</div>
+      <div class="desc"><strong>第 2 步 · 满炉夺法</strong>前三炉每炉回收 12 件，满炉后获得研究机会。遇见敌招后可选一式研究。</div>
+      <p class="jNote">本次使用演示材料，不消耗行囊装备，不发放灵石或研究机会。</p>`,'演示收炉',()=>furnaceAction('teach'));
   }
   function consumeGear(){
     const items=X.feedable(read());
     if(!items.length)return notify('没有多余装备，前往秘境获取');
     foodIds=items.map(g=>g.id);
-    popup('吞噬装备',`<p>吞噬行囊中 ${items.length} 件多余装备，获得 ${n(items.reduce((v,g)=>v+X.foodValue(g),0))} 器韵。</p><p class="hint">保留已强化、锁定、配装方案引用、各部位评分最高的装备及神装。吞噬后无法找回。</p>
+    popup('吞噬装备',`<p>吞噬行囊中 ${items.length} 件多余装备，获得 ${n(items.reduce((v,g)=>v+X.foodValue(g),0))} 器韵。</p><p class="hint">保留首通、强化或有失败记录、已锁定、带灵纹、淬炼、配装引用、推荐、各部位评分最高的装备及神装。吞噬后无法找回。</p>
        <div class="actions">${btn('close','取消')}${action('confirmFood','确认吞噬',0,true)}</div>`);
   }
   const forgeSections=[['定向炼器',smith],['神装铸造',hunting],['装备淬炼',tuning],['套装一览',outfits]];
@@ -571,6 +843,7 @@ window.YunJourney=function({G,wild,read,panel,btn,chip,icon,beast,openView,popup
     page=id===4?5:id;
     if(page===2)chosen=arguments.length>1&&x().pets[tab]?.wild?tab:-1;
     if(page===3){
+      bookTab=0;bagOrigin=false;sourcePick=0;
       const ready=X.readyTreasure(read());
       artPick=ready>=0?ready:read().run?.nextArtifact??(x().artifact>=0?x().artifact:Math.max(0,x().artOwned.indexOf(true)));
     }
@@ -659,7 +932,25 @@ window.YunJourney=function({G,wild,read,panel,btn,chip,icon,beast,openView,popup
     if(key==='bossRecipe'&&X.bossGear[i])return jump(5,1,i);
     if(key==='forgeTab')return jump(5,i);
     if(key==='setForge'){forgeZone=i;return jump(5,0)}
-    if(key==='previewArt'){artPick=i;return}
+    if(key==='furnace'){bagOrigin=true;return jumpBook(3,a.artifact)}
+    if(key==='bookTab')return jumpBook(i);
+    if(key==='findArt')return jumpBook(0,i);
+    if(key==='sourceOf'){sourcePick=i;return jumpBook(2)}
+    if(key==='source'){sourcePick=i;return}
+    if(key==='askHeart')return askHeart(i);
+    if(key==='inquire')return answerHeart(i);
+    if(key==='askAwaken')return askAwaken(i);
+    if(key==='showShape')return showShape(i);
+    if(key==='relicOK')return confirmOrderBook();
+    if(key==='configure')return configure();
+    if(['ruleMode','ruleBit','ruleNext'].includes(key))return order?.edit?.(key,i);
+    if(key==='previewBag')return previewBag();
+    if(key==='takeHeld')return furnaceAction('take');
+    if(key==='teachAsk')return teachAsk();
+    if(key==='warLog')return warLog();
+    if(key==='studyAsk'||key==='warAsk')return askStudy(i,key==='warAsk');
+    if(key==='shape'||key==='awaken')return; // Paid actions require the confirmation above.
+    if(key==='previewArt'){if(X.treasures[i])artPick=i;return}
     if(key==='consumeGear')return consumeGear();
     if(key==='tune'){targetId=i;return jump(5)}
     if(key==='attune')return askAttune(i);
@@ -681,5 +972,5 @@ window.YunJourney=function({G,wild,read,panel,btn,chip,icon,beast,openView,popup
     if(key==='hatch'&&a.hatch)return compare();
     notify(msg);
   }
-  return {render,alert,jump,artStatus,handle,refreshAttune,quick,notices,setInfo,result,bossItems,buddyPic,petName,trainingLink,tabs,inForge:()=>page===5,reset(){sale=sectOrder=attuneOrder=null;page=0;artPick=-1;chosen=-1;forgeZone=-1;targetId=0}};
+  return {render,alert,jump,autoEntry,heldEntry,warNote,artStatus,handle,refreshAttune,quick,notices,setInfo,result,bossItems,buddyPic,petName,trainingLink,tabs,inForge:()=>page===5,reset(){order=sale=sectOrder=attuneOrder=null;bagOrigin=false;page=0;artPick=-1;chosen=-1;forgeZone=-1;targetId=0}};
 };
