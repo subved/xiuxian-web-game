@@ -214,8 +214,9 @@ test('洞府设置展示与发布版本一致的摘要，更新按版本倒序�
   const versions=records.map(note=>note.querySelector('span').textContent);
   assert.equal(new Set(versions).size,versions.length);
   assert.deepEqual(versions,[...versions].sort((a,b)=>b.localeCompare(a,'en',{numeric:true})));
-  for(let v=92;v>=55;v--)assert.ok(versions.includes('V20.'+v));
+  for(let v=93;v>=55;v--)assert.ok(versions.includes('V20.'+v));
   assert.ok(records.every(note=>note.querySelector('li')?.textContent));
+  assert.match(records[versions.indexOf('V20.93')].textContent,/女修.*元婴.*点阵/s);
   assert.match(records[versions.indexOf('V20.92')].textContent,/天机盘.*精魄用量不变.*自动回收/s);
   assert.match(records[versions.indexOf('V20.90')].textContent,/异性、同性或任意/);
   assert.match(records[versions.indexOf('V20.87')].textContent,/重绘/);

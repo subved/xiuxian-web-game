@@ -1,7 +1,7 @@
 /* 云岫问仙 · 九境奇观及养成反馈。演出不派发奖励，也不修改角色。 */
 (function(root){
 'use strict';
-const {circle,seal,halo,bolt,adept,line,leaf,temple}=root.YunScenery;
+const {circle,seal,halo,bolt,adept,spiritImage,line,leaf,temple}=root.YunScenery;
 const {sin,cos,PI}=Math,tau=PI*2,clip=v=>Math.max(0,Math.min(v,1));
 const names=['筑基 · 灵气筑台','金丹 · 三花聚顶','元婴 · 碎丹成婴','化神 · 元神出窍','炼虚 · 虚空开隙','合体 · 神形归一','大乘 · 万象朝宗','渡劫 · 九霄劫雷','圆满 · 仙门开启'];
 const palette=['#78ffdf','#ffcc56','#ffaea7','#b8d2ff','#c8a2ff','#ffeba8','#ffd98b','#b6a5ff','#ffe4a5'];
@@ -49,7 +49,7 @@ function paint(g,w,h,p,k,female){
       const a=i*tau/12,d=r*(.42+1.49*(p-.55));
       leaf(g,x+d*cos(a),y+d*sin(a),r*.09,a+t,'#ffe296');
     }
-    adept(g,x,y-28*(p-.55),r,t,female);halo(g,x,y,r*.78,hue,.21);
+    halo(g,x,y,r*.78,hue,.21);adept(g,x,y-28*(p-.55),r,t,female);
   }
   if(k===3||k===5){
     const d=k===3?open:1-open;
@@ -111,6 +111,8 @@ function create({read,sound,icon,pet}){
   function rite(k,summary='',replay=false,fromReport=false){
     if(!names[k])return;
     const {state,settings:o,reduced}=read();
+    const female=state.sex==='female',withSpirit=[2,3,5,6,7].includes(k);
+    if(withSpirit)spiritImage(female);
     const skip=!replay&&(o.skip&&seen.has(k)||reduced);
     seen.add(k);
     end();const token=run;showing=k;
@@ -125,17 +127,25 @@ function create({read,sound,icon,pet}){
     canvas.width=w*scale;canvas.height=h*scale;
     const g=canvas.getContext('2d'),start=performance.now();
     g.scale(scale,scale);let last=-1000,peak=false;
+    // Static replays draw only once. If the sprite was still decoding,
+    // paint that same pose when it arrives, never restart the ceremony.
+    function finishPose(){
+      if(token!==run||!stage.open)return;
+      if(spiritImage(female))paint(g,w,h,.88,k,female);
+      else setTimeout(finishPose,100);
+    }
     function draw(now){
       if(token!==run)return;
       const p=clip((now-start)/4200);
       if(now-last>=1000/(o.eco?15:o.fps)-1){
-        paint(g,w,h,skip||reduced?.88:p,k,state.sex==='female');last=now;
+        paint(g,w,h,skip||reduced?.88:p,k,female);last=now;
       }
       if(!peak&&p>.53){peak=true;sound.hit(k===7?'bolt':'wind','ui',.45)}
       if(skip||reduced||p>=1){setTimeout(()=>{if(token===run)end()},skip||reduced?1900:510);return}
       requestAnimationFrame(draw);
     }
     draw(start);
+    if((skip||reduced)&&withSpirit&&!spiritImage(female))setTimeout(finishPose,100);
   }
 
   // Only one non-blocking flourish at a time. The original log and rewards

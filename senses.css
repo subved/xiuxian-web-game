@@ -193,7 +193,6 @@ dialog.legacyModal[open]{display:block;position:fixed;top:50%;left:50%;margin:0;
 .avSelect.profiles{display:grid;grid-template-columns:repeat(5,1fr);gap:4px}
 .avSelect.profiles button{min-height:41px;font-size:.94rem;padding:7px 2px}
 .labLink{display:block;margin:9px auto 2px;text-align:center;color:#21574f;font:600 .94rem var(--sans);padding:10px;text-underline-offset:4px}
-body[data-motion=eco] #wind{visibility:hidden}
 body[data-motion=eco] #vista,body[data-motion=eco] .homeRelic{animation:none!important}
 @media(max-height:810px){
  dialog[data-page=graphics] .popbody{padding:10px 14px 14px}

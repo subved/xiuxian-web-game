@@ -239,6 +239,9 @@ window.YunGuide=function({G,s,dropPct,divineOdds,n},topic){
 
 // Newest first. Keep these player-facing notes in the client pack, outside the save and the launch script.
 window.YunGuide.releases=[
+  ['20.93','洞府与元婴',
+    '女修的衣裙和飘带颜色更鲜明，雾气与吐纳光晕不再遮住衣纹。横屏、竖屏都已调整。',
+    '洞府元婴与破境演出换用当前角色的战斗点阵形象，切换男女修士时同步变化。开启省电或减少动态时，元婴静止显示。'],
   ['20.92','九境十宝 · 天机轮转',
     '法宝扩展至十件。山河图换为天机盘，原有领取资格、出战和觉醒进度保留。静修、灵田与玄铁不再受法宝加成。',
     '每阶一个认主名额，问心可免费重试。新增二十种夺法、千机匣器影和器灵化形。上调中后期器韵用量，精魄用量不变，旧档不补扣。',

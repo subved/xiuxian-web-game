@@ -34,15 +34,31 @@ small,.small{font-size:.875rem;color:var(--muted)}
 #app{width:100%;height:100dvh;min-height:300px;position:relative;overflow:hidden;isolation:isolate;background:#12242a}
 #vista,#wind,.shade,#underlay,.home{position:absolute;inset:0;pointer-events:none}
 /* 让石台下沿在不同屏幕上都能接住修炼区。 */
-#vista{background-image:url(art/peaks.webp?v=v14.3);background-position:center 66%;background-size:cover;background-repeat:no-repeat;bottom:calc(var(--nav)*.90)}
+#vista{background-image:url(art/peaks.webp?v=v14.3);--horizon:66%;background-position:center var(--horizon);background-size:cover;background-repeat:no-repeat;bottom:calc(var(--nav)*.90)}
 body[data-hero="female"]{--hero-x:100%}
 body[data-hero="female"] #vista{background-image:url(art/peaks-f.webp?v=v14.3)}
+/* The figure is painted into the landscape. Keep both the image and the
+   feathered robe mask on the original cover coordinates, even during drift. */
+@supports (mask-image:linear-gradient(black,transparent)) or (-webkit-mask-image:linear-gradient(black,transparent)){
+ body[data-hero="female"] #vista .robeInk{
+   --robe:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='1672' height='941'%3E%3Cfilter id='f'%3E%3CfeGaussianBlur stdDeviation='9'/%3E%3C/filter%3E%3Cg fill='white' filter='url(%23f)'%3E%3Cpath d='M784 282Q817 174 862 253L856 320 894 343 921 420 965 459 1003 470 1023 530 1134 586 939 642 677 645 402 604 616 522 669 464 706 454 750 388Z'/%3E%3Cpath opacity='.74' d='M339 469Q452 355 557 450Q645 465 777 350Q650 498 532 465Q460 420 379 501Z'/%3E%3C/g%3E%3C/svg%3E");
+   position:absolute;inset:0;background:inherit;
+   filter:contrast(1.14) saturate(1.72) brightness(.89);
+   -webkit-mask:var(--robe) center var(--horizon)/cover no-repeat;
+   mask:var(--robe) center var(--horizon)/cover no-repeat;
+ }
+ @media(max-aspect-ratio:4/5){
+   body[data-hero="female"] #vista .robeInk{
+     --robe:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='941' height='1672'%3E%3Cfilter id='f'%3E%3CfeGaussianBlur stdDeviation='8'/%3E%3C/filter%3E%3Cg fill='white' filter='url(%23f)'%3E%3Cpath d='M432 665Q465 568 503 648L496 703 527 729 552 814 608 817 634 894 724 932 583 974 265 982 108 954 301 875 330 827 385 812Z'/%3E%3Cpath opacity='.76' d='M62 805Q142 706 247 767Q302 814 431 727Q340 837 239 789Q140 732 100 825Z'/%3E%3C/g%3E%3C/svg%3E");
+   }
+ }
+}
 /* Wait for the saved role before requesting its landscape. */
 body:not([data-hero]) #vista{background-image:none}
 #wind{width:100%;height:100%}
 .shade{background:linear-gradient(180deg,#10212f5c,transparent 17%,transparent 55%,#0c222b20 63%,#10212bd9 90%,#10242b)}
-@media (min-aspect-ratio:19/10){#vista{background-position:center 64%;bottom:var(--nav)}}
-@media (max-aspect-ratio:4/5){#vista{background-image:url(art/mobile.webp?v=v14.3);background-position:center 49%;bottom:0}}
+@media (min-aspect-ratio:19/10){#vista{--horizon:64%;bottom:var(--nav)}}
+@media (max-aspect-ratio:4/5){#vista{background-image:url(art/mobile.webp?v=v14.3);--horizon:49%;bottom:0}}
 @media (max-aspect-ratio:4/5){body[data-hero="female"] #vista{background-image:url(art/mobile-f.webp?v=v14.3)}}
 header,.home,#nav{color:var(--mist);--pine:#f1e4cc;--muted:#dbe4e1;--jade:var(--dew)}
 header{position:absolute;z-index:5;top:calc(var(--top) + clamp(12px,2.7vh,32px));width:100%;max-width:var(--max);left:50%;transform:translateX(-50%);padding:0 var(--pad);display:flex;align-items:center;justify-content:space-between;pointer-events:none}
