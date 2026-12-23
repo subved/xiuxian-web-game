@@ -38,103 +38,13 @@ function create(rewardDivisor=1){
     if(!Array.isArray(x?.pets))return;
     for(const p of [...x.pets,x.hatch])if(p?.trait===4)p.trait=3;
   }
-  const treasures=[
-    ['诛仙剑','提高暴击率，暴击追加剑气','剑灵 · 剑气伤害提高 35%'],
-    ['混元鼎','每四回合回复气血，提高炼丹与炼器成功率','丹灵 · 回合开始时气血不足一半，获得减伤'],
-    ['玄黄塔','常驻减伤，适合越境迎战','塔灵 · 反震部分受击伤害'],
-    ['万魂幡','收集兽魂，每三回合召灵出击','幡灵 · 每两回合召灵，千魂后召灵当回合减伤 18%'],
-    ['山河图','静修与收成加成，每逢偶数回合护体','画灵 · 灵田与玄铁产量翻倍，护体增强']
-  ];
-  // These are permanent achievements. Progress counts even before the player
-  // opens the treasure page, including clears and crafting while offline.
-  const treasureQuests=[
-    ['竹林试剑','竹海深处，一缕剑气正与你的灵剑共鸣。',[
-      ['clear',0,3],['forge',0,1]]],
-    ['寒潭炼火','取寒潭之水温养炉火，炼出一炉清气。',[
-      ['clear',1,1],['kiln',3,2],['craft',0,12]]],
-    ['十层镇岳','身披淬炼法袍，登上十层，取回镇塔金印。',[
-      ['tower',0,10],['forge',1,3]]],
-    ['幽冥引魂','请灵宠辨认归路，引幽冥渊的游魂入幡。',[
-      ['clear',3,5],['pets',0,3]]],
-    ['山河入卷','登临凌霄殿，将行过的山河与自己的洞府绘入画卷。',[
-      ['clear',4,1],['home',0,30]]]
-  ];
-  function treasureQuest(s,id){
-    const x=s.paths,[name,story,steps]=treasureQuests[id];
-    const goals=steps.map(([kind,k,target])=>{
-      let label,value;
-      switch(kind){
-        case 'clear':label='通关'+G.zones[k].name;value=s.clears[k];break;
-        case 'forge':label='穿戴'+G.slots[k]+'强化至 +'+target;value=s.equip[k]?.forge||0;break;
-        case 'kiln':label='丹炉等级';value=x.build[k];break;
-        case 'craft':label='累计炼丹（枚）';value=s.crafted;break;
-        case 'tower':label='通天塔通过层数';value=x.floor;break;
-        case 'pets':label='孵化不同种类的灵宠';value=x.pets.slice(0,pets.length).filter(Boolean).length;break;
-        case 'home':label='洞府建筑总等级';value=x.build.reduce((a,b)=>a+b,0);break;
-      }
-      return {kind,k,label,value:Math.min(value,target),target,done:value>=target};
-    });
-    return {name,story,goals,ready:!x.artOwned[id]&&goals.every(g=>g.done)};
-  }
-  const readyTreasure=s=>treasures.findIndex((_,i)=>!s.paths.artOwned[i]&&treasureQuest(s,i).ready);
-  function claimTreasure(s,id){
-    const x=s.paths;
-    if(!treasures[id])return '法宝不存在';
-    if(x.artOwned[id])return '已领取此法宝';
-    const q=treasureQuest(s,id);
-    if(!q.ready)return '请先完成「'+q.name+'」';
-    const first=!x.artOwned.some(Boolean);
-    x.artOwned[id]=true;
-    const name=treasures[id][0];
-    G.log(s,'完成「'+q.name+'」，获得法宝「'+name+'」。','gold');
-    if(first){
-      switchTreasure(s,id);
-      return '获得'+name+(s.run?' · 已预约出战':' · 已出战');
-    }
-    return '获得法宝 · '+name;
-  }
-  const deeds=[
-    ['暴击触发剑气',100,'次'],['炼成丹药（含自动炼丹）',30,'枚'],
-    ['受击时触发护体',200,'次'],['秘境积攒兽魂',300,'点'],['持图完成灵田或灵矿收成',12,'次']
-  ];
+  const T=(typeof module!=='undefined'&&module.exports?require('./treasures.js'):root.YunTreasures)();
+  const {artNeed,needsEssence}=T.api;
   const record=(x,id,n=1)=>{
     if(x.artifact===id&&n>0)x.deeds[id]=Math.min(1e12,x.deeds[id]+n);
   };
-  const spiritCount=x=>x.spirits.filter(Boolean).length;
-  const spiritCost={wisdom:120,essence:200};
-  const needsEssence=x=>x.artifact>=0&&(x.artLv<10||
-    x.essence<spiritCost.essence*(treasures.length-spiritCount(x)));
-  function useTreasure(s,id){
-    const x=s.paths;
-    x.artifact=id;
-    if(!x.artLv)x.artLv=1;
-    x.mapHold=0;
-    G.log(s,'出战法宝换为「'+treasures[id][0]+'」。','jade');
-  }
-  function switchTreasure(s,id){
-    const x=s.paths,b=s.run;
-    if(!treasures[id]||!x.artOwned[id])return '请先完成寻宝任务并领取法宝';
-    if(x.artifact===id)return '该法宝已出战';
-    if(b){
-      if(id===b.nextArtifact)return '已预约此法宝';
-      b.nextArtifact=id;
-      return '本轮结束后换为'+treasures[id][0];
-    }
-    useTreasure(s,id);
-    return '已出战 · '+treasures[id][0];
-  }
-  function applySwitch(s,b){
-    if(b.nextArtifact==null)return;
-    if(s.paths.artOwned[b.nextArtifact])useTreasure(s,b.nextArtifact);
-    delete b.nextArtifact;
-  }
-  function canAwaken(x,i){
-    return i>=0&&i<treasures.length&&x.artOwned[i]&&!x.spirits[i]&&x.artLv>=5&&
-      x.deeds[i]>=deeds[i][1]&&x.wisdom>=spiritCost.wisdom&&x.essence>=spiritCost.essence;
-  }
   const harvestMinutes=5,omenMinutes=60;
   const harvestIn=x=>(harvestMinutes-x.minutes%harvestMinutes)*60000-x.rest;
-  const waitingForMap=x=>x.artifact===4&&x.mapHold+harvestIn(x)<harvestMinutes*60000;
   const mapYield=x=>x.spirits[4]?2:1.3;
   const cauldronGuard=s=>.15*training(s).combat;
   // Elite herb and ore income overlaps the 24-hour estate. Boss specials do not.
@@ -448,14 +358,29 @@ function create(rewardDivisor=1){
   ];
   const training=s=>trainingSteps[Math.min(G.realm(s.lv),trainingSteps.length-1)];
   // Use the same effective values for the character sheet and the combat engine.
-  function artifactStats(s,id=s.paths.artifact){
+  function artifactStats(s,id=s.paths.artifact,form=s.paths.relicBook?.forms?.[id]??0){
     const x=s.paths,l=x.artLv||1,k=training(s).combat,awake=x.spirits[id];
+    // New techniques grow with both shared rank and the individual spirit.
+    // HP prices, cooldowns and trigger thresholds never scale with realm.
+    const rate=k*(.5+.05*l)*(awake?1:.8);
     switch(id){
-      case 0:return {crit:Math.round((3+l)*k),blade:(.30+.06*l)*k*(awake?1.35:1)};
-      case 1:return {heal:(.04+.009*l)*k,craft:8+l,period:4,shelter:awake?cauldronGuard(s):0};
-      case 2:return {guard:(.045+l*.01)*k,reflect:awake ? .22*k : 0};
-      case 3:return {strike:(.4+l*.09+Math.min(1,x.deeds[3]/1000))*k,period:awake?2:3};
-      case 4:return {speed:5+l,harvest:mapYield(x),ward:(.06+.008*l+(awake?.03:0))*k};
+      case 0:return {form,crit:Math.round((3+l)*k),blade:(.30+.06*l)*k*(awake?1.35:1)};
+      case 1:return {form,heal:(.04+.009*l)*k*(form===2?1.6:1),craft:8+l,period:form===2?6:4,shelter:awake?cauldronGuard(s):0};
+      case 2:return {form,guard:(.045+l*.01)*k*(form===1?.5:1),reflect:awake&&form!==2?.22*k:0,
+        cold:form===1?.25*rate:0,block:form===2?.4*rate:0,cap:.18};
+      case 3:return {form,strike:(.4+l*.09+Math.min(1,x.deeds[3]/1000))*k,period:awake?2:3};
+      case 4:{
+        const power=k*(.5+.05*l);
+        return {form,guard:power*(form===2?(awake?.30:.24):form===1?0:(awake?.18:.14)),fire:form===1?power*(awake?.7:.55):0};
+      }
+      case 5:{
+        const [a,b]=x.relicBook?.shadows??[0,1],effect=rate*(form===1?1.15:form===2?.85:1);
+        return {form,a,b,blade:3*effect,guard:.20*effect,heal:.07*effect,ring:.25*effect};
+      }
+      case 6:return {form,cost:[.04,.02,.08][form],fire:[.55,.3,.8][form]*rate};
+      case 7:return {form,blade:[1.2,.6,1.45][form]*rate,shield:[.08,.04,.1][form]*rate,period:form===1?1:2};
+      case 8:return {form,blade:.9*rate,period:[6,4,0][form]};
+      case 9:return {form,fire:.3*rate,repeat:1.2*rate};
       default:return {};
     }
   }
@@ -474,7 +399,7 @@ function create(rewardDivisor=1){
     return {herbs:12,iron:6,sand:4,wisdom:10,fruit:2,cores:list(10),build:list(6),
       crop:0,autoPill:-1,rest:0,minutes:0,medicine:list(medicines.length*3),effects:list(medicines.length),eggs:list(9),
       pets:Array(9).fill(null),hatch:null,companion:-1,artifact:-1,essence:0,artLv:0,
-      artOwned:treasures.map(()=>false),spirits:treasures.map(()=>false),deeds:list(5),mapHold:0,
+      ...T.init(),furnace:G.Furnace.init(),
       style:-1,mastery:list(5),merit:list(G.schools.length),rank:list(G.schools.length),floor:0,omen:-1,depths:list(10),runes:0};
   }
   const petOK=p=>p&&int(p.power,100,50)&&int(p.growth,150,80)&&int(p.trait,traits.length-1)&&
@@ -551,19 +476,6 @@ function create(rewardDivisor=1){
     while(all.length>pets.length&&!all.at(-1))all.pop();
     return '';
   }
-  function migrateTreasures(x,queued){
-    if(!x||x.artOwned!==undefined)return;
-    if(x.spirits===undefined&&x.deeds===undefined&&x.mapHold===undefined){
-      if(!int(x.artifact,4,-1)||typeof x.awake!=='boolean'||!int(x.souls)||
-        (x.awake&&(x.artifact<0||x.artLv<5)))throw Error('旧法宝记录无效');
-      x.spirits=treasures.map((_,i)=>i===x.artifact&&x.awake);
-      x.deeds=list(5);x.deeds[3]=x.souls;
-      x.mapHold=x.artifact===4?harvestMinutes*60000:0;
-      delete x.awake;delete x.souls;
-    }
-    // V11.8 recorded use, but had no ownership list. Preserve all invested progress.
-    x.artOwned=treasures.map((_,i)=>i===x.artifact||i===queued||x.spirits?.[i]===true||x.deeds?.[i]>0);
-  }
   // Convert only the retired fields. No RNG, no new items on subsequent loads.
   function migrateResources(s){
     const x=s.paths;
@@ -607,12 +519,8 @@ function create(rewardDivisor=1){
       (x.pets.length===pets.length||x.pets.at(-1)!==null)&&
       x.pets.every((p,i)=>p===null||(petOK(p)&&p.id===i&&(i<pets.length?p.wild===undefined:wildOK(p.wild))))&&
       (x.hatch===null||(petOK(x.hatch)&&int(x.hatch.id,8)&&x.pets[x.hatch.id]))&&
-      int(x.companion,x.pets.length-1,-1)&&(x.companion<0||x.pets[x.companion])&&int(x.artifact,4,-1)&&int(x.artLv,10)&&
-      ((x.artifact<0)===(x.artLv===0))&&x.awake===undefined&&x.souls===undefined&&
-      Array.isArray(x.artOwned)&&x.artOwned.length===5&&x.artOwned.every(v=>typeof v==='boolean')&&
-      (x.artifact<0||x.artOwned[x.artifact])&&
-      Array.isArray(x.spirits)&&x.spirits.length===5&&x.spirits.every((v,i)=>typeof v==='boolean'&&(!v||x.artOwned[i]&&x.artLv>=5))&&
-      vec(x.deeds,5)&&x.deeds.every((v,i)=>!v||x.artOwned[i])&&int(x.mapHold,harvestMinutes*60000)&&(!x.mapHold||x.artifact===4)&&
+      int(x.companion,x.pets.length-1,-1)&&(x.companion<0||x.pets[x.companion])&&
+      G.Furnace.valid(x.furnace,x)&&T.valid(x)&&
       int(x.style,4,-1)&&vec(x.mastery,5,10)&&vec(x.merit,G.schools.length)&&vec(x.rank,G.schools.length,5)&&int(x.floor,maxFloor)&&
       int(x.omen,omens.length-1,-1)&&vec(x.depths,10,3)&&int(x.runes);
   }
@@ -660,7 +568,7 @@ function create(rewardDivisor=1){
       if(x.companion===7){a.atk+=10;a.hp+=10;a.def+=10}
     }
     if(x.artifact===0)a.crit+=artifactStats(s).crit;
-    if(x.artifact===4)apply('speed',artifactStats(s).speed,'山河图');
+    if(T.legacyMap(x))apply('speed',5+x.artLv,'旧版离线修炼');
     const rank=x.rank[s.sect]||0;
     a.atk+=rank*3;apply('speed',rank*3,'宗门身份');
     if(x.style===0)a.crit+=styleStats(s).crit;
@@ -713,16 +621,15 @@ function create(rewardDivisor=1){
     G.log(s,'坊市出售'+name+' ×'+lots*10+'，灵石 +'+gain+'。','gold');
     return '';
   }
-  const artNeed=l=>25*l*l;
   const learnCost=l=>[10,40,90,160,400,1200,3200,9000,16000,28000][l]??0;
   const success=x=>Math.min(100,72+3*x.build[3]+(x.artifact===1?8+x.artLv:0));
   function yields(x,full=true){
-    const m=x.artifact===4&&full?mapYield(x):1;
+    const m=full&&T.legacyMap(x)?mapYield(x):1;
     return [Math.ceil(x.build[0]*m),Math.ceil(x.build[2]*m),x.build[2]*10,x.build[4]*3,x.build[5]*2];
   }
   function clock(s,ms,rng){
     const x=s.paths;x.rest+=ms;
-    const held=x.artifact===4?x.mapHold+ms:0;
+    const held=T.legacyMap(x)?x.mapHold+ms:0;
     x.mapHold=Math.min(harvestMinutes*60000,held);
     while(x.rest>=60000){
       x.rest-=60000;x.minutes++;
@@ -879,11 +786,8 @@ function create(rewardDivisor=1){
         if(x.cores[z]<3||s.stones<150)return '需要 3 枚'+G.zones[z].prefix+'精魄与 150 灵石';
         s.stones-=150;x.cores[z]-=3;p.evo=true;return '灵宠化形成兽，协战伤害提升 60%';
       }
-      case 'claimTreasure':return claimTreasure(s,i);
-      case 'bind':return switchTreasure(s,i);
-      case 'cancelSwap':
-        if(s.run?.nextArtifact!==i)return '该预约已结束';
-        delete s.run.nextArtifact;return '已取消换宝';
+      case 'claimTreasure':case 'bind':case 'cancelSwap':case 'awaken':
+      case 'inquire':case 'form':case 'shape':case 'shadow':return T.act(s,key,i);
       case 'temper':{
         const l=x.artLv;
         if(!l||l>=10)return '无法继续祭炼';
@@ -893,17 +797,6 @@ function create(rewardDivisor=1){
         if(q.left||x.iron<q.iron)return '需要前六境精魄共 '+q.need+' 枚、玄铁 '+q.iron+' 份';
         x.iron-=q.iron;q.parts.forEach((take,j)=>x.cores[j]-=take);
         x.essence-=artNeed(l);s.stones-=100*l;x.artLv++;return '祭炼成功，法宝 '+x.artLv+' 阶';
-      }
-      case 'awaken':{
-        const id=x.artifact;
-        if(id<0)return '请先让法宝出战';
-        if(id!==i)return '请先让此法宝出战';
-        if(x.spirits[id])return '器灵已经苏醒';
-        if(x.deeds[id]<deeds[id][1])return '请先完成这件法宝的修行目标';
-        if(!canAwaken(x,id))return '需五阶法宝、120 心得与 200 器韵';
-        x.spirits[id]=true;x.wisdom-=spiritCost.wisdom;x.essence-=spiritCost.essence;
-        G.log(s,treasures[id][0]+'器灵苏醒！','gold');
-        return '器灵苏醒 · '+treasures[id][0];
       }
       case 'style':
         if(sect<0||!styles[i])return '先拜入一个宗门';
@@ -1019,6 +912,7 @@ function create(rewardDivisor=1){
     return {companion:id,pet:petAttack(s),grown:!!(p?.evo&&p.lv>=20),
       ...(p?.wild&&{wild:{id:p.wild.id,mob:p.wild.mob,spell:p.wild.spell,cd:0}}),
       style:x.style,mastered:x.mastery[x.style]>=8,origin:resonantSet(s),passive:styleStats(s),
+      ...(x.relicBook?.skins?.[x.artifact]&&{skin:true}),
       artifact:x.artifact,art:artifactStats(s),soul:!!(x.spirits[3]&&x.deeds[3]>=1000),gold:goldPill(s)};
   }
   function support(s,b,st,critical,target){
@@ -1070,19 +964,10 @@ function create(rewardDivisor=1){
         if(id===5)healing+=.035;
       }
     }
-    if(x.artifact===0&&critical)hit('诛仙',art.blade);
-    if(x.artifact===1){
-      if(t%art.period===0){healing+=art.heal;notes.push('鼎息')}
-      if(art.shelter&&b.hp<st.hp*.5){guard*=1-art.shelter;notes.push('丹灵护心')}
-    }
-    if(x.artifact===2)guard*=1-art.guard;
-    if(x.artifact===3&&t%art.period===0){
-      hit('摄魂',art.strike);
-      if(x.soul){guard*=.82;notes.push('魂衣')}
-    }
-    if(x.artifact===4&&b.turn%2===0){guard*=1-art.ward;notes.push('山河护体')}
-    if(x.gold)guard*=goldGuard;
-    return {damage,healing,stun,guard,thorns,reflect:art.reflect||0,notes};
+    const aid={damage,healing,stun,guard,thorns,reflect:art.reflect||0,notes};
+    if(x.artifact>=0)root.YunCombat.treasureSupport(x,b,st,critical,target||{},s.active||[],aid);
+    if(x.gold)aid.guard*=goldGuard;
+    return aid;
   }
   const towerZone=n=>Math.min(9,Math.floor((n-1)/8));
   function guardian(n,legacy=false,previous=false){
@@ -1103,11 +988,11 @@ function create(rewardDivisor=1){
     x.floor++;s.stones+=r.stones;x.wisdom+=r.wisdom;x.iron+=r.iron;x.sand+=r.sand;
     b.reward.stones=r.stones;b.reward.kills=1;b.wins=1;
   }
-  return {bind:api=>G=api,wares,marketLimits,allowance,sellable,trade,buildSupply,temperQuote,init,valid,validGear,migratePetTraits,pets,traits,instincts,insight,treasures,buildings,styles,ranks,rankLevel,rankCost,
+  return {bind:api=>{G=api;T.bind(api)},wares,marketLimits,allowance,sellable,trade,buildSupply,temperQuote,init,valid,validGear,migratePetTraits,pets,traits,instincts,insight,buildings,styles,ranks,rankLevel,rankCost,
     adoptWild,teachWild,releaseLock,releaseWild,wildCap,wildFull,validWildBindings,
-    treasureQuest,readyTreasure,deeds,record,spiritCount,spiritCost,needsEssence,canAwaken,migrateTreasures,applySwitch,waitingForMap,cauldronGuard,
+    ...T.api,record,beginLegacy:T.begin,finishLegacy:T.finish,cauldronGuard,
     battlePills,pillGroups,pillGroup,pillBonus,activePill,attackPill,defensePill,goldPill,goldGuard,activatePill,restoreBattlePills,
-    shop,sectQuote,sectTrade,migrateResources,medicines,basicHerbs,fires,grades,alchemyRank,brewOdds,brewQuote,brewBatch,medicineStop,drink,reserves,targets,autoYield,attunements,attuneCosts,attuneQuote,canAttune,attuneEffect,attuneText,sets,bossGear,bossRecipe,oreTrade,smithIron,omens,towerMods,maxFloor,names,scenery,dress,validCollection,setCounts,resonantSet,setGift,schoolsBySet,add,petNeed,feedCost,canFeed,buildCost,artNeed,
+    shop,sectQuote,sectTrade,migrateResources,medicines,basicHerbs,fires,grades,alchemyRank,brewOdds,brewQuote,brewBatch,medicineStop,drink,reserves,targets,autoYield,attunements,attuneCosts,attuneQuote,canAttune,attuneEffect,attuneText,sets,bossGear,bossRecipe,oreTrade,smithIron,omens,towerMods,maxFloor,names,scenery,dress,validCollection,setCounts,resonantSet,setGift,schoolsBySet,add,petNeed,feedCost,canFeed,buildCost,
     learnCost,success,yields,clock,drops,feedable,foodValue,devour,act,washBase,washCost,gearAction,petAttack,combatKit,support,
     arrayBonus,essenceBonus,harvestMinutes,harvestIn,omenMinutes,materialRate,training,artifactStats,styleStats,towerZone,guardian,towerReward,conquer};
 }

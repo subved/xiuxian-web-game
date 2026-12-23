@@ -1,6 +1,320 @@
 /* Generated from src/dungeon.ts by npm run build. */
 (function() {
   "use strict";
+  const cycle = (e, n) => {
+    var _a;
+    return !(e.count = (((_a = e.count) != null ? _a : 0) + 1) % n);
+  };
+  const valid$2 = (n, hi) => Number.isSafeInteger(n) && n >= 0 && n <= hi;
+  const limits = {
+    count: 2,
+    next: 1e12 + 6,
+    until: 1e12 + 2,
+    shell: 1e12,
+    ring: 1,
+    robe: 1,
+    face: 1,
+    last: 1e14
+  };
+  const flags = ["first", "charged", "spent", "owed"];
+  const fields = [
+    ["blade"],
+    ["period", "heal", "shelter"],
+    ["guard", "reflect"],
+    ["period", "strike"],
+    ["guard", "fire"],
+    ["blade", "guard", "heal", "ring", "a", "b"],
+    ["cost", "fire"],
+    ["period", "blade", "shield"],
+    ["period", "blade"],
+    ["fire", "repeat"]
+  ];
+  const permitted = [
+    ["count"],
+    ["next", "until", "shell"],
+    ["next", "first"],
+    ["count"],
+    ["count", "next", "charged"],
+    ["ring", "robe"],
+    ["count", "next"],
+    ["count", "face", "until", "shell"],
+    ["count", "next", "charged"],
+    ["spent", "owed", "last"]
+  ];
+  function validTreasure(x, round) {
+    var _a, _b;
+    const a = x.art, i = x.artifact, e = x.echo;
+    if (x.skin !== void 0 && (x.skin !== true || i < 0)) return false;
+    if (i === -1) return e === void 0 && a.form === void 0;
+    if (a.form === void 0) {
+      if (i > 4 || e !== void 0) return false;
+      if (i === 4) return Number.isFinite(a.ward);
+    } else {
+      if (!valid$2(a.form, 2) || a.ward !== void 0) return false;
+      if (a.guard > 1 || a.fire > 1 || a.heal > 1 || a.shelter > 1 || a.shield > 1 || a.ring > 1 || a.blade > 4 || a.strike > 3 || a.repeat > 1.2) return false;
+      if (i === 1 && a.period !== (a.form === 2 ? 6 : 4)) return false;
+      if (i === 2 && ![a.cold, a.block, a.cap].every((n) => n >= 0 && n <= 1)) return false;
+      if (i === 3 && a.period !== 2 && a.period !== 3) return false;
+      if (i === 5 && (!valid$2(a.a, 3) || !valid$2(a.b, 3))) return false;
+      if (i === 6 && a.cost !== [0.04, 0.02, 0.08][a.form]) return false;
+      if (i === 7 && a.period !== (a.form === 1 ? 1 : 2)) return false;
+      if (i === 8 && a.period !== [6, 4, 0][a.form]) return false;
+      if (e !== void 0) {
+        if (!e || typeof e !== "object" || Array.isArray(e)) return false;
+        for (const [k, v] of Object.entries(e)) {
+          if (!permitted[i].includes(k)) return false;
+          if (flags.includes(k) ? v !== true : !Object.prototype.hasOwnProperty.call(limits, k) || (k === "ring" || k === "robe" ? !Number.isFinite(v) || v < 0 || v > 1 : !valid$2(v, limits[k]))) return false;
+        }
+        if (e.owed && (!e.spent || i !== 9 || a.form === 1)) return false;
+        if (e.shell === void 0 !== (e.until === void 0)) return false;
+        if (((_a = e.next) != null ? _a : 0) > round + 6 || ((_b = e.until) != null ? _b : 0) > round + 2) return false;
+      }
+    }
+    return fields[i].every((k) => Number.isFinite(a[k]));
+  }
+  function reduce(active, cd, excluded) {
+    var _a;
+    let best = -1;
+    for (const i of active) if (i !== excluded && cd[i] > ((_a = cd[best]) != null ? _a : 0)) best = i;
+    if (best < 0) return false;
+    cd[best]--;
+    return true;
+  }
+  function shield(e, t, duration, n) {
+    e.shell = Math.round(n);
+    e.until = t + duration;
+  }
+  function deflect(x, r, kind) {
+    var _a, _b;
+    if (x.artifact !== 8) return false;
+    const a = x.art, e = (_a = x.echo) != null ? _a : x.echo = {};
+    if (a.form === 2) {
+      e.charged = true;
+      return false;
+    }
+    if (a.form === 1 && kind !== "freeze" || r < ((_b = e.next) != null ? _b : 0)) return false;
+    e.next = r + a.period;
+    return true;
+  }
+  function treasureSupport(x, b, p, critical, target, active, aid) {
+    var _a, _b, _c, _d, _e, _f;
+    const i = x.artifact, a = x.art, f = (_a = a.form) != null ? _a : 0, t = b.turn, r = b.round;
+    const hit = (name, k) => {
+      aid.damage += Math.round(p.atk * k);
+      aid.notes.push(name);
+    };
+    const e = a.form === void 0 ? {} : (_b = x.echo) != null ? _b : x.echo = {};
+    if (t === 1) {
+      if (i === 0 || i === 3) delete e.count;
+      if (i === 2) delete e.first;
+      if (i === 5) {
+        delete e.ring;
+        delete e.robe;
+      }
+    }
+    const cast = target.spell !== void 0;
+    if (i === 1 && a.shelter && b.hp < p.hp * 0.5) {
+      aid.guard *= 1 - a.shelter;
+      aid.notes.push("丹灵护心");
+    }
+    if (i === 2) aid.guard *= 1 - a.guard;
+    if (i === 3 && x.soul && r % a.period === 0) {
+      aid.guard *= 0.82;
+      aid.notes.push("魂衣");
+    }
+    if (i === 5 && e.robe) {
+      aid.guard *= 1 - e.robe;
+      delete e.robe;
+      aid.notes.push("袍影延护");
+    }
+    if (target.frozen) return;
+    switch (i) {
+      case 0: {
+        if (!critical) break;
+        if (f === 1) {
+          hit("先声", a.blade * (e.count ? 0.7 : 1.8));
+          e.count = 1;
+        } else if (f === 2) {
+          if (cycle(e, 3)) hit("三雷归一", a.blade * 3.6);
+        } else hit("诛仙", a.blade);
+        break;
+      }
+      case 1: {
+        if (f === 2) {
+          if (b.hp < p.hp * 0.4 && r >= ((_c = e.next) != null ? _c : 0)) {
+            aid.healing += a.heal;
+            e.next = r + a.period;
+            aid.notes.push("余烬");
+          }
+        } else if (r % a.period === 0) {
+          if (f === 1) {
+            shield(e, r, 2, a.heal * p.hp);
+            aid.notes.push("凝露护盾");
+          } else {
+            aid.healing += a.heal;
+            aid.notes.push("鼎息");
+          }
+        }
+        break;
+      }
+      case 3: {
+        if (r % a.period) break;
+        if (!f) hit("摄魂", a.strike);
+        else if (f === 1) {
+          if (cycle(e, 2)) hit("群猎", a.strike * 2.3);
+          else aid.notes.push("群猎潜伏");
+        } else if (!cycle(e, 2)) {
+          hit("借明日", a.strike * 0.85);
+          hit("双魂", a.strike * 0.85);
+        }
+        break;
+      }
+      case 4: {
+        if (a.form === void 0) {
+          if (t % 2 === 0) {
+            aid.guard *= 1 - a.ward;
+            aid.notes.push("旧图护体");
+          }
+          break;
+        }
+        if (f === 2) {
+          if (cast && cycle(e, 3)) {
+            aid.guard *= 1 - a.guard;
+            reduce(active, b.cd, target.spell);
+            aid.notes.push("逆刻");
+          }
+        } else if (f === 1 && cast && e.charged) {
+          aid.direct = 1 + a.fire;
+          delete e.charged;
+          aid.notes.push("焚星");
+        } else if (!cast && !target.sealed && active.length && active.every((j) => b.cd[j] > 0)) {
+          if (f === 1) {
+            if (!e.charged) aid.notes.push("蓄星");
+            e.charged = true;
+          } else {
+            aid.guard *= 1 - a.guard;
+            const reduced = r >= ((_d = e.next) != null ? _d : 0) && reduce(active, b.cd);
+            if (reduced) e.next = r + 4;
+            aid.notes.push(reduced ? "周天回转" : "周天护身");
+          }
+        }
+        break;
+      }
+      case 5: {
+        let shadow = function(slot, duplicate) {
+          var _a2;
+          const k = duplicate ? 0.75 : 1;
+          switch (slot) {
+            case 0:
+              hit("剑影", a.blade * k);
+              break;
+            case 1:
+              aid.guard *= 1 - a.guard * k;
+              if (duplicate) e.robe = a.guard * k;
+              aid.notes.push("袍影");
+              break;
+            case 2:
+              aid.healing += a.heal * k;
+              aid.notes.push("佩影");
+              break;
+            case 3:
+              e.ring = ((_a2 = e.ring) != null ? _a2 : 0) + a.ring * k;
+              aid.notes.push("凝戒影");
+              break;
+          }
+        };
+        if (e.ring) {
+          aid.direct = 1 + e.ring;
+          delete e.ring;
+          aid.notes.push("戒影破敌");
+        }
+        const turn = (t + (f === 2 ? 1 : 0)) % 4;
+        if (turn === 0 && f === 1 || turn === 2 && f !== 1) shadow(a.a, false);
+        if (turn === 0) shadow(a.b, a.b === a.a);
+        break;
+      }
+      case 6: {
+        if (!cast || b.hp <= p.hp * 0.4 || r < ((_e = e.next) != null ? _e : 0)) break;
+        const fee = Math.min(b.hp - 1, Math.max(1, Math.round(p.hp * a.cost)));
+        if (fee <= 0) break;
+        b.hp -= fee;
+        aid.cost = fee;
+        aid.direct = 1 + a.fire;
+        e.next = r + 3;
+        aid.notes.push((f === 2 ? "夺魄" : f === 1 ? "焚爪引火" : "焚心") + " −" + fee);
+        if (cycle(e, 3)) {
+          aid.healing += fee * 0.5 / p.hp;
+          aid.notes.push("还焰");
+        }
+        break;
+      }
+      case 7: {
+        if ((r - 1) % a.period) break;
+        const face = f === 2 && e.face !== void 0 ? e.face : Number(((_f = target.flip) != null ? _f : 0) < 0.5);
+        if (f !== 2 && e.face !== face) e.count = 0;
+        e.face = face;
+        const extra = cycle(e, 3) ? f === 2 ? 0.5 : 1 : 0;
+        if (face || extra) hit("阳钱", a.blade * (face ? 1 : extra));
+        if (!face || extra) {
+          shield(e, r, a.period, p.hp * a.shield * (face ? extra : 1));
+          aid.notes.push("阴钱护盾");
+        }
+        break;
+      }
+      case 8: {
+        if (cycle(e, 3)) hit("镜光", a.blade);
+        if (target.mirrored) hit("照妖破障", a.blade);
+        if (e.charged) {
+          hit("幻心", a.blade * 2);
+          delete e.charged;
+        }
+        break;
+      }
+      case 9:
+        if (e.owed) {
+          aid.direct = f === 2 ? 0.5 : 1 + a.fire;
+          aid.notes.push("借命还击");
+        }
+        break;
+    }
+  }
+  function treasureHit(x, r, n, max, direct) {
+    var _a, _b;
+    if (!x || n <= 0) return n;
+    const a = x.art;
+    if (x.artifact === 2 && a.form) {
+      const e2 = (_a = x.echo) != null ? _a : x.echo = {};
+      if (a.form === 1 && direct && !e2.first) {
+        e2.first = true;
+        n -= Math.round(n * a.cold);
+      } else if (a.form === 2 && n >= max * 0.3 && r >= ((_b = e2.next) != null ? _b : 0)) {
+        n -= Math.round(Math.min(n * a.block, max * a.cap));
+        e2.next = r + 4;
+      }
+    }
+    const e = x.echo;
+    if ((e == null ? void 0 : e.shell) && r < e.until) {
+      const blocked = Math.min(e.shell, n);
+      e.shell -= blocked;
+      n -= blocked;
+    }
+    return n;
+  }
+  function borrow(x) {
+    var _a, _b, _c;
+    if (!x || x.artifact !== 9 || ((_a = x.echo) == null ? void 0 : _a.spent)) return;
+    const e = (_b = x.echo) != null ? _b : x.echo = {};
+    e.spent = true;
+    if (x.art.form === 1) return Math.round(((_c = e.last) != null ? _c : 0) * x.art.repeat);
+    e.owed = true;
+    return 0;
+  }
+  function repaid(x, hp, max, won) {
+    var _a;
+    if (!((_a = x == null ? void 0 : x.echo) == null ? void 0 : _a.owed)) return true;
+    delete x.echo.owed;
+    return won || x.art.form === 2 && hp * 5 >= max;
+  }
   function resetDivinity(d) {
     if (d) {
       d.actions = 0;
@@ -59,12 +373,16 @@
   }
   function outgoing(b, p, enemyDef, aid, art, aura, critical, bonus, divine, roll) {
     const criticalPower = b.vow === 8 ? Math.min(p.critDmg, 130) : p.critDmg;
-    let damage = aid.damage + art.burn + Math.max(1, Math.round((p.atk * (1 + art.mul) * (critical ? criticalPower / 100 : 1) * (0.94 + 0.12 * roll) - enemyDef) * bonus));
-    if (b.vow === 6 && b.turn <= 3) damage = Math.round(damage * 0.65);
+    let direct = Math.max(1, Math.round((p.atk * (1 + art.mul) * (critical ? criticalPower / 100 : 1) * (0.94 + 0.12 * roll) - enemyDef) * bonus));
+    let damage = aid.damage + art.burn + direct;
+    if (b.vow === 6 && b.turn <= 3) {
+      damage = Math.round(damage * 0.65);
+      direct = Math.round(direct * 0.65);
+    }
     const recovery = art.heal + (divine ? 0.03 : 0) + aid.healing;
     const reduced = b.mutation === 4 || b.vow === 3 || b.vow === 9;
     const heal = aura === "ban" ? 0 : Math.min(Math.max(0, p.hp - b.hp), Math.round(recovery * p.hp * (reduced ? 0.5 : 1)));
-    return { damage, heal };
+    return { damage, heal, direct };
   }
   function incoming(b, p, atk, rage, scale, pierce, burn, damage, aura, stun, guard, divine, d) {
     const attack = atk * (b.rage ? 1 + rage / 100 : 1) * (b.vow === 1 && b.turn % 3 === 0 ? 1.3 : 1);
@@ -78,14 +396,20 @@
   }
   const Combat = /* @__PURE__ */ Object.freeze(/* @__PURE__ */ Object.defineProperty({
     __proto__: null,
+    borrow,
+    deflect,
     finishAction,
     incoming,
     outgoing,
     relicAttack,
+    repaid,
     rescue,
     resetDivinity,
     robeGuard,
-    validDivinity
+    treasureHit,
+    treasureSupport,
+    validDivinity,
+    validTreasure
   }, Symbol.toStringTag, { value: "Module" }));
   function record(s, b, win) {
     var _a, _b;

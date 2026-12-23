@@ -822,7 +822,9 @@
       return [...group].map(([type,list])=>({type:Math.max(0,type),tree:gearOptions(s,list,i,strictArts)}))
         .sort((a,b)=>b.tree.peak-a.tree.peak);
     });
-    const needed=s.bag.length+s.equip.filter(g=>g&&!divine(g)).length-BAG;
+    // A drop under evaluation occupies a temporary slot before replacing
+    // a redundant item. The projected set still has the same swap capacity.
+    const needed=Math.min(BAG,s.bag.length)+s.equip.filter(g=>g&&!divine(g)).length-BAG;
     const nodes=[],types=[],totals={...empty},values=[0,0,0,0];
     const style=s.paths.style;
     let origins=0;
@@ -922,13 +924,13 @@
     s.equip=next;clampLife(s);
     return changes.length;
   }
-  const protectedGear=(s,g)=>g.locked||g.forge>0||Plans.kept(s,g);
+  const protectedGear=(s,g)=>g.locked||g.forge>0||g.forgeFails||g.firstClear||g.mark||g.attune!==undefined||Plans.kept(s,g);
   function recycleList(s){
     const leaders=scoreLeaders(s),{best:recommended,top}=gearAdvice(s);
     return s.bag.filter(g=>!protectedGear(s,g)&&g!==leaders[g.slot]&&g!==recommended[g.slot]&&g!==top[g.slot]);
   }
   function recycle(s,ids,confirmedItem=0){
-    let amount=0;s.bag=s.bag.filter(it=>{if(it.locked||divine(it)||it.forge>0&&confirmedItem!==it.id||Plans.kept(s,it)||!ids.includes(it.id))return true;amount+=sellPrice(it);return false});
+    let amount=0;s.bag=s.bag.filter(it=>{if(it.locked||divine(it)||it.forge>0&&confirmedItem!==it.id||Plans.kept(s,it)||!ids.includes(it.id))return true;amount+=api.Furnace.sell(s,it);return false});
     s.stones+=amount;return amount;
   }
   function forgeItem(s,id,rng=Math.random){
@@ -1112,8 +1114,9 @@
     if(m.bonus)s.questBonus=(s.questBonus||0)+m.bonus;
     s.stones+=m[4];log(s,'完成「'+m[0]+'」，灵石 +'+m[4]+'。','gold');return m[4];
   }
-  function lock(s,z,tier=0){
+  function lock(s,z,tier=0,progressOnly=false){
     if(!zones[z]||!Number.isInteger(tier)||!tiers[tier])return '难度无效';
+    if(!progressOnly&&s.paths?.furnace?.held.length>=BAG)return '暂存已满，请先到行囊取回暂存装备';
     if(s.lv<zones[z].lv)return rank(zones[z].lv)+'解锁';
     if(z&&!s.clears[z-1])return '先通关'+zones[z-1].name;
     if(tier&&(!s.clears[z]||s.paths.depths[z]<tier-1))return '先通关本境'+tiers[tier-1].name+'难度';
@@ -1271,8 +1274,10 @@
       const it=item(s,z,boss,rng);
       if(boss&&tier)it.mark=tier;
       quality=it.q;
-      const value=keep(s,it);
-      if(value){stone+=value;R.recycled++}
+      if(first)it.firstClear=true;
+      const receipt=api.Furnace.drop(s,it);
+      if(receipt&&!receipt.fed){stone+=receipt.stones;R.recycled++}
+      if(receipt?.fed)picked.push('吞噬 · 器韵 +'+receipt.essence);
       s.gearCount++;R.gear++;
       if(!R.top||it.q>R.top.q||(it.q===R.top.q&&isBetter(s,it,R.top)))R.top=it;
       picked.push(qualities[it.q]+'·'+itemName(it));
@@ -1464,7 +1469,7 @@
     return f.seed/4294967296;
   }
   function partyArts(s){return {...battleLoadout(s),cd:spells.map(()=>0)}}
-  function validBuild(f,turn=0){
+  function validBuild(f,turn=0,round=turn){
     // Five purchased ranks plus the free ascension rank and token could reach 26.
     if(!f||!integer(f.seed,4294967295)||!integer(f.sect,4,-1)||(!integer(f.relicBonus,23)&&f.relicBonus!==26)||!integer(f.stones,10000)||
       typeof f.partner!=='boolean'||!Array.isArray(f.relics)||f.relics.length!==4||
@@ -1473,7 +1478,7 @@
       !vec(f.factors,spells.length,100000))return false;
     const p=f.stats,x=f.kit;
     if(!p||!integer(p.atk)||!integer(p.def)||!integer(p.hp)||!p.hp||!integer(p.crit,100)||!integer(p.critDmg)||
-      !x||!integer(x.style,4,-1)||!integer(x.artifact,4,-1)||!integer(x.origin,zones.length-1,-1)||
+      !x||!integer(x.style,4,-1)||!integer(x.artifact,9,-1)||!integer(x.origin,zones.length-1,-1)||
       !integer(x.companion,X.pets.length+X.wildCap-1,-1)||!Number.isFinite(x.pet)||x.pet<0||x.pet>1000||
       ![x.gold,x.grown,x.mastered,x.soul].every(v=>typeof v==='boolean'))return false;
     const w=x.wild;
@@ -1482,7 +1487,7 @@
     const ok=(record,fields)=>!!record&&!Array.isArray(record)&&typeof record==='object'&&
       fields.every(k=>Number.isFinite(record[k]))&&Object.values(record).every(v=>Number.isFinite(v)&&v>=0&&v<=1000);
     return ok(x.passive,[['blade'],['arts'],['thorns'],['poison'],['summon','pet']][x.style]||[])&&
-      ok(x.art,[['blade'],['period','heal','shelter'],['guard','reflect'],['period','strike'],['ward']][x.artifact]||[]);
+      ok(x.art,[])&&Combat.validTreasure(x,round);
   }
   // A mountain companion uses its own attack and one learned spell instead
   // of its normal strike. Cooldown and elemental marks belong to this build,
@@ -1525,6 +1530,10 @@
     for(let j=0;j<b.cd.length;j++)if(b.cd[j])b.cd[j]--;
     const id=target.sealed?undefined:pickArt(f,b),skill=spells[id];
     const critical=(rng?rng():combatRoll(f))<p.crit/100;
+    target.spell=id;
+    // Coin tosses draw only from the battle stream, never from loot.
+    if(f.kit.artifact===7&&target.flip===undefined&&(b.round-1)%f.kit.art.period===0&&
+        (f.kit.art.form!==2||f.kit.echo?.face===undefined))target.flip=rng?rng():combatRoll(f);
     const aid=X.support(f,b,p,critical,target);
     if(f.kit.wild)familiarTurn(f.kit,b,m,p,target,aid);
     const art=castArt(f,b,m,p,skill,aid,target);
@@ -1541,10 +1550,12 @@
     // Only an encounter already underway before V20.78 can carry this bonus.
     if(f.relicBonus)aid.damage+=Math.round(p.atk*f.relicBonus/100);
     // Only the isolated panel benchmark supplies an observer.
-    if(record)record(art,aid,direct);
+    const primary=direct*(aid.direct??1);
+    if(record)record(art,aid,primary);
     const defense=m.def*(pierced ? .7 : 1);
-    const {damage,heal}=Combat.outgoing(b,p,defense,aid,art,target.ban?'ban':'',critical,
-      direct,d?d.types[2]===1:f.relics[2],rng?rng():combatRoll(f));
+    const {damage,heal,direct:amount}=Combat.outgoing(b,p,defense,aid,art,target.ban?'ban':'',critical,
+      primary,d?d.types[2]===1:f.relics[2],rng?rng():combatRoll(f));
+    if(f.kit.artifact===9)f.kit.echo.last=amount;
     if(skill)b.cd[id]=skill.cd;
     if(d)Combat.finishAction(d,!!skill,f.active,b.cd,aid.notes);
     return {...aid,id,critical,damage,heal,extra:p.atk*art.mul+art.burn,burning:!!(b.ember||art.burn),
@@ -1557,13 +1568,18 @@
       round:info.turn||1,ward:info.shield||0,rage:!!info.rage};
     const target={boss:info.boss??true,elite:!!info.elite,move:!!info.move,sealed,ban:!!info.ban,reduced:!!info.reduced};
     const f={...book,stats:{...book.stats,hp:u.max,atk:u.atk}};
-    if(info.frozen){
+    if(info.reduced)b.mutation=4;
+    if(info.frozen&&Combat.deflect(f.kit,b.round,'freeze'))target.mirrored=true;
+    else if(info.frozen){
+      target.frozen=true;
       // Passive defenses remain active, without spending a skill, a cooldown or a roll.
       const aid=X.support(f,{...b,cd:b.cd.slice()},f.stats,false,target);
       const guard=aid.guard*(f.divinity?Combat.robeGuard(f.divinity,b.turn):f.relics[1] ? .8 : 1)*(f.sect===3 ? .92 : 1);
-      return {guard,reflect:aid.reflect,thorns:aid.thorns,damage:0,heal:0,stun:false,critical:false,notes:[]};
+      return {frozen:true,guard,reflect:aid.reflect,thorns:aid.thorns,damage:0,heal:0,stun:false,critical:false,notes:[]};
     }
+    if(sealed&&Combat.deflect(f.kit,b.round,'seal')){target.sealed=false;target.mirrored=true}
     const cast=heroTurn(f,b,{hp:max,def:info.def||0},target);
+    if(cast.cost)u.hp=b.hp;
     book.seed=f.seed;
     if(b.ember)book.ember=b.ember;else delete book.ember;
     if(b.weave)book.weave=b.weave;
@@ -1607,6 +1623,11 @@
     const event={damage:damage-blocked,blocked,critical,heal,skill:skill?.name||'普攻',school:skill?.school,boss:isBoss(b),incoming:0,arts:support.arts,combo:support.notes.join('·')};
     if(support.notes.length)line(b,event.combo+(support.damage?' · 协战 +'+support.damage:''));
     event.burning=support.burning;event.shatter=!!blocked&&!b.ward;
+    if(!Combat.repaid(f.kit,b.hp,p.hp,!b.enemy)){
+      b.hp=0;line(b,'借命已尽 · 未能还命');
+      if(!rival)endRound(s,'loss');
+      return event;
+    }
     if(!b.enemy){if(!rival)event.gear=kill(s,b,m,rng);return event}
     const stun=support.stun;
     // A stopped tactic cannot summon, raise a shield or start a lasting curse.
@@ -1614,8 +1635,15 @@
       if(stun)b.silenced=true;else delete b.silenced;
     }
     const move=!stun&&next;
+    if(move&&!rival&&isDungeon(b)&&isBoss(b))api.Furnace.see(s,beasts[m.id]);
     const [name,,scale=1,pierce=0,burn=0,restore=0,delay=0]=move||[];
-    const extraDelay=delay+Number(b.vow===5&&!!move);
+    let extraDelay=delay+Number(b.vow===5&&!!move);
+    if(extraDelay&&b.cd.some(cd=>cd>0&&cd<10)&&Combat.deflect(f.kit,b.round,'delay')){
+      extraDelay=0;
+      const beam=Math.round(p.atk*f.kit.art.blade),taken=beam-wound(b,m,beam);
+      event.damage+=taken;line(b,'照妖破障 · 镜光 −'+taken);
+      if(!b.enemy){if(!rival)event.gear=kill(s,b,m,rng);return event}
+    }
     if(extraDelay)for(let j=0;j<b.cd.length;j++)if(b.cd[j])b.cd[j]=Math.min(10,b.cd[j]+extraDelay);
     if(b.vow===7&&b.turn%3===0)b.enemy=Math.min(m.hp,b.enemy+Math.round(m.hp*.04));
     if(b.tower&&b.tower%4===3&&!stun)b.enemy=Math.min(m.hp,b.enemy+Math.round(m.hp*.03));
@@ -1624,8 +1652,10 @@
     if(restore&&recovery)b.enemy=Math.min(m.hp,b.enemy+Math.round(m.hp*restore*recovery));
     if(!aura(b)||!recovery)delete b.ward;
     if(recovery&&aura(b)==='shield'&&b.turn%4===0)b.ward=Math.round(m.hp*.06*recovery);
-    const {hit:rawHit,extra,reflect}=Combat.incoming(b,p,m.atk,b.rage?rageBonus(b.z):0,scale,pierce,burn,
+    const {hit:incoming,extra,reflect}=Combat.incoming(b,p,m.atk,b.rage?rageBonus(b.z):0,scale,pierce,burn,
       event.damage,state,stun,support.guard,false,f.divinity);
+    const rawHit=Combat.treasureHit(f.kit,b.round,incoming,p.hp,!stun);
+    if(rawHit<incoming)line(b,'法宝抵挡 '+(incoming-rawHit));
     const absorbed=Math.min(b.weave?.shell||0,rawHit),hit=rawHit-absorbed;
     if(absorbed){b.weave.shell-=absorbed;line(b,'生息抵挡 '+absorbed)}
     if(b.mutation===2)b.enemy=Math.min(m.hp,b.enemy+Math.round(Math.min(b.hp,hit)*.25));
@@ -1639,12 +1669,23 @@
       b.hp=Math.ceil(p.hp*.12);line(b,(partner?'道侣':'故友')+'护法 · 留住一线生机');
     }
     if(!stun&&hit>0)X.record(s.paths,2);
-    event.counter=name;event.stun=!!stun;event.guard=!!(absorbed||hit&&support.guard<1);
+    event.counter=name;event.stun=!!stun;event.guard=!!(absorbed||rawHit<incoming||hit&&support.guard<1);
     const clash=stun?'定身':name||'受击';
     line(b,event.skill+(critical?'暴击':'')+' −'+event.damage+(blocked?' 盾吸收 '+blocked:'')+(heal?' 回复 '+heal:'')+
       '  '+clash+(extra&&!stun?'·协击':'')+(reflect?'·反弹':'')+(hit?' −'+hit:''));
     if(!b.hp&&!b.revived&&f.kit.companion===6){
       b.revived=true;event.revived=true;b.hp=Math.ceil(p.hp*.35);line(b,'神凰涅槃 · 重燃生机！');
+    }
+    if(!b.hp){
+      const replay=Combat.borrow(f.kit);
+      if(replay!==undefined){
+        if(f.kit.echo.owed){b.hp=1;event.rescued=true;line(b,'借命纸人 · 留住一线生机')}
+        else{
+          const taken=replay-wound(b,m,replay);
+          event.damage+=taken;line(b,'百鬼送行 · 还击 −'+taken);
+          if(!b.enemy){b.hp=1;event.rescued=true;if(!rival)event.gear=kill(s,b,m,rng);return event}
+        }
+      }
     }
     if(b.hp<=0){if(!rival)endRound(s,'loss')}
     else if(hit){
@@ -1661,7 +1702,9 @@
     if(b.tower){X.conquer(s,b,rng);finish(s,'win');return}
     // A trial has no loot or auto-repeat, and never counts as a dungeon clear.
     if(b.trial){s.trialWon=b.trial;b.wins=1;finish(s,'win');return}
+    if(isBoss(b))api.Furnace.see(s,beasts[m.id]);
     line(b,'击败'+beasts[m.id]+'！');const gear=loot(s,b,rng);
+    const full=s.paths.furnace.held.length>=BAG;
     if(isBoss(b)){
       s.clears[b.z]++;b.wins++;
       if(!b.z&&s.clears[0]===1)log(s,'竹根下，一只灰竹鼠捡了半截枯枝，悄悄学你比划。','jade');
@@ -1671,8 +1714,11 @@
           Bonds.canRomance(s,scene.id)?'青竹林救下许青筠，她对你一见倾心。':'青竹林救下许青筠 · 好感 '+scene.points;
         log(s,notice,'gold');
       }
-      endRound(s,'win');return gear;
+      endRound(s,'win');
+      if(full&&s.run)finish(s,'win');
+      return gear;
     }
+    if(full){finish(s,'leave');return gear}
     if(elite(b.z,b.w)){
       const max=b.fighter.stats.hp,heal=Math.min(max-b.hp,Math.round(max*.15));
       if(heal>0){b.hp+=heal;line(b,'击破精英，气血回复 '+heal)}
@@ -1690,6 +1736,7 @@
   // and one report so the estate cap and timed effects are processed once.
   function* settlement(s,now,rng=Math.random,{offline=false}={},batch=2048) {
     if(!Number.isFinite(now)||now<=s.clock)return null;
+    X.beginLegacy(s,offline);
     const hadBonds=!!s.bonds;
     const gap=now-s.clock,practice=Math.min(gap,CAP);
     // Both timestamps keep their own remaining time, including on old v3 saves.
@@ -1706,6 +1753,7 @@
     const priorWins=dungeon?.wins||0,priorPills=battle?.pills.reduce((a,v)=>a+v,0)||0;
     const end=s.clock+practice;
     let amount=0,event=null,dungeonTime=0,steps=0,doses=0;
+    const priorRecycle=gap>=60000?{...s.paths.furnace.stats}:null;
     const x=s.paths,startMat=[x.herbs,x.iron,x.wisdom,x.fruit,s.crafted,x.runes,x.sand];
     if(s.auto&&ready(s)&&!atGate(s))ascend(s);
     while(s.clock<end) {
@@ -1734,6 +1782,7 @@
       if(batch&&++steps%batch===0&&s.clock<end)yield 1-(end-s.clock)/practice;
     }
     s.clock=now;
+    X.finishLegacy(s);
     if(s.calendarThrough!==undefined&&now>=s.calendarThrough)delete s.calendarThrough;
     if(s.bonds){
       const met=hadBonds?undefined:s.bonds.people.find(Boolean)?.met;
@@ -1744,7 +1793,9 @@
       if(offline)log(s,'离线修炼 '+Math.floor(practice/60000)+' 分钟，修为 +'+Math.floor(amount)+'。','jade');
       const materials=[x.herbs,x.iron,x.wisdom,x.fruit,s.crafted,x.runes,x.sand].map((v,i)=>v-startMat[i]);
       materials.push((battle?.cores||0)-priorCores);
-      return {offline,...(origin?{origin}:{}),delta:practice,practice,estate:practice,dungeonTime,dungeonSpeed:dungeon?speedAtStart:0,wins:(dungeon?.wins||0)-priorWins,
+      const recycled={};
+      for(const k of ['sold','fed','essence'])recycled[k]=x.furnace.stats[k]-priorRecycle[k];
+      return {offline,...(recycled.sold||recycled.fed?{recycled}:{}),...(origin?{origin}:{}),delta:practice,practice,estate:practice,dungeonTime,dungeonSpeed:dungeon?speedAtStart:0,wins:(dungeon?.wins||0)-priorWins,
         pills:(battle?.pills.reduce((a,v)=>a+v,0)||0)-priorPills,
         materials,amount:Math.floor(amount),battleXP:(battle?.xp||0)-priorXP,
         battleStones:dungeon?battle.stones-priorStones:0,
@@ -1756,6 +1807,7 @@
   function validGear(g){
     if(!g||!integer(g.id)||g.id<1||!integer(g.slot,3)||!integer(g.zone,zones.length-1)||
       !integer(g.forge,forgeCosts.length)||!integer(g.q,5)||!integer(g.value,1e7)||!g.value||typeof g.locked!=='boolean'||(divine(g)&&!g.locked))return false;
+    if(g.firstClear!==undefined&&g.firstClear!==true)return false;
     if(g.forgeFails!==undefined&&(!integer(g.forgeFails,forgePity)||!g.forgeFails||
       g.forge===forgeRates.length||forgeRates[g.forge]===100))return false;
     const [count,min,max]=rolls[g.q];
@@ -1958,7 +2010,8 @@
       }
     }
     if(s?.paths)delete s.paths.autoGuard;
-    X.migrateTreasures(s?.paths,s?.run?.nextArtifact);
+    api.Furnace.migrate(s);
+    X.migrateTreasures(s);
     X.migratePetTraits(s?.paths);
     X.migrateResources(s);
     if(!X.valid(s?.paths))throw Error('万象存档不完整');
@@ -2035,6 +2088,7 @@
       !Array.isArray(s.active)||s.active.length>Plans.capacity(s)||new Set(s.active).size!==s.active.length||!s.active.every(id=>integer(id,spells.length-1)&&s.known[id])||
       !Array.isArray(s.bag)||s.bag.length>BAG||!s.bag.every(g=>validGear(g)&&!divine(g))||
       !Array.isArray(s.vault)||!s.vault.every(g=>validGear(g)&&divine(g))||
+      !s.paths.furnace.held.every(g=>validGear(g)&&!divine(g))||
       !Array.isArray(s.equip)||s.equip.length!==4||
       !s.equip.every((g,i)=>g===null||(validGear(g)&&g.slot===i))||!Array.isArray(s.logs)||
       !s.logs.every(l=>typeof l.text==='string'&&Number.isFinite(l.time)))throw Error('存档格式不正确');
@@ -2064,12 +2118,12 @@
     Road.migrateXP(s);
     if(!X.validWildBindings(s))throw Error('奇遇灵宠记录无效');
     if(!Plans.valid(s))throw Error('配装方案无效');
-    const owned=[...s.equip.filter(Boolean),...s.bag,...s.vault];
+    const owned=[...s.equip.filter(Boolean),...s.bag,...s.vault,...s.paths.furnace.held];
     const uniqueGear=owned.filter(g=>g.hunt!==undefined).map(g=>g.hunt);
     if(new Set(uniqueGear).size!==uniqueGear.length)throw Error('首领神装记录重复');
     if(new Set(owned.map(g=>g.id)).size!==owned.length||owned.some(g=>g.id>=s.uid))throw Error('装备序号不正确');
     if(s.run&&(![55,56,57,65].includes(s.run.rules)||
-      ((s.run.rules===65||s.run.fighter!==undefined)&&(!validBuild(s.run.fighter,s.run.turn)||
+      ((s.run.rules===65||s.run.fighter!==undefined)&&(!validBuild(s.run.fighter,s.run.turn,s.run.round)||
         !s.run.fighter.active.every(id=>s.known[id])||s.run.fighter.active.length>Plans.capacity(s)))||
       !validWeave(s.run.weave)||!validNode(s.run)||!integer(s.run.between,3)||
       !vec(s.run.cd,spells.length,10)||!Array.isArray(s.run.history)||!s.run.history.every(x=>typeof x==='string')||
@@ -2077,7 +2131,7 @@
       ![s.run.hp,s.run.enemy,s.run.elapsed,s.run.wins,s.run.cooldown,s.run.turn,s.run.round].every(x=>integer(x))||
       (s.run.silenced!==undefined&&(s.run.silenced!==true||!dungeonBoss(s.run)||s.run.turn<4))||
       s.run.interrupted!==undefined||s.run.cooldown>oldSwordCooldown||
-      (s.run.nextArtifact!==undefined&&(!integer(s.run.nextArtifact,4)||!s.paths.artOwned[s.run.nextArtifact]||s.run.nextArtifact===s.paths.artifact))||
+      (s.run.nextArtifact!==undefined&&(!integer(s.run.nextArtifact,X.treasures.length-1)||!s.paths.artOwned[s.run.nextArtifact]||s.run.nextArtifact===s.paths.artifact))||
       (s.run.revived!==undefined&&s.run.revived!==true)||
       s.run.elapsed>=turnMs||!validLoot(s.run.reward)))throw Error('战斗存档不完整');
     if(s.result&&(!['win','leave','loss'].includes(s.result.status)||!validNode(s.result)||!validLoot(s.result.reward)||!integer(s.result.wins)))throw Error('结算存档不完整');
@@ -2092,7 +2146,7 @@
             !integer(b.turn,chapter.turns)||(b===s.run&&(b.between||b.turn>=chapter.turns||b.enemy>foe(b).hp)))throw Error('问道试炼记录无效');
         }
         if(b.tier===undefined)b.tier=0;
-        if(!integer(b.tier,3)||(b.tier&&(b.tower||b.trial||lock(s,b.z,b.tier))))throw Error('秘境难度无效');
+        if(!integer(b.tier,3)||(b.tier&&(b.tower||b.trial||lock(s,b.z,b.tier,true))))throw Error('秘境难度无效');
         if(b.mutation!==undefined&&(!b.tier||!elite(b.z,b.w)||!integer(b.mutation,mutations.length-1)))throw Error('精英词条无效');
         if(b.rage!==undefined&&(!dungeonBoss(b)||b.rage!==true))throw Error('首领阶段无效');
         if(b.ward!==undefined&&(aura(b)!=='shield'||!integer(b.ward,Math.round(foe(b).hp*.06))))throw Error('护盾数值无效');
@@ -2190,6 +2244,9 @@
     const unit=100000,kit={...ctx.kit,origin},factors=[];
     for(const id of s.active)factors[id]=Math.round(skillFactor(s,id,{arts},ctx.link)*1000);
     const strikes=[];
+    // A fixed .5 roll would always choose the shield. For the coin alone,
+    // sample mirrored sequences with equal weights and no game RNG.
+    const samples=kit.artifact===7?2:1;
     const plain=replay(0),critical=replay(100),damage=new Map();
     // Critical damage only enters outgoing direct damage. Retain the exact
     // per-hit rounding and evaluation order for any critical multiplier.
@@ -2210,8 +2267,10 @@
       const stats={atk:unit,def:0,hp:unit,crit,critDmg:100};
       const f={stats,active:s.active,sect:s.sect,factors,kit,divinity:{types}};
       let damage=0,react=0,life=0,maxReact=0,maxLife=0;
-      for(const {rounds,weight,boss=false,elite=false} of benchmarks){
+      for(let sample=0;sample<samples;sample++)for(const {rounds,weight:share,boss=false,elite=false} of benchmarks){
+        const weight=share/samples;
         if(kit.wild)kit.wild={...ctx.kit.wild};
+        delete kit.echo;
         Combat.resetDivinity(f.divinity);
         const b={cd:spells.map(()=>0)},m={hp:unit,def:0};
         const record=crit?(art,aid,mult)=>strikes.push({
@@ -2223,14 +2282,19 @@
           b.enemy=unit*(rounds-t+.5)/rounds;b.rage=boss&&b.enemy<unit*.35;
           const move=t%3===0,ban=boss&&t===8;
           const target={boss,elite,move,ban,reduced:elite};
+          if(samples===2){
+            const toss=Math.floor((t-1)/kit.art.period)%8;
+            target.flip=((0b00010111>>toss)&1)^sample;
+          }
           if(elite)b.mutation=4;
           const cast=heroTurn(f,b,m,target,()=>.5,record);
           damage+=weight*cast.damage/unit/rounds;
           const attack=unit*(move?.40:.16);
           const {hit}=Combat.incoming(b,stats,attack,0,1,0,0,0,'',cast.stun,cast.guard,false,f.divinity);
-          const absorbed=Math.min(hit,b.weave?.shell||0),loss=hit-absorbed;
+          const guarded=Combat.treasureHit(kit,t,hit,unit,!cast.stun);
+          const absorbed=Math.min(guarded,b.weave?.shell||0),loss=guarded-absorbed;
           if(absorbed)b.weave.shell-=absorbed;
-          hits+=loss;pressure+=attack;recovered+=cast.heal;
+          hits+=loss+(cast.cost||0);pressure+=attack;recovered+=cast.heal;
           rescued+=Combat.rescue(f.divinity,b.hp+cast.heal-loss,unit,loss,ban,elite);
           if(hit>0)maxReact+=weight*(cast.thorns+hit*cast.reflect)/unit/rounds;
           if(loss>0)react+=weight*(cast.thorns+loss*cast.reflect)/unit/rounds;
@@ -2278,6 +2342,7 @@
     canSwapGear,gearPreview,gearAdvice,bestSet,equipAll,recycleList,recycle,forge,craftQuote,craft,consume,doseLimit,reserveDose,returnDoses,join,learn,toggleSkill,claim,lock,monster,start,finish,beat,assist,advance,
     pendingResult,isDungeon,retreat,autoDungeon,battleSpeed,turnMs,setSpeed,setRepeat,settlement};
   X.bind(api);
+  api.Furnace=(typeof module!=='undefined'&&module.exports?require('./furnace.js'):root.YunFurnace)(api);
   api.WildCombat=(typeof module!=='undefined'&&module.exports?require('./wild-combat.js'):root.YunWildCombat)(api);
   api.Wild=(typeof module!=='undefined'&&module.exports?require('./wild.js'):root.YunWild)(api);
   if(typeof module!=='undefined'&&module.exports)module.exports=api;

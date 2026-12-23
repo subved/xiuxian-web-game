@@ -69,7 +69,19 @@ function compare(folder,legacy=false){
       assert.equal(gems.length,3);
       original.paths=live;
     }
-    hash.update(JSON.stringify(original));
+    // These heroes never own a treasure and never enable recycling. Remove
+    // only the new inactive slots, first-clear protection and discovery notices.
+    if(original.paths?.relicBook){
+      const {relicBook,furnace,...paths}=original.paths;
+      assert.ok(!furnace.mode&&!furnace.rounds&&!furnace.held.length);
+      for(const k of ['artOwned','spirits','deeds']){
+        assert.ok(!paths[k].some(Boolean));
+        paths[k]=paths[k].slice(0,5);
+      }
+      original.paths=paths;
+      original.logs=original.logs.filter(l=>!/^记下「.+」的招式，已收入回收炉。$/.test(l.text));
+    }
+    hash.update(JSON.stringify(original,(k,v)=>k==='firstClear'&&v===true?undefined:v));
   };
   for(let i=0;i<70;i++){
     let seed=i+21;const rng=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/2**32);

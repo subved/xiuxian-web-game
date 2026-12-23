@@ -78,7 +78,7 @@ function validFight(m:M.Match,b:M.Bonds){
     !num(m.status,3)||!num(m.turn,m.cap)||m.cap!==cap||!num(m.when,b.day)||
     (m.kind===0&&!m.drill&&m.when!==b.worldDay)||(m.kind===3&&!b.people[m.target])||
     !num(m.max)||!m.max||!num(m.hp,m.max)||!num(m.earned,m.kind===3?6:4)||!num(m.event,5)||
-    !num(m.charge,3)||!num(m.pair,R.links.length-1,-2)||!num(m.art,24,-1)||!num(m.artifact,4,-1)||
+    !num(m.charge,3)||!num(m.pair,R.links.length-1,-2)||!num(m.art,24,-1)||!num(m.artifact,9,-1)||
     !Number.isFinite(m.pet)||m.pet<0||m.pet>1000||!Array.isArray(m.team)||!m.team.length||m.team.length>5||
     m.team[0]?.id!==-1||!num(m.focus,m.team.length-1)||
     !Array.isArray(m.logs)||m.logs.length>48||m.logs.some(x=>typeof x!=='string'||x.length>160))return false;

@@ -10,15 +10,16 @@ export interface Magic {
   divinity?:import('../combat/divinity').Divinity;
   active:number[];sect:number;factors:number[];cd:number[];
   stats?:{hp:number;atk:number;def:number;crit:number;critDmg:number};
-  kit?:{companion:number;pet:number;artifact:number;gold:boolean};seed?:number;
+  kit?:import('../combat/treasure').Kit & {companion:number;pet:number;gold:boolean};seed?:number;
   weave?:{shell?:number;echo?:true};ember?:{turns:number;damage:number};
 }
 export interface ArtCue {
   link?:{kind:'same'|'grow'|'counter';from:number;to:number;name:string};
   chain?:string;hot?:boolean;pulse?:number;
 }
-export interface Cast {id?:number;arts?:ArtCue;damage:number;heal:number;guard:number;reflect:number;thorns:number;stun:boolean;critical:boolean;notes:string[]}
+export interface Cast {id?:number;frozen?:boolean;cost?:number;arts?:ArtCue;damage:number;heal:number;guard:number;reflect:number;thorns:number;stun:boolean;critical:boolean;notes:string[]}
 export interface World {
+  Furnace?:{see(s:Character,name:string):void;challenge(s:Character,name:string):void};
   partyArts(s:Character):Magic;
   raidCast(book:Magic,hero:Unit,hp:number,max:number,sealed:boolean,
     target:{turn:number;frozen?:boolean;shield:number;rage:boolean;def:number;boss:boolean;elite:boolean;move:boolean}):Cast;

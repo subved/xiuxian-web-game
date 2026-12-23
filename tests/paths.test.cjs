@@ -123,7 +123,7 @@ test('领取法宝后可切换，吞噬保留高分、锁定、锁词条、神�
   const s=hero(),x=s.paths;
   X.act(s,'bind',0);assert.equal(x.artifact,-1);s.clears[0]=1;
   s.clears[1]=1;s.crafted=12;x.build[3]=2;X.act(s,'claimTreasure',1);
-  s.clears[3]=5;for(const id of [0,1,2])pet(s,id);
+  s.lv=36;s.clears[3]=5;for(const id of [0,1,2])pet(s,id);
   X.act(s,'claimTreasure',3);X.act(s,'bind',3);assert.equal(x.artifact,3);
   const list=[0,1,2,3,4].map(q=>G.makeGear(s,0,0,q,half));s.bag=list.slice();
   list[1].locked=true;x.iron=10;X.gearAction(s,list[2],'attune',0);assert.equal(list[2].attune,0);list[2].locked=true;
@@ -135,7 +135,7 @@ test('领取法宝后可切换，吞噬保留高分、锁定、锁词条、神�
   s.lv=36;x.essence=10000;x.iron=80;x.cores[1]=10;x.wisdom=120;s.stones=10000;
   X.act(s,'awaken');assert.ok(!x.spirits[3]);
   for(let j=0;j<4;j++)X.act(s,'temper');
-  x.deeds[3]=300;X.act(s,'awaken');assert.ok(reload(s).paths.spirits[3]);assert.equal(x.wisdom,0);
+  x.deeds[3]=300;X.act(s,'inquire',6+X.questions[3].answer);X.act(s,'awaken');assert.ok(reload(s).paths.spirits[3]);assert.equal(x.wisdom,96);
   assert.ok(X.support(s,{round:2},G.stats(s),false).damage>0);
 });
 

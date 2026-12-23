@@ -56,6 +56,19 @@ function create({get,btn,icon,pet,popup,notify,forgeNotice,toggle,close,G}){
     root.YunScenery.warm(s.sex==='female',o.portraits,zone,mob,o.dots);
     if(routeChosen&&o.driver==='pixi')root.YunBattle?.prefetch?.();
   }
+  // Presentation-only. One entrance per frozen battle loadout, even when
+  // the player browses another panel and returns mid-encounter.
+  const arrived=new WeakSet();
+  function entrance(host,kit){
+    if(!kit?.skin||arrived.has(kit)||!host)return;
+    arrived.add(kit);
+    const [name,chant]=G.X.skins[kit.artifact];
+    const badge=document.createElement('span');
+    badge.className='relicArrival';
+    badge.setAttribute('aria-hidden','true');
+    badge.innerHTML=root.YunRelicArt(kit.artifact,true)+'<span><b>'+name+'</b>'+chant+'</span>';
+    host.append(badge);setTimeout(()=>badge.remove(),1700);
+  }
   function mix(){
     const {state:s,view,modal,reduced,paused,settings:active,world}=read();
     const b=s.run,boss=!!b&&G.isBoss(b);
@@ -78,6 +91,10 @@ function create({get,btn,icon,pet,popup,notify,forgeNotice,toggle,close,G}){
     const model=title?{...s,run:{z:selectedZone}}:s;
     const raid=!title&&world;
     audio.sync({state:model,view:title?'zones':raid?'world':view,showcase:title,boss:!title&&boss,weather,settings:active,paused,preview,cinema:rites.active()});
+    if(view==='bonds'&&!modal&&!paused&&!reduced&&!active.eco&&!document.hidden){
+      const raid=s.bonds?.raid;
+      if(raid&&!raid.status&&!raid.turn)entrance($('allianceStage'),raid.magic?.kit);
+    }
     if(raid!==lastWorld){
       lastWorld=raid;
       if(raid&&!raid.turn&&!paused&&!s.quiet&&!document.hidden)audio.hit('roar','battle',.65,0,1.5);
@@ -95,13 +112,18 @@ function create({get,btn,icon,pet,popup,notify,forgeNotice,toggle,close,G}){
       if(lastPet!==k){
         lastPet=k;$('spiritPet').hidden=p<0;$('spiritPet').innerHTML=p<0?'':pet(p);
       }
-      if(lastArt!==a){lastArt=a;$('spiritArt').hidden=a<0;$('spiritArt').innerHTML=a<0?'':`<i class="treasure s${a}"></i>`}
+      const skin=s.paths.relicBook?.skins[a],artKey=a+':'+!!skin;
+      if(lastArt!==artKey){
+        lastArt=artKey;$('spiritArt').hidden=a<0;$('spiritArt').innerHTML=a<0?'':root.YunRelicArt(a,skin);
+      }
     }
   }
   // Called after the encounter DOM is installed, including a fresh boss
   // on an auto-repeat route. A HUD draw can still refer to the old room.
   function encounter(){
-    const {state:s,view,modal,reduced,paused}=read(),b=s.run;
+    const {state:s,view,modal,reduced,paused,settings}=read(),b=s.run;
+    if(view==='zones'&&b?.fighter?.kit.skin&&!b.round&&!modal&&!paused&&!reduced&&!settings.eco&&!document.hidden)
+      entrance($('liveArena'),b.fighter.kit);
     if(!b||!G.isBoss(b)||view!=='zones'){lastBoss=null;return}
     if(modal||!document.querySelector('#sheet .arena'))return;
     if(lastBoss!==b&&!b.between&&b.turn===0&&!document.hidden&&!paused){

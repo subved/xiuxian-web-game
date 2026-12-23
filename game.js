@@ -113,6 +113,10 @@ function replayDungeon(now,offline){
       for(const key of ['delta','practice','estate','dungeonTime','wins','pills','amount','battleXP',
         'battleStones','gain','stones','kills','gear','divine'])report[key]+=summary[key];
       summary.materials.forEach((value,i)=>report.materials[i]+=value);
+      if(summary.recycled){
+        if(!report.recycled)report.recycled={sold:0,fed:0,essence:0};
+        for(const k of ['sold','fed','essence'])report.recycled[k]+=summary.recycled[k];
+      }
     }else if(!report||summary?.offline)report=summary;
     index++;
     if(index<replayQueue.length){timer=setTimeout(next,0);return}
@@ -267,6 +271,7 @@ function equipmentAdvice(indicatorOnly=false){
   const x=s.paths,pet=x.pets[x.companion];
   const key=[s.uid,s.lv,s.sect,s.bag.length,s.vault.length,X.attackPill(s),X.defensePill(s),
     x.companion,pet?.lv,pet?.evo,pet?.wild?.spell,x.artifact,x.artLv,x.style,x.artifact===3?Math.min(1000,x.deeds[3]):0,
+    x.spirits[x.artifact],x.relicBook.forms[x.artifact],...x.relicBook.shadows,
     x.mastery[x.style],...s.active.map(id=>id*10+s.known[id])].join('/');
   if(gearHint?.owner!==s||gearHint.key!==key)gearHint={owner:s,key};
   if(!gearHint.advice||(!indicatorOnly&&gearHint.advice.partial)){
@@ -647,6 +652,8 @@ function offReport(e){
     ${e.dungeonTime?`<span>秘境灵石 <b>+${n(e.battleStones)}</b></span><span>洞府灵石 <b>+${n(e.stones-e.battleStones)}</b></span>`:''}
     <span>灵石合计 <b>+${n(e.stones)}</b></span><span>洞府 <b>${shortTime(e.estate,Math.floor)}</b></span></div>`:''}
   ${e.materials?.some(Boolean)?'<div class="supplies">'+e.materials.map((v,i)=>v?'<span>'+['灵草','玄铁','心得','灵果','炼丹','灵纹石','洗髓砂',(source?.prefix||'')+'精魄'][i]+' '+(v>0?'+':'')+n(v)+'</span>':'').join('')+'</div>':''}
+  ${e.recycled?`<div class="supplies"><span>自动回收 ${n(e.recycled.sold)} 件</span><span>吞噬 ${n(e.recycled.fed)} 件</span><span>器韵 +${n(e.recycled.essence)}</span></div>`:''}
+  ${s.paths.furnace.held.length?btn('go','暂存装备 '+n(s.paths.furnace.held.length)+' 件 · 查看行囊 ›','legendNotice','bag'):''}
   ${source&&e.materials?.[7]?btn('cores',source.prefix+'精魄 · 现有 '+n(s.paths.cores[source.i])+' 枚 · 查看用途 ›','legendNotice'):''}
   ${W?.alert()?btn('wild','放虎归山 · '+G.beasts[s.wild.active.mob]+'来信了 ›','legendNotice'):''}
   ${J.notices()}
@@ -1070,7 +1077,8 @@ function resultPanel(){
     ${r.cores?'<p class="centertext">'+btn('cores',G.zones[z].prefix+'精魄 +'+n(r.cores)+' · 持有 '+n(s.paths.cores[z])+' 枚 ›','link')+(r.runes?'　灵纹石 +'+n(r.runes):'')+'</p>':''}
     ${W?.alert()?btn('wild','放虎归山 · '+G.beasts[s.wild.active.mob]+'来信了 ›','legendNotice'):''}
   ${J.notices()}
-    ${r.recycled?'<p class="hint">背包已满，自动分解了 '+r.recycled+' 件多余装备，所得灵石计入总数。</p>':''}
+    ${r.recycled?'<p class="hint">自动分解了 '+r.recycled+' 件多余装备，已结算的灵石计入总数。</p>':''}
+    ${s.paths.furnace.held.length?btn('bag','保护暂存 '+n(s.paths.furnace.held.length)+' 件 · 前往取回 ›','legendNotice'):''}
     ${status==='loss'?`<p class="hint">${s.sect<0?'先拜入宗门，免费学会第一门法术。':'先把战利品穿上，也可以服用赤阳丹提高攻击。'}${tier?'也可先降低难度，收集更好的装备。':''}</p>`:''}
     <div class="tierReturn">${btn('mode',wins&&tier<3?'挑战'+G.tiers[tier+1].name+'难度':'更换难度','link',z*4+(wins&&tier<3?tier+1:tier))}</div>
     <div class="actions">${btn('worldmap','返回秘境')}${status==='loss'&&s.sect<0?btn('sect','拜入宗门'):btn('resultBag','整理行囊')}${btn('start','再次挑战','btn primary',z*4+tier)}</div>`,'outcome');
@@ -1366,13 +1374,14 @@ function bag(){
   return panel('乾坤行囊',`<div class="bar wrap gearStats"><b class="gold">已穿戴</b><small>攻击 ${short(p.atk)}　防御 ${short(p.def)}　气血 ${short(p.hp)}</small></div>
     <div class="gears worn" aria-label="已穿戴装备">${s.equip.map((it,i)=>it?showGear(it,true):`<button class="gear empty" data-a="filter" data-id="${i}"><span class="token">${icon(i+8)}</span><span>${G.slots[i]}</span></button>`).join('')}</div>
     <div class="bar wrap inventoryActions"><b class="gold">${title}</b><div class="actions">${vault?'':btn('recycle','分解多余','btn smallbtn')}${btn('best','一键穿戴','btn smallbtn primary')}</div></div>
+    ${vault?'':J.autoEntry(s)+J.heldEntry(s)}
     ${gearSummary()}
     <div class="bar gearLinks">${btn('cores','秘境精魄 · '+short(sum(s.paths.cores))+' ›','link')}${btn('cores','首领锻材 ›','link',1)}${btn('plans','流派配装 ›','link')}</div>
     <div class="bar"><small>${X.styles[s.paths.style]?.[0]||'未运转心法'} · ${X.setCounts(s.equip).map((v,i)=>v>=2?X.sets[i][0]+v+'件':'').filter(Boolean).join('、')||'散件'}</small></div>
     <div class="tabs">${['全部',...G.slots,'神藏'].map((x,i)=>btn('filter',x,'tab '+(selectedSlot===i-1?'chosen':''),i-1)).join('')}</div>
     ${vault?`<button class="vaultBanner" data-a="relicGuide">${sigil(5)}<span><strong>极品神装图鉴</strong><small>${G.relics.length+X.bossGear.length} 种专属神通 · 查看来源与配方</small></span>›</button>`:''}
     ${list.length?`${pager}<div class="gears">${list.slice(bagPage*30,bagPage*30+30).map(it=>showGear(it)).join('')}</div>${pager}`:`<div class="noitems">${vault?sigil(8):icon(6)}<p>${vault?(G.divineCount(s)?'已获得的神装均已穿戴':'尚未获得神装'):s.bag.length?'该分类暂无装备':'行囊中还没有装备'}</p>${btn('zones','前往秘境','btn')}</div>`}
-    ${!vault&&s.bag.length>=G.BAG?'<p class="hint">行囊已满，多余装备将自动分解。</p>':''}`,'inventory',vault?'relic':'bag');
+    ${!vault&&s.bag.length>=G.BAG?'<p class="hint">行囊已满。多余装备按规则处理，无法放入的装备暂存，暂存满后暂停秘境。</p>':''}`,'inventory',vault?'relic':'bag');
 }
 function forgeOdds(g){
   const chance=G.forgeChance(g),fails=g.forgeFails||0;
@@ -1424,7 +1433,7 @@ function confirmRecycle(id){
   if(!list.length){notify('暂无多余装备');return}
   recycledIds=list.map(g=>g.id);
   const upgraded=id&&list[0].forge>0;
-  popup('确认分解',`<p>${id?'分解'+G.itemName(list[0]):'保留已强化、已锁定、配装方案、神装、已穿戴、推荐搭配、金色优标及各部位最高评分装备，分解其余 '+list.length+' 件装备'}，返还 ${chip(list.reduce((p,g)=>p+G.sellPrice(g),0))}。</p><p class="hint">${upgraded?'此件已强化至 +'+list[0].forge+'，分解将失去强化等级，强化花费不返还。':''}分解后无法找回。</p><div class="actions">${btn('close','取消')}${btn('confirmRecycle','确认分解','btn primary',upgraded?id:0)}</div>`);
+  popup('确认分解',`<p>${id?'分解'+G.itemName(list[0]):'保留首通、强化或有失败记录、灵纹、淬炼、已锁定、配装方案、神装、已穿戴、推荐搭配、金色优标及各部位最高评分装备，分解其余 '+list.length+' 件装备'}，${s.paths.furnace.war<0?'返还':'原价'} ${chip(list.reduce((p,g)=>p+G.sellPrice(g),0))}。</p>${J.warNote(s)}<p class="hint">${upgraded?'此件已强化至 +'+list[0].forge+'，分解将失去强化等级，强化花费不返还。':''}分解后无法找回。</p><div class="actions">${btn('close','取消')}${btn('confirmRecycle','确认分解','btn primary',upgraded?id:0)}</div>`);
 }
 function trialReport(){
   if(!testing||!window.YunTrial)return;
@@ -1828,7 +1837,13 @@ function act(a,id,target){
     case 'cores':coreInventory(id===1);break;
     case 'recycle':confirmRecycle();break;
     case 'oneRecycle':confirmRecycle(id);break;
-    case 'confirmRecycle':{const income=G.recycle(s,recycledIds,id);if(income)FX?.reward('recycle');recycledIds=[];close();notify('分解获得 '+income+' 灵石');break}
+    case 'confirmRecycle':{
+      const size=s.bag.length,income=G.recycle(s,recycledIds,id);
+      if(income)FX?.reward('recycle');
+      recycledIds=[];close();
+      notify(size===s.bag.length?'可分解的装备已变化':income?'分解获得 '+income+' 灵石':'已入战帖炉，满炉后结算灵石');
+      break;
+    }
   }
 }
 

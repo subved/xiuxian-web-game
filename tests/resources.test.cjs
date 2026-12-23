@@ -9,7 +9,7 @@ test('正式版按需加载战斗引擎，测试页仅在开发环境提供',asy
   const trial=await (await import('../scripts/trial.mjs')).trialPage(page);
   const shared=[...page.matchAll(/(?:src|href)="([^"]+\.(?:js|css|webp)(?:\?[^"]+)?)"/g)].map(m=>m[1]);
   for(const url of shared)assert.ok(trial.includes('"../'+url+'"'),url);
-  const models=['paths','road','dungeon','bonds','wild-combat','wild','world'].map(n=>n+'.js');
+  const models=['treasures','paths','road','dungeon','bonds','wild-combat','wild','furnace','world'].map(n=>n+'.js');
   const worker=read('settlement.worker.js');
   if(process.env.GAME_DIST){
     const {packs}=JSON.parse(read('release.json'));

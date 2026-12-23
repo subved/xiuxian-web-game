@@ -40,8 +40,8 @@ test('前期的灵宠协战、御灵增幅与法宝各自计算一次，非战�
     s.lv=lv;
     close(X.petAttack(s),base*k*(1+.85*k));
     x.artifact=4;x.artLv=5;x.spirits.fill(true);
-    const rooms=X.yields(x);assert.equal(X.artifactStats(s).speed,10);
-    assert.equal(rooms[0],2*x.build[0]);
+    const rooms=X.yields(x);assert.equal(X.artifactStats(s).speed,undefined);
+    assert.equal(rooms[0],x.build[0]);assert.equal(rooms[1],x.build[2]);
     x.artifact=1;close(X.artifactStats(s).heal,.085*k);assert.equal(X.success(x),85);
     assert.equal(X.styleStats(s,1).arts,Math.round(12*k));
   }

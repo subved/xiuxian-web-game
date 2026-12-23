@@ -219,7 +219,7 @@ function create({read,sound,icon,pet}){
   }
   function journey(k,i,msg,gear){
     const {state:s}=read(),x=s.paths;
-    const gift=(id)=>`<i class="treasure s${id}"></i>`;
+    const gift=id=>root.YunRelicArt(id,x.relicBook?.skins[id]);
     if(/损毁|失控/.test(msg)){sound.hit('miss');notice('failure','炉火失控',icon(2),'材料损毁');return}
     if(/不足|尚未|未达|请先|不能|需要|上限|没有|不可/.test(msg)){sound.hit('miss');return}
     if(k==='hatch'&&/孵化成功|降生/.test(msg)){
@@ -229,9 +229,12 @@ function create({read,sound,icon,pet}){
       sound.hit('level');notice('evolving','灵宠化形',cub+pet(i),'协战伤害提升 60%',true);
     }else if(k==='feed'&&/经验/.test(msg)){sound.hit('pet');notice('feeding','灵宠经验 +100',pet(i))}
     else if(k==='claimTreasure'&&/^获得/.test(msg)){
-      sound.hit('gem');notice('binding','法宝认主',gift(i),root.Yun.X.treasures[i][0],true);
+      sound.hit('gem');notice('binding','寻得法宝',gift(i),root.Yun.X.treasures[i][0],true);
     }else if(k==='awaken'&&/^器灵苏醒/.test(msg)){
       sound.hit('seal');notice('awakened','器灵苏醒',gift(i),root.Yun.X.treasures[i][2],true);
+    }else if(k==='shape'&&/^器灵化形/.test(msg)){
+      const [name,chant]=root.Yun.X.skins[i];
+      sound.hit('seal');notice('awakened',name,gift(i),chant,true);
     }else if(k==='temper'&&/^祭炼成功/.test(msg)){
       sound.hit('level','ding',.7);notice('hammer','祭炼成功',gift(x.artifact),'法宝 '+x.artLv+' 阶');
     }else if(k==='wash'&&/^洗练完成/.test(msg)&&gear){
