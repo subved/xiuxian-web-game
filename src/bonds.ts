@@ -49,10 +49,17 @@ function validCharges(m:M.Match,q:M.BossProgress){
 // of these fields and keep their original rotation through settlement.
 function validArts(m:M.Match){
   const state=m.bossState;
+  for(const u of m.team){
+    const r=u.response;
+    if(r!==undefined&&(!r||!P.ordered(m)||!m.turn||P.initiative(u.id)>=P.bossInitiative(m.target)||
+       !Number.isFinite(r.guard)||r.guard<0||r.guard>1||!Number.isFinite(r.reflect)||r.reflect<0||r.reflect>3||
+       !num(r.thorns,u.id<0?u.max:0)||r.seal!==undefined&&r.seal!==true))return false;
+  }
   if(m.team[0]!.arts===undefined)return state===undefined&&m.team.every(u=>u.arts===undefined);
   if(m.kind===0&&m.formation===undefined){
     if(!state||typeof state!=='object'||Array.isArray(state)||
-       Object.keys(state).some(key=>key!=='silence'&&key!=='howl')||
+       Object.keys(state).some(key=>key!=='silence'&&key!=='howl'&&key!=='initiative')||
+       state.initiative!==undefined&&state.initiative!==true||
        state.silence!==undefined&&(m.target!==3||typeof state.silence!=='boolean')||
        state.howl!==undefined&&(m.target!==8||!num(state.howl,2)))return false;
   }else if(state!==undefined)return false;

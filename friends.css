@@ -651,3 +651,24 @@ body.reduce .yRaid .yControls{animation:none}
  .yUI .yWorldActions{padding:2px 1px 7px}.yWorldActions>small{display:none}.yWorldActions .yTray{margin-top:0}.yWorldActions .yTray .yBtn{min-height:36px}
  .yWorld>i{width:min(48%,170px)}
 }
+
+/* Initiative follows speed. The five health bars keep their formation slots. */
+.yOrderPreview{margin:9px 0;padding:10px 12px;border:1px solid #a3b7ac;border-radius:8px;background:#d4e8dd63;color:#204b45}
+.yOrderPreview strong{font:600 14px/1.4 var(--serif)}
+.yOrderPreview div{display:flex;gap:3px;margin:7px 0}
+.yOrderPreview span{display:grid;flex:1;text-align:center;font:600 13px/1.45 var(--sans);font-variant-numeric:tabular-nums}
+.yOrderPreview b{font:500 12px/1.45 var(--serif)}
+.yOrderPreview .enemy{color:#9a3e26}
+.yOrderPreview small{display:block;font:12px/1.55 var(--sans)}
+.yRaid .yOrder{display:flex;align-items:center;justify-content:center;gap:3px;font:600 clamp(11px,3.25vw,14px)/1.45 var(--serif)}
+.yRaid .yOrder[hidden],.yRaid .yRaidAim[hidden]{display:none}
+.yOrder span{color:#c3dfdb;flex:1;text-align:center;padding:2px 0;white-space:nowrap;border-radius:4px}
+.yOrder span[data-slot="-1"]{color:#ffb093}
+.yOrder .spent{opacity:.5}
+.yOrder span.acting{background:var(--sun);color:#29241a;opacity:1}
+.yOrder span.acting[data-slot="-1"]{background:#ffac89;color:#421c18}
+.yRaid .yLineup>span.acting{border-color:var(--sun);background:#483e29;color:var(--sun)}
+@media(orientation:landscape) and (max-height:619px){
+ .yRaid .yOrder{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:1px;font-size:11px}
+ .yRaid .yOrder span{padding:0}
+}

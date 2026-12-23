@@ -21,6 +21,7 @@ export interface Cast {id?:number;frozen?:boolean;cost?:number;arts?:ArtCue;dama
 export interface World {
   Furnace?:{see(s:Character,name:string):void;challenge(s:Character,name:string):void};
   partyArts(s:Character):Magic;
+  raidGuard(book:Magic,hero:Unit,turn:number,move:boolean,rage:boolean):Defense;
   raidCast(book:Magic,hero:Unit,hp:number,max:number,sealed:boolean,
     target:{turn:number;frozen?:boolean;shield:number;rage:boolean;def:number;boss:boolean;elite:boolean;move:boolean}):Cast;
   stats(s:Character):{hp:number;atk:number;def:number;crit:number;power:number};
@@ -48,7 +49,10 @@ export interface Marriage {
   id:number; wedding:number; dual:boolean; home:number; pledge:number; decor:number; petals:number;
 }
 export type Mail={id:number;from:number;kind:number;stamp:number;gift:number;claimed:boolean;visited?:true};
+export type Defense=Pick<Cast,'guard'|'reflect'|'thorns'>;
 export interface Unit {
+  // Effects from an action after the enemy apply to its next opportunity.
+  response?:Defense & {seal?:true};
   id:number; hp:number;max:number; atk:number; def:number;plan:number; role:number;skill:number;
   dealt:number;taken:number;healed:number;control:number;guard:number;revived:boolean;frozen:number;
   // Only new battles snapshot technique choices. Companion slots are signature,
@@ -64,7 +68,7 @@ export interface BossProgress {
 }
 export interface Match {
   moves?:BossProgress;
-  bossState?:{silence?:boolean;howl?:number};
+  bossState?:{silence?:boolean;howl?:number;initiative?:true};
   rules?:56|64|65|70|74|75;goldPill?:true;teamDamage?:number;magic?:Magic;archived?:Magic;bleed?:{slot:number;turns:number};
   petRestored?:true;
   difficulty?:number; drill?:boolean; formation?:number; peak?:number;

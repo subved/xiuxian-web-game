@@ -93,7 +93,9 @@ test('治疗后再次打出的本体伤害累计。打盾与树卫不计，合�
 });
 test('涅槃可使累计超过一条血，满额仍需击败才有首胜。承接历史战斗最高进度',()=>{
   const s=team(2,36);B.begin(G,s,0,2);
-  const m=s.bonds.raid;m.team[0].atk=2*m.max;m.team[1].atk=1;B.turn(G,s);
+  const m=s.bonds.raid;m.team[1].atk=2*m.max;m.team[0].atk=100;
+  // 沈清霜 now lands the first blow. The hero damages the reborn target.
+  B.turn(G,s);
   assert.ok(m.hp>0&&m.teamDamage>m.max);assert.equal(B.progress(m),1);expireRaid(s);
   assert.deepEqual([s.bonds.medals,s.bonds.shards,s.bonds.victories],[26,6,0]);
   const old=team();B.begin(G,old,0,0);const prior=old.bonds.raid;

@@ -144,7 +144,7 @@ function create({G,read,travelPanel,travelScene,markSection,btn,popup,close,noti
   // Only the visible encounter owns the soundscape. A benchmark has its own actor.
   function watchingWorld(){
     const m=page===7&&!practice?worldFight():null;
-    return m&&!m.status?m:null;
+    return m&&(!m.status||playing&&!playing.step.finished)?m:null;
   }
   function worldHome(){
     const s=read();
@@ -1003,6 +1003,14 @@ function create({G,read,travelPanel,travelScene,markSection,btn,popup,close,noti
         tip('首领气血首次降至 65% 和 30% 时蓄势。天威优先，其次是血量绝招、杀招、余招。发生冲突时杀招跳过，血量绝招和余招顺延。若先放出另一道血量绝招，取消待发余招。')+
         tip('杀招提前一轮锁定，目标倒下不换人。重击的气血系数按单体 30%、双人各 20%、全队各 10% 计算，轻击减半。杀招与常规攻击只取较高伤害。')+'</details>';
   }
+  function showOrder(target,ids){
+    const seats=B.worldOrder(target,ids).map(({slot,speed})=>{
+      const name=slot<0?'首领':slot===0?'主角':N[ids[slot]].name;
+      return '<span'+(slot<0?' class="enemy"':'')+'><b>'+name+'</b>'+speed+'</span>';
+    });
+    return '<section class="yOrderPreview"><strong>身法 · 出手顺序</strong><div>'+seats.join('')+
+      '</div><small>身法高者先出手，每轮各行动一次。同值按站位，首领排在同值队员之后。</small></section>';
+  }
   function prep(code,drill=false){
     const kind=Math.floor(code/100),id=code%100;
     sync();
@@ -1013,6 +1021,7 @@ function create({G,read,travelPanel,travelScene,markSection,btn,popup,close,noti
     open(drill?'免费试阵':'出战确认',heading(B.nameOf({target:id,kind})+(kind===0?' · 试炼':''))+
       tip(drill?'仅练习本队阵容，不扣次数，无奖励，不计入战绩。':['八位首领每日共享 '+B.worldLimit+' 次，今日剩余 '+B.worldRemaining(read())+' 次，开战即扣次。按全队累计本体伤害结算，回血不扣进度，奖励最多计满一条血。','本次消耗今日组队游历次数，不消耗世界首领次数。','本次消耗今日大比次数，不消耗世界首领次数。','友好切磋，不影响秘境和世界首领次数。'][kind])+
       card(row('参战阵容',['主角',...members.map(i=>N[i].name)].join('、'))+row('战前功法',read().active.map(i=>G.spells[i].name).join(' · ')||'普攻')+row('规则',kind===0?B.bosses[id][1]+' · 试炼 · 限 '+B.worldRounds+' 轮':'限 10 轮'))+
+      (kind===0?showOrder(id,[-1,...members]):'')+
       (kind===0?tip('合计 '+(members.length+1)+' 人 · 首领气血 '+n(B.worldHP(id))+' · 攻击 '+n(B.worldPower(id))+
         '。2～5 人统一 100% 气血，奖励不分摊。第 6 轮起攻击 +15%，第 11 轮起提高至 30%。气血降低时另有增攻，两档只取最高，打断招式仍会增攻。')+lootPreview(id):'')+
       (kind===0?movePreview(id):'')+
@@ -1189,6 +1198,11 @@ function create({G,read,travelPanel,travelScene,markSection,btn,popup,close,noti
   const titleOf=(m,line,label)=>m.pair===-2?line.replace(/(?:同心共命|同袍协力)发动/,label+'发动'):line;
   function worldArena(m){
     const name=B.nameOf(m);
+    const seats=B.ordered(m)?B.worldOrder(m.target,m.team.map(u=>u.id)):[];
+    const order=seats.map(({slot,speed})=>{
+      const title=slot<0?'首领':slotName(m.team[slot]);
+      return `<span data-slot="${slot}" aria-label="${title} 身法 ${speed}">${title}</span>`;
+    }).join('');
     return `<div id="yFightInfo" class="yUI yRaid">
       <div class="yRaidHead">
         <div class="yRaidNav">${act('page','‹ 收起',4)}<h2>万界会猎</h2>${btn('home','回洞府','yBtn')}</div>
@@ -1203,6 +1217,7 @@ function create({G,read,travelPanel,travelScene,markSection,btn,popup,close,noti
         <div id="yTell" aria-live="polite" hidden><strong></strong><span></span></div>
       </div>
       <div class="yRaidParty">
+        <div class="yOrder" aria-label="出手顺序" hidden>${order}</div>
         <div class="yRaidAim"><strong></strong><span></span></div>
         <div id="surge" aria-live="polite" hidden></div>
         <div class="yLineup">${m.team.map(u=>`<span><b>${slotName(u)}</b>${bar(100)}<small></small></span>`).join('')}</div>
@@ -1222,6 +1237,7 @@ function create({G,read,travelPanel,travelScene,markSection,btn,popup,close,noti
     open(B.nameOf(m)+' · 战况',heading('第 '+m.turn+' / '+m.cap+' 轮',m.drill?'免费试阵':'正式挑战')+
       tip('首领气血 '+n(m.hp)+' / '+n(m.max)+' · 全队累计伤害 '+n(B.damageTotal(m))+' · 奖励进度 '+percentLost(m))+
       (m.rules===75?tip('基础攻击 '+n(m.power)+' · 气血阶段增攻 +'+B.stageRaise(m.moves.reached)+'%'):'')+
+      (B.ordered(m)?showOrder(m.target,m.team.map(u=>u.id)):'')+
       card(m.team.map(u=>row(slotName(u),'气血 '+n(u.hp)+' / '+n(u.max)+(u.guard?' · 盾 '+n(u.guard):''),'输出 '+n(u.dealt))).join(''))+
       castReport(m)+tip('合击「'+label+'」 · 气势 '+m.charge+' / 3'+moveReport(m))+
       '<div class="yLog yRaidBook">'+m.logs.map(line=>'<p>'+safe(titleOf(m,line,label))+'</p>').join('')+'</div>'+
@@ -1229,7 +1245,31 @@ function create({G,read,travelPanel,travelScene,markSection,btn,popup,close,noti
   }
   // Keep the last action out of the save. Reopening a raid only displays
   // the next queued action; reloading a report should not replay the hit.
-  let lastMove;
+  let lastMove,playing;
+  function actionName(step,m){
+    if(step.kind==='combo')return B.comboName(m,read())+' · 合击';
+    if(step.kind==='status')return '持续伤害';
+    if(step.kind==='boss')return '首领 · '+(step.stopped?'被封招':step.chargeMove?.blocked?'招式被打断':
+      step.chargeMove?.name||(B.surgeAt(m,step.turn)?'天威':step.turn%3===0?B.bosses[m.target][2]:'普攻'));
+    const actor=step.actors[step.slot];
+    return slotName(actor)+' · '+(step.kind==='frozen'?'冰封':actor.name||G.spells[step.art]?.name||'普攻');
+  }
+  // Never expose the whole turn to the HUD before its final hit. These
+  // snapshots are discarded on exit, including when a paid raid is parked.
+  function presentAction(step,view){
+    const m=owner;
+    if(!step){
+      playing=undefined;
+      const warning=B.preview(m)||B.surgeAt(m);
+      until=performance.now()+(warning?(fast?665:1550):(fast?45:130));
+      updateFight(m);
+      return;
+    }
+    const current={...m,...view,magic:{...m.magic,cd:view.cd},status:0};
+    playing={step,current};
+    updateFight(current);
+    if(view===step.before)onWorldRound?.(m,step,step.fast,step.last&&!!B.preview(m));
+  }
   function bindWorld(m){
     const ui=document.getElementById('yFightInfo'),get=q=>ui.querySelector(q);
     const health=get('.yHealth strong'),progress=get('.yHealth span'),boss=get('.yGates>i');
@@ -1239,11 +1279,12 @@ function create({G,read,travelPanel,travelScene,markSection,btn,popup,close,noti
     const aim=get('.yRaidAim'),why=get('.yRaidAim strong'),ratio=get('.yRaidAim span'),surge=get('#surge');
     const tell=get('#yTell'),name=get('#yTell strong'),detail=get('#yTell span'),ward=get('#yWard');
     const label=get('#yComboLabel'),pips=ui.querySelectorAll('.yCharge i'),pace=get('[data-a=y-pace]');
+    const order=get('.yOrder'),seats=Array.from(order.children);
     const ticker=get('.yRaidTicker span'),log=get('.yLog'),controls=get('.yControls');
     const spec=B.signature(m.target),moves=B.bossMoves(m.target),alreadyFinished=!!m.status;
     const set=(el,msg)=>{if(el.textContent!==msg)el.textContent=msg};
     const pct=u=>Math.ceil(1000*u.hp/u.max)/10+'%';
-    let turn=-1,combo='',result=false;
+    let turn=-1,combo='',result=false,shown;
     function forecast(m,cue){
       const storm=!m.status&&B.surgeAt(m),fixed=cue?.kind==='strike';
       tell.hidden=!cue;ward.hidden=!cue?.resist;aim.hidden=storm;surge.hidden=!storm;
@@ -1267,14 +1308,29 @@ function create({G,read,travelPanel,travelScene,markSection,btn,popup,close,noti
       set(pace,fast?'快进':'常速');
       pace.setAttribute('aria-label',fast?'切换到常速观战':'切换到快进观战');
       const current=B.comboName(m,read());
-      if(m.turn===turn&&current===combo&&result===!!m.status)return;
+      if(m.turn===turn&&current===combo&&result===!!m.status&&shown===playing)return;
+      shown=playing;
+      const action=playing?.step;
       const advancing=turn>=0&&turn!==m.turn;
       combo=current;turn=m.turn;
-      const cue=B.preview(m);
-      forecast(m,cue);
+      const cue=action?undefined:B.preview(m);
+      order.hidden=!action||!seats.length||action.slot< -1;
+      if(action&&order.hidden){
+        tell.hidden=ward.hidden=surge.hidden=true;aim.hidden=false;
+        set(why,actionName(action,m));set(ratio,action.kind==='combo'?'轮首合击':'回合结算');
+      }else if(!action)forecast(m,cue);
+      else{
+        tell.hidden=ward.hidden=aim.hidden=surge.hidden=true;
+        const index=seats.findIndex(el=>Number(el.dataset.slot)===action.slot);
+        seats.forEach((el,i)=>{
+          const slot=Number(el.dataset.slot);
+          el.classList.toggle('acting',i===index);
+          el.classList.toggle('spent',i<index||slot>=0&&!m.team[slot].hp);
+        });
+      }
       // The previous impact and a new forecast may share a frame. Match
       // the painter's wind-up window, without delaying the combat clock.
-      if(advancing&&cue&&!read().reduced&&!root.matchMedia?.('(prefers-reduced-motion: reduce)').matches){
+      if(advancing&&cue&&!dispose?.advance&&!read().reduced&&!root.matchMedia?.('(prefers-reduced-motion: reduce)').matches){
         const timing={delay:fast?235:675,duration:fast?50:110,fill:'backwards'};
         for(const el of [tell,ward])if(!el.hidden)el.animate?.([{opacity:0},{opacity:1}],timing);
       }
@@ -1286,6 +1342,7 @@ function create({G,read,travelPanel,travelScene,markSection,btn,popup,close,noti
       if(!barrier.hidden)set(barrier,m.shield?'护盾 '+n(m.shield):'树卫 '+n(m.minions));
       chips.forEach(({el,bar,hp},i)=>{
         const u=m.team[i],locked=!!cue?.targets.includes(i);
+        el.classList.toggle('acting',action?.slot===i);
         el.classList.toggle('locked',locked);el.classList.toggle('down',!u.hp);
         bar.style.width=pct(u);
         set(hp,!u.hp?'倒下':u.frozen?'冰封':pct(u));
@@ -1300,16 +1357,17 @@ function create({G,read,travelPanel,travelScene,markSection,btn,popup,close,noti
       });
       set(label,combo+' '+m.charge+'/3');
       pips.forEach((el,i)=>el.classList.toggle('lit',i<m.charge));
-      const signal=lastMove,first=m.logs.find(line=>line.startsWith('第 '+m.turn+' 轮')&&!line.includes('敌方气血'))||m.logs[0];
-      set(ticker,signal?signal.name+' · '+(signal.blocked?'已打断':signal.empty?'目标已倒下':signal.resisted?'抵挡封招，招式伤害减半':'已施放'):
+      const signal=action?undefined:lastMove,first=m.logs.find(line=>line.startsWith('第 '+m.turn+' 轮')&&!line.includes('敌方气血'))||m.logs[0];
+      const landed=action&&action.state===action.view;
+      set(ticker,action?actionName(action,m)+(landed&&action.damage?'  −'+n(action.damage):''):signal?signal.name+' · '+(signal.blocked?'已打断':signal.empty?'目标已倒下':signal.resisted?'抵挡封招，招式伤害减半':'已施放'):
         first?titleOf(m,first,combo):'队伍已集结。收起后暂停，可随时续战。');
-      for(let k=0;k<m.logs.length;k++){
+      if(!action||landed)for(let k=0;k<m.logs.length;k++){
         const el=log.children[k]||log.appendChild(document.createElement('p')),line=m.logs[k];
         el.className=line.includes('打断')?'yBlockLog':line.includes(spec.name)||moves.some(move=>line.includes(move.name))?'yMoveLog':'';
         set(el,titleOf(m,line,combo));
       }
       if(m.status&&!result){
-        if(!alreadyFinished){
+        if(!alreadyFinished&&!dispose?.advance){
           controls.style.setProperty('--resolve-time',fast?'300ms':'867ms');
           controls.classList.add('yAfterHit');
         }
@@ -1387,7 +1445,7 @@ function create({G,read,travelPanel,travelScene,markSection,btn,popup,close,noti
   function leave(exiting=false){
     if(exiting)fromWorld=fromInvite=false;
     dispose?.();dispose=stage=updateFight=null;owner=null;
-    box.classList.remove('yBossScreen');lastMove=undefined;
+    box.classList.remove('yBossScreen');lastMove=playing=undefined;
     if(practice){monitor.stop();fast=practice.previousFast;practice=null}
   }
   function nav(which){
@@ -1418,7 +1476,7 @@ function create({G,read,travelPanel,travelScene,markSection,btn,popup,close,noti
     if(!changed&&!reset&&lastTime===stamp)return;
     lastTime=stamp;changed=false;
     if(page===7&&stage&&m===owner&&stage.isConnected){
-      updateFight(m);return;
+      updateFight(playing?.current||m);return;
     }
     const scroller=()=>box.querySelector('.yWorldScroll')||box.querySelector('.travelBody')||box;
     const scroll=reset?0:scroller().scrollTop;
@@ -1436,7 +1494,7 @@ function create({G,read,travelPanel,travelScene,markSection,btn,popup,close,noti
     box._last=null;
     if(page===7){
       stage=document.getElementById('allianceStage');owner=m;
-      dispose=root.YunAlliance?.(stage,m,s.sex,!!practice,()=>practice?.actor||read());
+      dispose=root.YunAlliance?.(stage,m,s.sex,!!practice,()=>practice?.actor||read(),presentAction);
       updateFight=practice?updateBench:full?bindWorld(m):bindPanel();updateFight(m);
     }
     scroller().scrollTop=scroll;
@@ -1445,6 +1503,7 @@ function create({G,read,travelPanel,travelScene,markSection,btn,popup,close,noti
     if(!active())return;
     if(practice){benchPulse();return}
     const m=data().raid;
+    if(playing){dispose.advance();return}
     if(page===7&&m&&!m.status&&performance.now()>=until)advance();
     else draw();
   }
@@ -1455,6 +1514,7 @@ function create({G,read,travelPanel,travelScene,markSection,btn,popup,close,noti
       root.YunBattle?.scenes?.publish(event,fast);
     }))return;
     const m=data().raid;
+    if(playing){save();return}
     const armed=worldStage(m)?B.preview(m):!m.status&&B.chargedMove(m)&&!B.surgeAt(m);
     changed=true;until=performance.now()+(armed?(fast?900:2200):(fast?340:1130));draw();save();
     if(resolved&&worldFight()===m)onWorldRound?.(m,resolved,fast,!!armed);
@@ -1690,8 +1750,8 @@ function create({G,read,travelPanel,travelScene,markSection,btn,popup,close,noti
     }
     case 'rehearse':return prep(id,true);
     case 'sim':return begin(id,true);
-    case 'details':return raidDetails(b.raid);
-    case 'pace':if(page===7&&worldStage(b.raid)&&!b.raid.status){fast=!fast;draw()}return;
+    case 'details':return raidDetails(playing?.current||b.raid);
+    case 'pace':if(page===7&&worldStage(b.raid)&&(!b.raid.status||playing)){fast=!fast;changed=true;draw()}return;
     case 'prep':return prep(id);
     case 'begin':return begin(id);
     case 'fast':if(practice)fast=!fast;return;

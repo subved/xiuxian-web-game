@@ -40,12 +40,16 @@ test('八位首领十六种绝招，二至五人血量与攻击相同，跨两�
       for(const k of [0,1]){
         s=reload(s);m=s.bonds.raid;
         assert.equal(B.chargedMove(m).name,moves[k].name);
-        const c=tick(s).technique;
+        const round=tick(s),c=round.technique;
         assert.deepEqual([c.index,c.name,c.blocked],[k,moves[k].name,false]);
         assert.equal(m.moves.used,k+1);
         if(k===0){
           if(id===0)assert.ok(m.minions);
-          if(id===1)assert.equal(m.team[0].frozen,1);
+          if(id===1){
+            assert.equal(round.steps.find(a=>a.kind==='boss').view.team[0].frozen,1);
+            // A healer acting after the boss can already have lifted the ice.
+            assert.equal(m.team[0].frozen,size===3||size===5?0:1);
+          }
           if(id===4)assert.ok(m.shield);
           if(id===5)assert.equal(m.charge,1);
           if(id===8)assert.equal(m.bleed.turns,2);

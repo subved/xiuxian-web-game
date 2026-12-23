@@ -1561,6 +1561,16 @@
     return {...aid,id,critical,damage,heal,extra:p.atk*art.mul+art.burn,burning:!!(b.ember||art.burn),
       guard:aid.guard*(f.divinity?Combat.robeGuard(f.divinity,b.turn):f.relics[1] ? .8 : 1),pierced,stun:!!(skill?.stun||art.freeze||aid.stun)};
   }
+  // A fast enemy can reach the hero before the first cast. Evaluate only
+  // passive defense on a disposable kit, without rolling or spending a charge.
+  function raidGuard(book,u,turn,move,rage){
+    const kit=book.kit,copy={...kit,echo:kit.echo&&{...kit.echo}};
+    const stats={...book.stats,hp:u.max,atk:u.atk};
+    const b={hp:u.hp,turn,round:turn,cd:book.cd.slice(),rage};
+    const aid=X.support({...book,kit:copy},b,stats,false,{boss:true,move,frozen:true});
+    const guard=aid.guard*(book.divinity?Combat.robeGuard(book.divinity,turn):book.relics[1] ? .8 : 1)*(book.sect===3 ? .92 : 1);
+    return {guard,reflect:aid.reflect,thorns:aid.thorns};
+  }
   // Adapter for the team round's saved rotation. It passes the same stats and
   // enemy conditions to heroTurn that a solo run uses.
   function raidCast(book,u,enemy,max,sealed,info={}){
@@ -2333,7 +2343,7 @@
   ];
   const displayRecommended=(z,t=0)=>displayTargets[z][t];
   const api={displayRating,displayStats,displayRecommended,Plans,applyPlan,previewRoute,routeStats,MAX,CAP,ESTATE_CAP,BAG,rank,need,ready,Road,Bonds,slots,props,qualities,pills,schools,spells,zones,beasts,powers,missions,missionPaid,paidCount,nextQuest,realms,
-    swapArts,artSet,artSets,useArtSet,disciplines,artsHelp,duo,duos,sameSchool,partyArts,raidCast,schoolArts,elementOf,resonance,studyLock,tiers,gearRates,pillRates,bossGearRate,mutations,tactics,aura,marshRecovery,rageBonus,recommended,
+    swapArts,artSet,artSets,useArtSet,disciplines,artsHelp,duo,duos,sameSchool,partyArts,raidGuard,raidCast,schoolArts,elementOf,resonance,studyLock,tiers,gearRates,pillRates,bossGearRate,mutations,tactics,aura,marshRecovery,rageBonus,recommended,
     roots,grades,affixes,relics,dropOdds,divine,divineCount,rollFate,reroll,refineFate,chooseFate,fateCost,aptitude,bonuses,score,rollRelic,toggleLock,unequip,
     realm,atGate,gates,requirements,breakthrough,chooseRole,startTrial,foe,isBoss,elite,nodeType,special,
     X,startTower,startVow,moveFor,monsterSkills,makeGear,makeRelic,huntRelic,relicInfo,rollMods,clampLife,

@@ -148,9 +148,14 @@ test('八位首领的实战和试阵全额结算功法与御灵协战，御灵�
       const skill=t===1?G.spells[1].mul*(f.factors[1]/1000):0;
       const weapon=Math.max(1,Math.round(p.atk*(1+skill)*crit*(.94+.12*roll())-Math.round(B.v74WorldPower(id)*.9)));
       const support=t===2?Math.round(p.atk*pet)+(f.kit.mastered?2:1)*Math.round(p.atk*passive.summon):0;
-      const prior=u.dealt,expected=Math.min(m.hp,Math.max(0,weapon+support-m.shield));
-      if(t===1)assert.ok(weapon>1&&expected===weapon,'首击必须能识别功法减伤 '+[id,weapon,expected,p.atk,m.hp,m.power]);
-      assert.ok(B.turn(G,s));
+      // The formation buff now precedes the hero and faster allies can
+      // already have depleted part of the shield before the hero's hit.
+      const prior=u.dealt,boost=size===5?1.15:1;
+      let hero;
+      assert.ok(B.turn(G,s,false,e=>hero=e.steps.find(a=>a.slot===0)));
+      assert.ok(hero);
+      const expected=Math.min(hero.before.hp,Math.max(0,Math.round((weapon+support)*boost)-hero.before.shield));
+      if(t===1)assert.ok(weapon>1&&expected===Math.round(weapon*boost),'首击必须能识别功法减伤 '+[id,weapon,expected,p.atk,m.hp,m.power]);
       assert.equal(u.dealt-prior,expected,[id,size,drill,pill,t].join('/'));
     }
   }

@@ -8,6 +8,7 @@ import {bosses} from '../combat/catalog';
 import {resolveRound,type RoundEvent} from '../combat/round';
 import {worldIds,bossLevel,worldPower,victoryId,worldLoot,firstOre} from '../combat/world';
 export * from '../combat/world';
+export * from '../combat/initiative';
 export {surgeAt} from '../combat/round';
 export {bossMoves,thresholds,chargedMove} from '../combat/thresholds';
 export {signature,preview} from '../combat/charged';
@@ -114,7 +115,7 @@ export function begin(G:World,s:Character,kind:number,target:number,legacyLevel=
   if(world){
     m.teamDamage=0;
     m.moves={reached:0,used:0,broken:0};
-    m.bossState={};
+    m.bossState={initiative:true};
   }
   b.raid=m;
   if(kind===0&&!drill){
@@ -186,7 +187,7 @@ export function turn(G:World,s:Character,legacyManual=false,publish?:(event:Roun
   const b=bonds(s),m=b.raid;
   if(!m||m.status||legacyManual)return false;
   if(m.kind===0&&m.formation===undefined&&m.teamDamage===undefined)m.teamDamage=damageTotal(m);
-  const event=resolveRound(G,s,m);
+  const event=resolveRound(G,s,m,!!publish);
   if(event.finished)settle(s,m);
   publish?.(event);
   return true;

@@ -272,14 +272,14 @@ function create(){
     }
   }
   const castSounds=['blade','leaf','bolt','ice','fire'];
-  // One mix per resolved round, not one voice per ally. Share the duration of
-  // the on-screen attack so fast-forward cannot stack five hit sounds at once.
+  // Drive existing effects from the same action clock as the battle scene.
+  // Legacy encounters can still send a complete round.
   function worldCombat(ev,{fast,seconds,school,target,surge,armed,won}){
-    const move=ev.chargeMove,hero=ev.actors[0],impact=seconds*.26,reply=seconds*.62;
+    const move=ev.chargeMove,hero=ev.actors[0],impact=seconds*(ev.contact??.26),reply=seconds*(ev.contact??.62);
     const cast=castSounds[school],special=move||ev.technique;
     if(ev.combo)hit('heavy','battle',.77,impact,.12);
     else if(cast)hit(cast,'battle',.55,0,fast ? .45 : .12);
-    else if(ev.damage)hit('strike','battle',.48,impact,fast ? .52 : .12);
+    else if(ev.damage&&(!ev.kind||ev.kind==='ally'))hit('strike','battle',.48,impact,fast ? .52 : .12);
     if(special?.blocked||ev.stopped||surge&&ev.combo)hit('ward','battle',.56,reply,.12);
     else if(special&&!move?.empty){
       const sound=['leaf','ice','fire','blade','heavy','bolt','bolt',null,'roar'][target];

@@ -1,7 +1,8 @@
 import {roster,linkKinds} from '../affinity/roster';
-import type {Character,World,Unit,Match,Cast} from '../affinity/model';
+import type {Character,World,Unit,Match,Cast,Defense} from '../affinity/model';
 import {robeHit,rescue} from './divinity';
 import {borrow,repaid,treasureHit} from './treasure';
+import {ordered,worldOrder} from './initiative';
 import {worldDefense,stageRaise} from './world';
 import {bosses,comboName} from './catalog';
 import {companionCast,companionEffect} from './companion';
@@ -110,15 +111,59 @@ function companionTurn(G:World,m:Match,u:Unit,entry:History[number],blocked:bool
   entry.cast=entry.skill!==0;
   return entry.skill===1;
 }
-function alliesAttack(G:World,s:Character,m:Match,z:number,t:number,history:History,cue?:Preview){
+type Technique={index:number;name:string;blocked:boolean;all:boolean};
+type Action='ally'|'boss'|'combo'|'status'|'frozen';
+// Only the foreground presentation needs these short-lived views. The
+// simulation is still committed and saved once, at the end of a whole round.
+function actionView(m:Match){
+  return {hp:m.hp,phase:m.phase,shield:m.shield,minions:m.minions,teamDamage:m.teamDamage!,
+    charge:m.charge,logs:m.logs.slice(),moves:{...m.moves!},bossState:{...m.bossState},
+    cd:m.magic!.cd.slice(),team:m.team.map(u=>({...u,
+      arts:u.arts&&{...u.arts,counts:u.arts.counts.slice(),cd:[...u.arts.cd]}}))};
+}
+function recordActions(m:Match,history:History){
+  let before=actionView(m);
+  function frame(kind:Action,slot:number,cast?:Cast,stopped=false,technique?:Technique,chargeMove?:ChargeMove){
+    const view=actionView(m),boss=kind==='boss';
+    const actors=m.team.map((u,i)=>{
+      const old=before.team[i]!,entry=history[i]!,owner=kind==='ally'&&i===slot;
+      const taken=u.taken-old.taken;
+      return {id:u.id,role:u.role,hp:u.hp,cast:owner&&entry.cast,
+        ...(owner&&u.id>=0&&{skill:entry.skill,spell:entry.spell,name:entry.name}),
+        damage:u.dealt-old.dealt,taken,hit:boss&&entry.hit,
+        heal:Math.max(0,u.hp+taken+(owner?cast?.cost??0:0)-old.hp),healed:u.healed-old.healed,
+        shield:u.guard>old.guard,fall:old.hp>0&&!u.hp,revive:!old.revived&&u.revived};
+    });
+    const result={turn:m.turn,kind,slot,before,view,actors,stopped,technique,chargeMove,
+      focus:Math.max(0,slot),reply:boss?m.event-1:-1,combo:kind==='combo',
+      art:cast?.id??-1,arts:cast?.arts,damage:view.teamDamage-before.teamDamage,
+      defeated:!m.hp,rebirth:m.target===2&&!before.phase&&m.phase===1};
+    before=view;
+    return result;
+  }
+  const steps:ReturnType<typeof frame>[]=[];
+  return {steps,add:(...args:Parameters<typeof frame>)=>steps.push(frame(...args))};
+}
+function actInOrder(G:World,s:Character,m:Match,z:number,t:number,history:History,cue:Preview|undefined,
+  armed:Move|undefined,frames?:ReturnType<typeof recordActions>){
+  const sorted=ordered(m),q=m.moves;
+  let afterBoss=false;
   let stop=false,resisted:Unit|undefined,heritageSeal=false;
   // The hero's skill and support effects are already folded into cast.stun.
   // A combo cancels the charge independently of any individual seal.
   function seal(u:Unit){
+    if(afterBoss){
+      u.response={...(u.response??{guard:1,reflect:0,thorns:0}),seal:true};
+      return;
+    }
     if(cue?.resist&&!m.combo&&!resisted){resisted=u;return}
     if(u!==resisted){stop=true;u.control++}
   }
   const allies=alive(m);
+  const slots=sorted?worldOrder(z,m.team.map(u=>u.id)).map(a=>a.slot):m.team.map((_,i)=>i);
+  // An ally already down at the opening of this round cannot gain a turn
+  // from a revive. A late seal affects the next enemy action, never the last.
+  for(const u of allies)if(u.response?.seal)seal(u);
   if(m.combo){
     const lead=allies[0]!,type=m.pair===-2?5:linkKinds[m.pair]??-1;
     m.charge=0;
@@ -131,16 +176,62 @@ function alliesAttack(G:World,s:Character,m:Match,z:number,t:number,history:Hist
     if(type===3){stop=true;lead.control++}
     if(type===4||type===5)for(const u of allies)u.guard+=Math.round(u.max*.25);
     write(m,comboName(m,s)+'发动');
+    frames?.add('combo',-2);
   }
-  let aura=0,protector,cast:Cast|undefined;
+  let aura=0,protector:Unit|undefined,cast:Cast|undefined;
+  let technique:Technique|undefined,chargeMove:ChargeMove|undefined;
+  function enemyTurn(){
+    if(!m.hp||!alive(m).length)return;
+    const hero=m.team[0]!;
+    let defense:Defense|undefined=cast;
+    if(sorted){
+      for(const [i,u] of m.team.entries()){
+        const previous=u.response;
+        delete u.response;
+        if(!u.hp)continue;
+        // Interception is a passive stance. Active shields and on-cast
+        // defenses must wait for the tank's actual action.
+        if(u.role===1&&!u.frozen)protector=u;
+        if(!i)defense=cast??previous??G.raidGuard(m.magic!,hero,t,t%3===0||surgeAt(m,t)||!!cue,m.phase>0);
+        else if(previous){
+          history[i]!.protect=1-previous.guard;
+          history[i]!.reflect=previous.reflect;
+        }
+      }
+    }
+    const blocked=stop||m.combo;
+    if(cue){
+      chargeMove=impact(m,cue,blocked,!!resisted);
+      if(resisted)write(m,user(resisted)+'的封招被抵挡'+(blocked?'':' · 本次招式伤害减半'));
+      if(blocked){
+        const reason=m.combo?'合击':resisted?'双人封招':'封招';
+        write(m,reason+'打断 · '+(cue.kind==='echo'?'余招 ':'')+cue.name);
+      }
+    }
+    if(q&&armed){
+      q.used++;
+      technique={index:q.used-1,name:armed.name,blocked,all:armed.aim==='all'};
+      if(blocked){
+        q.broken++;
+        if(!cue)write(m,(stop?'封招':'合击')+'打断 · '+armed.name);
+      }
+    }
+    const move=cue?.kind==='echo'?bossMoves(z)![cue.index]:armed;
+    if(!stop)retaliate(m,z,t,aura,protector,history,defense,m.combo?undefined:move,chargeMove);
+    afterBoss=true;
+    frames?.add('boss',-1,undefined,stop,technique,chargeMove);
+  }
   const special=z===3&&(m.bossState?!!m.bossState.silence:t%3===1&&t>1);
   if(special&&m.bossState){
     delete m.bossState.silence;
     write(m,'噬灵夺魄 · 本轮全队术法被封');
   }
-  for(const u of allies){
-    if(u.hp<=0||!m.hp)continue;
-    const frozen=!!u.frozen,entry=history[m.team.indexOf(u)]!;
+  for(const slot of slots){
+    if(!m.hp||!alive(m).length)break;
+    if(slot<0){enemyTurn();continue}
+    const u=m.team[slot]!,entry=history[slot]!;
+    if(!u.hp||!entry.hp||sorted&&u.revived&&!entry.revived)continue;
+    const frozen=!!u.frozen;
     if(frozen)u.frozen--;
     let dmg:number;
     const book=(m.magic??m.archived)!;
@@ -150,7 +241,8 @@ function alliesAttack(G:World,s:Character,m:Match,z:number,t:number,history:Hist
         turn:t,frozen,shield:m.shield,rage:m.phase>0,def:m.rules===75?worldDefense(z):Math.round(m.power*.9),
         boss:m.kind!==3,elite:false,move:t%3===0||surgeAt(m,t)||!!cue||!!chargedMove(m)
       });
-      if(cast.frozen)continue;
+      if(afterBoss&&u.hp)u.response={guard:cast.guard,reflect:cast.reflect,thorns:cast.thorns};
+      if(cast.frozen){frames?.add('frozen',slot);continue}
       entry.cast=cast.id!==undefined;
       if(u.arts&&cast.id!==undefined){
         const slot=book.active.indexOf(cast.id);
@@ -167,7 +259,7 @@ function alliesAttack(G:World,s:Character,m:Match,z:number,t:number,history:Hist
       const hero=m.team[0]!,guard=u.plan===2&&hero.hp?hero:low;
       const support=u.plan===4&&health(low)<.5||u.plan===6&&health(low)<.25;
       const signature=companionTurn(G,m,u,entry,special||frozen,support);
-      if(frozen)continue;
+      if(frozen){frames?.add('frozen',slot);continue}
       // Evaluate talents before this action heals an ally or grants a shield.
       const effect=u.arts&&companionEffect(G,m,u,low,entry.skill,u.arts.choice,u.arts.favor);
       // A heritage spell replaces a basic attack. It never gets the
@@ -192,6 +284,8 @@ function alliesAttack(G:World,s:Character,m:Match,z:number,t:number,history:Hist
       }
       if(effect){
         entry.reflect=effect.reflect;entry.protect=effect.protect;
+        if(afterBoss&&(effect.reflect||effect.protect))
+          u.response={guard:1-effect.protect,reflect:effect.reflect,thorns:0};
         dmg=dmg*effect.mul+effect.burn;
         if(effect.heal>0)heal(u,low,effect.heal,u.role===2);
         if(effect.guard>0)guard.guard+=Math.round(effect.guard);
@@ -205,15 +299,18 @@ function alliesAttack(G:World,s:Character,m:Match,z:number,t:number,history:Hist
       u.hp=0;
       write(m,'借命已尽 · 未能还命');
     }
+    frames?.add('ally',slot,u.id<0?cast:undefined);
   }
   const first=alive(m)[0];
   if(m.hp&&first&&(m.poison||m.burn)){
     hit(m,first,m.max*((m.poison?.015:0)+(m.burn?.018:0)),history);
     if(m.poison)m.poison--;if(m.burn)m.burn--;
+    frames?.add('status',-3);
   }
-  return {stop,aura,protector,cast,resisted};
+  if(!sorted)enemyTurn();
+  return {stop,cast,technique,chargeMove};
 }
-function retaliate(m:Match,z:number,t:number,aura:number,protector:Unit|undefined,history:History,cast?:Cast,move?:Move,action?:ChargeMove){
+function retaliate(m:Match,z:number,t:number,aura:number,protector:Unit|undefined,history:History,cast?:Defense,move?:Move,action?:ChargeMove){
   const live=alive(m),strong=t%3===0;
   const pressure=m.rules!==undefined&&z>=0?(t>=11?30:t>=6?15:0):0;
   if(pressure&&(t===6||t===11))write(m,'首领威压 · 攻击提高 '+pressure+'%');
@@ -335,7 +432,7 @@ function retaliate(m:Match,z:number,t:number,aura:number,protector:Unit|undefine
   if(strong&&z>=0)write(m,bosses[z]![2]+(action?' · 本轮合计损血 ':' · 伤害 ')+total);
 }
 
-export function resolveRound(G:World,s:Character,m:Match){
+export function resolveRound(G:World,s:Character,m:Match,capture=false){
   const cue=preview(m);
   const t=++m.turn,z=m.kind===0&&m.formation===undefined?m.target:-1;
   if(m.formation===0&&t>1&&t%3===1){m.shield=Math.round(m.max*.14);write(m,'玄壁重铸')}
@@ -347,30 +444,8 @@ export function resolveRound(G:World,s:Character,m:Match){
   if(q?.lock)delete q.lock;
   const prior=q?.reached??0;
   const before=m.teamDamage;
-  const {stop,aura,protector,cast,resisted}=alliesAttack(G,s,m,z,t,history,cue);
-  let technique:{index:number;name:string;blocked:boolean;all:boolean}|undefined;
-  let chargeMove:ChargeMove|undefined;
-  if(m.hp&&alive(m).length){
-    const blocked=stop||m.combo;
-    if(cue){
-      chargeMove=impact(m,cue,blocked,!!resisted);
-      if(resisted)write(m,user(resisted)+'的封招被抵挡'+(blocked?'':' · 本次招式伤害减半'));
-      if(blocked){
-        const reason=m.combo?'合击':resisted?'双人封招':'封招';
-        write(m,reason+'打断 · '+(cue.kind==='echo'?'余招 ':'')+cue.name);
-      }
-    }
-    if(q&&armed){
-      q.used++;
-      technique={index:q.used-1,name:armed.name,blocked,all:armed.aim==='all'};
-      if(blocked){
-        q.broken++;
-        if(!cue)write(m,(stop?'封招':'合击')+'打断 · '+armed.name);
-      }
-    }
-    const move=cue?.kind==='echo'?bossMoves(z)![cue.index]:armed;
-    if(!stop)retaliate(m,z,t,aura,protector,history,cast,m.combo?undefined:move,chargeMove);
-  }
+  const frames=capture&&m.rules===75&&z>=0?recordActions(m,history):undefined;
+  const {stop,cast,technique,chargeMove}=actInOrder(G,s,m,z,t,history,cue,armed,frames);
   // Only a live official challenge can teach the furnace an enemy art.
   // A rapid kill counts even before the first scheduled move.
   if(z>=0&&!m.drill&&(!m.hp||!stop&&(t%3===0||z===5&&t%4===0||armed&&!m.combo||cue&&!m.combo)))
@@ -409,6 +484,6 @@ export function resolveRound(G:World,s:Character,m:Match){
   });
   return {turn:t,technique,...(chargeMove&&{chargeMove}),combo:m.combo,focus:m.focus,reply:m.event-1,actors,stopped:stop,
     art:cast?.id??(m.magic?-1:m.art),arts:cast?.arts,damage:before===undefined?Math.max(0,start-m.hp):m.teamDamage!-before,defeated:!m.hp,rebirth:z===2&&phase===0&&m.phase===1,
-    finished};
+    ...(frames&&{steps:frames.steps}),finished};
 }
 export type RoundEvent=ReturnType<typeof resolveRound>;

@@ -84,6 +84,8 @@ test('试炼落败保留实际伤害进度，护盾与小怪不计，朱雀涅�
   assert.ok(expireRaid(t));assert.equal(t.bonds.shards,5);assert.equal(t.bonds.victories,0);
   const x=party();B.begin(G,x,0,0);
   const w=x.bonds.raid;w.team[0].frozen=1;w.minions=1e8;
+  // Use a non-summoning round so the test barrier survives until the last ally.
+  w.turn=1;
   for(const u of w.team.slice(1))u.plan=1;
   B.turn(G,x);assert.equal(B.progress(w),0);
   w.teamDamage=-1;assert.throws(()=>reload(x));

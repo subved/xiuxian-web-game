@@ -401,9 +401,9 @@ function create({get,btn,icon,pet,popup,notify,forgeNotice,toggle,close,G}){
   function worldRound(m,ev,fast,armed){
     const {state,paused,view}=get();
     if(paused||document.hidden||state.quiet||view!=='bonds'||state.bonds?.raid!==m)return;
-    const seconds=root.YunMotion.duration(fast?3:1,false,true)/1000;
+    const seconds=(ev.duration??root.YunMotion.duration(fast?3:1,false,true))/1000;
     audio.worldCombat(ev,{fast,seconds,school:G.spells[ev.art]?.school,target:m.target,
-      surge:G.Bonds.surgeAt(m,ev.turn),armed,won:m.status===1});
+      surge:(!ev.kind||ev.kind==='boss')&&G.Bonds.surgeAt(m,ev.turn),armed,won:m.status===1});
     if(ev.finished)mix();
   }
   function combat(host,ev,drop){

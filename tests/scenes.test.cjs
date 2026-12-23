@@ -109,7 +109,7 @@ for(const fps of [30,60])for(const quick of [false,true]){
     assert.ok(label);assert.equal(get('[data-a="y-fast"]'),null);
     tick(2900);assert.equal(sky.width,810);assert.equal(sky.height,405);
     assert.equal(label,get('#yComboLabel'));
-    tick(quick?18000:44000);
+    finishScene(t,quick?56000:120000);
     assert.equal(t.events.length,30);assert.ok(t.events.some(e=>e.combo));
     assert.equal(get('#yRound').textContent,'第 30 / 30 轮');
     const strikes=t.events.filter(e=>e.reply>=0);
@@ -196,25 +196,35 @@ test('后台冻结、返回后的降画质和切页不会遗留上一场引用',
   assert.ok(!sky.isConnected);
   const next=scene();ctrl.scenes.suspend(false);assert.equal(scene(),next);
 });
+function waitUntil(t,condition,limit=5000,render=true){
+  for(let elapsed=0;elapsed<limit&&!condition();elapsed+=render?16:180)t.tick(render?16:180,render);
+  assert.ok(condition(),'scene did not reach the expected frame');
+}
+function finishScene(t,limit=160000,render=true){
+  waitUntil(t,()=>!t.get('.yControls').hidden,limit,render);
+  t.tick(360,render);
+}
+function during(t,turn,slot,delay){
+  waitUntil(t,()=>t.events.length===turn&&t.get('.yOrder:not([hidden]) .acting')?.dataset.slot===String(slot));
+  t.tick(delay);
+  return t.events.at(-1);
+}
 test('组队流光和追击共用一张特效画布，普通回合隐藏，离场销毁',()=>{
   const t=setup(30,[1,21,2]);
   t.click('prep',6);t.click('begin',6);
-  function at(turn){
-    for(let n=0;n<100&&t.events.length<turn;n++)t.tick(35);
-    assert.equal(t.events.length,turn);t.tick(265);return t.events.at(-1);
-  }
+  const at=turn=>during(t,turn,0,95);
   at(1);assert.ok(!t.get('.yElements'));
   assert.equal(at(2).arts.chain,'03');
   const canvas=t.get('.yElements');assert.ok(canvas&&!canvas.hidden);
   at(3);assert.ok(canvas.hidden);
   assert.equal(at(4).arts.chain,'echo');assert.equal(t.get('.yElements'),canvas);
   assert.ok(!canvas.hidden);
-  t.tick(20000);assert.ok(canvas.hidden);
+  finishScene(t);assert.ok(canvas.hidden);
   t.click('finish');assert.ok(!t.get('.yElements'));
 });
 
 for(const drill of [true,false])test('世界首领'+(drill?'试阵':'正式战')+' · 音画只随前台对局与真实回合推进',()=>{
-  const {click,tick,get,events,audio,state}=setup(30,[12,6,13],drill?3:1,true);
+  const t=setup(30,[12,6,13],drill?3:1,true),{click,tick,get,events,audio,state}=t;
   const latest=()=>audio.views.at(-1);
   assert.equal(latest(),'bonds');
   click(drill?'rehearse':'prep',6);assert.equal(latest(),'bonds');
@@ -222,35 +232,54 @@ for(const drill of [true,false])test('世界首领'+(drill?'试阵':'正式战')
   assert.equal(latest(),'world');
   assert.equal(audio.hits.filter(x=>x==='roar').length,1);
   assert.equal(audio.rounds.length,0);
-  for(let i=0;i<60&&!events.length;i++)tick(32);
-  tick(drill?95:270);
+  during(t,1,0,drill?95:230);
   const cast=get('.yElements');
   assert.ok(cast&&!cast.hidden);
   assert.equal(events[0].art,12);
-  assert.equal(audio.rounds.length,1);
-  assert.equal(audio.rounds[0][0],events[0]);assert.equal(audio.rounds[0][1].school,4);
-  assert.equal(audio.rounds[0][1].seconds,drill ? .3 : .867);
+  assert.deepEqual(audio.rounds.map(([e])=>e.slot),[4,1,0]);
+  const [step,sound]=audio.rounds.at(-1);
+  assert.equal(step.art,12);assert.equal(sound.school,4);
+  assert.equal(sound.seconds,step.duration/1000);
   click('page',4);tick(2600);
-  assert.equal(latest(),'bonds');assert.ok(!cast.isConnected);assert.equal(audio.rounds.length,1);
+  assert.equal(latest(),'bonds');assert.ok(!cast.isConnected);assert.equal(audio.rounds.length,3);
   click('page',7);assert.equal(latest(),'world');assert.equal(audio.hits.filter(x=>x==='roar').length,1);
-  tick(53000,false);
+  finishScene(t,160000,false);
   assert.ok(state().bonds.raid.status);
   assert.equal(latest(),'bonds');
-  assert.deepEqual(audio.rounds.map(([e])=>e.turn),events.map(e=>e.turn));
+  assert.deepEqual(audio.rounds.slice(3).map(([e])=>[e.turn,e.slot]),
+    events.slice(1).flatMap(e=>e.steps.map(s=>[s.turn,s.slot])));
   assert.ok(audio.rounds.some(([e])=>e.combo));
   assert.ok(audio.rounds.some(([,o])=>o.armed));
   assert.equal(audio.rounds.at(-1)[0].finished,true);
 });
 
-test('五人同轮出招分别显示名称，主角按下一轮展示冷却，战报逐招核对实际施放',()=>{
-  const {click,tick,events,get,state}=setup(60,[12,6,13],1,true);
-  click('rehearse',6);click('sim',6);
-  for(let i=0;i<60&&!events.length;i++)tick(32);
-  tick(180);
-  const names=Array.from(get('.yStrikes').querySelectorAll('.yCastName:not([hidden])'),node=>node.textContent);
-  assert.deepEqual(names,['焚心诀','追风剑式','春回百脉','镇关玄壁','凤火燎原']);
+function watchOpening(t){
+  const {get,tick,events}=t,names=[],order=[];
+  waitUntil(t,()=>events.length);
+  for(let n=0;n<350&&!get('.yOrder').hidden;n++){
+    const slot=Number(get('.yOrder .acting')?.dataset.slot);
+    if(Number.isInteger(slot)&&order.at(-1)!==slot)order.push(slot);
+    const badges=Array.from(get('.yStrikes').querySelectorAll('.yCastName:not([hidden])'));
+    assert.ok(badges.length<=1,'multiple casts in the same frame');
+    if(badges.length){
+      assert.equal(slot,[...get('.yStrikes').querySelectorAll('.yCastName')].indexOf(badges[0]));
+      if(names.at(-1)!==badges[0].textContent)names.push(badges[0].textContent);
+    }
+    tick(16);
+  }
+  assert.ok(get('.yOrder').hidden);
+  return {names,order};
+}
+test('五人按身法逐个施法，主角出手后刷新冷却，战报逐招核对实际施放',()=>{
+  const t=setup(60,[12,6,13],1,true),{click,events,get,state}=t;
+  click('rehearse',6);
+  assert.match(get('.yOrderPreview').textContent,/姬如焰125.*沈清霜110.*主角100.*首领100.*苏晚棠95.*秦岳85/);
+  click('sim',6);
+  const {names,order}=watchOpening(t);
+  assert.deepEqual(order,[4,1,0,-1,2,3]);
+  assert.deepEqual(names,['凤火燎原','追风剑式','焚心诀','春回百脉','镇关玄壁']);
   assert.deepEqual(Array.from(get('.yHeroArts').querySelectorAll('b'),node=>node.textContent),['2轮','就绪','就绪']);
-  tick(53000,false);
+  finishScene(t,160000,false);
   const m=state().bonds.raid,report=get('.yControls .yCastReport');
   assert.ok(m.status&&report);
   const rows=report.querySelectorAll('div');
@@ -261,13 +290,56 @@ test('五人同轮出招分别显示名称，主角按下一轮展示冷却，�
   }
 });
 
-test('并肩作战按实到人数绘制，二至五人阵型都能在首轮显示招式',()=>{
-  for(const size of [2,3,4,5]){
-    const {click,tick,events,get}=setup(60,[12,6,13],1,true,size);
-    click('rehearse',6);click('sim',6);
-    for(let i=0;i<60&&!events.length;i++)tick(32);
-    tick(180);
-    assert.equal(events[0].actors.length,size);
-    assert.equal(get('.yStrikes').querySelectorAll('.yCastName:not([hidden])').length,size);
+test('二至五人，常速和快进逐帧最多一个出招者，首领按身法穿插',()=>{
+  for(const size of [2,3,4,5])for(const speed of [1,3]){
+    const t=setup(30,[12,6,13],speed,true,size);
+    t.click('rehearse',6);t.click('sim',6);
+    const {names,order}=watchOpening(t);
+    assert.equal(t.events[0].actors.length,size);
+    assert.equal(names.length,size);
+    assert.deepEqual(order,[4,1,0,-1,2,3].filter(i=>i<size));
   }
+});
+
+test('观战中切换快进和打开战况，保留当前动作，命中时更新气血和冷却',()=>{
+  const t=setup(60,[12,6,13],1,true),{click,tick,events,audio,get}=t;
+  click('rehearse',6);click('sim',6);
+  during(t,1,4,40);
+  assert.equal(get('.yGates>i').style.width,'100%');
+  assert.equal(get('.yHeroArts b').textContent,'就绪');
+  click('pace');
+  assert.equal(get('[data-a=y-pace]').textContent,'快进');
+  assert.equal(audio.rounds.length,1);
+  tick(180);assert.notEqual(get('.yGates>i').style.width,'100%');
+  click('details');
+  assert.match(get('#popup').textContent,/身法.*凤火燎原/s);
+  tick(3900);
+  assert.equal(audio.rounds.length,1);assert.equal(events.length,1);
+  click('close');during(t,1,0,20);
+  assert.equal(get('.yHeroArts b').textContent,'就绪');
+  tick(95);assert.equal(get('.yHeroArts b').textContent,'2轮');
+  assert.deepEqual(audio.rounds.map(([a])=>a.slot),[4,1,0]);
+  assert.deepEqual(audio.rounds.map(([a])=>a.fast),[false,true,true]);
+  during(t,1,-1,10);
+  const parked=t.state().bonds.raid;
+  click('page',4);tick(2500);
+  assert.deepEqual(t.state().bonds.raid,parked);
+  click('page',7);waitUntil(t,()=>events.length===2);
+  assert.equal(audio.rounds.at(-1)[0].turn,2);
+  assert.equal(audio.rounds.filter(([a])=>a.turn===1).length,4);
+});
+
+test('最后一次出手播完才显示战报，同时只结算一次',()=>{
+  const t=setup(60,[3,5],3,true);
+  t.click('prep',6);t.click('begin',6);
+  waitUntil(t,()=>t.audio.rounds.at(-1)?.[0].finished,60000);
+  const m=t.state().bonds;
+  assert.ok(m.raid.status);
+  assert.ok(t.get('.yControls').hidden);
+  assert.equal(m.medals,B.prize(m.raid));
+  finishScene(t);
+  t.tick(2750);
+  assert.deepEqual(t.state().bonds.raid,m.raid);
+  assert.equal(t.state().bonds.medals,m.medals);
+  assert.equal(t.audio.rounds.filter(([a])=>a.finished).length,1);
 });
