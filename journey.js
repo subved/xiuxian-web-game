@@ -159,6 +159,30 @@ window.YunJourney=function({G,wild,read,panel,btn,chip,icon,beast,openView,popup
     return '<div class="jNote">基础协战 · '+petPercent(cur)+' → 下级 '+petPercent(next)+
       '（按当前攻击 '+n(Math.round(atk*cur))+' → '+n(Math.round(atk*next))+'）</div>';
   }
+  function washPrice(i){
+    const a=x(),cost=X.petWashCost(a,i),z=X.pets[i].z;
+    const item=cost?G.zones[z].prefix+'精魄':'灵卵',stock=cost?a.cores[z]:a.eggs[i];
+    return {cost,item,stock,price:(cost||1)+' '+item,left:stock-(cost||1)};
+  }
+  function washButton(i,q,again=false){
+    const label=again?'保留原宠再洗':'洗练';
+    return `<button class="btn smallbtn${again?'':' primary'}" data-a="x-${again?'petAgain':'petWash'}" data-id="${i}" data-cost="${q.cost}"${q.left<0?' disabled':''}>${label} · ${q.price}</button>`;
+  }
+  function washBar(i){
+    const a=x(),pending=a.hatch;
+    if(pending)return pending.id===i?
+      `<div class="petWash"><strong>洗练结果待选</strong>${action('compare','对比天赋',0,true)}</div>`:'';
+    const q=washPrice(i),p=a.pets[i];
+    const warning=q.left<0?'还差 '+n(-q.left)+' 枚':q.cost&&!p.evo&&p.lv>=5&&q.stock>=3&&q.left<3?
+      '洗后不足以进化':'';
+    return `<div class="petWash"><div><strong>${q.item} × ${n(q.stock)}</strong><small${warning?' class="red"':''}>${warning||'变异概率 '+percent(X.petMutation)}</small></div>${washButton(i,q)}</div>`;
+  }
+  function petAgain(h){
+    if(h.rare)return '<div class="petAgain"><strong>变异 · 天赋加成翻倍</strong></div>';
+    const q=washPrice(h.id);
+    return `<div class="petAgain">${q.left<0?'再洗还差 '+n(-q.left)+' 枚'+q.item:
+      washButton(h.id,q,true)+'<small>现有 '+n(q.stock)+' 枚</small>'}</div>`;
+  }
   function pets(){
     const a=x(),i=petIndex(),p=a.pets[i],w=p?.wild,d=w||X.pets[i];
     const mountain=a.pets.slice(X.pets.length).filter(Boolean).sort((l,r)=>r.wild.id-l.wild.id);
@@ -171,33 +195,52 @@ window.YunJourney=function({G,wild,read,panel,btn,chip,icon,beast,openView,popup
     const casting=recipe>=0?X.bossRecipe(read(),recipe):null;
     const gap=casting&&!casting.owned?Math.max(0,casting.gear.cores-Math.max(0,after)):0;
     const others=X.pets.filter(v=>v.z===d.z&&v.id!==i).map(v=>petName(v.id));
+    const skills=`<p>${w?'协战 · '+(G.spells[w.spell]?.name||'本能协击'):d.skill+' · '+d.desc}</p><p class="jade">${p?.evo&&p.lv>=20?"已领悟":"进化且满 20 级"} · ${w?'同心 · 协战威力提升 15%':X.instincts[i]}</p>`;
     return jhead(2,has?'基础协战伤害 '+petPercent(X.petAttack(read())):a.companion<0?'尚未出战':petName(a.companion)+'出战')+
-      (a.hatch?`<div class="jPrompt">待选 · ${petName(a.hatch.id)}${action('compare','对比天赋',0,true)}</div>`:'')+
+      (a.hatch&&a.hatch.id!==i?`<div class="jPrompt">待选 · ${petName(a.hatch.id)}${action('compare','对比天赋',0,true)}</div>`:'')+
       groups+`<div class="petLine">${(w?mountain:X.pets).map(({id:j,wild:v})=>btn('x-pet',buddyPic(j)+'<span>'+petName(j)+'</span>'+(v?'<small>第 '+v.id+' 遇</small>':'')+(a.eggs[j]?'<b>'+a.eggs[j]+'</b>':a.companion===j?'<b>战</b>':''),'petPick'+(i===j?' picked':'')+(!a.pets[j]&&!a.eggs[j]?' ghost':''),j)).join('')}</div>
-      <div class="petMain"><div class="petPicture">${buddyPic(i)}</div><div><h3>${petName(i)} ${p?'<small>'+(p.evo?'成兽':'幼兽')+' · '+p.lv+' 级</small>':''}</h3>
-        <p>${w?'协战 · '+(G.spells[w.spell]?.name||'本能协击'):d.skill+' · '+d.desc}</p><p class="jade">${p?.evo&&p.lv>=20?"已领悟":"进化且满 20 级"} · ${w?'同心 · 协战威力提升 15%':X.instincts[i]}</p>${p?traits(p):'<small>首次击败该兽必得一枚灵卵。</small>'}</div></div>
+      <div class="petMain${p&&!w?' petOwned':''}"><div class="petPicture">${buddyPic(i)}</div><div><h3>${petName(i)} ${p?'<small>'+(p.evo?'成兽':'幼兽')+' · '+p.lv+' 级</small>':''}</h3>
+        ${p&&!w?'':skills}${p?traits(p):'<small>首次击败该兽必得一枚灵卵。</small>'}</div></div>
+      ${p&&!w?washBar(i)+`<details class="petSource petSkills"><summary>协战 · ${d.skill}<small>${p.evo&&p.lv>=20?'已领悟':'待领悟'} · ${X.instincts[i].split(' · ')[0]}</small></summary>${skills}</details>`:''}
       ${p?`<div class="petTrain">${bar(p.xp,X.petNeed(p))}<small>${paused?p.lv===30?'已满级':'达到本境上限 · 暂停培养':'经验 '+p.xp+' / '+X.petNeed(p)+' · 每次 '+food+' 灵果或 '+5*food+' 灵草，优先用灵果'}</small>
         ${has&&!paused?petGrowth(read(),p):''}
         <div class="actions">${action('deploy',has?'休息':'出战',i,!has)}${action('feed',paused?'本境已满':a.fruit>=food?'灵果培养 +100':'灵草培养 +100',i,true,paused||!X.canFeed(a,p))}
           ${p.evo?'':action('evolve','进化',i,false,p.lv<5||count<3||read().stones<150)}</div>
         ${p.evo?'':'<p class="hint">满 5 级，用 3 枚'+core+'与 150 灵石进化，协战威力提升 60%。</p>'}</div>`:''}
-      ${strip(...(w?[]:[['灵卵',a.eggs[i]]]),[core,count],['灵果',a.fruit],['灵草',a.herbs])}
+      ${strip(...(w||p?[]:[['灵卵',a.eggs[i]]]),[core,count],['灵果',a.fruit],['灵草',a.herbs])}
       ${p&&read().lv>=12?'<p class="jNote">灵果也能炼制御灵丹，满级灵宠仍可受益。'+btn('pillTab','前往丹房 ›','link',1)+'</p>':''}
-      `+(w?mountainPet(p):`<div class="jBox petCapture"><div class="artHeading"><h4>捕捉灵卵</h4>${btn('zone',G.zones[d.z].name+' · 第 '+(G.zones[d.z].mobs.indexOf(d.mob)+1)+' 关 ›','link',d.z)}</div>
+      `+(w?mountainPet(p):`${p?'<details class="petSource"><summary>捕捉灵卵 · '+G.zones[d.z].name+'</summary>':''}<div class="jBox petCapture"><div class="artHeading"><h4>捕捉灵卵</h4>${btn('zone',G.zones[d.z].name+' · 第 '+(G.zones[d.z].mobs.indexOf(d.mob)+1)+' 关 ›','link',d.z)}</div>
         <p>${core} ${n(count)} 枚 · ${after>=0?'捕捉后剩 '+n(after)+' 枚':'还差 '+n(-after)+' 枚'}</p>
         ${others.length?'<small>与'+others.join('、')+'共用'+core+'。</small>':''}
         ${gap?'<small>按捕捉后余额计算，铸造'+casting.gear.name+'还需 '+n(gap)+' 枚'+core+'。</small>':''}
         ${p&&!p.evo&&p.lv>=5&&count>=3&&after>=0&&after<3?'<small class="red">捕捉后精魄将不足以进化，请优先进化。</small>':''}
-        <div class="actions">${action('capture','捕捉 · '+d.capture+' 枚精魄',i,false,after<0)}${action('hatch','孵化灵卵',i,true,!a.eggs[i]||!!a.hatch)}</div>
+        <div class="actions">${action('capture','捕捉 · '+d.capture+' 枚精魄',i,false,after<0)}${p?'':action('hatch','孵化灵卵',i,true,!a.eggs[i]||!!a.hatch)}</div>
         <small>每档首通必得精魄，重刷首领也有机会获得。</small>
-      </div>`);
+      </div>${p?'</details>':''}`);
   }
-  function compare(){
+  function compare(fresh=false){
     const h=x().hatch;if(!h)return;
-    popup(petName(h.id)+' · 择灵',`<p>等级和进化阶段会保留，放归的一只留下灵果 ×1。</p>
-      <div class="desc"><strong>原灵宠</strong>${traits(x().pets[h.id])}</div>
-      <div class="desc"><strong>新孵化</strong>${traits(h)}</div>
-      <div class="actions">${action('adopt','保留原天赋',0)}${action('adopt','改用新天赋',1,true)}</div>`,'pickPet');
+    const old=x().pets[h.id],losesRare=old.rare&&!h.rare,prefs=fxPrefs?.()||{};
+    const animate=fresh&&!document.hidden&&!read().reduced&&!prefs.reduced;
+    const motion=animate?' data-motion="'+(prefs.eco||prefs.quality===0?'brief':'full')+'"':'';
+    const delta=d=>`<span class="petDelta" data-change="${d>0?'up':d<0?'down':'same'}">${d>0?'↑'+d:d<0?'↓'+(-d):'持平'}</span>`;
+    function choice(p,i){
+      const [name,key,v]=X.traits[p.trait];
+      const stat=(label,k)=>`<div class="petStat">${label}<b>${p[k]}</b>${i?delta(p[k]-old[k]):''}</div>`;
+      return `<section class="petChoice" data-pick="${i}"${p.rare?' data-rare':''}>
+        <h4>${i?'新灵宠':'原灵宠'}<span>${p.rare?'变异':'普通'}</span></h4>
+        <strong>${name}</strong>${G.affixes[key].label} +${v*(p.rare?2:1)}%
+        ${stat('资质','power')}${stat('成长','growth')}
+      </section>`;
+    }
+    popup(petName(h.id)+' · 灵宠洗练',`<div class="petDuel"${motion}${h.rare?' data-rare':''}>
+      <div class="petAura" aria-hidden="true"><i class="petHalo"></i>${buddyPic(h.id)}</div>
+      <div class="petPair">${choice(old,0)}${choice(h,1)}</div>
+      <p>保留等级、经验和进化，放归得 1 枚灵果</p>
+      ${losesRare?'<strong class="petCaution">换用普通灵宠将失去变异加成</strong>':''}
+      <div class="petPair">${action('adopt','保留原灵宠',0,losesRare)}${action('adopt','换用新灵宠',1,!losesRare)}</div>
+      ${petAgain(h)}
+    </div>`,'pickPet');
   }
   const F=G.Furnace;
   let bookTab=0,sourcePick=0,bagOrigin=false,order=null;
@@ -1058,7 +1101,7 @@ window.YunJourney=function({G,wild,read,panel,btn,chip,icon,beast,openView,popup
       ${X.pets.some(p=>p.mob===m.id&&p.z===z)?'<p class="jade">可结契 · 首次击败必得灵卵。</p>':''}
       <div class="actions">${btn('mode','返回路线','btn primary',z*4+tier)}</div>`);
   }
-  function handle(key,i){
+  function handle(key,i,target){
     const s=read(),a=x();
     if(key==='go')return jump(i);
     if(key==='donate'||key==='exchange')return orderDialog(key,i);
@@ -1106,7 +1149,35 @@ window.YunJourney=function({G,wild,read,panel,btn,chip,icon,beast,openView,popup
       if(!error)chosen=a.pets.find(p=>p?.wild)?.id??-1;
       return notify(error||'山路虽远，有缘再会。');
     }
-    if(key==='compare')return compare();
+    if(key==='compare'&&a.hatch){chosen=a.hatch.id;return compare()}
+    if(key==='petWash'||key==='petAgain'){
+      const again=key==='petAgain',before=a.hatch,dialog=document.getElementById('popup');
+      if(page!==2||chosen!==i||X.petWashCost(a,i)===null)return;
+      if(again?(!dialog.open||dialog.dataset.page!=='pickPet'||before?.id!==i||before.rare):(dialog.open||before))return;
+      // Never silently switch a button priced in eggs to spending cores.
+      if(String(X.petWashCost(a,i))!==target?.dataset.cost){
+        if(again)compare();
+        return notify('材料已变化，请核对本次消耗');
+      }
+      const msg=X.act(s,key,i);
+      if(a.hatch===before)return notify(msg);
+      compare(true);
+      return visual?.(key,i,msg);
+    }
+    if(key==='adopt'||key==='discardRare'){
+      const h=a.hatch,dialog=document.getElementById('popup'),confirm=key==='discardRare';
+      if(!h||!dialog.open||dialog.dataset.page!==(confirm?'discardRare':'pickPet')||!(i===0||i===1))return;
+      if(a.fruit>=1e12)return notify('灵果已满，请先使用灵果');
+      const old=a.pets[h.id],losesRare=i?old.rare&&!h.rare:h.rare&&!old.rare;
+      if(losesRare&&!confirm){
+        const rare=i?old:h;
+        return popup('放弃变异灵宠？',`<div class="desc"><strong>${petName(h.id)} · ${i?'原灵宠':'新灵宠'}</strong>${traits(rare)}</div>
+          <p>放归后只保留普通灵宠，无法找回这只变异灵宠。</p>
+          <div class="actions">${action('compare','返回对比',0,true)}${action('discardRare','确认放归变异',i)}</div>`,'discardRare');
+      }
+      if(confirm&&!losesRare)return;
+      key='adopt';
+    }
     if(key==='bossRecipe'&&X.bossGear[i])return jump(5,1,i);
     if(key==='forgeTab')return jump(5,i);
     if(key==='setForge'){forgeZone=i;return jump(5,0)}

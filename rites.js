@@ -307,6 +307,10 @@ function create({read,sound,icon,pet}){
     const gift=id=>root.YunRelicArt(id,x.relicBook?.skins[id]);
     if(/损毁|失控/.test(msg)){sound.hit('miss');notice('failure','炉火失控',icon(2),'材料损毁');return}
     if(/不足|尚未|未达|请先|不能|需要|上限|没有|不可/.test(msg)){sound.hit('miss');return}
+    if(k==='petWash'||k==='petAgain'){
+      if(x.hatch?.id===i&&/孵化成功|洗练成功/.test(msg))sound.petWash?.();
+      return;
+    }
     if(k==='hatch'&&/孵化成功|降生/.test(msg)){
       const baby=x.hatch||x.pets[i];
       cultivate({cue:'crack',second:baby?.rare?'gem':'pet',delay:.21});

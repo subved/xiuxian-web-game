@@ -602,9 +602,15 @@ function create(rewardDivisor=1){
     while(p.lv<cap&&p.xp>=petNeed(p)){p.xp-=petNeed(p);p.lv++}
     if(p.lv>=30)p.xp=0;
   }
+  const petMutation=.04;
   function petRoll(i,rng){
     return {id:i,power:50+pick(51,rng),growth:80+pick(71,rng),trait:pick(traits.length,rng),
-      rare:rng()<.04,lv:1,xp:0,evo:false};
+      rare:rng()<petMutation,lv:1,xp:0,evo:false};
+  }
+  // A stored egg replaces the entire capture cost. Wild companions have no egg pool.
+  function petWashCost(x,i){
+    if(!int(i,pets.length-1)||!x.pets[i]||x.pets[i].wild)return null;
+    return x.eggs[i]?0:pets[i].capture;
   }
   const buildCost=l=>Math.round(30*2.25**l);
   const buildSupply=l=>[0,1,2,4,8,20,40,80,150,300][l]||0;
@@ -699,7 +705,7 @@ function create(rewardDivisor=1){
     return '吞噬 '+list.length+' 件装备，器韵 +'+gain;
   }
   // All costs and prerequisite checks happen before consuming any resource.
-  function act(s,key,i=key==='awaken'?s.paths.artifact:0,rng=Math.random){
+  function act(s,key,i=key==='awaken'?s.paths.artifact:(key==='petWash'||key==='petAgain')?-1:0,rng=Math.random){
     const x=s.paths,sect=s.sect;
     if(!int(i,100))return '操作无效';
     switch(key){
@@ -734,16 +740,28 @@ function create(rewardDivisor=1){
         if(x.eggs[i]>=1e12)return '灵卵已满';
         x.cores[d.z]-=d.capture;x.eggs[i]++;return '捕获灵卵 ×1';
       }
-      case 'hatch':{
-        if(x.hatch)return '请先决定新灵宠的去留';
-        if(!x.eggs[i])return '没有该灵卵';
-        x.eggs[i]--;const baby=petRoll(i,rng);
+      case 'petAgain':case 'petWash':case 'hatch':{
+        const again=key==='petAgain';
+        if(again){
+          if(x.hatch?.id!==i)return '请重新查看待选灵宠';
+          if(x.hatch.rare!==false)return '请先决定变异灵宠的去留';
+          if(x.fruit>=1e12)return '灵果已满';
+        }else if(x.hatch)return '请先决定新灵宠的去留';
+        const cost=key==='hatch'?0:petWashCost(x,i);
+        if(cost===null)return '仅已孵化的灵宠可洗练';
+        if(!cost&&!x.eggs[i])return '没有该灵卵';
+        const z=pets[i].z;
+        if(cost&&x.cores[z]<cost)return '需 '+cost+' 枚'+G.zones[z].prefix+'精魄';
+        const baby=petRoll(i,rng);
+        if(cost)x.cores[z]-=cost;else x.eggs[i]--;
+        if(again)x.fruit++;
         if(x.pets[i]){x.hatch=baby;return '孵化成功，请对比天赋'}
         x.pets[i]=baby;if(x.companion<0)x.companion=i;
         return (baby.rare?'变异灵宠降生！':'孵化成功')+(x.companion===i?' · 已出战':'');
       }
       case 'adopt':{
         if(!x.hatch)return '没有待选灵宠';
+        if(x.fruit>=1e12)return '灵果已满';
         const n=x.hatch.id,old=x.pets[n];
         if(i)x.pets[n]={...x.hatch,lv:old.lv,xp:old.xp,evo:old.evo};
         x.hatch=null;x.fruit++;return '已保留'+(i?'新':'原')+'天赋，灵果 +1';
@@ -972,7 +990,7 @@ function create(rewardDivisor=1){
     b.reward.stones=r.stones;b.reward.kills=1;b.wins=1;
   }
   return {bind:api=>{G=api;T.bind(api)},wares,marketLimits,allowance,sellable,trade,buildSupply,temperQuote,init,valid,validGear,migratePetTraits,pets,traits,instincts,insight,buildings,styles,ranks,rankLevel,rankCost,
-    adoptWild,teachWild,releaseLock,releaseWild,wildCap,wildFull,validWildBindings,
+    adoptWild,teachWild,releaseLock,releaseWild,wildCap,wildFull,validWildBindings,petMutation,petWashCost,
     ...T.api,record,beginLegacy:T.begin,finishLegacy:T.finish,cauldronGuard,
     battlePills,pillGroups,pillGroup,pillBonus,activePill,attackPill,defensePill,goldPill,goldGuard,activatePill,restoreBattlePills,
     shop,sectQuote,sectTrade,migrateResources,medicines,basicHerbs,fires,grades,alchemyRank,brewOdds,brewQuote,brewBatch,medicineStop,drink,reserves,targets,autoYield,attunements,attuneCosts,attuneQuote,canAttune,attuneEffect,attuneText,sets,bossGear,bossRecipe,oreTrade,smithIron,towerMods,maxFloor,names,scenery,dress,validCollection,setCounts,resonantSet,setGift,schoolsBySet,add,petNeed,feedCost,canFeed,buildCost,

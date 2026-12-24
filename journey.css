@@ -110,6 +110,27 @@ dialog[data-page="offline"] .facts span{flex-wrap:wrap}
 .petMain h3 small{white-space:nowrap;color:var(--warm);font-size:.83rem}
 .petMain p{margin:6px 0;font-size:.91rem}
 .petMain .supplies{margin:5px 0 0;padding:2px;background:transparent;justify-content:flex-start;gap:6px 12px}
+.petWash,.petAgain{display:flex;align-items:center;justify-content:space-between;gap:8px;font-variant-numeric:tabular-nums}
+.petWash{padding:8px 12px;border:1px solid #8caca387;border-radius:8px;background:linear-gradient(104deg,#e6efe6,#f7f4e8);color:var(--pine);font-size:.94rem}
+.petWash small{display:block;font-size:.8rem}
+.petWash .btn,.petAgain .btn{min-height:44px;padding-inline:14px;flex-shrink:0}
+.petAgain strong{color:#854718}
+.petAgain{min-height:44px;margin-top:9px;font-size:.85rem;color:var(--muted);justify-content:center;flex-wrap:wrap;gap:4px 10px}
+.petAgain .btn{color:var(--pine);border-color:#96ada2;background:#f7faf1}
+.petAgain small{font-size:.79rem}
+.petOwned .petPicture{width:clamp(74px,24vw,110px)}
+.petSkills summary small{float:right;font-size:.84rem;color:var(--muted)}
+.petSkills p{font-size:.88rem;padding-bottom:6px}
+.petSkills+.petTrain .jMeter{margin-top:0}
+.petSource>summary{padding:10px 0;color:var(--pine);cursor:pointer;font-size:.91rem}
+@media(max-width:420px){
+ .petOwned .petPicture{width:23%}
+ .petOwned .jTrait{letter-spacing:0}
+ .petWash{font-size:.84rem;padding:7px 8px;gap:4px}
+ .petWash small{font-size:.74rem}
+ .petWash .btn,.petAgain .btn{font-size:.81rem;padding-inline:8px}
+ .petAgain .btn{flex-grow:1}
+}
 .petTrain{text-align:center;color:var(--muted);padding-bottom:5px}
 .petTrain .actions{margin-top:8px}
 .towerCover{padding:20px;justify-content:center;gap:24px}
@@ -1044,3 +1065,53 @@ dialog[data-page="rates"] .popbody{padding:15px 18px 18px}
  .heartInsight{font-size:.78rem}
  .heartActions .btn{min-height:42px}
 }
+
+/* 灵宠洗练。聚灵只在新结果出现时播放一次，选择始终可用。 */
+dialog[data-page=pickPet] .popbody{padding:5px clamp(12px,4vw,22px) 18px}
+dialog[data-page=pickPet] .popTitle h3{font-size:clamp(1rem,5.2vw,1.32rem);letter-spacing:.07em}
+.petDuel{--aura:#478779;--halo:#9dccb8;text-align:center;font-variant-numeric:tabular-nums}
+.petDuel[data-rare]{--aura:#ba701a;--halo:#ffcf6f}
+.petAura{display:grid;place-items:center;height:clamp(92px,16dvh,124px);position:relative;isolation:isolate;overflow:hidden;pointer-events:none}
+.petAura::before,.petAura::after,.petAura>i{grid-area:1/1}
+.petAura::before{content:"";width:95%;height:100%;background:radial-gradient(ellipse closest-side,var(--halo),transparent),linear-gradient(90deg,transparent,var(--aura),transparent) center/100% 1px no-repeat}
+.petAura::after{content:"";width:5px;height:5px;background:var(--aura);box-shadow:-56px 56px var(--aura),56px -56px var(--aura),-44px 44px 0 1px var(--halo),44px -44px 0 1px var(--halo);transform:rotate(45deg);z-index:-1}
+.petHalo{position:absolute;height:81%;aspect-ratio:1;border:1px solid var(--aura);border-radius:50%;box-shadow:inset 0 0 10px var(--halo),0 0 16px var(--halo)}
+.petHalo::before,.petHalo::after{content:"";position:absolute;inset:-6%;border:2px solid transparent;border-block-color:var(--aura);border-radius:50%;transform:rotate(45deg)}
+.petHalo::after{transform:rotate(-45deg);border-width:1px}
+.petAura :is(.cub,.beast){width:auto;height:71%;position:relative;border-radius:50%;box-shadow:0 0 0 2px var(--paper),0 0 0 3px var(--aura)}
+.petPair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:clamp(6px,2.5vw,12px)}
+.petChoice{border-radius:8px;border:1px solid var(--line);background:var(--paper);font-size:clamp(.82rem,4vw,.94rem);padding:9px clamp(7px,2.4vw,14px)}
+.petChoice[data-pick="1"]{background:linear-gradient(160deg,#ddede4,#fcfbf2);border-color:#8db6a8}
+.petChoice[data-rare]{background:linear-gradient(160deg,#ffe6af,#fffcf0 86%);border-color:#c49a52}
+.petChoice h4{display:flex;align-items:center;justify-content:center;gap:6px;color:var(--muted);font:inherit}
+.petChoice h4 span{font-size:.78rem;color:var(--pine);background:#e0e7dd;padding:0 6px;border-radius:4px}
+.petChoice[data-rare] h4 span{background:#965010;color:#fff9e1}
+.petChoice strong{display:block;margin-top:5px;font-size:1.2rem;color:var(--pine)}
+.petChoice[data-rare] strong{color:#88450e}
+.petStat{display:flex;align-items:center;gap:5px;padding-block:2px;color:var(--muted)}
+.petStat:first-of-type{margin-top:8px;padding-top:7px;border-top:1px solid var(--line2)}
+.petStat b{margin-left:auto;font-family:var(--sans);font-size:1.06em;color:var(--ink)}
+.petDelta{min-width:2.3em;font-size:.94em}
+.petDelta[data-change=up]{color:var(--jade);font-weight:600}
+.petDelta[data-change=down]{color:var(--red);font-weight:600}
+.petDuel p{font-size:clamp(.78rem,3.6vw,.89rem);color:var(--muted);margin:10px 0}
+.petCaution{display:block;color:var(--red);margin:0 0 10px;font-size:.94rem}
+.petPair .btn{min-height:44px;padding-inline:4px;font-size:clamp(.88rem,4vw,.98rem)}
+@media(max-height:610px){
+  .petAura{height:72px}
+  .petChoice{padding-block:5px}
+  .petChoice strong{margin-top:0}
+  .petStat:first-of-type{margin-top:3px;padding-top:3px}
+  .petDuel p{margin:6px 0}
+}
+@media(prefers-reduced-motion:no-preference){
+  .petDuel[data-motion=brief] .petHalo{animation:petGather .22s ease-out}
+  .petDuel[data-motion=full] .petHalo{animation:petGather .75s ease-out}
+  .petDuel[data-motion=full] .petAura::after{animation:petSparks .82s ease-out}
+  .petDuel[data-motion=full] .petAura :is(.cub,.beast){animation:petArrive .55s ease-out}
+  .petDuel[data-motion=full][data-rare] .petChoice[data-pick="1"]{animation:petGilt .92s ease-out}
+}
+@keyframes petGather{from{transform:scale(1.45) rotate(-125deg);opacity:0}55%{transform:scale(.84) rotate(-48deg);opacity:1}to{transform:none}}
+@keyframes petSparks{from{transform:rotate(45deg) scale(1.7);opacity:0}45%{transform:rotate(45deg) scale(.42);opacity:1}70%{transform:rotate(45deg) scale(1.18)}}
+@keyframes petArrive{from{transform:scale(.7) translateY(18%);opacity:.1}65%{transform:scale(1.05) translateY(-3%)}}
+@keyframes petGilt{45%{box-shadow:0 0 12px var(--halo),inset 0 0 22px #ffe693}}

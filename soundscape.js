@@ -29,6 +29,7 @@ function create(){
   let ready=false,disabled=false,playing='',ambience='',miss=false,reduceMix=false,dungeonMuted=false;
   let idleStart=0,duckUntil=0,bossSince=null,bossZone=-1,nextAccent=0,mixKey='';
   let lastDing=-100,queued='',destroyed=false,forgeVoice=null;
+  let washClip,washVoice,washRequest;
   const bank=new Map(),last=new Map(),positions=new Map(),shots=new Set(),training=new Map();
   let seed=0x72756e65;
   const jitter=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/2147483648-1);
@@ -108,6 +109,7 @@ function create(){
     else src.connect(amp);
     src.onended=()=>{
       if(forgeVoice?.src===src)forgeVoice=null;
+      if(washVoice?.src===src)endWash();
       training.delete(amp);shots.delete(src);src.disconnect();amp.disconnect();stereo?.disconnect();
     };
     src.start(t);
@@ -182,8 +184,39 @@ function create(){
       a.linearRampToValueAtTime(1,t+.51);
     }
   }
-  // A new action can retire an effect without touching music, battle or ambient sound.
+  // A single recorded flourish shares the music slider. Leave the scene deck
+  // running quietly below it so picking a result never restarts the score.
+  function endWash(stop=false){
+    washRequest=null;
+    if(!washVoice)return;
+    if(stop){ramp(washVoice.amp,0,.035);washVoice.src.stop(ctx.currentTime+.04)}
+    washVoice=null;
+    if(deck)ramp(deck.bus,deck.level,.24);
+  }
+  async function petWash(){
+    const allowed=()=>ctx&&!disabled&&!destroyed&&!document.hidden&&ctx.state!=='closed'&&
+      latest?.view==='journey'&&!latest.preview&&latest.settings.music&&!latest.state.quiet;
+    if(!allowed())return;
+    endWash(true);
+    const request={at:ctx.currentTime};
+    washRequest=request;
+    try{
+      const path=(document.documentElement?.dataset.edition==='pixi'?'../':'')+'art/pet-wash.mp3';
+      washClip??=root.fetch(path,{credentials:'omit'}).then(res=>{
+        if(!res.ok)throw Error('pet-wash');
+        return res.arrayBuffer();
+      }).then(data=>ctx.decodeAudioData(data)).catch(()=>{washClip=null});
+      const buf=await washClip;
+      // Cache a late download for next time instead of playing after dismissal.
+      if(!buf||request!==washRequest||!allowed()||ctx.currentTime-request.at>1.5)return;
+      washVoice=play(buf,channels.music,ctx.currentTime,.68);
+      shots.add(washVoice.src);
+      if(deck)ramp(deck.bus,deck.level*.2,.07);
+    }catch{/* Music is optional on unsupported browsers and offline. */}
+  }
+  // A new action retires any pending or playing training cue.
   function stopTraining(){
+    endWash(true);
     for(const {amp,src} of training.values()){
       ramp(amp,0,.012);src.stop(ctx.currentTime+.015);
       if(forgeVoice?.src===src)forgeVoice=null;
@@ -240,6 +273,7 @@ function create(){
   function pause(){
     disabled=true;
     if(!ctx)return;
+    endWash(true);
     for(const shot of shots)shot.stop();
     shots.clear();training.clear();last.clear();lastDing=-100;forgeVoice=null;
     if(ctx.state==='running')ctx.suspend().catch(()=>{});
@@ -249,6 +283,7 @@ function create(){
     if(!ctx||destroyed)return;
     const {state:s,view,boss,weather,settings:o,paused,preview,cinema}=request;
     if(paused||s.quiet||document.hidden){if(!disabled||ctx.state==='running')pause();return}
+    if(!o.music||view!=='journey'||preview)endWash(true);
     disabled=false;
     if(ctx.state==='suspended')ctx.resume().catch(()=>{});
     const now=ctx.currentTime;
@@ -336,7 +371,7 @@ function create(){
       if(queued){const k=queued;queued='';hit(k,'ding',.79)}
     }
   }
-  return {interact,sync,hit,stopTraining,combat,worldCombat,duck(sec){if(ctx)duckUntil=ctx.currentTime+sec},
+  return {interact,sync,hit,petWash,stopTraining,combat,worldCombat,duck(sec){if(ctx)duckUntil=ctx.currentTime+sec},
     offline(k){
       if(latest?.state.quiet||latest?.paused||latest?.settings.ding===0)return;
       if(!ctx||disabled||document.hidden)queued=k;

@@ -12,7 +12,7 @@ async function get(path) {
   const res=await fetch(origin+path,{redirect:'error',headers:{Origin:sites[0]},signal:AbortSignal.timeout(20000)});
   assert.equal(res.status,200,path);
   assert.equal(res.headers.get('access-control-allow-origin'),'*',path);
-  const mime={js:['application/javascript','text/javascript'],css:['text/css'],png:['image/png'],webp:['image/webp'],json:['application/json']};
+  const mime={mp3:['audio/mpeg'],js:['application/javascript','text/javascript'],css:['text/css'],png:['image/png'],webp:['image/webp'],json:['application/json']};
   assert.ok(mime[path.split('.').at(-1)].includes(res.headers.get('content-type')?.split(';')[0]),path);
   return res;
 }

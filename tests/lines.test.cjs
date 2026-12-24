@@ -31,8 +31,12 @@ function request(pathname,destination='image',extra={}){
   return {method:'GET',headers:new Headers(),mode:destination==='document'?'navigate':'no-cors',
     url:new URL(pathname,common.sites[0]).href,destination,...extra};
 }
-test('换线只允许本站公开首页、带指纹的包和游戏图片，测速、登录及账户数据保持原请求',()=>{
+test('换线只允许本站公开首页、带指纹的包、游戏图片和洗练短曲，测速、登录及账户数据保持原请求',()=>{
   const classify=(...args)=>common.assetKind(request(...args),common.sites[0]);
+  assert.equal(classify('/art/pet-wash.mp3',''),'audio');
+  for(const url of ['/art/unknown.mp3','/art/pet-wash.mp3?key=1','https://example.com/art/pet-wash.mp3'])
+    assert.equal(classify(url,''),undefined);
+  assert.equal(classify('/art/pet-wash.mp3','',{headers:new Headers({Range:'bytes=1-4'})}),undefined);
   assert.equal(classify('/','document'),'html');
   assert.equal(classify('/index.html','document'),'html');
   for(const file of ['bonds/v20.11/p17.webp','bonds/garden/abcd/1.webp','dot/h0.webp?v=v20.38','entry-9.webp'])

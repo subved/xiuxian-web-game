@@ -1831,7 +1831,7 @@ function act(a,id,target){
   }
   if(a.startsWith('wild-'))return W?.handle(a.slice(5),id);
   if(view==='pills'&&dan.handle(a,id))return;
-  if(a.startsWith('x-'))return J.handle(a.slice(2),id);
+  if(a.startsWith('x-'))return J.handle(a.slice(2),id,target);
   if(pages.has(a)){openView(a);return}
   switch(a){
     case 'pillTab':openView('pills',id);break;
@@ -2224,12 +2224,21 @@ const browse=new Set(('recycle recycleRule oneRecycle home zones travel adventur
   'heartToggle heartPreview pillTab battleDoses askCraft x-askBrew x-attune x-exchange x-donate x-orderSize filter collection plans cores zone bagPage detail gearPlan vault relicGuide relicJump mode import export raw-main raw-back new-save '+
   'y-gallery y-enlarge y-browse y-whispers y-whisper y-whisperReply y-heart y-heartEnter y-heartChoice y-heartAgain y-read y-extra y-archive y-tab y-close y-intro y-introReply '+
   'y-filter y-choose y-shop y-links y-hero y-fast y-report y-worldList y-pickWorld y-rewardList y-focusMember y-swapMember y-starView y-starRewards y-starBook').split(' '));
+// A second tap can land on a newly drawn choice, or spend another egg.
+let petTap;
+function duplicatePetTap(evt){
+  if(!evt.detail)return false;
+  if(petTap&&evt.timeStamp-petTap.time<300&&Math.hypot(evt.clientX-petTap.x,evt.clientY-petTap.y)<22)return true;
+  petTap={time:evt.timeStamp,x:evt.clientX,y:evt.clientY};
+  return false;
+}
 document.addEventListener('click',evt=>{
   if(dan?.suppress(evt)||replayQueue.length)return;
   if(evt.target===el){const r=el.getBoundingClientRect();if(evt.clientX<r.left||evt.clientX>r.right||evt.clientY<r.top||evt.clientY>r.bottom){FX?.cancelCue?.();close()}return}
   const b=evt.target.closest('button[data-a]');if(!b||b.disabled)return;
   if(blocked&&!el.contains(b))return;
   if(b.dataset.a.startsWith('fate')&&duplicateFateTap(evt,b.dataset.a))return;
+  if(['x-petWash','x-petAgain','x-adopt','x-discardRare','x-compare'].includes(b.dataset.a)&&duplicatePetTap(evt))return;
   if(b.dataset.a==='resume'){location.reload();return}
   if(b.dataset.a==='lines'){window.YunLines?.open();return}
   if(paused)return;

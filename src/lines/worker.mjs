@@ -106,7 +106,7 @@ async function serve(request,kind) {
       // Do not silently treat a 404, a login page or a corrupt script as a hit.
       const {body,type}=await download(target+path,kind,stop.signal,false,id===mirrorLine?pin:'');
       return new Response(body,{headers:{
-        'Content-Type':type+(kind==='image'?'':'; charset=utf-8'),
+        'Content-Type':type+(kind==='image'||kind==='audio'?'':'; charset=utf-8'),
         'X-Content-Type-Options':'nosniff',
         'Cache-Control':html?'no-cache':'private, max-age=0'
       }});
