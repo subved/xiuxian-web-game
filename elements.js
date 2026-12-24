@@ -364,5 +364,139 @@ function paint(g,fx,t,hero,foe,small=false,particles=1){
   }
   g.restore();
 }
-root.YunElements={paint,visible,label};
+// 功法页。两枚字印由界面绘制。所有轨迹只使用传入的归一化时间，
+// 因此暂停、缩放与静态预览都可直接重绘，无需重建粒子或读取战斗状态。
+function paintSeal(g,arts,t,width,height,small=false){
+  if(!arts||!(width>0&&height>0)||!Number.isFinite(t))return;
+  const {link,chain}=arts,pair=chain==='echo'?'03':chain;
+  const from=link?.from??Number(pair?.[0]),to=link?.to??Number(pair?.[1]);
+  if(!hues[from]||!hues[to])return;
+  t=sat(t);
+  const side=width*.37-(width<200?14:24),r=Math.min(height*.43,side*.72);
+  if(r<1)return;
+  const a=hues[from],b=hues[to],kind=link?.kind;
+  const meet=kind==='grow'?.4:.35,bloom=out(sat((t-meet+.055)/.35));
+  g.save();g.translate(width/2,height/2);g.lineCap=g.lineJoin='round';
+  function ink(col,w,alpha){
+    g.globalAlpha=alpha;g.strokeStyle=col;g.lineWidth=w;g.stroke();
+  }
+  function dot(x,y,d,col){
+    g.beginPath();g.arc(x,y,d,0,tau);g.fillStyle=col;g.fill();
+  }
+  // A sword point, leaf, shard of amber, drop or ember leads each stream.
+  function seed(id,x,y,angle,size){
+    g.save();g.translate(x,y);g.rotate(angle);g.scale(size,size);
+    g.beginPath();g.moveTo(1,0);
+    switch(id){
+      case 0:g.lineTo(-.7,-.25);g.lineTo(-1.2,0);g.lineTo(-.7,.25);break;
+      case 1:g.quadraticCurveTo(-.3,-1.2,-1,0);g.quadraticCurveTo(.3,1.2,1,0);break;
+      case 2:g.lineTo(.2,-.7);g.lineTo(-.8,-.4);g.lineTo(-1,.3);g.lineTo(.3,.66);break;
+      case 3:g.bezierCurveTo(.3,-1.4,-.7,-.18,-1.6,0);g.bezierCurveTo(-.7,.18,.3,1.4,1,0);break;
+      case 4:g.bezierCurveTo(.2,-1.2,-.1,-.15,-1.8,-.4);
+        g.quadraticCurveTo(-1,.2,-.35,.26);g.lineTo(-.8,.55);g.quadraticCurveTo(.65,.8,1,0);break;
+    }
+    g.closePath();g.fillStyle=hues[id];g.fill();
+    g.beginPath();g.moveTo(-.62,0);g.lineTo(.67,0);ink(pearl,.14,1);g.restore();
+  }
+  function stream(sign,id){
+    const col=hues[id],source=sign<0;
+    const delay=kind==='grow'&&!source?.08:0;
+    const p=sat((t-delay)/(meet-delay));
+    // 相生向受生方流动，相克以主克一方破阵，同源与连招从两端合拢。
+    const bend=kind==='counter'?(source?.28:.72):kind==='same'?.58:.76;
+    const y=u=>r*sign*sin(pi*u)*(bend+.14*sin(tau*u+id));
+    const x=u=>sign*side*(1-u);
+    const steps=small?10:20;
+    for(const lane of small?[1]:[1,-.56]){
+      g.beginPath();
+      for(let j=0;j<=steps;j++){
+        const u=p*j/steps;
+        if(j)g.lineTo(x(u),lane*y(u));else g.moveTo(x(u),0);
+      }
+      const alpha=(lane===1?.85:.41)*(1-.64*bloom);
+      if(!small)ink(col,5,alpha*.21);
+      ink(col,1.2,alpha);
+    }
+    const count=small?3:8;
+    for(let j=0;j<count;j++){
+      const u=p-j*.054;
+      if(u<=0||bloom>=1)continue;
+      g.globalAlpha=(1-bloom)*(1-j/count);
+      if(j)dot(x(u),y(u)+sin(j*17+9*t)*j*.88,2-j/count,col);
+      else seed(id,x(u),y(u),Math.atan2(y(u)-y(u-.01),-sign*side*.01),Math.min(r*.18,side*u*.54));
+    }
+    if(bloom){
+      const u=1-.8*bloom;
+      g.globalAlpha=.86*bloom;
+      if(kind==='grow'&&!source)seed(to,x(u),y(u),Math.atan2(y(u)-y(u+.01),side*.01),r*.15);
+      else if(kind==='counter'&&!source)seed(from,x(u),y(u),0,r*.16);
+      else dot(x(u),y(u),2,col);
+    }
+  }
+  stream(-1,from);stream(1,to);
+  if(bloom){
+    const turn=(1-bloom)*(kind==='counter'?.55:1.24);
+    const radius=r*(.58+.42*bloom),glint=sin(bloom*pi);
+    if(!small){
+      const glow=g.createRadialGradient(0,0,0,0,0,r*1.16);
+      glow.addColorStop(0,pearl);glow.addColorStop(.42,b);glow.addColorStop(1,a+'00');
+      g.globalAlpha=.18*bloom+.35*glint;g.fillStyle=glow;g.fillRect(-r*1.16,-r*1.16,r*2.32,r*2.32);
+    }
+    for(let j=0;j<10;j++){
+      const angle=j*pi/5-turn,colour=cos(angle)<0?a:b;
+      g.beginPath();g.arc(0,0,radius,angle-.26,angle+.26);ink(colour,1.2,.62*bloom);
+      g.globalAlpha=bloom;
+      dot(radius*cos(angle),radius*sin(angle),j%2?1:1.85,j%2?colour:pearl);
+      if(!small&&glint>.01){
+        const d=r*(.19+.8*bloom),y=sin(angle)*d;
+        dot(cos(angle)*d*1.35,y,2.4*glint,colour);
+      }
+    }
+    // Follow the battle glyph's attack, then settle on its resolved pose before
+    // the battle fade. Keep room for the taller lightning and armoured seals.
+    const p=sat((t-meet)/(.99-meet)),u=.66*(1-(1-p)**2);
+    const tall=chain==='23'||chain==='34',wide=chain==='04'||chain==='24';
+    // The five stones in 土克水 descend from above the actor's normal bounds.
+    const size=tall?.54:wide?.58:chain==='03'?.63:kind==='counter'&&from===2?.53+.21*sat((u-.2)*5):.74;
+    const center={x:chain==='03'?r*.31:0,y:tall?r*.19:chain==='03'?r*.13:0,r:r*size*(.39+.61*bloom)};
+    g.globalAlpha=bloom;
+    if(chain==='echo'){
+      paint(g,arts,u*.78,{x:-.31*r,y:.56*r,r:.51*r},{x:.24*r,y:.11*r,r:.51*r},small,.6);
+    }else paint(g,arts,link?u*.84:.14+u*.79,center,center,small,.6);
+  }
+  g.restore();
+}
+// One catalogue for the spellbook, the practice arena and their return links.
+// Reversed slot orders resolve to one entry. The game supplies the actual direction.
+const catalogs=new WeakMap();
+function catalog(G){
+  if(catalogs.has(G))return catalogs.get(G);
+  const chains=Object.keys(G.duos).sort().map(chain=>{
+    const [name,effect]=G.duos[chain];
+    const pair=[...chain].map(i=>G.schools[i].element).join('');
+    const item={name,title:pair+' · '+name,effect,arts:{chain}};
+    if(chain==='03')Object.assign(item,{follow:{chain:'echo'},legends:['凝聚剑影','普攻追击']});
+    if(chain==='34')Object.assign(item,{follow:{chain,hot:true},legends:['水雾护体','灼烧爆发']});
+    return item;
+  });
+  const all=[];
+  for(let i=0;i<G.schools.length;i++)for(let j=i;j<G.schools.length;j++){
+    const link=G.resonance([G.schoolArts[i][0].id,G.schoolArts[j][Number(i===j)].id]);
+    all.push({name:link.name,title:link.name,effect:link.effect,arts:{link}});
+  }
+  const groups=[chains,...['same','grow','counter'].map(kind=>all.filter(v=>v.arts.link.kind===kind))];
+  const byId=new Map();
+  groups.forEach((rows,section)=>rows.forEach((row,index)=>{
+    const {link,chain}=row.arts;
+    const from=link?.from??Number(chain[0]),to=link?.to??Number(chain[1]);
+    const id=chain?100+Number(chain):10*from+to;
+    Object.assign(row,{id,from,to,section,index});
+    byId.set(id,row);
+    if(link)byId.set(10*to+from,row);
+  }));
+  const book={groups,get:id=>byId.get(id)};
+  catalogs.set(G,book);
+  return book;
+}
+root.YunElements={paint,visible,label,paintSeal,catalog};
 })(window);

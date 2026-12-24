@@ -356,8 +356,66 @@ body[data-motion=off] #liveArena .health i{transition:none}
 @media(max-width:410px){.yunSlots{grid-template-columns:1fr}.yunSlot{display:grid;grid-template-columns:1fr auto;padding:9px 11px}.yunSlot b{font-size:.94rem;text-align:right}.yunSlot time,.yunSlot span{grid-column:1/-1}}
 
 /* 五行合参 · keep the stage mounted when changing cards. */
-.artDemoLink{display:flex;justify-content:space-between;align-items:center;gap:4px;margin:12px 0 5px}
-.artDemoLink h4{margin:0}
+/* 同一组字印用于功法栏与五行合参，画布只在触发时绘制。 */
+.sealTone0{--tone:#ffdb81}.sealTone1{--tone:#86efad}.sealTone2{--tone:#ffc18b}.sealTone3{--tone:#89e6ff}.sealTone4{--tone:#ff9264}
+.miniSeal,.sealStage{position:relative;display:block;isolation:isolate;border-radius:7px}
+.miniSeal canvas,.sealStage canvas{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.sealDisc{--size:clamp(32px,10vw,43px);display:grid;place-items:center;position:absolute;top:50%;left:13%;transform:translate(-50%,-50%);height:var(--size);width:var(--size);color:var(--tone);background:radial-gradient(#345155,#162f33);font:600 calc(var(--size)*.6)/1 var(--serif);border:1px solid var(--tone);border-radius:50%;text-shadow:0 0 8px #111c22;box-shadow:0 2px 9px #071e23,0 0 19px -6px var(--tone)}
+.sealDisc:after{content:"";position:absolute;inset:-5px;border-radius:50%;border:1px dashed var(--tone);opacity:.55}
+.sealDisc:last-of-type{left:87%}
+.castPanel .castLink{display:flex;align-items:center;gap:8px}
+.castLink>span{flex:1}
+.miniSeal{width:clamp(102px,28vw,153px);height:54px;flex-shrink:0;background:radial-gradient(ellipse,#3b6262,#14373f);box-shadow:inset 0 0 0 1px #cdce9e45}
+.miniSeal .sealDisc{--size:21px;font-size:14px}
+.miniSeal .sealDisc:after{inset:-3px}
+.castEffect{font-size:.86rem;line-height:1.42;margin-top:5px;color:#f6f1df}
+.comboHint{display:flex;align-items:center;flex-wrap:wrap;gap:6px;margin-top:3px}
+.comboPick{padding:2px 7px;min-height:34px;color:#ffe4a6;font-weight:600;text-decoration:underline;text-decoration-color:#c8b27f77;text-underline-offset:4px}
+#phaseBook{font-variant-numeric:tabular-nums}
+.sealStage{height:clamp(98px,15.4dvh,130px);background:radial-gradient(ellipse at 50% 106%,#295258,transparent 68%),linear-gradient(135deg,#13313e,#1e4147 43%,#102633);box-shadow:inset 0 0 0 1px #28413f,inset 0 0 0 4px #1c373c,inset 0 0 0 5px #b4935a70}
+.sealStage:before,.sealStage:after{position:absolute;content:"";pointer-events:none;inset:0 5%;background:radial-gradient(circle closest-side,#d8c393 98%,transparent) center top/6px 9px no-repeat,radial-gradient(circle closest-side,#d8c393 97%,transparent) center bottom/6px 9px no-repeat}
+.sealStage:after{inset:0 8%;background-size:2px 9px}
+.sealCaption{position:absolute;left:9px;bottom:7px;font-size:.74rem;color:#f4dfb3}
+.sealInfo{padding:5px 2px 8px}
+.sealControls{display:flex;align-items:center;gap:6px;min-height:37px}
+.sealControls h4{font:600 clamp(.97rem,4.2vw,1.17rem)/1.4 var(--serif);color:var(--pine);margin:0}
+.sealControls small{font-size:.76rem;color:var(--jade);margin-right:auto}
+.sealControls .link{padding-inline:5px;font-size:.85rem}
+.sealControls .btn{font-size:.82rem;padding:5px 9px}
+.sealControls button[hidden]{display:none}
+#sealEffect{font-size:.9rem;color:#435f57;line-height:1.48;min-height:3em}
+.sealRow,.sealChains{display:grid;gap:5px;grid-template-columns:repeat(5,minmax(0,1fr))}
+.sealRow{grid-template-columns:2.2em repeat(5,minmax(0,1fr));align-items:center;margin-bottom:5px}
+.sealRow>b,.sealChainTitle>b{color:var(--pine);font:600 .94rem/1.25 var(--serif)}
+.sealRow button,.sealChains button{position:relative;min-height:41px;border:1px solid #b6c5b9;border-radius:6px;background:#fffdf5;font:600 clamp(.81rem,3.7vw,.96rem)/1.32 var(--serif);color:var(--el);white-space:nowrap}
+.sealChainTitle{display:flex;align-items:center;justify-content:space-between;border-top:1px solid var(--line);padding:10px 0 7px;color:var(--muted)}
+.sealChains button{flex-direction:column;color:var(--pine);padding:2px 0}
+.sealChains small{display:block;font:400 .77rem/1.2 var(--sans);color:var(--muted)}
+#phaseBook button.inKit{border-color:#b4822e;box-shadow:inset 0 0 0 1px #efd291}
+#phaseBook button.inKit:after{content:"";width:6px;height:6px;position:absolute;top:2px;right:2px;clip-path:polygon(0 0,100% 0,100% 100%);background:#c0862d}
+#phaseBook button[aria-pressed=true]{background:linear-gradient(135deg,#315c58,#143f47);color:#ffecba;border-color:#154944}
+#phaseBook button[aria-pressed=true] small{color:#ecf4e1}
+.phaseRules summary{font-size:.91rem;color:var(--pine);cursor:pointer;padding:12px 0}
+.phaseRules+.actions{margin-top:4px}
+@media(max-width:380px){
+ .castPanel .castLink{gap:5px;font-size:.8rem}
+ .miniSeal{width:96px;height:51px}
+ .castPanel .castLink .link{font-size:.82rem;padding-inline:0}
+ .sealRow,.sealChains{gap:3px}
+ .sealRow{grid-template-columns:30px repeat(5,minmax(0,1fr))}
+ .sealRow>b{font-size:.85rem}
+ .sealControls{gap:3px}
+ .sealControls .btn{padding-inline:5px}
+ .sealControls small{font-size:.71rem}
+ #sealEffect{font-size:.84rem}
+}
+@media(max-height:630px){
+ .sealStage{height:88px}
+ .sealRow button{min-height:36px}
+ .sealChains button{padding-block:2px}
+ .sealInfo{padding-block:3px}
+ .sealChainTitle{padding:5px 0}
+}
 .artGallery #artText{margin:5px 0 10px;font-size:.94rem;line-height:1.52;min-height:3.05em;color:#365650}
 .artGallery .avLabel{margin-top:10px}
 .artGallery #artName{font:700 1.16rem/1.4 var(--serif);color:var(--pine)}

@@ -235,25 +235,12 @@ function create({get,btn,icon,pet,popup,notify,forgeNotice,toggle,close,G}){
   // Browse the same immutable relations and chain descriptions as the resolver.
   // The only state here is the selected card. Never advance a real encounter.
   let categories,section=0,choice=0;
-  function artGallery(){
-    const chains=Object.keys(G.duos).sort().map(chain=>{
-      const [name,effect]=G.duos[chain];
-      const pair=[...chain].map(i=>G.schools[i].element).join('');
-      const item={name,title:pair+' · '+name,effect,arts:{chain}};
-      if(chain==='03')Object.assign(item,{follow:{chain:'echo'},legends:['凝聚剑影','普攻追击']});
-      if(chain==='34')Object.assign(item,{follow:{chain,hot:true},legends:['水雾护体','灼烧爆发']});
-      return item;
-    });
-    const all=[];
-    for(let i=0;i<G.schools.length;i++)for(let j=i;j<G.schools.length;j++){
-      const link=G.resonance([G.schoolArts[i][0].id,G.schoolArts[j][Number(i===j)].id]);
-      all.push({name:link.name,title:link.name,effect:link.effect,arts:{link}});
-    }
-    return [chains,...['same','grow','counter'].map(kind=>all.filter(v=>v.arts.link.kind===kind))];
-  }
-  function showArts(){
-    categories??=artGallery();
-    section=0;choice=categories[0].findIndex(row=>row.arts.chain==='03');
+  let book;
+  function showArts(id){
+    book??=root.YunElements.catalog(G);
+    categories=book.groups;
+    const link=G.resonance(get().state.active??[]);
+    const start=book.get(id)||book.get(link?10*link.from+link.to:0);
     const z=G.zones[0];
     panel('五行合参 · 特效演示',`<div class="artGallery">
       <div class="arena previewArena boss" data-mob="${z.boss}" style="--color:${z.color}">${arena(z.i)}
@@ -268,7 +255,7 @@ function create({get,btn,icon,pet,popup,notify,forgeNotice,toggle,close,G}){
       <div class="artPicks" role="group" aria-label="选择效果"></div>
       <p class="jNote">${read().reduced?'动态效果已关闭。':'选择招式即可观看演示。'}不消耗资源，不影响出战功法。</p>
       <div class="actions">${btn('elements','返回五行合参')}${btn('close','完成','btn primary')}</div></div>`,'showcase');
-    pickSection(section,choice);
+    pickSection(start.section,start.index);
   }
   function pickSection(index,id=0){
     const list=document.querySelector('#popup .artPicks');
@@ -290,6 +277,7 @@ function create({get,btn,icon,pet,popup,notify,forgeNotice,toggle,close,G}){
     if(!host||!row||get().modal!=='showcase')return;
     choice=id;clearTimeout(timer);
     $('artName').textContent=row.title;$('artText').textContent=row.effect;
+    document.querySelector('#popup .artGallery [data-a=elements]').dataset.id=row.id;
     for(const b of document.querySelectorAll('#popup .artPicks button')){
       const active=+b.dataset.id===choice;
       b.classList.toggle('selected',active);b.setAttribute('aria-pressed',active);
@@ -374,7 +362,7 @@ function create({get,btn,icon,pet,popup,notify,forgeNotice,toggle,close,G}){
       o.portraits=id===1;o.dots=id===2;store();
       return get().modal==='showcase'?showcase():options();
     }
-    if(k==='elements')return showArts();
+    if(k==='elements')return showArts(id);
     if(k==='artSection')return pickSection(id);
     if(k==='artPick')return playArt(id);
     if(k==='artReplay')return playArt(choice);

@@ -544,7 +544,9 @@ function drawSheet(reset=false) {
   const markup=render();
   if(reset||$('sheet')._last!==markup){
     const prev=$('sheet').contains(document.activeElement)?document.activeElement:null;
+    const pair=view==='spells'&&$('sheet').querySelector('.miniSeal')?.dataset.id;
     html('sheet',markup);scroller().scrollTop=pos;
+    if(view==='spells')showSchoolSeal(reset||pair!==$('sheet').querySelector('.miniSeal')?.dataset.id);
     if(view==='journey'){
       const belt=$('sheet').querySelector('.petLine'),pick=belt?.querySelector('.picked');
       if(pick)belt.scrollLeft+=pick.getBoundingClientRect().left-belt.getBoundingClientRect().left-(belt.clientWidth-pick.offsetWidth)/2;
@@ -1363,12 +1365,104 @@ function chainsOf(ids){
 function linkSummary(ids){
   return [G.resonance(ids)?.name,...chainsOf(ids).map(pair=>pair[0])].filter(Boolean).join(' · ');
 }
-function elementHelp(){
+// Only the visible scroll owns a frame callback. A new selection replaces it.
+let finishSeal;
+function playSeal(host,row,animate=true){
+  const canvas=host.querySelector('canvas'),paint=window.YunElements?.paintSeal;
+  if(!paint||!canvas?.getContext||!canvas.clientWidth)return;
+  const g=canvas.getContext('2d');if(!g)return;
+  const mini=host.classList.contains('miniSeal'),caption=host.querySelector('.sealCaption');
+  const prefs=FX?.fxPrefs?.()||{},low=prefs.eco||prefs.quality===0;
+  const reduced=s.reduced||prefs.reduced,ratio=Math.min(low?1:2,window.devicePixelRatio||1);
+  const w=canvas.clientWidth,h=canvas.clientHeight;
+  canvas.width=Math.round(w*ratio);canvas.height=Math.round(h*ratio);
+  g.setTransform(canvas.width/w,0,0,canvas.height/h,0,0);
+  const draw=(t,follow=false)=>{
+    if(caption&&row.legends&&caption.textContent!==row.legends[Number(follow)])caption.textContent=row.legends[Number(follow)];
+    g.clearRect(0,0,w,h);
+    paint(g,follow?row.follow:row.arts,t,w,h,low||mini);
+  };
+  if(!animate||reduced||document.hidden||paused||!window.requestAnimationFrame||mini&&el.open){
+    draw(.6);return;
+  }
+  finishSeal?.();
+  let sealFrame;
+  finishSeal=()=>{
+    window.cancelAnimationFrame(sealFrame);
+    if(canvas.isConnected)draw(.6);
+    finishSeal=null;
+  };
+  const step=1000/(low?15:Math.min(60,prefs.fps||30)),duration=mini?1150:row.follow?1450:1780;
+  let start,last=-Infinity;
+  function frame(now){
+    if(!host.isConnected||!canvas.isConnected){finishSeal=null;return}
+    if(paused||document.hidden||s.reduced||(mini?view!=='spells'||el.open:modal!=='artBook'||!el.open)){
+      finishSeal();return;
+    }
+    start??=now;
+    const progress=(now-start)/duration,follow=!!row.follow&&progress>=1;
+    const t=Math.min(1,progress-Number(follow));
+    if(now-last>=step-1||t===1){draw(t,follow);last=now}
+    if(t<1)sealFrame=window.requestAnimationFrame(frame);else finishSeal=null;
+  }
+  sealFrame=window.requestAnimationFrame(frame);
+}
+function sealMark(from,to){
+  const disc=i=>`<i class="sealDisc sealTone${i}">${G.schools[i].element}</i>`;
+  return `<canvas aria-hidden="true"></canvas>${disc(from)}${disc(to)}`;
+}
+function showSchoolSeal(fresh){
+  const host=$('sheet').querySelector('.miniSeal');
+  if(host){
+    const row=window.YunElements?.catalog(G).get(+host.dataset.id);
+    if(row)playSeal(host,row,fresh);
+  }
+}
+function selectSeal(id,animate=true){
+  const box=$('phaseBook'),row=window.YunElements?.catalog(G).get(id);
+  if(!row||!box||modal!=='artBook'||!el.open)return;
+  const stage=box.querySelector('.sealStage');
+  stage.dataset.id=row.id;
+  stage.innerHTML=sealMark(row.from,row.to)+(row.legends?'<small class="sealCaption">'+row.legends[0]+'</small>':'');
+  const reduced=s.reduced||FX?.fxPrefs?.().reduced;
+  for(const b of box.querySelectorAll('[data-a=sealPick]')){
+    const active=+b.dataset.id===row.id;
+    b.setAttribute('aria-pressed',active);
+    if(active)put('sealStatus',b.classList.contains('inKit')?(row.arts.link?'已生效':'可用'):'');
+  }
+  put('sealName',row.title);put('sealEffect',row.effect);
+  for(const b of box.querySelectorAll('.sealControls button')){
+    b.dataset.id=row.id;b.hidden=!!reduced;
+  }
+  playSeal(stage,row,animate);
+}
+function phaseBook(link,selected){
+  const book=window.YunElements?.catalog(G);if(!book)return '';
+  function option(row){
+    const {id,name,from,to,arts}=row,chain=arts.chain;
+    const enabled=chain?selected.includes(G.duos[chain]):link?.from===from&&link.to===to;
+    const pair=G.schools[from].element+G.schools[to].element;
+    const title=chain?name+'<small>'+pair+'</small>':from===to?G.schools[from].element+'行':name;
+    return `<button data-a="sealPick" data-id="${id}" class="el${from}${enabled?' inKit':''}" aria-label="${row.title}${enabled?chain?'，可用':'，已生效':''}">${title}</button>`;
+  }
+  const rows=['同源','相生','相克'].map((name,i)=>`<div class="sealRow" role="group" aria-label="${name}"><b>${name}</b>${book.groups[i+1].map(option).join('')}</div>`).join('');
+  return `<div id="phaseBook">
+    <div class="sealStage" aria-hidden="true"></div>
+    <div class="sealInfo"><div class="sealControls"><h4 id="sealName"></h4><small id="sealStatus"></small>
+      ${btn('sealPickAgain','重播','link')}${FX?btn('fx-elements','实战演示','btn smallbtn'):''}</div>
+      <p id="sealEffect" aria-live="polite"></p></div>
+    ${rows}
+    <div class="sealChainTitle"><b>跨宗连招</b><small>三格 · ${selected.length} 种可用</small></div>
+    <div class="sealChains" role="group" aria-label="跨宗连招">${book.groups[0].map(option).join('')}</div>
+  </div>`;
+}
+function elementHelp(id){
   const selected=chainsOf(s.active),link=G.resonance(s.active);
   const rows=Object.entries(G.duos).sort((a,b)=>Number(selected.includes(b[1]))-Number(selected.includes(a[1])));
-  popup('五行合参',`<div class="phaseRow">${[0,3,1,4,2].map(i=>`<span>${elementBadge(i)}${G.schools[i].name}</span>`).join('')}</div>
-    ${link?`<div class="artsNow"><b>前两格 · ${link.name}</b><br>${link.effect}</div>`:''}
-    <div class="artDemoLink"><h4>前两格 · 五行加成</h4>${FX?btn('fx-elements','特效演示','btn smallbtn'):''}</div>
+  const book=phaseBook(link,selected);
+  popup('五行合参',`${book}<details class="phaseRules"${book?'':' open'}><summary>五行规则与全部效果</summary>
+    <div class="phaseRow">${[0,3,1,4,2].map(i=>`<span>${elementBadge(i)}${G.schools[i].name}</span>`).join('')}</div>
+    <h4>前两格 · 五行加成</h4>
     <div class="desc"><strong>同源</strong>同系两门功法威力提高 5%，已计入面板。另有各系专长。</div>
     ${G.sameSchool.map((effect,i)=>`<div class="artsRule">${elementBadge(i)}<span>${effect}</span></div>`).join('')}
     <div class="desc"><strong>相生</strong>金生水、水生木、木生火、火生土、土生金。受生一方施法时回复气血上限的 3%，当回合减伤 12%。</div>
@@ -1378,7 +1472,8 @@ function elementHelp(){
     ${rows.map(([key,pair])=>`<div class="artsRule${selected.includes(pair)?' enabledArt':''}">
       <b>${key.split('').map(i=>G.schools[i].element).join('')}<br>${pair[0]}</b><span>${pair[1]}</span></div>`).join('')}
     <div class="desc"><strong>功法规则</strong>所有战斗共用同一套效果。定身使对手本回合无法出手，破防忽略目标 30% 防御。木行同源的溢出治疗可转为灵刺，最多追加攻击的 340%。</div>
-    <div class="actions">${btn('close','返回')}${btn('artSets','搭配推荐','btn primary')}</div>`,'artBook');
+    </details><div class="actions">${btn('close','返回')}${btn('artSets','搭配推荐','btn primary')}</div>`,'artBook');
+  if(book)selectSeal(window.YunElements.catalog(G).get(id)?.id??(link?10*link.from+link.to:0));
 }
 function artSets(){
   const school=G.schools[tabId]?tabId:Math.max(0,s.sect);
@@ -1411,6 +1506,7 @@ function revealHeart(){
 function skills(){
   const link=G.resonance(s.active),current=s.sect===tabId,school=G.schools[tabId];
   const chains=chainsOf(s.active);
+  const enabled=Object.entries(G.duos).filter(([,pair])=>chains.includes(pair));
   return panel('功法',`<div class="castPanel">
       <div class="castCaption"><span>从左到右施放已冷却功法</span>${btn('artSets','搭配推荐','link')}</div>
       <div class="activeSkills">${[0,1,2].map(j=>{
@@ -1420,8 +1516,10 @@ function skills(){
           `<span class="emptySlot">${j<G.Plans.capacity(s)?'空位':'筑基解锁'}</span>`;
         return swap+slot;
       }).join('')}</div>
-      <div class="castLink"><span>${link?`前两格 · <b>${link.name}</b><br>${link.effect}`:'装配两门功法后触发五行效果'}</span>${btn('elements','五行合参','link')}</div>
-      ${chains.length?`<div class="comboHint">连招 · ${chains.map(pair=>pair[0]).join('　')}</div>`:''}
+      <div class="castLink">${link?`<button class="miniSeal" data-a="elements" data-id="${10*link.from+link.to}" aria-label="演示${link.name}">${sealMark(link.from,link.to)}</button>
+        <span>前两格 · <b>${link.name}</b></span>`:'<span>装配两门功法后触发五行效果</span>'}${btn('elements','五行合参','link')}</div>
+      ${link?'<div class="castEffect">'+link.effect+'</div>':''}
+      ${chains.length?`<div class="comboHint">连招${enabled.map(([key,pair])=>btn('elements',pair[0]+' ›','comboPick',100+Number(key))).join('')}</div>`:''}
     </div>
     ${J.heartPanel(heartOpen,heartPreview)}
     <div class="tabs">${G.schools.map((v,i)=>btn('tab',v.name,'tab '+(i===tabId?'chosen':''),i)).join('')}</div>
@@ -2042,7 +2140,8 @@ function act(a,id,target){
     case 'heartPreview':
       if(heartOpen&&X.styles[id]){heartPreview=id;drawSheet()}
       break;
-    case 'elements':elementHelp();break;
+    case 'elements':elementHelp(target.dataset.id===''?-1:id);break;
+    case 'sealPick':case 'sealPickAgain':selectSeal(id);break;
     case 'artSets':artSets();break;
     case 'useArtSet':{
       const err=G.useArtSet(s,id);
@@ -2239,6 +2338,7 @@ function update(offline=away){
 // may omit the second write. New actions are persistent by default.
 const browse=new Set(('recycle recycleRule oneRecycle home zones travel adventure journey bag spells pills sect close guide task taskTab taskList taskBack settings releaseNotes loadReport profile aptInfo refine fateCancel realms road rates fx-forgeWin fx-forgeFail fx-forgeReady fx-forgeFull '+
   'heartToggle heartPreview pillTab battleDoses askCraft x-askBrew x-attune x-exchange x-donate x-orderSize filter collection plans cores zone bagPage detail gearPlan vault relicGuide relicJump mode import export raw-main raw-back new-save '+
+  'sealPick sealPickAgain fx-elements fx-artReplay fx-artSection fx-artPick '+
   'y-gallery y-enlarge y-browse y-whispers y-whisper y-whisperReply y-heart y-heartEnter y-heartChoice y-heartAgain y-read y-extra y-archive y-tab y-close y-intro y-introReply '+
   'y-filter y-choose y-shop y-links y-hero y-fast y-report y-worldList y-pickWorld y-rewardList y-focusMember y-swapMember y-starView y-starRewards y-starBook').split(' '));
 // A second tap can land on a newly drawn choice, or spend another egg.
@@ -2305,6 +2405,7 @@ window.addEventListener('storage',e=>{
 document.addEventListener('visibilitychange',()=>{
   const offline=away;
   away=document.hidden;
+  if(away)finishSeal?.();
   if(mounting)return;
   if(replayQueue.length){replayQueue.push({now:Date.now(),offline});return}
   update(offline);save();
