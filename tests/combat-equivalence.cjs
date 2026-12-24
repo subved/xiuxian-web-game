@@ -37,7 +37,10 @@ function compare(folder,legacy=false){
   // Replay the original forest scene and omit only newer UI preferences
   // and route summaries. The victory text and the full fight stay hashed.
   const absorb=x=>{
-    const {tracks,romanceTarget,sameSexRomance,questVersion,wild,...original}=x;
+    const {tracks,romanceTarget,sameSexRomance,recycleRules,questVersion,wild,...original}=x;
+    // The replay never opens the bag. Check both protections before
+    // comparing the save with versions that predate manual filters.
+    if(recycleRules!==undefined)assert.deepEqual(recycleRules,{includeMarked:false,includeForged:false});
     // This historical fixture runs for three minutes, before the first
     // apprenticeship. Validate its new clock and remove only its tutorial line.
     if(wild){

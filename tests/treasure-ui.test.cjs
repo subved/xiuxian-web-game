@@ -67,7 +67,7 @@ test('行囊可开启、暂停自动回收，规则生效时不追溯，已有�
   const p=open(s,true);
   assert.match(p.sheet.textContent,/自动回收.*已暂停/);
   p.use('furnace');p.use('configure');
-  assert.match(p.pop.textContent,/灵纹装备回收.*强化装备保留.*暂停时只保存设置/s);
+  assert.match(p.pop.textContent,/灵纹装备回收.*暂停时只保存设置.*行囊「分解多余」/s);
   p.use('ruleMode',2);p.use('ruleBit',2);
   p.get('ruleAmount').value='-8';p.use('relicOK');
   assert.ok(p.pop.open);assert.equal(p.state().paths.furnace.mode,0);
@@ -126,25 +126,25 @@ test('行囊取回受保护暂存，战帖战报仅显示纯文本',()=>{
   assert.match(p.pop.textContent,/收炉/);
 });
 
-test('回收设置分别切换灵纹和强化，取消不生效，旧装确认显示强化等级及损失',()=>{
+test('自动回收仅设置灵纹，强化装备由行囊处理，取消、保存和预览不会改动手动分解规则',()=>{
   const s=setup();
   s.equip=G.slots.map((_,i)=>G.makeGear(s,9,i,4,()=>.5));
   const spare=props=>Object.assign(G.makeGear(s,0,0,1,()=>.5),props);
   const mark=spare({mark:2}),both=spare({mark:1,forge:4}),forged=spare({forge:3,forgeFails:1});
   s.bag.push(mark,both,forged);
-  const p=open(s,true),rule=i=>p.pop.querySelector(selector('ruleFlag',i)).getAttribute('aria-pressed');
+  s.recycleRules={includeMarked:false,includeForged:true};
+  const p=open(s,true),rule=()=>p.pop.querySelector(selector('ruleFlag',0)).getAttribute('aria-pressed');
   p.use('furnace');p.use('configure');
-  assert.deepEqual([rule(0),rule(1)],['true','false']);
-  p.use('ruleMode',1);p.use('ruleFlag',1);assert.equal(p.get('ruleLoss').hidden,false);
-  p.close();p.use('configure');assert.equal(rule(1),'false');
-  p.use('ruleMode',1);p.use('ruleFlag',0);p.use('ruleFlag',1);p.use('relicOK');
-  assert.match(p.sheet.textContent,/保留灵纹装备 · 回收强化装备/);
+  assert.equal(rule(),'true');assert.equal(p.pop.querySelector(selector('ruleFlag',1)),null);
+  p.use('ruleMode',1);p.use('ruleFlag',0);p.close();
+  p.use('configure');assert.equal(rule(),'true');
+  p.use('ruleMode',1);p.use('ruleFlag',0);p.use('relicOK');
+  assert.match(p.sheet.textContent,/保留灵纹装备 · 保留强化装备/);
   assert.deepEqual(p.state().bag,s.bag);
-  p.use('configure');assert.deepEqual([rule(0),rule(1)],['false','true']);p.close();
-  p.use('previewBag');assert.match(p.pop.textContent,/含强化装备 1 件.*最高 \+3.*不返还.*强化 \+3（失败 1 次）/s);
-  p.close();assert.deepEqual(p.state().bag,s.bag);
-  p.use('previewBag');p.use('relicOK');assert.deepEqual(p.state().bag,[mark,both]);
+  p.use('configure');assert.equal(rule(),'false');p.close();
+  p.use('previewBag');assert.match(p.pop.textContent,/暂无符合规则/);p.close();
   p.use('configure');p.use('ruleFlag',0);p.use('relicOK');
-  p.use('previewBag');assert.match(p.pop.textContent,/最高 \+4.*拟处理 2 件.*含灵纹 2 件/s);
-  p.use('relicOK');assert.equal(p.state().bag.length,0);
+  p.use('previewBag');assert.match(p.pop.textContent,/拟处理 1 件.*含灵纹 1 件/s);
+  p.use('relicOK');assert.deepEqual(p.state().bag,[both,forged]);
+  assert.deepEqual(p.state().recycleRules,s.recycleRules);
 });

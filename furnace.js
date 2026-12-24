@@ -19,9 +19,8 @@ function create(G){
   const int=(n,max=1e12,min=0)=>Number.isSafeInteger(n)&&n>=min&&n<=max;
   const array=(a,n,p)=>Array.isArray(a)&&a.length===n&&a.every(p);
   const stats=()=>({sold:0,stones:0,fed:0,essence:0});
-  const defaults={includeMarked:true,includeForged:false};
   const init=()=>({
-    mode:0,mask:3,...defaults,target:1500,from:1,stats:stats(),held:[],
+    mode:0,mask:3,includeMarked:true,target:1500,from:1,stats:stats(),held:[],
     rounds:0,count:0,limit:0,slots:Array(4).fill(false),trained:false,credits:0,
     seen:list.map(()=>false),learn:list.map(()=>0),dragon:false,
     day:-1,tickets:1,war:-1,pending:false,level:0,value:0,last:null
@@ -30,9 +29,11 @@ function create(G){
     if(!s?.paths)return;
     const saved=s.paths.furnace;
     if(saved!==undefined){
-      // V20.101 included marks when enabled and always protected forge progress.
-      if(saved&&typeof saved==='object'&&saved.includeMarked===undefined&&saved.includeForged===undefined)
-        Object.assign(saved,defaults);
+      if(saved&&typeof saved==='object'){
+        // Old auto-recycle consent never authorizes a manual bag sale.
+        if(saved.includeMarked===undefined&&saved.includeForged===undefined)saved.includeMarked=true;
+        if(bool(saved.includeForged))delete saved.includeForged;
+      }
       return;
     }
     const f=s.paths.furnace=init(),b=s.bonds,m=b?.raid;
@@ -70,7 +71,7 @@ function create(G){
     return Math.min(3,f.tickets+Math.max(0,G.Bonds.today(s.clock)-day));
   }
   function valid(f,x){
-    return !!f&&int(f.mode,2)&&int(f.mask,15,1)&&bool(f.includeMarked)&&bool(f.includeForged)&&
+    return !!f&&int(f.mode,2)&&int(f.mask,15,1)&&bool(f.includeMarked)&&f.includeForged===undefined&&
       int(f.target,1e9,1)&&int(f.from,1e12,1)&&Array.isArray(f.held)&&f.held.length<=G.BAG&&
       !!f.stats&&Object.keys(stats()).every(k=>int(f.stats[k]))&&bool(f.trained)&&bool(f.dragon)&&
       int(f.rounds)&&int(f.credits,f.rounds)&&array(f.slots,4,bool)&&
@@ -87,7 +88,7 @@ function create(G){
   const target=s=>G.X.nextEssence(s.paths);
   function stamp(s){
     const f=s.paths.furnace;
-    return [s.created,s.name,f.mode,f.mask,f.includeMarked,f.includeForged,f.target,f.from].join('/');
+    return [s.created,s.name,f.mode,f.mask,f.includeMarked,f.target,f.from].join('/');
   }
   function opponent(s,code){
     if(!int(code,19))return null;
@@ -165,9 +166,9 @@ function create(G){
     x.essence+=amount;
     if(auto){x.furnace.stats.fed++;x.furnace.stats.essence+=amount}
   }
-  const safe=g=>g.q<4&&!g.locked&&!g.firstClear&&
+  const safe=g=>g.q<4&&!g.locked&&!g.firstClear&&!g.forge&&!g.forgeFails&&
     !g.pins?.length&&!g.preserve&&g.attune===undefined;
-  const spares=s=>G.recycleList(s,s.paths.furnace.mode?s.paths.furnace:undefined);
+  const spares=s=>G.recycleList(s,{includeMarked:!!s.paths.furnace.mode&&s.paths.furnace.includeMarked});
   const matches=(f,g)=>safe(g)&&!!(f.mask&(1<<g.q));
   const filling=(x,essence)=>x.furnace.mode===2&&x.artOwned.some(Boolean)&&essence<x.furnace.target;
   function hold(s,g){
@@ -218,14 +219,11 @@ function create(G){
   }
   function preview(s){
     const x=s.paths,f=x.furnace;
-    const p={...stats(),ids:[],soldIds:[],fedIds:[],markedIds:[],forged:[],stamp:stamp(s)};
+    const p={...stats(),ids:[],soldIds:[],fedIds:[],markedIds:[],stamp:stamp(s)};
     for(const g of spares(s)){
       if(!matches(f,g))continue;
       p.ids.push(g.id);
       if(g.mark)p.markedIds.push(g.id);
-      // Recheck the exact enhancement investment at confirmation, even if
-      // the price and ID did not change while the preview was open.
-      if(g.forge||g.forgeFails)p.forged.push([g.id,g.forge,g.forgeFails||0]);
       if(filling(x,x.essence+p.essence)){
         p.fedIds.push(g.id);p.fed++;p.essence+=G.X.foodValue(g);
       }else{
@@ -255,13 +253,12 @@ function create(G){
     switch(key){
       case 'config':{
         if(!arg||arg.stamp!==stamp(s))return '回收规则已变化，请重新确认';
-        const {mode,mask,target,includeMarked=f.includeMarked,includeForged=f.includeForged}=arg;
-        if(!bool(includeMarked)||!bool(includeForged))return '请重新选择灵纹和强化装备的回收规则';
+        const {mode,mask,target,includeMarked=f.includeMarked}=arg;
+        if(!bool(includeMarked)||arg.includeForged!==undefined)return '请重新确认自动回收规则';
         if(!int(mode,2)||!int(mask,15,1)||!int(target,1e9,1))return '请选择品质并填写有效的库存目标';
         if(mode===2&&!x.artOwned.some(Boolean))return '领取第一件法宝后可补足器韵';
-        if(f.mode===mode&&f.mask===mask&&f.target===target&&
-          f.includeMarked===includeMarked&&f.includeForged===includeForged)return '回收规则未改变';
-        Object.assign(f,{mode,mask,target,includeMarked,includeForged,from:s.uid});
+        if(f.mode===mode&&f.mask===mask&&f.target===target&&f.includeMarked===includeMarked)return '回收规则未改变';
+        Object.assign(f,{mode,mask,target,includeMarked,from:s.uid});
         if(mode)f.stats=stats();
         return mode?'后续新增掉落将按规则处理':'自动回收已暂停';
       }

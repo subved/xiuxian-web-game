@@ -40,7 +40,7 @@ const testing=document.documentElement?.dataset.edition==='pixi';
 const LIVE='yunxiu.save.v3',KEY=testing?'yunxiu.pixi.save.v3':LIVE,BACK=KEY+'.backup';
 let origin='独立试玩存档';
 let s, cloud, lost=false, storageOK=true,paused=false,storedAt=0,view='home',tabId=-1,modal='',toastTimer,tx=0;
-let bagPage=0,recycledIds=[],selectedSlot=-1,roleChoice='male',previewSex='',realmTarget=0,chapter=0,pillTab=0;
+let bagPage=0,recycleOrder,selectedSlot=-1,roleChoice='male',previewSex='',realmTarget=0,chapter=0,pillTab=0;
 const el=$('popup');
 let blocked=false,problem='',badPrimary=null,badBackup=null;
 const damaged=KEY+'.damaged';
@@ -246,6 +246,7 @@ function popup(title,markup,key='info'){
   if(!el.open)el.showModal();el.scrollTop=0;
 }
 function clearModal(){
+  recycleOrder=null;
   if(modal==='chronicle'&&el.querySelector('.yHeartScene'))el.innerHTML='';
   modal='';
 }
@@ -1446,18 +1447,44 @@ function detail(id){
     ${worn?'':'<p class="jNote">换装后 · '+comparison(preview)+'</p>'}${J.setInfo(g)}
     ${old&&!worn?`<div class="compareGear">当前 · ${G.itemName(old)} +${old.forge}　评分 ${n(G.score(s,old))}<br>${old.mods.map(([k,v])=>i===3&&k==='speed'?'聚气已停用':G.affixes[k].label+' +'+v+'%').join('　')}</div>`:''}
     ${old&&old.forge>level?'<p class="jNote">换上此件后，'+G.slots[i]+'强化从 +'+old.forge+' 变为 +'+level+'。旧装备保留强化，破境条件按穿戴中的装备计算。</p>':''}
-    ${level&&!worn&&!myth?'<p class="hint">「分解多余」和「吞噬装备」会保留强化装备。回收炉按设置筛选，已有装备须预览确认。</p>':''}
+    ${level&&!worn&&!myth?'<p class="hint">可在行囊「分解多余」选择是否分解强化装备。自动回收和法宝吞噬始终保留强化装备。</p>':''}
     ${G.Plans.kept(s,g)?'<p class="hint">此装备已存入配装方案，移除方案后可分解。</p>':''}
     ${!myth&&g.locked?'<p class="hint">已锁定，满包和分解操作都会保留。</p>':''}
     ${level<forgeCap?'<div id="forgeOdds" aria-live="polite">'+forgeOdds(g)+'</div>':''}
     <div class="actions">${actions}</div>`,'item');
 }
-function confirmRecycle(id){
-  const list=id?s.bag.filter(g=>g.id===id&&!g.locked&&!G.Plans.kept(s,g)):G.recycleList(s);
-  if(!list.length){notify('暂无多余装备');return}
-  recycledIds=list.map(g=>g.id);
-  const upgraded=id&&list[0].forge>0;
-  popup('确认分解',`<p>${id?'分解'+G.itemName(list[0]):'保留首通、强化或有失败记录、灵纹、淬炼、已锁定、配装方案、神装、已穿戴、推荐搭配、金色优标及各部位最高评分装备，分解其余 '+list.length+' 件装备'}，${s.paths.furnace.war<0?'返还':'原价'} ${chip(list.reduce((p,g)=>p+G.sellPrice(g),0))}。</p>${J.warNote(s)}<p class="hint">${upgraded?'此件已强化至 +'+list[0].forge+'，分解将失去强化等级，强化花费不返还。':''}分解后无法找回。</p><div class="actions">${btn('close','取消')}${btn('confirmRecycle','确认分解','btn primary',upgraded?id:0)}</div>`);
+function confirmOneRecycle(id){
+  const g=s.bag.find(it=>it.id===id&&!it.locked&&!G.Plans.kept(s,it));
+  if(!g)return notify('未找到可分解的装备');
+  recycleOrder={owner:s,item:g,stamp:JSON.stringify(g)};
+  popup('确认分解',`<p>分解${G.itemName(g)}，${s.paths.furnace.war<0?'返还':'原价'} ${chip(G.sellPrice(g))}。</p>${J.warNote(s)}
+    <p class="hint">${g.forge?'此件已强化至 +'+g.forge+'，分解将失去强化等级，强化花费不返还。':''}分解后无法找回。</p>
+    <div class="actions">${btn('close','取消')}${btn('confirmRecycle','确认分解','btn primary',id)}</div>`,'singleRecycle');
+}
+const recycleFlags=[['includeMarked','灵纹装备'],['includeForged','强化装备']];
+function showRecycle(rules=s.recycleRules){
+  const quote=G.previewRecycle(s,rules),{items,stones}=quote;
+  recycleOrder={owner:s,quote};
+  const marked=items.filter(g=>g.mark),forged=items.filter(g=>g.forge||g.forgeFails);
+  const flags=recycleFlags.map(([key,label],i)=>
+    `<button data-a="recycleRule" data-id="${i}" aria-label="分解${label}" aria-pressed="${rules[key]}"><b>${label}</b><span>${rules[key]?'分解':'保留'}</span></button>`).join('');
+  const warning=forged.length?`<p class="jNote forgeLoss">含强化装备 ${forged.length} 件，最高 +${Math.max(...forged.map(g=>g.forge))}。强化等级和失败记录将清除，不返还灵石、玄铁。</p>`:'';
+  const rows=items.slice().sort((a,b)=>b.forge-a.forge||(b.mark||0)-(a.mark||0)).map(g=>
+    `<p>${G.qualities[g.q]} · ${G.itemName(g)}${g.forge?' · 强化 +'+g.forge:''}${g.forgeFails?'（失败 '+g.forgeFails+' 次）':''}　${G.props[g.slot]} +${n(G.boost(s,g))}</p>`).join('');
+  popup('分解多余',`<div class="bulkHeader"><b>行囊分解设置</b>${btn('saveRecycleRules','仅保存设置','link')}</div>
+    <div class="ruleFlags" role="group" aria-label="分解多余装备">${flags}</div>
+    <p class="jNote">两项都选「分解」才会处理同时带灵纹和强化的装备。此设置与自动回收独立。</p>
+    <div class="desc" aria-live="polite"><strong>将分解 ${items.length} 件 · 保留 ${s.bag.length-items.length} 件</strong>
+      ${items.length?`灵纹 ${marked.length} 件 · 强化 ${forged.length} 件<br>${s.paths.furnace.war<0?'预计获得':'分解原价'} ${chip(stones)}`:'暂无符合当前设置的多余装备。'}</div>
+    ${warning}${J.warNote(s)}
+    ${rows?`<details class="studyHelp"><summary>查看分解明细 · ${items.length} 件</summary>${rows}</details>`:''}
+    <p class="hint">保留已穿戴、首通、锁定、淬炼、配装引用、神装、推荐搭配、金色「优」和各部位最高评分装备。</p>
+    <p class="jNote">确认后记住本次设置。已分解的装备无法找回。</p>
+    <div class="actions">${btn('close','取消')}${btn('confirmRecycle','确认分解'+(items.length?' '+items.length+' 件':''),'btn primary',0,!items.length)}</div>`,'bulkRecycle');
+}
+function validRecycleAction(target){
+  return el.open&&el.contains(target)&&recycleOrder?.owner===s&&
+    modal===(recycleOrder.quote?'bulkRecycle':'singleRecycle');
 }
 function trialReport(){
   if(!testing||!window.YunTrial)return;
@@ -1859,13 +1886,38 @@ function act(a,id,target){
       break;
     }
     case 'cores':coreInventory(id===1);break;
-    case 'recycle':confirmRecycle();break;
-    case 'oneRecycle':confirmRecycle(id);break;
+    case 'recycle':showRecycle();break;
+    case 'oneRecycle':confirmOneRecycle(id);break;
+    case 'recycleRule':{
+      if(!validRecycleAction(target)||!recycleOrder.quote||!recycleFlags[id])break;
+      const {rules}=recycleOrder.quote,[key]=recycleFlags[id];
+      showRecycle({...rules,[key]:!rules[key]});
+      el.querySelector('[data-a="recycleRule"][data-id="'+id+'"]').focus?.({preventScroll:true});
+      break;
+    }
+    case 'saveRecycleRules':
+      if(!validRecycleAction(target)||!recycleOrder.quote)break;
+      s.recycleRules=recycleOrder.quote.rules;
+      close();notify('已保存分解设置，未分解装备');break;
     case 'confirmRecycle':{
-      const size=s.bag.length,income=G.recycle(s,recycledIds,id);
+      if(!validRecycleAction(target))break;
+      const {quote,item,stamp}=recycleOrder;
+      let income;
+      if(quote){
+        if(id!==0)break;
+        income=G.confirmRecycle(s,quote);
+        if(income===null){
+          showRecycle(quote.rules);notify('装备已变化，请核对新清单');break;
+        }
+      }else{
+        if(item.id!==id||!s.bag.includes(item)||JSON.stringify(item)!==stamp||item.locked||G.Plans.kept(s,item)){
+          close();notify('装备已变化，请重新选择');break;
+        }
+        income=G.recycle(s,[id],id);
+      }
       if(income)FX?.reward('recycle');
-      recycledIds=[];close();
-      notify(size===s.bag.length?'可分解的装备已变化':income?'分解获得 '+income+' 灵石':'已入战帖炉，满炉后结算灵石');
+      close();
+      notify(income?'分解获得 '+income+' 灵石':'已入战帖炉，满炉后结算灵石');
       break;
     }
   }
@@ -1954,7 +2006,7 @@ function update(offline=away){
 }
 // Time, loot and lifecycle checkpoints live in update/save. Only pure UI commands
 // may omit the second write. New actions are persistent by default.
-const browse=new Set(('home zones travel adventure journey bag spells pills sect close guide task taskTab taskList taskBack settings releaseNotes loadReport profile aptInfo refine realms road rates fx-forgeWin fx-forgeFail '+
+const browse=new Set(('recycle recycleRule oneRecycle home zones travel adventure journey bag spells pills sect close guide task taskTab taskList taskBack settings releaseNotes loadReport profile aptInfo refine realms road rates fx-forgeWin fx-forgeFail '+
   'pillTab battleDoses askCraft x-askBrew x-attune x-exchange x-donate x-orderSize filter collection plans cores pace zone scout bagPage detail gearPlan vault relicGuide relicJump mode import export raw-main raw-back new-save '+
   'y-gallery y-enlarge y-browse y-whispers y-whisper y-whisperReply y-heart y-heartEnter y-heartChoice y-heartAgain y-read y-extra y-archive y-tab y-close y-intro y-introReply '+
   'y-filter y-choose y-shop y-links y-hero y-fast y-report y-worldList y-pickWorld y-rewardList y-focusMember y-swapMember y-starView y-starRewards y-starBook').split(' '));

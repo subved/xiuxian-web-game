@@ -344,3 +344,65 @@ test('自动连战与离线报告均显示青竹精魄，行囊清单直接定�
   assert.match(sheet(r).textContent,/青竹精魄 2 \/ 2/);click(r,'x-smith',0);
   assert.equal(r.state().paths.cores[0],0);assert.equal(r.state().bag.at(-1).forge,0);
 });
+
+test('行囊分解多余独立切换灵纹和强化，按交集保护并按编号结算，确认后保存',()=>{
+  for(const includeMarked of [false,true])for(const includeForged of [false,true]){
+    const s=role(80);s.equip=G.slots.map((_,i)=>make(s,i,9,4));
+    const gear=[{}, {mark:2}, {forge:3,forgeFails:1}, {mark:3,forge:5}, {locked:true,forge:6}];
+    s.bag=gear.map(data=>Object.assign(make(s,0,0,1),data));
+    const take=[true,includeMarked,includeForged,includeMarked&&includeForged,false];
+    const picked=s.bag.filter((_,i)=>take[i]),kept=s.bag.filter((_,i)=>!take[i]);
+    const p=page(s);p.click('#nav-bag');click(p,'recycle');
+    assert.equal(popup(p).dataset.page,'bulkRecycle');
+    assert.match(popup(p).textContent,/将分解 1 件 · 保留 4 件/);
+    if(includeMarked)click(p,'recycleRule',0);
+    if(includeForged)click(p,'recycleRule',1);
+    assert.ok(popup(p).textContent.includes('将分解 '+picked.length+' 件'));
+    if(includeForged)assert.match(popup(p).textContent,/含强化装备.*最高 \+.*不返还.*强化 \+3（失败 1 次）/s);
+    else assert.equal(popup(p).querySelector('.forgeLoss'),null);
+    assert.deepEqual(p.state().bag,s.bag);
+    click(p,'confirmRecycle',0);
+    const saved=p.state();
+    assert.deepEqual(saved.bag,kept);
+    assert.deepEqual(saved.recycleRules,{includeMarked,includeForged});
+    assert.equal(saved.stones,s.stones+picked.reduce((n,g)=>n+G.sellPrice(g),0));
+    assert.deepEqual(saved.paths.furnace,s.paths.furnace);
+    assert.deepEqual(restore(saved).recycleRules,saved.recycleRules);
+    assert.ok(!popup(p).open);
+  }
+});
+test('没有普通多余装备时仍可调整分解设置，关闭不保存，仅保存不分解，读档不继承自动回收偏好',()=>{
+  const s=role(80);s.equip=G.slots.map((_,i)=>make(s,i,9,4));
+  s.bag=[Object.assign(make(s,0,0,1),{mark:1,forge:2})];
+  const p=page(s);p.click('#nav-bag');click(p,'recycle');
+  assert.ok(popup(p).querySelector('[data-a=confirmRecycle]').disabled);
+  click(p,'recycleRule',0);click(p,'close');
+  assert.deepEqual(p.state().recycleRules,{includeMarked:false,includeForged:false});
+  click(p,'recycle');click(p,'recycleRule',1);
+  assert.ok(popup(p).querySelector('[data-a=confirmRecycle]').disabled);
+  click(p,'saveRecycleRules');
+  assert.deepEqual(p.state().recycleRules,{includeMarked:false,includeForged:true});
+  assert.deepEqual(p.state().bag,s.bag);
+  const t=page(p.state());t.click('#nav-bag');click(t,'recycle');
+  assert.match(popup(t).textContent,/灵纹装备保留.*强化装备分解/s);
+  click(t,'recycleRule',0);click(t,'confirmRecycle',0);
+  assert.equal(t.state().bag.length,0);assert.deepEqual(t.state().paths.furnace,s.paths.furnace);
+});
+test('行囊分解只兑现未变化的预览，新增掉落不带走，修改强化或灵纹、锁定、重复确认都不多扣',()=>{
+  const allow={includeMarked:true,includeForged:true};
+  const s=role(80);s.equip=G.slots.map((_,i)=>make(s,i,9,4));
+  const g=Object.assign(make(s,0,0,1),{mark:1,forge:3}),ordinary=make(s,1,0,1);
+  s.bag.push(g,ordinary);const initial=s.stones;
+  for(const change of [{forge:4},{forgeFails:1},{mark:2},{locked:true},{firstClear:true},{attune:0}]){
+    const before=structuredClone(g),quote=G.previewRecycle(s,allow);
+    Object.assign(g,change);
+    assert.equal(G.confirmRecycle(s,quote),null);assert.equal(s.stones,initial);assert.deepEqual(s.bag,[g,ordinary]);
+    for(const k of Object.keys(change))delete g[k];Object.assign(g,before);
+  }
+  assert.equal(G.recycle(s,[g.id]),0);
+  const quote=G.previewRecycle(s,allow),newDrop=make(s,1,0,0);
+  s.bag.push(newDrop);
+  assert.equal(G.confirmRecycle(s,quote),G.sellPrice(g)+G.sellPrice(ordinary));
+  assert.deepEqual(s.bag,[newDrop]);assert.equal(G.confirmRecycle(s,quote),null);
+  assert.deepEqual(s.bag,[newDrop]);assert.equal(s.stones,initial+G.sellPrice(g)+G.sellPrice(ordinary));
+});

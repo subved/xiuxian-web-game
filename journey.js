@@ -357,8 +357,7 @@ window.YunJourney=function({G,wild,read,panel,btn,chip,icon,beast,openView,popup
       <p>首次研究也可手动接战帖，预留下一个完整回收炉。胜得双式和 150% 分解款，败得预选一式和 75% 分解款。每天恢复一张，最多三张。</p></details>`;
   }
   const maskText=f=>G.qualities.slice(0,4).filter((_,i)=>f.mask&(1<<i)).join('、');
-  const ruleFlags=[['includeMarked','灵纹装备'],['includeForged','强化装备']];
-  const ruleSummary=f=>ruleFlags.map(([key,name])=>(f.mode&&f[key]?'回收':'保留')+name).join(' · ');
+  const ruleSummary=f=>(f.mode&&f.includeMarked?'回收':'保留')+'灵纹装备 · 保留强化装备';
   function autoEntry(s){
     const f=s.paths.furnace;
     return btn('x-furnace',`<span>${tile(8)}<strong>自动回收</strong> · ${modeNames[f.mode]}</span><small>${f.war>=0?'战帖':'回收炉'} ${f.count} / ${F.size(s)} ›</small>`,'jQuick furnaceEntry');
@@ -480,7 +479,7 @@ window.YunJourney=function({G,wild,read,panel,btn,chip,icon,beast,openView,popup
   }
   function configure(){
     const s=read(),a=s.paths,f=a.furnace,has=a.artOwned.some(Boolean);
-    const draft={mode:f.mode,mask:f.mask,target:f.target,includeMarked:f.includeMarked,includeForged:f.includeForged,stamp:F.stamp(s)};
+    const draft={mode:f.mode,mask:f.mask,target:f.target,includeMarked:f.includeMarked,stamp:F.stamp(s)};
     const options=[['暂停处理','保留筛选条件。行囊满时仍有溢出分解保护。'],['灵石优先','新掉落自动分解，累计回收件数与器影。'],
       ['补足器韵',has?'先吞噬，库存达标后改为回收灵石。':'领取第一件法宝后可开启。']];
     const panel=`<div class="autoModes" role="group" aria-label="处理方式">${options.map(([name,text],j)=>
@@ -492,11 +491,9 @@ window.YunJourney=function({G,wild,read,panel,btn,chip,icon,beast,openView,popup
       <h4>允许处理的品质</h4>
       <div class="ruleMask" role="group" aria-label="装备品质">${G.qualities.slice(0,4).map((name,j)=>
         `<button data-a="x-ruleBit" data-id="${j}">${name}</button>`).join('')}</div>
-      <div class="ruleFlags" role="group" aria-label="特殊装备回收">${ruleFlags.map(([,name],j)=>
-        `<button data-a="x-ruleFlag" data-id="${j}" aria-label="回收${name}"><b>${name}</b><span></span></button>`).join('')}</div>
+      <div class="ruleFlags autoMark"><button id="autoMark" data-a="x-ruleFlag" data-id="0" aria-label="回收灵纹装备"><b>灵纹装备</b><span></span></button></div>
       <p class="jNote" id="ruleHint"></p>
-      <p class="jNote forgeLoss" id="ruleLoss" hidden>清除强化等级和失败记录，不返还灵石、玄铁。</p>
-      <p class="jNote">保存后只自动处理新增掉落，已有装备须预览确认。始终保留仙品及以上、首通、穿戴、锁定、淬炼、锁词条、定向保留、配装引用、推荐和各部位最佳装备。</p>`;
+      <p class="jNote">只自动处理新掉落，已有装备须预览确认。保留仙品及以上、首通、穿戴、锁定、强化、淬炼、锁词条、定向保留、配装引用、推荐和各部位最佳装备。</p>`;
     askOrder('自动回收',panel,'保存规则',()=>{
       const value=field.value.trim();
       if(draft.mode===2&&(!/^[1-9]\d{0,9}$/.test(value)||Number(value)>1e9)){
@@ -512,23 +509,17 @@ window.YunJourney=function({G,wild,read,panel,btn,chip,icon,beast,openView,popup
         b.setAttribute('aria-pressed',String(Number(b.dataset.id)===draft.mode));
       for(const b of prompt.node.querySelectorAll('button[data-a="x-ruleBit"]'))
         b.setAttribute('aria-pressed',String(!!(draft.mask&(1<<Number(b.dataset.id)))));
-      for(const b of prompt.node.querySelectorAll('button[data-a="x-ruleFlag"]')){
-        const enabled=draft[ruleFlags[Number(b.dataset.id)][0]];
-        b.setAttribute('aria-pressed',String(enabled));
-        b.querySelector('span').textContent=enabled?'回收':'保留';
-      }
-      document.getElementById('ruleHint').textContent=draft.mode?
-        '只处理所选品质。兼有灵纹和强化时，两项都选「回收」才会处理。':'暂停时只保存设置，灵纹和强化装备均保留。';
-      document.getElementById('ruleLoss').hidden=!draft.mode||!draft.includeForged;
+      const mark=document.getElementById('autoMark');
+      mark.setAttribute('aria-pressed',String(draft.includeMarked));
+      mark.querySelector('span').textContent=draft.includeMarked?'回收':'保留';
+      document.getElementById('ruleHint').textContent=(draft.mode?'':'暂停时只保存设置。')+
+        '新掉落的装备均为 +0。要处理强化装备，请到行囊「分解多余」。';
       document.getElementById('ruleBudget').hidden=draft.mode!==2;
     }
     prompt.edit=(key,i)=>{
       if(key==='ruleMode')draft.mode=i;
       if(key==='ruleBit')draft.mask^=1<<i;
-      if(key==='ruleFlag'&&ruleFlags[i]){
-        const [field]=ruleFlags[i];
-        draft[field]=!draft[field];
-      }
+      if(key==='ruleFlag'&&i===0)draft.includeMarked=!draft.includeMarked;
       if(key==='ruleNext')field.value=String(F.target(read()));
       update();
     };
@@ -540,13 +531,11 @@ window.YunJourney=function({G,wild,read,panel,btn,chip,icon,beast,openView,popup
     if(!p.ids.length)return popup('预览已有装备',hint+'<p class="jNote">暂无符合规则的闲置装备。保护中的装备已排除。</p>'+action('configure','调整规则'));
     const rows=(ids,verb)=>ids.length?`<details class="studyHelp"><summary>${verb} ${ids.length} 件 · 查看明细</summary>${ids.map(id=>{
       const g=G.gearById(s,id);
-      const forge=g.forge?' · 强化 +'+g.forge+(g.forgeFails?'（失败 '+g.forgeFails+' 次）':''):'';
-      return `<p>${G.qualities[g.q]} · ${G.itemName(g)}${forge}　${G.props[g.slot]} +${n(G.boost(s,g))}</p>`;
+      return `<p>${G.qualities[g.q]} · ${G.itemName(g)}　${G.props[g.slot]} +${n(G.boost(s,g))}</p>`;
     }).join('')}</details>`:'';
-    const risk=p.forged.length?`<p class="jNote forgeLoss">含强化装备 ${p.forged.length} 件，最高 +${Math.max(...p.forged.map(a=>a[1]))}。等级和失败记录会清除，强化消耗不返还。</p>`:'';
-    askOrder('预览已有装备',hint+risk+`<div class="desc"><strong>拟处理 ${p.ids.length} 件${p.markedIds.length?'（含灵纹 '+p.markedIds.length+' 件）':''} · 保留 ${s.bag.length-p.ids.length} 件</strong>
+    askOrder('预览已有装备',hint+`<div class="desc"><strong>拟处理 ${p.ids.length} 件${p.markedIds.length?'（含灵纹 '+p.markedIds.length+' 件）':''} · 保留 ${s.bag.length-p.ids.length} 件</strong>
       分解原价 ${n(p.stones)} 灵石　吞噬 +${n(p.essence)} 器韵</div>${warNote(s)}
-      ${rows(p.soldIds,'分解')}${rows(p.fedIds,'吞噬')}<p class="jNote">每件仅结算一次。处理后无法找回。</p>`,p.forged.length?'确认处理 '+p.ids.length+' 件':'确认处理',()=>furnaceAction('apply',p));
+      ${rows(p.soldIds,'分解')}${rows(p.fedIds,'吞噬')}<p class="jNote">每件仅结算一次。处理后无法找回。</p>`,'确认处理',()=>furnaceAction('apply',p));
   }
   function teachAsk(){
     askOrder('免费教学炉',`<div class="artHeading">${tile(8)}<p>借用剑、袍、佩、戒各 3 件，试着点燃一炉。</p></div>

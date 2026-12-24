@@ -480,7 +480,7 @@
       auto:true,repeat:true,speed:3,quiet:false,reduced:false,romanceTarget:'opposite',paths:X.init(),road:Road.init(),lootCarry:emptyCarry(),
       breaths:0,nextTap:0,crafted:0,questVersion:2,quest:0,kills:0,uid:1,gearCount:0,
       pills:[2,1,1],buffs:[0,0,0],clears:zones.map(()=>0),equip:slots.map(()=>null),
-      forgeVersion:1,bag:[],known:spells.map(()=>0),active:[],logs:[],run:null,result:null};
+      forgeVersion:1,bag:[],recycleRules:defaultRecycleRules(),known:spells.map(()=>0),active:[],logs:[],run:null,result:null};
     log(s,'晨钟初响，踏上问仙之途。');
     log(s,'获赠灵石 ×120、丹药 ×4。','gold');
     log(s,'已在栖云峰开始自动修炼。','jade');
@@ -946,17 +946,47 @@
     s.equip=next;clampLife(s);
     return changes.length;
   }
-  // Only the active furnace passes opt-ins. A piece with both attributes
-  // must pass both checks. Other bulk operations keep the default guards.
-  const protectedGear=(s,g,rules)=>g.locked||g.firstClear||g.attune!==undefined||Plans.kept(s,g)||
+  // Bag preferences only apply to the explicit "分解多余" preview.
+  // Overflow, feeding, gifting and the furnace never inherit them.
+  const defaultRecycleRules=()=>({includeMarked:false,includeForged:false});
+  const validRecycleRules=r=>typeof r?.includeMarked==='boolean'&&typeof r?.includeForged==='boolean';
+  const protectedGear=(s,g,rules)=>g.locked||g.firstClear||g.attune!==undefined||g.preserve||g.pins?.length||Plans.kept(s,g)||
     (g.mark&&rules?.includeMarked!==true)||((g.forge>0||g.forgeFails)&&rules?.includeForged!==true);
   function recycleList(s,rules){
     const leaders=scoreLeaders(s),{best:recommended,top}=gearAdvice(s);
     return s.bag.filter(g=>!protectedGear(s,g,rules)&&g!==leaders[g.slot]&&g!==recommended[g.slot]&&g!==top[g.slot]);
   }
-  function recycle(s,ids,confirmedItem=0){
-    let amount=0;s.bag=s.bag.filter(it=>{if(it.locked||divine(it)||it.forge>0&&confirmedItem!==it.id||Plans.kept(s,it)||!ids.includes(it.id))return true;amount+=api.Furnace.sell(s,it);return false});
+  function sellItems(s,items){
+    let amount=0;
+    const selected=new Set(items);
+    s.bag=s.bag.filter(it=>{
+      if(!selected.has(it))return true;
+      amount+=api.Furnace.sell(s,it);
+      return false;
+    });
     s.stones+=amount;return amount;
+  }
+  function recycle(s,ids,confirmedItem=0){
+    return sellItems(s,s.bag.filter(it=>ids.includes(it.id)&&!it.locked&&!divine(it)&&
+      (!it.forge||confirmedItem===it.id)&&!Plans.kept(s,it)));
+  }
+  function previewRecycle(s,rules=s.recycleRules,only){
+    if(!validRecycleRules(rules))return null;
+    const {includeMarked,includeForged}=rules,f=s.paths.furnace;
+    const items=recycleList(s,rules).filter(g=>!divine(g)&&(!only||only.has(g.id)));
+    const stones=items.reduce((n,g)=>n+sellPrice(g),0);
+    const stamp=JSON.stringify([s.created,s.name,includeMarked,includeForged,stones,f.war,
+      f.war<0?null:[f.count,f.pending,f.value],items]);
+    return {rules:{includeMarked,includeForged},items,stones,stamp};
+  }
+  function confirmRecycle(s,quote){
+    if(!quote?.items?.length)return null;
+    // Re-check protection, recommendations and every quoted item. New drops
+    // arriving while the player reviews the list cannot join this sale.
+    const live=previewRecycle(s,quote.rules,new Set(quote.items.map(g=>g.id)));
+    if(!live||live.stamp!==quote.stamp)return null;
+    s.recycleRules=live.rules;
+    return sellItems(s,live.items);
   }
   function forgeItem(s,id,rng=Math.random){
     const g=gearById(s,id);
@@ -2048,6 +2078,7 @@
       }
     }
     if(s?.paths)delete s.paths.autoGuard;
+    if(s.recycleRules===undefined)s.recycleRules=defaultRecycleRules();
     api.Furnace.migrate(s);
     X.migrateTreasures(s);
     X.migratePetTraits(s?.paths);
@@ -2124,7 +2155,7 @@
       ![s.stones,s.breaths,s.uid,s.kills,s.gearCount,s.crafted].every(n=>integer(n))||
       !vec(s.pills,3)||!vec(s.clears,zones.length)||!vec(s.buffs,3,1e14)||!vec(s.known,spells.length,5)||
       !Array.isArray(s.active)||s.active.length>Plans.capacity(s)||new Set(s.active).size!==s.active.length||!s.active.every(id=>integer(id,spells.length-1)&&s.known[id])||
-      !Array.isArray(s.bag)||s.bag.length>BAG||!s.bag.every(g=>validGear(g)&&!divine(g))||
+      !validRecycleRules(s.recycleRules)||!Array.isArray(s.bag)||s.bag.length>BAG||!s.bag.every(g=>validGear(g)&&!divine(g))||
       !Array.isArray(s.vault)||!s.vault.every(g=>validGear(g)&&divine(g))||
       !s.paths.furnace.held.every(g=>validGear(g)&&!divine(g))||
       !Array.isArray(s.equip)||s.equip.length!==4||
@@ -2381,7 +2412,7 @@
     X,startTower,startVow,moveFor,monsterSkills,makeGear,makeRelic,huntRelic,starRelic,starFloor,starOwned,starReady,claimStarRelic,relicInfo,rollMods,clampLife,
     fresh,restore,syncSavedClock,rate,forecast,practiceStop,instant,breath,log,gain,ascend,breathe,boost,stats,skillFactor,spellHealFactor,price,
     forgeCosts,ironCosts,forgeIron,insightCost,forgeRates,forgePity,forgeChance,forgePrice,itemForgePrice,gearById,forgeItem,sellPrice,item,itemName,isBetter,keep,equip,
-    canSwapGear,gearPreview,gearAdvice,bestSet,equipAll,recycleList,recycle,forge,craftQuote,craft,consume,doseLimit,reserveDose,returnDoses,join,learn,toggleSkill,claim,lock,monster,start,finish,beat,assist,advance,
+    canSwapGear,gearPreview,gearAdvice,bestSet,equipAll,recycleList,recycle,previewRecycle,confirmRecycle,forge,craftQuote,craft,consume,doseLimit,reserveDose,returnDoses,join,learn,toggleSkill,claim,lock,monster,start,finish,beat,assist,advance,
     pendingResult,isDungeon,retreat,autoDungeon,battleSpeed,turnMs,setSpeed,setRepeat,settlement};
   X.bind(api);
   api.Furnace=(typeof module!=='undefined'&&module.exports?require('./furnace.js'):root.YunFurnace)(api);

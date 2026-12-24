@@ -224,77 +224,84 @@ test('灵纹旧装不追溯。满包只处理新掉落，旧装需预览确认�
   assert.deepEqual(reload(s),s);
 });
 
-function filters(s,includeMarked,includeForged,mode=1){
-  return F.act(s,'config',{mode,mask:2,target:200,includeMarked,includeForged,stamp:F.stamp(s)});
+function filters(s,includeMarked,mode=1){
+  return F.act(s,'config',{mode,mask:2,target:200,includeMarked,stamp:F.stamp(s)});
 }
-test('灵纹与强化四种组合均适用于新掉落和旧装预览，分解与补器韵规则一致',()=>{
+test('灵纹自动回收与分解多余相互独立，补器韵与回收炉旧装预览始终排除强化装',()=>{
   for(const mode of [1,2])for(const marked of [false,true])for(const forged of [false,true]){
     const s=role(),f=s.paths.furnace;
     s.equip=G.slots.map((_,i)=>item(s,i,4,9));
+    s.recycleRules={includeMarked:!marked,includeForged:forged};
     const gear=()=>[{}, {mark:3}, {forge:3,forgeFails:1}, {forge:1,mark:2}].map(props=>Object.assign(item(s,0,1),props));
     const old=gear();s.bag.push(...old);
-    const eligible=[true,marked,forged,marked&&forged];
-    filters(s,marked,forged,mode);
-    assert.deepEqual(s.bag,old);
+    const eligible=[true,marked,false,false];
+    filters(s,marked,mode);assert.deepEqual(s.bag,old);
     const fresh=gear();
     for(const [i,g] of fresh.entries()){
       const result=F.drop(s,g);
       assert.equal(result!==null,eligible[i]);
       if(result)assert.equal(result.fed,mode===2);
     }
-    const total=eligible.filter(Boolean).length;
-    assert.equal(f.stats[mode===2?'fed':'sold'],total);
+    assert.equal(f.stats[mode===2?'fed':'sold'],1+Number(marked));
     const p=F.preview(s);
     assert.deepEqual(p.ids,old.filter((_,i)=>eligible[i]).map(g=>g.id));
-    assert.equal(p.forged.length,+forged+Number(forged&&marked));
-    assert.equal(p.markedIds.length,+marked+Number(forged&&marked));
+    assert.equal(p.markedIds.length,+marked);
     assert.deepEqual(G.recycleList(s),[old[0]]);
+    assert.deepEqual(X.feedable(s),[old[0]]);
     assert.match(F.act(s,'apply',p),/^已处理/);
     assert.deepEqual(s.bag,[...old,...fresh].filter((_,i)=>!eligible[i%4]));
     assert.deepEqual(reload(s),s);
   }
 });
-test('开启回收强化装也不越过品质、锁定、首通、配装和推荐保护，不吞掉满包里的旧装',()=>{
+test('手动允许分解灵纹与强化也不绕过锁定、首通、配装和推荐保护，满包不吞旧装',()=>{
   const s=role(),f=s.paths.furnace;
   const planned=Object.assign(item(s,0,1),{mark:2,forge:2});
   s.equip[0]=planned;G.Plans.save(s,0);
   s.bag.push(planned);assert.ok(G.Plans.kept(s,planned));
   s.equip=G.slots.map((_,i)=>item(s,i,4,9));
-  filters(s,true,true);
-  for(const props of [{locked:true},{firstClear:true},{q:3},{q:4},{attune:0},{pins:[0]},{preserve:true}]){
+  s.recycleRules={includeForged:true,includeMarked:true};
+  filters(s,true);
+  for(const props of [{locked:true},{firstClear:true},{attune:0},{pins:[0]},{preserve:true}]){
     const g=Object.assign(item(s,0,1),{mark:1,forge:3},props);
     assert.equal(F.drop(s,g),null);assert.ok(s.bag.includes(g));
   }
+  assert.deepEqual(G.previewRecycle(s).items,[]);
   assert.deepEqual(F.preview(s).ids,[]);
-  const t=role();filters(t,true,true);
+  const t=role();filters(t,true);
   const best=Object.assign(item(t,1,1,8),{mark:2,forge:3});
-  assert.equal(F.drop(t,best),null);assert.deepEqual(F.preview(t).ids,[]);
-  filters(s,false,true);
+  assert.equal(F.drop(t,best),null);assert.deepEqual(G.previewRecycle(t,s.recycleRules).items,[]);
+  filters(s,false);
   while(s.bag.length<G.BAG)s.bag.push(Object.assign(item(s,1,1),{forge:2}));
   const before=s.bag.slice(),both=Object.assign(item(s,1,1),{mark:2,forge:2});
   assert.equal(F.drop(s,both),null);assert.deepEqual(f.held,[both]);assert.deepEqual(s.bag,before);
-  filters(s,true,true,0);
+  filters(s,true,0);
   assert.deepEqual(F.preview(s).ids,[]);
   const paused=Object.assign(item(s,1,1),{forge:3});
   assert.equal(F.drop(s,paused),null);assert.deepEqual(f.held,[both,paused]);assert.deepEqual(s.bag,before);
 });
-test('旧档保留灵纹规则且默认保护强化，拒绝非法开关，预览后改规则或强化进度须重确认',()=>{
+test('旧档保留自动灵纹规则，旧版强化选择不授权手动分解，非法设置不能生效',()=>{
   const legacy=role();config(legacy,1,2);const old=legacy.paths.furnace;
-  old.stats.sold=42;delete old.includeMarked;delete old.includeForged;
+  delete legacy.recycleRules;
+  old.stats.sold=42;delete old.includeMarked;
   const s=reload(legacy),f=s.paths.furnace;
-  assert.deepEqual([f.mode,f.mask,f.stats.sold,f.includeMarked,f.includeForged],[1,2,42,true,false]);
+  assert.deepEqual([f.mode,f.mask,f.stats.sold,f.includeMarked],[1,2,42,true]);
+  const keep={includeMarked:false,includeForged:false};
+  assert.deepEqual(s.recycleRules,keep);
+  for(const includeMarked of [true,false]){
+    Object.assign(old,{includeMarked,includeForged:true});
+    const upgraded=reload(legacy);
+    assert.equal(upgraded.paths.furnace.includeMarked,includeMarked);
+    assert.ok(!('includeForged' in upgraded.paths.furnace));
+    assert.deepEqual(upgraded.recycleRules,keep);
+  }
   for(const props of [{includeMarked:1},{includeForged:'true'},{includeMarked:null}]){
     const t=structuredClone(s);Object.assign(t.paths.furnace,props);assert.throws(()=>reload(t));
     const snap=structuredClone(f);
     F.act(s,'config',{mode:1,mask:3,target:100,stamp:F.stamp(s),...props});assert.deepEqual(f,snap);
+    const u=structuredClone(s);Object.assign(u.recycleRules,props);assert.throws(()=>reload(u));
+    assert.equal(G.previewRecycle(s,u.recycleRules),null);
   }
   s.equip=G.slots.map((_,i)=>item(s,i,4,9));
-  const g=Object.assign(item(s,0,1),{forge:3});s.bag.push(g);filters(s,false,true);
-  const p=F.preview(s);
-  assert.deepEqual(p.forged,[[g.id,3,0]]);
-  g.forgeFails=1;assert.match(F.act(s,'apply',p),/重新预览/);
-  const p2=F.preview(s);g.forge++;delete g.forgeFails;assert.match(F.act(s,'apply',p2),/重新预览/);
-  const p3=F.preview(s);filters(s,true,true);
-  assert.match(F.act(s,'apply',p3),/重新预览/);
-  assert.deepEqual(s.bag,[g]);assert.deepEqual(reload(s),s);
+  s.bag.push(item(s,0,1));const prior=F.preview(s);filters(s,false);
+  assert.match(F.act(s,'apply',prior),/重新预览/);
 });
