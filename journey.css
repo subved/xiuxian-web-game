@@ -36,7 +36,9 @@ dialog[data-page="offline"] .facts span{flex-wrap:wrap}
 .towerCover{background:linear-gradient(95deg,#112d38f2,#1935426b 70%,#202e3685),url(art/peaks.webp?v=v14.3) center 14%/cover;color:#f9f4de;border-radius:8px;isolation:isolate;gap:15px;padding:17px 24px;min-height:103px}
 .towerCover small{color:#bfe1d4;letter-spacing:.16em}
 .towerCover h3{margin-top:3px;color:#fff1ca;font-size:1.5rem;letter-spacing:.1em;text-shadow:var(--shadow)}
-.jGrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-bottom:12px}
+.jGrid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-bottom:12px}
+.jGrid .jFarm{grid-column:span 2}
+.jFarm .jInfo{flex-direction:row;align-items:center;justify-content:space-between}
 .jGrid+.wEntry{min-height:44px;margin-bottom:0}
 .jGrid~.supplies{margin-bottom:0}
 .jTile,.jFeature,.jBox,.petMain,.jRow,.jQuick{border:1px solid #99aca45c;border-radius:8px;background:#fffdf6ab;isolation:isolate}
@@ -47,7 +49,7 @@ dialog[data-page="offline"] .facts span{flex-wrap:wrap}
 .jTile.waiting:before{content:'';width:8px;height:8px}
 .jTile .jInfo small{text-wrap:balance;font-variant-numeric:tabular-nums}
 .jTile:active{box-shadow:inset 0 1px 5px #163f3930}
-@media(hover:hover){.jTile:hover,.jGrid+.wEntry:hover{border-color:var(--jade)}}
+@media(hover:hover){.jTile:hover,.jGrid+.wEntry:hover,.marketEntry:hover{border-color:var(--jade)}}
 .jTile .treasure,.jTile .sprite{width:clamp(48px,6.6vw,66px)}
 .jInfo{display:flex;min-width:0;flex-direction:column;gap:3px;flex:1}
 .jInfo strong,.jFeature h3{font-size:1.2rem;color:var(--pine);letter-spacing:.05em}
@@ -66,6 +68,10 @@ dialog[data-page="offline"] .facts span{flex-wrap:wrap}
 .jQuick>span{display:flex;align-items:center;gap:10px}
 .jQuick .treasure{width:37px}
 .jQuick>span+span{font-size:1.2rem}
+.marketEntry{min-height:44px;margin:0;gap:6px;flex-wrap:wrap}
+.wEntry+.marketEntry{margin-top:clamp(6px,1dvh,10px)}
+.marketEntry .sprite{--size:clamp(30px,9vw,40px)}
+.marketEntry span:last-child{margin-left:auto;font-size:.86rem;font-variant-numeric:tabular-nums}
 .jGuard{margin:10px 0 0;gap:10px}
 .jGuard small{text-align:right}
 .jRow,.jFeature,.petMain,.towerCover{padding:11px 15px;gap:15px;margin-bottom:10px}
@@ -115,7 +121,7 @@ dialog[data-page="offline"] .facts span{flex-wrap:wrap}
  .jTile{min-height:75px;gap:10px;padding:8px 12px}
  .jTile .treasure,.jTile .sprite{width:54px}
  .jTile .jInfo{gap:1px}
- .jGrid{gap:9px}
+ .jGrid{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
 }
 @media(max-width:640px){
  #nav .navItem{font-size:.86rem;text-indent:.04em;letter-spacing:.04em}
@@ -166,6 +172,9 @@ dialog[data-page="offline"] .facts span{flex-wrap:wrap}
  .jMod{font-size:.75rem}
  .petMain{gap:8px}
  .jGrid{gap:6px}
+ .marketEntry{gap:3px;padding-inline:5px}
+ .marketEntry .sprite{--size:26px}
+ .marketEntry span:last-child{font-size:.77rem}
  .jButtons .btn{padding-inline:6px;font-size:.76rem}
 }
 @media(max-height:610px) and (orientation:landscape){
@@ -174,23 +183,50 @@ dialog[data-page="offline"] .facts span{flex-wrap:wrap}
  .fight .jGuard{margin:0}
 }
 
-@media(max-width:440px),(max-height:610px) and (orientation:landscape){
+@media(min-width:781px) and (max-width:960px){
+ .jTile{min-height:80px;gap:5px;padding:6px}
+ .jTile .treasure,.jTile .sprite{width:46px}
+ .jTile .jInfo strong{font-size:1.07rem}
+}
+@media(max-width:440px),(min-width:781px) and (max-width:960px),(max-height:610px) and (orientation:landscape){
  .jSchoolName{display:none}
+}
+@media(max-width:780px) and (max-height:710px){
+ .jGrid{gap:6px;margin-bottom:6px}
+ .jGrid .jTile{min-height:59px;padding-block:4px}
+ .jGrid .jTile i,.jGrid+.wEntry i{width:38px}
 }
 @media(max-width:640px) and (max-height:640px){
  .jGrid{gap:5px;margin-bottom:6px}
- .jGrid .jTile{min-height:53px;padding-block:3px}
+ .content:has(>.jGrid){padding-block:7px}
+ .jGrid .jTile{min-height:46px;padding-block:1px}
+ .jGrid .jTile i,.jGrid+.wEntry i{width:34px}
  .jGrid .jInfo{gap:0}
- .jGrid~.supplies{padding-block:4px;margin-top:6px}
+ .jGrid~.supplies{padding-block:2px;margin-top:5px}
 }
-@media(min-width:660px) and (max-height:610px) and (orientation:landscape){
+@media(min-width:560px) and (max-height:610px) and (orientation:landscape){
  .jGrid{grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin-bottom:6px}
- .jGrid .jTile{min-height:55px;padding:4px 9px;gap:7px}
- .jGrid .jTile i,.jGrid+.wEntry i{width:39px}
+ .jGrid .jTile{min-height:48px;padding:2px 5px;gap:5px}
+ .jGrid .jTile i,.jGrid+.wEntry i,.marketEntry .sprite{width:35px}
+ .marketEntry{padding-block:2px}
  .jGrid .jInfo{gap:1px}
  .jGrid .jInfo strong{font-size:1rem}
- .jGrid .jInfo small{font-size:.81rem;line-height:1.35}
+ .jGrid .jInfo small{font-size:.8rem;line-height:1.3}
  .jGrid~.supplies{padding-block:2px;margin-top:6px}
+}
+@media(max-height:375px) and (orientation:landscape){
+ .content:has(>.jGrid){padding-block:4px}
+ .jGrid{gap:4px;margin-bottom:4px}
+ .wEntry+.marketEntry{margin-top:4px}
+ .jGrid .jTile{min-height:44px;padding-block:1px}
+ .jGrid .jInfo{gap:0}
+ .jGrid .jTile i{width:30px}
+}
+@media(max-height:359px) and (orientation:landscape){
+ .jGrid .jTile{min-height:32px}
+ .jGrid .jTile i,.jGrid+.wEntry i,.marketEntry .sprite{width:28px}
+ .jGrid .jInfo small{display:none}
+ .jGrid+.wEntry,.marketEntry{min-height:36px}
 }
 
 /* 秘境难度与敌方状态 */

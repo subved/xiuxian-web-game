@@ -75,12 +75,12 @@ window.YunJourney=function({G,wild,read,panel,btn,chip,icon,beast,openView,popup
       ${card(3,picture(ready>=0?ready:Math.max(0,a.artifact)),artHint,ready>=0)}
       ${btn('pills',icon(14)+info('丹房','炼丹 · 服丹'),'jTile')}
       ${btn('x-forgeTab',tile(12)+info('炼器坊','铸造 · 淬炼'),'jTile',0)}
-      ${card(1,tile(10),buildings?'建筑共 '+buildings+' 级':'建造 · 收成')}
-      ${card(10,icon(1),'余 '+n(X.allowance(s).left)+' 灵石')}
+      ${go(1,tile(10)+info(views[1][0],buildings?'建筑共 '+buildings+' 级':'建造 · 收成'),'jTile jFarm')}
       ${card(7,tile(14),sectHint)}
       ${card(8,tile(2),'已过 '+a.floor+' / '+X.maxFloor+' 层')}
     </div>
     ${wild?.entry()||''}
+    ${go(10,'<span>'+icon(1)+'坊市 · 出售余料</span><span>今日余 '+n(X.allowance(s).left)+' 灵石 ›</span>','jQuick marketEntry')}
     ${strip(['灵草',a.herbs],['玄铁',a.iron],['心得',a.wisdom],['洗髓砂',a.sand])}`;
   }
   let sale=null;

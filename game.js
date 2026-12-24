@@ -1911,7 +1911,7 @@ function act(a,id,target){
       s.name=val;showProfile();break;
     }
     case 'stones':
-      popup('灵石',`<div class="summary">${icon(1)}<h4>${n(s.stones)} 枚</h4></div><p>击败妖兽、完成指引、分解装备或在万象的坊市出售材料可得灵石，可用于强化装备、炼丹与精进法术。</p><div class="actions">${btn('x-go','出售余料','btn',10)}${btn('task','仙途指引')}${btn('zones','前往秘境','btn primary')}</div>`);break;
+      popup('灵石',`<div class="summary">${icon(1)}<h4>${n(s.stones)} 枚</h4></div><p>击败妖兽、完成指引、分解装备或在万象的坊市出售材料可得灵石，可用于强化装备、炼丹与精进法术。</p><div class="actions">${btn('task','仙途指引')}${btn('zones','前往秘境','btn primary')}</div>`);break;
     case 'audio':s.quiet=!s.quiet;if(modal==='sound')FX?.soundPanel();else notify(s.quiet?'已静音':'已开启声音');break;
     case 'reduce':s.reduced=!s.reduced;FX?.options();break;
     case 'speed':

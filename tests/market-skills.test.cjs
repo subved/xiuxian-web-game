@@ -20,23 +20,34 @@ test('坊市五种库存单独扣，共用境界限额，跨北京时间零点�
   s.lv=9;assert.equal(X.allowance(s).left,1800);
   s.paths.market.used=1801;assert.throws(()=>reload(s));
 });
-test('顶部灵石可直达坊市，查看及返回不扣材料或占用额度',()=>{
+test('顶部灵石保留指引和秘境，坊市独立列在万象放虎归山下方，查看和返回不消耗资源',()=>{
   const s=role(9),p=ui({[key]:JSON.stringify(s)});
-  p.click('#app header [data-a=stones]');p.click('#popup [data-a="x-go"][data-id="10"]');
-  assert.equal(p.document.querySelector('#sheet h2').textContent,'坊市');
-  assert.equal(p.document.querySelector('#popup').open,false);
+  const get=q=>p.document.querySelector(q);
+  p.click('#app header [data-a=stones]');
+  assert.deepEqual([...p.document.querySelectorAll('#popup .actions button')].map(b=>b.dataset.a),['task','zones']);
+  p.click('#popup [data-a=close]');p.click('#nav-journey');
+  const entry='#sheet [data-a=wild] + .jQuick.marketEntry';
+  assert.equal(p.document.querySelectorAll('#sheet [data-a=x-go][data-id="10"]').length,1);
+  assert.match(get(entry).textContent,/坊市 · 出售余料\s*今日余 1,?800 灵石 ›/);
+  const before=p.state();
+  p.click(entry);
+  assert.equal(get('#sheet h2').textContent,'坊市');
+  assert.equal(get('#nav-journey').getAttribute('aria-current'),'true');
+  assert.equal(get('#popup').open,false);
   go(p,'x-go',0);
-  assert.match(p.document.querySelector('#sheet [data-id="10"]').textContent,/坊市.*1,?800/);
-  assert.equal(p.state().paths.iron,s.paths.iron);
-  assert.equal(X.allowance(p.state()).used,0);
+  assert.equal(get('#sheet h2').textContent,'万象');
+  assert.match(get(entry).textContent,/今日余 1,?800 灵石/);
+  assert.deepEqual(p.state(),before);
 });
-test('坊市出售需二次确认，取消和重复点击都不重复扣款',()=>{
+test('坊市出售需二次确认，重复点击仅成交一次，返回万象后显示剩余额度',()=>{
   const s=role(9),p=ui({[key]:JSON.stringify(s)});
   p.click('#nav-journey');go(p,'x-go',10);go(p,'x-offer',1);go(p,'x-quote',10);
   assert.equal(p.state().paths.iron,500);p.click('#popup [data-a=close]');
-  go(p,'x-offer',1);go(p,'x-quote',10);go(p,'x-trade',10);
+  go(p,'x-offer',1);go(p,'x-quote',10);go(p,'x-trade',10);go(p,'x-trade',10);
   assert.equal(p.state().paths.iron,400);assert.equal(p.state().stones,10200);
   assert.equal(p.state().paths.market.used,200);
+  go(p,'x-go',0);
+  assert.match(p.document.querySelector('#sheet .marketEntry').textContent,/今日余 1,?600 灵石/);
 });
 test('材料短缺不扣灵石，低境精魄按序扣，后四境精魄不参与祭炼',()=>{
   const s=role(36),x=s.paths;G.join(s,0);G.learn(s,0);
