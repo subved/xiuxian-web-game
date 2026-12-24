@@ -1043,7 +1043,7 @@ function create({G,read,travelPanel,travelScene,markSection,btn,popup,close,noti
         ${act('page',b.party.length?'调整队伍 ›':'去组队 ›',3,'yWorldLink')}</div>
       ${bossPlan(0,id)}
       ${tip(B.bossGuide?.(0,id)||desc)}
-      ${oathPreview(0,id)}
+      ${halfPreview(0,id)}
       ${forgeGoal(id,true)}
       ${starLink(s)}
     </div>`+worldActions(id,left);
@@ -1184,7 +1184,7 @@ function create({G,read,travelPanel,travelScene,markSection,btn,popup,close,noti
           <div><strong>${star.name} · ${star.move}</strong><small>${G.realms[h.realm]}期 · 身法 ${star.speed}${today?'':' · 展示'}</small>
           <small>气血 ${n(stats.hp)} · 攻击 ${n(stats.power)}</small></div></div>
         <p><b>每 3 轮 · 至第 ${B.huntRounds-3} 轮</b>　${B.bossGuide?.(4,id)||star.hint}</p>
-        ${oathPreview(4,id,monday+week.indexOf(id),true)}
+        ${halfPreview(4,id,true)}
         ${variant?'<p><b>变招</b>　'+variant+'</p>':''}
         <small>破招后下轮首领承伤 +25%，失手则遭追击。<br>第 11、21 轮增攻至 +25%、+50%，半血再加 50%。</small>
       </section>
@@ -1206,7 +1206,7 @@ function create({G,read,travelPanel,travelScene,markSection,btn,popup,close,noti
     const r=m.huntPrize,star=B.stars[m.target],loot=starAmounts(r);
     const headingText=m.status===1?'击败'+star.name:star.name+' · '+(m.oath?.phase===3?'遁走':outcomes[m.status]);
     return card(heading(headingText,'<b>'+m.turn+' 轮</b>')+
-      oathReport(m)+
+      halfReport(m)+
       `<section class="yHuntLoot"><strong>本体伤害 ${n(B.damageTotal(m))} · ${percentLost(m)}${r.record?' · 新纪录':''}</strong>
         <small>破招 ${m.hunt.breaks} 次 · ${m.team.filter(u=>u.hp).length} / ${m.team.length} 人生还</small>
         <div class="yLootAmounts">${loot?'本次获得 · '+loot:!m.teamDamage?'未造成本体伤害':'未超过今日已领档位，本次无新增奖励。'}</div>
@@ -1228,7 +1228,7 @@ function create({G,read,travelPanel,travelScene,markSection,btn,popup,close,noti
     open(drill?'免费试阵':'出战确认',heading(B.nameOf({target:id,kind})+(kind===0?' · 试炼':''))+
       tip(drill?'仅练习本队阵容，不扣次数，无奖励，不计入战绩。':kind===0?'八位首领每日共享 '+B.worldLimit+' 次，今日剩余 '+B.worldRemaining(read())+' 次，开战即扣次。按全队累计本体伤害结算，回血不扣进度，奖励最多计满一条血。':'友好切磋，不影响秘境和世界首领次数。')+
       card(row('参战阵容',['主角',...members.map(i=>N[i].name)].join('、'))+row('战前功法',read().active.map(i=>G.spells[i].name).join(' · ')||'普攻')+row('规则',kind===0?'试炼 · 限 '+B.worldRounds+' 轮':'限 10 轮'))+
-      (kind===0?bossPlan(kind,id)+tip(B.bossGuide?.(0,id)||B.bosses[id][1])+oathPreview(0,id)+showOrder(id,[-1,...members]):'')+
+      (kind===0?bossPlan(kind,id)+tip(B.bossGuide?.(0,id)||B.bosses[id][1])+halfPreview(0,id)+showOrder(id,[-1,...members]):'')+
       (kind===0?tip('合计 '+(members.length+1)+' 人 · 首领气血 '+n(B.worldHP(id))+' · 攻击 '+n(B.worldPower(id))+
         '。2～5 人统一 100% 气血，奖励不分摊。第 6 轮起攻击 +15%，第 11 轮起提高至 30%。气血降低时另有增攻，两档只取最高，打断招式仍会增攻。')+lootPreview(id):'')+
       (kind===0?movePreview(id):'')+
@@ -1367,24 +1367,19 @@ function create({G,read,travelPanel,travelScene,markSection,btn,popup,close,noti
     }).join('');
     return `<details class="yCastReport"><summary>招式统计 · 施放次数</summary>${rows}</details>`;
   }
-  function oathPreview(kind,id,when,star=false){
-    const text=B.oathGuide?.(kind,id,when);
+  function halfPreview(kind,id,star=false){
+    const text=B.halfGuide?.(kind,id);
     if(!text)return '';
     const line=safe(text).replace(/^([^　]+)　/,'<b>$1</b>　');
     return star?'<p>'+line+'</p>':tip(line);
   }
-  function oathVerdict(m){
-    const o=m.oath;
-    if(o.phase===3)return {state:'lost',title:'破阵失手',line:'首领遁走。'+
-      (m.drill?'试阵不消耗次数。':'已造成的本体伤害仍计入奖励。')};
-    if(o.race)return {state:'won',title:'抢杀成功',line:'在遁走前击败了首领。'};
-    return {state:'won',title:'破阵成功',line:'已完成反制，首领无法遁走。'};
-  }
-  function oathReport(m){
-    if(!m.oath||m.oath.phase<2)return '';
-    const info=B.oathInfo(m),result=oathVerdict(m);
-    return '<div class="yOathReport" data-state="'+result.state+'"><strong>'+
-      result.title+' · '+safe(info.name)+'</strong>'+(m.oath.race?'':safe(info.value)+'　')+result.line+'</div>';
+  function halfReport(m){
+    if(m.legend?.half)return '<div class="yBurstReport"><strong>半血绝招 · '+safe(B.halfMove(m.kind,m.target).name)+
+      '</strong>第 '+m.legend.half+' 轮已施放，本场只触发一次。</div>';
+    if(m.oath?.phase===3)return '<div class="yBurstReport" data-state="lost">旧版战报 · 首领遁走。'+
+      (m.drill?'试阵不消耗次数。':'已造成的本体伤害仍计入奖励。')+'</div>';
+    if(m.oath?.phase===2)return tip('旧版战报 · '+(m.oath.race?'抢杀成功':'破阵成功'));
+    return '';
   }
   function battleResult(m){
     const stats=`<div class="yStats"><b>参战</b><b>输出</b><b>承伤</b><b>治疗</b><b>封招</b>${m.team.map(u=>
@@ -1407,7 +1402,7 @@ function create({G,read,travelPanel,travelScene,markSection,btn,popup,close,noti
     const details=worldStage(m)?act('details','查看战况'):'';
     const loot=m.kind===0&&m.rules===75&&!practice?lootReport(m):tip(m.drill?'未消耗次数，没有奖励。':rewards);
     const outcome=m.oath?.phase===3?'首领遁走':outcomes[m.status];
-    return card(heading(outcome+(m.drill?' · 试阵结束':' · 奖励已结算'))+oathReport(m)+loot+battleInfo+(lettersReady?tip('有同伴留下短笺，收起战报后可去传书回信。'):'')+stats+tray(details+act('finish','收起战报',0,'main')));
+    return card(heading(outcome+(m.drill?' · 试阵结束':' · 奖励已结算'))+halfReport(m)+loot+battleInfo+(lettersReady?tip('有同伴留下短笺，收起战报后可去传书回信。'):'')+stats+tray(details+act('finish','收起战报',0,'main')));
   }
   const outcomes=['进行中','胜利','未能取胜','已撤退'];
   function arena(){
@@ -1446,7 +1441,7 @@ function create({G,read,travelPanel,travelScene,markSection,btn,popup,close,noti
           <div class="yCurrent"><strong></strong><span></span></div>
           <b></b>
         </div>
-        <div class="yOath" role="status" aria-atomic="true" hidden>
+        <div class="yBurst" role="status" aria-atomic="true" hidden>
           <b></b><strong></strong><span></span><small></small>
         </div>
         <div id="allianceStage" class="yStage yWorldStage" role="img" aria-label="与${name}交战">山海入画中…</div>
@@ -1479,11 +1474,9 @@ function create({G,read,travelPanel,travelScene,markSection,btn,popup,close,noti
     if(!worldStage(m))return;
     const label=B.comboName(m,read()),star=m.kind===4?B.stars[m.target]:null;
     const variant=star&&B.huntVariant(m.when,m.target);
-    const oath=B.oathInfo?.(m);
     open(B.nameOf(m)+' · 战况',heading('第 '+m.turn+' / '+m.cap+' 轮',star?'每日悬赏':m.drill?'免费试阵':'正式挑战')+
       tip('首领气血 '+n(m.hp)+' / '+n(m.max)+' · 全队累计伤害 '+n(B.damageTotal(m))+' · 奖励进度 '+percentLost(m))+
-      (oath?oathPreview(m.kind,m.target,m.when)+(m.oath.phase===1?
-        tip(safe(oath.name)+' · '+safe(oath.value)+' · 第 '+(m.oath.start+2)+' 轮末判定'):oathReport(m)):'')+
+      (m.legend?.half===0&&!m.status?halfPreview(m.kind,m.target):halfReport(m))+
       (m.legend&&B.bossGuide?tip(B.bossGuide(m.kind,m.target)):'')+
       (star?starMechanics(m):m.rules===75?tip('基础攻击 '+n(m.power)+' · 气血阶段增攻 +'+B.stageRaise(m.moves.reached)+'%'):'')+
       (variant?tip('变招 · '+variant):'')+
@@ -1503,6 +1496,7 @@ function create({G,read,travelPanel,travelScene,markSection,btn,popup,close,noti
   function actionName(step,m){
     if(step.kind==='combo')return B.comboName(m,read())+' · 合击';
     if(step.kind==='status')return '持续伤害';
+    if(step.kind==='burst')return '半血绝招 · '+step.legendName;
     if(step.kind==='boss'&&m.kind===4)return '首领 · '+(B.huntMove({...m,...step.before},step.turn)||'普攻');
     if(step.kind==='boss')return '首领 · '+(step.chargeMove?.name||step.legendName||
       (B.surgeAt(m,step.turn)?'天威':step.turn%3===0?B.bosses[m.target][2]:'普攻'));
@@ -1518,12 +1512,13 @@ function create({G,read,travelPanel,travelScene,markSection,btn,popup,close,noti
       '万雷反噬 −'+n(step.damage):'封招成功';
     if(move?.blocked)return '已打断';
     if(move?.empty)return '目标已倒下';
-    if(step.kind==='boss'){
+    if(step.kind==='boss'||step.kind==='burst'){
       const guard=actors.map((_,i)=>Math.max(0,before.team[i].guard-view.team[i].guard));
       const targets=actors.filter((a,i)=>a.taken||a.hit||guard[i]);
       const loss=targets.reduce((sum,a)=>sum+a.taken,0),absorbed=guard.reduce((sum,v)=>sum+v,0);
       if(targets.length){
         const who=targets.length===1?slotName(targets[0]):targets.length+' 人';
+        if(step.kind==='burst')return who+(absorbed?' · 护盾 −'+n(absorbed):'')+(loss?' · 气血 −'+n(loss):' · 全部格挡');
         return who+(absorbed?' 盾 −'+n(absorbed):'')+(loss?' −'+n(loss):' 格挡');
       }
       if(view.shield>before.shield)return '凝盾 '+n(view.shield-before.shield);
@@ -1568,42 +1563,26 @@ function create({G,read,travelPanel,travelScene,markSection,btn,popup,close,noti
     const ticker=get('.yRaidTicker span'),note=get('.yActorNote'),log=get('.yLog'),controls=get('.yControls');
     const strip=get('.yMoment'),counter=get('.yMoment>b'),normal=get('.yCurrent');
     const title=get('.yCurrent strong'),tipline=get('.yCurrent span');
-    const oath=get('.yOath'),oathBadge=get('.yOath b'),oathName=get('.yOath strong');
-    const oathValue=get('.yOath span'),oathHint=get('.yOath small'),half=get('.yHalf'),limit=get('.yHealth small');
+    const burst=get('.yBurst'),burstBadge=get('.yBurst b'),burstName=get('.yBurst strong');
+    const burstValue=get('.yBurst span'),burstHint=get('.yBurst small'),half=get('.yHalf'),limit=get('.yHealth small');
     const star=m.kind===4?B.stars[m.target]:null,alreadyFinished=!!m.status;
     const spec=star?null:B.signature(m.target),moves=star?[]:B.bossMoves(m.target);
     const set=(el,msg)=>{if(el.textContent!==msg)el.textContent=msg};
     const pct=u=>Math.ceil(1000*u.hp/u.max)/10+'%';
     let turn=-1,combo='',result=false,shown,queued,ready=false,after=false,spot;
-    // Keep the new two-turn objective separate from the boss's own tell.
-    // A committed round can be ahead of the screen, so consume only the
-    // current action's snapshot, including its last hit and round-end check.
-    let oathUntil=0,oathPhase=0;
-    function showOath(m,a,landed){
-      const rule=B.oathInfo?.(m);
-      if(!rule)return;
-      const {phase,start}=m.oath;
-      const complete=!a||landed&&a.last;
-      const pending=!phase&&!m.status&&(m.turn<rule.limit||m.turn===rule.limit&&!complete);
-      half.hidden=limit.hidden=!pending;
-      if(pending)set(limit,'前 '+rule.limit+' 轮 · 半血破阵');
-      if(phase>1&&oathPhase===1)oathUntil=battleClock()+1800;
-      oathPhase=phase;
-      if(!phase||m.status){oath.hidden=true;return}
-      if(phase>1){
-        if(battleClock()>=oathUntil){oath.hidden=true;return}
-        const result=oathVerdict(m);
-        oath.dataset.state=result.state;
-        set(oathBadge,result.title);
-        set(oathHint,result.line);
-      }else{
-        const end=start+2,last=m.turn+Number(complete)>=end;
-        oath.dataset.state=last?'last':'open';
-        set(oathBadge,last?'破阵 · 末轮':'破阵 · 余 2 轮');
-        set(oathHint,rule.hint.replace(/[。！]$/,'')+'，或抢杀。第 '+end+' 轮末未破则遁走。');
-      }
-      set(oathName,rule.name);set(oathValue,m.oath.race?'已击败':rule.value);
-      oath.hidden=false;
+    // The committed raid may be a full round ahead. Show the interrupt
+    // at its own wind-up, then read damage only from its contact snapshot.
+    function showBurst(m,a,landed,effect){
+      const active=a?.kind==='burst';
+      half.hidden=limit.hidden=active||m.legend?.half!==0||!m.hp||!!m.status;
+      if(!half.hidden)set(limit,'50% · 立即出招');
+      burst.hidden=!active;
+      if(!active)return;
+      set(burstBadge,'半血绝招');
+      set(burstName,a.legendName);
+      set(burstValue,landed?'已施放':'立即出招');
+      const targets=a.actors.filter(u=>u.hit).map(slotName);
+      set(burstHint,landed?effect:'目标 · '+targets.join('、'));
     }
     function forecast(m,cue){
       if(star){
@@ -1655,7 +1634,7 @@ function create({G,read,travelPanel,travelScene,markSection,btn,popup,close,noti
         else if(revived)pin('重返战场',slotName(revived)+' 复苏');
         else if(fallen)pin(slotName(fallen)+' 倒下',actionName(a,m)+' · '+effect,false);
         else if(a.chargeMove?.blocked||a.stopped)pin('招式被打断',actionName(a,m)+' · '+effect);
-        else if(before.shield&&a.shieldLoss===before.shield&&a.kind!=='boss')pin('护盾破碎',who+' 破盾 · '+(after?'首领已出手':'抢在首领之前'));
+        else if(before.shield&&a.shieldLoss===before.shield&&a.kind!=='boss'&&a.kind!=='burst')pin('护盾破碎',who+' 破盾 · '+(after?'首领已出手':'抢在首领之前'));
         else if(save)pin('及时救援',who+' 救援'+slotName(save)+' +'+n(save.heal));
         else if(impact&&a.chargeMove)pin(a.chargeMove.name+(a.chargeMove.resisted?' · 减半':''),effect||'已施放',!actors.some(u=>u.taken));
         else if(info&&view.legend?.phase!==before.legend?.phase&&!star)pin(info.name,info.hint,!info.hot);
@@ -1680,16 +1659,20 @@ function create({G,read,travelPanel,travelScene,markSection,btn,popup,close,noti
       const landed=action&&action.state===action.view;
       const effect=landed?actionEffect(action,m):'';
       const info=B.bossTell?.(m);
-      showOath(m,action,landed);
+      showBurst(m,action,landed,effect);
       if(!action){
         queued=star?undefined:B.preview(m);after=false;
         ready=!m.status&&!star&&B.surgeAt(m);
       }
       const cue=queued;
-      order.hidden=!action||!seats.length||action.slot< -1;
+      order.hidden=!action||!seats.length||action.slot< -1||action.kind==='burst';
       if(action&&order.hidden){
         surge.hidden=true;aim.hidden=false;
-        set(why,actionName(action,m));set(ratio,action.kind==='combo'?'轮首合击':'回合结算');
+        if(action.kind==='burst'){
+          set(why,'无视身法顺序');set(ratio,'不占正常出手次数');
+        }else{
+          set(why,actionName(action,m));set(ratio,action.kind==='combo'?'轮首合击':'回合结算');
+        }
       }else if(!action)forecast(m,cue);
       else{
         aim.hidden=surge.hidden=true;
@@ -1728,7 +1711,7 @@ function create({G,read,travelPanel,travelScene,markSection,btn,popup,close,noti
       barrier.hidden=!m.shield&&!m.minions;
       if(!barrier.hidden)set(barrier,m.shield?'护盾 '+n(m.shield):(star?'地影 ':'树卫 ')+n(m.minions));
       chips.forEach(({el,bar,hp},i)=>{
-        const u=m.team[i],locked=!after&&(star?m.hunt.mark===i:!!cue?.targets.includes(i))||
+        const u=m.team[i],locked=action?.kind==='burst'?action.actors[i].hit:!after&&(star?m.hunt.mark===i:!!cue?.targets.includes(i))||
           m.kind===0&&m.target===8&&m.legend?.stack===i+1;
         el.classList.toggle('acting',action?.slot===i);
         el.classList.toggle('locked',locked);el.classList.toggle('down',!u.hp);
@@ -1746,13 +1729,16 @@ function create({G,read,travelPanel,travelScene,markSection,btn,popup,close,noti
       set(label,combo+' '+m.charge+'/3');
       pips.forEach((el,i)=>el.classList.toggle('lit',i<m.charge));
       const signal=action?undefined:lastMove,first=m.logs.find(line=>line.startsWith('第 '+m.turn+' 轮')&&!line.includes('敌方气血'))||m.logs[0];
-      set(ticker,action?actionName(action,m)+(effect?'  '+effect:''):signal?signal.name+' · '+(signal.blocked?'已打断':signal.empty?'目标已倒下':signal.resisted?'抵挡封招，招式伤害减半':'已施放'):
+      if(action?.kind==='burst'&&landed){
+        const worst=action.actors.reduce((x,y)=>x.taken>=y.taken?x:y);
+        set(ticker,'半血绝招 · '+(worst.taken?slotName(worst)+' 承伤最高，气血 −'+n(worst.taken):'全员未损血'));
+      }else set(ticker,action?actionName(action,m)+(effect?'  '+effect:''):signal?signal.name+' · '+(signal.blocked?'已打断':signal.empty?'目标已倒下':signal.resisted?'抵挡封招，招式伤害减半':'已施放'):
         first?titleOf(m,first,combo):'队伍已集结。收起后暂停，可随时续战。');
       set(note,ticker.textContent);
       if(!action||landed)for(let k=0;k<m.logs.length;k++){
         const el=log.children[k]||log.appendChild(document.createElement('p')),line=m.logs[k];
         const special=star?line.includes(star.move)||/追击|星宿怒意|半血狂怒|七曜天陨/.test(line):line.includes(spec.name)||moves.some(move=>line.includes(move.name));
-        el.className=/打断|破招成功|破阵成功|抢先击破/.test(line)?'yBlockLog':special||/速攻 ·|首领遁走/.test(line)?'yMoveLog':'';
+        el.className=/打断|破招成功/.test(line)?'yBlockLog':special||/半血绝招/.test(line)?'yMoveLog':'';
         set(el,titleOf(m,line,combo));
       }
       if(m.status&&!result){

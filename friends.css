@@ -375,22 +375,20 @@ dialog[data-page=chronicle] .popbody{padding:15px clamp(16px,4vw,25px) 21px}
 }
 /* A simultaneous charge or mark stays in its own row. The battlefield
    and its two corner badges share the remaining area, even on a phone. */
-.yRaid .yOath:not([hidden]){
- --ink:#ffdfaa;--base:#644021;--accent:#eba75e;
+.yRaid .yBurst:not([hidden]){
+ --ink:#ffddd4;--base:#742c33;--accent:#ffb28b;
  grid-area:2/1;display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:3px 8px;align-items:center;
  border-bottom:1px solid #fbe0a866;background:linear-gradient(100deg,var(--base),#152432 88%);
  padding:5px var(--gutter) 6px;box-shadow:inset 3px 0 0 var(--accent);
  color:var(--ink);font:600 13px/1.3 var(--sans)
 }
-.yRaid .yOath:is([data-state=last],[data-state=lost]){--ink:#ffddd4;--base:#742c33;--accent:#ff9a89}
-.yRaid .yOath[data-state=won]{--ink:#adffe3;--base:#13524e;--accent:#82e4bc}
-.yRaid .yOath b{color:#17202b;border-radius:3px;background:var(--accent);padding:1px 6px;font-size:.92em}
-.yRaid .yOath strong{font:700 1.15em/1.25 var(--serif)}
-.yRaid .yOath span{text-align:right}
-.yRaid .yOath small{grid-column:1/-1;font:400 1em/1.3 var(--sans);color:var(--ivory);overflow-wrap:anywhere}
-.yOathReport{border-left:3px solid #367865;background:#e0ede5;color:#175549;padding:6px 10px;margin:6px 0;font:13px/1.45 var(--sans)}
-.yOathReport[data-state=lost]{border-color:#a84d31;background:#f9e8d7;color:#7c3226}
-.yOathReport strong{display:block;font-weight:700}
+.yRaid .yBurst b{color:#17202b;border-radius:3px;background:var(--accent);padding:1px 6px;font-size:.92em}
+.yRaid .yBurst strong{font:700 1.15em/1.25 var(--serif)}
+.yRaid .yBurst span{text-align:right}
+.yRaid .yBurst small{grid-column:1/-1;font:400 1em/1.3 var(--sans);color:var(--ivory);overflow-wrap:anywhere}
+.yBurstReport{border-left:3px solid #367865;background:#e0ede5;color:#175549;padding:6px 10px;margin:6px 0;font:13px/1.45 var(--sans)}
+.yBurstReport[data-state=lost]{border-color:#a84d31;background:#f9e8d7;color:#7c3226}
+.yBurstReport strong{display:block;font-weight:700}
 .yRaid .yActorNote{color:var(--ivory);font:600 14px/1.4 var(--sans);min-height:2.8em}
 .yRaid [data-a=y-pace][aria-pressed=true]{background:#214741;color:#a7f1d4;border-color:#629b89}
 @media(min-width:680px){
@@ -401,7 +399,7 @@ dialog[data-page=chronicle] .popbody{padding:15px clamp(16px,4vw,25px) 21px}
 @media(max-width:379px),(orientation:landscape) and (max-height:619px){
  .yRaid .yMoment strong{font-size:14px}
  .yRaid .yMoment b,.yRaid .yMoment span{font-size:12px}
- .yRaid .yOath:not([hidden]){font-size:12px;gap:2px 5px;padding-block:4px}
+ .yRaid .yBurst:not([hidden]){font-size:12px;gap:2px 5px;padding-block:4px}
  .yRaid .yAutoFight{gap:6px}
  .yRaid .yAutoFight .yBtn{padding-inline:7px}
 }

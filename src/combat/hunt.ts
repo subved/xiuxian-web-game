@@ -87,7 +87,7 @@ export function validStarLegend(m:Match){
   const v=m.legend;
   if(!v||m.kind!==4||m.cap!==huntRounds||v.kind!==10+m.target||v.aux!==0||
     !Number.isInteger(v.stack)||v.stack<0||!Number.isInteger(v.phase)||v.phase<0||
-    Object.keys(v).some(k=>!['kind','stack','phase','aux'].includes(k)))return false;
+    Object.keys(v).some(k=>!['kind','stack','phase','aux','half'].includes(k)))return false;
   if(m.turn<3&&v.phase)return false;
   switch(m.target){
     case 0:case 3:case 4:case 5:return v.phase<=2&&!v.stack;

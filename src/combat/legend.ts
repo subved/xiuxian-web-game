@@ -18,7 +18,9 @@ export function validLegend(m:Match){
   const star=m.kind===4;
   if(!a||typeof a!=='object'||Array.isArray(a)||m.rules!==75||m.formation!==undefined||
       !m.bossState?.initiative||(!star&&m.kind!==0)||m.cap!==(star?huntRounds:worldRounds)||
-      a.kind!==m.target+(star?10:0)||Object.keys(a).length!==4)return false;
+      a.kind!==m.target+(star?10:0)||Object.keys(a).length!==(a.half===undefined?4:5))return false;
+  if(a.half!==undefined&&(m.oath!==undefined||!Number.isSafeInteger(a.half)||a.half<0||a.half>m.turn||
+      a.half>0&&(m.teamDamage??0)*2<m.max))return false;
   const counters=[a.stack,a.phase,a.aux];
   if(counters.some(n=>!Number.isSafeInteger(n)||n<0||(!m.turn&&n!==0)))return false;
   // Hunt-specific bounds, shield size and locks are checked in validHuntFight.

@@ -15,172 +15,116 @@ function trial(id,ids=[0],drill=true,active=[]){
 function tick(s){
   let e;assert.ok(B.turn(G,s,false,event=>e=event));
   const m=s.bonds.raid;
-  assert.deepEqual(e.steps.at(-1).view.oath,m.oath);
+  assert.deepEqual(e.steps.at(-1).view.legend,m.legend);
   assert.equal(m.teamDamage,m.team.reduce((n,u)=>n+u.dealt,0));
   return e;
 }
-function lower(m,pct=45){
-  const loss=m.hp-Math.floor(m.max*pct/100);
-  assert.ok(loss>0);m.hp-=loss;m.teamDamage+=loss;m.team[0].dealt+=loss;
+function near(m,extra=1){
+  m.hp=Math.floor(m.max/2)+extra;
+  m.team[0].dealt=m.teamDamage=m.max-m.hp;
 }
-function warn(s){
-  const m=s.bonds.raid;lower(m);tick(s);
-  assert.deepEqual(m.oath,{phase:1,start:1,score:0,aux:0});
-  return m;
-}
+function burst(e){return e.steps.filter(a=>a.kind==='burst')}
 
-test('八道速攻阵各有提示和固定截止轮。以轮末气血为准，过期、首轮击杀和旧档不触发',()=>{
-  const distinct=new Set();
+test('八位首领在本体首次到达半血时独立出招，观战与直接结算相同，原出手顺序不变',()=>{
+  const names=new Set();
   for(const id of B.worldIds){
-    const s=trial(id),m=s.bonds.raid;
-    const info=B.oathInfo(m),guide=B.oathGuide(0,id);
-    distinct.add(info.name);
-    assert.ok(guide.includes(info.name)&&guide.includes(info.hint)&&guide.includes(String(info.limit)));
-    assert.ok(info.hint.length<=22&&info.value.length<=8);
-    const old=structuredClone(s),legacy=old.bonds.raid;
-    delete legacy.oath;lower(legacy);
-    for(let i=0;i<4;i++)tick(old);
-    assert.equal(B.oathInfo(legacy),undefined);
-    assert.deepEqual(reload(old),old);
-    while(m.turn<info.limit-1)tick(s);
-    const late=reload(s);
-    lower(m);tick(s);
-    assert.equal(m.oath.start,info.limit);assert.equal(m.oath.phase,1);
-    assert.deepEqual(reload(s),s);
-    tick(late);lower(late.bonds.raid);tick(late);assert.equal(late.bonds.raid.oath.phase,0);
+    const s=trial(id,[0,2,4,7]),m=s.bonds.raid;
+    assert.equal(m.oath,undefined);assert.equal(m.legend.half,0);
+    near(m);m.team[4].atk=100;
+    const sim=structuredClone(s);assert.ok(B.turn(G,sim));
+    const e=tick(s);assert.deepEqual(sim,s);
+    assert.equal(burst(e).length,1);
+    const [a]=burst(e),hit=e.steps[e.steps.indexOf(a)-1];
+    assert.ok(hit.before.hp*2>m.max&&hit.view.hp*2<=m.max);
+    assert.equal(a.before,hit.view);assert.equal(a.before.legend.half,0);
+    assert.equal(a.view.legend.half,1);assert.equal(a.stopped,false);
+    assert.ok(a.actors[a.reply].hit&&a.actors.some(u=>u.taken));
+    assert.equal(a.legendName,B.halfMove(0,id).name);names.add(a.legendName);
+    assert.ok(B.halfGuide(0,id).includes(a.legendName));
+    assert.deepEqual(e.steps.filter(x=>['boss','ally'].includes(x.kind)).map(x=>x.slot),
+      B.worldOrder(id,m.team.map(u=>u.id)).map(x=>x.slot));
+    assert.equal(e.steps.find(a=>a.kind==='boss').chargeMove,undefined);
+    assert.equal(m.moves.reached,1);assert.equal(m.moves.used,0);
+    assert.equal(m.charge,1);assert.equal(m.turn,1);
+    const old=reload(s);assert.deepEqual(old,s);
+    const next=tick(old);assert.equal(burst(next).length,0);
+    assert.equal(old.bonds.raid.moves.used,1);
+    assert.ok(!m.logs.some(l=>/破阵|遁走/.test(l)));
   }
-  assert.equal(distinct.size,8);
-  const tree=trial(0),m=tree.bonds.raid;
-  lower(m,49);tick(tree);
-  assert.ok(m.hp*2>m.max);assert.equal(m.oath.phase,0);
-  const quick=trial(8),r=quick.bonds.raid;
-  r.team[1].atk=r.max;tick(quick);
-  assert.equal(r.status,1);assert.equal(r.oath.phase,0);
+  assert.equal(names.size,8);
 });
-
-test('狼群需救援两次，树皇可削根两次或用三次道友招式阻止遁走',()=>{
-  const wolf=trial(8),guard=warn(wolf);
-  guard.team[1].plan=3;guard.team[1].def=100;
-  const brace=tick(wolf);
-  assert.equal(guard.oath.score,1);assert.equal(guard.oath.phase,1);
-  assert.equal(brace.steps[0].before.oath.score,0);assert.equal(brace.steps[0].view.oath.score,1);
-  const resume=reload(wolf);tick(resume);assert.equal(resume.bonds.raid.oath.phase,2);
-  const medic=trial(8,[2]),help=warn(medic);
-  help.team[1].plan=3;help.team[1].def=100;
-  const cover=tick(medic);
-  assert.ok(cover.actors[1].healed>0&&cover.actors[0].shield);
-  assert.equal(help.oath.score,1); // 同一次治疗兼加盾，只算一次行动。
-  tick(medic);assert.equal(help.oath.phase,2);
-  const small=trial(0),tree=warn(small),root=Math.round(tree.max*.015);
-  tree.team[1].atk=root;tree.team[1].plan=1;
-  const cut=tick(small).steps[0];
-  assert.equal(cut.minionLoss,root);assert.equal(cut.damage,0);assert.equal(tree.oath.aux,1);
-  assert.equal(tree.oath.phase,1);tick(small);assert.equal(tree.oath.phase,2);
-  const pair=trial(0),both=warn(pair);both.charge=3;both.team[1].plan=1;
-  const burstRoots=tick(pair);
-  assert.equal(burstRoots.steps[0].kind,'combo');assert.equal(burstRoots.steps[0].view.oath.aux,1);
-  assert.equal(both.oath.aux,2);assert.equal(both.oath.phase,2);
-  const large=trial(0,[0,1,14,16]),burst=warn(large);
-  tick(large);assert.equal(burst.oath.phase,2);assert.equal(burst.oath.score,3);assert.equal(burst.oath.aux,0);
-});
-
-test('魔蛟只计首领之后命中和打断，朱雀要打断或使涅槃落空',()=>{
-  const s=trial(1,[2,5]),m=warn(s);
+test('恰好 50% 立即追加，原定首领先动或后动均不会丢失行动，锁定未被消耗',()=>{
+  const s=trial(6,[0,4]),m=s.bonds.raid;
+  near(m,100);m.team[1].atk=100;m.team[1].arts.cd.fill(2);
   const e=tick(s);
-  assert.equal(e.steps.find(a=>a.kind==='boss').view.oath.score,0);
-  assert.equal(e.steps.at(-2).view.oath.score,1);
-  assert.equal(m.oath.score,2);assert.equal(m.oath.phase,2);
-  const seal=trial(1,[2]),other=warn(seal);other.charge=3;
-  const stopped=tick(seal);
-  assert.ok(stopped.chargeMove.blocked);assert.equal(other.oath.phase,2);
-  for(const interrupt of [false,true]){
-    const fire=trial(2),bird=warn(fire);
-    if(interrupt)bird.charge=3;
-    else{bird.legend.stack=0;lower(bird,19)}
-    const round=tick(fire);
-    if(interrupt)assert.ok(round.chargeMove.blocked);
-    else{assert.equal(round.rebirth,false);assert.equal(bird.legend.phase,2)}
-    assert.equal(bird.oath.phase,2);assert.deepEqual(reload(fire),fire);
-  }
+  assert.equal(burst(e)[0].before.hp*2,m.max);
+  assert.deepEqual(e.steps.map(a=>a.kind),['ally','burst','ally','boss','ally']);
+  const late=trial(2,[4]),n=late.bonds.raid;
+  near(n,100);n.team[1].atk=1000;
+  const actions=tick(late).steps;
+  assert.equal(actions[0].kind,'boss');
+  assert.equal(actions.at(-1).kind,'burst');assert.equal(actions.at(-2).slot,1);
+  const lock=trial(6),z=lock.bonds.raid;
+  z.turn=7;near(z);z.moves.reached=z.moves.used=1;
+  const t=tick(lock);
+  assert.ok(t.steps.find(a=>a.kind==='boss').chargeMove);
+  assert.equal(burst(t).length,1);
 });
-
-test('魔尊需要治疗配合毒火或打断，玄武只计同一击的破盾与本体总和',()=>{
-  for(const dot of [false,true]){
-    const s=trial(3,[2]),m=warn(s);
-    if(dot)m.poison=2;else m.charge=3;
-    const e=tick(s);
-    if(dot){
-      assert.equal(e.steps.at(-1).kind,'status');
-      assert.equal(e.steps.at(-1).before.oath.score,2);
-    }else assert.equal(e.steps.find(a=>a.kind==='boss').view.oath.score,1);
-    assert.equal(m.oath.score,3);assert.equal(m.oath.phase,2);
-  }
-  const s=trial(4),m=warn(s);
-  const exact=Math.ceil(m.max/10);
-  m.shield=Math.floor(exact/2);
-  m.team[1].atk=exact-1;
-  const full=reload(s);full.bonds.raid.team[1].atk=exact;
-  const short=tick(s);
-  assert.equal(short.steps[0].damage+short.steps[0].shieldLoss,exact-1);
-  assert.equal(m.oath.score,9);assert.equal(m.oath.phase,1);
-  const split=tick(full).steps[0];
-  assert.equal(split.damage+split.shieldLoss,exact);assert.equal(split.view.oath.phase,2);
+test('合击、持续伤害和反震可触发。半血招不会占用合击、已排定的封招或减伤',()=>{
+  const s=trial(6),m=s.bonds.raid;
+  near(m);m.charge=3;
+  assert.deepEqual(tick(s).steps.slice(0,2).map(a=>a.kind),['combo','burst']);
+  assert.equal(m.tally.uses,1);
+  const d=trial(6),z=d.bonds.raid;near(z,1e5);z.burn=1;
+  assert.deepEqual(tick(d).steps.slice(-2).map(a=>a.kind),['status','burst']);
+  const r=trial(2,[4]),h=r.bonds.raid;near(h);h.team[0].response={guard:1,reflect:1,thorns:0};
+  h.team[1].hp=0;
+  const re=tick(r);assert.equal(re.steps[0].kind,'boss');assert.ok(re.steps[0].damage>0);
+  assert.equal(re.steps[1].kind,'burst');assert.equal(burst(re).length,1);
+  const f=trial(6,[6]),v=f.bonds.raid;near(v);v.team[1].arts.cd.fill(0);v.team[0].guard=v.team[0].max;
+  const fe=tick(f);
+  assert.equal(fe.steps.find(a=>a.kind==='boss').stopped,true);
+  assert.ok(burst(fe)[0].actors[0].hit);assert.equal(burst(fe)[0].actors[0].taken,0);
+  assert.ok(v.team[0].guard<v.team[0].max);
 });
-
-test('烛九阴可用主角连续施招或合击配合打断，天龙要求三种不同动作',()=>{
-  const s=trial(5,[0],true,[0,1,2]),m=warn(s);
-  tick(s);assert.equal(m.oath.aux,1);assert.equal(m.oath.phase,1);
-  const t=reload(s);
-  tick(t);assert.equal(t.bonds.raid.oath.aux,2);assert.equal(t.bonds.raid.oath.phase,2);
-  for(const id of [5,6]){
-    const q=trial(id),r=warn(q);r.charge=3;
-    const e=tick(q),boss=e.steps.find(a=>a.kind==='boss');
-    assert.equal(e.steps[0].kind,'combo');assert.equal(e.steps[0].view.oath.score,1);
-    assert.ok(boss.chargeMove.blocked);assert.equal(boss.view.oath.phase,2);
-    if(id===6){
-      assert.equal(boss.before.oath.score,2);
-      assert.equal(boss.view.oath.aux,1|4|8);
-    }
-    assert.deepEqual(reload(q),q);
-  }
+test('不锁血、不按累计伤害触发。破盾不触发，直接击败不还击，回血再过线不重放',()=>{
+  const s=trial(6),m=s.bonds.raid;near(m);m.shield=m.max;
+  assert.equal(burst(tick(s)).length,0);
+  const k=trial(6),b=k.bonds.raid;b.team[1].atk=b.max*3;
+  assert.equal(burst(tick(k)).length,0);assert.equal(b.status,1);assert.equal(b.legend.half,0);
+  const h=trial(0),r=h.bonds.raid;near(r);
+  assert.equal(burst(tick(h)).length,1);
+  assert.ok(r.hp*2>r.max); // live roots healed the boss after the interrupt
+  r.team[1].atk=Math.floor(r.max*.1);
+  const again=tick(h);assert.equal(burst(again).length,0);assert.ok(r.hp*2<r.max);
+  assert.equal(r.legend.half,1);
 });
-
-test('八位首领给足两整轮。失败按伤害结算，观战、自动、旧存档均不改次数或重复发奖',()=>{
-  for(const id of B.worldIds){
-    const s=trial(id,[0],false),m=warn(s);
-    const direct=structuredClone(s);
-    tick(s);assert.equal(m.oath.phase,1);assert.equal(m.status,0);
-    const t=reload(s);
-    tick(t);assert.ok(B.turn(G,direct));assert.ok(B.turn(G,direct));
-    assert.deepEqual(t,direct);
-    const b=t.bonds,r=b.raid;
-    assert.equal(r.turn,3);assert.equal(r.status,2);assert.equal(r.oath.phase,3);
-    assert.ok(r.hp&&r.team.some(u=>u.hp));assert.equal(b.worldWins,0);
-    assert.equal(b.worldUsed,1);assert.equal(r.first,false);
-    const loot=B.raidLoot(r,false);
-    assert.equal(b.medals,loot.medals);assert.equal(b.shards,loot.shards);
-    assert.equal(b.ores[loot.index],loot.ore);
-    assert.ok(r.logs.some(line=>line.includes('首领遁走')));
-    const done=reload(t);assert.equal(B.turn(G,done),false);assert.deepEqual(done,t);
-  }
-  const s=trial(8,[0],false),m=warn(s);
-  tick(s);m.team[1].atk=m.max;
-  tick(s);assert.equal(m.status,1);assert.equal(m.first,true);
-  assert.equal(m.oath.phase,2);assert.equal(m.oath.race,true);
-  assert.equal(s.bonds.worldWins,1);assert.deepEqual(reload(s),s);
+test('最后一轮依然生效。半血绝招击倒未行动的队员后跳过该席，团灭立即结束',()=>{
+  const s=trial(6,[0,4]),m=s.bonds.raid;
+  m.turn=29;near(m);m.team[2].hp=1;
+  const e=tick(s);
+  assert.ok(burst(e)[0].actors[2].fall);assert.ok(!e.steps.some(a=>a.slot===2));
+  assert.equal(m.legend.half,30);assert.equal(m.status,2);
+  const k=trial(6),b=k.bonds.raid;near(b);
+  for(const u of b.team)u.hp=1;
+  const events=tick(k);assert.equal(events.steps.at(-1).kind,'burst');
+  assert.ok(events.finished);assert.equal(b.status,2);
 });
-
-test('拒绝越界进度、伪造达成、天龙标记不一致和提前两轮施招',()=>{
-  for(const id of B.worldIds){
-    const s=trial(id),m=warn(s);tick(s);assert.equal(m.oath.phase,1);
-    for(const fields of [{score:65535},{aux:65535},{phase:2},{phase:3},{race:true},{start:0}]){
-      const bad=structuredClone(s);Object.assign(bad.bonds.raid.oath,fields);
-      assert.throws(()=>reload(bad));
-    }
-    if(id===6){
-      m.oath.aux=0;m.oath.score=1;assert.throws(()=>reload(s));
-    }else if(id===5){
-      m.oath.phase=2;m.oath.aux=2;assert.throws(()=>reload(s));
-    }
+test('未开阵的旧局转入半血规则，老倒计时清除，已过半血不补招，不接受非法触发轮次',()=>{
+  const s=trial(6),m=s.bonds.raid;
+  for(const half of [-1,1,.5,null]){
+    const copy=structuredClone(s);copy.bonds.raid.legend.half=half;assert.equal(B.validate(copy),false);
   }
+  m.oath={phase:0,start:0,score:0,aux:0};assert.equal(B.validate(s),false);
+  delete m.legend.half;
+  const migrated=reload(s);assert.equal(migrated.bonds.raid.legend.half,0);
+  assert.equal(migrated.bonds.raid.oath,undefined);
+  near(m,0);m.turn=1;m.moves.reached=1;m.oath.phase=m.oath.start=1;
+  const restored=reload(s),r=restored.bonds.raid;
+  assert.equal(r.oath,undefined);assert.equal(r.legend.half,undefined);
+  for(let i=0;i<3;i++)assert.equal(burst(tick(restored)).length,0);
+  assert.equal(r.status,0);assert.ok(!r.logs.some(l=>l.includes('遁走')));
+  m.turn=3;m.status=2;m.oath.phase=3;
+  const report=reload(s);assert.equal(report.bonds.raid.oath.phase,3);
+  assert.equal(B.turn(G,report),false);
 });

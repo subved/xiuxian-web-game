@@ -1,5 +1,5 @@
 'use strict';
-// A second, in-game daily attempt for a two-person party, only on escape.
+// A second, in-game daily attempt for a two-person party, after a first box without a kill.
 // Backups are assigned in advance; no rollbacks and no repeated box rewards.
 const assert=require('node:assert/strict');
 const {G}=require('./progression.cjs'),B=G.Bonds;
@@ -16,7 +16,7 @@ function simulate(n=120,offset=0){
    const a=run(s,day,true),i=a.target;
    stats.firstWins+=+(a.status===1);
    stats.boxes+=+a.huntPrize.box;stats.weekly+=+a.huntPrize.weekly;
-   if(a.oath.phase!==3)continue;
+   if(a.status!==2||!a.huntPrize.box)continue;
    const other=backups[i].find(k=>k!==usual);
    assert.ok(a.huntPrize.box);
    const h=B.huntInfo(s);

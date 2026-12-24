@@ -58,7 +58,7 @@ function trial(count=60,tier=1,size=5){
       assert.equal(m.status,2);assert.equal(m.turn,o.start+2);
       assert.ok(m.hp>0&&m.team.some(u=>u.hp));
     }
-    const result={n:1,trigger:+!!o?.start,broke:+(o?.phase===2&&!o.race),raced:+!!o?.race,
+    const result={n:1,trigger:+!!(m.legend?.half||o?.start),broke:+(o?.phase===2&&!o.race),raced:+!!o?.race,
       escape:+escape,at95:+(escape&&m.hp*20<=m.max),escapeHp:escape?m.hp/m.max:0,
       risk:+(o?.phase===1),w:+(m.status===1),turn:m.turn,t30:+(m.turn===m.cap),dead:+(!!m.phoenix||m.team.some(u=>!u.hp||u.revived)),
       wipe:+m.team.every(u=>!u.hp),half:+(m.teamDamage*2>=m.max),damage:Math.min(1,m.teamDamage/m.max),checks,

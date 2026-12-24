@@ -22,9 +22,9 @@ function replay(kind,id,legacy=false){
   const s=hero(kind===4?id:undefined);
   assert.ok(B.begin(G,s,kind,id));
   const m=s.bonds.raid;
-  if(legacy)delete m.oath;
+  if(legacy)delete m.legend.half;
   // Start close to the threshold so the same test covers both openings.
-  m.hp=Math.floor(m.max/2);m.teamDamage=m.max-m.hp;
+  m.hp=Math.floor(m.max/2)+1;m.team[0].dealt=m.teamDamage=m.max-m.hp;
   const {document}=parseHTML('<html><body><div class="bondSheet" id="sheet"></div></body></html>');
   const get=q=>document.querySelector(q);
   const window={};
@@ -56,79 +56,59 @@ function replay(kind,id,legacy=false){
   return {m,get,round,details(){app.handle('details');return dialog}};
 }
 
-for(const offset of [0,7])test('战前能看到速攻条件，七宿预告按所选日期显示 · '+(offset?'变招周':'常规周'),()=>{
+for(const offset of [0,7])test('战前能看到半血绝招和选人规则，七宿两周预告均可见 · '+(offset?'变招周':'常规周'),()=>{
   const s=hero(0,offset),p=ui({[key]:JSON.stringify(s)});
   p.click('#nav-zones');p.click('page',4);p.click('worldList');p.click('pickWorld',6);
-  assert.ok(p.document.querySelector('.yWorldScroll').textContent.includes(B.oathGuide(0,6)));
+  assert.ok(p.document.querySelector('.yWorldScroll').textContent.includes(B.halfGuide(0,6)));
   p.click('rehearse',6);
-  assert.ok(p.document.querySelector('#popup').textContent.includes(B.oathGuide(0,6)));
+  assert.ok(p.document.querySelector('#popup').textContent.includes(B.halfGuide(0,6)));
   p.click('close');p.click('starHunt');
   const today=B.huntInfo(s).day,monday=today-(today+3)%7;
   for(let day=monday;day<monday+7;day++){
     const id=B.huntId(day);p.click('starView',id);
-    assert.ok(p.document.querySelector('.yStarSky').textContent.includes(B.oathGuide(4,id,day)));
+    assert.ok(p.document.querySelector('.yStarSky').textContent.includes(B.halfGuide(4,id,day)));
   }
 });
 
+
 for(const [kind,id] of [[0,6],[4,2]]){
-  test((kind===4?'七宿':'世界首领')+'速攻预警随最后一击出现，两轮内与原有预警并行，遁走明确显示伤害结算',()=>{
+  test((kind===4?'七宿':'世界首领')+'独立展示半血绝招，命中前不提前泄露伤害，命中后回到原定行动',()=>{
     const {m,get,round,details}=replay(kind,id);
-    const panel=get('.yOath'),rule=B.oathInfo(m);
+    const panel=get('.yBurst'),rule=B.halfMove(kind,id);
     assert.ok(!get('.yHalf').hidden&&panel.hidden);
-    assert.doesNotMatch(get('#yFightInfo').textContent,/快进/);
+    assert.doesNotMatch(get('#yFightInfo').textContent,/快进|速攻|遁走|破阵/);
+    assert.ok(details().includes(B.halfGuide(kind,id)));
+    let shots=0;
     round((a,v,ms)=>{
-      const triggered=a.last&&v===a.view;
-      assert.equal(panel.hidden,!triggered);
-      if(triggered)assert.ok(ms>=1200);
+      const active=a.kind==='burst';
+      assert.equal(panel.hidden,!active);
+      if(!active)return;
+      assert.ok(ms>=1200);assert.ok(get('.yOrder').hidden);
+      assert.ok(panel.textContent.includes(rule.name));
+      assert.match(get('.yRaidTicker').textContent,/半血绝招/);
+      if(v===a.before){
+        shots++;assert.match(panel.textContent,/立即出招.*目标/s);assert.doesNotMatch(panel.textContent,/−/);
+      }else{
+        assert.match(panel.textContent,/已施放.*(气血 −|格挡)/s);
+        assert.match(get('.yRaidTicker').textContent,/承伤最高|全员未损血/);
+      }
     });
-    assert.equal(panel.dataset.state,'open');
-    assert.ok(panel.textContent.includes(rule.name));
-    assert.match(panel.textContent,/余 2 轮.*第 3 轮末.*遁走/);
-    assert.ok(details().includes(B.oathGuide(kind,id,m.when)));
-    assert.ok(get('.yHalf').hidden);
+    assert.equal(shots,1);assert.ok(get('.yHalf').hidden&&panel.hidden);
+    assert.equal(m.legend.half,1);
+    assert.ok(details().includes('第 1 轮已施放'));
     if(!kind)assert.equal(get('#yTell').hidden,false);
-    round();
-    assert.equal(panel.dataset.state,'last');
-    assert.ok(panel.textContent.includes(B.oathInfo(m).value));
-    if(kind===4)assert.equal(get('#yTell').hidden,false);
-    round((a,v,ms)=>{
-      const failed=a.last&&v===a.view;
-      assert.equal(get('.yControls').hidden,true);
-      assert.equal(panel.dataset.state,failed?'lost':'last');
-      if(failed)assert.ok(ms>=1800);
-    });
-    assert.equal(m.oath.phase,3);
-    assert.ok(m.hp>0&&m.team.some(u=>u.hp>0));
-    assert.match(get('.yOathReport').textContent,/破阵失手.*首领遁走.*计入奖励/);
-    assert.doesNotMatch(get('.yControls').textContent,/全队倒下|团灭/);
-    assert.ok(details().includes('首领遁走'));
+    round(a=>assert.notEqual(a.kind,'burst'));
+    if(kind)assert.equal(get('#yTell').hidden,false);
+    m.team[1].atk=m.max*3;
+    for(let i=0;i<3&&!m.status;i++)round();
+    assert.equal(m.status,1);assert.ok(get('.yBurstReport').textContent.includes(rule.name));
+    assert.ok(details().includes('第 1 轮已施放'));
+    assert.doesNotMatch(get('.yControls').textContent,/破阵|遁走/);
   });
 }
-
-test('破阵和抢杀在实际命中后各显示独立结果，旧记录不显示速攻机制',()=>{
-  for(const id of [6,3]){
-    const {get,m,round}=replay(0,id);
-    round();
-    if(id===6)m.charge=3; // The combo supplies another distinct attack type.
-    else{m.teamDamage+=m.hp-1;m.hp=1}
-    let contact=0;
-    while(m.oath.phase===1&&!m.status){
-      round((a,v,ms)=>{
-        if(a.before.oath.phase!==1||a.view.oath.phase!==2)return;
-        const reached=v===a.view;
-        assert.equal(get('.yOath').dataset.state==='won',reached);
-        if(reached){contact++;assert.ok(ms>=1000)}
-      });
-    }
-    assert.equal(contact,1);
-    assert.equal(m.oath.phase,2);
-    assert.equal(!!m.oath.race,id===3);
-    if(m.oath.race){
-      assert.match(get('.yOathReport').textContent,/抢杀成功/);
-      assert.doesNotMatch(get('.yOathReport').textContent,/待毒火|待治疗/);
-    }else assert.match(get('.yOath').textContent,/破阵成功/);
-  }
-  const old=replay(0,6,true);old.round();
-  assert.ok(old.get('.yHalf').hidden&&old.get('.yOath').hidden);
-  assert.ok(!old.details().includes('速攻'));
+test('旧局没有半血线、额外招式或过期提示',()=>{
+  const {get,round,details}=replay(0,6,true);
+  assert.ok(get('.yHalf').hidden);
+  round(a=>assert.notEqual(a.kind,'burst'));
+  assert.doesNotMatch(details(),/半血绝招|破阵|遁走/);
 });

@@ -1,4 +1,4 @@
-import {observeOath,endOath} from './oath';
+import {halfMove,halfTargets} from './half-strike';
 import {roster,linkKinds} from '../affinity/roster';
 import type {Character,World,Unit,Match,Cast,Defense} from '../affinity/model';
 import {robeHit,rescue} from './divinity';
@@ -51,6 +51,16 @@ function rescueHero(m:Match,u:Unit,history:History){
     u.hp=m.hp?0:1;
   }
 }
+// Latch a crossing before any same-action healing, but resolve it only
+// once the action (including recoil, counters and revivals) has finished.
+function loseHealth(m:Match,d:number,history:History){
+  const above=m.hp*2>m.max;
+  m.hp-=d;
+  if(above&&m.hp*2<=m.max){
+    if(m.legend?.half===0)history.crossed=true;
+    if(m.kind===4&&m.cap===huntRounds&&m.hp>0)write(m,'半血狂怒 · 首领额外增攻 50%');
+  }
+}
 function hit(m:Match,u:Unit,n:number,history:History,swarm=false,replay=false){
   // One common multiplier for every source, including the opening combo.
   const bare=m.kind===0&&m.target===0&&m.legend?.phase&&!m.minions;
@@ -69,9 +79,7 @@ function hit(m:Match,u:Unit,n:number,history:History,swarm=false,replay=false){
       hurt(m,u,recoil);
     }
   }
-  d=Math.min(m.hp,d);m.hp-=d;u.dealt+=d;
-  if(m.kind===4&&m.cap===huntRounds&&m.hp>0&&m.hp*2<=m.max&&(m.hp+d)*2>m.max)
-    write(m,'半血狂怒 · 首领额外增攻 50%');
+  d=Math.min(m.hp,d);loseHealth(m,d,history);u.dealt+=d;
   if(m.moves)markHealth(m);
   // Exactly one credit point after adds, shields and overkill, before healing.
   if(m.teamDamage!==undefined)m.teamDamage+=d;
@@ -89,9 +97,10 @@ function hit(m:Match,u:Unit,n:number,history:History,swarm=false,replay=false){
 
 // Capture deltas in a transient turn event. Never serialize them.
 function snapshot(m:Match){
-  return m.team.map(u=>({hp:u.hp,damage:u.dealt,taken:u.taken,healed:u.healed,guard:u.guard,revived:u.revived,
-    cast:false,hit:false,recoil:0,reflect:0,protect:0,
+  const team=m.team.map(u=>({hp:u.hp,damage:u.dealt,taken:u.taken,healed:u.healed,guard:u.guard,revived:u.revived,
+    cast:false,hit:false,burstHit:false,recoil:0,reflect:0,protect:0,
     skill:0 as 0|1|2,spell:undefined as number|undefined,name:undefined as string|undefined}));
+  return Object.assign(team,{crossed:false});
 }
 type History=ReturnType<typeof snapshot>;
 // Each slot stores the number of *future* rounds it must sit out. A missed
@@ -122,34 +131,33 @@ function companionTurn(G:World,m:Match,u:Unit,entry:History[number],blocked:bool
   return entry.skill===1;
 }
 type Technique={index:number;name:string;blocked:boolean;all:boolean};
-type Action='ally'|'boss'|'combo'|'status'|'frozen';
+type Action='ally'|'boss'|'burst'|'combo'|'status'|'frozen';
 // Only the foreground presentation needs these short-lived views. The
 // simulation is still committed and saved once, at the end of a whole round.
 function actionView(m:Match){
   return {hp:m.hp,phase:m.phase,shield:m.shield,minions:m.minions,teamDamage:m.teamDamage!,
     charge:m.charge,logs:m.logs.slice(),moves:m.moves&&{...m.moves},bossState:{...m.bossState},
     ...(m.legend&&{legend:{...m.legend}}),
-    ...(m.oath&&{oath:{...m.oath}}),
     ...(m.hunt&&{hunt:{...m.hunt}}),
     cd:m.magic!.cd.slice(),team:m.team.map(u=>({...u,
       arts:u.arts&&{...u.arts,counts:u.arts.counts.slice(),cd:[...u.arts.cd]}}))};
 }
 function recordActions(m:Match,history:History){
   let before=actionView(m);
-  function frame(kind:Action,slot:number,cast?:Cast,stopped=false,technique?:Technique,chargeMove?:ChargeMove,legendName?:string){
+  function frame(kind:Action,slot:number,cast?:Cast,stopped=false,technique?:Technique,chargeMove?:ChargeMove,legendName?:string,burstSlot?:number){
     const view=actionView(m),boss=kind==='boss';
     const actors=m.team.map((u,i)=>{
       const old=before.team[i]!,entry=history[i]!,owner=kind==='ally'&&i===slot;
       const taken=u.taken-old.taken;
       return {id:u.id,role:u.role,hp:u.hp,cast:owner&&entry.cast,
         ...(owner&&u.id>=0&&{skill:entry.skill,spell:entry.spell,name:entry.name}),
-        damage:u.dealt-old.dealt,taken,hit:boss&&entry.hit,
+        damage:u.dealt-old.dealt,taken,hit:kind==='burst'?entry.burstHit:boss&&entry.hit,
         heal:Math.max(0,u.hp+taken+(owner?cast?.cost??0:0)-old.hp),healed:u.healed-old.healed,
         shield:u.guard>old.guard,fall:old.hp>0&&!u.hp,revive:!old.revived&&u.revived};
     });
     const result={turn:m.turn,kind,slot,before,view,actors,stopped,technique,chargeMove,...(legendName&&{legendName}),
       shieldLoss:Math.max(0,before.shield-view.shield),minionLoss:Math.max(0,before.minions-view.minions),
-      focus:Math.max(0,slot),reply:boss?m.event-1:-1,combo:kind==='combo',
+      focus:Math.max(0,slot),reply:burstSlot??(boss?m.event-1:-1),combo:kind==='combo',
       art:cast?.id??-1,arts:cast?.arts,damage:view.teamDamage-before.teamDamage,
       defeated:!m.hp,rebirth:m.target===2&&!before.phase&&m.phase===1&&(!m.legend||m.legend.stack>0)};
     before=view;
@@ -158,13 +166,39 @@ function recordActions(m:Match,history:History){
   const steps:ReturnType<typeof frame>[]=[];
   return {steps,add:(...args:Parameters<typeof frame>)=>steps.push(frame(...args))};
 }
+function receive(m:Match,v:Unit,t:number,strike:number,direct:boolean,beforeHero:boolean,extra=0,check?:HuntCheck){
+  const divinity=v.id<0?(m.magic??m.archived)?.divinity:undefined;
+  strike=robeHit(divinity,strike,v.max);
+  const book=m.magic??m.archived;
+  if(v.id<0&&book?.kit&&[1,2,7].includes(book.kit.artifact)){
+    const raw=Math.round(strike+(m.combo?0:extra));
+    const shell=book.kit.echo?.shell??0;
+    const remaining=treasureHit(book.kit,t,raw,v.max,direct,beforeHero);
+    if(check&&shell>(book.kit.echo?.shell??0))check.shielded=true;
+    if(remaining<raw)write(m,'法宝抵挡 '+(raw-remaining));
+    // The surge is added separately below. Retain the attack as one hit
+    // for the tower's single-hit threshold and the shield's capacity.
+    strike=remaining-(m.combo?0:extra);
+  }
+  const w=book?.weave;
+  if(v.id<0&&w?.shell&&strike>0){
+    const blocked=Math.min(w.shell,Math.round(strike));w.shell-=blocked;strike=Math.max(0,strike-blocked);
+    if(check&&blocked)check.shielded=true;
+  }
+  if(m.combo&&extra&&m.tally){
+    const damage=(n:number)=>Math.min(v.hp,Math.max(0,Math.round(n)-v.guard));
+    m.tally.blocked+=damage(strike+extra)-damage(strike);
+  }
+  if(check&&v.guard>0&&Math.round(strike)>0)check.shielded=true;
+  return hurt(m,v,strike+(m.combo?0:extra));
+}
 function actInOrder(G:World,s:Character,m:Match,z:number,t:number,history:History,cue:Preview|undefined,
   armed:Move|undefined,frames?:ReturnType<typeof recordActions>){
-  const observe=observeOath(m,msg=>write(m,msg));
   const sorted=ordered(m),q=m.moves,check=huntCheck(m);
-  // A threshold crossed by a faster ally is a warning for next round.
+  // The 65% and 30% charges still warn a round ahead, independently of the half strike.
   const specialAttack=t%3===0||surgeAt(m,t)||!!cue;
   let afterBoss=false;
+  let aura=0,protector:Unit|undefined,cast:Cast|undefined;
   let stop=false,resisted:Unit|undefined,heritageSeal=false;
   // The hero's skill and support effects are already folded into cast.stun.
   // A combo cancels the charge independently of any individual seal.
@@ -175,6 +209,44 @@ function actInOrder(G:World,s:Character,m:Match,z:number,t:number,history:Histor
     }
     if(cue?.resist&&!m.combo&&!resisted){resisted=u;return}
     if(u!==resisted){stop=true;u.control++}
+  }
+  // This is a reaction between two atomic actions. It neither spends the
+  // scheduled turn nor consumes its seal, charge, hunt check or target lock.
+  function interrupt(){
+    if(m.legend?.half!==0||!history.crossed||!m.hp||!alive(m).length)return;
+    m.legend.half=t; // latch before thorns, paper counters or resurrection
+    const targets=halfTargets(m),name=halfMove(m.kind,m.target)!.name;
+    const losses:string[]=[],counters:[Unit,number][]=[];
+    for(const {u,slot,percent} of targets){
+      const entry=history[slot]!;
+      entry.burstHit=true;
+      const response=u.response;
+      let guard=response?.guard??(1-entry.protect),reflect=response?.reflect??entry.reflect,thorns=0;
+      if(u.id<0){
+        if(cast&&!afterBoss){
+          ({guard,reflect,thorns}=cast);
+        }else{
+          const passive=G.raidGuard(m.magic!,u,t,true,m.phase>0);
+          guard*=passive.guard;
+          reflect=response?.reflect??passive.reflect;
+          thorns=passive.thorns;
+        }
+      }
+      const raw=u.max*percent/100*guard*(1-aura)*(m.weaken?.77:1)*(m.ward?.96:1);
+      const lost=receive(m,u,t,raw,true,!cast);
+      losses.push(user(u)+(lost?' −'+lost:' 格挡'));
+      if(lost){
+        const back=thorns+Math.round(lost*reflect);
+        if(back)counters.push([u,back]);
+        if(!u.hp&&u.id<0)rescueHero(m,u,history);
+      }
+    }
+    write(m,'半血绝招 · '+name+' · '+losses.join('、'));
+    for(const [u,n] of counters){
+      if(!m.hp)break;
+      hit(m,u,n,history);write(m,user(u)+' · 反震 '+n);
+    }
+    frames?.add('burst',-1,undefined,false,undefined,undefined,name,targets[0]!.slot);
   }
   const allies=alive(m);
   const ids=m.team.map(u=>u.id);
@@ -194,10 +266,9 @@ function actInOrder(G:World,s:Character,m:Match,z:number,t:number,history:Histor
     if(type===3){stop=true;lead.control++}
     if(type===4||type===5)for(const u of allies)u.guard+=Math.round(u.max*.25);
     write(m,comboName(m,s)+'发动');
-    observe?.('combo');
     frames?.add('combo',-2);
+    interrupt();
   }
-  let aura=0,protector:Unit|undefined,cast:Cast|undefined;
   let technique:Technique|undefined,chargeMove:ChargeMove|undefined;
   function enemyTurn(){
     if(!m.hp||!alive(m).length)return;
@@ -253,9 +324,9 @@ function actInOrder(G:World,s:Character,m:Match,z:number,t:number,history:Histor
       const recoil=starRebound(m);
       if(recoil){hit(m,m.team[m.hunt!.mark!]!,recoil,history);write(m,'万雷反噬 · '+recoil)}
     }
-    observe?.('boss',-1,false,false,stop||!!chargeMove?.blocked||!!(surge&&m.combo));
     afterBoss=true;
     frames?.add('boss',-1,undefined,stop,technique,chargeMove,stop?undefined:pattern?.name);
+    interrupt();
   }
   const special=z===3&&(m.bossState?!!m.bossState.silence:t%3===1&&t>1);
   if(special&&m.bossState){
@@ -273,7 +344,7 @@ function actInOrder(G:World,s:Character,m:Match,z:number,t:number,history:Histor
     const book=(m.magic??m.archived)!;
     const debt=u.id<0&&book.kit?.echo?.owed;
     if(u.id<0){
-      if(observe||m.target===6&&(check||m.legend&&m.kind===4))ongoing=ongoingHeroDamage(m);
+      if(m.target===6&&(check||m.legend&&m.kind===4))ongoing=ongoingHeroDamage(m);
       cast=G.raidCast(book,u,m.hp,m.max,special,{
         turn:t,frozen,afterBoss,shield:m.shield,rage:m.phase>0,def:m.hunt?huntStats(m.hunt.realm,m.target,m.cap).def:m.rules===75?worldDefense(z):Math.round(m.power*.9),
         boss:m.kind!==3,elite:false,move:specialAttack||(!sorted&&!!chargedMove(m))
@@ -344,8 +415,8 @@ function actInOrder(G:World,s:Character,m:Match,z:number,t:number,history:Histor
       u.hp=0;
       write(m,'借命已尽 · 未能还命');
     }
-    observe?.('ally',slot,entry.cast,afterBoss,false,ongoing&&!!dealt);
     frames?.add('ally',slot,u.id<0?cast:undefined);
+    interrupt();
   }
   const first=alive(m)[0];
   if(m.hp&&first&&(m.poison||m.burn)){
@@ -353,8 +424,8 @@ function actInOrder(G:World,s:Character,m:Match,z:number,t:number,history:Histor
     if(dealt&&m.kind===4&&m.target===6&&m.legend)m.legend.aux=1;
     if(check&&dealt)check.dot=true;
     if(m.poison)m.poison--;if(m.burn)m.burn--;
-    observe?.('status',-1,false,afterBoss,false,!!dealt);
     frames?.add('status',-3);
+    interrupt();
   }
   if(!sorted)enemyTurn();
   return {stop,cast,technique,chargeMove,check};
@@ -438,30 +509,8 @@ function retaliate(m:Match,z:number,t:number,aura:number,protector:Unit|undefine
     const bleed=m.bleed&&m.team[m.bleed.slot]===v?v.max*.035:0;
     const hazard=(pattern?.realm?v.max*.02:0)+(pattern?.stalking===slot?v.max*.045:0);
     let strike=(direct+specialHit+bleed+hazard+(z===2?v.max*.035:0)+(z>=0&&m.minions?attack*.26:0))*mitigation;
-    strike=robeHit(divinity,strike,v.max);
-    const book=m.magic??m.archived;
-    if(v.id<0&&book?.kit&&[1,2,7].includes(book.kit.artifact)){
-      const raw=Math.round(strike+(m.combo?0:extra));
-      const beforeHero=ordered(m)&&(m.hunt?stars[m.target]!.speed:bossInitiative(z))>initiative(v.id);
-      const shell=book.kit.echo?.shell??0;
-      const remaining=treasureHit(book.kit,t,raw,v.max,history[slot]!.hit,beforeHero);
-      if(check&&shell>(book.kit.echo?.shell??0))check.shielded=true;
-      if(remaining<raw)write(m,'法宝抵挡 '+(raw-remaining));
-      // The surge is added separately below. Retain the attack as one hit
-      // for the tower's single-hit threshold and the shield's capacity.
-      strike=remaining-(m.combo?0:extra);
-    }
-    const w=book?.weave;
-    if(v.id<0&&w?.shell&&strike>0){
-      const blocked=Math.min(w.shell,Math.round(strike));w.shell-=blocked;strike=Math.max(0,strike-blocked);
-      if(check&&blocked)check.shielded=true;
-    }
-    if(m.combo&&extra&&m.tally){
-      const damage=(n:number)=>Math.min(v.hp,Math.max(0,Math.round(n)-v.guard));
-      m.tally.blocked+=damage(strike+extra)-damage(strike);
-    }
-    if(check&&v.guard>0&&Math.round(strike)>0)check.shielded=true;
-    const lost=hurt(m,v,strike+(m.combo?0:extra));
+    const beforeHero=v.id<0&&ordered(m)&&(m.hunt?stars[m.target]!.speed:bossInitiative(z))>initiative(v.id);
+    const lost=receive(m,v,t,strike,history[slot]!.hit,beforeHero,extra,check);
     if(check&&lost&&m.target===2)check.wounded=true;
     if(check&&mark===slot){
       // A slower healer can revive the target, but cannot undo this knockout.
@@ -502,7 +551,7 @@ function retaliate(m:Match,z:number,t:number,aura:number,protector:Unit|undefine
   if(pattern?.realm&&m.hp){
     // Field attrition cannot finish the boss and grants no personal damage.
     const loss=Math.min(m.hp-1,Math.round(m.max*.01));
-    m.hp-=loss;
+    loseHealth(m,loss,history);
     write(m,'幽冥领域 · 魔尊损血 '+loss+'，全队承受额外伤害');
   }
   if(action&&!action.blocked){
@@ -535,7 +584,7 @@ export function resolveRound(G:World,s:Character,m:Match,capture=false){
   const {stop,cast,technique,chargeMove,check}=actInOrder(G,s,m,z,t,history,cue,armed,frames);
   // Only a live official challenge can teach the furnace an enemy art.
   // A rapid kill counts even before the first scheduled move.
-  if(z>=0&&!m.drill&&(!m.hp||!stop&&(t%3===0||z===5&&t%4===0||armed&&!m.combo||cue&&!m.combo)))
+  if(z>=0&&!m.drill&&(!m.hp||m.legend?.half===t||!stop&&(t%3===0||z===5&&t%4===0||armed&&!m.combo||cue&&!m.combo)))
     G.Furnace?.see(s,bosses[z]![0]);
   const deltas=m.team.map((u,i)=>u.dealt-history[i]!.damage);
   m.focus=deltas.reduce((best,v,i)=>v>deltas[best]!?i:best,0);
@@ -546,8 +595,7 @@ export function resolveRound(G:World,s:Character,m:Match,capture=false){
   if(m.weaken)m.weaken--;
   if(armed?.effect!=='delay'||!technique||technique.blocked)m.charge=Math.min(3,m.charge+1);
   write(m,(stop?'封招成功 · ':'')+'敌方气血 '+(m.hp>start?'+':'−')+Math.abs(start-m.hp));
-  const escaped=endOath(m,msg=>write(m,msg));
-  const finished=escaped||!m.hp||!alive(m).length||t>=m.cap;
+  const finished=!m.hp||!alive(m).length||t>=m.cap;
   if(m.kind===4){
     endHuntRound(m,check,finished,msg=>write(m,msg));
     // Keep the warning or break in the last real action's snapshot. It is
@@ -570,14 +618,14 @@ export function resolveRound(G:World,s:Character,m:Match,capture=false){
       }else if(next?.kind==='echo')write(m,next.name+'余招蓄势 · 半威力，可打断');
     }
   }
-  if(z>=0&&m.oath?.phase&&frames?.steps.length){
+  if(z>=0&&m.legend?.half&&frames?.steps.length){
     frames.steps[frames.steps.length-1]!.view=actionView(m);
   }
   const actors=m.team.map((u,i)=>{
     const prev=history[i]!,taken=u.taken-prev.taken;
     return {id:u.id,role:u.role,hp:u.hp,cast:prev.cast,
       ...(u.id>=0&&u.arts&&{skill:prev.skill,spell:prev.spell,name:prev.name}),
-      damage:deltas[i]!,taken,hit:prev.hit,heal:Math.max(0,u.hp+taken+(u.id<0?cast?.cost??0:0)-prev.hp),
+      damage:deltas[i]!,taken,hit:prev.hit||prev.burstHit,heal:Math.max(0,u.hp+taken+(u.id<0?cast?.cost??0:0)-prev.hp),
       healed:u.healed-prev.healed,shield:u.guard>prev.guard,fall:prev.hp>0&&!u.hp,revive:!prev.revived&&u.revived};
   });
   return {turn:t,technique,...(chargeMove&&{chargeMove}),combo:m.combo,focus:m.focus,reply:m.event-1,actors,stopped:stop,

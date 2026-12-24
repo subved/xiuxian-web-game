@@ -48,7 +48,7 @@ export function validWorldLegend(m:Match){
   const l=m.legend;
   if(!l||l.kind!==m.target||m.kind!==0||m.rules!==75||m.formation!==undefined||
     !m.moves||!m.bossState?.initiative||Array.isArray(l)||
-    Object.keys(l).some(k=>!['kind','stack','phase','aux'].includes(k)))return false;
+    Object.keys(l).some(k=>!['kind','stack','phase','aux','half'].includes(k)))return false;
   const {stack:n,phase:p,aux:a}=l;
   if(![n,p,a].every(i=>Number.isSafeInteger(i)&&i>=0)||!m.turn&&(n||p||a))return false;
   switch(m.target){

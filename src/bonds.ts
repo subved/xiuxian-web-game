@@ -1,4 +1,5 @@
-import {oathGuide,oathInfo,validOath} from './combat/oath';
+import {validOath} from './combat/oath';
+import {halfGuide,halfMove} from './combat/half-strike';
 import {bossGuide,bossTell,validLegend} from './combat/legend';
 import * as Letters from './affinity/memories';
 import * as R from './affinity/roster';
@@ -222,10 +223,19 @@ function validate(s:M.Character){
   }
   if(b.memories!==undefined&&(!vec(b.memories,Letters.totalLetters,5)||
      b.memories.some((state,i)=>state&&!b.people[Letters.author(i)])))return false;
-  return Array.isArray(b.mail)&&b.mail.length<=40&&b.mail.every(m=>m&&num(m.from,last)&&b.people[m.from]&&
+  const valid=Array.isArray(b.mail)&&b.mail.length<=40&&b.mail.every(m=>m&&num(m.from,last)&&b.people[m.from]&&
      num(m.kind,9)&&num(m.id,b.serial)&&num(m.gift,11)&&num(m.stamp)&&typeof m.claimed==='boolean'&&
      (m.visited===undefined||m.kind===2&&m.visited===true))&&
     unique(b.mail.map(m=>m.id))&&(b.raid===null||validFight(b.raid,b));
+  // Retire live V20.98 deadlines, without a retroactive hit. Completed
+  // reports keep their original result and do not run settlement again.
+  const raid=b.raid;
+  if(valid&&raid?.oath&&!raid.status){
+    if(!raid.oath.phase&&raid.hp*2>raid.max)raid.legend!.half=0;
+    if(raid.oath.phase===1)raid.logs=raid.logs.filter(l=>!l.includes(' · 速攻 · '));
+    delete raid.oath;
+  }
+  return valid;
 }
 // One local calendar record per character, shared by all world bosses. Backups
 // and imports keep the later date, then the higher count on that date.
@@ -265,4 +275,4 @@ export function equip(s:M.Character&{bag:{id:number;locked:boolean;q:number;forg
   s.bag.splice(s.bag.indexOf(item),1);p.gear=Math.min(10,p.gear+1+Number(item.q>=3));p.acts|=1<<12;M.add(p,10);return true;
 }
 Object.assign(globalThis,{YunBonds:{...R,...M,...C,...P,...Letters,stories,interludes,validate,reconcile,trainingPrices,skillPrice,levelPrice,spend,equip,
-  companionInfo,companionEffect,bossGuide,bossTell,oathGuide,oathInfo}});
+  companionInfo,companionEffect,bossGuide,bossTell,halfGuide,halfMove}});

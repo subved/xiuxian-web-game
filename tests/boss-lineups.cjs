@@ -1,5 +1,5 @@
 'use strict';
-// Offline counterfactual: when a boss escapes, can ONE different, equally
+// Offline counterfactual: when a party loses after the half strike, can ONE different, equally
 // trained ally on the same day prevent it? Keep the other positions, gear,
 // hero, summons, skill order and per-slot tactics unchanged. No retry loot.
 const assert=require('node:assert/strict');
@@ -27,10 +27,10 @@ function fight(s,kind,id,day,plans,verify=false){
  for(const [j,i] of party.entries())assert.ok(B.plan(s,i,plans?plans[j]:i===chosen?plan:0));
  assert.ok(B.begin(G,s,kind,id,0,!kind));
  const m=s.bonds.raid;
- while(B.turn(G,s))if(verify)assert.ok(B.validate(s),JSON.stringify({id,t:m.turn,o:m.oath,status:m.status,day}));
+ while(B.turn(G,s))if(verify)assert.ok(B.validate(s),JSON.stringify({id,t:m.turn,half:m.legend?.half,status:m.status,day}));
  return m;
 }
-const summary=m=>[m.status,m.turn,m.oath?.start,m.oath?.phase,m.oath?.race?1:0,Math.round(m.teamDamage/m.max*1000)/10];
+const summary=m=>[m.status,m.turn,m.legend?.half,Math.round(m.teamDamage/m.max*1000)/10];
 function study(count=120,tier=2,size=5,offset=0){
  const rows={},examples={},featured=[17,24,3,11,5];
  function add(k,r){
@@ -42,19 +42,19 @@ function study(count=120,tier=2,size=5,offset=0){
   for(let j=process.argv.includes('--stars')?0:-1;j<(process.argv.includes('--world')?0:14);j++){
    const kind=j===-1?0:4,day=20003+j,id=kind?B.huntId(day):B.worldIds[realm-1],key=(kind?'H':'W')+id;
    const base=fight(structuredClone(source),kind,id,day,null,seed%10===1);
-   const r={n:1,won:+(base.status===1),escaped:0,possible:0,counter:0,evaded:0,attempts:0};
-   if(base.oath.phase===3){
-    r.escaped=1;
+   const r={n:1,won:+(base.status===1),lostAfterHalf:0,possible:0,survived:0,bypassed:0,attempts:0};
+   if(base.status===2&&base.legend?.half){
+    r.lostAfterHalf=1;
     const plans=base.team.slice(1).map(u=>u.plan);
-    for(let who=0;who<10&&!r.counter;who++)if(!original.includes(who)){
+    for(let who=0;who<10&&!r.survived;who++)if(!original.includes(who)){
      for(const [slot,old] of original.entries()){
       const ids=original.slice();ids[slot]=who;
       const m=fight(arrange(source,ids,tier),kind,id,day,plans);
       r.attempts++;
       if(m.status===1){
        r.possible=1;
-       if(m.oath.phase===2&&!m.oath.race){
-        r.counter=1;
+       if(m.legend?.half){
+        r.survived=1;
         if(featured.includes(seed)&&(!kind||[3,4,5].includes(realm))){
          const f=examples[key]??=[];
          if(f.length<36)f.push({seed,realm,id,kind,day,old,who,slot,party:original,plans,base:summary(base),swap:summary(m)});
@@ -64,12 +64,12 @@ function study(count=120,tier=2,size=5,offset=0){
       }
      }
     }
-    if(!r.counter&&r.possible)r.evaded=1;
+    if(!r.survived&&r.possible)r.bypassed=1;
     // Try two replacements only on unresolved formations. This does not
     // change the one-replacement result. Neither test grants a reward.
     if(!r.possible&&process.argv.includes('--pair')){
       const pool=B.roster.slice(0,10).map((_,i)=>i).filter(i=>!original.includes(i));
-      r.pairAttempts=0;r.twoWins=0;r.twoCounters=0;
+      r.pairAttempts=0;r.twoWins=0;r.twoSurvived=0;
       // A separate remedy for the same starting formation. First change
       // one order, then (only if needed) also change one companion.
       r.tacticWins=0;r.hybridWins=0;r.planAttempts=0;
@@ -90,7 +90,7 @@ function study(count=120,tier=2,size=5,offset=0){
         r.pairAttempts++;
         if(m.status!==1)continue;
         r.twoWins=1;
-        if(m.oath.phase===2&&!m.oath.race){r.twoCounters=1;break search}
+        if(m.legend?.half){r.twoSurvived=1;break search}
        }
     }
    }
