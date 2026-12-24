@@ -567,7 +567,7 @@ body.reduce .yRaid .yControls{animation:none}
 .yTeamArt .sprite{height:79%}
 .yTeamArt .gilt{filter:sepia(.17) saturate(1.25) drop-shadow(0 0 3px #b886397d)}
 /* The portraits face different directions. Keep eyes inside narrow cards. */
-.ySlot:is([data-id="3"],[data-id="7"]) .yFace{transform:translateX(-57%)}
+.ySlot:is([data-id="3"],[data-id="7"],[data-id="19"]) .yFace{transform:translateX(-57%)}
 .ySlot[data-id="0"] .yFace{transform:translateX(-38%)}
 .ySlot:is([data-id="1"],[data-id="2"],[data-id="6"],[data-id="8"],[data-id="11"],[data-id="12"],[data-id="13"],[data-id="18"]) .yFace{transform:translateX(-61%)}
 .ySlot[data-id="4"] .yFace{transform:translateX(-68%)}

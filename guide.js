@@ -271,6 +271,7 @@ window.YunGuide=function({G,s,n},topic){
 
 // Newest first. Keep these player-facing notes in the client pack, outside the save and the launch script.
 window.YunGuide.releases=[
+  ['20.120','林凡新绘','重绘林凡的立绘与头像。他从栖云村背回一捆灵稻，特意挑了最饱满的一穗给你看。可在「仙缘 → 仙缘录 → 赏立绘」查看。'],
   ['20.119','灵宠洗练',
     '在「万象 → 灵宠」选中已孵化的灵宠，点「洗练」即可对比新旧天赋、资质和成长。优先用同种灵卵，没有时直接用对应精魄。',
     '点「保留原宠再洗」可继续洗练。洗出变异灵宠时暂停再洗，放弃变异灵宠需确认。关闭弹窗仍保留待选结果。',
