@@ -171,20 +171,74 @@ function create({read,sound,icon,pet}){
     card.className='rewardBloom '+kind+(big?' big':'');
     card.innerHTML=`<span class="relicLight"><i></i><i></i><i></i>${picture}</span><strong></strong><small></small>`;
     card.querySelector('strong').textContent=label;card.querySelector('small').textContent=extra;
-    const ms=big&&!(o.skip&&seen.has(kind))?2100:1060;seen.add(kind);
+    const repeat=o.skip&&seen.has(kind),brief=o.eco||repeat;
+    const ms=big&&!brief?2100:1060;seen.add(kind);
+    if(brief)card.classList.add('brief');
+    if(!brief&&kind==='divineDrop'){
+      for(let i=0;i<4;i++){
+        const mote=document.createElement('b');mote.className='mythMote';
+        mote.style.setProperty('--turn',(45+i*90)+'deg');card.querySelector('.relicLight').append(mote);
+      }
+    }
     card.style.setProperty('--life',ms+'ms');
-    if(!o.eco&&o.quality)for(let j=0;j<Math.ceil((big?20:10)*o.particles);j++){
+    if(!brief&&o.quality)for(let j=0;j<Math.ceil((big?20:10)*o.particles);j++){
       const bit=document.createElement('em');card.append(bit);
       bit.style.setProperty('--i',j);bit.style.setProperty('--a',j*137+'deg');
     }
     setTimeout(()=>{if(id===finished)card.remove()},ms);
   }
+  // Only the foreground action owns the pending accent. Keep delayed sounds
+  // out of the Web Audio scheduler until the screen and preferences are current.
+  let accent=0,gesture=0;
+  function cancelCue(){
+    gesture++;if(accent)clearTimeout(accent);accent=0;
+    sound.stopTraining?.();
+  }
+  function cultivate({cue,second,delay=.16,volume=.68,title,extra,icon:pic,bloom=false,kind='hammer',rare=false}){
+    cancelCue();
+    const token=gesture;
+    const eligible=()=>{
+      const {state,paused}=read();
+      return token===gesture&&!paused&&!state.quiet&&!stage.open&&!document.hidden;
+    };
+    const play=(key,vol)=>{
+      if(!key||!eligible())return;
+      const name=({wind:'fateWind',dew:'waterDrop'})[key]||key;
+      const ch=['gold','level','gem','seal'].includes(name)?'ding':'ui';
+      if(read().settings[ch]===0)return;
+      sound.hit(name,ch,vol,0,undefined,true);
+    };
+    play(cue,volume);
+    if(second&&eligible()){
+      const {reduced,settings:o}=read();
+      if(!reduced&&!o.eco)accent=setTimeout(()=>{accent=0;play(second,.56)},delay*1000);
+    }
+    if(bloom&&title)notice(kind,title,icon(pic??9),extra,rare);
+  }
+  function workshop(data){
+    // Crafting/inscribing, a new maximum roll and a deliberate clear are
+    // distinct outcomes even when the item icon and the material are shared.
+    const pair={
+      wash:['waterDrop','gem',.24],reforge:['forgeWin','gem',.23],
+      inscribe:['ink',data.rare?'gem':'bladeRing',.29],smith:['forge','gem',.25],
+      attune:['waterDrop','bladeRing',.15],clear:['fateWind'],misfire:['forgeFail']
+    }[data.kind];
+    if(!pair)return cultivate(data);
+    const [cue,accent,delay]=pair;
+    const second=data.rare||data.kind==='inscribe'||data.kind==='attune'?accent:null;
+    const plain=read().reduced||read().settings.eco;
+    cultivate({cue:plain&&data.rare?'gem':cue,second,delay});
+  }
   // Both outcomes live in the same notice. Replacing it on a retry also
   // retires the old picture, level and any sparks still in flight.
-  function forgeResult(picture,success){
+  function forgeResult(picture,success,{pity,ready,full,limit}={}){
     const {settings:o,state,paused,reduced}=read();
     if(paused||document.hidden||stage.open)return;
-    if(!state.quiet&&o.ui)sound.hit(success?'forgeWin':'forgeFail','ui',success ? .67 : .57);
+    // Keep the hammer on the operation channel, including the guaranteed hit.
+    const second=full?'bladeRing':pity?'ward':limit?'bladeRing':ready?'ironKnock':null;
+    cultivate({cue:success?'forgeWin':'forgeFail',volume:success ? .67 : .57,second,
+      delay:full ? .48 : pity ? .23 : ready ? .17 : .32});
+    if(!state.quiet&&o.ui&&full&&!o.eco&&!reduced)sound.duck?.(.84);
     const note=document.getElementById('insideNote');
     if(!note||reduced)return;
     const badge=document.createElement('span');
@@ -192,7 +246,17 @@ function create({read,sound,icon,pet}){
     badge.setAttribute('aria-hidden','true');
     badge.innerHTML=picture;
     // Paired arcs with varied reach, lift and lifetime. No gameplay RNG.
-    const count=o.eco?0:Math.ceil(9*o.particles);
+    if((pity||limit||full)&&!o.eco){
+      for(const side of [-1,1]){
+        const beam=document.createElement('b');
+        beam.className=pity?'mergeSeal':'riseSeal';
+        beam.style.setProperty('--sign',side);badge.append(beam);
+      }
+      if(full){
+        const pillar=document.createElement('b');pillar.className='forgeColumn';badge.append(pillar);
+      }
+    }
+    const count=o.eco?0:Math.ceil((full?15:pity||limit?11:9)*o.particles);
     for(let i=0;i<count;i++)for(const side of [-1,1]){
       const spark=document.createElement('i'),j=2*i+(side>0?1:0);
       spark.className='cinder';
@@ -211,6 +275,7 @@ function create({read,sound,icon,pet}){
   }
   function power(diff){
     if(diff<1||read().reduced||stage.open)return;
+    document.querySelectorAll('.powerUp').forEach(node=>node.remove());
     const value=document.getElementById('power');
     value.animate?.([{color:'#b1ffdf',scale:'1.25'},{color:'#fff0bc',scale:'1'}],{duration:590});
     const host=document.getElementById('popup'),tag=document.createElement('span');
@@ -237,12 +302,26 @@ function create({read,sound,icon,pet}){
     }
   }
   function journey(k,i,msg,gear){
+    if(k==='gearFeedback')return workshop(msg);
     const {state:s}=read(),x=s.paths;
     const gift=id=>root.YunRelicArt(id,x.relicBook?.skins[id]);
     if(/损毁|失控/.test(msg)){sound.hit('miss');notice('failure','炉火失控',icon(2),'材料损毁');return}
     if(/不足|尚未|未达|请先|不能|需要|上限|没有|不可/.test(msg)){sound.hit('miss');return}
     if(k==='hatch'&&/孵化成功|降生/.test(msg)){
-      sound.hit('crack');sound.hit('pet','ui',.7,.21);notice('hatching','灵卵初开',pet(i),'灵宠降生',true);
+      const baby=x.hatch||x.pets[i];
+      cultivate({cue:'crack',second:baby?.rare?'gem':'pet',delay:.21});
+      if(x.hatch){
+        // The comparison dialog supersedes the old floating card.
+        Promise.resolve().then(()=>{
+          if(read().modal!=='pickPet'||document.hidden||read().reduced||x.hatch!==baby)return;
+          document.querySelector('#popup .desc + .desc')?.classList.add('newHatch');
+        });
+      }else notice('hatching',baby?.rare?'变异灵宠降生':'灵卵初开',pet(i),x.companion===i?'已结契 · 已出战':'已结契',true);
+    }else if(k==='adopt'&&/^已保留/.test(msg)){
+      cultivate({cue:i?'waterDrop':'close'});
+      if(i&&!read().reduced)Promise.resolve().then(()=>{
+        if(!document.hidden)document.querySelector('.petLine .picked')?.classList.add('adoptedPet');
+      });
     }else if(k==='evolve'&&/化形/.test(msg)){
       const cub=x.pets[i]?.wild?'':`<i class="cub oldCub" style="background-position:${i%3*50}% ${Math.floor(i/3)*50}%"></i>`;
       sound.hit('level');notice('evolving','灵宠化形',cub+pet(i),'协战伤害提升 60%',true);
@@ -255,22 +334,21 @@ function create({read,sound,icon,pet}){
       const [name,chant]=root.Yun.X.skins[i];
       sound.hit('seal');notice('awakened',name,gift(i),chant,true);
     }else if(k==='temper'&&/^祭炼成功/.test(msg)){
-      sound.hit('level','ding',.7);notice('hammer','祭炼成功',gift(x.artifact),'法宝 '+x.artLv+' 阶');
-    }else if(k==='wash'&&/^洗练完成/.test(msg)&&gear){
-      sound.hit('dew');notice('wash','洗练完成',icon(9),'词条已更新',true);
-      const box=document.getElementById('rewardBloom');
-      if(box)gear.mods.forEach(([key,v],idx)=>{
-        const attr=document.createElement('div');attr.style.animationDelay=(idx*155+160)+'ms';
-        attr.textContent=root.Yun.affixes[key].name+' +'+v+'%';box.append(attr);
-      });
-    }else if(/^(炼成|重铸为|已铭刻)/.test(msg)){
-      const brew=k==='brew';sound.hit(brew?'bubbles':'forge','ui',.34);sound.hit(brew?'gold':'level','ding',.63,.12);notice(brew?'kiln':'hammer',brew?'灵丹出炉':'淬炼成功',icon(brew?2:9),msg.split('，')[0]);
+      const max=x.artLv===10;
+      cultivate({cue:'ironKnock',second:max?'seal':'level',delay:.18});
+      notice('tempering',max?'祭炼圆满':'祭炼成功',gift(x.artifact),root.Yun.X.treasures[x.artifact][0]+' · '+(x.artLv-1)+' → '+x.artLv+' 阶',max);
+    }else if(k==='brew'&&/^炼成/.test(msg)){
+      cultivate({cue:'bubbles',volume:.34,second:'gold',delay:.12});
+      notice('kiln','灵丹出炉',icon(2),msg.split('，')[0]);
+    }else if(k==='huntForge'&&/^铸成/.test(msg)){
+      // The newly added divine item is announced exactly once by announceGod.
+      return;
     }else if(/升至 |精进至 |^晋升为/.test(msg))sound.hit('level','ding',.68);
     else if(/^(获得|换得|宗门贡献 |灵石 |心得 |洗髓砂 |灵草 |玄铁 |灵果 )/.test(msg))sound.hit('gold','ding',.7);
     else if(k==='bind'||k==='deploy')sound.hit('dew');
     else sound.hit('tap','ui',.34);
   }
-  return {rite,notice,pulse,power,offline,journey,forgeResult,end,active:()=>showing>=0};
+  return {rite,notice,pulse,power,offline,journey,forgeResult,cultivate,cancelCue,end,active:()=>showing>=0};
 }
 root.YunRites={names,benefits,paint,create};
 })(window);

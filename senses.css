@@ -117,7 +117,6 @@ body[data-motion=off] .homeRelic{display:none}
 .relicLight>i:nth-child(3){inset:-4%;border-radius:16%;border-color:#bdffed80}
 .relicLight>i:nth-child(n+4){width:92%;height:92%;position:absolute;border-radius:50%;animation:gemRise .45s backwards;mix-blend-mode:normal;--size:90%}
 .rewardBloom em{position:absolute;left:50%;top:40%;width:3px;height:3px;border-radius:50%;background:#ffedb0;box-shadow:0 0 4px #ffc573;animation:sparks .95s ease-out both;animation-delay:calc(var(--i)*19ms)}
-.rewardBloom.wash div{animation:gemRise .43s backwards;font-size:.88rem;color:#d4ffed}
 .rewardBloom.hatching .relicLight:after{content:'';position:absolute;inset:2% 11%;border-radius:50% 50% 38% 38% / 65% 65% 36% 36%;background:linear-gradient(128deg,#fff7cd,#c99340 46%,#43261c 48%,#fdf1b4 51%,#ecb562);animation:hatchEgg .75s both}
 .rewardBloom .oldCub{animation:oldPet .72s both!important}
 .rewardBloom.evolving .relicLight>i:last-child{animation-delay:.58s}
@@ -376,3 +375,51 @@ body[data-motion=off] #liveArena .health i{transition:none}
 }
 
 @media(max-width:360px){dialog[data-page=showcase] .popTitle h3{font-size:1.05rem;letter-spacing:.09em}}
+/* V20.105 养成结果。所有光效依附本次结算节点，换页和下一击直接替换。 */
+.forgeSamples button:nth-child(4){background:#fff0c9;color:#714615;border-color:#d5b26e}
+#insideNote:is(.forgeMiss,.forgeHit){width:min(328px,88vw);max-width:calc(100vw - 26px);padding:10px 11px 12px;line-height:1.5;font-size:clamp(.8rem,3.5vw,.93rem)}
+.forgeGain{display:block;margin:0 0 6px;color:#bdf5df;font-weight:600;line-height:1.45}
+.forgeProgress{display:flex;justify-content:center;align-items:center;gap:9px;font-size:.87rem;color:#f8d799;margin:4px 0 7px}
+.forgeProgress i,.mergeSeal,.riseSeal{display:block;border:1px solid #cab279;transform:rotate(45deg);width:10px;height:10px}
+.forgeProgress i.lit,.mergeSeal,.riseSeal{background:#ffe69b;outline:1px solid #e8b960;outline-offset:2px;box-shadow:0 0 10px #f8c766}
+.forgeProgress i.lit{animation:markLit .3s ease-out both}
+.forgeProgress i.lit+i.lit{animation-delay:.1s}
+#insideNote.forgeReady{border-color:#ffe094;background:radial-gradient(ellipse at 50% 5%,#885b33,#422f2b 54%,#1c2b30)}
+.forgeReady .forgeProgress{color:#fff1bb;font:bold 1rem var(--serif);padding:3px 0}
+.forgeSeal{display:block;margin:1px auto 2px;color:#f9d88d;letter-spacing:.1em;font:600 .84rem/1.6 var(--serif)}
+.forgeEmbers :is(.mergeSeal,.riseSeal,.forgeColumn){position:absolute;pointer-events:none}
+.mergeSeal{animation:mergeMark .27s ease-in both}
+.riseSeal{animation:limitMark .75s ease-out both}
+.forgeColumn{inset:-27px -4px -48px;background:linear-gradient(90deg,transparent,#ffcc6f88,#fffdd5ed,#ffc56388,transparent);animation:forgeRay .93s ease-out both}
+.forgePity .forgeEmbers.gilded:before{animation-delay:.2s}
+.forgePity .forgeRank b{animation-delay:.16s}
+#insideNote.forgePerfect{background:radial-gradient(ellipse at 50% 11%,#967140 1%,#5a4634 24%,#193638 58%,#0c202b);border-color:#ffe7a1;box-shadow:0 0 0 3px #112d32,0 0 0 4px #ecbb69,0 6px 24px #131a2b77}
+.forgePerfect .forgeSeal{font-size:1rem;color:#ffedac;letter-spacing:.12em;text-shadow:0 1px 5px #74420d}
+.forgePerfect .forgeRank b{font-size:1.45rem}
+@keyframes markLit{from{opacity:.3;transform:rotate(-45deg) scale(.48)}68%{transform:rotate(45deg) scale(1.32)}}
+@keyframes mergeMark{from{transform:translateX(calc(var(--sign)*92px)) rotate(45deg);opacity:.22}60%{opacity:1}to{transform:translateX(0) rotate(135deg) scale(.55);opacity:0}}
+@keyframes limitMark{from{transform:rotate(45deg);opacity:0}38%{opacity:1}to{transform:translate(calc(var(--sign)*69px),-22px) rotate(135deg) scale(.6);opacity:0}}
+@keyframes forgeRay{0%,18%{opacity:0;transform:scaleX(.08)}35%{opacity:.95;transform:scaleX(1)}to{opacity:0;transform:scaleX(1.75)}}
+.claimCoins{position:fixed;z-index:18;pointer-events:none}
+.claimCoins span{position:absolute;inset:-14px auto auto -14px;animation:questFlight .58s ease-in both}
+.claimCoins .sprite{--size:28px}
+@keyframes questFlight{from{transform:scale(.6);opacity:0}23%{transform:translate(var(--sx),-22px);opacity:1}82%{opacity:1}to{transform:translate(var(--x),var(--y)) scale(.42);opacity:0}}
+.newScroll .relicLight{animation:openBook .48s ease-out both}
+.masterScroll .relicLight,.tempering .relicLight{animation:sealPulse .61s ease-out both}
+@keyframes sealPulse{from{transform:scale(.65);opacity:.4}48%{transform:scale(1.09);filter:brightness(1.6)}to{transform:none}}
+.tempering .relicLight>i:nth-child(2){animation:whorl .56s ease-in-out reverse}
+.relicLight .mythMote{position:absolute;width:7px;height:7px;left:calc(50% - 3px);top:calc(50% - 3px);background:#ffefc5;box-shadow:0 0 9px 2px #fcd38c;animation:castGold .42s ease-in both}
+@keyframes castGold{from{transform:rotate(var(--turn)) translateY(92px);opacity:.1}65%{opacity:1}to{transform:rotate(var(--turn)) translateY(0);opacity:0}}
+.rewardBloom.divineDrop:not(.brief) .sigil{animation-delay:.2s}
+.rewardBloom.brief .relicLight>i:nth-child(-n+3),.rewardBloom.brief .relicLight:before{animation:none}
+@media(max-height:540px){
+ #insideNote:is(.forgeHit,.forgeMiss){padding:6px 8px;top:39%;font-size:.8rem}
+ #insideNote:is(.forgeHit,.forgeMiss) strong{font-size:1.03rem}
+ .forgeEmbers{width:36px;margin:1px auto 6px}.forgeRank,.forgeGain,.forgeSeal,.forgeProgress{line-height:1.2;margin:2px auto}
+}
+@media(max-height:360px){
+ #insideNote:is(.forgeHit,.forgeMiss){top:37%}
+ .forgeEmbers{float:left;margin:12px 3px 3px}.forgeProgress{font-size:.79rem}
+}
+.newHatch,.adoptedPet{animation:petChoice .45s ease-out both}
+@keyframes petChoice{from{box-shadow:inset 0 0 0 1px #f6c870;transform:translateY(3px)}38%{box-shadow:inset 0 0 25px #f9d2858a}to{transform:none}}

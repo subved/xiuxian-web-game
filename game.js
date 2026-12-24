@@ -186,7 +186,7 @@ function save(){
   if(storageOK)cloud?.saved();
   return storageOK;
 }
-function notify(txt,tone='',heading=''){
+function notify(txt,tone='',heading='',durationMs=2300){
   const dest=el.open?$('insideNote'):$('toast');
   if(!dest)return;
   if(dest!==$('toast'))$('toast').className='notice';
@@ -197,7 +197,7 @@ function notify(txt,tone='',heading=''){
   clearTimeout(toastTimer);toastTimer=setTimeout(()=>{
     dest.className='notice';
     if(heading)dest.textContent='';
-  },2300);
+  },durationMs);
 }
 // Keep update reminders entirely local to this page. They never save, change
 // scenes, download bundles, or invoke a navigation (even on the player's behalf).
@@ -238,29 +238,56 @@ function remindRelease(){
   releaseTimer=setTimeout(hideRelease,8500);
 }
 // The real attempt and the free preview use the same read-only result card.
-function forgeNotice({success,picture,caption,name,level,pity}){
-  notify(caption,success?'forgeHit':'forgeMiss',success?(pity?'保底成功':'强化成功'):'强化失败');
+function forgeNotice({success,picture,caption,name,level,pity,misses,stat,oldValue,newValue,cap}){
+  const full=success&&level===G.forgeCosts.length,limit=success&&level===cap;
+  const ready=!success&&misses===G.forgePity;
+  const tone=(success?'forgeHit':'forgeMiss')+(ready?' forgeReady':'')+(pity?' forgePity':'')+
+    (full?' forgePerfect':limit?' forgeLimit':'');
+  notify(caption,tone,success?(pity?'保底成功':'强化成功'):'强化失败',full?2600:success&&!limit&&!pity?1550:2080);
   const note=$('insideNote');
-  if(success&&note){
+  if(!note)return;
+  const title=note.querySelector('strong');
+  if(success){
     const row=document.createElement('span'),target=document.createElement('b');
     row.className='forgeRank';
     row.textContent=name+' +'+(level-1)+' → ';
     target.textContent='+'+level;row.append(target);
-    note.querySelector('strong').after(row);
+    title.after(row);
+    if(stat){
+      const delta=document.createElement('span');delta.className='forgeGain';
+      delta.textContent='本件'+stat+' '+n(oldValue)+' → '+n(newValue)+
+        (newValue>oldValue?'（+'+n(newValue-oldValue)+'）':'（取整后不变）');
+      row.after(delta);
+    }
+    if(limit||full){
+      const seal=document.createElement('span');seal.className='forgeSeal';
+      seal.textContent=full?'十二重圆满 · 强化满级':'已达当前强化上限';
+      title.before(seal);
+    }
+  }else if(misses){
+    const row=document.createElement('span');row.className='forgeProgress';
+    for(let i=0;i<G.forgePity;i++){
+      const mark=document.createElement('i');mark.setAttribute('aria-hidden','true');
+      if(i<misses)mark.className='lit';row.append(mark);
+    }
+    row.append(ready?'下次必成 · 仍需材料':'连败 '+misses+'/'+G.forgePity+' · 再败一次触发保底');
+    title.after(row);
   }
-  FX?.forgeResult(picture,success);
+  FX?.forgeResult(picture,success,{pity,ready,full,limit});
 }
 const R=G.Road,X=G.X;
 let J,W,FX,Y,menu,pages,dan;
 function mountViews(){
+  const fxPrefs=()=>FX?.fxPrefs?.()??{reduced:!!s.reduced,eco:false,quality:1,skip:true,particles:.75,shake:false};
+  const cultivate=event=>FX?.cultivate?.(event);
   W=window.YunWildUI?.({G,read:()=>s,panel,btn,icon,beast,popup,close,notify,safe,n,short,duration,travelScene});
-  J=window.YunJourney({G,wild:W,read:()=>s,panel,btn,chip,icon,beast,openView,popup,close,notify,detail,duration,n,short,zoneInfo,visual:(...args)=>FX?.journey(...args)});
-  dan=window.YunAlchemy({G,read:()=>s,tab:()=>pillTab,tabs:J.tabs,btn,chip,panel,n,put,duration,total:pillCount,paceHint,notify,popup,close,
+  J=window.YunJourney({G,fxPrefs,wild:W,read:()=>s,panel,btn,chip,icon,beast,openView,popup,close,notify,detail,duration,n,short,zoneInfo,visual:(...args)=>FX?.journey(...args)});
+  dan=window.YunAlchemy({G,fxPrefs,cultivate,read:()=>s,tab:()=>pillTab,tabs:J.tabs,btn,chip,panel,n,put,duration,total:pillCount,paceHint,notify,popup,close,
     confirming:()=>modal==='danBatch'&&el.open,reward:id=>FX?.reward('craft',id),visual:(...args)=>FX?.journey(...args),
     active:()=>view==='pills'&&!document.hidden&&!paused&&!blocked&&!mounting&&!replayQueue.length&&!el.open&&!$('rite')?.open,
     prepare:update,promote:announce,flush(){drawHUD();drawSheet();save()}});
   FX=window.YunPresentation?.create({get:()=>({state:s,view,modal,paused,world:view==='bonds'?Y?.watchingWorld():null}),btn,icon,pet:i=>J.buddyPic(i),popup,notify,forgeNotice,toggle,close,G});
-  Y=window.YunFriends?.create({G,read:()=>s,travelPanel,travelScene,markSection,btn,popup,close,notify,safe,n,openView,save,
+  Y=window.YunFriends?.create({G,fxPrefs,cultivate,read:()=>s,travelPanel,travelScene,markSection,btn,popup,close,notify,safe,n,openView,save,
     onAllyRite:(...args)=>FX?.allyRite?.(...args),
     onWorldRound:(...args)=>FX?.worldRound(...args),
     key:KEY,returnTower:()=>J.jump(8),active:()=>view==='bonds'&&!paused&&!replayQueue.length&&!document.hidden&&!el.open});
@@ -555,17 +582,63 @@ const gearIcon=g=>G.divine(g)?sigil(5+g.slot):icon(8+g.slot);
 const dropPct=rate=>+(rate*100).toFixed(2)+'%';
 const divineOdds=(tier=0)=>`普通与精英每只 1/${n(G.dropOdds.mob/G.tiers[tier].drop)}，首领每只 1/${n(G.dropOdds.boss/G.tiers[tier].drop)}`;
 const elementOrder=G.roots.map(root=>G.schools.findIndex(school=>school.element===root.name));
-function fatePanel(picking=false,f=s.fate,preview=false){
+function fatePanel(picking=false,f=s.fate,preview=false,previous=null){
   const root=G.roots[f.root],grade=G.grades[f.grade];
   const high=f.apt.indexOf(Math.max(...f.apt));
-  return `<div class="birth">
+  const apt=elementOrder.map(i=>{
+    const value=f.apt[i],delta=previous?value-previous.apt[i]:0;
+    const change=previous?`<em class="fateDiff ${delta>0?'jade':delta<0?'red':''}">${delta>0?'+'+delta:delta<0?'−'+(-delta):'持平'}</em>`:'';
+    return `<div class="apt apt${i}${i===high?' rootPeak':''}"><span>${G.schools[i].skill}</span><b>${value}</b><i style="--ratio:${value}%"></i>${change}</div>`;
+  }).join('');
+  return `<div class="birth${previous?' fateDraft':''}" data-grade="${f.grade}">
     <div class="birthTop">${sigil(f.root)}
       <div><h4>${root.name}灵根 <span class="originGrade grade${f.grade}">${grade.name}</span></h4>
       <small><span>修炼 +${grade.speed}%</span> · <span>${G.affixes[root.key].label} +${root.value}%</span></small></div>
       ${preview?'':picking?btn('reroll','重测','btn smallbtn'):btn('aptInfo','详情','link')}</div>
     <div class="aptTitle"><strong>功法资质</strong><small>推荐 · ${G.schools[high].name}</small></div>
-    <div class="aptList">${elementOrder.map(i=>`<div class="apt apt${i}${i===high?' rootPeak':''}"><span>${G.schools[i].skill}</span><b>${f.apt[i]}</b><i style="--ratio:${f.apt[i]}%"></i></div>`).join('')}</div>
+    <div class="aptList">${apt}</div>
   </div>`;
+}
+// A read-only flourish on the new card. Closing, choosing or rerolling replaces
+// its DOM immediately. Reopening an existing offer never runs this path.
+const seenFates=new Set();
+const fateCues=[
+  {ms:300,free:'select',reveal:'ink'},
+  {ms:500,free:'ink',reveal:'dew'},
+  {ms:800,free:'dew',reveal:'level'},
+  {ms:1500,free:'gem',reveal:'gem'}
+];
+function fateEffect(kind,f){
+  if(document.hidden)return;
+  const prefs=FX?.fxPrefs?.()||{},tier=fateCues[f.grade],offer=kind==='offer';
+  const reduced=s.reduced||prefs.reduced||window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches;
+  const brief=prefs.eco||prefs.quality===0||(prefs.skip&&seenFates.has(f.grade));
+  const ms=offer?(brief?240:tier.ms):kind==='free'?200:kind==='take'?520:310;
+  if(!s.quiet){
+    const cue={free:tier.free,take:'seal',keep:'close',offer:tier.reveal}[kind];
+    FX?.cultivate?.(offer&&!reduced&&!brief?{cue:'wind',second:cue,delay:ms/2500}:{cue});
+  }
+  if(reduced)return;
+  const card=el.querySelector(offer?'.fateDraft':'.birth');
+  if(!card)return;
+  card.dataset.fateFx=kind;
+  card.style.setProperty('--fateTime',ms+'ms');
+  if(offer&&!brief){
+    seenFates.add(f.grade);
+    const points=elementOrder.map((i,j)=>`<i class="el${i}" style="transform:rotate(${j*72}deg)"></i>`).join('');
+    card.querySelector('.sigil').insertAdjacentHTML('beforeend',`<span aria-hidden="true" class="fateWheel">${points}</span>`);
+    if(f.grade>=2)card.classList.add(f.grade===3?'fateHeaven':'fateEarth');
+  }else if(kind==='take'){
+    el.querySelector('.summary .avatar')?.insertAdjacentHTML('beforeend',`<span class="fateSeal" aria-hidden="true">${sigil(f.root)}</span>`);
+  }
+}
+function rerollFate(){
+  const host=$('birthRoll');
+  if(!host||G.reroll(s))return;
+  const focused=host.contains(document.activeElement);
+  host.innerHTML=fatePanel(true);
+  if(focused)host.querySelector('[data-a=reroll]').focus({preventScroll:true});
+  fateEffect('free',s.fate);
 }
 function fateAction(){
   return btn('refine',s.fateOffer?'逆天改命 · 查看结果':'逆天改命 · '+n(G.fateCost(s))+' 灵石','btn smallbtn');
@@ -574,8 +647,8 @@ function refineDialog(){
   const cost=s.fateOffer?s.fateOfferCost:G.fateCost(s);
   if(s.fateOffer){
     popup('逆天改命', '<h4>当前灵根</h4>'+fatePanel(false,s.fate,true)+
-      '<h4>新灵根</h4>'+fatePanel(false,s.fateOffer,true)+
-      '<p class="hint">已扣除 '+n(cost)+' 灵石。可稍后选择，不再收费。</p>'+
+      '<h4 class="fateHeading">候选灵根 <small>尚未生效 · 与当前资质对比</small></h4>'+fatePanel(false,s.fateOffer,true,s.fate)+
+      '<p class="hint">已扣除 '+n(cost)+' 灵石。可稍后选择，不再收费。保留原有不退费。</p>'+
       '<div class="actions">'+btn('fateKeep','保留原有')+btn('fateTake','换用新灵根','btn primary')+'</div>','fateChoice');
   }else{
     popup('逆天改命',fatePanel(false,s.fate,true)+
@@ -1700,16 +1773,19 @@ function act(a,id,target){
       else if(!save()){
         s.stones=balance;delete s.fateOffer;delete s.fateOfferCost;
         notify('存档写入失败，未扣除灵石');
-      }else refineDialog();
+      }else{refineDialog();fateEffect('offer',s.fateOffer)}
       break;
     }
     case 'fateTake':case 'fateKeep':{
       if(modal!=='fateChoice')break;
       const error=G.chooseFate(s,a==='fateTake');
-      if(error)notify(error);else{showProfile();notify(a==='fateTake'?'新灵根已生效':'已保留原灵根')}
+      if(error)notify(error);else{
+        showProfile();fateEffect(a==='fateTake'?'take':'keep',s.fate);
+        notify(a==='fateTake'?'新灵根已生效':'已保留原灵根');
+      }
       break;
     }
-    case 'reroll':if(!G.reroll(s))html('birthRoll',fatePanel(true));break;
+    case 'reroll':rerollFate();break;
     case 'roles':showRoles();break;
     case 'pickRole':choosePortrait(target.dataset.id);break;
     case 'trial-report':trialReport();break;
@@ -1867,7 +1943,8 @@ function act(a,id,target){
     case 'learn':{
       const lvl=s.known[id];const err=G.learn(s,id);
       if(!err)FX?.reward('learn',id);
-      feedback(err,lvl?'功法已精进':s.active.includes(id)?'功法已学会并自动装配':'已学会，点装配可替换功法');break
+      feedback(err,lvl?'功法已精进 · '+G.spells[id].name+' '+lvl+' → '+s.known[id]+' 重'+(s.known[id]===5?' · 圆满':''):
+        s.active.includes(id)?'功法已学会并自动装配':'已学会，点装配可替换功法');break
     }
     case 'skill':
       if(s.known[id]&&!s.active.includes(id)&&s.active.length===G.Plans.capacity(s))chooseReplacement(id);
@@ -1909,7 +1986,8 @@ function act(a,id,target){
     case 'unequip':feedback(G.unequip(s,id),'已卸下装备');break;
     case 'detail':detail(id);break;
     case 'forge':{
-      const g=G.gearById(s,id),fails=g?.forgeFails,before=s.stones,ore=s.paths.iron,err=G.forgeItem(s,id);
+      const g=G.gearById(s,id),fails=g?.forgeFails,before=s.stones,ore=s.paths.iron;
+      const oldValue=G.boost(s,g),err=G.forgeItem(s,id);
       if(err&&g?.forgeFails===fails){notify(err);break}
       const fee='消耗 '+n(before-s.stones)+' 灵石、'+n(ore-s.paths.iron)+' 玄铁';
       if(err){
@@ -1921,6 +1999,7 @@ function act(a,id,target){
         if(bottom!==null)el.scrollTop=el.scrollHeight-bottom;
       }
       forgeNotice({success:!err,picture:gearIcon(g),name:G.itemName(g),level:g.forge,pity:fails===G.forgePity,
+        misses:g.forgeFails,stat:G.props[g.slot],oldValue,newValue:G.boost(s,g),cap:R.limit(s.lv).forge,
         caption:err?'保留 +'+g.forge+' · '+fee:fee});
       break;
     }
@@ -2045,13 +2124,13 @@ function update(offline=away){
 }
 // Time, loot and lifecycle checkpoints live in update/save. Only pure UI commands
 // may omit the second write. New actions are persistent by default.
-const browse=new Set(('recycle recycleRule oneRecycle home zones travel adventure journey bag spells pills sect close guide task taskTab taskList taskBack settings releaseNotes loadReport profile aptInfo refine realms road rates fx-forgeWin fx-forgeFail '+
+const browse=new Set(('recycle recycleRule oneRecycle home zones travel adventure journey bag spells pills sect close guide task taskTab taskList taskBack settings releaseNotes loadReport profile aptInfo refine realms road rates fx-forgeWin fx-forgeFail fx-forgeReady fx-forgeFull '+
   'pillTab battleDoses askCraft x-askBrew x-attune x-exchange x-donate x-orderSize filter collection plans cores pace zone scout bagPage detail gearPlan vault relicGuide relicJump mode import export raw-main raw-back new-save '+
   'y-gallery y-enlarge y-browse y-whispers y-whisper y-whisperReply y-heart y-heartEnter y-heartChoice y-heartAgain y-read y-extra y-archive y-tab y-close y-intro y-introReply '+
   'y-filter y-choose y-shop y-links y-hero y-fast y-report y-worldList y-pickWorld y-rewardList y-focusMember y-swapMember y-starView y-starRewards y-starBook').split(' '));
 document.addEventListener('click',evt=>{
   if(dan?.suppress(evt)||replayQueue.length)return;
-  if(evt.target===el){const r=el.getBoundingClientRect();if(evt.clientX<r.left||evt.clientX>r.right||evt.clientY<r.top||evt.clientY>r.bottom)close();return}
+  if(evt.target===el){const r=el.getBoundingClientRect();if(evt.clientX<r.left||evt.clientX>r.right||evt.clientY<r.top||evt.clientY>r.bottom){FX?.cancelCue?.();close()}return}
   const b=evt.target.closest('button[data-a]');if(!b||b.disabled)return;
   if(blocked&&!el.contains(b))return;
   if(b.dataset.a==='resume'){location.reload();return}
@@ -2060,7 +2139,7 @@ document.addEventListener('click',evt=>{
   if(mounting){
     if(modal!=='roles'||!el.contains(b))return;
     if(b.dataset.a==='pickRole')choosePortrait(b.dataset.id);
-    else if(b.dataset.a==='reroll'){G.reroll(s);html('birthRoll',fatePanel(true))}
+    else if(b.dataset.a==='reroll')rerollFate();
     else if(!pendingAction){
       pendingAction=b;notify('正在准备洞府…');
       if(b.dataset.a==='confirmRole')document.body.dataset.hero=previewSex=roleChoice;
@@ -2076,6 +2155,7 @@ document.addEventListener('click',evt=>{
   FX?.click(b.dataset.a,pre);
 });
 el.addEventListener('cancel',evt=>{
+  FX?.cancelCue?.();
   if(blocked){evt.preventDefault();recovery();return}
   if(!s.sex&&(modal==='cloud'||modal==='import')){evt.preventDefault();showRoles();return}
   if(paused||(!s.sex&&modal==='roles'))evt.preventDefault();

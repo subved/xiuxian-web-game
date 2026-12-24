@@ -113,9 +113,12 @@ test('行囊列出基础概率和最低费用，神装连败后界面立即显�
   click(p,'forge',g.id);
   assert.match(popup(p).textContent,/连败 1\/2/);assert.match(popup(p).textContent,/强化失败.*420,000/);
   assert.match(popup(p).querySelector('#insideNote.forgeMiss').textContent,/保留 \+11/);
+  assert.equal(popup(p).querySelectorAll('.forgeProgress .lit').length,1);
   assert.match(popup(p).textContent,/持有 14,400 份/);
   assert.equal(p.state().stones,840001);assert.equal(p.state().vault[0].forge,11);
   click(p,'forge',g.id);
+  assert.equal(popup(p).querySelectorAll('.forgeProgress .lit').length,2);
+  assert.match(popup(p).querySelector('.forgeProgress').textContent,/下次必成.*仍需材料/);
   assert.match(popup(p).textContent,/成功率 100%.*本次保底/);assert.equal(p.state().stones,420001);
   const q=page(p.state());q.click('#nav-bag');click(q,'detail',g.id);
   assert.match(popup(q).textContent,/本次保底/);
@@ -124,6 +127,9 @@ test('行囊列出基础概率和最低费用，神装连败后界面立即显�
   assert.equal(popup(q).querySelector('.forgeMiss'),null);
   const success=popup(q).querySelector('#insideNote.forgeHit');
   assert.equal(success.querySelector('strong').textContent,'保底成功');
+  assert.match(success.querySelector('.forgeSeal').textContent,/强化满级/);
+  assert.ok(success.classList.contains('forgePerfect'));
+  assert.match(success.querySelector('.forgeGain').textContent,/本件攻击.+→.+（[+]/);
   assert.ok(success.textContent.includes(G.itemName(g)));
   assert.match(success.textContent,/\+11 → \+12.*消耗 420,000 灵石/);
   assert.ok(popup(q).querySelector('[data-a="forge"]').disabled);

@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 const read=f=>readFile(f,'utf8');
 export const version=JSON.parse(await read('package.json')).version.replace(/\.0$/,'');
 export const shared=['treasures','paths','road','dungeon','bonds','wild-combat','wild','furnace','world'];
-const files=[...shared,'elements','combat-fx','landscape','rites','battle','runtime','settlement.worker','guide','wild-ui','game','presentation','alliance','journey','alchemy','friends','chronicles','whispers','hearts','chambers','cloud'].map(n=>n+'.js').concat('friends.css','style.css','senses.css','journey.css','wild.css');
+const files=[...shared,'elements','combat-fx','landscape','rites','battle','runtime','settlement.worker','guide','wild-ui','game','training-sfx','soundscape','presentation','alliance','journey','alchemy','friends','chronicles','whispers','hearts','chambers','cloud'].map(n=>n+'.js').concat('friends.css','style.css','senses.css','journey.css','wild.css');
 async function refresh(file){
   const src=await read(file);
   const out=src.replace(/([\w.-]+\.(?:js|css))\?v=v[\d.]+/g,(match,resource)=>files.includes(resource)?resource+'?v=v'+version:match)
@@ -12,7 +12,7 @@ async function refresh(file){
     .replace(/V\d+\.\d+(?= · 青竹林|<\/title>|')/g,'V'+version);
   if(out!==src)await writeFile(file,out);
 }
-for(const file of ['index.html','src/settlement.worker.ts','lab/main.ts','game.js'])await refresh(file);
+for(const file of ['index.html','listen.html','src/settlement.worker.ts','lab/main.ts','game.js'])await refresh(file);
 export async function manifest({packs,folder,books,garden,engine,replay}){
   const page=await read('dist/index.html');
   const worker=await read('dist/settlement.worker.js');

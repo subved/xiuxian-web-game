@@ -1,7 +1,7 @@
 /* All companions are local story characters. Only numeric IDs enter the save. */
 (function(root){
 'use strict';
-function create({G,read,travelPanel,travelScene,markSection,btn,popup,close,notify,safe,n,openView,save,key,active,returnTower,onWorldRound,onAllyRite}){
+function create({G,read,travelPanel,travelScene,markSection,btn,popup,close,notify,safe,n,openView,save,key,active,returnTower,onWorldRound,onAllyRite,cultivate,fxPrefs}){
   const B=G.Bonds,N=B.roster,box=document.getElementById('sheet');
   const base=(document.documentElement.dataset.edition==='pixi'?'../':'')+'art/bonds/';
   const data=()=>B.bonds(read()),get=i=>data().people[i];
@@ -943,15 +943,28 @@ function create({G,read,travelPanel,travelScene,markSection,btn,popup,close,noti
       tray(act('upgrade',data().party.includes(i)?'培养与战术':'培养道友',i)+act('close','完成',0,'main'))+'</section>');
   }
   let shownTraining;
-  function upgrade(i){
+  function trainingRow(i,from){
+    const rank=get(i).skill,cost=B.skillPrice(rank),rose=from!=null&&rank>from;
+    const prefs=rose&&fxPrefs?.();
+    const animate=rose&&!document.hidden&&!read().reduced&&!prefs?.reduced&&!prefs?.eco;
+    const steps=Array.from({length:B.trainingPrices.length+1},(_,k)=>
+      '<i class="'+(k<rank?'filled':'')+(rose&&k===rank-1?' newest':'')+'"></i>').join('');
+    const price=act('spend',cost?cost+' 残页':'已满重',i,'',!cost||data().shards<cost);
+    const ranks=rose?from+' 重 → <b>'+rank+' 重</b>':rank+' 重';
+    const label=rose?(cost?'功法精进':'功法圆满')+' · 残页 −'+B.skillPrice(from):'每重提升道友出战属性，上限 10 重';
+    return `<div class="yRow yTraining${cost?'':' mastered'}${animate?' imprinted':''}">
+      <div role="status"><strong>${N[i].skill}<span>${ranks}</span></strong>
+        <span class="ySkillMarks" aria-hidden="true">${steps}</span><small>${label}</small></div>${price}</div>`;
+  }
+  function upgrade(i,previousSkill){
     const p=get(i),b=data();
     if(!p)return;
     detail=i;
-    const skill=B.skillPrice(p.skill),level=B.levelPrice(p.lv);
+    const level=B.levelPrice(p.lv);
     const effect=p.need===2?'，同时疗伤':p.need===1?'，不消耗清心丹':'';
     shownTraining={i,skill:p.skill,lv:p.lv,need:p.need};
     open(N[i].name+' · 培养',row(thumb(i)+G.rank(p.lv),'勋章 '+b.medals+' · 残页 '+b.shards,act('profile','拜访',i))+
-      card(companionLine(i)+row(N[i].skill+' · '+p.skill+' 重','每重提升道友出战属性，上限 10 重',act('spend',skill?skill+' 残页':'已满重',i,'',!skill||b.shards<skill))+
+      card(companionLine(i)+trainingRow(i,previousSkill)+
       allyHelp(i,p)+row('道友突破',level?'提升至'+G.rank(p.lv+1)+effect:'境界圆满',
         act('spend',level?(p.need?'或用 ':'')+level+' 勋章':'已满级',100+i,'',!level||b.medals<level))+
       row('金缕锦衣','专属金饰与立绘衣色',act('spend',p.style?'已穿戴':'6 勋章',500+i,'',p.style||b.medals<6)))+
@@ -2187,11 +2200,17 @@ function create({G,read,travelPanel,travelScene,markSection,btn,popup,close,noti
           upgrade(i);notify('道友修为已变化，请核对所需材料');return;
         }
       }
-      const before=k===1?get(i)?.lv:undefined;
+      const before=k===1?get(i).lv:k===0?get(i).skill:undefined;
       if(B.spend(s,k,i)){
-        if(k===2)shop();else upgrade(i);
-        if(k===1)showAllyBreakthrough(i,before,get(i).lv);
-        else notify('已兑换');
+        if(k===2)shop();else upgrade(i,k===0?before:undefined);
+        if(k===0){
+          cultivate?.({cue:B.skillPrice(get(i).skill)?'ink':'seal'});
+        }else if(k===1){
+          if(G.realm(before)===G.realm(get(i).lv))cultivate?.({cue:'level'});
+          showAllyBreakthrough(i,before,get(i).lv);
+        }else{
+          cultivate?.({cue:'gold'});notify('已兑换');
+        }
       }
       return;
     }

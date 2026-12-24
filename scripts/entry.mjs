@@ -83,7 +83,7 @@ export async function packEntry(page,shared){
   const skin=await emit('style','css',css,styles);
   const entries=[...page.matchAll(/<script defer src="([\w.-]+\.js)\?[^"]+"><\/script>/g)].map(m=>m[1]);
   // Keep the sample worker standalone. Resolve the opt-in SDK from the document.
-  const separate=new Set(['orchestra.js','timbres.js','soundscape.js','cloud.js']);
+  const separate=new Set(['orchestra.js','timbres.js','training-sfx.js','soundscape.js','cloud.js']);
   const core=shared.map(name=>name+'.js');
   const client=entries.filter(f=>!core.includes(f)&&!separate.has(f)&&f!=='game.js');
   assert.deepEqual(entries.filter(f=>core.includes(f)),core);
@@ -92,7 +92,7 @@ export async function packEntry(page,shared){
   const model=await bundle('model',core),ui=await bundle('client',client);
   const launch=await bundle('launch',['cloud.js','game.js']);
   const timbres=await bundle('timbres',['timbres.js']);
-  const sound=await bundle('sound',['orchestra.js','soundscape.js']);
+  const sound=await bundle('sound',['orchestra.js','training-sfx.js','soundscape.js']);
   const worker=await read('settlement.worker.js');
   const imports=worker.match(/\.importScripts\(([^)]*)\)/);
   assert.deepEqual(JSON.parse('['+imports[1]+']').map(u=>u.split('?')[0]),core);

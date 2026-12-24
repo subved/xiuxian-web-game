@@ -4,7 +4,7 @@
 // slots above 3 use their own atlas, including the replacement for slot 4.
 window.YunRelicArt=(id,shape=false)=>'<i aria-hidden="true" class="treasure relicSeal relic'+id+
   (id<4?' s'+id:' relicNew')+(shape?' shaped':'')+'"></i>';
-window.YunJourney=function({G,wild,read,panel,btn,chip,icon,beast,openView,popup,close,notify,detail,duration,n,short,zoneInfo,visual}){
+window.YunJourney=function({G,wild,read,panel,btn,chip,icon,beast,openView,popup,close,notify,detail,duration,n,short,zoneInfo,visual,fxPrefs}){
   const X=G.X,R=G.Road;
   let page=0,chosen=-1,artPick=-1,forgeZone=-1,forgeTab=0,hunt=-1,slot=0,targetId=0,foodIds=[];
   const x=()=>read().paths;
@@ -555,16 +555,38 @@ window.YunJourney=function({G,wild,read,panel,btn,chip,icon,beast,openView,popup
     const head=forgeTab===1?`<div class="jHead huntLinks">${go(0,'‹ 万象')}${btn('cores','材料明细 ›','link')}${btn('vault','我的神藏 ›','link')}</div>`:jhead(5,chip(read().stones));
     return head+tabs('x-forgeTab',forgeSections.map(([title])=>title),forgeTab)+forgeSections[forgeTab][1]();
   }
+  // The game redraws the sheet after handle(). Keep the last result readable,
+  // but light up only the newly rendered element, never a timer-driven redraw.
+  let receipt=null,lastRoll=null,receiptId=0,modOrder=null;
+  function workshopResult(data){
+    const prefs=fxPrefs?.()||{},repeat=prefs.skip&&receipt?.kind===data.kind;
+    receipt={...data,seq:++receiptId};
+    if(data.previous)lastRoll=receipt;
+    visual?.('gearFeedback',0,data);
+    if(prefs.reduced||read().reduced||document.hidden)return;
+    const current=receipt;
+    Promise.resolve().then(()=>{
+      if(receipt!==current||document.hidden)return;
+      const el=document.querySelector('#sheet [data-workshop="'+current.seq+'"]');
+      if(!el)return;
+      el.dataset.motion=prefs.eco||prefs.quality===0||(repeat&&!current.rare)?'brief':'full';
+    });
+  }
+  const stamp=r=>r?'data-workshop="'+r.seq+'" data-result="'+r.kind+'"'+(r.rare?' data-rare="1"':''):'';
+  const summary=r=>r?`<div class="workshopSummary" role="status"><strong>${r.title}</strong><span>${r.extra}</span></div>`:'';
   function smith(){
     const a=x(),s=read(),f=forgeZone<0?s.clears.reduce((k,v,i)=>v?i:k,0):forgeZone;
+    const r=receipt?.recipe===f*4+slot?receipt:null;
+    const made=r?.gearId&&G.gearById(s,r.gearId);
+    const name=made?btn('detail',r.title+' ›','link',made.id):r?.title;
     const zone=G.zones[f],price=(f+1)*80,iron=X.smithIron[f],full=s.bag.length>=G.BAG;
     const need=!a.build[3]?'请先在洞府建造丹炉':!s.clears[f]?'通关'+zone.name+'后可炼制该境装备':full?'行囊已满，请先腾出一个空位':'';
     const help=!a.build[3]?go(1,'前往建造'):!s.clears[f]?btn('zone','前往秘境','link',f):btn('bag','整理行囊','link');
     return (need?`<div class="jPrompt">${need}${help}</div>`:'')+
-      `<div class="jBox smithBox">
+      `<div class="jBox smithBox" ${stamp(r)}>
         <h4>选择秘境</h4><div class="jChoices forgeZones">${G.zones.map((z,j)=>action('zoneSelect',z.name,j,f===j,!s.clears[j])).join('')}</div>
         <h4>选择部位</h4><div class="jChoices forgeSlots">${G.slots.map((k,j)=>action('slot',icon(8+j)+k,j,j===slot)).join('')}</div>
-        <div class="craftPreview">${icon(8+slot)}${info(G.itemName({zone:f,slot}),'珍品至仙品 · 仅仙品自动锁定')}<strong>${a.build[3]?'成功率 '+X.success(a)+'%':'未建丹炉'}</strong></div>
+        <div class="craftPreview" role="status">${icon(8+slot)}${r?info(name,r.extra):info(G.itemName({zone:f,slot}),'珍品至仙品 · 仅仙品自动锁定')}<strong>${a.build[3]?'成功率 '+X.success(a)+'%':'未建丹炉'}</strong></div>
         ${strip([zone.prefix+'精魄',a.cores[f],2],['玄铁',a.iron,iron],['灵石',s.stones,price])}
         <p class="jNote">炼器失败会损耗材料。</p>
         <div class="actions">${btn('bag','查看行囊')}${action('smith','炼制'+G.slots[slot],f*4+slot,true,!!need||a.cores[f]<2||a.iron<iron||s.stones<price)}</div></div>`;
@@ -625,12 +647,16 @@ window.YunJourney=function({G,wild,read,panel,btn,chip,icon,beast,openView,popup
   }
   function inscription(g){
     const a=x(),lvl=g.mark||0,next=G.tiers[lvl+1],can=a.depths[g.zone]>lvl;
-    return `<div class="jBox">
-      <h4>灵纹 · ${lvl?G.tiers[lvl].mark+'　主属性 +'+G.tiers[lvl].bonus+'%':'未铭刻'}</h4>
+    const r=receipt?.gearId===g.id&&receipt.kind==='inscribe'?receipt:null;
+    const trace='<svg viewBox="0 0 28 28" aria-hidden="true"><path pathLength="1" d="M14 1H27V27H1V1H14"/></svg>';
+    const seals=G.tiers.slice(1).map(({mark},i)=>`<b class="${i<lvl?'engraved':''}${i===lvl-1?' latest':''}"><span>${mark[0]}</span>${i===lvl-1?trace:''}</b>`).join('');
+    return `<div class="jBox runeBox" ${stamp(r)}>
+      <div class="runeTitle"><h4>灵纹 · ${lvl?G.tiers[lvl].mark+'　主属性 +'+G.tiers[lvl].bonus+'%':'未铭刻'}</h4>
+        <div class="runePath" aria-hidden="true">${seals}</div></div>
       ${next?`<small>持有灵纹石 ${n(a.runes)} 枚。铭刻${next.mark}后主属性加成提升至 ${next.bonus}%，保留原词条和淬炼属性。</small>
       <div class="actions">${can?action('inscribe','铭刻'+next.mark+' · '+next.cost+' 灵纹石',0,true,a.runes<next.cost):
         btn('mode','通关'+G.zones[g.zone].name+' · '+next.name+'后解锁','link',g.zone*4+lvl+1)}</div>`:'<small>天纹已成，灵纹达到最高阶。</small>'}
-      </div>`;
+      ${summary(r)}</div>`;
   }
   function loadTarget(){
     const s=read();return [...s.equip,...s.bag,...s.vault].find(v=>v?.id===targetId);
@@ -645,8 +671,9 @@ window.YunJourney=function({G,wild,read,panel,btn,chip,icon,beast,openView,popup
       return `<div class="tuneRow${q.current?' selected':''}"><div><strong>${name}</strong><span>${effect}</span></div>
         ${action('attune',q.current?'已生效':'淬炼 · '+q.cost+' 玄铁',id,false,!!q.reason)}</div>`;
     }).join('');
-    return `<div class="jBox tuneBox">${head}
-      <div class="tuneStatus">当前属性　${X.attuneText(g.attune)}</div>
+    const r=receipt?.gearId===g.id&&['attune','clear'].includes(receipt.kind)?receipt:null;
+    return `<div class="jBox tuneBox" ${stamp(r)}>${head}
+      ${r?summary(r):'<div class="tuneStatus">当前属性　'+X.attuneText(g.attune)+'</div>'}
       <div class="tuneChoices" role="group" aria-label="淬炼属性">${choices}</div>
       ${g.attune==null?'':btn('x-attune','清除属性 · '+cost+' 玄铁','link tuneClear',3,iron<cost)}
       ${iron<cost?'<small class="red">玄铁不足，还差 '+n(cost-iron)+' 份。</small>':''}
@@ -681,8 +708,74 @@ window.YunJourney=function({G,wild,read,panel,btn,chip,icon,beast,openView,popup
     const g=loadTarget();
     if(id!==order.id||g!==order.g||g.attune!==order.from||X.attuneCosts[g.q]!==order.cost)
       return notify('装备已变化，请重新选择属性');
-    const s=read(),msg=X.gearAction(s,g,'attune',id);
-    G.clampLife(s);notify(msg);
+    settleWorkshop('attune',id);
+  }
+  // The caller confirms costs before settlement. Read the actual change rather
+  // than treating a translated alert or an unchanged random roll as an error.
+  function settleWorkshop(key,i){
+    const s=read(),a=s.paths,smith=key==='smith',g=smith?null:loadTarget();
+    const old=g&&{q:g.q,mark:g.mark||0,attune:g.attune,boost:G.boost(s,g),mods:new Map(g.mods),pin:!!g.pins?.includes(i)};
+    const uid=s.uid,iron=a.iron,stones=s.stones,sand=a.sand,runes=a.runes;
+    const zone=smith?Math.floor(i/4):null,cores=smith?a.cores[zone]:0;
+    const msg=smith?X.act(s,key,i):X.gearAction(s,g,key,i);
+    G.clampLife(s);close();
+    const fail=()=>{receipt=null;notify(msg)};
+    if(smith){
+      if(iron===a.iron)return fail();
+      const made=G.gearById(s,uid),rare=made?.q===4;
+      const cost=(iron-a.iron)+' 玄铁 · '+n(stones-s.stones)+' 灵石';
+      workshopResult(made?
+        {kind:'smith',recipe:i,gearId:made.id,rare,cue:rare?'gem':'forge',
+          title:'炼器成功 · '+G.qualities[made.q]+G.itemName(made),
+          extra:G.props[made.slot]+' +'+n(G.boost(s,made))+' · 已入行囊'+(made.locked?' · 已锁定':'')}:
+        {kind:'misfire',recipe:i,cue:'forgeFail',title:G.itemName({slot:i%4,zone})+' · 炉火失控',
+          extra:'损耗 '+(cores-a.cores[zone])+' 精魄 · '+cost});
+      return;
+    }
+    if(!g)return fail();
+    const result={kind:key,gearId:g.id},main=()=>G.props[g.slot]+' +'+n(old.boost)+' → +'+n(G.boost(s,g));
+    if(key==='pin'){
+      const pin=!!g.pins?.includes(i);
+      if(old.pin===pin)return fail();
+      workshopResult({...result,kind:pin?'pin':'unpin',line:i,cue:pin?'select':'close',
+        title:pin?'词条锁定':'词条解封',extra:G.affixes[g.mods[i][0]].name});
+      notify(msg);
+    }else if(key==='attune'){
+      if(old.attune===g.attune)return fail();
+      const clear=g.attune==null;
+      workshopResult({...result,kind:clear?'clear':'attune',cue:clear?'wind':'dew',
+        title:clear?'已清除属性':'属性淬炼',extra:X.attuneText(old.attune)+' → '+X.attuneText(g.attune)+' · 消耗 '+(iron-a.iron)+' 玄铁'});
+    }else if(key==='inscribe'){
+      if(!g.mark||old.mark===g.mark)return fail();
+      const tier=G.tiers[g.mark],rare=g.mark===G.tiers.length-1;
+      workshopResult({...result,cue:rare?'gem':'ink',rare,title:'铭刻'+tier.mark+' · 已锁定',
+        extra:'主属性加成 +'+G.tiers[old.mark].bonus+'% → +'+tier.bonus+'% · '+main()+' · 消耗 '+(runes-a.runes)+' 灵纹石'});
+    }else{
+      const wash=key==='wash';
+      if(wash?sand===a.sand:old.q===g.q)return fail();
+      // A reroll can move a line. Compare by affix key, not array index.
+      const gone=[...old.mods].filter(([k])=>!g.mods.some(([key])=>key===k));
+      const maxed=g.mods.filter(([k,v],idx)=>!g.pins?.includes(idx)&&old.mods.get(k)!==v&&v===G.modCeiling(g.q,k));
+      const rare=!!maxed.length||(!wash&&g.q===4);
+      const lost=gone.length?' · 移除 '+gone.map(([k,v])=>G.affixes[k].name+' +'+v+'%').join('、'):'';
+      const title=wash?'洗练完成':'重铸 · '+G.qualities[old.q]+' → '+G.qualities[g.q];
+      const extra=wash?'消耗 '+(sand-a.sand)+' 洗髓砂':main()+' · 词条重抽 '+old.mods.size+' → '+g.mods.length+
+        ' 条 · 保留强化 +'+g.forge+(g.mark?'、'+G.tiers[g.mark].mark:'')+' · 消耗 '+(iron-a.iron)+' 玄铁、'+n(stones-s.stones)+' 灵石';
+      workshopResult({...result,previous:old.mods,protectedRows:g.pins?.slice()||[],rare,cue:rare?'gem':wash?'dew':'forgeWin',
+        title:title+(maxed.length?' · '+maxed.length+' 条新满值':''),extra:extra+' · 装备已锁定'+lost});
+    }
+  }
+  function modRow(g,k,v,i,r){
+    const pin=!!g.pins?.includes(i),roll=lastRoll?.gearId===g.id?lastRoll:null;
+    const fixed=roll?.protectedRows.includes(i),previous=roll?.previous.get(k);
+    const state=fixed?'fixed':!roll?'':previous==null?'new':previous===v?'same':v>previous?'up':'down';
+    const full=k!=='speed'&&v===G.modCeiling(g.q,k);
+    const diff=state==='new'?'新增':state==='same'?'持平':state==='down'||state==='up'?
+      '原 +'+previous+'% · '+(v>previous?'↑':'↓')+Math.abs(v-previous)+' 个百分点':'';
+    const effect=k==='speed'&&g.slot===3?'旧词条 · 不生效':G.affixes[k].label+' +'+v+'%';
+    return `<div class="jMod" data-change="${state}" ${pin?'data-locked':''} ${r?.line===i?'data-pin-change':''} style="--row:${i}">
+      <b>${G.affixes[k].name}</b><span>${effect}${full?'<em class="modMax">满值</em>':''}${diff?'<small>'+diff+'</small>':''}</span>
+      ${action('pin',pin?'已锁定':'锁词条',i,pin,g.mods.length===1)}</div>`;
   }
   function tuning(){
     const a=x(),s=read(),g=loadTarget();
@@ -696,12 +789,13 @@ window.YunJourney=function({G,wild,read,panel,btn,chip,icon,beast,openView,popup
     }
     const choices=`<div class="jChoices">${list}${btn('bag','行囊选装备','link')}</div>`;
     if(!g)return base+choices;
-    const pin=g.pins||[],cost=(g.q+1)*10;
-    return base+choices+`<div class="jBox"><h4 class="q${g.q}">${G.qualities[g.q]} · ${G.itemName(g)}　${G.props[g.slot]} +${n(G.boost(s,g))}</h4>
-      ${g.mods.map(([k,v],i)=>`<div class="jMod"><b>${G.affixes[k].name}</b><span>${g.slot===3&&k==='speed'?'旧词条 · 不生效':G.affixes[k].label+' +'+v+'%'}</span>${action('pin',pin.includes(i)?'已锁定':'锁词条',i,pin.includes(i),g.mods.length===1)}</div>`).join('')}
+    const cost=(g.q+1)*10,roll=lastRoll?.gearId===g.id?lastRoll:null;
+    const r=receipt?.gearId===g.id&&['pin','unpin','wash','reforge'].includes(receipt.kind)?receipt:null;
+    return base+choices+`<div class="jBox modBox" ${stamp(r)}><h4 class="q${g.q}">${G.qualities[g.q]} · ${G.itemName(g)}　${G.props[g.slot]} +${n(G.boost(s,g))}</h4>
+      ${g.mods.map(([k,v],i)=>modRow(g,k,v,i,r)).join('')}
       <small>洗练替换未锁词条，重铸重置全部词条。</small>
       <div class="actions">${action('askWash','洗练 · '+X.washCost(g)+' 砂',0,true)}
-      ${g.q<4?action('askForge','重铸 · '+cost+' 铁 '+cost*20+' 灵石'):''}</div></div>
+      ${g.q<4?action('askForge','重铸 · '+cost+' 铁 '+cost*20+' 灵石'):''}</div>${summary(roll)}</div>
       ${inscription(g)}
       ${attunePanel(s,g)}
       <div class="actions">${btn('detail',G.divine(g)?'查看神通与详情':'查看套装与详情','btn',g.id)}</div>`;
@@ -848,6 +942,7 @@ window.YunJourney=function({G,wild,read,panel,btn,chip,icon,beast,openView,popup
     return panel(title,renderPage(),'journey',page===5&&forgeTab===1?'relic':topic);
   }
   function jump(id,tab=2,recipe=-1){
+    receipt=lastRoll=modOrder=null;
     // The relic guide and 百日问道 use 4 for casting and 5 for inscriptions.
     page=id===4?5:id;
     if(page===2)chosen=arguments.length>1&&x().pets[tab]?.wild?tab:-1;
@@ -920,8 +1015,8 @@ window.YunJourney=function({G,wild,read,panel,btn,chip,icon,beast,openView,popup
       if(err)return notify(err);
       openView('zones');return;
     }
-    if(key==='slot'){slot=i;return}
-    if(key==='zoneSelect'){forgeZone=i;return}
+    if(key==='slot'){receipt=null;slot=i;return}
+    if(key==='zoneSelect'){receipt=null;forgeZone=i;return}
     if(key==='pet'){chosen=i;return}
     if(key==='teachWild')return notify(X.teachWild(s,chosen,i));
     if(key==='askRelease'){
@@ -968,18 +1063,23 @@ window.YunJourney=function({G,wild,read,panel,btn,chip,icon,beast,openView,popup
       const g=loadTarget();if(!g)return notify('装备已移出行囊');
       const wash=key==='askWash';
       const losesSpeed=g.mods.some(([k],j)=>k==='speed'&&(!wash||!g.pins?.includes(j)));
+      modOrder={g,key:wash?'wash':'reforge'};
       return popup(wash?'确认洗练':'确认重铸',`<p>${G.itemName(g)} · ${wash?'消耗 '+X.washCost(g)+' 份洗髓砂，未锁定的词条将重新抽取。':'消耗 '+10*(1+g.q)+' 玄铁与 '+200*(1+g.q)+' 灵石，品质升一档，原词条全部重置。'}</p>
         ${losesSpeed?'<p class="red">本次操作会移除旧版「聚气」词条，之后无法再洗出。</p>':''}
-        <div class="actions">${btn('close','取消')}${action(wash?'wash':'reforge','确认',0,true)}</div>`);
+        <div class="actions">${btn('close','取消')}${action(modOrder.key,'确认',0,true)}</div>`,'modifyGear');
     }
-    let msg;
-    if(['pin','wash','reforge','inscribe'].includes(key))msg=X.gearAction(s,loadTarget(),key,i);
-    else if(key==='confirmFood')msg=X.devour(s,foodIds);
-    else msg=X.act(s,key,i);
+    if(key==='wash'||key==='reforge'){
+      const order=modOrder,dialog=document.getElementById('popup');
+      modOrder=null;
+      if(!dialog.open||dialog.dataset.page!=='modifyGear'||order?.key!==key||order.g!==loadTarget())return;
+      return settleWorkshop(key,i);
+    }
+    if(['pin','inscribe','smith'].includes(key))return settleWorkshop(key,i);
+    const msg=key==='confirmFood'?X.devour(s,foodIds):X.act(s,key,i);
     G.clampLife(s);close();
-    visual?.(key,i,msg,key==='wash'?loadTarget():null);
+    visual?.(key,i,msg);
     if(key==='hatch'&&a.hatch)return compare();
     notify(msg);
   }
-  return {render,alert,jump,autoEntry,heldEntry,warNote,artStatus,handle,refreshAttune,quick,notices,setInfo,result,bossItems,buddyPic,petName,trainingLink,tabs,inForge:()=>page===5,reset(){order=sale=sectOrder=attuneOrder=null;bagOrigin=false;page=0;artPick=-1;chosen=-1;forgeZone=-1;targetId=0}};
+  return {render,alert,jump,autoEntry,heldEntry,warNote,artStatus,handle,refreshAttune,quick,notices,setInfo,result,bossItems,buddyPic,petName,trainingLink,tabs,inForge:()=>page===5,reset(){receipt=lastRoll=modOrder=order=sale=sectOrder=attuneOrder=null;bagOrigin=false;page=0;artPick=-1;chosen=-1;forgeZone=-1;targetId=0}};
 };

@@ -29,7 +29,7 @@ function create(){
   let ready=false,disabled=false,playing='',ambience='',miss=false,reduceMix=false,dungeonMuted=false;
   let idleStart=0,duckUntil=0,bossSince=null,bossZone=-1,nextAccent=0,mixKey='';
   let lastDing=-100,queued='',destroyed=false,forgeVoice=null;
-  const bank=new Map(),last=new Map(),positions=new Map(),shots=new Set();
+  const bank=new Map(),last=new Map(),positions=new Map(),shots=new Set(),training=new Map();
   let seed=0x72756e65;
   const jitter=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/2147483648-1);
   function gain(to,v=1){
@@ -42,11 +42,15 @@ function create(){
   function ramp(g,v,time=.06){
     const a=g.gain,t=ctx.currentTime;hold(a,t);a.linearRampToValueAtTime(v,t+time);
   }
-  function buffer(key,samples){
-    const buf=ctx.createBuffer(1,samples.length,V.rate);
+  function buffer(key,samples,rate=V.rate){
+    const buf=ctx.createBuffer(1,samples.length,rate);
     buf.getChannelData(0).set(samples);bank.set(key,buf);return buf;
   }
-  const sample=key=>bank.get(key)||buffer(key,V.material(key));
+  function sample(key){
+    if(bank.has(key))return bank.get(key);
+    const data=root.YunTrainingSample?.(key);
+    return data?buffer(key,data,16000):buffer(key,V.material(key));
+  }
   function stopWorker(){
     clearTimeout(deadline);worker?.terminate();worker=null;
   }
@@ -104,7 +108,7 @@ function create(){
     else src.connect(amp);
     src.onended=()=>{
       if(forgeVoice?.src===src)forgeVoice=null;
-      shots.delete(src);src.disconnect();amp.disconnect();stereo?.disconnect();
+      training.delete(amp);shots.delete(src);src.disconnect();amp.disconnect();stereo?.disconnect();
     };
     src.start(t);
     if(len){
@@ -178,7 +182,15 @@ function create(){
       a.linearRampToValueAtTime(1,t+.51);
     }
   }
-  function hit(k,ch='ui',vol=.64,delay=0,gate){
+  // A new action can retire an effect without touching music, battle or ambient sound.
+  function stopTraining(){
+    for(const {amp,src} of training.values()){
+      ramp(amp,0,.012);src.stop(ctx.currentTime+.015);
+      if(forgeVoice?.src===src)forgeVoice=null;
+    }
+    training.clear();
+  }
+  function hit(k,ch='ui',vol=.64,delay=0,gate,action=false){
     if(!ctx||disabled||document.hidden||ctx.state==='closed'||!k)return false;
     const ring=V.chimes.includes(k),forge=k==='forgeWin'||k==='forgeFail';
     if(ch==='ui'&&ring)ch='ding';
@@ -202,6 +214,7 @@ function create(){
     const voice=play(buf,ch==='battle'?battleBus:channels[ch],Math.max(t,ctx.currentTime+.002),
       vol,button||ring||forge?1:1+jitter()*.044);
     if(forge)forgeVoice=voice;
+    if(action)training.set(voice.amp,voice);
     shots.add(voice.src);return true;
   }
   function stopEnv(){
@@ -228,7 +241,7 @@ function create(){
     disabled=true;
     if(!ctx)return;
     for(const shot of shots)shot.stop();
-    shots.clear();last.clear();lastDing=-100;forgeVoice=null;
+    shots.clear();training.clear();last.clear();lastDing=-100;forgeVoice=null;
     if(ctx.state==='running')ctx.suspend().catch(()=>{});
   }
   function sync(request){
@@ -323,7 +336,7 @@ function create(){
       if(queued){const k=queued;queued='';hit(k,'ding',.79)}
     }
   }
-  return {interact,sync,hit,combat,worldCombat,duck(sec){if(ctx)duckUntil=ctx.currentTime+sec},
+  return {interact,sync,hit,stopTraining,combat,worldCombat,duck(sec){if(ctx)duckUntil=ctx.currentTime+sec},
     offline(k){
       if(latest?.state.quiet||latest?.paused||latest?.settings.ding===0)return;
       if(!ctx||disabled||document.hidden)queued=k;

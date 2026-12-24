@@ -1345,3 +1345,78 @@ dialog[data-page="task"] .popbody,dialog[data-page="taskList"] .popbody{padding:
 @media(max-width:460px){
   .travelTabs:has(button:nth-child(4)) button{font-size:clamp(13px,4vw,16px);letter-spacing:0;padding-inline:1px;white-space:nowrap}
 }
+
+/* 五行印只装饰本次结果。新旧资质、费用和去留按钮从第一帧起可读、可用。 */
+.fateHeading{display:flex;align-items:center;justify-content:space-between;gap:4px;flex-wrap:wrap}
+.fateHeading small{font:normal .8rem/1.55 var(--sans)}
+dialog[data-page=fateChoice] .birthTop{gap:14px}
+.birth{--fateTint:#9a8042}
+.birth[data-grade="1"]{--fateTint:#407fa2}
+.birth[data-grade="2"]{--fateTint:#9169a4}
+.birth[data-grade="3"]{--fateTint:#c1872e}
+.fateDraft{border-color:var(--fateTint);box-shadow:inset 3px 0 var(--fateTint);background:linear-gradient(115deg,#f0ead5,#fffdf2)}
+.fateDraft[data-grade="1"]{background:linear-gradient(115deg,#d8ecef,#f5faf8)}
+.fateDraft[data-grade="2"]{background:radial-gradient(ellipse at 8% 12%,#e4d7f4,transparent 52%),linear-gradient(115deg,#f1edf7,#fffdf9)}
+.fateDraft[data-grade="3"]{background:radial-gradient(ellipse at 8% 12%,#ffe6ac,transparent 52%),linear-gradient(115deg,#f7eed3,#fffdf3)}
+.fateDraft .aptList{align-items:stretch}
+.fateDiff{display:block;width:100%;margin-top:4px;text-align:center;font:600 .84rem/1.22 var(--sans);font-variant-numeric:tabular-nums}
+.fateDiff:not(.jade,.red){color:var(--muted);font-weight:400;font-size:.76rem}
+@media(max-height:610px){
+  dialog[data-page=fateChoice] .popTitle{padding-block:5px}
+  dialog[data-page=fateChoice] .popbody{padding-block:6px 8px}
+  dialog[data-page=fateChoice] .birth+h4,dialog[data-page=fateChoice] .actions{margin-top:5px}
+  dialog[data-page=fateChoice] .aptTitle{line-height:1.3;margin-top:4px;padding-top:3px}
+  dialog[data-page=fateChoice] .hint{margin-top:5px;line-height:1.35}
+}
+.birth[data-fate-fx]{isolation:isolate;position:relative;overflow:hidden}
+.birth[data-fate-fx] .birthTop>.sigil{position:relative}
+.fateWheel,.fateWheel>i,.fateSeal,.fateHeaven:after,.fateEarth:after,.birth[data-fate-fx] .birthTop>.sigil:after{
+  position:absolute;pointer-events:none;inset:0;border-radius:50%;opacity:0
+}
+.fateWheel{inset:-3px;z-index:1;border:1px solid var(--fateTint);box-shadow:0 0 0 2px #fff5d19e,inset 0 0 8px #fff6d4}
+.fateDraft[data-grade="1"] .fateWheel{box-shadow:0 0 0 2px #ebfcff,0 0 0 3px #64adc58c,inset 0 0 9px #b9f1ff}
+.fateEarth .fateWheel{border-style:dashed;box-shadow:0 0 8px #a475d5,inset 0 0 9px #edd9ff}
+.fateHeaven .fateWheel{box-shadow:0 0 0 2px #fff6cf,0 0 0 3px #e5a735,inset 0 0 12px #ffec9d}
+.fateWheel>i{opacity:1}
+.fateWheel>i:before{content:"";position:absolute;left:50%;top:0;transform:translate(-50%,-50%) rotate(45deg);width:8px;height:8px;background:var(--el);border:1px solid #fff7cf;box-shadow:0 0 5px var(--el);border-radius:1px 60%}
+.birth[data-fate-fx] .birthTop>.sigil:after{content:"";border:2px solid var(--fateTint);box-shadow:0 0 8px #ffefc5,inset 0 0 7px #fff3ac}
+.fateHeaven:after{content:"";inset:0 auto 0 -45%;width:40%;border-radius:0;background:linear-gradient(90deg,transparent,#ffeca680 44%,#fffbddbf 52%,transparent);z-index:-1}
+.fateEarth:after{content:"";inset:0;z-index:-1;transform-origin:12% 22%;background:radial-gradient(ellipse at 12% 22%,#fcf5ff 4%,#dfbff9a1 27%,transparent 65%)}
+.fateSeal{display:grid;place-items:center;background:radial-gradient(circle,#fff6c6 10%,#edc76c82 50%,transparent 72%)}
+.fateSeal .sigil{width:70%;border:1px solid #ffe39a}
+@media(prefers-reduced-motion:no-preference){
+  .fateWheel{animation:fateGather var(--fateTime) ease-in-out}
+  .fateHeaven:after{animation:fateSun var(--fateTime) ease-out}
+  .fateEarth:after{animation:fatePulse var(--fateTime) ease-out}
+  .fateSeal{animation:fateBind .52s ease-out}
+  .birth[data-fate-fx=offer] .originGrade,.birth[data-fate-fx=take] .originGrade{
+    display:inline-block;animation:fateMark var(--fateTime) ease-out
+  }
+  .birth[data-fate-fx=offer] .birthTop>.sigil:after,.birth[data-fate-fx=take] .birthTop>.sigil:after{animation:fatePulse var(--fateTime) ease-out}
+  .birth[data-fate-fx=free] .birthTop>.sigil{animation:fateTurn var(--fateTime) ease-out}
+  .birth[data-fate-fx=free] .originGrade{display:inline-block;animation:fateMark var(--fateTime) ease-out}
+  .birth[data-fate-fx=keep] .birthTop>.sigil:after{animation:fateFold var(--fateTime) ease-out}
+  .birth[data-fate-fx=offer] .apt i:before,.birth[data-fate-fx=free] .apt i:before{transform-origin:left;animation:fateMeasure var(--fateTime) ease-out}
+}
+@keyframes fateGather{
+  0%{transform:scale(1.15) rotate(-155deg)}
+  15%{opacity:.96}
+  42%{opacity:1;transform:scale(1) rotate(0)}
+  68%,100%{opacity:0;transform:scale(.32) rotate(50deg)}
+}
+@keyframes fatePulse{
+  0%,33%{transform:scale(.8);opacity:0}
+  43%{opacity:1;transform:scale(1)}
+  84%,100%{opacity:0;transform:scale(1.44)}
+}
+@keyframes fateMark{
+  0%,25%{transform:scale(.94);opacity:.85}
+  39%{transform:scale(1.12);box-shadow:0 0 9px #fff3b6}
+  53%{transform:scale(.97)}
+  68%,100%{transform:scale(1)}
+}
+@keyframes fateMeasure{from{transform:scaleX(0)}56%,100%{transform:scaleX(1)}}
+@keyframes fateTurn{from{transform:perspective(100px) rotateY(78deg)}to{transform:perspective(100px) rotateY(0)}}
+@keyframes fateBind{0%{opacity:0;transform:scale(1.5)}35%{opacity:.94;transform:scale(1)}100%{opacity:0;transform:scale(.32)}}
+@keyframes fateFold{from{opacity:.74;transform:scale(1.32)}to{opacity:0;transform:scale(.86)}}
+@keyframes fateSun{0%,29%{transform:translateX(0) skewX(-20deg)}50%,74%{opacity:1}100%{transform:translateX(405%) skewX(-20deg);opacity:0}}

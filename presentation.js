@@ -44,6 +44,9 @@ function create({get,btn,icon,pet,popup,notify,forgeNotice,toggle,close,G}){
     return {...state,settings:effective(),reduced:state.state.reduced||motion.matches};
   };
   const rites=root.YunRites.create({read,sound:audio,icon,pet});
+  const fxPrefs=()=>{const {reduced,settings}=read();return {...settings,reduced}};
+  const cancelCue=()=>rites.cancelCue?.();
+  const pause=()=>{cancelCue();audio.pause()};
   let scene,preview='',selectedSkill=1,selectedZone=0,lastWorld=null,lastBoss=null,lastPet='',lastArt='',lastMix='',timer,first=0;
   const speedOptions=()=>effective();
   const playback=[.5,1,3];
@@ -166,8 +169,8 @@ function create({get,btn,icon,pet,popup,notify,forgeNotice,toggle,close,G}){
       if(k==='ding')audio.hit('gold','ding',.77,0,.27);
       if(k==='ui'||k==='battle')audio.hit(k==='ui'?'tap':'strike',k,.67,0,.2);
     });
-    document.addEventListener('visibilitychange',()=>{if(document.hidden)audio.pause();else{wake();mix()}});
-    root.addEventListener('pagehide',audio.pause);
+    document.addEventListener('visibilitychange',()=>{if(document.hidden)pause();else{wake();mix()}});
+    root.addEventListener('pagehide',pause);
     mix();
   }
   function soundPanel(){
@@ -175,7 +178,8 @@ function create({get,btn,icon,pet,popup,notify,forgeNotice,toggle,close,G}){
     panel('松风听音',`<div class="avBanner"><b id="soundStatus">随境而奏</b>${toggle('audio',s.quiet?'静音':'有声',!s.quiet)}</div>
       <div class="avLabel"><strong>提示音试听</strong></div>
       <div class="dingSamples">${samples.map(([label,,pic],i)=>btn('fx-ding',icon(pic)+label,'',i)).join('')}</div>
-      <div class="forgeSamples">${btn('fx-forgeWin','预演强化成功','')}${btn('fx-forgeFail','预演强化失败','')}</div>
+      <div class="forgeSamples">${btn('fx-forgeWin','预演强化成功','')}${btn('fx-forgeFail','预演强化失败','')}
+        ${btn('fx-forgeReady','预演下次必成','')}${btn('fx-forgeFull','预演保底满级','')}</div>
       <div class="mixer">${mixer.map(([k,v])=>`<label>${v}<input aria-label="${v}" type="range" min="0" max="100" value="${o[k]}" data-volume="${k}"><output id="val-${k}">${o[k]}%</output></label>`).join('')}</div>
       <p class="jNote">秘境配乐只调节秘境探索和秘境首领。世界首领跟随背景音乐音量，招式与合击跟随战斗音效音量。</p>
       <div class="rule"><span>10 分钟无操作后降低音量</span>${toggle('fx-sleep',o.sleep?'开':'关',o.sleep)}</div>
@@ -350,9 +354,11 @@ function create({get,btn,icon,pet,popup,notify,forgeNotice,toggle,close,G}){
       return;
     }
     if(k==='sound')return soundPanel();
-    if(k==='forgeWin'||k==='forgeFail'){
-      return forgeNotice({success:k==='forgeWin',picture:icon(8),name:'灵剑',level:6,
-        caption:s.quiet||!o.ui?'静音预演 · 不消耗灵石':'效果预演 · 不消耗灵石'});
+    if(['forgeWin','forgeFail','forgeReady','forgeFull'].includes(k)){
+      const full=k==='forgeFull',success=full||k==='forgeWin';
+      return forgeNotice({success,picture:icon(8),name:'灵剑',level:full?12:6,pity:full,
+        misses:k==='forgeReady'?G.forgePity:1,
+        caption:(s.quiet||!o.ui?'静音预演':'效果预演')+' · 不消耗材料，不改变保底'});
     }
     if(k==='ding'){
       if(s.quiet||!o.ding)return notify(s.quiet?'请先解除静音':'请调高升级领奖音量');
@@ -426,15 +432,21 @@ function create({get,btn,icon,pet,popup,notify,forgeNotice,toggle,close,G}){
   // new sheet. Pointer-down can turn into a scroll and should stay silent.
   const buttonVolume=.5;
   function navigation(k){
-    if(/^(close|y-close|y-quit|roadBack|fateKeep|leave|unequip)$/.test(k))return 'close';
+    if(/^(close|y-close|y-quit|roadBack|leave|unequip)$/.test(k))return 'close';
     if(/^(home|bag|journey|bonds|spells|zones|sect|pills|go|tab|chapter|guide|bagPage|y-page|y-world|y-tab|x-go|x-forgeTab)$/.test(k))return 'page';
     if(/^(profile|settings|aptInfo|refine|detail|filter|x-(training|monster|slot|zoneSelect|pet|compare|setForge|previewArt|consumeGear|tune|askWash|askForge))$/.test(k))return 'tap';
   }
   function before(k){
+    if(k){
+      cancelCue();
+      document.querySelectorAll('.powerUp').forEach(tag=>tag.remove());
+      document.getElementById('rewardBloom')?.remove();
+    }
     const cue=k&&navigation(k);
     const sounded=!!cue&&audio.hit(cue,'ui',buttonVolume);
     const s=get().state,p=G.displayStats(s);
-    return {lv:s.lv,power:p.power,atk:p.atk,hp:p.hp,def:p.def,sounded};
+    const worn=/^(equip|best|applyPlan)$/.test(k)?s.equip.map(g=>g?.id):null;
+    return {lv:s.lv,power:p.power,atk:p.atk,hp:p.hp,def:p.def,sounded,worn};
   }
   function advance(pre,summary=false){
     const s=get().state;
@@ -457,11 +469,25 @@ function create({get,btn,icon,pet,popup,notify,forgeNotice,toggle,close,G}){
     if(k==='acceptImport'||k==='importOK'||k==='restore'||k==='confirmRole')return;
     // Successful actions already played their own cue. A second tap
     // transient would mask the contact of the bell, especially on phones.
-    const own=/^(claim|claimSeal|learn|forge|craft|confirmRecycle|breakthrough|fx-ding|fx-forgeWin|fx-forgeFail|fx-rite|fx-track|fx-listen|fx-source)$/;
+    const own=/^(claim|claimSeal|learn|forge|craft|craftTen|y-spend|confirmRecycle|breakthrough|fateRoll|fateTake|fateKeep|reroll|fx-ding|fx-forgeWin|fx-forgeFail|fx-forgeReady|fx-forgeFull|fx-rite|fx-track|fx-listen|fx-source)$/;
+    const changes=pre?.worn?s.equip.flatMap((g,i)=>g&&g.id!==pre.worn[i]?[i]:[]):[];
+    if(changes.length){
+      const {reduced,settings}=read();
+      rites.cultivate?.({cue:'ironKnock',volume:.56});
+      if(!reduced){
+        const slots=document.querySelectorAll('#sheet .worn .gear');
+        changes.forEach((i,n)=>slots[i]?.animate?.([
+          {transform:'scale(.95)',boxShadow:'inset 0 0 0 1px #d6c080'},
+          {transform:'scale(1.02)',boxShadow:'inset 0 0 18px #e7b34999',offset:.42},
+          {transform:'none',boxShadow:'inset 0 0 0 #e7b34900'}
+        ],{duration:settings.eco?150:370,delay:settings.eco?0:n*50}));
+        if(k==='best')$('power')?.animate?.([{color:'#97ffd0',scale:'1.2'},{color:'#fff0bc',scale:'1'}],{duration:400});
+      }
+    }
     const nav=navigation(k);
-    if(!pre?.sounded&&(nav||!k.startsWith('x-'))&&!own.test(k)&&pre?.lv===s.lv){
+    if(!changes.length&&!pre?.sounded&&(nav||!k.startsWith('x-'))&&!own.test(k)&&pre?.lv===s.lv){
       const special={tap:'recover',use:'dew',join:'ink',start:'wind',trial:'bolt',vow:'bolt'}[k];
-      const select=/^(fateRoll|fateTake|reroll|equip|best|skill|repeat|speed|auto|romanceTarget)$/.test(k);
+      const select=/^(equip|best|skill|repeat|speed|auto|romanceTarget)$/.test(k);
       audio.hit(special||nav||(select?'select':'tap'),'ui',special ? .36 : buttonVolume);
     }
     if(pre){
@@ -472,22 +498,56 @@ function create({get,btn,icon,pet,popup,notify,forgeNotice,toggle,close,G}){
           const power=document.createElement('span');power.className='forgePower';
           power.textContent='战力 +'+gain.toLocaleString('en-US');result.append(' ',power);
         }
-      }else if(k!=='best'){
+      }else if(k!=='best'&&k!=='reroll'){
         // One-click gear changes already include the exact gain in the swap notice.
         rites.power(gain);
       }
     }
   }
+  function claimCoins(){
+    const {settings,reduced}=read(),focus=$('questFocus'),wallet=$('stones');
+    if(reduced||!focus||!wallet||document.hidden)return;
+    const host=$('popup');
+    host.querySelector('.claimCoins')?.remove();
+    if(!host.open)return;
+    const box=focus.getBoundingClientRect(),target=wallet.getBoundingClientRect();
+    const left=box.left+box.width*.55,top=box.top+Math.min(box.height*.54,96);
+    const layer=document.createElement('div');
+    layer.className='claimCoins';layer.setAttribute('aria-hidden','true');
+    layer.style.left=left+'px';layer.style.top=top+'px';host.append(layer);
+    const dx=target.left+target.width/2-left,dy=target.top+target.height/2-top;
+    for(let j=0;j<(settings.eco?1:5);j++){
+      const bit=document.createElement('span');bit.innerHTML=icon(1);
+      bit.style.setProperty('--x',dx+'px');bit.style.setProperty('--y',dy+'px');
+      bit.style.setProperty('--sx',(settings.eco?0:(j-2)*24)+'px');
+      bit.style.animationDelay=(j*42)+'ms';layer.append(bit);
+    }
+    setTimeout(()=>layer.remove(),850);
+    wallet.animate?.([{color:'#ffec96',scale:'1.21'},{scale:'1'}],{duration:280,delay:510});
+  }
   function reward(k,i=0){
     if(k==='tap'){scene?.inhale();audio.hit('wind','ui',.5)}
     if(k==='seal'||k==='recycle')audio.hit('gold','ding',.77);
-    if(k==='claim'){audio.hit('gold','ding',.77);rites.notice('coins','领取灵石',icon(1),'+'+i)}
-    if(k==='craft'){audio.hit('bubbles','ui',.35);audio.hit('gold','ding',.68,.16);rites.notice('kiln','开炉成丹',icon(2),G.pills[i].name)}
-    if(k==='learn'){audio.hit('level','ding',.67);rites.notice('study','功法精进',icon(5),G.spells[i].name)}
-    if(k==='divine'){audio.hit('gem','ding',.77);rites.notice('divineDrop','神装降世',`<i class="sigil" style="background-position:${(i.slot+5)%3*50}% ${Math.floor((i.slot+5)/3)*50}%"></i>`,G.itemName(i)+' · 已入神藏',true)}
+    if(k==='claim'){rites.cultivate({cue:'gold',volume:.77});claimCoins()}
+    if(k==='craft'){rites.cultivate({cue:'bubbles',volume:.35,second:'gold'});rites.notice('kiln','开炉成丹',icon(2),G.pills[i].name)}
+    if(k==='learn'){
+      const level=get().state.known[i],first=level===1,full=level===5;
+      const caption=first?'习得功法':full?'功法圆满':'功法精进';
+      rites.cultivate({cue:first?'ink':full?'seal':'level',second:first?'level':undefined});
+      rites.notice(first?'newScroll':full?'masterScroll':'study',caption,icon(5),
+        G.spells[i].name+' · '+(first?'第一重':(level-1)+' → '+level+' 重'),full);
+    }
+    if(k==='divine'){
+      const relic=G.relicInfo(i),s=get().state;
+      const again=[...s.equip,...s.vault].some(g=>g!==i&&G.relicInfo(g)===relic);
+      rites.cultivate({cue:again?'gem':'fateWind',second:again?undefined:'gem',delay:.3});
+      rites.notice(again?'divineAgain':'divineDrop',again?'再获神装':'神装降世',
+        `<i class="sigil" style="background-position:${(i.slot+5)%3*50}% ${Math.floor((i.slot+5)/3)*50}%"></i>`,
+        G.itemName(i)+' · 神通「'+relic.skill+'」',!again);
+    }
   }
   const allyRite=(k,ranks,ally)=>rites.rite(k,ranks,false,false,ally);
-  return {start,encounter,action,options,soundPanel,mix,warm,face,arena,click,combat,worldRound,before,reward,advance,allyRite,forgeResult:rites.forgeResult,journey:rites.journey,offline:rites.offline,pause:audio.pause,speedOptions};
+  return {start,encounter,action,options,soundPanel,mix,warm,face,arena,click,combat,worldRound,before,reward,advance,allyRite,forgeResult:rites.forgeResult,journey:rites.journey,offline:rites.offline,pause,fxPrefs,cultivate:rites.cultivate,cancelCue,speedOptions};
 }
 root.YunPresentation={create,settings};
 })(window);

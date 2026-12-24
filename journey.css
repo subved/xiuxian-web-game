@@ -883,3 +883,71 @@ dialog[data-page="rates"] .popbody{padding:15px 18px 18px}
  body:not([data-motion=eco]):not([data-motion=off]) .shapePreview .shaped{animation:spiritRise 2s ease-in-out infinite alternate}
 }
 @keyframes spiritRise{from{transform:translateY(-4px)}to{transform:translateY(4px)}}
+
+/* 炼器坊 · The values are present on the first paint. Effects never cover buttons. */
+.workshopSummary{margin-top:10px;padding:7px 10px;border-left:3px solid #588b78;border-radius:3px 7px 7px 3px;background:#e5efe6;color:#214e44;font-size:.86rem;line-height:1.6;font-variant-numeric:tabular-nums}
+.workshopSummary strong{color:#16564a;margin-right:.7em;display:inline-block}
+[data-rare] .workshopSummary,.smithBox[data-rare] .craftPreview{background:linear-gradient(105deg,#f5e5be,#fff9e9);border-color:#b78c43;color:#664424}
+[data-rare] .workshopSummary strong,.smithBox[data-rare] .jInfo strong{color:#854718}
+[data-result=clear] .workshopSummary,.smithBox[data-result=misfire] .craftPreview{background:#f2ece4;border-color:#ac8f7d;color:#634b40}
+[data-result=clear] .workshopSummary strong,.smithBox[data-result=misfire] .jInfo strong{color:#7a4435}
+.modBox h4{color:var(--accent)}
+.modBox .jMod{border-radius:4px 4px 0 0;font-variant-numeric:tabular-nums}
+.modBox .jMod>span{line-height:1.45;min-width:0;text-wrap:pretty}
+.modBox .jMod>span small{display:block;color:inherit;font-size:.78rem;font-weight:400;line-height:1.4}
+.modBox .jMod{min-height:52px}
+.smithBox .craftPreview .link{padding:0;text-align:left;font:inherit;max-width:100%;min-height:26px;white-space:normal}
+@media(max-width:520px){
+  .smithBox .craftPreview{display:grid;grid-template-columns:auto minmax(0,1fr);gap:2px 8px;min-height:92px}
+  .smithBox .craftPreview>.sprite{grid-row:span 2}
+  .smithBox .craftPreview .jInfo{gap:0}
+  .smithBox .craftPreview .jInfo strong{font-size:.92rem;letter-spacing:0}
+  .smithBox .craftPreview>strong{font-size:.82rem}
+}
+.smithBox[data-rare] .craftPreview .link{color:#854718}
+.runePath svg{position:absolute;inset:-4px;width:28px;fill:none;stroke:#a0682e;stroke-width:2;opacity:0;pointer-events:none}
+.modBox .jMod>b,.modBox .jMod>button{flex:none}
+.modBox .jMod[data-change=up]>span{color:#08704d;font-weight:600}
+.modBox .jMod[data-change=down]>span{color:#98422e}
+.modBox .jMod[data-change=new]>span{color:#1f6181}
+.modBox .jMod[data-locked]{background:linear-gradient(to left,#d7e6dd99,transparent)}
+.modMax{display:inline-block;padding:0 5px;margin-left:.4em;font:600 .77rem/1.45 var(--serif);color:#7d410c;vertical-align:middle;border-radius:4px;background:#f9edc7;box-shadow:inset 0 0 0 1px #d7b477}
+.runeTitle,.runePath{display:flex;align-items:center;gap:10px}
+.runeTitle{justify-content:space-between;flex-wrap:wrap;row-gap:2px;margin-bottom:8px}
+.runeTitle h4{margin:0}
+.runePath{flex:none;gap:13px;padding:5px 10px;overflow:clip;overflow-clip-margin:9px}
+.runePath b{position:relative;display:grid;place-items:center;width:22px;height:22px;border-radius:4px;transform:rotate(45deg);font:600 .83rem/1 var(--serif);color:#66746d;background:#e6eae2;border:1px solid #b9c6b9}
+.runePath span{transform:rotate(-45deg)}
+.runePath .engraved{border-color:#92622e;background:#32625d;color:#fff3cb;box-shadow:inset 0 0 0 1px #e0d6a4}
+.runePath .latest{box-shadow:inset 0 0 0 1px #ffe6a5,0 0 0 2px #d9bd885c}
+[data-rare] .runePath .latest{background:#874a16}
+@media(max-width:480px){.workshopSummary{font-size:.8rem}.modBox .jMod{gap:5px}.modBox .jMod>button{min-height:39px}.runeTitle h4{font-size:.94rem}}
+@media(prefers-reduced-motion:no-preference){
+  .jBox[data-motion] [data-pin-change] button{animation:sealLock .25s ease-out}
+  .jBox[data-result=unpin][data-motion] [data-pin-change] button{animation-name:sealLift}
+  .jBox[data-motion=brief]:not([data-result=pin],[data-result=unpin]) :is(.workshopSummary,.craftPreview){animation:paperGleam .21s ease-out}
+  .modBox[data-motion=full]:is([data-result=wash],[data-result=reforge]) .jMod:is([data-change=up],[data-change=down],[data-change=new])>span,
+  .tuneBox[data-motion=full] .tuneRow.selected,.smithBox[data-motion=full] .craftPreview,
+  .modBox[data-motion=full][data-result=reforge] h4{position:relative;isolation:isolate}
+  .modBox[data-motion=full]:is([data-result=wash],[data-result=reforge]) .jMod:is([data-change=up],[data-change=down],[data-change=new])>span:after,
+  .tuneBox[data-motion=full] .tuneRow.selected:after,.smithBox[data-motion=full][data-result=smith] .craftPreview:after,
+  .modBox[data-motion=full][data-result=reforge] h4:after{content:"";position:absolute;inset:0;border-radius:5px;pointer-events:none;background:linear-gradient(106deg,transparent 35%,#69bca866 46%,#fffdddbb 52%,transparent 65%) 100% 0/320% 100%;opacity:0;animation:inkTrace .42s ease-out calc(var(--row,0)*55ms)}
+  .modBox[data-motion=full] .jMod>span:after{z-index:-1}
+  .modBox[data-motion=full]:is([data-result=wash],[data-result=reforge]) .jMod:is([data-change=up],[data-change=new]) .modMax{animation:sealLock .37s ease-out calc(.14s + var(--row)*55ms)}
+  .modBox[data-motion=full][data-result=reforge] h4,.smithBox[data-motion=full][data-result=smith] .sprite{animation:workshopStrike .43s ease-out}
+  .jBox[data-motion=full][data-rare] .workshopSummary,.smithBox[data-motion=full][data-rare] .craftPreview{animation:workshopGold .74s ease-out}
+  .runeBox[data-motion=full] .latest{animation:sealLock .34s .22s ease-out}
+  .runeBox[data-motion=full] .latest svg{animation:runeEtch .45s ease-out}
+  .modBox[data-motion=full][data-result=reforge]{animation:castFrame .6s ease-out}
+  .runeBox[data-motion=full] .latest:after{content:"";position:absolute;inset:-1px;pointer-events:none;border-radius:4px;border:1px solid #98612b;animation:runeRing .44s .28s ease-out both}
+  .tuneBox[data-motion=full][data-result=clear] .workshopSummary,.smithBox[data-motion=full][data-result=misfire] .sprite{animation:sealLift .42s ease-out}
+}
+@keyframes runeEtch{0%{stroke-dasharray:1;stroke-dashoffset:1;opacity:1}70%{stroke-dasharray:1;stroke-dashoffset:0;opacity:1}100%{opacity:0}}
+@keyframes castFrame{0%{border-color:#9f9181}28%{border-color:#ffc056;box-shadow:inset 0 0 17px #e8b55c55}100%{border-color:#99aca45c}}
+@keyframes inkTrace{0%{opacity:0;background-position:100% 0}20%,70%{opacity:1}100%{opacity:0;background-position:0 0}}
+@keyframes runeRing{0%{scale:.74;opacity:0}25%{opacity:.95}100%{scale:2.1;opacity:0}}
+@keyframes sealLock{0%{scale:1.12;opacity:.8}42%{scale:.92;box-shadow:0 0 0 4px #c6964659}75%{scale:1.04}100%{scale:1}}
+@keyframes sealLift{0%{opacity:.65;translate:0 3px}40%{translate:0 -2px}100%{opacity:1;translate:0 0}}
+@keyframes workshopStrike{0%{scale:1.03}24%{scale:.96;translate:0 2px}55%{scale:1.04;translate:0 -2px}100%{translate:0 0;scale:1}}
+@keyframes workshopGold{0%,100%{box-shadow:0 0 0 0 #c3792100}36%{box-shadow:inset 0 0 0 1px #bf8939,0 0 14px #dea84580}}
+@keyframes paperGleam{from{box-shadow:inset 0 0 0 2px #3f876f80}to{box-shadow:inset 0 0 0 2px transparent}}

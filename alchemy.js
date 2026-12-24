@@ -1,6 +1,6 @@
 /* 丹房 · 配方、火候、服用与自动炼丹。数值和结算由 world / paths 统一提供。 */
 'use strict';
-window.YunAlchemy=function({G,read,tab,tabs,btn,chip,panel,n,put,duration,total,paceHint,notify,popup,close,confirming,reward,visual,active,prepare,flush,promote}){
+window.YunAlchemy=function({G,read,tab,tabs,btn,chip,panel,n,put,duration,total,paceHint,notify,popup,close,confirming,reward,visual,active,prepare,flush,promote,cultivate,fxPrefs}){
   const X=G.X,$=id=>document.getElementById(id);
   const labels=['基础丹药','进阶灵丹','自动炼丹','药效管理'];
   const grades=X.grades,choices=X.medicines.map(()=>-1);
@@ -10,6 +10,12 @@ window.YunAlchemy=function({G,read,tab,tabs,btn,chip,panel,n,put,duration,total,
   const rateLink=()=>`<button class="paceLink" data-a="rates"><span id="pillHint">${paceHint(G.forecast(read()))}</span><b>修速明细 ›</b></button>`;
   const tips='<div class="doseTip">轻点服一枚，长按连服。聚灵丹每 5 分钟生效一枚。</div>';
   let pending=null,hold=null,swallow=false;
+  // A receipt belongs to the open character and recipe, never the saved game.
+  const batches=new WeakMap();
+  function motion(){
+    const prefs=fxPrefs?.();
+    return !document.hidden&&!read().reduced&&!prefs?.reduced&&!prefs?.eco;
+  }
   function render(){
     const s=read(),a=s.paths;
     return panel('丹房',`<div class="jHead">${btn('journey','‹ 万象','link')}<span>共 <b id="danCount">${n(total())}</b> 枚</span>
@@ -96,6 +102,7 @@ window.YunAlchemy=function({G,read,tab,tabs,btn,chip,panel,n,put,duration,total,
       <div class="danStatus"><span id="danStatus-${i}">${status(i)}</span>${i===0?queued():''}</div>
       <div class="danActions">${btn(basic?'craft':'x-brew',lock||'炼一炉','btn smallbtn',k,!q.ready)}
         ${lock?'':btn(basic?'askCraft':'x-askBrew','连炼'+X.brewBatch+'炉','btn smallbtn',k,!batch.ready)}${doseButton(i)}</div>
+      ${batches.get(s)?.[i]||''}
     </section>`;
   }
   function basic(){
@@ -178,6 +185,35 @@ window.YunAlchemy=function({G,read,tab,tabs,btn,chip,panel,n,put,duration,total,
       <div class="jBox"><h4>本次合计消耗</h4>${materials(q).map(([name,v,c])=>'<p>'+name+' ×'+n(c)+' · 余 '+n(v-c)+'</p>').join('')}</div>
       <div class="actions">${btn('close','取消')}${btn(basic?'craftTen':'x-brewTen','确认开炉','btn primary',basic?i:i-3)}</div>`,'danBatch');
   }
+  function showBatch(i,before,q){
+    const s=read(),after=stock(i),made=after.count-before.count,failed=X.brewBatch-made;
+    // Group by actual inventory deltas. These are totals, not the order of rolls.
+    const counts=after.items?.map((v,g)=>v-before.items[g]);
+    const groups=counts?counts.map((v,g)=>[grades[g],v,'g'+g]):[['基础丹',made,'base']];
+    const beads=[...groups,['失败',failed,'lost']].map(([,count,kind])=>
+      ('<i class="'+kind+'">'+(kind==='lost'?'×':'')+'</i>').repeat(count)).join('');
+    const details=counts?groups.map(([name,count,kind])=>'<span class="'+kind+'">'+name+' '+count+'</span>').join(''):'';
+    const loss=!failed?'':materials(q).map(([name,,cost])=>name+' −'+n(cost*failed/X.brewBatch)).join(' · ');
+    const title='成丹 '+made+' 枚 · 失败 '+failed+' 炉';
+    const html=`<div class="danReceipt${!made?' burnt':''}" id="danReceipt-${i}" role="status">
+      <div class="danTotals"><span>上次十炉</span><b>${title}</b></div>
+      <div class="danBeads" aria-hidden="true">${beads}</div>
+      ${details?'<div class="danGrades">'+details+'</div>':''}
+      ${loss?'<small>失败损耗　'+loss+'</small>':''}</div>`;
+    if(!batches.has(s))batches.set(s,[]);
+    batches.get(s)[i]=html;
+    cultivate?.(made?{cue:'bubbles',volume:.4,second:counts?.[2]?'dew':undefined,delay:.21}:{cue:'miss'});
+    // The game redraws the sheet at the end of this click. Animate just this
+    // insertion, not later refreshes from passive harvest or combat.
+    Promise.resolve().then(()=>{
+      if(!active()||s!==read())return;
+      const receipt=$('danReceipt-'+i);
+      if(!receipt)return;
+      if(motion())receipt.classList.add('danFresh');
+      if(receipt.getBoundingClientRect().bottom>$('sheet').getBoundingClientRect().bottom)
+        notify('成丹 '+made+(counts?.[2]?' · 极品 '+counts[2]:'')+' · 失败 '+failed,'danBrief');
+    });
+  }
   function make(i,ten){
     const s=read(),count=ten?X.brewBatch:1;
     if(ten){
@@ -185,15 +221,24 @@ window.YunAlchemy=function({G,read,tab,tabs,btn,chip,panel,n,put,duration,total,
       if(!confirming()||order?.i!==i||order.fire!==(s.paths.fire||0))return notify('请重新选择丹方');
       close();
     }
+    const before=ten?stock(i):null;
     if(i<3){
       const error=G.craft(s,i,count);
       if(error)return notify(error);
-      if(ten)G.log(s,'炼成'+names[i]+' ×'+count+'。','jade');
+      if(ten){
+        G.log(s,'炼成'+names[i]+' ×'+count+'。','jade');
+        return showBatch(i,before);
+      }
       reward(i);
       notify('炼成'+names[i]+' ×'+count);
     }else{
+      const q=ten?X.brewQuote(s,i-3,count):null;
       const message=X.act(s,ten?'brewTen':'brew',i-3);
-      if(ten&&/炼成|损毁/.test(message))G.log(s,names[i]+' · '+X.fires[s.paths.fire||0]+'十炉 · '+message,'jade');
+      if(ten){
+        if(!q?.ready)return notify(message);
+        G.log(s,names[i]+' · '+X.fires[s.paths.fire||0]+'十炉 · '+message,'jade');
+        return showBatch(i,before,q);
+      }
       visual('brew',i-3,message);notify(message);
     }
   }
@@ -269,9 +314,12 @@ window.YunAlchemy=function({G,read,tab,tabs,btn,chip,panel,n,put,duration,total,
     h.button.classList.remove('pressing');
     if(h.used){
       const text=h.i===0?'聚灵丹 · 本次 '+h.used+' 枚，待服 '+(read().queuedPills||0)+' 枚':
-        names[h.i]+' ×'+h.used+' · '+status(h.i);
+        names[h.i]+' ×'+h.used+' · '+status(h.i)+(h.prior?' · '+h.prior+'已暂停':'');
       G.log(read(),text,'jade');
-      if(active())notify(text);
+      if(active()){
+        if(!cancel&&h.used>1)cultivate?.({cue:'ink',volume:.42});
+        notify(text,'danTaken');
+      }
       flush();
     }
   }
@@ -281,8 +329,13 @@ window.YunAlchemy=function({G,read,tab,tabs,btn,chip,panel,n,put,duration,total,
     prepare();
     if(hold!==h||!active()||!available(h.i))return finish(true);
     const s=read(),before=s.lv;
+    if(!h.used)h.prior=replaced(h.i);
     if(take(h.i,true))return finish(true);
     h.used++;
+    if(h.used===1){
+      cultivate?.({cue:'dew'});
+      if(motion())h.button.closest('.danRecipe,.pillEffect')?.querySelector('.danOrb')?.classList.add('danSip');
+    }
     const v=stock(h.i);
     h.button.classList.add('pressing');
     h.button.textContent='× '+h.used;
@@ -291,7 +344,8 @@ window.YunAlchemy=function({G,read,tab,tabs,btn,chip,panel,n,put,duration,total,
     if(v.items)v.items.forEach((value,g)=>put('grade-'+(h.i-3)+'-'+g,n(value)));
     put((tab()===3?'effect-info-':'danStatus-')+h.i,status(h.i));
     if(before!==s.lv)promote(before);
-    if(!available(h.i)||!active())return finish(true);
+    if(!active())return finish(true);
+    if(!available(h.i))return finish();
     h.timer=setTimeout(()=>repeat(h),h.used<5?190:105);
   }
   document.addEventListener('pointerdown',e=>{

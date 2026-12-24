@@ -30,7 +30,7 @@ test('正式版按需加载战斗引擎，测试页仅在开发环境提供',asy
   }else{
     for(const file of models)assert.ok(worker.includes(shared.find(u=>u.startsWith(file+'?'))));
   }
-  for(const file of ['orchestra','timbres','soundscape']){
+  for(const file of ['orchestra','timbres','training-sfx','soundscape']){
     const url=process.env.GAME_DIST?shared.find(u=>u.startsWith(file==='timbres'?'pack/timbres-':'pack/sound-')):
       shared.find(u=>u.startsWith(file+'.js?'));
     assert.ok(url);
