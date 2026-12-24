@@ -18,10 +18,10 @@ window.YunJourney=function({G,wild,read,panel,btn,chip,icon,beast,openView,popup
   const bar=(v,m)=>`<div class="jMeter"><i style="width:${Math.min(v*100/m,100)}%"></i></div>`;
   const art=(i)=>i<0?'':tile(i);
   const row=(pic,t,msg,buttons='')=>`<div class="jRow">${pic}${info(t,msg)}<div class="jButtons">${buttons}</div></div>`;
-  // Keep the old quest destinations stable. Route 4 is now a tab inside 5.
+  // Keep the old quest destinations stable. 4 is a tab inside 5, 6 opens the skills panel.
   const views=[
     ['万象',15,hub,'farm'],['洞府经营',10,farm,'farm'],['灵宠',11,pets,'pets'],['法宝',0,artifact,'treasure'],['神装铸造',8],['炼器坊',12,forge,'forge'],
-    ['修行流派',4,styles,'study'],['宗门事务',14,schools,'school'],['通天塔',2,tower,'tower'],['山中奇遇',15,omen,'farm'],['坊市',7,market,'farm']
+    ['主修心法',4],['宗门事务',14,schools,'school'],['通天塔',2,tower,'tower'],['山中奇遇',15,omen,'farm'],['坊市',7,market,'farm']
   ];
   const tabs=(key,labels,current)=>`<div class="tabs craftTabs" role="group" aria-label="${key==='pillTab'?'丹房':'炼器坊'}功能">${labels.map((label,i)=>
     `<button class="tab${i===current?' chosen':''}" data-a="${key}" data-id="${i}" aria-pressed="${i===current}">${label}</button>`).join('')}</div>`;
@@ -56,7 +56,7 @@ window.YunJourney=function({G,wild,read,panel,btn,chip,icon,beast,openView,popup
       s.run?.nextArtifact!=null?'已预约出战':a.artOwned.some(Boolean)?'选择出战':'查看寻宝任务');
     const hints=['','建筑 '+sum(a.build)+' 级',a.hatch?'待选天赋':sum(a.eggs)?'待孵化 '+sum(a.eggs):'已结契 '+buds+(a.pets.length>X.pets.length?' 只':' / 9'),
       artHint,'','铸造 · 淬炼',
-      a.style<0?'选择心法':X.styles[a.style][0]+' · '+a.mastery[a.style]+' 重',s.sect<0?'择师入门':X.ranks[a.rank[s.sect]],
+      '',s.sect<0?'择师入门':G.schools[s.sect].name+' · '+X.ranks[a.rank[s.sect]],
       '已过 '+a.floor+' / 81 层',a.omen<0?'等待机缘':X.omens[a.omen][0]];
     const cue=reward||(a.hatch?'新灵宠等待抉择':sum(a.eggs)?'灵卵有了动静':a.omen>=0?'遇见'+X.omens[a.omen][0]:!s.clears[0]?'初探青竹林':a.artifact<0?artHint:'栖云峰 · 修行中');
     const jump=reward?3:a.hatch||sum(a.eggs)?2:a.omen>=0?9:!s.clears[0]?-1:a.artifact<0?3:1;
@@ -67,10 +67,10 @@ window.YunJourney=function({G,wild,read,panel,btn,chip,icon,beast,openView,popup
       </div>
       ${wild?.entry()||''}
       ${go(10,'<span>'+icon(1)+'坊市 · 出售余料</span><span>今日余 '+n(X.allowance(s).left)+' 灵石 ›</span>','jQuick marketEntry')}
-      <div class="jGrid">${[1,2,3,5,6,7,8,9].map(id=>{
+      <div class="jGrid">${[1,2,3,5,7,8,9].map(id=>{
         const [title,k]=views[id],mark=id===2&&(a.hatch||sum(a.eggs))||id===9&&a.omen>=0||id===3&&(reward||X.treasures.some((_,j)=>X.canAwaken(a,j)));
         if(id===5)return btn('x-forgeTab',art(k)+info(title,hints[id]),'jTile',0);
-        return go(id,(id===3?picture(Math.max(0,ready>=0?ready:a.artifact)):art(k))+info(title,hints[id]),'jTile'+(mark?' waiting':''));
+        return go(id,(id===3?picture(Math.max(0,ready>=0?ready:a.artifact)):art(k))+info(title,hints[id]),'jTile'+(id===7?' sectTile':'')+(mark?' waiting':''));
       }).join('')}</div>
       ${strip(['灵草',a.herbs],['玄铁',a.iron],['心得',a.wisdom],['洗髓砂',a.sand])}${btn('collection','山海藏珍 · 称号与景致 ›','link trainingLink')}${trainingLink()}`;
   }
@@ -110,7 +110,7 @@ window.YunJourney=function({G,wild,read,panel,btn,chip,icon,beast,openView,popup
         if(i===3&&lv)more=btn('pillTab','自动炼丹','btn smallbtn',2);
         return row(tile(i+5),name+' · '+(lv?lv+' 级':'未建'),(lv?per[i]:desc)+(X.buildSupply(lv)?' · 升级需灵草、玄铁各 '+X.buildSupply(lv):''),
           more+action('build',lv===10?'已满级':(lv?'升级':'建造')+chip(X.buildCost(lv)),i,true,lv===10));
-      }).join('')+`<div class="actions farmLinks">${btn('pills','丹房','link')}${btn('x-forgeTab','炼器坊','link',0)}${go(2,'灵兽园')}${go(6,'参悟心得')}</div>`;
+      }).join('')+`<div class="actions farmLinks">${btn('pills','丹房','link')}${btn('x-forgeTab','炼器坊','link',0)}${go(2,'灵兽园')}${go(6,'主修心法')}</div>`;
   }
   function buddyPic(i){
     if(x().pets[i]?.wild)return beast(x().pets[i].wild.mob);
@@ -885,18 +885,76 @@ window.YunJourney=function({G,wild,read,panel,btn,chip,icon,beast,openView,popup
       case 1:return `法术威力 +${v.arts}%，每四回合法术冷却缩短一回合`;
       case 2:return `气血 +${v.hp}%${v.atk?'，攻击 +'+v.atk+'%':''}，受击时反震气血上限的 ${percent(v.thorns)}`;
       case 3:return `每回合叠一层毒，每层造成攻击的 ${percent(v.poison)}，至多五层，换敌重置`;
-      case 4:return `灵宠协战 +${percent(v.pet)}，每两回合召灵追加攻击的 ${percent(v.summon)}`;
+      case 4:return `协战 +${percent(v.pet)}，每两回合召灵（攻击 ${percent(v.summon)}）`;
     }
   }
-  function styles(){
-    const a=x(),s=read();
-    return jhead(6,'心得 '+n(a.wisdom))+
-      (s.sect<0?btn('sect','先去拜师','btn primary'):'')+
-      X.styles.map(([name,move],i)=>{
-        const l=a.mastery[i],on=a.style===i,capped=l>=R.limit(s.lv).style;
-        return row(tile([0,4,2,5,3][i]),name+' · '+move+' '+l+' 重',styleText(s,i)+' · 契合'+X.sets.filter((_,z)=>X.schoolsBySet[z]===i).map(v=>v[0]).join('、')+'套装 · '+(l>=8?'已领悟':'八重领悟')+'「'+X.insight[i]+'」',
-          action('style',on?'运转中':'运转',i,on,on||s.sect<0)+action('study',capped?'本境已满':'精进 · '+X.learnCost(l),i,false,capped||s.sect<0));
-      }).join('')+`<div class="actions">${btn('spells','装配功法','btn')}${go(1,'建藏经阁 ›')}</div>`;
+  const heartRank=l=>'零一二三四五六七八九十'[l]+'重';
+  const heartNames=['暴击剑气','法术增威','气血反震','持续叠毒','灵宠协战'];
+  const heartFields={crit:'暴击率',blade:'剑气',arts:'法术威力',hp:'气血',thorns:'反震',atk:'攻击',poison:'每层毒伤',summon:'召灵',pet:'协战'};
+  const heartValue=(k,v)=>['crit','arts','hp','atk'].includes(k)?'+'+v+'%':(k==='pet'?'+':'')+percent(v);
+  function heartGain(s,i,l){
+    if(l>=10)return '心法已圆满';
+    if(l>=R.limit(s.lv).style){
+      let lv=s.lv+1;
+      while(lv<=G.MAX&&R.limit(lv).style<=l)lv++;
+      return lv<=G.MAX?G.rank(lv)+'可升至'+heartRank(l+1):'本境已满';
+    }
+    // Use the same realm scaling and rounding as combat, including zero-gain ranks.
+    const mastery=s.paths.mastery.slice();
+    mastery[i]++;
+    const changes=lv=>{
+      const a=X.styleStats({...s,lv},i),b=X.styleStats({...s,lv,paths:{...s.paths,mastery}},i);
+      return Object.keys(heartFields).filter(k=>a[k]!==b[k]).map(k=>
+        '<span>'+heartFields[k]+' '+heartValue(k,a[k])+' → '+heartValue(k,b[k])+'</span>').join('，');
+    };
+    const gain=changes(s.lv);
+    if(gain)return '升至'+heartRank(l+1)+' · '+gain;
+    for(let j=G.realm(s.lv)+1;j<G.realms.length;j++){
+      const later=changes(j*9);
+      if(later)return '本境加成不变，'+G.realms[j]+'后'+later;
+    }
+    return '本境加成不变';
+  }
+  function heartSet(s,i,l){
+    const counts=X.setCounts(s.equip),z=counts.indexOf(4);
+    if(z>=0){
+      const name=X.sets[z][0],need=X.schoolsBySet[z],gift=X.setGift(z).split(' · ').pop();
+      const live=X.resonantSet(s)===z;
+      if(live&&need!==i)return '切换将失去'+name+'共鸣 · '+gift;
+      if(need!==i)return name+'四件需运转六重'+X.styles[need][0]+'才能共鸣';
+      const status=live?'已共鸣':l>=6?'运转后共鸣':s.paths.style===i?'六重可共鸣':'运转六重可共鸣';
+      return name+'四件 · '+status+' · '+gift;
+    }
+    const pieces=counts.map((k,j)=>k&&X.schoolsBySet[j]===i?X.sets[j][0]+' '+k+'/4':'').filter(Boolean);
+    if(pieces.length)return pieces.join('、')+' · 集齐四件并运转六重心法可共鸣';
+    return s.equip.some(G.divine)?'神装不参与四件共鸣':'';
+  }
+  function heartPanel(open,preview=-1){
+    const s=read(),a=s.paths,id=a.style;
+    if(s.sect<0)return `<section class="heartPanel"><button class="heartHead" data-a="sect"><strong>主修心法</strong><span>先去拜师 ›</span></button></section>`;
+    const active=id<0?'尚未运转':X.styles[id][0]+' · '+X.styles[id][1]+' '+heartRank(a.mastery[id]);
+    const head=`<button data-a="heartToggle" aria-expanded="${open}" class="heartHead">
+      <strong>主修心法</strong><span>${active}</span><b>${open?'收起 ▴':id<0?'选择 ▾':'更换 ▾'}</b></button>`;
+    if(!open)return `<section class="heartPanel">${head}</section>`;
+    const i=X.styles[preview]?preview:Math.max(0,id),[name,move]=X.styles[i],l=a.mastery[i],on=id===i;
+    const cost=X.learnCost(l),capped=l>=R.limit(s.lv).style,poor=a.wisdom<cost;
+    const cards=X.styles.map(([label],j)=>`<button data-a="heartPreview" data-id="${j}" aria-pressed="${i===j}"${j===id?' aria-current="true"':''}>
+      ${tile([0,4,2,5,3][j])}<b>${label}</b><small>${heartNames[j]}</small></button>`).join('');
+    const resonance=heartSet(s,i,l),pet=i===4&&a.companion<0;
+    const study=l>=10?'已圆满':capped?'本境已满':'精进 · '+n(cost)+' 心得';
+    return `<section class="heartPanel">${head}
+      <div class="heartCards" role="group" aria-label="预览心法">${cards}</div>
+      <div class="heartDetail" aria-live="polite">
+        <div class="heartTitle"><strong>${name} · ${move} ${heartRank(l)}</strong><span>${on?'运转中':'仅预览'}</span></div>
+        <div>${styleText(s,i)}。</div>
+        ${pet?'<div class="heartWarn">灵宠未出战，协战无加成，仍可召灵。</div>':''}
+        <div class="heartGain">${heartGain(s,i,l)}</div>
+        ${resonance?'<div class="heartSet">'+resonance+'</div>':''}
+        <div class="heartInsight">${l>=8?'已领悟':'八重领悟'} · ${X.insight[i]}</div>
+      </div>
+      <div class="heartBalance">心得 ${n(a.wisdom)}${poor&&!capped?'<span class="heartWarn">还差 '+n(cost-a.wisdom)+' 心得</span>':on?'':'<span>精进不会切换主修</span>'}</div>
+      <div class="heartActions">${action('style',on?'运转中':'免费运转',i,!on,on)}${action('study',study,i,false,capped||poor)}</div>
+    </section>`;
   }
   function prize(f){
     const r=X.towerReward(f);
@@ -943,6 +1001,7 @@ window.YunJourney=function({G,wild,read,panel,btn,chip,icon,beast,openView,popup
   }
   function jump(id,tab=2,recipe=-1){
     receipt=lastRoll=modOrder=null;
+    if(id===6)return openView('spells','heart');
     // The relic guide and 百日问道 use 4 for casting and 5 for inscriptions.
     page=id===4?5:id;
     if(page===2)chosen=arguments.length>1&&x().pets[tab]?.wild?tab:-1;
@@ -1081,5 +1140,5 @@ window.YunJourney=function({G,wild,read,panel,btn,chip,icon,beast,openView,popup
     if(key==='hatch'&&a.hatch)return compare();
     notify(msg);
   }
-  return {render,alert,jump,autoEntry,heldEntry,warNote,artStatus,handle,refreshAttune,quick,notices,setInfo,result,bossItems,buddyPic,petName,trainingLink,tabs,inForge:()=>page===5,reset(){receipt=lastRoll=modOrder=order=sale=sectOrder=attuneOrder=null;bagOrigin=false;page=0;artPick=-1;chosen=-1;forgeZone=-1;targetId=0}};
+  return {render,alert,jump,autoEntry,heldEntry,warNote,artStatus,handle,refreshAttune,quick,notices,setInfo,result,bossItems,buddyPic,petName,trainingLink,tabs,heartPanel,inForge:()=>page===5,reset(){receipt=lastRoll=modOrder=order=sale=sectOrder=attuneOrder=null;bagOrigin=false;page=0;artPick=-1;chosen=-1;forgeZone=-1;targetId=0}};
 };

@@ -121,7 +121,10 @@ test('点击玩法自动定位对应页签，保留库存、配方、收成倒�
     help(p,topic,hint);
   }
   go(p,'filter',4);help(p,'relic',/前六境精魄/);
-  for(const [i,topic,rule] of [[1,'farm',/灵田与灵矿/],[2,'pets',/4%/],[3,'treasure',/十条任务/],[6,'study',/八重/],[8,'tower',/每周一/],[9,'farm',/奇遇/]]){
+  p.click('#nav-journey');go(p,'x-go',1);go(p,'x-go',6);
+  assert.equal(find(p,'#nav-spells').getAttribute('aria-current'),'true');
+  help(p,'study',/主修心法.*免费运转.*五门各自.*八重/s);
+  for(const [i,topic,rule] of [[1,'farm',/灵田与灵矿/],[2,'pets',/4%/],[3,'treasure',/十条任务/],[8,'tower',/每周一/],[9,'farm',/奇遇/]]){
     p.click('#nav-journey');go(p,'x-go',i);
     help(p,topic,rule);
   }
@@ -214,7 +217,8 @@ test('洞府设置展示与发布版本一致的摘要，更新按版本倒序�
   const versions=records.map(note=>note.querySelector('span').textContent);
   assert.equal(new Set(versions).size,versions.length);
   assert.deepEqual(versions,[...versions].sort((a,b)=>b.localeCompare(a,'en',{numeric:true})));
-  assert.match(current.textContent,/秘境界面精简.*近期战绩.*精魄预估.*主动试算配装/s);
+  assert.match(current.textContent,/主修心法并入功法.*免费运转.*五门重数各自保留.*不会切换主修/s);
+  assert.match(records[versions.indexOf('V20.109')].textContent,/秘境界面精简.*近期战绩.*精魄预估.*主动试算配装/s);
   assert.match(records[versions.indexOf('V20.108')].textContent,/秘境掉落调整.*噩梦和炼狱.*基础神装.*常规装备.*首通保底不变/s);
   assert.match(records[versions.indexOf('V20.107')].textContent,/灵根连续重测.*再测一次.*天阶候选.*换用候选/s);
   assert.match(records[versions.indexOf('V20.106')].textContent,/养成动画与音效.*保底印.*洗练.*满值.*逆天改命.*十炉炼丹/s);

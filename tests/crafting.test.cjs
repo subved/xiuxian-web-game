@@ -17,7 +17,7 @@ test('万象仅有一个丹房和一个炼器坊，七项导航、基础炼丹�
   click('#sheet [data-a="journey"]');
   assert.equal(get('#sheet h2').textContent,'万象');
   const names=[...document.querySelectorAll('#sheet .jInfo strong')].map(el=>el.textContent);
-  assert.equal(names.length,10);
+  assert.equal(names.length,9);
   assert.equal(names.filter(n=>n==='丹房').length,1);
   assert.equal(names.filter(n=>n==='炼器坊').length,1);
   assert.ok(!names.includes('装备淬炼')&&!names.includes('丹器工坊'));

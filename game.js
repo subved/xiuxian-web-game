@@ -40,6 +40,8 @@ const testing=document.documentElement?.dataset.edition==='pixi';
 const LIVE='yunxiu.save.v3',KEY=testing?'yunxiu.pixi.save.v3':LIVE,BACK=KEY+'.backup';
 let origin='独立试玩存档';
 let s, cloud, lost=false, storageOK=true,paused=false,storedAt=0,view='home',tabId=-1,modal='',toastTimer,tx=0;
+// Transient selection only. The equipped heart and all five ranks live in paths.
+let heartOpen=false,heartPreview=-1;
 let bagPage=0,recycleOrder,selectedSlot=-1,roleChoice='male',previewSex='',realmTarget=0,chapter=0,pillTab=0;
 const el=$('popup');
 let blocked=false,problem='',badPrimary=null,badBackup=null;
@@ -484,8 +486,12 @@ function openView(which,sub=0){
   if(which!=='bonds')markSection(pages.get(view).section,view==='travel');
   if(which==='bag'){selectedSlot=-1;bagPage=0}
   if(which==='pills')pillTab=sub;
-  if(which==='spells')tabId=s.sect<0?0:s.sect;
+  if(which==='spells'){
+    tabId=s.sect<0?0:s.sect;
+    heartOpen=sub==='heart';heartPreview=-1;
+  }
   if(!isHome){drawSheet(true);$('sheet').scrollTop=0}
+  if(which==='spells'&&heartOpen)revealHeart();
   drawHUD();
 }
 function panel(title,inner,extra='',topic='',left=''){
@@ -525,7 +531,11 @@ function drawSheet(reset=false) {
       const belt=$('sheet').querySelector('.petLine'),pick=belt?.querySelector('.picked');
       if(pick)belt.scrollLeft+=pick.getBoundingClientRect().left-belt.getBoundingClientRect().left-(belt.clientWidth-pick.offsetWidth)/2;
     }
-    if(prev)Array.from($('sheet').querySelectorAll('button')).find(b=>b.dataset.a===prev.dataset.a&&b.dataset.id===prev.dataset.id)?.focus({preventScroll:true});
+    if(prev){
+      let next=Array.from($('sheet').querySelectorAll('button')).find(b=>b.dataset.a===prev.dataset.a&&b.dataset.id===prev.dataset.id);
+      if(next?.disabled&&next.closest('.heartActions'))next=$('sheet').querySelector('.heartCards [aria-pressed=true]');
+      next?.focus({preventScroll:true});
+    }
   }
   if(view==='travel')updateTravelStep();
   if(view==='zones')FX?.encounter();
@@ -741,7 +751,7 @@ function aptitudeInfo(){
       return `<div class="desc"><strong>${school.name} · ${school.skill} ${a.value}/100</strong><small>法术威力 +${a.bonus}% · 学习与精进花费 −${a.discount}%</small></div>`;
     }).join('')}
     <p class="hint">资质跟随法术所属宗门，影响额外伤害与回复。转宗和切换角色形象都会保留资质。</p>
-    <div class="actions">${fateAction()}${btn('profile','返回属性')}${btn('spells','宗门功法','btn primary')}</div>`);
+    <div class="actions">${fateAction()}${btn('profile','返回属性')}${btn('spells','查看功法','btn primary')}</div>`);
 }
 function showRoles(){
   roleChoice=s.sex||'male';
@@ -1374,14 +1384,16 @@ function chooseReplacement(id){
       return btn('replaceArt',artIcon(sp)+'<span>第'+(j+1)+'格 · '+sp.name+'<small>'+linkSummary(next)+'</small></span>','btn',id*3+j);
     }).join('')}</div><div class="actions">${btn('close','取消')}</div>`);
 }
+function revealHeart(){
+  const sheet=$('sheet'),box=sheet.querySelector('.heartPanel');
+  if(!box)return;
+  const bounds=box.getBoundingClientRect(),top=sheet.querySelector('.panelTitle').getBoundingClientRect().bottom+8;
+  if(bounds.top<top||bounds.bottom>sheet.getBoundingClientRect().bottom-8)sheet.scrollTop+=bounds.top-top;
+}
 function skills(){
   const link=G.resonance(s.active),current=s.sect===tabId,school=G.schools[tabId];
   const chains=chainsOf(s.active);
-  return panel('宗门功法',`<div class="tabs">${G.schools.map((v,i)=>btn('tab',v.name,'tab '+(i===tabId?'chosen':''),i)).join('')}</div>
-    <div class="studyNav"><span>${elementBadge(tabId)}${school.style} · ${current?X.ranks[s.paths.rank[tabId]]:s.sect<0?'尚未拜师':'他宗功法'}</span>
-      ${current?btn('x-go','宗门事务','link',7):btn('school',s.sect<0?'前往拜师':'查看与转宗','link',tabId)}</div>
-    ${aptLine(tabId)}
-    <div class="castPanel">
+  return panel('功法',`<div class="castPanel">
       <div class="castCaption"><span>从左到右施放已冷却功法</span>${btn('artSets','搭配推荐','link')}</div>
       <div class="activeSkills">${[0,1,2].map(j=>{
         const id=s.active[j],sp=G.spells[id];
@@ -1393,6 +1405,11 @@ function skills(){
       <div class="castLink"><span>${link?`前两格 · <b>${link.name}</b><br>${link.effect}`:'装配两门功法后触发五行效果'}</span>${btn('elements','五行合参','link')}</div>
       ${chains.length?`<div class="comboHint">连招 · ${chains.map(pair=>pair[0]).join('　')}</div>`:''}
     </div>
+    ${J.heartPanel(heartOpen,heartPreview)}
+    <div class="tabs">${G.schools.map((v,i)=>btn('tab',v.name,'tab '+(i===tabId?'chosen':''),i)).join('')}</div>
+    <div class="studyNav"><span>${elementBadge(tabId)}${school.style} · ${current?X.ranks[s.paths.rank[tabId]]:s.sect<0?'尚未拜师':'他宗功法'}</span>
+      ${current?btn('x-go','宗门事务','link',7):btn('school',s.sect<0?'前往拜师':'查看与转宗','link',tabId)}</div>
+    ${aptLine(tabId)}
     <p class="jNote schoolLaw"><strong>${G.disciplines[tabId]}</strong>　${G.artsHelp[tabId]}。</p>
     <div class="spellList">${G.schoolArts[tabId].map(sp=>{
       const id=sp.id,v=s.known[id],active=s.active.includes(id),lock=G.studyLock(s,sp),price=G.price(s,id);
@@ -1403,7 +1420,6 @@ function skills(){
         <p>${spellText(sp)}</p>${current&&v&&v<5?'<small>精进另需心得 '+G.insightCost(s,id)+' · 持有 '+n(s.paths.wisdom)+'</small>':''}${sp.rank&&!v?`<small class="artReq">传承条件 · ${artRequirement(sp)}</small>`:''}</div>
         <div class="spBtns">${btn('fx-spell','演示','btn smallbtn',id)}${v?btn('skill',active?'卸下':'装配','btn smallbtn',id):''}${current?btn('learn',unlock,'btn smallbtn primary',id,!!lock||v===5):!v?btn('school',s.sect<0?'前往拜师':'转宗学习','btn smallbtn',tabId):''}</div></div>`;
     }).join('')}</div>
-    ${J.quick(6,'修行流派 · '+(s.paths.style<0?'未选择':X.styles[s.paths.style][0]))}
     ${s.sect===1?'<p class="hint">已计入灵犀谷回复加成。</p>':''}`,'study','study');
 }
 function showRates(){
@@ -1500,7 +1516,7 @@ function plans(){
     const p=s.plans?.[i],preview=G.Plans.preview(s,i,G.BAG);
     let info='尚未保存';
     if(p){
-      const st=p.style<0?'无流派':X.styles[p.style][0];
+      const st=p.style<0?'未运转心法':X.styles[p.style][0]+'心法 · '+s.paths.mastery[p.style]+' 重';
       const planned={...s,active:p.skills,paths:{...s.paths,style:p.style,companion:p.pet}};
       const stat=preview.error||'预估战力 '+n(G.displayStats(planned,preview.equip).power);
       info=[st,p.pet<0?'无灵宠':J.petName(p.pet),(p.skills.map(id=>G.spells[id].name).join('、')||'普攻'),stat].join(' · ');
@@ -1984,6 +2000,15 @@ function act(a,id,target){
     case 'school':schoolDetail(id);break;
     case 'join':if(feedback(G.join(s,id),'拜入'+G.schools[id].name))openView('spells');break;
     case 'tab':tabId=id;break;
+    case 'heartToggle':
+      heartOpen=!heartOpen;heartPreview=-1;
+      drawSheet();
+      if(heartOpen)revealHeart();
+      else $('sheet').scrollTop=0;
+      break;
+    case 'heartPreview':
+      if(heartOpen&&X.styles[id]){heartPreview=id;drawSheet()}
+      break;
     case 'elements':elementHelp();break;
     case 'artSets':artSets();break;
     case 'useArtSet':{
@@ -2180,7 +2205,7 @@ function update(offline=away){
 // Time, loot and lifecycle checkpoints live in update/save. Only pure UI commands
 // may omit the second write. New actions are persistent by default.
 const browse=new Set(('recycle recycleRule oneRecycle home zones travel adventure journey bag spells pills sect close guide task taskTab taskList taskBack settings releaseNotes loadReport profile aptInfo refine fateCancel realms road rates fx-forgeWin fx-forgeFail fx-forgeReady fx-forgeFull '+
-  'pillTab battleDoses askCraft x-askBrew x-attune x-exchange x-donate x-orderSize filter collection plans cores zone scout bagPage detail gearPlan vault relicGuide relicJump mode import export raw-main raw-back new-save '+
+  'heartToggle heartPreview pillTab battleDoses askCraft x-askBrew x-attune x-exchange x-donate x-orderSize filter collection plans cores zone scout bagPage detail gearPlan vault relicGuide relicJump mode import export raw-main raw-back new-save '+
   'y-gallery y-enlarge y-browse y-whispers y-whisper y-whisperReply y-heart y-heartEnter y-heartChoice y-heartAgain y-read y-extra y-archive y-tab y-close y-intro y-introReply '+
   'y-filter y-choose y-shop y-links y-hero y-fast y-report y-worldList y-pickWorld y-rewardList y-focusMember y-swapMember y-starView y-starRewards y-starBook').split(' '));
 document.addEventListener('click',evt=>{
