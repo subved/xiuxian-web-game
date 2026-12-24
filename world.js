@@ -946,13 +946,13 @@
     s.equip=next;clampLife(s);
     return changes.length;
   }
-  // Only enabled furnace rules can opt in to marked gear. Overflow, manual
-  // bulk dismantling, feeding and gifts retain their existing protections.
-  const protectedGear=(s,g,includeMarked=false)=>g.locked||g.forge>0||g.forgeFails||g.firstClear||
-    (!includeMarked&&g.mark)||g.attune!==undefined||Plans.kept(s,g);
-  function recycleList(s,{includeMarked=false}={}){
+  // Only the active furnace passes opt-ins. A piece with both attributes
+  // must pass both checks. Other bulk operations keep the default guards.
+  const protectedGear=(s,g,rules)=>g.locked||g.firstClear||g.attune!==undefined||Plans.kept(s,g)||
+    (g.mark&&rules?.includeMarked!==true)||((g.forge>0||g.forgeFails)&&rules?.includeForged!==true);
+  function recycleList(s,rules){
     const leaders=scoreLeaders(s),{best:recommended,top}=gearAdvice(s);
-    return s.bag.filter(g=>!protectedGear(s,g,includeMarked)&&g!==leaders[g.slot]&&g!==recommended[g.slot]&&g!==top[g.slot]);
+    return s.bag.filter(g=>!protectedGear(s,g,rules)&&g!==leaders[g.slot]&&g!==recommended[g.slot]&&g!==top[g.slot]);
   }
   function recycle(s,ids,confirmedItem=0){
     let amount=0;s.bag=s.bag.filter(it=>{if(it.locked||divine(it)||it.forge>0&&confirmedItem!==it.id||Plans.kept(s,it)||!ids.includes(it.id))return true;amount+=api.Furnace.sell(s,it);return false});

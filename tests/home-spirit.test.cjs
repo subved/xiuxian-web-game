@@ -26,7 +26,7 @@ function scene(dataset={garden}){
     setTimeout:(cb,ms)=>{if(ms===100||ms>1000)timers.push(cb);else cb()}});
   for(const part of ['motion','landscape','rites'])vm.runInContext(read(part+'.js'),scope);
   window.YunScenery.start(()=>view);
-  return {view,home,ctx,images,draws,composites,timers,art:window.YunScenery,rites:window.YunRites,
+  return {view,home,stage:rite,ctx,images,draws,composites,timers,art:window.YunScenery,rites:window.YunRites,
     tick(dt=200){draws.length=composites.length=0;frame(now+=dt);assert.equal(saves.length,0);return draws}};
 }
 
@@ -90,6 +90,42 @@ test('碎丹成婴、元神、合体、大乘与渡劫共用战斗待机帧。�
   }
 });
 
+test('21 位队友破境使用本人点阵，仙府小图与战斗图集裁切一致，不借用主角帧',()=>{
+  for(const packed of [false,true])for(let i=0;i<21;i++){
+    const p=scene(packed?{garden}:{}),slot=i+2,actor=p.art.dotActor(slot);
+    const paint=k=>p.rites.paint(p.ctx,390,460,.8,k,!!(i%2),slot);
+    paint(6);
+    assert.equal(p.images.length,1);
+    if(packed)assert.equal(p.images[0].src,'art/bonds/'+garden+'/'+slot+'.webp');
+    else assert.equal(p.images[0].src,p.art.sheetUrl(actor.name));
+    p.images[0].onload();
+    for(const [k,n] of [[2,1],[3,2],[5,2],[6,1],[7,1]]){
+      p.draws.length=0;paint(k);assert.equal(p.draws.length,n);
+      for(const cell of p.draws){
+        assert.equal(cell.url,p.images[0].src);
+        assert.deepEqual(cell.coords.slice(0,4),[0,packed?0:(i%3)*96,96,96]);
+      }
+    }
+  }
+});
+test('道友跨境不发主角解锁提示，跳过与简化按人区分，主角正常破境',()=>{
+  const p=scene(),view=p.view;
+  view.settings.skip=true;
+  const fx=p.rites.create({read:()=>view,sound:{duck(){},hit(){}}});
+  const ally={slot:7,name:'秦岳',female:false,extra:'好感 +30',portrait:'<i></i>'};
+  const play=(person=ally)=>fx.rite(6,'合体九重 → 大乘一重',false,false,person);
+  const before=structuredClone(view.state);
+  view.reduced=true;assert.equal(play(),false);assert.ok(!p.stage.open);
+  view.reduced=false;
+  assert.ok(play());assert.match(p.stage.innerHTML,/仙盟 · 大境突破.*大乘 · 万象朝宗.*秦岳.*好感 \+30.*合体九重 → 大乘一重/s);
+  assert.ok(!p.stage.innerHTML.includes(p.rites.benefits[6]));assert.match(p.stage.innerHTML,/跳过演出/);
+  fx.end();assert.equal(play(),false);
+  assert.ok(play({...ally,slot:2,name:'沈清霜',female:true}));fx.end();
+  assert.ok(fx.rite(6));const hero=p.stage.innerHTML;
+  assert.match(hero,/破境成功.*跳过演出/s);assert.ok(hero.includes(p.rites.benefits[6]));
+  assert.equal(play({...ally,slot:4}),false);assert.equal(p.stage.innerHTML,hero);
+  assert.deepEqual(view.state,before);
+});
 test('减少动态时，首张破境图延迟到达仍能补画，已关闭的回放不会被唤起',()=>{
   for(const closed of [true,false]){
     const p=scene();p.view.reduced=true;

@@ -789,6 +789,16 @@ dialog[data-page="rates"] .popbody{padding:15px 18px 18px}
 #ruleBudget label,#ruleBudget .link{font-size:.9rem;color:var(--pine);padding-inline:0}
 #ruleBudget input{min-width:8ch;max-width:14ch;flex:1;padding:5px 8px;min-height:40px;font-size:16px;user-select:text;background:#fffdf6;border-radius:6px;border:1px solid #92afa2}
 #ruleBudget small{flex-basis:100%}
+.ruleSummary{display:block;margin-top:4px;color:var(--jade)}
+.ruleFlags{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:12px 0 8px}
+.ruleFlags button{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:4px;padding:9px 11px;min-height:46px;color:var(--pine);background:#faf8ef;border:1px solid var(--line);border-radius:8px;font-size:.94rem}
+.ruleFlags span{display:flex;align-items:center;gap:5px;color:#606e68;font:500 .84rem var(--sans)}
+.ruleFlags span:before{content:'';width:28px;height:16px;border-radius:12px;background:radial-gradient(circle at 8px 8px,#fff 5px,transparent 6px),#848d86}
+.ruleFlags [aria-pressed=true]{background:#e2efe3;border-color:#548574}
+.ruleFlags [aria-pressed=true] span{color:#105a4e}
+.ruleFlags [aria-pressed=true] span:before{background:radial-gradient(circle at 20px 8px,#fff 5px,transparent 6px),#14715e}
+#relicOrder .forgeLoss{color:#89391f;background:#faead5;border-left:3px solid #ba6d37;padding:7px 10px}
+@media(max-width:400px){.ruleFlags button{flex-direction:column;justify-content:center;padding:6px}}
 #relicOrder h4{margin:7px 0 0}
 #relicOrder .actions{flex-wrap:wrap}
 .furnaceCard .jInfo,.autoRecord>span{flex:1}

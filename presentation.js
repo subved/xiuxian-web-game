@@ -486,7 +486,8 @@ function create({get,btn,icon,pet,popup,notify,forgeNotice,toggle,close,G}){
     if(k==='learn'){audio.hit('level','ding',.67);rites.notice('study','功法精进',icon(5),G.spells[i].name)}
     if(k==='divine'){audio.hit('gem','ding',.77);rites.notice('divineDrop','神装降世',`<i class="sigil" style="background-position:${(i.slot+5)%3*50}% ${Math.floor((i.slot+5)/3)*50}%"></i>`,G.itemName(i)+' · 已入神藏',true)}
   }
-  return {start,encounter,action,options,soundPanel,mix,warm,face,arena,click,combat,worldRound,before,reward,advance,forgeResult:rites.forgeResult,journey:rites.journey,offline:rites.offline,pause:audio.pause,speedOptions};
+  const allyRite=(k,ranks,ally)=>rites.rite(k,ranks,false,false,ally);
+  return {start,encounter,action,options,soundPanel,mix,warm,face,arena,click,combat,worldRound,before,reward,advance,allyRite,forgeResult:rites.forgeResult,journey:rites.journey,offline:rites.offline,pause:audio.pause,speedOptions};
 }
 root.YunPresentation={create,settings};
 })(window);

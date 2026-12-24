@@ -223,6 +223,7 @@ function mountViews(){
     prepare:update,promote:announce,flush(){drawHUD();drawSheet();save()}});
   FX=window.YunPresentation?.create({get:()=>({state:s,view,modal,paused,world:view==='bonds'?Y?.watchingWorld():null}),btn,icon,pet:i=>J.buddyPic(i),popup,notify,forgeNotice,toggle,close,G});
   Y=window.YunFriends?.create({G,read:()=>s,travelPanel,travelScene,markSection,btn,popup,close,notify,safe,n,openView,save,
+    onAllyRite:(...args)=>FX?.allyRite?.(...args),
     onWorldRound:(...args)=>FX?.worldRound(...args),
     key:KEY,returnTower:()=>J.jump(8),active:()=>view==='bonds'&&!paused&&!replayQueue.length&&!document.hidden&&!el.open});
   menu=[['home','洞府',4],['zones','历练',5],['journey','万象',3],...(Y?[['bonds','仙缘',0]]:[]),['bag','行囊',6],['sect','宗门',7],['spells','功法',15]];
@@ -1445,7 +1446,7 @@ function detail(id){
     ${worn?'':'<p class="jNote">换装后 · '+comparison(preview)+'</p>'}${J.setInfo(g)}
     ${old&&!worn?`<div class="compareGear">当前 · ${G.itemName(old)} +${old.forge}　评分 ${n(G.score(s,old))}<br>${old.mods.map(([k,v])=>i===3&&k==='speed'?'聚气已停用':G.affixes[k].label+' +'+v+'%').join('　')}</div>`:''}
     ${old&&old.forge>level?'<p class="jNote">换上此件后，'+G.slots[i]+'强化从 +'+old.forge+' 变为 +'+level+'。旧装备保留强化，破境条件按穿戴中的装备计算。</p>':''}
-    ${level&&!worn?'<p class="hint">已强化的装备不会自动分解、批量分解或被吞噬。</p>':''}
+    ${level&&!worn&&!myth?'<p class="hint">「分解多余」和「吞噬装备」会保留强化装备。回收炉按设置筛选，已有装备须预览确认。</p>':''}
     ${G.Plans.kept(s,g)?'<p class="hint">此装备已存入配装方案，移除方案后可分解。</p>':''}
     ${!myth&&g.locked?'<p class="hint">已锁定，满包和分解操作都会保留。</p>':''}
     ${level<forgeCap?'<div id="forgeOdds" aria-live="polite">'+forgeOdds(g)+'</div>':''}

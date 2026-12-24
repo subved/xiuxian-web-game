@@ -6,7 +6,7 @@ const {sin,cos,PI}=Math,tau=PI*2,clip=v=>Math.max(0,Math.min(v,1));
 const names=['筑基 · 灵气筑台','金丹 · 三花聚顶','元婴 · 碎丹成婴','化神 · 元神出窍','炼虚 · 虚空开隙','合体 · 神形归一','大乘 · 万象朝宗','渡劫 · 九霄劫雷','圆满 · 仙门开启'];
 const palette=['#78ffdf','#ffcc56','#ffaea7','#b8d2ff','#c8a2ff','#ffeba8','#ffd98b','#b6a5ff','#ffe4a5'];
 const benefits=['赤谷炼心 · 灵宠可升至 8 级','幽冥照胆 · 第四门功法开放境界条件','云阙试锋 · 法宝上限四阶','雷池悟法 · 法宝可祭炼至五阶','大荒镇岳 · 强化上限 +7','星海听潮 · 第五门功法开放境界条件','青丘破妄 · 灵宠可升至 27 级','天门问道 · 心法上限九重','九境圆满 · 装备强化上限 +12'];
-function paint(g,w,h,p,k,female){
+function paint(g,w,h,p,k,female,slot){
   const size=Math.min(w,h*1.15),r=size*.215,x=w*.5,y=h*.52,t=p*4.3;
   const hue=palette[k],open=clip((p-.18)*2.15),impact=Math.exp(-(((p-.58)*10)**2));
   const dark=g.createLinearGradient(0,0,0,h);
@@ -49,12 +49,12 @@ function paint(g,w,h,p,k,female){
       const a=i*tau/12,d=r*(.42+1.49*(p-.55));
       leaf(g,x+d*cos(a),y+d*sin(a),r*.09,a+t,'#ffe296');
     }
-    halo(g,x,y,r*.78,hue,.21);adept(g,x,y-28*(p-.55),r,t,female);
+    halo(g,x,y,r*.78,hue,.21);adept(g,x,y-28*(p-.55),r,t,female,false,slot);
   }
   if(k===3||k===5){
     const d=k===3?open:1-open;
-    adept(g,x+r*.26*d,y-r*.55*d,r*(1.53+.64*d),t,female,true);
-    adept(g,x,y+r*.2,r*1.36,t,female);
+    adept(g,x+r*.26*d,y-r*.55*d,r*(1.53+.64*d),t,female,true,slot);
+    adept(g,x,y+r*.2,r*1.36,t,female,false,slot);
     if(k===5)seal(g,x,y,r*(1.82-.91*open),t*5,hue,.89,3);
   }
   if(k===4){
@@ -69,7 +69,7 @@ function paint(g,w,h,p,k,female){
       const a=t*.41+tau*j/20;
       leaf(g,x+cos(a)*r*open*.8,y+sin(a)*r*open*.8,r*.36,a,j%2?'#ffe3a1cc':'#f0a960b0');
     }
-    halo(g,x,y,r*.84,hue,.85);adept(g,x,y,r*1.12,t,female);
+    halo(g,x,y,r*.84,hue,.85);adept(g,x,y,r*1.12,t,female,false,slot);
   }
   if(k===7){
     for(let j=0;j<7;j++)halo(g,w*j/6,h*.09,r*.83,'#a596c3',.29);
@@ -77,7 +77,7 @@ function paint(g,w,h,p,k,female){
       g.save();g.globalAlpha=.56+.39*sin(t*9+j);
       bolt(g,x+r*j*.65,0,y+r*.68,r*.46,hue,j*16+Math.floor(t*6));g.restore();
     }
-    adept(g,x,y+r*.27,r*1.39,t,female);
+    adept(g,x,y+r*.27,r*1.39,t,female,false,slot);
   }
   if(k===8){
     g.save();g.translate(x,y);g.scale(r/70,r/70);
@@ -108,17 +108,24 @@ function create({read,sound,icon,pet}){
   }
   stage.addEventListener('cancel',e=>{e.preventDefault();end()});
   stage.addEventListener('click',e=>{if(e.target.closest('button')||e.target===stage)end()});
-  function rite(k,summary='',replay=false,fromReport=false){
-    if(!names[k])return;
+  function rite(k,summary='',replay=false,fromReport=false,ally=null){
+    if(!names[k])return false;
     const {state,settings:o,reduced}=read();
-    const female=state.sex==='female',withSpirit=[2,3,5,6,7].includes(k);
-    if(withSpirit)spiritImage(female);
-    const skip=!replay&&(o.skip&&seen.has(k)||reduced);
-    seen.add(k);
+    const slot=ally?.slot,key=ally?'ally/'+slot+'/'+k:k;
+    const skip=!replay&&(o.skip&&seen.has(key)||reduced);
+    // Let the ordinary non-modal card handle reduced motion and repeats.
+    // A companion must never interrupt a hero ceremony or mark it as seen.
+    if(ally&&(stage.open||document.hidden||skip))return false;
+    const female=ally?ally.female:state.sex==='female',withSpirit=[2,3,5,6,7].includes(k);
+    if(withSpirit)spiritImage(female,slot);
+    seen.add(key);
     end();const token=run;showing=k;
+    const title=ally?'仙盟 · 大境突破':replay?'九境观想 · 演示':k===8?'渡劫圆满':'破境成功';
+    const reward=ally?`<div class="riteAlly">${ally.portrait}<div><strong>${ally.name}</strong>${ally.extra?`<small>${ally.extra}</small>`:''}<b>${summary}</b></div></div>`:
+      `<div class="riteReward"><b>${summary||benefits[k]}</b>${summary?'<small>'+benefits[k]+'</small>':''}</div>`;
     stage.innerHTML=`<div class="riteFrame" style="--tint:${palette[k]}"><canvas aria-hidden="true"></canvas>
-      <div class="riteTitle"><small>${replay?'九境观想 · 演示':k===8?'渡劫圆满':'破境成功'}</small><strong>${names[k]}</strong></div>
-      <div class="riteReward"><b>${summary||benefits[k]}</b>${summary?'<small>'+benefits[k]+'</small>':''}</div>
+      <div class="riteTitle"><small>${title}</small><strong>${names[k]}</strong></div>
+      ${reward}
       <button>${skip||reduced?'知道了':'跳过演出'}</button></div>`;
     stage.showModal();sound.duck(skip?1.6:4.3);
     if(fromReport)sound.offline('seal');else sound.hit('seal','ding',.77);
@@ -126,26 +133,28 @@ function create({read,sound,icon,pet}){
     const scale=Math.min(root.devicePixelRatio||1,o.dpr||1);
     canvas.width=w*scale;canvas.height=h*scale;
     const g=canvas.getContext('2d'),start=performance.now();
+    if(!g){end();return false}
     g.scale(scale,scale);let last=-1000,peak=false;
     // Static replays draw only once. If the sprite was still decoding,
     // paint that same pose when it arrives, never restart the ceremony.
     function finishPose(){
       if(token!==run||!stage.open)return;
-      if(spiritImage(female))paint(g,w,h,.88,k,female);
+      if(spiritImage(female,slot))paint(g,w,h,.88,k,female,slot);
       else setTimeout(finishPose,100);
     }
     function draw(now){
       if(token!==run)return;
       const p=clip((now-start)/4200);
       if(now-last>=1000/(o.eco?15:o.fps)-1){
-        paint(g,w,h,skip||reduced?.88:p,k,female);last=now;
+        paint(g,w,h,skip||reduced?.88:p,k,female,slot);last=now;
       }
       if(!peak&&p>.53){peak=true;sound.hit(k===7?'bolt':'wind','ui',.45)}
       if(skip||reduced||p>=1){setTimeout(()=>{if(token===run)end()},skip||reduced?1900:510);return}
       requestAnimationFrame(draw);
     }
     draw(start);
-    if((skip||reduced)&&withSpirit&&!spiritImage(female))setTimeout(finishPose,100);
+    if((skip||reduced)&&withSpirit&&!spiritImage(female,slot))setTimeout(finishPose,100);
+    return true;
   }
 
   // Only one non-blocking flourish at a time. The original log and rewards

@@ -1,7 +1,7 @@
 /* All companions are local story characters. Only numeric IDs enter the save. */
 (function(root){
 'use strict';
-function create({G,read,travelPanel,travelScene,markSection,btn,popup,close,notify,safe,n,openView,save,key,active,returnTower,onWorldRound}){
+function create({G,read,travelPanel,travelScene,markSection,btn,popup,close,notify,safe,n,openView,save,key,active,returnTower,onWorldRound,onAllyRite}){
   const B=G.Bonds,N=B.roster,box=document.getElementById('sheet');
   const base=(document.documentElement.dataset.edition==='pixi'?'../':'')+'art/bonds/';
   const data=()=>B.bonds(read()),get=i=>data().people[i];
@@ -2253,9 +2253,15 @@ function create({G,read,travelPanel,travelScene,markSection,btn,popup,close,noti
     // Use the current dialog's live region after redraw. The shared notice
     // timer replaces a previous rise instead of queuing a second overlay.
     const inDialog=document.getElementById('popup')?.open;
-    const previous=document.getElementById(inDialog?'toast':'insideNote');
-    if(previous?.querySelector('.yAllySeal')){previous.className='notice';previous.textContent=''}
-    notify(G.rank(from)+' → '+G.rank(to),'yAllyRise'+(major?' yAllyMajor':''),N[i].name+' · '+title);
+    const ranks=G.rank(from)+' → '+G.rank(to);
+    for(const key of ['toast','insideNote']){
+      const previous=document.getElementById(key);
+      if(previous?.querySelector('.yAllySeal')){previous.className='notice';previous.textContent=''}
+    }
+    if(major&&onAllyRite?.(G.realm(to)-1,ranks,{
+      slot:i+2,female:N[i].female,name:safe(N[i].name),portrait:thumb(i),extra:safe(extra)
+    }))return;
+    notify(ranks,'yAllyRise'+(major?' yAllyMajor':''),N[i].name+' · '+title);
     const note=document.getElementById(inDialog?'insideNote':'toast');
     if(!note)return;
     note.innerHTML=`<div class="yAllySeal">

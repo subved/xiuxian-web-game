@@ -75,7 +75,8 @@ function temple(g,x,y,s,col){
 const artBase=typeof document!=='undefined'&&document.documentElement?.dataset.edition==='pixi'?'../art/':'art/';
 const packs=typeof document!=='undefined'&&document.documentElement?.dataset.sheets;
 const garden=typeof document!=='undefined'&&document.documentElement?.dataset.garden;
-const spiritTiles=garden?[0,1].map(id=>'bonds/'+garden+'/'+id):[];
+const spiritDir=garden?'bonds/'+garden+'/':'';
+const spiritTile=name=>!!spiritDir&&name.startsWith(spiritDir);
 const books=new Map();
 const {action,beat,strike,familiarFrame}=root.YunMotion||require('./motion.js').YunMotion;
 const heroSheet=(female,portraits=false,dots=false)=>dots?'dot/h'+Number(female):portraits?'wanderer':female?'sword-peach':'sword-jade';
@@ -161,7 +162,7 @@ function canPrefetch(){
   return !constrained()&&!(typeof document!=='undefined'&&document.hidden);
 }
 function sheetUrl(name){
-  if(spiritTiles.includes(name))return artBase+name+'.webp';
+  if(spiritTile(name))return artBase+name+'.webp';
   const version=name.startsWith('dot/')?'v20.38':name.startsWith('entry-')?'v19.4':name.startsWith('bonds/')?'v17.0':/^(legends|duel)/.test(name)?'v14.5':name.startsWith('sword-')?'v14.4':'v14.3';
   return artBase+name+'.webp?v='+version;
 }
@@ -371,7 +372,7 @@ function ready(mob,female,reduced=false,portraits=false,dots=false){
 function away(now){
   if(lastVisit<0||now-lastVisit<60000)return;
   // Keep only the two compact entry sheets. Full action sets are disposable.
-  for(const name of books.keys())if(!name.startsWith('entry-')&&!spiritTiles.includes(name))evict(name);
+  for(const name of books.keys())if(!name.startsWith('entry-')&&!spiritTile(name))evict(name);
   failures.clear();decks.length=guests.length=landscapes.length=0;entry=null;lastVisit=-1;
 }
 function background(g,w,h,z){
@@ -581,23 +582,26 @@ const pi2=tau;
 
 // Use precisely the idle cel shared by combat and the estate. The packed
 // estate tile is only a few KB and has the same immutable URL in both views.
-function spiritImage(female){
-  const id=female?1:0,tile=spiritTiles[id],atlas=dotActor(id).name;
+function spiritImage(female,slot=female?1:0){
+  const tile=spiritDir&&spiritDir+slot,atlas=dotActor(slot).name;
   if(tile&&books.get(tile))return books.get(tile);
   if(!tile||books.get(atlas)||failures.has(tile))return sheet(atlas);
   requestSheet(tile);
   return books.get(tile);
 }
-function adept(g,x,y,size,t,female,projection=false){
-  const image=spiritImage(female);
+function adept(g,x,y,size,t,female,projection=false,slot=female?1:0){
+  const image=spiritImage(female,slot);
   const tone=female?'#ffbbda':'#89f9e6';
   halo(g,x,y,size*.62,tone,image ? .28+.035*sin(t*2) : .48);
   if(!image)return;
-  const span=Math.round(size),cell=dotSizes.hero;
+  const span=Math.round(size),{side:cell,row,name}=dotActor(slot);
+  // Estate tiles are already cropped. Battle atlases pack three different
+  // companions, so their idle pose must come from that companion's row.
+  const sy=books.get(name)===image?row*cell:0;
   g.save();
   g.globalAlpha*=projection ? .66 : .96;
   g.imageSmoothingEnabled=false;
-  g.drawImage(image,0,0,cell,cell,Math.round(x-span/2),Math.round(y-span/2),span,span);
+  g.drawImage(image,0,sy,cell,cell,Math.round(x-span/2),Math.round(y-span/2),span,span);
   g.restore();
 }
 function homeSpirit(g,w,h,crown,r,realm,t,female){

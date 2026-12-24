@@ -67,7 +67,7 @@ test('行囊可开启、暂停自动回收，规则生效时不追溯，已有�
   const p=open(s,true);
   assert.match(p.sheet.textContent,/自动回收.*已暂停/);
   p.use('furnace');p.use('configure');
-  assert.match(p.pop.textContent,/带灵纹的装备也按所选品质处理/);
+  assert.match(p.pop.textContent,/灵纹装备回收.*强化装备保留.*暂停时只保存设置/s);
   p.use('ruleMode',2);p.use('ruleBit',2);
   p.get('ruleAmount').value='-8';p.use('relicOK');
   assert.ok(p.pop.open);assert.equal(p.state().paths.furnace.mode,0);
@@ -124,4 +124,27 @@ test('行囊取回受保护暂存，战帖战报仅显示纯文本',()=>{
   assert.equal(p.state().paths.furnace.held.length,0);assert.equal(p.state().bag[0].id,gear.id);
   p.use('furnace');p.use('warLog');assert.equal(p.pop.querySelector('#untrusted'),null);
   assert.match(p.pop.textContent,/收炉/);
+});
+
+test('回收设置分别切换灵纹和强化，取消不生效，旧装确认显示强化等级及损失',()=>{
+  const s=setup();
+  s.equip=G.slots.map((_,i)=>G.makeGear(s,9,i,4,()=>.5));
+  const spare=props=>Object.assign(G.makeGear(s,0,0,1,()=>.5),props);
+  const mark=spare({mark:2}),both=spare({mark:1,forge:4}),forged=spare({forge:3,forgeFails:1});
+  s.bag.push(mark,both,forged);
+  const p=open(s,true),rule=i=>p.pop.querySelector(selector('ruleFlag',i)).getAttribute('aria-pressed');
+  p.use('furnace');p.use('configure');
+  assert.deepEqual([rule(0),rule(1)],['true','false']);
+  p.use('ruleMode',1);p.use('ruleFlag',1);assert.equal(p.get('ruleLoss').hidden,false);
+  p.close();p.use('configure');assert.equal(rule(1),'false');
+  p.use('ruleMode',1);p.use('ruleFlag',0);p.use('ruleFlag',1);p.use('relicOK');
+  assert.match(p.sheet.textContent,/保留灵纹装备 · 回收强化装备/);
+  assert.deepEqual(p.state().bag,s.bag);
+  p.use('configure');assert.deepEqual([rule(0),rule(1)],['false','true']);p.close();
+  p.use('previewBag');assert.match(p.pop.textContent,/含强化装备 1 件.*最高 \+3.*不返还.*强化 \+3（失败 1 次）/s);
+  p.close();assert.deepEqual(p.state().bag,s.bag);
+  p.use('previewBag');p.use('relicOK');assert.deepEqual(p.state().bag,[mark,both]);
+  p.use('configure');p.use('ruleFlag',0);p.use('relicOK');
+  p.use('previewBag');assert.match(p.pop.textContent,/最高 \+4.*拟处理 2 件.*含灵纹 2 件/s);
+  p.use('relicOK');assert.equal(p.state().bag.length,0);
 });

@@ -96,6 +96,13 @@ body[data-motion=off] .homeRelic{display:none}
 .riteTitle strong{font:600 clamp(1.45rem,5vw,2.25rem) var(--serif);letter-spacing:.1em}
 .riteReward{margin-top:auto;color:#fff1bb;font-size:1rem}
 .riteReward small{color:#f5f2d9}
+.riteAlly{display:flex;align-items:center;gap:14px;margin-top:auto;max-width:100%;padding:10px 22px;border-block:1px solid #efd49a80;background:linear-gradient(90deg,transparent,#09212ee8 13%,#09212ee8 87%,transparent);text-align:left;text-shadow:0 1px 5px #021b29}
+.riteAlly .yThumb{width:clamp(42px,12vw,56px);border:2px solid var(--tint);border-radius:50%;box-shadow:0 0 14px #ffe0a34a}
+.riteAlly strong{font:600 1.2rem var(--serif);letter-spacing:.1em}
+.riteAlly small{margin-left:12px;color:var(--tint)}
+.riteAlly b{display:block;margin-top:4px;font:500 clamp(.95rem,4.35vw,1.15rem) var(--serif);color:#fffaeb}
+@media(max-height:530px){.riteAlly{padding:4px 14px;gap:8px}.riteAlly .yThumb{width:34px}.riteAlly strong,.riteAlly b{font-size:.88rem;margin-top:0}}
+@media(max-width:360px){.riteAlly{padding:8px 14px;gap:9px}.riteAlly small{margin-left:6px}}
 .riteFrame button{min-height:35px;margin:14px 0 3px;padding:5px 21px;border:1px solid #f8d69c8c;background:#102635b8;border-radius:20px;color:#fff1d1;font:400 .88rem var(--serif)}
 @keyframes inscribe{from{scale:1.19;filter:blur(7px);opacity:.15}to{filter:none;opacity:1}}
 .rewardBloom{display:flex;flex-direction:column;align-items:center;justify-content:center;position:fixed;left:50%;top:39%;translate:-50% -50%;z-index:32;pointer-events:none;width:min(304px,86vw);padding:15px 14px;color:#ffedb9;background:radial-gradient(ellipse closest-side,#102932fa 42%,#102932d9 77%,transparent 135%);border-radius:45%;text-shadow:0 1px 3px #102331,0 0 6px #102331;animation:flowerShow var(--life) both;isolation:isolate}
