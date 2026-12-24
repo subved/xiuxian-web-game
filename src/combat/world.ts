@@ -1,3 +1,5 @@
+import {legacyBalance,type Match} from '../affinity/model';
+
 // Indexed by realm, shared by first-clear migration, rewards and the forge.
 // Boss IDs are historical (7 belongs to the expedition, 8 is the wolf).
 export const worldIds=[8,0,1,2,3,4,5,6];
@@ -12,7 +14,7 @@ export const v74WorldPower=(id:number)=>Math.round(v65WorldPower(id)*115/100);
 export const worldPower=(id:number)=>Math.round(v74WorldPower(id)*1.25);
 // Don't let an attack buff raise the defense used by the hero's attack.
 export const worldDefense=(id:number)=>Math.round(v74WorldPower(id)*.9);
-export const stageRaise=(reached:number)=>reached>=2?50:reached===1?25:0;
+export const stageRaise=(reached:number,m?:Match)=>reached>=2?(legacyBalance(m)?50:55):reached===1?25:0;
 
 export const firstOre=8;
 export const rewardSteps=[0,10,25,50,75,100];

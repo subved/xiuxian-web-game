@@ -46,7 +46,7 @@ function create(rewardDivisor=1){
   const harvestMinutes=5;
   const harvestIn=x=>(harvestMinutes-x.minutes%harvestMinutes)*60000-x.rest;
   const mapYield=x=>x.spirits[4]?2:1.3;
-  const cauldronGuard=s=>.15*training(s).combat;
+  const cauldronGuard=s=>root.YunCombat.halfRate(.15*training(s).combat);
   // Elite herb and ore income overlaps the 24-hour estate. Boss specials do not.
   const materialRate=.12/rewardDivisor,rareRate=.2/rewardDivisor;
   const arrayBonus=4,essenceBonus=30;
@@ -345,41 +345,69 @@ function create(rewardDivisor=1){
     {forge:6,combat:.55},{forge:10,combat:.80},{forge:12,combat:1}
   ];
   const training=s=>trainingSteps[Math.min(G.realm(s.lv),trainingSteps.length-1)];
-  // Use the same effective values for the character sheet and the combat engine.
+  // New fights freeze these rates. Variants of the sword, banner and box
+  // have a second multiplier, so their intermediate values stay unrounded.
+  const towerBase=[1.5,2,2.5,3.5,4,6],spellBase=[3,4,5,7,9,12];
   function artifactStats(s,id=s.paths.artifact,form=s.paths.relicBook?.forms?.[id]??0){
+    const {wholeRate,halfRate}=root.YunCombat;
     const x=s.paths,l=x.artLv||1,k=training(s).combat,awake=x.spirits[id];
-    // New techniques grow with both shared rank and the individual spirit.
     // HP prices, cooldowns and trigger thresholds never scale with realm.
     const rate=k*(.5+.05*l)*(awake?1:.8);
     switch(id){
-      case 0:return {form,crit:Math.round((3+l)*k),blade:(.30+.06*l)*k*(awake?1.35:1)};
-      case 1:return {form,heal:(.04+.009*l)*k*(form===2?1.6:1),craft:8+l,period:form===2?6:4,shelter:awake?cauldronGuard(s):0};
-      case 2:return {form,guard:(.045+l*.01)*k*(form===1?.5:1),reflect:awake&&form!==2?.22*k:0,
-        cold:form===1?.25*rate:0,block:form===2?.4*rate:0,cap:.18};
-      case 3:return {form,strike:(.4+l*.09+Math.min(1,x.deeds[3]/1000))*k,period:awake?2:3};
+      case 0:{
+        const blade=(awake?.40+.08*l:.30+.06*l)*k;
+        return {form,crit:Math.round((3+l)*k),blade:form?blade:wholeRate(blade)};
+      }
+      case 1:return {form,heal:halfRate((form===2?.06+.015*l:.04+.01*l)*k),craft:8+l,period:form===2?6:4,shelter:awake?cauldronGuard(s):0};
+      case 2:{
+        const r=Math.min(5,G.realm(s.lv)),guard=towerBase[r]+(r>=4?1:.5)*(l-1);
+        return {form,guard:halfRate(guard*(form===1?.5:1)/100),reflect:awake&&form!==2?wholeRate(.22*k):0,
+          cold:form===1?halfRate(.25*rate):0,block:form===2?halfRate(.4*rate):0,cap:.18};
+      }
+      case 3:{
+        const souls=Math.floor(Math.min(1000,x.deeds[3])/10);
+        const strike=(40+l*9+souls)*k/100;
+        return {form,strike:form?strike:wholeRate(strike),period:awake?2:3};
+      }
       case 4:{
         const power=k*(.5+.05*l);
-        return {form,guard:power*(form===2?(awake?.30:.24):form===1?0:(awake?.18:.14)),fire:form===1?power*(awake?.7:.55):0};
+        return {form,guard:halfRate(power*(form===2?(awake?.30:.24):form===1?0:(awake?.18:.14))),
+          fire:form===1?wholeRate(power*(awake?.7:.55)):0};
       }
       case 5:{
         const [a,b]=x.relicBook?.shadows??[0,1],effect=rate*(form===1?1.15:form===2?.85:1);
         return {form,a,b,blade:3*effect,guard:.20*effect,heal:.07*effect,ring:.25*effect};
       }
-      case 6:return {form,cost:[.04,.02,.08][form],fire:[.55,.3,.8][form]*rate};
-      case 7:return {form,blade:[1.2,.6,1.45][form]*rate,shield:[.08,.04,.1][form]*rate,period:form===1?1:2};
-      case 8:return {form,blade:.9*rate,period:[6,4,0][form]};
-      case 9:return {form,fire:.3*rate,repeat:1.2*rate};
+      case 6:return {form,cost:[.04,.02,.08][form],fire:wholeRate([.55,.3,.8][form]*rate)};
+      case 7:return {form,blade:wholeRate([1.2,.6,1.45][form]*rate),shield:halfRate([.08,.04,.1][form]*rate),period:form===1?1:2};
+      case 8:return {form,blade:wholeRate(.9*rate),period:[6,4,0][form]};
+      case 9:return {form,fire:wholeRate(.3*rate),repeat:wholeRate(1.2*rate)};
       default:return {};
     }
   }
+  // Provide named, final percentages without putting display-only data in saves.
+  function artifactPreview(s,id,form){
+    const a=artifactStats(s,id,form),C=root.YunCombat;
+    if(id===0&&form){
+      if(form===1)a.later=C.swordRate(a,false);
+      a.blade=C.swordRate(a,true);
+    }
+    if(id===3&&form)a.strike=C.soulRate(a);
+    if(id===5)a.shadows=[C.shadowRate(a,a.a,false),C.shadowRate(a,a.b,a.a===a.b)];
+    return a;
+  }
   function styleStats(s,id=s.paths.style){
+    const {wholeRate,halfRate}=root.YunCombat;
     const l=s.paths.mastery[id],k=training(s).combat;
     switch(id){
-      case 0:return {crit:Math.round((4+l)*k),blade:(.55+.1*l)*k};
-      case 1:return {arts:Math.round((12+l*2)*k)};
-      case 2:return {atk:Math.round(Math.max(0,l-7)*15*k),hp:Math.round((12+l*3)*k),thorns:(.035+.006*l)*k};
-      case 3:return {poison:(.12+.021*l+.02*Math.max(0,l-7))*k};
-      case 4:return {summon:(.54+.1*l+.72*Math.max(0,l-7))*k,pet:(.55+.06*l)*k};
+      case 0:return {crit:Math.round((4+l)*k),blade:wholeRate((.55+.1*l)*k)};
+      case 1:{
+        const r=Math.min(5,G.realm(s.lv));
+        return {arts:spellBase[r]+(r>=4?2:1)*l};
+      }
+      case 2:return {atk:Math.round(Math.max(0,l-7)*15*k),hp:Math.round((12+l*3)*k),thorns:halfRate((.035+.005*l+(l>=8?.01:0))*k)};
+      case 3:return {poison:halfRate((.12+.02*l+.02*Math.max(0,l-7))*k)};
+      case 4:return {summon:wholeRate((.55+.1*l+.70*Math.max(0,l-7))*k),pet:wholeRate((.55+.06*l)*k)};
       default:return {};
     }
   }
@@ -851,8 +879,8 @@ function create(rewardDivisor=1){
     }
     return '操作不可用';
   }
-  function petAttack(s){
-    const x=s.paths,p=x.pets[x.companion];
+  function petAttack(s,p=s.paths.pets[s.paths.companion]){
+    const x=s.paths;
     if(!p)return 0;
     const base=(.12+p.power*.0015+p.lv*p.growth*.00008)*training(s).combat;
     return base*(p.evo?1.6:1)*(p.rare?1.25:1)*(p.wild&&p.evo&&p.lv>=20?1.15:1)*
@@ -861,7 +889,7 @@ function create(rewardDivisor=1){
   // Copy just the combat values, never live references to gear, pets or timers.
   function combatKit(s){
     const x=s.paths,id=x.companion,p=x.pets[id];
-    return {companion:id,pet:petAttack(s),grown:!!(p?.evo&&p.lv>=20),
+    return {balance:117,companion:id,pet:petAttack(s),grown:!!(p?.evo&&p.lv>=20),
       ...(p?.wild&&{wild:{id:p.wild.id,mob:p.wild.mob,spell:p.wild.spell,cd:0}}),
       style:x.style,mastered:x.mastery[x.style]>=8,origin:resonantSet(s),passive:styleStats(s),
       ...(x.relicBook?.skins?.[x.artifact]&&{skin:true}),
@@ -949,7 +977,7 @@ function create(rewardDivisor=1){
     battlePills,pillGroups,pillGroup,pillBonus,activePill,attackPill,defensePill,goldPill,goldGuard,activatePill,restoreBattlePills,
     shop,sectQuote,sectTrade,migrateResources,medicines,basicHerbs,fires,grades,alchemyRank,brewOdds,brewQuote,brewBatch,medicineStop,drink,reserves,targets,autoYield,attunements,attuneCosts,attuneQuote,canAttune,attuneEffect,attuneText,sets,bossGear,bossRecipe,oreTrade,smithIron,towerMods,maxFloor,names,scenery,dress,validCollection,setCounts,resonantSet,setGift,schoolsBySet,add,petNeed,feedCost,canFeed,buildCost,
     learnCost,success,yields,clock,drops,feedable,foodValue,devour,act,washBase,washCost,gearAction,petAttack,combatKit,support,
-    arrayBonus,essenceBonus,harvestMinutes,harvestIn,materialRate,training,artifactStats,styleStats,towerZone,guardian,towerReward,conquer};
+    arrayBonus,essenceBonus,harvestMinutes,harvestIn,materialRate,training,artifactStats,artifactPreview,styleStats,towerZone,guardian,towerReward,conquer};
 }
 if(typeof module!=='undefined'&&module.exports)module.exports=create;
 else root.YunPaths=create;

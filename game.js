@@ -6,6 +6,15 @@ const put=(id,v)=>{const el=$(id);if(el&&el.textContent!==String(v))el.textConte
 const html=(id,v)=>{const el=$(id);if(el&&el._last!==v){el.innerHTML=v;el._last=v}};
 const safe=str=>String(str).replace(/[<>&"']/g,k=>({'<':'&lt;','>':'&gt;','&':'&amp;','"':'&quot;',"'":'&#39;'}[k]));
 const n=value=>Math.floor(value).toLocaleString('en-US');
+// Only the label changes unit. XP and ETA still use the engine's precise rate.
+function paceText(rate,delta=false){
+  const perMinute=Math.abs(rate)*60;
+  const hourly=delta&&perMinute<1;
+  const amount=hourly?perMinute*60:perMinute;
+  const rounded=Math.round(amount+1e-8);
+  const sign=delta?(rate<0?'−':'+'):'';
+  return (Math.abs(rounded-amount)>1e-8?'约':'')+sign+n(rounded)+(hourly?'/小时':'/分钟');
+}
 const short=x=>x<10000?n(x):x<1e8?+(x/1e4).toFixed(1)+'万':+(x/1e8).toFixed(1)+'亿';
 const sum=a=>a.reduce((p,v)=>p+v,0);
 const time=t=>new Date(t).toTimeString().slice(0,5);
@@ -414,7 +423,7 @@ function drawHUD(){
   put('power',short(p.power));put('stones',short(s.stones));put('pills',short(pillCount()));
   $('audio').setAttribute('aria-pressed',String(!s.quiet));html('audio',ico(s.quiet?'mute':'audio'));
   put('rank',level);
-  put('rate',(max?'九境圆满':full?(gate?'九重圆满 · 待破境':'修为圆满 · 可升重'):'静修 +'+G.rate(s)+'/秒')+'  ›');
+  put('rate',(max?'九境圆满':full?(gate?'九重圆满 · 待破境':'修为圆满 · 可升重'):'静修 '+paceText(G.rate(s)))+'  ›');
   const fmt=cap<100000?n:short,earned=fmt(Math.min(cap,s.xp)),required=fmt(cap);
   put('xp',max?'圆满':!full&&earned===required?'还差 '+n(Math.ceil(cap-s.xp)):earned+' / '+required);
   $('fill').style.width=progress+'%';$('cultivation').setAttribute('aria-valuenow',Math.floor(progress));
@@ -1174,7 +1183,7 @@ function battle(reset){
   const boss=G.isBoss(b),warning=!b.between&&G.special(b),single=!G.isDungeon(b);
   const state=G.aura(b),mut=G.mutations[b.mutation];
   const tags=[
-    b.ember&&!b.between?'灼烧 · '+b.ember.turns+' 回合':'',b.rage?'狂暴 +'+G.rageBonus(b.z)+'%':'',b.ward?'护盾 '+short(b.ward):'',
+    b.ember&&!b.between?'灼烧 · '+b.ember.turns+' 回合':'',b.rage?'狂暴 +'+G.rageBonus(b.z,b)+'%':'',b.ward?'护盾 '+short(b.ward):'',
     state==='ban'?'禁疗':state==='reflect'?'反弹':state==='summon'?G.beasts[G.tactics[b.z][3]]+'协击':'',
     G.marshRecovery(b)<1?(G.marshRecovery(b)?'首领回血与新盾减半':'首领无法回血与补盾'):'',
     mut?mut[0]+' · '+mut[1]:''
@@ -1316,22 +1325,26 @@ function schoolDetail(i){
 }
 const asPct=x=>+(x*100).toFixed(1)+'%';
 function spellText(sp,sect=s.sect){
-  const f=G.skillFactor(s,sp.id),healing=x=>asPct(x*G.spellHealFactor(sect));
-  const parts=['冷却 '+sp.cd+' 回合','伤害为攻击的 '+asPct(1+sp.mul*f)];
-  if(sp.heal)parts.push('回复 '+healing(sp.heal*f)+' 气血');
+  const fx=G.spellPreview(s,sp.id,sect);
+  const parts=['冷却 '+sp.cd+' 回合','伤害为攻击的 '+asPct(1+fx.mul)];
+  if(sp.heal)parts.push('回复 '+asPct(fx.heal)+' 气血');
   if(sp.stun)parts.push('定身 1 回合');
   if(sp.guard)parts.push('本回合受击减伤 '+asPct(sp.guard));
   if(sp.reflect)parts.push('本回合反震所受伤害的 '+asPct(sp.reflect));
   if(sp.opening)parts.push('敌方高于半血时，额外伤害提高 '+asPct(sp.opening));
   if(sp.execute)parts.push('敌方半血及以下时，额外伤害提高 '+asPct(sp.execute));
-  if(sp.rescue)parts.push('自身不足半血时再回复 '+healing(sp.rescue));
-  if(sp.burn){
-    const same=s.active.slice(0,2).includes(sp.id)&&G.resonance(s.active)?.kind==='same';
-    parts.push('灼烧随后 2 回合，每回合造成攻击的 '+asPct(sp.burn*f*(same?1.2:1))+' 伤害');
-  }
+  if(sp.rescue)parts.push('自身不足半血时再回复 '+asPct(fx.rescue));
+  if(sp.burn)parts.push('灼烧随后 2 回合，每回合造成攻击的 '+asPct(fx.burn)+' 伤害');
   if(sp.kindle)parts.push('对灼烧中的敌人，额外伤害提高 '+asPct(sp.kindle));
-  if(sp.leech)parts.push('对灼烧中的敌人再回复 '+healing(sp.leech)+' 气血');
+  if(sp.leech)parts.push('对灼烧中的敌人再回复 '+asPct(fx.leech)+' 气血');
   return parts.join('，')+'。';
+}
+function nextSpellText(sp,rank){
+  const fx=G.spellPreview(s,sp.id,s.sect,rank+1);
+  const parts=['下一重伤害 '+asPct(1+fx.mul)];
+  if(sp.heal)parts.push('回复 '+asPct(fx.heal));
+  if(sp.burn)parts.push('每回合灼烧 '+asPct(fx.burn));
+  return parts.join(' · ');
 }
 function aptLine(i){
   const a=G.aptitude(s,i);
@@ -1416,7 +1429,7 @@ function skills(){
       const note=s.active.length===1&&!active?G.resonance([s.active[0],id]).name:'';
       return `<div class="spell${active?' equippedArt':''}">${artIcon(sp)}<div class="spdesc">
         <h4>${sp.name}<small>${v?'第'+'一二三四五'[v-1]+'重':'未学'}${note?' · '+note:''}</small></h4>
-        <p>${spellText(sp)}</p>${current&&v&&v<5?'<small>精进另需心得 '+G.insightCost(s,id)+' · 持有 '+n(s.paths.wisdom)+'</small>':''}${sp.rank&&!v?`<small class="artReq">传承条件 · ${artRequirement(sp)}</small>`:''}</div>
+        <p>${spellText(sp)}</p>${current&&v&&v<5?'<small class="artReq">'+nextSpellText(sp,v)+'</small><small>精进另需心得 '+G.insightCost(s,id)+' · 持有 '+n(s.paths.wisdom)+'</small>':''}${sp.rank&&!v?`<small class="artReq">传承条件 · ${artRequirement(sp)}</small>`:''}</div>
         <div class="spBtns">${btn('fx-spell','演示','btn smallbtn',id)}${v?btn('skill',active?'卸下':'装配','btn smallbtn',id):''}${current?btn('learn',unlock,'btn smallbtn primary',id,!!lock||v===5):!v?btn('school',s.sect<0?'前往拜师':'转宗学习','btn smallbtn',tabId):''}</div></div>`;
     }).join('')}</div>
     ${s.sect===1?'<p class="hint">已计入灵犀谷回复加成。</p>':''}`,'study','study');
@@ -1438,16 +1451,16 @@ function drawRates(){
   const dose=reserve+f.queue.map(([name,bonus,ms],i)=>`<div class="rateRow"><span>${name} · ${i?'待生效':'生效中'} ${duration(ms)}</span><b>+${bonus}%</b></div>`).join('');
   html('practiceBody',`<div class="paceBox">
       <small>${max?'九境圆满':G.rank(s.lv)+' · 当前静修'}</small>
-      <strong>${max?'渡劫九重':f.current+' 修为 / 秒'}</strong>
+      <strong>${max?'渡劫九重':paceText(f.current)}</strong>
       <span>${paceHint(f)}</span></div>
     ${max?'<p class="hint">旧装备的聚气词条已保留，满级后不计入评分。洗练未锁定的聚气或重铸装备会永久移除该词条。</p>':`
       <div class="paceTimes"><span>本重所需<b>${n(G.need(s.lv))}</b></span><span>${f.remaining?'当前修为':'结余修为'}<b>${n(f.remaining?s.xp:s.xp-G.need(s.lv))}</b></span></div>
       <div class="rateRow total"><strong>本重圆满</strong><b>${f.wait?'约 '+shortTime(f.wait):'已圆满'}</b></div>
       <small class="paceNote">按当前配装估算，计入现有药效和待服聚灵丹，未计战斗和破境材料。</small>
       <h4>常驻加成 · +${f.pct}%</h4>
-      <div class="rateRow"><span>境界基础</span><b>${+R.baseRate(s.lv).toFixed(4)}/秒</b></div>
+      <div class="rateRow"><span>境界基础</span><b>${paceText(R.baseRate(s.lv))}</b></div>
       ${f.sources.map(([name,v])=>`<div class="rateRow"><span>${name}</span><b>+${v}%</b></div>`).join('')}
-      <div class="rateRow total"><strong>常驻静修</strong><b>${f.permanent}/秒</b></div>
+      <div class="rateRow total"><strong>常驻静修</strong><b>${paceText(f.permanent)}</b></div>
       <h4>限时丹药</h4>${dose||'<small class="paceNote">暂无静修药效</small>'}
       ${dose?`<small class="paceNote">${f.saved?'剩余药效预计让本重提前 '+shortTime(f.saved)+' 圆满。':'剩余药效无法提前本重圆满。'}</small>`:''}
       <small class="paceNote">静修加成按境界基础相加。凝元丹优先生效，清心丹随后接续。吐纳和聚灵丹按常驻速度结算。</small>`}`);
@@ -1623,7 +1636,7 @@ function detail(id){
     <small>${myth?'神藏 · '+source:G.zones[g.zone].name} · 评分 ${n(score)} · 强化 +${level}</small></div>
     ${myth?'':btn('lockGear',ico('lock')+(g.locked?'解锁':'锁定'),'link',id)}</div>
     <div class="gearMain"><strong>${G.props[i]} +${n(G.boost(s,g))}</strong>
-      ${worn?`<small>${G.realms[G.realm(s.lv)]}期每级 +${rate}% · 当前 +${level*rate}%</small>`:`<small>换装战力 <b class="${delta>=0?'jade':'red'}">${delta>0?'+':''}${n(delta)}</b>${change?' · 修为 '+(change>0?'+':'')+Number(change.toFixed(3))+'/秒':''}</small>`}</div>
+      ${worn?`<small>${G.realms[G.realm(s.lv)]}期每级 +${rate}% · 当前 +${level*rate}%</small>`:`<small>换装战力 <b class="${delta>=0?'jade':'red'}">${delta>0?'+':''}${n(delta)}</b>${change?' · 修为 '+paceText(change,true):''}</small>`}</div>
     ${level>=forgeCap&&level<G.forgeCosts.length?`<p class="jNote">${G.rank(forgeNext)}提升强化上限，已有等级保留。</p>`:''}
     ${level<forgeCap?`<p class="jNote">另需玄铁 ${n(G.forgeIron(g))} 份 · 持有 <b id="forgeIron">${n(s.paths.iron)}</b> 份<br>强化仅作用于此件 · 下一级${G.props[i]} +${n(G.boost(s,g,level+1))}${G.boost(s,g,level+1)===G.boost(s,g)?'（取整后数值相同，强化等级保留）':''}</p>`:''}
     ${myth?`<div class="divineSkill"><strong>神通 · ${myth.skill}</strong><p>${myth.effect}</p><small>卸下后收入神藏，神通随之失效。</small></div>`:''}

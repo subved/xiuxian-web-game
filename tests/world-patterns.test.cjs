@@ -49,11 +49,11 @@ test('树皇按活根数量回血，斩根不计伤害，断根后到下次生�
   lower(m,90);
   const start=enemy(tick(s)),root=Math.round(m.max*.015);
   assert.equal(m.minions,3*root);assert.equal(m.legend.stack,3);
-  assert.equal(start.view.hp-start.before.hp,Math.round(m.max*.024));
+  assert.equal(start.view.hp-start.before.hp,Math.round(m.max*.025));
   m.team[1].plan=1;m.team[1].atk=root;
   const two=tick(s);
   assert.equal(two.steps[0].minionLoss,root);assert.equal(two.steps[0].damage,0);
-  assert.equal(m.legend.stack,2);assert.equal(enemy(two).view.hp-enemy(two).before.hp,Math.round(m.max*.016));
+  assert.equal(m.legend.stack,2);assert.equal(enemy(two).view.hp-enemy(two).before.hp,Math.round(m.max*.015));
   m.team[1].atk=4*root;
   const cut=tick(s);
   assert.equal(m.minions,0);assert.equal(m.legend.stack,0);logged(m,/根脉断绝/);
@@ -112,7 +112,7 @@ test('魔尊亡魂等待两次行动，可驱散。领域扣血不算玩家伤�
   tick(s);assert.equal(m.legend.stack,1);
   const interrupt=reload(s);interrupt.bonds.raid.charge=3;
   const healed=enemy(tick(s)),denied=enemy(tick(interrupt));
-  assert.equal(healed.view.hp-healed.before.hp,Math.round(m.max*.018));
+  assert.equal(healed.view.hp-healed.before.hp,Math.round(m.max*.02));
   assert.equal(denied.view.hp,denied.before.hp);logged(interrupt.bonds.raid,/魂散/);
   lower(m,29);
   const hp=m.hp,dealt=m.teamDamage,field=tick(s);
@@ -206,4 +206,34 @@ test('八位首领逐步观战与直接结算相同，旧档不补机制，拒�
     assert.deepEqual(s,direct);
   }
   assert.equal(guides.size,8);assert.ok(!guides.has(''));
+});
+test('半血反击主目标就近取五，旧战仍用原比例，末阶段增攻与树根回复尊重开战快照',()=>{
+  const s=fight(0),m=s.bonds.raid;
+  assert.equal(m.magic.balance,117);
+  const bad=structuredClone(s);bad.bonds.raid.magic.balance=118;
+  assert.equal(B.validate(bad),false);
+  const prior=structuredClone(s);
+  delete prior.bonds.raid.magic.balance;
+  assert.equal(B.validate(prior),false);
+  delete prior.bonds.raid.magic.kit.balance;
+  const old=reload(prior),v=old.bonds.raid;
+  for(const [kind,ids,expected] of [[0,B.worldIds,[18,14,18,16,22,25,19,17]],[4,[0,1,2,3,4,5,6],[17,19,24,23,15,15,18]]]){
+    for(const [i,id] of ids.entries()){
+      const a=B.halfMove(kind,id,v),b=B.halfMove(kind,id,m);
+      assert.equal(a.percent,expected[i]);
+      assert.deepEqual(b,{...a,percent:Math.round(expected[i]/5)*5});
+    }
+  }
+  assert.deepEqual([0,1,2].map(k=>B.stageRaise(k,v)),[0,25,50]);
+  assert.deepEqual([0,1,2].map(k=>B.stageRaise(k,m)),[0,25,55]);
+  lower(v,90);
+  const first=enemy(tick(old));
+  assert.equal(first.view.hp-first.before.hp,Math.round(v.max*.024));
+  assert.ok(B.bossGuide(0,0,v).includes('0.8%'));
+  lower(m,90);tick(s);
+  m.team[1].plan=1;m.team[1].atk=2*Math.round(m.max*.015);
+  const one=enemy(tick(s));
+  assert.equal(m.legend.stack,1);
+  assert.equal(one.view.hp-one.before.hp,Math.round(m.max*.01));
+  assert.ok(B.bossTell(m).hint.includes('1%'));
 });

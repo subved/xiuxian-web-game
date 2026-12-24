@@ -131,7 +131,7 @@ test('五种随机精英特性入场判定、读档不重抽，普通难度无�
     const ev=G.beat(s,half);
     if(i===2)assert.ok(b.enemy>m.hp-ev.damage);
     if(i===3)assert.ok(ev.incoming>m.atk-G.stats(s).def);
-    if(i===4)assert.equal(ev.heal,Math.round(.072*G.skillFactor(s,3)*1.1*G.stats(s).hp*.5));
+    if(i===4)assert.equal(ev.heal,Math.round(G.spellPreview(s,3).heal*G.stats(s).hp*.5));
     b.enemy=1;G.beat(s,half);G.beat(s,half);assert.equal(b.mutation,undefined);
   }
   const s=enter();s.run.w=1;s.run.between=1;G.beat(s,half);assert.equal(s.run.mutation,undefined);
@@ -310,5 +310,22 @@ test('连战等待时撤退，保留已经判定的通关或战败与奖励，�
     assert.equal(s.clears[0],Number(outcome==='win'));
     assert.deepEqual(s.result.reward,reward);assert.deepEqual(G.routeStats(s,0,0),record);
     assert.deepEqual(reload(s),s);
+  }
+});
+test('秘境半血狂暴只提高新局后九境，首图、旧局和共用怪物的其他玩法保留原攻势',()=>{
+  for(const z of [0,1,9]){
+    const s=enter(z,1,true),b=s.run;
+    b.enemy=Math.floor(G.foe(b).hp/2);
+    const legacy=reload(s);delete legacy.run.fighter.balance;delete legacy.run.fighter.kit.balance;
+    const old=reload(legacy);
+    assert.equal(G.rageBonus(z),z?15:8);
+    for(const [state,bonus] of [[s,z?15:8],[old,z?12:8]]){
+      const run=state.run,foe=G.foe(run);
+      assert.equal(G.rageBonus(z,run),bonus);
+      const event=G.beat(state,half);
+      assert.ok(run.rage);assert.ok(run.history.includes('首领狂暴 · 攻击提高 '+bonus+'%'));
+      assert.equal(event.incoming,Math.max(1,Math.round(foe.atk*(1+bonus/100)-run.fighter.stats.def)));
+    }
+    for(const other of ['wild','trial','tower','vow'])assert.equal(G.rageBonus(z,{...b,[other]:1}),z?12:8);
   }
 });

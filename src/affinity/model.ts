@@ -7,6 +7,7 @@ export interface Character {
   bonds?:Bonds; romanceTarget:keyof typeof romanceTargets;
 }
 export interface Magic {
+  balance?:117;
   divinity?:import('../combat/divinity').Divinity;
   active:number[];sect:number;factors:number[];cd:number[];
   stats?:{hp:number;atk:number;def:number;crit:number;critDmg:number};
@@ -29,6 +30,7 @@ export interface World {
     guardian(floor:number,legacy?:boolean):{hp:number;atk:number};
   };
   rank(lv:number):string;
+  legacySpells?:World['spells'];
   spells:{name:string;cd:number;mul:number;heal:number;stun:number;rescue?:number;opening?:number;
     execute?:number;burn?:number;kindle?:number;leech?:number;guard?:number;reflect?:number}[];
 }
@@ -87,6 +89,12 @@ export interface Match {
   charge:number; phoenix?:true; weaken:number; phase:number; logs:string[]; status:number; earned:number; first:boolean;
   auto:boolean;focus:number; tactic:number; pair:number; pet:number;artifact:number;combo:boolean;
   art:number;mastery:number;ward:number;event:number;
+}
+// A preview has no saved kit and always describes a new encounter. Resuming
+// an existing kit must retain its hero, ally and boss rules as a unit.
+export function legacyBalance(m?:Match){
+  const book=m?.magic??m?.archived;
+  return !!book&&book.balance===undefined;
 }
 export function create(s:Character){
   return {version:2,day:today(s.clock),hours:0,elapsed:0,serial:0,people:roster.map(()=>null as Friend|null),

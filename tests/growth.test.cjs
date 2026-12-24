@@ -36,14 +36,14 @@ test('前期的灵宠协战、御灵增幅与法宝各自计算一次，非战�
   const s=loadout(1,0,1,0,'all'),x=s.paths,pet=x.pets[0];
   x.style=4;x.mastery[4]=5;x.build[0]=2;x.build[2]=3;
   const base=(.12+pet.power*.0015+pet.lv*pet.growth*.00008)*1.6*(pet.rare?1.25:1);
-  for(const [lv,k] of [[5,.30],[21,.4],[45,1],[80,1]]){
+  for(const [lv,k,petGain,heal,arts] of [[5,.30,.26,.025,3],[21,.4,.34,.035,5],[45,1,.85,.09,12],[80,1,.85,.09,12]]){
     s.lv=lv;
-    close(X.petAttack(s),base*k*(1+.85*k));
+    close(X.petAttack(s),base*k*(1+petGain));
     x.artifact=4;x.artLv=5;x.spirits.fill(true);
     const rooms=X.yields(x);assert.equal(X.artifactStats(s).speed,undefined);
     assert.equal(rooms[0],x.build[0]);assert.equal(rooms[1],x.build[2]);
-    x.artifact=1;close(X.artifactStats(s).heal,.085*k);assert.equal(X.success(x),85);
-    assert.equal(X.styleStats(s,1).arts,Math.round(12*k));
+    x.artifact=1;close(X.artifactStats(s).heal,heal);assert.equal(X.success(x),85);
+    assert.equal(X.styleStats(s,1).arts,arts);
   }
 });
 test('五种流派和五件法宝的面板与同一回合实战读数一致',()=>{
@@ -99,4 +99,29 @@ test('四类养成都已投入时，五宗都能在炼虚以后的正常强度�
     const r=fight(endgame(i),9,3,i);assert.equal(r.stalled,0);wins.push(r.win);
   }
   assert.ok(wins.includes(1)&&wins.includes(0));
+});
+
+test('五门心法逐境逐重都有实际提升，战斗倍率落在整点或半点',()=>{
+  const s=G.fresh(1700000000000,half);
+  for(let realm=0;realm<9;realm++){
+    s.lv=realm*9+8;
+    for(let i=0;i<5;i++){
+      let prev;
+      for(let l=0;l<=G.Road.limit(s.lv).style;l++){
+        s.paths.mastery[i]=l;
+        const next=X.styleStats(s,i);
+        if(prev)assert.ok(Object.keys(next).some(k=>next[k]>prev[k]),[realm,i,l].join('/'));
+        for(const [k,v] of Object.entries(next)){
+          const scale=['thorns','poison'].includes(k)?200:100;
+          close(v*scale,Math.round(v*scale));
+        }
+        prev=next;
+      }
+    }
+  }
+  assert.deepEqual(X.styleStats(s,0),{crit:14,blade:1.55});
+  assert.equal(X.styleStats(s,1).arts,32);
+  assert.equal(X.styleStats(s,2).thorns,.095);
+  assert.equal(X.styleStats(s,3).poison,.38);
+  assert.deepEqual(X.styleStats(s,4),{summon:3.65,pet:1.15});
 });

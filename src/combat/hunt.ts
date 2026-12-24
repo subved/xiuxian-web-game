@@ -1,4 +1,4 @@
-import type {Match,Unit} from '../affinity/model';
+import {legacyBalance,type Match,type Unit} from '../affinity/model';
 import {roster} from '../affinity/roster';
 import {week} from './formation';
 import {initiative,orderBySpeed} from './initiative';
@@ -7,7 +7,7 @@ export interface HuntFight {realm:number;breaks:number;exposed?:true;mark?:numbe
 
 export const stars=[
   {name:'心月狐',speed:105,move:'双月镜',hint:'首领行动前、后各有一名队员出手命中本体。',advice:'剑修先手破前镜，主角后手破后镜。'},
-  {name:'角木蛟',speed:102,move:'逆鳞甲',hint:'打碎上一轮末生成的护盾，盾量为首领气血上限的 1.6%。',advice:'为输出道友设置「破盾留招」，有盾时再放专属。'},
+  {name:'角木蛟',speed:102,move:'逆鳞甲',hint:'打碎上一轮末生成的护盾，盾量为首领气血上限的 1.5%。',advice:'为输出道友设置「破盾留招」，有盾时再放专属。'},
   {name:'亢金龙',speed:108,move:'雷印',hint:'锁定累计输出最高者。打断雷击，或让目标存活且本击扣血不超过自身上限的 15%。',advice:'可用封招打断，也可提前叠盾，保护被点名的输出。'},
   {name:'房日兔',speed:113,move:'踏日',hint:'在它行动前，至少一名队员出手命中本体，截断奔月。',advice:'阵修 115、法修 125 都有机会抢先。'},
   {name:'氐土貉',speed:91,move:'遁地',hint:'上一轮末出现两道地影，本轮结束前全部清除。',advice:'将高输出道友改为「先清小怪」，其余人继续集火。'},
@@ -30,8 +30,9 @@ export function huntStats(realm:number,id:number,cap=huntRounds){
 }
 // The last round is a finisher, never a break promising a nonexistent next turn.
 export const huntTrial=(turn:number,cap=huntRounds)=>turn>0&&turn<cap&&turn%3===0;
-export const huntPressure=(turn:number,hp=1,max=1)=>
-  (turn>=21?50:turn>=11?25:0)+(hp*2<=max?50:0);
+export const huntRage=(m?:Match)=>legacyBalance(m)?50:55;
+export const huntPressure=(turn:number,hp=1,max=1,m?:Match)=>
+  (turn>=21?50:turn>=11?25:0)+(hp*2<=max?huntRage(m):0);
 export const huntPunish=(m:Match,turn:number)=>m.cap===huntRounds&&m.kind===4&&
   huntTrial(turn-1,m.cap)&&!m.hunt?.exposed;
 export function huntMove(m:Match,turn:number){
@@ -39,8 +40,8 @@ export function huntMove(m:Match,turn:number){
   if(m.cap===huntRounds&&turn===m.cap)return '七曜天陨';
   return huntPunish(m,turn)?'追击':'';
 }
-export const huntHint=(m:Match)=>m.legend?starTell(m).hint:m.cap===oldHuntRounds&&m.target===1?
-  '打碎上一轮末生成的护盾，盾量为首领气血上限的 4%。':stars[m.target]!.hint;
+export const huntHint=(m:Match)=>m.legend?starTell(m).hint:m.target===1?
+  '打碎上一轮末生成的护盾，盾量为首领气血上限的 '+(m.cap===oldHuntRounds?4:armorRate(m)/10)+'%。':stars[m.target]!.hint;
 export const huntOrder=(id:number,ids:number[])=>orderBySpeed(stars[id]!.speed,ids);
 
 // The week's variation changes ordinary attacks only. A living tank can
@@ -65,7 +66,9 @@ export function huntTarget(m:Match,live:Unit[],fallback:Unit){
   return live.reduce((a,b)=>score(a)>=score(b)?a:b);
 }
 
-const armorRate=(m:Match)=>16+6*(m.legend?.stack??0);
+const armorRates=(m?:Match)=>legacyBalance(m)?[16,22,28]:[15,20,30];
+const armorRate=(m:Match)=>armorRates(m)[m.legend?.stack??0]!;
+const reboundPercent=(m?:Match)=>legacyBalance(m)?1.2:1;
 const shield=(m:Match)=>Math.round(m.max*(m.cap===oldHuntRounds?.04:armorRate(m)/1000));
 const shadow=(m:Match)=>Math.round(m.max*(m.cap===oldHuntRounds?.0035:.0015));
 const shades=(m:Match)=>[2,3,1][m.legend?.phase??0]!;
@@ -75,14 +78,21 @@ const leader=(m:Match)=>m.team.indexOf(m.team.filter(u=>u.hp>0).reduce((a,b)=>a.
 // Only new, versioned challenges carry the next form across a reload.
 const guide=[
   '先后手各命中一次。破镜后依次改为前后都用招式、都用普攻。失手回双月镜。',
-  '轮末前破盾。连续击碎时，盾量从气血上限的 1.6% 升至 2.2%、2.8%。失手后回到 1.6%。',
-  '锁定输出最高者，打断或存活且本击损血不超 15% 即破。每轮蓄一珠，打断雷印可减一珠。满三珠后改放天劫，威力 +32%，全队无损或打断才破。打断天劫可反噬首领 1.2% 气血。',
+  '', // See starGuide for the encounter's shield tiers.
+  '锁定输出最高者，打断或存活且本击损血不超 15% 即破。每轮蓄一珠，打断雷印可减一珠。满三珠后改放天劫，威力 +32%，全队无损或打断才破。',
   '首招要抢先命中。截住后须抢先施招，失手后改在它身后用招式追击。',
   '先清两道地影。下次地影模仿本次破招轮命中本体的招式次数，最少一道、最多三道。只有一道时也可三次招式命中本体逼出。',
   '护盾吸收或火浪后有效治疗。挡住后改考治疗，救回后改考护盾，失手回灼心。',
   '首招靠毒或灼烧显形。深潜时近三轮中两轮持续伤害，且本轮后手招式命中。失手后可用两招命中破浮痕，直到持续伤害再把它逼入深潜。'
 ] as const;
-export const starGuide=(id:number)=>guide[id]??'';
+export function starGuide(id:number,m?:Match){
+  if(id===1){
+    const [first,second,third]=armorRates(m).map(v=>v/10);
+    return '轮末前破盾。连续击碎时，盾量从气血上限的 '+first+'% 升至 '+second+'%、'+third+'%。失手后回到 '+first+'%。';
+  }
+  if(id===2)return guide[id]+'打断天劫可反噬首领 '+reboundPercent(m)+'% 气血。';
+  return guide[id]??'';
+}
 export function validStarLegend(m:Match){
   const v=m.legend;
   if(!v||m.kind!==4||m.cap!==huntRounds||v.kind!==10+m.target||v.aux!==0||
@@ -101,7 +111,7 @@ const lightning=(m:Match)=>m.target===2&&m.kind===4&&m.legend?.stack===3;
 // The charged strike replaces the normal hit, never grants another action.
 export const starStrike=(m:Match)=>lightning(m)&&huntTrial(m.turn,m.cap)?1.32:1;
 export const starRebound=(m:Match)=>lightning(m)&&m.hunt?.mark!==undefined?
-  Math.min(m.hp,Math.round(m.max*.012)):0;
+  Math.min(m.hp,Math.round(m.max*(reboundPercent(m)/100))):0;
 
 export function starTell(m:Match):{name:string;hint:string;value:string;hot:boolean}{
   const {phase:p=0,stack=0,aux=0}=m.legend??{};
@@ -117,7 +127,7 @@ export function starTell(m:Match):{name:string;hint:string;value:string;hot:bool
     case 1:return tell('逆鳞甲','本轮结束前击碎护盾，溢出伤害贯穿本体。',
       '鳞甲 '+armorRate(m)/10+'%'+(m.shield?' · 余盾 '+m.shield:''));
     case 2:return tell(lightning(m)?'万雷天劫':'雷印',
-      lightning(m)?'雷击增强 32%。全队本击无损，或打断反噬首领 1.2% 气血。':
+      lightning(m)?'雷击增强 32%。全队本击无损，或打断反噬首领 '+reboundPercent(m)+'% 气血。':
         '锁定输出最高者。打断或让目标存活且本击损血不超 15%。','雷珠 '+stack+' / 3');
     case 3:return tell(['踏日','逐日','折返'][p]!,[
       '先于房日兔出手命中本体。','先于房日兔以招式命中本体。','在房日兔出手后以招式命中本体。'

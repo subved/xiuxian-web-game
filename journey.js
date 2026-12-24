@@ -58,7 +58,7 @@ window.YunJourney=function({G,wild,read,panel,btn,chip,icon,beast,openView,popup
         return `<tr ${i===current?'aria-current="true"':''}><th>${realm}${i===5?'及以上':''}</th><td>+${r.forge}%</td><td>${percent(r.combat)}</td></tr>`;
       }).join('')}</tbody></table>
       <div class="desc"><strong>装备强化</strong>按当前境界，每级提高这件装备的主属性。强化跟随装备，不会转移给换上的另一件。</div>
-      <div class="desc"><strong>战斗加成比例</strong>灵宠协战伤害、法宝和流派的战斗数值按表中比例生效。各页面已计入该比例。灵宠天赋、定身、复生、冷却、静修、炼丹和洞府产出不受影响。</div>
+      <div class="desc"><strong>战斗加成比例</strong>灵宠协战伤害、法宝与心法随境界增强。通玄的法术威力与玄黄塔常驻减伤按境界逐级提高，其他数值按表中比例折算。面板已计入境界效果。灵宠天赋、定身、复生、冷却、静修、炼丹和洞府产出不受影响。</div>
       <div class="actions">${btn('road','百日问道')}${btn('profile','返回名录','btn primary')}</div>`,'training');
   }
   function hub(){
@@ -152,6 +152,13 @@ window.YunJourney=function({G,wild,read,panel,btn,chip,icon,beast,openView,popup
       <div class="actions">${btn('wild','放虎归山 ›','link')}${action('askRelease','送它归山',p.id,false,!!lock)}</div>
       ${lock?'<small>'+lock+'</small>':''}</div>`;
   }
+  const petPercent=v=>'约 '+Math.round(v*200+1e-8)/2+'%';
+  function petGrowth(s,p){
+    const cur=X.petAttack(s,p),next=X.petAttack(s,{...p,lv:p.lv+1});
+    const atk=G.stats(s).atk;
+    return '<div class="jNote">基础协战 · '+petPercent(cur)+' → 下级 '+petPercent(next)+
+      '（按当前攻击 '+n(Math.round(atk*cur))+' → '+n(Math.round(atk*next))+'）</div>';
+  }
   function pets(){
     const a=x(),i=petIndex(),p=a.pets[i],w=p?.wild,d=w||X.pets[i];
     const mountain=a.pets.slice(X.pets.length).filter(Boolean).sort((l,r)=>r.wild.id-l.wild.id);
@@ -164,12 +171,13 @@ window.YunJourney=function({G,wild,read,panel,btn,chip,icon,beast,openView,popup
     const casting=recipe>=0?X.bossRecipe(read(),recipe):null;
     const gap=casting&&!casting.owned?Math.max(0,casting.gear.cores-Math.max(0,after)):0;
     const others=X.pets.filter(v=>v.z===d.z&&v.id!==i).map(v=>petName(v.id));
-    return jhead(2,has?'基础协战伤害 '+percent(X.petAttack(read())):a.companion<0?'尚未出战':petName(a.companion)+'出战')+
+    return jhead(2,has?'基础协战伤害 '+petPercent(X.petAttack(read())):a.companion<0?'尚未出战':petName(a.companion)+'出战')+
       (a.hatch?`<div class="jPrompt">待选 · ${petName(a.hatch.id)}${action('compare','对比天赋',0,true)}</div>`:'')+
       groups+`<div class="petLine">${(w?mountain:X.pets).map(({id:j,wild:v})=>btn('x-pet',buddyPic(j)+'<span>'+petName(j)+'</span>'+(v?'<small>第 '+v.id+' 遇</small>':'')+(a.eggs[j]?'<b>'+a.eggs[j]+'</b>':a.companion===j?'<b>战</b>':''),'petPick'+(i===j?' picked':'')+(!a.pets[j]&&!a.eggs[j]?' ghost':''),j)).join('')}</div>
       <div class="petMain"><div class="petPicture">${buddyPic(i)}</div><div><h3>${petName(i)} ${p?'<small>'+(p.evo?'成兽':'幼兽')+' · '+p.lv+' 级</small>':''}</h3>
         <p>${w?'协战 · '+(G.spells[w.spell]?.name||'本能协击'):d.skill+' · '+d.desc}</p><p class="jade">${p?.evo&&p.lv>=20?"已领悟":"进化且满 20 级"} · ${w?'同心 · 协战威力提升 15%':X.instincts[i]}</p>${p?traits(p):'<small>首次击败该兽必得一枚灵卵。</small>'}</div></div>
       ${p?`<div class="petTrain">${bar(p.xp,X.petNeed(p))}<small>${paused?p.lv===30?'已满级':'达到本境上限 · 暂停培养':'经验 '+p.xp+' / '+X.petNeed(p)+' · 每次 '+food+' 灵果或 '+5*food+' 灵草，优先用灵果'}</small>
+        ${has&&!paused?petGrowth(read(),p):''}
         <div class="actions">${action('deploy',has?'休息':'出战',i,!has)}${action('feed',paused?'本境已满':a.fruit>=food?'灵果培养 +100':'灵草培养 +100',i,true,paused||!X.canFeed(a,p))}
           ${p.evo?'':action('evolve','进化',i,false,p.lv<5||count<3||read().stones<150)}</div>
         ${p.evo?'':'<p class="hint">满 5 级，用 3 枚'+core+'与 150 灵石进化，协战威力提升 60%。</p>'}</div>`:''}
@@ -242,22 +250,25 @@ window.YunJourney=function({G,wild,read,panel,btn,chip,icon,beast,openView,popup
     </section>`;
   }
   // Live values come from the same selector used in the battle snapshot.
-  function effect(s,i,form){
-    const v=X.artifactStats(s,i,form),p=percent;
+  function effect(s,i,form,next){
+    const a=s.paths,v=X.artifactPreview(s,i,form);
+    const w=next&&X.artifactPreview(next,i,form);
+    const pair=(now,then,fmt=percent)=>fmt(now)+(w&&now!==then?' → '+fmt(then):'');
+    const p=key=>pair(v[key],w?.[key]),points=key=>pair(v[key],w?.[key],n=>n+'%');
     switch(i){
-      case 0:return '暴击率 +'+v.crit+'%，'+['暴击追加攻击力 '+p(v.blade)+' 的剑气。','首道剑气 '+p(1.8*v.blade)+'，后续 '+p(.7*v.blade)+'。','每 3 次暴击追加攻击力 '+p(3.6*v.blade)+' 的剑气，换敌清空。'][form];
-      case 1:return ['每 4 回合回复 '+p(v.heal)+' 气血。','每 4 回合获得 '+p(v.heal)+' 护盾，持续 2 回合。','气血低于 40% 时回复 '+p(v.heal)+'，冷却 6 回合。'][form]+(v.shelter?'回合初不足半血减伤 '+p(v.shelter)+'。':'')+'丹器成功率 +'+v.craft+'%。';
-      case 2:return '常驻减伤 '+p(v.guard)+'。'+(v.reflect?'反震 '+p(v.reflect)+' 伤害。':'')+(v.cold?'每个敌人首次直击额外减伤 '+p(v.cold)+'。':v.block?'受伤达最大气血 30% 时格挡 '+p(v.block)+'，上限 '+p(v.cap)+' 最大气血，冷却 4 回合。':'');
-      case 3:return '每 '+v.period+' 回合召灵，'+['追击 '+p(v.strike),'先潜伏，再追击 '+p(2.3*v.strike),'追击两道 '+p(.85*v.strike)+'，下次轮空'][form]+'。兽魂 '+n(Math.min(s.paths.deeds[3],1000))+' / 1,000。';
-      case 4:return ['功法全在冷却时，普攻回合减伤 '+p(v.guard)+'，最长冷却减 1 回合，缩短效果 4 回合一次。','功法全在冷却时，普攻蓄星。下次主动功法主攻直伤 +'+p(v.fire)+'，最多一颗。','每施放 3 次功法，减伤 '+p(v.guard)+'，其余功法中最长冷却减 1 回合。'][form];
-      case 5:return ['每 4 回合循环，第 2、4 回合依次触发。','每 4 回合同时触发两格器影。','每 4 回合循环，第 1、3 回合依次触发。'][form]+[v.a,v.b].map((slot,j)=>{
-        const k=j&&v.a===v.b ? .75 : 1;
-        return ['剑追击 '+p(v.blade*k),'袍减伤 '+p(v.guard*k),'佩回血 '+p(v.heal*k),'戒下次主攻直伤 +'+p(v.ring*k)][slot];
-      }).join('，')+'。';
-      case 6:return '气血高于 40% 时消耗 '+p(v.cost)+' 最大气血，功法主攻直伤 +'+p(v.fire)+'。每 3 回合至多一次，第三次返还半数消耗。';
-      case 7:return (v.period===1?'每回合':'奇数回合')+'掷钱，追击 '+p(v.blade)+' 或获得 '+p(v.shield)+' 气血护盾。'+(form===2?'锁定首面，每第三次补半效另一面。':'连续三次同面时双发。');
-      case 8:return '每出手 3 次追加 '+p(v.blade)+' 镜光。'+(form===2?'受控后出手补双倍镜光。':'挡'+(form?'冰封':'冰封、封术或延长冷却')+'并补镜光，冷却 '+v.period+' 回合。');
-      case 9:return '濒死借命，每场一次。'+['下次主攻直伤 +'+p(v.fire)+'，须击杀。','立即重现上次主攻直伤的 '+p(v.repeat)+'，须击杀。','主攻直伤减半，须击杀或将气血回复至 20%。'][form];
+      case 0:return '暴击率 +'+points('crit')+'，'+(form===1?
+        '首道剑气 '+p('blade')+'，后续 '+p('later')+'，换敌重置。':form===2?
+        '每 3 次暴击追加攻击力 '+p('blade')+' 的剑气，换敌清空。':'暴击追加攻击力 '+p('blade')+' 的剑气。');
+      case 1:return ['每 4 回合回复 '+p('heal')+' 气血。','每 4 回合获得 '+p('heal')+' 护盾，持续 2 回合。','气血低于 40% 时回复 '+p('heal')+'，冷却 6 回合。'][form]+(v.shelter?'回合初不足半血减伤 '+p('shelter')+'。':'')+'丹器成功率 +'+points('craft')+'。';
+      case 2:return '常驻减伤 '+p('guard')+'。'+(v.reflect?'反震 '+p('reflect')+' 伤害。':'')+(v.cold?'每个敌人首次直击额外减伤 '+p('cold')+'。':v.block?'受伤达最大气血 30% 时格挡 '+p('block')+'，上限 '+p('cap')+' 最大气血，冷却 4 回合。':'');
+      case 3:return '每 '+v.period+' 回合召灵，'+['追击 '+p('strike'),'先潜伏，再追击 '+p('strike'),'追击两道，各 '+p('strike')+'，下次轮空'][form]+'。兽魂 '+n(Math.min(a.deeds[3],1000))+' / 1,000。'+(a.deeds[3]<1000?'每满 10 魂，基础追击提高 1 个百分点。':a.spirits[3]?'召灵当回合减伤 18%。':'');
+      case 4:return ['功法全在冷却时，普攻回合减伤 '+p('guard')+'，最长冷却减 1 回合，缩短效果 4 回合一次。','功法全在冷却时，普攻蓄星。下次主动功法主攻直伤 +'+p('fire')+'，最多一颗。','每施放 3 次功法，减伤 '+p('guard')+'，其余功法中最长冷却减 1 回合。'][form];
+      case 5:return ['每 4 回合循环，第 2、4 回合依次触发。','每 4 回合同时触发两格器影。','每 4 回合循环，第 1、3 回合依次触发。'][form]+[v.a,v.b].map((slot,j)=>
+        ['剑追击 ','袍减伤 ','佩回血 ','戒下次主攻直伤 +'][slot]+pair(v.shadows[j],w?.shadows[j])).join('，')+'。';
+      case 6:return '气血高于 40% 时消耗 '+p('cost')+' 最大气血，功法主攻直伤 +'+p('fire')+'。每 3 回合至多一次，第三次返还半数消耗。';
+      case 7:return (v.period===1?'每回合':'奇数回合')+'掷钱，追击 '+p('blade')+' 或获得 '+p('shield')+' 气血护盾。'+(form===2?'锁定首面，每第三次补半效另一面。':'连续三次同面时双发。');
+      case 8:return '每出手 3 次追加 '+p('blade')+' 镜光。'+(form===2?'受控后出手补双倍镜光。':'挡'+(form?'冰封':'冰封、封术或延长冷却')+'并补镜光，冷却 '+v.period+' 回合。');
+      case 9:return '濒死借命，每场一次。'+['下次主攻直伤 +'+p('fire')+'，须击杀。','立即重现上次主攻直伤的 '+p('repeat')+'，须击杀。','固定效果 · 主攻直伤减半，须击杀或将气血回复至 20%。'][form];
     }
   }
   function shadows(a){
@@ -268,16 +279,20 @@ window.YunJourney=function({G,wild,read,panel,btn,chip,icon,beast,openView,popup
   }
   function bookForms(s,i){
     const a=s.paths,owned=a.artOwned[i],form=a.relicBook.forms[i];
-    const rows=X.forms[i].map(([title,desc],k)=>{
+    const level=a.artLv||1,lv=level<R.limit(s.lv).art?s.lv:R.unlock(s.lv,'art',level);
+    const next=lv!=null?{...s,lv,paths:{...a,artLv:level+1}}:null;
+    const notice=next&&lv>s.lv?G.rank(lv)+'可升阶，右侧数值已计入突破加成。':'';
+    const rows=X.forms[i].map(([title],k)=>{
       const known=F.known(s,i,k),active=owned&&form===k;
       const idx=k?F.list.findIndex(r=>r.forms.some(v=>v.id===i&&v.form===k)):-1;
       const pick=!known?btn('x-sourceOf',F.list[idx].name+' ›','link',idx):
         !owned?'<small>领取后可用</small>':active?'<b class="artOn">已选</b>':action('form','选用',3*i+k);
       return `<div class="formLine"><div><strong>${title}</strong><small>${k?known?'已学':'夺法':'原式'}</small>
-        <p>${desc}</p></div>${pick}</div>`;
+        <p>${effect(s,i,k,next)}</p></div>${pick}</div>`;
     }).join('');
-    return `<div class="jBox artForms"><div class="artHeading"><h4>招式 · 三选一</h4><small>十阶唤醒效果</small></div>${rows}
-      <small>切换免费，战斗中改选于下轮生效。实际效果见上方。</small></div>`;
+    return `<div class="jBox artForms"><div class="artHeading"><h4>招式 · 三选一</h4><small>${level} 阶${next?' → '+(level+1)+' 阶':''} · ${a.spirits[i]?'已认主':'未认主'}</small></div>${rows}
+      <small>${notice}切换免费，战斗中改选于下轮生效。</small>
+      <details class="studyHelp"><summary>十阶认主示例</summary>${X.forms[i].map(([title,desc])=>`<p><b>${title}</b>　${desc}</p>`).join('')}</details></div>`;
   }
   function spiritPanel(s,id){
     const a=s.paths,b=a.relicBook,c=X.spiritCount(a),awake=a.spirits[id],passed=b.passed[id];
@@ -352,14 +367,14 @@ window.YunJourney=function({G,wild,read,panel,btn,chip,icon,beast,openView,popup
           ${!known?action('warAsk','接战帖',code,false,!!w.reason):''}</div>`;
       const reason=q.reason&&w.reason&&q.reason!=='已学会这道夺法'?q.reason:'';
       return `<section class="jBox studyForm"><div class="artHeading">${picture(id)}<h4>${nameOf(id)} · ${name}</h4>${btn('x-findArt',select,'link',id)}</div>
-        <p>${X.forms[id][form][1]}</p>
+        <p>${effect(s,id,form)}</p>
         <div class="soulCost"><small>${learned?'已学会':reason||(!q.reason?'消耗一次研究机会':'可接战帖')}</small>
         ${learned?a.artOwned[id]?(a.relicBook.forms[id]===form?'<b class="artOn">已选</b>':action('form','选用此式',id*3+form,true)):'领取后可用':pay}</div></section>`;
     }).join('');
     return `<div class="jPrompt"><span>研究机会 ${f.credits} 次 · 战帖 ${F.tickets(s)} / 3</span>${toBook(3,'回收炉 ›')}</div>
       <div class="echoSources" role="group" aria-label="敌招来源">${entries}</div>
       <div class="artHeading"><h4>${r.name} · ${known===3?'双式齐得':f.seen[i]?'已记录':'未相遇'}</h4>${sourceRoute(r)}</div>
-      <p class="jNote">${!f.seen[i]?'见过敌人出招或将其击败，即可记录。':''}${known===3?'两式均可在所对应法宝中选用。':fee+'。'}下列效果按十阶唤醒展示。</p>
+      <p class="jNote">${!f.seen[i]?'见过敌人出招或将其击败，即可记录。':''}${known===3?'两式均可在所对应法宝中选用。':fee+'。'}下列效果按当前境界、阶位和认主状态展示。</p>
       ${choices}
       <details class="studyHelp"><summary>研究与战帖有何区别？</summary>
       <p>每完成一炉普通回收获得一次研究机会。先选一式，另一式可再用一次机会免费补习。</p>
@@ -447,7 +462,7 @@ window.YunJourney=function({G,wild,read,panel,btn,chip,icon,beast,openView,popup
   function askHeart(i){
     const q=X.questions[i];
     popup('问心 · '+q.title,`<div class="artHeading">${picture(i)}<p>${q.question}</p></div>
-      <p class="jNote">借用十阶器灵试演，无需学会招式。选错可免费重试。</p>
+      <p class="jNote">借用十阶认主器灵试演，无需学会招式。选错可免费重试。</p>
       <div class="heartChoices">${q.options.map((name,j)=>{
         const desc=X.forms[i].find(v=>v[0]===name)?.[1]||'';
         return btn('x-inquire',`<b>${j?'乙':'甲'} · ${name}</b><small>${desc}</small>`,'heartOption',i*2+j);
@@ -476,7 +491,7 @@ window.YunJourney=function({G,wild,read,panel,btn,chip,icon,beast,openView,popup
       <p class="jNote">${e.skill}。${e.desc}。</p>
       <p>确认后立即扣费，预留下一个完整回收炉。满炉时按当时的角色配置自动应战，限 30 回合。</p>
       <p class="jNote">胜得两式及 150% 分解款，失败或超时得预选一式及 75% 分解款。已结算的旧炉不可追加战帖。</p>`:
-      `<p>${X.forms[c.id][c.form][1]}</p><p class="jNote">${q.cost?'另一次研究可补习另一式，无须再付器韵与心得。':'对应法宝未领取时，已学招式仍保留。'}</p>`;
+      `<p>${effect(s,c.id,c.form)}</p><p class="jNote">${q.cost?'另一次研究可补习另一式，无须再付器韵与心得。':'对应法宝未领取时，已学招式仍保留。'}</p>`;
     askOrder(q.source.name+' · '+(war?'接战帖':'夺法'),price+text,war?'确认接帖':'确认研究',()=>furnaceAction(war?'war':'study',q));
   }
   function warLog(){
@@ -904,25 +919,15 @@ window.YunJourney=function({G,wild,read,panel,btn,chip,icon,beast,openView,popup
   function heartGain(s,i,l){
     if(l>=10)return '心法已圆满';
     if(l>=R.limit(s.lv).style){
-      let lv=s.lv+1;
-      while(lv<=G.MAX&&R.limit(lv).style<=l)lv++;
-      return lv<=G.MAX?G.rank(lv)+'可升至'+heartRank(l+1):'本境已满';
+      const lv=R.unlock(s.lv,'style',l);
+      return lv!=null?G.rank(lv)+'可升至'+heartRank(l+1):'本境已满';
     }
-    // Use the same realm scaling and rounding as combat, including zero-gain ranks.
     const mastery=s.paths.mastery.slice();
     mastery[i]++;
-    const changes=lv=>{
-      const a=X.styleStats({...s,lv},i),b=X.styleStats({...s,lv,paths:{...s.paths,mastery}},i);
-      return Object.keys(heartFields).filter(k=>a[k]!==b[k]).map(k=>
-        '<span>'+heartFields[k]+' '+heartValue(k,a[k])+' → '+heartValue(k,b[k])+'</span>').join('，');
-    };
-    const gain=changes(s.lv);
-    if(gain)return '升至'+heartRank(l+1)+' · '+gain;
-    for(let j=G.realm(s.lv)+1;j<G.realms.length;j++){
-      const later=changes(j*9);
-      if(later)return '本境加成不变，'+G.realms[j]+'后'+later;
-    }
-    return '本境加成不变';
+    const a=X.styleStats(s,i),b=X.styleStats({...s,paths:{...s.paths,mastery}},i);
+    const gain=Object.keys(heartFields).filter(k=>a[k]!==b[k]).map(k=>
+      '<span>'+heartFields[k]+' '+heartValue(k,a[k])+' → '+heartValue(k,b[k])+'</span>').join('，');
+    return '升至'+heartRank(l+1)+' · '+gain;
   }
   function heartSet(s,i,l){
     const counts=X.setCounts(s.equip),z=counts.indexOf(4);

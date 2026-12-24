@@ -1112,7 +1112,15 @@ function create({G,read,travelPanel,travelScene,markSection,btn,popup,close,noti
   // Only today's target can enter a fight. Keep the preview out of the save.
   let starId=-1,starDay=-1,starRewardsDay=-1;
   const starArt=id=>`<span class="starBeast starBeast-${id}" aria-hidden="true"></span>`;
-  const starPct=p=>p>0&&p<.001?'不足 0.1%':Math.floor(p*1000)/10+'%';
+  // Do not promote 49.9% to the chest tier. Check the exact boundaries
+  // again, since a stored ratio such as .29 can multiply to 28.999999…
+  function rewardPct(p){
+    if(p>0&&p<.01)return '不足 1%';
+    const whole=Math.floor(p*100);
+    return (p>=(whole+1)/100?whole+1:p<whole/100?whole-1:whole)+'%';
+  }
+  const healthPct=u=>u.hp&&u.hp*100<u.max?'不足 1%':Math.ceil(u.hp*100/u.max)+'%';
+  const healthWidth=u=>100*u.hp/u.max+'%';
   const starWins=h=>B.stars.filter((_,id)=>B.bit(h.wins,id)).length;
   const starBox=h=>h.choice<2?['灵石','玄铁'][h.choice]:G.X.bossGear[h.choice-2].ore;
   const canClaim=()=>G.starReady(read())&&!G.starOwned(read());
@@ -1158,7 +1166,7 @@ function create({G,read,travelPanel,travelScene,markSection,btn,popup,close,noti
     const boxPanel=heading('半血宝匣 · '+starBox(h),'<b>'+(h.box?'已发放':unavailable||'可预选')+'</b>')+
       (h.box?tip('今日宝匣已发放，明日可重新选择。'):unavailable?'':
         '<div class="yStarBoxes">'+choices+'</div>'+tip('首次达到 50% 时发放并锁定。击败过的世界首领，可选其专属锻材 1 份。'));
-    const table=heading(G.realms[h.realm]+'期 · 累计奖励','<b>今日最高 '+starPct(h.best)+'</b>')+
+    const table=heading(G.realms[h.realm]+'期 · 累计奖励','<b>今日最高 '+rewardPct(h.best)+'</b>')+
       starNext(h)+'<div class="yStarTable">'+rows+'</div>'+
       tip('只计首领本体伤害。刷新当日最高档时自动补发差额。50% 及以上各档已含宝匣，重复挑战不重发。');
     open('今日悬赏 · '+B.stars[h.id].name,(boxFirst?boxPanel+table:table+boxPanel)+tray(act('close','返回悬赏',0,'main')));
@@ -1211,7 +1219,7 @@ function create({G,read,travelPanel,travelScene,markSection,btn,popup,close,noti
     const boxStatus=h.box?'已发放':b.raid||s.lv<9?'查看 ›':'预选 ›';
     const boxHint=h.box?'':s.lv<9?'筑基期开放':b.raid?'收起战报后可选':'今日首次达 50% 发放并锁定';
     const prize=today?`<div class="yStarPrize">
-      <div class="yWorldRow"><strong>今日最高 ${starPct(h.best)}</strong>${act('starRewards','奖励详情 ›',0,'yWorldLink')}</div>
+      <div class="yWorldRow"><strong>今日最高 ${rewardPct(h.best)}</strong>${act('starRewards','奖励详情 ›',0,'yWorldLink')}</div>
       ${bar(h.best*100)}
       ${act('starRewards',starArt(8)+'<span>半血宝匣 · '+starBox(h)+(boxHint?'<small>'+boxHint+'</small>':'')+'</span><span>'+boxStatus+'</span>',1,'yStarBoxLink')}
       ${starNext(h)}
@@ -1227,7 +1235,7 @@ function create({G,read,travelPanel,travelScene,markSection,btn,popup,close,noti
           <p><b>${star.move} · 每 3 轮 · 至第 ${B.huntRounds-3} 轮</b>　${B.bossGuide?.(4,id)||star.hint}</p>
           ${halfPreview(4,id,true)}
           ${variant?'<p><b>变招</b>　'+variant+'</p>':''}
-          <small>破招后下轮首领承伤 +25%，失手则遭追击。<br>第 11、21 轮增攻至 +25%、+50%，半血再加 50%。</small>
+          <small>破招后下轮首领承伤 +25%，失手则遭追击。<br>第 11、21 轮增攻至 +25%、+50%，半血再加 ${B.huntRage()}%。</small>
           ${b.party.length?'<p>'+starAdvice(id,order,ids)+'</p>':''}
         </details>
       </section>
@@ -1372,7 +1380,7 @@ function create({G,read,travelPanel,travelScene,markSection,btn,popup,close,noti
     if(!practice)return;
     nav(4);report();
   }
-  const percentLost=m=>B.progress(m)>0&&B.progress(m)<.001?'不足 0.1%':Math.floor(1000*B.progress(m))/10+'%';
+  const percentLost=m=>rewardPct(B.progress(m));
   function moveReport(m){
     if(m.kind===4)return ' · 破招 '+m.hunt.breaks+' 次';
     const q=m.moves;
@@ -1415,14 +1423,14 @@ function create({G,read,travelPanel,travelScene,markSection,btn,popup,close,noti
     }).join('');
     return `<details class="yCastReport"><summary>招式统计 · 施放次数</summary>${rows}</details>`;
   }
-  function halfPreview(kind,id,star=false){
-    const text=B.halfGuide?.(kind,id);
+  function halfPreview(kind,id,star=false,m){
+    const text=B.halfGuide?.(kind,id,m);
     if(!text)return '';
     const line=safe(text).replace(/^([^　]+)　/,'<b>$1</b>　');
     return star?'<p>'+line+'</p>':tip(line);
   }
   function halfReport(m){
-    if(m.legend?.half)return '<div class="yBurstReport"><strong>半血绝招 · '+safe(B.halfMove(m.kind,m.target).name)+
+    if(m.legend?.half)return '<div class="yBurstReport"><strong>半血绝招 · '+safe(B.halfMove(m.kind,m.target,m).name)+
       '</strong>第 '+m.legend.half+' 轮已施放，本场只触发一次。</div>';
     if(m.oath?.phase===3)return '<div class="yBurstReport" data-state="lost">旧版战报 · 首领遁走。'+
       (m.drill?'试阵不消耗次数。':'已造成的本体伤害仍计入奖励。')+'</div>';
@@ -1518,7 +1526,7 @@ function create({G,read,travelPanel,travelScene,markSection,btn,popup,close,noti
     const move=(B.bossTell(m)?.name||B.stars[m.target].move)+' · '+B.huntHint(m);
     if(m.cap===B.oldHuntRounds)return tip(move+' 第 3、6、9 轮末判定，破招后下一轮首领承伤 +25%。');
     return tip(move+' 每 3 轮判定一次，至第 '+(m.cap-3)+' 轮。破招后下一轮首领承伤 +25%，失手则下轮追击一人，威力 +50%。')+
-      tip('基础攻击 '+n(m.power)+' · 当前增攻 +'+B.huntPressure(m.turn,m.hp,m.max)+'%。第 11 轮增攻 25%，第 21 轮升至 50%，剩余气血不高于一半时再加 50%。')+
+      tip('基础攻击 '+n(m.power)+' · 当前增攻 +'+B.huntPressure(m.turn,m.hp,m.max,m)+'%。第 11 轮增攻 25%，第 21 轮升至 50%，剩余气血不高于一半时再加 '+B.huntRage(m)+'%。')+
       tip('第 '+m.cap+' 轮「七曜天陨」攻击全队，威力比平时的群攻提高 50%。');
   }
   function raidDetails(m){
@@ -1534,9 +1542,9 @@ function create({G,read,travelPanel,travelScene,markSection,btn,popup,close,noti
     open(B.nameOf(m)+' · 战况',heading('第 '+m.turn+' / '+m.cap+' 轮',star?'每日悬赏':m.drill?'免费试阵':'正式挑战')+
       tip('首领气血 '+n(m.hp)+' / '+n(m.max)+' · 全队累计伤害 '+n(B.damageTotal(m))+' · 奖励进度 '+percentLost(m))+
       (m.status?tip(m.team.filter(u=>u.hp).length+' / '+m.team.length+' 人生还')+teamStats(m):'')+
-      (m.legend?.half===0&&!m.status?halfPreview(m.kind,m.target):halfReport(m))+
-      (m.legend&&B.bossGuide?tip(B.bossGuide(m.kind,m.target)):'')+
-      (star?starMechanics(m):m.rules===75?tip('基础攻击 '+n(m.power)+' · 气血阶段增攻 +'+B.stageRaise(m.moves.reached)+'%'):'')+
+      (m.legend?.half===0&&!m.status?halfPreview(m.kind,m.target,false,m):halfReport(m))+
+      (m.legend&&B.bossGuide?tip(B.bossGuide(m.kind,m.target,m)):'')+
+      (star?starMechanics(m):m.rules===75?tip('基础攻击 '+n(m.power)+' · 气血阶段增攻 +'+B.stageRaise(m.moves.reached,m)+'%'):'')+
       (variant?tip('变招 · '+variant):'')+
       (B.ordered(m)?showOrder(m.target,m.team.map(u=>u.id),!!star):'')+
       card(m.team.map(u=>row(slotName(u)+(u.id>=0&&B.strategies[u.plan]?' · '+B.strategies[u.plan]:''),
@@ -1626,7 +1634,6 @@ function create({G,read,travelPanel,travelScene,markSection,btn,popup,close,noti
     const star=m.kind===4?B.stars[m.target]:null,alreadyFinished=!!m.status;
     const spec=star?null:B.signature(m.target),moves=star?[]:B.bossMoves(m.target);
     const set=(el,msg)=>{if(el.textContent!==msg)el.textContent=msg};
-    const pct=u=>Math.ceil(1000*u.hp/u.max)/10+'%';
     let turn=-1,combo='',result=false,shown,queued,ready=false,after=false,spot;
     // The committed raid may be a full round ahead. Show the interrupt
     // at its own wind-up, then read damage only from its contact snapshot.
@@ -1759,13 +1766,13 @@ function create({G,read,travelPanel,travelScene,markSection,btn,popup,close,noti
       }
       set(round,'第 '+turn+' / '+m.cap+' 轮');
       if(power){
-        const raise=B.huntPressure(turn,m.hp,m.max);
+        const raise=B.huntPressure(turn,m.hp,m.max,m);
         set(power,raise?'增攻 +'+raise+'%':'每日悬赏');
         power.classList.toggle('enraged',raise>0);
       }
-      boss.style.width=pct(m);
+      boss.style.width=healthWidth(m);
       if(!star)gates.forEach((gate,i)=>{gate.hidden=i<m.moves.reached});
-      set(health,'气血 '+pct(m));set(progress,'累计伤害 '+percentLost(m));
+      set(health,'气血 '+healthPct(m));set(progress,'累计伤害 '+percentLost(m));
       barrier.hidden=!m.shield&&!m.minions;
       if(!barrier.hidden)set(barrier,m.shield?'护盾 '+n(m.shield):(star?'地影 ':'树卫 ')+n(m.minions));
       chips.forEach(({el,bar,hp},i)=>{
@@ -1773,8 +1780,8 @@ function create({G,read,travelPanel,travelScene,markSection,btn,popup,close,noti
           m.kind===0&&m.target===8&&m.legend?.stack===i+1;
         el.classList.toggle('acting',action?.slot===i);
         el.classList.toggle('locked',locked);el.classList.toggle('down',!u.hp);
-        bar.style.width=pct(u);
-        set(hp,!u.hp?'倒下':u.frozen?'冰封':pct(u));
+        bar.style.width=healthWidth(u);
+        set(hp,!u.hp?'倒下':u.frozen?'冰封':healthPct(u));
         el.setAttribute('aria-label',slotName(u)+(locked?' 已锁定':'')+' 气血 '+n(u.hp)+' / '+n(u.max));
       });
       clocks.forEach((el,i)=>{
@@ -1816,7 +1823,7 @@ function create({G,read,travelPanel,travelScene,markSection,btn,popup,close,noti
     const bars=ui.querySelectorAll('.yBar>i'),hp=ui.querySelectorAll('.yLineup small');
     const log=get('.yLog'),controls=get('.yControls');
     const text=(el,value)=>{if(el.textContent!==value)el.textContent=value};
-    const fill=(bar,u)=>{bar.style.width=100*u.hp/u.max+'%'};
+    const fill=(bar,u)=>{bar.style.width=healthWidth(u)};
     const tell=get('#yTell'),marks=ui.querySelectorAll('.yGates>b');
     function showMove(m){
       if(!tell||!m.moves)return;
@@ -1842,7 +1849,7 @@ function create({G,read,travelPanel,travelScene,markSection,btn,popup,close,noti
         warn.hidden=m.status||!B.surgeAt(m);
         if(!warn.hidden)text(warn,'下一轮 · '+B.bosses[m.target][2]+'引动天威，全队额外受创 '+(m.difficulty===2?23:15)+'% 气血。'+(m.charge>=3?'合击将自动抵消。':''));
         text(round,m.turn+' / '+m.cap+' 轮');
-        fill(bars[0],m);text(health,n(m.hp)+' / '+n(m.max)+(m.moves?' · '+Math.ceil(1000*m.hp/m.max)/10+'%':''));
+        fill(bars[0],m);text(health,n(m.hp)+' / '+n(m.max)+(m.moves?' · '+healthPct(m):''));
         const barrier=m.shield?'护盾 '+n(m.shield):m.minions?'树卫 '+n(m.minions):'';
         text(state,m.formation!==undefined?barrier||'变阵':m.kind===0?'累计 '+n(B.damageTotal(m))+' · '+percentLost(m):outcomes[m.status]);
         const obstacle=get('.yObstacle');

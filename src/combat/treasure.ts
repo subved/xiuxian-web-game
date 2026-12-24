@@ -1,3 +1,6 @@
+import {wholeRate,halfRate} from './rounding';
+export {wholeRate,halfRate};
+
 // The battle owns its counters. A frozen kit is never rebuilt from the profile
 // when resuming a dungeon or party battle, including after a formation change.
 interface Power {
@@ -12,7 +15,7 @@ interface Echo {
   until?:number; shell?:number; ring?:number; robe?:number; face?:number;
   spent?:true; owed?:true; last?:number;
 }
-export interface Kit {artifact:number;art:Power;echo?:Echo;skin?:true;soul:boolean}
+export interface Kit {balance?:117;artifact:number;art:Power;echo?:Echo;skin?:true;soul:boolean}
 interface Room {turn:number;round:number;cd:number[];hp:number}
 interface Actor {atk:number;hp:number}
 interface Target {sealed?:boolean;frozen?:boolean;spell?:number;flip?:number;mirrored?:boolean;afterBoss?:boolean}
@@ -35,6 +38,7 @@ const permitted=[
 ];
 export function validTreasure(x:Kit,round:number){
   const a=x.art,i=x.artifact,e=x.echo;
+  if(x.balance!==undefined&&x.balance!==117)return false;
   if(x.skin!==undefined&&(x.skin!==true||i<0))return false;
   if(i===-1)return e===undefined&&a.form===undefined;
   // The first five legacy snapshots had no form. Preserve their remaining
@@ -86,6 +90,20 @@ export function deflect(x:Kit,r:number,kind:'freeze'|'seal'|'delay'){
   e.next=r+a.period;
   return true;
 }
+// Apply the form and any duplicate penalty before rounding. Older fights
+// resume with the original coefficient until the next loadout is frozen.
+export function swordRate(a:Power,first:boolean,rounded=true){
+  const value=a.blade*(a.form===2?3.6:first?1.8:.7);
+  return rounded?wholeRate(value):value;
+}
+export function soulRate(a:Power,rounded=true){
+  const value=a.strike*(a.form===1?2.3:.85);
+  return rounded?wholeRate(value):value;
+}
+export function shadowRate(a:Power,slot:number,duplicate:boolean,rounded=true){
+  const value=(slot===0?a.blade:slot===1?a.guard:slot===2?a.heal:a.ring)*(duplicate?.75:1);
+  return !rounded?value:slot===1||slot===2?halfRate(value):wholeRate(value);
+}
 export function treasureSupport(x:Kit,b:Room,p:Actor,critical:boolean,target:Target,active:number[],aid:Aid){
   const i=x.artifact,a=x.art,f=a.form??0,t=b.turn,r=b.round;
   const hit=(name:string,k:number)=>{aid.damage+=Math.round(p.atk*k);aid.notes.push(name)};
@@ -111,8 +129,8 @@ export function treasureSupport(x:Kit,b:Room,p:Actor,critical:boolean,target:Tar
   switch(i){
     case 0: {
       if(!critical)break;
-      if(f===1){hit('先声',a.blade*(e.count?.7:1.8));e.count=1}
-      else if(f===2){if(cycle(e,3))hit('三雷归一',a.blade*3.6)}
+      if(f===1){hit('先声',swordRate(a,!e.count,x.balance===117));e.count=1}
+      else if(f===2){if(cycle(e,3))hit('三雷归一',swordRate(a,false,x.balance===117))}
       else hit('诛仙',a.blade);
       break;
     }
@@ -130,8 +148,11 @@ export function treasureSupport(x:Kit,b:Room,p:Actor,critical:boolean,target:Tar
     case 3:{
       if(r%a.period)break;
       if(!f)hit('摄魂',a.strike);
-      else if(f===1){if(cycle(e,2))hit('群猎',a.strike*2.3);else aid.notes.push('群猎潜伏')}
-      else if(!cycle(e,2)){hit('借明日',a.strike*.85);hit('双魂',a.strike*.85)}
+      else if(f===1){if(cycle(e,2))hit('群猎',soulRate(a,x.balance===117));else aid.notes.push('群猎潜伏')}
+      else if(!cycle(e,2)){
+        const rate=soulRate(a,x.balance===117);
+        hit('借明日',rate);hit('双魂',rate);
+      }
       break;
     }
     case 4:{
@@ -162,15 +183,15 @@ export function treasureSupport(x:Kit,b:Room,p:Actor,critical:boolean,target:Tar
       if(turn===0&&f===1||turn===2&&f!==1)shadow(a.a,false);
       if(turn===0)shadow(a.b,a.b===a.a);
       function shadow(slot:number,duplicate:boolean){
-        const k=duplicate?.75:1;
+        const rate=shadowRate(a,slot,duplicate,x.balance===117);
         switch(slot){
-          case 0:hit('剑影',a.blade*k);break;
+          case 0:hit('剑影',rate);break;
           case 1:
-            aid.guard*=1-a.guard*k;
-            if(duplicate)e.robe=a.guard*k;
+            aid.guard*=1-rate;
+            if(duplicate)e.robe=rate;
             aid.notes.push('袍影');break;
-          case 2:aid.healing+=a.heal*k;aid.notes.push('佩影');break;
-          case 3:e.ring=(e.ring??0)+a.ring*k;aid.notes.push('凝戒影');break;
+          case 2:aid.healing+=rate;aid.notes.push('佩影');break;
+          case 3:e.ring=(e.ring??0)+rate;aid.notes.push('凝戒影');break;
         }
       }
       break;

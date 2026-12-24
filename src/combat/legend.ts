@@ -7,8 +7,8 @@ export function bossTell(m:Match) {
   if(!m.legend)return;
   return m.kind===4?starTell(m):worldTell(m);
 }
-export function bossGuide(kind:number,id:number){
-  return kind===4?starGuide(id):kind===0?worldGuide(id):'';
+export function bossGuide(kind:number,id:number,m?:Match){
+  return kind===4?starGuide(id,m):kind===0?worldGuide(id,m):'';
 }
 // A missing record identifies an old, already-open encounter. Never retrofit a
 // new mechanic into it on load. Action views and display speed are transient.

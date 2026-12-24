@@ -110,6 +110,8 @@ test('旧版进行中的战斗只补一次配置。保留出战顺序、冷却�
   Object.assign(m.moves,{style:-1,potency:0,reached:1});
   const {active,sect,factors,cd}=m.magic;cd[4]=2;m.magic={active,sect,factors,cd};m.auto=false;
   s.active=[];const t=reload(s),r=t.bonds.raid;
+  assert.equal(r.magic.balance,undefined);assert.equal(t.run.fighter.balance,undefined);
+  assert.equal(t.run.fighter.stats.critDmg,G.stats(t).critDmg+10);
   assert.deepEqual(r.magic.active,active);assert.equal(r.magic.cd[4],2);assert.equal(r.hp,m.hp);
   assert.equal(r.teamDamage,m.teamDamage);assert.deepEqual(r.moves,m.moves);assert.deepEqual(reload(t),t);
   assert.ok(t.run.fighter);assert.ok(completeRaid(t));assert.equal(t.bonds.worldDay,s.bonds.worldDay);
@@ -150,7 +152,7 @@ test('八位首领的实战和试阵全额结算功法与御灵协战，御灵�
     const roll=()=>((f.seed=(Math.imul(f.seed,1664525)+1013904223)>>>0)/4294967296);
     for(const t of [1,2]){
       const p=f.stats,crit=roll()<p.crit/100?p.critDmg/100:1;
-      const skill=t===1?G.spells[1].mul*(f.factors[1]/1000):0;
+      const skill=t===1?Math.round(G.spells[1].mul*f.factors[1]/10+1e-8)/100:0;
       const weapon=Math.max(1,Math.round(p.atk*(1+skill)*crit*(.94+.12*roll())-Math.round(B.v74WorldPower(id)*.9)));
       const support=t===2?Math.round(p.atk*pet)+(f.kit.mastered?2:1)*Math.round(p.atk*passive.summon):0;
       // The formation buff now precedes the hero and faster allies can

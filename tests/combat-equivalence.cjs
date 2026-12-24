@@ -31,6 +31,25 @@ function legacySnapshot(s){
   }
   return {...s,bonds:old};
 }
+// V20.65 saved the original 160% base critical damage and had no
+// version markers. Rebuild only the fixture input, never the replay output.
+function originalFighter(f){
+  if(f?.balance===117){
+    assert.equal(f.kit.balance,117);
+    delete f.balance;delete f.kit.balance;
+    f.stats.critDmg+=10;
+  }
+  return f;
+}
+// Auto-repeat equips a new fighter at every restart. Keep all 180 seconds
+// on the historical rules, including runs started inside G.advance().
+function originalRun(run){
+  let fighter=originalFighter(run.fighter);
+  Object.defineProperty(run,'fighter',{
+    get(){return fighter},
+    set(next){fighter=originalFighter(next)}
+  });
+}
 function compare(folder,legacy=false){
   const G=require(path.resolve(folder,'world.js')),B=G.Bonds,hash=createHash('sha256');
   let duels=0,rounds=0;
@@ -98,7 +117,7 @@ function compare(folder,legacy=false){
     else if('sameSexRomance' in s)s.sameSexRomance=true;
     s.lv=18+9*(i%7);s.stones=5000000;G.join(s,i%5);
     for(const a of G.schoolArts[i%5])G.learn(s,a.id);
-    G.start(s,0);G.setSpeed(s,i%2?1:3);
+    G.start(s,0);originalRun(s.run);G.setSpeed(s,i%2?1:3);
     // Before V20.113 a pending choice suppressed the first-clear event roll.
     // Recreate that condition only on historical builds so the same seed
     // still exercises identical combat and loot on both sides of the replay.
@@ -122,6 +141,7 @@ function compare(folder,legacy=false){
       for(let k=0;k<B.links.length;k++)B.joint(a,k);
       if(B.huntInfo&&(mode===1||mode===2))require('./legacy-party.cjs')(G,a,mode);
       else assert.ok(B.begin(G,a,mode,mode===0?i%7:mode===3?a.bonds.party[0]:7));
+      originalFighter(a.bonds.raid.magic);
       duels++;
       // V20.65 predates the independent companion cooldowns and boss triggers.
       // Rebuild that starting save before taking the first actual action.

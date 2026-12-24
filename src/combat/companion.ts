@@ -1,4 +1,5 @@
-import type {Match,Unit,World} from '../affinity/model';
+import {legacyBalance,type Match,type Unit,type World} from '../affinity/model';
+import {wholeRate,halfRate} from './rounding';
 import {roster} from '../affinity/roster';
 
 // A named variant shares the underlying spell's coefficients, cooldown and
@@ -66,18 +67,23 @@ function signatureText(id:number) {
 }
 const rate=.75;
 type Art=World['spells'][number];
+// The same coefficient is used by the preview and the action. A conditional
+// heal rounds the combined amount once. Its tooltip shows only the difference.
+const hitRate=(value:number)=>wholeRate(value*rate);
+const aidRate=(value:number)=>halfRate(value*rate);
 function description(sp:Art){
   const pct=(n:number)=>Math.round(n*10000)/100+'%';
-  const parts=['追加攻击的 '+pct(sp.mul*rate)+' 伤害'];
+  const extra=(v:number)=>pct(aidRate(sp.heal+v)-aidRate(sp.heal));
+  const parts=['追加攻击的 '+pct(hitRate(sp.mul))+' 伤害'];
   if(sp.opening)parts.push('敌方气血过半时追加伤害提高 '+pct(sp.opening));
   if(sp.execute)parts.push('敌方半血及以下时追加伤害提高 '+pct(sp.execute));
-  if(sp.burn)parts.push('灼烧两轮，每轮造成攻击的 '+pct(sp.burn*rate)+' 伤害');
+  if(sp.burn)parts.push('灼烧两轮，每轮造成攻击的 '+pct(hitRate(sp.burn))+' 伤害');
   if(sp.kindle)parts.push('对灼烧目标的追加伤害提高 '+pct(sp.kindle));
-  if(sp.heal)parts.push('为危者回复自身气血上限的 '+pct(sp.heal*rate));
-  if(sp.rescue)parts.push('危者不足半血时再回复 '+pct(sp.rescue*rate));
-  if(sp.leech)parts.push('命中灼烧目标时再回复 '+pct(sp.leech*rate));
-  if(sp.guard)parts.push('敌方下次行动时自身减伤 '+pct(sp.guard*rate));
-  if(sp.reflect)parts.push('敌方下次行动时反震所受伤害的 '+pct(sp.reflect*rate));
+  if(sp.heal)parts.push('为气血比例最低的队员回复施术者气血上限的 '+pct(aidRate(sp.heal)));
+  if(sp.rescue)parts.push('目标不足半血时额外回复施术者气血上限的 '+extra(sp.rescue));
+  if(sp.leech)parts.push('命中灼烧目标时额外回复施术者气血上限的 '+extra(sp.leech));
+  if(sp.guard)parts.push('敌方下次行动时自身减伤 '+pct(aidRate(sp.guard)));
+  if(sp.reflect)parts.push('敌方下次行动时反震所受伤害的 '+pct(hitRate(sp.reflect)));
   if(sp.stun)parts.push('每三轮的群攻或蓄势时可封招，全队传承每轮限一人封招');
   return parts.join('，');
 }
@@ -113,15 +119,20 @@ export function companionEffect(G:World,m:Match,u:Unit,low:Unit,kind:Skill,choic
   const e={mul:1,heal:0,guard:0,stun:false,reflect:0,protect:0,burn:ember?.damage??0};
   if(ember&&!--ember.turns)delete arts.ember;
   if(kind===2){
-    const variant=t.spells[choice]!,sp=G.spells[typeof variant==='number'?variant:variant[0]]!;
+    const prior=legacyBalance(m),spells=prior&&G.legacySpells||G.spells;
+    const variant=t.spells[choice]!,sp=spells[typeof variant==='number'?variant:variant[0]]!;
     const hot=(sp.kindle||sp.leech)&&(ember||burning(m));
     const bonus=m.hp*2>m.max?sp.opening:sp.execute;
-    e.mul+=sp.mul*rate*(1+(bonus??0))*(1+(hot?sp.kindle??0:0));
-    e.heal=u.max*rate*(sp.heal+(low.hp*2<low.max?sp.rescue??0:0)+(hot?sp.leech??0:0));
+    const heal=sp.heal+(low.hp*2<low.max?sp.rescue??0:0)+(hot?sp.leech??0:0);
+    e.mul+=(prior?sp.mul*rate:hitRate(sp.mul))*(1+(bonus??0))*(1+(hot?sp.kindle??0:0));
+    e.heal=prior?u.max*rate*heal:u.max*aidRate(heal);
     e.stun=!!sp.stun;
-    e.protect=(sp.guard??0)*rate;
-    e.reflect=(sp.reflect??0)*rate;
-    if(sp.burn)arts.ember={damage:Math.max(1,Math.round(u.atk*sp.burn*rate)),turns:2};
+    e.protect=prior?(sp.guard??0)*rate:aidRate(sp.guard??0);
+    e.reflect=prior?(sp.reflect??0)*rate:hitRate(sp.reflect??0);
+    if(sp.burn){
+      const burn=prior?u.atk*sp.burn*rate:u.atk*hitRate(sp.burn);
+      arts.ember={damage:Math.max(1,Math.round(burn)),turns:2};
+    }
   }
   function add(b:Bonus){
     if(b.damage)e.mul*=1+b.damage/100;

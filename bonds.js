@@ -142,6 +142,11 @@ var YunBuild = (function(exports) {
     };
   }
   const pendingArrival = 1, archivedArrival = 2;
+  function legacyBalance(m) {
+    var _a;
+    const book2 = (_a = m == null ? void 0 : m.magic) != null ? _a : m == null ? void 0 : m.archived;
+    return !!book2 && book2.balance === void 0;
+  }
   function create(s) {
     return {
       version: 2,
@@ -398,6 +403,7 @@ var YunBuild = (function(exports) {
     giftValue,
     give,
     grade,
+    legacyBalance,
     letter,
     marriage,
     meet,
@@ -478,7 +484,7 @@ var YunBuild = (function(exports) {
   };
   const stars$1 = [
     { name: "心月狐", speed: 105, move: "双月镜", hint: "首领行动前、后各有一名队员出手命中本体。", advice: "剑修先手破前镜，主角后手破后镜。" },
-    { name: "角木蛟", speed: 102, move: "逆鳞甲", hint: "打碎上一轮末生成的护盾，盾量为首领气血上限的 1.6%。", advice: "为输出道友设置「破盾留招」，有盾时再放专属。" },
+    { name: "角木蛟", speed: 102, move: "逆鳞甲", hint: "打碎上一轮末生成的护盾，盾量为首领气血上限的 1.5%。", advice: "为输出道友设置「破盾留招」，有盾时再放专属。" },
     { name: "亢金龙", speed: 108, move: "雷印", hint: "锁定累计输出最高者。打断雷击，或让目标存活且本击扣血不超过自身上限的 15%。", advice: "可用封招打断，也可提前叠盾，保护被点名的输出。" },
     { name: "房日兔", speed: 113, move: "踏日", hint: "在它行动前，至少一名队员出手命中本体，截断奔月。", advice: "阵修 115、法修 125 都有机会抢先。" },
     { name: "氐土貉", speed: 91, move: "遁地", hint: "上一轮末出现两道地影，本轮结束前全部清除。", advice: "将高输出道友改为「先清小怪」，其余人继续集火。" },
@@ -499,7 +505,8 @@ var YunBuild = (function(exports) {
     };
   }
   const huntTrial = (turn2, cap = huntRounds) => turn2 > 0 && turn2 < cap && turn2 % 3 === 0;
-  const huntPressure = (turn2, hp = 1, max = 1) => (turn2 >= 21 ? 50 : turn2 >= 11 ? 25 : 0) + (hp * 2 <= max ? 50 : 0);
+  const huntRage = (m) => legacyBalance(m) ? 50 : 55;
+  const huntPressure = (turn2, hp = 1, max = 1, m) => (turn2 >= 21 ? 50 : turn2 >= 11 ? 25 : 0) + (hp * 2 <= max ? huntRage(m) : 0);
   const huntPunish = (m, turn2) => {
     var _a;
     return m.cap === huntRounds && m.kind === 4 && huntTrial(turn2 - 1, m.cap) && !((_a = m.hunt) == null ? void 0 : _a.exposed);
@@ -509,7 +516,7 @@ var YunBuild = (function(exports) {
     if (m.cap === huntRounds && turn2 === m.cap) return "七曜天陨";
     return huntPunish(m, turn2) ? "追击" : "";
   }
-  const huntHint = (m) => m.legend ? starTell(m).hint : m.cap === oldHuntRounds && m.target === 1 ? "打碎上一轮末生成的护盾，盾量为首领气血上限的 4%。" : stars$1[m.target].hint;
+  const huntHint = (m) => m.legend ? starTell(m).hint : m.target === 1 ? "打碎上一轮末生成的护盾，盾量为首领气血上限的 " + (m.cap === oldHuntRounds ? 4 : armorRate(m) / 10) + "%。" : stars$1[m.target].hint;
   const huntOrder = (id, ids) => orderBySpeed(stars$1[id].speed, ids);
   const priorities = ["身法最快", "防御最高", "攻击最高", "累计治疗最高", "身法最慢", "气血上限最高", "累计伤害最高"];
   function huntVariant(day2, id) {
@@ -537,10 +544,12 @@ var YunBuild = (function(exports) {
     }
     return live.reduce((a, b) => score(a) >= score(b) ? a : b);
   }
+  const armorRates = (m) => legacyBalance(m) ? [16, 22, 28] : [15, 20, 30];
   const armorRate = (m) => {
     var _a, _b;
-    return 16 + 6 * ((_b = (_a = m.legend) == null ? void 0 : _a.stack) != null ? _b : 0);
+    return armorRates(m)[(_b = (_a = m.legend) == null ? void 0 : _a.stack) != null ? _b : 0];
   };
+  const reboundPercent = (m) => legacyBalance(m) ? 1.2 : 1;
   const shield = (m) => Math.round(m.max * (m.cap === oldHuntRounds ? 0.04 : armorRate(m) / 1e3));
   const shadow = (m) => Math.round(m.max * (m.cap === oldHuntRounds ? 35e-4 : 15e-4));
   const shades = (m) => {
@@ -550,17 +559,23 @@ var YunBuild = (function(exports) {
   const leader = (m) => m.team.indexOf(m.team.filter((u) => u.hp > 0).reduce((a, b) => a.dealt >= b.dealt ? a : b));
   const guide = [
     "先后手各命中一次。破镜后依次改为前后都用招式、都用普攻。失手回双月镜。",
-    "轮末前破盾。连续击碎时，盾量从气血上限的 1.6% 升至 2.2%、2.8%。失手后回到 1.6%。",
-    "锁定输出最高者，打断或存活且本击损血不超 15% 即破。每轮蓄一珠，打断雷印可减一珠。满三珠后改放天劫，威力 +32%，全队无损或打断才破。打断天劫可反噬首领 1.2% 气血。",
+    "",
+    // See starGuide for the encounter's shield tiers.
+    "锁定输出最高者，打断或存活且本击损血不超 15% 即破。每轮蓄一珠，打断雷印可减一珠。满三珠后改放天劫，威力 +32%，全队无损或打断才破。",
     "首招要抢先命中。截住后须抢先施招，失手后改在它身后用招式追击。",
     "先清两道地影。下次地影模仿本次破招轮命中本体的招式次数，最少一道、最多三道。只有一道时也可三次招式命中本体逼出。",
     "护盾吸收或火浪后有效治疗。挡住后改考治疗，救回后改考护盾，失手回灼心。",
     "首招靠毒或灼烧显形。深潜时近三轮中两轮持续伤害，且本轮后手招式命中。失手后可用两招命中破浮痕，直到持续伤害再把它逼入深潜。"
   ];
-  const starGuide = (id) => {
+  function starGuide(id, m) {
     var _a;
+    if (id === 1) {
+      const [first, second, third] = armorRates(m).map((v) => v / 10);
+      return "轮末前破盾。连续击碎时，盾量从气血上限的 " + first + "% 升至 " + second + "%、" + third + "%。失手后回到 " + first + "%。";
+    }
+    if (id === 2) return guide[id] + "打断天劫可反噬首领 " + reboundPercent(m) + "% 气血。";
     return (_a = guide[id]) != null ? _a : "";
-  };
+  }
   function validStarLegend(m) {
     var _a, _b;
     const v = m.legend;
@@ -589,7 +604,7 @@ var YunBuild = (function(exports) {
   const starStrike = (m) => lightning(m) && huntTrial(m.turn, m.cap) ? 1.32 : 1;
   const starRebound = (m) => {
     var _a;
-    return lightning(m) && ((_a = m.hunt) == null ? void 0 : _a.mark) !== void 0 ? Math.min(m.hp, Math.round(m.max * 0.012)) : 0;
+    return lightning(m) && ((_a = m.hunt) == null ? void 0 : _a.mark) !== void 0 ? Math.min(m.hp, Math.round(m.max * (reboundPercent(m) / 100))) : 0;
   };
   function starTell(m) {
     var _a;
@@ -617,7 +632,7 @@ var YunBuild = (function(exports) {
       case 2:
         return tell(
           lightning(m) ? "万雷天劫" : "雷印",
-          lightning(m) ? "雷击增强 32%。全队本击无损，或打断反噬首领 1.2% 气血。" : "锁定输出最高者。打断或让目标存活且本击损血不超 15%。",
+          lightning(m) ? "雷击增强 32%。全队本击无损，或打断反噬首领 " + reboundPercent(m) + "% 气血。" : "锁定输出最高者。打断或让目标存活且本击损血不超 15%。",
           "雷珠 " + stack + " / 3"
         );
       case 3:
@@ -932,17 +947,22 @@ var YunBuild = (function(exports) {
     move$1("余火焚骨", 15),
     move$1("逆流潜袭", 18, "wounded", 1, 8)
   ];
-  function halfMove(kind, id) {
-    return kind === 0 ? world[id] : kind === 4 ? stars[id] : void 0;
+  function quantize(a) {
+    return a && { ...a, percent: Math.round(a.percent / 5) * 5 };
   }
-  function halfGuide(kind, id) {
-    const a = halfMove(kind, id);
+  const worldMoves = world.map(quantize), starMoves = stars.map(quantize);
+  function halfMove(kind, id, m) {
+    const old = legacyBalance(m);
+    return kind === 0 ? (old ? world : worldMoves)[id] : kind === 4 ? (old ? stars : starMoves)[id] : void 0;
+  }
+  function halfGuide(kind, id, m) {
+    const a = halfMove(kind, id, m);
     if (!a) return "";
     const target = a.rank ? ranks[a.rank][0] + "的 " + a.count + " 人" : "全队";
     return "半血 · " + a.name + "　首次降至 50% 或以下且仍存活时，立即额外攻击" + target + "一次，伤害为目标气血上限的 " + a.percent + "%" + (a.splash ? "，其余人受 " + a.splash + "%" : "") + "。可用护盾或减伤抵挡，无法封招。";
   }
   function halfTargets(m) {
-    const { rank, count, percent, splash } = halfMove(m.kind, m.target);
+    const { rank, count, percent, splash } = halfMove(m.kind, m.target, m);
     const live = m.team.map((u, slot) => ({ slot, u })).filter(({ u }) => u.hp > 0);
     if (rank) {
       const score = ranks[rank][1];
@@ -950,20 +970,23 @@ var YunBuild = (function(exports) {
     }
     return live.slice(0, rank && !splash ? count : live.length).map(({ u, slot }, i) => ({ u, slot, percent: !rank || i < count ? percent : splash }));
   }
+  const rootRates = [0, 1, 1.5, 2.5];
+  const rootPercent = (m, n) => legacyBalance(m) ? n * 8 / 10 : rootRates[n];
+  const soulPercent = (m) => legacyBalance(m) ? 1.8 : 2;
   const descriptions = {
     8: "撕咬、扑杀后追猎伤者。下次出手前有效治疗或留盾可挡追猎。",
-    0: "每四轮生出三条树根，每条每轮回复 0.8% 气血。道友「先清小怪」可逐条断根，清光后本体多受 12% 伤害。",
     1: "魔蛟每三轮冰封。凝冰后攻击本体累计六击可免当轮寒潮冰封，施法计两击。",
     2: "半血后出手燃一羽，封招、打断或抵消天威熄一羽。两成血涅槃，每羽回血 10%。",
-    3: "三轮一次引魂，两次行动内封招、打断绝招或抵消天威可驱散。三成血进入幽冥领域，双方损血。",
     4: "每四轮凝聚相当于气血上限 15% 的护盾。落山前破盾可使玄武失衡，气血降至 30% 时弃甲猛攻。",
     5: "每四轮冻结两人并偷走气势，两次行动内打断可夺回，否则加重一击。",
     6: "气血降至 70% 和 35% 时唤出阴阳双鳞。天龙第二次出手前，普攻和招式各命中一次可压制龙息。"
   };
-  const worldGuide = (id) => {
+  function worldGuide(id, m) {
     var _a;
+    if (id === 0) return "每四轮生出三条树根，" + (legacyBalance(m) ? "每条每轮回复 0.8%" : "剩 1 / 2 / 3 根时每轮合计回复 " + rootRates.slice(1).join("% / ") + "%") + " 气血。道友「先清小怪」可逐条断根，清光后本体多受 12% 伤害。";
+    if (id === 3) return "三轮一次引魂，亡魂归位回复 " + soulPercent(m) + "% 气血。两次行动内封招、打断绝招或抵消天威可驱散。三成血进入幽冥领域，双方损血。";
     return (_a = descriptions[id]) != null ? _a : "";
-  };
+  }
   const title = (name, hint, value, hot = false) => ({ name, hint, value, hot });
   const unitName = (u) => u.id < 0 ? "主角" : roster[u.id].name;
   function worldTell(m) {
@@ -975,7 +998,7 @@ var YunBuild = (function(exports) {
       case 8:
         return n ? title("血迹追猎", "下次扑击前治疗或留盾", unitName(m.team[n - 1]), true) : title("狼群围猎", "撕咬后护住伤者", ((_a = m.bossState) == null ? void 0 : _a.howl) ? "狼啸 " + m.bossState.howl + " 次" : "寻踪");
       case 0:
-        return n ? title("盘根汲灵", "每条活根回复 0.8% 气血", n + "/3 根", n === 1) : l.phase ? title("根脉断绝", "本体承伤提高 12%", "已断根") : title("根脉复苏", "优先清怪可以断根", "待生根");
+        return n ? title("盘根汲灵", "每轮合计回复 " + rootPercent(m, n) + "% 气血", n + "/3 根", n === 1) : l.phase ? title("根脉断绝", "本体承伤提高 12%", "已断根") : title("根脉复苏", "优先清怪可以断根", "待生根");
       case 1:
         return l.phase ? title("凝冰", n === 6 ? "本次寒潮不再冰封" : "招式计两击，六击破冰", n + "/6 击", true) : title("玄海寒潮", "凝冰后连击可破冰", "第 " + (Math.floor(m.turn / 3) + 1) * 3 + " 轮");
       case 2:
@@ -1109,7 +1132,10 @@ var YunBuild = (function(exports) {
         if (!stopped) {
           if (t % 4 === 1) m.minions = 3 * rootHp(m);
           syncRoots(m, log);
-          if (l.stack) m.hp = Math.min(m.max, m.hp + Math.round(m.max * 8e-3 * l.stack));
+          if (l.stack) {
+            const heal2 = legacyBalance(m) ? m.max * 8e-3 * l.stack : m.max * rootPercent(m, l.stack) / 100;
+            m.hp = Math.min(m.max, m.hp + Math.round(heal2));
+          }
         }
         break;
       case 1:
@@ -1142,8 +1168,9 @@ var YunBuild = (function(exports) {
             l.stack = 0;
             log("魂散 · 亡魂未能归位");
           } else if (!--l.stack) {
-            m.hp = Math.min(m.max, m.hp + Math.round(m.max * 0.018));
-            log("亡魂归位 · 回复 1.8% 气血");
+            const percent = soulPercent(m);
+            m.hp = Math.min(m.max, m.hp + Math.round(m.max * (percent / 100)));
+            log("亡魂归位 · 回复 " + percent + "% 气血");
           }
         }
         if (!stopped && t % 3 === 0) {
@@ -1253,6 +1280,8 @@ var YunBuild = (function(exports) {
     const chosen = (_a = roles2.map((role) => party.find((i) => roster[i].role === role)).find((i) => i !== void 0)) != null ? _a : party[0];
     return party.map((i) => i === chosen ? plan2 : focus);
   }
+  const wholeRate = (value) => Math.round(value * 100 + 1e-8) / 100;
+  const halfRate = (value) => Math.round(value * 200 + 1e-8) / 200;
   function talent(spells, signatureCd, passive, when, test, bonus2, mastery) {
     return { spells, signatureCd, passive, when, test, bonus: bonus2, mastery };
   }
@@ -1383,18 +1412,21 @@ var YunBuild = (function(exports) {
     return id === 9 || id === 10 ? description2 + "，使敌方虚弱两轮" : description2;
   }
   const rate = 0.75;
+  const hitRate = (value) => wholeRate(value * rate);
+  const aidRate = (value) => halfRate(value * rate);
   function description(sp) {
     const pct = (n) => Math.round(n * 1e4) / 100 + "%";
-    const parts = ["追加攻击的 " + pct(sp.mul * rate) + " 伤害"];
+    const extra = (v) => pct(aidRate(sp.heal + v) - aidRate(sp.heal));
+    const parts = ["追加攻击的 " + pct(hitRate(sp.mul)) + " 伤害"];
     if (sp.opening) parts.push("敌方气血过半时追加伤害提高 " + pct(sp.opening));
     if (sp.execute) parts.push("敌方半血及以下时追加伤害提高 " + pct(sp.execute));
-    if (sp.burn) parts.push("灼烧两轮，每轮造成攻击的 " + pct(sp.burn * rate) + " 伤害");
+    if (sp.burn) parts.push("灼烧两轮，每轮造成攻击的 " + pct(hitRate(sp.burn)) + " 伤害");
     if (sp.kindle) parts.push("对灼烧目标的追加伤害提高 " + pct(sp.kindle));
-    if (sp.heal) parts.push("为危者回复自身气血上限的 " + pct(sp.heal * rate));
-    if (sp.rescue) parts.push("危者不足半血时再回复 " + pct(sp.rescue * rate));
-    if (sp.leech) parts.push("命中灼烧目标时再回复 " + pct(sp.leech * rate));
-    if (sp.guard) parts.push("敌方下次行动时自身减伤 " + pct(sp.guard * rate));
-    if (sp.reflect) parts.push("敌方下次行动时反震所受伤害的 " + pct(sp.reflect * rate));
+    if (sp.heal) parts.push("为气血比例最低的队员回复施术者气血上限的 " + pct(aidRate(sp.heal)));
+    if (sp.rescue) parts.push("目标不足半血时额外回复施术者气血上限的 " + extra(sp.rescue));
+    if (sp.leech) parts.push("命中灼烧目标时额外回复施术者气血上限的 " + extra(sp.leech));
+    if (sp.guard) parts.push("敌方下次行动时自身减伤 " + pct(aidRate(sp.guard)));
+    if (sp.reflect) parts.push("敌方下次行动时反震所受伤害的 " + pct(hitRate(sp.reflect)));
     if (sp.stun) parts.push("每三轮的群攻或蓄势时可封招，全队传承每轮限一人封招");
     return parts.join("，");
   }
@@ -1435,20 +1467,25 @@ var YunBuild = (function(exports) {
     }));
   }
   function companionEffect(G, m, u, low, kind, choice, points) {
-    var _a, _b, _c, _d, _e, _f;
+    var _a, _b, _c, _d, _e, _f, _g, _h;
     const t = talents[u.id], arts = u.arts, ember = arts.ember;
     const e = { mul: 1, heal: 0, guard: 0, stun: false, reflect: 0, protect: 0, burn: (_a = ember == null ? void 0 : ember.damage) != null ? _a : 0 };
     if (ember && !--ember.turns) delete arts.ember;
     if (kind === 2) {
-      const variant2 = t.spells[choice], sp = G.spells[typeof variant2 === "number" ? variant2 : variant2[0]];
+      const prior = legacyBalance(m), spells = prior && G.legacySpells || G.spells;
+      const variant2 = t.spells[choice], sp = spells[typeof variant2 === "number" ? variant2 : variant2[0]];
       const hot = (sp.kindle || sp.leech) && (ember || burning(m));
       const bonus2 = m.hp * 2 > m.max ? sp.opening : sp.execute;
-      e.mul += sp.mul * rate * (1 + (bonus2 != null ? bonus2 : 0)) * (1 + (hot ? (_b = sp.kindle) != null ? _b : 0 : 0));
-      e.heal = u.max * rate * (sp.heal + (low.hp * 2 < low.max ? (_c = sp.rescue) != null ? _c : 0 : 0) + (hot ? (_d = sp.leech) != null ? _d : 0 : 0));
+      const heal2 = sp.heal + (low.hp * 2 < low.max ? (_b = sp.rescue) != null ? _b : 0 : 0) + (hot ? (_c = sp.leech) != null ? _c : 0 : 0);
+      e.mul += (prior ? sp.mul * rate : hitRate(sp.mul)) * (1 + (bonus2 != null ? bonus2 : 0)) * (1 + (hot ? (_d = sp.kindle) != null ? _d : 0 : 0));
+      e.heal = prior ? u.max * rate * heal2 : u.max * aidRate(heal2);
       e.stun = !!sp.stun;
-      e.protect = ((_e = sp.guard) != null ? _e : 0) * rate;
-      e.reflect = ((_f = sp.reflect) != null ? _f : 0) * rate;
-      if (sp.burn) arts.ember = { damage: Math.max(1, Math.round(u.atk * sp.burn * rate)), turns: 2 };
+      e.protect = prior ? ((_e = sp.guard) != null ? _e : 0) * rate : aidRate((_f = sp.guard) != null ? _f : 0);
+      e.reflect = prior ? ((_g = sp.reflect) != null ? _g : 0) * rate : hitRate((_h = sp.reflect) != null ? _h : 0);
+      if (sp.burn) {
+        const burn = prior ? u.atk * sp.burn * rate : u.atk * hitRate(sp.burn);
+        arts.ember = { damage: Math.max(1, Math.round(burn)), turns: 2 };
+      }
     }
     function add2(b) {
       if (b.damage) e.mul *= 1 + b.damage / 100;
@@ -1592,7 +1629,7 @@ var YunBuild = (function(exports) {
   const v74WorldPower = (id) => Math.round(v65WorldPower(id) * 115 / 100);
   const worldPower = (id) => Math.round(v74WorldPower(id) * 1.25);
   const worldDefense = (id) => Math.round(v74WorldPower(id) * 0.9);
-  const stageRaise = (reached) => reached >= 2 ? 50 : reached === 1 ? 25 : 0;
+  const stageRaise = (reached, m) => reached >= 2 ? legacyBalance(m) ? 50 : 55 : reached === 1 ? 25 : 0;
   const firstOre = 8;
   const rewardSteps = [0, 10, 25, 50, 75, 100];
   const stoneRates = [200, 400, 700, 1100, 1600, 2400, 3600, 5e3];
@@ -1875,7 +1912,7 @@ var YunBuild = (function(exports) {
     m.hp -= d;
     if (above && m.hp * 2 <= m.max) {
       if (((_a = m.legend) == null ? void 0 : _a.half) === 0) history.crossed = true;
-      if (m.kind === 4 && m.cap === huntRounds && m.hp > 0) write(m, "半血狂怒 · 首领额外增攻 50%");
+      if (m.kind === 4 && m.cap === huntRounds && m.hp > 0) write(m, "半血狂怒 · 首领额外增攻 " + huntRage(m) + "%");
     }
   }
   function hit(m, u, n, history, swarm = false, replay = false) {
@@ -2094,7 +2131,7 @@ var YunBuild = (function(exports) {
       var _a2, _b2, _c2, _d2;
       if (((_a2 = m.legend) == null ? void 0 : _a2.half) !== 0 || !history.crossed || !m.hp || !alive(m).length) return;
       m.legend.half = t;
-      const targets = halfTargets(m), name = halfMove(m.kind, m.target).name;
+      const targets = halfTargets(m), name = halfMove(m.kind, m.target, m).name;
       const losses = [], counters = [];
       for (const { u, slot, percent } of targets) {
         const entry = history[slot];
@@ -2367,7 +2404,7 @@ var YunBuild = (function(exports) {
     var _a, _b, _c, _d, _e, _f, _g, _h;
     const live = alive(m), strong = t % 3 === 0;
     const hunt = m.kind === 4 && m.cap === huntRounds;
-    const pressure = hunt ? huntPressure(t, m.hp, m.max) : m.rules !== void 0 && z >= 0 ? t >= 11 ? 30 : t >= 6 ? 15 : 0 : 0;
+    const pressure = hunt ? huntPressure(t, m.hp, m.max, m) : m.rules !== void 0 && z >= 0 ? t >= 11 ? 30 : t >= 6 ? 15 : 0 : 0;
     if (!hunt && pressure && (t === 6 || t === 11)) write(m, "首领威压 · 攻击提高 " + pressure + "%");
     if (z === 0 && !pattern) {
       if (t % 4 === 1) m.minions = Math.round(m.max * 0.045);
@@ -2411,7 +2448,7 @@ var YunBuild = (function(exports) {
       if (m.legend) m.legend.stack = m.bleed.slot + 1;
       write(m, "撕咬 · " + user(target) + "流血两轮");
     }
-    const attack2 = m.rules === 75 && m.moves ? m.power * (1 + stageRaise(m.moves.reached) / 100) : m.power;
+    const attack2 = m.rules === 75 && m.moves ? m.power * (1 + stageRaise(m.moves.reached, m) / 100) : m.power;
     for (const v of live) {
       const power = attack2 * (1 + pressure / 100) * (1 + m.phase * 0.18) * (m.weaken ? 0.77 : 1) * (1 - aura) * (m.ward ? 0.96 : 1) * (furious ? 1.18 : 1);
       const slot = m.team.indexOf(v);
@@ -2536,7 +2573,7 @@ var YunBuild = (function(exports) {
       if (last2) last2.view = actionView(m);
     }
     if (q && q.reached > prior && !finished) {
-      if (m.rules === 75) write(m, "首领攻势 · 攻击提高至基础的 " + (100 + stageRaise(q.reached)) + "%");
+      if (m.rules === 75) write(m, "首领攻势 · 攻击提高至基础的 " + (100 + stageRaise(q.reached, m)) + "%");
       for (let i = prior; i < q.reached; i++) write(m, "气血降至 " + thresholds[i] + "% · " + bossMoves(z)[i].name + "蓄势");
     }
     if (q && (m.rules === 74 || m.rules === 75)) {
@@ -2971,6 +3008,7 @@ var YunBuild = (function(exports) {
     huntOrder,
     huntPressure,
     huntPunish,
+    huntRage,
     huntRounds,
     huntStats,
     huntTarget,
@@ -3031,8 +3069,8 @@ var YunBuild = (function(exports) {
     if (!m.legend) return;
     return m.kind === 4 ? starTell(m) : worldTell(m);
   }
-  function bossGuide(kind, id) {
-    return kind === 4 ? starGuide(id) : kind === 0 ? worldGuide(id) : "";
+  function bossGuide(kind, id, m) {
+    return kind === 4 ? starGuide(id, m) : kind === 0 ? worldGuide(id, m) : "";
   }
   function validLegend(m) {
     var _a, _b;
@@ -3514,7 +3552,7 @@ var YunBuild = (function(exports) {
     });
   }
   function validFight(m, b) {
-    var _a, _b, _c, _d;
+    var _a, _b, _c, _d, _e;
     const form = m == null ? void 0 : m.formation;
     const hunt = (m == null ? void 0 : m.kind) === 4;
     const currentWorld = !hunt && ((m == null ? void 0 : m.rules) === 70 || (m == null ? void 0 : m.rules) === 74 || (m == null ? void 0 : m.rules) === 75);
@@ -3535,11 +3573,11 @@ var YunBuild = (function(exports) {
           return sum + ((_a2 = u == null ? void 0 : u.dealt) != null ? _a2 : 0);
         }, 0) || m.team.length < 2 || m.difficulty !== trialLevel || typeof m.drill !== "boolean") return false;
       } else if (!hunt && m.rules !== 56 && m.rules !== 65) return false;
-      if (!a || !num(a.sect, 4, -1) || !Array.isArray(a.active) || a.active.length > 3 || !a.active.every((i) => num(i, 24)) || !unique(a.active) || !vec(a.cd, 25, 10) || !vec(a.factors, 25, 1e5) || a.ember !== void 0 && (!a.ember || !num(a.ember.turns, 2, 1) || !num(a.ember.damage, 1e12, 1))) return false;
+      if (!a || a.balance !== void 0 && a.balance !== 117 || a.balance !== ((_d = a.kit) == null ? void 0 : _d.balance) || !num(a.sect, 4, -1) || !Array.isArray(a.active) || a.active.length > 3 || !a.active.every((i) => num(i, 24)) || !unique(a.active) || !vec(a.cd, 25, 10) || !vec(a.factors, 25, 1e5) || a.ember !== void 0 && (!a.ember || !num(a.ember.turns, 2, 1) || !num(a.ember.damage, 1e12, 1))) return false;
     }
     if (m.rules !== void 0 && (m.rules !== 56 && m.rules !== 64 && m.rules !== 65 && !currentWorld && !hunt || !m.magic)) return false;
     if (m.phoenix !== void 0 && m.phoenix !== true) return false;
-    if ((m.rules === 65 || currentWorld || hunt) && !((_d = m.magic) == null ? void 0 : _d.kit)) return false;
+    if ((m.rules === 65 || currentWorld || hunt) && !((_e = m.magic) == null ? void 0 : _e.kit)) return false;
     if (currentWorld || m.rules === 64 || m.rules === 65 && m.kind === 0 && form === void 0) {
       const q = m.moves;
       if (m.kind !== 0 || form !== void 0 || !q || !num(q.reached, 2) || !num(q.used, q.reached) || q.used > m.turn || !num(q.broken, q.used)) return false;

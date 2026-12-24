@@ -449,8 +449,8 @@ test('功法按所属宗门计算资质，影响学习、精进、额外伤害�
   assert.equal(G.skillFactor(s,3),1.35);
   G.toggleSkill(s,0);G.start(s,0);s.run.hp=1;
   const st=G.stats(s),ev=G.beat(s,half);
-  assert.equal(ev.heal,Math.round(st.hp*.072*1.35*1.1));
-  assert.equal(ev.damage,Math.round(st.atk*(1+.95*1.35)-1));
+  assert.equal(ev.heal,Math.round(st.hp*.105)); // 7% × 1.35 × 1.1 → 10.5%
+  assert.equal(ev.damage,Math.round(st.atk*(1+1.28)-1)); // 95% × 1.35 → 128%
 });
 test('不同品质随机词条数量正确，不重名，取值和落盘一致',()=>{
   const s=G.fresh(0,half);
@@ -477,9 +477,9 @@ test('七类随机词条和旧版聚气分别作用于实战、静修和妖兽�
   gear.mods=[['atk',8],['def',12],['hp',12]];
   const st=G.stats(s);gear.mods=[['crit',4],['critDmg',16],['arts',12]];
   const alt=G.stats(s);assert(st.hp>alt.hp&&st.def>alt.def&&st.atk>alt.atk);
-  assert.equal(alt.crit,st.crit+4);assert.equal(alt.critDmg,176);
+  assert.equal(alt.crit,st.crit+4);assert.equal(st.critDmg,150);assert.equal(alt.critDmg,166);
   const f=G.skillFactor(s,0);G.start(s,0);
-  const ev=G.beat(s,sequence(0,.5));assert.equal(ev.damage,Math.round(alt.atk*1.76-1));
+  const ev=G.beat(s,sequence(0,.5));assert.equal(ev.damage,Math.round(alt.atk*1.66-1));
   G.finish(s,'leave');gear.mods=[['speed',8],['stones',16],['atk',5]];
   const speed=G.rate(s);assert(speed>G.rate(s,[null,null,null,null]));
   assert(G.skillFactor(s,0)<f);

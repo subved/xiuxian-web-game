@@ -34,7 +34,7 @@ test('同源只影响前两格，灵刺限额、雷印提前破防、碎冰和�
   const earth=book([6,7,8]);cast(earth);assert.ok(cast(earth).notes.includes('雷印破防'));
   const water=book([9,10,11]);cast(water);assert.ok(cast(water).notes.includes('碎冰'));
   const fire=book([14,13,24]);cast(fire);
-  assert.equal(fire.ember.damage,Math.round(unit.atk*G.spells[14].burn*fire.factors[14]/1000*1.2));
+  assert.equal(fire.ember.damage,Math.round(unit.atk*(Math.round(G.spells[14].burn*fire.factors[14]/10*1.2+1e-8)/100)));
   const metal=book([16,2,0]);
   assert.ok(G.raidCast(metal,unit,5000,10000,false).notes.includes('决胜'));
   assert.equal(G.resonance([0,1]).power,1.05);assert.equal(G.resonance([0,3]).damage,1.09);
@@ -111,7 +111,7 @@ test('木接火同时点燃时保留更高灼烧，非燃尽仍按原规则替�
     const book=G.partyArts(caster([12]));
     book.ember={damage:3276,turns:1};book.weave={last,prev:last?5:0};
     const u={...unit,atk:1000};cast(book,u);
-    const normal=Math.round(u.atk*G.spells[12].burn*book.factors[12]/1000);
+    const normal=Math.round(u.atk*(Math.round(G.spells[12].burn*book.factors[12]/10+1e-8)/100));
     assert.deepEqual(book.ember,{damage:last?3276:normal,turns:2});
   }
   const book=G.partyArts(caster([24]));

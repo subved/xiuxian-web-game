@@ -47,7 +47,8 @@ test('放虎归山 · 25 门偷师功法在同一真实对手下逐回合与秘�
     const run=s.run,observer=create({...G,beat:(state,_,roll,rival)=>{
       const b=state.run;
       if(!b.turn){
-        Object.assign(run,{fighter:copy(b.fighter),hp:b.hp,z:b.z,w:b.w,enemy:b.enemy});
+        // Compare against the same mountain opponent, including its 12% rage.
+        Object.assign(run,{wild:b.wild,fighter:copy(b.fighter),hp:b.hp,z:b.z,w:b.w,enemy:b.enemy});
         assert.deepEqual(b.fighter.stats,W.stats(c));
         assert.equal(run.enemy,G.foe(run).hp);
       }

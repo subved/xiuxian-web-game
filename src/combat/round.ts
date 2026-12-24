@@ -4,7 +4,7 @@ import type {Character,World,Unit,Match,Cast,Defense} from '../affinity/model';
 import {robeHit,rescue} from './divinity';
 import {borrow,repaid,treasureHit} from './treasure';
 import {ordered,worldOrder,initiative,bossInitiative} from './initiative';
-import {starHit,starStrike,starRebound,stars,huntMove,huntOrder,huntStats,huntRounds,huntPressure,huntPunish,huntTarget,huntCheck,ongoingHeroDamage,healing,endHuntRound,type HuntCheck} from './hunt';
+import {starHit,starStrike,starRebound,stars,huntMove,huntOrder,huntStats,huntRounds,huntPressure,huntRage,huntPunish,huntTarget,huntCheck,ongoingHeroDamage,healing,endHuntRound,type HuntCheck} from './hunt';
 import {liftMark,syncRoots,worldContact,worldHit,prepareWorld,type WorldAction} from './world-patterns';
 import {worldDefense,stageRaise} from './world';
 import {bosses,comboName} from './catalog';
@@ -58,7 +58,7 @@ function loseHealth(m:Match,d:number,history:History){
   m.hp-=d;
   if(above&&m.hp*2<=m.max){
     if(m.legend?.half===0)history.crossed=true;
-    if(m.kind===4&&m.cap===huntRounds&&m.hp>0)write(m,'半血狂怒 · 首领额外增攻 50%');
+    if(m.kind===4&&m.cap===huntRounds&&m.hp>0)write(m,'半血狂怒 · 首领额外增攻 '+huntRage(m)+'%');
   }
 }
 function hit(m:Match,u:Unit,n:number,history:History,swarm=false,replay=false){
@@ -215,7 +215,7 @@ function actInOrder(G:World,s:Character,m:Match,z:number,t:number,history:Histor
   function interrupt(){
     if(m.legend?.half!==0||!history.crossed||!m.hp||!alive(m).length)return;
     m.legend.half=t; // latch before thorns, paper counters or resurrection
-    const targets=halfTargets(m),name=halfMove(m.kind,m.target)!.name;
+    const targets=halfTargets(m),name=halfMove(m.kind,m.target,m)!.name;
     const losses:string[]=[],counters:[Unit,number][]=[];
     for(const {u,slot,percent} of targets){
       const entry=history[slot]!;
@@ -433,7 +433,7 @@ function actInOrder(G:World,s:Character,m:Match,z:number,t:number,history:Histor
 function retaliate(m:Match,z:number,t:number,aura:number,protector:Unit|undefined,history:History,cast?:Defense,move?:Move,action?:ChargeMove,check?:HuntCheck,pattern?:WorldAction){
   const live=alive(m),strong=t%3===0;
   const hunt=m.kind===4&&m.cap===huntRounds;
-  const pressure=hunt?huntPressure(t,m.hp,m.max):m.rules!==undefined&&z>=0?(t>=11?30:t>=6?15:0):0;
+  const pressure=hunt?huntPressure(t,m.hp,m.max,m):m.rules!==undefined&&z>=0?(t>=11?30:t>=6?15:0):0;
   if(!hunt&&pressure&&(t===6||t===11))write(m,'首领威压 · 攻击提高 '+pressure+'%');
   if(z===0&&!pattern){
     if(t%4===1)m.minions=Math.round(m.max*.045);
@@ -480,7 +480,7 @@ function retaliate(m:Match,z:number,t:number,aura:number,protector:Unit|undefine
     if(m.legend)m.legend.stack=m.bleed.slot+1;
     write(m,'撕咬 · '+user(target)+'流血两轮')
   }
-  const attack=m.rules===75&&m.moves?m.power*(1+stageRaise(m.moves.reached)/100):m.power;
+  const attack=m.rules===75&&m.moves?m.power*(1+stageRaise(m.moves.reached,m)/100):m.power;
   for(const v of live){
     const power=attack*(1+pressure/100)*(1+m.phase*.18)*(m.weaken?.77:1)*(1-aura)*(m.ward?.96:1)*(furious?1.18:1);
     const slot=m.team.indexOf(v);
@@ -604,7 +604,7 @@ export function resolveRound(G:World,s:Character,m:Match,capture=false){
     if(last)last.view=actionView(m);
   }
   if(q&&q.reached>prior&&!finished){
-    if(m.rules===75)write(m,'首领攻势 · 攻击提高至基础的 '+(100+stageRaise(q.reached))+'%');
+    if(m.rules===75)write(m,'首领攻势 · 攻击提高至基础的 '+(100+stageRaise(q.reached,m))+'%');
     for(let i=prior;i<q.reached;i++)write(m,'气血降至 '+thresholds[i]+'% · '+bossMoves(z)![i]!.name+'蓄势');
   }
   if(q&&(m.rules===74||m.rules===75)){

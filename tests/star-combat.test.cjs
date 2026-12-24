@@ -116,7 +116,7 @@ test('逆鳞甲只计穿盾伤害，地影须清两道，剩余护盾与地影�
     const s=warning(id,[0]),m=s.bonds.raid;
     const barrier=m.shield+m.minions;
     assert.ok(barrier>0);
-    if(id===1)assert.equal(m.shield,Math.round(m.max*.016));
+    if(id===1)assert.equal(m.shield,Math.round(m.max*.015));
     else m.team[1].plan=1;
     const sweep=reload(s);
     assert.equal(broke(s),0);
@@ -222,7 +222,7 @@ test('七宿固定基础数值。怒意在第 11、21 轮换档，剩余半血�
     const base=damage(turn%3?1:3,false);
     assert.ok(base>0);
     assert.ok(Math.abs(damage(turn,false)-base*(1+up))<=2);
-    assert.ok(Math.abs(damage(turn,true)-base*(1.5+up))<=2);
+    assert.ok(Math.abs(damage(turn,true)-base*(1.55+up))<=2);
   }
   const s=battle(0,[0]),m=s.bonds.raid;
   m.hp=m.max/2+1;m.teamDamage=m.team[0].dealt=m.max-m.hp;

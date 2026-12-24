@@ -183,7 +183,9 @@
     {lv:0,price:0,rank:0},{lv:4,price:160,rank:0},{lv:13,price:850,rank:0},
     {lv:18,price:2200,rank:2},{lv:54,price:6800,rank:4}
   ];
-  const spells = [
+  // A saved fight has the spell ids and aptitude factors, not the spell
+  // coefficients. Keep their original values for builds predating V20.117.
+  const legacySpells = [
     ['流云剑诀',3,1.55,.02,0,'飞剑追击'],
     ['万剑归宗',5,3.4,0,0,'剑阵齐发',{guard:.14}],
     ['斩月式',7,4.65,.07,0,'斩月回生'],
@@ -214,6 +216,7 @@
     const slot=id<15?id%3:3+(id-15)%2;
     return {id,name,cd,mul,heal,stun,flavor,school,slot,...gradesOfArt[slot],...effects};
   });
+  const spells=legacySpells.map(sp=>({...sp,mul:Math.round(sp.mul*20)/20,heal:Combat.halfRate(sp.heal)}));
   const schoolArts=schools.map((_,i)=>spells.filter(sp=>sp.school===i));
   const generates={金:'水',水:'木',木:'火',火:'土',土:'金'};
   const overcomes={金:'木',木:'土',土:'水',水:'火',火:'金'};
@@ -357,7 +360,13 @@
   // In the marsh, sustained builds could fight the restoring turtle forever.
   // Use the existing per-enemy counter so reloading cannot reset its fatigue.
   const marshRecovery=b=>b.z===6&&!b.vow&&dungeonBoss(b)&&b.turn>=20?(b.turn>=32?0:.5):1;
-  const rageBonus=z=>z===0?8:12;
+  // Only a fresh dungeon run gets the new rage step. The vow and the
+  // mountain duel also reuse these boss moves but retain their own tuning.
+  function rageBonus(z,b){
+    if(z===0)return 8;
+    if(b&&(b.fighter?.balance!==117||!isDungeon(b)||b.wild))return 12;
+    return 15;
+  }
   // Keep the old enemy when resuming an encounter. A fresh enemy uses the new tuning.
   const encounters=[
     // Boss HP, attack, elite HP, attack, in percent. Rows are difficulty tiers.
@@ -606,10 +615,11 @@
   function spellWeight(s,a){
     const link=resonance(s.active);
     return s.active.reduce((v,id)=>{
-      const sp=spells[id],k=skillFactor(s,id,a,link);
-      const attack=sp.mul*(1+((sp.opening||sp.execute||0)*.5))+(sp.burn||0)*2;
-      const aid=(link?.target===elementOf(sp)&&inPair(s.active,id)?link.heal:0)+(sp.guard||0)*.12+(sp.reflect||0)*.045;
-      return v+((attack+.75*sp.stun+sp.heal*spellHealFactor(s.sect)*5)*k+aid*5)/sp.cd;
+      const sp=spells[id],k=skillUnits(s,id,a,link)/1000,paired=inPair(s.active,id);
+      const rates=spellRates(sp,k,s.sect,paired&&link?.kind==='same');
+      const attack=rates.mul*(1+((sp.opening||sp.execute||0)*.5))+rates.burn*2;
+      const aid=(link?.target===elementOf(sp)&&paired?link.heal:0)+(sp.guard||0)*.12+(sp.reflect||0)*.045;
+      return v+(attack+.75*sp.stun*k+(rates.heal+aid)*5)/sp.cd;
     },0);
   }
   function panelAttributes(s,a,[weapon,armor,jade,ring],ctx){
@@ -618,7 +628,7 @@
     const def=Math.round((5*b+armor)*(1+a.def/100)*(defenseDan===7?1+X.battlePills[7].value/100:1));
     const hp=Math.round((175*b+jade)*(1+a.hp/100)*(s.sect===2?1.25:1));
     const crit=Math.min(100,10+Math.min(15,Math.floor(s.lv/4))+a.crit+(attackDan===6?X.battlePills[6].value:0));
-    const critDmg=160+a.critDmg;
+    const critDmg=150+a.critDmg;
     return {atk,def,hp,crit,critDmg,bonus:a};
   }
   function panelStats(s,equipment,a,values,ctx=panelContext(s)){
@@ -628,8 +638,26 @@
     const defense=(def*6+hp*.4)*(divine(equipment[1])?1.25:1)*(divine(equipment[2])?1.15:1)/(s.sect===3?.92:1);
     p.power=Math.round((offense+defense)*(1+potential));return p;
   }
-  const skillFactor=(s,id,a=bonuses(s),link=resonance(s.active))=>(1+Math.max(0,s.known[id]-1)*.2)*
+  const skillFactor=(s,id,a=bonuses(s),link=resonance(s.active),level=s.known[id])=>(1+Math.max(0,level-1)*.2)*
     (1+(aptitude(s,spells[id].school).bonus+a.arts)/100)*(link?.power&&inPair(s.active,id)?link.power:1);
+  // Use the exact factor carried by the combat snapshot, including the
+  // first-pair resonance. Damage and burning use whole percentage points.
+  // Add conditional recovery before rounding healing to half points.
+  const skillUnits=(s,id,a,link,level)=>Math.round(skillFactor(s,id,a,link,level)*1000);
+  const artHealing=(sp,k,sect,extra=0)=>Combat.halfRate((sp.heal*k+extra)*spellHealFactor(sect));
+  function spellRates(sp,k,sect,same,extra){
+    return {mul:Combat.wholeRate(sp.mul*k),heal:artHealing(sp,k,sect,extra),
+      burn:sp.burn?Combat.wholeRate(sp.burn*k*(same?1.2:1)):0};
+  }
+  function spellPreview(s,id,sect=s.sect,level=s.known[id]){
+    const sp=spells[id],link=resonance(s.active);
+    const k=skillUnits(s,id,bonuses(s),link,level)/1000;
+    const rates=spellRates(sp,k,sect,inPair(s.active,id)&&link?.kind==='same');
+    // Show the net gain so the two values on the card always add up.
+    for(const key of ['rescue','leech'])if(sp[key])
+      rates[key]=Combat.halfRate(artHealing(sp,k,sect,sp[key])-rates.heal);
+    return rates;
+  }
   function price(s,id){
     const sp=spells[id],base=s.known[id]?(100+sp.price*.45)*s.known[id]**1.9:sp.price;
     return Math.round(base*(100-aptitude(s,sp.school).discount)/100*(s.known[id] ? .5 : 1));
@@ -1380,7 +1408,7 @@
     if(blocked)b.ward-=blocked;
     b.enemy=Math.max(0,b.enemy-(amount-blocked));
     if(dungeonBoss(b)&&b.enemy&&b.enemy*2<=m.hp&&!b.rage){
-      b.rage=true;line(b,'首领狂暴 · 攻击提高 '+rageBonus(b.z)+'%');
+      b.rage=true;line(b,'首领狂暴 · 攻击提高 '+rageBonus(b.z,b)+'%');
     }
     return blocked;
   }
@@ -1484,9 +1512,12 @@
     // Only report bonuses that actually applied. Never persist a rendering cue.
     const fx=support.arts={};
     const k=s.factors[skill.id]/1000,hurt=b.hp*2<p.hp;
-    let mul=skill.mul*k,heal=skill.heal*k;
     const linkHeal=link?.target===elementOf(skill)?link.heal:0;
     const same=link?.kind==='same',low=b.enemy*2<=m.hp;
+    const extra=(hurt&&skill.rescue||0)+(burn&&skill.leech||0);
+    const rates=s.balance===117?spellRates(skill,k,s.sect,same,extra):null;
+    let mul=rates?rates.mul:skill.mul*k;
+    const heal=rates?rates.heal:(skill.heal*k+extra)*spellHealFactor(s.sect);
     if(same||linkHeal)fx.link=link;
     if(linkHeal){support.guard*=1-link.guard;support.notes.push(link.name)}
     if(same&&skill.school===0&&low){mul*=1.1;support.notes.push('决胜')}
@@ -1497,15 +1528,16 @@
     if(skill.reflect)support.reflect+=skill.reflect;
     if(skill.opening&&b.enemy*2>m.hp)mul*=1+skill.opening;
     if(skill.execute&&b.enemy*2<=m.hp)mul*=1+skill.execute;
-    if(skill.rescue&&hurt)heal+=skill.rescue;
     if(skill.kindle&&burn)mul*=1+skill.kindle;
-    if(skill.leech&&burn)heal+=skill.leech;
-    if(skill.burn)b.ember={damage:Math.max(1,Math.round(p.atk*skill.burn*k*(same?1.2:1))),turns:2};
+    if(skill.burn){
+      const damage=rates?p.atk*rates.burn:p.atk*skill.burn*k*(same?1.2:1);
+      b.ember={damage:Math.max(1,Math.round(damage)),turns:2};
+    }
     if(skill.guard||skill.reflect||skill.burn||(skill.kindle||skill.leech)&&burn||
       skill.rescue&&hurt||skill.opening&&b.enemy*2>m.hp||skill.execute&&b.enemy*2<=m.hp)
       support.notes.push(skill.flavor);
-    // The sect boosts healing from the art itself, including conditional effects.
-    const art={mul,heal:heal*spellHealFactor(s.sect)+linkHeal,burn};
+    // Resonance healing is independent of the art and sect bonuses.
+    const art={mul,heal:heal+linkHeal,burn};
     weave(b,skill,p,art,support,same,low);
     if(same&&skill.school===1&&art.heal){
       const recovery=target.ban?0:target.reduced ? .5 : 1;
@@ -1519,13 +1551,13 @@
   // private combat random stream advance while the encounter is running.
   function battleLoadout(s){
     const {atk,def,hp,crit,critDmg,bonus}=stats(s),link=resonance(s.active);
-    const factors=spells.map(sp=>Math.round(skillFactor(s,sp.id,bonus,link)*1000));
+    const factors=spells.map(sp=>skillUnits(s,sp.id,bonus,link));
     const seed=((s.created>>>0)^Math.imul(s.lv+1,0x9e3779b1)^Math.imul(s.kills+1,0x85ebca6b))>>>0;
     const relicFlags=s.equip.map(divine);
     const divinity=relicFlags.some(Boolean)?{
       types:s.equip.map(g=>divine(g)?relicInfo(g).type||1:0),actions:0,casts:0,rescued:false
     }:undefined;
-    return {stats:{atk,def,hp,crit,critDmg},active:s.active.slice(),sect:s.sect,factors,seed,
+    return {balance:117,stats:{atk,def,hp,crit,critDmg},active:s.active.slice(),sect:s.sect,factors,seed,
       ...(divinity&&{divinity}),
       kit:X.combatKit(s),stones:bonus.stones,relics:relicFlags,partner:!!s.bonds?.partners.length,
       relicBonus:0}; // Keep the snapshot format readable by older clients.
@@ -1537,14 +1569,14 @@
   function partyArts(s){return {...battleLoadout(s),cd:spells.map(()=>0)}}
   function validBuild(f,turn=0,round=turn){
     // Five purchased ranks plus the free ascension rank and token could reach 26.
-    if(!f||!integer(f.seed,4294967295)||!integer(f.sect,4,-1)||(!integer(f.relicBonus,23)&&f.relicBonus!==26)||!integer(f.stones,10000)||
+    if(!f||(f.balance!==undefined&&f.balance!==117)||!integer(f.seed,4294967295)||!integer(f.sect,4,-1)||(!integer(f.relicBonus,23)&&f.relicBonus!==26)||!integer(f.stones,10000)||
       typeof f.partner!=='boolean'||!Array.isArray(f.relics)||f.relics.length!==4||
       !f.relics.every(v=>typeof v==='boolean')||!Combat.validDivinity(f.divinity,f.relics,turn)||!Array.isArray(f.active)||f.active.length>3||
       !f.active.every(i=>integer(i,spells.length-1))||new Set(f.active).size!==f.active.length||
       !vec(f.factors,spells.length,100000))return false;
     const p=f.stats,x=f.kit;
     if(!p||!integer(p.atk)||!integer(p.def)||!integer(p.hp)||!p.hp||!integer(p.crit,100)||!integer(p.critDmg)||
-      !x||!integer(x.style,4,-1)||!integer(x.artifact,9,-1)||!integer(x.origin,zones.length-1,-1)||
+      !x||x.balance!==f.balance||!integer(x.style,4,-1)||!integer(x.artifact,9,-1)||!integer(x.origin,zones.length-1,-1)||
       !integer(x.companion,X.pets.length+X.wildCap-1,-1)||!Number.isFinite(x.pet)||x.pet<0||x.pet>1000||
       ![x.gold,x.grown,x.mastered,x.soul].every(v=>typeof v==='boolean'))return false;
     const w=x.wild;
@@ -1559,19 +1591,21 @@
   // of its normal strike. Cooldown and elemental marks belong to this build,
   // never to a live pet or one of the hero's three spell slots.
   const familiarArts={active:[],sect:-1,factors:spells.map(()=>1000)};
-  function familiarTurn(kit,b,m,p,target,aid){
-    const w=kit.wild;
+  const currentFamiliarArts={...familiarArts,balance:117};
+  const spellList=f=>f.balance===117?spells:legacySpells;
+  function familiarTurn(f,b,m,p,target,aid){
+    const kit=f.kit,w=kit.wild;
     if(b.turn===1){delete w.weave;delete w.ember}
     if(w.cd)w.cd--;
     const strikes=b.round%2===0;
-    const skill=strikes&&!w.cd&&!target.sealed?spells[w.spell]:undefined;
+    const skill=strikes&&!w.cd&&!target.sealed?spellList(f)[w.spell]:undefined;
     if(!strikes&&!w.ember)return;
     const actor={atk:p.atk*kit.pet,hp:p.hp};
     const room={enemy:b.enemy,hp:b.hp,weave:w.weave,ember:w.ember};
     // A pre-existing shield protects the same body, regardless of its caster.
     if(b.weave?.shell)(room.weave??={}).shell=b.weave.shell;
     const fx={guard:1,reflect:0,notes:[]};
-    const art=castArt(familiarArts,room,m,actor,skill,fx,target);
+    const art=castArt(f.balance===117?currentFamiliarArts:familiarArts,room,m,actor,skill,fx,target);
     if(art.grow)shield(room,actor,target.ban?p.hp-b.hp+actor.hp*art.heal*.5:actor.hp*art.heal*(target.reduced?.5:1),fx.notes);
     if(room.weave){
       for(const key of ['shell','pierce'])if(room.weave[key]){
@@ -1594,14 +1628,14 @@
   function heroTurn(f,b,m,target,rng,record){
     const p=f.stats;
     for(let j=0;j<b.cd.length;j++)if(b.cd[j])b.cd[j]--;
-    const id=target.sealed?undefined:pickArt(f,b),skill=spells[id];
+    const id=target.sealed?undefined:pickArt(f,b),skill=spellList(f)[id];
     const critical=(rng?rng():combatRoll(f))<p.crit/100;
     target.spell=id;
     // Coin tosses draw only from the battle stream, never from loot.
     if(f.kit.artifact===7&&target.flip===undefined&&(b.round-1)%f.kit.art.period===0&&
         (f.kit.art.form!==2||f.kit.echo?.face===undefined))target.flip=rng?rng():combatRoll(f);
     const aid=X.support(f,b,p,critical,target);
-    if(f.kit.wild)familiarTurn(f.kit,b,m,p,target,aid);
+    if(f.kit.wild)familiarTurn(f,b,m,p,target,aid);
     const art=castArt(f,b,m,p,skill,aid,target);
     const pierced=b.weave?.pierce>0;
     if(pierced)b.weave.pierce--;
@@ -1729,7 +1763,7 @@
     if(restore&&recovery)b.enemy=Math.min(m.hp,b.enemy+Math.round(m.hp*restore*recovery));
     if(!aura(b)||!recovery)delete b.ward;
     if(recovery&&aura(b)==='shield'&&b.turn%4===0)b.ward=Math.round(m.hp*.06*recovery);
-    const {hit:incoming,extra,reflect}=Combat.incoming(b,p,m.atk,b.rage?rageBonus(b.z):0,scale,pierce,burn,
+    const {hit:incoming,extra,reflect}=Combat.incoming(b,p,m.atk,b.rage?rageBonus(b.z,b):0,scale,pierce,burn,
       event.damage,state,stun,support.guard,false,f.divinity);
     const rawHit=Combat.treasureHit(f.kit,b.round,incoming,p.hp,!stun);
     if(rawHit<incoming)line(b,'法宝抵挡 '+(incoming-rawHit));
@@ -1943,12 +1977,20 @@
       s.calendarThrough=Math.max(s.calendarThrough||0,s.clock);
     s.clock=now;
   }
+  // Very old saves predate the fighter snapshot. Reconstruct it once,
+  // retaining the former 160% base and the original spell and rage rules.
+  function rebuildLegacy(s){
+    const f=battleLoadout(s);
+    delete f.balance;delete f.kit.balance;
+    f.stats.critDmg+=10;
+    return f;
+  }
   function resumeRaid(s,m){
     if(!m||m.status)return;
     if(!m.magic?.kit&&!m.archived){
       const magic=m.magic,hero=m.team[0];
       const actor=m.rules===64?{...s,paths:{...s.paths,style:m.moves.style}}:s;
-      const f=partyArts(actor);
+      const f={...rebuildLegacy(actor),cd:spells.map(()=>0)};
       if(magic)Object.assign(f,magic);
       else f.active=m.art>=0?[m.art]:[];
       // Older parties baked their average crit bonus into the opening attack.
@@ -2008,7 +2050,7 @@
         }
       }
       stage='RESUME';
-      if(s.run&&!s.run.fighter)s.run.fighter=battleLoadout(s);
+      if(s.run&&!s.run.fighter)s.run.fighter=rebuildLegacy(s);
       resumeRaid(s,s.bonds?.raid);
       clampLife(s);
       return s;
@@ -2313,7 +2355,7 @@
     let row=ctx.rows.get(key);
     if(row)return row;
     const unit=100000,kit={...ctx.kit,origin},factors=[];
-    for(const id of s.active)factors[id]=Math.round(skillFactor(s,id,{arts},ctx.link)*1000);
+    for(const id of s.active)factors[id]=skillUnits(s,id,{arts},ctx.link);
     const strikes=[];
     // A fixed .5 roll would always choose the shield. For the coin alone,
     // sample mirrored sequences with equal weights and no game RNG.
@@ -2336,7 +2378,7 @@
     return row;
     function replay(crit){
       const stats={atk:unit,def:0,hp:unit,crit,critDmg:100};
-      const f={stats,active:s.active,sect:s.sect,factors,kit,divinity:{types}};
+      const f={balance:117,stats,active:s.active,sect:s.sect,factors,kit,divinity:{types}};
       let damage=0,react=0,life=0,maxReact=0,maxLife=0;
       for(let sample=0;sample<samples;sample++)for(const {rounds,weight:share,boss=false,elite=false} of benchmarks){
         const weight=share/samples;
@@ -2403,12 +2445,12 @@
     [3540000,6700000,13600000,23800000],[8620000,16500000,35000000,53200000]
   ];
   const displayRecommended=(z,t=0)=>displayTargets[z][t];
-  const api={displayRating,displayStats,displayRecommended,Plans,applyPlan,routeStats,MAX,CAP,ESTATE_CAP,BAG,rank,need,ready,Road,Bonds,slots,props,qualities,pills,schools,spells,zones,beasts,powers,missions,missionPaid,paidCount,nextQuest,realms,
+  const api={displayRating,displayStats,displayRecommended,Plans,applyPlan,routeStats,MAX,CAP,ESTATE_CAP,BAG,rank,need,ready,Road,Bonds,slots,props,qualities,pills,schools,spells,legacySpells,zones,beasts,powers,missions,missionPaid,paidCount,nextQuest,realms,
     swapArts,artSet,artSets,useArtSet,disciplines,artsHelp,duo,duos,sameSchool,partyArts,raidGuard,raidCast,schoolArts,elementOf,resonance,studyLock,tiers,gearRates,pillRates,bossGearRate,mutations,tactics,aura,marshRecovery,rageBonus,recommended,
     roots,grades,affixes,relics,dropOdds,divine,divineCount,rollFate,reroll,refineFate,replaceFate,chooseFate,fateCost,aptitude,bonuses,score,rollRelic,toggleLock,unequip,
     realm,atGate,gates,requirements,breakthrough,chooseRole,startTrial,foe,isBoss,elite,nodeType,special,
     X,startTower,startVow,moveFor,monsterSkills,makeGear,makeRelic,huntRelic,starRelic,starFloor,starOwned,starReady,claimStarRelic,relicInfo,rollMods,modCeiling,clampLife,
-    fresh,restore,syncSavedClock,rate,forecast,practiceStop,instant,breath,log,gain,ascend,breathe,boost,stats,skillFactor,spellHealFactor,price,
+    fresh,restore,syncSavedClock,rate,forecast,practiceStop,instant,breath,log,gain,ascend,breathe,boost,stats,skillFactor,spellHealFactor,spellPreview,price,
     forgeCosts,ironCosts,forgeIron,insightCost,forgeRates,forgePity,forgeChance,forgePrice,itemForgePrice,gearById,forgeItem,sellPrice,item,itemName,isBetter,keep,equip,
     canSwapGear,gearPreview,gearAdvice,bestSet,equipAll,recycleList,recycle,previewRecycle,confirmRecycle,forge,craftQuote,craft,consume,doseLimit,reserveDose,returnDoses,join,learn,toggleSkill,claim,lock,monster,start,finish,beat,assist,advance,
     pendingResult,isDungeon,retreat,autoDungeon,battleSpeed,turnMs,setSpeed,setRepeat,settlement};

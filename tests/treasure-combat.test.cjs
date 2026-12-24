@@ -94,21 +94,21 @@ test('焚星仅蓄一颗，下次主动功法主攻获得加成，逆刻只缩�
 test('剑气换敌清空，群猎的潜伏保留魂衣，借明日双追击后轮空',()=>{
   const first=kit(0,1),tri=kit(0,2);
   const crit=(a,n,t)=>a.act(n,{},10000,true,t).damage;
-  assert.equal(crit(first,1,1),21870);assert.equal(crit(first,2,2),8505);assert.equal(crit(first,3,1),21870);
-  assert.deepEqual([1,2,3,4,5].map(n=>crit(tri,n,n<3?n:n-2)),[0,0,0,0,43740]);
+  assert.equal(crit(first,1,1),21600);assert.equal(crit(first,2,2),8400);assert.equal(crit(first,3,1),21600);
+  assert.deepEqual([1,2,3,4,5].map(n=>crit(tri,n,n<3?n:n-2)),[0,0,0,0,43200]);
   const hunt=kit(3,1),borrow=kit(3,2);
   const hiding=hunt.act(2);close(hiding.guard,.82);assert.equal(hiding.damage,0);
   assert.equal(hunt.act(4).damage,52900);
-  assert.equal(borrow.act(2).damage,39100);assert.equal(borrow.act(4).damage,0);
+  assert.equal(borrow.act(2).damage,39200);assert.equal(borrow.act(4).damage,0);
 });
 test('鼎的凝露盾持续两回合，余烬判定低血与冷却。寒甲按敌人首次直击，收雷入塔受上限约束',()=>{
   const a=kit(1,1),b=kit(1,2),c=kit(2,1),d=kit(2,2);
   const hurt=(actor,n,attack,direct=true)=>C.treasureHit(actor.x,n,attack,10000,direct);
-  assert.equal(a.act(4).healing,0);assert.equal(hurt(a,4,800),0);assert.equal(hurt(a,5,800),300);
+  assert.equal(a.act(4).healing,0);assert.equal(hurt(a,4,800),0);assert.equal(hurt(a,5,800),200);
   a.act(8);assert.equal(hurt(a,10,800),800);
-  assert.equal(b.act(1,{},4000).healing,0);close(b.act(2,{},3999).healing,.208);
-  assert.equal(b.act(7,{},3000).healing,0);close(b.act(8,{},3000).healing,.208);
-  close(c.act(1).guard,.9275);assert.equal(hurt(c,1,1000,false),1000);
+  assert.equal(b.act(1,{},4000).healing,0);close(b.act(2,{},3999).healing,.21);
+  assert.equal(b.act(7,{},3000).healing,0);close(b.act(8,{},3000).healing,.21);
+  close(c.act(1).guard,.925);assert.equal(hurt(c,1,1000,false),1000);
   assert.equal(hurt(c,2,1000),750);assert.equal(hurt(c,3,1000),1000);
   c.act(4,{},10000,false,1);assert.equal(hurt(c,4,1000),750);
   assert.equal(d.act(1).reflect,0);assert.equal(hurt(d,1,2999),2999);assert.equal(hurt(d,2,3000),1800);
@@ -118,9 +118,9 @@ test('千机匣逐敌计时，重复器影第二格七五折，双袍延续一�
   const a=kit(5,0,[0,0]),b=kit(5,1,[1,1]),c=kit(5,2,[2,3]);
   assert.deepEqual([1,2,3,4].map(n=>a.act(n).damage),[0,30000,0,22500]);
   assert.equal(a.act(6,{},10000,false,1).damage,0);
-  close(b.act(4).guard,(1-.23)*(1-.23*.75));close(b.act(5).guard,1-.23*.75);close(b.act(6).guard,1);
-  close(c.act(1).healing,.07*.85);assert.equal(c.act(3).direct,undefined);
-  close(c.act(4).direct,1+.25*.85);assert.equal(c.act(5).direct,undefined);
+  close(b.act(4).guard,(1-.23)*(1-.175));close(b.act(5).guard,1-.175);close(b.act(6).guard,1);
+  close(c.act(1).healing,.06);assert.equal(c.act(3).direct,undefined);
+  close(c.act(4).direct,1.21);assert.equal(c.act(5).direct,undefined);
 });
 test('焚心灯只在安全血线施法时扣血，第三次返还受禁疗和减疗约束',()=>{
   for(const [form,cost,direct] of [[0,400,1.55],[1,200,1.3],[2,800,1.8]]){
@@ -197,4 +197,37 @@ test('组队中途读档保留器灵计数，切换法宝不干扰本场，伪�
       const bad=structuredClone(t);bad.bonds.raid.magic.kit.echo=field;assert.throws(()=>reload(bad));
     }
   }
+});
+
+test('旧战沿用原剑气、兽魂和器影精度，重开后使用新数值',()=>{
+  const s=hero(0,1);assert.equal(G.start(s,0),'');
+  const f=s.run.fighter;
+  assert.equal(f.kit.balance,117);
+  f.kit.balance=118;assert.throws(()=>reload(s));
+  delete f.balance;delete f.kit.balance;f.kit.art.blade=1.215;
+  const t=reload(s),st={atk:10000,hp:10000};
+  const hit=(f,turn=1)=>X.support(f,{round:turn,turn,hp:st.hp,cd:f.cd},st,true,{}).damage;
+  assert.equal(hit(t.run.fighter),21870);
+  assert.equal(hit(t.run.fighter,2),8505);
+  G.finish(t,'leave');assert.equal(G.start(t,0),'');
+  assert.equal(hit(t.run.fighter),21600);
+  const flag=kit(3,2),box=kit(5,1,[1,1]);
+  delete flag.x.balance;delete box.x.balance;
+  assert.equal(flag.act(2).damage,39100);
+  close(box.act(4).guard,(1-.23)*(1-.23*.75));
+});
+
+test('万魂幡按十魂成档，保留零头，千魂封顶。派生招式与器影只在最后取整',()=>{
+  const s=hero(3),a=s.paths;
+  for(const [deeds,strike] of [[9,1.30],[10,1.31],[11,1.31],[999,2.29],[1000,2.30],[1001,2.30]]){
+    a.deeds[3]=deeds;
+    assert.equal(X.artifactStats(s).strike,strike);
+    assert.equal(a.deeds[3],deeds);
+  }
+  assert.equal(X.artifactPreview(s,3,2).strike,1.96);
+  a.relicBook.shadows=[1,1];
+  assert.deepEqual(X.artifactPreview(s,5,1).shadows,[.23,.175]);
+  s.lv=18;a.artLv=1;
+  const first=X.artifactPreview(s,0,1);
+  assert.equal(first.blade,.35);assert.equal(first.later,.13);
 });

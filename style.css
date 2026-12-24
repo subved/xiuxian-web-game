@@ -248,6 +248,7 @@ h3,h4{font-size:1.19rem;color:var(--pine);letter-spacing:.04em}
 .spell{display:flex;gap:16px;align-items:center;padding:15px 16px;margin-bottom:11px}
 .spdesc{flex:1}
 .spdesc p{font-size:.91rem;color:#395552}
+.spdesc>small{display:block;margin-top:3px}
 .spdesc h4{font-size:1.17rem;font-weight:600;margin-bottom:4px}
 .spdesc h4 small{font:normal .86rem var(--sans);margin-left:6px}
 .spBtns{gap:8px;justify-content:flex-end;flex-wrap:wrap}

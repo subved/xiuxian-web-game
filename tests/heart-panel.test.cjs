@@ -42,7 +42,7 @@ test('百日问道直达心法，精进第二门后才满足双六重，免费�
   p.click('[data-a=road]');p.click('#roadBody [data-a=x-go][data-id="6"]');
   assert.equal(p.button('heartToggle').getAttribute('aria-expanded'),'true');
   p.hit('heartPreview',2);
-  assert.match(p.get('.heartGain').textContent,/27%.*30%.*6\.5%.*7\.1%/);
+  assert.match(p.get('.heartGain').textContent,/27%.*30%.*6%.*6\.5%/);
   assert.match(p.get('.heartSet').textContent,/玄武.*六重.*7%/);
   assert.equal(G.Road.goal(G,p.state(),5,0).ready,false);
   p.hit('x-study',2);
@@ -89,10 +89,10 @@ test('未拜师只引导择师，不开放运转或精进',()=>{
   p.hit('sect');assert.equal(p.get('#sheet h2').textContent,'仙门择师');
 });
 
-test('炼气法修的精进预览展示取整后的实际增量和筑基收益',()=>{
+test('炼气法修的精进预览显示一重增量及下次解锁境界',()=>{
   const s=role(0);G.join(s,0);s.paths.style=1;
   const p=play(s);p.click('#nav-spells');p.hit('heartToggle');
-  assert.match(p.get('.heartGain').textContent,/不变.*筑基.*4%.*5%/);
+  assert.match(p.get('.heartGain').textContent,/法术威力 \+3% → \+4%/);
   p.hit('x-study',1);
   assert.equal(G.X.styleStats(p.state()).arts,4);
   assert.ok(p.button('x-study',1).disabled);

@@ -1,4 +1,4 @@
-import type {Match,Unit} from '../affinity/model';
+import {legacyBalance,type Match,type Unit} from '../affinity/model';
 import {initiative} from './initiative';
 
 // The preview and the attack share the same targets and damage caps. Nothing
@@ -34,18 +34,25 @@ const stars=[
   move('余火焚骨',15),
   move('逆流潜袭',18,'wounded',1,8),
 ];
-export function halfMove(kind:number,id:number){
-  return kind===0?world[id]:kind===4?stars[id]:undefined;
+// Keep the original rates for battles already underway. Only the main
+// targets move to the nearest five points. Splash uses its own small rate.
+function quantize(a:ReturnType<typeof move>|undefined){
+  return a&&{...a,percent:Math.round(a.percent/5)*5};
 }
-export function halfGuide(kind:number,id:number){
-  const a=halfMove(kind,id);
+const worldMoves=world.map(quantize),starMoves=stars.map(quantize);
+export function halfMove(kind:number,id:number,m?:Match){
+  const old=legacyBalance(m);
+  return kind===0?(old?world:worldMoves)[id]:kind===4?(old?stars:starMoves)[id]:undefined;
+}
+export function halfGuide(kind:number,id:number,m?:Match){
+  const a=halfMove(kind,id,m);
   if(!a)return '';
   const target=a.rank?ranks[a.rank][0]+'的 '+a.count+' 人':'全队';
   return '半血 · '+a.name+'　首次降至 50% 或以下且仍存活时，立即额外攻击'+
     target+'一次，伤害为目标气血上限的 '+a.percent+'%'+(a.splash?'，其余人受 '+a.splash+'%':'')+'。可用护盾或减伤抵挡，无法封招。';
 }
 export function halfTargets(m:Match){
-  const {rank,count,percent,splash}=halfMove(m.kind,m.target)!;
+  const {rank,count,percent,splash}=halfMove(m.kind,m.target,m)!;
   const live=m.team.map((u,slot)=>({slot,u})).filter(({u})=>u.hp>0);
   if(rank){
     const score=ranks[rank][1];

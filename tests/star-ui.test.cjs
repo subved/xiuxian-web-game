@@ -216,7 +216,7 @@ test('读档后会预告第 28 轮追击和第 30 轮全队重击，旧局不显
     return p;
   }
   let p=show();
-  assert.match(text(p,'#yHuntPower'),/增攻 \+100%/);
+  assert.match(text(p,'#yHuntPower'),/增攻 \+105%/);
   assert.ok(!get(p,'#yTell').hidden);
   assert.match(text(p,'#yTell'),/追击.*单体攻击威力提高 50%/);
   m.hunt.breaks=1;m.hunt.exposed=true;
@@ -236,4 +236,16 @@ test('读档后会预告第 28 轮追击和第 30 轮全队重击，旧局不显
   p.click('details');
   assert.match(text(p,'#popup'),/第 3、6、9 轮/);
   assert.doesNotMatch(text(p,'#popup'),/七曜天陨|第 27 轮/);
+});
+test('七宿奖励进度向下、存活气血向上，过半前不误报，残血条保留实际宽度',()=>{
+  for(const [damaged,shown,health] of [[.499,'49%','51%'],[.5,'50%','50%'],[.501,'50%','50%'],[.999,'99%','不足 1%']]){
+    const s=hero(),id=B.huntInfo(s).id;assert.ok(B.begin(G,s,4,id));
+    const m=s.bonds.raid;
+    m.teamDamage=m.team[0].dealt=Math.round(m.max*damaged);
+    m.hp=m.max-m.teamDamage;
+    const p=ui(slot(s));enter(p);
+    assert.equal(text(p,'.yHealth strong'),'气血 '+health);
+    assert.equal(text(p,'.yHealth span'),'累计伤害 '+shown);
+    assert.equal(get(p,'.yGates>i').style.width,100*m.hp/m.max+'%');
+  }
 });

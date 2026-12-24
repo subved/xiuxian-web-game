@@ -108,7 +108,8 @@ function validFight(m:M.Match,b:M.Bonds){
       if(m.teamDamage!==m.team.reduce((sum,u)=>sum+(u?.dealt??0),0)||m.team.length<2||
         m.difficulty!==P.trialLevel||typeof m.drill!=='boolean')return false;
     }else if(!hunt&&m.rules!==56&&m.rules!==65)return false;
-    if(!a||!num(a.sect,4,-1)||!Array.isArray(a.active)||a.active.length>3||
+    if(!a||a.balance!==undefined&&a.balance!==117||a.balance!==a.kit?.balance||
+      !num(a.sect,4,-1)||!Array.isArray(a.active)||a.active.length>3||
       !a.active.every(i=>num(i,24))||!unique(a.active)||!vec(a.cd,25,10)||!vec(a.factors,25,100000)||
       a.ember!==undefined&&(!a.ember||!num(a.ember.turns,2,1)||!num(a.ember.damage,1e12,1)))return false;
   }

@@ -4,6 +4,7 @@ const assert=require('node:assert/strict');
 const {G,rng}=require('./progression.cjs');
 const {X}=G;
 const half=()=>.5,boss=G.zones[4].mobs.length-1;
+const halfPoint=rate=>Math.round(rate*200+1e-8)/200;
 const reload=s=>G.restore(JSON.stringify(s));
 function hero(){
   const s=G.fresh(0,half);
@@ -70,16 +71,16 @@ test('灵犀谷只提高在宗时的功法回复，转宗后保留功法和同�
   assert.equal(G.join(s,4),'');assert.deepEqual(s.active,t.active);
   assert.deepEqual(G.forecast(s),G.forecast(t));
   s.run.hp=t.run.hp=1;
-  const base=.072*G.skillFactor(t,3);
-  assert.equal(G.beat(t,half).heal,Math.round((base*1.1+.03)*p.hp));
-  assert.equal(G.beat(s,half).heal,Math.round((base+.03)*p.hp));
+  const base=.07*G.skillFactor(t,3);
+  assert.equal(G.beat(t,half).heal,Math.round((halfPoint(base*1.1)+.03)*p.hp));
+  assert.equal(G.beat(s,half).heal,Math.round((halfPoint(base)+.03)*p.hp));
 });
 test('灵犀谷加成涵盖低血量回春和跨宗灼烧回复，排除神玉回复并遵守气血上限',()=>{
   for(const [id,extra] of [[18,.12],[23,.095]]){
     const s=battle([id],boss,h=>{G.join(h,1);h.equip[2]=G.makeGear(h,4,2,5,half)});
     const hp=G.stats(s).hp;s.run.hp=Math.floor(hp*.2);
     if(id===23)s.run.ember={damage:50,turns:1};
-    const expected=(G.spells[id].heal*G.skillFactor(s,id)+extra)*1.1+.03;
+    const expected=halfPoint((G.spells[id].heal*G.skillFactor(s,id)+extra)*1.1)+.03;
     assert.equal(G.beat(s,half).heal,Math.round(hp*expected));
   }
   const s=battle([5],0,h=>G.join(h,1));s.run.hp=G.stats(s).hp-7;
@@ -119,7 +120,7 @@ test('同源只影响两门已装配功法，相生只在受生一方施法时�
     const t=battle(ids);t.run.hp=5;
     return G.beat(t,half).heal;
   };
-  const p=G.stats(s),expected=Math.round(p.hp*(.035*factor+.03));
+  const p=G.stats(s),expected=Math.round(p.hp*(halfPoint(.035*factor)+.03));
   assert.equal(compare([9,0]),expected);assert.ok(expected>compare([9]));
   assert.equal(compare([0,9]),compare([0]));
 });
@@ -204,4 +205,45 @@ test('自动战斗中的灼烧、相克和技能冷却，离线推进与逐回�
   for(let k=1;k<=100;k++)G.advance(t,k*350,random);
   assert.deepEqual(s.run,t.run);assert.deepEqual(s.paths,t.paths);
   assert.ok(Math.abs(s.xp-t.xp)<1e-5);
+});
+test('功法基础直伤取整五、回复取半点，五重精进预览与实战保持一致',()=>{
+  const changed=G.spells.filter(sp=>sp.mul!==G.legacySpells[sp.id].mul).map(sp=>[sp.id,Math.round((1+sp.mul)*100)]);
+  assert.deepEqual(changed,[[4,325],[5,380],[6,330],[9,240],[11,410],[13,390],[15,340],[19,330]]);
+  assert.equal(G.spells[3].heal,.07);assert.equal(G.spells[5].heal,.205);
+  for(const sp of G.spells){
+    assert.ok(Number.isInteger(sp.mul*20));
+    assert.ok(Math.abs(sp.heal*200-Math.round(sp.heal*200))<1e-8);
+    const s=hero();s.lv=80;s.active=[sp.id];s.fate.root=0;s.fate.apt[sp.school]=80;
+    for(let rank=1;rank<=5;rank++){
+      const ahead=G.spellPreview(s,sp.id,s.sect,rank);
+      assert.equal(s.known[sp.id],rank-1);
+      s.known[sp.id]=rank;
+      const rates=G.spellPreview(s,sp.id),f=G.partyArts(s);
+      assert.deepEqual(rates,ahead);
+      f.stats.crit=0;
+      const u={hp:1,max:10000,atk:1000};
+      const ev=G.raidCast(f,u,90000,100000,false);
+      assert.ok(Math.abs(ev.extra-rates.mul*(1+(sp.opening||0))*u.atk)<1e-7,sp.name);
+      assert.equal(ev.heal,Math.round(u.max*(rates.heal+(rates.rescue||0))),sp.name);
+      if(sp.burn)assert.equal(f.ember.damage,Math.round(u.atk*rates.burn));
+      if(sp.id===6&&rank===5)assert.equal(rates.mul,5.8);
+    }
+  }
+});
+test('旧秘境和组队快照沿用原功法与暴伤，新开战斗才切换，拒绝未知数值版本',()=>{
+  const s=battle([3],0,h=>G.join(h,1));
+  const f=s.run.fighter;
+  assert.equal(f.balance,117);assert.equal(f.stats.critDmg,150);
+  f.balance=118;assert.throws(()=>reload(s));
+  delete f.balance;assert.throws(()=>reload(s));
+  delete f.kit.balance;
+  f.stats.critDmg=160;s.run.hp=1;
+  const old=reload(s),q=old.run.fighter;
+  assert.equal(q.stats.critDmg,160);
+  const legacy=.072*(q.factors[3]/1000)*1.1;
+  assert.equal(G.beat(old,half).heal,Math.round(q.stats.hp*legacy));
+  const prior=G.partyArts(s);delete prior.balance;
+  assert.equal(G.raidCast(prior,{hp:1,max:10000,atk:100},900,1000,false).heal,Math.round(legacy*10000));
+  G.finish(old,'leave');assert.equal(G.start(old,4),'');
+  assert.equal(old.run.fighter.balance,117);assert.equal(old.run.fighter.stats.critDmg,150);
 });

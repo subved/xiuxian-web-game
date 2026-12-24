@@ -87,12 +87,12 @@ test('心月狐破镜后改考前后招式、前后普攻，不能靠同一种�
 test('角木蛟连续破甲提高下一次盾量，失手恢复初始厚度',()=>{
   const s=team(1),m=s.bonds.raid;
   tick(s,2);
-  for(const rate of [16,22,28]){
+  for(const rate of [15,20,30]){
     assert.equal(m.shield,Math.round(m.max*rate/1000));
-    m.team[1].atk=rate===28?1:1e7;
+    m.team[1].atk=rate===30?1:1e7;
     tick(s,m.turn+3);
   }
-  assert.equal(m.shield,Math.round(m.max*.016));assert.equal(m.hunt.breaks,2);
+  assert.equal(m.shield,Math.round(m.max*.015));assert.equal(m.hunt.breaks,2);
 });
 test('亢金龙三珠天劫护一人不足以破招，全队护盾或打断可破，反噬只结算一次',()=>{
   const s=team(2),m=s.bonds.raid;
@@ -107,7 +107,7 @@ test('亢金龙三珠天劫护一人不足以破招，全队护盾或打断可�
   const event=tick(stop);
   const strike=event.steps.find(a=>a.kind==='boss');
   assert.ok(strike.stopped&&strike.actors.every(u=>!u.taken));
-  assert.equal(strike.damage,Math.round(m.max*.012));
+  assert.equal(strike.damage,Math.round(m.max*.01));
   assert.equal(stop.bonds.raid.hunt.exposed,true);
   assert.equal(stop.bonds.raid.legend.stack,0);
   assert.deepEqual(stop,resume(stop));
@@ -150,4 +150,28 @@ test('箕水豹深潜按轮数记录持续伤害，浮痕连招可连续破招�
   tick(s,9);assert.equal(m.legend.phase,2);
   tick(s,11);ready(m,0);tick(s);assert.equal(m.hunt.exposed,true);assert.equal(m.legend.phase,2);
   tick(s,14);m.poison=1;tick(s);assert.equal(m.legend.phase,1);
+});
+test('新版角木蛟按 1.5%、2%、3% 破盾。旧战读档保留盾量、反噬和狂怒',()=>{
+  for(const old of [false,true]){
+    let s=team(1);
+    const q=s.bonds.raid;
+    assert.equal(q.magic.balance,117);
+    if(old){delete q.magic.balance;delete q.magic.kit.balance}
+    tick(s,2);
+    const rates=old?[16,22,28]:[15,20,30];
+    for(const rate of rates){
+      s=resume(s);
+      const m=s.bonds.raid;
+      assert.equal(m.shield,Math.round(m.max*rate/1000));
+      assert.ok(B.bossTell(m).value.includes(rate/10+'%'));
+      assert.equal(B.huntPressure(21,1,2,m),old?100:105);
+      assert.ok(B.bossGuide(4,2,m).includes(old?'1.2%':'1%'));
+      const invalid=structuredClone(s);
+      const book=invalid.bonds.raid.magic;
+      if(old)book.balance=book.kit.balance=117;
+      else{delete book.balance;delete book.kit.balance}
+      assert.throws(()=>resume(invalid));
+      m.team[1].atk=1e7;tick(s,m.turn+3);
+    }
+  }
 });

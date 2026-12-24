@@ -61,14 +61,14 @@ function create(G){
     // The animal has no sect, equipment, companions or pills. Its aptitude is
     // already in p.arts. Use the same skill rank, resonance and casting code.
     const owner={active:c.arts,known:G.spells.map(()=>1),fate:{apt:G.schools.map(()=>0)}};
-    return {stats:p,active:c.arts.slice(),sect:-1,relics:[false,false,false,false],
+    return {balance:117,stats:p,active:c.arts.slice(),sect:-1,relics:[false,false,false,false],
       factors:G.spells.map(sp=>Math.round(G.skillFactor(owner,sp.id,p,link)*1000)),
       kit:{companion:-1,style:-1,artifact:-1,origin:-1,passive:{},art:{}}};
   }
   function duel(c,enemy,hero=null,retry=false){
     const fighter=hero?G.partyArts(hero):pupil(c);
     fighter.seed=seedFor(c,8+enemy.id*3+(hero?2:retry?1:0));
-    const b={rules:65,fighter,z:enemy.z,w:enemy.w,tier:0,turn:0,round:0,hp:fighter.stats.hp,
+    const b={rules:65,wild:true,fighter,z:enemy.z,w:enemy.w,tier:0,turn:0,round:0,hp:fighter.stats.hp,
       enemy:enemy.hp,cd:G.spells.map(()=>0),history:[]};
     const battle={run:b,paths:G.X.init(),repeat:true};
     const log=[];

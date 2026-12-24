@@ -1,6 +1,8 @@
 /* Generated from src/dungeon.ts by npm run build. */
 (function() {
   "use strict";
+  const wholeRate = (value) => Math.round(value * 100 + 1e-8) / 100;
+  const halfRate = (value) => Math.round(value * 200 + 1e-8) / 200;
   const cycle = (e, n) => {
     var _a;
     return !(e.count = (((_a = e.count) != null ? _a : 0) + 1) % n);
@@ -44,6 +46,7 @@
   function validTreasure(x, round) {
     var _a, _b;
     const a = x.art, i = x.artifact, e = x.echo;
+    if (x.balance !== void 0 && x.balance !== 117) return false;
     if (x.skin !== void 0 && (x.skin !== true || i < 0)) return false;
     if (i === -1) return e === void 0 && a.form === void 0;
     if (a.form === void 0) {
@@ -96,6 +99,18 @@
     e.next = r + a.period;
     return true;
   }
+  function swordRate(a, first, rounded = true) {
+    const value = a.blade * (a.form === 2 ? 3.6 : first ? 1.8 : 0.7);
+    return rounded ? wholeRate(value) : value;
+  }
+  function soulRate(a, rounded = true) {
+    const value = a.strike * (a.form === 1 ? 2.3 : 0.85);
+    return rounded ? wholeRate(value) : value;
+  }
+  function shadowRate(a, slot, duplicate, rounded = true) {
+    const value = (slot === 0 ? a.blade : slot === 1 ? a.guard : slot === 2 ? a.heal : a.ring) * (duplicate ? 0.75 : 1);
+    return !rounded ? value : slot === 1 || slot === 2 ? halfRate(value) : wholeRate(value);
+  }
   function treasureSupport(x, b, p, critical, target, active, aid) {
     var _a, _b, _c, _d, _e, _f;
     const i = x.artifact, a = x.art, f = (_a = a.form) != null ? _a : 0, t = b.turn, r = b.round;
@@ -134,10 +149,10 @@
       case 0: {
         if (!critical) break;
         if (f === 1) {
-          hit("先声", a.blade * (e.count ? 0.7 : 1.8));
+          hit("先声", swordRate(a, !e.count, x.balance === 117));
           e.count = 1;
         } else if (f === 2) {
-          if (cycle(e, 3)) hit("三雷归一", a.blade * 3.6);
+          if (cycle(e, 3)) hit("三雷归一", swordRate(a, false, x.balance === 117));
         } else hit("诛仙", a.blade);
         break;
       }
@@ -163,11 +178,12 @@
         if (r % a.period) break;
         if (!f) hit("摄魂", a.strike);
         else if (f === 1) {
-          if (cycle(e, 2)) hit("群猎", a.strike * 2.3);
+          if (cycle(e, 2)) hit("群猎", soulRate(a, x.balance === 117));
           else aid.notes.push("群猎潜伏");
         } else if (!cycle(e, 2)) {
-          hit("借明日", a.strike * 0.85);
-          hit("双魂", a.strike * 0.85);
+          const rate = soulRate(a, x.balance === 117);
+          hit("借明日", rate);
+          hit("双魂", rate);
         }
         break;
       }
@@ -205,22 +221,22 @@
       case 5: {
         let shadow = function(slot, duplicate) {
           var _a2;
-          const k = duplicate ? 0.75 : 1;
+          const rate = shadowRate(a, slot, duplicate, x.balance === 117);
           switch (slot) {
             case 0:
-              hit("剑影", a.blade * k);
+              hit("剑影", rate);
               break;
             case 1:
-              aid.guard *= 1 - a.guard * k;
-              if (duplicate) e.robe = a.guard * k;
+              aid.guard *= 1 - rate;
+              if (duplicate) e.robe = rate;
               aid.notes.push("袍影");
               break;
             case 2:
-              aid.healing += a.heal * k;
+              aid.healing += rate;
               aid.notes.push("佩影");
               break;
             case 3:
-              e.ring = ((_a2 = e.ring) != null ? _a2 : 0) + a.ring * k;
+              e.ring = ((_a2 = e.ring) != null ? _a2 : 0) + rate;
               aid.notes.push("凝戒影");
               break;
           }
@@ -406,6 +422,7 @@
     borrow,
     deflect,
     finishAction,
+    halfRate,
     incoming,
     outgoing,
     relicAttack,
@@ -413,10 +430,14 @@
     rescue,
     resetDivinity,
     robeGuard,
+    shadowRate,
+    soulRate,
+    swordRate,
     treasureHit,
     treasureSupport,
     validDivinity,
-    validTreasure
+    validTreasure,
+    wholeRate
   }, Symbol.toStringTag, { value: "Module" }));
   function record(s, b, win) {
     var _a, _b;

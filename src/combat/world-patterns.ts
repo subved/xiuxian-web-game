@@ -1,20 +1,26 @@
-import type {Match,Unit} from '../affinity/model';
+import {legacyBalance,type Match,type Unit} from '../affinity/model';
 import {roster} from '../affinity/roster';
 
 // Legend is a snapshot taken at the start of a new world battle. Old fights
 // (including already-paid retries and paused trials) keep the old rotation.
 // Only the three bounded counters survive a save. An action is ephemeral.
+const rootRates=[0,1,1.5,2.5] as const;
+const rootPercent=(m:Match,n:number)=>legacyBalance(m)?n*8/10:rootRates[n]!;
+const soulPercent=(m?:Match)=>legacyBalance(m)?1.8:2;
 const descriptions:Record<number,string>={
   8:'撕咬、扑杀后追猎伤者。下次出手前有效治疗或留盾可挡追猎。',
-  0:'每四轮生出三条树根，每条每轮回复 0.8% 气血。道友「先清小怪」可逐条断根，清光后本体多受 12% 伤害。',
   1:'魔蛟每三轮冰封。凝冰后攻击本体累计六击可免当轮寒潮冰封，施法计两击。',
   2:'半血后出手燃一羽，封招、打断或抵消天威熄一羽。两成血涅槃，每羽回血 10%。',
-  3:'三轮一次引魂，两次行动内封招、打断绝招或抵消天威可驱散。三成血进入幽冥领域，双方损血。',
   4:'每四轮凝聚相当于气血上限 15% 的护盾。落山前破盾可使玄武失衡，气血降至 30% 时弃甲猛攻。',
   5:'每四轮冻结两人并偷走气势，两次行动内打断可夺回，否则加重一击。',
   6:'气血降至 70% 和 35% 时唤出阴阳双鳞。天龙第二次出手前，普攻和招式各命中一次可压制龙息。'
 };
-export const worldGuide=(id:number)=>descriptions[id]??'';
+export function worldGuide(id:number,m?:Match){
+  if(id===0)return '每四轮生出三条树根，'+(legacyBalance(m)?'每条每轮回复 0.8%':
+    '剩 1 / 2 / 3 根时每轮合计回复 '+rootRates.slice(1).join('% / ')+'%')+' 气血。道友「先清小怪」可逐条断根，清光后本体多受 12% 伤害。';
+  if(id===3)return '三轮一次引魂，亡魂归位回复 '+soulPercent(m)+'% 气血。两次行动内封招、打断绝招或抵消天威可驱散。三成血进入幽冥领域，双方损血。';
+  return descriptions[id]??'';
+}
 const title=(name:string,hint:string,value:string,hot=false)=>({name,hint,value,hot});
 const unitName=(u:Unit)=>u.id<0?'主角':roster[u.id]!.name;
 export function worldTell(m:Match){
@@ -24,7 +30,7 @@ export function worldTell(m:Match){
   switch(m.target){
     case 8:return n?title('血迹追猎','下次扑击前治疗或留盾',unitName(m.team[n-1]!),true):
       title('狼群围猎','撕咬后护住伤者',m.bossState?.howl?'狼啸 '+m.bossState.howl+' 次':'寻踪');
-    case 0:return n?title('盘根汲灵','每条活根回复 0.8% 气血',n+'/3 根',n===1):
+    case 0:return n?title('盘根汲灵','每轮合计回复 '+rootPercent(m,n)+'% 气血',n+'/3 根',n===1):
       l.phase?title('根脉断绝','本体承伤提高 12%','已断根'):title('根脉复苏','优先清怪可以断根','待生根');
     case 1:return l.phase?title('凝冰',n===6?'本次寒潮不再冰封':'招式计两击，六击破冰',n+'/6 击',true):
       title('玄海寒潮','凝冰后连击可破冰','第 '+(Math.floor(m.turn/3)+1)*3+' 轮');
@@ -143,7 +149,10 @@ export function prepareWorld(m:Match,stopped:boolean,blocked:boolean,reserved:bo
       if(!stopped){
         if(t%4===1)m.minions=3*rootHp(m);
         syncRoots(m,log);
-        if(l.stack)m.hp=Math.min(m.max,m.hp+Math.round(m.max*.008*l.stack));
+        if(l.stack){
+          const heal=legacyBalance(m)?m.max*.008*l.stack:m.max*rootPercent(m,l.stack)/100;
+          m.hp=Math.min(m.max,m.hp+Math.round(heal));
+        }
       }
       break;
     case 1:
@@ -165,7 +174,11 @@ export function prepareWorld(m:Match,stopped:boolean,blocked:boolean,reserved:bo
       if(l.phase){effect.realm=true;break}
       if(l.stack){
         if(blocked){l.stack=0;log('魂散 · 亡魂未能归位')}
-        else if(!--l.stack){m.hp=Math.min(m.max,m.hp+Math.round(m.max*.018));log('亡魂归位 · 回复 1.8% 气血')}
+        else if(!--l.stack){
+          const percent=soulPercent(m);
+          m.hp=Math.min(m.max,m.hp+Math.round(m.max*(percent/100)));
+          log('亡魂归位 · 回复 '+percent+'% 气血');
+        }
       }
       if(!stopped&&t%3===0){l.stack=2;log('引魂 · 两次行动后回复气血')}
       break;

@@ -21,6 +21,8 @@ test('九境十宝 · 原式和夺法预览、寻宝入口、千机匣器影与�
   start.clears[0]=3;start.equip[0]={...G.makeGear(start,0,0,1,()=>.52),forge:1};
   const a=open(start);
   assert.equal(a.sheet.querySelectorAll('.artTab').length,10);
+  assert.match(a.sheet.querySelector('.artForms').textContent,/筑基一重可升阶/);
+  assert.match(a.sheet.querySelector('.formLine p').textContent,/11% → 15%/);
   assert.match(a.sheet.textContent,/领取并出战/);
   a.use('claimTreasure',0);
   assert.equal(a.state().paths.artifact,0);
@@ -147,4 +149,29 @@ test('自动回收仅设置灵纹，强化装备由行囊处理，取消、保�
   p.use('previewBag');assert.match(p.pop.textContent,/拟处理 1 件.*含灵纹 1 件/s);
   p.use('relicOK');assert.deepEqual(p.state().bag,[both,forged]);
   assert.deepEqual(p.state().recycleRules,s.recycleRules);
+});
+
+test('招式按本阶和下一阶展示实效，十阶认主示例折叠，固定招式单独注明',()=>{
+  const s=setup(0),a=s.paths;
+  a.artLv=9;a.spirits[0]=true;a.relicBook.passed[0]=true;
+  const p=open(s),forms=()=>p.sheet.querySelectorAll('.formLine p').map(el=>el.textContent);
+  assert.match(p.sheet.querySelector('.artForms .artHeading').textContent,/9 阶 → 10 阶 · 已认主/);
+  assert.ok(!p.sheet.querySelector('.artForms details').hasAttribute('open'));
+  assert.match(forms()[0],/112% → 120%/);
+  assert.match(forms()[1],/202% → 216%.*78% → 84%/);
+  assert.match(forms()[2],/403% → 432%/);
+  p.use('previewArt',9);
+  assert.match(forms()[2],/固定效果.*20%/);assert.doesNotMatch(forms()[2],/→/);
+  assert.equal(p.state().paths.artLv,9);
+});
+
+test('灵宠协战预估以半点显示，本级和下级都按真实倍率计算，预览不改存档',()=>{
+  const s=role(80),a=s.paths;
+  a.eggs[0]=1;X.act(s,'hatch',0,()=>.5);
+  Object.assign(a.pets[0],{power:80,growth:110,evo:true,lv:20});
+  const p=ui({[key]:JSON.stringify(s)});
+  p.click('#nav-journey');p.click(selector('go',2));
+  assert.match(p.document.querySelector('.petTrain').textContent,/约 66\.5% → 下级 约 68%/);
+  assert.equal(p.state().paths.pets[0].lv,20);
+  assert.ok(Math.abs(X.combatKit(p.state()).pet-.6656)<1e-10);
 });
