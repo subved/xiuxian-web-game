@@ -1003,3 +1003,59 @@ dialog[open][data-page=worldPrep]{display:flex;flex-direction:column;overflow:hi
  .yStarTeam{align-self:center}
  .yStarScroll .yBossPlan{align-self:start}
 }
+
+/* 组队 · The same five seats lead into the existing alliance editor. */
+#nav-party .sprite{background:none;position:relative}
+#nav-party .sprite:before,#nav-party .sprite:after{content:"";position:absolute;width:69%;height:69%;top:17%;border-radius:50%;box-shadow:0 0 0 1px #d4bb86,0 2px 4px #0d202d;left:0;background:#294147 url(art/bonds/v20.87/i0.webp) center/cover}
+#nav-party .sprite:after{left:32%;top:11%;background-image:url(art/bonds/v20.9/i1.webp)}
+@media(max-width:490px){#nav-bonds .dot{left:auto;right:0}}
+.travel-party{container-type:inline-size}
+.yParty{max-width:660px;margin:auto;padding:clamp(6px,1.3dvh,16px) 0 0}
+.yParty .yHead{margin:0 0 4px}
+.yParty .yHead h4,.yTeam .yHead h4{display:flex;align-items:center;gap:6px}
+.yParty .yPartyTeam{background:none;border:0;box-shadow:none;padding:4px 0;min-height:38px;color:#1a655a;font-size:.91rem}
+.yPartyLineup{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:5px;border-bottom:1px solid var(--line);padding-bottom:12px;margin-bottom:12px}
+.yParty .yPartySlot{flex-direction:column;gap:8px;position:relative;padding:4px 1px 0;font:500 clamp(12px,4.1cqw,16px)/1.4 var(--serif);background:none;box-shadow:none;border:0}
+.yPartySlot .yThumb,.yPartySlot.empty i{width:clamp(36px,12cqw,58px)}
+.yPartySlot>span{overflow:hidden;max-width:100%;text-overflow:ellipsis;white-space:nowrap}
+.yPartySlot .dot{top:3px;left:calc(50% + 10px);background:#b44b2c;border-color:#ffe5af}
+.yPartySlot.empty i{border-radius:50%;aspect-ratio:1;display:grid;place-items:center;background:#e4e9dd;border:1px dashed #72968c;color:#39675b;font:500 1.35rem/1 var(--sans)}
+.yPartyCards{display:grid;gap:clamp(7px,1.26dvh,14px)}
+.yPartyCard{position:relative;isolation:isolate;overflow:hidden;text-align:left;justify-content:flex-start;min-height:clamp(92px,13.5dvh,145px);padding:10px clamp(13px,4cqw,28px);color:#fffef3;border:1px solid #bcb8a2;background:#18343f;box-shadow:0 2px 4px #293e3314;border-radius:10px;text-shadow:0 1px 3px #001b28cc}
+.yPartyCard>span:last-child{display:grid;gap:2px;font:500 clamp(12px,3.7cqw,15px)/1.5 var(--sans)}
+.yPartyCard strong{font:700 clamp(18px,5.65cqw,25px)/1.5 var(--serif);letter-spacing:2px}
+.yPartyCard small{color:#ffe0a1;font-size:clamp(12px,3.65cqw,14px)}
+.yPartyCard:after{content:"›";position:absolute;right:10px;font:400 24px/1 var(--sans);color:#ffe3ab}
+.yPartyCard:is(.world,.star)>:first-child{position:absolute;right:8%;top:50%;transform:translateY(-50%);aspect-ratio:1;width:min(33%,16.5dvh,180px);z-index:-1;background-size:300% 100%;background-position:0 50%;background-repeat:no-repeat;filter:drop-shadow(0 3px 6px #0004)}
+.yPartyCard.world{background:radial-gradient(ellipse at 82% 80%,#d4bf828c,transparent 40%),linear-gradient(122deg,#15352e,#325c4f 65%,#879972)}
+.yPartyCard.star{background:radial-gradient(ellipse at 76% 50%,#e6d4ee50,transparent 35%),linear-gradient(103deg,#22263f,#504572 66%,#8178a7)}
+.yPartyCard:is(.world,.star):before{position:absolute;inset:0;z-index:-2;content:"";opacity:.23;background:linear-gradient(transparent,#122c33),repeating-radial-gradient(ellipse at 81% 80%,transparent 0,transparent 30px,#fff5d042 31px,transparent 32px)}
+.yPartyCard .raidBadge{display:inline-block;width:8px;height:8px;margin-right:5px;border-radius:50%;border:1px solid #fae9c6;background:#f18757}
+.yPartyCard .raidBadge.live{background:#70efbb}
+.yPartyCard.pending{border-color:#d39d47;box-shadow:0 0 0 1px #bf8431}
+.yPartyCard.tower{min-height:46px;padding:6px 26px 6px 12px;background:#e7ebdf;border-color:#c6d1c1;color:#22564c;text-shadow:none}
+.yPartyCard.tower:after{font-size:19px;color:inherit}
+.yPartyCard.tower>span{display:flex;align-items:center;justify-content:space-between;width:100%}
+.yPartyCard.tower strong{font-size:clamp(14px,4.45cqw,17px);letter-spacing:0}
+.yPartyCard.tower small{display:none}
+@media(max-height:700px){
+ .yParty{padding-top:3px}
+ .yParty .yHead{margin:0}
+ .yPartyLineup{padding-bottom:8px;margin-bottom:8px}
+ .yParty .yPartySlot{gap:5px}.yPartySlot .yThumb,.yPartySlot.empty i{width:36px}
+ .yPartyCard{min-height:80px;padding-block:6px}
+ .yPartyCard>span:last-child{gap:0}
+ .yPartyCard strong{font-size:18px}
+ .yPartyCard.tower{min-height:39px}
+}
+@media(max-height:600px){
+ .yParty .yPartyTeam{min-height:32px}
+ .yPartySlot .yThumb,.yPartySlot.empty i{width:31px}
+ .yPartyCard{min-height:68px;padding-block:4px}
+ .yPartyCard strong{font-size:17px}
+ .yPartyCard small,.yPartyCard>span:last-child{font-size:12px}
+}
+@media(max-height:610px) and (orientation:landscape) and (max-width:670px){
+ #nav .navItem{gap:3px;font-size:.8rem;letter-spacing:0;text-indent:0}
+ #nav .navItem .sprite{--size:min(5vw,28px)}
+}

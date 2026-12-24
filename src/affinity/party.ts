@@ -59,6 +59,7 @@ const healthPercent=[180,190,205,195,125,195,190,100,220];
 export const worldHP=(id:number)=>Math.round(v65WorldHP(id)*healthPercent[id]!/100);
 export function lock(s:Character,kind:number,id:number,drill=false){
   const b=bonds(s),d=bossDay(s);
+  if(b.wall?.report&&!b.wall.report.seen)return '请先到组队查看守城战报';
   if(b.raid)return '请先完成当前战斗并查看战报';
   if(kind===3){
     const p=b.people[id];
@@ -75,10 +76,10 @@ export function lock(s:Character,kind:number,id:number,drill=false){
   else return '未知试炼';
   return b.party.length?'':'至少邀请一名挚友上阵';
 }
-export function combo(s:Character,ids:number[]){
+export function combo(s:Character,ids:number[],withHero=true){
   const b=bonds(s);
   const linked=links.findIndex(([a,c],k)=>bit(b.joints,k)&&ids.includes(a)&&ids.includes(c));
-  return b.partners.some(m=>ids.includes(m.id)&&b.people[m.id]!.points>=1000)?-2:linked;
+  return withHero&&b.partners.some(m=>ids.includes(m.id)&&b.people[m.id]!.points>=1000)?-2:linked;
 }
 // Attack differs from HP/defense because the previous realm anchor also
 // included a flat level term. Each step replaces (never adds to) the first.
@@ -105,16 +106,10 @@ export function companionStats(G:World,id:number,p:Pick<Friend,'lv'|'gear'|'skil
     hp:Math.round((r.role===1?340:210)*power*scale),
     atk:Math.round(attackBase(G,p.lv)*scale),def:Math.round(7*power*scale)};
 }
-export function begin(G:World,s:Character,kind:number,target:number,legacyLevel=0,drill=false,formation?:number){
-  const world=kind===0&&formation===undefined;
-  const difficulty=world?trialLevel:0;
+// One snapshot of hero rotation, ally choices and independent cooldowns.
+// A siege can then split and reunite these same units without rebuilding them.
+export function prepareParty(G:World,s:Character,ids:number[],plans:number[]){
   const b=bonds(s);
-  if(formation!==undefined){
-    if(!Number.isInteger(formation)||formations[formation]?.boss!==target||s.paths.floor!==81||
-       b.raid||!b.party.length||!drill||legacyLevel!==0||kind!==0)return false;
-  }else if(!Number.isInteger(legacyLevel)||!healthScale[legacyLevel]||typeof drill!=='boolean'||
-    (kind!==0&&(legacyLevel||drill))||lock(s,kind,target,drill))return false;
-  const d=bossDay(s),ids=kind===3?[]:b.party.slice(0,4);
   const magic=G.partyArts(s),st=magic.stats!;
   function unit(id:number,hp:number,atk:number,def:number,role:number,plan:number,p?:Friend):Unit{
     const max=Math.round(hp);
@@ -124,13 +119,26 @@ export function begin(G:World,s:Character,kind:number,target:number,legacyLevel=
       dealt:0,taken:0,healed:0,control:0,guard:0,revived:false,frozen:0};
   }
   const team=[unit(-1,st.hp,st.atk,st.def,0,0)];
-  // Snapshot only the effective plan. Tower formations and friendly
-  // matches are never configured by the two boss preferences.
-  const plans=world||kind===4?bossPlans(s,kind,target):ids.map(i=>b.strategy[i]!);
   for(const [slot,i] of ids.entries()){
     const p=b.people[i]!,{hp,atk,def}=companionStats(G,i,p);
     team.push(unit(i,hp,atk,def,roster[i]!.role,plans[slot]!,p));
   }
+  return {team,magic};
+}
+export function begin(G:World,s:Character,kind:number,target:number,legacyLevel=0,drill=false,formation?:number){
+  const world=kind===0&&formation===undefined;
+  const difficulty=world?trialLevel:0;
+  const b=bonds(s);
+  if(formation!==undefined){
+    if(!Number.isInteger(formation)||formations[formation]?.boss!==target||s.paths.floor!==81||
+       b.raid||b.wall?.report&&!b.wall.report.seen||!b.party.length||!drill||legacyLevel!==0||kind!==0)return false;
+  }else if(!Number.isInteger(legacyLevel)||!healthScale[legacyLevel]||typeof drill!=='boolean'||
+    (kind!==0&&(legacyLevel||drill))||lock(s,kind,target,drill))return false;
+  const d=bossDay(s),ids=kind===3?[]:b.party.slice(0,4);
+  // Snapshot only the effective plan. Tower formations and friendly
+  // matches are never configured by the two boss preferences.
+  const plans=world||kind===4?bossPlans(s,kind,target):ids.map(i=>b.strategy[i]!);
+  const {team,magic}=prepareParty(G,s,ids,plans);
   // Sparring opponents retain their own scaling, independent of party members.
   const lv=kind===0?bossLevel(target):kind===3?Math.min(80,Math.max(b.people[target]!.lv,s.lv-6)):s.lv;
   const base=1.099**lv;

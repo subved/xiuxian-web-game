@@ -150,7 +150,7 @@ h2{font-size:clamp(2rem,4.25vh,3rem);letter-spacing:.13em;line-height:1.4}
 .hunt.on .rim{box-shadow:0 0 0 2px #5bab95,0 0 0 5px #effff399;border-color:#fffffc}
 #nav{position:absolute;bottom:0;left:0;right:0;height:calc(var(--nav) + var(--safe));padding:0 max(0px,(100vw - 1080px)/2) var(--safe);display:flex;z-index:6;isolation:isolate;backdrop-filter:blur(18px);background:linear-gradient(180deg,#1e343d,#14272f);border-top:1px solid #b2baa76e;box-shadow:0 -5px 26px #0f242924;--line:#b1cfc43a}
 #nav:before{position:absolute;left:0;right:0;content:'';border-top:1px solid #d4d2bc17;top:4px}
-.navItem{width:16.6667%;flex-direction:column;position:relative;gap:3px;padding-top:5px;letter-spacing:.18em;text-indent:.18em;text-shadow:none;font:500 1.06rem/1.4 var(--serif);color:#e2e8df}
+.navItem{flex:1;min-width:0;flex-direction:column;position:relative;gap:3px;padding-top:5px;letter-spacing:.18em;text-indent:.18em;text-shadow:none;font:500 1.06rem/1.4 var(--serif);color:#e2e8df}
 .navItem .sprite{--size:clamp(42px,6.1vh,65px);transition:transform .2s}
 .navItem:after{content:'';position:absolute;right:0;top:24%;height:55%;width:1px;background:linear-gradient(transparent,var(--line),transparent)}
 .navItem:last-child:after{display:none}
@@ -373,8 +373,8 @@ dialog[data-page=releaseNotes]{width:min(510px,94vw)}
 }
 dialog[data-page="guide"]{width:min(520px,95vw);max-height:91dvh}
 dialog[data-page="guide"] .popbody{padding:14px clamp(12px,4vw,22px) 18px}
-.guideTabs{display:grid;grid-template-columns:repeat(5,1fr);gap:3px;border:1px solid var(--line);padding:3px;background:#e1e9e0;border-radius:8px}
-.guideTabs button{min-height:39px;color:var(--pine);font:600 1rem/1.4 var(--serif);border-radius:6px}
+.guideTabs{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:3px;border:1px solid var(--line);padding:3px;background:#e1e9e0;border-radius:8px}
+.guideTabs button{min-height:39px;padding-inline:0;color:var(--pine);font:600 1rem/1.4 var(--serif);border-radius:6px}
 .guideTabs [aria-pressed="true"]{color:var(--paper);background:var(--pine)}
 .guideChapters details{margin-top:10px;background:#fffdf6b8;border:1px solid var(--line2);border-radius:8px}
 .guideChapters summary{cursor:pointer;color:var(--pine);padding:11px 14px;font:600 1.06rem/1.45 var(--serif);letter-spacing:.045em}
@@ -1213,7 +1213,7 @@ dialog[data-page="task"] .popbody,dialog[data-page="taskList"] .popbody{padding:
  .mods .inactiveMod{font-size:.8rem}
 }
 
-/* 历练与仙缘共用卷首、三栏标签与独立滚动区域。 */
+/* 历练、组队与仙缘共用卷首和独立滚动区域。 */
 #underlay.travelShade{background:linear-gradient(#06293287,#0b282ee6);backdrop-filter:none}
 #sheet.travelSheet{
  --inset:clamp(11px,3.5vw,22px);--hud:clamp(90px,12vh,120px);
@@ -1264,15 +1264,18 @@ dialog[data-page="task"] .popbody,dialog[data-page="taskList"] .popbody{padding:
 .travelBody.travel-album .yStrip .yBtn{font-size:14px;min-height:37px}
 .travel-album .yPerson{background:#fffef7ab;border-color:#cbd2c3;min-height:76px}
 #nav-zones.running .dot{background:#87e2ba;border-color:#20554c;box-shadow:none}
-#nav-zones.allyPending .dot{background:#ffb546;border-color:#ffe7aa;box-shadow:0 0 0 1px #683c26}
-#nav-bonds .dot,.travelTabs .mailCount,.travelTabs .allyCount{
+#nav-party.allyPending .dot{background:#ffb546;border-color:#ffe7aa;box-shadow:0 0 0 1px #683c26}
+#nav-bonds .dot,.travelTabs .mailCount,.yUI .allyCount{
  background:#a64132;color:#fff7ed;font:600 11px/17px var(--sans);letter-spacing:0;text-align:center;
  border-radius:18px;min-width:17px;width:auto;height:17px;padding:0 4px;border:0;text-indent:0
 }
 #nav-bonds .dot{left:calc(50% + 9px);top:9%}
-.travelTabs .raidBadge{position:absolute;right:1px;top:4px;width:8px;height:8px;border-radius:50%;background:#aa4734;box-shadow:0 0 0 1px #fff8e6}
-.travelTabs .raidBadge.live{background:#157561}
-.travelTabs .allyCount{background:#915020;color:#fffbe7;flex:none}
+.yUI .allyCount{background:#915020;color:#fffbe7;flex:none}
+.travelSheet .partyBack{position:absolute;left:0;min-height:40px;padding:0 8px;color:#fff2cd;font:500 15px var(--serif)}
+.travelSheet .hasPartyBack .panelHelp{left:auto;right:42px;padding:0 6px}
+.travelSheet .hasPartyBack .panelHelp .ico{display:none}
+@media(max-width:445px){.travelSheet .hasPartyBack .orn{display:none}}
+@media(max-width:345px){.travelSheet .hasPartyBack h2{font-size:18px;letter-spacing:.08em;text-indent:0}}
 @media(max-width:760px){
  #sheet.travelSheet{--hud:58px;width:calc(100% - 14px);bottom:calc(var(--safe) + var(--nav) + 6px)}
  #app:has(>.travelSheet) header{top:calc(var(--top) + 9px)}
@@ -1368,9 +1371,6 @@ dialog[data-page="task"] .popbody,dialog[data-page="taskList"] .popbody{padding:
     radial-gradient(circle at 6% 59%,#ffecaa 1px,transparent 2px),radial-gradient(circle at 94% 59%,#ffecaa 1px,transparent 2px),
     radial-gradient(circle at 29% 90%,#ffe496 1px,transparent 2px),radial-gradient(circle at 71% 90%,#ffe496 1px,transparent 2px);
   box-shadow:inset 0 0 6px 2px #87ecef9c;
-}
-@media(max-width:460px){
-  .travelTabs:has(button:nth-child(4)) button{font-size:clamp(13px,4vw,16px);letter-spacing:0;padding-inline:1px;white-space:nowrap}
 }
 
 /* 五行印只装饰本次结果。新旧资质、费用和去留按钮从第一帧起可读、可用。 */

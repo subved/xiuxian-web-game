@@ -1,6 +1,7 @@
 import {validOath} from './combat/oath';
 import {halfGuide,halfMove} from './combat/half-strike';
 import {bossGuide,bossTell,validLegend} from './combat/legend';
+import * as Wall from './affinity/wall';
 import * as Letters from './affinity/memories';
 import * as R from './affinity/roster';
 import * as M from './affinity/model';
@@ -198,7 +199,7 @@ function validate(s:M.Character){
     typeof b.heroRelic!=='boolean'||!vec(b.gifts,12)||!vec(b.strategy,R.roster.length,6)||
     !Array.isArray(b.people)||b.people.length!==R.roster.length||!Array.isArray(b.party)||b.party.length>4||
     !unique(b.party)||b.party.some(i=>!num(i,last)||!b.people[i])||
-    !P.validHunts(s,b)||!validatePartners(b,s.clock)||
+    !P.validHunts(s,b)||!Wall.validWall(s,b)||!validatePartners(b,s.clock)||
     b.ascend&&!b.people[b.flying])return false;
   // A missing inventory identifies a save from before V20.75. Once created,
   // even eight zeroes are authoritative (materials may already be spent).
@@ -279,5 +280,5 @@ export function equip(s:M.Character&{bag:{id:number;locked:boolean;q:number;forg
   Object.assign(p,giftEquipment(p,item.q));
   s.bag.splice(s.bag.indexOf(item),1);p.acts|=1<<12;return true;
 }
-Object.assign(globalThis,{YunBonds:{...R,...M,...C,...P,...Letters,stories,interludes,validate,reconcile,trainingPrices,skillPrice,levelPrice,spend,equip,giftEquipment,
+Object.assign(globalThis,{YunBonds:{...R,...M,...C,...P,...Wall,...Letters,stories,interludes,validate,reconcile,trainingPrices,skillPrice,levelPrice,spend,equip,giftEquipment,
   companionInfo,companionEffect,bossGuide,bossTell,halfGuide,halfMove}});

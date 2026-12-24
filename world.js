@@ -2228,6 +2228,8 @@
       !s.equip.every((g,i)=>g===null||(validGear(g)&&g.slot===i))||!Array.isArray(s.logs)||
       !s.logs.every(l=>typeof l.text==='string'&&Number.isFinite(l.time)))throw Error('存档格式不正确');
     if(!api.Wild.valid(s))throw Error('放虎归山传书记载无效');
+    const relief=s.bonds?.wall?.report;
+    if(relief&&relief.mob!==-1&&!api.Wild.info(relief))throw Error('守城援军记录无效');
     matchRoot(s.fate,true);
     if(s.fateOffer!==undefined){
       const f=s.fateOffer;

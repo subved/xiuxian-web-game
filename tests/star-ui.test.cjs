@@ -17,7 +17,7 @@ function hero(days=0){
   return s;
 }
 function enter(p){
-  p.click('#nav-zones');p.click('#sheet .travelTabs [data-a=y-starHunt]');
+  p.click('#nav-party');p.click('#sheet .yPartyCards [data-a=y-starHunt]');
 }
 function preview(p,h){
   assert.ok(get(p,'.travel-hunt'));
@@ -74,7 +74,7 @@ test('未到筑基只可预览，未组队经邀请后返回，半血宝匣只�
   assert.equal(get(low,'#popup [data-a=y-starBox]'),null);
   const s=hero(),h=B.huntInfo(s);s.bonds.party=[];
   s.bonds.victories=1<<B.victoryId(B.worldIds[0]);
-  const p=ui(slot(s));p.click('#worldHome');p.click('#sheet .travelTabs [data-a=y-starHunt]');
+  const p=ui(slot(s));p.click('#worldHome');p.click('#sheet .partyBack');p.click('#sheet .yPartyCards [data-a=y-starHunt]');
   assert.equal(get(p,'[data-a=y-starStart]'),null);
   p.click('#sheet .yWorldActions [data-a=y-page]');
   p.click('choose');p.click('join',0);p.click('#sheet .yTeamBack');

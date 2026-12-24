@@ -80,7 +80,7 @@ test('仙盟功法只点亮本次新重，十重显示圆满，重开和简化�
     Object.assign(s.bonds.people[0],{points:300,chapter:3,skill:8});
     B.join(s,0);s.bonds.shards=120;
     const p=ui({[key]:JSON.stringify(s)}),q=sel=>p.document.querySelector('#popup '+sel);
-    p.click('#nav-zones');p.click('page',3);p.click('upgrade',0);
+    p.click('#nav-party');p.click('page',3);p.click('upgrade',0);
     assert.equal(q('.newest'),null);
     p.click('spend',0);
     assert.ok(q('.yTraining').textContent.includes(B.roster[0].skill));

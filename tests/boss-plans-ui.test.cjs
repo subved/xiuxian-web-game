@@ -82,7 +82,7 @@ test('七宿和世界分开记忆，仙盟换人、换位、调战术均实时�
   const s=hero(),store=slot(s),p=ui(store),today=B.huntInfo(s).id;
   p.click('#worldHome');p.click('bossPlan',1);
   const world=+get(p,'.yWorld').dataset.boss;
-  p.click('starHunt',8);
+  p.click('#nav-party');p.click('starHunt',8);
   assert.deepEqual(checkPlan(p,4,today,false),manual);
   p.click('bossPlan',41);
   for(const [id] of B.stars.entries()){
@@ -111,7 +111,7 @@ test('七宿和世界分开记忆，仙盟换人、换位、调战术均实时�
   checkPlan(p,4,preview,true);
   const q=ui(store);
   q.click('#worldHome');assert.equal(B.usesBossPlan(q.state(),0),false);
-  q.click('starHunt',8);const expected=checkPlan(q,4,today,true);
+  q.click('#nav-party');q.click('starHunt',8);const expected=checkPlan(q,4,today,true);
   q.click('starStart',today);
   assert.deepEqual(partyPlans(q),expected);
   assert.equal(B.worldRemaining(q.state()),B.worldLimit);
@@ -169,7 +169,7 @@ test('七宿战况显示正在生效的变招及其提示，旧局仍显示原�
     const m=s.bonds.raid;
     if(legacy){delete m.legend;delete m.oath}
     else{m.turn=3;m.legend.phase=1;m.hunt.breaks=1;m.hunt.exposed=true}
-    const p=ui(slot(s));p.click('#nav-zones');p.click('page',3);p.click('starHunt',8);p.click('details');
+    const p=ui(slot(s));p.click('#nav-party');p.click('page',3);p.click('#nav-party');p.click('starHunt',8);p.click('details');
     const expected=legacy?B.stars[0].move:B.bossTell(m).name;
     assert.ok(get(p,'#popup').textContent.includes(expected+' · '+B.huntHint(m)));
   }

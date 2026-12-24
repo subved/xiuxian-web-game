@@ -70,7 +70,7 @@ function setup(fps=60,active,speed=3,withSound=false,partySize=5,{eco=false,redu
     const el=get('#popup')?.open?get('#popup '+q):get(q);
     assert.ok(el&&!el.disabled,q);el.dispatchEvent(new Event('click',{bubbles:true}));
   };
-  click('#nav-zones');click('page',4);
+  click('#nav-party');click('page',4);
   let next=step;
   if(!withSound)window.YunScenery.start(()=>({view:'bonds',state:s,settings,reduced,paused:false,modal:''}));
   const events=[];
@@ -146,7 +146,7 @@ test('试阵 15 分钟自动停止且不消耗次数、切页释放、图集有�
   const {click,scene,state,tick,ctrl,art,urls}=setup(60,undefined,3,true);
   benchmark(click);tick(2200);
   const old=scene();click('#nav-bonds');assert.equal(scene(),undefined);
-  click('#nav-zones');click('page',4);benchmark(click);tick(1800);
+  click('#nav-party');click('page',4);benchmark(click);tick(1800);
   assert.notEqual(old,scene());assert.equal(urls.filter(u=>u.includes('bonds/a0.')).length,1);
   tick(900000,false);
   assert.equal(ctrl.profile.read().active,false);assert.equal(scene(),undefined);
@@ -357,7 +357,7 @@ test('开场和杀招预警时查看战况，返回后保留剩余时间，不�
 
 test('七宿依次播放破招前后手，当前机制与破招结论同步，观战切换不改挂机速度',()=>{
   const t=setup(60,[12,6,13],3,true),{get,click,state}=t;
-  click('#sheet .travelTabs [data-a=y-starHunt]');const id=B.huntInfo(state()).id;
+  click('#sheet .partyBack');click('#sheet .yPartyCards [data-a=y-starHunt]');const id=B.huntInfo(state()).id;
   assert.ok(get('.yStarSky').textContent.includes(B.bossGuide(4,id)));
   click('starStart',id);
   assert.equal(get('[data-a=y-pace]').textContent,'精彩观战');

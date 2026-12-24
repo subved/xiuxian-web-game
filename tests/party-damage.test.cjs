@@ -122,7 +122,7 @@ test('世界首领主角锁定三门主动功法，刷新与改装不影响在�
 });
 test('界面两人可挑战狼王、查看累计伤害和战报，其他首领保持原顺序',()=>{
   const s=team(2,9),p=ui({[key]:JSON.stringify(s)});
-  p.click('#nav-zones');p.click('page',4);
+  p.click('#nav-party');p.click('page',4);
   p.click('worldList');
   assert.deepEqual(Array.from(p.document.querySelectorAll('#popup [data-a=y-pickWorld]'),el=>+el.dataset.id),B.worldIds);
   p.click('pickWorld',8);
@@ -237,7 +237,7 @@ test('赠装与精进预览和下一战一致，九级赠玄品、仙品只升�
   p.click('equip',s.bag[0].id);
   assert.equal(p.state().bonds.people[0].gear,10);
   assert.equal(p.state().bonds.people[0].points,220);
-  p.click('#nav-zones');p.click('page',3);p.click('upgrade',0);
+  p.click('#nav-party');p.click('page',3);p.click('upgrade',0);
   assert.match(text(),/182% → 186%（\+4 个百分点）/);
   assert.match(text(),/攻击 47 → 48.*防御 13 → 13.*气血 382 → 391/);
   p.click('spend',0);

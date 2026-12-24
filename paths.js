@@ -312,7 +312,8 @@ function create(rewardDivisor=1){
     ['试锋','试炼首领首胜',s=>s.bonds?.wolfBest||s.bonds?.honors?.slice(0,7).some(Boolean)],
     ['镇八荒','击败金丹至渡劫的七位试炼首领',s=>s.bonds?.honors?.slice(7).some(Boolean)||s.bonds?.honors?.slice(0,7).every(Boolean)],
     ['纸上春秋','收到三位挚友的短笺并续写结局',s=>s.bonds?.memories?.slice(0,3).every(v=>v>=4)],
-    ['七宿星君','击败全部七宿 · 佩戴时显示星曜头像框',s=>s.bonds?.hunts?.wins===127]
+    ['七宿星君','击败全部七宿 · 佩戴时显示星曜头像框',s=>s.bonds?.hunts?.wins===127],
+    ['长城守剑人','在百兽叩关和悬剑压城中各守城斩帅一次',s=>s.bonds?.wall?.wins===3]
   ];
   const scenery=[
     ['松间灯','檐下双灯 · 琥珀头像框',450000],
@@ -619,7 +620,7 @@ function create(rewardDivisor=1){
       const full=held-x.rest>=harvestMinutes*60000;
       const [field,ore,stones,xp,study]=yields(x,full);
       if(full&&(field||ore))record(x,4);
-      if(x.crop)x.fruit+=field;else x.herbs+=field;
+      if(x.crop)x.fruit=Math.min(1e12,x.fruit+field);else x.herbs=Math.min(1e12,x.herbs+field);
       x.iron+=ore;s.stones+=stones;x.wisdom+=study;
       petXp(s,x.pets[x.companion],xp);
       if(x.autoPill>=0&&x.build[3]){
@@ -641,7 +642,7 @@ function create(rewardDivisor=1){
       record(x,3,1+z);
       const sect=b.fighter?.sect??s.sect;
       if(sect>=0&&(boss||elite))x.merit[sect]+=boss?2+z:1;
-      if(elite){x.herbs++;x.iron+=1+Math.floor(z/3)}
+      if(elite){x.herbs=Math.min(1e12,x.herbs+1);x.iron+=1+Math.floor(z/3)}
       if(boss){x.cores[z]++;x.sand+=1+Math.floor(z/3);x.wisdom+=1+z}
     }
     if(boss){

@@ -28,7 +28,7 @@ const page=await readFile('index.html','utf8');
 const scripts=new Set(entries.map(name=>name+'.js'));
 for(const [,file] of page.matchAll(/<meta name="(?:tales|whispers|hearts|chambers)" content="([\w.-]+\.js)/g))scripts.add(file);
 for(const [,file] of page.matchAll(/<script defer src="([\w.-]+\.js)/g))scripts.add(file);
-for(const file of [...scripts,'style.css','journey.css','senses.css','friends.css','wild.css'])await publishText(file);
+for(const file of [...scripts,'style.css','journey.css','senses.css','friends.css','wall.css','wild.css'])await publishText(file);
 for(const file of ['speed.html','lotus.svg','art']){
   await cp(file,'dist/'+file,{recursive:true});
 }

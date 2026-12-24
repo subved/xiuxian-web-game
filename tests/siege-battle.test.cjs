@@ -1,0 +1,83 @@
+'use strict';
+const test=require('node:test'),assert=require('node:assert/strict');
+const {G,role}=require('./game-ui.cjs'),B=G.Bonds;
+function party(lv=19,gear=2,ids=[4,5,0,1]){
+  const s=role(18);
+  s.created=s.clock=1704067200000;
+  s.clears.fill(1,0,3);
+  G.join(s,0);s.known.fill(3);s.active=[0,1,2];
+  for(const id of ids){
+    B.meet(s,id);
+    Object.assign(s.bonds.people[id],{lv,gear,chapter:3,points:500,skill:2});
+    assert.ok(B.join(s,id));
+  }
+  for(const [k,[a,b]] of B.links.entries())if(ids.includes(a)&&ids.includes(b))s.bonds.joints|=1<<k;
+  return s;
+}
+function play(s,out=[0,1],aim=1,world=G){
+  if(B.wallInfo(s).w!==1)s.clock+=7*B.day;
+  assert.ok(B.wallStart(world,s,aim,out));
+  return s.bonds.wall.report;
+}
+test('夺营先于当轮剑雨，分兵时只在各自战场合击，归队保留伤势与冷却',()=>{
+  const r=play(party()),f=r.frames;
+  assert.equal(r.capture,4);assert.ok(f[2].raidHP>0);
+  assert.equal(f[3].raidHP,0);assert.equal(f[3].flag,'rain');assert.equal(f[3].take,0);
+  assert.deepEqual(f[3].onDuty,[4,5]);assert.deepEqual(f[4].onDuty,[4,5,0,1]);
+  assert.match(f[3].tactic.join(''),/敌后 · 双剑归宗发动/);
+  assert.match(f[3].tactic.join(''),/城头 · 山河作盾发动/);
+  assert.ok(f[3].life[3]<100);assert.deepEqual(f[4].life.slice(3),f[3].life.slice(3));
+  assert.doesNotMatch(f[4].tactic.join(''),/敌后/);
+  assert.match(f[5].tactic.join(''),/顾长歌 · 醉里挑灯/);
+  const drum=play(party(21),[0,1],0);
+  assert.equal(drum.capture,3);assert.equal(drum.frames[2].flag,'beast');
+  assert.equal(drum.frames[2].take,0);assert.equal(drum.back,4);
+  const split=play(party(),[4,1]);
+  assert.doesNotMatch(split.frames[3].tactic.join(''),/双剑归宗|山河作盾/);
+  assert.match(split.frames[6].tactic.join(''),/城头 · 双剑归宗发动/);
+});
+test('孤骑在敌后倒下不能隔空复活，撤回后由医修按原专属技能救起',()=>{
+  const s=party(25,2,[4,5,0,2]);
+  s.bonds.people[0].lv=18;
+  for(const id of s.bonds.party)assert.ok(B.wallStrategy(s,id,1));
+  const r=play(s,[0]),f=r.frames;
+  assert.equal(r.capture,0);assert.equal(r.back,9);
+  assert.deepEqual(f.slice(6,9).map(row=>row.life[3]),[0,0,0]);
+  assert.equal(f[9].life[3],33);assert.match(f[9].tactic.join(''),/苏晚棠起死回生/);
+  assert.ok(f.every(row=>row.tactic.every(x=>!/^敌后 · .*合击发动/.test(x))));
+});
+test('首轮功法与组队原技能一致，主角专属效果不会转给敌后奇兵',()=>{
+  const s=party(),kit=G.partyArts(s),calls=[];
+  const r=play(s,[0,1],1,{...G,raidCast(book,u,hp,max,sealed,info){
+    assert.equal(u.id,-1);
+    assert.equal(info.boss,info.turn>=6);
+    const before=structuredClone(u),actual=G.raidCast(book,u,hp,max,sealed,info);
+    if(!calls.length){
+      assert.deepEqual(actual,G.raidCast(kit,before,hp,max,sealed,info));
+      assert.deepEqual(book.cd,kit.cd);assert.equal(book.seed,kit.seed);
+    }
+    calls.push(info.turn);
+    return actual;
+  }});
+  assert.ok(calls.includes(1)&&calls.includes(6));assert.equal(new Set(calls).size,calls.length);
+  assert.ok(r.frames.every(f=>f.tactic.every(x=>!x.startsWith('敌后 · 主角'))));
+  const other=party();other.active=[4,12,7];other.paths.style=3;other.paths.mastery[3]=5;
+  const changed=play(other);
+  assert.deepEqual(changed.frames.slice(0,4).map(f=>f.raidHP),r.frames.slice(0,4).map(f=>f.raidHP));
+  assert.notDeepEqual(changed.frames[0].tactic,r.frames[0].tactic);
+});
+test('先清小怪减少撞门，但消耗原本用于集火的伤害',()=>{
+  const s=party(),focus=play(party());
+  for(const id of s.bonds.party)assert.ok(B.wallStrategy(s,id,1));
+  const clear=play(s);
+  assert.equal(clear.capture,focus.capture);
+  assert.ok(clear.frames.at(-1).wall>focus.frames.at(-1).wall);
+  assert.ok(clear.frames.at(-1).hp>focus.frames.at(-1).hp);
+});
+test('天明同轮斩帅破城按失守结算，不能领取斩帅奖励和刻字',()=>{
+  const s=party(24,6),r=play(s,[0],0),end=r.frames.at(-1);
+  assert.equal(end.t,12);assert.equal(end.wall,0);assert.equal(end.hp,0);
+  assert.ok(r.frames.at(-2).wall>0&&r.frames.at(-2).hp>0);
+  assert.equal(r.rank,1);assert.deepEqual(r.gain,B.wallLoot[1]);
+  assert.equal(s.bonds.wall.wins,0);assert.deepEqual(r.earned,[]);
+});

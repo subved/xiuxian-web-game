@@ -156,7 +156,7 @@ test('仙盟培养页按道友境界与技能重数显示报价，突破跨境�
   Object.assign(b.people[0],{points:300,chapter:3,skill:9,lv:71});B.join(s,0);
   b.medals=80;b.shards=70;
   const {document,click,state}=ui({[key]:JSON.stringify(s)});
-  click('#nav-zones');click('page',3);click('upgrade',0);
+  click('#nav-party');click('page',3);click('upgrade',0);
   const price=id=>document.querySelector('#popup [data-a="y-spend"][data-id="'+id+'"]');
   assert.equal(price(100).textContent,'50 勋章');assert.equal(price(0).textContent,'70 残页');
   click('spend',100);assert.equal(state().bonds.medals,30);

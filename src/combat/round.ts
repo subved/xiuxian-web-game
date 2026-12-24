@@ -13,6 +13,9 @@ import {bossMoves,markHealth,chargedMove,aimAt,moveHit,applyMove,thresholds,type
 import {surgeAt,preview,impact,strikeDamage,type Preview,type ChargeMove} from './charged';
 export {surgeAt} from './charged';
 
+// Before the siege commander arrives, these are ordinary waves.
+// They cannot activate bonuses restricted to enemies of boss rank.
+export const siegeKinds={wave:5,commander:6} as const;
 const write=(m:Match,msg:string)=>{m.logs.unshift('第 '+m.turn+' 轮 · '+msg);if(m.logs.length>48)m.logs.pop()};
 const alive=(m:Match)=>m.team.filter(u=>u.hp>0);
 const health=(u:Unit)=>u.hp/u.max;
@@ -347,7 +350,7 @@ function actInOrder(G:World,s:Character,m:Match,z:number,t:number,history:Histor
       if(m.target===6&&(check||m.legend&&m.kind===4))ongoing=ongoingHeroDamage(m);
       cast=G.raidCast(book,u,m.hp,m.max,special,{
         turn:t,frozen,afterBoss,shield:m.shield,rage:m.phase>0,def:m.hunt?huntStats(m.hunt.realm,m.target,m.cap).def:m.rules===75?worldDefense(z):Math.round(m.power*.9),
-        boss:m.kind!==3,elite:false,move:specialAttack||(!sorted&&!!chargedMove(m))
+        boss:m.kind!==3&&m.kind!==siegeKinds.wave,elite:false,move:specialAttack||(!sorted&&!!chargedMove(m))
       });
       if(afterBoss&&u.hp)u.response={guard:cast.guard,reflect:cast.reflect,thorns:cast.thorns};
       if(cast.frozen){frames?.add('frozen',slot);continue}
@@ -364,7 +367,7 @@ function actInOrder(G:World,s:Character,m:Match,z:number,t:number,history:Histor
     }else{
       const living=alive(m);
       const low=living.reduce((a,b)=>health(a)<=health(b)?a:b);
-      const hero=m.team[0]!,guard=u.plan===2&&hero.hp?hero:low;
+      const hero=m.team[0]!,guard=u.plan===2&&hero.id<0&&hero.hp?hero:low;
       const support=u.plan===4&&health(low)<.5||u.plan===6&&health(low)<.25;
       const signature=companionTurn(G,m,u,entry,special||frozen,support);
       if(frozen){frames?.add('frozen',slot);continue}

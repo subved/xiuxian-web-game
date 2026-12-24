@@ -4,7 +4,7 @@ const {G,start,role,key,ui}=require('./game-ui.cjs');
 test('万象仅有一个丹房和一个炼器坊，七项导航、基础炼丹、服丹和顶部快捷入口均可使用',()=>{
   const s=role(),{click,document,state}=ui({[key]:JSON.stringify(s)});
   const get=q=>document.querySelector(q);
-  assert.equal(document.querySelectorAll('#nav .navItem').length,7);
+  assert.equal(document.querySelectorAll('#nav .navItem').length,8);
   assert.equal(get('#nav-pills'),null);
   click('#nav-journey');click('#sheet [data-a="pills"]');
   assert.equal(get('#sheet h2').textContent,'丹房');
@@ -189,7 +189,7 @@ test('未穿戴装备的修士可从淬炼页前往秘境或在行囊选装备',
     assert.equal(document.querySelectorAll('#sheet [data-a="bag"],#sheet [data-a="zones"]').length,1);
     use(equipped?'bag':'zones');
     assert.equal(document.querySelector('#nav [aria-current="true"] span').textContent,equipped?'行囊':'历练');
-    if(!equipped)assert.equal(document.querySelector('.travelTabs [aria-pressed=true]').textContent,'秘境');
+    if(!equipped)assert.equal(document.querySelector('#nav-zones').getAttribute('aria-current'),'true');
   }
 });
 test('连炼十炉逐炉判定，库存、任务与十次单炼一致，缺料时不抽取也不扣款',()=>{

@@ -16,14 +16,15 @@ function party(){
 }
 function openTeam(s=party()){
   const u=ui({[key]:JSON.stringify(s)});
-  u.click('#nav-zones');u.click('page',3);
+  u.click('#nav-party');u.click('page',3);
   return {...u,q:sel=>u.document.querySelector(sel)};
 }
-test('历练只提醒出战队友待援，勋章足够的队友单独标出，瓶颈和疗伤走不同反馈',()=>{
+test('组队只提醒出战队友待援，勋章足够的队友单独标出，瓶颈和疗伤走不同反馈',()=>{
   const {q,click,state}=openTeam();
   const badge=i=>q('.ySlot[data-id="'+i+'"] .yAllyBadge')?.textContent;
-  assert.equal(q('.travelTabs .allyCount').textContent,'2');
-  assert.match(q('#nav-zones').getAttribute('aria-label'),/2 位队友待相助/);
+  assert.equal(q('.yTeam .allyCount').textContent,'2');
+  assert.ok(q('#nav-zones .dot').hidden);
+  assert.match(q('#nav-party').getAttribute('aria-label'),/2 位队友待相助/);
   assert.deepEqual([0,2,5,6].map(badge),['瓶颈','负伤','可突破',undefined]);
   assert.match(q('.yTeamDetail .yAllyHelp').textContent,/突破瓶颈.*清心丹.*大乘一重/);
   click('allyAid',100);
@@ -37,7 +38,7 @@ test('历练只提醒出战队友待援，勋章足够的队友单独标出，�
   assert.equal(state().bonds.people[2].lv,62);assert.equal(state().bonds.medals,35);
   assert.equal(state().pills[2],0);assert.equal(badge(2),'可突破');
   assert.equal(q('#toast.yAllyRise'),null);assert.match(q('#toast').textContent,/伤势已愈/);
-  assert.equal(q('.travelTabs .allyCount'),null);assert.equal(q('#nav-zones.allyPending'),null);
+  assert.equal(q('.yTeam .allyCount'),null);assert.equal(q('#nav-party.allyPending'),null);
   assert.equal(state().bonds.people[7].need,1);assert.deepEqual(G.restore(JSON.stringify(state())),state());
 });
 test('培养弹窗突破后显示姓名和新旧境界，两种花费独立，疗伤、技能、满级不播放突破',()=>{
@@ -91,7 +92,7 @@ test('前台自然升重只提示一次，重新读档不回放，离线瓶颈�
   const saved=u.state();assert.equal(saved.bonds.people[0].lv,62);
   const r=openTeam(saved);assert.equal(r.q('.yAllyRise'),null);
   const offline=ui({[key]:JSON.stringify(hourly(62))},undefined,7000);
-  assert.ok(offline.document.querySelector('#nav-zones.allyPending'));
+  assert.ok(offline.document.querySelector('#nav-party.allyPending'));
   assert.equal(offline.document.querySelector('.yAllyRise'),null);
   assert.equal(offline.state().bonds.people[0].need,1);
 });

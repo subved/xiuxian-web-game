@@ -8,7 +8,7 @@ function team(available=true){
     Object.assign(s.bonds.people[id],{points:available&&id!==7?200:199,chapter:3});
   }
   const p=ui({[key]:JSON.stringify(s)});
-  p.click('#nav-zones');p.click('page',3);
+  p.click('#nav-party');p.click('page',3);
   return {...p,q:sel=>p.document.querySelector(sel),all:sel=>[...p.document.querySelectorAll(sel)]};
 }
 test('空队从空位邀请，达标优先，满队保留更换与人物关系',()=>{
@@ -58,7 +58,7 @@ test('仙盟两套战术可分别展开，换人不折叠，重新进入默认�
   assert.ok(plans()[1].querySelector('[data-member="5"]'));
   click('bossPlan',41);
   assert.match(plans()[1].querySelector('summary').textContent,/七宿.*按首领布阵/);
-  click('page',4);
+  click('#sheet .partyBack');click('page',4);
   assert.ok(!q('.yWorldScroll .yBossPlan').hasAttribute('open'));
   click('page',3);
   assert.ok(plans().every(panel=>!panel.hasAttribute('open')));

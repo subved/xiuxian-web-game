@@ -64,7 +64,7 @@ var YunBuild = (function(exports) {
   ];
   const meetingFor = (id) => firstMeetings.find((m) => m.id === id);
   const meetingAt = (zone) => firstMeetings.find((m) => m.zone === zone);
-  const roster = data.map(([name, title2, sect, temper, root, role, lv, fav, like, hate, apt, skill, token, book2, goal, ...lines], id) => ({
+  const roster = data.map(([name, title2, sect, temper, root, role, lv, fav, like, hate, apt, skill, token, book2, goal, ...lines2], id) => ({
     id,
     name,
     title: title2,
@@ -81,7 +81,7 @@ var YunBuild = (function(exports) {
     token,
     book: book2,
     goal,
-    lines,
+    lines: lines2,
     female: [0, 2, 4, 6, 8, 10, 11, 12, 13, 14, bambooId].includes(id),
     age: [27, 26, 24, 30, 24, 37, 32, 29, 25, 28, 136, 33, 31, 816, 24, 36, 39, 82, 240, 23, 20][id],
     alias: ["照雪", "醉剑", "晚晴", "青瓶", "飞绫", "守岳", "寒池", "听潮", "丹霞", "星冶", "桃隐", "照夜", "金缕", "浮梦", "疏梅", "玄烬", "孤帆", "观辰", "澄海", "稻香", "翠铃"][id]
@@ -223,9 +223,9 @@ var YunBuild = (function(exports) {
     return Math.max(10, Math.min(1e3, old + n)) - old;
   }
   function add(p, n) {
-    const delta = change(p, n);
-    p.points += delta;
-    return delta;
+    const delta2 = change(p, n);
+    p.points += delta2;
+    return delta2;
   }
   function grade(p, lover) {
     if (!p) return 0;
@@ -1432,18 +1432,18 @@ var YunBuild = (function(exports) {
   const hitRate = (value) => wholeRate(value * rate);
   const aidRate = (value) => halfRate(value * rate);
   function description(sp) {
-    const pct = (n) => Math.round(n * 1e4) / 100 + "%";
-    const extra = (v) => pct(aidRate(sp.heal + v) - aidRate(sp.heal));
-    const parts = ["追加攻击的 " + pct(hitRate(sp.mul)) + " 伤害"];
-    if (sp.opening) parts.push("敌方气血过半时追加伤害提高 " + pct(sp.opening));
-    if (sp.execute) parts.push("敌方半血及以下时追加伤害提高 " + pct(sp.execute));
-    if (sp.burn) parts.push("灼烧两轮，每轮造成攻击的 " + pct(hitRate(sp.burn)) + " 伤害");
-    if (sp.kindle) parts.push("对灼烧目标的追加伤害提高 " + pct(sp.kindle));
-    if (sp.heal) parts.push("为气血比例最低的队员回复施术者气血上限的 " + pct(aidRate(sp.heal)));
+    const pct2 = (n) => Math.round(n * 1e4) / 100 + "%";
+    const extra = (v) => pct2(aidRate(sp.heal + v) - aidRate(sp.heal));
+    const parts = ["追加攻击的 " + pct2(hitRate(sp.mul)) + " 伤害"];
+    if (sp.opening) parts.push("敌方气血过半时追加伤害提高 " + pct2(sp.opening));
+    if (sp.execute) parts.push("敌方半血及以下时追加伤害提高 " + pct2(sp.execute));
+    if (sp.burn) parts.push("灼烧两轮，每轮造成攻击的 " + pct2(hitRate(sp.burn)) + " 伤害");
+    if (sp.kindle) parts.push("对灼烧目标的追加伤害提高 " + pct2(sp.kindle));
+    if (sp.heal) parts.push("为气血比例最低的队员回复施术者气血上限的 " + pct2(aidRate(sp.heal)));
     if (sp.rescue) parts.push("目标不足半血时额外回复施术者气血上限的 " + extra(sp.rescue));
     if (sp.leech) parts.push("命中灼烧目标时额外回复施术者气血上限的 " + extra(sp.leech));
-    if (sp.guard) parts.push("敌方下次行动时自身减伤 " + pct(aidRate(sp.guard)));
-    if (sp.reflect) parts.push("敌方下次行动时反震所受伤害的 " + pct(hitRate(sp.reflect)));
+    if (sp.guard) parts.push("敌方下次行动时自身减伤 " + pct2(aidRate(sp.guard)));
+    if (sp.reflect) parts.push("敌方下次行动时反震所受伤害的 " + pct2(hitRate(sp.reflect)));
     if (sp.stun) parts.push("每三轮的群攻或蓄势时可封招，全队传承每轮限一人封招");
     return parts.join("，");
   }
@@ -1871,6 +1871,7 @@ var YunBuild = (function(exports) {
     const hit2 = Math.max(0, power + u.hp * rate2 - u.def * 0.5);
     return Math.min(u.max * 0.35, hit2) * factor * (cue.resisted ? 0.5 : 1);
   }
+  const siegeKinds = { wave: 5, commander: 6 };
   const write = (m, msg) => {
     m.logs.unshift("第 " + m.turn + " 轮 · " + msg);
     if (m.logs.length > 48) m.logs.pop();
@@ -2297,7 +2298,7 @@ var YunBuild = (function(exports) {
           shield: m.shield,
           rage: m.phase > 0,
           def: m.hunt ? huntStats(m.hunt.realm, m.target, m.cap).def : m.rules === 75 ? worldDefense(z) : Math.round(m.power * 0.9),
-          boss: m.kind !== 3,
+          boss: m.kind !== 3 && m.kind !== siegeKinds.wave,
           elite: false,
           move: specialAttack || !sorted && !!chargedMove(m)
         });
@@ -2319,7 +2320,7 @@ var YunBuild = (function(exports) {
       } else {
         const living = alive(m);
         const low = living.reduce((a, b) => health(a) <= health(b) ? a : b);
-        const hero = m.team[0], guard = u.plan === 2 && hero.hp ? hero : low;
+        const hero = m.team[0], guard = u.plan === 2 && hero.id < 0 && hero.hp ? hero : low;
         const support = u.plan === 4 && health(low) < 0.5 || u.plan === 6 && health(low) < 0.25;
         const signature2 = companionTurn(G, m, u, entry, special || frozen, support);
         if (frozen) {
@@ -2599,8 +2600,8 @@ var YunBuild = (function(exports) {
         const next2 = preview(m);
         if ((next2 == null ? void 0 : next2.kind) === "strike") {
           q.lock = next2.targets;
-          const names = next2.targets.map((i) => user(m.team[i])).join("、");
-          write(m, next2.name + "蓄势 · 锁定" + names + " · 当前气血 " + next2.percent + "% · 抗封 1 次");
+          const names2 = next2.targets.map((i) => user(m.team[i])).join("、");
+          write(m, next2.name + "蓄势 · 锁定" + names2 + " · 当前气血 " + next2.percent + "% · 抗封 1 次");
         } else if ((next2 == null ? void 0 : next2.kind) === "echo") write(m, next2.name + "余招蓄势 · 半威力，可打断");
       }
     }
@@ -2650,7 +2651,7 @@ var YunBuild = (function(exports) {
   function allowed(b, choice) {
     return Number.isInteger(choice) && choice >= 0 && choice <= 9 && (choice < 2 || bit(b.victories, victoryId(worldIds[choice - 2])));
   }
-  function book(s) {
+  function book$1(s) {
     var _a, _b, _c, _d, _e;
     const b = bonds(s), day2 = bossDay(s), h = b.hunts;
     if ((h == null ? void 0 : h.day) === day2) return h;
@@ -2668,18 +2669,18 @@ var YunBuild = (function(exports) {
     };
   }
   function huntInfo(s) {
-    const h = book(s);
+    const h = book$1(s);
     return { ...h, id: huntId(h.day), box: h.best >= 0.5, weekly: h.weekDays >= 5 };
   }
   function pickHunt(s, choice) {
-    const b = bonds(s), h = book(s);
+    const b = bonds(s), h = book$1(s);
     if (s.lv < 9 || b.raid || h.best >= 0.5 || !allowed(b, choice)) return false;
     h.choice = choice;
     b.hunts = h;
     return true;
   }
   function openHunt(s) {
-    const h = book(s);
+    const h = book$1(s);
     bonds(s).hunts = h;
     return { realm: h.realm, breaks: 0 };
   }
@@ -2779,8 +2780,10 @@ var YunBuild = (function(exports) {
   const worldRounds = 30;
   const healthPercent = [180, 190, 205, 195, 125, 195, 190, 100, 220];
   const worldHP = (id) => Math.round(v65WorldHP(id) * healthPercent[id] / 100);
-  function lock(s, kind, id, drill = false) {
+  function lock$1(s, kind, id, drill = false) {
+    var _a;
     const b = bonds(s), d = bossDay(s);
+    if (((_a = b.wall) == null ? void 0 : _a.report) && !b.wall.report.seen) return "请先到组队查看守城战报";
     if (b.raid) return "请先完成当前战斗并查看战报";
     if (kind === 3) {
       const p = b.people[id];
@@ -2797,10 +2800,10 @@ var YunBuild = (function(exports) {
     else return "未知试炼";
     return b.party.length ? "" : "至少邀请一名挚友上阵";
   }
-  function combo(s, ids) {
+  function combo(s, ids, withHero = true) {
     const b = bonds(s);
     const linked = links.findIndex(([a, c], k) => bit(b.joints, k) && ids.includes(a) && ids.includes(c));
-    return b.partners.some((m) => ids.includes(m.id) && b.people[m.id].points >= 1e3) ? -2 : linked;
+    return withHero && b.partners.some((m) => ids.includes(m.id) && b.people[m.id].points >= 1e3) ? -2 : linked;
   }
   const attackSteps = [
     [24, 30, 55, 70],
@@ -2836,28 +2839,21 @@ var YunBuild = (function(exports) {
       def: Math.round(7 * power * scale)
     };
   }
-  function begin(G, s, kind, target, legacyLevel = 0, drill = false, formation) {
-    var _a, _b, _c;
-    const world2 = kind === 0 && formation === void 0;
-    const difficulty = world2 ? trialLevel : 0;
+  function prepareParty(G, s, ids, plans) {
     const b = bonds(s);
-    if (formation !== void 0) {
-      if (!Number.isInteger(formation) || ((_a = formations[formation]) == null ? void 0 : _a.boss) !== target || s.paths.floor !== 81 || b.raid || !b.party.length || !drill || legacyLevel !== 0 || kind !== 0) return false;
-    } else if (!Number.isInteger(legacyLevel) || !healthScale[legacyLevel] || typeof drill !== "boolean" || kind !== 0 && (legacyLevel || drill) || lock(s, kind, target, drill)) return false;
-    const d = bossDay(s), ids = kind === 3 ? [] : b.party.slice(0, 4);
     const magic = G.partyArts(s), st = magic.stats;
     function unit(id, hp, atk, def, role, plan2, p) {
-      var _a2;
-      const max2 = Math.round(hp);
+      var _a;
+      const max = Math.round(hp);
       return {
         id,
-        hp: max2,
-        max: max2,
+        hp: max,
+        max,
         atk: Math.round(atk),
         def: Math.round(def),
         role,
         plan: plan2,
-        skill: (_a2 = p == null ? void 0 : p.skill) != null ? _a2 : 1,
+        skill: (_a = p == null ? void 0 : p.skill) != null ? _a : 1,
         arts: p ? { choice: companionChoice(p), favor: p.points, cd: [openingDelay(id), 0], counts: [0, 0] } : { choice: 0, favor: 0, cd: [0, 0], counts: [0, 0, 0] },
         dealt: 0,
         taken: 0,
@@ -2869,17 +2865,29 @@ var YunBuild = (function(exports) {
       };
     }
     const team = [unit(-1, st.hp, st.atk, st.def, 0, 0)];
-    const plans = world2 || kind === 4 ? bossPlans(s, kind, target) : ids.map((i) => b.strategy[i]);
     for (const [slot, i] of ids.entries()) {
       const p = b.people[i], { hp, atk, def } = companionStats(G, i, p);
       team.push(unit(i, hp, atk, def, roster[i].role, plans[slot], p));
     }
+    return { team, magic };
+  }
+  function begin(G, s, kind, target, legacyLevel = 0, drill = false, formation) {
+    var _a, _b, _c, _d;
+    const world2 = kind === 0 && formation === void 0;
+    const difficulty = world2 ? trialLevel : 0;
+    const b = bonds(s);
+    if (formation !== void 0) {
+      if (!Number.isInteger(formation) || ((_a = formations[formation]) == null ? void 0 : _a.boss) !== target || s.paths.floor !== 81 || b.raid || ((_b = b.wall) == null ? void 0 : _b.report) && !b.wall.report.seen || !b.party.length || !drill || legacyLevel !== 0 || kind !== 0) return false;
+    } else if (!Number.isInteger(legacyLevel) || !healthScale[legacyLevel] || typeof drill !== "boolean" || kind !== 0 && (legacyLevel || drill) || lock$1(s, kind, target, drill)) return false;
+    const d = bossDay(s), ids = kind === 3 ? [] : b.party.slice(0, 4);
+    const plans = world2 || kind === 4 ? bossPlans(s, kind, target) : ids.map((i) => b.strategy[i]);
+    const { team, magic } = prepareParty(G, s, ids, plans);
     const lv = kind === 0 ? bossLevel(target) : kind === 3 ? Math.min(80, Math.max(b.people[target].lv, s.lv - 6)) : s.lv;
     const base = 1.099 ** lv;
     const realm = Math.floor(lv / 9);
     const hunt = kind === 4 ? openHunt(s) : void 0, star = hunt && huntStats(hunt.realm, target);
     const max = star ? star.hp : kind === 0 ? worldHP(target) : Math.round(base * (660 + realm * 1280));
-    const art = (_b = s.active[0]) != null ? _b : -1;
+    const art = (_c = s.active[0]) != null ? _c : -1;
     const m = {
       rules: world2 || hunt ? 75 : 65,
       magic,
@@ -2932,7 +2940,7 @@ var YunBuild = (function(exports) {
     if (kind === 0 && !drill) {
       b.worldUsed = worldLimit - worldRemaining(s) + 1;
       b.worldDay = d;
-      (_c = G.Furnace) == null ? void 0 : _c.challenge(s, bosses[target][0]);
+      (_d = G.Furnace) == null ? void 0 : _d.challenge(s, bosses[target][0]);
     }
     if (kind === 3) b.people[target].acts |= 1 << 7;
     return true;
@@ -3068,7 +3076,7 @@ var YunBuild = (function(exports) {
     huntWeekly,
     initiative,
     join,
-    lock,
+    lock: lock$1,
     nameOf,
     oldHuntRounds,
     ongoingHeroDamage,
@@ -3076,6 +3084,7 @@ var YunBuild = (function(exports) {
     ordered,
     pickHunt,
     plan,
+    prepareParty,
     preview,
     previousWorldHP,
     previousWorldPower,
@@ -3134,6 +3143,363 @@ var YunBuild = (function(exports) {
     if (counters.some((n) => !Number.isSafeInteger(n) || n < 0 || !m.turn && n !== 0)) return false;
     return star || validWorldLegend(m);
   }
+  const siegeMissions = ["驭兽鼓", "悬剑台"];
+  const siegeBosses = ["赤鬃熊王", "阴司鬼将"];
+  const siegeWeeks = ["百兽叩关", "悬剑压城"];
+  function siegeStats(G, realm) {
+    const lv = realm * 9, base = G.Road.rankPower(lv);
+    const force2 = (26 + 2.5 * lv) * base;
+    const near = (x, n) => Math.round(x / n) * n;
+    return {
+      hp: near(force2 * 340, 100),
+      camp: near(force2 * 22, 50),
+      foot: near(force2 * 4, 10),
+      ram: near(force2 * 6, 10),
+      power: near(base * 100, 5),
+      guard: near(base * 50, 5)
+    };
+  }
+  const waves = [3, 3, 2, 2, 3, 1, 3, 2, 1, 1, 0, 0];
+  const pct$1 = (hp, max) => Math.ceil(hp * 100 / max);
+  const names = (ids) => ids.map((id) => roster[id].name).join("、");
+  function lane(s, magic, team, hp, power) {
+    return {
+      rules: 65,
+      kind: siegeKinds.commander,
+      target: 0,
+      magic,
+      team,
+      when: bossDay(s),
+      turn: 0,
+      cap: waves.length,
+      max: hp,
+      hp,
+      power,
+      shield: 0,
+      minions: 0,
+      poison: 0,
+      burn: 0,
+      charge: 0,
+      weaken: 0,
+      phase: 0,
+      logs: [],
+      status: 0,
+      earned: 0,
+      first: false,
+      auto: true,
+      focus: 0,
+      tactic: 0,
+      pair: -1,
+      pet: magic.kit.pet,
+      artifact: s.paths.artifact,
+      combo: false,
+      art: -1,
+      mastery: 0,
+      ward: 0,
+      event: 0
+    };
+  }
+  function fight(G, s, m, t, tactic, where) {
+    const living = m.team.filter((u) => u.hp > 0).map((u) => u.id);
+    if (!living.length) return;
+    const hero = living.includes(-1);
+    m.pair = combo(s, living, hero);
+    m.ward = hero ? s.bonds.partners.reduce((n, v) => living.includes(v.id) ? Math.max(n, v.pledge + 1) : n, 0) : 0;
+    if (living.length < 2) m.charge = 0;
+    m.turn = t - 1;
+    m.logs.length = 0;
+    const result = resolveRound(G, s, m);
+    for (const line of m.logs.slice().reverse()) {
+      const skill = line.replace(/^第 \d+ 轮 · /, "");
+      if (!skill.startsWith("敌方气血")) tactic.push(where + " · " + skill);
+    }
+    for (const a of result.actors) {
+      if (a.fall) tactic.push(where + " · " + (a.id < 0 ? "主角" : roster[a.id].name) + "倒下");
+    }
+  }
+  function simulateSiege(G, s, plan2) {
+    const { realm, w, aim, out, aid: aid2 } = plan2, b = s.bonds, stats = siegeStats(G, realm);
+    const { team, magic } = prepareParty(G, s, b.party, b.party.map((i) => b.strategy[i]));
+    const camp = siegeMissions[aim], boss = siegeBosses[w];
+    const home = team.filter((u) => !out.includes(u.id)), away = team.filter((u) => out.includes(u.id));
+    team[0].plan = 1;
+    const gate = lane(s, magic, home, stats.hp, stats.power);
+    const rear = lane(s, { ...magic }, away, stats.camp, stats.guard);
+    const frames = [];
+    let capture = 0, back = 0, wall = 100, commander = stats.hp, kills = 0, breach = 0, spent = false;
+    for (let t = 1; t <= waves.length && wall > 0 && commander > 0; t++) {
+      let counter = function(value) {
+        if (strike2) commander = Math.max(0, commander - Math.round(stats.hp * value / 100));
+      };
+      const events = [], tactic = [];
+      const strike2 = t >= 6, beast = t <= 9 && t % 3 === 0, rain = t % 4 === 0;
+      let flag2 = "", subject = t === 1 ? "妖潮压境" : strike2 ? "城下鏖战" : "坚守关口";
+      if (t === 1) events.push(away.length ? names(out) + "绕道奇袭" + camp + "。" : "全员守关，迎击两座敌营。");
+      if (away.length && !back) {
+        if (capture || t > 8) {
+          back = t;
+          gate.team = team;
+          const survivors = away.filter((u) => u.hp).map((u) => u.id);
+          subject = survivors.length ? "奇兵回城" : "迎回伤员";
+          events.push(survivors.length ? names(survivors) + "已归队。" : "奇兵倒下，城卫将伤员接回。");
+          if ([4, 5].every((id) => team.some((u) => u.id === id && u.hp)))
+            events.push("秦岳轻叩门闩，叶红绫喊道「给回来的人让条道！」");
+        } else {
+          fight(G, s, rear, t, tactic, "敌后");
+          if (!rear.hp) {
+            capture = t;
+            flag2 = "turn";
+            subject = camp + "易主";
+            events.push(names(out) + "夺下" + camp + "，下一轮归队。");
+          } else if (t === 8) events.push("奇袭未成，下一轮撤回。");
+        }
+      }
+      const reversed = !!capture && (aim === 0 ? beast : rain);
+      const mobs = waves[t - 1], rams = beast && !reversed ? 3 : 0;
+      const pool = mobs * stats.foot + rams * stats.ram;
+      if (t === 6) {
+        events.push(boss + "亲临城下。");
+        subject = "妖帅临阵";
+      }
+      if (!strike2 || t === 6) {
+        gate.poison = gate.burn = gate.weaken = 0;
+        delete magic.ember;
+      }
+      gate.kind = strike2 ? siegeKinds.commander : siegeKinds.wave;
+      gate.power = strike2 ? stats.power : stats.guard;
+      gate.max = strike2 ? stats.hp : pool;
+      gate.hp = strike2 ? commander : pool;
+      gate.minions = strike2 ? pool : 0;
+      fight(G, s, gate, t, tactic, "城头");
+      const before = commander;
+      if (strike2) commander = gate.hp;
+      const damage = pool - (strike2 ? gate.minions : gate.hp);
+      const cut = t === 5 || reversed ? mobs : Math.min(mobs, Math.floor(damage / stats.foot));
+      const stopped = Math.min(rams, Math.max(0, Math.floor((damage - mobs * stats.foot) / stats.ram)));
+      const leaked = mobs - cut;
+      kills += cut + stopped;
+      breach += leaked;
+      let loss = leaked * 6;
+      if (t === 5) {
+        const teacher = !!aid2 && aid2 !== "巡关剑士";
+        flag2 = "rescue";
+        subject = teacher ? "「师父，这一回换我守你。」" : "暗道援军";
+        events.push(teacher ? aid2 + "带着弟子从暗道杀出，拦下这一波妖兵。" : "巡关剑士从暗道杀出，拦下这一波妖兵。");
+      }
+      if (mobs) events.push("截杀 " + cut + " 只妖兵" + (leaked ? "，漏过 " + leaked + " 只，城防 −" + loss : "") + "。");
+      if (reversed) {
+        if (beast) {
+          flag2 = "beast";
+          subject = "鼓声倒转 · 以妖破妖";
+          events.push("三头冲城兽掉头撞向" + (strike2 ? boss : "妖军前锋") + "！");
+        } else {
+          flag2 = "rain";
+          subject = "剑雨倒卷";
+          events.push("悬剑台调转剑锋，横扫妖军。");
+        }
+        counter(10);
+      } else if (beast || rain) {
+        const cost = beast ? (3 - stopped) * (w ? 5 : 10) : w ? 25 : 10;
+        loss += cost;
+        if (!flag2) subject = beast ? cost ? "冲城兽撞门" : "三兽尽伏" : "敌阵剑雨";
+        events.push((beast ? "截住 " + stopped + " 头冲城兽" : "敌方剑雨落下") + (cost ? "，城防 −" + cost : "") + "。");
+      }
+      const blades = Math.min(10, kills);
+      if (!spent && blades === 10 && strike2 && !reversed && commander) {
+        spent = true;
+        flag2 = "swords";
+        subject = "剑气长城 · 万剑归宗";
+        events.push("十柄阵剑齐鸣，万千剑影直取妖帅。");
+        counter(25);
+      }
+      if ((t === 7 || t === 10) && commander) {
+        loss += 8;
+        events.push("妖帅震城，城防 −8。");
+      }
+      const take = Math.min(wall, loss);
+      wall -= take;
+      if (!wall) events.push("城门失守。");
+      else if (!commander) events.push("妖帅伏诛，妖军溃散！");
+      else if (t === waves.length) events.push("东方既白，妖军退去。");
+      frames.push({
+        t,
+        wall,
+        hp: pct$1(commander, stats.hp),
+        blades,
+        spent,
+        cut,
+        leaked,
+        stopped,
+        take,
+        flag: flag2,
+        subject,
+        events,
+        mobs,
+        onDuty: gate.team.slice(1).map((u) => u.id),
+        raidHP: pct$1(rear.hp, rear.max),
+        reinforced: !!capture,
+        moved: !!back,
+        strike: strike2,
+        tactic: tactic.slice(0, 20),
+        life: team.map((u) => pct$1(u.hp, u.max)),
+        attack: before - commander,
+        beast
+      });
+    }
+    const rank = wall ? commander ? 2 : 3 : frames.length > 4 ? 1 : 0;
+    return { frames, rank, kills, breach, capture, back };
+  }
+  const wallMarks = ["回马", "孤骑", "寸土", "同袍"];
+  const wallLoot = [[0, 0, 0, 0], [120, 80, 2, 2], [240, 140, 4, 4], [300, 180, 5, 5]];
+  const frameMs = 1100;
+  const emptyMarks = () => [null, null, null, null];
+  const book = (b) => {
+    var _a;
+    return (_a = b.wall) != null ? _a : b.wall = { marks: emptyMarks(), wins: 0 };
+  };
+  const pending = (r) => !!r && !r.seen;
+  const numberIn = (n, max, min = 0) => Number.isSafeInteger(n) && n >= min && n <= max;
+  const validOrder = (team, aim, out) => numberIn(aim, 1) && Array.isArray(out) && out.length <= 2 && new Set(out).size === out.length && out.every((id) => team.includes(id));
+  const lock = (s) => s.lv < 18 ? "金丹一重开放" : !s.clears[2] ? "首通赤焰谷后开放" : "";
+  function relief(s, G, stamp) {
+    var _a, _b, _c, _d, _e, _f, _g;
+    const past = (_c = (_b = (_a = s.wild) == null ? void 0 : _a.book) == null ? void 0 : _b.filter((m) => m.ending === "开山立派")) != null ? _c : [];
+    const row = past.length ? past[stamp % past.length] : void 0;
+    return { mob: (_d = row == null ? void 0 : row.mob) != null ? _d : -1, aid: row ? (_g = (_f = (_e = G == null ? void 0 : G.Wild) == null ? void 0 : _e.info(row)) == null ? void 0 : _f.title) != null ? _g : "" : "" };
+  }
+  function recommended(ids, w) {
+    const attackers = ids.filter((id) => [0, 3, 5, 7].includes(roster[id].role));
+    return { aim: w, out: [...attackers, ...ids.filter((id) => !attackers.includes(id))].slice(0, Math.min(2, Math.max(1, ids.length - 1))) };
+  }
+  function wallInfo(s, G) {
+    var _a, _b, _c, _d, _e;
+    const b = s.bonds, j = b == null ? void 0 : b.wall, r = j == null ? void 0 : j.report, stamp = week(bossDay(s)), w = stamp % 2;
+    const team = (_a = b == null ? void 0 : b.party) != null ? _a : [], old = j == null ? void 0 : j.order;
+    const order = old && validOrder(team, old.aim, old.out) ? old : recommended(team, w);
+    const same = (r == null ? void 0 : r.week) === stamp;
+    const elapsed = !r || s.clock < r.started ? Infinity : Math.floor((s.clock - r.started) / frameMs);
+    const locked = lock(s), busy = pending(r);
+    return {
+      week: stamp,
+      w,
+      realm: same ? r.realm : Math.floor(s.lv / 9),
+      aim: order.aim,
+      out: order.out.slice(),
+      best: same ? Math.max(r.prior, r.rank) : 0,
+      wins: (_b = j == null ? void 0 : j.wins) != null ? _b : 0,
+      marks: (_c = j == null ? void 0 : j.marks) != null ? _c : emptyMarks(),
+      report: r != null ? r : null,
+      plans: ((_e = (_d = j == null ? void 0 : j.plans) != null ? _d : b == null ? void 0 : b.strategy) != null ? _e : roster.map(() => 0)).slice(),
+      ...relief(s, G, stamp),
+      locked,
+      block: locked || ((b == null ? void 0 : b.raid) ? "请先查看当前组队战报" : busy ? "请先查看守城战报" : !team.length ? "至少邀请一名挚友上阵" : ""),
+      pending: busy,
+      running: busy && elapsed < r.frames.length,
+      step: r ? Math.min(r.frames.length - 1, elapsed) : 0
+    };
+  }
+  function wallPlan(s, aim, out) {
+    var _a;
+    const b = s.bonds;
+    if (!b || lock(s) || pending((_a = b.wall) == null ? void 0 : _a.report) || !b.party.length || !validOrder(b.party, aim, out)) return false;
+    book(b).order = { aim, out: out.slice() };
+    return true;
+  }
+  function wallReset(s) {
+    var _a;
+    const b = s.bonds;
+    if (!b || lock(s) || pending((_a = b.wall) == null ? void 0 : _a.report)) return false;
+    if (b.wall) delete b.wall.order;
+    return true;
+  }
+  function wallStrategy(s, id, plan2) {
+    var _a, _b;
+    const b = s.bonds;
+    if (!b || lock(s) || pending((_a = b.wall) == null ? void 0 : _a.report) || !b.party.includes(id) || !numberIn(plan2, strategies.length - 1)) return false;
+    const j = book(b);
+    ((_b = j.plans) != null ? _b : j.plans = b.strategy.slice())[id] = plan2;
+    return true;
+  }
+  function awards(r, out) {
+    const end = r.frames[r.frames.length - 1];
+    return [r.frames.some((f) => f.flag === "beast"), out.length === 1 && !!r.capture, r.rank === 3 && end.wall <= 10, !out.length].flatMap((won, i) => won && r.rank >= 2 ? [i] : []);
+  }
+  function delta(rank, prior) {
+    return wallLoot[Math.max(prior, rank)].map((v, i) => v - wallLoot[prior][i]);
+  }
+  function wallStart(G, s, aim, out) {
+    const b = s.bonds, info = wallInfo(s, G);
+    if (!b || info.block || !validOrder(b.party, aim, out)) return false;
+    const { w, realm, aid: aid2, mob, plans, best: prior } = info;
+    const lineup = { week: info.week, w, team: b.party.slice(), out: out.slice(), aim };
+    const result = simulateSiege(G, { ...s, bonds: { ...b, strategy: plans } }, { w, realm, aim, out: lineup.out, aid: aid2 });
+    const gain = delta(result.rank, prior), j = book(b);
+    const earned = awards(result, out).filter((i) => !j.marks[i]);
+    const wall = result.frames[result.frames.length - 1].wall;
+    tick(s, 0);
+    j.order = { aim, out: out.slice() };
+    j.plans = plans;
+    for (const i of earned) j.marks[i] = { ...lineup, wall };
+    if (result.rank === 3) j.wins |= 1 << w;
+    j.report = { ...lineup, ...result, realm, aid: aid2, mob, prior, gain, earned, started: s.clock, seen: false };
+    const room = [1e12 - s.paths.fruit, 1e12 - s.paths.herbs, 1e14 - b.medals, 1e14 - b.shards];
+    const stored = gain.map((v, i) => Math.min(v, room[i]));
+    if (!equal(stored, gain)) j.report.stored = stored;
+    s.paths.fruit += stored[0];
+    s.paths.herbs += stored[1];
+    b.medals += stored[2];
+    b.shards += stored[3];
+    return true;
+  }
+  function wallFinish(s) {
+    var _a, _b;
+    const r = (_b = (_a = s.bonds) == null ? void 0 : _a.wall) == null ? void 0 : _b.report;
+    if (!r || r.seen) return false;
+    r.seen = true;
+    return true;
+  }
+  const text$1 = (v) => typeof v === "string" && v.length <= 240;
+  const lines = (v) => Array.isArray(v) && v.length <= 20 && v.every(text$1);
+  const pct = (v) => numberIn(v, 100);
+  const equal = (a, b) => Array.isArray(a) && a.length === b.length && a.every((v, i) => v === b[i]);
+  function validWall(s, b) {
+    const j = b.wall;
+    if (j === void 0) return true;
+    const maxWeek = week(b.day);
+    const vec2 = (a, max) => Array.isArray(a) && a.length <= max && new Set(a).size === a.length && a.every((id) => numberIn(id, roster.length - 1) && !!b.people[id]);
+    const validLine = (x) => !!x && numberIn(x.week, maxWeek) && x.w === x.week % 2 && vec2(x.team, 4) && x.team.length > 0 && validOrder(x.team, x.aim, x.out);
+    if (!j || lock(s) || !numberIn(j.wins, 3) || !Array.isArray(j.marks) || j.marks.length !== 4 || !j.marks.every((mark, i) => mark === null || validLine(mark) && numberIn(mark.wall, i === 2 ? 10 : 100, 1) && (i !== 0 || mark.aim === 0 && mark.out.length > 0) && (i !== 1 || mark.out.length === 1) && (i !== 3 || !mark.out.length)) || j.order !== void 0 && (!j.order || !numberIn(j.order.aim, 1) || !vec2(j.order.out, 2)) || j.plans !== void 0 && (!Array.isArray(j.plans) || j.plans.length !== roster.length || !j.plans.every((v) => numberIn(v, strategies.length - 1)))) return false;
+    const r = j.report;
+    if (r === void 0) return !j.wins && j.marks.every((v) => v === null);
+    if (!validLine(r) || typeof r.seen !== "boolean" || !r.seen && b.raid || !numberIn(r.realm, Math.floor(s.lv / 9), 2) || !numberIn(r.started, 1e14) || !numberIn(r.prior, 3) || !numberIn(r.rank, 3) || !equal(r.gain, delta(r.rank, r.prior)) || !text$1(r.aid) || !numberIn(r.mob, 1e6, -1) || r.mob === -1 !== !r.aid || r.stored !== void 0 && (!Array.isArray(r.stored) || r.stored.length !== 4 || !r.stored.every((v, i) => numberIn(v, r.gain[i]))) || !numberIn(r.kills, 500) || !numberIn(r.breach, 500) || !numberIn(r.capture, 8) || !numberIn(r.back, 9) || !Array.isArray(r.frames) || r.frames.length < 1 || r.frames.length > 12 || !Array.isArray(r.earned) || r.earned.length > 4 || new Set(r.earned).size !== r.earned.length || Math.max(r.prior, r.rank) === 3 && !(j.wins & 1 << r.w)) return false;
+    let wall = 100;
+    for (const [k, f] of r.frames.entries()) {
+      if (!f || !wall || f.t !== k + 1 || !pct(f.wall) || !pct(f.hp) || !pct(f.raidHP) || !numberIn(f.blades, 10) || ![f.cut, f.leaked, f.stopped, f.take, f.mobs].every((n) => numberIn(n, 500)) || !numberIn(f.attack, 1e14) || !["", "turn", "rescue", "beast", "rain", "swords"].includes(f.flag) || !text$1(f.subject) || !lines(f.events) || !lines(f.tactic) || !Array.isArray(f.life) || f.life.length !== r.team.length + 1 || !f.life.every(pct) || !vec2(f.onDuty, 4) || f.onDuty.some((id) => !r.team.includes(id)) || ![f.spent, f.reinforced, f.moved, f.strike, f.beast].every((v) => typeof v === "boolean") || f.wall !== Math.max(0, wall - f.take)) return false;
+      wall = f.wall;
+    }
+    const end = r.frames[r.frames.length - 1];
+    const rank = wall > 0 ? end.hp === 0 ? 3 : 2 : end.t > 4 ? 1 : 0;
+    return r.rank === rank && (rank !== 2 || end.t === 12) && r.earned.every((i) => {
+      var _a;
+      return numberIn(i, 3) && ((_a = j.marks[i]) == null ? void 0 : _a.week) === r.week && awards(r, r.out).includes(i);
+    });
+  }
+  const Wall = /* @__PURE__ */ Object.freeze(/* @__PURE__ */ Object.defineProperty({
+    __proto__: null,
+    siegeBosses,
+    siegeMissions,
+    siegeStats,
+    siegeWeeks,
+    validWall,
+    wallFinish,
+    wallInfo,
+    wallLoot,
+    wallMarks,
+    wallPlan,
+    wallReset,
+    wallStart,
+    wallStrategy
+  }, Symbol.toStringTag, { value: "Module" }));
   const text = [
     "竹林初见·一线剑光截住狼爪。女子把你扶起，袖口却落下一片不合时节的雪。|一剑之约·她以竹枝代剑，只出七招。第八招来时，竹枝竟在掌心结了冰。|寒月旧伤·月圆夜，你在寒潭旁找到她。她终于摊开右手，掌纹里横着半截剑痕。|断剑残篇·你们拼起师父留下的残谱。最后一页写着「斩情」，墨下却另有一行小字。|雪夜问心·「师父当年为救我折剑。若从此谁也不记得，他还算活过吗？」她问。|无情剑道·长老送来忘情水。饮下就能拔出旧伤里的剑意，代价是忘记最牵挂的人。|覆水·她倒掉半瓶药，剩下的泼在剑谱上。水痕渐干，纸上显出「斩惧，非斩情」。|此生同道·第八剑终于落下。寒冰化成满林春雨，她把竹枝递给你，请你接着写第九招。|陪她去问长老|和她重演断剑那一夜|长老在堂上承认，宗门误读了师父的剑谱。|你替她接住落剑，师父留在剑中的最后一念含笑而散。|旧剑柄下藏着一封信。「清霜，春天到了，就去看看花。」",
     "河上酒客·一个酒葫芦顺水漂来，岸上青年追了三里，只问你可曾听见里面的锣声。|空台·他在荒台耍了套花剑，台下只有一只黄狗。谢幕时却认认真真鞠了三躬。|失散·洪水冲走了他的戏班。十年来，他每到一处就演同一出戏。|错音·一名老船夫听到半折，忍不住纠正他的步子。那是戏班失踪的鼓师。|旧戏单·鼓师交出一张通缉戏班的告示。戏中贪官的后人仍在搜他们。|封台·山门催他回去争首席，山下的戏台明日却要拆掉。|借剑·他把佩剑当作醒木，开场那一响，观众中有七个人同时接上了唱词。|人间有戏·班主老了，认不清他的脸，却一把拧住他迈错的脚。长歌笑着掉了泪。|请剑宗出面保住戏台|带戏班登船巡演|首席之试改在山脚，台下坐满了来听戏的弟子。|锣声顺流而下，两岸村落都记住了这条船。|他在新戏单上给你留了个角色，写的是「归人」。",
@@ -3207,11 +3573,11 @@ var YunBuild = (function(exports) {
     return true;
   }
   function sideGoals(p, i) {
-    const r = roster[i], v = stories[i], lines = interludes[i];
+    const r = roster[i], v = stories[i], lines2 = interludes[i];
     return [
-      [toName(v[1]) + " · 寻访", "交谈 " + Math.min(2, p.talks) + " / 2 次", p.talks >= 2, lines[0]],
-      [r.token + " · 寄意", "赠送过" + gifts[r.like] + "或" + gifts[r.fav], bit(p.sent, r.like) || bit(p.sent, r.fav), lines[1]],
-      [toName(v[3]) + " · 同行", "一起游历 " + Math.min(3, p.travels) + " / 3 次", p.travels >= 3, lines[2]]
+      [toName(v[1]) + " · 寻访", "交谈 " + Math.min(2, p.talks) + " / 2 次", p.talks >= 2, lines2[0]],
+      [r.token + " · 寄意", "赠送过" + gifts[r.like] + "或" + gifts[r.fav], bit(p.sent, r.like) || bit(p.sent, r.fav), lines2[1]],
+      [toName(v[3]) + " · 同行", "一起游历 " + Math.min(3, p.travels) + " / 3 次", p.travels >= 3, lines2[2]]
     ];
   }
   function side(s, i, k) {
@@ -3406,9 +3772,9 @@ var YunBuild = (function(exports) {
       b.gifts[r.like]++;
       msg = "交付灵草 ×2，收到回礼「" + gifts[r.like] + "」。";
     }
-    const delta = add(p, gains[k] + (p.mood === 1 && k === 0 ? 1 : 0));
+    const delta2 = add(p, gains[k] + (p.mood === 1 && k === 0 ? 1 : 0));
     p.mood = 1;
-    return msg + (delta ? " 好感 +" + delta : "");
+    return msg + (delta2 ? " 好感 +" + delta2 : "");
   }
   function aid(s, i) {
     const b = bonds(s), p = b.people[i];
@@ -3690,7 +4056,7 @@ var YunBuild = (function(exports) {
     if ((b == null ? void 0 : b.worldUsed) !== void 0 && (b.worldDay < 0 || !num(b.worldUsed, worldLimit, 1))) return false;
     if ((b == null ? void 0 : b.seen) !== void 0 && (!b.seen || !num(b.seen.mail, b.serial) || !num(b.seen.letters, 2 ** totalLetters - 1) || !num(b.seen.arrivals, 2 ** roster.length - 1))) return false;
     if ((b == null ? void 0 : b.honors) !== void 0 && !vec(b.honors, 14, worldRounds)) return false;
-    if (!b || !num(b.day, today(s.clock)) || !num(b.elapsed, timeSlice - 1) || !num(b.partner, roster.length - 1, -1) || !num(b.chosen, last, -1) || !num(b.flying, last) || !num(b.ascend, 2) || !num(b.joints, 8191) || !num(b.victories, 255) || ![b.worldDay, b.expDay, b.leagueDay].every((d) => num(d, b.day, -1)) || ![b.hours, b.serial, b.medals, b.shards, b.gear, b.leagueWins, b.visited, b.worldWins].every((n) => num(n)) || !num(b.heroArt, b.ascend === 2 ? 6 : 5) || typeof b.heroRelic !== "boolean" || !vec(b.gifts, 12) || !vec(b.strategy, roster.length, 6) || !Array.isArray(b.people) || b.people.length !== roster.length || !Array.isArray(b.party) || b.party.length > 4 || !unique(b.party) || b.party.some((i) => !num(i, last) || !b.people[i]) || !validHunts(s, b) || !validatePartners(b, s.clock) || b.ascend && !b.people[b.flying]) return false;
+    if (!b || !num(b.day, today(s.clock)) || !num(b.elapsed, timeSlice - 1) || !num(b.partner, roster.length - 1, -1) || !num(b.chosen, last, -1) || !num(b.flying, last) || !num(b.ascend, 2) || !num(b.joints, 8191) || !num(b.victories, 255) || ![b.worldDay, b.expDay, b.leagueDay].every((d) => num(d, b.day, -1)) || ![b.hours, b.serial, b.medals, b.shards, b.gear, b.leagueWins, b.visited, b.worldWins].every((n) => num(n)) || !num(b.heroArt, b.ascend === 2 ? 6 : 5) || typeof b.heroRelic !== "boolean" || !vec(b.gifts, 12) || !vec(b.strategy, roster.length, 6) || !Array.isArray(b.people) || b.people.length !== roster.length || !Array.isArray(b.party) || b.party.length > 4 || !unique(b.party) || b.party.some((i) => !num(i, last) || !b.people[i]) || !validHunts(s, b) || !validWall(s, b) || !validatePartners(b, s.clock) || b.ascend && !b.people[b.flying]) return false;
     if (b.ores === void 0) b.ores = worldIds.map((id) => bit(b.victories, victoryId(id)) ? firstOre : 0);
     if (!vec(b.ores, worldIds.length)) return false;
     if (b.people[bambooId] && !s.clears[0] || b.bambooPending !== void 0 && (b.bambooPending !== true || !b.people[bambooId] || marriage(b, bambooId))) return false;
@@ -3777,6 +4143,7 @@ var YunBuild = (function(exports) {
     ...M,
     ...C,
     ...P,
+    ...Wall,
     ...Letters,
     stories,
     interludes,

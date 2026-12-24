@@ -299,11 +299,11 @@ function mountViews(){
     active:()=>view==='pills'&&!document.hidden&&!paused&&!blocked&&!mounting&&!replayQueue.length&&!el.open&&!$('rite')?.open,
     prepare:update,promote:announce,flush(){drawHUD();drawSheet();save()}});
   FX=window.YunPresentation?.create({get:()=>({state:s,view,modal,paused,world:view==='bonds'?Y?.watchingWorld():null}),btn,icon,pet:i=>J.buddyPic(i),popup,notify,forgeNotice,toggle,close,G});
-  Y=window.YunFriends?.create({G,fxPrefs,cultivate,read:()=>s,travelPanel,travelScene,markSection,btn,popup,close,notify,safe,n,openView,save,
+  Y=window.YunFriends?.create({G,fxPrefs,cultivate,read:()=>s,travelPanel,travelScene,markSection,allyNeeds,btn,popup,close,notify,safe,n,openView,save,
     onAllyRite:(...args)=>FX?.allyRite?.(...args),
     onWorldRound:(...args)=>FX?.worldRound(...args),
     key:KEY,returnTower:()=>J.jump(8),active:()=>view==='bonds'&&!paused&&!replayQueue.length&&!document.hidden&&!el.open});
-  menu=[['home','洞府',4],['zones','历练',5],['journey','万象',3],...(Y?[['bonds','仙缘',0]]:[]),['bag','行囊',6],['sect','宗门',7],['spells','功法',15]];
+  menu=[['home','洞府',4],['zones','历练',5],...(Y?[['party','组队',0]]:[]),['journey','万象',3],...(Y?[['bonds','仙缘',0]]:[]),['bag','行囊',6],['sect','宗门',7],['spells','功法',15]];
   // Tasks can link directly to a page even when its parent owns the navigation tab.
   pages=new Map(menu.map(([id,title])=>[id,{title,section:id}]));
   // Keep 'zones' for the existing battle canvas, replays and result shortcuts.
@@ -465,11 +465,17 @@ function drawHUD(){
   }
   glow('bag',canUpgrade());
   glow('spells',G.spells.some(sp=>sp.school===s.sect&&!s.known[sp.id]&&!G.studyLock(s,sp)&&s.stones>=G.price(s,sp.id)));
-  const pendingAllies=allyNeeds(),zones=$('nav-zones');
-  glow('zones',!!(pendingAllies||s.run||s.result));
-  zones.classList.toggle('allyPending',!!pendingAllies);
-  const label=pendingAllies?'历练，仙盟有 '+pendingAllies+' 位队友待相助':'历练';
-  if(zones.title!==label){zones.title=label;zones.setAttribute('aria-label',label)}
+  glow('zones',!!(s.run||s.result));
+  if(Y){
+    const waiting=allyNeeds(),party=$('nav-party'),m=s.bonds?.raid;
+    const pending=m&&m.kind!==3||Y.wallPending();
+    const relic=s.bonds&&G.starReady(s)&&!G.starOwned(s);
+    const label='组队'+(waiting?'，仙盟有 '+waiting+' 位队友待相助':'')+
+      (pending?'，有战斗或战报待查看':'')+(relic?'，七宿神装可领':'');
+    glow('party',!!(waiting||pending||relic));
+    party.classList.toggle('allyPending',!!waiting);
+    if(party.title!==label){party.title=label;party.setAttribute('aria-label',label)}
+  }
   $('nav-zones').classList.toggle('running',!!s.run);
   document.body.classList.toggle('reduce',!!s.reduced);
   FX?.mix();
@@ -480,6 +486,7 @@ function markSection(section,travel){
   menu.forEach(([v])=>$('nav-'+v).setAttribute('aria-current',String(section===v)));
 }
 function openView(which,sub=0){
+  if(which==='party')return Y?.handle('page',9);
   if(which==='zones'&&!s.run&&!s.result)which='travel';
   dan?.cancel();
   close();
@@ -504,32 +511,21 @@ function openView(which,sub=0){
   if(which==='spells'&&heartOpen)revealHeart();
   drawHUD();
 }
-function panel(title,inner,extra='',topic='',left=''){
+function panel(title,inner,extra='',topic='',left='',back=''){
   const help=topic?`<button class="panelHelp" data-a="guide" data-id="${topic}" aria-label="${title}玩法介绍">${ico('log')}玩法</button>`:left;
-  return `<div class="panelTitle">${help}<span class="orn"></span><h2>${title}</h2><span class="orn mirror"></span><button aria-label="回到洞府" class="cross" data-a="home">${ico('close')}</button></div><div class="content ${extra}">${inner}</div>`;
+  return `<div class="panelTitle${back?' hasPartyBack':''}">${back}${help}<span class="orn"></span><h2>${title}</h2><span class="orn mirror"></span><button aria-label="回到洞府" class="cross" data-a="home">${ico('close')}</button></div><div class="content ${extra}">${inner}</div>`;
 }
-// Shared tabs keep raid status visible when the body scrolls.
-const fieldTabs=[['zones','秘境'],['team','仙盟',3],['boss','世界首领',4],['hunt','七宿悬赏',8]];
+// The map, party lobby and social album have independent destinations.
 const socialTabs=[['album','仙缘录',0],['mail','传书',1],['estate','仙府',2]];
-function raidBadge(id){
-  const m=s.bonds?.raid;
-  const current=id==='hunt'?m?.kind===4:m?.kind===0&&m.formation===undefined;
-  const status=current?(m.status?'查看战报':'继续战斗'):
-    id==='hunt'&&G.starReady(s)&&!G.starOwned(s)?'神装可领':'';
-  return status?'<span class="raidBadge'+(current&&!m.status?' live':'')+'" role="img" aria-label="'+status+'" title="'+status+'"></span>':'';
-}
+const travelTitles={zones:'历练',party:'组队',team:'仙盟',wall:'剑气长城',boss:'世界首领',hunt:'七宿悬赏'};
 function travelPanel(key,body,topic,unread=0,arena=false){
-  const social=socialTabs.some(([id])=>id===key),title=social?'仙缘':'历练';
-  const tabs=(social?socialTabs:fieldTabs).map(([id,label,page])=>{
-    const action=id==='hunt'?'data-a="y-starHunt" data-id="8"':id==='zones'?'data-a="travel"':'data-a="y-page" data-id="'+page+'"';
-    const waiting=id==='team'?allyNeeds():0;
-    const badge=id==='mail'&&unread?`<span class="mailCount">${unread}</span>`:
-      waiting?`<span class="allyCount" aria-label="${waiting} 位队友待相助">${waiting}</span>`:
-      id==='hunt'||id==='boss'?raidBadge(id):'';
-    return `<button ${action} aria-pressed="${id===key}">${label}${badge}</button>`;
-  }).join('');
-  return panel(title,`<nav class="travelTabs" aria-label="${title}">${tabs}</nav>
-    <div class="travelBody travel-${arena?'arena':key} ${key==='zones'?'map':'yUI'}">${body}</div>`,'travelWindow',topic);
+  const social=socialTabs.some(([id])=>id===key),title=social?'仙缘':travelTitles[key];
+  const tabs=social?'<nav class="travelTabs" aria-label="仙缘">'+socialTabs.map(([id,label,page])=>{
+    const badge=id==='mail'&&unread?`<span class="mailCount">${unread}</span>`:'';
+    return `<button data-a="y-page" data-id="${page}" aria-pressed="${id===key}">${label}${badge}</button>`;
+  }).join('')+'</nav>':'';
+  const back=social||key==='zones'||key==='party'?'':btn('party','‹ 组队','partyBack');
+  return panel(title,`${tabs}<div class="travelBody travel-${arena?'arena':key} ${key==='zones'?'map':'yUI'}">${body}</div>`,'travelWindow',topic,'',back);
 }
 function drawSheet(reset=false) {
   if(view==='pills'&&dan.holding())return;
@@ -2336,7 +2332,7 @@ function update(offline=away){
 }
 // Time, loot and lifecycle checkpoints live in update/save. Only pure UI commands
 // may omit the second write. New actions are persistent by default.
-const browse=new Set(('recycle recycleRule oneRecycle home zones travel adventure journey bag spells pills sect close guide task taskTab taskList taskBack settings releaseNotes loadReport profile aptInfo refine fateCancel realms road rates fx-forgeWin fx-forgeFail fx-forgeReady fx-forgeFull '+
+const browse=new Set(('recycle recycleRule oneRecycle home zones travel adventure party journey bag spells pills sect close guide task taskTab taskList taskBack settings releaseNotes loadReport profile aptInfo refine fateCancel realms road rates fx-forgeWin fx-forgeFail fx-forgeReady fx-forgeFull '+
   'heartToggle heartPreview pillTab battleDoses askCraft x-askBrew x-attune x-exchange x-donate x-orderSize filter collection plans cores zone bagPage detail gearPlan vault relicGuide relicJump mode import export raw-main raw-back new-save '+
   'sealPick sealPickAgain fx-elements fx-artReplay fx-artSection fx-artPick '+
   'y-gallery y-enlarge y-browse y-whispers y-whisper y-whisperReply y-heart y-heartEnter y-heartChoice y-heartAgain y-read y-extra y-archive y-tab y-close y-intro y-introReply '+

@@ -108,6 +108,7 @@ export function create(s:Character){
     visited:0,chosen:-1,ascend:0,flying:0,worldWins:0};
 }
 export type Bonds=ReturnType<typeof create> & {
+  wall?:import('./wall').WallBook;
   hunts?:import('./hunts').HuntBook;
   bambooPending?:boolean;honors?:number[];wolfBest?:number;memories?:number[];towerBook?:import('../combat/formation').RecordBook;
   worldUsed?:number;worldLesson?:true;

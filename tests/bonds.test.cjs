@@ -305,14 +305,14 @@ test('界面实测：旧角色结识、读传记、赠礼收起、来信领取�
 test('首领面板：取消不扣次、确定即入档、退出重开可续战、同角色读旧档不重置',()=>{
   const s=team(80);s.clock-=4000;const raw=JSON.stringify(s),storage={[key]:raw};
   let game=ui(storage);const {click,state}=game;
-  click('#nav-zones');click('page',4);click('prep',6);click('close');
+  click('#nav-party');click('page',4);click('prep',6);click('close');
   assert.equal(state().bonds.worldDay,-1);click('prep',6);click('begin',6);
   const d=state().bonds.worldDay;assert.equal(d,B.today(s.clock));
-  game=ui(storage);game.click('#nav-zones');game.click('page',4);game.click('page',7);
+  game=ui(storage);game.click('#nav-party');game.click('page',7);
   game.step(2500);assert.equal(game.state().bonds.raid.turn,1);
   watchRaid(game);game.click('finish');
   assert.equal(game.state().bonds.worldDay,d);
-  storage[key]=raw;game=ui(storage);game.click('#nav-zones');game.click('page',4);
+  storage[key]=raw;game=ui(storage);game.click('#nav-party');game.click('page',4);
   assert.equal(game.state().bonds.worldDay,d);
   assert.equal(B.worldRemaining(game.state()),2); // The restored backup predates midnight.
   assert.equal(game.state().bonds.worldUsed,1);
@@ -337,7 +337,7 @@ test('世界首领开战时若存档无法写入，可在恢复后重新确认�
   const s=team(80),storage={[key]:JSON.stringify(s)};
   let ok=true;
   const {click,state,document}=ui(storage,()=>ok);
-  click('#nav-zones');click('page',4);click('worldList');click('pickWorld',0);click('prep',0);ok=false;click('begin',0);
+  click('#nav-party');click('page',4);click('worldList');click('pickWorld',0);click('prep',0);ok=false;click('begin',0);
   assert.match(document.getElementById('insideNote').textContent,/未开战/);
   assert.equal(state().bonds.worldDay,-1);
   assert.equal(state().bonds.raid,null);
@@ -350,7 +350,7 @@ test('同一设备先导入已挑战的存档，再读当天旧备份，保留�
   const storage={[key]:JSON.stringify(s)};
   ui(storage).click('#nav-bonds');
   storage[key]=backup;
-  const next=ui(storage);next.click('#nav-zones');next.click('page',4);
+  const next=ui(storage);next.click('#nav-party');next.click('page',4);
   assert.equal(next.state().bonds.worldDay,B.today(start));
   assert.equal(B.worldRemaining(next.state()),2);
   for(const id of B.worldIds){

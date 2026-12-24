@@ -1103,7 +1103,8 @@ window.YunJourney=function({G,wild,read,panel,btn,chip,icon,beast,openView,popup
     const a=x(),s=read(),f=a.floor+1;
     const heading=jhead(8,'已过 '+a.floor+' / 81 层')+bar(a.floor,81);
     if(f>81){
-      const b=s.bonds,book=b?.towerBook,m=b?.raid;
+      const b=s.bonds,book=b?.towerBook,m=b?.raid,wall=b?.wall?.report;
+      const pending=wall&&!wall.seen;
       const floors=G.Bonds.formationInfo(s);
       const records=floors.map((v,i)=>v.best||(book?.flawless&(1<<i))?
         '<p>'+v.name+' · 最快 '+(v.best?v.best+' 轮':'—')+
@@ -1112,10 +1113,11 @@ window.YunJourney=function({G,wild,read,panel,btn,chip,icon,beast,openView,popup
       const team=b?.party.map(i=>G.Bonds.roster[i].name).join('、')||'尚未组队';
       return heading+'<div class="jFeature">'+tile(2)+info('登临绝顶 · 每周变阵','周一零点轮换 · 可反复挑战')+'</div>'+
         row(tile(6),'并肩道友 · '+allies+' / 20',team,btn('y-towerTeam','调整队伍','btn smallbtn'))+
-        (m?btn('y-returnFight','返回'+G.Bonds.nameOf(m)+(m.status?'战报':'战斗'),'btn primary'):'')+
+        (m?btn('y-returnFight','返回'+G.Bonds.nameOf(m)+(m.status?'战报':'战斗'),'btn primary'):
+          pending?btn('y-page','返回剑气长城','btn primary',10):'')+
         floors.map((v,i)=>'<div class="jBox"><h4>第 '+v.floor+' 层 · '+v.name+'　限 '+v.cap+' 轮</h4>'+
           '<p class="jNote">'+v.hint+'</p><p>本周 '+(v.turns?v.turns+' 轮':'未通关')+'</p>'+
-          btn('y-formation',v.turns?'再战':'入阵','btn smallbtn primary',i,!!m)+'</div>').join('')+
+          btn('y-formation',v.turns?'再战':'入阵','btn smallbtn primary',i,!!m||pending)+'</div>').join('')+
         (records?'<details class="bossIntro"><summary>历史战绩</summary>'+records+'</details>':'')+
         btn('collection','称号与洞府景致 ›','link');
     }

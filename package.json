@@ -1,6 +1,6 @@
 {
   "name": "yunxiu-wenxian",
-  "version": "20.123.0",
+  "version": "20.124.0",
   "private": true,
   "engines": {
     "node": "^20.19.0 || >=22.12.0"

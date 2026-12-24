@@ -46,11 +46,11 @@ test('青云剑宗独立立绘覆盖择师、师承详情、宗门事务，主�
   help(p,'school',/首领给 2 至 11 贡献/);
 });
 
-test('洞府设置的玩法介绍分五类，十九个主题均可查阅且初始只展开一个',()=>{
+test('洞府设置的玩法介绍分六类，二十个主题均可查阅且初始只展开一个',()=>{
   const p=start(role(8));
   p.click('#app [data-a=settings]');go(p,'guide',undefined,'#popup');
   const all=()=>Array.from(p.document.querySelectorAll('#popup .guideTabs button'));
-  assert.deepEqual(all().map(b=>b.textContent),['修行','养成','装备','历练','仙缘']);
+  assert.deepEqual(all().map(b=>b.textContent),['修行','养成','装备','历练','组队','仙缘']);
   const topics=new Set();
   for(const button of all()){
     go(p,'guide',button.dataset.id,'#popup');
@@ -62,12 +62,13 @@ test('洞府设置的玩法介绍分五类，十九个主题均可查阅且初�
       assert.ok(item.querySelectorAll('p').length>=2);
       assert.doesNotMatch(item.textContent,/NaN|undefined|\[object Object\]/);
       if(item.dataset.topic==='zones')assert.doesNotMatch(item.textContent,/配装试算|试算配装|每档十轮|模拟秘境/);
-      if(['party','boss','hunt'].includes(item.dataset.topic))assert.equal(button.textContent,'历练');
+      if(['party','boss','hunt','wall'].includes(item.dataset.topic))assert.equal(button.textContent,'组队');
       topics.add(item.dataset.topic);
     }
   }
   assert.ok(topics.has('wild'));
-  assert.equal(topics.size,19);
+  assert.ok(topics.has('wall'));
+  assert.equal(topics.size,20);
 });
 
 const giftRows=p=>Array.from(p.document.querySelectorAll('#popup .guideGifts tbody tr'),
@@ -146,14 +147,14 @@ test('点击玩法自动定位对应页签，保留库存、配方、收成倒�
   help(p,'alchemy',/先收灵草，再炼丹/);
 });
 
-test('仙缘与历练分别按相处、结缘、队伍和首领显示规则，确认挑战仍提示扣次',()=>{
+test('仙缘与组队分别按相处、结缘、队伍和首领显示规则，确认挑战仍提示扣次',()=>{
   const s=role(35);G.chooseRole(s,'male');G.Bonds.meet(s,0);
   const friend=s.bonds.people[0];friend.points=350;friend.chapter=3;s.bonds.party=[0];
   const p=start(s);p.click('#nav-bonds');
   help(p,'bonds',/不限相识天数/);
   p.click('profile',0);p.click('tab',3);help(p,'partner',/无须筑基或白玉簪/);
   for(const [i,topic,rule] of [[1,'bonds',/每四小时/],[2,'partner',/同心共命/],[3,'party',/按自身境界出战.*下一场战斗生效.*一至四位/s],[4,'boss',/限 30 轮.*第 5 轮起每隔 4 轮.*第 29 轮/s]]){
-    if(i===3)p.click('#nav-zones');
+    if(i>=3)p.click('#nav-party');
     p.click('page',i);help(p,topic,rule);
   }
   assert.doesNotMatch(find(p,'#sheet').textContent,/天威|每削减 25%/);
@@ -219,7 +220,8 @@ test('洞府设置展示与发布版本一致的摘要，更新按版本倒序�
   const versions=records.map(note=>note.querySelector('span').textContent);
   assert.equal(new Set(versions).size,versions.length);
   assert.deepEqual(versions,[...versions].sort((a,b)=>b.localeCompare(a,'en',{numeric:true})));
-  assert.match(current.textContent,/仙途指引图标调整.*缩小.*任务文字大小不变/s);
+  assert.match(current.textContent,/组队与剑气长城.*夺鼓.*300 灵果.*长城守剑人/s);
+  assert.match(records[versions.indexOf('V20.123')].textContent,/仙途指引图标调整.*缩小.*任务文字大小不变/s);
   assert.match(records[versions.indexOf('V20.122')].textContent,/五行合参动画.*十五种五行组合.*十种跨宗连招.*实战演示.*静态法印/s);
   assert.match(records[versions.indexOf('V20.121')].textContent,/九境成长与升级预览.*100%.*神装.*道友装备.*4 个百分点.*基础暴伤仍为 150%/s);
   assert.match(records[versions.indexOf('V20.120')].textContent,/林凡新绘.*立绘与头像.*灵稻.*赏立绘/s);

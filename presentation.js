@@ -421,7 +421,7 @@ function create({get,btn,icon,pet,popup,notify,forgeNotice,toggle,close,G}){
   const buttonVolume=.5;
   function navigation(k){
     if(/^(close|y-close|y-quit|roadBack|leave|unequip)$/.test(k))return 'close';
-    if(/^(home|bag|journey|bonds|spells|zones|sect|pills|go|tab|chapter|guide|bagPage|y-page|y-world|y-tab|x-go|x-forgeTab)$/.test(k))return 'page';
+    if(/^(home|bag|journey|bonds|spells|zones|party|sect|pills|go|tab|chapter|guide|bagPage|y-page|y-world|y-starHunt|y-wall-team|y-tab|x-go|x-forgeTab)$/.test(k))return 'page';
     if(/^(profile|settings|aptInfo|refine|detail|filter|x-(training|monster|slot|zoneSelect|pet|compare|setForge|previewArt|consumeGear|tune|askWash|askForge))$/.test(k))return 'tap';
   }
   function before(k){

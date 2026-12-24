@@ -58,7 +58,7 @@ function replay(kind,id,legacy=false){
 
 for(const offset of [0,7])test('战前折叠半血绝招和选人规则，保留七宿两周预告 · '+(offset?'变招周':'常规周'),()=>{
   const s=hero(0,offset),p=ui({[key]:JSON.stringify(s)});
-  p.click('#nav-zones');p.click('page',4);p.click('worldList');p.click('pickWorld',6);
+  p.click('#nav-party');p.click('page',4);p.click('worldList');p.click('pickWorld',6);
   assert.ok(p.document.querySelector('.yWorldScroll details.bossIntro').textContent.includes(B.halfGuide(0,6)));
   for(const action of ['rehearse','prep']){
     p.click(action,6);
@@ -70,7 +70,7 @@ for(const offset of [0,7])test('战前折叠半血绝招和选人规则，保留
     intro.setAttribute('open','');
     p.click('close');
   }
-  p.click('#sheet .travelTabs [data-a=y-starHunt]');
+  p.click('#sheet .partyBack');p.click('#sheet .yPartyCards [data-a=y-starHunt]');
   const today=B.huntInfo(s).day,monday=today-(today+3)%7;
   for(let day=monday;day<monday+7;day++){
     const id=B.huntId(day);p.click('starView',id);
