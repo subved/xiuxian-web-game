@@ -270,6 +270,9 @@ window.YunGuide=function({G,s,n},topic){
 
 // Newest first. Keep these player-facing notes in the client pack, outside the save and the launch script.
 window.YunGuide.releases=[
+  ['20.111','首领介绍默认收起',
+    '秘境、世界首领、七宿悬赏和放虎归山的首领战前页面，点击「首领介绍与技能」查看招式，再点一次收起。',
+    '切换难度或首领后默认收起。战斗中的招式预警照常显示。'],
   ['20.110','主修心法并入功法',
     '原「万象」里的修行流派移到「功法」。在主动招式下展开「主修心法」，点选五门查看效果，点「免费运转」切换。',
     '五门重数各自保留。精进前可查看下一重加成、心得消耗和套装共鸣条件，精进其他心法不会切换主修。'],

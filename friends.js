@@ -1064,7 +1064,7 @@ function create({G,read,travelPanel,travelScene,markSection,btn,popup,close,noti
   }
   function world(){
     const s=read(),b=data(),id=worldSelection(),index=B.worldIds.indexOf(id),left=B.worldRemaining(s);
-    const [title,desc]=B.bosses[id],won=B.bit(b.victories,B.victoryId(id));
+    const [title]=B.bosses[id],won=B.bit(b.victories,B.victoryId(id));
     const scene=[0,6,7,2,3,4,2,9][index],team=[-1,...b.party];
     const quota=left?'今日剩余 <b>'+left+'</b> / '+B.worldLimit+' 次':'今日次数已用完';
     return `<div class="yWorldScroll">
@@ -1072,14 +1072,13 @@ function create({G,read,travelPanel,travelScene,markSection,btn,popup,close,noti
         ${monitor?act('report','演武测试',0,'yWorldLink'):''}${act('shop','勋章阁 ›',0,'yWorldLink')}</div>
       <div class="yWorld" data-boss="${id}" style="${travelScene(scene)}">
         <div><small>${worldRealm(id)}${won?' · 已胜':''}</small><h3>${title}</h3>${act('worldList','⇄　切换首领')}</div>
-        ${worldArt(id)}<p>杀招 · ${B.signature(id).name}　${scopeLabel(B.signature(id))}锁定</p>
+        ${worldArt(id)}
       </div>
+      ${worldIntro(id)}
       <div class="yWorldRow yWorldTeam"><strong>出战阵容 <span>${team.length} / 5</span></strong>
         <span aria-label="${team.map(k=>k<0?'主角':N[k].name).join('、')}">${team.map(thumb).join('')}</span>
         ${act('page',b.party.length?'调整队伍 ›':'去组队 ›',3,'yWorldLink')}</div>
       ${bossPlan(0,id)}
-      ${tip(B.bossGuide?.(0,id)||desc)}
-      ${halfPreview(0,id)}
       ${forgeGoal(id,true)}
       ${starLink(s)}
     </div>`+worldActions(id,left);
@@ -1087,6 +1086,14 @@ function create({G,read,travelPanel,travelScene,markSection,btn,popup,close,noti
   const bossEncounter=m=>m?.kind===4||m?.kind===0&&m.formation===undefined;
   const worldStage=m=>!practice&&(m?.rules===74||m?.rules===75)&&bossEncounter(m);
   const scopeLabel=spec=>({single:'单体',pair:'双人',all:'全队'})[spec.scope];
+  function worldIntro(id,preparing=false){
+    const spec=B.signature(id);
+    return '<details class="bossIntro"><summary>首领介绍与技能</summary>'+
+      tip(B.bossGuide?.(0,id)||B.bosses[id][1])+halfPreview(0,id)+
+      (preparing?tip('首领气血 '+n(B.worldHP(id))+' · 攻击 '+n(B.worldPower(id))+
+        '。第 6 轮起攻击 +15%，第 11 轮起提高至 30%。气血降低时另有增攻，两档只取最高，打断招式仍会增攻。')+movePreview(id):
+        tip('杀招 · '+spec.name+'　'+scopeLabel(spec)+'锁定。'+spec.hint+'。'))+'</details>';
+  }
   function movePreview(id){
     const moves=B.bossMoves(id,true),spec=B.signature(id);
     return '<div class="yMoveBook">'+moves.map((move,k)=>
@@ -1217,16 +1224,19 @@ function create({G,read,travelPanel,travelScene,markSection,btn,popup,close,noti
         <div class="yStarTitle"><h3>七宿悬赏</h3><small>每日零点轮换 · 限 ${B.huntRounds} 轮</small></div>
         <div class="yStarDays" role="group" aria-label="查看每日星宿">${tabs}</div>
         <div class="yStarBoss" aria-live="polite">${starArt(id)}
-          <div><strong>${star.name} · ${star.move}</strong><small>${G.realms[h.realm]}期 · 身法 ${star.speed}${today?'':' · 展示'}</small>
+          <div><strong>${star.name}</strong><small>${G.realms[h.realm]}期 · 身法 ${star.speed}${today?'':' · 展示'}</small>
           <small>气血 ${n(stats.hp)} · 攻击 ${n(stats.power)}</small></div></div>
-        <p><b>每 3 轮 · 至第 ${B.huntRounds-3} 轮</b>　${B.bossGuide?.(4,id)||star.hint}</p>
-        ${halfPreview(4,id,true)}
-        ${variant?'<p><b>变招</b>　'+variant+'</p>':''}
-        <small>破招后下轮首领承伤 +25%，失手则遭追击。<br>第 11、21 轮增攻至 +25%、+50%，半血再加 50%。</small>
+        <details class="bossIntro"><summary>首领介绍与技能</summary>
+          <p><b>${star.move} · 每 3 轮 · 至第 ${B.huntRounds-3} 轮</b>　${B.bossGuide?.(4,id)||star.hint}</p>
+          ${halfPreview(4,id,true)}
+          ${variant?'<p><b>变招</b>　'+variant+'</p>':''}
+          <small>破招后下轮首领承伤 +25%，失手则遭追击。<br>第 11、21 轮增攻至 +25%、+50%，半血再加 50%。</small>
+          ${b.party.length?'<p>'+starAdvice(id,order,ids)+'</p>':''}
+        </details>
       </section>
       <div class="yWorldRow"><strong>出手顺序 · 身法</strong>${act('page',b.party.length?'调整队伍 ›':'去组队 ›',3,'yWorldLink')}</div>
-      <div><div class="yStarOrder" aria-label="身法从高到低">${queue}</div>${bossPlan(4,id)}</div>
-      <p class="yStarAdvice">${b.party.length?starAdvice(id,order,ids):'邀请 1～4 位挚友同行，按身法从高到低依次出手。'}</p>
+      <div><div class="yStarOrder" aria-label="身法从高到低">${queue}</div>${bossPlan(4,id)}
+        ${b.party.length?'':'<p class="yStarAdvice">邀请 1～4 位挚友同行，按身法从高到低依次出手。</p>'}</div>
       <div class="yStarPrize">
         <div class="yWorldRow"><strong>今日最高 ${starPct(h.best)}</strong>${act('starRewards','奖励详情 ›',0,'yWorldLink')}</div>
         ${bar(h.best*100)}
@@ -1264,10 +1274,8 @@ function create({G,read,travelPanel,travelScene,markSection,btn,popup,close,noti
     open(drill?'免费试阵':'出战确认',heading(B.nameOf({target:id,kind})+(kind===0?' · 试炼':''))+
       tip(drill?'仅练习本队阵容，不扣次数，无奖励，不计入战绩。':kind===0?'八位首领每日共享 '+B.worldLimit+' 次，今日剩余 '+B.worldRemaining(read())+' 次，开战即扣次。按全队累计本体伤害结算，回血不扣进度，奖励最多计满一条血。':'友好切磋，不影响秘境和世界首领次数。')+
       card(row('参战阵容',['主角',...members.map(i=>N[i].name)].join('、'))+row('战前功法',read().active.map(i=>G.spells[i].name).join(' · ')||'普攻')+row('规则',kind===0?'试炼 · 限 '+B.worldRounds+' 轮':'限 10 轮'))+
-      (kind===0?bossPlan(kind,id)+tip(B.bossGuide?.(0,id)||B.bosses[id][1])+halfPreview(0,id)+showOrder(id,[-1,...members]):'')+
-      (kind===0?tip('合计 '+(members.length+1)+' 人 · 首领气血 '+n(B.worldHP(id))+' · 攻击 '+n(B.worldPower(id))+
-        '。2～5 人统一 100% 气血，奖励不分摊。第 6 轮起攻击 +15%，第 11 轮起提高至 30%。气血降低时另有增攻，两档只取最高，打断招式仍会增攻。')+lootPreview(id):'')+
-      (kind===0?movePreview(id):'')+
+      (kind===0?bossPlan(kind,id)+showOrder(id,[-1,...members])+
+        tip('合计 '+(members.length+1)+' 人。2～5 人统一 100% 气血，奖励不分摊。')+worldIntro(id,true)+lootPreview(id):'')+
       tray(act('close','返回')+(kind===0?act('page','调整队伍',3):'')+act(drill?'sim':'begin',drill?'开始试阵':kind===0?'确认挑战 · 消耗 1 次':'确认开战',code,'main')));
   }
   function begin(code,drill=false){

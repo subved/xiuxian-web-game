@@ -40,6 +40,7 @@ test('首遇可从已学功法偷师，切换路线只预览，确认后只打�
     p.use('route',i);
     assert.ok(p.pop.textContent.includes(e.skill)&&p.pop.textContent.includes(e.desc));
     assert.ok(p.pop.textContent.includes(e.hp.toLocaleString('en-US')));
+    assert.ok(!p.pop.querySelector('.bossIntro'));
     assert.equal(p.state().wild.active.phase,'ready');
   }
   p.use('confirm');
@@ -52,6 +53,20 @@ test('首遇可从已学功法偷师，切换路线只预览，确认后只打�
   p.use('report');assert.ok(p.pop.textContent.includes(now.last.log[0]));
   p.click('#popup [data-a=close]');p.use('story',c.id);
   assert.ok(p.pop.textContent.includes(now.story[0]));
+});
+test('放虎归山切换首领后收起对手资料，保留确认入口',()=>{
+  const s=first(),c=s.wild.active;
+  c.wins=3;c.route=0;c.last={win:true,turns:2,hp:50,enemy:0,name:'霜蚕',log:['胜']};
+  const p=open(s);
+  for(const [i,e] of C.routes(c).entries()){
+    p.use('route',i);
+    const intro=p.pop.querySelector('details.bossIntro');
+    assert.ok(e.boss&&!intro.hasAttribute('open'));
+    assert.ok(intro.textContent.includes(e.skill)&&intro.textContent.includes(e.desc));
+    assert.ok(p.pop.querySelector('[data-a=wild-confirm]')&&!intro.querySelector('button'));
+    intro.setAttribute('open','');
+  }
+  assert.equal(p.state().wild.active.phase,'ready');
 });
 test('取消、重复确认和行囊满均不会多发宝物，收宠只保留选中的协战招式',()=>{
   const s=first(),p=open(s),prize=W.reward(s.wild.active);

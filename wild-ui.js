@@ -170,11 +170,11 @@ window.YunWildUI=function({G,read,panel,btn,icon,beast,popup,close,notify,safe,n
       c.wins===2&&c.grade<4?'三胜潜力提升一档的机会为 '+(i?50:25)+'%。':'';
     const prize=['','', '三胜有 3% 机会获得基础神装，只判定一次。','四胜有 8% 机会变异。','五胜觉醒并化形。','六胜封王，可认其出师。','七胜获得信物「'+W.info(c).token+'」。'];
     const eta=c.bank>=2*hour?'立即挑战':minutes(2*hour-c.bank)+'后挑战';
+    const opponent=stats(e)+'<p><strong>'+safe(e.skill)+'</strong>　'+safe(e.desc)+'</p>';
     show('放虎归山 · 第 '+(c.wins+1)+' 战',
       `<div class="wPick" role="group" aria-label="对手">${foes.map((v,j)=>pressed('route',j,i===j,v.name)).join('')}</div>
       ${scene({mob:e.id,z:e.z},G.zones[e.z].name+' · '+(e.boss?'首领':e.elite?'精英':'妖兽'),e.name,routes[i])}
-      ${stats(e)}
-      <p><strong>${safe(e.skill)}</strong>　${safe(e.desc)}</p>
+      ${e.boss?'<details class="bossIntro"><summary>首领介绍与技能</summary>'+opponent+'</details>':opponent}
       <div class="wCompare"><strong>${name(c)}</strong> · ${spells(c)}${stats(C.stats(c))}</div>
       <p class="jade">${bonus}${goal}${prize[c.wins]||''}</p>
       <small>${eta}，只打一场。${C.limit} 回合内未胜即败，宝物可能丢失。</small>`+

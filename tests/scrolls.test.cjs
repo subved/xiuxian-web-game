@@ -66,6 +66,32 @@ test('四档秘境保留首通与重刷奖励，路线、难度说明和图鉴�
     assert.doesNotMatch(hint,odds);assert.doesNotMatch(hint,/×\s*\d/);
   }
 });
+test('十处秘境切换难度和重开路线时收起首领介绍，两招与特殊规则可展开，奖励和开战入口独立',()=>{
+  const s=inventory(Array(10).fill(1)),p=ui(save(s));p.click('#nav-zones');
+  for(const [i,z] of G.zones.entries()){
+    if(i===0||i===6)go(p,'chapter',i===0?0:1);
+    go(p,'zone',i);
+    for(const [tier] of G.tiers.entries()){
+      if(tier)go(p,'mode',i*4+tier,'#popup');
+      const intro=by(p,'#popup details.bossIntro');
+      assert.equal(intro.hasAttribute('open'),false);
+      assert.equal(intro.querySelector('summary').textContent,'首领介绍与技能');
+      for(const item of [G.beasts[z.boss],'半血狂暴',...G.powers[i].slice(0,2),...G.tactics[i].slice(0,2)]){
+        assert.ok(intro.textContent.includes(item),item);
+      }
+      assert.equal(intro.textContent.includes('保留功法冷却'),i===9);
+      assert.equal(intro.textContent.includes('精英有随机特性'),tier!==0);
+      for(const cls of ['.routeRewards','.routeAction','.route .boss button']){
+        assert.ok(by(p,'#popup '+cls));assert.equal(intro.querySelector(cls),null);
+      }
+      intro.setAttribute('open','');
+    }
+    p.click('#popup .cross');go(p,'zone',i);
+    assert.ok(!by(p,'#popup details.bossIntro').hasAttribute('open'));
+    p.click('#popup .cross');
+  }
+  assert.equal(p.state().run,null);
+});
 test('八个配方显示玄铁真实缺口，差一份不能铸，足量扣款后保留选中项，重进不重复扣款',()=>{
   for(const [id,gear] of X.bossGear.entries()){
     for(const delta of [-1,0]){

@@ -1102,8 +1102,12 @@ function zoneInfo(i,tier=0){
         <button data-a="x-monster" data-id="${tier*200+i*20+j}"><span>${routeBadge(a,z)}<b>${j+1}</b></span><small>${G.beasts[a]}</small>${type==='妖兽'?'':'<strong>'+type+'</strong>'}</button></li>`;
     }).join('')}</ol>
     <p class="routeTip">点头像看招式 · 击败精英回血 15%</p>
-    <div class="tactic"><strong>${G.beasts[z.boss]} · 半血狂暴</strong>
-      第 2 回合「${G.powers[i][0]}」，第 4 回合「${G.tactics[i][0]}」，此后交替。${tier?'精英有随机特性。':''}${i===9?'进首领战时保留功法冷却，开战前可到「功法」调序。':''}</div>
+    <details class="bossIntro tactic"><summary>首领介绍与技能</summary>
+      <strong>${G.beasts[z.boss]} · 半血狂暴</strong>
+      <p>第 2 回合「${G.powers[i][0]}」${G.powers[i][1]}。</p>
+      <p>第 4 回合「${G.tactics[i][0]}」${G.tactics[i][1]}。</p>
+      <p>此后每两回合交替施放。${tier?'精英有随机特性。':''}${i===9?'进首领战时保留功法冷却，开战前可到「功法」调序。':''}</p>
+    </details>
     <div class="routeRewards"><strong>${shown?'首领可能掉落':'首通必得'} · ${d.mark}装备 · 丹药</strong>
       <p>${shown?'有机会获得':'首通获得'}${z.prefix}精魄 1 枚${tier?'、灵纹石 '+tier+' 枚':shown?'':'，另赠 '+50*(i+1)+' 灵石'}。${pets?pets+'可结契。':''}</p>
       ${meeting&&!s.clears[i]&&!s.bonds?.people[meeting.id]?'<p class="jade">首通结识 · '+G.Bonds.roster[meeting.id].name+'　初始好感 '+meeting.points+'</p>':''}

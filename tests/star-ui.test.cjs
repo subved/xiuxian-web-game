@@ -31,9 +31,14 @@ test('七宿按本周日程预览，只可开战今日星宿，换人后按身�
   assert.deepEqual(all(p,'.yStarDays button').map(el=>+el.dataset.id),B.stars.map((_,i)=>B.huntId(monday+i)));
   for(const [id,star] of B.stars.entries()){
     p.click('starView',id);
-    assert.ok(text(p,'.yStarBoss').includes(star.move));
+    const intro=get(p,'.yStarSky details.bossIntro');
+    assert.ok(!intro.hasAttribute('open'));
+    assert.equal(intro.querySelector('summary').textContent,'首领介绍与技能');
+    assert.ok(!text(p,'.yStarBoss').includes(star.move));
+    assert.ok(intro.textContent.includes(star.move));
     const guide=B.bossGuide(4,id);
-    assert.ok(guide&&text(p,'.yStarSky').includes(guide));
+    assert.ok(guide&&intro.textContent.includes(guide));
+    intro.setAttribute('open','');
     assert.equal(!!get(p,'[data-a=y-starStart]'),id===h.id);
     assert.deepEqual(all(p,'.yStarOrder b').map(el=>+el.textContent),B.huntOrder(id,[-1,...s.bonds.party]).map(el=>el.speed));
   }

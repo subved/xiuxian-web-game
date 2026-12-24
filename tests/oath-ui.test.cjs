@@ -56,17 +56,25 @@ function replay(kind,id,legacy=false){
   return {m,get,round,details(){app.handle('details');return dialog}};
 }
 
-for(const offset of [0,7])test('战前能看到半血绝招和选人规则，七宿两周预告均可见 · '+(offset?'变招周':'常规周'),()=>{
+for(const offset of [0,7])test('战前折叠半血绝招和选人规则，保留七宿两周预告 · '+(offset?'变招周':'常规周'),()=>{
   const s=hero(0,offset),p=ui({[key]:JSON.stringify(s)});
   p.click('#nav-zones');p.click('page',4);p.click('worldList');p.click('pickWorld',6);
-  assert.ok(p.document.querySelector('.yWorldScroll').textContent.includes(B.halfGuide(0,6)));
-  p.click('rehearse',6);
-  assert.ok(p.document.querySelector('#popup').textContent.includes(B.halfGuide(0,6)));
-  p.click('close');p.click('starHunt');
+  assert.ok(p.document.querySelector('.yWorldScroll details.bossIntro').textContent.includes(B.halfGuide(0,6)));
+  for(const action of ['rehearse','prep']){
+    p.click(action,6);
+    const intro=p.document.querySelector('#popup details.bossIntro');
+    assert.ok(!intro.hasAttribute('open'));
+    assert.ok(intro.textContent.includes(B.halfGuide(0,6)));
+    assert.ok(intro.querySelector('.yMoveBook'));
+    assert.ok(!intro.querySelector('button,.yLootTable,.yBossPlan'));
+    intro.setAttribute('open','');
+    p.click('close');
+  }
+  p.click('starHunt');
   const today=B.huntInfo(s).day,monday=today-(today+3)%7;
   for(let day=monday;day<monday+7;day++){
     const id=B.huntId(day);p.click('starView',id);
-    assert.ok(p.document.querySelector('.yStarSky').textContent.includes(B.halfGuide(4,id,day)));
+    assert.ok(p.document.querySelector('.yStarSky details.bossIntro').textContent.includes(B.halfGuide(4,id,day)));
   }
 });
 

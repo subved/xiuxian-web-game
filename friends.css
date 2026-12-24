@@ -674,7 +674,6 @@ body.reduce .yRaid .yControls{animation:none}
 .yUI .yWorld small{display:inline-block;font:500 12px/1.6 var(--serif);letter-spacing:1px;color:#ffe1a5;background:#0d203778;border:1px solid #e2c894cc;border-radius:4px;padding:0 6px}
 .yUI .yWorld h3{padding:0;margin:0;border:0;color:#fffae9;font:700 clamp(22px,6.6vw,30px)/1.8 var(--serif);letter-spacing:1px}
 .yUI .yWorld .yBtn{color:#ffedc4;background:#0d223777;border:1px solid #f0d8a0bb;font-size:14px;min-height:36px;padding:4px 10px;margin-top:3px}
-.yUI .yWorld p{position:absolute;left:4.6%;right:4%;bottom:11px;z-index:1;font:13px/1.45 var(--sans);color:#fff7e5;padding:0;margin:0}
 .yWorld>i,.yWorldPick .yBoss i{display:block;aspect-ratio:1;background-size:300% 100%;background-position:0% 50%;background-repeat:no-repeat}
 .yWorld>i{position:absolute;width:min(56%,24dvh);top:38%;right:0;transform:translateY(-50%);filter:drop-shadow(2px 6px 9px #0b13385c)}
 .yWorldTeam{min-height:clamp(53px,7.6dvh,72px)}
@@ -708,13 +707,13 @@ body.reduce .yRaid .yControls{animation:none}
 @media(max-width:365px){
  .yWorldQuota{font-size:13px}.yWorldQuota span{font-size:11px;margin-left:1px}
  .yWorldScroll [data-a="y-report"]{font-size:11px;margin:0}
- .yUI .yWorld h3{font-size:21px}.yUI .yWorld p,.yWorldGoal{font-size:12px}
+ .yUI .yWorld h3{font-size:21px}.yWorldGoal{font-size:12px}
  .yUI .yBtn.yWorldLink{font-size:13px}
  .yWorldGoal{padding-inline:9px}.yWorldTeam strong span{display:none}
  .yWorldTeam .yThumb+.yThumb{margin-left:-6px}
 }
 @media(max-height:730px){
- .yWorld>div{top:8%}.yUI .yWorld h3{line-height:1.5}.yUI .yWorld p{bottom:9px}
+ .yWorld>div{top:8%}.yUI .yWorld h3{line-height:1.5}
  .yWorldActions{padding-top:4px}.yWorldActions .yTray{margin-top:4px}
  .yWorldScroll>.yWorldRow:first-child{min-height:40px}.yWorldTeam{min-height:48px}
  .yUI .yWorld{height:164px}.yWorldGoal{padding-block:3px 8px}.yWorldGoal .yBar{margin:5px 0 1px}
@@ -777,7 +776,9 @@ body.reduce .yRaid .yControls{animation:none}
 .yStarBoss strong{font:600 18px/1.55 var(--serif);color:#fff7e3}
 .yStarSky p{margin:4px 0}
 .yStarSky p b{color:#ffe0a2}
-.yUI .yStarSky>small{color:#98eed4}
+.yStarSky .bossIntro{border-top:1px solid #fed89a51;border-bottom:0}
+.yStarSky .bossIntro>summary{color:#ffe0a2}
+.yUI .yStarSky .bossIntro>small{color:#98eed4}
 .yStarOrder{display:flex;gap:4px}
 .yStarOrder span{display:grid;flex:1;max-width:112px;background:#dfebe3;border:1px solid #cbded2;border-radius:6px;font:600 13px/1.4 var(--serif);text-align:center;padding:5px 0;white-space:nowrap}
 .yStarOrder b{font:12px/1.5 var(--sans)}
@@ -821,8 +822,8 @@ body.reduce .yRaid .yControls{animation:none}
 .yStarEstimate output{display:block;color:#166354}
 .travelBody.travel-hunt{container-type:inline-size}
 @container(min-width:700px){
- .yStarScroll{display:grid;grid-template-columns:minmax(0,47%) minmax(0,1fr);grid-template-rows:repeat(5,auto);align-content:center;align-content:safe center;column-gap:20px}
- .yStarSky{grid-row:1/6;font-size:14px;display:flex;flex-direction:column;justify-content:center}
+ .yStarScroll{display:grid;grid-template-columns:minmax(0,47%) minmax(0,1fr);grid-template-rows:repeat(4,auto);align-content:center;align-content:safe center;column-gap:20px}
+ .yStarSky{grid-row:1/5;font-size:14px;display:flex;flex-direction:column;justify-content:center}
  .yStarBoss{margin:12px 0}.yStarBoss .starBeast{width:116px}
  .yStarOrder span{padding:9px 0}
  .yStarPrize{padding:5px 12px}

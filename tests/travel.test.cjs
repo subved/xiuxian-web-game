@@ -102,6 +102,13 @@ test('切换世界首领同步更新锻材、配方与伤害档，境界不足�
     p.click('worldList');p.click('pickWorld',id);
     assert.equal(+get(p,'.yWorld').dataset.boss,id);
     assert.equal(get(p,'.yWorld h3').textContent,B.bosses[id][0]);
+    const intro=get(p,'.yWorldScroll details.bossIntro');
+    assert.ok(!intro.hasAttribute('open'));
+    assert.equal(intro.querySelector('summary').textContent,'首领介绍与技能');
+    assert.ok(intro.textContent.includes(B.bossGuide(0,id)));
+    assert.ok(intro.textContent.includes(B.signature(id).name));
+    assert.ok(!intro.querySelector('.yBossPlan,.yWorldGoal,.yWorldActions'));
+    intro.setAttribute('open','');
     const goal=get(p,'.yWorldGoal').textContent;
     for(const value of [g.name,g.ore,(k+1)+' / '+g.need,g.ore+' ×'+r.ore]){
       assert.ok(goal.includes(value),value);
