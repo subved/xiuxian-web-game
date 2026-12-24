@@ -45,6 +45,28 @@ test('界面试阵不消耗首领次数，试炼实战确认才落档',()=>{
   watchRaid(p);p.click('finish');p.click('prep',6);p.click('begin',6);
   const b=p.state().bonds;assert.equal(b.raid.difficulty,1);assert.equal(b.worldDay,b.day);
 });
+test('正式与免费确认常显代价、功法和返回入口，布阵与出手顺序同折叠，调整阵容后仍选中原首领',()=>{
+  const s=party();s.known.fill(2);s.active=[12,6,13];
+  const p=ui({[key]:JSON.stringify(s)}),get=q=>p.document.querySelector('#popup '+q);
+  p.click('#worldHome');p.click('worldList');p.click('pickWorld',3);
+  for(const free of [true,false]){
+    p.click(free?'rehearse':'prep',3);
+    assert.match(get('.yPrepCost').textContent,free?/不扣次数，无奖励，不计战绩/:/今日剩余 3 次.*八位共享.*开战即扣次/);
+    assert.ok(get('.yPrepScroll').textContent.includes(s.active.map(i=>G.spells[i].name).join(' · ')));
+    assert.ok(get('details.yBossPlan:not([open]) .yOrderPreview'));
+    assert.ok(get('details.bossIntro:not([open])'));
+    const actions=get('.yWorldPrep>.yTray');
+    assert.deepEqual([...actions.querySelectorAll('button')].map(el=>el.textContent),
+      ['返回',free?'开始试阵':'确认挑战 · 消耗 1 次']);
+    assert.equal(get('.yPrepScroll .yTray'),null);
+    assert.equal(get('[data-a=x-bossRecipe],#popup .yLootTable'),null);
+    p.click('#popup .yPrepScroll [data-a=y-page]');
+    assert.ok(p.document.querySelector('.yTeamBack').textContent.includes(B.bosses[3][0]));
+    p.click('#sheet .yTeamBack');
+    assert.equal(+p.document.querySelector('.yWorld').dataset.boss,3);
+    assert.equal(B.worldRemaining(p.state()),B.worldLimit);assert.equal(p.state().bonds.raid,null);
+  }
+});
 test('正式战从首次有效伤害开始发勋章，按全队本体伤害另发残页，超时及读档只发一次',()=>{
   for(const pct of [0,.0001,.24,.25,.49,.5,.74,.75,.99]){
     const s=party();assert.ok(B.begin(G,s,0,6));

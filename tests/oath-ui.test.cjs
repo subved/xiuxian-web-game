@@ -70,7 +70,7 @@ for(const offset of [0,7])test('战前折叠半血绝招和选人规则，保留
     intro.setAttribute('open','');
     p.click('close');
   }
-  p.click('starHunt');
+  p.click('#sheet .travelTabs [data-a=y-starHunt]');
   const today=B.huntInfo(s).day,monday=today-(today+3)%7;
   for(let day=monday;day<monday+7;day++){
     const id=B.huntId(day);p.click('starView',id);

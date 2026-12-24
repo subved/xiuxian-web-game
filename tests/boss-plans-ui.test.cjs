@@ -14,13 +14,14 @@ function hero(){
   return s;
 }
 function checkPlan(p,kind,id,auto,root='#sheet'){
-  const box=get(p,root+' .yBossPlan');
+  const box=get(p,root+' details.yBossPlan[data-kind="'+kind+'"]');
   assert.ok(box);
   assert.equal(+box.dataset.kind,kind);
   assert.equal(+box.dataset.target,id);
   const selected=box.querySelectorAll('[data-a=y-bossPlan][aria-pressed=true]');
   assert.equal(selected.length,1);
   assert.equal(selected[0].textContent,auto?'按首领布阵':'战术偏好');
+  assert.equal(box.querySelector('summary b').textContent,selected[0].textContent);
   const members=[...box.querySelectorAll('.yPlanMembers [data-member]')],s=p.state();
   assert.deepEqual(members.map(el=>+el.dataset.member),s.bonds.party);
   const plans=B.bossPlans(s,kind,id);
@@ -49,8 +50,14 @@ test('八位世界首领共用布阵选项，试阵和正式确认可独立切�
   }
   pick(p,4);p.click('rehearse',4);
   checkPlan(p,0,4,true,'#popup');
+  const preview=()=>get(p,'#popup details.yBossPlan');
+  assert.ok(!preview().hasAttribute('open'));
+  const order=preview().querySelector('.yOrderPreview').textContent;
+  preview().setAttribute('open','');
   p.click('bossPlan',0);
   assert.ok(get(p,'#popup').open);
+  assert.ok(preview().hasAttribute('open'));
+  assert.equal(preview().querySelector('.yOrderPreview').textContent,order);
   assert.deepEqual(checkPlan(p,0,4,false,'#popup'),manual);
   checkPlan(p,0,4,false);
   p.click('bossPlan',1);
@@ -74,7 +81,8 @@ test('八位世界首领共用布阵选项，试阵和正式确认可独立切�
 test('七宿和世界分开记忆，仙盟换人、换位、调战术均实时更新预览，个人偏好不被覆盖',()=>{
   const s=hero(),store=slot(s),p=ui(store),today=B.huntInfo(s).id;
   p.click('#worldHome');p.click('bossPlan',1);
-  p.click('starHunt');
+  const world=+get(p,'.yWorld').dataset.boss;
+  p.click('starHunt',8);
   assert.deepEqual(checkPlan(p,4,today,false),manual);
   p.click('bossPlan',41);
   for(const [id] of B.stars.entries()){
@@ -95,13 +103,15 @@ test('七宿和世界分开记忆，仙盟换人、换位、调战术均实时�
   checkPlan(p,4,preview,true);
   p.click('bossPlan',40);
   assert.deepEqual(checkPlan(p,4,preview,false),[4,3,6,2]);
-  p.click('planKind',0);p.click('bossPlan',0);
-  p.click('planKind',4);p.click('bossPlan',41);
+  assert.equal(get(p,'.yTeam').querySelectorAll('details.yBossPlan').length,2);
+  p.click('bossPlan',0);checkPlan(p,0,world,false);
+  p.click('bossPlan',41);checkPlan(p,4,preview,true);
+  assert.equal(get(p,'.yTeam').querySelectorAll('details.yBossPlan[open]').length,2);
   p.click('#sheet .yTeamBack');
   checkPlan(p,4,preview,true);
   const q=ui(store);
   q.click('#worldHome');assert.equal(B.usesBossPlan(q.state(),0),false);
-  q.click('starHunt');const expected=checkPlan(q,4,today,true);
+  q.click('starHunt',8);const expected=checkPlan(q,4,today,true);
   q.click('starStart',today);
   assert.deepEqual(partyPlans(q),expected);
   assert.equal(B.worldRemaining(q.state()),B.worldLimit);
@@ -131,7 +141,7 @@ test('布阵及个人战术写入失败时立即回滚，下一次成功写档�
   checkPlan(p,0,4,true,'#popup');
   p.click('page',3);checkPlan(p,0,4,true);
   p.click('upgrade',0);p.click('strat',5);p.click('#popup .cross');
-  writable=true;p.click('planKind',4);
+  writable=true;p.click('page',4);
   assert.equal(B.usesBossPlan(p.state(),0),true);
   assert.deepEqual(p.state().bonds.strategy,s.bonds.strategy);
   assert.equal(p.state().bonds.raid,null);
@@ -159,23 +169,26 @@ test('七宿战况显示正在生效的变招及其提示，旧局仍显示原�
     const m=s.bonds.raid;
     if(legacy){delete m.legend;delete m.oath}
     else{m.turn=3;m.legend.phase=1;m.hunt.breaks=1;m.hunt.exposed=true}
-    const p=ui(slot(s));p.click('#nav-zones');p.click('page',3);p.click('starHunt');p.click('details');
+    const p=ui(slot(s));p.click('#nav-zones');p.click('page',3);p.click('starHunt',8);p.click('details');
     const expected=legacy?B.stars[0].move:B.bossTell(m).name;
     assert.ok(get(p,'#popup').textContent.includes(expected+' · '+B.huntHint(m)));
   }
 });
 
-test('魔尊三处奖励预览单独标明自损和满额输出示例，勋章与残页仍按玩家实际伤害结算',()=>{
+test('魔尊完整奖励表标明自损和满额输出示例，确认和试阵不再重复显示奖励',()=>{
   const p=ui(slot(hero()));p.click('#worldHome');pick(p,3);
   const full=B.worldLoot(3,100,100,true),less=B.worldLoot(3,95,100,true);
   assert.equal(full.ore,less.ore);
   assert.ok(full.medals>less.medals&&full.shards>less.shards);
-  for(const action of ['rewardList','prep','rehearse']){
+  p.click('rewardList',3);
+  const table=get(p,'#popup .yLootTable');
+  assert.match(table.textContent,/幽冥领域.*自损不计入全队累计伤害.*击败.*满额输出.*勋章和残页按实际输出结算/);
+  const last=table.querySelector('tbody tr:last-child');
+  assert.deepEqual([...last.children].slice(-2).map(el=>+el.textContent),[full.medals,full.shards]);
+  p.click('#popup .cross');
+  for(const action of ['prep','rehearse']){
     p.click(action,3);
-    const table=get(p,'#popup .yLootTable');
-    assert.match(table.textContent,/幽冥领域.*自损不计入全队累计伤害.*击败.*满额输出.*勋章和残页按实际输出结算/);
-    const last=table.querySelector('tbody tr:last-child');
-    assert.deepEqual([...last.children].slice(-2).map(el=>+el.textContent),[full.medals,full.shards]);
+    assert.equal(get(p,'#popup .yLootTable,#popup .yForgeGoal'),null);
     p.click('#popup .cross');
   }
   pick(p,4);p.click('rewardList',4);

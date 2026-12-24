@@ -498,16 +498,24 @@ function panel(title,inner,extra='',topic='',left=''){
   const help=topic?`<button class="panelHelp" data-a="guide" data-id="${topic}" aria-label="${title}玩法介绍">${ico('log')}玩法</button>`:left;
   return `<div class="panelTitle">${help}<span class="orn"></span><h2>${title}</h2><span class="orn mirror"></span><button aria-label="回到洞府" class="cross" data-a="home">${ico('close')}</button></div><div class="content ${extra}">${inner}</div>`;
 }
-// Shared navigation for the two three-tab sections. Only the body scrolls.
+// Shared tabs keep raid status visible when the body scrolls.
 const fieldTabs=[['zones','秘境'],['team','仙盟',3],['boss','世界首领',4],['hunt','七宿悬赏',8]];
 const socialTabs=[['album','仙缘录',0],['mail','传书',1],['estate','仙府',2]];
+function raidBadge(id){
+  const m=s.bonds?.raid;
+  const current=id==='hunt'?m?.kind===4:m?.kind===0&&m.formation===undefined;
+  const status=current?(m.status?'查看战报':'继续战斗'):
+    id==='hunt'&&G.starReady(s)&&!G.starOwned(s)?'神装可领':'';
+  return status?'<span class="raidBadge'+(current&&!m.status?' live':'')+'" role="img" aria-label="'+status+'" title="'+status+'"></span>':'';
+}
 function travelPanel(key,body,topic,unread=0,arena=false){
   const social=socialTabs.some(([id])=>id===key),title=social?'仙缘':'历练';
   const tabs=(social?socialTabs:fieldTabs).map(([id,label,page])=>{
     const action=id==='hunt'?'data-a="y-starHunt" data-id="8"':id==='zones'?'data-a="travel"':'data-a="y-page" data-id="'+page+'"';
     const waiting=id==='team'?allyNeeds():0;
     const badge=id==='mail'&&unread?`<span class="mailCount">${unread}</span>`:
-      waiting?`<span class="allyCount" aria-label="${waiting} 位队友待相助">${waiting}</span>`:'';
+      waiting?`<span class="allyCount" aria-label="${waiting} 位队友待相助">${waiting}</span>`:
+      id==='hunt'||id==='boss'?raidBadge(id):'';
     return `<button ${action} aria-pressed="${id===key}">${label}${badge}</button>`;
   }).join('');
   return panel(title,`<nav class="travelTabs" aria-label="${title}">${tabs}</nav>
@@ -1054,7 +1062,7 @@ function adventure(){
     <div class="mapTabs" role="group" aria-label="秘境分区">${['山海六境','上古四境'].map((label,j)=>`<button data-a="chapter" data-id="${j}" aria-pressed="${j===chapter}">${label}</button>`).join('')}</div>
     <div class="zones${chapter?' ancientMaps':''}${s.run||s.result?' withRun':''}">${maps.map((z,index)=>{
       const lock=G.lock(s,z.i),current=G.isDungeon(s.run)&&z.i===s.run.z;
-      const progress=s.clears[z.i]?G.tiers[s.paths.depths[z.i]].name+'已通 · '+n(s.clears[z.i])+' 次':'可挑战';
+      const progress=s.clears[z.i]?G.tiers[s.paths.depths[z.i]].name+'已通':'可挑战';
       return `<button class="zone${lock?' locked':''}${current?' currentRun':''}" data-a="zone" data-id="${z.i}">
       <i aria-hidden="true" class="beast zoneCover" style="--x:${index%columns*100/(columns-1)}%;--y:${index<columns?0:100}%"></i><span class="steps">${z.mobs.length} 关</span>
       ${current?'<span class="runMark">当前</span>':''}
@@ -1063,14 +1071,13 @@ function adventure(){
     <div class="mapDrop">${btn('x-go','通天塔 · '+s.paths.floor+' / 81','link',8)}${btn('tierGuide','难度与奖励','link')}${btn('relicGuide','神装图鉴','link')}</div>`,'zones');
 }
 function tierGuide(){
-  popup('难度与奖励',`<p class="jNote">每处秘境通关后解锁下一档，破境只要求普通难度。难度越高，敌人越强，首领越容易掉落装备，所有敌人掉落基础神装的机会也随之提高。</p>
-    <div class="desc"><strong>在线 1 倍或 3 倍 · 离线固定 1 倍</strong>3 倍速下，每回合由 ${G.turnMs/1000} 秒缩短至 ${G.turnMs/3000} 秒。每次击杀独立结算，各档倍速的单次掉率相同。洞府产出和静修按实际时间计算。离线每次最多结算 ${G.CAP/3600000} 小时。</div>
+  popup('难度与奖励',`<p class="jNote">通关解锁下一档，破境只需通过普通难度。每关都有机会额外掉落基础神装。难度越高，敌人越强，首领装备与基础神装越容易掉落。</p>
     <table class="tierTable"><thead><tr><th>难度</th><th>首领装备</th><th>精魄附赠灵纹石</th></tr></thead>
     <tbody>${G.tiers.map((d,i)=>`<tr><th>${d.name}</th><td>${d.mark||'无灵纹'}</td><td>${i?i+' 枚':'无'}</td></tr>`).join('')}</tbody></table>
     <div class="desc"><strong>首杀与首通</strong>角色首次击杀必得装备。每处秘境每档难度首次通关必得装备、丹药和材料。</div>
     <div class="desc"><strong>重复挑战</strong>连战时，通关或战败都会按原难度从第一关重来。装备、丹药和基础神装分别判定。击杀所得灵石和修为不足 1 点的部分会攒到下次。</div>
     <div class="desc"><strong>材料 · 持有灵纹石 ${n(s.paths.runes)} 枚</strong>精英有机会掉落灵草和玄铁。首领有机会掉落精魄、洗髓砂和心得。困难及以上难度获得精魄时，还会获得灵纹石。</div>
-    <div class="desc"><strong>精英特性</strong>困难及以上的精英每次登场随机获得一种特性。${G.mutations.map(([name,desc])=>'<p>'+name+' · '+desc+'</p>').join('')}</div>
+    <details class="bossIntro"><summary>精英特性</summary>困难及以上的精英每次登场随机获得一种特性。${G.mutations.map(([name,desc])=>'<p>'+name+' · '+desc+'</p>').join('')}</details>
     <div class="actions">${btn('close','返回秘境','btn primary')}</div>`);
 }
 function zoneInfo(i,tier=0){
@@ -1091,7 +1098,7 @@ function zoneInfo(i,tier=0){
       return `<li class="${j===len-1?'boss':G.elite(i,j)?'elite':''}">
         <button data-a="x-monster" data-id="${tier*200+i*20+j}"><span>${routeBadge(a,z)}<b>${j+1}</b></span><small>${G.beasts[a]}</small>${type==='妖兽'?'':'<strong>'+type+'</strong>'}</button></li>`;
     }).join('')}</ol>
-    <p class="routeTip">点头像看招式 · 击败精英回血 15%</p>
+    ${shown?'':'<p class="routeTip">点头像看招式</p>'}
     <details class="bossIntro tactic"><summary>首领介绍与技能</summary>
       <strong>${G.beasts[z.boss]} · 半血狂暴</strong>
       <p>第 2 回合「${G.powers[i][0]}」${G.powers[i][1]}。</p>
@@ -1101,8 +1108,7 @@ function zoneInfo(i,tier=0){
     <div class="routeRewards"><strong>${shown?'首领可能掉落':'首通必得'} · ${d.mark}装备 · 丹药</strong>
       <p>${shown?'有机会获得':'首通获得'}${z.prefix}精魄 1 枚${tier?'、灵纹石 '+tier+' 枚':shown?'':'，另赠 '+50*(i+1)+' 灵石'}。${pets?pets+'可结契。':''}</p>
       ${meeting&&!s.clears[i]&&!s.bonds?.people[meeting.id]?'<p class="jade">首通结识 · '+G.Bonds.roster[meeting.id].name+'　初始好感 '+meeting.points+'</p>':''}
-      <p>${btn('cores','持有'+z.prefix+'精魄 '+n(s.paths.cores[i])+' 枚 · 查看用途 ›','link')}</p>
-      <p>每关都有机会额外掉落基础神装。</p></div>
+      <p>${btn('cores','持有'+z.prefix+'精魄 '+n(s.paths.cores[i])+' 枚 · 查看用途 ›','link')}</p></div>
     <div class="actions routeAction">${locked?`<span>${ico('lock')}${locked}</span>`:pending?
       btn('adventure',s.run?'前往当前战斗':'查看上次战果','btn primary'):
       `<span class="${power<goal?'red':'jade'}">战力 ${short(power)}</span>`+btn('start','进入'+d.name+'秘境 · '+(s.repeat?'连战 ':'单轮 ')+s.speed+' 倍','btn primary',i*4+tier)}</div>`,'zone');
@@ -1201,7 +1207,7 @@ function battle(reset){
       <div id="fightHint" class="fightMsg"></div>
       <div class="battleLog"><p id="log0"></p><p id="log1"></p><p id="log2"></p></div>
       ${single?'':`<div class="haul"><span class="price">${icon(1)}<span id="haulStones"></span></span><span>${icon(9)}<span id="haulGear"></span></span><span>${icon(2)}<span id="haulPills"></span></span><button class="link haulCore" data-a="cores" id="haulCores"></button></div>`}
-      <div class="autoBattle"><b id="battleMode"></b><span>本轮配置已锁定</span></div>
+      <div class="autoBattle"><b id="battleMode"></b></div>
       <div class="jGuard${vow?' vowGuard':''}"><small id="fightRule"></small></div>`,'fight','',
       single?'':btn('leave','撤退','panelHelp retreatBtn'));
     sheet.scrollTop=top;
@@ -1209,7 +1215,7 @@ function battle(reset){
   put('fightNode',name);put('fightGoal',right);put('fightSpeed',single?s.speed+' 倍速':'在线 '+s.speed+' 倍');
   if(!single){
     openingGuide();markRoute(sheet.querySelector('.track'),b);
-    put('haulStones',n(r.stones));put('haulGear',r.gear);put('haulPills',sum(r.pills));put('haulCores','精魄 +'+n(r.cores));
+    put('haulStones',n(r.stones));put('haulGear',r.gear);put('haulPills',sum(r.pills));put('haulCores',r.cores?'精魄 +'+n(r.cores):'精魄');
 
   }
   const arena=$('liveArena');
@@ -1230,7 +1236,7 @@ function battle(reset){
   put('turnName',lost?'本轮战败':b.between?'已击败':'第 '+(b.turn+1)+' 回合'+(b.weave?.echo?' · 剑影待发':''));
   if(!single||vow){
     $('fightEffect').classList.toggle('triggered',!!(!b.between&&tags));
-    put('fightEffect',!b.between&&tags?tags:boss?'半血狂暴 · 每两回合施法':G.elite(b.z,b.w)?'击败精英可回复 15% 气血':z.desc);
+    put('fightEffect',!b.between&&tags?tags:boss?'半血狂暴 · 每两回合施法':z.desc);
   }
   $('fightHint').classList.toggle('charging',!!warning);put('fightHint',hint);
   for(let i=0;i<3;i++){
@@ -1239,7 +1245,7 @@ function battle(reset){
   }
   put('battleMode',single?'自动战斗':s.repeat?'自动连战':'本轮结束后停止');
   const aid=X.pets[pet]?.skill||G.spells[b.fighter.kit.wild?.spell]?.name||'本能协击';
-  put('fightRule',vow?vow.rule+' · '+vow.desc:b.tower?X.towerMods[(b.tower-1)%4]:trial?'试炼不消耗破境材料。':pet>=0?J.petName(pet)+' · '+aid:b.tier?'灵纹石 +'+n(r.runes):'击败精英回血');
+  put('fightRule',vow?vow.rule+' · '+vow.desc:b.tower?X.towerMods[(b.tower-1)%4]:trial?'试炼不消耗破境材料。':pet>=0?J.petName(pet)+' · '+aid:b.tier&&r.runes?'灵纹石 +'+n(r.runes):'');
 }
 function resultPanel(){
   const {status,z,w,wins,reward:r,trial,tier}=s.result;
@@ -1271,7 +1277,7 @@ function resultPanel(){
     ${J.notices()}
     ${r.recycled?'<p class="hint">自动分解了 '+r.recycled+' 件多余装备，已结算的灵石计入总数。</p>':''}
     ${s.paths.furnace.held.length?btn('bag','保护暂存 '+n(s.paths.furnace.held.length)+' 件 · 前往取回 ›','legendNotice'):''}
-    ${status==='loss'?`<p class="hint">${s.sect<0?'先拜入宗门，免费学会第一门法术。':'先把战利品穿上，也可以服用赤阳丹提高攻击。'}${tier?'也可先降低难度，收集更好的装备。':''}</p>`:''}
+    ${status==='loss'&&(s.lv<12||s.sect<0)?`<p class="hint">${s.sect<0?'先拜入宗门，免费学会第一门法术。':'先把战利品穿上，也可以服用赤阳丹提高攻击。'}${tier?'也可先降低难度，收集更好的装备。':''}</p>`:''}
     <div class="tierReturn">${btn('mode',wins&&tier<3?'挑战'+G.tiers[tier+1].name+'难度':'更换难度','link',z*4+(wins&&tier<3?tier+1:tier))}</div>
     <div class="actions">${btn('worldmap','返回秘境')}${status==='loss'&&s.sect<0?btn('sect','拜入宗门'):btn('resultBag','整理行囊')}${btn('start','再次挑战','btn primary',z*4+tier)}</div>`,'outcome');
 }
@@ -1791,6 +1797,11 @@ function feedback(err,text){
   if(err){notify(err);return false}
   close();if(text)notify(text);return true;
 }
+// Mention the locked loadout only when the player actually changes it.
+function loadoutMessage(text){
+  const raid=s.bonds?.raid;
+  return s.run||(raid&&!raid.status)?text+' · 下场战斗生效':text;
+}
 function act(a,id,target){
   if(!browse.has(a))gearHint=null;
   if(a.startsWith('cloud-'))return cloud?.handle(a.slice(6),id);
@@ -2006,21 +2017,21 @@ function act(a,id,target){
     case 'useArtSet':{
       const err=G.useArtSet(s,id);
       if(!err)close();
-      feedback(err,'已装配'+(G.artSets[id]?.[0]||''));break;
+      feedback(err,loadoutMessage('已装配'+(G.artSets[id]?.[0]||'')));break;
     }
     case 'replaceArt':{
-      const err=G.toggleSkill(s,Math.floor(id/3),id%3);close();feedback(err,'已替换第'+(id%3+1)+'格');break;
+      const err=G.toggleSkill(s,Math.floor(id/3),id%3);close();feedback(err,loadoutMessage('已替换第'+(id%3+1)+'格'));break;
     }
-    case 'swapOrder':if(G.swapArts(s,id))notify('已交换第'+(id+1)+'、'+(id+2)+'格');break;
+    case 'swapOrder':if(G.swapArts(s,id))notify(loadoutMessage('已交换第'+(id+1)+'、'+(id+2)+'格'));break;
     case 'learn':{
       const lvl=s.known[id];const err=G.learn(s,id);
       if(!err)FX?.reward('learn',id);
       feedback(err,lvl?'功法已精进 · '+G.spells[id].name+' '+lvl+' → '+s.known[id]+' 重'+(s.known[id]===5?' · 圆满':''):
-        s.active.includes(id)?'功法已学会并自动装配':'已学会，点装配可替换功法');break
+        s.active.includes(id)?loadoutMessage('功法已学会并自动装配'):'已学会，点装配可替换功法');break
     }
     case 'skill':
       if(s.known[id]&&!s.active.includes(id)&&s.active.length===G.Plans.capacity(s))chooseReplacement(id);
-      else feedback(G.toggleSkill(s,id),s.active.includes(id)?'已装配':'已卸下');
+      else feedback(G.toggleSkill(s,id),loadoutMessage(s.active.includes(id)?'已装配':'已卸下'));
       break;
     case 'plans':plans();break;
     case 'savePlan':case 'clearPlan':
@@ -2030,7 +2041,7 @@ function act(a,id,target){
     case 'writePlan':G.Plans.save(s,id);plans();break;
     case 'applyPlan':{
       const previous=s.equip.slice(),err=G.applyPlan(s,id);
-      feedback(err,'已穿戴方案 '+(id+1)+forgeDrop(previous));break;
+      feedback(err,loadoutMessage('已穿戴方案 '+(id+1)+forgeDrop(previous)));break;
     }
     case 'filter':selectedSlot=id;bagPage=0;break;
     case 'bagPage':bagPage=id;$('sheet').scrollTop=0;break;
@@ -2047,15 +2058,15 @@ function act(a,id,target){
     case 'best':{
       if(modal==='gearPlan')close();
       const previous=s.equip.slice(),before=G.displayStats(s).power,k=G.equipAll(s);
-      if(k)notify('已更换 '+k+' 件 · 战力 '+signedPower(G.displayStats(s).power-before)+forgeDrop(previous));
+      if(k)notify(loadoutMessage('已更换 '+k+' 件 · 战力 '+signedPower(G.displayStats(s).power-before)+forgeDrop(previous)));
       else notify(equipmentAdvice().blocked?'请先腾出行囊位置，再穿戴神装':'当前没有能提升战力的搭配');
       break;
     }
     case 'equip':{
       const previous=s.equip.slice(),err=G.equip(s,id);
-      feedback(err,'装备已穿戴'+forgeDrop(previous));break;
+      feedback(err,loadoutMessage('装备已穿戴'+forgeDrop(previous)));break;
     }
-    case 'unequip':feedback(G.unequip(s,id),'已卸下装备');break;
+    case 'unequip':feedback(G.unequip(s,id),loadoutMessage('已卸下装备'));break;
     case 'detail':detail(id);break;
     case 'forge':{
       const g=G.gearById(s,id),fails=g?.forgeFails,before=s.stones,ore=s.paths.iron;

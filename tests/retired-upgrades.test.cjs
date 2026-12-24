@@ -47,7 +47,7 @@ test('飞升后只解锁后日谈，不再追加战力，普通战和组队战�
   assert.ok(B.ascend(s));assert.ok(B.ascend(s));assert.equal(b.ascend,2);
   assert.equal(b.heroArt,0);assert.equal(b.medals,60);
   const p=ui({[key]:JSON.stringify(s)});
-  p.click('#nav-zones');p.click('page',3);p.click('epilogue');
+  p.click('#nav-bonds');p.click('page',2);p.click('epilogue');
   const ending=p.document.getElementById('popup').textContent;
   assert.match(ending,/第一株灵稻/);assert.doesNotMatch(ending,/古卷|山海令/);
   const normal=G.partyArts(s);

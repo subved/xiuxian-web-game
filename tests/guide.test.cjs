@@ -219,7 +219,8 @@ test('洞府设置展示与发布版本一致的摘要，更新按版本倒序�
   const versions=records.map(note=>note.querySelector('span').textContent);
   assert.equal(new Set(versions).size,versions.length);
   assert.deepEqual(versions,[...versions].sort((a,b)=>b.localeCompare(a,'en',{numeric:true})));
-  assert.match(current.textContent,/坊市恢复独立入口.*放虎归山.*坊市 · 出售余料.*今日剩余/s);
+  assert.match(current.textContent,/历练界面精简.*空位邀请.*查看战况.*半血宝匣.*守关者详情/s);
+  assert.match(records[versions.indexOf('V20.115')].textContent,/坊市恢复独立入口.*放虎归山.*坊市 · 出售余料.*今日剩余/s);
   assert.match(records[versions.indexOf('V20.114')].textContent,/通天塔与宗门事务回归万象.*地图底部.*五宗列表/s);
   assert.match(records[versions.indexOf('V20.113')].textContent,/万象精简.*放虎归山保留独立入口.*通天塔.*移除山中奇遇/s);
   assert.match(records[versions.indexOf('V20.112')].textContent,/精简秘境路线.*移除各档难度的配装试算.*首通奖励不变/s);

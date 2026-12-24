@@ -25,8 +25,12 @@ test('筑基解锁洞府首领入口，未组队时可直达组队，进出面�
   p.click('#worldHome');assert.equal(+read(p,'.yWorld').dataset.boss,8);
   assert.match(read(p,'.yWorldQuota').textContent,/今日剩余\s*3\s*\/\s*3 次.*八位共享/s);
   p.click('worldList');assert.equal(p.document.querySelectorAll('#popup .yBoss').length,8);
-  p.click('pickWorld',8);p.click('prep',8);
+  p.click('pickWorld',8);
+  assert.equal(p.document.querySelectorAll('.travel-boss [data-a=y-page][data-id="3"]').length,1);
+  assert.equal(read(p,'.yWorldActions [data-a=y-prep],.yWorldActions [data-a=y-rehearse]'),null);
+  p.click('#sheet .yWorldActions [data-a=y-page]');
   assert.match(read(p,'#sheet').textContent,/出战阵容\s*1 \/ 5/);
+  p.click('#sheet .yTeamBack');assert.equal(+read(p,'.yWorld').dataset.boss,8);
   assert.equal(p.state().bonds.worldDay,-1);
 });
 test('洞府正式挑战、续战、战报、耗尽和试阵，共享额度跨刷新保留，不影响仙缘红点',()=>{

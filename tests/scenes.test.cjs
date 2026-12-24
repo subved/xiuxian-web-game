@@ -66,7 +66,7 @@ function setup(fps=60,active,speed=3,withSound=false,partySize=5,{eco=false,redu
   const scene=()=>ctrl.scenes.current();
   const state=()=>JSON.parse(storage[main]);
   const click=(name,id=0)=>{
-    const q=name.startsWith('#')?name:'[data-a="y-'+name+'"][data-id="'+id+'"]';
+    const q=name.startsWith('#')||name.startsWith('[')?name:'[data-a="y-'+name+'"][data-id="'+id+'"]';
     const el=get('#popup')?.open?get('#popup '+q):get(q);
     assert.ok(el&&!el.disabled,q);el.dispatchEvent(new Event('click',{bubbles:true}));
   };
@@ -123,12 +123,17 @@ for(const fps of [30,60])for(const quick of [false,true]){
     assert.ok(!get('.partySky'));
   });
 }
+function benchmark(click){
+  click('#settingsButton');click('[data-a=fx-graphic]');
+  click('[data-a=fx-look][data-id="0"]'); // The cache assertion uses the full-body atlas.
+  click('[data-a=y-report]');click('bench');
+}
 test('测试场景隔离未完成的真实首领战，离开不额外结算，再次回到战斗自动继续',()=>{
-  const {get,click,scene,state,tick,ctrl}=setup();
+  const {get,click,scene,state,tick,ctrl}=setup(60,undefined,3,true);
   click('prep',6);click('begin',6);tick(2050);
   assert.ok(!get('[data-a=y-run]')&&!get('[data-a=y-step]'));
   const before=state().bonds;assert.ok(before.raid.turn>0&&!before.raid.status);
-  click('page',4);click('report');click('bench');
+  click('page',4);benchmark(click);
   assert.ok(scene().bench);tick(2200);click('fast');tick(6000);
   assert.match(get('#benchStats').textContent,/FPS/);
   assert.deepEqual(state().bonds.raid,before.raid);
@@ -138,10 +143,10 @@ test('测试场景隔离未完成的真实首领战，离开不额外结算，�
   assert.ok(state().bonds.raid.turn>before.raid.turn);
 });
 test('试阵 15 分钟自动停止且不消耗次数、切页释放、图集有界复用',()=>{
-  const {click,scene,state,tick,ctrl,art,urls}=setup();
-  click('report');click('bench');tick(2200);
+  const {click,scene,state,tick,ctrl,art,urls}=setup(60,undefined,3,true);
+  benchmark(click);tick(2200);
   const old=scene();click('#nav-bonds');assert.equal(scene(),undefined);
-  click('#nav-zones');click('page',4);click('report');click('bench');tick(1800);
+  click('#nav-zones');click('page',4);benchmark(click);tick(1800);
   assert.notEqual(old,scene());assert.equal(urls.filter(u=>u.includes('bonds/a0.')).length,1);
   tick(900000,false);
   assert.equal(ctrl.profile.read().active,false);assert.equal(scene(),undefined);
@@ -282,7 +287,9 @@ test('五人按身法逐个施法，主角出手后刷新冷却，战报逐招�
   assert.deepEqual(names,['凤火燎原','追风剑式','焚心诀','春回百脉','镇关玄壁']);
   assert.deepEqual(Array.from(get('.yHeroArts').querySelectorAll('b'),node=>node.textContent),['2轮','就绪','就绪']);
   finishScene(t,160000,false);
-  const m=state().bonds.raid,report=get('.yControls .yCastReport');
+  assert.equal(get('.yControls .yCastReport'),null);
+  click('details');
+  const m=state().bonds.raid,report=get('#popup .yCastReport');
   assert.ok(m.status&&report);
   const rows=report.querySelectorAll('div');
   assert.equal(rows.length,m.team.length);
@@ -350,7 +357,7 @@ test('开场和杀招预警时查看战况，返回后保留剩余时间，不�
 
 test('七宿依次播放破招前后手，当前机制与破招结论同步，观战切换不改挂机速度',()=>{
   const t=setup(60,[12,6,13],3,true),{get,click,state}=t;
-  click('starHunt');const id=B.huntInfo(state()).id;
+  click('#sheet .travelTabs [data-a=y-starHunt]');const id=B.huntInfo(state()).id;
   assert.ok(get('.yStarSky').textContent.includes(B.bossGuide(4,id)));
   click('starStart',id);
   assert.equal(get('[data-a=y-pace]').textContent,'精彩观战');

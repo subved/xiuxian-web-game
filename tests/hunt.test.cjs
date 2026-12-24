@@ -153,12 +153,15 @@ test('首领页到战报和配方，区分预估与到账，首胜分列，铸�
   let p=ui(store);
   const find=q=>p.document.querySelector(q);
   p.click('#worldHome');p.click('worldList');p.click('pickWorld',8);
+  p.click('rewardList',8);
+  const rows=p.document.querySelectorAll('#popup .yLootTable tbody tr');
+  assert.equal(rows.length,7);
+  assert.deepEqual([...rows[3].children].map(td=>td.textContent),['50%','4','800','4','4','3']);
+  assert.deepEqual([...rows[6].children].map(td=>td.textContent),['击败','8','1,600','8','6','4']);
+  p.click('#popup .cross');
   for(const trial of [true,false]){
     p.click(trial?'rehearse':'prep',8);
-    const rows=p.document.querySelectorAll('#popup .yLootTable tbody tr');
-    assert.equal(rows.length,7);
-    assert.deepEqual([...rows[3].children].map(td=>td.textContent),['50%','4','800','4','4','3']);
-    assert.deepEqual([...rows[6].children].map(td=>td.textContent),['击败','8','1,600','8','6','4']);
+    assert.equal(find('#popup .yLootTable,#popup .yForgeGoal'),null);
     p.click(trial?'sim':'begin',8);watchRaid(p);
     const report=find('.yHuntLoot').textContent;
     assert.match(report,/碧瞳狼牙 ×8.*灵石 \+1,600.*玄铁 \+8.*勋章 \+6.*残页 \+4.*凤凰翎羽 ×1/s);

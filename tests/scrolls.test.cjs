@@ -33,7 +33,7 @@ test('图鉴列出十三种，旧藏品按部位去重，精魄和秘境指引�
   assert.equal(p.document.querySelectorAll('.huntPick button').length,8);
   for(let i=4;i<8;i++){
     go(p,'x-bossRecipe',i);assert.doesNotMatch(by(p,'#sheet').textContent,retired);
-    go(p,'zone',i+2);assert.match(popup(),/基础神装/);assert.doesNotMatch(popup(),retired);
+    go(p,'zone',i+2);assert.match(popup(),/精魄.*查看用途/);assert.doesNotMatch(popup(),retired);
     assert.ok(!by(p,'#popup [data-a=scout]'));
     p.click('#popup .cross');
   }
@@ -46,7 +46,9 @@ test('四档秘境保留首通与重刷奖励，路线、难度说明和图鉴�
       s.clears[0]=40;s.paths.depths[0]=3;B.meet(s,B.bambooId);
       s.tracks=Object.fromEntries(G.tiers.map((_,t)=>[t,Array.from({length:10},(_,i)=>[0,i?29:28])]));
     }
-    const p=ui(save(s));p.click('#nav-zones');go(p,'zone',0);
+    const p=ui(save(s));p.click('#nav-zones');
+    assert.equal(by(p,'#sheet .zone[data-id="0"] .ztext small').textContent,cleared?'炼狱已通':'可挑战');
+    go(p,'zone',0);
     for(const [tier,d] of G.tiers.entries()){
       go(p,'mode',tier,'#popup');
       assert.ok(!by(p,'#popup .tierRates, #popup .routeReport'));
@@ -54,12 +56,20 @@ test('四档秘境保留首通与重刷奖励，路线、难度说明和图鉴�
       assert.ok(!by(p,'#popup [data-a=scout]'));
       assert.equal(!!by(p,'#popup [data-a=start]'),cleared||tier===0);
       const rewards=by(p,'#popup .routeRewards').textContent;
-      assert.doesNotMatch(rewards,odds);assert.match(rewards,/基础神装/);
+      assert.doesNotMatch(rewards,odds);assert.doesNotMatch(rewards,/每关都有机会额外掉落基础神装/);
+      assert.equal(!!by(p,'#popup .routeTip'),!cleared);
+      assert.doesNotMatch(by(p,'#popup').textContent,/击败精英回血/);
+      assert.equal(p.document.querySelectorAll('#popup .route button').length,G.zones[0].mobs.length);
       assert.equal(rewards.includes('首通必得'),!cleared);
       if(tier){assert.ok(rewards.includes(d.mark));assert.match(rewards,/灵纹石/)}
     }
     p.click('#popup .cross');go(p,'tierGuide');
     const table=by(p,'#popup .tierTable').textContent;
+    assert.match(by(p,'#popup').textContent,/每关都有机会额外掉落基础神装/);
+    const traits=by(p,'#popup details');
+    assert.equal(traits.hasAttribute('open'),false);
+    assert.match(traits.textContent,/精英特性/);
+    assert.doesNotMatch(by(p,'#popup').textContent,/离线固定|每回合由/);
     assert.match(table,/灵纹石/);assert.doesNotMatch(table,/气血|攻击|神装掉率/);
     assert.doesNotMatch(table,odds);
     p.click('#popup .cross');go(p,'relicGuide');

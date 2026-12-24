@@ -20,7 +20,9 @@ test('3 倍速连战途中复用场景和撤退入口，关卡、血条、战报
   assert.equal(get('#enemyBar').style.width,'0%');
   assert.equal(get('#pursue'),null);
   assert.match(get('#haulGear').textContent,/1/);
-  assert.match(get('#haulCores').textContent,/精魄 \+/);
+  assert.equal(get('#haulCores').textContent,'精魄');
+  assert.equal(get('#haulCores').dataset.a,'cores');
+  assert.doesNotMatch(get('#sheet').textContent,/本轮配置已锁定|击败精英回血|灵纹石 \+0/);
   advance(6);
   assert.notEqual(get('#foePic').innerHTML,enemy);
   assert.match(get('#fightNode').textContent,/2 \/ /);

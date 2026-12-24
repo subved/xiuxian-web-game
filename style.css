@@ -1269,6 +1269,8 @@ dialog[data-page="task"] .popbody,dialog[data-page="taskList"] .popbody{padding:
  border-radius:18px;min-width:17px;width:auto;height:17px;padding:0 4px;border:0;text-indent:0
 }
 #nav-bonds .dot{left:calc(50% + 9px);top:9%}
+.travelTabs .raidBadge{position:absolute;right:1px;top:4px;width:8px;height:8px;border-radius:50%;background:#aa4734;box-shadow:0 0 0 1px #fff8e6}
+.travelTabs .raidBadge.live{background:#157561}
 .travelTabs .allyCount{background:#915020;color:#fffbe7;flex:none}
 @media(max-width:760px){
  #sheet.travelSheet{--hud:58px;width:calc(100% - 14px);bottom:calc(var(--safe) + var(--nav) + 6px)}

@@ -17,7 +17,7 @@ function hero(days=0){
   return s;
 }
 function enter(p){
-  p.click('#nav-zones');p.click('page',3);p.click('#sheet .yStarLink');
+  p.click('#nav-zones');p.click('#sheet .travelTabs [data-a=y-starHunt]');
 }
 function preview(p,h){
   assert.ok(get(p,'.travel-hunt'));
@@ -31,18 +31,32 @@ test('七宿按本周日程预览，只可开战今日星宿，换人后按身�
   assert.deepEqual(all(p,'.yStarDays button').map(el=>+el.dataset.id),B.stars.map((_,i)=>B.huntId(monday+i)));
   for(const [id,star] of B.stars.entries()){
     p.click('starView',id);
+    const order=B.huntOrder(id,[-1,...s.bonds.party]),today=id===h.id;
     const intro=get(p,'.yStarSky details.bossIntro');
     assert.ok(!intro.hasAttribute('open'));
     assert.equal(intro.querySelector('summary').textContent,'首领介绍与技能');
     assert.ok(!text(p,'.yStarBoss').includes(star.move));
+    assert.doesNotMatch(text(p,'.yStarBoss'),/气血|攻击|身法/);
+    assert.match(intro.textContent,/气血.*攻击.*身法/);
+    assert.ok(text(p,'.yStarBoss').includes('第 '+(order.findIndex(u=>u.slot<0)+1)+' 位出手'));
     assert.ok(intro.textContent.includes(star.move));
     const guide=B.bossGuide(4,id);
     assert.ok(guide&&intro.textContent.includes(guide));
     intro.setAttribute('open','');
-    assert.equal(!!get(p,'[data-a=y-starStart]'),id===h.id);
-    assert.deepEqual(all(p,'.yStarOrder b').map(el=>+el.textContent),B.huntOrder(id,[-1,...s.bonds.party]).map(el=>el.speed));
+    assert.equal(!!get(p,'[data-a=y-starStart]'),today);
+    assert.equal(!!get(p,'.yStarBoxLink'),today);
+    assert.equal(!!get(p,'.yStarPrize'),today);
+    assert.equal(text(p,'.yStarBoss').includes('预览'),!today);
+    assert.equal(text(p,'.yWorldActions').includes('返回今日'),!today);
+    assert.equal(all(p,'#sheet [data-a=y-starBook]').length,1);
+    assert.ok(!get(p,'.yStarOrder').closest('details.yBossPlan').hasAttribute('open'));
+    assert.deepEqual(all(p,'.yStarOrder b').map(el=>+el.textContent),order.map(el=>el.speed));
   }
-  p.click('starView',h.id);
+  p.click('starView',(h.id+1)%7);p.click('#sheet .yWorldActions [data-a=y-starView]');
+  preview(p,h);
+  assert.ok(get(p,'.yStarPrize + .yStarTeam'));
+  assert.match(text(p,'.yStarBoxLink'),/50%.*锁定.*预选/);
+  assert.match(text(p,'.yWorldActions'),/不限次.*只补差额/);
   p.click('#sheet .yStarScroll [data-a=y-page]');
   assert.match(text(p,'.yTeamBack'),/七宿悬赏/);
   p.click('focusMember',6);p.click('join',6);p.click('#sheet .yTeamBack');
@@ -60,7 +74,7 @@ test('未到筑基只可预览，未组队经邀请后返回，半血宝匣只�
   assert.equal(get(low,'#popup [data-a=y-starBox]'),null);
   const s=hero(),h=B.huntInfo(s);s.bonds.party=[];
   s.bonds.victories=1<<B.victoryId(B.worldIds[0]);
-  const p=ui(slot(s));p.click('#worldHome');p.click('#sheet .yStarLink');
+  const p=ui(slot(s));p.click('#worldHome');p.click('#sheet .travelTabs [data-a=y-starHunt]');
   assert.equal(get(p,'[data-a=y-starStart]'),null);
   p.click('#sheet .yWorldActions [data-a=y-page]');
   p.click('choose');p.click('join',0);p.click('#sheet .yTeamBack');
@@ -73,6 +87,18 @@ test('未到筑基只可预览，未组队经邀请后返回，半血宝匣只�
   assert.equal(B.huntInfo(p.state()).choice,1);
   assert.ok(text(p,'.yStarTable').includes('玄铁 '+B.huntLoot(h.realm,.5,1).iron));
   p.click('#popup .cross');assert.match(text(p,'.yStarBoxLink'),/玄铁/);
+});
+test('跨日后旧宝匣弹窗不可改写新一天的预选',()=>{
+  const s=hero(),h=B.huntInfo(s),p=ui(slot(s));enter(p);
+  p.click('starRewards',1);p.step(B.day);
+  p.click('starBox',1);
+  const next=B.huntInfo(p.state());
+  assert.equal(next.day,h.day+1);
+  assert.equal(next.choice,h.choice);
+  assert.equal(get(p,'#popup').open,false);
+  preview(p,next);
+  p.click('starRewards',1);p.click('starBox',1);
+  assert.equal(B.huntInfo(p.state()).choice,1);
 });
 test('七宿战斗可暂停续战，显示破招预警与奖励补差，读档查看战报不重复结算',()=>{
   const s=hero(),h=B.huntInfo(s),store=slot(s);let p=ui(store);
@@ -92,11 +118,26 @@ test('七宿战斗可暂停续战，显示破招预警与奖励补差，读档�
   assert.equal(get(p,'#popup [data-a=guide]').dataset.id,'hunt');
   p.click('#popup .cross');p.click('#sheet .yRaidNav [data-a=y-page]');
   preview(p,h);p.step(5000);assert.equal(p.state().bonds.raid.turn,2);
+  assert.equal(all(p,'#sheet [data-a=y-starBook]').length,1);
+  assert.equal(get(p,'#sheet [data-a=y-starStart]'),null);
+  assert.match(text(p,'.yWorldActions'),/继续战斗/);
+  p.click('starBook');assert.ok(get(p,'#popup .yStarBook'));p.click('#popup .cross');
+  p.click('starRewards',1);assert.equal(get(p,'#popup [data-a=y-starBox]'),null);p.click('#popup .cross');
+  p.click('starView',(h.id+1)%7);
+  assert.equal(get(p,'.yStarBoxLink'),null);
+  assert.match(text(p,'.yStarScroll'),/返回今日/);
+  assert.match(text(p,'.yWorldActions'),/继续战斗/);
   p=ui(store);enter(p);assert.equal(p.state().bonds.raid.turn,2);
   watchRaid(p);
   const {raid,medals,shards}=p.state().bonds;
   assert.equal(medals-s.bonds.medals,raid.huntPrize.medals);
-  assert.match(text(p,'.yControls'),/破招.*次/);
+  assert.equal(get(p,'.yControls .yStats'),null);
+  assert.doesNotMatch(text(p,'.yControls'),/人生还/);
+  p.click('#sheet .yControls [data-a=y-details]');
+  assert.ok(get(p,'#popup .yStats'));
+  assert.match(text(p,'#popup'),/破招.*次/);
+  assert.match(text(p,'#popup'),/人生还/);
+  p.click('#popup .cross');
   assert.doesNotMatch(text(p,'.yControls'),/undefined|NaN|天威|气血阶段|首胜称号/);
   p=ui(store);enter(p);
   assert.equal(p.state().bonds.shards,shards);
@@ -116,7 +157,7 @@ test('图鉴显示星宿战绩、周进度与神装领取条件，领奖后重�
   assert.ok(B.pickHunt(s,0));
   Object.assign(s.bonds.hunts,{wins:127,flawless:1,times:Array(7).fill(9),peaks:Array(7).fill(200000),days:G.starRelic.days,weekDays:1});
   const store=slot(s);let p=ui(store);
-  enter(p);p.click('starBook');
+  enter(p);assert.match(text(p,'.yWorldActions'),/领取神装/);p.click('starBook');
   assert.equal(all(p,'.yStarBook .yRow').length,7);
   assert.match(text(p,'#popup'),/七宿星君.*头像框/);
   assert.match(text(p,'#popup'),/1 \/ 5 天/);
@@ -128,27 +169,40 @@ test('图鉴显示星宿战绩、周进度与神装领取条件，领奖后重�
   assert.equal(p.state().vault.filter(g=>g.star).length,1);
 });
 
-test('本体伤害试算按档补差，周奖跨过门槛才显示，拖动不改存档',()=>{
-  const s=hero(1);
-  assert.ok(B.pickHunt(s,1));
-  Object.assign(s.bonds.hunts,{best:.25,days:4,weekDays:4});
-  const p=ui(slot(s));
-  enter(p);p.click('starRewards');
-  const slider=get(p,'#starDamage'),before=p.state();
-  for(const percent of [0,1,24,25,49,50,74,75,99,100]){
-    slider.value=String(percent);
-    slider.dispatchEvent(new p.document.defaultView.Event('input'));
-    const result=text(p,'.yStarEstimate output');
-    const prev=B.huntLoot(8,.25,1),after=B.huntLoot(8,percent/100,1);
-    assert.equal(result.includes('另得周奖'),percent>=50);
-    if(percent<50)assert.match(result,/无新增奖励/);
-    else{
-      assert.ok(result.includes('灵石 '+(after.stones-prev.stones).toLocaleString('en-US')));
-      assert.ok(result.includes('勋章 '+(after.medals-prev.medals)));
-      assert.ok(result.includes('玄铁 '+after.iron));
+test('七宿主页和奖励表直接展示下一档补差，宝匣与周奖各发一次，查看不改存档',()=>{
+  for(const [best,target,paid,choice] of [[0,.01,0,0],[.0001,.25,1,0],[.25,.5,2,0],[.49,.5,2,1],[.49,.5,2,2],
+    [.5,.75,3,1],[.74,.75,3,2],[.75,1,4,0],[1,null,5,1]]){
+    const s=hero(1),days=best>=.5?5:4;
+    s.bonds.victories=1<<B.victoryId(B.worldIds[0]);
+    assert.ok(B.pickHunt(s,choice));
+    Object.assign(s.bonds.hunts,{best,days,weekDays:days});
+    const p=ui(slot(s));enter(p);
+    const before=p.state(),shown=text(p,'.yStarPrize .yStarNext');
+    assert.equal(!!get(p,'.yStarPrize .yStarWeekly'),days===4);
+    assert.equal(text(p,'.yStarBoxLink').includes('已发放'),days===5);
+    assert.equal(text(p,'.yWorldActions').includes('周奖已领'),days===5);
+    if(target){
+      const prev=B.huntLoot(8,best,choice),after=B.huntLoot(8,target,choice);
+      for(const [key,label] of [['stones','灵石'],['medals','勋章'],['shards','残页'],['iron','玄铁']]){
+        const amount=after[key]-prev[key];
+        assert.equal(shown.includes(label),!!amount,shown);
+        if(amount)assert.ok(shown.includes(label+' '+amount.toLocaleString('en-US')),shown);
+      }
+      assert.equal(shown.includes(G.X.bossGear[0].ore),after.ore>prev.ore);
+      assert.equal(shown.includes('含宝匣'),target===.5);
+    }else{
+      assert.equal(shown,'今日奖励已领完');
+      assert.ok(!get(p,'[data-a=y-starStart]').disabled);
     }
+    p.click('starRewards');
+    assert.equal(text(p,'#popup .yStarNext'),shown);
+    assert.equal(all(p,'.yStarTable>div').length,5);
+    assert.equal(all(p,'.yStarTable .done').length,paid);
+    assert.equal(get(p,'#starDamage'),null);
+    assert.doesNotMatch(text(p,'#popup'),/本体伤害试算/);
+    assert.equal(!!get(p,'#popup [data-a=y-starBox]'),days===4);
+    assert.deepEqual(p.state(),before);
   }
-  assert.deepEqual(p.state(),before);
 });
 test('读档后会预告第 28 轮追击和第 30 轮全队重击，旧局不显示新怒意',()=>{
   const s=hero(),h=B.huntInfo(s);

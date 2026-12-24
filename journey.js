@@ -974,21 +974,27 @@ window.YunJourney=function({G,wild,read,panel,btn,chip,icon,beast,openView,popup
     const heading=jhead(8,'已过 '+a.floor+' / 81 层')+bar(a.floor,81);
     if(f>81){
       const b=s.bonds,book=b?.towerBook,m=b?.raid;
+      const floors=G.Bonds.formationInfo(s);
+      const records=floors.map((v,i)=>v.best||(book?.flawless&(1<<i))?
+        '<p>'+v.name+' · 最快 '+(v.best?v.best+' 轮':'—')+
+        ((book?.flawless&(1<<i))?' · 全员无伤亡达成':'')+'</p>':'').join('');
       const allies=G.Bonds.roster.filter(r=>book?.allies&(1<<r.id)).length;
       const team=b?.party.map(i=>G.Bonds.roster[i].name).join('、')||'尚未组队';
       return heading+'<div class="jFeature">'+tile(2)+info('登临绝顶 · 每周变阵','周一零点轮换 · 可反复挑战')+'</div>'+
         row(tile(6),'并肩道友 · '+allies+' / 20',team,btn('y-towerTeam','调整队伍','btn smallbtn'))+
         (m?btn('y-returnFight','返回'+G.Bonds.nameOf(m)+(m.status?'战报':'战斗'),'btn primary'):'')+
-        G.Bonds.formationInfo(s).map((v,i)=>'<div class="jBox"><h4>第 '+v.floor+' 层 · '+v.name+'　限 '+v.cap+' 轮</h4>'+
-          '<p class="jNote">'+v.hint+'</p><p>本周 '+(v.turns?v.turns+' 轮':'未通关')+' · 最快 '+(v.best?v.best+' 轮':'—')+
-          ((book?.flawless&(1<<i))?' · 全员无伤亡达成':'')+'</p>'+
+        floors.map((v,i)=>'<div class="jBox"><h4>第 '+v.floor+' 层 · '+v.name+'　限 '+v.cap+' 轮</h4>'+
+          '<p class="jNote">'+v.hint+'</p><p>本周 '+(v.turns?v.turns+' 轮':'未通关')+'</p>'+
           btn('y-formation',v.turns?'再战':'入阵','btn smallbtn primary',i,!!m)+'</div>').join('')+
+        (records?'<details class="bossIntro"><summary>历史战绩</summary>'+records+'</details>':'')+
         btn('collection','称号与洞府景致 ›','link');
     }
     const m=X.guardian(f),[name,text]=G.monsterSkills[m.id];
     return heading+`<div class="towerCover">${beast(m.id)}<div><small>通天塔　·　第 ${f} 层</small><h3>${G.beasts[m.id]}</h3><p>${X.towerMods[(f-1)%4]}</p></div></div>
-      ${strip(['气血',m.hp],['攻击',m.atk],['防御',m.def])}
-      <div class="jBox"><h4>${name}</h4><p>每三回合发动，${text}。</p></div>
+      <details class="bossIntro"><summary>守关者详情</summary>
+        ${strip(['气血',m.hp],['攻击',m.atk],['防御',m.def])}
+        <div class="jBox"><h4>${name}</h4><p>每三回合发动，${text}。</p></div>
+      </details>
       <h4 class="jSection">首通奖励</h4>${prize(f)}
       <div class="actions">${s.run?btn('adventure','查看当前战斗','btn primary'):s.clears[0]?action('tower','挑战第 '+f+' 层',0,true):btn('zones','先通关青竹林','btn primary')}</div>`;
   }

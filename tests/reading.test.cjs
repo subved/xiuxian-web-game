@@ -40,7 +40,7 @@ test('名录、仙盟和首领不下载剧情，人物卷册失败只重试当�
   p.click('#nav-bonds');p.click('profile',0);p.click('tab',1);
   await flush();assert.equal(requests.length,1);
   assert.ok(p.document.querySelector('[data-a="y-retryBooks"]'));
-  p.click('#nav-zones');p.click('page',4);assert.ok(p.document.querySelector('[data-a="y-prep"]'));
+  p.click('#nav-zones');p.click('page',4);assert.ok(p.document.querySelector('.yWorldActions [data-a="y-page"]'));
   assert.ok(!p.document.querySelector('[data-a="y-retryBooks"]'));
   p.click('#nav-bonds');p.click('profile',0);p.click('retryBooks');await flush();
   assert.deepEqual(requests,[requests[0],requests[0]]);

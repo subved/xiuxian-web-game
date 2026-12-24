@@ -33,7 +33,7 @@ test('底栏七项仅改名历练，仙缘三页与战斗四页互相独立，�
   p.click('#nav-zones');section(p,'秘境');
   p.click('page',3);section(p,'仙盟');
   p.click('page',4);section(p,'世界首领');
-  p.click('#sheet .yStarLink');section(p,'七宿悬赏');
+  p.click('#sheet .travelTabs [data-a=y-starHunt]');section(p,'七宿悬赏');
   p.click('#sheet .travelTabs [data-a=travel]');section(p,'秘境');
   p.click('page',3);p.click('#nav-bonds');section(p,'仙缘录');
   p.click('#nav-home');p.click('#worldHome');section(p,'世界首领');
@@ -81,7 +81,8 @@ test('仙盟可邀请、撤下与调整同伴，组队游历和宗门大比已�
   assert.deepEqual(party(p),[0,6,5]);
   assert.doesNotMatch(get(p,'.yTeam').textContent,/组队游历|宗门大比|仅带前两位/);
   assert.equal(get(p,'.yTeam [data-a=y-prep]'),null);
-  assert.ok(get(p,'.yTeam [data-a=y-starHunt]'));
+  assert.equal(get(p,'.yTeam [data-a=y-starHunt]'),null);
+  assert.ok(get(p,'.travelTabs [data-a=y-starHunt]'));
   // Old tabs or cached buttons must not open preparation or start either activity.
   const legacy=p.document.createElement('button');
   legacy.id='legacyButton';get(p,'body').appendChild(legacy);
@@ -110,9 +111,12 @@ test('切换世界首领同步更新锻材、配方与伤害档，境界不足�
     assert.ok(!intro.querySelector('.yBossPlan,.yWorldGoal,.yWorldActions'));
     intro.setAttribute('open','');
     const goal=get(p,'.yWorldGoal').textContent;
-    for(const value of [g.name,g.ore,(k+1)+' / '+g.need,g.ore+' ×'+r.ore]){
+    for(const value of [g.name,g.ore,(k+1)+' / '+g.need]){
       assert.ok(goal.includes(value),value);
     }
+    assert.doesNotMatch(goal,/伤害 50% 档|还差/);
+    assert.equal(+get(p,'.yWorldGoal [data-a=y-rewardList]').dataset.id,id);
+    assert.equal(get(p,'.yWorldScroll [data-a=y-report],.yWorldScroll [data-a=y-starHunt]'),null);
     assert.equal(+get(p,'.yWorldGoal [data-a=x-bossRecipe]').dataset.id,k);
     for(const action of ['prep','rehearse']){
       const btn=get(p,'.yWorldActions [data-a=y-'+action+']');
@@ -177,4 +181,29 @@ test('仙盟队友按自身境界出战，阵容、培养与读档同步，未�
   const current=a.bonds.raid.team,previous=t.bonds.raid.team;
   for(const stat of ['max','atk','def'])assert.ok(current[1][stat]>previous[1][stat]);
   assert.deepEqual(current.filter(u=>u.id!==0),previous.filter(u=>u.id!==0));
+});
+
+test('移除跨页卡片后页签仍提示续战、战报和领取神装，查看不改变次数',()=>{
+  for(const kind of [0,4]){
+    const s=hero(),target=kind?B.huntInfo(s).id:6;
+    assert.ok(B.begin(G,s,kind,target));
+    const tabs=kind?'[data-a=y-starHunt]':'[data-a=y-page][data-id="4"]';
+    for(const status of ['继续战斗','查看战报']){
+      if(status==='查看战报')while(B.turn(G,s)){}
+      const left=B.worldRemaining(s),p=play(s);
+      p.click('#nav-zones');
+      const badge=get(p,'.travelTabs '+tabs+' .raidBadge');
+      assert.equal(badge.getAttribute('aria-label'),status);
+      assert.equal(badge.classList.contains('live'),status==='继续战斗');
+      assert.equal(B.worldRemaining(p.state()),left);
+      assert.equal(p.state().bonds.raid.turn,s.bonds.raid.turn);
+    }
+  }
+  const s=hero();
+  assert.ok(B.pickHunt(s,0));
+  Object.assign(s.bonds.hunts,{wins:127,times:Array(7).fill(9),peaks:Array(7).fill(200000),days:G.starRelic.days,weekDays:1});
+  const p=play(s);p.click('#nav-zones');
+  assert.equal(get(p,'.travelTabs .raidBadge').getAttribute('aria-label'),'神装可领');
+  p.click('starHunt',8);p.click('starBook');p.click('claimStar');p.click('#nav-zones');
+  assert.equal(get(p,'.travelTabs .raidBadge'),null);assert.ok(G.starOwned(p.state()));
 });

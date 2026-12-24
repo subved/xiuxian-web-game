@@ -52,6 +52,10 @@ test('万象和秘境地图底部均可进入通天塔，预览不自动开战�
   assert.equal(p.document.querySelectorAll('#sheet [data-a=x-go][data-id="8"]').length,1);
   go(p,'chapter',1);go(p,'x-go',8);page(p,'journey','通天塔');
   assert.match(find(p,'#sheet [data-a=x-tower]').textContent,/挑战第 7 层/);
+  const guardian=find(p,'#sheet details.bossIntro');
+  assert.equal(guardian.hasAttribute('open'),false);
+  assert.match(guardian.textContent,/守关者详情.*气血.*每三回合发动/s);
+  assert.equal(guardian.querySelector('[data-a=x-tower]'),null);
   assert.equal(p.state().run,null);
   go(p,'x-go',0);page(p,'journey','万象');
   go(p,'x-go',8);go(p,'x-tower');

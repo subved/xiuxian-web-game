@@ -126,7 +126,9 @@ test('界面两人可挑战狼王、查看累计伤害和战报，其他首领�
   p.click('worldList');
   assert.deepEqual(Array.from(p.document.querySelectorAll('#popup [data-a=y-pickWorld]'),el=>+el.dataset.id),B.worldIds);
   p.click('pickWorld',8);
-  p.click('prep',8);assert.match(p.document.querySelector('#popup').textContent,/2 人.*100%.*第 6 轮.*第 11 轮/);
+  p.click('prep',8);
+  assert.match(p.document.querySelector('#popup').textContent,/出战阵容\s*2 \/ 5.*第 6 轮.*第 11 轮/s);
+  assert.doesNotMatch(p.document.querySelector('#popup').textContent,/统一 100% 气血|奖励不分摊/);
   p.click('begin',8);watchRaid(p);
   assert.match(p.document.querySelector('#sheet').textContent,/全队累计伤害/);
   assert.equal(p.state().bonds.raid.team.length,2);

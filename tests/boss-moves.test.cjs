@@ -159,7 +159,10 @@ test('出战预览、气血刻度、蓄势文本、自动打断和战报一致',
   assert.match(q.document.querySelector('#yTell').textContent,/惊雷锁魄.*将自动合击打断/);
   q.step(2600);assert.equal(q.state().bonds.raid.moves.broken,1);
   watchRaid(q);
-  assert.match(q.document.querySelector('.yControls .yReport').textContent,/首领绝招.*成功施放 0 次.*被打断 1 次.*已蓄势未出手 0 次/);
+  assert.equal(q.document.querySelector('.yControls .yStats'),null);
+  q.click('details');
+  assert.ok(q.document.querySelector('#popup .yStats'));
+  assert.match(q.document.querySelector('#popup .yReport').textContent,/首领绝招.*成功施放 0 次.*被打断 1 次.*已蓄势未出手 0 次/);
 });
 
 test('新版续战显示已锁定的道友，切换观战模式、收起和重进不改变战果',()=>{
@@ -183,7 +186,9 @@ test('新版续战显示已锁定的道友，切换观战模式、收起和重�
   assert.match(q.document.querySelector('#yTell').textContent,/冥王夺魄.*苏晚棠/);
   watchRaid(q);
   assert.deepEqual(q.state().bonds.raid,expected.bonds.raid);
-  assert.match(q.document.querySelector('.yControls').textContent,/杀招.*余招.*抵挡封招/s);
+  q.click('details');
+  assert.match(q.document.querySelector('#popup').textContent,/杀招.*余招.*抵挡封招/s);
+  q.click('#popup .cross');
   q.click('finish');assert.equal(q.document.querySelector('#sheet.yBossScreen'),null);
 });
 
