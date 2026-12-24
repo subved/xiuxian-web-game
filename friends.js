@@ -290,7 +290,7 @@ function create({G,read,travelPanel,travelScene,markSection,btn,popup,close,noti
       scene&&s.clears[scene.zone]?row(scene.title,G.zones[scene.zone].name+' · 序章',act('intro',p.arrival?'阅读初遇':'重温初遇',i,p.arrival?'main':'soft')):'';
     return letters(i)+intro+(p.chapter<8?row('《'+r.book+'》 · '+B.chapters[p.chapter],B.next(s,p)||'新篇章可以开启',act('tab','读传记',1,'main')):
       tale(i)?row('后日谈 · '+tale(i).extra[1][0],'八章已读完 · 可重选回应',act('extra','阅读',1,'main')):'')+
-      (p.need?row(p.need===1?'突破瓶颈':'历练负伤','清心丹 ×1 · 好感 +'+B.change(p,30),act('aid','出手相助',i,'main',!s.pills[2])):'')+
+      (p.need&&(p.need===2||p.lv<G.MAX)?row(p.need===1?'突破瓶颈':'历练负伤','清心丹 ×1 · 好感 +'+B.change(p,30),act('aid','出手相助',i,'main',!s.pills[2])):'')+
       whisperLink(i)+
       `<div class="yActions">${B.activities.map((name,k)=>{
         if(k===8&&!eligible(i)||k>=9&&k<=10&&!partner(i))return '';
@@ -302,7 +302,7 @@ function create({G,read,travelPanel,travelScene,markSection,btn,popup,close,noti
   function file(i){
     const p=get(i),r=N[i],s=read(),age=r.age+Math.floor(p.age/8760);
     return card(row('道号 · '+r.alias,age+' 岁 · 寿元 '+Math.max(r.age+100,150+Math.floor(p.lv/9)*250)+' 岁 · 资质 '+r.apt)+
-      row('夙愿',r.goal)+row('专属 · '+r.skill+' '+p.skill+' 重','仙盟战斗等级 '+G.rank(B.teamLevel(s,i)))+
+      row('夙愿',r.goal)+row('专属 · '+r.skill+' '+p.skill+' 重','出战境界 '+G.rank(p.lv))+
       companionLine(i)+
       row('修行',G.rank(p.lv)+' · '+(p.lv===80?'圆满':p.need?'等待相助':p.train+' / '+(900+Math.floor(p.lv/9)*310))+' · 相识 '+p.age+' 小时')+
       row('足迹',B.places.filter((_,k)=>B.bit(p.visits,k)).join('、')||'尚未游历')+
@@ -827,31 +827,44 @@ function create({G,read,travelPanel,travelScene,markSection,btn,popup,close,noti
     updated?.querySelector('.yPlanBar [aria-pressed=true]')?.focus?.({preventScroll:true});
     updated?.scrollIntoView?.({block:'nearest',inline:'nearest'});
   }
+  // An interruption takes precedence over optional spending. A maxed-out
+  // companion can still be injured, but has no further breakthrough to buy.
+  function allyState(p,medals){
+    if(p.need===2)return 'hurt';
+    const cost=B.levelPrice(p.lv);
+    if(!cost)return '';
+    return p.need===1?'bottleneck':medals>=cost?'ready':'';
+  }
+  const allyLabels={bottleneck:'瓶颈',hurt:'负伤',ready:'可突破'};
+  function allyHelp(i,p){
+    if(!p.need||p.need===1&&!B.levelPrice(p.lv))return '';
+    const hurt=p.need===2,available=read().pills[2]>0;
+    const cost=available?'清心丹 ×1':'清心丹不足，需 1 枚';
+    const effect=hurt?'只疗伤，不提升境界':'突破至'+G.rank(p.lv+1);
+    return `<div class="yAllyHelp" data-need="${p.need}">${row(hurt?'历练负伤':'突破瓶颈','<span>'+cost+'</span> <span>'+effect+'</span>',
+      act('allyAid','出手相助',i+100*p.need,'main',!available))}</div>`;
+  }
   function teamSlot(s,id){
     if(id===-2)return act('choose','<b>＋</b>邀约',0,'ySlot yVacant');
     const hero=id===-1;
     const name=hero?safe(s.name):N[id].name,role=hero?'主角':B.roles[N[id].role];
     const art=hero?'<i class="sprite s0"></i>':face(id);
+    const state=hero?'':allyState(s.bonds.people[id],s.bonds.medals);
     return `<button class="yBtn ySlot" data-a="y-${hero?'hero':'focusMember'}" data-id="${id}"${hero?'':' aria-pressed="'+(focusedMember===id)+'"'}>
-      <span class="yTeamArt" aria-hidden="true">${art}</span><b>${name}</b><small>${role}</small></button>`;
+      <span class="yTeamArt" aria-hidden="true">${art}</span><b>${name}</b><small>${role}</small>
+      ${state?'<span class="yAllyBadge" data-state="'+state+'">'+allyLabels[state]+'</span>':''}</button>`;
   }
-  // A combat floor can raise a companion's contribution without a real
-  // breakthrough. Keep the saved rank as the primary label on every screen.
-  function teamSync(s,id){
-    const level=B.teamLevel(s,id);
-    return level>s.bonds.people[id].lv?'协战补正至'+G.rank(level)+'，仅出战时生效':'';
-  }
-  function teamDetail(s,b){
+  function teamDetail(b){
     const id=focusedMember,r=N[id];
     if(!r)return card(tip('好感达到 200 并读完传记第三章即可入队。邀请一名挚友，就能组队挑战七宿和世界首领。')+
       act('choose','邀请道友',0,'main yTeamInvite'));
-    const sync=teamSync(s,id);
+    const p=b.people[id],ready=allyState(p,b.medals)==='ready';
     return `<div class="yTeamDetail">
-      <div class="yTeamBar"><strong>${r.name}</strong><span class="yTeamRole">${B.roles[r.role]}</span><small>${G.rank(b.people[id].lv)}</small>
+      <div class="yTeamBar"><strong>${r.name}</strong><span class="yTeamRole">${B.roles[r.role]}</span><small>${G.rank(p.lv)}</small>
         ${act('swapMember','更换 ›',id,'yTeamLink')}</div>
-      ${sync?'<small class="yTeamSync">'+sync+'</small>':''}
       <div class="yTeamSkills"><span>${r.skill} · ${heritageName(id)}</span><span>战术偏好 · ${B.strategies[b.strategy[id]]}</span></div>
-      <div class="yTeamActions">${act('arts','功法',id)}${act('upgrade','战术',id)}${act('up','前移',id,'',b.party[0]===id)}${act('join','撤下',id)}</div>
+      ${ready?'<small class="yAllyReady">可突破至'+G.rank(p.lv+1)+' · 需 '+B.levelPrice(p.lv)+' 勋章</small>':allyHelp(id,p)}
+      <div class="yTeamActions">${act('arts','功法',id)}${act('upgrade','培养·战术',id,'yTeamTrain')}${act('up','前移',id,'',b.party[0]===id)}${act('join','撤下',id)}</div>
     </div>`;
   }
   function alliance(){
@@ -864,7 +877,7 @@ function create({G,read,travelPanel,travelScene,markSection,btn,popup,close,noti
       ${back?act('page','‹ 返回'+back,fromHunt?8:4,'yTeamBack'):''}${b.raid?resume():''}
       ${heading('出战阵容 <span>'+(party.length+1)+' / 5</span>',act('choose','邀请道友 ›',0,'yTeamLink'))}
       <div class="yFormation">${[-1,...Array.from({length:4},(_,k)=>party[k]??-2)].map(id=>teamSlot(s,id)).join('')}</div>
-      ${teamDetail(s,b)}
+      ${teamDetail(b)}
       ${teamPlans(s)}
       <div class="yTeamBar yTeamCombo"><span><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="4"/><path d="M2 20c0-4 3-6 7-6s7 2 7 6m-1-7c4 0 7 2 7 5M15 4a4 4 0 0 1 0 8"/></svg>合击</span><strong>${combo}</strong>${act('links','人物关系 ›',0,'yTeamLink')}</div>
       ${heading('同行历练',act('shop','勋章阁 ›',0,'yTeamLink yTeamShop'))}
@@ -934,11 +947,13 @@ function create({G,read,travelPanel,travelScene,markSection,btn,popup,close,noti
     const p=get(i),b=data();
     if(!p)return;
     detail=i;
-    const skill=B.skillPrice(p.skill),level=B.levelPrice(p.lv),sync=teamSync(read(),i);
-    shownTraining={i,skill:p.skill,lv:p.lv};
+    const skill=B.skillPrice(p.skill),level=B.levelPrice(p.lv);
+    const effect=p.need===2?'，同时疗伤':p.need===1?'，不消耗清心丹':'';
+    shownTraining={i,skill:p.skill,lv:p.lv,need:p.need};
     open(N[i].name+' · 培养',row(thumb(i)+G.rank(p.lv),'勋章 '+b.medals+' · 残页 '+b.shards,act('profile','拜访',i))+
-      (sync?tip(sync):'')+card(companionLine(i)+row(N[i].skill+' · '+p.skill+' 重','每重提升道友出战属性，上限 10 重',act('spend',skill?skill+' 残页':'已满重',i,'',!skill||b.shards<skill))+
-      row('道友突破',level?'提升至'+G.rank(p.lv+1):'境界圆满',act('spend',level?level+' 勋章':'已满级',100+i,'',!level||b.medals<level))+
+      card(companionLine(i)+row(N[i].skill+' · '+p.skill+' 重','每重提升道友出战属性，上限 10 重',act('spend',skill?skill+' 残页':'已满重',i,'',!skill||b.shards<skill))+
+      allyHelp(i,p)+row('道友突破',level?'提升至'+G.rank(p.lv+1)+effect:'境界圆满',
+        act('spend',level?(p.need?'或用 ':'')+level+' 勋章':'已满级',100+i,'',!level||b.medals<level))+
       row('金缕锦衣','专属金饰与立绘衣色',act('spend',p.style?'已穿戴':'6 勋章',500+i,'',p.style||b.medals<6)))+
       (b.party.includes(i)?heading('战术偏好')+tray(B.strategies.map((t,k)=>act('strat',t,i*10+k,b.strategy[i]===k?'sel':'')).join(''))+
         (B.usesBossPlan(read(),0)||B.usesBossPlan(read(),4)?tip('个人偏好会保留。已按首领布阵的场次，切回「战术偏好」后再开战即可使用。'):'')+
@@ -1860,7 +1875,8 @@ function create({G,read,travelPanel,travelScene,markSection,btn,popup,close,noti
     const b=data(),s=read(),m=match();
     if(owner&&owner!==m)leave();
     if(page===7&&!m)page=3;
-    const stamp=[b.day,b.hours,s.lv,b.serial,s.sex,s.romanceTarget].join('-');
+    const costs=page===3||page===5?s.pills[2]+'-'+b.medals:'';
+    const stamp=[b.day,b.hours,s.lv,b.serial,s.sex,s.romanceTarget,costs].join('-');
     if(!changed&&!reset&&lastTime===stamp)return;
     lastTime=stamp;changed=false;
     if(page===7&&stage&&m===owner&&stage.isConnected){
@@ -1908,6 +1924,19 @@ function create({G,read,travelPanel,travelScene,markSection,btn,popup,close,noti
     const armed=worldStage(m)?forecastReady(m):!m.status&&B.chargedMove(m)&&!B.surgeAt(m);
     changed=true;until=battleClock()+(armed?(fast?900:2200):(fast?340:1130));draw();save();
     if(resolved&&(m.kind===4||worldFight()===m))onWorldRound?.(m,resolved,fast,!!armed);
+  }
+  function assistAlly(member,expected,training){
+    const person=get(member);
+    if(!person||!expected||person.need!==expected||expected===1&&person.lv>=G.MAX){
+      if(training)upgrade(member);
+      return notify('道友状态已变化，请重新查看');
+    }
+    const before=person.lv,points=person.points;
+    if(!B.aid(read(),member))return notify('清心丹不足');
+    if(training)upgrade(member);
+    const favor='好感 +'+(person.points-points);
+    if(person.lv>before)showAllyBreakthrough(member,before,person.lv,favor);
+    else notify(N[member].name+'伤势已愈 · '+favor);
   }
   function handle(k,id,target){
     if(k==='gallery'||k==='enlarge')return portraits(id);
@@ -2005,7 +2034,17 @@ function create({G,read,travelPanel,travelScene,markSection,btn,popup,close,noti
     }
     case 'equipAsk':return open('确认赠送',tip('赠送给'+r.name+'后装备将离开行囊，无法取回。')+tray(act('close','取消')+act('equip','确认赠送',id,'main')));
     case 'equip':{const before=p.points,ok=B.equip(s,i,id,G.recycleList(s));close();notify(ok?'已赠送装备 · 好感 +'+(p.points-before):'该装备已不可赠送');return}
-    case 'aid':{const before=p.points;if(B.aid(s,i))notify('出手相助 · 好感 +'+(p.points-before));return}
+    case 'aid':
+      if(page===5&&i===id&&p?.need)return assistAlly(i,p.need,false);
+      return;
+    case 'allyAid':{
+      const member=id%100,expected=Math.floor(id/100),dialog=document.getElementById('popup');
+      if(![1,2].includes(expected)||!get(member))return;
+      if(dialog.open){
+        if(!dialog.contains(target)||shownTraining?.i!==member||shownTraining.need!==expected)return;
+      }else if(page!==3||member!==focusedMember||!b.party.includes(member)||!box.contains(target))return;
+      return assistAlly(member,expected,dialog.open);
+    }
     case 'sideMore':
       if(id===0)return sideReply(i,0,0);
       if(id===1)return gifts(true);
@@ -2144,11 +2183,16 @@ function create({G,read,travelPanel,travelScene,markSection,btn,popup,close,noti
       const k=Math.floor(id/100),i=id%100;
       if(k===0||k===1){
         const prop=k===0?'skill':'lv';
-        if(shownTraining?.i!==i||get(i)?.[prop]!==shownTraining[prop]){
+        if(shownTraining?.i!==i||get(i)?.[prop]!==shownTraining[prop]||k===1&&get(i)?.need!==shownTraining.need){
           upgrade(i);notify('道友修为已变化，请核对所需材料');return;
         }
       }
-      if(B.spend(s,k,i)){if(k===2)shop();else upgrade(i);notify('已兑换')}
+      const before=k===1?get(i)?.lv:undefined;
+      if(B.spend(s,k,i)){
+        if(k===2)shop();else upgrade(i);
+        if(k===1)showAllyBreakthrough(i,before,get(i).lv);
+        else notify('已兑换');
+      }
       return;
     }
     case 'returnFight':if(b.raid)nav(7);return;
@@ -2203,7 +2247,24 @@ function create({G,read,travelPanel,travelScene,markSection,btn,popup,close,noti
       tip('你们在仙庭种下第一株灵稻。人间故友仍可通过传书联系。')+
       tray(act('profile','拜访司命',17)+act('profile','拜访云梦瑶',13)));
   }
-  return {unread,start,home,worldHome,watchingWorld,handle,draw,leave,pulse,bamboo,showArrival};
+  function showAllyBreakthrough(i,from,to,extra=''){
+    if(!N[i]||!(from>=0&&to>from&&to<=G.MAX))return;
+    const major=G.realm(to)>G.realm(from),title=major?'大境突破':'突破成功';
+    // Use the current dialog's live region after redraw. The shared notice
+    // timer replaces a previous rise instead of queuing a second overlay.
+    const inDialog=document.getElementById('popup')?.open;
+    const previous=document.getElementById(inDialog?'toast':'insideNote');
+    if(previous?.querySelector('.yAllySeal')){previous.className='notice';previous.textContent=''}
+    notify(G.rank(from)+' → '+G.rank(to),'yAllyRise'+(major?' yAllyMajor':''),N[i].name+' · '+title);
+    const note=document.getElementById(inDialog?'insideNote':'toast');
+    if(!note)return;
+    note.innerHTML=`<div class="yAllySeal">
+      <span class="yAllyHalo" aria-hidden="true">${thumb(i)}</span>
+      <span class="yAllyText"><span><strong>${N[i].name}</strong> ${title}${extra?'<small>'+safe(extra)+'</small>':''}</span>
+        <span class="yAllyRanks">${G.rank(from)} <i>→</i> <b>${G.rank(to)}</b></span></span>
+    </div>`;
+  }
+  return {unread,start,home,worldHome,watchingWorld,handle,draw,leave,pulse,bamboo,showArrival,showAllyBreakthrough};
 }
 root.YunFriends={create};
 })(window);

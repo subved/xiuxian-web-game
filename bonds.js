@@ -231,8 +231,7 @@ var YunBuild = (function(exports) {
     return best;
   }
   function teamLevel(s, i) {
-    const p = bonds(s).people[i];
-    return Math.min(80, Math.max(p.lv, s.lv - 6));
+    return bonds(s).people[i].lv;
   }
   const bossDay = (s) => {
     var _a, _b;
@@ -2785,10 +2784,10 @@ var YunBuild = (function(exports) {
     const plans = world2 || kind === 4 ? bossPlans(s, kind, target) : ids.map((i) => b.strategy[i]);
     for (const [slot, i] of ids.entries()) {
       const p = b.people[i], r = roster[i], lvl = teamLevel(s, i);
-      const power = 1.099 ** Math.min(s.lv + 6, lvl), scale = 0.85 + r.apt / 500 + p.points / 4e3 + p.gear * 0.035 + p.skill * 0.045;
+      const power = 1.099 ** lvl, scale = 0.85 + r.apt / 500 + p.points / 4e3 + p.gear * 0.035 + p.skill * 0.045;
       team.push(unit(i, (r.role === 1 ? 340 : 210) * power * scale, (26 + 2.5 * lvl) * power * scale, 7 * power * scale, r.role, plans[slot], p));
     }
-    const lv = kind === 0 ? bossLevel(target) : kind === 3 ? teamLevel(s, target) : s.lv;
+    const lv = kind === 0 ? bossLevel(target) : kind === 3 ? Math.min(80, Math.max(b.people[target].lv, s.lv - 6)) : s.lv;
     const base = 1.099 ** lv;
     const realm = Math.floor(lv / 9);
     const hunt = kind === 4 ? openHunt(s) : void 0, star = hunt && huntStats(hunt.realm, target);

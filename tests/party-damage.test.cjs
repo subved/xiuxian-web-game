@@ -143,3 +143,56 @@ test('组队传递合参及剑影事件，读档后追击一次，动画信息�
   const invalid=structuredClone(t);invalid.bonds.raid.magic.weave.echo='yes';assert.throws(()=>reload(invalid));
   assert.deepEqual(reload(t).bonds.raid,m);
 });
+
+test('道友攻防气血只取自身境界，世界首领、七宿悬赏、通天塔变阵不受主角上下六重限制',()=>{
+  for(const lv of [0,2,3,9,15,16,62,73,74,80]){
+    const base=team(2,80);
+    base.bonds.people[0].lv=lv;
+    assert.equal(B.teamLevel(base,0),lv);
+    const stat=({max,atk,def})=>({max,atk,def});
+    const open=(hero,kind)=>{
+      const s=structuredClone(base);s.lv=hero;
+      if(kind==='tower'){
+        s.paths.floor=81;
+        assert.ok(B.begin(G,s,0,B.formations[0].boss,0,true,0));
+      }else if(kind==='star')assert.ok(B.begin(G,s,4,B.huntInfo(s).id));
+      else assert.ok(B.begin(G,s,0,8));
+      const unit=s.bonds.raid.team[1];
+      assert.equal(unit.hp,unit.max);
+      assert.equal(B.teamLevel(s,0),lv);
+      assert.deepEqual(reload(s).bonds.raid.team[1],unit);
+      return stat(unit);
+    };
+    const reference=open(Math.max(lv,9),'world');
+    const p=base.bonds.people[0],r=B.roster[0];
+    const scale=.85+r.apt/500+p.points/4000+p.gear*.035+p.skill*.045;
+    const val=n=>Math.round(n*1.099**lv*scale);
+    assert.deepEqual(reference,{max:val(r.role===1?340:210),atk:val(26+2.5*lv),def:val(7)});
+    for(const hero of [9,80])for(const kind of ['world','star','tower'])
+      assert.deepEqual(open(hero,kind),reference);
+  }
+});
+test('历史协战属性快照可续战，下一场按道友实际境界出战，独自切磋的对手保留原强度',()=>{
+  for(const kind of [0,4]){
+    const s=team(2,80),p=s.bonds.people[0];
+    p.lv=74;
+    const begin=t=>B.begin(G,t,kind,kind===0?6:B.huntInfo(t).id);
+    assert.ok(begin(s));
+    const {raid}=s.bonds,initial=structuredClone(raid.team[1]);
+    p.lv=62; // Old battles could snapshot level 74 for a level 62 companion.
+    const restored=reload(s);
+    assert.equal(B.teamLevel(restored,0),62);
+    assert.deepEqual(restored.bonds.raid,raid);
+    assert.ok(B.turn(G,restored));assert.ok(B.turn(G,s));
+    assert.deepEqual(restored.bonds.raid,s.bonds.raid);
+    const next=team(2,80);next.bonds.people[0].lv=62;
+    assert.ok(begin(next));
+    for(const field of ['max','atk','def'])assert.ok(next.bonds.raid.team[1][field]<initial[field]);
+  }
+  const a=team(2,80),b=team(2,80);
+  a.bonds.people[0].lv=62;b.bonds.people[0].lv=74;
+  for(const s of [a,b])assert.ok(B.begin(G,s,3,0));
+  assert.equal(a.bonds.raid.team.length,1);
+  assert.equal(a.bonds.raid.max,b.bonds.raid.max);
+  assert.equal(a.bonds.raid.power,b.bonds.raid.power);
+});

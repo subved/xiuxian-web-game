@@ -154,8 +154,7 @@ export function bonus(s:Character){
   return best;
 }
 export function teamLevel(s:Character,i:number){
-  const p=bonds(s).people[i]!;
-  return Math.min(80,Math.max(p.lv,s.lv-6));
+  return bonds(s).people[i]!.lv;
 }
 export const bossDay=(s:Character)=>Math.max(today(s.clock),s.bonds?.day??-1);
 export const worldLimit=3;

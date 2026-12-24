@@ -585,11 +585,21 @@ body.reduce .yRaid .yControls{animation:none}
 .yTeamBar strong{font-size:18px}
 .yTeamRole{font:500 12px var(--sans);padding:1px 6px;border-radius:4px;color:#3c6757;background:#e4ede0}
 .yTeamBar .yTeamLink{margin-left:auto}
-.yTeamSync{display:block;color:#285f57;font:13px/1.55 var(--sans)}
+.ySlot .yAllyBadge{position:absolute;top:0;max-width:100%;padding:2px 5px 3px;border-radius:0 0 6px 6px;background:#245b50;color:#f5f7e7;box-shadow:0 1px 3px #18393140;font:600 12px/1.25 var(--sans);white-space:nowrap;text-shadow:none}
+.yAllyBadge[data-state=bottleneck]{background:#f8d994;color:#613c0b}
+.yAllyBadge[data-state=hurt]{background:#8e4237;color:#fff4df}
+.yUI .yAllyReady{margin-top:4px;color:#17634d;font-weight:600}
+.yAllyHelp{margin:6px 0 0;padding:0 8px;background:#f7edd3;border-left:3px solid #bb873c;border-radius:5px;color:#764912}
+.yAllyHelp[data-need="2"]{background:#f7e9e2;border-color:#ac685a;color:#803e35}
+.yUI .yAllyHelp .yRow{padding:6px 0}
+.yUI .yAllyHelp .yRow strong{color:inherit;font-size:15px}
+.yUI .yAllyHelp small{display:flex;flex-wrap:wrap;column-gap:10px;font-size:13px;line-height:1.45}
+.yUI .yAllyHelp .yBtn{padding-inline:9px;font-size:14px}
 .yTeamSkills{display:flex;flex-wrap:wrap;font:13px/1.8 var(--sans);gap:0 10px;color:#53695f}
 .yTeamSkills span+span{padding-left:10px;background:linear-gradient(#b5c5b7,#b5c5b7) left center/1px 12px no-repeat}
 .yTeamActions{display:flex;border-top:1px solid var(--line);margin-top:8px}
 .yTeam .yTeamActions .yBtn{flex:1;position:relative;font-size:14px;color:#175d55;min-height:40px;background:none;border:0;box-shadow:none;padding:0}
+.yTeam .yTeamActions .yTeamTrain{flex-grow:1.6}
 .yTeamActions .yBtn+.yBtn:before{content:'';width:1px;height:14px;position:absolute;left:0;background:var(--line)}
 .yTeam .yTeamActions .yBtn:last-child{color:#884b36}
 .yTeam .yTeamActions .yBtn:disabled{color:#89928a}
@@ -824,4 +834,61 @@ body.reduce .yRaid .yControls{animation:none}
  .yStarDays{margin-top:5px}.yStarDays button{min-height:44px}
  .yStarSky p{margin:2px 0}
  .yStarTitle h3{font-size:16px}
+}
+/* A rise stays above the cultivation controls, including in a modal dialog.
+   Replay only the replacement seal so successive taps restart its entrance. */
+.notice.show.yAllyRise,#insideNote.yAllyRise{
+ --aura:#93efda;--lit:#dafff2;position:fixed;top:calc(var(--top) + 12px);width:min(334px,94vw);max-width:none;
+ animation:none;padding:0;background:none;border:none;box-shadow:none;pointer-events:none;text-align:left
+}
+.notice.show.yAllyMajor,#insideNote.yAllyMajor{--aura:#efbb65;--lit:#ffedb6}
+.yAllySeal{
+ position:relative;isolation:isolate;display:flex;align-items:center;gap:20px;padding:13px 18px;overflow:hidden;
+ border-radius:12px;border:1px solid var(--aura);box-shadow:0 5px 19px #091c285c,inset 0 0 0 3px #0f3437,inset 0 0 0 4px #dbecd32e;
+ background:radial-gradient(ellipse at 15% 60%,#488779,transparent 58%),linear-gradient(115deg,#164045,#102f36 80%,#214c4c)
+}
+.yAllyMajor .yAllySeal{background:radial-gradient(ellipse at 15% 57%,#947546,transparent 52%),linear-gradient(120deg,#394338,#16343d 75%,#3e493a);box-shadow:0 4px 18px #34210066,inset 0 0 0 3px #34372d,inset 0 0 0 4px #fbdb9540}
+.yAllySeal:before{content:"";position:absolute;inset:0;background:linear-gradient(115deg,transparent 35%,#fffde82b,transparent 63%);opacity:0}
+.yAllyHalo{position:relative;display:grid;place-items:center;flex:none;width:48px;aspect-ratio:1;border-radius:50%;box-shadow:0 0 14px var(--aura)}
+.yAllyHalo .yThumb{width:100%;position:relative;box-shadow:0 0 0 1px var(--lit),0 0 0 3px #213c39}
+.yAllyHalo:before,.yAllyHalo:after{content:"";position:absolute;inset:-6px;border-radius:50%;border:1px solid var(--aura)}
+.yAllyHalo:before{background:repeating-conic-gradient(var(--lit) 0 2deg,transparent 2deg 30deg)}
+.yAllyHalo:after{inset:-9px;opacity:.5;border-style:dashed}
+.yAllyMajor .yAllyHalo:before{inset:-11px;border:1px dashed var(--lit);background:repeating-conic-gradient(from 15deg,#ffe59f 0 2deg,transparent 2deg 7deg,#ffea974d 7deg 10deg,transparent 10deg 30deg)}
+.yAllySeal:after{
+ content:"";position:absolute;left:8%;top:50%;width:3px;height:3px;background:var(--lit);transform:rotate(45deg);
+ box-shadow:21px -42px var(--lit),-29px 6px var(--lit),2px 22px var(--lit),160px -178px var(--aura),187px -173px var(--lit),194px -201px var(--aura),158px -151px var(--aura)
+}
+.yAllyText{flex:1;min-width:0;color:var(--aura);font:600 14px/1.5 var(--serif)}
+.yAllyText>span{display:flex;align-items:baseline;flex-wrap:wrap;column-gap:9px}
+.yAllyText strong,.yAllyRanks b{color:var(--lit);font:600 18px/1.5 var(--serif)}
+.yAllyText small{margin-left:auto;color:#eff1d1;font:13px var(--sans)}
+.yAllyRanks{color:#d4e1db;font-size:15px}.yAllyRanks i{font:16px var(--sans);color:var(--aura)}
+.yAllyRanks b{text-shadow:0 0 9px #a6ead455}
+.yAllyMajor .yAllyRanks b{text-shadow:0 0 9px #fbd06c77}
+@keyframes yAllySeal{0%{opacity:.5;transform:translateY(-9px) scale(.94)}13%,86%{opacity:1;transform:none}100%{opacity:0;transform:translateY(-8px)}}
+@keyframes yAllyGlint{0%{transform:translateX(-100%);opacity:0}45%{opacity:1}100%{transform:translateX(100%);opacity:0}}
+@keyframes yAllyOrbit{from{transform:rotate(-110deg) scale(.82)}to{transform:rotate(40deg)}}
+@keyframes yAllyWave{from{opacity:1;transform:scale(.65)}to{opacity:0;transform:scale(1.65)}}
+@keyframes yAllyLight{0%{opacity:0;transform:translateY(24px) rotate(45deg)}32%,68%{opacity:1}100%{opacity:0;transform:translateY(-32px) rotate(45deg)}}
+@keyframes yAllyInk{0%{opacity:.5;transform:scale(.8)}54%{transform:scale(1.14)}100%{transform:scale(1)}}
+@media(prefers-reduced-motion:no-preference){
+ .yAllySeal{animation:yAllySeal 2.25s both}
+ .yAllySeal:before{animation:yAllyGlint .85s .18s both}
+ .yAllySeal:after{animation:yAllyLight 1.7s ease-out both}
+ .yAllyHalo:before{animation:yAllyOrbit 2.2s ease-out both}
+ .yAllyHalo:after{animation:yAllyWave .8s ease-out both}
+ .yAllyMajor .yAllyHalo:after{animation-iteration-count:2;border-style:solid;box-shadow:0 0 5px var(--aura),inset 0 0 6px var(--aura)}
+ .yAllyRanks b{animation:yAllyInk .45s .12s both}
+}
+body:is(.reduce,[data-motion=off],[data-motion=eco]) .yAllyRise :is(.yAllySeal,.yAllyHalo,b),
+body:is(.reduce,[data-motion=off],[data-motion=eco]) .yAllyRise :is(.yAllySeal,.yAllyHalo):before,
+body:is(.reduce,[data-motion=off],[data-motion=eco]) .yAllyRise :is(.yAllySeal,.yAllyHalo):after{animation:none}
+@media(max-width:460px){
+ #insideNote.yAllyRise{width:min(334px,calc(100vw - 78px));left:calc(50% - 30px)}
+}
+@media(max-width:375px),(max-height:480px){
+ .yAllySeal{gap:15px;padding:11px 13px}.yAllyHalo{width:40px}
+ .yAllyText{font-size:13px}.yAllyText>span{column-gap:6px}.yAllyText small{font-size:12px}
+ .yAllyText strong,.yAllyRanks b{font-size:16px}.yAllyRanks{font-size:14px}
 }

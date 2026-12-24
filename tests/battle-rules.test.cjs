@@ -132,6 +132,9 @@ test('八位首领的实战和试阵全额结算功法与御灵协战，御灵�
       B.meet(s,i);Object.assign(s.bonds.people[i],{points:230,chapter:3});assert.ok(B.join(s,i));
     }
     s.lv=B.bossLevel(id);
+    // Meeting everyone at level 80 unlocks all roles. Bring them down with
+    // the hero so a faster high-level ally cannot end the two-round probe.
+    for(const i of s.bonds.party)s.bonds.people[i].lv=s.lv;
     s.equip[0]=G.makeGear(s,G.realm(s.lv),0,4,()=>.5);
     s.paths.eggs[1]=1;X.act(s,'hatch',1,()=>.5);
     const base=X.petAttack(s);

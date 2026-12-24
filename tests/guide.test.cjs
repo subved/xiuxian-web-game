@@ -147,7 +147,7 @@ test('仙缘与历练分别按相处、结缘、队伍和首领显示规则，�
   const p=start(s);p.click('#nav-bonds');
   help(p,'bonds',/不限相识天数/);
   p.click('profile',0);p.click('tab',3);help(p,'partner',/无须筑基或白玉簪/);
-  for(const [i,topic,rule] of [[1,'bonds',/每四小时/],[2,'partner',/同心共命/],[3,'party',/一至四位/],[4,'boss',/限 30 轮.*第 5 轮起每隔 4 轮.*第 29 轮/s]]){
+  for(const [i,topic,rule] of [[1,'bonds',/每四小时/],[2,'partner',/同心共命/],[3,'party',/按自身境界出战.*下一场战斗生效.*一至四位/s],[4,'boss',/限 30 轮.*第 5 轮起每隔 4 轮.*第 29 轮/s]]){
     if(i===3)p.click('#nav-zones');
     p.click('page',i);help(p,topic,rule);
   }
@@ -214,7 +214,8 @@ test('洞府设置展示与发布版本一致的摘要，更新按版本倒序�
   const versions=records.map(note=>note.querySelector('span').textContent);
   assert.equal(new Set(versions).size,versions.length);
   assert.deepEqual(versions,[...versions].sort((a,b)=>b.localeCompare(a,'en',{numeric:true})));
-  assert.match(current.textContent,/行囊扩容.*300 格.*灵纹装备.*仙盟.*自身境界.*协战补正/s);
+  assert.match(current.textContent,/仙盟修行与突破.*取消协战补正.*自身境界.*瓶颈.*负伤.*清心丹.*勋章.*突破动画/s);
+  assert.match(records[versions.indexOf('V20.100')].textContent,/行囊扩容.*300 格.*灵纹装备.*仙盟.*自身境界.*协战补正/s);
   assert.match(records[versions.indexOf('V20.99')].textContent,/半血绝招.*取消速攻破阵和遁走.*50%.*立即施放.*无视身法顺序.*直接击杀.*精彩观战/s);
   assert.match(records[versions.indexOf('V20.98')].textContent,/速攻破阵.*两整轮.*遁走.*精彩观战.*按首领布阵.*保留手动偏好/s);
   assert.match(records[versions.indexOf('V20.97')].textContent,/八位世界首领.*七宿悬赏.*精彩观战.*暂时关闭原快进/s);

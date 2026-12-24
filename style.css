@@ -1227,11 +1227,13 @@ dialog[data-page="task"] .popbody,dialog[data-page="taskList"] .popbody{padding:
 .travelBody.travel-album .yStrip .yBtn{font-size:14px;min-height:37px}
 .travel-album .yPerson{background:#fffef7ab;border-color:#cbd2c3;min-height:76px}
 #nav-zones.running .dot{background:#87e2ba;border-color:#20554c;box-shadow:none}
-#nav-bonds .dot,.travelTabs .mailCount{
+#nav-zones.allyPending .dot{background:#ffb546;border-color:#ffe7aa;box-shadow:0 0 0 1px #683c26}
+#nav-bonds .dot,.travelTabs .mailCount,.travelTabs .allyCount{
  background:#a64132;color:#fff7ed;font:600 11px/17px var(--sans);letter-spacing:0;text-align:center;
  border-radius:18px;min-width:17px;width:auto;height:17px;padding:0 4px;border:0;text-indent:0
 }
 #nav-bonds .dot{left:calc(50% + 9px);top:9%}
+.travelTabs .allyCount{background:#915020;color:#fffbe7;flex:none}
 @media(max-width:760px){
  #sheet.travelSheet{--hud:58px;width:calc(100% - 14px);bottom:calc(var(--safe) + var(--nav) + 6px)}
  #app:has(>.travelSheet) header{top:calc(var(--top) + 9px)}

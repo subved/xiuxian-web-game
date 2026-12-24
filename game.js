@@ -321,6 +321,15 @@ function drawDoses(max){
     }
   }
 }
+// Count interrupted training only. Having spare medals is optional and
+// belongs on the companion card, never in the navigation alert.
+function allyNeeds(){
+  const b=s.bonds;
+  return b?b.party.reduce((n,i)=>{
+    const p=b.people[i];
+    return n+Number(p.need===2||p.need===1&&p.lv<G.MAX);
+  },0):0;
+}
 function drawHUD(){
   const p=G.displayStats(s),level=G.rank(s.lv),cap=G.need(s.lv),max=s.lv===G.MAX,full=G.ready(s);
   const gate=G.atGate(s),target=G.realms[G.realm(s.lv)+1];
@@ -376,7 +385,11 @@ function drawHUD(){
   }
   glow('bag',canUpgrade());
   glow('spells',G.spells.some(sp=>sp.school===s.sect&&!s.known[sp.id]&&!G.studyLock(s,sp)&&s.stones>=G.price(s,sp.id)));
-  glow('zones',!!(s.run||s.result));
+  const pendingAllies=allyNeeds(),zones=$('nav-zones');
+  glow('zones',!!(pendingAllies||s.run||s.result));
+  zones.classList.toggle('allyPending',!!pendingAllies);
+  const label=pendingAllies?'历练，仙盟有 '+pendingAllies+' 位队友待相助':'历练';
+  if(zones.title!==label){zones.title=label;zones.setAttribute('aria-label',label)}
   $('nav-zones').classList.toggle('running',!!s.run);
   document.body.classList.toggle('reduce',!!s.reduced);
   FX?.mix();
@@ -418,7 +431,9 @@ function travelPanel(key,body,topic,unread=0,arena=false){
   const social=socialTabs.some(([id])=>id===key),title=social?'仙缘':'历练';
   const tabs=(social?socialTabs:fieldTabs).map(([id,label,page])=>{
     const action=id==='hunt'?'data-a="y-starHunt" data-id="8"':id==='zones'?'data-a="travel"':'data-a="y-page" data-id="'+page+'"';
-    const badge=id==='mail'&&unread?`<span class="mailCount">${unread}</span>`:'';
+    const waiting=id==='team'?allyNeeds():0;
+    const badge=id==='mail'&&unread?`<span class="mailCount">${unread}</span>`:
+      waiting?`<span class="allyCount" aria-label="${waiting} 位队友待相助">${waiting}</span>`:'';
     return `<button ${action} aria-pressed="${id===key}">${label}${badge}</button>`;
   }).join('');
   return panel(title,`<nav class="travelTabs" aria-label="${title}">${tabs}</nav>
@@ -1888,7 +1903,13 @@ function update(offline=away){
   const artState=view==='journey'?J.artStatus():null;
   const letter=s.wild?.active?.phase;
   const clock=s.clock,elapsed=s.run?.elapsed,iron=s.paths.iron,oldHint=gearHint;
-  const gods=G.divineCount(s),ev=advanceClock(offline);
+  // Only a foreground hourly tick can produce a live training effect. Never
+  // replay a backlog of level-ups on login, during a fight or over a dialog.
+  const now=Date.now(),b=s.bonds;
+  const training=Y&&b?.party.length&&!offline&&!document.hidden&&!el.open&&!b.raid&&
+    (view==='home'||view==='travel'||view==='bonds')&&b.elapsed+now-clock>=G.Bonds.timeSlice
+    ? b.party.map(i=>[i,b.people[i].lv]):null;
+  const gods=G.divineCount(s),ev=advanceClock(offline,now);
   if(replayQueue.length)return;
   // Compute every clock boundary, repaint only after a full beat or visible change.
   if(view==='bonds')Y?.pulse();
@@ -1921,6 +1942,13 @@ function update(offline=away){
   if(ev?.offline&&!el.open)offReport(ev);else if(!offline&&!document.hidden){FX?.advance(pre);announce(old);impact(ev,gods)}
   if(was&&!s.run&&view!=='zones'&&!el.open)notify((s.result?.vow?'问道试炼':s.result?.tower?'通天塔':s.result?.trial?'破境试炼':'秘境历练')+'结束，可查看战果');
   if(!offline&&!ev?.offline)announceGod(gods);
+  if(training&&!ev?.offline&&s.lv===old&&!el.open&&!$('toast').classList.contains('show')){
+    const advanced=training.filter(([i,lv])=>b.people[i].lv>lv);
+    if(advanced.length){
+      const [i,lv]=advanced[0];
+      Y?.showAllyBreakthrough(i,lv,b.people[i].lv,advanced.length===1?'修行有成':'共 '+advanced.length+' 人突破');
+    }
+  }
   if(Date.now()-tx>=3000||was!==!!s.run||s.uid!==gear||boss!==sum(s.clears)||s.lv!==old){tx=Date.now();save()}
 }
 // Time, loot and lifecycle checkpoints live in update/save. Only pure UI commands

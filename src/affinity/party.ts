@@ -104,10 +104,11 @@ export function begin(G:World,s:Character,kind:number,target:number,legacyLevel=
   const plans=world||kind===4?bossPlans(s,kind,target):ids.map(i=>b.strategy[i]!);
   for(const [slot,i] of ids.entries()){
     const p=b.people[i]!,r=roster[i]!,lvl=teamLevel(s,i);
-    const power=1.099**Math.min(s.lv+6,lvl),scale=(.85+r.apt/500+p.points/4000+p.gear*.035+p.skill*.045);
+    const power=1.099**lvl,scale=(.85+r.apt/500+p.points/4000+p.gear*.035+p.skill*.045);
     team.push(unit(i,(r.role===1?340:210)*power*scale,(26+2.5*lvl)*power*scale,7*power*scale,r.role,plans[slot]!,p));
   }
-  const lv=kind===0?bossLevel(target):kind===3?teamLevel(s,target):s.lv;
+  // Sparring opponents retain their own scaling, independent of party members.
+  const lv=kind===0?bossLevel(target):kind===3?Math.min(80,Math.max(b.people[target]!.lv,s.lv-6)):s.lv;
   const base=1.099**lv;
   const realm=Math.floor(lv/9);
   const hunt=kind===4?openHunt(s):undefined,star=hunt&&huntStats(hunt.realm,target);
