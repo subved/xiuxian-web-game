@@ -233,7 +233,7 @@ test('功法基础直伤取整五、回复取半点，五重精进预览与实�
 test('旧秘境和组队快照沿用原功法与暴伤，新开战斗才切换，拒绝未知数值版本',()=>{
   const s=battle([3],0,h=>G.join(h,1));
   const f=s.run.fighter;
-  assert.equal(f.balance,117);assert.equal(f.stats.critDmg,150);
+  assert.equal(f.balance,121);assert.equal(f.stats.critDmg,150);
   f.balance=118;assert.throws(()=>reload(s));
   delete f.balance;assert.throws(()=>reload(s));
   delete f.kit.balance;
@@ -245,5 +245,5 @@ test('旧秘境和组队快照沿用原功法与暴伤，新开战斗才切换�
   const prior=G.partyArts(s);delete prior.balance;
   assert.equal(G.raidCast(prior,{hp:1,max:10000,atk:100},900,1000,false).heal,Math.round(legacy*10000));
   G.finish(old,'leave');assert.equal(G.start(old,4),'');
-  assert.equal(old.run.fighter.balance,117);assert.equal(old.run.fighter.stats.critDmg,150);
+  assert.equal(old.run.fighter.balance,121);assert.equal(old.run.fighter.stats.critDmg,150);
 });

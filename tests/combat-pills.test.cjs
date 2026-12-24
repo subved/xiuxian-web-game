@@ -11,7 +11,7 @@ function ready(){
 }
 test('三攻两守的六种搭配，正反顺序、精确倍率、独立到期',()=>{
   for(const a of [1,6,5])for(const d of [4,7])for(const order of [[a,d],[d,a]]){
-    const s=ready(),base=G.stats(s),pet=X.petAttack(s),b=1.099**s.lv;
+    const s=ready(),base=G.stats(s),pet=X.petAttack(s),b=G.Road.rankPower(s.lv);
     assert.ok(pet>0);
     for(const id of order)assert.equal(take(s,id,id===d?1:0),'');
     const t=reload(s),st=G.stats(t);
@@ -184,7 +184,7 @@ test('单人和组队锁定同一战丹数值，战中换丹或重载只影响�
     const s=ready();B.meet(s,0);Object.assign(s.bonds.people[0],{points:230,chapter:3});assert.ok(B.join(s,0));
     const base=G.stats(s);assert.equal(take(s,id),'');assert.equal(G.start(s,0),'');assert.ok(B.begin(G,s,0,0,0,true));
     const {stats}=s.run.fighter;assert.deepEqual(s.bonds.raid.magic.stats,stats);
-    assert.equal(stats.atk,id===1?Math.round(22*1.099**s.lv*1.1):base.atk);
+    assert.equal(stats.atk,id===1?Math.round(22*G.Road.rankPower(s.lv)*1.1):base.atk);
     assert.equal(stats.crit,base.crit+(id===6?15:0));
     assert.equal(take(s,id===1?6:1),'');const t=reload(s);
     assert.deepEqual(t.run.fighter.stats,stats);assert.deepEqual(t.bonds.raid.magic.stats,stats);

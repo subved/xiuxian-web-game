@@ -79,3 +79,19 @@ test('价格失效、快速连点均不多扣，减少动态效果时不播放�
   assert.ok(q.x().hatch);tap(again);
   assert.equal(q.x().fruit,s.paths.fruit);assert.equal(q.x().cores[8],8);
 });
+
+test('洗练按继承等级及进化比较当前与本境上限，换宠后基础协战与预览一致',()=>{
+  const s=pet(),a=s.paths;
+  s.lv=36;
+  Object.assign(a.pets[6],{power:80,growth:110});
+  G.X.act(s,'hatch',6,fixed);
+  Object.assign(a.hatch,{power:95,growth:95,trait:0});
+  const q=open(s);q.click(show);
+  const cells=q.document.querySelectorAll('.petForecast div');
+  const hit=(s,lv)=>Math.round(G.stats(s).atk*G.X.petAttack(s,{...s.paths.pets[6],lv})).toLocaleString('en-US');
+  assert.equal(q.x().hatch.lv,1);assert.equal(q.x().pets[6].lv,10);
+  assert.equal(cells.length,2);
+  q.click(take(1));
+  [10,20].forEach((lv,i)=>assert.ok(cells[i].textContent.startsWith(lv+' 级 · '+hit(s,lv)+' → '+hit(q.state(),lv))));
+  assert.equal(q.x().pets[6].evo,true);assert.equal(q.x().pets[6].lv,10);
+});

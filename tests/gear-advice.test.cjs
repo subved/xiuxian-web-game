@@ -53,9 +53,9 @@ test('失去星潮四件攻击加成会降战力，整套比较阻止误换；�
   const s=role(68);s.equip=G.slots.map((_,i)=>item(s,7,i));
   const robe=item(s,8,1);G.keep(s,robe);
   // With the V20.88 survival estimate, the unrefined swap is now good.
-  assert.equal(G.gearPreview(s,robe).delta,29362);assert.equal(G.gearAdvice(s).gain,29362);
+  assert.equal(G.gearPreview(s,robe).delta,29966);assert.equal(G.gearAdvice(s).gain,29966);
   s.equip[1].forge=6;
-  assert.ok(G.score(s,robe)>G.score(s,s.equip[1]));assert.equal(G.gearPreview(s,robe).delta,-3873);
+  assert.ok(G.score(s,robe)>G.score(s,s.equip[1]));assert.equal(G.gearPreview(s,robe).delta,-3300);
   assert.equal(G.gearAdvice(s).gain,0);assert.equal(G.equipAll(s),0);
   const t=role(72),sword=item(t,8,0);t.clears.fill(1);t.equip[0]=item(t,8,0);
   t.equip[0].attune=1;sword.attune=0;G.keep(t,sword);
@@ -64,15 +64,16 @@ test('失去星潮四件攻击加成会降战力，整套比较阻止误换；�
   assert.equal(G.equipAll(t),1);assert.equal(t.equip[0],sword);
 });
 test('两件单换均降战力但合穿更强，行囊显示搭配红点，保护推荐实物并整套穿戴',()=>{
-  const s=role(31);for(const slot of [1,2]){s.equip[slot]=item(s,0,slot);G.keep(s,item(s,1,slot))}
+  // At six ranks both individual swaps still lose power.
+  const s=role(32);for(const slot of [1,2]){s.equip[slot]=item(s,0,slot);G.keep(s,item(s,1,slot))}
   const before=G.displayStats(s).power,a=G.gearAdvice(s);
-  assert.deepEqual(s.bag.map(g=>G.gearPreview(s,g).delta),[-27,-4]);
-  assert.equal(a.gains.size,0);assert.equal(a.gain,236);
+  assert.deepEqual(s.bag.map(g=>G.gearPreview(s,g).delta),[-33,-10]);
+  assert.equal(a.gains.size,0);assert.equal(a.gain,230);
   assert.deepEqual(G.recycleList(s),[]);
   const p=inventory(s);assert.ok(p.dot());assert.equal(p.get('#sheet .upgrade'),null);
   p.click('#sheet [data-a="gearPlan"]');assert.match(p.get('#popup').textContent,/激活月魄2件/);
   p.click('#popup [data-a="best"]');assert.ok(!p.get('#popup').open);assert.ok(!p.dot());
-  const t=p.state();assert.equal(G.displayStats(t).power,before+236);assert.ok(t.equip[1].zone===1&&t.equip[2].zone===1);
+  const t=p.state();assert.equal(G.displayStats(t).power,before+230);assert.ok(t.equip[1].zone===1&&t.equip[2].zone===1);
   assert.deepEqual(t.paths,s.paths);assert.deepEqual(reload(t),t);
 });
 test('方案预览提示神通与共鸣变化，正在执行的战斗快照和已保存方案不变',()=>{
@@ -129,9 +130,9 @@ test('不同境界、战丹、词条、套装和神装的组合搜索与穷举�
 test('玄甲丹到期后再按一键穿戴，重新计算推荐并关闭过期的搭配预览',()=>{
   const r=rng(77),s=role(70);s.active=[3,6,1];s.known.fill(5);s.clears.fill(1);
   s.equip=G.slots.map((_,i)=>G.makeGear(s,7,i,4,r));const g=G.makeGear(s,7,1,4,r);G.keep(s,g);
-  assert.equal(G.gearPreview(s,g).delta,-4680);
+  assert.equal(G.gearPreview(s,g).delta,-4322);
   s.paths.effects[4]=s.clock+2000;
-  assert.equal(G.gearAdvice(s).gain,4451);
+  assert.equal(G.gearAdvice(s).gain,4754);
   const p=inventory(s);assert.ok(p.dot());p.click('#sheet [data-a="gearPlan"]');
   assert.ok(p.get('#popup').open);p.step(3000);
   assert.ok(!p.get('#popup').open);assert.ok(!p.dot());assert.equal(p.get('.gearAdvice'),null);

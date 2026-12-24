@@ -4,7 +4,7 @@ export {wholeRate,halfRate};
 // The battle owns its counters. A frozen kit is never rebuilt from the profile
 // when resuming a dungeon or party battle, including after a formation change.
 interface Power {
-  form?:number; blade:number; heal:number; period:number; shelter:number;
+  form?:number; blade:number; later?:number; heal:number; period:number; shelter:number;
   guard:number; cold:number; block:number; cap:number; strike:number;
   ward:number; fire:number; ring:number; a:number; b:number; cost:number;
   shield:number; repeat:number; reflect:number;
@@ -15,7 +15,7 @@ interface Echo {
   until?:number; shell?:number; ring?:number; robe?:number; face?:number;
   spent?:true; owed?:true; last?:number;
 }
-export interface Kit {balance?:117;artifact:number;art:Power;echo?:Echo;skin?:true;soul:boolean}
+export interface Kit {balance?:117|121;artifact:number;art:Power;echo?:Echo;skin?:true;soul:boolean}
 interface Room {turn:number;round:number;cd:number[];hp:number}
 interface Actor {atk:number;hp:number}
 interface Target {sealed?:boolean;frozen?:boolean;spell?:number;flip?:number;mirrored?:boolean;afterBoss?:boolean}
@@ -38,7 +38,7 @@ const permitted=[
 ];
 export function validTreasure(x:Kit,round:number){
   const a=x.art,i=x.artifact,e=x.echo;
-  if(x.balance!==undefined&&x.balance!==117)return false;
+  if(x.balance!==undefined&&x.balance!==117&&x.balance!==121)return false;
   if(x.skin!==undefined&&(x.skin!==true||i<0))return false;
   if(i===-1)return e===undefined&&a.form===undefined;
   // The first five legacy snapshots had no form. Preserve their remaining
@@ -48,7 +48,14 @@ export function validTreasure(x:Kit,round:number){
     if(i===4)return Number.isFinite(a.ward);
   }else{
     if(!valid(a.form,2)||a.ward!==undefined)return false;
-    if(a.guard>1||a.fire>1||a.heal>1||a.shelter>1||a.shield>1||a.ring>1||a.blade>4||a.strike>3||a.repeat>1.2)return false;
+    // 三雷归一 and 群猎 now freeze their final multipliers, not an intermediate.
+    const bladeCap=x.balance===121&&i===0&&a.form===2?4.32:4;
+    const strikeCap=x.balance===121&&i===3&&a.form===1?5.29:3;
+    if(a.guard>1||a.fire>1||a.heal>1||a.shelter>1||a.shield>1||a.ring>1||
+      a.blade>bladeCap||a.strike>strikeCap||a.repeat>1.2)return false;
+    if(x.balance===121&&i===0&&a.form===1){
+      if(a.later===undefined||!Number.isFinite(a.later)||a.later<0||a.later>.84)return false;
+    }
     if(i===1&&a.period!==(a.form===2?6:4))return false;
     if(i===2&&![a.cold,a.block,a.cap].every(n=>n>=0&&n<=1))return false;
     if(i===3&&a.period!==2&&a.period!==3)return false;
@@ -90,15 +97,17 @@ export function deflect(x:Kit,r:number,kind:'freeze'|'seal'|'delay'){
   e.next=r+a.period;
   return true;
 }
-// Apply the form and any duplicate penalty before rounding. Older fights
-// resume with the original coefficient until the next loadout is frozen.
-export function swordRate(a:Power,first:boolean,rounded=true){
+// New snapshots already contain the final hit for each form. Older snapshots
+// carry the unscaled base, with rounding introduced in revision 117.
+function swordRate(a:Power,first:boolean,balance:Kit['balance']){
+  if(balance===121)return a.form===1&&!first?a.later!:a.blade;
   const value=a.blade*(a.form===2?3.6:first?1.8:.7);
-  return rounded?wholeRate(value):value;
+  return balance===117?wholeRate(value):value;
 }
-export function soulRate(a:Power,rounded=true){
+function soulRate(a:Power,balance:Kit['balance']){
+  if(balance===121)return a.strike;
   const value=a.strike*(a.form===1?2.3:.85);
-  return rounded?wholeRate(value):value;
+  return balance===117?wholeRate(value):value;
 }
 export function shadowRate(a:Power,slot:number,duplicate:boolean,rounded=true){
   const value=(slot===0?a.blade:slot===1?a.guard:slot===2?a.heal:a.ring)*(duplicate?.75:1);
@@ -129,8 +138,8 @@ export function treasureSupport(x:Kit,b:Room,p:Actor,critical:boolean,target:Tar
   switch(i){
     case 0: {
       if(!critical)break;
-      if(f===1){hit('先声',swordRate(a,!e.count,x.balance===117));e.count=1}
-      else if(f===2){if(cycle(e,3))hit('三雷归一',swordRate(a,false,x.balance===117))}
+      if(f===1){hit('先声',swordRate(a,!e.count,x.balance));e.count=1}
+      else if(f===2){if(cycle(e,3))hit('三雷归一',swordRate(a,false,x.balance))}
       else hit('诛仙',a.blade);
       break;
     }
@@ -148,9 +157,9 @@ export function treasureSupport(x:Kit,b:Room,p:Actor,critical:boolean,target:Tar
     case 3:{
       if(r%a.period)break;
       if(!f)hit('摄魂',a.strike);
-      else if(f===1){if(cycle(e,2))hit('群猎',soulRate(a,x.balance===117));else aid.notes.push('群猎潜伏')}
+      else if(f===1){if(cycle(e,2))hit('群猎',soulRate(a,x.balance));else aid.notes.push('群猎潜伏')}
       else if(!cycle(e,2)){
-        const rate=soulRate(a,x.balance===117);
+        const rate=soulRate(a,x.balance);
         hit('借明日',rate);hit('双魂',rate);
       }
       break;
@@ -183,7 +192,7 @@ export function treasureSupport(x:Kit,b:Room,p:Actor,critical:boolean,target:Tar
       if(turn===0&&f===1||turn===2&&f!==1)shadow(a.a,false);
       if(turn===0)shadow(a.b,a.b===a.a);
       function shadow(slot:number,duplicate:boolean){
-        const rate=shadowRate(a,slot,duplicate,x.balance===117);
+        const rate=shadowRate(a,slot,duplicate,x.balance!==undefined);
         switch(slot){
           case 0:hit('剑影',rate);break;
           case 1:

@@ -140,13 +140,14 @@ window.YunAlchemy=function({G,read,tab,tabs,btn,chip,panel,n,put,duration,total,
   }
   function automatic(){
     const s=read(),a=s.paths,level=a.build[3],on=level&&a.autoPill>=0;
-    const capacity=Math.ceil(level/3),harvest=a.crop?0:X.yields(a)[0];
+    const capacity=X.furnaceCapacity(level),upgrade=X.nextFurnaceLevel(level),harvest=a.crop?0:X.yields(a)[0];
     const next=X.autoYield(s,a.herbs+harvest);
     const status=!level?'尚未建造':!on?'已停炉':a.pillTarget&&a.pillTarget<=s.pills[a.autoPill]?'库存已足':!next?'等待灵草':'炼制中';
     return kiln()+`<div class="jBox kilnPanel">
       <div class="craftPreview"><i class="treasure s1" aria-hidden="true"></i><div class="jInfo"><strong>${on?names[a.autoPill]:'自动炼丹'}</strong>
         <small>每枚 ${X.basicHerbs} 株灵草 · 不耗灵石</small></div><strong>${status}</strong></div>
       ${level?`<div class="supplies"><span>每 ${X.harvestMinutes} 分钟最多 <b>${capacity}</b> 枚</span>${on?`<span>下次预计 <b>${next}</b> 枚</span><span>距收成 <b id="harvestClock">${duration(X.harvestIn(a))}</b></span>`:''}</div>`:''}
+      <p class="danGuide">丹炉 1、4、7、10 级每档多炼 1 枚。${upgrade?upgrade+' 级每次最多 '+X.furnaceCapacity(upgrade)+' 枚。':'已达最高档。'}</p>
       <div class="kilnOptions" role="group" aria-label="选择自动丹方">${G.pills.map((p,i)=>
         `<button data-a="x-autoBrew" data-id="${i+1}" aria-pressed="${a.autoPill===i}" ${level?'':'disabled'}>
         ${pill(i)}<strong>${p.name}</strong><small>持有 ${n(s.pills[i])} 枚</small></button>`).join('')}</div>

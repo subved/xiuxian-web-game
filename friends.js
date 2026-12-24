@@ -941,30 +941,50 @@ function create({G,read,travelPanel,travelScene,markSection,btn,popup,close,noti
       tip('每轮自动出手一次。专属优先，冷却中可用传承。切换功法从下一场生效。')+
       tray(act('upgrade',data().party.includes(i)?'培养与战术':'培养道友',i)+act('close','完成',0,'main'))+'</section>');
   }
+  function partyPreview(before,after){
+    return '<span class="yPartyPreview">'+[['攻击','atk'],['防御','def'],['气血','hp']].map(([name,k])=>
+      '<span>'+name+' '+n(before[k])+(after?' → <b>'+n(after[k])+'</b>':'')+'</span>').join('')+'</span>';
+  }
+  function equipmentPreview(i,p,q,full=false){
+    if(p.gear>=10)return '装备等级已满';
+    const gift=B.giftEquipment(p,q);
+    const a=B.companionStats(G,i,p),b=B.companionStats(G,i,{...p,...gift});
+    const info='装备等级 +'+(gift.gear-p.gear)+'（'+p.gear+' → '+gift.gear+' 级）<br>出战系数 · 装备 +'+
+      (b.gear-a.gear)+' 个百分点'+(b.favor>a.favor?'，好感 +'+(b.favor-a.favor)+' 个百分点':'');
+    return full?info+'<br>好感 '+p.points+' → '+gift.points+' · 系数 '+a.percent+'% → '+b.percent+'%'+partyPreview(a,b):info;
+  }
   let shownTraining;
   function trainingRow(i,from){
-    const rank=get(i).skill,cost=B.skillPrice(rank),rose=from!=null&&rank>from;
+    const p=get(i),rank=p.skill,cost=B.skillPrice(rank),rose=from!=null&&rank>from;
+    const a=B.companionStats(G,i,p),b=cost?B.companionStats(G,i,{...p,skill:rank+1}):null;
+    const preview=b?'下一重 · 出战系数 '+a.percent+'% → '+b.percent+'%（+'+(b.percent-a.percent)+' 个百分点）':
+      '已满重 · 出战系数 '+a.percent+'%';
     const prefs=rose&&fxPrefs?.();
     const animate=rose&&!document.hidden&&!read().reduced&&!prefs?.reduced&&!prefs?.eco;
     const steps=Array.from({length:B.trainingPrices.length+1},(_,k)=>
       '<i class="'+(k<rank?'filled':'')+(rose&&k===rank-1?' newest':'')+'"></i>').join('');
     const price=act('spend',cost?cost+' 残页':'已满重',i,'',!cost||data().shards<cost);
     const ranks=rose?from+' 重 → <b>'+rank+' 重</b>':rank+' 重';
-    const label=rose?(cost?'功法精进':'功法圆满')+' · 残页 −'+B.skillPrice(from):'每重提升道友出战属性，上限 10 重';
+    const label=rose?(cost?'功法精进':'功法圆满')+' · 残页 −'+B.skillPrice(from)+'<br>':'';
     return `<div class="yRow yTraining${cost?'':' mastered'}${animate?' imprinted':''}">
       <div role="status"><strong>${N[i].skill}<span>${ranks}</span></strong>
-        <span class="ySkillMarks" aria-hidden="true">${steps}</span><small>${label}</small></div>${price}</div>`;
+        <span class="ySkillMarks" aria-hidden="true">${steps}</span><small>${label}${preview}</small></div>${price}</div>
+      <div class="yPartyQuote">${partyPreview(a,b)}
+        <details><summary>出战系数明细</summary>基础 85% · 资质 +${a.aptitude}% · 好感 +${a.favor}% · 装备 +${a.gear}% · 专属 +${a.skill}%
+          <br>装备每级、专属每重各加 4 个百分点。${a.nextFavor?'好感达到 '+a.nextFavor+' 时再加 1 个百分点。':'好感加成已满。'}</details>
+      </div>`;
   }
   function upgrade(i,previousSkill){
     const p=get(i),b=data();
     if(!p)return;
     detail=i;
     const level=B.levelPrice(p.lv);
+    const steps=level?partyPreview(B.companionStats(G,i,p),B.companionStats(G,i,{...p,lv:p.lv+1})):'';
     const effect=p.need===2?'，同时疗伤':p.need===1?'，不消耗清心丹':'';
     shownTraining={i,skill:p.skill,lv:p.lv,need:p.need};
     open(N[i].name+' · 培养',row(thumb(i)+G.rank(p.lv),'勋章 '+b.medals+' · 残页 '+b.shards,act('profile','拜访',i))+
       card(companionLine(i)+trainingRow(i,previousSkill)+
-      allyHelp(i,p)+row('道友突破',level?'提升至'+G.rank(p.lv+1)+effect:'境界圆满',
+      allyHelp(i,p)+row('道友突破',level?'提升至'+G.rank(p.lv+1)+effect+steps:'境界圆满',
         act('spend',level?(p.need?'或用 ':'')+level+' 勋章':'已满级',100+i,'',!level||b.medals<level))+
       row('金缕锦衣','专属金饰与立绘衣色',act('spend',p.style?'已穿戴':'6 勋章',500+i,'',p.style||b.medals<6)))+
       (b.party.includes(i)?heading('战术偏好')+tray(B.strategies.map((t,k)=>act('strat',t,i*10+k,b.strategy[i]===k?'sel':'')).join(''))+
@@ -2059,9 +2079,9 @@ function create({G,read,travelPanel,travelScene,markSection,btn,popup,close,noti
       if(id===5||id===8)return open(id===8?'两心相约':'结伴游历',tip('选一处想去的地方。'+(eligible(i)?'游历和约会各有一次机会。':''))+
         tray(B.places.map((l,k)=>act('travel',l+(B.bit(p.visits,k)?' · 去过':''),id*10+k)).join('')));
       if(id===12){
-        const items=G.recycleList(s).filter(g=>!g.pins?.length);
+        const items=G.recycleList(s).filter(g=>g.q<5&&!g.pins?.length);
         return open('赠送闲置装备',tip('只显示可分解的备用装备。赠送后物品移出行囊，永久增加同伴装备等级。当前 '+p.gear+' / 10。')+
-          (items.map(g=>row(safe(G.itemName(g)),'装备等级 +'+(g.q>=3?2:1),act('equipAsk','选中',g.id,'',p.gear>=10))).join('')||tip('暂无可赠装备。')));
+          (items.map(g=>row(safe(G.itemName(g)),equipmentPreview(i,p,g.q),act('equipAsk','选中',g.id,'',p.gear>=10))).join('')||tip('暂无可赠装备。')));
       }
       const chatted=B.bit(p.acts,0);
       const msg=B.act(s,i,id);
@@ -2078,7 +2098,12 @@ function create({G,read,travelPanel,travelScene,markSection,btn,popup,close,noti
       if(msg)open(B.places[id%10],cg(i,1)+tip(msg)+B.followUp(s,i).map(k=>heading(letterText(k)[0])+prose(letterText(k)[4+b.memories[k]%2])).join('')+(tale(i)?'<blockquote>「'+tale(i).day[scenes[activity]]+'」</blockquote>':'')+
         (activity===8?whisperLink(i,0):'')+act('close','回山',0,'main'));return;
     }
-    case 'equipAsk':return open('确认赠送',tip('赠送给'+r.name+'后装备将离开行囊，无法取回。')+tray(act('close','取消')+act('equip','确认赠送',id,'main')));
+    case 'equipAsk':{
+      const item=G.recycleList(s).find(g=>g.id===id&&g.q<5);
+      if(!item||p.gear>=10||B.bit(p.acts,12)||p.points<200)return notify('该装备已不可赠送');
+      return open('确认赠送',card(row(safe(G.itemName(item)),equipmentPreview(i,p,item.q,true)))+
+        tip('赠送给'+r.name+'后装备将离开行囊，无法取回。')+tray(act('close','取消')+act('equip','确认赠送',id,'main')));
+    }
     case 'equip':{const before=p.points,ok=B.equip(s,i,id,G.recycleList(s));close();notify(ok?'已赠送装备 · 好感 +'+(p.points-before):'该装备已不可赠送');return}
     case 'aid':
       if(page===5&&i===id&&p?.need)return assistAlly(i,p.need,false);

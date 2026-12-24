@@ -61,7 +61,7 @@ function create(G){
     // The animal has no sect, equipment, companions or pills. Its aptitude is
     // already in p.arts. Use the same skill rank, resonance and casting code.
     const owner={active:c.arts,known:G.spells.map(()=>1),fate:{apt:G.schools.map(()=>0)}};
-    return {balance:117,stats:p,active:c.arts.slice(),sect:-1,relics:[false,false,false,false],
+    return {balance:121,stats:p,active:c.arts.slice(),sect:-1,relics:[false,false,false,false],
       factors:G.spells.map(sp=>Math.round(G.skillFactor(owner,sp.id,p,link)*1000)),
       kit:{companion:-1,style:-1,artifact:-1,origin:-1,passive:{},art:{}}};
   }

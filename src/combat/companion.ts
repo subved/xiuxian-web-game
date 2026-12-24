@@ -55,15 +55,18 @@ const talents:Talent[]=[
   talent([[3,'青竹灵息'],[17,'灵篁护心'],[4,'缚影青藤']],3,'竹露','出手时气血比例最低者无盾',
     (_m,_u,v)=>!v.guard,{heal:3},{guard:4,heal:3})
 ];
+export const signaturePercent=(role:number)=>role===0?215:role===7?280:155;
 const signatures=[
   '以剑气重创敌方','为保护目标加盾，盾量为自身气血上限的 24%',
   '复生一名未复生过的队员，若无需复生则为危者回复 31% 气血','尝试封招',
   '给全队每人附加自身气血上限 9% 的护盾','使敌方中毒三轮','驱灵追加攻击','耗自身气血上限的 7% 发动重击，至少留 1 点气血'
 ];
 function signatureText(id:number) {
-  if(id===8)return '使敌方灼烧三轮';
-  const description=signatures[roster[id]!.role]!;
-  return id===9||id===10?description+'，使敌方虚弱两轮':description;
+  const role=roster[id]!.role;
+  const description=id===8?'使敌方灼烧三轮':signatures[role]!;
+  const power='造成攻击的 '+signaturePercent(role)+'% 伤害';
+  const effect=role===0?power:role===7?description+'，'+power:description;
+  return effect+(id===9||id===10?'，使敌方虚弱两轮':'');
 }
 const rate=.75;
 type Art=World['spells'][number];

@@ -2,7 +2,7 @@ import {bossPlans} from './boss-plans';
 export {bossPlans,usesBossPlan,setBossPlan} from './boss-plans';
 import {openingDelay} from '../combat/companion';
 import {roster,links,strategies} from './roster';
-import {add,bit,bonds,bossDay,worldRemaining,worldLimit,teamLevel,type Character,type World,type Unit,type Match,type Friend} from './model';
+import {add,bit,bonds,bossDay,worldRemaining,worldLimit,type Character,type World,type Unit,type Match,type Friend} from './model';
 import {formations,prepare,finishFormation} from '../combat/formation';
 export {formations,formationInfo,floorFor,week,formationStats} from '../combat/formation';
 import {recallWin} from './memories';
@@ -80,6 +80,31 @@ export function combo(s:Character,ids:number[]){
   const linked=links.findIndex(([a,c],k)=>bit(b.joints,k)&&ids.includes(a)&&ids.includes(c));
   return b.partners.some(m=>ids.includes(m.id)&&b.people[m.id]!.points>=1000)?-2:linked;
 }
+// Attack differs from HP/defense because the previous realm anchor also
+// included a flat level term. Each step replaces (never adds to) the first.
+// Columns: ordinary, entering ranks 4, 7 and 9. Units: points of rank 1.
+const attackSteps=[
+  [24,30,55,70],[17,25,45,45],[15,20,40,40],
+  [14,20,30,40],[13,20,30,35],[14,15,25,35],
+  [13,15,30,30],[13,15,25,30],[13,15,25,30]
+] as const;
+function attackBase(G:World,lv:number){
+  const rank=lv%9+1,first=lv-rank+1;
+  const [step,four,seven,nine]=attackSteps[first/9]!;
+  let percent=100;
+  for(let i=2;i<=rank;i++)percent+=i===4?four:i===7?seven:i===9?nine:step;
+  return (26+2.5*first)*G.Road.rankPower(first)*percent/100;
+}
+// The same quote powers a gift, an upgrade preview and a new battle.
+// Round each independent percentage source, then round the final stats only.
+export function companionStats(G:World,id:number,p:Pick<Friend,'lv'|'gear'|'skill'|'points'>){
+  const r=roster[id]!,power=G.Road.rankPower(p.lv);
+  const aptitude=Math.round(r.apt/5),favor=Math.round(p.points/40),gear=p.gear*4,skill=p.skill*4;
+  const percent=85+aptitude+favor+gear+skill,scale=percent/100;
+  return {aptitude,favor,gear,skill,percent,nextFavor:favor<25?favor*40+20:null,
+    hp:Math.round((r.role===1?340:210)*power*scale),
+    atk:Math.round(attackBase(G,p.lv)*scale),def:Math.round(7*power*scale)};
+}
 export function begin(G:World,s:Character,kind:number,target:number,legacyLevel=0,drill=false,formation?:number){
   const world=kind===0&&formation===undefined;
   const difficulty=world?trialLevel:0;
@@ -103,9 +128,8 @@ export function begin(G:World,s:Character,kind:number,target:number,legacyLevel=
   // matches are never configured by the two boss preferences.
   const plans=world||kind===4?bossPlans(s,kind,target):ids.map(i=>b.strategy[i]!);
   for(const [slot,i] of ids.entries()){
-    const p=b.people[i]!,r=roster[i]!,lvl=teamLevel(s,i);
-    const power=1.099**lvl,scale=(.85+r.apt/500+p.points/4000+p.gear*.035+p.skill*.045);
-    team.push(unit(i,(r.role===1?340:210)*power*scale,(26+2.5*lvl)*power*scale,7*power*scale,r.role,plans[slot]!,p));
+    const p=b.people[i]!,{hp,atk,def}=companionStats(G,i,p);
+    team.push(unit(i,hp,atk,def,roster[i]!.role,plans[slot]!,p));
   }
   // Sparring opponents retain their own scaling, independent of party members.
   const lv=kind===0?bossLevel(target):kind===3?Math.min(80,Math.max(b.people[target]!.lv,s.lv-6)):s.lv;

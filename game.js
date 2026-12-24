@@ -9,11 +9,12 @@ const n=value=>Math.floor(value).toLocaleString('en-US');
 // Only the label changes unit. XP and ETA still use the engine's precise rate.
 function paceText(rate,delta=false){
   const perMinute=Math.abs(rate)*60;
-  const hourly=delta&&perMinute<1;
-  const amount=hourly?perMinute*60:perMinute;
+  const small=delta&&perMinute<1;
+  const amount=small?perMinute*10:perMinute;
   const rounded=Math.round(amount+1e-8);
   const sign=delta?(rate<0?'−':'+'):'';
-  return (Math.abs(rounded-amount)>1e-8?'约':'')+sign+n(rounded)+(hourly?'/小时':'/分钟');
+  if(small)return '每分钟'+(rate<0?'减少':'增加')+'不足 1，10 分钟约'+sign+n(rounded);
+  return (Math.abs(rounded-amount)>1e-8?'约':'')+sign+n(rounded)+'/分钟';
 }
 const short=x=>x<10000?n(x):x<1e8?+(x/1e4).toFixed(1)+'万':+(x/1e8).toFixed(1)+'亿';
 const sum=a=>a.reduce((p,v)=>p+v,0);
@@ -967,13 +968,13 @@ function rankSchedule(c){
   const rows=Array.from({length:9},(_,i)=>{
     const lv=start+i;
     const status=lv<s.lv?'已突破':lv>s.lv?'未到达':lv===G.MAX?'已满级':G.ready(s)?'已圆满':'修炼中';
-    return `<tr${s.lv===lv?' aria-current="step"':''}><th scope="row">${G.rank(lv).slice(2)}</th><td>${lv===G.MAX?'—':n(G.need(lv))}</td><td>${status}</td></tr>`;
+    return `<tr${s.lv===lv?' aria-current="step"':''}><th scope="row">${G.rank(lv).slice(2)}</th><td>${lv===G.MAX?'—':n(G.need(lv))}</td><td>${R.rankPercent(lv)}%</td><td>${lv===G.MAX?'—':n(R.baseMinute(lv))}</td><td>${status}</td></tr>`;
   });
   const hint=last?'渡劫八重修为圆满，即可升至九重满级。':
     `九重修为圆满且满足破境条件后，可在九境图中手动突破至${G.realms[c+1]}期。多余修为留到下一重。`;
   return `<details class="rankSchedule"><summary>九重修为明细</summary>
-    <table class="tierTable"><thead><tr><th>${G.realms[c]}</th><th>所需修为</th><th>进度</th></tr></thead><tbody>${rows.join('')}</tbody></table>
-    <p class="jNote">${hint}</p></details>`;
+    <table class="tierTable"><thead><tr><th>${G.realms[c]}</th><th>所需修为</th><th>三围</th><th>静修/分</th><th>进度</th></tr></thead><tbody>${rows.join('')}</tbody></table>
+    <p class="jNote">攻防气血按本境一重的基础值计算。升至四重加 15 个百分点，七、九重各加 25，其余各加 10。静修为每分钟基础修为。${hint}</p></details>`;
 }
 function drawRoad(){
   const c=roadPage,ch=R.chapters[c],max=s.lv===G.MAX;
@@ -1340,10 +1341,15 @@ function spellText(sp,sect=s.sect){
   return parts.join('，')+'。';
 }
 function nextSpellText(sp,rank){
+  const now=G.spellPreview(s,sp.id,s.sect,rank);
   const fx=G.spellPreview(s,sp.id,s.sect,rank+1);
-  const parts=['下一重伤害 '+asPct(1+fx.mul)];
-  if(sp.heal)parts.push('回复 '+asPct(fx.heal));
-  if(sp.burn)parts.push('每回合灼烧 '+asPct(fx.burn));
+  const change=key=>{
+    const points=+((fx[key]-now[key])*100).toFixed(1);
+    return points?'（+'+points+' 个百分点）':'（本重不变）';
+  };
+  const parts=['下一重伤害 '+asPct(1+fx.mul)+change('mul')];
+  if(sp.heal)parts.push('回复 '+asPct(fx.heal)+change('heal'));
+  if(sp.burn)parts.push('每回合灼烧 '+asPct(fx.burn)+change('burn'));
   return parts.join(' · ');
 }
 function aptLine(i){
@@ -1445,6 +1451,16 @@ function paceHint(f){
   if(!f.wait)return G.atGate(s)?'修为已满，可查看破境条件':'修为圆满，可升重';
   return '还差 '+n(Math.ceil(f.remaining))+' 修为，提升静修速度可提前圆满';
 }
+function growthHint(){
+  if(s.lv>=G.MAX)return '';
+  // Compare equipped stats at the same instant. Do not consume a dose,
+  // clear a gate, spend XP or change the current battle's frozen loadout.
+  const lv=s.lv+1,after={...s,lv},base=G.stats(s),next=G.stats(after);
+  const stats=['atk','def','hp'].map((key,i)=>['攻击','防御','气血'][i]+' '+n(base[key])+' → '+n(next[key]));
+  const step=G.atGate(s)?'突破后以新境为基准':'基础攻防气血 +'+(R.rankPercent(lv)-R.rankPercent(s.lv))+' 个百分点';
+  const pace=lv===G.MAX?'圆满后停止静修':'静修 '+paceText(G.rate(after));
+  return '<h4>升至'+G.rank(lv)+' · '+step+'</h4><small class="paceNote">'+stats.join('　')+'<br>'+pace+' · 按当前配装和药效估算</small>';
+}
 function drawRates(){
   const f=G.forecast(s),max=s.lv===G.MAX;
   const reserve=s.queuedPills?'<div class="rateRow"><span>聚灵丹 · 待服 '+s.queuedPills+' 枚</span><b>下次 '+duration(s.buffs[0]-s.clock)+'</b></div>':'';
@@ -1457,6 +1473,7 @@ function drawRates(){
       <div class="paceTimes"><span>本重所需<b>${n(G.need(s.lv))}</b></span><span>${f.remaining?'当前修为':'结余修为'}<b>${n(f.remaining?s.xp:s.xp-G.need(s.lv))}</b></span></div>
       <div class="rateRow total"><strong>本重圆满</strong><b>${f.wait?'约 '+shortTime(f.wait):'已圆满'}</b></div>
       <small class="paceNote">按当前配装估算，计入现有药效和待服聚灵丹，未计战斗和破境材料。</small>
+      ${growthHint()}
       <h4>常驻加成 · +${f.pct}%</h4>
       <div class="rateRow"><span>境界基础</span><b>${paceText(R.baseRate(s.lv))}</b></div>
       ${f.sources.map(([name,v])=>`<div class="rateRow"><span>${name}</span><b>+${v}%</b></div>`).join('')}

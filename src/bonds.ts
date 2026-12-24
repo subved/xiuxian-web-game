@@ -108,7 +108,7 @@ function validFight(m:M.Match,b:M.Bonds){
       if(m.teamDamage!==m.team.reduce((sum,u)=>sum+(u?.dealt??0),0)||m.team.length<2||
         m.difficulty!==P.trialLevel||typeof m.drill!=='boolean')return false;
     }else if(!hunt&&m.rules!==56&&m.rules!==65)return false;
-    if(!a||a.balance!==undefined&&a.balance!==117||a.balance!==a.kit?.balance||
+    if(!a||a.balance!==undefined&&a.balance!==117&&a.balance!==121||a.balance!==a.kit?.balance||
       !num(a.sect,4,-1)||!Array.isArray(a.active)||a.active.length>3||
       !a.active.every(i=>num(i,24))||!unique(a.active)||!vec(a.cd,25,10)||!vec(a.factors,25,100000)||
       a.ember!==undefined&&(!a.ember||!num(a.ember.turns,2,1)||!num(a.ember.damage,1e12,1)))return false;
@@ -270,10 +270,14 @@ export function spend(s:M.Character,k:number,i:number){
   if(k===5&&p&&b.medals>=6&&!p.style){b.medals-=6;p.style=1;return true}
   return false;
 }
+export function giftEquipment(p:M.Friend,q:number){
+  return {gear:Math.min(10,p.gear+(q>=3?2:1)),points:p.points+M.change(p,10)};
+}
 export function equip(s:M.Character&{bag:{id:number;locked:boolean;q:number;forge?:number}[]},i:number,id:number,available:{id:number}[]){
   const p=M.bonds(s).people[i],item=s.bag.find(o=>o.id===id);
   if(!p||p.points<200||p.gear>=10||M.bit(p.acts,12)||!item||item.locked||item.forge||item.q>=5||!available.some(x=>x.id===id))return false;
-  s.bag.splice(s.bag.indexOf(item),1);p.gear=Math.min(10,p.gear+1+Number(item.q>=3));p.acts|=1<<12;M.add(p,10);return true;
+  Object.assign(p,giftEquipment(p,item.q));
+  s.bag.splice(s.bag.indexOf(item),1);p.acts|=1<<12;return true;
 }
-Object.assign(globalThis,{YunBonds:{...R,...M,...C,...P,...Letters,stories,interludes,validate,reconcile,trainingPrices,skillPrice,levelPrice,spend,equip,
+Object.assign(globalThis,{YunBonds:{...R,...M,...C,...P,...Letters,stories,interludes,validate,reconcile,trainingPrices,skillPrice,levelPrice,spend,equip,giftEquipment,
   companionInfo,companionEffect,bossGuide,bossTell,halfGuide,halfMove}});

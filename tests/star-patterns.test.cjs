@@ -155,7 +155,7 @@ test('新版角木蛟按 1.5%、2%、3% 破盾。旧战读档保留盾量、反�
   for(const old of [false,true]){
     let s=team(1);
     const q=s.bonds.raid;
-    assert.equal(q.magic.balance,117);
+    assert.equal(q.magic.balance,121);
     if(old){delete q.magic.balance;delete q.magic.kit.balance}
     tick(s,2);
     const rates=old?[16,22,28]:[15,20,30];
@@ -173,5 +173,20 @@ test('新版角木蛟按 1.5%、2%、3% 破盾。旧战读档保留盾量、反�
       assert.throws(()=>resume(invalid));
       m.team[1].atk=1e7;tick(s,m.turn+3);
     }
+  }
+});
+
+test('三珠天劫新战 130%，117 与更早已开战快照保留 132%，预告与出手一致',()=>{
+  const s=team(2);
+  tick(s,5);
+  for(const version of [121,117,undefined]){
+    const book=s.bonds.raid.magic;
+    if(version)book.balance=book.kit.balance=version;
+    else{delete book.balance;delete book.kit.balance}
+    const m=resume(s).bonds.raid,value=version===121?30:32;
+    assert.ok(B.bossTell(m).hint.includes('增强 '+value+'%'));
+    assert.ok(B.bossGuide(4,2,m).includes('+'+value+'%'));
+    m.turn++;
+    assert.equal(B.starStrike(m),(100+value)/100);
   }
 });

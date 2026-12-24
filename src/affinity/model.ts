@@ -7,7 +7,7 @@ export interface Character {
   bonds?:Bonds; romanceTarget:keyof typeof romanceTargets;
 }
 export interface Magic {
-  balance?:117;
+  balance?:117|121;
   divinity?:import('../combat/divinity').Divinity;
   active:number[];sect:number;factors:number[];cd:number[];
   stats?:{hp:number;atk:number;def:number;crit:number;critDmg:number};
@@ -20,6 +20,7 @@ export interface ArtCue {
 }
 export interface Cast {id?:number;frozen?:boolean;cost?:number;arts?:ArtCue;damage:number;heal:number;guard:number;reflect:number;thorns:number;stun:boolean;critical:boolean;notes:string[]}
 export interface World {
+  Road:{rankPower(lv:number):number};
   Furnace?:{see(s:Character,name:string):void;challenge(s:Character,name:string):void};
   partyArts(s:Character):Magic;
   raidGuard(book:Magic,hero:Unit,turn:number,move:boolean,rage:boolean):Defense;
@@ -96,6 +97,9 @@ export function legacyBalance(m?:Match){
   const book=m?.magic??m?.archived;
   return !!book&&book.balance===undefined;
 }
+// The 117 spell/guard rules are unchanged. Only encounters opened with
+// the new party table use the revised ally and boss damage coefficients.
+export const legacyParty=(m?:Match)=>!!m&&(m.magic??m.archived)?.balance!==121;
 export function create(s:Character){
   return {version:2,day:today(s.clock),hours:0,elapsed:0,serial:0,people:roster.map(()=>null as Friend|null),
     gifts:roster.slice(0,12).map(()=>1),mail:[] as Mail[],partner:-1,partners:[] as Marriage[],

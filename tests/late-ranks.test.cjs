@@ -18,7 +18,7 @@ test('金丹至渡劫的 62 档价格对应逐渐增加的参考时长，九重�
   let previous=curve.minutes[17];
   for(let lv=18;lv<G.MAX;lv++){
     const minutes=curve.minutes[lv];
-    const old=Math.round(curve.originalMinutes[lv]*60*R.baseRate(lv)*curve.factor(lv));
+    const old=curve.originalPrices[lv];
     assert.equal(G.need(lv),Math.round(old*curve.percent(lv)/100));
     assert.ok(minutes>previous,G.rank(lv));
     if(lv%9)assert.ok(minutes-previous<=60,G.rank(lv));

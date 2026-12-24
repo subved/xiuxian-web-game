@@ -147,7 +147,10 @@ test('组队传递合参及剑影事件，读档后追击一次，动画信息�
 });
 
 test('道友攻防气血只取自身境界，世界首领、七宿悬赏、通天塔变阵不受主角上下六重限制',()=>{
-  for(const lv of [0,2,3,9,15,16,62,73,74,80]){
+  // Current realm attack and defense/HP percentages, including the 4/7/9 jumps.
+  const samples=[[0,100,100],[2,148,120],[3,178,135],[9,100,100],[15,238,180],[16,255,190],
+    [62,240,215],[73,113,110],[74,126,120],[80,235,215]];
+  for(const [lv,attack,body] of samples){
     const base=team(2,80);
     base.bonds.people[0].lv=lv;
     assert.equal(B.teamLevel(base,0),lv);
@@ -167,9 +170,12 @@ test('道友攻防气血只取自身境界，世界首领、七宿悬赏、通�
     };
     const reference=open(Math.max(lv,9),'world');
     const p=base.bonds.people[0],r=B.roster[0];
-    const scale=.85+r.apt/500+p.points/4000+p.gear*.035+p.skill*.045;
-    const val=n=>Math.round(n*1.099**lv*scale);
-    assert.deepEqual(reference,{max:val(r.role===1?340:210),atk:val(26+2.5*lv),def:val(7)});
+    const start=lv-lv%9,scale=1.13; // 85 + 19 aptitude + 5 favor + 4 skill
+    const val=(n,pct)=>Math.round(n*1.099**start*pct/100*scale);
+    assert.deepEqual(reference,{max:val(r.role===1?340:210,body),atk:val(26+2.5*start,attack),def:val(7,body)});
+    const preview=B.companionStats(G,0,p);
+    assert.equal(preview.percent,113);
+    assert.deepEqual(reference,{max:preview.hp,atk:preview.atk,def:preview.def});
     for(const hero of [9,80])for(const kind of ['world','star','tower'])
       assert.deepEqual(open(hero,kind),reference);
   }
@@ -197,4 +203,60 @@ test('历史协战属性快照可续战，下一场按道友实际境界出战�
   assert.equal(a.bonds.raid.team.length,1);
   assert.equal(a.bonds.raid.max,b.bonds.raid.max);
   assert.equal(a.bonds.raid.power,b.bonds.raid.power);
+});
+
+test('道友按资质、好感分别取整，装备和专属每级各四点，双满共八十点',()=>{
+  for(const r of B.roster){
+    for(const points of [200,219,220,259,260,800,979,980,1000]){
+      const read=(gear,skill)=>B.companionStats(G,r.id,{lv:0,gear,skill,points});
+      const v=read(0,1),cap=read(10,10);
+      assert.equal(v.aptitude,Math.round(r.apt/5));
+      assert.equal(v.favor,Math.round(points/40));
+      assert.equal(v.nextFavor,points<980?40*v.favor+20:null);
+      assert.equal(v.percent,85+v.aptitude+v.favor+4);
+      assert.equal(read(1,1).percent,v.percent+4);
+      assert.equal(read(0,2).percent,v.percent+4);
+      assert.equal(cap.percent,85+v.aptitude+v.favor+80);
+      assert.equal(cap.hp,Math.round((r.role===1?340:210)*(cap.percent/100)));
+    }
+  }
+});
+test('赠装与精进预览和下一战一致，九级赠玄品、仙品只升一级，另计好感跨档',()=>{
+  const s=team(2,80),a=s.bonds.people[0];
+  Object.assign(a,{lv:0,skill:8,gear:9});s.bonds.shards=50;
+  s.equip[0]=G.makeRelic(s,8,0,()=>.5);
+  s.bag=[3,4].map(q=>G.makeGear(s,0,0,q,()=>.5));
+  const p=ui({[key]:JSON.stringify(s)}),text=()=>p.document.getElementById('popup').textContent;
+  p.click('#nav-bonds');p.click('profile',0);p.click('daily',12);
+  assert.equal(text().match(/装备等级 \+1（9 → 10 级）/g).length,2);
+  assert.doesNotMatch(text(),/装备等级 \+2/);
+  assert.match(text(),/装备 \+4 个百分点，好感 \+1 个百分点/);
+  p.click('equipAsk',s.bag[0].id);
+  assert.match(text(),/好感 210 → 220 · 系数 177% → 182%/);
+  assert.match(text(),/攻击 46 → 47.*防御 12 → 13.*气血 372 → 382/);
+  p.click('equip',s.bag[0].id);
+  assert.equal(p.state().bonds.people[0].gear,10);
+  assert.equal(p.state().bonds.people[0].points,220);
+  p.click('#nav-zones');p.click('page',3);p.click('upgrade',0);
+  assert.match(text(),/182% → 186%（\+4 个百分点）/);
+  assert.match(text(),/攻击 47 → 48.*防御 13 → 13.*气血 382 → 391/);
+  p.click('spend',0);
+  const next=reload(p.state());
+  assert.ok(B.begin(G,next,0,8));
+  const u=next.bonds.raid.team[1];
+  assert.deepEqual([u.atk,u.def,u.max],[48,13,391]);
+});
+test('剑修与魔修专属按 215% 和 280% 结算，同心合击 115%，历史开战快照不变',()=>{
+  for(const [id,was,now] of [[0,2139,2150],[11,2790,2800]])for(const prior of [false,true]){
+    const s=role(80);s.clears.fill(1);
+    B.meet(s,id);Object.assign(s.bonds.people[id],{lv:80,chapter:3,points:210});
+    assert.ok(B.join(s,id));assert.ok(B.begin(G,s,0,6,0,true));
+    const m=s.bonds.raid,u=m.team[1];
+    if(prior)m.magic.balance=m.magic.kit.balance=117;
+    u.arts.cd[0]=0;u.atk=m.team[0].atk=1000;m.charge=3;m.pair=-2;
+    assert.ok(B.turn(G,s));
+    assert.equal(u.dealt,prior?was:now);
+    assert.equal(m.tally.damage,prior?2280:2300);
+    assert.ok(B.companionInfo(G,id).signatureText.includes(now/10+'%'));
+  }
 });

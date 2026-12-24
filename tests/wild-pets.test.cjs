@@ -151,3 +151,17 @@ test('灵兽园分栏、回忆文本、切招、确认放归和普通灵卵入�
   go('askRelease',i);go('releaseWild',1,'#popup');
   assert.equal(p.state().paths.pets.length,9);assert.match(sheet().textContent,/捕捉灵卵/);
 });
+
+test('奇遇宠进化后 19 升 20 时，预览含同心，培养实得与预测一致',()=>{
+  const s=owner(),i=companion(s);s.lv=36;
+  Object.assign(s.paths.pets[i],{power:80,growth:110,lv:19,xp:400,evo:true});
+  const p=ui({[key]:JSON.stringify(s)});
+  p.click('#nav-journey');p.click('#sheet [data-a=x-go][data-id="2"]');
+  const forecast=p.document.querySelector('.petTrain').textContent;
+  assert.match(forecast,/培养一次 → 20 级 · 经验 25 \/ 500.*含同心 \+15%/);
+  const hit=s=>Math.round(G.stats(s).atk*X.combatKit(s).pet).toLocaleString('en-US');
+  const before=hit(p.state());
+  p.click('#sheet [data-a=x-feed]');
+  assert.equal(p.state().paths.pets[i].lv,20);
+  assert.ok(forecast.includes(before+' → '+hit(p.state())));
+});

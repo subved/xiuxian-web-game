@@ -1,9 +1,11 @@
-import {legacyBalance,type Match,type Unit} from '../affinity/model';
+import {legacyBalance,legacyParty,type Match,type Unit} from '../affinity/model';
 import {roster} from '../affinity/roster';
 
 // Legend is a snapshot taken at the start of a new world battle. Old fights
 // (including already-paid retries and paused trials) keep the old rotation.
 // Only the three bounded counters survive a save. An action is ephemeral.
+const turtle=(m?:Match)=>legacyParty(m)?{rage:122,base:128,shield:42}:{rage:120,base:130,shield:40};
+const timeBonus=(m?:Match)=>legacyParty(m)?14:15;
 const rootRates=[0,1,1.5,2.5] as const;
 const rootPercent=(m:Match,n:number)=>legacyBalance(m)?n*8/10:rootRates[n]!;
 const soulPercent=(m?:Match)=>legacyBalance(m)?1.8:2;
@@ -19,6 +21,11 @@ export function worldGuide(id:number,m?:Match){
   if(id===0)return '每四轮生出三条树根，'+(legacyBalance(m)?'每条每轮回复 0.8%':
     '剩 1 / 2 / 3 根时每轮合计回复 '+rootRates.slice(1).join('% / ')+'%')+' 气血。道友「先清小怪」可逐条断根，清光后本体多受 12% 伤害。';
   if(id===3)return '三轮一次引魂，亡魂归位回复 '+soulPercent(m)+'% 气血。两次行动内封招、打断绝招或抵消天威可驱散。三成血进入幽冥领域，双方损血。';
+  if(id===4){
+    const {rage,base,shield}=turtle(m);
+    return descriptions[id]+'落山威力为 '+base+'% 加上 '+shield+'% × 余盾比例，弃甲后威力为 '+rage+'%。';
+  }
+  if(id===5)return descriptions[id]+'时轮崩解每点气势提高 '+timeBonus(m)+'% 威力。';
   return descriptions[id]??'';
 }
 const title=(name:string,hint:string,value:string,hot=false)=>({name,hint,value,hot});
@@ -183,7 +190,7 @@ export function prepareWorld(m:Match,stopped:boolean,blocked:boolean,reserved:bo
       if(!stopped&&t%3===0){l.stack=2;log('引魂 · 两次行动后回复气血')}
       break;
     case 4:
-      if(l.phase){effect.all=true;effect.scale=1.22;effect.name='弃甲狂攻';break}
+      if(l.phase){effect.all=true;effect.scale=turtle(m).rage/100;effect.name='弃甲狂攻';break}
       l.stack=t%4;
       if(t%4===1&&!stopped){
         m.shield=Math.round(m.max*.15);effect.name='负山凝甲';
@@ -192,7 +199,8 @@ export function prepareWorld(m:Match,stopped:boolean,blocked:boolean,reserved:bo
       if(t%4===2&&!reserved){effect.stagger=true;effect.name='负山蓄势';if(!stopped)log('负山蓄势 · 本轮不攻击')}
       if(t%4===0){
         if(m.shield){
-          effect.all=true;effect.scale=1.28+.42*Math.min(1,m.shield/Math.round(m.max*.15));effect.name='山岳倾覆';
+          const {base,shield}=turtle(m);
+          effect.all=true;effect.scale=base/100+shield/100*Math.min(1,m.shield/Math.round(m.max*.15));effect.name='山岳倾覆';
           if(!stopped)log('山岳倾覆 · 余盾 '+m.shield+'，撞击全队');
         }else{
           effect.stagger=!reserved;effect.scale=0;effect.name='破甲失衡';
@@ -208,7 +216,7 @@ export function prepareWorld(m:Match,stopped:boolean,blocked:boolean,reserved:bo
           log('夺回光阴 · 气势 +'+(m.charge-prior));
           l.aux=l.stack=0;
         }else if(!--l.aux){
-          effect.scale=1+.14*l.stack;effect.name='时轮崩解';
+          effect.scale=1+timeBonus(m)/100*l.stack;effect.name='时轮崩解';
           log('时轮崩解 · 消耗气势 '+l.stack+' 加重一击');l.stack=0;
         }
       }

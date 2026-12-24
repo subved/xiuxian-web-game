@@ -202,17 +202,25 @@ test('组队中途读档保留器灵计数，切换法宝不干扰本场，伪�
 test('旧战沿用原剑气、兽魂和器影精度，重开后使用新数值',()=>{
   const s=hero(0,1);assert.equal(G.start(s,0),'');
   const f=s.run.fighter;
-  assert.equal(f.kit.balance,117);
+  assert.equal(f.kit.balance,121);
+  const bad=structuredClone(s);
+  delete bad.run.fighter.kit.art.later;
+  assert.throws(()=>reload(bad));
   f.kit.balance=118;assert.throws(()=>reload(s));
-  delete f.balance;delete f.kit.balance;f.kit.art.blade=1.215;
+  delete f.balance;delete f.kit.balance;delete f.kit.art.later;f.kit.art.blade=1.215;
   const t=reload(s),st={atk:10000,hp:10000};
   const hit=(f,turn=1)=>X.support(f,{round:turn,turn,hp:st.hp,cd:f.cd},st,true,{}).damage;
   assert.equal(hit(t.run.fighter),21870);
   assert.equal(hit(t.run.fighter,2),8505);
+  f.balance=f.kit.balance=117;
+  const rounded=reload(s).run.fighter;
+  assert.equal(hit(rounded),21900);
+  assert.equal(hit(rounded,2),8500);
   G.finish(t,'leave');assert.equal(G.start(t,0),'');
   assert.equal(hit(t.run.fighter),21600);
   const flag=kit(3,2),box=kit(5,1,[1,1]);
   delete flag.x.balance;delete box.x.balance;
+  flag.x.art.strike=2.30; // Legacy kits stored 引魂 before the 85% form factor.
   assert.equal(flag.act(2).damage,39100);
   close(box.act(4).guard,(1-.23)*(1-.23*.75));
 });
@@ -229,5 +237,54 @@ test('万魂幡按十魂成档，保留零头，千魂封顶。派生招式与�
   assert.deepEqual(X.artifactPreview(s,5,1).shadows,[.23,.175]);
   s.lv=18;a.artLv=1;
   const first=X.artifactPreview(s,0,1);
-  assert.equal(first.blade,.35);assert.equal(first.later,.13);
+  assert.equal(first.blade,.34);assert.equal(first.later,.14);
+});
+
+test('万魂幡三式单独按阶成长，保留每个十魂档实际贡献和原有上限',()=>{
+  const s=hero(3),x=s.paths;
+  for(const [realm,form] of [[4,0],[4,1],[5,0],[5,1],[7,2],[8,0],[8,1],[8,2]]){
+    s.lv=realm*9+8;
+    const k=X.training(s).combat*[1,2.3,.85][form];
+    for(let lv=1;lv<=G.Road.limit(s.lv).art;lv++){
+      x.artLv=lv;x.deeds[3]=0;
+      const base=X.artifactPreview(s,3,form).strike,old=40+lv*9;
+      for(let souls=0;souls<=100;souls++){
+        x.deeds[3]=souls*10+9;
+        const delta=Math.round((old+souls)*k+1e-8)-Math.round(old*k+1e-8);
+        close(X.artifactPreview(s,3,form).strike,base+delta/100);
+      }
+    }
+  }
+});
+
+test('三十式逐境逐阶可读档，同阶认主、突破与升阶不会降低已有战斗效果',()=>{
+  const s=hero(0),x=s.paths;x.deeds[3]=0;
+  const unlock=[[0,0,8],[0,0,4],[1,1,8],[4,4,7],[3,4,7],[2,2,7],[5,5,5],[6,6,6],[7,7,7],[8,8,8]];
+  for(let id=0;id<10;id++)for(let form=0;form<3;form++){
+    x.artifact=id;x.relicBook.forms[id]=form;
+    const seen=new Map();
+    for(let realm=unlock[id][form];realm<=8;realm++){
+      s.lv=realm*9+8;
+      for(let lv=1;lv<=G.Road.limit(s.lv).art;lv++)for(let awake=0;awake<=1;awake++){
+        x.artLv=lv;x.spirits[id]=!!awake;
+        const kit=X.combatKit(s);
+        assert.ok(C.validTreasure(kit,0),[realm,id,form,lv,awake].join('/'));
+        const {period,a,b,...values}=X.artifactPreview(s,id,form);
+        if(id===5){
+          for(const key of ['blade','guard','heal','ring','shadows'])delete values[key];
+          for(let slot=0;slot<4;slot++){
+            x.relicBook.shadows=[slot,slot];
+            const [first,second]=X.artifactPreview(s,id,form).shadows;
+            values['first'+slot]=first;values['second'+slot]=second;
+          }
+        }
+        for(const key of [[realm,lv-1,awake],[realm-1,lv,awake],[realm,lv,awake-1]]){
+          const old=seen.get(key.join('/'));
+          if(old)for(const field in values)assert.ok(values[field]>=old[field],
+            [realm,id,form,lv,awake,field,old[field],values[field]].join('/'));
+        }
+        seen.set([realm,lv,awake].join('/'),values);
+      }
+    }
+  }
 });

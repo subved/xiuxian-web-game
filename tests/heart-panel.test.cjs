@@ -98,3 +98,13 @@ test('炼气法修的精进预览显示一重增量及下次解锁境界',()=>{
   assert.ok(p.button('x-study',1).disabled);
   assert.match(p.get('.heartGain').textContent,/筑基.*二重/);
 });
+
+test('炼气封顶后，先显示突破后的同重数值，再显示精进与下次暴击跳档',()=>{
+  const s=role(0);G.join(s,0);s.paths.style=0;s.paths.mastery[0]=1;
+  const p=play(s);p.click('#nav-spells');p.hit('heartToggle');
+  const preview=p.get('.heartGain').textContent;
+  assert.match(preview,/当前 → 突破同重 → 再精进.*剑气 20% → 23% → 26%/);
+  assert.match(preview,/暴击率 \+2%（金丹一重 · 三重 \+3%）/);
+  assert.equal(p.state().lv,0);assert.equal(p.state().paths.mastery[0],1);
+  assert.ok(p.button('x-study',0).disabled);
+});

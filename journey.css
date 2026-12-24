@@ -1095,6 +1095,8 @@ dialog[data-page=pickPet] .popTitle h3{font-size:clamp(1rem,5.2vw,1.32rem);lette
 .petDelta[data-change=up]{color:var(--jade);font-weight:600}
 .petDelta[data-change=down]{color:var(--red);font-weight:600}
 .petDuel p{font-size:clamp(.78rem,3.6vw,.89rem);color:var(--muted);margin:10px 0}
+.petForecast{margin-top:6px;font-size:clamp(.78rem,3.6vw,.89rem);color:var(--muted)}
+.petForecast div{color:var(--pine);overflow-wrap:anywhere}
 .petCaution{display:block;color:var(--red);margin:0 0 10px;font-size:.94rem}
 .petPair .btn{min-height:44px;padding-inline:4px;font-size:clamp(.88rem,4vw,.98rem)}
 @media(max-height:610px){

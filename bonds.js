@@ -147,6 +147,10 @@ var YunBuild = (function(exports) {
     const book2 = (_a = m == null ? void 0 : m.magic) != null ? _a : m == null ? void 0 : m.archived;
     return !!book2 && book2.balance === void 0;
   }
+  const legacyParty = (m) => {
+    var _a, _b;
+    return !!m && ((_b = (_a = m.magic) != null ? _a : m.archived) == null ? void 0 : _b.balance) !== 121;
+  };
   function create(s) {
     return {
       version: 2,
@@ -404,6 +408,7 @@ var YunBuild = (function(exports) {
     give,
     grade,
     legacyBalance,
+    legacyParty,
     letter,
     marriage,
     meet,
@@ -549,6 +554,7 @@ var YunBuild = (function(exports) {
     var _a, _b;
     return armorRates(m)[(_b = (_a = m.legend) == null ? void 0 : _a.stack) != null ? _b : 0];
   };
+  const lightningBonus = (m) => legacyParty(m) ? 32 : 30;
   const reboundPercent = (m) => legacyBalance(m) ? 1.2 : 1;
   const shield = (m) => Math.round(m.max * (m.cap === oldHuntRounds ? 0.04 : armorRate(m) / 1e3));
   const shadow = (m) => Math.round(m.max * (m.cap === oldHuntRounds ? 35e-4 : 15e-4));
@@ -561,7 +567,7 @@ var YunBuild = (function(exports) {
     "先后手各命中一次。破镜后依次改为前后都用招式、都用普攻。失手回双月镜。",
     "",
     // See starGuide for the encounter's shield tiers.
-    "锁定输出最高者，打断或存活且本击损血不超 15% 即破。每轮蓄一珠，打断雷印可减一珠。满三珠后改放天劫，威力 +32%，全队无损或打断才破。",
+    "锁定输出最高者，打断或存活且本击损血不超 15% 即破。每轮蓄一珠，打断雷印可减一珠。",
     "首招要抢先命中。截住后须抢先施招，失手后改在它身后用招式追击。",
     "先清两道地影。下次地影模仿本次破招轮命中本体的招式次数，最少一道、最多三道。只有一道时也可三次招式命中本体逼出。",
     "护盾吸收或火浪后有效治疗。挡住后改考治疗，救回后改考护盾，失手回灼心。",
@@ -573,7 +579,7 @@ var YunBuild = (function(exports) {
       const [first, second, third] = armorRates(m).map((v) => v / 10);
       return "轮末前破盾。连续击碎时，盾量从气血上限的 " + first + "% 升至 " + second + "%、" + third + "%。失手后回到 " + first + "%。";
     }
-    if (id === 2) return guide[id] + "打断天劫可反噬首领 " + reboundPercent(m) + "% 气血。";
+    if (id === 2) return guide[id] + "满三珠后改放天劫，威力 +" + lightningBonus(m) + "%，全队无损或打断才破。打断天劫可反噬首领 " + reboundPercent(m) + "% 气血。";
     return (_a = guide[id]) != null ? _a : "";
   }
   function validStarLegend(m) {
@@ -601,7 +607,7 @@ var YunBuild = (function(exports) {
     var _a;
     return m.target === 2 && m.kind === 4 && ((_a = m.legend) == null ? void 0 : _a.stack) === 3;
   };
-  const starStrike = (m) => lightning(m) && huntTrial(m.turn, m.cap) ? 1.32 : 1;
+  const starStrike = (m) => lightning(m) && huntTrial(m.turn, m.cap) ? (100 + lightningBonus(m)) / 100 : 1;
   const starRebound = (m) => {
     var _a;
     return lightning(m) && ((_a = m.hunt) == null ? void 0 : _a.mark) !== void 0 ? Math.min(m.hp, Math.round(m.max * (reboundPercent(m) / 100))) : 0;
@@ -632,7 +638,7 @@ var YunBuild = (function(exports) {
       case 2:
         return tell(
           lightning(m) ? "万雷天劫" : "雷印",
-          lightning(m) ? "雷击增强 32%。全队本击无损，或打断反噬首领 " + reboundPercent(m) + "% 气血。" : "锁定输出最高者。打断或让目标存活且本击损血不超 15%。",
+          lightning(m) ? "雷击增强 " + lightningBonus(m) + "%。全队本击无损，或打断反噬首领 " + reboundPercent(m) + "% 气血。" : "锁定输出最高者。打断或让目标存活且本击损血不超 15%。",
           "雷珠 " + stack + " / 3"
         );
       case 3:
@@ -970,6 +976,8 @@ var YunBuild = (function(exports) {
     }
     return live.slice(0, rank && !splash ? count : live.length).map(({ u, slot }, i) => ({ u, slot, percent: !rank || i < count ? percent : splash }));
   }
+  const turtle = (m) => legacyParty(m) ? { rage: 122, base: 128, shield: 42 } : { rage: 120, base: 130, shield: 40 };
+  const timeBonus = (m) => legacyParty(m) ? 14 : 15;
   const rootRates = [0, 1, 1.5, 2.5];
   const rootPercent = (m, n) => legacyBalance(m) ? n * 8 / 10 : rootRates[n];
   const soulPercent = (m) => legacyBalance(m) ? 1.8 : 2;
@@ -985,6 +993,11 @@ var YunBuild = (function(exports) {
     var _a;
     if (id === 0) return "每四轮生出三条树根，" + (legacyBalance(m) ? "每条每轮回复 0.8%" : "剩 1 / 2 / 3 根时每轮合计回复 " + rootRates.slice(1).join("% / ") + "%") + " 气血。道友「先清小怪」可逐条断根，清光后本体多受 12% 伤害。";
     if (id === 3) return "三轮一次引魂，亡魂归位回复 " + soulPercent(m) + "% 气血。两次行动内封招、打断绝招或抵消天威可驱散。三成血进入幽冥领域，双方损血。";
+    if (id === 4) {
+      const { rage, base, shield: shield2 } = turtle(m);
+      return descriptions[id] + "落山威力为 " + base + "% 加上 " + shield2 + "% × 余盾比例，弃甲后威力为 " + rage + "%。";
+    }
+    if (id === 5) return descriptions[id] + "时轮崩解每点气势提高 " + timeBonus(m) + "% 威力。";
     return (_a = descriptions[id]) != null ? _a : "";
   }
   const title = (name, hint, value, hot = false) => ({ name, hint, value, hot });
@@ -1181,7 +1194,7 @@ var YunBuild = (function(exports) {
       case 4:
         if (l.phase) {
           effect.all = true;
-          effect.scale = 1.22;
+          effect.scale = turtle(m).rage / 100;
           effect.name = "弃甲狂攻";
           break;
         }
@@ -1198,8 +1211,9 @@ var YunBuild = (function(exports) {
         }
         if (t % 4 === 0) {
           if (m.shield) {
+            const { base, shield: shield2 } = turtle(m);
             effect.all = true;
-            effect.scale = 1.28 + 0.42 * Math.min(1, m.shield / Math.round(m.max * 0.15));
+            effect.scale = base / 100 + shield2 / 100 * Math.min(1, m.shield / Math.round(m.max * 0.15));
             effect.name = "山岳倾覆";
             if (!stopped) log("山岳倾覆 · 余盾 " + m.shield + "，撞击全队");
           } else {
@@ -1218,7 +1232,7 @@ var YunBuild = (function(exports) {
             log("夺回光阴 · 气势 +" + (m.charge - prior));
             l.aux = l.stack = 0;
           } else if (!--l.aux) {
-            effect.scale = 1 + 0.14 * l.stack;
+            effect.scale = 1 + timeBonus(m) / 100 * l.stack;
             effect.name = "时轮崩解";
             log("时轮崩解 · 消耗气势 " + l.stack + " 加重一击");
             l.stack = 0;
@@ -1396,6 +1410,7 @@ var YunBuild = (function(exports) {
       { guard: 4, heal: 3 }
     )
   ];
+  const signaturePercent = (role) => role === 0 ? 215 : role === 7 ? 280 : 155;
   const signatures = [
     "以剑气重创敌方",
     "为保护目标加盾，盾量为自身气血上限的 24%",
@@ -1407,9 +1422,11 @@ var YunBuild = (function(exports) {
     "耗自身气血上限的 7% 发动重击，至少留 1 点气血"
   ];
   function signatureText(id) {
-    if (id === 8) return "使敌方灼烧三轮";
-    const description2 = signatures[roster[id].role];
-    return id === 9 || id === 10 ? description2 + "，使敌方虚弱两轮" : description2;
+    const role = roster[id].role;
+    const description2 = id === 8 ? "使敌方灼烧三轮" : signatures[role];
+    const power = "造成攻击的 " + signaturePercent(role) + "% 伤害";
+    const effect = role === 0 ? power : role === 7 ? description2 + "，" + power : description2;
+    return effect + (id === 9 || id === 10 ? "，使敌方虚弱两轮" : "");
   }
   const rate = 0.75;
   const hitRate = (value) => wholeRate(value * rate);
@@ -2165,7 +2182,7 @@ var YunBuild = (function(exports) {
       }
       frames == null ? void 0 : frames.add("burst", -1, void 0, false, void 0, void 0, name, targets[0].slot);
     }
-    const allies = alive(m);
+    const allies = alive(m), prior = legacyParty(m);
     const ids = m.team.map((u) => u.id);
     const slots = sorted ? (m.kind === 4 ? huntOrder(m.target, ids) : worldOrder(z, ids)).map((a) => a.slot) : m.team.map((_, i) => i);
     for (const u of allies) if ((_a = u.response) == null ? void 0 : _a.seal) seal(u);
@@ -2173,7 +2190,7 @@ var YunBuild = (function(exports) {
       const lead = allies[0], type = m.pair === -2 ? 5 : (_b = linkKinds[m.pair]) != null ? _b : -1;
       m.charge = 0;
       const before = lead.dealt;
-      hit(m, lead, allies.reduce((v, u) => v + u.atk, 0) * (type === 0 ? 2 : type === -1 ? 0.65 : 1.14), history, true);
+      hit(m, lead, allies.reduce((v, u) => v + u.atk, 0) * (type === 0 ? 2 : type === -1 ? 0.65 : prior ? 1.14 : 1.15), history, true);
       if (m.tally) {
         m.tally.uses++;
         m.tally.damage += lead.dealt - before;
@@ -2310,7 +2327,7 @@ var YunBuild = (function(exports) {
           continue;
         }
         const effect = u.arts && companionEffect(G, m, u, low, entry.skill, u.arts.choice, u.arts.favor);
-        dmg = u.atk * (signature2 ? 1.55 : 1);
+        dmg = u.atk * (signature2 ? prior ? 1.55 : signaturePercent(u.role) / 100 : 1);
         if (u.plan === 2 || u.plan === 3) {
           guard.guard += Math.round(u.def * 0.7);
           dmg *= 0.92;
@@ -2337,7 +2354,7 @@ var YunBuild = (function(exports) {
         }
         if (signature2) {
           if (u.role === 0) {
-            dmg *= 1.38;
+            if (prior) dmg *= 1.38;
             if (u.id === 9) m.weaken = 2;
           }
           if (u.role === 3) {
@@ -2351,7 +2368,7 @@ var YunBuild = (function(exports) {
           }
           if (u.role === 7) {
             hurt(m, u, Math.min(u.hp - 1, u.max * 0.07));
-            dmg *= 1.8;
+            if (prior) dmg *= 1.8;
           }
           if (u.plan === 5 && m.shield) dmg *= 2;
         }
@@ -2785,6 +2802,40 @@ var YunBuild = (function(exports) {
     const linked = links.findIndex(([a, c], k) => bit(b.joints, k) && ids.includes(a) && ids.includes(c));
     return b.partners.some((m) => ids.includes(m.id) && b.people[m.id].points >= 1e3) ? -2 : linked;
   }
+  const attackSteps = [
+    [24, 30, 55, 70],
+    [17, 25, 45, 45],
+    [15, 20, 40, 40],
+    [14, 20, 30, 40],
+    [13, 20, 30, 35],
+    [14, 15, 25, 35],
+    [13, 15, 30, 30],
+    [13, 15, 25, 30],
+    [13, 15, 25, 30]
+  ];
+  function attackBase(G, lv) {
+    const rank = lv % 9 + 1, first = lv - rank + 1;
+    const [step, four, seven, nine] = attackSteps[first / 9];
+    let percent = 100;
+    for (let i = 2; i <= rank; i++) percent += i === 4 ? four : i === 7 ? seven : i === 9 ? nine : step;
+    return (26 + 2.5 * first) * G.Road.rankPower(first) * percent / 100;
+  }
+  function companionStats(G, id, p) {
+    const r = roster[id], power = G.Road.rankPower(p.lv);
+    const aptitude = Math.round(r.apt / 5), favor = Math.round(p.points / 40), gear = p.gear * 4, skill = p.skill * 4;
+    const percent = 85 + aptitude + favor + gear + skill, scale = percent / 100;
+    return {
+      aptitude,
+      favor,
+      gear,
+      skill,
+      percent,
+      nextFavor: favor < 25 ? favor * 40 + 20 : null,
+      hp: Math.round((r.role === 1 ? 340 : 210) * power * scale),
+      atk: Math.round(attackBase(G, p.lv) * scale),
+      def: Math.round(7 * power * scale)
+    };
+  }
   function begin(G, s, kind, target, legacyLevel = 0, drill = false, formation) {
     var _a, _b, _c;
     const world2 = kind === 0 && formation === void 0;
@@ -2820,9 +2871,8 @@ var YunBuild = (function(exports) {
     const team = [unit(-1, st.hp, st.atk, st.def, 0, 0)];
     const plans = world2 || kind === 4 ? bossPlans(s, kind, target) : ids.map((i) => b.strategy[i]);
     for (const [slot, i] of ids.entries()) {
-      const p = b.people[i], r = roster[i], lvl = teamLevel(s, i);
-      const power = 1.099 ** lvl, scale = 0.85 + r.apt / 500 + p.points / 4e3 + p.gear * 0.035 + p.skill * 0.045;
-      team.push(unit(i, (r.role === 1 ? 340 : 210) * power * scale, (26 + 2.5 * lvl) * power * scale, 7 * power * scale, r.role, plans[slot], p));
+      const p = b.people[i], { hp, atk, def } = companionStats(G, i, p);
+      team.push(unit(i, hp, atk, def, roster[i].role, plans[slot], p));
     }
     const lv = kind === 0 ? bossLevel(target) : kind === 3 ? Math.min(80, Math.max(b.people[target].lv, s.lv - 6)) : s.lv;
     const base = 1.099 ** lv;
@@ -2988,6 +3038,7 @@ var YunBuild = (function(exports) {
     combo,
     comboName,
     companionChoice,
+    companionStats,
     companionUnlock,
     damageTotal,
     difficultyNames,
@@ -3573,7 +3624,7 @@ var YunBuild = (function(exports) {
           return sum + ((_a2 = u == null ? void 0 : u.dealt) != null ? _a2 : 0);
         }, 0) || m.team.length < 2 || m.difficulty !== trialLevel || typeof m.drill !== "boolean") return false;
       } else if (!hunt && m.rules !== 56 && m.rules !== 65) return false;
-      if (!a || a.balance !== void 0 && a.balance !== 117 || a.balance !== ((_d = a.kit) == null ? void 0 : _d.balance) || !num(a.sect, 4, -1) || !Array.isArray(a.active) || a.active.length > 3 || !a.active.every((i) => num(i, 24)) || !unique(a.active) || !vec(a.cd, 25, 10) || !vec(a.factors, 25, 1e5) || a.ember !== void 0 && (!a.ember || !num(a.ember.turns, 2, 1) || !num(a.ember.damage, 1e12, 1))) return false;
+      if (!a || a.balance !== void 0 && a.balance !== 117 && a.balance !== 121 || a.balance !== ((_d = a.kit) == null ? void 0 : _d.balance) || !num(a.sect, 4, -1) || !Array.isArray(a.active) || a.active.length > 3 || !a.active.every((i) => num(i, 24)) || !unique(a.active) || !vec(a.cd, 25, 10) || !vec(a.factors, 25, 1e5) || a.ember !== void 0 && (!a.ember || !num(a.ember.turns, 2, 1) || !num(a.ember.damage, 1e12, 1))) return false;
     }
     if (m.rules !== void 0 && (m.rules !== 56 && m.rules !== 64 && m.rules !== 65 && !currentWorld && !hunt || !m.magic)) return false;
     if (m.phoenix !== void 0 && m.phoenix !== true) return false;
@@ -3710,13 +3761,15 @@ var YunBuild = (function(exports) {
     }
     return false;
   }
+  function giftEquipment(p, q) {
+    return { gear: Math.min(10, p.gear + (q >= 3 ? 2 : 1)), points: p.points + change(p, 10) };
+  }
   function equip(s, i, id, available2) {
     const p = bonds(s).people[i], item = s.bag.find((o) => o.id === id);
     if (!p || p.points < 200 || p.gear >= 10 || bit(p.acts, 12) || !item || item.locked || item.forge || item.q >= 5 || !available2.some((x) => x.id === id)) return false;
+    Object.assign(p, giftEquipment(p, item.q));
     s.bag.splice(s.bag.indexOf(item), 1);
-    p.gear = Math.min(10, p.gear + 1 + Number(item.q >= 3));
     p.acts |= 1 << 12;
-    add(p, 10);
     return true;
   }
   Object.assign(globalThis, { YunBonds: {
@@ -3734,6 +3787,7 @@ var YunBuild = (function(exports) {
     levelPrice,
     spend,
     equip,
+    giftEquipment,
     companionInfo,
     companionEffect,
     bossGuide,
@@ -3742,6 +3796,7 @@ var YunBuild = (function(exports) {
     halfMove
   } });
   exports.equip = equip;
+  exports.giftEquipment = giftEquipment;
   exports.reconcile = reconcile;
   exports.spend = spend;
   Object.defineProperty(exports, Symbol.toStringTag, { value: "Module" });

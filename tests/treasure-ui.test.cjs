@@ -22,7 +22,7 @@ test('九境十宝 · 原式和夺法预览、寻宝入口、千机匣器影与�
   const a=open(start);
   assert.equal(a.sheet.querySelectorAll('.artTab').length,10);
   assert.match(a.sheet.querySelector('.artForms').textContent,/筑基一重可升阶/);
-  assert.match(a.sheet.querySelector('.formLine p').textContent,/11% → 15%/);
+  assert.match(a.sheet.querySelector('.formLine p').textContent,/11% → 13% → 15%/);
   assert.match(a.sheet.textContent,/领取并出战/);
   a.use('claimTreasure',0);
   assert.equal(a.state().paths.artifact,0);
@@ -158,8 +158,8 @@ test('招式按本阶和下一阶展示实效，十阶认主示例折叠，固�
   assert.match(p.sheet.querySelector('.artForms .artHeading').textContent,/9 阶 → 10 阶 · 已认主/);
   assert.ok(!p.sheet.querySelector('.artForms details').hasAttribute('open'));
   assert.match(forms()[0],/112% → 120%/);
-  assert.match(forms()[1],/202% → 216%.*78% → 84%/);
-  assert.match(forms()[2],/403% → 432%/);
+  assert.match(forms()[1],/201% → 216%.*77% → 84%/);
+  assert.match(forms()[2],/402% → 432%/);
   p.use('previewArt',9);
   assert.match(forms()[2],/固定效果.*20%/);assert.doesNotMatch(forms()[2],/→/);
   assert.equal(p.state().paths.artLv,9);
@@ -174,4 +174,36 @@ test('灵宠协战预估以半点显示，本级和下级都按真实倍率计�
   assert.match(p.document.querySelector('.petTrain').textContent,/约 66\.5% → 下级 约 68%/);
   assert.equal(p.state().paths.pets[0].lv,20);
   assert.ok(Math.abs(X.combatKit(p.state()).pet-.6656)<1e-10);
+});
+
+test('化神预览标明万魂幡追击跳档和重复佩影的下次生效阶位',()=>{
+  const s=setup(3),a=s.paths;
+  s.lv=36;a.artLv=4;a.deeds[3]=10;
+  const p=open(s);
+  assert.match(p.sheet.querySelector('.artStage').textContent,/零魂 60%，当前 61%。20 魂不变，30 魂升至 62%/);
+  assert.equal(p.state().paths.deeds[3],10);
+  a.artLv=2;a.artifact=5;a.spirits[5]=a.relicBook.passed[5]=true;
+  a.relicBook.shadows=[2,2];
+  const q=open(s);
+  assert.match(q.sheet.querySelector('.formLine p').textContent,/3\.5%（4 阶 4%）.*2\.5%（4 阶 3%）/);
+  assert.deepEqual(q.state().paths.relicBook.shadows,[2,2]);
+  assert.equal(q.state().paths.artLv,2);
+});
+
+test('灵宠培养一次显示实际连升及剩余经验，未出战也可预览，抵达上限即停',()=>{
+  const s=role(0),x=s.paths;
+  x.eggs[0]=1;X.act(s,'hatch',0,()=>.5);X.act(s,'deploy',0);
+  const p=ui({[key]:JSON.stringify(s)}),train=()=>p.document.querySelector('.petTrain').textContent;
+  p.click('#nav-journey');p.click(selector('go',2));
+  assert.equal(p.state().paths.companion,-1);
+  assert.match(train(),/培养一次 → 3 级 · 经验 25 \/ 75，协战/);
+  assert.equal(p.state().paths.pets[0].lv,1);
+  for(const [lv,xp] of [[3,25],[4,50],[5,50]]){
+    assert.ok(train().includes('培养一次 → '+lv+' 级 · 经验 '+xp+' / '+lv*25));
+    p.click(selector('feed',0));
+    const pet=p.state().paths.pets[0];
+    assert.deepEqual([pet.lv,pet.xp],[lv,xp]);
+  }
+  assert.ok(p.document.querySelector(selector('feed',0)).disabled);
+  assert.doesNotMatch(train(),/培养一次/);
 });

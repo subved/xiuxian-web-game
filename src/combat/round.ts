@@ -1,6 +1,6 @@
 import {halfMove,halfTargets} from './half-strike';
 import {roster,linkKinds} from '../affinity/roster';
-import type {Character,World,Unit,Match,Cast,Defense} from '../affinity/model';
+import {legacyParty,type Character,type World,type Unit,type Match,type Cast,type Defense} from '../affinity/model';
 import {robeHit,rescue} from './divinity';
 import {borrow,repaid,treasureHit} from './treasure';
 import {ordered,worldOrder,initiative,bossInitiative} from './initiative';
@@ -8,7 +8,7 @@ import {starHit,starStrike,starRebound,stars,huntMove,huntOrder,huntStats,huntRo
 import {liftMark,syncRoots,worldContact,worldHit,prepareWorld,type WorldAction} from './world-patterns';
 import {worldDefense,stageRaise} from './world';
 import {bosses,comboName} from './catalog';
-import {companionCast,companionEffect} from './companion';
+import {companionCast,companionEffect,signaturePercent} from './companion';
 import {bossMoves,markHealth,chargedMove,aimAt,moveHit,applyMove,thresholds,type Move} from './thresholds';
 import {surgeAt,preview,impact,strikeDamage,type Preview,type ChargeMove} from './charged';
 export {surgeAt} from './charged';
@@ -248,7 +248,7 @@ function actInOrder(G:World,s:Character,m:Match,z:number,t:number,history:Histor
     }
     frames?.add('burst',-1,undefined,false,undefined,undefined,name,targets[0]!.slot);
   }
-  const allies=alive(m);
+  const allies=alive(m),prior=legacyParty(m);
   const ids=m.team.map(u=>u.id);
   const slots=sorted?(m.kind===4?huntOrder(m.target,ids):worldOrder(z,ids)).map(a=>a.slot):m.team.map((_,i)=>i);
   // An ally already down at the opening of this round cannot gain a turn
@@ -258,7 +258,7 @@ function actInOrder(G:World,s:Character,m:Match,z:number,t:number,history:Histor
     const lead=allies[0]!,type=m.pair===-2?5:linkKinds[m.pair]??-1;
     m.charge=0;
     const before=lead.dealt;
-    hit(m,lead,allies.reduce((v,u)=>v+u.atk,0)*(type===0?2:type===-1?.65:1.14),history,true);
+    hit(m,lead,allies.reduce((v,u)=>v+u.atk,0)*(type===0?2:type===-1?.65:prior?1.14:1.15),history,true);
     if(m.tally){m.tally.uses++;m.tally.damage+=lead.dealt-before}
     if(type===1||type===5)for(const u of allies)heal(m,lead,u,.22*u.max);
     if(type===1)m.poison=3;
@@ -372,7 +372,7 @@ function actInOrder(G:World,s:Character,m:Match,z:number,t:number,history:Histor
       const effect=u.arts&&companionEffect(G,m,u,low,entry.skill,u.arts.choice,u.arts.favor);
       // A heritage spell replaces a basic attack. It never gets the
       // signature's role multiplier, revive, shield or control as well.
-      dmg=u.atk*(signature?1.55:1);
+      dmg=u.atk*(signature?(prior?1.55:signaturePercent(u.role)/100):1);
       if(u.plan===2||u.plan===3){guard.guard+=Math.round(u.def*.7);dmg*=.92}
       if(support&&signature){heal(m,u,low,low.max*(u.plan===6?.29:.14));dmg*=.65}
       if(u.role===1){protector=u;if(signature)guard.guard+=Math.round(u.max*.24)}
@@ -383,11 +383,11 @@ function actInOrder(G:World,s:Character,m:Match,z:number,t:number,history:Histor
       }
       if(u.role===4){aura=.15;if(signature)for(const v of living)v.guard+=Math.round(v.max*.09)}
       if(signature){
-        if(u.role===0){dmg*=1.38;if(u.id===9)m.weaken=2}
+        if(u.role===0){if(prior)dmg*=1.38;if(u.id===9)m.weaken=2}
         if(u.role===3){if(u.id===8)m.burn=3;else seal(u)}
         if(u.role===5)m.poison=3;
         if(u.role===6){dmg+=u.atk*.8;if(u.id===10)m.weaken=2}
-        if(u.role===7){hurt(m,u,Math.min(u.hp-1,u.max*.07));dmg*=1.8}
+        if(u.role===7){hurt(m,u,Math.min(u.hp-1,u.max*.07));if(prior)dmg*=1.8}
         if(u.plan===5&&m.shield)dmg*=2;
       }
       if(effect){

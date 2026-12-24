@@ -209,7 +209,7 @@ test('八位首领逐步观战与直接结算相同，旧档不补机制，拒�
 });
 test('半血反击主目标就近取五，旧战仍用原比例，末阶段增攻与树根回复尊重开战快照',()=>{
   const s=fight(0),m=s.bonds.raid;
-  assert.equal(m.magic.balance,117);
+  assert.equal(m.magic.balance,121);
   const bad=structuredClone(s);bad.bonds.raid.magic.balance=118;
   assert.equal(B.validate(bad),false);
   const prior=structuredClone(s);
@@ -236,4 +236,29 @@ test('半血反击主目标就近取五，旧战仍用原比例，末阶段增�
   assert.equal(m.legend.stack,1);
   assert.equal(one.view.hp-one.before.hp,Math.round(m.max*.01));
   assert.ok(B.bossTell(m).hint.includes('1%'));
+});
+test('玄武半盾、弃甲与烛九阴两点气势使用开战版本的独立招式倍率',()=>{
+  for(const prior of [false,true]){
+    function sample(id){
+      const s=fight(id),a=s.bonds.raid.magic;
+      if(prior)a.balance=a.kit.balance=117;
+      return reload(s);
+    }
+    const s=sample(4),m=s.bonds.raid;
+    const group=.84*1.05; // 普通群攻倍率与招式加成分别结算
+    tick(s);tick(s);tick(s);
+    m.charge=0;m.shield=Math.round(m.max*.15/2);
+    const fall=enemy(tick(s));
+    assert.equal(fall.legendName,'山岳倾覆');
+    assert.equal(fall.actors[1].taken,Math.round(m.power*group*(prior?1.49:1.50)));
+    const low=sample(4),r=low.bonds.raid;lower(r,29);
+    const rage=enemy(tick(low));
+    assert.equal(rage.legendName,'弃甲狂攻');
+    assert.equal(rage.actors[1].taken,Math.round(r.power*1.55*group*(prior?1.22:1.20)));
+    const clock=sample(5),t=clock.bonds.raid;
+    tick(clock);tick(clock);tick(clock);t.charge=2;tick(clock);tick(clock);
+    const strike=enemy(tick(clock));
+    assert.equal(strike.legendName,'时轮崩解');
+    assert.equal(strike.actors[1].taken,Math.round(t.power*1.15*group*(prior?1.28:1.30)));
+  }
 });

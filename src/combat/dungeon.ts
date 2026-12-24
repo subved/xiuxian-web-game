@@ -1,4 +1,5 @@
 export * from './treasure';
+export {styleGrowth,treasureGrowth} from './growth';
 import {robeHit,type Divinity} from './divinity';
 export {resetDivinity,validDivinity,relicAttack,finishAction,robeGuard,rescue} from './divinity';
 // Deterministic, dependency-free arithmetic. State transitions and RNG stay in world.

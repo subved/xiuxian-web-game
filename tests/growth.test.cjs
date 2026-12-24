@@ -125,3 +125,38 @@ test('五门心法逐境逐重都有实际提升，战斗倍率落在整点或�
   assert.equal(X.styleStats(s,3).poison,.38);
   assert.deepEqual(X.styleStats(s,4),{summon:3.65,pet:1.15});
 });
+
+test('心法按境界给定起点和增量，化神五重与八重领悟独立跳档',()=>{
+  const s=G.fresh(1700000000000,half);
+  function series(realm,id,key){
+    s.lv=realm*9+8;
+    return Array.from({length:G.Road.limit(s.lv).style+1},(_,lv)=>{
+      s.paths.mastery[id]=lv;
+      const n=X.styleStats(s,id)[key];
+      return ['hp','crit','atk'].includes(key)?n:Math.round(n*200)/2;
+    });
+  }
+  assert.deepEqual(series(1,0,'blade'),[20,23,26]);
+  assert.deepEqual(series(3,0,'blade'),[31,36,41,46,51]);
+  assert.deepEqual(series(3,4,'summon'),[31,36,41,46,51]);
+  assert.deepEqual(series(3,2,'hp'),[6,8,10,12,14]);
+  assert.deepEqual(series(3,2,'thorns'),[1.5,2,2.5,3,3.5]);
+  assert.deepEqual(series(3,3,'poison'),[7,8,9,10,11]);
+  assert.deepEqual(series(4,0,'crit'),[3,4,5,6,7,8]);
+  assert.deepEqual(series(4,2,'hp'),[10,12,14,16,18,22]);
+  assert.deepEqual(series(8,4,'summon').slice(7),[125,205,285,365]);
+});
+
+test('喂养预览和丹炉档位与实际结算共用同一门槛，不改变原角色',()=>{
+  const s=G.fresh(1700000000000,half),x=s.paths;
+  x.eggs[0]=1;X.act(s,'hatch',0,half);
+  const pet=x.pets[0],next=X.feedPreview(s,pet);
+  assert.deepEqual([pet.lv,pet.xp,next.lv,next.xp],[1,0,3,25]);
+  X.act(s,'feed',0);assert.deepEqual(pet,next);
+  x.autoPill=0;
+  for(let l=0;l<=10;l++){
+    x.build[3]=l;
+    assert.equal(X.autoYield(s,1000),[0,1,1,1,2,2,2,3,3,3,4][l]);
+    assert.equal(X.nextFurnaceLevel(l),[1,4,7,10].find(n=>n>l)??null);
+  }
+});

@@ -3,9 +3,19 @@
 'use strict';
 const day=86400000;
 const originalRate=lv=>(2+lv*.22)*(1+Math.floor(lv/9)*.42)*.25;
-// Ease from the original opening rate to 135% over the next ten ranks.
-// Only the rank determines the base. Bonuses always improve net progress.
-const baseRate=lv=>originalRate(lv)*(1+.035*Math.max(0,Math.min(10,lv-8)));
+// Level is zero-based. Keep the previous first-rank anchor at every
+// breakthrough. All stat sources use the same unrounded coefficient.
+const rankPercents=[100,110,120,135,145,155,180,190,215];
+const rankPercent=lv=>rankPercents[lv%9];
+const rankPower=lv=>1.099**(lv-lv%9)*rankPercent(lv)/100;
+// Base XP per minute. Only convert to seconds at the settlement boundary.
+const practice=[[30,3],[87,9],[223,8],[364,10],[538,12],[746,14],[988,16],[1264,18],[1576,19]];
+function baseMinute(lv){
+  if(lv===80)return 0;
+  const [start,step]=practice[Math.floor(lv/9)];
+  return start+step*(lv%9)+(lv>=4&&lv<9?2:0);
+}
+const baseRate=lv=>baseMinute(lv)/60;
 // V20.46 cuts the cost of the next step from 炼气四重 through 化神.
 // Keep banked XP in the same units. Automatic promotion stops at each gate.
 // One row per realm. The final rank is the cap. See tests/xp-curve.cjs.
@@ -149,7 +159,7 @@ function opponent(G,id,legacy=false,previous=false){
   if(!legacy&&!previous&&id===9){health[8]=51200;attack[8]=266}
   return {id:base.id,hp:Math.round(k*health[id-1]),atk:Math.round(k*attack[id-1]),def:Math.round(k*(4+id))};
 }
-const api={day,baseRate,need,enough,ready,init,migrateXP,limit,unlock,chapters,rewards,has,bonus,goal,claim,opponent};
+const api={day,baseRate,baseMinute,rankPower,rankPercent,need,enough,ready,init,migrateXP,limit,unlock,chapters,rewards,has,bonus,goal,claim,opponent};
 if(typeof module!=='undefined'&&module.exports)module.exports=api;
 else root.YunRoad=api;
 })(globalThis);

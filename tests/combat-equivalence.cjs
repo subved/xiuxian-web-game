@@ -34,8 +34,8 @@ function legacySnapshot(s){
 // V20.65 saved the original 160% base critical damage and had no
 // version markers. Rebuild only the fixture input, never the replay output.
 function originalFighter(f){
-  if(f?.balance===117){
-    assert.equal(f.kit.balance,117);
+  if(f?.balance===117||f?.balance===121){
+    assert.equal(f.kit.balance,f.balance);
     delete f.balance;delete f.kit.balance;
     f.stats.critDmg+=10;
   }
@@ -52,6 +52,13 @@ function originalRun(run){
 }
 function compare(folder,legacy=false){
   const G=require(path.resolve(folder,'world.js')),B=G.Bonds,hash=createHash('sha256');
+  // The replay starts on the old cultivation schedule. Override this test
+  // dependency only for the duration of the replay, never its resulting XP.
+  const currentRate=G.Road?.baseRate;
+  if(G.Road?.baseMinute)G.Road.baseRate=lv=>(2+lv*.22)*(1+Math.floor(lv/9)*.42)*.25*(1+.035*Math.max(0,Math.min(10,lv-8)));
+  try{return replay(G,B,hash,legacy)}finally{if(G.Road?.baseMinute)G.Road.baseRate=currentRate}
+}
+function replay(G,B,hash,legacy){
   let duels=0,rounds=0;
   // Replay the original forest scene and omit only newer UI preferences
   // and route summaries. The victory text and the full fight stay hashed.
@@ -141,6 +148,14 @@ function compare(folder,legacy=false){
       for(let k=0;k<B.links.length;k++)B.joint(a,k);
       if(B.huntInfo&&(mode===1||mode===2))require('./legacy-party.cjs')(G,a,mode);
       else assert.ok(B.begin(G,a,mode,mode===0?i%7:mode===3?a.bonds.party[0]:7));
+      // Recreate the original allies as they were frozen at join time.
+      if(a.bonds.raid.magic?.balance===121)for(const member of a.bonds.raid.team.slice(1)){
+        const p=a.bonds.people[member.id],r=B.roster[member.id],k=1.099**p.lv;
+        const scale=.85+r.apt/500+p.points/4000+p.gear*.035+p.skill*.045;
+        member.hp=member.max=Math.round((r.role===1?340:210)*k*scale);
+        member.atk=Math.round((26+2.5*p.lv)*k*scale);
+        member.def=Math.round(7*k*scale);
+      }
       originalFighter(a.bonds.raid.magic);
       duels++;
       // V20.65 predates the independent companion cooldowns and boss triggers.

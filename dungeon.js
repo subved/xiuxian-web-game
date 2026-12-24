@@ -46,7 +46,7 @@
   function validTreasure(x, round) {
     var _a, _b;
     const a = x.art, i = x.artifact, e = x.echo;
-    if (x.balance !== void 0 && x.balance !== 117) return false;
+    if (x.balance !== void 0 && x.balance !== 117 && x.balance !== 121) return false;
     if (x.skin !== void 0 && (x.skin !== true || i < 0)) return false;
     if (i === -1) return e === void 0 && a.form === void 0;
     if (a.form === void 0) {
@@ -54,7 +54,12 @@
       if (i === 4) return Number.isFinite(a.ward);
     } else {
       if (!valid$2(a.form, 2) || a.ward !== void 0) return false;
-      if (a.guard > 1 || a.fire > 1 || a.heal > 1 || a.shelter > 1 || a.shield > 1 || a.ring > 1 || a.blade > 4 || a.strike > 3 || a.repeat > 1.2) return false;
+      const bladeCap = x.balance === 121 && i === 0 && a.form === 2 ? 4.32 : 4;
+      const strikeCap = x.balance === 121 && i === 3 && a.form === 1 ? 5.29 : 3;
+      if (a.guard > 1 || a.fire > 1 || a.heal > 1 || a.shelter > 1 || a.shield > 1 || a.ring > 1 || a.blade > bladeCap || a.strike > strikeCap || a.repeat > 1.2) return false;
+      if (x.balance === 121 && i === 0 && a.form === 1) {
+        if (a.later === void 0 || !Number.isFinite(a.later) || a.later < 0 || a.later > 0.84) return false;
+      }
       if (i === 1 && a.period !== (a.form === 2 ? 6 : 4)) return false;
       if (i === 2 && ![a.cold, a.block, a.cap].every((n) => n >= 0 && n <= 1)) return false;
       if (i === 3 && a.period !== 2 && a.period !== 3) return false;
@@ -99,13 +104,15 @@
     e.next = r + a.period;
     return true;
   }
-  function swordRate(a, first, rounded = true) {
+  function swordRate(a, first, balance) {
+    if (balance === 121) return a.form === 1 && !first ? a.later : a.blade;
     const value = a.blade * (a.form === 2 ? 3.6 : first ? 1.8 : 0.7);
-    return rounded ? wholeRate(value) : value;
+    return balance === 117 ? wholeRate(value) : value;
   }
-  function soulRate(a, rounded = true) {
+  function soulRate(a, balance) {
+    if (balance === 121) return a.strike;
     const value = a.strike * (a.form === 1 ? 2.3 : 0.85);
-    return rounded ? wholeRate(value) : value;
+    return balance === 117 ? wholeRate(value) : value;
   }
   function shadowRate(a, slot, duplicate, rounded = true) {
     const value = (slot === 0 ? a.blade : slot === 1 ? a.guard : slot === 2 ? a.heal : a.ring) * (duplicate ? 0.75 : 1);
@@ -149,10 +156,10 @@
       case 0: {
         if (!critical) break;
         if (f === 1) {
-          hit("先声", swordRate(a, !e.count, x.balance === 117));
+          hit("先声", swordRate(a, !e.count, x.balance));
           e.count = 1;
         } else if (f === 2) {
-          if (cycle(e, 3)) hit("三雷归一", swordRate(a, false, x.balance === 117));
+          if (cycle(e, 3)) hit("三雷归一", swordRate(a, false, x.balance));
         } else hit("诛仙", a.blade);
         break;
       }
@@ -178,10 +185,10 @@
         if (r % a.period) break;
         if (!f) hit("摄魂", a.strike);
         else if (f === 1) {
-          if (cycle(e, 2)) hit("群猎", soulRate(a, x.balance === 117));
+          if (cycle(e, 2)) hit("群猎", soulRate(a, x.balance));
           else aid.notes.push("群猎潜伏");
         } else if (!cycle(e, 2)) {
-          const rate = soulRate(a, x.balance === 117);
+          const rate = soulRate(a, x.balance);
           hit("借明日", rate);
           hit("双魂", rate);
         }
@@ -221,7 +228,7 @@
       case 5: {
         let shadow = function(slot, duplicate) {
           var _a2;
-          const rate = shadowRate(a, slot, duplicate, x.balance === 117);
+          const rate = shadowRate(a, slot, duplicate, x.balance !== void 0);
           switch (slot) {
             case 0:
               hit("剑影", rate);
@@ -327,11 +334,154 @@
     e.owed = true;
     return 0;
   }
-  function repaid(x, hp, max, won) {
+  function repaid(x, hp2, max, won) {
     var _a;
     if (!((_a = x == null ? void 0 : x.echo) == null ? void 0 : _a.owed)) return true;
     delete x.echo.owed;
-    return won || x.art.form === 2 && hp * 5 >= max;
+    return won || x.art.form === 2 && hp2 * 5 >= max;
+  }
+  function points([base, perRank, five = 0, ten = 0], n, rank) {
+    return base + n * perRank + (rank >= 5 ? five : 0) + (rank >= 10 ? ten : 0);
+  }
+  const sword = [[17, 3], [20, 3], [22, 4], [31, 5], [44, 8], [55, 10]];
+  const hp = [[4, 1], [4, 1], [5, 1], [6, 2], [10, 2, 2], [12, 3]];
+  const thorns = [[1, 0], [1, 0.5], [1, 0.5], [1.5, 0.5], [2.5, 0.5], [3.5, 0.5]];
+  const poison = [[3.5, 0.5], [4.5, 0.5], [5.5, 0.5], [7, 1], [10, 1.5], [12, 2]];
+  const pet = [[17, 1], [19, 2], [23, 2], [31, 3], [43, 5], [55, 6]];
+  const spellBase = [3, 4, 5, 7, 9, 12];
+  function styleGrowth(id, realm, lv, k) {
+    const r = Math.min(5, realm), mastered = Math.max(0, lv - 7);
+    const value = (steps) => points(steps[r], lv, lv);
+    switch (id) {
+      case 0:
+        return { crit: r === 4 ? 3 + lv : Math.round((4 + lv) * k), blade: value(sword) / 100 };
+      case 1:
+        return { arts: spellBase[r] + (r >= 4 ? 2 : 1) * lv };
+      case 2:
+        return { atk: mastered * 15, hp: value(hp), thorns: (value(thorns) + (mastered ? 1 : 0)) / 100 };
+      case 3:
+        return { poison: (value(poison) + 2 * mastered) / 100 };
+      case 4:
+        return {
+          summon: (value(sword) + 70 * mastered) / 100,
+          // Old saves may have more invested ranks than their current realm permits.
+          pet: r < 5 && lv > r + 1 ? wholeRate((0.55 + 0.06 * lv) * k) : value(pet) / 100
+        };
+      default:
+        return {};
+    }
+  }
+  const swordQi = [
+    [[11, 0], [13, 2], [15, 2], [20, 3], [28, 5], [36, 6]],
+    [[14, 0], [17, 3], [18, 4], [25, 5], [39, 6, 1], [48, 8]]
+  ];
+  const opening = [
+    [[19, 0], [23, 3], [25, 5], [36, 6], [51, 9], [66, 10, 4, 2]],
+    [[26, 0], [30, 5], [34, 6], [47, 8], [70, 11, 1], [87, 14, 2, 1]]
+  ];
+  const follow = [
+    [[8, 0], [9, 1], [11, 1], [14, 2], [21, 3, 1], [25, 4, 1, 1]],
+    [[10, 0], [12, 2], [14, 2], [19, 3], [28, 4, 1], [35, 5, 2, 2]]
+  ];
+  const healing = [[1.5, 0], [2, 0], [2, 0.5], [3, 0.5], [4.5, 0.5, 0.5], [5, 1]];
+  const towerBase = [1.5, 2, 2.5, 3.5, 4, 6];
+  const cold = [
+    [[4, 0], [4.5, 0.5], [6, 0.5], [9.5, 0.5, 0.5], [11, 1]],
+    [[5, 0.5], [5.5, 0.5], [8, 0.5], [11, 1], [14.5, 1, 1, 0.5]]
+  ];
+  const banner = [[[39, 7, 1], [49, 9]], [[91, 16, 1], [114, 20, 3, 2]], [[43, 7, 3, 2]]];
+  const chart = [
+    [[[4, 0.5], [6, 0.5, 0.5], [8, 0.5, 1, 0.5]], [[5.5, 0.5], [8.5, 0.5, 0.5], [10.5, 0.5, 2, 1]]],
+    [[[24, 2, 1], [32, 2, 3, 2]], [[30, 3], [40, 3, 2, 1]]],
+    [[[13.5, 1, 1, 0.5]], [[16.5, 1.5]]]
+  ];
+  const shadows = [
+    [
+      [[[54, 4], [74, 6], [107, 9, 1], [132, 12]], [[3.5, 0.5], [4.5, 0.5], [7, 0.5, 0.5], [9.5, 0.5, 1, 1]], [[4, 1], [5, 1], [8, 1], [11, 1]]],
+      [[[66, 6], [91, 8], [132, 12], [165, 15]], [[4.5, 0.5], [6, 0.5], [9.5, 0.5, 0.5], [11, 1]], [[5, 1], [7, 1], [11, 1], [14, 1, 1, 1]]]
+    ],
+    [
+      [[[60, 6], [83, 8], [121, 11, 1], [153, 13, 4, 2]], [[4, 0.5], [5.5, 0.5], [8.5, 0.5, 0.5], [9.5, 1]], [[5, 1], [6, 1], [10, 1], [13, 1, 1]]],
+      [[[76, 7], [103, 10], [151, 14], [190, 17, 1, 1]], [[5, 0.5], [7, 0.5], [10, 1], [13, 1, 0.5, 0.5]], [[6, 1], [8, 1], [13, 1], [17, 1, 1, 2]]]
+    ],
+    [
+      [[[112, 10, 1, 1]], [[8, 0.5, 0.5, 0.5]], [[8, 1]]],
+      [[[142, 12, 3, 2]], [[10, 0.5, 1.5, 1]], [[12, 1]]]
+    ]
+  ];
+  const lamp = [[[24, 2, 1, 1], [32, 2, 3, 2]], [[13, 1, 1, 1], [18, 1, 2, 1]], [[35, 3, 1, 1], [44, 4]]];
+  const coin = [[[54, 4, 4, 2], [66, 6]], [[27, 2, 2, 1], [33, 3]], [[65, 5, 4, 2], [80, 7, 1, 1]]];
+  function treasureGrowth(id, form, realm, lv, awake, k, deeds, slots) {
+    const r = Math.min(5, realm), spirit = Number(awake);
+    const rate = k * (0.5 + 0.05 * lv) * (awake ? 1 : 0.8);
+    const step = (s) => points(s, lv - 1, lv) / 100;
+    function tier(steps, fallback) {
+      const curve = steps[r + steps.length - 6];
+      return !curve || r < 5 && lv > r + 1 ? fallback : step(curve);
+    }
+    switch (id) {
+      case 0: {
+        const crit = Math.round((3 + lv) * k), base = (awake ? 0.4 + 0.08 * lv : 0.3 + 0.06 * lv) * k;
+        if (form === 1) return {
+          form,
+          crit,
+          blade: tier(opening[spirit], wholeRate(base * 1.8)),
+          later: tier(follow[spirit], wholeRate(base * 0.7))
+        };
+        if (form === 2) return { form, crit, blade: tier([awake ? [174, 28, 4, 2] : [131, 21, 2, 2]], wholeRate(base * 3.6)) };
+        return { form, crit, blade: tier(swordQi[spirit], wholeRate(base)) };
+      }
+      case 1: {
+        const heal = form === 2 ? tier([[6.5, 1, 0.5], [7.5, 1.5]], halfRate((0.06 + 0.015 * lv) * k)) : tier(healing, halfRate((0.04 + 0.01 * lv) * k));
+        return { form, heal, craft: 8 + lv, period: form === 2 ? 6 : 4, shelter: awake ? halfRate(0.15 * k) : 0 };
+      }
+      case 2: {
+        const base = towerBase[r] + (r >= 4 ? 1 : 0.5) * (lv - 1);
+        const guard = form === 1 ? tier([[1, 0.5], [1, 0.5], [1.5, 0.5], [2, 0.5], [3, 0.5]], halfRate(base / 200)) : base / 100;
+        return {
+          form,
+          guard,
+          reflect: awake && form !== 2 ? wholeRate(0.22 * k) : 0,
+          cold: form === 1 ? tier(cold[spirit], halfRate(0.25 * rate)) : 0,
+          block: form === 2 ? tier([awake ? [22, 2] : [17.5, 1.5, 0.5, 0.5]], halfRate(0.4 * rate)) : 0,
+          cap: 0.18
+        };
+      }
+      case 3: {
+        const souls = Math.floor(Math.min(1e3, deeds) / 10), base = 40 + lv * 9;
+        const scaled = (n) => wholeRate(n * k * (form === 1 ? 2.3 : form === 2 ? 0.85 : 1) / 100);
+        const zero = scaled(base);
+        const strike = wholeRate(tier(banner[form], zero) + scaled(base + souls) - zero);
+        return { form, strike, period: awake ? 2 : 3 };
+      }
+      case 4: {
+        const raw = form === 2 ? awake ? 0.3 : 0.24 : form === 1 ? awake ? 0.7 : 0.55 : awake ? 0.18 : 0.14;
+        const value = tier(chart[form][spirit], (form === 1 ? wholeRate : halfRate)(raw * k * (0.5 + 0.05 * lv)));
+        return { form, guard: form === 1 ? 0 : value, fire: form === 1 ? value : 0 };
+      }
+      case 5: {
+        let shadow = function(index2, raw, round = wholeRate) {
+          const original = round(raw);
+          return Math.round((raw + tier(lines[index2], original) - original) * 1e9) / 1e9;
+        };
+        const [a, b] = slots, effect = rate * (form === 1 ? 1.15 : form === 2 ? 0.85 : 1), lines = shadows[form][spirit];
+        return { form, a, b, blade: shadow(0, 3 * effect), guard: shadow(1, 0.2 * effect, halfRate), heal: 0.07 * effect, ring: shadow(2, 0.25 * effect) };
+      }
+      case 6:
+        return { form, cost: [0.04, 0.02, 0.08][form], fire: tier([lamp[form][spirit]], wholeRate([0.55, 0.3, 0.8][form] * rate)) };
+      case 7: {
+        const blade = tier([coin[form][spirit]], wholeRate([1.2, 0.6, 1.45][form] * rate));
+        const raw = halfRate([0.08, 0.04, 0.1][form] * rate);
+        const shield2 = form === 1 ? raw : tier([[form === 2 ? awake ? 5.5 : 3.5 : awake ? 3.5 : 2, 0.5]], raw);
+        return { form, blade, shield: shield2, period: form === 1 ? 1 : 2 };
+      }
+      case 8:
+        return { form, blade: tier([awake ? [51, 4, 2, 1] : [41, 3, 2, 2]], wholeRate(0.9 * rate)), period: [6, 4, 0][form] };
+      case 9:
+        return { form, fire: tier([lamp[1][spirit]], wholeRate(0.3 * rate)), repeat: tier([coin[0][spirit]], wholeRate(1.2 * rate)) };
+      default:
+        return {};
+    }
   }
   function resetDivinity(d) {
     if (d) {
@@ -344,7 +494,7 @@
     if (d === void 0) return true;
     return !!d && Array.isArray(d.types) && d.types.length === 4 && d.types.every((k, i) => Number.isInteger(k) && k >= 0 && (k <= 4 || i === 3 && k === 5) && !!k === slots[i]) && Number.isSafeInteger(d.actions) && d.actions >= 0 && d.actions <= turn && Number.isSafeInteger(d.casts) && d.casts >= 0 && d.casts <= d.actions && typeof d.rescued === "boolean" && (!d.rescued || d.types[2] === 3);
   }
-  function relicAttack(d, skill, boss, hp, max, enemy, total, aid) {
+  function relicAttack(d, skill, boss, hp2, max, enemy, total, aid) {
     const [blade, , jade, ring] = d.types;
     let bonus = 0;
     if (blade === 1 && boss) bonus = 35;
@@ -353,8 +503,8 @@
     if (blade === 4) bonus = Math.min(d.casts, 5) * 12;
     if (jade === 2 && skill) aid.healing += 0.04;
     if (jade === 4) {
-      if (hp * 10 <= max * 7) bonus += 25;
-      if (hp * 2 <= max) aid.healing += 0.05;
+      if (hp2 * 10 <= max * 7) bonus += 25;
+      if (hp2 * 2 <= max) aid.healing += 0.05;
     }
     if (ring === 1) bonus += 8;
     if (ring === 2) aid.damage = Math.round(aid.damage * 1.4);
@@ -389,10 +539,10 @@
     const first = Math.min(amount, max / 5);
     return robe === 2 ? amount - first * 0.3 : first * 0.9 + (amount - first) * 0.5;
   }
-  function rescue(d, hp, max, lost, ban = false, reduced = false) {
-    if (!d || d.types[2] !== 3 || d.rescued || !lost || hp <= 0 || hp * 5 > max * 2 || ban) return 0;
+  function rescue(d, hp2, max, lost, ban = false, reduced = false) {
+    if (!d || d.types[2] !== 3 || d.rescued || !lost || hp2 <= 0 || hp2 * 5 > max * 2 || ban) return 0;
     d.rescued = true;
-    return Math.min(max - hp, Math.round(max * (reduced ? 0.125 : 0.25)));
+    return Math.min(max - hp2, Math.round(max * (reduced ? 0.125 : 0.25)));
   }
   function outgoing(b, p, enemyDef, aid, art, aura, critical, bonus, divine, roll) {
     const criticalPower = b.vow === 8 ? Math.min(p.critDmg, 130) : p.critDmg;
@@ -431,8 +581,8 @@
     resetDivinity,
     robeGuard,
     shadowRate,
-    soulRate,
-    swordRate,
+    styleGrowth,
+    treasureGrowth,
     treasureHit,
     treasureSupport,
     validDivinity,

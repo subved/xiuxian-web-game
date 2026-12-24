@@ -1,6 +1,8 @@
 'use strict';
 // Design targets only. No elapsed-time table is imported into the game.
-const {baseRate}=require('../road.js');
+// Prices were calibrated before the per-minute schedule. Retain that
+// independent baseline to catch accidental changes to the XP economy.
+const baseRate=lv=>(2+lv*.22)*(1+Math.floor(lv/9)*.42)*.25*(1+.035*Math.max(0,Math.min(10,lv-8)));
 const originalMinutes=[
   [.5,1.5,3,10,25,50,120,210,300],
   [360,410,460,510,560,610,660,710,760],

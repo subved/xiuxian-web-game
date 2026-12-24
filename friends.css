@@ -872,6 +872,11 @@ body:is(.reduce,[data-motion=off],[data-motion=eco]) .yAllyRise :is(.yAllySeal,.
 }
 
 /* 道友专属功法和十炉结算保留在原来的操作行中。 */
+.yPartyQuote{padding-bottom:8px;font-size:.83rem;color:#53695f}
+.yPartyQuote summary{cursor:pointer;color:var(--deep)}
+.yPartyPreview{display:flex;flex-wrap:wrap;gap:2px 14px;margin:4px 0;font-size:.83rem;font-variant-numeric:tabular-nums}
+.yPartyPreview>span{white-space:nowrap}
+.yPartyPreview b{color:#126751}
 .yUI .yTraining strong{flex-wrap:wrap;gap:1px 9px}
 .yTraining strong span{white-space:nowrap;font:600 .9rem/1.5 var(--sans);font-variant-numeric:tabular-nums}
 .yTraining b{display:inline-block;color:#126751}

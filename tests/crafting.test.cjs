@@ -217,3 +217,14 @@ test('御灵丹列明灵果用量，连炼需要确认，取消不扣费，库�
   assert.equal(state().stones,s.stones);assert.equal(state().crafted,10);
   assert.ok(get('#sheet [data-a=x-askBrew][data-id="2"]').disabled);
 });
+
+test('洞府与自动炼丹面板预告下一产量档，满级不再提示升级',()=>{
+  for(const [level,next,yieldMax] of [[0,1,1],[2,4,2],[5,7,3],[9,10,4],[10,null,null]]){
+    const s=role();s.paths.build[3]=level;
+    const p=open(s);p.use('pills',null,'#app header');p.use('pillTab',2);
+    const expected=next+' 级每次最多 '+yieldMax+' 枚';
+    if(next)assert.ok(p.text().includes(expected));else assert.match(p.text(),/已达最高档/);
+    p.use('x-go',1);
+    if(next)assert.ok(p.text().includes(expected));else assert.doesNotMatch(p.text(),/级每次最多/);
+  }
+});
