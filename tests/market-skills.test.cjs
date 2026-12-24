@@ -20,6 +20,16 @@ test('坊市五种库存单独扣，共用境界限额，跨北京时间零点�
   s.lv=9;assert.equal(X.allowance(s).left,1800);
   s.paths.market.used=1801;assert.throws(()=>reload(s));
 });
+test('顶部灵石可直达坊市，查看及返回不扣材料或占用额度',()=>{
+  const s=role(9),p=ui({[key]:JSON.stringify(s)});
+  p.click('#app header [data-a=stones]');p.click('#popup [data-a="x-go"][data-id="10"]');
+  assert.equal(p.document.querySelector('#sheet h2').textContent,'坊市');
+  assert.equal(p.document.querySelector('#popup').open,false);
+  go(p,'x-go',0);
+  assert.match(p.document.querySelector('#sheet [data-id="10"]').textContent,/坊市.*1,?800/);
+  assert.equal(p.state().paths.iron,s.paths.iron);
+  assert.equal(X.allowance(p.state()).used,0);
+});
 test('坊市出售需二次确认，取消和重复点击都不重复扣款',()=>{
   const s=role(9),p=ui({[key]:JSON.stringify(s)});
   p.click('#nav-journey');go(p,'x-go',10);go(p,'x-offer',1);go(p,'x-quote',10);

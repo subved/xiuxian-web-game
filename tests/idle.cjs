@@ -14,7 +14,6 @@ function run(z,i){
   const school=(i-1)%G.schools.length;
   const s=loadout(z,school,i,0,'farmed'),x=s.paths;
   s.kills=100;s.clears[z]=3;s.repeat=true;s.auto=false;
-  x.omen=0; // No new estate encounter to consume a combat roll.
   if(estate){x.build.fill(estate);x.crop=0;x.autoPill=0}
   const crafted=s.crafted,iron=x.iron;
   const seed=rng(i*317+912343);

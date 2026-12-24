@@ -10,7 +10,8 @@ function disciple(merit=5000){
 }
 function open(s,page){
   const game=ui({[key]:JSON.stringify(s)});
-  game.click('#nav-journey');game.click('#sheet [data-a="x-go"][data-id="'+page+'"]');
+  if(page===7)game.click('#nav-sect');
+  else {game.click('#nav-journey');game.click('#sheet [data-a="x-go"][data-id="'+page+'"]')}
   return game;
 }
 

@@ -8,7 +8,7 @@ const away={offline:true};
 function active(speed=3){
   const s=G.fresh(0,half);G.chooseRole(s,'female','云岫');
   s.lv=26;s.auto=false;s.speed=speed;
-  s.paths.omen=0;s.clears[0]=2;s.kills=100;s.paths.depths[0]=3;
+  s.clears[0]=2;s.kills=100;s.paths.depths[0]=3;
   assert.equal(G.start(s,0,1),'');
   return s;
 }
@@ -17,6 +17,7 @@ test('一次离线 24 小时与分三次各八小时的战斗、收成和自动�
   const s=active(1);s.paths.build.fill(3);s.paths.autoPill=2;s.buffs[1]=9*hour;
   const t=reload(s),r=rng(5281);
   const report=G.advance(s,day,rng(5281),away);
+  assert.equal('omen' in report.origin,false);assert.equal(s.paths.omen,-1);
   const e1=G.advance(t,8*hour,r,away),e2=G.advance(t,16*hour,r,away),e3=G.advance(t,day,r,away);
   for(const key of ['kills','gear','divine','wins','pills','battleXP','dungeonTime','stones','estate']){
     assert.equal(report[key],e1[key]+e2[key]+e3[key],key);
@@ -81,20 +82,21 @@ test('V11.12 与 V11.13 秘境余数无损迁移，读档不重复放大',()=>{
   assert.deepEqual(a.lootCarry,{xp:12,stones:99,divisor:180});
   assert.throws(()=>reload({...s,lootCarry:{xp:1,stones:2,divisor:29}}));
 });
-test('装备、丹药、精英材料分开调节，奇遇保持独立概率',()=>{
+test('装备、丹药、精英材料分开调节，首通与重复通关均不再抽取山中奇遇',()=>{
   assert.equal(G.gearRates.normal,.01/3);assert.equal(G.gearRates.elite,.01);
   assert.equal(G.pillRates.mob,.005/3);assert.equal(G.pillRates.boss,.04/3);
   assert.equal(G.X.materialRate,.04);
   for(const [tier,rate] of [.06,.08,.09,.10].entries())assert.equal(G.bossGearRate(tier),rate/3);
   for(const z of G.zones){
     const b={z:z.i,w:z.mobs.length-1};
-    for(const hit of [true,false]){
-      const s=active();s.clears.fill(1);s.paths.omen=-1;
+    for(const first of [true,false])for(const hit of [true,false]){
+      const s=active();s.clears[z.i]=first?0:1;
       const eps=hit?1e-8:0;
-      const values=[.9,(.035+.01*z.i)*(.2/3)-eps,...(hit?[.5]:[]),.055*(.2/3)-eps,.5];
-      G.X.drops(s,b,z.boss,()=>values.shift());
+      const values=[...(first?[]:[.9]),(.035+.01*z.i)*(.2/3)-eps,...(hit?[.5]:[])];
+      const materials=G.X.drops(s,b,z.boss,()=>{assert.ok(values.length);return values.shift()},first);
+      assert.equal(materials,first);assert.equal(values.length,0);
       assert.equal(s.paths.gems,undefined);
-      assert.equal(s.paths.omen>=0,hit);
+      assert.equal(s.paths.omen,-1);
     }
   }
 });

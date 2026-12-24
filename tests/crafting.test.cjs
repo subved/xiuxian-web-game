@@ -17,10 +17,10 @@ test('万象仅有一个丹房和一个炼器坊，七项导航、基础炼丹�
   click('#sheet [data-a="journey"]');
   assert.equal(get('#sheet h2').textContent,'万象');
   const names=[...document.querySelectorAll('#sheet .jInfo strong')].map(el=>el.textContent);
-  assert.equal(names.length,9);
-  assert.equal(names.filter(n=>n==='丹房').length,1);
-  assert.equal(names.filter(n=>n==='炼器坊').length,1);
-  assert.ok(!names.includes('装备淬炼')&&!names.includes('丹器工坊'));
+  assert.deepEqual(names,['灵宠','法宝','丹房','炼器坊','洞府经营','坊市']);
+  assert.equal(document.querySelectorAll('#sheet .content button').length,7);
+  assert.ok(get('#sheet .jGrid + [data-a=wild]'));
+  assert.equal(get('#sheet .jBanner'),null);
   click('#sheet [data-a="x-forgeTab"]');
   assert.equal(get('#sheet h2').textContent,'炼器坊');
   assert.equal(get('#nav-journey').getAttribute('aria-current'),'true');

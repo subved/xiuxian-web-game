@@ -10,7 +10,7 @@ export interface State {v:number; clock:number; lv:number; run:Encounter|null; p
 export interface Interval {now:number; offline:boolean}
 export type Request = Interval & {state:State}
 export interface Summary {
-  origin?:{uid:number;power:number;open:boolean[];depths:number[];omen:number};
+  origin?:{uid:number;power:number;open:boolean[];depths:number[]};
   offline:boolean; kills:number; delta:number; dungeonSpeed:number}
 export type Result = {type:'done'; state:State; report:Summary}
 export type Reply = Result | {type:'progress'; ratio:number} | {type:'error'}

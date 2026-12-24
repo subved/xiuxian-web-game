@@ -1297,7 +1297,11 @@ dialog[data-page="task"] .popbody,dialog[data-page="taskList"] .popbody{padding:
 .travel-zones .mapTools{min-height:45px;margin:0;color:var(--muted);font-size:13px;gap:5px}
 .travel-zones .mapTools strong{color:var(--ink);font-size:14px}
 .travel-zones .mapTools .toggle{min-height:40px;font-size:13px;flex-direction:row-reverse}
-.travel-zones .mapTabs{display:flex;gap:0;padding:3px;margin:0 0 12px;background:#e6eae0;border:1px solid #cbd4c6;border-radius:8px}
+.travel-zones .mapRoutes{display:grid;grid-template-columns:minmax(0,1fr) clamp(94px,28vw,146px);gap:7px;margin-bottom:12px}
+.travel-zones .towerEntry{display:flex;align-items:center;justify-content:center;flex-direction:column;min-height:42px;border:1px solid #bfaa70;border-radius:8px;background:linear-gradient(105deg,#fff8dc,#f4ebce);color:#694819;font:15px/1.2 var(--serif)}
+.travel-zones .towerEntry small{font:12px/1.35 var(--sans);white-space:nowrap}
+.travel-zones .towerEntry.locked{border-color:#c7cabc;color:var(--muted);background:#f1f0e7}
+.travel-zones .mapTabs{display:flex;gap:0;padding:3px;margin:0;background:#e6eae0;border:1px solid #cbd4c6;border-radius:8px}
 .travel-zones .mapTabs button{flex:1;padding:2px;min-height:34px;font-size:15px}
 .travel-zones .mapTabs [aria-pressed=true]{background:linear-gradient(100deg,#34796a,#1a514c);color:#fff3d5}
 .travelRun{position:relative;isolation:isolate;overflow:hidden;width:100%;min-height:clamp(106px,14.1dvh,132px);justify-content:space-between;gap:5px;margin-bottom:12px;padding:12px 15px;border-radius:10px;background:#1a3e40;color:#fff8e6;font-size:13px;text-align:left;text-shadow:var(--shadow)}
@@ -1320,7 +1324,7 @@ dialog[data-page="task"] .popbody,dialog[data-page="taskList"] .popbody{padding:
 .travel-zones .ztext{display:block;padding:8px 12px 10px}
 .travel-zones .ztext strong{font-size:clamp(17px,5.1vw,21px);letter-spacing:1px}
 .travel-zones .ztext small{font-size:12px;color:#e2e8df;gap:3px}
-.travel-zones .mapDrop{border-top:1px solid var(--line);gap:0;display:grid;grid-template-columns:1.33fr 1fr 1fr}
+.travel-zones .mapDrop{border-top:1px solid var(--line);gap:0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
 .travel-zones .mapDrop .link{position:relative;min-height:40px;white-space:nowrap;color:var(--jade);font:600 clamp(12px,3.5vw,15px) var(--serif)}
 .travel-zones .mapDrop .link+.link::before{content:'';width:1px;height:14px;left:0;position:absolute;background:var(--line)}
 @media(max-width:360px){
@@ -1333,7 +1337,7 @@ dialog[data-page="task"] .popbody,dialog[data-page="taskList"] .popbody{padding:
 @media(max-width:760px) and (max-height:810px){
  .travel-zones .mapTools{min-height:40px}
  .travelRun{min-height:94px;padding-block:7px;margin-bottom:8px}
- .travel-zones .mapTabs{margin-bottom:8px}
+ .travel-zones .mapRoutes{margin-bottom:8px}
  .travel-zones .zones.withRun .zone{--cardHeight:clamp(99px,15dvh,124px)}
  .travel-zones .ztext{padding-bottom:6px}
 }

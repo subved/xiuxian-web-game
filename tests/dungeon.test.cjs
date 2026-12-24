@@ -15,7 +15,6 @@ function run(speed=3, zone=0, tier=0) {
   s.clears.fill(1);
   s.kills = 1;
   s.paths.depths.fill(3);
-  s.paths.omen = 0;
   s.paths.build[2] = 2;
   G.setSpeed(s,speed);
   assert.equal(G.start(s,zone,tier),'');

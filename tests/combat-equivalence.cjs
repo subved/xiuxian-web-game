@@ -56,6 +56,11 @@ function compare(folder,legacy=false){
       const {ores,...bonds}=original.bonds;
       assert.deepEqual(ores,Array(8).fill(0));original.bonds=bonds;
     }
+    if(original.paths){
+      assert.equal(original.paths.omen,-1);
+      const {omen,...paths}=original.paths;
+      original.paths=paths;
+    }
     const p=original.paths;
     // No elixirs are used in this replay. Require all new slots to be empty
     // before comparing the legacy inventory and the rest of the original save.
@@ -94,7 +99,14 @@ function compare(folder,legacy=false){
     s.lv=18+9*(i%7);s.stones=5000000;G.join(s,i%5);
     for(const a of G.schoolArts[i%5])G.learn(s,a.id);
     G.start(s,0);G.setSpeed(s,i%2?1:3);
-    G.advance(s,s.clock+180000,rng,{offline:i%3===0});absorb(s);
+    // Before V20.113 a pending choice suppressed the first-clear event roll.
+    // Recreate that condition only on historical builds so the same seed
+    // still exercises identical combat and loot on both sides of the replay.
+    if(G.X.omens)s.paths.omen=0;
+    G.advance(s,s.clock+180000,rng,{offline:i%3===0});
+    assert.equal(s.paths.omen,G.X.omens?0:-1);
+    if(G.X.omens)s.paths.omen=-1;
+    absorb(s);
     for(const mode of [0,1,2,3]){
       let a=structuredClone(s);
       for(let k=0;k<=i%4;k++){

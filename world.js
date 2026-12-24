@@ -1822,7 +1822,7 @@
       s.buffs[2]+=Math.min(gap,s.paths.effects[0]-s.clock);
     const origin=gap>=60000?{
       uid:s.uid,power:stats(s).power,open:zones.map(z=>!lock(s,z.i)),
-      depths:s.clears.map((wins,i)=>wins?s.paths.depths[i]:-1),omen:s.paths.omen
+      depths:s.clears.map((wins,i)=>wins?s.paths.depths[i]:-1)
     }:undefined;
     const startLv=s.lv,initialStones=s.stones,kills=s.kills,gears=s.gearCount,divines=divineCount(s);
     const battle=s.run?.reward,priorXP=battle?.xp||0,priorCores=battle?.cores||0,priorStones=battle?.stones||0;
@@ -1848,7 +1848,7 @@
         const added=advanceDose(s);
         if(added){amount+=added;doses++}
       }
-      X.clock(s,step,rng);
+      X.clock(s,step);
       if(b&&b===dungeon)dungeonTime+=step;
       if(b){
         b.elapsed+=step*speedAtStart;
@@ -2088,7 +2088,14 @@
         s.paths.rank.push(0,0);s.paths.merit.push(0,0);
       }
     }
-    if(s?.paths)delete s.paths.autoGuard;
+    if(s?.paths){
+      delete s.paths.autoGuard;
+      // Retire pending choices and their prompts only. Settled rewards are already in inventory.
+      if(s.paths.omen!==undefined&&Array.isArray(s.logs)){
+        s.logs=s.logs.filter(l=>typeof l?.text!=='string'||!/^奇遇「.+」待抉择，可在万象中查看。$/.test(l.text));
+      }
+      s.paths.omen=-1; // Keep saves readable on clients through V20.112.
+    }
     if(s.recycleRules===undefined)s.recycleRules=defaultRecycleRules();
     api.Furnace.migrate(s);
     X.migrateTreasures(s);

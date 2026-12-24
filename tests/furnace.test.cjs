@@ -167,7 +167,7 @@ test('旧档回填首领来源，存档拒绝损坏的筛选、器影、战帖�
   const g=item(s);s.bag.push(g);s.paths.furnace.held.push(g);assert.throws(()=>reload(s));
 });
 test('一倍速在线与离线回收等价，资源台账守恒，法宝升级和夺法均保持手动',()=>{
-  const a=endgame(7);a.speed=1;a.repeat=true;a.paths.essence=0;a.paths.omen=0;a.paths.wisdom=777;
+  const a=endgame(7);a.speed=1;a.repeat=true;a.paths.essence=0;a.paths.wisdom=777;
   a.buffs.fill(0);a.paths.effects.fill(0);config(a,2,3,17);
   assert.equal(G.start(a,0,0),'');const b=reload(a),r=rng(81977);
   const end=a.clock+4*3600000;while(a.clock<end)G.advance(a,Math.min(a.clock+20000,end),r);

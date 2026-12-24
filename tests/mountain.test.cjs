@@ -40,17 +40,13 @@ test('四格换装保留灵宠、流派与术法顺序，保护分解和吞噬�
   assert.deepEqual(roundtrip(s),s);
   s.plans[0].ids[0]=s.uid+1;assert.match(G.applyPlan(s,0),/失效/);assert.throws(()=>roundtrip(s));
 });
-test('八重流派有独立领悟，四件共鸣仅匹配对应流派，新增奇遇二选一只结算一次',()=>{
+test('八重流派有独立领悟，四件共鸣仅匹配对应流派',()=>{
   const s=veteran(),x=s.paths;
   s.equip=G.slots.map((_,i)=>G.makeGear(s,3,i,4,half));
   x.style=3;x.mastery[3]=8;
   const cast=()=>X.support(s,{z:3,w:0,turn:3,round:3,hp:100,cd:[0]},G.stats(s),false).notes;
   assert.ok(cast().includes('蛊裂'));assert.ok(cast().includes('幽灯共鸣'));
   s.equip[0]=null;assert.ok(!cast().includes('幽灯共鸣'));
-  for(const id of [4,5,6])for(const k of [0,1]){
-    x.omen=id;assert.ok(X.act(s,'omen',k));assert.equal(x.omen,-1);
-    const old=structuredClone(x);X.act(s,'omen',k);assert.deepEqual(x,old);
-  }
 });
 test('三位同伴在正式胜利后寄信，试阵无信，回信和下次游历的分支可重读',()=>{
   const s=veteran(),b=s.bonds;
@@ -90,12 +86,17 @@ test('三阵复用组队战斗，逐轮加载，跨周重置周榜但保留最�
   assert.equal(s.collection.title,3);
   s.paths.floor=80;assert.ok(!B.begin(G,s,0,4,0,true,0));assert.throws(()=>roundtrip(s));
 });
-test('万象进入变阵、结算返回、收藏与配装均可实际点击',()=>{
+test('历练进入变阵、结算返回、收藏与配装均可实际点击',()=>{
   const s=veteran();const p=ui({[key]:JSON.stringify(s)});
-  p.click('#nav-journey');go(p,'x-go',8);p.click('formation',1);
+  p.click('#nav-zones');
+  assert.match(p.document.querySelector('.towerEntry').textContent,/每周变阵/);
+  go(p,'x-go',8);p.click('formation',1);
   for(let j=0;j<12&&!p.state().bonds.raid.status;j++)p.step(2000);
   assert.equal(p.state().bonds.raid.status,1);
-  p.click('finish');go(p,'collection');go(p,'previewDecor',0);go(p,'buyDecor',0);
+  p.click('finish');
+  assert.equal(p.document.querySelector('#nav-zones').getAttribute('aria-current'),'true');
+  go(p,'collection');go(p,'previewDecor',0);go(p,'buyDecor',0);
+  assert.match(p.document.querySelector('#popup').textContent,/返回通天塔/);
   assert.equal(p.state().collection.view,0);go(p,'close');
   p.click('#nav-bag');go(p,'plans');go(p,'savePlan',0);go(p,'applyPlan',0);
   assert.deepEqual(p.state().plans[0].skills,s.active);

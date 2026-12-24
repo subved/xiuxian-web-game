@@ -43,7 +43,7 @@ function create(rewardDivisor=1){
   const record=(x,id,n=1)=>{
     if(x.artifact===id&&n>0)x.deeds[id]=Math.min(1e12,x.deeds[id]+n);
   };
-  const harvestMinutes=5,omenMinutes=60;
+  const harvestMinutes=5;
   const harvestIn=x=>(harvestMinutes-x.minutes%harvestMinutes)*60000-x.rest;
   const mapYield=x=>x.spirits[4]?2:1.3;
   const cauldronGuard=s=>.15*training(s).combat;
@@ -299,19 +299,6 @@ function create(rewardDivisor=1){
   }
   // Both inventory views and the actual transaction quote this recipe.
   const smithIron=Object.freeze([6,6,12,24,48,90,150,240,360,480]);
-  const omens=[
-    ['古修遗府','崖下的石门渗出青光。门上两道阵纹，一道将熄，一道已裂。',
-      '以力破阵 · 六成得 18 份洗髓砂，失手则无所得','以 80 灵石开门 · 得 6 份洗髓砂与 8 份玄铁'],
-    ['云游药师','白发药师携着药篓过桥，邀你辨认一株奇草。',
-      '帮忙采药 · 得 18 株灵草','请教药理 · 得 12 点心得与一颗凝元丹'],
-    ['残碑剑意','雨水洗去山壁的苔痕，残缺的剑谱浮现出来。',
-      '静观石刻 · 得 25 点心得','淬炼法宝 · 增加 40 点器韵'],
-    ['山中客商','夜色里亮起一盏灯，来客只收丹药和灵石。',
-      '用 3 枚聚灵丹换 15 份洗髓砂','用 160 灵石换 12 份洗髓砂'],
-    ['衔星白鹿','雾散时，一头白鹿把灵果推到你脚边。它的角上缠着一张破网，网结上凝着三颗露珠。','剪断罗网 · 灵果 ×6','收下露珠放它走 · 洗髓砂 ×18'],
-    ['空舟夜渡','一叶空舟靠了岸，灯下摊着一本浸水的游记。你只来得及救下其中几页。','护住阵图 · 灵纹石 ×2','烘干手记 · 心得 ×36'],
-    ['无名小楼','密室里，机关木偶仍一遍遍温着炉火。案上摊着主人的字条：后来人，可替我关窗？','关窗留火 · 金身丹 ×1','熄炉封门 · 玄铁 ×24']
-  ];
   const towerMods=['叠甲 · 防御翻倍','狂战 · 攻击提高 25%','再生 · 每回合回血 3%','碎甲 · 忽略 30% 防御'];
   const maxFloor=81;
   const names=[
@@ -401,7 +388,8 @@ function create(rewardDivisor=1){
       crop:0,autoPill:-1,rest:0,minutes:0,medicine:list(medicines.length*3),effects:list(medicines.length),eggs:list(9),
       pets:Array(9).fill(null),hatch:null,companion:-1,artifact:-1,essence:0,artLv:0,
       ...T.init(),furnace:G.Furnace.init(),
-      style:-1,mastery:list(5),merit:list(G.schools.length),rank:list(G.schools.length),floor:0,omen:-1,depths:list(10),runes:0};
+      // Older v3 clients require the retired field to read a save. -1 always means no event.
+      omen:-1,style:-1,mastery:list(5),merit:list(G.schools.length),rank:list(G.schools.length),floor:0,depths:list(10),runes:0};
   }
   const petOK=p=>p&&int(p.power,100,50)&&int(p.growth,150,80)&&int(p.trait,traits.length-1)&&
     typeof p.rare==='boolean'&&int(p.lv,30,1)&&int(p.xp)&&typeof p.evo==='boolean'&&(!p.evo||p.lv>=5);
@@ -523,7 +511,7 @@ function create(rewardDivisor=1){
       int(x.companion,x.pets.length-1,-1)&&(x.companion<0||x.pets[x.companion])&&
       G.Furnace.valid(x.furnace,x)&&T.valid(x)&&
       int(x.style,4,-1)&&vec(x.mastery,5,10)&&vec(x.merit,G.schools.length)&&vec(x.rank,G.schools.length,5)&&int(x.floor,maxFloor)&&
-      int(x.omen,omens.length-1,-1)&&vec(x.depths,10,3)&&int(x.runes);
+      vec(x.depths,10,3)&&int(x.runes);
   }
   function validGear(g){
     return g.gem===undefined&&(g.attune===undefined||int(g.attune,2))&&
@@ -630,13 +618,12 @@ function create(rewardDivisor=1){
     const m=full&&T.legacyMap(x)?mapYield(x):1;
     return [Math.ceil(x.build[0]*m),Math.ceil(x.build[2]*m),x.build[2]*10,x.build[4]*3,x.build[5]*2];
   }
-  function clock(s,ms,rng){
+  function clock(s,ms){
     const x=s.paths;x.rest+=ms;
     const held=T.legacyMap(x)?x.mapHold+ms:0;
     x.mapHold=Math.min(harvestMinutes*60000,held);
     while(x.rest>=60000){
       x.rest-=60000;x.minutes++;
-      if(x.omen<0&&x.minutes%omenMinutes===0)discover(s,rng);
       if(x.minutes%harvestMinutes!==0)continue;
       // A batch may span several harvests. Only count time up to this harvest.
       const full=held-x.rest>=harvestMinutes*60000;
@@ -650,10 +637,6 @@ function create(rewardDivisor=1){
         x.herbs-=basicHerbs*made;s.pills[x.autoPill]+=made;s.crafted+=made;record(x,1,made);
       }
     }
-  }
-  function discover(s,rng,z=0){
-    s.paths.omen=pick(z>=2?omens.length:4,rng);
-    G.log(s,'奇遇「'+omens[s.paths.omen][0]+'」待抉择，可在万象中查看。','gold');
   }
   // Each difficulty's first clear guarantees materials. First pet eggs are independent.
   function drops(s,b,id,rng,first=false){
@@ -673,9 +656,7 @@ function create(rewardDivisor=1){
     }
     if(boss){
       // Retain the former bonus roll's place in the seeded stream. No item is awarded.
-      // This keeps subsequent gear, medicine and encounter rolls aligned with older saves.
       if(rng()<(.035+.01*z)*rareRate)rng();
-      if(x.omen<0&&(!s.clears[z]||rng()<.055*rareRate))discover(s,rng,z);
     }
     return materials;
   }
@@ -688,37 +669,6 @@ function create(rewardDivisor=1){
     const gain=list.reduce((n,it)=>n+foodValue(it),0);
     s.bag=s.bag.filter(it=>!list.includes(it));x.essence+=gain;
     return '吞噬 '+list.length+' 件装备，器韵 +'+gain;
-  }
-  function encounter(s,choice,rng){
-    const x=s.paths,id=x.omen;
-    if(id<0||!int(choice,1))return '暂时没有奇遇';
-    let reward='';
-    if(id===0){
-      if(choice){
-        if(s.stones<80)return '还需 80 灵石';s.stones-=80;x.iron+=8;
-        x.sand+=6;reward='洗髓砂 +6，玄铁 +8';
-      }else if(rng()<.6){
-        x.sand+=18;reward='破阵成功，洗髓砂 +18';
-      }else reward='阵纹碎裂，宝物归尘';
-    }else if(id===1){
-      if(choice){x.wisdom+=12;x.medicine[0]++;reward='心得 +12，凝元丹 ×1'}
-      else{x.herbs+=18;reward='灵草 +18'}
-    }else if(id===2){
-      if(choice){x.essence+=40;reward='器韵 +40'}
-      else{x.wisdom+=25;reward='心得 +25'}
-    }else if(id===4){
-      if(choice){x.sand+=18;reward='洗髓砂 +18'}else{x.fruit+=6;reward='灵果 +6'}
-    }else if(id===5){
-      if(choice){x.wisdom+=36;reward='心得 +36'}else{x.runes+=2;reward='灵纹石 +2'}
-    }else if(id===6){
-      if(choice){x.iron+=24;reward='玄铁 +24'}else{x.medicine[1]++;reward='金身丹 ×1'}
-    }else if(choice){
-      if(s.stones<160)return '还需 160 灵石';s.stones-=160;
-      x.sand+=12;reward='洗髓砂 +12';
-    }else{
-      if(s.pills[0]<3)return '需要 3 枚聚灵丹';s.pills[0]-=3;x.sand+=15;reward='洗髓砂 +15';
-    }
-    x.omen=-1;G.log(s,omens[id][0]+' · '+reward,'gold');return reward;
   }
   // All costs and prerequisite checks happen before consuming any resource.
   function act(s,key,i=key==='awaken'?s.paths.artifact:0,rng=Math.random){
@@ -853,7 +803,6 @@ function create(rewardDivisor=1){
         G.log(s,'首领神装 · '+r.gear.name+'已入神藏','gold');
         return '铸成'+r.gear.name+'，已入神藏';
       }
-      case 'omen':return encounter(s,i,rng);
       default:return '未知操作';
     }
   }
@@ -998,9 +947,9 @@ function create(rewardDivisor=1){
     adoptWild,teachWild,releaseLock,releaseWild,wildCap,wildFull,validWildBindings,
     ...T.api,record,beginLegacy:T.begin,finishLegacy:T.finish,cauldronGuard,
     battlePills,pillGroups,pillGroup,pillBonus,activePill,attackPill,defensePill,goldPill,goldGuard,activatePill,restoreBattlePills,
-    shop,sectQuote,sectTrade,migrateResources,medicines,basicHerbs,fires,grades,alchemyRank,brewOdds,brewQuote,brewBatch,medicineStop,drink,reserves,targets,autoYield,attunements,attuneCosts,attuneQuote,canAttune,attuneEffect,attuneText,sets,bossGear,bossRecipe,oreTrade,smithIron,omens,towerMods,maxFloor,names,scenery,dress,validCollection,setCounts,resonantSet,setGift,schoolsBySet,add,petNeed,feedCost,canFeed,buildCost,
+    shop,sectQuote,sectTrade,migrateResources,medicines,basicHerbs,fires,grades,alchemyRank,brewOdds,brewQuote,brewBatch,medicineStop,drink,reserves,targets,autoYield,attunements,attuneCosts,attuneQuote,canAttune,attuneEffect,attuneText,sets,bossGear,bossRecipe,oreTrade,smithIron,towerMods,maxFloor,names,scenery,dress,validCollection,setCounts,resonantSet,setGift,schoolsBySet,add,petNeed,feedCost,canFeed,buildCost,
     learnCost,success,yields,clock,drops,feedable,foodValue,devour,act,washBase,washCost,gearAction,petAttack,combatKit,support,
-    arrayBonus,essenceBonus,harvestMinutes,harvestIn,omenMinutes,materialRate,training,artifactStats,styleStats,towerZone,guardian,towerReward,conquer};
+    arrayBonus,essenceBonus,harvestMinutes,harvestIn,materialRate,training,artifactStats,styleStats,towerZone,guardian,towerReward,conquer};
 }
 if(typeof module!=='undefined'&&module.exports)module.exports=create;
 else root.YunPaths=create;

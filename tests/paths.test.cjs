@@ -148,7 +148,7 @@ test('洞府在线与离线共用收成时间，切种、停炉及全天上限�
   assert.deepEqual(other.paths,x);assert.ok(Math.abs(other.xp-s.xp)<1e-6);
   assert.equal(x.rest,1234);assert.equal(s.stones,150);assert.equal(x.iron,21);
   assert.equal(x.wisdom,40);assert.equal(s.pills[1],10);assert.equal(x.herbs,0);
-  assert.equal(x.pets[0].lv,2);assert.ok(x.omen>=0);assert.equal(x.minutes,75);
+  assert.equal(x.pets[0].lv,2);assert.equal(x.omen,-1);assert.equal(x.minutes,75);
   X.act(s,'sow');X.act(s,'autoBrew',0);
   const report=tick(s,2*G.CAP);
   assert.equal(report.delta,G.CAP);assert.equal(x.fruit,290);assert.equal(x.minutes,1515);
@@ -268,15 +268,30 @@ test('五宗贡献、兑换和晋升按宗门保留，境界不足时不扣贡�
   assert.equal(x.rank[0],5);assert.equal(x.merit[0],0);reload(s);
 });
 
-test('奇遇可暂缓，条件不足不清除，已领奖不能再次领取',()=>{
-  const s=hero(),x=s.paths;tick(s,3599999,high);assert.equal(x.omen,-1);tick(s,1,high);assert.equal(x.omen,3);
-  tick(s,3600000,low);assert.equal(reload(s).paths.omen,3);
-  X.act(s,'omen',1,low);assert.equal(x.omen,3);
-  s.stones=160;X.act(s,'omen',1,low);X.act(s,'omen',1,low);
-  assert.equal(x.sand,16);assert.equal(s.stones,0);assert.equal(x.omen,-1);
-  x.omen=0;X.act(s,'omen',0,high);assert.equal(x.omen,-1);assert.equal(x.sand,16);
-  x.omen=1;X.act(s,'omen',1);assert.equal(x.medicine[0],1);
-  x.omen=2;X.act(s,'omen',1);assert.equal(x.essence,40);
+test('整点不再触发山中奇遇，旧操作无法结算',()=>{
+  const s=hero();
+  assert.equal('omens' in X,false);assert.equal('omenMinutes' in X,false);
+  assert.equal(s.paths.omen,-1);
+  X.clock(s,3600000,()=>assert.fail('整点不应消耗随机数'));
+  assert.equal(s.paths.minutes,60);assert.equal(s.paths.omen,-1);
+  assert.ok(!s.logs.some(l=>l.text.includes('待抉择')));
+  const before=structuredClone(s);
+  for(const choice of [0,1])assert.equal(X.act(s,'omen',choice,low),'未知操作');
+  assert.deepEqual(s,before);
+});
+
+test('旧档清除山中奇遇待办，保留已获资源和其他日志，反复读档不补发',()=>{
+  const s=hero();s.paths.sand+=12;s.paths.medicine[0]++;s.paths.runes+=2;
+  G.log(s,'云游药师 · 心得 +12，凝元丹 ×1','gold');
+  G.log(s,'奇遇灵宠已归山。');
+  const settled=reload(s);
+  for(let id=-1;id<=6;id++){
+    const old=structuredClone(s);old.paths.omen=id;
+    G.log(old,'奇遇「古修遗府」待抉择，可在万象中查看。','gold');
+    const migrated=reload(old);
+    assert.deepEqual(migrated,settled);
+    assert.deepEqual(reload(migrated),settled);
+  }
 });
 
 test('通天塔未解锁不能进入，撤退和战败均不发奖励，挑战记录可恢复',()=>{

@@ -383,6 +383,22 @@ for(const risk of [false,true])test('五宗从新档走完九境与十处秘境 
         const ids=kind==='pill'?[id]:kind==='elixirs'?[0,1,2]:[];
         for(const i of ids)while(s.pills[i]<goal)assert.equal(G.craft(s,i),'');
       }
+      // A new drop can leave a slot below the gate after the last refit.
+      // With pills covered, spend the reserve on that item, including failed attempts.
+      const temper=G.requirements(s,to).find(r=>r.kind==='temper'&&!r.ok);
+      if(temper)for(const g of s.equip){
+        while(g&&g.forge<temper.id){
+          const level=g.forge,previous=g.forgeFails||0;
+          const stones=s.stones-G.forgePrice(s,g.slot),iron=s.paths.iron-G.forgeIron(g);
+          const error=G.forge(s,g.slot,forgeRoll);
+          if(error){
+            assert.equal(g.forgeFails,previous+1,error);
+            failures++;
+          }
+          assert.equal(g.forge,error?level:level+1);
+          assert.equal(s.stones,stones);assert.equal(s.paths.iron,iron);
+        }
+      }
       // Pill purchases can dip below the reserve after the last upgrade.
       // Use only earned surplus, in real market lots, without changing the gate.
       const fee=G.requirements(s,to).find(r=>r.kind==='stones')?.goal||0;

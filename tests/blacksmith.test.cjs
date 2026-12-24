@@ -283,7 +283,7 @@ function powerChange(s,g){
   assert.equal(G.equip(copy,g.id),'');
   return G.displayStats(copy).power-G.displayStats(s).power;
 }
-for(const forge of [0,7])test('离线换装战力'+(forge?'下降':'持平')+'时隐藏此行所得，掉落、首通和奇遇照常保留',t=>{
+for(const forge of [0,7])test('离线换装战力'+(forge?'下降':'持平')+'时隐藏此行所得，保留掉落、首通且无奇遇入口',t=>{
   const s=role(45),worn=G.item(s,0,true,half);worn.forge=forge;s.equip[worn.slot]=worn;
   G.keep(s,make(s,1,9,4)); // A powerful older item is outside this trip.
   const p=offlineLoot(t,s),state=p.state(),box=popup(p);
@@ -293,7 +293,7 @@ for(const forge of [0,7])test('离线换装战力'+(forge?'下降':'持平')+'�
   assert.equal(box.querySelector('.rewardLead'),null);
   assert.doesNotMatch(box.textContent,/此行所得|换上后|对比装备/);
   assert.match(box.textContent,/青竹林 · 普通首通/);assert.match(box.textContent,/装备\s*\+1/);
-  assert.ok(box.querySelector('[data-a="x-go"][data-id="9"]'));
+  assert.equal(box.querySelector('[data-a="x-go"][data-id="9"]'),null);
   assert.deepEqual(state.equip,s.equip);
 });
 for(const strong of [true,false])test('离线同时获得神装和普通装备，'+(strong?'跳过降战力神装，推荐激活套装的玉佩':'只推荐战力增幅最大的神装'),t=>{
