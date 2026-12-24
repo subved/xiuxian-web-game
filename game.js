@@ -408,6 +408,7 @@ function drawHUD(){
   put('name',s.name);put('member',X.names[s.collection?.title]?.[0]||G.schools[s.sect]?.name||'散修');
   const scene=String(s.collection?.view??-1);
   if(document.body.dataset.garden!==scene)document.body.dataset.garden=scene;
+  if(modal==='fateChoice'||modal==='fateRoll')syncFateBalance();
   put('power',short(p.power));put('stones',short(s.stones));put('pills',short(pillCount()));
   $('audio').setAttribute('aria-pressed',String(!s.quiet));html('audio',ico(s.quiet?'mute':'audio'));
   put('rank',level);
@@ -643,20 +644,97 @@ function rerollFate(){
 function fateAction(){
   return btn('refine',s.fateOffer?'逆天改命 · 查看结果':'逆天改命 · '+n(G.fateCost(s))+' 灵石','btn smallbtn');
 }
+// A session total is local to this dialog. Only the last paid offer belongs
+// to the save, including its original price if the player has since advanced.
+let fateCount=0,fateSpent=0,lastFateConfirm;
+// Only the first payment and a heaven override change the meaning of the
+// tapped position. Ignore a double-tap there, never throttle repeat rolls.
+function duplicateFateTap(evt,action){
+  if(!evt.detail)return false;
+  const last=lastFateConfirm;
+  if(action==='fateRoll'||action==='fateOverride'){
+    lastFateConfirm={time:evt.timeStamp,x:evt.clientX,y:evt.clientY};
+    return false;
+  }
+  if(!last||evt.timeStamp-last.time>260)return false;
+  return Math.hypot(evt.clientX-last.x,evt.clientY-last.y)<20;
+}
 function refineDialog(){
-  const cost=s.fateOffer?s.fateOfferCost:G.fateCost(s);
+  const cost=G.fateCost(s);
   if(s.fateOffer){
-    popup('逆天改命', '<h4>当前灵根</h4>'+fatePanel(false,s.fate,true)+
-      '<h4 class="fateHeading">候选灵根 <small>尚未生效 · 与当前资质对比</small></h4>'+fatePanel(false,s.fateOffer,true,s.fate)+
-      '<p class="hint">已扣除 '+n(cost)+' 灵石。可稍后选择，不再收费。保留原有不退费。</p>'+
-      '<div class="actions">'+btn('fateKeep','保留原有')+btn('fateTake','换用新灵根','btn primary')+'</div>','fateChoice');
+    popup('逆天改命',
+      '<h4 class="fateCurrent">当前灵根<small>剩余 <b id="fateBalance">'+n(s.stones)+'</b> 灵石</small></h4>'+fatePanel(false,s.fate,true)+
+      '<h4 class="fateHeading">候选灵根 <small>尚未生效</small></h4>'+
+      '<div id="fateNext" aria-live="polite" aria-atomic="true"></div>'+
+      '<div class="fateFooter"><div id="fateReceipt"></div><div id="fateControls"></div></div>','fateChoice');
+    drawFateOffer();
   }else{
     popup('逆天改命',fatePanel(false,s.fate,true)+
-      '<p class="hint">重抽五行、品阶和五项资质，品阶可能降低。可保留原灵根，费用不退。</p>'+
+      '<p class="hint">可连续重测五行、品阶和资质，品阶可能降低。换用后才生效，费用不退。</p>'+
       '<div class="fateQuote"><span>'+G.realms[G.realm(s.lv)]+'期每次 <b>'+n(cost)+' 灵石</b></span>'+
-      '<span>当前持有 <b>'+n(s.stones)+' 灵石</b></span></div><div class="actions">'+btn('profile','返回')+
+      '<span>当前持有 <b><span id="fateBalance">'+n(s.stones)+'</span> 灵石</b></span></div><div class="actions">'+btn('profile','返回')+
       btn('fateRoll',s.stones<cost?'灵石不足':'确认花费 '+n(cost)+' 灵石','btn primary',cost,s.stones<cost)+'</div>','fateRoll');
   }
+}
+function drawFateOffer(){
+  $('insideNote').classList.remove('show');
+  $('fateNext').innerHTML=fatePanel(false,s.fateOffer,true,s.fate);
+  put('fateReceipt',fateCount?'本轮 '+n(fateCount)+' 次 · 已扣除 '+n(fateSpent)+' 灵石':'上次已扣除 '+n(s.fateOfferCost)+' 灵石');
+  drawFateControls();
+}
+function drawFateControls(warn=false){
+  const cost=G.fateCost(s),poor=s.stones<cost;
+  const controls=$('fateControls');
+  // Keep the destructive confirmation away from the repeat button, so that
+  // tapping the same spot twice can only cancel this warning.
+  controls.innerHTML=warn?
+    '<p class="red" role="alert">再测会放弃天阶候选，确定继续吗？</p><div class="fateActions">'+
+      btn('fateOverride','放弃天阶再测<small>'+n(cost)+' 灵石</small>','btn fateDiscard',cost,poor)+
+      btn('fateCancel','取消','btn primary')+'</div>':
+    '<p>再测将覆盖候选，关闭可暂存。</p><div class="fateActions">'+
+      btn('fateKeep','保留原有','btn quiet')+btn('fateTake','换用候选')+
+      btn('fateAgain',(poor?'灵石不足':'再测一次')+'<small>'+n(cost)+' 灵石</small>','btn primary',cost,poor)+'</div>';
+}
+// The character can earn stones while the comparison stays open. Never
+// silently authorise a higher price than the one on the pressed button.
+function syncFateBalance(){
+  const amount=n(s.stones);
+  if($('fateBalance')?.textContent===amount)return;
+  put('fateBalance',amount);
+  const cost=G.fateCost(s),poor=s.stones<cost;
+  if(modal==='fateRoll'){
+    const roll=el.querySelector('[data-a=fateRoll]');
+    if(roll.disabled!==poor&&+roll.dataset.id===cost)refineDialog();
+  }else{
+    const again=el.querySelector('[data-a=fateAgain]');
+    if(again&&again.disabled!==poor&&+again.dataset.id===cost)drawFateControls();
+  }
+}
+function rollFateOffer(action,price,target){
+  const first=action==='fateRoll',override=action==='fateOverride';
+  if(!el.contains(target)||modal!==(first?'fateRoll':'fateChoice'))return;
+  if(price!==G.fateCost(s)){
+    refineDialog();notify('境界已变化，请确认新的灵石费用');return;
+  }
+  const previous=s.fateOffer,paid=s.fateOfferCost,balance=s.stones;
+  if(first ? previous : !previous)return;
+  if(previous?.grade===3&&!override){
+    drawFateControls(true);
+    el.querySelector('[data-a=fateCancel]').focus({preventScroll:true});
+    return;
+  }
+  const error=first?G.refineFate(s):G.replaceFate(s);
+  if(error){notify(error);return}
+  if(!save()){
+    s.stones=balance;
+    if(previous){s.fateOffer=previous;s.fateOfferCost=paid}
+    else{delete s.fateOffer;delete s.fateOfferCost}
+    notify('存档写入失败，未扣除灵石');return;
+  }
+  fateCount++;fateSpent+=s.fateOfferCost;
+  if(first)refineDialog();else drawFateOffer();
+  fateEffect('offer',s.fateOffer);
+  el.querySelector('[data-a=fateAgain]').focus({preventScroll:true});
 }
 function aptitudeInfo(){
   popup('灵根与资质',`<p>五行决定战斗天赋。灵根品阶提供静修加成，${G.grades.map(g=>g.name+' +'+g.speed+'%').join('、')}。灵根不限制拜师，功法资质影响法术和研习花费。</p>
@@ -1764,20 +1842,16 @@ function act(a,id,target){
       if(error)notify(error);else collection();break;
     }
     case 'aptInfo':aptitudeInfo();break;
-    case 'refine':refineDialog();break;
-    case 'fateRoll':{
-      if(modal!=='fateRoll')break;
-      if(id!==G.fateCost(s)){refineDialog();break}
-      const balance=s.stones,error=G.refineFate(s);
-      if(error)notify(error);
-      else if(!save()){
-        s.stones=balance;delete s.fateOffer;delete s.fateOfferCost;
-        notify('存档写入失败，未扣除灵石');
-      }else{refineDialog();fateEffect('offer',s.fateOffer)}
+    case 'refine':fateCount=fateSpent=0;lastFateConfirm=null;refineDialog();break;
+    case 'fateRoll':case 'fateAgain':case 'fateOverride':rollFateOffer(a,id,target);break;
+    case 'fateCancel':
+      if(modal==='fateChoice'&&el.contains(target)){
+        drawFateControls();
+        el.querySelector('[data-a=fateAgain]').focus({preventScroll:true});
+      }
       break;
-    }
     case 'fateTake':case 'fateKeep':{
-      if(modal!=='fateChoice')break;
+      if(modal!=='fateChoice'||!el.contains(target))break;
       const error=G.chooseFate(s,a==='fateTake');
       if(error)notify(error);else{
         showProfile();fateEffect(a==='fateTake'?'take':'keep',s.fate);
@@ -2124,7 +2198,7 @@ function update(offline=away){
 }
 // Time, loot and lifecycle checkpoints live in update/save. Only pure UI commands
 // may omit the second write. New actions are persistent by default.
-const browse=new Set(('recycle recycleRule oneRecycle home zones travel adventure journey bag spells pills sect close guide task taskTab taskList taskBack settings releaseNotes loadReport profile aptInfo refine realms road rates fx-forgeWin fx-forgeFail fx-forgeReady fx-forgeFull '+
+const browse=new Set(('recycle recycleRule oneRecycle home zones travel adventure journey bag spells pills sect close guide task taskTab taskList taskBack settings releaseNotes loadReport profile aptInfo refine fateCancel realms road rates fx-forgeWin fx-forgeFail fx-forgeReady fx-forgeFull '+
   'pillTab battleDoses askCraft x-askBrew x-attune x-exchange x-donate x-orderSize filter collection plans cores pace zone scout bagPage detail gearPlan vault relicGuide relicJump mode import export raw-main raw-back new-save '+
   'y-gallery y-enlarge y-browse y-whispers y-whisper y-whisperReply y-heart y-heartEnter y-heartChoice y-heartAgain y-read y-extra y-archive y-tab y-close y-intro y-introReply '+
   'y-filter y-choose y-shop y-links y-hero y-fast y-report y-worldList y-pickWorld y-rewardList y-focusMember y-swapMember y-starView y-starRewards y-starBook').split(' '));
@@ -2133,6 +2207,7 @@ document.addEventListener('click',evt=>{
   if(evt.target===el){const r=el.getBoundingClientRect();if(evt.clientX<r.left||evt.clientX>r.right||evt.clientY<r.top||evt.clientY>r.bottom){FX?.cancelCue?.();close()}return}
   const b=evt.target.closest('button[data-a]');if(!b||b.disabled)return;
   if(blocked&&!el.contains(b))return;
+  if(b.dataset.a.startsWith('fate')&&duplicateFateTap(evt,b.dataset.a))return;
   if(b.dataset.a==='resume'){location.reload();return}
   if(b.dataset.a==='lines'){window.YunLines?.open();return}
   if(paused)return;
@@ -2165,6 +2240,7 @@ document.addEventListener('keydown',e=>{
   if(replayQueue.length)return;
   if($('rite')?.open)return;
   if(e.key==='Escape'&&!el.open&&view!=='home')openView('home');
+  if(e.repeat&&(e.key==='Enter'||e.key===' ')&&(modal==='fateChoice'||modal==='fateRoll')){e.preventDefault();return}
   if(e.key==='Enter'&&modal==='rename')el.querySelector('[data-a=renameOK]').click();
   if(e.key==='Enter'&&e.target.id==='heroName'&&modal==='roles')el.querySelector('[data-a=confirmRole]').click();
 });

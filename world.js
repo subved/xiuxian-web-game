@@ -112,8 +112,17 @@
   const legacyFateFee=5000;
   const fateCost=s=>fateFees[realm(s.lv)];
   function refineFate(s,rng=Math.random){
-    if(!s.sex)return '选角时可以免费重测';
     if(s.fateOffer)return '请先选择上次逆天改命的结果';
+    return paidFate(s,rng);
+  }
+  function replaceFate(s,rng=Math.random){
+    if(!s.fateOffer)return '暂无待选的改命结果';
+    return paidFate(s,rng);
+  }
+  // Both paid actions replace only the pending offer. Never clear it before
+  // checking affordability, or let a reroll touch the equipped root.
+  function paidFate(s,rng){
+    if(!s.sex)return '选角时可以免费重测';
     const cost=fateCost(s);
     if(s.stones<cost)return '逆天改命需要 '+cost+' 灵石';
     s.fateOffer=rollFate(rng);
@@ -2409,7 +2418,7 @@
   const displayRecommended=(z,t=0)=>displayTargets[z][t];
   const api={displayRating,displayStats,displayRecommended,Plans,applyPlan,previewRoute,routeStats,MAX,CAP,ESTATE_CAP,BAG,rank,need,ready,Road,Bonds,slots,props,qualities,pills,schools,spells,zones,beasts,powers,missions,missionPaid,paidCount,nextQuest,realms,
     swapArts,artSet,artSets,useArtSet,disciplines,artsHelp,duo,duos,sameSchool,partyArts,raidGuard,raidCast,schoolArts,elementOf,resonance,studyLock,tiers,gearRates,pillRates,bossGearRate,mutations,tactics,aura,marshRecovery,rageBonus,recommended,
-    roots,grades,affixes,relics,dropOdds,divine,divineCount,rollFate,reroll,refineFate,chooseFate,fateCost,aptitude,bonuses,score,rollRelic,toggleLock,unequip,
+    roots,grades,affixes,relics,dropOdds,divine,divineCount,rollFate,reroll,refineFate,replaceFate,chooseFate,fateCost,aptitude,bonuses,score,rollRelic,toggleLock,unequip,
     realm,atGate,gates,requirements,breakthrough,chooseRole,startTrial,foe,isBoss,elite,nodeType,special,
     X,startTower,startVow,moveFor,monsterSkills,makeGear,makeRelic,huntRelic,starRelic,starFloor,starOwned,starReady,claimStarRelic,relicInfo,rollMods,modCeiling,clampLife,
     fresh,restore,syncSavedClock,rate,forecast,practiceStop,instant,breath,log,gain,ascend,breathe,boost,stats,skillFactor,spellHealFactor,price,

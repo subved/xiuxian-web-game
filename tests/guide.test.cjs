@@ -214,7 +214,8 @@ test('洞府设置展示与发布版本一致的摘要，更新按版本倒序�
   const versions=records.map(note=>note.querySelector('span').textContent);
   assert.equal(new Set(versions).size,versions.length);
   assert.deepEqual(versions,[...versions].sort((a,b)=>b.localeCompare(a,'en',{numeric:true})));
-  assert.match(current.textContent,/养成动画与音效.*保底印.*洗练.*满值.*逆天改命.*十炉炼丹/s);
+  assert.match(current.textContent,/灵根连续重测.*再测一次.*天阶候选.*换用候选/s);
+  assert.match(records[versions.indexOf('V20.106')].textContent,/养成动画与音效.*保底印.*洗练.*满值.*逆天改命.*十炉炼丹/s);
   assert.match(records[versions.indexOf('V20.105')].textContent,/战斗中即时提醒.*直接提醒.*历练和自动连战.*不会自动刷新.*F5.*浏览器菜单/s);
   assert.match(records[versions.indexOf('V20.104')].textContent,/新版本提醒.*小圆点.*结算后.*不会因版本更新自动刷新.*F5.*浏览器菜单/s);
   assert.match(records[versions.indexOf('V20.103')].textContent,/行囊分解设置.*分解多余.*灵纹装备和强化装备.*默认都保留.*自动回收移除强化开关/s);

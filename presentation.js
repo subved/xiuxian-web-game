@@ -469,7 +469,7 @@ function create({get,btn,icon,pet,popup,notify,forgeNotice,toggle,close,G}){
     if(k==='acceptImport'||k==='importOK'||k==='restore'||k==='confirmRole')return;
     // Successful actions already played their own cue. A second tap
     // transient would mask the contact of the bell, especially on phones.
-    const own=/^(claim|claimSeal|learn|forge|craft|craftTen|y-spend|confirmRecycle|breakthrough|fateRoll|fateTake|fateKeep|reroll|fx-ding|fx-forgeWin|fx-forgeFail|fx-forgeReady|fx-forgeFull|fx-rite|fx-track|fx-listen|fx-source)$/;
+    const own=/^(claim|claimSeal|learn|forge|craft|craftTen|y-spend|confirmRecycle|breakthrough|fateRoll|fateAgain|fateOverride|fateTake|fateKeep|reroll|fx-ding|fx-forgeWin|fx-forgeFail|fx-forgeReady|fx-forgeFull|fx-rite|fx-track|fx-listen|fx-source)$/;
     const changes=pre?.worn?s.equip.flatMap((g,i)=>g&&g.id!==pre.worn[i]?[i]:[]):[];
     if(changes.length){
       const {reduced,settings}=read();

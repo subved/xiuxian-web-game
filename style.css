@@ -948,18 +948,36 @@ dialog[data-page="zone"]{width:min(508px,94vw);max-height:92dvh}
 
 /* 逆天改命 */
 .fateQuote{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));margin-top:12px;padding:8px 0;border-block:1px solid var(--line2);color:var(--muted);text-align:center;font-size:.83rem}
-.fateQuote span+span{border-left:1px solid var(--line2)}
+.fateQuote>span+span{border-left:1px solid var(--line2)}
 .fateQuote b{display:block;color:var(--pine);font-size:1rem;overflow-wrap:anywhere}
 dialog[data-page=fateChoice]{max-height:min(94dvh,820px)}
 dialog[data-page=fateChoice] .birth{margin-top:5px}
 dialog[data-page=fateChoice] .birth+h4{margin-top:10px}
+dialog[data-page=fateChoice] .popbody{padding:14px 18px 0}
+dialog[data-page=fateChoice] .birth{padding:11px 13px}
+dialog[data-page=fateChoice] .aptTitle{margin-top:7px;padding-top:6px}
+.fateCurrent small b{color:var(--pine);font:600 .94rem/1 var(--sans)}
+.fateFooter{position:sticky;bottom:0;z-index:2;margin-top:12px;padding:10px 0 15px;border-top:1px solid var(--line);
+ background:linear-gradient(100deg,#f3f3e9,#f6f5eb);text-align:center;line-height:1.5}
+#fateReceipt{color:var(--pine);font:600 .91rem/1.45 var(--sans);font-variant-numeric:tabular-nums}
+#fateControls p{margin:3px 0 10px;font-size:.83rem}
+#fateControls p:not(.red){color:var(--muted)}
+.fateActions{display:grid;grid-template-columns:1fr 1fr 1.28fr;gap:8px}
+.fateActions .btn{min-width:0;min-height:53px;padding:5px 2px;line-height:1.35;gap:2px;flex-direction:column;font-size:clamp(.87rem,3.95vw,.98rem)}
+.fateActions small{font-size:.81rem;color:inherit;font-variant-numeric:tabular-nums}
+.fateActions .primary small{color:#d1f2e6}
+.fateActions .fateDiscard{grid-column:span 2;color:#913e30;border-color:#b77d6c;background:#fff7ec}
+.fateActions [data-a=fateTake]{color:var(--pine);background:#e1eee5;border-color:#719887}
+.fateActions .primary:disabled{background:#5c706c;border-color:#566c69;opacity:1}
+@media(max-width:360px){.fateActions{gap:5px}.fateActions small{font-size:.75rem}}
 @media(max-height:720px),(max-width:375px){
- dialog[data-page=fateChoice] .popbody{padding:10px 14px 14px}
+ dialog[data-page=fateChoice] .popbody{padding:10px 12px 0}
  dialog[data-page=fateChoice] .popbody>h4{font-size:.92rem}
  dialog[data-page=fateChoice] .birth{padding:8px 10px}
  dialog[data-page=fateChoice] .aptTitle{margin-top:5px;padding-top:4px}
- dialog[data-page=fateChoice] .hint{margin-top:8px;line-height:1.5}
- dialog[data-page=fateChoice] .actions{margin-top:10px}
+ .fateFooter{margin-top:7px;padding:6px 0 10px}
+ #fateControls p{margin:2px 0 6px;font-size:.79rem}
+ .fateActions .btn{min-height:47px}
 }
 
 /* 五宗与功法 */
@@ -1347,8 +1365,8 @@ dialog[data-page="task"] .popbody,dialog[data-page="taskList"] .popbody{padding:
 }
 
 /* 五行印只装饰本次结果。新旧资质、费用和去留按钮从第一帧起可读、可用。 */
-.fateHeading{display:flex;align-items:center;justify-content:space-between;gap:4px;flex-wrap:wrap}
-.fateHeading small{font:normal .8rem/1.55 var(--sans)}
+.fateCurrent,.fateHeading{display:flex;align-items:center;justify-content:space-between;gap:4px;flex-wrap:wrap}
+.fateCurrent small,.fateHeading small{font:normal .8rem/1.55 var(--sans)}
 dialog[data-page=fateChoice] .birthTop{gap:14px}
 .birth{--fateTint:#9a8042}
 .birth[data-grade="1"]{--fateTint:#407fa2}
@@ -1363,10 +1381,15 @@ dialog[data-page=fateChoice] .birthTop{gap:14px}
 .fateDiff:not(.jade,.red){color:var(--muted);font-weight:400;font-size:.76rem}
 @media(max-height:610px){
   dialog[data-page=fateChoice] .popTitle{padding-block:5px}
-  dialog[data-page=fateChoice] .popbody{padding-block:6px 8px}
-  dialog[data-page=fateChoice] .birth+h4,dialog[data-page=fateChoice] .actions{margin-top:5px}
+  dialog[data-page=fateChoice] .popbody{padding-block:6px 0}
+  dialog[data-page=fateChoice] .birth+h4{margin-top:5px}
   dialog[data-page=fateChoice] .aptTitle{line-height:1.3;margin-top:4px;padding-top:3px}
-  dialog[data-page=fateChoice] .hint{margin-top:5px;line-height:1.35}
+  dialog[data-page=fateChoice] .birth{padding-block:6px;margin-top:3px}
+  dialog[data-page=fateChoice] .apt{line-height:1.2}
+  dialog[data-page=fateChoice] .aptTitle{padding-top:3px}
+  .fateFooter{margin-top:5px;padding:4px 0 7px}
+  #fateReceipt{font-size:.84rem}
+  #fateControls p{margin:0 0 4px}
 }
 .birth[data-fate-fx]{isolation:isolate;position:relative;overflow:hidden}
 .birth[data-fate-fx] .birthTop>.sigil{position:relative}
