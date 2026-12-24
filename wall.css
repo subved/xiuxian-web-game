@@ -167,3 +167,124 @@
  .wcLive .wcLine{grid-column:2;grid-row:4}
  .wcLive .wcTags{inset:7px 8px auto}
 }
+/* 城头战况 · 内层进度条显示本轮损失，敌后旗帜按夺营回合换色。 */
+.wcGauge>div>i{background:linear-gradient(90deg,#e0b370 var(--wcBefore),#d8dccf var(--wcBefore))}
+.wcGauge:not(.wcStill) i i{animation:wcDeplete .65s .18s ease-out backwards}
+.wcLive .wcTags{gap:5px}
+.wcTags>span:first-child{margin-right:auto}
+.wcTags>.wcPost{position:relative;overflow:hidden;background:#341d20d9;color:#ffd5b8;border-color:#b7806b}
+.wcTags>.wcPost.held{background:#123633ec;color:#c2fff1;border-color:#76b6a5}
+.wcTags>.wcPost.sieging{background:#372718ed;border-color:#e5b260;color:#fff5cb}
+.wcPost.sieging:after{position:absolute;content:"";bottom:0;left:0;width:var(--wcLeft);background:#ffbe62;height:3px}
+.wcStage:not(.wcStill) .wcPost.turned{animation:wcClaim .75s ease-out}
+.wcStage.wcBlood .wcLand{background:radial-gradient(circle at 31% 27%,#ffb175,#ff6448 6%,#f0362d66 6.6%,transparent 20%),linear-gradient(#240e27,#9a3841 63%,#d68156)}
+.wcBlood .wcSkySwords>i{background:#ffae97}
+.wcStage:not(.wcStill) .wcBoss.unhurt .wcDot{animation:none}
+.wcLive .wcAlert{z-index:5;top:22%;text-shadow:0 1px 2px #182836,0 0 6px #213038,0 0 10px #0b263e}
+.wcStage .wcSentry{width:16%;filter:brightness(1.18) drop-shadow(0 0 4px #7cfcd9)}
+.wcStage .wcDamage{text-shadow:0 1px 2px #251311,0 0 4px #261003,0 0 6px #261003}
+.wcLive .wcBrief strong{display:flex;justify-content:space-between;gap:4px;color:#195a53}
+.wcLive .wcBrief strong span+span{color:#853920}
+.wcLive .wcBrief>div{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.wcLive .wcScorch,.wcLive .wcOmen{background:#fff0d9;border-color:#e2b07a;color:#922f20}
+.wcLive .wcOmen{font-weight:bold;padding:2px 6px;border-radius:4px}
+.wcSwords.spent>i.lit{background:#819e94}
+.wcSwords i.lit.new{animation:wcLight .52s ease-out}
+.wcSwordRain.wcEnemyRain{transform:scaleX(-1)}
+.wcStage .wcEnemyRain>i{background:linear-gradient(#ffe1bc,#ff6644 58%,#ffb067)}
+.wcStage .wcUnison>i{
+ width:11px;height:37%;left:79%;top:41%;transform-origin:50% 50%;
+ background:linear-gradient(#fff,#ffeead 35%,#ffa735 67%,#fff2cd);animation-name:wcGather;animation-duration:.8s
+}
+.wcBurst{position:absolute;left:81%;top:61%;width:34%;aspect-ratio:1;border:3px solid currentColor;box-shadow:0 0 18px currentColor,inset 0 0 12px currentColor;
+ color:#ffe7a1;z-index:3;border-radius:50%;background:radial-gradient(#fffad6bf,transparent 69%);animation:wcCircle .44s .55s ease-out both}
+.wcBurst.wcAid{left:50%;top:87%;width:30%;color:#96ffed;animation-delay:0s;animation-duration:.82s;aspect-ratio:3.7;z-index:0}
+.wcBurst.wcBlast{left:24%;top:72%;color:#ff6340;animation-delay:.38s}
+@keyframes wcDeplete{from{width:var(--wcBefore)}}
+@keyframes wcClaim{0%,52%{color:#fff9cb;background:#945020;box-shadow:0 0 10px #ffe985}}
+@keyframes wcLight{0%{transform:translateY(5px) scale(.5)}40%{transform:translateY(-2px) scale(1.2);background:#e0aa47}}
+@keyframes wcGather{
+ 0%{opacity:0;transform:rotate(var(--wcAngle)) translate(-54vw) rotate(90deg)}
+ 24%,41%{opacity:1;transform:rotate(var(--wcAngle)) translate(clamp(-310px,-41vw,-127px)) rotate(90deg)}
+ 88%{opacity:1;transform:rotate(var(--wcAngle)) translate(-22%) rotate(90deg)}
+ 100%{opacity:0;transform:rotate(var(--wcAngle)) translate(90%) rotate(90deg)}
+}
+@keyframes wcCircle{0%{opacity:0;transform:translate(-50%,-50%) scale(.1)}20%{opacity:.94}100%{opacity:0;transform:translate(-50%,-50%) scale(1.2)}}
+@media(min-height:730px) and (min-width:371px){.wcLive .wcStage{height:clamp(210px,min(61vw,34vh),294px)}}
+@media(max-width:370px),(max-height:700px){.wcLive .wcTags>span{padding-inline:4px}.wcLive .wcBrief strong{font-size:14px}}
+@media(prefers-reduced-motion:reduce){.wcLive .wcStage .wcBurst{display:none}.wcLive .wcGauge i i,.wcLive .wcSwords i{animation:none}}
+/* 战前路线与战后复盘 */
+.wcRoute,.wcMode{display:flex;gap:5px;background:#1d423910;border-radius:9px;border:1px solid #365c4629;padding:3px;margin-top:9px}
+.wcRoute button,.wcMode button{flex:1;min-height:35px;font-size:14px;border:1px solid transparent;border-radius:6px;color:var(--pine);font-weight:500}
+.wcMode button:first-child[aria-pressed=true]{color:#fffbed;background:#27534a;border-color:#153f37;box-shadow:0 1px 3px #123a3844}
+.wcMode button:last-child[aria-pressed=true],.wcNight .wcActions .yBtn.main{border-color:#733730;background:linear-gradient(#994542,#6c292f);box-shadow:0 1px 3px #45192233;color:#fff4d4}
+.wcMode button:last-child,.wcActions .yBtn.wcMoonBtn{color:#873337}
+.wcNight .wcBanner .wcLand{background:radial-gradient(circle at 85% 25%,#ff996a 0 5%,#f3654450 5.6%,transparent 19%),linear-gradient(#351e34,#a94b4b 60%,#ffb271)}
+.wcNight .wcBanner .wcLand:after{background:linear-gradient(105deg,#261a27 0%,#441d28ad 48%,transparent 75%)}
+.wcNight .wcBanner .wcSkySwords>i{background:#ffce90}
+.wcNight .wcHint,.wcNight .wcGain{background:#f8ece3;border-color:#dfc3ac;color:#733631}
+.wcCamps b{width:100%}
+.wcCamps em{float:right;font:normal 12px/1.4 var(--serif);border:1px solid currentColor;border-radius:3px;padding:0 3px}
+.wcPath{display:flex;align-items:stretch;margin-top:8px;overflow:hidden;border-radius:7px;background:#26463f;color:#ffefca}
+.wcPath span{position:relative;flex:1;text-align:center;font:600 15px/1.45 var(--serif);padding:7px 1px}
+.wcPath i{display:block;font:normal 12px/1.6 var(--sans);color:#c6ded8}
+.wcPath span+span:before{content:"";width:1px;height:42%;position:absolute;left:0;top:29%;background:#f4e4b452;transform:skew(-14deg)}
+.wcNight .wcPath{background:#572c37}.wcNight .wcPath i{color:#f7c6b1}
+.wcCosts{color:#884328;margin-bottom:2px;font-weight:600}
+.wcGain small{display:block;color:inherit;font-size:12px}
+.wcActions .yBtn.wcMoonBtn{background:#f5e6db;border:1px solid #be8e7c}
+.wcAfter .yBtn,.wcAfter .yBtn.main{flex:1;font-size:15px;padding-inline:3px}
+.wcReport>.wcSeal{flex-wrap:wrap;gap:6px}
+@media(max-width:370px),(max-height:700px){
+ .wcMode,.wcRoute{margin-top:6px;padding:2px}
+ .wcRoute button,.wcMode button{min-height:32px;font-size:13px}
+ .wcPath span{font-size:13px;padding-block:5px}
+ .wcAfter .yBtn,.wcAfter .yBtn.main{font-size:13px}
+ .wcAfter{gap:4px}
+}
+@media(min-width:680px) and (max-height:570px){
+ .wcMode,.wcRoute{grid-column:1/-1;margin-top:6px}
+ .wcSetup.wcUnlocked .wcCrew{grid-row:4}
+ .wcSetup.wcUnlocked .wcCamps{grid-row:4;grid-column:2}
+}
+
+@media(min-width:680px) and (min-height:571px) and (max-height:940px){
+ .travel-wall .wcSetup{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:14px;align-content:start}
+ .wcSetup .wcBanner,.wcMode,.wcSetup .wcBook,.wcSetup .wcActions+.wcLine{grid-column:1/-1}
+ .wcSetup .wcCrew{grid-row:3;grid-column:1}
+ .wcSetup.wcUnlocked .wcCrew{grid-row:4}
+ .wcSetup .wcCamps{grid-column:2}
+ .wcMode button,.wcRoute button{min-height:38px}
+ .wcCamps button{justify-content:center;padding-inline:9px}
+ .wcSetup .wcRoute{grid-column:1/-1}
+ .wcSetup .wcHint,.wcSetup .wcActions{align-self:center;margin:9px 0}
+ .wcCrew b{font-size:14px}.wcCamps small,.wcCrew small{font-size:12px}
+}
+@media(max-height:650px){
+ .wcSetup{position:relative}
+ .wcSetup .wcMode{position:absolute;right:8px;top:10px;display:block;padding:0;margin:0;background:none;border:0}
+ .wcMode button[aria-pressed=true]{display:none}
+ .wcMode button[aria-pressed=false]{display:flex;color:#ffefce;background:#14252fd6;border:1px solid #ffdb9980;padding:3px 9px;font-size:12px;min-height:31px}
+ .wcMode button[aria-pressed=false]:after{content:' ›';margin-left:3px}
+ .wcNight .wcBanner strong:after{content:' · 妖帅 ×3';font:12px var(--sans);letter-spacing:0}
+ .wcNight .wcBanner small{display:none}
+ .wcSetup.wcUnlocked .wcCrew,.wcSetup.wcUnlocked .wcCamps{grid-row:auto}
+ .wcSetup .wcCamps small span{display:none}
+ .wcSetup .wcCrew button{gap:1px;padding-block:5px}
+ .wcSetup .wcHint{padding:4px 2px;margin:3px 0;border:0;background:transparent}
+ .wcSetup .wcRoute{margin-top:4px}
+ .wcReport .wcBanner small{display:block}
+ .wcReport .wcBanner strong:after{content:none}
+ .wcReport .wcMetrics>span{padding:5px 0}
+ .wcReport .wcPath{margin-top:5px}
+ .wcReport .wcHint,.wcReport .wcGain{margin:4px 0;padding:4px 7px}
+}
+@media(min-width:680px) and (max-height:570px){
+ .wcSetup.wcUnlocked .wcCrew{grid-row:3;grid-column:1}
+ .wcSetup.wcUnlocked .wcCamps{grid-row:3;grid-column:2}
+ .wcSetup .wcCamps small span{display:inline}
+ .travel-wall .wcReport{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px 12px}
+ .wcReport .wcBanner,.wcReport .wcAfter,.wcReport .wcBook,.wcReport .wcSeal{grid-column:1/-1}
+ .wcReport .wcMetrics,.wcReport .wcPath,.wcReport .wcGain,.wcReport .wcHint{margin:0}
+ .wcReport .wcPath{align-items:center}
+}

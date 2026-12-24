@@ -170,3 +170,33 @@ test('守城触及库存上限只显示实际入库量，后续灵田收成仍�
     assert.deepEqual(resources(reload(s)).slice(0,2),[1e12,1e12]);
   }
 });
+test('连攻可切换首营，斩帅后从战报进入血月备战，切模式和回看不重复结算',()=>{
+  const s=train(team()),storage={[key]:JSON.stringify(s)},p=ui(storage);
+  const view=q=>p.document.querySelector(q),press=(k,id=0)=>p.click('wall-'+k,id);
+  p.click('#nav-party');p.click('page',10);
+  assert.ok(!view('.wcMode'));
+  press('chain',1);press('aim',1);
+  assert.match(view('.wcSetup .wcHint').textContent,/先夺悬剑台.*再攻驭兽鼓/);
+  press('start');press('skip');
+  const before=resources(p.state());
+  assert.ok(view('.wcPath'));assert.match(view('.wcPath').textContent,/夺悬剑台.*夺驭兽鼓.*斩帅/);
+  assert.match(view('.wcMoonBtn').textContent,/血月备战/);
+  press('mode',1);
+  assert.ok(view('.wcSetup.wcNight'));
+  assert.match(view('.wcBanner').textContent,/气血 ×3.*25 城防/);
+  assert.deepEqual(resources(p.state()),before);
+  press('reset');assert.ok(view('.wcSetup.wcNight'));
+  for(const id of B.wallInfo(p.state()).out)press('move',id);
+  assert.match(view('.wcSetup .wcHint').textContent,/齐射.*50/);
+  assert.equal(p.state().bonds.wall.order.chain,false);
+  press('reset');press('chain',1);
+  press('mode',0);assert.ok(!view('.wcSetup.wcNight'));press('mode',1);
+  press('start');assert.ok(view('.wcStage.wcBlood'));press('skip');
+  assert.ok(view('.wcReport.wcNight'));assert.match(view('.wcGain').textContent,/血月.*本周最佳/);
+  press('replay');assert.ok(view('#wcFrame'));press('skip');
+  assert.deepEqual(resources(p.state()),before);press('prepare');
+  assert.ok(view('.wcSetup.wcNight'));
+  const q=ui(storage);q.click('#nav-party');q.click('page',10);
+  assert.ok(q.document.querySelector('.wcSetup.wcNight'));
+  assert.deepEqual(resources(q.state()),before);
+});
