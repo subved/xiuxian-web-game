@@ -116,6 +116,7 @@ function compare(folder,legacy=false){
       // its cap and statistics. Current world encounters are tested separately.
       if(mode===0&&[70,74,75].includes(a.bonds.raid.rules)){
         const m=a.bonds.raid;
+        delete m.oath;delete m.legend; // V20.65 has no per-boss mechanic counters.
         m.rules=65;m.cap=15;m.hp=m.max=B.v65WorldHP(m.target);m.power=B.v65WorldPower(m.target);
         a=G.restore(JSON.stringify(a));
       }

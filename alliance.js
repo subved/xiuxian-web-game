@@ -5,6 +5,53 @@ const pi=Math.PI,{sin,cos}=Math,unit=x=>Math.max(0,Math.min(1,x));
 const wave=(p,a,b)=>sin(pi*unit((p-a)/(b-a)));
 const inks=['#b1f0ff','#ffd48e','#7ff5c6','#87cfff','#e1beff','#c1ff71','#ffba79','#ff737e','#ffe895','#f39088','#ff9450'];
 const sceneNames=['首领','游历','大比','切磋','七宿悬赏'];
+const oathTime=step=>{
+  const phase=step.view?.oath?.phase;
+  return phase&&phase!==step.before?.oath?.phase?[0,1200,1000,1800][phase]:0;
+};
+// Presentation only. Timing and the transient focus budget can also be
+// evaluated against an offline replay without mounting a renderer.
+const spectate=root.YunSpectate={
+  create:()=>({active:true,armed:false,warning:-10,focus:-10,phase:-10,turn:0}),
+  duration(step,kind,p){
+    const {before,view,actors,turn,slot}=step;
+    p.turn=turn;
+    const boss=step.kind==='boss',me=actors[slot];
+    const tense=step.chargeMove||step.legendName||p.armed||kind===4&&turn%3===0;
+    const phase=step.rebirth||view.phase!==before.phase||
+      kind===0&&before.legend&&[2,3,4,6].includes(before.legend.kind)&&before.legend.phase!==view.legend?.phase;
+    // Only the most important moments get a full close-up. Repeat offenses
+    // and ordinary skill rotations are still shown one participant at a time.
+    if(step.defeated)return 1500;
+    if(phase&&turn-p.phase>=4){
+      p.phase=p.focus=turn;
+      return 1800;
+    }
+    const oath=oathTime(step);
+    if(oath){p.focus=turn;return oath}
+    const save=actors.some((a,i)=>a.revive||a.heal>0&&before.team[i].hp*4<before.team[i].max&&view.team[i].hp>before.team[i].hp);
+    // Some hunt windows discard the remaining obstacle at round end.
+    // Only a real hit that emptied the pool deserves the break shot.
+    const broken=before.shield>0&&step.shieldLoss===before.shield||
+      before.minions>0&&step.minionLoss===before.minions;
+    if(turn>p.focus){
+      const wait=turn-p.focus;
+      const length=save&&wait>=2?1000:broken&&wait>=2?800:
+        boss&&tense&&wait>=3?1200:wait>=2&&actors.some(a=>a.fall)?850:0;
+      if(length){p.focus=turn;return length}
+    }
+    if(boss)return tense?500:290;
+    if(step.kind==='status'||step.kind==='frozen')return 200;
+    return step.combo||step.arts||me?.cast?330:200;
+  },
+  gap(armed,p){
+    p.armed=!!armed;
+    if(!armed)return 50;
+    if(p.turn-p.warning<5)return 240;
+    p.warning=p.turn;
+    return 960;
+  }
+};
 const spirit=[5,3,10,7,1,4,0,1,5];
 function surface(w,h,paint){
   const c=document.createElement('canvas');c.width=w;c.height=h;paint(c.getContext('2d'));return c;
@@ -37,6 +84,16 @@ function brush(kind,k){
           g.beginPath();g.moveTo(-7,46);g.lineTo(0,36);g.lineTo(7,46);g.lineTo(0,58);g.closePath();g.stroke();
         }
       }
+    }else if(kind==='oath'){
+      // Four linked arcs contract as the boss prepares to escape.
+      g.shadowBlur=3;
+      for(let j=0;j<4;j++){
+        g.rotate(pi/2);
+        g.lineWidth=3;circle(59,.11,pi/2-.22);
+        g.lineWidth=1;circle(53,.24,pi/2-.48);
+        g.beginPath();g.moveTo(63,0);g.lineTo(55,-5);
+        g.lineTo(42,0);g.lineTo(55,5);g.closePath();g.fill();
+      }
     }else if(kind==='aim'){
       g.lineWidth=4;circle(55);g.lineWidth=2;circle(41);
       for(let j=0;j<8;j++){g.rotate(pi/4);g.fillRect(-2,43,4,21)}
@@ -46,6 +103,15 @@ function brush(kind,k){
       g.lineWidth=5;g.strokeStyle='#ffeed5';g.stroke();
     }else if(kind==='trace'){
       g.shadowBlur=0;g.fillRect(-68,-2,136,4);
+    }else if(kind==='plume'){
+      g.beginPath();g.moveTo(-10,51);g.bezierCurveTo(-52,0,3,-7,13,-63);
+      g.bezierCurveTo(44,-14,34,19,-10,51);g.fill();
+      g.lineWidth=4;g.strokeStyle='#fff5c4';g.beginPath();g.moveTo(-13,62);
+      g.quadraticCurveTo(14,6,13,-34);g.stroke();
+      g.strokeStyle='#ffc757';g.lineWidth=2;
+      for(let j=0;j<4;j++){
+        g.beginPath();g.moveTo(9-j*4,-10+j*13);g.lineTo(28-j*4,-24+j*13);g.stroke();
+      }
     }else if(kind==='root'){
       for(const j of [-1,1]){
         g.lineWidth=5;g.beginPath();g.moveTo(13*j,58);
@@ -158,7 +224,7 @@ const signatures=[
 // Shape, hue and path for the five schools, in G.schools order.
 const heritage=[['slice',0,0],['lotus',2,2],['bolt',1,1],['ice',3,2],['wing',10,3]];
 const bonds=['slice','lotus','ice','wing','seal','wing'];
-root.YunAlliance=function(node,m,sex,bench=false,readActor,onAction){
+root.YunAlliance=function(node,m,sex,bench=false,readActor,onAction,watch){
   const art=root.YunScenery,driver=root.YunBattle,motion=root.YunMotion;
   if(!art||!driver?.scenes||!motion)return;
   const B=root.Yun.Bonds,sky=document.createElement('canvas');
@@ -311,6 +377,37 @@ root.YunAlliance=function(node,m,sex,bench=false,readActor,onAction){
     const dx=tx-x,dy=ty-y;
     put(stamp(shape,k),(x+tx)/2,(y+ty)/2,Math.hypot(dx,dy),thickness,opacity,Math.atan2(dy,dx));
   }
+  // Counters move with the boss, not the camera overlay. Use the same
+  // cached glyphs and action snapshot on both the Canvas and Pixi paths.
+  function tokens(v,x,y,side,t,fade){
+    const {kind,stack,phase,aux}=v;
+    let count=3,active=stack,form,k;
+    switch(kind){
+      case 0:if(!stack)return;form='root';k=5;break;
+      case 1:if(!phase)return;form='ice';k=3;count=6;active=6-stack;break;
+      case 2:if(phase!==1)return;form='plume';k=10;break;
+      case 3:if(!stack)return;form='eclipse';k=4;count=2;break;
+      case 4:if(!stack)return;form='peak';k=8;break;
+      case 5:if(!stack)return;form='shard';k=1;break;
+      case 6:if(!aux)return;form='seal';k=3;count=2;break;
+      case 12:form='thunder';k=8;break;
+      case 16:if(phase!==1)return;form='crystal';k=3;count=2;break;
+      default:return;
+    }
+    const size=side*(count===6?.116:.17);
+    for(let j=0;j<count;j++){
+      const a=(j-(count-1)/2)*(count===6?.285:.46);
+      const on=kind===6?!(stack&(1<<j)):j<active;
+      const hue=kind===6&&j===1?10:k;
+      const px=x+sin(a)*side*.475,py=y+cos(a)*side*.41+sin(j*2+t*2)*1.5;
+      glyph('shadow',0,px,py,size*1.68,.86*fade);
+      glyph('halo',hue,px,py,size*(on?1:.81),fade*(on?.92:.4),a);
+      if(on){
+        glyph('glow',hue,px,py,size*1.45,.75*fade);
+        glyph(form,hue,px,py,size*.8,fade,kind===2?-a:0);
+      }
+    }
+  }
   // Regular attacks follow each actual hit slot, including a blocked hit.
   // Give the return arc enough frames to read at three times speed.
   function counterStrike(x,y,size,ex,ey,p,hue,small){
@@ -417,12 +514,17 @@ root.YunAlliance=function(node,m,sex,bench=false,readActor,onAction){
     for(const badge of badges)badge.hidden=true;
     featured=data.actors[data.focus]?.skill===2?data.focus:data.actors.findIndex(a=>a.skill===2);
     const boss=data.kind==='boss',short=data.kind==='status'||data.kind==='frozen';
-    const pace=(normal,quick)=>fast?quick:normal;
+    if(world)fast=false;
     let duration=motion.duration(fast?3:1,false,true);
-    if(boss)duration=data.chargeMove?pace(820,315):pace(590,235);
-    else if(short)duration=pace(340,135);
-    else if(data.kind)duration=data.combo||data.arts||data.defeated?pace(625,230):pace(485,185);
-    event={...data,fast,at:t,duration,critical:data.combo};
+    if(world&&watch?.active&&data.kind){
+      duration=spectate.duration(data,m.kind,watch);
+      // Lighter particles on short shots, full effects on the focal one.
+      fast=duration<=350;
+    }else if(boss)duration=data.chargeMove?820:590;
+    else if(short)duration=340;
+    else if(data.kind)duration=data.combo||data.arts||data.defeated?625:485;
+    if(world&&!watch?.active)duration=Math.max(duration,oathTime(data));
+    event={...data,fast,at:t,duration,critical:data.combo,focusShot:!!(watch?.active&&duration>=800)};
     if(data.kind){
       // Counters and damage over time are credited to an actor but never
       // launch their own attack. A shielded basic hit still has an animation.
@@ -441,6 +543,7 @@ root.YunAlliance=function(node,m,sex,bench=false,readActor,onAction){
     const elapsed=t-event.at;
     if(event.state===event.before&&elapsed>=event.contact*event.duration){
       event.state=event.view;
+      if(event.kind==='boss'){sequence.lock=null;sequence.done=true}
       onAction?.(event,event.view);
       room.dirty=true;
     }
@@ -462,7 +565,8 @@ root.YunAlliance=function(node,m,sex,bench=false,readActor,onAction){
     dispatch(data,fast){
       if(disposed)return;
       pausedAt=null;room.fast=fast;
-      sequence=world&&data.steps?.length?{steps:data.steps,index:0,finished:data.finished}:undefined;
+      sequence=world&&data.steps?.length?{steps:data.steps,index:0,finished:data.finished,
+        lock:planTurn===data.turn-1?planned:undefined}:undefined;
       // The UI pulse can return from a dialog before the renderer does.
       show(sequence?sequence.steps[0]:data,fast,suspendedAt??now());
     },
@@ -508,8 +612,7 @@ root.YunAlliance=function(node,m,sex,bench=false,readActor,onAction){
     const o=f.settings,still=o.eco||f.reduced;
     if(world){
       arrange(f);
-      if(sequence)planned=undefined;
-      else if(planTurn!==m.turn){planned=B.preview(m);planTurn=m.turn}
+      if(!sequence&&planTurn!==m.turn){planned=B.preview(m);planTurn=m.turn}
     }
     dots=!!o.dots;
     if(styleKey!==Number(dots)+2*Number(tall))bind(dots);
@@ -524,9 +627,13 @@ root.YunAlliance=function(node,m,sex,bench=false,readActor,onAction){
     const reply=live&&cue.reply>=0,from=reply?places[cue.reply]:null;
     const move=live&&(world?cue.chargeMove:cue.technique);
     const strike=move?.kind==='strike',casting=move&&!move.blocked&&!move.empty;
-    const tell=world&&p>.78&&!m.status&&planned;
-    const aim=tell?unit((p-.78)/.22):move?unit(1-(p-.34)/.29):0;
-    const locks=tell||move,small=fast||!o.quality||still;
+    const tell=world&&!sequence&&p>.78&&!m.status&&planned;
+    const lock=world&&sequence&&sequence.lock;
+    const mark=world&&hunt&&(!sequence||!sequence.done)&&view.hunt?.mark;
+    const scent=world&&view.legend?.kind===8&&view.legend.stack;
+    const locks=move||lock||tell||(Number.isInteger(mark)?{targets:[mark]}:scent?{targets:[scent-1]}:null);
+    const aim=move?unit(1-(p-.54)/.27):locks?1:0;
+    const small=fast||!o.quality||still;
     const entry=world&&!m.turn&&!still?unit(((pausedAt??f.now)-entrance-suspendedMs)/645):1;
     const land=wave(entry,.51,1);
     const t=still?0:f.time,fx=(o.particles??1)*(fast?.55:1);
@@ -540,7 +647,15 @@ root.YunAlliance=function(node,m,sex,bench=false,readActor,onAction){
     const field=Math.max(height,360);
     put(background(),360,height/2,field*2+10,field+7);
     const fall=!holdPose&&cue?.defeated?(bossStep?unit((p-.66)/.33):unit((p-(dots ? .46 : .38))/.45)):Number(!view.hp);
-    const zoom=world&&!tall&&strike&&casting&&height<510?wave(p,.385,.846)*.46:0;
+    // Trigger only on the recorded impact. The persisted raid can be a
+    // whole round ahead, including a completed escape or an early kill.
+    const oath=world&&view.oath?.phase;
+    const change=!!(oath&&sequence&&!pending&&cue.before.oath?.phase!==oath);
+    const beat=change?unit((progress-cue.contact)/(1-cue.contact)):1;
+    const gone=oath===3?unit((beat-.12)/.8):0;
+    const visible=(1-fall)*(1-gone);
+    const zoom=world&&!tall&&strike&&casting&&height<510?wave(p,.385,.846)*.46:
+      !still&&cue?.focusShot&&live?wave(progress,0,.96)*.08:0;
     const side=world?(tall?Math.min(480,height*.66):Math.min(444,height*.92))*(1+zoom):spar?214:267;
     const ex=world?(tall?374-23*counter:491-60*counter)+impact*13:544-107*counter+18*impact;
     const base=height*(tall?.278:.476);
@@ -553,12 +668,23 @@ root.YunAlliance=function(node,m,sex,bench=false,readActor,onAction){
     // Follow the resolved phase, including revivals and multi-threshold hits.
     // An expedition can share a boss sheet without inheriting its raid phase.
     const phase=dots&&m.kind===0&&m.formation===undefined&&(m.target===2||m.target===6)?view.phase||0:0;
-    put(floor,ex,world?base+side*.45:ey,side,side*.16,1-fall);
+    put(floor,ex,world?base+side*.45:ey,side,side*.16,visible);
     if(world){
-      const flare=1-fall;
+      const flare=visible;
       glyph('glow',skin,bx,by,side*1.3,.56*flare);
       glyph('halo',skin,bx,by,side*1.08,(.52+.25*aim)*flare,t*.21);
       if(!small)glyph('halo',8,bx,by,side*.94,.34*flare,-t*.12);
+      if(oath===1){
+        const late=cue?.turn>=view.oath.start+2;
+        glyph('oath',late?7:1,bx,by,side*(1.18+.18*(1-beat)),(.83+.12*cos(t*4))*visible,-t*.29);
+      }
+      if(change&&!still){
+        const color=oath===2?2:oath===3?7:1,alpha=wave(beat,0,1);
+        const radius=oath===2?.86+.6*beat:1.3-.52*beat;
+        glyph('oath',color,bx,by,side*radius,alpha,beat*1.2);
+        glyph('glow',color,bx,by,side,.74*alpha);
+        if(!small)scatter(bx,by,Math.ceil(fx*14),beat,color,side*.62);
+      }
       if(land)glyph('impact',8,bx,base+side*.45,side*1.38,land,0,.21);
       if(locks&&aim>0){
         const x=bx-side*.21,y=by+side*.07;
@@ -570,9 +696,10 @@ root.YunAlliance=function(node,m,sex,bench=false,readActor,onAction){
       }
     }
     if(hunt&&!sequence&&m.hunt.exposed)glyph('seal',8,bx,by,side*1.16,.75,-t*.6);
-    if(view.shield||view.minions)glyph('seal',8,ex,ey-side*.39,side,.46,t*.4);
+    if(view.shield||view.minions)glyph('seal',8,ex,ey-side*.39,side,.46*(1-gone),t*.4);
     if(reply)glyph('seal',skin,ex,ey,side*.86,wave(p,.375,.66)*.79,0,.24);
-    put(enemy(pose+phase*3),ex,by,side,side,(1-.84*fall)*(.22+.78*unit(entry*1.85)),dots?0:-fall*.24);
+    put(enemy(pose+phase*3),ex,by-side*.12*gone,side,side,(1-gone)*(1-.84*fall)*(.22+.78*unit(entry*1.85)),dots?0:-fall*.24);
+    if(world&&view.legend)tokens(view.legend,bx,by,side,t,visible);
     if(!world&&m.moves&&!m.status&&B.chargedMove(m)&&!B.surgeAt(m)){
       glyph('seal',8,ex,ey-107,216,.54,t*.57);
       glyph(bossSigns[m.target][m.moves.used],skin,ex,ey-106,114,.63+.17*cos(t*5));
@@ -587,7 +714,7 @@ root.YunAlliance=function(node,m,sex,bench=false,readActor,onAction){
         scatter(ex,by,Math.ceil(11*fx),unit((p-.295)/.28),8,side*.44);
       }
     }
-    if(cue?.rebirth&&live){
+    if(cue?.rebirth&&live&&(!view.legend||view.legend.stack)){
       glyph('wing',10,ex,ey-145,245,wave(p,.31,.98));
       glyph('glow',8,ex,ey-80,207,wave(p,.42,.91));
     }
@@ -624,7 +751,8 @@ root.YunAlliance=function(node,m,sex,bench=false,readActor,onAction){
         +(world?rush*(sy-y+size*.45)*(combo?.29:.41):0);
       if(j===0&&live&&(cue.arts||world&&a.cast))owner={x:cx+camX,y:cy+camY,r:size*.46};
       if(j===featured&&live&&(!small||sequence&&o.quality>0)&&root.YunFX?.worldSpell)ally={x:cx+camX,y:cy+camY,r:size*.46};
-      const alpha=(1-down*.82)*(u.frozen?.57:1);
+      const dim=!still&&live&&cue.focusShot&&!lead&&!a.hit&&!a.heal&&!a.revive&&!a.shield;
+      const alpha=(1-down*.82)*(u.frozen?.57:1)*(dim?1-.42*wave(progress,0,1):1);
       const foot=world?cy+size*.45:y;
       put(floor,cx,foot,size*.94,size*.165,1-down);
       if(world&&locks&&aim&&locks.targets.includes(j)){
@@ -687,14 +815,24 @@ root.YunAlliance=function(node,m,sex,bench=false,readActor,onAction){
       const tag=cue.arts&&root.YunElements?.label(cue.arts);
       const prefix=move?.blocked?(world?'打断 · ':'破招 · '):move?.resisted?'抗封减半 · ':move?.empty?'落空 · ':'';
       const name=move&&p>.49?prefix+move.name:
+        bossStep&&cue.legendName&&p>.49?cue.legendName:
         cue.kind==='status'?'持续伤害':cue.kind==='frozen'?'冰封 · 无法行动':
-        returning?(spar?B.roster[m.target].skill:hunt?B.huntMove({...m,hunt:cue.before?.hunt??m.hunt},cue.turn??m.turn):m.turn%3===0?B.bosses[m.target][2]:''):
+        returning?(spar?B.roster[m.target].skill:hunt?B.huntMove({...m,...cue.before},cue.turn??m.turn):m.turn%3===0?B.bosses[m.target][2]:''):
         tag&&label?label+' · '+tag:tag||label;
       if(name&&!(world&&!tall&&tell))caption(0,name,360,world?height*.085:30,move&&p>.49?(move.blocked?'#baffdd':'#ffcf9b'):combo?'#ffe8a3':'#fff2cd',
-        returning||move&&p>.49?wave(p,.49,.985):wave(p,0,.52));
-      if(!pending&&bossStep&&p>.56&&(cue.stopped||cue.damage))
-        caption(1,cue.stopped?'封招':'反震 −'+number(cue.damage),bx,base-30,'#ffe097',wave(p,.56,1));
-      if(!pending&&outgoing&&p>.211&&p<.75)caption(1,cue.stopped?'封招':cue.rebirth?'涅槃':cue.damage?'−'+number(cue.damage):cue.before?.minions&&cue.before.minions>view.minions?(hunt?'地影':'树卫'):'护盾',world?bx:550,(world?base:95)-p*58,combo?'#ffe097':'#fff6d9',wave(p,.211,.75));
+        returning||(move||cue.legendName)&&p>.49?wave(p,.49,.985):wave(p,0,.52));
+      if(!pending&&bossStep&&p>.56&&(cue.stopped||cue.damage)){
+        const rebound=hunt&&m.target===2&&cue.stopped&&cue.damage;
+        const result=rebound?'万雷反噬 −'+number(cue.damage):cue.stopped?'封招':'反震 −'+number(cue.damage);
+        caption(1,result,bx,base-30,'#ffe097',wave(p,.56,1));
+      }
+      if(!pending&&outgoing&&p>.211&&p<.75){
+        const shield=cue.shieldLoss;
+        const label=cue.stopped?'封招':cue.rebirth?(view.legend&&!view.legend.stack?'涅槃失败':'涅槃'):
+          shield>0?(shield===cue.before.shield?'破盾':'削盾')+' −'+number(shield):cue.damage?'−'+number(cue.damage):
+          cue.minionLoss?(hunt?'地影':'树卫')+' −'+number(cue.minionLoss):'';
+        if(label)caption(1,label,world?bx:550,(world?base:95)-p*58,combo?'#ffe097':'#fff6d9',wave(p,.211,.75));
+      }
       glyph('glow',hue,world?bx:ex-55,world?by:ey-115,combo?249:157,.77*impact);
       glyph(star&&!combo?star[0]:effects[hue],hue,world?bx:ex-19,world?by:ey-118,combo?185:129,impact,.42-p*1.5);
       if(combo){
@@ -716,7 +854,7 @@ root.YunAlliance=function(node,m,sex,bench=false,readActor,onAction){
     }
     // No movement in battery saver or reduced-motion mode. Retain the result
     // until the following round, without obscuring a queued attack warning.
-    if(still&&world&&cue&&(!m.status||sequence)&&!planned){
+    if(still&&world&&cue&&(!m.status||sequence)&&(sequence||!planned)){
       const label=cue.chargeMove?.name||(cue.combo?B.comboName(m,readActor?.()):'');
       if(label)caption(0,label,360,height*.085,'#fff2cd',1);
       if(cue.damage&&!pending)caption(1,'−'+number(cue.damage),bx,by+side*.35,'#fff6d9',1);

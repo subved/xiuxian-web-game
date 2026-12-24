@@ -1,5 +1,5 @@
 import type {Match,Unit} from '../affinity/model';
-import {aimAt,bossMoves,chargedMove} from './thresholds';
+import {aimAt,bossMoves,chargedMove,moveHint} from './thresholds';
 
 export const surgeAt=(m:Match,t=m.turn+1)=>!!m.difficulty&&t>=5&&t%4===1;
 
@@ -67,7 +67,7 @@ export function preview(m:Match):Preview|undefined{
   const all=move.aim==='all';
   // A threshold or echo uses the original post-attack target selection.
   return {kind:original?'health':'echo',index,name:move.name,all,targets:all?livingSlots(m):[],
-    percent:0,hint:original?move.hint:'半威力余招，可封招打断，无附加效果',resist:!!original};
+    percent:0,hint:original?moveHint(move,m.legend?.phase):'半威力余招，可封招打断，无附加效果',resist:!!original};
 }
 
 // Only fixed strikes lock before the allied turn. Never transfer a fallen

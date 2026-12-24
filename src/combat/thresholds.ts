@@ -27,7 +27,23 @@ const patterns:Record<number,[Move,Move]>={
   6:[move('惊雷锁魄','雷击输出最高者，穿透一半防御','leader','thunder',2.2,.30),
      move('灭世龙息','龙息横扫全队，半血以下追加一道劫雷','all','breath',2,.31)]
 };
-export const bossMoves=(id:number)=>patterns[id];
+// Omit the phase for a legacy encounter. The lobby describes both outcomes;
+// an in-progress warning can already know that the boss has changed phase.
+export function moveHint(move:Move,phase?:number){
+  if(phase===undefined)return move.hint;
+  switch(move.effect){
+    case 'roots':return '树根横扫全队，补生树根';
+    case 'forest':return '树刺贯穿全队，尚有树根时威力提高';
+    case 'shell':return phase?'弃甲后震击全队，不再补盾':'震击全队，未弃甲时补盾至气血上限的 5%';
+    case 'crush':return phase?'撞击气血比例最低者，弃甲后无护盾增幅':move.hint;
+    case 'drain':return '汲取全队气血，幽冥领域中不再回血';
+    default:return move.hint;
+  }
+}
+export const bossMoves=(id:number,current=false)=>{
+  const pair=patterns[id];
+  return current?pair?.map(move=>({...move,hint:moveHint(move,0)})):pair;
+};
 export function markHealth(m:Match){
   const q=m.moves;
   if(!q)return;
@@ -52,9 +68,9 @@ export function moveHit(m:Match,move:Move,v:Unit,power:number){
 export function applyMove(m:Match,move:Move,target:Unit,total:number){
   switch(move.effect){
     case 'roots':m.minions=Math.max(m.minions,Math.round(m.max*.025));break;
-    case 'shell':m.shield=Math.max(m.shield,Math.round(m.max*.05));break;
+    case 'shell':if(!m.legend?.phase)m.shield=Math.max(m.shield,Math.round(m.max*.05));break;
     case 'bleed':if(target.hp)m.bleed={slot:m.team.indexOf(target),turns:2};break;
     case 'freeze':case 'eclipse':if(target.hp)target.frozen=1;break;
-    case 'drain':m.hp=Math.min(m.max,m.hp+Math.min(total,Math.round(m.max*.01)));break;
+    case 'drain':if(!m.legend?.phase)m.hp=Math.min(m.max,m.hp+Math.min(total,Math.round(m.max*.01)));break;
   }
 }

@@ -332,29 +332,79 @@ dialog[data-page=chronicle] .popbody{padding:15px clamp(16px,4vw,25px) 21px}
 .yRaid .yGates{height:100%}
 .yRaid .yGates>i{background:linear-gradient(90deg,#c85b54,#f18d69)}
 .yRaid .yGates b{width:6px;height:6px;top:50%;transform:translate(-50%,-50%) rotate(45deg);background:var(--sun)}
+.yRaid .yGates .yHalf{
+ position:absolute;left:50%;width:3px;top:0;bottom:0;transform:translateX(-50%);
+ background:#fff6cd;box-shadow:0 0 0 1px #47382a
+}
 .yRaid .yHealth{font-size:12px;color:var(--muted);margin:0}
+.yRaid .yHealth small{color:var(--sun);font-size:inherit;white-space:nowrap}
 .yRaid .yHealth strong{font:inherit;color:var(--ivory)}
-.yWorldField{grid-area:stage;position:relative;container-type:size;min-height:0;isolation:isolate;overflow:hidden}
-.yWorldField .yWorldStage{position:absolute;inset:0;aspect-ratio:auto;height:100%;border-radius:0}
+.yWorldField{
+ grid-area:stage;position:relative;container-type:size;min-height:0;isolation:isolate;overflow:hidden;--cue-h:60px;
+ display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:auto auto minmax(0,1fr)
+}
+.yWorldField .yWorldStage{grid-area:3/1;position:absolute;inset:0;aspect-ratio:auto;height:auto;border-radius:0}
 .yWorldStage:after{border-radius:0;box-shadow:inset 0 0 19px #03223862}
 .yWorldField #yWard,.yWorldField .yObstacle{
- position:absolute;right:12px;top:12px;color:var(--sun);font:600 13px/1.5 var(--sans);
+ grid-area:3/1;position:absolute;right:12px;top:8px;color:var(--sun);font:600 13px/1.5 var(--sans);
  border:1px solid #ffdc9ad9;border-radius:5px;background:#0a1e29ed;padding:3px 10px;pointer-events:none
 }
-.yWorldField #yWard:before,.yRaid #yTell:before,.yRaid #yTell:after{
+.yWorldField #yWard:before{
  content:"";display:inline-block;width:6px;height:6px;transform:rotate(45deg);background:currentColor;margin:0 9px 2px 0
 }
 .yWorldField .yObstacle{left:12px;right:auto;color:var(--mint);border-color:#82c4bcaa}
-.yRaid .yWorldField #yTell[data-ready=yes]:not([hidden]){
- position:absolute;top:58%;left:50%;transform:translate(-50%,-50%);margin:0;padding:5px 17px;
- display:grid;gap:1px;text-align:center;pointer-events:none;white-space:normal;
- width:min(81%,354px);border:1px solid #b4cafa;border-radius:5px;
- color:#cedaff;background:linear-gradient(110deg,#081625ef,#13213df0,#081625ef);box-shadow:0 4px 16px #0004
+/* Stable cue rail. Target, countdown and shield changes do not cover the art. */
+.yRaid .yMoment{
+ --tone:var(--sun);--wash:#273838;
+ grid-area:1/1;display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-rows:min-content min-content;
+ align-items:center;align-content:center;column-gap:5px;row-gap:2px;height:var(--cue-h);
+ background:linear-gradient(106deg,var(--wash),#0d2231 85%);border-bottom:1px solid #bbac7e6b;
+ padding:3px var(--gutter);position:relative;box-shadow:inset 3px 0 0 var(--tone)
 }
-.yRaid #yTell:before,.yRaid #yTell:after{position:absolute;top:calc(50% - 3px);margin:0;left:12px}
-.yRaid #yTell:after{left:auto;right:12px}
-.yRaid #yTell strong{font:700 clamp(16px,4cqh,22px)/1.28 var(--serif);color:var(--sun)}
-.yRaid #yTell span{color:var(--ivory);font:13px/1.35 var(--sans)}
+.yRaid .yMoment[data-tone=alarm]{--tone:#ffc08d;--wash:#572d2b}
+.yRaid .yMoment[data-tone=good]{--tone:#94f5d1;--wash:#154943}
+.yRaid .yMoment .yCurrent:not([hidden]),.yRaid .yMoment #yTell:not([hidden]){
+ display:contents;margin:0;padding:0;background:none;border:0;color:inherit;white-space:normal
+}
+.yRaid .yMoment strong{
+ color:var(--tone);grid-area:1 / 1;font:700 16px/1.2 var(--serif);white-space:nowrap;overflow:hidden;text-overflow:ellipsis
+}
+.yRaid .yMoment b{grid-area:1 / 2;color:var(--tone);font:600 13px/1.3 var(--sans);text-align:right;white-space:nowrap}
+.yRaid .yMoment span{
+ color:var(--ivory);font:13px/1.3 var(--sans);grid-area:2 / 1 / 3 / -1;overflow-wrap:anywhere
+}
+/* A simultaneous charge or mark stays in its own row. The battlefield
+   and its two corner badges share the remaining area, even on a phone. */
+.yRaid .yOath:not([hidden]){
+ --ink:#ffdfaa;--base:#644021;--accent:#eba75e;
+ grid-area:2/1;display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:3px 8px;align-items:center;
+ border-bottom:1px solid #fbe0a866;background:linear-gradient(100deg,var(--base),#152432 88%);
+ padding:5px var(--gutter) 6px;box-shadow:inset 3px 0 0 var(--accent);
+ color:var(--ink);font:600 13px/1.3 var(--sans)
+}
+.yRaid .yOath:is([data-state=last],[data-state=lost]){--ink:#ffddd4;--base:#742c33;--accent:#ff9a89}
+.yRaid .yOath[data-state=won]{--ink:#adffe3;--base:#13524e;--accent:#82e4bc}
+.yRaid .yOath b{color:#17202b;border-radius:3px;background:var(--accent);padding:1px 6px;font-size:.92em}
+.yRaid .yOath strong{font:700 1.15em/1.25 var(--serif)}
+.yRaid .yOath span{text-align:right}
+.yRaid .yOath small{grid-column:1/-1;font:400 1em/1.3 var(--sans);color:var(--ivory);overflow-wrap:anywhere}
+.yOathReport{border-left:3px solid #367865;background:#e0ede5;color:#175549;padding:6px 10px;margin:6px 0;font:13px/1.45 var(--sans)}
+.yOathReport[data-state=lost]{border-color:#a84d31;background:#f9e8d7;color:#7c3226}
+.yOathReport strong{display:block;font-weight:700}
+.yRaid .yActorNote{color:var(--ivory);font:600 14px/1.4 var(--sans);min-height:2.8em}
+.yRaid [data-a=y-pace][aria-pressed=true]{background:#214741;color:#a7f1d4;border-color:#629b89}
+@media(min-width:680px){
+ .yWorldField{--cue-h:54px}
+ .yRaid .yMoment strong{font-size:17px}
+ .yRaid .yMoment b,.yRaid .yMoment span{font-size:14px}
+}
+@media(max-width:379px),(orientation:landscape) and (max-height:619px){
+ .yRaid .yMoment strong{font-size:14px}
+ .yRaid .yMoment b,.yRaid .yMoment span{font-size:12px}
+ .yRaid .yOath:not([hidden]){font-size:12px;gap:2px 5px;padding-block:4px}
+ .yRaid .yAutoFight{gap:6px}
+ .yRaid .yAutoFight .yBtn{padding-inline:7px}
+}
 .yRaid .yRaidParty{
  grid-area:party;display:grid;grid-template-rows:1fr 1.55fr auto 1.2fr 1.1fr;align-items:center;
  padding:0 var(--gutter) 12px;border-top:1px solid #c8a979;background:linear-gradient(#0b2230,#091c26)
@@ -389,9 +439,9 @@ dialog[data-page=chronicle] .popbody{padding:15px clamp(16px,4vw,25px) 21px}
 .yRaid :is(.yAutoFight,.yRaidHistory) .yBtn{background:#163642;color:var(--mint);border-color:#52747a;min-height:40px;min-width:44px;padding:4px 10px;font:13px/1.4 var(--sans)}
 .yRaid .yRaidTicker.yBtn{
  min-height:40px;background:#132f3a;color:var(--ivory);border:1px solid #264451;box-shadow:none;
- display:flex;justify-content:space-between;gap:6px;font:13px/1.4 var(--sans);padding:7px 10px
+ display:flex;justify-content:space-between;gap:6px;font:13px/1.15 var(--sans);padding:3px 10px
 }
-.yRaidTicker span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.yRaidTicker span{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;white-space:normal;overflow:hidden;text-align:left}
 .yRaidTicker b{color:var(--mint);flex:none;font:inherit}
 .yRaidHistory{display:none}
 .yRaid .yControls{
@@ -433,6 +483,7 @@ body.reduce .yRaid .yControls{animation:none}
 }
 /* On a short landscape phone the battle fills the left side. */
 @media(orientation:landscape) and (max-height:619px){
+ .yRaid .yHealth small{display:none}
  .yRaid{width:100%;grid-template-areas:"stage head" "stage party";grid-template-columns:minmax(0,1fr) clamp(208px,26.54vw,270px);grid-template-rows:94px minmax(0,1fr);--gutter:9px}
  .yRaid .yRaidHead{grid-template-rows:1fr 23px 6px 20px;border:0}
  .yRaidTitle{gap:3px;white-space:nowrap}
@@ -482,22 +533,10 @@ body.reduce .yRaid .yControls{animation:none}
  .yRaidHistory .yLog .yMoveLog{color:var(--sun)}
  .yRaidHistory .yLog .yBlockLog{color:var(--mint)}
 }
-@container (min-aspect-ratio: 23 / 20){
- .yRaid .yWorldField #yTell[data-ready=yes]:not([hidden]){left:3%;top:7%;transform:none;width:42%}
- .yRaid #yTell strong{font-size:clamp(14px,3cqh,21px)}
- .yWorldField .yObstacle{top:48px;left:auto;right:12px;font-size:12px}
-}
 @container (max-height:365px){
- .yRaid #yTell span{font-size:12px}
  .yWorldField #yWard,.yWorldField .yObstacle{font-size:11px;top:6px;padding:2px 6px}
  .yWorldField #yWard{right:6px}
- .yWorldField .yObstacle{left:auto;right:6px;top:34px}
-}
-@container (max-height:415px) and (max-aspect-ratio:23 / 20){
- .yRaid .yWorldField #yTell[data-ready=yes]:not([hidden]){top:59%;padding:4px 10px;width:92%;display:flex;justify-content:center;align-items:center;gap:7px}
- .yRaid #yTell:before,.yRaid #yTell:after{display:none}
- .yRaid #yTell strong{font-size:14px;flex-shrink:0}
- .yRaid #yTell span{font-size:12px;line-height:1.25}
+ .yWorldField .yObstacle{left:6px;right:auto}
 }
 
 /* Companion spells share one compact comparison view in the roster and alliance. */
@@ -574,6 +613,39 @@ body.reduce .yRaid .yControls{animation:none}
 @container (min-width:510px){
  .yTeam .yFormation{gap:9px}
  .yTeam .ySlot{min-height:clamp(160px,28cqw,220px)}
+}
+
+/* The plan row follows the party's actual slots, not initiative order. */
+.yUI .yBossPlan{
+ container-type:inline-size;display:grid;gap:6px;margin:6px 0 10px;padding:6px 7px;
+ background:#f6f9f0;border:1px solid #b8ccbd;border-radius:9px
+}
+.yPlanBar,.yPlanKinds{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px}
+.yPlanBar{border-radius:6px;background:#dfeae0;padding:3px}
+.yUI :is(.yPlanBar,.yPlanKinds) button{
+ min-height:37px;padding:3px 1px;font:600 14px/1.3 var(--serif);background:none;box-shadow:none;
+ border:1px solid transparent;border-radius:5px;color:#335650
+}
+.yUI .yPlanBar button[aria-pressed=true]{
+ color:#fff4d7;border-color:#174d46;background:linear-gradient(#316d61,#19534e);
+ box-shadow:inset 0 0 0 2px #ffeab522
+}
+.yUI .yPlanBar button[aria-pressed=true]:before{content:'✓';font:600 13px var(--sans);margin-right:5px}
+.yUI :is(.yPlanBar,.yPlanKinds) button:focus-visible{outline:2px solid #b8772e;outline-offset:1px}
+.yPlanMembers{display:flex;justify-content:space-evenly;text-align:center;font:600 13px/1.5 var(--sans);color:#185a50}
+.yPlanMembers span{flex:1;min-width:0;padding:0 1px}
+.yPlanMembers span+span{border-left:1px solid var(--line)}
+.yPlanMembers b{display:block;color:#41594f;font:500 13px/1.5 var(--serif)}
+.yPlanMembers span:not([data-plan="0"]){color:#8a5019}
+.yUI .yBossPlan small{text-align:center;font-size:12px;line-height:1.45;color:#546d63}
+.yPlanKinds{margin:8px 0 0;border-bottom:1px solid var(--line)}
+.yUI .yPlanKinds button{font-size:13px;border-radius:0;border-bottom:2px solid transparent}
+.yUI .yPlanKinds button[aria-pressed=true]{color:#12594d;border-bottom-color:#317b68}
+@container(max-width:305px){
+ .yPlanMembers,.yPlanMembers b,.yUI .yPlanKinds button{font-size:12px}
+}
+@container(min-width:580px){
+ .yPlanMembers span{display:flex;justify-content:center;align-items:center;gap:8px}
 }
 
 /* World hunt: the selected boss and team scroll above the two actions. */

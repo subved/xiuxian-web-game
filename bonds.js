@@ -64,10 +64,10 @@ var YunBuild = (function(exports) {
   ];
   const meetingFor = (id) => firstMeetings.find((m) => m.id === id);
   const meetingAt = (zone) => firstMeetings.find((m) => m.zone === zone);
-  const roster = data.map(([name, title, sect, temper, root, role, lv, fav, like, hate, apt, skill, token, book2, goal, ...lines], id) => ({
+  const roster = data.map(([name, title2, sect, temper, root, role, lv, fav, like, hate, apt, skill, token, book2, goal, ...lines], id) => ({
     id,
     name,
-    title,
+    title: title2,
     sect,
     temper,
     root,
@@ -417,6 +417,1262 @@ var YunBuild = (function(exports) {
     worldLimit,
     worldRemaining
   }, Symbol.toStringTag, { value: "Module" }));
+  const formations = [
+    { name: "玄壁阵", boss: 4, cap: 12, hint: "每三轮重铸护盾，破盾策略能提高伤害。" },
+    { name: "照心阵", boss: 2, cap: 10, hint: "每次攻击反震，单次最多损失自身气血的 6%。带上护卫与医修。" },
+    { name: "逆潮阵", boss: 6, cap: 8, hint: "每三轮消耗气势并回血。定身能阻止回涌。" }
+  ];
+  const week = (day2) => Math.floor((day2 + 3) / 7);
+  const floorFor = (day2, k) => 70 + 4 * k + (week(day2) + k) % 4;
+  function formationInfo(s) {
+    var _a;
+    const date = bossDay(s), book2 = (_a = s.bonds) == null ? void 0 : _a.towerBook;
+    return formations.map((entry, i) => ({
+      ...entry,
+      floor: floorFor(date, i),
+      turns: (book2 == null ? void 0 : book2.week) === week(date) ? book2.times[i] : 0,
+      best: (book2 == null ? void 0 : book2.best[i]) || 0
+    }));
+  }
+  function formationStats(G, day2, k, legacy = false) {
+    const guard = G.X.guardian(floorFor(day2, k), true);
+    const weights = legacy ? [3.05, 5.04, 4.725] : [4.1, 6.1, 5.8];
+    return { max: Math.round(guard.hp * weights[k]), power: Math.round(guard.atk * (legacy ? 0.78 : 0.91)) };
+  }
+  function prepare(G, m, k) {
+    const def = formations[k], stats = formationStats(G, m.when, k);
+    m.formation = k;
+    m.cap = def.cap;
+    m.max = m.hp = stats.max;
+    m.power = stats.power;
+    if (k === 0) m.shield = Math.round(m.max * 0.14);
+  }
+  function finishFormation(b, m) {
+    var _a;
+    const k = m.formation, stamp = week(m.when);
+    if (m.status !== 1) return;
+    const book2 = (_a = b.towerBook) != null ? _a : b.towerBook = { week: stamp, times: [0, 0, 0], best: [0, 0, 0], flawless: 0, allies: 0 };
+    if (book2.week < stamp) {
+      book2.week = stamp;
+      book2.times.fill(0);
+    }
+    if (book2.week === stamp) book2.times[k] = Math.min(book2.times[k] || m.cap, m.turn);
+    book2.best[k] = Math.min(book2.best[k] || m.cap, m.turn);
+    if (!m.team.some((u) => u.hp === 0 || u.revived)) book2.flawless |= 1 << k;
+    for (const u of m.team) if (u.id >= 0) book2.allies |= 1 << u.id;
+  }
+  const byRole = [110, 85, 95, 125, 115, 108, 103, 106];
+  const byBoss = [96, 98, 105, 99, 90, 108, 100, 0, 97];
+  const initiative = (id) => id < 0 ? 100 : byRole[roster[id].role];
+  const bossInitiative = (target) => byBoss[target];
+  function worldOrder(target, ids) {
+    return orderBySpeed(bossInitiative(target), ids);
+  }
+  function orderBySpeed(speed, ids) {
+    const seats = ids.map((id, slot) => ({ slot, speed: initiative(id) }));
+    seats.push({ slot: -1, speed });
+    return seats.sort((a, b) => b.speed - a.speed || (a.slot < 0 ? ids.length : a.slot) - (b.slot < 0 ? ids.length : b.slot));
+  }
+  const ordered = (m) => {
+    var _a;
+    return m.rules === 75 && ((_a = m.bossState) == null ? void 0 : _a.initiative) === true;
+  };
+  const stars = [
+    { name: "心月狐", speed: 105, move: "双月镜", hint: "首领行动前、后各有一名队员出手命中本体。", advice: "剑修先手破前镜，主角后手破后镜。" },
+    { name: "角木蛟", speed: 102, move: "逆鳞甲", hint: "打碎上一轮末生成的护盾，盾量为首领气血上限的 1.6%。", advice: "为输出道友设置「破盾留招」，有盾时再放专属。" },
+    { name: "亢金龙", speed: 108, move: "雷印", hint: "锁定累计输出最高者。打断雷击，或让目标存活且本击扣血不超过自身上限的 15%。", advice: "可用封招打断，也可提前叠盾，保护被点名的输出。" },
+    { name: "房日兔", speed: 113, move: "踏日", hint: "在它行动前，至少一名队员出手命中本体，截断奔月。", advice: "阵修 115、法修 125 都有机会抢先。" },
+    { name: "氐土貉", speed: 91, move: "遁地", hint: "上一轮末出现两道地影，本轮结束前全部清除。", advice: "将高输出道友改为「先清小怪」，其余人继续集火。" },
+    { name: "尾火虎", speed: 97, move: "灼心", hint: "火浪命中时有护盾吸收伤害，或本轮火浪后有队员获得有效治疗。", advice: "医修身法 95，能在虎击之后救援。提前套盾也可破招。" },
+    { name: "箕水豹", speed: 103, move: "潜渊", hint: "本轮有中毒或灼烧的持续伤害打到本体，水下真身便会显形。", advice: "江蓠可施毒，姬如焰可点燃。主角也可携带灼烧功法。" }
+  ];
+  const huntRounds = 30;
+  const oldHuntRounds = 12;
+  const vitality$1 = [98e3, 235e3, 645e3, 192e4, 51e5, 135e5, 37e6, 105e6];
+  const attack = [200, 530, 1280, 3060, 7350, 18300, 45e3, 115e3];
+  function huntStats(realm, id, cap = huntRounds) {
+    const old = cap === oldHuntRounds, base = attack[realm - 1];
+    const scale = id === 1 ? 0.94 : id === 4 ? 0.99 : 1;
+    return {
+      hp: Math.round(vitality$1[realm - 1] * (old ? 1 : 2.5) * scale),
+      power: Math.round(base * (old ? 1 : 1.4)),
+      def: Math.round(base * 0.72)
+    };
+  }
+  const huntTrial = (turn2, cap = huntRounds) => turn2 > 0 && turn2 < cap && turn2 % 3 === 0;
+  const huntPressure = (turn2, hp = 1, max = 1) => (turn2 >= 21 ? 50 : turn2 >= 11 ? 25 : 0) + (hp * 2 <= max ? 50 : 0);
+  const huntPunish = (m, turn2) => {
+    var _a;
+    return m.cap === huntRounds && m.kind === 4 && huntTrial(turn2 - 1, m.cap) && !((_a = m.hunt) == null ? void 0 : _a.exposed);
+  };
+  function huntMove(m, turn2) {
+    if (huntTrial(turn2, m.cap)) return m.legend ? starTell(m).name : stars[m.target].move;
+    if (m.cap === huntRounds && turn2 === m.cap) return "七曜天陨";
+    return huntPunish(m, turn2) ? "追击" : "";
+  }
+  const huntHint = (m) => m.legend ? starTell(m).hint : m.cap === oldHuntRounds && m.target === 1 ? "打碎上一轮末生成的护盾，盾量为首领气血上限的 4%。" : stars[m.target].hint;
+  const huntOrder = (id, ids) => orderBySpeed(stars[id].speed, ids);
+  const priorities = ["身法最快", "防御最高", "攻击最高", "累计治疗最高", "身法最慢", "气血上限最高", "累计伤害最高"];
+  function huntVariant(day2, id) {
+    return week(day2) % 2 ? "无护卫拦截时，普攻优先追击" + priorities[id] + "的队员。" : "";
+  }
+  function huntTarget(m, live, fallback) {
+    if (m.kind !== 4 || !huntVariant(m.when, m.target) || m.turn % 3 === 0) return fallback;
+    function score(u) {
+      switch (m.target) {
+        case 0:
+          return initiative(u.id);
+        case 1:
+          return u.def;
+        case 2:
+          return u.atk;
+        case 3:
+          return u.healed;
+        case 4:
+          return -initiative(u.id);
+        case 5:
+          return u.max;
+        default:
+          return u.dealt;
+      }
+    }
+    return live.reduce((a, b) => score(a) >= score(b) ? a : b);
+  }
+  const armorRate = (m) => {
+    var _a, _b;
+    return 16 + 6 * ((_b = (_a = m.legend) == null ? void 0 : _a.stack) != null ? _b : 0);
+  };
+  const shield = (m) => Math.round(m.max * (m.cap === oldHuntRounds ? 0.04 : armorRate(m) / 1e3));
+  const shadow = (m) => Math.round(m.max * (m.cap === oldHuntRounds ? 35e-4 : 15e-4));
+  const shades = (m) => {
+    var _a, _b;
+    return [2, 3, 1][(_b = (_a = m.legend) == null ? void 0 : _a.phase) != null ? _b : 0];
+  };
+  const leader = (m) => m.team.indexOf(m.team.filter((u) => u.hp > 0).reduce((a, b) => a.dealt >= b.dealt ? a : b));
+  const guide = [
+    "先后手各命中一次。破镜后依次改为前后都用招式、都用普攻。失手回双月镜。",
+    "轮末前破盾。连续击碎时，盾量从气血上限的 1.6% 升至 2.2%、2.8%。失手后回到 1.6%。",
+    "锁定输出最高者，打断或存活且本击损血不超 15% 即破。每轮蓄一珠，打断雷印可减一珠。满三珠后改放天劫，威力 +32%，全队无损或打断才破。打断天劫可反噬首领 1.2% 气血。",
+    "首招要抢先命中。截住后须抢先施招，失手后改在它身后用招式追击。",
+    "先清两道地影。下次地影模仿本次破招轮命中本体的招式次数，最少一道、最多三道。只有一道时也可三次招式命中本体逼出。",
+    "护盾吸收或火浪后有效治疗。挡住后改考治疗，救回后改考护盾，失手回灼心。",
+    "首招靠毒或灼烧显形。深潜时近三轮中两轮持续伤害，且本轮后手招式命中。失手后可用两招命中破浮痕，直到持续伤害再把它逼入深潜。"
+  ];
+  const starGuide = (id) => {
+    var _a;
+    return (_a = guide[id]) != null ? _a : "";
+  };
+  function validStarLegend(m) {
+    var _a, _b;
+    const v = m.legend;
+    if (!v || m.kind !== 4 || m.cap !== huntRounds || v.kind !== 10 + m.target || v.aux !== 0 || !Number.isInteger(v.stack) || v.stack < 0 || !Number.isInteger(v.phase) || v.phase < 0 || Object.keys(v).some((k) => !["kind", "stack", "phase", "aux"].includes(k))) return false;
+    if (m.turn < 3 && v.phase) return false;
+    switch (m.target) {
+      case 0:
+      case 3:
+      case 4:
+      case 5:
+        return v.phase <= 2 && !v.stack;
+      case 1:
+        return !v.phase && v.stack <= Math.min(2, (_b = (_a = m.hunt) == null ? void 0 : _a.breaks) != null ? _b : 0);
+      case 2:
+        return !v.phase && v.stack <= Math.min(3, m.turn);
+      case 6:
+        return v.phase <= 2 && v.stack <= Math.min(2, m.turn % 3);
+      default:
+        return false;
+    }
+  }
+  const lightning = (m) => {
+    var _a;
+    return m.target === 2 && m.kind === 4 && ((_a = m.legend) == null ? void 0 : _a.stack) === 3;
+  };
+  const starStrike = (m) => lightning(m) && huntTrial(m.turn, m.cap) ? 1.32 : 1;
+  const starRebound = (m) => {
+    var _a;
+    return lightning(m) && ((_a = m.hunt) == null ? void 0 : _a.mark) !== void 0 ? Math.min(m.hp, Math.round(m.max * 0.012)) : 0;
+  };
+  function starTell(m) {
+    var _a;
+    const { phase: p = 0, stack = 0, aux = 0 } = (_a = m.legend) != null ? _a : {};
+    const hot = huntTrial(m.turn + 1, m.cap);
+    function tell(name, hint, value) {
+      return { name, hint, value, hot };
+    }
+    switch (m.target) {
+      case 0: {
+        const need = ["命中", "施招命中", "普攻命中"][p];
+        const mask = [15, 5, 10][p];
+        return tell(
+          ["双月镜", "术镜", "凡镜"][p],
+          "首领出手前、后各" + need + "本体一次。",
+          "前镜" + (aux & mask & 3 ? "已破" : "未破") + " · 后镜" + (aux & mask & 12 ? "已破" : "未破")
+        );
+      }
+      case 1:
+        return tell(
+          "逆鳞甲",
+          "本轮结束前击碎护盾，溢出伤害贯穿本体。",
+          "鳞甲 " + armorRate(m) / 10 + "%" + (m.shield ? " · 余盾 " + m.shield : "")
+        );
+      case 2:
+        return tell(
+          lightning(m) ? "万雷天劫" : "雷印",
+          lightning(m) ? "雷击增强 32%。全队本击无损，或打断反噬首领 1.2% 气血。" : "锁定输出最高者。打断或让目标存活且本击损血不超 15%。",
+          "雷珠 " + stack + " / 3"
+        );
+      case 3:
+        return tell(["踏日", "逐日", "折返"][p], [
+          "先于房日兔出手命中本体。",
+          "先于房日兔以招式命中本体。",
+          "在房日兔出手后以招式命中本体。"
+        ][p], aux ? "截住" : "身法 113 · " + (p === 2 ? "追身" : "抢先"));
+      case 4:
+        return tell(
+          ["遁地", "三影阵", "孤影"][p],
+          p === 2 ? "清除孤影或三次招式命中本体。" : "本轮结束前清除所有地影。",
+          "地影 ×" + shades(m) + (p === 2 ? " · 招式 " + aux + "/3" : "")
+        );
+      case 5:
+        return tell(["灼心", "余烬", "怒扑"][p], [
+          "护盾吸收火浪伤害，或火浪后有效治疗。",
+          "火浪后必须有有效治疗。",
+          "护盾必须实际吸收火浪伤害。"
+        ][p], ["盾或治疗", "等候救援", "护盾抵挡"][p]);
+      default:
+        return tell(["潜渊", "深潜", "浮痕"][p], [
+          "本轮毒或灼烧命中本体。",
+          "近三轮至少两轮毒或灼烧命中，且本轮在它出手后以招式命中。",
+          "本轮毒或灼烧命中，或两次招式命中本体。"
+        ][p], p === 1 ? "水痕 " + Math.min(2, stack + aux) + " / 2" : p === 2 ? "水痕或两招" : "毒或灼烧");
+    }
+  }
+  function validHuntFight(m) {
+    var _a;
+    const h = m.hunt;
+    if (m.kind !== 4) return h === void 0;
+    if (!h || !Number.isInteger(m.target) || !stars[m.target] || !Number.isInteger(h.realm) || h.realm < 1 || h.realm > 8 || !Number.isInteger(h.breaks) || h.breaks < 0 || h.breaks > Math.min(m.cap / 3 - 1, Math.floor(m.turn / 3)) || Object.keys(h).some((key) => !["realm", "breaks", "exposed", "mark"].includes(key))) return false;
+    if (!Array.isArray(m.team) || m.team.length < 2 || m.team.some((u) => !u) || m.team.reduce((n, u) => n + u.dealt, 0) !== m.teamDamage) return false;
+    if (m.cap !== huntRounds && m.cap !== oldHuntRounds) return false;
+    const { hp, power } = huntStats(h.realm, m.target, m.cap);
+    if (m.max !== hp || m.power !== power || m.rules !== 75 || m.teamDamage !== hp - m.hp || m.moves !== void 0 || m.difficulty !== void 0 || m.drill !== void 0 || m.tally !== void 0 || m.phase !== 0 || m.bleed !== void 0 || m.formation !== void 0 || ((_a = m.bossState) == null ? void 0 : _a.initiative) !== true || Object.keys(m.bossState).some((key) => key !== "initiative")) return false;
+    const warning = !m.status && huntTrial(m.turn + 1, m.cap);
+    if (h.exposed !== void 0 && (h.exposed !== true || !huntTrial(m.turn, m.cap) || !h.breaks || m.status)) return false;
+    if (!m.status && huntTrial(m.turn, m.cap) && h.breaks === m.turn / 3 && !h.exposed) return false;
+    if (m.legend !== void 0 && !validStarLegend(m)) return false;
+    if (m.shield !== (warning && m.target === 1 ? shield(m) : 0) || m.minions !== (warning && m.target === 4 ? shades(m) * shadow(m) : 0)) return false;
+    return warning && m.target === 2 ? m.team.some((u) => u.hp > 0) && h.mark === leader(m) : h.mark === void 0;
+  }
+  function starHit(m, check2, late, cast, dealt) {
+    var _a, _b;
+    const v = m.legend;
+    if (!v || !dealt) return;
+    if (cast) check2.casts = ((_a = check2.casts) != null ? _a : 0) + 1;
+    if (late && cast) check2.lateCast = true;
+    if (m.target === 0) v.aux |= (late ? 4 : 1) * (cast ? 1 : 2);
+    if (m.target === 3 && (!v.phase ? !late : cast && late === (v.phase === 2))) v.aux = 1;
+    if (m.target === 4 && v.phase === 2) v.aux = Math.min(3, (_b = check2.casts) != null ? _b : 0);
+  }
+  const huntCheck = (m) => m.kind === 4 && huntTrial(m.turn, m.cap) ? {} : void 0;
+  function ongoingHeroDamage(m) {
+    var _a, _b, _c;
+    const kit = (_a = m.magic) == null ? void 0 : _a.kit;
+    return !!(((_b = m.magic) == null ? void 0 : _b.ember) || ((_c = kit == null ? void 0 : kit.wild) == null ? void 0 : _c.ember) || (kit == null ? void 0 : kit.style) === 3);
+  }
+  const healing = (m) => m.team.reduce((sum, u) => sum + u.healed, 0);
+  function passed(m, check2) {
+    var _a, _b;
+    const v = m.legend, p = (_a = v == null ? void 0 : v.phase) != null ? _a : 0;
+    if (v) switch (m.target) {
+      case 0:
+        return p === 1 ? (v.aux & 5) === 5 : p === 2 ? (v.aux & 10) === 10 : !!(check2.early && check2.late);
+      case 2:
+        if (lightning(m)) return check2.stopped || check2.thunder !== void 0 && !check2.wounded;
+        break;
+      case 3:
+        return !!v.aux;
+      case 4:
+        return !m.minions || p === 2 && v.aux === 3;
+      case 5:
+        return !!(p !== 1 && check2.shielded || p !== 2 && check2.healing !== void 0 && healing(m) > check2.healing);
+      case 6:
+        return p === 1 ? v.stack + (check2.dot ? 1 : 0) >= 2 && check2.lateCast : !!check2.dot || p === 2 && ((_b = check2.casts) != null ? _b : 0) >= 2;
+    }
+    switch (m.target) {
+      case 0:
+        return check2.early && check2.late;
+      case 1:
+        return !m.shield;
+      case 2: {
+        const marked = m.team[m.hunt.mark];
+        return check2.stopped || check2.thunder !== void 0 && !check2.downed && marked.hp > 0 && check2.thunder * 100 <= marked.max * 15;
+      }
+      case 3:
+        return check2.early;
+      case 4:
+        return !m.minions;
+      case 5:
+        return check2.shielded || check2.healing !== void 0 && healing(m) > check2.healing;
+      case 6:
+        return check2.dot;
+    }
+  }
+  function settlePattern(m, check2, success) {
+    var _a;
+    const v = m.legend;
+    switch (m.target) {
+      case 0:
+        v.phase = success ? (v.phase + 1) % 3 : 0;
+        break;
+      case 1:
+        v.stack = success ? Math.min(2, v.stack + 1) : 0;
+        break;
+      case 2:
+        v.stack = lightning(m) ? 0 : check2.stopped ? Math.max(0, v.stack - 1) : Math.min(3, v.stack + 1);
+        break;
+      case 3:
+        v.phase = success ? 1 : 2;
+        break;
+      case 4: {
+        const casts = (_a = check2.casts) != null ? _a : 0;
+        v.phase = casts <= 1 ? 2 : casts === 2 ? 0 : 1;
+        break;
+      }
+      case 5:
+        v.phase = !success ? 0 : v.phase === 1 || !check2.shielded ? 2 : 1;
+        break;
+      case 6:
+        v.phase = success && (v.phase !== 2 || check2.dot) ? 1 : 2;
+        v.stack = 0;
+        break;
+    }
+    v.aux = 0;
+  }
+  function endHuntRound(m, check2, finished, log) {
+    var _a;
+    const h = m.hunt, v = m.legend, name = v ? starTell(m).name : stars[m.target].move;
+    delete h.exposed;
+    if (v && !check2 && m.target === 6) {
+      v.stack = m.turn % 3 ? Math.min(2, v.stack + v.aux) : 0;
+      v.aux = 0;
+    }
+    if (v && !check2 && m.target === 2 && !finished && m.turn < 27 && v.stack < 3) {
+      if (++v.stack === 3) log("三雷齐聚 · 下次雷印化为万雷天劫");
+    }
+    if (check2) {
+      const success = !!passed(m, check2);
+      if (success) {
+        h.breaks++;
+        if (!finished) h.exposed = true;
+      }
+      const target = h.mark === void 0 ? void 0 : m.team[h.mark];
+      let detail = target && check2.thunder !== void 0 ? " · 本击损血 " + check2.thunder + "/" + target.max : "";
+      if (v) {
+        if (m.target === 0 || m.target === 3) detail += " · " + starTell(m).value;
+        if (m.target === 1 && m.shield) detail += " · 余盾 " + m.shield;
+        if (m.target === 4) {
+          if (m.minions) detail += success ? " · 连招逼出孤影" : " · 地影残血 " + m.minions;
+          if (!finished && m.turn < 27) detail += " · 下次地影 ×" + Math.max(1, Math.min(3, (_a = check2.casts) != null ? _a : 0));
+        }
+        if (m.target === 5 && success) detail += check2.shielded && v.phase !== 1 ? " · 护盾吸收" : " · 火后救援";
+        if (m.target === 6) detail += v.phase === 1 ? " · 水痕 " + Math.min(2, v.stack + Number(!!check2.dot)) + "/2" + (check2.lateCast ? "" : " · 缺后手招式") : check2.dot ? " · 持续伤害" : success ? " · 连招显形" : "";
+        settlePattern(m, check2, success);
+      }
+      log(name + (check2.stopped ? " · 封招" : "") + detail + (success ? " · 破招成功" + (finished ? "" : "，下轮首领承伤 +25%") : " · 未破招" + (finished || m.cap === oldHuntRounds ? "" : "，下轮追击")));
+      delete h.mark;
+      m.shield = 0;
+      m.minions = 0;
+    } else if (huntTrial(m.turn + 1, m.cap) && !finished) {
+      let text2 = name + "蓄势";
+      if (m.target === 1) {
+        m.shield = shield(m);
+        text2 += " · 护盾 " + m.shield;
+      } else if (m.target === 2) {
+        h.mark = leader(m);
+        const u = m.team[h.mark];
+        text2 += " · 锁定" + (u.id < 0 ? "主角" : roster[u.id].name);
+      } else if (m.target === 4) {
+        m.minions = shades(m) * shadow(m);
+        text2 += " · " + ["", "一道", "两道", "三道"][shades(m)] + "地影，各 " + shadow(m) + " 气血";
+      }
+      log(text2);
+    }
+  }
+  const variant = (m) => m.when !== void 0 && week(m.when) % 2 === 1;
+  const starLimitTurn = (_id) => 4;
+  const guides = [
+    ["四相月镜", "前后手各以普攻和招式命中", "同一人连续两轮都普攻或都施招命中"],
+    ["金鳞脱壳", "破盾或首轮先手普攻命中", "破盾、单击10%或同一后手道友先普攻后施招"],
+    ["引雷渡劫", "封招或加盾三次", "封招或发动合击"],
+    ["日蚀回环", "首轮施招次轮普攻命中，均先手或均后手", "先手两招命中，或合击加后手一招"],
+    ["三窟遁影", "清空地影或同一人连续两轮普攻命中", "清空地影或同一人首轮施招次轮普攻命中"],
+    ["余火焚骨", "加盾并有效治疗两次", "封招、先手加盾或普攻加盾"],
+    ["逆流潜踪", "毒火持续伤害或后手普攻命中三次", "毒火持续伤害、合击或先手普攻命中两次"]
+  ];
+  const brokenScale = 1, followed = 32, eligible = 30;
+  const mirrorWidth = 5, mirrorSlots = 31;
+  function cleared(m, v) {
+    const { score: s, aux: a } = m.oath;
+    switch (m.target) {
+      case 0:
+        return v ? !!a : s === 15;
+      case 1:
+        return !!(a & (brokenScale | followed)) || s === (v ? 100 : 1);
+      case 2:
+        return !!a || s === 3;
+      case 3:
+        return v ? s === 2 || a === 3 : !!a;
+      case 4:
+        return !!s;
+      case 5:
+        return v ? !!a : a === 1 && s === 2;
+      case 6:
+        return !!a || s === (v ? 2 : 3);
+      default:
+        return false;
+    }
+  }
+  function validStarOath(m) {
+    const o = m.oath;
+    if (!o) return true;
+    const { score: s, aux: a } = o, v = variant(m);
+    if (cleared(m, v) !== (o.phase === 2 && !o.race)) return false;
+    const elapsed = m.turn - o.start;
+    const trial = Math.floor((o.start + Math.min(2, elapsed)) / 3) > Math.floor(o.start / 3);
+    switch (m.target) {
+      case 0: {
+        if (!v) return s <= 15 && !a;
+        const basic = s & mirrorSlots, cast = s >> mirrorWidth;
+        return !(basic & cast) && !((basic | cast) >> m.team.length) && (!a || elapsed >= 2 && !(a & a - 1) && !!(s & a));
+      }
+      case 1: {
+        if (!v) return a <= Number(trial) && s <= 1 && (!s || m.team.some((u) => initiative(u.id) >= stars[1].speed));
+        if (s > 100 || a > 63 || a & brokenScale && !trial) return false;
+        const slots = a & eligible;
+        if (a & followed && (!slots || elapsed < 2)) return false;
+        if (slots >> m.team.length) return false;
+        return m.team.every((u, i) => !(slots & 1 << i) || initiative(u.id) < stars[1].speed);
+      }
+      case 2:
+        return s <= (v ? 0 : 3) && a <= 1 && !(a && s === 3);
+      case 3:
+        return v ? a <= 3 && s <= 2 && !(a === 3 && s === 2) : s <= 3 && (!a || a <= 2 && elapsed >= 2 && !!(s & a));
+      case 4:
+        return s <= 2 && a >> m.team.length === 0 && (s !== 1 || trial) && (s !== 2 || !!a && elapsed >= 2);
+      case 5:
+        return v ? s === 0 && a <= 3 : a <= 1 && s <= 2;
+      case 6:
+        return a <= (v ? 2 : 1) && s <= (v ? 2 : 3);
+      default:
+        return false;
+    }
+  }
+  function starOath(m, e) {
+    const o = m.oath, v = variant(m), hit2 = e.kind === "ally" && e.damage > 0;
+    switch (m.target) {
+      case 0:
+        if (v && hit2) {
+          const bit2 = 1 << e.slot + (e.cast ? mirrorWidth : 0);
+          if (m.turn === o.start + 1) o.score |= bit2;
+          else if (o.score & bit2) o.aux = bit2;
+        } else if (hit2) o.score |= (e.after ? 4 : 1) * (e.cast ? 2 : 1);
+        break;
+      case 1:
+        if (e.shieldLoss && !m.shield) o.aux |= brokenScale;
+        if (v && hit2 && e.slot > 0 && e.after) {
+          const bit2 = 1 << e.slot;
+          if (m.turn === o.start + 1 && !e.cast) o.aux |= bit2;
+          if (m.turn === o.start + 2 && e.cast && o.aux & bit2) o.aux |= followed;
+        }
+        if (v && hit2) o.score = Math.min(100, Math.max(o.score, Math.floor(e.damage * 1e3 / m.max)));
+        if (!v && hit2 && !e.cast && !e.after && m.turn === o.start + 1) o.score = 1;
+        break;
+      case 2:
+        if (e.stopped || v && e.kind === "combo") o.aux = 1;
+        if (!v && e.guard) o.score++;
+        break;
+      case 3:
+        if (v) {
+          if (hit2 && e.cast) {
+            if (!e.after) o.score++;
+            else o.aux |= 2;
+          }
+          if (e.kind === "combo") o.aux |= 1;
+        } else if (hit2) {
+          const side2 = e.after ? 2 : 1;
+          if (m.turn === o.start + 1 && e.cast) o.score |= side2;
+          if (m.turn === o.start + 2 && !e.cast && o.score & side2) o.aux = side2;
+        }
+        break;
+      case 4:
+        if (e.minionLoss && !m.minions) o.score = 1;
+        else if (hit2) {
+          const bit2 = 1 << e.slot;
+          if (m.turn === o.start + 1) {
+            if (e.cast === v) o.aux |= bit2;
+          } else if (!e.cast && o.aux & bit2) o.score = 2;
+        }
+        break;
+      case 5:
+        if (v) {
+          if (e.stopped) o.aux = 1;
+          else if (e.guard && e.kind === "ally" && (!e.after || !e.cast)) o.aux = e.after ? 3 : 2;
+        } else {
+          if (e.guard) o.aux = 1;
+          if (e.heal) o.score = Math.min(2, o.score + 1);
+        }
+        break;
+      case 6:
+        if (hit2 && !e.cast && e.after !== v) o.score++;
+        if (e.dot && e.damage) o.aux = 1;
+        if (v && e.kind === "combo") o.aux = 2;
+        break;
+    }
+    if (cleared(m, v)) o.phase = 2;
+  }
+  function starOathInfo(m) {
+    const { score: s, aux: a } = m.oath, v = variant(m);
+    const [name, base, alt] = guides[m.target];
+    const hint = m.when === void 0 ? "常规周" + base + "。变招周" + alt : v ? alt : base;
+    const cue = (value) => ({ name, hint, value });
+    const half = (mask) => ["空", "普", "招", "齐"][mask & 3];
+    switch (m.target) {
+      case 0:
+        return cue(v ? a ? a & mirrorSlots ? "普攻映照" : "招式映照" : s ? "待同人复现" : "待首轮命中" : "前" + half(s) + "后" + half(s >> 2));
+      case 1:
+        return cue(a & brokenScale ? "已破盾" : a & followed ? "接招成功" : !v ? s ? "抢先命中" : "待破鳞" : s === 100 ? "单击10%" : a ? "待同人施招" : "单击" + s / 10 + "%");
+      case 2:
+        return cue(a ? v ? "已化雷" : "已封招" : v ? "封招或合击" : "加盾" + s + "/3");
+      case 3:
+        return cue(v ? "先" + s + "/2" + (a & 1 ? "合" : "") + (a & 2 ? "后" : "") : a ? a === 1 ? "先手追上" : "后手追上" : ["待首轮施招", "待先手普攻", "待后手普攻", "待普攻"][s]);
+      case 4:
+        return cue(s === 1 ? "影已清" : s === 2 ? "已追击" : a ? "待同人普攻" : "待清影");
+      case 5:
+        return cue(v ? ["待封招或加盾", "已封招", "先手加盾", "普攻加盾"][a] : "盾" + a + "/1疗" + s + "/2");
+      default:
+        return cue(a === 2 ? "已合击" : a ? "水痕已显" : (v ? "先普" : "后普") + s + "/" + (v ? 2 : 3));
+    }
+  }
+  const deadlines = [2, 4, 4, 7, 3, 9, 10, 0, 2];
+  const worldLimitTurn = (id) => {
+    var _a;
+    return (_a = deadlines[id]) != null ? _a : 0;
+  };
+  function worldOathInfo(m) {
+    const { score: s, aux: a } = m.oath;
+    const cue = (name, hint, value) => ({ name, hint, value });
+    switch (m.target) {
+      case 8:
+        return cue("血月狼群", "用两次行动有效治疗或加盾", "救援 " + s + "/2");
+      case 0:
+        return cue("万木归根", "削根两次（含合击）或道友招式命中本体三次", "根" + a + "/2招" + s + "/3");
+      case 1:
+        return cue("寒渊冰镜", "后手命中或打断，合计两次", "冰镜 " + s + "/2");
+      case 2:
+        return cue("焚天劫火", "封招、打断、抵消天威或零羽涅槃", s ? "已熄火" : "待熄火");
+      case 3:
+        return cue("黄泉渡魂", "有效治疗一次，另需毒火持续伤害或打断", ["待治疗和反制", "待治疗", "待毒火或打断", "已渡魂"][s]);
+      case 4:
+        return cue("裂岳天门", "单击削去气血上限的 10%，破盾伤害也计入", s >= 10 ? "已碎山" : "最高 " + s + "%");
+      case 5:
+        return cue(
+          "时光倒流",
+          "合击和打断各一次，或主角连续两轮施招命中",
+          a === 2 ? "连招完成" : s === 3 ? "合击和打断完成" : (s === 1 ? "待打断" : "待合击") + "·招" + a + "/2"
+        );
+      case 6:
+        return cue("四象雷劫", "普攻、招式、合击、打断完成三种", s + "/3 " + ["普", "招", "合", "断"].filter((_, i) => a & 1 << i).join(""));
+      default:
+        return cue("", "", "");
+    }
+  }
+  function validWorldOath(m) {
+    const o = m.oath;
+    if (!o) return true;
+    const { score: s, aux: a } = o;
+    const success = o.phase === 2 && !o.race;
+    switch (m.target) {
+      case 2:
+        return !a && s === Number(success);
+      case 0:
+        return s <= 3 && a <= 2 && (s === 3 || a === 2) === success;
+      case 8:
+      case 1:
+        return !a && s <= 2 && s === 2 === success;
+      case 3:
+        return !a && s <= 3 && s === 3 === success;
+      case 4:
+        return !a && s <= 10 && s === 10 === success;
+      case 5:
+        return s <= 3 && a <= 2 && a <= m.turn - o.start && (s === 3 || a === 2) === success;
+      case 6:
+        return a <= 15 && s <= 3 && s === [1, 2, 4, 8].filter((bit2) => a & bit2).length && s === 3 === success;
+      default:
+        return false;
+    }
+  }
+  function worldOath(m, e) {
+    var _a;
+    const o = m.oath;
+    const hit2 = e.kind === "ally" && e.damage > 0;
+    switch (m.target) {
+      case 8:
+        if (e.heal > 0 || e.guard > 0) o.score++;
+        if (o.score === 2) o.phase = 2;
+        break;
+      case 0:
+        if (e.minionLoss > 0) o.aux++;
+        if (hit2 && e.slot > 0 && e.cast) o.score++;
+        if (o.aux === 2 || o.score >= 3) o.phase = 2;
+        break;
+      case 1:
+        if (hit2 && e.after || e.stopped) o.score++;
+        if (o.score >= 2) o.phase = 2;
+        break;
+      case 2:
+        if (e.stopped || ((_a = m.legend) == null ? void 0 : _a.phase) === 2 && !m.legend.stack) {
+          o.score = 1;
+          o.phase = 2;
+        }
+        break;
+      case 3:
+        if (e.dot && e.damage > 0 || e.stopped) o.score |= 1;
+        if (e.heal > 0) o.score |= 2;
+        if (o.score === 3) o.phase = 2;
+        break;
+      case 4:
+        if (e.kind === "ally" || e.kind === "combo") {
+          const pct = Math.floor(100 * (e.damage + e.shieldLoss) / m.max);
+          o.score = Math.min(10, Math.max(o.score, pct));
+          if (o.score >= 10) o.phase = 2;
+        }
+        break;
+      case 5:
+        if (e.kind === "combo" && e.damage > 0) o.score |= 1;
+        if (e.stopped) o.score |= 2;
+        if (hit2 && !e.slot && e.cast) o.aux++;
+        if (o.score === 3 || o.aux === 2) o.phase = 2;
+        break;
+      case 6: {
+        const bit2 = hit2 ? e.cast ? 2 : 1 : e.kind === "combo" && e.damage > 0 ? 4 : e.stopped ? 8 : 0;
+        if (bit2 && !(o.aux & bit2)) {
+          o.aux |= bit2;
+          o.score++;
+        }
+        if (o.score >= 3) o.phase = 2;
+        break;
+      }
+    }
+  }
+  const openingLimit = (kind, id) => kind === 4 ? starLimitTurn() : worldLimitTurn(id);
+  function oathInfo(m) {
+    if (!m.oath || !m.legend) return;
+    return { ...m.kind === 4 ? starOathInfo(m) : worldOathInfo(m), limit: openingLimit(m.kind, m.target) };
+  }
+  function oathGuide(kind, id, when) {
+    if (!Number.isInteger(id) || id < 0 || !(kind === 0 && (id <= 6 || id === 8) || kind === 4 && id <= 6)) return "";
+    const mock = { target: id, when, oath: { phase: 0, start: 0, score: 0, aux: 0 } };
+    const info = kind === 4 ? starOathInfo(mock) : worldOathInfo(mock);
+    return "速攻 · " + info.name + "　前 " + openingLimit(kind, id) + " 轮内，轮末气血不高于一半时触发。接下来两轮内" + info.hint.replace(/[。！]$/, "") + "，或抢先击败首领。否则首领遁走，按累计伤害结算。";
+  }
+  function validOath(m) {
+    const o = m.oath;
+    if (o === void 0) return true;
+    if (!m.legend || !o || typeof o !== "object" || Array.isArray(o) || Object.keys(o).some((k) => !["phase", "start", "score", "aux", "race"].includes(k)) || [o.phase, o.start, o.score, o.aux].some((n) => !Number.isSafeInteger(n) || n < 0 || n > 65535) || o.phase > 3 || o.race !== void 0 && o.race !== true) return false;
+    if (m.kind === 0 && !validWorldOath(m)) return false;
+    if (m.kind === 4 && !validStarOath(m)) return false;
+    if (!o.phase) return !(o.start || o.score || o.aux || o.race);
+    if (!o.start || o.start > m.turn || o.start > openingLimit(m.kind, m.target)) return false;
+    const elapsed = m.turn - o.start;
+    if (o.race && (o.phase !== 2 || elapsed > 2 || m.hp || m.status !== 1)) return false;
+    if (o.phase === 1) return m.hp > 0 && (!elapsed ? !o.score && !o.aux && m.hp * 2 <= m.max : true) && (m.status === 2 ? elapsed <= 2 && !m.team.some((u) => u.hp) : !m.status && elapsed < 2);
+    if (o.phase === 3) return elapsed === 2 && m.status === 2 && m.hp > 0 && m.team.some((u) => u.hp) && !m.first;
+    return elapsed >= 1;
+  }
+  function oathAction(m, e, write2) {
+    var _a;
+    if (!m.legend || ((_a = m.oath) == null ? void 0 : _a.phase) !== 1) return;
+    const o = m.oath;
+    (m.kind === 4 ? starOath : worldOath)(m, e);
+    if (o.phase === 2) write2("破阵成功 · " + oathInfo(m).name);
+    else if (!m.hp) {
+      o.phase = 2;
+      o.race = true;
+      write2("抢先击破 · " + oathInfo(m).name);
+    }
+  }
+  function observeOath(m, write2) {
+    var _a;
+    if (!m.legend || ((_a = m.oath) == null ? void 0 : _a.phase) !== 1) return;
+    let damage = m.teamDamage, shield2 = m.shield, adds = m.minions;
+    const healing2 = () => m.team.reduce((v, u) => v + u.healed, 0);
+    const guard = () => m.team.reduce((v, u) => v + u.guard, 0);
+    let prevHeal = healing2(), prevGuard = guard();
+    return (kind, slot = -1, cast = false, after = false, stopped = false, dot = false) => {
+      var _a2;
+      if (((_a2 = m.oath) == null ? void 0 : _a2.phase) !== 1) return;
+      const h = healing2(), g = guard();
+      oathAction(m, {
+        kind,
+        slot,
+        cast,
+        after,
+        damage: m.teamDamage - damage,
+        heal: h - prevHeal,
+        guard: Math.max(0, g - prevGuard),
+        shieldLoss: Math.max(0, shield2 - m.shield),
+        minionLoss: Math.max(0, adds - m.minions),
+        stopped,
+        dot
+      }, write2);
+      damage = m.teamDamage;
+      prevHeal = h;
+      prevGuard = g;
+      shield2 = m.shield;
+      adds = m.minions;
+    };
+  }
+  function endOath(m, write2) {
+    const o = m.oath;
+    if (!m.legend || !o || !m.hp || !m.team.some((u) => u.hp)) return false;
+    if (!o.phase && m.turn <= openingLimit(m.kind, m.target) && m.hp * 2 <= m.max) {
+      o.start = m.turn;
+      o.phase = 1;
+      const f = oathInfo(m);
+      write2("速攻 · " + f.name + "，两轮内" + f.hint + "，或抢先击杀");
+    } else if (o.phase === 1) {
+      oathAction(m, {
+        kind: "end",
+        slot: -1,
+        damage: 0,
+        cast: false,
+        after: false,
+        heal: 0,
+        guard: 0,
+        shieldLoss: 0,
+        minionLoss: 0,
+        stopped: false,
+        dot: false
+      }, write2);
+      if (o.phase === 1 && m.turn === o.start + 2) {
+        o.phase = 3;
+        write2(oathInfo(m).name + " · 未能破阵，首领遁走，按累计伤害结算");
+        return true;
+      }
+    }
+    return false;
+  }
+  const descriptions = {
+    8: "撕咬、扑杀后追猎伤者。下次出手前有效治疗或留盾可挡追猎。",
+    0: "每四轮生出三条树根，每条每轮回复 0.8% 气血。道友「先清小怪」可逐条断根，清光后本体多受 12% 伤害。",
+    1: "魔蛟每三轮冰封。凝冰后攻击本体累计六击可免当轮寒潮冰封，施法计两击。",
+    2: "半血后出手燃一羽，封招、打断或抵消天威熄一羽。两成血涅槃，每羽回血 10%。",
+    3: "三轮一次引魂，两次行动内封招、打断绝招或抵消天威可驱散。三成血进入幽冥领域，双方损血。",
+    4: "每四轮凝聚相当于气血上限 15% 的护盾。落山前破盾可使玄武失衡，气血降至 30% 时弃甲猛攻。",
+    5: "每四轮冻结两人并偷走气势，两次行动内打断可夺回，否则加重一击。",
+    6: "气血降至 70% 和 35% 时唤出阴阳双鳞。天龙第二次出手前，普攻和招式各命中一次可压制龙息。"
+  };
+  const worldGuide = (id) => {
+    var _a;
+    return (_a = descriptions[id]) != null ? _a : "";
+  };
+  const title = (name, hint, value, hot = false) => ({ name, hint, value, hot });
+  const unitName = (u) => u.id < 0 ? "主角" : roster[u.id].name;
+  function worldTell(m) {
+    var _a;
+    const l = m.legend;
+    if (!l || m.kind !== 0) return title("", "", "");
+    const n = l.stack;
+    switch (m.target) {
+      case 8:
+        return n ? title("血迹追猎", "下次扑击前治疗或留盾", unitName(m.team[n - 1]), true) : title("狼群围猎", "撕咬后护住伤者", ((_a = m.bossState) == null ? void 0 : _a.howl) ? "狼啸 " + m.bossState.howl + " 次" : "寻踪");
+      case 0:
+        return n ? title("盘根汲灵", "每条活根回复 0.8% 气血", n + "/3 根", n === 1) : l.phase ? title("根脉断绝", "本体承伤提高 12%", "已断根") : title("根脉复苏", "优先清怪可以断根", "待生根");
+      case 1:
+        return l.phase ? title("凝冰", n === 6 ? "本次寒潮不再冰封" : "招式计两击，六击破冰", n + "/6 击", true) : title("玄海寒潮", "凝冰后连击可破冰", "第 " + (Math.floor(m.turn / 3) + 1) * 3 + " 轮");
+      case 2:
+        return l.phase === 2 ? title(n ? "浴火重生" : "涅槃失败", "涅槃只触发一次", "回复 " + n * 10 + "%") : l.phase ? title("三羽涅槃", "打断或抵消天威可熄羽", n + "/3 羽 · 回 " + n * 10 + "%", n === 3 || m.hp * 4 <= m.max) : title("三羽涅槃", "半血开始聚火", "未燃");
+      case 3:
+        return l.phase ? title("幽冥领域", "魔尊出手时双方损血", "决战", true) : n ? title("亡魂归途", "封招、打断或抵消天威", n + " 次后回魂", true) : title("噬灵夺魄", "每三轮引来亡魂", "未引魂");
+      case 4:
+        return l.phase ? title("弃甲狂攻", "不再凝盾，攻击全体", "狂暴", true) : n ? title(n === 3 ? "落山在即" : "负山蓄力", m.shield ? "落山前破盾可止重击" : "已破盾，落山时失衡", 4 - n + " 轮后落山", n === 3) : title("玄甲列阵", "凝盾后蓄力三轮", "待凝盾");
+      case 5:
+        return n ? title("窃取光阴", "打断可夺回气势 " + n, l.aux + " 次后释放", true) : title("回溯天轮", "每四轮偷走合击气势", "第 " + (Math.floor(m.turn / 4) + 1) * 4 + " 轮");
+      case 6:
+        return l.aux ? title("阴阳双鳞", ["待普攻和招式", "还需招式", "还需普攻", "双鳞已破"][n], l.aux + " 次后吐息", n !== 3) : title("混沌龙息", "变相时唤出阴阳双鳞", ["七成血变相", "三成半血变相", "万雷齐发"][l.phase]);
+      default:
+        return title("", "", "");
+    }
+  }
+  function validWorldLegend(m) {
+    var _a, _b;
+    const l = m.legend;
+    if (!l || l.kind !== m.target || m.kind !== 0 || m.rules !== 75 || m.formation !== void 0 || !m.moves || !((_a = m.bossState) == null ? void 0 : _a.initiative) || Array.isArray(l) || Object.keys(l).some((k) => !["kind", "stack", "phase", "aux"].includes(k))) return false;
+    const { stack: n, phase: p, aux: a } = l;
+    if (![n, p, a].every((i) => Number.isSafeInteger(i) && i >= 0) || !m.turn && (n || p || a)) return false;
+    switch (m.target) {
+      case 8:
+        return n <= m.team.length && !p && !a && (!n || ((_b = m.bleed) == null ? void 0 : _b.slot) === n - 1);
+      case 0:
+        return p <= 1 && !a && n <= 3 && (!n || p === 1 && n === roots(m));
+      case 1:
+        return p <= 1 && !a && n <= 6 && (p === 1 ? !!m.status || m.turn % 3 === 2 : n === 0);
+      case 2:
+        return p <= 2 && !a && n <= 3 && (!n || p > 0) && (p === 2 ? m.phase === 1 : m.phase === 0);
+      case 3:
+        return p <= 1 && !a && n <= 2 && (!p || !n);
+      case 4:
+        return p <= 1 && !a && n <= 3 && (!n || !p && (!!m.status || n === m.turn % 4));
+      case 5:
+        return !p && n <= 3 && a <= 2 && !!n === !!a;
+      case 6:
+        return p <= 2 && n <= 3 && a <= 2 && (!a ? !n : p > 0);
+      default:
+        return false;
+    }
+  }
+  const rootHp = (m) => Math.round(m.max * 0.015);
+  const roots = (m) => Math.min(3, Math.ceil(m.minions / rootHp(m)));
+  function syncRoots(m, log) {
+    const l = m.legend, count = roots(m);
+    if (l.stack === count) return;
+    l.phase = 1;
+    log(count ? (l.stack < count ? "根脉复苏" : "斩断树根") + " · 余 " + count + " 根" : "根脉断绝 · 树皇承伤 +12%");
+    l.stack = count;
+  }
+  function worldHit(m, log) {
+    const l = m.legend;
+    switch (m.target) {
+      case 0:
+        syncRoots(m, log);
+        break;
+      case 2:
+        if (l.phase === 0 && m.hp * 2 <= m.max) {
+          l.phase = 1;
+          log("三羽涅槃 · 打断可熄羽");
+        }
+        if (l.phase === 1 && m.hp * 5 <= m.max) {
+          l.phase = 2;
+          m.phase = 1;
+          m.hp += Math.round(m.max * l.stack / 10);
+          log(l.stack ? "朱雀涅槃 · " + l.stack + " 羽，回复 " + l.stack * 10 + "%" : "涅槃失败 · 火羽尽灭");
+        }
+        break;
+      case 3:
+        if (!l.phase && m.hp * 10 <= m.max * 3) {
+          l.phase = 1;
+          l.stack = 0;
+          log("幽冥领域 · 引魂中止，出手时双方损血");
+        }
+        break;
+      case 4:
+        if (!l.phase && m.hp * 10 <= m.max * 3) {
+          l.phase = 1;
+          l.stack = 0;
+          m.shield = 0;
+          log("弃甲狂攻 · 玄武转攻全体");
+        }
+        break;
+      case 6: {
+        const p = m.hp * 100 <= m.max * 35 ? 2 : m.hp * 10 <= m.max * 7 ? 1 : 0;
+        if (p > l.phase) {
+          l.phase = p;
+          l.stack = 0;
+          l.aux = 2;
+          log("阴阳双鳞 · 普攻与招式各命中一次可破");
+        }
+        break;
+      }
+    }
+  }
+  function worldContact(m, cast, log) {
+    const l = m.legend;
+    if (m.target === 1 && l.phase && l.stack < 6) {
+      l.stack = Math.min(6, l.stack + (cast ? 2 : 1));
+      if (l.stack === 6) log("凝冰破碎 · 本次寒潮不再冰封");
+    }
+    if (m.target === 6 && l.aux && l.stack < 3) {
+      l.stack |= cast ? 2 : 1;
+      if (l.stack === 3) log("阴阳双鳞已破 · 龙息受制");
+    }
+  }
+  function liftMark(m, target, log) {
+    const l = m.legend;
+    if (l.stack && m.team[l.stack - 1] === target) {
+      l.stack = 0;
+      log("血迹已消 · " + unitName(target) + " 避开追猎");
+    }
+  }
+  function prepareWorld(m, stopped, blocked, reserved, log) {
+    const l = m.legend, t = m.turn;
+    const effect = { scale: 1 };
+    switch (m.target) {
+      case 8:
+        if (l.stack) {
+          const v = m.team[l.stack - 1];
+          if (v.hp && !stopped && !v.guard) {
+            effect.stalking = l.stack - 1;
+            log("血迹追猎 · " + unitName(v) + " 额外受创");
+          } else log("追猎落空 · " + unitName(v));
+          l.stack = 0;
+        }
+        break;
+      case 0:
+        if (!stopped) {
+          if (t % 4 === 1) m.minions = 3 * rootHp(m);
+          syncRoots(m, log);
+          if (l.stack) m.hp = Math.min(m.max, m.hp + Math.round(m.max * 8e-3 * l.stack));
+        }
+        break;
+      case 1:
+        if (t % 3 === 2 && !stopped) {
+          l.phase = 1;
+          l.stack = 0;
+          log("玄海凝冰 · 六击可破");
+        }
+        if (t % 3 === 0) {
+          effect.frost = l.stack < 6;
+          if (!effect.frost) effect.scale = 0.9;
+          l.phase = 0;
+          l.stack = 0;
+        }
+        break;
+      case 2:
+        if (l.phase === 1) {
+          const old = l.stack;
+          l.stack = Math.min(3, Math.max(0, old + (blocked ? -1 : 1)));
+          if (l.stack !== old) log((blocked ? "熄灭火羽" : "点燃火羽") + " · " + l.stack + "/3");
+        }
+        break;
+      case 3:
+        if (l.phase) {
+          effect.realm = true;
+          break;
+        }
+        if (l.stack) {
+          if (blocked) {
+            l.stack = 0;
+            log("魂散 · 亡魂未能归位");
+          } else if (!--l.stack) {
+            m.hp = Math.min(m.max, m.hp + Math.round(m.max * 0.018));
+            log("亡魂归位 · 回复 1.8% 气血");
+          }
+        }
+        if (!stopped && t % 3 === 0) {
+          l.stack = 2;
+          log("引魂 · 两次行动后回复气血");
+        }
+        break;
+      case 4:
+        if (l.phase) {
+          effect.all = true;
+          effect.scale = 1.22;
+          effect.name = "弃甲狂攻";
+          break;
+        }
+        l.stack = t % 4;
+        if (t % 4 === 1 && !stopped) {
+          m.shield = Math.round(m.max * 0.15);
+          effect.name = "负山凝甲";
+          log("负山凝甲 · 三轮后落山");
+        }
+        if (t % 4 === 2 && !reserved) {
+          effect.stagger = true;
+          effect.name = "负山蓄势";
+          if (!stopped) log("负山蓄势 · 本轮不攻击");
+        }
+        if (t % 4 === 0) {
+          if (m.shield) {
+            effect.all = true;
+            effect.scale = 1.28 + 0.42 * Math.min(1, m.shield / Math.round(m.max * 0.15));
+            effect.name = "山岳倾覆";
+            if (!stopped) log("山岳倾覆 · 余盾 " + m.shield + "，撞击全队");
+          } else {
+            effect.stagger = !reserved;
+            effect.scale = 0;
+            effect.name = "破甲失衡";
+            if (!stopped) log("破甲失衡 · 落山中止" + (reserved ? "，原绝招照常判定" : ""));
+          }
+        }
+        break;
+      case 5:
+        if (l.stack) {
+          if (blocked) {
+            const prior = m.charge;
+            m.charge = Math.min(3, m.charge + l.stack);
+            log("夺回光阴 · 气势 +" + (m.charge - prior));
+            l.aux = l.stack = 0;
+          } else if (!--l.aux) {
+            effect.scale = 1 + 0.14 * l.stack;
+            effect.name = "时轮崩解";
+            log("时轮崩解 · 消耗气势 " + l.stack + " 加重一击");
+            l.stack = 0;
+          }
+        }
+        if (t % 4 === 0 && !stopped && m.charge) {
+          l.stack = m.charge;
+          l.aux = 2;
+          log("窃取光阴 · 夺走 " + l.stack + " 点气势，两次行动内可夺回");
+        }
+        break;
+      case 6:
+        if (l.aux && !--l.aux) {
+          if (l.stack === 3 || blocked) {
+            log("龙息消散 · " + (l.stack === 3 ? "双鳞尽碎" : "招式被打断"));
+            effect.scale = 0.8;
+          } else {
+            effect.name = "双鳞吐息";
+            effect.all = true;
+            effect.scale = 1.2;
+            log("双鳞吐息 · 鳞片未破，冲击全队");
+          }
+          l.stack = 0;
+        }
+        break;
+    }
+    return effect;
+  }
+  const worldMode = 1, huntMode = 2;
+  const flag = (kind) => kind === 0 ? worldMode : kind === 4 ? huntMode : 0;
+  function usesBossPlan(s, kind) {
+    var _a, _b;
+    return !!(((_b = (_a = s.bonds) == null ? void 0 : _a.autoPlans) != null ? _b : 0) & flag(kind));
+  }
+  function setBossPlan(s, kind, enabled) {
+    var _a;
+    const bit2 = flag(kind);
+    if (!bit2 || typeof enabled !== "boolean") return false;
+    const b = bonds(s), old = (_a = b.autoPlans) != null ? _a : 0;
+    const next2 = enabled ? old | bit2 : old & ~bit2;
+    if (next2) b.autoPlans = next2;
+    else delete b.autoPlans;
+    return true;
+  }
+  const focus = 0, clearAdds = 1, protectHero = 2, protectWeak = 3, saveForShield = 5;
+  const huntPlans = [focus, saveForShield, protectHero, focus, clearAdds, protectHero, focus];
+  const worldPlans = { 8: protectWeak, 0: clearAdds, 1: focus, 2: focus, 3: focus, 4: saveForShield, 5: focus, 6: focus };
+  const defensiveRoles = [1, 2, 4], offensiveRoles = [0, 3, 7, 6];
+  function bossPlans(s, kind, id) {
+    var _a;
+    const b = s.bonds;
+    if (!b) return [];
+    const party = b.party;
+    const plan2 = Number.isInteger(id) ? kind === 0 ? worldPlans[id] : kind === 4 ? huntPlans[id] : void 0 : void 0;
+    if (plan2 === void 0 || !usesBossPlan(s, kind)) return party.map((i) => b.strategy[i]);
+    if (kind === 0 && id === 0) return party.map(() => party.length === 4 ? clearAdds : focus);
+    if (plan2 === focus) return party.map(() => focus);
+    const roles2 = plan2 === protectHero || plan2 === protectWeak ? defensiveRoles : offensiveRoles;
+    const chosen = (_a = roles2.map((role) => party.find((i) => roster[i].role === role)).find((i) => i !== void 0)) != null ? _a : party[0];
+    return party.map((i) => i === chosen ? plan2 : focus);
+  }
+  function talent(spells, signatureCd, passive, when, test, bonus2, mastery) {
+    return { spells, signatureCd, passive, when, test, bonus: bonus2, mastery };
+  }
+  const talents = [
+    talent([15, 1, 16], 3, "雪照锋芒", "敌方气血过半时", (m) => m.hp * 2 > m.max, { damage: 12 }, { damage: 20 }),
+    talent([1, 0, 2], 3, "酒酣剑意", "每逢合击轮", (m) => m.combo, { damage: 25 }, { damage: 16, heal: 2 }),
+    talent([3, 17, 18], 3, "悬壶", "出手时有队员气血不足一半", (_m, _u, v) => v.hp * 2 < v.max, { heal: 5 }, { heal: 6, guard: 4 }),
+    talent([4, 5, 17], 4, "百草入骨", "敌方中毒时", (m) => m.poison > 0, { damage: 10 }, { damage: 18, heal: 3 }),
+    talent([6, 7, 20], 3, "红绫卸劲", "自身气血不足一半时", (_m, u) => u.hp * 2 < u.max, { protect: 12 }, { reflect: 35 }),
+    talent([19, 8, 20], 3, "石心", "自身有盾时", (_m, u) => u.guard > 0, { protect: 8 }, { guard: 6 }),
+    talent([10, 11, 21], 3, "寒月", "每逢常规群攻轮", (m) => m.turn % 3 === 0, { damage: 18 }, { damage: 16, protect: 8 }),
+    talent([9, 11, 22], 3, "回潮", "施放传承时", (_m, _u, _v, k) => k === 2, { guard: 5 }, { guard: 4, heal: 3 }),
+    talent([13, 14, 24], 4, "浴火", "敌方正被灼烧时", (m) => burning(m), { damage: 10 }, { damage: 20 }),
+    talent([12, 23, 14], 3, "熔金", "敌方有盾时", (m) => m.shield > 0, { damage: 24 }, { damage: 17, guard: 3 }),
+    talent(
+      [[15, "灵狐幻影"], [17, "青丘灵露"], [16, "九尾追魂"]],
+      3,
+      "摄心",
+      "敌方虚弱时",
+      (m) => m.weaken > 0,
+      { damage: 10 },
+      { damage: 18 }
+    ),
+    talent(
+      [[0, "幽冥刺"], [11, "夜雨照魂"], [16, "百灯送夜"]],
+      3,
+      "灯下无影",
+      "自身气血不足一半时",
+      (_m, u) => u.hp * 2 < u.max,
+      { damage: 15 },
+      { damage: 12, heal: 4 }
+    ),
+    talent(
+      [[19, "聚宝灵阵"], [1, "万宝齐发"], [17, "金玉护心"]],
+      3,
+      "珠联",
+      "自身有盾时",
+      (_m, u) => u.guard > 0,
+      { damage: 8 },
+      { guard: 5 }
+    ),
+    talent(
+      [[3, "仙露甘霖"], [11, "梦回水镜"], [18, "太虚续命"]],
+      3,
+      "回梦",
+      "队中有人已复生时",
+      (m) => m.team.some((v) => v.revived && v.hp > 0),
+      { heal: 4 },
+      { guard: 8 }
+    ),
+    talent(
+      [[15, "寒梅剑诀"], [2, "疏影横斜"], [16, "踏雪寻梅"]],
+      3,
+      "傲雪",
+      "敌方气血不高于一半时",
+      (m) => m.hp * 2 <= m.max,
+      { damage: 13 },
+      { damage: 22 }
+    ),
+    talent(
+      [[12, "血煞诀"], [23, "饮血归元"], [20, "孤城反照"]],
+      3,
+      "孤城",
+      "有队员倒下时",
+      (m) => m.team.some((v) => !v.hp),
+      { protect: 14 },
+      { heal: 5, protect: 12 }
+    ),
+    talent(
+      [[15, "御风诀"], [4, "青笛引藤"], [16, "乘风千里"]],
+      3,
+      "踏风",
+      "自身气血过半时",
+      (_m, u) => u.hp * 2 > u.max,
+      { damage: 9 },
+      { damage: 14, protect: 10 }
+    ),
+    talent(
+      [[6, "星辰引"], [11, "斗转星移"], [8, "天河坠星"]],
+      3,
+      "星盘",
+      "每逢合击轮",
+      (m) => m.combo,
+      { guard: 5 },
+      { guard: 3, protect: 15 }
+    ),
+    talent(
+      [[9, "龙息诀"], [20, "逆鳞震海"], [22, "归墟怒潮"]],
+      3,
+      "逆鳞",
+      "自身气血不足一半时",
+      (_m, u) => u.hp * 2 < u.max,
+      { reflect: 22 },
+      { protect: 18 }
+    ),
+    talent(
+      [[3, "五行诀"], [6, "春雷动"], [14, "山火连营"]],
+      3,
+      "生生不息",
+      "普通攻击时",
+      (_m, _u, _v, k) => k === 0,
+      { heal: 3 },
+      { damage: 12, guard: 4 }
+    ),
+    talent(
+      [[3, "青竹灵息"], [17, "灵篁护心"], [4, "缚影青藤"]],
+      3,
+      "竹露",
+      "出手时气血比例最低者无盾",
+      (_m, _u, v) => !v.guard,
+      { heal: 3 },
+      { guard: 4, heal: 3 }
+    )
+  ];
+  const signatures = [
+    "以剑气重创敌方",
+    "为保护目标加盾，盾量为自身气血上限的 24%",
+    "复生一名未复生过的队员，若无需复生则为危者回复 31% 气血",
+    "尝试封招",
+    "给全队每人附加自身气血上限 9% 的护盾",
+    "使敌方中毒三轮",
+    "驱灵追加攻击",
+    "耗自身气血上限的 7% 发动重击，至少留 1 点气血"
+  ];
+  function signatureText(id) {
+    if (id === 8) return "使敌方灼烧三轮";
+    const description2 = signatures[roster[id].role];
+    return id === 9 || id === 10 ? description2 + "，使敌方虚弱两轮" : description2;
+  }
+  const rate = 0.75;
+  function description(sp) {
+    const pct = (n) => Math.round(n * 1e4) / 100 + "%";
+    const parts = ["追加攻击的 " + pct(sp.mul * rate) + " 伤害"];
+    if (sp.opening) parts.push("敌方气血过半时追加伤害提高 " + pct(sp.opening));
+    if (sp.execute) parts.push("敌方半血及以下时追加伤害提高 " + pct(sp.execute));
+    if (sp.burn) parts.push("灼烧两轮，每轮造成攻击的 " + pct(sp.burn * rate) + " 伤害");
+    if (sp.kindle) parts.push("对灼烧目标的追加伤害提高 " + pct(sp.kindle));
+    if (sp.heal) parts.push("为危者回复自身气血上限的 " + pct(sp.heal * rate));
+    if (sp.rescue) parts.push("危者不足半血时再回复 " + pct(sp.rescue * rate));
+    if (sp.leech) parts.push("命中灼烧目标时再回复 " + pct(sp.leech * rate));
+    if (sp.guard) parts.push("敌方下次行动时自身减伤 " + pct(sp.guard * rate));
+    if (sp.reflect) parts.push("敌方下次行动时反震所受伤害的 " + pct(sp.reflect * rate));
+    if (sp.stun) parts.push("每三轮的群攻或蓄势时可封招，全队传承每轮限一人封招");
+    return parts.join("，");
+  }
+  function bonusText(b) {
+    const parts = [];
+    if (b.damage) parts.push("本次直伤提高 " + b.damage + "%");
+    if (b.heal) parts.push("为危者回复自身气血上限的 " + b.heal + "%");
+    if (b.guard) parts.push("为保护目标加盾，盾量为自身气血上限的 " + b.guard + "%");
+    if (b.protect) parts.push("敌方下次行动时自身减伤 " + b.protect + "%");
+    if (b.reflect) parts.push("敌方下次行动时反震所受伤害的 " + b.reflect + "%");
+    return parts.join("，");
+  }
+  function openingDelay(id) {
+    return 2 - id % 3;
+  }
+  function companionCast(G, id, choice = 0) {
+    const t = talents[id], variant2 = t.spells[choice];
+    const spell = typeof variant2 === "number" ? variant2 : variant2[0], sp = G.spells[spell];
+    return { name: typeof variant2 === "number" ? sp.name : variant2[1], spell, cd: sp.cd, signatureCd: t.signatureCd };
+  }
+  function companionInfo(G, id, choice = 0) {
+    const t = talents[id], cast = companionCast(G, id, choice);
+    return {
+      ...cast,
+      readyOn: openingDelay(id) + 1,
+      text: description(G.spells[cast.spell]),
+      signatureText: signatureText(id),
+      passive: t.passive,
+      passiveText: t.when + "，" + bonusText(t.bonus),
+      mastery: bonusText(t.mastery)
+    };
+  }
+  function burning(m) {
+    var _a;
+    return !!(m.burn || ((_a = m.magic) == null ? void 0 : _a.ember) || m.team.some((v) => {
+      var _a2;
+      return v.hp > 0 && ((_a2 = v.arts) == null ? void 0 : _a2.ember);
+    }));
+  }
+  function companionEffect(G, m, u, low, kind, choice, points) {
+    var _a, _b, _c, _d, _e, _f;
+    const t = talents[u.id], arts = u.arts, ember = arts.ember;
+    const e = { mul: 1, heal: 0, guard: 0, stun: false, reflect: 0, protect: 0, burn: (_a = ember == null ? void 0 : ember.damage) != null ? _a : 0 };
+    if (ember && !--ember.turns) delete arts.ember;
+    if (kind === 2) {
+      const variant2 = t.spells[choice], sp = G.spells[typeof variant2 === "number" ? variant2 : variant2[0]];
+      const hot = (sp.kindle || sp.leech) && (ember || burning(m));
+      const bonus2 = m.hp * 2 > m.max ? sp.opening : sp.execute;
+      e.mul += sp.mul * rate * (1 + (bonus2 != null ? bonus2 : 0)) * (1 + (hot ? (_b = sp.kindle) != null ? _b : 0 : 0));
+      e.heal = u.max * rate * (sp.heal + (low.hp * 2 < low.max ? (_c = sp.rescue) != null ? _c : 0 : 0) + (hot ? (_d = sp.leech) != null ? _d : 0 : 0));
+      e.stun = !!sp.stun;
+      e.protect = ((_e = sp.guard) != null ? _e : 0) * rate;
+      e.reflect = ((_f = sp.reflect) != null ? _f : 0) * rate;
+      if (sp.burn) arts.ember = { damage: Math.max(1, Math.round(u.atk * sp.burn * rate)), turns: 2 };
+    }
+    function add2(b) {
+      if (b.damage) e.mul *= 1 + b.damage / 100;
+      if (b.guard) e.guard += u.max * b.guard / 100;
+      if (b.heal) e.heal += u.max * b.heal / 100;
+      if (b.protect) e.protect += b.protect / 100;
+      if (b.reflect) e.reflect += b.reflect / 100;
+    }
+    if (points >= 600 && t.test(m, u, low, kind)) add2(t.bonus);
+    if (points >= 1e3 && kind === 1) add2(t.mastery);
+    return e;
+  }
   const featured = [5, 12, 7];
   const totalLetters = featured.length + roster.length;
   function author(index) {
@@ -472,6 +1728,1486 @@ var YunBuild = (function(exports) {
     respond,
     totalLetters
   }, Symbol.toStringTag, { value: "Module" }));
+  const bosses = [
+    ["上古树皇", "召唤树卫，树卫存活时每回合回复气血", "枯木逢春", "青枝引"],
+    ["深海魔蛟", "每三回合封冻一人，医修能提前解冻", "玄海冰牢", "沧海潮"],
+    ["焚天朱雀", "全队持续灼烧，首次濒危时涅槃回血", "赤羽涅槃", "朱雀羽"],
+    ["九幽魔尊", "每三回合吸取气血，封锁下一轮的术法", "噬灵夺魄", "幽冥引"],
+    ["太古玄武", "定期凝盾，护盾存在时反震攻击者", "山河反震", "玄甲印"],
+    ["烛九阴", "每四轮逆转时序，消去合击气势并封冻两人", "回溯天轮", "流光轮"],
+    ["混沌天龙", "气血降至 70% 和 35% 时狂暴，末阶段全体雷击", "万雷陨世", "雷龙珠"],
+    ["镇岳金狮", "金狮镇守，破阵后可得演武勋章", "金狮长啸", "狮心令"],
+    ["碧眼妖狼王", "狼啸蓄势，撕咬流血，第三轮群狼突袭", "群狼突袭", "苍林驭狼"]
+  ];
+  function comboName(m, s) {
+    var _a, _b, _c;
+    if (m.pair !== -2) return (_b = (_a = links[m.pair]) == null ? void 0 : _a[3]) != null ? _b : "同道合击";
+    if (s && !((_c = s.bonds) == null ? void 0 : _c.partners.some(({ id }) => canRomance(s, id) && s.bonds.people[id].points >= 1e3 && (m.team ? m.team.some((u) => u.id === id) : s.bonds.party.includes(id))))) return "同袍协力";
+    return "同心共命";
+  }
+  function robeHit(d, amount, max) {
+    const robe = d == null ? void 0 : d.types[1];
+    if (robe !== 2 && robe !== 3) return amount;
+    const first = Math.min(amount, max / 5);
+    return robe === 2 ? amount - first * 0.3 : first * 0.9 + (amount - first) * 0.5;
+  }
+  function rescue(d, hp, max, lost, ban = false, reduced = false) {
+    if (!d || d.types[2] !== 3 || d.rescued || !lost || hp <= 0 || hp * 5 > max * 2 || ban) return 0;
+    d.rescued = true;
+    return Math.min(max - hp, Math.round(max * (reduced ? 0.125 : 0.25)));
+  }
+  function treasureHit(x, r, n, max, direct, beforeHero = false) {
+    var _a, _b;
+    if (!x || n <= 0) return n;
+    const a = x.art;
+    if (x.artifact === 2 && a.form) {
+      const e2 = (_a = x.echo) != null ? _a : x.echo = {};
+      if (a.form === 1 && direct && !e2.first) {
+        e2.first = true;
+        n -= Math.round(n * a.cold);
+      } else if (a.form === 2 && n >= max * 0.3 && r >= ((_b = e2.next) != null ? _b : 0)) {
+        n -= Math.round(Math.min(n * a.block, max * a.cap));
+        e2.next = r + 4;
+      }
+    }
+    const e = x.echo;
+    if ((e == null ? void 0 : e.shell) && r - (beforeHero ? 1 : 0) < e.until) {
+      const blocked = Math.min(e.shell, n);
+      e.shell -= blocked;
+      n -= blocked;
+    }
+    return n;
+  }
+  function borrow(x) {
+    var _a, _b, _c;
+    if (!x || x.artifact !== 9 || ((_a = x.echo) == null ? void 0 : _a.spent)) return;
+    const e = (_b = x.echo) != null ? _b : x.echo = {};
+    e.spent = true;
+    if (x.art.form === 1) return Math.round(((_c = e.last) != null ? _c : 0) * x.art.repeat);
+    e.owed = true;
+    return 0;
+  }
+  function repaid(x, hp, max, won) {
+    var _a;
+    if (!((_a = x == null ? void 0 : x.echo) == null ? void 0 : _a.owed)) return true;
+    delete x.echo.owed;
+    return won || x.art.form === 2 && hp * 5 >= max;
+  }
+  const worldIds = [8, 0, 1, 2, 3, 4, 5, 6];
+  const victoryId = (id) => id === 8 ? 7 : id;
+  const bossLevel = (id) => id === 8 ? 9 : 18 + id * 9;
+  const force = [58, 64, 63, 74, 77, 84, 94, 0, 44];
+  const attackRaise = [8, 12, 12, 12, 4, 10, 20, 0, 8];
+  const previousWorldPower = (id) => Math.round(1.099 ** bossLevel(id) * force[id]);
+  const v64WorldPower = (id) => Math.round(previousWorldPower(id) * (1 + attackRaise[id] / 100));
+  const v65WorldPower = (id) => id === 6 ? Math.round(1.099 ** bossLevel(id) * 209) : v64WorldPower(id);
+  const v74WorldPower = (id) => Math.round(v65WorldPower(id) * 115 / 100);
+  const worldPower = (id) => Math.round(v74WorldPower(id) * 1.25);
+  const worldDefense = (id) => Math.round(v74WorldPower(id) * 0.9);
+  const stageRaise = (reached) => reached >= 2 ? 50 : reached === 1 ? 25 : 0;
+  const firstOre = 8;
+  const rewardSteps = [0, 10, 25, 50, 75, 100];
+  const stoneRates = [200, 400, 700, 1100, 1600, 2400, 3600, 5e3];
+  function worldLoot(id, damage, max, won = false, first = false) {
+    const index = worldIds.indexOf(id);
+    const dealt = Math.min(damage, max);
+    if (index < 0 || !(dealt > 0)) return { index, units: 0, ore: 0, stones: 0, iron: 0, medals: 0, shards: 0, feathers: 0, affinity: 0, first: false };
+    const units = won ? 8 : rewardSteps.filter((n) => dealt * 100 >= n * max).length;
+    const bonus2 = won && first, wolf = id === 8;
+    return {
+      index,
+      units,
+      ore: units + (bonus2 ? firstOre : 0),
+      stones: units * stoneRates[index],
+      iron: units * (index + 1),
+      medals: 2 * (1 + Math.floor(dealt * (wolf ? 2 : 4 * (id + 1)) / max)) + (bonus2 ? 5 : 0),
+      shards: Math.floor(dealt * (wolf ? 2 : 4) / max) + (units >= 4 ? 2 : units >= 2 ? 1 : 0) + (bonus2 && !wolf ? 3 : 0),
+      feathers: won ? 1 : 0,
+      affinity: won ? 10 : 2,
+      first: bonus2
+    };
+  }
+  const thresholds = [65, 30];
+  function move(name, hint, aim, effect, power, health2) {
+    return { name, hint, aim, effect, power, health: health2 };
+  }
+  const patterns = {
+    8: [
+      move("逐影扑杀", "扑向血量比例最低者，撕开伤口，流血两轮", "weak", "bleed", 1.25, 0.12),
+      move("群狼噬月", "群狼围攻全队，流血者额外受创", "all", "hunt", 0.85, 0.11)
+    ],
+    0: [
+      move("盘根结阵", "树根横扫全队，召来树卫", "all", "roots", 0.75, 0.065),
+      move("万木穿心", "树刺贯穿全队，树卫存活时威力提高", "all", "forest", 1.05, 0.14)
+    ],
+    1: [
+      move("深海冰牢", "重击累计输出最高者，冰封一轮", "leader", "freeze", 1.25, 0.14),
+      move("寒潮覆海", "冰潮席卷全队，半血以下更危险", "all", "chill", 1.15, 0.18)
+    ],
+    2: [
+      move("朱羽焚心", "火羽齐射累计输出最高者，穿透一半防御", "leader", "sear", 1.55, 0.16),
+      move("赤炎焚天", "火雨灼烧全队，气血至少过半者额外受创", "all", "fire", 1.25, 0.18)
+    ],
+    3: [
+      move("幽冥破印", "击碎输出最高者的护盾，再发动重击", "leader", "dispel", 1.7, 0.2),
+      move("万魂归渊", "汲取全队气血，最多回复自身 1% 气血", "all", "drain", 1.2, 0.17)
+    ],
+    4: [
+      move("玄甲列阵", "震击全队，补盾至自身气血上限的 5%", "all", "shell", 0.6, 0.06),
+      move("负岳崩山", "撞击血量比例最低者，玄武有盾时威力提高", "weak", "crush", 1.35, 0.17)
+    ],
+    5: [
+      move("日蚀夺势", "冲击全队，本轮无法积攒合击气势", "all", "delay", 1, 0.13),
+      move("岁月封尘", "重创输出最高者，冰封一轮", "leader", "eclipse", 1.65, 0.22)
+    ],
+    6: [
+      move("惊雷锁魄", "雷击输出最高者，穿透一半防御", "leader", "thunder", 2.2, 0.3),
+      move("灭世龙息", "龙息横扫全队，半血以下追加一道劫雷", "all", "breath", 2, 0.31)
+    ]
+  };
+  function moveHint(move2, phase) {
+    if (phase === void 0) return move2.hint;
+    switch (move2.effect) {
+      case "roots":
+        return "树根横扫全队，补生树根";
+      case "forest":
+        return "树刺贯穿全队，尚有树根时威力提高";
+      case "shell":
+        return phase ? "弃甲后震击全队，不再补盾" : "震击全队，未弃甲时补盾至气血上限的 5%";
+      case "crush":
+        return phase ? "撞击气血比例最低者，弃甲后无护盾增幅" : move2.hint;
+      case "drain":
+        return "汲取全队气血，幽冥领域中不再回血";
+      default:
+        return move2.hint;
+    }
+  }
+  const bossMoves = (id, current = false) => {
+    const pair = patterns[id];
+    return current ? pair == null ? void 0 : pair.map((move2) => ({ ...move2, hint: moveHint(move2, 0) })) : pair;
+  };
+  function markHealth(m) {
+    const q = m.moves;
+    if (!q) return;
+    while (q.reached < thresholds.length && m.hp * 100 <= m.max * thresholds[q.reached]) q.reached++;
+  }
+  function chargedMove(m) {
+    const q = m.moves;
+    return q && !m.status && m.hp > 0 && q.used < q.reached ? patterns[m.target][q.used] : void 0;
+  }
+  function aimAt(move2, live) {
+    if (move2.aim === "weak") return live.reduce((a, b) => a.hp / a.max <= b.hp / b.max ? a : b);
+    return live.reduce((a, b) => a.dealt >= b.dealt ? a : b);
+  }
+  function moveHit(m, move2, v, power) {
+    const effect = move2.effect, low = v.hp * 2 < v.max;
+    const heavy = effect === "forest" && m.minions > 0 || effect === "crush" && m.shield > 0 || (effect === "chill" || effect === "breath") && low || effect === "fire" && !low || effect === "hunt" && m.bleed && m.team[m.bleed.slot] === v;
+    const armor = effect === "sear" || effect === "thunder" ? 0.5 : 1;
+    return Math.max(0, power * move2.power + v.max * move2.health - v.def * armor) * (heavy ? 1.5 : 1);
+  }
+  function applyMove(m, move2, target, total) {
+    var _a, _b;
+    switch (move2.effect) {
+      case "roots":
+        m.minions = Math.max(m.minions, Math.round(m.max * 0.025));
+        break;
+      case "shell":
+        if (!((_a = m.legend) == null ? void 0 : _a.phase)) m.shield = Math.max(m.shield, Math.round(m.max * 0.05));
+        break;
+      case "bleed":
+        if (target.hp) m.bleed = { slot: m.team.indexOf(target), turns: 2 };
+        break;
+      case "freeze":
+      case "eclipse":
+        if (target.hp) target.frozen = 1;
+        break;
+      case "drain":
+        if (!((_b = m.legend) == null ? void 0 : _b.phase)) m.hp = Math.min(m.max, m.hp + Math.min(total, Math.round(m.max * 0.01)));
+        break;
+    }
+  }
+  const surgeAt = (m, t = m.turn + 1) => !!m.difficulty && t >= 5 && t % 4 === 1;
+  const percentages = { single: 30, pair: 20, all: 10 };
+  function strike(name, scope, hint) {
+    return { name, scope, hint, percent: percentages[scope] };
+  }
+  const strikes = {
+    8: strike("裂月噬心", "single", "护盾最高，同值时优先气血比例低者"),
+    0: strike("万根锁魂", "pair", "当前气血最高的两人"),
+    1: strike("冰棺沉渊", "pair", "累计输出最高的两人"),
+    2: strike("赤羽坠日", "all", "全体存活队员"),
+    3: strike("冥王夺魄", "single", "治疗量最高，同值时优先气血比例低者"),
+    4: strike("镇岳沉碑", "single", "优先体修，再选防御最高者"),
+    5: strike("刹那千年", "pair", "气血比例最低的两人"),
+    6: strike("九霄劫雷", "all", "全体存活队员")
+  };
+  const signature = (id) => strikes[id];
+  const fraction = (u) => u.hp / u.max;
+  function compare(id, a, b) {
+    switch (id) {
+      case 8:
+        return b.guard - a.guard || fraction(a) - fraction(b);
+      case 0:
+        return b.hp - a.hp;
+      case 1:
+        return b.dealt - a.dealt;
+      case 3:
+        return b.healed - a.healed || fraction(a) - fraction(b);
+      case 4:
+        return Number(b.role === 1) - Number(a.role === 1) || b.def - a.def;
+      case 5:
+        return fraction(a) - fraction(b);
+      default:
+        return 0;
+    }
+  }
+  const livingSlots = (m) => m.team.map((_, i) => i).filter((i) => m.team[i].hp > 0);
+  function selectTargets(m) {
+    const spec = signature(m.target);
+    if (!spec) return [];
+    const slots = livingSlots(m);
+    if (spec.scope === "all") return slots;
+    slots.sort((a, b) => compare(m.target, m.team[a], m.team[b]) || a - b);
+    return slots.slice(0, spec.scope === "single" ? 1 : 2);
+  }
+  function preview(m) {
+    var _a, _b, _c;
+    const q = m.moves, t = m.turn + 1;
+    if (m.rules !== 74 && m.rules !== 75 || !q || m.status || !m.hp || t > m.cap || surgeAt(m, t)) return;
+    const original = chargedMove(m);
+    if (!original && (t === 8 || t === 18)) {
+      const spec = signature(m.target);
+      if (!spec) return;
+      return {
+        kind: "strike",
+        index: t === 8 ? 0 : 1,
+        name: spec.name,
+        hint: spec.hint,
+        all: spec.scope === "all",
+        targets: (_b = (_a = q.lock) == null ? void 0 : _a.slice()) != null ? _b : selectTargets(m),
+        percent: spec.percent * (t === 8 ? 0.5 : 1),
+        resist: true
+      };
+    }
+    if (!original && (!q.echo || q.echo.due > t)) return;
+    const index = original ? q.used : q.echo.index, move2 = original != null ? original : bossMoves(m.target)[index];
+    const all = move2.aim === "all";
+    return {
+      kind: original ? "health" : "echo",
+      index,
+      name: move2.name,
+      all,
+      targets: all ? livingSlots(m) : [],
+      percent: 0,
+      hint: original ? moveHint(move2, (_c = m.legend) == null ? void 0 : _c.phase) : "半威力余招，可封招打断，无附加效果",
+      resist: !!original
+    };
+  }
+  function impact(m, cue, blocked, resisted) {
+    var _a, _b, _c;
+    const q = m.moves;
+    let targets;
+    if (cue.kind === "strike") {
+      targets = cue.targets.filter((i) => m.team[i].hp > 0);
+      if (blocked) q.strikeBroken = ((_a = q.strikeBroken) != null ? _a : 0) + 1;
+      else if (targets.length) q.strikeCast = ((_b = q.strikeCast) != null ? _b : 0) + 1;
+    } else {
+      const move2 = bossMoves(m.target)[cue.index];
+      targets = cue.all ? livingSlots(m) : [m.team.indexOf(aimAt(move2, m.team.filter((u) => u.hp > 0)))];
+      if (cue.kind === "echo") {
+        delete q.echo;
+        q.echoResult = blocked ? "blocked" : "cast";
+      } else if (!blocked) delete q.echo;
+      else if (cue.index === 0 && m.turn + 2 <= m.cap) q.echo = { index: cue.index, due: m.turn + 2 };
+    }
+    if (resisted) q.resisted = ((_c = q.resisted) != null ? _c : 0) + 1;
+    return { ...cue, targets, blocked, resisted, empty: !targets.length };
+  }
+  function strikeDamage(cue, u, power) {
+    const factor = cue.index === 0 ? 0.5 : 1;
+    const rate2 = cue.percent / (100 * factor);
+    const hit2 = Math.max(0, power + u.hp * rate2 - u.def * 0.5);
+    return Math.min(u.max * 0.35, hit2) * factor * (cue.resisted ? 0.5 : 1);
+  }
+  const write = (m, msg) => {
+    m.logs.unshift("第 " + m.turn + " 轮 · " + msg);
+    if (m.logs.length > 48) m.logs.pop();
+  };
+  const alive = (m) => m.team.filter((u) => u.hp > 0);
+  const health = (u) => u.hp / u.max;
+  const user = (u) => u.id < 0 ? "你" : roster[u.id].name;
+  function heal(m, who, u, n, thaw = true) {
+    const amount = Math.min(u.max - u.hp, Math.round(n));
+    who.healed += amount;
+    u.hp += amount;
+    if (amount && m.kind === 0 && m.target === 8 && m.legend) liftMark(m, u, (msg) => write(m, msg));
+    if (thaw) u.frozen = 0;
+  }
+  function hurt(m, u, n) {
+    var _a, _b;
+    const amount = Math.max(0, Math.round(n)), blocked = Math.min(u.guard, amount);
+    u.guard -= blocked;
+    const hit2 = Math.min(u.hp, amount - blocked);
+    u.hp -= hit2;
+    u.taken += hit2;
+    if (u.id < 0) {
+      const restored = rescue((_b = (_a = m.magic) != null ? _a : m.archived) == null ? void 0 : _b.divinity, u.hp, u.max, hit2);
+      if (restored) {
+        u.hp += restored;
+        u.healed += restored;
+        write(m, "长青 · 回复 " + restored + " 气血");
+      }
+    }
+    return hit2;
+  }
+  function rescueHero(m, u, history) {
+    var _a, _b, _c;
+    if (u.hp || u.id >= 0) return;
+    const kit = (_b = (_a = m.magic) != null ? _a : m.archived) == null ? void 0 : _b.kit;
+    if (!m.phoenix && (kit == null ? void 0 : kit.companion) === 6) {
+      m.phoenix = true;
+      u.hp = Math.ceil(u.max * 0.35);
+      write(m, "神凰涅槃 · 重燃生机");
+      return;
+    }
+    if (!m.hp) return;
+    const replay = borrow(kit);
+    if (replay === void 0) return;
+    u.hp = 1;
+    if ((_c = kit == null ? void 0 : kit.echo) == null ? void 0 : _c.owed) write(m, "借命纸人 · 留住一线生机");
+    else {
+      write(m, "百鬼送行 · 还击 " + replay);
+      hit(m, u, replay, history, false, true);
+      u.hp = m.hp ? 0 : 1;
+    }
+  }
+  function hit(m, u, n, history, swarm = false, replay = false) {
+    var _a, _b, _c;
+    const bare = m.kind === 0 && m.target === 0 && ((_a = m.legend) == null ? void 0 : _a.phase) && !m.minions;
+    let d = Math.round(((_b = m.hunt) == null ? void 0 : _b.exposed) ? n * 1.25 : bare ? n * 1.12 : n);
+    if (swarm && m.minions > 0) {
+      const a = Math.min(d, m.minions);
+      m.minions -= a;
+      if (m.teamDamage === void 0) u.dealt += a;
+      d -= a;
+    }
+    if (m.shield > 0) {
+      const shield2 = Math.min(d, m.shield);
+      m.shield -= shield2;
+      d -= shield2;
+      if (m.teamDamage === void 0) u.dealt += shield2;
+      if (m.formation === void 0 && m.kind === 0 && m.target === 4) {
+        let recoil = Math.round(shield2 * (m.moves ? 0.13 : 0.18));
+        if (m.rules === 74 || m.rules === 75) {
+          const spent = history[m.team.indexOf(u)];
+          recoil = Math.min(recoil, Math.round(u.max * 0.12) - spent.recoil);
+          spent.recoil += recoil;
+        }
+        hurt(m, u, recoil);
+      }
+    }
+    d = Math.min(m.hp, d);
+    m.hp -= d;
+    u.dealt += d;
+    if (m.kind === 4 && m.cap === huntRounds && m.hp > 0 && m.hp * 2 <= m.max && (m.hp + d) * 2 > m.max)
+      write(m, "半血狂怒 · 首领额外增攻 50%");
+    if (m.moves) markHealth(m);
+    if (m.teamDamage !== void 0) m.teamDamage += d;
+    if (m.formation === 1 && d) hurt(m, u, Math.min(u.max * 0.06, d * 0.12));
+    if (m.legend && m.kind === 0) worldHit(m, (msg) => write(m, msg));
+    else if (m.formation === void 0 && m.kind === 0 && m.target === 2 && m.phase === 0 && m.hp <= m.max * 0.2) {
+      m.phase = 1;
+      m.hp += Math.round(m.max * 0.3);
+      write(m, "朱雀涅槃，重燃三成气血");
+    }
+    if (m.formation === void 0 && m.kind === 0 && m.target === 6) m.phase = m.hp <= m.max * 0.35 ? 2 : m.hp <= m.max * 0.7 ? 1 : 0;
+    const damage = Math.min(m.max, (_c = m.teamDamage) != null ? _c : m.max - m.hp);
+    if (m.kind !== 4) m.earned = Math.max(m.earned, Math.floor(damage * (m.kind === 0 && m.target === 8 ? 2 : 4) / m.max));
+    if (!replay && !u.hp && u.id < 0) rescueHero(m, u, history);
+    return d;
+  }
+  function snapshot(m) {
+    return m.team.map((u) => ({
+      hp: u.hp,
+      damage: u.dealt,
+      taken: u.taken,
+      healed: u.healed,
+      guard: u.guard,
+      revived: u.revived,
+      cast: false,
+      hit: false,
+      recoil: 0,
+      reflect: 0,
+      protect: 0,
+      skill: 0,
+      spell: void 0,
+      name: void 0
+    }));
+  }
+  function companionTurn(G, m, u, entry, blocked, support) {
+    const hold = u.plan === 5 && !m.shield && m.turn < m.cap - 2;
+    const arts = u.arts;
+    if (!arts) {
+      if (!blocked && !hold && ((m.turn + u.id + 1) % 3 === 1 || support || u.plan === 5 && m.shield > 0)) entry.skill = 1;
+    } else {
+      const { cd, counts, choice, favor } = arts;
+      if (!blocked) {
+        if (!hold && !cd[0]) entry.skill = 1;
+        else if (favor >= 200 && !cd[1]) entry.skill = 2;
+      }
+      if (cd[0]) cd[0]--;
+      if (cd[1]) cd[1]--;
+      if (entry.skill) {
+        const info = companionCast(G, u.id, choice), slot = entry.skill === 1 ? 0 : 1;
+        cd[slot] = (slot === 0 ? info.signatureCd : info.cd) - 1;
+        counts[slot]++;
+        if (slot === 1) {
+          entry.spell = info.spell;
+          entry.name = info.name;
+        }
+      }
+    }
+    if (entry.skill === 1) entry.name = roster[u.id].skill;
+    entry.cast = entry.skill !== 0;
+    return entry.skill === 1;
+  }
+  function actionView(m) {
+    return {
+      hp: m.hp,
+      phase: m.phase,
+      shield: m.shield,
+      minions: m.minions,
+      teamDamage: m.teamDamage,
+      charge: m.charge,
+      logs: m.logs.slice(),
+      moves: m.moves && { ...m.moves },
+      bossState: { ...m.bossState },
+      ...m.legend && { legend: { ...m.legend } },
+      ...m.oath && { oath: { ...m.oath } },
+      ...m.hunt && { hunt: { ...m.hunt } },
+      cd: m.magic.cd.slice(),
+      team: m.team.map((u) => ({
+        ...u,
+        arts: u.arts && { ...u.arts, counts: u.arts.counts.slice(), cd: [...u.arts.cd] }
+      }))
+    };
+  }
+  function recordActions(m, history) {
+    let before = actionView(m);
+    function frame(kind, slot, cast, stopped = false, technique, chargeMove, legendName) {
+      var _a;
+      const view = actionView(m), boss = kind === "boss";
+      const actors = m.team.map((u, i) => {
+        var _a2;
+        const old = before.team[i], entry = history[i], owner = kind === "ally" && i === slot;
+        const taken = u.taken - old.taken;
+        return {
+          id: u.id,
+          role: u.role,
+          hp: u.hp,
+          cast: owner && entry.cast,
+          ...owner && u.id >= 0 && { skill: entry.skill, spell: entry.spell, name: entry.name },
+          damage: u.dealt - old.dealt,
+          taken,
+          hit: boss && entry.hit,
+          heal: Math.max(0, u.hp + taken + (owner ? (_a2 = cast == null ? void 0 : cast.cost) != null ? _a2 : 0 : 0) - old.hp),
+          healed: u.healed - old.healed,
+          shield: u.guard > old.guard,
+          fall: old.hp > 0 && !u.hp,
+          revive: !old.revived && u.revived
+        };
+      });
+      const result = {
+        turn: m.turn,
+        kind,
+        slot,
+        before,
+        view,
+        actors,
+        stopped,
+        technique,
+        chargeMove,
+        ...legendName && { legendName },
+        shieldLoss: Math.max(0, before.shield - view.shield),
+        minionLoss: Math.max(0, before.minions - view.minions),
+        focus: Math.max(0, slot),
+        reply: boss ? m.event - 1 : -1,
+        combo: kind === "combo",
+        art: (_a = cast == null ? void 0 : cast.id) != null ? _a : -1,
+        arts: cast == null ? void 0 : cast.arts,
+        damage: view.teamDamage - before.teamDamage,
+        defeated: !m.hp,
+        rebirth: m.target === 2 && !before.phase && m.phase === 1 && (!m.legend || m.legend.stack > 0)
+      };
+      before = view;
+      return result;
+    }
+    const steps = [];
+    return { steps, add: (...args) => steps.push(frame(...args)) };
+  }
+  function actInOrder(G, s, m, z, t, history, cue, armed, frames) {
+    var _a, _b, _c, _d, _e;
+    const observe = observeOath(m, (msg) => write(m, msg));
+    const sorted = ordered(m), q = m.moves, check2 = huntCheck(m);
+    const specialAttack = t % 3 === 0 || surgeAt(m, t) || !!cue;
+    let afterBoss = false;
+    let stop = false, resisted, heritageSeal = false;
+    function seal(u) {
+      var _a2;
+      if (afterBoss) {
+        u.response = { ...(_a2 = u.response) != null ? _a2 : { guard: 1, reflect: 0, thorns: 0 }, seal: true };
+        return;
+      }
+      if ((cue == null ? void 0 : cue.resist) && !m.combo && !resisted) {
+        resisted = u;
+        return;
+      }
+      if (u !== resisted) {
+        stop = true;
+        u.control++;
+      }
+    }
+    const allies = alive(m);
+    const ids = m.team.map((u) => u.id);
+    const slots = sorted ? (m.kind === 4 ? huntOrder(m.target, ids) : worldOrder(z, ids)).map((a) => a.slot) : m.team.map((_, i) => i);
+    for (const u of allies) if ((_a = u.response) == null ? void 0 : _a.seal) seal(u);
+    if (m.combo) {
+      const lead = allies[0], type = m.pair === -2 ? 5 : (_b = linkKinds[m.pair]) != null ? _b : -1;
+      m.charge = 0;
+      const before = lead.dealt;
+      hit(m, lead, allies.reduce((v, u) => v + u.atk, 0) * (type === 0 ? 2 : type === -1 ? 0.65 : 1.14), history, true);
+      if (m.tally) {
+        m.tally.uses++;
+        m.tally.damage += lead.dealt - before;
+      }
+      if (type === 1 || type === 5) for (const u of allies) heal(m, lead, u, 0.22 * u.max);
+      if (type === 1) m.poison = 3;
+      if (type === 2) {
+        m.shield = 0;
+        m.weaken = 3;
+      }
+      if (type === 3) {
+        stop = true;
+        lead.control++;
+      }
+      if (type === 4 || type === 5) for (const u of allies) u.guard += Math.round(u.max * 0.25);
+      write(m, comboName(m, s) + "发动");
+      observe == null ? void 0 : observe("combo");
+      frames == null ? void 0 : frames.add("combo", -2);
+    }
+    let aura = 0, protector, cast;
+    let technique, chargeMove;
+    function enemyTurn() {
+      if (!m.hp || !alive(m).length) return;
+      const hero = m.team[0];
+      let defense = cast;
+      if (sorted) {
+        for (const [i, u] of m.team.entries()) {
+          const previous = u.response;
+          delete u.response;
+          if (!u.hp) continue;
+          if (u.role === 1 && !u.frozen) protector = u;
+          if (!i && !cast) {
+            const passive = G.raidGuard(m.magic, hero, t, specialAttack, m.phase > 0);
+            defense = previous ? { guard: passive.guard * previous.guard, reflect: previous.reflect, thorns: passive.thorns } : passive;
+          } else if (previous) {
+            history[i].protect = 1 - previous.guard;
+            history[i].reflect = previous.reflect;
+          }
+        }
+      }
+      const blocked = stop || m.combo;
+      if (cue) {
+        chargeMove = impact(m, cue, blocked, !!resisted);
+        if (resisted) write(m, user(resisted) + "的封招被抵挡" + (blocked ? "" : " · 本次招式伤害减半"));
+        if (blocked) {
+          const reason = m.combo ? "合击" : resisted ? "双人封招" : "封招";
+          write(m, reason + "打断 · " + (cue.kind === "echo" ? "余招 " : "") + cue.name);
+        }
+      }
+      if (q && armed) {
+        q.used++;
+        technique = { index: q.used - 1, name: armed.name, blocked, all: armed.aim === "all" };
+        if (blocked) {
+          q.broken++;
+          if (!cue) write(m, (stop ? "封招" : "合击") + "打断 · " + armed.name);
+        }
+      }
+      const move2 = (cue == null ? void 0 : cue.kind) === "echo" ? bossMoves(z)[cue.index] : armed;
+      const surge = surgeAt(m, t);
+      const pattern = z >= 0 && m.legend ? prepareWorld(
+        m,
+        stop,
+        stop || !!(chargeMove == null ? void 0 : chargeMove.blocked) || surge && m.combo,
+        !!cue || surge,
+        (msg) => write(m, msg)
+      ) : void 0;
+      if ((pattern == null ? void 0 : pattern.stagger) && !stop && (t === 6 || t === 11)) write(m, "首领威压 · 攻击提高 " + (t === 6 ? 15 : 30) + "%");
+      if (!stop && !(pattern == null ? void 0 : pattern.stagger)) retaliate(m, z, t, aura, protector, history, defense, m.combo ? void 0 : move2, chargeMove, check2, pattern);
+      else if (check2) {
+        check2.stopped = true;
+        const recoil = starRebound(m);
+        if (recoil) {
+          hit(m, m.team[m.hunt.mark], recoil, history);
+          write(m, "万雷反噬 · " + recoil);
+        }
+      }
+      observe == null ? void 0 : observe("boss", -1, false, false, stop || !!(chargeMove == null ? void 0 : chargeMove.blocked) || !!(surge && m.combo));
+      afterBoss = true;
+      frames == null ? void 0 : frames.add("boss", -1, void 0, stop, technique, chargeMove, stop ? void 0 : pattern == null ? void 0 : pattern.name);
+    }
+    const special = z === 3 && (m.bossState ? !!m.bossState.silence : t % 3 === 1 && t > 1);
+    if (special && m.bossState) {
+      delete m.bossState.silence;
+      write(m, "噬灵夺魄 · 本轮全队术法被封");
+    }
+    for (const slot of slots) {
+      if (!m.hp || !alive(m).length) break;
+      if (slot < 0) {
+        enemyTurn();
+        continue;
+      }
+      const u = m.team[slot], entry = history[slot];
+      if (!u.hp || !entry.hp || sorted && u.revived && !entry.revived) continue;
+      const frozen = !!u.frozen;
+      if (frozen) u.frozen--;
+      let dmg, ongoing = false;
+      const book2 = (_c = m.magic) != null ? _c : m.archived;
+      const debt = u.id < 0 && ((_e = (_d = book2.kit) == null ? void 0 : _d.echo) == null ? void 0 : _e.owed);
+      if (u.id < 0) {
+        if (observe || m.target === 6 && (check2 || m.legend && m.kind === 4)) ongoing = ongoingHeroDamage(m);
+        cast = G.raidCast(book2, u, m.hp, m.max, special, {
+          turn: t,
+          frozen,
+          afterBoss,
+          shield: m.shield,
+          rage: m.phase > 0,
+          def: m.hunt ? huntStats(m.hunt.realm, m.target, m.cap).def : m.rules === 75 ? worldDefense(z) : Math.round(m.power * 0.9),
+          boss: m.kind !== 3,
+          elite: false,
+          move: specialAttack || !sorted && !!chargedMove(m)
+        });
+        if (afterBoss && u.hp) u.response = { guard: cast.guard, reflect: cast.reflect, thorns: cast.thorns };
+        if (cast.frozen) {
+          frames == null ? void 0 : frames.add("frozen", slot);
+          continue;
+        }
+        entry.cast = cast.id !== void 0;
+        if (u.arts && cast.id !== void 0) {
+          const slot2 = book2.active.indexOf(cast.id);
+          if (slot2 >= 0) u.arts.counts[slot2]++;
+        }
+        if (cast.heal) heal(m, u, u, cast.heal);
+        if (cast.stun) seal(u);
+        const title2 = cast.id === void 0 ? "普攻" : G.spells[cast.id].name;
+        if (cast.id !== void 0 || cast.notes.length) write(m, "主角 · " + title2 + (cast.critical ? "暴击" : "") + " " + cast.notes.join(" · "));
+        dmg = cast.damage;
+      } else {
+        const living = alive(m);
+        const low = living.reduce((a, b) => health(a) <= health(b) ? a : b);
+        const hero = m.team[0], guard = u.plan === 2 && hero.hp ? hero : low;
+        const support = u.plan === 4 && health(low) < 0.5 || u.plan === 6 && health(low) < 0.25;
+        const signature2 = companionTurn(G, m, u, entry, special || frozen, support);
+        if (frozen) {
+          frames == null ? void 0 : frames.add("frozen", slot);
+          continue;
+        }
+        const effect = u.arts && companionEffect(G, m, u, low, entry.skill, u.arts.choice, u.arts.favor);
+        dmg = u.atk * (signature2 ? 1.55 : 1);
+        if (u.plan === 2 || u.plan === 3) {
+          guard.guard += Math.round(u.def * 0.7);
+          dmg *= 0.92;
+        }
+        if (support && signature2) {
+          heal(m, u, low, low.max * (u.plan === 6 ? 0.29 : 0.14));
+          dmg *= 0.65;
+        }
+        if (u.role === 1) {
+          protector = u;
+          if (signature2) guard.guard += Math.round(u.max * 0.24);
+        }
+        if (u.role === 2 && !special) {
+          const dead = m.team.find((v) => !v.hp && !v.revived);
+          if (dead && signature2) {
+            dead.revived = true;
+            heal(m, u, dead, dead.max * 0.33);
+            write(m, user(u) + "起死回生");
+          } else heal(m, u, low, low.max * (signature2 ? 0.31 : 0.075));
+        }
+        if (u.role === 4) {
+          aura = 0.15;
+          if (signature2) for (const v of living) v.guard += Math.round(v.max * 0.09);
+        }
+        if (signature2) {
+          if (u.role === 0) {
+            dmg *= 1.38;
+            if (u.id === 9) m.weaken = 2;
+          }
+          if (u.role === 3) {
+            if (u.id === 8) m.burn = 3;
+            else seal(u);
+          }
+          if (u.role === 5) m.poison = 3;
+          if (u.role === 6) {
+            dmg += u.atk * 0.8;
+            if (u.id === 10) m.weaken = 2;
+          }
+          if (u.role === 7) {
+            hurt(m, u, Math.min(u.hp - 1, u.max * 0.07));
+            dmg *= 1.8;
+          }
+          if (u.plan === 5 && m.shield) dmg *= 2;
+        }
+        if (effect) {
+          entry.reflect = effect.reflect;
+          entry.protect = effect.protect;
+          if (afterBoss && (effect.reflect || effect.protect))
+            u.response = { guard: 1 - effect.protect, reflect: effect.reflect, thorns: 0 };
+          dmg = dmg * effect.mul + effect.burn;
+          ongoing = effect.burn > 0;
+          if (effect.heal > 0) heal(m, u, low, effect.heal, u.role === 2);
+          if (effect.guard > 0) guard.guard += Math.round(effect.guard);
+          if (effect.stun && (t % 3 === 0 || cue) && !heritageSeal) {
+            seal(u);
+            heritageSeal = true;
+          }
+        }
+        if (entry.cast) write(m, user(u) + " · " + entry.name);
+      }
+      const dealt = hit(m, u, dmg * (1 + aura + (m.weaken ? 0.2 : 0)), history, u.plan === 1);
+      if (dealt && m.legend && z >= 0) worldContact(m, entry.cast, (msg) => write(m, msg));
+      if (ongoing && dealt && m.kind === 4 && m.target === 6 && m.legend) m.legend.aux = 1;
+      if (check2 && dealt) {
+        starHit(m, check2, afterBoss, entry.cast, dealt);
+        if (afterBoss) check2.late = true;
+        else check2.early = true;
+        if (ongoing) check2.dot = true;
+      }
+      if (debt && !repaid(book2.kit, u.hp, u.max, !m.hp)) {
+        u.hp = 0;
+        write(m, "借命已尽 · 未能还命");
+      }
+      observe == null ? void 0 : observe("ally", slot, entry.cast, afterBoss, false, ongoing && !!dealt);
+      frames == null ? void 0 : frames.add("ally", slot, u.id < 0 ? cast : void 0);
+    }
+    const first = alive(m)[0];
+    if (m.hp && first && (m.poison || m.burn)) {
+      const dealt = hit(m, first, m.max * ((m.poison ? 0.015 : 0) + (m.burn ? 0.018 : 0)), history);
+      if (dealt && m.kind === 4 && m.target === 6 && m.legend) m.legend.aux = 1;
+      if (check2 && dealt) check2.dot = true;
+      if (m.poison) m.poison--;
+      if (m.burn) m.burn--;
+      observe == null ? void 0 : observe("status", -1, false, afterBoss, false, !!dealt);
+      frames == null ? void 0 : frames.add("status", -3);
+    }
+    if (!sorted) enemyTurn();
+    return { stop, cast, technique, chargeMove, check: check2 };
+  }
+  function retaliate(m, z, t, aura, protector, history, cast, move2, action, check2, pattern) {
+    var _a, _b, _c, _d, _e, _f, _g, _h, _i, _j, _k, _l, _m;
+    const live = alive(m), strong = t % 3 === 0;
+    const hunt = m.kind === 4 && m.cap === huntRounds;
+    const pressure = hunt ? huntPressure(t, m.hp, m.max) : m.rules !== void 0 && z >= 0 ? t >= 11 ? 30 : t >= 6 ? 15 : 0 : 0;
+    if (!hunt && pressure && (t === 6 || t === 11)) write(m, "首领威压 · 攻击提高 " + pressure + "%");
+    if (z === 0 && !pattern) {
+      if (t % 4 === 1) m.minions = Math.round(m.max * 0.045);
+      if (m.minions) m.hp = Math.min(m.max, m.hp + Math.round(m.max * 0.024));
+    }
+    if (z === 4 && !pattern && t % 3 === 1) m.shield = Math.round(m.max * 0.1);
+    if (z === 1 && strong && (pattern == null ? void 0 : pattern.frost) !== false || z === 5 && t % 4 === 0) {
+      live[t % live.length].frozen = 1;
+      if (z === 5) {
+        m.charge = 0;
+        live[(t + 1) % live.length].frozen = 1;
+      }
+    }
+    const surge = surgeAt(m, t), all = strong || m.phase === 2 || surge || !!(pattern == null ? void 0 : pattern.all);
+    const ordinary = (m.rules === 74 || m.rules === 75) && m.moves && !action && !surge;
+    const punish = hunt && huntPunish(m, t), finale = hunt && t === m.cap;
+    const scale = punish || finale ? 1.5 : ordinary ? (all ? 1.05 : 1.1) * ((_a = pattern == null ? void 0 : pattern.scale) != null ? _a : 1) : pattern ? pattern.scale : starStrike(m);
+    const strikeCue = (action == null ? void 0 : action.kind) === "strike" && !action.blocked ? action : void 0;
+    const echo = (action == null ? void 0 : action.kind) === "echo";
+    const mark = (_b = m.hunt) == null ? void 0 : _b.mark;
+    const target = mark !== void 0 ? m.team[mark] : (protector == null ? void 0 : protector.hp) ? protector : huntTarget(m, live, live[t % live.length]);
+    if (check2 && m.target === 5) check2.healing = healing(m);
+    const marked = move2 ? aimAt(move2, live) : target;
+    m.event = ((_c = strikeCue == null ? void 0 : strikeCue.targets[0]) != null ? _c : m.team.indexOf(marked)) + 1;
+    const losses = [], others = [];
+    let total = 0, back = 0;
+    const counters = [];
+    const howl = z === 8 && t % 3 === 1, bite = z === 8 && t % 3 === 2;
+    const state = m.bossState;
+    const furious = z === 8 && (state ? !!state.howl : !howl);
+    if (furious && (state == null ? void 0 : state.howl)) {
+      state.howl--;
+      if (!state.howl) delete state.howl;
+    }
+    if (howl) {
+      if (state) state.howl = 2;
+      write(m, "狼啸 · 接下来两次攻击威力 +18%");
+    }
+    if (bite) {
+      m.bleed = { slot: m.team.indexOf(target), turns: 2 };
+      if (m.legend) m.legend.stack = m.bleed.slot + 1;
+      write(m, "撕咬 · " + user(target) + "流血两轮");
+    }
+    const attack2 = m.rules === 75 && m.moves ? m.power * (1 + stageRaise(m.moves.reached) / 100) : m.power;
+    for (const v of live) {
+      const power = attack2 * (1 + pressure / 100) * (1 + m.phase * 0.18) * (m.weaken ? 0.77 : 1) * (1 - aura) * (m.ward ? 0.96 : 1) * (furious ? 1.18 : 1);
+      const slot = m.team.indexOf(v);
+      let direct = scale && (all || target === v) ? Math.max(1, power * (all ? 0.84 : 1.22) * scale - v.def) : 0;
+      if (mark === slot) direct = Math.max(direct, power * 1.25 * scale - v.def, v.max * 0.19 * power * scale / attack2);
+      const selected = strikeCue == null ? void 0 : strikeCue.targets.includes(slot);
+      if (strikeCue && selected) {
+        v.guard = Math.round(v.guard * 0.5);
+        direct = Math.max(direct, strikeDamage(strikeCue, v, power));
+      }
+      const struck = !!move2 && (move2.aim === "all" || v === marked);
+      history[slot].hit = !!scale && (all || target === v) || struck || !!selected || (pattern == null ? void 0 : pattern.stalking) === slot;
+      if (!echo && struck && move2.effect === "dispel") {
+        v.guard = 0;
+        const book22 = (_d = m.magic) != null ? _d : m.archived;
+        if (v.id < 0) {
+          if (book22 == null ? void 0 : book22.weave) delete book22.weave.shell;
+          if ((_f = (_e = book22 == null ? void 0 : book22.kit) == null ? void 0 : _e.echo) == null ? void 0 : _f.shell) book22.kit.echo.shell = 0;
+        }
+      }
+      const specialHit = struck ? moveHit(m, move2, v, power) * (echo || (action == null ? void 0 : action.resisted) ? 0.5 : 1) : 0;
+      const mitigation = v.id < 0 && cast ? cast.guard : 1 - history[slot].protect;
+      const divinity = v.id < 0 ? (_h = (_g = m.magic) != null ? _g : m.archived) == null ? void 0 : _h.divinity : void 0;
+      const extra = surge ? Math.round(robeHit(divinity, v.max * (m.difficulty === 2 ? 0.23 : 0.15) * mitigation, v.max)) : 0;
+      const bleed = m.bleed && m.team[m.bleed.slot] === v ? v.max * 0.035 : 0;
+      const hazard = ((pattern == null ? void 0 : pattern.realm) ? v.max * 0.02 : 0) + ((pattern == null ? void 0 : pattern.stalking) === slot ? v.max * 0.045 : 0);
+      let strike2 = (direct + specialHit + bleed + hazard + (z === 2 ? v.max * 0.035 : 0) + (z >= 0 && m.minions ? attack2 * 0.26 : 0)) * mitigation;
+      strike2 = robeHit(divinity, strike2, v.max);
+      const book2 = (_i = m.magic) != null ? _i : m.archived;
+      if (v.id < 0 && (book2 == null ? void 0 : book2.kit) && [1, 2, 7].includes(book2.kit.artifact)) {
+        const raw = Math.round(strike2 + (m.combo ? 0 : extra));
+        const beforeHero = ordered(m) && (m.hunt ? stars[m.target].speed : bossInitiative(z)) > initiative(v.id);
+        const shell = (_k = (_j = book2.kit.echo) == null ? void 0 : _j.shell) != null ? _k : 0;
+        const remaining = treasureHit(book2.kit, t, raw, v.max, history[slot].hit, beforeHero);
+        if (check2 && shell > ((_m = (_l = book2.kit.echo) == null ? void 0 : _l.shell) != null ? _m : 0)) check2.shielded = true;
+        if (remaining < raw) write(m, "法宝抵挡 " + (raw - remaining));
+        strike2 = remaining - (m.combo ? 0 : extra);
+      }
+      const w = book2 == null ? void 0 : book2.weave;
+      if (v.id < 0 && (w == null ? void 0 : w.shell) && strike2 > 0) {
+        const blocked = Math.min(w.shell, Math.round(strike2));
+        w.shell -= blocked;
+        strike2 = Math.max(0, strike2 - blocked);
+        if (check2 && blocked) check2.shielded = true;
+      }
+      if (m.combo && extra && m.tally) {
+        const damage = (n) => Math.min(v.hp, Math.max(0, Math.round(n) - v.guard));
+        m.tally.blocked += damage(strike2 + extra) - damage(strike2);
+      }
+      if (check2 && v.guard > 0 && Math.round(strike2) > 0) check2.shielded = true;
+      const lost = hurt(m, v, strike2 + (m.combo ? 0 : extra));
+      if (check2 && lost && m.target === 2) check2.wounded = true;
+      if (check2 && mark === slot) {
+        check2.thunder = lost;
+        if (!v.hp) check2.downed = true;
+      }
+      const reflected = Math.round(lost * history[slot].reflect);
+      if (v.id >= 0 && reflected) counters.push([v, reflected]);
+      if (action && !action.blocked && history[slot].hit) {
+        const label = user(v) + (lost ? " −" + lost : " 未损血");
+        if (struck || selected) losses.push(label);
+        else others.push(label);
+      }
+      total += lost;
+      if (v.id < 0) {
+        if (cast && lost) back = cast.thorns + Math.round(lost * cast.reflect);
+        if (!v.hp) rescueHero(m, v, history);
+      }
+    }
+    if (m.bleed && !--m.bleed.turns) delete m.bleed;
+    if (back) {
+      hit(m, m.team[0], back, history);
+      write(m, "主角 · 反震 " + back);
+    }
+    for (const [u, n] of counters) {
+      if (!m.hp) break;
+      hit(m, u, n, history);
+      write(m, user(u) + " · 反震 " + n);
+    }
+    if (surge) write(m, m.combo ? "合击抵消天威" : "天威降临 · 全队受创");
+    if (z === 3 && strong && m.hp) {
+      if (!pattern) m.hp = Math.min(m.max, m.hp + total);
+      if (state) {
+        state.silence = true;
+        write(m, "噬灵夺魄 · 下一轮全队封术");
+      }
+    }
+    if (move2 && m.hp && !echo) {
+      applyMove(m, move2, marked, total);
+      if (m.legend && move2.effect === "roots") syncRoots(m, (msg) => write(m, msg));
+      if (m.legend && move2.effect === "bleed" && marked.hp) m.legend.stack = m.team.indexOf(marked) + 1;
+    }
+    if ((pattern == null ? void 0 : pattern.realm) && m.hp) {
+      const loss = Math.min(m.hp - 1, Math.round(m.max * 0.01));
+      m.hp -= loss;
+      write(m, "幽冥领域 · 魔尊损血 " + loss + "，全队承受额外伤害");
+    }
+    if (action && !action.blocked) {
+      if (others.length) write(m, (all ? "同轮群攻" : "同轮普攻") + " · " + others.join("、"));
+      const label = echo ? "余招" : strikeCue ? "杀招" : "绝招";
+      write(m, label + " · " + action.name + " · " + (action.empty ? "目标已倒下，未命中" : losses.join("、")));
+    } else if (move2) {
+      write(m, move2.name + " · " + (move2.aim === "all" ? "全队" : user(marked)) + " · 本轮伤害 " + total);
+    }
+    if (check2) write(m, huntMove(m, t) + " · 伤害 " + total);
+    if (punish) write(m, "追击 · " + user(target) + " · 伤害 " + total);
+    if (finale) write(m, "七曜天陨 · 全队损血 " + total);
+    if (strong && z >= 0) write(m, bosses[z][2] + (action ? " · 本轮合计损血 " : " · 伤害 ") + total);
+  }
+  function resolveRound(G, s, m, capture = false) {
+    var _a, _b, _c, _d;
+    const cue = preview(m);
+    const t = ++m.turn, z = m.kind === 0 && m.formation === void 0 ? m.target : -1;
+    if (m.formation === 0 && t > 1 && t % 3 === 1) {
+      m.shield = Math.round(m.max * 0.14);
+      write(m, "玄壁重铸");
+    }
+    if (m.kind === 4 && m.cap === huntRounds && (t === 11 || t === 21)) write(m, "星宿怒意 · 轮次增攻 +" + huntPressure(t) + "%");
+    const start = m.hp, phase = m.phase, history = snapshot(m);
+    m.combo = m.charge >= 3;
+    m.event = 0;
+    const q = m.moves, armed = surgeAt(m, t) ? void 0 : chargedMove(m);
+    if (q == null ? void 0 : q.lock) delete q.lock;
+    const prior = (_a = q == null ? void 0 : q.reached) != null ? _a : 0;
+    const before = m.teamDamage;
+    const frames = capture && m.rules === 75 && (z >= 0 || m.kind === 4) ? recordActions(m, history) : void 0;
+    const { stop, cast, technique, chargeMove, check: check2 } = actInOrder(G, s, m, z, t, history, cue, armed, frames);
+    if (z >= 0 && !m.drill && (!m.hp || !stop && (t % 3 === 0 || z === 5 && t % 4 === 0 || armed && !m.combo || cue && !m.combo)))
+      (_b = G.Furnace) == null ? void 0 : _b.see(s, bosses[z][0]);
+    const deltas = m.team.map((u, i) => u.dealt - history[i].damage);
+    m.focus = deltas.reduce((best, v, i) => v > deltas[best] ? i : best, 0);
+    if (m.formation === 2 && m.hp && t % 3 === 0 && !stop) {
+      m.hp = Math.min(m.max, m.hp + Math.round(m.max * 0.05));
+      m.charge = Math.max(0, m.charge - 1);
+      write(m, "逆潮回涌 · 回复 5%，气势 −1");
+    }
+    if (m.weaken) m.weaken--;
+    if ((armed == null ? void 0 : armed.effect) !== "delay" || !technique || technique.blocked) m.charge = Math.min(3, m.charge + 1);
+    write(m, (stop ? "封招成功 · " : "") + "敌方气血 " + (m.hp > start ? "+" : "−") + Math.abs(start - m.hp));
+    const escaped = endOath(m, (msg) => write(m, msg));
+    const finished = escaped || !m.hp || !alive(m).length || t >= m.cap;
+    if (m.kind === 4) {
+      endHuntRound(m, check2, finished, (msg) => write(m, msg));
+      const last2 = frames == null ? void 0 : frames.steps[frames.steps.length - 1];
+      if (last2) last2.view = actionView(m);
+    }
+    if (q && q.reached > prior && !finished) {
+      if (m.rules === 75) write(m, "首领攻势 · 攻击提高至基础的 " + (100 + stageRaise(q.reached)) + "%");
+      for (let i = prior; i < q.reached; i++) write(m, "气血降至 " + thresholds[i] + "% · " + bossMoves(z)[i].name + "蓄势");
+    }
+    if (q && (m.rules === 74 || m.rules === 75)) {
+      if (finished) delete q.echo;
+      else if (t === 7 || t === 17 || q.echo) {
+        const next2 = preview(m);
+        if ((next2 == null ? void 0 : next2.kind) === "strike") {
+          q.lock = next2.targets;
+          const names = next2.targets.map((i) => user(m.team[i])).join("、");
+          write(m, next2.name + "蓄势 · 锁定" + names + " · 当前气血 " + next2.percent + "% · 抗封 1 次");
+        } else if ((next2 == null ? void 0 : next2.kind) === "echo") write(m, next2.name + "余招蓄势 · 半威力，可打断");
+      }
+    }
+    if (z >= 0 && ((_c = m.oath) == null ? void 0 : _c.phase) && (frames == null ? void 0 : frames.steps.length)) {
+      frames.steps[frames.steps.length - 1].view = actionView(m);
+    }
+    const actors = m.team.map((u, i) => {
+      var _a2;
+      const prev = history[i], taken = u.taken - prev.taken;
+      return {
+        id: u.id,
+        role: u.role,
+        hp: u.hp,
+        cast: prev.cast,
+        ...u.id >= 0 && u.arts && { skill: prev.skill, spell: prev.spell, name: prev.name },
+        damage: deltas[i],
+        taken,
+        hit: prev.hit,
+        heal: Math.max(0, u.hp + taken + (u.id < 0 ? (_a2 = cast == null ? void 0 : cast.cost) != null ? _a2 : 0 : 0) - prev.hp),
+        healed: u.healed - prev.healed,
+        shield: u.guard > prev.guard,
+        fall: prev.hp > 0 && !u.hp,
+        revive: !prev.revived && u.revived
+      };
+    });
+    return {
+      turn: t,
+      technique,
+      ...chargeMove && { chargeMove },
+      combo: m.combo,
+      focus: m.focus,
+      reply: m.event - 1,
+      actors,
+      stopped: stop,
+      art: (_d = cast == null ? void 0 : cast.id) != null ? _d : m.magic ? -1 : m.art,
+      arts: cast == null ? void 0 : cast.arts,
+      damage: before === void 0 ? Math.max(0, start - m.hp) : m.teamDamage - before,
+      defeated: !m.hp,
+      rebirth: z === 2 && phase === 0 && m.phase === 1 && (!m.legend || m.legend.stack > 0),
+      ...frames && { steps: frames.steps },
+      finished
+    };
+  }
+  const huntWeekly = { medals: 28, shards: 28, wisdom: 21, gifts: 7 };
+  const huntId = (day2) => (day2 + 3 + week(day2) * 2) % 7;
+  const realmOf = (s) => Math.max(1, Math.min(8, Math.floor(s.lv / 9)));
+  function allowed(b, choice) {
+    return Number.isInteger(choice) && choice >= 0 && choice <= 9 && (choice < 2 || bit(b.victories, victoryId(worldIds[choice - 2])));
+  }
+  function book(s) {
+    var _a, _b, _c, _d, _e;
+    const b = bonds(s), day2 = bossDay(s), h = b.hunts;
+    if ((h == null ? void 0 : h.day) === day2) return h;
+    return {
+      day: day2,
+      realm: realmOf(s),
+      best: 0,
+      choice: h && allowed(b, h.choice) ? h.choice : 0,
+      weekDays: h && week(h.day) === week(day2) ? h.weekDays : 0,
+      days: (_a = h == null ? void 0 : h.days) != null ? _a : 0,
+      wins: (_b = h == null ? void 0 : h.wins) != null ? _b : 0,
+      times: (_c = h == null ? void 0 : h.times) != null ? _c : Array(7).fill(0),
+      peaks: (_d = h == null ? void 0 : h.peaks) != null ? _d : Array(7).fill(0),
+      flawless: (_e = h == null ? void 0 : h.flawless) != null ? _e : 0
+    };
+  }
+  function huntInfo(s) {
+    const h = book(s);
+    return { ...h, id: huntId(h.day), box: h.best >= 0.5, weekly: h.weekDays >= 5 };
+  }
+  function pickHunt(s, choice) {
+    const b = bonds(s), h = book(s);
+    if (s.lv < 9 || b.raid || h.best >= 0.5 || !allowed(b, choice)) return false;
+    h.choice = choice;
+    b.hunts = h;
+    return true;
+  }
+  function openHunt(s) {
+    const h = book(s);
+    bonds(s).hunts = h;
+    return { realm: h.realm, breaks: 0 };
+  }
+  function huntLoot(realm, progress2, choice = 0) {
+    const tier = progress2 >= 1 ? 5 : progress2 >= 0.75 ? 4 : progress2 >= 0.5 ? 3 : progress2 >= 0.25 ? 2 : progress2 > 0 ? 1 : 0;
+    const medals = [0, 1, 2, 4, 5, 6][tier], box = tier >= 3, ore = box && choice >= 2 ? 1 : 0;
+    return {
+      stones: (medals + (box && choice === 0 ? 2 : 0)) * stoneRates[realm - 1],
+      medals,
+      shards: Math.max(0, tier - 1),
+      iron: box && choice === 1 ? 8 * realm : 0,
+      ore,
+      index: ore ? choice - 2 : -1
+    };
+  }
+  const amounts = ["stones", "medals", "shards", "iron", "ore"];
+  function settleHunt(s, m) {
+    const b = bonds(s), h = b.hunts, id = m.target, damage = m.max - m.hp;
+    const best = Math.max(h.best, damage / m.max), box = h.best < 0.5 && best >= 0.5;
+    const before = huntLoot(h.realm, h.best, h.choice), gain = huntLoot(h.realm, best, h.choice);
+    for (const k of amounts) gain[k] -= before[k];
+    if (!gain.ore) gain.index = -1;
+    const weekly = box && h.weekDays === 4, record = damage > h.peaks[id];
+    m.huntPrize = { ...gain, box, weekly, record };
+    s.stones += gain.stones;
+    s.paths.iron += gain.iron;
+    b.medals += gain.medals;
+    b.shards += gain.shards;
+    if (gain.ore) b.ores[gain.index] += gain.ore;
+    if (weekly) {
+      b.medals += huntWeekly.medals;
+      b.shards += huntWeekly.shards;
+      s.paths.wisdom += huntWeekly.wisdom;
+      for (let i = 0; i < huntWeekly.gifts; i++) b.gifts[(week(m.when) + i) % b.gifts.length]++;
+    }
+    if (box) {
+      h.days++;
+      h.weekDays++;
+    }
+    h.best = best;
+    if (record) h.peaks[id] = damage;
+    if (m.status === 1) {
+      h.wins |= 1 << id;
+      h.times[id] = Math.min(h.times[id] || m.cap, m.turn);
+      if (!m.phoenix && m.team.every((u) => u.hp > 0 && !u.revived)) h.flawless |= 1 << id;
+    }
+  }
+  const nat = (n, max = Number.MAX_SAFE_INTEGER) => Number.isSafeInteger(n) && n >= 0 && n <= max;
+  function validHunts(s, b) {
+    const h = b.hunts;
+    if (h === void 0) return true;
+    if (!h || s.lv < 9 || !nat(h.day, b.day) || !nat(h.realm, realmOf(s)) || !h.realm || !allowed(b, h.choice) || !Number.isFinite(h.best) || h.best < 0 || h.best > 1 || !nat(h.weekDays, (h.day + 3) % 7 + 1) || !nat(h.days, h.day + 1) || h.days < h.weekDays || h.best >= 0.5 && !h.weekDays || !nat(h.wins, 127) || !nat(h.flawless, 127) || h.flawless & ~h.wins || !Array.isArray(h.times) || h.times.length !== 7 || !Array.isArray(h.peaks) || h.peaks.length !== 7) return false;
+    return h.times.every((t, i) => nat(t, huntRounds) && !!t === bit(h.wins, i) && nat(h.peaks[i]) && (!t || h.peaks[i] > 0)) && h.times.filter(Boolean).length <= h.days;
+  }
+  function validHuntResult(m, b) {
+    var _a, _b;
+    const h = b.hunts, p = m.huntPrize;
+    if (!h || h.day !== m.when || h.realm !== ((_a = m.hunt) == null ? void 0 : _a.realm) || m.target !== huntId(h.day) || m.first || m.earned || !m.auto || m.team.length < 2 || m.teamDamage !== m.team.reduce((sum, u) => sum + u.dealt, 0)) return false;
+    if (!m.status) return p === void 0 && m.turn < m.cap && m.hp > 0 && m.team.some((u) => u.hp > 0);
+    if (!p || !m.turn || m.status !== (m.hp ? 2 : 1) || m.hp && m.turn < m.cap && m.team.some((u) => u.hp > 0) && ((_b = m.oath) == null ? void 0 : _b.phase) !== 3 || h.best < m.teamDamage / m.max || h.peaks[m.target] < m.teamDamage || !m.hp && !bit(h.wins, m.target)) return false;
+    const limit = huntLoot(h.realm, h.best, h.choice);
+    return amounts.every((k) => nat(p[k], limit[k])) && p.index === (p.ore ? limit.index : -1) && typeof p.record === "boolean" && typeof p.box === "boolean" && typeof p.weekly === "boolean" && (!p.box || m.teamDamage * 2 >= m.max) && (!p.weekly || p.box && h.weekDays === 5);
+  }
+  const companionUnlock = [200, 400, 800];
+  function companionChoice(p) {
+    var _a;
+    const choice = (_a = p.choice) != null ? _a : 0;
+    return p.points >= companionUnlock[choice] ? choice : 0;
+  }
+  function chooseCompanion(s, id, choice) {
+    var _a;
+    const p = (_a = s.bonds) == null ? void 0 : _a.people[id];
+    if (!Number.isInteger(id) || !p || !Number.isInteger(choice) || choice < 0 || choice >= companionUnlock.length || p.points < companionUnlock[choice]) return false;
+    p.choice = choice;
+    return true;
+  }
+  function join(s, i) {
+    const b = bonds(s), p = b.people[i];
+    if (b.party.includes(i)) {
+      b.party = b.party.filter((j) => j !== i);
+      return true;
+    }
+    if (!p || p.chapter < 3 || p.points < 200 || b.party.length >= 4) return false;
+    b.party.push(i);
+    return true;
+  }
+  const difficultyNames = ["普通", "试炼", "绝境"];
+  const healthScale = [1, 3, 4];
+  const trialLevel = 1;
+  const fortitude = [2.1, 3.4, 3.9, 5.7, 5.1, 7.25, 9.8, 0, 2.45];
+  function previousWorldHP(id) {
+    const base = Math.round(1.099 ** bossLevel(id) * (id === 8 ? 1180 : 1580 + id * 75));
+    return Math.round(base * healthScale[trialLevel] * fortitude[id]);
+  }
+  const vitality = [3.1, 4.4, 3.65, 4.1, 3.7, 4.5, 4.1, 1, 2.4];
+  const v65WorldHP = (id) => Math.round(previousWorldHP(id) * vitality[id]);
+  const worldRounds = 30;
+  const healthPercent = [180, 190, 205, 195, 125, 195, 190, 100, 220];
+  const worldHP = (id) => Math.round(v65WorldHP(id) * healthPercent[id] / 100);
+  function lock(s, kind, id, drill = false) {
+    const b = bonds(s), d = bossDay(s);
+    if (b.raid) return "请先完成当前战斗并查看战报";
+    if (kind === 3) {
+      const p = b.people[id];
+      return !p || p.points < 100 ? "成为道友后开放" : bit(p.acts, 7) ? "今日已切磋" : "";
+    }
+    if (kind === 0) {
+      if (!worldIds.includes(id)) return "未知首领";
+      if (!drill && !worldRemaining(s)) return "今日世界首领次数已用完";
+      if (s.lv < bossLevel(id)) return "需达到对应境界";
+    } else if (kind === 4) {
+      if (s.lv < 9) return "筑基期开放";
+      if (id !== huntId(d) || drill) return "仅可挑战今日星宿";
+    } else if (kind === 1 || kind === 2) return "该历练已结束";
+    else return "未知试炼";
+    return b.party.length ? "" : "至少邀请一名挚友上阵";
+  }
+  function combo(s, ids) {
+    const b = bonds(s);
+    const linked = links.findIndex(([a, c], k) => bit(b.joints, k) && ids.includes(a) && ids.includes(c));
+    return b.partners.some((m) => ids.includes(m.id) && b.people[m.id].points >= 1e3) ? -2 : linked;
+  }
+  function begin(G, s, kind, target, legacyLevel = 0, drill = false, formation) {
+    var _a, _b, _c;
+    const world = kind === 0 && formation === void 0;
+    const difficulty = world ? trialLevel : 0;
+    const b = bonds(s);
+    if (formation !== void 0) {
+      if (!Number.isInteger(formation) || ((_a = formations[formation]) == null ? void 0 : _a.boss) !== target || s.paths.floor !== 81 || b.raid || !b.party.length || !drill || legacyLevel !== 0 || kind !== 0) return false;
+    } else if (!Number.isInteger(legacyLevel) || !healthScale[legacyLevel] || typeof drill !== "boolean" || kind !== 0 && (legacyLevel || drill) || lock(s, kind, target, drill)) return false;
+    const d = bossDay(s), ids = kind === 3 ? [] : b.party.slice(0, 4);
+    const magic = G.partyArts(s), st = magic.stats;
+    function unit(id, hp, atk, def, role, plan2, p) {
+      var _a2;
+      const max2 = Math.round(hp);
+      return {
+        id,
+        hp: max2,
+        max: max2,
+        atk: Math.round(atk),
+        def: Math.round(def),
+        role,
+        plan: plan2,
+        skill: (_a2 = p == null ? void 0 : p.skill) != null ? _a2 : 1,
+        arts: p ? { choice: companionChoice(p), favor: p.points, cd: [openingDelay(id), 0], counts: [0, 0] } : { choice: 0, favor: 0, cd: [0, 0], counts: [0, 0, 0] },
+        dealt: 0,
+        taken: 0,
+        healed: 0,
+        control: 0,
+        guard: 0,
+        revived: false,
+        frozen: 0
+      };
+    }
+    const team = [unit(-1, st.hp, st.atk, st.def, 0, 0)];
+    const plans = world || kind === 4 ? bossPlans(s, kind, target) : ids.map((i) => b.strategy[i]);
+    for (const [slot, i] of ids.entries()) {
+      const p = b.people[i], r = roster[i], lvl = teamLevel(s, i);
+      const power = 1.099 ** Math.min(s.lv + 6, lvl), scale = 0.85 + r.apt / 500 + p.points / 4e3 + p.gear * 0.035 + p.skill * 0.045;
+      team.push(unit(i, (r.role === 1 ? 340 : 210) * power * scale, (26 + 2.5 * lvl) * power * scale, 7 * power * scale, r.role, plans[slot], p));
+    }
+    const lv = kind === 0 ? bossLevel(target) : kind === 3 ? teamLevel(s, target) : s.lv;
+    const base = 1.099 ** lv;
+    const realm = Math.floor(lv / 9);
+    const hunt = kind === 4 ? openHunt(s) : void 0, star = hunt && huntStats(hunt.realm, target);
+    const max = star ? star.hp : kind === 0 ? worldHP(target) : Math.round(base * (660 + realm * 1280));
+    const art = (_b = s.active[0]) != null ? _b : -1;
+    const m = {
+      rules: world || hunt ? 75 : 65,
+      magic,
+      kind,
+      target,
+      when: d,
+      turn: 0,
+      cap: world ? worldRounds : hunt ? huntRounds : 10,
+      team,
+      hp: max,
+      max,
+      power: star ? star.power : kind === 0 ? worldPower(target) : Math.round(base * (28 + realm * 6)),
+      shield: 0,
+      minions: 0,
+      poison: 0,
+      burn: 0,
+      charge: 0,
+      weaken: 0,
+      phase: 0,
+      logs: [],
+      status: 0,
+      earned: 0,
+      first: false,
+      auto: true,
+      focus: 0,
+      tactic: 0,
+      pair: combo(s, ids),
+      pet: magic.kit.pet,
+      artifact: s.paths.artifact,
+      combo: false,
+      art,
+      mastery: art < 0 ? 0 : s.known[art],
+      ward: b.partners.reduce((v, m2) => ids.includes(m2.id) ? Math.max(v, m2.pledge + 1) : v, 0),
+      event: 0
+    };
+    if (difficulty || drill) {
+      m.difficulty = difficulty;
+      m.drill = drill;
+      m.tally = { uses: 0, damage: 0, blocked: 0 };
+    }
+    if (formation !== void 0) prepare(G, m, formation);
+    if (world || hunt) {
+      m.teamDamage = 0;
+      if (hunt) m.hunt = hunt;
+      else m.moves = { reached: 0, used: 0, broken: 0 };
+      m.bossState = { initiative: true };
+      m.oath = { phase: 0, start: 0, score: 0, aux: 0 };
+      m.legend = { kind: (hunt ? 10 : 0) + target, stack: 0, phase: 0, aux: 0 };
+    }
+    b.raid = m;
+    if (kind === 0 && !drill) {
+      b.worldUsed = worldLimit - worldRemaining(s) + 1;
+      b.worldDay = d;
+      (_c = G.Furnace) == null ? void 0 : _c.challenge(s, bosses[target][0]);
+    }
+    if (kind === 3) b.people[target].acts |= 1 << 7;
+    return true;
+  }
+  const nameOf = (m) => m.kind === 4 ? stars[m.target].name : m.formation !== void 0 ? formations[m.formation].name : m.kind === 3 ? roster[m.target].name : m.kind === 2 ? "镇岳金狮 · 宗门大比" : m.kind === 1 ? "镇岳金狮 · 试剑台" : bosses[m.target][0];
+  const damageTotal = (m) => {
+    var _a, _b;
+    return (_b = m.teamDamage) != null ? _b : Math.max((_a = m.peak) != null ? _a : 0, m.max - m.hp, Math.ceil(m.max * m.earned / 4));
+  };
+  const progress = (m) => Math.min(1, damageTotal(m) / m.max);
+  function raidLoot(m, first = m.first) {
+    return worldLoot(m.target, damageTotal(m), m.max, m.status === 1, first);
+  }
+  function prize(m) {
+    var _a, _b;
+    if (m.drill) return 0;
+    if (m.kind === 4) return (_b = (_a = m.huntPrize) == null ? void 0 : _a.medals) != null ? _b : 0;
+    if (m.kind !== 0) return 1 + m.earned;
+    if (m.rules === 75) return raidLoot(m).medals;
+    if (m.teamDamage === void 0 && m.peak === void 0 && m.status) return 1 + m.earned * (1 + m.target) + (m.first ? 5 : 0);
+    const count = m.target === 8 ? 2 : 4 * (m.target + 1);
+    const total = damageTotal(m);
+    return total > 0 ? 1 + Math.floor(Math.min(total, m.max) * count / m.max) + (m.first ? 5 : 0) : 0;
+  }
+  function settle(s, m) {
+    var _a;
+    const b = bonds(s);
+    if (m.status) return;
+    if (m.kind === 0 && m.formation === void 0) {
+      b.worldLesson = true;
+      m.teamDamage = damageTotal(m);
+      m.earned = Math.floor((m.target === 8 ? 2 : 4) * Math.min(m.max, m.teamDamage) / m.max);
+    }
+    const win = !m.hp;
+    m.status = win ? 1 : 2;
+    if (m.kind === 4) return settleHunt(s, m);
+    if (m.formation !== void 0) return finishFormation(b, m);
+    if (m.drill || m.kind === 0 && !m.teamDamage) return;
+    recallWin(s, m);
+    if (win && m.kind === 0 && m.target === 8) b.wolfBest = Math.min(b.wolfBest || m.cap, m.turn);
+    else if (win && m.kind === 0 && m.difficulty) {
+      const times = (_a = b.honors) != null ? _a : b.honors = Array(14).fill(0);
+      const id = 7 * (m.difficulty - 1) + m.target;
+      times[id] = Math.min(times[id] || m.cap, m.turn);
+    }
+    if (m.kind === 3) {
+      m.earned = add(b.people[m.target], win ? 6 : 3);
+      return;
+    }
+    if (win && m.kind === 0) {
+      m.first = !bit(b.victories, victoryId(m.target));
+      b.victories |= 1 << victoryId(m.target);
+      b.worldWins++;
+      b.gifts[8]++;
+      if (m.rules !== 75 && m.first) {
+        if (m.target !== 8) b.shards += 3;
+        b.ores[worldIds.indexOf(m.target)] += firstOre;
+      }
+    }
+    if (win && m.kind === 2) {
+      b.leagueWins++;
+      s.paths.wisdom += 3;
+    }
+    if (win && m.kind === 1) b.gifts[(m.when + 1) % 12]++;
+    if (m.rules === 75) {
+      const loot = raidLoot(m);
+      b.ores[loot.index] += loot.ore;
+      s.stones += loot.stones;
+      s.paths.iron += loot.iron;
+      b.medals += loot.medals;
+      b.shards += loot.shards;
+    } else {
+      b.medals += prize(m);
+      b.shards += m.earned;
+    }
+    for (const u of m.team.slice(1)) add(b.people[u.id], win ? 10 : 2);
+  }
+  function turn(G, s, legacyManual = false, publish) {
+    const b = bonds(s), m = b.raid;
+    if (!m || m.status || legacyManual) return false;
+    if (m.kind === 0 && m.formation === void 0 && m.teamDamage === void 0) m.teamDamage = damageTotal(m);
+    const event = resolveRound(G, s, m, !!publish);
+    if (event.finished) settle(s, m);
+    publish == null ? void 0 : publish(event);
+    return true;
+  }
+  function plan(s, i, k) {
+    const b = bonds(s);
+    if (!b.party.includes(i) || !strategies[k]) return false;
+    b.strategy[i] = k;
+    return true;
+  }
+  const P = /* @__PURE__ */ Object.freeze(/* @__PURE__ */ Object.defineProperty({
+    __proto__: null,
+    begin,
+    bossInitiative,
+    bossLevel,
+    bossMoves,
+    bossPlans,
+    bosses,
+    chargedMove,
+    chooseCompanion,
+    combo,
+    comboName,
+    companionChoice,
+    companionUnlock,
+    damageTotal,
+    difficultyNames,
+    endHuntRound,
+    firstOre,
+    floorFor,
+    formationInfo,
+    formationStats,
+    formations,
+    healing,
+    healthScale,
+    huntCheck,
+    huntHint,
+    huntId,
+    huntInfo,
+    huntLoot,
+    huntMove,
+    huntOrder,
+    huntPressure,
+    huntPunish,
+    huntRounds,
+    huntStats,
+    huntTarget,
+    huntTrial,
+    huntVariant,
+    huntWeekly,
+    initiative,
+    join,
+    lock,
+    nameOf,
+    oldHuntRounds,
+    ongoingHeroDamage,
+    orderBySpeed,
+    ordered,
+    pickHunt,
+    plan,
+    preview,
+    previousWorldHP,
+    previousWorldPower,
+    prize,
+    progress,
+    raidLoot,
+    rewardSteps,
+    setBossPlan,
+    signature,
+    stageRaise,
+    starGuide,
+    starHit,
+    starRebound,
+    starStrike,
+    starTell,
+    stars,
+    stoneRates,
+    surgeAt,
+    thresholds,
+    trialLevel,
+    turn,
+    usesBossPlan,
+    v64WorldPower,
+    v65WorldHP,
+    v65WorldPower,
+    v74WorldPower,
+    validHuntFight,
+    validHuntResult,
+    validHunts,
+    validStarLegend,
+    victoryId,
+    week,
+    worldDefense,
+    worldHP,
+    worldIds,
+    worldLoot,
+    worldOrder,
+    worldPower,
+    worldRounds
+  }, Symbol.toStringTag, { value: "Module" }));
+  function bossTell(m) {
+    if (!m.legend) return;
+    return m.kind === 4 ? starTell(m) : worldTell(m);
+  }
+  function bossGuide(kind, id) {
+    return kind === 4 ? starGuide(id) : kind === 0 ? worldGuide(id) : "";
+  }
+  function validLegend(m) {
+    var _a;
+    const a = m.legend;
+    if (a === void 0) return true;
+    const star = m.kind === 4;
+    if (!a || typeof a !== "object" || Array.isArray(a) || m.rules !== 75 || m.formation !== void 0 || !((_a = m.bossState) == null ? void 0 : _a.initiative) || !star && m.kind !== 0 || m.cap !== (star ? huntRounds : worldRounds) || a.kind !== m.target + (star ? 10 : 0) || Object.keys(a).length !== 4) return false;
+    const counters = [a.stack, a.phase, a.aux];
+    if (counters.some((n) => !Number.isSafeInteger(n) || n < 0 || !m.turn && n !== 0)) return false;
+    return star || validWorldLegend(m);
+  }
   const text = [
     "竹林初见·一线剑光截住狼爪。女子把你扶起，袖口却落下一片不合时节的雪。|一剑之约·她以竹枝代剑，只出七招。第八招来时，竹枝竟在掌心结了冰。|寒月旧伤·月圆夜，你在寒潭旁找到她。她终于摊开右手，掌纹里横着半截剑痕。|断剑残篇·你们拼起师父留下的残谱。最后一页写着「斩情」，墨下却另有一行小字。|雪夜问心·「师父当年为救我折剑。若从此谁也不记得，他还算活过吗？」她问。|无情剑道·长老送来忘情水。饮下就能拔出旧伤里的剑意，代价是忘记最牵挂的人。|覆水·她倒掉半瓶药，剩下的泼在剑谱上。水痕渐干，纸上显出「斩惧，非斩情」。|此生同道·第八剑终于落下。寒冰化成满林春雨，她把竹枝递给你，请你接着写第九招。|陪她去问长老|和她重演断剑那一夜|长老在堂上承认，宗门误读了师父的剑谱。|你替她接住落剑，师父留在剑中的最后一念含笑而散。|旧剑柄下藏着一封信。「清霜，春天到了，就去看看花。」",
     "河上酒客·一个酒葫芦顺水漂来，岸上青年追了三里，只问你可曾听见里面的锣声。|空台·他在荒台耍了套花剑，台下只有一只黄狗。谢幕时却认认真真鞠了三躬。|失散·洪水冲走了他的戏班。十年来，他每到一处就演同一出戏。|错音·一名老船夫听到半折，忍不住纠正他的步子。那是戏班失踪的鼓师。|旧戏单·鼓师交出一张通缉戏班的告示。戏中贪官的后人仍在搜他们。|封台·山门催他回去争首席，山下的戏台明日却要拆掉。|借剑·他把佩剑当作醒木，开场那一响，观众中有七个人同时接上了唱词。|人间有戏·班主老了，认不清他的脸，却一把拧住他迈错的脚。长歌笑着掉了泪。|请剑宗出面保住戏台|带戏班登船巡演|首席之试改在山脚，台下坐满了来听戏的弟子。|锣声顺流而下，两岸村落都记住了这条船。|他在新戏单上给你留了个角色，写的是「归人」。",
@@ -889,1792 +3625,6 @@ var YunBuild = (function(exports) {
     toName,
     vow
   }, Symbol.toStringTag, { value: "Module" }));
-  function talent(spells, signatureCd, passive, when, test, bonus2, mastery) {
-    return { spells, signatureCd, passive, when, test, bonus: bonus2, mastery };
-  }
-  const talents = [
-    talent([15, 1, 16], 3, "雪照锋芒", "敌方气血过半时", (m) => m.hp * 2 > m.max, { damage: 12 }, { damage: 20 }),
-    talent([1, 0, 2], 3, "酒酣剑意", "每逢合击轮", (m) => m.combo, { damage: 25 }, { damage: 16, heal: 2 }),
-    talent([3, 17, 18], 3, "悬壶", "出手时有队员气血不足一半", (_m, _u, v) => v.hp * 2 < v.max, { heal: 5 }, { heal: 6, guard: 4 }),
-    talent([4, 5, 17], 4, "百草入骨", "敌方中毒时", (m) => m.poison > 0, { damage: 10 }, { damage: 18, heal: 3 }),
-    talent([6, 7, 20], 3, "红绫卸劲", "自身气血不足一半时", (_m, u) => u.hp * 2 < u.max, { protect: 12 }, { reflect: 35 }),
-    talent([19, 8, 20], 3, "石心", "自身有盾时", (_m, u) => u.guard > 0, { protect: 8 }, { guard: 6 }),
-    talent([10, 11, 21], 3, "寒月", "每逢常规群攻轮", (m) => m.turn % 3 === 0, { damage: 18 }, { damage: 16, protect: 8 }),
-    talent([9, 11, 22], 3, "回潮", "施放传承时", (_m, _u, _v, k) => k === 2, { guard: 5 }, { guard: 4, heal: 3 }),
-    talent([13, 14, 24], 4, "浴火", "敌方正被灼烧时", (m) => burning(m), { damage: 10 }, { damage: 20 }),
-    talent([12, 23, 14], 3, "熔金", "敌方有盾时", (m) => m.shield > 0, { damage: 24 }, { damage: 17, guard: 3 }),
-    talent(
-      [[15, "灵狐幻影"], [17, "青丘灵露"], [16, "九尾追魂"]],
-      3,
-      "摄心",
-      "敌方虚弱时",
-      (m) => m.weaken > 0,
-      { damage: 10 },
-      { damage: 18 }
-    ),
-    talent(
-      [[0, "幽冥刺"], [11, "夜雨照魂"], [16, "百灯送夜"]],
-      3,
-      "灯下无影",
-      "自身气血不足一半时",
-      (_m, u) => u.hp * 2 < u.max,
-      { damage: 15 },
-      { damage: 12, heal: 4 }
-    ),
-    talent(
-      [[19, "聚宝灵阵"], [1, "万宝齐发"], [17, "金玉护心"]],
-      3,
-      "珠联",
-      "自身有盾时",
-      (_m, u) => u.guard > 0,
-      { damage: 8 },
-      { guard: 5 }
-    ),
-    talent(
-      [[3, "仙露甘霖"], [11, "梦回水镜"], [18, "太虚续命"]],
-      3,
-      "回梦",
-      "队中有人已复生时",
-      (m) => m.team.some((v) => v.revived && v.hp > 0),
-      { heal: 4 },
-      { guard: 8 }
-    ),
-    talent(
-      [[15, "寒梅剑诀"], [2, "疏影横斜"], [16, "踏雪寻梅"]],
-      3,
-      "傲雪",
-      "敌方气血不高于一半时",
-      (m) => m.hp * 2 <= m.max,
-      { damage: 13 },
-      { damage: 22 }
-    ),
-    talent(
-      [[12, "血煞诀"], [23, "饮血归元"], [20, "孤城反照"]],
-      3,
-      "孤城",
-      "有队员倒下时",
-      (m) => m.team.some((v) => !v.hp),
-      { protect: 14 },
-      { heal: 5, protect: 12 }
-    ),
-    talent(
-      [[15, "御风诀"], [4, "青笛引藤"], [16, "乘风千里"]],
-      3,
-      "踏风",
-      "自身气血过半时",
-      (_m, u) => u.hp * 2 > u.max,
-      { damage: 9 },
-      { damage: 14, protect: 10 }
-    ),
-    talent(
-      [[6, "星辰引"], [11, "斗转星移"], [8, "天河坠星"]],
-      3,
-      "星盘",
-      "每逢合击轮",
-      (m) => m.combo,
-      { guard: 5 },
-      { guard: 3, protect: 15 }
-    ),
-    talent(
-      [[9, "龙息诀"], [20, "逆鳞震海"], [22, "归墟怒潮"]],
-      3,
-      "逆鳞",
-      "自身气血不足一半时",
-      (_m, u) => u.hp * 2 < u.max,
-      { reflect: 22 },
-      { protect: 18 }
-    ),
-    talent(
-      [[3, "五行诀"], [6, "春雷动"], [14, "山火连营"]],
-      3,
-      "生生不息",
-      "普通攻击时",
-      (_m, _u, _v, k) => k === 0,
-      { heal: 3 },
-      { damage: 12, guard: 4 }
-    ),
-    talent(
-      [[3, "青竹灵息"], [17, "灵篁护心"], [4, "缚影青藤"]],
-      3,
-      "竹露",
-      "出手时气血比例最低者无盾",
-      (_m, _u, v) => !v.guard,
-      { heal: 3 },
-      { guard: 4, heal: 3 }
-    )
-  ];
-  const signatures = [
-    "以剑气重创敌方",
-    "为保护目标加盾，盾量为自身气血上限的 24%",
-    "复生一名未复生过的队员，若无需复生则为危者回复 31% 气血",
-    "尝试封招",
-    "给全队每人附加自身气血上限 9% 的护盾",
-    "使敌方中毒三轮",
-    "驱灵追加攻击",
-    "耗自身气血上限的 7% 发动重击，至少留 1 点气血"
-  ];
-  function signatureText(id) {
-    if (id === 8) return "使敌方灼烧三轮";
-    const description2 = signatures[roster[id].role];
-    return id === 9 || id === 10 ? description2 + "，使敌方虚弱两轮" : description2;
-  }
-  const rate = 0.75;
-  function description(sp) {
-    const pct = (n) => Math.round(n * 1e4) / 100 + "%";
-    const parts = ["追加攻击的 " + pct(sp.mul * rate) + " 伤害"];
-    if (sp.opening) parts.push("敌方气血过半时追加伤害提高 " + pct(sp.opening));
-    if (sp.execute) parts.push("敌方半血及以下时追加伤害提高 " + pct(sp.execute));
-    if (sp.burn) parts.push("灼烧两轮，每轮造成攻击的 " + pct(sp.burn * rate) + " 伤害");
-    if (sp.kindle) parts.push("对灼烧目标的追加伤害提高 " + pct(sp.kindle));
-    if (sp.heal) parts.push("为危者回复自身气血上限的 " + pct(sp.heal * rate));
-    if (sp.rescue) parts.push("危者不足半血时再回复 " + pct(sp.rescue * rate));
-    if (sp.leech) parts.push("命中灼烧目标时再回复 " + pct(sp.leech * rate));
-    if (sp.guard) parts.push("敌方下次行动时自身减伤 " + pct(sp.guard * rate));
-    if (sp.reflect) parts.push("敌方下次行动时反震所受伤害的 " + pct(sp.reflect * rate));
-    if (sp.stun) parts.push("每三轮的群攻或蓄势时可封招，全队传承每轮限一人封招");
-    return parts.join("，");
-  }
-  function bonusText(b) {
-    const parts = [];
-    if (b.damage) parts.push("本次直伤提高 " + b.damage + "%");
-    if (b.heal) parts.push("为危者回复自身气血上限的 " + b.heal + "%");
-    if (b.guard) parts.push("为保护目标加盾，盾量为自身气血上限的 " + b.guard + "%");
-    if (b.protect) parts.push("敌方下次行动时自身减伤 " + b.protect + "%");
-    if (b.reflect) parts.push("敌方下次行动时反震所受伤害的 " + b.reflect + "%");
-    return parts.join("，");
-  }
-  function openingDelay(id) {
-    return 2 - id % 3;
-  }
-  function companionCast(G, id, choice = 0) {
-    const t = talents[id], variant = t.spells[choice];
-    const spell = typeof variant === "number" ? variant : variant[0], sp = G.spells[spell];
-    return { name: typeof variant === "number" ? sp.name : variant[1], spell, cd: sp.cd, signatureCd: t.signatureCd };
-  }
-  function companionInfo(G, id, choice = 0) {
-    const t = talents[id], cast = companionCast(G, id, choice);
-    return {
-      ...cast,
-      readyOn: openingDelay(id) + 1,
-      text: description(G.spells[cast.spell]),
-      signatureText: signatureText(id),
-      passive: t.passive,
-      passiveText: t.when + "，" + bonusText(t.bonus),
-      mastery: bonusText(t.mastery)
-    };
-  }
-  function burning(m) {
-    var _a;
-    return !!(m.burn || ((_a = m.magic) == null ? void 0 : _a.ember) || m.team.some((v) => {
-      var _a2;
-      return v.hp > 0 && ((_a2 = v.arts) == null ? void 0 : _a2.ember);
-    }));
-  }
-  function companionEffect(G, m, u, low, kind, choice, points) {
-    var _a, _b, _c, _d, _e, _f;
-    const t = talents[u.id], arts = u.arts, ember = arts.ember;
-    const e = { mul: 1, heal: 0, guard: 0, stun: false, reflect: 0, protect: 0, burn: (_a = ember == null ? void 0 : ember.damage) != null ? _a : 0 };
-    if (ember && !--ember.turns) delete arts.ember;
-    if (kind === 2) {
-      const variant = t.spells[choice], sp = G.spells[typeof variant === "number" ? variant : variant[0]];
-      const hot = (sp.kindle || sp.leech) && (ember || burning(m));
-      const bonus2 = m.hp * 2 > m.max ? sp.opening : sp.execute;
-      e.mul += sp.mul * rate * (1 + (bonus2 != null ? bonus2 : 0)) * (1 + (hot ? (_b = sp.kindle) != null ? _b : 0 : 0));
-      e.heal = u.max * rate * (sp.heal + (low.hp * 2 < low.max ? (_c = sp.rescue) != null ? _c : 0 : 0) + (hot ? (_d = sp.leech) != null ? _d : 0 : 0));
-      e.stun = !!sp.stun;
-      e.protect = ((_e = sp.guard) != null ? _e : 0) * rate;
-      e.reflect = ((_f = sp.reflect) != null ? _f : 0) * rate;
-      if (sp.burn) arts.ember = { damage: Math.max(1, Math.round(u.atk * sp.burn * rate)), turns: 2 };
-    }
-    function add2(b) {
-      if (b.damage) e.mul *= 1 + b.damage / 100;
-      if (b.guard) e.guard += u.max * b.guard / 100;
-      if (b.heal) e.heal += u.max * b.heal / 100;
-      if (b.protect) e.protect += b.protect / 100;
-      if (b.reflect) e.reflect += b.reflect / 100;
-    }
-    if (points >= 600 && t.test(m, u, low, kind)) add2(t.bonus);
-    if (points >= 1e3 && kind === 1) add2(t.mastery);
-    return e;
-  }
-  const formations = [
-    { name: "玄壁阵", boss: 4, cap: 12, hint: "每三轮重铸护盾，破盾策略能提高伤害。" },
-    { name: "照心阵", boss: 2, cap: 10, hint: "每次攻击反震，单次最多损失自身气血的 6%。带上护卫与医修。" },
-    { name: "逆潮阵", boss: 6, cap: 8, hint: "每三轮消耗气势并回血。定身能阻止回涌。" }
-  ];
-  const week = (day2) => Math.floor((day2 + 3) / 7);
-  const floorFor = (day2, k) => 70 + 4 * k + (week(day2) + k) % 4;
-  function formationInfo(s) {
-    var _a;
-    const date = bossDay(s), book2 = (_a = s.bonds) == null ? void 0 : _a.towerBook;
-    return formations.map((entry, i) => ({
-      ...entry,
-      floor: floorFor(date, i),
-      turns: (book2 == null ? void 0 : book2.week) === week(date) ? book2.times[i] : 0,
-      best: (book2 == null ? void 0 : book2.best[i]) || 0
-    }));
-  }
-  function formationStats(G, day2, k, legacy = false) {
-    const guard = G.X.guardian(floorFor(day2, k), true);
-    const weights = legacy ? [3.05, 5.04, 4.725] : [4.1, 6.1, 5.8];
-    return { max: Math.round(guard.hp * weights[k]), power: Math.round(guard.atk * (legacy ? 0.78 : 0.91)) };
-  }
-  function prepare(G, m, k) {
-    const def = formations[k], stats = formationStats(G, m.when, k);
-    m.formation = k;
-    m.cap = def.cap;
-    m.max = m.hp = stats.max;
-    m.power = stats.power;
-    if (k === 0) m.shield = Math.round(m.max * 0.14);
-  }
-  function finishFormation(b, m) {
-    var _a;
-    const k = m.formation, stamp = week(m.when);
-    if (m.status !== 1) return;
-    const book2 = (_a = b.towerBook) != null ? _a : b.towerBook = { week: stamp, times: [0, 0, 0], best: [0, 0, 0], flawless: 0, allies: 0 };
-    if (book2.week < stamp) {
-      book2.week = stamp;
-      book2.times.fill(0);
-    }
-    if (book2.week === stamp) book2.times[k] = Math.min(book2.times[k] || m.cap, m.turn);
-    book2.best[k] = Math.min(book2.best[k] || m.cap, m.turn);
-    if (!m.team.some((u) => u.hp === 0 || u.revived)) book2.flawless |= 1 << k;
-    for (const u of m.team) if (u.id >= 0) book2.allies |= 1 << u.id;
-  }
-  const bosses = [
-    ["上古树皇", "召唤树卫，树卫存活时每回合回复气血", "枯木逢春", "青枝引"],
-    ["深海魔蛟", "每三回合封冻一人，医修能提前解冻", "玄海冰牢", "沧海潮"],
-    ["焚天朱雀", "全队持续灼烧，首次濒危时涅槃回血", "赤羽涅槃", "朱雀羽"],
-    ["九幽魔尊", "每三回合吸取气血，封锁下一轮的术法", "噬灵夺魄", "幽冥引"],
-    ["太古玄武", "定期凝盾，护盾存在时反震攻击者", "山河反震", "玄甲印"],
-    ["烛九阴", "每四轮逆转时序，消去合击气势并封冻两人", "回溯天轮", "流光轮"],
-    ["混沌天龙", "气血降至 70% 和 35% 时狂暴，末阶段全体雷击", "万雷陨世", "雷龙珠"],
-    ["镇岳金狮", "金狮镇守，破阵后可得演武勋章", "金狮长啸", "狮心令"],
-    ["碧眼妖狼王", "狼啸蓄势，撕咬流血，第三轮群狼突袭", "群狼突袭", "苍林驭狼"]
-  ];
-  function comboName(m, s) {
-    var _a, _b, _c;
-    if (m.pair !== -2) return (_b = (_a = links[m.pair]) == null ? void 0 : _a[3]) != null ? _b : "同道合击";
-    if (s && !((_c = s.bonds) == null ? void 0 : _c.partners.some(({ id }) => canRomance(s, id) && s.bonds.people[id].points >= 1e3 && (m.team ? m.team.some((u) => u.id === id) : s.bonds.party.includes(id))))) return "同袍协力";
-    return "同心共命";
-  }
-  function robeHit(d, amount, max) {
-    const robe = d == null ? void 0 : d.types[1];
-    if (robe !== 2 && robe !== 3) return amount;
-    const first = Math.min(amount, max / 5);
-    return robe === 2 ? amount - first * 0.3 : first * 0.9 + (amount - first) * 0.5;
-  }
-  function rescue(d, hp, max, lost, ban = false, reduced = false) {
-    if (!d || d.types[2] !== 3 || d.rescued || !lost || hp <= 0 || hp * 5 > max * 2 || ban) return 0;
-    d.rescued = true;
-    return Math.min(max - hp, Math.round(max * (reduced ? 0.125 : 0.25)));
-  }
-  function treasureHit(x, r, n, max, direct, beforeHero = false) {
-    var _a, _b;
-    if (!x || n <= 0) return n;
-    const a = x.art;
-    if (x.artifact === 2 && a.form) {
-      const e2 = (_a = x.echo) != null ? _a : x.echo = {};
-      if (a.form === 1 && direct && !e2.first) {
-        e2.first = true;
-        n -= Math.round(n * a.cold);
-      } else if (a.form === 2 && n >= max * 0.3 && r >= ((_b = e2.next) != null ? _b : 0)) {
-        n -= Math.round(Math.min(n * a.block, max * a.cap));
-        e2.next = r + 4;
-      }
-    }
-    const e = x.echo;
-    if ((e == null ? void 0 : e.shell) && r - (beforeHero ? 1 : 0) < e.until) {
-      const blocked = Math.min(e.shell, n);
-      e.shell -= blocked;
-      n -= blocked;
-    }
-    return n;
-  }
-  function borrow(x) {
-    var _a, _b, _c;
-    if (!x || x.artifact !== 9 || ((_a = x.echo) == null ? void 0 : _a.spent)) return;
-    const e = (_b = x.echo) != null ? _b : x.echo = {};
-    e.spent = true;
-    if (x.art.form === 1) return Math.round(((_c = e.last) != null ? _c : 0) * x.art.repeat);
-    e.owed = true;
-    return 0;
-  }
-  function repaid(x, hp, max, won) {
-    var _a;
-    if (!((_a = x == null ? void 0 : x.echo) == null ? void 0 : _a.owed)) return true;
-    delete x.echo.owed;
-    return won || x.art.form === 2 && hp * 5 >= max;
-  }
-  const byRole = [110, 85, 95, 125, 115, 108, 103, 106];
-  const byBoss = [96, 98, 105, 99, 90, 108, 100, 0, 97];
-  const initiative = (id) => id < 0 ? 100 : byRole[roster[id].role];
-  const bossInitiative = (target) => byBoss[target];
-  function worldOrder(target, ids) {
-    return orderBySpeed(bossInitiative(target), ids);
-  }
-  function orderBySpeed(speed, ids) {
-    const seats = ids.map((id, slot) => ({ slot, speed: initiative(id) }));
-    seats.push({ slot: -1, speed });
-    return seats.sort((a, b) => b.speed - a.speed || (a.slot < 0 ? ids.length : a.slot) - (b.slot < 0 ? ids.length : b.slot));
-  }
-  const ordered = (m) => {
-    var _a;
-    return m.rules === 75 && ((_a = m.bossState) == null ? void 0 : _a.initiative) === true;
-  };
-  const stars = [
-    { name: "心月狐", speed: 105, move: "双月镜", hint: "首领行动前、后各有一名队员出手命中本体。", advice: "剑修先手破前镜，主角后手破后镜。" },
-    { name: "角木蛟", speed: 102, move: "逆鳞甲", hint: "打碎上一轮末生成的护盾，盾量为首领气血上限的 1.6%。", advice: "为输出道友设置「破盾留招」，有盾时再放专属。" },
-    { name: "亢金龙", speed: 108, move: "雷印", hint: "锁定累计输出最高者。打断雷击，或让目标存活且本击扣血不超过自身上限的 15%。", advice: "可用封招打断，也可提前叠盾，保护被点名的输出。" },
-    { name: "房日兔", speed: 113, move: "踏日", hint: "在它行动前，至少一名队员出手命中本体，截断奔月。", advice: "阵修 115、法修 125 都有机会抢先。" },
-    { name: "氐土貉", speed: 91, move: "遁地", hint: "上一轮末出现两道地影，本轮结束前全部清除。", advice: "将高输出道友改为「先清小怪」，其余人继续集火。" },
-    { name: "尾火虎", speed: 97, move: "灼心", hint: "火浪命中时有护盾吸收伤害，或本轮火浪后有队员获得有效治疗。", advice: "医修身法 95，能在虎击之后救援。提前套盾也可破招。" },
-    { name: "箕水豹", speed: 103, move: "潜渊", hint: "本轮有中毒或灼烧的持续伤害打到本体，水下真身便会显形。", advice: "江蓠可施毒，姬如焰可点燃。主角也可携带灼烧功法。" }
-  ];
-  const huntRounds = 30;
-  const oldHuntRounds = 12;
-  const vitality$1 = [98e3, 235e3, 645e3, 192e4, 51e5, 135e5, 37e6, 105e6];
-  const attack = [200, 530, 1280, 3060, 7350, 18300, 45e3, 115e3];
-  function huntStats(realm, id, cap = huntRounds) {
-    const old = cap === oldHuntRounds, base = attack[realm - 1];
-    const scale = id === 1 ? 0.94 : id === 4 ? 0.99 : 1;
-    return {
-      hp: Math.round(vitality$1[realm - 1] * (old ? 1 : 2.5) * scale),
-      power: Math.round(base * (old ? 1 : 1.4)),
-      def: Math.round(base * 0.72)
-    };
-  }
-  const huntTrial = (turn2, cap = huntRounds) => turn2 > 0 && turn2 < cap && turn2 % 3 === 0;
-  const huntPressure = (turn2, hp = 1, max = 1) => (turn2 >= 21 ? 50 : turn2 >= 11 ? 25 : 0) + (hp * 2 <= max ? 50 : 0);
-  const huntPunish = (m, turn2) => {
-    var _a;
-    return m.cap === huntRounds && m.kind === 4 && huntTrial(turn2 - 1, m.cap) && !((_a = m.hunt) == null ? void 0 : _a.exposed);
-  };
-  function huntMove(m, turn2) {
-    if (huntTrial(turn2, m.cap)) return stars[m.target].move;
-    if (m.cap === huntRounds && turn2 === m.cap) return "七曜天陨";
-    return huntPunish(m, turn2) ? "追击" : "";
-  }
-  const huntHint = (m) => m.cap === oldHuntRounds && m.target === 1 ? "打碎上一轮末生成的护盾，盾量为首领气血上限的 4%。" : stars[m.target].hint;
-  const huntOrder = (id, ids) => orderBySpeed(stars[id].speed, ids);
-  const priorities = ["身法最快", "防御最高", "攻击最高", "累计治疗最高", "身法最慢", "气血上限最高", "累计伤害最高"];
-  function huntVariant(day2, id) {
-    return week(day2) % 2 ? "无护卫拦截时，普攻优先追击" + priorities[id] + "的队员。" : "";
-  }
-  function huntTarget(m, live, fallback) {
-    if (m.kind !== 4 || !huntVariant(m.when, m.target) || m.turn % 3 === 0) return fallback;
-    function score(u) {
-      switch (m.target) {
-        case 0:
-          return initiative(u.id);
-        case 1:
-          return u.def;
-        case 2:
-          return u.atk;
-        case 3:
-          return u.healed;
-        case 4:
-          return -initiative(u.id);
-        case 5:
-          return u.max;
-        default:
-          return u.dealt;
-      }
-    }
-    return live.reduce((a, b) => score(a) >= score(b) ? a : b);
-  }
-  const shield = (m) => Math.round(m.max * (m.cap === oldHuntRounds ? 0.04 : 0.016));
-  const shadow = (m) => Math.round(m.max * (m.cap === oldHuntRounds ? 35e-4 : 15e-4));
-  const leader = (m) => m.team.indexOf(m.team.filter((u) => u.hp > 0).reduce((a, b) => a.dealt >= b.dealt ? a : b));
-  function validHuntFight(m) {
-    var _a;
-    const h = m.hunt;
-    if (m.kind !== 4) return h === void 0;
-    if (!h || !Number.isInteger(m.target) || !stars[m.target] || !Number.isInteger(h.realm) || h.realm < 1 || h.realm > 8 || !Number.isInteger(h.breaks) || h.breaks < 0 || h.breaks > Math.min(m.cap / 3 - 1, Math.floor(m.turn / 3)) || Object.keys(h).some((key) => !["realm", "breaks", "exposed", "mark"].includes(key))) return false;
-    if (!Array.isArray(m.team) || m.team.length < 2 || m.team.some((u) => !u) || m.team.reduce((n, u) => n + u.dealt, 0) !== m.teamDamage) return false;
-    if (m.cap !== huntRounds && m.cap !== oldHuntRounds) return false;
-    const { hp, power } = huntStats(h.realm, m.target, m.cap);
-    if (m.max !== hp || m.power !== power || m.rules !== 75 || m.teamDamage !== hp - m.hp || m.moves !== void 0 || m.difficulty !== void 0 || m.drill !== void 0 || m.tally !== void 0 || m.phase !== 0 || m.bleed !== void 0 || m.formation !== void 0 || ((_a = m.bossState) == null ? void 0 : _a.initiative) !== true || Object.keys(m.bossState).some((key) => key !== "initiative")) return false;
-    const warning = !m.status && huntTrial(m.turn + 1, m.cap);
-    if (h.exposed !== void 0 && (h.exposed !== true || !huntTrial(m.turn, m.cap) || !h.breaks || m.status)) return false;
-    if (!m.status && huntTrial(m.turn, m.cap) && h.breaks === m.turn / 3 && !h.exposed) return false;
-    if (m.shield !== (warning && m.target === 1 ? shield(m) : 0) || m.minions !== (warning && m.target === 4 ? 2 * shadow(m) : 0)) return false;
-    return warning && m.target === 2 ? m.team.some((u) => u.hp > 0) && h.mark === leader(m) : h.mark === void 0;
-  }
-  const huntCheck = (m) => m.kind === 4 && huntTrial(m.turn, m.cap) ? {} : void 0;
-  function ongoingHeroDamage(m) {
-    var _a, _b, _c;
-    const kit = (_a = m.magic) == null ? void 0 : _a.kit;
-    return !!(((_b = m.magic) == null ? void 0 : _b.ember) || ((_c = kit == null ? void 0 : kit.wild) == null ? void 0 : _c.ember) || (kit == null ? void 0 : kit.style) === 3);
-  }
-  const healing = (m) => m.team.reduce((sum, u) => sum + u.healed, 0);
-  function passed(m, check2) {
-    switch (m.target) {
-      case 0:
-        return check2.early && check2.late;
-      case 1:
-        return !m.shield;
-      case 2: {
-        const marked = m.team[m.hunt.mark];
-        return check2.stopped || check2.thunder !== void 0 && !check2.downed && marked.hp > 0 && check2.thunder * 100 <= marked.max * 15;
-      }
-      case 3:
-        return check2.early;
-      case 4:
-        return !m.minions;
-      case 5:
-        return check2.shielded || check2.healing !== void 0 && healing(m) > check2.healing;
-      case 6:
-        return check2.dot;
-    }
-  }
-  function endHuntRound(m, check2, finished, log) {
-    const h = m.hunt, name = stars[m.target].move;
-    delete h.exposed;
-    if (check2) {
-      const success = passed(m, check2);
-      if (success) {
-        h.breaks++;
-        if (!finished) h.exposed = true;
-      }
-      const target = h.mark === void 0 ? void 0 : m.team[h.mark];
-      const detail = target && check2.thunder !== void 0 ? " · 本击损血 " + check2.thunder + "/" + target.max : "";
-      log(name + (check2.stopped ? " · 封招" : "") + detail + (success ? " · 破招成功" + (finished ? "" : "，下轮首领承伤 +25%") : " · 未破招" + (finished || m.cap === oldHuntRounds ? "" : "，下轮追击")));
-      delete h.mark;
-      m.shield = 0;
-      m.minions = 0;
-    } else if (huntTrial(m.turn + 1, m.cap) && !finished) {
-      let text2 = name + "蓄势";
-      if (m.target === 1) {
-        m.shield = shield(m);
-        text2 += " · 护盾 " + m.shield;
-      } else if (m.target === 2) {
-        h.mark = leader(m);
-        const u = m.team[h.mark];
-        text2 += " · 锁定" + (u.id < 0 ? "主角" : roster[u.id].name);
-      } else if (m.target === 4) {
-        m.minions = 2 * shadow(m);
-        text2 += " · 两道地影，各 " + shadow(m) + " 气血";
-      }
-      log(text2);
-    }
-  }
-  const worldIds = [8, 0, 1, 2, 3, 4, 5, 6];
-  const victoryId = (id) => id === 8 ? 7 : id;
-  const bossLevel = (id) => id === 8 ? 9 : 18 + id * 9;
-  const force = [58, 64, 63, 74, 77, 84, 94, 0, 44];
-  const attackRaise = [8, 12, 12, 12, 4, 10, 20, 0, 8];
-  const previousWorldPower = (id) => Math.round(1.099 ** bossLevel(id) * force[id]);
-  const v64WorldPower = (id) => Math.round(previousWorldPower(id) * (1 + attackRaise[id] / 100));
-  const v65WorldPower = (id) => id === 6 ? Math.round(1.099 ** bossLevel(id) * 209) : v64WorldPower(id);
-  const v74WorldPower = (id) => Math.round(v65WorldPower(id) * 115 / 100);
-  const worldPower = (id) => Math.round(v74WorldPower(id) * 1.25);
-  const worldDefense = (id) => Math.round(v74WorldPower(id) * 0.9);
-  const stageRaise = (reached) => reached >= 2 ? 50 : reached === 1 ? 25 : 0;
-  const firstOre = 8;
-  const rewardSteps = [0, 10, 25, 50, 75, 100];
-  const stoneRates = [200, 400, 700, 1100, 1600, 2400, 3600, 5e3];
-  function worldLoot(id, damage, max, won = false, first = false) {
-    const index = worldIds.indexOf(id);
-    const dealt = Math.min(damage, max);
-    if (index < 0 || !(dealt > 0)) return { index, units: 0, ore: 0, stones: 0, iron: 0, medals: 0, shards: 0, feathers: 0, affinity: 0, first: false };
-    const units = won ? 8 : rewardSteps.filter((n) => dealt * 100 >= n * max).length;
-    const bonus2 = won && first, wolf = id === 8;
-    return {
-      index,
-      units,
-      ore: units + (bonus2 ? firstOre : 0),
-      stones: units * stoneRates[index],
-      iron: units * (index + 1),
-      medals: 2 * (1 + Math.floor(dealt * (wolf ? 2 : 4 * (id + 1)) / max)) + (bonus2 ? 5 : 0),
-      shards: Math.floor(dealt * (wolf ? 2 : 4) / max) + (units >= 4 ? 2 : units >= 2 ? 1 : 0) + (bonus2 && !wolf ? 3 : 0),
-      feathers: won ? 1 : 0,
-      affinity: won ? 10 : 2,
-      first: bonus2
-    };
-  }
-  const thresholds = [65, 30];
-  function move(name, hint, aim, effect, power, health2) {
-    return { name, hint, aim, effect, power, health: health2 };
-  }
-  const patterns = {
-    8: [
-      move("逐影扑杀", "扑向血量比例最低者，撕开伤口，流血两轮", "weak", "bleed", 1.25, 0.12),
-      move("群狼噬月", "群狼围攻全队，流血者额外受创", "all", "hunt", 0.85, 0.11)
-    ],
-    0: [
-      move("盘根结阵", "树根横扫全队，召来树卫", "all", "roots", 0.75, 0.065),
-      move("万木穿心", "树刺贯穿全队，树卫存活时威力提高", "all", "forest", 1.05, 0.14)
-    ],
-    1: [
-      move("深海冰牢", "重击累计输出最高者，冰封一轮", "leader", "freeze", 1.25, 0.14),
-      move("寒潮覆海", "冰潮席卷全队，半血以下更危险", "all", "chill", 1.15, 0.18)
-    ],
-    2: [
-      move("朱羽焚心", "火羽齐射累计输出最高者，穿透一半防御", "leader", "sear", 1.55, 0.16),
-      move("赤炎焚天", "火雨灼烧全队，气血至少过半者额外受创", "all", "fire", 1.25, 0.18)
-    ],
-    3: [
-      move("幽冥破印", "击碎输出最高者的护盾，再发动重击", "leader", "dispel", 1.7, 0.2),
-      move("万魂归渊", "汲取全队气血，最多回复自身 1% 气血", "all", "drain", 1.2, 0.17)
-    ],
-    4: [
-      move("玄甲列阵", "震击全队，补盾至自身气血上限的 5%", "all", "shell", 0.6, 0.06),
-      move("负岳崩山", "撞击血量比例最低者，玄武有盾时威力提高", "weak", "crush", 1.35, 0.17)
-    ],
-    5: [
-      move("日蚀夺势", "冲击全队，本轮无法积攒合击气势", "all", "delay", 1, 0.13),
-      move("岁月封尘", "重创输出最高者，冰封一轮", "leader", "eclipse", 1.65, 0.22)
-    ],
-    6: [
-      move("惊雷锁魄", "雷击输出最高者，穿透一半防御", "leader", "thunder", 2.2, 0.3),
-      move("灭世龙息", "龙息横扫全队，半血以下追加一道劫雷", "all", "breath", 2, 0.31)
-    ]
-  };
-  const bossMoves = (id) => patterns[id];
-  function markHealth(m) {
-    const q = m.moves;
-    if (!q) return;
-    while (q.reached < thresholds.length && m.hp * 100 <= m.max * thresholds[q.reached]) q.reached++;
-  }
-  function chargedMove(m) {
-    const q = m.moves;
-    return q && !m.status && m.hp > 0 && q.used < q.reached ? patterns[m.target][q.used] : void 0;
-  }
-  function aimAt(move2, live) {
-    if (move2.aim === "weak") return live.reduce((a, b) => a.hp / a.max <= b.hp / b.max ? a : b);
-    return live.reduce((a, b) => a.dealt >= b.dealt ? a : b);
-  }
-  function moveHit(m, move2, v, power) {
-    const effect = move2.effect, low = v.hp * 2 < v.max;
-    const heavy = effect === "forest" && m.minions > 0 || effect === "crush" && m.shield > 0 || (effect === "chill" || effect === "breath") && low || effect === "fire" && !low || effect === "hunt" && m.bleed && m.team[m.bleed.slot] === v;
-    const armor = effect === "sear" || effect === "thunder" ? 0.5 : 1;
-    return Math.max(0, power * move2.power + v.max * move2.health - v.def * armor) * (heavy ? 1.5 : 1);
-  }
-  function applyMove(m, move2, target, total) {
-    switch (move2.effect) {
-      case "roots":
-        m.minions = Math.max(m.minions, Math.round(m.max * 0.025));
-        break;
-      case "shell":
-        m.shield = Math.max(m.shield, Math.round(m.max * 0.05));
-        break;
-      case "bleed":
-        if (target.hp) m.bleed = { slot: m.team.indexOf(target), turns: 2 };
-        break;
-      case "freeze":
-      case "eclipse":
-        if (target.hp) target.frozen = 1;
-        break;
-      case "drain":
-        m.hp = Math.min(m.max, m.hp + Math.min(total, Math.round(m.max * 0.01)));
-        break;
-    }
-  }
-  const surgeAt = (m, t = m.turn + 1) => !!m.difficulty && t >= 5 && t % 4 === 1;
-  const percentages = { single: 30, pair: 20, all: 10 };
-  function strike(name, scope, hint) {
-    return { name, scope, hint, percent: percentages[scope] };
-  }
-  const strikes = {
-    8: strike("裂月噬心", "single", "护盾最高，同值时优先气血比例低者"),
-    0: strike("万根锁魂", "pair", "当前气血最高的两人"),
-    1: strike("冰棺沉渊", "pair", "累计输出最高的两人"),
-    2: strike("赤羽坠日", "all", "全体存活队员"),
-    3: strike("冥王夺魄", "single", "治疗量最高，同值时优先气血比例低者"),
-    4: strike("镇岳沉碑", "single", "优先体修，再选防御最高者"),
-    5: strike("刹那千年", "pair", "气血比例最低的两人"),
-    6: strike("九霄劫雷", "all", "全体存活队员")
-  };
-  const signature = (id) => strikes[id];
-  const fraction = (u) => u.hp / u.max;
-  function compare(id, a, b) {
-    switch (id) {
-      case 8:
-        return b.guard - a.guard || fraction(a) - fraction(b);
-      case 0:
-        return b.hp - a.hp;
-      case 1:
-        return b.dealt - a.dealt;
-      case 3:
-        return b.healed - a.healed || fraction(a) - fraction(b);
-      case 4:
-        return Number(b.role === 1) - Number(a.role === 1) || b.def - a.def;
-      case 5:
-        return fraction(a) - fraction(b);
-      default:
-        return 0;
-    }
-  }
-  const livingSlots = (m) => m.team.map((_, i) => i).filter((i) => m.team[i].hp > 0);
-  function selectTargets(m) {
-    const spec = signature(m.target);
-    if (!spec) return [];
-    const slots = livingSlots(m);
-    if (spec.scope === "all") return slots;
-    slots.sort((a, b) => compare(m.target, m.team[a], m.team[b]) || a - b);
-    return slots.slice(0, spec.scope === "single" ? 1 : 2);
-  }
-  function preview(m) {
-    var _a, _b;
-    const q = m.moves, t = m.turn + 1;
-    if (m.rules !== 74 && m.rules !== 75 || !q || m.status || !m.hp || t > m.cap || surgeAt(m, t)) return;
-    const original = chargedMove(m);
-    if (!original && (t === 8 || t === 18)) {
-      const spec = signature(m.target);
-      if (!spec) return;
-      return {
-        kind: "strike",
-        index: t === 8 ? 0 : 1,
-        name: spec.name,
-        hint: spec.hint,
-        all: spec.scope === "all",
-        targets: (_b = (_a = q.lock) == null ? void 0 : _a.slice()) != null ? _b : selectTargets(m),
-        percent: spec.percent * (t === 8 ? 0.5 : 1),
-        resist: true
-      };
-    }
-    if (!original && (!q.echo || q.echo.due > t)) return;
-    const index = original ? q.used : q.echo.index, move2 = original != null ? original : bossMoves(m.target)[index];
-    const all = move2.aim === "all";
-    return {
-      kind: original ? "health" : "echo",
-      index,
-      name: move2.name,
-      all,
-      targets: all ? livingSlots(m) : [],
-      percent: 0,
-      hint: original ? move2.hint : "半威力余招，可封招打断，无附加效果",
-      resist: !!original
-    };
-  }
-  function impact(m, cue, blocked, resisted) {
-    var _a, _b, _c;
-    const q = m.moves;
-    let targets;
-    if (cue.kind === "strike") {
-      targets = cue.targets.filter((i) => m.team[i].hp > 0);
-      if (blocked) q.strikeBroken = ((_a = q.strikeBroken) != null ? _a : 0) + 1;
-      else if (targets.length) q.strikeCast = ((_b = q.strikeCast) != null ? _b : 0) + 1;
-    } else {
-      const move2 = bossMoves(m.target)[cue.index];
-      targets = cue.all ? livingSlots(m) : [m.team.indexOf(aimAt(move2, m.team.filter((u) => u.hp > 0)))];
-      if (cue.kind === "echo") {
-        delete q.echo;
-        q.echoResult = blocked ? "blocked" : "cast";
-      } else if (!blocked) delete q.echo;
-      else if (cue.index === 0 && m.turn + 2 <= m.cap) q.echo = { index: cue.index, due: m.turn + 2 };
-    }
-    if (resisted) q.resisted = ((_c = q.resisted) != null ? _c : 0) + 1;
-    return { ...cue, targets, blocked, resisted, empty: !targets.length };
-  }
-  function strikeDamage(cue, u, power) {
-    const factor = cue.index === 0 ? 0.5 : 1;
-    const rate2 = cue.percent / (100 * factor);
-    const hit2 = Math.max(0, power + u.hp * rate2 - u.def * 0.5);
-    return Math.min(u.max * 0.35, hit2) * factor * (cue.resisted ? 0.5 : 1);
-  }
-  const write = (m, msg) => {
-    m.logs.unshift("第 " + m.turn + " 轮 · " + msg);
-    if (m.logs.length > 48) m.logs.pop();
-  };
-  const alive = (m) => m.team.filter((u) => u.hp > 0);
-  const health = (u) => u.hp / u.max;
-  const user = (u) => u.id < 0 ? "你" : roster[u.id].name;
-  function heal(who, u, n, thaw = true) {
-    const amount = Math.min(u.max - u.hp, Math.round(n));
-    who.healed += amount;
-    u.hp += amount;
-    if (thaw) u.frozen = 0;
-  }
-  function hurt(m, u, n) {
-    var _a, _b;
-    const amount = Math.max(0, Math.round(n)), blocked = Math.min(u.guard, amount);
-    u.guard -= blocked;
-    const hit2 = Math.min(u.hp, amount - blocked);
-    u.hp -= hit2;
-    u.taken += hit2;
-    if (u.id < 0) {
-      const restored = rescue((_b = (_a = m.magic) != null ? _a : m.archived) == null ? void 0 : _b.divinity, u.hp, u.max, hit2);
-      if (restored) {
-        u.hp += restored;
-        u.healed += restored;
-        write(m, "长青 · 回复 " + restored + " 气血");
-      }
-    }
-    return hit2;
-  }
-  function rescueHero(m, u, history) {
-    var _a, _b, _c;
-    if (u.hp || u.id >= 0) return;
-    const kit = (_b = (_a = m.magic) != null ? _a : m.archived) == null ? void 0 : _b.kit;
-    if (!m.phoenix && (kit == null ? void 0 : kit.companion) === 6) {
-      m.phoenix = true;
-      u.hp = Math.ceil(u.max * 0.35);
-      write(m, "神凰涅槃 · 重燃生机");
-      return;
-    }
-    if (!m.hp) return;
-    const replay = borrow(kit);
-    if (replay === void 0) return;
-    u.hp = 1;
-    if ((_c = kit == null ? void 0 : kit.echo) == null ? void 0 : _c.owed) write(m, "借命纸人 · 留住一线生机");
-    else {
-      write(m, "百鬼送行 · 还击 " + replay);
-      hit(m, u, replay, history, false, true);
-      u.hp = m.hp ? 0 : 1;
-    }
-  }
-  function hit(m, u, n, history, swarm = false, replay = false) {
-    var _a, _b;
-    let d = Math.round(((_a = m.hunt) == null ? void 0 : _a.exposed) ? n * 1.25 : n);
-    if (swarm && m.minions > 0) {
-      const a = Math.min(d, m.minions);
-      m.minions -= a;
-      if (m.teamDamage === void 0) u.dealt += a;
-      d -= a;
-    }
-    if (m.shield > 0) {
-      const shield2 = Math.min(d, m.shield);
-      m.shield -= shield2;
-      d -= shield2;
-      if (m.teamDamage === void 0) u.dealt += shield2;
-      if (m.formation === void 0 && m.kind === 0 && m.target === 4) {
-        let recoil = Math.round(shield2 * (m.moves ? 0.13 : 0.18));
-        if (m.rules === 74 || m.rules === 75) {
-          const spent = history[m.team.indexOf(u)];
-          recoil = Math.min(recoil, Math.round(u.max * 0.12) - spent.recoil);
-          spent.recoil += recoil;
-        }
-        hurt(m, u, recoil);
-      }
-    }
-    d = Math.min(m.hp, d);
-    m.hp -= d;
-    u.dealt += d;
-    if (m.kind === 4 && m.cap === huntRounds && m.hp > 0 && m.hp * 2 <= m.max && (m.hp + d) * 2 > m.max)
-      write(m, "半血狂怒 · 首领额外增攻 50%");
-    if (m.moves) markHealth(m);
-    if (m.teamDamage !== void 0) m.teamDamage += d;
-    if (m.formation === 1 && d) hurt(m, u, Math.min(u.max * 0.06, d * 0.12));
-    if (m.formation === void 0 && m.kind === 0 && m.target === 2 && m.phase === 0 && m.hp <= m.max * 0.2) {
-      m.phase = 1;
-      m.hp += Math.round(m.max * 0.3);
-      write(m, "朱雀涅槃，重燃三成气血");
-    }
-    if (m.formation === void 0 && m.kind === 0 && m.target === 6) m.phase = m.hp <= m.max * 0.35 ? 2 : m.hp <= m.max * 0.7 ? 1 : 0;
-    const damage = Math.min(m.max, (_b = m.teamDamage) != null ? _b : m.max - m.hp);
-    if (m.kind !== 4) m.earned = Math.max(m.earned, Math.floor(damage * (m.kind === 0 && m.target === 8 ? 2 : 4) / m.max));
-    if (!replay && !u.hp && u.id < 0) rescueHero(m, u, history);
-    return d;
-  }
-  function snapshot(m) {
-    return m.team.map((u) => ({
-      hp: u.hp,
-      damage: u.dealt,
-      taken: u.taken,
-      healed: u.healed,
-      guard: u.guard,
-      revived: u.revived,
-      cast: false,
-      hit: false,
-      recoil: 0,
-      reflect: 0,
-      protect: 0,
-      skill: 0,
-      spell: void 0,
-      name: void 0
-    }));
-  }
-  function companionTurn(G, m, u, entry, blocked, support) {
-    const hold = u.plan === 5 && !m.shield && m.turn < m.cap - 2;
-    const arts = u.arts;
-    if (!arts) {
-      if (!blocked && !hold && ((m.turn + u.id + 1) % 3 === 1 || support || u.plan === 5 && m.shield > 0)) entry.skill = 1;
-    } else {
-      const { cd, counts, choice, favor } = arts;
-      if (!blocked) {
-        if (!hold && !cd[0]) entry.skill = 1;
-        else if (favor >= 200 && !cd[1]) entry.skill = 2;
-      }
-      if (cd[0]) cd[0]--;
-      if (cd[1]) cd[1]--;
-      if (entry.skill) {
-        const info = companionCast(G, u.id, choice), slot = entry.skill === 1 ? 0 : 1;
-        cd[slot] = (slot === 0 ? info.signatureCd : info.cd) - 1;
-        counts[slot]++;
-        if (slot === 1) {
-          entry.spell = info.spell;
-          entry.name = info.name;
-        }
-      }
-    }
-    if (entry.skill === 1) entry.name = roster[u.id].skill;
-    entry.cast = entry.skill !== 0;
-    return entry.skill === 1;
-  }
-  function actionView(m) {
-    return {
-      hp: m.hp,
-      phase: m.phase,
-      shield: m.shield,
-      minions: m.minions,
-      teamDamage: m.teamDamage,
-      charge: m.charge,
-      logs: m.logs.slice(),
-      moves: m.moves && { ...m.moves },
-      bossState: { ...m.bossState },
-      ...m.hunt && { hunt: { ...m.hunt } },
-      cd: m.magic.cd.slice(),
-      team: m.team.map((u) => ({
-        ...u,
-        arts: u.arts && { ...u.arts, counts: u.arts.counts.slice(), cd: [...u.arts.cd] }
-      }))
-    };
-  }
-  function recordActions(m, history) {
-    let before = actionView(m);
-    function frame(kind, slot, cast, stopped = false, technique, chargeMove) {
-      var _a;
-      const view = actionView(m), boss = kind === "boss";
-      const actors = m.team.map((u, i) => {
-        var _a2;
-        const old = before.team[i], entry = history[i], owner = kind === "ally" && i === slot;
-        const taken = u.taken - old.taken;
-        return {
-          id: u.id,
-          role: u.role,
-          hp: u.hp,
-          cast: owner && entry.cast,
-          ...owner && u.id >= 0 && { skill: entry.skill, spell: entry.spell, name: entry.name },
-          damage: u.dealt - old.dealt,
-          taken,
-          hit: boss && entry.hit,
-          heal: Math.max(0, u.hp + taken + (owner ? (_a2 = cast == null ? void 0 : cast.cost) != null ? _a2 : 0 : 0) - old.hp),
-          healed: u.healed - old.healed,
-          shield: u.guard > old.guard,
-          fall: old.hp > 0 && !u.hp,
-          revive: !old.revived && u.revived
-        };
-      });
-      const result = {
-        turn: m.turn,
-        kind,
-        slot,
-        before,
-        view,
-        actors,
-        stopped,
-        technique,
-        chargeMove,
-        focus: Math.max(0, slot),
-        reply: boss ? m.event - 1 : -1,
-        combo: kind === "combo",
-        art: (_a = cast == null ? void 0 : cast.id) != null ? _a : -1,
-        arts: cast == null ? void 0 : cast.arts,
-        damage: view.teamDamage - before.teamDamage,
-        defeated: !m.hp,
-        rebirth: m.target === 2 && !before.phase && m.phase === 1
-      };
-      before = view;
-      return result;
-    }
-    const steps = [];
-    return { steps, add: (...args) => steps.push(frame(...args)) };
-  }
-  function actInOrder(G, s, m, z, t, history, cue, armed, frames) {
-    var _a, _b, _c, _d, _e;
-    const sorted = ordered(m), q = m.moves, check2 = huntCheck(m);
-    const specialAttack = t % 3 === 0 || surgeAt(m, t) || !!cue;
-    let afterBoss = false;
-    let stop = false, resisted, heritageSeal = false;
-    function seal(u) {
-      var _a2;
-      if (afterBoss) {
-        u.response = { ...(_a2 = u.response) != null ? _a2 : { guard: 1, reflect: 0, thorns: 0 }, seal: true };
-        return;
-      }
-      if ((cue == null ? void 0 : cue.resist) && !m.combo && !resisted) {
-        resisted = u;
-        return;
-      }
-      if (u !== resisted) {
-        stop = true;
-        u.control++;
-      }
-    }
-    const allies = alive(m);
-    const ids = m.team.map((u) => u.id);
-    const slots = sorted ? (m.kind === 4 ? huntOrder(m.target, ids) : worldOrder(z, ids)).map((a) => a.slot) : m.team.map((_, i) => i);
-    for (const u of allies) if ((_a = u.response) == null ? void 0 : _a.seal) seal(u);
-    if (m.combo) {
-      const lead = allies[0], type = m.pair === -2 ? 5 : (_b = linkKinds[m.pair]) != null ? _b : -1;
-      m.charge = 0;
-      const before = lead.dealt;
-      hit(m, lead, allies.reduce((v, u) => v + u.atk, 0) * (type === 0 ? 2 : type === -1 ? 0.65 : 1.14), history, true);
-      if (m.tally) {
-        m.tally.uses++;
-        m.tally.damage += lead.dealt - before;
-      }
-      if (type === 1 || type === 5) for (const u of allies) heal(lead, u, 0.22 * u.max);
-      if (type === 1) m.poison = 3;
-      if (type === 2) {
-        m.shield = 0;
-        m.weaken = 3;
-      }
-      if (type === 3) {
-        stop = true;
-        lead.control++;
-      }
-      if (type === 4 || type === 5) for (const u of allies) u.guard += Math.round(u.max * 0.25);
-      write(m, comboName(m, s) + "发动");
-      frames == null ? void 0 : frames.add("combo", -2);
-    }
-    let aura = 0, protector, cast;
-    let technique, chargeMove;
-    function enemyTurn() {
-      if (!m.hp || !alive(m).length) return;
-      const hero = m.team[0];
-      let defense = cast;
-      if (sorted) {
-        for (const [i, u] of m.team.entries()) {
-          const previous = u.response;
-          delete u.response;
-          if (!u.hp) continue;
-          if (u.role === 1 && !u.frozen) protector = u;
-          if (!i && !cast) {
-            const passive = G.raidGuard(m.magic, hero, t, specialAttack, m.phase > 0);
-            defense = previous ? { guard: passive.guard * previous.guard, reflect: previous.reflect, thorns: passive.thorns } : passive;
-          } else if (previous) {
-            history[i].protect = 1 - previous.guard;
-            history[i].reflect = previous.reflect;
-          }
-        }
-      }
-      const blocked = stop || m.combo;
-      if (cue) {
-        chargeMove = impact(m, cue, blocked, !!resisted);
-        if (resisted) write(m, user(resisted) + "的封招被抵挡" + (blocked ? "" : " · 本次招式伤害减半"));
-        if (blocked) {
-          const reason = m.combo ? "合击" : resisted ? "双人封招" : "封招";
-          write(m, reason + "打断 · " + (cue.kind === "echo" ? "余招 " : "") + cue.name);
-        }
-      }
-      if (q && armed) {
-        q.used++;
-        technique = { index: q.used - 1, name: armed.name, blocked, all: armed.aim === "all" };
-        if (blocked) {
-          q.broken++;
-          if (!cue) write(m, (stop ? "封招" : "合击") + "打断 · " + armed.name);
-        }
-      }
-      const move2 = (cue == null ? void 0 : cue.kind) === "echo" ? bossMoves(z)[cue.index] : armed;
-      if (!stop) retaliate(m, z, t, aura, protector, history, defense, m.combo ? void 0 : move2, chargeMove, check2);
-      else if (check2) check2.stopped = true;
-      afterBoss = true;
-      frames == null ? void 0 : frames.add("boss", -1, void 0, stop, technique, chargeMove);
-    }
-    const special = z === 3 && (m.bossState ? !!m.bossState.silence : t % 3 === 1 && t > 1);
-    if (special && m.bossState) {
-      delete m.bossState.silence;
-      write(m, "噬灵夺魄 · 本轮全队术法被封");
-    }
-    for (const slot of slots) {
-      if (!m.hp || !alive(m).length) break;
-      if (slot < 0) {
-        enemyTurn();
-        continue;
-      }
-      const u = m.team[slot], entry = history[slot];
-      if (!u.hp || !entry.hp || sorted && u.revived && !entry.revived) continue;
-      const frozen = !!u.frozen;
-      if (frozen) u.frozen--;
-      let dmg, ongoing = false;
-      const book2 = (_c = m.magic) != null ? _c : m.archived;
-      const debt = u.id < 0 && ((_e = (_d = book2.kit) == null ? void 0 : _d.echo) == null ? void 0 : _e.owed);
-      if (u.id < 0) {
-        if (check2 && m.target === 6) ongoing = ongoingHeroDamage(m);
-        cast = G.raidCast(book2, u, m.hp, m.max, special, {
-          turn: t,
-          frozen,
-          afterBoss,
-          shield: m.shield,
-          rage: m.phase > 0,
-          def: m.hunt ? huntStats(m.hunt.realm, m.target, m.cap).def : m.rules === 75 ? worldDefense(z) : Math.round(m.power * 0.9),
-          boss: m.kind !== 3,
-          elite: false,
-          move: specialAttack || !sorted && !!chargedMove(m)
-        });
-        if (afterBoss && u.hp) u.response = { guard: cast.guard, reflect: cast.reflect, thorns: cast.thorns };
-        if (cast.frozen) {
-          frames == null ? void 0 : frames.add("frozen", slot);
-          continue;
-        }
-        entry.cast = cast.id !== void 0;
-        if (u.arts && cast.id !== void 0) {
-          const slot2 = book2.active.indexOf(cast.id);
-          if (slot2 >= 0) u.arts.counts[slot2]++;
-        }
-        if (cast.heal) heal(u, u, cast.heal);
-        if (cast.stun) seal(u);
-        const title = cast.id === void 0 ? "普攻" : G.spells[cast.id].name;
-        if (cast.id !== void 0 || cast.notes.length) write(m, "主角 · " + title + (cast.critical ? "暴击" : "") + " " + cast.notes.join(" · "));
-        dmg = cast.damage;
-      } else {
-        const living = alive(m);
-        const low = living.reduce((a, b) => health(a) <= health(b) ? a : b);
-        const hero = m.team[0], guard = u.plan === 2 && hero.hp ? hero : low;
-        const support = u.plan === 4 && health(low) < 0.5 || u.plan === 6 && health(low) < 0.25;
-        const signature2 = companionTurn(G, m, u, entry, special || frozen, support);
-        if (frozen) {
-          frames == null ? void 0 : frames.add("frozen", slot);
-          continue;
-        }
-        const effect = u.arts && companionEffect(G, m, u, low, entry.skill, u.arts.choice, u.arts.favor);
-        dmg = u.atk * (signature2 ? 1.55 : 1);
-        if (u.plan === 2 || u.plan === 3) {
-          guard.guard += Math.round(u.def * 0.7);
-          dmg *= 0.92;
-        }
-        if (support && signature2) {
-          heal(u, low, low.max * (u.plan === 6 ? 0.29 : 0.14));
-          dmg *= 0.65;
-        }
-        if (u.role === 1) {
-          protector = u;
-          if (signature2) guard.guard += Math.round(u.max * 0.24);
-        }
-        if (u.role === 2 && !special) {
-          const dead = m.team.find((v) => !v.hp && !v.revived);
-          if (dead && signature2) {
-            dead.revived = true;
-            heal(u, dead, dead.max * 0.33);
-            write(m, user(u) + "起死回生");
-          } else heal(u, low, low.max * (signature2 ? 0.31 : 0.075));
-        }
-        if (u.role === 4) {
-          aura = 0.15;
-          if (signature2) for (const v of living) v.guard += Math.round(v.max * 0.09);
-        }
-        if (signature2) {
-          if (u.role === 0) {
-            dmg *= 1.38;
-            if (u.id === 9) m.weaken = 2;
-          }
-          if (u.role === 3) {
-            if (u.id === 8) m.burn = 3;
-            else seal(u);
-          }
-          if (u.role === 5) m.poison = 3;
-          if (u.role === 6) {
-            dmg += u.atk * 0.8;
-            if (u.id === 10) m.weaken = 2;
-          }
-          if (u.role === 7) {
-            hurt(m, u, Math.min(u.hp - 1, u.max * 0.07));
-            dmg *= 1.8;
-          }
-          if (u.plan === 5 && m.shield) dmg *= 2;
-        }
-        if (effect) {
-          entry.reflect = effect.reflect;
-          entry.protect = effect.protect;
-          if (afterBoss && (effect.reflect || effect.protect))
-            u.response = { guard: 1 - effect.protect, reflect: effect.reflect, thorns: 0 };
-          dmg = dmg * effect.mul + effect.burn;
-          ongoing = effect.burn > 0;
-          if (effect.heal > 0) heal(u, low, effect.heal, u.role === 2);
-          if (effect.guard > 0) guard.guard += Math.round(effect.guard);
-          if (effect.stun && (t % 3 === 0 || cue) && !heritageSeal) {
-            seal(u);
-            heritageSeal = true;
-          }
-        }
-        if (entry.cast) write(m, user(u) + " · " + entry.name);
-      }
-      const dealt = hit(m, u, dmg * (1 + aura + (m.weaken ? 0.2 : 0)), history, u.plan === 1);
-      if (check2 && dealt) {
-        if (afterBoss) check2.late = true;
-        else check2.early = true;
-        if (ongoing) check2.dot = true;
-      }
-      if (debt && !repaid(book2.kit, u.hp, u.max, !m.hp)) {
-        u.hp = 0;
-        write(m, "借命已尽 · 未能还命");
-      }
-      frames == null ? void 0 : frames.add("ally", slot, u.id < 0 ? cast : void 0);
-    }
-    const first = alive(m)[0];
-    if (m.hp && first && (m.poison || m.burn)) {
-      const dealt = hit(m, first, m.max * ((m.poison ? 0.015 : 0) + (m.burn ? 0.018 : 0)), history);
-      if (check2 && dealt) check2.dot = true;
-      if (m.poison) m.poison--;
-      if (m.burn) m.burn--;
-      frames == null ? void 0 : frames.add("status", -3);
-    }
-    if (!sorted) enemyTurn();
-    return { stop, cast, technique, chargeMove, check: check2 };
-  }
-  function retaliate(m, z, t, aura, protector, history, cast, move2, action, check2) {
-    var _a, _b, _c, _d, _e, _f, _g, _h, _i, _j, _k, _l;
-    const live = alive(m), strong = t % 3 === 0;
-    const hunt = m.kind === 4 && m.cap === huntRounds;
-    const pressure = hunt ? huntPressure(t, m.hp, m.max) : m.rules !== void 0 && z >= 0 ? t >= 11 ? 30 : t >= 6 ? 15 : 0 : 0;
-    if (!hunt && pressure && (t === 6 || t === 11)) write(m, "首领威压 · 攻击提高 " + pressure + "%");
-    if (z === 0) {
-      if (t % 4 === 1) m.minions = Math.round(m.max * 0.045);
-      if (m.minions) m.hp = Math.min(m.max, m.hp + Math.round(m.max * 0.024));
-    }
-    if (z === 4 && t % 3 === 1) m.shield = Math.round(m.max * 0.1);
-    if (z === 1 && strong || z === 5 && t % 4 === 0) {
-      live[t % live.length].frozen = 1;
-      if (z === 5) {
-        m.charge = 0;
-        live[(t + 1) % live.length].frozen = 1;
-      }
-    }
-    const surge = surgeAt(m, t), all = strong || m.phase === 2 || surge;
-    const ordinary = (m.rules === 74 || m.rules === 75) && m.moves && !action && !surge;
-    const punish = hunt && huntPunish(m, t), finale = hunt && t === m.cap;
-    const scale = punish || finale ? 1.5 : ordinary ? all ? 1.05 : 1.1 : 1;
-    const strikeCue = (action == null ? void 0 : action.kind) === "strike" && !action.blocked ? action : void 0;
-    const echo = (action == null ? void 0 : action.kind) === "echo";
-    const mark = (_a = m.hunt) == null ? void 0 : _a.mark;
-    const target = mark !== void 0 ? m.team[mark] : (protector == null ? void 0 : protector.hp) ? protector : huntTarget(m, live, live[t % live.length]);
-    if (check2 && m.target === 5) check2.healing = healing(m);
-    const marked = move2 ? aimAt(move2, live) : target;
-    m.event = ((_b = strikeCue == null ? void 0 : strikeCue.targets[0]) != null ? _b : m.team.indexOf(marked)) + 1;
-    const losses = [], others = [];
-    let total = 0, back = 0;
-    const counters = [];
-    const howl = z === 8 && t % 3 === 1, bite = z === 8 && t % 3 === 2;
-    const state = m.bossState;
-    const furious = z === 8 && (state ? !!state.howl : !howl);
-    if (furious && (state == null ? void 0 : state.howl)) {
-      state.howl--;
-      if (!state.howl) delete state.howl;
-    }
-    if (howl) {
-      if (state) state.howl = 2;
-      write(m, "狼啸 · 接下来两次攻击威力 +18%");
-    }
-    if (bite) {
-      m.bleed = { slot: m.team.indexOf(target), turns: 2 };
-      write(m, "撕咬 · " + user(target) + "流血两轮");
-    }
-    const attack2 = m.rules === 75 && m.moves ? m.power * (1 + stageRaise(m.moves.reached) / 100) : m.power;
-    for (const v of live) {
-      const power = attack2 * (1 + pressure / 100) * (1 + m.phase * 0.18) * (m.weaken ? 0.77 : 1) * (1 - aura) * (m.ward ? 0.96 : 1) * (furious ? 1.18 : 1);
-      const slot = m.team.indexOf(v);
-      let direct = all || target === v ? Math.max(1, power * (all ? 0.84 : 1.22) * scale - v.def) : 0;
-      if (mark === slot) direct = Math.max(direct, power * 1.25 - v.def, v.max * 0.19 * power / attack2);
-      const selected = strikeCue == null ? void 0 : strikeCue.targets.includes(slot);
-      if (strikeCue && selected) {
-        v.guard = Math.round(v.guard * 0.5);
-        direct = Math.max(direct, strikeDamage(strikeCue, v, power));
-      }
-      const struck = !!move2 && (move2.aim === "all" || v === marked);
-      history[slot].hit = all || target === v || struck || !!selected;
-      if (!echo && struck && move2.effect === "dispel") {
-        v.guard = 0;
-        const book22 = (_c = m.magic) != null ? _c : m.archived;
-        if (v.id < 0) {
-          if (book22 == null ? void 0 : book22.weave) delete book22.weave.shell;
-          if ((_e = (_d = book22 == null ? void 0 : book22.kit) == null ? void 0 : _d.echo) == null ? void 0 : _e.shell) book22.kit.echo.shell = 0;
-        }
-      }
-      const specialHit = struck ? moveHit(m, move2, v, power) * (echo || (action == null ? void 0 : action.resisted) ? 0.5 : 1) : 0;
-      const mitigation = v.id < 0 && cast ? cast.guard : 1 - history[slot].protect;
-      const divinity = v.id < 0 ? (_g = (_f = m.magic) != null ? _f : m.archived) == null ? void 0 : _g.divinity : void 0;
-      const extra = surge ? Math.round(robeHit(divinity, v.max * (m.difficulty === 2 ? 0.23 : 0.15) * mitigation, v.max)) : 0;
-      const bleed = m.bleed && m.team[m.bleed.slot] === v ? v.max * 0.035 : 0;
-      let strike2 = (direct + specialHit + bleed + (z === 2 ? v.max * 0.035 : 0) + (z >= 0 && m.minions ? attack2 * 0.26 : 0)) * mitigation;
-      strike2 = robeHit(divinity, strike2, v.max);
-      const book2 = (_h = m.magic) != null ? _h : m.archived;
-      if (v.id < 0 && (book2 == null ? void 0 : book2.kit) && [1, 2, 7].includes(book2.kit.artifact)) {
-        const raw = Math.round(strike2 + (m.combo ? 0 : extra));
-        const beforeHero = ordered(m) && (m.hunt ? stars[m.target].speed : bossInitiative(z)) > initiative(v.id);
-        const shell = (_j = (_i = book2.kit.echo) == null ? void 0 : _i.shell) != null ? _j : 0;
-        const remaining = treasureHit(book2.kit, t, raw, v.max, history[slot].hit, beforeHero);
-        if (check2 && shell > ((_l = (_k = book2.kit.echo) == null ? void 0 : _k.shell) != null ? _l : 0)) check2.shielded = true;
-        if (remaining < raw) write(m, "法宝抵挡 " + (raw - remaining));
-        strike2 = remaining - (m.combo ? 0 : extra);
-      }
-      const w = book2 == null ? void 0 : book2.weave;
-      if (v.id < 0 && (w == null ? void 0 : w.shell) && strike2 > 0) {
-        const blocked = Math.min(w.shell, Math.round(strike2));
-        w.shell -= blocked;
-        strike2 = Math.max(0, strike2 - blocked);
-        if (check2 && blocked) check2.shielded = true;
-      }
-      if (m.combo && extra && m.tally) {
-        const damage = (n) => Math.min(v.hp, Math.max(0, Math.round(n) - v.guard));
-        m.tally.blocked += damage(strike2 + extra) - damage(strike2);
-      }
-      if (check2 && v.guard > 0 && Math.round(strike2) > 0) check2.shielded = true;
-      const lost = hurt(m, v, strike2 + (m.combo ? 0 : extra));
-      if (check2 && mark === slot) {
-        check2.thunder = lost;
-        if (!v.hp) check2.downed = true;
-      }
-      const reflected = Math.round(lost * history[slot].reflect);
-      if (v.id >= 0 && reflected) counters.push([v, reflected]);
-      if (action && !action.blocked && history[slot].hit) {
-        const label = user(v) + (lost ? " −" + lost : " 未损血");
-        if (struck || selected) losses.push(label);
-        else others.push(label);
-      }
-      total += lost;
-      if (v.id < 0) {
-        if (cast && lost) back = cast.thorns + Math.round(lost * cast.reflect);
-        if (!v.hp) rescueHero(m, v, history);
-      }
-    }
-    if (m.bleed && !--m.bleed.turns) delete m.bleed;
-    if (back) {
-      hit(m, m.team[0], back, history);
-      write(m, "主角 · 反震 " + back);
-    }
-    for (const [u, n] of counters) {
-      if (!m.hp) break;
-      hit(m, u, n, history);
-      write(m, user(u) + " · 反震 " + n);
-    }
-    if (surge) write(m, m.combo ? "合击抵消天威" : "天威降临 · 全队受创");
-    if (z === 3 && strong && m.hp) {
-      m.hp = Math.min(m.max, m.hp + total);
-      if (state) {
-        state.silence = true;
-        write(m, "噬灵夺魄 · 下一轮全队封术");
-      }
-    }
-    if (move2 && m.hp && !echo) applyMove(m, move2, marked, total);
-    if (action && !action.blocked) {
-      if (others.length) write(m, (all ? "同轮群攻" : "同轮普攻") + " · " + others.join("、"));
-      const label = echo ? "余招" : strikeCue ? "杀招" : "绝招";
-      write(m, label + " · " + action.name + " · " + (action.empty ? "目标已倒下，未命中" : losses.join("、")));
-    } else if (move2) {
-      write(m, move2.name + " · " + (move2.aim === "all" ? "全队" : user(marked)) + " · 本轮伤害 " + total);
-    }
-    if (check2) write(m, stars[m.target].move + " · 伤害 " + total);
-    if (punish) write(m, "追击 · " + user(target) + " · 伤害 " + total);
-    if (finale) write(m, "七曜天陨 · 全队损血 " + total);
-    if (strong && z >= 0) write(m, bosses[z][2] + (action ? " · 本轮合计损血 " : " · 伤害 ") + total);
-  }
-  function resolveRound(G, s, m, capture = false) {
-    var _a, _b, _c;
-    const cue = preview(m);
-    const t = ++m.turn, z = m.kind === 0 && m.formation === void 0 ? m.target : -1;
-    if (m.formation === 0 && t > 1 && t % 3 === 1) {
-      m.shield = Math.round(m.max * 0.14);
-      write(m, "玄壁重铸");
-    }
-    if (m.kind === 4 && m.cap === huntRounds && (t === 11 || t === 21)) write(m, "星宿怒意 · 轮次增攻 +" + huntPressure(t) + "%");
-    const start = m.hp, phase = m.phase, history = snapshot(m);
-    m.combo = m.charge >= 3;
-    m.event = 0;
-    const q = m.moves, armed = surgeAt(m, t) ? void 0 : chargedMove(m);
-    if (q == null ? void 0 : q.lock) delete q.lock;
-    const prior = (_a = q == null ? void 0 : q.reached) != null ? _a : 0;
-    const before = m.teamDamage;
-    const frames = capture && m.rules === 75 && (z >= 0 || m.kind === 4) ? recordActions(m, history) : void 0;
-    const { stop, cast, technique, chargeMove, check: check2 } = actInOrder(G, s, m, z, t, history, cue, armed, frames);
-    if (z >= 0 && !m.drill && (!m.hp || !stop && (t % 3 === 0 || z === 5 && t % 4 === 0 || armed && !m.combo || cue && !m.combo)))
-      (_b = G.Furnace) == null ? void 0 : _b.see(s, bosses[z][0]);
-    const deltas = m.team.map((u, i) => u.dealt - history[i].damage);
-    m.focus = deltas.reduce((best, v, i) => v > deltas[best] ? i : best, 0);
-    if (m.formation === 2 && m.hp && t % 3 === 0 && !stop) {
-      m.hp = Math.min(m.max, m.hp + Math.round(m.max * 0.05));
-      m.charge = Math.max(0, m.charge - 1);
-      write(m, "逆潮回涌 · 回复 5%，气势 −1");
-    }
-    if (m.weaken) m.weaken--;
-    if ((armed == null ? void 0 : armed.effect) !== "delay" || !technique || technique.blocked) m.charge = Math.min(3, m.charge + 1);
-    write(m, (stop ? "封招成功 · " : "") + "敌方气血 " + (m.hp > start ? "+" : "−") + Math.abs(start - m.hp));
-    const finished = !m.hp || !alive(m).length || t >= m.cap;
-    if (m.kind === 4) {
-      endHuntRound(m, check2, finished, (msg) => write(m, msg));
-      const last2 = frames == null ? void 0 : frames.steps[frames.steps.length - 1];
-      if (last2) last2.view = actionView(m);
-    }
-    if (q && q.reached > prior && !finished) {
-      if (m.rules === 75) write(m, "首领攻势 · 攻击提高至基础的 " + (100 + stageRaise(q.reached)) + "%");
-      for (let i = prior; i < q.reached; i++) write(m, "气血降至 " + thresholds[i] + "% · " + bossMoves(z)[i].name + "蓄势");
-    }
-    if (q && (m.rules === 74 || m.rules === 75)) {
-      if (finished) delete q.echo;
-      else if (t === 7 || t === 17 || q.echo) {
-        const next2 = preview(m);
-        if ((next2 == null ? void 0 : next2.kind) === "strike") {
-          q.lock = next2.targets;
-          const names = next2.targets.map((i) => user(m.team[i])).join("、");
-          write(m, next2.name + "蓄势 · 锁定" + names + " · 当前气血 " + next2.percent + "% · 抗封 1 次");
-        } else if ((next2 == null ? void 0 : next2.kind) === "echo") write(m, next2.name + "余招蓄势 · 半威力，可打断");
-      }
-    }
-    const actors = m.team.map((u, i) => {
-      var _a2;
-      const prev = history[i], taken = u.taken - prev.taken;
-      return {
-        id: u.id,
-        role: u.role,
-        hp: u.hp,
-        cast: prev.cast,
-        ...u.id >= 0 && u.arts && { skill: prev.skill, spell: prev.spell, name: prev.name },
-        damage: deltas[i],
-        taken,
-        hit: prev.hit,
-        heal: Math.max(0, u.hp + taken + (u.id < 0 ? (_a2 = cast == null ? void 0 : cast.cost) != null ? _a2 : 0 : 0) - prev.hp),
-        healed: u.healed - prev.healed,
-        shield: u.guard > prev.guard,
-        fall: prev.hp > 0 && !u.hp,
-        revive: !prev.revived && u.revived
-      };
-    });
-    return {
-      turn: t,
-      technique,
-      ...chargeMove && { chargeMove },
-      combo: m.combo,
-      focus: m.focus,
-      reply: m.event - 1,
-      actors,
-      stopped: stop,
-      art: (_c = cast == null ? void 0 : cast.id) != null ? _c : m.magic ? -1 : m.art,
-      arts: cast == null ? void 0 : cast.arts,
-      damage: before === void 0 ? Math.max(0, start - m.hp) : m.teamDamage - before,
-      defeated: !m.hp,
-      rebirth: z === 2 && phase === 0 && m.phase === 1,
-      ...frames && { steps: frames.steps },
-      finished
-    };
-  }
-  const huntWeekly = { medals: 28, shards: 28, wisdom: 21, gifts: 7 };
-  const huntId = (day2) => (day2 + 3 + week(day2) * 2) % 7;
-  const realmOf = (s) => Math.max(1, Math.min(8, Math.floor(s.lv / 9)));
-  function allowed(b, choice) {
-    return Number.isInteger(choice) && choice >= 0 && choice <= 9 && (choice < 2 || bit(b.victories, victoryId(worldIds[choice - 2])));
-  }
-  function book(s) {
-    var _a, _b, _c, _d, _e;
-    const b = bonds(s), day2 = bossDay(s), h = b.hunts;
-    if ((h == null ? void 0 : h.day) === day2) return h;
-    return {
-      day: day2,
-      realm: realmOf(s),
-      best: 0,
-      choice: h && allowed(b, h.choice) ? h.choice : 0,
-      weekDays: h && week(h.day) === week(day2) ? h.weekDays : 0,
-      days: (_a = h == null ? void 0 : h.days) != null ? _a : 0,
-      wins: (_b = h == null ? void 0 : h.wins) != null ? _b : 0,
-      times: (_c = h == null ? void 0 : h.times) != null ? _c : Array(7).fill(0),
-      peaks: (_d = h == null ? void 0 : h.peaks) != null ? _d : Array(7).fill(0),
-      flawless: (_e = h == null ? void 0 : h.flawless) != null ? _e : 0
-    };
-  }
-  function huntInfo(s) {
-    const h = book(s);
-    return { ...h, id: huntId(h.day), box: h.best >= 0.5, weekly: h.weekDays >= 5 };
-  }
-  function pickHunt(s, choice) {
-    const b = bonds(s), h = book(s);
-    if (s.lv < 9 || b.raid || h.best >= 0.5 || !allowed(b, choice)) return false;
-    h.choice = choice;
-    b.hunts = h;
-    return true;
-  }
-  function openHunt(s) {
-    const h = book(s);
-    bonds(s).hunts = h;
-    return { realm: h.realm, breaks: 0 };
-  }
-  function huntLoot(realm, progress2, choice = 0) {
-    const tier = progress2 >= 1 ? 5 : progress2 >= 0.75 ? 4 : progress2 >= 0.5 ? 3 : progress2 >= 0.25 ? 2 : progress2 > 0 ? 1 : 0;
-    const medals = [0, 1, 2, 4, 5, 6][tier], box = tier >= 3, ore = box && choice >= 2 ? 1 : 0;
-    return {
-      stones: (medals + (box && choice === 0 ? 2 : 0)) * stoneRates[realm - 1],
-      medals,
-      shards: Math.max(0, tier - 1),
-      iron: box && choice === 1 ? 8 * realm : 0,
-      ore,
-      index: ore ? choice - 2 : -1
-    };
-  }
-  const amounts = ["stones", "medals", "shards", "iron", "ore"];
-  function settleHunt(s, m) {
-    const b = bonds(s), h = b.hunts, id = m.target, damage = m.max - m.hp;
-    const best = Math.max(h.best, damage / m.max), box = h.best < 0.5 && best >= 0.5;
-    const before = huntLoot(h.realm, h.best, h.choice), gain = huntLoot(h.realm, best, h.choice);
-    for (const k of amounts) gain[k] -= before[k];
-    if (!gain.ore) gain.index = -1;
-    const weekly = box && h.weekDays === 4, record = damage > h.peaks[id];
-    m.huntPrize = { ...gain, box, weekly, record };
-    s.stones += gain.stones;
-    s.paths.iron += gain.iron;
-    b.medals += gain.medals;
-    b.shards += gain.shards;
-    if (gain.ore) b.ores[gain.index] += gain.ore;
-    if (weekly) {
-      b.medals += huntWeekly.medals;
-      b.shards += huntWeekly.shards;
-      s.paths.wisdom += huntWeekly.wisdom;
-      for (let i = 0; i < huntWeekly.gifts; i++) b.gifts[(week(m.when) + i) % b.gifts.length]++;
-    }
-    if (box) {
-      h.days++;
-      h.weekDays++;
-    }
-    h.best = best;
-    if (record) h.peaks[id] = damage;
-    if (m.status === 1) {
-      h.wins |= 1 << id;
-      h.times[id] = Math.min(h.times[id] || m.cap, m.turn);
-      if (!m.phoenix && m.team.every((u) => u.hp > 0 && !u.revived)) h.flawless |= 1 << id;
-    }
-  }
-  const nat = (n, max = Number.MAX_SAFE_INTEGER) => Number.isSafeInteger(n) && n >= 0 && n <= max;
-  function validHunts(s, b) {
-    const h = b.hunts;
-    if (h === void 0) return true;
-    if (!h || s.lv < 9 || !nat(h.day, b.day) || !nat(h.realm, realmOf(s)) || !h.realm || !allowed(b, h.choice) || !Number.isFinite(h.best) || h.best < 0 || h.best > 1 || !nat(h.weekDays, (h.day + 3) % 7 + 1) || !nat(h.days, h.day + 1) || h.days < h.weekDays || h.best >= 0.5 && !h.weekDays || !nat(h.wins, 127) || !nat(h.flawless, 127) || h.flawless & ~h.wins || !Array.isArray(h.times) || h.times.length !== 7 || !Array.isArray(h.peaks) || h.peaks.length !== 7) return false;
-    return h.times.every((t, i) => nat(t, huntRounds) && !!t === bit(h.wins, i) && nat(h.peaks[i]) && (!t || h.peaks[i] > 0)) && h.times.filter(Boolean).length <= h.days;
-  }
-  function validHuntResult(m, b) {
-    var _a;
-    const h = b.hunts, p = m.huntPrize;
-    if (!h || h.day !== m.when || h.realm !== ((_a = m.hunt) == null ? void 0 : _a.realm) || m.target !== huntId(h.day) || m.first || m.earned || !m.auto || m.team.length < 2 || m.teamDamage !== m.team.reduce((sum, u) => sum + u.dealt, 0)) return false;
-    if (!m.status) return p === void 0 && m.turn < m.cap && m.hp > 0 && m.team.some((u) => u.hp > 0);
-    if (!p || !m.turn || m.status !== (m.hp ? 2 : 1) || m.hp && m.turn < m.cap && m.team.some((u) => u.hp > 0) || h.best < m.teamDamage / m.max || h.peaks[m.target] < m.teamDamage || !m.hp && !bit(h.wins, m.target)) return false;
-    const limit = huntLoot(h.realm, h.best, h.choice);
-    return amounts.every((k) => nat(p[k], limit[k])) && p.index === (p.ore ? limit.index : -1) && typeof p.record === "boolean" && typeof p.box === "boolean" && typeof p.weekly === "boolean" && (!p.box || m.teamDamage * 2 >= m.max) && (!p.weekly || p.box && h.weekDays === 5);
-  }
-  const companionUnlock = [200, 400, 800];
-  function companionChoice(p) {
-    var _a;
-    const choice = (_a = p.choice) != null ? _a : 0;
-    return p.points >= companionUnlock[choice] ? choice : 0;
-  }
-  function chooseCompanion(s, id, choice) {
-    var _a;
-    const p = (_a = s.bonds) == null ? void 0 : _a.people[id];
-    if (!Number.isInteger(id) || !p || !Number.isInteger(choice) || choice < 0 || choice >= companionUnlock.length || p.points < companionUnlock[choice]) return false;
-    p.choice = choice;
-    return true;
-  }
-  function join(s, i) {
-    const b = bonds(s), p = b.people[i];
-    if (b.party.includes(i)) {
-      b.party = b.party.filter((j) => j !== i);
-      return true;
-    }
-    if (!p || p.chapter < 3 || p.points < 200 || b.party.length >= 4) return false;
-    b.party.push(i);
-    return true;
-  }
-  const difficultyNames = ["普通", "试炼", "绝境"];
-  const healthScale = [1, 3, 4];
-  const trialLevel = 1;
-  const fortitude = [2.1, 3.4, 3.9, 5.7, 5.1, 7.25, 9.8, 0, 2.45];
-  function previousWorldHP(id) {
-    const base = Math.round(1.099 ** bossLevel(id) * (id === 8 ? 1180 : 1580 + id * 75));
-    return Math.round(base * healthScale[trialLevel] * fortitude[id]);
-  }
-  const vitality = [3.1, 4.4, 3.65, 4.1, 3.7, 4.5, 4.1, 1, 2.4];
-  const v65WorldHP = (id) => Math.round(previousWorldHP(id) * vitality[id]);
-  const worldRounds = 30;
-  const healthPercent = [180, 190, 205, 195, 125, 195, 190, 100, 220];
-  const worldHP = (id) => Math.round(v65WorldHP(id) * healthPercent[id] / 100);
-  function lock(s, kind, id, drill = false) {
-    const b = bonds(s), d = bossDay(s);
-    if (b.raid) return "请先完成当前战斗并查看战报";
-    if (kind === 3) {
-      const p = b.people[id];
-      return !p || p.points < 100 ? "成为道友后开放" : bit(p.acts, 7) ? "今日已切磋" : "";
-    }
-    if (kind === 0) {
-      if (!worldIds.includes(id)) return "未知首领";
-      if (!drill && !worldRemaining(s)) return "今日世界首领次数已用完";
-      if (s.lv < bossLevel(id)) return "需达到对应境界";
-    } else if (kind === 4) {
-      if (s.lv < 9) return "筑基期开放";
-      if (id !== huntId(d) || drill) return "仅可挑战今日星宿";
-    } else if (kind === 1 || kind === 2) return "该历练已结束";
-    else return "未知试炼";
-    return b.party.length ? "" : "至少邀请一名挚友上阵";
-  }
-  function combo(s, ids) {
-    const b = bonds(s);
-    const linked = links.findIndex(([a, c], k) => bit(b.joints, k) && ids.includes(a) && ids.includes(c));
-    return b.partners.some((m) => ids.includes(m.id) && b.people[m.id].points >= 1e3) ? -2 : linked;
-  }
-  function begin(G, s, kind, target, legacyLevel = 0, drill = false, formation) {
-    var _a, _b, _c;
-    const world = kind === 0 && formation === void 0;
-    const difficulty = world ? trialLevel : 0;
-    const b = bonds(s);
-    if (formation !== void 0) {
-      if (!Number.isInteger(formation) || ((_a = formations[formation]) == null ? void 0 : _a.boss) !== target || s.paths.floor !== 81 || b.raid || !b.party.length || !drill || legacyLevel !== 0 || kind !== 0) return false;
-    } else if (!Number.isInteger(legacyLevel) || !healthScale[legacyLevel] || typeof drill !== "boolean" || kind !== 0 && (legacyLevel || drill) || lock(s, kind, target, drill)) return false;
-    const d = bossDay(s), ids = kind === 3 ? [] : b.party.slice(0, 4);
-    const magic = G.partyArts(s), st = magic.stats;
-    function unit(id, hp, atk, def, role, plan2, p) {
-      var _a2;
-      const max2 = Math.round(hp);
-      return {
-        id,
-        hp: max2,
-        max: max2,
-        atk: Math.round(atk),
-        def: Math.round(def),
-        role,
-        plan: plan2,
-        skill: (_a2 = p == null ? void 0 : p.skill) != null ? _a2 : 1,
-        arts: p ? { choice: companionChoice(p), favor: p.points, cd: [openingDelay(id), 0], counts: [0, 0] } : { choice: 0, favor: 0, cd: [0, 0], counts: [0, 0, 0] },
-        dealt: 0,
-        taken: 0,
-        healed: 0,
-        control: 0,
-        guard: 0,
-        revived: false,
-        frozen: 0
-      };
-    }
-    const team = [unit(-1, st.hp, st.atk, st.def, 0, 0)];
-    for (const i of ids) {
-      const p = b.people[i], r = roster[i], lvl = teamLevel(s, i);
-      const power = 1.099 ** Math.min(s.lv + 6, lvl), scale = 0.85 + r.apt / 500 + p.points / 4e3 + p.gear * 0.035 + p.skill * 0.045;
-      team.push(unit(i, (r.role === 1 ? 340 : 210) * power * scale, (26 + 2.5 * lvl) * power * scale, 7 * power * scale, r.role, b.strategy[i], p));
-    }
-    const lv = kind === 0 ? bossLevel(target) : kind === 3 ? teamLevel(s, target) : s.lv;
-    const base = 1.099 ** lv;
-    const realm = Math.floor(lv / 9);
-    const hunt = kind === 4 ? openHunt(s) : void 0, star = hunt && huntStats(hunt.realm, target);
-    const max = star ? star.hp : kind === 0 ? worldHP(target) : Math.round(base * (660 + realm * 1280));
-    const art = (_b = s.active[0]) != null ? _b : -1;
-    const m = {
-      rules: world || hunt ? 75 : 65,
-      magic,
-      kind,
-      target,
-      when: d,
-      turn: 0,
-      cap: world ? worldRounds : hunt ? huntRounds : 10,
-      team,
-      hp: max,
-      max,
-      power: star ? star.power : kind === 0 ? worldPower(target) : Math.round(base * (28 + realm * 6)),
-      shield: 0,
-      minions: 0,
-      poison: 0,
-      burn: 0,
-      charge: 0,
-      weaken: 0,
-      phase: 0,
-      logs: [],
-      status: 0,
-      earned: 0,
-      first: false,
-      auto: true,
-      focus: 0,
-      tactic: 0,
-      pair: combo(s, ids),
-      pet: magic.kit.pet,
-      artifact: s.paths.artifact,
-      combo: false,
-      art,
-      mastery: art < 0 ? 0 : s.known[art],
-      ward: b.partners.reduce((v, m2) => ids.includes(m2.id) ? Math.max(v, m2.pledge + 1) : v, 0),
-      event: 0
-    };
-    if (difficulty || drill) {
-      m.difficulty = difficulty;
-      m.drill = drill;
-      m.tally = { uses: 0, damage: 0, blocked: 0 };
-    }
-    if (formation !== void 0) prepare(G, m, formation);
-    if (world || hunt) {
-      m.teamDamage = 0;
-      if (hunt) m.hunt = hunt;
-      else m.moves = { reached: 0, used: 0, broken: 0 };
-      m.bossState = { initiative: true };
-    }
-    b.raid = m;
-    if (kind === 0 && !drill) {
-      b.worldUsed = worldLimit - worldRemaining(s) + 1;
-      b.worldDay = d;
-      (_c = G.Furnace) == null ? void 0 : _c.challenge(s, bosses[target][0]);
-    }
-    if (kind === 3) b.people[target].acts |= 1 << 7;
-    return true;
-  }
-  const nameOf = (m) => m.kind === 4 ? stars[m.target].name : m.formation !== void 0 ? formations[m.formation].name : m.kind === 3 ? roster[m.target].name : m.kind === 2 ? "镇岳金狮 · 宗门大比" : m.kind === 1 ? "镇岳金狮 · 试剑台" : bosses[m.target][0];
-  const damageTotal = (m) => {
-    var _a, _b;
-    return (_b = m.teamDamage) != null ? _b : Math.max((_a = m.peak) != null ? _a : 0, m.max - m.hp, Math.ceil(m.max * m.earned / 4));
-  };
-  const progress = (m) => Math.min(1, damageTotal(m) / m.max);
-  function raidLoot(m, first = m.first) {
-    return worldLoot(m.target, damageTotal(m), m.max, m.status === 1, first);
-  }
-  function prize(m) {
-    var _a, _b;
-    if (m.drill) return 0;
-    if (m.kind === 4) return (_b = (_a = m.huntPrize) == null ? void 0 : _a.medals) != null ? _b : 0;
-    if (m.kind !== 0) return 1 + m.earned;
-    if (m.rules === 75) return raidLoot(m).medals;
-    if (m.teamDamage === void 0 && m.peak === void 0 && m.status) return 1 + m.earned * (1 + m.target) + (m.first ? 5 : 0);
-    const count = m.target === 8 ? 2 : 4 * (m.target + 1);
-    const total = damageTotal(m);
-    return total > 0 ? 1 + Math.floor(Math.min(total, m.max) * count / m.max) + (m.first ? 5 : 0) : 0;
-  }
-  function settle(s, m) {
-    var _a;
-    const b = bonds(s);
-    if (m.status) return;
-    if (m.kind === 0 && m.formation === void 0) {
-      b.worldLesson = true;
-      m.teamDamage = damageTotal(m);
-      m.earned = Math.floor((m.target === 8 ? 2 : 4) * Math.min(m.max, m.teamDamage) / m.max);
-    }
-    const win = !m.hp;
-    m.status = win ? 1 : 2;
-    if (m.kind === 4) return settleHunt(s, m);
-    if (m.formation !== void 0) return finishFormation(b, m);
-    if (m.drill || m.kind === 0 && !m.teamDamage) return;
-    recallWin(s, m);
-    if (win && m.kind === 0 && m.target === 8) b.wolfBest = Math.min(b.wolfBest || m.cap, m.turn);
-    else if (win && m.kind === 0 && m.difficulty) {
-      const times = (_a = b.honors) != null ? _a : b.honors = Array(14).fill(0);
-      const id = 7 * (m.difficulty - 1) + m.target;
-      times[id] = Math.min(times[id] || m.cap, m.turn);
-    }
-    if (m.kind === 3) {
-      m.earned = add(b.people[m.target], win ? 6 : 3);
-      return;
-    }
-    if (win && m.kind === 0) {
-      m.first = !bit(b.victories, victoryId(m.target));
-      b.victories |= 1 << victoryId(m.target);
-      b.worldWins++;
-      b.gifts[8]++;
-      if (m.rules !== 75 && m.first) {
-        if (m.target !== 8) b.shards += 3;
-        b.ores[worldIds.indexOf(m.target)] += firstOre;
-      }
-    }
-    if (win && m.kind === 2) {
-      b.leagueWins++;
-      s.paths.wisdom += 3;
-    }
-    if (win && m.kind === 1) b.gifts[(m.when + 1) % 12]++;
-    if (m.rules === 75) {
-      const loot = raidLoot(m);
-      b.ores[loot.index] += loot.ore;
-      s.stones += loot.stones;
-      s.paths.iron += loot.iron;
-      b.medals += loot.medals;
-      b.shards += loot.shards;
-    } else {
-      b.medals += prize(m);
-      b.shards += m.earned;
-    }
-    for (const u of m.team.slice(1)) add(b.people[u.id], win ? 10 : 2);
-  }
-  function turn(G, s, legacyManual = false, publish) {
-    const b = bonds(s), m = b.raid;
-    if (!m || m.status || legacyManual) return false;
-    if (m.kind === 0 && m.formation === void 0 && m.teamDamage === void 0) m.teamDamage = damageTotal(m);
-    const event = resolveRound(G, s, m, !!publish);
-    if (event.finished) settle(s, m);
-    publish == null ? void 0 : publish(event);
-    return true;
-  }
-  function plan(s, i, k) {
-    const b = bonds(s);
-    if (!b.party.includes(i) || !strategies[k]) return false;
-    b.strategy[i] = k;
-    return true;
-  }
-  const P = /* @__PURE__ */ Object.freeze(/* @__PURE__ */ Object.defineProperty({
-    __proto__: null,
-    begin,
-    bossInitiative,
-    bossLevel,
-    bossMoves,
-    bosses,
-    chargedMove,
-    chooseCompanion,
-    combo,
-    comboName,
-    companionChoice,
-    companionUnlock,
-    damageTotal,
-    difficultyNames,
-    endHuntRound,
-    firstOre,
-    floorFor,
-    formationInfo,
-    formationStats,
-    formations,
-    healing,
-    healthScale,
-    huntCheck,
-    huntHint,
-    huntId,
-    huntInfo,
-    huntLoot,
-    huntMove,
-    huntOrder,
-    huntPressure,
-    huntPunish,
-    huntRounds,
-    huntStats,
-    huntTarget,
-    huntTrial,
-    huntVariant,
-    huntWeekly,
-    initiative,
-    join,
-    lock,
-    nameOf,
-    oldHuntRounds,
-    ongoingHeroDamage,
-    orderBySpeed,
-    ordered,
-    pickHunt,
-    plan,
-    preview,
-    previousWorldHP,
-    previousWorldPower,
-    prize,
-    progress,
-    raidLoot,
-    rewardSteps,
-    signature,
-    stageRaise,
-    stars,
-    stoneRates,
-    surgeAt,
-    thresholds,
-    trialLevel,
-    turn,
-    v64WorldPower,
-    v65WorldHP,
-    v65WorldPower,
-    v74WorldPower,
-    validHuntFight,
-    validHuntResult,
-    validHunts,
-    victoryId,
-    week,
-    worldDefense,
-    worldHP,
-    worldIds,
-    worldLoot,
-    worldOrder,
-    worldPower,
-    worldRounds
-  }, Symbol.toStringTag, { value: "Module" }));
   const last = roster.length - 1;
   const num = (v, max = 1e14, min = 0) => Number.isSafeInteger(v) && v >= min && v <= max;
   const vec = (v, length, max = 1e12) => Array.isArray(v) && v.length === length && v.every((n) => num(n, max));
@@ -2773,7 +3723,7 @@ var YunBuild = (function(exports) {
     }
     for (const k of ["combo", "auto", "first"]) if (typeof m[k] !== "boolean") return false;
     if (![m.power, m.shield, m.minions, m.poison, m.burn, m.phase, m.weaken, m.mastery, m.tactic, m.ward].every((n) => num(n))) return false;
-    return m.team.every((u) => u && num(u.id, last, -1) && (u.id === -1 || b.people[u.id]) && num(u.hp, u.max) && num(u.max) && u.max > 0 && num(u.plan, 6) && num(u.role, 7) && typeof u.revived === "boolean" && [u.atk, u.def, u.skill, u.dealt, u.taken, u.healed, u.control, u.guard, u.frozen].every((n) => num(n))) && unique(m.team.map((u) => u.id)) && (hunt ? validHuntFight(m) && validHuntResult(m, b) : m.hunt === void 0 && m.huntPrize === void 0) && validArts(m) && (!m.moves || validCharges(m, m.moves));
+    return m.team.every((u) => u && num(u.id, last, -1) && (u.id === -1 || b.people[u.id]) && num(u.hp, u.max) && num(u.max) && u.max > 0 && num(u.plan, 6) && num(u.role, 7) && typeof u.revived === "boolean" && [u.atk, u.def, u.skill, u.dealt, u.taken, u.healed, u.control, u.guard, u.frozen].every((n) => num(n))) && unique(m.team.map((u) => u.id)) && (hunt ? validHuntFight(m) && validHuntResult(m, b) : m.hunt === void 0 && m.huntPrize === void 0) && validLegend(m) && validOath(m) && validArts(m) && (!m.moves || validCharges(m, m.moves));
   }
   function validatePartners(b, clock) {
     const valid = (m) => num(m.wedding, clock) && typeof m.dual === "boolean" && num(m.home, 2) && num(m.pledge, 14) && num(m.decor) && num(m.petals);
@@ -2809,6 +3759,7 @@ var YunBuild = (function(exports) {
     if (book2 !== void 0 && (s.paths.floor !== 81 || !book2 || !num(book2.week, week(b.day)) || !vec(book2.times, 3, 12) || !vec(book2.best, 3, 12) || !num(book2.flawless, 7) || !num(book2.allies, 2 ** roster.length - 1) || book2.best.some((v, i) => v > formations[i].cap || book2.times[i] > formations[i].cap || book2.times[i] && (!v || v > book2.times[i])))) return false;
     if (((_a = b == null ? void 0 : b.raid) == null ? void 0 : _a.formation) !== void 0 && s.paths.floor !== 81) return false;
     if ((b == null ? void 0 : b.wolfBest) !== void 0 && !num(b.wolfBest, worldRounds, 1)) return false;
+    if ((b == null ? void 0 : b.autoPlans) !== void 0 && !num(b.autoPlans, 3, 1)) return false;
     if ((b == null ? void 0 : b.worldLesson) !== void 0 && b.worldLesson !== true) return false;
     if ((b == null ? void 0 : b.worldUsed) !== void 0 && (b.worldDay < 0 || !num(b.worldUsed, worldLimit, 1))) return false;
     if ((b == null ? void 0 : b.seen) !== void 0 && (!b.seen || !num(b.seen.mail, b.serial) || !num(b.seen.letters, 2 ** totalLetters - 1) || !num(b.seen.arrivals, 2 ** roster.length - 1))) return false;
@@ -2902,7 +3853,11 @@ var YunBuild = (function(exports) {
     spend,
     equip,
     companionInfo,
-    companionEffect
+    companionEffect,
+    bossGuide,
+    bossTell,
+    oathGuide,
+    oathInfo
   } });
   exports.equip = equip;
   exports.reconcile = reconcile;

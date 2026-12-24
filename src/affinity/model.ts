@@ -66,7 +66,12 @@ export interface BossProgress {
   lock?:number[];echo?:{index:number;due:number};echoResult?:'cast'|'blocked';
   resisted?:number;strikeCast?:number;strikeBroken?:number;
 }
+// Omitted for fights opened before the encounter update. Each mechanic owns
+// its counters, with a stable discriminator independent of the calendar.
+export interface Legend {kind:number;stack:number;phase:number;aux:number}
 export interface Match {
+  legend?:Legend;
+  oath?:{phase:number;start:number;score:number;aux:number;race?:true};
   hunt?:import('../combat/hunt').HuntFight;huntPrize?:import('./hunts').HuntPrize;
   moves?:BossProgress;
   bossState?:{silence?:boolean;howl?:number;initiative?:true};
@@ -91,6 +96,7 @@ export type Bonds=ReturnType<typeof create> & {
   hunts?:import('./hunts').HuntBook;
   bambooPending?:boolean;honors?:number[];wolfBest?:number;memories?:number[];towerBook?:import('../combat/formation').RecordBook;
   worldUsed?:number;worldLesson?:true;
+  autoPlans?:number;
   seen?:{mail:number;letters:number;arrivals:number};
 };
 export const bonds=(s:Character):Bonds=>s.bonds??(s.bonds=create(s));

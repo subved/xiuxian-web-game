@@ -75,7 +75,7 @@ function build(realm,size,tier,seed,budget={}){
   s.stones=0;x.iron=0;x.runes=0;
   return s;
 }
-function run(s,day,adjust,afterStart){
+function run(s,day,adjust,afterStart,observe){
   s.clock=day*B.day;
   B.tick(s,0);
   const {id}=B.huntInfo(s);
@@ -88,7 +88,7 @@ function run(s,day,adjust,afterStart){
   assert.ok(B.begin(G,s,4,id));
   const m=s.bonds.raid;
   afterStart?.(m);
-  while(B.turn(G,s)){}
+  while(B.turn(G,s,false,observe?.capture))observe?.round?.(m);
   assert.ok(m.status&&m.huntPrize&&B.validHuntFight(m));
   assert.equal(m.teamDamage,m.max-m.hp);
   s.bonds.raid=null;

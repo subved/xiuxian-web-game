@@ -440,7 +440,7 @@ test('窄屏实战的连招名、暴击数字与归元回复分行显示，数�
   }
 });
 
-test('世界首领的 25 门主动功法在快进、常速和五行连招时直接使用组队时钟绘制',()=>{
+test('世界首领的 25 门主动功法在精彩观战、常速和五行连招时直接使用组队时钟绘制',()=>{
   const ui=studio(),from={x:98,y:590,r:55},to={x:361,y:190,r:160};
   for(const small of [false,true]){
     const variants=new Set();
@@ -453,5 +453,16 @@ test('世界首领的 25 门主动功法在快进、常速和五行连招时直�
       ui.clear();paint(.85,from,to,false);assert.equal(ui.drawn,0);
     }
     assert.equal(variants.size,25);
+  }
+});
+
+test('九霄雷狱的三束雷击交错入场，所有动画帧的圆弧半径均合法',()=>{
+  const ui=studio(),source={x:56,y:440,r:44},target={x:186,y:120,r:100};
+  for(const small of [false,true]){
+    let arcs=0;
+    const ctx=new Proxy(ui.ctx,{get:(c,k)=>k==='arc'?((x,y,r)=>{arcs++;assert.ok(Number.isFinite(r)&&r>=0)}):c[k]});
+    const paint=ui.window.YunFX.worldSpell(ctx,G.spells.find(spell=>spell.name==='九霄雷狱'),small,.7,true);
+    for(let j=0;j<=100;j++)paint(j/100,source,target,small);
+    assert.ok(arcs>100);
   }
 });

@@ -60,11 +60,12 @@ test('免费试阵不入账，八位首领的首次击败另得八份对应锻�
     }
   }
 });
-test('八位首领仅增强攻击，跨两段后按当前一档增伤，攻击不会反推更高防御',()=>{
+test('V20.96 八位首领跨两段后按当前一档增伤，攻击不会反推更高防御',()=>{
   for(const [i,id] of B.worldIds.entries()){
     const previous=B.v74WorldPower(id);
     for(const [pct,stage] of [[66,0],[65,1],[31,1],[30,2]]){
       const s=team(),m=begin(s,id,true);
+      delete m.oath;delete m.legend;
       for(const u of m.team){u.atk=1;u.def=0;u.hp=u.max=1e8}
       m.hp=Math.floor(m.max*pct/100);m.teamDamage=m.team[0].dealt=m.max-m.hp;
       assert.equal(m.power,Math.round(previous*1.25));
@@ -93,7 +94,7 @@ test('旧档按首胜位图一次补齐，狼王位于最高位，清空或反�
 test('旧局跨日续战保留旧攻击、旧奖励，首胜补锻材。新局使用新数值且不重复扣次',()=>{
   for(const rules of [74,75]){
     const s=team(),m=begin(s,8);
-    if(rules===74){m.rules=74;m.power=128;delete s.bonds.ores}
+    if(rules===74){m.rules=74;m.power=128;delete m.oath;delete m.legend;delete s.bonds.ores}
     m.team[0].atk=1e6;
     G.advance(s,s.clock+2000);
     const t=reload(s),b=t.bonds;

@@ -35,11 +35,11 @@ export const huntPressure=(turn:number,hp=1,max=1)=>
 export const huntPunish=(m:Match,turn:number)=>m.cap===huntRounds&&m.kind===4&&
   huntTrial(turn-1,m.cap)&&!m.hunt?.exposed;
 export function huntMove(m:Match,turn:number){
-  if(huntTrial(turn,m.cap))return stars[m.target]!.move;
+  if(huntTrial(turn,m.cap))return m.legend?starTell(m).name:stars[m.target]!.move;
   if(m.cap===huntRounds&&turn===m.cap)return '七曜天陨';
   return huntPunish(m,turn)?'追击':'';
 }
-export const huntHint=(m:Match)=>m.cap===oldHuntRounds&&m.target===1?
+export const huntHint=(m:Match)=>m.legend?starTell(m).hint:m.cap===oldHuntRounds&&m.target===1?
   '打碎上一轮末生成的护盾，盾量为首领气血上限的 4%。':stars[m.target]!.hint;
 export const huntOrder=(id:number,ids:number[])=>orderBySpeed(stars[id]!.speed,ids);
 
@@ -65,9 +65,73 @@ export function huntTarget(m:Match,live:Unit[],fallback:Unit){
   return live.reduce((a,b)=>score(a)>=score(b)?a:b);
 }
 
-const shield=(m:Match)=>Math.round(m.max*(m.cap===oldHuntRounds?.04:.016));
+const armorRate=(m:Match)=>16+6*(m.legend?.stack??0);
+const shield=(m:Match)=>Math.round(m.max*(m.cap===oldHuntRounds?.04:armorRate(m)/1000));
 const shadow=(m:Match)=>Math.round(m.max*(m.cap===oldHuntRounds?.0035:.0015));
+const shades=(m:Match)=>[2,3,1][m.legend?.phase??0]!;
 const leader=(m:Match)=>m.team.indexOf(m.team.filter(u=>u.hp>0).reduce((a,b)=>a.dealt>=b.dealt?a:b));
+
+// The wave clock, body damage ledger and rewards are shared with V20.96.
+// Only new, versioned challenges carry the next form across a reload.
+const guide=[
+  '先后手各命中一次。破镜后依次改为前后都用招式、都用普攻。失手回双月镜。',
+  '轮末前破盾。连续击碎时，盾量从气血上限的 1.6% 升至 2.2%、2.8%。失手后回到 1.6%。',
+  '锁定输出最高者，打断或存活且本击损血不超 15% 即破。每轮蓄一珠，打断雷印可减一珠。满三珠后改放天劫，威力 +32%，全队无损或打断才破。打断天劫可反噬首领 1.2% 气血。',
+  '首招要抢先命中。截住后须抢先施招，失手后改在它身后用招式追击。',
+  '先清两道地影。下次地影模仿本次破招轮命中本体的招式次数，最少一道、最多三道。只有一道时也可三次招式命中本体逼出。',
+  '护盾吸收或火浪后有效治疗。挡住后改考治疗，救回后改考护盾，失手回灼心。',
+  '首招靠毒或灼烧显形。深潜时近三轮中两轮持续伤害，且本轮后手招式命中。失手后可用两招命中破浮痕，直到持续伤害再把它逼入深潜。'
+] as const;
+export const starGuide=(id:number)=>guide[id]??'';
+export function validStarLegend(m:Match){
+  const v=m.legend;
+  if(!v||m.kind!==4||m.cap!==huntRounds||v.kind!==10+m.target||v.aux!==0||
+    !Number.isInteger(v.stack)||v.stack<0||!Number.isInteger(v.phase)||v.phase<0||
+    Object.keys(v).some(k=>!['kind','stack','phase','aux'].includes(k)))return false;
+  if(m.turn<3&&v.phase)return false;
+  switch(m.target){
+    case 0:case 3:case 4:case 5:return v.phase<=2&&!v.stack;
+    case 1:return !v.phase&&v.stack<=Math.min(2,m.hunt?.breaks??0);
+    case 2:return !v.phase&&v.stack<=Math.min(3,m.turn);
+    case 6:return v.phase<=2&&v.stack<=Math.min(2,m.turn%3);
+    default:return false;
+  }
+}
+const lightning=(m:Match)=>m.target===2&&m.kind===4&&m.legend?.stack===3;
+// The charged strike replaces the normal hit, never grants another action.
+export const starStrike=(m:Match)=>lightning(m)&&huntTrial(m.turn,m.cap)?1.32:1;
+export const starRebound=(m:Match)=>lightning(m)&&m.hunt?.mark!==undefined?
+  Math.min(m.hp,Math.round(m.max*.012)):0;
+
+export function starTell(m:Match):{name:string;hint:string;value:string;hot:boolean}{
+  const {phase:p=0,stack=0,aux=0}=m.legend??{};
+  const hot=huntTrial(m.turn+1,m.cap);
+  function tell(name:string,hint:string,value:string){return {name,hint,value,hot}}
+  switch(m.target){
+    case 0:{
+      const need=['命中','施招命中','普攻命中'][p]!;
+      const mask=[15,5,10][p]!;
+      return tell(['双月镜','术镜','凡镜'][p]!,'首领出手前、后各'+need+'本体一次。',
+        '前镜'+(aux&mask&3?'已破':'未破')+' · 后镜'+(aux&mask&12?'已破':'未破'));
+    }
+    case 1:return tell('逆鳞甲','本轮结束前击碎护盾，溢出伤害贯穿本体。',
+      '鳞甲 '+armorRate(m)/10+'%'+(m.shield?' · 余盾 '+m.shield:''));
+    case 2:return tell(lightning(m)?'万雷天劫':'雷印',
+      lightning(m)?'雷击增强 32%。全队本击无损，或打断反噬首领 1.2% 气血。':
+        '锁定输出最高者。打断或让目标存活且本击损血不超 15%。','雷珠 '+stack+' / 3');
+    case 3:return tell(['踏日','逐日','折返'][p]!,[
+      '先于房日兔出手命中本体。','先于房日兔以招式命中本体。','在房日兔出手后以招式命中本体。'
+    ][p]!,aux?'截住':'身法 113 · '+(p===2?'追身':'抢先'));
+    case 4:return tell(['遁地','三影阵','孤影'][p]!,p===2?'清除孤影或三次招式命中本体。':'本轮结束前清除所有地影。',
+      '地影 ×'+shades(m)+(p===2?' · 招式 '+aux+'/3':''));
+    case 5:return tell(['灼心','余烬','怒扑'][p]!,[
+      '护盾吸收火浪伤害，或火浪后有效治疗。','火浪后必须有有效治疗。','护盾必须实际吸收火浪伤害。'
+    ][p]!,['盾或治疗','等候救援','护盾抵挡'][p]!);
+    default:return tell(['潜渊','深潜','浮痕'][p]!,[
+      '本轮毒或灼烧命中本体。','近三轮至少两轮毒或灼烧命中，且本轮在它出手后以招式命中。','本轮毒或灼烧命中，或两次招式命中本体。'
+    ][p]!,p===1?'水痕 '+Math.min(2,stack+aux)+' / 2':p===2?'水痕或两招':'毒或灼烧');
+  }
+}
 export function validHuntFight(m:Match):boolean{
   const h=m.hunt;
   if(m.kind!==4)return h===undefined;
@@ -85,7 +149,8 @@ export function validHuntFight(m:Match):boolean{
   const warning=!m.status&&huntTrial(m.turn+1,m.cap);
   if(h.exposed!==undefined&&(h.exposed!==true||!huntTrial(m.turn,m.cap)||!h.breaks||m.status))return false;
   if(!m.status&&huntTrial(m.turn,m.cap)&&h.breaks===m.turn/3&&!h.exposed)return false;
-  if(m.shield!==(warning&&m.target===1?shield(m):0)||m.minions!==(warning&&m.target===4?2*shadow(m):0))return false;
+  if(m.legend!==undefined&&!validStarLegend(m))return false;
+  if(m.shield!==(warning&&m.target===1?shield(m):0)||m.minions!==(warning&&m.target===4?shades(m)*shadow(m):0))return false;
   return warning&&m.target===2?m.team.some(u=>u.hp>0)&&h.mark===leader(m):h.mark===undefined;
 }
 
@@ -94,6 +159,18 @@ export function validHuntFight(m:Match):boolean{
 export interface HuntCheck {
   early?:true;late?:true;dot?:true;shielded?:true;healing?:number;
   stopped?:true;thunder?:number;downed?:true;
+  casts?:number;wounded?:true;lateCast?:true;
+}
+// Mirrors distinguish an actual cast from an auto attack. Combos,
+// reflections, and damage over time are not extra party actions.
+export function starHit(m:Match,check:HuntCheck,late:boolean,cast:boolean,dealt:number){
+  const v=m.legend;
+  if(!v||!dealt)return;
+  if(cast)check.casts=(check.casts??0)+1;
+  if(late&&cast)check.lateCast=true;
+  if(m.target===0)v.aux|=(late?4:1)*(cast?1:2);
+  if(m.target===3&&(!v.phase?!late:cast&&late===(v.phase===2)))v.aux=1;
+  if(m.target===4&&v.phase===2)v.aux=Math.min(3,check.casts??0);
 }
 export const huntCheck=(m:Match):HuntCheck|undefined=>m.kind===4&&huntTrial(m.turn,m.cap)?{}:undefined;
 export function ongoingHeroDamage(m:Match){
@@ -102,6 +179,16 @@ export function ongoingHeroDamage(m:Match){
 }
 export const healing=(m:Match)=>m.team.reduce((sum,u)=>sum+u.healed,0);
 function passed(m:Match,check:HuntCheck){
+  const v=m.legend,p=v?.phase??0;
+  if(v)switch(m.target){
+    case 0:return p===1?(v.aux&5)===5:p===2?(v.aux&10)===10:!!(check.early&&check.late);
+    case 2:if(lightning(m))return check.stopped||check.thunder!==undefined&&!check.wounded;
+      break;
+    case 3:return !!v.aux;
+    case 4:return !m.minions||p===2&&v.aux===3;
+    case 5:return !!(p!==1&&check.shielded||p!==2&&check.healing!==undefined&&healing(m)>check.healing);
+    case 6:return p===1?v.stack+(check.dot?1:0)>=2&&check.lateCast:!!check.dot||p===2&&(check.casts??0)>=2;
+  }
   switch(m.target){
     case 0:return check.early&&check.late;
     case 1:return !m.shield;
@@ -115,17 +202,55 @@ function passed(m:Match,check:HuntCheck){
     case 6:return check.dot;
   }
 }
+function settlePattern(m:Match,check:HuntCheck,success:boolean){
+  const v=m.legend!;
+  switch(m.target){
+    case 0:v.phase=success?(v.phase+1)%3:0;break;
+    case 1:v.stack=success?Math.min(2,v.stack+1):0;break;
+    case 2:v.stack=lightning(m)?0:check.stopped?Math.max(0,v.stack-1):Math.min(3,v.stack+1);break;
+    case 3:v.phase=success?1:2;break;
+    case 4:{
+      const casts=check.casts??0;
+      v.phase=casts<=1?2:casts===2?0:1;
+      break;
+    }
+    case 5:v.phase=!success?0:v.phase===1||!check.shielded?2:1;break;
+    case 6:v.phase=success&&(v.phase!==2||check.dot)?1:2;v.stack=0;break;
+  }
+  v.aux=0;
+}
 export function endHuntRound(m:Match,check:HuntCheck|undefined,finished:boolean,log:(msg:string)=>void){
-  const h=m.hunt!,name=stars[m.target]!.move;
+  const h=m.hunt!,v=m.legend,name=v?starTell(m).name:stars[m.target]!.move;
   delete h.exposed;
+  if(v&&!check&&m.target===6){
+    v.stack=m.turn%3?Math.min(2,v.stack+v.aux):0;
+    v.aux=0;
+  }
+  // Ordinary turns gather charge even if their damage is absorbed. A full
+  // gauge is spent by the next lightning trial, whether interrupted or not.
+  if(v&&!check&&m.target===2&&!finished&&m.turn<27&&v.stack<3){
+    if(++v.stack===3)log('三雷齐聚 · 下次雷印化为万雷天劫');
+  }
   if(check){
-    const success=passed(m,check);
+    const success=!!passed(m,check);
     if(success){
       h.breaks++;
       if(!finished)h.exposed=true;
     }
     const target=h.mark===undefined?undefined:m.team[h.mark];
-    const detail=target&&check.thunder!==undefined?' · 本击损血 '+check.thunder+'/'+target.max:'';
+    let detail=target&&check.thunder!==undefined?' · 本击损血 '+check.thunder+'/'+target.max:'';
+    if(v){
+      if(m.target===0||m.target===3)detail+=' · '+starTell(m).value;
+      if(m.target===1&&m.shield)detail+=' · 余盾 '+m.shield;
+      if(m.target===4){
+        if(m.minions)detail+=success?' · 连招逼出孤影':' · 地影残血 '+m.minions;
+        if(!finished&&m.turn<27)detail+=' · 下次地影 ×'+Math.max(1,Math.min(3,check.casts??0));
+      }
+      if(m.target===5&&success)detail+=check.shielded&&v.phase!==1?' · 护盾吸收':' · 火后救援';
+      if(m.target===6)detail+=v.phase===1?' · 水痕 '+Math.min(2,v.stack+Number(!!check.dot))+'/2'+(check.lateCast?'':' · 缺后手招式'):
+        check.dot?' · 持续伤害':success?' · 连招显形':'';
+      settlePattern(m,check,success);
+    }
     log(name+(check.stopped?' · 封招':'')+detail+(success?' · 破招成功'+(finished?'':'，下轮首领承伤 +25%'):' · 未破招'+(finished||m.cap===oldHuntRounds?'':'，下轮追击')));
     delete h.mark;
     m.shield=0;m.minions=0;
@@ -139,8 +264,8 @@ export function endHuntRound(m:Match,check:HuntCheck|undefined,finished:boolean,
       const u=m.team[h.mark]!;
       text+=' · 锁定'+(u.id<0?'主角':roster[u.id]!.name);
     }else if(m.target===4){
-      m.minions=2*shadow(m);
-      text+=' · 两道地影，各 '+shadow(m)+' 气血';
+      m.minions=shades(m)*shadow(m);
+      text+=' · '+['','一道','两道','三道'][shades(m)]+'地影，各 '+shadow(m)+' 气血';
     }
     log(text);
   }

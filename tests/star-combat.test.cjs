@@ -88,8 +88,9 @@ test('双月镜要前后各一次本体命中，踏日要快过 113。合击不�
   const missed=warning(0,[0]);missed.bonds.raid.team[0].frozen=1;
   assert.equal(broke(missed),0);
 });
-test('第 3 至 27 轮共九次破招，成功后只在下一整轮增伤，合击和各行动各算一次',()=>{
+test('V20.96 旧局依旧能连续破九镜，成功后只在下一整轮增伤，合击和各行动各算一次',()=>{
   const s=warning(0,[0]);
+  delete s.bonds.raid.oath;delete s.bonds.raid.legend;
   for(let t=3;t<=27;t+=3){
     const m=s.bonds.raid;
     assert.equal(broke(s),t/3);
@@ -262,6 +263,7 @@ test('V20.95 旧局保留 12 轮、旧护盾与伤害，不能通过篡改轮数
   for(const id of [1,2,4]){
     const s=battle(id,[0,2]),m=s.bonds.raid;
     m.cap=12;assert.throws(()=>reload(s));
+    delete m.oath;delete m.legend;
     const old=B.huntStats(8,id,12);
     m.hp=m.max=old.hp;m.power=old.power;
     assert.equal(m.power,115000);

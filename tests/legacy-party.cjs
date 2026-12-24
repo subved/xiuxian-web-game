@@ -5,7 +5,7 @@ module.exports=function legacyParty(G,s,kind){
   const B=G.Bonds,b=s.bonds;
   if(kind!==1&&kind!==2||b.raid||!B.begin(G,s,0,0,0,true))throw Error('invalid retired-party fixture');
   const m=b.raid,realm=Math.floor(s.lv/9),base=1.099**s.lv;
-  for(const key of ['difficulty','drill','tally','teamDamage','moves','bossState'])delete m[key];
+  for(const key of ['difficulty','drill','tally','teamDamage','moves','bossState','legend','oath'])delete m[key];
   Object.assign(m,{rules:65,kind,target:7,cap:10});
   m.team.length=Math.min(m.team.length,3);
   const ids=b.party.slice(0,2);

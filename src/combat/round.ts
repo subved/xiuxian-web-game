@@ -1,9 +1,11 @@
+import {observeOath,endOath} from './oath';
 import {roster,linkKinds} from '../affinity/roster';
 import type {Character,World,Unit,Match,Cast,Defense} from '../affinity/model';
 import {robeHit,rescue} from './divinity';
 import {borrow,repaid,treasureHit} from './treasure';
 import {ordered,worldOrder,initiative,bossInitiative} from './initiative';
-import {stars,huntOrder,huntStats,huntRounds,huntPressure,huntPunish,huntTarget,huntCheck,ongoingHeroDamage,healing,endHuntRound,type HuntCheck} from './hunt';
+import {starHit,starStrike,starRebound,stars,huntMove,huntOrder,huntStats,huntRounds,huntPressure,huntPunish,huntTarget,huntCheck,ongoingHeroDamage,healing,endHuntRound,type HuntCheck} from './hunt';
+import {liftMark,syncRoots,worldContact,worldHit,prepareWorld,type WorldAction} from './world-patterns';
 import {worldDefense,stageRaise} from './world';
 import {bosses,comboName} from './catalog';
 import {companionCast,companionEffect} from './companion';
@@ -15,8 +17,9 @@ const write=(m:Match,msg:string)=>{m.logs.unshift('第 '+m.turn+' 轮 · '+msg);
 const alive=(m:Match)=>m.team.filter(u=>u.hp>0);
 const health=(u:Unit)=>u.hp/u.max;
 const user=(u:Unit)=>u.id<0?'你':roster[u.id]!.name;
-function heal(who:Unit,u:Unit,n:number,thaw=true){
+function heal(m:Match,who:Unit,u:Unit,n:number,thaw=true){
   const amount=Math.min(u.max-u.hp,Math.round(n));who.healed+=amount;u.hp+=amount;
+  if(amount&&m.kind===0&&m.target===8&&m.legend)liftMark(m,u,msg=>write(m,msg));
   if(thaw)u.frozen=0;
 }
 function hurt(m:Match,u:Unit,n:number){
@@ -50,7 +53,8 @@ function rescueHero(m:Match,u:Unit,history:History){
 }
 function hit(m:Match,u:Unit,n:number,history:History,swarm=false,replay=false){
   // One common multiplier for every source, including the opening combo.
-  let d=Math.round(m.hunt?.exposed?n*1.25:n);
+  const bare=m.kind===0&&m.target===0&&m.legend?.phase&&!m.minions;
+  let d=Math.round(m.hunt?.exposed?n*1.25:bare?n*1.12:n);
   if(swarm&&m.minions>0){const a=Math.min(d,m.minions);m.minions-=a;if(m.teamDamage===undefined)u.dealt+=a;d-=a}
   if(m.shield>0){
     const shield=Math.min(d,m.shield);m.shield-=shield;d-=shield;if(m.teamDamage===undefined)u.dealt+=shield;
@@ -72,7 +76,8 @@ function hit(m:Match,u:Unit,n:number,history:History,swarm=false,replay=false){
   // Exactly one credit point after adds, shields and overkill, before healing.
   if(m.teamDamage!==undefined)m.teamDamage+=d;
   if(m.formation===1&&d)hurt(m,u,Math.min(u.max*.06,d*.12));
-  if(m.formation===undefined&&m.kind===0&&m.target===2&&m.phase===0&&m.hp<=m.max*.2){
+  if(m.legend&&m.kind===0)worldHit(m,msg=>write(m,msg));
+  else if(m.formation===undefined&&m.kind===0&&m.target===2&&m.phase===0&&m.hp<=m.max*.2){
     m.phase=1;m.hp+=Math.round(m.max*.3);write(m,'朱雀涅槃，重燃三成气血');
   }
   if(m.formation===undefined&&m.kind===0&&m.target===6)m.phase=m.hp<=m.max*.35?2:m.hp<=m.max*.7?1:0;
@@ -123,13 +128,15 @@ type Action='ally'|'boss'|'combo'|'status'|'frozen';
 function actionView(m:Match){
   return {hp:m.hp,phase:m.phase,shield:m.shield,minions:m.minions,teamDamage:m.teamDamage!,
     charge:m.charge,logs:m.logs.slice(),moves:m.moves&&{...m.moves},bossState:{...m.bossState},
+    ...(m.legend&&{legend:{...m.legend}}),
+    ...(m.oath&&{oath:{...m.oath}}),
     ...(m.hunt&&{hunt:{...m.hunt}}),
     cd:m.magic!.cd.slice(),team:m.team.map(u=>({...u,
       arts:u.arts&&{...u.arts,counts:u.arts.counts.slice(),cd:[...u.arts.cd]}}))};
 }
 function recordActions(m:Match,history:History){
   let before=actionView(m);
-  function frame(kind:Action,slot:number,cast?:Cast,stopped=false,technique?:Technique,chargeMove?:ChargeMove){
+  function frame(kind:Action,slot:number,cast?:Cast,stopped=false,technique?:Technique,chargeMove?:ChargeMove,legendName?:string){
     const view=actionView(m),boss=kind==='boss';
     const actors=m.team.map((u,i)=>{
       const old=before.team[i]!,entry=history[i]!,owner=kind==='ally'&&i===slot;
@@ -140,10 +147,11 @@ function recordActions(m:Match,history:History){
         heal:Math.max(0,u.hp+taken+(owner?cast?.cost??0:0)-old.hp),healed:u.healed-old.healed,
         shield:u.guard>old.guard,fall:old.hp>0&&!u.hp,revive:!old.revived&&u.revived};
     });
-    const result={turn:m.turn,kind,slot,before,view,actors,stopped,technique,chargeMove,
+    const result={turn:m.turn,kind,slot,before,view,actors,stopped,technique,chargeMove,...(legendName&&{legendName}),
+      shieldLoss:Math.max(0,before.shield-view.shield),minionLoss:Math.max(0,before.minions-view.minions),
       focus:Math.max(0,slot),reply:boss?m.event-1:-1,combo:kind==='combo',
       art:cast?.id??-1,arts:cast?.arts,damage:view.teamDamage-before.teamDamage,
-      defeated:!m.hp,rebirth:m.target===2&&!before.phase&&m.phase===1};
+      defeated:!m.hp,rebirth:m.target===2&&!before.phase&&m.phase===1&&(!m.legend||m.legend.stack>0)};
     before=view;
     return result;
   }
@@ -152,6 +160,7 @@ function recordActions(m:Match,history:History){
 }
 function actInOrder(G:World,s:Character,m:Match,z:number,t:number,history:History,cue:Preview|undefined,
   armed:Move|undefined,frames?:ReturnType<typeof recordActions>){
+  const observe=observeOath(m,msg=>write(m,msg));
   const sorted=ordered(m),q=m.moves,check=huntCheck(m);
   // A threshold crossed by a faster ally is a warning for next round.
   const specialAttack=t%3===0||surgeAt(m,t)||!!cue;
@@ -179,12 +188,13 @@ function actInOrder(G:World,s:Character,m:Match,z:number,t:number,history:Histor
     const before=lead.dealt;
     hit(m,lead,allies.reduce((v,u)=>v+u.atk,0)*(type===0?2:type===-1?.65:1.14),history,true);
     if(m.tally){m.tally.uses++;m.tally.damage+=lead.dealt-before}
-    if(type===1||type===5)for(const u of allies)heal(lead,u,.22*u.max);
+    if(type===1||type===5)for(const u of allies)heal(m,lead,u,.22*u.max);
     if(type===1)m.poison=3;
     if(type===2){m.shield=0;m.weaken=3}
     if(type===3){stop=true;lead.control++}
     if(type===4||type===5)for(const u of allies)u.guard+=Math.round(u.max*.25);
     write(m,comboName(m,s)+'发动');
+    observe?.('combo');
     frames?.add('combo',-2);
   }
   let aura=0,protector:Unit|undefined,cast:Cast|undefined;
@@ -232,10 +242,20 @@ function actInOrder(G:World,s:Character,m:Match,z:number,t:number,history:Histor
       }
     }
     const move=cue?.kind==='echo'?bossMoves(z)![cue.index]:armed;
-    if(!stop)retaliate(m,z,t,aura,protector,history,defense,m.combo?undefined:move,chargeMove,check);
-    else if(check)check.stopped=true;
+    const surge=surgeAt(m,t);
+    const pattern=z>=0&&m.legend?prepareWorld(m,stop,stop||!!chargeMove?.blocked||surge&&m.combo,
+      !!cue||surge,msg=>write(m,msg)):undefined;
+    // A motionless shell can still cross the time-based pressure gate.
+    if(pattern?.stagger&&!stop&&(t===6||t===11))write(m,'首领威压 · 攻击提高 '+(t===6?15:30)+'%');
+    if(!stop&&!pattern?.stagger)retaliate(m,z,t,aura,protector,history,defense,m.combo?undefined:move,chargeMove,check,pattern);
+    else if(check){
+      check.stopped=true;
+      const recoil=starRebound(m);
+      if(recoil){hit(m,m.team[m.hunt!.mark!]!,recoil,history);write(m,'万雷反噬 · '+recoil)}
+    }
+    observe?.('boss',-1,false,false,stop||!!chargeMove?.blocked||!!(surge&&m.combo));
     afterBoss=true;
-    frames?.add('boss',-1,undefined,stop,technique,chargeMove);
+    frames?.add('boss',-1,undefined,stop,technique,chargeMove,stop?undefined:pattern?.name);
   }
   const special=z===3&&(m.bossState?!!m.bossState.silence:t%3===1&&t>1);
   if(special&&m.bossState){
@@ -253,7 +273,7 @@ function actInOrder(G:World,s:Character,m:Match,z:number,t:number,history:Histor
     const book=(m.magic??m.archived)!;
     const debt=u.id<0&&book.kit?.echo?.owed;
     if(u.id<0){
-      if(check&&m.target===6)ongoing=ongoingHeroDamage(m);
+      if(observe||m.target===6&&(check||m.legend&&m.kind===4))ongoing=ongoingHeroDamage(m);
       cast=G.raidCast(book,u,m.hp,m.max,special,{
         turn:t,frozen,afterBoss,shield:m.shield,rage:m.phase>0,def:m.hunt?huntStats(m.hunt.realm,m.target,m.cap).def:m.rules===75?worldDefense(z):Math.round(m.power*.9),
         boss:m.kind!==3,elite:false,move:specialAttack||(!sorted&&!!chargedMove(m))
@@ -265,7 +285,7 @@ function actInOrder(G:World,s:Character,m:Match,z:number,t:number,history:Histor
         const slot=book.active.indexOf(cast.id);
         if(slot>=0)u.arts.counts[slot]!++;
       }
-      if(cast.heal)heal(u,u,cast.heal);
+      if(cast.heal)heal(m,u,u,cast.heal);
       if(cast.stun)seal(u);
       const title=cast.id===undefined?'普攻':G.spells[cast.id]!.name;
       if(cast.id!==undefined||cast.notes.length)write(m,'主角 · '+title+(cast.critical?'暴击':'')+' '+cast.notes.join(' · '));
@@ -283,12 +303,12 @@ function actInOrder(G:World,s:Character,m:Match,z:number,t:number,history:Histor
       // signature's role multiplier, revive, shield or control as well.
       dmg=u.atk*(signature?1.55:1);
       if(u.plan===2||u.plan===3){guard.guard+=Math.round(u.def*.7);dmg*=.92}
-      if(support&&signature){heal(u,low,low.max*(u.plan===6?.29:.14));dmg*=.65}
+      if(support&&signature){heal(m,u,low,low.max*(u.plan===6?.29:.14));dmg*=.65}
       if(u.role===1){protector=u;if(signature)guard.guard+=Math.round(u.max*.24)}
       if(u.role===2&&!special){
         const dead=m.team.find(v=>!v.hp&&!v.revived);
-        if(dead&&signature){dead.revived=true;heal(u,dead,dead.max*.33);write(m,user(u)+'起死回生')}
-        else heal(u,low,low.max*(signature?.31:.075));
+        if(dead&&signature){dead.revived=true;heal(m,u,dead,dead.max*.33);write(m,user(u)+'起死回生')}
+        else heal(m,u,low,low.max*(signature?.31:.075));
       }
       if(u.role===4){aura=.15;if(signature)for(const v of living)v.guard+=Math.round(v.max*.09)}
       if(signature){
@@ -305,7 +325,7 @@ function actInOrder(G:World,s:Character,m:Match,z:number,t:number,history:Histor
           u.response={guard:1-effect.protect,reflect:effect.reflect,thorns:0};
         dmg=dmg*effect.mul+effect.burn;
         ongoing=effect.burn>0;
-        if(effect.heal>0)heal(u,low,effect.heal,u.role===2);
+        if(effect.heal>0)heal(m,u,low,effect.heal,u.role===2);
         if(effect.guard>0)guard.guard+=Math.round(effect.guard);
         // Limit extra seals from the inherited spells across the whole team.
         if(effect.stun&&(t%3===0||cue)&&!heritageSeal){seal(u);heritageSeal=true}
@@ -313,7 +333,10 @@ function actInOrder(G:World,s:Character,m:Match,z:number,t:number,history:Histor
       if(entry.cast)write(m,user(u)+' · '+entry.name);
     }
     const dealt=hit(m,u,dmg*(1+aura+(m.weaken?.2:0)),history,u.plan===1);
+    if(dealt&&m.legend&&z>=0)worldContact(m,entry.cast,msg=>write(m,msg));
+    if(ongoing&&dealt&&m.kind===4&&m.target===6&&m.legend)m.legend.aux=1;
     if(check&&dealt){
+      starHit(m,check,afterBoss,entry.cast,dealt);
       if(afterBoss)check.late=true;else check.early=true;
       if(ongoing)check.dot=true;
     }
@@ -321,40 +344,43 @@ function actInOrder(G:World,s:Character,m:Match,z:number,t:number,history:Histor
       u.hp=0;
       write(m,'借命已尽 · 未能还命');
     }
+    observe?.('ally',slot,entry.cast,afterBoss,false,ongoing&&!!dealt);
     frames?.add('ally',slot,u.id<0?cast:undefined);
   }
   const first=alive(m)[0];
   if(m.hp&&first&&(m.poison||m.burn)){
     const dealt=hit(m,first,m.max*((m.poison?.015:0)+(m.burn?.018:0)),history);
+    if(dealt&&m.kind===4&&m.target===6&&m.legend)m.legend.aux=1;
     if(check&&dealt)check.dot=true;
     if(m.poison)m.poison--;if(m.burn)m.burn--;
+    observe?.('status',-1,false,afterBoss,false,!!dealt);
     frames?.add('status',-3);
   }
   if(!sorted)enemyTurn();
   return {stop,cast,technique,chargeMove,check};
 }
-function retaliate(m:Match,z:number,t:number,aura:number,protector:Unit|undefined,history:History,cast?:Defense,move?:Move,action?:ChargeMove,check?:HuntCheck){
+function retaliate(m:Match,z:number,t:number,aura:number,protector:Unit|undefined,history:History,cast?:Defense,move?:Move,action?:ChargeMove,check?:HuntCheck,pattern?:WorldAction){
   const live=alive(m),strong=t%3===0;
   const hunt=m.kind===4&&m.cap===huntRounds;
   const pressure=hunt?huntPressure(t,m.hp,m.max):m.rules!==undefined&&z>=0?(t>=11?30:t>=6?15:0):0;
   if(!hunt&&pressure&&(t===6||t===11))write(m,'首领威压 · 攻击提高 '+pressure+'%');
-  if(z===0){
+  if(z===0&&!pattern){
     if(t%4===1)m.minions=Math.round(m.max*.045);
     if(m.minions)m.hp=Math.min(m.max,m.hp+Math.round(m.max*.024));
   }
-  if(z===4&&t%3===1)m.shield=Math.round(m.max*.1);
-  if(z===1&&strong||z===5&&t%4===0){
+  if(z===4&&!pattern&&t%3===1)m.shield=Math.round(m.max*.1);
+  if(z===1&&strong&&pattern?.frost!==false||z===5&&t%4===0){
     live[t%live.length]!.frozen=1;
     if(z===5){m.charge=0;live[(t+1)%live.length]!.frozen=1}
   }
   // A full automatic combo blocks the telegraphed surge on this round.
-  const surge=surgeAt(m,t),all=strong||m.phase===2||surge;
+  const surge=surgeAt(m,t),all=strong||m.phase===2||surge||!!pattern?.all;
   // Even when interrupted, special turns never gain the plain-attack bonus.
   const ordinary=(m.rules===74||m.rules===75)&&m.moves&&!action&&!surge;
   const punish=hunt&&huntPunish(m,t),finale=hunt&&t===m.cap;
   // Raise the power of this action only. Keep the ordinary guard, armor,
   // intercept and seal paths and never grant an extra turn.
-  const scale=punish||finale?1.5:ordinary?(all?1.05:1.1):1;
+  const scale=punish||finale?1.5:ordinary?(all?1.05:1.1)*(pattern?.scale??1):pattern?pattern.scale:starStrike(m);
   const strikeCue=action?.kind==='strike'&&!action.blocked?action:undefined;
   const echo=action?.kind==='echo';
   const mark=m.hunt?.mark;
@@ -378,21 +404,25 @@ function retaliate(m:Match,z:number,t:number,aura:number,protector:Unit|undefine
     if(state)state.howl=2;
     write(m,'狼啸 · 接下来两次攻击威力 +18%');
   }
-  if(bite){m.bleed={slot:m.team.indexOf(target),turns:2};write(m,'撕咬 · '+user(target)+'流血两轮')}
+  if(bite){
+    m.bleed={slot:m.team.indexOf(target),turns:2};
+    if(m.legend)m.legend.stack=m.bleed.slot+1;
+    write(m,'撕咬 · '+user(target)+'流血两轮')
+  }
   const attack=m.rules===75&&m.moves?m.power*(1+stageRaise(m.moves.reached)/100):m.power;
   for(const v of live){
     const power=attack*(1+pressure/100)*(1+m.phase*.18)*(m.weaken?.77:1)*(1-aura)*(m.ward?.96:1)*(furious?1.18:1);
     const slot=m.team.indexOf(v);
-    let direct=all||target===v?Math.max(1,power*(all?.84:1.22)*scale-v.def):0;
+    let direct=scale&&(all||target===v)?Math.max(1,power*(all?.84:1.22)*scale-v.def):0;
     // One thunder strike replaces this target's share of the party hit.
-    if(mark===slot)direct=Math.max(direct,power*1.25-v.def,v.max*.19*power/attack);
+    if(mark===slot)direct=Math.max(direct,power*1.25*scale-v.def,v.max*.19*power*scale/attack);
     const selected=strikeCue?.targets.includes(slot);
     if(strikeCue&&selected){
       v.guard=Math.round(v.guard*.5);
       direct=Math.max(direct,strikeDamage(strikeCue,v,power));
     }
     const struck=!!move&&(move.aim==='all'||v===marked);
-    history[slot]!.hit=all||target===v||struck||!!selected;
+    history[slot]!.hit=!!scale&&(all||target===v)||struck||!!selected||pattern?.stalking===slot;
     if(!echo&&struck&&move.effect==='dispel'){
       v.guard=0;
       const book=m.magic??m.archived;
@@ -406,7 +436,8 @@ function retaliate(m:Match,z:number,t:number,aura:number,protector:Unit|undefine
     const divinity=v.id<0?(m.magic??m.archived)?.divinity:undefined;
     const extra=surge?Math.round(robeHit(divinity,v.max*(m.difficulty===2?.23:.15)*mitigation,v.max)):0;
     const bleed=m.bleed&&m.team[m.bleed.slot]===v?v.max*.035:0;
-    let strike=(direct+specialHit+bleed+(z===2?v.max*.035:0)+(z>=0&&m.minions?attack*.26:0))*mitigation;
+    const hazard=(pattern?.realm?v.max*.02:0)+(pattern?.stalking===slot?v.max*.045:0);
+    let strike=(direct+specialHit+bleed+hazard+(z===2?v.max*.035:0)+(z>=0&&m.minions?attack*.26:0))*mitigation;
     strike=robeHit(divinity,strike,v.max);
     const book=m.magic??m.archived;
     if(v.id<0&&book?.kit&&[1,2,7].includes(book.kit.artifact)){
@@ -431,6 +462,7 @@ function retaliate(m:Match,z:number,t:number,aura:number,protector:Unit|undefine
     }
     if(check&&v.guard>0&&Math.round(strike)>0)check.shielded=true;
     const lost=hurt(m,v,strike+(m.combo?0:extra));
+    if(check&&lost&&m.target===2)check.wounded=true;
     if(check&&mark===slot){
       // A slower healer can revive the target, but cannot undo this knockout.
       check.thunder=lost;
@@ -459,10 +491,20 @@ function retaliate(m:Match,z:number,t:number,aura:number,protector:Unit|undefine
   }
   if(surge)write(m,m.combo?'合击抵消天威':'天威降临 · 全队受创');
   if(z===3&&strong&&m.hp){
-    m.hp=Math.min(m.max,m.hp+total);
+    if(!pattern)m.hp=Math.min(m.max,m.hp+total);
     if(state){state.silence=true;write(m,'噬灵夺魄 · 下一轮全队封术')}
   }
-  if(move&&m.hp&&!echo)applyMove(m,move,marked,total);
+  if(move&&m.hp&&!echo){
+    applyMove(m,move,marked,total);
+    if(m.legend&&move.effect==='roots')syncRoots(m,msg=>write(m,msg));
+    if(m.legend&&move.effect==='bleed'&&marked.hp)m.legend.stack=m.team.indexOf(marked)+1;
+  }
+  if(pattern?.realm&&m.hp){
+    // Field attrition cannot finish the boss and grants no personal damage.
+    const loss=Math.min(m.hp-1,Math.round(m.max*.01));
+    m.hp-=loss;
+    write(m,'幽冥领域 · 魔尊损血 '+loss+'，全队承受额外伤害');
+  }
   if(action&&!action.blocked){
     if(others.length)write(m,(all?'同轮群攻':'同轮普攻')+' · '+others.join('、'));
     const label=echo?'余招':strikeCue?'杀招':'绝招';
@@ -470,7 +512,7 @@ function retaliate(m:Match,z:number,t:number,aura:number,protector:Unit|undefine
   }else if(move){
     write(m,move.name+' · '+(move.aim==='all'?'全队':user(marked))+' · 本轮伤害 '+total);
   }
-  if(check)write(m,stars[m.target]!.move+' · 伤害 '+total);
+  if(check)write(m,huntMove(m,t)+' · 伤害 '+total);
   if(punish)write(m,'追击 · '+user(target)+' · 伤害 '+total);
   if(finale)write(m,'七曜天陨 · 全队损血 '+total);
   if(strong&&z>=0)write(m,bosses[z]![2]+(action?' · 本轮合计损血 ':' · 伤害 ')+total);
@@ -504,7 +546,8 @@ export function resolveRound(G:World,s:Character,m:Match,capture=false){
   if(m.weaken)m.weaken--;
   if(armed?.effect!=='delay'||!technique||technique.blocked)m.charge=Math.min(3,m.charge+1);
   write(m,(stop?'封招成功 · ':'')+'敌方气血 '+(m.hp>start?'+':'−')+Math.abs(start-m.hp));
-  const finished=!m.hp||!alive(m).length||t>=m.cap;
+  const escaped=endOath(m,msg=>write(m,msg));
+  const finished=escaped||!m.hp||!alive(m).length||t>=m.cap;
   if(m.kind===4){
     endHuntRound(m,check,finished,msg=>write(m,msg));
     // Keep the warning or break in the last real action's snapshot. It is
@@ -527,6 +570,9 @@ export function resolveRound(G:World,s:Character,m:Match,capture=false){
       }else if(next?.kind==='echo')write(m,next.name+'余招蓄势 · 半威力，可打断');
     }
   }
+  if(z>=0&&m.oath?.phase&&frames?.steps.length){
+    frames.steps[frames.steps.length-1]!.view=actionView(m);
+  }
   const actors=m.team.map((u,i)=>{
     const prev=history[i]!,taken=u.taken-prev.taken;
     return {id:u.id,role:u.role,hp:u.hp,cast:prev.cast,
@@ -535,7 +581,7 @@ export function resolveRound(G:World,s:Character,m:Match,capture=false){
       healed:u.healed-prev.healed,shield:u.guard>prev.guard,fall:prev.hp>0&&!u.hp,revive:!prev.revived&&u.revived};
   });
   return {turn:t,technique,...(chargeMove&&{chargeMove}),combo:m.combo,focus:m.focus,reply:m.event-1,actors,stopped:stop,
-    art:cast?.id??(m.magic?-1:m.art),arts:cast?.arts,damage:before===undefined?Math.max(0,start-m.hp):m.teamDamage!-before,defeated:!m.hp,rebirth:z===2&&phase===0&&m.phase===1,
+    art:cast?.id??(m.magic?-1:m.art),arts:cast?.arts,damage:before===undefined?Math.max(0,start-m.hp):m.teamDamage!-before,defeated:!m.hp,rebirth:z===2&&phase===0&&m.phase===1&&(!m.legend||m.legend.stack>0),
     ...(frames&&{steps:frames.steps}),finished};
 }
 export type RoundEvent=ReturnType<typeof resolveRound>;

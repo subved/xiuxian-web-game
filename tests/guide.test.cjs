@@ -214,7 +214,9 @@ test('洞府设置展示与发布版本一致的摘要，更新按版本倒序�
   const versions=records.map(note=>note.querySelector('span').textContent);
   assert.equal(new Set(versions).size,versions.length);
   assert.deepEqual(versions,[...versions].sort((a,b)=>b.localeCompare(a,'en',{numeric:true})));
-  assert.match(current.textContent,/七宿悬赏.*30 轮.*七曜天陨.*追击/s);
+  assert.match(current.textContent,/速攻破阵.*两整轮.*遁走.*精彩观战.*按首领布阵.*保留手动偏好/s);
+  assert.match(records[versions.indexOf('V20.97')].textContent,/八位世界首领.*七宿悬赏.*精彩观战.*暂时关闭原快进/s);
+  assert.match(records[versions.indexOf('V20.96')].textContent,/七宿悬赏.*30 轮.*七曜天陨.*追击/s);
   assert.match(records[versions.indexOf('V20.95')].textContent,/七宿悬赏.*七曜星辰戒/s);
   assert.match(records[versions.indexOf('V20.94')].textContent,/身法.*轮流行动.*快进/s);
   for(let v=96;v>=55;v--)assert.ok(versions.includes('V20.'+v));

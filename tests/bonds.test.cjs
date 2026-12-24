@@ -115,10 +115,34 @@ test('八位世界首领每日共享三次，跨午夜续战不占第二天机�
   for(const kind of [1,2])assert.equal(B.begin(G,s,kind,7),false);
   assert.ok(B.begin(G,s,4,B.huntId(B.bossDay(s))));assert.equal(s.bonds.raid.team.length,5);
 });
+test('速攻未破阵时保留伤害档，遁走不占首胜，换人击破后只发一次首胜',()=>{
+  for(const i of [5,6]){
+    let s=require('./endgame.cjs').endgame(1);s.active.push(12);
+    for(const id of [0,2,5,6,7,9]){
+      B.meet(s,id);Object.assign(s.bonds.people[id],{points:800,chapter:8,lv:80,skill:6,gear:5});
+      if(id<7)assert.ok(B.join(s,id));
+    }
+    assert.ok(B.begin(G,s,0,i));
+    while(B.turn(G,s))s=restore(s);
+    const m=s.bonds.raid;
+    assert.equal(m.status,2);assert.equal(m.oath.phase,3);assert.equal(m.turn,m.oath.start+2);
+    assert.ok(!m.first&&m.earned>0&&m.team.some(u=>u.hp));
+    const medals=s.bonds.medals;
+    assert.equal(B.turn(G,s),false);assert.equal(s.bonds.medals,medals);
+    s.bonds.raid=null;
+    for(const id of [5,6,7,9])assert.ok(B.join(s,id));
+    assert.ok(B.begin(G,s,0,i));completeRaid(s);
+    assert.equal(s.bonds.raid.status,1);assert.ok(s.bonds.raid.first);
+    assert.equal(s.bonds.medals,medals+15+8*i);
+    s=restore(s);assert.equal(B.turn(G,s),false);assert.equal(s.bonds.medals,medals+15+8*i);
+  }
+});
 test('胜负和首胜奖励一次结算，所有首领均可击败，战报和阵容可恢复',()=>{
   for(let i=0;i<7;i++){
     let s=require('./endgame.cjs').endgame(1);s.active.push(12);
-    for(const id of [0,2,5,6]){
+    // Late bosses punish the old all-purpose lineup. Keep first-clear and
+    // replay assertions on a team that can actually complete this encounter.
+    for(const id of (i>=5?[0,2,7,9]:[0,2,5,6])){
       B.meet(s,id);Object.assign(s.bonds.people[id],{points:800,chapter:8,lv:80,skill:6,gear:5});
       assert.ok(B.join(s,id));
     }

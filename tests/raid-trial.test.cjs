@@ -63,7 +63,7 @@ test('正式战从首次有效伤害开始发勋章，按全队本体伤害另�
     assert.deepEqual(done,t);done.bonds.raid=null;assert.equal(B.worldRemaining(done),2);
   }
 });
-test('试炼落败保留实际伤害进度，护盾与小怪不计，朱雀涅槃保留原伤害但不发首胜',()=>{
+test('试炼落败保留实际伤害进度，护盾与小怪不计，旧版朱雀涅槃保留原伤害但不发首胜',()=>{
   const s=party();B.begin(G,s,0,6);
   const b=s.bonds,m=b.raid;
   m.shield=1e8;assert.ok(B.turn(G,s));assert.equal(m.hp,m.max);
@@ -76,7 +76,7 @@ test('试炼落败保留实际伤害进度，护盾与小怪不计，朱雀涅�
   assert.equal(b.medals,2*(1+Math.floor(pct*28)));assert.equal(b.shards,Math.floor(4*pct)+(pct>=.5?2:pct>=.1?1:0));
   assert.equal(reload(s).bonds.medals,b.medals);
   const t=party();B.begin(G,t,0,2);
-  const n=t.bonds.raid;
+  const n=t.bonds.raid;delete n.oath;delete n.legend;
   n.hp=Math.floor(n.max*.201);n.teamDamage=n.max-n.hp;n.team[0].dealt=n.teamDamage;n.team[0].atk=Math.round(n.max*.05);
   for(const u of n.team.slice(1))u.atk=1;
   B.turn(G,t);assert.equal(n.phase,1);
@@ -93,7 +93,7 @@ test('试炼落败保留实际伤害进度，护盾与小怪不计，朱雀涅�
 test('旧普通和绝境战斗按原血量续打，跨日新开正式战一律为试炼',()=>{
   for(const old of [0,2]){
     const s=party();assert.ok(B.begin(G,s,0,3));
-    const m=s.bonds.raid;m.cap=15;delete m.rules;delete m.moves;delete m.peak;delete m.teamDamage;delete m.magic;
+    const m=s.bonds.raid;m.cap=15;delete m.oath;delete m.legend;delete m.rules;delete m.moves;delete m.peak;delete m.teamDamage;delete m.magic;
     if(!old){delete m.difficulty;delete m.drill;delete m.tally}
     else m.difficulty=old;
     m.max=m.hp=Math.round(1.099**45*(1580+3*75))*B.healthScale[old];

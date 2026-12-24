@@ -257,7 +257,15 @@
         case '青帝回天':seal(p,jade,62);forest(p,true);glow(0,-35,48,jade,.58);break;
         case '惊雷诀':lightning(p,purple);break;
         case '玄武印':shield(p,gold,false);seal(-p,aqua,64);break;
-        case '九霄雷狱':seal(-p,purple,67);for(let j=-1;j<=1;j++)group(j*42,14*Math.sin(a+j),.76,0,()=>lightning(p+j/9,j?purple:aqua));break;
+        case '九霄雷狱':
+          seal(-p,purple,67);
+          for(let j=-1;j<=1;j++){
+            // The staggered bolts have their own lifetimes. The trailing
+            // bolt starts one ninth later and cannot paint a negative radius.
+            const local=p+j/9;
+            if(local>0&&local<1)group(j*42,14*Math.sin(a+j),.76,0,()=>lightning(local,j?purple:aqua));
+          }
+          break;
         case '镇岳印':peaks(p,false);break;
         case '天罡震岳':peaks(p,true);ring(77*q,gold,3);break;
         case '潮生诀':tide(p);break;

@@ -105,7 +105,7 @@ test('所有组队玩法及切磋都只用战前配置。旧操作不能影响�
 test('旧版进行中的战斗只补一次配置。保留出战顺序、冷却、血线、已扣次数与累计伤害',()=>{
   const s=hero();ally(s);G.start(s,0);s.run.rules=57;delete s.run.fighter;
   B.begin(G,s,0,5);const m=s.bonds.raid;
-  m.rules=64;m.cap=15;m.power=B.v64WorldPower(5);m.max=B.previousWorldHP(5);m.hp=Math.floor(m.max*.63);
+  delete m.oath;delete m.legend;m.rules=64;m.cap=15;m.power=B.v64WorldPower(5);m.max=B.previousWorldHP(5);m.hp=Math.floor(m.max*.63);
   m.team[0].dealt=m.teamDamage=m.max-m.hp;m.turn=3;
   Object.assign(m.moves,{style:-1,potency:0,reached:1});
   const {active,sect,factors,cd}=m.magic;cd[4]=2;m.magic={active,sect,factors,cd};m.auto=false;
@@ -169,7 +169,7 @@ test('V20.64 御灵旧战斗及 V20.65 中途续档只还原一次，保留原�
     if(pill){s.paths.medicine[6]=1;assert.equal(X.drink(s,6),'')}
     const full=X.petAttack(s);
     assert.ok(B.begin(G,s,0,5,0,drill));const m=s.bonds.raid;
-    m.rules=64;m.cap=15;m.power=B.v64WorldPower(5);m.max=B.previousWorldHP(5);m.hp=Math.round(m.max*.61);
+    delete m.oath;delete m.legend;m.rules=64;m.cap=15;m.power=B.v64WorldPower(5);m.max=B.previousWorldHP(5);m.hp=Math.round(m.max*.61);
     m.turn=3;m.charge=3;m.team[0].dealt=m.teamDamage=m.max-m.hp;
     Object.assign(m.moves,{style:4,potency:0,reached:1});
     const {sect,active,factors,cd,kit}=m.magic;

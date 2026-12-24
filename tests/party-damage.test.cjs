@@ -47,7 +47,7 @@ test('八位世界首领同一血量与攻击，2～5 人均可试阵，血量�
 });
 test('旧双人战斗带应变功法续打，不重算血量、不重复扣次，新开试阵固定满血',()=>{
   const s=team();s.known.fill(1);s.active=[0,1];B.begin(G,s,0,0);
-  const m=s.bonds.raid;m.cap=15;delete m.rules;delete m.moves;m.magic.reaction={id:2,when:3};
+  const m=s.bonds.raid;m.cap=15;delete m.oath;delete m.legend;delete m.rules;delete m.moves;m.magic.reaction={id:2,when:3};
   m.max=Math.round(3*Math.round(1.099**18*1580)*.75);m.hp=m.max-100;
   m.teamDamage=m.team[0].dealt=100;m.power=Math.round(1.099**18*38);
   const t=reload(s),b=t.bonds;
@@ -91,15 +91,15 @@ test('治疗后再次打出的本体伤害累计。打盾与树卫不计，合�
   assert.deepEqual([s.bonds.medals,s.bonds.shards],[2*(1+expected),expected+(B.progress(m)>=.5?2:B.progress(m)>=.1?1:0)]);
   assert.equal(completeRaid(s),false);assert.deepEqual(reload(s),s);
 });
-test('涅槃可使累计超过一条血，满额仍需击败才有首胜。承接历史战斗最高进度',()=>{
+test('旧版涅槃可使累计超过一条血，满额仍需击败才有首胜。承接历史战斗最高进度',()=>{
   const s=team(2,36);B.begin(G,s,0,2);
-  const m=s.bonds.raid;m.team[1].atk=2*m.max;m.team[0].atk=100;
+  const m=s.bonds.raid;delete m.oath;delete m.legend;m.team[1].atk=2*m.max;m.team[0].atk=100;
   // 沈清霜 now lands the first blow. The hero damages the reborn target.
   B.turn(G,s);
   assert.ok(m.hp>0&&m.teamDamage>m.max);assert.equal(B.progress(m),1);expireRaid(s);
   assert.deepEqual([s.bonds.medals,s.bonds.shards,s.bonds.victories],[26,6,0]);
   const old=team();B.begin(G,old,0,0);const prior=old.bonds.raid;
-  prior.cap=15;delete prior.rules;delete prior.moves;delete prior.magic;delete prior.teamDamage;
+  prior.cap=15;delete prior.oath;delete prior.legend;delete prior.rules;delete prior.moves;delete prior.magic;delete prior.teamDamage;
   prior.hp=prior.max=3*Math.round(1.099**18*1580);prior.peak=7000;prior.earned=1;
   const t=reload(old);B.turn(G,t);
   const next=t.bonds.raid;

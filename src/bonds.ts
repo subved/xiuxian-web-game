@@ -1,3 +1,5 @@
+import {oathGuide,oathInfo,validOath} from './combat/oath';
+import {bossGuide,bossTell,validLegend} from './combat/legend';
 import * as Letters from './affinity/memories';
 import * as R from './affinity/roster';
 import * as M from './affinity/model';
@@ -139,7 +141,7 @@ function validFight(m:M.Match,b:M.Bonds){
     num(u.hp,u.max)&&num(u.max)&&u.max>0&&num(u.plan,6)&&num(u.role,7)&&typeof u.revived==='boolean'&&
     [u.atk,u.def,u.skill,u.dealt,u.taken,u.healed,u.control,u.guard,u.frozen].every(n=>num(n)))&&unique(m.team.map(u=>u.id))&&
     (hunt?P.validHuntFight(m)&&P.validHuntResult(m,b):m.hunt===undefined&&m.huntPrize===undefined)&&
-    validArts(m)&&(!m.moves||validCharges(m,m.moves));
+    validLegend(m)&&validOath(m)&&validArts(m)&&(!m.moves||validCharges(m,m.moves));
 }
 function validatePartners(b:M.Bonds,clock:number){
   const valid=(m:M.Marriage)=>num(m.wedding,clock)&&typeof m.dual==='boolean'&&num(m.home,2)&&
@@ -180,6 +182,7 @@ function validate(s:M.Character){
        book.times[i]&&(!v||v>book.times[i]!))))return false;
   if(b?.raid?.formation!==undefined&&s.paths.floor!==81)return false;
   if(b?.wolfBest!==undefined&&!num(b.wolfBest,P.worldRounds,1))return false;
+  if(b?.autoPlans!==undefined&&!num(b.autoPlans,3,1))return false;
   if(b?.worldLesson!==undefined&&b.worldLesson!==true)return false;
   if(b?.worldUsed!==undefined&&(b.worldDay<0||!num(b.worldUsed,M.worldLimit,1)))return false;
   if(b?.seen!==undefined&&(!b.seen||!num(b.seen.mail,b.serial)||!num(b.seen.letters,2**Letters.totalLetters-1)||
@@ -262,4 +265,4 @@ export function equip(s:M.Character&{bag:{id:number;locked:boolean;q:number;forg
   s.bag.splice(s.bag.indexOf(item),1);p.gear=Math.min(10,p.gear+1+Number(item.q>=3));p.acts|=1<<12;M.add(p,10);return true;
 }
 Object.assign(globalThis,{YunBonds:{...R,...M,...C,...P,...Letters,stories,interludes,validate,reconcile,trainingPrices,skillPrice,levelPrice,spend,equip,
-  companionInfo,companionEffect}});
+  companionInfo,companionEffect,bossGuide,bossTell,oathGuide,oathInfo}});

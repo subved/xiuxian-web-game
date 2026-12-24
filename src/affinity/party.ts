@@ -1,3 +1,5 @@
+import {bossPlans} from './boss-plans';
+export {bossPlans,usesBossPlan,setBossPlan} from './boss-plans';
 import {openingDelay} from '../combat/companion';
 import {roster,links,strategies} from './roster';
 import {add,bit,bonds,bossDay,worldRemaining,worldLimit,teamLevel,type Character,type World,type Unit,type Match,type Friend} from './model';
@@ -97,10 +99,13 @@ export function begin(G:World,s:Character,kind:number,target:number,legacyLevel=
       dealt:0,taken:0,healed:0,control:0,guard:0,revived:false,frozen:0};
   }
   const team=[unit(-1,st.hp,st.atk,st.def,0,0)];
-  for(const i of ids){
+  // Snapshot only the effective plan. Tower formations and friendly
+  // matches are never configured by the two boss preferences.
+  const plans=world||kind===4?bossPlans(s,kind,target):ids.map(i=>b.strategy[i]!);
+  for(const [slot,i] of ids.entries()){
     const p=b.people[i]!,r=roster[i]!,lvl=teamLevel(s,i);
     const power=1.099**Math.min(s.lv+6,lvl),scale=(.85+r.apt/500+p.points/4000+p.gear*.035+p.skill*.045);
-    team.push(unit(i,(r.role===1?340:210)*power*scale,(26+2.5*lvl)*power*scale,7*power*scale,r.role,b.strategy[i]!,p));
+    team.push(unit(i,(r.role===1?340:210)*power*scale,(26+2.5*lvl)*power*scale,7*power*scale,r.role,plans[slot]!,p));
   }
   const lv=kind===0?bossLevel(target):kind===3?teamLevel(s,target):s.lv;
   const base=1.099**lv;
@@ -120,6 +125,8 @@ export function begin(G:World,s:Character,kind:number,target:number,legacyLevel=
     m.teamDamage=0;
     if(hunt)m.hunt=hunt;else m.moves={reached:0,used:0,broken:0};
     m.bossState={initiative:true};
+    m.oath={phase:0,start:0,score:0,aux:0};
+    m.legend={kind:(hunt?10:0)+target,stack:0,phase:0,aux:0};
   }
   b.raid=m;
   if(kind===0&&!drill){

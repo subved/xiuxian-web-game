@@ -35,7 +35,7 @@ function corrupt(s,fields){
 test('普攻与群攻只在普通轮扣防前增加 10% 和 5%，天威、合击打断轮不增伤',()=>{
   for(const rules of [70,74,75]){
     const s=fight(1),m=s.bonds.raid;m.rules=rules;
-    if(rules<75)m.power=B.v74WorldPower(m.target);
+    if(rules<75){delete m.oath;delete m.legend;m.power=B.v74WorldPower(m.target)}
     for(const u of m.team)u.def=400;
     const hit=(factor,bonus=0)=>Math.round(m.power*factor*(1+(rules>=74?bonus:0))-400);
     assert.equal(tick(s).actors[1].taken,hit(1.22,.10));
@@ -199,13 +199,13 @@ test('天威顺延余招，余招可被单封，优先施放的血量招会取�
 test('玄武每人每轮累计反震上限 12%，旧局仍用原反震，旧局与试剑台都不生成杀招',()=>{
   for(const rules of [70,74,75]){
     const s=fight(4),m=s.bonds.raid;m.rules=rules;
-    if(rules<75)m.power=B.v74WorldPower(m.target);
+    if(rules<75){delete m.oath;delete m.legend;m.power=B.v74WorldPower(m.target)}
     const h=m.team[0];h.hp=h.max=1e5;h.atk=1e5;m.shield=1e7;m.charge=3;
     const e=tick(s);
     if(rules>=74)assert.equal(e.actors[0].taken,12000);
     else assert.ok(e.actors[0].taken>12000);
   }
-  const s=fight(1,[6]),m=s.bonds.raid;m.rules=70;m.power=B.v74WorldPower(1);
+  const s=fight(1,[6]),m=s.bonds.raid;delete m.oath;delete m.legend;m.rules=70;m.power=B.v74WorldPower(1);
   tick(s);lower(m);tick(s);assert.ok(tick(s).technique.blocked);assert.equal(m.moves.echo,undefined);
   const old=reload(s);
   while(!old.bonds.raid.status){

@@ -102,14 +102,16 @@ test('V20.65 新战斗对照，70 组挂机、280 场试炼与 2520 个结算回
   });
 });
 for(const fps of [30,60])for(const quick of [false,true]){
-  test('首领反击逐轮可见，保留画布、队伍与控件 '+fps+' FPS '+(quick?'快进':'常速'),()=>{
+  test('首领反击逐轮可见，保留画布、队伍与控件 '+fps+' FPS '+(quick?'精彩观战':'常速'),()=>{
     const t=setup(fps,[3,5],quick?3:1),{click,get,tick,scene}=t;
     click('prep',6);click('begin',6);
+    assert.equal(get('[data-a=y-pace]').textContent,'精彩观战');
+    if(!quick)click('pace');
     const sky=get('.partySky'),line=get('.yLineup'),label=get('#yComboLabel');
     assert.ok(label);assert.equal(get('[data-a="y-fast"]'),null);
     tick(2900);assert.equal(sky.width,810);assert.equal(sky.height,405);
     assert.equal(label,get('#yComboLabel'));
-    finishScene(t,quick?56000:120000);
+    finishScene(t,quick?76000:120000);
     assert.equal(t.events.length,30);assert.ok(t.events.some(e=>e.combo));
     assert.equal(get('#yRound').textContent,'第 30 / 30 轮');
     const strikes=t.events.filter(e=>e.reply>=0);
@@ -290,10 +292,11 @@ test('五人按身法逐个施法，主角出手后刷新冷却，战报逐招�
   }
 });
 
-test('二至五人，常速和快进逐帧最多一个出招者，首领按身法穿插',()=>{
+test('二至五人，常速和精彩观战逐帧最多一个出招者，首领按身法穿插',()=>{
   for(const size of [2,3,4,5])for(const speed of [1,3]){
     const t=setup(30,[12,6,13],speed,true,size);
     t.click('rehearse',6);t.click('sim',6);
+    if(speed===1)t.click('pace');
     const {names,order}=watchOpening(t);
     assert.equal(t.events[0].actors.length,size);
     assert.equal(names.length,size);
@@ -301,10 +304,11 @@ test('二至五人，常速和快进逐帧最多一个出招者，首领按身�
   }
 });
 
-test('常速和快进的招式、飘字与气血同步，省电和减少动态保留每次施法',()=>{
+test('常速和精彩观战的招式、飘字与气血同步，省电和减少动态保留每次施法',()=>{
   for(const profile of [{},{eco:true},{reduced:true}])for(const speed of [1,3]){
     const t=setup(30,[12,6,13],speed,true,5,profile),{get,click}=t;
     click('rehearse',6);click('sim',6);
+    if(speed===1)click('pace');
     const damage=()=>Array.from(get('.yStrikes').querySelectorAll('span:not([hidden])')).some(el=>el.textContent.startsWith('−'));
     waitUntil(t,()=>get('.yCastName:not([hidden])'));
     if(speed===1){
@@ -334,6 +338,36 @@ test('开场和杀招预警时查看战况，返回后保留剩余时间，不�
   assert.equal(get('#yTell').hidden,false);
   assert.equal(get('#yTell').textContent,warning);
   waitUntil(t,()=>events.length===turn+1,850);
+  assert.equal(get('#yTell').hidden,false);
+  assert.equal(get('#yTell').textContent,warning);
+  waitUntil(t,()=>get('.yOrder .acting')?.dataset.slot==='-1');
+  assert.equal(get('#yTell').hidden,false,'首领蓄力至命中前持续提示');
+  waitUntil(t,()=>get('#yTell').hidden);
+  assert.equal(get('.yOrder .acting')?.dataset.slot,'-1');
+  assert.ok(get('.yCurrent strong').textContent);
+  assert.equal(get('.yActorNote').textContent,get('.yRaidTicker span').textContent);
+});
+
+test('七宿依次播放破招前后手，当前机制与破招结论同步，观战切换不改挂机速度',()=>{
+  const t=setup(60,[12,6,13],3,true),{get,click,state}=t;
+  click('starHunt');const id=B.huntInfo(state()).id;
+  assert.ok(get('.yStarSky').textContent.includes(B.bossGuide(4,id)));
+  click('starStart',id);
+  assert.equal(get('[data-a=y-pace]').textContent,'精彩观战');
+  assert.doesNotMatch(get('#yFightInfo').textContent,/快进/);
+  waitUntil(t,()=>!get('#yTell').hidden,12000);
+  const next=get('#yTell strong').textContent;
+  assert.ok(next.includes(B.stars[id].move));
+  assert.ok(get('.yMoment>b').textContent);
+  waitUntil(t,()=>t.events.length===3);
+  assert.equal(get('#yTell').hidden,false);
+  assert.match(get('#yTell strong').textContent,/本轮|锁定/);
+  click('pace');
+  assert.equal(get('[data-a=y-pace]').textContent,'常速');
+  assert.equal(state().speed,3);
+  waitUntil(t,()=>/破招成功|未能破招/.test(get('.yCurrent strong').textContent));
+  assert.equal(t.events.length,3);
+  assert.ok(get('.yCurrent span').textContent.includes(B.stars[id].move));
 });
 
 test('首领蓄势期间倒下的同伴保持倒地，画面与阵容气血一致',()=>{
@@ -355,14 +389,17 @@ test('首领蓄势期间倒下的同伴保持倒地，画面与阵容气血一�
   }
 });
 
-test('观战中切换快进和打开战况，保留当前动作，命中时更新气血和冷却',()=>{
+test('观战中切换精彩观战和打开战况，保留当前动作，命中时更新气血和冷却',()=>{
   const t=setup(60,[12,6,13],1,true),{click,tick,events,audio,get}=t;
   click('rehearse',6);click('sim',6);
+  assert.equal(get('[data-a=y-pace]').textContent,'精彩观战');
+  click('pace');
+  assert.equal(get('[data-a=y-pace]').textContent,'常速');
   during(t,1,4,40);
   assert.equal(get('.yGates>i').style.width,'100%');
   assert.equal(get('.yHeroArts b').textContent,'就绪');
   click('pace');
-  assert.equal(get('[data-a=y-pace]').textContent,'快进');
+  assert.equal(get('[data-a=y-pace]').textContent,'精彩观战');
   assert.equal(audio.rounds.length,1);
   tick(180);assert.notEqual(get('.yGates>i').style.width,'100%');
   click('details');
@@ -371,7 +408,7 @@ test('观战中切换快进和打开战况，保留当前动作，命中时更�
   assert.equal(audio.rounds.length,1);assert.equal(events.length,1);
   click('close');during(t,1,0,20);
   assert.equal(get('.yHeroArts b').textContent,'就绪');
-  tick(95);assert.equal(get('.yHeroArts b').textContent,'2轮');
+  tick(120);assert.equal(get('.yHeroArts b').textContent,'2轮');
   assert.deepEqual(audio.rounds.map(([a])=>a.slot),[4,1,0]);
   assert.deepEqual(audio.rounds.map(([a])=>a.fast),[false,true,true]);
   during(t,1,-1,10);

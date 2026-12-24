@@ -184,7 +184,7 @@ test('寒甲只挡第一次直接攻击，后手行动不会重置，朱雀的�
 
 test('旧战斗结算顺序保留，非法身法标记和伪造的跨轮效果被拒绝',()=>{
   const s=raid(6),m=s.bonds.raid;
-  delete m.bossState.initiative;
+  delete m.oath;delete m.legend;delete m.bossState.initiative;
   assert.deepEqual(order(next(reload(s))),[0,1,2,3,4,-1]);
   m.bossState.initiative=1;assert.throws(()=>reload(s));
   m.bossState.initiative=true;next(s);

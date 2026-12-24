@@ -70,7 +70,7 @@ test('第 30 轮击败狼王和天龙按胜利结算，最快记录和首胜奖�
 });
 test('旧版十五轮战斗沿用其开战数值和次数，下一场才换新规则，混用两版数据不能读档',()=>{
   const s=party();assert.ok(B.begin(G,s,0,6));const m=s.bonds.raid;
-  m.rules=65;m.cap=15;m.max=m.hp=B.v65WorldHP(6);m.power=B.v65WorldPower(6);
+  delete m.oath;delete m.legend;m.rules=65;m.cap=15;m.max=m.hp=B.v65WorldHP(6);m.power=B.v65WorldPower(6);
   for(let j=0;j<10;j++)assert.ok(B.turn(G,s));
   const t=reload(s);completeRaid(t);assert.equal(t.bonds.raid.turn,15);
   assert.deepEqual(reload(t),t);assert.equal(B.worldRemaining(t),2);

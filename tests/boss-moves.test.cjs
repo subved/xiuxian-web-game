@@ -34,6 +34,8 @@ test('八位首领十六种绝招，二至五人血量与攻击相同，跨两�
       let s=trial(id,size),m=s.bonds.raid;
       assert.equal(m.power,B.worldPower(id));assert.ok(m.power>B.previousWorldPower(id));
       assert.equal(m.max,B.worldHP(id));assert.equal(B.chargedMove(m),undefined);
+      // Isolate the V20.97 charge queue, without the later two-turn escape.
+      delete m.oath;
       lower(m,29);
       assert.equal(tick(s).technique,undefined);
       assert.deepEqual([m.moves.reached,m.moves.used],[2,0]);
@@ -50,7 +52,7 @@ test('八位首领十六种绝招，二至五人血量与攻击相同，跨两�
             // A healer acting after the boss can already have lifted the ice.
             assert.equal(m.team[0].frozen,size===3||size===5?0:1);
           }
-          if(id===4)assert.ok(m.shield);
+          if(id===4){assert.equal(m.legend.phase,1);assert.equal(m.shield,0)}
           if(id===5)assert.equal(m.charge,1);
           if(id===8)assert.equal(m.bleed.turns,2);
         }
@@ -75,8 +77,8 @@ test('伤害实际扣到本体才越线，回血不重置，最后一击不会�
   assert.equal(B.chargedMove(m),undefined);
   assert.ok(ev.actors.every(a=>a.taken===0));
 });
-test('朱雀涅槃前记下血线，回复后跨过同一血线也不会重复释放',()=>{
-  let s=trial(2);const m=s.bonds.raid;
+test('旧版朱雀涅槃前记下血线，回复后跨过同一血线也不会重复释放',()=>{
+  let s=trial(2);const m=s.bonds.raid;delete m.oath;delete m.legend;
   lower(m,20);tick(s);
   assert.ok(m.hp>m.max*.3);assert.equal(m.phase,1);assert.equal(m.moves.reached,2);
   s=reload(s);tick(s);tick(s);
@@ -102,7 +104,7 @@ test('天威优先，绝招顺延。合击只打断当前绝招，中途读档�
 test('合击仍可打断冻结，旧版战斗的单次封招仍可打断吸血',()=>{
   const s=trial(1),m=s.bonds.raid;lower(m,64);tick(s);m.charge=3;m.auto=true;
   assert.equal(tick(s).technique.blocked,true);assert.equal(m.team[0].frozen,0);
-  const older=trial(3,2,6);older.bonds.raid.rules=70;older.bonds.raid.power=B.v74WorldPower(3);
+  const older=trial(3,2,6);delete older.bonds.raid.oath;delete older.bonds.raid.legend;older.bonds.raid.rules=70;older.bonds.raid.power=B.v74WorldPower(3);
   const t=reload(older),r=t.bonds.raid;
   lower(r,29);tick(t);tick(t);
   // 洛凝月在第三轮施法封招。
@@ -112,7 +114,7 @@ test('合击仍可打断冻结，旧版战斗的单次封招仍可打断吸血',
 test('旧规则 56 按原攻击续战，没有补发招式，试剑台和变阵也没有首领血线',()=>{
   for(const id of B.worldIds){
     const s=trial(id),m=s.bonds.raid;
-    m.rules=56;m.cap=15;m.max=m.hp=B.previousWorldHP(id);m.power=B.previousWorldPower(id);delete m.moves;
+    delete m.oath;delete m.legend;m.rules=56;m.cap=15;m.max=m.hp=B.previousWorldHP(id);m.power=B.previousWorldPower(id);delete m.moves;
     lower(m,25);const t=reload(s);
     for(let k=0;k<4;k++)assert.equal(tick(t).technique,undefined);
     assert.deepEqual(reload(t),t);
@@ -160,7 +162,7 @@ test('出战预览、气血刻度、蓄势文本、自动打断和战报一致',
   assert.match(q.document.querySelector('.yControls .yReport').textContent,/首领绝招.*成功施放 0 次.*被打断 1 次.*已蓄势未出手 0 次/);
 });
 
-test('新版续战显示已锁定的道友，切换观战速度、收起和重进不改变战果',()=>{
+test('新版续战显示已锁定的道友，切换观战模式、收起和重进不改变战果',()=>{
   const s=trial(3,5),m=s.bonds.raid;
   m.turn=6;m.team[2].healed=100000;tick(s);
   assert.deepEqual(m.moves.lock,[2]);
@@ -186,7 +188,7 @@ test('新版续战显示已锁定的道友，切换观战速度、收起和重�
 });
 
 test('进行中的 70 版首领战不显示新抗封、定时杀招或新版全屏控件',()=>{
-  const s=trial(6),m=s.bonds.raid;m.rules=70;m.power=B.v74WorldPower(6);m.turn=7;
+  const s=trial(6),m=s.bonds.raid;delete m.oath;delete m.legend;m.rules=70;m.power=B.v74WorldPower(6);m.turn=7;
   const p=ui({[key]:JSON.stringify(s)});p.click('#worldHome');
   assert.ok(p.document.querySelector('#allianceStage'));
   assert.equal(p.document.querySelector('.yBossScreen,#yWard,[data-a=y-pace]'),null);

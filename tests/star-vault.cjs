@@ -69,6 +69,7 @@ function simulate(count){
   }
   return {count,results,realms};
 }
+module.exports={choose,simulate};
 if(require.main===module){
   const out=simulate(Number(process.argv[2]||48));
   if(process.argv.includes('--json'))console.log(JSON.stringify(out));

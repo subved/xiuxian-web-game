@@ -32,7 +32,8 @@ test('七宿按本周日程预览，只可开战今日星宿，换人后按身�
   for(const [id,star] of B.stars.entries()){
     p.click('starView',id);
     assert.ok(text(p,'.yStarBoss').includes(star.move));
-    assert.ok(text(p,'.yStarSky').includes(star.hint));
+    const guide=B.bossGuide(4,id);
+    assert.ok(guide&&text(p,'.yStarSky').includes(guide));
     assert.equal(!!get(p,'[data-a=y-starStart]'),id===h.id);
     assert.deepEqual(all(p,'.yStarOrder b').map(el=>+el.textContent),B.huntOrder(id,[-1,...s.bonds.party]).map(el=>el.speed));
   }
@@ -168,6 +169,7 @@ test('读档后会预告第 28 轮追击和第 30 轮全队重击，旧局不显
   assert.ok(!get(p,'#yTell').hidden);
   assert.match(text(p,'#yTell'),/七曜天陨.*全队/);
   const old=B.huntStats(h.realm,h.id,12);
+  delete m.oath;delete m.legend;
   Object.assign(m,{turn:11,cap:12,hp:old.hp,max:old.hp,power:old.power,teamDamage:0});m.team[0].dealt=0;
   p=show();
   assert.ok(get(p,'#yTell').hidden);

@@ -85,7 +85,7 @@ export function validHuntResult(m:Match,b:Bonds){
   if(!h||h.day!==m.when||h.realm!==m.hunt?.realm||m.target!==huntId(h.day)||m.first||m.earned||
     !m.auto||m.team.length<2||m.teamDamage!==m.team.reduce((sum,u)=>sum+u.dealt,0))return false;
   if(!m.status)return p===undefined&&m.turn<m.cap&&m.hp>0&&m.team.some(u=>u.hp>0);
-  if(!p||!m.turn||m.status!==(m.hp?2:1)||m.hp&&m.turn<m.cap&&m.team.some(u=>u.hp>0)||
+  if(!p||!m.turn||m.status!==(m.hp?2:1)||m.hp&&m.turn<m.cap&&m.team.some(u=>u.hp>0)&&m.oath?.phase!==3||
     h.best<m.teamDamage/m.max||h.peaks[m.target]!<m.teamDamage||(!m.hp&&!bit(h.wins,m.target)))return false;
   const limit=huntLoot(h.realm,h.best,h.choice);
   return amounts.every(k=>nat(p[k],limit[k]))&&p.index===(p.ore?limit.index:-1)&&

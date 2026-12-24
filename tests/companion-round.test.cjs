@@ -184,7 +184,7 @@ test('五人队中途改选传承、提升好感和精进只影响下一场，�
 test('旧五人战斗保持原技能节奏和次数，结束后才启用新技能',()=>{
   const s=party(),m=start(s,6,false);
   for(const u of m.team)delete u.arts;
-  delete m.bossState;
+  delete m.oath;delete m.legend;delete m.bossState;
   tick(s);
   const saved=reload(s);
   for(const ids of [[10],[12],[20,2]]){

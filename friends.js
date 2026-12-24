@@ -9,6 +9,9 @@ function create({G,read,travelPanel,travelScene,markSection,btn,popup,close,noti
   const waiting=(v,k)=>v===1&&B.canReadMemory(read(),k);
   const dayKey=()=>key+'.world.'+Number(read().created||0);
   let page=0,selected=0,filter=0,tab=0,detail=0,changed=true,lastTime=0,until=0,fast=false,dispose,stage,owner;
+  // The raid display is independent of dungeon speed. Keep the preference
+  // for this session only; playback state is never part of the saved match.
+  let highlights=true,watch;
   const act=(k,t,id=0,cl='',off=false)=>btn('y-'+k,t,'yBtn '+cl,id,off);
   // Both versions share the same objective and one-time reward. Check the
   // visible button again before handling it, including gift crafting and replays.
@@ -771,7 +774,59 @@ function create({G,read,travelPanel,travelScene,markSection,btn,popup,close,noti
        (b.ascend===2?row('仙界 · 云外来客','司命与云梦瑶在云阶尽头相迎。',act('epilogue','重温')):''));
   }
   // Selection is presentation state. An active raid keeps its own frozen lineup.
-  let focusedMember=-1,replacingMember=-1;
+  let focusedMember=-1,replacingMember=-1,teamPlanKind=0;
+  function planChoice(action,id,title,selected){
+    return `<button type="button" data-a="y-${action}" data-id="${id}" aria-pressed="${selected}">${title}</button>`;
+  }
+  // The preview and the battle use the same party order, including after
+  // a substitution. The hero has a spell loadout rather than a strategy.
+  function bossPlan(kind,id){
+    const s=read(),b=data();
+    if(!b.party.length)return '';
+    const auto=B.usesBossPlan(s,kind),plans=B.bossPlans(s,kind,id);
+    const members=b.party.map((member,i)=>
+      `<span data-member="${member}" data-plan="${plans[i]}"><b>${N[member].name}</b>${B.strategies[plans[i]]}</span>`).join('');
+    const scope=kind===4?'七宿悬赏':'世界首领与试阵';
+    const note=b.raid&&!b.raid.status?'本场已锁定，下场生效':
+      auto?'保留个人偏好，队员不变':'可在仙盟逐人调整战术';
+    return `<section class="yBossPlan" data-kind="${kind}" data-target="${id}">
+      <div class="yPlanBar" role="group" aria-label="${scope}的战术">
+        ${planChoice('bossPlan',kind*10,'战术偏好',!auto)}${planChoice('bossPlan',kind*10+1,'按首领布阵',auto)}
+      </div>
+      <div class="yPlanMembers" aria-live="polite">${members}</div>
+      <small>${scope} · ${note}</small>
+    </section>`;
+  }
+  function teamPlans(s){
+    if(!data().party.length)return '';
+    const world=worldSelection(),hunt=B.huntInfo(s);
+    const star=fromHunt&&starDay===hunt.day&&starId>=0?starId:hunt.id;
+    return `<div class="yPlanKinds" role="group" aria-label="切换布阵预览">
+      ${planChoice('planKind',0,'世界 · '+B.bosses[world][0],teamPlanKind===0)}
+      ${planChoice('planKind',4,'七宿 · '+B.stars[star].name,teamPlanKind===4)}
+    </div>`+bossPlan(teamPlanKind,teamPlanKind===4?star:world);
+  }
+  function switchPlan(code,button){
+    const panel=button?.closest('.yBossPlan');
+    if(!panel||!button.isConnected||![0,1,40,41].includes(code))return;
+    const kind=Math.floor(code/10),id=Number(panel.dataset.target),enabled=!!(code%10);
+    if(Number(panel.dataset.kind)!==kind||![3,4,8].includes(page))return;
+    const s=read(),before=B.usesBossPlan(s,kind);
+    if(enabled===before)return;
+    if(!B.setBossPlan(s,kind,enabled))return notify('暂时无法切换布阵');
+    if(!save()){
+      B.setBossPlan(s,kind,before);
+      return notify('存档写入失败，已保留原布阵');
+    }
+    // The confirmation stays open and the existing challenge buttons keep
+    // their original target. Never call begin or reopen the fight from here.
+    const dialog=panel.closest('#popup');
+    if(dialog)panel.outerHTML=bossPlan(kind,id);
+    draw();
+    const updated=(dialog||box).querySelector('.yBossPlan');
+    updated?.querySelector('.yPlanBar [aria-pressed=true]')?.focus?.({preventScroll:true});
+    updated?.scrollIntoView?.({block:'nearest',inline:'nearest'});
+  }
   function teamSlot(s,id){
     if(id===-2)return act('choose','<b>＋</b>邀约',0,'ySlot yVacant');
     const hero=id===-1;
@@ -787,7 +842,7 @@ function create({G,read,travelPanel,travelScene,markSection,btn,popup,close,noti
     return `<div class="yTeamDetail">
       <div class="yTeamBar"><strong>${r.name}</strong><span class="yTeamRole">${B.roles[r.role]}</span><small>${G.rank(B.teamLevel(s,id))}</small>
         ${act('swapMember','更换 ›',id,'yTeamLink')}</div>
-      <div class="yTeamSkills"><span>${r.skill} · ${heritageName(id)}</span><span>战术 · ${B.strategies[b.strategy[id]]}</span></div>
+      <div class="yTeamSkills"><span>${r.skill} · ${heritageName(id)}</span><span>战术偏好 · ${B.strategies[b.strategy[id]]}</span></div>
       <div class="yTeamActions">${act('arts','功法',id)}${act('upgrade','战术',id)}${act('up','前移',id,'',b.party[0]===id)}${act('join','撤下',id)}</div>
     </div>`;
   }
@@ -802,6 +857,7 @@ function create({G,read,travelPanel,travelScene,markSection,btn,popup,close,noti
       ${heading('出战阵容 <span>'+(party.length+1)+' / 5</span>',act('choose','邀请道友 ›',0,'yTeamLink'))}
       <div class="yFormation">${[-1,...Array.from({length:4},(_,k)=>party[k]??-2)].map(id=>teamSlot(s,id)).join('')}</div>
       ${teamDetail(s,b)}
+      ${teamPlans(s)}
       <div class="yTeamBar yTeamCombo"><span><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="4"/><path d="M2 20c0-4 3-6 7-6s7 2 7 6m-1-7c4 0 7 2 7 5M15 4a4 4 0 0 1 0 8"/></svg>合击</span><strong>${combo}</strong>${act('links','人物关系 ›',0,'yTeamLink')}</div>
       ${heading('同行历练',act('shop','勋章阁 ›',0,'yTeamLink yTeamShop'))}
       ${starLink(s)}
@@ -877,6 +933,7 @@ function create({G,read,travelPanel,travelScene,markSection,btn,popup,close,noti
       row('道友突破',level?'提升至'+G.rank(p.lv+1):'境界圆满',act('spend',level?level+' 勋章':'已满级',100+i,'',!level||b.medals<level))+
       row('金缕锦衣','专属金饰与立绘衣色',act('spend',p.style?'已穿戴':'6 勋章',500+i,'',p.style||b.medals<6)))+
       (b.party.includes(i)?heading('战术偏好')+tray(B.strategies.map((t,k)=>act('strat',t,i*10+k,b.strategy[i]===k?'sel':'')).join(''))+
+        (B.usesBossPlan(read(),0)||B.usesBossPlan(read(),4)?tip('个人偏好会保留。已按首领布阵的场次，切回「战术偏好」后再开战即可使用。'):'')+
         tip('保护队友会降低输出。破盾留招只保留专属，等敌方有盾或最后三轮再用。半血和濒危救援在释放专属时触发，救援线为 50% 和 25%。'):''));
   }
   function shop(){
@@ -918,6 +975,7 @@ function create({G,read,travelPanel,travelScene,markSection,btn,popup,close,noti
     return (expanded?'':forgeGoal(id))+`<details class="yRaidRules yLootTable" ${expanded?'open':''}><summary>正式战奖励 · 各伤害档明细</summary>
       <table aria-label="${gear.ore}与常规奖励"><thead><tr><th>本体</th><th>锻材</th><th>灵石</th><th>玄铁</th><th>勋章</th><th>残页</th></tr></thead>
       <tbody>${rows}</tbody></table>
+      ${id===3?'<small><b>幽冥领域</b>中，魔尊自损不计入全队累计伤害。「击败」行按满额输出（100%）举例，勋章和残页按实际输出结算。</small>':''}
       <small>按本体累计伤害取最高档。勋章列出刚达标时的数量，随伤害递增。100% 未击败只结算 6 份，未造成有效伤害无奖励。</small>
       <small>击败另得凤凰翎羽 ×1。参战道友好感各 +10，有效未胜各 +2。</small>
       <small>${cleared?'首胜已领':'首胜另赠'} · ${gear.ore} ×${B.firstOre}、勋章 +5${id===8?'':'、残页 +3'}、称号「${B.bosses[id][3]}」</small></details>`;
@@ -978,25 +1036,29 @@ function create({G,read,travelPanel,travelScene,markSection,btn,popup,close,noti
         ${monitor?act('report','演武测试',0,'yWorldLink'):''}${act('shop','勋章阁 ›',0,'yWorldLink')}</div>
       <div class="yWorld" data-boss="${id}" style="${travelScene(scene)}">
         <div><small>${worldRealm(id)}${won?' · 已胜':''}</small><h3>${title}</h3>${act('worldList','⇄　切换首领')}</div>
-        ${worldArt(id)}<p>${desc}</p>
+        ${worldArt(id)}<p>杀招 · ${B.signature(id).name}　${scopeLabel(B.signature(id))}锁定</p>
       </div>
       <div class="yWorldRow yWorldTeam"><strong>出战阵容 <span>${team.length} / 5</span></strong>
         <span aria-label="${team.map(k=>k<0?'主角':N[k].name).join('、')}">${team.map(thumb).join('')}</span>
         ${act('page',b.party.length?'调整队伍 ›':'去组队 ›',3,'yWorldLink')}</div>
+      ${bossPlan(0,id)}
+      ${tip(B.bossGuide?.(0,id)||desc)}
+      ${oathPreview(0,id)}
       ${forgeGoal(id,true)}
       ${starLink(s)}
     </div>`+worldActions(id,left);
   }
-  const worldStage=m=>!practice&&(m?.rules===74||m?.rules===75)&&(m.kind===4||m.kind===0&&m.formation===undefined);
+  const bossEncounter=m=>m?.kind===4||m?.kind===0&&m.formation===undefined;
+  const worldStage=m=>!practice&&(m?.rules===74||m?.rules===75)&&bossEncounter(m);
   const scopeLabel=spec=>({single:'单体',pair:'双人',all:'全队'})[spec.scope];
   function movePreview(id){
-    const moves=B.bossMoves(id),spec=B.signature(id);
+    const moves=B.bossMoves(id,true),spec=B.signature(id);
     return '<div class="yMoveBook">'+moves.map((move,k)=>
       `<div><b>${B.thresholds[k]}%</b><span><strong>${move.name} · 攻击 +${B.stageRaise(k+1)}%</strong>${move.hint}</span></div>`
     ).join('')+`<div><b>杀招</b><span><strong>${spec.name} · ${scopeLabel(spec)}</strong>${spec.hint}。第 8 / 18 轮分别计入每位目标当前气血的 ${spec.percent/2}% / ${spec.percent}%，命中震散一半队伍护盾。</span></div></div>`+
       tip('血量绝招和杀招每次蓄势抗封 1 次。一人封招使招式伤害减半，同轮两人封招或自动合击可打断。首个血量绝招被打断后，隔一轮可再出一次半威力余招，余招不抗封。')+
       '<details class="yRaidRules"><summary>查看攻击与蓄势顺序</summary>'+
-        tip('每三轮常规群攻。普通轮次单体攻击 +10%，群攻 +5%，在扣防前计算。特殊招式轮不叠加。')+
+        tip((id===4?'蓄势与失衡会改变出手节奏。':'每三轮常规群攻。')+'普通轮次单体攻击 +10%，群攻 +5%，在扣防前计算。特殊招式轮不叠加。')+
         tip('首领气血首次降至 65% 和 30% 时蓄势。天威优先，其次是血量绝招、杀招、余招。发生冲突时杀招跳过，血量绝招和余招顺延。若先放出另一道血量绝招，取消待发余招。')+
         tip('杀招提前一轮锁定，目标倒下不换人。重击的气血系数按单体 30%、双人各 20%、全队各 10% 计算，轻击减半。杀招与常规攻击只取较高伤害。')+'</details>';
   }
@@ -1094,8 +1156,9 @@ function create({G,read,travelPanel,travelScene,markSection,btn,popup,close,noti
       if(!split)return '全队都慢于心月狐，前镜无人攻击。可换上剑修或法修抢先。';
       if(names[split+1])return names[split-1]+'先手，'+names[split+1]+'后手，前后均有破镜机会。';
     }
-    if(id===3)return split?'可抢在房日兔前出手的队员有'+names.slice(0,split).join('、')+'。':'无人快过房日兔。'+B.stars[id].advice;
-    if(id===5&&!ids.some(i=>i>=0&&B.roles[N[i].role]==='医修'))return '此阵没有医修，可提前套盾，或由后手体修携带治疗传承。';
+    if(id===3)return (split?'可抢在房日兔前出手的队员有'+names.slice(0,split).join('、')+'。':'无人快过房日兔。'+B.stars[id].advice)+'折返时要靠后手队员施招。';
+    if(id===5)return ids.some(i=>i>=0&&B.roles[N[i].role]==='医修')?
+      '医修能在火浪后补血。另备一名护盾手，应对怒扑。':'此阵没有医修，后手队员可带治疗传承应对余烬，先手留盾应对怒扑。';
     return B.stars[id].advice;
   }
   function starHunt(){
@@ -1120,12 +1183,13 @@ function create({G,read,travelPanel,travelScene,markSection,btn,popup,close,noti
         <div class="yStarBoss" aria-live="polite">${starArt(id)}
           <div><strong>${star.name} · ${star.move}</strong><small>${G.realms[h.realm]}期 · 身法 ${star.speed}${today?'':' · 展示'}</small>
           <small>气血 ${n(stats.hp)} · 攻击 ${n(stats.power)}</small></div></div>
-        <p><b>每 3 轮 · 至第 ${B.huntRounds-3} 轮</b>　${star.hint}</p>
+        <p><b>每 3 轮 · 至第 ${B.huntRounds-3} 轮</b>　${B.bossGuide?.(4,id)||star.hint}</p>
+        ${oathPreview(4,id,monday+week.indexOf(id),true)}
         ${variant?'<p><b>变招</b>　'+variant+'</p>':''}
         <small>破招后下轮首领承伤 +25%，失手则遭追击。<br>第 11、21 轮增攻至 +25%、+50%，半血再加 50%。</small>
       </section>
       <div class="yWorldRow"><strong>出手顺序 · 身法</strong>${act('page',b.party.length?'调整队伍 ›':'去组队 ›',3,'yWorldLink')}</div>
-      <div class="yStarOrder" aria-label="身法从高到低">${queue}</div>
+      <div><div class="yStarOrder" aria-label="身法从高到低">${queue}</div>${bossPlan(4,id)}</div>
       <p class="yStarAdvice">${b.party.length?starAdvice(id,order,ids):'邀请 1～4 位挚友同行，按身法从高到低依次出手。'}</p>
       <div class="yStarPrize">
         <div class="yWorldRow"><strong>今日最高 ${starPct(h.best)}</strong>${act('starRewards','奖励详情 ›',0,'yWorldLink')}</div>
@@ -1140,8 +1204,9 @@ function create({G,read,travelPanel,travelScene,markSection,btn,popup,close,noti
   }
   function starReport(m,stats){
     const r=m.huntPrize,star=B.stars[m.target],loot=starAmounts(r);
-    const headingText=m.status===1?'击败'+star.name:star.name+' · '+outcomes[m.status];
+    const headingText=m.status===1?'击败'+star.name:star.name+' · '+(m.oath?.phase===3?'遁走':outcomes[m.status]);
     return card(heading(headingText,'<b>'+m.turn+' 轮</b>')+
+      oathReport(m)+
       `<section class="yHuntLoot"><strong>本体伤害 ${n(B.damageTotal(m))} · ${percentLost(m)}${r.record?' · 新纪录':''}</strong>
         <small>破招 ${m.hunt.breaks} 次 · ${m.team.filter(u=>u.hp).length} / ${m.team.length} 人生还</small>
         <div class="yLootAmounts">${loot?'本次获得 · '+loot:!m.teamDamage?'未造成本体伤害':'未超过今日已领档位，本次无新增奖励。'}</div>
@@ -1162,8 +1227,8 @@ function create({G,read,travelPanel,travelScene,markSection,btn,popup,close,noti
     const members=kind===3?[]:data().party;
     open(drill?'免费试阵':'出战确认',heading(B.nameOf({target:id,kind})+(kind===0?' · 试炼':''))+
       tip(drill?'仅练习本队阵容，不扣次数，无奖励，不计入战绩。':kind===0?'八位首领每日共享 '+B.worldLimit+' 次，今日剩余 '+B.worldRemaining(read())+' 次，开战即扣次。按全队累计本体伤害结算，回血不扣进度，奖励最多计满一条血。':'友好切磋，不影响秘境和世界首领次数。')+
-      card(row('参战阵容',['主角',...members.map(i=>N[i].name)].join('、'))+row('战前功法',read().active.map(i=>G.spells[i].name).join(' · ')||'普攻')+row('规则',kind===0?B.bosses[id][1]+' · 试炼 · 限 '+B.worldRounds+' 轮':'限 10 轮'))+
-      (kind===0?showOrder(id,[-1,...members]):'')+
+      card(row('参战阵容',['主角',...members.map(i=>N[i].name)].join('、'))+row('战前功法',read().active.map(i=>G.spells[i].name).join(' · ')||'普攻')+row('规则',kind===0?'试炼 · 限 '+B.worldRounds+' 轮':'限 10 轮'))+
+      (kind===0?bossPlan(kind,id)+tip(B.bossGuide?.(0,id)||B.bosses[id][1])+oathPreview(0,id)+showOrder(id,[-1,...members]):'')+
       (kind===0?tip('合计 '+(members.length+1)+' 人 · 首领气血 '+n(B.worldHP(id))+' · 攻击 '+n(B.worldPower(id))+
         '。2～5 人统一 100% 气血，奖励不分摊。第 6 轮起攻击 +15%，第 11 轮起提高至 30%。气血降低时另有增攻，两档只取最高，打断招式仍会增攻。')+lootPreview(id):'')+
       (kind===0?movePreview(id):'')+
@@ -1302,6 +1367,25 @@ function create({G,read,travelPanel,travelScene,markSection,btn,popup,close,noti
     }).join('');
     return `<details class="yCastReport"><summary>招式统计 · 施放次数</summary>${rows}</details>`;
   }
+  function oathPreview(kind,id,when,star=false){
+    const text=B.oathGuide?.(kind,id,when);
+    if(!text)return '';
+    const line=safe(text).replace(/^([^　]+)　/,'<b>$1</b>　');
+    return star?'<p>'+line+'</p>':tip(line);
+  }
+  function oathVerdict(m){
+    const o=m.oath;
+    if(o.phase===3)return {state:'lost',title:'破阵失手',line:'首领遁走。'+
+      (m.drill?'试阵不消耗次数。':'已造成的本体伤害仍计入奖励。')};
+    if(o.race)return {state:'won',title:'抢杀成功',line:'在遁走前击败了首领。'};
+    return {state:'won',title:'破阵成功',line:'已完成反制，首领无法遁走。'};
+  }
+  function oathReport(m){
+    if(!m.oath||m.oath.phase<2)return '';
+    const info=B.oathInfo(m),result=oathVerdict(m);
+    return '<div class="yOathReport" data-state="'+result.state+'"><strong>'+
+      result.title+' · '+safe(info.name)+'</strong>'+(m.oath.race?'':safe(info.value)+'　')+result.line+'</div>';
+  }
   function battleResult(m){
     const stats=`<div class="yStats"><b>参战</b><b>输出</b><b>承伤</b><b>治疗</b><b>封招</b>${m.team.map(u=>
       `<span>${u.id<0?'主角':N[u.id].name}</span><span>${n(u.dealt)}</span><span>${n(u.taken)}</span><span>${n(u.healed)}</span><span>${u.control}</span>`).join('')}</div>`+castReport(m);
@@ -1322,7 +1406,8 @@ function create({G,read,travelPanel,travelScene,markSection,btn,popup,close,noti
     const lettersReady=!m.drill&&m.kind===0&&m.status===1&&data().memories?.some((v,k)=>waiting(v,k)&&m.team.some(u=>u.id===B.author(k)));
     const details=worldStage(m)?act('details','查看战况'):'';
     const loot=m.kind===0&&m.rules===75&&!practice?lootReport(m):tip(m.drill?'未消耗次数，没有奖励。':rewards);
-    return card(heading(outcomes[m.status]+(m.drill?' · 试阵结束':' · 奖励已结算'))+loot+battleInfo+(lettersReady?tip('有同伴留下短笺，收起战报后可去传书回信。'):'')+stats+tray(details+act('finish','收起战报',0,'main')));
+    const outcome=m.oath?.phase===3?'首领遁走':outcomes[m.status];
+    return card(heading(outcome+(m.drill?' · 试阵结束':' · 奖励已结算'))+oathReport(m)+loot+battleInfo+(lettersReady?tip('有同伴留下短笺，收起战报后可去传书回信。'):'')+stats+tray(details+act('finish','收起战报',0,'main')));
   }
   const outcomes=['进行中','胜利','未能取胜','已撤退'];
   function arena(){
@@ -1352,14 +1437,21 @@ function create({G,read,travelPanel,travelScene,markSection,btn,popup,close,noti
       <div class="yRaidHead">
         <div class="yRaidNav">${act('page','‹ 收起',hunt?8:4)}<h2>${hunt?'七宿悬赏':'万界会猎'}</h2>${btn('home','回洞府','yBtn')}</div>
         <div class="yRaidTitle"><h3>${name}</h3><small${hunt&&m.cap===B.huntRounds?' id="yHuntPower"':''}>${hunt?'每日悬赏':m.drill?'免费试阵':'正式挑战'}</small><b id="yRound"></b></div>
-        <i class="yBar pink yGates"><i></i>${(hunt?[]:B.thresholds).map(v=>`<b style="left:${v}%"></b>`).join('')}</i>
-        <div class="yHealth"><strong></strong><span></span></div>
+        <i class="yBar pink yGates"><i></i>${(hunt?[]:B.thresholds).map(v=>`<b style="left:${v}%"></b>`).join('')}<em class="yHalf" hidden></em></i>
+        <div class="yHealth"><strong></strong><small hidden></small><span></span></div>
       </div>
       <div class="yWorldField">
+        <div class="yMoment" aria-live="polite" aria-atomic="true">
+          <div id="yTell" hidden><strong></strong><span></span></div>
+          <div class="yCurrent"><strong></strong><span></span></div>
+          <b></b>
+        </div>
+        <div class="yOath" role="status" aria-atomic="true" hidden>
+          <b></b><strong></strong><span></span><small></small>
+        </div>
         <div id="allianceStage" class="yStage yWorldStage" role="img" aria-label="与${name}交战">山海入画中…</div>
         <small class="yObstacle" hidden></small>
         <b id="yWard" hidden>抗封 1 次</b>
-        <div id="yTell" aria-live="polite" hidden><strong></strong><span></span></div>
       </div>
       <div class="yRaidParty">
         <div class="yOrder" aria-label="出手顺序" hidden>${order}</div>
@@ -1369,15 +1461,15 @@ function create({G,read,travelPanel,travelScene,markSection,btn,popup,close,noti
         <div class="yHeroArts" role="group" aria-label="主角功法 · 冷却剩余轮数">${m.magic?.active.map(id=>
           `<span>${G.spells[id].name}<b></b></span>`).join('')||''}</div>
         <div class="yAutoFight"><span>自动战斗</span><strong id="yComboLabel"></strong>
-          <span class="yCharge" aria-label="合击气势"><i></i><i></i><i></i></span>${act('pace','常速')}</div>
+          <span class="yCharge" aria-label="合击气势"><i></i><i></i><i></i></span>${act('pace',highlights?'精彩观战':'常速')}</div>
         ${act('details','<span></span><b>战况 ›</b>',0,'yRaidTicker')}
       </div>
-      <aside class="yRaidHistory"><h3>战况</h3><div class="yLog"></div>${act('details','查看详情 ›')}</aside>
+      <aside class="yRaidHistory"><h3>战况</h3><div class="yActorNote"></div><div class="yLog"></div>${act('details','查看详情 ›')}</aside>
       <div class="yControls" hidden></div>
     </div>`;
   }
   function starMechanics(m){
-    const move=B.stars[m.target].move+' · '+B.huntHint(m);
+    const move=(B.bossTell(m)?.name||B.stars[m.target].move)+' · '+B.huntHint(m);
     if(m.cap===B.oldHuntRounds)return tip(move+' 第 3、6、9 轮末判定，破招后下一轮首领承伤 +25%。');
     return tip(move+' 每 3 轮判定一次，至第 '+(m.cap-3)+' 轮。破招后下一轮首领承伤 +25%，失手则下轮追击一人，威力 +50%。')+
       tip('基础攻击 '+n(m.power)+' · 当前增攻 +'+B.huntPressure(m.turn,m.hp,m.max)+'%。第 11 轮增攻 25%，第 21 轮升至 50%，剩余气血不高于一半时再加 50%。')+
@@ -1387,12 +1479,17 @@ function create({G,read,travelPanel,travelScene,markSection,btn,popup,close,noti
     if(!worldStage(m))return;
     const label=B.comboName(m,read()),star=m.kind===4?B.stars[m.target]:null;
     const variant=star&&B.huntVariant(m.when,m.target);
+    const oath=B.oathInfo?.(m);
     open(B.nameOf(m)+' · 战况',heading('第 '+m.turn+' / '+m.cap+' 轮',star?'每日悬赏':m.drill?'免费试阵':'正式挑战')+
       tip('首领气血 '+n(m.hp)+' / '+n(m.max)+' · 全队累计伤害 '+n(B.damageTotal(m))+' · 奖励进度 '+percentLost(m))+
+      (oath?oathPreview(m.kind,m.target,m.when)+(m.oath.phase===1?
+        tip(safe(oath.name)+' · '+safe(oath.value)+' · 第 '+(m.oath.start+2)+' 轮末判定'):oathReport(m)):'')+
+      (m.legend&&B.bossGuide?tip(B.bossGuide(m.kind,m.target)):'')+
       (star?starMechanics(m):m.rules===75?tip('基础攻击 '+n(m.power)+' · 气血阶段增攻 +'+B.stageRaise(m.moves.reached)+'%'):'')+
       (variant?tip('变招 · '+variant):'')+
       (B.ordered(m)?showOrder(m.target,m.team.map(u=>u.id),!!star):'')+
-      card(m.team.map(u=>row(slotName(u),'气血 '+n(u.hp)+' / '+n(u.max)+(u.guard?' · 盾 '+n(u.guard):''),'输出 '+n(u.dealt))).join(''))+
+      card(m.team.map(u=>row(slotName(u)+(u.id>=0&&B.strategies[u.plan]?' · '+B.strategies[u.plan]:''),
+        '气血 '+n(u.hp)+' / '+n(u.max)+(u.guard?' · 盾 '+n(u.guard):''),'输出 '+n(u.dealt))).join(''))+
       castReport(m)+tip('合击「'+label+'」 · 气势 '+m.charge+' / 3'+moveReport(m))+
       '<div class="yLog yRaidBook">'+m.logs.map(line=>'<p>'+safe(titleOf(m,line,label))+'</p>').join('')+'</div>'+
       tray(btn('guide','玩法介绍','yBtn',star?'hunt':'boss')+act('close',m.status?'返回战报':'继续观战',0,'main')));
@@ -1406,11 +1503,41 @@ function create({G,read,travelPanel,travelScene,markSection,btn,popup,close,noti
   function actionName(step,m){
     if(step.kind==='combo')return B.comboName(m,read())+' · 合击';
     if(step.kind==='status')return '持续伤害';
-    if(step.kind==='boss'&&m.kind===4)return '首领 · '+(step.stopped?'被封招':B.huntMove({...m,hunt:step.before.hunt},step.turn)||'普攻');
-    if(step.kind==='boss')return '首领 · '+(step.stopped?'被封招':step.chargeMove?.blocked?'招式被打断':
-      step.chargeMove?.name||(B.surgeAt(m,step.turn)?'天威':step.turn%3===0?B.bosses[m.target][2]:'普攻'));
+    if(step.kind==='boss'&&m.kind===4)return '首领 · '+(B.huntMove({...m,...step.before},step.turn)||'普攻');
+    if(step.kind==='boss')return '首领 · '+(step.chargeMove?.name||step.legendName||
+      (B.surgeAt(m,step.turn)?'天威':step.turn%3===0?B.bosses[m.target][2]:'普攻'));
     const actor=step.actors[step.slot];
     return slotName(actor)+' · '+(step.kind==='frozen'?'冰封':actor.name||G.spells[step.art]?.name||'普攻');
+  }
+  // Results refer only to this visual contact. A round may already have
+  // settled behind the scenes, so never read later hits from the owner.
+  function actionEffect(step,m){
+    const {before,view,actors,chargeMove:move}=step;
+    const shield=step.shieldLoss,adds=step.minionLoss;
+    if(step.stopped)return step.kind==='boss'&&step.damage&&m.kind===4&&m.target===2?
+      '万雷反噬 −'+n(step.damage):'封招成功';
+    if(move?.blocked)return '已打断';
+    if(move?.empty)return '目标已倒下';
+    if(step.kind==='boss'){
+      const guard=actors.map((_,i)=>Math.max(0,before.team[i].guard-view.team[i].guard));
+      const targets=actors.filter((a,i)=>a.taken||a.hit||guard[i]);
+      const loss=targets.reduce((sum,a)=>sum+a.taken,0),absorbed=guard.reduce((sum,v)=>sum+v,0);
+      if(targets.length){
+        const who=targets.length===1?slotName(targets[0]):targets.length+' 人';
+        return who+(absorbed?' 盾 −'+n(absorbed):'')+(loss?' −'+n(loss):' 格挡');
+      }
+      if(view.shield>before.shield)return '凝盾 '+n(view.shield-before.shield);
+      return '';
+    }
+    if(shield>0)return (shield===before.shield?'破盾':'削盾')+' −'+n(shield)+(step.damage?' 本体 −'+n(step.damage):'');
+    if(adds>0)return (m.kind===4?'地影':'树根')+' −'+n(adds)+(step.damage?' 本体 −'+n(step.damage):'');
+    const aid=actors.find(a=>a.heal>0);
+    if(aid&&(!step.damage||before.team[actors.indexOf(aid)].hp<before.team[actors.indexOf(aid)].max/3))
+      return slotName(aid)+' +'+n(aid.heal);
+    const cover=actors.findIndex(a=>a.shield);
+    if(cover>=0)return slotName(actors[cover])+' 盾 +'+n(view.team[cover].guard-before.team[cover].guard)+
+      (step.damage?' 本体 −'+n(step.damage):'');
+    return step.damage?'本体 −'+n(step.damage):'';
   }
   // Never expose the whole turn to the HUD before its final hit. These
   // snapshots are discarded on exit, including when a paid raid is parked.
@@ -1419,7 +1546,7 @@ function create({G,read,travelPanel,travelScene,markSection,btn,popup,close,noti
     if(!step){
       playing=undefined;
       const warning=forecastReady(m)||m.kind===0&&B.surgeAt(m);
-      until=battleClock()+(warning?(fast?665:1550):(fast?45:130));
+      until=battleClock()+(watch?.active?root.YunSpectate.gap(warning,watch):warning?1550:130);
       updateFight(m);
       return;
     }
@@ -1438,24 +1565,58 @@ function create({G,read,travelPanel,travelScene,markSection,btn,popup,close,noti
     const tell=get('#yTell'),name=get('#yTell strong'),detail=get('#yTell span'),ward=get('#yWard');
     const label=get('#yComboLabel'),pips=ui.querySelectorAll('.yCharge i'),pace=get('[data-a=y-pace]');
     const order=get('.yOrder'),seats=Array.from(order.children);
-    const ticker=get('.yRaidTicker span'),log=get('.yLog'),controls=get('.yControls');
+    const ticker=get('.yRaidTicker span'),note=get('.yActorNote'),log=get('.yLog'),controls=get('.yControls');
+    const strip=get('.yMoment'),counter=get('.yMoment>b'),normal=get('.yCurrent');
+    const title=get('.yCurrent strong'),tipline=get('.yCurrent span');
+    const oath=get('.yOath'),oathBadge=get('.yOath b'),oathName=get('.yOath strong');
+    const oathValue=get('.yOath span'),oathHint=get('.yOath small'),half=get('.yHalf'),limit=get('.yHealth small');
     const star=m.kind===4?B.stars[m.target]:null,alreadyFinished=!!m.status;
     const spec=star?null:B.signature(m.target),moves=star?[]:B.bossMoves(m.target);
     const set=(el,msg)=>{if(el.textContent!==msg)el.textContent=msg};
     const pct=u=>Math.ceil(1000*u.hp/u.max)/10+'%';
-    let turn=-1,combo='',result=false,shown;
+    let turn=-1,combo='',result=false,shown,queued,ready=false,after=false,spot;
+    // Keep the new two-turn objective separate from the boss's own tell.
+    // A committed round can be ahead of the screen, so consume only the
+    // current action's snapshot, including its last hit and round-end check.
+    let oathUntil=0,oathPhase=0;
+    function showOath(m,a,landed){
+      const rule=B.oathInfo?.(m);
+      if(!rule)return;
+      const {phase,start}=m.oath;
+      const complete=!a||landed&&a.last;
+      const pending=!phase&&!m.status&&(m.turn<rule.limit||m.turn===rule.limit&&!complete);
+      half.hidden=limit.hidden=!pending;
+      if(pending)set(limit,'前 '+rule.limit+' 轮 · 半血破阵');
+      if(phase>1&&oathPhase===1)oathUntil=battleClock()+1800;
+      oathPhase=phase;
+      if(!phase||m.status){oath.hidden=true;return}
+      if(phase>1){
+        if(battleClock()>=oathUntil){oath.hidden=true;return}
+        const result=oathVerdict(m);
+        oath.dataset.state=result.state;
+        set(oathBadge,result.title);
+        set(oathHint,result.line);
+      }else{
+        const end=start+2,last=m.turn+Number(complete)>=end;
+        oath.dataset.state=last?'last':'open';
+        set(oathBadge,last?'破阵 · 末轮':'破阵 · 余 2 轮');
+        set(oathHint,rule.hint.replace(/[。！]$/,'')+'，或抢杀。第 '+end+' 轮末未破则遁走。');
+      }
+      set(oathName,rule.name);set(oathValue,m.oath.race?'已击败':rule.value);
+      oath.hidden=false;
+    }
     function forecast(m,cue){
       if(star){
         const next=(Math.floor(m.turn/3)+1)*3,armed=starWarning(m);
         tell.hidden=!armed;ward.hidden=surge.hidden=true;aim.hidden=false;
         tell.dataset.ready=armed?'yes':'no';
         if(armed){
-          set(name,'下一轮 · '+B.huntMove(m,m.turn+1)+(m.hunt.mark===undefined?'':' · 锁定'+slotName(m.team[m.hunt.mark])));
+          set(name,B.huntMove(m,m.turn+1)+(m.hunt.mark===undefined?' · 下轮':' · 锁定'+slotName(m.team[m.hunt.mark])));
           set(detail,B.huntTrial(m.turn+1,m.cap)?B.huntHint(m):
             m.turn+1===m.cap?'末轮重击全队，群攻威力提高 50%。':'未能破招，首领下轮单体攻击威力提高 50%。');
         }
         set(why,m.hunt.exposed?'破招成功 · 下轮首领承伤 +25%':
-          next<m.cap?'第 '+next+' 轮 · '+star.move:m.cap===B.huntRounds?'第 '+m.cap+' 轮 · 七曜天陨':'剩余 '+(m.cap-m.turn)+' 轮');
+          next<m.cap?'第 '+next+' 轮 · '+B.huntMove(m,next):m.cap===B.huntRounds?'第 '+m.cap+' 轮 · 七曜天陨':'剩余 '+(m.cap-m.turn)+' 轮');
         set(ratio,'已破招 '+m.hunt.breaks+' 次');
         return;
       }
@@ -1476,30 +1637,78 @@ function create({G,read,travelPanel,travelScene,markSection,btn,popup,close,noti
         set(ratio,extra?'等待蓄势':m.turn<18?'第 '+(m.turn<8?8:18)+' 轮 · '+spec.name:'剩余 '+(m.cap-m.turn)+' 轮');
       }
     }
+    function moment(m,a,landed,effect,info){
+      if(!a)return;
+      if(landed){
+        const {before,view,actors}=a;
+        const fallen=actors.find(u=>u.fall),revived=actors.find(u=>u.revive);
+        const save=actors.find((u,i)=>u.heal&&before.team[i].hp<before.team[i].max/4);
+        const impact=a.kind==='boss',who=a.slot>=0?slotName(actors[a.slot]):'队伍';
+        if(impact)after=true;
+        const pin=(head,line,good=true)=>{spot={head,line,good,until:battleClock()+1300}};
+        if(a.last&&star&&B.huntTrial(a.turn,m.cap)){
+          const ok=view.hunt.breaks>before.hunt.breaks;
+          const line=view.logs.find(s=>s.startsWith('第 '+a.turn+' 轮')&&/(破招成功|未破招)/.test(s));
+          const front=line?.split(' · ').slice(1,-1).join(' · ');
+          pin(ok?'破招成功':'未能破招',(front||star.move)+(a.finished?'':ok?' · 下轮承伤 +25%':m.cap===B.huntRounds?' · 下轮追击':''),ok);
+        }else if(a.rebirth&&m.legend)pin(info.name,view.legend.stack+' 枚火羽燃尽，朱雀恢复气血',false);
+        else if(revived)pin('重返战场',slotName(revived)+' 复苏');
+        else if(fallen)pin(slotName(fallen)+' 倒下',actionName(a,m)+' · '+effect,false);
+        else if(a.chargeMove?.blocked||a.stopped)pin('招式被打断',actionName(a,m)+' · '+effect);
+        else if(before.shield&&a.shieldLoss===before.shield&&a.kind!=='boss')pin('护盾破碎',who+' 破盾 · '+(after?'首领已出手':'抢在首领之前'));
+        else if(save)pin('及时救援',who+' 救援'+slotName(save)+' +'+n(save.heal));
+        else if(impact&&a.chargeMove)pin(a.chargeMove.name+(a.chargeMove.resisted?' · 减半':''),effect||'已施放',!actors.some(u=>u.taken));
+        else if(info&&view.legend?.phase!==before.legend?.phase&&!star)pin(info.name,info.hint,!info.hot);
+        else if(a.legendName)pin(a.legendName,effect||info?.hint||'已施放',!actors.some(u=>u.taken));
+      }
+      if(!tell.hidden){
+        if(after||landed&&a.last){tell.hidden=true;ward.hidden=true}
+        else if(star)set(name,name.textContent.replace(' · 下轮',' · 本轮'));
+      }
+    }
     return m=>{
-      dispose?.controls?.(false,fast);
-      set(pace,fast?'快进':'常速');
-      pace.setAttribute('aria-label',fast?'切换到常速观战':'切换到快进观战');
+      dispose?.controls?.(false,false);
+      set(pace,highlights?'精彩观战':'常速');
+      pace.setAttribute('aria-pressed',String(highlights));
+      pace.setAttribute('aria-label',highlights?'精彩观战，点击切换常速':'常速，点击切换精彩观战');
       const current=B.comboName(m,read());
       if(m.turn===turn&&current===combo&&result===!!m.status&&shown===playing)return;
       shown=playing;
       const action=playing?.step;
       const advancing=turn>=0&&turn!==m.turn;
       combo=current;turn=m.turn;
-      const cue=action||star?undefined:B.preview(m);
+      const landed=action&&action.state===action.view;
+      const effect=landed?actionEffect(action,m):'';
+      const info=B.bossTell?.(m);
+      showOath(m,action,landed);
+      if(!action){
+        queued=star?undefined:B.preview(m);after=false;
+        ready=!m.status&&!star&&B.surgeAt(m);
+      }
+      const cue=queued;
       order.hidden=!action||!seats.length||action.slot< -1;
       if(action&&order.hidden){
-        tell.hidden=ward.hidden=surge.hidden=true;aim.hidden=false;
+        surge.hidden=true;aim.hidden=false;
         set(why,actionName(action,m));set(ratio,action.kind==='combo'?'轮首合击':'回合结算');
       }else if(!action)forecast(m,cue);
       else{
-        tell.hidden=ward.hidden=aim.hidden=surge.hidden=true;
+        aim.hidden=surge.hidden=true;
         const index=seats.findIndex(el=>Number(el.dataset.slot)===action.slot);
         seats.forEach((el,i)=>{
           const slot=Number(el.dataset.slot);
           el.classList.toggle('acting',i===index);
           el.classList.toggle('spent',i<index||slot>=0&&!m.team[slot].hp);
         });
+      }
+      moment(m,action,landed,effect,info);
+      const pinned=spot&&battleClock()<spot.until&&tell.hidden&&!m.status;
+      const surgeReady=ready&&!after&&!m.status;
+      normal.hidden=!tell.hidden;
+      strip.dataset.tone=!tell.hidden||surgeReady?'alarm':pinned?(spot.good?'good':'alarm'):info?.hot?'alarm':'calm';
+      set(counter,info?.value||'');
+      if(tell.hidden){
+        set(title,surgeReady?'天威将至':pinned?spot.head:info?.name||'自动战斗');
+        set(tipline,surgeReady?surge.textContent.replace('天威将至 · ',''):pinned?spot.line:info?.hint||'队员按身法依次出手');
       }
       // The previous impact and a new forecast may share a frame. Match
       // the painter's wind-up window, without delaying the combat clock.
@@ -1519,7 +1728,8 @@ function create({G,read,travelPanel,travelScene,markSection,btn,popup,close,noti
       barrier.hidden=!m.shield&&!m.minions;
       if(!barrier.hidden)set(barrier,m.shield?'护盾 '+n(m.shield):(star?'地影 ':'树卫 ')+n(m.minions));
       chips.forEach(({el,bar,hp},i)=>{
-        const u=m.team[i],locked=star?m.hunt.mark===i:!!cue?.targets.includes(i);
+        const u=m.team[i],locked=!after&&(star?m.hunt.mark===i:!!cue?.targets.includes(i))||
+          m.kind===0&&m.target===8&&m.legend?.stack===i+1;
         el.classList.toggle('acting',action?.slot===i);
         el.classList.toggle('locked',locked);el.classList.toggle('down',!u.hp);
         bar.style.width=pct(u);
@@ -1536,13 +1746,13 @@ function create({G,read,travelPanel,travelScene,markSection,btn,popup,close,noti
       set(label,combo+' '+m.charge+'/3');
       pips.forEach((el,i)=>el.classList.toggle('lit',i<m.charge));
       const signal=action?undefined:lastMove,first=m.logs.find(line=>line.startsWith('第 '+m.turn+' 轮')&&!line.includes('敌方气血'))||m.logs[0];
-      const landed=action&&action.state===action.view;
-      set(ticker,action?actionName(action,m)+(landed&&action.damage?'  −'+n(action.damage):''):signal?signal.name+' · '+(signal.blocked?'已打断':signal.empty?'目标已倒下':signal.resisted?'抵挡封招，招式伤害减半':'已施放'):
+      set(ticker,action?actionName(action,m)+(effect?'  '+effect:''):signal?signal.name+' · '+(signal.blocked?'已打断':signal.empty?'目标已倒下':signal.resisted?'抵挡封招，招式伤害减半':'已施放'):
         first?titleOf(m,first,combo):'队伍已集结。收起后暂停，可随时续战。');
+      set(note,ticker.textContent);
       if(!action||landed)for(let k=0;k<m.logs.length;k++){
         const el=log.children[k]||log.appendChild(document.createElement('p')),line=m.logs[k];
         const special=star?line.includes(star.move)||/追击|星宿怒意|半血狂怒|七曜天陨/.test(line):line.includes(spec.name)||moves.some(move=>line.includes(move.name));
-        el.className=line.includes('打断')||line.includes('破招成功')?'yBlockLog':special?'yMoveLog':'';
+        el.className=/打断|破招成功|破阵成功|抢先击破/.test(line)?'yBlockLog':special||/速攻 ·|首领遁走/.test(line)?'yMoveLog':'';
         set(el,titleOf(m,line,combo));
       }
       if(m.status&&!result){
@@ -1622,25 +1832,27 @@ function create({G,read,travelPanel,travelScene,markSection,btn,popup,close,noti
   let fromWorld=false,fromHunt=false,fromInvite=false;
   function leave(exiting=false){
     if(exiting)fromWorld=fromHunt=fromInvite=false;
-    dispose?.();dispose=stage=updateFight=null;owner=null;
+    dispose?.();dispose=stage=updateFight=null;owner=null;watch=undefined;
     box.classList.remove('yBossScreen');lastMove=playing=undefined;
     if(practice){monitor.stop();fast=practice.previousFast;practice=null}
   }
   function nav(which){
+    const returnToStar=which===8&&page===3&&fromHunt;
     if(which===3){
       if(!fromInvite&&page!==3){
         fromWorld=page===4&&box.classList.contains('bondSheet');
         fromHunt=page===8&&box.classList.contains('bondSheet');
+        teamPlanKind=fromHunt?4:0;
       }
       fromInvite=false;
     }else if(which===4||which===7||which===8)fromWorld=fromHunt=fromInvite=false;
-    if(which===8)starId=-1;
+    if(which===8&&!returnToStar)starId=-1;
     close();changed=true;page=which;box.scrollTop=0;
     if(which!==7)leave();
     else{
-      if(!practice)fast=read().speed===3;
       const m=match();
-      until=battleClock()+(worldStage(m)&&forecastReady(m)?fast?900:2200:1600);
+      if(!practice)fast=!bossEncounter(m)&&read().speed===3;
+      until=battleClock()+(worldStage(m)&&forecastReady(m)&&!highlights?2200:1600);
     }
     if(box.hidden||!box.classList.contains('bondSheet'))openView('bonds');
     else draw(true);
@@ -1676,7 +1888,9 @@ function create({G,read,travelPanel,travelScene,markSection,btn,popup,close,noti
     box._last=null;
     if(page===7){
       stage=document.getElementById('allianceStage');owner=m;
-      dispose=root.YunAlliance?.(stage,m,s.sex,!!practice,()=>practice?.actor||read(),presentAction);
+      watch=full&&root.YunSpectate?root.YunSpectate.create():undefined;
+      if(watch){watch.active=highlights;watch.armed=!!(forecastReady(m)||m.kind===0&&B.surgeAt(m))}
+      dispose=root.YunAlliance?.(stage,m,s.sex,!!practice,()=>practice?.actor||read(),presentAction,watch);
       updateFight=practice?updateBench:full?bindWorld(m):bindPanel();updateFight(m);
     }
     scroller().scrollTop=scroll;
@@ -1901,6 +2115,12 @@ function create({G,read,travelPanel,travelScene,markSection,btn,popup,close,noti
     case 'up':{const k=b.party.indexOf(id);if(k>0)[b.party[k-1],b.party[k]]=[id,b.party[k-1]];return}
     case 'choose':return invite();
     case 'hero':return open('主角协战',tip('开战时锁定队伍、功法、装备与丹药。单人和组队共用功法、流派、灵宠和法宝效果。气势满后自动合击。组队不占秘境挂机位置。'));
+    case 'bossPlan':return switchPlan(id,target);
+    case 'planKind':
+      if(page!==3||![0,4].includes(id))return;
+      teamPlanKind=id;draw();
+      box.querySelector('.yPlanKinds [aria-pressed=true]')?.focus?.({preventScroll:true});
+      return;
     case 'links':return links();
     case 'joint':{
       const l=B.links[id],before=l.slice(0,2).map(j=>get(j)?.points),ok=B.joint(s,id);
@@ -1916,7 +2136,15 @@ function create({G,read,travelPanel,travelScene,markSection,btn,popup,close,noti
       return notify('已装配「'+heritageName(who)+'」 · 下一场生效');
     }
     case 'upgrade':return upgrade(id);
-    case 'strat':B.plan(s,Math.floor(id/10),id%10);return upgrade(detail);
+    case 'strat':{
+      const member=Math.floor(id/10),before=b.strategy[member];
+      if(!B.plan(s,member,id%10))return;
+      if(!save()){
+        B.plan(s,member,before);
+        upgrade(detail);return notify('存档写入失败，已保留原战术');
+      }
+      return upgrade(detail);
+    }
     case 'shop':return shop();
     case 'spend':{
       const k=Math.floor(id/100),i=id%100;
@@ -1953,7 +2181,13 @@ function create({G,read,travelPanel,travelScene,markSection,btn,popup,close,noti
     case 'rehearse':return prep(id,true);
     case 'sim':return begin(id,true);
     case 'details':return raidDetails(playing?.current||b.raid);
-    case 'pace':if(page===7&&worldStage(b.raid)&&(!b.raid.status||playing)){fast=!fast;changed=true;draw()}return;
+    case 'pace':
+      if(page===7&&worldStage(b.raid)&&(!b.raid.status||playing)){
+        highlights=!highlights;
+        if(watch)watch.active=highlights;
+        changed=true;draw();
+      }
+      return;
     case 'prep':return prep(id);
     case 'begin':return begin(id);
     case 'fast':if(practice)fast=!fast;return;
