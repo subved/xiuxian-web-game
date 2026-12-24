@@ -186,7 +186,7 @@ function save(){
   if(storageOK)cloud?.saved();
   return storageOK;
 }
-function notify(txt,tone='',heading='',durationMs=2300){
+function notify(txt,tone='',heading=''){
   const dest=el.open?$('insideNote'):$('toast');
   if(!dest)return;
   if(dest!==$('toast'))$('toast').className='notice';
@@ -197,14 +197,14 @@ function notify(txt,tone='',heading='',durationMs=2300){
   clearTimeout(toastTimer);toastTimer=setTimeout(()=>{
     dest.className='notice';
     if(heading)dest.textContent='';
-  },durationMs);
+  },2300);
 }
 // Keep update reminders entirely local to this page. They never save, change
 // scenes, download bundles, or invoke a navigation (even on the player's behalf).
-let availableRelease='',announcedRelease='';
+let availableRelease='',announcedRelease='',releaseTimer;
 function releaseHint(){
   if(!availableRelease)return '';
-  const advice=storageOK?'请在操作和结算结束后刷新。电脑按 F5，手机用浏览器菜单刷新。':
+  const advice=storageOK?'电脑按 F5，手机用浏览器菜单刷新。可继续游玩，稍后再刷新。':
     '本机存档异常，请先导出备份，暂勿刷新。';
   return '<p class="releaseHint"><strong>发现新版本 V'+safe(availableRelease)+'</strong>'+advice+'</p>';
 }
@@ -216,17 +216,26 @@ function releaseChanged(version){
   // Only replace an existing hint, so a check cannot move a control under a tap.
   const hint=el.querySelector('.releaseHint');
   if(hint)hint.outerHTML=releaseHint();
-  if($('toast').classList.contains('releaseNotice'))$('toast').className='notice';
+  clearTimeout(releaseTimer);
+  hideRelease();
+  remindRelease();
+}
+function hideRelease(){
+  const note=$('releaseNotice');
+  note.classList.remove('show');
+  note.textContent='';
 }
 function remindRelease(){
-  if(!availableRelease||announcedRelease===availableRelease||!s.sex||!storageOK||
-    paused||blocked||replayQueue.length||cloud?.busy||el.open||$('rite')?.open||
-    $('linePanel')?.open||$('toast').classList.contains('show')||s.bonds?.raid||
-    (view!=='home'&&view!=='zones'&&view!=='travel')||
-    (s.run&&!(G.autoDungeon(s)&&G.pendingResult(s.run))))return;
+  if(!availableRelease||announcedRelease===availableRelease||document.hidden||!s.sex||!storageOK||
+    paused||blocked||replayQueue.length||cloud?.busy||el.open||$('rite')?.open||$('linePanel')?.open)return;
+  // Combat never delays the reminder. Keep its text and timeout separate from loot notices.
   announcedRelease=availableRelease;
-  const touch=window.matchMedia?.('(pointer: coarse)')?.matches;
-  notify(touch?'方便时请在浏览器菜单中刷新':'方便时按 F5 刷新页面','releaseNotice','发现新版本 V'+availableRelease,8500);
+  const note=$('releaseNotice'),title=document.createElement('strong');
+  title.textContent='发现新版本 V'+availableRelease;
+  note.textContent=window.matchMedia?.('(pointer: coarse)')?.matches?'浏览器菜单可刷新':'可按 F5 刷新';
+  note.prepend(title);
+  note.classList.add('show');
+  releaseTimer=setTimeout(hideRelease,8500);
 }
 // The real attempt and the free preview use the same read-only result card.
 function forgeNotice({success,picture,caption,name,level,pity}){

@@ -34,30 +34,34 @@ function launch(storage={}){
     }};
 }
 
-test('新版本到达时保留选角输入，不写档、不弹窗，进入洞府后只提醒一次',()=>{
-  const p=launch(),input=p.node('heroName'),toast=p.node('toast');
-  input.value='初见';
+function startReminder(p){
   let report;
   p.window.YunReleaseReminder=({version,onChange})=>{
     assert.equal(version,p.document.documentElement.dataset.version);
     report=onChange;
   };
   p.finish();p.events.load();
+  return report;
+}
+test('新版本到达时保留选角输入，不写档、不弹窗，进入洞府后只提醒一次',()=>{
+  const p=launch(),input=p.node('heroName'),notice=p.node('releaseNotice');
+  input.value='初见';
+  const report=startReminder(p);
   const writes=p.writes.length;
   report('21.2');
   assert.equal(p.writes.length,writes);
   p.events.tick(); // The normal game clock has its own autosave.
   assert.equal(input.value,'初见');
   assert.equal(p.node('popup').dataset.page,'roles');
-  assert.equal(toast.textContent,'');
+  assert.equal(notice.textContent,'');
   p.click('[data-a=confirmRole]');
   p.events.tick();
-  assert.match(toast.textContent,/V21\.2.*F5/);
+  assert.match(notice.textContent,/V21\.2.*F5/);
   assert.ok(!p.node('popup').open);
   assert.ok(!p.node('settingsButton').querySelector('.dot').hidden);
-  toast.className='notice';toast.textContent='';
+  notice.classList.remove('show');notice.textContent='';
   p.events.tick();
-  assert.equal(toast.textContent,'');
+  assert.equal(notice.textContent,'');
   p.click('#settingsButton');
   assert.match(p.document.querySelector('.releaseHint').textContent,/V21\.2.*手机.*刷新/);
   const before=p.storage[key];
@@ -65,6 +69,25 @@ test('新版本到达时保留选角输入，不写档、不弹窗，进入洞�
   assert.ok(p.node('settingsButton').querySelector('.dot').hidden);
   assert.ok(!p.document.querySelector('.releaseHint'));
   assert.equal(p.storage[key],before);
+});
+for(const repeat of [false,true])test('秘境'+(repeat?'自动连战':'单场战斗')+'中立即提醒新版，不覆盖战斗提示或写档',()=>{
+  const s=role();s.clock=Date.now();G.setRepeat(s,repeat);G.start(s,0);
+  const p=launch({[key]:JSON.stringify(s)}),report=startReminder(p);
+  p.click('#hunt');
+  const arena=p.node('liveArena'),toast=p.node('toast'),notice=p.node('releaseNotice');
+  const state=G.restore(p.storage[key]);
+  assert.ok(arena&&G.isDungeon(state.run)&&!G.pendingResult(state.run));
+  assert.equal(G.autoDungeon(state),repeat);
+  toast.className='notice show';toast.textContent='拾取灵石';
+  const writes=p.writes.length;
+  report('21.2');
+  assert.ok(notice.classList.contains('show'));
+  assert.match(notice.textContent,/V21\.2.*F5/);
+  assert.equal(toast.textContent,'拾取灵石');
+  assert.ok(toast.classList.contains('show'));
+  assert.equal(p.writes.length,writes);
+  assert.equal(p.node('liveArena'),arena);
+  assert.ok(!p.node('popup').open);
 });
 test('首次载入时能选角、改名、重测，提前点入山后只使用最后一次灵根结果',()=>{
   const p=launch();

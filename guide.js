@@ -268,6 +268,9 @@ window.YunGuide=function({G,s,dropPct,divineOdds,n},topic){
 
 // Newest first. Keep these player-facing notes in the client pack, outside the save and the launch script.
 window.YunGuide.releases=[
+  ['20.105','战斗中即时提醒',
+    '检测到新版本时直接提醒，历练和自动连战期间也无需等到本轮结束。提示与战利品消息分开显示。',
+    '战斗会继续，游戏不会自动刷新。电脑可按 F5，手机可用浏览器菜单刷新。'],
   ['20.104','新版本提醒',
     '发现新版本时，设置按钮上会亮起小圆点。洞府或历练界面会在空闲时提示，自动连战时等本轮结算后再提示。',
     '游戏不会因版本更新自动刷新。等操作和结算结束后，电脑按 F5，手机用浏览器菜单刷新。'],
