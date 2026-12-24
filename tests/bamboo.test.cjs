@@ -67,9 +67,10 @@ test('角色页可比较逆天改命结果，关窗重进不重复收费，存�
   writable=true;t.click('[data-a=fateRoll]');assert.equal(t.state().stones,0);
   t.click('[data-a=fateKeep]');assert.deepEqual(t.state().fate,pending.fateOffer);
 });
-test('首通青竹林前不得结识，失败与试算不触发。普通攻击、在线和离线击败均只救一次',()=>{
+test('首通青竹林前不得结识，撤退与查看路线不触发。普通攻击、在线和离线击败均只救一次',()=>{
   const locked=role(80);assert.equal(B.meet(locked,id),false);assert.equal(B.rescue(locked),false);
-  G.previewRoute(locked,0,0);assert.ok(!locked.bonds.people[id]);
+  const p=ui(slot(locked));p.click('#nav-zones');p.click('#sheet [data-a=zone][data-id="0"]');
+  assert.ok(!p.state().bonds.people[id]);assert.equal(p.state().clears[0],0);
   const f=forest();G.finish(f,'leave');assert.ok(!f.bonds);
   for(const kill of [s=>G.beat(s),s=>G.advance(s,s.clock+350,()=>.6),s=>G.advance(s,s.clock+120000,()=>.6,{offline:true})]){
     const s=forest();kill(s);assert.equal(s.clears[0],1);

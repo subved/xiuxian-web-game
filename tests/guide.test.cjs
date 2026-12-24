@@ -61,6 +61,7 @@ test('洞府设置的玩法介绍分五类，十九个主题均可查阅且初�
       assert.ok(item.querySelector('summary').textContent);
       assert.ok(item.querySelectorAll('p').length>=2);
       assert.doesNotMatch(item.textContent,/NaN|undefined|\[object Object\]/);
+      if(item.dataset.topic==='zones')assert.doesNotMatch(item.textContent,/配装试算|试算配装|每档十轮|模拟秘境/);
       if(['party','boss','hunt'].includes(item.dataset.topic))assert.equal(button.textContent,'历练');
       topics.add(item.dataset.topic);
     }
@@ -217,9 +218,10 @@ test('洞府设置展示与发布版本一致的摘要，更新按版本倒序�
   const versions=records.map(note=>note.querySelector('span').textContent);
   assert.equal(new Set(versions).size,versions.length);
   assert.deepEqual(versions,[...versions].sort((a,b)=>b.localeCompare(a,'en',{numeric:true})));
-  assert.match(current.textContent,/首领介绍默认收起.*点击「首领介绍与技能」.*招式预警照常显示/s);
+  assert.match(current.textContent,/精简秘境路线.*移除各档难度的配装试算.*首通奖励不变/s);
+  assert.match(records[versions.indexOf('V20.111')].textContent,/首领介绍默认收起.*点击「首领介绍与技能」.*招式预警照常显示/s);
   assert.match(records[versions.indexOf('V20.110')].textContent,/主修心法并入功法.*免费运转.*五门重数各自保留.*不会切换主修/s);
-  assert.match(records[versions.indexOf('V20.109')].textContent,/秘境界面精简.*近期战绩.*精魄预估.*主动试算配装/s);
+  assert.match(records[versions.indexOf('V20.109')].textContent,/秘境界面精简.*近期战绩.*精魄预估.*实际所得/s);
   assert.match(records[versions.indexOf('V20.108')].textContent,/秘境掉落调整.*噩梦和炼狱.*基础神装.*常规装备.*首通保底不变/s);
   assert.match(records[versions.indexOf('V20.107')].textContent,/灵根连续重测.*再测一次.*天阶候选.*换用候选/s);
   assert.match(records[versions.indexOf('V20.106')].textContent,/养成动画与音效.*保底印.*洗练.*满值.*逆天改命.*十炉炼丹/s);

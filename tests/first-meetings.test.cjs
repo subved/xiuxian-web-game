@@ -46,11 +46,13 @@ test('云游六人以秘境战绩取代境界门槛，名录、档案、路线�
     if(r.lv>0)assert.equal(B.meet(role(r.lv-1),r.id),false);
   }
 });
-test('各境最低开放等级即可初遇，试算、撤离和落败不授予，四档通关共用一次初遇',()=>{
+test('各境最低开放等级即可初遇，查看路线、撤离和落败不授予，四档通关共用一次初遇',()=>{
   for(const [z,id,name,points] of scenarios){
     const s=ready(z,G.zones[z].lv),b=s.bonds;
     B.meet(s,0);const chosen=b.chosen,mail=b.mail.length;
-    const before=structuredClone(s);assert.ok(G.previewRoute(s,z,0));assert.deepEqual(s,before);
+    const preview=ui(slot(s));preview.click('#nav-zones');go(preview,'chapter',z<6?0:1);
+    const before=preview.state();go(preview,'zone',z);
+    assert.ok(popup(preview).textContent.includes(name));assert.deepEqual(preview.state(),before);
     for(const status of ['leave','loss']){
       finishLine(s,z);G.finish(s,status);assert.equal(s.clears[z],0);assert.equal(b.people[id],null);
     }

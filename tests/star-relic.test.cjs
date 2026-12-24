@@ -105,11 +105,11 @@ test('星轨仅计实际出手，普攻和施法共计，灼烧独立，治疗�
     assert.equal(third.damage,Math.round(direct*1.18));assert.equal(third.heal,heal);
   }
 });
-test('星轨参加战力与存档试算，遇敌重计，换装不改变未完成的战斗',()=>{
+test('星轨计入战力且查看面板不改存档，遇敌重计，换装不改变未完成的战斗',()=>{
   const s=worn(),base=structuredClone(s.equip);delete base[3].star;
-  const ring=G.displayRating(s),plain=G.displayRating(s,base);
+  const prior=JSON.stringify(s),ring=G.displayRating(s),plain=G.displayRating(s,base);
   assert.ok(ring.survival>plain.survival);assert.ok(ring.output<plain.output);
-  const prior=JSON.stringify(s);assert.ok(G.previewRoute(s,0,0));
+  assert.equal(G.displayStats(s).power,ring.power);
   assert.equal(JSON.stringify(s),prior);
   assert.equal(G.start(s,9,3),'');
   s.run.fighter.stats.atk=100;s.run.fighter.stats.def=1e9;

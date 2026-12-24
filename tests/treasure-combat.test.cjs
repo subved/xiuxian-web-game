@@ -49,14 +49,13 @@ test('十宝三十式面对同一敌人，单人与组队出招、冷却及随�
     }
   }
 });
-test('法宝出战只读取开战时的器影和招式，离线续战与在线同速一致，预估不动角色',()=>{
+test('法宝出战只读取开战时的器影和招式，离线续战与在线同速一致，查看战力不动角色',()=>{
   for(let i=0;i<10;i++)for(let j=0;j<3;j++){
     const s=hero(i,j,[1,1]);
     G.setSpeed(s,1);G.setRepeat(s,true);
     assert.equal(G.start(s,0),'');
     const prev=structuredClone(s);
-    const route=G.previewRoute(s,0,0);
-    assert.ok(route&&Number.isFinite(route.wins));
+    assert.ok(Number.isFinite(G.displayStats(s).power));
     assert.deepEqual(s,prev);
     X.act(s,'form',3*i+(j+1)%3);
     G.advance(s,s.clock+1050,half);

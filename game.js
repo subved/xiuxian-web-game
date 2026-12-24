@@ -1070,18 +1070,6 @@ function tierGuide(){
     <div class="desc"><strong>精英特性</strong>困难及以上的精英每次登场随机获得一种特性。${G.mutations.map(([name,desc])=>'<p>'+name+' · '+desc+'</p>').join('')}</div>
     <div class="actions">${btn('close','返回秘境','btn primary')}</div>`);
 }
-function scout(i,tier){
-  const z=G.zones[i],tested=G.tiers.map((_,t)=>G.previewRoute(s,i,t));
-  const rows=tested.map((r,t)=>{
-    if(!r)return '';
-    const target=r.stuck?'常败于第 '+r.stuck+' 关 · '+G.beasts[z.mobs[r.stuck-1]]:'十轮均通关';
-    const rate=r.perHour*s.speed;
-    return '<div class="desc"><strong>'+G.tiers[t].name+' · '+r.wins+' / 10 胜</strong><p>'+target+
-      '</p><small>每小时约 '+(rate*z.bossMaterials).toFixed(1)+' 精魄</small></div>';
-  }).join('');
-  popup(z.name+' · 配装试算','<p class="hint">当前配装 · 在线 '+s.speed+' 倍 · 每档试算 10 轮。仅估算自动重刷收益，不影响存档。</p>'+rows+
-    '<div class="actions">'+btn('mode','返回路线','btn primary',i*4+tier)+btn('bag','调整装备')+'</div>');
-}
 function zoneInfo(i,tier=0){
   const z=G.zones[i],locked=G.lock(s,i,tier),len=z.mobs.length,d=G.tiers[tier],goal=G.displayRecommended(i,tier);
   const meeting=G.Bonds.meetingAt(i);
@@ -1095,7 +1083,6 @@ function zoneInfo(i,tier=0){
       return `<button data-a="mode" data-id="${i*4+j}" aria-pressed="${j===tier}" class="tier${j}">${lock?ico('lock'):''}${t.name}</button>`;
     }).join('')}</div>
     <div class="bar routeHeading"><span>${len} 关 · ${z.elites.length} 精英</span><span>建议战力 <b class="gold">${short(goal)}</b></span></div>
-    ${locked?'':btn('scout','用当前配装试算各档 · 每档十轮 ›','link',i*4+tier)}
     <ol class="route" aria-label="点头像查看妖兽招式" style="--cols:${cols}">${z.mobs.map((a,j)=>{
       const type=G.nodeType(i,j);
       return `<li class="${j===len-1?'boss':G.elite(i,j)?'elite':''}">
@@ -1994,7 +1981,6 @@ function act(a,id,target){
         if(s.result.status!=='leave')notify('已停止连战，保留本轮战果');
       }
       break;
-    case 'scout':scout(Math.floor(id/4),id%4);break;
     case 'mode':zoneInfo(Math.floor(id/4),id%4);break;
     case 'tierGuide':tierGuide();break;
     case 'chapter':chapter=id;drawSheet(true);break;
@@ -2209,7 +2195,7 @@ function update(offline=away){
 // Time, loot and lifecycle checkpoints live in update/save. Only pure UI commands
 // may omit the second write. New actions are persistent by default.
 const browse=new Set(('recycle recycleRule oneRecycle home zones travel adventure journey bag spells pills sect close guide task taskTab taskList taskBack settings releaseNotes loadReport profile aptInfo refine fateCancel realms road rates fx-forgeWin fx-forgeFail fx-forgeReady fx-forgeFull '+
-  'heartToggle heartPreview pillTab battleDoses askCraft x-askBrew x-attune x-exchange x-donate x-orderSize filter collection plans cores zone scout bagPage detail gearPlan vault relicGuide relicJump mode import export raw-main raw-back new-save '+
+  'heartToggle heartPreview pillTab battleDoses askCraft x-askBrew x-attune x-exchange x-donate x-orderSize filter collection plans cores zone bagPage detail gearPlan vault relicGuide relicJump mode import export raw-main raw-back new-save '+
   'y-gallery y-enlarge y-browse y-whispers y-whisper y-whisperReply y-heart y-heartEnter y-heartChoice y-heartAgain y-read y-extra y-archive y-tab y-close y-intro y-introReply '+
   'y-filter y-choose y-shop y-links y-hero y-fast y-report y-worldList y-pickWorld y-rewardList y-focusMember y-swapMember y-starView y-starRewards y-starBook').split(' '));
 document.addEventListener('click',evt=>{

@@ -2266,26 +2266,6 @@
     }
 
   }
-  // Rehearse on an isolated copy with its own random stream and clock. The
-  // preview never ends the live run or spends a real first-clear reward.
-  function previewRoute(s,z,tier){
-    if(lock(s,z,tier))return null;
-    const original=JSON.stringify({...s,run:null,result:null,repeat:false,tracks:{},speed:1});
-    let wins=0,turns=0;
-    const fails=zones[z].mobs.map(()=>0);
-    for(let i=0;i<10;i++){
-      let seed=(0x1307+i*7919)>>>0;
-      const rng=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);
-      const copy=JSON.parse(original);
-      start(copy,z,tier);copy.run.fighter.seed=Math.floor(rng()*4294967296);
-      let ticks=0;
-      while(copy.run&&++ticks<=600)advance(copy,copy.clock+turnMs,rng);
-      turns+=ticks+3;
-      if(copy.result?.status==='win')wins++;
-      else fails[copy.run?.w??copy.result.w]++;
-    }
-    return {wins,stuck:wins===10?0:1+fails.indexOf(Math.max(...fails)),perHour:wins*3600000/turns/turnMs};
-  }
   function routeStats(s,z,tier){
     const log=Routes.summary(s,z,tier);
     const perHour=log.turns?log.wins*3600000/turnMs/log.turns:0;
@@ -2416,7 +2396,7 @@
     [3540000,6700000,13600000,23800000],[8620000,16500000,35000000,53200000]
   ];
   const displayRecommended=(z,t=0)=>displayTargets[z][t];
-  const api={displayRating,displayStats,displayRecommended,Plans,applyPlan,previewRoute,routeStats,MAX,CAP,ESTATE_CAP,BAG,rank,need,ready,Road,Bonds,slots,props,qualities,pills,schools,spells,zones,beasts,powers,missions,missionPaid,paidCount,nextQuest,realms,
+  const api={displayRating,displayStats,displayRecommended,Plans,applyPlan,routeStats,MAX,CAP,ESTATE_CAP,BAG,rank,need,ready,Road,Bonds,slots,props,qualities,pills,schools,spells,zones,beasts,powers,missions,missionPaid,paidCount,nextQuest,realms,
     swapArts,artSet,artSets,useArtSet,disciplines,artsHelp,duo,duos,sameSchool,partyArts,raidGuard,raidCast,schoolArts,elementOf,resonance,studyLock,tiers,gearRates,pillRates,bossGearRate,mutations,tactics,aura,marshRecovery,rageBonus,recommended,
     roots,grades,affixes,relics,dropOdds,divine,divineCount,rollFate,reroll,refineFate,replaceFate,chooseFate,fateCost,aptitude,bonuses,score,rollRelic,toggleLock,unequip,
     realm,atGate,gates,requirements,breakthrough,chooseRole,startTrial,foe,isBoss,elite,nodeType,special,

@@ -17,14 +17,12 @@ test('破碎 JSON 从启动到手动恢复之前始终只读，主档缺失也�
   assert.deepEqual(data,copy);assert.match(p.document.getElementById('popup').textContent,/SAVE_JSON/);
   assert.equal(ui({[key+'.backup']:JSON.stringify(role(32))}).state().lv,32);
 });
-test('战报只追踪离线新增物品，战绩每档最多十轮，试算不消耗进度或重置连战',()=>{
+test('战报只追踪离线新增物品，战绩每档最多十轮，读档保留连战进度',()=>{
   const s=veteran();s.repeat=true;s.paths.depths.fill(3);G.start(s,0);
   const first=s.uid,report=G.advance(s,360000,half,{offline:true});
   assert.equal(report.origin.uid,first);assert.equal(G.routeStats(s,0,0).total,10);
   assert.equal(G.routeStats(s,0,0).wins,10);assert.equal(G.routeStats(s,0,1).total,0);
-  const before=structuredClone(s),estimate=G.previewRoute(s,0,3);
-  assert.equal(estimate.wins,10);assert.deepEqual(s,before);
-  assert.deepEqual(estimate,G.previewRoute(s,0,3));assert.deepEqual(roundtrip(s),s);
+  assert.ok(s.run&&s.repeat);assert.deepEqual(roundtrip(s),s);
   s.tracks[0].push([0,33]);assert.throws(()=>roundtrip(s),/战绩/);
 });
 test('四格换装保留灵宠、流派与术法顺序，保护分解和吞噬，缺件与满包不部分换装',()=>{

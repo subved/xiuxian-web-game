@@ -34,7 +34,7 @@ test('图鉴列出十三种，旧藏品按部位去重，精魄和秘境指引�
   for(let i=4;i<8;i++){
     go(p,'x-bossRecipe',i);assert.doesNotMatch(by(p,'#sheet').textContent,retired);
     go(p,'zone',i+2);assert.match(popup(),/基础神装/);assert.doesNotMatch(popup(),retired);
-    go(p,'scout',(i+2)*4,'#popup');assert.doesNotMatch(popup(),retired);
+    assert.ok(!by(p,'#popup [data-a=scout]'));
     p.click('#popup .cross');
   }
 });
@@ -50,8 +50,9 @@ test('四档秘境保留首通与重刷奖励，路线、难度说明和图鉴�
     for(const [tier,d] of G.tiers.entries()){
       go(p,'mode',tier,'#popup');
       assert.ok(!by(p,'#popup .tierRates, #popup .routeReport'));
-      assert.doesNotMatch(by(p,'#popup').textContent,/轮通关|每小时|收益预估|本档战绩|刷精魄|观察通关速度/);
-      assert.equal(!!by(p,'#popup [data-a=scout]'),cleared||tier===0);
+      assert.doesNotMatch(by(p,'#popup').textContent,/轮通关|每小时|收益预估|本档战绩|刷精魄|观察通关速度|试算|每档十轮/);
+      assert.ok(!by(p,'#popup [data-a=scout]'));
+      assert.equal(!!by(p,'#popup [data-a=start]'),cleared||tier===0);
       const rewards=by(p,'#popup .routeRewards').textContent;
       assert.doesNotMatch(rewards,odds);assert.match(rewards,/基础神装/);
       assert.equal(rewards.includes('首通必得'),!cleared);
@@ -73,6 +74,8 @@ test('十处秘境切换难度和重开路线时收起首领介绍，两招与�
     go(p,'zone',i);
     for(const [tier] of G.tiers.entries()){
       if(tier)go(p,'mode',i*4+tier,'#popup');
+      assert.ok(by(p,'#popup .routeHeading + .route'));
+      assert.equal(p.document.querySelectorAll('#popup .route button').length,z.mobs.length);
       const intro=by(p,'#popup details.bossIntro');
       assert.equal(intro.hasAttribute('open'),false);
       assert.equal(intro.querySelector('summary').textContent,'首领介绍与技能');
