@@ -378,7 +378,7 @@ window.YunJourney=function({G,wild,read,panel,btn,chip,icon,beast,openView,popup
       f.mode?'新掉落按普通分解价换灵石。':'新掉落进入行囊，满时仍会分解多余装备。';
     const log=f.last;
     return heldEntry(s)+`<div class="jBox autoBox"><div class="artHeading"><h4>自动回收 · ${modeNames[f.mode]}</h4>${action('configure','设置规则',0,true)}</div>
-      <p>${notice}</p><small>品质 · ${maskText(f)}　${f.mode?'在线与离线均生效':'已保留筛选条件'}</small>
+      <p>${notice}</p><small>品质 · ${maskText(f)}　${f.mode?'含灵纹 · 在线与离线均生效':'已保留筛选条件'}</small>
       <div class="autoRecord"><span>自动分解 <b>${n(stats.sold)}</b> 件<small>原价 ${n(stats.stones)} 灵石</small></span>
       <span>自动吞噬 <b>${n(stats.fed)}</b> 件<small>获得 ${n(stats.essence)} 器韵</small></span></div>
       <div class="artHeading"><small>含满包分解，开启时重计</small>${btn('x-previewBag','预览已有装备 ›','link')}</div></div>
@@ -489,7 +489,7 @@ window.YunJourney=function({G,wild,read,panel,btn,chip,icon,beast,openView,popup
       <h4>允许处理的品质</h4>
       <div class="ruleMask" role="group" aria-label="装备品质">${G.qualities.slice(0,4).map((name,j)=>
         `<button data-a="x-ruleBit" data-id="${j}">${name}</button>`).join('')}</div>
-      <p class="jNote">仅处理保存后在线与离线新增的闲置掉落。保留仙品以上、首通、穿戴、锁定、带灵纹、强化或有失败记录、淬炼、锁词条、定向保留、配装引用、当前推荐和各部位最佳装备。</p>
+      <p class="jNote">仅处理保存后在线与离线新增的闲置掉落。<strong>带灵纹的装备也按所选品质处理。</strong>保留仙品及以上、首通、穿戴、锁定、强化或有失败记录、淬炼、锁词条、定向保留、配装引用、当前推荐和各部位最佳装备。</p>
       <p class="jNote">已有装备需单独预览并确认。自动回收不会花费器韵或接下战帖。</p>`;
     askOrder('自动回收',panel,'保存规则',()=>{
       const value=field.value.trim();
@@ -524,7 +524,7 @@ window.YunJourney=function({G,wild,read,panel,btn,chip,icon,beast,openView,popup
       const g=G.gearById(s,id);
       return `<p>${G.qualities[g.q]} · ${G.itemName(g)}　${G.props[g.slot]} +${n(G.boost(s,g))}</p>`;
     }).join('')}</details>`:'';
-    askOrder('预览已有装备',hint+`<div class="desc"><strong>拟处理 ${p.ids.length} 件 · 保留 ${s.bag.length-p.ids.length} 件</strong>
+    askOrder('预览已有装备',hint+`<div class="desc"><strong>拟处理 ${p.ids.length} 件${p.markedIds.length?'（含灵纹 '+p.markedIds.length+' 件）':''} · 保留 ${s.bag.length-p.ids.length} 件</strong>
       分解原价 ${n(p.stones)} 灵石　吞噬 +${n(p.essence)} 器韵</div>${warNote(s)}
       ${rows(p.soldIds,'分解')}${rows(p.fedIds,'吞噬')}<p class="jNote">每件仅结算一次。处理后无法找回。</p>`,'确认处理',()=>furnaceAction('apply',p));
   }

@@ -115,7 +115,7 @@ test('点击玩法自动定位对应页签，保留库存、配方、收成倒�
   const s=role(25);s.clears[0]=1;s.paths.build[3]=2;s.paths.cores[0]=13;
   const p=start(s);
   for(const [nav,topic,hint] of [
-    ['zones','zones',/战败后保留/],['sect','school',/逆天改命.*炼气 1、筑基 300、金丹 800、元婴 1,500、化神 3,000、炼虚 6,000、合体 10,000、大乘 15,000、渡劫 20,000/],['spells','study',/两个主动位.*筑基解锁第三格/],['bag','bag',/200 个装备格/]
+    ['zones','zones',/战败后保留/],['sect','school',/逆天改命.*炼气 1、筑基 300、金丹 800、元婴 1,500、化神 3,000、炼虚 6,000、合体 10,000、大乘 15,000、渡劫 20,000/],['spells','study',/两个主动位.*筑基解锁第三格/],['bag','bag',/300 个装备格/]
   ]){
     p.click('#nav-'+nav);
     help(p,topic,hint);
@@ -214,7 +214,8 @@ test('洞府设置展示与发布版本一致的摘要，更新按版本倒序�
   const versions=records.map(note=>note.querySelector('span').textContent);
   assert.equal(new Set(versions).size,versions.length);
   assert.deepEqual(versions,[...versions].sort((a,b)=>b.localeCompare(a,'en',{numeric:true})));
-  assert.match(current.textContent,/半血绝招.*取消速攻破阵和遁走.*50%.*立即施放.*无视身法顺序.*直接击杀.*精彩观战/s);
+  assert.match(current.textContent,/行囊扩容.*300 格.*灵纹装备.*仙盟.*自身境界.*协战补正/s);
+  assert.match(records[versions.indexOf('V20.99')].textContent,/半血绝招.*取消速攻破阵和遁走.*50%.*立即施放.*无视身法顺序.*直接击杀.*精彩观战/s);
   assert.match(records[versions.indexOf('V20.98')].textContent,/速攻破阵.*两整轮.*遁走.*精彩观战.*按首领布阵.*保留手动偏好/s);
   assert.match(records[versions.indexOf('V20.97')].textContent,/八位世界首领.*七宿悬赏.*精彩观战.*暂时关闭原快进/s);
   assert.match(records[versions.indexOf('V20.96')].textContent,/七宿悬赏.*30 轮.*七曜天陨.*追击/s);

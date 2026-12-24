@@ -153,8 +153,9 @@ function create(G){
     x.essence+=amount;
     if(auto){x.furnace.stats.fed++;x.furnace.stats.essence+=amount}
   }
-  const safe=g=>g.q<4&&!g.locked&&!g.firstClear&&!g.forge&&!g.forgeFails&&!g.mark&&
+  const safe=g=>g.q<4&&!g.locked&&!g.firstClear&&!g.forge&&!g.forgeFails&&
     !g.pins?.length&&!g.preserve&&g.attune===undefined;
+  const spares=s=>G.recycleList(s,{includeMarked:!!s.paths.furnace.mode});
   const matches=(f,g)=>safe(g)&&!!(f.mask&(1<<g.q));
   const filling=(x,essence)=>x.furnace.mode===2&&x.artOwned.some(Boolean)&&essence<x.furnace.target;
   function hold(s,g){
@@ -180,11 +181,11 @@ function create(G){
       if(f.mode)return hold(s,g);
     }
     const view={...s,bag:s.bag.concat(g)};
-    const spare=G.recycleList(view).filter(safe);
+    const spare=spares(view).filter(safe);
     let item=spare.includes(g)?g:null;
     if(!full&&!item){s.bag.push(g);return null}
     if(!f.mode){
-      // Retain the ordinary 200-slot overflow sale when automation is off.
+      // Retain the ordinary overflow sale when automation is off.
       // Protect the previous recommended set as well as the new one.
       let score=item?G.score(s,item):Infinity,old;
       for(const candidate of spare){
@@ -205,10 +206,11 @@ function create(G){
   }
   function preview(s){
     const x=s.paths,f=x.furnace;
-    const p={...stats(),ids:[],soldIds:[],fedIds:[],stamp:stamp(s)};
-    for(const g of G.recycleList(s)){
+    const p={...stats(),ids:[],soldIds:[],fedIds:[],markedIds:[],stamp:stamp(s)};
+    for(const g of spares(s)){
       if(!matches(f,g))continue;
       p.ids.push(g.id);
+      if(g.mark)p.markedIds.push(g.id);
       if(filling(x,x.essence+p.essence)){
         p.fedIds.push(g.id);p.fed++;p.essence+=G.X.foodValue(g);
       }else{

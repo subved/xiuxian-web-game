@@ -37,14 +37,14 @@ test('战前设置默认暂停，旧装备另行预览，过期清单不能按�
   config(s,0);assert.equal(f.mask,3);assert.equal(x.essence,2);assert.equal(f.stats.sold,1);
   F.drop(s,item(s));assert.equal(s.bag.length,1);assert.deepEqual(reload(s),s);
 });
-test('按库存整件切换，吞噬不入炉；灵纹、仙品、锁定、强化记录、首通、定向保留与推荐装备均保留',()=>{
+test('按库存整件切换，吞噬不入炉；仙品、锁定、强化记录、首通、定向保留与推荐装备均保留',()=>{
   const s=role(),x=s.paths,f=x.furnace;
   s.equip=G.slots.map((_,i)=>item(s,i,4,9));
   config(s,2,15,5);
   for(let i=0;i<3;i++)assert.ok(F.drop(s,item(s)).fed);
   assert.equal(x.essence,6);assert.equal(f.count,0);assert.equal(f.stats.stones,0);
   assert.equal(F.drop(s,item(s,0,3)).stones,55);
-  const keep=[{q:4},{locked:true},{forge:1},{forge:7,forgeFails:1},{mark:1},{firstClear:true},{attune:0},{preserve:true}];
+  const keep=[{q:4},{locked:true},{forge:1},{forge:7,forgeFails:1},{firstClear:true},{attune:0},{preserve:true}];
   for(const props of keep){
     const g=Object.assign(item(s,1,props.q||0),props);
     assert.equal(F.drop(s,g),null);assert.ok(s.bag.includes(g));
@@ -178,4 +178,48 @@ test('一倍速在线与离线回收等价，资源台账守恒，法宝升级�
   assert.equal(b.run.reward.gear,b.bag.length+f.stats.fed+f.stats.sold+b.run.reward.divine);
   assert.equal(f.stats.sold,b.run.reward.recycled);assert.equal(f.war,-1);assert.ok(f.learn.every(v=>!v));
   assert.deepEqual(reload(b),b);
+});
+
+test('三档灵纹遵循自动回收品质，器韵达标后转分解，保护条件与普通装备相同',()=>{
+  const s=role(),x=s.paths,f=x.furnace;
+  s.equip=G.slots.map((_,i)=>item(s,i,4,9));
+  const marked=(mark,q=1)=>Object.assign(item(s,0,q),{mark});
+  config(s,2,2,5);
+  for(const mark of [1,2])assert.ok(F.drop(s,marked(mark)).fed);
+  const g=marked(3);
+  assert.deepEqual(F.drop(s,g),{fed:false,stones:G.sellPrice(g)});
+  assert.equal(f.count,1);assert.equal(x.essence,8);
+  assert.deepEqual(f.stats,{sold:1,stones:G.sellPrice(g),fed:2,essence:8});
+  for(const props of [{q:2},{locked:true},{firstClear:true},{forge:1},{forgeFails:1},
+    {attune:0},{pins:[0]},{preserve:true}]){
+    const hold=Object.assign(marked(1),props);
+    assert.equal(F.drop(s,hold),null);assert.ok(s.bag.includes(hold));
+  }
+  assert.deepEqual(F.preview(s).ids,[]);
+  const t=role();config(t,1,15);
+  const best=Object.assign(item(t,0,3,8),{mark:3});
+  assert.equal(F.drop(t,best),null);
+  const high=Object.assign(item(t,0,4,0),{mark:1});
+  assert.equal(F.drop(t,high),null);assert.deepEqual(t.bag,[best,high]);
+  assert.deepEqual(reload(t),t);
+});
+test('灵纹旧装不追溯。满包只处理新掉落，旧装需预览确认，暂停与手动批量仍保留灵纹',()=>{
+  const s=role(),f=s.paths.furnace;
+  s.equip=G.slots.map((_,i)=>item(s,i,4,9));
+  const marked=()=>Object.assign(item(s,1,1),{mark:2});
+  const old=marked();s.bag.push(old);
+  while(s.bag.length<G.BAG)s.bag.push(Object.assign(item(s,0),{locked:true}));
+  assert.equal(F.drop(s,marked()),null);assert.equal(f.held.length,1);
+  config(s,1,2);
+  assert.ok(!G.recycleList(s).includes(old)&&!G.X.feedable(s).includes(old));
+  const drop=marked();assert.equal(F.drop(s,drop).stones,G.sellPrice(drop));
+  assert.equal(s.bag.length,300);assert.ok(s.bag.includes(old));assert.equal(f.held.length,1);
+  const preview=F.preview(s);assert.deepEqual(preview.markedIds,[old.id]);
+  old.mark=0;assert.match(F.act(s,'apply',preview),/重新预览/);assert.ok(s.bag.includes(old));
+  old.mark=2;old.locked=true;assert.equal(F.preview(s).ids.length,0);assert.ok(s.bag.includes(old));
+  old.locked=false;config(s,0,2);assert.deepEqual(F.preview(s).ids,[]);
+  config(s,1,2);F.act(s,'apply',F.preview(s));
+  assert.equal(s.bag.length,299);assert.ok(!s.bag.includes(old));assert.equal(f.count,2);
+  F.act(s,'take');assert.equal(f.held.length,0);assert.equal(s.bag.length,300);
+  assert.deepEqual(reload(s),s);
 });

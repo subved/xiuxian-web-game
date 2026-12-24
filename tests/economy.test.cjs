@@ -100,3 +100,16 @@ test('V11.3 的战果和进行中存档可沿用，旧战利品只补展示数�
     assert.deepEqual(copy.lootCarry,{xp:0,stones:0,divisor:180});
   }
 });
+
+test('秘境首领的新灵纹掉落按品质入炉，三档首通仍留在行囊',()=>{
+  for(let tier=1;tier<=3;tier++)for(const first of [true,false]){
+    const s=encounter(tier,boss,first),F=G.Furnace;
+    s.equip=G.slots.map((_,i)=>G.makeGear(s,9,i,4,half));
+    F.act(s,'config',{mode:1,mask:2,target:1500,stamp:F.stamp(s)});
+    const r=kill(s,0,.9,.9);
+    assert.equal(r.top.mark,tier);assert.equal(r.top.q,1);
+    assert.equal(r.recycled,first?0:1);assert.equal(s.paths.furnace.stats.sold,first?0:1);
+    assert.equal(s.bag.includes(r.top),first);assert.equal(s.bag.length,first?1:0);
+    assert.equal(reload(s).bag.length,s.bag.length);
+  }
+});

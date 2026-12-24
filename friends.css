@@ -585,6 +585,7 @@ body.reduce .yRaid .yControls{animation:none}
 .yTeamBar strong{font-size:18px}
 .yTeamRole{font:500 12px var(--sans);padding:1px 6px;border-radius:4px;color:#3c6757;background:#e4ede0}
 .yTeamBar .yTeamLink{margin-left:auto}
+.yTeamSync{display:block;color:#285f57;font:13px/1.55 var(--sans)}
 .yTeamSkills{display:flex;flex-wrap:wrap;font:13px/1.8 var(--sans);gap:0 10px;color:#53695f}
 .yTeamSkills span+span{padding-left:10px;background:linear-gradient(#b5c5b7,#b5c5b7) left center/1px 12px no-repeat}
 .yTeamActions{display:flex;border-top:1px solid var(--line);margin-top:8px}

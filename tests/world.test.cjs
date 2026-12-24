@@ -257,9 +257,12 @@ test('同一随机种子在线分段和离线连战得到相同掉落与境界',
   assert(Math.abs(s.xp-copy.xp)<.02);assert(s.clears[0]>=3);
 });
 
-test('八小时连续作战后仓库和日志有界，存档有效',()=>{
-  const s=disciple();G.start(s,0);
-  G.advance(s,10*3600000,random(43));
+test('连续作战突破旧上限后仍可收纳，达到 300 格才处理溢出，日志和存档有界',()=>{
+  const s=disciple(),r=random(43);G.start(s,0);
+  G.advance(s,10*3600000,r);
+  assert.ok(s.bag.length>200&&s.bag.length<300);
+  assert.equal(s.run.reward.recycled,0);assert.deepEqual(reload(s),s);
+  G.advance(s,16*3600000,r);
   assert(s.clears[0]>100);assert.equal(s.bag.length,G.BAG);assert(s.logs.length<=55);
   assert(s.run.reward.recycled>0);assert(JSON.stringify(s).length<200000);G.restore(JSON.stringify(s));
 });

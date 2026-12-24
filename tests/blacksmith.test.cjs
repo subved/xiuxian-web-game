@@ -191,22 +191,26 @@ test('旧强化逐件迁移，空格按历史逐级价格返还一次，经再�
   }
   assert.throws(()=>restore({...t,forge:[1,0,0,0]}));
 });
-test('200 格装满前不分解，满包替换、批量分解、法宝吞噬和赠装均保护强化装备，神藏独立',()=>{
-  const s=role(36),g=make(s,0,0,0);assert.equal(G.BAG,200);G.keep(s,g);G.forgeItem(s,g.id);
+test('300 格装满前不分解，满包替换、批量分解、法宝吞噬和赠装均保护强化装备，神藏独立',()=>{
+  const s=role(36),g=make(s,0,0,0);assert.equal(G.BAG,300);G.keep(s,g);G.forgeItem(s,g.id);
   for(let i=1;i<200;i++)assert.equal(G.keep(s,make(s,i%4)),0);
-  assert.equal(s.bag.length,200);assert.equal(restore(s).bag.length,200);
+  const old=restore(s),ids=old.bag.map(it=>it.id);
+  for(let i=200;i<G.BAG;i++)assert.equal(G.keep(old,make(old,i%4)),0);
+  assert.equal(old.bag.length,300);assert.deepEqual(restore(old).bag.slice(0,200).map(it=>it.id),ids);
+  for(let i=200;i<G.BAG;i++)assert.equal(G.keep(s,make(s,i%4)),0);
+  assert.equal(s.bag.length,300);assert.equal(restore(s).bag.length,300);
   const fresh=make(s,1,9,4);assert.ok(G.keep(s,fresh)>0);
-  assert.ok(s.bag.includes(fresh)&&s.bag.includes(g));assert.equal(s.bag.length,200);
+  assert.ok(s.bag.includes(fresh)&&s.bag.includes(g));assert.equal(s.bag.length,300);
   assert.ok(!G.recycleList(s).includes(g));assert.ok(!G.X.feedable(s).includes(g));
   assert.equal(G.recycle(s,[g.id]),0);
   const b=G.Bonds;b.meet(s,0);s.bonds.people[0].points=300;
   assert.equal(b.equip(s,0,g.id,[g]),false);
-  const relic=G.makeRelic(s,8,2,half);G.keep(s,relic);assert.equal(s.vault.length,1);assert.equal(s.bag.length,200);
+  const relic=G.makeRelic(s,8,2,half);G.keep(s,relic);assert.equal(s.vault.length,1);assert.equal(s.bag.length,300);
   const spare=make(s);s.bag.push(spare);assert.throws(()=>restore(s));s.bag.pop();
-  const p=page(s);p.click('#nav-bag');assert.match(sheet(p).textContent,/200 \/ 200/);
-  click(p,'filter',0);click(p,'filter',-1);for(let i=1;i<=6;i++)click(p,'bagPage',i);
-  assert.match(sheet(p).textContent,/7 \/ 7/);
-  assert.equal(sheet(p).querySelectorAll('.gears:not(.worn) .gear').length,21);
+  const p=page(s);p.click('#nav-bag');assert.match(sheet(p).textContent,/300 \/ 300/);
+  click(p,'filter',0);click(p,'filter',-1);for(let i=1;i<=10;i++)click(p,'bagPage',i);
+  assert.match(sheet(p).textContent,/11 \/ 11/);
+  assert.equal(sheet(p).querySelectorAll('.gears:not(.worn) .gear').length,1);
 });
 test('行囊按装备编号强化，确认分解前展示等级损失，单件确认不会移除同名另一件',()=>{
   const s=role(),a=make(s),b=make(s);s.bag.push(a,b);

@@ -63,9 +63,11 @@ test('行囊可开启、暂停自动回收，规则生效时不追溯，已有�
   const s=setup(),a=s.paths;
   a.essence=0;
   for(let i=0;i<18;i++)s.bag.push(G.makeGear(s,0,i%4,i%2,()=>.48));
+  for(const g of s.bag)g.mark=1;
   const p=open(s,true);
   assert.match(p.sheet.textContent,/自动回收.*已暂停/);
   p.use('furnace');p.use('configure');
+  assert.match(p.pop.textContent,/带灵纹的装备也按所选品质处理/);
   p.use('ruleMode',2);p.use('ruleBit',2);
   p.get('ruleAmount').value='-8';p.use('relicOK');
   assert.ok(p.pop.open);assert.equal(p.state().paths.furnace.mode,0);
@@ -75,6 +77,7 @@ test('行囊可开启、暂停自动回收，规则生效时不追溯，已有�
   assert.deepEqual([f.mode,f.mask,f.target],[2,7,3]);assert.equal(t.bag.length,s.bag.length);
   const before=F.preview(t);
   p.use('previewBag');assert.ok(before.sold>0&&before.fed>0);
+  assert.ok(p.pop.textContent.includes('含灵纹 '+before.ids.length+' 件'));
   assert.match(p.pop.textContent,/吞噬.*查看明细/s);
   p.close();p.use('relicOK');assert.equal(p.state().bag.length,s.bag.length);
   p.use('previewBag');p.use('relicOK');

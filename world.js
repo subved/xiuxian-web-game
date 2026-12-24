@@ -12,7 +12,7 @@
   const realms = ['炼气','筑基','金丹','元婴','化神','炼虚','合体','大乘','渡劫'];
   const digits = '一二三四五六七八九';
   // The saved level is zero-based. There is no extra rank beyond 渡劫九重.
-  const MAX = realms.length * 9 - 1, CAP = Road.day, ESTATE_CAP = CAP, BAG = 200;
+  const MAX = realms.length * 9 - 1, CAP = Road.day, ESTATE_CAP = CAP, BAG = 300;
   const realm = n => Math.floor(n/9);
   const rank = n => realms[realm(n)] + digits[n%9] + '重';
   const atGate = s => s.lv<MAX && s.lv%9===8;
@@ -711,7 +711,7 @@
     if(divine(it)){s.vault.push(it);return 0}
     if(s.bag.length<BAG){s.bag.push(it);return 0}
     // Score each item once. The newest drop loses ties and the best item
-    // per slot stays protected, even when the bag contains 200 items.
+    // per slot stays protected even at capacity.
     const best=s.equip.slice(),high=best.map(g=>score(s,g)),scores=[];
     function consider(g,value){
       const i=g.slot;
@@ -946,10 +946,13 @@
     s.equip=next;clampLife(s);
     return changes.length;
   }
-  const protectedGear=(s,g)=>g.locked||g.forge>0||g.forgeFails||g.firstClear||g.mark||g.attune!==undefined||Plans.kept(s,g);
-  function recycleList(s){
+  // Only enabled furnace rules can opt in to marked gear. Overflow, manual
+  // bulk dismantling, feeding and gifts retain their existing protections.
+  const protectedGear=(s,g,includeMarked=false)=>g.locked||g.forge>0||g.forgeFails||g.firstClear||
+    (!includeMarked&&g.mark)||g.attune!==undefined||Plans.kept(s,g);
+  function recycleList(s,{includeMarked=false}={}){
     const leaders=scoreLeaders(s),{best:recommended,top}=gearAdvice(s);
-    return s.bag.filter(g=>!protectedGear(s,g)&&g!==leaders[g.slot]&&g!==recommended[g.slot]&&g!==top[g.slot]);
+    return s.bag.filter(g=>!protectedGear(s,g,includeMarked)&&g!==leaders[g.slot]&&g!==recommended[g.slot]&&g!==top[g.slot]);
   }
   function recycle(s,ids,confirmedItem=0){
     let amount=0;s.bag=s.bag.filter(it=>{if(it.locked||divine(it)||it.forge>0&&confirmedItem!==it.id||Plans.kept(s,it)||!ids.includes(it.id))return true;amount+=api.Furnace.sell(s,it);return false});

@@ -835,13 +835,21 @@ function create({G,read,travelPanel,travelScene,markSection,btn,popup,close,noti
     return `<button class="yBtn ySlot" data-a="y-${hero?'hero':'focusMember'}" data-id="${id}"${hero?'':' aria-pressed="'+(focusedMember===id)+'"'}>
       <span class="yTeamArt" aria-hidden="true">${art}</span><b>${name}</b><small>${role}</small></button>`;
   }
+  // A combat floor can raise a companion's contribution without a real
+  // breakthrough. Keep the saved rank as the primary label on every screen.
+  function teamSync(s,id){
+    const level=B.teamLevel(s,id);
+    return level>s.bonds.people[id].lv?'协战补正至'+G.rank(level)+'，仅出战时生效':'';
+  }
   function teamDetail(s,b){
     const id=focusedMember,r=N[id];
     if(!r)return card(tip('好感达到 200 并读完传记第三章即可入队。邀请一名挚友，就能组队挑战七宿和世界首领。')+
       act('choose','邀请道友',0,'main yTeamInvite'));
+    const sync=teamSync(s,id);
     return `<div class="yTeamDetail">
-      <div class="yTeamBar"><strong>${r.name}</strong><span class="yTeamRole">${B.roles[r.role]}</span><small>${G.rank(B.teamLevel(s,id))}</small>
+      <div class="yTeamBar"><strong>${r.name}</strong><span class="yTeamRole">${B.roles[r.role]}</span><small>${G.rank(b.people[id].lv)}</small>
         ${act('swapMember','更换 ›',id,'yTeamLink')}</div>
+      ${sync?'<small class="yTeamSync">'+sync+'</small>':''}
       <div class="yTeamSkills"><span>${r.skill} · ${heritageName(id)}</span><span>战术偏好 · ${B.strategies[b.strategy[id]]}</span></div>
       <div class="yTeamActions">${act('arts','功法',id)}${act('upgrade','战术',id)}${act('up','前移',id,'',b.party[0]===id)}${act('join','撤下',id)}</div>
     </div>`;
@@ -926,10 +934,10 @@ function create({G,read,travelPanel,travelScene,markSection,btn,popup,close,noti
     const p=get(i),b=data();
     if(!p)return;
     detail=i;
-    const skill=B.skillPrice(p.skill),level=B.levelPrice(p.lv);
+    const skill=B.skillPrice(p.skill),level=B.levelPrice(p.lv),sync=teamSync(read(),i);
     shownTraining={i,skill:p.skill,lv:p.lv};
     open(N[i].name+' · 培养',row(thumb(i)+G.rank(p.lv),'勋章 '+b.medals+' · 残页 '+b.shards,act('profile','拜访',i))+
-      card(companionLine(i)+row(N[i].skill+' · '+p.skill+' 重','每重提升道友出战属性，上限 10 重',act('spend',skill?skill+' 残页':'已满重',i,'',!skill||b.shards<skill))+
+      (sync?tip(sync):'')+card(companionLine(i)+row(N[i].skill+' · '+p.skill+' 重','每重提升道友出战属性，上限 10 重',act('spend',skill?skill+' 残页':'已满重',i,'',!skill||b.shards<skill))+
       row('道友突破',level?'提升至'+G.rank(p.lv+1):'境界圆满',act('spend',level?level+' 勋章':'已满级',100+i,'',!level||b.medals<level))+
       row('金缕锦衣','专属金饰与立绘衣色',act('spend',p.style?'已穿戴':'6 勋章',500+i,'',p.style||b.medals<6)))+
       (b.party.includes(i)?heading('战术偏好')+tray(B.strategies.map((t,k)=>act('strat',t,i*10+k,b.strategy[i]===k?'sel':'')).join(''))+

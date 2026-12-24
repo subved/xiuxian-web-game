@@ -139,3 +139,29 @@ test('秘境连战中查看历练会更新当前关卡，切换仙盟与首领�
   p.click('page',3);p.click('#nav-zones');p.click('#sheet [data-a=adventure]');
   assert.ok(get(p,'.outcome'));assert.deepEqual(p.state().result,result);
 });
+
+test('仙盟显示自身境界，协战补正只在落后超过六重时标出，切换、培养和读档后均同步',()=>{
+  const s=hero(),b=s.bonds;
+  b.people[0].lv=62;b.people[2].lv=74;b.people[5].lv=73;b.people[6].lv=80;
+  b.medals=200;
+  const p=play(s);p.click('#nav-zones');p.click('page',3);
+  const rank=()=>get(p,'.yTeamDetail .yTeamBar small').textContent;
+  const sync=()=>get(p,'.yTeamSync')?.textContent;
+  assert.equal(rank(),'合体九重');assert.match(sync(),/协战补正至渡劫三重/);
+  assert.equal(B.teamLevel(p.state(),0),74);assert.equal(p.state().bonds.people[0].lv,62);
+  p.click('upgrade',0);
+  assert.match(get(p,'#popup').textContent,/合体九重.*协战补正至渡劫三重.*提升至大乘一重/s);
+  p.click('spend',100);p.click('#popup .cross');
+  assert.equal(rank(),'大乘一重');assert.match(sync(),/渡劫三重/);
+  assert.equal(p.state().bonds.medals,200-B.levelPrice(62));
+  p.click('focusMember',2);assert.equal(rank(),'渡劫三重');assert.equal(sync(),undefined);
+  p.click('focusMember',6);assert.equal(rank(),'渡劫九重');assert.equal(sync(),undefined);
+  p.click('focusMember',5);assert.equal(rank(),'渡劫二重');assert.match(sync(),/渡劫三重/);
+  p.click('upgrade',5);p.click('spend',105);p.click('#popup .cross');
+  assert.equal(rank(),'渡劫三重');assert.equal(sync(),undefined);
+  const copy=G.restore(JSON.stringify(p.state()));
+  assert.equal(copy.bonds.people[0].lv,63);assert.equal(copy.bonds.people[5].lv,74);
+  const a=structuredClone(copy),t=structuredClone(copy);t.bonds.people[0].lv=74;
+  for(const state of [a,t])assert.ok(B.begin(G,state,0,6,0,true));
+  assert.deepEqual(a.bonds.raid.team,t.bonds.raid.team);
+});
