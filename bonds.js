@@ -1224,19 +1224,38 @@ var YunBuild = (function(exports) {
   };
   const stars = [
     { name: "心月狐", speed: 105, move: "双月镜", hint: "首领行动前、后各有一名队员出手命中本体。", advice: "剑修先手破前镜，主角后手破后镜。" },
-    { name: "角木蛟", speed: 102, move: "逆鳞甲", hint: "打碎上一轮末生成的护盾，盾量为首领气血上限的 4%。", advice: "为输出道友设置「破盾留招」，有盾时再放专属。" },
+    { name: "角木蛟", speed: 102, move: "逆鳞甲", hint: "打碎上一轮末生成的护盾，盾量为首领气血上限的 1.6%。", advice: "为输出道友设置「破盾留招」，有盾时再放专属。" },
     { name: "亢金龙", speed: 108, move: "雷印", hint: "锁定累计输出最高者。打断雷击，或让目标存活且本击扣血不超过自身上限的 15%。", advice: "可用封招打断，也可提前叠盾，保护被点名的输出。" },
     { name: "房日兔", speed: 113, move: "踏日", hint: "在它行动前，至少一名队员出手命中本体，截断奔月。", advice: "阵修 115、法修 125 都有机会抢先。" },
     { name: "氐土貉", speed: 91, move: "遁地", hint: "上一轮末出现两道地影，本轮结束前全部清除。", advice: "将高输出道友改为「先清小怪」，其余人继续集火。" },
     { name: "尾火虎", speed: 97, move: "灼心", hint: "火浪命中时有护盾吸收伤害，或本轮火浪后有队员获得有效治疗。", advice: "医修身法 95，能在虎击之后救援。提前套盾也可破招。" },
     { name: "箕水豹", speed: 103, move: "潜渊", hint: "本轮有中毒或灼烧的持续伤害打到本体，水下真身便会显形。", advice: "江蓠可施毒，姬如焰可点燃。主角也可携带灼烧功法。" }
   ];
+  const huntRounds = 30;
+  const oldHuntRounds = 12;
   const vitality$1 = [98e3, 235e3, 645e3, 192e4, 51e5, 135e5, 37e6, 105e6];
   const attack = [200, 530, 1280, 3060, 7350, 18300, 45e3, 115e3];
-  function huntStats(realm, id) {
-    const power = attack[realm - 1], scale = id === 1 ? 0.94 : id === 4 ? 0.99 : 1;
-    return { hp: Math.round(vitality$1[realm - 1] * scale), power, def: Math.round(power * 0.72) };
+  function huntStats(realm, id, cap = huntRounds) {
+    const old = cap === oldHuntRounds, base = attack[realm - 1];
+    const scale = id === 1 ? 0.94 : id === 4 ? 0.99 : 1;
+    return {
+      hp: Math.round(vitality$1[realm - 1] * (old ? 1 : 2.5) * scale),
+      power: Math.round(base * (old ? 1 : 1.4)),
+      def: Math.round(base * 0.72)
+    };
   }
+  const huntTrial = (turn2, cap = huntRounds) => turn2 > 0 && turn2 < cap && turn2 % 3 === 0;
+  const huntPressure = (turn2, hp = 1, max = 1) => (turn2 >= 21 ? 50 : turn2 >= 11 ? 25 : 0) + (hp * 2 <= max ? 50 : 0);
+  const huntPunish = (m, turn2) => {
+    var _a;
+    return m.cap === huntRounds && m.kind === 4 && huntTrial(turn2 - 1, m.cap) && !((_a = m.hunt) == null ? void 0 : _a.exposed);
+  };
+  function huntMove(m, turn2) {
+    if (huntTrial(turn2, m.cap)) return stars[m.target].move;
+    if (m.cap === huntRounds && turn2 === m.cap) return "七曜天陨";
+    return huntPunish(m, turn2) ? "追击" : "";
+  }
+  const huntHint = (m) => m.cap === oldHuntRounds && m.target === 1 ? "打碎上一轮末生成的护盾，盾量为首领气血上限的 4%。" : stars[m.target].hint;
   const huntOrder = (id, ids) => orderBySpeed(stars[id].speed, ids);
   const priorities = ["身法最快", "防御最高", "攻击最高", "累计治疗最高", "身法最慢", "气血上限最高", "累计伤害最高"];
   function huntVariant(day2, id) {
@@ -1264,25 +1283,25 @@ var YunBuild = (function(exports) {
     }
     return live.reduce((a, b) => score(a) >= score(b) ? a : b);
   }
-  const trial = (turn2) => turn2 === 3 || turn2 === 6 || turn2 === 9;
-  const shield = (m) => Math.round(m.max * 0.04);
-  const shadow = (m) => Math.round(m.max * 35e-4);
+  const shield = (m) => Math.round(m.max * (m.cap === oldHuntRounds ? 0.04 : 0.016));
+  const shadow = (m) => Math.round(m.max * (m.cap === oldHuntRounds ? 35e-4 : 15e-4));
   const leader = (m) => m.team.indexOf(m.team.filter((u) => u.hp > 0).reduce((a, b) => a.dealt >= b.dealt ? a : b));
   function validHuntFight(m) {
     var _a;
     const h = m.hunt;
     if (m.kind !== 4) return h === void 0;
-    if (!h || !Number.isInteger(m.target) || !stars[m.target] || !Number.isInteger(h.realm) || h.realm < 1 || h.realm > 8 || !Number.isInteger(h.breaks) || h.breaks < 0 || h.breaks > Math.min(3, Math.floor(m.turn / 3)) || Object.keys(h).some((key) => !["realm", "breaks", "exposed", "mark"].includes(key))) return false;
+    if (!h || !Number.isInteger(m.target) || !stars[m.target] || !Number.isInteger(h.realm) || h.realm < 1 || h.realm > 8 || !Number.isInteger(h.breaks) || h.breaks < 0 || h.breaks > Math.min(m.cap / 3 - 1, Math.floor(m.turn / 3)) || Object.keys(h).some((key) => !["realm", "breaks", "exposed", "mark"].includes(key))) return false;
     if (!Array.isArray(m.team) || m.team.length < 2 || m.team.some((u) => !u) || m.team.reduce((n, u) => n + u.dealt, 0) !== m.teamDamage) return false;
-    const { hp, power } = huntStats(h.realm, m.target);
-    if (m.max !== hp || m.power !== power || m.cap !== 12 || m.rules !== 75 || m.teamDamage !== hp - m.hp || m.moves !== void 0 || m.difficulty !== void 0 || m.drill !== void 0 || m.tally !== void 0 || m.phase !== 0 || m.bleed !== void 0 || m.formation !== void 0 || ((_a = m.bossState) == null ? void 0 : _a.initiative) !== true || Object.keys(m.bossState).some((key) => key !== "initiative")) return false;
-    const warning = !m.status && trial(m.turn + 1);
-    if (h.exposed !== void 0 && (h.exposed !== true || !trial(m.turn) || !h.breaks || m.status)) return false;
-    if (!m.status && trial(m.turn) && h.breaks === m.turn / 3 && !h.exposed) return false;
+    if (m.cap !== huntRounds && m.cap !== oldHuntRounds) return false;
+    const { hp, power } = huntStats(h.realm, m.target, m.cap);
+    if (m.max !== hp || m.power !== power || m.rules !== 75 || m.teamDamage !== hp - m.hp || m.moves !== void 0 || m.difficulty !== void 0 || m.drill !== void 0 || m.tally !== void 0 || m.phase !== 0 || m.bleed !== void 0 || m.formation !== void 0 || ((_a = m.bossState) == null ? void 0 : _a.initiative) !== true || Object.keys(m.bossState).some((key) => key !== "initiative")) return false;
+    const warning = !m.status && huntTrial(m.turn + 1, m.cap);
+    if (h.exposed !== void 0 && (h.exposed !== true || !huntTrial(m.turn, m.cap) || !h.breaks || m.status)) return false;
+    if (!m.status && huntTrial(m.turn, m.cap) && h.breaks === m.turn / 3 && !h.exposed) return false;
     if (m.shield !== (warning && m.target === 1 ? shield(m) : 0) || m.minions !== (warning && m.target === 4 ? 2 * shadow(m) : 0)) return false;
     return warning && m.target === 2 ? m.team.some((u) => u.hp > 0) && h.mark === leader(m) : h.mark === void 0;
   }
-  const huntCheck = (m) => m.kind === 4 && trial(m.turn) ? {} : void 0;
+  const huntCheck = (m) => m.kind === 4 && huntTrial(m.turn, m.cap) ? {} : void 0;
   function ongoingHeroDamage(m) {
     var _a, _b, _c;
     const kit = (_a = m.magic) == null ? void 0 : _a.kit;
@@ -1320,11 +1339,11 @@ var YunBuild = (function(exports) {
       }
       const target = h.mark === void 0 ? void 0 : m.team[h.mark];
       const detail = target && check2.thunder !== void 0 ? " · 本击损血 " + check2.thunder + "/" + target.max : "";
-      log(name + (check2.stopped ? " · 封招" : "") + detail + (success ? " · 破招成功" + (finished ? "" : "，下轮首领承伤 +25%") : " · 未破招"));
+      log(name + (check2.stopped ? " · 封招" : "") + detail + (success ? " · 破招成功" + (finished ? "" : "，下轮首领承伤 +25%") : " · 未破招" + (finished || m.cap === oldHuntRounds ? "" : "，下轮追击")));
       delete h.mark;
       m.shield = 0;
       m.minions = 0;
-    } else if (trial(m.turn + 1) && !finished) {
+    } else if (huntTrial(m.turn + 1, m.cap) && !finished) {
       let text2 = name + "蓄势";
       if (m.target === 1) {
         m.shield = shield(m);
@@ -1633,6 +1652,8 @@ var YunBuild = (function(exports) {
     d = Math.min(m.hp, d);
     m.hp -= d;
     u.dealt += d;
+    if (m.kind === 4 && m.cap === huntRounds && m.hp > 0 && m.hp * 2 <= m.max && (m.hp + d) * 2 > m.max)
+      write(m, "半血狂怒 · 首领额外增攻 50%");
     if (m.moves) markHealth(m);
     if (m.teamDamage !== void 0) m.teamDamage += d;
     if (m.formation === 1 && d) hurt(m, u, Math.min(u.max * 0.06, d * 0.12));
@@ -1879,7 +1900,7 @@ var YunBuild = (function(exports) {
           afterBoss,
           shield: m.shield,
           rage: m.phase > 0,
-          def: m.hunt ? huntStats(m.hunt.realm, m.target).def : m.rules === 75 ? worldDefense(z) : Math.round(m.power * 0.9),
+          def: m.hunt ? huntStats(m.hunt.realm, m.target, m.cap).def : m.rules === 75 ? worldDefense(z) : Math.round(m.power * 0.9),
           boss: m.kind !== 3,
           elite: false,
           move: specialAttack || !sorted && !!chargedMove(m)
@@ -1997,8 +2018,9 @@ var YunBuild = (function(exports) {
   function retaliate(m, z, t, aura, protector, history, cast, move2, action, check2) {
     var _a, _b, _c, _d, _e, _f, _g, _h, _i, _j, _k, _l;
     const live = alive(m), strong = t % 3 === 0;
-    const pressure = m.rules !== void 0 && z >= 0 ? t >= 11 ? 30 : t >= 6 ? 15 : 0 : 0;
-    if (pressure && (t === 6 || t === 11)) write(m, "首领威压 · 攻击提高 " + pressure + "%");
+    const hunt = m.kind === 4 && m.cap === huntRounds;
+    const pressure = hunt ? huntPressure(t, m.hp, m.max) : m.rules !== void 0 && z >= 0 ? t >= 11 ? 30 : t >= 6 ? 15 : 0 : 0;
+    if (!hunt && pressure && (t === 6 || t === 11)) write(m, "首领威压 · 攻击提高 " + pressure + "%");
     if (z === 0) {
       if (t % 4 === 1) m.minions = Math.round(m.max * 0.045);
       if (m.minions) m.hp = Math.min(m.max, m.hp + Math.round(m.max * 0.024));
@@ -2013,7 +2035,8 @@ var YunBuild = (function(exports) {
     }
     const surge = surgeAt(m, t), all = strong || m.phase === 2 || surge;
     const ordinary = (m.rules === 74 || m.rules === 75) && m.moves && !action && !surge;
-    const scale = ordinary ? all ? 1.05 : 1.1 : 1;
+    const punish = hunt && huntPunish(m, t), finale = hunt && t === m.cap;
+    const scale = punish || finale ? 1.5 : ordinary ? all ? 1.05 : 1.1 : 1;
     const strikeCue = (action == null ? void 0 : action.kind) === "strike" && !action.blocked ? action : void 0;
     const echo = (action == null ? void 0 : action.kind) === "echo";
     const mark = (_a = m.hunt) == null ? void 0 : _a.mark;
@@ -2134,6 +2157,8 @@ var YunBuild = (function(exports) {
       write(m, move2.name + " · " + (move2.aim === "all" ? "全队" : user(marked)) + " · 本轮伤害 " + total);
     }
     if (check2) write(m, stars[m.target].move + " · 伤害 " + total);
+    if (punish) write(m, "追击 · " + user(target) + " · 伤害 " + total);
+    if (finale) write(m, "七曜天陨 · 全队损血 " + total);
     if (strong && z >= 0) write(m, bosses[z][2] + (action ? " · 本轮合计损血 " : " · 伤害 ") + total);
   }
   function resolveRound(G, s, m, capture = false) {
@@ -2144,6 +2169,7 @@ var YunBuild = (function(exports) {
       m.shield = Math.round(m.max * 0.14);
       write(m, "玄壁重铸");
     }
+    if (m.kind === 4 && m.cap === huntRounds && (t === 11 || t === 21)) write(m, "星宿怒意 · 轮次增攻 +" + huntPressure(t) + "%");
     const start = m.hp, phase = m.phase, history = snapshot(m);
     m.combo = m.charge >= 3;
     m.event = 0;
@@ -2311,7 +2337,7 @@ var YunBuild = (function(exports) {
     const h = b.hunts;
     if (h === void 0) return true;
     if (!h || s.lv < 9 || !nat(h.day, b.day) || !nat(h.realm, realmOf(s)) || !h.realm || !allowed(b, h.choice) || !Number.isFinite(h.best) || h.best < 0 || h.best > 1 || !nat(h.weekDays, (h.day + 3) % 7 + 1) || !nat(h.days, h.day + 1) || h.days < h.weekDays || h.best >= 0.5 && !h.weekDays || !nat(h.wins, 127) || !nat(h.flawless, 127) || h.flawless & ~h.wins || !Array.isArray(h.times) || h.times.length !== 7 || !Array.isArray(h.peaks) || h.peaks.length !== 7) return false;
-    return h.times.every((t, i) => nat(t, 12) && !!t === bit(h.wins, i) && nat(h.peaks[i]) && (!t || h.peaks[i] > 0)) && h.times.filter(Boolean).length <= h.days;
+    return h.times.every((t, i) => nat(t, huntRounds) && !!t === bit(h.wins, i) && nat(h.peaks[i]) && (!t || h.peaks[i] > 0)) && h.times.filter(Boolean).length <= h.days;
   }
   function validHuntResult(m, b) {
     var _a;
@@ -2432,7 +2458,7 @@ var YunBuild = (function(exports) {
       target,
       when: d,
       turn: 0,
-      cap: world ? worldRounds : hunt ? 12 : 10,
+      cap: world ? worldRounds : hunt ? huntRounds : 10,
       team,
       hp: max,
       max,
@@ -2593,18 +2619,25 @@ var YunBuild = (function(exports) {
     healing,
     healthScale,
     huntCheck,
+    huntHint,
     huntId,
     huntInfo,
     huntLoot,
+    huntMove,
     huntOrder,
+    huntPressure,
+    huntPunish,
+    huntRounds,
     huntStats,
     huntTarget,
+    huntTrial,
     huntVariant,
     huntWeekly,
     initiative,
     join,
     lock,
     nameOf,
+    oldHuntRounds,
     ongoingHeroDamage,
     orderBySpeed,
     ordered,
@@ -2700,7 +2733,7 @@ var YunBuild = (function(exports) {
     const currentWorld = !hunt && ((m == null ? void 0 : m.rules) === 70 || (m == null ? void 0 : m.rules) === 74 || (m == null ? void 0 : m.rules) === 75);
     if (currentWorld && (m.kind !== 0 || form !== void 0 || !m.status && m.turn >= worldRounds)) return false;
     if (form !== void 0 && (!num(form, 2) || !m.drill || m.difficulty !== 0 || m.target !== formations[form].boss)) return false;
-    const cap = hunt ? 12 : form !== void 0 ? formations[form].cap : currentWorld ? worldRounds : (m == null ? void 0 : m.kind) === 0 ? 15 : 10;
+    const cap = hunt ? m.cap === oldHuntRounds ? oldHuntRounds : huntRounds : form !== void 0 ? formations[form].cap : currentWorld ? worldRounds : (m == null ? void 0 : m.kind) === 0 ? 15 : 10;
     if (!m || !num(m.kind, 4) || !num(m.target, hunt ? 6 : m.kind === 3 ? last : m.kind === 0 ? 8 : 7) || m.kind === 0 && !worldIds.includes(m.target) || !num(m.status, 3) || !num(m.turn, m.cap) || m.cap !== cap || !num(m.when, b.day) || m.kind === 0 && !m.drill && m.when !== b.worldDay || m.kind === 3 && !b.people[m.target] || !num(m.max) || !m.max || !num(m.hp, m.max) || !num(m.earned, m.kind === 3 ? 6 : 4) || !num(m.event, 5) || !num(m.charge, 3) || !num(m.pair, links.length - 1, -2) || !num(m.art, 24, -1) || !num(m.artifact, 9, -1) || !Number.isFinite(m.pet) || m.pet < 0 || m.pet > 1e3 || !Array.isArray(m.team) || !m.team.length || m.team.length > 5 || ((_a = m.team[0]) == null ? void 0 : _a.id) !== -1 || !num(m.focus, m.team.length - 1) || !Array.isArray(m.logs) || m.logs.length > 48 || m.logs.some((x) => typeof x !== "string" || x.length > 160)) return false;
     if (m.goldPill !== void 0 && m.goldPill !== true) return false;
     if (m.petRestored !== void 0 && (m.petRestored !== true || m.rules !== 64 || ((_b = m.moves) == null ? void 0 : _b.style) !== 4 || !((_c = m.magic) == null ? void 0 : _c.kit) || m.pet !== m.magic.kit.pet)) return false;

@@ -16,7 +16,7 @@ function stage(s,fraction){
   const h=B.huntInfo(s);
   assert.ok(B.begin(G,s,4,h.id));
   const m=s.bonds.raid;
-  m.turn=11;
+  m.turn=m.cap-1;
   m.hp=fraction===1?1:m.max-Math.ceil(m.max*fraction);
   m.teamDamage=m.team[0].dealt=m.max-m.hp;
   for(const u of m.team){
@@ -115,4 +115,11 @@ test('拒绝伪造半血、未首胜锻材、错误星宿、损坏战报和旧�
     require('./legacy-party.cjs')(G,s,k);const t=reload(s);
     t.bonds.raid.hunt={realm:8,breaks:0};assert.throws(()=>reload(t));s.bonds.raid=null;
   }
+});
+test('图鉴可保存第 30 轮的击杀记录，拒绝超过上限的轮次',()=>{
+  const s=team(),id=B.huntInfo(s).id;
+  play(s,1);
+  assert.equal(reload(s).bonds.hunts.times[id],30);
+  s.bonds.hunts.times[id]=31;
+  assert.throws(()=>reload(s));
 });

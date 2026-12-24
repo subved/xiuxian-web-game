@@ -1,5 +1,6 @@
 import {bit,bonds,bossDay,type Character,type Match,type Bonds} from './model';
 import {stoneRates,victoryId,worldIds} from '../combat/world';
+import {huntRounds} from '../combat/hunt';
 import {week} from '../combat/formation';
 
 export interface HuntBook {
@@ -76,7 +77,7 @@ export function validHunts(s:Character,b:Bonds){
      !nat(h.weekDays,(h.day+3)%7+1)||!nat(h.days,h.day+1)||h.days<h.weekDays||
      (h.best>=.5&&!h.weekDays)||!nat(h.wins,127)||!nat(h.flawless,127)||(h.flawless&~h.wins)||
      !Array.isArray(h.times)||h.times.length!==7||!Array.isArray(h.peaks)||h.peaks.length!==7)return false;
-  return h.times.every((t,i)=>nat(t,12)&&!!t===bit(h.wins,i)&&nat(h.peaks[i]!)&&(!t||h.peaks[i]!>0))&&
+  return h.times.every((t,i)=>nat(t,huntRounds)&&!!t===bit(h.wins,i)&&nat(h.peaks[i]!)&&(!t||h.peaks[i]!>0))&&
     h.times.filter(Boolean).length<=h.days;
 }
 export function validHuntResult(m:Match,b:Bonds){

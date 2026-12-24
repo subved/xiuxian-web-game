@@ -35,10 +35,12 @@ function simulate(count){
     for(const candidates of [1,12]){
       const s=choose(base,i,candidates,tier);
       const key=(tier===1?'中段':'高配')+size+'人×'+candidates;
-      const balance={n:0,turns:0,half:0,win:0,early:0,weekly:0,medals:0,shards:0,stones:0,ready:0,ready14:0};
+      const balance={n:0,turns:0,fallen:0,wipe:0,half:0,win:0,early:0,weekly:0,medals:0,shards:0,stones:0,ready:0,ready14:0};
       const start={medals:s.bonds.medals,shards:s.bonds.shards,wisdom:s.paths.wisdom,cores:s.paths.cores.slice()};
       for(let day=0;day<28;day++){
         const m=run(s,monday+day,true),q=m.huntPrize;
+        balance.wipe+=+m.team.every(u=>!u.hp);
+        balance.fallen+=+(!!m.phoenix||m.team.some(u=>u.revived||!u.hp));
         balance.n++;balance.turns+=m.turn;balance.half+=+q.box;
         balance.win+=+(m.status===1);balance.early+=+(m.status===1&&m.turn<3);
         balance.weekly+=+q.weekly;
@@ -61,7 +63,7 @@ function simulate(count){
   for(const group of [results,realms])for(const [id,r] of Object.entries(group)){
     const pct=n=>round(100*n/r.n);
     group[id]={场次:r.n,胜率:pct(r.win),半血率:pct(r.half),第三轮前击杀:pct(r.early),
-      平均轮数:round(r.turns/r.n),周奖达成率:pct(7*r.weekly),周均勋章:round(7*r.medals/r.n),
+      平均轮数:round(r.turns/r.n),有阵亡:pct(r.fallen),团灭率:pct(r.wipe),周奖达成率:pct(7*r.weekly),周均勋章:round(7*r.medals/r.n),
       周均残页:round(7*r.shards/r.n),周均灵石:round(7*r.stones/r.n),
       第14天可领戒指:pct(28*r.ready14),第28天可领戒指:pct(28*r.ready)};
   }

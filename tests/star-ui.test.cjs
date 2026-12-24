@@ -27,6 +27,7 @@ function preview(p,h){
 test('七宿按本周日程预览，只可开战今日星宿，换人后按身法重新排序',()=>{
   const s=hero(),h=B.huntInfo(s),monday=h.day-(h.day+3)%7,p=ui(slot(s));
   enter(p);preview(p,h);
+  assert.match(text(p,'.yStarSky'),/限 30 轮.*第 27 轮.*追击.*半血/s);
   assert.deepEqual(all(p,'.yStarDays button').map(el=>+el.dataset.id),B.stars.map((_,i)=>B.huntId(monday+i)));
   for(const [id,star] of B.stars.entries()){
     p.click('starView',id);
@@ -71,7 +72,7 @@ test('七宿战斗可暂停续战，显示破招预警与奖励补差，读档�
   const s=hero(),h=B.huntInfo(s),store=slot(s);let p=ui(store);
   enter(p);p.click('starStart',h.id);
   const m=p.state().bonds.raid;
-  assert.equal(m.kind,4);assert.equal(m.cap,12);
+  assert.equal(m.kind,4);assert.equal(m.cap,30);
   assert.deepEqual(m.team.map(u=>u.id),[-1,...s.bonds.party]);
   assert.equal(text(p,'.yRaidNav h2'),'七宿悬赏');
   assert.equal(all(p,'.yGates>b').length,0);
@@ -81,7 +82,7 @@ test('七宿战斗可暂停续战，显示破招预警与奖励补差，读档�
   assert.ok(text(p,'#yTell').includes(B.stars[h.id].move));
   if(m.target===2)assert.equal(all(p,'.yLineup .locked').length,1);
   p.click('details');
-  assert.match(text(p,'#popup'),/破招/);assert.doesNotMatch(text(p,'#popup'),/天威|气血阶段增攻|杀招/);
+  assert.match(text(p,'#popup'),/破招.*追击.*第 21 轮.*七曜天陨/s);assert.doesNotMatch(text(p,'#popup'),/天威|气血阶段增攻|杀招/);
   assert.equal(get(p,'#popup [data-a=guide]').dataset.id,'hunt');
   p.click('#popup .cross');p.click('#sheet .yRaidNav [data-a=y-page]');
   preview(p,h);p.step(5000);assert.equal(p.state().bonds.raid.turn,2);
@@ -142,4 +143,36 @@ test('本体伤害试算按档补差，周奖跨过门槛才显示，拖动不�
     }
   }
   assert.deepEqual(p.state(),before);
+});
+test('读档后会预告第 28 轮追击和第 30 轮全队重击，旧局不显示新怒意',()=>{
+  const s=hero(),h=B.huntInfo(s);
+  assert.ok(B.begin(G,s,4,h.id));
+  const m=s.bonds.raid;
+  m.turn=27;
+  m.hp=m.max/2;m.teamDamage=m.team[0].dealt=m.max-m.hp;
+  function show(){
+    const p=ui(slot(s));enter(p);
+    assert.equal(p.state().bonds.raid.turn,m.turn);
+    return p;
+  }
+  let p=show();
+  assert.match(text(p,'#yHuntPower'),/增攻 \+100%/);
+  assert.ok(!get(p,'#yTell').hidden);
+  assert.match(text(p,'#yTell'),/追击.*单体攻击威力提高 50%/);
+  m.hunt.breaks=1;m.hunt.exposed=true;
+  p=show();
+  assert.ok(get(p,'#yTell').hidden);
+  assert.match(text(p,'.yRaidAim'),/破招成功/);
+  delete m.hunt.exposed;
+  m.turn=29;p=show();
+  assert.ok(!get(p,'#yTell').hidden);
+  assert.match(text(p,'#yTell'),/七曜天陨.*全队/);
+  const old=B.huntStats(h.realm,h.id,12);
+  Object.assign(m,{turn:11,cap:12,hp:old.hp,max:old.hp,power:old.power,teamDamage:0});m.team[0].dealt=0;
+  p=show();
+  assert.ok(get(p,'#yTell').hidden);
+  assert.equal(get(p,'#yHuntPower'),null);
+  p.click('details');
+  assert.match(text(p,'#popup'),/第 3、6、9 轮/);
+  assert.doesNotMatch(text(p,'#popup'),/七曜天陨|第 27 轮/);
 });

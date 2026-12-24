@@ -84,7 +84,7 @@ function validFight(m:M.Match,b:M.Bonds){
   const currentWorld=!hunt&&(m?.rules===70||m?.rules===74||m?.rules===75);
   if(currentWorld&&(m.kind!==0||form!==undefined||!m.status&&m.turn>=P.worldRounds))return false;
   if(form!==undefined&&(!num(form,2)||!m.drill||m.difficulty!==0||m.target!==P.formations[form]!.boss))return false;
-  const cap=hunt?12:form!==undefined?P.formations[form]!.cap:currentWorld?P.worldRounds:m?.kind===0?15:10;
+  const cap=hunt?(m.cap===P.oldHuntRounds?P.oldHuntRounds:P.huntRounds):form!==undefined?P.formations[form]!.cap:currentWorld?P.worldRounds:m?.kind===0?15:10;
   if(!m||!num(m.kind,4)||!num(m.target,hunt?6:m.kind===3?last:m.kind===0?8:7)||(m.kind===0&&!P.worldIds.includes(m.target))||
     !num(m.status,3)||!num(m.turn,m.cap)||m.cap!==cap||!num(m.when,b.day)||
     (m.kind===0&&!m.drill&&m.when!==b.worldDay)||(m.kind===3&&!b.people[m.target])||

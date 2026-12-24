@@ -7,7 +7,7 @@ import {recallWin} from './memories';
 import {bosses} from '../combat/catalog';
 import {resolveRound,type RoundEvent} from '../combat/round';
 import {worldIds,bossLevel,worldPower,victoryId,worldLoot,firstOre} from '../combat/world';
-import {stars,huntStats} from '../combat/hunt';
+import {stars,huntStats,huntRounds} from '../combat/hunt';
 import {huntId,openHunt,settleHunt} from './hunts';
 export {huntId,huntInfo,pickHunt,huntLoot,huntWeekly,validHunts,validHuntResult} from './hunts';
 export * from '../combat/hunt';
@@ -108,7 +108,7 @@ export function begin(G:World,s:Character,kind:number,target:number,legacyLevel=
   const hunt=kind===4?openHunt(s):undefined,star=hunt&&huntStats(hunt.realm,target);
   const max=star?star.hp:kind===0?worldHP(target):Math.round(base*(660+realm*1280));
   const art=s.active[0]??-1;
-  const m:Match={rules:world||hunt?75:65,magic,kind,target,when:d,turn:0,cap:world?worldRounds:hunt?12:10,team,hp:max,max,power:star?star.power:kind===0?worldPower(target):Math.round(base*(28+realm*6)),
+  const m:Match={rules:world||hunt?75:65,magic,kind,target,when:d,turn:0,cap:world?worldRounds:hunt?huntRounds:10,team,hp:max,max,power:star?star.power:kind===0?worldPower(target):Math.round(base*(28+realm*6)),
     shield:0,minions:0,poison:0,burn:0,charge:0,weaken:0,phase:0,logs:[],status:0,earned:0,first:false,
     auto:true,focus:0,tactic:0,pair:combo(s,ids),pet:magic.kit!.pet,artifact:s.paths.artifact,combo:false,
     art,mastery:art<0?0:s.known[art]!,ward:b.partners.reduce((v,m)=>ids.includes(m.id)?Math.max(v,m.pledge+1):v,0),event:0};

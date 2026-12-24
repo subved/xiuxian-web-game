@@ -15,7 +15,7 @@ function battle(target,party=[0],active=[],variant=false){
   B.tick(s,0);
   assert.ok(B.begin(G,s,4,target));
   const m=s.bonds.raid;
-  // Keep everyone alive through all three windows, independent of rolls.
+  // Keep everyone alive through all nine windows, independent of rolls.
   for(const u of m.team)Object.assign(u,{hp:1e7,max:1e7,atk:100,def:0});
   return s;
 }
@@ -51,7 +51,7 @@ test('七宿按身法逐人出手，变招不改速度，快照与读档没有�
     assert.equal(!!B.huntVariant(m.when,id),variant);
     const order=B.huntOrder(id,m.team.map(u=>u.id)).map(o=>o.slot);
     assert.equal(m.moves,undefined);assert.equal(m.difficulty,undefined);
-    assert.equal(m.cap,12);
+    assert.equal(m.cap,30);
     assert.ok(B.validHuntFight(m));
     while(!m.status){
       const restored=reload(s),e=next(s);
@@ -64,7 +64,7 @@ test('七宿按身法逐人出手，变招不改速度，快照与读档没有�
       assert.ok(B.validHuntFight(m));
       assert.ok(!m.logs.some(log=>/天威|绝招|狼啸|涅槃|噬灵|首领威压/.test(log)));
     }
-    assert.equal(m.turn,12);
+    assert.equal(m.turn,30);
     assert.deepEqual(reload(s),s);
   }
 });
@@ -88,9 +88,9 @@ test('双月镜要前后各一次本体命中，踏日要快过 113。合击不�
   const missed=warning(0,[0]);missed.bonds.raid.team[0].frozen=1;
   assert.equal(broke(missed),0);
 });
-test('第 3、6、9 轮成功后只在下一整轮增伤，合击和各行动各算一次',()=>{
+test('第 3 至 27 轮共九次破招，成功后只在下一整轮增伤，合击和各行动各算一次',()=>{
   const s=warning(0,[0]);
-  for(let t=3;t<=9;t+=3){
+  for(let t=3;t<=27;t+=3){
     const m=s.bonds.raid;
     assert.equal(broke(s),t/3);
     assert.equal(m.hunt.exposed,true);
@@ -107,7 +107,7 @@ test('第 3、6、9 轮成功后只在下一整轮增伤，合击和各行动各
     assert.equal(next(s).damage,next(plain).damage);
   }
   next(s);
-  assert.equal(s.bonds.raid.hunt.breaks,3);
+  assert.equal(s.bonds.raid.hunt.breaks,9);
   assert.equal(s.bonds.raid.hunt.exposed,undefined);
 });
 test('逆鳞甲只计穿盾伤害，地影须清两道，剩余护盾与地影当轮消散',()=>{
@@ -115,7 +115,7 @@ test('逆鳞甲只计穿盾伤害，地影须清两道，剩余护盾与地影�
     const s=warning(id,[0]),m=s.bonds.raid;
     const barrier=m.shield+m.minions;
     assert.ok(barrier>0);
-    if(id===1)assert.equal(m.shield,Math.round(m.max*.04));
+    if(id===1)assert.equal(m.shield,Math.round(m.max*.016));
     else m.team[1].plan=1;
     const sweep=reload(s);
     assert.equal(broke(s),0);
@@ -198,4 +198,88 @@ test('读档拒绝错误的蓄势、目标、跨轮增伤和伪造本体计分',
   invalid(warning(3),m=>m.teamDamage++);
   invalid(warning(5),m=>m.bossState.howl=1);
   invalid(warning(6),m=>m.moves={reached:0,used:0,broken:0});
+});
+test('七宿固定基础数值。怒意在第 11、21 轮换档，剩余半血时额外加攻',()=>{
+  for(let realm=1;realm<=8;realm++)for(let id=0;id<7;id++){
+    const old=B.huntStats(realm,id,12),now=B.huntStats(realm,id);
+    assert.equal(now.hp,old.hp*2.5);
+    assert.equal(now.power,Math.round(old.power*1.4));
+    assert.equal(now.def,old.def);
+  }
+  const damage=(round,below)=>{
+    const s=battle(3,[0]),m=s.bonds.raid;
+    m.turn=round-1;
+    m.hp=m.max/2+(below?0:1);
+    m.teamDamage=m.team[0].dealt=m.max-m.hp;
+    const e=next(reload(s));
+    return e.steps.find(a=>a.kind==='boss').actors.reduce((n,u)=>n+u.taken,0);
+  };
+  assert.equal(B.huntPressure(10),0);assert.equal(B.huntPressure(11),25);
+  assert.equal(B.huntPressure(20),25);assert.equal(B.huntPressure(21),50);
+  for(const [turn,up] of [[1,0],[11,.25],[21,.50]]){
+    // The rabbit acts first. A slower ally crossing half only affects the next hit.
+    const base=damage(turn%3?1:3,false);
+    assert.ok(base>0);
+    assert.ok(Math.abs(damage(turn,false)-base*(1+up))<=2);
+    assert.ok(Math.abs(damage(turn,true)-base*(1.5+up))<=2);
+  }
+  const s=battle(0,[0]),m=s.bonds.raid;
+  m.hp=m.max/2+1;m.teamDamage=m.team[0].dealt=m.max-m.hp;
+  next(s);next(s);
+  assert.equal(m.logs.filter(l=>l.includes('半血狂怒')).length,1);
+});
+test('失手仅强化下轮一次单体攻击，封招仍能阻止追击。末轮全体受击且不再发起破招',()=>{
+  const s=warning(3,[0]),m=s.bonds.raid;
+  assert.equal(broke(s),0);
+  assert.equal(B.huntMove(m,4),'追击');
+  m.charge=0;
+  const sealed=reload(s),plain=reload(s);
+  sealed.bonds.raid.team[0].response={guard:1,reflect:0,thorns:0,seal:true};
+  const blocked=next(sealed);
+  assert.ok(blocked.stopped&&blocked.actors.every(a=>!a.taken));
+  assert.equal(B.huntMove(sealed.bonds.raid,5),'');
+  // Keep the same target, stats and initiative for the ordinary attack.
+  plain.bonds.raid.turn=1;
+  const normal=next(plain),hit=next(s);
+  assert.equal(hit.steps.filter(a=>a.kind==='boss').length,1);
+  assert.equal(hit.actors.filter(u=>u.taken).length,1);
+  assert.equal(hit.reply,normal.reply);
+  assert.ok(Math.abs(hit.actors[hit.reply].taken-normal.actors[normal.reply].taken*1.5)<=1);
+  assert.equal(B.huntMove(m,5),'');
+  const final=battle(3,[0]),f=final.bonds.raid;
+  f.turn=29;
+  assert.equal(B.huntMove(f,30),'七曜天陨');
+  assert.ok(!B.huntTrial(30));
+  const normalWave=reload(final);normalWave.bonds.raid.turn=26;
+  const wave=next(normalWave),end=next(final);
+  assert.equal(end.steps.filter(a=>a.kind==='boss').length,1);
+  assert.ok(end.actors.every((a,i)=>a.taken>0&&Math.abs(a.taken-wave.actors[i].taken*1.5)<=1));
+  assert.ok(f.logs.some(l=>l.includes('七曜天陨')));
+  assert.equal(f.hunt.breaks,0);assert.equal(f.status,2);
+  assert.deepEqual(reload(final),final);
+});
+test('V20.95 旧局保留 12 轮、旧护盾与伤害，不能通过篡改轮数改变数值',()=>{
+  for(const id of [1,2,4]){
+    const s=battle(id,[0,2]),m=s.bonds.raid;
+    m.cap=12;assert.throws(()=>reload(s));
+    const old=B.huntStats(8,id,12);
+    m.hp=m.max=old.hp;m.power=old.power;
+    assert.equal(m.power,115000);
+    next(s);next(s);
+    if(id===1){
+      assert.match(B.huntHint(m),/ 4%/);
+      assert.equal(m.shield,Math.round(m.max*.04));
+    }
+    if(id===4)assert.equal(m.minions,Math.round(m.max*.0035)*2);
+    while(!m.status){
+      assert.deepEqual(reload(s),s);
+      if((m.turn+1)%3||m.turn===11)assert.equal(B.huntMove(m,m.turn+1),'');
+      next(s);
+    }
+    assert.equal(m.turn,12);assert.deepEqual(reload(s),s);
+    assert.ok(!m.logs.some(l=>/追击|怒意|天陨|狂怒/.test(l)));
+    m.cap=30;assert.throws(()=>reload(s));
+    s.bonds.raid=null;assert.ok(B.begin(G,s,4,id));
+    assert.equal(s.bonds.raid.cap,30);
+  }
 });

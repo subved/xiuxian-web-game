@@ -1115,14 +1115,14 @@ function create({G,read,travelPanel,travelScene,markSection,btn,popup,close,noti
       !b.party.length&&s.lv>=9?act('page','邀请挚友',3,'main'):act('starStart',locked|| (h.best?'再次挑战':'开始挑战'),id,'main',!!locked);
     return `<div class="yStarScroll">
       <section class="yStarSky">
-        <div class="yStarTitle"><h3>七宿悬赏</h3><small>每日零点轮换 · 限 12 轮</small></div>
+        <div class="yStarTitle"><h3>七宿悬赏</h3><small>每日零点轮换 · 限 ${B.huntRounds} 轮</small></div>
         <div class="yStarDays" role="group" aria-label="查看每日星宿">${tabs}</div>
         <div class="yStarBoss" aria-live="polite">${starArt(id)}
           <div><strong>${star.name} · ${star.move}</strong><small>${G.realms[h.realm]}期 · 身法 ${star.speed}${today?'':' · 展示'}</small>
           <small>气血 ${n(stats.hp)} · 攻击 ${n(stats.power)}</small></div></div>
-        <p><b>第 3、6、9 轮</b>　${star.hint}</p>
+        <p><b>每 3 轮 · 至第 ${B.huntRounds-3} 轮</b>　${star.hint}</p>
         ${variant?'<p><b>变招</b>　'+variant+'</p>':''}
-        <small>轮末破招成功，下一轮首领承伤 +25%。</small>
+        <small>破招后下轮首领承伤 +25%，失手则遭追击。<br>第 11、21 轮增攻至 +25%、+50%，半血再加 50%。</small>
       </section>
       <div class="yWorldRow"><strong>出手顺序 · 身法</strong>${act('page',b.party.length?'调整队伍 ›':'去组队 ›',3,'yWorldLink')}</div>
       <div class="yStarOrder" aria-label="身法从高到低">${queue}</div>
@@ -1351,7 +1351,7 @@ function create({G,read,travelPanel,travelScene,markSection,btn,popup,close,noti
     return `<div id="yFightInfo" class="yUI yRaid">
       <div class="yRaidHead">
         <div class="yRaidNav">${act('page','‹ 收起',hunt?8:4)}<h2>${hunt?'七宿悬赏':'万界会猎'}</h2>${btn('home','回洞府','yBtn')}</div>
-        <div class="yRaidTitle"><h3>${name}</h3><small>${hunt?'每日悬赏':m.drill?'免费试阵':'正式挑战'}</small><b id="yRound"></b></div>
+        <div class="yRaidTitle"><h3>${name}</h3><small${hunt&&m.cap===B.huntRounds?' id="yHuntPower"':''}>${hunt?'每日悬赏':m.drill?'免费试阵':'正式挑战'}</small><b id="yRound"></b></div>
         <i class="yBar pink yGates"><i></i>${(hunt?[]:B.thresholds).map(v=>`<b style="left:${v}%"></b>`).join('')}</i>
         <div class="yHealth"><strong></strong><span></span></div>
       </div>
@@ -1376,13 +1376,20 @@ function create({G,read,travelPanel,travelScene,markSection,btn,popup,close,noti
       <div class="yControls" hidden></div>
     </div>`;
   }
+  function starMechanics(m){
+    const move=B.stars[m.target].move+' · '+B.huntHint(m);
+    if(m.cap===B.oldHuntRounds)return tip(move+' 第 3、6、9 轮末判定，破招后下一轮首领承伤 +25%。');
+    return tip(move+' 每 3 轮判定一次，至第 '+(m.cap-3)+' 轮。破招后下一轮首领承伤 +25%，失手则下轮追击一人，威力 +50%。')+
+      tip('基础攻击 '+n(m.power)+' · 当前增攻 +'+B.huntPressure(m.turn,m.hp,m.max)+'%。第 11 轮增攻 25%，第 21 轮升至 50%，剩余气血不高于一半时再加 50%。')+
+      tip('第 '+m.cap+' 轮「七曜天陨」攻击全队，威力比平时的群攻提高 50%。');
+  }
   function raidDetails(m){
     if(!worldStage(m))return;
     const label=B.comboName(m,read()),star=m.kind===4?B.stars[m.target]:null;
     const variant=star&&B.huntVariant(m.when,m.target);
     open(B.nameOf(m)+' · 战况',heading('第 '+m.turn+' / '+m.cap+' 轮',star?'每日悬赏':m.drill?'免费试阵':'正式挑战')+
       tip('首领气血 '+n(m.hp)+' / '+n(m.max)+' · 全队累计伤害 '+n(B.damageTotal(m))+' · 奖励进度 '+percentLost(m))+
-      (star?tip(star.move+' · '+star.hint+' 第 3、6、9 轮末判定，破招后下一轮首领受伤 +25%。'):m.rules===75?tip('基础攻击 '+n(m.power)+' · 气血阶段增攻 +'+B.stageRaise(m.moves.reached)+'%'):'')+
+      (star?starMechanics(m):m.rules===75?tip('基础攻击 '+n(m.power)+' · 气血阶段增攻 +'+B.stageRaise(m.moves.reached)+'%'):'')+
       (variant?tip('变招 · '+variant):'')+
       (B.ordered(m)?showOrder(m.target,m.team.map(u=>u.id),!!star):'')+
       card(m.team.map(u=>row(slotName(u),'气血 '+n(u.hp)+' / '+n(u.max)+(u.guard?' · 盾 '+n(u.guard):''),'输出 '+n(u.dealt))).join(''))+
@@ -1394,13 +1401,12 @@ function create({G,read,travelPanel,travelScene,markSection,btn,popup,close,noti
   // the next queued action; reloading a report should not replay the hit.
   let lastMove,playing;
   const battleClock=()=>dispose?.clock?.()??performance.now();
-  const starTurns=[3,6,9];
-  const starWarning=m=>!m.status&&starTurns.includes(m.turn+1);
+  const starWarning=m=>!m.status&&!!B.huntMove(m,m.turn+1);
   const forecastReady=m=>m.kind===4?starWarning(m):B.preview(m);
   function actionName(step,m){
     if(step.kind==='combo')return B.comboName(m,read())+' · 合击';
     if(step.kind==='status')return '持续伤害';
-    if(step.kind==='boss'&&m.kind===4)return '首领 · '+(step.stopped?'被封招':starTurns.includes(step.turn)?B.stars[m.target].move:'普攻');
+    if(step.kind==='boss'&&m.kind===4)return '首领 · '+(step.stopped?'被封招':B.huntMove({...m,hunt:step.before.hunt},step.turn)||'普攻');
     if(step.kind==='boss')return '首领 · '+(step.stopped?'被封招':step.chargeMove?.blocked?'招式被打断':
       step.chargeMove?.name||(B.surgeAt(m,step.turn)?'天威':step.turn%3===0?B.bosses[m.target][2]:'普攻'));
     const actor=step.actors[step.slot];
@@ -1425,7 +1431,7 @@ function create({G,read,travelPanel,travelScene,markSection,btn,popup,close,noti
   function bindWorld(m){
     const ui=document.getElementById('yFightInfo'),get=q=>ui.querySelector(q);
     const health=get('.yHealth strong'),progress=get('.yHealth span'),boss=get('.yGates>i');
-    const gates=ui.querySelectorAll('.yGates>b'),round=get('#yRound'),barrier=get('.yObstacle');
+    const gates=ui.querySelectorAll('.yGates>b'),round=get('#yRound'),barrier=get('.yObstacle'),power=get('#yHuntPower');
     const chips=Array.from(ui.querySelectorAll('.yLineup>span'),el=>({el,bar:el.querySelector('.yBar>i'),hp:el.querySelector('small')}));
     const clocks=ui.querySelectorAll('.yHeroArts b');
     const aim=get('.yRaidAim'),why=get('.yRaidAim strong'),ratio=get('.yRaidAim span'),surge=get('#surge');
@@ -1440,14 +1446,16 @@ function create({G,read,travelPanel,travelScene,markSection,btn,popup,close,noti
     let turn=-1,combo='',result=false,shown;
     function forecast(m,cue){
       if(star){
-        const next=starTurns.find(v=>v>m.turn),armed=starWarning(m);
+        const next=(Math.floor(m.turn/3)+1)*3,armed=starWarning(m);
         tell.hidden=!armed;ward.hidden=surge.hidden=true;aim.hidden=false;
         tell.dataset.ready=armed?'yes':'no';
         if(armed){
-          set(name,'下一轮 · '+star.move+(m.hunt.mark===undefined?'':' · 锁定'+slotName(m.team[m.hunt.mark])));
-          set(detail,star.hint);
+          set(name,'下一轮 · '+B.huntMove(m,m.turn+1)+(m.hunt.mark===undefined?'':' · 锁定'+slotName(m.team[m.hunt.mark])));
+          set(detail,B.huntTrial(m.turn+1,m.cap)?B.huntHint(m):
+            m.turn+1===m.cap?'末轮重击全队，群攻威力提高 50%。':'未能破招，首领下轮单体攻击威力提高 50%。');
         }
-        set(why,m.hunt.exposed?'破招成功 · 下轮首领受伤 +25%':next?'第 '+next+' 轮 · '+star.move:'剩余 '+(m.cap-m.turn)+' 轮');
+        set(why,m.hunt.exposed?'破招成功 · 下轮首领承伤 +25%':
+          next<m.cap?'第 '+next+' 轮 · '+star.move:m.cap===B.huntRounds?'第 '+m.cap+' 轮 · 七曜天陨':'剩余 '+(m.cap-m.turn)+' 轮');
         set(ratio,'已破招 '+m.hunt.breaks+' 次');
         return;
       }
@@ -1500,6 +1508,11 @@ function create({G,read,travelPanel,travelScene,markSection,btn,popup,close,noti
         for(const el of [tell,ward])if(!el.hidden)el.animate?.([{opacity:0},{opacity:1}],timing);
       }
       set(round,'第 '+turn+' / '+m.cap+' 轮');
+      if(power){
+        const raise=B.huntPressure(turn,m.hp,m.max);
+        set(power,raise?'增攻 +'+raise+'%':'每日悬赏');
+        power.classList.toggle('enraged',raise>0);
+      }
       boss.style.width=pct(m);
       if(!star)gates.forEach((gate,i)=>{gate.hidden=i<m.moves.reached});
       set(health,'气血 '+pct(m));set(progress,'累计伤害 '+percentLost(m));
@@ -1528,7 +1541,7 @@ function create({G,read,travelPanel,travelScene,markSection,btn,popup,close,noti
         first?titleOf(m,first,combo):'队伍已集结。收起后暂停，可随时续战。');
       if(!action||landed)for(let k=0;k<m.logs.length;k++){
         const el=log.children[k]||log.appendChild(document.createElement('p')),line=m.logs[k];
-        const special=star?line.includes(star.move):line.includes(spec.name)||moves.some(move=>line.includes(move.name));
+        const special=star?line.includes(star.move)||/追击|星宿怒意|半血狂怒|七曜天陨/.test(line):line.includes(spec.name)||moves.some(move=>line.includes(move.name));
         el.className=line.includes('打断')||line.includes('破招成功')?'yBlockLog':special?'yMoveLog':'';
         set(el,titleOf(m,line,combo));
       }

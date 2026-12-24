@@ -688,7 +688,7 @@ root.YunAlliance=function(node,m,sex,bench=false,readActor,onAction){
       const prefix=move?.blocked?(world?'打断 · ':'破招 · '):move?.resisted?'抗封减半 · ':move?.empty?'落空 · ':'';
       const name=move&&p>.49?prefix+move.name:
         cue.kind==='status'?'持续伤害':cue.kind==='frozen'?'冰封 · 无法行动':
-        returning?(spar?B.roster[m.target].skill:hunt?(m.turn%3===0&&m.turn<=9?B.stars[m.target].move:''):m.turn%3===0?B.bosses[m.target][2]:''):
+        returning?(spar?B.roster[m.target].skill:hunt?B.huntMove({...m,hunt:cue.before?.hunt??m.hunt},cue.turn??m.turn):m.turn%3===0?B.bosses[m.target][2]:''):
         tag&&label?label+' · '+tag:tag||label;
       if(name&&!(world&&!tall&&tell))caption(0,name,360,world?height*.085:30,move&&p>.49?(move.blocked?'#baffdd':'#ffcf9b'):combo?'#ffe8a3':'#fff2cd',
         returning||move&&p>.49?wave(p,.49,.985):wave(p,0,.52));

@@ -95,9 +95,12 @@ function run(s,day,adjust,afterStart){
   return m;
 }
 function add(rows,key,m,sweep=false){
-  const r=rows[key]??={n:0,win:0,sweep:0,early:0,first:0,quarter:0,half:0,broken:0,opportunities:0,damage:0,rounds:0,weekly:0,medals:0,shards:0,stones:0};
+  const r=rows[key]??={n:0,fallen:0,wipe:0,finale:0,win:0,sweep:0,early:0,first:0,quarter:0,half:0,broken:0,opportunities:0,damage:0,rounds:0,weekly:0,medals:0,shards:0,stones:0};
   r.n++;r.sweep+=+sweep;r.early+=+(m.status===1&&m.turn<3);r.first+=+(m.status===1&&m.turn<=3);r.win+=+(m.status===1);r.quarter+=+(m.teamDamage*4>=m.max);r.half+=+(m.teamDamage*2>=m.max);
-  r.broken+=m.hunt.breaks;r.opportunities+=Math.min(3,Math.floor(m.turn/3));
+  r.broken+=m.hunt.breaks;r.opportunities+=Math.min(m.cap/3-1,Math.floor(m.turn/3));
+  r.wipe+=+m.team.every(u=>!u.hp);
+  r.fallen+=+(!!m.phoenix||m.team.some(u=>u.revived||!u.hp));
+  r.finale+=+(m.turn===m.cap);
   r.damage+=m.teamDamage/m.max;r.rounds+=m.turn;r.weekly+=+m.huntPrize.weekly;
   for(const k of ['stones','medals','shards'])r[k]+=m.huntPrize[k];
 }
@@ -106,6 +109,7 @@ function summary(rows,weekly=true){
   return Object.fromEntries(Object.entries(rows).map(([key,r])=>{
     const percent=n=>round(100*n/r.n);
     return [key,{场次:r.n,胜率:percent(r.win),前三轮击杀:percent(r.first),第三轮前击杀:percent(r.early),'≥25%':percent(r.quarter),'≥50%':percent(r.half),
+      有阵亡:percent(r.fallen),团灭率:percent(r.wipe),打到末轮:percent(r.finale),
       破招率:round(100*r.broken/(r.opportunities||1)),平均本体伤害:percent(r.damage),平均轮数:round(r.rounds/r.n),
       ...(weekly&&{七日全胜率:percent(7*r.sweep),周奖达成率:percent(7*r.weekly),周均灵石:round(7*r.stones/r.n),
       周均勋章:round(7*(r.medals+r.weekly*B.huntWeekly.medals)/r.n),

@@ -3,7 +3,7 @@ import type {Character,World,Unit,Match,Cast,Defense} from '../affinity/model';
 import {robeHit,rescue} from './divinity';
 import {borrow,repaid,treasureHit} from './treasure';
 import {ordered,worldOrder,initiative,bossInitiative} from './initiative';
-import {stars,huntOrder,huntStats,huntTarget,huntCheck,ongoingHeroDamage,healing,endHuntRound,type HuntCheck} from './hunt';
+import {stars,huntOrder,huntStats,huntRounds,huntPressure,huntPunish,huntTarget,huntCheck,ongoingHeroDamage,healing,endHuntRound,type HuntCheck} from './hunt';
 import {worldDefense,stageRaise} from './world';
 import {bosses,comboName} from './catalog';
 import {companionCast,companionEffect} from './companion';
@@ -66,6 +66,8 @@ function hit(m:Match,u:Unit,n:number,history:History,swarm=false,replay=false){
     }
   }
   d=Math.min(m.hp,d);m.hp-=d;u.dealt+=d;
+  if(m.kind===4&&m.cap===huntRounds&&m.hp>0&&m.hp*2<=m.max&&(m.hp+d)*2>m.max)
+    write(m,'半血狂怒 · 首领额外增攻 50%');
   if(m.moves)markHealth(m);
   // Exactly one credit point after adds, shields and overkill, before healing.
   if(m.teamDamage!==undefined)m.teamDamage+=d;
@@ -253,7 +255,7 @@ function actInOrder(G:World,s:Character,m:Match,z:number,t:number,history:Histor
     if(u.id<0){
       if(check&&m.target===6)ongoing=ongoingHeroDamage(m);
       cast=G.raidCast(book,u,m.hp,m.max,special,{
-        turn:t,frozen,afterBoss,shield:m.shield,rage:m.phase>0,def:m.hunt?huntStats(m.hunt.realm,m.target).def:m.rules===75?worldDefense(z):Math.round(m.power*.9),
+        turn:t,frozen,afterBoss,shield:m.shield,rage:m.phase>0,def:m.hunt?huntStats(m.hunt.realm,m.target,m.cap).def:m.rules===75?worldDefense(z):Math.round(m.power*.9),
         boss:m.kind!==3,elite:false,move:specialAttack||(!sorted&&!!chargedMove(m))
       });
       if(afterBoss&&u.hp)u.response={guard:cast.guard,reflect:cast.reflect,thorns:cast.thorns};
@@ -333,8 +335,9 @@ function actInOrder(G:World,s:Character,m:Match,z:number,t:number,history:Histor
 }
 function retaliate(m:Match,z:number,t:number,aura:number,protector:Unit|undefined,history:History,cast?:Defense,move?:Move,action?:ChargeMove,check?:HuntCheck){
   const live=alive(m),strong=t%3===0;
-  const pressure=m.rules!==undefined&&z>=0?(t>=11?30:t>=6?15:0):0;
-  if(pressure&&(t===6||t===11))write(m,'首领威压 · 攻击提高 '+pressure+'%');
+  const hunt=m.kind===4&&m.cap===huntRounds;
+  const pressure=hunt?huntPressure(t,m.hp,m.max):m.rules!==undefined&&z>=0?(t>=11?30:t>=6?15:0):0;
+  if(!hunt&&pressure&&(t===6||t===11))write(m,'首领威压 · 攻击提高 '+pressure+'%');
   if(z===0){
     if(t%4===1)m.minions=Math.round(m.max*.045);
     if(m.minions)m.hp=Math.min(m.max,m.hp+Math.round(m.max*.024));
@@ -348,7 +351,10 @@ function retaliate(m:Match,z:number,t:number,aura:number,protector:Unit|undefine
   const surge=surgeAt(m,t),all=strong||m.phase===2||surge;
   // Even when interrupted, special turns never gain the plain-attack bonus.
   const ordinary=(m.rules===74||m.rules===75)&&m.moves&&!action&&!surge;
-  const scale=ordinary?(all?1.05:1.1):1;
+  const punish=hunt&&huntPunish(m,t),finale=hunt&&t===m.cap;
+  // Raise the power of this action only. Keep the ordinary guard, armor,
+  // intercept and seal paths and never grant an extra turn.
+  const scale=punish||finale?1.5:ordinary?(all?1.05:1.1):1;
   const strikeCue=action?.kind==='strike'&&!action.blocked?action:undefined;
   const echo=action?.kind==='echo';
   const mark=m.hunt?.mark;
@@ -465,6 +471,8 @@ function retaliate(m:Match,z:number,t:number,aura:number,protector:Unit|undefine
     write(m,move.name+' · '+(move.aim==='all'?'全队':user(marked))+' · 本轮伤害 '+total);
   }
   if(check)write(m,stars[m.target]!.move+' · 伤害 '+total);
+  if(punish)write(m,'追击 · '+user(target)+' · 伤害 '+total);
+  if(finale)write(m,'七曜天陨 · 全队损血 '+total);
   if(strong&&z>=0)write(m,bosses[z]![2]+(action?' · 本轮合计损血 ':' · 伤害 ')+total);
 }
 
@@ -472,6 +480,7 @@ export function resolveRound(G:World,s:Character,m:Match,capture=false){
   const cue=preview(m);
   const t=++m.turn,z=m.kind===0&&m.formation===undefined?m.target:-1;
   if(m.formation===0&&t>1&&t%3===1){m.shield=Math.round(m.max*.14);write(m,'玄壁重铸')}
+  if(m.kind===4&&m.cap===huntRounds&&(t===11||t===21))write(m,'星宿怒意 · 轮次增攻 +'+huntPressure(t)+'%');
   const start=m.hp,phase=m.phase,history=snapshot(m);
   m.combo=m.charge>=3;m.event=0;
   // Only a move already announced on the previous turn may resolve.

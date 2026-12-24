@@ -324,6 +324,7 @@ dialog[data-page=chronicle] .popbody{padding:15px clamp(16px,4vw,25px) 21px}
 .yRaid .yRaidNav .yBtn:first-child{justify-content:flex-start}
 .yRaid .yRaidNav .yBtn:last-child{justify-content:flex-end}
 .yRaidTitle{padding-bottom:4px}
+.yRaidTitle small.enraged{color:#ffb195;font-weight:700}
 .yRaidTitle h3{color:var(--ivory);font:700 21px/1.2 var(--serif);letter-spacing:.04em}
 .yRaidTitle small{margin-right:auto;color:var(--mint);font-size:12px}
 .yRaid #yRound{font:600 13px/1 var(--sans);color:var(--sun)}
