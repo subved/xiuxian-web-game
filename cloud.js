@@ -230,7 +230,7 @@ function create({G,read,key,popup,visible,btn,safe,notify,ready,apply,load=sdk,s
     task(token=>put(token,base,false));
   }
   if(linked?.auto&&linked.created===read().created&&read().sex)init();
-  return {handle,saved,status,unlink};
+  return {handle,saved,status,unlink,get busy(){return busy||loading}};
 }
 root.YunCloud={create};
 })(window);

@@ -214,7 +214,8 @@ test('洞府设置展示与发布版本一致的摘要，更新按版本倒序�
   const versions=records.map(note=>note.querySelector('span').textContent);
   assert.equal(new Set(versions).size,versions.length);
   assert.deepEqual(versions,[...versions].sort((a,b)=>b.localeCompare(a,'en',{numeric:true})));
-  assert.match(current.textContent,/行囊分解设置.*分解多余.*灵纹装备和强化装备.*默认都保留.*自动回收移除强化开关/s);
+  assert.match(current.textContent,/新版本提醒.*小圆点.*结算后.*不会因版本更新自动刷新.*F5.*浏览器菜单/s);
+  assert.match(records[versions.indexOf('V20.103')].textContent,/行囊分解设置.*分解多余.*灵纹装备和强化装备.*默认都保留.*自动回收移除强化开关/s);
   assert.match(records[versions.indexOf('V20.102')].textContent,/道友破境与回收筛选.*大境界.*主角.*破境动画.*自动回收.*灵纹装备.*强化装备.*预览确认/s);
   assert.match(records[versions.indexOf('V20.101')].textContent,/仙盟修行与突破.*取消协战补正.*自身境界.*瓶颈.*负伤.*清心丹.*勋章.*突破动画/s);
   assert.match(records[versions.indexOf('V20.100')].textContent,/行囊扩容.*300 格.*灵纹装备.*仙盟.*自身境界.*协战补正/s);

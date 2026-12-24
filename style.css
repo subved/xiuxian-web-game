@@ -160,6 +160,8 @@ h2{font-size:clamp(2rem,4.25vh,3rem);letter-spacing:.13em;line-height:1.4}
 .navItem.alert:focus-visible{outline-offset:-4px}
 .dot{position:absolute;width:9px;height:9px;border-radius:50%;background:#d86a56;border:1px solid #fcfaf8;box-shadow:0 0 0 1px #1e2e39;border-color:#e3c1a1}
 .navItem .dot{top:13%;left:calc(50% + 18px)}
+#settingsButton{position:relative}
+#settingsButton .dot{top:0;right:0;background:#e89551;border-color:#fff0cb}
 
 /* 沉浸式画面上叠加的卷轴、秘境和人物 */
 #underlay{z-index:2;pointer-events:auto;background:#0c1e2963;backdrop-filter:blur(6px)}
@@ -337,6 +339,8 @@ dialog::backdrop{background:#173d4263;backdrop-filter:blur(4px)}
 .romanceChoices [aria-pressed=true]{background:var(--pine);color:var(--paper);box-shadow:0 1px 3px #203f4133}
 .releaseLink{width:100%;min-height:45px;margin:10px 0 2px;padding:10px 13px;gap:12px;color:var(--pine);text-align:left;background:#e4ece2;border:1px solid #a9bfb2;border-radius:8px}
 .releaseLink strong{flex:none}
+.releaseHint{font-size:.9rem;line-height:1.55;margin:10px 0;padding:9px 12px;border:1px solid #d2bb88;background:#fbf2db;border-radius:8px;color:#5e482a}
+.releaseHint strong{display:block;color:#76481f}
 .releaseLink span{flex:1;font-size:.89rem}
 .releaseLink::after,.releaseHistory summary::after{content:'';width:7px;height:7px;flex:none;border:solid #826533;border-width:0 1.5px 1.5px 0;transform:rotate(-45deg);margin-right:3px}
 dialog[data-page=releaseNotes]{width:min(510px,94vw)}
@@ -396,6 +400,11 @@ input::file-selector-button{padding:5px;color:var(--pine);border:1px solid var(-
 .entry time{color:var(--muted);font-size:.85rem;margin-right:8px}
 .notice{display:none;position:absolute;top:calc(var(--top) + 12%);left:50%;transform:translateX(-50%);pointer-events:none;z-index:15;line-height:1.45;text-align:center;padding:10px 22px;font-size:.97rem;width:max-content;max-width:90%;box-shadow:0 6px 22px #1e574f24;border-radius:20px;background:#172e3af5;color:var(--mist);border:1px solid #bac1ada3}
 .notice.show{display:block;animation:appear .22s ease}
+#toast.releaseNotice{border-color:#d7be88;border-radius:12px;font-size:.9rem;padding:8px 18px}
+#toast.releaseNotice strong{display:block;color:#ffdf9e;font-size:1rem}
+@media(max-width:640px) and (min-height:580px){
+ #home:not([hidden])~#toast.releaseNotice{top:calc(var(--top) + 27%)}
+}
 #insideNote{top:55%;width:max-content;min-width:0}
 #float{position:absolute;inset:0;pointer-events:none;text-align:center}
 .gain{position:absolute;left:50%;top:59%;translate:-50% 0;animation:float 1.45s ease-out both;font:700 1.45rem var(--serif);white-space:nowrap;color:#f8ead0;text-shadow:var(--shadow)}

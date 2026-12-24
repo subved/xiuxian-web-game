@@ -1,7 +1,11 @@
 import {sites,channel,workerPath,download,mirror,mirrorLine,validLine,samplePath,priority,buildId,maxAge} from './common.mjs';
+import {startReleaseReminder} from './release-reminder.mjs';
 
 const home=sites.indexOf(location.origin);
-if (home>=0 && ['/', '/index.html'].includes(location.pathname)) setup();
+if (home>=0 && ['/', '/index.html'].includes(location.pathname)) {
+  window.YunReleaseReminder=startReleaseReminder;
+  setup();
+}
 
 function setup() {
   const $=id=>document.getElementById(id);

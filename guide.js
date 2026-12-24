@@ -268,6 +268,9 @@ window.YunGuide=function({G,s,dropPct,divineOdds,n},topic){
 
 // Newest first. Keep these player-facing notes in the client pack, outside the save and the launch script.
 window.YunGuide.releases=[
+  ['20.104','新版本提醒',
+    '发现新版本时，设置按钮上会亮起小圆点。洞府或历练界面会在空闲时提示，自动连战时等本轮结算后再提示。',
+    '游戏不会因版本更新自动刷新。等操作和结算结束后，电脑按 F5，手机用浏览器菜单刷新。'],
   ['20.103','行囊分解设置',
     '行囊「分解多余」可分别选择是否分解灵纹装备和强化装备，默认都保留。确认前可查看明细、强化等级和预计获得的灵石。',
     '自动回收移除强化开关，保留独立的灵纹开关。旧设置不会自动授权分解已有装备。'],

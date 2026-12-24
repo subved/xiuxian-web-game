@@ -186,7 +186,7 @@ function save(){
   if(storageOK)cloud?.saved();
   return storageOK;
 }
-function notify(txt,tone='',heading=''){
+function notify(txt,tone='',heading='',durationMs=2300){
   const dest=el.open?$('insideNote'):$('toast');
   if(!dest)return;
   if(dest!==$('toast'))$('toast').className='notice';
@@ -197,7 +197,36 @@ function notify(txt,tone='',heading=''){
   clearTimeout(toastTimer);toastTimer=setTimeout(()=>{
     dest.className='notice';
     if(heading)dest.textContent='';
-  },2300);
+  },durationMs);
+}
+// Keep update reminders entirely local to this page. They never save, change
+// scenes, download bundles, or invoke a navigation (even on the player's behalf).
+let availableRelease='',announcedRelease='';
+function releaseHint(){
+  if(!availableRelease)return '';
+  const advice=storageOK?'请在操作和结算结束后刷新。电脑按 F5，手机用浏览器菜单刷新。':
+    '本机存档异常，请先导出备份，暂勿刷新。';
+  return '<p class="releaseHint"><strong>发现新版本 V'+safe(availableRelease)+'</strong>'+advice+'</p>';
+}
+function releaseChanged(version){
+  availableRelease=version;
+  const settings=$('settingsButton');
+  settings.querySelector('.dot').hidden=!version;
+  settings.setAttribute('aria-label','设置与存档'+(version?'，发现新版本 V'+version:''));
+  // Only replace an existing hint, so a check cannot move a control under a tap.
+  const hint=el.querySelector('.releaseHint');
+  if(hint)hint.outerHTML=releaseHint();
+  if($('toast').classList.contains('releaseNotice'))$('toast').className='notice';
+}
+function remindRelease(){
+  if(!availableRelease||announcedRelease===availableRelease||!s.sex||!storageOK||
+    paused||blocked||replayQueue.length||cloud?.busy||el.open||$('rite')?.open||
+    $('linePanel')?.open||$('toast').classList.contains('show')||s.bonds?.raid||
+    (view!=='home'&&view!=='zones'&&view!=='travel')||
+    (s.run&&!(G.autoDungeon(s)&&G.pendingResult(s.run))))return;
+  announcedRelease=availableRelease;
+  const touch=window.matchMedia?.('(pointer: coarse)')?.matches;
+  notify(touch?'方便时请在浏览器菜单中刷新':'方便时按 F5 刷新页面','releaseNotice','发现新版本 V'+availableRelease,8500);
 }
 // The real attempt and the free preview use the same read-only result card.
 function forgeNotice({success,picture,caption,name,level,pity}){
@@ -1518,7 +1547,7 @@ function releaseNotes(){
   const [current,...history]=window.YunGuide.releases;
   const [version,title,...changes]=current;
   const notes=lines=>'<ul>'+lines.map(line=>'<li>'+safe(line)+'</li>').join('')+'</ul>';
-  popup('版本更新',`<div class="releaseRange">
+  popup('版本更新',`${releaseHint()}<div class="releaseRange">
     <label for="releaseFrom">上次游玩版本</label>
     <select id="releaseFrom"><option value="">查看全部</option>${history.map(([v])=>
       `<option value="${safe(v)}">V${safe(v)}</option>`
@@ -1555,6 +1584,7 @@ function settings(){
     ${testing?'<div class="rule"><span>独立试玩存档</span>'+btn('trial-report','查看试玩报告','link')+'</div>':''}
     <div class="avMenu">${btn('fx-sound',ico(s.quiet?'mute':'audio')+'音乐与音效','avCell') }${btn('fx-graphic',ico('cog')+'画质与省电','avCell')}
     ${btn('fx-show',ico('sword')+'演武观景','avCell') }${btn('fx-gallery',ico('lotus')+'破境回顾','avCell')}</div>
+    ${releaseHint()}
     ${latest?btn('releaseNotes','<strong>版本更新</strong><span>'+safe(latest[1])+'</span>','releaseLink'):''}
     ${window.YunLines?'<div class="rule"><span>网络线路</span>'+btn('lines','切换线路','btn smallbtn')+'</div>':''}
     ${boot?'<div class="rule"><span>启动与缓存</span>'+btn('loadReport','本次加载','btn smallbtn')+'</div>':''}
@@ -2130,7 +2160,12 @@ function begin(){
   window.YunArrival?.started();
   if(!replayQueue.length)boot?.mark('interactive');
   encounter();
-  setInterval(()=>{if(!document.hidden){update();encounter()}},180);
+  if(!testing&&window.YunReleaseReminder){
+    window.addEventListener('load',()=>window.YunReleaseReminder({
+      version:document.documentElement.dataset.version,onChange:releaseChanged
+    }),{once:true});
+  }
+  setInterval(()=>{if(!document.hidden){update();encounter();remindRelease()}},180);
   if(pendingAction?.isConnected&&editing&&!blocked){
     $('insideNote').className='notice';
     pendingAction.click();
