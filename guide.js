@@ -273,6 +273,7 @@ window.YunGuide=function({G,s,n},topic){
 
 // Newest first. Keep these player-facing notes in the client pack, outside the save and the launch script.
 window.YunGuide.releases=[
+  ['20.123','仙途指引图标调整','缩小洞府左上角的仙途指引图标，减少留白。任务文字大小不变，点击整块指引都能查看任务。'],
   ['20.122','五行合参动画',
     '功法页会显示前两格的五行法印。点「五行合参」或连招名，查看十五种五行组合与十种跨宗连招的动画。',
     '选中招式可重播，点「实战演示」可看战场效果。流光展示剑影追击，蒸腾分别展示水雾护体和灼烧爆发。关闭动态效果后显示静态法印。'],

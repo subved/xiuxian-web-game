@@ -219,7 +219,8 @@ test('洞府设置展示与发布版本一致的摘要，更新按版本倒序�
   const versions=records.map(note=>note.querySelector('span').textContent);
   assert.equal(new Set(versions).size,versions.length);
   assert.deepEqual(versions,[...versions].sort((a,b)=>b.localeCompare(a,'en',{numeric:true})));
-  assert.match(current.textContent,/五行合参动画.*十五种五行组合.*十种跨宗连招.*实战演示.*静态法印/s);
+  assert.match(current.textContent,/仙途指引图标调整.*缩小.*任务文字大小不变/s);
+  assert.match(records[versions.indexOf('V20.122')].textContent,/五行合参动画.*十五种五行组合.*十种跨宗连招.*实战演示.*静态法印/s);
   assert.match(records[versions.indexOf('V20.121')].textContent,/九境成长与升级预览.*100%.*神装.*道友装备.*4 个百分点.*基础暴伤仍为 150%/s);
   assert.match(records[versions.indexOf('V20.120')].textContent,/林凡新绘.*立绘与头像.*灵稻.*赏立绘/s);
   assert.match(records[versions.indexOf('V20.119')].textContent,/灵宠洗练.*同种灵卵.*精魄.*保留原宠再洗.*变异.*聚灵动画.*短曲/s);
