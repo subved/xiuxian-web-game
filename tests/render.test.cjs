@@ -8,7 +8,7 @@ test('3 倍速连战途中复用场景和撤退入口，关卡、血条、战报
   assert.equal(mode.textContent,'自动连战');
   const retreat=get('.panelTitle [data-a=leave]');
   assert.equal(retreat.textContent,'撤退');
-  for(const op of ['assist','repeat','speed'])assert.equal(get('[data-a="'+op+'"]'),null);
+  for(const op of ['assist','repeat','speed','pace'])assert.equal(get('[data-a="'+op+'"]'),null);
   assert.doesNotMatch(get('.jGuard').textContent,/御剑|冷却/);
   const enemy=get('#foePic').innerHTML;
   // This DOM-only fixture also exercises a missing presentation script.
@@ -20,6 +20,7 @@ test('3 倍速连战途中复用场景和撤退入口，关卡、血条、战报
   assert.equal(get('#enemyBar').style.width,'0%');
   assert.equal(get('#pursue'),null);
   assert.match(get('#haulGear').textContent,/1/);
+  assert.match(get('#haulCores').textContent,/精魄 \+/);
   advance(6);
   assert.notEqual(get('#foePic').innerHTML,enemy);
   assert.match(get('#fightNode').textContent,/2 \/ /);

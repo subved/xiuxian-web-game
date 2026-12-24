@@ -268,6 +268,9 @@ window.YunGuide=function({G,s,n},topic){
 
 // Newest first. Keep these player-facing notes in the client pack, outside the save and the launch script.
 window.YunGuide.releases=[
+  ['20.109','秘境界面精简',
+    '秘境路线移除近期战绩和每小时精魄预估，战斗页同步移除战绩入口。',
+    '仍可主动试算配装。战斗中照常显示实际所得，连战和掉落规则不变。'],
   ['20.108','秘境掉落调整',
     '下调噩梦和炼狱的基础神装掉率，重刷这两档首领时，常规装备掉率也略有降低。普通、困难及各档首通保底不变。',
     '秘境路线和难度说明不再显示敌人属性倍率和具体掉率。建议战力、装备灵纹和首通奖励仍可查看。'],

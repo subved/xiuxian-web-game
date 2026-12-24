@@ -840,7 +840,7 @@ function headline(e){
   const event=a.omen<0&&s.paths.omen>=0?btn('x-go','奇遇 · '+X.omens[s.paths.omen][0],'btn smallbtn',9):'';
   if(!best)return news.map(text=>'<p class="jNote">'+text+'</p>').join('')+event;
   const g=best.item;
-  return '<div class="routeReport rewardLead"><small>此行所得</small><strong>'+G.qualities[g.q]+' · '+G.itemName(g)+'</strong>'+
+  return '<div class="rewardLead"><small>此行所得</small><strong>'+G.qualities[g.q]+' · '+G.itemName(g)+'</strong>'+
     '<small>换上后　'+comparison(best)+'</small>'+
     news.map(text=>'<small>'+text+'</small>').join('')+
     '<div class="actions">'+btn('detail','对比装备','btn smallbtn',g.id)+event+
@@ -1060,18 +1060,6 @@ function tierGuide(){
     <div class="desc"><strong>精英特性</strong>困难及以上的精英每次登场随机获得一种特性。${G.mutations.map(([name,desc])=>'<p>'+name+' · '+desc+'</p>').join('')}</div>
     <div class="actions">${btn('close','返回秘境','btn primary')}</div>`);
 }
-function fieldGuide(i,tier){
-  const z=G.zones[i],r=G.routeStats(s,i,tier),won=s.clears[i]&&s.paths.depths[i]>=tier;
-  const counter={ban:'禁疗时优先减伤，可试玄黄塔或九尾灵狐',reflect:'反震会消耗气血，优先治疗和护甲',shield:'带进化白虎破盾',summon:'协击持续两轮，可带玄武扛伤'};
-  const advice=r.stuck&&r.stuck<z.mobs.length?'先强化法袍与玉佩，或换苍鬃狼王清小怪':counter[G.tactics[i][2]];
-  const fail=r.stuck?'常败于第 '+r.stuck+' 关「'+G.beasts[z.mobs[r.stuck-1]]+'」×'+r.top+' · '+advice:'';
-  const goal=!won?'冲首通':r.total>=3&&r.wins/r.total<.6?'先求稳':'刷精魄';
-  const freq=r.total?'近 '+r.total+' 轮通关 '+r.wins+' 次（'+Math.round(100*r.wins/r.total)+'%）':'尚无本档战绩';
-  const preview=r.total?'按近况折算每小时连战，含失败与等待。':'建议战力仅供参考，完成一轮后显示收益预估。';
-  const rate=k=>(r.cores*k).toFixed(1)+' 精魄';
-  return '<div class="routeReport"><strong>'+goal+'　'+freq+'</strong><small>'+(fail||(!r.total?advice:'本轮优先观察通关速度'))+
-    '</small><small>'+preview+'</small>'+(r.total?'<small>离线 1 倍　'+rate(1)+'</small>'+(s.speed===3?'<small>在线 3 倍　'+rate(3)+'</small>':''):'')+'</div>';
-}
 function scout(i,tier){
   const z=G.zones[i],tested=G.tiers.map((_,t)=>G.previewRoute(s,i,t));
   const rows=tested.map((r,t)=>{
@@ -1097,7 +1085,7 @@ function zoneInfo(i,tier=0){
       return `<button data-a="mode" data-id="${i*4+j}" aria-pressed="${j===tier}" class="tier${j}">${lock?ico('lock'):''}${t.name}</button>`;
     }).join('')}</div>
     <div class="bar routeHeading"><span>${len} 关 · ${z.elites.length} 精英</span><span>建议战力 <b class="gold">${short(goal)}</b></span></div>
-    ${locked?'':fieldGuide(i,tier)+btn('scout','用当前配装试算各档 · 每档十轮 ›','link',i*4+tier)}
+    ${locked?'':btn('scout','用当前配装试算各档 · 每档十轮 ›','link',i*4+tier)}
     <ol class="route" aria-label="点头像查看妖兽招式" style="--cols:${cols}">${z.mobs.map((a,j)=>{
       const type=G.nodeType(i,j);
       return `<li class="${j===len-1?'boss':G.elite(i,j)?'elite':''}">
@@ -1210,15 +1198,12 @@ function battle(reset){
       <div class="battleLog"><p id="log0"></p><p id="log1"></p><p id="log2"></p></div>
       ${single?'':`<div class="haul"><span class="price">${icon(1)}<span id="haulStones"></span></span><span>${icon(9)}<span id="haulGear"></span></span><span>${icon(2)}<span id="haulPills"></span></span><button class="link haulCore" data-a="cores" id="haulCores"></button></div>`}
       <div class="autoBattle"><b id="battleMode"></b><span>本轮配置已锁定</span></div>
-      ${single?'':'<button class="link" data-a="pace" id="pace"></button>'}
       <div class="jGuard${vow?' vowGuard':''}"><small id="fightRule"></small></div>`,'fight','',
       single?'':btn('leave','撤退','panelHelp retreatBtn'));
     sheet.scrollTop=top;
   }
   put('fightNode',name);put('fightGoal',right);put('fightSpeed',single?s.speed+' 倍速':'在线 '+s.speed+' 倍');
   if(!single){
-    const recent=G.routeStats(s,b.z,b.tier);
-    put('pace',recent.total?'近 '+recent.total+' 轮胜 '+recent.wins+' · '+(recent.stuck?'常败于第 '+recent.stuck+' 关':'查看掉落预估')+' ›':'战绩与挂机收益 ›');
     openingGuide();markRoute(sheet.querySelector('.track'),b);
     put('haulStones',n(r.stones));put('haulGear',r.gear);put('haulPills',sum(r.pills));put('haulCores','精魄 +'+n(r.cores));
 
@@ -1989,7 +1974,6 @@ function act(a,id,target){
         if(s.result.status!=='leave')notify('已停止连战，保留本轮战果');
       }
       break;
-    case 'pace':if(s.run)popup('本境战绩',fieldGuide(s.run.z,s.run.tier)+btn('close','继续历练','btn primary'));break;
     case 'scout':scout(Math.floor(id/4),id%4);break;
     case 'mode':zoneInfo(Math.floor(id/4),id%4);break;
     case 'tierGuide':tierGuide();break;
@@ -2196,7 +2180,7 @@ function update(offline=away){
 // Time, loot and lifecycle checkpoints live in update/save. Only pure UI commands
 // may omit the second write. New actions are persistent by default.
 const browse=new Set(('recycle recycleRule oneRecycle home zones travel adventure journey bag spells pills sect close guide task taskTab taskList taskBack settings releaseNotes loadReport profile aptInfo refine fateCancel realms road rates fx-forgeWin fx-forgeFail fx-forgeReady fx-forgeFull '+
-  'pillTab battleDoses askCraft x-askBrew x-attune x-exchange x-donate x-orderSize filter collection plans cores pace zone scout bagPage detail gearPlan vault relicGuide relicJump mode import export raw-main raw-back new-save '+
+  'pillTab battleDoses askCraft x-askBrew x-attune x-exchange x-donate x-orderSize filter collection plans cores zone scout bagPage detail gearPlan vault relicGuide relicJump mode import export raw-main raw-back new-save '+
   'y-gallery y-enlarge y-browse y-whispers y-whisper y-whisperReply y-heart y-heartEnter y-heartChoice y-heartAgain y-read y-extra y-archive y-tab y-close y-intro y-introReply '+
   'y-filter y-choose y-shop y-links y-hero y-fast y-report y-worldList y-pickWorld y-rewardList y-focusMember y-swapMember y-starView y-starRewards y-starBook').split(' '));
 document.addEventListener('click',evt=>{

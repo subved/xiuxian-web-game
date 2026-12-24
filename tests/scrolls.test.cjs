@@ -42,11 +42,16 @@ test('四档秘境保留首通与重刷奖励，路线、难度说明和图鉴�
   const odds=/[%％]|1\s*\/\s*\d|\d\s*倍/;
   for(const cleared of [false,true]){
     const s=role();
-    if(cleared){s.clears[0]=4;s.paths.depths[0]=3;B.meet(s,B.bambooId)}
+    if(cleared){
+      s.clears[0]=40;s.paths.depths[0]=3;B.meet(s,B.bambooId);
+      s.tracks=Object.fromEntries(G.tiers.map((_,t)=>[t,Array.from({length:10},(_,i)=>[0,i?29:28])]));
+    }
     const p=ui(save(s));p.click('#nav-zones');go(p,'zone',0);
     for(const [tier,d] of G.tiers.entries()){
       go(p,'mode',tier,'#popup');
-      assert.ok(!by(p,'#popup .tierRates'));
+      assert.ok(!by(p,'#popup .tierRates, #popup .routeReport'));
+      assert.doesNotMatch(by(p,'#popup').textContent,/轮通关|每小时|收益预估|本档战绩|刷精魄|观察通关速度/);
+      assert.equal(!!by(p,'#popup [data-a=scout]'),cleared||tier===0);
       const rewards=by(p,'#popup .routeRewards').textContent;
       assert.doesNotMatch(rewards,odds);assert.match(rewards,/基础神装/);
       assert.equal(rewards.includes('首通必得'),!cleared);

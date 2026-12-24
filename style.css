@@ -1080,16 +1080,15 @@ dialog[data-page=fateChoice] .aptTitle{margin-top:7px;padding-top:6px}
  .study .tab{font-size:.78rem}
 }
 
-/* Battle records and the return summary share the same compact paper panel. */
-.routeReport{display:grid;gap:4px;margin:9px 0;padding:10px 13px;text-align:left;border:1px solid #c3a87059;border-radius:10px;background:linear-gradient(108deg,#245553,#17333b);line-height:1.55}
-.routeReport strong{color:#f8d896;font-size:14px}.routeReport small{color:#c8dcd5;font-size:12px}
-#pace{display:block;margin:5px auto;padding:6px 14px}
+/* Offline loot summary. */
+.rewardLead{display:grid;gap:4px;margin:9px 0;padding:10px 13px;text-align:left;border:1px solid #c3a87059;border-radius:10px;background:linear-gradient(108deg,#245553,#17333b);line-height:1.55}
+.rewardLead strong{color:#f8d896;font:600 20px/1.4 var(--serif)}
+.rewardLead small{color:#c8dcd5;font-size:12px}
+.rewardLead .actions{margin-top:6px}
 
 .keepsake{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 0;border-bottom:1px solid var(--line)}
 .keepsake small{display:block;color:var(--muted)}
 .keepsake .btn{flex:none}.keepsake+h4{margin-top:20px}
-.rewardLead strong{font:600 20px/1.4 var(--serif)}
-.rewardLead .actions{margin-top:6px}
 body[data-garden="0"]{--glint:#fbb666}
 body[data-garden="1"]{--glint:#91f1dc}
 body[data-garden="2"]{--glint:#d1baff}
