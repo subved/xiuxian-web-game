@@ -4,7 +4,7 @@
 const pi=Math.PI,{sin,cos}=Math,unit=x=>Math.max(0,Math.min(1,x));
 const wave=(p,a,b)=>sin(pi*unit((p-a)/(b-a)));
 const inks=['#b1f0ff','#ffd48e','#7ff5c6','#87cfff','#e1beff','#c1ff71','#ffba79','#ff737e','#ffe895','#f39088','#ff9450'];
-const sceneNames=['首领','游历','大比','切磋'];
+const sceneNames=['首领','游历','大比','切磋','七宿悬赏'];
 const spirit=[5,3,10,7,1,4,0,1,5];
 function surface(w,h,paint){
   const c=document.createElement('canvas');c.width=w;c.height=h;paint(c.getContext('2d'));return c;
@@ -176,8 +176,8 @@ root.YunAlliance=function(node,m,sex,bench=false,readActor,onAction){
     if(!a?.cast||a.id<0)return;
     return a.skill===2?heritage[root.Yun.spells[a.spell].school]:signatures[a.id];
   }
-  const spar=m.kind===3,zone=spar?0:[0,7,2,3,6,5,9,4,0][m.target];
-  const world=!bench&&(m.rules===74||m.rules===75)&&m.kind===0&&m.formation===undefined;
+  const spar=m.kind===3,hunt=m.kind===4,zone=spar?0:[0,7,2,3,6,5,9,4,0][m.target];
+  const world=!bench&&(m.rules===74||m.rules===75)&&(m.kind===0||hunt)&&m.formation===undefined;
   const places=m.team.length===1?[[161,292,244]]:m.team.length<=3?
     [[235,282,194],[87,181,137],[100,326,154]]:[[289,256,165],[73,166,129],[193,160,127],[70,321,144],[192,331,143]];
   // The shared three- and five-slot layouts have one unused anchor when
@@ -237,7 +237,8 @@ root.YunAlliance=function(node,m,sex,bench=false,readActor,onAction){
     };
     const boss=()=>sheet('bonds/b'+m.target,3),lead=()=>sheet(hero,4);
     let oldBoss,oldLead;
-    if(!spar&&m.target===8){
+    if(hunt)enemy=sheet('bonds/star'+m.target,3);
+    else if(!spar&&m.target===8){
       // Reuse the game's three wolf poses in both visual styles.
       const idle=sheet('legends8',4,false,3),action=sheet('duel8',8,false,6);
       const wolf=i=>i?(action(i-1)||idle(0)):idle(0);
@@ -546,7 +547,7 @@ root.YunAlliance=function(node,m,sex,bench=false,readActor,onAction){
     const ey=(world?base+side*.46-(1-entry)**3*side*.31+land*6+counter*(tall?43:15)-impact*11:288)
       +(still?0:cos(t*2)*2)+25*fall;
     const bx=ex,by=ey-side*.46,sx=world?bx:490,sy=world?by:165;
-    const skin=world?bossHue[m.target]:spar?B.roster[m.target].role:spirit[m.target];
+    const skin=hunt?[5,2,8,6,3,1,4][m.target]:world?bossHue[m.target]:spar?B.roster[m.target].role:spirit[m.target];
     const attack=reply&&p>=.514&&p<.81;
     const pose=attack?(spar?(p<.588?2:3):1):impact>.1||fall>0?(spar?5:2):0;
     // Follow the resolved phase, including revivals and multi-threshold hits.
@@ -568,6 +569,7 @@ root.YunAlliance=function(node,m,sex,bench=false,readActor,onAction){
         }
       }
     }
+    if(hunt&&!sequence&&m.hunt.exposed)glyph('seal',8,bx,by,side*1.16,.75,-t*.6);
     if(view.shield||view.minions)glyph('seal',8,ex,ey-side*.39,side,.46,t*.4);
     if(reply)glyph('seal',skin,ex,ey,side*.86,wave(p,.375,.66)*.79,0,.24);
     put(enemy(pose+phase*3),ex,by,side,side,(1-.84*fall)*(.22+.78*unit(entry*1.85)),dots?0:-fall*.24);
@@ -686,13 +688,13 @@ root.YunAlliance=function(node,m,sex,bench=false,readActor,onAction){
       const prefix=move?.blocked?(world?'打断 · ':'破招 · '):move?.resisted?'抗封减半 · ':move?.empty?'落空 · ':'';
       const name=move&&p>.49?prefix+move.name:
         cue.kind==='status'?'持续伤害':cue.kind==='frozen'?'冰封 · 无法行动':
-        returning?(spar?B.roster[m.target].skill:m.turn%3===0?B.bosses[m.target][2]:''):
+        returning?(spar?B.roster[m.target].skill:hunt?(m.turn%3===0&&m.turn<=9?B.stars[m.target].move:''):m.turn%3===0?B.bosses[m.target][2]:''):
         tag&&label?label+' · '+tag:tag||label;
       if(name&&!(world&&!tall&&tell))caption(0,name,360,world?height*.085:30,move&&p>.49?(move.blocked?'#baffdd':'#ffcf9b'):combo?'#ffe8a3':'#fff2cd',
         returning||move&&p>.49?wave(p,.49,.985):wave(p,0,.52));
       if(!pending&&bossStep&&p>.56&&(cue.stopped||cue.damage))
         caption(1,cue.stopped?'封招':'反震 −'+number(cue.damage),bx,base-30,'#ffe097',wave(p,.56,1));
-      if(!pending&&outgoing&&p>.211&&p<.75)caption(1,cue.stopped?'封招':cue.rebirth?'涅槃':cue.damage?'−'+number(cue.damage):cue.before?.minions&&cue.before.minions>view.minions?'树卫':'护盾',world?bx:550,(world?base:95)-p*58,combo?'#ffe097':'#fff6d9',wave(p,.211,.75));
+      if(!pending&&outgoing&&p>.211&&p<.75)caption(1,cue.stopped?'封招':cue.rebirth?'涅槃':cue.damage?'−'+number(cue.damage):cue.before?.minions&&cue.before.minions>view.minions?(hunt?'地影':'树卫'):'护盾',world?bx:550,(world?base:95)-p*58,combo?'#ffe097':'#fff6d9',wave(p,.211,.75));
       glyph('glow',hue,world?bx:ex-55,world?by:ey-115,combo?249:157,.77*impact);
       glyph(star&&!combo?star[0]:effects[hue],hue,world?bx:ex-19,world?by:ey-118,combo?185:129,impact,.42-p*1.5);
       if(combo){

@@ -46,7 +46,7 @@ test('青云剑宗独立立绘覆盖择师、师承详情、宗门事务，主�
   help(p,'school',/首领给 2 至 11 贡献/);
 });
 
-test('洞府设置的玩法介绍分五类，十七个主题均可查阅且初始只展开一个',()=>{
+test('洞府设置的玩法介绍分五类，十九个主题均可查阅且初始只展开一个',()=>{
   const p=start(role(8));
   p.click('#app [data-a=settings]');go(p,'guide',undefined,'#popup');
   const all=()=>Array.from(p.document.querySelectorAll('#popup .guideTabs button'));
@@ -61,12 +61,12 @@ test('洞府设置的玩法介绍分五类，十七个主题均可查阅且初�
       assert.ok(item.querySelector('summary').textContent);
       assert.ok(item.querySelectorAll('p').length>=2);
       assert.doesNotMatch(item.textContent,/NaN|undefined|\[object Object\]/);
-      if(['party','boss'].includes(item.dataset.topic))assert.equal(button.textContent,'历练');
+      if(['party','boss','hunt'].includes(item.dataset.topic))assert.equal(button.textContent,'历练');
       topics.add(item.dataset.topic);
     }
   }
   assert.ok(topics.has('wild'));
-  assert.equal(topics.size,18);
+  assert.equal(topics.size,19);
 });
 
 const giftRows=p=>Array.from(p.document.querySelectorAll('#popup .guideGifts tbody tr'),
@@ -147,7 +147,7 @@ test('仙缘与历练分别按相处、结缘、队伍和首领显示规则，�
   const p=start(s);p.click('#nav-bonds');
   help(p,'bonds',/不限相识天数/);
   p.click('profile',0);p.click('tab',3);help(p,'partner',/无须筑基或白玉簪/);
-  for(const [i,topic,rule] of [[1,'bonds',/每四小时/],[2,'partner',/同心共命/],[3,'party',/前两位/],[4,'boss',/限 30 轮.*第 5 轮起每隔 4 轮.*第 29 轮/s]]){
+  for(const [i,topic,rule] of [[1,'bonds',/每四小时/],[2,'partner',/同心共命/],[3,'party',/一至四位/],[4,'boss',/限 30 轮.*第 5 轮起每隔 4 轮.*第 29 轮/s]]){
     if(i===3)p.click('#nav-zones');
     p.click('page',i);help(p,topic,rule);
   }
@@ -191,7 +191,7 @@ test('仙途指引按所在境界列出神装库存与铸后兑换，直达配�
     assert.doesNotMatch(recipe.textContent,/undefined|NaN|null|\[object Object\]/);
     p.click('#sheet .panelHelp');
     const guide=find(p,'#popup details[open]');
-    assert.equal(guide.querySelectorAll('.guideRelics tbody tr').length,12);
+    assert.equal(guide.querySelectorAll('.guideRelics tbody tr').length,13);
     assert.match(guide.textContent,/8 份同种锻材换成 24 份洗髓砂.*乾坤戒两仪.*烛阴流光戒回溯/s);
     assert.doesNotMatch(guide.textContent,/纳灵|上古神装|吞星灵戒|四选一|undefined|NaN/);
     assert.deepEqual(p.state(),before);
@@ -214,8 +214,9 @@ test('洞府设置展示与发布版本一致的摘要，更新按版本倒序�
   const versions=records.map(note=>note.querySelector('span').textContent);
   assert.equal(new Set(versions).size,versions.length);
   assert.deepEqual(versions,[...versions].sort((a,b)=>b.localeCompare(a,'en',{numeric:true})));
-  assert.match(current.textContent,/身法.*轮流行动.*快进/s);
-  for(let v=94;v>=55;v--)assert.ok(versions.includes('V20.'+v));
+  assert.match(current.textContent,/七宿悬赏.*七曜星辰戒/s);
+  assert.match(records[versions.indexOf('V20.94')].textContent,/身法.*轮流行动.*快进/s);
+  for(let v=95;v>=55;v--)assert.ok(versions.includes('V20.'+v));
   assert.ok(records.every(note=>note.querySelector('li')?.textContent));
   assert.match(records[versions.indexOf('V20.93')].textContent,/女修.*元婴.*点阵/s);
   assert.match(records[versions.indexOf('V20.92')].textContent,/天机盘.*精魄用量不变.*自动回收/s);

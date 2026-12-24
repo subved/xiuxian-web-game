@@ -556,15 +556,6 @@ body.reduce .yRaid .yControls{animation:none}
 .yTeam .yTeamActions .yBtn:disabled{color:#89928a}
 .yTeamCombo{border-bottom:1px solid var(--line);padding:4px 1px;font:500 14px var(--serif);gap:16px}
 .yTeamCombo strong{color:#8c5829;font-size:15px}
-.yTeamEvents{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
-.yTeamEvents .yBtn.yTeamEvent{position:relative;overflow:hidden;isolation:isolate;min-height:clamp(85px,11.3dvh,115px);flex-direction:column;align-items:flex-start;text-align:left;gap:4px;padding:12px;border:0;border-radius:10px;color:#fff8e6;text-shadow:0 1px 5px #0f2b2e;background:#1a3e40}
-.yTeamEvent>span{position:absolute;inset:0;z-index:-2}
-.yTeamEvent .yCG{position:absolute;top:26%;transform:translateY(-26%);min-height:100%;border-radius:0}
-.yTeamEvent:before,.yTeamEvent:after{content:'';position:absolute;inset:0;z-index:-1;background:linear-gradient(90deg,#092b32ec,#122f38b2 35%,transparent 85%),linear-gradient(0deg,#0b292e75,transparent)}
-.yTeamEvent:after{background:none;border-radius:inherit;box-shadow:inset 0 0 0 1px #795b2b50,inset 0 0 0 3px #142b3242,inset 0 0 0 4px #fff4ca4a}
-.yTeamEvent b{font-size:18px;letter-spacing:1px}
-.yTeamEvent small{font:12px/1.45 var(--sans);color:#ffedc0}
-.yTeamEvent:disabled{filter:saturate(.45)}
 .yTeamRule{padding-top:3px;gap:4px}
 .yTeamRule small{font-size:13px}
 .yTeam .yBtn.yTeamWorld{display:flex;width:100%;min-height:42px;justify-content:space-between;border-radius:7px;color:#17564f;border:1px solid #adbeae;background:linear-gradient(105deg,#dae7db,#f6f1de);padding:0 11px;font:600 14px var(--serif);margin-top:3px}
@@ -573,7 +564,7 @@ body.reduce .yRaid .yControls{animation:none}
 .yUI .yBtn.yTeamInvite,.yTeam .yBtn.yTeamBack{width:100%;margin:8px 0 4px}
 .yTeam .yTeamBack:not(.main){background:#e1ebdc;border:none;font-size:14px}
 @container (max-width:320px){
- .yTeam .yHead h4,.yTeamEvent b{font-size:16px}
+ .yTeam .yHead h4{font-size:16px}
  .yTeam .yBtn.yTeamLink{font-size:13px}
  .yTeam .yTeamRule small,.yTeamSkills{font-size:12px}
  .yTeamDetail{padding-inline:8px}
@@ -582,7 +573,6 @@ body.reduce .yRaid .yControls{animation:none}
 @container (min-width:510px){
  .yTeam .yFormation{gap:9px}
  .yTeam .ySlot{min-height:clamp(160px,28cqw,220px)}
- .yTeam .yTeamEvent{min-height:130px}
 }
 
 /* World hunt: the selected boss and team scroll above the two actions. */
@@ -671,4 +661,95 @@ body.reduce .yRaid .yControls{animation:none}
 @media(orientation:landscape) and (max-height:619px){
  .yRaid .yOrder{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:1px;font-size:11px}
  .yRaid .yOrder span{padding:0}
+}
+
+/* 七宿悬赏 */
+.yUI .yBtn.yStarLink,.yStarSky{
+ color:#f1f7f2;background:radial-gradient(ellipse at 105% 0,#276161,transparent 58%),linear-gradient(115deg,#0a1d2b,#143541);
+ box-shadow:inset 0 0 0 1px #273b3d,inset 0 0 0 3px #113439,inset 0 0 0 4px #fed89a51;
+ border-radius:10px
+}
+.yUI .yBtn.yStarLink{display:flex;align-items:center;gap:10px;width:100%;font:14px/1.4 var(--sans);border:0;padding:3px 14px 3px 6px;margin-top:9px}
+.yStarLink b{color:#ffe4ac;font:600 17px var(--serif);letter-spacing:1px}
+.yUI .yStarLink small{margin-left:auto;color:#b9f2df;font-size:13px}
+.yStarLink .starBeast,.yStarRelic .starBeast,.yStarBook .starBeast,.yStarBookLink .starBeast,.yStarBoxLink .starBeast,.yStarBoss .starBeast{display:block;flex:none;width:54px}
+.travelBody.travel-hunt{display:flex;flex-direction:column;overflow:hidden;padding-bottom:0}
+.yStarScroll{flex:1;min-height:0;overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;padding:10px 1px;container-type:inline-size;font-size:14px}
+.yStarSky{position:relative;padding:12px 15px;font-size:13px;line-height:1.5;isolation:isolate}
+.yStarSky:before{
+ content:"";position:absolute;inset:5px;z-index:-1;pointer-events:none;
+ background:radial-gradient(circle at 30% 10%,#f9cd91aa 1px,transparent 1.5px),radial-gradient(circle at 42% 4%,#f9cd9170 1.5px,transparent 2px),
+ radial-gradient(circle at 87% 53%,#f9cd9199 1px,transparent 1.5px),radial-gradient(circle at 75% 45%,#f9cd9155 1px,transparent 2px)
+}
+.yStarTitle,.yStarBoss,.yStarRelic{display:flex;align-items:center;gap:10px}
+.yStarTitle{justify-content:space-between}
+.yStarTitle h3{margin:0;padding:0;font:600 19px/1.4 var(--serif);letter-spacing:.12em;color:#ffe0a2}
+.yUI .yStarSky small{font:12px/1.55 var(--sans);color:#c3d9d8}
+.yStarDays{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;margin-top:8px}
+.yStarDays button{display:grid;place-content:center;min-height:48px;background:#0b1f2a;color:#d5e4e3;border:1px solid #45616a;border-radius:6px;font:12px/1.4 var(--sans);padding:2px 0}
+.yStarDays b{font:600 17px/1.3 var(--serif)}
+.yStarDays [aria-pressed=true]{color:#332b21;background:#ffdf9e;border-color:#ffdf9e}
+.yStarDays button:focus-visible{outline-color:#83e2c9}
+.yStarBoss{min-height:88px;margin:5px 0}
+.yStarBoss .starBeast{width:clamp(74px,26cqw,106px);filter:drop-shadow(0 4px 8px #06162899)}
+.yStarBoss strong{font:600 18px/1.55 var(--serif);color:#fff7e3}
+.yStarSky p{margin:4px 0}
+.yStarSky p b{color:#ffe0a2}
+.yUI .yStarSky>small{color:#98eed4}
+.yStarOrder{display:flex;gap:4px}
+.yStarOrder span{display:grid;flex:1;max-width:112px;background:#dfebe3;border:1px solid #cbded2;border-radius:6px;font:600 13px/1.4 var(--serif);text-align:center;padding:5px 0;white-space:nowrap}
+.yStarOrder b{font:12px/1.5 var(--sans)}
+.yStarOrder .enemy{background:#f8e4d3;color:#973925;border-color:#eeceba}
+.yStarAdvice{font:13px/1.55 var(--sans);color:#146355;margin:6px 1px 10px}
+.yStarPrize,.yUI .yBtn.yStarBookLink{background:#fffef8cc;border:1px solid #c6d4c7;border-radius:9px;padding:0 11px}
+.yStarPrize strong,.yStarBookLink>b,.yStarRelic strong{color:#8b5626}
+.yStarPrize>.yBar{margin:0 0 6px;height:6px}
+.yStarPrize small,.yStarBookLink small{font:13px/1.5 var(--sans)}
+.yUI .yBtn.yStarBoxLink{justify-content:flex-start;width:100%;background:none;border:none;border-top:1px solid var(--line);border-radius:0;box-shadow:none;margin-top:7px;padding:4px 0;font-size:14px}
+.yStarBoxLink .starBeast{width:32px}
+.yStarBoxLink span:last-child,.yStarBookLink>b{margin-left:auto;white-space:nowrap}
+.yUI .yBtn.yStarBookLink{justify-content:flex-start;gap:7px;width:100%;padding:6px 11px;margin-top:9px;text-align:left}
+.yStarBookLink .starBeast{width:46px}
+.yStarRelic{padding-top:6px}
+.yStarRelic .starBeast{width:68px}
+.yStarBook .starBeast{width:40px}
+.yStarBook b{font-size:13px;color:#8b5626}
+.yStarTable>div{display:grid;align-items:center;grid-template-columns:3em 1fr 2.2em;gap:6px;padding:8px 4px;border-bottom:1px solid var(--line);font:13px/1.5 var(--sans)}
+.yStarTable .done{background:#e0eee5}
+.yStarTable .done small{color:#146355}
+.yStarBoxes{display:grid;grid-template-columns:repeat(auto-fit,minmax(90px,1fr));gap:5px}
+.yStarBoxes .yBtn{font-size:14px;padding-inline:3px}
+.yStarBoxes .yBtn.sel:disabled{background:#1b4c48;color:#fff2ce;border-color:#1b4c48}
+@container(max-width:340px){
+ .yStarSky{padding-inline:11px}.yStarTitle h3{font-size:17px;letter-spacing:1px}
+ .yStarDays,.yStarOrder{gap:3px}.yStarOrder span{font-size:12px}
+ .yStarBoss strong{font-size:16px}
+ .yStarBookLink .starBeast{width:34px}.yStarBookLink small{font-size:12px}
+}
+@media(max-width:365px){
+ .yUI .yBtn.yStarLink{padding-right:10px;gap:5px;font-size:12px}
+ .yStarLink b{font-size:15px}
+ .yUI .yStarLink small{font-size:12px}
+ .yStarLink .starBeast{width:42px}
+ .travel-hunt .yWorldActions .yTray .yBtn{font-size:14px;padding-inline:5px}
+}
+.yStarEstimate{padding:7px 12px;background:#e3eee7;border:1px solid #c6d7cd;border-radius:8px;color:#1e504a;font:13px/1.5 var(--sans)}
+.yStarEstimate label{display:flex;justify-content:space-between;font-size:14px}
+.yStarEstimate input{display:block;accent-color:#196b59;width:100%;height:34px;margin:0}
+.yStarEstimate output{display:block;color:#166354}
+.travelBody.travel-hunt{container-type:inline-size}
+@container(min-width:700px){
+ .yStarScroll{display:grid;grid-template-columns:minmax(0,47%) minmax(0,1fr);grid-template-rows:repeat(5,auto);align-content:center;align-content:safe center;column-gap:20px}
+ .yStarSky{grid-row:1/6;font-size:14px;display:flex;flex-direction:column;justify-content:center}
+ .yStarBoss{margin:12px 0}.yStarBoss .starBeast{width:116px}
+ .yStarOrder span{padding:9px 0}
+ .yStarPrize{padding:5px 12px}
+ .yStarAdvice{margin:7px 1px 14px}
+}
+@media(max-height:730px){
+ .yStarScroll{padding-block:6px}.yStarSky{padding-block:9px}
+ .yStarBoss{margin:3px 0;min-height:0}.yStarBoss .starBeast{width:64px}
+ .yStarDays{margin-top:5px}.yStarDays button{min-height:44px}
+ .yStarSky p{margin:2px 0}
+ .yStarTitle h3{font-size:16px}
 }

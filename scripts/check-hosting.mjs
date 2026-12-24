@@ -36,6 +36,7 @@ expected.push('line-worker.js','art/relic-emblems-v1.webp','art/relic-spirits-v1
 const dots=files.filter(name=>/^art\/dot\/.+\.webp$/.test(name));
 assert.equal(dots.length,38,'精致点阵图集不完整');
 expected.push(...dots);
+expected.push(...Array.from({length:8},(_,i)=>`art/bonds/star${i}.webp`));
 for(const file of [...Object.keys(release.packs),release.engine,release.replay]){
   const bytes=await readFile(join(dir,file));
   assert.ok(file.includes(createHash('sha256').update(bytes).digest('hex').slice(0,16)),file+' 缓存路径与内容不一致');

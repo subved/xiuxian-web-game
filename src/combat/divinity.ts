@@ -1,4 +1,4 @@
-// Persisted combat codes: 0 empty, 1 basic, 3/4 world bosses. Code 2 only
+// Persisted combat codes: 0 empty, 1 basic, 3/4 world bosses, 5 star ring. Code 2 only
 // resumes battles started before V20.80. Never renumber a saved rotation.
 export interface Divinity {
   types:number[];actions:number;casts:number;rescued:boolean;
@@ -9,7 +9,7 @@ export function resetDivinity(d:Divinity|undefined){
 export function validDivinity(d:Divinity|undefined,slots:boolean[],turn:number){
   if(d===undefined)return true;  // Pre-20.75 fights have only the four flags.
   return !!d&&Array.isArray(d.types)&&d.types.length===4&&
-    d.types.every((k,i)=>Number.isInteger(k)&&k>=0&&k<=4&&!!k===slots[i])&&
+    d.types.every((k,i)=>Number.isInteger(k)&&k>=0&&(k<=4||i===3&&k===5)&&!!k===slots[i])&&
     Number.isSafeInteger(d.actions)&&d.actions>=0&&d.actions<=turn&&
     Number.isSafeInteger(d.casts)&&d.casts>=0&&d.casts<=d.actions&&
     typeof d.rescued==='boolean'&&(!d.rescued||d.types[2]===3);
@@ -32,6 +32,7 @@ export function relicAttack(d:Divinity,skill:boolean,boss:boolean,hp:number,max:
   if(ring===1)bonus+=8;
   if(ring===2)aid.damage=Math.round(aid.damage*1.4);
   if(ring===3&&skill&&d.casts%4===0){bonus+=35;aid.notes.push('南明')}
+  if(ring===5&&(d.actions+1)%3===0){bonus+=18;aid.healing+=.02;aid.notes.push('星轨')}
   return 1+bonus/100;
 }
 export function finishAction(d:Divinity,skill:boolean,active:number[],cd:number[],notes:string[]){

@@ -322,7 +322,8 @@ function create(rewardDivisor=1){
     ['山海知交','与八位不同同伴赢过变阵',s=>(s.bonds?.towerBook?.allies||0).toString(2).split('1').length>=9],
     ['试锋','试炼首领首胜',s=>s.bonds?.wolfBest||s.bonds?.honors?.slice(0,7).some(Boolean)],
     ['镇八荒','击败金丹至渡劫的七位试炼首领',s=>s.bonds?.honors?.slice(7).some(Boolean)||s.bonds?.honors?.slice(0,7).every(Boolean)],
-    ['纸上春秋','收到三位挚友的短笺并续写结局',s=>s.bonds?.memories?.slice(0,3).every(v=>v>=4)]
+    ['纸上春秋','收到三位挚友的短笺并续写结局',s=>s.bonds?.memories?.slice(0,3).every(v=>v>=4)],
+    ['七宿星君','击败全部七宿 · 佩戴时显示星曜头像框',s=>s.bonds?.hunts?.wins===127]
   ];
   const scenery=[
     ['松间灯','檐下双灯 · 琥珀头像框',450000],
@@ -527,6 +528,8 @@ function create(rewardDivisor=1){
   function validGear(g){
     return g.gem===undefined&&(g.attune===undefined||int(g.attune,2))&&
       (g.mark===undefined||int(g.mark,3,1))&&
+      (g.star===undefined||(g.star===true&&g.hunt===undefined&&g.seal===undefined&&g.firstClear===undefined&&
+        g.q===5&&g.zone===G.starRelic.zone&&g.slot===G.starRelic.slot))&&
       (g.hunt===undefined||(int(g.hunt,bossGear.length-1)&&g.seal===undefined&&g.q===5&&
         g.zone===bossGear[g.hunt].zone&&g.slot===bossGear[g.hunt].slot))&&
       (g.seal===undefined||(int(g.seal,legacySealSlots.length-1)&&g.zone===g.seal+6&&g.q===5&&g.slot===legacySealSlots[g.seal]))&&
@@ -878,7 +881,7 @@ function create(rewardDivisor=1){
     if(key==='wash'){
       const cost=washCost(g);if(x.sand<cost)return '洗髓砂不足';
       x.sand-=cost;
-      g.mods=G.rollMods(g.q,rng,g.mods,g.pins);g.locked=true;return '洗练完成，装备已锁定';
+      g.mods=G.rollMods(g.q,rng,g.mods,g.pins,g.star);g.locked=true;return '洗练完成，装备已锁定';
     }
     if(key==='reforge'){
       if(g.q>=4)return '最高可重铸至仙品';

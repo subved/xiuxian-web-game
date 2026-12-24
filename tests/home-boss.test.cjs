@@ -86,7 +86,7 @@ test('旧日期与新计数按角色合并，读回备份不增加次数，跨�
 test('免费变阵与游历的进行中状态不会冒充世界首领，首领列表仍可返回未结战斗',()=>{
   for(const form of [false,true]){
     const s=hero();s.paths.floor=81;
-    assert.ok(form?B.begin(G,s,0,B.formations[0].boss,0,true,0):B.begin(G,s,1,7));
+    assert.ok(form?B.begin(G,s,0,B.formations[0].boss,0,true,0):require('./legacy-party.cjs')(G,s,1));
     const p=ui(slot(s));assert.equal(remaining(p),'3/3');
     p.click('#worldHome');assert.ok(read(p,'.yWorld'));assert.equal(read(p,'#allianceStage'),null);
     assert.equal(p.state().bonds.worldDay,-1);

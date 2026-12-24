@@ -107,7 +107,7 @@ test('合击和护法只看实际出战队员，切换仙府不会改变战斗�
   B.marriage(b,1).pledge=10;B.marriage(b,2).pledge=4;
   assert.equal(B.combo(s,[2]),-1);assert.equal(B.combo(s,[1]),-2);
   B.join(s,1);B.join(s,2);B.join(s,3);
-  assert.ok(B.begin(G,s,1,7));assert.equal(b.raid.pair,-2);assert.equal(b.raid.ward,11);
+  assert.ok(require('./legacy-party.cjs')(G,s,1));assert.equal(b.raid.pair,-2);assert.equal(b.raid.ward,11);
   const before=structuredClone(b.raid);
   B.selectPartner(s,2);assert.deepEqual(restore(s).bonds.raid,before);
   completeRaid(s);b.raid=null;b.victories=1;

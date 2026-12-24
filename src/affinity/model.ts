@@ -67,6 +67,7 @@ export interface BossProgress {
   resisted?:number;strikeCast?:number;strikeBroken?:number;
 }
 export interface Match {
+  hunt?:import('../combat/hunt').HuntFight;huntPrize?:import('./hunts').HuntPrize;
   moves?:BossProgress;
   bossState?:{silence?:boolean;howl?:number;initiative?:true};
   rules?:56|64|65|70|74|75;goldPill?:true;teamDamage?:number;magic?:Magic;archived?:Magic;bleed?:{slot:number;turns:number};
@@ -87,6 +88,7 @@ export function create(s:Character){
     visited:0,chosen:-1,ascend:0,flying:0,worldWins:0};
 }
 export type Bonds=ReturnType<typeof create> & {
+  hunts?:import('./hunts').HuntBook;
   bambooPending?:boolean;honors?:number[];wolfBest?:number;memories?:number[];towerBook?:import('../combat/formation').RecordBook;
   worldUsed?:number;worldLesson?:true;
   seen?:{mail:number;letters:number;arrivals:number};

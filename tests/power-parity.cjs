@@ -57,7 +57,8 @@ function run(n){
         const copy=structuredClone(s);
         copy.equip.forEach(g=>g.forge=i%13);
         trace(['boss','expedition','alliance','duel'][kind],[i,size,id],copy,log=>{
-          assert.ok(B.begin(G,copy,kind,id));
+          if(B.huntInfo&&(kind===1||kind===2))require('./legacy-party.cjs')(G,copy,kind);
+          else assert.ok(B.begin(G,copy,kind,id));
           const m=copy.bonds.raid;
           log(m);checkUI(copy);
           while(B.turn(G,copy,false,log))if(m.turn%5===0)checkUI(copy);

@@ -118,7 +118,7 @@ test('旧规则 56 按原攻击续战，没有补发招式，试剑台和变阵�
     assert.deepEqual(reload(t),t);
     t.bonds.raid.power=B.worldPower(id);assert.throws(()=>reload(t));
   }
-  const s=team();B.begin(G,s,1,7);assert.equal(s.bonds.raid.moves,undefined);
+  const s=team();require('./legacy-party.cjs')(G,s,1);assert.equal(s.bonds.raid.moves,undefined);
   s.bonds.raid=null;s.paths.floor=81;
   assert.ok(B.begin(G,s,0,4,0,true,0));assert.equal(s.bonds.raid.moves,undefined);
 });

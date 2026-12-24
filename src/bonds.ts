@@ -53,7 +53,7 @@ function validArts(m:M.Match){
   const state=m.bossState;
   for(const u of m.team){
     const r=u.response;
-    if(r!==undefined&&(!r||!P.ordered(m)||!m.turn||P.initiative(u.id)>=P.bossInitiative(m.target)||
+    if(r!==undefined&&(!r||!P.ordered(m)||!m.turn||P.initiative(u.id)>=(m.kind===4?P.stars[m.target]!.speed:P.bossInitiative(m.target))||
        !Number.isFinite(r.guard)||r.guard<0||r.guard>1||
        !Number.isFinite(r.reflect)||r.reflect<0||r.reflect>(u.id<0?maxHeroReflect:3)||
        !num(r.thorns,u.id<0?u.max:0)||r.seal!==undefined&&r.seal!==true))return false;
@@ -65,7 +65,7 @@ function validArts(m:M.Match){
        state.initiative!==undefined&&state.initiative!==true||
        state.silence!==undefined&&(m.target!==3||typeof state.silence!=='boolean')||
        state.howl!==undefined&&(m.target!==8||!num(state.howl,2)))return false;
-  }else if(state!==undefined)return false;
+  }else if(m.kind!==4&&state!==undefined)return false;
   const slots=(m.magic??m.archived)?.active?.length??0;
   return m.team.every(u=>{
     const a=u.arts,hero=u.id===-1;
@@ -80,11 +80,12 @@ function validArts(m:M.Match){
 }
 function validFight(m:M.Match,b:M.Bonds){
   const form=m?.formation;
-  const currentWorld=m?.rules===70||m?.rules===74||m?.rules===75;
+  const hunt=m?.kind===4;
+  const currentWorld=!hunt&&(m?.rules===70||m?.rules===74||m?.rules===75);
   if(currentWorld&&(m.kind!==0||form!==undefined||!m.status&&m.turn>=P.worldRounds))return false;
   if(form!==undefined&&(!num(form,2)||!m.drill||m.difficulty!==0||m.target!==P.formations[form]!.boss))return false;
-  const cap=form!==undefined?P.formations[form]!.cap:currentWorld?P.worldRounds:m?.kind===0?15:10;
-  if(!m||!num(m.kind,3)||!num(m.target,m.kind===3?last:m.kind===0?8:7)||(m.kind===0&&!P.worldIds.includes(m.target))||
+  const cap=hunt?12:form!==undefined?P.formations[form]!.cap:currentWorld?P.worldRounds:m?.kind===0?15:10;
+  if(!m||!num(m.kind,4)||!num(m.target,hunt?6:m.kind===3?last:m.kind===0?8:7)||(m.kind===0&&!P.worldIds.includes(m.target))||
     !num(m.status,3)||!num(m.turn,m.cap)||m.cap!==cap||!num(m.when,b.day)||
     (m.kind===0&&!m.drill&&m.when!==b.worldDay)||(m.kind===3&&!b.people[m.target])||
     !num(m.max)||!m.max||!num(m.hp,m.max)||!num(m.earned,m.kind===3?6:4)||!num(m.event,5)||
@@ -95,7 +96,7 @@ function validFight(m:M.Match,b:M.Bonds){
   if(m.goldPill!==undefined&&m.goldPill!==true)return false;
   if(m.petRestored!==undefined&&(m.petRestored!==true||m.rules!==64||
     m.moves?.style!==4||!m.magic?.kit||m.pet!==m.magic.kit.pet))return false;
-  if(m.teamDamage!==undefined&&(m.kind!==0||form!==undefined||!num(m.teamDamage,16*m.max)))return false;
+  if(m.teamDamage!==undefined&&(!hunt&&m.kind!==0||form!==undefined||!num(m.teamDamage,16*m.max)))return false;
   if(m.bleed!==undefined&&(m.kind!==0||m.target!==8||!m.bleed||!num(m.bleed.slot,m.team.length-1)||!num(m.bleed.turns,2,1)))return false;
   if(m.kind===0&&m.target===8&&(!m.magic||m.earned>2))return false;
   if(m.magic!==undefined){
@@ -103,14 +104,14 @@ function validFight(m:M.Match,b:M.Bonds){
     if(m.kind===0&&form===undefined){
       if(m.teamDamage!==m.team.reduce((sum,u)=>sum+(u?.dealt??0),0)||m.team.length<2||
         m.difficulty!==P.trialLevel||typeof m.drill!=='boolean')return false;
-    }else if(m.rules!==56&&m.rules!==65)return false;
+    }else if(!hunt&&m.rules!==56&&m.rules!==65)return false;
     if(!a||!num(a.sect,4,-1)||!Array.isArray(a.active)||a.active.length>3||
       !a.active.every(i=>num(i,24))||!unique(a.active)||!vec(a.cd,25,10)||!vec(a.factors,25,100000)||
       a.ember!==undefined&&(!a.ember||!num(a.ember.turns,2,1)||!num(a.ember.damage,1e12,1)))return false;
   }
-  if(m.rules!==undefined&&((m.rules!==56&&m.rules!==64&&m.rules!==65&&!currentWorld)||!m.magic))return false;
+  if(m.rules!==undefined&&((m.rules!==56&&m.rules!==64&&m.rules!==65&&!currentWorld&&!hunt)||!m.magic))return false;
   if(m.phoenix!==undefined&&m.phoenix!==true)return false;
-  if((m.rules===65||currentWorld)&&!m.magic?.kit)return false;
+  if((m.rules===65||currentWorld||hunt)&&!m.magic?.kit)return false;
   if(currentWorld||m.rules===64||m.rules===65&&m.kind===0&&form===undefined){
     const q=m.moves;
     if(m.kind!==0||form!==undefined||!q||!num(q.reached,2)||!num(q.used,q.reached)||q.used>m.turn||
@@ -137,6 +138,7 @@ function validFight(m:M.Match,b:M.Bonds){
   return m.team.every(u=>u&&num(u.id,last,-1)&&(u.id===-1||b.people[u.id])&&
     num(u.hp,u.max)&&num(u.max)&&u.max>0&&num(u.plan,6)&&num(u.role,7)&&typeof u.revived==='boolean'&&
     [u.atk,u.def,u.skill,u.dealt,u.taken,u.healed,u.control,u.guard,u.frozen].every(n=>num(n)))&&unique(m.team.map(u=>u.id))&&
+    (hunt?P.validHuntFight(m)&&P.validHuntResult(m,b):m.hunt===undefined&&m.huntPrize===undefined)&&
     validArts(m)&&(!m.moves||validCharges(m,m.moves));
 }
 function validatePartners(b:M.Bonds,clock:number){
@@ -191,7 +193,7 @@ function validate(s:M.Character){
     typeof b.heroRelic!=='boolean'||!vec(b.gifts,12)||!vec(b.strategy,R.roster.length,6)||
     !Array.isArray(b.people)||b.people.length!==R.roster.length||!Array.isArray(b.party)||b.party.length>4||
     !unique(b.party)||b.party.some(i=>!num(i,last)||!b.people[i])||
-    !validatePartners(b,s.clock)||
+    !P.validHunts(s,b)||!validatePartners(b,s.clock)||
     b.ascend&&!b.people[b.flying])return false;
   // A missing inventory identifies a save from before V20.75. Once created,
   // even eight zeroes are authoritative (materials may already be spent).

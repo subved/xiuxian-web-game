@@ -87,8 +87,10 @@ test('倍速、其他随机事件和读档不会改写战斗判定，战丹到�
   assert.equal(X.goldPill(s),false);assert.equal(t.result.status,s.result.status);
 });
 test('所有组队玩法及切磋都只用战前配置。旧操作不能影响回合、气势、目标和胜负',()=>{
-  for(const [kind,id] of [[0,5],[1,7],[2,7],[3,0]]){
-    const s=hero();ally(s);assert.ok(B.begin(G,s,kind,id));
+  for(const [kind,id] of [[0,5],[1,7],[2,7],[3,0],[4,0]]){
+    const s=hero();ally(s);
+    if(kind===1||kind===2)require('./legacy-party.cjs')(G,s,kind);
+    else assert.ok(B.begin(G,s,kind,kind===4?B.huntInfo(s).id:id));
     const initial=structuredClone(s.bonds.raid);assert.equal(B.turn(G,s,true),false);
     assert.deepEqual(s.bonds.raid,initial);assert.equal(B.surrender,undefined);
     const other=structuredClone(s);change(other);B.plan(other,0,1);

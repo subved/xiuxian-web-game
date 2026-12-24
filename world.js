@@ -54,6 +54,8 @@
     {name:'长生佩',skill:'归元',effect:'每回合回复最大气血的 3%'},
     {name:'乾坤戒',skill:'两仪',effect:'普攻与主动法术的直伤 +8%'}
   ];
+  const starRelic=Object.freeze({name:'七曜星辰戒',skill:'星轨',slot:3,zone:1,type:5,days:14,
+    effect:'每场战斗从头计数，每出手 3 次，本次直伤 +18%，回复最大气血的 2%。基础攻击至少为已通关最高秘境中乾坤戒初始攻击的 75%。'});
   const dropOdds={mob:100000*rewardDivisor,boss:10000*rewardDivisor};
   const tiers=[
     {name:'普通',hp:1,atk:1,drop:1,mark:'',bonus:0,cost:0},
@@ -561,10 +563,17 @@
     gain(s,instant(s,breath.seconds));return '';
   }
   const baseValues=[8.5,4,48,5.5];
+  const relicValue=(z,slot)=>Math.round(baseValues[slot]*zones[z].scale*3.4);
+  // The star ring's source is fixed for inscriptions. A later clear raises
+  // only its minimum base attack, before either forge or inscription bonuses.
+  function starFloor(s){
+    for(let z=zones.length-1;z>=0;z--)if(s.clears[z]&&s.lv>=zones[z].lv)return relicValue(z,starRelic.slot)*.75;
+    return 0;
+  }
   function boost(s,it,level){
     if(!it)return 0;
     // Early divine finds remain usable as the player outgrows the original zone.
-    const value=divine(it)?Math.max(it.value,baseValues[it.slot]*3.4*1.099**s.lv):it.value;
+    const value=divine(it)?Math.max(it.value,baseValues[it.slot]*3.4*1.099**s.lv,it.star?starFloor(s):0):it.value;
     const factor=divine(it)?1:1-([.69,.35,.17][it.zone]||0)*(1-.12*it.q);
     const forgeFactor=1+X.training(s).forge/100*(level??it.forge??0);
     return Math.max(1,Math.round(value*factor*forgeFactor*(1+tiers[it.mark||0].bonus/100)));
@@ -633,8 +642,8 @@
   const forgePrice=(s,i)=>itemForgePrice(s.equip[i]);
   const gearById=(s,id)=>s.equip.find(g=>g?.id===id)||s.bag.find(g=>g.id===id)||s.vault.find(g=>g.id===id);
   const sellPrice=it=>[5,11,25,55,130,0][it.q]*(it.zone+1);
-  function rollMods(q,rng,old=[],pins=[]){
-    const pool=randomAffixes.filter(k=>!pins.some(i=>old[i][0]===k)),[count,min,max]=rolls[q],mods=[];
+  function rollMods(q,rng,old=[],pins=[],star=false){
+    const pool=randomAffixes.filter(k=>(!star||k!=='stones')&&!pins.some(i=>old[i][0]===k)),[count,min,max]=rolls[q],mods=[];
     for(let i=0;i<count;i++){
       if(pins.includes(i)){mods.push(old[i]);continue}
       const key=pool.splice(rand(rng,pool.length),1)[0];
@@ -652,16 +661,29 @@
     const value=Math.round(baseValues[slot]*zones[z].scale*(1+quality*.38)*(.96+rng()*.18));
     return {id:s.uid++,slot,zone:z,q:quality,value,mods:rollMods(quality,rng),forge:0,locked:false};
   }
-  function makeRelic(s,z,slot,rng=Math.random){
-    const value=Math.round(baseValues[slot]*zones[z].scale*3.4);
-    return {id:s.uid++,slot,zone:z,q:5,value,mods:rollMods(5,rng),forge:0,locked:true};
+  function makeRelic(s,z,slot,rng=Math.random,star=false){
+    const value=relicValue(z,slot);
+    return {id:s.uid++,slot,zone:z,q:5,value,mods:rollMods(5,rng,[],[],star),forge:0,locked:true};
   }
   function huntRelic(s,i,rng=Math.random){
     const {zone,slot}=X.bossGear[i];
     return {...makeRelic(s,zone,slot,rng),hunt:i};
   }
+  // A locked divine item can only move between the vault and its slot.
+  // Its presence is the receipt, so swapping gear cannot reopen the reward.
+  const starOwned=s=>s.vault.find(g=>g.star===true)||s.equip.find(g=>g?.star===true);
+  const starReady=s=>s.lv>=9&&s.bonds?.hunts?.wins===127&&integer(s.bonds.hunts.days,1e12,starRelic.days);
+  function claimStarRelic(s,rng=Math.random){
+    if(starOwned(s))return '已领取'+starRelic.name+'，每人限一件';
+    if(!starReady(s))return '需击败全部七宿，并累计 '+starRelic.days+' 天对首领本体造成至少一半伤害';
+    const {name,zone,slot}=starRelic;
+    keep(s,{...makeRelic(s,zone,slot,rng,true),star:true});s.gearCount++;
+    log(s,'七宿悬赏 · '+name+'已入神藏','gold');
+    return name+'已入神藏';
+  }
   function relicInfo(g){
     if(!divine(g))return null;
+    if(g.star===true)return starRelic;
     // Retain legacy seals in the save. The same base item now supplies the
     // name, passive and combat skill in every mode, including offline play.
     return g.hunt!=null?X.bossGear[g.hunt]:relics[g.slot];
@@ -1823,10 +1845,12 @@
       g.forge===forgeRates.length||forgeRates[g.forge]===100))return false;
     const [count,min,max]=rolls[g.q];
     if(!Array.isArray(g.mods)||g.mods.length!==count||!X.validGear(g)||(!g.locked&&g.pins?.length))return false;
+    if(g.star&&g.value!==relicValue(g.zone,g.slot))return false;
     const seen=new Set();
     for(const mod of g.mods){
       if(!Array.isArray(mod)||mod.length!==2)return false;
       const [key,value]=mod;
+      if(g.star&&(key==='stones'||key==='speed'))return false;
       if(typeof key!=='string'||!Object.prototype.hasOwnProperty.call(affixes,key)||seen.has(key))return false;
       seen.add(key);
       let allowed=false;
@@ -2132,6 +2156,10 @@
     const owned=[...s.equip.filter(Boolean),...s.bag,...s.vault,...s.paths.furnace.held];
     const uniqueGear=owned.filter(g=>g.hunt!==undefined).map(g=>g.hunt);
     if(new Set(uniqueGear).size!==uniqueGear.length)throw Error('首领神装记录重复');
+    const stars=owned.filter(g=>g.star);
+    if(stars.length>1||stars.length&&!starReady(s))throw Error('七宿神装记录无效');
+    if(!stars.length&&[s.run?.fighter,s.bonds?.raid?.magic,s.bonds?.raid?.archived].some(
+      f=>f?.divinity?.types?.[starRelic.slot]===starRelic.type))throw Error('星轨神通缺少七宿神装');
     if(new Set(owned.map(g=>g.id)).size!==owned.length||owned.some(g=>g.id>=s.uid))throw Error('装备序号不正确');
     if(s.run&&(![55,56,57,65].includes(s.run.rules)||
       ((s.run.rules===65||s.run.fighter!==undefined)&&(!validBuild(s.run.fighter,s.run.turn,s.run.round)||
@@ -2347,7 +2375,7 @@
     swapArts,artSet,artSets,useArtSet,disciplines,artsHelp,duo,duos,sameSchool,partyArts,raidGuard,raidCast,schoolArts,elementOf,resonance,studyLock,tiers,gearRates,pillRates,bossGearRate,mutations,tactics,aura,marshRecovery,rageBonus,recommended,
     roots,grades,affixes,relics,dropOdds,divine,divineCount,rollFate,reroll,refineFate,chooseFate,fateCost,aptitude,bonuses,score,rollRelic,toggleLock,unequip,
     realm,atGate,gates,requirements,breakthrough,chooseRole,startTrial,foe,isBoss,elite,nodeType,special,
-    X,startTower,startVow,moveFor,monsterSkills,makeGear,makeRelic,huntRelic,relicInfo,rollMods,clampLife,
+    X,startTower,startVow,moveFor,monsterSkills,makeGear,makeRelic,huntRelic,starRelic,starFloor,starOwned,starReady,claimStarRelic,relicInfo,rollMods,clampLife,
     fresh,restore,syncSavedClock,rate,forecast,practiceStop,instant,breath,log,gain,ascend,breathe,boost,stats,skillFactor,spellHealFactor,price,
     forgeCosts,ironCosts,forgeIron,insightCost,forgeRates,forgePity,forgeChance,forgePrice,itemForgePrice,gearById,forgeItem,sellPrice,item,itemName,isBetter,keep,equip,
     canSwapGear,gearPreview,gearAdvice,bestSet,equipAll,recycleList,recycle,forge,craftQuote,craft,consume,doseLimit,reserveDose,returnDoses,join,learn,toggleSkill,claim,lock,monster,start,finish,beat,assist,advance,

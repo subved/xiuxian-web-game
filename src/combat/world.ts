@@ -16,7 +16,7 @@ export const stageRaise=(reached:number)=>reached>=2?50:reached===1?25:0;
 
 export const firstOre=8;
 export const rewardSteps=[0,10,25,50,75,100];
-const stoneRates=[200,400,700,1100,1600,2400,3600,5000];
+export const stoneRates=[200,400,700,1100,1600,2400,3600,5000];
 // Integer comparisons keep exact breakpoints, even after a boss heals.
 export function worldLoot(id:number,damage:number,max:number,won=false,first=false){
   const index=worldIds.indexOf(id);

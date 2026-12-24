@@ -603,7 +603,7 @@ window.YunJourney=function({G,wild,read,panel,btn,chip,icon,beast,openView,popup
   }
   function setInfo(g){
     const a=read(),cnt=X.setCounts(a.equip)[g.zone],[name,k,v,k2,v2]=X.sets[g.zone];
-    const set=G.divine(g)?`<strong>${g.hunt!=null?'首领':'基础'}散件 · 不计入套装</strong><span>铭刻依据${G.zones[g.zone].name}通关难度</span>
+    const set=G.divine(g)?`<strong>${g.star?'七宿':g.hunt!=null?'首领':'基础'}散件 · 不计入套装</strong><span>铭刻依据${G.zones[g.zone].name}通关难度</span>
       ${g.hunt!=null?btn('x-bossRecipe','配方与兑换 ›','link',g.hunt):''}`:
       `<strong>${name}套装 · 已穿戴 ${cnt}/4</strong>
       <span class="${cnt>=2?'jade':''}">两件 · ${G.affixes[k].label} +${v}%</span>

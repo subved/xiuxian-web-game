@@ -143,7 +143,8 @@ function create({G,read,travelPanel,travelScene,markSection,btn,popup,close,noti
   // A parked raid is still in the save while browsing the roster or forge.
   // Only the visible encounter owns the soundscape. A benchmark has its own actor.
   function watchingWorld(){
-    const m=page===7&&!practice?worldFight():null;
+    const m=page===7&&!practice?match():null;
+    if(m?.kind!==4&&m!==worldFight())return null;
     return m&&(!m.status||playing&&!playing.step.finished)?m:null;
   }
   function worldHome(){
@@ -704,7 +705,7 @@ function create({G,read,travelPanel,travelScene,markSection,btn,popup,close,noti
           romance?'我到你洞府门外了，今日有空来坐坐吗？':'我刚到山门，带了份新绘的秘境地图，请道友帮忙核对。',
           '破境遇到瓶颈，若有清心丹，请来助我一臂之力。','历练中遇险，想请你来帮我看看伤势。','想再与你切磋，看看你我进境如何。',
           romance?'听闻山中有奇景，愿与你同游。':'山中发现一处旧道，几位同门打算结队探路。道友可有空？',
-          romance?'今日宗门大比，我在台下替你留了座。':'今日宗门大比，东侧看台留给了各宗前来观战的道友。',
+          romance?'今夜七宿当空，我在观星台替你留了座。':'今夜七宿当空，观星台东侧可供各宗道友观星。',
           '承你护法，今日已破境！',romance?r.lines[3]:'多谢道友一路相助，随信附上薄礼一份。'][m.kind];
         return card(row(thumb(i)+r.name+' · '+hours(m.stamp),'',act('profile','拜访',i,'soft'))+
           '<p>'+msg+'</p>'+row(B.gifts[m.gift]+' ×1','',act('receive',m.claimed?'已领':'收下',m.id,m.claimed?'soft':'main',m.claimed)));
@@ -781,7 +782,7 @@ function create({G,read,travelPanel,travelScene,markSection,btn,popup,close,noti
   }
   function teamDetail(s,b){
     const id=focusedMember,r=N[id];
-    if(!r)return card(tip('好感达到 200 并读完传记第三章即可入队。邀请一名挚友，就能组队挑战世界首领。')+
+    if(!r)return card(tip('好感达到 200 并读完传记第三章即可入队。邀请一名挚友，就能组队挑战七宿和世界首领。')+
       act('choose','邀请道友',0,'main yTeamInvite'));
     return `<div class="yTeamDetail">
       <div class="yTeamBar"><strong>${r.name}</strong><span class="yTeamRole">${B.roles[r.role]}</span><small>${G.rank(B.teamLevel(s,id))}</small>
@@ -793,24 +794,19 @@ function create({G,read,travelPanel,travelScene,markSection,btn,popup,close,noti
   function alliance(){
     const s=read(),b=data(),party=b.party;
     if(!party.includes(focusedMember))focusedMember=party[0]??-1;
-    const back=returningToWorld(),world=worldHome();
+    const back=fromHunt?'七宿悬赏':fromWorld?worldSelectionName():'',world=worldHome();
     const status=world?(world.status||'今日余 '+world.left+' / '+B.worldLimit+' 次'):'筑基期开放';
     const combo=party.length?B.comboName({pair:B.combo(s,party)},s):'待组队';
-    const events=[1,2].map(kind=>{
-      const lock=B.lock(s,kind,7);
-      return act('prep',`<span aria-hidden="true">${cg(kind===1?2:5)}</span><b>${kind===1?'组队游历':'宗门大比'}</b>
-        <small>${lock||'今日余 1 次 ›'}</small>`,kind*100+7,'yTeamEvent',!!lock);
-    }).join('');
     return `<section class="yTeam">
-      ${back?act('page','‹ 返回'+worldSelectionName(),4,'yTeamBack'):''}${b.raid?resume():''}
+      ${back?act('page','‹ 返回'+back,fromHunt?8:4,'yTeamBack'):''}${b.raid?resume():''}
       ${heading('出战阵容 <span>'+(party.length+1)+' / 5</span>',act('choose','邀请道友 ›',0,'yTeamLink'))}
       <div class="yFormation">${[-1,...Array.from({length:4},(_,k)=>party[k]??-2)].map(id=>teamSlot(s,id)).join('')}</div>
       ${teamDetail(s,b)}
       <div class="yTeamBar yTeamCombo"><span><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="4"/><path d="M2 20c0-4 3-6 7-6s7 2 7 6m-1-7c4 0 7 2 7 5M15 4a4 4 0 0 1 0 8"/></svg>合击</span><strong>${combo}</strong>${act('links','人物关系 ›',0,'yTeamLink')}</div>
       ${heading('同行历练',act('shop','勋章阁 ›',0,'yTeamLink yTeamShop'))}
-      <div class="yTeamEvents">${events}</div>
-      <div class="yTeamBar yTeamRule"><small>游历、大比仅带前两位挚友</small>${act('archiveList','前尘往事 ›',0,'yTeamLink')}</div>
-      ${back?act('page','返回'+worldSelectionName()+' ›',4,'main yTeamBack'):
+      ${starLink(s)}
+      <div class="yTeamBar yTeamRule"><small>主角与 1～4 名挚友同行</small>${act('archiveList','前尘往事 ›',0,'yTeamLink')}</div>
+      ${fromWorld?act('page','返回'+back+' ›',4,'main yTeamBack'):
         act('page','<b><svg class="ico" aria-hidden="true"><use href="#i-sword"/></svg>世界首领</b><span>'+status+' ›</span>',4,'yTeamWorld')}
       ${afterlife()}
     </section>`;
@@ -988,9 +984,10 @@ function create({G,read,travelPanel,travelScene,markSection,btn,popup,close,noti
         <span aria-label="${team.map(k=>k<0?'主角':N[k].name).join('、')}">${team.map(thumb).join('')}</span>
         ${act('page',b.party.length?'调整队伍 ›':'去组队 ›',3,'yWorldLink')}</div>
       ${forgeGoal(id,true)}
+      ${starLink(s)}
     </div>`+worldActions(id,left);
   }
-  const worldStage=m=>!practice&&(m?.rules===74||m?.rules===75)&&m.kind===0&&m.formation===undefined;
+  const worldStage=m=>!practice&&(m?.rules===74||m?.rules===75)&&(m.kind===4||m.kind===0&&m.formation===undefined);
   const scopeLabel=spec=>({single:'单体',pair:'双人',all:'全队'})[spec.scope];
   function movePreview(id){
     const moves=B.bossMoves(id),spec=B.signature(id);
@@ -1003,23 +1000,168 @@ function create({G,read,travelPanel,travelScene,markSection,btn,popup,close,noti
         tip('首领气血首次降至 65% 和 30% 时蓄势。天威优先，其次是血量绝招、杀招、余招。发生冲突时杀招跳过，血量绝招和余招顺延。若先放出另一道血量绝招，取消待发余招。')+
         tip('杀招提前一轮锁定，目标倒下不换人。重击的气血系数按单体 30%、双人各 20%、全队各 10% 计算，轻击减半。杀招与常规攻击只取较高伤害。')+'</details>';
   }
-  function showOrder(target,ids){
-    const seats=B.worldOrder(target,ids).map(({slot,speed})=>{
+  function showOrder(target,ids,hunt=false){
+    const seats=(hunt?B.huntOrder:B.worldOrder)(target,ids).map(({slot,speed})=>{
       const name=slot<0?'首领':slot===0?'主角':N[ids[slot]].name;
       return '<span'+(slot<0?' class="enemy"':'')+'><b>'+name+'</b>'+speed+'</span>';
     });
     return '<section class="yOrderPreview"><strong>身法 · 出手顺序</strong><div>'+seats.join('')+
       '</div><small>身法高者先出手，每轮各行动一次。同值按站位，首领排在同值队员之后。</small></section>';
   }
+  // The seven previews use the same stats, initiative and payout tables as combat.
+  // Only today's target can enter a fight. Keep the preview out of the save.
+  let starId=-1,starDay=-1;
+  const starArt=id=>`<span class="starBeast starBeast-${id}" aria-hidden="true"></span>`;
+  const starPct=p=>p>0&&p<.001?'不足 0.1%':Math.floor(p*1000)/10+'%';
+  const starWins=h=>B.stars.filter((_,id)=>B.bit(h.wins,id)).length;
+  const starBox=h=>h.choice<2?['灵石','玄铁'][h.choice]:G.X.bossGear[h.choice-2].ore;
+  const canClaim=()=>G.starReady(read())&&!G.starOwned(read());
+  function starLink(s){
+    const h=B.huntInfo(s),raid=s.bonds.raid;
+    const state=raid?.kind===4?(raid.status?'查看战报':'继续战斗'):s.lv<9?'筑基期开放':canClaim()?'神装可领':h.best?'今日 '+starPct(h.best):'每日轮换';
+    return act('starHunt',starArt(h.id)+'<b>七宿悬赏</b><span>'+B.stars[h.id].name+'</span><small>'+state+' ›</small>',0,'yStarLink');
+  }
+  function starAmounts(r){
+    const parts=[];
+    if(r.stones)parts.push('灵石 '+n(r.stones));
+    if(r.medals)parts.push('勋章 '+r.medals);
+    if(r.shards)parts.push('残页 '+r.shards);
+    if(r.iron)parts.push('玄铁 '+r.iron);
+    if(r.ore)parts.push(G.X.bossGear[r.index].ore+' ×'+r.ore);
+    return parts.join(' · ');
+  }
+  function starWeek(){
+    const r=B.huntWeekly;
+    return starAmounts(r)+' · 心得 '+r.wisdom+' · 礼物 ×'+r.gifts;
+  }
+  function starRewards(boxFirst=false){
+    const h=B.huntInfo(read()),b=data();
+    const unavailable=read().lv<9?'筑基期开放':b.raid?'请先完成战斗并收起战报':'';
+    const tiers=[[.01,'命中'],[.25,'25%'],[.5,'50%'],[.75,'75%'],[1,'击败']];
+    const rows=tiers.map(([pct,title],i)=>{
+      const cleared=i?h.best>=pct:h.best>0;
+      return `<div class="${cleared?'done':''}"><b>${title}</b><span>${starAmounts(B.huntLoot(h.realm,pct,h.choice))}</span><small>${cleared?'已领':'待达'}</small></div>`;
+    }).join('');
+    const iron=B.huntLoot(h.realm,.5,1),stones=B.huntLoot(h.realm,.5,0).stones-iron.stones;
+    const choices=['灵石 '+n(stones),'玄铁 '+iron.iron,...G.X.bossGear.map(g=>g.ore)].map((name,k)=>{
+      const locked=k>1&&!B.bit(b.victories,B.victoryId(B.worldIds[k-2]));
+      return act('starBox',name+(k===h.choice?' ✓':''),k,k===h.choice?'sel':'',locked||k===h.choice);
+    }).join('');
+    const boxPanel=heading('半血宝匣 · '+starBox(h),'<b>'+(h.box?'已发放':unavailable||'可预选')+'</b>')+
+      (h.box?tip('今日宝匣已发放，明日可重新选择。'):unavailable?'':
+        '<div class="yStarBoxes">'+choices+'</div>'+tip('首次达到 50% 时发放并锁定。击败过的世界首领，可选其专属锻材 1 份。'));
+    const table=heading(G.realms[h.realm]+'期 · 累计奖励','<b>今日最高 '+starPct(h.best)+'</b>')+
+      `<div class="yStarEstimate">
+        <label for="starDamage">本体伤害试算 <b></b></label>
+        <input id="starDamage" type="range" min="0" max="100" step="1" value="${h.best<.5?50:100}">
+        <output for="starDamage" aria-live="polite"></output></div>`+
+      '<div class="yStarTable">'+rows+'</div>'+
+      tip('只计首领本体伤害。刷新当日最高档时自动补发差额。50% 及以上各档已含宝匣，重复挑战不重发。');
+    open('今日悬赏 · '+B.stars[h.id].name,(boxFirst?boxPanel+table:table+boxPanel)+tray(act('close','返回悬赏',0,'main')));
+    const panel=document.querySelector('#popup .yStarEstimate'),slider=panel.querySelector('input');
+    const before=B.huntLoot(h.realm,h.best,h.choice);
+    const estimate=()=>{
+      const progress=Number(slider.value)/100,after=B.huntLoot(h.realm,Math.max(h.best,progress),h.choice);
+      for(const k of ['stones','iron','medals','shards','ore'])after[k]-=before[k];
+      const gain=starAmounts(after),weekly=h.weekDays===4&&!h.box&&progress>=.5;
+      panel.querySelector('b').textContent=slider.value+'%';
+      panel.querySelector('output').textContent=gain?'预计补发 · '+gain+(weekly?'。另得周奖 · '+starWeek():''):'本次无新增奖励';
+    };
+    slider.addEventListener('input',estimate);
+    estimate();
+  }
+  function starBook(){
+    const h=B.huntInfo(read()),item=G.starRelic,owned=G.starOwned(read()),wins=starWins(h);
+    const rows=B.stars.map(({name},id)=>{
+      const won=B.bit(h.wins,id),record=h.peaks[id]?'最高伤害 '+n(h.peaks[id]):'尚未挑战';
+      const medal=B.bit(h.flawless,id)?'全员生还':won?'已击败':'未击败';
+      return row(starArt(id)+name,record+(won?' · 最快 '+h.times[id]+' 轮':''),'<b>'+medal+'</b>');
+    }).join('');
+    open('七宿图鉴',heading('专属神装','<b>累计半血 '+h.days+' / '+item.days+' 天</b>')+
+      card('<div class="yStarRelic">'+starArt(7)+'<div><strong>'+item.name+'</strong><small>'+item.skill+' · '+item.effect+'</small></div></div>'+
+        tip('击败全部七宿，累计 '+item.days+' 天达到 50% 本体伤害，即可免费领取。')+
+        tray(act('claimStar',owned?'已领取':canClaim()?'领取'+item.name:'尚未达成',0,'main',!!owned||!canClaim())))+
+      heading('每周悬赏','<b>'+(h.weekly?'本周 '+h.weekDays+' 天 · 已发放':h.weekDays+' / 5 天 · 未达成')+'</b>')+
+      tip('每周有 5 天达到 50%，自动加发 '+starWeek()+'。')+
+      heading('星宿战绩','<b>'+wins+' / 7</b>')+
+      tip((wins===7?'已集齐七宿，':'七宿全胜后，')+'可在山海藏珍佩戴「七宿星君」称号与头像框。')+
+      '<div class="yStarBook">'+rows+'</div>'+tray(act('close','返回悬赏',0,'main')));
+  }
+  function starAdvice(id,order,ids){
+    const split=order.findIndex(u=>u.slot<0);
+    const names=order.map(({slot})=>slot<0?'首领':slot===0?'主角':N[ids[slot]].name);
+    if(id===0){
+      if(!split)return '全队都慢于心月狐，前镜无人攻击。可换上剑修或法修抢先。';
+      if(names[split+1])return names[split-1]+'先手，'+names[split+1]+'后手，前后均有破镜机会。';
+    }
+    if(id===3)return split?'可抢在房日兔前出手的队员有'+names.slice(0,split).join('、')+'。':'无人快过房日兔。'+B.stars[id].advice;
+    if(id===5&&!ids.some(i=>i>=0&&B.roles[N[i].role]==='医修'))return '此阵没有医修，可提前套盾，或由后手体修携带治疗传承。';
+    return B.stars[id].advice;
+  }
+  function starHunt(){
+    const s=read(),b=data(),h=B.huntInfo(s);
+    if(starDay!==h.day||starId<0){starDay=h.day;starId=h.id}
+    const id=starId,today=id===h.id,star=B.stars[id],stats=B.huntStats(h.realm,id);
+    const monday=h.day-(h.day+3)%7,week=B.stars.map((_,i)=>B.huntId(monday+i));
+    const tabs=week.map((i,k)=>{
+      const name=B.stars[i].name,label=i===h.id?'今日':'周'+'一二三四五六日'[k];
+      return `<button data-a="y-starView" data-id="${i}" aria-label="${label} ${name}" aria-pressed="${id===i}"><b>${name[0]}</b>${label}</button>`;
+    }).join('');
+    const ids=[-1,...b.party],order=B.huntOrder(id,ids);
+    const queue=order.map(({slot,speed})=>`<span${slot<0?' class="enemy"':''}>${slot<0?star.name:slot===0?'主角':N[ids[slot]].name}<b>${speed}</b></span>`).join('');
+    const variant=B.huntVariant(monday+week.indexOf(id),id),locked=B.lock(s,4,h.id);
+    const aim=h.best<.5 ? .5 : 1,preview=B.huntLoot(h.realm,aim,h.choice);
+    const action=!today?act('starView','返回今日 · '+B.stars[h.id].name,h.id,'main'):
+      !b.party.length&&s.lv>=9?act('page','邀请挚友',3,'main'):act('starStart',locked|| (h.best?'再次挑战':'开始挑战'),id,'main',!!locked);
+    return `<div class="yStarScroll">
+      <section class="yStarSky">
+        <div class="yStarTitle"><h3>七宿悬赏</h3><small>每日零点轮换 · 限 12 轮</small></div>
+        <div class="yStarDays" role="group" aria-label="查看每日星宿">${tabs}</div>
+        <div class="yStarBoss" aria-live="polite">${starArt(id)}
+          <div><strong>${star.name} · ${star.move}</strong><small>${G.realms[h.realm]}期 · 身法 ${star.speed}${today?'':' · 展示'}</small>
+          <small>气血 ${n(stats.hp)} · 攻击 ${n(stats.power)}</small></div></div>
+        <p><b>第 3、6、9 轮</b>　${star.hint}</p>
+        ${variant?'<p><b>变招</b>　'+variant+'</p>':''}
+        <small>轮末破招成功，下一轮首领承伤 +25%。</small>
+      </section>
+      <div class="yWorldRow"><strong>出手顺序 · 身法</strong>${act('page',b.party.length?'调整队伍 ›':'去组队 ›',3,'yWorldLink')}</div>
+      <div class="yStarOrder" aria-label="身法从高到低">${queue}</div>
+      <p class="yStarAdvice">${b.party.length?starAdvice(id,order,ids):'邀请 1～4 位挚友同行，按身法从高到低依次出手。'}</p>
+      <div class="yStarPrize">
+        <div class="yWorldRow"><strong>今日最高 ${starPct(h.best)}</strong>${act('starRewards','奖励详情 ›',0,'yWorldLink')}</div>
+        ${bar(h.best*100)}
+        <small>${aim===.5?'半血':'击败'}合计 · ${starAmounts(preview)}</small>
+        ${act('starRewards',starArt(8)+'半血宝匣 · '+starBox(h)+'<span>'+(h.box?'已发放':b.raid||s.lv<9?'查看 ›':'预选 ›')+'</span>',1,'yStarBoxLink')}
+      </div>
+      ${act('starBook',starArt(7)+'<span><b>'+G.starRelic.name+'</b><small>图鉴 '+starWins(h)+'/7 · 累计半血 '+h.days+'/'+G.starRelic.days+' 天</small></span><b>'+(canClaim()?'可领取':G.starOwned(s)?'已领取':'查看')+' ›</b>',0,'yStarBookLink')}
+    </div>
+    <div class="yWorldActions">${b.raid?resume():`<small>不限次数 · 只补差额 · 不消耗世界首领次数</small>
+      ${tray(act('starBook',canClaim()?'领取神装':h.weekly?'图鉴 · 周奖已领':'图鉴 · 周 '+h.weekDays+'/5')+action)}`}</div>`;
+  }
+  function starReport(m,stats){
+    const r=m.huntPrize,star=B.stars[m.target],loot=starAmounts(r);
+    const headingText=m.status===1?'击败'+star.name:star.name+' · '+outcomes[m.status];
+    return card(heading(headingText,'<b>'+m.turn+' 轮</b>')+
+      `<section class="yHuntLoot"><strong>本体伤害 ${n(B.damageTotal(m))} · ${percentLost(m)}${r.record?' · 新纪录':''}</strong>
+        <small>破招 ${m.hunt.breaks} 次 · ${m.team.filter(u=>u.hp).length} / ${m.team.length} 人生还</small>
+        <div class="yLootAmounts">${loot?'本次获得 · '+loot:!m.teamDamage?'未造成本体伤害':'未超过今日已领档位，本次无新增奖励。'}</div>
+        ${r.box?'<small>已含今日半血宝匣</small>':''}
+        ${r.weekly?'<div class="yLootFirst">每周另得 · '+starWeek()+'</div>':''}
+      </section>`+
+      (m.status===1?'':tip(star.advice))+stats+
+      tray(act('details','查看战况')+act('finish','返回七宿',0,'main')));
+  }
+
   function prep(code,drill=false){
     const kind=Math.floor(code/100),id=code%100;
+    if(kind!==0&&kind!==3)return;
     sync();
     if(kind===0)rememberWorld(id);
     const err=B.lock(read(),kind,id,drill);
     if(err){if(err.startsWith('至少'))nav(3);notify(err);return}
-    const members=kind===3?[]:data().party.slice(0,kind===0?4:2);
+    const members=kind===3?[]:data().party;
     open(drill?'免费试阵':'出战确认',heading(B.nameOf({target:id,kind})+(kind===0?' · 试炼':''))+
-      tip(drill?'仅练习本队阵容，不扣次数，无奖励，不计入战绩。':['八位首领每日共享 '+B.worldLimit+' 次，今日剩余 '+B.worldRemaining(read())+' 次，开战即扣次。按全队累计本体伤害结算，回血不扣进度，奖励最多计满一条血。','本次消耗今日组队游历次数，不消耗世界首领次数。','本次消耗今日大比次数，不消耗世界首领次数。','友好切磋，不影响秘境和世界首领次数。'][kind])+
+      tip(drill?'仅练习本队阵容，不扣次数，无奖励，不计入战绩。':kind===0?'八位首领每日共享 '+B.worldLimit+' 次，今日剩余 '+B.worldRemaining(read())+' 次，开战即扣次。按全队累计本体伤害结算，回血不扣进度，奖励最多计满一条血。':'友好切磋，不影响秘境和世界首领次数。')+
       card(row('参战阵容',['主角',...members.map(i=>N[i].name)].join('、'))+row('战前功法',read().active.map(i=>G.spells[i].name).join(' · ')||'普攻')+row('规则',kind===0?B.bosses[id][1]+' · 试炼 · 限 '+B.worldRounds+' 轮':'限 10 轮'))+
       (kind===0?showOrder(id,[-1,...members]):'')+
       (kind===0?tip('合计 '+(members.length+1)+' 人 · 首领气血 '+n(B.worldHP(id))+' · 攻击 '+n(B.worldPower(id))+
@@ -1029,15 +1171,16 @@ function create({G,read,travelPanel,travelScene,markSection,btn,popup,close,noti
   }
   function begin(code,drill=false){
     const s=read(),kind=Math.floor(code/100),id=code%100;
+    if(kind!==0&&kind!==3&&!(kind===4&&!drill&&page===8&&id===starId))return;
     sync();
     const reason=B.lock(s,kind,id,drill);
     if(reason){close();notify(reason);return}
     const before=JSON.stringify(data());
     if(!B.begin(G,s,kind,id,0,drill))return;
-    if(kind===0){
+    if(kind===0||kind===4){
       // Persist the entire active fight before allowing the first animation or reward.
       if(!save()){s.bonds=JSON.parse(before);notify('存档写入失败，本次未开战');return}
-      if(!drill)sync();
+      if(!drill&&kind===0)sync();
     }
     until=performance.now()+1600;nav(7);
   }
@@ -1118,6 +1261,7 @@ function create({G,read,travelPanel,travelScene,markSection,btn,popup,close,noti
   }
   const percentLost=m=>B.progress(m)>0&&B.progress(m)<.001?'不足 0.1%':Math.floor(1000*B.progress(m))/10+'%';
   function moveReport(m){
+    if(m.kind===4)return ' · 破招 '+m.hunt.breaks+' 次';
     const q=m.moves;
     if(!q)return '';
     if(!worldStage(m))return ' · 首领绝招 '+q.used+' 次，打断 '+q.broken+' 次';
@@ -1161,6 +1305,7 @@ function create({G,read,travelPanel,travelScene,markSection,btn,popup,close,noti
   function battleResult(m){
     const stats=`<div class="yStats"><b>参战</b><b>输出</b><b>承伤</b><b>治疗</b><b>封招</b>${m.team.map(u=>
       `<span>${u.id<0?'主角':N[u.id].name}</span><span>${n(u.dealt)}</span><span>${n(u.taken)}</span><span>${n(u.healed)}</span><span>${u.control}</span>`).join('')}</div>`+castReport(m);
+    if(m.kind===4)return starReport(m,stats);
     let rewards=m.kind===3?'切磋好感 +'+m.earned:'勋章 +'+B.prize(m)+' · 残页 +'+(m.earned+(m.first&&m.target!==8?3:0));
     if(m.first)rewards+=' · 首胜称号「'+B.bosses[m.target][3]+'」';
     if(m.status===1&&m.kind!==3)rewards+=[' · 凤凰翎羽 ×1',' · '+B.gifts[(m.when+1)%12]+' ×1',' · 心得 ×3'][m.kind];
@@ -1176,7 +1321,7 @@ function create({G,read,travelPanel,travelScene,markSection,btn,popup,close,noti
     }
     const lettersReady=!m.drill&&m.kind===0&&m.status===1&&data().memories?.some((v,k)=>waiting(v,k)&&m.team.some(u=>u.id===B.author(k)));
     const details=worldStage(m)?act('details','查看战况'):'';
-    const loot=m.rules===75&&!practice?lootReport(m):tip(m.drill?'未消耗次数，没有奖励。':rewards);
+    const loot=m.kind===0&&m.rules===75&&!practice?lootReport(m):tip(m.drill?'未消耗次数，没有奖励。':rewards);
     return card(heading(outcomes[m.status]+(m.drill?' · 试阵结束':' · 奖励已结算'))+loot+battleInfo+(lettersReady?tip('有同伴留下短笺，收起战报后可去传书回信。'):'')+stats+tray(details+act('finish','收起战报',0,'main')));
   }
   const outcomes=['进行中','胜利','未能取胜','已撤退'];
@@ -1197,17 +1342,17 @@ function create({G,read,travelPanel,travelScene,markSection,btn,popup,close,noti
   const slotName=u=>u.id<0?'主角':N[u.id].name;
   const titleOf=(m,line,label)=>m.pair===-2?line.replace(/(?:同心共命|同袍协力)发动/,label+'发动'):line;
   function worldArena(m){
-    const name=B.nameOf(m);
-    const seats=B.ordered(m)?B.worldOrder(m.target,m.team.map(u=>u.id)):[];
+    const name=B.nameOf(m),hunt=m.kind===4;
+    const seats=B.ordered(m)?(hunt?B.huntOrder:B.worldOrder)(m.target,m.team.map(u=>u.id)):[];
     const order=seats.map(({slot,speed})=>{
       const title=slot<0?'首领':slotName(m.team[slot]);
       return `<span data-slot="${slot}" aria-label="${title} 身法 ${speed}">${title}</span>`;
     }).join('');
     return `<div id="yFightInfo" class="yUI yRaid">
       <div class="yRaidHead">
-        <div class="yRaidNav">${act('page','‹ 收起',4)}<h2>万界会猎</h2>${btn('home','回洞府','yBtn')}</div>
-        <div class="yRaidTitle"><h3>${name}</h3><small>${m.drill?'免费试阵':'正式挑战'}</small><b id="yRound"></b></div>
-        <i class="yBar pink yGates"><i></i>${B.thresholds.map(v=>`<b style="left:${v}%"></b>`).join('')}</i>
+        <div class="yRaidNav">${act('page','‹ 收起',hunt?8:4)}<h2>${hunt?'七宿悬赏':'万界会猎'}</h2>${btn('home','回洞府','yBtn')}</div>
+        <div class="yRaidTitle"><h3>${name}</h3><small>${hunt?'每日悬赏':m.drill?'免费试阵':'正式挑战'}</small><b id="yRound"></b></div>
+        <i class="yBar pink yGates"><i></i>${(hunt?[]:B.thresholds).map(v=>`<b style="left:${v}%"></b>`).join('')}</i>
         <div class="yHealth"><strong></strong><span></span></div>
       </div>
       <div class="yWorldField">
@@ -1233,23 +1378,29 @@ function create({G,read,travelPanel,travelScene,markSection,btn,popup,close,noti
   }
   function raidDetails(m){
     if(!worldStage(m))return;
-    const label=B.comboName(m,read());
-    open(B.nameOf(m)+' · 战况',heading('第 '+m.turn+' / '+m.cap+' 轮',m.drill?'免费试阵':'正式挑战')+
+    const label=B.comboName(m,read()),star=m.kind===4?B.stars[m.target]:null;
+    const variant=star&&B.huntVariant(m.when,m.target);
+    open(B.nameOf(m)+' · 战况',heading('第 '+m.turn+' / '+m.cap+' 轮',star?'每日悬赏':m.drill?'免费试阵':'正式挑战')+
       tip('首领气血 '+n(m.hp)+' / '+n(m.max)+' · 全队累计伤害 '+n(B.damageTotal(m))+' · 奖励进度 '+percentLost(m))+
-      (m.rules===75?tip('基础攻击 '+n(m.power)+' · 气血阶段增攻 +'+B.stageRaise(m.moves.reached)+'%'):'')+
-      (B.ordered(m)?showOrder(m.target,m.team.map(u=>u.id)):'')+
+      (star?tip(star.move+' · '+star.hint+' 第 3、6、9 轮末判定，破招后下一轮首领受伤 +25%。'):m.rules===75?tip('基础攻击 '+n(m.power)+' · 气血阶段增攻 +'+B.stageRaise(m.moves.reached)+'%'):'')+
+      (variant?tip('变招 · '+variant):'')+
+      (B.ordered(m)?showOrder(m.target,m.team.map(u=>u.id),!!star):'')+
       card(m.team.map(u=>row(slotName(u),'气血 '+n(u.hp)+' / '+n(u.max)+(u.guard?' · 盾 '+n(u.guard):''),'输出 '+n(u.dealt))).join(''))+
       castReport(m)+tip('合击「'+label+'」 · 气势 '+m.charge+' / 3'+moveReport(m))+
       '<div class="yLog yRaidBook">'+m.logs.map(line=>'<p>'+safe(titleOf(m,line,label))+'</p>').join('')+'</div>'+
-      tray(btn('guide','玩法介绍','yBtn','boss')+act('close',m.status?'返回战报':'继续观战',0,'main')));
+      tray(btn('guide','玩法介绍','yBtn',star?'hunt':'boss')+act('close',m.status?'返回战报':'继续观战',0,'main')));
   }
   // Keep the last action out of the save. Reopening a raid only displays
   // the next queued action; reloading a report should not replay the hit.
   let lastMove,playing;
   const battleClock=()=>dispose?.clock?.()??performance.now();
+  const starTurns=[3,6,9];
+  const starWarning=m=>!m.status&&starTurns.includes(m.turn+1);
+  const forecastReady=m=>m.kind===4?starWarning(m):B.preview(m);
   function actionName(step,m){
     if(step.kind==='combo')return B.comboName(m,read())+' · 合击';
     if(step.kind==='status')return '持续伤害';
+    if(step.kind==='boss'&&m.kind===4)return '首领 · '+(step.stopped?'被封招':starTurns.includes(step.turn)?B.stars[m.target].move:'普攻');
     if(step.kind==='boss')return '首领 · '+(step.stopped?'被封招':step.chargeMove?.blocked?'招式被打断':
       step.chargeMove?.name||(B.surgeAt(m,step.turn)?'天威':step.turn%3===0?B.bosses[m.target][2]:'普攻'));
     const actor=step.actors[step.slot];
@@ -1261,7 +1412,7 @@ function create({G,read,travelPanel,travelScene,markSection,btn,popup,close,noti
     const m=owner;
     if(!step){
       playing=undefined;
-      const warning=B.preview(m)||B.surgeAt(m);
+      const warning=forecastReady(m)||m.kind===0&&B.surgeAt(m);
       until=battleClock()+(warning?(fast?665:1550):(fast?45:130));
       updateFight(m);
       return;
@@ -1269,7 +1420,7 @@ function create({G,read,travelPanel,travelScene,markSection,btn,popup,close,noti
     const current={...m,...view,magic:{...m.magic,cd:view.cd},status:0};
     playing={step,current};
     updateFight(current);
-    if(view===step.before)onWorldRound?.(m,step,step.fast,step.last&&!!B.preview(m));
+    if(view===step.before)onWorldRound?.(m,step,step.fast,step.last&&!!forecastReady(m));
   }
   function bindWorld(m){
     const ui=document.getElementById('yFightInfo'),get=q=>ui.querySelector(q);
@@ -1282,11 +1433,24 @@ function create({G,read,travelPanel,travelScene,markSection,btn,popup,close,noti
     const label=get('#yComboLabel'),pips=ui.querySelectorAll('.yCharge i'),pace=get('[data-a=y-pace]');
     const order=get('.yOrder'),seats=Array.from(order.children);
     const ticker=get('.yRaidTicker span'),log=get('.yLog'),controls=get('.yControls');
-    const spec=B.signature(m.target),moves=B.bossMoves(m.target),alreadyFinished=!!m.status;
+    const star=m.kind===4?B.stars[m.target]:null,alreadyFinished=!!m.status;
+    const spec=star?null:B.signature(m.target),moves=star?[]:B.bossMoves(m.target);
     const set=(el,msg)=>{if(el.textContent!==msg)el.textContent=msg};
     const pct=u=>Math.ceil(1000*u.hp/u.max)/10+'%';
     let turn=-1,combo='',result=false,shown;
     function forecast(m,cue){
+      if(star){
+        const next=starTurns.find(v=>v>m.turn),armed=starWarning(m);
+        tell.hidden=!armed;ward.hidden=surge.hidden=true;aim.hidden=false;
+        tell.dataset.ready=armed?'yes':'no';
+        if(armed){
+          set(name,'下一轮 · '+star.move+(m.hunt.mark===undefined?'':' · 锁定'+slotName(m.team[m.hunt.mark])));
+          set(detail,star.hint);
+        }
+        set(why,m.hunt.exposed?'破招成功 · 下轮首领受伤 +25%':next?'第 '+next+' 轮 · '+star.move:'剩余 '+(m.cap-m.turn)+' 轮');
+        set(ratio,'已破招 '+m.hunt.breaks+' 次');
+        return;
+      }
       const storm=!m.status&&B.surgeAt(m),fixed=cue?.kind==='strike';
       tell.hidden=!cue;ward.hidden=!cue?.resist;aim.hidden=storm;surge.hidden=!storm;
       if(storm)set(surge,'天威将至 · 全队额外受创 15%'+(m.charge>=3?' · 合击抵消':''));
@@ -1314,7 +1478,7 @@ function create({G,read,travelPanel,travelScene,markSection,btn,popup,close,noti
       const action=playing?.step;
       const advancing=turn>=0&&turn!==m.turn;
       combo=current;turn=m.turn;
-      const cue=action?undefined:B.preview(m);
+      const cue=action||star?undefined:B.preview(m);
       order.hidden=!action||!seats.length||action.slot< -1;
       if(action&&order.hidden){
         tell.hidden=ward.hidden=surge.hidden=true;aim.hidden=false;
@@ -1337,12 +1501,12 @@ function create({G,read,travelPanel,travelScene,markSection,btn,popup,close,noti
       }
       set(round,'第 '+turn+' / '+m.cap+' 轮');
       boss.style.width=pct(m);
-      gates.forEach((gate,i)=>{gate.hidden=i<m.moves.reached});
+      if(!star)gates.forEach((gate,i)=>{gate.hidden=i<m.moves.reached});
       set(health,'气血 '+pct(m));set(progress,'累计伤害 '+percentLost(m));
       barrier.hidden=!m.shield&&!m.minions;
-      if(!barrier.hidden)set(barrier,m.shield?'护盾 '+n(m.shield):'树卫 '+n(m.minions));
+      if(!barrier.hidden)set(barrier,m.shield?'护盾 '+n(m.shield):(star?'地影 ':'树卫 ')+n(m.minions));
       chips.forEach(({el,bar,hp},i)=>{
-        const u=m.team[i],locked=!!cue?.targets.includes(i);
+        const u=m.team[i],locked=star?m.hunt.mark===i:!!cue?.targets.includes(i);
         el.classList.toggle('acting',action?.slot===i);
         el.classList.toggle('locked',locked);el.classList.toggle('down',!u.hp);
         bar.style.width=pct(u);
@@ -1364,7 +1528,8 @@ function create({G,read,travelPanel,travelScene,markSection,btn,popup,close,noti
         first?titleOf(m,first,combo):'队伍已集结。收起后暂停，可随时续战。');
       if(!action||landed)for(let k=0;k<m.logs.length;k++){
         const el=log.children[k]||log.appendChild(document.createElement('p')),line=m.logs[k];
-        el.className=line.includes('打断')?'yBlockLog':line.includes(spec.name)||moves.some(move=>line.includes(move.name))?'yMoveLog':'';
+        const special=star?line.includes(star.move):line.includes(spec.name)||moves.some(move=>line.includes(move.name));
+        el.className=line.includes('打断')||line.includes('破招成功')?'yBlockLog':special?'yMoveLog':'';
         set(el,titleOf(m,line,combo));
       }
       if(m.status&&!result){
@@ -1440,26 +1605,29 @@ function create({G,read,travelPanel,travelScene,markSection,btn,popup,close,noti
     };
   }
   let updateFight;
-  // These two breadcrumbs are navigation-only. Never write them into a save.
-  let fromWorld=false,fromInvite=false;
-  const returningToWorld=()=>fromWorld;
+  // Preserve the encounter destination through party edits and friend visits.
+  let fromWorld=false,fromHunt=false,fromInvite=false;
   function leave(exiting=false){
-    if(exiting)fromWorld=fromInvite=false;
+    if(exiting)fromWorld=fromHunt=fromInvite=false;
     dispose?.();dispose=stage=updateFight=null;owner=null;
     box.classList.remove('yBossScreen');lastMove=playing=undefined;
     if(practice){monitor.stop();fast=practice.previousFast;practice=null}
   }
   function nav(which){
     if(which===3){
-      if(!fromInvite&&page!==3)fromWorld=page===4&&box.classList.contains('bondSheet');
+      if(!fromInvite&&page!==3){
+        fromWorld=page===4&&box.classList.contains('bondSheet');
+        fromHunt=page===8&&box.classList.contains('bondSheet');
+      }
       fromInvite=false;
-    }else if(which===4||which===7)fromWorld=fromInvite=false;
+    }else if(which===4||which===7||which===8)fromWorld=fromHunt=fromInvite=false;
+    if(which===8)starId=-1;
     close();changed=true;page=which;box.scrollTop=0;
     if(which!==7)leave();
     else{
       if(!practice)fast=read().speed===3;
       const m=match();
-      until=battleClock()+(worldStage(m)&&B.preview(m)?fast?900:2200:1600);
+      until=battleClock()+(worldStage(m)&&forecastReady(m)?fast?900:2200:1600);
     }
     if(box.hidden||!box.classList.contains('bondSheet'))openView('bonds');
     else draw(true);
@@ -1479,16 +1647,16 @@ function create({G,read,travelPanel,travelScene,markSection,btn,popup,close,noti
     if(page===7&&stage&&m===owner&&stage.isConnected){
       updateFight(playing?.current||m);return;
     }
-    const scroller=()=>box.querySelector('.yWorldScroll')||box.querySelector('.travelBody')||box;
+    const scroller=()=>box.querySelector('.yWorldScroll,.yStarScroll')||box.querySelector('.travelBody')||box;
     const scroll=reset?0:scroller().scrollTop;
-    const body=[album,mail,estate,alliance,world,profile,null,arena][page]();
-    const topic=['bonds','bonds','partner','party','boss',tab===3?'partner':'bonds'][page];
+    const body=[album,mail,estate,alliance,world,profile,null,arena,starHunt][page]();
+    const topic=['bonds','bonds','partner','party','boss',tab===3?'partner':'bonds',null,null,'hunt'][page];
     const full=page===7&&worldStage(m);
     if(page===7&&stage)leave();
     box.classList.toggle('yBossScreen',full);
-    const arenaTab=m?.kind===3?'album':m?.kind===0&&m.formation===undefined?'boss':'team';
-    const key=['album','mail','estate','team','boss','album',null,arenaTab][page];
-    const combat=key==='team'||key==='boss';
+    const arenaTab=m?.kind===4?'hunt':m?.kind===3?'album':m?.kind===0&&m.formation===undefined?'boss':'team';
+    const key=['album','mail','estate','team','boss','album',null,arenaTab,'hunt'][page];
+    const combat=key==='team'||key==='boss'||key==='hunt';
     markSection(combat?'zones':'bonds',!full);
     const back=fromInvite&&!combat?act('backInvite','‹ 返回仙盟邀请',0,'yBackInvite'):'';
     box.innerHTML=full?body:travelPanel(key,back+storyBanner()+body,topic,combat?0:unread(),page===7);
@@ -1516,9 +1684,9 @@ function create({G,read,travelPanel,travelScene,markSection,btn,popup,close,noti
     }))return;
     const m=data().raid;
     if(playing){save();return}
-    const armed=worldStage(m)?B.preview(m):!m.status&&B.chargedMove(m)&&!B.surgeAt(m);
+    const armed=worldStage(m)?forecastReady(m):!m.status&&B.chargedMove(m)&&!B.surgeAt(m);
     changed=true;until=battleClock()+(armed?(fast?900:2200):(fast?340:1130));draw();save();
-    if(resolved&&worldFight()===m)onWorldRound?.(m,resolved,fast,!!armed);
+    if(resolved&&(m.kind===4||worldFight()===m))onWorldRound?.(m,resolved,fast,!!armed);
   }
   function handle(k,id,target){
     if(k==='gallery'||k==='enlarge')return portraits(id);
@@ -1545,6 +1713,26 @@ function create({G,read,travelPanel,travelScene,markSection,btn,popup,close,noti
     case 'close':return close();
     case 'page':if(id===4)sync();if(id===0||id===1)acknowledge(id===0);return nav(id);
     case 'world':sync();return nav(worldFight()?7:4);
+    case 'starHunt':return nav(b.raid?.kind===4?7:8);
+    case 'starView':
+      if(page!==8||!B.stars[id])return;
+      starId=id;return draw(true);
+    case 'starRewards':return starRewards(id===1);
+    case 'starBox':
+      if(page!==8||B.huntInfo(s).day!==starDay){close();return notify('今日悬赏已刷新，请重新预选')}
+      if(!B.pickHunt(s,id))return notify('当前无法更改宝匣');
+      starRewards(true);return notify('半血宝匣已选'+starBox(B.huntInfo(s)));
+    case 'starBook':return starBook();
+    case 'claimStar':{
+      if(page!==8||!canClaim())return;
+      const msg=G.claimStarRelic(s);
+      starBook();return notify(msg);
+    }
+    case 'starStart':{
+      const h=B.huntInfo(s);
+      if(page!==8||starDay!==h.day||h.id!==id||starId!==id)return notify('今日悬赏已刷新');
+      return begin(400+id);
+    }
     case 'mail':acknowledge(false);return nav(1);
     case 'visitInvite':
       fromInvite=true;
@@ -1762,7 +1950,7 @@ function create({G,read,travelPanel,travelScene,markSection,btn,popup,close,noti
       if(formation!==undefined)return returnTower();
       if(kind===0)rememberWorld(target);
       if(kind===3)return person(target);
-      return nav(kind===0?4:3);
+      return nav(kind===4?8:kind===0?4:3);
     }
     case 'ascend':if(!B.ascend(s))return notify('尚未满足飞升条件');
       if(b.ascend===1)return open('天门初启',cg(b.flying,1)+tip(N[b.flying].name+'与你一同登上最后一级石阶。雷云之后，还藏着最后一场考验。'));

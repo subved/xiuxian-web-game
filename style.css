@@ -1157,7 +1157,7 @@ dialog[data-page="task"] .popbody,dialog[data-page="taskList"] .popbody{padding:
 }
 
 /* 神藏图鉴、精魄和锻材清单 */
-.relicJump{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;margin:12px 0}
+.relicJump{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin:12px 0}
 .relicJump .btn{min-width:0;padding-inline:2px;min-height:38px}
 .relicAnchor{scroll-margin-top:4rem}
 .mods .inactiveMod,.mods .inactiveMod strong{color:var(--muted)}
@@ -1302,4 +1302,32 @@ dialog[data-page="task"] .popbody,dialog[data-page="taskList"] .popbody{padding:
 @media(min-width:761px) and (max-height:970px){
  .travel-zones .zones.ancientMaps.withRun{grid-template-columns:repeat(4,minmax(0,1fr))}
  .travel-zones .ancientMaps.withRun .zone{--cardHeight:clamp(142px,calc(62dvh - 284px),238px)}
+}
+
+/* The same transparent, three-pose sheets serve the bounty card and the stage. */
+.starBeast{display:inline-block;aspect-ratio:1;background-size:300% 100%;background-position:0 0;background-repeat:no-repeat}
+.starBeast-0{background-image:url(art/bonds/star0.webp)}
+.starBeast-1{background-image:url(art/bonds/star1.webp)}
+.starBeast-2{background-image:url(art/bonds/star2.webp)}
+.starBeast-3{background-image:url(art/bonds/star3.webp)}
+.starBeast-4{background-image:url(art/bonds/star4.webp)}
+.starBeast-5{background-image:url(art/bonds/star5.webp)}
+.starBeast-6{background-image:url(art/bonds/star6.webp)}
+.starBeast-7,.starBeast-8,.starBeast-9{background-image:url(art/bonds/star7.webp)}
+.starBeast-8{background-position:50% 0}
+.starBeast-9{background-position:100% 0}
+#person.starLord .avatar{
+  border-color:#fff1ab;outline:1px solid #f6c86b;outline-offset:3px;
+  box-shadow:0 0 0 3px #174051,0 0 0 5px #ca9b50,0 0 16px #8cfff8;
+}
+#person.starLord .avatar:after{
+  content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;
+  background:radial-gradient(circle at 50% 5%,#fff 1px,#ffdd7a 2px,transparent 4px),
+    radial-gradient(circle at 15% 22%,#fffbd1 1px,transparent 2px),radial-gradient(circle at 85% 22%,#fffbd1 1px,transparent 2px),
+    radial-gradient(circle at 6% 59%,#ffecaa 1px,transparent 2px),radial-gradient(circle at 94% 59%,#ffecaa 1px,transparent 2px),
+    radial-gradient(circle at 29% 90%,#ffe496 1px,transparent 2px),radial-gradient(circle at 71% 90%,#ffe496 1px,transparent 2px);
+  box-shadow:inset 0 0 6px 2px #87ecef9c;
+}
+@media(max-width:460px){
+  .travelTabs:has(button:nth-child(4)) button{font-size:clamp(13px,4vw,16px);letter-spacing:0;padding-inline:1px;white-space:nowrap}
 }

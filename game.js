@@ -269,7 +269,7 @@ function nextRankHint(gate){
 let gearHint;
 function equipmentAdvice(indicatorOnly=false){
   const x=s.paths,pet=x.pets[x.companion];
-  const key=[s.uid,s.lv,s.sect,s.bag.length,s.vault.length,X.attackPill(s),X.defensePill(s),
+  const key=[s.uid,s.lv,s.sect,s.bag.length,s.vault.length,G.starFloor(s),X.attackPill(s),X.defensePill(s),
     x.companion,pet?.lv,pet?.evo,pet?.wild?.spell,x.artifact,x.artLv,x.style,x.artifact===3?Math.min(1000,x.deeds[3]):0,
     x.spirits[x.artifact],x.relicBook.forms[x.artifact],...x.relicBook.shadows,
     x.mastery[x.style],...s.active.map(id=>id*10+s.known[id])].join('/');
@@ -328,6 +328,7 @@ function drawHUD(){
   put('xpPct',Math.floor(progress)+'%');
   put('rankEta',max?'已满级':full?(s.xp-cap>=1?'结余 '+short(s.xp-cap):'已圆满'):nextRankHint(gate));
   document.body.dataset.hero=s.sex||previewSex||'pending';
+  $('person').classList.toggle('starLord',s.collection?.title===8);
   put('name',s.name);put('member',X.names[s.collection?.title]?.[0]||G.schools[s.sect]?.name||'散修');
   const scene=String(s.collection?.view??-1);
   if(document.body.dataset.garden!==scene)document.body.dataset.garden=scene;
@@ -411,12 +412,12 @@ function panel(title,inner,extra='',topic='',left=''){
   return `<div class="panelTitle">${help}<span class="orn"></span><h2>${title}</h2><span class="orn mirror"></span><button aria-label="回到洞府" class="cross" data-a="home">${ico('close')}</button></div><div class="content ${extra}">${inner}</div>`;
 }
 // Shared navigation for the two three-tab sections. Only the body scrolls.
-const fieldTabs=[['zones','秘境'],['team','仙盟',3],['boss','世界首领',4]];
+const fieldTabs=[['zones','秘境'],['team','仙盟',3],['boss','世界首领',4],['hunt','七宿悬赏',8]];
 const socialTabs=[['album','仙缘录',0],['mail','传书',1],['estate','仙府',2]];
 function travelPanel(key,body,topic,unread=0,arena=false){
   const social=socialTabs.some(([id])=>id===key),title=social?'仙缘':'历练';
   const tabs=(social?socialTabs:fieldTabs).map(([id,label,page])=>{
-    const action=id==='zones'?'data-a="travel"':'data-a="y-page" data-id="'+page+'"';
+    const action=id==='hunt'?'data-a="y-starHunt" data-id="8"':id==='zones'?'data-a="travel"':'data-a="y-page" data-id="'+page+'"';
     const badge=id==='mail'&&unread?`<span class="mailCount">${unread}</span>`:'';
     return `<button ${action} aria-pressed="${id===key}">${label}${badge}</button>`;
   }).join('');
@@ -1257,9 +1258,11 @@ function openVault(){
 function relicGuide(){
   const owned=[...s.equip,...s.vault];
   const found=new Set(owned.filter(G.divine).map(G.itemName)).size;
-  popup('神装图鉴',`<div class="bar"><strong class="gold">神藏收集 · ${found} / ${G.relics.length+X.bossGear.length}</strong>${btn('vault','查看神藏 ›','link')}</div>
+  const star=G.starRelic,h=s.bonds?.hunts;
+  const status=G.starOwned(s)?'已领取':G.starReady(s)?'可领取':Math.min(star.days,h?.days||0)+' / '+star.days+' 天';
+  popup('神装图鉴',`<div class="bar"><strong class="gold">神藏收集 · ${found} / ${G.relics.length+X.bossGear.length+1}</strong>${btn('vault','查看神藏 ›','link')}</div>
     <p class="relicIntro">所有神装均为散件，不计入秘境套装。每件有五条高阶词条和一种专属神通，基础属性随境界成长。同部位只能穿一件，换下后神通失效，装备回到神藏并永久锁定。</p>
-    <div class="relicJump">${['基础四件','首领八件'].map((v,j)=>btn('relicJump',v,'btn smallbtn',j)).join('')}</div>
+    <div class="relicJump">${['基础四件','首领八件','七宿一件'].map((v,j)=>btn('relicJump',v,'btn smallbtn',j)).join('')}</div>
     <h4 class="jSection relicAnchor">基础神装 · 秘境掉落</h4>
     <div class="relics">${G.relics.map((r,i)=>{
       const count=owned.filter(g=>G.relicInfo(g)===r).length;
@@ -1269,6 +1272,10 @@ function relicGuide(){
     <div class="dropOdds"><strong>普通难度 · 独立额外掉落</strong><small>${divineOdds()}。困难、噩梦、炼狱的掉率分别为 2、5、10 倍。在线、离线概率相同，破境试炼与通天塔不掉落。</small></div>
     <h4 class="jSection relicAnchor">首领神装 · 专属锻材铸造</h4>
     <p class="relicIntro">挑战世界首领收集锻材，再备齐对应精魄与玄铁。每种限铸一件，按精魄来源解锁铭刻，不计入秘境套装。</p>${J.quick(4,'炼器坊 · 神装铸造')}${J.bossItems()}
+    <h4 class="jSection relicAnchor">七宿神装 · 七宿悬赏</h4>
+    <p class="relicIntro">击败全部七宿，累计 ${star.days} 天对当日首领本体造成至少 50% 伤害，即可在七宿图鉴免费领取一件。仅有战斗词条，铭刻依据${G.zones[star.zone].name}通关难度。</p>
+    <div class="relicRow">${sigil(star.slot+5)}<div><h4>${star.name} <small>${star.skill}</small></h4><small>${star.effect}</small></div>
+      ${btn('y-starHunt','去悬赏 ›<small>'+status+'</small>','link')}</div>
     <div class="actions">${btn('close','返回')}${btn('vault','我的神藏','btn primary')}</div>`,'legend');
 }
 function demonstrate(i){
@@ -1379,7 +1386,7 @@ function bag(){
     <div class="bar gearLinks">${btn('cores','秘境精魄 · '+short(sum(s.paths.cores))+' ›','link')}${btn('cores','首领锻材 ›','link',1)}${btn('plans','流派配装 ›','link')}</div>
     <div class="bar"><small>${X.styles[s.paths.style]?.[0]||'未运转心法'} · ${X.setCounts(s.equip).map((v,i)=>v>=2?X.sets[i][0]+v+'件':'').filter(Boolean).join('、')||'散件'}</small></div>
     <div class="tabs">${['全部',...G.slots,'神藏'].map((x,i)=>btn('filter',x,'tab '+(selectedSlot===i-1?'chosen':''),i-1)).join('')}</div>
-    ${vault?`<button class="vaultBanner" data-a="relicGuide">${sigil(5)}<span><strong>极品神装图鉴</strong><small>${G.relics.length+X.bossGear.length} 种专属神通 · 查看来源与配方</small></span>›</button>`:''}
+    ${vault?`<button class="vaultBanner" data-a="relicGuide">${sigil(5)}<span><strong>极品神装图鉴</strong><small>${G.relics.length+X.bossGear.length+1} 种专属神通 · 查看来源与配方</small></span>›</button>`:''}
     ${list.length?`${pager}<div class="gears">${list.slice(bagPage*30,bagPage*30+30).map(it=>showGear(it)).join('')}</div>${pager}`:`<div class="noitems">${vault?sigil(8):icon(6)}<p>${vault?(G.divineCount(s)?'已获得的神装均已穿戴':'尚未获得神装'):s.bag.length?'该分类暂无装备':'行囊中还没有装备'}</p>${btn('zones','前往秘境','btn')}</div>`}
     ${!vault&&s.bag.length>=G.BAG?'<p class="hint">行囊已满。多余装备按规则处理，无法放入的装备暂存，暂存满后暂停秘境。</p>':''}`,'inventory',vault?'relic':'bag');
 }
@@ -1394,7 +1401,7 @@ function detail(id){
   const g=G.gearById(s,id);
   if(!g){close();notify('装备已分解');return}
   const i=g.slot,old=s.equip[i],worn=old===g,myth=G.relicInfo(g);
-  const source=g.hunt!=null?G.Bonds.bosses[G.Bonds.worldIds[g.hunt]][0]+' · 锻材铸造':
+  const source=g.star?'七宿悬赏 · 图鉴奖励':g.hunt!=null?G.Bonds.bosses[G.Bonds.worldIds[g.hunt]][0]+' · 锻材铸造':
     G.zones[g.zone].name+(g.seal!=null?' · 旧版装备，暂按基础神装生效':'掉落');
   const preview=G.gearPreview(s,g),{gear,delta}=preview;
   const change=G.rate(s,gear)-G.rate(s);
@@ -1417,6 +1424,7 @@ function detail(id){
     ${level>=forgeCap&&level<G.forgeCosts.length?`<p class="jNote">${G.rank(forgeNext)}提升强化上限，已有等级保留。</p>`:''}
     ${level<forgeCap?`<p class="jNote">另需玄铁 ${n(G.forgeIron(g))} 份 · 持有 <b id="forgeIron">${n(s.paths.iron)}</b> 份<br>强化仅作用于此件 · 下一级${G.props[i]} +${n(G.boost(s,g,level+1))}${G.boost(s,g,level+1)===G.boost(s,g)?'（取整后数值相同，强化等级保留）':''}</p>`:''}
     ${myth?`<div class="divineSkill"><strong>神通 · ${myth.skill}</strong><p>${myth.effect}</p><small>卸下后收入神藏，神通随之失效。</small></div>`:''}
+    ${g.star&&G.starFloor(s)?`<p class="jNote">秘境通关保底攻击 +${n(Math.round(G.starFloor(s)))}，与境界成长取较高值，再计算强化和铭刻。</p>`:''}
     <div class="mods">${tags}</div>
     ${g.mods.some(([k])=>k==='speed')?'<p class="jNote">聚气为旧版词条，洗掉后无法再获得。</p>':''}
     ${worn?'':'<p class="jNote">换装后 · '+comparison(preview)+'</p>'}${J.setInfo(g)}
@@ -1920,7 +1928,7 @@ function update(offline=away){
 const browse=new Set(('home zones travel adventure journey bag spells pills sect close guide task taskTab taskList taskBack settings releaseNotes loadReport profile aptInfo refine realms road rates fx-forgeWin fx-forgeFail '+
   'pillTab battleDoses askCraft x-askBrew x-attune x-exchange x-donate x-orderSize filter collection plans cores pace zone scout bagPage detail gearPlan vault relicGuide relicJump mode import export raw-main raw-back new-save '+
   'y-gallery y-enlarge y-browse y-whispers y-whisper y-whisperReply y-heart y-heartEnter y-heartChoice y-heartAgain y-read y-extra y-archive y-tab y-close y-intro y-introReply '+
-  'y-filter y-choose y-shop y-links y-hero y-fast y-report y-worldList y-pickWorld y-rewardList y-focusMember y-swapMember').split(' '));
+  'y-filter y-choose y-shop y-links y-hero y-fast y-report y-worldList y-pickWorld y-rewardList y-focusMember y-swapMember y-starView y-starRewards y-starBook').split(' '));
 document.addEventListener('click',evt=>{
   if(dan?.suppress(evt)||replayQueue.length)return;
   if(evt.target===el){const r=el.getBoundingClientRect();if(evt.clientX<r.left||evt.clientX>r.right||evt.clientY<r.top||evt.clientY>r.bottom)close();return}
@@ -1941,7 +1949,7 @@ document.addEventListener('click',evt=>{
   }
   update();if(replayQueue.length||b.disabled)return;
   const from=s.lv,gods=G.divineCount(s),pre=FX?.before(b.dataset.a);act(b.dataset.a,Number(b.dataset.id),b);
-  if(b.dataset.a==='x-huntForge'||b.dataset.a.startsWith('wild-'))announceGod(gods);
+  if(b.dataset.a==='x-huntForge'||b.dataset.a==='y-claimStar'||b.dataset.a.startsWith('wild-'))announceGod(gods);
   if(b.dataset.a!=='acceptImport'){FX?.advance(pre);announce(from)}
   if(!browse.has(b.dataset.a)){drawHUD();drawSheet();save()}
   else if(['filter','bagPage','y-filter','y-tab','y-fast'].includes(b.dataset.a))drawSheet();

@@ -7,6 +7,10 @@ import {recallWin} from './memories';
 import {bosses} from '../combat/catalog';
 import {resolveRound,type RoundEvent} from '../combat/round';
 import {worldIds,bossLevel,worldPower,victoryId,worldLoot,firstOre} from '../combat/world';
+import {stars,huntStats} from '../combat/hunt';
+import {huntId,openHunt,settleHunt} from './hunts';
+export {huntId,huntInfo,pickHunt,huntLoot,huntWeekly,validHunts,validHuntResult} from './hunts';
+export * from '../combat/hunt';
 export * from '../combat/world';
 export * from '../combat/initiative';
 export {surgeAt} from '../combat/round';
@@ -62,12 +66,11 @@ export function lock(s:Character,kind:number,id:number,drill=false){
     if(!worldIds.includes(id))return '未知首领';
     if(!drill&&!worldRemaining(s))return '今日世界首领次数已用完';
     if(s.lv<bossLevel(id))return '需达到对应境界';
-  }else if(kind===1||kind===2){
-    if(!bosses[id]||id!==7)return '未知对手';
-    if(kind===2&&s.sect<0)return '拜师后可参赛';
-    if(s.lv<18)return '金丹期开放';
-    if((kind===1?b.expDay:b.leagueDay)>=d)return '今日已完成';
-  }else return '未知试炼';
+  }else if(kind===4){
+    if(s.lv<9)return '筑基期开放';
+    if(id!==huntId(d)||drill)return '仅可挑战今日星宿';
+  }else if(kind===1||kind===2)return '该历练已结束';
+  else return '未知试炼';
   return b.party.length?'':'至少邀请一名挚友上阵';
 }
 export function combo(s:Character,ids:number[]){
@@ -84,7 +87,7 @@ export function begin(G:World,s:Character,kind:number,target:number,legacyLevel=
        b.raid||!b.party.length||!drill||legacyLevel!==0||kind!==0)return false;
   }else if(!Number.isInteger(legacyLevel)||!healthScale[legacyLevel]||typeof drill!=='boolean'||
     (kind!==0&&(legacyLevel||drill))||lock(s,kind,target,drill))return false;
-  const d=bossDay(s),ids=kind===3?[]:b.party.slice(0,kind===0?4:2);
+  const d=bossDay(s),ids=kind===3?[]:b.party.slice(0,4);
   const magic=G.partyArts(s),st=magic.stats!;
   function unit(id:number,hp:number,atk:number,def:number,role:number,plan:number,p?:Friend):Unit{
     const max=Math.round(hp);
@@ -102,9 +105,10 @@ export function begin(G:World,s:Character,kind:number,target:number,legacyLevel=
   const lv=kind===0?bossLevel(target):kind===3?teamLevel(s,target):s.lv;
   const base=1.099**lv;
   const realm=Math.floor(lv/9);
-  const max=kind===0?worldHP(target):Math.round(base*(kind===3?660+realm*1280:kind===1?2340+realm*2230:3000+realm*3220));
+  const hunt=kind===4?openHunt(s):undefined,star=hunt&&huntStats(hunt.realm,target);
+  const max=star?star.hp:kind===0?worldHP(target):Math.round(base*(660+realm*1280));
   const art=s.active[0]??-1;
-  const m:Match={rules:world?75:65,magic,kind,target,when:d,turn:0,cap:world?worldRounds:10,team,hp:max,max,power:kind===0?worldPower(target):Math.round(base*(kind===3?28+realm*6:kind===1?30+realm*7:38+realm*9)),
+  const m:Match={rules:world||hunt?75:65,magic,kind,target,when:d,turn:0,cap:world?worldRounds:hunt?12:10,team,hp:max,max,power:star?star.power:kind===0?worldPower(target):Math.round(base*(28+realm*6)),
     shield:0,minions:0,poison:0,burn:0,charge:0,weaken:0,phase:0,logs:[],status:0,earned:0,first:false,
     auto:true,focus:0,tactic:0,pair:combo(s,ids),pet:magic.kit!.pet,artifact:s.paths.artifact,combo:false,
     art,mastery:art<0?0:s.known[art]!,ward:b.partners.reduce((v,m)=>ids.includes(m.id)?Math.max(v,m.pledge+1):v,0),event:0};
@@ -112,9 +116,9 @@ export function begin(G:World,s:Character,kind:number,target:number,legacyLevel=
     m.difficulty=difficulty;m.drill=drill;m.tally={uses:0,damage:0,blocked:0};
   }
   if(formation!==undefined)prepare(G,m,formation);
-  if(world){
+  if(world||hunt){
     m.teamDamage=0;
-    m.moves={reached:0,used:0,broken:0};
+    if(hunt)m.hunt=hunt;else m.moves={reached:0,used:0,broken:0};
     m.bossState={initiative:true};
   }
   b.raid=m;
@@ -123,12 +127,10 @@ export function begin(G:World,s:Character,kind:number,target:number,legacyLevel=
     b.worldDay=d;
     G.Furnace?.challenge(s,bosses[target]![0]);
   }
-  if(kind===1)b.expDay=d;
-  if(kind===2)b.leagueDay=d;
   if(kind===3)b.people[target]!.acts|=1<<7;
   return true;
 }
-export const nameOf=(m:Match)=>m.formation!==undefined?formations[m.formation]!.name:m.kind===3?roster[m.target]!.name:m.kind===2?'镇岳金狮 · 宗门大比':m.kind===1?'镇岳金狮 · 试剑台':bosses[m.target]![0];
+export const nameOf=(m:Match)=>m.kind===4?stars[m.target]!.name:m.formation!==undefined?formations[m.formation]!.name:m.kind===3?roster[m.target]!.name:m.kind===2?'镇岳金狮 · 宗门大比':m.kind===1?'镇岳金狮 · 试剑台':bosses[m.target]![0];
 // An old save records only its best health loss. Retain that as the
 // opening balance; from then on count actual HP damage from all sources.
 export const damageTotal=(m:Match)=>m.teamDamage??Math.max(m.peak??0,m.max-m.hp,Math.ceil(m.max*m.earned/4));
@@ -138,6 +140,7 @@ export function raidLoot(m:Match,first=m.first){
 }
 export function prize(m:Match){
   if(m.drill)return 0;
+  if(m.kind===4)return m.huntPrize?.medals??0;
   if(m.kind!==0)return 1+m.earned;
   if(m.rules===75)return raidLoot(m).medals;
   if(m.teamDamage===undefined&&m.peak===undefined&&m.status)return 1+m.earned*(1+m.target)+(m.first?5:0);
@@ -154,6 +157,7 @@ function settle(s:Character,m:Match){
     m.earned=Math.floor((m.target===8?2:4)*Math.min(m.max,m.teamDamage)/m.max);
   }
   const win=!m.hp;m.status=win?1:2;
+  if(m.kind===4)return settleHunt(s,m);
   if(m.formation!==undefined)return finishFormation(b,m);
   if(m.drill||m.kind===0&&!m.teamDamage)return;
   recallWin(s,m);

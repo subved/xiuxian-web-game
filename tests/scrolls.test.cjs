@@ -12,7 +12,7 @@ function forge(p){
   p.click('#nav-journey');go(p,'x-forgeTab',0);go(p,'x-forgeTab',1);
 }
 const retired=/上古神装|上古专属|上古四件|上古四境专属|镇海玄武袍|吞星灵戒|天狐玲珑佩|雷劫诛魔剑|刷首领专属|专属期望|undefined|NaN/;
-test('图鉴只列十二种，旧藏品按部位去重，精魄和秘境指引不再推荐旧配方',()=>{
+test('图鉴列出十三种，旧藏品按部位去重，精魄和秘境指引不再推荐旧配方',()=>{
   const s=inventory([12,6,2,3,4,18,0,0,0,0]);
   for(const [slot,z] of [9,6,8,7].entries()){
     s.vault.push({...G.makeRelic(s,z,slot,()=>.5),seal:z-6});
@@ -21,9 +21,9 @@ test('图鉴只列十二种，旧藏品按部位去重，精魄和秘境指引�
   for(let i=0;i<8;i++)s.vault.push(G.huntRelic(s,i,()=>.5));
   const p=ui(save(s));p.click('#nav-bag');go(p,'filter',4);go(p,'relicGuide');
   const popup=()=>by(p,'#popup').textContent;
-  assert.match(popup(),/神藏收集 · 12 \/ 12/);assert.doesNotMatch(popup(),retired);
-  assert.equal(p.document.querySelectorAll('#popup .relicAnchor').length,2);
-  assert.equal(p.document.querySelectorAll('#popup .relicRow').length,4);
+  assert.match(popup(),/神藏收集 · 12 \/ 13/);assert.doesNotMatch(popup(),retired);
+  assert.equal(p.document.querySelectorAll('#popup .relicAnchor').length,3);
+  assert.equal(p.document.querySelectorAll('#popup .relicRow').length,5);
   assert.equal(p.document.querySelectorAll('#popup .huntEntry').length,8);
   go(p,'close',null,'#popup');go(p,'cores');
   assert.doesNotMatch(popup(),retired);assert.match(popup(),/可铸九幽蚀心佩/);

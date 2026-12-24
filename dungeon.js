@@ -326,7 +326,7 @@
   }
   function validDivinity(d, slots, turn) {
     if (d === void 0) return true;
-    return !!d && Array.isArray(d.types) && d.types.length === 4 && d.types.every((k, i) => Number.isInteger(k) && k >= 0 && k <= 4 && !!k === slots[i]) && Number.isSafeInteger(d.actions) && d.actions >= 0 && d.actions <= turn && Number.isSafeInteger(d.casts) && d.casts >= 0 && d.casts <= d.actions && typeof d.rescued === "boolean" && (!d.rescued || d.types[2] === 3);
+    return !!d && Array.isArray(d.types) && d.types.length === 4 && d.types.every((k, i) => Number.isInteger(k) && k >= 0 && (k <= 4 || i === 3 && k === 5) && !!k === slots[i]) && Number.isSafeInteger(d.actions) && d.actions >= 0 && d.actions <= turn && Number.isSafeInteger(d.casts) && d.casts >= 0 && d.casts <= d.actions && typeof d.rescued === "boolean" && (!d.rescued || d.types[2] === 3);
   }
   function relicAttack(d, skill, boss, hp, max, enemy, total, aid) {
     const [blade, , jade, ring] = d.types;
@@ -345,6 +345,11 @@
     if (ring === 3 && skill && d.casts % 4 === 0) {
       bonus += 35;
       aid.notes.push("南明");
+    }
+    if (ring === 5 && (d.actions + 1) % 3 === 0) {
+      bonus += 18;
+      aid.healing += 0.02;
+      aid.notes.push("星轨");
     }
     return 1 + bonus / 100;
   }

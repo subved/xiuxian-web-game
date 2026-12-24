@@ -61,7 +61,7 @@ test('破境指引直接读实际缺口，筑基、金丹、满级分别定位�
   s.lv=79;s.quest=task('渡劫圆满');p=play(s);p.click('#task');press(p,'road');
   assert.equal(popup(p).dataset.page,'road');
 });
-test('四类手册共 24 项，详细玩法和主线一览均可返回，不扣材料、不读信、不改档',()=>{
+test('四类手册共 25 项，详细玩法和主线一览均可返回，不扣材料、不读信、不改档',()=>{
   for(const lv of [0,80]){
     const s=role(lv);s.quest=lv?G.missions.length:0;
     if(lv){s.clears.fill(1);s.paths.build.fill(2);G.join(s,2)}
@@ -87,7 +87,7 @@ test('四类手册共 24 项，详细玩法和主线一览均可返回，不扣�
         assert.ok(get(p,selector).hasAttribute('open'));
       }
     }
-    assert.equal(count,24);
+    assert.equal(count,25);
     press(p,'taskList');assert.equal(p.document.querySelectorAll('.questList li').length,G.missions.length);
     assert.equal(p.document.querySelectorAll('.questList [aria-current]').length,lv?0:1);
     press(p,'taskBack');assert.deepEqual(p.state(),before);
@@ -146,7 +146,7 @@ test('修行手册各条直达实际页面，低境界与满级均不会自动�
     const pages=[
       [late?'宗门功法':'仙门择师','九境图','历练 · 秘境','行囊','丹房','洞府设置'],
       ['洞府经营','灵宠','法宝',late?'修行流派':'仙门择师',late?'宗门功法':'仙门择师',late?'宗门事务':'仙门择师','坊市'],
-      ['历练 · 秘境','百日问道',late?'通天塔':'青竹林',late?'炼器坊':'洞府经营','山中奇遇','炼器坊','历练 · 仙盟',late?'历练 · 世界首领':'九境图'],
+      ['历练 · 秘境','百日问道',late?'通天塔':'青竹林',late?'炼器坊':'洞府经营','山中奇遇','炼器坊','历练 · 仙盟',late?'历练 · 七宿悬赏':'九境图',late?'历练 · 世界首领':'九境图'],
       ['仙缘 · 仙缘录','仙缘 · 传书','仙缘 · 仙府']
     ];
     for(const [i,group] of pages.entries())for(const [j,label] of group.entries()){
@@ -251,11 +251,14 @@ test('免费试阵在战报结算后才满足主线，刷新后可领奖一次�
   assert.equal(next.state().stones,before.stones+500);assert.equal(next.state().quest,s.quest+1);
   assert.equal(B.worldRemaining(next.state()),B.worldLimit);
 });
-test('世界首领败北也算，通天塔变阵和宗门大比不算，旧档首场扣次未结算不可提前领取',()=>{
+test('世界首领败北也算，通天塔变阵、七宿悬赏和旧大比不算，旧档首场扣次未结算不可提前领取',()=>{
   const B=G.Bonds,s=role(18);s.quest=task('万界初会');s.sect=0;s.paths.floor=81;
   B.meet(s,0);Object.assign(s.bonds.people[0],{chapter:3,points:240});B.join(s,0);
-  for(const args of [[0,B.formations[0].boss,0,true,0],[1,7],[2,7],[3,0]]){
-    const t=reload(s);assert.ok(B.begin(G,t,...args));completeRaid(t);
+  for(const args of [[0,B.formations[0].boss,0,true,0],[1,7],[2,7],[3,0],[4,B.huntId(B.bossDay(s))]]){
+    const t=reload(s);
+    if(args[0]===1||args[0]===2)require('./legacy-party.cjs')(G,t,args[0]);
+    else assert.ok(B.begin(G,t,...args));
+    completeRaid(t);
     assert.equal(G.claim(t),0);
   }
   assert.ok(B.begin(G,s,0,8));delete s.questVersion;s.quest=8;

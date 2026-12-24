@@ -112,7 +112,8 @@ test('八位世界首领每日共享三次，跨午夜续战不占第二天机�
   for(const target of B.worldIds)assert.equal(B.begin(G,s,0,target),false);
   const old=team(80);B.reconcile(old,d);assert.equal(B.worldRemaining(old),2);
   assert.ok(B.begin(G,old,0,6));assert.equal(B.worldRemaining(old),1);
-  assert.ok(B.begin(G,s,1,7));assert.equal(s.bonds.raid.team.length,3);
+  for(const kind of [1,2])assert.equal(B.begin(G,s,kind,7),false);
+  assert.ok(B.begin(G,s,4,B.huntId(B.bossDay(s))));assert.equal(s.bonds.raid.team.length,5);
 });
 test('胜负和首胜奖励一次结算，所有首领均可击败，战报和阵容可恢复',()=>{
   for(let i=0;i<7;i++){

@@ -16,7 +16,7 @@ function hero(){
   return s;
 }
 function section(p,tab){
-  const labels=['秘境','仙盟','世界首领'],combat=labels.includes(tab);
+  const labels=['秘境','仙盟','世界首领','七宿悬赏'],combat=labels.includes(tab);
   const nav=all(p,'#sheet.travelSheet .travelTabs button');
   const name=b=>b.textContent.replace(/\d+$/,'');
   assert.deepEqual(nav.map(name),combat?labels:['仙缘录','传书','仙府']);
@@ -24,7 +24,7 @@ function section(p,tab){
   assert.equal(get(p,'#sheet h2').textContent,combat?'历练':'仙缘');
   assert.deepEqual(all(p,'#nav [aria-current=true]').map(b=>b.id),[combat?'nav-zones':'nav-bonds']);
 }
-test('底栏七项仅改名历练，仙缘三页与战斗三页互相独立，回到底栏默认打开名录或地图',()=>{
+test('底栏七项仅改名历练，仙缘三页与战斗四页互相独立，回到底栏默认打开名录或地图',()=>{
   const p=play(hero());
   assert.deepEqual(all(p,'#nav .navItem span').map(el=>el.textContent),['洞府','历练','万象','仙缘','行囊','宗门','功法']);
   p.click('#nav-bonds');section(p,'仙缘录');
@@ -33,6 +33,7 @@ test('底栏七项仅改名历练，仙缘三页与战斗三页互相独立，�
   p.click('#nav-zones');section(p,'秘境');
   p.click('page',3);section(p,'仙盟');
   p.click('page',4);section(p,'世界首领');
+  p.click('#sheet .yStarLink');section(p,'七宿悬赏');
   p.click('#sheet .travelTabs [data-a=travel]');section(p,'秘境');
   p.click('page',3);p.click('#nav-bonds');section(p,'仙缘录');
   p.click('#nav-home');p.click('#worldHome');section(p,'世界首领');
@@ -68,22 +69,29 @@ test('从首领调整满队阵容，未达标道友可拜访再回到原换人�
   assert.equal(+get(p,'.yWorld').dataset.boss,1);
   assert.equal(B.worldRemaining(p.state()),3);
 });
-test('仙盟空位可邀人和撤下，组队游历与宗门大比只锁定顺序最前的两位挚友',()=>{
-  for(const code of [107,207]){
-    const s=hero();s.bonds.party=[];
-    const p=play(s);p.click('#nav-zones');p.click('page',3);
-    assert.equal(all(p,'.yFormation .yVacant').length,4);
-    for(const id of [0,2,5]){
-      p.click('#sheet .yVacant');p.click('join',id);
-    }
-    p.click('focusMember',2);p.click('join',2);assert.deepEqual(party(p),[0,5]);
-    p.click('choose');p.click('join',6);p.click('up',6);
-    assert.deepEqual(party(p),[0,6,5]);
-    p.click('prep',code);p.click('begin',code);
-    const m=p.state().bonds.raid;
-    assert.equal(m.kind,Math.floor(code/100));
-    assert.deepEqual(m.team.map(u=>u.id),[-1,0,6]);assert.equal(B.worldRemaining(p.state()),3);
+test('仙盟可邀请、撤下与调整同伴，组队游历和宗门大比已移除',()=>{
+  const s=hero();s.bonds.party=[];
+  const p=play(s);p.click('#nav-zones');p.click('page',3);
+  assert.equal(all(p,'.yFormation .yVacant').length,4);
+  for(const id of [0,2,5]){
+    p.click('#sheet .yVacant');p.click('join',id);
   }
+  p.click('focusMember',2);p.click('join',2);assert.deepEqual(party(p),[0,5]);
+  p.click('choose');p.click('join',6);p.click('up',6);
+  assert.deepEqual(party(p),[0,6,5]);
+  assert.doesNotMatch(get(p,'.yTeam').textContent,/组队游历|宗门大比|仅带前两位/);
+  assert.equal(get(p,'.yTeam [data-a=y-prep]'),null);
+  assert.ok(get(p,'.yTeam [data-a=y-starHunt]'));
+  // Old tabs or cached buttons must not open preparation or start either activity.
+  const legacy=p.document.createElement('button');
+  legacy.id='legacyButton';get(p,'body').appendChild(legacy);
+  for(const code of [107,207])for(const cmd of ['prep','begin']){
+    legacy.dataset.a='y-'+cmd;legacy.dataset.id=String(code);
+    p.click('#legacyButton');
+    assert.ok(!get(p,'#popup').open);
+    assert.equal(p.state().bonds.raid,null);
+  }
+  assert.equal(B.worldRemaining(p.state()),3);
 });
 test('切换世界首领同步更新锻材、配方与伤害档，境界不足仍可查看但不能开战',()=>{
   const s=hero();s.lv=18;s.bonds.ores=B.worldIds.map((_,k)=>k+1);

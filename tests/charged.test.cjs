@@ -213,7 +213,7 @@ test('玄武每人每轮累计反震上限 12%，旧局仍用原反震，旧局�
     assert.equal(tick(old).chargeMove,undefined);
   }
   assert.deepEqual(reload(old),old);
-  s.bonds.raid=null;assert.ok(B.begin(G,s,1,7));
+  s.bonds.raid=null;assert.ok(require('./legacy-party.cjs')(G,s,1));
   assert.equal(s.bonds.raid.moves,undefined);
   assert.equal(B.preview(s.bonds.raid),undefined);
 });

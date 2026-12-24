@@ -1,0 +1,145 @@
+'use strict';
+const {test}=require('node:test'),assert=require('node:assert/strict');
+const {G,key,role,ui,watchRaid}=require('./game-ui.cjs'),B=G.Bonds;
+const slot=s=>({[key]:JSON.stringify(s)});
+const get=(p,q)=>p.document.querySelector(q);
+const all=(p,q)=>Array.from(p.document.querySelectorAll(q));
+const text=(p,q)=>get(p,q).textContent;
+function hero(days=0){
+  // Start one hour after Beijing midnight, free of a rollover during combat.
+  const s=role(80);s.clock+=3600000+days*B.day;
+  G.join(s,0);
+  for(const id of [0,2,5,6]){
+    assert.ok(B.meet(s,id));
+    Object.assign(s.bonds.people[id],{points:240,chapter:3});
+    assert.ok(B.join(s,id));
+  }
+  return s;
+}
+function enter(p){
+  p.click('#nav-zones');p.click('page',3);p.click('#sheet .yStarLink');
+}
+function preview(p,h){
+  assert.ok(get(p,'.travel-hunt'));
+  assert.equal(+get(p,'.yStarDays [aria-pressed=true]').dataset.id,h.id);
+  assert.ok(text(p,'.yStarBoss').includes(B.stars[h.id].name));
+}
+test('七宿按本周日程预览，只可开战今日星宿，换人后按身法重新排序',()=>{
+  const s=hero(),h=B.huntInfo(s),monday=h.day-(h.day+3)%7,p=ui(slot(s));
+  enter(p);preview(p,h);
+  assert.deepEqual(all(p,'.yStarDays button').map(el=>+el.dataset.id),B.stars.map((_,i)=>B.huntId(monday+i)));
+  for(const [id,star] of B.stars.entries()){
+    p.click('starView',id);
+    assert.ok(text(p,'.yStarBoss').includes(star.move));
+    assert.ok(text(p,'.yStarSky').includes(star.hint));
+    assert.equal(!!get(p,'[data-a=y-starStart]'),id===h.id);
+    assert.deepEqual(all(p,'.yStarOrder b').map(el=>+el.textContent),B.huntOrder(id,[-1,...s.bonds.party]).map(el=>el.speed));
+  }
+  p.click('starView',h.id);
+  p.click('#sheet .yStarScroll [data-a=y-page]');
+  assert.match(text(p,'.yTeamBack'),/七宿悬赏/);
+  p.click('focusMember',6);p.click('join',6);p.click('#sheet .yTeamBack');
+  preview(p,h);
+  assert.equal(all(p,'.yStarOrder span').length,5);
+  assert.ok(!text(p,'.yStarOrder').includes(B.roster[6].name));
+  assert.equal(p.state().bonds.raid,null);
+  assert.equal(B.worldRemaining(p.state()),B.worldLimit);
+  p.step(B.day);preview(p,B.huntInfo(p.state()));
+});
+test('未到筑基只可预览，未组队经邀请后返回，半血宝匣只开放已获首胜锻材',()=>{
+  const low=ui(slot(role(8)));enter(low);
+  assert.ok(get(low,'[data-a=y-starStart]').disabled);
+  low.click('starRewards');
+  assert.equal(get(low,'#popup [data-a=y-starBox]'),null);
+  const s=hero(),h=B.huntInfo(s);s.bonds.party=[];
+  s.bonds.victories=1<<B.victoryId(B.worldIds[0]);
+  const p=ui(slot(s));p.click('#worldHome');p.click('#sheet .yStarLink');
+  assert.equal(get(p,'[data-a=y-starStart]'),null);
+  p.click('#sheet .yWorldActions [data-a=y-page]');
+  p.click('choose');p.click('join',0);p.click('#sheet .yTeamBack');
+  assert.equal(+get(p,'[data-a=y-starStart]').dataset.id,h.id);
+  p.click('starRewards');assert.equal(all(p,'.yStarTable>div').length,5);
+  assert.ok(get(p,'#popup [data-a=y-starBox][data-id="3"]').disabled);
+  p.click('starBox',2);assert.equal(B.huntInfo(p.state()).choice,2);
+  assert.ok(text(p,'.yStarTable').includes(G.X.bossGear[0].ore));
+  p.click('starBox',1);
+  assert.equal(B.huntInfo(p.state()).choice,1);
+  assert.ok(text(p,'.yStarTable').includes('玄铁 '+B.huntLoot(h.realm,.5,1).iron));
+  p.click('#popup .cross');assert.match(text(p,'.yStarBoxLink'),/玄铁/);
+});
+test('七宿战斗可暂停续战，显示破招预警与奖励补差，读档查看战报不重复结算',()=>{
+  const s=hero(),h=B.huntInfo(s),store=slot(s);let p=ui(store);
+  enter(p);p.click('starStart',h.id);
+  const m=p.state().bonds.raid;
+  assert.equal(m.kind,4);assert.equal(m.cap,12);
+  assert.deepEqual(m.team.map(u=>u.id),[-1,...s.bonds.party]);
+  assert.equal(text(p,'.yRaidNav h2'),'七宿悬赏');
+  assert.equal(all(p,'.yGates>b').length,0);
+  assert.deepEqual(all(p,'.yOrder span').map(el=>+el.dataset.slot),B.huntOrder(h.id,[-1,...s.bonds.party]).map(u=>u.slot));
+  p.step(2600);p.step(2600);
+  assert.ok(!get(p,'#yTell').hidden);
+  assert.ok(text(p,'#yTell').includes(B.stars[h.id].move));
+  if(m.target===2)assert.equal(all(p,'.yLineup .locked').length,1);
+  p.click('details');
+  assert.match(text(p,'#popup'),/破招/);assert.doesNotMatch(text(p,'#popup'),/天威|气血阶段增攻|杀招/);
+  assert.equal(get(p,'#popup [data-a=guide]').dataset.id,'hunt');
+  p.click('#popup .cross');p.click('#sheet .yRaidNav [data-a=y-page]');
+  preview(p,h);p.step(5000);assert.equal(p.state().bonds.raid.turn,2);
+  p=ui(store);enter(p);assert.equal(p.state().bonds.raid.turn,2);
+  watchRaid(p);
+  const {raid,medals,shards}=p.state().bonds;
+  assert.equal(medals-s.bonds.medals,raid.huntPrize.medals);
+  assert.match(text(p,'.yControls'),/破招.*次/);
+  assert.doesNotMatch(text(p,'.yControls'),/undefined|NaN|天威|气血阶段|首胜称号/);
+  p=ui(store);enter(p);
+  assert.equal(p.state().bonds.shards,shards);
+  assert.equal(p.state().bonds.medals,medals);
+  p.click('finish');preview(p,h);
+  if(raid.huntPrize.box){
+    p.click('starRewards');assert.equal(get(p,'#popup [data-a=y-starBox]'),null);
+    p.click('#popup .cross');
+  }
+  p.click('starStart',h.id);watchRaid(p);p.click('finish');
+  const after=p.state(),book=B.huntInfo(after);
+  assert.equal(after.bonds.medals-s.bonds.medals,B.huntLoot(h.realm,book.best,h.choice).medals);
+  assert.equal(B.worldRemaining(after),B.worldLimit);
+});
+test('图鉴显示星宿战绩、周进度与神装领取条件，领奖后重载仅持有一件',()=>{
+  const s=hero();
+  assert.ok(B.pickHunt(s,0));
+  Object.assign(s.bonds.hunts,{wins:127,flawless:1,times:Array(7).fill(9),peaks:Array(7).fill(200000),days:G.starRelic.days,weekDays:1});
+  const store=slot(s);let p=ui(store);
+  enter(p);p.click('starBook');
+  assert.equal(all(p,'.yStarBook .yRow').length,7);
+  assert.match(text(p,'#popup'),/七宿星君.*头像框/);
+  assert.match(text(p,'#popup'),/1 \/ 5 天/);
+  assert.ok(text(p,'.yStarRelic').includes(G.starRelic.effect));
+  p.click('claimStar');
+  assert.ok(G.starOwned(p.state()));
+  p=ui(store);enter(p);p.click('starBook');
+  assert.ok(get(p,'#popup [data-a=y-claimStar]').disabled);
+  assert.equal(p.state().vault.filter(g=>g.star).length,1);
+});
+
+test('本体伤害试算按档补差，周奖跨过门槛才显示，拖动不改存档',()=>{
+  const s=hero(1);
+  assert.ok(B.pickHunt(s,1));
+  Object.assign(s.bonds.hunts,{best:.25,days:4,weekDays:4});
+  const p=ui(slot(s));
+  enter(p);p.click('starRewards');
+  const slider=get(p,'#starDamage'),before=p.state();
+  for(const percent of [0,1,24,25,49,50,74,75,99,100]){
+    slider.value=String(percent);
+    slider.dispatchEvent(new p.document.defaultView.Event('input'));
+    const result=text(p,'.yStarEstimate output');
+    const prev=B.huntLoot(8,.25,1),after=B.huntLoot(8,percent/100,1);
+    assert.equal(result.includes('另得周奖'),percent>=50);
+    if(percent<50)assert.match(result,/无新增奖励/);
+    else{
+      assert.ok(result.includes('灵石 '+(after.stones-prev.stones).toLocaleString('en-US')));
+      assert.ok(result.includes('勋章 '+(after.medals-prev.medals)));
+      assert.ok(result.includes('玄铁 '+after.iron));
+    }
+  }
+  assert.deepEqual(p.state(),before);
+});

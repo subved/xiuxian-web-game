@@ -81,9 +81,9 @@ test('旧版十五轮战斗沿用其开战数值和次数，下一场才换新�
     const forged=structuredClone(state);forged.bonds.raid[field]=value;assert.throws(()=>reload(forged));
   }
 });
-test('游历、大比、切磋、通天塔变阵的上限不变。两种首领确认页均预告三十轮',()=>{
+test('旧档游历、大比、切磋、通天塔变阵的上限不变。两种首领确认页均预告三十轮',()=>{
   for(const kind of [1,2,3]){
-    const s=party();assert.ok(B.begin(G,s,kind,kind===3?0:7));assert.equal(s.bonds.raid.cap,10);
+    const s=party();assert.ok(kind===3?B.begin(G,s,kind,0):require('./legacy-party.cjs')(G,s,kind));assert.equal(s.bonds.raid.cap,10);
     assert.equal(B.worldRemaining(s),3);assert.deepEqual(reload(s),s);
   }
   for(const [k,form] of B.formations.entries()){
