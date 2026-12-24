@@ -51,7 +51,7 @@ function create({G,read,travelPanel,travelScene,markSection,btn,popup,close,noti
   const strip=(names,on,k)=>`<div class="yStrip">${names.map((name,i)=>act(k,name,i,i===on?'sel':'')).join('')}</div>`;
   // New paintings and their icons are separate files. Legacy portraits use
   // only the left panel of their atlas, independent of the dialogue mood.
-  const editions={1:'v20.9',9:'v20.9',17:'v20.9',6:'v20.11',8:'v20.11',18:'v20.11',0:'v20.87',2:'v20.87',3:'v20.87',4:'v20.87',5:'v20.87',7:'v20.87',10:'v20.87',11:'v20.87',12:'v20.87',13:'v20.87',14:'v20.87',15:'v20.87',16:'v20.87',19:'v20.87'};
+  const editions={1:'v20.9',9:'v20.9',17:'v20.9',6:'v20.11',8:'v20.11',18:'v20.11',0:'v20.87',2:'v20.87',3:'v20.118',4:'v20.87',5:'v20.87',7:'v20.118',10:'v20.87',11:'v20.87',12:'v20.87',13:'v20.87',14:'v20.87',15:'v20.118',16:'v20.87',19:'v20.118'};
   const paintingDir=i=>editions[i]?base+editions[i]+'/':'';
   function thumb(i){
     if(i<0)return '<i class="sprite s0 yThumb"></i>';

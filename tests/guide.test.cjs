@@ -219,7 +219,8 @@ test('洞府设置展示与发布版本一致的摘要，更新按版本倒序�
   const versions=records.map(note=>note.querySelector('span').textContent);
   assert.equal(new Set(versions).size,versions.length);
   assert.deepEqual(versions,[...versions].sort((a,b)=>b.localeCompare(a,'en',{numeric:true})));
-  assert.match(current.textContent,/基础暴击伤害从 160% 调至 150%.*世界首领.*55%.*七宿.*55%.*青竹林仍为 8%/s);
+  assert.match(current.textContent,/江蓠、谢听澜、墨无涯和林凡.*立绘与头像.*赏立绘/s);
+  assert.match(records[versions.indexOf('V20.117')].textContent,/基础暴击伤害从 160% 调至 150%.*世界首领.*55%.*七宿.*55%.*青竹林仍为 8%/s);
   assert.match(records[versions.indexOf('V20.116')].textContent,/历练界面精简.*空位邀请.*查看战况.*半血宝匣.*守关者详情/s);
   assert.match(records[versions.indexOf('V20.115')].textContent,/坊市恢复独立入口.*放虎归山.*坊市 · 出售余料.*今日剩余/s);
   assert.match(records[versions.indexOf('V20.114')].textContent,/通天塔与宗门事务回归万象.*地图底部.*五宗列表/s);

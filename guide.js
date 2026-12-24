@@ -270,6 +270,8 @@ window.YunGuide=function({G,s,n},topic){
 
 // Newest first. Keep these player-facing notes in the client pack, outside the save and the launch script.
 window.YunGuide.releases=[
+  ['20.118','四位道友新立绘',
+    '重绘江蓠、谢听澜、墨无涯和林凡的古风立绘与头像。在「仙缘 → 仙缘录」点「赏立绘」即可翻看。'],
   ['20.117','功法与首领数值调整',
     '主角基础暴击伤害从 160% 调至 150%。功法、心法、法宝和道友传承的数值取整，小额回复和减伤保留半个百分点。可在功法页查看下一重效果。',
     '世界首领气血降至 30% 后，攻击提高 55%。七宿半血时额外增攻 55%。十五招半血绝招的主目标伤害调整为气血上限的 15%、20% 或 25%。',
