@@ -151,7 +151,7 @@ test('tower challenges still use their own speed, drops and stop condition', () 
   assert.equal(s.kills,1);
 });
 
-test('three times the repeat rolls retain V11.14 expected loot at each difficulty', () => {
+test('repeat loot uses the same speed divisor and the revised difficulty bonuses', () => {
   const close=(actual,expected)=>assert.ok(Math.abs(actual-expected)<1e-12);
   close(3*G.gearRates.normal,.01);
   close(3*G.gearRates.elite,.03);
@@ -161,8 +161,8 @@ test('three times the repeat rolls retain V11.14 expected loot at each difficult
   for(const [i,rate] of [.32,.32,.30,.30,.28,.28,.27,.27,.25,.23].entries()){
     close(3*G.zones[i].bossMaterials,rate);
   }
-  for(const [tier,bonus] of [1,2,5,10].entries()){
-    close(3*G.bossGearRate(tier),.06+.02*tier);
+  for(const [tier,bonus] of [1,2,3,4].entries()){
+    close(3*G.bossGearRate(tier),[.06,.08,.09,.10][tier]);
     close(3*G.tiers[tier].drop/G.dropOdds.mob,bonus/100000);
     close(3*G.tiers[tier].drop/G.dropOdds.boss,bonus/10000);
   }

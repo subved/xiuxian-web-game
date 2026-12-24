@@ -33,9 +33,32 @@ test('图鉴列出十三种，旧藏品按部位去重，精魄和秘境指引�
   assert.equal(p.document.querySelectorAll('.huntPick button').length,8);
   for(let i=4;i<8;i++){
     go(p,'x-bossRecipe',i);assert.doesNotMatch(by(p,'#sheet').textContent,retired);
-    go(p,'zone',i+2);assert.match(popup(),/基础神装掉率/);assert.doesNotMatch(popup(),retired);
+    go(p,'zone',i+2);assert.match(popup(),/基础神装/);assert.doesNotMatch(popup(),retired);
     go(p,'scout',(i+2)*4,'#popup');assert.doesNotMatch(popup(),retired);
     p.click('#popup .cross');
+  }
+});
+test('四档秘境保留首通与重刷奖励，路线、难度说明和图鉴隐藏倍率与掉率数值',()=>{
+  const odds=/[%％]|1\s*\/\s*\d|\d\s*倍/;
+  for(const cleared of [false,true]){
+    const s=role();
+    if(cleared){s.clears[0]=4;s.paths.depths[0]=3;B.meet(s,B.bambooId)}
+    const p=ui(save(s));p.click('#nav-zones');go(p,'zone',0);
+    for(const [tier,d] of G.tiers.entries()){
+      go(p,'mode',tier,'#popup');
+      assert.ok(!by(p,'#popup .tierRates'));
+      const rewards=by(p,'#popup .routeRewards').textContent;
+      assert.doesNotMatch(rewards,odds);assert.match(rewards,/基础神装/);
+      assert.equal(rewards.includes('首通必得'),!cleared);
+      if(tier){assert.ok(rewards.includes(d.mark));assert.match(rewards,/灵纹石/)}
+    }
+    p.click('#popup .cross');go(p,'tierGuide');
+    const table=by(p,'#popup .tierTable').textContent;
+    assert.match(table,/灵纹石/);assert.doesNotMatch(table,/气血|攻击|神装掉率/);
+    assert.doesNotMatch(table,odds);
+    p.click('#popup .cross');go(p,'relicGuide');
+    const hint=by(p,'#popup .dropOdds').textContent;
+    assert.doesNotMatch(hint,odds);assert.doesNotMatch(hint,/×\s*\d/);
   }
 });
 test('八个配方显示玄铁真实缺口，差一份不能铸，足量扣款后保留选中项，重进不重复扣款',()=>{

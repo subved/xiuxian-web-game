@@ -96,7 +96,7 @@ test('十境逐级通关，失败不解锁，难度解锁只限同一秘境',()=
 });
 test('难度倍率只影响秘境，神装概率边界精确，首领和普通妖兽均掉落基础神装',()=>{
   for(const [tier,d] of G.tiers.entries()){
-    assert.deepEqual([d.hp,d.atk,d.drop],[[1,1,1],[2.5,1.5,2],[6,2.5,5],[15,4,10]][tier]);
+    assert.deepEqual([d.hp,d.atk,d.drop],[[1,1,1],[2.5,1.5,2],[6,2.5,3],[15,4,4]][tier]);
     const s=enter(0,tier),m=G.foe(s.run);
     assert.equal(m.hp,Math.round(53*d.hp*.80));assert.equal(m.atk,Math.round(12*.88*d.atk));
     for(const boss of [true,false]){
@@ -112,7 +112,7 @@ test('难度倍率只影响秘境，神装概率边界精确，首领和普通�
 });
 test('高难度首领实战掉落基础神装、带灵纹的装备与灵纹石，连战不降档',()=>{
   const s=enter(8,3,true);s.repeat=true;s.run.enemy=1;
-  const seq=[.6,.6,.6,.0003333];
+  const seq=[.6,.6,.6,4/30000-1e-8];
   G.beat(s,()=>seq.shift()??.6);
   assert.equal(s.paths.runes,3);assert.equal(s.paths.depths[8],3);
   assert.equal(s.bag[0].mark,3);assert.equal(G.relicInfo(s.vault[0]),G.relics[2]);assert.equal(s.run.wins,1);

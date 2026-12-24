@@ -1,8 +1,8 @@
 /* 云岫问仙 · 时钟、战斗和物品。这里不依赖 DOM，在线和离线共用同一套规则。 */
 (function (root) {
   'use strict';
-  // Match V11.14's hourly repeat loot at 3x. The same table applies at
-  // every speed, including offline. First-kill and first-clear grants bypass it.
+  // Scale repeat loot equally at every speed, including offline.
+  // First-kill and first-clear guarantees bypass these rates.
   const rewardDivisor=3;
   const X=(typeof module!=='undefined'&&module.exports?require('./paths.js'):root.YunPaths)(rewardDivisor);
   const Road=typeof module!=='undefined'&&module.exports?require('./road.js'):root.YunRoad;
@@ -60,14 +60,14 @@
     effect:'每场战斗从头计数，每出手 3 次，本次直伤 +18%，回复最大气血的 2%。基础攻击至少为已通关最高秘境中乾坤戒初始攻击的 75%。'});
   const dropOdds={mob:100000*rewardDivisor,boss:10000*rewardDivisor};
   const tiers=[
-    {name:'普通',hp:1,atk:1,drop:1,mark:'',bonus:0,cost:0},
-    {name:'困难',hp:2.5,atk:1.5,drop:2,mark:'玄纹',bonus:8,cost:8},
-    {name:'噩梦',hp:6,atk:2.5,drop:5,mark:'地纹',bonus:16,cost:16},
-    {name:'炼狱',hp:15,atk:4,drop:10,mark:'天纹',bonus:24,cost:24}
+    {name:'普通',hp:1,atk:1,drop:1,bossGear:.06,mark:'',bonus:0,cost:0},
+    {name:'困难',hp:2.5,atk:1.5,drop:2,bossGear:.08,mark:'玄纹',bonus:8,cost:8},
+    {name:'噩梦',hp:6,atk:2.5,drop:3,bossGear:.09,mark:'地纹',bonus:16,cost:16},
+    {name:'炼狱',hp:15,atk:4,drop:4,bossGear:.10,mark:'天纹',bonus:24,cost:24}
   ];
-  const gearRates={normal:.01/rewardDivisor,elite:.03/rewardDivisor,boss:.06/rewardDivisor,perTier:.02/rewardDivisor};
+  const gearRates={normal:.01/rewardDivisor,elite:.03/rewardDivisor};
   const pillRates={mob:.005/rewardDivisor,boss:.04/rewardDivisor};
-  const bossGearRate=tier=>gearRates.boss+gearRates.perTier*tier;
+  const bossGearRate=tier=>tiers[tier].bossGear/rewardDivisor;
   // 180 units exactly represent XP / 30, stones / 36 and earlier save fractions.
   const dungeonDivisor=60*rewardDivisor,payoutUnits={xp:6,stones:5};
   const emptyCarry=()=>({xp:0,stones:0,divisor:dungeonDivisor});

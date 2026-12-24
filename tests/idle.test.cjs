@@ -85,7 +85,7 @@ test('装备、丹药、精英材料分开调节，奇遇保持独立概率',()=
   assert.equal(G.gearRates.normal,.01/3);assert.equal(G.gearRates.elite,.01);
   assert.equal(G.pillRates.mob,.005/3);assert.equal(G.pillRates.boss,.04/3);
   assert.equal(G.X.materialRate,.04);
-  for(const [tier,rate] of [.06,.08,.10,.12].entries())assert.equal(G.bossGearRate(tier),rate/3);
+  for(const [tier,rate] of [.06,.08,.09,.10].entries())assert.equal(G.bossGearRate(tier),rate/3);
   for(const z of G.zones){
     const b={z:z.i,w:z.mobs.length-1};
     for(const hit of [true,false]){

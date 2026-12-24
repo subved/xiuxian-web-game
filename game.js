@@ -580,8 +580,6 @@ function taskTab(i){
 }
 const sigil=i=>`<i class="sigil" aria-hidden="true" style="background-position:${i%3*50}% ${Math.floor(i/3)*50}%"></i>`;
 const gearIcon=g=>G.divine(g)?sigil(5+g.slot):icon(8+g.slot);
-const dropPct=rate=>+(rate*100).toFixed(2)+'%';
-const divineOdds=(tier=0)=>`普通与精英每只 1/${n(G.dropOdds.mob/G.tiers[tier].drop)}，首领每只 1/${n(G.dropOdds.boss/G.tiers[tier].drop)}`;
 const elementOrder=G.roots.map(root=>G.schools.findIndex(school=>school.element===root.name));
 function fatePanel(picking=false,f=s.fate,preview=false,previous=null){
   const root=G.roots[f.root],grade=G.grades[f.grade];
@@ -1052,13 +1050,13 @@ function adventure(){
     <div class="mapDrop">${btn('x-go','通天塔 · '+s.paths.floor+' / 81','link',8)}${btn('tierGuide','难度与奖励','link')}${btn('relicGuide','神装图鉴','link')}</div>`,'zones');
 }
 function tierGuide(){
-  popup('难度与奖励',`<p class="jNote">表中为基础倍率，精英和首领另有调整。每处秘境通关后可选下一档。破境只要求普通难度。开启连战后，通关或战败都会按原难度从第一关重来，无需等待重置。</p>
+  popup('难度与奖励',`<p class="jNote">每处秘境通关后解锁下一档，破境只要求普通难度。难度越高，敌人越强，首领越容易掉落装备，所有敌人掉落基础神装的机会也随之提高。</p>
     <div class="desc"><strong>在线 1 倍或 3 倍 · 离线固定 1 倍</strong>3 倍速下，每回合由 ${G.turnMs/1000} 秒缩短至 ${G.turnMs/3000} 秒。每次击杀独立结算，各档倍速的单次掉率相同。洞府产出和静修按实际时间计算。离线每次最多结算 ${G.CAP/3600000} 小时。</div>
-    <table class="tierTable"><thead><tr><th>难度</th><th>气血</th><th>攻击</th><th>首领掉装</th><th>神装</th></tr></thead>
-    <tbody>${G.tiers.map((d,i)=>`<tr><th>${d.name}</th><td>×${d.hp}</td><td>×${d.atk}</td><td>${dropPct(G.bossGearRate(i))}</td><td>×${d.drop}</td></tr>`).join('')}</tbody></table>
-    <div class="desc"><strong>首杀与首通</strong>角色首次击杀必得装备。每处秘境每档难度首次通关必得装备、丹药和材料。困难及以上的首领装备带对应灵纹。</div>
-    <div class="desc"><strong>重复挑战</strong>普通妖兽掉装 ${dropPct(G.gearRates.normal)}，精英 ${dropPct(G.gearRates.elite)}，首领见上表。丹药掉率为妖兽与精英 ${dropPct(G.pillRates.mob)}，首领 ${dropPct(G.pillRates.boss)}。神装独立判定。击杀所得灵石和修为不足 1 点的部分会攒到下次。</div>
-    <div class="desc"><strong>材料 · 持有灵纹石 ${n(s.paths.runes)} 枚</strong>精英有 ${dropPct(X.materialRate)} 概率掉落灵草和玄铁。首领掉落精魄、洗髓砂和心得的概率见各秘境路线，困难、噩梦、炼狱另附 1、2、3 枚灵纹石。</div>
+    <table class="tierTable"><thead><tr><th>难度</th><th>首领装备</th><th>精魄附赠灵纹石</th></tr></thead>
+    <tbody>${G.tiers.map((d,i)=>`<tr><th>${d.name}</th><td>${d.mark||'无灵纹'}</td><td>${i?i+' 枚':'无'}</td></tr>`).join('')}</tbody></table>
+    <div class="desc"><strong>首杀与首通</strong>角色首次击杀必得装备。每处秘境每档难度首次通关必得装备、丹药和材料。</div>
+    <div class="desc"><strong>重复挑战</strong>连战时，通关或战败都会按原难度从第一关重来。装备、丹药和基础神装分别判定。击杀所得灵石和修为不足 1 点的部分会攒到下次。</div>
+    <div class="desc"><strong>材料 · 持有灵纹石 ${n(s.paths.runes)} 枚</strong>精英有机会掉落灵草和玄铁。首领有机会掉落精魄、洗髓砂和心得。困难及以上难度获得精魄时，还会获得灵纹石。</div>
     <div class="desc"><strong>精英特性</strong>困难及以上的精英每次登场随机获得一种特性。${G.mutations.map(([name,desc])=>'<p>'+name+' · '+desc+'</p>').join('')}</div>
     <div class="actions">${btn('close','返回秘境','btn primary')}</div>`);
 }
@@ -1098,7 +1096,6 @@ function zoneInfo(i,tier=0){
       const lock=G.lock(s,i,j);
       return `<button data-a="mode" data-id="${i*4+j}" aria-pressed="${j===tier}" class="tier${j}">${lock?ico('lock'):''}${t.name}</button>`;
     }).join('')}</div>
-    <div class="tierRates"><span>基础气血 <b>×${d.hp}</b></span><span>基础攻击 <b>×${d.atk}</b></span><span>神装掉率 <b>×${d.drop}</b></span></div>
     <div class="bar routeHeading"><span>${len} 关 · ${z.elites.length} 精英</span><span>建议战力 <b class="gold">${short(goal)}</b></span></div>
     ${locked?'':fieldGuide(i,tier)+btn('scout','用当前配装试算各档 · 每档十轮 ›','link',i*4+tier)}
     <ol class="route" aria-label="点头像查看妖兽招式" style="--cols:${cols}">${z.mobs.map((a,j)=>{
@@ -1109,11 +1106,11 @@ function zoneInfo(i,tier=0){
     <p class="routeTip">点头像看招式 · 击败精英回血 15%</p>
     <div class="tactic"><strong>${G.beasts[z.boss]} · 半血狂暴</strong>
       第 2 回合「${G.powers[i][0]}」，第 4 回合「${G.tactics[i][0]}」，此后交替。${tier?'精英有随机特性。':''}${i===9?'进首领战时保留功法冷却，开战前可到「功法」调序。':''}</div>
-    <div class="routeRewards"><strong>${shown?'首领掉率':'首通必得'} · ${d.mark}装备${shown?' '+dropPct(G.bossGearRate(tier)):''} · 丹药${shown?' '+dropPct(G.pillRates.boss):''}</strong>
-      <p>${shown?dropPct(z.bossMaterials)+' 概率获得':'首通获得'}${z.prefix}精魄 ×1${tier?' 和灵纹石 ×'+tier:shown?'':'，另赠 '+50*(i+1)+' 灵石'}。${shown?'':'重复挑战掉率 '+dropPct(z.bossMaterials)+'。'}${pets?pets+'可结契。':''}</p>
+    <div class="routeRewards"><strong>${shown?'首领可能掉落':'首通必得'} · ${d.mark}装备 · 丹药</strong>
+      <p>${shown?'有机会获得':'首通获得'}${z.prefix}精魄 1 枚${tier?'、灵纹石 '+tier+' 枚':shown?'':'，另赠 '+50*(i+1)+' 灵石'}。${pets?pets+'可结契。':''}</p>
       ${meeting&&!s.clears[i]&&!s.bonds?.people[meeting.id]?'<p class="jade">首通结识 · '+G.Bonds.roster[meeting.id].name+'　初始好感 '+meeting.points+'</p>':''}
       <p>${btn('cores','持有'+z.prefix+'精魄 '+n(s.paths.cores[i])+' 枚 · 查看用途 ›','link')}</p>
-      <p>基础神装掉率 · ${divineOdds(tier)}。</p></div>
+      <p>每关都有机会额外掉落基础神装。</p></div>
     <div class="actions routeAction">${locked?`<span>${ico('lock')}${locked}</span>`:pending?
       btn('adventure',s.run?'前往当前战斗':'查看上次战果','btn primary'):
       `<span class="${power<goal?'red':'jade'}">战力 ${short(power)}</span>`+btn('start','进入'+d.name+'秘境 · '+(s.repeat?'连战 ':'单轮 ')+s.speed+' 倍','btn primary',i*4+tier)}</div>`,'zone');
@@ -1475,7 +1472,7 @@ function relicGuide(){
       return `<div class="relicRow">${sigil(i+5)}<div><h4>${r.name} <small>${r.skill}</small></h4><small>${r.effect}</small></div>
         ${btn('demo','试演 ›<small>'+(count?'持有 ×'+count:'未获得')+'</small>','link',i)}</div>`;
     }).join('')}</div>
-    <div class="dropOdds"><strong>普通难度 · 独立额外掉落</strong><small>${divineOdds()}。困难、噩梦、炼狱的掉率分别为 2、5、10 倍。在线、离线概率相同，破境试炼与通天塔不掉落。</small></div>
+    <div class="dropOdds"><strong>秘境 · 独立额外掉落</strong><small>难度越高，基础神装越容易掉落。同一难度下，首领比普通妖兽和精英更容易掉落神装。在线、离线概率相同，破境试炼与通天塔不掉落。</small></div>
     <h4 class="jSection relicAnchor">首领神装 · 专属锻材铸造</h4>
     <p class="relicIntro">挑战世界首领收集锻材，再备齐对应精魄与玄铁。每种限铸一件，按精魄来源解锁铭刻，不计入秘境套装。</p>${J.quick(4,'炼器坊 · 神装铸造')}${J.bossItems()}
     <h4 class="jSection relicAnchor">七宿神装 · 七宿悬赏</h4>
@@ -1551,7 +1548,7 @@ function coreInventory(ore=false){
   const tabs='<div class="tabs supplyTabs" role="group" aria-label="材料分类">'+
     ['秘境精魄','首领锻材'].map((label,i)=>btn('cores',label,'tab'+(i===Number(ore)?' chosen':''),i)).join('')+'</div>';
   const hint=ore?'正式挑战只要伤到本体就有锻材。铸成后，每 '+X.oreTrade.ore+' 份同种锻材可换 '+X.oreTrade.sand+' 份洗髓砂。':
-    '每档首通必得 1 枚，重刷看首领掉率。捕捉灵宠需 3 或 6 枚，进化需 3 枚，定向炼器需 2 枚，首领神装需 '+X.bossGear[0].cores+' 至 '+X.bossGear[X.bossGear.length-1].cores+' 枚。';
+    '每档首通必得 1 枚，重刷首领也有机会获得。捕捉灵宠需 3 或 6 枚，进化需 3 枚，定向炼器需 2 枚，首领神装需 '+X.bossGear[0].cores+' 至 '+X.bossGear[X.bossGear.length-1].cores+' 枚。';
   popup('炼器材料',tabs+'<p class="hint">'+hint+'</p><div class="coreLedger">'+rows+'</div><div class="actions">'+btn('close','关闭')+btn('x-forgeTab','神装铸造','btn primary',1)+'</div>',ore?'ores':'cores');
 }
 function gearSummary(){
@@ -1767,7 +1764,7 @@ function guide(topic){
   const switching=el.open&&modal==='guide';
   if(modal==='task')rememberTask();
   else if(!switching)taskReturn=null;
-  popup('玩法介绍',window.YunGuide({G,s,dropPct,divineOdds,n},topic)+
+  popup('玩法介绍',window.YunGuide({G,s,n},topic)+
     `<div class="actions">${btn('realms','查看九境图')}${btn('close','知道了','btn primary')}</div>`,'guide');
   if(taskReturn)taskBackButton();
   if(switching)el.querySelector('.guideTabs [aria-pressed="true"]')?.focus({preventScroll:true});

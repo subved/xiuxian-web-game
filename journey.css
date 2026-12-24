@@ -184,9 +184,7 @@ dialog[data-page="offline"] .facts span{flex-wrap:wrap}
 .tierTabs .tier1[aria-pressed=true]{background:linear-gradient(120deg,#416982,#334e65)}
 .tierTabs .tier2[aria-pressed=true]{background:linear-gradient(120deg,#79618d,#493556)}
 .tierTabs .tier3[aria-pressed=true]{background:linear-gradient(120deg,#a35635,#792c29)}
-.tierRates,.tierReturn{display:flex;justify-content:center;align-items:center}
-.tierRates{justify-content:space-evenly;gap:5px;font-size:.91rem;padding:11px 0;color:var(--muted);border-bottom:1px solid var(--line2)}
-.tierRates b{font:600 1.02rem Georgia,serif;color:#824d21}
+.tierReturn{display:flex;justify-content:center;align-items:center}
 .routeHeading{margin:11px 0 9px;font-size:.92rem}
 .routeRewards{padding-top:9px;line-height:1.65;font-size:.9rem;color:#53625a}
 .routeRewards strong{color:var(--pine);font-weight:600}
@@ -206,16 +204,13 @@ dialog[data-page="offline"] .facts span{flex-wrap:wrap}
 .fight .foeEffect+.fightMsg{margin-top:4px}
 @media(max-width:700px){
  .tierTabs button{min-height:36px;font-size:.94rem;letter-spacing:.04em}
- .tierRates,.routeRewards,.foeEffect{font-size:.87rem}
- .tierRates b{font-size:.95rem}
- .tierRates{padding:8px 0}
+ .routeRewards,.foeEffect{font-size:.87rem}
  .foeEffect{margin-top:4px}
  .jGuard small{font-size:.8rem;line-height:1.45}
 }
 @media(max-width:360px){
  .tierTabs .ico{width:11px;height:11px}
  .tierTabs button{font-size:.86rem}
- .tierRates{font-size:.8rem}
  .routeAction .btn{padding:6px 11px}
  .jGuard small{font-size:.78rem}
 }

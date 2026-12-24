@@ -172,7 +172,7 @@ window.YunJourney=function({G,wild,read,panel,btn,chip,icon,beast,openView,popup
         ${gap?'<small>按捕捉后余额计算，铸造'+casting.gear.name+'还需 '+n(gap)+' 枚'+core+'。</small>':''}
         ${p&&!p.evo&&p.lv>=5&&count>=3&&after>=0&&after<3?'<small class="red">捕捉后精魄将不足以进化，请优先进化。</small>':''}
         <div class="actions">${action('capture','捕捉 · '+d.capture+' 枚精魄',i,false,after<0)}${action('hatch','孵化灵卵',i,true,!a.eggs[i]||!!a.hatch)}</div>
-        <small>首通必得精魄，重刷首领掉率 ${percent(G.zones[d.z].bossMaterials)}。</small>
+        <small>每档首通必得精魄，重刷首领也有机会获得。</small>
       </div>`);
   }
   function compare(){

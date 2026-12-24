@@ -40,7 +40,7 @@ test('每档首通保底，之后装备、丹药和材料可以全部落空，�
   }
 });
 test('重复刷取的装备、丹药、材料各自独立判定，四档装备附带相应灵纹',()=>{
-  for(let t=0;t<4;t++)for(const [w,gear,pill] of [[0,.01/3,.005/3],[2,.01,.005/3],[boss,[.06,.08,.1,.12][t]/3,.04/3]]){
+  for(let t=0;t<4;t++)for(const [w,gear,pill] of [[0,.01/3,.005/3],[2,.01,.005/3],[boss,[.06,.08,.09,.10][t]/3,.04/3]]){
     const rate=w===boss ? .32/3 : .04;
     const miss=kill(encounter(t,w),gear,pill,rate);
     assert.equal(miss.gear+sum(miss.pills)+miss.cores+miss.runes,0);
@@ -54,6 +54,17 @@ test('重复刷取的装备、丹药、材料各自独立判定，四档装备�
     assert.equal(r.cores,Number(w===boss));assert.equal(r.runes,w===boss?t:0);
     assert.equal(s.paths.iron,6+Number(w===2));assert.equal(s.paths.herbs,12+Number(w===2));
     assert.equal(s.paths.merit[0],w===boss?2:w===2?1:0);
+  }
+});
+test('噩梦和炼狱重刷首领，在线与离线均排除旧概率区间并保留新范围内的神装',()=>{
+  for(const [tier,oldDivine,oldGear] of [[2,5,.10],[3,10,.12]])for(const offline of [false,true]){
+    for(const [multiplier,expected] of [[oldDivine,0],[tier+1,1]]){
+      const s=encounter(tier,boss);
+      // Settlement uses a separate combat stream. Roll stones, divine, then gear on a miss.
+      const rolls=[.5,multiplier/30000-1e-8,oldGear/3-1e-6];
+      const r=G.advance(s,60000,()=>rolls.shift()??.9,{offline});
+      assert.deepEqual([r.wins,r.gear,r.divine,s.vault.length],[1,expected,expected,expected]);
+    }
   }
 });
 test('反复撤离和读档不丢掉不足一点的秘境修为和灵石',()=>{
