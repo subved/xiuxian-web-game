@@ -39,7 +39,7 @@ test('青云剑宗独立立绘覆盖择师、师承详情、宗门事务，主�
   go(p,'school',0);
   assert.ok(find(p,'#popup .schoolIntro .master.m0'));
   go(p,'join',0,'#popup');
-  p.click('#nav-sect');
+  p.click('#nav-journey');go(p,'x-go',7);
   assert.ok(find(p,'#sheet .master.m0.elderFace'));
   assert.match(find(p,'#sheet').textContent,/每组 5 枚同种丹药，换取 10 贡献/);
   assert.doesNotMatch(find(p,'#sheet').textContent,/精英材料掉率/);
@@ -219,7 +219,8 @@ test('洞府设置展示与发布版本一致的摘要，更新按版本倒序�
   const versions=records.map(note=>note.querySelector('span').textContent);
   assert.equal(new Set(versions).size,versions.length);
   assert.deepEqual(versions,[...versions].sort((a,b)=>b.localeCompare(a,'en',{numeric:true})));
-  assert.match(current.textContent,/万象精简.*放虎归山保留独立入口.*通天塔.*移除山中奇遇/s);
+  assert.match(current.textContent,/通天塔与宗门事务回归万象.*地图底部.*五宗列表/s);
+  assert.match(records[versions.indexOf('V20.113')].textContent,/万象精简.*放虎归山保留独立入口.*通天塔.*移除山中奇遇/s);
   assert.match(records[versions.indexOf('V20.112')].textContent,/精简秘境路线.*移除各档难度的配装试算.*首通奖励不变/s);
   assert.match(records[versions.indexOf('V20.111')].textContent,/首领介绍默认收起.*点击「首领介绍与技能」.*招式预警照常显示/s);
   assert.match(records[versions.indexOf('V20.110')].textContent,/主修心法并入功法.*免费运转.*五门重数各自保留.*不会切换主修/s);

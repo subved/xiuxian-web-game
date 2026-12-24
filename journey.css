@@ -174,8 +174,17 @@ dialog[data-page="offline"] .facts span{flex-wrap:wrap}
  .fight .jGuard{margin:0}
 }
 
+@media(max-width:440px),(max-height:610px) and (orientation:landscape){
+ .jSchoolName{display:none}
+}
+@media(max-width:640px) and (max-height:640px){
+ .jGrid{gap:5px;margin-bottom:6px}
+ .jGrid .jTile{min-height:53px;padding-block:3px}
+ .jGrid .jInfo{gap:0}
+ .jGrid~.supplies{padding-block:4px;margin-top:6px}
+}
 @media(min-width:660px) and (max-height:610px) and (orientation:landscape){
- .jGrid{grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin-bottom:6px}
+ .jGrid{grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin-bottom:6px}
  .jGrid .jTile{min-height:55px;padding:4px 9px;gap:7px}
  .jGrid .jTile i,.jGrid+.wEntry i{width:39px}
  .jGrid .jInfo{gap:1px}

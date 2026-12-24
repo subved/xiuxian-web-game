@@ -86,15 +86,15 @@ test('三阵复用组队战斗，逐轮加载，跨周重置周榜但保留最�
   assert.equal(s.collection.title,3);
   s.paths.floor=80;assert.ok(!B.begin(G,s,0,4,0,true,0));assert.throws(()=>roundtrip(s));
 });
-test('历练进入变阵、结算返回、收藏与配装均可实际点击',()=>{
+test('万象进入变阵、结算返回、收藏与配装均可实际点击',()=>{
   const s=veteran();const p=ui({[key]:JSON.stringify(s)});
-  p.click('#nav-zones');
-  assert.match(p.document.querySelector('.towerEntry').textContent,/每周变阵/);
-  go(p,'x-go',8);p.click('formation',1);
+  p.click('#nav-journey');go(p,'x-go',8);
+  assert.match(p.document.querySelector('#sheet').textContent,/每周变阵/);
+  p.click('formation',1);
   for(let j=0;j<12&&!p.state().bonds.raid.status;j++)p.step(2000);
   assert.equal(p.state().bonds.raid.status,1);
   p.click('finish');
-  assert.equal(p.document.querySelector('#nav-zones').getAttribute('aria-current'),'true');
+  assert.equal(p.document.querySelector('#nav-journey').getAttribute('aria-current'),'true');
   go(p,'collection');go(p,'previewDecor',0);go(p,'buyDecor',0);
   assert.match(p.document.querySelector('#popup').textContent,/返回通天塔/);
   assert.equal(p.state().collection.view,0);go(p,'close');

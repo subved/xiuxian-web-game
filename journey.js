@@ -68,6 +68,7 @@ window.YunJourney=function({G,wild,read,panel,btn,chip,icon,beast,openView,popup
       pets?'已结契 '+pets+' 只':'孵化 · 培养';
     const artHint=ready>=0?nameOf(ready)+'可领':s.run?.nextArtifact!=null?'已预约出战':
       a.artifact>=0?nameOf(a.artifact)+' · '+a.artLv+' 阶':a.artOwned.some(Boolean)?'选择出战':'查看寻宝任务';
+    const sectHint=s.sect<0?'择师入门':`<span class="jSchoolName">${G.schools[s.sect].name} · </span>${X.ranks[a.rank[s.sect]]}`;
     const card=(id,image,hint,waiting=false)=>go(id,image+info(views[id][0],hint),'jTile'+(waiting?' waiting':''));
     return `<div class="jGrid">
       ${card(2,tile(11),petHint,hatch>=0||egg>=0)}
@@ -76,6 +77,8 @@ window.YunJourney=function({G,wild,read,panel,btn,chip,icon,beast,openView,popup
       ${btn('x-forgeTab',tile(12)+info('炼器坊','铸造 · 淬炼'),'jTile',0)}
       ${card(1,tile(10),buildings?'建筑共 '+buildings+' 级':'建造 · 收成')}
       ${card(10,icon(1),'余 '+n(X.allowance(s).left)+' 灵石')}
+      ${card(7,tile(14),sectHint)}
+      ${card(8,tile(2),'已过 '+a.floor+' / '+X.maxFloor+' 层')}
     </div>
     ${wild?.entry()||''}
     ${strip(['灵草',a.herbs],['玄铁',a.iron],['心得',a.wisdom],['洗髓砂',a.sand])}`;
@@ -823,13 +826,12 @@ window.YunJourney=function({G,wild,read,panel,btn,chip,icon,beast,openView,popup
     const a=x(),s=read(),j=s.sect;
     if(j<0)return jhead(7,'散修')+`<div class="jBox"><h4>尚未拜师</h4><p>拜入宗门后，击败精英或首领可积攒贡献。</p>${btn('sect','前往拜师','btn primary')}</div>`;
     const r=a.rank[j],next=r+1,school=G.schools[j];
-    return `<div class="jHead">${btn('schoolList','查看五宗与转宗 ›','link')}${btn('spells','本门功法 ›','link')}</div>
-      <div class="jFeature"><i class="master m${j} elderFace" aria-hidden="true"></i><div><h3>${school.name} · ${X.ranks[r]}</h3>
+    return jhead(7,'贡献 '+n(a.merit[j]))+`<div class="jFeature"><i class="master m${j} elderFace" aria-hidden="true"></i><div><h3>${school.name} · ${X.ranks[r]}</h3>
       <p>${school.element}系 · ${school.perk}</p><small>身份加成 · 攻击与静修 +${r*3}%</small></div></div>
+      <div class="jBox sectLegacy"><div class="artHeading"><h4>宗门传承</h4>${btn('spells','研习功法','link')}</div>
+      ${G.schoolArts[j].filter(sp=>sp.rank).map(sp=>`<p><b>${sp.name}</b><span>${s.known[sp.id]?'已学至第 '+s.known[sp.id]+' 重':G.studyLock(s,sp)?G.rank(sp.lv)+' · '+X.ranks[sp.rank]:'已解锁'}</span></p>`).join('')}</div>
       <div class="jBox"><div class="jRanks">${X.ranks.map((name,i)=>'<span class="'+(i<=r?'earned':'')+'">'+name+'</span>').join('')}</div>
-      ${r===5?`<p>已执掌宗门 · 贡献 ${n(a.merit[j])}</p>`:bar(a.merit[j],X.rankCost[next])+`
-      <div class="artHeading"><div><strong>贡献 ${n(a.merit[j])} / ${X.rankCost[next]}</strong>
-      <br><small>${G.rank(X.rankLevel[next])}起可晋升${X.ranks[next]}</small></div>${action('promote','晋升',0,true)}</div>`}</div>
+      ${r===5?'<p>你已执掌宗门。</p>':bar(a.merit[j],X.rankCost[next])+`<p>晋升${X.ranks[next]}需 ${G.rank(X.rankLevel[next])}，消耗 ${X.rankCost[next]} 贡献。</p>${action('promote','晋升',0,true)}`}</div>
       <h4 class="jSection">捐献丹药</h4><small>每组 5 枚同种丹药，换取 10 贡献。</small>
       <div class="jChoices">${G.pills.map((p,i)=>action('donate',p.name+' ×'+n(s.pills[i]),i,false,s.pills[i]<5)).join('')}</div>
       <h4 class="jSection">功勋阁</h4><p class="jNote">可批量兑换，默认预留下次晋升所需贡献。各宗的灵石限购次数共用，北京时间零点刷新。</p>
@@ -837,9 +839,7 @@ window.YunJourney=function({G,wild,read,panel,btn,chip,icon,beast,openView,popup
         const q=X.sectQuote(s,'exchange',i,false);
         return row(q.limit?icon(1):tile([5,7,10,0,12][i]),q.name+' ×'+n(q.amount),'每组 '+q.cost+' 贡献'+(q.limit?' · 今日余 '+q.left+'/'+q.limit+' 次':''),
           action('exchange',q.left===0?'今日已兑完':'兑换',i,!!q.limit,!q.max));
-      }).join('')}
-      <div class="jBox sectLegacy"><h4>宗门传承</h4>
-      ${G.schoolArts[j].filter(sp=>sp.rank).map(sp=>`<p><b>${sp.name}</b><span>${s.known[sp.id]?'已学至第 '+s.known[sp.id]+' 重':G.studyLock(s,sp)?G.rank(sp.lv)+' · '+X.ranks[sp.rank]:'已解锁'}</span></p>`).join('')}</div>`;
+      }).join('')}`;
   }
   // Use a separate quote for each dialog. Preview and payment use the same limits.
   let sectOrder=null;
@@ -971,7 +971,7 @@ window.YunJourney=function({G,wild,read,panel,btn,chip,icon,beast,openView,popup
   }
   function tower(){
     const a=x(),s=read(),f=a.floor+1;
-    const heading=`<div class="jHead">${btn('travel','‹ 历练 · 秘境','link')}<span>已过 ${a.floor} / 81 层</span></div>`+bar(a.floor,81);
+    const heading=jhead(8,'已过 '+a.floor+' / 81 层')+bar(a.floor,81);
     if(f>81){
       const b=s.bonds,book=b?.towerBook,m=b?.raid;
       const allies=G.Bonds.roster.filter(r=>book?.allies&(1<<r.id)).length;
@@ -1005,7 +1005,6 @@ window.YunJourney=function({G,wild,read,panel,btn,chip,icon,beast,openView,popup
   function jump(id,tab=2,recipe=-1){
     receipt=lastRoll=modOrder=null;
     if(id===6)return openView('spells','heart');
-    if(id===7&&read().sect<0)return openView('sect');
     // The relic guide and 百日问道 use 4 for casting and 5 for inscriptions.
     page=id===4?5:id;
     if(!views[page]?.[2])page=0;
@@ -1145,6 +1144,5 @@ window.YunJourney=function({G,wild,read,panel,btn,chip,icon,beast,openView,popup
     if(key==='hatch'&&a.hatch)return compare();
     notify(msg);
   }
-  const section=()=>page===7?'sect':page===8?'zones':'journey';
-  return {render,alert,jump,section,autoEntry,heldEntry,warNote,artStatus,handle,refreshAttune,quick,notices,setInfo,result,bossItems,buddyPic,petName,trainingLink,tabs,heartPanel,inForge:()=>page===5,reset(){receipt=lastRoll=modOrder=order=sale=sectOrder=attuneOrder=null;bagOrigin=false;page=0;artPick=-1;chosen=-1;forgeZone=-1;targetId=0}};
+  return {render,alert,jump,autoEntry,heldEntry,warNote,artStatus,handle,refreshAttune,quick,notices,setInfo,result,bossItems,buddyPic,petName,trainingLink,tabs,heartPanel,inForge:()=>page===5,reset(){receipt=lastRoll=modOrder=order=sale=sectOrder=attuneOrder=null;bagOrigin=false;page=0;artPick=-1;chosen=-1;forgeZone=-1;targetId=0}};
 };

@@ -470,14 +470,12 @@ function markSection(section,travel){
   menu.forEach(([v])=>$('nav-'+v).setAttribute('aria-current',String(section===v)));
 }
 function openView(which,sub=0){
-  const backToMap=which==='travel'&&sub!=='entry'&&view==='journey'&&J.section()==='zones';
   if(which==='zones'&&!s.run&&!s.result)which='travel';
-  if(which==='sect'&&s.sect>=0&&sub!=='list')return J.jump(7);
   dan?.cancel();
   close();
   if(view==='bonds'&&which!=='bonds')Y?.leave(true);
   $('sheet').classList.toggle('bondSheet',which==='bonds');
-  if(which==='travel'&&view!=='travel'&&!backToMap)chapter=Number((s.run?.z??s.result?.z??(G.lock(s,6)?0:6))>=6);
+  if(which==='travel'&&view!=='travel')chapter=Number((s.run?.z??s.result?.z??(G.lock(s,6)?0:6))>=6);
   view=which;const isHome=view==='home';
   if((which==='zones'||which==='travel')&&!s.result){
     // Only one destination is available before the first clear.
@@ -485,7 +483,7 @@ function openView(which,sub=0){
     FX?.warm(s.run?.z??(opening?0:undefined),s.run?G.foe(s.run).id:opening?G.zones[0].mobs[0]:undefined);
   }
   $('sheet').hidden=isHome;$('underlay').hidden=isHome;$('home').hidden=!isHome;
-  if(which!=='bonds')markSection(view==='journey'?J.section():pages.get(view).section,view==='travel');
+  if(which!=='bonds')markSection(pages.get(view).section,view==='travel');
   if(which==='bag'){selectedSlot=-1;bagPage=0}
   if(which==='pills')pillTab=sub;
   if(which==='spells'){
@@ -1048,14 +1046,12 @@ function adventure(){
   // portraits separate so that one 50px badge never pulls a cover sheet.
   const maps=chapter?G.zones.slice(6):G.zones.slice(0,6);
   const columns=maps.length/2;
-  const towerHint=!s.clears[0]?'首通青竹林解锁':s.paths.floor>=81?'每周变阵':s.paths.floor+' / 81 层';
   return travelPanel('zones',`<div class="bar mapTools">
     <span>${ico('sword')}战力 <strong>${n(G.displayStats(s).power)}</strong></span>
     ${toggle('repeat','自动连战',s.repeat)}</div>
     ${travelRun()}
     ${!s.clears[0]&&!s.active.length?`<div class="jPrompt">先学一门免费法术，闯关更稳。${s.sect<0?btn('sect','去拜师 ›','link'):btn('spells','去学功法','link')}</div>`:''}
-    <div class="mapRoutes"><div class="mapTabs" role="group" aria-label="秘境分区">${['山海六境','上古四境'].map((label,j)=>`<button data-a="chapter" data-id="${j}" aria-pressed="${j===chapter}">${label}</button>`).join('')}</div>
-      ${btn('x-go','<strong>通天塔 ›</strong><small>'+towerHint+'</small>','towerEntry'+(!s.clears[0]?' locked':''),8)}</div>
+    <div class="mapTabs" role="group" aria-label="秘境分区">${['山海六境','上古四境'].map((label,j)=>`<button data-a="chapter" data-id="${j}" aria-pressed="${j===chapter}">${label}</button>`).join('')}</div>
     <div class="zones${chapter?' ancientMaps':''}${s.run||s.result?' withRun':''}">${maps.map((z,index)=>{
       const lock=G.lock(s,z.i),current=G.isDungeon(s.run)&&z.i===s.run.z;
       const progress=s.clears[z.i]?G.tiers[s.paths.depths[z.i]].name+'已通 · '+n(s.clears[z.i])+' 次':'可挑战';
@@ -1064,7 +1060,7 @@ function adventure(){
       ${current?'<span class="runMark">当前</span>':''}
       <span class="ztext"><strong>${z.name}</strong><small>${lock?ico('lock')+lock:progress}</small></span></button>`;
     }).join('')}</div>
-    <div class="mapDrop">${btn('tierGuide','难度与奖励','link')}${btn('relicGuide','神装图鉴','link')}</div>`,'zones');
+    <div class="mapDrop">${btn('x-go','通天塔 · '+s.paths.floor+' / 81','link',8)}${btn('tierGuide','难度与奖励','link')}${btn('relicGuide','神装图鉴','link')}</div>`,'zones');
 }
 function tierGuide(){
   popup('难度与奖励',`<p class="jNote">每处秘境通关后解锁下一档，破境只要求普通难度。难度越高，敌人越强，首领越容易掉落装备，所有敌人掉落基础神装的机会也随之提高。</p>
@@ -1287,8 +1283,8 @@ function artIcon(sp){
 }
 function schools(){
   const intro=s.sect<0?'五宗皆可拜入，首门功法免费。':G.schools[s.sect].name+' · '+X.ranks[s.paths.rank[s.sect]]+' · 贡献 '+n(s.paths.merit[s.sect]);
-  return panel(s.sect<0?'仙门择师':'五宗一览',`<div class="sectTop"><span>${intro}</span>
-    ${s.sect<0?btn('elements','五行合参','link'):btn('x-go','‹ 本门事务','link',7)}</div>
+  return panel('仙门择师',`<div class="sectTop"><span>${intro}</span>
+    ${s.sect<0?btn('elements','五行合参','link'):btn('x-go','宗门事务','link',7)}</div>
     <div class="sectGrid">${G.schools.map((c,i)=>{
       const current=s.sect===i;
       return `<article class="school ${current?'current':''}">
@@ -1800,7 +1796,7 @@ function act(a,id,target){
   if(a.startsWith('cloud-'))return cloud?.handle(a.slice(6),id);
   if(a.startsWith('y-'))return Y?.handle(a.slice(2),id,target);
   if(a==='bonds')Y?.start();
-  if(a==='zones')return openView('travel','entry');
+  if(a==='zones')return openView('travel');
   if(a.startsWith('fx-'))return FX?.action(a.slice(3),id);
   if(a==='journey')J.reset();
   if(a==='wild')W?.reset();
@@ -1993,7 +1989,6 @@ function act(a,id,target){
     case 'worldmap':s.result=null;openView('zones');break;
     case 'resultBag':s.result=null;openView('bag');break;
     case 'start':if(feedback(G.start(s,Math.floor(id/4),id%4)))openView('zones');break;
-    case 'schoolList':openView('sect','list');break;
     case 'school':schoolDetail(id);break;
     case 'join':if(feedback(G.join(s,id),'拜入'+G.schools[id].name))openView('spells');break;
     case 'tab':tabId=id;break;
@@ -2201,7 +2196,7 @@ function update(offline=away){
 }
 // Time, loot and lifecycle checkpoints live in update/save. Only pure UI commands
 // may omit the second write. New actions are persistent by default.
-const browse=new Set(('recycle recycleRule oneRecycle home zones travel adventure journey bag spells pills sect schoolList close guide task taskTab taskList taskBack settings releaseNotes loadReport profile aptInfo refine fateCancel realms road rates fx-forgeWin fx-forgeFail fx-forgeReady fx-forgeFull '+
+const browse=new Set(('recycle recycleRule oneRecycle home zones travel adventure journey bag spells pills sect close guide task taskTab taskList taskBack settings releaseNotes loadReport profile aptInfo refine fateCancel realms road rates fx-forgeWin fx-forgeFail fx-forgeReady fx-forgeFull '+
   'heartToggle heartPreview pillTab battleDoses askCraft x-askBrew x-attune x-exchange x-donate x-orderSize filter collection plans cores zone bagPage detail gearPlan vault relicGuide relicJump mode import export raw-main raw-back new-save '+
   'y-gallery y-enlarge y-browse y-whispers y-whisper y-whisperReply y-heart y-heartEnter y-heartChoice y-heartAgain y-read y-extra y-archive y-tab y-close y-intro y-introReply '+
   'y-filter y-choose y-shop y-links y-hero y-fast y-report y-worldList y-pickWorld y-rewardList y-focusMember y-swapMember y-starView y-starRewards y-starBook').split(' '));
