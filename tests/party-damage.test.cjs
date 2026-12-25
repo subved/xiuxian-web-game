@@ -260,3 +260,19 @@ test('剑修与魔修专属按 215% 和 280% 结算，同心合击 115%，历史
     assert.ok(B.companionInfo(G,id).signatureText.includes(now/10+'%'));
   }
 });
+
+test('两种护卫仅调整护卫者的基础直伤，护盾仍为防御七成，旧战读档保留 92%',()=>{
+  assert.deepEqual(B.guardTactic,{damage:90,shield:70});
+  for(const plan of [2,3])for(const balance of [121,128]){
+    const s=team(2,80);assert.ok(B.plan(s,0,plan));assert.ok(B.begin(G,s,0,6,0,true));
+    const a=s.bonds.raid.magic;
+    a.balance=a.kit.balance=balance;
+    const resumed=reload(s),m=resumed.bonds.raid,[hero,ally]=m.team;
+    hero.max=ally.max=ally.hp=1e7;hero.hp=1e6;hero.atk=1;
+    ally.atk=1000;ally.def=100;ally.arts.cd=[1,1];
+    let event;assert.ok(B.turn(G,resumed,false,e=>event=e));
+    const hit=event.steps.find(step=>step.kind==='ally'&&step.slot===1);
+    assert.equal(hit.damage,balance===128?900:920);
+    assert.equal(hit.view.team[0].guard-hit.before.team[0].guard,70);
+  }
+});

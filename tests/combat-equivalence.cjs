@@ -34,7 +34,7 @@ function legacySnapshot(s){
 // V20.65 saved the original 160% base critical damage and had no
 // version markers. Rebuild only the fixture input, never the replay output.
 function originalFighter(f){
-  if(f?.balance===117||f?.balance===121){
+  if([117,121,128].includes(f?.balance)){
     assert.equal(f.kit.balance,f.balance);
     delete f.balance;delete f.kit.balance;
     f.stats.critDmg+=10;
@@ -149,7 +149,7 @@ function replay(G,B,hash,legacy){
       if(B.huntInfo&&(mode===1||mode===2))require('./legacy-party.cjs')(G,a,mode);
       else assert.ok(B.begin(G,a,mode,mode===0?i%7:mode===3?a.bonds.party[0]:7));
       // Recreate the original allies as they were frozen at join time.
-      if(a.bonds.raid.magic?.balance===121)for(const member of a.bonds.raid.team.slice(1)){
+      if([121,128].includes(a.bonds.raid.magic?.balance))for(const member of a.bonds.raid.team.slice(1)){
         const p=a.bonds.people[member.id],r=B.roster[member.id],k=1.099**p.lv;
         const scale=.85+r.apt/500+p.points/4000+p.gear*.035+p.skill*.045;
         member.hp=member.max=Math.round((r.role===1?340:210)*k*scale);

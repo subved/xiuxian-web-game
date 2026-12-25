@@ -86,9 +86,9 @@ test('星轨仅计实际出手，普攻和施法共计，灼烧独立，治疗�
   const s=worn();s.active=[1];
   const f=G.partyArts(s);f.stats.crit=0;f.factors.fill(1000);
   assert.deepEqual(f.divinity.types,[0,0,0,5]);
-  function hit(info={},cast=false){
-    f.seed=1;
-    return G.raidCast(f,{hp:8000,max:10000,atk:1000},10000,10000,!cast,info);
+  function hit(info={},cast=false,book=f){
+    book.seed=1;
+    return G.raidCast(book,{hp:8000,max:10000,atk:1000},10000,10000,!cast,info);
   }
   const step=n=>(Math.imul(n,1664525)+1013904223)>>>0;
   const direct=1000*(.94+.12*step(step(1))/4294967296);
@@ -96,13 +96,18 @@ test('星轨仅计实际出手，普攻和施法共计，灼烧独立，治疗�
   assert.equal(hit({frozen:true}).damage,0);assert.equal(f.divinity.actions,1);
   assert.equal(hit().heal,0);
   f.ember={damage:123,turns:1};
+  for(const version of [121,117,undefined]){
+    const old=structuredClone(f);old.balance=old.kit.balance=version;
+    assert.equal(hit({boss:false},true,old).damage,Math.round(direct*4.4*1.18)+123);
+  }
+  assert.match(G.starRelic.effect,/直伤 \+20%/);
   const cast=hit({boss:false},true);
-  assert.equal(cast.id,1);assert.equal(cast.damage,Math.round(direct*4.4*1.18)+123);
+  assert.equal(cast.id,1);assert.equal(cast.damage,Math.round(direct*4.4*1.20)+123);
   assert.ok(cast.notes.includes('星轨'));assert.equal(cast.heal,200);
   for(const [info,heal] of [[{ban:true},0],[{reduced:true},100],[{},200]]){
     assert.equal(hit().heal,0);assert.equal(hit().heal,0);
     const third=hit(info);
-    assert.equal(third.damage,Math.round(direct*1.18));assert.equal(third.heal,heal);
+    assert.equal(third.damage,Math.round(direct*1.20));assert.equal(third.heal,heal);
   }
 });
 test('星轨计入战力且查看面板不改存档，遇敌重计，换装不改变未完成的战斗',()=>{

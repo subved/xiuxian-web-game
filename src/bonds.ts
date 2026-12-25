@@ -1,3 +1,4 @@
+import {roundedArtsVersion} from './combat/balance';
 import {validOath} from './combat/oath';
 import {halfGuide,halfMove} from './combat/half-strike';
 import {bossGuide,bossTell,validLegend} from './combat/legend';
@@ -10,6 +11,7 @@ import * as P from './affinity/party';
 import {interludes,stories} from './affinity/stories';
 import {selectTargets} from './combat/charged';
 import {companionInfo,companionEffect} from './combat/companion';
+import {guardTactic} from './combat/round';
 
 const last=R.roster.length-1;
 const num=(v:number,max=1e14,min=0)=>Number.isSafeInteger(v)&&v>=min&&v<=max;
@@ -109,7 +111,7 @@ function validFight(m:M.Match,b:M.Bonds){
       if(m.teamDamage!==m.team.reduce((sum,u)=>sum+(u?.dealt??0),0)||m.team.length<2||
         m.difficulty!==P.trialLevel||typeof m.drill!=='boolean')return false;
     }else if(!hunt&&m.rules!==56&&m.rules!==65)return false;
-    if(!a||a.balance!==undefined&&a.balance!==117&&a.balance!==121||a.balance!==a.kit?.balance||
+    if(!a||a.balance!==undefined&&!roundedArtsVersion(a.balance)||a.balance!==a.kit?.balance||
       !num(a.sect,4,-1)||!Array.isArray(a.active)||a.active.length>3||
       !a.active.every(i=>num(i,24))||!unique(a.active)||!vec(a.cd,25,10)||!vec(a.factors,25,100000)||
       a.ember!==undefined&&(!a.ember||!num(a.ember.turns,2,1)||!num(a.ember.damage,1e12,1)))return false;
@@ -281,4 +283,4 @@ export function equip(s:M.Character&{bag:{id:number;locked:boolean;q:number;forg
   s.bag.splice(s.bag.indexOf(item),1);p.acts|=1<<12;return true;
 }
 Object.assign(globalThis,{YunBonds:{...R,...M,...C,...P,...Wall,...Letters,stories,interludes,validate,reconcile,trainingPrices,skillPrice,levelPrice,spend,equip,giftEquipment,
-  companionInfo,companionEffect,bossGuide,bossTell,halfGuide,halfMove}});
+  guardTactic,companionInfo,companionEffect,bossGuide,bossTell,halfGuide,halfMove}});

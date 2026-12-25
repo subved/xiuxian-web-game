@@ -1,3 +1,4 @@
+import {currentBalance,usesGrowthTable,type Balance} from '../combat/balance';
 import {bambooId,day,firstMeetings,meetingAt,meetingFor,roster,today} from './roster';
 export const romanceTargets={opposite:'异性',same:'同性',any:'任意'} as const;
 export interface Character {
@@ -7,7 +8,7 @@ export interface Character {
   bonds?:Bonds; romanceTarget:keyof typeof romanceTargets;
 }
 export interface Magic {
-  balance?:117|121;
+  balance?:Balance;
   divinity?:import('../combat/divinity').Divinity;
   active:number[];sect:number;factors:number[];cd:number[];
   stats?:{hp:number;atk:number;def:number;crit:number;critDmg:number};
@@ -32,6 +33,7 @@ export interface World {
   };
   rank(lv:number):string;
   legacySpells?:World['spells'];
+  spells121?:World['spells'];
   spells:{name:string;cd:number;mul:number;heal:number;stun:number;rescue?:number;opening?:number;
     execute?:number;burn?:number;kindle?:number;leech?:number;guard?:number;reflect?:number}[];
 }
@@ -99,7 +101,11 @@ export function legacyBalance(m?:Match){
 }
 // The 117 spell/guard rules are unchanged. Only encounters opened with
 // the new party table use the revised ally and boss damage coefficients.
-export const legacyParty=(m?:Match)=>!!m&&(m.magic??m.archived)?.balance!==121;
+export const legacyParty=(m?:Match)=>!!m&&!usesGrowthTable((m.magic??m.archived)?.balance);
+export function legacyOptional(m?:Match){
+  const book=m?.magic??m?.archived;
+  return !!book&&book.balance!==currentBalance;
+}
 export function create(s:Character){
   return {version:2,day:today(s.clock),hours:0,elapsed:0,serial:0,people:roster.map(()=>null as Friend|null),
     gifts:roster.slice(0,12).map(()=>1),mail:[] as Mail[],partner:-1,partners:[] as Marriage[],

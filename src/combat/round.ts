@@ -1,17 +1,18 @@
 import {halfMove,halfTargets} from './half-strike';
 import {roster,linkKinds} from '../affinity/roster';
-import {legacyParty,type Character,type World,type Unit,type Match,type Cast,type Defense} from '../affinity/model';
+import {legacyParty,legacyOptional,type Character,type World,type Unit,type Match,type Cast,type Defense} from '../affinity/model';
 import {robeHit,rescue} from './divinity';
 import {borrow,repaid,treasureHit} from './treasure';
 import {ordered,worldOrder,initiative,bossInitiative} from './initiative';
 import {starHit,starStrike,starRebound,stars,huntMove,huntOrder,huntStats,huntRounds,huntPressure,huntRage,huntPunish,huntTarget,huntCheck,ongoingHeroDamage,healing,endHuntRound,type HuntCheck} from './hunt';
-import {liftMark,syncRoots,worldContact,worldHit,prepareWorld,type WorldAction} from './world-patterns';
+import {howlBonus,rootStrike,rootExposure,liftMark,syncRoots,worldContact,worldHit,prepareWorld,type WorldAction} from './world-patterns';
 import {worldDefense,stageRaise} from './world';
 import {bosses,comboName} from './catalog';
 import {companionCast,companionEffect,signaturePercent} from './companion';
 import {bossMoves,markHealth,chargedMove,aimAt,moveHit,applyMove,thresholds,type Move} from './thresholds';
 import {surgeAt,preview,impact,strikeDamage,type Preview,type ChargeMove} from './charged';
 export {surgeAt} from './charged';
+export const guardTactic={damage:90,shield:70} as const;
 
 // Before the siege commander arrives, these are ordinary waves.
 // They cannot activate bonuses restricted to enemies of boss rank.
@@ -67,7 +68,7 @@ function loseHealth(m:Match,d:number,history:History){
 function hit(m:Match,u:Unit,n:number,history:History,swarm=false,replay=false){
   // One common multiplier for every source, including the opening combo.
   const bare=m.kind===0&&m.target===0&&m.legend?.phase&&!m.minions;
-  let d=Math.round(m.hunt?.exposed?n*1.25:bare?n*1.12:n);
+  let d=Math.round(m.hunt?.exposed?n*1.25:bare?n*((100+rootExposure(m))/100):n);
   if(swarm&&m.minions>0){const a=Math.min(d,m.minions);m.minions-=a;if(m.teamDamage===undefined)u.dealt+=a;d-=a}
   if(m.shield>0){
     const shield=Math.min(d,m.shield);m.shield-=shield;d-=shield;if(m.teamDamage===undefined)u.dealt+=shield;
@@ -376,7 +377,10 @@ function actInOrder(G:World,s:Character,m:Match,z:number,t:number,history:Histor
       // A heritage spell replaces a basic attack. It never gets the
       // signature's role multiplier, revive, shield or control as well.
       dmg=u.atk*(signature?(prior?1.55:signaturePercent(u.role)/100):1);
-      if(u.plan===2||u.plan===3){guard.guard+=Math.round(u.def*.7);dmg*=.92}
+      if(u.plan===2||u.plan===3){
+        guard.guard+=Math.round(u.def*(guardTactic.shield/100));
+        dmg*=legacyOptional(m)?.92:guardTactic.damage/100;
+      }
       if(support&&signature){heal(m,u,low,low.max*(u.plan===6?.29:.14));dmg*=.65}
       if(u.role===1){protector=u;if(signature)guard.guard+=Math.round(u.max*.24)}
       if(u.role===2&&!special){
@@ -476,7 +480,7 @@ function retaliate(m:Match,z:number,t:number,aura:number,protector:Unit|undefine
   }
   if(howl){
     if(state)state.howl=2;
-    write(m,'狼啸 · 接下来两次攻击威力 +18%');
+    write(m,'狼啸 · 接下来两次攻击威力 +'+howlBonus(m)+'%');
   }
   if(bite){
     m.bleed={slot:m.team.indexOf(target),turns:2};
@@ -485,7 +489,7 @@ function retaliate(m:Match,z:number,t:number,aura:number,protector:Unit|undefine
   }
   const attack=m.rules===75&&m.moves?m.power*(1+stageRaise(m.moves.reached,m)/100):m.power;
   for(const v of live){
-    const power=attack*(1+pressure/100)*(1+m.phase*.18)*(m.weaken?.77:1)*(1-aura)*(m.ward?.96:1)*(furious?1.18:1);
+    const power=attack*(1+pressure/100)*(1+m.phase*.18)*(m.weaken?.77:1)*(1-aura)*(m.ward?.96:1)*(furious?(100+howlBonus(m))/100:1);
     const slot=m.team.indexOf(v);
     let direct=scale&&(all||target===v)?Math.max(1,power*(all?.84:1.22)*scale-v.def):0;
     // One thunder strike replaces this target's share of the party hit.
@@ -511,7 +515,7 @@ function retaliate(m:Match,z:number,t:number,aura:number,protector:Unit|undefine
     const extra=surge?Math.round(robeHit(divinity,v.max*(m.difficulty===2?.23:.15)*mitigation,v.max)):0;
     const bleed=m.bleed&&m.team[m.bleed.slot]===v?v.max*.035:0;
     const hazard=(pattern?.realm?v.max*.02:0)+(pattern?.stalking===slot?v.max*.045:0);
-    let strike=(direct+specialHit+bleed+hazard+(z===2?v.max*.035:0)+(z>=0&&m.minions?attack*.26:0))*mitigation;
+    let strike=(direct+specialHit+bleed+hazard+(z===2?v.max*.035:0)+(z>=0&&m.minions?attack*(rootStrike(m)/100):0))*mitigation;
     const beforeHero=v.id<0&&ordered(m)&&(m.hunt?stars[m.target]!.speed:bossInitiative(z))>initiative(v.id);
     const lost=receive(m,v,t,strike,history[slot]!.hit,beforeHero,extra,check);
     if(check&&lost&&m.target===2)check.wounded=true;

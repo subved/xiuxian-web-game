@@ -62,7 +62,7 @@ test('12 种毒击按90%攻击加2%气血，老战斗继续用88%，其余招式
   assert.equal(G.monsterSkills.filter(x=>x[1].includes('毒伤')).length,12);
   for(const z of G.zones)for(let w=0;w<z.mobs.length;w++){
     const b={z:z.i,w},now=G.moveFor(b);
-    assert.deepEqual(G.moveFor({...b,fighter:{balance:121}}),now);
+    for(const balance of [121,128])assert.deepEqual(G.moveFor({...b,fighter:{balance}}),now);
     for(const fighter of [{balance:117},{}]){
       const old=G.moveFor({...b,fighter});
       if(now[1].includes('毒伤')){

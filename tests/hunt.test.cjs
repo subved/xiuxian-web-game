@@ -60,13 +60,15 @@ test('免费试阵不入账，八位首领的首次击败另得八份对应锻�
     }
   }
 });
-for(const old of [true,false])test((old?'V20.96':'V20.117')+' 八位首领跨两段后按当前一档增伤，攻击不会反推更高防御',()=>{
+for(const balance of [undefined,117,121,128])test('V20.'+(balance??96)+' 八位首领跨两段后按当前一档增伤，攻击不会反推更高防御',()=>{
+  const old=balance===undefined;
   for(const [i,id] of B.worldIds.entries()){
     const previous=B.v74WorldPower(id);
     for(const [pct,stage] of [[66,0],[65,1],[31,1],[30,2]]){
       const s=team(),m=begin(s,id,true);
       delete m.oath;delete m.legend;
       if(old){delete m.magic.balance;delete m.magic.kit.balance;m.magic.stats.critDmg+=10}
+      else m.magic.balance=m.magic.kit.balance=balance;
       for(const u of m.team){u.atk=1;u.def=0;u.hp=u.max=1e8}
       m.hp=Math.floor(m.max*pct/100);m.teamDamage=m.team[0].dealt=m.max-m.hp;
       assert.equal(m.power,Math.round(previous*1.25));
@@ -76,7 +78,7 @@ for(const old of [true,false])test((old?'V20.96':'V20.117')+' 八位首领跨两
       // First counter has no round pressure, wolf howl or charge. A dragon's
       // natural rage and the tree guardian's support still apply independently.
       const attack=m.power*[1,1.25,old?1.5:1.55][stage];
-      const extra=id===0?attack*.26:id===2?1e8*.035:0;
+      const extra=id===0?attack*(balance===128?.25:.26):id===2?1e8*.035:0;
       const expected=attack*(1+.18*m.phase)*(m.phase===2?.84*1.05:1.22*1.1)+extra;
       assert.equal(event.actors[event.reply].taken,Math.round(expected),i+' / '+pct);
       assert.deepEqual(reload(s),s);

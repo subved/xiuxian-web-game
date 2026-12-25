@@ -34,6 +34,8 @@ test('未装配也可点选全部二十五种合参与连招，解释和实战�
   p.click('#sheet [data-a=elements]');
   assert.equal(current(p),'0');assert.equal(status(p),'');
   const buttons=p.document.querySelectorAll('#phaseBook [data-a=sealPick]');
+  assert.match(p.get('.phaseRules').textContent,/相克.*法术额外直伤 \+10%，仅限前两格，灼烧不计/s);
+  assert.match(p.get('.phaseRules').textContent,/燃尽.*无灼烧可续时.*20%.*24%/s);
   assert.equal(buttons.length,25);
   assert.equal(new Set([...buttons].map(b=>b.dataset.id)).size,25);
   for(const b of buttons){

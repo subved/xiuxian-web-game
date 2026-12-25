@@ -6,7 +6,7 @@ const {G}=require('./game-ui.cjs'),B=G.Bonds;
 function sample(id){
   const low={hp:300,max:1000,guard:0,revived:true};
   const u={id,hp:id===16?800:300,max:1000,atk:200,guard:50,arts:{}};
-  const m={magic:{balance:117},team:[low,u,{hp:0}],turn:3,hp:id===14?500:800,max:1000,shield:10,
+  const m={magic:{balance:128},team:[low,u,{hp:0}],turn:3,hp:id===14?500:800,max:1000,shield:10,
     poison:1,burn:1,combo:true,weaken:1};
   const act=(kind,points=200,choice=0)=>B.companionEffect(G,m,u,low,kind,choice,points);
   return {m,u,low,act};
@@ -88,4 +88,33 @@ test('传承说明与实际结算共用整点伤害、半点回复，旧战继�
   assert.equal(blade.act(2).mul,2.8);
   delete blade.m.magic.balance;
   assert.equal(blade.act(2).mul,1+2.42*.75);
+});
+
+test('道友被动、专属与逆鳞按开战版本结算，说明使用新战数值，雪照锋芒仍为 12%',()=>{
+  for(const balance of [undefined,117,121,128]){
+    const local=id=>{
+      const x=sample(id);x.m.magic.balance=balance;
+      return x;
+    };
+    const current=balance===128;
+    for(const [id,prev,now] of [[0,12,12],[6,18,20],[9,24,25],[12,8,10],[14,13,15],[16,9,10]]){
+      const {act}=local(id);
+      assert.equal(act(0,599).mul,1);
+      assert.equal(act(0,600).mul,1+(current?now:prev)/100);
+      assert.ok(B.companionInfo(G,id).passiveText.includes('直伤提高 '+now+'%'));
+    }
+    for(const [id,prev,now] of [[1,16,15],[3,18,20],[6,16,15],[9,17,15],[10,18,20],
+      [11,12,10],[14,22,20],[16,14,15],[19,12,10]]){
+      const {act}=local(id);
+      assert.equal(act(1,1000).mul,act(1,999).mul*(1+(current?now:prev)/100));
+      assert.ok(B.companionInfo(G,id).mastery.includes('直伤提高 '+now+'%'));
+    }
+    const dragon=local(18);
+    assert.equal(dragon.act(0,600).reflect,current?.20:.22);
+    dragon.u.hp=500;assert.equal(dragon.act(0,600).reflect,0);
+    assert.match(B.companionInfo(G,18).passiveText,/反震所受伤害的 20%/);
+    const fire=local(8);
+    fire.act(2,200,1);
+    assert.equal(fire.u.arts.ember.damage,balance===undefined?69:current?68:70);
+  }
 });

@@ -1,4 +1,5 @@
 export * from './treasure';
+export * from './balance';
 export {styleGrowth,treasureGrowth} from './growth';
 import {robeHit,type Divinity} from './divinity';
 export {resetDivinity,validDivinity,relicAttack,finishAction,robeGuard,rescue} from './divinity';

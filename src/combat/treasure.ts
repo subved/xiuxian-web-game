@@ -1,3 +1,4 @@
+import {usesGrowthTable,roundedArtsVersion,type Balance} from './balance';
 import {wholeRate,halfRate} from './rounding';
 export {wholeRate,halfRate};
 
@@ -15,7 +16,7 @@ interface Echo {
   until?:number; shell?:number; ring?:number; robe?:number; face?:number;
   spent?:true; owed?:true; last?:number;
 }
-export interface Kit {balance?:117|121;artifact:number;art:Power;echo?:Echo;skin?:true;soul:boolean}
+export interface Kit {balance?:Balance;artifact:number;art:Power;echo?:Echo;skin?:true;soul:boolean}
 interface Room {turn:number;round:number;cd:number[];hp:number}
 interface Actor {atk:number;hp:number}
 interface Target {sealed?:boolean;frozen?:boolean;spell?:number;flip?:number;mirrored?:boolean;afterBoss?:boolean}
@@ -38,7 +39,7 @@ const permitted=[
 ];
 export function validTreasure(x:Kit,round:number){
   const a=x.art,i=x.artifact,e=x.echo;
-  if(x.balance!==undefined&&x.balance!==117&&x.balance!==121)return false;
+  if(x.balance!==undefined&&!roundedArtsVersion(x.balance))return false;
   if(x.skin!==undefined&&(x.skin!==true||i<0))return false;
   if(i===-1)return e===undefined&&a.form===undefined;
   // The first five legacy snapshots had no form. Preserve their remaining
@@ -49,11 +50,11 @@ export function validTreasure(x:Kit,round:number){
   }else{
     if(!valid(a.form,2)||a.ward!==undefined)return false;
     // 三雷归一 and 群猎 now freeze their final multipliers, not an intermediate.
-    const bladeCap=x.balance===121&&i===0&&a.form===2?4.32:4;
-    const strikeCap=x.balance===121&&i===3&&a.form===1?5.29:3;
+    const bladeCap=usesGrowthTable(x.balance)&&i===0&&a.form===2?4.32:4;
+    const strikeCap=usesGrowthTable(x.balance)&&i===3&&a.form===1?5.29:3;
     if(a.guard>1||a.fire>1||a.heal>1||a.shelter>1||a.shield>1||a.ring>1||
       a.blade>bladeCap||a.strike>strikeCap||a.repeat>1.2)return false;
-    if(x.balance===121&&i===0&&a.form===1){
+    if(usesGrowthTable(x.balance)&&i===0&&a.form===1){
       if(a.later===undefined||!Number.isFinite(a.later)||a.later<0||a.later>.84)return false;
     }
     if(i===1&&a.period!==(a.form===2?6:4))return false;
@@ -100,12 +101,12 @@ export function deflect(x:Kit,r:number,kind:'freeze'|'seal'|'delay'){
 // New snapshots already contain the final hit for each form. Older snapshots
 // carry the unscaled base, with rounding introduced in revision 117.
 function swordRate(a:Power,first:boolean,balance:Kit['balance']){
-  if(balance===121)return a.form===1&&!first?a.later!:a.blade;
+  if(usesGrowthTable(balance))return a.form===1&&!first?a.later!:a.blade;
   const value=a.blade*(a.form===2?3.6:first?1.8:.7);
   return balance===117?wholeRate(value):value;
 }
 function soulRate(a:Power,balance:Kit['balance']){
-  if(balance===121)return a.strike;
+  if(usesGrowthTable(balance))return a.strike;
   const value=a.strike*(a.form===1?2.3:.85);
   return balance===117?wholeRate(value):value;
 }

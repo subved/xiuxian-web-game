@@ -1035,7 +1035,7 @@ function create({G,read,travelPanel,travelScene,markSection,allyNeeds,btn,popup,
       row('金缕锦衣','专属金饰与立绘衣色',act('spend',p.style?'已穿戴':'6 勋章',500+i,'',p.style||b.medals<6)))+
       (b.party.includes(i)?heading('战术偏好')+tray(B.strategies.map((t,k)=>act('strat',t,i*10+k,b.strategy[i]===k?'sel':'')).join(''))+
         (B.usesBossPlan(read(),0)||B.usesBossPlan(read(),4)?tip('个人偏好会保留。已按首领布阵的场次，切回「战术偏好」后再开战即可使用。'):'')+
-        tip('保护队友会降低输出。破盾留招只保留专属，等敌方有盾或最后三轮再用。半血和濒危救援在释放专属时触发，救援线为 50% 和 25%。'):''));
+        tip(`护卫时自身基础伤害按 ${B.guardTactic.damage}% 计算，为目标附加自身防御 ${B.guardTactic.shield}% 的护盾。破盾留招只保留专属，等敌方有盾或最后三轮再用。半血和濒危救援在释放专属时触发，救援线为 50% 和 25%。`):''));
   }
   function shop(){
     const b=data();

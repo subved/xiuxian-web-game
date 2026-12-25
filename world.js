@@ -57,7 +57,7 @@
     {name:'乾坤戒',skill:'两仪',effect:'普攻与主动法术的直伤 +8%'}
   ];
   const starRelic=Object.freeze({name:'七曜星辰戒',skill:'星轨',slot:3,zone:1,type:5,days:14,
-    effect:'每场战斗从头计数，每出手 3 次，本次直伤 +18%，回复最大气血的 2%。基础攻击至少为已通关最高秘境中乾坤戒初始攻击的 75%。'});
+    effect:'每场战斗从头计数，每出手 3 次，本次直伤 +20%，回复最大气血的 2%。基础攻击至少为已通关最高秘境中乾坤戒初始攻击的 75%。'});
   const dropOdds={mob:100000*rewardDivisor,boss:10000*rewardDivisor};
   const tiers=[
     {name:'普通',hp:1,atk:1,drop:1,bossGear:.06,mark:'',bonus:0,cost:0},
@@ -216,7 +216,10 @@
     const slot=id<15?id%3:3+(id-15)%2;
     return {id,name,cd,mul,heal,stun,flavor,school,slot,...gradesOfArt[slot],...effects};
   });
-  const spells=legacySpells.map(sp=>({...sp,mul:Math.round(sp.mul*20)/20,heal:Combat.halfRate(sp.heal)}));
+  const spells121=legacySpells.map(sp=>({...sp,mul:Math.round(sp.mul*20)/20,heal:Combat.halfRate(sp.heal)}));
+  // Versions 117 and 121 share the original conditional bonuses.
+  const currentEffects={13:{kindle:.40},14:{burn:.45},15:{opening:.20},16:{execute:.30}};
+  const spells=spells121.map(sp=>({...sp,...currentEffects[sp.id]}));
   const schoolArts=schools.map((_,i)=>spells.filter(sp=>sp.school===i));
   const generates={金:'水',水:'木',木:'火',火:'土',土:'金'};
   const overcomes={金:'木',木:'土',土:'水',水:'火',火:'金'};
@@ -231,19 +234,20 @@
     '新施加的灼烧伤害提高 20%'
   ];
   // Cache the 15 symmetric links. No combat state lives on the descriptors.
-  function makeLink(i,j){
+  function makeLink(i,j,counter){
     const a=schools[i].element,b=schools[j].element;
     if(a===b)return {kind:'same',from:i,to:i,name:a+'行同源',effect:'威力 +5% · '+sameSchool[i],power:1.05};
     for(const [first,last,from,to] of [[a,b,i,j],[b,a,j,i]]){
       if(generates[first]===last)return {kind:'grow',from,to,name:first+'生'+last,target:last,
         effect:last+'系施法回血 3%，当回合减伤 12%',heal:.03,guard:.12};
       if(overcomes[first]===last)return {kind:'counter',from,to,name:first+'克'+last,
-        effect:'对精英和首领的法术额外直伤 +9%',damage:1.09};
+        effect:'对精英和首领的法术额外直伤 +'+counter+'%',damage:(100+counter)/100};
     }
   }
-  const links=schools.map((_,i)=>schools.map((_,j)=>Object.freeze(makeLink(i,j))));
-  function resonance(active){
-    return active.length<2?null:links[spells[active[0]].school][spells[active[1]].school];
+  const linkTable=counter=>schools.map((_,i)=>schools.map((_,j)=>Object.freeze(makeLink(i,j,counter))));
+  const links=linkTable(10),priorLinks=linkTable(9);
+  function resonance(active,table=links){
+    return active.length<2?null:table[spells[active[0]].school][spells[active[1]].school];
   }
   function studyLock(s,sp){
     if(s.lv<sp.lv)return rank(sp.lv)+'解锁';
@@ -362,7 +366,7 @@
   const marshRecovery=b=>b.z===6&&!b.vow&&dungeonBoss(b)&&b.turn>=20?(b.turn>=32?0:.5):1;
   // Only a fresh dungeon run gets the new rage step. The vow and the
   // mountain duel also reuse these boss moves but retain their own tuning.
-  const roundedArts=f=>f?.balance===117||f?.balance===121;
+  const roundedArts=f=>Combat.roundedArtsVersion(f?.balance);
   function rageBonus(z,b){
     if(z===0)return 8;
     if(b&&(!roundedArts(b.fighter)||!isDungeon(b)||b.wild))return 12;
@@ -396,7 +400,7 @@
     const id=b.tower?foe(b).id:zones[b.z].mobs[b.w];
     // Existing runs resolve by monster ID. Keep the old poison attack
     // until the next fight, including for saves without a balance marker.
-    if(kinds[id]===2&&b.fighter&&b.fighter.balance!==121)
+    if(kinds[id]===2&&b.fighter&&!Combat.usesGrowthTable(b.fighter.balance))
       return [moves[id],'毒伤额外扣除 2% 最大气血',.88,0,.02];
     return monsterSkills[id];
   }
@@ -1434,7 +1438,7 @@
     '04':['熔甲','两回合内忽略目标 30% 防御'],
     '12':['盘根','获得气血上限 5% 的生息护盾，同类盾取较高值'],
     '13':['回春','额外回复气血上限的 5%'],
-    '14':['燃尽','续燃 2 回合，每跳提高 20%，最多增至攻击的 200%。已达或超过时保留伤害'],
+    '14':['燃尽','续燃 2 回合，每跳提高 20%，最多增至攻击的 200%。已达或超过时保留伤害。无灼烧可续时，以攻击的 20% 起算，增幅后每跳 24%'],
     '23':['感电','追加攻击 105% 的雷击'],
     '24':['焰铠','当回合减伤 20%，反震所受伤害的 75%'],
     '34':['蒸腾','目标灼烧时追加攻击 140%，否则当回合减伤 18%']
@@ -1444,7 +1448,7 @@
   const pickArt=(s,b)=>s.active.find(id=>b.cd[id]===0);
   // The cap applies only to growth. Never truncate an existing stronger burn.
   const boostBurn=(tick,factor,atk)=>Math.max(1,Math.round(Math.max(tick,Math.min(tick*factor,atk*2))));
-  function weave(b,skill,p,art,a,same,low){
+  function weave(b,skill,p,art,a,same,low,current){
     const w=b.weave??={},j=skill.school;
     const note=msg=>a.notes.push(msg);
     const key=duoKey(w.last,j),combo=duos[key];
@@ -1459,7 +1463,7 @@
         case '13':art.heal+=.05;break;
         case '14':{
           // The previous tick may have just expired or been replaced by this fire spell.
-          const tick=Math.max(art.burn,b.ember?.damage||0)||p.atk*.22;
+          const tick=Math.max(art.burn,b.ember?.damage||0)||p.atk*(current ? .20 : .22);
           b.ember={damage:boostBurn(tick,1.2,p.atk),turns:2};break;
         }
         case '23':art.mul+=1.05;break;
@@ -1501,7 +1505,8 @@
     if(extra>(b.weave.shell||0)){b.weave.shell=extra;notes.push('生息护盾 '+extra)}
   }
   function castArt(s,b,m,p,skill,support,target){
-    const link=skill&&inPair(s.active,skill.id)?resonance(s.active):null,burn=b.ember?.damage||0;
+    const current=s.balance===Combat.currentBalance;
+    const link=skill&&inPair(s.active,skill.id)?resonance(s.active,current?links:priorLinks):null,burn=b.ember?.damage||0;
     if(burn){
       support.notes.push('灼烧 '+burn);
       if(--b.ember.turns===0)delete b.ember;
@@ -1546,7 +1551,7 @@
       support.notes.push(skill.flavor);
     // Resonance healing is independent of the art and sect bonuses.
     const art={mul,heal:heal+linkHeal,burn};
-    weave(b,skill,p,art,support,same,low);
+    weave(b,skill,p,art,support,same,low,current);
     if(same&&skill.school===1&&art.heal){
       const recovery=target.ban?0:target.reduced ? .5 : 1;
       const excess=Math.max(0,art.heal*recovery-(1-b.hp/p.hp));
@@ -1565,7 +1570,7 @@
     const divinity=relicFlags.some(Boolean)?{
       types:s.equip.map(g=>divine(g)?relicInfo(g).type||1:0),actions:0,casts:0,rescued:false
     }:undefined;
-    return {balance:121,stats:{atk,def,hp,crit,critDmg},active:s.active.slice(),sect:s.sect,factors,seed,
+    return {balance:Combat.currentBalance,stats:{atk,def,hp,crit,critDmg},active:s.active.slice(),sect:s.sect,factors,seed,
       ...(divinity&&{divinity}),
       kit:X.combatKit(s),stones:bonus.stones,relics:relicFlags,partner:!!s.bonds?.partners.length,
       relicBonus:0}; // Keep the snapshot format readable by older clients.
@@ -1599,8 +1604,9 @@
   // of its normal strike. Cooldown and elemental marks belong to this build,
   // never to a live pet or one of the hero's three spell slots.
   const familiarArts={active:[],sect:-1,factors:spells.map(()=>1000)};
-  const currentFamiliarArts={...familiarArts,balance:121};
-  const spellList=f=>roundedArts(f)?spells:legacySpells;
+  const currentFamiliarArts={...familiarArts,balance:Combat.currentBalance};
+  const priorFamiliarArts={...familiarArts,balance:121};
+  const spellList=f=>f.balance===Combat.currentBalance?spells:roundedArts(f)?spells121:legacySpells;
   function familiarTurn(f,b,m,p,target,aid){
     const kit=f.kit,w=kit.wild;
     if(b.turn===1){delete w.weave;delete w.ember}
@@ -1613,7 +1619,8 @@
     // A pre-existing shield protects the same body, regardless of its caster.
     if(b.weave?.shell)(room.weave??={}).shell=b.weave.shell;
     const fx={guard:1,reflect:0,notes:[]};
-    const art=castArt(roundedArts(f)?currentFamiliarArts:familiarArts,room,m,actor,skill,fx,target);
+    const caster=f.balance===Combat.currentBalance?currentFamiliarArts:roundedArts(f)?priorFamiliarArts:familiarArts;
+    const art=castArt(caster,room,m,actor,skill,fx,target);
     if(art.grow)shield(room,actor,target.ban?p.hp-b.hp+actor.hp*art.heal*.5:actor.hp*art.heal*(target.reduced?.5:1),fx.notes);
     if(room.weave){
       for(const key of ['shell','pierce'])if(room.weave[key]){
@@ -1653,7 +1660,7 @@
     }
     // Old fights keep their recorded slot effects until their next loadout.
     const d=f.divinity;
-    const direct=d?Combat.relicAttack(d,!!skill,target.boss,b.hp,p.hp,b.enemy,m.hp,aid):
+    const direct=d?Combat.relicAttack(d,!!skill,target.boss,b.hp,p.hp,b.enemy,m.hp,aid,f.balance!==Combat.currentBalance):
       target.boss&&f.relics[0]?1.35:1;
     // Only an encounter already underway before V20.78 can carry this bonus.
     if(f.relicBonus)aid.damage+=Math.round(p.atk*f.relicBonus/100);
@@ -2417,7 +2424,7 @@
     return row;
     function replay(crit){
       const stats={atk:unit,def:0,hp:unit,crit,critDmg:100};
-      const f={balance:121,stats,active:s.active,sect:s.sect,factors,kit,divinity:{types}};
+      const f={balance:Combat.currentBalance,stats,active:s.active,sect:s.sect,factors,kit,divinity:{types}};
       let damage=0,react=0,life=0,maxReact=0,maxLife=0;
       for(let sample=0;sample<samples;sample++)for(const {rounds,weight:share,boss=false,elite=false} of benchmarks){
         const weight=share/samples;
@@ -2484,7 +2491,7 @@
     [3540000,6700000,13600000,23800000],[8620000,16500000,35000000,53200000]
   ];
   const displayRecommended=(z,t=0)=>displayTargets[z][t];
-  const api={inferno:Combat.inferno,displayRating,displayStats,displayRecommended,Plans,applyPlan,routeStats,MAX,CAP,ESTATE_CAP,BAG,rank,need,ready,Road,Bonds,slots,props,qualities,pills,schools,spells,legacySpells,zones,beasts,powers,missions,missionPaid,paidCount,nextQuest,realms,
+  const api={inferno:Combat.inferno,displayRating,displayStats,displayRecommended,Plans,applyPlan,routeStats,MAX,CAP,ESTATE_CAP,BAG,rank,need,ready,Road,Bonds,slots,props,qualities,pills,schools,spells,spells121,legacySpells,zones,beasts,powers,missions,missionPaid,paidCount,nextQuest,realms,
     swapArts,artSet,artSets,useArtSet,disciplines,artsHelp,duo,duos,sameSchool,partyArts,raidGuard,raidCast,schoolArts,elementOf,resonance,studyLock,tiers,gearRates,pillRates,bossGearRate,mutations,tactics,aura,marshRecovery,rageBonus,recommended,
     roots,grades,affixes,relics,dropOdds,divine,divineCount,rollFate,reroll,refineFate,replaceFate,chooseFate,fateCost,aptitude,bonuses,score,rollRelic,toggleLock,unequip,
     realm,atGate,gates,requirements,breakthrough,chooseRole,startTrial,foe,isBoss,elite,nodeType,special,

@@ -62,8 +62,15 @@ test('树皇按活根数量回血，斩根不计伤害，断根后到下次生�
   const sealed=reload(s);
   sealed.bonds.raid.minions=3*root;sealed.bonds.raid.legend.stack=3;
   sealed.bonds.raid.team[1].plan=m.team[1].plan=0;
+  const prior=structuredClone(s),book=prior.bonds.raid.magic;
+  book.balance=book.kit.balance=121;
+  assert.match(B.bossGuide(0,0),/25%.*多受 10%/);
+  assert.match(B.bossGuide(0,0,prior.bonds.raid),/26%.*多受 12%/);
+  assert.match(B.bossTell(m).hint,/10%/);
+  logged(m,/树皇承伤 \+10%/);
   const bare=tick(s).steps[0],full=tick(sealed).steps[0];
-  assert.equal(bare.damage,Math.round(full.damage*1.12));
+  assert.equal(bare.damage,Math.round(full.damage*1.10));
+  assert.equal(tick(reload(prior)).steps[0].damage,Math.round(full.damage*1.12));
   tick(s);assert.equal(m.legend.stack,3);
 });
 
@@ -209,7 +216,7 @@ test('八位首领逐步观战与直接结算相同，旧档不补机制，拒�
 });
 test('半血反击主目标就近取五，旧战仍用原比例，末阶段增攻与树根回复尊重开战快照',()=>{
   const s=fight(0),m=s.bonds.raid;
-  assert.equal(m.magic.balance,121);
+  assert.equal(m.magic.balance,128);
   const bad=structuredClone(s);bad.bonds.raid.magic.balance=118;
   assert.equal(B.validate(bad),false);
   const prior=structuredClone(s);

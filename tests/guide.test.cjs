@@ -63,6 +63,9 @@ test('洞府设置的玩法介绍分六类，二十个主题均可查阅且初�
       assert.doesNotMatch(item.textContent,/NaN|undefined|\[object Object\]/);
       if(item.dataset.topic==='zones')assert.doesNotMatch(item.textContent,/配装试算|试算配装|每档十轮|模拟秘境/);
       if(['party','boss','hunt','wall'].includes(item.dataset.topic))assert.equal(button.textContent,'组队');
+      if(item.dataset.topic==='study')assert.match(item.textContent,/前两格相克.*法术额外直伤 \+10%.*灼烧不计/);
+      if(item.dataset.topic==='party')assert.match(item.textContent,/护卫主角或护卫危者.*基础伤害按 90%.*防御的 70%/);
+      if(item.dataset.topic==='relic')assert.match(item.textContent,/两仪.*直伤 \+8%.*星轨.*直伤 \+20%.*回复最大气血的 2%/s);
       topics.add(item.dataset.topic);
     }
   }
@@ -220,7 +223,8 @@ test('洞府设置展示与发布版本一致的摘要，更新按版本倒序�
   const versions=records.map(note=>note.querySelector('span').textContent);
   assert.equal(new Set(versions).size,versions.length);
   assert.deepEqual(versions,[...versions].sort((a,b)=>b.localeCompare(a,'en',{numeric:true})));
-  assert.match(current.textContent,/剑气长城.*取消普通难度.*血月围城.*战斗动画.*九组音效.*同袍.*赤月剑魁/s);
+  assert.match(current.textContent,/26 项数值调整.*火莲劫.*45%.*逆鳞.*20%.*七曜星辰戒.*20%.*150%.*下一场生效/s);
+  assert.match(records[versions.indexOf('V20.127')].textContent,/剑气长城.*取消普通难度.*血月围城.*战斗动画.*九组音效.*同袍.*赤月剑魁/s);
   assert.match(records[versions.indexOf('V20.126')].textContent,/炼狱十境.*破印抵雷.*绝技动画.*下一轮炼狱/s);
   assert.match(records[versions.indexOf('V20.125')].textContent,/剑气长城.*血月围城.*夺营即返.*连破两营.*赤月剑魁/s);
   assert.match(records[versions.indexOf('V20.124')].textContent,/组队与剑气长城.*夺鼓.*300 灵果.*长城守剑人/s);

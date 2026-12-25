@@ -17,7 +17,7 @@ export function validDivinity(d:Divinity|undefined,slots:boolean[],turn:number){
 // Read both health bars before healing. Only the direct part is multiplied;
 // the caller adds damage from burn, companions and the rest of the party.
 export function relicAttack(d:Divinity,skill:boolean,boss:boolean,hp:number,max:number,enemy:number,total:number,
-  aid:{damage:number;healing:number;notes:string[]}){
+  aid:{damage:number;healing:number;notes:string[]},legacyStar=false){
   const [blade,,jade,ring]=d.types;
   let bonus=0;
   if(blade===1&&boss)bonus=35;
@@ -32,7 +32,7 @@ export function relicAttack(d:Divinity,skill:boolean,boss:boolean,hp:number,max:
   if(ring===1)bonus+=8;
   if(ring===2)aid.damage=Math.round(aid.damage*1.4);
   if(ring===3&&skill&&d.casts%4===0){bonus+=35;aid.notes.push('南明')}
-  if(ring===5&&(d.actions+1)%3===0){bonus+=18;aid.healing+=.02;aid.notes.push('星轨')}
+  if(ring===5&&(d.actions+1)%3===0){bonus+=legacyStar?18:20;aid.healing+=.02;aid.notes.push('星轨')}
   return 1+bonus/100;
 }
 export function finishAction(d:Divinity,skill:boolean,active:number[],cd:number[],notes:string[]){

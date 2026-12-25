@@ -130,9 +130,14 @@ test('不同境界、战丹、词条、套装和神装的组合搜索与穷举�
 test('玄甲丹到期后再按一键穿戴，重新计算推荐并关闭过期的搭配预览',()=>{
   const r=rng(77),s=role(70);s.active=[3,6,1];s.known.fill(5);s.clears.fill(1);
   s.equip=G.slots.map((_,i)=>G.makeGear(s,7,i,4,r));const g=G.makeGear(s,7,1,4,r);G.keep(s,g);
-  assert.equal(G.gearPreview(s,g).delta,-4322);
+  assert.equal(G.resonance(s.active).damage,1.10);
+  const swap=s.equip.slice();swap[g.slot]=g;
+  const difference=()=>G.displayStats(s,swap).power-G.displayStats(s).power;
+  assert.equal(difference(),-4290);
+  assert.equal(G.gearPreview(s,g).delta,difference());
   s.paths.effects[4]=s.clock+2000;
-  assert.equal(G.gearAdvice(s).gain,4754);
+  assert.equal(difference(),4800);
+  assert.equal(G.gearAdvice(s).gain,difference());
   const p=inventory(s);assert.ok(p.dot());p.click('#sheet [data-a="gearPlan"]');
   assert.ok(p.get('#popup').open);p.step(3000);
   assert.ok(!p.get('#popup').open);assert.ok(!p.dot());assert.equal(p.get('.gearAdvice'),null);

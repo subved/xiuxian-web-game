@@ -37,7 +37,7 @@ test('同源只影响前两格，灵刺限额、雷印提前破防、碎冰和�
   assert.equal(fire.ember.damage,Math.round(unit.atk*(Math.round(G.spells[14].burn*fire.factors[14]/10*1.2+1e-8)/100)));
   const metal=book([16,2,0]);
   assert.ok(G.raidCast(metal,unit,5000,10000,false).notes.includes('决胜'));
-  assert.equal(G.resonance([0,1]).power,1.05);assert.equal(G.resonance([0,3]).damage,1.09);
+  assert.equal(G.resonance([0,1]).power,1.05);assert.equal(G.resonance([0,3]).damage,1.10);
 });
 test('流光不改变技能冷却，盘根不叠盾，反复续燃有上限',()=>{
   const book=G.partyArts(caster([1,10,0]));cast(book);cast(book);
@@ -88,6 +88,43 @@ test('旧雷狱战斗保留原始属性，大荒泽久战时敌方回复和护�
   x.turn=31;delete x.ward;x.enemy=G.foe(x).hp;G.beat(t,()=>.5);
   assert.equal(x.ward,undefined);assert.equal(G.marshRecovery(reload(t).run),0);
   x.turn=33;const hp=x.enemy,e=G.beat(t,()=>.5);assert.equal(x.enemy,Math.max(0,hp-e.damage));
+});
+test('新战条件增伤、相克和燃尽按整五档生效，旧快照仍按开战时的档位结算',()=>{
+  const u={...unit,atk:1000};
+  for(const version of [128,121,117,undefined]){
+    const current=version===128;
+    function book(ids){
+      const f=G.partyArts(caster(ids));
+      if(!current)f.balance=f.kit.balance=version;
+      f.factors.fill(1000);
+      return f;
+    }
+    const damage=(id,hp,burn=false)=>{
+      const f=book([id]);
+      if(burn)f.ember={damage:100,turns:1};
+      return G.raidCast(f,u,hp,10000,false).extra;
+    };
+    const near=(v,expected)=>assert.ok(Math.abs(v-expected)<1e-7,version+' · '+v+' / '+expected);
+    const wind=version?2400:2420,fire=version?2900:2920;
+    near(damage(15,5000),wind);
+    near(damage(15,5001),wind*(current?1.20:1.22));
+    near(damage(16,5001),4350);
+    near(damage(16,5000),4350*(current?1.30:1.32));
+    near(damage(13,5000),fire);
+    // The existing tick and the first fire mark explosion stay outside the bonus.
+    near(damage(13,5000,true),100+350+fire*(current?1.40:1.42));
+    const fireLotus=book([14]);cast(fireLotus,u);
+    assert.deepEqual(fireLotus.ember,{damage:current?450:460,turns:2});
+    for(const info of [{boss:true},{boss:false,elite:true}]){
+      const counter=G.raidCast(book([0,3]),u,9000,10000,false,info);
+      near(counter.extra,1550*(current?1.10:1.09));
+      assert.equal(counter.arts.link.damage,current?1.10:1.09);
+      assert.match(counter.arts.link.effect,current?/\+10%/:/\+9%/);
+    }
+    const empty=book([3,13]);cast(empty,u);
+    assert.ok(cast(empty,u).notes.includes('燃尽'));
+    assert.deepEqual(empty.ember,{damage:current?240:264,turns:2});
+  }
 });
 test('燃尽只封顶增幅，低伤正常增长，达到上限或超限时只刷新两回合',()=>{
   const u={...unit,atk:1000};

@@ -1,6 +1,9 @@
 /* Generated from src/dungeon.ts by npm run build. */
 (function() {
   "use strict";
+  const currentBalance = 128;
+  const usesGrowthTable = (v) => v === 121 || v === currentBalance;
+  const roundedArtsVersion = (v) => v === 117 || usesGrowthTable(v);
   const wholeRate = (value) => Math.round(value * 100 + 1e-8) / 100;
   const halfRate = (value) => Math.round(value * 200 + 1e-8) / 200;
   const cycle = (e, n) => {
@@ -46,7 +49,7 @@
   function validTreasure(x, round) {
     var _a, _b;
     const a = x.art, i = x.artifact, e = x.echo;
-    if (x.balance !== void 0 && x.balance !== 117 && x.balance !== 121) return false;
+    if (x.balance !== void 0 && !roundedArtsVersion(x.balance)) return false;
     if (x.skin !== void 0 && (x.skin !== true || i < 0)) return false;
     if (i === -1) return e === void 0 && a.form === void 0;
     if (a.form === void 0) {
@@ -54,10 +57,10 @@
       if (i === 4) return Number.isFinite(a.ward);
     } else {
       if (!valid$2(a.form, 2) || a.ward !== void 0) return false;
-      const bladeCap = x.balance === 121 && i === 0 && a.form === 2 ? 4.32 : 4;
-      const strikeCap = x.balance === 121 && i === 3 && a.form === 1 ? 5.29 : 3;
+      const bladeCap = usesGrowthTable(x.balance) && i === 0 && a.form === 2 ? 4.32 : 4;
+      const strikeCap = usesGrowthTable(x.balance) && i === 3 && a.form === 1 ? 5.29 : 3;
       if (a.guard > 1 || a.fire > 1 || a.heal > 1 || a.shelter > 1 || a.shield > 1 || a.ring > 1 || a.blade > bladeCap || a.strike > strikeCap || a.repeat > 1.2) return false;
-      if (x.balance === 121 && i === 0 && a.form === 1) {
+      if (usesGrowthTable(x.balance) && i === 0 && a.form === 1) {
         if (a.later === void 0 || !Number.isFinite(a.later) || a.later < 0 || a.later > 0.84) return false;
       }
       if (i === 1 && a.period !== (a.form === 2 ? 6 : 4)) return false;
@@ -105,12 +108,12 @@
     return true;
   }
   function swordRate(a, first, balance) {
-    if (balance === 121) return a.form === 1 && !first ? a.later : a.blade;
+    if (usesGrowthTable(balance)) return a.form === 1 && !first ? a.later : a.blade;
     const value = a.blade * (a.form === 2 ? 3.6 : first ? 1.8 : 0.7);
     return balance === 117 ? wholeRate(value) : value;
   }
   function soulRate(a, balance) {
-    if (balance === 121) return a.strike;
+    if (usesGrowthTable(balance)) return a.strike;
     const value = a.strike * (a.form === 1 ? 2.3 : 0.85);
     return balance === 117 ? wholeRate(value) : value;
   }
@@ -494,7 +497,7 @@
     if (d === void 0) return true;
     return !!d && Array.isArray(d.types) && d.types.length === 4 && d.types.every((k, i) => Number.isInteger(k) && k >= 0 && (k <= 4 || i === 3 && k === 5) && !!k === slots[i]) && Number.isSafeInteger(d.actions) && d.actions >= 0 && d.actions <= turn && Number.isSafeInteger(d.casts) && d.casts >= 0 && d.casts <= d.actions && typeof d.rescued === "boolean" && (!d.rescued || d.types[2] === 3);
   }
-  function relicAttack(d, skill, boss, hp2, max, enemy, total, aid) {
+  function relicAttack(d, skill, boss, hp2, max, enemy, total, aid, legacyStar = false) {
     const [blade, , jade, ring] = d.types;
     let bonus = 0;
     if (blade === 1 && boss) bonus = 35;
@@ -513,7 +516,7 @@
       aid.notes.push("南明");
     }
     if (ring === 5 && (d.actions + 1) % 3 === 0) {
-      bonus += 18;
+      bonus += legacyStar ? 18 : 20;
       aid.healing += 0.02;
       aid.notes.push("星轨");
     }
@@ -774,6 +777,7 @@
   const Combat = /* @__PURE__ */ Object.freeze(/* @__PURE__ */ Object.defineProperty({
     __proto__: null,
     borrow,
+    currentBalance,
     deflect,
     finishAction,
     halfRate,
@@ -790,11 +794,13 @@
     rescue,
     resetDivinity,
     robeGuard,
+    roundedArtsVersion,
     shadowRate,
     styleGrowth,
     treasureGrowth,
     treasureHit,
     treasureSupport,
+    usesGrowthTable,
     validDivinity,
     validInferno,
     validTreasure,

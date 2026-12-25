@@ -865,7 +865,7 @@ function create(rewardDivisor=1){
   // Copy just the combat values, never live references to gear, pets or timers.
   function combatKit(s){
     const x=s.paths,id=x.companion,p=x.pets[id];
-    return {balance:121,companion:id,pet:petAttack(s),grown:!!(p?.evo&&p.lv>=20),
+    return {balance:root.YunCombat.currentBalance,companion:id,pet:petAttack(s),grown:!!(p?.evo&&p.lv>=20),
       ...(p?.wild&&{wild:{id:p.wild.id,mob:p.wild.mob,spell:p.wild.spell,cd:0}}),
       style:x.style,mastered:x.mastery[x.style]>=8,origin:resonantSet(s),passive:styleStats(s),
       ...(x.relicBook?.skins?.[x.artifact]&&{skin:true}),

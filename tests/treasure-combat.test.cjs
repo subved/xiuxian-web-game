@@ -202,7 +202,7 @@ test('组队中途读档保留器灵计数，切换法宝不干扰本场，伪�
 test('旧战沿用原剑气、兽魂和器影精度，重开后使用新数值',()=>{
   const s=hero(0,1);assert.equal(G.start(s,0),'');
   const f=s.run.fighter;
-  assert.equal(f.kit.balance,121);
+  assert.equal(f.kit.balance,128);
   const bad=structuredClone(s);
   delete bad.run.fighter.kit.art.later;
   assert.throws(()=>reload(bad));

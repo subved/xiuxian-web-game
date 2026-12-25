@@ -1466,7 +1466,7 @@ function elementHelp(id){
     <div class="desc"><strong>同源</strong>同系两门功法威力提高 5%，已计入面板。另有各系专长。</div>
     ${G.sameSchool.map((effect,i)=>`<div class="artsRule">${elementBadge(i)}<span>${effect}</span></div>`).join('')}
     <div class="desc"><strong>相生</strong>金生水、水生木、木生火、火生土、土生金。受生一方施法时回复气血上限的 3%，当回合减伤 12%。</div>
-    <div class="desc"><strong>相克</strong>金克木、木克土、土克水、水克火、火克金。两门功法对精英和首领的额外直接伤害提高 9%，灼烧不计。</div>
+    <div class="desc"><strong>相克</strong>金克木、木克土、土克水、水克火、火克金。${G.resonance([0,3]).effect}，仅限前两格，灼烧不计。</div>
     <h4>三格连招 · ${selected.length} 种可用</h4>
     <p class="jNote">对同一敌人先后施放两系功法即可触发，顺序不限，普攻不打断。换敌清除剑影、印记与护盾，冷却保留。</p>
     ${rows.map(([key,pair])=>`<div class="artsRule${selected.includes(pair)?' enabledArt':''}">

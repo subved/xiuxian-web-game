@@ -80,6 +80,7 @@ test('仙盟与培养共用传承，切换不影响已开始的首领战、战�
   const skill=B.companionInfo(G,id,1);
   p.click('upgrade',id);
   assert.ok(popup(p).textContent.includes(skill.name));
+  assert.match(popup(p).textContent,/护卫时自身基础伤害按 90%.*防御 70% 的护盾/);
   p.click('strat',id*10+5);p.click('spend',id);p.click('arts',id);
   assert.equal(options(p)[1].getAttribute('aria-pressed'),'true');
   const b=p.state().bonds;

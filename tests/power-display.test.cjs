@@ -78,7 +78,9 @@ test('一键穿戴拦住旧算法误选，反向换装时优标、预览、实�
   const g=G.makeGear(s,6,0,3,r);G.keep(s,g);
   const candidate=G.gearPreview(s,g);
   assert.equal(G.stats(s,candidate.gear).power-G.stats(s).power,1191);
-  assert.equal(candidate.delta,-11078);
+  assert.equal(G.resonance(s.active).damage,1.10);
+  assert.equal(candidate.delta,-11092);
+  assert.equal(candidate.delta,shown(s,candidate.gear)-shown(s));
   const reject=play(s),before=structuredClone(s);
   assert.equal(G.gearAdvice(s).gain,0);assert.equal(G.equipAll(s),0);assert.deepEqual(s,before);
   reject.click('#nav-bag');
@@ -87,7 +89,7 @@ test('一键穿戴拦住旧算法误选，反向换装时优标、预览、实�
   reject.click('#sheet [data-a="best"]');assert.deepEqual(reject.state().equip,s.equip);
   const original=s.equip[0];assert.equal(G.equip(s,g.id),'');
   const advice=G.gearAdvice(s);
-  assert.equal(advice.gain,11078);assert.equal(advice.top[0],original);
+  assert.equal(advice.gain,-candidate.delta);assert.equal(advice.top[0],original);
   const u=play(s),doc=u.document;u.click('#nav-bag');
   assert.equal(doc.querySelector('#nav-bag .dot').hidden,false);
   const label='战力 +'+fmt(advice.gain);
