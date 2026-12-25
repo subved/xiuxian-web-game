@@ -301,6 +301,7 @@ function mountViews(){
   FX=window.YunPresentation?.create({get:()=>({state:s,view,modal,paused,world:view==='bonds'?Y?.watchingWorld():null}),btn,icon,pet:i=>J.buddyPic(i),popup,notify,forgeNotice,toggle,close,G});
   Y=window.YunFriends?.create({G,fxPrefs,cultivate,read:()=>s,travelPanel,travelScene,markSection,allyNeeds,btn,popup,close,notify,safe,n,openView,save,
     onAllyRite:(...args)=>FX?.allyRite?.(...args),
+    wallAudio:(...args)=>FX?.wallAudio?.(...args),
     onWorldRound:(...args)=>FX?.worldRound(...args),
     key:KEY,returnTower:()=>J.jump(8),active:()=>view==='bonds'&&!paused&&!replayQueue.length&&!document.hidden&&!el.open});
   menu=[['home','洞府',4],['zones','历练',5],...(Y?[['party','组队',0]]:[]),['journey','万象',3],...(Y?[['bonds','仙缘',0]]:[]),['bag','行囊',6],['sect','宗门',7],['spells','功法',15]];

@@ -314,7 +314,7 @@ function create(rewardDivisor=1){
     ['纸上春秋','收到三位挚友的短笺并续写结局',s=>s.bonds?.memories?.slice(0,3).every(v=>v>=4)],
     ['七宿星君','击败全部七宿 · 佩戴时显示星曜头像框',s=>s.bonds?.hunts?.wins===127],
     ['长城守剑人','在百兽叩关和悬剑压城中各守城斩帅一次',s=>s.bonds?.wall?.wins===3],
-    ['赤月剑魁','在两种战况下各完成一次血月围城斩帅',s=>s.bonds?.wall?.moonWins===3]
+    ['赤月剑魁','在两种战况下各连破两营并斩帅一次',s=>(s.bonds?.wall?.chainWins??s.bonds?.wall?.moonWins)===3]
   ];
   const scenery=[
     ['松间灯','檐下双灯 · 琥珀头像框',450000],

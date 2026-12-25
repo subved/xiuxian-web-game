@@ -10,7 +10,7 @@ const scope=globalThis as unknown as {
   onmessage:(e:MessageEvent<Request>)=>void;
 };
 // Reuse the same versioned scripts as the foreground. postMessage clones the save.
-scope.importScripts('treasures.js?v=v20.126','paths.js?v=v20.126','road.js?v=v20.126','dungeon.js?v=v20.126','bonds.js?v=v20.126','wild-combat.js?v=v20.126','wild.js?v=v20.126','furnace.js?v=v20.126','world.js?v=v20.126');
+scope.importScripts('treasures.js?v=v20.127','paths.js?v=v20.127','road.js?v=v20.127','dungeon.js?v=v20.127','bonds.js?v=v20.127','wild-combat.js?v=v20.127','wild.js?v=v20.127','furnace.js?v=v20.127','world.js?v=v20.127');
 scope.onmessage=({data})=>{
   try {
     const {state,now,offline}=data;

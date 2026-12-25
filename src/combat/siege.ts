@@ -10,7 +10,7 @@ export const siegeMoon={bonus:200,second:4,loss:25,turns:[6,9]} as const;
 
 export interface SiegePlan {
   realm:number; w:number; aim:number; out:number[]; aid:string;
-  chain?:boolean; hard?:boolean;
+  chain?:boolean;
 }
 export interface SiegeFrame {
   t:number;wall:number;hp:number; // Remaining boss HP as an integer percentage, 100 before round 6.
@@ -27,13 +27,13 @@ export type SiegeResult=ReturnType<typeof simulateSiege>;
 
 // Neither equipment changes nor the number of party members change these
 // budgets. The realm is frozen at the first challenge of the week.
-export function siegeStats(G:World,realm:number,hard=false){
+export function siegeStats(G:World,realm:number){
   const lv=realm*9,base=G.Road.rankPower(lv);
   const force=(26+2.5*lv)*base;
   const near=(x:number,n:number)=>Math.round(x/n)*n;
   const hp=near(force*340,100),camp=near(force*22,50);
   return {
-    hp:hard?hp*(100+siegeMoon.bonus)/100:hp,camp,secondCamp:hard?camp*siegeMoon.second:camp,
+    hp:hp*(100+siegeMoon.bonus)/100,camp,secondCamp:camp*siegeMoon.second,
     foot:near(force*4,10),ram:near(force*6,10),
     power:near(base*100,5),guard:near(base*50,5)
   };
@@ -73,7 +73,7 @@ function fight(G:World,s:Character,m:Match,t:number,tactic:string[],where:string
 // Compute the complete bounded timeline from one isolated combat snapshot.
 // The owner persists the frames and handles presentation and settlement.
 export function simulateSiege(G:World,s:Character,plan:SiegePlan){
-  const {realm,w,aim,out,aid,chain,hard}=plan,b=s.bonds!,stats=siegeStats(G,realm,hard);
+  const {realm,w,aim,out,aid,chain}=plan,b=s.bonds!,stats=siegeStats(G,realm);
   const {team,magic}=prepareParty(G,s,b.party,b.party.map(i=>b.strategy[i]!));
   const camp=siegeMissions[aim]!,other=siegeMissions[1-aim]!,boss=siegeBosses[w]!;
   const home=team.filter(u=>!out.includes(u.id)),away=team.filter(u=>out.includes(u.id));
@@ -179,7 +179,7 @@ export function simulateSiege(G:World,s:Character,plan:SiegePlan){
       spent=true;flag='swords';subject='剑气长城 · 万剑归宗';
       events.push('十柄阵剑齐鸣，万千剑影直取妖帅。');counter(25);
     }
-    if(hard&&commander&&siegeMoon.turns.some(turn=>turn===t)){
+    if(commander&&siegeMoon.turns.some(turn=>turn===t)){
       const camps=second?0:capture?1:2;
       const volley=camps*siegeMoon.loss;
       hit(3,volley);

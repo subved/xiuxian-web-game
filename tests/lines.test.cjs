@@ -34,6 +34,8 @@ function request(pathname,destination='image',extra={}){
 test('换线只允许本站公开首页、带指纹的包、游戏图片和洗练短曲，测速、登录及账户数据保持原请求',()=>{
   const classify=(...args)=>common.assetKind(request(...args),common.sites[0]);
   assert.equal(classify('/art/pet-wash.mp3',''),'audio');
+  assert.equal(classify('/art/wall-battle.mp3',''),'audio');
+  assert.equal(classify('/art/wall-battle.mp3?v=1',''),undefined);
   for(const url of ['/art/unknown.mp3','/art/pet-wash.mp3?key=1','https://example.com/art/pet-wash.mp3'])
     assert.equal(classify(url,''),undefined);
   assert.equal(classify('/art/pet-wash.mp3','',{headers:new Headers({Range:'bytes=1-4'})}),undefined);

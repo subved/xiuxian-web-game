@@ -72,29 +72,43 @@
 .wcStage:before,.wcStage:after{pointer-events:none;content:"";position:absolute;inset:67% 0 0;z-index:-1}
 .wcStage:before{background:linear-gradient(#799a93,#1a3c44 15%,#122835);border-top:2px solid #bca476}
 .wcStage:after{background:repeating-linear-gradient(transparent 0 14px,#94bdaf22 15px,transparent 16px),repeating-linear-gradient(90deg,transparent 0 42px,#94bdaf33 43px,transparent 44px);transform:perspective(90px) rotateX(30deg) scale(1.4);transform-origin:50% 0}
-.wcTags{position:absolute;top:8px;left:8px;right:8px;z-index:2;white-space:nowrap}
+.wcTags{position:absolute;top:8px;left:8px;right:8px;z-index:6;white-space:nowrap}
 .wcTags>span{border-radius:5px;color:#ffeac3;border:1px solid #dab8868f;background:#0b2931ca;padding:2px 7px;font-size:12px}
 .wcAlert{position:absolute;left:0;right:0;top:23%;text-align:center;z-index:3;font:700 clamp(16px,4vw,23px)/1.45 var(--serif);color:#ffedb8;letter-spacing:1px;text-shadow:0 1px 4px #142435,0 1px 12px #082224,0 0 17px #141924}
-.wcGround{position:absolute;inset:0}
-.wcFighter{display:block;position:absolute;aspect-ratio:1;width:17%;bottom:4%;z-index:1;isolation:isolate}
-.wcFighter:before{position:absolute;content:"";bottom:2%;left:18%;right:18%;height:10%;background:#061a20a1;filter:blur(1px);border-radius:50%;z-index:-1}
-.wcDot{display:block;width:100%;height:100%;background-position:var(--wcX) var(--wcY);background-repeat:no-repeat;image-rendering:pixelated}
-.wcFighter.wcSlot0{left:23%;bottom:10%;width:19%}
-.wcSlot1{left:8%;bottom:23%;z-index:0}
-.wcSlot2{left:12%;bottom:5%}
-.wcSlot3{left:0;bottom:13%}
-.wcSlot4{left:19%;bottom:23%;z-index:0}
-.wcAlly.fallen .wcDot{filter:grayscale(1);opacity:.35;transform:translateY(32%) rotate(-70deg)}
+/* 城头交锋。角色、兵器和命中文字分层，战场坐标随窗口缩放。 */
+.wcGround,.wcEffects{position:absolute;inset:0;pointer-events:none;z-index:1}
+.wcEffects{z-index:2}
+.wcFighter{display:block;position:absolute;aspect-ratio:1;width:17%;z-index:1;isolation:isolate}
+.wcFighter:before{position:absolute;content:"";bottom:2%;left:18%;right:18%;height:10%;background:#061a20a1;border-radius:50%;z-index:-1}
+.wcDot{display:block;width:100%;height:100%;background-position:var(--wcIdle);background-repeat:no-repeat;image-rendering:pixelated}
+.wcSlot0{--wcX:19%;--wcY:6%;--wcDir:-5deg;--wcQi:#ffdb78}
+.wcSlot1{--wcX:2%;--wcY:23%;--wcDir:11deg;--wcQi:#8afffa}
+.wcSlot2{--wcX:1%;--wcY:2%;--wcDir:-11deg;--wcQi:#99f9ca}
+.wcSlot3{--wcX:11%;--wcY:13%;--wcDir:5deg;--wcQi:#a4d5ff}
+.wcSlot4{--wcX:17%;--wcY:28%;--wcDir:9deg;--wcQi:#ffe6a2}
+.wcAlly{left:var(--wcX);bottom:var(--wcY);--wcReach:34%}
+.wcFighter.wcSlot0{--wcReach:61%;width:23%;z-index:4}
+.wcSlot1,.wcSlot4{z-index:0}
+.wcAlly.fallen .wcDot,.wcAlly.falling .wcDot{background-position:var(--wcPain);opacity:.42;transform:translate(-6%,27%) rotate(-66deg)}
 .wcLife{position:absolute;bottom:-2px;left:24%;right:24%;height:3px;box-shadow:0 0 0 1px #0a272ebb;background:#0d272f}
 .wcLife i{background:#8ce4c5}
-.wcBoss{width:29%;right:1%;bottom:12%}
-.wcFoe,.wcBoar,.wcVisitor{width:16%;left:calc(45% + var(--wcPos)*8%);bottom:calc(20% - var(--wcPos)*3.5%)}
-.wcFoe{width:14%;left:calc(52% + var(--wcPos)*5.6%);bottom:calc(25% - var(--wcPos)*5%)}
-.wcBoar{left:calc(37% + var(--wcPos)*10%);bottom:calc(2% + var(--wcPos)*4%)}
-.wcVisitor{width:13%;left:calc(36% + var(--wcPos)*7%);bottom:calc(2% + var(--wcPos)*4%)}
-.wcVisitor.animal,.wcBoar.turnback{transform:scaleX(-1)}
-.wcDamage{position:absolute;top:39%;right:6%;z-index:4;font:700 18px var(--serif);color:#ffe6a5;text-shadow:0 1px 4px #421307,0 2px 8px #24160a;animation:wcNumber 1s ease-out both}
-.wcDamage.wcLoss{right:auto;left:11%;color:#ffb894}
+.wcBoss{width:30%;right:.5%;bottom:12%;z-index:0}
+.wcFoe,.wcBoar,.wcVisitor,.wcRaider{--wcLag:calc(var(--wcPos)*48ms)}
+.wcFoe,.wcBoar{width:16%;left:calc(48% + var(--wcPos)*8%);bottom:calc(24% - var(--wcPos)*6%);z-index:2}
+.wcBoar{width:18%;bottom:calc(1% + var(--wcPos)*3%);left:calc(40% + var(--wcPos)*11%);z-index:5}
+.wcVisitor{width:15%;left:calc(34% + var(--wcPos)*8%);bottom:calc(1% + var(--wcPos)*3%);z-index:5}
+.wcVisitor.animal .wcDot,.wcBoar.turnback .wcDot{transform:scaleX(-1)}
+.wcRaider{left:calc(56% + var(--wcPos)*8%);bottom:45%;width:11%;z-index:0}
+.wcRaider .wcDot,.wcSentry .wcDot{background-position:var(--wcSwing)}
+.wcRay{position:absolute;left:calc(var(--wcX) + 15%);bottom:calc(var(--wcY) + 13%);width:27%;height:3px;transform:rotate(var(--wcDir));transform-origin:0 50%;background:linear-gradient(90deg,transparent,var(--wcQi),#fff);color:var(--wcQi);border-radius:50%;z-index:3}
+.wcRay.wcSlot0{left:42%;bottom:24%;height:5px;width:32%;z-index:6}
+.wcSlash{position:absolute;width:42%;height:40%;left:37%;bottom:12%;z-index:7;color:#74fff1}
+.wcStage.wcAlt .wcSlash{color:#ffe191}
+.wcStage:not(.wcLite) .wcRay{box-shadow:0 0 8px currentColor}
+.wcStage:not(.wcLite) .wcSlash{filter:drop-shadow(0 0 4px currentColor)}
+.wcDamage{--wcAt:var(--wcImpact);position:absolute;top:41%;right:7%;font:700 clamp(17px,4vw,23px) var(--serif);color:#ffeb9e;text-shadow:0 2px 4px #421307}
+.wcDamage.wcKills{--wcAt:.78s;top:51%;right:15%;color:#ffefbf}
+.wcDamage.wcLoss{right:auto;left:11%;color:#ffb894;--wcAt:1010ms}
 .wcSwords{justify-content:center;gap:4px;margin:10px 0 6px;color:#216458;font-size:13px}
 .wcSwords>i{height:20px;width:10px;background:#b6c2b7}
 .wcSwords>i.lit{background:#bd7b2d}
@@ -102,28 +116,72 @@
 .wcBrief{min-height:98px;margin:7px 0}
 .wcBrief strong{color:#8b361e}
 .wcLive .wcLine{margin-top:4px}
-.wcSwordRain{position:absolute;inset:0;pointer-events:none;z-index:3}
-.wcSwordRain>i{position:absolute;width:10px;height:85px;top:24%;background:linear-gradient(#9ffae0,#fffeeb 26%,#aefdf0 65%,#fff7ce);animation:wcDrop .63s ease-in both}
-.wcStage:not(.wcStill) .wcAlert{animation:wcLift 1s ease-out both}
-.wcStage:not(.wcStill) .wcAlly:not(.fallen) .wcDot{animation:wcBlade .7s var(--wcLag) ease-out both,wcPose .7s var(--wcLag) steps(1) both}
-.wcStage:not(.wcStill) .wcBoss .wcDot{animation:wcHurt .42s .41s steps(1) both}
-.wcStage:not(.wcStill) .wcFoe.defeated,.wcStage:not(.wcStill) .wcBoar.stopped{animation:wcFall .87s both}
-.wcStage:not(.wcStill) .wcFoe.ram,.wcStage:not(.wcStill) .wcBoar:not(.stopped){animation:wcRam .9s ease-out both}
-.wcStage:not(.wcStill) .wcBoar.turnback{animation:wcCharge .9s ease-out both}
-.wcStage:not(.wcStill) .wcVisitor{animation:wcTunnel .75s ease-out both}
-.wcStage.wcHit .wcGround{animation:wcHit .28s .48s ease-out both}
-@keyframes wcNumber{0%,20%,100%{opacity:0}38%,82%{opacity:1}30%{transform:translateY(6px) scale(.8)}100%{transform:translateY(-16px)}}
-@keyframes wcLift{0%{opacity:.1;transform:translateY(-6px)}25%,70%{opacity:1;transform:scale(1.04)}100%{opacity:1;transform:scale(1)}}
-@keyframes wcBlade{0%,100%{transform:none}28%,50%{transform:translateX(12%)}}
-@keyframes wcPose{0%,100%{background-position:var(--wcX) var(--wcY)}22%,58%{background-position:calc(var(--wcX) + var(--wcStep)) var(--wcY)}}
-@keyframes wcHurt{0%,100%{background-position:var(--wcX) var(--wcY)}24%,61%{background-position:100% var(--wcY);filter:brightness(1.6)}}
-@keyframes wcRam{0%{transform:translateX(115%)}60%{transform:translateX(-62%)}100%{transform:translateX(-45%)}}
-@keyframes wcCharge{0%{transform:translateX(95%)}26%{transform:translateX(-45%)}28%{transform:translateX(-45%) scaleX(-1)}85%,100%{transform:translateX(149%) scaleX(-1)}}
-@keyframes wcFall{0%{transform:translateX(64%)}42%{transform:translateX(-2%)}53%{filter:brightness(1.8)}100%{opacity:0;transform:translateX(32%) translateY(30%) rotate(25deg)}}
-@keyframes wcTunnel{0%{translate:0 96%;opacity:0}52%{translate:0 -10%;opacity:1}100%{translate:0}}
-@keyframes wcDrop{0%{opacity:0;transform:translate(-56px,-100px) rotate(140deg)}42%,72%{opacity:1}100%{transform:translate(35px,65px) rotate(140deg);opacity:0}}
+/* 一轮 1600ms。出招、挡敌、反攻、承伤各有时间落点；低画质仍保留动作。 */
+.wcStage:not(.wcStill) .wcAlert{animation:wcLift .7s ease-out both}
+.wcStage:not(.wcStill) .wcAlly:not(.fallen){animation:wcLunge .83s var(--wcLag) ease-out both}
+.wcStage:not(.wcStill) .wcAlly:not(.fallen) .wcDot,.wcStage:not(.wcStill) .wcRaider .wcDot{
+ animation:wcPose .83s var(--wcLag) steps(1) both
+}
+.wcStage:not(.wcStill) .wcAlly.hurt .wcDot,.wcStage:not(.wcStill) .wcAlly.falling .wcDot{
+ animation:wcPose .83s var(--wcLag) steps(1) both,wcRecoil .36s .97s ease-out forwards
+}
+.wcStage:not(.wcStill) .wcAlly.falling .wcDot{animation-name:wcPose,wcDown;opacity:1;transform:none}
+.wcStage:not(.wcStill) .wcLife i{animation:wcDeplete .3s 1s ease-out backwards}
+.wcStage:not(.wcStill) .wcRay{animation:wcFly .37s calc(.29s + var(--wcLag)) ease-out both}
+.wcStage:not(.wcStill) .wcSlash{animation:wcArc .39s .31s ease-out both}
+.wcStage:not(.wcStill) .wcBoss:not(.slain){animation:wcSwipe 1.34s ease-out both}
+.wcStage:not(.wcStill) .wcBoss:not(.slain) .wcDot{animation:wcClaw 1.34s steps(1) both}
+.wcStage:not(.wcStill) .wcBoss.hurt .wcDot{animation:wcClaw 1.34s steps(1) both,wcStagger .28s var(--wcImpact) ease-out}
+.wcStage:not(.wcStill) .wcBoss.slain:before{display:none}
+.wcStage:not(.wcStill) .wcBoss.slain .wcDot{animation:wcDefeat .52s var(--wcImpact) ease-out forwards}
+.wcStage:not(.wcStill) :is(.wcFoe,.wcBoar) .wcDot{animation:wcAttack .88s var(--wcLag) steps(1) both}
+.wcStage:not(.wcStill) .wcFighter.defeated{animation:wcFall 1.05s var(--wcLag) ease-out both}
+.wcStage:not(.wcStill) .wcFighter.defeated .wcDot{animation:wcStrike .8s var(--wcLag) steps(1) both}
+.wcStage:not(.wcStill) .wcFighter.ram{animation:wcRam 1.23s var(--wcLag) ease-out both}
+.wcStage:not(.wcStill) .wcBoar.turnback{animation:wcCharge 1.14s var(--wcLag) ease-out both}
+.wcStage:not(.wcStill) .wcBoar.turnback .wcDot{animation:wcAttack .88s var(--wcLag) steps(1) both,wcReverse .4s var(--wcLag) steps(1) backwards}
+.wcStage:not(.wcStill) .wcVisitor{animation:wcTunnel 1.2s var(--wcLag) ease-out both}
+.wcStage:not(.wcStill) .wcRaider{animation:wcRaid 1.08s var(--wcLag) ease-out both}
+.wcStage.wcHit .wcGround{animation:wcHit .28s 1s ease-out both}
+@keyframes wcLift{from{opacity:.2;transform:translateY(-6px)}35%{transform:scale(1.05)}}
+@keyframes wcLunge{
+ 0%,100%{transform:none}16%{transform:translate(-13%,3%) rotate(-5deg)}
+ 42%,60%{transform:translate(var(--wcReach),-8%)}73%{transform:translate(var(--wcReach),0)}
+}
+@keyframes wcPose{
+ 0%,89%,100%{background-position:var(--wcIdle)}8%{background-position:var(--wcWind)}
+ 25%{background-position:var(--wcDash)}41%{background-position:var(--wcSwing)}69%{background-position:var(--wcHome)}
+}
+@keyframes wcRecoil{0%,54%{background-position:var(--wcPain)}30%{transform:translate(-23%,-5%) rotate(-11deg);filter:brightness(1.7)}55%,100%{background-position:var(--wcIdle);transform:none}}
+@keyframes wcDown{0%,100%{background-position:var(--wcPain)}30%{transform:translate(-23%,-5%)}100%{transform:translate(-6%,27%) rotate(-66deg);opacity:.42}}
+@keyframes wcFly{
+ 0%{transform:rotate(var(--wcDir)) scaleX(.05);opacity:0}
+ 48%{transform:rotate(var(--wcDir)) translateX(40%);opacity:1}
+ 100%{transform:rotate(var(--wcDir)) translateX(115%) scaleX(.2);opacity:0}
+}
+@keyframes wcArc{
+ 0%{transform:rotate(-36deg) scale(.32);opacity:0}
+ 38%{transform:rotate(-7deg) scale(.9);opacity:1}
+ 62%{transform:translateX(7%) rotate(6deg);opacity:1}
+ 100%{transform:translateX(31%) rotate(26deg) scale(1.2,.42);opacity:0}
+}
+@keyframes wcSwipe{0%,46%,100%{transform:none}57%{transform:translate(5%,-4%) rotate(7deg)}71%,78%{transform:translate(-36%,9%) rotate(-6deg)}}
+@keyframes wcClaw{0%,84%,100%{background-position:var(--wcIdle)}55%{background-position:var(--wcSwing)}}
+@keyframes wcStagger{0%,100%{background-position:var(--wcPain)}25%{transform:translateX(17%) rotate(8deg);filter:brightness(2)}}
+@keyframes wcDefeat{0%,100%{background-position:var(--wcPain)}20%{transform:translate(10%,-15%);filter:brightness(2.5)}100%{transform:translate(23%,37%) rotate(57deg);opacity:0}}
+@keyframes wcAttack{0%,100%{background-position:var(--wcIdle)}22%{background-position:var(--wcSwing)}}
+@keyframes wcStrike{0%{background-position:var(--wcIdle)}23%{background-position:var(--wcSwing)}60%,100%{background-position:var(--wcPain)}}
+@keyframes wcFall{
+ 0%{transform:translateX(176%)}32%,45%{transform:none}
+ 52%{filter:brightness(2.7)}65%{transform:translate(38%,-33%) rotate(23deg);opacity:1}
+ 100%{opacity:0;transform:translate(63%,40%) rotate(93deg)}
+}
+@keyframes wcRam{0%{transform:translateX(176%)}32%,46%{transform:none}76%{transform:translate(calc(-135% - var(--wcPos)*47%),7%);opacity:1}100%{transform:translate(-265%,6%);opacity:0}}
+@keyframes wcReverse{0%{transform:none}}
+@keyframes wcCharge{0%{transform:translateX(155%)}30%,39%{transform:none}82%{transform:translateX(calc(193% - var(--wcPos)*52%));opacity:1}100%{transform:translateX(241%);opacity:0}}
+@keyframes wcTunnel{0%,14%{transform:translateY(100%);opacity:0}31%{transform:translateY(-25%);opacity:1}52%{transform:translate(50%,0)}85%,100%{transform:translate(130%,0)}}
+@keyframes wcRaid{0%{transform:translate(-98%,19%);opacity:0}20%,74%{transform:translate(27%,-9%);opacity:1}100%{transform:translateX(68%);opacity:0}}
 @keyframes wcHit{20%{transform:translateX(-3px)}58%{transform:translateX(3px)}86%{transform:translateX(-2px)}}
-@media (prefers-reduced-motion:reduce){.wcStage *{animation:none!important}.wcSwordRain{display:none}}
 @media(min-width:640px){
  .wcCrew button{padding-block:12px}.wcLine{min-height:45px}
  .wcBanner{padding:14px 20px}.wcBanner strong{font-size:24px}
@@ -169,7 +227,8 @@
 }
 /* 城头战况 · 内层进度条显示本轮损失，敌后旗帜按夺营回合换色。 */
 .wcGauge>div>i{background:linear-gradient(90deg,#e0b370 var(--wcBefore),#d8dccf var(--wcBefore))}
-.wcGauge:not(.wcStill) i i{animation:wcDeplete .65s .18s ease-out backwards}
+.wcGauge:not(.wcStill) i i{animation:wcDeplete .39s var(--wcImpact) ease-out backwards}
+.wcGauge:not(.wcStill)>div:first-child i i{animation-delay:1s}
 .wcLive .wcTags{gap:5px}
 .wcTags>span:first-child{margin-right:auto}
 .wcTags>.wcPost{position:relative;overflow:hidden;background:#341d20d9;color:#ffd5b8;border-color:#b7806b}
@@ -179,7 +238,6 @@
 .wcStage:not(.wcStill) .wcPost.turned{animation:wcClaim .75s ease-out}
 .wcStage.wcBlood .wcLand{background:radial-gradient(circle at 31% 27%,#ffb175,#ff6448 6%,#f0362d66 6.6%,transparent 20%),linear-gradient(#240e27,#9a3841 63%,#d68156)}
 .wcBlood .wcSkySwords>i{background:#ffae97}
-.wcStage:not(.wcStill) .wcBoss.unhurt .wcDot{animation:none}
 .wcLive .wcAlert{z-index:5;top:22%;text-shadow:0 1px 2px #182836,0 0 6px #213038,0 0 10px #0b263e}
 .wcStage .wcSentry{width:16%;filter:brightness(1.18) drop-shadow(0 0 4px #7cfcd9)}
 .wcStage .wcDamage{text-shadow:0 1px 2px #251311,0 0 4px #261003,0 0 6px #261003}
@@ -189,36 +247,63 @@
 .wcLive .wcScorch,.wcLive .wcOmen{background:#fff0d9;border-color:#e2b07a;color:#922f20}
 .wcLive .wcOmen{font-weight:bold;padding:2px 6px;border-radius:4px}
 .wcSwords.spent>i.lit{background:#819e94}
-.wcSwords i.lit.new{animation:wcLight .52s ease-out}
+.wcSwords i.lit.new{animation:wcLight .49s .81s ease-out backwards}
+/* 营地易主、援军、反攻与血月炮。金色在妖军一侧，赤色落在城门。 */
+.wcSwordRain{position:absolute;inset:0}
+.wcSwordRain>i{position:absolute;width:10px;height:36%;top:39%;transform:rotate(147deg);background:linear-gradient(#fff,#9ffae0 26%,#fffde7 65%,#91f1dd)}
 .wcSwordRain.wcEnemyRain{transform:scaleX(-1)}
-.wcStage .wcEnemyRain>i{background:linear-gradient(#ffe1bc,#ff6644 58%,#ffb067)}
-.wcStage .wcUnison>i{
- width:11px;height:37%;left:79%;top:41%;transform-origin:50% 50%;
- background:linear-gradient(#fff,#ffeead 35%,#ffa735 67%,#fff2cd);animation-name:wcGather;animation-duration:.8s
+.wcEnemyRain>i{background:linear-gradient(#ffe1bc,#ff6644 58%,#ffb067)}
+.wcUnison>i{width:12px;height:40%;left:76%;top:46%;transform-origin:50% 50%;transform:rotate(var(--wcAngle)) translateX(-26vw) rotate(90deg);background:linear-gradient(#fff,#ffeead 35%,#ffa735 67%,#fff2cd)}
+.wcStage:not(.wcLite) .wcUnison{filter:drop-shadow(0 0 4px #ffbb39)}
+.wcMeteor{position:absolute;width:7%;aspect-ratio:1;left:calc(18% + var(--wcPos)*11%);top:62%;border-radius:50%;background:radial-gradient(#fffece 15%,#ff9042 46%,#fb2516);box-shadow:0 0 12px 4px #ff5517;transform:rotate(-38deg)}
+.wcMeteor:after{content:'';position:absolute;left:24%;width:535%;top:-18%;height:136%;background:linear-gradient(90deg,#fff9b4,#ff6b31 22%,#ed140080 70%,transparent);clip-path:polygon(0 28%,54% 0,26% 28%,100% 46%,48% 60%,64% 77%,17% 96%,0 73%)}
+.wcRoar{position:absolute;top:51%;left:22%;width:51%;height:33%;border-radius:50%;border-left:6px solid #fff0b5;box-shadow:inset 20px 0 10px -12px #f94121}
+.wcBurst{position:absolute;width:22%;aspect-ratio:1;transform:translate(-50%,-50%);border:2px solid currentColor;box-shadow:0 0 10px currentColor,inset 0 0 10px currentColor;
+ color:#ffdb84;border-radius:50%;background:radial-gradient(#fffad6bf,transparent 69%)}
+.wcStage:not(.wcLite) .wcBurst:not(.wcAid):before{
+ content:"";position:absolute;inset:-40%;background:radial-gradient(#fff 8%,currentColor 45%,transparent 73%);transform:rotate(16deg);
+ clip-path:polygon(0 50%,42% 47%,25% 25%,47% 42%,50% 0,53% 42%,75% 25%,58% 47%,100% 50%,58% 53%,75% 75%,53% 58%,50% 100%,47% 58%,25% 75%,42% 53%)
 }
-.wcBurst{position:absolute;left:81%;top:61%;width:34%;aspect-ratio:1;border:3px solid currentColor;box-shadow:0 0 18px currentColor,inset 0 0 12px currentColor;
- color:#ffe7a1;z-index:3;border-radius:50%;background:radial-gradient(#fffad6bf,transparent 69%);animation:wcCircle .44s .55s ease-out both}
-.wcBurst.wcAid{left:50%;top:87%;width:30%;color:#96ffed;animation-delay:0s;animation-duration:.82s;aspect-ratio:3.7;z-index:0}
-.wcBurst.wcBlast{left:24%;top:72%;color:#ff6340;animation-delay:.38s}
+.wcClash{left:59%;top:65%}
+.wcBossBlow{left:79%;top:64%;width:34%}
+.wcClaimed{left:73%;top:41%;width:16%;color:#8fffe7}
+.wcAid{left:49%;top:91%;width:34%;color:#96ffed;aspect-ratio:3.7}
+.wcAid:before{content:'';position:absolute;inset:-280% 4% 37%;background:linear-gradient(transparent,#7fffeaaa);border-bottom:2px solid #fff}
+.wcBlast{left:23%;top:73%;width:31%;color:#ff6340}
+.wcStage:not(.wcStill) .wcDamage{animation:wcNumber .56s var(--wcAt) ease-out both}
+.wcStage:not(.wcStill) .wcBurst{animation:wcCircle .52s var(--wcAt) ease-out both}
+.wcStage:not(.wcStill) .wcSwordRain>i{animation-name:wcDrop;animation-duration:.54s;animation-timing-function:ease-in;animation-fill-mode:both}
+.wcStage:not(.wcStill) .wcUnison>i{animation-name:wcGather;animation-duration:.61s}
+.wcStage:not(.wcStill) .wcMeteor{animation:wcSalvo .48s calc(.59s + var(--wcPos)*64ms) ease-in both}
+.wcStage:not(.wcStill) .wcRoar{animation:wcWave .46s .67s ease-in both}
 @keyframes wcDeplete{from{width:var(--wcBefore)}}
 @keyframes wcClaim{0%,52%{color:#fff9cb;background:#945020;box-shadow:0 0 10px #ffe985}}
-@keyframes wcLight{0%{transform:translateY(5px) scale(.5)}40%{transform:translateY(-2px) scale(1.2);background:#e0aa47}}
+@keyframes wcLight{0%{transform:translateY(3px) scale(.7);background:#b6c2b7}40%{transform:translateY(-2px) scale(1.2);background:#e0aa47}}
+@keyframes wcNumber{0%{opacity:0;transform:translateY(20px) scale(.7)}23%{transform:scale(1.21)}20%,85%{opacity:1}100%{opacity:0;transform:translateY(-15px)}}
+@keyframes wcDrop{0%{opacity:0;transform:translate(-58px,-160%) rotate(147deg)}42%,75%{opacity:1}100%{transform:translate(32px,72%) rotate(147deg);opacity:0}}
 @keyframes wcGather{
- 0%{opacity:0;transform:rotate(var(--wcAngle)) translate(-54vw) rotate(90deg)}
- 24%,41%{opacity:1;transform:rotate(var(--wcAngle)) translate(clamp(-310px,-41vw,-127px)) rotate(90deg)}
- 88%{opacity:1;transform:rotate(var(--wcAngle)) translate(-22%) rotate(90deg)}
- 100%{opacity:0;transform:rotate(var(--wcAngle)) translate(90%) rotate(90deg)}
+ 0%{opacity:0;transform:rotate(var(--wcAngle)) translateX(-58vw) rotate(90deg)}
+ 21%,43%{opacity:1;transform:rotate(var(--wcAngle)) translateX(clamp(-268px,-40vw,-107px)) rotate(90deg)}
+ 85%{opacity:1;transform:rotate(var(--wcAngle)) translateX(-22%) rotate(90deg)}
+ 100%{opacity:0;transform:rotate(var(--wcAngle)) translateX(180%) rotate(90deg)}
 }
-@keyframes wcCircle{0%{opacity:0;transform:translate(-50%,-50%) scale(.1)}20%{opacity:.94}100%{opacity:0;transform:translate(-50%,-50%) scale(1.2)}}
+@keyframes wcCircle{0%{opacity:0;transform:translate(-50%,-50%) scale(.09)}21%{opacity:.97}100%{opacity:0;transform:translate(-50%,-50%) scale(1.24)}}
+@keyframes wcSalvo{0%{opacity:0;transform:rotate(-38deg) translateX(875%) scale(.36)}26%,88%{opacity:1}100%{opacity:0;transform:rotate(-38deg)}}
+@keyframes wcWave{0%{opacity:0;transform:translateX(85%) scale(.4)}28%,75%{opacity:1}100%{opacity:0;transform:translateX(-25%) scale(1.27)}}
+.wcStill .wcFighter:not(.fallen,.falling) .wcDot{background-position:var(--wcSwing)}
+.wcStill .wcFighter:is(.defeated,.slain) .wcDot{background-position:var(--wcPain);transform:rotate(24deg)}
+.wcStill .wcRay,.wcStill .wcBurst{display:none}
+.wcStill .wcSlash{opacity:.72}
+.wcStill .wcMeteor{width:4%;top:52%}
+.wcStill .wcUnison>i{height:26%;transform:rotate(var(--wcAngle)) translateX(clamp(-150px,-22vw,-64px)) rotate(90deg)}
+.wcStill .wcSwordRain:not(.wcUnison)>i:nth-child(even){display:none}
 @media(min-height:730px) and (min-width:371px){.wcLive .wcStage{height:clamp(210px,min(61vw,34vh),294px)}}
 @media(max-width:370px),(max-height:700px){.wcLive .wcTags>span{padding-inline:4px}.wcLive .wcBrief strong{font-size:14px}}
-@media(prefers-reduced-motion:reduce){.wcLive .wcStage .wcBurst{display:none}.wcLive .wcGauge i i,.wcLive .wcSwords i{animation:none}}
+@media(prefers-reduced-motion:reduce){.wcLive *{animation:none!important}.wcStage .wcRay,.wcStage .wcBurst{display:none}}
 /* 战前路线与战后复盘 */
-.wcRoute,.wcMode{display:flex;gap:5px;background:#1d423910;border-radius:9px;border:1px solid #365c4629;padding:3px;margin-top:9px}
-.wcRoute button,.wcMode button{flex:1;min-height:35px;font-size:14px;border:1px solid transparent;border-radius:6px;color:var(--pine);font-weight:500}
-.wcMode button:first-child[aria-pressed=true]{color:#fffbed;background:#27534a;border-color:#153f37;box-shadow:0 1px 3px #123a3844}
-.wcMode button:last-child[aria-pressed=true],.wcNight .wcActions .yBtn.main{border-color:#733730;background:linear-gradient(#994542,#6c292f);box-shadow:0 1px 3px #45192233;color:#fff4d4}
-.wcMode button:last-child,.wcActions .yBtn.wcMoonBtn{color:#873337}
+.wcRoute{display:flex;gap:5px;background:#1d423910;border-radius:9px;border:1px solid #365c4629;padding:3px;margin-top:9px}
+.wcRoute button{flex:1;min-height:35px;font-size:14px;border:1px solid transparent;border-radius:6px;color:var(--pine);font-weight:500}
+.wcNight .wcActions .yBtn.main{border-color:#733730;background:linear-gradient(#994542,#6c292f);box-shadow:0 1px 3px #45192233;color:#fff4d4}
 .wcNight .wcBanner .wcLand{background:radial-gradient(circle at 85% 25%,#ff996a 0 5%,#f3654450 5.6%,transparent 19%),linear-gradient(#351e34,#a94b4b 60%,#ffb271)}
 .wcNight .wcBanner .wcLand:after{background:linear-gradient(105deg,#261a27 0%,#441d28ad 48%,transparent 75%)}
 .wcNight .wcBanner .wcSkySwords>i{background:#ffce90}
@@ -232,29 +317,25 @@
 .wcNight .wcPath{background:#572c37}.wcNight .wcPath i{color:#f7c6b1}
 .wcCosts{color:#884328;margin-bottom:2px;font-weight:600}
 .wcGain small{display:block;color:inherit;font-size:12px}
-.wcActions .yBtn.wcMoonBtn{background:#f5e6db;border:1px solid #be8e7c}
 .wcAfter .yBtn,.wcAfter .yBtn.main{flex:1;font-size:15px;padding-inline:3px}
 .wcReport>.wcSeal{flex-wrap:wrap;gap:6px}
 @media(max-width:370px),(max-height:700px){
- .wcMode,.wcRoute{margin-top:6px;padding:2px}
- .wcRoute button,.wcMode button{min-height:32px;font-size:13px}
+ .wcRoute{margin-top:6px;padding:2px}
+ .wcRoute button{min-height:32px;font-size:13px}
  .wcPath span{font-size:13px;padding-block:5px}
  .wcAfter .yBtn,.wcAfter .yBtn.main{font-size:13px}
  .wcAfter{gap:4px}
 }
 @media(min-width:680px) and (max-height:570px){
- .wcMode,.wcRoute{grid-column:1/-1;margin-top:6px}
- .wcSetup.wcUnlocked .wcCrew{grid-row:4}
- .wcSetup.wcUnlocked .wcCamps{grid-row:4;grid-column:2}
+ .wcRoute{grid-column:1/-1;margin-top:6px}
 }
 
 @media(min-width:680px) and (min-height:571px) and (max-height:940px){
  .travel-wall .wcSetup{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:14px;align-content:start}
- .wcSetup .wcBanner,.wcMode,.wcSetup .wcBook,.wcSetup .wcActions+.wcLine{grid-column:1/-1}
+ .wcSetup .wcBanner,.wcSetup .wcBook,.wcSetup .wcActions+.wcLine{grid-column:1/-1}
  .wcSetup .wcCrew{grid-row:3;grid-column:1}
- .wcSetup.wcUnlocked .wcCrew{grid-row:4}
  .wcSetup .wcCamps{grid-column:2}
- .wcMode button,.wcRoute button{min-height:38px}
+ .wcRoute button{min-height:38px}
  .wcCamps button{justify-content:center;padding-inline:9px}
  .wcSetup .wcRoute{grid-column:1/-1}
  .wcSetup .wcHint,.wcSetup .wcActions{align-self:center;margin:9px 0}
@@ -262,13 +343,7 @@
 }
 @media(max-height:650px){
  .wcSetup{position:relative}
- .wcSetup .wcMode{position:absolute;right:8px;top:10px;display:block;padding:0;margin:0;background:none;border:0}
- .wcMode button[aria-pressed=true]{display:none}
- .wcMode button[aria-pressed=false]{display:flex;color:#ffefce;background:#14252fd6;border:1px solid #ffdb9980;padding:3px 9px;font-size:12px;min-height:31px}
- .wcMode button[aria-pressed=false]:after{content:' ›';margin-left:3px}
- .wcNight .wcBanner strong:after{content:' · 妖帅 ×3';font:12px var(--sans);letter-spacing:0}
  .wcNight .wcBanner small{display:none}
- .wcSetup.wcUnlocked .wcCrew,.wcSetup.wcUnlocked .wcCamps{grid-row:auto}
  .wcSetup .wcCamps small span{display:none}
  .wcSetup .wcCrew button{gap:1px;padding-block:5px}
  .wcSetup .wcHint{padding:4px 2px;margin:3px 0;border:0;background:transparent}
@@ -280,8 +355,6 @@
  .wcReport .wcHint,.wcReport .wcGain{margin:4px 0;padding:4px 7px}
 }
 @media(min-width:680px) and (max-height:570px){
- .wcSetup.wcUnlocked .wcCrew{grid-row:3;grid-column:1}
- .wcSetup.wcUnlocked .wcCamps{grid-row:3;grid-column:2}
  .wcSetup .wcCamps small span{display:inline}
  .travel-wall .wcReport{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px 12px}
  .wcReport .wcBanner,.wcReport .wcAfter,.wcReport .wcBook,.wcReport .wcSeal{grid-column:1/-1}

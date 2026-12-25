@@ -19,6 +19,12 @@ function sceneFor(s,view,boss){
   return view==='home'?'home':'study';
 }
 const cues=[['升级','level',10],['领奖','gold',1],['神装','gem',11],['破境','seal',8]];
+// Recorded wall-battle.mp3 clips: offset, length and time to impact, in seconds.
+const wallClips={
+  slash:[0,.54,.14],clash:[1.6,.46,.06],gate:[3.2,.91,.11],
+  capture:[4.8,.76,.22],beast:[6.4,.72,.22],rain:[8,.78,.07],
+  swords:[9.6,1.26,.45],moon:[11.2,1.22,.17],rescue:[12.8,.96,.27]
+};
 const fields=[
   ['竹林',740,2,'bird'],['寒潭',230,1,'dew'],['地火',180,1,'fire'],['深涧',125,4,'rain'],
   ['山风',370,2,'wind'],['雷云',195,3,'bolt'],['沼泽',530,2,'bubbles'],['潮汐',320,2,'dew'],
@@ -30,6 +36,8 @@ function create(){
   let idleStart=0,duckUntil=0,bossSince=null,bossZone=-1,nextAccent=0,mixKey='';
   let lastDing=-100,queued='',destroyed=false,forgeVoice=null;
   let washClip,washVoice,washRequest;
+  let wallClip,wallRequest;
+  const wallVoices=new Set();
   const bank=new Map(),last=new Map(),positions=new Map(),shots=new Set(),training=new Map();
   let seed=0x72756e65;
   const jitter=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/2147483648-1);
@@ -214,6 +222,43 @@ function create(){
       if(deck)ramp(deck.bus,deck.level*.2,.07);
     }catch{/* Music is optional on unsupported browsers and offline. */}
   }
+  function stopWall(){
+    wallRequest=null;
+    for(const src of wallVoices)src.stop();
+    wallVoices.clear();
+  }
+  function wallEnabled(){
+    return ctx&&!disabled&&!destroyed&&!document.hidden&&latest?.view==='bonds'&&
+      !latest.modal&&!latest.preview&&!latest.paused&&!latest.state.quiet&&latest.settings.battle>0;
+  }
+  async function wallAudio(action,frame,events){
+    if(action==='stop'||!wallEnabled())return stopWall();
+    if(!root.fetch||action!=='prepare'&&(!frame||wallRequest?.frame===frame))return;
+    // Retry a failed download on the next visit, never on every round.
+    if(wallClip===null&&action!=='prepare')return;
+    try{
+      const path=(document.documentElement?.dataset.edition==='pixi'?'../':'')+'art/wall-battle.mp3';
+      wallClip??=root.fetch(path,{credentials:'omit'}).then(res=>{
+        if(!res.ok)throw Error('wall-battle');
+        return res.arrayBuffer();
+      }).then(data=>ctx.decodeAudioData(data)).catch(()=>{wallClip=null});
+      if(action==='prepare')return;
+      const request=wallRequest={frame,at:ctx.currentTime};
+      const buffer=await wallClip;
+      if(!buffer||wallRequest!==request||!wallEnabled()||ctx.state!=='running')return;
+      // Keep impacts on the frame clock even if the first download is slow.
+      for(const [id,impact,level] of events){
+        const [offset,length,peak]=wallClips[id];
+        const at=request.at+Math.max(0,impact-peak);
+        if(at<ctx.currentTime-.065)continue;
+        const src=ctx.createBufferSource(),amp=gain(battleBus,level);
+        src.buffer=buffer;src.connect(amp);
+        src.onended=()=>{wallVoices.delete(src);src.disconnect();amp.disconnect()};
+        src.start(Math.max(at,ctx.currentTime),offset,length);
+        wallVoices.add(src);
+      }
+    }catch{/* An unavailable recording must not interrupt a fight. */}
+  }
   // A new action retires any pending or playing training cue.
   function stopTraining(){
     endWash(true);
@@ -272,6 +317,7 @@ function create(){
   }
   function pause(){
     disabled=true;
+    stopWall();
     if(!ctx)return;
     endWash(true);
     for(const shot of shots)shot.stop();
@@ -283,6 +329,7 @@ function create(){
     if(!ctx||destroyed)return;
     const {state:s,view,boss,weather,settings:o,paused,preview,cinema}=request;
     if(paused||s.quiet||document.hidden){if(!disabled||ctx.state==='running')pause();return}
+    if(wallRequest&&!wallEnabled())stopWall();
     if(!o.music||view!=='journey'||preview)endWash(true);
     disabled=false;
     if(ctx.state==='suspended')ctx.resume().catch(()=>{});
@@ -371,7 +418,7 @@ function create(){
       if(queued){const k=queued;queued='';hit(k,'ding',.79)}
     }
   }
-  return {interact,sync,hit,petWash,stopTraining,combat,worldCombat,duck(sec){if(ctx)duckUntil=ctx.currentTime+sec},
+  return {interact,sync,hit,petWash,stopTraining,combat,worldCombat,wallAudio,duck(sec){if(ctx)duckUntil=ctx.currentTime+sec},
     offline(k){
       if(latest?.state.quiet||latest?.paused||latest?.settings.ding===0)return;
       if(!ctx||disabled||document.hidden)queued=k;
@@ -379,7 +426,7 @@ function create(){
     },
     pause,
     info:()=>({playing,ambience,reduceMix,dungeonMuted,miss,state:ctx?.state||'waiting'}),
-    destroy(){destroyed=true;stopWorker();clearInterval(loopTimer);if(ctx)ctx.close().catch(()=>{})}};
+    destroy(){destroyed=true;stopWall();stopWorker();clearInterval(loopTimer);if(ctx)ctx.close().catch(()=>{})}};
 }
 root.YunSound={create,scenes,scores,sceneFor,arrange,cues};
 })(typeof window==='undefined'?module.exports:window);

@@ -93,7 +93,7 @@ function create({get,btn,icon,pet,popup,notify,forgeNotice,toggle,close,G}){
     const title=modal==='showcase';
     const model=title?{...s,run:{z:selectedZone}}:s;
     const raid=!title&&world;
-    audio.sync({state:model,view:title?'zones':raid?'world':view,showcase:title,boss:!title&&boss,weather,settings:active,paused,preview,cinema:rites.active()});
+    audio.sync({state:model,view:title?'zones':raid?'world':view,modal,showcase:title,boss:!title&&boss,weather,settings:active,paused,preview,cinema:rites.active()});
     if(view==='bonds'&&!modal&&!paused&&!reduced&&!active.eco&&!document.hidden){
       const raid=s.bonds?.raid;
       if(raid&&!raid.status&&!raid.turn)entrance($('allianceStage'),raid.magic?.kit);
@@ -392,6 +392,30 @@ function create({get,btn,icon,pet,popup,notify,forgeNotice,toggle,close,G}){
     store();
     if(k==='sleep')soundPanel();else options();
   }
+  function wallAudio(action,r,k){
+    const {state,paused,view,modal}=get();
+    if(action==='stop'||view!=='bonds'||modal||paused||state.quiet||document.hidden)return audio.wallAudio?.('stop');
+    // The first frame may be drawn before the HUD has mixed the new view.
+    if(action==='prepare'||k===0)mix();
+    if(action==='prepare')return audio.wallAudio?.('prepare');
+    const f=r?.frames[k],prior=r?.frames[k-1];
+    if(!f||state.bonds?.wall?.report!==r)return;
+    const events=[],claim=r.capture===f.t||r.second===f.t,aid=f.flag==='rescue';
+    const moon=r.hard&&f.hp&&G.Bonds.siegeMoon.turns.includes(f.t)&&!(r.second&&r.second<=f.t);
+    // Same contacts as the visible stage, including archived replays.
+    if(claim)events.push(['capture',.22,.95]);
+    if(aid)events.push(['rescue',.27,.89]);
+    const guards=prior?.life;
+    if(!guards||guards[0]||f.onDuty.some(id=>guards[1+r.team.indexOf(id)]))
+      events.push(['slash',.32,claim||aid ? .46 : .78]);
+    if(f.beast)events.push(['beast',.41,f.flag==='beast' ? .68 : .46]);
+    if(f.t%4===0)events.push(['rain',.41,.92]);
+    if(f.cut||f.stopped||f.attack)events.push(['clash',.50,f.attack ? .88 : .69]);
+    if(f.flag==='swords')events.push(['swords',1,.91]);
+    if(moon)events.push(['moon',1.03,.54]);
+    else if(f.take)events.push(['gate',1.03,.69]);
+    return audio.wallAudio?.('round',f,events);
+  }
   function worldRound(m,ev,fast,armed){
     const {state,paused,view}=get();
     if(paused||document.hidden||state.quiet||view!=='bonds'||state.bonds?.raid!==m)return;
@@ -535,7 +559,7 @@ function create({get,btn,icon,pet,popup,notify,forgeNotice,toggle,close,G}){
     }
   }
   const allyRite=(k,ranks,ally)=>rites.rite(k,ranks,false,false,ally);
-  return {start,encounter,action,options,soundPanel,mix,warm,face,arena,click,combat,worldRound,before,reward,advance,allyRite,forgeResult:rites.forgeResult,journey:rites.journey,offline:rites.offline,pause,fxPrefs,cultivate:rites.cultivate,cancelCue,speedOptions};
+  return {start,encounter,action,options,soundPanel,mix,warm,face,arena,click,combat,worldRound,wallAudio,before,reward,advance,allyRite,forgeResult:rites.forgeResult,journey:rites.journey,offline:rites.offline,pause,fxPrefs,cultivate:rites.cultivate,cancelCue,speedOptions};
 }
 root.YunPresentation={create,settings};
 })(window);

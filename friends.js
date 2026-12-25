@@ -1,7 +1,7 @@
 /* All companions are local story characters. Only numeric IDs enter the save. */
 (function(root){
 'use strict';
-function create({G,read,travelPanel,travelScene,markSection,allyNeeds,btn,popup,close,notify,safe,n,openView,save,key,active,returnTower,onWorldRound,onAllyRite,cultivate,fxPrefs}){
+function create({G,read,travelPanel,travelScene,markSection,allyNeeds,btn,popup,close,notify,safe,n,openView,save,key,active,returnTower,onWorldRound,onAllyRite,cultivate,fxPrefs,wallAudio}){
   const B=G.Bonds,N=B.roster,box=document.getElementById('sheet');
   const base=(document.documentElement.dataset.edition==='pixi'?'../':'')+'art/bonds/';
   const data=()=>B.bonds(read()),get=i=>data().people[i];
@@ -2404,7 +2404,7 @@ function create({G,read,travelPanel,travelScene,markSection,allyNeeds,btn,popup,
         <span class="yAllyRanks">${G.rank(from)} <i>→</i> <b>${G.rank(to)}</b></span></span>
     </div>`;
   }
-  const wall=root.YunWallUI?.({G,read,btn,notify,safe,n,save,fxPrefs,thumb,team:()=>nav(3),hub:()=>nav(9),
+  const wall=root.YunWallUI?.({G,read,btn,notify,safe,n,save,fxPrefs,wallAudio,thumb,team:()=>nav(3),hub:()=>nav(9),
     resume:()=>nav(7),refresh:(reset=false)=>{changed=true;draw(reset)},active:()=>page===10&&active()});
   return {unread,start,home,worldHome,watchingWorld,handle,draw,leave,pulse,bamboo,showArrival,showAllyBreakthrough,wallPending};
 }

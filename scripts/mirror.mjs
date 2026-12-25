@@ -40,7 +40,7 @@ export async function inventory(version, output = '') {
     const paths=names.filter(item=>item.isFile()).map(item=>
       join(item.parentPath,item.name).replaceAll('\\','/').slice('dist'.length)).sort();
     for (const path of paths) {
-      if (path!=='/art/pet-wash.mp3' && !/^\/(?:art\/[\w./-]+\.(?:webp|png)|pack\/[\w/-]+\.(?:js|css))$/.test(path))
+      if (!['/art/pet-wash.mp3','/art/wall-battle.mp3'].includes(path) && !/^\/(?:art\/[\w./-]+\.(?:webp|png)|pack\/[\w/-]+\.(?:js|css))$/.test(path))
         throw Error('资源类型未批准 '+path);
       const data=await readFile('dist'+path);
       if (data.length>25*1024*1024) throw Error('单个文件过大 '+path);

@@ -32,7 +32,7 @@ export function assetKind(request, origin) {
   if (request.destination === 'image' && /^\/art\/(?:[\w-]+(?:\.\d+)?\/)*[\w-]+\.(?:webp|png)$/.test(path) &&
       (!url.search || /^\?v=v[\d.]+$/.test(url.search))) return 'image';
   if (url.search) return;
-  if (request.destination === '' && path === '/art/pet-wash.mp3') return 'audio';
+  if (request.destination === '' && (path === '/art/pet-wash.mp3' || path === '/art/wall-battle.mp3')) return 'audio';
   if (request.destination === 'style' && /^\/pack\/style-[a-f0-9]{16}\.css$/.test(path)) return 'css';
   if (['script','worker'].includes(request.destination) &&
       /^\/pack\/[a-z]+-[a-f0-9]{16}(?:\/(?:\d+|mail))?\.js$/.test(path)) return 'js';

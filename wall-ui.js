@@ -1,10 +1,10 @@
 /* 剑气长城 · The battle and its rewards are committed once in Bonds.
    Live playback and replays only read the saved sequence. They never fight again. */
 'use strict';
-window.YunWallUI=function({G,read,btn,notify,safe,n,save,fxPrefs,thumb,team,hub,resume,refresh,active}){
+window.YunWallUI=function({G,read,btn,notify,safe,n,save,fxPrefs,wallAudio,thumb,team,hub,resume,refresh,active}){
   const B=G.Bonds,weeks=B.siegeWeeks,camps=B.siegeMissions,bosses=B.siegeBosses;
   const ranks=['未守住首攻','撑过首攻','守至天明','守城斩帅'];
-  const feats=['夺鼓后让冲城兽倒戈并守住长城','只派一人，夺营后守住长城','以 1～10 点城防斩帅','全员留守，守住长城','连破两营并守住长城','血月围城中守城斩帅'];
+  const feats=['夺鼓后让冲城兽倒戈并守住长城','只派一人，夺营后守住长城','以 1～10 点城防斩帅','全员留守，撑过第 8 轮或斩帅','连破两营并守住长城','血月围城中守城斩帅'];
   const resources=['灵果','灵草','勋章','残页'];
   const act=(k,text,cls='wcLink',id=0,disabled=false)=>btn('y-wall-'+k,text,cls,id,disabled);
   const choice=(k,id,on,text,cls='',disabled=false)=>
@@ -16,7 +16,7 @@ window.YunWallUI=function({G,read,btn,notify,safe,n,save,fxPrefs,thumb,team,hub,
   function status(){
     const w=info(),state=w.running?'live':w.pending?'report':undefined;
     const subtitle=state==='live'?'守城中 · 第 '+(w.step+1)+' 轮':state?'查看战报':
-      w.locked||(w.moon?.rank===3?'血月斩帅 · 第 '+w.moon.turn+' 轮':w.best===3?'已斩帅 · 血月围城已开':w.best?'本周最佳 · '+ranks[w.best]:'本周尚未守成');
+      w.locked||(w.moon?.rank===3?'血月斩帅 · 第 '+w.moon.turn+' 轮':w.best?'本周最佳 · '+ranks[w.best]:'本周尚未守成');
     return {weekName:weeks[w.w],state,subtitle};
   }
 
@@ -58,7 +58,7 @@ window.YunWallUI=function({G,read,btn,notify,safe,n,save,fxPrefs,thumb,team,hub,
           <div>${line}${m?`<small>${weeks[m.w]} · 余 ${m.wall} 城防<br>${names(m.team)}${m.out.length?' · '+names(m.out)+'首攻'+camps[m.aim]:' · 同守城头'}</small>`:''}</div></div>`;
       }).join('')}
       <small>两种战况都斩帅，可得称号「长城守剑人」 · ${(w.wins&1)+(w.wins>>1&1)} / 2</small><br>
-      <small>两种战况都在血月下斩帅，可得「赤月剑魁」 · ${(w.moonWins&1)+(w.moonWins>>1&1)} / 2</small>
+      <small>两种战况都连破两营并斩帅，可得「赤月剑魁」 · ${(w.chainWins&1)+(w.chainWins>>1&1)} / 2</small>
     </details>`;
   }
   function rules(w){
@@ -67,8 +67,8 @@ window.YunWallUI=function({G,read,btn,notify,safe,n,save,fxPrefs,thumb,team,hub,
       <p>守军可在清兵后拦截冲城兽。夺营当轮即可调转兵器。选「夺营即返」，奇兵次轮归队。选「连破两营」，奇兵带着伤势和技能冷却转攻另一营，破两营后次轮归队。最迟第 9 轮归队，已夺营地仍为我方所用。</p>
       <p>每截杀一只妖兵亮一柄阵剑。十剑齐明后，在妖帅现身且我方兵器停火的首个回合，万剑齐发。每战一次。</p>
       <p>第 5 轮由${safe(w.aid)||'巡关剑士'}截住前锋。出师妖王可率弟子援战，不占出战位。合击双方需在同一战场，护盾与治疗仅作用于队员。</p>
-      <p>本周普通守城斩帅后开放「血月围城」。妖帅气血为普通的 ${1+B.siegeMoon.bonus/100} 倍，首营不变，次营守将气血为首营的 ${B.siegeMoon.second} 倍。第 ${B.siegeMoon.turns.join('、')} 轮妖帅仍在场时，每座未夺营地额外扣 ${B.siegeMoon.loss} 城防。先判夺营和斩帅，再判轰城。</p>
-      <p>血月只计本周最佳、刻字和称号，优先看战果，再比斩帅用时和剩余城防。不额外发材料。</p>
+      <p>血月之下，次营守将气血为首营的 ${B.siegeMoon.second} 倍。第 ${B.siegeMoon.turns.join('、')} 轮妖帅仍在场时，每座未夺营地额外扣 ${B.siegeMoon.loss} 城防。先判夺营和斩帅，再判轰城。</p>
+      <p>本周最佳优先看战果，再比斩帅用时和剩余城防。旧版已领的本周奖励会计入已领档位。</p>
       <table><thead><tr><th>周最佳</th>${resources.map(x=>'<th>'+x+'</th>').join('')}</tr></thead>
       <tbody>${ranks.slice(1).map((k,i)=>`<tr><td>${k}</td>${B.wallLoot[i+1].map(v=>'<td>'+v+'</td>').join('')}</tr>`).join('')}</tbody></table>
       <small>撑过第 4 轮即获首档。每周首次出战锁定大境界，免费重试，只补发最高档差额。</small>
@@ -87,19 +87,16 @@ window.YunWallUI=function({G,read,btn,notify,safe,n,save,fxPrefs,thumb,team,hub,
     m.rank===2?'守至天明 · 妖帅余 '+m.hp+'%':'第 '+m.turn+' 轮失守';
   function routeHint(w){
     if(w.block)return w.block;
-    if(!w.out.length)return w.hard?'两营齐射额外扣 '+(B.siegeMoon.loss*2)+' 城防，建议夺营。':'全员留守，需同时应对兽群和剑雨。';
+    if(!w.out.length)return '两营齐射额外扣 '+(B.siegeMoon.loss*2)+' 城防，建议夺营。';
     const first=camps[w.aim];
-    if(w.chain)return '先夺'+first+'，再攻'+camps[1-w.aim]+'。'+(w.hard?'次营守将气血 ×'+B.siegeMoon.second+'。':'最迟第 9 轮回城。');
-    return '夺下'+first+'后次轮回城。'+(w.hard?camps[1-w.aim]+'仍会轰城。':'撑完 12 轮或斩帅。');
+    if(w.chain)return '先夺'+first+'，再攻'+camps[1-w.aim]+'。次营守将气血 ×'+B.siegeMoon.second+'。';
+    return '夺下'+first+'后次轮回城。'+camps[1-w.aim]+'仍会轰城。';
   }
   function setup(w){
     const p=read().bonds.party,ready=!w.locked&&p.length>0;
-    const title=weeks[w.w],weekly=w.best?'本周 · '+ranks[w.best]:'每周轮换';
-    const headline=w.w?'剑雨扣 25 城防，冲城兽每头扣 5':'冲城兽每头扣 10 城防，剑雨扣 10';
-    const modes=ready&&w.best===3?`<div class="wcMode" role="group" aria-label="守城难度">
-      ${choice('mode',0,!w.hard,'普通守城')}${choice('mode',1,w.hard,'血月围城')}</div>`:'';
-    const moonRule='第 '+B.siegeMoon.turns.join('、')+' 轮，每座敌营额外扣 '+B.siegeMoon.loss+' 城防';
-    const reward=w.hard?'本周最佳 · '+moonScore(w.moon):w.best===3?'本周奖励已领满':'本周还可领 '+(B.wallLoot[3][0]-B.wallLoot[w.best][0])+' 灵果';
+    const title='血月围城 · '+weeks[w.w];
+    const moonRule='第 '+B.siegeMoon.turns.join('、')+' 轮妖帅在场时，每座敌营扣 '+B.siegeMoon.loss+' 城防';
+    const reward=w.best===3?'本周奖励已领满':'本周还可领 '+(B.wallLoot[3][0]-B.wallLoot[w.best][0])+' 灵果';
     const record=w.report?act('report','上次战报 ›'):'';
     let options='';
     if(ready){
@@ -109,7 +106,7 @@ window.YunWallUI=function({G,read,btn,notify,safe,n,save,fxPrefs,thumb,team,hub,
         return choice('move',i,away,thumb(i)+'<b>'+name(i)+'</b><small>'+(away?'◆ 奇袭':'留守')+'</small>');
       }).join('');
       const targets=camps.map((m,i)=>choice('aim',i,!!sortie&&w.aim===i,`<b>${m}${w.chain?'<em>'+(i===w.aim?'先':'后')+'</em>':''}</b>
-        <small><span>${i?'剑雨反扫妖军':'冲城兽掉头撞帅'}<br></span>第 ${i?'4、8、12':'3、6、9'} 轮</small>`,'',!sortie)).join('');
+        <small><span>${i?'剑雨 −'+(w.w?25:10):'每头撞城 −'+(w.w?5:10)}<br></span>第 ${i?'4、8、12':'3、6、9'} 轮</small>`,'',!sortie)).join('');
       options=`<div class="wcLine"><b>点头像分兵 · ${sortie} / 2</b>${act('team','调整阵容 ›')}</div>
         <div class="wcCrew" role="group" aria-label="奇袭队员">${people}</div>
         <div class="wcLine"><b>${sortie?'奇袭目标':'全员留守'}</b>${act('reset','恢复推荐')}</div>
@@ -119,24 +116,31 @@ window.YunWallUI=function({G,read,btn,notify,safe,n,save,fxPrefs,thumb,team,hub,
         </div>`;
     }
     const action=w.locked?'':!p.length?act('team','邀请道友','yBtn main'):w.block?act('resume','返回当前组队战','yBtn main'):
-      act('start',w.hard?'血月出阵 · 全程自动':'出阵 · 全程自动','yBtn main');
-    return `<div class="wcSetup ${modes?'wcUnlocked':''} ${w.hard?'wcNight':''}">
-      ${banner(w.hard?'血月围城':title,bosses[w.w]+'　·　'+(w.hard?title+' · 气血 ×'+(1+B.siegeMoon.bonus/100):weekly),w.hard?moonRule:headline)}
-      ${modes}${options}<p class="wcHint">${routeHint(w)}</p>
+      act('start','出阵 · 全程自动','yBtn main');
+    return `<div class="wcSetup wcNight">
+      ${banner(title,'妖帅 · '+bosses[w.w],moonRule)}
+      ${options}<p class="wcHint">${routeHint(w)}</p>
       <div class="wcActions">${action}</div>
-      <div class="wcLine"><small>${w.locked?'':w.hard?reward:'免费重试 · '+reward}</small>${record}</div>
+      <div class="wcLine"><small>${w.locked?'':'免费重试 · '+reward}</small>${record}</div>
       ${ready?policies(w,p):''}${history(w)}${rules(w)}</div>`;
   }
 
   // Read the exact atlas coordinates used by the main fight and the estate.
   function sprite(i,actor){
-    const art=window.YunScenery;
-    const cell=actor?art?.dotActor?.(i<0?Number(read().sex==='female'):i+2):art?.dotEnemy?.(i);
-    if(!cell)return `<span>${actor?(i<0?'主角':name(i)):G.beasts[i]}</span>`;
+    const art=window.YunScenery,lead=actor&&i<0;
+    const cell=actor?art?.dotActor?.(lead?Number(read().sex==='female'):i+2):art?.dotEnemy?.(i);
+    if(!cell)return `<span>${actor?(lead?'主角':name(i)):G.beasts[i]}</span>`;
     const {cols,name:key}=cell;
     const rows=actor?cell.rows:cols===3?1:key==='dot/m9'?2:6;
-    const row=actor?cell.row:Math.floor(cell.start/cols),col=actor?0:cell.start%cols;
-    return `<i class="wcDot" style="background-image:url(&quot;${safe(art.sheetUrl(key))}&quot;);background-size:${cols*100}% ${rows*100}%;--wcX:${100*col/(cols-1)}%;--wcY:${100*row/Math.max(1,rows-1)}%;--wcStep:${100/(cols-1)}%"></i>`;
+    const at=k=>{
+      const index=(actor?cell.row*cols:cell.start)+k;
+      return `${100*(index%cols)/(cols-1)}% ${100*Math.floor(index/cols)/Math.max(1,rows-1)}%`;
+    };
+    // Main character: four columns, with a whole row per move. Companions
+    // and enemies pack a move set horizontally. Never tween between cels.
+    const poses=actor?`--wcWind:${at(lead?3:1)};--wcDash:${at(lead?5:2)};--wcSwing:${at(lead?7:3)};--wcHome:${at(lead?9:4)};--wcPain:${at(lead?14:5)}`
+      :`--wcSwing:${at(1)};--wcPain:${at(2)}`;
+    return `<i class="wcDot" style="background-image:url(&quot;${safe(art.sheetUrl(key))}&quot;);background-size:${cols*100}% ${rows*100}%;--wcIdle:${at(0)};${poses}"></i>`;
   }
   function gauge(label,v,was,caption=''){
     return `<div><span>${label}<b>${caption||v}</b></span><i style="--wcBefore:${was}%"><i style="width:${v}%"></i></i></div>`;
@@ -156,42 +160,66 @@ window.YunWallUI=function({G,read,btn,notify,safe,n,save,fxPrefs,thumb,team,hub,
       owned(active)?(r.second===f.t?'两营尽破':'夺下'+camps[active]):(f.next?'转攻':'奇袭')+camps[active]);
     return {tags,order,count:owned(0)+owned(1)};
   }
-  function field(r,f){
-    const defs=[-1,...f.onDuty].map((id,j)=>{
-      const hp=f.life[id<0?0:1+r.team.indexOf(id)];
-      return `<span class="wcFighter wcAlly wcSlot${j} ${hp===0?'fallen':''}" style="--wcLag:${j*60}ms">
-        ${sprite(id,true)}<i class="wcLife"><i style="width:${hp}%"></i></i></span>`;
+  function field(r,f,prior){
+    const slot=id=>id<0?0:1+r.team.indexOf(id);
+    const standing=id=>(prior?.life[slot(id)]??100)>0;
+    const guard=[-1,...f.onDuty];
+    const defs=guard.map((id,j)=>{
+      const hp=f.life[slot(id)],before=prior?.life[slot(id)]??100;
+      const state=!before&&!hp?'fallen':!hp?'falling':hp<before?'hurt':'';
+      return `<span class="wcFighter wcAlly wcSlot${j} ${state}" style="--wcLag:${j*32}ms">
+        ${sprite(id,true)}<i class="wcLife"><i style="width:${hp}%;--wcBefore:${before}%"></i></i></span>`;
     }).join('');
-    const leader=f.strike?`<span class="wcFighter wcBoss ${f.attack?'':'unhurt'}">${sprite(r.w?47:43,false)}</span>`:'';
-    const beasts=f.beast?times(3,j=>`<span class="wcFighter wcBoar ${f.flag==='beast'?'turnback':j<f.stopped?'stopped':''}" style="--wcPos:${j}">
+    const leader=f.strike?`<span class="wcFighter wcBoss ${!f.hp?'slain':f.attack?'hurt':''}">${sprite(r.w?47:43,false)}</span>`:'';
+    const beasts=f.beast?times(3,j=>`<span class="wcFighter wcBoar ${f.flag==='beast'?'turnback':j<f.stopped?'defeated':'ram'}" style="--wcPos:${j}">
       ${sprite(34,false)}</span>`):'';
     const troop=times(Math.min(5,f.mobs),j=>`<span class="wcFighter wcFoe ${j<f.cut?'defeated':'ram'}" style="--wcPos:${j}">
       ${sprite(r.w?46:0,false)}</span>`);
     const ally=f.flag==='rescue'?(r.mob>=0?times(3,j=>`<span class="wcFighter wcVisitor animal" style="--wcPos:${j}">
       ${sprite(r.mob,false)}</span>`):`<span class="wcFighter wcVisitor wcSentry" style="--wcPos:1">${sprite(-1,true)}</span>`):'';
-    return `<div class="wcGround" aria-hidden="true">${leader+troop+defs+beasts+ally}</div>`;
+    const raid=f.moved?'':r.out.filter(standing).map((id,j)=>
+      `<span class="wcFighter wcRaider" style="--wcPos:${j}">${sprite(id,true)}</span>`).join('');
+    const blades=guard.map((id,j)=>standing(id)?
+      `<i class="wcRay wcSlot${j}" style="--wcLag:${j*36}ms"></i>`:'').join('');
+    const arc=blades?`<svg class="wcSlash" viewBox="0 0 180 100" preserveAspectRatio="none">
+      <path fill="currentColor" opacity=".62" d="M3 91Q170 73 147 5Q207 86 3 91Z"/>
+      <path fill="#fffce3" d="M4 92Q188 77 147 5Q214 88 4 92M68 93Q157 80 175 49Q165 84 68 93"/>
+    </svg>`:'';
+    return `<div class="wcGround" aria-hidden="true">${raid+leader+troop+defs+beasts+ally+blades+arc}</div>`;
   }
-  function effects(f,prefs,moon){
-    if(prefs.reduced||prefs.eco||prefs.quality===0)return '';
+  // One exchange per round. The opening clash lands at .50s, counters and
+  // siege weapons at 1.03s. All timings restart with the new frame element.
+  function effects(r,f,lite,volley){
+    const claim=r.capture===f.t||r.second===f.t;
+    const counter=f.flag==='rain'||f.flag==='beast',unison=f.flag==='swords';
+    const impact=(cls,delay)=>`<i class="wcBurst ${cls}" style="--wcAt:${delay}ms"></i>`;
     let effect='';
-    if(f.flag==='swords'){
-      effect=`<div class="wcSwordRain wcUnison">${times(10,j=>
-        `<i style="--wcAngle:${(j-4.5)*6}deg;animation-delay:${Math.abs(j-4.5)*35}ms"></i>`)}</div><i class="wcBurst"></i>`;
-    }else if(f.t%4===0){
-      const rain=f.flag==='rain';
-      effect=`<div class="wcSwordRain ${rain?'':'wcEnemyRain'}">${times(prefs.quality===2?16:9,j=>
-        `<i style="left:${31+j*7%54}%;animation-delay:${j*137%400}ms"></i>`)}</div>`;
+    if(f.cut||f.stopped)effect+=impact('wcClash',480);
+    if(f.attack&&!counter&&!unison)effect+=impact('wcBossBlow',480);
+    if(claim)effect+=impact('wcClaimed',210);
+    if(f.flag==='rescue')effect+=impact('wcAid',180);
+    if(f.t%4===0){
+      effect+=`<div class="wcSwordRain ${counter?'':'wcEnemyRain'}">${times(lite?4:10,j=>
+        `<i style="left:${28+j*11%58}%;animation-delay:${370+j*97%330}ms"></i>`)}</div>`;
     }
-    if(f.flag==='rescue')effect+='<i class="wcBurst wcAid"></i>';
-    if(moon)effect+='<i class="wcBurst wcBlast"></i>';
+    if(unison){
+      effect+=`<div class="wcSwordRain wcUnison">${times(10,j=>
+        `<i style="--wcAngle:${(j-4.5)*5+12}deg;animation-delay:${475+Math.abs(j-4.5)*18}ms"></i>`)}</div>`;
+    }
+    if(counter||unison)effect+=impact('wcBossBlow',960);
+    if(volley)effect+=times(volley,j=>`<i class="wcMeteor" style="--wcPos:${j}"></i>`);
+    if(f.strike&&f.hp&&(f.t===7||f.t===10))effect+='<i class="wcRoar"></i>';
+    if(f.take)effect+=impact('wcBlast',1000);
     if(f.attack)effect+=`<div class="wcDamage">−${n(f.attack)}</div>`;
+    else if(f.cut||f.stopped)effect+=`<div class="wcDamage wcKills">截杀 ×${f.cut+f.stopped}</div>`;
     if(f.take)effect+=`<div class="wcDamage wcLoss">−${f.take}</div>`;
-    return effect;
+    return `<div class="wcEffects" aria-hidden="true">${effect}</div>`;
   }
   function frame(r,k){
     const f=r.frames[k],prefs=fxPrefs(),prior=r.frames[k-1];
-    const muted=prefs.reduced||prefs.eco||prefs.quality===0;
+    const muted=prefs.reduced,lite=prefs.eco||prefs.quality===0;
     const {tags,order,count}=fronts(r,f);
+    const impact=['swords','rain','beast'].includes(f.flag)?970:490;
     const warn=r.hard&&B.siegeMoon.turns.includes(f.t+1)&&count<2&&f.wall&&f.hp;
     const moon=r.hard&&f.events.find(v=>v.includes('血月'));
     const charge=f.spent?'剑阵已发':f.blades===10?'十剑待发':'剑气 '+f.blades+' / 10';
@@ -199,12 +227,12 @@ window.YunWallUI=function({G,read,btn,notify,safe,n,save,fxPrefs,thumb,team,hub,
     const details=moon||f.events.filter(v=>!v.startsWith('截杀 ')).join('　')||
       (f.mobs?f.events.join('　'):'妖帅剩余气血 '+f.hp+'%。');
     const alert=warn?'下轮血月 · 每座敌营轰城 '+B.siegeMoon.loss:order;
-    return `<div class="wcGauge ${f.wall<=30?'wcRisk':''} ${muted?'wcStill':''}">
+    return `<div class="wcGauge ${f.wall<=30?'wcRisk':''} ${muted?'wcStill':''}" style="--wcImpact:${impact}ms">
         ${gauge('城防',f.wall,prior?.wall??100)}${gauge(bosses[r.w],f.hp,prior?.hp??100,f.strike?f.hp+'%':'未至')}</div>
-      <div class="wcStage ${muted?'wcStill':''} ${r.hard?'wcBlood':''} ${!muted&&prefs.shake&&f.take?'wcHit':''}">
+      <div data-round="${f.t}" style="--wcImpact:${impact}ms" class="wcStage ${f.t%2?'wcAlt':''} ${lite?'wcLite':''} ${muted?'wcStill':''} ${r.hard?'wcBlood':''} ${!muted&&!lite&&prefs.shake&&f.take?'wcHit':''}">
         ${scenery()}<div class="wcTags"><span>${r.hard?'血月':'第'} ${f.t} / 12 轮</span>${tags}</div>
         <strong class="wcAlert">${safe(f.subject)}</strong>
-        ${field(r,f)}${effects(f,prefs,moon&&count<2)}
+        ${field(r,f,prior)}${effects(r,f,lite,moon?2-count:0)}
       </div>
       <div class="wcSwords ${f.spent?'spent':''}">${times(10,j=>`<i class="${j<f.blades?'lit':''} ${!muted&&j>=(prior?.blades??0)?'new':''}"></i>`)}<span>${charge}</span></div>
       <div class="wcBrief ${moon&&count<2?'wcScorch':''}">
@@ -235,7 +263,7 @@ window.YunWallUI=function({G,read,btn,notify,safe,n,save,fxPrefs,thumb,team,hub,
     const end=r.frames[r.frames.length-1];
     if(r.rank===3){
       if(r.hard)return '血月斩帅。试试更早斩帅，或保住更多城防。';
-      return r.second?'两营尽破，妖军的兵器都转向了妖帅。':'守城斩帅。每周首次斩帅后可挑战血月围城。';
+      return r.second?'两营尽破，妖军的兵器都转向了妖帅。':'长城未破，妖帅已伏诛。';
     }
     if(!end.hp)return '斩帅当轮城门也被攻破。先保住城防，至少剩 1 点才算守成。';
     if(r.chain&&r.capture&&!r.second&&r.back)return '转攻'+camps[1-r.aim]+'未成。试试「夺营即返」，让奇兵早些回城'+(r.rank===2?'集火妖帅。':'拦敌。');
@@ -262,13 +290,14 @@ window.YunWallUI=function({G,read,btn,notify,safe,n,save,fxPrefs,thumb,team,hub,
   function report(w){
     const r=w.report,f=r.frames[r.frames.length-1];
     const gain=(r.stored??r.gain).map((v,i)=>v?resources[i]+' +'+v:'').filter(Boolean).join('　');
-    const prize=r.hard?(r.week===w.week?'<b>血月 · 本周最佳</b>'+moonScore(w.moon):'往期战报 · 血月围城')+'<small>挑战只记战绩，普通守城奖励已领满。</small>':gain?`<b>${ranks[r.rank]} · 本次获得</b>${gain}`:
-      r.stored?'仓库已满。':r.rank===0?'撑过第 4 轮即可获得首档奖励。':'本周已领同档或更高档，未重复发放。';
+    const prize=gain?`<b>${ranks[r.rank]} · 本次获得</b>${gain}`:
+      r.stored?'仓库已满。':r.rank===0?'撑过第 4 轮即可获得首档奖励。':
+      (r.week===w.week?'本周':'当周')+'已领同档或更高档，未重复发放。';
+    const best=r.week===w.week&&w.moon?'<small>血月最佳 · '+moonScore(w.moon)+'</small>':'';
     const review=`<details class="wcBook"><summary>逐轮战报 · ${r.kills} 只截杀，${r.breach} 只漏过</summary>${r.frames.map(g=>
       `<div class="wcLog"><b>第 ${g.t} 轮　${safe(g.subject)}</b><small>城防 ${g.wall}${g.strike?'　妖帅 '+g.hp+'%':''}</small>
       <p>${g.events.map(safe).join('　')}</p>${g.tactic.length?`<small>${tacticLog(g)}</small>`:''}</div>`).join('')}</details>`;
     const earned=r.earned.length?`<div class="wcSeal inked">长城新刻${r.earned.map(id=>`<b>${B.wallMarks[id]}</b>`).join('')}</div>`:'';
-    const moonLink=!r.hard&&w.best===3&&r.week===w.week&&!w.block?act('mode','血月备战','yBtn wcMoonBtn',1):'';
     return `<div class="wcReport ${r.hard?'wcNight':''}">
       ${banner(r.rank>=2?ranks[r.rank]:'城门失守',(r.hard?'血月 · ':'')+weeks[r.w]+' · 第 '+f.t+' 轮',
         r.out.length?names(r.out)+(r.chain?' · 首攻':' · 奇袭')+camps[r.aim]:'全员守正门')}
@@ -277,29 +306,46 @@ window.YunWallUI=function({G,read,btn,notify,safe,n,save,fxPrefs,thumb,team,hub,
         <span><b>${f.strike?f.hp+'%':'未至'}</b>妖帅余血</span>
       </div>
       ${reportPath(r)}${recap(r)}
-      <div class="wcGain">${prize}${r.stored&&gain?'<small>部分物资已达上限</small>':''}</div>
-      <div class="wcActions wcAfter">${act('replay','重看战局','yBtn')}${moonLink}${act('prepare','调整布阵','yBtn main')}</div>
+      <div class="wcGain">${prize}${r.stored&&gain?'<small>部分物资已达上限</small>':''}${best}</div>
+      <div class="wcActions wcAfter">${act('replay','重看战局','yBtn')}${act('prepare','调整布阵','yBtn main')}</div>
       ${earned}${review}${history(w)}
     </div>`;
   }
-  const replayStep=()=>Math.floor((read().clock-replayTime)/1100);
+  const replayStep=()=>Math.floor((read().clock-replayTime)/B.wallFrameMs);
+  // Redrawing the surrounding sheet must not retrigger the same round.
+  let soundReport=null,soundRound=-1;
+  function silence(){
+    if(soundReport!==null)wallAudio?.('stop');
+    soundReport=null;soundRound=-1;
+  }
+  function sound(w,k){
+    if(!active()||!w.report||soundReport===w.report&&soundRound===k)return;
+    soundReport=w.report;soundRound=k;
+    wallAudio?.('round',w.report,k);
+  }
+  function show(w,k){
+    const html=playback(w.report,k);
+    sound(w,k);return html;
+  }
   function persist(){
     if(!save())notify('本机写档失败，请先导出备份，暂勿刷新');
   }
   function render(){
     const w=info(),r=w.report;
     if(!r){reportOpen=false;replayTime=null}
-    if(w.running)return playback(r,w.step);
+    if(w.running)return show(w,w.step);
     if(replayTime!==null){
       const k=replayStep();
-      if(k>=0&&k<r.frames.length)return playback(r,k);
+      if(k>=0&&k<r.frames.length)return show(w,k);
       replayTime=null;
     }
+    silence();
     if(w.pending){
       reportOpen=true;
       if(active()&&B.wallFinish(read()))persist();
     }
     frameIndex=-1;
+    if(!w.locked&&active())wallAudio?.('prepare');
     return reportOpen?report(w):setup(w);
   }
   // Replace just the stage on every round. The skip target stays under the finger.
@@ -312,11 +358,12 @@ window.YunWallUI=function({G,read,btn,notify,safe,n,save,fxPrefs,thumb,team,hub,
       refresh(true);return true;
     }
     if(k!==frameIndex){
-      node.innerHTML=frame(w.report,k);frameIndex=k;
+      node.innerHTML=frame(w.report,k);frameIndex=k;sound(w,k);
     }
     return true;
   }
   function leave(){
+    silence();
     tactic=-1;reportOpen=policyOpen=false;replayTime=null;frameIndex=-1;
   }
   function handle(k,id,target){
@@ -324,6 +371,7 @@ window.YunWallUI=function({G,read,btn,notify,safe,n,save,fxPrefs,thumb,team,hub,
     const s=read(),w=info(),p=s.bonds.party;
     let ok=true,reset=false;
     if(k==='skip'){
+      silence();
       if(replayTime===null&&w.pending){if(B.wallFinish(s))persist()}
       replayTime=null;reportOpen=!!w.report;refresh(true);return;
     }
@@ -334,34 +382,25 @@ window.YunWallUI=function({G,read,btn,notify,safe,n,save,fxPrefs,thumb,team,hub,
     case 'resume':return s.bonds.raid?resume():hub();
     case 'report':if(w.report)reportOpen=true;return refresh(true);
     case 'prepare':reportOpen=false;return refresh(true);
-    case 'replay':if(!w.report)return;replayTime=s.clock;return refresh(true);
+    case 'replay':if(!w.report)return;wallAudio?.('prepare');replayTime=s.clock;return refresh(true);
     case 'member':if(p.includes(id))tactic=id;return refresh();
     case 'strategy':
       if(tactic!==Math.floor(id/10)||!p.includes(tactic))return;
       ok=B.wallStrategy(s,tactic,id%10);break;
-    case 'mode':
-      if(id!==0&&id!==1||id===1&&w.best!==3)return;
-      ok=B.wallPlan(s,w.aim,w.out,w.chain,id===1);
-      if(ok&&reportOpen){reportOpen=false;reset=true}
-      break;
     case 'chain':
       if(!w.out.length||id!==0&&id!==1)return;
-      ok=B.wallPlan(s,w.aim,w.out,id===1,w.hard);break;
-    case 'reset':{
-      const hard=w.hard;
-      ok=B.wallReset(s);
-      if(ok&&hard){const auto=info();ok=B.wallPlan(s,auto.aim,auto.out,false,true)}
-      break;
-    }
+      ok=B.wallPlan(s,w.aim,w.out,id===1);break;
+    case 'reset':ok=B.wallReset(s);break;
     case 'move':{
       if(!p.includes(id))return;
       const out=w.out.includes(id)?w.out.filter(i=>i!==id):[...w.out.slice(-1),id];
-      ok=B.wallPlan(s,w.aim,out,w.chain&&!!out.length,w.hard);break;
+      ok=B.wallPlan(s,w.aim,out,w.chain&&!!out.length);break;
     }
-    case 'aim':ok=B.wallPlan(s,id,w.out,w.chain,w.hard);break;
+    case 'aim':ok=B.wallPlan(s,id,w.out,w.chain);break;
     case 'start':
       if(w.block)return notify(w.block);
-      ok=B.wallStart(G,s,w.aim,w.out,w.chain,w.hard);reset=true;break;
+      wallAudio?.('prepare');
+      ok=B.wallStart(G,s,w.aim,w.out,w.chain);reset=true;break;
     default:return;
     }
     if(!ok)notify('战况已变化，请重新布阵');

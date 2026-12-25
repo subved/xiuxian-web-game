@@ -68,7 +68,7 @@ test('长城战报待看时，世界首领与通天塔均能返回长城，不�
   assert.ok(get(p,'.yPartyCard.wall:first-child .raidBadge.live'));
   p.click('#sheet .yPartyCard.tower');
   assert.ok(get(p,'#sheet [data-a=y-formation]').disabled);
-  p.step(18000);p.click('#nav-party');
+  p.step(21000);p.click('#nav-party');
   assert.equal(get(p,'.yPartyCard.wall .raidBadge').getAttribute('aria-label'),'查看战报');
   p.click('page',4);section(p,'世界首领');
   assert.equal(get(p,'#sheet [data-a=y-prep]'),null);

@@ -57,7 +57,7 @@ test('开战锁定阵容、战术及账本，其他组队战互斥，秘境继�
   assert.equal(B.begin(G,s,0,B.formations[0].boss,0,true,0),false);
   assert.equal(B.worldRemaining(s),3);
   const t=reload(s);assert.equal(B.wallInfo(t).step,0);
-  G.advance(t,t.clock+2400,()=>.42);assert.equal(B.wallInfo(t).step,2);
+  G.advance(t,t.clock+3200,()=>.42);assert.equal(B.wallInfo(t).step,2);
   assert.notDeepEqual(t.run,dungeon);assert.deepEqual(t.bonds.wall.report,r);
   assert.deepEqual(minus(t,before),r.gain);
   t.clock+=weekMs;B.tick(t,0);
@@ -115,7 +115,9 @@ test('两人至五人、两种战况、七个大境界均可恢复。每轮城�
       const beasts=f.beast&&f.flag!=='beast'?(3-f.stopped)*(r.w?5:10):0;
       const rain=f.t%4===0&&f.flag!=='rain'?(r.w?25:10):0;
       const hit=(f.t===7||f.t===10)&&f.hp>0?8:0;
-      wall=Math.max(0,wall-f.leaked*6-beasts-rain-hit);
+      const camps=[r.capture,r.second].filter(t=>t&&t<=f.t).length;
+      const volley=(f.t===6||f.t===9)&&f.hp>0?(2-camps)*25:0;
+      wall=Math.max(0,wall-f.leaked*6-beasts-rain-hit-volley);
       assert.equal(f.wall,wall);assert.equal(f.life.length,r.team.length+1);
       if(f.flag==='swords'){assert.equal(f.blades,10);assert.ok(f.strike);swords++}
     }
@@ -150,13 +152,13 @@ test('组队 → 长城支持无存档预览、换人往返、战术记忆、自
   assert.deepEqual(r.out,[0]);assert.equal(r.aim,0);assert.equal(r.seen,false);
   assert.ok(p.document.querySelector('#wcFrame'));
   p.step(1300);p.click('#nav-zones');p.step(15000);
-  const q=ui(storage,undefined,18000);
+  const q=ui(storage,undefined,21000);
   q.click('#nav-party');q.click('page',10);
   assert.ok(q.document.querySelector('.wcReport'));
   assert.equal(q.state().bonds.wall.report.seen,true);
   q.click('wall-replay');assert.ok(q.document.querySelector('#wcFrame'));q.click('wall-skip');
   assert.deepEqual(resources(q.state()),resources(after));
-  q.click('wall-prepare');q.click('wall-start');q.step(16000);
+  q.click('wall-prepare');q.click('wall-start');q.step(21000);
   assert.ok(q.document.querySelector('.wcReport'));
   assert.equal(q.state().bonds.wall.report.seen,true);
   assert.deepEqual(q.state().bonds.wall.report.gain,[0,0,0,0]);
@@ -170,29 +172,33 @@ test('守城触及库存上限只显示实际入库量，后续灵田收成仍�
     assert.deepEqual(resources(reload(s)).slice(0,2),[1e12,1e12]);
   }
 });
-test('连攻可切换首营，斩帅后从战报进入血月备战，切模式和回看不重复结算',()=>{
+test('直接进入血月，可切换首营，战报、重置和回看都不能切回普通或重复结算',()=>{
   const s=train(team()),storage={[key]:JSON.stringify(s)},p=ui(storage);
   const view=q=>p.document.querySelector(q),press=(k,id=0)=>p.click('wall-'+k,id);
   p.click('#nav-party');p.click('page',10);
-  assert.ok(!view('.wcMode'));
+  const initial=resources(s);
+  assert.ok(view('.wcSetup.wcNight'));assert.equal(view('[data-a=y-wall-mode]'),null);
+  assert.match(view('.wcBanner').textContent,/血月围城.*6、9.*25 城防/);
   press('chain',1);press('aim',1);
   assert.match(view('.wcSetup .wcHint').textContent,/先夺悬剑台.*再攻驭兽鼓/);
   press('start');press('skip');
   const before=resources(p.state());
   assert.ok(view('.wcPath'));assert.match(view('.wcPath').textContent,/夺悬剑台.*夺驭兽鼓.*斩帅/);
-  assert.match(view('.wcMoonBtn').textContent,/血月备战/);
-  press('mode',1);
+  assert.ok(view('.wcReport.wcNight'));assert.equal(view('[data-a=y-wall-mode]'),null);
+  assert.deepEqual(minus(p.state(),initial),B.wallLoot[3]);
+  assert.match(view('.wcGain').textContent,/灵果 \+300.*血月最佳/);
+  press('prepare');
   assert.ok(view('.wcSetup.wcNight'));
-  assert.match(view('.wcBanner').textContent,/气血 ×3.*25 城防/);
+  assert.match(view('.wcSetup').textContent,/本周奖励已领满/);
   assert.deepEqual(resources(p.state()),before);
   press('reset');assert.ok(view('.wcSetup.wcNight'));
   for(const id of B.wallInfo(p.state()).out)press('move',id);
   assert.match(view('.wcSetup .wcHint').textContent,/齐射.*50/);
   assert.equal(p.state().bonds.wall.order.chain,false);
   press('reset');press('chain',1);
-  press('mode',0);assert.ok(!view('.wcSetup.wcNight'));press('mode',1);
+  assert.equal(view('.wcMode'),null);
   press('start');assert.ok(view('.wcStage.wcBlood'));press('skip');
-  assert.ok(view('.wcReport.wcNight'));assert.match(view('.wcGain').textContent,/血月.*本周最佳/);
+  assert.ok(view('.wcReport.wcNight'));assert.match(view('.wcGain').textContent,/已领同档或更高档.*血月最佳/);
   press('replay');assert.ok(view('#wcFrame'));press('skip');
   assert.deepEqual(resources(p.state()),before);press('prepare');
   assert.ok(view('.wcSetup.wcNight'));

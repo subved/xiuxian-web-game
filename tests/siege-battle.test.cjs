@@ -14,8 +14,8 @@ function party(lv=19,gear=2,ids=[4,5,0,1]){
   for(const [k,[a,b]] of B.links.entries())if(ids.includes(a)&&ids.includes(b))s.bonds.joints|=1<<k;
   return s;
 }
-function play(s,out=[0,1],aim=1,world=G){
-  if(B.wallInfo(s).w!==1)s.clock+=7*B.day;
+function play(s,out=[0,1],aim=1,world=G,w=1){
+  if(B.wallInfo(s).w!==w)s.clock+=7*B.day;
   assert.ok(B.wallStart(world,s,aim,out));
   return s.bonds.wall.report;
 }
@@ -37,13 +37,13 @@ test('夺营先于当轮剑雨，分兵时只在各自战场合击，归队保�
   assert.match(split.frames[6].tactic.join(''),/城头 · 双剑归宗发动/);
 });
 test('孤骑在敌后倒下不能隔空复活，撤回后由医修按原专属技能救起',()=>{
-  const s=party(25,2,[4,5,0,2]);
-  s.bonds.people[0].lv=18;
+  const s=party(32,10,[4,5,0,2]);
+  Object.assign(s.bonds.people[0],{lv:17,gear:2});
   for(const id of s.bonds.party)assert.ok(B.wallStrategy(s,id,1));
-  const r=play(s,[0]),f=r.frames;
+  const r=play(s,[0],0,G,0),f=r.frames;
   assert.equal(r.capture,0);assert.equal(r.back,9);
-  assert.deepEqual(f.slice(6,9).map(row=>row.life[3]),[0,0,0]);
-  assert.equal(f[9].life[3],33);assert.match(f[9].tactic.join(''),/苏晚棠起死回生/);
+  assert.deepEqual(f.slice(5,8).map(row=>row.life[3]),[0,0,0]);
+  assert.ok(f[8].life[3]>0);assert.match(f[8].tactic.join(''),/苏晚棠起死回生/);
   assert.ok(f.every(row=>row.tactic.every(x=>!/^敌后 · .*合击发动/.test(x))));
 });
 test('首轮功法与组队原技能一致，主角专属效果不会转给敌后奇兵',()=>{
@@ -67,15 +67,15 @@ test('首轮功法与组队原技能一致，主角专属效果不会转给敌�
   assert.notDeepEqual(changed.frames[0].tactic,r.frames[0].tactic);
 });
 test('先清小怪减少撞门，但消耗原本用于集火的伤害',()=>{
-  const s=party(),focus=play(party());
+  const s=party(21),focus=play(party(21));
   for(const id of s.bonds.party)assert.ok(B.wallStrategy(s,id,1));
   const clear=play(s);
   assert.equal(clear.capture,focus.capture);
-  assert.ok(clear.frames.at(-1).wall>focus.frames.at(-1).wall);
-  assert.ok(clear.frames.at(-1).hp>focus.frames.at(-1).hp);
+  assert.ok(clear.frames[5].wall>focus.frames[5].wall);
+  assert.ok(clear.frames[5].hp>focus.frames[5].hp);
 });
 test('天明同轮斩帅破城按失守结算，不能领取斩帅奖励和刻字',()=>{
-  const s=party(24,6),r=play(s,[0],0),end=r.frames.at(-1);
+  const s=party(34),r=play(s,[0,1],0,G,0),end=r.frames.at(-1);
   assert.equal(end.t,12);assert.equal(end.wall,0);assert.equal(end.hp,0);
   assert.ok(r.frames.at(-2).wall>0&&r.frames.at(-2).hp>0);
   assert.equal(r.rank,1);assert.deepEqual(r.gain,B.wallLoot[1]);
