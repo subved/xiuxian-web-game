@@ -1173,6 +1173,7 @@ window.YunJourney=function({G,wild,read,panel,btn,chip,icon,beast,openView,popup
   }
   function showMonster(code){
     const tier=Math.floor(code/200),z=Math.floor(code%200/20),w=code%20,b={z,w,tier};
+    const inferno=tier===3&&G.isBoss(b)&&G.inferno?.[z];
     const m=G.foe(b),[name,desc]=G.moveFor(b),unit=G.nodeType(z,w);
     const timing=G.isBoss(b)?'从第 2 回合起，每四回合':G.elite(z,w)?'每三回合':'首回合及之后每三回合';
     popup('妖兽图鉴',`<div class="summary"><span class="rim">${beast(m.id)}</span>
@@ -1181,6 +1182,7 @@ window.YunJourney=function({G,wild,read,panel,btn,chip,icon,beast,openView,popup
       <div class="desc"><strong>${name}</strong>${timing}施放，${desc}。</div>
       ${G.isBoss(b)?`<div class="desc"><strong>${G.tactics[z][0]}</strong>每四回合施放，${G.tactics[z][1]}。</div>
       <div class="desc"><strong>狂暴</strong>气血降至一半时，攻击提高 ${G.rageBonus(z)}%，持续至战斗结束。定身可阻止当回合出招。</div>`:''}
+      ${inferno?`<div class="desc"><strong>炼狱 · ${inferno[0]}</strong>${inferno[1]}</div>`:''}
       ${tier&&G.elite(z,w)?'<div class="desc"><strong>随机特性</strong>入场时随机获得 '+G.mutations.map(m=>m[0]).join('、')+' 中的一种。上方属性为基础值。</div>':''}
       ${X.pets.some(p=>p.mob===m.id&&p.z===z)?'<p class="jade">可结契 · 首次击败必得灵卵。</p>':''}
       <div class="actions">${btn('mode','返回路线','btn primary',z*4+tier)}</div>`);

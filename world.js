@@ -1285,6 +1285,8 @@
     s.run={rules:65,fighter,z,trial,tower,tier,w:trial||tower||vow?zones[z].mobs.length-1:0,turn:0,round:0,hp:fighter.stats.hp,cooldown:0,
       cd:spells.map(()=>0),between:0,elapsed:0,reward:rewards(),history:['踏入'+place+'，灵力渐起。'],wins:0};
     if(vow)s.run.vow=vow;
+    // A missing marker preserves a pre-update dungeon until this entire run ends.
+    if(tier===3&&isDungeon(s.run))s.run.inferno={};
     s.run.enemy=foe(s.run).hp;
     log(s,'进入「'+place+'」。');return '';
   }
@@ -1716,6 +1718,7 @@
       if(pending){
         X.applySwitch(s,b);
         delete b.revived;
+        if(b.tier===3&&isDungeon(b))b.inferno={};
         const seed=b.fighter.seed;
         b.fighter=battleLoadout(s);b.fighter.seed=seed;
         b.w=0;b.hp=b.fighter.stats.hp;b.round=0;b.cd.fill(0);b.cooldown=0;
@@ -1726,21 +1729,39 @@
       const m=foe(b);b.enemy=m.hp;
       line(b,'遭遇'+beasts[m.id]+(b.mutation==null?'':' · '+mutations[b.mutation][0])+'！');return null;
     }
-    const state=aura(b),m=rival||foe(b),f=b.fighter,p=f.stats;
+    const infernal=!rival&&b.tier===3&&b.inferno&&isDungeon(b)&&isBoss(b);
+    const m=rival||foe(b);
+    // Only the opening ice shield lives outside the ordinary tactic window.
+    // Always move its remainder back, even on an early lethal return.
+    if(infernal&&b.z===1&&b.turn===0){
+      try{return exchange(s,rng,roll,rival,b,m,true)}
+      finally{
+        if(b.enemy&&b.ward)b.inferno.ice=b.ward;
+        delete b.ward;
+      }
+    }
+    return exchange(s,rng,roll,rival,b,m,infernal);
+  }
+  function exchange(s,rng,roll,rival,b,m,infernal){
+    const state=aura(b),f=b.fighter,p=f.stats;
     b.turn++;b.round++;
     b.cooldown=0;
+    if(infernal&&b.z===1&&b.turn<=2)Combat.openIce(b,m.hp);
     const next=special(b,b.turn);
     const target={boss:isBoss(b),elite:elite(b.z,b.w),move:!!next,ban:state==='ban',
       reduced:b.mutation===4||b.vow===3||b.vow===9};
     const support=heroTurn(f,b,m,target,roll);
+    const layer=infernal?Combat.infernoCast(b,m.hp,support):null;
     const {critical,damage,heal}=support,skill=spells[support.id];
     if(critical)X.record(s.paths,0);
     b.hp+=heal;
     const blocked=wound(b,m,damage);
     const event={damage:damage-blocked,blocked,critical,heal,skill:skill?.name||'普攻',school:skill?.school,boss:isBoss(b),incoming:0,arts:support.arts,combo:support.notes.join('·')};
+    if(layer?.inferno)event.inferno=layer.inferno;
     if(support.notes.length)line(b,event.combo+(support.damage?' · 协战 +'+support.damage:''));
     event.burning=support.burning;event.shatter=!!blocked&&!b.ward;
     if(!Combat.repaid(f.kit,b.hp,p.hp,!b.enemy)){
+      if(layer&&!aura(b))delete b.ward;
       b.hp=0;line(b,'借命已尽 · 未能还命');
       if(!rival)endRound(s,'loss');
       return event;
@@ -1767,10 +1788,14 @@
     const recovery=marshRecovery(b);
     if(recovery<1&&(b.turn===20||b.turn===32))line(b,recovery?'玄甲渐裂 · 首领回血和新护盾减半':'玄甲破碎 · 首领不再回血或补盾');
     if(restore&&recovery)b.enemy=Math.min(m.hp,b.enemy+Math.round(m.hp*restore*recovery));
-    if(!aura(b)||!recovery)delete b.ward;
+    const rage=b.rage?rageBonus(b.z,b):0;
+    if(layer)Combat.infernoReply(layer,b,m.hp,p.hp,m.atk*(1+rage/100),stun);
+    if((!aura(b)||!recovery)&&!(layer&&b.z===1&&b.turn===1))delete b.ward;
     if(recovery&&aura(b)==='shield'&&b.turn%4===0)b.ward=Math.round(m.hp*.06*recovery);
-    const {hit:incoming,extra,reflect}=Combat.incoming(b,p,m.atk,b.rage?rageBonus(b.z,b):0,scale,pierce,burn,
+    const power=layer?.boost?Math.round(scale*100+layer.boost)/100:scale;
+    const {hit:normal,extra,reflect}=Combat.incoming(b,p,m.atk,rage,power,pierce,burn,
       event.damage,state,stun,support.guard,false,f.divinity);
+    const incoming=layer?Combat.infernoHit(layer,normal,support.guard,p.hp,f.divinity):normal;
     const rawHit=Combat.treasureHit(f.kit,b.round,incoming,p.hp,!stun);
     if(rawHit<incoming)line(b,'法宝抵挡 '+(incoming-rawHit));
     const absorbed=Math.min(b.weave?.shell||0,rawHit),hit=rawHit-absorbed;
@@ -1787,9 +1812,13 @@
     }
     if(!stun&&hit>0)X.record(s.paths,2);
     event.counter=name;event.stun=!!stun;event.guard=!!(absorbed||rawHit<incoming||hit&&support.guard<1);
+    if(layer){
+      const sign=Combat.infernoAfter(layer,b,hit,stun);
+      if(sign)event.inferno=sign;
+    }
     const clash=stun?'定身':name||'受击';
     line(b,event.skill+(critical?'暴击':'')+' −'+event.damage+(blocked?' 盾吸收 '+blocked:'')+(heal?' 回复 '+heal:'')+
-      '  '+clash+(extra&&!stun?'·协击':'')+(reflect?'·反弹':'')+(hit?' −'+hit:''));
+      '  '+clash+(event.inferno?'·'+event.inferno.label:'')+(extra&&!stun?'·协击':'')+(reflect?'·反弹':'')+(hit?' −'+hit:''));
     if(!b.hp&&!b.revived&&f.kit.companion===6){
       b.revived=true;event.revived=true;b.hp=Math.ceil(p.hp*.35);line(b,'神凰涅槃 · 重燃生机！');
     }
@@ -2288,6 +2317,8 @@
         }
         if(b.tier===undefined)b.tier=0;
         if(!integer(b.tier,3)||(b.tier&&(b.tower||b.trial||lock(s,b.z,b.tier,true))))throw Error('秘境难度无效');
+        if(b.inferno!==undefined&&(b!==s.run||b.tier!==3||!isDungeon(b)||
+           !Combat.validInferno(b,isBoss(b),foe(b).hp)))throw Error('炼狱首领状态无效');
         if(b.mutation!==undefined&&(!b.tier||!elite(b.z,b.w)||!integer(b.mutation,mutations.length-1)))throw Error('精英词条无效');
         if(b.rage!==undefined&&(!dungeonBoss(b)||b.rage!==true))throw Error('首领阶段无效');
         if(b.ward!==undefined&&(aura(b)!=='shield'||!integer(b.ward,Math.round(foe(b).hp*.06))))throw Error('护盾数值无效');
@@ -2453,7 +2484,7 @@
     [3540000,6700000,13600000,23800000],[8620000,16500000,35000000,53200000]
   ];
   const displayRecommended=(z,t=0)=>displayTargets[z][t];
-  const api={displayRating,displayStats,displayRecommended,Plans,applyPlan,routeStats,MAX,CAP,ESTATE_CAP,BAG,rank,need,ready,Road,Bonds,slots,props,qualities,pills,schools,spells,legacySpells,zones,beasts,powers,missions,missionPaid,paidCount,nextQuest,realms,
+  const api={inferno:Combat.inferno,displayRating,displayStats,displayRecommended,Plans,applyPlan,routeStats,MAX,CAP,ESTATE_CAP,BAG,rank,need,ready,Road,Bonds,slots,props,qualities,pills,schools,spells,legacySpells,zones,beasts,powers,missions,missionPaid,paidCount,nextQuest,realms,
     swapArts,artSet,artSets,useArtSet,disciplines,artsHelp,duo,duos,sameSchool,partyArts,raidGuard,raidCast,schoolArts,elementOf,resonance,studyLock,tiers,gearRates,pillRates,bossGearRate,mutations,tactics,aura,marshRecovery,rageBonus,recommended,
     roots,grades,affixes,relics,dropOdds,divine,divineCount,rollFate,reroll,refineFate,replaceFate,chooseFate,fateCost,aptitude,bonuses,score,rollRelic,toggleLock,unequip,
     realm,atGate,gates,requirements,breakthrough,chooseRole,startTrial,foe,isBoss,elite,nodeType,special,

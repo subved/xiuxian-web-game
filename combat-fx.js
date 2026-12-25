@@ -285,6 +285,178 @@
     return {group,line,light,glow,ring,seal,burst,lightning,slash,relic,at,shield,ice,skillArt};
   }
 
+  // Shared by Pixi and Canvas, in the existing turn overlay. The settled event
+  // is the whole input: no requests for new sprites, turn timers or battle RNG.
+  function infernoBrush(c,mark,mob,brush,small,dots,eco){
+    const {z,fx,n}=mark,hit=fx==='hit',broken=fx==='break';
+    const {group,line,light,glow,burst}=brush;
+    const count=Math.max(0,Math.min(3,n|0)),lite=small||eco,white='#fff7d5';
+    const {sin,cos}=Math;
+    function shape(points,fill,stroke,width=1.3){
+      c.beginPath();c.moveTo(points[0],points[1]);
+      for(let i=2;i<points.length;i+=2)c.lineTo(points[i],points[i+1]);
+      if(fill){c.closePath();c.fillStyle=fill;c.fill()}
+      if(stroke)line(stroke,width);
+    }
+    function floor(r,h,color){
+      c.beginPath();c.ellipse(0,0,r,h,0,0,tau);line(color,2);
+    }
+    function bolt(x,y,dx,dy,color){
+      const length=Math.hypot(dx,dy);
+      group(x,y,1,Math.atan2(dy,dx),()=>{
+        c.beginPath();c.moveTo(0,0);c.lineTo(length*.29,-6);
+        c.lineTo(length*.43,4);c.lineTo(length*.39,-2);c.lineTo(length*.7,8);c.lineTo(length,0);
+        light(color,2.3);
+      });
+    }
+    // Brief translucent doubles use the exact local face / motion sheet
+    // already held by the scene. The mask also works during sheet warm-up.
+    function echo(fox,col){
+      if(!eco&&Number.isInteger(mob)&&window.YunScenery?.paintMonster?.(c,68,mob,hit?1:0,false,dots))return;
+      group(34,34,1,0,()=>{
+        shape([-26,-26,-9,-14,9,-14,26,-26,22,-2,28,6,0,24,-28,6,-22,-2],
+          fox?'#592952':'#103f46',col,2);
+        for(const side of [-1,1])shape([side*17,-3,side*6,4,side*10,5],white);
+      });
+    }
+    return (t,a,b)=>{
+      // Anticipation precedes the counter. Spread the silhouette over a
+      // minimum of two refreshes even in the 15 Hz, 3x playback preset.
+      const p=clamp((t-(hit?.33:.21))/(hit?.66:.78));
+      if(!p||p>=1)return;
+      const f=ease(p),q=clamp((p-.13)*1.9),lift=sin(pi*q);
+      const r=Math.max(1,Math.min(a.r,b.r))/50,dx=(b.x-a.x)/r,dy=(b.y-a.y)/r;
+      const X=hit?dx*(1-q):dx,Y=hit?dy*(1-q):dy;
+      group(a.x,a.y,r,0,()=>{
+        c.globalAlpha*=clamp(p*8)*clamp((1-p)*4)*(eco?.70:.91);
+        if(z===0||z===8){
+          // Flanking wolves leap low. The foxes hover above trailing petals.
+          const fox=z===8,col=fox?'#ffbddd':jade;
+          for(let i=0;i<2;i++){
+            if(i>=count&&!(broken&&fox))break;
+            const sign=i?1:-1,fade=broken&&(!fox||i>=count);
+            const x=X+sign*(hit?31:48)-(broken&&!fox?40*lift:0),y=Y+(fox?-5:25)-lift*(fox?33:19);
+            group(x,y,1,0,()=>{
+              if(!lite)glow(0,0,42,col,.39);
+              c.beginPath();c.arc(0,0,32,-p*3,-p*3+pi);light(col,1.5);
+              const scatter=fade||fox&&hit&&q===1;
+              if(scatter)burst(p,col,10,fox);
+              if(!scatter||p<.5)group(-34,-34,1,0,()=>{
+                c.globalAlpha*=.7*(scatter?1-p*2:1);echo(fox,col);
+              });
+            });
+          }
+        }else if(z===1){
+          // Ice scales separate along the edges of the old shield.
+          group(hit?0:dx,hit?39:dy,1,0,()=>{
+            const pieces=lite?5:7;
+            for(let i=0;i<pieces;i++){
+              const k=i-(pieces-1)/2;
+              group(hit?k*15:0,0,1,hit?k*.12:i*tau/pieces,()=>{
+                const d=hit?0:40+(broken?33*f:3*sin(pi*p)),h=hit?f*(68-10*Math.abs(k)):21;
+                shape([-10,-d,0,-d-h,10,-d,0,-d+6],'#62c8f196',aqua,1.7);
+                shape([0,-d-h,3,-d,0,-d+6],white);
+              });
+            }
+            if(broken&&!lite)burst(p,aqua,13);
+          });
+        }else if(z===2){
+          group(0,44,1,0,()=>{
+            floor(38+31*f,9,broken?jade:red);
+            if(!lite&&!broken)glow(0,-8,58,'#ff470a',.41);
+            if(broken){burst(p,red,10);c.globalAlpha*=1-f}
+            for(let i=-2;i<=2;i++){
+              const height=(hit?49:27)*(1-.12*Math.abs(i))*(.75+.25*sin(p*9+i));
+              group(21*i,3*sin(i),1,.07*i,()=>{
+                c.beginPath();c.moveTo(-8,0);c.quadraticCurveTo(-14,-12,5*sin(7*p+i),-height);
+                c.bezierCurveTo(0,-height*.35,19,-14,8,0);c.fillStyle='#ff5226bb';c.fill();line(gold,1.6);
+              });
+            }
+          });
+        }else if(z===3){
+          const u=broken?f:0;
+          group(dx*.64,dy*.64-17-14*u,1,.15*sin(p*7),()=>{
+            if(!lite)glow(0,0,46,purple,.5);
+            for(const s of [-1,1])group(s*21*u,16*u,1,s*.7*u,()=>{
+              shape([0,-18,20*s,-14,14*s,16,0,20],'#573372de',purple,2);
+              shape([0,-32,11*s,-23,24*s,-20,0,-17],'#24374f',gold);
+              shape([s*6,21,s*7,33],null,gold,2);
+            });
+            if(broken)burst(p,jade,14,true);
+            else{
+              shape([0,-12,-6,1,0,12,6,1],aqua,white);
+              if(hit)for(let i=0;i<(lite?2:4);i++){
+                const v=(p+i/(lite?2:4))%1;
+                group(v*dx*.36,17*v+12*sin(tau*v),1-v*.6,0,()=>{
+                  shape([0,-8,-4,0,0,8,4,0],purple,white);
+                });
+              }
+            }
+          });
+        }else if(z===4){
+          // A low waxing crescent resolves into three parallel claw marks.
+          group(X,Y,1,-.58,()=>{
+            c.beginPath();c.arc(0,0,48,-2.3,1.78);c.quadraticCurveTo(54,-4,48*cos(-2.3),48*sin(-2.3));
+            c.fillStyle='#ffe19359';c.fill();line(gold,2);
+            if(hit)for(let i=-1;i<=1;i++){
+              c.beginPath();c.moveTo(58,i*14);c.quadraticCurveTo(12,-18+i*14,58-125*f,i*14);
+              light(gold,2.3);
+            }
+            if(broken)burst(p,gold,11);
+          });
+        }else if(z===5){
+          // Split hoof seals advance one pair at a time.
+          const k=hit?3:Math.max(1,count);
+          for(let i=0;i<k;i++){
+            const x=hit?dx*(.8-i*.4):dx-41+36*i,y=36-(i%2)*22;
+            if(hit&&i>0&&q>i*.3)bolt(x+dx*.4,y+(i%2?22:-22),-dx*.4,i%2?-22:22,gold);
+            if(!hit||q>=i*.3)group(x,y,1,-.32,()=>{
+              for(const s of [-1,1])shape([s*2,-13,s*13,-7,s*11,9,s*3,13],'#d58a2cc2',gold,2);
+              floor(21,16,white);
+            });
+          }
+        }else if(z===6){
+          const h=hit?85*(1-ease(q)):0;
+          group(hit?25:dx-42,31-h,.9,0,()=>{
+            for(const s of [-1,1])group(broken?s*f*26:0,broken?18*p:0,1,broken?s*.5*p:0,()=>{
+              shape([0,-83,s*21,-72,s*21,-6,0,-6],'#143a39ed',jade,2);
+              shape([0,-56,s*13,-48,s*13,-32,0,-24],null,gold,2);
+              shape([0,-6,s*28,-6,s*32,4,0,4],'#405855',jade);
+            });
+            if(hit&&q>.6||broken)floor(22+38*f,9,jade);
+          });
+        }else if(z===7){
+          // A star-tipped breaker travels along the floor, below both faces.
+          const h=(13+10*count)*(broken?1-f:1);
+          group(X,43,1,0,()=>{
+            c.beginPath();c.moveTo(-48,2);c.bezierCurveTo(-21,-8,-31,-h-9,-56,-h*.6);
+            c.bezierCurveTo(-27,-h*1.6,-9,-h,22,-h*.24);c.lineTo(67,3);c.closePath();
+            c.fillStyle='#387ae3a1';c.fill();line(aqua,2);
+            for(let i=0;i<(lite?3:6);i++){
+              const x=i*17-45,y=-h*(.6+.62*sin(i+p*pi));
+              shape([x-5,y,x-1,y-2,x,y-7,x+2,y-1,x+5,y,x+1,y+1,x,y+5,x-1,y+2],white);
+            }
+          });
+        }else if(z===9){
+          const col=broken?aqua:'#c1a0ff';
+          group(hit||broken?0:dx,0,1,0,()=>{
+            if(hit){
+              bolt(18,-95,-18,116,col);
+              if(!lite){bolt(5,-48,-49,39,col);bolt(-4,-17,37,33,col);glow(0,24,53,col,.55)}
+            }
+            floor(39+16*f,10,col);
+            if(hit)return;
+            for(let i=-1;i<=1;i++)group(i*36,-35+13*Math.abs(i)-(broken?20*f:0),1,0,()=>{
+              shape([-11,0,0,-15,11,0,0,15],i+1<count?'#b7fff1d0':'#40256fa0',col,2);
+              shape([3,-10,-5,0,0,0,-3,10,6,-2,1,-2],white);
+            });
+            if(broken&&!eco)burst(p,aqua,14);
+          });
+        }
+      });
+    };
+  }
+
   // A single painter per cast. Reuse the party's overlay, pause state and
   // camera anchors instead of scheduling a second animation loop.
   function worldSpell(c,spell,small,particles,dots){
@@ -360,11 +532,13 @@
     // Local paths in portrait coordinates. Timing and particles only depend
     // on the already resolved event, never on the simulation's RNG.
     const fast=speed===3,small=fast||quality===0;
-    const {group,line,light,glow,ring,seal,burst,lightning,slash,relic,at,shield,ice,skillArt}=brushes(c,ev,small,particles,dots,eco);
+    const brush=brushes(c,ev,small,particles,dots,eco);
+    const {group,line,light,glow,ring,seal,burst,lightning,slash,relic,at,shield,ice,skillArt}=brush;
     const color=ink[ev?.school]||aqua;
     const elements=window.YunElements,art=elements?.visible(ev?.arts)?ev.arts:null;
     const duration=ev?.artsOnly?(ev.follow?2660:1750):preview!==undefined?1450:window.YunMotion.duration(fast?3:speed,defeated&&ev.boss);
     const mob=host.dataset?.mob==null?undefined:Number(host.dataset.mob);
+    const mechanic=live&&ev?.boss&&ev.inferno&&!ev.previewing&&infernoBrush(c,ev.inferno,mob,brush,small,dots,eco);
     const start=performance.now();
     // Isolate the technique during a gallery demonstration, without a second attack.
     const cue=ev&&!ev.artsOnly&&left&&right&&{
@@ -570,6 +744,7 @@
       if(guard)at(left,ev.counter?(t-.62)/.38:(t-.39)/.61,p=>relic(p,1));
       if(drop)at(right,retreat,p=>{seal(p,gold,63);burst(p,gold,31)});
       if(art)elements.paint(c,art,t,left,right,small,particles);
+      if(mechanic)mechanic(t,left,right);
       if(ev.previewing)return;
       if(ev.revived||ev.rescued)caption(left,(t-.56)/.44,ev.revived?'神凰涅槃':ev.friendAid?'故友护法':'同心护法',ev.revived?gold:jade,-.24);
       const num=v=>v>=10000?+(v/10000).toFixed(1)+'万':v;

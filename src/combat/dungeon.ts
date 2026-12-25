@@ -28,3 +28,5 @@ export function incoming(b:Room,p:Stats,atk:number,rage:number,scale:number,pier
   const hit=(stun?0:Math.max(1,Math.round(robeHit(d,(base+extra)*guard*(divine ? .8 : 1),p.hp))))+reflect+scorch;
   return {hit,extra,reflect};
 }
+
+export * from './inferno';

@@ -220,7 +220,8 @@ test('洞府设置展示与发布版本一致的摘要，更新按版本倒序�
   const versions=records.map(note=>note.querySelector('span').textContent);
   assert.equal(new Set(versions).size,versions.length);
   assert.deepEqual(versions,[...versions].sort((a,b)=>b.localeCompare(a,'en',{numeric:true})));
-  assert.match(current.textContent,/剑气长城.*血月围城.*夺营即返.*连破两营.*赤月剑魁/s);
+  assert.match(current.textContent,/炼狱十境.*破印抵雷.*绝技动画.*下一轮炼狱/s);
+  assert.match(records[versions.indexOf('V20.125')].textContent,/剑气长城.*血月围城.*夺营即返.*连破两营.*赤月剑魁/s);
   assert.match(records[versions.indexOf('V20.124')].textContent,/组队与剑气长城.*夺鼓.*300 灵果.*长城守剑人/s);
   assert.match(records[versions.indexOf('V20.123')].textContent,/仙途指引图标调整.*缩小.*任务文字大小不变/s);
   assert.match(records[versions.indexOf('V20.122')].textContent,/五行合参动画.*十五种五行组合.*十种跨宗连招.*实战演示.*静态法印/s);

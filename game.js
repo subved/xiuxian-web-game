@@ -527,12 +527,12 @@ function travelPanel(key,body,topic,unread=0,arena=false){
   const back=social||key==='zones'||key==='party'?'':btn('party','‹ 组队','partyBack');
   return panel(title,`${tabs}<div class="travelBody travel-${arena?'arena':key} ${key==='zones'?'map':'yUI'}">${body}</div>`,'travelWindow',topic,'',back);
 }
-function drawSheet(reset=false) {
+function drawSheet(reset=false,inferno) {
   if(view==='pills'&&dan.holding())return;
   if(view==='home')return;
   if(view==='bonds')return Y.draw(reset);
   if(view==='zones'&&s.run){
-    battle(reset);FX?.encounter();return;
+    battle(reset,inferno);FX?.encounter();return;
   }
   const render={wild:W?.render,journey:J.render,zones:resultPanel,travel:adventure,bag:bag,sect:schools,spells:skills,pills:dan.render}[view];
   const scroller=()=>$('sheet').querySelector('.travelBody')||$('sheet');
@@ -1090,6 +1090,7 @@ function tierGuide(){
 }
 function zoneInfo(i,tier=0){
   const z=G.zones[i],locked=G.lock(s,i,tier),len=z.mobs.length,d=G.tiers[tier],goal=G.displayRecommended(i,tier);
+  const inferno=tier===3&&G.inferno?.[i];
   const meeting=G.Bonds.meetingAt(i);
   const pending=s.run||(view==='travel'&&s.result);
   if(!locked&&!pending)FX?.warm(i,z.mobs[0],true);
@@ -1112,6 +1113,7 @@ function zoneInfo(i,tier=0){
       <p>第 2 回合「${G.powers[i][0]}」${G.powers[i][1]}。</p>
       <p>第 4 回合「${G.tactics[i][0]}」${G.tactics[i][1]}。</p>
       <p>此后每两回合交替施放。${tier?'精英有随机特性。':''}${i===9?'进首领战时保留功法冷却，开战前可到「功法」调序。':''}</p>
+      ${inferno?`<p><b>炼狱 · ${inferno[0]}</b>　${inferno[1]}</p>`:''}
     </details>
     <div class="routeRewards"><strong>${shown?'首领可能掉落':'首通必得'} · ${d.mark}装备 · 丹药</strong>
       <p>${shown?'有机会获得':'首通获得'}${z.prefix}精魄 1 枚${tier?'、灵纹石 '+tier+' 枚':shown?'':'，另赠 '+50*(i+1)+' 灵石'}。${pets?pets+'可结契。':''}</p>
@@ -1176,13 +1178,14 @@ function battleFigure(mob){
   const url=(testing?'../':'')+'art/'+asset+'.webp?v='+(hero?'v14.4':'v14.5');
   return `<i aria-hidden="true" style="width:100%;height:100%;background:url(${url}) ${hero?0:mob%4*100/3}% top / 400% auto no-repeat"></i>`;
 }
-function battle(reset){
+function battle(reset,inferno){
   const b=s.run,z=G.zones[b.z],m=G.foe(b),p=b.fighter.stats,r=b.reward,trial=G.gates[b.trial]?.trial;
   const vow=R.chapters[b.vow-1];
   const boss=G.isBoss(b),warning=!b.between&&G.special(b),single=!G.isDungeon(b);
   const state=G.aura(b),mut=G.mutations[b.mutation];
   const tags=[
-    b.ember&&!b.between?'灼烧 · '+b.ember.turns+' 回合':'',b.rage?'狂暴 +'+G.rageBonus(b.z,b)+'%':'',b.ward?'护盾 '+short(b.ward):'',
+    boss&&b.inferno&&inferno?.z===b.z?inferno.label:'',
+    b.ember&&!b.between?'灼烧 · '+b.ember.turns+' 回合':'',b.rage?'狂暴 +'+G.rageBonus(b.z,b)+'%':'',(b.ward||b.inferno?.ice)?'护盾 '+short(b.ward||b.inferno.ice):'',
     state==='ban'?'禁疗':state==='reflect'?'反弹':state==='summon'?G.beasts[G.tactics[b.z][3]]+'协击':'',
     G.marshRecovery(b)<1?(G.marshRecovery(b)?'首领回血与新盾减半':'首领无法回血与补盾'):'',
     mut?mut[0]+' · '+mut[1]:''
@@ -2251,7 +2254,7 @@ function act(a,id,target){
 
 
 function impact(ev,before){
-  if(!(ev?.damage||ev?.blocked)||view!=='zones'||el.open)return;
+  if(!(ev?.damage||ev?.blocked||ev?.inferno)||view!=='zones'||el.open)return;
   const scene=$('sheet').querySelector('.arena,.outcome .summary');
   FX?.combat(scene,ev,G.divineCount(s)>before);
 }
@@ -2301,7 +2304,10 @@ function update(offline=away){
   if(modal==='gearPlan'&&oldHint!==gearHint){
     if(canUpgrade())gearPlan();else close();
   }
-  if(letter!==s.wild?.active?.phase||newGear||newDay||queued!==s.queuedPills||craftChange||(artState!==null&&artState!==J.artStatus())||(view==='zones'&&(beat||was&&second&&s.lv<12))||minute!==s.paths.minutes||s.lv!==old||s.uid!==gear||sum(s.clears)!==boss||sum(s.pills)!==loot||was!==!!s.run)drawSheet();
+  if(letter!==s.wild?.active?.phase||newGear||newDay||queued!==s.queuedPills||craftChange||(artState!==null&&artState!==J.artStatus())||(view==='zones'&&(beat||was&&second&&s.lv<12))||minute!==s.paths.minutes||s.lv!==old||s.uid!==gear||sum(s.clears)!==boss||sum(s.pills)!==loot||was!==!!s.run){
+    // Only the turn being shown gets a cue. Reopening a fight or catching up must not replay it.
+    drawSheet(false,!offline&&!document.hidden&&!el.open?ev?.inferno:null);
+  }
   if(view==='travel'&&s.run&&(beat||second))updateTravelStep();
   if(view==='journey')put('harvestClock',duration(X.harvestIn(s.paths)));
   if(view==='pills')dan.tick();
