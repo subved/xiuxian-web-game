@@ -21,6 +21,8 @@ function ready(z,lv=80){
 function finishLine(s,z,tier=0){
   assert.equal(G.start(s,z,tier),'');
   s.run.w=G.zones[z].mobs.length-1;s.run.enemy=1;
+  // A last-hit fixture starts after any opening ward has already been broken.
+  if(tier===3)s.run.round=s.run.turn=2;
   return s;
 }
 test('云游六人以秘境战绩取代境界门槛，名录、档案、路线与玩法说明指向同一场初遇',()=>{
@@ -58,6 +60,7 @@ test('各境最低开放等级即可初遇，查看路线、撤离和落败不�
     }
     for(const tier of [0,0,1,2,3]){
       finishLine(s,z,tier);G.beat(s,()=>.58);
+      assert.equal(s.result?.status,'win',G.zones[z].name+' '+G.tiers[tier].name);
       const p=b.people[id];assert.ok(p,name);
       if(s.clears[z]===1)assert.ok(s.logs.some(entry=>entry.text.includes('初遇'+name)));
       assert.equal(p.points,points);assert.equal(p.chapter,0);assert.equal(p.arrival,B.pendingArrival);
