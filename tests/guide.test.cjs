@@ -223,7 +223,8 @@ test('洞府设置展示与发布版本一致的摘要，更新按版本倒序�
   const versions=records.map(note=>note.querySelector('span').textContent);
   assert.equal(new Set(versions).size,versions.length);
   assert.deepEqual(versions,[...versions].sort((a,b)=>b.localeCompare(a,'en',{numeric:true})));
-  assert.match(current.textContent,/26 项数值调整.*火莲劫.*45%.*逆鳞.*20%.*七曜星辰戒.*20%.*150%.*下一场生效/s);
+  assert.match(current.textContent,/剑气长城.*世界首领.*全屏战斗.*万剑归宗.*血月轰城.*收起.*跳过演出.*重看战局/s);
+  assert.match(records[versions.indexOf('V20.128')].textContent,/26 项数值调整.*火莲劫.*45%.*逆鳞.*20%.*七曜星辰戒.*20%.*150%.*下一场生效/s);
   assert.match(records[versions.indexOf('V20.127')].textContent,/剑气长城.*取消普通难度.*血月围城.*战斗动画.*九组音效.*同袍.*赤月剑魁/s);
   assert.match(records[versions.indexOf('V20.126')].textContent,/炼狱十境.*破印抵雷.*绝技动画.*下一轮炼狱/s);
   assert.match(records[versions.indexOf('V20.125')].textContent,/剑气长城.*血月围城.*夺营即返.*连破两营.*赤月剑魁/s);

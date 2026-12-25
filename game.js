@@ -298,7 +298,7 @@ function mountViews(){
     confirming:()=>modal==='danBatch'&&el.open,reward:id=>FX?.reward('craft',id),visual:(...args)=>FX?.journey(...args),
     active:()=>view==='pills'&&!document.hidden&&!paused&&!blocked&&!mounting&&!replayQueue.length&&!el.open&&!$('rite')?.open,
     prepare:update,promote:announce,flush(){drawHUD();drawSheet();save()}});
-  FX=window.YunPresentation?.create({get:()=>({state:s,view,modal,paused,world:view==='bonds'?Y?.watchingWorld():null}),btn,icon,pet:i=>J.buddyPic(i),popup,notify,forgeNotice,toggle,close,G});
+  FX=window.YunPresentation?.create({get:()=>({state:s,view,modal,paused,world:view==='bonds'?Y?.watchingWorld():null,wall:view==='bonds'&&Y?.watchingWall()}),btn,icon,pet:i=>J.buddyPic(i),popup,notify,forgeNotice,toggle,close,G});
   Y=window.YunFriends?.create({G,fxPrefs,cultivate,read:()=>s,travelPanel,travelScene,markSection,allyNeeds,btn,popup,close,notify,safe,n,openView,save,
     onAllyRite:(...args)=>FX?.allyRite?.(...args),
     wallAudio:(...args)=>FX?.wallAudio?.(...args),

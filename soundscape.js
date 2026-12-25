@@ -8,7 +8,7 @@ const {scenes,scores,arrange}=root.YunOrchestra||require('./orchestra.js').YunOr
 const V=root.YunTimbres||require('./timbres.js').YunTimbres;
 function sceneFor(s,view,boss){
   if(!s.sex)return 'arrival';
-  if(view==='world')return 'boss';
+  if(view==='world'||view==='wall')return 'boss';
   if(view==='zones'){
     const b=s.run;
     if(b?.trial===8||b?.z===9&&(b.trial||boss))return 'thunder';
@@ -228,7 +228,7 @@ function create(){
     wallVoices.clear();
   }
   function wallEnabled(){
-    return ctx&&!disabled&&!destroyed&&!document.hidden&&latest?.view==='bonds'&&
+    return ctx&&!disabled&&!destroyed&&!document.hidden&&(latest?.view==='bonds'||latest?.view==='wall')&&
       !latest.modal&&!latest.preview&&!latest.paused&&!latest.state.quiet&&latest.settings.battle>0;
   }
   async function wallAudio(action,frame,events){

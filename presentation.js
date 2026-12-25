@@ -73,7 +73,7 @@ function create({get,btn,icon,pet,popup,notify,forgeNotice,toggle,close,G}){
     host.append(badge);setTimeout(()=>badge.remove(),1700);
   }
   function mix(){
-    const {state:s,view,modal,reduced,paused,settings:active,world}=read();
+    const {state:s,view,modal,reduced,paused,settings:active,world,wall}=read();
     const b=s.run,boss=!!b&&G.isBoss(b);
     if(modal!=='sound')preview='';
     const weather=root.YunScenery.weatherAt(o.weather,Date.now());
@@ -93,7 +93,7 @@ function create({get,btn,icon,pet,popup,notify,forgeNotice,toggle,close,G}){
     const title=modal==='showcase';
     const model=title?{...s,run:{z:selectedZone}}:s;
     const raid=!title&&world;
-    audio.sync({state:model,view:title?'zones':raid?'world':view,modal,showcase:title,boss:!title&&boss,weather,settings:active,paused,preview,cinema:rites.active()});
+    audio.sync({state:model,view:title?'zones':raid?'world':wall?'wall':view,modal,showcase:title,boss:!title&&boss,weather,settings:active,paused,preview,cinema:rites.active()});
     if(view==='bonds'&&!modal&&!paused&&!reduced&&!active.eco&&!document.hidden){
       const raid=s.bonds?.raid;
       if(raid&&!raid.status&&!raid.turn)entrance($('allianceStage'),raid.magic?.kit);

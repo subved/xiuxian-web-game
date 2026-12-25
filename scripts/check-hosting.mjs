@@ -32,7 +32,7 @@ assert.ok(!files.some(f=>/^(pixi\/|lab\/|listen\.)/i.test(f)),'发布包含开�
 const expected=['index.html','release.json','dungeon.js','world.js','treasures.js','furnace.js','wild.js','wild-combat.js','wild-ui.js','wild.css','wall-ui.js','wall.css','rites.js','paths.js','road.js','journey.js','alchemy.js','presentation.js','timbres.js','training-sfx.js','soundscape.js','elements.js','combat-fx.js','bonds.js','friends.js','alliance.js','style.css','journey.css','friends.css','chronicles.js','whispers.js','hearts.js','chambers.js','game.js','cloud.js','cloud-firebase.js','settlement.worker.js','guide.js','art/master-qingyun.webp','art/google-signin.png','art/bonds/a20.webp','art/bonds/c20.webp','art/bonds/i20.webp','art/bonds/p20.webp','speed.html'];
 const release=await json('dist/release.json');
 assert.ok(!files.includes('art/bonds/garden.webp'),'不再发布旧版仙府图集');
-expected.push('line-worker.js','art/pet-wash.mp3','art/wall-battle.mp3','art/relic-emblems-v1.webp','art/relic-spirits-v1.webp');
+expected.push('line-worker.js','art/pet-wash.mp3','art/wall-battle.mp3','art/wall-bloodmoon.webp','art/relic-emblems-v1.webp','art/relic-spirits-v1.webp');
 const dots=files.filter(name=>/^art\/dot\/.+\.webp$/.test(name));
 assert.equal(dots.length,38,'精致点阵图集不完整');
 expected.push(...dots);

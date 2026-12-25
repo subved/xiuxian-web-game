@@ -2001,7 +2001,7 @@ function create({G,read,travelPanel,travelScene,markSection,allyNeeds,btn,popup,
     const body=[album,mail,estate,alliance,world,profile,null,arena,starHunt,partyHub,
       ()=>wall?.render()??tip('守城画卷尚未载入，请刷新页面。')][page]();
     const topic=['bonds','bonds','partner','party','boss',tab===3?'partner':'bonds',null,null,'hunt','party','wall'][page];
-    const full=page===7&&worldStage(m);
+    const full=page===7&&worldStage(m)||page===10&&wall?.presenting();
     if(page===7&&stage)leave();
     box.classList.toggle('yBossScreen',full);
     const arenaTab=m?.kind===4?'hunt':m?.kind===3?'album':m?.kind===0&&m.formation===undefined?'boss':'team';
@@ -2406,7 +2406,7 @@ function create({G,read,travelPanel,travelScene,markSection,allyNeeds,btn,popup,
   }
   const wall=root.YunWallUI?.({G,read,btn,notify,safe,n,save,fxPrefs,wallAudio,thumb,team:()=>nav(3),hub:()=>nav(9),
     resume:()=>nav(7),refresh:(reset=false)=>{changed=true;draw(reset)},active:()=>page===10&&active()});
-  return {unread,start,home,worldHome,watchingWorld,handle,draw,leave,pulse,bamboo,showArrival,showAllyBreakthrough,wallPending};
+  return {unread,start,home,worldHome,watchingWorld,handle,draw,leave,pulse,bamboo,showArrival,showAllyBreakthrough,wallPending,watchingWall:()=>page===10&&wall?.presenting()};
 }
 root.YunFriends={create};
 })(window);

@@ -138,7 +138,7 @@ window.YunWallUI=function({G,read,btn,notify,safe,n,save,fxPrefs,wallAudio,thumb
     };
     // Main character: four columns, with a whole row per move. Companions
     // and enemies pack a move set horizontally. Never tween between cels.
-    const poses=actor?`--wcWind:${at(lead?3:1)};--wcDash:${at(lead?5:2)};--wcSwing:${at(lead?7:3)};--wcHome:${at(lead?9:4)};--wcPain:${at(lead?14:5)}`
+    const poses=actor?`--wcReady:${at(1)};--wcWind:${at(lead?3:1)};--wcDash:${at(lead?5:2)};--wcDraw:${at(lead?6:2)};--wcSwing:${at(lead?7:3)};--wcCut:${at(lead?8:3)};--wcHome:${at(lead?9:4)};--wcRest:${at(lead?11:0)};--wcPain:${at(lead?14:5)}`
       :`--wcSwing:${at(1)};--wcPain:${at(2)}`;
     return `<i class="wcDot" style="background-image:url(&quot;${safe(art.sheetUrl(key))}&quot;);background-size:${cols*100}% ${rows*100}%;--wcIdle:${at(0)};${poses}"></i>`;
   }
@@ -170,10 +170,11 @@ window.YunWallUI=function({G,read,btn,notify,safe,n,save,fxPrefs,wallAudio,thumb
       return `<span class="wcFighter wcAlly wcSlot${j} ${state}" style="--wcLag:${j*32}ms">
         ${sprite(id,true)}<i class="wcLife"><i style="width:${hp}%;--wcBefore:${before}%"></i></i></span>`;
     }).join('');
-    const leader=f.strike?`<span class="wcFighter wcBoss ${!f.hp?'slain':f.attack?'hurt':''}">${sprite(r.w?47:43,false)}</span>`:'';
+    const arrive=f.strike&&!prior?.strike;
+    const leader=f.strike?`<span class="wcFighter wcBoss ${arrive?'arrive':''} ${r.w?'wraith':'bear'} ${['swords','rain','beast'].includes(f.flag)?'hitLate':''} ${!f.hp?'slain':f.attack?'hurt':''}"><i class="wcHalo"></i>${sprite(r.w?47:43,false)}</span>`:'';
     const beasts=f.beast?times(3,j=>`<span class="wcFighter wcBoar ${f.flag==='beast'?'turnback':j<f.stopped?'defeated':'ram'}" style="--wcPos:${j}">
       ${sprite(34,false)}</span>`):'';
-    const troop=times(Math.min(5,f.mobs),j=>`<span class="wcFighter wcFoe ${j<f.cut?'defeated':'ram'}" style="--wcPos:${j}">
+    const troop=times(Math.min(5,f.mobs),j=>`<span class="wcFighter wcFoe ${j<f.cut?'defeated':'ram'}" style="--wcPos:${j};--wcRank:${f.mobs===1?1:j}">
       ${sprite(r.w?46:0,false)}</span>`);
     const ally=f.flag==='rescue'?(r.mob>=0?times(3,j=>`<span class="wcFighter wcVisitor animal" style="--wcPos:${j}">
       ${sprite(r.mob,false)}</span>`):`<span class="wcFighter wcVisitor wcSentry" style="--wcPos:1">${sprite(-1,true)}</span>`):'';
@@ -181,11 +182,11 @@ window.YunWallUI=function({G,read,btn,notify,safe,n,save,fxPrefs,wallAudio,thumb
       `<span class="wcFighter wcRaider" style="--wcPos:${j}">${sprite(id,true)}</span>`).join('');
     const blades=guard.map((id,j)=>standing(id)?
       `<i class="wcRay wcSlot${j}" style="--wcLag:${j*36}ms"></i>`:'').join('');
-    const arc=blades?`<svg class="wcSlash" viewBox="0 0 180 100" preserveAspectRatio="none">
+    const arc=standing(-1)?`<svg class="wcSlash" viewBox="0 0 180 100" preserveAspectRatio="none">
       <path fill="currentColor" opacity=".62" d="M3 91Q170 73 147 5Q207 86 3 91Z"/>
       <path fill="#fffce3" d="M4 92Q188 77 147 5Q214 88 4 92M68 93Q157 80 175 49Q165 84 68 93"/>
     </svg>`:'';
-    return `<div class="wcGround" aria-hidden="true">${raid+leader+troop+defs+beasts+ally+blades+arc}</div>`;
+    return `<div class="wcGround ${f.strike?'wcSiege':''} ${f.beast?'wcStampede':''}" aria-hidden="true">${raid+leader+troop+defs+beasts+ally+blades+arc}</div>`;
   }
   // One exchange per round. The opening clash lands at .50s, counters and
   // siege weapons at 1.03s. All timings restart with the new frame element.
@@ -193,27 +194,83 @@ window.YunWallUI=function({G,read,btn,notify,safe,n,save,fxPrefs,wallAudio,thumb
     const claim=r.capture===f.t||r.second===f.t;
     const counter=f.flag==='rain'||f.flag==='beast',unison=f.flag==='swords';
     const impact=(cls,delay)=>`<i class="wcBurst ${cls}" style="--wcAt:${delay}ms"></i>`;
+    // Shared stage coordinates keep each trajectory locked to its target on
+    // both tall phones and wide screens. A projectile's tip ends at (x,y).
+    const sky=(cls,body)=>`<svg class="wcSkyfall ${cls}" viewBox="0 0 1000 620" preserveAspectRatio="none">${body}</svg>`;
+    const flight=(cls,x,y,dx,dy,delay,body)=>{
+      const angle=Math.round(-Math.atan2(dx,dy)*180/Math.PI);
+      return `<g transform="translate(${x} ${y}) rotate(${angle})">
+        <g class="${cls}" style="--wcRun:-${Math.round(Math.hypot(dx,dy))}px;--wcAt:${delay}ms">${body}</g></g>`;
+    };
+    const blade='<path d="M0 3L-14 -99L-4 -145H4L14 -99Z" fill="currentColor" opacity=".33"/>'+
+      '<path d="M0 0L-5 -22V-96L-18 -103L-4 -100V-124H4V-100L18 -103L5 -96V-22Z" fill="#fffde4" stroke="currentColor" stroke-width="2"/>';
     let effect='';
+    if(unison||volley)effect+='<i class="wcPenumbra"></i>';
     if(f.cut||f.stopped)effect+=impact('wcClash',480);
     if(f.attack&&!counter&&!unison)effect+=impact('wcBossBlow',480);
     if(claim)effect+=impact('wcClaimed',210);
     if(f.flag==='rescue')effect+=impact('wcAid',180);
     if(f.t%4===0){
-      effect+=`<div class="wcSwordRain ${counter?'':'wcEnemyRain'}">${times(lite?4:10,j=>
-        `<i style="left:${28+j*11%58}%;animation-delay:${370+j*97%330}ms"></i>`)}</div>`;
+      const side=counter?1:-1;
+      effect+=sky('wcSwordRain'+(counter?'':' wcEnemyRain'),times(lite?4:12,j=>
+        flight('wcFalling',500+side*(30+j*109%410),405+j*71%124,side*(180+j*37%82),360+j*47%80,300+j*71%290,blade)));
     }
+    if(volley)effect+=sky('wcBombard',times(volley,j=>
+      flight('wcMeteor',volley===1?220:165+110*j,452+18*j,unison?-33-j*20:-336-j*22,332+40*j,532+j*50,
+        '<path fill="#ed3322" d="M0 -448L44 -72L61 -116L40 -17L0 14L-37 -12L-59 -191L-29 -136Z"/>'+
+        '<path fill="#ffac37" d="M0 -310L28 -45L38 -62L26 -8L0 8L-32 -18L-25 -192L-12 -127Z"/>'+
+        '<path fill="#fff9c6" d="M0 -185L19 -33L10 -3L0 2L-17 -8L-20 -50Z"/>')));
     if(unison){
-      effect+=`<div class="wcSwordRain wcUnison">${times(10,j=>
-        `<i style="--wcAngle:${(j-4.5)*5+12}deg;animation-delay:${475+Math.abs(j-4.5)*18}ms"></i>`)}</div>`;
+      // Ten lit blades converge first, followed by a single finishing sword.
+      effect+=`<svg class="wcSigil" viewBox="-100 -100 200 200" fill="none" stroke="currentColor">
+        <circle r="96"/><circle r="92" stroke-dasharray="2 5" stroke-width="6"/><circle r="86"/>
+        <path d="M0 -86L86 0L0 86L-86 0ZM-61 -61H61V61H-61Z"/><circle r="61"/>
+        <path d="M0 -56L48 28H-48ZM0 56L48 -28H-48Z"/><circle r="23" fill="currentColor" fill-opacity=".4"/>
+      </svg>`;
+      effect+=sky('wcUnison',times(10,j=>flight('wcGather',750,341,540-77*j,
+        120+Math.round(61*Math.sin(j*Math.PI/9)),155+Math.abs(4.5-j)*22,blade))+
+        flight('wcGreatSword',750,341,358,190,450,
+          '<path fill="#ffae24" opacity=".35" d="M0 62L-67 -330L0 -640L67 -330Z"/>'+
+          '<path fill="#fffdeb" stroke="#ffcc57" stroke-width="5" d="M0 9L-15 -62V-309L-67 -338L-9 -326V-405L0 -432L9 -405V-326L67 -338L15 -309V-62Z"/>'+
+          '<path fill="#ffb433" d="M0 -22L-7 -276L0 -314L7 -276ZM0 -304L-18 -325L0 -347L18 -325Z"/>'+
+          '<path fill="#fff" d="M0 -314L-9 -325L0 -337L9 -325Z"/>'));
     }
-    if(counter||unison)effect+=impact('wcBossBlow',960);
-    if(volley)effect+=times(volley,j=>`<i class="wcMeteor" style="--wcPos:${j}"></i>`);
+    if(counter||unison)effect+=impact('wcBossBlow '+(unison?'wcFinale':'wcReversal'),960);
     if(f.strike&&f.hp&&(f.t===7||f.t===10))effect+='<i class="wcRoar"></i>';
-    if(f.take)effect+=impact('wcBlast',1000);
-    if(f.attack)effect+=`<div class="wcDamage">−${n(f.attack)}</div>`;
-    else if(f.cut||f.stopped)effect+=`<div class="wcDamage wcKills">截杀 ×${f.cut+f.stopped}</div>`;
+    if(f.take)effect+=impact(volley?'wcBlast wcVolcano':'wcBlast',1000);
+    if(f.attack){
+      const value=n(f.attack);
+      effect+=`<div class="wcDamage ${unison||counter?'wcCritical':''}" style="--wcDigits:${String(value).length+1}">−${value}</div>`;
+    }else if(f.cut||f.stopped)effect+=`<div class="wcDamage wcKills">截杀 ×${f.cut+f.stopped}</div>`;
     if(f.take)effect+=`<div class="wcDamage wcLoss">−${f.take}</div>`;
     return `<div class="wcEffects" aria-hidden="true">${effect}</div>`;
+  }
+  // The HUD is a projection of this round, including the two independent fronts.
+  // Neither a replay nor a background catch-up can expose an upcoming capture.
+  function roster(r,f,prior){
+    return '<div class="wcRoster" aria-label="守军气血">'+[-1,...r.team].map((id,i)=>{
+      const hp=f.life[i],out=id>=0&&!f.moved&&r.out.includes(id);
+      const state=!hp?'倒下':out?'奇袭':'守城';
+      return `<span class="${!hp?'down':out?'away':''}">
+        <b>${id<0?'主角':name(id)}</b><i><i style="--wcBefore:${prior?.life[i]??100}%;width:${hp}%"></i></i>
+        <small><em>${state}</em>${hp}%</small></span>`;
+    }).join('')+'</div>';
+  }
+  function herald(r,f,volley){
+    const arrives=f.strike&&f.t===6;
+    const banner=f.flag==='swords'?'万剑归宗':f.flag==='beast'?'鼓声倒转':
+      f.flag==='rescue'?(r.mob>=0?'妖王来援':'暗道援军'):f.flag==='rain'?'剑雨倒卷':
+      arrives?bosses[r.w]:volley?'血月轰城':f.subject;
+    const title=f.t===1?weeks[r.w]:arrives?'妖帅临阵'+(banner===bosses[r.w]?'':' · '+bosses[r.w]):
+      f.flag==='swords'?'十剑齐鸣':f.flag==='beast'?'以妖破妖':f.flag==='rescue'?r.aid:'';
+    const tone=f.flag==='swords'?'jade':arrives||volley?'scarlet':f.flag||f.t===1?'gold':'';
+    return `<div class="wcHerald ${tone}" aria-hidden="true">
+      ${title?'<small>'+safe(title)+'</small>':''}<strong>${safe(banner)}</strong></div>`;
+  }
+  function historyFeed(r,k){
+    return `<aside class="wcAnnals"><h3>城头战况</h3><div>${r.frames.slice(0,k+1).reverse().map(f=>
+      `<section><b>第 ${f.t} 轮 · ${safe(f.subject)}</b>
+        <p>${safe(f.events.join('')||'妖帅余血 '+f.hp+'%')}</p></section>`).join('')}</div></aside>`;
   }
   function frame(r,k){
     const f=r.frames[k],prefs=fxPrefs(),prior=r.frames[k-1];
@@ -222,30 +279,42 @@ window.YunWallUI=function({G,read,btn,notify,safe,n,save,fxPrefs,wallAudio,thumb
     const impact=['swords','rain','beast'].includes(f.flag)?970:490;
     const warn=r.hard&&B.siegeMoon.turns.includes(f.t+1)&&count<2&&f.wall&&f.hp;
     const moon=r.hard&&f.events.find(v=>v.includes('血月'));
+    const volley=moon?2-count:0;
     const charge=f.spent?'剑阵已发':f.blades===10?'十剑待发':'剑气 '+f.blades+' / 10';
     const hits=f.attack?'妖帅 −'+n(f.attack):'截杀 '+(f.cut+f.stopped)+' 只';
-    const details=moon||f.events.filter(v=>!v.startsWith('截杀 ')).join('　')||
-      (f.mobs?f.events.join('　'):'妖帅剩余气血 '+f.hp+'%。');
-    const alert=warn?'下轮血月 · 每座敌营轰城 '+B.siegeMoon.loss:order;
-    return `<div class="wcGauge ${f.wall<=30?'wcRisk':''} ${muted?'wcStill':''}" style="--wcImpact:${impact}ms">
-        ${gauge('城防',f.wall,prior?.wall??100)}${gauge(bosses[r.w],f.hp,prior?.hp??100,f.strike?f.hp+'%':'未至')}</div>
-      <div data-round="${f.t}" style="--wcImpact:${impact}ms" class="wcStage ${f.t%2?'wcAlt':''} ${lite?'wcLite':''} ${muted?'wcStill':''} ${r.hard?'wcBlood':''} ${!muted&&!lite&&prefs.shake&&f.take?'wcHit':''}">
-        ${scenery()}<div class="wcTags"><span>${r.hard?'血月':'第'} ${f.t} / 12 轮</span>${tags}</div>
-        <strong class="wcAlert">${safe(f.subject)}</strong>
-        ${field(r,f,prior)}${effects(r,f,lite,moon?2-count:0)}
+    const focus=warn?'下轮血月 · 每座敌营轰城 '+B.siegeMoon.loss:
+      volley?'血月轰城 · '+volley+' 座敌营齐射':f.flag==='swords'?'万剑归宗 · 剑阵齐发':
+      f.t===6?bosses[r.w]+'亲临城下':f.flag==='rescue'?(r.aid||'巡关剑士')+'来援':
+      f.flag==='beast'||f.flag==='rain'?f.subject:order;
+    return `<div class="wcReadout ${muted?'wcStill':''}">
+        <div class="wcGauge ${f.wall<=30?'wcRisk':''} ${muted?'wcStill':''}" style="--wcImpact:${impact}ms">
+          ${gauge('城防',f.wall,prior?.wall??100,f.wall+' / 100')}${gauge(bosses[r.w],f.hp,prior?.hp??100,f.strike?f.hp+'%':'第 6 轮临阵')}
+        </div>
+        <div class="wcTags"><b>第 ${f.t} / 12 轮</b>${tags}</div>
       </div>
-      <div class="wcSwords ${f.spent?'spent':''}">${times(10,j=>`<i class="${j<f.blades?'lit':''} ${!muted&&j>=(prior?.blades??0)?'new':''}"></i>`)}<span>${charge}</span></div>
-      <div class="wcBrief ${moon&&count<2?'wcScorch':''}">
-        <strong><span>${hits}</span>${f.leaked?'<span>漏兵 '+f.leaked+'</span>':''}<span>${f.take?'城防 −'+f.take:'城防无损'}</span></strong>
-        <div>${safe(details)}</div></div>
-      <small class="${warn?'wcOmen':''}">${alert}</small>`;
+      <div data-round="${f.t}" style="--wcImpact:${impact}ms" role="img" aria-label="第 ${f.t} 轮 · ${safe(f.subject)}" class="wcStage ${f.t%2?'wcAlt':''} ${lite?'wcLite':''} ${muted?'wcStill':''} ${r.hard?'wcBlood':''} ${!muted&&!lite&&prefs.shake&&f.take?'wcHit':''}">
+        ${herald(r,f,volley)}${field(r,f,prior)}${effects(r,f,lite,volley)}
+      </div>
+      <div class="wcGuard ${muted?'wcStill':''}">
+        <div class="wcBrief ${warn||volley?'wcOmen':''}" aria-live="polite" aria-atomic="true">
+          <strong>${safe(focus)}</strong><span>${hits}</span>${f.leaked?'<span>漏兵 '+f.leaked+'</span>':''}
+          <span class="${f.take?'lost':''}">${f.take?'城防 −'+f.take:'城防无损'}</span>
+        </div>
+        ${roster(r,f,prior)}
+        <div class="wcSwords ${f.spent?'spent':''}">${times(10,j=>`<i class="${j<f.blades?'lit':''} ${!muted&&j>=(prior?.blades??0)?'new':''}"></i>`)}<span>${charge}</span></div>
+      </div>
+      ${historyFeed(r,k)}`;
   }
   function playback(r,k){
     frameIndex=k;
-    const replay=replayTime!==null;
-    return `<div class="wcLive"><div id="wcFrame">${frame(r,k)}</div>
-      <div class="wcLine"><small>${replay?'重看战局 · 不重复结算':'全程自动 · 离开后继续'}</small>
-        ${act('skip',replay?'返回战报 ›':'跳过演出 ›')}</div></div>`;
+    const replay=replayTime!==null,prefs=fxPrefs();
+    const embers=prefs.reduced||prefs.eco||prefs.quality===0?'':times(9,j=>`<i style="--seed:${j}"></i>`);
+    return `<div class="yUI yRaid wcLive">
+      <div class="yRaidNav">${act('hub','‹ 收起','yBtn')}<h2>剑气长城</h2>${btn('home','回洞府','yBtn')}</div>
+      <div class="wcHorizon" aria-hidden="true">${embers}</div>
+      <div id="wcFrame">${frame(r,k)}</div>
+      <div class="wcBar"><small>${replay?'重看战局':r.hard?'血月围城':'守城旧战'} · ${replay?'不重复结算':'全程自动'}</small>
+        ${act('skip',replay?'返回战报 ›':'跳过演出 ›','yBtn')}</div></div>`;
   }
   const threats=['漏兵','冲城兽','剑雨','血月轰城','妖帅震城'];
   function reportPath(r){
@@ -358,7 +427,14 @@ window.YunWallUI=function({G,read,btn,notify,safe,n,save,fxPrefs,wallAudio,thumb
       refresh(true);return true;
     }
     if(k!==frameIndex){
+      // Keep the same entry in view when reading back through the desktop log.
+      const log=node.querySelector('.wcAnnals>div');
+      const anchor=log?.scrollTop>0?log.scrollHeight-log.scrollTop:null;
       node.innerHTML=frame(w.report,k);frameIndex=k;sound(w,k);
+      if(anchor!==null){
+        const next=node.querySelector('.wcAnnals>div');
+        next.scrollTop=next.scrollHeight-anchor;
+      }
     }
     return true;
   }
@@ -370,6 +446,7 @@ window.YunWallUI=function({G,read,btn,notify,safe,n,save,fxPrefs,wallAudio,thumb
     if(!active()||target?.isConnected===false)return;
     const s=read(),w=info(),p=s.bonds.party;
     let ok=true,reset=false;
+    if(k==='hub'&&frameIndex>=0)return hub();
     if(k==='skip'){
       silence();
       if(replayTime===null&&w.pending){if(B.wallFinish(s))persist()}
@@ -407,5 +484,5 @@ window.YunWallUI=function({G,read,btn,notify,safe,n,save,fxPrefs,wallAudio,thumb
     else persist();
     refresh(reset);
   }
-  return {render,handle,pulse,leave,status,scenery};
+  return {render,handle,pulse,leave,status,scenery,presenting:()=>frameIndex>=0};
 };

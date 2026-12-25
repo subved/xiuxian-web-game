@@ -107,7 +107,7 @@ test('八种场景配乐的谱面、循环时长和选曲条件',()=>{
   }
   const s=G.fresh(0,()=>.5);
   assert.equal(sceneFor(s,'home'),'arrival');G.chooseRole(s,'female');
-  assert.equal(sceneFor(s,'home'),'home');assert.equal(sceneFor(s,'sect'),'study');
+  assert.equal(sceneFor(s,'wall'),'boss');assert.equal(sceneFor(s,'home'),'home');assert.equal(sceneFor(s,'sect'),'study');
   s.run={z:0};assert.equal(sceneFor(s,'zones'),'travel');assert.equal(sceneFor(s,'zones',true),'boss');
   s.run.z=7;assert.equal(sceneFor(s,'zones'),'abyss');
   s.run.trial=6;assert.equal(sceneFor(s,'zones',true),'trial');
