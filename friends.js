@@ -1168,7 +1168,7 @@ function create({G,read,travelPanel,travelScene,markSection,allyNeeds,btn,popup,
       tip('血量绝招和杀招每次蓄势抗封 1 次。一人封招使招式伤害减半，同轮两人封招或自动合击可打断。首个血量绝招被打断后，隔一轮可再出一次半威力余招，余招不抗封。')+
       '<details class="yRaidRules"><summary>查看攻击与蓄势顺序</summary>'+
         tip((id===4?'蓄势与失衡会改变出手节奏。':'每三轮常规群攻。')+'普通轮次单体攻击 +10%，群攻 +5%，在扣防前计算。特殊招式轮不叠加。')+
-        tip('天威从第 5 轮起每隔 4 轮发动。第 6、15、24 轮判定破招，第 8、18 轮发动锁定杀招。这些轮次不再安排其他大招。')+
+        tip('天威从第 5 轮起每隔 4 轮发动。第 '+B.trials.join('、')+' 轮判定破招，未破时施放专属技能。第 8、18 轮发动锁定杀招。这些轮次不再安排其他大招。')+
         tip('首领气血首次降至 65% 和 30% 时各蓄势一次。空档先补放顺延的半血绝招，再依次安排血量绝招、余招。第二道血量绝招成功施放后，取消待发余招。')+
         tip('杀招提前一轮锁定，目标倒下不换人。第 18 轮的气血系数按单体 30%、双人各 20%、全队各 10% 计算，第 8 轮减半。锁定杀招与常规攻击只取较高伤害。')+'</details>';
   }
@@ -1728,6 +1728,7 @@ function create({G,read,travelPanel,travelScene,markSection,allyNeeds,btn,popup,
     const variant=star&&B.huntVariant(m.when,m.target);
     open(B.nameOf(m)+' · 战况',heading('第 '+m.turn+' / '+m.cap+' 轮',star?'每日悬赏':m.drill?'免费试阵':'正式挑战')+
       (m.status?B.breakReport(m):B.breakLive(m))+
+      (!m.status&&B.signatureBreak(m)?B.breakIntro(m.target):'')+
       tip('首领气血 '+n(m.hp)+' / '+n(m.max)+' · 全队累计伤害 '+n(B.damageTotal(m))+' · 奖励进度 '+percentLost(m))+
       (m.status?tip(m.team.filter(u=>u.hp).length+' / '+m.team.length+' 人生还')+teamStats(m):'')+
       (m.legend?.half===0&&!m.status&&!m.legend.omens?.halfDue?halfPreview(m.kind,m.target,false,m):halfReport(m))+
@@ -1749,11 +1750,11 @@ function create({G,read,travelPanel,travelScene,markSection,allyNeeds,btn,popup,
   const halfReady=m=>!m.status&&m.legend?.omens?.halfDue&&!B.fixedSpecial(m,m.turn+1);
   const forecastReady=m=>m.kind===4?starWarning(m):B.preview(m)||halfReady(m);
   const extraHit=step=>step?.kind==='burst'||step?.kind==='heavy';
-  const extraTitle=step=>step.kind==='heavy'?'未破重击':'半血绝招';
+  const extraTitle=(step,m)=>step.kind==='heavy'?(B.signatureBreak(m)?'专属技能':'未破重击'):'半血绝招';
   function actionName(step,m){
     if(step.kind==='combo')return B.comboName(m,read())+' · 合击';
     if(step.kind==='status')return '持续伤害';
-    if(extraHit(step))return extraTitle(step)+' · '+step.legendName;
+    if(extraHit(step))return extraTitle(step,m)+' · '+step.legendName;
     if(step.kind==='boss'&&m.kind===4)return '首领 · '+(B.huntMove({...m,...step.before},step.turn)||'普攻');
     if(step.kind==='boss')return '首领 · '+(step.chargeMove?.name||step.legendName||
       (B.surgeAt(m,step.turn)?'天威':step.turn%3===0?B.bosses[m.target][2]:'普攻'));
@@ -1833,12 +1834,18 @@ function create({G,read,travelPanel,travelScene,markSection,allyNeeds,btn,popup,
     function showBurst(m,a,landed,effect){
       const active=extraHit(a);
       half.hidden=limit.hidden=active||m.legend?.half!==0||!m.hp||!!m.status;
-      if(!half.hidden)set(limit,m.legend.omens?.halfDue?'半血 · 顺延':m.legend.omens?.version===133?'50% · 半血绝招':'50% · 立即出招');
+      if(!half.hidden)set(limit,m.legend.omens?.halfDue?'半血 · 顺延':B.modernBreak(m)?'50% · 半血绝招':'50% · 立即出招');
       burst.hidden=!active;
       if(!active)return;
-      set(burstBadge,extraTitle(a));
+      set(burstBadge,extraTitle(a,m));
       set(burstName,a.legendName);
-      set(burstValue,landed?'已施放':a.kind==='heavy'?'追加全队':a.before.legend?.omens?.halfDue?'顺延出招':'立即出招');
+      const skill=a.kind==='heavy'&&B.signatureBreak(m);
+      set(burstValue,landed?'已施放':skill?'未破招':a.kind==='heavy'?'追加全队':a.before.legend?.omens?.halfDue?'顺延出招':'立即出招');
+      if(skill){
+        const records=m.legend.omens.records;
+        set(burstHint,landed?effect+' · '+B.effectText(m,records[records.length-1]):'全队受击 · '+B.specialText(m.target));
+        return;
+      }
       const targets=a.actors.filter(u=>u.hit).map(slotName);
       set(burstHint,landed?effect:'目标 · '+targets.join('、'));
     }
@@ -1897,7 +1904,7 @@ function create({G,read,travelPanel,travelScene,markSection,allyNeeds,btn,popup,
         }else if(a.rebirth&&m.legend)pin(info.name,view.legend.stack+' 枚火羽燃尽，朱雀恢复气血',false);
         else if(revived)pin('重返战场',slotName(revived)+' 复苏');
         else if(fallen)pin(slotName(fallen)+' 倒下',actionName(a,m)+' · '+effect,false);
-        else if(a.chargeMove?.blocked||a.stopped)pin(a.stopped&&!a.chargeMove&&view.legend?.omens?.version===133?'常规攻击被封':'招式被打断',actionName(a,m)+' · '+effect);
+        else if(a.chargeMove?.blocked||a.stopped)pin(a.stopped&&!a.chargeMove&&B.modernBreak(m)?'常规攻击被封':'招式被打断',actionName(a,m)+' · '+effect);
         else if(before.shield&&a.shieldLoss===before.shield&&a.kind!=='boss'&&!extraHit(a))pin('护盾破碎',who+' 破盾 · '+(after?'首领已出手':'抢在首领之前'));
         else if(save)pin('及时救援',who+' 救援'+slotName(save)+' +'+n(save.heal));
         else if(impact&&a.chargeMove)pin(a.chargeMove.name+(a.chargeMove.resisted?' · 减半':''),effect||'已施放',!actors.some(u=>u.taken));
@@ -2001,7 +2008,7 @@ function create({G,read,travelPanel,travelScene,markSection,allyNeeds,btn,popup,
       const signal=action?undefined:lastMove,first=m.logs.find(line=>line.startsWith('第 '+m.turn+' 轮')&&!line.includes('敌方气血'))||m.logs[0];
       if(extraHit(action)&&landed){
         const worst=action.actors.reduce((x,y)=>x.taken>=y.taken?x:y);
-        set(ticker,extraTitle(action)+' · '+(worst.taken?slotName(worst)+' 承伤最高，气血 −'+n(worst.taken):'全员未损血'));
+        set(ticker,extraTitle(action,m)+' · '+(worst.taken?slotName(worst)+' 承伤最高，气血 −'+n(worst.taken):'全员未损血'));
       }else set(ticker,action?actionName(action,m)+(effect?'  '+effect:''):signal?signal.name+' · '+(signal.blocked?'已打断':signal.empty?'目标已倒下':signal.resisted?'抵挡封招，招式伤害减半':'已施放'):
         first?titleOf(m,first,combo):'队伍已集结。收起后暂停，可随时续战。');
       set(note,ticker.textContent);

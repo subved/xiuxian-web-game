@@ -38,6 +38,9 @@ test('八位首领对比按当前存档建立独立试阵，不计任务、消�
   for(const id of B.worldIds){
     const s=hero();s.bonds.worldDay=B.bossDay(s);s.bonds.worldUsed=B.worldLimit;
     const p=world(s,id),before=p.state();
+    const intro=get(p,'#sheet .yBreakBook').textContent;
+    assert.ok(intro.includes(B.specialText(id)));
+    assert.match(intro,/第 6 轮 20%.*第 11 轮 15%.*第 15 轮 25%.*第 20 轮 20%.*第 24 轮 30%.*第 28 轮 25%/);
     assert.equal(B.worldRemaining(before),0);
     assert.equal(get(p,'[data-a=y-prep]').disabled,true);
     p.click('compareDrill',id);
@@ -141,10 +144,11 @@ test('推演期间独立秘境继续，重新选择同一阵容时初始随机�
 });
 test('天龙试阵出战前说明两种破法，观战进度与重进、战报和战况共用同一场记录',()=>{
   const p=world(hero(),6);
-  assert.match(get(p,'#sheet .yBreakBook').textContent,/混沌灭世.*或.*只免除本次追加重击，不增加伤害.*20%、25%、30%.*合击、封招无法拦下/s);
+  assert.match(get(p,'#sheet .yBreakBook').textContent,/混沌灭世.*或.*出招前两轮.*免除本次专属技能，不增加伤害.*常规攻击后施放「混沌灭世」.*合击、封招无法拦下/s);
   assert.doesNotMatch(get(p,'#sheet .yBreakBook').textContent,/首领承伤 \+20%/);
   p.click('rehearse',6);
   assert.equal(get(p,'#popup .yBreakBook').textContent,get(p,'#sheet .yBreakBook').textContent);
+  assert.match(get(p,'#popup .yRaidRules').textContent,/第 6、11、15、20、24、28 轮判定破招，未破时施放专属技能/);
   p.click('sim',6);
   const cue=()=>get(p,'#sheet #yOmen');
   assert.ok(cue().hidden);
@@ -153,7 +157,10 @@ test('天龙试阵出战前说明两种破法，观战进度与重进、战报�
     const saved=p.state().bonds.raid;
     assert.equal(saved.turn,i);
     assert.equal(cue().innerHTML,B.breakLive(saved));
-    if(i===3)assert.match(cue().textContent,/第 6 轮.*混沌灭世.*追加 20%/);
+    if(i===3){
+      assert.match(cue().textContent,/第 6 轮.*混沌灭世.*全队 20%/);
+      assert.ok(cue().textContent.includes(B.specialText(6)));
+    }
     if(i===4){
       const now=cue().textContent;
       assert.match(now,/\d+\/\d+/);
@@ -168,7 +175,12 @@ test('天龙试阵出战前说明两种破法，观战进度与重进、战报�
   assert.ok(cue().hidden);
   const done=p.state().bonds.raid,summary=B.breakSummary(done);
   assert.ok(get(p,'#sheet .yReview').textContent.includes(summary));
-  assert.match(get(p,'#sheet .yReview details').textContent,/第 6 轮/);
+  const lines=get(p,'#sheet .yReview details').querySelectorAll('p');
+  assert.equal(lines.length,done.legend.omens.records.length);
+  done.legend.omens.records.forEach((r,i)=>{
+    assert.ok(lines[i].textContent.includes('第 '+r.round+' 轮「混沌灭世」'));
+    if(!r.broken)assert.ok(lines[i].textContent.includes(B.effectText(done,r)));
+  });
   p.click('details');
   assert.ok(get(p,'#popup .yReview').textContent.includes(summary));
   assert.deepEqual(p.state().bonds.raid,done);

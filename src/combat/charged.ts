@@ -1,13 +1,13 @@
 import type {Match,Unit} from '../affinity/model';
 import {aimAt,bossMoves,chargedMove,moveHint} from './thresholds';
-import {modernBreak,trials} from './world-break';
+import {modernBreak,trialsFor} from './world-break';
 
 export const surgeAt=(m:Match,t=m.turn+1)=>!!m.difficulty&&t>=5&&t%4===1;
 export const strikeAt=(t:number)=>t===8||t===18;
 // V20.133 reserves these rounds even if a charge will be broken. A warning
 // cannot be replaced by a different special after the party has acted.
 export const fixedSpecial=(m:Match,t:number)=>modernBreak(m)&&
-  (surgeAt(m,t)||strikeAt(t)||trials.some(round=>round===t));
+  (surgeAt(m,t)||strikeAt(t)||trialsFor(m).some(round=>round===t));
 
 type Scope='single'|'pair'|'all';
 const percentages={single:30,pair:20,all:10} as const;

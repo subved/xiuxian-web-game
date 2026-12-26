@@ -272,6 +272,84 @@ test('半血反击在第一个空档先出手，拒绝伪造的固定轮落招�
   assert.throws(()=>reload(s));
 });
 
+test('新战六轮破招和旧战三轮破招各用原排期，三十轮内的预兆、天威与锁定读档一致',()=>{
+  for(const version of [133,135]){
+    const s=fight(6),m=s.bonds.raid,o=m.legend.omens;
+    if(version===133)o.version=133;
+    assert.equal(o.version,version);
+    const turns=version===135?[6,11,15,20,24,28]:[6,15,24];
+    for(let t=1;t<=30;t++){
+      for(const u of m.team)u.hp=u.max;
+      const surge=[5,9,13,17,21,25,29].includes(t),strike=t===8||t===18;
+      assert.equal(B.fixedSpecial(m,t),surge||strike||turns.includes(t));
+      assert.equal(B.surgeAt(m),surge);
+      const copy=reload(s),e=tick(s);
+      assert.ok(B.turn(G,copy));
+      assert.deepEqual(copy,s);
+      assert.equal(e.chargeMove?.kind,strike?'strike':undefined);
+      assert.equal(!!o.progress,turns.some(r=>r===t+1||r===t+2));
+      assert.deepEqual(o.records.map(r=>r.round),turns.filter(r=>r<=t));
+      const cast=turns.includes(t)&&!o.records.at(-1).broken;
+      assert.equal(e.steps.filter(a=>a.kind==='heavy').length,+cast);
+    }
+    assert.deepEqual(reload(s),s);
+    o.version=version===135?133:135;
+    assert.throws(()=>reload(s));
+  }
+});
+
+test('第 11、20、28 轮保留给破招，血线技与半血反击均能等到下一空档',()=>{
+  for(const [at,free] of [[11,12],[20,22],[28,30]])for(const half of [false,true]){
+    const s=fight(6),m=s.bonds.raid;
+    while(m.turn<at-2){
+      for(const u of m.team)u.hp=u.max;
+      tick(s);
+    }
+    lower(m);tick(s);
+    assert.equal(m.moves.reached,1);
+    assert.equal(B.preview(m),undefined);
+    if(half){
+      // Cross 50% on the combo that opens the break round.
+      m.hp=Math.floor(m.max/2)+1;m.charge=3;
+      m.team[0].dealt+=m.max-m.hp-m.teamDamage;
+      m.teamDamage=m.max-m.hp;
+    }
+    for(let t=at;t<free;t++){
+      for(const u of m.team)u.hp=u.max;
+      const e=tick(s);
+      assert.equal(e.chargeMove,undefined);
+      assert.equal(m.moves.used,0);
+      assert.equal(m.legend.omens.halfDue,half?at:undefined);
+      assert.equal(m.legend.omens.records.at(-1).round,at);
+      assert.deepEqual(reload(s),s);
+    }
+    const e=tick(s);
+    assert.equal(e.turn,free);
+    assert.equal(e.steps[0].kind==='burst',half);
+    assert.equal(e.chargeMove?.kind,half?undefined:'health');
+    assert.deepEqual(reload(s),s);
+  }
+});
+
+test('第 28 轮到期的余招等待破招和天威，在末轮只施放一次',()=>{
+  const s=fight(6),m=s.bonds.raid;
+  while(m.turn<24){
+    for(const u of m.team)u.hp=u.max;
+    tick(s);
+  }
+  lower(m);tick(s);m.charge=3;
+  assert.ok(tick(s).technique.blocked);
+  for(let t=27;t<=29;t++){
+    for(const u of m.team)u.hp=u.max;
+    assert.equal(tick(s).chargeMove,undefined);
+    assert.equal(m.moves.echo.due,28);
+    assert.deepEqual(reload(s),s);
+  }
+  assert.equal(tick(s).chargeMove.kind,'echo');
+  assert.equal(m.moves.echo,undefined);
+  assert.equal(B.turn(G,reload(s)),false);
+});
+
 test('玄武每人每轮累计反震上限 12%，旧局仍用原反震，旧局与试剑台都不生成杀招',()=>{
   for(const rules of [70,74,75]){
     const s=fight(4),m=s.bonds.raid;m.rules=rules;

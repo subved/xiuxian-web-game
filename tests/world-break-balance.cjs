@@ -11,6 +11,7 @@ const source=path.resolve(args.find(s=>s.startsWith('--root='))?.slice(7)||path.
 const {G}=require(path.join(source,'progression.cjs')),B=G.Bonds;
 const {choose}=require(path.join(source,'star-vault.cjs'));
 const {build}=require(path.join(source,'star-sim.cjs'));
+const breakTurns=m=>m.legend?.omens?.version===135?[6,11,15,20,24,28]:[6,15,24];
 function drill(id,s,auto){
   assert.ok(B.setBossPlan(s,0,auto));
   if(!auto)for(const i of s.bonds.party)assert.ok(B.plan(s,i,0));
@@ -26,7 +27,7 @@ function drill(id,s,auto){
   for(const event of m.legend?.omens?.records??[]){
     assert.equal(event.broken,event.via!==0);
     assert.ok(Number.isSafeInteger(event.lost)&&event.lost>=0);
-    assert.ok(event.round<=m.turn&&[6,15,24].includes(event.round));
+    assert.ok(event.round<=m.turn&&event.round===breakTurns(m)[events.checks]);
     events.checks++;events.broken+=+event.broken;
     events[['failed','first','second','seal','combo'][event.via]]++;
     if(!event.broken){
@@ -105,7 +106,7 @@ function verify(n,auto,legacyRoot){
           const m=original.bonds.raid;
           assert.ok(B.turn(G,restored,false,e=>assert.equal(e.turn,m.turn)));
           assert.deepEqual(result(restored),result(original));
-          if([3,4,5,6,12,13,14,15,21,22,23,24].includes(m.turn)||m.status)restored=resume(restored);
+          if(m.status||breakTurns(m).some(t=>t-3<=m.turn&&m.turn<=t))restored=resume(restored);
           turns++;
         }
         assert.ok(original.bonds.raid.status);

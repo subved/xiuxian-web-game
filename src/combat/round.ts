@@ -1,4 +1,4 @@
-import {startWatch,finishWatch,observeAction,decideBreak,observeLoss,breakName,modernBreak,rateAt,omenView,trials,type BreakRecord} from './world-break';
+import {startWatch,finishWatch,observeAction,decideBreak,observeLoss,breakName,modernBreak,rateAt,omenView,trialsFor,signatureBreak,prepareBreakArt,extraPercent,freezeSurvivor,effectText,type BreakRecord} from './world-break';
 import {halfMove,halfTargets} from './half-strike';
 import {roster,linkKinds} from '../affinity/roster';
 import {legacyParty,legacyOptional,type Character,type World,type Unit,type Match,type Cast,type Defense} from '../affinity/model';
@@ -359,11 +359,15 @@ function actInOrder(G:World,s:Character,m:Match,z:number,t:number,history:Histor
     if(modern&&m.hp&&alive(m).length){
       const record=decideBreak(m,stop);
       if(record?.broken){
-        write(m,breakName(m)+' · 破招成功 · 第'+(record.via===1?'一':'二')+'条件 · 免除本次追加重击');
+        write(m,breakName(m)+' · 破招成功 · 第'+(record.via===1?'一':'二')+'条件 · 免除本次'+(signatureBreak(m)?'专属技能':'追加重击'));
       }else if(record){
         const first=m.team.findIndex(u=>u.hp>0);
-        extraBlow(m,record,history,aura,defense);
-        frames?.add('heavy',-1,undefined,false,undefined,undefined,breakName(m),first);
+        // The original three rounds are already group attacks with move
+        // mitigation. On a normal round, apply it only to this extra art.
+        const guard=defense&&!specialAttack&&signatureBreak(m)?
+          {...defense,guard:defense.guard*G.X.petMoveGuard(m.magic!.kit)}:defense;
+        extraBlow(m,record,history,aura,guard);
+        frames?.add('heavy',-1,undefined,false,undefined,undefined,breakName(m),record.targets?.[0]??first);
       }
     }
     interrupt();
@@ -477,12 +481,14 @@ function actInOrder(G:World,s:Character,m:Match,z:number,t:number,history:Histor
 // A second, independent hit uses the shield that remains after the main
 // action. Count only this hit in the break report and its own reflection.
 function extraBlow(m:Match,record:BreakRecord,history:History,aura:number,defense?:Defense){
-  const t=m.turn,rate=rateAt(t,m)/100*(m.weaken?.77:1)*(1-aura)*(m.ward?.96:1);
+  const t=m.turn,base=rateAt(t,m),art=signatureBreak(m);
+  if(art)prepareBreakArt(m,record);
   const counters:[Unit,number][]=[];
   for(const [slot,u] of m.team.entries()){
     if(!u.hp)continue;
     const entry=history[slot]!,hero=u.id<0,guard=hero&&defense?defense.guard:1-entry.protect;
     const early=hero&&bossInitiative(m.target)>initiative(u.id);
+    const rate=(base+(art?extraPercent(m,record,slot):0))/100*(m.weaken?.77:1)*(1-aura)*(m.ward?.96:1);
     const lost=receive(m,u,t,u.max*rate*guard,true,early);
     entry.hit=true;
     record.lost+=lost;
@@ -492,7 +498,8 @@ function extraBlow(m:Match,record:BreakRecord,history:History,aura:number,defens
     if(hero&&!u.hp)rescueHero(m,u,history);
     observeLoss(m,u,lost,2);
   }
-  write(m,breakName(m)+' · 未破招，全队追加重击 · 追加损血 '+record.lost);
+  if(art&&m.target===1)freezeSurvivor(m,record);
+  write(m,breakName(m)+' · 未破招，'+(art?'发动专属技能 · '+effectText(m,record):'全队追加重击')+' · 追加损血 '+record.lost);
   for(const [u,n] of counters){
     if(!m.hp)break;
     hit(m,u,n,history);write(m,user(u)+' · 反震 '+n);
@@ -663,8 +670,8 @@ export function resolveRound(G:World,s:Character,m:Match,capture=false){
   const {stop,cast,technique,chargeMove,check}=actInOrder(G,s,m,z,t,history,cue,armed,frames);
   if(z>=0&&m.legend?.omens){
     finishWatch(m,history,before!,stop);
-    if(trials.some(r=>r===t+3)&&m.hp&&alive(m).length)
-      write(m,breakName(m)+'蓄势 · 第 '+(t+1)+' 至 '+(t+2)+' 轮破招，第 '+(t+3)+' 轮未破全队重击');
+    if(trialsFor(m).some(r=>r===t+3)&&m.hp&&alive(m).length)
+      write(m,breakName(m)+'蓄势 · 第 '+(t+1)+' 至 '+(t+2)+' 轮破招，第 '+(t+3)+' 轮未破'+(signatureBreak(m)?'发动专属技能':'全队重击'));
     const last=frames?.steps[frames.steps.length-1];
     if(last)last.view=actionView(m);
   }
@@ -679,7 +686,8 @@ export function resolveRound(G:World,s:Character,m:Match,capture=false){
     write(m,'逆潮回涌 · 回复 5%，气势 −1');
   }
   if(m.weaken)m.weaken--;
-  if(armed?.effect!=='delay'||!technique||technique.blocked)m.charge=Math.min(3,m.charge+1);
+  const stolen=signatureBreak(m)&&z===5&&m.legend!.omens!.records.some(r=>r.round===t&&!r.broken);
+  if(!stolen&&(armed?.effect!=='delay'||!technique||technique.blocked))m.charge=Math.min(3,m.charge+1);
   write(m,(stop?'封招成功 · ':'')+'敌方气血 '+(m.hp>start?'+':'−')+Math.abs(start-m.hp));
   const finished=!m.hp||!alive(m).length||t>=m.cap;
   if(m.kind===4){

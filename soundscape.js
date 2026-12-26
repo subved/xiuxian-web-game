@@ -367,6 +367,7 @@ function create(){
     }
   }
   const castSounds=['blade','leaf','bolt','ice','fire'];
+  const breakSounds=['leaf','ice','fire','vanish','crack','wind','bolt',null,'roar'];
   // Drive existing effects from the same action clock as the battle scene.
   // Legacy encounters can still send a complete round.
   function worldCombat(ev,{fast,seconds,school,target,surge,armed,won}){
@@ -376,8 +377,12 @@ function create(){
     else if(cast)hit(cast,'battle',.55,0,fast ? .45 : .12);
     else if(ev.damage&&(!ev.kind||ev.kind==='ally'))hit('strike','battle',.48,impact,fast ? .52 : .12);
     if(special?.blocked||ev.stopped||surge&&ev.combo)hit('ward','battle',.56,reply,.12);
-    else if(ev.kind==='heavy')hit(ev.actors.some(a=>a.taken)?'heavy':'ward','battle',.72,reply,.12);
-    else if(special&&!move?.empty){
+    else if(ev.kind==='heavy'){
+      // One wind-up for the whole skill. The impact still distinguishes
+      // a fully shielded party and lands on the HUD contact frame.
+      if(ev.before?.legend?.omens?.version===135)hit(breakSounds[target],'battle',.44,seconds*.08,.12);
+      hit(ev.actors.some(a=>a.taken)?'heavy':'ward','battle',.72,reply,.12);
+    }else if(special&&!move?.empty){
       const sound=['leaf','ice','fire','blade','heavy','bolt','bolt',null,'roar'][target];
       hit(sound,'battle',move?.resisted ? .38 : .65,seconds*.51,.12);
     }else if(surge)hit('bolt','battle',.53,reply,.28);

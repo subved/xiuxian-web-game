@@ -122,15 +122,17 @@ test('旧局没有半血线、额外招式或过期提示',()=>{
   assert.doesNotMatch(details(),/半血绝招|破阵|遁走/);
 });
 
-test('封住常规攻击仍要接未破重击，追加受击面板只在命中后显示损血',()=>{
+for(const old of [false,true])test((old?'旧战重击':'首领专属技能')+'不受当轮封招影响，只在命中后显示损血和实际效果',()=>{
   const {m,get,round}=replay(0,8,false,m=>{
+    if(old)m.legend.omens.version=133;
     m.turn=5;m.hp=m.max=1e9;m.team[0].dealt=m.teamDamage=0;
     m.magic.active=[4];m.magic.cd[4]=0;m.magic.factors[4]=100;
     m.legend.omens.progress={heals:0,wards:0,casts:0,hits:0,basics:0,damage:0,stop:0,clear:0};
     for(const u of m.team)Object.assign(u,{hp:1e7,max:1e7,atk:1,def:0,guard:0});
   });
   const cue=get('#yOmen'),panel=get('.yBurst'),ticker=get('.yRaidTicker');
-  assert.match(cue.textContent,/未达标追加 20%/);
+  assert.match(cue.textContent,old?/未达标追加 20%/:/未达标 · 全队 20%/);
+  assert.equal(cue.textContent.includes(B.specialText(8)),!old);
   const order=[];
   round((step,view)=>{
     if(step.kind==='boss'&&view===step.view){
@@ -140,20 +142,26 @@ test('封住常规攻击仍要接未破重击，追加受击面板只在命中�
     }
     if(step.kind!=='heavy')return;
     assert.ok(!panel.hidden&&cue.hidden&&get('.yOrder').hidden);
-    assert.match(panel.textContent,/未破重击.*血月狼潮/s);
+    assert.match(panel.textContent,old?/未破重击.*血月狼潮/s:/专属技能.*血月狼潮/s);
     assert.doesNotMatch(ticker.textContent,/被打断|封招成功|半血绝招/);
     if(view===step.before){
-      assert.match(panel.textContent,/追加全队.*目标/s);
+      assert.match(panel.textContent,old?/追加全队.*目标/s:/未破招.*全队受击/s);
+      if(!old)assert.ok(panel.textContent.includes(B.specialText(8)));
       assert.doesNotMatch(panel.textContent,/−/);
     }else{
       assert.match(panel.textContent,/已施放.*气血 −/s);
-      assert.match(ticker.textContent,/未破重击.*承伤最高/);
+      assert.match(ticker.textContent,old?/未破重击.*承伤最高/:/专属技能.*承伤最高/);
+      if(!old)assert.ok(panel.textContent.includes(B.effectText(m,m.legend.omens.records[0])));
       order.push('追加');
     }
   });
   assert.deepEqual(order,['封招','追加']);
   assert.equal(cue.hidden,false);assert.ok(panel.hidden);
   assert.ok(cue.textContent.includes('全队追加损血 '+m.legend.omens.records[0].lost));
+  if(!old)assert.ok(cue.textContent.includes(B.effectText(m,m.legend.omens.records[0])));
+  round();round();
+  assert.equal(cue.hidden,old);
+  if(!old)assert.match(cue.textContent,/第 11 轮.*血月狼潮.*全队 15%/);
 });
 
 test('第 8 轮杀招与半血冲突，先显示天威再预警顺延的半血',()=>{
@@ -180,7 +188,7 @@ test('第 8 轮杀招与半血冲突，先显示天威再预警顺延的半血',
   assert.equal(steps[0],'burst');assert.equal(m.legend.half,10);
 });
 
-test('世界首领破招仅免除本次重击，下一轮不再显示增伤，旧树皇仍按旧版预警与结算',()=>{
+test('世界首领破招免除专属技能，下一轮不显示增伤，旧树皇仍按原版预警与结算',()=>{
   const prepare=m=>{
     m.turn=5;m.hp=m.max=1e9;m.team[0].dealt=m.teamDamage=0;
     for(const u of m.team)u.hp=u.max=1e7;
@@ -189,15 +197,17 @@ test('世界首领破招仅免除本次重击，下一轮不再显示增伤，�
   const {m,get,round}=replay(0,0,false,prepare),cue=get('#yOmen');
   assert.match(cue.textContent,/万藤绞杀.*已达标/);
   round();
-  assert.match(cue.textContent,/已破招.*免除本次追加重击/);
+  assert.match(cue.textContent,/已破招.*免除本次专属技能/);
   assert.doesNotMatch(cue.textContent,/承伤 \+20%/);
   round(()=>assert.ok(cue.hidden));
   assert.ok(!m.logs.some(line=>/破招奏效|首领承伤 \+20%/.test(line)));
   assert.ok(cue.hidden);
   assert.match(B.halfGuide(0,0),/穿林棘雨.*顺延/);
+  m.legend.omens.version=133;
+  m.turn=6;
+  assert.match(B.breakLive(m),/万藤绞杀.*已破招.*免除本次追加重击/);
   delete m.legend.omens.version;
   assert.match(B.halfGuide(0,0,m),/万木穿心.*立即/);
-  m.turn=6;
   assert.match(B.breakLive(m),/万木穿心.*第二条件达成/);
   assert.doesNotMatch(B.breakLive(m),/承伤 \+20%/);
 });

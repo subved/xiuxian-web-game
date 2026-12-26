@@ -871,6 +871,11 @@ function create(rewardDivisor=1){
       ...(x.relicBook?.skins?.[x.artifact]&&{skin:true}),
       artifact:x.artifact,art:artifactStats(s),soul:!!(x.spirits[3]&&x.deeds[3]>=1000),gold:goldPill(s)};
   }
+  // A special following a normal attack only needs this move-specific factor.
+  function petMoveGuard(kit){
+    if(!kit?.grown)return 1;
+    return kit.companion===1?.78:kit.companion===7?.79:kit.companion===8?.84:1;
+  }
   function support(s,b,st,critical,target){
     const x=s.kit||combatKit(s),id=x.companion,t=b.round,style=x.passive,art=x.art,origin=x.origin;
     let damage=0,healing=0,stun=false,guard=1,castGuard=1,thorns=0;
@@ -901,7 +906,7 @@ function create(rewardDivisor=1){
         const boss=target?target.boss:G.isBoss(b),move=boss&&(target?target.move:G.special(b,b.turn));
         if(id===0&&b.turn===1){hit('逐风',x.pet*(boss?1:3));guard*=.65}
         if(id===0&&(target?target.elite:G.elite(b.z,b.w)))guard*=.8;
-        if(id===1&&move)guard*=.78;
+        if(move)guard*=petMoveGuard(x);
         if(id===2&&b.hp<st.hp/2)guard*=.75;
         if(id===3&&critical){
           hit('裂甲',x.pet*1.45);castGuard*=.80;
@@ -909,8 +914,8 @@ function create(rewardDivisor=1){
         }
         if(id===4&&b.rage)guard*=.88;
         if(id===5&&boss&&(target?target.ban:G.aura({...b,turn:b.turn-1})==='ban'))guard*=.88;
-        if(id===7&&boss){if(move)guard*=.79;if(b.turn%3===0)healing+=.04}
-        if(id===8&&boss){hit('劫雷',x.pet*1.9);if(move)guard*=.84}
+        if(id===7&&boss&&b.turn%3===0)healing+=.04;
+        if(id===8&&boss)hit('劫雷',x.pet*1.9);
       }
       if(id===4)guard*=.84;if(id===2)guard*=.92;
       if(t%2===0||id===1&&t%5===0){
@@ -953,7 +958,7 @@ function create(rewardDivisor=1){
     ...T.api,record,beginLegacy:T.begin,finishLegacy:T.finish,cauldronGuard,
     battlePills,pillGroups,pillGroup,pillBonus,activePill,attackPill,defensePill,goldPill,goldGuard,activatePill,restoreBattlePills,
     shop,sectQuote,sectTrade,migrateResources,medicines,basicHerbs,fires,grades,alchemyRank,brewOdds,brewQuote,brewBatch,medicineStop,drink,reserves,targets,autoYield,attunements,attuneCosts,attuneQuote,canAttune,attuneEffect,attuneText,sets,bossGear,bossRecipe,oreTrade,smithIron,towerMods,maxFloor,names,scenery,dress,validCollection,setCounts,resonantSet,setGift,schoolsBySet,add,petNeed,feedCost,canFeed,buildCost,
-    learnCost,success,yields,clock,drops,feedable,foodValue,devour,act,washBase,washCost,gearAction,petAttack,combatKit,support,
+    learnCost,success,yields,clock,drops,feedable,foodValue,devour,act,washBase,washCost,gearAction,petAttack,combatKit,petMoveGuard,support,
     arrayBonus,essenceBonus,harvestMinutes,harvestIn,materialRate,training,artifactStats,artifactPreview,styleStats,towerZone,guardian,towerReward,conquer};
 }
 if(typeof module!=='undefined'&&module.exports)module.exports=create;

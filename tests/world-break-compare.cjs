@@ -1,6 +1,6 @@
 'use strict';
-// Build both checkouts first. For the V20.132 reference, use 80 seeds per party.
-// node tests/world-break-compare.cjs ../stable132 80 [--json]
+// Build both checkouts first. Use 80 seeds per party.
+// node tests/world-break-compare.cjs ../stable134 80 [--json]
 const assert=require('node:assert/strict');
 const path=require('node:path');
 const [root,count='80',format]=process.argv.slice(2),n=Number(count);
@@ -22,7 +22,8 @@ function stats(B,id){
 function add(t,row){
   for(const [k,v] of Object.entries(row))t[k]=(t[k]??0)+v;
 }
-function drill(api,id,base){
+const byRound={};
+function drill(api,id,base,side){
   const s=structuredClone(base),B=api.Bonds,left=B.worldRemaining(s);
   assert.ok(B.setBossPlan(s,0,true));
   assert.ok(B.begin(api,s,0,id,0,true));
@@ -39,7 +40,17 @@ function drill(api,id,base){
       if(sky)hits.surge++;
       if(half)hits.half++;
       if(e.chargeMove)hits[e.chargeMove.kind]++;
-      if(check){hits.checks++;hits[omen.broken?'broken':'failed']++}
+      // V20.132 folded the penalty into the ordinary attack. Later versions
+      // must emit exactly one independent skill per failed objective, even
+      // when the shield absorbs all damage.
+      const casts=e.steps.filter(a=>a.kind==='heavy').length;
+      if(o.version)assert.equal(casts,+!!(check&&!omen.broken));
+      if(check){
+        const outcome=omen.broken?'broken':'failed';
+        hits.checks++;hits[outcome]++;
+        const row=byRound[e.turn]??={before:{},after:{}};
+        add(row[side],{checks:1,broken:+omen.broken,failed:+!omen.broken,casts});
+      }
       if([sky,half,check,e.chargeMove].filter(Boolean).length>1)hits.overlap++;
     }));
   }
@@ -58,7 +69,7 @@ for(const [r,id] of G.Bonds.worldIds.entries()){
     for(let seed=1;seed<=n;seed++){
       // Same four basic divine items and companion line-up for both builds.
       const base=choose(build(r+1,size,tier,seed),seed,tier?12:1,tier);
-      const a=drill(prior,id,base),b=drill(G,id,base);
+      const a=drill(prior,id,base,'before'),b=drill(G,id,base,'after');
       for(const total of [all,groups[i],boss]){
         total.n++;total.gained+=+(b.win>a.win);total.lost+=+(b.win<a.win);
         add(total.before,a);add(total.after,b);
@@ -67,7 +78,7 @@ for(const [r,id] of G.Bonds.worldIds.entries()){
   }
   bosses.push(boss);
 }
-if(format==='--json')console.log(JSON.stringify({bosses,groups:groups.map((g,i)=>({party:parties[i],...g})),all}));
+if(format==='--json')console.log(JSON.stringify({bosses,groups:groups.map((g,i)=>({party:parties[i],...g})),all,byRound}));
 else console.table([...bosses,{boss:'合计',...all}].map(({boss,n,gained,lost,before:a,after:b})=>({
   boss,n,before:a.win,after:b.win,winRate:[a,b].map(x=>(100*x.win/n).toFixed(2)+'%').join('→'),
   deltaPP:+((b.win-a.win)*100/n).toFixed(2),gained,lost,

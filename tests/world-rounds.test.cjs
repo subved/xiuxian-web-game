@@ -38,7 +38,11 @@ test('八位首领的实战和试阵都限三十轮，按原固定属性增强�
   }
 });
 test('第十六轮至第三十轮每轮读档与连续自动结算逐项一致，天威延续，超时只发一次奖励',()=>{
-  let s=party();B.begin(G,s,0,6);
+  let s=party();
+  // The two-spell party now falls on round 24. Equip 缠藤咒 to reach the
+  // timeout without bypassing any of the six break checks.
+  s.known[4]=5;s.active.push(4);
+  assert.ok(B.begin(G,s,0,6));
   const direct=structuredClone(s),surges=[];
   const m=direct.bonds.raid;
   for(let turn=1;turn<=30;turn++){
@@ -49,6 +53,7 @@ test('第十六轮至第三十轮每轮读档与连续自动结算逐项一致�
     if(turn<30)assert.equal(m.status,0);
   }
   assert.deepEqual(surges,[5,9,13,17,21,25,29]);
+  assert.deepEqual(m.legend.omens.records.map(r=>r.round),[6,11,15,20,24,28]);
   assert.equal(m.status,2);assert.ok(m.team.some(u=>u.hp));assert.ok(m.hp>0);
   assert.equal(s.bonds.medals,B.prize(m));assert.equal(s.bonds.worldUsed,1);
   assert.equal(B.turn(G,s),false);assert.deepEqual(s,direct);

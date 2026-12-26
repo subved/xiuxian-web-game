@@ -127,7 +127,7 @@ test('声音只能在交互后启动，隐藏、静音和长时间挂机时音�
     createDynamicsCompressor(){return {...node(),threshold:param(),ratio:param()}}
     createBiquadFilter(){return node()}
     createOscillator(){return node()}
-    createBufferSource(){const n={...node(),playbackRate:param()};sources.push(n);return n}
+    createBufferSource(){const n={...node(),playbackRate:param(),start(t){this.at=t}};sources.push(n);return n}
     createBuffer(_,samples,rate){
       const values=new Float32Array(samples);clips.push(values);
       return {duration:samples/rate,getChannelData:()=>values};
@@ -217,8 +217,29 @@ test('声音只能在交互后启动，隐藏、静音和长时间挂机时音�
   const opts={seconds:.867,school:4,target:8,armed:true};
   const start=sources.length;
   bus.worldCombat(round,opts);assert.equal(sources.length,start+3);
+  // Each failed break plays one boss-specific warning and one contact,
+  // even when all five slots are struck. Old encounters have no warning.
+  const heavy=(target,version=135,taken=18)=>{
+    context.currentTime+=2;
+    const at=sources.length;
+    bus.worldCombat({kind:'heavy',contact:.46,before:{legend:{omens:{version}}},
+      actors:Array.from({length:5},()=>({hit:true,taken}))},{target,seconds:1});
+    return sources.slice(at);
+  };
+  const old=heavy(8,133),warn=new Set();
+  assert.equal(old.length,1);
+  for(const target of [8,0,1,2,3,4,5,6]){
+    const pair=heavy(target);
+    assert.equal(pair.length,2);warn.add(pair[0].buffer);
+    assert.ok(pair[0].at<pair[1].at);
+    assert.equal(pair[1].at,context.currentTime+.46);
+    assert.equal(pair[1].buffer,old[0].buffer);
+  }
+  assert.equal(warn.size,8);
+  assert.notEqual(heavy(4,135,0)[1].buffer,old[0].buffer);
   context.currentTime+=2;
   o.battle=0;bus.sync(world);const silent=sources.length;bus.worldCombat(round,opts);
+  assert.equal(heavy(8).length,0);
   assert.equal(sources.length,silent);assert.equal(bus.info().playing,'boss');
   o.battle=65;bus.sync({...world,view:'bonds'});assert.equal(bus.info().playing,'study');
   o.dungeonMusic=40;bus.sync({...request,preview:'travel'});assert.equal(deck().gain.value,.4);

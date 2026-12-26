@@ -197,6 +197,7 @@ const effects=['slice','impact','lotus','ice','seal','vine','wing','slice','seal
 const bossSigns=[['vine','dart'],['ice','impact'],['wing','spark'],['slice','seal'],
   ['seal','impact'],['spark','ice'],['bolt','wing'],[],['slice','dart']];
 const bossHue=[2,0,10,4,1,7,3,1,5];
+const breakSigns=['root','crystal','plume','eclipse','peak','seal','thunder',null,'slice'];
 // Foot anchors as fractions of the visible stage. A landscape party must
 // leave the upper left clear for the tell, portrait keeps a gap at 58%.
 const upright=[
@@ -614,6 +615,7 @@ root.YunAlliance=function(node,m,sex,bench=false,readActor,onAction,watch){
     dots=!!o.dots;
     if(styleKey!==Number(dots)+2*Number(tall))bind(dots);
     const cue=event,bossStep=isEnemy(cue),attackStep=cue?.kind==='ally';
+    const breakCast=cue?.kind==='heavy'&&cue.before?.legend?.omens?.version===135;
     const pending=sequence&&cue.state===cue.before,holdPose=still&&pending;
     const progress=still||!cue?1:motion.progress(pausedAt??f.now,cue);
     // The shared solo track winds up in the first half and replies in the
@@ -667,9 +669,10 @@ root.YunAlliance=function(node,m,sex,bench=false,readActor,onAction,watch){
       if(!small)glyph('halo',8,bx,by,side*.94,.34*flare,-t*.12);
       if(isBurst(cue)&&live&&!still){
         const beat=unit(progress),alpha=wave(beat,0,1);
-        glyph('burst',7,bx,by,side*(.8+.65*beat),alpha,beat*1.2);
+        const accent=breakCast?skin:7;
+        glyph('burst',accent,bx,by,side*(.8+.65*beat),alpha,beat*1.2);
         glyph('glow',skin,bx,by,side,.74*alpha);
-        if(!small)scatter(bx,by,Math.ceil(fx*14),beat,7,side*.62);
+        if(!small)scatter(bx,by,Math.ceil(fx*14),beat,accent,side*.62);
       }
       if(land)glyph('impact',8,bx,base+side*.45,side*1.38,land,0,.21);
       if(locks&&aim>0){
@@ -685,6 +688,10 @@ root.YunAlliance=function(node,m,sex,bench=false,readActor,onAction,watch){
     if(view.shield||view.minions)glyph('seal',8,ex,ey-side*.39,side,.46,t*.4);
     if(reply)glyph('seal',skin,ex,ey,side*.86,wave(p,.375,.66)*.79,0,.24);
     put(enemy(pose+phase*3),ex,by,side,side,(1-.84*fall)*(.22+.78*unit(entry*1.85)),dots?0:-fall*.24);
+    if(breakCast&&live){
+      const wind=unit(progress/cue.contact);
+      glyph(breakSigns[m.target],skin,bx,by,side*(.34+.32*wind),.9*sin(pi*wind));
+    }
     if(world&&view.legend)tokens(view.legend,bx,by,side,t,visible);
     if(!world&&m.moves&&!m.status&&B.chargedMove(m)&&!B.surgeAt(m)){
       glyph('seal',8,ex,ey-107,216,.54,t*.57);
@@ -751,7 +758,12 @@ root.YunAlliance=function(node,m,sex,bench=false,readActor,onAction,watch){
       }
       put(sprites[j](state.frame),cx,cy,size,size,alpha,dots?0:-down*.46-flinch*.075);
       if(u.frozen)glyph('ice',3,cx,cy,size*.79,.65);
-      if(world&&reply&&a.hit&&(!casting||!move.targets.includes(j))){
+      if(breakCast&&reply&&a.hit){
+        // Reuse each boss's finisher in place of the basic counter. Flight
+        // ends at .653 on that track, exactly when the hit snapshot changes.
+        if(small)glyph(breakSigns[m.target],skin,cx,cy,size,Math.max(0,1-Math.abs(progress-cue.contact)*3));
+        else finishStrike(cx,cy,size,bx,by,.653+(progress-cue.contact)*.68,skin,false,small);
+      }else if(world&&reply&&a.hit&&(!casting||!move.targets.includes(j))){
         counterStrike(cx,cy,size,bx,by,p,skin,small);
       }
       if(strike&&casting&&move.targets.includes(j)){
@@ -841,7 +853,7 @@ root.YunAlliance=function(node,m,sex,bench=false,readActor,onAction,watch){
     // No movement in battery saver or reduced-motion mode. Retain the result
     // until the following round, without obscuring a queued attack warning.
     if(still&&world&&cue&&(!m.status||sequence)&&(sequence||!planned)){
-      const label=cue.chargeMove?.name||(cue.combo?B.comboName(m,readActor?.()):'');
+      const label=breakCast?cue.legendName:cue.chargeMove?.name||(cue.combo?B.comboName(m,readActor?.()):'');
       if(label)caption(0,label,360,height*.085,'#fff2cd',1);
       if(cue.damage&&!pending)caption(1,'−'+number(cue.damage),bx,by+side*.35,'#fff6d9',1);
     }

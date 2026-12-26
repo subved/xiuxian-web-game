@@ -103,7 +103,8 @@ test('V20.65 新战斗对照，70 组挂机、280 场试炼与 2520 个结算回
 });
 for(const fps of [30,60])for(const quick of [false,true]){
   test('首领反击逐轮可见，保留画布、队伍与控件 '+fps+' FPS '+(quick?'精彩观战':'常速'),()=>{
-    const t=setup(fps,[3,5],quick?3:1),{click,get,tick,scene}=t;
+    // 灵藤护心 keeps this visual fixture alive through the last skill.
+    const t=setup(fps,[3,5,17],quick?3:1),{click,get,tick,scene}=t;
     click('prep',6);click('begin',6);
     assert.equal(get('[data-a=y-pace]').textContent,'精彩观战');
     if(!quick)click('pace');
@@ -116,6 +117,9 @@ for(const fps of [30,60])for(const quick of [false,true]){
     assert.equal(get('#yRound').textContent,'第 30 / 30 轮');
     const strikes=t.events.filter(e=>e.reply>=0);
     assert.equal(strikes.length,30);
+    const failed=t.state().bonds.raid.legend.omens.records.filter(r=>!r.broken);
+    assert.ok(failed.some(r=>r.round>24));
+    assert.deepEqual(t.events.flatMap(e=>e.steps.filter(a=>a.kind==='heavy').map(a=>a.turn)),failed.map(r=>r.round));
     for(const e of strikes)assert.ok(t.poses.get(e.turn)?.has(1),'missing counter '+e.turn);
     assert.equal(t.state().bonds.medals,B.prize(t.state().bonds.raid));
     assert.ok(sky===get('.partySky'));assert.ok(line===get('.yLineup'));

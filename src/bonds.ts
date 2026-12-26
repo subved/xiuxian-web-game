@@ -1,5 +1,5 @@
 import {roundedArtsVersion} from './combat/balance';
-import {modernBreak,validOmens} from './combat/world-break';
+import {modernBreak,signatureBreak,trials,specialText,effectText,validOmens} from './combat/world-break';
 import {breakIntro,breakLive,breakReport,breakSummary} from './combat/encounter-report';
 import {bossPlanReason} from './affinity/boss-plans';
 import {validOath} from './combat/oath';
@@ -250,7 +250,7 @@ function validate(s:M.Character){
   const raid=b.raid;
   // A V20.133 save may still promise a bonus for the next round. Retire
   // just that outstanding message, leaving historical damage and logs intact.
-  if(valid&&raid&&!raid.status&&modernBreak(raid)&&raid.legend?.omens?.records.some(r=>r.broken&&r.round===raid.turn)){
+  if(valid&&raid&&!raid.status&&raid.legend?.omens?.version===133&&raid.legend.omens.records.some(r=>r.broken&&r.round===raid.turn)){
     const prefix='第 '+raid.turn+' 轮 · ';
     raid.logs=raid.logs.map(l=>l.startsWith(prefix)&&l.includes('破招成功')?
       l.replace(' · 下轮首领承伤 +20%',' · 免除本次追加重击'):l);
@@ -304,5 +304,5 @@ export function equip(s:M.Character&{bag:{id:number;locked:boolean;q:number;forg
   s.bag.splice(s.bag.indexOf(item),1);p.acts|=1<<12;return true;
 }
 Object.assign(globalThis,{YunBonds:{...R,...M,...C,...P,...Wall,...Letters,stories,interludes,validate,reconcile,trainingPrices,skillPrice,levelPrice,spend,equip,giftEquipment,
-  bossPlanReason,breakIntro,breakLive,breakReport,breakSummary,fixedSpecial,
+  bossPlanReason,breakIntro,breakLive,breakReport,breakSummary,fixedSpecial,trials,signatureBreak,modernBreak,specialText,effectText,
   guardTactic,companionInfo,companionEffect,bossGuide,bossTell,halfGuide,halfMove}});

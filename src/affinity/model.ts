@@ -29,6 +29,7 @@ export interface World {
     target:{turn:number;frozen?:boolean;afterBoss?:boolean;shield:number;rage:boolean;def:number;boss:boolean;elite:boolean;move:boolean}):Cast;
   stats(s:Character):{hp:number;atk:number;def:number;crit:number;power:number};
   X:{
+    petMoveGuard(kit:Magic['kit']):number;
     guardian(floor:number,legacy?:boolean):{hp:number;atk:number};
   };
   rank(lv:number):string;

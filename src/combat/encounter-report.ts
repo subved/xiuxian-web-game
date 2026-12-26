@@ -1,7 +1,8 @@
 import type {Match} from '../affinity/model';
 import {roster} from '../affinity/roster';
 import {starTell} from './hunt';
-import {specs,trials,goalText,progressValue,rateAt,modernBreak,breakName,type BreakRecord} from './world-break';
+import {specs,trials,trialsFor,goalText,progressValue,rateAt,modernBreak,signatureBreak,breakName,
+  specialText,effectText,type BreakRecord} from './world-break';
 
 // UI text only uses catalogue strings and validated scalar snapshots. A team
 // member is always looked up in the actual fight, never in today's party.
@@ -10,9 +11,12 @@ const introLine=(id:number)=>specs[id]!.goals.map(g=>goalText(id,g)).join(' 或 
 export function breakIntro(id:number){
   const s=specs[id];
   if(!s)return '';
+  const schedule=trials.map(t=>'<span style="display:inline-block">第 '+t+' 轮 '+rateAt(t)+'%</span>').join('　');
   return '<details class="yBreakBook"><summary><b>破招 · '+s.name+'</b>　'+introLine(id)+'</summary>'+
-    '<p>第 6、15、24 轮出招。分别在第 4–5、13–14、22–23 轮满足任一条件即可破招。破招成功只免除本次追加重击，不增加伤害。</p>'+
-    '<p>未破时，首领另对全队重击一次，依次按每人气血上限的 '+trials.map(t=>rateAt(t)+'%').join('、')+' 计算。护盾与减伤有效。出招当轮的合击、封招无法拦下这次重击。</p>'+
+    '<p>每次出招前两轮满足任一条件，即可免除本次专属技能，不增加伤害。常规攻击照常结算。</p>'+
+    '<p>未破时，首领在常规攻击后施放「'+s.name+'」。'+specialText(id)+'。伤害均按各人气血上限计算。</p>'+
+    '<p><b>出招轮次 · 全队基础伤害</b><br>'+schedule+'</p>'+
+    '<p>护盾与减伤有效。出招当轮的合击、封招无法拦下专属技能。</p>'+
     '<p>'+explain(id)+' '+s.advice+'</p></details>';
 }
 function explain(id:number){
@@ -25,6 +29,7 @@ function explain(id:number){
 const lossLabel=(m:Match)=>modernBreak(m)?'全队追加损血 ':'全队本击损血 ';
 function resultText(m:Match,r:BreakRecord){
   if(!r.broken)return '未破 · '+lossLabel(m)+r.lost;
+  if(signatureBreak(m))return '已破招 · 免除本次专属技能';
   if(modernBreak(m))return '已破招 · 免除本次追加重击';
   return ['','第一条件达成','第二条件达成','成功封招','自动合击'][r.via]+' · 已破招';
 }
@@ -35,14 +40,20 @@ export function breakLive(m:Match,inProgress=false){
   const o=m.legend?.omens;
   if(!o||m.kind!==0||m.status)return '';
   const id=m.target,s=specs[id]!,r=o.records[o.records.length-1];
-  if(r&&r.round===m.turn)return '<span class="yBreakCue" data-safe="'+r.broken+'"><b>'+breakName(m)+'</b>　'+resultText(m,r)+'</span>';
-  const at=trials.find(t=>t>=m.turn&&t<=m.turn+3);
+  if(r&&r.round===m.turn)return '<span class="yBreakCue" data-safe="'+r.broken+'"><b>'+breakName(m)+'</b>　'+resultText(m,r)+
+    (signatureBreak(m)&&!r.broken?'<br>'+effectText(m,r):'')+'</span>';
+  const at=trialsFor(m).find(t=>t>=m.turn&&t<=m.turn+3);
   if(!at)return '';
   const p=o.progress,finalized=at===m.turn||at===m.turn+1&&!inProgress;
   const row=s.goals.map(g=>p&&g[0]==='mixed'?'普攻命中 '+p.basics+'/2、施法 '+p.casts+'/2':
     goalText(id,g,p&&(g[0]!=='clear'||finalized)?progressValue(m,p,g):undefined));
   const ready=p&&s.goals.some(g=>(g[0]!=='clear'||finalized)&&progressValue(m,p,g)>=g[1]);
   const rate=rateAt(at,m)+'%';
+  if(signatureBreak(m)){
+    const hint=ready?'已达标':(finalized?'未达标':'未破')+' · 全队 '+rate;
+    return '<span class="yBreakCue" data-safe="'+!!ready+'"><b>第 '+at+' 轮 · '+breakName(m)+'</b>　'+hint+
+      '<br>'+row.join(' 或 ')+(ready?'':'<br>'+specialText(id))+'</span>';
+  }
   const hint=modernBreak(m)?(ready?'已达标':(finalized?'未达标':'未破时')+'追加 '+rate):
     (ready?'已达标':finalized?'待拦截':'未破全队 '+rate);
   return '<span class="yBreakCue" data-safe="'+!!ready+'"><b>第 '+at+' 轮 · '+breakName(m)+'</b>　'+
@@ -67,15 +78,16 @@ function starMiss(m:Match){
   return '第 '+h.round+' 轮「'+name+'」未破。'+reason;
 }
 const sources=['首领攻击','半血绝招','未破重击','星宿招式','天威轮','蓄势招式','群攻'];
+const sourceName=(m:Match,i:number)=>i===2&&signatureBreak(m)?'「'+breakName(m)+'」':sources[i];
 function firstDown(m:Match){
   const p=m.legend?.omens?.fall;
   if(!p)return '';
-  return '第 '+p.round+' 轮，'+member(m,p.slot)+'被'+sources[p.source]+'击倒。';
+  return '第 '+p.round+' 轮，'+member(m,p.slot)+'被'+sourceName(m,p.source)+'击倒。';
 }
 function hardest(m:Match){
   const p=m.legend?.omens?.peak;
   if(!p)return '';
-  const src=sources[p.source];
+  const src=sourceName(m,p.source);
   return '第 '+p.round+' 轮'+src+'，'+member(m,p.slot)+'损失 '+p.lost+' 气血。';
 }
 export function breakSummary(m:Match){
@@ -83,19 +95,22 @@ export function breakSummary(m:Match){
   if(!o)return '';
   if(m.kind===4&&o.miss)return starMiss(m);
   const miss=o.records.filter(r=>!r.broken).sort((a,b)=>b.lost-a.lost)[0];
-  if(miss)return '第 '+miss.round+' 轮「'+breakName(m)+'」未破。'+values(m,miss)+'。'+lossLabel(m)+miss.lost+'。';
+  if(miss)return '第 '+miss.round+' 轮「'+breakName(m)+'」未破。'+values(m,miss)+'。'+lossLabel(m)+miss.lost+'。'+
+    (signatureBreak(m)?effectText(m,miss)+'。':'');
   if(m.status!==1&&m.hp>0&&m.team.some(u=>u.hp)&&m.turn===m.cap)return '达到回合上限，首领还剩 '+m.hp+' 气血。试试提高本体输出。';
-  if(o.records.length)return '已化解全部 '+o.records.length+' 次重击。'+(firstDown(m)||hardest(m));
+  if(o.records.length)return '已化解全部 '+o.records.length+(signatureBreak(m)?' 次「'+breakName(m)+'」。':' 次重击。')+(firstDown(m)||hardest(m));
   if(o.fall)return firstDown(m);
   if(m.hunt?.breaks)return '成功破招 '+m.hunt.breaks+' 次。'+hardest(m);
-  return hardest(m)||(m.status===1?'首领未能施展重击便已落败。':'本场尚未遇到破招判定。');
+  return hardest(m)||(m.status===1?'首领未能施展'+(signatureBreak(m)?'专属技能':'重击')+'便已落败。':'本场尚未遇到破招判定。');
 }
 export function breakReport(m:Match){
   const o=m.legend?.omens;
   if(!o||!m.status)return '';
   const summary=breakSummary(m),big=hardest(m),fall=firstDown(m),broken=o.records.filter(r=>r.broken).length;
   const bad=!!o.miss||broken<o.records.length;
-  const detail=o.records.map(r=>'<p><b>第 '+r.round+' 轮　'+resultText(m,r)+'</b><br>'+values(m,r)+'</p>').join('');
+  const skill=signatureBreak(m)?'「'+breakName(m)+'」':'';
+  const detail=o.records.map(r=>'<p><b>第 '+r.round+' 轮'+skill+'　'+resultText(m,r)+'</b><br>'+values(m,r)+
+    (skill&&!r.broken?'<br>'+effectText(m,r):'')+'</p>').join('');
   const tip=bad&&m.kind===0?specs[m.target]!.advice:
     !bad&&o.fall&&m.status!==1?(o.fall.source===4?'可调整队伍的护盾与回复，撑过天威。':'可对比护卫危者与半血救援。'):'';
   const outcome=m.status===1?'击败首领':m.team.every(u=>!u.hp)?'全队倒下':m.turn>=m.cap?'回合耗尽':'战斗结束';
