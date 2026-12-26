@@ -1948,7 +1948,7 @@ var YunBuild = (function(exports) {
     }
   }
   function hit(m, u, n, history, swarm = false, replay = false) {
-    var _a, _b, _c;
+    var _a, _b, _c, _d, _e;
     const bare = m.kind === 0 && m.target === 0 && ((_a = m.legend) == null ? void 0 : _a.phase) && !m.minions;
     let d = Math.round(((_b = m.hunt) == null ? void 0 : _b.exposed) ? n * 1.25 : bare ? n * ((100 + rootExposure(m)) / 100) : n);
     if (swarm && m.minions > 0) {
@@ -1956,6 +1956,7 @@ var YunBuild = (function(exports) {
       m.minions -= a;
       if (m.teamDamage === void 0) u.dealt += a;
       d -= a;
+      (_c = m.onWaveHit) == null ? void 0 : _c.call(m, u.id, a);
     }
     if (m.shield > 0) {
       const shield2 = Math.min(d, m.shield);
@@ -1975,6 +1976,7 @@ var YunBuild = (function(exports) {
     d = Math.min(m.hp, d);
     loseHealth(m, d, history);
     u.dealt += d;
+    if (m.kind === siegeKinds.wave) (_d = m.onWaveHit) == null ? void 0 : _d.call(m, u.id, d);
     if (m.moves) markHealth(m);
     if (m.teamDamage !== void 0) m.teamDamage += d;
     if (m.formation === 1 && d) hurt(m, u, Math.min(u.max * 0.06, d * 0.12));
@@ -1985,7 +1987,7 @@ var YunBuild = (function(exports) {
       write(m, "朱雀涅槃，重燃三成气血");
     }
     if (m.formation === void 0 && m.kind === 0 && m.target === 6) m.phase = m.hp <= m.max * 0.35 ? 2 : m.hp <= m.max * 0.7 ? 1 : 0;
-    const damage = Math.min(m.max, (_c = m.teamDamage) != null ? _c : m.max - m.hp);
+    const damage = Math.min(m.max, (_e = m.teamDamage) != null ? _e : m.max - m.hp);
     if (m.kind !== 4) m.earned = Math.max(m.earned, Math.floor(damage * (m.kind === 0 && m.target === 8 ? 2 : 4) / m.max));
     if (!replay && !u.hp && u.id < 0) rescueHero(m, u, history);
     return d;
@@ -3160,12 +3162,13 @@ var YunBuild = (function(exports) {
   const siegeMissions = ["驭兽鼓", "悬剑台"];
   const siegeBosses = ["赤鬃熊王", "阴司鬼将"];
   const siegeWeeks = ["百兽叩关", "悬剑压城"];
-  const siegeMoon = { bonus: 200, second: 4, loss: 25, turns: [6, 9] };
+  const siegeMoon = { bonus: 200, second: 4, turns: [6, 9] };
   function siegeStats(G, realm) {
     const lv = realm * 9, base = G.Road.rankPower(lv);
     const force2 = (26 + 2.5 * lv) * base;
     const near = (x, n) => Math.round(x / n) * n;
-    const hp = near(force2 * 340, 100), camp = near(force2 * 22, 50);
+    const tier = realm - 2, hp = near(force2 * (95 + tier * 10), 100), camp = near(force2 * 22, 50);
+    const weapon = (n, step) => near(base * (n + tier * step), 5);
     return {
       hp: hp * (100 + siegeMoon.bonus) / 100,
       camp,
@@ -3173,8 +3176,22 @@ var YunBuild = (function(exports) {
       foot: near(force2 * 4, 10),
       ram: near(force2 * 6, 10),
       power: near(base * 100, 5),
-      guard: near(base * 50, 5)
+      guard: near(base * 50, 5),
+      leak: weapon(75, 30),
+      beast: [weapon(195, 85), weapon(140, 50)],
+      rain: [weapon(200, 50), weapon(395, 95)],
+      moon: weapon(570, 55),
+      roar: weapon(200, 20),
+      patrol: Math.round(force2)
     };
+  }
+  function fortification(home, blade) {
+    const hp = home.reduce((n, u) => n + u.max, 0), def = home.reduce((n, u) => n + u.def, 0);
+    return { wallMax: Math.round(hp * (blade === 6 ? 1.1 : 1)), armor: Math.round(def * (blade === 1 ? 1.2 : 1)) };
+  }
+  function siegeDefense(G, s, out, blade = -1) {
+    const b = s.bonds, { team } = prepareParty(G, s, b.party, b.party.map((i) => b.strategy[i]));
+    return fortification(team.filter((u) => !out.includes(u.id)), blade);
   }
   const waves = [3, 3, 2, 2, 3, 1, 3, 2, 1, 1, 0, 0];
   const pct$1 = (hp, max) => Math.ceil(hp * 100 / max);
@@ -3235,22 +3252,44 @@ var YunBuild = (function(exports) {
     }
   }
   function simulateSiege(G, s, plan2) {
-    const { realm, w, aim, out, aid: aid2, chain } = plan2, b = s.bonds, stats = siegeStats(G, realm);
+    var _a;
+    const { realm, w, aim, out, aid: aid2, chain, array = 0, blade = -1 } = plan2, b = s.bonds, stats = siegeStats(G, realm);
     const { team, magic } = prepareParty(G, s, b.party, b.party.map((i) => b.strategy[i]));
     const camp = siegeMissions[aim], other = siegeMissions[1 - aim], boss = siegeBosses[w];
     const home = team.filter((u) => !out.includes(u.id)), away = team.filter((u) => out.includes(u.id));
-    team[0].plan = 1;
+    team[0].plan = (_a = plan2.heroPlan) != null ? _a : 1;
+    const { wallMax, armor } = fortification(home, blade);
+    const raidAttack = away.reduce((n, u) => n + u.atk, 0);
+    const credit = new Map(team.map((u) => [u.id, 0]));
+    const support = { damage: 0, kills: 0, blocked: 0 };
     const gate = lane(s, magic, home, stats.hp, stats.power);
     let rear = lane(s, { ...magic }, away, stats.camp, stats.guard);
     const frames = [];
     const losses = [0, 0, 0, 0, 0];
-    let capture = 0, second = 0, back = 0, wall = 100, commander = stats.hp, kills = 0, breach = 0, spent = false;
-    for (let t = 1; t <= waves.length && wall > 0 && commander > 0; t++) {
-      let hit2 = function(kind, value) {
-        losses[kind] = losses[kind] + Math.min(wall - loss, value);
-        loss = Math.min(wall, loss + value);
-      }, counter = function(value) {
-        if (strike2) commander = Math.max(0, commander - Math.round(stats.hp * value / 100));
+    let capture = 0, second = 0, back = 0, wallHP = wallMax, commander = stats.hp, kills = 0, breach = 0, blades = blade === 3 ? 3 : 0;
+    for (let t = 1; t <= waves.length && wallHP > 0 && commander > 0; t++) {
+      let intercept = function(id, n) {
+        const dealt = Math.min(wave, n);
+        wave -= dealt;
+        const foot = Math.min(mobs, Math.floor((pool - wave) / stats.foot));
+        const beasts = Math.max(0, Math.floor((pool - wave - mobs * stats.foot) / stats.ram));
+        const count = foot + beasts - cut - stopped;
+        if (count) {
+          if (id === -2) support.kills += count;
+          else credit.set(id, credit.get(id) + count);
+          kills += count;
+          blades = Math.min(20, blades + count);
+          cut = foot;
+          stopped = beasts;
+        }
+        return dealt;
+      }, strikeBoss = function(n) {
+        const value = Math.min(n, commander);
+        commander -= value;
+        return value;
+      }, spend2 = function(cost2) {
+        blades -= cost2 - (blade === 7 ? 1 : 0);
+        cast = array;
       };
       const events = [], tactic = [];
       const strike2 = t >= 6, beast = t <= 9 && t % 3 === 0, rain = t % 4 === 0;
@@ -3300,61 +3339,93 @@ var YunBuild = (function(exports) {
       gate.max = strike2 ? stats.hp : pool;
       gate.hp = strike2 ? commander : pool;
       gate.minions = strike2 ? pool : 0;
+      let wave = pool, cut = 0, stopped = 0;
+      gate.onWaveHit = intercept;
       fight(G, s, gate, t, tactic, "城头");
       const before = commander;
       if (strike2) commander = gate.hp;
-      const damage = pool - (strike2 ? gate.minions : gate.hp);
-      const cut = t === 5 || reversed ? mobs : Math.min(mobs, Math.floor(damage / stats.foot));
-      const stopped = Math.min(rams, Math.max(0, Math.floor((damage - mobs * stats.foot) / stats.ram)));
-      const leaked = mobs - cut;
-      kills += cut + stopped;
-      breach += leaked;
-      let loss = 0;
-      hit2(0, leaked * 6);
+      let cast = -1, aidDamage = 0, counter = 0, swordDamage = 0, blocked = 0;
       if (t === 5) {
         const teacher = !!aid2 && aid2 !== "巡关剑士";
         flag2 = "rescue";
         subject = teacher ? "「师父，这一回换我守你。」" : "暗道援军";
-        events.push(teacher ? aid2 + "带着弟子从暗道杀出，拦下这一波妖兵。" : "巡关剑士从暗道杀出，拦下这一波妖兵。");
+        aidDamage = intercept(-2, 6 * (teacher && plan2.aidPower ? plan2.aidPower : stats.patrol));
+        const help = teacher ? aid2 + "带着弟子" : "巡关剑士";
+        events.push(help + "从暗道杀出，" + (aidDamage ? "截击妖兵，造成 " + aidDamage + " 伤害。" : "城外已无残兵。"));
       }
-      if (mobs) events.push("截杀 " + cut + " 只妖兵" + (leaked ? "，漏过 " + leaked + " 只，城防 −" + loss : "") + "。");
       if (reversed) {
-        if (beast) {
-          flag2 = "beast";
-          subject = "鼓声倒转 · 以妖破妖";
-          events.push("三头冲城兽掉头撞向" + (strike2 ? boss : "妖军前锋") + "！");
-        } else {
-          flag2 = "rain";
-          subject = "剑雨倒卷";
-          events.push("悬剑台调转剑锋，横扫妖军。");
-        }
-        counter(10);
-      } else if (beast || rain) {
-        const cost = beast ? (3 - stopped) * (w ? 5 : 10) : w ? 25 : 10;
-        hit2(beast ? 1 : 2, cost);
-        if (!flag2) subject = beast ? cost ? "冲城兽撞门" : "三兽尽伏" : "敌阵剑雨";
-        events.push((beast ? "截住 " + stopped + " 头冲城兽" : "敌方剑雨落下") + (cost ? "，城防 −" + cost : "") + "。");
+        flag2 = beast ? "beast" : "rain";
+        subject = beast ? "鼓声倒转 · 以妖破妖" : "剑雨倒卷";
+        const force2 = Math.round((beast ? raidAttack * 3 + stats.ram : raidAttack * 4) * (blade === 2 ? 1.2 : 1));
+        counter = intercept(-2, force2);
+        if (strike2) counter += strikeBoss(force2 - counter);
+        const text2 = beast ? "三头冲城兽掉头撞向妖军" : "悬剑台调转剑锋";
+        events.push(text2 + (counter ? "，造成 " + counter + " 伤害。" : "，前锋已溃。"));
       }
-      const blades = Math.min(10, kills);
-      if (!spent && blades === 10 && strike2 && !reversed && commander) {
-        spent = true;
-        flag2 = "swords";
-        subject = "剑气长城 · 万剑归宗";
-        events.push("十柄阵剑齐鸣，万千剑影直取妖帅。");
-        counter(25);
+      const defenders = gate.team.filter((u) => u.hp);
+      const attack2 = defenders.reduce((n, u) => n + u.atk, 0);
+      const lead = team[0].hp ? team[0].atk : 0;
+      if (array === 2 && blades >= 5 && wave && attack2) {
+        spend2(5);
+        swordDamage = intercept(-2, Math.round(attack2 * 2 * (blade === 5 ? 1.2 : 1)));
+        if (!flag2) subject = "剑气长河";
+        events.push("剑气长河横扫残兵，造成 " + swordDamage + " 伤害。");
+      }
+      if (array === 0 && blades >= 10 && strike2 && commander && attack2) {
+        spend2(10);
+        swordDamage = strikeBoss(Math.round((attack2 * 5 + lead * 10) * (blade === 0 ? 1.15 : 1)));
+        if (!flag2) {
+          flag2 = "swords";
+          subject = "剑气长城 · 万剑归宗";
+        }
+        events.push("十柄阵剑齐鸣，万千剑影直取妖帅，造成 " + swordDamage + " 伤害。");
+      }
+      support.damage += counter + aidDamage + swordDamage;
+      const leaked = mobs - cut;
+      breach += leaked;
+      const volley = commander && siegeMoon.turns.some((turn2) => turn2 === t) ? second ? 0 : capture ? 1 : 2 : 0;
+      const shake = commander && (t === 7 || t === 10);
+      const cost = (n) => Math.max(1, n - armor);
+      const incoming = [
+        leaked * cost(stats.leak),
+        (rams - stopped) * cost(stats.beast[w]),
+        rain && !reversed ? cost(stats.rain[w]) : 0,
+        volley * cost(stats.moon),
+        shake ? cost(stats.roar) : 0
+      ];
+      let shield2 = 0;
+      if (array === 1 && blades >= 5 && incoming.some((n) => n > 0) && defenders.length) {
+        spend2(5);
+        const { wallMax: hp, armor: def } = fortification(defenders, -1);
+        shield2 = Math.round((hp * 0.2 + def) * (blade === 4 ? 1.2 : 1));
+        if (!flag2) subject = "天地剑幕";
+      }
+      const prior = pct$1(wallHP, wallMax);
+      const loss = incoming.map((n, i) => {
+        const absorbed = Math.min(shield2, n);
+        blocked += absorbed;
+        shield2 -= absorbed;
+        const old = pct$1(wallHP, wallMax);
+        wallHP = Math.max(0, wallHP - n + absorbed);
+        const d = old - pct$1(wallHP, wallMax);
+        losses[i] = losses[i] + d;
+        return d;
+      });
+      const hurt2 = (i) => loss[i] ? "，城防 −" + loss[i] + "%" : "";
+      if (blocked) {
+        support.blocked += blocked;
+        events.push("天地剑幕拦下 " + blocked + " 点城防伤害。");
+      }
+      if (mobs) events.push("截杀 " + cut + " 只妖兵" + (leaked ? "，漏过 " + leaked + " 只" + hurt2(0) : "") + "。");
+      if (!reversed && (beast || rain)) {
+        if (!flag2 && cast < 0) subject = beast ? stopped < 3 ? "冲城兽撞门" : "三兽尽伏" : "敌阵剑雨";
+        events.push((beast ? "截住 " + stopped + " 头冲城兽" + hurt2(1) : "敌方剑雨落下" + hurt2(2)) + "。");
       }
       if (commander && siegeMoon.turns.some((turn2) => turn2 === t)) {
-        const camps = second ? 0 : capture ? 1 : 2;
-        const volley = camps * siegeMoon.loss;
-        hit2(3, volley);
-        events.push(camps ? "血月围城 · " + camps + " 座敌营轰城，城防 −" + volley + "。" : "血月围城 · 两营已破，敌军无炮可发。");
+        events.push(volley ? "血月围城 · " + volley + " 座敌营轰城" + hurt2(3) + "。" : "血月围城 · 两营已破，敌军无炮可发。");
       }
-      if ((t === 7 || t === 10) && commander) {
-        hit2(4, 8);
-        events.push("妖帅震城，城防 −8。");
-      }
-      const take = Math.min(wall, loss);
-      wall -= take;
+      if (shake) events.push("妖帅震城" + hurt2(4) + "。");
+      const wall = pct$1(wallHP, wallMax), take = prior - wall;
       if (!wall) events.push("城门失守。");
       else if (!commander) events.push("妖帅伏诛，妖军溃散！");
       else if (t === waves.length) events.push("东方既白，妖军退去。");
@@ -3363,7 +3434,7 @@ var YunBuild = (function(exports) {
         wall,
         hp: pct$1(commander, stats.hp),
         blades,
-        spent,
+        spent: cast >= 0,
         cut,
         leaked,
         stopped,
@@ -3381,17 +3452,46 @@ var YunBuild = (function(exports) {
         tactic: tactic.slice(0, 20),
         life: team.map((u) => pct$1(u.hp, u.max)),
         attack: before - commander,
-        beast
+        beast,
+        wallHP,
+        cast,
+        blocked,
+        counter,
+        swordDamage,
+        aidDamage,
+        volley
       });
     }
-    const rank = wall ? commander ? 2 : 3 : frames.length > 4 ? 1 : 0;
-    return { frames, rank, kills, breach, capture, second, back, losses };
+    const rank = wallHP ? commander ? 2 : 3 : frames.length > 4 ? 1 : 0;
+    const contributions = team.map((u) => ({ id: u.id, damage: u.dealt, kills: credit.get(u.id), taken: u.taken, healed: u.healed }));
+    return { frames, rank, kills, breach, capture, second, back, losses, wallMax, armor, contributions, support };
   }
   const wallMarks = ["回马", "孤骑", "寸土", "同袍", "破阵", "血月"];
   const wallLoot = [[0, 0, 0, 0], [120, 80, 2, 2], [240, 140, 4, 4], [300, 180, 5, 5]];
   const wallFrameMs = 1600;
   const legacyFrameMs = 1100;
-  const rules = 127;
+  const rules = 130;
+  const bloodMoonRules = 127;
+  const wallGates = ["玉门关", "雁门关", "剑门关", "镇妖关", "龙骸关", "天堑关", "斩仙关"];
+  const wallArrays = ["万剑归宗", "天地剑幕", "剑气长河"];
+  const wallBlades = [
+    { name: "斩妖", desc: "万剑归宗伤害 +15%" },
+    { name: "镇山", desc: "城甲 +20%" },
+    { name: "归鸿", desc: "夺营反击伤害 +20%" },
+    { name: "流萤", desc: "开战多 3 剑" },
+    { name: "寒江", desc: "天地剑幕拦截量 +20%" },
+    { name: "焚天", desc: "剑气长河伤害 +20%" },
+    { name: "长明", desc: "城防耐久上限 +10%" },
+    { name: "问天", desc: "每次发动剑阵后返还 1 剑" }
+  ];
+  const fruitCaps = [300, 400, 500, 600, 700, 800, 1e3];
+  const lastGate = wallGates.length - 1, allGates = (1 << wallGates.length) - 1;
+  const wallFirstKill = 50;
+  function wallPrize(gate, rank) {
+    const prize2 = [...wallLoot[rank]];
+    if (rank >= 2) prize2[0] = fruitCaps[gate] * (rank === 2 ? 4 : 5) / 5;
+    return prize2;
+  }
   const marksFor = (j) => wallMarks.map((_, i) => {
     var _a;
     return (_a = j == null ? void 0 : j.marks[i]) != null ? _a : null;
@@ -3406,42 +3506,68 @@ var YunBuild = (function(exports) {
   const options = (x) => (x.chain === void 0 || typeof x.chain === "boolean" && (!x.chain || x.out.length > 0)) && (x.hard === void 0 || typeof x.hard === "boolean");
   const lock = (s) => s.lv < 18 ? "金丹一重开放" : !s.clears[2] ? "首通赤焰谷后开放" : "";
   function relief(s, G, stamp) {
-    var _a, _b, _c, _d, _e, _f, _g;
+    var _a, _b, _c, _d, _e;
     const past = (_c = (_b = (_a = s.wild) == null ? void 0 : _a.book) == null ? void 0 : _b.filter((m) => m.ending === "开山立派")) != null ? _c : [];
     const row = past.length ? past[stamp % past.length] : void 0;
-    return { mob: (_d = row == null ? void 0 : row.mob) != null ? _d : -1, aid: row ? (_g = (_f = (_e = G == null ? void 0 : G.Wild) == null ? void 0 : _e.info(row)) == null ? void 0 : _f.title) != null ? _g : "" : "" };
+    const aid2 = row && ((_e = (_d = G == null ? void 0 : G.Wild) == null ? void 0 : _d.info(row)) == null ? void 0 : _e.title);
+    if (!row || !G || !aid2) return { mob: -1, aid: "" };
+    const pct2 = 100 + row.grade * 10 + Math.min(10, row.wins) * 5 + (row.awakened ? 20 : 0);
+    return { mob: row.mob, aid: aid2, aidPower: Math.round((26 + 2.5 * row.lv) * G.Road.rankPower(row.lv) * pct2 / 100) };
   }
   function recommended(ids, w) {
     const attackers = ids.filter((id) => [0, 3, 5, 7].includes(roster[id].role));
     return { aim: w, out: [...attackers, ...ids.filter((id) => !attackers.includes(id))].slice(0, Math.min(2, Math.max(1, ids.length - 1))) };
   }
+  const validRoute = (r, cleared2, slain) => !!r && numberIn(r.gate, Math.min(lastGate, cleared2)) && numberIn(r.array, wallArrays.length - 1) && numberIn(r.heroPlan, 1) && (numberIn(r.blade, cleared2 - 1, -1) || r.blade === 7 && slain === allGates);
+  function wallRoute(s, gate, array, blade, heroPlan) {
+    var _a, _b, _c, _d, _e;
+    const b = s.bonds, route = { gate, array, blade, heroPlan };
+    if (!b || lock(s) || pending((_a = b.wall) == null ? void 0 : _a.report) || !validRoute(route, (_c = (_b = b.wall) == null ? void 0 : _b.cleared) != null ? _c : 0, (_e = (_d = b.wall) == null ? void 0 : _d.slain) != null ? _e : 0)) return false;
+    book(b).route = route;
+    return true;
+  }
+  function weekPrize(r) {
+    const prize2 = wallPrize(0, Math.max(r.prior, r.rank));
+    if (r.rules === rules) prize2[0] = Math.max(r.priorFruit, wallPrize(r.gate, r.rank)[0]);
+    return prize2;
+  }
   function wallInfo(s, G) {
-    var _a, _b, _c, _d, _e, _f, _g, _h;
+    var _a, _b, _c, _d, _e, _f, _g, _h, _i, _j, _k, _l;
     const b = s.bonds, j = b == null ? void 0 : b.wall, r = j == null ? void 0 : j.report, stamp = week(bossDay(s)), w = stamp % 2;
     const team = (_a = b == null ? void 0 : b.party) != null ? _a : [], old = j == null ? void 0 : j.order;
     const order = old && validOrder(team, old.aim, old.out) ? old : recommended(team, w);
     const same = (r == null ? void 0 : r.week) === stamp, best = same ? Math.max(r.prior, r.rank) : 0;
     const moon = ((_b = j == null ? void 0 : j.moon) == null ? void 0 : _b.week) === stamp ? j.moon : null;
-    const frameMs = r && r.rules !== rules ? legacyFrameMs : wallFrameMs;
+    const cleared2 = (_c = j == null ? void 0 : j.cleared) != null ? _c : 0, slain = (_d = j == null ? void 0 : j.slain) != null ? _d : 0, open = Math.min(lastGate, cleared2);
+    const route = (_e = j == null ? void 0 : j.route) != null ? _e : { gate: open, array: 0, blade: -1, heroPlan: 1 };
+    const weekLoot = same ? weekPrize(r) : wallPrize(0, 0);
+    const gateBest = moon && moon.rank >= 2 ? (_f = moon.gate) != null ? _f : -1 : -1;
+    const frameMs = r && r.rules === void 0 ? legacyFrameMs : wallFrameMs;
     const elapsed = !r || s.clock < r.started ? Infinity : Math.floor((s.clock - r.started) / frameMs);
     const locked = lock(s), busy = pending(r);
     return {
       week: stamp,
       w,
-      realm: same ? r.realm : Math.floor(s.lv / 9),
+      realm: route.gate + 2,
+      ...route,
+      open,
+      cleared: cleared2,
+      slain,
+      weekLoot,
+      gateBest,
       aim: order.aim,
       out: order.out.slice(),
       best,
-      wins: (_c = j == null ? void 0 : j.wins) != null ? _c : 0,
+      wins: (_g = j == null ? void 0 : j.wins) != null ? _g : 0,
       marks: marksFor(j),
       report: r != null ? r : null,
       chain: !!order.chain,
       hard: true,
       moon,
-      moonWins: (_d = j == null ? void 0 : j.moonWins) != null ? _d : 0,
+      moonWins: (_h = j == null ? void 0 : j.moonWins) != null ? _h : 0,
       frameMs,
-      chainWins: (_f = (_e = j == null ? void 0 : j.chainWins) != null ? _e : j == null ? void 0 : j.moonWins) != null ? _f : 0,
-      plans: ((_h = (_g = j == null ? void 0 : j.plans) != null ? _g : b == null ? void 0 : b.strategy) != null ? _h : roster.map(() => 0)).slice(),
+      chainWins: (_j = (_i = j == null ? void 0 : j.chainWins) != null ? _i : j == null ? void 0 : j.moonWins) != null ? _j : 0,
+      plans: ((_l = (_k = j == null ? void 0 : j.plans) != null ? _k : b == null ? void 0 : b.strategy) != null ? _l : roster.map(() => 0)).slice(),
       ...relief(s, G, stamp),
       locked,
       block: locked || ((b == null ? void 0 : b.raid) ? "请先查看当前组队战报" : busy ? "请先查看守城战报" : !team.length ? "至少邀请一名挚友上阵" : ""),
@@ -3477,12 +3603,14 @@ var YunBuild = (function(exports) {
   }
   function awards(r, out, hard = false, version) {
     const end = r.frames[r.frames.length - 1];
-    return [r.frames.some((f) => f.flag === "beast"), out.length === 1 && !!r.capture, r.rank === 3 && end.wall <= 10, !out.length, !!r.second, hard && r.rank === 3].flatMap((won, i) => won && (i === 3 && version === rules ? end.t > 8 || r.rank === 3 : r.rank >= 2) ? [i] : []);
+    return [r.frames.some((f) => f.flag === "beast"), out.length === 1 && !!r.capture, r.rank === 3 && end.wall <= 10, !out.length, !!r.second, hard && r.rank === 3].flatMap((won, i) => won && (i === 3 && (version != null ? version : 0) >= bloodMoonRules ? end.t > 8 || r.rank === 3 : r.rank >= 2) ? [i] : []);
   }
   function delta(rank, prior) {
     return wallLoot[Math.max(prior, rank)].map((v, i) => v - wallLoot[prior][i]);
   }
   function better(a, b) {
+    var _a, _b;
+    if (a.rank >= 2 && b.rank >= 2 && a.gate !== b.gate) return ((_a = a.gate) != null ? _a : -1) > ((_b = b.gate) != null ? _b : -1);
     if (a.rank !== b.rank) return a.rank > b.rank;
     if (a.turn !== b.turn) return a.rank === 3 ? a.turn < b.turn : a.turn > b.turn;
     if (a.hp !== b.hp) return a.hp < b.hp;
@@ -3492,14 +3620,25 @@ var YunBuild = (function(exports) {
     var _a;
     const b = s.bonds, info = wallInfo(s, G);
     if (!b || info.block || !allowed(b, aim, out, chain)) return false;
-    const { w, realm, aid: aid2, mob, plans, best: prior } = info;
-    const lineup = { week: info.week, w, team: b.party.slice(), out: out.slice(), aim, chain, hard: true, rules };
-    const result = simulateSiege(G, { ...s, bonds: { ...b, strategy: plans } }, { w, realm, aim, out: lineup.out, aid: aid2, chain });
-    const gain = delta(result.rank, prior), j = book(b);
+    const { w, realm, aid: aid2, mob, aidPower, plans, best: prior, gate, array, blade, heroPlan, cleared: cleared2, slain } = info;
+    if (!validRoute(info, cleared2, slain)) return false;
+    const lineup = { gate, week: info.week, w, team: b.party.slice(), out: out.slice(), aim, chain, hard: true, rules };
+    const result = simulateSiege(G, { ...s, bonds: { ...b, strategy: plans } }, { w, realm, aim, out: lineup.out, aid: aid2, aidPower, chain, array, blade, heroPlan });
+    const first = gate === cleared2 && result.rank >= 2;
+    const bonus2 = result.rank === 3 && !(slain & 1 << gate) ? wallFirstKill : 0;
+    const newBlades = first ? [gate] : [];
+    const j = book(b);
+    j.route = { gate, array, blade, heroPlan };
+    j.cleared = cleared2 + Number(first);
+    j.slain = slain | (result.rank === 3 ? 1 << gate : 0);
+    if (j.slain === allGates && slain !== allGates) newBlades.push(7);
+    const priorFruit = info.weekLoot[0];
+    const gain = wallPrize(gate, result.rank).map((v, i) => Math.max(0, v - info.weekLoot[i]));
+    gain[0] += bonus2;
     j.marks = marksFor(j);
     const earned = awards(result, out, true, rules).filter((i) => !j.marks[i]);
     const { wall, hp, t: turn2 } = result.frames[result.frames.length - 1];
-    const score = { week: info.week, rank: result.rank, wall, hp, turn: turn2 };
+    const score = { gate, week: info.week, rank: result.rank, wall, hp, turn: turn2 };
     if (!info.moon || better(score, info.moon)) j.moon = score;
     j.chainWins = info.chainWins;
     if (result.rank === 3) {
@@ -3511,7 +3650,7 @@ var YunBuild = (function(exports) {
     j.order = { aim, out: out.slice(), chain };
     j.plans = plans;
     for (const i of earned) j.marks[i] = { ...lineup, wall };
-    j.report = { ...lineup, ...result, realm, aid: aid2, mob, prior, gain, earned, started: s.clock, seen: false };
+    j.report = { ...lineup, ...result, gate, array, blade, heroPlan, first, bonus: bonus2, newBlades, priorFruit, realm, aid: aid2, mob, prior, gain, earned, started: s.clock, seen: false };
     const room = [1e12 - s.paths.fruit, 1e12 - s.paths.herbs, 1e14 - b.medals, 1e14 - b.shards];
     const stored = gain.map((v, i) => Math.min(v, room[i]));
     if (!equal(stored, gain)) j.report.stored = stored;
@@ -3532,40 +3671,70 @@ var YunBuild = (function(exports) {
   const lines = (v) => Array.isArray(v) && v.length <= 20 && v.every(text$1);
   const pct = (v) => numberIn(v, 100);
   const equal = (a, b) => Array.isArray(a) && a.length === b.length && a.every((v, i) => v === b[i]);
+  function validCampaign(j, r) {
+    const { cleared: cleared2, slain } = j, gate = r.gate;
+    if (cleared2 === void 0 || slain === void 0 || !numberIn(cleared2, 7) || !numberIn(slain, (1 << cleared2) - 1) || !validRoute(r, cleared2, slain) || !numberIn(r.rank, 3) || !numberIn(r.prior, 3) || !numberIn(r.wallMax, 1e14, 1) || !numberIn(r.armor, 1e14) || typeof r.first !== "boolean" || r.first && (gate + 1 !== cleared2 || r.rank < 2) || r.rank >= 2 && gate >= cleared2 || r.rank === 3 && !(slain & 1 << gate) || r.bonus !== 0 && (r.bonus !== wallFirstKill || r.rank !== 3) || r.first && r.rank === 3 && !r.bonus) return false;
+    const blades = r.first ? [gate] : [];
+    if (r.bonus && slain === allGates) blades.push(7);
+    if (!r.newBlades || !equal(r.newBlades, blades)) return false;
+    const prev = wallPrize(0, r.prior);
+    if (!numberIn(r.priorFruit, 1e3, prev[0]) || r.priorFruit !== prev[0] && (r.prior < 2 || !fruitCaps.some((cap, i) => i < cleared2 && (cap * 4 / 5 === r.priorFruit || r.prior === 3 && cap === r.priorFruit)))) return false;
+    prev[0] = r.priorFruit;
+    const earned = wallPrize(gate, r.rank).map((v, i) => Math.max(0, v - prev[i]));
+    earned[0] += r.bonus;
+    if (!equal(r.gain, earned)) return false;
+    const m = j.moon;
+    if (!m || m.gate !== void 0 && !numberIn(m.gate, m.rank >= 2 ? cleared2 - 1 : Math.min(lastGate, cleared2))) return false;
+    const c = r.contributions, a = r.support;
+    return Array.isArray(c) && c.length === r.team.length + 1 && c.every((v, i) => v && v.id === (i ? r.team[i - 1] : -1) && [v.damage, v.taken, v.healed].every((n) => numberIn(n, 1e14)) && numberIn(v.kills, 500)) && !!a && numberIn(a.damage, 1e14) && numberIn(a.kills, 500) && numberIn(a.blocked, 1e14) && c.reduce((sum, x) => sum + x.kills, a.kills) === r.kills;
+  }
   function validWall(s, b) {
-    var _a, _b, _c, _d, _e, _f, _g;
+    var _a, _b, _c, _d, _e, _f, _g, _h, _i;
     const j = b.wall;
     if (j === void 0) return true;
     const maxWeek = week(b.day);
     const vec2 = (a, max) => Array.isArray(a) && a.length <= max && new Set(a).size === a.length && a.every((id) => numberIn(id, roster.length - 1) && !!b.people[id]);
-    const validLine = (x) => !!x && numberIn(x.week, maxWeek) && x.w === x.week % 2 && vec2(x.team, 4) && x.team.length > 0 && validOrder(x.team, x.aim, x.out) && options(x) && (x.rules === void 0 || x.rules === rules && x.hard === true && typeof x.chain === "boolean");
-    if (!j || lock(s) || !numberIn(j.wins, 3) || !Array.isArray(j.marks) || j.marks.length !== 4 && j.marks.length !== wallMarks.length || j.moonWins !== void 0 && (!numberIn(j.moonWins, 3) || !!(j.moonWins & ~j.wins) || !!j.moonWins !== !!j.marks[5]) || j.chainWins !== void 0 && (!numberIn(j.chainWins, 3) || !!(j.chainWins & ~((_a = j.moonWins) != null ? _a : 0))) || !j.marks.every((mark, i) => {
+    const validLine = (x) => {
       var _a2;
-      return mark === null || validLine(mark) && numberIn(mark.wall, i === 2 ? 10 : 100, i === 3 && mark.rules === rules ? 0 : 1) && (i !== 0 || (mark.aim === 0 || mark.chain) && mark.out.length > 0) && (i !== 1 || mark.out.length === 1) && (i !== 3 || !mark.out.length) && (i !== 4 || mark.chain) && (i !== 5 || mark.hard && !!(((_a2 = j.moonWins) != null ? _a2 : 0) & 1 << mark.w));
+      return !!x && numberIn(x.week, maxWeek) && x.w === x.week % 2 && vec2(x.team, 4) && x.team.length > 0 && validOrder(x.team, x.aim, x.out) && options(x) && (x.rules === rules ? numberIn(x.gate, Math.min(lastGate, (_a2 = j.cleared) != null ? _a2 : 0)) : x.gate === void 0) && (x.rules === void 0 || (x.rules === rules || x.rules === bloodMoonRules) && x.hard === true && typeof x.chain === "boolean");
+    };
+    if (!j || lock(s) || !numberIn(j.wins, 3) || !Array.isArray(j.marks) || j.marks.length !== 4 && j.marks.length !== wallMarks.length || j.moonWins !== void 0 && (!numberIn(j.moonWins, 3) || !!(j.moonWins & ~j.wins) || !!j.moonWins !== !!j.marks[5]) || j.chainWins !== void 0 && (!numberIn(j.chainWins, 3) || !!(j.chainWins & ~((_a = j.moonWins) != null ? _a : 0))) || !j.marks.every((mark, i) => {
+      var _a2, _b2;
+      return mark === null || validLine(mark) && numberIn(mark.wall, i === 2 ? 10 : 100, i === 3 && ((_a2 = mark.rules) != null ? _a2 : 0) >= bloodMoonRules ? 0 : 1) && (i !== 0 || (mark.aim === 0 || mark.chain) && mark.out.length > 0) && (i !== 1 || mark.out.length === 1) && (i !== 3 || !mark.out.length) && (i !== 4 || mark.chain) && (i !== 5 || mark.hard && !!(((_b2 = j.moonWins) != null ? _b2 : 0) & 1 << mark.w));
     }) || j.order !== void 0 && (!j.order || !numberIn(j.order.aim, 1) || !vec2(j.order.out, 2) || !options(j.order)) || j.plans !== void 0 && (!Array.isArray(j.plans) || j.plans.length !== roster.length || !j.plans.every((v) => numberIn(v, strategies.length - 1)))) return false;
     const r = j.report;
-    if (r === void 0) return !j.wins && !j.moon && !((_b = j.order) == null ? void 0 : _b.hard) && j.chainWins === void 0 && j.marks.every((v) => v === null);
+    if (j.route !== void 0 && !validRoute(j.route, (_b = j.cleared) != null ? _b : 0, (_c = j.slain) != null ? _c : 0)) return false;
+    if ((r == null ? void 0 : r.rules) !== rules && (j.cleared !== void 0 || j.slain !== void 0)) return false;
+    if (r === void 0) return !j.wins && !j.moon && !((_d = j.order) == null ? void 0 : _d.hard) && j.chainWins === void 0 && j.marks.every((v) => v === null);
     if (!validLine(r)) return false;
-    const current = r.rules === rules, m = j.moon;
+    const campaign = r.rules === rules, current = campaign || r.rules === bloodMoonRules, m = j.moon;
     const best = Math.max(r.prior, r.rank);
+    if (campaign) {
+      if (!validCampaign(j, r)) return false;
+    } else if ((m == null ? void 0 : m.gate) !== void 0) return false;
     if (current) {
-      if (j.chainWins === void 0 || j.marks.length !== wallMarks.length || ((_c = j.order) == null ? void 0 : _c.hard) !== void 0 || !m || r.second === void 0 || r.losses === void 0 || r.rank === 3 && r.second && !(j.chainWins & 1 << r.w)) return false;
-    } else if (j.chainWins !== void 0 || r.hard && (r.prior !== 3 || !m) || ((_d = j.order) == null ? void 0 : _d.hard) && best !== 3) return false;
-    if (m !== void 0 && (!m || m.week !== r.week || !numberIn(m.rank, 3) || !numberIn(m.turn, 12, 1) || !pct(m.hp) || !pct(m.wall) || m.wall === 0 !== m.rank < 2 || m.rank === 3 && (m.hp !== 0 || !(((_e = j.moonWins) != null ? _e : 0) & 1 << r.w)) || m.rank === 2 && (m.turn !== 12 || !m.hp) || m.rank > best || !current && best !== 3)) return false;
-    if (typeof r.seen !== "boolean" || !r.seen && b.raid || !numberIn(r.realm, Math.floor(s.lv / 9), 2) || !numberIn(r.started, 1e14) || !numberIn(r.prior, 3) || !numberIn(r.rank, 3) || !numberIn((_f = r.second) != null ? _f : 0, 8) || r.second && (!r.chain || !r.capture || r.second <= r.capture) || !equal(r.gain, delta(r.rank, r.prior)) || !text$1(r.aid) || !numberIn(r.mob, 1e6, -1) || r.mob === -1 !== !r.aid || r.stored !== void 0 && (!Array.isArray(r.stored) || r.stored.length !== 4 || !r.stored.every((v, i) => numberIn(v, r.gain[i]))) || !numberIn(r.kills, 500) || !numberIn(r.breach, 500) || !numberIn(r.capture, 8) || !numberIn(r.back, 9) || !Array.isArray(r.frames) || r.frames.length < 1 || r.frames.length > 12 || !Array.isArray(r.earned) || r.earned.length > wallMarks.length || new Set(r.earned).size !== r.earned.length || best === 3 && !(j.wins & 1 << r.w)) return false;
+      if (j.chainWins === void 0 || j.marks.length !== wallMarks.length || ((_e = j.order) == null ? void 0 : _e.hard) !== void 0 || !m || r.second === void 0 || r.losses === void 0 || r.rank === 3 && r.second && !(j.chainWins & 1 << r.w)) return false;
+    } else if (j.chainWins !== void 0 || r.hard && (r.prior !== 3 || !m) || ((_f = j.order) == null ? void 0 : _f.hard) && best !== 3) return false;
+    if (m !== void 0 && (!m || m.week !== r.week || !numberIn(m.rank, 3) || !numberIn(m.turn, 12, 1) || !pct(m.hp) || !pct(m.wall) || m.wall === 0 !== m.rank < 2 || m.rank === 3 && (m.hp !== 0 || !(((_g = j.moonWins) != null ? _g : 0) & 1 << r.w)) || m.rank === 2 && (m.turn !== 12 || !m.hp) || m.rank > best || !current && best !== 3)) return false;
+    if (typeof r.seen !== "boolean" || !r.seen && b.raid || !(campaign ? r.realm === r.gate + 2 : numberIn(r.realm, Math.floor(s.lv / 9), 2)) || !numberIn(r.started, 1e14) || !numberIn(r.prior, 3) || !numberIn(r.rank, 3) || !numberIn((_h = r.second) != null ? _h : 0, 8) || r.second && (!r.chain || !r.capture || r.second <= r.capture) || !campaign && !equal(r.gain, delta(r.rank, r.prior)) || !text$1(r.aid) || !numberIn(r.mob, 1e6, -1) || r.mob === -1 !== !r.aid || r.stored !== void 0 && (!Array.isArray(r.stored) || r.stored.length !== 4 || !r.stored.every((v, i) => numberIn(v, r.gain[i]))) || !numberIn(r.kills, 500) || !numberIn(r.breach, 500) || !numberIn(r.capture, 8) || !numberIn(r.back, 9) || !Array.isArray(r.frames) || r.frames.length < 1 || r.frames.length > 12 || !Array.isArray(r.earned) || r.earned.length > wallMarks.length || new Set(r.earned).size !== r.earned.length || best === 3 && !(j.wins & 1 << r.w)) return false;
     const limit = r.frames.length;
     if (r.capture > limit || r.second > limit || !r.out.length && (r.capture || r.back)) return false;
     const returnTurn = (r.chain ? r.second : r.capture) || 8;
     if (r.back !== (r.out.length && returnTurn < limit ? returnTurn + 1 : 0)) return false;
-    let wall = 100;
+    let wall = 100, hp = r.wallMax;
     for (const [k, f] of r.frames.entries()) {
-      if (!f || !wall || f.t !== k + 1 || !pct(f.wall) || !pct(f.hp) || !pct(f.raidHP) || !numberIn(f.blades, 10) || ![f.cut, f.leaked, f.stopped, f.take, f.mobs].every((n) => numberIn(n, 500)) || !numberIn(f.attack, 1e14) || !["", "turn", "rescue", "beast", "rain", "swords"].includes(f.flag) || !text$1(f.subject) || !lines(f.events) || !lines(f.tactic) || !Array.isArray(f.life) || f.life.length !== r.team.length + 1 || !f.life.every(pct) || !vec2(f.onDuty, 4) || f.onDuty.some((id) => !r.team.includes(id)) || ![f.spent, f.reinforced, f.moved, f.strike, f.beast].every((v) => typeof v === "boolean") || f.reinforced !== !!(r.capture && f.t >= r.capture) || f.moved !== !!(r.back && f.t >= r.back) || current && typeof f.next !== "boolean" || ((_g = f.next) != null ? _g : false) !== !!(r.chain && r.capture && f.t > r.capture && f.t <= returnTurn) || f.wall !== Math.max(0, wall - f.take)) return false;
+      if (!f || !wall || f.t !== k + 1 || !pct(f.wall) || !pct(f.hp) || !pct(f.raidHP) || !numberIn(f.blades, campaign ? 20 : 10) || ![f.cut, f.leaked, f.stopped, f.take, f.mobs].every((n) => numberIn(n, 500)) || !numberIn(f.attack, 1e14) || !["", "turn", "rescue", "beast", "rain", "swords"].includes(f.flag) || !text$1(f.subject) || !lines(f.events) || !lines(f.tactic) || !Array.isArray(f.life) || f.life.length !== r.team.length + 1 || !f.life.every(pct) || !vec2(f.onDuty, 4) || f.onDuty.some((id) => !r.team.includes(id)) || ![f.spent, f.reinforced, f.moved, f.strike, f.beast].every((v) => typeof v === "boolean") || f.reinforced !== !!(r.capture && f.t >= r.capture) || f.moved !== !!(r.back && f.t >= r.back) || current && typeof f.next !== "boolean" || ((_i = f.next) != null ? _i : false) !== !!(r.chain && r.capture && f.t > r.capture && f.t <= returnTurn) || f.wall !== Math.max(0, wall - f.take)) return false;
+      if (campaign) {
+        if (!numberIn(f.wallHP, hp) || Math.ceil(100 * f.wallHP / r.wallMax) !== f.wall || !numberIn(f.cast, 2, -1) || f.cast >= 0 && f.cast !== r.array || f.spent !== f.cast >= 0 || ![f.blocked, f.counter, f.swordDamage, f.aidDamage].every((v) => numberIn(v, 1e14)) || !numberIn(f.volley, 2)) return false;
+        hp = f.wallHP;
+      }
       wall = f.wall;
     }
+    if (campaign && (r.frames.reduce((sum, f) => sum + f.counter + f.aidDamage + f.swordDamage, 0) !== r.support.damage || r.frames.reduce((sum, f) => sum + f.blocked, 0) !== r.support.blocked || r.frames.reduce((sum, f) => sum + f.cut + f.stopped, 0) !== r.kills)) return false;
     const end = r.frames[r.frames.length - 1];
     const rank = wall > 0 ? end.hp === 0 ? 3 : 2 : end.t > 4 ? 1 : 0;
     if (r.losses !== void 0 && (!Array.isArray(r.losses) || r.losses.length !== 5 || !r.losses.every(pct) || r.losses.reduce((n, v) => n + v, 0) !== 100 - wall)) return false;
-    if (r.hard && m && better({ week: r.week, rank, turn: end.t, hp: end.hp, wall }, m)) return false;
+    if (r.hard && m && better({ gate: r.gate, week: r.week, rank, turn: end.t, hp: end.hp, wall }, m)) return false;
     return r.rank === rank && (rank !== 2 || end.t === 12) && r.earned.every((i) => {
       var _a2;
       return numberIn(i, wallMarks.length - 1) && ((_a2 = j.marks[i]) == null ? void 0 : _a2.week) === r.week && awards(r, r.out, r.hard, r.rules).includes(i);
@@ -3574,18 +3743,25 @@ var YunBuild = (function(exports) {
   const Wall = /* @__PURE__ */ Object.freeze(/* @__PURE__ */ Object.defineProperty({
     __proto__: null,
     siegeBosses,
+    siegeDefense,
     siegeMissions,
     siegeMoon,
     siegeStats,
     siegeWeeks,
     validWall,
+    wallArrays,
+    wallBlades,
     wallFinish,
+    wallFirstKill,
     wallFrameMs,
+    wallGates,
     wallInfo,
     wallLoot,
     wallMarks,
     wallPlan,
+    wallPrize,
     wallReset,
+    wallRoute,
     wallStart,
     wallStrategy
   }, Symbol.toStringTag, { value: "Module" }));

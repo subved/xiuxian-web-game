@@ -401,7 +401,7 @@ function create({get,btn,icon,pet,popup,notify,forgeNotice,toggle,close,G}){
     const f=r?.frames[k],prior=r?.frames[k-1];
     if(!f||state.bonds?.wall?.report!==r)return;
     const events=[],claim=r.capture===f.t||r.second===f.t,aid=f.flag==='rescue';
-    const moon=r.hard&&f.hp&&G.Bonds.siegeMoon.turns.includes(f.t)&&!(r.second&&r.second<=f.t);
+    const moon=f.volley??(r.hard&&f.hp&&G.Bonds.siegeMoon.turns.includes(f.t)&&!(r.second&&r.second<=f.t));
     // Same contacts as the visible stage, including archived replays.
     if(claim)events.push(['capture',.22,.95]);
     if(aid)events.push(['rescue',.27,.89]);
@@ -411,9 +411,15 @@ function create({get,btn,icon,pet,popup,notify,forgeNotice,toggle,close,G}){
     if(f.beast)events.push(['beast',.41,f.flag==='beast' ? .68 : .46]);
     if(f.t%4===0)events.push(['rain',.41,.92]);
     if(f.cut||f.stopped||f.attack)events.push(['clash',.50,f.attack ? .88 : .69]);
-    if(f.flag==='swords')events.push(['swords',1,.91]);
-    if(moon)events.push(['moon',1.03,.54]);
-    else if(f.take)events.push(['gate',1.03,.69]);
+    if(f.cast===0||f.flag==='swords')events.push(['swords',1,.91]);
+    if(f.cast===1)events.push(['capture',.67,.50],['clash',1,.68]);
+    if(f.cast===2)events.push(['slash',.59,.63],['rain',.73,.55]);
+    if(f.counter)events.push(['clash',.98,.48]);
+    const damage=f.wallHP===undefined?f.take:(prior?.wallHP??r.wallMax)-f.wallHP;
+    if(moon)events.push(['moon',1.03,f.blocked ? .35 : .54]);
+    else if(damage)events.push(['gate',1.03,.69]);
+    if(r.gate!==undefined&&k===r.frames.length-1&&f.wall)
+      events.push(['capture',1.22,.73]);
     return audio.wallAudio?.('round',f,events);
   }
   function worldRound(m,ev,fast,armed){

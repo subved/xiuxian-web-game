@@ -81,3 +81,22 @@ test('长城战报切换世界首领试阵再回放，两个全屏战场各自�
   p.click('wall-replay');live(p,1);p.click('wall-skip');finished(p,report,paid);
   assert.equal(B.worldRemaining(p.state()),B.worldLimit);
 });
+test('七关布阵、首剑、个人贡献、直达下一关和重新登录',()=>{
+  const {p,report,paid,store}=launch();
+  assert.equal(report.gate,0);
+  p.click('wall-skip');finished(p,report,paid);
+  assert.equal(p.document.querySelectorAll('.wcMeritRow').length,5);
+  assert.match(get(p,'.wcForged').textContent,/斩妖/);
+  p.click('wall-next',1);p.click('wall-blade',0);p.click('wall-array',1);p.click('wall-hero',0);
+  const selection={gate:1,array:1,heroPlan:0,blade:0};
+  assert.deepEqual(p.state().bonds.wall.route,selection);
+  const q=ui(store);q.click('#nav-party');q.click('page',10);
+  assert.deepEqual(q.state().bonds.wall.route,selection);
+  assert.match(get(q,'.wcSetup .wcBanner').textContent,/雁门关/);
+  q.click('wall-start');q.click('wall-skip');
+  const w=q.state().bonds.wall;
+  for(const [k,v] of Object.entries(selection))assert.equal(w.report[k],v);
+  assert.deepEqual(w.report.gain,[150,0,0,0]);
+  const total=stock(q.state());q.click('wall-replay');q.click('wall-skip');
+  assert.deepEqual(stock(q.state()),total);
+});

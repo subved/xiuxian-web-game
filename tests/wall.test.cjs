@@ -67,23 +67,23 @@ test('开战锁定阵容、战术及账本，其他组队战互斥，秘境继�
   assert.ok(B.begin(G,u,0,8,0,true));assert.equal(B.wallStart(G,u,0,[]),false);
   assert.deepEqual(reload(u).bonds.wall.report.gain,r.gain);
 });
-test('周奖励只补差，境界首次开战锁定，跨周分别计奖，称号和首次刻字保留',()=>{
+test('周奖励只补差，关隘不跟随突破，跨周分别计奖，称号和首次刻字保留',()=>{
   const s=team(),before=resources(s),first=play(s,0,[]);
   assert.equal(first.rank,1);assert.deepEqual(minus(s,before),B.wallLoot[1]);
   s.lv=27;train(s);assert.equal(B.wallInfo(s).realm,2);
   const win=play(s,0,[0]);assert.equal(win.rank,3);assert.equal(win.realm,2);
-  assert.deepEqual(win.gain,[180,100,3,3]);assert.deepEqual(minus(s,before),B.wallLoot[3]);
+  assert.deepEqual(win.gain,[230,100,3,3]);assert.deepEqual(minus(s,before),[350,180,5,5]);
   const prior=structuredClone(s.bonds.wall.marks[1]);assert.ok(prior);
   assert.equal(s.bonds.wall.marks[0].aim,0);
   const retry=play(s,1,[1]);assert.deepEqual(retry.gain,[0,0,0,0]);
   assert.deepEqual(s.bonds.wall.marks[1],prior);
   const hold=play(s,0,[]);assert.ok(hold.rank>=2);assert.ok(s.bonds.wall.marks[3]);
-  assert.deepEqual(minus(s,before),B.wallLoot[3]);
+  assert.deepEqual(minus(s,before),[350,180,5,5]);
   const title=G.X.names.findIndex(x=>x[0]==='长城守剑人');
   assert.ok(title>=0);assert.equal(G.X.names[title][2](s),false);
   s.clock+=weekMs;B.tick(s,0);
-  const other=play(s);assert.equal(other.realm,3);assert.notEqual(other.w,win.w);
-  assert.deepEqual(minus(s,before),B.wallLoot[3].map(n=>2*n));assert.equal(s.bonds.wall.wins,3);
+  const other=play(s);assert.equal(other.realm,2);assert.notEqual(other.w,win.w);
+  assert.deepEqual(minus(s,before),[650,360,10,10]);assert.equal(s.bonds.wall.wins,3);
   G.X.dress(s,'title',title);assert.equal(reload(s).collection.title,title);
   assert.deepEqual(s.bonds.wall.marks[1],prior);
 });
@@ -103,23 +103,27 @@ test('援军按出师小传选取，未出师也能守住第五轮。夺营当�
   assert.equal(b.frames[2].flag,'beast');assert.equal(b.frames[2].stopped,0);
   assert.equal(b.frames[2].take,0);assert.equal(b.frames[4].leaked,0);
 });
-test('两人至五人、两种战况、七个大境界均可恢复。每轮城防与兵潮吻合，剑阵每局最多一次',()=>{
+test('两人至五人、两种战况、七个大境界均可恢复。每轮城防与兵潮吻合，剑阵持续积累',()=>{
   let swords=0;
   for(let lv=18;lv<=72;lv+=9)for(const ids of [[0],[4,5],[1,4,5],[0,1,4,5]])for(const aim of [0,1])for(const offset of [0,weekMs]){
     const s=team(ids,lv);s.clock+=offset;B.tick(s,0);
     if(ids.length===4)for(const id of ids){s.bonds.people[id].lv=lv+6;B.wallStrategy(s,id,1)}
     const r=play(s,aim,ids.slice(0,Math.min(2,ids.length)));
     assert.ok(r.frames.length>0&&r.frames.length<=12);
-    assert.ok(r.frames.filter(f=>f.flag==='swords').length<=1);
+    assert.equal(r.realm,2);
     let wall=100;for(const f of r.frames){
-      const beasts=f.beast&&f.flag!=='beast'?(3-f.stopped)*(r.w?5:10):0;
-      const rain=f.t%4===0&&f.flag!=='rain'?(r.w?25:10):0;
-      const hit=(f.t===7||f.t===10)&&f.hp>0?8:0;
-      const camps=[r.capture,r.second].filter(t=>t&&t<=f.t).length;
-      const volley=(f.t===6||f.t===9)&&f.hp>0?(2-camps)*25:0;
-      wall=Math.max(0,wall-f.leaked*6-beasts-rain-hit-volley);
+      const stats=B.siegeStats(G,r.realm);
+      const enemy=idx=>![r.capture,r.second].some((t,j)=>t&&t<=f.t&&idx===(j?1-aim:aim));
+      const cost=n=>Math.max(1,n-r.armor);
+      const beasts=f.beast&&enemy(0)?(3-f.stopped)*cost(stats.beast[r.w]):0;
+      const rain=f.t%4===0&&enemy(1)?cost(stats.rain[r.w]):0;
+      const hit=(f.t===7||f.t===10)&&f.hp>0?cost(stats.roar):0;
+      const volley=(f.t===6||f.t===9)&&f.hp>0?(Number(enemy(0))+Number(enemy(1)))*cost(stats.moon):0;
+      const prior=r.frames[f.t-2]?.wallHP??r.wallMax;
+      assert.equal(f.wallHP,Math.max(0,prior-f.leaked*cost(stats.leak)-beasts-rain-hit-volley));
+      wall-=f.take;
       assert.equal(f.wall,wall);assert.equal(f.life.length,r.team.length+1);
-      if(f.flag==='swords'){assert.equal(f.blades,10);assert.ok(f.strike);swords++}
+      if(f.cast===0){assert.ok(f.swordDamage>0);assert.ok(f.strike);swords++}
     }
   }
   assert.ok(swords>0);
@@ -178,22 +182,22 @@ test('直接进入血月，可切换首营，战报、重置和回看都不能�
   p.click('#nav-party');p.click('page',10);
   const initial=resources(s);
   assert.ok(view('.wcSetup.wcNight'));assert.equal(view('[data-a=y-wall-mode]'),null);
-  assert.match(view('.wcBanner').textContent,/血月围城.*6、9.*25 城防/);
+  assert.match(view('.wcBanner').textContent,/血月围城.*6、9.*轰城/);
   press('chain',1);press('aim',1);
   assert.match(view('.wcSetup .wcHint').textContent,/先夺悬剑台.*再攻驭兽鼓/);
   press('start');press('skip');
   const before=resources(p.state());
   assert.ok(view('.wcPath'));assert.match(view('.wcPath').textContent,/夺悬剑台.*夺驭兽鼓.*斩帅/);
   assert.ok(view('.wcReport.wcNight'));assert.equal(view('[data-a=y-wall-mode]'),null);
-  assert.deepEqual(minus(p.state(),initial),B.wallLoot[3]);
-  assert.match(view('.wcGain').textContent,/灵果 \+300.*血月最佳/);
+  assert.deepEqual(minus(p.state(),initial),[350,180,5,5]);
+  assert.match(view('.wcGain').textContent,/灵果 \+350.*首斩.*血月最佳/);
   press('prepare');
   assert.ok(view('.wcSetup.wcNight'));
-  assert.match(view('.wcSetup').textContent,/本周奖励已领满/);
+  assert.match(view('.wcSetup').textContent,/本关灵果周奖已满/);
   assert.deepEqual(resources(p.state()),before);
   press('reset');assert.ok(view('.wcSetup.wcNight'));
   for(const id of B.wallInfo(p.state()).out)press('move',id);
-  assert.match(view('.wcSetup .wcHint').textContent,/齐射.*50/);
+  assert.match(view('.wcSetup .wcHint').textContent,/齐射.*天地剑幕/);
   assert.equal(p.state().bonds.wall.order.chain,false);
   press('reset');press('chain',1);
   assert.equal(view('.wcMode'),null);

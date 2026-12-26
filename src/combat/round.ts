@@ -69,7 +69,12 @@ function hit(m:Match,u:Unit,n:number,history:History,swarm=false,replay=false){
   // One common multiplier for every source, including the opening combo.
   const bare=m.kind===0&&m.target===0&&m.legend?.phase&&!m.minions;
   let d=Math.round(m.hunt?.exposed?n*1.25:bare?n*((100+rootExposure(m))/100):n);
-  if(swarm&&m.minions>0){const a=Math.min(d,m.minions);m.minions-=a;if(m.teamDamage===undefined)u.dealt+=a;d-=a}
+  // Transient siege observer only. Credit actual last hits in attack order,
+  // never overkill, companion totals, or unpersisted visual playback events.
+  if(swarm&&m.minions>0){
+    const a=Math.min(d,m.minions);m.minions-=a;if(m.teamDamage===undefined)u.dealt+=a;d-=a;
+    m.onWaveHit?.(u.id,a);
+  }
   if(m.shield>0){
     const shield=Math.min(d,m.shield);m.shield-=shield;d-=shield;if(m.teamDamage===undefined)u.dealt+=shield;
     if(m.formation===undefined&&m.kind===0&&m.target===4){
@@ -84,6 +89,7 @@ function hit(m:Match,u:Unit,n:number,history:History,swarm=false,replay=false){
     }
   }
   d=Math.min(m.hp,d);loseHealth(m,d,history);u.dealt+=d;
+  if(m.kind===siegeKinds.wave)m.onWaveHit?.(u.id,d);
   if(m.moves)markHealth(m);
   // Exactly one credit point after adds, shields and overkill, before healing.
   if(m.teamDamage!==undefined)m.teamDamage+=d;

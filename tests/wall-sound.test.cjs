@@ -77,6 +77,21 @@ test('夺营、兽群、剑雨、救援、万剑、血月按实际轮次打点�
   await round(6);assert.deepEqual(cues().at(-1),[3.2,920]);
 });
 
+test('七关按实战播放三种阵声，格挡不补撞击，反击与万剑可同轮，城防百分比未变也能听到命中',async()=>{
+  const {report,requests,round,played,unlock}=stage();
+  unlock();Object.assign(report,{gate:0,wallMax:10000});report.frames.length=6;
+  const cues=()=>played.splice(0).map(s=>[s.offset,Math.round(s.at*1000)]);
+  const first=round(1,{cast:2,wallHP:10000,wall:100});requests[0].send();await first;
+  assert.deepEqual(cues().slice(-2),[[0,450],[8,660]]);
+  await round(2,{cast:1,blocked:200,wallHP:10000,wall:100});
+  assert.deepEqual(cues().slice(-2),[[4.8,450],[1.6,940]]);
+  await round(3,{cast:-1,take:0,wallHP:9999,wall:100});
+  assert.deepEqual(cues().at(-1),[3.2,920]);
+  report.frames[4]={life:[80,90],wallHP:9999};
+  await round(6,{cast:0,flag:'beast',counter:400,volley:0,wallHP:9999,wall:100,hp:0});
+  assert.deepEqual(cues().slice(-3),[[9.6,550],[1.6,920],[4.8,1000]]);
+});
+
 test('跳过、弹窗、切页、后台和静音均取消已排程的撞击，重看可以从第一轮重新播放',async()=>{
   const {fx,game,document,requests,played,round,unlock,fire}=stage();
   unlock();fx.wallAudio('prepare');requests[0].send();

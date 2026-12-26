@@ -78,6 +78,7 @@ export interface Legend {kind:number;stack:number;phase:number;aux:number;
   half?:number;
 }
 export interface Match {
+  onWaveHit?:(id:number,damage:number)=>void;
   legend?:Legend;
   oath?:{phase:number;start:number;score:number;aux:number;race?:true};
   hunt?:import('../combat/hunt').HuntFight;huntPrize?:import('./hunts').HuntPrize;

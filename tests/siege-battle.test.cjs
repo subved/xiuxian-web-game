@@ -32,13 +32,16 @@ test('夺营先于当轮剑雨，分兵时只在各自战场合击，归队保�
   const drum=play(party(21),[0,1],0);
   assert.equal(drum.capture,3);assert.equal(drum.frames[2].flag,'beast');
   assert.equal(drum.frames[2].take,0);assert.equal(drum.back,4);
-  const split=play(party(),[4,1]);
+  const guard=party();
+  assert.ok(B.wallRoute(guard,0,1,-1,1));
+  const split=play(guard,[4,1]);
   assert.doesNotMatch(split.frames[3].tactic.join(''),/双剑归宗|山河作盾/);
   assert.match(split.frames[6].tactic.join(''),/城头 · 双剑归宗发动/);
 });
 test('孤骑在敌后倒下不能隔空复活，撤回后由医修按原专属技能救起',()=>{
   const s=party(32,10,[4,5,0,2]);
   Object.assign(s.bonds.people[0],{lv:17,gear:2});
+  assert.ok(B.wallRoute(s,0,1,-1,1));
   for(const id of s.bonds.party)assert.ok(B.wallStrategy(s,id,1));
   const r=play(s,[0],0,G,0),f=r.frames;
   assert.equal(r.capture,0);assert.equal(r.back,9);
@@ -75,9 +78,35 @@ test('先清小怪减少撞门，但消耗原本用于集火的伤害',()=>{
   assert.ok(clear.frames[5].hp>focus.frames[5].hp);
 });
 test('天明同轮斩帅破城按失守结算，不能领取斩帅奖励和刻字',()=>{
-  const s=party(34),r=play(s,[0,1],0,G,0),end=r.frames.at(-1);
+  const s=party(25),r=play(s,[0,1],0,G,0),end=r.frames.at(-1);
   assert.equal(end.t,12);assert.equal(end.wall,0);assert.equal(end.hp,0);
   assert.ok(r.frames.at(-2).wall>0&&r.frames.at(-2).hp>0);
   assert.equal(r.rank,1);assert.deepEqual(r.gain,B.wallLoot[1]);
   assert.equal(s.bonds.wall.wins,0);assert.deepEqual(r.earned,[]);
+});
+test('同一悬剑周仅更换主角四件玄品，守军耐久、城甲、阵剑伤害和实际斩帅结果同时变化',()=>{
+  function trial(equip){
+    const s=party(25);
+    s.created=s.clock=Date.UTC(2024,0,8);
+    if(equip)for(let slot=0;slot<4;slot++){
+      const item=G.makeGear(s,2,slot,3,()=>.4);
+      s.bag.push(item);assert.equal(G.equip(s,item.id),'');
+    }
+    const out=[0,1],preview=B.siegeDefense(G,s,out);
+    assert.ok(B.wallStart(G,s,1,out,true));
+    const r=s.bonds.wall.report;
+    assert.deepEqual(preview,{wallMax:r.wallMax,armor:r.armor});
+    assert.equal(r.contributions.reduce((sum,u)=>sum+u.kills,r.support.kills),r.kills);
+    assert.equal(r.kills,r.frames.reduce((sum,f)=>sum+f.stopped+f.cut,0));
+    assert.equal(r.support.damage,r.frames.reduce((sum,f)=>sum+f.counter+f.swordDamage+f.aidDamage,0));
+    assert.equal(r.frames[5].cast,0);
+    return r;
+  }
+  const base=trial(false),armed=trial(true);
+  assert.deepEqual([base.gate,armed.gate],[0,0]);
+  assert.ok(armed.wallMax>base.wallMax&&armed.armor>base.armor);
+  assert.ok(armed.contributions[0].damage>base.contributions[0].damage);
+  assert.ok(armed.frames[5].swordDamage>base.frames[5].swordDamage);
+  assert.ok(armed.frames.filter(f=>f.cast===0).length>=2);
+  assert.deepEqual([base.rank,armed.rank],[2,3]);
 });

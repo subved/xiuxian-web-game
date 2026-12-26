@@ -46,7 +46,8 @@ test('第八轮夺台立即调转剑雨，若未攻克则撤回并保留首营',
   assert.equal(won.frames[8].flag,'beast');
   const missed=play(party(21,true),[0],0),f=missed.frames;
   assert.equal(missed.capture,6);assert.equal(missed.second,0);assert.equal(missed.back,9);
-  assert.equal(f[7].next,true);assert.ok(f[7].raidHP>0);assert.equal(f[7].take,25);
+  assert.equal(f[7].next,true);assert.ok(f[7].raidHP>0);
+  assert.equal(f[6].wallHP-f[7].wallHP,B.siegeStats(G,missed.realm).rain[missed.w]-missed.armor);
   assert.match(f[7].events.join(''),/悬剑台未破/);
   assert.equal(f[8].next,false);assert.equal(f[8].flag,'beast');
 });
@@ -58,26 +59,34 @@ test('第八轮才夺首营，无额外出手机会，下一轮直接归队',()=
   assert.doesNotMatch(r.frames[7].events.join(''),/转攻/);
 });
 test('血月额外轰击按当轮夺营后计算，妖帅当轮伏诛免去轰击',()=>{
-  const {bonus,second,loss}=B.siegeMoon;
-  assert.deepEqual([bonus,second,loss],[200,4,25]);
+  const {bonus,second,turns}=B.siegeMoon;
+  assert.deepEqual([bonus,second,turns],[200,4,[6,9]]);
   for(let realm=2;realm<=8;realm++){
     const stats=B.siegeStats(G,realm),lv=realm*9,force=(26+2.5*lv)*G.Road.rankPower(lv);
-    assert.equal(stats.hp,Math.round(force*340/100)*100*3);
+    assert.equal(stats.hp,Math.round(force*(95+(realm-2)*10)/100)*100*3);
     assert.equal(stats.camp,Math.round(force*22/50)*50);
     assert.equal(stats.secondCamp,stats.camp*4);
     assert.deepEqual(B.siegeStats(G,realm,false),stats);
   }
   const both=play(party(27,true),[0,1],1,true);
   assert.equal(both.second,6);assert.equal(both.frames[5].take,0);
-  for(const i of [5,8])assert.match(both.frames[i].events.join(''),/血月围城 · 两营已破/);
+  assert.match(both.frames[5].events.join(''),/血月围城 · 两营已破/);
+  assert.equal(both.frames[5].volley,0);
+  assert.equal(both.frames[8].volley,0);
   const one=play(party(25,true),[0,1],0,true);
   assert.equal(one.second,8);
-  assert.equal(one.frames[5].take,loss);assert.equal(one.frames[8].take,0);
-  assert.ok(one.frames[5].events.includes('血月围城 · 1 座敌营轰城，城防 −'+loss+'。'));
+  const {moon}=B.siegeStats(G,one.realm);
+  assert.equal(one.frames[5].volley,1);assert.equal(one.frames[8].take,0);
+  assert.equal(one.frames[4].wallHP-one.frames[5].wallHP,moon-one.armor);
+  assert.match(one.frames[5].events.join(''),/血月围城 · 1 座敌营轰城/);
+  assert.match(one.frames[8].events.join(''),/血月围城 · 两营已破/);
   const none=play(party(27,true),[],1,false);
-  assert.equal(none.frames[5].take,2*loss);assert.ok(none.frames[5].hp>0);
+  for(const i of [5,8]){
+    assert.ok(none.frames[i].hp>0);assert.equal(none.frames[i].volley,2);
+    assert.equal(none.frames[i-1].wallHP-none.frames[i].wallHP,2*(moon-none.armor));
+  }
   const dead=play(party(80,true),[],1,false);
   assert.equal(dead.frames.at(-1).t,6);assert.equal(dead.rank,3);
   assert.equal(dead.frames[5].take,0);assert.doesNotMatch(dead.frames[5].events.join(''),/轰城/);
-  assert.equal(none.hard,true);assert.equal(none.prior,0);assert.equal(none.rules,127);
+  assert.equal(none.hard,true);assert.equal(none.prior,0);assert.equal(none.rules,130);
 });

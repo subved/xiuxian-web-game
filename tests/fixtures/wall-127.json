@@ -1,0 +1,415 @@
+{
+  "marks": [
+    null,
+    null,
+    {
+      "week": 2831,
+      "w": 1,
+      "team": [
+        4,
+        5,
+        0,
+        1
+      ],
+      "out": [],
+      "aim": 0,
+      "chain": false,
+      "hard": true,
+      "rules": 127,
+      "wall": 4
+    },
+    {
+      "week": 2831,
+      "w": 1,
+      "team": [
+        4,
+        5,
+        0,
+        1
+      ],
+      "out": [],
+      "aim": 0,
+      "chain": false,
+      "hard": true,
+      "rules": 127,
+      "wall": 4
+    },
+    null,
+    {
+      "week": 2831,
+      "w": 1,
+      "team": [
+        4,
+        5,
+        0,
+        1
+      ],
+      "out": [],
+      "aim": 0,
+      "chain": false,
+      "hard": true,
+      "rules": 127,
+      "wall": 4
+    }
+  ],
+  "wins": 2,
+  "moon": {
+    "week": 2831,
+    "rank": 3,
+    "wall": 4,
+    "hp": 0,
+    "turn": 7
+  },
+  "chainWins": 0,
+  "moonWins": 2,
+  "order": {
+    "aim": 0,
+    "out": [],
+    "chain": false
+  },
+  "plans": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+  ],
+  "report": {
+    "week": 2831,
+    "w": 1,
+    "team": [
+      4,
+      5,
+      0,
+      1
+    ],
+    "out": [],
+    "aim": 0,
+    "chain": false,
+    "hard": true,
+    "rules": 127,
+    "frames": [
+      {
+        "t": 1,
+        "wall": 100,
+        "hp": 100,
+        "blades": 3,
+        "spent": false,
+        "cut": 3,
+        "leaked": 0,
+        "stopped": 0,
+        "take": 0,
+        "flag": "",
+        "subject": "妖潮压境",
+        "events": [
+          "全员守关，迎击两座敌营。",
+          "截杀 3 只妖兵。"
+        ],
+        "mobs": 3,
+        "onDuty": [
+          4,
+          5,
+          0,
+          1
+        ],
+        "raidHP": 100,
+        "next": false,
+        "reinforced": false,
+        "moved": false,
+        "strike": false,
+        "tactic": [],
+        "life": [
+          100,
+          100,
+          100,
+          100,
+          100
+        ],
+        "attack": 0,
+        "beast": false
+      },
+      {
+        "t": 2,
+        "wall": 100,
+        "hp": 100,
+        "blades": 6,
+        "spent": false,
+        "cut": 3,
+        "leaked": 0,
+        "stopped": 0,
+        "take": 0,
+        "flag": "",
+        "subject": "坚守关口",
+        "events": [
+          "截杀 3 只妖兵。"
+        ],
+        "mobs": 3,
+        "onDuty": [
+          4,
+          5,
+          0,
+          1
+        ],
+        "raidHP": 100,
+        "next": false,
+        "reinforced": false,
+        "moved": false,
+        "strike": false,
+        "tactic": [],
+        "life": [
+          100,
+          100,
+          100,
+          100,
+          100
+        ],
+        "attack": 0,
+        "beast": false
+      },
+      {
+        "t": 3,
+        "wall": 100,
+        "hp": 100,
+        "blades": 10,
+        "spent": false,
+        "cut": 2,
+        "leaked": 0,
+        "stopped": 3,
+        "take": 0,
+        "flag": "",
+        "subject": "三兽尽伏",
+        "events": [
+          "截杀 2 只妖兵。",
+          "截住 3 头冲城兽。"
+        ],
+        "mobs": 2,
+        "onDuty": [
+          4,
+          5,
+          0,
+          1
+        ],
+        "raidHP": 100,
+        "next": false,
+        "reinforced": false,
+        "moved": false,
+        "strike": false,
+        "tactic": [],
+        "life": [
+          100,
+          100,
+          100,
+          100,
+          100
+        ],
+        "attack": 0,
+        "beast": true
+      },
+      {
+        "t": 4,
+        "wall": 75,
+        "hp": 100,
+        "blades": 10,
+        "spent": false,
+        "cut": 2,
+        "leaked": 0,
+        "stopped": 0,
+        "take": 25,
+        "flag": "",
+        "subject": "敌阵剑雨",
+        "events": [
+          "截杀 2 只妖兵。",
+          "敌方剑雨落下，城防 −25。"
+        ],
+        "mobs": 2,
+        "onDuty": [
+          4,
+          5,
+          0,
+          1
+        ],
+        "raidHP": 100,
+        "next": false,
+        "reinforced": false,
+        "moved": false,
+        "strike": false,
+        "tactic": [],
+        "life": [
+          100,
+          100,
+          100,
+          100,
+          100
+        ],
+        "attack": 0,
+        "beast": false
+      },
+      {
+        "t": 5,
+        "wall": 75,
+        "hp": 100,
+        "blades": 10,
+        "spent": false,
+        "cut": 3,
+        "leaked": 0,
+        "stopped": 0,
+        "take": 0,
+        "flag": "rescue",
+        "subject": "暗道援军",
+        "events": [
+          "巡关剑士从暗道杀出，拦下这一波妖兵。",
+          "截杀 3 只妖兵。"
+        ],
+        "mobs": 3,
+        "onDuty": [
+          4,
+          5,
+          0,
+          1
+        ],
+        "raidHP": 100,
+        "next": false,
+        "reinforced": false,
+        "moved": false,
+        "strike": false,
+        "tactic": [],
+        "life": [
+          100,
+          100,
+          100,
+          100,
+          100
+        ],
+        "attack": 0,
+        "beast": false
+      },
+      {
+        "t": 6,
+        "wall": 4,
+        "hp": 21,
+        "blades": 10,
+        "spent": true,
+        "cut": 0,
+        "leaked": 1,
+        "stopped": 0,
+        "take": 71,
+        "flag": "swords",
+        "subject": "剑气长城 · 万剑归宗",
+        "events": [
+          "阴司鬼将亲临城下。",
+          "截杀 0 只妖兵，漏过 1 只，城防 −6。",
+          "截住 0 头冲城兽，城防 −15。",
+          "十柄阵剑齐鸣，万千剑影直取妖帅。",
+          "血月围城 · 2 座敌营轰城，城防 −50。"
+        ],
+        "mobs": 1,
+        "onDuty": [
+          4,
+          5,
+          0,
+          1
+        ],
+        "raidHP": 100,
+        "next": false,
+        "reinforced": false,
+        "moved": false,
+        "strike": true,
+        "tactic": [],
+        "life": [
+          100,
+          100,
+          100,
+          100,
+          100
+        ],
+        "attack": 313842,
+        "beast": true
+      },
+      {
+        "t": 7,
+        "wall": 4,
+        "hp": 0,
+        "blades": 10,
+        "spent": true,
+        "cut": 3,
+        "leaked": 0,
+        "stopped": 0,
+        "take": 0,
+        "flag": "",
+        "subject": "城下鏖战",
+        "events": [
+          "截杀 3 只妖兵。",
+          "妖帅伏诛，妖军溃散！"
+        ],
+        "mobs": 3,
+        "onDuty": [
+          4,
+          5,
+          0,
+          1
+        ],
+        "raidHP": 100,
+        "next": false,
+        "reinforced": false,
+        "moved": false,
+        "strike": true,
+        "tactic": [],
+        "life": [
+          100,
+          100,
+          100,
+          100,
+          100
+        ],
+        "attack": 82158,
+        "beast": false
+      }
+    ],
+    "rank": 3,
+    "kills": 19,
+    "breach": 1,
+    "capture": 0,
+    "second": 0,
+    "back": 0,
+    "losses": [
+      6,
+      15,
+      25,
+      50,
+      0
+    ],
+    "realm": 2,
+    "aid": "",
+    "mob": -1,
+    "prior": 0,
+    "gain": [
+      300,
+      180,
+      5,
+      5
+    ],
+    "earned": [
+      2,
+      3,
+      5
+    ],
+    "started": 1712159999000,
+    "seen": false
+  }
+}

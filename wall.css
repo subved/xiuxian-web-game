@@ -521,3 +521,172 @@
 .wcNight .wcBanner .wcLand{background:#1a3443 url(art/wall-bloodmoon.webp) 50% 24% / cover}
 .wcNight .wcBanner .wcLand:after{background:linear-gradient(96deg,#0a1c2af5,#141e32b0 47%,#07182712)}
 .wcNight .wcBanner .wcLand>*{display:none}
+/* 七关共用月夜底图。远景的风、雪与潮气常驻，逐轮只替换前景。 */
+.wcLive[data-gate="0"]{--wcSky:#ff913e33;--wcDust:#ffb45b}
+.wcLive[data-gate="1"]{--wcSky:#7fc5ff66;--wcDust:#cdf7ff}
+.wcLive[data-gate="2"]{--wcSky:#31efc14d;--wcDust:#94ffe1}
+.wcLive[data-gate="3"]{--wcSky:#b364ff60;--wcDust:#ecc8ff}
+.wcLive[data-gate="4"]{--wcSky:#25aaff6b;--wcDust:#74eaff}
+.wcLive[data-gate="5"]{--wcSky:#ffe89c52;--wcDust:#fff9da}
+.wcLive[data-gate="6"]{--wcSky:#ff244c44;--wcDust:#ff7260}
+.wcLive:not([data-gate=""]) .wcHorizon:before{
+ position:absolute;content:"";inset:0;
+ background:linear-gradient(170deg,transparent 25%,var(--wcSky) 50%,transparent 68%),linear-gradient(30deg,var(--wcSky),transparent 48%)
+}
+.wcLive:not([data-gate=""]) .wcHorizon i{background:var(--wcDust);box-shadow:0 0 6px var(--wcDust)}
+.wcLive[data-gate="1"] .wcHorizon i{top:-5%;animation:wcSnow 4.4s calc(-1.61s * var(--seed)) linear infinite}
+.wcLive[data-gate="2"] .wcHorizon i{height:37px;width:2px;background:linear-gradient(var(--wcDust),transparent);box-shadow:none}
+.wcLive[data-gate="3"] .wcHorizon i{border-radius:50%;height:5px;width:5px;box-shadow:0 0 8px 2px #a987ff}
+.wcLive[data-gate="4"] .wcHorizon i{top:-8%;height:22px;width:1px;animation:wcSnow .83s calc(-.28s * var(--seed)) linear infinite}
+.wcLive[data-gate="5"] .wcHorizon i{height:12px;clip-path:polygon(50% 0,100% 50%,50% 100%,0 50%)}
+.wcLive[data-gate="6"] .wcHorizon i{height:5px;box-shadow:0 0 4px 2px #ee3424}
+@keyframes wcSnow{10%,78%{opacity:.85}100%{opacity:0;transform:translate(-13vw,92vh)}}
+.wcCharm{
+ position:absolute;z-index:3;top:4%;left:3%;padding:.69em .32em 1.04em;writing-mode:vertical-rl;
+ font:600 clamp(11px,3.6cqh,16px)/1.1 var(--serif);letter-spacing:.2em;color:#ffedbd;
+ background:linear-gradient(#bb9b61 2%,#2f2928 3%,#482936ee 85%,#b46748);
+ clip-path:polygon(0 0,100% 0,100% 100%,50% 89%,0 100%)
+}
+.wcCharm.cast{background:linear-gradient(#fff8a9,#026869 5%,#124548 85%,#35b9ae);color:#b8ffed}
+.wcStandard{
+ position:absolute;left:64%;top:18%;color:#fff9bb;font:700 clamp(14px,6cqh,24px)/1 var(--serif);
+ background:linear-gradient(90deg,#f9efaf 5%,#1e685d 5%,#176b68 55%,#599b84);
+ padding:.38em .83em .48em .5em;clip-path:polygon(0 0,100% 0,82% 45%,100% 85%,5% 85%,5% 100%,0 100%)
+}
+.wcReserve.wcSwords{gap:clamp(1px,.33vw,3px);min-width:0}
+.wcReserve.wcSwords>i{width:clamp(5px,1.8vw,9px);height:18px;flex-shrink:1}
+.wcReserve>i:nth-child(5n){margin-right:3px}
+.wcReserve.wcSwords>span{white-space:nowrap;min-width:0;margin-left:3px;font-size:12px}
+/* A two-row charge meter keeps all 20 marks readable in a narrow side panel. */
+@media(orientation:landscape) and (max-height:619px),(min-width:1020px) and (min-height:620px){
+ .wcReserve.wcSwords{display:grid;grid-template-columns:repeat(10,minmax(0,1fr)) auto;grid-template-rows:7px 7px;gap:2px;align-content:center}
+ .wcReserve.wcSwords>i{width:100%;height:6px;clip-path:none;border-radius:1px}
+ .wcReserve.wcSwords>i:nth-child(5n){width:calc(100% - 3px)}
+ .wcReserve.wcSwords>span{grid-area:1/11/3/12;align-self:center;font-size:11px}
+}
+.wcReserve i.wcSpent{animation:wcDischarge .46s .58s ease-out backwards}
+@keyframes wcDischarge{0%,30%{background:#b3fff9}72%{transform:scaleY(1.24);background:#fff}}
+.wcStage .wcLoss{font-size:clamp(17px,min(55cqw / var(--wcDigits),6.5cqh),38px);left:5%;top:51%}
+.wcBlocked{--wcAt:.95s;top:28%;left:5%;right:auto;font:700 clamp(14px,4.6cqw,28px)/1.25 var(--serif);
+ color:#e1fff6;text-shadow:0 1px 4px #011934,0 0 15px #06666e;-webkit-text-stroke:0}
+.wcWard{color:#91ffff}
+.wcWardSword{color:#3bffe6}
+.wcParry{left:22%;top:52%;width:32%;color:#8ffff9}
+.wcRiver{color:#5ceaff}
+.wcSurge{left:72%;top:71%;width:42%;aspect-ratio:2.8;color:#a1f9ff}
+.wcStage:not(.wcLite) :is(.wcDome,.wcTide){filter:drop-shadow(0 0 6px currentColor)}
+.wcSever{position:absolute;left:73%;top:24%;width:2px;height:78%;transform:rotate(39deg);background:#fff;box-shadow:0 0 7px 4px #fc9}
+.wcStage:not(.wcStill) .wcStandard{animation:wcRaise 1.32s .16s ease-out both}
+.wcStage:not(.wcStill) .wcWardSword{animation:wcRaise 1.1s calc(.2s + var(--wcLag)) ease-out both}
+.wcStage:not(.wcStill) .wcDome{animation:wcShield .92s .51s ease-out both;transform-origin:22% 85%}
+.wcStage:not(.wcStill) .wcTide,.wcStage:not(.wcStill) .wcRelief{animation:wcSweep .63s .29s ease-out both}
+.wcStage:not(.wcStill) .wcSever{animation:wcSlice .48s var(--wcImpact) ease-out both}
+@keyframes wcRaise{0%{opacity:0;transform:translateY(47%) scaleY(.27)}20%,78%{opacity:1;transform:none}100%{opacity:0;transform:translateY(-9%)}}
+@keyframes wcShield{0%{opacity:0;transform:scale(.18)}30%,51%{opacity:1;transform:none}58%{transform:scale(.95);opacity:1;color:#fff}100%{opacity:0;transform:scale(1.12)}}
+@keyframes wcSweep{0%{opacity:0;transform:translateX(-75%)}40%,65%{opacity:1}100%{opacity:0;transform:translateX(52%)}}
+@keyframes wcSlice{0%{opacity:.4;transform:rotate(39deg) scaleY(.05)}32%{opacity:1;transform:rotate(39deg) scale(3.7,1.4)}100%{opacity:0;transform:rotate(39deg) scale(1,2)}}
+/* 最后一轮在战果落定后换景，夜色破开或城门碎裂。 */
+.wcDawn,.wcRuin{position:absolute;inset:0;pointer-events:none}
+.wcDawn{
+ background:radial-gradient(ellipse at 45% 29%,#fff6c9 0%,#ffaf5880 31%,transparent 67%),
+ linear-gradient(#3596b3,#ffdfac 31%,#ffb76d55 48%,transparent 82%)
+}
+.wcDawn:before{position:absolute;content:"";top:26%;left:45%;width:min(19cqw,16cqh);aspect-ratio:1;transform:translate(-50%,-50%);border-radius:50%;
+ background:linear-gradient(#ffffed,#ffe68b);box-shadow:0 0 19px 4px #fff3a8}
+.wcRuin{background:radial-gradient(ellipse at 23% 75%,#ff46126b,transparent 51%),linear-gradient(#1b070fd1 4%,#86102c55 39%,#270e24c7)}
+.wcRuin:before{position:absolute;content:"";inset:0;background:#ff9070;clip-path:polygon(0 19%,14% 37%,12% 39%,26% 61%,21% 67%,20% 87%,19% 66%,24% 61%,11% 39%,13% 37%)}
+.wcOutcome{
+ position:absolute;z-index:10;left:0;top:5%;width:100%;font:700 clamp(23px,min(9.4cqw,10cqh),46px)/1.4 var(--serif);
+ letter-spacing:.24em;text-indent:.24em;text-align:center;color:#fff7da;text-shadow:0 2px 3px #231811,0 0 13px #934d32;
+ background:linear-gradient(90deg,transparent 4%,#4f2d1a9e 47%,transparent 96%)
+}
+.wcRuin+.wcOutcome{color:#ffb19d;background:linear-gradient(90deg,transparent 4%,#4f1027 47%,transparent 96%)}
+.wcStage.wcLast .wcHerald{display:none}
+.wcStage.wcLast:not(.wcStill) .wcHerald{display:flex;animation-duration:.87s;animation-fill-mode:backwards;opacity:0}
+.wcStage:not(.wcStill) :is(.wcDawn,.wcRuin){animation:wcBreak .56s .88s ease-out backwards}
+.wcStage:not(.wcStill) .wcOutcome{animation:wcTriumph .36s .97s ease-out backwards}
+.wcStill .wcDawn~.wcGround .wcBoss:not(.slain){opacity:.6}
+.wcStage:not(.wcStill) .wcDawn~.wcGround .wcBoss:not(.slain){animation:wcWithdraw .49s 1.05s ease-in forwards}
+@keyframes wcWithdraw{100%{opacity:0;transform:translate(73%,-80%) scale(.62)}}
+@keyframes wcBreak{from{opacity:0}}
+@keyframes wcTriumph{from{opacity:0;transform:scale(1.4) translateY(7px)}}
+/* 七关布阵。地图、守军与奖赏都留在同一张备战页。 */
+.travel-wall .wcSetup.wcMarch{display:block}
+.travelBody.travel-wall{scroll-padding-bottom:66px}
+.wcMarch .wcBanner small{display:block}
+.wcMarch .wcBanner{padding-block:7px}
+.wcMarch .wcBanner strong{line-height:1.33}
+.wcPasses,.wcForces{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);align-items:center}
+.wcPasses{padding:7px 0;gap:2px}
+.wcPasses button{display:flex;flex-direction:column;gap:2px;min-height:44px;padding:4px 0;border:1px solid transparent;border-radius:6px;color:var(--pine)}
+.wcPasses b{font:700 15px/1.23 var(--serif)}
+.wcPasses button:disabled{opacity:1;color:#78776e}
+.wcPasses small{font:12px/1.3 var(--sans);color:inherit}
+.wcPasses [aria-pressed=true]{border-color:#274d47;background:linear-gradient(132deg,#2c665d,#143e40);color:#fff5d8;box-shadow:none}
+.wcPasses [aria-pressed=true] small{color:#f3d796}
+.wcForces{border-block:1px solid #c6cbbb;padding:5px 0;text-align:center;color:#33564d;font-size:12px}
+.wcForces span+span{border-left:1px solid #bbc7bd}
+.wcForces b{display:block;font:600 15px/1.3 var(--sans)}
+.wcForces span:last-child{color:#85372f}
+.wcOrders .wcLeader,.wcMeritDetail{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.wcLeader .wcRoute{flex:1;margin:0}
+.wcArrayNote{color:#38645b;font-size:13px;padding:5px 0 7px}
+.wcBook.wcArmory summary small{display:inline-block;color:#356458;margin-left:14px;font-weight:400}
+.wcArmoryGrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px}
+.wcArmoryGrid button{display:grid;grid-template-columns:auto 1fr;gap:3px 4px;text-align:left;padding:8px;border:1px solid #becaba;border-radius:5px;background:#f7f8ee;color:var(--pine)}
+.wcArmoryGrid b{font:600 16px var(--serif)}
+.wcArmoryGrid small{justify-self:end;font-size:12px}
+.wcArmoryGrid span{grid-column:1/-1;font-size:12px}
+.wcArmoryGrid button:disabled{opacity:1;color:#68685d;background:#ebeae1}
+.wcOrders .wcBook summary{padding-block:8px}
+.wcMarch .wcCrew button{padding:6px 2px;gap:1px}
+.wcMarch .wcCrew .yThumb{width:34px}
+.wcMarch .wcCamps button{padding:6px 8px;gap:2px}
+.wcOrders .wcHint{margin:4px 0;padding:4px 0;border:0;background:none}
+.wcMarch .wcLine,.wcMarch .wcLink{min-height:34px}
+.wcMarch .wcRoute button{min-height:33px}
+.wcMarch .wcRoute{margin-top:5px}
+.wcMarch .wcLeader .wcRoute{margin-top:0}
+.wcOrders .wcArrays{margin-top:7px}
+.wcMarch .wcLaunch{position:sticky;bottom:-12px;z-index:3;background:linear-gradient(#f7f5ec00,#f7f5ec 16%,#f5f3eb);padding:9px 0 12px}
+.wcWeekly{font-size:12px;text-align:center;color:#72502a}
+.wcMarch .wcBook caption{font:600 15px/1.8 var(--serif)}
+.wcMarch .wcBook tr:last-child{background:#dfe7dc}
+.wcMerit,.wcForged{grid-column:1/-1}
+.wcMerit{margin-block:9px 2px;color:var(--deep)}
+.wcMeritRow{display:grid;grid-template-columns:4em 1fr;align-items:center;gap:10px;background:#e8eadd8c;padding:6px 10px;border-top:1px solid #d9decf;font-size:13px}
+.wcMeritRow>b{font:600 15px/1.6 var(--serif)}
+.wcMeritRow small,.wcMerit p{display:block;font:12px/1.45 var(--sans);color:#426054}
+.wcMerit p{padding:6px 10px;margin:0;background:#efe5d0;color:#72502a}
+.wcMeritRow i{display:block;background:#ced9cb;height:3px;border-radius:4px;margin:3px 0}
+.wcMeritRow i>i{background:linear-gradient(90deg,#19554e,#5f9784)}
+.wcWon .wcGain{background:linear-gradient(105deg,#faf6de,#f5e6c7);color:#70471d;border-color:#dcb785}
+.wcForged{isolation:isolate;display:flex;align-items:center;gap:14px;overflow:hidden;position:relative;background:linear-gradient(110deg,#123435,#215651);color:#ffdf98;border-radius:8px;border:1px solid #977442;margin-bottom:9px;padding:9px 14px 9px 22px}
+.wcForged strong{font:600 16px/1.6 var(--serif)}
+.wcForged small{display:block;font-size:12px;color:#d7f6e8}
+.wcForged>i{flex:none;display:block;width:18px;height:48px;transform:rotate(23deg);background:linear-gradient(90deg,#ffd475 50%,#fff2cb 50%);clip-path:polygon(50% 0,68% 15%,68% 65%,99% 65%,99% 74%,61% 74%,61% 100%,39% 100%,39% 74%,1% 74%,1% 65%,32% 65%,32% 15%)}
+@media(prefers-reduced-motion:no-preference){
+ .wcForged:not(.wcStill):before{content:"";position:absolute;z-index:-1;inset:0;transform:translateX(-100%);background:linear-gradient(115deg,transparent 30%,#ffe59942 50%,transparent 70%);animation:wcForgeGlimmer 1s .08s ease-out}
+}
+@keyframes wcForgeGlimmer{to{transform:translateX(100%)}}
+@media(min-width:680px){
+ .wcOrders{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px}
+ .wcOrders .wcArrays{margin-top:16px}
+ .wcMarch .wcLine,.wcMarch .wcLink{min-height:38px}
+ .wcOrders .wcCamps button{padding-block:7px}
+ .wcMeritRow{grid-template-columns:5em 1fr;font-size:14px}
+ .wcMeritRow small,.wcMerit p,.wcWeekly{font-size:13px}
+}
+@media(max-width:370px),(max-height:700px){
+ .wcPasses{padding:4px 0}
+ .wcPasses b,.wcForces b{font-size:13px}
+ .wcPasses small{font-size:11px}
+ .wcArrayNote{font-size:12px;padding:4px 0}
+ .wcOrders .wcCamps button{padding:6px}
+ .wcMeritRow{padding:5px;gap:5px}
+ .wcMeritDetail{gap:2px}
+}
+
+@media(min-width:761px) and (min-height:526px) and (max-height:730px){
+ #sheet.travelSheet:has(.travel-wall){--hud:92px}
+}
