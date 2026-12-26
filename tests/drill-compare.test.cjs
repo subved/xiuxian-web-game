@@ -141,7 +141,8 @@ test('推演期间独立秘境继续，重新选择同一阵容时初始随机�
 });
 test('天龙试阵出战前说明两种破法，观战进度与重进、战报和战况共用同一场记录',()=>{
   const p=world(hero(),6);
-  assert.match(get(p,'#sheet .yBreakBook').textContent,/混沌灭世.*或.*首领承伤 \+20%.*20%、25%、30%.*合击、封招无法拦下/s);
+  assert.match(get(p,'#sheet .yBreakBook').textContent,/混沌灭世.*或.*只免除本次追加重击，不增加伤害.*20%、25%、30%.*合击、封招无法拦下/s);
+  assert.doesNotMatch(get(p,'#sheet .yBreakBook').textContent,/首领承伤 \+20%/);
   p.click('rehearse',6);
   assert.equal(get(p,'#popup .yBreakBook').textContent,get(p,'#sheet .yBreakBook').textContent);
   p.click('sim',6);

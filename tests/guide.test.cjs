@@ -174,7 +174,8 @@ test('世界首领指引与八种杀招共用锁定规则，抗封、余招和�
   assert.equal(guide.dataset.topic,'boss');
   assert.match(guide.textContent,/单体取 30%.*双人各取 20%.*全队各取 10%/);
   assert.match(guide.textContent,/蓄势抗封.*伤害减半.*同轮第二名队员.*余招/);
-  assert.match(guide.textContent,/第 6、15、24 轮.*下一轮首领承伤 \+20%.*原攻击之外.*20%、25%、30%.*合击与封招.*无法取消.*追加损血只计未破重击/s);
+  assert.match(guide.textContent,/第 6、15、24 轮.*只免除本次追加重击，不增加伤害.*原攻击之外.*20%、25%、30%.*合击与封招.*无法取消.*追加损血只计未破重击/s);
+  assert.doesNotMatch(guide.textContent,/首领承伤 \+20%/);
   assert.match(guide.textContent,/固定轮次.*顺延的半血绝招.*血量绝招与余招/s);
   assert.doesNotMatch(guide.textContent,/35%、40%、45%|遇血量绝招则跳过|立即追加一次专属绝招/);
   const rows=guide.querySelectorAll('.guideBoss tbody tr');
@@ -226,7 +227,8 @@ test('洞府设置展示与发布版本一致的摘要，更新按版本倒序�
   const versions=records.map(note=>note.querySelector('span').textContent);
   assert.equal(new Set(versions).size,versions.length);
   assert.deepEqual(versions,[...versions].sort((a,b)=>b.localeCompare(a,'en',{numeric:true})));
-  assert.match(current.textContent,/破招反攻.*第 6、15、24 轮.*20%、25%、30%.*追加损血.*首领承伤 \+20%.*锁定杀招.*旧局/s);
+  assert.match(current.textContent,/破招调整.*只免除本次追加重击.*取消下一轮的 20% 增伤.*七宿悬赏.*25% 增伤/s);
+  assert.match(records[versions.indexOf('V20.133')].textContent,/破招反攻.*第 6、15、24 轮.*20%、25%、30%.*追加损血.*首领承伤 \+20%.*锁定杀招.*旧局/s);
   assert.match(records[versions.indexOf('V20.132')].textContent,/见招破招.*八位世界首领.*第 6、15、24 轮.*重击.*试阵对比.*战局复盘/s);
   assert.match(records[versions.indexOf('V20.131')].textContent,/神装试锋.*五人队伍.*四件基础神装.*强化等级.*轰城.*按关固定/s);
   assert.match(records[versions.indexOf('V20.130')].textContent,/七关试剑.*玉门关.*斩仙关.*天地剑幕.*剑气长河.*个人战绩.*问天.*1000/s);

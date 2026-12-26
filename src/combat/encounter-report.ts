@@ -11,7 +11,7 @@ export function breakIntro(id:number){
   const s=specs[id];
   if(!s)return '';
   return '<details class="yBreakBook"><summary><b>破招 · '+s.name+'</b>　'+introLine(id)+'</summary>'+
-    '<p>第 6、15、24 轮出招。分别在第 4–5、13–14、22–23 轮满足任一条件即可破招。破招后仅下一轮首领承伤 +20%。</p>'+
+    '<p>第 6、15、24 轮出招。分别在第 4–5、13–14、22–23 轮满足任一条件即可破招。破招成功只免除本次追加重击，不增加伤害。</p>'+
     '<p>未破时，首领另对全队重击一次，依次按每人气血上限的 '+trials.map(t=>rateAt(t)+'%').join('、')+' 计算。护盾与减伤有效。出招当轮的合击、封招无法拦下这次重击。</p>'+
     '<p>'+explain(id)+' '+s.advice+'</p></details>';
 }
@@ -25,7 +25,7 @@ function explain(id:number){
 const lossLabel=(m:Match)=>modernBreak(m)?'全队追加损血 ':'全队本击损血 ';
 function resultText(m:Match,r:BreakRecord){
   if(!r.broken)return '未破 · '+lossLabel(m)+r.lost;
-  if(modernBreak(m))return '已破招'+(m.status&&m.turn===r.round?'':' · 第 '+(r.round+1)+' 轮首领承伤 +20%');
+  if(modernBreak(m))return '已破招 · 免除本次追加重击';
   return ['','第一条件达成','第二条件达成','成功封招','自动合击'][r.via]+' · 已破招';
 }
 function values(m:Match,r:BreakRecord){

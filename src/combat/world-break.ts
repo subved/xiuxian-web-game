@@ -20,11 +20,6 @@ export const specs:Partial<Record<number,Spec>>={
   6:{name:'混沌灭世',goals:[['mixed',2],['damage',15]],advice:'搭配不同冷却的功法，兼顾普攻和施法，或集中爆发。'}
 };
 export const breakName=(m:Match)=>m.target===0&&!modernBreak(m)?'万木穿心':specs[m.target]!.name;
-export function exposed(m:Match){
-  if(!modernBreak(m))return false;
-  const records=m.legend!.omens!.records,last=records[records.length-1];
-  return !!last?.broken&&last.round+1===m.turn;
-}
 export interface Progress {
   heals:number;wards:number;casts:number;hits:number;basics:number;damage:number;stop:number;clear:number
 }

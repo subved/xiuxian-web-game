@@ -128,22 +128,44 @@ test('首次被首领击倒的对象、轮次和攻击种类在结算和读档�
   assert.match(B.breakReport(m),/第 6 轮，主角被未破重击击倒/);
   assert.equal(B.breakReport(restore(s).bonds.raid),B.breakReport(m));
 });
-test('只有破招后的下一整轮本体承伤提高20%，出招轮、后续轮和旧战不变',()=>{
+test('三次成功破招只免除追加重击，下一轮直伤、合击、持续伤害均不额外增幅',()=>{
+  const s=open(6),m=s.bonds.raid;
+  for(const u of m.team){u.atk=1000;u.def=10000000}
+  for(const round of [6,15,24]){
+    while(m.turn<round-1){
+      for(const u of m.team)u.hp=u.max;
+      tick(s);
+    }
+    Object.assign(m.legend.omens.progress,{basics:2,hits:2,casts:2});
+    const e=tick(s);
+    assert.equal(m.legend.omens.records.at(-1).via,1);
+    assert.ok(!e.steps.some(a=>a.kind==='heavy'));
+    assert.match(B.breakLive(m),/已破招.*免除本次追加重击/);
+    assert.doesNotMatch(m.logs.join(' '),/首领承伤|破招奏效/);
+    m.charge=3;m.burn=1;
+    const saved=restore(s),control=structuredClone(saved);
+    // Both start with the same HP, guards, turn and cooldowns. Only the
+    // historical outcome differs, isolating any next-round damage scaling.
+    Object.assign(control.bonds.raid.legend.omens.records.at(-1),{a:0,b:0,via:0,broken:false});
+    const next=tick(saved),plain=tick(control);
+    assert.equal(next.turn,round+1);
+    for(const kind of ['ally','combo','status'])assert.ok(plain.steps.some(a=>a.kind===kind&&a.damage>0),kind);
+    assert.deepEqual(next.steps.map(a=>a.damage),plain.steps.map(a=>a.damage));
+    assert.equal(next.damage,plain.damage);
+    assert.doesNotMatch(saved.bonds.raid.logs.join(' '),/首领承伤|破招奏效/);
+  }
+});
+test('V20.133 的待结算破招提示在恢复时更新，已打伤害、次数和破招记录不变',()=>{
   const s=advance(open(6),5),m=s.bonds.raid;
   Object.assign(m.legend.omens.progress,{basics:2,hits:2,casts:2});
-  for(const u of m.team){u.atk=1000;u.def=10000000}
-  const legacy=structuredClone(s);
-  delete legacy.bonds.raid.legend.omens.version;
-  const first=tick(s),prior=tick(legacy);
-  assert.equal(first.damage,prior.damage);
-  assert.equal(m.legend.omens.records[0].via,1);
-  assert.ok(!first.steps.some(a=>a.kind==='heavy'));
-  assert.match(B.breakLive(m),/承伤 \+20%/);
-  const saved=restore(s);
-  const next=tick(saved),normal=tick(legacy);
-  assert.equal(next.turn,7);assert.ok(normal.damage>0);
-  assert.deepEqual(next.steps.map(a=>a.damage),normal.steps.map(a=>Math.round(a.damage*1.2)));
-  assert.equal(tick(saved).damage,tick(legacy).damage);
+  tick(s);
+  const previous=structuredClone(s),logs=previous.bonds.raid.logs;
+  const i=logs.findIndex(l=>l.includes('破招成功'));
+  assert.ok(i>=0);
+  logs[i]=logs[i].replace('免除本次追加重击','下轮首领承伤 +20%');
+  const resumed=restore(previous);
+  assert.deepEqual(resumed,s);
+  assert.deepEqual(tick(resumed),tick(s));
 });
 test('额外重击在原伤害超过20%时仍独立扣血，战报不把原伤计入追加',()=>{
   const s=advance(open(6),5),m=s.bonds.raid;

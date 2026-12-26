@@ -22,11 +22,6 @@ var YunBuild = (function(exports) {
     6: { name: "混沌灭世", goals: [["mixed", 2], ["damage", 15]], advice: "搭配不同冷却的功法，兼顾普攻和施法，或集中爆发。" }
   };
   const breakName = (m) => m.target === 0 && !modernBreak(m) ? "万木穿心" : specs[m.target].name;
-  function exposed(m) {
-    if (!modernBreak(m)) return false;
-    const records = m.legend.omens.records, last2 = records[records.length - 1];
-    return !!(last2 == null ? void 0 : last2.broken) && last2.round + 1 === m.turn;
-  }
   const emptyProgress = () => ({ heals: 0, wards: 0, casts: 0, hits: 0, basics: 0, damage: 0, stop: 0, clear: 0 });
   function startWatch(m) {
     var _a;
@@ -968,7 +963,7 @@ var YunBuild = (function(exports) {
   function breakIntro(id) {
     const s = specs[id];
     if (!s) return "";
-    return '<details class="yBreakBook"><summary><b>破招 · ' + s.name + "</b>　" + introLine(id) + "</summary><p>第 6、15、24 轮出招。分别在第 4–5、13–14、22–23 轮满足任一条件即可破招。破招后仅下一轮首领承伤 +20%。</p><p>未破时，首领另对全队重击一次，依次按每人气血上限的 " + trials.map((t) => rateAt(t) + "%").join("、") + " 计算。护盾与减伤有效。出招当轮的合击、封招无法拦下这次重击。</p><p>" + explain(id) + " " + s.advice + "</p></details>";
+    return '<details class="yBreakBook"><summary><b>破招 · ' + s.name + "</b>　" + introLine(id) + "</summary><p>第 6、15、24 轮出招。分别在第 4–5、13–14、22–23 轮满足任一条件即可破招。破招成功只免除本次追加重击，不增加伤害。</p><p>未破时，首领另对全队重击一次，依次按每人气血上限的 " + trials.map((t) => rateAt(t) + "%").join("、") + " 计算。护盾与减伤有效。出招当轮的合击、封招无法拦下这次重击。</p><p>" + explain(id) + " " + s.advice + "</p></details>";
   }
   function explain(id) {
     if (id === 8 || id === 3) return "每轮每位实际回过气血的施术者计一次，满血空疗不计。" + (id === 8 ? "轮末每位有队伍护盾的存活队员计一次。" : "");
@@ -980,7 +975,7 @@ var YunBuild = (function(exports) {
   const lossLabel = (m) => modernBreak(m) ? "全队追加损血 " : "全队本击损血 ";
   function resultText(m, r) {
     if (!r.broken) return "未破 · " + lossLabel(m) + r.lost;
-    if (modernBreak(m)) return "已破招" + (m.status && m.turn === r.round ? "" : " · 第 " + (r.round + 1) + " 轮首领承伤 +20%");
+    if (modernBreak(m)) return "已破招 · 免除本次追加重击";
     return ["", "第一条件达成", "第二条件达成", "成功封招", "自动合击"][r.via] + " · 已破招";
   }
   function values(m, r) {
@@ -2271,7 +2266,6 @@ var YunBuild = (function(exports) {
         hurt(m, u, recoil);
       }
     }
-    if (exposed(m)) d = Math.round(d * 1.2);
     d = Math.min(m.hp, d);
     loseHealth(m, d, history);
     u.dealt += d;
@@ -2604,7 +2598,7 @@ var YunBuild = (function(exports) {
       if (modern && m.hp && alive(m).length) {
         const record = decideBreak(m, stop);
         if (record == null ? void 0 : record.broken) {
-          write(m, breakName(m) + " · 破招成功 · 第" + (record.via === 1 ? "一" : "二") + "条件 · 下轮首领承伤 +20%");
+          write(m, breakName(m) + " · 破招成功 · 第" + (record.via === 1 ? "一" : "二") + "条件 · 免除本次追加重击");
         } else if (record) {
           const first2 = m.team.findIndex((u) => u.hp > 0);
           extraBlow(m, record, history, aura, defense);
@@ -2937,7 +2931,6 @@ var YunBuild = (function(exports) {
     }
     if (m.kind === 4 && m.cap === huntRounds && (t === 11 || t === 21)) write(m, "星宿怒意 · 轮次增攻 +" + huntPressure(t) + "%");
     startWatch(m);
-    if (exposed(m)) write(m, "破招奏效 · 本轮首领承伤 +20%");
     const start = m.hp, phase = m.phase, history = snapshot(m);
     m.combo = m.charge >= 3;
     m.event = 0;
@@ -4697,7 +4690,7 @@ var YunBuild = (function(exports) {
     return ids.size ? ids.has(b.partner) : b.partner === -1;
   }
   function validate(s) {
-    var _a;
+    var _a, _b, _c;
     const b = s.bonds;
     if (b === void 0) return true;
     if (Array.isArray(b == null ? void 0 : b.people) && Array.isArray(b.strategy) && b.people.length === 20 && b.strategy.length === 20) {
@@ -4730,6 +4723,10 @@ var YunBuild = (function(exports) {
     if (b.memories !== void 0 && (!vec(b.memories, totalLetters, 5) || b.memories.some((state, i) => state && !b.people[author(i)]))) return false;
     const valid = Array.isArray(b.mail) && b.mail.length <= 40 && b.mail.every((m) => m && num(m.from, last) && b.people[m.from] && num(m.kind, 9) && num(m.id, b.serial) && num(m.gift, 11) && num(m.stamp) && typeof m.claimed === "boolean" && (m.visited === void 0 || m.kind === 2 && m.visited === true)) && unique(b.mail.map((m) => m.id)) && (b.raid === null || validFight(b.raid, b));
     const raid = b.raid;
+    if (valid && raid && !raid.status && modernBreak(raid) && ((_c = (_b = raid.legend) == null ? void 0 : _b.omens) == null ? void 0 : _c.records.some((r) => r.broken && r.round === raid.turn))) {
+      const prefix = "第 " + raid.turn + " 轮 · ";
+      raid.logs = raid.logs.map((l) => l.startsWith(prefix) && l.includes("破招成功") ? l.replace(" · 下轮首领承伤 +20%", " · 免除本次追加重击") : l);
+    }
     if (valid && (raid == null ? void 0 : raid.oath) && !raid.status) {
       if (!raid.oath.phase && raid.hp * 2 > raid.max) raid.legend.half = 0;
       if (raid.oath.phase === 1) raid.logs = raid.logs.filter((l) => !l.includes(" · 速攻 · "));

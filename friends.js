@@ -1924,10 +1924,7 @@ function create({G,read,travelPanel,travelScene,markSection,allyNeeds,btn,popup,
       const effect=landed?actionEffect(action,m):'';
       const info=B.bossTell?.(m);
       showBurst(m,action,landed,effect);
-      const marks=m.legend?.omens;
-      const exposed=action&&marks?.version===133&&marks.records.some(r=>r.round+1===turn&&r.broken);
-      const cueText=m.status||!burst.hidden?'':exposed?
-        '<span class="yBreakCue" data-safe="true"><b>破招奏效</b>　本轮首领承伤 +20%</span>':B.breakLive(m,!!action&&!(landed&&action.last));
+      const cueText=m.status||!burst.hidden?'':B.breakLive(m,!!action&&!(landed&&action.last));
       if(cueText!==lastOmen){
         lastOmen=cueText;omen.hidden=!cueText;omen.innerHTML=cueText;
       }
@@ -2011,7 +2008,7 @@ function create({G,read,travelPanel,travelScene,markSection,allyNeeds,btn,popup,
       if(!action||landed)for(let k=0;k<m.logs.length;k++){
         const el=log.children[k]||log.appendChild(document.createElement('p')),line=m.logs[k];
         const special=star?line.includes(star.move)||/追击|星宿怒意|半血狂怒|七曜天陨/.test(line):line.includes(spec.name)||moves.some(move=>line.includes(move.name));
-        el.className=/打断|破招成功|破招奏效/.test(line)?'yBlockLog':special||/半血绝招|未破招/.test(line)?'yMoveLog':'';
+        el.className=/打断|破招成功/.test(line)?'yBlockLog':special||/半血绝招|未破招/.test(line)?'yMoveLog':'';
         set(el,titleOf(m,line,combo));
       }
       if(m.status&&!result){

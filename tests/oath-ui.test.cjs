@@ -180,7 +180,7 @@ test('第 8 轮杀招与半血冲突，先显示天威再预警顺延的半血',
   assert.equal(steps[0],'burst');assert.equal(m.legend.half,10);
 });
 
-test('新局破招仅在下一轮展示增伤，旧树皇仍按旧版预警与结算',()=>{
+test('世界首领破招仅免除本次重击，下一轮不再显示增伤，旧树皇仍按旧版预警与结算',()=>{
   const prepare=m=>{
     m.turn=5;m.hp=m.max=1e9;m.team[0].dealt=m.teamDamage=0;
     for(const u of m.team)u.hp=u.max=1e7;
@@ -189,8 +189,10 @@ test('新局破招仅在下一轮展示增伤，旧树皇仍按旧版预警与�
   const {m,get,round}=replay(0,0,false,prepare),cue=get('#yOmen');
   assert.match(cue.textContent,/万藤绞杀.*已达标/);
   round();
-  assert.match(cue.textContent,/已破招.*第 7 轮首领承伤 \+20%/);
-  round(()=>assert.match(cue.textContent,/本轮首领承伤 \+20%/));
+  assert.match(cue.textContent,/已破招.*免除本次追加重击/);
+  assert.doesNotMatch(cue.textContent,/承伤 \+20%/);
+  round(()=>assert.ok(cue.hidden));
+  assert.ok(!m.logs.some(line=>/破招奏效|首领承伤 \+20%/.test(line)));
   assert.ok(cue.hidden);
   assert.match(B.halfGuide(0,0),/穿林棘雨.*顺延/);
   delete m.legend.omens.version;

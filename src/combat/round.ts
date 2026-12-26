@@ -1,4 +1,4 @@
-import {startWatch,finishWatch,observeAction,decideBreak,observeLoss,breakName,modernBreak,exposed,rateAt,omenView,trials,type BreakRecord} from './world-break';
+import {startWatch,finishWatch,observeAction,decideBreak,observeLoss,breakName,modernBreak,rateAt,omenView,trials,type BreakRecord} from './world-break';
 import {halfMove,halfTargets} from './half-strike';
 import {roster,linkKinds} from '../affinity/roster';
 import {legacyParty,legacyOptional,type Character,type World,type Unit,type Match,type Cast,type Defense} from '../affinity/model';
@@ -89,9 +89,6 @@ function hit(m:Match,u:Unit,n:number,history:History,swarm=false,replay=false){
       hurt(m,u,recoil);
     }
   }
-  // Only damage reaching the boss benefits. Minions, shields, self-costs and
-  // end-of-round field attrition are not damage dealt to the exposed body.
-  if(exposed(m))d=Math.round(d*1.2);
   d=Math.min(m.hp,d);loseHealth(m,d,history);u.dealt+=d;
   if(m.kind===siegeKinds.wave)m.onWaveHit?.(u.id,d);
   if(m.moves)markHealth(m);
@@ -362,7 +359,7 @@ function actInOrder(G:World,s:Character,m:Match,z:number,t:number,history:Histor
     if(modern&&m.hp&&alive(m).length){
       const record=decideBreak(m,stop);
       if(record?.broken){
-        write(m,breakName(m)+' · 破招成功 · 第'+(record.via===1?'一':'二')+'条件 · 下轮首领承伤 +20%');
+        write(m,breakName(m)+' · 破招成功 · 第'+(record.via===1?'一':'二')+'条件 · 免除本次追加重击');
       }else if(record){
         const first=m.team.findIndex(u=>u.hp>0);
         extraBlow(m,record,history,aura,defense);
@@ -653,7 +650,6 @@ export function resolveRound(G:World,s:Character,m:Match,capture=false){
   if(m.formation===0&&t>1&&t%3===1){m.shield=Math.round(m.max*.14);write(m,'玄壁重铸')}
   if(m.kind===4&&m.cap===huntRounds&&(t===11||t===21))write(m,'星宿怒意 · 轮次增攻 +'+huntPressure(t)+'%');
   startWatch(m);
-  if(exposed(m))write(m,'破招奏效 · 本轮首领承伤 +20%');
   const start=m.hp,phase=m.phase,history=snapshot(m);
   m.combo=m.charge>=3;m.event=0;
   // Only a move already announced on the previous turn may resolve.

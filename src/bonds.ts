@@ -248,6 +248,13 @@ function validate(s:M.Character){
   // Retire live V20.98 deadlines, without a retroactive hit. Completed
   // reports keep their original result and do not run settlement again.
   const raid=b.raid;
+  // A V20.133 save may still promise a bonus for the next round. Retire
+  // just that outstanding message, leaving historical damage and logs intact.
+  if(valid&&raid&&!raid.status&&modernBreak(raid)&&raid.legend?.omens?.records.some(r=>r.broken&&r.round===raid.turn)){
+    const prefix='第 '+raid.turn+' 轮 · ';
+    raid.logs=raid.logs.map(l=>l.startsWith(prefix)&&l.includes('破招成功')?
+      l.replace(' · 下轮首领承伤 +20%',' · 免除本次追加重击'):l);
+  }
   if(valid&&raid?.oath&&!raid.status){
     if(!raid.oath.phase&&raid.hp*2>raid.max)raid.legend!.half=0;
     if(raid.oath.phase===1)raid.logs=raid.logs.filter(l=>!l.includes(' · 速攻 · '));
