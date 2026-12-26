@@ -1,5 +1,6 @@
 import {legacyBalance,type Match,type Unit} from '../affinity/model';
 import {initiative} from './initiative';
+import {modernBreak} from './world-break';
 
 // The preview and the attack share the same targets and damage caps. Nothing
 // reads party damage, the triggering hit, the round or the time to half HP.
@@ -40,16 +41,21 @@ function quantize(a:ReturnType<typeof move>|undefined){
   return a&&{...a,percent:Math.round(a.percent/5)*5};
 }
 const worldMoves=world.map(quantize),starMoves=stars.map(quantize);
+const treeBurst={...worldMoves[0]!,name:'穿林棘雨'};
+const legacyTreeBurst={...world[0]!,name:treeBurst.name};
 export function halfMove(kind:number,id:number,m?:Match){
   const old=legacyBalance(m);
+  if(kind===0&&id===0&&(!m||modernBreak(m)))return old?legacyTreeBurst:treeBurst;
   return kind===0?(old?world:worldMoves)[id]:kind===4?(old?stars:starMoves)[id]:undefined;
 }
 export function halfGuide(kind:number,id:number,m?:Match){
   const a=halfMove(kind,id,m);
   if(!a)return '';
   const target=a.rank?ranks[a.rank][0]+'的 '+a.count+' 人':'全队';
-  return '半血 · '+a.name+'　首次降至 50% 或以下且仍存活时，立即额外攻击'+
-    target+'一次，伤害为目标气血上限的 '+a.percent+'%'+(a.splash?'，其余人受 '+a.splash+'%':'')+'。可用护盾或减伤抵挡，无法封招。';
+  const queued=kind===0&&(!m||modernBreak(m));
+  return '半血 · '+a.name+'　首次降至 50% 或以下且仍存活时，'+(queued?'':'立即')+'额外攻击'+
+    target+'一次，伤害为目标气血上限的 '+a.percent+'%'+(a.splash?'，其余人受 '+a.splash+'%':'')+'。可用护盾或减伤抵挡，无法封招。'+
+    (queued?'遇固定大招或已预告的绝招、余招，顺延至下一空档。最后一轮不再顺延。':'');
 }
 export function halfTargets(m:Match){
   const {rank,count,percent,splash}=halfMove(m.kind,m.target,m)!;

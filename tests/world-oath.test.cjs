@@ -68,7 +68,11 @@ test('恰好 50% 立即追加，原定首领先动或后动均不会丢失行动
   z.turn=7;near(z);z.moves.reached=z.moves.used=1;
   const t=tick(lock);
   assert.ok(t.steps.find(a=>a.kind==='boss').chargeMove);
-  assert.equal(burst(t).length,1);
+  assert.equal(burst(t).length,0);assert.equal(z.legend.omens.halfDue,8);
+  assert.equal(burst(tick(lock)).length,0); // Round 9 is reserved for 天威.
+  assert.equal(tick(lock).steps[0].kind,'burst');
+  assert.equal(z.legend.half,10);assert.equal(z.legend.omens.halfDue,undefined);
+  assert.equal(burst(tick(lock)).length,0);
 });
 test('合击、持续伤害和反震可触发。半血招不会占用合击、已排定的封招或减伤',()=>{
   const s=trial(6),m=s.bonds.raid;
@@ -116,6 +120,7 @@ test('未开阵的旧局转入半血规则，老倒计时清除，已过半血�
     const copy=structuredClone(s);copy.bonds.raid.legend.half=half;assert.equal(B.validate(copy),false);
   }
   m.oath={phase:0,start:0,score:0,aux:0};assert.equal(B.validate(s),false);
+  delete m.legend.omens; // A pre-half-strike save also predates the break ledger.
   delete m.legend.half;
   const migrated=reload(s);assert.equal(migrated.bonds.raid.legend.half,0);
   assert.equal(migrated.bonds.raid.oath,undefined);

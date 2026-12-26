@@ -5,7 +5,8 @@ const pi=Math.PI,{sin,cos}=Math,unit=x=>Math.max(0,Math.min(1,x));
 const wave=(p,a,b)=>sin(pi*unit((p-a)/(b-a)));
 const inks=['#b1f0ff','#ffd48e','#7ff5c6','#87cfff','#e1beff','#c1ff71','#ffba79','#ff737e','#ffe895','#f39088','#ff9450'];
 const sceneNames=['首领','游历','大比','切磋','七宿悬赏'];
-const isEnemy=step=>step?.kind==='boss'||step?.kind==='burst';
+const isBurst=step=>step?.kind==='burst'||step?.kind==='heavy';
+const isEnemy=step=>step?.kind==='boss'||isBurst(step);
 // Presentation only. Timing and the transient focus budget can also be
 // evaluated against an offline replay without mounting a renderer.
 const spectate=root.YunSpectate={
@@ -19,7 +20,7 @@ const spectate=root.YunSpectate={
       kind===0&&before.legend&&[2,3,4,6].includes(before.legend.kind)&&before.legend.phase!==view.legend?.phase;
     // Only the most important moments get a full close-up. Repeat offenses
     // and ordinary skill rotations are still shown one participant at a time.
-    if(step.kind==='burst'){p.focus=turn;return 1650}
+    if(isBurst(step)){p.focus=turn;return step.kind==='heavy'?1200:1650}
     if(step.defeated)return 1500;
     if(phase&&turn-p.phase>=4){
       p.phase=p.focus=turn;
@@ -519,7 +520,7 @@ root.YunAlliance=function(node,m,sex,bench=false,readActor,onAction,watch){
     }else if(boss)duration=data.chargeMove?820:590;
     else if(short)duration=340;
     else if(data.kind)duration=data.combo||data.arts||data.defeated?625:485;
-    if(data.kind==='burst'&&!watch?.active)duration=1250;
+    if(isBurst(data)&&!watch?.active)duration=data.kind==='heavy'?950:1250;
     event={...data,fast,at:t,duration,critical:data.combo,focusShot:!!(watch?.active&&duration>=800)};
     if(data.kind){
       // Counters and damage over time are credited to an actor but never
@@ -627,7 +628,7 @@ root.YunAlliance=function(node,m,sex,bench=false,readActor,onAction,watch){
     const lock=world&&sequence&&sequence.lock;
     const mark=world&&hunt&&(!sequence||!sequence.done)&&view.hunt?.mark;
     const scent=world&&view.legend?.kind===8&&view.legend.stack;
-    const locks=cue?.kind==='burst'?{targets:cue.actors.flatMap((a,i)=>a.hit?[i]:[])}:move||lock||tell||(Number.isInteger(mark)?{targets:[mark]}:scent?{targets:[scent-1]}:null);
+    const locks=isBurst(cue)?{targets:cue.actors.flatMap((a,i)=>a.hit?[i]:[])}:move||lock||tell||(Number.isInteger(mark)?{targets:[mark]}:scent?{targets:[scent-1]}:null);
     const aim=move?unit(1-(p-.54)/.27):locks?1:0;
     const small=fast||!o.quality||still;
     const entry=world&&!m.turn&&!still?unit(((pausedAt??f.now)-entrance-suspendedMs)/645):1;
@@ -664,7 +665,7 @@ root.YunAlliance=function(node,m,sex,bench=false,readActor,onAction,watch){
       glyph('glow',skin,bx,by,side*1.3,.56*flare);
       glyph('halo',skin,bx,by,side*1.08,(.52+.25*aim)*flare,t*.21);
       if(!small)glyph('halo',8,bx,by,side*.94,.34*flare,-t*.12);
-      if(cue?.kind==='burst'&&live&&!still){
+      if(isBurst(cue)&&live&&!still){
         const beat=unit(progress),alpha=wave(beat,0,1);
         glyph('burst',7,bx,by,side*(.8+.65*beat),alpha,beat*1.2);
         glyph('glow',skin,bx,by,side,.74*alpha);

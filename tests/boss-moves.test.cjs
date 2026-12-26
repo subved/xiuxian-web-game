@@ -91,6 +91,9 @@ test('天威优先，绝招顺延。合击只打断当前绝招，中途读档�
   lower(m,29);tick(s);assert.ok(B.surgeAt(m));
   assert.equal(tick(s).technique,undefined);
   assert.equal(m.moves.used,0);assert.ok(m.logs.some(x=>x.includes('天威降临')));
+  assert.equal(tick(s).technique,undefined); // 6: break, leaving both gates queued
+  assert.equal(m.moves.used,0);assert.equal(m.legend.omens.records.length,1);
+  m.charge=0;
   const control=reload(s),armed=tick(control);
   assert.equal(armed.technique.blocked,false);
   m.charge=3;s=reload(s);m=s.bonds.raid;assert.equal(B.turn(G,s,true),false);const block=tick(s);
@@ -98,7 +101,11 @@ test('天威优先，绝招顺延。合击只打断当前绝招，中途读档�
   assert.ok(block.actors[0].taken<armed.actors[0].taken);
   assert.deepEqual([m.moves.broken,m.moves.used,m.charge],[1,1,1]);
   assert.equal(B.chargedMove(m).name,'灭世龙息');
-  const last=tick(s);assert.ok(last.technique.all);assert.ok(last.actors.every(a=>a.hit));
+  assert.equal(tick(s).chargeMove.kind,'strike'); // 8: fixed lock
+  assert.equal(tick(s).technique,undefined); // 9: 天威
+  assert.equal(m.moves.used,1);
+  m.charge=0;
+  const last=tick(s);assert.equal(m.turn,10);assert.ok(last.technique.all);assert.ok(last.actors.every(a=>a.hit));
   assert.deepEqual(reload(s),s);
 });
 test('合击仍可打断冻结，旧版战斗的单次封招仍可打断吸血',()=>{

@@ -376,6 +376,7 @@ function create(){
     else if(cast)hit(cast,'battle',.55,0,fast ? .45 : .12);
     else if(ev.damage&&(!ev.kind||ev.kind==='ally'))hit('strike','battle',.48,impact,fast ? .52 : .12);
     if(special?.blocked||ev.stopped||surge&&ev.combo)hit('ward','battle',.56,reply,.12);
+    else if(ev.kind==='heavy')hit(ev.actors.some(a=>a.taken)?'heavy':'ward','battle',.72,reply,.12);
     else if(special&&!move?.empty){
       const sound=['leaf','ice','fire','blade','heavy','bolt','bolt',null,'roar'][target];
       hit(sound,'battle',move?.resisted ? .38 : .65,seconds*.51,.12);

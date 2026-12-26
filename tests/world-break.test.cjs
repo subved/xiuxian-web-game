@@ -17,11 +17,11 @@ function tick(s){
   return e;
 }
 function advance(s,t){while(s.bonds.raid.turn<t)tick(s);return s}
-test('八首领前两轮独立计数，未破只以一次全体重击结算，观战、静默与读档一致',()=>{
+test('八首领前两轮独立计数，未破独立追加一次全体重击，观战、静默与读档一致',()=>{
   const names=new Set();
   for(const id of B.worldIds){
     const s=open(id),m=s.bonds.raid;
-    assert.match(B.breakIntro(id),/或.*35%.*40%.*45%/s);
+    assert.match(B.breakIntro(id),/或.*20%.*25%.*30%/s);
     assert.equal(B.breakLive(m),'');
     advance(s,3);assert.match(B.breakLive(m),/第 6 轮/);
     const v=tick(s).steps.at(-1).view;
@@ -33,14 +33,19 @@ test('八首领前两轮独立计数，未破只以一次全体重击结算，�
     assert.deepEqual(saved,s);
     assert.deepEqual(restore(s),s);
     assert.equal(rec.via,0);assert.equal(rec.broken,false);
-    assert.equal(rec.lost,7000000);assert.equal(o.peak.lost,3500000);
+    assert.equal(rec.lost,4000000);assert.equal(o.peak.lost,2000000);
     assert.equal(o.progress,undefined);
     const boss=e.steps.filter(a=>a.kind==='boss');
     assert.equal(boss.length,1);
-    assert.ok(boss[0].actors.every(u=>u.taken===3500000&&u.hit));
-    names.add(boss[0].legendName);assert.ok(B.breakIntro(id).includes(boss[0].legendName));
+    const extra=e.steps.filter(a=>a.kind==='heavy');
+    assert.equal(extra.length,1);
+    assert.ok(e.steps.indexOf(extra[0])===e.steps.indexOf(boss[0])+1);
+    assert.ok(extra[0].actors.every(u=>u.taken===2000000&&u.hit));
+    assert.equal(boss[0].view.legend.omens.records.length,0);
+    assert.equal(extra[0].view.legend.omens.records[0].lost,4000000);
+    names.add(extra[0].legendName);assert.ok(B.breakIntro(id).includes(extra[0].legendName));
     assert.match(B.breakLive(m),/未破/);
-    assert.match(B.breakSummary(m),/第 6 轮.*未破.*7000000/);
+    assert.match(B.breakSummary(m),/第 6 轮.*未破.*4000000/);
     assert.equal(B.breakReport(m),'');
     while(B.turn(G,s)){}
     assert.match(B.breakReport(m),/战局复盘.*未破.*逐次查看破招/);
@@ -72,11 +77,13 @@ test('八种首领两路分别独立达标，不消除正常攻击。落招回�
 });
 test('第六轮合击、有效封招、实际护盾和未破的代价能够区分，旧战没有新加的全队重击',()=>{
   const base=advance(open(8),5);
-  for(const [mode,expected] of [['normal',0],['seal',3],['combo',4],['shield',0],['legacy',-1]]){
+  for(const [mode,expected] of [['normal',0],['seal',0],['combo',0],['shield',0],['legacy',-1],
+    ['v132',0],['v132seal',3],['v132combo',4]]){
     const t=restore(base),m=t.bonds.raid;
     if(mode==='legacy')delete m.legend.omens;
-    if(mode==='seal'){m.magic.active=[4];m.magic.cd[4]=0;m.magic.factors[4]=100}
-    if(mode==='combo')m.charge=3;
+    if(mode.startsWith('v132'))delete m.legend.omens.version;
+    if(mode.endsWith('seal')){m.magic.active=[4];m.magic.cd[4]=0;m.magic.factors[4]=100}
+    if(mode.endsWith('combo'))m.charge=3;
     if(mode==='shield')for(const u of m.team)u.guard=u.max;
     const e=tick(t);
     const r=m.legend.omens?.records[0];
@@ -85,10 +92,17 @@ test('第六轮合击、有效封招、实际护盾和未破的代价能够区�
       assert.ok(e.actors.every(a=>a.taken<3500000));
       assert.equal(B.breakLive(m),'');assert.equal(B.breakReport(m),'');
     }else if(mode==='shield'){assert.equal(r.lost,0);assert.ok(m.team.every(u=>u.guard<1e7))}
-    else assert.equal(r.lost,expected?0:7000000);
+    else if(mode.startsWith('v132')){
+      assert.equal(r.lost,expected?0:7000000);assert.ok(!e.steps.some(a=>a.kind==='heavy'));
+    }else{
+      if(mode==='seal')assert.ok(e.stopped);
+      if(mode==='combo')assert.ok(e.combo);
+      assert.equal(r.lost,4000000);
+      assert.ok(e.steps.some(a=>a.kind==='heavy'&&!a.stopped));
+    }
   }
 });
-test('第 6、15、24 轮分别 35%、40%、45%，读档拒绝伪造预兆、重复计数和崩坏的战报',()=>{
+test('第 6、15、24 轮分别追加 20%、25%、30%，读档拒绝伪造预兆、重复计数和崩坏的战报',()=>{
   const s=open(8),m=s.bonds.raid;
   const bad=fn=>{const c=structuredClone(s);fn(c.bonds.raid.legend.omens);assert.throws(()=>restore(c))};
   for(const [idx,round] of [6,15,24].entries()){
@@ -99,7 +113,7 @@ test('第 6、15、24 轮分别 35%、40%、45%，读档拒绝伪造预兆、重
     for(const u of m.team){u.hp=u.max;u.guard=0}
     for(const k of Object.keys(o.progress))o.progress[k]=0;
     tick(s);
-    assert.equal(o.records[idx].lost,7000000+idx*1000000);
+    assert.equal(o.records[idx].lost,4000000+idx*1000000);
     assert.deepEqual(restore(s),s);
     bad(v=>v.records[idx].round++);bad(v=>v.records[idx].broken=true);
     bad(v=>v.peak.slot=15);bad(v=>v.records.push(v.records[idx]));
@@ -107,10 +121,36 @@ test('第 6、15、24 轮分别 35%、40%、45%，读档拒绝伪造预兆、重
 });
 test('首次被首领击倒的对象、轮次和攻击种类在结算和读档后均能核对',()=>{
   const s=advance(open(6),5),m=s.bonds.raid;
-  m.team[0].hp=100;m.team[1].hp=1;
+  for(const u of m.team){u.hp=1500000;u.def=10000000}
   tick(s);
   assert.equal(m.status,2);
   assert.equal(m.legend.omens.fall.round,6);
   assert.match(B.breakReport(m),/第 6 轮，主角被未破重击击倒/);
   assert.equal(B.breakReport(restore(s).bonds.raid),B.breakReport(m));
+});
+test('只有破招后的下一整轮本体承伤提高20%，出招轮、后续轮和旧战不变',()=>{
+  const s=advance(open(6),5),m=s.bonds.raid;
+  Object.assign(m.legend.omens.progress,{basics:2,hits:2,casts:2});
+  for(const u of m.team){u.atk=1000;u.def=10000000}
+  const legacy=structuredClone(s);
+  delete legacy.bonds.raid.legend.omens.version;
+  const first=tick(s),prior=tick(legacy);
+  assert.equal(first.damage,prior.damage);
+  assert.equal(m.legend.omens.records[0].via,1);
+  assert.ok(!first.steps.some(a=>a.kind==='heavy'));
+  assert.match(B.breakLive(m),/承伤 \+20%/);
+  const saved=restore(s);
+  const next=tick(saved),normal=tick(legacy);
+  assert.equal(next.turn,7);assert.ok(normal.damage>0);
+  assert.deepEqual(next.steps.map(a=>a.damage),normal.steps.map(a=>Math.round(a.damage*1.2)));
+  assert.equal(tick(saved).damage,tick(legacy).damage);
+});
+test('额外重击在原伤害超过20%时仍独立扣血，战报不把原伤计入追加',()=>{
+  const s=advance(open(6),5),m=s.bonds.raid;
+  for(const u of m.team){u.max=u.hp=600000;u.guard=0}
+  const e=tick(s),boss=e.steps.find(a=>a.kind==='boss'),extra=e.steps.find(a=>a.kind==='heavy');
+  assert.ok(boss.actors.some(a=>a.taken>120000));
+  assert.ok(extra.actors.every(a=>a.taken===120000));
+  assert.equal(m.legend.omens.records[0].lost,240000);
+  for(const [i,a] of e.actors.entries())assert.equal(a.taken,boss.actors[i].taken+120000);
 });

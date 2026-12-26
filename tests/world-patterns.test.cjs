@@ -128,6 +128,8 @@ test('魔尊亡魂等待两次行动，可驱散。领域扣血不算玩家伤�
   assert.equal(m.teamDamage-dealt,field.damage);
   assert.ok(enemy(field).actors.every(u=>u.taken>=2e5));
   assert.deepEqual(reload(s),s);
+  tick(s);assert.equal(B.preview(m).kind,'strike');
+  tick(s);assert.ok(B.surgeAt(m));
   tick(s);assert.match(B.preview(m).hint,/不再回血/);
 });
 

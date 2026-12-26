@@ -172,13 +172,16 @@ test('余招间隔一轮、伤害减半、不破盾、整场限一次，读档�
   const power=m.power*1.25,expected=power*1.22+(power*1.7+1e7*.2)*.5;
   assert.equal(m.team[0].guard,1e7-Math.round(expected));
   assert.equal(m.moves.echoResult,'cast');assert.equal(m.moves.echo,undefined);
-  lower(m,29);tick(s);m.charge=3;assert.ok(tick(s).technique.blocked);
+  lower(m,29);tick(s);
+  assert.equal(tick(s).technique,undefined); // Round six belongs to the omen.
+  m.charge=3;assert.ok(tick(s).technique.blocked);
   assert.equal(m.moves.echo,undefined);assert.equal(m.moves.used,2);
   assert.deepEqual(reload(s),s);
 });
 
-test('天威顺延余招，余招可被单封，优先施放的血量招会取消余招',()=>{
+test('旧战天威顺延余招，余招可被单封，优先施放的血量招会取消余招',()=>{
   const s=fight(1,[6],true),m=s.bonds.raid;
+  delete m.legend.omens.version;
   tick(s);lower(m);tick(s);assert.ok(tick(s).technique.blocked);
   tick(s);assert.equal(m.moves.echo.due,5);assert.equal(B.preview(m),undefined);
   assert.equal(tick(s).chargeMove,undefined);
@@ -188,13 +191,85 @@ test('天威顺延余招，余招可被单封，优先施放的血量招会取�
   assert.equal(ready.bonds.raid.moves.echoResult,'blocked');
   assert.deepEqual(reload(ready),ready);
 
-  const a=fight(1),r=a.bonds.raid;r.turn=5;lower(r);tick(a);r.charge=3;
+  const a=fight(1),r=a.bonds.raid;delete r.legend.omens.version;
+  r.turn=5;lower(r);tick(a);r.charge=3;
   lower(r,29);assert.ok(tick(a).technique.blocked);
   assert.ok(r.moves.echo);assert.equal(r.moves.lock,undefined);
   assert.equal(B.preview(r).kind,'health');
   assert.equal(tick(a).technique.index,1);
   assert.equal(r.moves.echo,undefined);assert.equal(r.moves.strikeCast,undefined);
   tick(a);assert.equal(tick(a).chargeMove,undefined);
+});
+
+test('固定杀招先锁定，血线技等天威结束才出手，读档保留预告和目标',()=>{
+  for(const turn of [8,18]){
+    const s=fight(6),m=s.bonds.raid;
+    while(m.turn<turn-2){
+      for(const u of m.team)u.hp=u.max;
+      tick(s);
+    }
+    lower(m);tick(s);
+    assert.deepEqual([m.moves.reached,m.moves.used],[1,0]);
+    assert.deepEqual(m.moves.lock,[0,1]);
+    assert.equal(B.preview(m).kind,'strike');
+    corrupt(s,{lock:undefined});
+    const saved=reload(s),strike=tick(s);
+    assert.deepEqual(strike,tick(saved));
+    assert.equal(strike.chargeMove.kind,'strike');
+    assert.equal(strike.technique,undefined);
+    assert.equal(m.moves.used,0);
+    if(turn===8){
+      assert.ok(B.surgeAt(m));assert.equal(B.preview(m),undefined);
+      assert.equal(tick(s).chargeMove,undefined);
+    }
+    assert.equal(B.preview(m).kind,'health');
+    assert.equal(tick(s).technique.index,0);assert.equal(m.moves.used,1);
+    assert.deepEqual(reload(s),s);
+  }
+});
+
+test('余招从第五轮顺延，依次让位于天威、破招、半血反击、锁定和天威',()=>{
+  const s=fight(6),m=s.bonds.raid;
+  tick(s);lower(m);tick(s);m.charge=3;
+  assert.ok(tick(s).technique.blocked);
+  assert.deepEqual(m.moves.echo,{index:0,due:5});
+  tick(s);
+  // Cross half on the opening combo of a surge round.
+  const delta=m.hp-Math.floor(m.max/2)-1;
+  m.hp-=delta;m.teamDamage+=delta;m.team[0].dealt+=delta;m.charge=3;
+  for(let turn=5;turn<=9;turn++){
+    const e=tick(s);
+    assert.equal(e.chargeMove?.kind,turn===8?'strike':undefined);
+    assert.equal(e.steps.some(a=>a.kind==='burst'),turn===7);
+    assert.equal(m.legend.omens.halfDue,turn<=6?5:undefined);
+    assert.equal(m.moves.echo.due,5);
+    assert.deepEqual(reload(s),s);
+    if(turn===6)corrupt(s,{echo:{index:0,due:7}});
+  }
+  assert.equal(B.preview(m).kind,'echo');
+  const saved=reload(s);
+  assert.equal(tick(s).chargeMove.kind,'echo');
+  tick(saved);assert.deepEqual(saved,s);
+  assert.equal(m.moves.echo,undefined);
+  assert.ok(m.moves.echoResult);
+  assert.deepEqual(reload(s),s);
+});
+
+test('半血反击在第一个空档先出手，拒绝伪造的固定轮落招和过期排队',()=>{
+  const s=fight(6),m=s.bonds.raid;
+  for(let turn=1;turn<=4;turn++)tick(s);
+  m.hp=Math.floor(m.max/2)+1;m.charge=3;
+  m.team[0].dealt+=m.max-m.hp-m.teamDamage;
+  m.teamDamage=m.max-m.hp;
+  tick(s);tick(s);
+  assert.equal(m.legend.omens.halfDue,5);
+  assert.deepEqual(reload(s),s);
+  assert.equal(tick(s).steps[0].kind,'burst');
+  assert.equal(m.legend.half,7);assert.equal(m.moves.used,0);
+  assert.deepEqual(reload(s),s);
+  m.legend.half=6;assert.throws(()=>reload(s));
+  m.legend.half=0;m.legend.omens.halfDue=5;
+  assert.throws(()=>reload(s));
 });
 
 test('玄武每人每轮累计反震上限 12%，旧局仍用原反震，旧局与试剑台都不生成杀招',()=>{

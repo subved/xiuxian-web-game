@@ -42,6 +42,7 @@ test('八位首领对比按当前存档建立独立试阵，不计任务、消�
     assert.equal(get(p,'[data-a=y-prep]').disabled,true);
     p.click('compareDrill',id);
     assert.match(get(p,'#popup').textContent,/不扣次数/);
+    assert.match(get(p,'#popup .yProbe table').textContent,/追加损血/);
     p.click('probeMode',0);p.click('probeAlly',2);p.click('probePlan',4);
     const table=readTable(p);
     checkSide(table,0,before,id,false);checkSide(table,1,before,id,false,[0,0,4,0]);
@@ -140,7 +141,7 @@ test('推演期间独立秘境继续，重新选择同一阵容时初始随机�
 });
 test('天龙试阵出战前说明两种破法，观战进度与重进、战报和战况共用同一场记录',()=>{
   const p=world(hero(),6);
-  assert.match(get(p,'#sheet .yBreakBook').textContent,/混沌灭世.*或.*35%.*40%.*45%/s);
+  assert.match(get(p,'#sheet .yBreakBook').textContent,/混沌灭世.*或.*首领承伤 \+20%.*20%、25%、30%.*合击、封招无法拦下/s);
   p.click('rehearse',6);
   assert.equal(get(p,'#popup .yBreakBook').textContent,get(p,'#sheet .yBreakBook').textContent);
   p.click('sim',6);
@@ -151,7 +152,7 @@ test('天龙试阵出战前说明两种破法，观战进度与重进、战报�
     const saved=p.state().bonds.raid;
     assert.equal(saved.turn,i);
     assert.equal(cue().innerHTML,B.breakLive(saved));
-    if(i===3)assert.match(cue().textContent,/第 6 轮.*混沌灭世.*35%/);
+    if(i===3)assert.match(cue().textContent,/第 6 轮.*混沌灭世.*追加 20%/);
     if(i===4){
       const now=cue().textContent;
       assert.match(now,/\d+\/\d+/);

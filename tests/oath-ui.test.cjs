@@ -18,13 +18,14 @@ function hero(star,offset=0){
 
 // Feed actual recorded action snapshots to the HUD one contact at a time.
 // As in the game, the underlying turn has already committed before playback.
-function replay(kind,id,legacy=false){
+function replay(kind,id,legacy=false,prepare=()=>{}){
   const s=hero(kind===4?id:undefined);
   assert.ok(B.begin(G,s,kind,id));
   const m=s.bonds.raid;
-  if(legacy)delete m.legend.half;
+  if(legacy){delete m.legend.half;delete m.legend.omens}
   // Start close to the threshold so the same test covers both openings.
   m.hp=Math.floor(m.max/2)+1;m.team[0].dealt=m.teamDamage=m.max-m.hp;
+  prepare(m);
   const {document}=parseHTML('<html><body><div class="bondSheet" id="sheet"></div></body></html>');
   const get=q=>document.querySelector(q);
   const window={};
@@ -119,4 +120,82 @@ test('旧局没有半血线、额外招式或过期提示',()=>{
   assert.ok(get('.yHalf').hidden);
   round(a=>assert.notEqual(a.kind,'burst'));
   assert.doesNotMatch(details(),/半血绝招|破阵|遁走/);
+});
+
+test('封住常规攻击仍要接未破重击，追加受击面板只在命中后显示损血',()=>{
+  const {m,get,round}=replay(0,8,false,m=>{
+    m.turn=5;m.hp=m.max=1e9;m.team[0].dealt=m.teamDamage=0;
+    m.magic.active=[4];m.magic.cd[4]=0;m.magic.factors[4]=100;
+    m.legend.omens.progress={heals:0,wards:0,casts:0,hits:0,basics:0,damage:0,stop:0,clear:0};
+    for(const u of m.team)Object.assign(u,{hp:1e7,max:1e7,atk:1,def:0,guard:0});
+  });
+  const cue=get('#yOmen'),panel=get('.yBurst'),ticker=get('.yRaidTicker');
+  assert.match(cue.textContent,/未达标追加 20%/);
+  const order=[];
+  round((step,view)=>{
+    if(step.kind==='boss'&&view===step.view){
+      assert.ok(step.stopped);assert.match(ticker.textContent,/封招成功/);
+      assert.doesNotMatch(cue.textContent,/追加损血/);
+      order.push('封招');
+    }
+    if(step.kind!=='heavy')return;
+    assert.ok(!panel.hidden&&cue.hidden&&get('.yOrder').hidden);
+    assert.match(panel.textContent,/未破重击.*血月狼潮/s);
+    assert.doesNotMatch(ticker.textContent,/被打断|封招成功|半血绝招/);
+    if(view===step.before){
+      assert.match(panel.textContent,/追加全队.*目标/s);
+      assert.doesNotMatch(panel.textContent,/−/);
+    }else{
+      assert.match(panel.textContent,/已施放.*气血 −/s);
+      assert.match(ticker.textContent,/未破重击.*承伤最高/);
+      order.push('追加');
+    }
+  });
+  assert.deepEqual(order,['封招','追加']);
+  assert.equal(cue.hidden,false);assert.ok(panel.hidden);
+  assert.ok(cue.textContent.includes('全队追加损血 '+m.legend.omens.records[0].lost));
+});
+
+test('第 8 轮杀招与半血冲突，先显示天威再预警顺延的半血',()=>{
+  const {m,get,round,details}=replay(0,6,false,m=>{
+    m.turn=7;m.moves.reached=m.moves.used=1;
+    for(const u of m.team)u.hp=u.max=1e7;
+  });
+  assert.match(get('#yTell').textContent,/九霄劫雷/);
+  round();
+  assert.equal(m.legend.omens.halfDue,8);assert.ok(get('#yTell').hidden);
+  assert.match(get('#surge').textContent,/天威将至/);
+  assert.match(details(),/第 8 轮触发，顺延/);
+  round();
+  assert.equal(get('#yTell').hidden,false);
+  assert.match(get('#yTell').textContent,/四象雷劫.*下轮开始时施放/);
+  assert.ok(get('#yWard').hidden);
+  const steps=[];
+  round((step,view)=>{
+    if(view===step.before){
+      steps.push(step.kind);
+      if(step.kind==='burst')assert.match(get('.yBurst').textContent,/顺延出招/);
+    }
+  });
+  assert.equal(steps[0],'burst');assert.equal(m.legend.half,10);
+});
+
+test('新局破招仅在下一轮展示增伤，旧树皇仍按旧版预警与结算',()=>{
+  const prepare=m=>{
+    m.turn=5;m.hp=m.max=1e9;m.team[0].dealt=m.teamDamage=0;
+    for(const u of m.team)u.hp=u.max=1e7;
+    m.legend.omens.progress={heals:0,wards:0,casts:4,hits:0,basics:0,damage:0,stop:0,clear:0};
+  };
+  const {m,get,round}=replay(0,0,false,prepare),cue=get('#yOmen');
+  assert.match(cue.textContent,/万藤绞杀.*已达标/);
+  round();
+  assert.match(cue.textContent,/已破招.*第 7 轮首领承伤 \+20%/);
+  round(()=>assert.match(cue.textContent,/本轮首领承伤 \+20%/));
+  assert.ok(cue.hidden);
+  assert.match(B.halfGuide(0,0),/穿林棘雨.*顺延/);
+  delete m.legend.omens.version;
+  assert.match(B.halfGuide(0,0,m),/万木穿心.*立即/);
+  m.turn=6;
+  assert.match(B.breakLive(m),/万木穿心.*第二条件达成/);
+  assert.doesNotMatch(B.breakLive(m),/承伤 \+20%/);
 });

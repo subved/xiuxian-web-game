@@ -1,5 +1,5 @@
 import {roundedArtsVersion} from './combat/balance';
-import {validOmens} from './combat/world-break';
+import {modernBreak,validOmens} from './combat/world-break';
 import {breakIntro,breakLive,breakReport,breakSummary} from './combat/encounter-report';
 import {bossPlanReason} from './affinity/boss-plans';
 import {validOath} from './combat/oath';
@@ -12,7 +12,7 @@ import * as M from './affinity/model';
 import * as C from './affinity/relationship';
 import * as P from './affinity/party';
 import {interludes,stories} from './affinity/stories';
-import {selectTargets} from './combat/charged';
+import {fixedSpecial,selectTargets,strikeAt} from './combat/charged';
 import {companionInfo,companionEffect} from './combat/companion';
 import {guardTactic} from './combat/round';
 
@@ -34,7 +34,16 @@ function validCharges(m:M.Match,q:M.BossProgress){
   const {lock,echo,echoResult,resisted,strikeCast,strikeBroken}=q;
   if(m.rules!==74&&m.rules!==75)return [lock,echo,echoResult,resisted,strikeCast,strikeBroken].every(v=>v===undefined);
   const live=!m.status&&m.hp>0&&m.team.some(u=>u.hp>0);
-  if(live&&(m.turn===7||m.turn===17)&&q.used===q.reached){
+  const modern=modernBreak(m);
+  const due=m.legend?.omens?.halfDue;
+  if(due!==undefined){
+    // A health charge or echo may own the crossing round itself. Every
+    // subsequent free round must begin with the deferred half strike.
+    if(live&&!fixedSpecial(m,due)&&!q.used)return false;
+    for(let t=due+1;t<=m.turn;t++)if(!fixedSpecial(m,t))return false;
+  }
+  if(m.legend?.half&&fixedSpecial(m,m.legend.half))return false;
+  if(live&&strikeAt(m.turn+1)&&(modern||q.used===q.reached)){
     const slots=selectTargets(m);
     if(!Array.isArray(lock)||lock.length!==slots.length||slots.some((slot,i)=>lock[i]!==slot))return false;
   }else if(lock!==undefined)return false;
@@ -44,12 +53,14 @@ function validCharges(m:M.Match,q:M.BossProgress){
      resisted!==undefined&&!num(resisted,q.used+strikes))return false;
   if(echoResult!==undefined&&(!q.broken||m.turn<4||echoResult!=='cast'&&echoResult!=='blocked'))return false;
   if(echo!==undefined){
+    const reserved=(t:number)=>modern?fixedSpecial(m,t)||m.legend?.half===t:P.surgeAt(m,t);
     if(!live||!echo||echo.index!==0||echoResult!==undefined||!q.broken||q.used!==q.broken||
-       !num(echo.due,Math.min(m.cap,m.turn+2),4)||P.surgeAt(m,echo.due-2))return false;
-    // A due echo can wait for a surge, a fixed strike, or the second gate.
+       !num(echo.due,Math.min(m.cap,m.turn+2),4)||reserved(echo.due-2))return false;
+    // A due echo waits for fixed specials, a delayed half strike or the
+    // second gate. Check the executed half round, not the crossing round.
     let remaining=q.used-1;
     for(let t=echo.due;t<=m.turn;t++)
-      if(!P.surgeAt(m,t)&&t!==8&&t!==18&&--remaining<0)return false;
+      if(!reserved(t)&&!strikeAt(t)&&--remaining<0)return false;
   }else if(live&&m.turn+2<=m.cap&&q.broken&&q.used===q.broken&&echoResult===undefined)return false;
   return true;
 }
@@ -286,5 +297,5 @@ export function equip(s:M.Character&{bag:{id:number;locked:boolean;q:number;forg
   s.bag.splice(s.bag.indexOf(item),1);p.acts|=1<<12;return true;
 }
 Object.assign(globalThis,{YunBonds:{...R,...M,...C,...P,...Wall,...Letters,stories,interludes,validate,reconcile,trainingPrices,skillPrice,levelPrice,spend,equip,giftEquipment,
-  bossPlanReason,breakIntro,breakLive,breakReport,breakSummary,
+  bossPlanReason,breakIntro,breakLive,breakReport,breakSummary,fixedSpecial,
   guardTactic,companionInfo,companionEffect,bossGuide,bossTell,halfGuide,halfMove}});

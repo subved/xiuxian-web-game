@@ -1,7 +1,13 @@
 import type {Match,Unit} from '../affinity/model';
 import {aimAt,bossMoves,chargedMove,moveHint} from './thresholds';
+import {modernBreak,trials} from './world-break';
 
 export const surgeAt=(m:Match,t=m.turn+1)=>!!m.difficulty&&t>=5&&t%4===1;
+export const strikeAt=(t:number)=>t===8||t===18;
+// V20.133 reserves these rounds even if a charge will be broken. A warning
+// cannot be replaced by a different special after the party has acted.
+export const fixedSpecial=(m:Match,t:number)=>modernBreak(m)&&
+  (surgeAt(m,t)||strikeAt(t)||trials.some(round=>round===t));
 
 type Scope='single'|'pair'|'all';
 const percentages={single:30,pair:20,all:10} as const;
@@ -50,18 +56,20 @@ export interface ChargeMove extends Preview {
   blocked:boolean;resisted:boolean;empty:boolean;
 }
 
-// Both the renderer and resolveRound observe the same next action. A surge
-// or queued threshold preempts a fixed strike. An echo waits for a free turn.
+// Both the renderer and resolveRound observe the same next action. Older
+// encounters still allow a pending threshold to replace a fixed strike.
 export function preview(m:Match):Preview|undefined{
   const q=m.moves,t=m.turn+1;
   if((m.rules!==74&&m.rules!==75)||!q||m.status||!m.hp||t>m.cap||surgeAt(m,t))return;
   const original=chargedMove(m);
-  if(!original&&(t===8||t===18)){
+  const fixed=fixedSpecial(m,t);
+  if(strikeAt(t)&&(!original||fixed)){
     const spec=signature(m.target);
     if(!spec)return;
     return {kind:'strike',index:t===8?0:1,name:spec.name,hint:spec.hint,all:spec.scope==='all',
       targets:q.lock?.slice()??selectTargets(m),percent:spec.percent*(t===8?.5:1),resist:true};
   }
+  if(fixed||m.legend?.omens?.halfDue)return;
   if(!original&&(!q.echo||q.echo.due>t))return;
   const index=original?q.used:q.echo!.index,move=original??bossMoves(m.target)![index]!;
   const all=move.aim==='all';

@@ -1,7 +1,7 @@
 import type {Match} from '../affinity/model';
 import {roster} from '../affinity/roster';
 import {starTell} from './hunt';
-import {specs,trials,goalText,progressValue,rateAt,type BreakRecord} from './world-break';
+import {specs,trials,goalText,progressValue,rateAt,modernBreak,breakName,type BreakRecord} from './world-break';
 
 // UI text only uses catalogue strings and validated scalar snapshots. A team
 // member is always looked up in the actual fight, never in today's party.
@@ -11,8 +11,8 @@ export function breakIntro(id:number){
   const s=specs[id];
   if(!s)return '';
   return '<details class="yBreakBook"><summary><b>破招 · '+s.name+'</b>　'+introLine(id)+'</summary>'+
-    '<p>第 6、15、24 轮出招。分别在第 4–5、13–14、22–23 轮满足任一条件。落招当轮，合击或成功封招也能化解。</p>'+
-    '<p>未破则重击全队，依次按每人气血上限的 35%、40%、45% 计，与同次攻击取高。减伤、护盾和反震照常生效。破招只消去这次重击。</p>'+
+    '<p>第 6、15、24 轮出招。分别在第 4–5、13–14、22–23 轮满足任一条件即可破招。破招后仅下一轮首领承伤 +20%。</p>'+
+    '<p>未破时，首领另对全队重击一次，依次按每人气血上限的 '+trials.map(t=>rateAt(t)+'%').join('、')+' 计算。护盾与减伤有效。出招当轮的合击、封招无法拦下这次重击。</p>'+
     '<p>'+explain(id)+' '+s.advice+'</p></details>';
 }
 function explain(id:number){
@@ -22,24 +22,31 @@ function explain(id:number){
   if(id===2)return '本体伤害按首领气血上限计算，回血不抵消已打伤害。抗封不算封招成功。';
   return '每人每轮直接打伤本体最多计一次命中。合击、反震与持续扣血不单算命中或施法。'+(id===6?'伤害看两轮打掉的本体气血总量，按气血上限计算。':'');
 }
-const resultText=(r:BreakRecord)=>r.broken?['','第一条件达成','第二条件达成','成功封招','自动合击'][r.via]+' · 已破招':
-  '未破 · 全队本击损血 '+r.lost;
+const lossLabel=(m:Match)=>modernBreak(m)?'全队追加损血 ':'全队本击损血 ';
+function resultText(m:Match,r:BreakRecord){
+  if(!r.broken)return '未破 · '+lossLabel(m)+r.lost;
+  if(modernBreak(m))return '已破招'+(m.status&&m.turn===r.round?'':' · 第 '+(r.round+1)+' 轮首领承伤 +20%');
+  return ['','第一条件达成','第二条件达成','成功封招','自动合击'][r.via]+' · 已破招';
+}
 function values(m:Match,r:BreakRecord){
   return specs[m.target]!.goals.map((g,i)=>goalText(m.target,g,i?r.b:r.a)).join('，');
 }
-export function breakLive(m:Match){
+export function breakLive(m:Match,inProgress=false){
   const o=m.legend?.omens;
   if(!o||m.kind!==0||m.status)return '';
   const id=m.target,s=specs[id]!,r=o.records[o.records.length-1];
-  if(r&&r.round===m.turn)return '<span class="yBreakCue" data-safe="'+r.broken+'"><b>'+s.name+'</b>　'+resultText(r)+'</span>';
+  if(r&&r.round===m.turn)return '<span class="yBreakCue" data-safe="'+r.broken+'"><b>'+breakName(m)+'</b>　'+resultText(m,r)+'</span>';
   const at=trials.find(t=>t>=m.turn&&t<=m.turn+3);
   if(!at)return '';
-  const p=o.progress;
+  const p=o.progress,finalized=at===m.turn||at===m.turn+1&&!inProgress;
   const row=s.goals.map(g=>p&&g[0]==='mixed'?'普攻命中 '+p.basics+'/2、施法 '+p.casts+'/2':
-    goalText(id,g,p&&(g[0]!=='clear'||at<=m.turn+1)?progressValue(m,p,g):undefined));
-  const ready=p&&s.goals.some(g=>(g[0]!=='clear'||at<=m.turn+1)&&progressValue(m,p,g)>=g[1]);
-  return '<span class="yBreakCue" data-safe="'+!!ready+'"><b>第 '+at+' 轮 · '+s.name+'</b>　'+
-    (ready?'已达标':at<=m.turn+1?'待拦截':'未破全队 '+rateAt(at)+'%')+'<br>'+row.join(' 或 ')+'</span>';
+    goalText(id,g,p&&(g[0]!=='clear'||finalized)?progressValue(m,p,g):undefined));
+  const ready=p&&s.goals.some(g=>(g[0]!=='clear'||finalized)&&progressValue(m,p,g)>=g[1]);
+  const rate=rateAt(at,m)+'%';
+  const hint=modernBreak(m)?(ready?'已达标':(finalized?'未达标':'未破时')+'追加 '+rate):
+    (ready?'已达标':finalized?'待拦截':'未破全队 '+rate);
+  return '<span class="yBreakCue" data-safe="'+!!ready+'"><b>第 '+at+' 轮 · '+breakName(m)+'</b>　'+
+    hint+'<br>'+row.join(' 或 ')+'</span>';
 }
 function starMiss(m:Match){
   const h=m.legend?.omens?.miss;
@@ -76,7 +83,7 @@ export function breakSummary(m:Match){
   if(!o)return '';
   if(m.kind===4&&o.miss)return starMiss(m);
   const miss=o.records.filter(r=>!r.broken).sort((a,b)=>b.lost-a.lost)[0];
-  if(miss)return '第 '+miss.round+' 轮「'+specs[m.target]!.name+'」未破。'+values(m,miss)+'。全队本击损血 '+miss.lost+'。';
+  if(miss)return '第 '+miss.round+' 轮「'+breakName(m)+'」未破。'+values(m,miss)+'。'+lossLabel(m)+miss.lost+'。';
   if(m.status!==1&&m.hp>0&&m.team.some(u=>u.hp)&&m.turn===m.cap)return '达到回合上限，首领还剩 '+m.hp+' 气血。试试提高本体输出。';
   if(o.records.length)return '已化解全部 '+o.records.length+' 次重击。'+(firstDown(m)||hardest(m));
   if(o.fall)return firstDown(m);
@@ -88,7 +95,7 @@ export function breakReport(m:Match){
   if(!o||!m.status)return '';
   const summary=breakSummary(m),big=hardest(m),fall=firstDown(m),broken=o.records.filter(r=>r.broken).length;
   const bad=!!o.miss||broken<o.records.length;
-  const detail=o.records.map(r=>'<p><b>第 '+r.round+' 轮　'+resultText(r)+'</b><br>'+values(m,r)+'</p>').join('');
+  const detail=o.records.map(r=>'<p><b>第 '+r.round+' 轮　'+resultText(m,r)+'</b><br>'+values(m,r)+'</p>').join('');
   const tip=bad&&m.kind===0?specs[m.target]!.advice:
     !bad&&o.fall&&m.status!==1?(o.fall.source===4?'可调整队伍的护盾与回复，撑过天威。':'可对比护卫危者与半血救援。'):'';
   const outcome=m.status===1?'击败首领':m.team.every(u=>!u.hp)?'全队倒下':m.turn>=m.cap?'回合耗尽':'战斗结束';
