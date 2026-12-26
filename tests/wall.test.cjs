@@ -68,7 +68,7 @@ test('开战锁定阵容、战术及账本，其他组队战互斥，秘境继�
   assert.deepEqual(reload(u).bonds.wall.report.gain,r.gain);
 });
 test('周奖励只补差，关隘不跟随突破，跨周分别计奖，称号和首次刻字保留',()=>{
-  const s=team(),before=resources(s),first=play(s,0,[]);
+  const s=team(undefined,19),before=resources(s),first=play(s,0,[]);
   assert.equal(first.rank,1);assert.deepEqual(minus(s,before),B.wallLoot[1]);
   s.lv=27;train(s);assert.equal(B.wallInfo(s).realm,2);
   const win=play(s,0,[0]);assert.equal(win.rank,3);assert.equal(win.realm,2);

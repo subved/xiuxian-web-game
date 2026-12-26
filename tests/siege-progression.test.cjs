@@ -96,10 +96,10 @@ test('血月成绩按守城、妖帅余血和斩帅轮次择优，反复挑战�
     assert.deepEqual(change(s,before),B.wallLoot[info.best].map((v,i)=>v+(i===0&&info.slain?50:0)));
     return info.moon;
   };
-  assert.equal(run(19).rank,1);
-  const hold=run(26);assert.equal(hold.rank,2);assert.deepEqual(run(19),hold);
-  const kill=run(27),fast=run(33);assert.equal(kill.rank,3);assert.ok(fast.turn<kill.turn);
-  assert.deepEqual(run(27),fast);assert.deepEqual(run(19),fast);
+  assert.equal(run(22).rank,1);
+  const hold=run(30);assert.equal(hold.rank,2);assert.deepEqual(run(22),hold);
+  const kill=run(33),fast=run(40);assert.equal(kill.rank,3);assert.ok(fast.turn<kill.turn);
+  assert.deepEqual(run(33),fast);assert.deepEqual(run(22),fast);
   assert.equal(battle(s).rank,1);
   assert.deepEqual(B.wallInfo(load(s)).moon,fast);assert.deepEqual(change(s,before),[350,180,5,5]);
 });
@@ -128,9 +128,9 @@ test('跨周保留血月刻字与旧报，两类战况均连破两营并斩帅�
 test('同袍须全员留守撑过第八轮或提前斩帅，旧报不追授',()=>{
   const s=party();s.clock+=7*B.day;B.tick(s,0);
   for(const id of s.bonds.party)assert.ok(B.wallStrategy(s,id,1));
-  levels(s,20,1,2);const early=battle(s,0,[],false);
+  levels(s,26,1,2);const early=battle(s,0,[],false);
   assert.ok(early.frames.length<=8);assert.deepEqual(early.earned,[]);
-  levels(s,21,1,2);const held=battle(s,0,[],false);
+  levels(s,27,1,2);const held=battle(s,0,[],false);
   assert.equal(held.frames.length,9);assert.equal(held.rank,1);assert.deepEqual(held.earned,[3]);
   assert.equal(load(s).bonds.wall.marks[3].wall,0);
   const legacy=structuredClone(s),j=legacy.bonds.wall;
@@ -141,8 +141,8 @@ test('同袍须全员留守撑过第八轮或提前斩帅，旧报不追授',()=
   assert.equal(fast.rank,3);assert.ok(fast.frames.length<8);assert.ok(fast.earned.includes(3));
 });
 test('城防损失只累计实际扣量，损坏的分项、夺营时间与血月记录拒绝读入',()=>{
-  const s=party();levels(s,26,2,2);const r=battle(s);
-  assert.deepEqual(r.losses,[5,28,0,25,14]);
+  const s=party();levels(s,29,5,2);const r=battle(s);
+  assert.deepEqual(r.losses,[20,33,0,26,18]);
   for(const corrupt of [
     x=>x.report.losses.pop(),x=>x.report.losses[0]++,
     x=>{x.report.losses[0]+=1;x.report.losses[2]=-1},
@@ -157,13 +157,12 @@ test('城防损失只累计实际扣量，损坏的分项、夺营时间与血�
   ]){
     const bad=structuredClone(s);corrupt(bad.bonds.wall);assert.throws(()=>load(bad),/仙缘存档无效/);
   }
-  levels(s,22,2,2);const lost=battle(s);
+  levels(s,26,5,2);const lost=battle(s);
   assert.equal(lost.frames.at(-1).wall,0);
-  assert.deepEqual(lost.losses,[19,44,0,37,0]);
+  assert.deepEqual(lost.losses,[27,47,0,26,0]);
 });
 test('七关固定敌军，首守授剑，首斩另计，周奖只补最高差，异周进度不回退',()=>{
-  const s=party(),before=stock(s);
-  s.lv=80;
+  const s=require('./siege-balance.cjs').team(6,1,'九重'),before=stock(s);
   for(const route of [[1,0,-1,1],[7,0,-1,1],[0,3,-1,1],[0,0,0,1],[0,0,7,1],[0,0,-1,2]])
     assert.equal(B.wallRoute(s,...route),false);
   assert.equal(s.bonds.wall,undefined);
@@ -189,7 +188,7 @@ test('七关固定敌军，首守授剑，首斩另计，周奖只补最高差�
 });
 test('高关守成与低关斩帅分别补最高差额，新周可直守已开关隘',()=>{
   const s=party();const first=battle(s);assert.equal(first.bonus,50);
-  assert.ok(B.wallRoute(s,1,0,-1,1));levels(s,36,2,2);
+  assert.ok(B.wallRoute(s,1,0,-1,1));levels(s,40,2,2);
   const held=battle(s);assert.equal(held.rank,2);assert.deepEqual(held.gain,[20,0,0,0]);
   assert.deepEqual(held.newBlades,[1]);assert.equal(B.wallInfo(s).gateBest,1);
   assert.deepEqual(B.wallInfo(s).weekLoot,[320,180,5,5]);
@@ -202,7 +201,10 @@ test('高关守成与低关斩帅分别补最高差额，新周可直守已开�
 });
 test('三阵随战局发动，实际截杀和战场贡献逐项对得上，战中锁定配置',()=>{
   for(const array of [0,1,2]){
-    const s=party();levels(s,25,2,2);assert.ok(B.wallRoute(s,0,array,-1,1));
+    const s=party();levels(s,24,2,2);
+    s.lv=21;s.clears[3]=1;
+    s.equip=G.slots.map((_,slot)=>G.makeRelic(s,3,slot,()=>.4));
+    assert.ok(B.wallRoute(s,0,array,-1,1));
     assert.ok(B.wallStart(G,s,1,[0,1],true));assert.equal(B.wallRoute(s,0,0,-1,0),false);
     const r=load(s).bonds.wall.report;
     assert.equal(r.array,array);assert.equal(r.contributions.length,5);

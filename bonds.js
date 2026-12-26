@@ -3163,25 +3163,36 @@ var YunBuild = (function(exports) {
   const siegeBosses = ["赤鬃熊王", "阴司鬼将"];
   const siegeWeeks = ["百兽叩关", "悬剑压城"];
   const siegeMoon = { bonus: 200, second: 4, turns: [6, 9] };
+  const passBudgets = [
+    // Commander HP before blood moon, bombardment per remaining camp.
+    [245, 825],
+    [255, 905],
+    [295, 1020],
+    [310, 1210],
+    [315, 1225],
+    [325, 1270],
+    [275, 1215]
+  ];
   function siegeStats(G, realm) {
     const lv = realm * 9, base = G.Road.rankPower(lv);
     const force2 = (26 + 2.5 * lv) * base;
     const near = (x, n) => Math.round(x / n) * n;
-    const tier = realm - 2, hp = near(force2 * (95 + tier * 10), 100), camp = near(force2 * 22, 50);
-    const weapon = (n, step) => near(base * (n + tier * step), 5);
+    const tier = realm - 2, [boss, cannon] = passBudgets[tier];
+    const hp = near(force2 * boss, 100), camp = near(force2 * 30, 50);
+    const weapon = (n, step = 0) => near(base * (n + tier * step), 5);
     return {
       hp: hp * (100 + siegeMoon.bonus) / 100,
       camp,
       secondCamp: camp * siegeMoon.second,
-      foot: near(force2 * 4, 10),
-      ram: near(force2 * 6, 10),
-      power: near(base * 100, 5),
-      guard: near(base * 50, 5),
-      leak: weapon(75, 30),
-      beast: [weapon(195, 85), weapon(140, 50)],
-      rain: [weapon(200, 50), weapon(395, 95)],
-      moon: weapon(570, 55),
-      roar: weapon(200, 20),
+      foot: near(force2 * 12, 10),
+      ram: near(force2 * 18, 10),
+      power: weapon(140),
+      guard: weapon(70),
+      leak: weapon(120, 48),
+      beast: [weapon(312, 136), weapon(224, 80)],
+      rain: [weapon(320, 80), weapon(632, 152)],
+      moon: weapon(cannon),
+      roar: weapon(320, 32),
       patrol: Math.round(force2)
     };
   }

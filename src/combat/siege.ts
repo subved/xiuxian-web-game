@@ -26,19 +26,26 @@ export interface SiegeFrame {
 }
 export type SiegeResult=ReturnType<typeof simulateSiege>;
 
-// The pass, not the attacker's current level, sets every enemy budget.
+// Fixed budgets for a five-person party at the local relic dungeon's
+// unlock level. The weights multiply each realm's own (rising) base.
+// Neither actual equipment nor party size is inspected at runtime.
+const passBudgets=[
+  // Commander HP before blood moon, bombardment per remaining camp.
+  [245,825],[255,905],[295,1020],[310,1210],[315,1225],[325,1270],[275,1215]
+] as const;
 export function siegeStats(G:World,realm:number){
   const lv=realm*9,base=G.Road.rankPower(lv);
   const force=(26+2.5*lv)*base;
   const near=(x:number,n:number)=>Math.round(x/n)*n;
-  const tier=realm-2,hp=near(force*(95+tier*10),100),camp=near(force*22,50);
-  const weapon=(n:number,step:number)=>near(base*(n+tier*step),5);
+  const tier=realm-2,[boss,cannon]=passBudgets[tier]!;
+  const hp=near(force*boss,100),camp=near(force*30,50);
+  const weapon=(n:number,step=0)=>near(base*(n+tier*step),5);
   return {
     hp:hp*(100+siegeMoon.bonus)/100,camp,secondCamp:camp*siegeMoon.second,
-    foot:near(force*4,10),ram:near(force*6,10),
-    power:near(base*100,5),guard:near(base*50,5),
-    leak:weapon(75,30),beast:[weapon(195,85),weapon(140,50)],rain:[weapon(200,50),weapon(395,95)],
-    moon:weapon(570,55),roar:weapon(200,20),patrol:Math.round(force)
+    foot:near(force*12,10),ram:near(force*18,10),
+    power:weapon(140),guard:weapon(70),
+    leak:weapon(120,48),beast:[weapon(312,136),weapon(224,80)],rain:[weapon(320,80),weapon(632,152)],
+    moon:weapon(cannon),roar:weapon(320,32),patrol:Math.round(force)
   };
 }
 function fortification(home:Unit[],blade:number){

@@ -63,13 +63,16 @@ window.YunWallUI=function({G,read,btn,notify,safe,n,save,fxPrefs,wallAudio,thumb
   }
   const passes=B.wallGates,arrays=B.wallArrays,blades=B.wallBlades;
   const arrayRules=['十剑齐发，直取妖帅','五剑结幕，抵挡本轮城伤','五剑横扫，追击残兵与冲城兽'];
-  const realm=i=>G.realms[i+2];
+  const passLevel=i=>G.zones[i+3].lv;
+  const realm=i=>G.rank(passLevel(i));
+  const gearHint=i=>'四件神装 +'+G.Road.limit(passLevel(i)).forge;
   const owned=(w,i)=>i===7?w.slain===127:i<w.cleared;
   const passRecord=(w,i)=>w.slain&(1<<i)?'斩帅':i<w.cleared?'守成':i===w.open?'待守':'未开';
   const scoreTitle=w=>w.gateBest>=0?passes[w.gateBest]+' · ':'';
   function rules(w){
     return `<details class="wcBook"><summary>守城规则与每周奖励</summary>
       <p>守住一关即可前往下一关。关隘永久开放，敌军强度按关固定。第 6 轮妖帅出战，第 7、10 轮若存活便震城。撑过 12 轮或提前斩帅即可取胜，城防耗尽则失守。</p>
+      <p>本关建议五人同达${realm(w.gate)}，主角穿${gearHint(w.gate)}。可从${G.zones[w.gate+3].name}获取神装。人数与装备仅供参考，带一名挚友即可挑战。</p>
       <p>留守队伍决定城墙耐久与城甲。城甲可减轻轰击，耐久条按百分比显示。主角与队友的境界、装备和功法在每次开战时重新计算。</p>
       <p>点队友头像派出至多两名奇兵，再点可撤回。夺营当轮即可调转兵器。「夺营即返」会在次轮归队，「连破两营」会带着伤势和技能冷却转攻另一营。最迟第 9 轮归队。合击双方需在同一战场。</p>
       <p>每截杀一名妖兵或一头冲城兽蓄一剑，最多二十剑。剑阵每轮至多发动一次，消耗后可再蓄。第 5 轮由${safe(w.aid)||'巡关剑士'}援战。出师妖王可带弟子来援，不占队伍位置。</p>
@@ -83,7 +86,7 @@ window.YunWallUI=function({G,read,btn,notify,safe,n,save,fxPrefs,wallAudio,thumb
   function gateMap(w){
     return `<div class="wcPasses" role="group" aria-label="七关行军图">${passes.map((title,i)=>{
       const mark=passRecord(w,i);
-      return `<button data-a="y-wall-gate" data-id="${i}" aria-pressed="${w.gate===i}" aria-label="${title} · 建议${realm(i)} · ${mark}" ${w.locked||i>w.open?'disabled':''}>
+      return `<button data-a="y-wall-gate" data-id="${i}" aria-pressed="${w.gate===i}" aria-label="${title} · 建议${realm(i)} · ${gearHint(i)} · ${mark}" ${w.locked||i>w.open?'disabled':''}>
         <b>${title.slice(0,-1)}</b><small>${mark}</small></button>`;
     }).join('')}</div>`;
   }
@@ -155,7 +158,7 @@ window.YunWallUI=function({G,read,btn,notify,safe,n,save,fxPrefs,wallAudio,thumb
   function setup(w){
     const p=read().bonds.party,ready=!w.locked&&p.length>0;
     const title=passes[w.gate]+' · '+bosses[w.w];
-    const tag=weeks[w.w]+' · 第 '+(w.gate+1)+' 关 · 建议'+realm(w.gate);
+    const tag=weeks[w.w]+' · 建议'+realm(w.gate)+' · '+gearHint(w.gate);
     const moonRule='血月围城 · 第 '+B.siegeMoon.turns.join('、')+' 轮未夺敌营轰城';
     const extra=Math.max(0,B.wallPrize(w.gate,3)[0]-w.weekLoot[0]);
     const reward=(extra?'本关周奖还可领 '+extra+' 灵果':'本关灵果周奖已满')+(w.slain&(1<<w.gate)?'':' · 首斩另得 '+B.wallFirstKill);

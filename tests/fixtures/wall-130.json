@@ -1,0 +1,19 @@
+{
+  "marks":[null,null,null,{"gate":0,"week":2831,"w":1,"team":[4],"out":[],"aim":1,"chain":false,"hard":true,"rules":130,"wall":100},null,{"gate":0,"week":2831,"w":1,"team":[4],"out":[],"aim":1,"chain":false,"hard":true,"rules":130,"wall":100}],
+  "wins":2,"route":{"gate":1,"array":0,"blade":0,"heroPlan":1},"cleared":2,"slain":3,
+  "moon":{"gate":1,"week":2831,"rank":3,"wall":100,"hp":0,"turn":6},"chainWins":0,"moonWins":2,
+  "order":{"aim":1,"out":[],"chain":false},"plans":[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],
+  "report":{
+    "gate":1,"week":2831,"w":1,"team":[4],"out":[],"aim":1,"chain":false,"hard":true,"rules":130,
+    "frames":[
+      {"t":1,"wall":100,"hp":100,"blades":3,"spent":false,"cut":3,"leaked":0,"stopped":0,"take":0,"flag":"","subject":"妖潮压境","events":[],"mobs":3,"onDuty":[4],"raidHP":100,"next":false,"reinforced":false,"moved":false,"strike":false,"tactic":[],"life":[100,100],"attack":0,"beast":false,"wallHP":1612562,"cast":-1,"blocked":0,"counter":0,"swordDamage":0,"aidDamage":0,"volley":0},
+      {"t":2,"wall":100,"hp":100,"blades":6,"spent":false,"cut":3,"leaked":0,"stopped":0,"take":0,"flag":"","subject":"坚守关口","events":[],"mobs":3,"onDuty":[4],"raidHP":100,"next":false,"reinforced":false,"moved":false,"strike":false,"tactic":[],"life":[100,100],"attack":0,"beast":false,"wallHP":1612562,"cast":-1,"blocked":0,"counter":0,"swordDamage":0,"aidDamage":0,"volley":0},
+      {"t":3,"wall":100,"hp":100,"blades":11,"spent":false,"cut":2,"leaked":0,"stopped":3,"take":0,"flag":"","subject":"三兽尽伏","events":[],"mobs":2,"onDuty":[4],"raidHP":100,"next":false,"reinforced":false,"moved":false,"strike":false,"tactic":[],"life":[100,100],"attack":0,"beast":true,"wallHP":1612562,"cast":-1,"blocked":0,"counter":0,"swordDamage":0,"aidDamage":0,"volley":0},
+      {"t":4,"wall":100,"hp":100,"blades":13,"spent":false,"cut":2,"leaked":0,"stopped":0,"take":0,"flag":"","subject":"敌阵剑雨","events":[],"mobs":2,"onDuty":[4],"raidHP":100,"next":false,"reinforced":false,"moved":false,"strike":false,"tactic":[],"life":[100,100],"attack":0,"beast":false,"wallHP":1612561,"cast":-1,"blocked":0,"counter":0,"swordDamage":0,"aidDamage":0,"volley":0},
+      {"t":5,"wall":100,"hp":100,"blades":16,"spent":false,"cut":3,"leaked":0,"stopped":0,"take":0,"flag":"rescue","subject":"暗道援军","events":[],"mobs":3,"onDuty":[4],"raidHP":100,"next":false,"reinforced":false,"moved":false,"strike":false,"tactic":[],"life":[100,100],"attack":0,"beast":false,"wallHP":1612561,"cast":-1,"blocked":0,"counter":0,"swordDamage":0,"aidDamage":0,"volley":0},
+      {"t":6,"wall":100,"hp":0,"blades":20,"spent":false,"cut":1,"leaked":0,"stopped":3,"take":0,"flag":"","subject":"三兽尽伏","events":[],"mobs":1,"onDuty":[4],"raidHP":100,"next":false,"reinforced":false,"moved":false,"strike":true,"tactic":[],"life":[100,100],"attack":376800,"beast":true,"wallHP":1612561,"cast":-1,"blocked":0,"counter":0,"swordDamage":0,"aidDamage":0,"volley":0}
+    ],
+    "rank":3,"kills":20,"breach":0,"capture":0,"second":0,"back":0,"losses":[0,0,0,0,0],"wallMax":1612562,"armor":35888,
+    "contributions":[{"id":-1,"damage":159653,"kills":20,"taken":0,"healed":0},{"id":4,"damage":327147,"kills":0,"taken":0,"healed":0}],"support":{"damage":0,"kills":0,"blocked":0},
+    "array":0,"blade":0,"heroPlan":1,"first":true,"bonus":50,"newBlades":[1],"priorFruit":300,"realm":3,"aid":"","mob":-1,"prior":3,"gain":[150,0,0,0],"earned":[],"started":1712159999000,"seen":false}
+}
