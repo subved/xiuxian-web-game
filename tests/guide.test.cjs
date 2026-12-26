@@ -223,7 +223,8 @@ test('洞府设置展示与发布版本一致的摘要，更新按版本倒序�
   const versions=records.map(note=>note.querySelector('span').textContent);
   assert.equal(new Set(versions).size,versions.length);
   assert.deepEqual(versions,[...versions].sort((a,b)=>b.localeCompare(a,'en',{numeric:true})));
-  assert.match(current.textContent,/神装试锋.*五人队伍.*四件基础神装.*强化等级.*轰城.*按关固定/s);
+  assert.match(current.textContent,/见招破招.*八位世界首领.*第 6、15、24 轮.*重击.*试阵对比.*战局复盘/s);
+  assert.match(records[versions.indexOf('V20.131')].textContent,/神装试锋.*五人队伍.*四件基础神装.*强化等级.*轰城.*按关固定/s);
   assert.match(records[versions.indexOf('V20.130')].textContent,/七关试剑.*玉门关.*斩仙关.*天地剑幕.*剑气长河.*个人战绩.*问天.*1000/s);
   assert.match(records[versions.indexOf('V20.129')].textContent,/剑气长城.*世界首领.*全屏战斗.*万剑归宗.*血月轰城.*收起.*跳过演出.*重看战局/s);
   assert.match(records[versions.indexOf('V20.128')].textContent,/26 项数值调整.*火莲劫.*45%.*逆鳞.*20%.*七曜星辰戒.*20%.*150%.*下一场生效/s);

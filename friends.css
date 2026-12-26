@@ -1059,3 +1059,55 @@ dialog[open][data-page=worldPrep]{display:flex;flex-direction:column;overflow:hi
  #nav .navItem{gap:3px;font-size:.8rem;letter-spacing:0;text-indent:0}
  #nav .navItem .sprite{--size:min(5vw,28px)}
 }
+
+/* Free, same-snapshot party comparison. Its footer never confirms a paid run. */
+.travel-boss .yWorldActions>.yTray{gap:6px}
+.travel-boss .yWorldActions>.yTray .yBtn{letter-spacing:0;padding-inline:3px}
+.yUI.yProbe .yPrepScroll{padding-top:9px}
+.yProbe>.yTray .main{flex:2}
+.yUI.yProbe>small{color:#775023;border-top:1px solid var(--line);padding:6px clamp(13px,4vw,22px);font-size:12px;flex:none}
+.yProbe>small b{display:block;font-size:14px;color:var(--deep)}
+.yProbeChoices{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;margin-top:6px}
+.yProbeChoices button{
+ min-height:37px;padding:5px 0;border-radius:6px;color:#315b52;border:1px solid #a0b7aa;
+ background:#fffdf6;font:600 14px/1.45 var(--serif)
+}
+.yProbeChoices button[aria-pressed=true]{background:#206154;color:#fffce6;border-color:#20564b}
+.yProbeChoices .yProbeJump{background:#ebe4cf;border-color:#ceba8c;color:#755423}
+.yProbeChoices button:disabled{color:#687b72;background:#e9eee7;border-style:dashed}
+.yProbeChanges{margin:9px 0 6px;font:600 14px/1.5 var(--sans);color:var(--deep)}
+.yProbe table{table-layout:fixed;border-collapse:collapse;width:100%;font:14px/1.45 var(--sans);font-variant-numeric:tabular-nums}
+.yProbe th,.yProbe td{border-bottom:1px solid var(--line);padding:5px 2px;text-align:center;overflow-wrap:anywhere}
+.yProbe th:first-child{text-align:left;width:25%;font-weight:500}
+.yProbe thead{background:#e3ebe0}
+.yProbe tr>:last-child{color:#175448;background:#76b69822;font-weight:600}
+.yUI.yProbe .yHint{font-size:13px;line-height:1.55}
+.yUI .yBossPlan .yPlanReason{color:#785728}
+.yRaid #yOmen:not([hidden]){
+ grid-area:2/1;min-width:0;padding:4px var(--gutter);border-bottom:1px solid #edbb7166;color:#ffedcb;
+ background:linear-gradient(95deg,#523126,#132432 89%);box-shadow:inset 3px 0 0 #ffc383;
+ font:13px/1.36 var(--sans);overflow-wrap:anywhere
+}
+@media(max-width:390px){
+ .travel-boss .yWorldActions>.yTray .yBtn{font-size:13px}
+ .yProbeChoices button,.yUI.yProbe .yPlanBar button,.yProbe table{font-size:12px}
+ .yRaid .yControls>.yPaper>.yTray .yBtn{padding-inline:5px;font-size:13px}
+}
+@media(max-width:379px),(orientation:landscape) and (max-height:619px){
+ .yRaid #yOmen:not([hidden]){font-size:12px;padding-block:3px}
+}
+
+/* Shared by drill, world and star battle reports. Only the short warning is live. */
+.yBreakBook,.yReview{
+ margin:8px 0;padding:9px 11px;font:14px/1.5 var(--sans);color:#394e46;
+ border:1px solid #38746542;border-radius:9px;background:#e7eee2;overflow-wrap:anywhere
+}
+.yBreakBook summary,.yReview summary{cursor:pointer}
+.yBreakBook b,.yReview strong,.yReview summary{color:#18594c}
+.yReview[data-miss=true]{color:#593829;border-color:#b6714759;background:#f5e8d4}
+.yReview[data-miss=true] strong,.yReview[data-miss=true] summary{color:#8e3925}
+.yBreakBook p,.yReview p{margin:5px 0 1px;font:inherit;color:inherit}
+.yReview summary{font-size:13px;padding:5px 0 0}
+.yBreakCue{display:block;font:inherit;line-height:1.4}
+.yRaid #yOmen .yBreakCue b{color:#ffda8a}
+.yRaid #yOmen .yBreakCue[data-safe=true],.yRaid #yOmen .yBreakCue[data-safe=true] b{color:#aff5ce}

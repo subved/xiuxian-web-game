@@ -151,6 +151,7 @@ test('玄武蓄山时停攻，破盾使落山失衡，三成血弃甲且绝招�
 
 test('烛九阴窃取合击气势，两次行动后释放，抵消天威可以夺回',()=>{
   const s=fight(5),m=s.bonds.raid;
+  delete m.legend.omens; // Isolate the original time wheel on round six.
   for(let i=0;i<3;i++)tick(s);
   m.charge=2;
   const steal=enemy(tick(s));
@@ -248,6 +249,7 @@ test('玄武半盾、弃甲与烛九阴两点气势使用开战版本的独立�
   for(const prior of [false,true]){
     function sample(id){
       const s=fight(id),a=s.bonds.raid.magic;
+      delete s.bonds.raid.legend.omens; // Compare only the original signature multipliers.
       if(prior)a.balance=a.kit.balance=117;
       return reload(s);
     }

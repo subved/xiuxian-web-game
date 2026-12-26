@@ -167,6 +167,7 @@ test('出战预览、气血刻度、蓄势文本、自动打断和战报一致',
 
 test('新版续战显示已锁定的道友，切换观战模式、收起和重进不改变战果',()=>{
   const s=trial(3,5),m=s.bonds.raid;
+  delete m.legend.omens; // Resume a pre-132 snapshot, skipping round six.
   m.turn=6;m.team[2].healed=100000;tick(s);
   assert.deepEqual(m.moves.lock,[2]);
   const expected=structuredClone(s);completeRaid(expected);

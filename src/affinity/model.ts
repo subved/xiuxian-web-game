@@ -73,7 +73,9 @@ export interface BossProgress {
 }
 // Omitted for fights opened before the encounter update. Each mechanic owns
 // its counters, with a stable discriminator independent of the calendar.
-export interface Legend {kind:number;stack:number;phase:number;aux:number;
+export interface Legend {
+  omens?:import('../combat/world-break').Omens;
+  kind:number;stack:number;phase:number;aux:number;
   // Undefined in earlier encounters, 0 while pending, then the round of use.
   half?:number;
 }

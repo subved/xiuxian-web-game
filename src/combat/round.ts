@@ -1,3 +1,4 @@
+import {startWatch,finishWatch,observeAction,decideBreak,observeLoss,specs,rateAt,omenView,trials,type BreakRecord} from './world-break';
 import {halfMove,halfTargets} from './half-strike';
 import {roster,linkKinds} from '../affinity/roster';
 import {legacyParty,legacyOptional,type Character,type World,type Unit,type Match,type Cast,type Defense} from '../affinity/model';
@@ -147,7 +148,7 @@ type Action='ally'|'boss'|'burst'|'combo'|'status'|'frozen';
 function actionView(m:Match){
   return {hp:m.hp,phase:m.phase,shield:m.shield,minions:m.minions,teamDamage:m.teamDamage!,
     charge:m.charge,logs:m.logs.slice(),moves:m.moves&&{...m.moves},bossState:{...m.bossState},
-    ...(m.legend&&{legend:{...m.legend}}),
+    ...(m.legend&&{legend:{...m.legend,...omenView(m)}}),
     ...(m.hunt&&{hunt:{...m.hunt}}),
     cd:m.magic!.cd.slice(),team:m.team.map(u=>({...u,
       arts:u.arts&&{...u.arts,counts:u.arts.counts.slice(),cd:[...u.arts.cd]}}))};
@@ -249,6 +250,7 @@ function actInOrder(G:World,s:Character,m:Match,z:number,t:number,history:Histor
         const back=thorns+Math.round(lost*reflect);
         if(back)counters.push([u,back]);
         if(!u.hp&&u.id<0)rescueHero(m,u,history);
+        observeLoss(m,u,lost,1);
       }
     }
     write(m,'半血绝招 · '+name+' · '+losses.join('、'));
@@ -324,18 +326,24 @@ function actInOrder(G:World,s:Character,m:Match,z:number,t:number,history:Histor
     }
     const move=cue?.kind==='echo'?bossMoves(z)![cue.index]:armed;
     const surge=surgeAt(m,t);
+    const verdict=decideBreak(m,stop);
+    const failed=verdict&&!verdict.broken;
     const pattern=z>=0&&m.legend?prepareWorld(m,stop,stop||!!chargeMove?.blocked||surge&&m.combo,
-      !!cue||surge,msg=>write(m,msg)):undefined;
+      !!cue||surge||!!failed,msg=>write(m,msg)):undefined;
     // A motionless shell can still cross the time-based pressure gate.
     if(pattern?.stagger&&!stop&&(t===6||t===11))write(m,'首领威压 · 攻击提高 '+(t===6?15:30)+'%');
-    if(!stop&&!pattern?.stagger)retaliate(m,z,t,aura,protector,history,defense,m.combo?undefined:move,chargeMove,check,pattern);
+    if(!stop&&!pattern?.stagger)retaliate(m,z,t,aura,protector,history,defense,m.combo?undefined:move,chargeMove,check,pattern,verdict);
     else if(check){
       check.stopped=true;
       const recoil=starRebound(m);
       if(recoil){hit(m,m.team[m.hunt!.mark!]!,recoil,history);write(m,'万雷反噬 · '+recoil)}
     }
+    if(verdict){
+      const reason=['','第一条件','第二条件','封招','合击'][verdict.via];
+      write(m,specs[z]!.name+(failed?' · 未破招，全队重击 · 本击损血 '+verdict.lost:' · 破招成功 · '+reason));
+    }
     afterBoss=true;
-    frames?.add('boss',-1,undefined,stop,technique,chargeMove,stop?undefined:pattern?.name);
+    frames?.add('boss',-1,undefined,stop,technique,chargeMove,failed?specs[z]!.name:stop?undefined:pattern?.name);
     interrupt();
   }
   const special=z===3&&(m.bossState?!!m.bossState.silence:t%3===1&&t>1);
@@ -417,6 +425,7 @@ function actInOrder(G:World,s:Character,m:Match,z:number,t:number,history:Histor
       if(entry.cast)write(m,user(u)+' · '+entry.name);
     }
     const dealt=hit(m,u,dmg*(1+aura+(m.weaken?.2:0)),history,u.plan===1);
+    observeAction(m,entry.cast,dealt);
     if(dealt&&m.legend&&z>=0)worldContact(m,entry.cast,msg=>write(m,msg));
     if(ongoing&&dealt&&m.kind===4&&m.target===6&&m.legend)m.legend.aux=1;
     if(check&&dealt){
@@ -443,7 +452,7 @@ function actInOrder(G:World,s:Character,m:Match,z:number,t:number,history:Histor
   if(!sorted)enemyTurn();
   return {stop,cast,technique,chargeMove,check};
 }
-function retaliate(m:Match,z:number,t:number,aura:number,protector:Unit|undefined,history:History,cast?:Defense,move?:Move,action?:ChargeMove,check?:HuntCheck,pattern?:WorldAction){
+function retaliate(m:Match,z:number,t:number,aura:number,protector:Unit|undefined,history:History,cast?:Defense,move?:Move,action?:ChargeMove,check?:HuntCheck,pattern?:WorldAction,verdict?:BreakRecord){
   const live=alive(m),strong=t%3===0;
   const hunt=m.kind===4&&m.cap===huntRounds;
   const pressure=hunt?huntPressure(t,m.hp,m.max,m):m.rules!==undefined&&z>=0?(t>=11?30:t>=6?15:0):0;
@@ -522,8 +531,16 @@ function retaliate(m:Match,z:number,t:number,aura:number,protector:Unit|undefine
     const bleed=m.bleed&&m.team[m.bleed.slot]===v?v.max*.035:0;
     const hazard=(pattern?.realm?v.max*.02:0)+(pattern?.stalking===slot?v.max*.045:0);
     let strike=(direct+specialHit+bleed+hazard+(z===2?v.max*.035:0)+(z>=0&&m.minions?attack*(rootStrike(m)/100):0))*mitigation;
+    // One enemy action and one damage ledger. A simultaneous threshold
+    // retains its status effect, but the heavy blow does not add a second hit.
+    if(verdict&&!verdict.broken){
+      const heavy=v.max*rateAt(t)/100*(m.weaken?.77:1)*(1-aura)*(m.ward?.96:1);
+      strike=Math.max(strike,heavy*mitigation);
+      history[slot]!.hit=true;
+    }
     const beforeHero=v.id<0&&ordered(m)&&(m.hunt?stars[m.target]!.speed:bossInitiative(z))>initiative(v.id);
     const lost=receive(m,v,t,strike,history[slot]!.hit,beforeHero,extra,check);
+    if(verdict&&!verdict.broken)verdict.lost+=lost;
     if(check&&lost&&m.target===2)check.wounded=true;
     if(check&&mark===slot){
       // A slower healer can revive the target, but cannot undo this knockout.
@@ -544,6 +561,8 @@ function retaliate(m:Match,z:number,t:number,aura:number,protector:Unit|undefine
       if(cast&&lost)back=cast.thorns+Math.round(lost*cast.reflect);
       if(!v.hp)rescueHero(m,v,history);
     }
+    observeLoss(m,v,lost,verdict&&!verdict.broken?2:check?3:surge&&!m.combo?4:
+      action&&!action.blocked&&(struck||selected)?5:strong?6:0);
   }
   if(m.bleed&&!--m.bleed.turns)delete m.bleed;
   if(back){hit(m,m.team[0]!,back,history);write(m,'主角 · 反震 '+back)}
@@ -585,6 +604,7 @@ export function resolveRound(G:World,s:Character,m:Match,capture=false){
   const t=++m.turn,z=m.kind===0&&m.formation===undefined?m.target:-1;
   if(m.formation===0&&t>1&&t%3===1){m.shield=Math.round(m.max*.14);write(m,'玄壁重铸')}
   if(m.kind===4&&m.cap===huntRounds&&(t===11||t===21))write(m,'星宿怒意 · 轮次增攻 +'+huntPressure(t)+'%');
+  startWatch(m);
   const start=m.hp,phase=m.phase,history=snapshot(m);
   m.combo=m.charge>=3;m.event=0;
   // Only a move already announced on the previous turn may resolve.
@@ -595,6 +615,13 @@ export function resolveRound(G:World,s:Character,m:Match,capture=false){
   const before=m.teamDamage;
   const frames=capture&&m.rules===75&&(z>=0||m.kind===4)?recordActions(m,history):undefined;
   const {stop,cast,technique,chargeMove,check}=actInOrder(G,s,m,z,t,history,cue,armed,frames);
+  if(z>=0&&m.legend?.omens){
+    finishWatch(m,history,before!,stop);
+    if(trials.some(r=>r===t+3)&&m.hp&&alive(m).length)
+      write(m,specs[z]!.name+'蓄势 · 第 '+(t+1)+' 至 '+(t+2)+' 轮破招，第 '+(t+3)+' 轮未破全队重击');
+    const last=frames?.steps[frames.steps.length-1];
+    if(last)last.view=actionView(m);
+  }
   // Only a live official challenge can teach the furnace an enemy art.
   // A rapid kill counts even before the first scheduled move.
   if(z>=0&&!m.drill&&(!m.hp||m.legend?.half===t||!stop&&(t%3===0||z===5&&t%4===0||armed&&!m.combo||cue&&!m.combo)))

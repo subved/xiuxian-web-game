@@ -13,7 +13,7 @@ function team(id,ids=[0],arts=[]){
   B.tick(s,0);
   assert.ok(B.begin(G,s,4,id));
   const m=s.bonds.raid;
-  assert.deepEqual(m.legend,{kind:10+id,stack:0,phase:0,aux:0,half:0});
+  assert.deepEqual(m.legend,{kind:10+id,stack:0,phase:0,aux:0,half:0,omens:{records:[]}});
   for(const u of m.team)Object.assign(u,{hp:1e7,max:1e7,atk:100,def:0});
   return s;
 }

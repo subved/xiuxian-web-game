@@ -1,4 +1,7 @@
 import {roundedArtsVersion} from './combat/balance';
+import {validOmens} from './combat/world-break';
+import {breakIntro,breakLive,breakReport,breakSummary} from './combat/encounter-report';
+import {bossPlanReason} from './affinity/boss-plans';
 import {validOath} from './combat/oath';
 import {halfGuide,halfMove} from './combat/half-strike';
 import {bossGuide,bossTell,validLegend} from './combat/legend';
@@ -146,7 +149,7 @@ function validFight(m:M.Match,b:M.Bonds){
     num(u.hp,u.max)&&num(u.max)&&u.max>0&&num(u.plan,6)&&num(u.role,7)&&typeof u.revived==='boolean'&&
     [u.atk,u.def,u.skill,u.dealt,u.taken,u.healed,u.control,u.guard,u.frozen].every(n=>num(n)))&&unique(m.team.map(u=>u.id))&&
     (hunt?P.validHuntFight(m)&&P.validHuntResult(m,b):m.hunt===undefined&&m.huntPrize===undefined)&&
-    validLegend(m)&&validOath(m)&&validArts(m)&&(!m.moves||validCharges(m,m.moves));
+    validLegend(m)&&validOmens(m)&&validOath(m)&&validArts(m)&&(!m.moves||validCharges(m,m.moves));
 }
 function validatePartners(b:M.Bonds,clock:number){
   const valid=(m:M.Marriage)=>num(m.wedding,clock)&&typeof m.dual==='boolean'&&num(m.home,2)&&
@@ -283,4 +286,5 @@ export function equip(s:M.Character&{bag:{id:number;locked:boolean;q:number;forg
   s.bag.splice(s.bag.indexOf(item),1);p.acts|=1<<12;return true;
 }
 Object.assign(globalThis,{YunBonds:{...R,...M,...C,...P,...Wall,...Letters,stories,interludes,validate,reconcile,trainingPrices,skillPrice,levelPrice,spend,equip,giftEquipment,
+  bossPlanReason,breakIntro,breakLive,breakReport,breakSummary,
   guardTactic,companionInfo,companionEffect,bossGuide,bossTell,halfGuide,halfMove}});

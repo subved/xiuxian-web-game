@@ -64,6 +64,8 @@ function completeRaid(s){
 function expireRaid(s){
   const m=s.bonds.raid;
   if(!m||m.status)return false;
+  // Payout-only fixture skips all earlier hazards, like a pre-132 fight.
+  if(m.kind===0&&m.legend)delete m.legend.omens;
   // No outgoing damage while testing a specific payout boundary.
   m.turn=m.cap-1;m.charge=m.burn=m.poison=0;
   for(const u of m.team)u.frozen=1;

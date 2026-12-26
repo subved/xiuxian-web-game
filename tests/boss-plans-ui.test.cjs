@@ -25,6 +25,9 @@ function checkPlan(p,kind,id,auto,root='#sheet'){
   const members=[...box.querySelectorAll('.yPlanMembers [data-member]')],s=p.state();
   assert.deepEqual(members.map(el=>+el.dataset.member),s.bonds.party);
   const plans=B.bossPlans(s,kind,id);
+  const reason=box.querySelector('.yPlanReason');
+  if(auto){assert.ok(reason?.textContent);assert.equal(reason.textContent,B.bossPlanReason(s,kind,id))}
+  else assert.equal(reason,null);
   assert.deepEqual(members.map(el=>+el.dataset.plan),plans);
   for(const [i,el] of members.entries()){
     assert.equal(el.textContent,B.roster[s.bonds.party[i]].name+B.strategies[plans[i]]);

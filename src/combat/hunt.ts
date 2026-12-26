@@ -98,7 +98,7 @@ export function validStarLegend(m:Match){
   const v=m.legend;
   if(!v||m.kind!==4||m.cap!==huntRounds||v.kind!==10+m.target||v.aux!==0||
     !Number.isInteger(v.stack)||v.stack<0||!Number.isInteger(v.phase)||v.phase<0||
-    Object.keys(v).some(k=>!['kind','stack','phase','aux','half'].includes(k)))return false;
+    Object.keys(v).some(k=>!['kind','stack','phase','aux','half','omens'].includes(k)))return false;
   if(m.turn<3&&v.phase)return false;
   switch(m.target){
     case 0:case 3:case 4:case 5:return v.phase<=2&&!v.stack;
@@ -244,6 +244,12 @@ export function endHuntRound(m:Match,check:HuntCheck|undefined,finished:boolean,
   }
   if(check){
     const success=!!passed(m,check);
+    if(!success&&v?.omens){
+      // Retain the failed requirement before the variant and target rotate.
+      v.omens.miss={round:m.turn,phase:v.phase,aux:v.aux,stack:v.stack,slot:h.mark??-1,
+        value:m.target===1?m.shield:m.target===4?m.minions:m.target===6?Number(!!check.dot):check.thunder??0,
+        late:!!check.lateCast,down:!!check.downed};
+    }
     if(success){
       h.breaks++;
       if(!finished)h.exposed=true;

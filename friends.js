@@ -797,6 +797,7 @@ function create({G,read,travelPanel,travelScene,markSection,allyNeeds,btn,popup,
         ${planChoice(kind*10,'战术偏好',!auto)}${planChoice(kind*10+1,'按首领布阵',auto)}
       </div>
       <div class="yPlanMembers" aria-live="polite">${members}</div>
+      ${auto?'<small class="yPlanReason">'+safe(B.bossPlanReason(s,kind,id))+'</small>':''}
       <small>${auto?'保留个人偏好，队员不变':'可在仙盟逐人调整战术'}</small>`:''}
       ${order?'<div class="yPlanOrder">'+order+'</div>':''}
     </details>`;
@@ -1125,7 +1126,7 @@ function create({G,read,travelPanel,travelScene,markSection,allyNeeds,btn,popup,
     const sword='<svg class="ico" aria-hidden="true"><use href="#i-sword"/></svg>';
     const start=!left?'已用完':lock?'未开放':sword+'挑战首领';
     return `<div class="yWorldActions">${hint?'<small>'+hint+'</small>':''}${tray(
-      act('rehearse','免费试阵',id,'',!!drillLock)+
+      act('rehearse','免费试阵',id,'',!!drillLock)+act('compareDrill','试阵对比',id,'',!!drillLock)+
       act('prep',start,id,'main',!!lock))}</div>`;
   }
   function world(){
@@ -1153,7 +1154,7 @@ function create({G,read,travelPanel,travelScene,markSection,allyNeeds,btn,popup,
   const scopeLabel=spec=>({single:'单体',pair:'双人',all:'全队'})[spec.scope];
   function worldIntro(id,preparing=false){
     const spec=B.signature(id);
-    return '<details class="bossIntro"><summary>首领介绍与技能</summary>'+
+    return B.breakIntro(id)+'<details class="bossIntro"><summary>首领介绍与技能</summary>'+
       tip(B.bossGuide?.(0,id)||B.bosses[id][1])+halfPreview(0,id)+
       (preparing?tip('首领气血 '+n(B.worldHP(id))+' · 攻击 '+n(B.worldPower(id))+
         '。第 6 轮起攻击 +15%，第 11 轮起提高至 30%。气血降低时另有增攻，两档只取最高，打断招式仍会增攻。')+movePreview(id):
@@ -1321,7 +1322,7 @@ function create({G,read,travelPanel,travelScene,markSection,allyNeeds,btn,popup,
   function starReport(m){
     const r=m.huntPrize,star=B.stars[m.target],loot=starAmounts(r);
     const headingText=m.status===1?'击败'+star.name:star.name+' · '+(m.oath?.phase===3?'遁走':outcomes[m.status]);
-    return card(heading(headingText,'<b>'+m.turn+' 轮</b>')+
+    return card(heading(headingText,'<b>'+m.turn+' 轮</b>')+B.breakReport(m)+
       halfReport(m)+
       `<section class="yHuntLoot"><strong>本体伤害 ${n(B.damageTotal(m))} · ${percentLost(m)}${r.record?' · 新纪录':''}</strong>
         <div class="yLootAmounts">${loot?'本次获得 · '+loot:!m.teamDamage?'未造成本体伤害':'未超过今日已领档位，本次无新增奖励。'}</div>
@@ -1359,6 +1360,117 @@ function create({G,read,travelPanel,travelScene,markSection,allyNeeds,btn,popup,
         bossPlan(kind,id,showOrder(id,[-1,...members]))+worldIntro(id,true)+
       '</div>'+tray(act('close','返回')+act(drill?'sim':'begin',drill?'开始试阵':'确认挑战 · 消耗 1 次',code,'main'))+'</div>',
       'worldPrep');
+  }
+  // Both sides run the ordinary free drill on independent copies. Freeze even
+  // the kill count, which seeds the hero's rotation, while the player edits.
+  function simulateProbe(probe,plans,auto){
+    const s=JSON.parse(probe.base);
+    B.setBossPlan(s,0,auto);
+    if(!auto)probe.ids.forEach((member,j)=>B.plan(s,member,plans[j]));
+    if(!B.begin(G,s,0,probe.id,0,true))return;
+    while(B.turn(G,s)){}
+    return s.bonds.raid;
+  }
+  function compareDrill(id){
+    const s=read(),report=s.bonds?.raid;
+    if(!B.worldIds.includes(id)||practice||wallPending())return;
+    if(page===7){
+      if(!report?.status||report!==worldFight()||report.target!==id)return;
+    }else if(page!==4||report||worldSelection()!==id)return;
+    const copy=JSON.parse(JSON.stringify(s));
+    copy.bonds.raid=null; // never dismiss the actual report, even on cancel
+    const reason=B.lock(copy,0,id,true);
+    if(reason)return notify(reason);
+    const base=JSON.stringify(copy),ids=copy.bonds.party,manual=ids.map(i=>copy.bonds.strategy[i]);
+    const auto=B.usesBossPlan(copy,0),current=B.bossPlans(copy,0,id);
+    B.setBossPlan(copy,0,!auto);
+    const other=B.bossPlans(copy,0,id);
+    const probe={base,id,ids,auto,current,manual,other,owner:s,report,slot:0,
+      mode:other.some((k,i)=>k!==current[i])};
+    probe.original=simulateProbe(probe,current,auto);
+    if(!probe.original)return notify('当前阵容无法试阵');
+    popup('试阵对比 · '+B.bosses[id][0],'<div class="yUI yWorldPrep yProbe"></div>','worldPrep');
+    const panel=document.querySelector('#popup .yProbe');
+    panel._probe=probe;
+    showProbe(panel);
+  }
+  function probeStats(m){
+    const events=m.legend?.omens?.records||[],down=m.team.filter(u=>!u.hp).map(slotName);
+    return [outcomes[m.status]+' · '+m.turn+' 轮',n(B.damageTotal(m)),percentLost(m),
+      down.length===m.team.length?'全队':down.join('、')||'无人',events.length?events.filter(e=>e.broken).length+' / '+events.length:'未触发',
+      n(events.reduce((v,e)=>v+e.lost,0)),m.moves.broken+' 次'];
+  }
+  function probeDiff(a,b){
+    if(a.status!==b.status)return b.status===1?'变阵后取胜':'原阵能赢，变阵后落败';
+    if(a.status===1){
+      const delta=b.turn-a.turn;
+      return delta?'变阵后'+(delta<0?'提前':'晚了')+Math.abs(delta)+' 轮取胜':'同轮取胜';
+    }
+    const diff=B.damageTotal(b)-B.damageTotal(a);
+    return diff?'变阵后本体伤害 '+(diff>0?'+':'−')+n(Math.abs(diff)):'两阵均未取胜，本体伤害相同';
+  }
+  function showProbe(panel){
+    const p=panel._probe,{auto,slot,original,current,ids,other,manual,mode}=p;
+    const before=current[slot],after=p.choice??(before?0:3);
+    const plans=mode?other:current.map((k,i)=>i===slot?after:k);
+    const useAuto=mode&&!auto,trial=simulateProbe(p,plans,useAuto);
+    if(!trial){close();return notify('当前阵容无法试阵')}
+    const writes=useAuto?[]:ids.filter((id,i)=>manual[i]!==plans[i]);
+    const changes=ids.map((id,i)=>plans[i]===current[i]?'':N[id].name+'　'+B.strategies[current[i]]+' → '+B.strategies[plans[i]]).filter(Boolean);
+    const btns=(a,labels,on,off=-1)=>labels.map((label,i)=>
+      '<button type="button" data-a="y-'+a+'" data-id="'+i+'" aria-pressed="'+(i===on)+'" '+(i===off?'disabled':'')+'>'+label+'</button>').join('');
+    const left=probeStats(original),right=probeStats(trial);
+    const cols=['战果','本体伤害','奖励进度','倒下成员','破招/预兆','未破扣血','血线打断'];
+    const rows=cols.map((name,i)=>'<tr><th scope="row">'+name+'</th><td>'+left[i]+'</td><td>'+right[i]+'</td></tr>').join('');
+    const notes=[original,trial].map(m=>B.breakSummary(m));
+    const advice=notes[0]===notes[1]?notes[0]:['原阵','变阵'].map((k,i)=>k+' · '+notes[i]).join('　');
+    const modeName=use=>use?'按首领布阵':'战术偏好';
+    const warning=writes.length?(auto?'切回个人偏好并更新':'更新')+writes.map(id=>N[id].name+'「'+B.strategies[plans[ids.indexOf(id)]]+'」').join('、')+
+      '。所有使用个人偏好的战斗均生效。':'仅切换世界首领布阵方式，保留个人偏好。';
+    p.next={plans,useAuto,writes};
+    panel.innerHTML='<div class="yPrepScroll">'+
+      '<small>当前队伍同开局对比，不扣次数，无奖励。</small>'+
+      '<div class="yPlanBar" role="group" aria-label="变阵方式">'+btns('probeMode',['只改一人','改用'+modeName(!auto)],+mode)+'</div>'+
+      (mode?'':'<div class="yProbeChoices" role="group" aria-label="选择道友">'+btns('probeAlly',ids.map(i=>N[i].name),slot)+'</div>'+
+        '<div class="yProbeChoices" role="group" aria-label="试用战术">'+btns('probePlan',B.strategies,after,before)+
+          '<button type="button" class="yProbeJump">看战果 ↓</button></div>')+
+      '<div aria-live="polite"><div class="yProbeChanges" tabindex="-1">'+(changes.join('<br>')||'两种方式当前的战术相同，可试试只改一人。')+'</div>'+
+      '<table aria-label="战斗结果"><thead><tr><th>本次推演</th><th>原阵</th><th>变阵</th></tr></thead><tbody>'+rows+'</tbody></table>'+
+      (advice?tip(safe(advice)):'')+'</div></div>'+
+      '<small><b>'+probeDiff(original,trial)+'</b>'+warning+'</small>'+tray(act('close',p.report?'返回战报':'返回')+
+      act('useProbe',writes.length?'采用变阵 · 更新 '+writes.length+' 人':'改用'+modeName(useAuto),0,'main'));
+    panel.querySelector('.yProbeJump')?.addEventListener('click',()=>{
+      const result=panel.querySelector('.yProbeChanges');
+      result.focus?.({preventScroll:true});
+      result.scrollIntoView?.({block:'start'});
+    });
+  }
+  function editProbe(key,id,button){
+    const panel=button?.closest('#popup .yProbe'),p=panel?._probe;
+    if(!p||!button.isConnected||!document.getElementById('popup').open||!Number.isInteger(id))return;
+    const s=read(),b=s.bonds;
+    if(s!==p.owner||b.raid!==p.report||wallPending()||B.usesBossPlan(s,0)!==p.auto||
+       p.ids.length!==b.party.length||p.ids.some((i,j)=>i!==b.party[j]||b.strategy[i]!==p.manual[j])||
+       (p.report?page!==7||!b.raid?.status:page!==4||worldSelection()!==p.id)){
+      close();return notify('阵容已变动，请重新对比');
+    }
+    if(key==='useProbe'){
+      const {plans,useAuto,writes}=p.next;
+      B.setBossPlan(s,0,useAuto);
+      for(const i of writes)B.plan(s,i,plans[p.ids.indexOf(i)]);
+      if(!save()){
+        B.setBossPlan(s,0,p.auto);
+        for(const i of writes)B.plan(s,i,p.manual[p.ids.indexOf(i)]);
+        return notify('存档写入失败，已保留原布阵');
+      }
+      close();notify('已采用变阵，下场生效');return;
+    }
+    if(key==='probeMode'&&(id===0||id===1))p.mode=!!id;
+    else if(!p.mode&&key==='probeAlly'&&p.ids[id]!==undefined){p.slot=id;p.choice=undefined}
+    else if(!p.mode&&key==='probePlan'&&B.strategies[id]&&id!==p.current[p.slot])p.choice=id;
+    else return;
+    showProbe(panel);
+    panel.querySelector('[data-a="y-'+key+'"][data-id="'+id+'"]')?.focus?.({preventScroll:true});
   }
   function begin(code,drill=false){
     const s=read(),kind=Math.floor(code/100),id=code%100;
@@ -1528,10 +1640,11 @@ function create({G,read,travelPanel,travelScene,markSection,allyNeeds,btn,popup,
       if(m.first)rewards+=' · 首胜补发 '+G.X.bossGear[B.worldIds.indexOf(m.target)].ore+' ×'+B.firstOre;
     }
     const lettersReady=!m.drill&&m.kind===0&&m.status===1&&data().memories?.some((v,k)=>waiting(v,k)&&m.team.some(u=>u.id===B.author(k)));
-    const details=worldStage(m)?act('details','查看战况'):'';
+    const details=worldStage(m)?act('details','查看战况')+
+      (data().party.length?act('compareDrill','试阵对比',m.target):''):'';
     const loot=m.kind===0&&m.rules===75&&!practice?lootReport(m):tip(m.drill?'未消耗次数，没有奖励。':rewards);
     const outcome=m.oath?.phase===3?'首领遁走':outcomes[m.status];
-    return card(heading(outcome+(m.drill?' · 试阵结束':' · 奖励已结算'))+halfReport(m)+loot+battleInfo+(lettersReady?tip('有同伴留下短笺，收起战报后可去传书回信。'):'')+stats+tray(details+act('finish','收起战报',0,'main')));
+    return card(heading(outcome+(m.drill?' · 试阵结束':' · 奖励已结算'))+(worldStage(m)?B.breakReport(m):'')+halfReport(m)+loot+battleInfo+(lettersReady?tip('有同伴留下短笺，收起战报后可去传书回信。'):'')+stats+tray(details+act('finish','收起战报',0,'main')));
   }
   const outcomes=['进行中','胜利','未能取胜','已撤退'];
   function arena(){
@@ -1570,6 +1683,7 @@ function create({G,read,travelPanel,travelScene,markSection,allyNeeds,btn,popup,
           <div class="yCurrent"><strong></strong><span></span></div>
           <b></b>
         </div>
+        <div id="yOmen" aria-live="polite" aria-atomic="true" hidden></div>
         <div class="yBurst" role="status" aria-atomic="true" hidden>
           <b></b><strong></strong><span></span><small></small>
         </div>
@@ -1610,6 +1724,7 @@ function create({G,read,travelPanel,travelScene,markSection,allyNeeds,btn,popup,
       (star?'':' · 抵消天威伤害 '+n(m.tally.blocked)):'合击「'+label+'」 · 气势 '+m.charge+' / 3';
     const variant=star&&B.huntVariant(m.when,m.target);
     open(B.nameOf(m)+' · 战况',heading('第 '+m.turn+' / '+m.cap+' 轮',star?'每日悬赏':m.drill?'免费试阵':'正式挑战')+
+      (m.status?B.breakReport(m):B.breakLive(m))+
       tip('首领气血 '+n(m.hp)+' / '+n(m.max)+' · 全队累计伤害 '+n(B.damageTotal(m))+' · 奖励进度 '+percentLost(m))+
       (m.status?tip(m.team.filter(u=>u.hp).length+' / '+m.team.length+' 人生还')+teamStats(m):'')+
       (m.legend?.half===0&&!m.status?halfPreview(m.kind,m.target,false,m):halfReport(m))+
@@ -1698,6 +1813,8 @@ function create({G,read,travelPanel,travelScene,markSection,allyNeeds,btn,popup,
     const order=get('.yOrder'),seats=Array.from(order.children);
     const ticker=get('.yRaidTicker span'),note=get('.yActorNote'),log=get('.yLog'),controls=get('.yControls');
     const strip=get('.yMoment'),counter=get('.yMoment>b'),normal=get('.yCurrent');
+    const omen=get('#yOmen');
+    let lastOmen='';
     const title=get('.yCurrent strong'),tipline=get('.yCurrent span');
     const burst=get('.yBurst'),burstBadge=get('.yBurst b'),burstName=get('.yBurst strong');
     const burstValue=get('.yBurst span'),burstHint=get('.yBurst small'),half=get('.yHalf'),limit=get('.yHealth small');
@@ -1795,6 +1912,10 @@ function create({G,read,travelPanel,travelScene,markSection,allyNeeds,btn,popup,
       const effect=landed?actionEffect(action,m):'';
       const info=B.bossTell?.(m);
       showBurst(m,action,landed,effect);
+      const cueText=m.status||!burst.hidden?'':B.breakLive(m);
+      if(cueText!==lastOmen){
+        lastOmen=cueText;omen.hidden=!cueText;omen.innerHTML=cueText;
+      }
       if(!action){
         queued=star?undefined:B.preview(m);after=false;
         ready=!m.status&&!star&&B.surgeAt(m);
@@ -2351,6 +2472,8 @@ function create({G,read,travelPanel,travelScene,markSection,allyNeeds,btn,popup,
       return prep(boss,!B.worldRemaining(s));
     }
     case 'rehearse':return prep(id,true);
+    case 'compareDrill':return compareDrill(id);
+    case 'probeAlly':case 'probePlan':case 'probeMode':case 'useProbe':return editProbe(k,id,target);
     case 'sim':return begin(id,true);
     case 'details':return raidDetails(playing?.current||b.raid);
     case 'pace':

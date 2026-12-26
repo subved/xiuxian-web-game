@@ -158,7 +158,7 @@ export function begin(G:World,s:Character,kind:number,target:number,legacyLevel=
     m.teamDamage=0;
     if(hunt)m.hunt=hunt;else m.moves={reached:0,used:0,broken:0};
     m.bossState={initiative:true};
-    m.legend={kind:(hunt?10:0)+target,stack:0,phase:0,aux:0,half:0};
+    m.legend={kind:(hunt?10:0)+target,stack:0,phase:0,aux:0,half:0,omens:{records:[]}};
   }
   b.raid=m;
   if(kind===0&&!drill){

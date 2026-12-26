@@ -58,6 +58,7 @@ test('第 30 轮击败狼王和天龙按胜利结算，最快记录和首胜奖�
   for(const id of [8,6]){
     const s=party();assert.ok(B.begin(G,s,0,id));
     const m=s.bonds.raid;
+    delete m.legend.omens; // Jump directly to the payout boundary.
     m.turn=29;m.charge=3;m.hp=1;m.teamDamage=m.team[0].dealt=m.max-1;
     const t=reload(s);assert.ok(B.turn(G,t));const b=t.bonds;
     assert.equal(b.raid.status,1);assert.equal(b.raid.turn,30);

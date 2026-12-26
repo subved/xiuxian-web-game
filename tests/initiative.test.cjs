@@ -157,6 +157,7 @@ test('流火散钱的单轮阴钱盾在后手施放后，能抵挡下一击且�
 test('后手凝露护盾在随后的两轮抵挡伤害，第三轮即使有余量也会失效',()=>{
   const s=raid(2,[2]),m=s.bonds.raid;
   treasure(s,1,1);
+  delete m.legend.omens; // Isolate the two-round shell from the new sixth-round hit.
   m.turn=3;m.charge=2; // 第五轮合击抵消天威，保留足够盾量以检查到期时间。
   next(s);
   assert.ok(m.magic.kit.echo.shell>0);

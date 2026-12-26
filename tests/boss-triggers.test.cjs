@@ -58,6 +58,7 @@ test('八位首领的血线绝招占用第 8 或 18 轮时跳过固定杀招，�
   for(const id of B.worldIds)for(const t of [8,18]){
     const s=setup(id,[]),m=s.bonds.raid;
     for(const u of m.team)u.hp=u.max=1e8;
+    delete m.legend.omens; // Stage only the original threshold and strike.
     m.turn=t-2;
     const hp=Math.floor(m.max*.64);
     m.team[0].dealt=m.teamDamage=m.hp-hp;m.hp=hp;

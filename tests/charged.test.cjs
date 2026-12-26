@@ -58,6 +58,7 @@ test('八位首领在第 7、17 轮按战况预告，读档后锁定名单与轻
     [5,'刹那千年',[2,0],20],[6,'九霄劫雷',all,10]
   ])for(const turn of [8,18]){
     const s=fight(id,[0,1,5]),m=s.bonds.raid;
+    delete m.legend.omens; // No intervening rounds in this lock-on fixture.
     m.turn=turn-2;
     for(const [i,u] of m.team.entries()){
       u.dealt=[10,500,300,100][i];u.hp=[6,9,3,7][i]*1e6;
@@ -138,7 +139,7 @@ test('蓄势保护也适用于固定杀招，压低招式伤害但保留常规�
 
 test('第 8 轮优先杀招，第 9 轮天威，余招延至第 10 轮；合击可直接取消杀招',()=>{
   for(const combo of [false,true]){
-    const s=fight(1),m=s.bonds.raid;m.turn=4;
+    const s=fight(1),m=s.bonds.raid;delete m.legend.omens;m.turn=4;
     lower(m);tick(s);m.charge=3;
     assert.ok(tick(s).technique.blocked);
     assert.equal(m.moves.echo.due,8);
