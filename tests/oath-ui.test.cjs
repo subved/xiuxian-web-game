@@ -84,6 +84,7 @@ for(const [kind,id] of [[0,6],[4,2]]){
   test((kind===4?'七宿':'世界首领')+'独立展示半血绝招，命中前不提前泄露伤害，命中后回到原定行动',()=>{
     const {m,get,round,details}=replay(kind,id);
     const panel=get('.yBurst'),rule=B.halfMove(kind,id);
+    assert.equal(get('#yFightInfo').classList.contains('yRaidBreak'),kind===0);
     assert.ok(!get('.yHalf').hidden&&panel.hidden);
     assert.doesNotMatch(get('#yFightInfo').textContent,/快进|速攻|遁走|破阵/);
     assert.ok(details().includes(B.halfGuide(kind,id)));
@@ -117,6 +118,7 @@ for(const [kind,id] of [[0,6],[4,2]]){
 }
 test('旧局没有半血线、额外招式或过期提示',()=>{
   const {get,round,details}=replay(0,6,true);
+  assert.ok(!get('.yRaidBreak'));
   assert.ok(get('.yHalf').hidden);
   round(a=>assert.notEqual(a.kind,'burst'));
   assert.doesNotMatch(details(),/半血绝招|破阵|遁走/);
@@ -131,6 +133,14 @@ for(const old of [false,true])test((old?'旧战重击':'首领专属技能')+'�
     for(const u of m.team)Object.assign(u,{hp:1e7,max:1e7,atk:1,def:0,guard:0});
   });
   const cue=get('#yOmen'),panel=get('.yBurst'),ticker=get('.yRaidTicker');
+  const signals=get('.yRaidBreak .yWorldField > .ySignals'),stage=get('.yWorldField > #allianceStage');
+  assert.ok(signals&&stage);
+  function checkField(){
+    assert.ok(get('.ySignals')===signals&&get('#allianceStage')===stage);
+    assert.ok(signals.parentNode===stage.parentNode&&signals.contains(get('.yMoment')));
+    assert.ok(cue.parentNode===signals&&panel.parentNode===signals);
+  }
+  checkField();
   assert.match(cue.textContent,old?/未达标追加 20%/:/未达标 · 全队 20%/);
   assert.equal(cue.textContent.includes(B.specialText(8)),!old);
   const order=[];
@@ -141,6 +151,7 @@ for(const old of [false,true])test((old?'旧战重击':'首领专属技能')+'�
       order.push('封招');
     }
     if(step.kind!=='heavy')return;
+    checkField();
     assert.ok(!panel.hidden&&cue.hidden&&get('.yOrder').hidden);
     assert.match(panel.textContent,old?/未破重击.*血月狼潮/s:/专属技能.*血月狼潮/s);
     assert.doesNotMatch(ticker.textContent,/被打断|封招成功|半血绝招/);
@@ -156,10 +167,13 @@ for(const old of [false,true])test((old?'旧战重击':'首领专属技能')+'�
     }
   });
   assert.deepEqual(order,['封招','追加']);
+  checkField();
   assert.equal(cue.hidden,false);assert.ok(panel.hidden);
   assert.ok(cue.textContent.includes('全队追加损血 '+m.legend.omens.records[0].lost));
   if(!old)assert.ok(cue.textContent.includes(B.effectText(m,m.legend.omens.records[0])));
-  round();round();
+  round();checkField();
+  assert.ok(cue.hidden&&panel.hidden);
+  round();checkField();
   assert.equal(cue.hidden,old);
   if(!old)assert.match(cue.textContent,/第 11 轮.*血月狼潮.*全队 15%/);
 });

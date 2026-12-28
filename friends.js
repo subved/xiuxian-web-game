@@ -1673,7 +1673,7 @@ function create({G,read,travelPanel,travelScene,markSection,allyNeeds,btn,popup,
       const title=slot<0?'首领':slotName(m.team[slot]);
       return `<span data-slot="${slot}" aria-label="${title} 身法 ${speed}">${title}</span>`;
     }).join('');
-    return `<div id="yFightInfo" class="yUI yRaid">
+    return `<div id="yFightInfo" class="yUI yRaid${!hunt&&m.legend?.omens?' yRaidBreak':''}">
       <div class="yRaidHead">
         <div class="yRaidNav">${act('page','‹ 收起',hunt?8:4)}<h2>${hunt?'七宿悬赏':'万界会猎'}</h2>${btn('home','回洞府','yBtn')}</div>
         <div class="yRaidTitle"><h3>${name}</h3><small${hunt&&m.cap===B.huntRounds?' id="yHuntPower"':''}>${hunt?'每日悬赏':m.drill?'免费试阵':'正式挑战'}</small><b id="yRound"></b></div>
@@ -1681,14 +1681,16 @@ function create({G,read,travelPanel,travelScene,markSection,allyNeeds,btn,popup,
         <div class="yHealth"><strong></strong><small hidden></small><span></span></div>
       </div>
       <div class="yWorldField">
-        <div class="yMoment" aria-live="polite" aria-atomic="true">
-          <div id="yTell" hidden><strong></strong><span></span></div>
-          <div class="yCurrent"><strong></strong><span></span></div>
-          <b></b>
-        </div>
-        <div id="yOmen" aria-live="polite" aria-atomic="true" hidden></div>
-        <div class="yBurst" role="status" aria-atomic="true" hidden>
-          <b></b><strong></strong><span></span><small></small>
+        <div class="ySignals">
+          <div class="yMoment" aria-live="polite" aria-atomic="true">
+            <div id="yTell" hidden><strong></strong><span></span></div>
+            <div class="yCurrent"><strong></strong><span></span></div>
+            <b></b>
+          </div>
+          <div id="yOmen" aria-live="polite" aria-atomic="true" hidden></div>
+          <div class="yBurst" role="status" aria-atomic="true" hidden>
+            <b></b><strong></strong><span></span><small></small>
+          </div>
         </div>
         <div id="allianceStage" class="yStage yWorldStage" role="img" aria-label="与${name}交战">山海入画中…</div>
         <small class="yObstacle" hidden></small>

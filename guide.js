@@ -299,6 +299,9 @@ window.YunGuide=function({G,s,n},topic){
 
 // Newest first. Keep these player-facing notes in the client pack, outside the save and the launch script.
 window.YunGuide.releases=[
+  ['20.136','世界首领 · 稳定战斗画面',
+    '破招预告、进度和专属技能在固定区域显示。提示切换时，战场不再忽大忽小，首领与队伍也不会突然换边。',
+    '实战与试阵同步生效。旋转设备后，画面仍会适应新的屏幕方向。'],
   ['20.135','世界首领 · 破招与专属技能',
     '第 6、11、15、20、24、28 轮判定破招。出招前两轮满足任一条件即可化解，破招成功不增伤。',
     '未破招时，八位首领各自施放一次专属技能。战前可查效果，战报可看每次判定、实际损血与点名目标。',
