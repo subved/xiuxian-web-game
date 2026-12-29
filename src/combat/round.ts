@@ -1,13 +1,14 @@
-import {startWatch,finishWatch,observeAction,decideBreak,observeLoss,breakName,modernBreak,rateAt,omenView,trialsFor,signatureBreak,prepareBreakArt,extraPercent,freezeSurvivor,effectText,type BreakRecord} from './world-break';
+import {decideBreak,observeLoss,breakName,modernBreak,rateAt,omenView,signatureBreak,prepareBreakArt,extraPercent,freezeSurvivor,effectText,type BreakRecord} from './world-break';
 import {halfMove,halfTargets} from './half-strike';
 import {roster,linkKinds} from '../affinity/roster';
 import {legacyParty,legacyOptional,type Character,type World,type Unit,type Match,type Cast,type Defense} from '../affinity/model';
 import {robeHit,rescue} from './divinity';
 import {borrow,repaid,treasureHit} from './treasure';
-import {ordered,worldOrder,initiative,bossInitiative} from './initiative';
-import {starHit,starStrike,starRebound,stars,huntMove,huntOrder,huntStats,huntRounds,huntPressure,huntRage,huntPunish,huntTarget,huntCheck,ongoingHeroDamage,healing,endHuntRound,type HuntCheck} from './hunt';
-import {howlBonus,rootStrike,rootExposure,liftMark,syncRoots,worldContact,worldHit,prepareWorld,type WorldAction} from './world-patterns';
-import {worldDefense,stageRaise} from './world';
+import {ordered,initiative} from './initiative';
+import {starStrike,starRebound,huntMove,huntRounds,huntRage,huntPunish,huntTarget,ongoingHeroDamage,healing,type HuntCheck} from './hunt';
+import {howlBonus,rootStrike,rootExposure,liftMark,syncRoots,worldHit,prepareWorld,type WorldAction} from './world-patterns';
+import {raidFor,raidOrder,raidFormat,type RaidBoss} from './raid';
+import {stageRaise} from './world';
 import {bosses,comboName} from './catalog';
 import {companionCast,companionEffect,signaturePercent} from './companion';
 import {bossMoves,markHealth,chargedMove,aimAt,moveHit,applyMove,thresholds,type Move} from './thresholds';
@@ -63,12 +64,13 @@ function loseHealth(m:Match,d:number,history:History){
   m.hp-=d;
   if(above&&m.hp*2<=m.max){
     if(m.legend?.half===0)history.crossed=true;
-    if(m.kind===4&&m.cap===huntRounds&&m.hp>0)write(m,'半血狂怒 · 首领额外增攻 '+huntRage(m)+'%');
+    if(history.boss?.family==='star'&&m.cap===huntRounds&&m.hp>0)write(m,'半血狂怒 · 首领额外增攻 '+huntRage(m)+'%');
   }
 }
 function hit(m:Match,u:Unit,n:number,history:History,swarm=false,replay=false){
   // One common multiplier for every source, including the opening combo.
-  const bare=m.kind===0&&m.target===0&&m.legend?.phase&&!m.minions;
+  const world=history.boss?.family==='world';
+  const bare=world&&m.target===0&&m.legend?.phase&&!m.minions;
   let d=Math.round(m.hunt?.exposed?n*1.25:bare?n*((100+rootExposure(m))/100):n);
   // Transient siege observer only. Credit actual last hits in attack order,
   // never overkill, companion totals, or unpersisted visual playback events.
@@ -78,7 +80,7 @@ function hit(m:Match,u:Unit,n:number,history:History,swarm=false,replay=false){
   }
   if(m.shield>0){
     const shield=Math.min(d,m.shield);m.shield-=shield;d-=shield;if(m.teamDamage===undefined)u.dealt+=shield;
-    if(m.formation===undefined&&m.kind===0&&m.target===4){
+    if(world&&m.target===4){
       let recoil=Math.round(shield*(m.moves ? .13 : .18));
       if(m.rules===74||m.rules===75){
         // Combo, attack, damage over time and thorns share one recoil budget.
@@ -95,23 +97,23 @@ function hit(m:Match,u:Unit,n:number,history:History,swarm=false,replay=false){
   // Exactly one credit point after adds, shields and overkill, before healing.
   if(m.teamDamage!==undefined)m.teamDamage+=d;
   if(m.formation===1&&d)hurt(m,u,Math.min(u.max*.06,d*.12));
-  if(m.legend&&m.kind===0)worldHit(m,msg=>write(m,msg));
-  else if(m.formation===undefined&&m.kind===0&&m.target===2&&m.phase===0&&m.hp<=m.max*.2){
+  if(m.legend&&world)worldHit(m,msg=>write(m,msg));
+  else if(world&&m.target===2&&m.phase===0&&m.hp<=m.max*.2){
     m.phase=1;m.hp+=Math.round(m.max*.3);write(m,'朱雀涅槃，重燃三成气血');
   }
-  if(m.formation===undefined&&m.kind===0&&m.target===6)m.phase=m.hp<=m.max*.35?2:m.hp<=m.max*.7?1:0;
+  if(world&&m.target===6)m.phase=m.hp<=m.max*.35?2:m.hp<=m.max*.7?1:0;
   const damage=Math.min(m.max,m.teamDamage??(m.max-m.hp));
-  if(m.kind!==4)m.earned=Math.max(m.earned,Math.floor(damage*(m.kind===0&&m.target===8?2:4)/m.max));
+  if(history.boss?.family!=='star')m.earned=Math.max(m.earned,Math.floor(damage*(m.kind===0&&m.target===8?2:4)/m.max));
   if(!replay&&!u.hp&&u.id<0)rescueHero(m,u,history);
   return d;
 }
 
 // Capture deltas in a transient turn event. Never serialize them.
-function snapshot(m:Match){
+function snapshot(m:Match,boss:RaidBoss|undefined){
   const team=m.team.map(u=>({hp:u.hp,damage:u.dealt,taken:u.taken,healed:u.healed,guard:u.guard,revived:u.revived,
     cast:false,hit:false,burstHit:false,recoil:0,reflect:0,protect:0,
     skill:0 as 0|1|2,spell:undefined as number|undefined,name:undefined as string|undefined}));
-  return Object.assign(team,{crossed:false});
+  return Object.assign(team,{crossed:false,boss});
 }
 type History=ReturnType<typeof snapshot>;
 // Each slot stores the number of *future* rounds it must sit out. A missed
@@ -204,8 +206,8 @@ function receive(m:Match,v:Unit,t:number,strike:number,direct:boolean,beforeHero
   return hurt(m,v,strike+(m.combo?0:extra));
 }
 function actInOrder(G:World,s:Character,m:Match,z:number,t:number,history:History,cue:Preview|undefined,
-  armed:Move|undefined,frames?:ReturnType<typeof recordActions>){
-  const sorted=ordered(m),q=m.moves,check=huntCheck(m);
+  armed:Move|undefined,check:HuntCheck|undefined,frames?:ReturnType<typeof recordActions>){
+  const sorted=ordered(m),q=m.moves,boss=history.boss;
   // The 65% and 30% charges still warn a round ahead, independently of the half strike.
   const specialAttack=t%3===0||surgeAt(m,t)||!!cue;
   let afterBoss=false;
@@ -272,7 +274,7 @@ function actInOrder(G:World,s:Character,m:Match,z:number,t:number,history:Histor
   if(omens?.halfDue&&!fixedSpecial(m,t))interrupt();
   const allies=alive(m),prior=legacyParty(m);
   const ids=m.team.map(u=>u.id);
-  const slots=sorted?(m.kind===4?huntOrder(m.target,ids):worldOrder(z,ids)).map(a=>a.slot):m.team.map((_,i)=>i);
+  const slots=sorted?raidOrder(m.kind,m.target,ids).map(a=>a.slot):m.team.map((_,i)=>i);
   // An ally already down at the opening of this round cannot gain a turn
   // from a revive. A late seal affects the next enemy action, never the last.
   for(const u of allies)if(u.response?.seal)seal(u);
@@ -388,9 +390,10 @@ function actInOrder(G:World,s:Character,m:Match,z:number,t:number,history:Histor
     const book=(m.magic??m.archived)!;
     const debt=u.id<0&&book.kit?.echo?.owed;
     if(u.id<0){
-      if(m.target===6&&(check||m.legend&&m.kind===4))ongoing=ongoingHeroDamage(m);
+      if(m.target===6&&(check||m.legend&&boss?.family==='star'))ongoing=ongoingHeroDamage(m);
       cast=G.raidCast(book,u,m.hp,m.max,special,{
-        turn:t,frozen,afterBoss,shield:m.shield,rage:m.phase>0,def:m.hunt?huntStats(m.hunt.realm,m.target,m.cap).def:m.rules===75?worldDefense(z):Math.round(m.power*.9),
+        turn:t,frozen,afterBoss,shield:m.shield,rage:m.phase>0,
+        def:boss&&m.rules===raidFormat.rules?boss.stats(m.hunt?.realm??0,m.cap).def:Math.round(m.power*.9),
         boss:m.kind!==3&&m.kind!==siegeKinds.wave,elite:false,move:specialAttack||(!sorted&&!!chargedMove(m))
       });
       if(afterBoss&&u.hp)u.response={guard:cast.guard,reflect:cast.reflect,thorns:cast.thorns};
@@ -451,14 +454,7 @@ function actInOrder(G:World,s:Character,m:Match,z:number,t:number,history:Histor
       if(entry.cast)write(m,user(u)+' · '+entry.name);
     }
     const dealt=hit(m,u,dmg*(1+aura+(m.weaken?.2:0)),history,u.plan===1);
-    observeAction(m,entry.cast,dealt);
-    if(dealt&&m.legend&&z>=0)worldContact(m,entry.cast,msg=>write(m,msg));
-    if(ongoing&&dealt&&m.kind===4&&m.target===6&&m.legend)m.legend.aux=1;
-    if(check&&dealt){
-      starHit(m,check,afterBoss,entry.cast,dealt);
-      if(afterBoss)check.late=true;else check.early=true;
-      if(ongoing)check.dot=true;
-    }
+    boss?.contact(m,entry.cast,dealt,afterBoss,ongoing,check,msg=>write(m,msg));
     if(debt&&!repaid(book.kit,u.hp,u.max,!m.hp)){
       u.hp=0;
       write(m,'借命已尽 · 未能还命');
@@ -469,14 +465,14 @@ function actInOrder(G:World,s:Character,m:Match,z:number,t:number,history:Histor
   const first=alive(m)[0];
   if(m.hp&&first&&(m.poison||m.burn)){
     const dealt=hit(m,first,m.max*((m.poison?.015:0)+(m.burn?.018:0)),history);
-    if(dealt&&m.kind===4&&m.target===6&&m.legend)m.legend.aux=1;
+    if(dealt&&boss?.family==='star'&&m.target===6&&m.legend)m.legend.aux=1;
     if(check&&dealt)check.dot=true;
     if(m.poison)m.poison--;if(m.burn)m.burn--;
     frames?.add('status',-3);
     interrupt();
   }
   if(!sorted)enemyTurn();
-  return {stop,cast,technique,chargeMove,check};
+  return {stop,cast,technique,chargeMove};
 }
 // A second, independent hit uses the shield that remains after the main
 // action. Count only this hit in the break report and its own reflection.
@@ -487,7 +483,7 @@ function extraBlow(m:Match,record:BreakRecord,history:History,aura:number,defens
   for(const [slot,u] of m.team.entries()){
     if(!u.hp)continue;
     const entry=history[slot]!,hero=u.id<0,guard=hero&&defense?defense.guard:1-entry.protect;
-    const early=hero&&bossInitiative(m.target)>initiative(u.id);
+    const early=hero&&history.boss!.speed>initiative(u.id);
     const rate=(base+(art?extraPercent(m,record,slot):0))/100*(m.weaken?.77:1)*(1-aura)*(m.ward?.96:1);
     const lost=receive(m,u,t,u.max*rate*guard,true,early);
     entry.hit=true;
@@ -507,8 +503,8 @@ function extraBlow(m:Match,record:BreakRecord,history:History,aura:number,defens
 }
 function retaliate(m:Match,z:number,t:number,aura:number,protector:Unit|undefined,history:History,cast?:Defense,move?:Move,action?:ChargeMove,check?:HuntCheck,pattern?:WorldAction,verdict?:BreakRecord){
   const live=alive(m),strong=t%3===0;
-  const hunt=m.kind===4&&m.cap===huntRounds;
-  const pressure=hunt?huntPressure(t,m.hp,m.max,m):m.rules!==undefined&&z>=0?(t>=11?30:t>=6?15:0):0;
+  const hunt=history.boss?.family==='star'&&m.cap===huntRounds;
+  const pressure=history.boss?.pressure(m)??0;
   if(!hunt&&pressure&&(t===6||t===11))write(m,'首领威压 · 攻击提高 '+pressure+'%');
   if(z===0&&!pattern){
     if(t%4===1)m.minions=Math.round(m.max*.045);
@@ -590,7 +586,7 @@ function retaliate(m:Match,z:number,t:number,aura:number,protector:Unit|undefine
       strike=Math.max(strike,heavy*mitigation);
       history[slot]!.hit=true;
     }
-    const beforeHero=v.id<0&&ordered(m)&&(m.hunt?stars[m.target]!.speed:bossInitiative(z))>initiative(v.id);
+    const beforeHero=v.id<0&&ordered(m)&&history.boss!.speed>initiative(v.id);
     const lost=receive(m,v,t,strike,history[slot]!.hit,beforeHero,extra,check);
     if(verdict&&!verdict.broken)verdict.lost+=lost;
     if(check&&lost&&m.target===2)check.wounded=true;
@@ -653,11 +649,11 @@ function retaliate(m:Match,z:number,t:number,aura:number,protector:Unit|undefine
 
 export function resolveRound(G:World,s:Character,m:Match,capture=false){
   const cue=preview(m);
-  const t=++m.turn,z=m.kind===0&&m.formation===undefined?m.target:-1;
+  const boss=raidFor(m),log=(msg:string)=>write(m,msg);
+  const t=++m.turn,z=boss?.family==='world'?boss.id:-1;
   if(m.formation===0&&t>1&&t%3===1){m.shield=Math.round(m.max*.14);write(m,'玄壁重铸')}
-  if(m.kind===4&&m.cap===huntRounds&&(t===11||t===21))write(m,'星宿怒意 · 轮次增攻 +'+huntPressure(t)+'%');
-  startWatch(m);
-  const start=m.hp,phase=m.phase,history=snapshot(m);
+  const check=boss?.openRound(m,log);
+  const start=m.hp,phase=m.phase,history=snapshot(m,boss);
   m.combo=m.charge>=3;m.event=0;
   // Only a move already announced on the previous turn may resolve.
   // Natural surges have priority. A burst crossing both gates queues both.
@@ -666,15 +662,12 @@ export function resolveRound(G:World,s:Character,m:Match,capture=false){
   if(q?.lock)delete q.lock;
   const prior=q?.reached??0;
   const before=m.teamDamage;
-  const frames=capture&&m.rules===75&&(z>=0||m.kind===4)?recordActions(m,history):undefined;
-  const {stop,cast,technique,chargeMove,check}=actInOrder(G,s,m,z,t,history,cue,armed,frames);
-  if(z>=0&&m.legend?.omens){
-    finishWatch(m,history,before!,stop);
-    if(trialsFor(m).some(r=>r===t+3)&&m.hp&&alive(m).length)
-      write(m,breakName(m)+'蓄势 · 第 '+(t+1)+' 至 '+(t+2)+' 轮破招，第 '+(t+3)+' 轮未破'+(signatureBreak(m)?'发动专属技能':'全队重击'));
-    const last=frames?.steps[frames.steps.length-1];
-    if(last)last.view=actionView(m);
-  }
+  const frames=capture&&boss&&m.rules===raidFormat.rules?recordActions(m,history):undefined;
+  const {stop,cast,technique,chargeMove}=actInOrder(G,s,m,z,t,history,cue,armed,check,frames);
+  if(before!==undefined)boss?.afterActions?.(m,history,before,stop,log);
+  // Update the last real action instead of playing an extra boss animation.
+  const last=frames?.steps[frames.steps.length-1];
+  if(last&&boss?.afterActions&&m.legend?.omens)last.view=actionView(m);
   // Only a live official challenge can teach the furnace an enemy art.
   // A rapid kill counts even before the first scheduled move.
   if(z>=0&&!m.drill&&(!m.hp||m.legend?.half===t||!stop&&(t%3===0||z===5&&t%4===0||armed&&!m.combo||cue&&!m.combo)))
@@ -690,13 +683,8 @@ export function resolveRound(G:World,s:Character,m:Match,capture=false){
   if(!stolen&&(armed?.effect!=='delay'||!technique||technique.blocked))m.charge=Math.min(3,m.charge+1);
   write(m,(stop?'封招成功 · ':'')+'敌方气血 '+(m.hp>start?'+':'−')+Math.abs(start-m.hp));
   const finished=!m.hp||!alive(m).length||t>=m.cap;
-  if(m.kind===4){
-    endHuntRound(m,check,finished,msg=>write(m,msg));
-    // Keep the warning or break in the last real action's snapshot. It is
-    // neither an extra strike nor a request to play the boss animation twice.
-    const last=frames?.steps[frames.steps.length-1];
-    if(last)last.view=actionView(m);
-  }
+  boss?.closeRound?.(m,check,finished,log);
+  if(last&&boss?.closeRound)last.view=actionView(m);
   if(q&&q.reached>prior&&!finished){
     if(m.rules===75)write(m,'首领攻势 · 攻击提高至基础的 '+(100+stageRaise(q.reached,m))+'%');
     for(let i=prior;i<q.reached;i++)write(m,'气血降至 '+thresholds[i]+'% · '+bossMoves(z)![i]!.name+'蓄势');
@@ -716,9 +704,7 @@ export function resolveRound(G:World,s:Character,m:Match,capture=false){
       }else if(next?.kind==='echo')write(m,next.name+'余招蓄势 · 半威力，可打断');
     }
   }
-  if(z>=0&&m.legend?.half&&frames?.steps.length){
-    frames.steps[frames.steps.length-1]!.view=actionView(m);
-  }
+  if(last&&z>=0&&m.legend?.half)last.view=actionView(m);
   const actors=m.team.map((u,i)=>{
     const prev=history[i]!,taken=u.taken-prev.taken;
     return {id:u.id,role:u.role,hp:u.hp,cast:prev.cast,

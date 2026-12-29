@@ -7,9 +7,6 @@ const byRole=[110,85,95,125,115,108,103,106] as const;
 const byBoss=[96,98,105,99,90,108,100,0,97] as const;
 export const initiative=(id:number)=>id<0?100:byRole[roster[id]!.role]!;
 export const bossInitiative=(target:number)=>byBoss[target]!;
-export function worldOrder(target:number,ids:number[]){
-  return orderBySpeed(bossInitiative(target),ids);
-}
 export function orderBySpeed(speed:number,ids:number[]){
   const seats=ids.map((id,slot)=>({slot,speed:initiative(id)}));
   seats.push({slot:-1,speed});

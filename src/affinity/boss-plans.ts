@@ -1,18 +1,15 @@
 import {bonds,type Character} from './model';
 import {roster,strategies} from './roster';
-import {initiative,bossInitiative} from '../combat/initiative';
-import {stars} from '../combat/hunt';
-import {worldIds} from '../combat/world';
+import {initiative} from '../combat/initiative';
+import {raidBoss,raidPlanBit} from '../combat/raid';
 
 // Keep hand-picked strategies intact. Each mode is opt-in and remembered
 // independently; a world rehearsal and its paid fight share the same mode.
-const worldMode=1, huntMode=2;
-const flag=(kind:number)=>kind===0?worldMode:kind===4?huntMode:0;
 export function usesBossPlan(s:Character,kind:number){
-  return !!((s.bonds?.autoPlans??0)&flag(kind));
+  return !!((s.bonds?.autoPlans??0)&raidPlanBit(kind));
 }
 export function setBossPlan(s:Character,kind:number,enabled:boolean){
-  const bit=flag(kind);
+  const bit=raidPlanBit(kind);
   if(!bit||typeof enabled!=='boolean')return false;
   const b=bonds(s),old=b.autoPlans??0;
   const next=enabled?old|bit:old&~bit;
@@ -28,9 +25,9 @@ const defensiveRoles=[1,2,4],breakerRoles=[0,7,6,3],clearerRoles=[0,3,7,6];
 function recommendation(s:Character,kind:number,id:number){
   const party=s.bonds?.party;
   if(!party?.length||!Number.isInteger(id)||!usesBossPlan(s,kind))return;
-  const star=kind===4?stars[id]:undefined;
-  if(!star&&(kind!==0||!worldIds.includes(id)))return;
-  const speed=star?.speed??bossInitiative(id);
+  const boss=raidBoss(kind,id);
+  if(!boss)return;
+  const {speed}=boss;
   const first=(i:number)=>initiative(i)>=speed;
   const role=(i:number)=>roster[i]!.role;
   const pick=(roles:number[])=>{
@@ -51,7 +48,7 @@ function recommendation(s:Character,kind:number,id:number){
     const guard=party.find(i=>first(i)&&defensiveRoles.includes(role(i)))??pick(defensiveRoles);
     return specialist(guard,protectWeak,reason);
   };
-  if(star){
+  if(boss.family==='star'){
     switch(id){
       case 0:case 3:{
         const lead=party.find(first);

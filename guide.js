@@ -299,6 +299,9 @@ window.YunGuide=function({G,s,n},topic){
 
 // Newest first. Keep these player-facing notes in the client pack, outside the save and the launch script.
 window.YunGuide.releases=[
+  ['20.139','统一多人首领战斗',
+    '世界首领与七宿悬赏共用一套多人战斗系统。主角可与 1 至 4 位道友组队，战前查看出手顺序，开战后全程自动战斗。',
+    '两类首领共用战场、行动回放、续战和战报。各自的专属招式、挑战次数和奖励规则保持不变。'],
   ['20.138','七宿悬赏 · 稳定战斗画面',
     '七位首领的破招预警、半血绝招和「七曜天陨」共用固定高度的提示栏。切换提示时，战场大小和队伍站位保持稳定。',
     '收起后续战也沿用这一布局。旋转屏幕时，战场仍会适应新的方向。'],

@@ -70,22 +70,22 @@ const maxHeroReflect=1.25+1.25+.75+.22;
 // or gains affinity while the fight is put away. Older encounters have none
 // of these fields and keep their original rotation through settlement.
 function validArts(m:M.Match){
-  const state=m.bossState;
+  const state=m.bossState,boss=P.raidFor(m);
   for(const u of m.team){
     const r=u.response;
-    if(r!==undefined&&(!r||!P.ordered(m)||!m.turn||P.initiative(u.id)>=(m.kind===4?P.stars[m.target]!.speed:P.bossInitiative(m.target))||
+    if(r!==undefined&&(!r||!P.ordered(m)||!m.turn||!boss||P.initiative(u.id)>=boss.speed||
        !Number.isFinite(r.guard)||r.guard<0||r.guard>1||
        !Number.isFinite(r.reflect)||r.reflect<0||r.reflect>(u.id<0?maxHeroReflect:3)||
        !num(r.thorns,u.id<0?u.max:0)||r.seal!==undefined&&r.seal!==true))return false;
   }
   if(m.team[0]!.arts===undefined)return state===undefined&&m.team.every(u=>u.arts===undefined);
-  if(m.kind===0&&m.formation===undefined){
+  if(boss?.family==='world'){
     if(!state||typeof state!=='object'||Array.isArray(state)||
        Object.keys(state).some(key=>key!=='silence'&&key!=='howl'&&key!=='initiative')||
        state.initiative!==undefined&&state.initiative!==true||
        state.silence!==undefined&&(m.target!==3||typeof state.silence!=='boolean')||
        state.howl!==undefined&&(m.target!==8||!num(state.howl,2)))return false;
-  }else if(m.kind!==4&&state!==undefined)return false;
+  }else if(!boss&&state!==undefined)return false;
   const slots=(m.magic??m.archived)?.active?.length??0;
   return m.team.every(u=>{
     const a=u.arts,hero=u.id===-1;
@@ -100,47 +100,49 @@ function validArts(m:M.Match){
 }
 function validFight(m:M.Match,b:M.Bonds){
   const form=m?.formation;
-  const hunt=m?.kind===4;
-  const currentWorld=!hunt&&(m?.rules===70||m?.rules===74||m?.rules===75);
-  if(currentWorld&&(m.kind!==0||form!==undefined||!m.status&&m.turn>=P.worldRounds))return false;
-  if(form!==undefined&&(!num(form,2)||!m.drill||m.difficulty!==0||m.target!==P.formations[form]!.boss))return false;
-  const cap=hunt?(m.cap===P.oldHuntRounds?P.oldHuntRounds:P.huntRounds):form!==undefined?P.formations[form]!.cap:currentWorld?P.worldRounds:m?.kind===0?15:10;
-  if(!m||!num(m.kind,4)||!num(m.target,hunt?6:m.kind===3?last:m.kind===0?8:7)||(m.kind===0&&!P.worldIds.includes(m.target))||
+  const boss=P.raidFor(m),hunt=boss?.family==='star',world=boss?.family==='world';
+  const current=m?.rules===P.raidFormat.rules;
+  const currentWorld=world&&(current||m.rules===70||m.rules===74);
+  if(current&&!boss||currentWorld&&!m.status&&m.turn>=P.raidFormat.rounds)return false;
+  if(form!==undefined&&(m.kind!==0||!num(form,2)||!m.drill||m.difficulty!==0||m.target!==P.formations[form]!.boss))return false;
+  const cap=form!==undefined?P.formations[form]!.cap:hunt&&m.cap===P.oldHuntRounds?P.oldHuntRounds:
+    currentWorld||current?P.raidFormat.rounds:world?15:10;
+  if(!m||(!boss&&form===undefined&&(!num(m.kind,3,1)||!num(m.target,m.kind===3?last:7)))||
     !num(m.status,3)||!num(m.turn,m.cap)||m.cap!==cap||!num(m.when,b.day)||
     (m.kind===0&&!m.drill&&m.when!==b.worldDay)||(m.kind===3&&!b.people[m.target])||
     !num(m.max)||!m.max||!num(m.hp,m.max)||!num(m.earned,m.kind===3?6:4)||!num(m.event,5)||
     !num(m.charge,3)||!num(m.pair,R.links.length-1,-2)||!num(m.art,24,-1)||!num(m.artifact,9,-1)||
-    !Number.isFinite(m.pet)||m.pet<0||m.pet>1000||!Array.isArray(m.team)||!m.team.length||m.team.length>5||
+    !Number.isFinite(m.pet)||m.pet<0||m.pet>1000||!Array.isArray(m.team)||!m.team.length||m.team.length>P.raidFormat.max||
     m.team[0]?.id!==-1||!num(m.focus,m.team.length-1)||
     !Array.isArray(m.logs)||m.logs.length>48||m.logs.some(x=>typeof x!=='string'||x.length>160))return false;
   if(m.goldPill!==undefined&&m.goldPill!==true)return false;
   if(m.petRestored!==undefined&&(m.petRestored!==true||m.rules!==64||
     m.moves?.style!==4||!m.magic?.kit||m.pet!==m.magic.kit.pet))return false;
-  if(m.teamDamage!==undefined&&(!hunt&&m.kind!==0||form!==undefined||!num(m.teamDamage,16*m.max)))return false;
+  if(m.teamDamage!==undefined&&(!boss||!num(m.teamDamage,16*m.max)))return false;
   if(m.bleed!==undefined&&(m.kind!==0||m.target!==8||!m.bleed||!num(m.bleed.slot,m.team.length-1)||!num(m.bleed.turns,2,1)))return false;
   if(m.kind===0&&m.target===8&&(!m.magic||m.earned>2))return false;
   if(m.magic!==undefined){
     const a=m.magic;
-    if(m.kind===0&&form===undefined){
-      if(m.teamDamage!==m.team.reduce((sum,u)=>sum+(u?.dealt??0),0)||m.team.length<2||
-        m.difficulty!==P.trialLevel||typeof m.drill!=='boolean')return false;
-    }else if(!hunt&&m.rules!==56&&m.rules!==65)return false;
+    if(boss){
+      if(m.team.length<P.raidFormat.min||m.teamDamage!==m.team.reduce((sum,u)=>sum+(u?.dealt??0),0))return false;
+      if(world&&(m.difficulty!==P.trialLevel||typeof m.drill!=='boolean'))return false;
+    }else if(m.rules!==56&&m.rules!==65)return false;
     if(!a||a.balance!==undefined&&!roundedArtsVersion(a.balance)||a.balance!==a.kit?.balance||
       !num(a.sect,4,-1)||!Array.isArray(a.active)||a.active.length>3||
       !a.active.every(i=>num(i,24))||!unique(a.active)||!vec(a.cd,25,10)||!vec(a.factors,25,100000)||
       a.ember!==undefined&&(!a.ember||!num(a.ember.turns,2,1)||!num(a.ember.damage,1e12,1)))return false;
   }
-  if(m.rules!==undefined&&((m.rules!==56&&m.rules!==64&&m.rules!==65&&!currentWorld&&!hunt)||!m.magic))return false;
+  if(m.rules!==undefined&&((m.rules!==56&&m.rules!==64&&m.rules!==65&&!currentWorld&&!current)||!m.magic))return false;
   if(m.phoenix!==undefined&&m.phoenix!==true)return false;
-  if((m.rules===65||currentWorld||hunt)&&!m.magic?.kit)return false;
-  if(currentWorld||m.rules===64||m.rules===65&&m.kind===0&&form===undefined){
+  if((m.rules===65||currentWorld||current)&&!m.magic?.kit)return false;
+  if(currentWorld||m.rules===64||m.rules===65&&world){
     const q=m.moves;
-    if(m.kind!==0||form!==undefined||!q||!num(q.reached,2)||!num(q.used,q.reached)||q.used>m.turn||
+    if(!world||!q||!num(q.reached,2)||!num(q.used,q.reached)||q.used>m.turn||
       !num(q.broken,q.used))return false;
     if(m.rules===64&&(!num(q.style!,4,-1)||!Number.isFinite(q.potency)||q.potency!<0||
       q.potency!>(q.style===0?1.56:q.style===2 ? .096 : q.style===3 ? .34 : 0)))return false;
   }else if(m.moves!==undefined)return false;
-  if(m.peak!==undefined&&(m.kind!==0||form!==undefined||!num(m.peak,m.max)))return false;
+  if(m.peak!==undefined&&(!world||!num(m.peak,m.max)))return false;
   if(m.drill!==undefined||m.difficulty!==undefined||m.tally!==undefined){
     if(m.kind!==0||typeof m.drill!=='boolean'||!num(m.difficulty!,2)||!m.tally||
       !num(m.tally.uses,m.turn)||!num(m.tally.damage)||!num(m.tally.blocked))return false;

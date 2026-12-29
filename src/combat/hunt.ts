@@ -1,7 +1,8 @@
+import {raidFormat} from './raid-format';
 import {legacyBalance,legacyParty,type Match,type Unit} from '../affinity/model';
 import {roster} from '../affinity/roster';
 import {week} from './formation';
-import {initiative,orderBySpeed} from './initiative';
+import {initiative} from './initiative';
 
 export interface HuntFight {realm:number;breaks:number;exposed?:true;mark?:number}
 
@@ -16,11 +17,11 @@ export const stars=[
 ] as const;
 
 // V20.95 saves keep the original 12-round opponent, including shields and defense.
-export const huntRounds=30;
+export const huntRounds=raidFormat.rounds;
 export const oldHuntRounds=12;
 const vitality=[98000,235000,645000,1920000,5100000,13500000,37000000,105000000];
 const attack=[200,530,1280,3060,7350,18300,45000,115000];
-export function huntStats(realm:number,id:number,cap=huntRounds){
+export function huntStats(realm:number,id:number,cap:number=huntRounds){
   const old=cap===oldHuntRounds,base=attack[realm-1]!;
   const scale=id===1?.94:id===4?.99:1;
   // Keep defense independent of offense so an attack increase does not
@@ -29,7 +30,7 @@ export function huntStats(realm:number,id:number,cap=huntRounds){
     power:Math.round(base*(old?1:1.4)),def:Math.round(base*.72)};
 }
 // The last round is a finisher, never a break promising a nonexistent next turn.
-export const huntTrial=(turn:number,cap=huntRounds)=>turn>0&&turn<cap&&turn%3===0;
+export const huntTrial=(turn:number,cap:number=huntRounds)=>turn>0&&turn<cap&&turn%3===0;
 export const huntRage=(m?:Match)=>legacyBalance(m)?50:55;
 export const huntPressure=(turn:number,hp=1,max=1,m?:Match)=>
   (turn>=21?50:turn>=11?25:0)+(hp*2<=max?huntRage(m):0);
@@ -42,7 +43,6 @@ export function huntMove(m:Match,turn:number){
 }
 export const huntHint=(m:Match)=>m.legend?starTell(m).hint:m.target===1?
   '打碎上一轮末生成的护盾，盾量为首领气血上限的 '+(m.cap===oldHuntRounds?4:armorRate(m)/10)+'%。':stars[m.target]!.hint;
-export const huntOrder=(id:number,ids:number[])=>orderBySpeed(stars[id]!.speed,ids);
 
 // The week's variation changes ordinary attacks only. A living tank can
 // still intercept, and the dragon's charged strike always honors its mark.

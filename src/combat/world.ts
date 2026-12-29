@@ -1,3 +1,4 @@
+import {raidFormat} from './raid-format';
 import {legacyBalance,type Match} from '../affinity/model';
 
 // Indexed by realm, shared by first-clear migration, rewards and the forge.
@@ -31,3 +32,21 @@ export function worldLoot(id:number,damage:number,max:number,won=false,first=fal
     shards:Math.floor(dealt*(wolf?2:4)/max)+(units>=4?2:units>=2?1:0)+(bonus&&!wolf?3:0),
     feathers:won?1:0,affinity:won?10:2,first:bonus};
 }
+
+// Older records may contain a normal or extreme encounter already in progress.
+export const healthScale=[1,3,4];
+export const trialLevel=1;
+// Fixed per boss, indexed by the original boss id. The expedition lion
+// is not a world boss. Neither team size nor player power enters this table.
+const fortitude=[2.1,3.4,3.9,5.7,5.1,7.25,9.8,0,2.45];
+export function previousWorldHP(id:number){
+  const base=Math.round(1.099**bossLevel(id)*(id===8?1180:1580+id*75));
+  return Math.round(base*healthScale[trialLevel]!*fortitude[id]!);
+}
+// Independent encounter budgets. Never scale with party size or player stats.
+const vitality=[3.1,4.4,3.65,4.1,3.7,4.5,4.1,1,2.4];
+export const v65WorldHP=(id:number)=>Math.round(previousWorldHP(id)*vitality[id]!);
+// New world fights only. Xuanwu's recurring shield scales with its maximum HP.
+export const worldRounds=raidFormat.rounds;
+const healthPercent=[180,190,205,195,125,195,190,100,220];
+export const worldHP=(id:number)=>Math.round(v65WorldHP(id)*healthPercent[id]!/100);
