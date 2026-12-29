@@ -187,15 +187,39 @@ function resumeClock(){
 // presentation bundle. A single state, dialog and roll survive that handoff.
 const staged=document.currentScript?.hasAttribute('data-launch');
 let mounting=!!staged,pendingAction;
-function save(){
+// Remember only the last successful write. Failed checkpoints must be retried.
+let lastPlain,lastStored,migrated=false;
+function backupCopy(raw){
+  if(raw===lastStored)return raw;
+  // The first backup keeps the exact pre-migration character. Validate it
+  // before touching a good backup, even if another tab has just written it.
+  G.restore(raw);
+  return JSON.parse(raw).yxSave===1?raw:G.packSave(raw);
+}
+function migrateBackup(key){
+  try{
+    const raw=localStorage.getItem(key);
+    if(raw&&JSON.parse(raw).yxSave!==1)localStorage.setItem(key,backupCopy(raw));
+  }catch{/* Leave unreadable or unwritable old backups intact for recovery. */}
+}
+function save(importing=false){
   if(blocked||paused||replayQueue.length)return false;
   try {
-    const raw=localStorage.getItem(KEY),payload=JSON.stringify(s);
-    if(raw===payload&&storedAt&&!lost){storageOK=true;return true}
-    if(raw&&Date.now()-storedAt>30000&&!lost){localStorage.setItem(BACK,raw);storedAt=Date.now()}
-    localStorage.setItem(KEY,payload);lost=false;storageOK=true;
+    const raw=localStorage.getItem(KEY),plain=JSON.stringify(s);
+    if(!importing&&raw===lastStored&&plain===lastPlain&&!lost){storageOK=true;return true}
+    const payload=G.packSave(plain);
+    if(raw&&!lost&&(importing||!storedAt||Date.now()-storedAt>30000)){
+      localStorage.setItem(BACK,backupCopy(raw));storedAt=Date.now();
+    }
+    localStorage.setItem(KEY,payload);
+    lastStored=payload;lastPlain=plain;lost=false;storageOK=true;
+    if(!migrated){
+      migrated=true;
+      migrateBackup(BACK);
+      if(!testing)migrateBackup(KEY+'.beforeCloud');
+    }
   }catch{storageOK=false}
-  if(storageOK)cloud?.saved();
+  if(storageOK&&!importing)cloud?.saved();
   return storageOK;
 }
 function notify(txt,tone='',heading='',durationMs=2300){
@@ -1903,6 +1927,7 @@ function settings(){
     </div>
     ${cloud?'<div class="rule"><span>云端存档</span>'+btn('cloud-open',cloud.status(),'btn smallbtn')+'</div>':''}
     <p class="hint">${storageOK?'进度自动保存在当前浏览器。':'当前环境不能保存进度，请及时导出存档。'} 换设备或清理浏览器前请先备份。</p>
+    <p class="hint">新存档会混淆并校验。旧版进度读取后自动转换，换设备无需密码。</p>
     ${originalSave()!==null?btn('raw-main','导出上次未通过校验的原档','link'):''}
     <div class="actions">${btn('export','导出存档')}${btn('import','导入存档')}${btn('guide','玩法介绍')}</div>
     <footer class="creator">Creator  <strong>SubwayXX</strong></footer>`,'settings');
@@ -1919,26 +1944,33 @@ function guide(topic){
 }
 let pending=null;
 function recovery(){
-  popup('存档保护',`<p>本机进度读取失败（${safe(problem)}）。已暂停自动保存，主档和备份均保留。建议先导出原文件，再导入可用存档或恢复云端历史。</p>
+  popup('存档保护',`<p>本机进度读取失败（${problem==='SAVE_CHECKSUM'?'存档校验未通过':safe(problem)}）。已暂停自动保存，主档和备份均保留。建议先导出原文件，再导入可用存档或恢复云端历史。</p>
     <div class="actions">${badPrimary!==null?btn('raw-main','导出原主档'):''}${badBackup!==null?btn('raw-back','导出原备份'):''}</div>
     <div class="actions">${btn('import','导入存档','btn primary')}${cloud?btn('cloud-open','云端与历史'):''}${btn('resume','重新读取')}</div>
     ${btn('new-save','新建角色','link')}`,'recovery');
   el.querySelector('.cross').hidden=true;
 }
 function exportSave(raw,label=''){
-  if(raw===undefined){save();raw=JSON.stringify(s)}
+  if(raw===undefined){save();raw=G.packSave(JSON.stringify(s))}
   const link=document.createElement('a');
   const url=URL.createObjectURL(new Blob([raw],{type:'application/json'}));
   link.href=url;link.download=(testing?'云岫问仙-试玩-':'云岫问仙-')+label+new Date().toISOString().slice(0,10)+'.json';document.body.append(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),8000);
 }
 function importSave(){
-  popup('导入存档',`<p class="hint">请选择灵根版本导出的 JSON 存档。早期测试档不兼容。确认前不会覆盖当前进度。</p><input id="file" type="file" accept=".json,application/json"><div id="compare"></div>`,'import');
-  $('file').onchange=async e=>{
-    pending=null;$('compare').innerHTML='';const f=e.target.files?.[0];if(!f||f.size>4*1024*1024){notify('请选择正确的存档');return}
+  popup('导入存档',`<p class="hint">请选择灵根版本导出的 JSON 存档。支持新版混淆存档和旧版明文存档，校验通过并确认后才会替换当前进度。</p><input id="file" type="file" accept=".json,application/json"><div id="compare"></div>`,'import');
+  pending=null;
+  const input=$('file'),compare=$('compare');
+  let selection=0;
+  input.onchange=async e=>{
+    const current=++selection;
+    const active=()=>current===selection&&modal==='import'&&input===$('file')&&el.open;
+    pending=null;compare.innerHTML='';const f=e.target.files?.[0];if(!f||f.size>4*1024*1024){notify('请选择正确的存档');return}
     try{
-      pending=G.restore(await f.text());
-      $('compare').innerHTML=`<div class="desc"><strong>${safe(pending.name)} · ${G.rank(pending.lv)}</strong><p>灵石 ${n(pending.stones)}　累计通关 ${n(sum(pending.clears))} 次</p><small>导入会覆盖当前进度。</small></div><div class="actions">${btn('close','取消')}${btn('acceptImport','确认导入','btn primary')}</div>`;
-    }catch(err){notify(err.message==='灵根版本不支持旧版存档'?err.message:'文件无效，已保留当前进度')}
+      const raw=await f.text();
+      if(!active())return;
+      pending=G.restore(raw);
+      compare.innerHTML=`<div class="desc"><strong>${safe(pending.name)} · ${G.rank(pending.lv)}</strong><p>灵石 ${n(pending.stones)}　累计通关 ${n(sum(pending.clears))} 次</p><small>导入会覆盖当前进度。</small></div><div class="actions">${btn('close','取消')}${btn('acceptImport','确认导入','btn primary')}</div>`;
+    }catch(err){if(active())notify(err.code==='SAVE_CHECKSUM'?'存档校验失败，已保留当前进度':err.message==='灵根版本不支持旧版存档'?err.message:'文件无效，已保留当前进度')}
   };
 }
 function feedback(err,text){
@@ -2105,12 +2137,12 @@ function act(a,id,target){
     case 'export':exportSave();break;
     case 'import':importSave();break;
     case 'acceptImport':if(pending){
-      cloud?.unlink();
-      if(blocked){
-        const before=s;s=pending;blocked=false;
-        if(!save()){blocked=true;s=before;notify('导入失败，未能保存');break}
+      const before=s,wasBlocked=blocked;
+      s=pending;blocked=false;
+      if(!save(true)){
+        blocked=wasBlocked;s=before;notify('导入失败，未能保存');break;
       }
-      s=pending;pending=null;
+      cloud?.unlink();pending=null;
       const report=resumeClock();
       openView('home');
       if(!s.sex)showRoles();

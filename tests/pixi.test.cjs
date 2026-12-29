@@ -54,7 +54,7 @@ test('首次试玩复制角色，试战读写、备份与再次进入均不修�
   const p=build(store);await new Promise(setImmediate);
   assert.ok(p.get('#liveArena'));assert.equal(p.get('#fighterName').textContent,'南溪');
   p.advance(190);p.click('#fightSpeed');
-  assert.equal(JSON.parse(store[demo]).speed,3);assert.ok(JSON.parse(store[demo]).kills>0);
+  assert.equal(G.readSave(store[demo]).speed,3);assert.ok(G.readSave(store[demo]).kills>0);
   assert.ok(p.writes.every(k=>k===demo||k===demo+'.backup'));assert.ok(store[demo+'.backup']);
   assert.equal(store[main],raw);assert.equal(store[main+'.backup'],'untouched');
   const next=build(store);assert.equal(next.get('#fightSpeed').textContent,'在线 3 倍');
@@ -64,7 +64,7 @@ test('没有角色时一键进入青竹林 3 倍速实际连战，非演示回�
   const store={},p=build(store);
   p.click('[data-a="trial-new"]');p.advance(40);
   assert.ok(p.get('#liveArena'));assert.equal(p.get('#fightSpeed').textContent,'在线 3 倍');
-  const s=JSON.parse(store[demo]);
+  const s=G.readSave(store[demo]);
   assert.ok(s.sex&&s.repeat&&s.kills>0);assert.equal(store[main],undefined);
   p.click('#testReadout');assert.equal(p.get('#popup').dataset.page,'trial');
   p.click('[data-a="trial-start"]');assert.equal(p.get('#popup').open,false);
@@ -87,7 +87,7 @@ test('切换渲染不重置战斗，帧率分开记录，丢失 WebGL 后立即�
 test('WebGL 不可用时保留真实 Canvas 战斗并明确显示状态',async()=>{
   const store={[main]:role()},p=build(store,'blocked');await new Promise(setImmediate);
   assert.equal(p.frame(300),false);p.advance(40);
-  assert.ok(JSON.parse(store[demo]).kills>0);
+  assert.ok(G.readSave(store[demo]).kills>0);
   assert.equal(p.get('#choose2D').getAttribute('aria-pressed'),'true');
   assert.match(p.get('#engineType').textContent,/已回退/);
   assert.doesNotMatch(src('index.html'),/engine\.js|data-edition="pixi"/);

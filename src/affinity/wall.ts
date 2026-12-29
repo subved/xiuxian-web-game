@@ -1,10 +1,10 @@
-// Campaign state is separate from the 30-turn raid format. A paid encounter
-// and an unread siege share one slot, even when the player leaves the panel.
+// Multiplayer combat is shared. Only the campaign ledger and compact replay
+// are persisted here. An unread defence occupies the same slot as a raid.
 import {bossDay,tick,type Character,type World,type Bonds} from './model';
 import {roster,strategies} from './roster';
 import {week} from '../combat/formation';
-import {simulateSiege,type SiegeResult} from '../combat/siege';
-export {siegeWeeks,siegeBosses,siegeMissions,siegeStats,siegeMoon,siegeDefense} from '../combat/siege';
+import {runSiege,type SiegeResult} from '../combat/siege';
+export {siegeKinds,siegeWeeks,siegeBosses,siegeMissions,siegeStats,siegeMoon,siegeDefense} from '../combat/siege';
 export const wallMarks=['回马','孤骑','寸土','同袍','破阵','血月'] as const;
 export const wallLoot=[[0,0,0,0],[120,80,2,2],[240,140,4,4],[300,180,5,5]] as const;
 export const wallFrameMs=1600;
@@ -151,12 +151,18 @@ function better(a:MoonScore,b:MoonScore){
 export function wallStart(G:WallWorld,s:WallCharacter,aim:number,out:number[],chain=false){
   const b=s.bonds,info=wallInfo(s,G);
   if(!b||info.block||!allowed(b,aim,out,chain))return false;
-  const {w,realm,aid,mob,aidPower,plans,best:prior,gate,array,blade,heroPlan,cleared,slain}=info;
+  const {w,realm,aid,aidPower,plans,gate,array,blade,heroPlan,cleared,slain}=info;
   if(!validRoute(info,cleared,slain))return false;
   const lineup:Lineup={gate,week:info.week,w,team:b.party.slice(),out:out.slice(),aim,chain,hard:true,rules};
   // Resolve once on the chosen loadout. Replay, clock changes and the
   // background worker only advance the cursor through the resulting frames.
-  const result=simulateSiege(G,{...s,bonds:{...b,strategy:plans}},{w,realm,aim,out:lineup.out,aid,aidPower,chain,array,blade,heroPlan});
+  return runSiege(G,{...s,bonds:{...b,strategy:plans}},
+    {w,realm,aim,out:lineup.out,aid,aidPower,chain,array,blade,heroPlan},
+    result=>settleWall(s,b,info,lineup,result));
+}
+function settleWall(s:WallCharacter,b:Bonds,info:ReturnType<typeof wallInfo>,lineup:Lineup,result:SiegeResult){
+  const {w,realm,aid,mob,plans,best:prior,gate,array,blade,heroPlan,cleared,slain}=info;
+  const {aim,out,chain}=lineup;
   const first=gate===cleared&&result.rank>=2;
   const bonus=result.rank===3&&!(slain&(1<<gate))?wallFirstKill:0;
   const newBlades=first?[gate]:[];
@@ -190,7 +196,6 @@ export function wallStart(G:WallWorld,s:WallCharacter,aim:number,out:number[],ch
   const stored=gain.map((v,i)=>Math.min(v,room[i]!));
   if(!equal(stored,gain))j.report.stored=stored;
   s.paths.fruit+=stored[0]!;s.paths.herbs+=stored[1]!;b.medals+=stored[2]!;b.shards+=stored[3]!;
-  return true;
 }
 export function wallFinish(s:Character){
   const r=s.bonds?.wall?.report;

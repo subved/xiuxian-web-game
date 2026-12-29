@@ -19,7 +19,7 @@ test('时间超前的主档优先于备份，恢复时保留剩余药效和回�
   assert.deepEqual(t.run,s.run);assert.equal(t.nextTap,now+5000);
   assert.deepEqual(t.buffs,[0,now,now+60000]);
   assert.deepEqual(t.paths.effects,[now+30000,0,now,0,0]);
-  assert.equal(store[key+'.backup'],raw);
+  assert.equal(JSON.parse(store[key+'.backup']).yxSave,1);assert.equal(JSON.stringify(G.readSave(store[key+'.backup'])),raw);
   assert.deepEqual(reload(t),t);
   p.step(3500);
   assert.equal(p.state().clock,now+3500);assert.ok(p.state().xp>t.xp);
@@ -104,7 +104,7 @@ test('主备损坏或备份缺失，启动、切页和刷新不会写入，只�
 test('备份可读则回退到最近角色，损坏的主档不会轮转到备份',()=>{
   const backup=JSON.stringify(role(58));
   const store={[key]:JSON.stringify({v:2,clock:1234}),[key+'.backup']:backup};
-  const p=ui(store);assert.equal(p.state().lv,58);assert.equal(store[key+'.backup'],backup);
+  const p=ui(store);assert.equal(p.state().lv,58);assert.equal(JSON.parse(store[key+'.backup']).yxSave,1);assert.equal(JSON.stringify(G.readSave(store[key+'.backup'])),backup);
 });
 test('护盾耗尽后反震收尾不会留下已失效的盾或重发战利品',()=>{
   const s=duel(1,5),b=s.run,original=G.X.support;

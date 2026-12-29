@@ -2,16 +2,16 @@ import {bossPlans} from './boss-plans';
 export {bossPlans,usesBossPlan,setBossPlan} from './boss-plans';
 import {openingDelay} from '../combat/companion';
 import {roster,links,strategies} from './roster';
-import {add,bit,bonds,bossDay,type Character,type World,type Unit,type Match,type Friend} from './model';
+import {add,bit,bonds,type Character,type World,type Unit,type Match,type Friend} from './model';
 import {formations,prepare,finishFormation} from '../combat/formation';
 export {formations,formationInfo,floorFor,week,formationStats} from '../combat/formation';
 import {bosses} from '../combat/catalog';
-import {resolveRound,type RoundEvent} from '../combat/round';
+import type {RoundEvent} from '../combat/round';
 import {healthScale} from '../combat/world';
-import {raidBoss,raidFor,raidFormat} from '../combat/raid';
-import {raidLock,openRaid,settleRaid,damageTotal,prize} from './raids';
+import {raidBoss,raidFor,raidFormat,singleRaid} from '../combat/raid';
+import {raidLock,createMatch,openRaid,advanceRaid,settleRaid,prize} from './raids';
 export {damageTotal,progress,raidLoot,prize} from './raids';
-export {raidBoss,raidFor,raidRoster,raidFormat,raidStage,raidOrder,worldOrder,huntOrder} from '../combat/raid';
+export {raidBoss,raidFor,singleRaid,raidRoster,raidFormat,raidStage,raidTimeline,raidOrder,worldOrder,huntOrder} from '../combat/raid';
 export {huntId,huntInfo,pickHunt,huntLoot,huntWeekly,validHunts,validHuntResult} from './hunts';
 export * from '../combat/hunt';
 export * from '../combat/world';
@@ -50,6 +50,7 @@ export function lock(s:Character,kind:number,id:number,drill=false){
     return !p||p.points<100?'成为道友后开放':bit(p.acts,7)?'今日已切磋':'';
   }
   const boss=raidBoss(kind,id);
+  if(boss?.family==='siege')return '请从剑气长城布阵守关';
   if(boss)return raidLock(s,boss,drill);
   if(kind===1||kind===2)return '该历练已结束';
   return kind===0?'未知首领':kind===4?'仅可挑战今日星宿':'未知试炼';
@@ -104,23 +105,20 @@ export function prepareParty(G:World,s:Character,ids:number[],plans:number[]){
   return {team,magic};
 }
 export function begin(G:World,s:Character,kind:number,target:number,legacyLevel=0,drill=false,formation?:number){
-  const boss=raidFor({kind,target,formation});
+  const boss=singleRaid({kind,target,formation});
   const b=bonds(s);
   if(formation!==undefined){
     if(!Number.isInteger(formation)||formations[formation]?.boss!==target||s.paths.floor!==81||
        b.raid||b.wall?.report&&!b.wall.report.seen||!b.party.length||!drill||legacyLevel!==0||kind!==0)return false;
   }else if(!Number.isInteger(legacyLevel)||!healthScale[legacyLevel]||typeof drill!=='boolean'||
     (boss?.family!=='world'&&legacyLevel)||(kind===3&&drill)||lock(s,kind,target,drill))return false;
-  const d=bossDay(s),ids=kind===3?[]:b.party.slice(0,raidFormat.max-1);
+  const ids=kind===3?[]:b.party.slice(0,raidFormat.max-1);
   // Snapshot only the effective plan. Tower formations and friendly
   // matches are never configured by the two boss preferences.
   const plans=boss?bossPlans(s,kind,target):ids.map(i=>b.strategy[i]!);
   const {team,magic}=prepareParty(G,s,ids,plans);
-  const art=s.active[0]??-1;
-  const m:Match={rules:65,magic,kind,target,when:d,turn:0,cap:10,team,hp:0,max:0,power:0,
-    shield:0,minions:0,poison:0,burn:0,charge:0,weaken:0,phase:0,logs:[],status:0,earned:0,first:false,
-    auto:true,focus:0,tactic:0,pair:combo(s,ids),pet:magic.kit!.pet,artifact:s.paths.artifact,combo:false,
-    art,mastery:art<0?0:s.known[art]!,ward:b.partners.reduce((v,m)=>ids.includes(m.id)?Math.max(v,m.pledge+1):v,0),event:0};
+  const ward=b.partners.reduce((v,m)=>ids.includes(m.id)?Math.max(v,m.pledge+1):v,0);
+  const m=createMatch(s,kind,target,team,magic,combo(s,ids),ward);
   if(boss)openRaid(G,s,m,boss,drill);
   else if(formation!==undefined){
     m.difficulty=0;m.drill=true;m.tally={uses:0,damage:0,blocked:0};
@@ -138,7 +136,7 @@ export const nameOf=(m:Match)=>raidFor(m)?.name??(m.formation!==undefined?format
 function settle(s:Character,m:Match){
   const b=bonds(s);if(m.status)return;
   const win=!m.hp;m.status=win?1:2;
-  const boss=raidFor(m);
+  const boss=singleRaid(m);
   if(boss)return settleRaid(s,m,boss);
   if(m.formation!==undefined)return finishFormation(b,m);
   if(m.drill)return;
@@ -151,12 +149,8 @@ function settle(s:Character,m:Match){
 }
 export function turn(G:World,s:Character,legacyManual=false,publish?:(event:RoundEvent)=>void){
   const b=bonds(s),m=b.raid;
-  if(!m||m.status||legacyManual)return false;
-  if(m.teamDamage===undefined&&raidFor(m))m.teamDamage=damageTotal(m);
-  const event=resolveRound(G,s,m,!!publish);
-  if(event.finished)settle(s,m);
-  publish?.(event);
-  return true;
+  if(!m||legacyManual||raidFor(m)?.family==='siege')return false;
+  return advanceRaid(G,s,m,{publish,settle:()=>settle(s,m)});
 }
 export function plan(s:Character,i:number,k:number){
   const b=bonds(s);

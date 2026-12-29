@@ -99,7 +99,7 @@ test('独立栏云档中的神装与旧宠在本机迁移，下一次同步再�
   };
   check(pc.state());assert.equal(svc.writes,1);
   pc.step(300000);await flush();assert.equal(svc.writes,2);
-  check(JSON.parse(svc.head.payload));assert.equal(svc.head.history[0],JSON.stringify(old));
+  assert.equal(JSON.parse(svc.head.payload).yxSave,1);check(G.readSave(svc.head.payload));assert.equal(svc.head.history[0],JSON.stringify(old));
   const phone=device(svc);await phone.open();click(phone,'cloud-download');await confirm(phone);
   check(phone.state());assert.equal(svc.writes,2);
 });
@@ -112,7 +112,7 @@ test('每五分钟写入，另一台设备已更新时不覆盖，历史存档�
   await p.open();assert.match(text(p),/其他进度/);
   click(p,'cloud-history');click(p,'cloud-past');await confirm(p);
   assert.equal(p.state().lv,18);p.step(360000);await flush();
-  assert.equal(svc.writes,3);assert.equal(JSON.parse(svc.head.payload).lv,27);
+  assert.equal(svc.writes,3);assert.equal(G.readSave(svc.head.payload).lv,27);
 });
 test('断网保留本地，恢复时重试。拒绝写备份时绝不替换本机进度',async()=>{
   const svc=fake(),p=device(svc);await send(p);svc.error='unavailable';
@@ -178,4 +178,22 @@ test('旧云档和历史恢复时同样折算灵宠和已镶嵌属性，重读�
     assert.deepEqual(G.restore(JSON.stringify(t)).paths,t.paths);
     await flush();assert.deepEqual(svc.head,original);
   }
+});
+test('无密码云同步只写混淆格式，跨设备恢复旧历史和换档前备份',async()=>{
+  const svc=fake(),prior=JSON.stringify(role(9));
+  await svc.write('owner',0,prior);
+  const p=device(svc,role(27));await send(p);
+  assert.equal(JSON.parse(svc.head.payload).yxSave,1);
+  assert.deepEqual(svc.head.history,[prior]);
+  p.step(310000);await flush();
+  assert.equal(JSON.parse(svc.head.payload).yxSave,1);
+  assert.equal(JSON.parse(svc.head.history[0]).yxSave,1);
+  assert.equal(svc.head.history[1],prior);
+  const q=device(svc,role(13));await q.open();click(q,'cloud-download');await confirm(q);
+  assert.equal(q.state().lv,27);assert.equal(JSON.parse(q.local[key]).yxSave,1);
+  assert.equal(JSON.parse(q.local[key+'.beforeCloud']).yxSave,1);
+  const original=structuredClone(svc.head);
+  await q.open();click(q,'cloud-history');q.click('[data-a=cloud-past][data-id="2"]');await confirm(q);
+  assert.equal(q.state().lv,9);assert.equal(JSON.parse(q.local[key]).yxSave,1);
+  q.step(310000);await flush();assert.deepEqual(svc.head,original);
 });

@@ -529,7 +529,7 @@ root.YunAlliance=function(node,m,sex,bench=false,readActor,onAction,watch){
       event.poses=data.actors.map((a,j)=>({...a,damage:data.kind==='ally'&&j===data.slot?1:0}));
       event.full=!!(data.defeated||data.arts||data.actors.some(a=>a.fall||a.taken));
       event.contact=boss ? .46 : event.full ? .28 : .35;
-      event.last=sequence.index===sequence.steps.length-1;
+      event.last=sequence.timeline.last;
       event.finished=event.last&&sequence.finished;
       event.state=data.before;
       onAction?.(event,data.before);
@@ -546,7 +546,7 @@ root.YunAlliance=function(node,m,sex,bench=false,readActor,onAction,watch){
       room.dirty=true;
     }
     if(elapsed<event.duration)return;
-    const next=sequence.steps[++sequence.index];
+    const next=sequence.timeline.seek();
     if(next)show(next,room.fast,t);
     else{
       sequence=event=undefined;
@@ -563,10 +563,10 @@ root.YunAlliance=function(node,m,sex,bench=false,readActor,onAction,watch){
     dispatch(data,fast){
       if(disposed)return;
       pausedAt=null;room.fast=fast;
-      sequence=raid&&data.steps?.length?{steps:data.steps,index:0,finished:data.finished,
+      sequence=raid&&data.steps?.length?{timeline:B.raidTimeline(data.steps),finished:data.finished,
         lock:planTurn===data.turn-1?planned:undefined}:undefined;
       // The UI pulse can return from a dialog before the renderer does.
-      show(sequence?sequence.steps[0]:data,fast,suspendedAt??now());
+      show(sequence?sequence.timeline.current:data,fast,suspendedAt??now());
     },
     suspend(on){
       if(on){if(suspendedAt===null)suspendedAt=now();return}

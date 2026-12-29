@@ -1,19 +1,19 @@
 import type {Match} from '../affinity/model';
 import {validWorldLegend} from './world-patterns';
-import {raidBoss,raidFor,raidFormat} from './raid';
+import {singleRaid,raidFormat} from './raid';
 
 export function bossTell(m:Match) {
-  if(m.legend)return raidFor(m)?.tell(m);
+  if(m.legend)return singleRaid(m)?.tell(m);
 }
 export function bossGuide(kind:number,id:number,m?:Match){
-  return raidBoss(kind,id)?.guide(id,m)??'';
+  return singleRaid({kind,target:id})?.guide(id,m)??'';
 }
 // A missing record identifies an old, already-open encounter. Never retrofit a
 // new mechanic into it on load. Action views and display speed are transient.
 export function validLegend(m:Match){
   const a=m.legend;
   if(a===undefined)return true;
-  const boss=raidFor(m);
+  const boss=singleRaid(m);
   if(!a||typeof a!=='object'||Array.isArray(a)||m.rules!==raidFormat.rules||!boss||
       !m.bossState?.initiative||m.cap!==raidFormat.rounds||
       a.kind!==boss.legendId||Object.keys(a).length!==(a.half===undefined?4:5)+(a.omens?1:0))return false;

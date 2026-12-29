@@ -1,10 +1,11 @@
-import {bossDay,type Character,type World,type Match,type Magic,type Unit} from '../affinity/model';
+import type {Character,World,Match,Magic,Unit} from '../affinity/model';
 import {combo,prepareParty} from '../affinity/party';
 import {roster} from '../affinity/roster';
-import {resolveRound,siegeKinds} from './round';
+import {advanceRaid,createMatch,openRaid,type Exchange} from '../affinity/raids';
+import {raidBoss} from './raid';
+import {siegeKinds,siegeMissions,siegeBosses,waves} from './siege-catalog';
+export {siegeKinds,siegeMissions,siegeBosses} from './siege-catalog';
 
-export const siegeMissions=['驭兽鼓','悬剑台'] as const;
-export const siegeBosses=['赤鬃熊王','阴司鬼将'] as const;
 export const siegeWeeks=['百兽叩关','悬剑压城'] as const;
 export const siegeMoon={bonus:200,second:4,turns:[6,9]} as const;
 
@@ -24,7 +25,12 @@ export interface SiegeFrame {
   attack:number;beast:boolean; // Total damage to boss this round, whether the three beasts arrived.
   wallHP:number;cast:number;blocked:number;counter:number;swordDamage:number;aidDamage:number;volley:number;
 }
-export type SiegeResult=ReturnType<typeof simulateSiege>;
+export interface SiegeResult {
+  frames:SiegeFrame[];rank:number;kills:number;breach:number;capture:number;second:number;back:number;
+  losses:number[];wallMax:number;armor:number;
+  contributions:{id:number;damage:number;kills:number;taken:number;healed:number}[];
+  support:{damage:number;kills:number;blocked:number};
+}
 
 // Fixed budgets for a five-person party at the local relic dungeon's
 // unlock level. The weights multiply each realm's own (rising) base.
@@ -58,29 +64,21 @@ export function siegeDefense(G:World,s:Character,out:number[],blade=-1){
   const b=s.bonds!,{team}=prepareParty(G,s,b.party,b.party.map(i=>b.strategy[i]!));
   return fortification(team.filter(u=>!out.includes(u.id)),blade);
 }
-const waves=[3,3,2,2,3,1,3,2,1,1,0,0];
 const pct=(hp:number,max:number)=>Math.ceil(hp*100/max);
 const names=(ids:number[])=>ids.map(id=>roster[id]!.name).join('、');
 
-// Each front uses the existing raid rotation. The castle and camp share
-// neither target status nor aura, healing, shields or attack opportunities.
-function lane(s:Character,magic:Magic,team:Unit[],hp:number,power:number):Match{
-  return {rules:65,kind:siegeKinds.commander,target:0,magic,team,when:bossDay(s),turn:0,cap:waves.length,
-    max:hp,hp,power,shield:0,minions:0,poison:0,burn:0,charge:0,weaken:0,phase:0,
-    logs:[],status:0,earned:0,first:false,auto:true,focus:0,tactic:0,pair:-1,
-    pet:magic.kit!.pet,artifact:s.paths.artifact,combo:false,art:-1,mastery:0,ward:0,event:0};
-}
-function fight(G:World,s:Character,m:Match,t:number,tactic:string[],where:string){
+// Keep buffs and combo eligibility local to living participants on this front.
+function defend(s:Character,m:Match,exchange:Exchange,tactic:string[],where:string){
   const living=m.team.filter(u=>u.hp>0).map(u=>u.id);
-  if(!living.length)return;
+  if(!living.length){exchange(m);return}
   // An isolated ally cannot invoke a partnership with someone on the
   // other front. The sole survivor may still be rescued after reunification.
   const hero=living.includes(-1);
   m.pair=combo(s,living,hero);
   m.ward=hero?s.bonds!.partners.reduce((n,v)=>living.includes(v.id)?Math.max(n,v.pledge+1):n,0):0;
   if(living.length<2)m.charge=0;
-  m.turn=t-1;m.logs.length=0;
-  const result=resolveRound(G,s,m);
+  m.logs.length=0;
+  const result=exchange(m)!;
   for(const line of m.logs.slice().reverse()){
     const skill=line.replace(/^第 \d+ 轮 · /,'');
     if(!skill.startsWith('敌方气血'))tactic.push(where+' · '+skill);
@@ -92,7 +90,7 @@ function fight(G:World,s:Character,m:Match,t:number,tactic:string[],where:string
 
 // Compute the complete bounded timeline from one isolated combat snapshot.
 // The owner persists the frames and handles presentation and settlement.
-export function simulateSiege(G:World,s:Character,plan:SiegePlan){
+export function runSiege(G:World,s:Character,plan:SiegePlan,commit:(result:SiegeResult)=>void){
   const {realm,w,aim,out,aid,chain,array=0,blade=-1}=plan,b=s.bonds!,stats=siegeStats(G,realm);
   const {team,magic}=prepareParty(G,s,b.party,b.party.map(i=>b.strategy[i]!));
   const camp=siegeMissions[aim]!,other=siegeMissions[1-aim]!,boss=siegeBosses[w]!;
@@ -102,14 +100,21 @@ export function simulateSiege(G:World,s:Character,plan:SiegePlan){
   const raidAttack=away.reduce((n,u)=>n+u.atk,0);
   const credit=new Map(team.map(u=>[u.id,0]));
   const support={damage:0,kills:0,blocked:0};
-  const gate=lane(s,magic,home,stats.hp,stats.power);
-  let rear=lane(s,{...magic},away,stats.camp,stats.guard);
+  function front(kind:number,id:number,units:Unit[],book:Magic,hp:number){
+    const target=raidBoss(kind,id)!;
+    const m=createMatch(s,kind,id,units,book);
+    openRaid(G,s,m,target);
+    m.max=m.hp=hp;m.power=stats.guard;
+    return m;
+  }
+  const gate=front(siegeKinds.wave,0,home,magic,stats.hp);
+  let rear=front(siegeKinds.camp,aim,away,{...magic},stats.camp);
   const frames:SiegeFrame[]=[];
   // In event order, attribute only actual damage up to the last point of
   // integrity. A finishing salvo must not inflate the post-battle totals.
   const losses=[0,0,0,0,0]; // Foot soldiers, beasts, rain, red moon, commander.
   let capture=0,second=0,back=0,wallHP=wallMax,commander=stats.hp,kills=0,breach=0,blades=blade===3?3:0;
-  for(let t=1;t<=waves.length&&wallHP>0&&commander>0;t++){
+  function objective(t:number,exchange:Exchange){
     const events:string[]=[],tactic:string[]=[];
     const strike=t>=6,beast=t<=9&&t%3===0,rain=t%4===0;
     const next=!!chain&&!!capture&&!second&&t<=8;
@@ -130,11 +135,11 @@ export function simulateSiege(G:World,s:Character,plan:SiegePlan){
           // Retain the very same fighters and their shared charge. Only the
           // target changes, so the new guard starts free of enemy debuffs.
           const charge=rear.charge;
-          rear=lane(s,rear.magic!,away,stats.secondCamp,stats.guard);
+          rear=front(siegeKinds.camp,1-aim,away,rear.magic!,stats.secondCamp);
           rear.charge=charge;
           events.push('奇兵转攻'+other+'。');
         }
-        fight(G,s,rear,t,tactic,'敌后');
+        defend(s,rear,exchange,tactic,'敌后');
         if(!rear.hp){
           if(next)second=t;else capture=t;
           flag='turn';subject=next?'连破两营':camp+'易主';
@@ -154,7 +159,10 @@ export function simulateSiege(G:World,s:Character,plan:SiegePlan){
       gate.poison=gate.burn=gate.weaken=0;
       delete magic.ember;
     }
-    gate.kind=strike?siegeKinds.commander:siegeKinds.wave;
+    if(t===6){
+      gate.kind=siegeKinds.commander;gate.target=w;
+      gate.teamDamage=0;
+    }
     gate.power=strike?stats.power:stats.guard;
     gate.max=strike?stats.hp:pool;gate.hp=strike?commander:pool;
     gate.minions=strike?pool:0;
@@ -176,7 +184,7 @@ export function simulateSiege(G:World,s:Character,plan:SiegePlan){
       return dealt;
     }
     gate.onWaveHit=intercept;
-    fight(G,s,gate,t,tactic,'城头');
+    defend(s,gate,exchange,tactic,'城头');
     const before=commander;
     if(strike)commander=gate.hp;
     function strikeBoss(n:number){
@@ -268,8 +276,11 @@ export function simulateSiege(G:World,s:Character,plan:SiegePlan){
       onDuty:gate.team.slice(1).map(u=>u.id),raidHP:pct(rear.hp,rear.max),next,reinforced:!!capture,moved:!!back,
       strike,tactic:tactic.slice(0,20),life:team.map(u=>pct(u.hp,u.max)),attack:before-commander,beast,
       wallHP,cast,blocked,counter,swordDamage,aidDamage,volley});
+    return !wallHP||!commander;
   }
-  const rank=wallHP?(commander?2:3):frames.length>4?1:0;
-  const contributions=team.map(u=>({id:u.id,damage:u.dealt,kills:credit.get(u.id)!,taken:u.taken,healed:u.healed}));
-  return {frames,rank,kills,breach,capture,second,back,losses,wallMax,armor,contributions,support};
+  return advanceRaid(G,s,gate,{objective,settle(){
+    const rank=wallHP?(commander?2:3):frames.length>4?1:0;
+    const contributions=team.map(u=>({id:u.id,damage:u.dealt,kills:credit.get(u.id)!,taken:u.taken,healed:u.healed}));
+    commit({frames,rank,kills,breach,capture,second,back,losses,wallMax,armor,contributions,support});
+  }});
 }

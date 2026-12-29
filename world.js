@@ -6,7 +6,7 @@
   const rewardDivisor=3;
   const X=(typeof module!=='undefined'&&module.exports?require('./paths.js'):root.YunPaths)(rewardDivisor);
   const Road=typeof module!=='undefined'&&module.exports?require('./road.js'):root.YunRoad;
-  if(typeof module!=='undefined'&&module.exports){require('./dungeon.js');require('./bonds.js')}
+  if(typeof module!=='undefined'&&module.exports){require('./dungeon.js');require('./bonds.js');require('./vault.js')}
   const Bonds=root.YunBonds, Combat=root.YunCombat, Routes=root.YunRoutes, Plans=root.YunPlans;
   const {need,ready}=Road;
   const realms = ['炼气','筑基','金丹','元婴','化神','炼虚','合体','大乘','渡劫'];
@@ -2071,10 +2071,19 @@
       log(s,'仙盟已取消主角强化，返还 '+refund+' 枚勋章。','gold');
     }
   }
+  // Both formats enter the same migration and validation path. A damaged
+  // envelope never falls back to the legacy parser.
+  const packSave=raw=>root.YunVault.pack(raw);
+  function readSave(raw){
+    const data=JSON.parse(raw);
+    if(!data||typeof data!=='object'||!Object.prototype.hasOwnProperty.call(data,'yxSave'))return data;
+    try{return JSON.parse(root.YunVault.open(data))}
+    catch{throw Object.assign(new Error('存档校验失败'),{code:'SAVE_CHECKSUM'})}
+  }
   function restore(raw){
     let s,stage='JSON';
     try{
-      s=JSON.parse(raw);
+      s=readSave(raw);
       stage='MIGRATE';const early=migrateSave(s);
       const firstOres=s.bonds?.victories&&s.bonds.ores===undefined;
       stage='VALIDATE';validateSave(s,early);
@@ -2102,7 +2111,7 @@
       clampLife(s);
       return s;
     }catch(error){
-      error.code='SAVE_'+stage;
+      if(error.code!=='SAVE_CHECKSUM')error.code='SAVE_'+stage;
       throw error;
     }
   }
@@ -2504,7 +2513,7 @@
     roots,grades,affixes,relics,dropOdds,divine,divineCount,rollFate,reroll,refineFate,replaceFate,chooseFate,fateCost,aptitude,bonuses,score,rollRelic,toggleLock,unequip,
     realm,atGate,gates,requirements,breakthrough,chooseRole,startTrial,foe,isBoss,elite,nodeType,special,
     X,startTower,startVow,moveFor,monsterSkills,makeGear,makeRelic,huntRelic,starRelic,starFloor,starOwned,starReady,claimStarRelic,relicInfo,rollMods,modCeiling,clampLife,
-    fresh,restore,syncSavedClock,rate,forecast,practiceStop,instant,breath,log,gain,ascend,breathe,boost,stats,skillFactor,spellHealFactor,spellPreview,price,
+    fresh,restore,packSave,readSave,syncSavedClock,rate,forecast,practiceStop,instant,breath,log,gain,ascend,breathe,boost,stats,skillFactor,spellHealFactor,spellPreview,price,
     forgeCosts,ironCosts,forgeIron,insightCost,forgeRates,forgePity,forgeChance,forgePrice,itemForgePrice,gearById,forgeItem,sellPrice,item,itemName,isBetter,keep,equip,
     canSwapGear,gearPreview,gearAdvice,bestSet,equipAll,recycleList,recycle,previewRecycle,confirmRecycle,forge,craftQuote,craft,consume,doseLimit,reserveDose,returnDoses,join,learn,toggleSkill,claim,lock,monster,start,finish,beat,assist,advance,
     pendingResult,isDungeon,retreat,autoDungeon,battleSpeed,turnMs,setSpeed,setRepeat,settlement};

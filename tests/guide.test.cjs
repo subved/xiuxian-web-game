@@ -254,8 +254,10 @@ test('洞府设置展示与发布版本一致的摘要，更新按版本倒序�
   const versions=records.map(note=>note.querySelector('span').textContent);
   assert.equal(new Set(versions).size,versions.length);
   assert.deepEqual(versions,[...versions].sort((a,b)=>b.localeCompare(a,'en',{numeric:true})));
-  assert.match(current.textContent,/十境同游.*远征选图.*最远秘境.*试跑.*自由选图/s);
+  assert.match(current.textContent,/存档混淆与校验.*本机存档.*导出文件.*云存档.*无需密码.*旧版明文存档.*自动转换.*暂停自动保存/s);
+  assert.match(records[versions.indexOf('V20.142')].textContent,/十境同游.*远征选图.*最远秘境.*试跑.*自由选图/s);
   assert.match(records[versions.indexOf('V20.141')].textContent,/十境同游.*远征.*十站.*回看战报.*独立历练.*神兵/s);
+  assert.match(records[versions.indexOf('V20.140')].textContent,/剑气长城 · 多人战斗.*世界首领.*七宿悬赏.*12 轮.*夺营.*剑阵.*血月轰城.*首斩奖励.*每周补差.*不会重复结算/s);
   assert.match(records[versions.indexOf('V20.139')].textContent,/统一多人首领战斗.*世界首领.*七宿悬赏.*出手顺序.*自动战斗.*续战.*战报.*奖励规则保持不变/s);
   assert.match(records[versions.indexOf('V20.138')].textContent,/七宿悬赏.*稳定战斗画面.*半血绝招.*七曜天陨.*固定高度.*队伍站位.*续战.*旋转屏幕/s);
   assert.match(records[versions.indexOf('V20.137')].textContent,/免费游玩与捐助说明.*洞府设置.*支持作者.*支付宝收款码.*免费的游戏作品.*捐助不会在游戏里带来任何东西/s);

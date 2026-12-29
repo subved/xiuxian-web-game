@@ -28,7 +28,7 @@ function session(start,novice=false,runtime){
     setInterval(fn){interval=fn},clearTimeout(){},setTimeout(fn){pending.push(fn)}
   });
   return {
-    read:()=>JSON.parse(save),node,dialog:node('popup'),
+    read:()=>G.readSave(save),node,dialog:node('popup'),
     tick(ms){now+=ms;interval()},
     visibility(ms,hidden){now+=ms;document.hidden=hidden;events.visibilitychange()},
     externalWrite(){events.storage({key,newValue:'remote'})},

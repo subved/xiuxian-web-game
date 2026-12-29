@@ -26,6 +26,7 @@ function launch(){
 function live(p,round){
   const root=get(p,'#sheet.yBossScreen .wcLive');
   assert.ok(root);
+  assert.equal(root.id,'yFightInfo');assert.equal(root.dataset.raid,'siege');
   assert.equal(get(p,'#sheet.travelSheet,#sheet .travelBody,#allianceStage'),null);
   assert.equal(root.querySelector('#wcFrame .wcStage[data-round]').dataset.round,String(round));
   for(const q of ['.wcGauge','.wcSwords','.wcRoster','.wcBrief','[data-a=y-wall-hub]','[data-a=home]','[data-a=y-wall-skip]'])
@@ -43,11 +44,14 @@ test('长城开战和回放都占满战斗页，五人同屏，逐轮自动推�
   for(const replay of [false,true]){
     if(replay)p.click('wall-replay');
     live(p,1);
+    const stage=get(p,'.wcStage'),skip=get(p,'[data-a=y-wall-skip]');
     const roster=get(p,'.wcRoster').outerHTML;
     assert.match(roster,/云初|主角/);
     for(const id of report.team)assert.ok(roster.includes(B.roster[id].name),B.roster[id].name);
     for(let turn=2;turn<=report.frames.length;turn++){
       p.step(B.wallFrameMs);live(p,turn);
+      assert.equal(get(p,'.wcStage'),stage);
+      assert.equal(get(p,'[data-a=y-wall-skip]'),skip);
     }
     p.step(B.wallFrameMs);finished(p,report,paid);
   }
@@ -73,7 +77,7 @@ test('长城战报切换世界首领试阵再回放，两个全屏战场各自�
   p.click('#sheet .partyBack');p.click('page',4);
   const id=Number(get(p,'.yWorld').dataset.boss);
   p.click('rehearse',id);p.click('sim',id);
-  assert.ok(get(p,'#sheet.yBossScreen #allianceStage.yWorldStage'));
+  assert.ok(get(p,'#sheet.yBossScreen #yFightInfo[data-raid=world] #allianceStage.yWorldStage'));
   assert.equal(get(p,'.wcLive,[data-a=y-wall-skip]'),null);
   watchRaid(p);p.click('finish');
   assert.equal(get(p,'#sheet.yBossScreen,#allianceStage'),null);

@@ -26,7 +26,7 @@ function recommendation(s:Character,kind:number,id:number){
   const party=s.bonds?.party;
   if(!party?.length||!Number.isInteger(id)||!usesBossPlan(s,kind))return;
   const boss=raidBoss(kind,id);
-  if(!boss)return;
+  if(!boss||boss.family==='siege')return;
   const {speed}=boss;
   const first=(i:number)=>initiative(i)>=speed;
   const role=(i:number)=>roster[i]!.role;

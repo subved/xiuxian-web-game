@@ -71,7 +71,7 @@ const maxHeroReflect=1.25+1.25+.75+.22;
 // or gains affinity while the fight is put away. Older encounters have none
 // of these fields and keep their original rotation through settlement.
 function validArts(m:M.Match){
-  const state=m.bossState,boss=P.raidFor(m);
+  const state=m.bossState,boss=P.singleRaid(m);
   for(const u of m.team){
     const r=u.response;
     if(r!==undefined&&(!r||!P.ordered(m)||!m.turn||!boss||P.initiative(u.id)>=boss.speed||
@@ -101,7 +101,7 @@ function validArts(m:M.Match){
 }
 function validFight(m:M.Match,b:M.Bonds){
   const form=m?.formation;
-  const boss=P.raidFor(m),hunt=boss?.family==='star',world=boss?.family==='world';
+  const boss=P.singleRaid(m),hunt=boss?.family==='star',world=boss?.family==='world';
   const current=m?.rules===P.raidFormat.rules;
   const currentWorld=world&&(current||m.rules===70||m.rules===74);
   if(current&&!boss||currentWorld&&!m.status&&m.turn>=P.raidFormat.rounds)return false;

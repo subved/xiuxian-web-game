@@ -1,7 +1,7 @@
 /* 剑气长城 · The battle and its rewards are committed once in Bonds.
    Live playback and replays only read the saved sequence. They never fight again. */
 'use strict';
-window.YunWallUI=function({G,read,btn,notify,safe,n,save,fxPrefs,wallAudio,thumb,team,hub,resume,refresh,active}){
+window.YunWallUI=function({G,raidShell,read,btn,notify,safe,n,save,fxPrefs,wallAudio,thumb,team,hub,resume,refresh,active}){
   const B=G.Bonds,weeks=B.siegeWeeks,camps=B.siegeMissions,bosses=B.siegeBosses;
   const ranks=['未守住首攻','撑过首攻','守至天明','守城斩帅'];
   const feats=['夺鼓后让冲城兽倒戈并守住长城','只派一人，夺营后守住长城','以 1%～10% 城防斩帅','全员留守，撑过第 8 轮或斩帅','连破两营并守住长城','血月围城中守城斩帅'];
@@ -11,7 +11,7 @@ window.YunWallUI=function({G,read,btn,notify,safe,n,save,fxPrefs,wallAudio,thumb
     `<button class="${cls}" data-a="y-wall-${k}" data-id="${id}" aria-pressed="${on}" ${disabled?'disabled':''}>${text}</button>`;
   const name=i=>B.roster[i].name,names=ids=>ids.map(name).join('、');
   const times=(count,fn)=>Array.from({length:count},(_,i)=>fn(i)).join('');
-  let tactic=-1,reportOpen=false,replayTime=null,frameIndex=-1,policyOpen=false,armoryOpen=false;
+  let tactic=-1,reportOpen=false,replayTime=null,timeline=null,policyOpen=false,armoryOpen=false;
   const info=()=>B.wallInfo(read(),G);
   function status(){
     const w=info(),state=w.running?'live':w.pending?'report':undefined;
@@ -360,7 +360,7 @@ window.YunWallUI=function({G,read,btn,notify,safe,n,save,fxPrefs,wallAudio,thumb
       return `<i class="${status}"></i>`;
     })}<span>${charge}</span></div>`;
   }
-  function frame(r,k){
+  function frame(r,k,cap){
     const f=r.frames[k],prefs=fxPrefs(),prior=r.frames[k-1];
     const muted=prefs.reduced,lite=prefs.eco||prefs.quality===0;
     const {tags,order,count}=fronts(r,f);
@@ -385,7 +385,7 @@ window.YunWallUI=function({G,read,btn,notify,safe,n,save,fxPrefs,wallAudio,thumb
         <div class="wcGauge ${f.wall<=30?'wcRisk':''} ${muted?'wcStill':''}" style="--wcImpact:${impact}ms">
           ${gauge('城防',f.wall,prior?.wall??100,wallLabel)}${gauge(bosses[r.w],f.hp,prior?.hp??100,f.strike?f.hp+'%':'第 6 轮临阵')}
         </div>
-        <div class="wcTags"><b>第 ${f.t} / 12 轮</b>${tags}</div>
+        <div class="wcTags"><b>第 ${f.t} / ${cap} 轮</b>${tags}</div>
       </div>
       <div data-round="${f.t}" style="--wcImpact:${impact}ms" role="img" aria-label="第 ${f.t} 轮 · ${safe(f.subject)}${ending?' · '+ending:''}" class="wcStage ${f.t%2?'wcAlt':''} ${lite?'wcLite':''} ${muted?'wcStill':''} ${r.hard?'wcBlood':''} ${!muted&&!lite&&prefs.shake&&loss?'wcHit':''} ${final?'wcLast':''}">
         ${final?`<i class="${f.wall?'wcDawn':'wcRuin'}"></i><strong class="wcOutcome">${ending}</strong>`:''}
@@ -403,16 +403,16 @@ window.YunWallUI=function({G,read,btn,notify,safe,n,save,fxPrefs,wallAudio,thumb
       ${historyFeed(r,k)}`;
   }
   function playback(r,k){
-    frameIndex=k;
+    timeline=B.raidTimeline(r.frames,k);
+    const target=B.raidBoss(B.siegeKinds.commander,r.w);
     const replay=replayTime!==null,prefs=fxPrefs();
     const embers=prefs.reduced||prefs.eco||prefs.quality===0?'':times(9,j=>`<i style="--seed:${j}"></i>`);
     const gate=r.gate===undefined?'剑气长城':B.wallGates[r.gate];
-    return `<div class="yUI yRaid wcLive" data-gate="${r.gate??''}">
-      <div class="yRaidNav">${act('hub','‹ 收起','yBtn')}<h2>${gate}</h2>${btn('home','回洞府','yBtn')}</div>
+    return raidShell({...target,title:gate},act('hub','‹ 收起','yBtn'),nav=>`${nav}
       <div class="wcHorizon" aria-hidden="true">${embers}</div>
-      <div id="wcFrame">${frame(r,k)}</div>
+      <div id="wcFrame">${frame(r,k,target.cap)}</div>
       <div class="wcBar"><small>${replay?'重看战局':r.hard?'血月围城':'守城旧战'} · ${replay?'不重复结算':'全程自动'}</small>
-        ${act('skip',replay?'返回战报 ›':'跳过演出 ›','yBtn')}</div></div>`;
+        ${act('skip',replay?'返回战报 ›':'跳过演出 ›','yBtn')}</div>`,' wcLive',` data-gate="${r.gate??''}"`);
   }
   const threats=['漏兵','冲城兽','剑雨','血月轰城','妖帅震城'];
   function reportPath(r){
@@ -544,24 +544,33 @@ window.YunWallUI=function({G,read,btn,notify,safe,n,save,fxPrefs,wallAudio,thumb
       reportOpen=true;
       if(active()&&B.wallFinish(read()))persist();
     }
-    frameIndex=-1;
+    timeline=null;
     if(!w.locked&&active())wallAudio?.('prepare');
     return reportOpen?report(w):setup(w);
   }
-  // Replace just the stage on every round. The skip target stays under the finger.
+  // Keep the battlefield, navigation and skip target mounted. Only the
+  // actors and impact effects restart when the next recorded turn arrives.
   function pulse(){
     if(!active())return false;
-    if(frameIndex<0)return false;
+    if(!timeline)return false;
     const w=info(),k=replayTime===null?w.step:replayStep();
     const node=document.getElementById('wcFrame');
     if(!node||!w.report||k<0||k>=w.report.frames.length||replayTime===null&&!w.running){
       refresh(true);return true;
     }
-    if(k!==frameIndex){
+    if(k!==timeline.index){
       // Keep the same entry in view when reading back through the desktop log.
       const log=node.querySelector('.wcAnnals>div');
       const anchor=log?.scrollTop>0?log.scrollHeight-log.scrollTop:null;
-      node.innerHTML=frame(w.report,k);frameIndex=k;sound(w,k);
+      const nextFrame=document.createElement('div');
+      const target=B.raidBoss(B.siegeKinds.commander,w.report.w);
+      nextFrame.innerHTML=frame(w.report,k,target.cap);
+      const stage=node.querySelector('.wcStage'),nextStage=nextFrame.querySelector('.wcStage');
+      for(const key of ['class','style','aria-label','data-round'])stage.setAttribute(key,nextStage.getAttribute(key));
+      stage.replaceChildren(...Array.from(nextStage.childNodes));
+      for(const part of ['.wcReadout','.wcGuard','.wcAnnals'])
+        node.querySelector(part).replaceWith(nextFrame.querySelector(part));
+      timeline.seek(k);sound(w,k);
       if(anchor!==null){
         const next=node.querySelector('.wcAnnals>div');
         next.scrollTop=next.scrollHeight-anchor;
@@ -571,13 +580,13 @@ window.YunWallUI=function({G,read,btn,notify,safe,n,save,fxPrefs,wallAudio,thumb
   }
   function leave(){
     silence();
-    tactic=-1;reportOpen=policyOpen=armoryOpen=false;replayTime=null;frameIndex=-1;
+    tactic=-1;reportOpen=policyOpen=armoryOpen=false;replayTime=null;timeline=null;
   }
   function handle(k,id,target){
     if(!active()||target?.isConnected===false)return;
     const s=read(),w=info(),p=s.bonds.party;
     let ok=true,reset=false;
-    if(k==='hub'&&frameIndex>=0)return hub();
+    if(k==='hub'&&!!timeline)return hub();
     if(k==='skip'){
       silence();
       if(replayTime===null&&w.pending){if(B.wallFinish(s))persist()}
@@ -624,5 +633,5 @@ window.YunWallUI=function({G,read,btn,notify,safe,n,save,fxPrefs,wallAudio,thumb
     else persist();
     refresh(reset);
   }
-  return {render,handle,pulse,leave,status,scenery,presenting:()=>frameIndex>=0};
+  return {render,handle,pulse,leave,status,scenery,presenting:()=>!!timeline};
 };

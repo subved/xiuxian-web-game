@@ -16,7 +16,7 @@ function ui(storage,canWrite=()=>true,awayMs=0,cloudClient,fetchStory,timers={})
   const {document,Event}=parseHTML(read('index.html'));
   for(const d of document.querySelectorAll('dialog')){d.showModal=()=>d.open=true;d.close=()=>d.open=false}
   let now=start,loop;
-  try{now=JSON.parse(storage[key])?.clock??start}catch{/* malformed primary for recovery tests */}
+  try{now=G.readSave(storage[key])?.clock??start}catch{/* malformed primary for recovery tests */}
   now+=awayMs;
   const {dotActor,dotEnemy,sheetUrl}=require(path.join(base,'landscape.js')).YunScenery;
   const window={Yun:G,YunScenery:{dotActor,dotEnemy,sheetUrl},addEventListener(){}};
@@ -46,7 +46,7 @@ function ui(storage,canWrite=()=>true,awayMs=0,cloudClient,fetchStory,timers={})
     };
   }
   for(const name of ['elements.js','journey.js','alchemy.js',...(fetchStory?[]:books),'wall-ui.js','duo-questions.js','duo-ui.js','friends.js','guide.js','wild-ui.js','game.js'])vm.runInContext(read(name),ctx);
-  return {document,state:()=>JSON.parse(storage[key]),step(ms=1500){now+=ms;loop()},
+  return {document,state:()=>G.readSave(storage[key]),step(ms=1500){now+=ms;loop()},
     click(name,id=0){
       const q=name.startsWith('#')||name.startsWith('[')?name:'[data-a="y-'+name+'"][data-id="'+id+'"]';
       const target=document.querySelector('#popup '+q)&&document.getElementById('popup').open?

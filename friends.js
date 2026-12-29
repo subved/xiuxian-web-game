@@ -1681,17 +1681,21 @@ function create({G,read,travelPanel,travelScene,markSection,allyNeeds,btn,popup,
   }
   const slotName=u=>u.id<0?'主角':N[u.id].name;
   const titleOf=(m,line,label)=>m.pair===-2?line.replace(/(?:同心共命|同袍协力)发动/,label+'发动'):line;
+  function raidShell({family,title},back,content,classes='',attrs=''){
+    const nav=`<div class="yRaidNav">${back}<h2>${title}</h2>${btn('home','回洞府','yBtn')}</div>`;
+    return `<div id="yFightInfo" class="yUI yRaid${classes}" data-raid="${family}"${attrs}>${content(nav)}</div>`;
+  }
   function raidArena(m){
-    const {name,family,page,title}=B.raidFor(m),hunt=family==='star';
+    const target=B.raidFor(m),{name,family,page}=target,hunt=family==='star';
     const seats=B.ordered(m)?B.raidOrder(m.kind,m.target,m.team.map(u=>u.id)):[];
     const order=seats.map(({slot,speed})=>{
       const title=slot<0?'首领':slotName(m.team[slot]);
       return `<span data-slot="${slot}" aria-label="${title} 身法 ${speed}">${title}</span>`;
     }).join('');
     // Keep the same stage size before, during and after a star's half-HP attack.
-    return `<div id="yFightInfo" class="yUI yRaid${hunt||m.legend?.omens?' yRaidBreak':''}">
+    return raidShell(target,act('page','‹ 收起',page),nav=>`
       <div class="yRaidHead">
-        <div class="yRaidNav">${act('page','‹ 收起',page)}<h2>${title}</h2>${btn('home','回洞府','yBtn')}</div>
+        ${nav}
         <div class="yRaidTitle"><h3>${name}</h3><small${hunt&&m.cap===B.raidFormat.rounds?' id="yHuntPower"':''}>${hunt?'每日悬赏':m.drill?'免费试阵':'正式挑战'}</small><b id="yRound"></b></div>
         <i class="yBar pink yGates"><i></i>${(hunt?[]:B.thresholds).map(v=>`<b style="left:${v}%"></b>`).join('')}<em class="yHalf" hidden></em></i>
         <div class="yHealth"><strong></strong><small hidden></small><span></span></div>
@@ -1724,8 +1728,7 @@ function create({G,read,travelPanel,travelScene,markSection,allyNeeds,btn,popup,
         ${act('details','<span></span><b>战况 ›</b>',0,'yRaidTicker')}
       </div>
       <aside class="yRaidHistory"><h3>战况</h3><div class="yActorNote"></div><div class="yLog"></div>${act('details','查看详情 ›')}</aside>
-      <div class="yControls" hidden></div>
-    </div>`;
+      <div class="yControls" hidden></div>`,hunt||m.legend?.omens?' yRaidBreak':'');
   }
   function starMechanics(m){
     const move=(B.bossTell(m)?.name||B.stars[m.target].move)+' · '+B.huntHint(m);
@@ -2574,7 +2577,7 @@ function create({G,read,travelPanel,travelScene,markSection,allyNeeds,btn,popup,
         <span class="yAllyRanks">${G.rank(from)} <i>→</i> <b>${G.rank(to)}</b></span></span>
     </div>`;
   }
-  const wall=root.YunWallUI?.({G,read,btn,notify,safe,n,save,fxPrefs,wallAudio,thumb,team:()=>nav(3),hub:()=>nav(9),
+  const wall=root.YunWallUI?.({G,raidShell,read,btn,notify,safe,n,save,fxPrefs,wallAudio,thumb,team:()=>nav(3),hub:()=>nav(9),
     resume:()=>nav(7),refresh:(reset=false)=>{changed=true;draw(reset)},active:()=>page===10&&active()});
   return {unread,start,home,worldHome,watchingWorld,handle,draw,leave,pulse,bamboo,showArrival,showAllyBreakthrough,wallPending,watchingWall:()=>page===10&&wall?.presenting()};
 }

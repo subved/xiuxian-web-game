@@ -1,11 +1,12 @@
-import {add,bit,bonds,bossDay,worldRemaining,worldLimit,type Character,type World,type Match} from './model';
+import {add,bit,bonds,bossDay,worldRemaining,worldLimit,type Character,type World,type Match,type Magic,type Unit} from './model';
 import {recallWin} from './memories';
 import {huntId,openHunt,settleHunt} from './hunts';
-import {raidFormat,raidFor,type RaidBoss} from '../combat/raid';
+import {resolveRound,type RoundEvent} from '../combat/round';
+import {raidFormat,raidFor,type RaidBoss,type RaidTarget} from '../combat/raid';
 import {bossLevel,trialLevel,worldIds,worldLoot,victoryId,firstOre} from '../combat/world';
 
-// Activity policy owns admission and rewards only. Both modes use the same
-// saved Match and the same turn / playback pipeline, including a free drill.
+// Single-target admission and payouts. A multi-front defence instead passes
+// its objective and one settlement callback to the same encounter clock.
 interface Activity {
   lock:(s:Character,id:number,drill:boolean)=>string;
   enter:(G:World,s:Character,m:Match,boss:RaidBoss,drill:boolean)=>Pick<Match,'moves'|'hunt'>;
@@ -44,8 +45,23 @@ export function raidLock(s:Character,boss:RaidBoss,drill:boolean){
   return activities[boss.family].lock(s,boss.id,drill)||
     (bonds(s).party.length<raidFormat.min-1?'至少邀请一名挚友上阵':'');
 }
-export function openRaid(G:World,s:Character,m:Match,boss:RaidBoss,drill:boolean){
-  m.rules=raidFormat.rules;m.cap=raidFormat.rounds;
+// The factory is also used when a party splits. Opening another front must
+// never rebuild a participant, reroll a loadout or refresh a cooldown.
+export function createMatch(s:Character,kind:number,target:number,team:Unit[],magic:Magic,pair=-1,ward=0):Match{
+  const art=s.active[0]??-1;
+  return {rules:65,magic,kind,target,when:bossDay(s),turn:0,cap:10,team,hp:0,max:0,power:0,
+    shield:0,minions:0,poison:0,burn:0,charge:0,weaken:0,phase:0,logs:[],status:0,earned:0,first:false,
+    auto:true,focus:0,tactic:0,pair,pet:magic.kit!.pet,artifact:s.paths.artifact,combo:false,
+    art,mastery:art<0?0:s.known[art]!,ward,event:0};
+}
+export function openRaid(G:World,s:Character,m:Match,boss:RaidTarget,drill=false){
+  m.rules=raidFormat.rules;m.cap=boss.cap;
+  if(boss.family==='siege'){
+    // The active wave/camp sets the HP budget. It has no single-boss
+    // charge gates, personal challenge debit or daily damage reward.
+    m.teamDamage=0;
+    return;
+  }
   const activity=activities[boss.family],counters=activity.enter(G,s,m,boss,drill);
   // Preserve the key order of historical JSON replays as well as the values.
   m.teamDamage=0;
@@ -55,6 +71,37 @@ export function openRaid(G:World,s:Character,m:Match,boss:RaidBoss,drill:boolean
   m.legend={kind:boss.legendId,stack:0,phase:0,aux:0,half:0,omens};
   const stats=boss.stats(m.hunt?.realm??0,m.cap);
   m.hp=m.max=stats.hp;m.power=stats.power;
+}
+export type Exchange=(front:Match)=>RoundEvent|undefined;
+interface Battle {
+  settle:()=>void;
+  publish?:(event:RoundEvent)=>void;
+  // Multi-front objectives can replace targets and determine victory after
+  // all exchanges and environmental effects have resolved, once per turn.
+  objective?:(turn:number,exchange:Exchange)=>boolean;
+}
+// One clock and one terminal transition. A foreground duel commits one
+// complete turn per call. A recorded defence drains the same clock at entry.
+export function advanceRaid(G:World,s:Character,lead:Match,battle:Battle){
+  if(lead.status||lead.turn>=lead.cap)return false;
+  do{
+    const t=lead.turn+1;
+    const exchange:Exchange=front=>{
+      if(front.turn>=t)throw new Error('同一战线不能在一轮内重复行动');
+      front.turn=t-1;
+      // Even an empty gate must receive the current wave and siege damage.
+      if(battle.objective&&!front.team.some(u=>u.hp>0)){front.turn=t;return}
+      if(front.teamDamage===undefined&&raidFor(front))front.teamDamage=damageTotal(front);
+      return resolveRound(G,s,front,!!battle.publish);
+    };
+    const event=battle.objective?undefined:exchange(lead);
+    const finished=battle.objective?battle.objective(t,exchange):event!.finished;
+    if(lead.turn!==t)throw new Error('多人战斗缺少主战线回合');
+    if(finished||t===lead.cap)battle.settle();
+    else if(battle.objective)continue;
+    if(event)battle.publish?.(event);
+    return true;
+  }while(true);
 }
 // An old save records only its best health loss. Retain that as the
 // opening balance; from then on count actual HP damage from all sources.

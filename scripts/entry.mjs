@@ -83,14 +83,14 @@ export async function packEntry(page,shared){
   const skin=await emit('style','css',css,styles);
   const entries=[...page.matchAll(/<script defer src="([\w.-]+\.js)\?[^"]+"><\/script>/g)].map(m=>m[1]);
   // Keep the sample worker standalone. Resolve the opt-in SDK from the document.
-  const separate=new Set(['orchestra.js','timbres.js','training-sfx.js','soundscape.js','cloud.js']);
+  const separate=new Set(['orchestra.js','timbres.js','training-sfx.js','soundscape.js','vault.js','cloud.js']);
   const core=shared.map(name=>name+'.js');
   const client=entries.filter(f=>!core.includes(f)&&!separate.has(f)&&f!=='game.js');
   assert.deepEqual(entries.filter(f=>core.includes(f)),core);
   assert.equal(entries.at(-1),'game.js');
   const bundle=async (name,files)=>emit(name,'js',(await Promise.all(files.map(read))).join('\n;\n'),files);
   const model=await bundle('model',core),ui=await bundle('client',client);
-  const launch=await bundle('launch',['cloud.js','game.js']);
+  const launch=await bundle('launch',['vault.js','cloud.js','game.js']);
   const timbres=await bundle('timbres',['timbres.js']);
   const sound=await bundle('sound',['orchestra.js','training-sfx.js','soundscape.js']);
   const worker=await read('settlement.worker.js');

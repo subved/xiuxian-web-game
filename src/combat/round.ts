@@ -8,7 +8,7 @@ import type {DuoScene} from './duo-scene';
 import {ordered,initiative,orderBySpeed} from './initiative';
 import {starStrike,starRebound,huntMove,huntRounds,huntRage,huntPunish,huntTarget,ongoingHeroDamage,healing,type HuntCheck} from './hunt';
 import {howlBonus,rootStrike,rootExposure,liftMark,syncRoots,worldHit,prepareWorld,type WorldAction} from './world-patterns';
-import {raidFor,raidOrder,raidFormat,type RaidBoss} from './raid';
+import {raidFor,raidOrder,raidFormat,type RaidTarget} from './raid';
 import {stageRaise} from './world';
 import {bosses,comboName} from './catalog';
 import {companionCast,companionEffect,signaturePercent} from './companion';
@@ -17,9 +17,6 @@ import {fixedSpecial,surgeAt,preview,impact,strikeDamage,type Preview,type Charg
 export {surgeAt} from './charged';
 export const guardTactic={damage:90,shield:70} as const;
 
-// Before the siege commander arrives, these are ordinary waves.
-// They cannot activate bonuses restricted to enemies of boss rank.
-export const siegeKinds={wave:5,commander:6} as const;
 const write=(m:Match,msg:string)=>{m.logs.unshift('第 '+m.turn+' 轮 · '+msg);if(m.logs.length>48)m.logs.pop()};
 const alive=(m:Match)=>m.team.filter(u=>u.hp>0);
 // A local expedition scene observes the ordinary combat ledger. Neither
@@ -83,7 +80,7 @@ function hit(m:RoundMatch,u:Unit,n:number,history:History,swarm=false,replay=fal
   // Transient siege observer only. Credit actual last hits in attack order,
   // never overkill, companion totals, or unpersisted visual playback events.
   if(swarm&&m.minions>0){
-    const a=Math.min(d,m.minions);m.minions-=a;if(m.teamDamage===undefined)u.dealt+=a;d-=a;
+    const a=Math.min(d,m.minions);m.minions-=a;if(m.teamDamage===undefined||history.siege)u.dealt+=a;d-=a;
     m.onWaveHit?.(u.id,a);
   }
   if(m.shield>0){
@@ -100,7 +97,7 @@ function hit(m:RoundMatch,u:Unit,n:number,history:History,swarm=false,replay=fal
     }
   }
   d=Math.min(m.hp,d);loseHealth(m,d,history);u.dealt+=d;
-  if(m.kind===siegeKinds.wave)m.onWaveHit?.(u.id,d);
+  if(history.siege?.role==='wave')m.onWaveHit?.(u.id,d);
   if(m.moves)markHealth(m);
   // Exactly one credit point after adds, shields and overkill, before healing.
   if(m.teamDamage!==undefined)m.teamDamage+=d;
@@ -118,11 +115,12 @@ function hit(m:RoundMatch,u:Unit,n:number,history:History,swarm=false,replay=fal
 }
 
 // Capture deltas in a transient turn event. Never serialize them.
-function snapshot(m:Match,boss:RaidBoss|undefined){
+function snapshot(m:Match,target:RaidTarget|undefined){
   const team=m.team.map(u=>({hp:u.hp,damage:u.dealt,taken:u.taken,healed:u.healed,guard:u.guard,revived:u.revived,
     cast:false,hit:false,burstHit:false,recoil:0,reflect:0,protect:0,
     skill:0 as 0|1|2,spell:undefined as number|undefined,name:undefined as string|undefined}));
-  return Object.assign(team,{crossed:false,boss});
+  const siege=target?.family==='siege'?target:undefined;
+  return Object.assign(team,{crossed:false,siege,boss:target?.family==='siege'?undefined:target});
 }
 type History=ReturnType<typeof snapshot>;
 // Each slot stores the number of *future* rounds it must sit out. A missed
@@ -289,7 +287,8 @@ function actInOrder(G:World,s:Character,m:RoundMatch,z:number,t:number,history:H
   if(omens?.halfDue&&!fixedSpecial(m,t))interrupt();
   const allies=alive(m),prior=legacyParty(m);
   const ids=m.team.map(u=>u.id);
-  const slots=duo?orderBySpeed(100,ids).map(a=>a.slot):sorted?raidOrder(m.kind,m.target,ids).map(a=>a.slot):m.team.map((_,i)=>i);
+  const order=duo?orderBySpeed(100,ids):sorted||history.siege?raidOrder(m.kind,m.target,ids):undefined;
+  const slots=order?order.filter(a=>duo||sorted||a.slot>=0).map(a=>a.slot):m.team.map((_,i)=>i);
   // An ally already down at the opening of this round cannot gain a turn
   // from a revive. A late seal affects the next enemy action, never the last.
   for(const u of allies)if(u.response?.seal)seal(u);
@@ -411,7 +410,7 @@ function actInOrder(G:World,s:Character,m:RoundMatch,z:number,t:number,history:H
       cast=G.raidCast(book,u,m.hp,m.max,special,{
         turn:t,frozen,afterBoss,shield:m.shield,rage:m.phase>0,
         def:duo?duo.def:boss&&m.rules===raidFormat.rules?boss.stats(m.hunt?.realm??0,m.cap).def:Math.round(m.power*.9),
-        boss:m.kind!==3&&m.kind!==siegeKinds.wave,elite:false,move:specialAttack||(!sorted&&!!chargedMove(m))
+        boss:m.kind!==3&&history.siege?.role!=='wave',elite:false,move:specialAttack||(!sorted&&!!chargedMove(m))
       });
       if(afterBoss&&u.hp)u.response={guard:cast.guard,reflect:cast.reflect,thorns:cast.thorns};
       if(cast.frozen){frames?.add('frozen',slot);continue}
@@ -669,11 +668,12 @@ function retaliate(m:Match,z:number,t:number,aura:number,protector:Unit|undefine
 
 export function resolveRound(G:World,s:Character,m:Match,capture=false){
   const cue=preview(m);
-  const boss=raidFor(m),log=(msg:string)=>write(m,msg);
+  const target=raidFor(m),boss=target?.family==='siege'?undefined:target;
+  const log=(msg:string)=>write(m,msg);
   const t=++m.turn,z=boss?.family==='world'?boss.id:-1;
   if(m.formation===0&&t>1&&t%3===1){m.shield=Math.round(m.max*.14);write(m,'玄壁重铸')}
   const check=boss?.openRound(m,log);
-  const start=m.hp,phase=m.phase,history=snapshot(m,boss);
+  const start=m.hp,phase=m.phase,history=snapshot(m,target);
   m.combo=m.charge>=3;m.event=0;
   // Only a move already announced on the previous turn may resolve.
   // Natural surges have priority. A burst crossing both gates queues both.
@@ -682,7 +682,7 @@ export function resolveRound(G:World,s:Character,m:Match,capture=false){
   if(q?.lock)delete q.lock;
   const prior=q?.reached??0;
   const before=m.teamDamage;
-  const frames=capture&&boss&&m.rules===raidFormat.rules?recordActions(m,history):undefined;
+  const frames=capture&&target&&m.rules===raidFormat.rules?recordActions(m,history):undefined;
   const {stop,cast,technique,chargeMove}=actInOrder(G,s,m,z,t,history,cue,armed,check,frames);
   if(before!==undefined)boss?.afterActions?.(m,history,before,stop,log);
   // Update the last real action instead of playing an extra boss animation.

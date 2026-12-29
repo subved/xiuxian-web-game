@@ -156,7 +156,7 @@ function create({G,read,key,popup,visible,btn,safe,notify,ready,apply,load=sdk,s
   }
   async function put(token,base,manual){
     if(!user||!ready()||!read().sex)fail('save/busy');
-    const payload=JSON.stringify(read()),uid=user.uid,created=read().created;
+    const payload=G.packSave(JSON.stringify(read())),uid=user.uid,created=read().created;
     if(!parse(payload))fail('save/incompatible');
     const result=await client.write(uid,base,payload);
     if(!active(token)||user?.uid!==uid||read().created!==created||!ready())return;
@@ -177,9 +177,9 @@ function create({G,read,key,popup,visible,btn,safe,notify,ready,apply,load=sdk,s
     if(!ready())fail('save/busy');
     const before=read(),historical=slot!==0||undo;
     try{
-      if(before.sex)local().setItem(backup,JSON.stringify(before));
+      if(before.sex)local().setItem(backup,G.packSave(JSON.stringify(before)));
       local().removeItem(tag);
-      local().setItem(key,JSON.stringify(copy));
+      local().setItem(key,G.packSave(JSON.stringify(copy)));
     }catch{fail('save/local')}
     linked=null;milestone=false;slot=0;conflict=false;
     apply(copy);

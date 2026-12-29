@@ -21,7 +21,7 @@ test('正式版按需加载战斗引擎，测试页仅在开发环境提供',asy
     assert.equal(shared.filter(u=>u.endsWith('.js')||u.includes('.js?')).length,5);
     assert.ok(shared.every(u=>u.startsWith('pack/')));
     assert.ok(page.indexOf('pack/launch-')<page.indexOf('pack/client-'));
-    assert.deepEqual(packs[shared.find(u=>u.startsWith('pack/launch-'))],['cloud.js','game.js']);
+    assert.deepEqual(packs[shared.find(u=>u.startsWith('pack/launch-'))],['vault.js','cloud.js','game.js']);
     for(const [file,parts] of Object.entries(packs)){
       assert.ok(shared.includes(file));
       assert.ok(!parts.some(p=>shared.some(u=>u.startsWith(p+'?'))));

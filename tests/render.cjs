@@ -31,7 +31,7 @@ function scene(folder=root,novice=true){
   const get=q=>document.querySelector(q);
   const click=q=>get(q).dispatchEvent(new Event('click',{bubbles:true}));
   click('#hunt');scans=stats=full=0;
-  return {document,click,get,read:()=>JSON.parse(raw),
+  return {document,click,get,read:()=>G.readSave(raw),
     advance(n){for(let i=0;i<n;i++){now+=180;tick()}},
     stats:()=>({ms:now,full,scans,stats})};
 }

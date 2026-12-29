@@ -64,7 +64,7 @@ function setup(fps=60,active,speed=3,withSound=false,partySize=5,{eco=false,redu
   load('game');
   const ctrl=window.YunBattle;ctrl.select('native');
   const scene=()=>ctrl.scenes.current();
-  const state=()=>JSON.parse(storage[main]);
+  const state=()=>G.readSave(storage[main]);
   const click=(name,id=0)=>{
     const q=name.startsWith('#')||name.startsWith('[')?name:'[data-a="y-'+name+'"][data-id="'+id+'"]';
     const el=get('#popup')?.open?get('#popup '+q):get(q);

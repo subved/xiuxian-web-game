@@ -1,6 +1,6 @@
 {
   "name": "yunxiu-wenxian",
-  "version": "20.142.0",
+  "version": "20.143.0",
   "private": true,
   "engines": {
     "node": "^20.19.0 || >=22.12.0"
@@ -21,6 +21,8 @@
     "test:trial": "node tests/gpu/trial.cjs && node tests/gpu/entry.cjs && node tests/gpu/trial.cjs --lab && node tests/gpu/alliance.cjs && node tests/gpu/expressions.cjs"
   },
   "devDependencies": {
+    "@noble/hashes": "2.0.1",
+    "fflate": "0.8.2",
     "firebase": "13.5.1",
     "linkedom": "0.18.12",
     "pixi.js": "8.23.0",
