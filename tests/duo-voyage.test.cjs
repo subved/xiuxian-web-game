@@ -90,7 +90,7 @@ test('固定周题重复试跑不改最佳。下一周沿用旧种子只能试�
 test('组队入口可调预设，重载跳过演出不重复结算，行卷主动拓印及回看',()=>{
   const storage={[key]:JSON.stringify(start())};
   let p=ui(storage);
-  p.click('#nav-party');p.click('duo');p.click('duo-main',4);
+  p.click('#nav-party');p.click('duo');p.click('duo-zone',0);p.click('duo-main',4);
   p.click('duo-edit',2);p.click('duo-route',1);p.click('duo-done');
   p.click('duo-test');p.click('duo-skip');assert.equal(D.book(p.state()).serial,0);
   p.click('duo-back');p.click('duo-depart');
@@ -111,4 +111,62 @@ test('存档写入失败不得保留首胜、神兵事迹或战报',()=>{
   assert.equal(D.book(p.state()).serial,0);
   assert.equal(T.weapon(p.state(),0).stage,2);
   assert.equal(p.document.querySelector('[data-a=y-duo-report]'),null);
+});
+test('远征首屏列出十境，旧版自动保存的青竹林跟随最远，明确选择第一境则记住',()=>{
+  const s=start(),plan=D.prepare(G,s,{zone:0});
+  D.remember(s,plan);
+  const old=D.book(s).plans.expedition;
+  delete old.pick;
+  assert.equal(old.z,0);assert.equal(D.prepare(G,s).z,9);
+  old.z=4;assert.equal(D.prepare(G,s).z,4);
+  old.z=0;
+  const storage={[key]:JSON.stringify(s)};
+  const enter=()=>{
+    const p=ui(storage);p.click('#nav-party');p.click('duo');return p;
+  };
+  const names=p=>p.document.querySelector('.duoMaps .sel span')?.textContent;
+  let p=enter();
+  assert.equal(names(p),'太初雷狱');
+  assert.equal(p.document.querySelectorAll('.duoMaps button').length,10);
+  for(const z of [1,2,3,4,5,6,7,8,9,0]){
+    p.click('duo-zone',z);
+    assert.equal(names(p),G.zones[z].name);
+    assert.ok(p.document.querySelector('.duoCover').textContent.includes(B.duoBosses[z].name));
+    assert.ok(p.document.querySelector('[data-a=y-duo-depart]').textContent.includes(G.zones[z].name));
+  }
+  p.click('duo-tab',1);p.click('duo-tab',0);assert.equal(names(p),'青竹林');
+  p=enter();assert.equal(names(p),'青竹林');
+  p.click('duo-zone',7);p.click('duo-test');p.click('duo-skip');
+  assert.match(p.document.querySelector('.duoCover').textContent,/葬星海/);
+  p=enter();assert.equal(names(p),'葬星海');assert.equal(D.book(p.state()).serial,0);
+  p.click('duo-farthest');p=enter();assert.equal(names(p),'太初雷狱');
+  assert.equal(D.picked(p.state()),-1);
+});
+test('未开秘境不能选，自动选择随首通推进，已选地图不会被周题覆盖',()=>{
+  const s=start();s.clears.fill(0);
+  assert.equal(D.furthest(s),-1);assert.equal(D.selectZone(s,0),false);
+  s.clears[0]=s.clears[1]=1;
+  assert.equal(D.prepare(G,s).z,1);assert.equal(D.selectZone(s,9),false);
+  D.remember(s,D.prepare(G,s));s.clears[2]=1;assert.equal(D.prepare(G,s).z,2);
+  assert.ok(D.selectZone(s,1));s.clears[3]=1;
+  assert.equal(D.prepare(G,s).z,1);assert.equal(D.furthest(s),3);
+  const p=ui({[key]:JSON.stringify(s)});p.click('#nav-party');p.click('duo');
+  assert.equal(p.document.querySelectorAll('.duoMaps button:disabled').length,6);
+  p.click('duo-tab',3);p.click('duo-week',D.week(s));
+  assert.equal(p.document.querySelector('.duoMaps'),null);
+  assert.match(p.document.getElementById('sheet').textContent,/题图固定为/);
+  p.click('duo-normal');
+  assert.equal(p.document.querySelector('.duoMaps .sel span').textContent,'寒月洞');
+  assert.equal(D.picked(p.state()),1);
+});
+test('低境速胜后可携同伴备战最远秘境，不会自动开战或变更奖励',()=>{
+  const p=ui({[key]:JSON.stringify(start())});p.click('#nav-party');p.click('duo');
+  p.click('duo-zone',0);p.click('duo-edit',1);p.click('duo-buddy',20);
+  p.click('duo-main',4);p.click('duo-depart');p.click('duo-skip');
+  const before=D.book(p.state());assert.equal(before.serial,1);assert.equal(before.recent[0].o.id,20);
+  p.click('duo-farther');
+  assert.equal(p.document.querySelector('.duoMaps .sel span').textContent,'太初雷狱');
+  assert.match(p.document.getElementById('sheet').textContent,/许青筠.*焰毒为主/s);
+  const after=D.book(p.state());
+  assert.equal(after.serial,1);assert.deepEqual(after.marks,before.marks);
 });

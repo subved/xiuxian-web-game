@@ -42,6 +42,22 @@ function create(ui){
     return `<div class="duoTabs">${labels.map((t,i)=>btn('tab',t,i,tab===tabs[i]?'sel':'')).join('')}</div>`;
   }
   const cover=(z,tag,name,sub)=>`<header class="duoCover" style="${travelScene(z)}"><small>${tag}</small><b>${name}</b><span>${sub}</span></header>`;
+  function destinations(s,o){
+    if(o.week!==undefined)return card(row(o.week===D.week(s)?'本周题图':'往期题图',
+      '题图固定为'+G.zones[o.z].name+'。普通远征可任选已开放的秘境。',btn('normal','自由选图',0,'main')));
+    const last=D.furthest(s),marks=D.book(s).marks;
+    const tiles=G.zones.map((zone,i)=>{
+      const open=D.knownZone(s,i),active=open&&o.z===i;
+      const state=!open?'未开放':active?'已选':i===last?'最远':marks[i]?'已胜':'可战';
+      return btn('zone','<span>'+zone.name+'</span><small>'+state+'</small>',i,active?'sel':'',!open);
+    }).join('');
+    const follow=last>=0&&D.picked(s)<0&&last===o.z;
+    const top=last<0?'<b>尚未开启</b>':follow?'<b>已选最远秘境</b>':btn('farthest','跟随最远秘境',0,'soft');
+    const hint=last<0?'先到「历练」通关寒月洞，即可选择青竹林和寒月洞。':
+      G.zones.some((_,i)=>!D.knownZone(s,i))?'在「历练」首通对应秘境后，就能在这里选择。':'';
+    return '<section class="duoDestinations">'+heading('选择秘境',top)+
+      '<div class="duoMaps">'+tiles+'</div>'+(hint?'<small>'+hint+'</small>':'')+'</section>';
+  }
   function screen(s,o){
     const long=o.mode==='expedition',solo=o.mode==='solo',esc=o.mode==='escort',weekly=o.week!==undefined;
     const z=o.z,zone=G.zones[z],id=o.id,w=T.weapon(s,id),p=s.bonds.people[id],b=D.book(s);
@@ -53,7 +69,8 @@ function create(ui){
     if(part)return html+editor(s,o);
     const err=D.lock(G,s,o),testErr=D.lock(G,s,o,true);
     const locked=!!err||o.trial;
-    const travel=long&&!weekly?btn('edit','换秘境',0):btn(long?'normal':'tab',long?'普通远征':'回地方志',long?0:2);
+    if(long)html=destinations(s,o)+html;
+    const travel=long?'':btn('tab','回地方志',2);
     const stats=p?G.rank(p.lv)+' · 装备 '+p.gear+' 级 · '+B.strategies[o.plan]:'好感 200 · 读完传记第三章';
     html+=card(row('终点预告',long?boss.desc:esc?'路线已定，途中没有机缘与商人。':boss.rule,travel)+
       (solo?'':row((p?thumb(id):'')+(p?person(id):'邀请道友'),stats,btn('edit','换道友',1)))+
@@ -87,17 +104,13 @@ function create(ui){
     }
     if(err)html+=tip(err+'。');
     if(!solo&&id<0)html+=tray(btn('visit','去仙缘结识道友',0,'main'));
-    html+=`<footer class="duoLaunch">${btn('test','免费试跑',0,'',!!testErr)}${o.trial?'':btn('depart',solo?'独自出发':'一起出发',0,'main',locked)}</footer>`;
+    html+=`<footer class="duoLaunch">${btn('test','免费试跑',0,'',!!testErr)}${o.trial?'':btn('depart',long?'出发 · '+zone.name:solo?'独自出发':'一起出发',0,'main',locked)}</footer>`;
     return html+tip('选好就自动走到底。试跑不留战绩，两种方式都不扣世界首领次数。');
   }
-  const editors=['zone','buddy','plan','cards','bag','treasure'];
+  const editors=['','buddy','plan','cards','bag','treasure'];
   function editor(s,o){
     let html=heading(['选秘境','邀一人同行','临行战术','心仪机缘','密函与拓印','携带秘宝'][editors.indexOf(part)],btn('done','完成 ›',0,'main'));
     const b=D.book(s),long=o.mode==='expedition';
-    if(part==='zone'){
-      return html+G.zones.map((z,i)=>row(z.name+(b.marks[i]?' · 已胜':''),B.duoBosses[i].name,
-        btn('zone',D.knownZone(s,i)?'前往':'未开',i,i===o.z?'sel':''))).join('');
-    }
     if(part==='buddy'){
       const ids=B.roster.map((_,i)=>i).filter(i=>s.bonds.people[i]).sort((a,b)=>Number(D.eligible(s,b))-Number(D.eligible(s,a)));
       return html+tip('上阵需好感 200 且读完传记第三章。这里的搭档不占仙盟队位。')+
@@ -165,7 +178,7 @@ function create(ui){
     return html+G.zones.map(({name},i)=>{
       const m=b.marks[i],print=b.prints[i];
       const seals=m?['双人生还','无秘宝','八轮内','素装','轻舟','故人'].filter((_,k)=>m.seals>>k&1):[];
-      return row(name+(print?' · '+names([print]):''),m?'与'+person(m.first)+'首胜 · '+m.count+' 胜 · 最快 '+m.fast+' 轮<br>'+seals.join(' / ')+'<br>'+S.filter((_,j)=>m.schools>>j&1).join(' · '):'行卷留白',btn('zone','前往',i,'soft'));
+      return row(name+(print?' · '+names([print]):''),m?'与'+person(m.first)+'首胜 · '+m.count+' 胜 · 最快 '+m.fast+' 轮<br>'+seals.join(' / ')+'<br>'+S.filter((_,j)=>m.schools>>j&1).join(' · '):'行卷留白',btn('zone',D.knownZone(s,i)?'前往':'未开',i,'soft',!D.knownZone(s,i)));
     }).join('');
   }
   const lineTitle=f=>'第 '+f.node+' 站 · '+safe(f.name)+(f.turn?'　'+f.turn+' 轮':'');
@@ -189,6 +202,9 @@ function create(ui){
       card(last.hp.map((v,i)=>row(i?person(o.id):'主角',bar(100*v/last.max[i]),n(v)+' / '+n(last.max[i]))).join('')+
         (long?row('终局手牌',names(r.cards)||'尚未取牌'):''));
     if(original)html+=card(row('同一趟行程',safe('原战 · '+D.describe(original)+'　试跑 · '+D.describe(r)),btn('origin','返回原战')));
+    const lastOpen=D.furthest(s);
+    if(long&&r.win&&r.turn<=3&&z<lastOpen&&o.week===undefined)
+      html+=card(row('试试更强的对手','保留搭档和战术，前往'+G.zones[lastOpen].name+'挑战'+B.duoBosses[lastOpen].name+'。',btn('farther','去备战',0,'main')));
     if(!trial&&long&&r.win){
       const ordinary=r.cards.filter(i=>i<=32);
       html+=heading('拓印 · 每境一张')+tip('现有拓印 · '+(names([b.prints[z]])||'未收藏'))+
@@ -285,6 +301,13 @@ function create(ui){
       if(k.startsWith(tab+'-'))(tab==='atlas'?A:T).handle(s,k.slice(tab.length+1),id,ctx(tab));
       return refresh(before!==tab);
     }
+    if(k==='zone'||k==='farthest'||k==='farther'){
+      const source=k==='farther'?opened?.entry.o:tab==='run'?draft:null;
+      if((k==='farther'&&view!=='report')||(source&&(source.mode!=='expedition'||source.week!==undefined)))return;
+      if(!D.selectZone(s,k==='zone'?id:-1))return;
+      go('run',{...source,zone:k==='zone'?id:D.furthest(s),week:undefined,trial:false});
+      return refresh(true);
+    }
     if(k==='skip'&&opened){view='report';return refresh(true)}
     if(k==='faster'&&opened){speed=speed===1?3:1;until=performance.now()+delay();return refresh()}
     if(k==='report'){
@@ -295,7 +318,7 @@ function create(ui){
     if(opened&&view==='report'){
       const r=opened.entry;
       if(k==='back'){
-        if(r.o.mode==='expedition')go('run',{...r.o,week:undefined});
+        if(r.o.mode==='expedition')go('run',r.o);
         else go('atlas');
         return refresh(true);
       }
@@ -314,9 +337,6 @@ function create(ui){
     }
     if(k==='older'){part=part?'':'past';return refresh()}
     if(k==='week'){go('run',{week:id});return refresh(true)}
-    if(k==='zone'&&id>=0&&id<10){
-      go('run',{...(tab==='run'?draft:{}),zone:id,week:undefined});return refresh(true);
-    }
     if(tab!=='run'||!draft||view)return;
     const o=draft;
     if(k==='depart'||k==='test'){

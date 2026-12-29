@@ -84,3 +84,13 @@
   .duoSprite{width:min(28%,26dvh)}
   .duoSprite.enemy.lord{width:min(34%,32dvh)}
 }
+.duoDestinations{margin:0 0 12px}
+.yUI .duoDestinations .yHead{margin:0 0 6px;min-height:36px}
+.yUI .duoDestinations .yHead .yBtn{font-size:.84rem;min-height:34px;padding:4px 8px}
+.duoMaps{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:5px}
+.yUI .duoMaps .yBtn{display:grid;align-content:center;justify-items:center;gap:2px;min-height:50px;padding:5px 0;font-size:clamp(12px,3.65vw,16px);line-height:1.28}
+.yUI .duoMaps small{font:400 .72rem/1.25 var(--sans);color:#486c61}
+.yUI .duoMaps .sel small{color:#ffdf96}
+.yUI .duoMaps :disabled small{color:#5d6f69}
+.yUI .duoDestinations>small{display:block;margin:6px 0;color:#486456;line-height:1.45}
+@media(max-width:355px){.duoMaps{gap:3px}.yUI .duoMaps .yBtn{font-size:12px}}

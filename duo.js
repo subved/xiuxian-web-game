@@ -19,7 +19,24 @@ function eligible(s,id){
   const p=s.bonds?.people?.[id];
   return !!p&&p.points>=200&&p.chapter>=3;
 }
-function knownZone(s,z){return !!s.clears[1]&&(z<2||!!s.clears[z])}
+function knownZone(s,z){return Number.isInteger(z)&&z>=0&&z<10&&!!s.clears[1]&&(z<2||!!s.clears[z])}
+function furthest(s){
+  for(let i=9;i>=0;i--)if(knownZone(s,i))return i;
+  return -1;
+}
+function picked(s){
+  const plan=book(s).plans.expedition;
+  // V20.141 wrote the default zero even when nobody touched the map.
+  // An explicit zero in the new selector is a real choice.
+  const id=plan?.pick??(plan?.z||-1);
+  return knownZone(s,id)?id:-1;
+}
+function selectZone(s,id){
+  if(id===-1?furthest(s)<0:!knownZone(s,id))return false;
+  const plans=write(s).plans;
+  plans.expedition={...plans.expedition,pick:id,z:id<0?furthest(s):id};
+  return true;
+}
 function seedOf(a,b){
   let x=(a|0)^Math.imul(b+1,0x9e3779b1);
   x=Math.imul(x^(x>>>16),0x7feb352d);
@@ -34,7 +51,9 @@ function prepare(G,s,request={}){
   const mode=modes.includes(request.mode)?request.mode:modes[0],long=mode==='expedition';
   const o={...b.plans[mode],...request};
   const currentWeek=week(s),weekly=long&&Number.isInteger(request.week)&&request.week<=currentWeek&&request.week>currentWeek-64;
-  const z=weekly?weeklyZone(request.week):clamp(request.zone??o.z,9);
+  const chosen=long?picked(s):-1;
+  const z=weekly?weeklyZone(request.week):long?
+    clamp(request.zone??request.z,9,chosen<0?Math.max(0,furthest(s)):chosen):clamp(request.zone??o.z,9);
   const ids=B.roster.map((_,i)=>i).filter(i=>eligible(s,i));
   const id=mode==='solo'?-1:request.buddy??(ids.includes(o.id)?o.id:ids.includes(s.duo?.follower)?s.duo.follower:ids[0]??-1);
   const w=id<0?null:T.weapon(s,id);
@@ -69,7 +88,8 @@ function lock(G,s,o,trial=false){
 }
 function remember(s,o){
   const {mode,main,sub,path,risk,heal,hold,prefs,plan,force,imprint,letter,relics,id,z}=o;
-  write(s).plans[mode]={main,sub,path,risk,heal,hold,prefs,plan,force,imprint,letter,relics,id,z};
+  write(s).plans[mode]={main,sub,path,risk,heal,hold,prefs,plan,force,imprint,letter,relics,id,z,
+    ...(mode==='expedition'?{pick:picked(s)}:{})};
 }
 // Share repeated labels, card lists and maximum health across frames. All
 // recorded log lines are original events, independent of future rule changes.
@@ -189,7 +209,7 @@ function valid(s){
     list(b.weeks,52,w=>w&&number(w.week)&&number(w.turn,15)&&Number.isFinite(w.low))&&
     list(b.prints,10,optional(i=>number(i,32,1)))&&list(b.recent,3,record)&&list(b.saved,10,optional(record));
 }
-const moduleApi={valid,prepare,eligible,knownZone,lock,depart,book,remember,pin,records,imprint,compare,packFrames,unpack,
+const moduleApi={valid,prepare,eligible,knownZone,furthest,picked,selectZone,lock,depart,book,remember,pin,records,imprint,compare,packFrames,unpack,
   week,weeklyZone,schools,describe,version};
 root.YunDuo=moduleApi;
 if(typeof module!=='undefined'&&module.exports)module.exports=moduleApi;
