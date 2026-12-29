@@ -84,7 +84,7 @@ for(const [kind,id] of [[0,6],[4,2]]){
   test((kind===4?'七宿':'世界首领')+'独立展示半血绝招，命中前不提前泄露伤害，命中后回到原定行动',()=>{
     const {m,get,round,details}=replay(kind,id);
     const panel=get('.yBurst'),rule=B.halfMove(kind,id);
-    assert.equal(get('#yFightInfo').classList.contains('yRaidBreak'),kind===0);
+    assert.ok(get('#yFightInfo').classList.contains('yRaidBreak'));
     assert.ok(!get('.yHalf').hidden&&panel.hidden);
     assert.doesNotMatch(get('#yFightInfo').textContent,/快进|速攻|遁走|破阵/);
     assert.ok(details().includes(B.halfGuide(kind,id)));
@@ -116,6 +116,34 @@ for(const [kind,id] of [[0,6],[4,2]]){
     assert.doesNotMatch(get('.yControls').textContent,/破阵|遁走/);
   });
 }
+test('七宿共用固定提示栏，半血出招、命中、破招预警和结算始终保留原战场',()=>{
+  for(const [id,star] of B.stars.entries()){
+    const {m,get,round}=replay(4,id,false,m=>{
+      for(const u of m.team)Object.assign(u,{hp:1e7,max:1e7,atk:1000});
+    });
+    const field=get('.yRaidBreak .yWorldField'),stage=get('#allianceStage'),signals=get('.ySignals');
+    assert.ok(field&&stage&&signals,star.name);
+    function check(){
+      assert.ok(get('.yRaidBreak .yWorldField')===field&&get('#allianceStage')===stage);
+      assert.ok(stage.parentNode===field&&signals.parentNode===field);
+      assert.ok(signals.contains(get('#yTell'))&&signals.contains(get('.yBurst')));
+      assert.ok(get('#yOmen').hidden);
+    }
+    check();
+    let seen=0;
+    round(step=>{
+      check();
+      if(step.kind==='burst'){seen++;assert.ok(!get('.yBurst').hidden)}
+    });
+    assert.equal(seen,2,star.name);
+    assert.ok(get('.yBurst').hidden);
+    round();check();assert.ok(!get('#yTell').hidden);
+    round();check();
+    m.team[0].atk=m.max*5;
+    for(let i=0;i<3&&!m.status;i++)round();
+    check();assert.ok(m.status&&!get('.yControls').hidden);
+  }
+});
 test('旧局没有半血线、额外招式或过期提示',()=>{
   const {get,round,details}=replay(0,6,true);
   assert.ok(!get('.yRaidBreak'));

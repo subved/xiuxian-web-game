@@ -299,6 +299,9 @@ window.YunGuide=function({G,s,n},topic){
 
 // Newest first. Keep these player-facing notes in the client pack, outside the save and the launch script.
 window.YunGuide.releases=[
+  ['20.138','七宿悬赏 · 稳定战斗画面',
+    '七位首领的破招预警、半血绝招和「七曜天陨」共用固定高度的提示栏。切换提示时，战场大小和队伍站位保持稳定。',
+    '收起后续战也沿用这一布局。旋转屏幕时，战场仍会适应新的方向。'],
   ['20.137','免费游玩与捐助说明',
     '在「洞府设置」点「支持作者」，可以查看或保存作者本人的支付宝收款码。',
     '《云岫问仙》是免费的游戏作品。是否支持由你决定，捐助不会在游戏里带来任何东西。'],

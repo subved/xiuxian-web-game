@@ -1673,7 +1673,8 @@ function create({G,read,travelPanel,travelScene,markSection,allyNeeds,btn,popup,
       const title=slot<0?'首领':slotName(m.team[slot]);
       return `<span data-slot="${slot}" aria-label="${title} 身法 ${speed}">${title}</span>`;
     }).join('');
-    return `<div id="yFightInfo" class="yUI yRaid${!hunt&&m.legend?.omens?' yRaidBreak':''}">
+    // Keep the same stage size before, during and after a star's half-HP attack.
+    return `<div id="yFightInfo" class="yUI yRaid${hunt||m.legend?.omens?' yRaidBreak':''}">
       <div class="yRaidHead">
         <div class="yRaidNav">${act('page','‹ 收起',hunt?8:4)}<h2>${hunt?'七宿悬赏':'万界会猎'}</h2>${btn('home','回洞府','yBtn')}</div>
         <div class="yRaidTitle"><h3>${name}</h3><small${hunt&&m.cap===B.huntRounds?' id="yHuntPower"':''}>${hunt?'每日悬赏':m.drill?'免费试阵':'正式挑战'}</small><b id="yRound"></b></div>

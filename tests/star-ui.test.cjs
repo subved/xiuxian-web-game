@@ -107,6 +107,7 @@ test('七宿战斗可暂停续战，显示破招预警与奖励补差，读档�
   assert.equal(m.kind,4);assert.equal(m.cap,30);
   assert.deepEqual(m.team.map(u=>u.id),[-1,...s.bonds.party]);
   assert.equal(text(p,'.yRaidNav h2'),'七宿悬赏');
+  assert.ok(get(p,'.yRaidBreak .ySignals'));
   assert.equal(all(p,'.yGates>b').length,0);
   assert.deepEqual(all(p,'.yOrder span').map(el=>+el.dataset.slot),B.huntOrder(h.id,[-1,...s.bonds.party]).map(u=>u.slot));
   p.step(2600);p.step(2600);
@@ -128,6 +129,7 @@ test('七宿战斗可暂停续战，显示破招预警与奖励补差，读档�
   assert.match(text(p,'.yStarScroll'),/返回今日/);
   assert.match(text(p,'.yWorldActions'),/继续战斗/);
   p=ui(store);enter(p);assert.equal(p.state().bonds.raid.turn,2);
+  assert.ok(get(p,'.yRaidBreak .ySignals #yTell'));
   watchRaid(p);
   const {raid,medals,shards}=p.state().bonds;
   assert.equal(medals-s.bonds.medals,raid.huntPrize.medals);
@@ -225,6 +227,7 @@ test('读档后会预告第 28 轮追击和第 30 轮全队重击，旧局不显
   assert.match(text(p,'.yRaidAim'),/破招成功/);
   delete m.hunt.exposed;
   m.turn=29;p=show();
+  assert.ok(get(p,'.yRaidBreak .ySignals #yTell'));
   assert.ok(!get(p,'#yTell').hidden);
   assert.match(text(p,'#yTell'),/七曜天陨.*全队/);
   const old=B.huntStats(h.realm,h.id,12);
