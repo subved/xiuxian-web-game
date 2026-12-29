@@ -124,7 +124,10 @@ window.YunJourney=function({G,wild,read,panel,btn,chip,icon,beast,openView,popup
   }
   function buddyPic(i){
     if(x().pets[i]?.wild)return beast(x().pets[i].wild.mob);
-    return x().pets[i]?.evo?beast(X.pets[i].mob):baby(i);
+    const image=x().pets[i]?.evo?beast(X.pets[i].mob):baby(i);
+    const dye=G.Atlas?.petStyle(read(),i);
+    if(!dye)return image;
+    return image.includes('style="')?image.replace('style="','style="'+dye+';'):image.replace('<i ','<i style="'+dye+'" ');
   }
   function traits(p){
     const [name,key,v]=X.traits[p.trait];

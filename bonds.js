@@ -498,7 +498,7 @@ var YunBuild = (function(exports) {
     }
     b.mail.unshift({ id: ++b.serial, from, kind, stamp, gift, claimed: false });
   }
-  function tick(s, ms) {
+  function tick(s, ms, afterSlice) {
     const b = s.bonds;
     if (!b) return;
     const date = today(s.clock);
@@ -506,15 +506,24 @@ var YunBuild = (function(exports) {
       for (const p of b.people) if (p) p.acts = 0;
       b.day = date;
     }
+    const previous = b.elapsed;
     b.elapsed += ms;
     const elapsed = Math.floor(b.elapsed / timeSlice);
     b.elapsed %= timeSlice;
-    if (!elapsed) return;
+    if (!elapsed) {
+      if (ms) afterSlice == null ? void 0 : afterSlice(ms);
+      return;
+    }
     const members = b.people.flatMap((p, i) => p ? [i] : []);
     for (let step = elapsed - 1; step >= 0; step--) {
       const t = ++b.hours, stamp = s.clock - b.elapsed - step * timeSlice;
       const known = members.filter((i) => b.people[i].met <= stamp);
-      if (!known.length) continue;
+      const duration = step === elapsed - 1 ? timeSlice - previous : timeSlice;
+      if (!known.length) {
+        afterSlice == null ? void 0 : afterSlice(duration);
+        continue;
+      }
+      if (duration > 1) afterSlice == null ? void 0 : afterSlice(duration - 1);
       for (const i of known) {
         const p = b.people[i];
         p.age++;
@@ -542,7 +551,9 @@ var YunBuild = (function(exports) {
         letter(b, i, kind === 3 ? 0 : kind, stamp, (i + t / 4) % 12);
       }
       if (t % 6 === 0) b.gifts[(t / 6 - 1) % 12]++;
+      afterSlice == null ? void 0 : afterSlice(Math.min(duration, 1));
     }
+    if (b.elapsed) afterSlice == null ? void 0 : afterSlice(b.elapsed);
   }
   function canMeet(s, i) {
     const n = roster[i], scene = meetingFor(i);
@@ -1254,32 +1265,32 @@ var YunBuild = (function(exports) {
     if (id === 5) return descriptions[id] + "时轮崩解每点气势提高 " + timeBonus(m) + "% 威力。";
     return (_a2 = descriptions[id]) != null ? _a2 : "";
   }
-  const title = (name, hint, value, hot = false) => ({ name, hint, value, hot });
+  const title$1 = (name, hint, value, hot = false) => ({ name, hint, value, hot });
   const unitName = (u) => u.id < 0 ? "主角" : roster[u.id].name;
   function worldTell(m) {
     var _a2;
     const l = m.legend;
-    if (!l || m.kind !== 0) return title("", "", "");
+    if (!l || m.kind !== 0) return title$1("", "", "");
     const n = l.stack;
     switch (m.target) {
       case 8:
-        return n ? title("血迹追猎", "下次扑击前治疗或留盾", unitName(m.team[n - 1]), true) : title("狼群围猎", "撕咬后护住伤者", ((_a2 = m.bossState) == null ? void 0 : _a2.howl) ? "狼啸 " + m.bossState.howl + " 次" : "寻踪");
+        return n ? title$1("血迹追猎", "下次扑击前治疗或留盾", unitName(m.team[n - 1]), true) : title$1("狼群围猎", "撕咬后护住伤者", ((_a2 = m.bossState) == null ? void 0 : _a2.howl) ? "狼啸 " + m.bossState.howl + " 次" : "寻踪");
       case 0:
-        return n ? title("盘根汲灵", "每轮合计回复 " + rootPercent(m, n) + "% 气血", n + "/3 根", n === 1) : l.phase ? title("根脉断绝", "本体承伤提高 " + rootExposure(m) + "%", "已断根") : title("根脉复苏", "优先清怪可以断根", "待生根");
+        return n ? title$1("盘根汲灵", "每轮合计回复 " + rootPercent(m, n) + "% 气血", n + "/3 根", n === 1) : l.phase ? title$1("根脉断绝", "本体承伤提高 " + rootExposure(m) + "%", "已断根") : title$1("根脉复苏", "优先清怪可以断根", "待生根");
       case 1:
-        return l.phase ? title("凝冰", n === 6 ? "本次寒潮不再冰封" : "招式计两击，六击破冰", n + "/6 击", true) : title("玄海寒潮", "凝冰后连击可破冰", "第 " + (Math.floor(m.turn / 3) + 1) * 3 + " 轮");
+        return l.phase ? title$1("凝冰", n === 6 ? "本次寒潮不再冰封" : "招式计两击，六击破冰", n + "/6 击", true) : title$1("玄海寒潮", "凝冰后连击可破冰", "第 " + (Math.floor(m.turn / 3) + 1) * 3 + " 轮");
       case 2:
-        return l.phase === 2 ? title(n ? "浴火重生" : "涅槃失败", "涅槃只触发一次", "回复 " + n * 10 + "%") : l.phase ? title("三羽涅槃", "打断或抵消天威可熄羽", n + "/3 羽 · 回 " + n * 10 + "%", n === 3 || m.hp * 4 <= m.max) : title("三羽涅槃", "半血开始聚火", "未燃");
+        return l.phase === 2 ? title$1(n ? "浴火重生" : "涅槃失败", "涅槃只触发一次", "回复 " + n * 10 + "%") : l.phase ? title$1("三羽涅槃", "打断或抵消天威可熄羽", n + "/3 羽 · 回 " + n * 10 + "%", n === 3 || m.hp * 4 <= m.max) : title$1("三羽涅槃", "半血开始聚火", "未燃");
       case 3:
-        return l.phase ? title("幽冥领域", "魔尊出手时双方损血", "决战", true) : n ? title("亡魂归途", "封招、打断或抵消天威", n + " 次后回魂", true) : title("噬灵夺魄", "每三轮引来亡魂", "未引魂");
+        return l.phase ? title$1("幽冥领域", "魔尊出手时双方损血", "决战", true) : n ? title$1("亡魂归途", "封招、打断或抵消天威", n + " 次后回魂", true) : title$1("噬灵夺魄", "每三轮引来亡魂", "未引魂");
       case 4:
-        return l.phase ? title("弃甲狂攻", "不再凝盾，攻击全体", "狂暴", true) : n ? title(n === 3 ? "落山在即" : "负山蓄力", m.shield ? "落山前破盾可止重击" : "已破盾，落山时失衡", 4 - n + " 轮后落山", n === 3) : title("玄甲列阵", "凝盾后蓄力三轮", "待凝盾");
+        return l.phase ? title$1("弃甲狂攻", "不再凝盾，攻击全体", "狂暴", true) : n ? title$1(n === 3 ? "落山在即" : "负山蓄力", m.shield ? "落山前破盾可止重击" : "已破盾，落山时失衡", 4 - n + " 轮后落山", n === 3) : title$1("玄甲列阵", "凝盾后蓄力三轮", "待凝盾");
       case 5:
-        return n ? title("窃取光阴", "打断可夺回气势 " + n, l.aux + " 次后释放", true) : title("回溯天轮", "每四轮偷走合击气势", "第 " + (Math.floor(m.turn / 4) + 1) * 4 + " 轮");
+        return n ? title$1("窃取光阴", "打断可夺回气势 " + n, l.aux + " 次后释放", true) : title$1("回溯天轮", "每四轮偷走合击气势", "第 " + (Math.floor(m.turn / 4) + 1) * 4 + " 轮");
       case 6:
-        return l.aux ? title("阴阳双鳞", ["待普攻和招式", "还需招式", "还需普攻", "双鳞已破"][n], l.aux + " 次后吐息", n !== 3) : title("混沌龙息", "变相时唤出阴阳双鳞", ["七成血变相", "三成半血变相", "万雷齐发"][l.phase]);
+        return l.aux ? title$1("阴阳双鳞", ["待普攻和招式", "还需招式", "还需普攻", "双鳞已破"][n], l.aux + " 次后吐息", n !== 3) : title$1("混沌龙息", "变相时唤出阴阳双鳞", ["七成血变相", "三成半血变相", "万雷齐发"][l.phase]);
       default:
-        return title("", "", "");
+        return title$1("", "", "");
     }
   }
   function validWorldLegend(m) {
@@ -2247,7 +2258,7 @@ var YunBuild = (function(exports) {
   }
   const surgeAt = (m, t = m.turn + 1) => !!m.difficulty && t >= 5 && t % 4 === 1;
   const strikeAt = (t) => t === 8 || t === 18;
-  const fixedSpecial = (m, t) => modernBreak(m) && (surgeAt(m, t) || strikeAt(t) || trialsFor(m).some((round) => round === t));
+  const fixedSpecial = (m, t) => modernBreak(m) && (surgeAt(m, t) || strikeAt(t) || trialsFor(m).some((round2) => round2 === t));
   const percentages = { single: 30, pair: 20, all: 10 };
   function strike(name, scope, hint) {
     return { name, scope, hint, percent: percentages[scope] };
@@ -2359,12 +2370,15 @@ var YunBuild = (function(exports) {
     if (m.logs.length > 48) m.logs.pop();
   };
   const alive = (m) => m.team.filter((u) => u.hp > 0);
+  const expeditionScene = /* @__PURE__ */ Symbol("expedition");
   const health = (u) => u.hp / u.max;
   const user = (u) => u.id < 0 ? "你" : roster[u.id].name;
   function heal(m, who, u, n, thaw = true) {
+    var _a2;
     const amount = Math.min(u.max - u.hp, Math.round(n));
     who.healed += amount;
     u.hp += amount;
+    if (amount) (_a2 = m[expeditionScene]) == null ? void 0 : _a2.onHeal(u, amount);
     if (amount && m.kind === 0 && m.target === 8 && m.legend) liftMark(m, u, (msg) => write(m, msg));
     if (thaw) u.frozen = 0;
   }
@@ -2416,7 +2430,9 @@ var YunBuild = (function(exports) {
     }
   }
   function hit(m, u, n, history, swarm = false, replay = false) {
-    var _a2, _b, _c, _d, _e, _f, _g;
+    var _a2, _b, _c, _d, _e, _f, _g, _h;
+    const shieldBefore = m.shield;
+    if (m[expeditionScene]) n *= m[expeditionScene].taken;
     const world2 = ((_a2 = history.boss) == null ? void 0 : _a2.family) === "world";
     const bare = world2 && m.target === 0 && ((_b = m.legend) == null ? void 0 : _b.phase) && !m.minions;
     let d = Math.round(((_c = m.hunt) == null ? void 0 : _c.exposed) ? n * 1.25 : bare ? n * ((100 + rootExposure(m)) / 100) : n);
@@ -2459,6 +2475,7 @@ var YunBuild = (function(exports) {
     const damage = Math.min(m.max, (_f = m.teamDamage) != null ? _f : m.max - m.hp);
     if (((_g = history.boss) == null ? void 0 : _g.family) !== "star") m.earned = Math.max(m.earned, Math.floor(damage * (m.kind === 0 && m.target === 8 ? 2 : 4) / m.max));
     if (!replay && !u.hp && u.id < 0) rescueHero(m, u, history);
+    if (shieldBefore && !m.shield && m.hp) (_h = m[expeditionScene]) == null ? void 0 : _h.shatter(u);
     return d;
   }
   function snapshot(m, boss) {
@@ -2606,12 +2623,19 @@ var YunBuild = (function(exports) {
       m.tally.blocked += damage(strike2 + extra) - damage(strike2);
     }
     if (check2 && v.guard > 0 && Math.round(strike2) > 0) check2.shielded = true;
+    if (m[expeditionScene]) strike2 = m[expeditionScene].covered(v, strike2);
     return hurt(m, v, strike2 + (m.combo ? 0 : extra));
   }
   function actInOrder(G, s, m, z, t, history, cue, armed, check2, frames) {
     var _a2, _b, _c, _d, _e, _f, _g, _h;
     const sorted = ordered(m), q = m.moves, boss = history.boss;
-    const specialAttack = t % 3 === 0 || surgeAt(m, t) || !!cue;
+    const duo = m[expeditionScene];
+    const specialAttack = duo ? duo.warn : t % 3 === 0 || surgeAt(m, t) || !!cue;
+    function grant(u, n) {
+      const amount = Math.round(n);
+      if (duo) duo.native(u, amount);
+      else u.guard += amount;
+    }
     let afterBoss = false;
     let aura = 0, protector, cast;
     let stop = false, resisted, heritageSeal = false;
@@ -2681,13 +2705,14 @@ var YunBuild = (function(exports) {
     if ((omens == null ? void 0 : omens.halfDue) && !fixedSpecial(m, t)) interrupt();
     const allies = alive(m), prior = legacyParty(m);
     const ids = m.team.map((u) => u.id);
-    const slots = sorted ? raidOrder(m.kind, m.target, ids).map((a) => a.slot) : m.team.map((_, i) => i);
+    const slots = duo ? orderBySpeed(100, ids).map((a) => a.slot) : sorted ? raidOrder(m.kind, m.target, ids).map((a) => a.slot) : m.team.map((_, i) => i);
     for (const u of allies) if ((_b = u.response) == null ? void 0 : _b.seal) seal(u);
     if (m.combo && m.hp && allies.length) {
       const lead = allies[0], type = m.pair === -2 ? 5 : (_c = linkKinds[m.pair]) != null ? _c : -1;
       m.charge = 0;
       const before = lead.dealt;
       hit(m, lead, allies.reduce((v, u) => v + u.atk, 0) * (type === 0 ? 2 : type === -1 ? 0.65 : prior ? 1.14 : 1.15), history, true);
+      duo == null ? void 0 : duo.combo();
       if (m.tally) {
         m.tally.uses++;
         m.tally.damage += lead.dealt - before;
@@ -2702,7 +2727,7 @@ var YunBuild = (function(exports) {
         stop = true;
         lead.control++;
       }
-      if (type === 4 || type === 5) for (const u of allies) u.guard += Math.round(u.max * 0.25);
+      if (type === 4 || type === 5) for (const u of allies) grant(u, u.max * 0.25);
       write(m, comboName(m, s) + "发动");
       frames == null ? void 0 : frames.add("combo", -2);
       interrupt();
@@ -2727,6 +2752,11 @@ var YunBuild = (function(exports) {
             history[i].reflect = previous.reflect;
           }
         }
+      }
+      if (duo) {
+        duo.attack(defense, stop, aura);
+        afterBoss = true;
+        return;
       }
       const blocked = stop || m.combo;
       if (cue) {
@@ -2791,7 +2821,7 @@ var YunBuild = (function(exports) {
       write(m, "噬灵夺魄 · 本轮全队术法被封");
     }
     for (const slot of slots) {
-      if (!m.hp || !alive(m).length) break;
+      if (!m.hp || !alive(m).length || (duo == null ? void 0 : duo.fallen())) break;
       if (slot < 0) {
         enemyTurn();
         continue;
@@ -2800,7 +2830,7 @@ var YunBuild = (function(exports) {
       if (!u.hp || !entry.hp || sorted && u.revived && !entry.revived) continue;
       const frozen = !!u.frozen;
       if (frozen) u.frozen--;
-      let dmg, ongoing = false;
+      let dmg, ongoing = false, burn = 0;
       const book2 = (_d = m.magic) != null ? _d : m.archived;
       const debt = u.id < 0 && ((_f = (_e = book2.kit) == null ? void 0 : _e.echo) == null ? void 0 : _f.owed);
       if (u.id < 0) {
@@ -2811,7 +2841,7 @@ var YunBuild = (function(exports) {
           afterBoss,
           shield: m.shield,
           rage: m.phase > 0,
-          def: boss && m.rules === raidFormat.rules ? boss.stats((_h = (_g = m.hunt) == null ? void 0 : _g.realm) != null ? _h : 0, m.cap).def : Math.round(m.power * 0.9),
+          def: duo ? duo.def : boss && m.rules === raidFormat.rules ? boss.stats((_h = (_g = m.hunt) == null ? void 0 : _g.realm) != null ? _h : 0, m.cap).def : Math.round(m.power * 0.9),
           boss: m.kind !== 3 && m.kind !== siegeKinds.wave,
           elite: false,
           move: specialAttack || !sorted && !!chargedMove(m)
@@ -2836,7 +2866,7 @@ var YunBuild = (function(exports) {
         const low = living.reduce((a, b) => health(a) <= health(b) ? a : b);
         const hero = m.team[0], guard = u.plan === 2 && hero.id < 0 && hero.hp ? hero : low;
         const support = u.plan === 4 && health(low) < 0.5 || u.plan === 6 && health(low) < 0.25;
-        const signature2 = companionTurn(G, m, u, entry, special || frozen, support);
+        const signature2 = companionTurn(G, m, u, entry, special || frozen || !!(duo == null ? void 0 : duo.reserve), support);
         if (frozen) {
           frames == null ? void 0 : frames.add("frozen", slot);
           continue;
@@ -2844,7 +2874,7 @@ var YunBuild = (function(exports) {
         const effect = u.arts && companionEffect(G, m, u, low, entry.skill, u.arts.choice, u.arts.favor);
         dmg = u.atk * (signature2 ? prior ? 1.55 : signaturePercent(u.role) / 100 : 1);
         if (u.plan === 2 || u.plan === 3) {
-          guard.guard += Math.round(u.def * (guardTactic.shield / 100));
+          grant(guard, u.def * (guardTactic.shield / 100));
           dmg *= legacyOptional(m) ? 0.92 : guardTactic.damage / 100;
         }
         if (support && signature2) {
@@ -2853,7 +2883,7 @@ var YunBuild = (function(exports) {
         }
         if (u.role === 1) {
           protector = u;
-          if (signature2) guard.guard += Math.round(u.max * 0.24);
+          if (signature2) grant(guard, u.max * 0.24);
         }
         if (u.role === 2 && !special) {
           const dead = m.team.find((v) => !v.hp && !v.revived);
@@ -2865,7 +2895,7 @@ var YunBuild = (function(exports) {
         }
         if (u.role === 4) {
           aura = 0.15;
-          if (signature2) for (const v of living) v.guard += Math.round(v.max * 0.09);
+          if (signature2) for (const v of living) grant(v, v.max * 0.09);
         }
         if (signature2) {
           if (u.role === 0) {
@@ -2893,9 +2923,10 @@ var YunBuild = (function(exports) {
           if (afterBoss && (effect.reflect || effect.protect))
             u.response = { guard: 1 - effect.protect, reflect: effect.reflect, thorns: 0 };
           dmg = dmg * effect.mul + effect.burn;
-          ongoing = effect.burn > 0;
+          burn = effect.burn;
+          ongoing = burn > 0;
           if (effect.heal > 0) heal(m, u, low, effect.heal, u.role === 2);
-          if (effect.guard > 0) guard.guard += Math.round(effect.guard);
+          if (effect.guard > 0) grant(guard, effect.guard);
           if (effect.stun && (t % 3 === 0 || cue) && !heritageSeal) {
             seal(u);
             heritageSeal = true;
@@ -2903,7 +2934,9 @@ var YunBuild = (function(exports) {
         }
         if (entry.cast) write(m, user(u) + " · " + entry.name);
       }
+      if (duo) dmg = duo.modify(slot, entry.cast, dmg, cast, burn);
       const dealt = hit(m, u, dmg * (1 + aura + (m.weaken ? 0.2 : 0)), history, u.plan === 1);
+      duo == null ? void 0 : duo.after(slot, entry.cast, cast, dealt);
       boss == null ? void 0 : boss.contact(m, entry.cast, dealt, afterBoss, ongoing, check2, (msg) => write(m, msg));
       if (debt && !repaid(book2.kit, u.hp, u.max, !m.hp)) {
         u.hp = 0;
@@ -2913,8 +2946,9 @@ var YunBuild = (function(exports) {
       interrupt();
     }
     const first = alive(m)[0];
-    if (m.hp && first && (m.poison || m.burn)) {
-      const dealt = hit(m, first, m.max * ((m.poison ? 0.015 : 0) + (m.burn ? 0.018 : 0)), history);
+    if (m.hp && first && !(duo == null ? void 0 : duo.fallen()) && (m.poison || m.burn)) {
+      duo == null ? void 0 : duo.dot(!!m.burn, !!m.poison);
+      const dealt = hit(m, first, ((duo == null ? void 0 : duo.has(18)) ? 1.5 : 1) * m.max * ((m.poison ? 0.015 : 0) + (m.burn ? 0.018 : 0)), history);
       if (dealt && (boss == null ? void 0 : boss.family) === "star" && m.target === 6 && m.legend) m.legend.aux = 1;
       if (check2 && dealt) check2.dot = true;
       if (m.poison) m.poison--;
@@ -2970,9 +3004,9 @@ var YunBuild = (function(exports) {
       }
     }
     const surge = surgeAt(m, t), all = strong || m.phase === 2 || surge || !!(pattern == null ? void 0 : pattern.all);
-    const ordinary = (m.rules === 74 || m.rules === 75) && m.moves && !action && !surge;
+    const ordinary2 = (m.rules === 74 || m.rules === 75) && m.moves && !action && !surge;
     const punish = hunt && huntPunish(m, t), finale = hunt && t === m.cap;
-    const scale = punish || finale ? 1.5 : ordinary ? (all ? 1.05 : 1.1) * ((_d = pattern == null ? void 0 : pattern.scale) != null ? _d : 1) : pattern ? pattern.scale : starStrike(m);
+    const scale = punish || finale ? 1.5 : ordinary2 ? (all ? 1.05 : 1.1) * ((_d = pattern == null ? void 0 : pattern.scale) != null ? _d : 1) : pattern ? pattern.scale : starStrike(m);
     const strikeCue = (action == null ? void 0 : action.kind) === "strike" && !action.blocked ? action : void 0;
     const echo = (action == null ? void 0 : action.kind) === "echo";
     const mark = (_e = m.hunt) == null ? void 0 : _e.mark;
@@ -3043,9 +3077,9 @@ var YunBuild = (function(exports) {
       const reflected = Math.round(lost * history[slot].reflect);
       if (v.id >= 0 && reflected) counters.push([v, reflected]);
       if (action && !action.blocked && history[slot].hit) {
-        const label = user(v) + (lost ? " −" + lost : " 未损血");
-        if (struck || selected) losses.push(label);
-        else others.push(label);
+        const label2 = user(v) + (lost ? " −" + lost : " 未损血");
+        if (struck || selected) losses.push(label2);
+        else others.push(label2);
       }
       total += lost;
       if (v.id < 0) {
@@ -3084,8 +3118,8 @@ var YunBuild = (function(exports) {
     }
     if (action && !action.blocked) {
       if (others.length) write(m, (all ? "同轮群攻" : "同轮普攻") + " · " + others.join("、"));
-      const label = echo ? "余招" : strikeCue ? "杀招" : "绝招";
-      write(m, label + " · " + action.name + " · " + (action.empty ? "目标已倒下，未命中" : losses.join("、")));
+      const label2 = echo ? "余招" : strikeCue ? "杀招" : "绝招";
+      write(m, label2 + " · " + action.name + " · " + (action.empty ? "目标已倒下，未命中" : losses.join("、")));
     } else if (move2) {
       write(m, move2.name + " · " + (move2.aim === "all" ? "全队" : user(marked)) + " · 本轮伤害 " + total);
     }
@@ -3761,6 +3795,959 @@ var YunBuild = (function(exports) {
     worldOrder,
     worldPower,
     worldRounds
+  }, Symbol.toStringTag, { value: "Module" }));
+  const duoPrefs = [[2, 1, 3], [5, 6, 8], [11, 10, 12], [13, 15, 16], [17, 20, 18], [22, 23, 21], [25, 26, 27], [29, 30, 32]];
+  const family = (id) => id > 32 ? id - 33 : id - 1 >> 2;
+  const duoCards = [
+    ["无", ""],
+    ["剑心通明", "普攻直伤提高50%。"],
+    ["先声夺人", "每人首次普攻追击300%，自身加10%盾。"],
+    ["三叠浪", "全队第3、6、9次普攻追击150%。"],
+    ["断流", "敌气血不足30%时，普攻直伤提高80%。"],
+    ["并肩", "同轮双施法，主角追击100%。首次气势+1，两人各加10%盾。"],
+    ["一唱一和", "一人普攻、一人施法，道友追击150%。"],
+    ["剑出同门", "首次合击，两人各加15%盾。"],
+    ["余音", "前两次合击，主角各追击150%。"],
+    ["同生共死", "一人获得原生盾，另一人获得该盾量的50%。"],
+    ["碎盾回击", "每轮我方首次破盾，失盾者追击100%。"],
+    ["结阵", "每场开战时各加10%盾。"],
+    ["留一线", "首次受击后气血不足30%且存活，受击者加15%盾。"],
+    ["甘露", "每场胜利后两人各回血10%。"],
+    ["分泉", "首次有效治疗，另一人回复实际治疗量的50%。"],
+    ["雨歇", "第4轮开始时低血者回血20%。"],
+    ["草木回青", "每人首次受击后气血不足40%且存活，回血10%。"],
+    ["余烬", "首次命中后连续四轮末造成主角攻击75%的灼烧。"],
+    ["万毒归宗", "灼烧、毒伤提高50%。"],
+    ["双生藤", "同轮既有灼烧又有毒伤，道友追击150%。"],
+    ["借火", "前两次造成持续伤害，各为低血者回血10%。"],
+    ["背水一战", "自身气血不足30%，普攻或主动招式直伤提高100%。"],
+    ["浴火重生", "第7轮起，原复生未救回时以30%气血复生。整趟一次。"],
+    ["临危不退", "首次受击后气血不足50%且存活者，下轮减伤30%。"],
+    ["破釜", "一人气血不足40%，另一人普攻追击200%，每场一次。"],
+    ["灵兽共鸣", "灵宠基础协战伤害提高100%。"],
+    ["护主", "前两次协战，低血者加10%盾，另一人加5%盾。"],
+    ["衔药", "首次协战后各回血10%。"],
+    ["逐影", "第二次协战，主角追击300%。"],
+    ["裂甲", "首面敌盾消去75%，两人各加15%盾。"],
+    ["破阵追击", "打破敌盾时道友追击400%，每场一次。追击不连锁。"],
+    ["听雷", "第3轮全队减伤20%。"],
+    ["以守为攻", "每轮首次承受敌方直伤且存活，受击者追击80%。"],
+    ["万剑同归", "每人前两次普攻各追击150%。"],
+    ["日月交辉", "前两次同轮双施法，各追击150%。"],
+    ["万竹同荫", "第1、3轮各加15%盾。"],
+    ["春归", "第2、4轮各回血15%。"],
+    ["赤焰长明", "前六轮末造成道友攻击80%的灼烧。"],
+    ["孤城灯火", "首次致命伤前，受击者加25%盾，另一人加10%盾。"],
+    ["万灵来朝", "前三次协战，主角各追击150%。"],
+    ["开天", "消去首面敌盾。第4轮末仍未遇盾，主角改为追击250%。"]
+  ].map(([name, desc]) => ({ name, desc }));
+  const duoBosses = [
+    ["断桥猿王", "第2轮末未各自普攻，猿王得20%盾。第4轮末有余盾则追击前位150%。"],
+    ["霜潭镜主", "第2、4轮末分别加10%、15%镜盾，第5轮末余盾超过5%则两人各受20%霜击。"],
+    ["赤炉金乌", "第4、8轮未受灼烧或毒伤则回血10%。双焰毒连烧三轮可引地火。"],
+    ["夜河摆渡人", "第3轮末标记低血者，第4至6轮未获有效治疗则受25%伤害。"],
+    ["天门执戟使", "开场25%盾，第2、9轮末有余盾则追击后位150%。"],
+    ["逐日云鲸", "第3、4轮均未双施法，接下来的三轮减伤30%。第8轮各受10%天风。"],
+    ["镇潮蛟", "第3轮各受20%潮击，第6轮未受灼烧或毒伤则回血15%。"],
+    ["沉星鲲影", "第2、5轮前后位先后受15%伤害。两次都未保住护盾，第7轮追击低血者150%。"],
+    ["十灯幻主", "第3轮需双施法或曾协战且仍有护盾，否则敌得20%盾。第6轮余盾未破则回血10%。"],
+    ["雷狱鼓王", "第3、6、9轮各受10%、15%、20%雷击。前一轮双施法可抵消5个百分点。"]
+  ].map(([name, desc]) => ({ name, desc }));
+  const hiddenNames = ["守溪山魈", "镜下寒螭", "藏薪石傀", "抹名判官", "镇阶金猊", "吞笺云兽", "翻潮鼍王", "沉舟星魇", "窃火面狐", "劫炉雷夔"];
+  const relicNames = ["过溪竹篓", "冰梅窗棂", "掌心火匣", "无名灯拓", "守关石牌", "回声云笺", "听潮茶壶", "星海舷灯", "两岸灯架", "报劫风铃"];
+  const hazards = ["洪峰", "逆风", "石闸"];
+  const finalHp = [13, 8, 10, 11, 10.5, 12, 12, 11, 11, 10], finalAtk = [5.5, 3.5, 4.5, 5, 5.5, 7, 8, 8, 9, 9];
+  const earlyHp = [5, 4, 4, 3.5, 3.5, 3.5, 3.5, 3, 3, 3], earlyAtk = [4, 3, 3, 3, 3.5, 4, 4.5, 4.5, 4.5, 4.5];
+  const stages = {
+    1: [40, 60, 70, 8],
+    3: [50, 60, 70, 8],
+    4: [80, 80, 85, 8],
+    5: [100, 85, 90, 10],
+    7: [90, 80, 90, 8]
+  };
+  function duoStats(base, z, node, risk, mode) {
+    const [health2, attack2, defense, cap] = mode === "solo" || mode === "hidden" ? [mode === "solo" ? 100 : 200, 100, 100, 15] : node === 10 ? [100 * finalHp[z], 100 * finalAtk[z], 100, 15] : mode === "escort" ? stages[[0, 1, 4, 5][node]] : stages[node === 3 && risk ? 4 : node];
+    const scaled = mode === "expedition" && node !== 10;
+    const hp = Math.round(base.hp * Math.round(health2 * (scaled ? earlyHp[z] : 1)) / 100);
+    const power = Math.round(base.atk * Math.round(attack2 * (scaled ? earlyAtk[z] : 1)) / 100);
+    return { hp, max: hp, power, def: Math.round(base.def * defense / 100), cap };
+  }
+  const { round } = Math;
+  const frac = (v) => v.hp / v.max;
+  const label = (v) => v.id < 0 ? "主角" : roster[v.id].name;
+  const escorts = [0, 1, 3, 8, 11, 14, 15, 16, 19];
+  const warns = [[4], [5], [], [6], [2, 9], [8], [3], [2, 5, 7], [], [3, 6, 9]];
+  class DuoScene {
+    constructor(r, n, a, magic, pair, log) {
+      var _a2, _b, _c, _d, _e, _f;
+      this.r = r;
+      this.n = n;
+      this.a = a;
+      this.used = /* @__PURE__ */ new Set();
+      this.spellUsers = /* @__PURE__ */ new Set();
+      this.hits = [0, 0];
+      this.spring = /* @__PURE__ */ new Set();
+      this.warn = false;
+      this.reserve = false;
+      this.taken = 1;
+      this.aura = 0;
+      this.basic = false;
+      this.follow = false;
+      this.cover = 0;
+      this.normal = 0;
+      this.dual = 0;
+      this.chords = 0;
+      this.pets = 0;
+      this.dots = 0;
+      this.chain = 0;
+      this.crack = 0;
+      this.rip = false;
+      this.counter = false;
+      this.fire = false;
+      this.tox = false;
+      this.gate = false;
+      this.miss = false;
+      this.prev = false;
+      this.cured = false;
+      this.cloud = false;
+      this.earlyShield = false;
+      this.earlyHeal = false;
+      this.mirrorCasts = 0;
+      this.z = r.z;
+      this.h = a[0];
+      this.b = (_a2 = a[1]) != null ? _a2 : this.h;
+      this.expedition = r.mode === "expedition";
+      const base = duoStats(r.frozen.base, r.z, n, r.risk, r.mode);
+      this.def = base.def;
+      this.m = {
+        [expeditionScene]: this,
+        rules: 75,
+        magic,
+        bossState: { initiative: true },
+        kind: 7,
+        target: r.z,
+        when: 0,
+        turn: 0,
+        team: a,
+        ...base,
+        shield: 0,
+        minions: 0,
+        poison: 0,
+        burn: 0,
+        charge: 0,
+        weaken: 0,
+        phase: 0,
+        logs: log.reverse(),
+        status: 0,
+        earned: 0,
+        first: false,
+        auto: true,
+        focus: 0,
+        tactic: 0,
+        pair,
+        pet: (_c = (_b = magic.kit) == null ? void 0 : _b.pet) != null ? _c : 0,
+        artifact: (_e = (_d = magic.kit) == null ? void 0 : _d.artifact) != null ? _e : -1,
+        combo: false,
+        art: -1,
+        mastery: 0,
+        ward: 0,
+        event: 0,
+        teamDamage: 0,
+        drill: true
+      };
+      this.hist = snapshot(this.m, void 0);
+      this.firePair = r.cards.filter((v) => family(v) === 4).length >= 2;
+      this.petPair = r.cards.filter((v) => family(v) === 6).length >= 2;
+      this.name = this.expedition ? { 1: "观潮前哨", 3: r.risk ? "险滩夺弩" : "浅滩渡河", 5: "拦路将", 7: "断索 · " + hazards[r.haz], 10: duoBosses[r.z].name }[n] : r.mode === "escort" ? n === 1 ? r.o.id === 20 ? "拦桥猿" : r.o.id === 11 ? "噬墨灯" : "逐星鳐" : ["逆水", "守渡", "送灯"][(_f = r.o.route) != null ? _f : 0] + " · " + (n === 2 ? "夜航" : "归渡") : hiddenNames[r.z];
+    }
+    log(s) {
+      this.m.logs.unshift(s);
+    }
+    all(f) {
+      for (const v of this.a) if (v.hp > 0) f(v);
+    }
+    fallen() {
+      return this.a.some((v) => v.hp <= 0);
+    }
+    low() {
+      return frac(this.h) <= frac(this.b) ? this.h : this.b;
+    }
+    other(v) {
+      return v === this.h ? this.b : this.h;
+    }
+    has(id) {
+      return this.r.cards.includes(id);
+    }
+    once(key) {
+      if (this.used.has(key)) return false;
+      this.used.add(key);
+      return true;
+    }
+    relic(id, apply) {
+      const item = this.r.relics.find((x) => x.node === this.n && x.id === id);
+      if (!item || !this.a[item.slot] || !this.once(100 + id)) return;
+      this.log(relicNames[id]);
+      apply(this.a[item.slot]);
+    }
+    extra(u, k, skill) {
+      if (!this.m.hp || !u.hp || this.follow) return;
+      const start = this.m.hp + this.m.shield;
+      this.follow = true;
+      hit(this.m, u, Math.max(1, u.atk * k - this.def), this.hist);
+      this.follow = false;
+      this.log(skill + " · " + label(u) + "追击 " + (start - this.m.hp - this.m.shield));
+    }
+    native(v, x) {
+      v.guard += x;
+      if (v === this.h && x && this.m.turn <= 2) this.earlyShield = true;
+      if (this.has(9)) this.other(v).guard += round(x / 2);
+    }
+    guard(v, k) {
+      v.guard += round(v.max * k);
+    }
+    heal(v, k) {
+      if (v.hp) heal(this.m, v, v, k * v.max, false);
+    }
+    onHeal(v, x) {
+      if (v === this.marked && this.m.turn >= 4) this.cured = true;
+      if (this.m.turn <= 2) this.earlyHeal = true;
+      if (this.has(14) && this.other(v).hp && this.once(14)) heal(this.m, v, this.other(v), x / 2, false);
+    }
+    covered(v, n) {
+      const { r, h, b } = this, need = round(n) - v.guard;
+      if (this.expedition && v === h && this.basic && escorts.includes(b.id) && this.cover < 2 && b.hp > round(b.max * 0.4) && need > 0 && h.hp - need <= round(h.max * 0.5)) {
+        this.cover++;
+        const fee = round(b.max * 0.1), block = Math.min(round(n), round(h.max * 0.2));
+        b.hp -= fee;
+        this.log("掠阵 · " + label(b) + "消耗 " + fee + "，为主角格挡 " + block);
+        return Math.max(0, n - block);
+      }
+      if (this.expedition && v === b && !r.returned && need >= v.hp && h.hp > round(h.max * 0.2)) {
+        r.returned = true;
+        const fee = round(h.max * 0.2);
+        h.hp -= fee;
+        this.log("回护 · 主角付出 " + fee + "，为" + label(b) + "挡下 " + need);
+        return v.guard;
+      }
+      if (need >= v.hp) this.relic(0, () => this.native(v, round(v.max * 0.1)));
+      if (round(n) >= v.hp + v.guard && this.has(38) && this.once(38)) {
+        this.log("孤城灯火");
+        this.guard(v, 0.25);
+        this.guard(this.other(v), 0.1);
+      }
+      return n;
+    }
+    shatter(v) {
+      if (this.follow) return;
+      this.relic(8, () => {
+        const other = this.other(v);
+        this.native(other, round(other.max * 0.15));
+      });
+      if (this.has(30) && this.once(30)) this.extra(this.b, 4, "破阵追击");
+    }
+    shield(k) {
+      if (!this.gate) {
+        this.gate = true;
+        this.relic(1, () => k *= 0.5);
+        if (this.has(40) && this.once(40)) {
+          k = 0;
+          this.log("开天 · 消去首盾");
+        }
+        if (this.has(29)) {
+          k *= 0.25;
+          this.all((v) => this.guard(v, 0.15));
+          this.log("裂甲 · 双人得盾");
+        }
+      }
+      const value = round(this.m.max * k);
+      this.m.shield += value;
+      this.log("敌方加盾 " + value);
+    }
+    combo() {
+      this.chords++;
+      if (this.chords === 1 && this.has(7)) this.all((v) => this.guard(v, 0.15));
+      if (this.chords <= 2 && this.has(8)) this.extra(this.h, 1.5, "余音");
+    }
+    attack(def, stop, aura) {
+      this.defense = def;
+      this.aura = aura;
+      if (!stop) this.strike(this.h, 1, false, "普攻", true);
+      else this.log("封招 · 敌方未能出手");
+    }
+    strike(v, k, fixed, text2, basic = false) {
+      var _a2, _b, _c, _d, _e, _f, _g;
+      const { m, h, r } = this, t = m.turn;
+      if (!v.hp || !m.hp) return;
+      const block = v === h ? (_b = (_a2 = this.defense) == null ? void 0 : _a2.guard) != null ? _b : 1 : 1 - this.hist[1].protect;
+      const reduction = (t === 3 && this.has(31) ? 0.2 : 0) + (((_c = this.reduced) == null ? void 0 : _c.v) === v && this.reduced.t === t ? 0.3 : 0) + (t === 3 && this.used.has(109) ? 0.2 : 0);
+      const base = fixed ? k * v.max : Math.max(1, m.power * k * (m.weaken ? 0.77 : 1) * (1 - this.aura) - v.def);
+      this.basic = basic;
+      const shield2 = v.guard, loss = receive(m, v, t, base * block * (1 - reduction), !fixed, false);
+      this.basic = false;
+      this.log(text2 + " · " + label(v) + (loss ? " −" + loss : " 格挡"));
+      if (!v.hp && v === h) rescueHero(m, v, this.hist);
+      if (!v.hp && this.has(22) && !r.saved && t >= 7) {
+        r.saved = true;
+        v.hp = round(0.3 * v.max);
+        this.log("浴火重生 · " + label(v));
+      }
+      if (!v.hp) return;
+      if (shield2 > 0 && !v.guard && this.has(10) && !this.rip) {
+        this.rip = true;
+        this.extra(v, 1, "碎盾回击");
+      }
+      if (loss) {
+        if (this.has(12) && frac(v) < 0.3 && this.once(12)) this.guard(v, 0.15);
+        if (this.has(16) && frac(v) < 0.4 && !this.spring.has(v)) {
+          this.spring.add(v);
+          this.heal(v, 0.1);
+        }
+        if (this.has(23) && frac(v) < 0.5 && this.once(23)) this.reduced = { v, t: t + 1 };
+        if (!fixed && m.hp) {
+          const back = v === h ? ((_e = (_d = this.defense) == null ? void 0 : _d.thorns) != null ? _e : 0) + round(loss * ((_g = (_f = this.defense) == null ? void 0 : _f.reflect) != null ? _g : 0)) : round(loss * this.hist[1].reflect);
+          if (back) hit(m, v, back, this.hist);
+        }
+        if (!fixed && this.has(32) && !this.counter) {
+          this.counter = true;
+          this.extra(v, 0.8, "以守为攻");
+        }
+      }
+    }
+    dot(fire, tox) {
+      this.fire || (this.fire = fire);
+      this.tox || (this.tox = tox);
+      if (++this.dots <= 2 && this.has(20)) this.heal(this.low(), 0.1);
+      this.relic(2, (u) => this.extra(u, 1, "掌心火匣"));
+    }
+    modify(i, cast, damage, c, burn) {
+      var _a2, _b, _c, _d;
+      let x = 0;
+      if (!cast) {
+        if (this.has(1)) x += 0.5;
+        if (this.has(4) && this.m.hp < this.m.max * 0.3) x += 0.8;
+      }
+      if (this.has(21) && frac(this.a[i]) < 0.3) x++;
+      const fire = i ? burn : (_a2 = c == null ? void 0 : c.burnRaw) != null ? _a2 : 0, poison = i ? 0 : (_b = c == null ? void 0 : c.toxin) != null ? _b : 0;
+      const direct = i ? damage - fire : (_c = c == null ? void 0 : c.directRaw) != null ? _c : 0;
+      if (fire || poison) {
+        this.dot(fire > 0, poison > 0);
+        if (this.has(18)) damage += (fire + poison) * 0.5;
+      }
+      if (!i && this.has(25)) damage += (_d = c == null ? void 0 : c.petRaw) != null ? _d : 0;
+      return damage + x * direct;
+    }
+    after(i, cast, c, dealt) {
+      const v = this.a[i];
+      if (!cast && (i || !(c == null ? void 0 : c.notes.length))) this.log(label(v) + " · 普攻" + (!i && (c == null ? void 0 : c.critical) ? "暴击" : "") + " " + dealt);
+      if (cast) {
+        this.spellUsers.add(i);
+        if (!i && this.m.turn > 3) this.mirrorCasts++;
+        if (this.spellUsers.size === 2) this.relic(5, (u) => this.extra(u, 1.5, "回声云笺"));
+      } else {
+        this.normal++;
+        this.hits[i]++;
+        if (this.has(2) && this.hits[i] === 1) {
+          this.guard(v, 0.1);
+          this.extra(v, 3, "先声夺人");
+        }
+        if (this.has(3) && [3, 6, 9].includes(this.normal)) this.extra(v, 1.5, "三叠浪");
+        if (this.has(33) && this.hits[i] <= 2) this.extra(v, 1.5, "万剑同归");
+        if (this.has(24) && frac(this.other(v)) < 0.4 && this.once(24)) this.extra(v, 2, "破釜");
+      }
+      if (i || !(c == null ? void 0 : c.petRaw)) return;
+      this.pets++;
+      if (this.petPair) {
+        this.r.relay = true;
+        if (this.n === 10 && this.pets === 1) {
+          this.guard(this.low(), 0.05);
+          this.log("御灵护渡 · 协战护住低血者");
+          if (this.z === 8) this.all((u) => this.guard(u, 0.1));
+        }
+        if (this.n === 10 && this.pets === 2) {
+          if (this.z === 8) {
+            this.extra(this.b, 1, "青丘护渡");
+            this.all((u) => this.heal(u, 0.1));
+            this.log("青丘护渡 · 各回10%气血");
+          } else this.extra(this.h, 1, "御灵护渡");
+        }
+      }
+      if (this.has(26) && this.pets <= 2) {
+        this.guard(this.low(), 0.1);
+        this.guard(this.other(this.low()), 0.05);
+      }
+      if (this.has(27) && this.pets === 1) this.all((u) => this.heal(u, 0.1));
+      if (this.has(28) && this.pets === 2) this.extra(this.h, 3, "逐影");
+      if (this.has(39) && this.pets <= 3) this.extra(this.h, 1.5, "万灵来朝");
+    }
+    wave(k, text2) {
+      this.all((v) => this.strike(v, k, true, text2));
+    }
+    recover(k) {
+      const m = this.m, amount = Math.min(m.max - m.hp, round(m.max * k));
+      if (!amount) return;
+      m.hp += amount;
+      this.log("敌方回复 " + amount);
+      this.relic(7, (u) => this.extra(u, 1.5, "星海舷灯"));
+    }
+    open() {
+      const { r, n } = this;
+      this.relic(4, () => this.all((v) => this.native(v, round(v.max * 0.1))));
+      if (!this.expedition) {
+        if (r.mode !== "escort" && r.z === 4) this.shield(0.2);
+        return;
+      }
+      if (n === 7 && !r.risk) {
+        this.all((v) => this.guard(v, 0.1));
+        this.log("护船盾 · 各得10%盾");
+      }
+      if (this.has(11)) this.all((v) => this.guard(v, 0.1));
+      if (n === 7 && r.haz === 2) this.shield(0.4);
+      if (n === 5 || n === 10 && r.z === 4) this.shield(0.25);
+      if (n === 10 && r.risk) this.all((v) => this.extra(v, r.haz === 2 ? 6.5 : 4.5, "夺弩齐射"));
+      if (n === 7 && this.petPair && r.relay) {
+        this.guard(this.low(), 0.1);
+        this.log("御灵护渡 · 断索前架盾");
+      }
+    }
+    beforeTurn(t) {
+      const { n, r, m } = this;
+      this.warn = n === 10 && warns[this.z].includes(t);
+      this.reserve = n === 10 && r.hold === t;
+      if (this.reserve) this.log("留招 · 本轮双人普攻");
+      m.magic.reserve = this.reserve;
+      this.taken = this.cloud && t <= 7 ? 0.7 : !this.expedition && r.mode !== "escort" && this.z === 5 && t >= 9 && t <= 11 ? 0.8 : 1;
+      this.defense = void 0;
+      this.aura = 0;
+      if (t === 3) this.relic(9, () => this.log("本轮减伤20%"));
+      if (t === 4) this.relic(3, () => this.heal(this.low(), 0.15));
+      if (t === 6) this.relic(6, () => this.all((v) => this.heal(v, 0.1)));
+      if (t === 4 && this.has(15)) this.heal(this.low(), 0.2);
+      if ((t === 1 || t === 3) && this.has(35)) {
+        this.all((v) => this.guard(v, 0.15));
+        this.log("万竹同荫");
+      }
+      if ((t === 2 || t === 4) && this.has(36)) {
+        this.all((v) => this.heal(v, 0.15));
+        this.log("春归");
+      }
+      this.hist = snapshot(m, void 0);
+      if (!this.expedition) return;
+      if (n === 3 && t === 1 && r.risk) this.wave(0.3, "险滩浪击");
+      if (n !== 7) return;
+      if (t === 1 && r.rope) this.strike(this.h, r.rope / 100, true, "断索");
+      if (this.fallen() || !m.hp) return;
+      if (r.haz === 0 && t <= 2) this.wave(0.3, "洪峰");
+      if (r.haz === 1 && t === 2) this.wave(0.5, "逆风");
+      if (r.haz === 2 && t === 1) this.wave(0.2, "石闸");
+      if (r.haz === 0 && t === 1 && r.risk) this.shield(0.2);
+    }
+    shortTurn(t) {
+      const { n, r, z, m, h } = this;
+      if (r.mode === "escort") {
+        if (n === 1) {
+          if (r.o.id === 20 && t === 4) this.shield(0.15);
+          if (r.o.id === 11 && t === 4 && !this.fire && !this.tox) this.recover(0.1);
+          if (r.o.id === 17 && t === 3) this.wave(0.1, "浪击");
+        } else if (r.o.route === 0 && n === 3 && t === 3) this.wave(0.2, "洪峰");
+        else if (r.o.route === 1) {
+          if (n === 2 && t === 3) this.wave(0.15, "浪击");
+          if (n === 3 && t === 4) this.shield(0.2);
+        } else if (r.o.route === 2 && n === 2 && (t === 3 || t === 6)) this.wave(0.1, "灯火");
+        return;
+      }
+      switch (z) {
+        case 0:
+          if (t === 4 && this.hits[0] < 2) this.shield(0.15);
+          if (r.mode === "hidden" && t === 6) this.wave(0.2, "山魈捶地");
+          break;
+        case 1:
+          if (t === 3) this.shield(0.15);
+          if (m.shield && this.mirrorCasts >= 2) {
+            m.shield = 0;
+            this.log("双咒破镜");
+          }
+          break;
+        case 2:
+          if (t === 6 && !this.fire && !this.tox) this.recover(0.1);
+          break;
+        case 3:
+          if (t === 5 && !this.earlyHeal) this.strike(h, 0.15, true, "抹名");
+          break;
+        case 4:
+          if (t === 5 && m.shield) this.strike(h, 1, false, "金猊追击");
+          break;
+        case 5:
+          if (t === 8) this.log("吞笺 · 随后三轮减伤20%");
+          break;
+        case 6:
+          if (t === 4 || t === 8) this.strike(h, 0.1, true, "潮水");
+          break;
+        case 7:
+          if (t === 6 && (!this.hits[0] || !this.spellUsers.has(0))) this.recover(0.1);
+          break;
+        case 8:
+          if (t <= 2 && h.guard) this.earlyShield = true;
+          if (t === 5 && !this.earlyShield) this.strike(h, 1.2, false, "窃火");
+          break;
+        case 9:
+          if ([3, 6, 9].includes(t)) this.strike(h, t / 60, true, "雷击");
+          break;
+      }
+    }
+    finalTurn(t, both) {
+      const { m, h, b, z } = this;
+      if (this.has(40) && !this.gate && t === 4 && this.once(40)) this.extra(h, 2.5, "开天");
+      if (this.firePair) {
+        this.chain = this.fire || this.tox ? this.chain + 1 : 0;
+        if (this.chain >= 3 && this.once(41)) this.extra(h, z === 2 ? 6.5 : 1.5, z === 2 ? "地火引燃" : "焰毒蓄火");
+      }
+      if (!m.hp) return;
+      switch (z) {
+        case 0:
+          if (t === 2 && !this.hits.every(Boolean)) this.shield(0.2);
+          if (t === 4 && m.shield) this.strike(h, 1.5, false, "断桥追击");
+          break;
+        case 1:
+          if (t === 2 || t === 4) {
+            this.log("霜潭镜盾");
+            this.shield(t === 2 ? 0.1 : 0.15);
+          }
+          if (t === 5) {
+            if (m.shield > round(0.05 * m.max)) this.wave(0.2, "霜击");
+            else this.log("镜盾已弱 · 避开霜击");
+          }
+          break;
+        case 2:
+          if ((t === 4 || t === 8) && !this.fire && !this.tox) this.recover(0.1);
+          break;
+        case 3:
+          if (t === 3) {
+            this.marked = this.low();
+            this.log("夜河印 · " + label(this.marked));
+          }
+          if (t === 6 && this.marked && !this.cured) this.strike(this.marked, 0.25, true, "夜河渡厄");
+          break;
+        case 4:
+          if ((t === 2 || t === 9) && m.shield) this.strike(b, 1.5, false, "执戟追击");
+          break;
+        case 5:
+          if (t === 4 && !both && !this.prev) {
+            this.cloud = true;
+            this.log("云幕 · 随后三轮减伤30%");
+          }
+          if (t === 8) this.wave(0.1, "天风");
+          break;
+        case 6:
+          if (t === 3) this.wave(0.2, "镇潮");
+          if (t === 6 && !this.fire && !this.tox) this.recover(0.15);
+          break;
+        case 7:
+          if (t === 2 || t === 5) {
+            const v = t === 2 ? h : b, shield2 = v.guard;
+            this.strike(v, 0.15, true, "沉星");
+            if (!shield2 || !v.guard) this.crack++;
+          }
+          if (t === 7 && this.crack === 2) this.strike(this.low(), 1.5, false, "鲲影追击");
+          break;
+        case 8:
+          if (t === 3 && !both && !(this.pets && this.a.some((v) => v.guard))) this.shield(0.2);
+          if (t === 6 && m.shield) this.recover(0.1);
+          break;
+        case 9:
+          if ([3, 6, 9].includes(t)) this.wave((1 + t / 3 - (this.prev ? 1 : 0)) * 0.05, "雷鼓");
+          break;
+      }
+      this.prev = both;
+    }
+    end(t) {
+      const { m, r, n, h, b } = this;
+      if (!this.expedition) {
+        this.shortTurn(t);
+        return;
+      }
+      const both = this.hist.every((x) => x.cast);
+      if (both) {
+        this.dual++;
+        if (this.has(5)) {
+          this.extra(h, 1, "并肩");
+          if (this.dual === 1) {
+            m.charge = Math.min(3, m.charge + 1);
+            this.all((v) => this.guard(v, 0.1));
+          }
+        }
+        if (this.dual <= 2 && this.has(34)) this.all((v) => this.extra(v, 1.5, "日月交辉"));
+      }
+      if (this.has(6) && this.hist[0].cast !== this.hist[1].cast) this.extra(b, 1.5, "一唱一和");
+      if (this.has(17) && t <= 4 && m.hp) {
+        this.dot(true, false);
+        hit(m, h, h.atk * (this.has(18) ? 1.5 : 1) * 0.75, this.hist);
+        this.log("余烬 · 灼烧");
+      }
+      if (this.has(37) && t <= 6 && m.hp) {
+        this.dot(true, false);
+        hit(m, b, b.atk * (this.has(18) ? 1.2 : 0.8), this.hist);
+        this.log("赤焰长明");
+      }
+      if (this.has(19) && this.fire && this.tox) this.extra(b, 1.5, "双生藤");
+      if (!m.hp) return;
+      if (n === 3 && t === 1 && m.hp > round(m.max * 0.3)) {
+        r.chase = true;
+        this.log("追旗已挂 · 拦路将首轮末将有援箭");
+      }
+      if (n === 5 && t === 1 && r.chase) this.strike(h, 0.25, true, "追兵箭");
+      if (n === 5 && t === 2 && m.hp > round(m.max * 0.3) && !this.fire && !this.tox) {
+        this.miss = true;
+        this.wave(0.25, "失票冲击");
+        this.log("断索伤害提高10个百分点");
+      }
+      if (n === 7 && r.haz === 2 && t === 2 && m.shield) this.wave(0.35, "石闸反震");
+      if (n === 10) this.finalTurn(t, both);
+    }
+    finish(win) {
+      const { r, m, n } = this;
+      r.turn = m.turn;
+      if (!win) {
+        r.stop = n;
+        r.why = !this.h.hp ? "主角倒下" : !this.b.hp ? "道友倒下" : "超过回合上限";
+        this.log(r.why);
+        return;
+      }
+      if (this.has(13)) {
+        this.all((v) => this.heal(v, 0.1));
+        this.log("甘露 · 各回10%气血");
+      }
+      if (!this.expedition) return;
+      if (n === 1) {
+        r.tickets = 2;
+        this.log("得到2票 · 第七站" + hazards[r.haz]);
+      }
+      if (n === 3 && r.risk) {
+        r.tickets++;
+        this.log("夺弩成功 · 得到1票");
+      }
+      if (n === 5 && !this.miss) {
+        r.tickets++;
+        r.bonus = true;
+        this.log("拦路将试炼通过 · 得到1票");
+      }
+      if (n === 7) r.low7 = frac(this.low());
+    }
+    fight() {
+      const { r, m, n } = this;
+      this.open();
+      for (let t = 1; t <= m.cap; t++) {
+        m.turn = t;
+        m.combo = this.a.length > 1 && m.charge >= 3;
+        this.rip = this.counter = this.fire = this.tox = false;
+        if (m.hp) this.beforeTurn(t);
+        if (m.hp && !this.fallen()) actInOrder(r.G, r.s, m, -1, t, this.hist, void 0, void 0, void 0);
+        if (m.hp && !this.fallen()) this.end(t);
+        const finished = this.fallen() || !m.hp || t === m.cap;
+        if (finished) this.finish(!this.fallen() && !m.hp);
+        r.hp = this.a.map((v) => v.hp);
+        r.frame(n, this.name, m.logs.splice(0).reverse(), [], m, this.hist.map((x) => x.cast));
+        if (finished) break;
+        if (m.weaken) m.weaken--;
+        m.charge = Math.min(3, m.charge + 1);
+      }
+    }
+  }
+  const defaultHeal = [30, 30, 60, 60, 40, 40, 50, 50], defaultRisk = [60, 60, 80, 80, 70, 70, 70, 70];
+  const ordinary = Array.from({ length: 32 }, (_, i) => i + 1);
+  const title = (n) => duoCards[n].name;
+  const copy = (x) => JSON.parse(JSON.stringify(x));
+  function stream(z, seed, n) {
+    let a = seed * 20173 + z * 220021 + n * 1800923 + 47 >>> 0;
+    return () => {
+      a = a + 1831565813 | 0;
+      let t = Math.imul(a ^ a >>> 15, 1 | a);
+      t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
+      return ((t ^ t >>> 14) >>> 0) / 4294967296;
+    };
+  }
+  function duoHazard(z, seed, _letter = 0) {
+    return Math.floor(stream(z, seed, 7)() * 3);
+  }
+  function duoSnapshot(G, s, o) {
+    var _a2, _b, _c;
+    if (!s.bonds) s = { ...s };
+    const { id, z } = o, ids = o.mode === "solo" ? [] : [id];
+    const plan2 = (_c = (_b = o.plan) != null ? _b : (_a2 = s.bonds) == null ? void 0 : _a2.strategy[id]) != null ? _c : 0;
+    const { team, magic } = prepareParty(G, s, ids, [plan2]);
+    const { hp, atk, def } = G.monster(z, G.zones[z].mobs.length - 1, 0);
+    return { team, magic, base: { hp, atk, def }, pair: combo(s, ids) };
+  }
+  class DuoRun {
+    constructor(G, s, o) {
+      var _a2, _b, _c, _d, _e, _f, _g, _h, _i;
+      this.G = G;
+      this.s = s;
+      this.o = o;
+      this.frames = [];
+      this.cards = [];
+      this.risk = false;
+      this.bonus = false;
+      this.chase = false;
+      this.tied = false;
+      this.forgone = 0;
+      this.low7 = 1;
+      this.returned = false;
+      this.saved = false;
+      this.relay = false;
+      this.promised = false;
+      this.tickets = 0;
+      this.turn = 0;
+      this.stop = 0;
+      this.why = "";
+      this.score = (id) => {
+        var _a3;
+        const rank = this.prefs.indexOf(id), kind = family(id);
+        return rank >= 0 ? 100 - rank : kind === this.d ? 50 : kind === ((_a3 = this.o.sub) != null ? _a3 : this.d ^ 1) ? 40 : 10;
+      };
+      this.higher = (a, b2) => this.score(b2) - this.score(a) || a - b2;
+      this.mode = (_a2 = o.mode) != null ? _a2 : "expedition";
+      this.z = o.z;
+      this.seed = o.seed >>> 0;
+      this.d = (_b = o.main) != null ? _b : 0;
+      this.frozen = (_c = o.snapshot) != null ? _c : duoSnapshot(G, s, o);
+      this.relics = copy((_d = o.relics) != null ? _d : []);
+      this.max = this.frozen.team.map((u) => u.max);
+      this.hp = this.max.slice();
+      this.haz = duoHazard(this.z, this.seed);
+      this.prefs = (_e = o.prefs) != null ? _e : duoPrefs[this.d];
+      this.branch = ((_f = o.rank) != null ? _f : 0) >= 4 && o.branch != null && o.branch >= 0 ? o.branch : this.d;
+      this.hold = (_g = o.hold) != null ? _g : o.z === 1 && [5, 6].includes(this.d) ? 4 : o.z === 0 && this.d === 0 || [5, 8].includes(o.z) && this.d === 1 ? 2 : 0;
+      const { magic, team } = this.frozen, b = team[1];
+      this.poison = ((_h = magic.kit) == null ? void 0 : _h.style) === 3 || (b == null ? void 0 : b.role) === 5;
+      this.flame = (b == null ? void 0 : b.id) === 8 || magic.active.some((j) => {
+        var _a3;
+        return (_a3 = G.spells[j]) == null ? void 0 : _a3.burn;
+      }) || !!(b && ((_i = G.spells[companionCast(G, b.id, b.arts.choice).spell]) == null ? void 0 : _i.burn));
+    }
+    min() {
+      return Math.min(...this.hp.map((v, i) => v / this.max[i]));
+    }
+    get rope() {
+      return Math.max(0, (this.z < 5 ? 15 : 30) + (this.bonus ? 0 : 10) - (this.tied ? 10 : 0));
+    }
+    gen(n) {
+      return stream(this.z, this.seed, n);
+    }
+    frame(node, name, log, options2 = [], m, casts = []) {
+      var _a2, _b, _c, _d, _e;
+      this.frames.push({
+        node,
+        name,
+        log,
+        options: options2,
+        turn: (_a2 = m == null ? void 0 : m.turn) != null ? _a2 : 0,
+        hp: this.hp.slice(),
+        max: this.max.slice(),
+        guard: (_b = m == null ? void 0 : m.team.map((v) => v.guard)) != null ? _b : this.max.map(() => 0),
+        enemy: (_c = m == null ? void 0 : m.hp) != null ? _c : 0,
+        total: (_d = m == null ? void 0 : m.max) != null ? _d : 0,
+        shield: (_e = m == null ? void 0 : m.shield) != null ? _e : 0,
+        tickets: this.tickets,
+        cards: this.cards.slice(),
+        chase: this.chase && node <= 5,
+        rope: node < 5 || node === 5 && (m == null ? void 0 : m.hp) ? this.z < 5 ? 15 : 30 : this.rope,
+        cd: m ? m.team.map((u, i) => i ? u.arts.cd.slice() : m.magic.active.map((id) => m.magic.cd[id])) : [],
+        casts,
+        combo: !!(m == null ? void 0 : m.combo)
+      });
+    }
+    heal(k) {
+      this.hp = this.hp.map((v, i) => Math.min(this.max[i], v + Math.round(this.max[i] * k)));
+      return "二人各回复" + Math.round(k * 100) + "%气血";
+    }
+    choices(n, count) {
+      var _a2, _b, _c;
+      const { o, cards } = this, rng = this.gen(n), opts = [];
+      const fire = this.flame || cards.includes(17), pet = ((_b = (_a2 = this.frozen.magic.kit) == null ? void 0 : _a2.companion) != null ? _b : -1) >= 0;
+      const pool = ordinary.filter((id) => !cards.includes(id) && (pet || family(id) !== 6) && (id !== 19 || this.poison && fire) && (![18, 20].includes(id) || this.poison || fire));
+      function take(a) {
+        opts.push(a);
+        pool.splice(pool.indexOf(a), 1);
+      }
+      const draw = (kind, top = false) => {
+        const row = pool.filter((id) => kind === void 0 || family(id) === kind);
+        if (row.length) take(top ? row.sort(this.higher)[0] : row[Math.floor(rng() * row.length)]);
+      };
+      if (n === 2) {
+        draw(this.d);
+        if (((_c = o.rank) != null ? _c : 0) >= 4 && !opts.some((id) => family(id) === this.branch)) draw(this.branch);
+        if (o.imprint && pool.includes(o.imprint)) take(o.imprint);
+      }
+      if (n === 6 && count === 1) draw(void 0, true);
+      if (n === 8 && o.letter === 1) draw(3);
+      if (n === 8 && o.letter === 2) draw(this.branch, true);
+      while (opts.length < count && pool.length) draw();
+      return opts;
+    }
+    draft(n, count, log) {
+      var _a2;
+      const { cards: c, o } = this, opts = this.choices(n, count);
+      c.sort(this.higher);
+      if (n === 9 && ((_a2 = o.rank) != null ? _a2 : 0) >= 5) {
+        let idx = -1;
+        for (let i = c.length - 1; i >= 0; i--) {
+          const v = c[i];
+          if (family(v) === this.branch && (o.force || !this.prefs.includes(v))) {
+            idx = i;
+            break;
+          }
+        }
+        if (o.force && this.branch === 6 && c.filter((v) => family(v) === 6).length >= 2 && c.includes(25)) idx = c.indexOf(25);
+        if (idx >= 0) {
+          const awake = 33 + this.branch;
+          log.push("神兵觉醒 · " + title(c[idx]) + "换为" + title(awake));
+          c[idx] = awake;
+          return opts;
+        }
+      }
+      const id = opts.slice().sort(this.higher)[0], last2 = c[2];
+      if (!id || last2 && this.score(id) <= this.score(last2)) {
+        log.push("保留原有机缘");
+        return opts;
+      }
+      if (last2 === 17 && !this.flame && [...c.slice(0, 2), id].some((v) => v === 19 || !this.poison && [18, 20].includes(v))) {
+        log.push("保留余烬，维持毒火来源");
+        return opts;
+      }
+      if (last2) c[2] = id;
+      else c.push(id);
+      log.push((last2 ? "换下" + title(last2) + "，" : "") + "取得" + title(id));
+      return opts;
+    }
+    // Route and shops use only information already revealed at this station.
+    prepare(n) {
+      var _a2, _b;
+      const { o, d, haz } = this, log = [], line = ((_a2 = o.heal) != null ? _a2 : defaultHeal[d]) / 100;
+      let opts = [], name = "";
+      if (n === 2) {
+        name = "取牌";
+        this.risk = o.path === "risk" || o.path !== "safe" && this.min() >= ((_b = o.risk) != null ? _b : defaultRisk[d]) / 100 && (haz === 2 || haz === 1 && ([2, 3, 4, 6].includes(d) || this.z === 4));
+        log.push("前路有" + hazards[haz] + "，" + (this.risk ? "闯险滩夺弩" : "走浅滩留盾"));
+        opts = this.draft(n, 3, log);
+      } else if (n === 4) {
+        name = "药泉";
+        if (this.min() <= line) log.push(this.heal(0.3));
+        else opts = this.draft(n, 3, log);
+        if (this.chase) log.push("追旗未甩脱，下一战首轮末敌方未倒将射出25%箭伤");
+      } else if (n === 6) {
+        name = "渡口商人";
+        this.tied = this.min() <= 0.55 && (!this.bonus || haz !== 2) || this.risk && haz === 1 && this.hp[1] <= Math.round(this.max[1] * 0.6);
+        const paid = this.tickets >= 3;
+        const compare2 = paid && o.snapshot && o.skipSupplyInReplay;
+        if (!o.light && !compare2 && (this.tied || this.min() <= line)) {
+          const lost = paid ? this.choices(n, 1)[0] : void 0;
+          this.tickets -= 2;
+          log.push("花2票" + (this.tied ? "买带绳补给，断索减10个百分点" : "购买补给") + "，" + this.heal(0.3));
+          if (lost) {
+            if (this.tied) this.forgone = lost;
+            log.push("放弃指定机缘 · " + title(lost));
+          }
+        } else if (!o.light) {
+          this.tied = false;
+          const before = this.cards.slice().sort(this.higher).join();
+          opts = this.draft(n, paid ? 1 : 2, log);
+          if (before !== this.cards.join()) {
+            this.tickets -= paid ? 3 : 1;
+            log.unshift(paid ? "花3票指定机缘" : "花1票二选一");
+          }
+        } else {
+          this.tied = false;
+          log.push("轻舟 · 不花船票");
+        }
+        log.push("前位将受" + this.rope + "%断索，随后是" + hazards[haz]);
+      } else if (n === 8) {
+        name = "夜宿";
+        if (this.min() <= 0.65) {
+          log.push((o.letter === 3 ? "故友函 · " : "休整 · ") + this.heal(o.letter === 3 ? 0.4 : 0.2));
+          opts = this.choices(n, 2);
+        } else opts = this.draft(n, 2, log);
+      } else {
+        name = "护送整备";
+        opts = this.draft(n, 3, log);
+        if (!o.light && this.low7 <= 0.2 && this.tickets > 0) {
+          this.tickets--;
+          log.push("险渡余票 · 花1票" + this.heal(0.1));
+        }
+        if (this.hold) log.push("第" + this.hold + "轮预留主动招式");
+      }
+      this.frame(n, name, log, opts);
+    }
+    promise(node, b, log) {
+      var _a2;
+      if (this.promised || node === 1) return;
+      for (const p of (_a2 = this.o.promises) != null ? _a2 : []) {
+        const basket = this.relics.find((x) => x.id === 0 && x.node > node);
+        if (p === 0 && b.plan !== 2 && this.hp[0] <= this.max[0] * 0.3) {
+          b.plan = 2;
+          log.push("临行约定 · 你先护我");
+        } else if (p === 1 && b.plan !== 0 && this.turn >= 6) {
+          b.plan = 0;
+          log.push("临行约定 · 一起抢攻");
+        } else if (p === 2 && this.min() <= 0.3 && basket) {
+          basket.node = node;
+          log.push("临行约定 · 提前开篓");
+        } else continue;
+        this.promised = true;
+        break;
+      }
+    }
+    run() {
+      var _a2;
+      const nodes = this.mode === "expedition" ? [1, 3, 5, 7, 10] : this.mode === "escort" ? [1, 2, 3] : [1];
+      for (const n of nodes) {
+        const { team, magic, pair } = copy(this.frozen), log = [];
+        if (team[1]) {
+          if (this.o.plan != null) team[1].plan = this.o.plan;
+          this.promise(n, team[1], log);
+        }
+        team.forEach((u, i) => u.hp = this.hp[i]);
+        magic.seed = this.gen(n + 50)() * 2147483646 | 0;
+        new DuoScene(this, n, team, magic, pair, log).fight();
+        if (this.stop) break;
+        if (this.mode === "expedition" && n !== 10) {
+          this.prepare(n + 1);
+          if (n === 7) this.prepare(9);
+        }
+      }
+      if (!this.promised && ((_a2 = this.o.promises) == null ? void 0 : _a2.length)) this.frames[this.frames.length - 1].log.push("临行约定 · 沿用原计划，未触发改动");
+      return {
+        win: !this.stop,
+        why: this.why,
+        stop: this.stop,
+        cards: this.cards,
+        risk: this.risk,
+        haz: this.haz,
+        turn: this.turn,
+        frames: this.frames,
+        seed: this.seed,
+        returned: this.returned,
+        bonus: this.bonus,
+        tied: this.tied,
+        forgone: this.forgone
+      };
+    }
+  }
+  function duoPreview(G, s, o) {
+    return new DuoRun(G, s, o).choices(8, 2);
+  }
+  function duoRun(G, s, o) {
+    return new DuoRun(G, s, o).run();
+  }
+  const Duo = /* @__PURE__ */ Object.freeze(/* @__PURE__ */ Object.defineProperty({
+    __proto__: null,
+    DuoRun,
+    duoBosses,
+    duoCards,
+    duoHazard,
+    duoPrefs,
+    duoPreview,
+    duoRun,
+    duoSnapshot
   }, Symbol.toStringTag, { value: "Module" }));
   const siegeMissions = ["驭兽鼓", "悬剑台"];
   const siegeBosses = ["赤鬃熊王", "阴司鬼将"];
@@ -5036,6 +6023,7 @@ var YunBuild = (function(exports) {
     return true;
   }
   Object.assign(globalThis, { YunBonds: {
+    ...Duo,
     ...R,
     ...M,
     ...C,

@@ -518,7 +518,7 @@ function panel(title,inner,extra='',topic='',left='',back=''){
 }
 // The map, party lobby and social album have independent destinations.
 const socialTabs=[['album','仙缘录',0],['mail','传书',1],['estate','仙府',2]];
-const travelTitles={zones:'历练',party:'组队',team:'仙盟',wall:'剑气长城',boss:'世界首领',hunt:'七宿悬赏'};
+const travelTitles={duo:'十境同游',zones:'历练',party:'组队',team:'仙盟',wall:'剑气长城',boss:'世界首领',hunt:'七宿悬赏'};
 function travelPanel(key,body,topic,unread=0,arena=false){
   const social=socialTabs.some(([id])=>id===key),title=social?'仙缘':travelTitles[key];
   const tabs=social?'<nav class="travelTabs" aria-label="仙缘">'+socialTabs.map(([id,label,page])=>{
@@ -1077,7 +1077,7 @@ function adventure(){
       ${current?'<span class="runMark">当前</span>':''}
       <span class="ztext"><strong>${z.name}</strong><small>${lock?ico('lock')+lock:progress}</small></span></button>`;
     }).join('')}</div>
-    <div class="mapDrop">${btn('x-go','通天塔 · '+s.paths.floor+' / 81','link',8)}${btn('tierGuide','难度与奖励','link')}${btn('relicGuide','神装图鉴','link')}</div>`,'zones');
+    <div class="mapDrop">${btn('y-duo','地方志','link',2)}${btn('x-go','通天塔 · '+s.paths.floor+' / 81','link',8)}${btn('tierGuide','难度与奖励','link')}${btn('relicGuide','神装图鉴','link')}</div>`,'zones');
 }
 function tierGuide(){
   popup('难度与奖励',`<p class="jNote">通关解锁下一档，破境只需通过普通难度。每关都有机会额外掉落基础神装。难度越高，敌人越强，首领装备与基础神装越容易掉落。</p>

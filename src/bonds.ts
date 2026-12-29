@@ -5,6 +5,7 @@ import {bossPlanReason} from './affinity/boss-plans';
 import {validOath} from './combat/oath';
 import {halfGuide,halfMove} from './combat/half-strike';
 import {bossGuide,bossTell,validLegend} from './combat/legend';
+import * as Duo from './combat/duo';
 import * as Wall from './affinity/wall';
 import * as Letters from './affinity/memories';
 import * as R from './affinity/roster';
@@ -305,6 +306,6 @@ export function equip(s:M.Character&{bag:{id:number;locked:boolean;q:number;forg
   Object.assign(p,giftEquipment(p,item.q));
   s.bag.splice(s.bag.indexOf(item),1);p.acts|=1<<12;return true;
 }
-Object.assign(globalThis,{YunBonds:{...R,...M,...C,...P,...Wall,...Letters,stories,interludes,validate,reconcile,trainingPrices,skillPrice,levelPrice,spend,equip,giftEquipment,
+Object.assign(globalThis,{YunBonds:{...Duo,...R,...M,...C,...P,...Wall,...Letters,stories,interludes,validate,reconcile,trainingPrices,skillPrice,levelPrice,spend,equip,giftEquipment,
   bossPlanReason,breakIntro,breakLive,breakReport,breakSummary,fixedSpecial,trials,signatureBreak,modernBreak,specialText,effectText,
   guardTactic,companionInfo,companionEffect,bossGuide,bossTell,halfGuide,halfMove}});

@@ -46,7 +46,7 @@ test('青云剑宗独立立绘覆盖择师、师承详情、宗门事务，主�
   help(p,'school',/首领给 2 至 11 贡献/);
 });
 
-test('洞府设置的玩法介绍分六类，二十个主题均可查阅且初始只展开一个',()=>{
+test('洞府设置的玩法介绍分六类，二十一个主题均可查阅且初始只展开一个',()=>{
   const p=start(role(8));
   p.click('#app [data-a=settings]');go(p,'guide',undefined,'#popup');
   const all=()=>Array.from(p.document.querySelectorAll('#popup .guideTabs button'));
@@ -62,7 +62,7 @@ test('洞府设置的玩法介绍分六类，二十个主题均可查阅且初�
       assert.ok(item.querySelectorAll('p').length>=2);
       assert.doesNotMatch(item.textContent,/NaN|undefined|\[object Object\]/);
       if(item.dataset.topic==='zones')assert.doesNotMatch(item.textContent,/配装试算|试算配装|每档十轮|模拟秘境/);
-      if(['party','boss','hunt','wall'].includes(item.dataset.topic))assert.equal(button.textContent,'组队');
+      if(['party','boss','hunt','wall','duo'].includes(item.dataset.topic))assert.equal(button.textContent,'组队');
       if(item.dataset.topic==='study')assert.match(item.textContent,/前两格相克.*法术额外直伤 \+10%.*灼烧不计/);
       if(item.dataset.topic==='party')assert.match(item.textContent,/护卫主角或护卫危者.*基础伤害按 90%.*防御的 70%/);
       if(item.dataset.topic==='relic')assert.match(item.textContent,/两仪.*直伤 \+8%.*星轨.*直伤 \+20%.*回复最大气血的 2%/s);
@@ -71,7 +71,7 @@ test('洞府设置的玩法介绍分六类，二十个主题均可查阅且初�
   }
   assert.ok(topics.has('wild'));
   assert.ok(topics.has('wall'));
-  assert.equal(topics.size,20);
+  assert.ok(topics.has('duo'));assert.equal(topics.size,21);
 });
 
 const giftRows=p=>Array.from(p.document.querySelectorAll('#popup .guideGifts tbody tr'),
@@ -254,7 +254,8 @@ test('洞府设置展示与发布版本一致的摘要，更新按版本倒序�
   const versions=records.map(note=>note.querySelector('span').textContent);
   assert.equal(new Set(versions).size,versions.length);
   assert.deepEqual(versions,[...versions].sort((a,b)=>b.localeCompare(a,'en',{numeric:true})));
-  assert.match(current.textContent,/统一多人首领战斗.*世界首领.*七宿悬赏.*出手顺序.*自动战斗.*续战.*战报.*奖励规则保持不变/s);
+  assert.match(current.textContent,/十境同游.*远征.*十站.*回看战报.*独立历练.*神兵/s);
+  assert.match(records[versions.indexOf('V20.139')].textContent,/统一多人首领战斗.*世界首领.*七宿悬赏.*出手顺序.*自动战斗.*续战.*战报.*奖励规则保持不变/s);
   assert.match(records[versions.indexOf('V20.138')].textContent,/七宿悬赏.*稳定战斗画面.*半血绝招.*七曜天陨.*固定高度.*队伍站位.*续战.*旋转屏幕/s);
   assert.match(records[versions.indexOf('V20.137')].textContent,/免费游玩与捐助说明.*洞府设置.*支持作者.*支付宝收款码.*免费的游戏作品.*捐助不会在游戏里带来任何东西/s);
   assert.match(records[versions.indexOf('V20.136')].textContent,/稳定战斗画面.*破招预告.*专属技能.*固定区域.*实战与试阵.*旋转设备/s);

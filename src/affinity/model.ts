@@ -196,7 +196,7 @@ export function letter(b:Bonds,from:number,kind:number,stamp:number,gift:number)
   b.mail.unshift({id:++b.serial,from,kind,stamp,gift,claimed:false});
 }
 // No random calls on the combat stream. A 3x battle still advances one real clock.
-export function tick(s:Character,ms:number){
+export function tick(s:Character,ms:number,afterSlice?:(duration:number)=>void){
   const b=s.bonds;
   if(!b)return;
   const date=today(s.clock);
@@ -204,15 +204,20 @@ export function tick(s:Character,ms:number){
     for(const p of b.people)if(p)p.acts=0;
     b.day=date;
   }
+  const previous=b.elapsed;
   b.elapsed+=ms;
   const elapsed=Math.floor(b.elapsed/timeSlice);
   b.elapsed%=timeSlice;
-  if(!elapsed)return;
+  if(!elapsed){if(ms)afterSlice?.(ms);return}
   const members=b.people.flatMap((p,i)=>p?[i]:[]);
   for(let step=elapsed-1;step>=0;step--){
     const t=++b.hours,stamp=s.clock-b.elapsed-step*timeSlice;
     const known=members.filter(i=>b.people[i]!.met<=stamp);
-    if(!known.length)continue;
+    const duration=step===elapsed-1?timeSlice-previous:timeSlice;
+    if(!known.length){afterSlice?.(duration);continue}
+    // An independent journey can start between two hourly ticks. Complete
+    // strictly earlier stations before this hour's possible injury.
+    if(duration>1)afterSlice?.(duration-1);
     for(const i of known){
       const p=b.people[i]!;
       p.age++;
@@ -235,7 +240,10 @@ export function tick(s:Character,ms:number){
       letter(b,i,kind===3?0:kind,stamp,(i+t/4)%12);
     }
     if(t%6===0)b.gifts[(t/6-1)%12]!++;
+    // A letter can wound a traveller at exactly the next four-hour boundary.
+    afterSlice?.(Math.min(duration,1));
   }
+  if(b.elapsed)afterSlice?.(b.elapsed);
 }
 export function canMeet(s:Character,i:number){
   const n=roster[i],scene=meetingFor(i);

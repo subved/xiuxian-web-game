@@ -880,11 +880,12 @@ function create(rewardDivisor=1){
     const x=s.kit||combatKit(s),id=x.companion,t=b.round,style=x.passive,art=x.art,origin=x.origin;
     let damage=0,healing=0,stun=false,guard=1,castGuard=1,thorns=0;
     const notes=[];
-    const hit=(name,k)=>{damage+=Math.round(st.atk*k);notes.push(name)};
+    let petRaw=0,toxin=0;
+    const hit=(name,k)=>{const amount=Math.round(st.atk*k);damage+=amount;notes.push(name);return amount};
     if(x.style===0&&t%3===0)hit('剑气',style.blade);
     if(x.style===1&&t%4===0){for(let j=0;j<b.cd.length;j++)if(b.cd[j])b.cd[j]--;notes.push('凝法')}
     if(x.style===2)thorns=Math.round(st.hp*style.thorns);
-    if(x.style===3)hit('毒伤×'+Math.min(5,b.turn),Math.min(5,b.turn)*style.poison);
+    if(x.style===3)toxin=hit('毒伤×'+Math.min(5,b.turn),Math.min(5,b.turn)*style.poison);
     if(x.style===4&&t%2===0)hit('召灵',style.summon);
     if(origin>=0&&(target||b.z!=null)){
       const name=sets[origin][0]+'共鸣';
@@ -920,7 +921,7 @@ function create(rewardDivisor=1){
       if(id===4)guard*=.84;if(id===2)guard*=.92;
       if(t%2===0||id===1&&t%5===0){
         const k=x.pet;
-        hit(pets[id].skill,k*(id===0?1.45:id===8||id===3&&critical?2:1));
+        petRaw=hit(pets[id].skill,k*(id===0?1.45:id===8||id===3&&critical?2:1));
         if(id===1&&t%5===0||id===5&&t%6===0)stun=true;
         if(id===5)healing+=.035;
       }
@@ -928,7 +929,7 @@ function create(rewardDivisor=1){
     // Only reduction triggered by the actual cast follows a late action.
     // The enemy evaluates passive reduction and thorns on its own turn.
     if(target?.afterBoss){guard=1;thorns=0}
-    const aid={damage,healing,stun,guard:guard*castGuard,thorns,reflect:art.reflect||0,notes};
+    const aid={petRaw,toxin,damage,healing,stun,guard:guard*castGuard,thorns,reflect:art.reflect||0,notes};
     if(x.artifact>=0)root.YunCombat.treasureSupport(x,b,st,critical,target||{},s.active||[],aid);
     if(x.gold&&!target?.afterBoss)aid.guard*=goldGuard;
     return aid;

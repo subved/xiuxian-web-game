@@ -4,7 +4,8 @@ import {roster,linkKinds} from '../affinity/roster';
 import {legacyParty,legacyOptional,type Character,type World,type Unit,type Match,type Cast,type Defense} from '../affinity/model';
 import {robeHit,rescue} from './divinity';
 import {borrow,repaid,treasureHit} from './treasure';
-import {ordered,initiative} from './initiative';
+import type {DuoScene} from './duo-scene';
+import {ordered,initiative,orderBySpeed} from './initiative';
 import {starStrike,starRebound,huntMove,huntRounds,huntRage,huntPunish,huntTarget,ongoingHeroDamage,healing,type HuntCheck} from './hunt';
 import {howlBonus,rootStrike,rootExposure,liftMark,syncRoots,worldHit,prepareWorld,type WorldAction} from './world-patterns';
 import {raidFor,raidOrder,raidFormat,type RaidBoss} from './raid';
@@ -21,10 +22,15 @@ export const guardTactic={damage:90,shield:70} as const;
 export const siegeKinds={wave:5,commander:6} as const;
 const write=(m:Match,msg:string)=>{m.logs.unshift('第 '+m.turn+' 轮 · '+msg);if(m.logs.length>48)m.logs.pop()};
 const alive=(m:Match)=>m.team.filter(u=>u.hp>0);
+// A local expedition scene observes the ordinary combat ledger. Neither
+// the scene nor its callbacks ever enter a stored raid or a battle replay.
+export const expeditionScene=Symbol('expedition');
+type RoundMatch=Match&{[expeditionScene]?:DuoScene};
 const health=(u:Unit)=>u.hp/u.max;
 const user=(u:Unit)=>u.id<0?'你':roster[u.id]!.name;
-function heal(m:Match,who:Unit,u:Unit,n:number,thaw=true){
+function heal(m:RoundMatch,who:Unit,u:Unit,n:number,thaw=true){
   const amount=Math.min(u.max-u.hp,Math.round(n));who.healed+=amount;u.hp+=amount;
+  if(amount)m[expeditionScene]?.onHeal(u,amount);
   if(amount&&m.kind===0&&m.target===8&&m.legend)liftMark(m,u,msg=>write(m,msg));
   if(thaw)u.frozen=0;
 }
@@ -67,8 +73,10 @@ function loseHealth(m:Match,d:number,history:History){
     if(history.boss?.family==='star'&&m.cap===huntRounds&&m.hp>0)write(m,'半血狂怒 · 首领额外增攻 '+huntRage(m)+'%');
   }
 }
-function hit(m:Match,u:Unit,n:number,history:History,swarm=false,replay=false){
+function hit(m:RoundMatch,u:Unit,n:number,history:History,swarm=false,replay=false){
   // One common multiplier for every source, including the opening combo.
+  const shieldBefore=m.shield;
+  if(m[expeditionScene])n*=m[expeditionScene].taken;
   const world=history.boss?.family==='world';
   const bare=world&&m.target===0&&m.legend?.phase&&!m.minions;
   let d=Math.round(m.hunt?.exposed?n*1.25:bare?n*((100+rootExposure(m))/100):n);
@@ -105,6 +113,7 @@ function hit(m:Match,u:Unit,n:number,history:History,swarm=false,replay=false){
   const damage=Math.min(m.max,m.teamDamage??(m.max-m.hp));
   if(history.boss?.family!=='star')m.earned=Math.max(m.earned,Math.floor(damage*(m.kind===0&&m.target===8?2:4)/m.max));
   if(!replay&&!u.hp&&u.id<0)rescueHero(m,u,history);
+  if(shieldBefore&&!m.shield&&m.hp)m[expeditionScene]?.shatter(u);
   return d;
 }
 
@@ -179,7 +188,7 @@ function recordActions(m:Match,history:History){
   const steps:ReturnType<typeof frame>[]=[];
   return {steps,add:(...args:Parameters<typeof frame>)=>steps.push(frame(...args))};
 }
-function receive(m:Match,v:Unit,t:number,strike:number,direct:boolean,beforeHero:boolean,extra=0,check?:HuntCheck){
+function receive(m:RoundMatch,v:Unit,t:number,strike:number,direct:boolean,beforeHero:boolean,extra=0,check?:HuntCheck){
   const divinity=v.id<0?(m.magic??m.archived)?.divinity:undefined;
   strike=robeHit(divinity,strike,v.max);
   const book=m.magic??m.archived;
@@ -203,13 +212,19 @@ function receive(m:Match,v:Unit,t:number,strike:number,direct:boolean,beforeHero
     m.tally.blocked+=damage(strike+extra)-damage(strike);
   }
   if(check&&v.guard>0&&Math.round(strike)>0)check.shielded=true;
+  if(m[expeditionScene])strike=m[expeditionScene].covered(v,strike);
   return hurt(m,v,strike+(m.combo?0:extra));
 }
-function actInOrder(G:World,s:Character,m:Match,z:number,t:number,history:History,cue:Preview|undefined,
+function actInOrder(G:World,s:Character,m:RoundMatch,z:number,t:number,history:History,cue:Preview|undefined,
   armed:Move|undefined,check:HuntCheck|undefined,frames?:ReturnType<typeof recordActions>){
   const sorted=ordered(m),q=m.moves,boss=history.boss;
   // The 65% and 30% charges still warn a round ahead, independently of the half strike.
-  const specialAttack=t%3===0||surgeAt(m,t)||!!cue;
+  const duo=m[expeditionScene];
+  const specialAttack=duo?duo.warn:t%3===0||surgeAt(m,t)||!!cue;
+  function grant(u:Unit,n:number){
+    const amount=Math.round(n);
+    if(duo)duo.native(u,amount);else u.guard+=amount;
+  }
   let afterBoss=false;
   let aura=0,protector:Unit|undefined,cast:Cast|undefined;
   let stop=false,resisted:Unit|undefined,heritageSeal=false;
@@ -274,7 +289,7 @@ function actInOrder(G:World,s:Character,m:Match,z:number,t:number,history:Histor
   if(omens?.halfDue&&!fixedSpecial(m,t))interrupt();
   const allies=alive(m),prior=legacyParty(m);
   const ids=m.team.map(u=>u.id);
-  const slots=sorted?raidOrder(m.kind,m.target,ids).map(a=>a.slot):m.team.map((_,i)=>i);
+  const slots=duo?orderBySpeed(100,ids).map(a=>a.slot):sorted?raidOrder(m.kind,m.target,ids).map(a=>a.slot):m.team.map((_,i)=>i);
   // An ally already down at the opening of this round cannot gain a turn
   // from a revive. A late seal affects the next enemy action, never the last.
   for(const u of allies)if(u.response?.seal)seal(u);
@@ -283,12 +298,13 @@ function actInOrder(G:World,s:Character,m:Match,z:number,t:number,history:Histor
     m.charge=0;
     const before=lead.dealt;
     hit(m,lead,allies.reduce((v,u)=>v+u.atk,0)*(type===0?2:type===-1?.65:prior?1.14:1.15),history,true);
+    duo?.combo();
     if(m.tally){m.tally.uses++;m.tally.damage+=lead.dealt-before}
     if(type===1||type===5)for(const u of allies)heal(m,lead,u,.22*u.max);
     if(type===1)m.poison=3;
     if(type===2){m.shield=0;m.weaken=3}
     if(type===3){stop=true;lead.control++}
-    if(type===4||type===5)for(const u of allies)u.guard+=Math.round(u.max*.25);
+    if(type===4||type===5)for(const u of allies)grant(u,u.max*.25);
     write(m,comboName(m,s)+'发动');
     frames?.add('combo',-2);
     interrupt();
@@ -319,6 +335,7 @@ function actInOrder(G:World,s:Character,m:Match,z:number,t:number,history:Histor
         }
       }
     }
+    if(duo){duo.attack(defense,stop,aura);afterBoss=true;return}
     const blocked=stop||m.combo;
     if(cue){
       chargeMove=impact(m,cue,blocked,!!resisted);
@@ -380,20 +397,20 @@ function actInOrder(G:World,s:Character,m:Match,z:number,t:number,history:Histor
     write(m,'噬灵夺魄 · 本轮全队术法被封');
   }
   for(const slot of slots){
-    if(!m.hp||!alive(m).length)break;
+    if(!m.hp||!alive(m).length||duo?.fallen())break;
     if(slot<0){enemyTurn();continue}
     const u=m.team[slot]!,entry=history[slot]!;
     if(!u.hp||!entry.hp||sorted&&u.revived&&!entry.revived)continue;
     const frozen=!!u.frozen;
     if(frozen)u.frozen--;
-    let dmg:number,ongoing=false;
+    let dmg:number,ongoing=false,burn=0;
     const book=(m.magic??m.archived)!;
     const debt=u.id<0&&book.kit?.echo?.owed;
     if(u.id<0){
       if(m.target===6&&(check||m.legend&&boss?.family==='star'))ongoing=ongoingHeroDamage(m);
       cast=G.raidCast(book,u,m.hp,m.max,special,{
         turn:t,frozen,afterBoss,shield:m.shield,rage:m.phase>0,
-        def:boss&&m.rules===raidFormat.rules?boss.stats(m.hunt?.realm??0,m.cap).def:Math.round(m.power*.9),
+        def:duo?duo.def:boss&&m.rules===raidFormat.rules?boss.stats(m.hunt?.realm??0,m.cap).def:Math.round(m.power*.9),
         boss:m.kind!==3&&m.kind!==siegeKinds.wave,elite:false,move:specialAttack||(!sorted&&!!chargedMove(m))
       });
       if(afterBoss&&u.hp)u.response={guard:cast.guard,reflect:cast.reflect,thorns:cast.thorns};
@@ -413,7 +430,7 @@ function actInOrder(G:World,s:Character,m:Match,z:number,t:number,history:Histor
       const low=living.reduce((a,b)=>health(a)<=health(b)?a:b);
       const hero=m.team[0]!,guard=u.plan===2&&hero.id<0&&hero.hp?hero:low;
       const support=u.plan===4&&health(low)<.5||u.plan===6&&health(low)<.25;
-      const signature=companionTurn(G,m,u,entry,special||frozen,support);
+      const signature=companionTurn(G,m,u,entry,special||frozen||!!duo?.reserve,support);
       if(frozen){frames?.add('frozen',slot);continue}
       // Evaluate talents before this action heals an ally or grants a shield.
       const effect=u.arts&&companionEffect(G,m,u,low,entry.skill,u.arts.choice,u.arts.favor);
@@ -421,17 +438,17 @@ function actInOrder(G:World,s:Character,m:Match,z:number,t:number,history:Histor
       // signature's role multiplier, revive, shield or control as well.
       dmg=u.atk*(signature?(prior?1.55:signaturePercent(u.role)/100):1);
       if(u.plan===2||u.plan===3){
-        guard.guard+=Math.round(u.def*(guardTactic.shield/100));
+        grant(guard,u.def*(guardTactic.shield/100));
         dmg*=legacyOptional(m)?.92:guardTactic.damage/100;
       }
       if(support&&signature){heal(m,u,low,low.max*(u.plan===6?.29:.14));dmg*=.65}
-      if(u.role===1){protector=u;if(signature)guard.guard+=Math.round(u.max*.24)}
+      if(u.role===1){protector=u;if(signature)grant(guard,u.max*.24)}
       if(u.role===2&&!special){
         const dead=m.team.find(v=>!v.hp&&!v.revived);
         if(dead&&signature){dead.revived=true;heal(m,u,dead,dead.max*.33);write(m,user(u)+'起死回生')}
         else heal(m,u,low,low.max*(signature?.31:.075));
       }
-      if(u.role===4){aura=.15;if(signature)for(const v of living)v.guard+=Math.round(v.max*.09)}
+      if(u.role===4){aura=.15;if(signature)for(const v of living)grant(v,v.max*.09)}
       if(signature){
         if(u.role===0){if(prior)dmg*=1.38;if(u.id===9)m.weaken=2}
         if(u.role===3){if(u.id===8)m.burn=3;else seal(u)}
@@ -445,15 +462,17 @@ function actInOrder(G:World,s:Character,m:Match,z:number,t:number,history:Histor
         if(afterBoss&&(effect.reflect||effect.protect))
           u.response={guard:1-effect.protect,reflect:effect.reflect,thorns:0};
         dmg=dmg*effect.mul+effect.burn;
-        ongoing=effect.burn>0;
+        burn=effect.burn;ongoing=burn>0;
         if(effect.heal>0)heal(m,u,low,effect.heal,u.role===2);
-        if(effect.guard>0)guard.guard+=Math.round(effect.guard);
+        if(effect.guard>0)grant(guard,effect.guard);
         // Limit extra seals from the inherited spells across the whole team.
         if(effect.stun&&(t%3===0||cue)&&!heritageSeal){seal(u);heritageSeal=true}
       }
       if(entry.cast)write(m,user(u)+' · '+entry.name);
     }
+    if(duo)dmg=duo.modify(slot,entry.cast,dmg,cast,burn);
     const dealt=hit(m,u,dmg*(1+aura+(m.weaken?.2:0)),history,u.plan===1);
+    duo?.after(slot,entry.cast,cast,dealt);
     boss?.contact(m,entry.cast,dealt,afterBoss,ongoing,check,msg=>write(m,msg));
     if(debt&&!repaid(book.kit,u.hp,u.max,!m.hp)){
       u.hp=0;
@@ -463,8 +482,9 @@ function actInOrder(G:World,s:Character,m:Match,z:number,t:number,history:Histor
     interrupt();
   }
   const first=alive(m)[0];
-  if(m.hp&&first&&(m.poison||m.burn)){
-    const dealt=hit(m,first,m.max*((m.poison?.015:0)+(m.burn?.018:0)),history);
+  if(m.hp&&first&&!duo?.fallen()&&(m.poison||m.burn)){
+    duo?.dot(!!m.burn,!!m.poison);
+    const dealt=hit(m,first,(duo?.has(18)?1.5:1)*m.max*((m.poison?.015:0)+(m.burn?.018:0)),history);
     if(dealt&&boss?.family==='star'&&m.target===6&&m.legend)m.legend.aux=1;
     if(check&&dealt)check.dot=true;
     if(m.poison)m.poison--;if(m.burn)m.burn--;
@@ -717,3 +737,5 @@ export function resolveRound(G:World,s:Character,m:Match,capture=false){
     ...(frames&&{steps:frames.steps}),finished};
 }
 export type RoundEvent=ReturnType<typeof resolveRound>;
+
+export {actInOrder,hit,heal,receive,rescueHero,snapshot};

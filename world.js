@@ -1289,6 +1289,7 @@
     s.run={rules:65,fighter,z,trial,tower,tier,w:trial||tower||vow?zones[z].mobs.length-1:0,turn:0,round:0,hp:fighter.stats.hp,cooldown:0,
       cd:spells.map(()=>0),between:0,elapsed:0,reward:rewards(),history:['踏入'+place+'，灵力渐起。'],wins:0};
     if(vow)s.run.vow=vow;
+    if(s.duo&&isDungeon(s.run))api.Atlas?.begin(s,z);
     // A missing marker preserves a pre-update dungeon until this entire run ends.
     if(tier===3&&isDungeon(s.run))s.run.inferno={};
     s.run.enemy=foe(s.run).hp;
@@ -1643,7 +1644,7 @@
   function heroTurn(f,b,m,target,rng,record){
     const p=f.stats;
     for(let j=0;j<b.cd.length;j++)if(b.cd[j])b.cd[j]--;
-    const id=target.sealed?undefined:pickArt(f,b),skill=spellList(f)[id];
+    const id=target.sealed||f.reserve?undefined:pickArt(f,b),skill=spellList(f)[id];
     const critical=(rng?rng():combatRoll(f))<p.crit/100;
     target.spell=id;
     // Coin tosses draw only from the battle stream, never from loot.
@@ -1673,7 +1674,7 @@
     if(f.kit.artifact===9)f.kit.echo.last=amount;
     if(skill)b.cd[id]=skill.cd;
     if(d)Combat.finishAction(d,!!skill,f.active,b.cd,aid.notes);
-    return {...aid,id,critical,damage,heal,extra:p.atk*art.mul+art.burn,burning:!!(b.ember||art.burn),
+    return {...aid,id,critical,damage,heal,directRaw:amount,burnRaw:art.burn,extra:p.atk*art.mul+art.burn,burning:!!(b.ember||art.burn),
       guard:target.afterBoss?aid.guard:aid.guard*(f.divinity?Combat.robeGuard(f.divinity,b.turn):f.relics[1] ? .8 : 1),pierced,stun:!!(skill?.stun||art.freeze||aid.stun)};
   }
   // Read passive defense on a disposable kit, without rolling or spending a
@@ -1728,6 +1729,7 @@
         if(b.tier===3&&isDungeon(b))b.inferno={};
         const seed=b.fighter.seed;
         b.fighter=battleLoadout(s);b.fighter.seed=seed;
+        if(s.duo&&isDungeon(b))api.Atlas?.begin(s,b.z);
         b.w=0;b.hp=b.fighter.stats.hp;b.round=0;b.cd.fill(0);b.cooldown=0;
       }else b.w++;
       Combat.resetDivinity(b.fighter.divinity);
@@ -1860,6 +1862,7 @@
     const full=s.paths.furnace.held.length>=BAG;
     if(isBoss(b)){
       s.clears[b.z]++;b.wins++;
+      if(s.duo)api.Atlas?.clear(s,b.z);
       if(!b.z&&s.clears[0]===1)log(s,'竹根下，一只灰竹鼠捡了半截枯枝，悄悄学你比划。','jade');
       if(s.clears[b.z]===1&&Bonds.meetOnClear(s,b.z)){
         const scene=Bonds.meetingAt(b.z);
@@ -1925,6 +1928,7 @@
         if(added){amount+=added;doses++}
       }
       X.clock(s,step);
+      if(s.duo?.atlas||s.duo?.follower>=0)api.Atlas?.tick(s,step);
       if(b&&b===dungeon)dungeonTime+=step;
       if(b){
         b.elapsed+=step*speedAtStart;
@@ -1939,7 +1943,8 @@
     if(s.calendarThrough!==undefined&&now>=s.calendarThrough)delete s.calendarThrough;
     if(s.bonds){
       const met=hadBonds?undefined:s.bonds.people.find(Boolean)?.met;
-      Bonds.tick(s,!hadBonds&&met!==undefined?Math.max(0,end-met):practice);
+      Bonds.tick(s,!hadBonds&&met!==undefined?Math.max(0,end-met):practice,
+        s.duo?.training&&api.Training?ms=>api.Training.tick(s,ms):undefined);
     }
     if(doses)log(s,'续服聚灵丹 ×'+doses+'。','jade');
     if(gap>=60000){
@@ -2243,6 +2248,9 @@
   }
   function validateSave(s,early){
     migrateForge(s);
+    if(s.duo!==undefined&&(!s.duo||typeof s.duo!=='object'||Array.isArray(s.duo)||
+      (s.duo.follower!==undefined&&!integer(s.duo.follower,20,-1))||
+      !api.Training?.valid(s)||!api.Atlas?.valid(s)||!api.Voyage?.valid(s)))throw Error('十境同游记录无效');
     if(!Routes.valid(s,zones))throw Error('秘境战绩无效');
     const validNode=b=>integer(b.z,zones.length-1)&&integer(b.w,zones[b.z].mobs.length-1);
     const validLoot=r=>r&&vec(r.pills,3)&&[r.stones,r.xp,r.gear,r.recycled,r.kills,r.divine,r.cores,r.runes].every(x=>integer(x))&&r.divine<=r.gear&&(!r.top||validGear(r.top));
@@ -2504,6 +2512,11 @@
   api.Furnace=(typeof module!=='undefined'&&module.exports?require('./furnace.js'):root.YunFurnace)(api);
   api.WildCombat=(typeof module!=='undefined'&&module.exports?require('./wild-combat.js'):root.YunWildCombat)(api);
   api.Wild=(typeof module!=='undefined'&&module.exports?require('./wild.js'):root.YunWild)(api);
+  if(typeof module!=='undefined'&&module.exports){
+    require('./duo-training.js');require('./duo-atlas.js');require('./duo.js');
+  }
+  api.Training=root.YunTraining;api.Atlas=root.YunAtlas;api.Voyage=root.YunDuo;
+  api.Training?.init(api);api.Atlas?.init(api);
   if(typeof module!=='undefined'&&module.exports)module.exports=api;
   else root.Yun=api;
 })(globalThis);

@@ -252,6 +252,7 @@ function create({G,read,travelPanel,travelScene,markSection,allyNeeds,btn,popup,
       ${cg(featured,p?.chapter>=4?1:0)}<span><small>${p?label(featured)+' · '+r.sect:'初逢 · '+r.book}</small>
       <b>${r.name}</b><em>${p?B.relationText(s,featured):r.lines[0]}</em><u>${p?'前往拜访':'查看档案'}　›</u></span></button>
       ${fresh.length?row('秘境初遇 · '+fresh.length+' 篇待阅',G.zones[fresh[0].zone].name+' · '+N[fresh[0].id].name,act('intro','展卷',fresh[0].id,'main')):''}
+      <div class="duoLinks">${act('duo','独立历练 · 专属神兵',1,'soft')}${act('duo','十境同游 ›',0,'main')}</div>
       <div class="yHead yAlbumHead"><h4>${filter===4?'道侣　'+entries.length+' 位':'仙缘录　'+count+' / '+N.length}</h4>
         ${tray(act('archiveList','前尘往事')+act('gallery','赏立绘',featured))}</div>
       ${strip(['全部','已结识','五宗','云游','道侣'],filter,'filter')}
@@ -747,7 +748,9 @@ function create({G,read,travelPanel,travelScene,markSection,allyNeeds,btn,popup,
   }
   function estate(){
     const b=data(),s=read(),m=partner();
-    if(!m)return card(heading('仙府待归')+cg(eligible(2)?2:1)+tip('在道友档案中查看结缘条件。'+(eligible(B.bambooId)?'首通青竹林救出许青筠后，可直接与她结缘。':''))+
+    const souvenir=G.Atlas?.estate?.(s);
+    const keepsake=(souvenir?card(row('十境旧物',souvenir,act('duo','地方志',2))):'')+(G.Training?.estate?.(s,{travelScene,thumb})||'');
+    if(!m)return keepsake+card(heading('仙府待归')+cg(eligible(2)?2:1)+tip('在道友档案中查看结缘条件。'+(eligible(B.bambooId)?'首通青竹林救出许青筠后，可直接与她结缘。':''))+
       act('page','前往仙缘录',0,'main'))+afterlife();
     const i=m.id,r=N[i],days=Math.max(0,B.today(s.clock)-B.today(m.wedding));
     const list=B.visiblePartners(s),pos=list.indexOf(m),count=list.length;
@@ -759,7 +762,7 @@ function create({G,read,travelPanel,travelScene,markSection,allyNeeds,btn,popup,
       <div class="yGarden" role="img" aria-label="与${r.name}同游仙府">
         ${gardenFigure(s.sex==='female'?1:0)}${gardenFigure(i+2)}
       </div><b>${safe(s.name)}　与　${r.name}</b><span>结缘第 ${days+1} 日 · ${label(i)}</span></div>`+
-      strip(['竹影小筑','听雪阁','海棠轩'],m.home,'house')+
+      strip(['竹影小筑','听雪阁','海棠轩'],m.home,'house')+keepsake+
       whisperLink(i)+
       card(row('同心双修 · '+(m.dual?'+'+B.pledgeBonus(m)+'%':'已暂停'),'当前静修加成 +'+B.bonus(s)+'%（取最高值）',act('household',m.dual?'暂停双修':'开始双修',0,'main'))+
       row(r.token+' · '+m.pledge+' / 14','每两级修速 +1% · 优先用 2 花笺，否则 3 勋章',act('household','精进',4,'',m.pledge>=14||m.petals<2&&b.medals<3))+
@@ -907,6 +910,8 @@ function create({G,read,travelPanel,travelScene,markSection,allyNeeds,btn,popup,
     add('world','世界首领','协力讨伐 · '+B.bosses[boss][0],s.lv<B.bossLevel(B.worldIds[0])?'筑基期开启':
       '今日剩余 '+B.worldRemaining(s)+' / '+B.worldLimit+' 次',worldArt(boss),'y-page',world?7:4,world);
     add('star','七宿悬赏',(huntTarget===h.id?'今日':'上次')+' · '+B.stars[huntTarget].name,s.lv<9?'筑基期开启':hunt,starArt(huntTarget),'y-starHunt',8,star,canClaim());
+    add('duo','十境同游','双人远征 · 五战十站',s.clears[1]?'备好机缘，与一人同行':'首通寒月洞开启远征',
+      '<i style="'+travelScene(0)+'"></i>','y-duo',0,'');
     if(s.paths.floor===81)add('tower','通天塔 · 每周变阵','','已登顶','',tower?'y-returnFight':'x-go',8,tower);
     return '<section class="yParty">'+
       heading('出战阵容'+allyCounter(),act('page','仙盟 · 调整阵容 ›',3,'yPartyTeam'))+
@@ -2104,11 +2109,15 @@ function create({G,read,travelPanel,travelScene,markSection,allyNeeds,btn,popup,
     };
   }
   let updateFight;
+  const duo=root.YunDuoUI?.create({G,read,act,card,row,tip,tray,bar,heading,thumb,face,safe,n,notify,save,travelScene,
+    navigate:nav,refresh:(reset=false)=>{changed=true;draw(reset)},box,person,fxPrefs});
+
   // Preserve the encounter destination through party edits and friend visits.
   let teamFrom=null,fromInvite=false;
   function leave(exiting=false){
     if(exiting){teamFrom=null;fromInvite=false}
     if(page===10)wall?.leave();
+    if(page===11)duo?.leave();
     dispose?.();dispose=stage=updateFight=null;owner=null;watch=undefined;
     box.classList.remove('yBossScreen');lastMove=playing=undefined;
     if(practice){monitor.stop();fast=practice.previousFast;practice=null}
@@ -2154,13 +2163,14 @@ function create({G,read,travelPanel,travelScene,markSection,allyNeeds,btn,popup,
     // Keep each open preview during party edits, but start closed on a new page or target.
     const openPlans=!reset&&[3,4,8].includes(page)?box.querySelectorAll('.yBossPlan[open]'):[];
     const body=[album,mail,estate,alliance,world,profile,null,arena,starHunt,partyHub,
-      ()=>wall?.render()??tip('守城画卷尚未载入，请刷新页面。')][page]();
-    const topic=['bonds','bonds','partner','party','boss',tab===3?'partner':'bonds',null,null,'hunt','party','wall'][page];
+      ()=>wall?.render()??tip('守城画卷尚未载入，请刷新页面。'),
+      ()=>duo?.render()??tip('行卷尚未载入，请刷新页面。')][page]();
+    const topic=['bonds','bonds','partner','party','boss',tab===3?'partner':'bonds',null,null,'hunt','party','wall','duo'][page];
     const full=page===7&&raidStage(m)||page===10&&wall?.presenting();
     if(page===7&&stage)leave();
     box.classList.toggle('yBossScreen',full);
     const arenaTab=B.raidFor(m)?.tab??(m?.kind===3?'album':'team');
-    const key=['album','mail','estate','team','boss','album',null,arenaTab,'hunt','party','wall'][page];
+    const key=['album','mail','estate','team','boss','album',null,arenaTab,'hunt','party','wall','duo'][page];
     const combat=key!=='album'&&key!=='mail'&&key!=='estate';
     markSection(combat?'party':'bonds',!full);
     const back=fromInvite&&!combat?act('backInvite','‹ 返回仙盟邀请',0,'yBackInvite'):'';
@@ -2180,6 +2190,7 @@ function create({G,read,travelPanel,travelScene,markSection,allyNeeds,btn,popup,
   }
   function pulse(){
     if(!active())return;
+    if(page===11&&duo?.pulse())return;
     if(page===10&&wall?.pulse())return;
     if(practice){benchPulse();return}
     const m=data().raid;
@@ -2228,6 +2239,8 @@ function create({G,read,travelPanel,travelScene,markSection,allyNeeds,btn,popup,
     }
     if(k==='heart'||k==='heartEnter'||k==='heartAgain'||k==='heartChoice'||k==='heartConfess')return heartAction(k,id,target);
     changed=true;
+    if(k==='duo'){nav(11);return duo?.start(id)}
+    if(k.startsWith('duo-'))return page===11?duo?.handle(k.slice(4),id):undefined;
     if(k.startsWith('wall-'))return page===10?wall?.handle(k.slice(5),id,target):undefined;
     switch(k){
     case 'partyInvite':
