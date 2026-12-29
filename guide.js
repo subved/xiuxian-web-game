@@ -299,6 +299,9 @@ window.YunGuide=function({G,s,n},topic){
 
 // Newest first. Keep these player-facing notes in the client pack, outside the save and the launch script.
 window.YunGuide.releases=[
+  ['20.137','免费游玩与捐助说明',
+    '在「洞府设置」点「支持作者」，可以查看或保存作者本人的支付宝收款码。',
+    '《云岫问仙》是免费的游戏作品。是否支持由你决定，捐助不会在游戏里带来任何东西。'],
   ['20.136','世界首领 · 稳定战斗画面',
     '破招预告、进度和专属技能在固定区域显示。提示切换时，战场不再忽大忽小，首领与队伍也不会突然换边。',
     '实战与试阵同步生效。旋转设备后，画面仍会适应新的屏幕方向。'],

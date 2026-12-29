@@ -1859,8 +1859,27 @@ function releaseNotes(){
   });
   el.querySelector('[data-a=settings]').focus({preventScroll:true});
 }
+function supportAuthor(){
+  const code=(testing?'../':'')+'art/author-alipay.webp';
+  popup('支持作者',`<div class="authorNote">
+      <p>我是作者 SubwayXX。若你喜欢这款游戏，可以自愿捐助，支持我本人。</p>
+      <div class="supportTerms">《云岫问仙》是免费的游戏作品。<strong>捐助不会在游戏里带来任何东西。</strong></div>
+      <div class="supportScan">
+        <div class="supportCode"><img src="${code}" alt="作者的支付宝收款码，收款人 Subway(**威)" width="1024" height="1536"></div>
+        <p>用支付宝扫一扫，或保存后从相册识别。</p>
+        <a class="btn" href="${code}" download="云岫问仙-作者支付宝收款码.webp">保存收款码</a>
+      </div>
+      <p class="supportThanks">${ico('lotus')}谢谢你来云岫山中走这一程。</p>
+    </div>`,'supportAuthor');
+  el.querySelector('.popTitle').insertAdjacentHTML('afterbegin',btn('settings','‹ 设置','panelHelp'));
+  el.querySelector('[data-a=settings]').focus({preventScroll:true});
+  const scan=el.querySelector('.supportScan');
+  scan.querySelector('img').addEventListener('error',()=>{
+    scan.innerHTML='<p role="status">收款码加载失败，请检查网络后重试。</p>'+btn('supportAuthor','重新加载');
+  },{once:true});
+}
 function settings(){
-  const returning=modal==='releaseNotes';
+  const returning=modal==='releaseNotes'||modal==='supportAuthor'?modal:null;
   const latest=window.YunGuide?.releases?.[0];
   const choices=Object.entries(G.Bonds.romanceTargets).map(([value,label])=>
     `<button data-a="romanceTarget" data-id="${value}" aria-pressed="${s.romanceTarget===value}">${label}</button>`
@@ -1871,6 +1890,7 @@ function settings(){
     ${btn('fx-show',ico('sword')+'演武观景','avCell') }${btn('fx-gallery',ico('lotus')+'破境回顾','avCell')}</div>
     ${releaseHint()}
     ${latest?btn('releaseNotes','<strong>版本更新</strong><span>'+safe(latest[1])+'</span>','releaseLink'):''}
+    ${btn('supportAuthor','<strong>支持作者</strong><span>自愿捐助 · 无游戏内奖励</span>','releaseLink supportLink')}
     ${window.YunLines?'<div class="rule"><span>网络线路</span>'+btn('lines','切换线路','btn smallbtn')+'</div>':''}
     ${boot?'<div class="rule"><span>启动与缓存</span>'+btn('loadReport','本次加载','btn smallbtn')+'</div>':''}
     <div class="rule"><span>修为圆满时</span>${toggle('auto','自动升重',s.auto)}</div>
@@ -1886,7 +1906,7 @@ function settings(){
     ${originalSave()!==null?btn('raw-main','导出上次未通过校验的原档','link'):''}
     <div class="actions">${btn('export','导出存档')}${btn('import','导入存档')}${btn('guide','玩法介绍')}</div>
     <footer class="creator">Creator  <strong>SubwayXX</strong></footer>`,'settings');
-  if(returning)el.querySelector('[data-a=releaseNotes]')?.focus({preventScroll:true});
+  if(returning)el.querySelector('[data-a='+returning+']')?.focus();
 }
 function guide(topic){
   const switching=el.open&&modal==='guide';
@@ -1955,6 +1975,7 @@ function act(a,id,target){
     case 'close':close();break;
     case 'settings':settings();break;
     case 'releaseNotes':if(modal==='settings')releaseNotes();break;
+    case 'supportAuthor':if(modal==='settings'||modal==='supportAuthor')supportAuthor();break;
     case 'loadReport':loadReport();break;
     case 'guide':guide(target.dataset.id);break;
     case 'profile':showProfile();break;
@@ -2339,7 +2360,7 @@ function update(offline=away){
 }
 // Time, loot and lifecycle checkpoints live in update/save. Only pure UI commands
 // may omit the second write. New actions are persistent by default.
-const browse=new Set(('recycle recycleRule oneRecycle home zones travel adventure party journey bag spells pills sect close guide task taskTab taskList taskBack settings releaseNotes loadReport profile aptInfo refine fateCancel realms road rates fx-forgeWin fx-forgeFail fx-forgeReady fx-forgeFull '+
+const browse=new Set(('recycle recycleRule oneRecycle home zones travel adventure party journey bag spells pills sect close guide task taskTab taskList taskBack settings releaseNotes supportAuthor loadReport profile aptInfo refine fateCancel realms road rates fx-forgeWin fx-forgeFail fx-forgeReady fx-forgeFull '+
   'heartToggle heartPreview pillTab battleDoses askCraft x-askBrew x-attune x-exchange x-donate x-orderSize filter collection plans cores zone bagPage detail gearPlan vault relicGuide relicJump mode import export raw-main raw-back new-save '+
   'sealPick sealPickAgain fx-elements fx-artReplay fx-artSection fx-artPick '+
   'y-gallery y-enlarge y-browse y-whispers y-whisper y-whisperReply y-heart y-heartEnter y-heartChoice y-heartAgain y-read y-extra y-archive y-tab y-close y-intro y-introReply '+

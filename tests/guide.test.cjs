@@ -211,6 +211,33 @@ test('仙途指引按所在境界列出神装库存与铸后兑换，直达配�
   }
 });
 
+test('支持作者仅主动打开时加载本人收款码，显示免费和自愿说明，重试、返回与关闭不改存档',()=>{
+  const p=start(role()),before=p.state(),popup=find(p,'#popup');
+  const src='art/author-alipay.webp';
+  assert.ok(!find(p,'[src*="author-alipay"],[href*="author-alipay"]'));
+  go(p,'settings',undefined,'#app');
+  assert.ok(!find(p,'[src*="author-alipay"],[href*="author-alipay"]'));
+  assert.match(find(p,'#popup [data-a=supportAuthor]').textContent,/支持作者.*自愿捐助.*无游戏内奖励/);
+  go(p,'supportAuthor',undefined,'#popup');
+  assert.equal(popup.dataset.page,'supportAuthor');
+  assert.match(popup.textContent,/自愿捐助，支持我本人.*免费的游戏作品。捐助不会在游戏里带来任何东西。/s);
+  const image=find(p,'#popup img');
+  assert.equal(image.getAttribute('src'),src);
+  assert.ok(readFileSync(path.join(root,src)).length>0);
+  assert.equal(find(p,'#popup a[download]').getAttribute('href'),src);
+  image.dispatchEvent(new p.document.defaultView.Event('error'));
+  assert.match(popup.textContent,/加载失败.*重新加载/s);
+  assert.ok(!find(p,'#popup a[download]'));
+  go(p,'supportAuthor',undefined,'#popup');
+  assert.equal(find(p,'#popup img').getAttribute('src'),src);
+  go(p,'settings',undefined,'#popup');
+  assert.equal(popup.dataset.page,'settings');
+  go(p,'supportAuthor',undefined,'#popup');
+  p.click('#popup .cross');
+  assert.equal(popup.open,false);
+  assert.deepEqual(p.state(),before);
+});
+
 test('洞府设置展示与发布版本一致的摘要，更新按版本倒序排列，阅读和返回保留恋爱对象及存档',()=>{
   const s=role(18);s.romanceTarget='same';
   const p=start(s),before=p.state();
@@ -227,7 +254,8 @@ test('洞府设置展示与发布版本一致的摘要，更新按版本倒序�
   const versions=records.map(note=>note.querySelector('span').textContent);
   assert.equal(new Set(versions).size,versions.length);
   assert.deepEqual(versions,[...versions].sort((a,b)=>b.localeCompare(a,'en',{numeric:true})));
-  assert.match(current.textContent,/稳定战斗画面.*破招预告.*专属技能.*固定区域.*实战与试阵.*旋转设备/s);
+  assert.match(current.textContent,/免费游玩与捐助说明.*洞府设置.*支持作者.*支付宝收款码.*免费的游戏作品.*捐助不会在游戏里带来任何东西/s);
+  assert.match(records[versions.indexOf('V20.136')].textContent,/稳定战斗画面.*破招预告.*专属技能.*固定区域.*实战与试阵.*旋转设备/s);
   assert.match(records[versions.indexOf('V20.135')].textContent,/破招与专属技能.*第 6、11、15、20、24、28 轮.*破招成功不增伤.*八位首领.*专属技能.*旧局/s);
   assert.match(records[versions.indexOf('V20.134')].textContent,/破招调整.*只免除本次追加重击.*取消下一轮的 20% 增伤.*七宿悬赏.*25% 增伤/s);
   assert.match(records[versions.indexOf('V20.133')].textContent,/破招反攻.*第 6、15、24 轮.*20%、25%、30%.*追加损血.*首领承伤 \+20%.*锁定杀招.*旧局/s);

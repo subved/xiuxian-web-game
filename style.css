@@ -344,6 +344,35 @@ dialog::backdrop{background:#173d4263;backdrop-filter:blur(4px)}
 .releaseHint strong{display:block;color:#76481f}
 .releaseLink span{flex:1;font-size:.89rem}
 .releaseLink::after,.releaseHistory summary::after{content:'';width:7px;height:7px;flex:none;border:solid #826533;border-width:0 1.5px 1.5px 0;transform:rotate(-45deg);margin-right:3px}
+.supportLink{margin-top:6px;color:#704f26;background:#f8f1df;border-color:#d4bd91}
+dialog[data-page=supportAuthor]{max-height:93vh;max-height:93dvh}
+[data-page=supportAuthor] .popbody{padding:15px clamp(12px,4vw,22px)}
+.authorNote{font-size:.96rem;line-height:1.65}
+.supportTerms{margin:12px 0;padding:9px 4px;text-align:center;color:var(--pine);background:#e1ebe2;border-block:1px solid #b5ccc1}
+.supportTerms strong{display:block;font-size:1.03rem}
+.supportScan{text-align:center}
+/* Frame the original 720 × 792 white area at (152,534). Saving keeps the full image. */
+.supportCode{position:relative;width:min(100%,clamp(190px,32vh,266px));margin:auto;overflow:hidden;border-radius:9px;box-shadow:0 0 0 1px var(--line),0 3px 10px #14272e0c;background:white}
+.supportCode::before{content:'';display:block;padding-top:110%}
+.supportCode img{position:absolute;top:calc(-53400% / 792);left:calc(-15200% / 720);width:calc(102400% / 720);height:auto;-webkit-touch-callout:default;-webkit-user-select:auto;user-select:auto}
+.supportScan p{margin:10px 0 8px;font-size:.88rem;color:var(--muted)}
+.supportScan a{display:inline-flex;align-items:center;text-decoration:none}
+.supportThanks{display:flex;justify-content:center;align-items:center;gap:6px;margin-top:12px;font:500 .94rem/1.5 var(--serif);color:var(--pine)}
+@media(max-height:600px) and (max-width:599px){
+ [data-page=supportAuthor] .popbody{padding-block:9px}
+ .authorNote{font-size:.91rem;line-height:1.5}
+ .supportTerms{padding-block:5px;margin:8px 0}
+ .supportThanks{margin-top:7px}
+}
+@media(max-height:520px) and (min-width:600px){
+ dialog[data-page=supportAuthor]{width:min(660px,95vw)}
+ .authorNote{display:grid;grid-template-columns:1fr 1fr;column-gap:18px;align-content:center}
+ .authorNote>p:first-child{align-self:end}
+ .supportScan{grid-column:2;grid-row:1/4;align-self:center}
+ .supportCode{width:172px}
+ .supportTerms{align-self:center}
+ .supportThanks{align-self:start;margin:0}
+}
 dialog[data-page=releaseNotes]{width:min(510px,94vw)}
 .releaseRange{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:0 0 12px;color:var(--pine);font:600 1rem var(--serif)}
 .releaseRange select{min-height:40px;min-width:8em;padding:5px 9px;background:#e9efe6;border:1px solid #a9bfb2;border-radius:7px;font:500 1rem var(--sans);cursor:pointer}
