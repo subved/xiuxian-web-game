@@ -23,15 +23,15 @@ test('一条真实时间线，三人逐站轮值。撤下保留个人进度，�
   T.toggle(s,8);T.toggle(s,20);advance(s,24);
   assert.equal(b.total,1);assert.equal(b.elapsed,0);
 });
-test('方向下一卷生效，密函五种永久解锁，单人负伤第四个时段交卷，校卷只扣一次',()=>{
+test('方向下一卷生效，五路成卷记录行记，单人负伤第四个时段交卷，校卷只扣一次',()=>{
   const s=state([20]),b=s.duo.training,p=b.people[20],ally=s.bonds.people[20];
   advance(s,4);T.setDirection(s,20,1);ally.need=2;
   advance(s,8);assert.equal(p.proof,true);assert.equal(p.step,2);assert.equal(b.total,0);
   const miss=p.miss;
   T.toggle(s,20);advance(s,12);T.toggle(s,20);advance(s,4);
-  assert.equal(p.miss,miss);assert.deepEqual(T.letters(s),[1]);assert.equal(ally.need,2);
+  assert.equal(p.miss,miss);assert.equal(p.done,1);assert.equal(ally.need,2);
   for(let k=1;k<=4;k++){T.setDirection(s,20,k);advance(s,16)}
-  assert.deepEqual(T.letters(s),[1,2,3,4,5]);assert.equal(b.authors[0],20);
+  assert.equal(b.seals,undefined);assert.equal(b.authors[0],20);
   assert.deepEqual([b.total,p.count,b.notes.length,p.done],[5,5,12,31]);
   assert.deepEqual([s.pills[2],s.stones,s.bonds.mail.length,s.bonds.medals,ally.points,ally.gear],[8,101,0,13,200,0]);
   assert.ok(T.validate(s));
@@ -122,7 +122,25 @@ test('两策题库 80 类 2362 局，重现寒月洞 2312 号浅滩焰毒、险�
   }
   assert.equal(count,2362);assert.equal(paired,2);
 });
-test('轮值、神兵、来信、绘卷可读，答题不改队伍、卷数、密函和物品',()=>{
+test('旧档移除密函，来信、个人行记、神兵与绘卷均保留，旧携带操作无效',()=>{
+  const s=state([20]),p=s.duo.training.people[20];
+  p.miss=4;s.bonds.people[20].gear=5;
+  for(let j=0;j<5;j++){T.setDirection(s,20,j);advance(s,12)}
+  const before=structuredClone(s);
+  s.duo.training.seals=62;
+  assert.ok(T.valid(s));T.migrate(s);T.migrate(s);
+  assert.equal(T.handle(s,'carry',1,{go:()=>assert.fail('已撤下的携带入口仍可用')}),false);
+  assert.deepEqual(s,before);assert.equal(T.weapon(s,20).stage,3);
+  assert.equal(p.done,31);assert.equal(T.illustrated(s),1);
+  const c={bridgeLetter:()=> '渡口旧事'};
+  for(const key of ['thumb','act','card','tip','heading','tray','row','bar'])c[key]=(...args)=>args.join(' ');
+  T.handle(s,'edit',20);
+  const screens=[T.render(s,c),...[1,2,3].map(n=>{T.handle(s,'tab',n);return T.render(s,c)})];
+  assert.match(screens[0],/下趟去处|本趟去处/);
+  assert.doesNotMatch(screens.join(''),/密函|携带|静室函|百工函|故友函|探敌函|岔路函|carry/);
+  assert.match(screens[1],/五路皆通/);assert.match(screens[2],/待回信.*渡口旧事.*写成一卷/);
+});
+test('轮值、神兵、来信、绘卷可读，答题不改队伍、卷数、行记和物品',()=>{
   const s=state([]),ctx={};
   for(const key of ['thumb','act','card','tip','heading','tray','row','bar'])ctx[key]=(...args)=>args.join(' ');
   for(const n of [0,1,2,3]){
@@ -130,7 +148,7 @@ test('轮值、神兵、来信、绘卷可读，答题不改队伍、卷数、�
   }
   T.handle(s,'add',20);T.handle(s,'direction',2);
   for(let n=0;n<3;n++)advance(s,24);
-  assert.deepEqual(T.letters(s),[3]);
+  assert.equal(s.duo.training.people[20].done,4);
   const before=JSON.stringify(s);
   T.handle(s,'tab',3);assert.match(T.render(s,ctx),/双策|两策/);
   assert.equal(T.handle(s,'solve',2),true);assert.match(T.render(s,ctx),/获胜/);

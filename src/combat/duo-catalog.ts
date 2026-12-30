@@ -65,7 +65,6 @@ export const voyageTargets=duoBosses.map(({name},id)=>Object.freeze({
 } as const));
 export type VoyageTarget=typeof voyageTargets[number];
 export const hiddenNames=['守溪山魈','镜下寒螭','藏薪石傀','抹名判官','镇阶金猊','吞笺云兽','翻潮鼍王','沉舟星魇','窃火面狐','劫炉雷夔'];
-export const relicNames=['过溪竹篓','冰梅窗棂','掌心火匣','无名灯拓','守关石牌','回声云笺','听潮茶壶','星海舷灯','两岸灯架','报劫风铃'];
 export const hazards=['洪峰','逆风','石闸'];
 // Scenario D. Coefficients are fixed against this map's ordinary boss,
 // unaffected by the player's level, gear, number of clears or team strength.

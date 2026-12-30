@@ -8,8 +8,10 @@ const clone=v=>JSON.parse(JSON.stringify(v));
 const modes=['expedition','escort','hidden','solo'];
 const schools=['剑势','合鸣','守护','回春','焰毒','背水','御灵','破阵'];
 const health=[30,30,60,60,40,40,50,50],risk=[60,60,80,80,70,70,70,70];
-const version=42;
-const empty=()=>({serial:0,recent:[],saved:[],marks:[],prints:[],weeks:[],plans:{}});
+// Previous journals replay their saved frames. Re-simulating their old
+// equipment under the new rules would not be a single-change comparison.
+const version=43;
+const empty=()=>({serial:0,recent:[],saved:[],marks:[],weeks:[],plans:{}});
 const book=s=>s.duo?.voyages||empty();
 function write(s){
   const d=s.duo||(s.duo={});
@@ -52,32 +54,22 @@ function applySchool(B,o,main){
 }
 // A preset only chooses existing, unlocked options. It never runs a fight,
 // inspects a future draw or changes the player's shared party.
-const gearKeys=['main','sub','prefs','path','risk','heal','hold','force','plan','imprint','letter','fork','relics'];
+const gearKeys=['main','sub','prefs','path','risk','heal','hold','force','plan'];
 const loadout=o=>Object.fromEntries(gearKeys.map(k=>[k,o[k]]));
 function custom(s,o){
   const last=book(s).plans[o.mode];
   const prior=last?.preset?last.manual:last;
   return {...o,...(o.preset&&prior?.main!=null?loadout(prior):{}),preset:0};
 }
-function equipPreset(G,s,o,z,mode,preset){
-  const long=mode==='expedition',steady=preset===2,rush=preset===3;
+function equipPreset(G,s,o,z,preset){
+  const steady=preset===2,rush=preset===3;
   // Prefer breaking a shield, dispelling a mark or burning through healing
   // in the realms that reward it. Spirit cards require an equipped pet.
   const school=[0,7,4,3,7,1,4,2,s.paths.companion>=0?6:1,2][z];
   applySchool(G.Bonds,o,steady?2:rush?0:school);
   o.path=steady?'safe':rush?'risk':'plan';
   o.plan=steady?4:rush?0:[0,5,0,4,5,0,4,3,0,3][z];
-  o.force=false;o.hold=undefined;o.challenge=0;o.fork=0;
-  const letters=G.Training.letters(s);
-  o.letter=long?((steady?[3,1,2]:[2,3,1]).find(i=>letters.includes(i))||0):0;
-  const prints=book(s).prints;
-  o.imprint=long?(o.prefs.find(i=>prints.includes(i))||0):0;
-  const owned=G.Atlas.treasures(s);
-  const priority=steady?[4,0,3,6,9]:rush?[5,1,4,9,0]:[z,4,0,5,3,9,6,1];
-  const items=[...new Set([...priority,...owned])].filter(i=>owned.includes(i));
-  o.relics=items.slice(0,owned.length>=3?2:1).map((id,slot)=>({
-    id,slot,node:long?(id===4?7:10):mode==='escort'?3:1
-  }));
+  o.force=false;o.hold=undefined;o.challenge=0;
 }
 function prepare(G,s,request={}){
   const B=G.Bonds,A=G.Atlas,T=G.Training,b=book(s);
@@ -89,30 +81,21 @@ function prepare(G,s,request={}){
     clamp(request.zone??request.z,9,chosen<0?Math.max(0,furthest(s)):chosen):clamp(request.zone??o.z,9);
   const ids=B.roster.map((_,i)=>i).filter(i=>eligible(s,i));
   const id=mode==='solo'?-1:request.buddy??(ids.includes(o.id)?o.id:ids.includes(s.duo?.follower)?s.duo.follower:ids[0]??-1);
-  // Older plans and explicit options stay manual, including intentionally
-  // empty slots. Feeding a prepared preset back in recomputes it for the map.
-  const explicit=gearKeys.some(k=>Object.hasOwn(request,k))||request.challenge!==undefined;
+  // A map change recalculates a preset but preserves a manual plan.
+  const explicit=gearKeys.some(k=>Object.hasOwn(request,k))||request.challenge===2||request.challenge===3;
   const preset=mode==='solo'?0:clamp(request.preset??(explicit?0:o.preset),3,o.main==null?1:0);
-  if(preset)equipPreset(G,s,o,z,mode,preset);
+  if(preset)equipPreset(G,s,o,z,preset);
   const w=id<0?null:T.weapon(s,id);
   const main=clamp(o.main,7,2),sub=clamp(o.sub,7,main^1);
-  const challenge=long?clamp(o.challenge,3):0;
-  const letter=long&&challenge!==1&&!(weekly&&o.letter===5)&&T.letters(s).includes(o.letter)?o.letter:0;
-  const imprint=long&&challenge!==1&&b.prints.includes(o.imprint)?clamp(o.imprint,32):0;
-  const fork=letter===5&&o.fork===1?1:0;
-  const seed=weekly?seedOf(4210,request.week):seedOf(s.created+z*12347,b.serial*2+fork);
+  // Keep the original challenge IDs, seal bits and ordinary seed sequence.
+  const challenge=long&&(o.challenge===2||o.challenge===3)?o.challenge:0;
+  const seed=weekly?seedOf(4210,request.week):seedOf(s.created+z*12347,b.serial*2);
   const prefs=Array.isArray(o.prefs)?[...new Set(o.prefs.filter(i=>i>0&&clamp(i,32)))].slice(0,3):defaultPrefs(B,main);
-  const relics=[],available=A.treasures(s),nodes=long?[1,3,5,7,10]:mode==='escort'?[1,2,3]:[1];
-  if(mode!=='solo'&&Array.isArray(o.relics))for(const r of o.relics){
-    if(!r||!available.includes(r.id)||!nodes.includes(r.node)||![0,1].includes(r.slot)||
-      (r.slot===1&&available.length<3)||relics.some(i=>i.id===r.id||i.slot===r.slot))continue;
-    relics.push({id:r.id,node:r.node,slot:r.slot});
-  }
   const plan=clamp(o.plan,6,s.bonds?.strategy[id]||0);
   return {mode,id,z,seed,preset,main,sub:sub===main?main^1:sub,prefs,rank:w?.stage||0,branch:w?.branch??-1,
     path:['safe','risk'].includes(o.path)?o.path:'plan',risk:clamp(o.risk,100,risk[main]),heal:clamp(o.heal,100,health[main]),
-    hold:clamp(o.hold,15,-1)>=0?o.hold:undefined,force:!!o.force,plan,letter,imprint,fork,challenge,
-    light:challenge===2,route:clamp(o.route,2),relics,promises:id>=0&&['escort','expedition'].includes(mode)?A.promises(s,id):[],
+    hold:clamp(o.hold,15,-1)>=0?o.hold:undefined,force:!!o.force,plan,challenge,
+    light:challenge===2,route:clamp(o.route,2),promises:id>=0&&['escort','expedition'].includes(mode)?A.promises(s,id):[],
     ...(weekly?{week:request.week}:{}),trial:!!request.trial};
 }
 function lock(G,s,o,trial=false){
@@ -207,9 +190,9 @@ function depart(G,s,request,trial=false){
       const m=b.marks[o.z]||(b.marks[o.z]={first:o.id,schools:0,count:0,seals:0});
       m.count++;
       m.schools|=1<<o.main;
-      m.seals|=1|(!o.relics.length?2:0)|(turn<=8?4:0)|(o.challenge?4<<o.challenge:0);
+      m.seals|=1|(turn<=8?4:0)|(o.challenge?4<<o.challenge:0);
       m.fast=Math.min(m.fast||15,turn);
-      if(m.count===1)note='行卷初成 · 可从手牌中选一张拓印';
+      if(m.count===1)note='本境首胜已记入行卷';
       if(G.Training.complete(s,o.id,'win'))note+=(note?'。':'')+G.Bonds.roster[o.id].name+'已记下神兵远征事迹';
     }
     if(o.week!==undefined&&win){
@@ -231,12 +214,6 @@ function pin(s,serial){
   const b=book(s),r=b.recent.find(v=>v.serial===serial);
   if(!r)return false;
   b.saved[r.o.z]=r;
-  return true;
-}
-function imprint(s,serial,id){
-  const record=records(s).find(v=>v.serial===serial);
-  if(!record?.win||record.o.mode!=='expedition'||!clamp(id,32)||!record.cards.includes(id))return false;
-  write(s).prints[record.o.z]=id;
   return true;
 }
 function compare(G,s,r,choice){
@@ -295,9 +272,34 @@ function valid(s){
   return b&&number(b.serial)&&b.plans&&typeof b.plans==='object'&&!Array.isArray(b.plans)&&
     list(b.marks,10,optional(m=>m&&number(m.first,20)&&number(m.count)&&number(m.schools,255)&&number(m.seals,63)&&number(m.fast,15)))&&
     list(b.weeks,52,w=>w&&number(w.week)&&number(w.turn,15)&&Number.isFinite(w.low))&&
-    list(b.prints,10,optional(i=>number(i,32,1)))&&list(b.recent,3,record)&&list(b.saved,10,optional(record));
+    (b.prints===undefined||list(b.prints,10,optional(i=>number(i,32,1))))&&
+    list(b.recent,3,record)&&list(b.saved,10,optional(record));
 }
-const moduleApi={valid,prepare,custom,applySchool,eligible,knownZone,furthest,picked,selectZone,lock,depart,book,remember,pin,records,imprint,compare,packFrames,unpack,expandRound,
+// Called only after validation. Never edit historical frames, the character's
+// ordinary gear, or the hidden-boss reward/claim flags in the gazetteer.
+function migrate(s){
+  const b=s.duo?.voyages;
+  if(!b)return;
+  delete b.prints;
+  for(const m of b.marks)if(m)m.seals&=~(2|8);
+  function clean(o){
+    if(!o||typeof o!=='object')return;
+    delete o.letter;delete o.imprint;delete o.fork;delete o.relics;
+    if(o.challenge===1)o.challenge=0;
+    if(Array.isArray(o.promises)&&o.promises.includes(2))o.promises=o.promises.filter(i=>i!==2);
+  }
+  for(const plan of Object.values(b.plans)){
+    clean(plan);clean(plan?.manual);
+  }
+  for(const r of [...b.recent,...b.saved]){
+    if(!r)continue;
+    clean(r.o);
+    if(r.v===version||typeof r.note!=='string')continue;
+    r.note=r.note.replace('行卷初成 · 可从手牌中选一张拓印','本境首胜已记入行卷');
+    if(r.note.includes('开光'))r.note=r.o.mode==='solo'?'隐首已收录':'双人首胜已记入地方志';
+  }
+}
+const moduleApi={valid,migrate,prepare,custom,applySchool,eligible,knownZone,furthest,picked,selectZone,lock,depart,book,remember,pin,records,compare,packFrames,unpack,expandRound,
   week,weeklyZone,schools,describe,version};
 root.YunDuo=moduleApi;
 if(typeof module!=='undefined'&&module.exports)module.exports=moduleApi;

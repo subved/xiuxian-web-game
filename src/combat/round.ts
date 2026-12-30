@@ -110,7 +110,7 @@ function hit(m:RoundMatch,u:Unit,n:number,history:History,swarm=false,replay=fal
   const damage=Math.min(m.max,m.teamDamage??(m.max-m.hp));
   if(history.boss?.family!=='star')m.earned=Math.max(m.earned,Math.floor(damage*(m.kind===0&&m.target===8?2:4)/m.max));
   if(!replay&&!u.hp&&u.id<0)rescueHero(m,u,history);
-  if(shieldBefore&&!m.shield&&m.hp)m[expeditionScene]?.shatter(u);
+  if(shieldBefore&&!m.shield&&m.hp)m[expeditionScene]?.shatter();
   return d;
 }
 

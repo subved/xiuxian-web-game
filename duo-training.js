@@ -32,8 +32,6 @@ const wishes=[
   ['青篁引路铃',2,3,0,'引路','发现第八个结','架一座低桥','编一只竹篓','三短一长，竹海引路。']
 ].map(([name,a,b,zone,skill,wish,x,y,fx])=>({name,branches:[a,b],zone,skill,wish,choices:[x,y],fx}));
 const directions=['闭关苦修','四方寻宝','游历天下','挑战强敌','寻访机缘'];
-const letterNames=['不带密函','静室函','百工函','故友函','探敌函','岔路函'];
-const letterTips=['第八站照常二选一。','第八站保留一张回春系候选。','第八站指定神兵分支的一张普通机缘。未择道时取主系。','第八站休整由两人各回 20% 提至 40%。','出发前预览第七站险情与第八站两张候选。','出发前查看同境另一张地图，择一启程。'];
 const pairNotes=[
   [0,1,'那道拓下的剑影，今晚被我排进了戏里。','木剑上的一笔，竟和旧师门的剑痕吻合。'],
   [6,8,'炉灰里压着一片雪。原来冰心铃的余响，也能走到赤焰谷。','那捧微火在冰下照出了一整条回家的路。'],
@@ -46,7 +44,7 @@ const valid=(n,max)=>Number.isInteger(n)&&n>=0&&n<max;
 const known=(s,i)=>valid(i,owners.length)&&!!s.bonds?.people?.[i];
 const met=s=>owners.map((_,i)=>i).filter(i=>known(s,i));
 const hurt=(s,i)=>s.bonds.people[i].need===2;
-const blank=()=>({queue:[],cursor:0,elapsed:0,time:0,total:0,whole:false,week:false,people:[],seals:0,authors:[],notes:[],links:[],attempts:[]});
+const blank=()=>({queue:[],cursor:0,elapsed:0,time:0,total:0,whole:false,week:false,people:[],authors:[],notes:[],links:[],attempts:[]});
 const blankPerson=()=>({step:0,count:0,dir:0,active:0,proof:false,miss:0,seen:0,replies:0,done:0,line:0});
 function read(s){return s.duo?.training}
 function data(s){
@@ -54,9 +52,10 @@ function data(s){
   return d.training||(d.training=blank());
 }
 function record(b,i){return b.people[i]||(b.people[i]=blankPerson())}
-function letters(s){
-  const mask=read(s)?.seals||0;
-  return [1,2,3,4,5].filter(k=>mask&(1<<k));
+function migrate(s){
+  // The individual travel journals are still needed for weapon stories.
+  const b=read(s);
+  if(b?.seals!==undefined)delete b.seals;
 }
 function weapon(s,i){
   if(!valid(i,wishes.length))return null;
@@ -126,7 +125,7 @@ function station(s,b,i){
     p.proof=true;
     step=0;
   }else if(step===3){
-    p.count++;b.total++;p.done|=1<<p.active;b.seals|=1<<(p.active+1);
+    p.count++;b.total++;p.done|=1<<p.active;
     if(b.total%5===0)illustrate(s,b,i);
     p.step=0;p.proof=false;
   }else{
@@ -171,7 +170,7 @@ function validate(s){
   const flag=x=>x===undefined||typeof x==='boolean';
   if(!b||!list(b.queue,3)||new Set(b.queue).size!==b.queue.length||!b.queue.every(i=>known(s,i))||
      !valid(b.cursor,b.queue.length||1)||!Number.isFinite(b.elapsed)||b.elapsed<0||b.elapsed>=slot||
-     !Number.isFinite(b.time)||b.time<0||!count(b.total)||!valid(b.seals,64)||!flag(b.whole)||!flag(b.week)||
+     !Number.isFinite(b.time)||b.time<0||!count(b.total)||!flag(b.whole)||!flag(b.week)||
      (b.seed!==undefined&&!valid(b.seed,4294967296))||!list(b.people,21)||!list(b.notes,12)||
      !list(b.authors,80)||!list(b.attempts,80)||!list(b.links,3)||!b.links.every(n=>valid(n,6))||
      !b.authors.every(i=>known(s,i))||!b.attempts.every(v=>v==null||valid(v,4))||
@@ -180,7 +179,7 @@ function validate(s){
   if(b.prompt!==undefined&&!valid(b.prompt,b.authors.length))return false;
   if(b.hung!==undefined&&(!valid(b.hung,20)||(b.hung+1)*4>b.authors.length))return false;
   if(b.portrait!==undefined&&(!known(s,b.portrait)||!(b.people[b.portrait]?.count>=30)))return false;
-  let sum=0,marks=0;
+  let sum=0;
   for(let i=0;i<b.people.length;i++){
     const p=b.people[i];
     if(p==null)continue;
@@ -188,9 +187,9 @@ function validate(s){
       !valid(p.done,32)||!valid(p.miss,5)||!valid(p.seen,1<<events.length)||!valid(p.replies,1<<(events.length*2))||
       !valid(p.line,2)||![p.wish,p.win,p.healthy,p.proof].every(flag)||(p.proof&&p.step!==2)||
       (p.since!==undefined&&(!Number.isFinite(p.since)||p.since>b.time||p.since< -7*day)))return false;
-    sum+=p.count;marks|=p.done<<1;
+    sum+=p.count;
   }
-  return sum===b.total&&marks===b.seals&&b.notes.every(v=>Array.isArray(v)&&v.length===7&&known(s,v[0])&&
+  return sum===b.total&&b.notes.every(v=>Array.isArray(v)&&v.length===7&&known(s,v[0])&&
     valid(v[1],5)&&valid(v[2],4)&&valid(v[3],3)&&valid(v[4]+1,events.length+1)&&
     (v[5]===-1||known(s,v[5]))&&valid(v[6],81));
 }
@@ -268,7 +267,7 @@ const eta=ms=>{
 const noteText=([i,d,t,need,k,guest,lv])=>{
   const w=wishes[i];
   if(!t)return '纸上还留着两处墨点。我再花一站校卷，下回就能寄出了。';
-  if(t===3)return '已寄回'+letterNames[d+1]+'。'+(need===2?'伤势未愈，下一卷我仍可卧读。':letterTips[d+1]);
+  if(t===3)return '「'+directions[d]+'」的见闻已写成一卷。'+(need===2?'伤势未愈，下一卷我仍可卧读。':'');
   if(t===2&&k>=0)return events[k][1];
   const person=guest>=0?owners[guest]:'故友';
   if(need===2)return [
@@ -326,10 +325,9 @@ function schedule(s,b,c){
         act('edit',editor===i?'收起':'调整',i,editor===i?'sel':''))+
         (editor===i?heading(p.step?'下趟去处':'本趟去处')+
           tray(directions.map((x,d)=>act('direction',x,d,d===p.dir?'sel':'')).join(''))+
-          tip(letterNames[p.dir+1]+' · '+letterTips[p.dir+1])+
           tray(act('first','下站优先',i,'',b.queue.length===1)+act('weapon','看神兵',i)+act('remove','撤下',i,'warn')):'');
     }).join('')+
-    (!b.queue.length?tip('最多三人轮流走，每四小时一站。每人走满三站，寄回一封密函。'):'')+
+    (!b.queue.length?tip('最多三人轮值，每四小时一站。每人走满三站写成一卷，合计五卷添一段绘卷。'):'')+
     (extra.length?row(extra.map(i=>owners[i]).join('、'),b.queue.length?'只补空位，保留现有安排':'优先安排健康、好感高的道友',
       act('fill',b.queue.length?'补齐空位':'一键安排',0,'main')):'')+
     (!all.length?tip('先去仙缘结识一位道友。首通青竹林可救下许青筠。'):''));
@@ -382,7 +380,6 @@ function arms(s,b,c){
 }
 function mail(s,b,c){
   const {act,card,heading,tip,row,tray,thumb}=c;
-  const seals=letters(s);
   const messages=[];
   b.people.forEach((p,i)=>{
     if(!p?.seen)return;
@@ -399,10 +396,6 @@ function mail(s,b,c){
     const [i,j,a,d]=pairNotes[v>>1];
     return row(owners[i]+' · '+owners[j],v%2?d:a);
   }).join('');
-  const lettersView=directions.map((x,k)=>{
-    const j=k+1,earned=seals.includes(j);
-    return row(letterNames[j]+' · '+x,letterTips[j],earned?act('carry','带上',j,'main'):'<small>未获得</small>');
-  }).join('');
   const replay=b.notes.map(v=>{
     const [i,d,t,need,k]=v;
     return row(owners[i]+' · '+(need===2?'卧读':directions[d])+' · '+['校卷','初见','取舍','成卷'][t],
@@ -413,7 +406,6 @@ function mail(s,b,c){
     tip(messages.length?'来信已回完。':'第二站有机会收到新故事，连续四次落空后，下次有合适故事必定遇见。');
   return incoming+(pending.length>1?drawer('waiting','其他来信',pending.slice(1).map(x=>x[1]).join('')):'')+
     (c.bridgeLetter?.(s)||'')+
-    drawer('letters','携带密函 · '+seals.length+' / 5',tip('首次成卷后永久可用。全队可带一封，写信人无需上阵。')+lettersView+tray(act('tab','去轮值',0)))+
     (sent.length?drawer('past','旧回信 · '+sent.length+' 封',sent.map(x=>x[1]).join('')):'')+
     (links?drawer('links','山中故人',links):'')+
     drawer('notes','近期见闻',replay||tip('第一站有了见闻，道友就会寄信回来。'));
@@ -527,9 +519,6 @@ function handle(s,action,id,c={}){
     case 'preset':
       if(!known(s,id))return false;
       c.go?.('run',{buddy:id,mode:'expedition'});return true;
-    case 'carry':
-      if(!letters(s).includes(id))return false;
-      c.go?.('run',{letter:id,challenge:0,mode:'expedition'});return true;
     case 'reply':{
       const i=Math.floor(id/100),k=Math.floor((id%100)/2),p=b.people[i];
       if(!valid(k,events.length)||!p||!(p.seen&(1<<k))||((p.replies>>(k*2))&3))return false;
@@ -560,7 +549,7 @@ function handle(s,action,id,c={}){
     default:return false;
   }
 }
-const api={init,questions:bank=>{questionBank=bank},estate,tick,validate,valid:validate,render,handle,focus,wishes,weapon,complete,letterNames,letterTips,letters,
+const api={init,questions:bank=>{questionBank=bank},estate,tick,migrate,validate,valid:validate,render,handle,focus,wishes,weapon,complete,
   toggle,setDirection,choose,illustrated:s=>illustrated(s,read(s)||blank())};
 root.YunTraining=api;
 if(typeof module!=='undefined'&&module.exports)module.exports=api;

@@ -1247,7 +1247,6 @@ var YunBuild = (function(exports) {
     title: "十境同游"
   }));
   const hiddenNames = ["守溪山魈", "镜下寒螭", "藏薪石傀", "抹名判官", "镇阶金猊", "吞笺云兽", "翻潮鼍王", "沉舟星魇", "窃火面狐", "劫炉雷夔"];
-  const relicNames = ["过溪竹篓", "冰梅窗棂", "掌心火匣", "无名灯拓", "守关石牌", "回声云笺", "听潮茶壶", "星海舷灯", "两岸灯架", "报劫风铃"];
   const hazards = ["洪峰", "逆风", "石闸"];
   const finalHp = [13, 8, 10, 11, 10.5, 12, 12, 11, 11, 10], finalAtk = [5.5, 3.5, 4.5, 5, 5.5, 7, 8, 8, 9, 9];
   const earlyHp = [5, 4, 4, 3.5, 3.5, 3.5, 3.5, 3, 3, 3], earlyAtk = [4, 3, 3, 3, 3.5, 4, 4.5, 4.5, 4.5, 4.5];
@@ -2760,7 +2759,7 @@ var YunBuild = (function(exports) {
     const damage = Math.min(m.max, (_g = m.teamDamage) != null ? _g : m.max - m.hp);
     if (((_h = history.boss) == null ? void 0 : _h.family) !== "star") m.earned = Math.max(m.earned, Math.floor(damage * (m.kind === 0 && m.target === 8 ? 2 : 4) / m.max));
     if (!replay && !u.hp && u.id < 0) rescueHero(m, u, history);
-    if (shieldBefore && !m.shield && m.hp) (_i = m[expeditionScene]) == null ? void 0 : _i.shatter(u);
+    if (shieldBefore && !m.shield && m.hp) (_i = m[expeditionScene]) == null ? void 0 : _i.shatter();
     return d;
   }
   function snapshot(m, target) {
@@ -4004,7 +4003,6 @@ var YunBuild = (function(exports) {
       this.n = n;
       this.a = a;
       this.used = /* @__PURE__ */ new Set();
-      this.spellUsers = /* @__PURE__ */ new Set();
       this.hits = [0, 0];
       this.spring = /* @__PURE__ */ new Set();
       this.warn = false;
@@ -4032,6 +4030,7 @@ var YunBuild = (function(exports) {
       this.cloud = false;
       this.earlyShield = false;
       this.earlyHeal = false;
+      this.heroCast = false;
       this.mirrorCasts = 0;
       this.impact = "";
       this.targets = 0;
@@ -4071,12 +4070,6 @@ var YunBuild = (function(exports) {
       if (this.used.has(key)) return false;
       this.used.add(key);
       return true;
-    }
-    relic(id, apply) {
-      const item = this.r.relics.find((x) => x.node === this.n && x.id === id);
-      if (!item || !this.a[item.slot] || !this.once(100 + id)) return;
-      this.log(relicNames[id]);
-      apply(this.a[item.slot]);
     }
     extra(u, k, skill) {
       if (!this.m.hp || !u.hp || this.follow) return;
@@ -4118,7 +4111,6 @@ var YunBuild = (function(exports) {
         this.log("回护 · 主角付出 " + fee + "，为" + label(b) + "挡下 " + need);
         return v.guard;
       }
-      if (need >= v.hp) this.relic(0, () => this.native(v, round(v.max * 0.1)));
       if (round(n) >= v.hp + v.guard && this.has(38) && this.once(38)) {
         this.log("孤城灯火");
         this.guard(v, 0.25);
@@ -4126,18 +4118,13 @@ var YunBuild = (function(exports) {
       }
       return n;
     }
-    shatter(v) {
+    shatter() {
       if (this.follow) return;
-      this.relic(8, () => {
-        const other = this.other(v);
-        this.native(other, round(other.max * 0.15));
-      });
       if (this.has(30) && this.once(30)) this.extra(this.b, 4, "破阵追击");
     }
     shield(k) {
       if (!this.gate) {
         this.gate = true;
-        this.relic(1, () => k *= 0.5);
         if (this.has(40) && this.once(40)) {
           k = 0;
           this.log("开天 · 消去首盾");
@@ -4170,7 +4157,7 @@ var YunBuild = (function(exports) {
       this.impact = text2;
       this.targets |= 1 << this.a.indexOf(v);
       const block = v === h ? (_b = (_a2 = this.defense) == null ? void 0 : _a2.guard) != null ? _b : 1 : 1 - this.hist[1].protect;
-      const reduction = (t === 3 && this.has(31) ? 0.2 : 0) + (((_c = this.reduced) == null ? void 0 : _c.v) === v && this.reduced.t === t ? 0.3 : 0) + (t === 3 && this.used.has(109) ? 0.2 : 0);
+      const reduction = (t === 3 && this.has(31) ? 0.2 : 0) + (((_c = this.reduced) == null ? void 0 : _c.v) === v && this.reduced.t === t ? 0.3 : 0);
       const base = fixed ? k * v.max : Math.max(1, m.power * k * (m.weaken ? 0.77 : 1) * (1 - this.aura) - v.def);
       this.basic = basic;
       const shield2 = v.guard, loss = receive(m, v, t, base * block * (1 - reduction), !fixed, false);
@@ -4208,7 +4195,6 @@ var YunBuild = (function(exports) {
       this.fire || (this.fire = fire);
       this.tox || (this.tox = tox);
       if (++this.dots <= 2 && this.has(20)) this.heal(this.low(), 0.1);
-      this.relic(2, (u) => this.extra(u, 1, "掌心火匣"));
     }
     modify(i, cast, damage, c, burn) {
       var _a2, _b, _c, _d;
@@ -4231,9 +4217,10 @@ var YunBuild = (function(exports) {
       const v = this.a[i];
       if (!cast && (i || !(c == null ? void 0 : c.notes.length))) this.log(label(v) + " · 普攻" + (!i && (c == null ? void 0 : c.critical) ? "暴击" : "") + " " + dealt);
       if (cast) {
-        this.spellUsers.add(i);
-        if (!i && this.m.turn > 3) this.mirrorCasts++;
-        if (this.spellUsers.size === 2) this.relic(5, (u) => this.extra(u, 1.5, "回声云笺"));
+        if (!i) {
+          this.heroCast = true;
+          if (this.m.turn > 3) this.mirrorCasts++;
+        }
       } else {
         this.normal++;
         this.hits[i]++;
@@ -4278,11 +4265,9 @@ var YunBuild = (function(exports) {
       if (!amount) return;
       m.hp += amount;
       this.log("敌方回复 " + amount);
-      this.relic(7, (u) => this.extra(u, 1.5, "星海舷灯"));
     }
     open() {
       const { r, n } = this;
-      this.relic(4, () => this.all((v) => this.native(v, round(v.max * 0.1))));
       if (!this.expedition) {
         if (r.mode !== "escort" && r.z === 4) this.shield(0.2);
         return;
@@ -4314,9 +4299,6 @@ var YunBuild = (function(exports) {
       this.taken = this.cloud && t <= 7 ? 0.7 : !this.expedition && r.mode !== "escort" && this.z === 5 && t >= 9 && t <= 11 ? 0.8 : 1;
       this.defense = void 0;
       this.aura = 0;
-      if (t === 3) this.relic(9, () => this.log("本轮减伤20%"));
-      if (t === 4) this.relic(3, () => this.heal(this.low(), 0.15));
-      if (t === 6) this.relic(6, () => this.all((v) => this.heal(v, 0.1)));
       if (t === 4 && this.has(15)) this.heal(this.low(), 0.2);
       if ((t === 1 || t === 3) && this.has(35)) {
         this.all((v) => this.guard(v, 0.15));
@@ -4379,7 +4361,7 @@ var YunBuild = (function(exports) {
           if (t === 4 || t === 8) this.strike(h, 0.1, true, "潮水");
           break;
         case 7:
-          if (t === 6 && (!this.hits[0] || !this.spellUsers.has(0))) this.recover(0.1);
+          if (t === 6 && (!this.hits[0] || !this.heroCast)) this.recover(0.1);
           break;
         case 8:
           if (t <= 2 && h.guard) this.earlyShield = true;
@@ -4564,9 +4546,6 @@ var YunBuild = (function(exports) {
       return ((t ^ t >>> 14) >>> 0) / 4294967296;
     };
   }
-  function duoHazard(z, seed, _letter = 0) {
-    return Math.floor(stream(z, seed, 7)() * 3);
-  }
   function duoSnapshot(G, s, o) {
     var _a2, _b, _c;
     if (!s.bonds) s = { ...s };
@@ -4610,10 +4589,10 @@ var YunBuild = (function(exports) {
       this.seed = o.seed >>> 0;
       this.d = (_b = o.main) != null ? _b : 0;
       this.frozen = (_c = o.snapshot) != null ? _c : duoSnapshot(G, s, o);
-      this.relics = copy((_d = o.relics) != null ? _d : []);
+      this.promises = ((_d = o.promises) != null ? _d : []).filter((p) => p === 0 || p === 1);
       this.max = this.frozen.team.map((u) => u.max);
       this.hp = this.max.slice();
-      this.haz = duoHazard(this.z, this.seed);
+      this.haz = Math.floor(this.gen(7)() * 3);
       this.prefs = (_e = o.prefs) != null ? _e : duoPrefs[this.d];
       this.branch = ((_f = o.rank) != null ? _f : 0) >= 4 && o.branch != null && o.branch >= 0 ? o.branch : this.d;
       this.hold = (_g = o.hold) != null ? _g : o.z === 1 && [5, 6].includes(this.d) ? 4 : o.z === 0 && this.d === 0 || [5, 8].includes(o.z) && this.d === 1 ? 2 : 0;
@@ -4665,22 +4644,18 @@ var YunBuild = (function(exports) {
       const { o, cards } = this, rng = this.gen(n), opts = [];
       const fire = this.flame || cards.includes(17), pet = ((_b = (_a2 = this.frozen.magic.kit) == null ? void 0 : _a2.companion) != null ? _b : -1) >= 0;
       const pool = ordinary.filter((id) => !cards.includes(id) && (pet || family(id) !== 6) && (id !== 19 || this.poison && fire) && (![18, 20].includes(id) || this.poison || fire));
-      function take(a) {
-        opts.push(a);
-        pool.splice(pool.indexOf(a), 1);
-      }
       const draw = (kind, top = false) => {
-        const row = pool.filter((id) => kind === void 0 || family(id) === kind);
-        if (row.length) take(top ? row.sort(this.higher)[0] : row[Math.floor(rng() * row.length)]);
+        const row = pool.filter((id2) => kind === void 0 || family(id2) === kind);
+        if (!row.length) return;
+        const id = top ? row.sort(this.higher)[0] : row[Math.floor(rng() * row.length)];
+        opts.push(id);
+        pool.splice(pool.indexOf(id), 1);
       };
       if (n === 2) {
         draw(this.d);
         if (((_c = o.rank) != null ? _c : 0) >= 4 && !opts.some((id) => family(id) === this.branch)) draw(this.branch);
-        if (o.imprint && pool.includes(o.imprint)) take(o.imprint);
       }
       if (n === 6 && count === 1) draw(void 0, true);
-      if (n === 8 && o.letter === 1) draw(3);
-      if (n === 8 && o.letter === 2) draw(this.branch, true);
       while (opts.length < count && pool.length) draw();
       return opts;
     }
@@ -4763,7 +4738,7 @@ var YunBuild = (function(exports) {
       } else if (n === 8) {
         name = "夜宿";
         if (this.min() <= 0.65) {
-          log.push((o.letter === 3 ? "故友函 · " : "休整 · ") + this.heal(o.letter === 3 ? 0.4 : 0.2));
+          log.push("休整 · " + this.heal(0.2));
           opts = this.choices(n, 2);
         } else opts = this.draft(n, 2, log);
       } else {
@@ -4778,26 +4753,20 @@ var YunBuild = (function(exports) {
       this.frame(n, name, log, opts);
     }
     promise(node, b, log) {
-      var _a2;
       if (this.promised || node === 1) return;
-      for (const p of (_a2 = this.o.promises) != null ? _a2 : []) {
-        const basket = this.relics.find((x) => x.id === 0 && x.node > node);
+      for (const p of this.promises) {
         if (p === 0 && b.plan !== 2 && this.hp[0] <= this.max[0] * 0.3) {
           b.plan = 2;
           log.push("临行约定 · 你先护我");
         } else if (p === 1 && b.plan !== 0 && this.turn >= 6) {
           b.plan = 0;
           log.push("临行约定 · 一起抢攻");
-        } else if (p === 2 && this.min() <= 0.3 && basket) {
-          basket.node = node;
-          log.push("临行约定 · 提前开篓");
         } else continue;
         this.promised = true;
         break;
       }
     }
     run() {
-      var _a2;
       const nodes = this.mode === "expedition" ? [1, 3, 5, 7, 10] : this.mode === "escort" ? [1, 2, 3] : [1];
       for (const n of nodes) {
         const { team, magic, pair } = copy(this.frozen), log = [];
@@ -4814,7 +4783,7 @@ var YunBuild = (function(exports) {
           if (n === 7) this.prepare(9);
         }
       }
-      if (!this.promised && ((_a2 = this.o.promises) == null ? void 0 : _a2.length)) this.frames[this.frames.length - 1].log.push("临行约定 · 沿用原计划，未触发改动");
+      if (!this.promised && this.promises.length) this.frames[this.frames.length - 1].log.push("临行约定 · 沿用原计划，未触发改动");
       return {
         win: !this.stop,
         why: this.why,
@@ -4832,9 +4801,6 @@ var YunBuild = (function(exports) {
       };
     }
   }
-  function duoPreview(G, s, o) {
-    return new DuoRun(G, s, o).choices(8, 2);
-  }
   function duoRun(G, s, o, rounds) {
     return new DuoRun(G, s, o, rounds).run();
   }
@@ -4843,9 +4809,7 @@ var YunBuild = (function(exports) {
     DuoRun,
     duoBosses,
     duoCards,
-    duoHazard,
     duoPrefs,
-    duoPreview,
     duoRun,
     duoSnapshot,
     voyageKind

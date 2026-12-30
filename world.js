@@ -2260,6 +2260,11 @@
     if(s.duo!==undefined&&(!s.duo||typeof s.duo!=='object'||Array.isArray(s.duo)||
       (s.duo.follower!==undefined&&!integer(s.duo.follower,20,-1))||
       !api.Training?.valid(s)||!api.Atlas?.valid(s)||!api.Voyage?.valid(s)))throw Error('十境同游记录无效');
+    if(s.duo){
+      api.Training.migrate(s);
+      api.Atlas.migrate(s);
+      api.Voyage.migrate(s);
+    }
     if(!Routes.valid(s,zones))throw Error('秘境战绩无效');
     const validNode=b=>integer(b.z,zones.length-1)&&integer(b.w,zones[b.z].mobs.length-1);
     const validLoot=r=>r&&vec(r.pills,3)&&[r.stones,r.xp,r.gear,r.recycled,r.kills,r.divine,r.cores,r.runes].every(x=>integer(x))&&r.divine<=r.gear&&(!r.top||validGear(r.top));

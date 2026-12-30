@@ -50,7 +50,7 @@ test('十境寻踪，时间拆分与天候切换不改变记录，观察不算�
     step(other,8*H+119);step(other,9*H-119);
     assert.deepEqual(s.duo,other.duo);
     finish(s,z);
-    assert.deepEqual(A.treasures(s),[]);
+    assert.equal(s.duo.atlas.maps[z].duo,false);
     assert.equal(A.claim(s,z,0),false);
     assert.ok(A.valid(s));
     const w=Array.from({length:12},(_,k)=>A.weather(z,Date.UTC(2026,11,28,16+2*k)).sky);
@@ -64,12 +64,12 @@ test('隐首分开登记观察、试跑、单人和双人。勋章与残页互�
     const o={mode:'hidden',zone:z,buddy:20},r={win:true};
     A.settle(s,{...o,trial:true},r);A.settle(s,{...o,mode:'solo'},r);A.settle(s,o,{win:false});
     assert.equal(A.claim(s,z,1),false);
-    A.settle(s,o,r);
+    assert.match(A.settle(s,o,r),/双人首胜.*勋章或专属残页 ×3/);
     assert.ok(A.claim(s,z,z%2));A.settle(s,o,r);
     assert.equal(A.claim(s,z,1-z%2),false);
     assert.equal(A.valid(s),true);
   }
-  assert.equal(A.treasures(s).length,10);
+  assert.ok(s.duo.atlas.maps.every(m=>m.duo&&m.claim));
   assert.equal(s.bonds.medals,15);assert.equal(s.bonds.shards,15);
 });
 test('随行心愿和独行联动，换人后可带一门所学，临行约定按知己阶段限量',()=>{
@@ -78,12 +78,28 @@ test('随行心愿和独行联动，换人后可带一门所学，临行约定�
   walk(s,1);assert.equal(action(s,'wish',1),true);
   assert.equal(A.wish(s,20),true);assert.ok(s.duo.training.people[20].wish);
   assert.equal(action(s,'wish',0),false);
-  assert.equal(action(s,'vow',2),true);assert.equal(action(s,'vow',1),false);
+  assert.equal(action(s,'vow',2),false);
+  assert.equal(action(s,'vow',0),true);assert.equal(action(s,'vow',1),false);
   assert.equal(action(s,'borrow',0),true);
   finish(s,1);finish(s,2);
-  assert.equal(action(s,'vow',1),true);assert.deepEqual(A.promises(s,20),[2,1]);
+  assert.equal(action(s,'vow',1),true);assert.deepEqual(A.promises(s,20),[0,1]);
   action(s,'join',4);assert.equal(A.follow(s),4);assert.equal(s.duo.atlas.borrow,0);
   assert.ok(A.valid(s)&&G.Training.valid(s));
+});
+test('旧档只撤下开篓约定，已领的首胜奖励和待领的首胜奖励各自保留',()=>{
+  const s=setup();action(s,'join',20);action(s,'person',20);
+  walk(s,0);walk(s,1);assert.ok(action(s,'wish',1));
+  for(const z of [0,1]){
+    finish(s,z);A.settle(s,{mode:'hidden',zone:z,buddy:20},{win:true});
+  }
+  assert.ok(A.claim(s,0,0));
+  s.run=null;s.duo.atlas.people[20].vows=[2,1];s.duo.atlas.people[0].vows=[2];
+  assert.ok(A.valid(s));
+  const loaded=G.restore(JSON.stringify(s));
+  assert.deepEqual(A.promises(loaded,20),[1]);assert.deepEqual(loaded.duo.atlas.people[0].vows,[]);
+  assert.deepEqual(G.restore(JSON.stringify(loaded)).duo,loaded.duo);
+  assert.equal(A.claim(loaded,0,1),false);assert.ok(A.claim(loaded,1,1));
+  assert.equal(A.claim(loaded,1,0),false);assert.deepEqual([loaded.bonds.medals,loaded.bonds.shards],[3,3]);
 });
 test('护送分支跟随道友，见闻不送陈设，正式三路独立登记',()=>{
   const s=setup();action(s,'join',20);
@@ -122,12 +138,17 @@ test('真实地方志界面覆盖十境、二十一人、三种护送归途及�
   for(let z=0;z<10;z++){
     finish(s,z);action(s,'map',z);
     A.settle(s,{mode:'hidden',zone:z,buddy:20},{win:true});
-    assert.match(A.render(s,c),new RegExp(A.book[z].boss));
+    const view=A.render(s,c);
+    assert.match(view,new RegExp(A.book[z].boss));assert.match(view,/双人首胜/);
+    assert.doesNotMatch(view,/秘宝|开光|还原/);
     action(s,'pick',0);assert.match(A.render(s,c),/确认领取/);
     assert.equal(action(s,'take',1),false);assert.equal(action(s,'take',0),true);
   }
   action(s,'tab',4);action(s,'dye',0);assert.match(A.petStyle(s,0),/hue-rotate/);
-  assert.match(A.render(s,c),/已开光|开光秘宝/);
+  assert.match(A.render(s,c),/渡口陈设.*衣橱与风物/);
+  assert.doesNotMatch(A.render(s,c),/秘宝|开光/);
+  action(s,'back');assert.match(A.render(s,c),/已首胜.*近日见闻.*双人首胜/);
+  assert.doesNotMatch(A.render(s,c),/秘宝|开光/);
   for(let j=0;j<3;j++){
     action(s,'story',j);assert.match(A.render(s,c),/护送/);
     action(s,'read',j);assert.match(A.render(s,c),/回到渡口/);
@@ -142,7 +163,7 @@ test('组队入口到隐首结算，领取后存档重载不再重复显示领�
   p.click('duo-atlas-pick',1);p.click('duo-atlas-take',1);
   const after=G.restore(JSON.stringify(p.state()));
   assert.equal(after.bonds.shards,s.bonds.shards+3);assert.equal(after.bonds.medals,s.bonds.medals);
-  assert.equal(A.claim(after,0,0),false);assert.deepEqual(A.treasures(after),[0]);
+  assert.equal(A.claim(after,0,0),false);assert.equal(after.duo.atlas.maps[0].claim,2);
   assert.equal(p.document.querySelector('[data-a=y-duo-atlas-pick]'),null);
 });
 test('一键巡查优先手选闲宠，自动匹配有效路线，跳过协战灵宠与主角当前线索',()=>{

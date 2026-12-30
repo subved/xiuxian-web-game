@@ -3,7 +3,7 @@ import {roster} from '../affinity/roster';
 import {expeditionScene,heal,hit,receive,rescueHero,snapshot} from './round';
 import {createMatch,openRaid,advanceRaid} from '../affinity/raids';
 import {raidBoss} from './raid';
-import {voyageKind,duoStats,duoBosses,hiddenNames,relicNames,hazards,family} from './duo-catalog';
+import {voyageKind,duoStats,duoBosses,hiddenNames,hazards,family} from './duo-catalog';
 import type {DuoRun} from './duo';
 
 type Sources=Cast&{petRaw?:number;toxin?:number;directRaw?:number;burnRaw?:number};
@@ -27,7 +27,6 @@ export class DuoScene {
   readonly firePair:boolean;
   readonly petPair:boolean;
   readonly used=new Set<number>();
-  readonly spellUsers=new Set<number>();
   readonly hits=[0,0];
   readonly spring=new Set<Unit>();
   hist:ReturnType<typeof snapshot>;
@@ -55,6 +54,7 @@ export class DuoScene {
   private cloud=false;
   private earlyShield=false;
   private earlyHeal=false;
+  private heroCast=false;
   private mirrorCasts=0;
   private marked?:Unit;
   private reduced?:{v:Unit;t:number};
@@ -81,11 +81,6 @@ export class DuoScene {
   private once(key:number){
     if(this.used.has(key))return false;
     this.used.add(key);return true;
-  }
-  private relic(id:number,apply:(v:Unit)=>void){
-    const item=this.r.relics.find(x=>x.node===this.n&&x.id===id);
-    if(!item||!this.a[item.slot]||!this.once(100+id))return;
-    this.log(relicNames[id]!);apply(this.a[item.slot]!);
   }
   private extra(u:Unit,k:number,skill:string){
     if(!this.m.hp||!u.hp||this.follow)return;
@@ -123,21 +118,18 @@ export class DuoScene {
       this.log('回护 · 主角付出 '+fee+'，为'+label(b)+'挡下 '+need);
       return v.guard;
     }
-    if(need>=v.hp)this.relic(0,()=>this.native(v,round(v.max*.1)));
     if(round(n)>=v.hp+v.guard&&this.has(38)&&this.once(38)){
       this.log('孤城灯火');this.guard(v,.25);this.guard(this.other(v),.1);
     }
     return n;
   }
-  shatter(v:Unit){
+  shatter(){
     if(this.follow)return;
-    this.relic(8,()=>{const other=this.other(v);this.native(other,round(other.max*.15))});
     if(this.has(30)&&this.once(30))this.extra(this.b,4,'破阵追击');
   }
   private shield(k:number){
     if(!this.gate){
       this.gate=true;
-      this.relic(1,()=>k*=.5);
       if(this.has(40)&&this.once(40)){k=0;this.log('开天 · 消去首盾')}
       if(this.has(29)){k*=.25;this.all(v=>this.guard(v,.15));this.log('裂甲 · 双人得盾')}
     }
@@ -162,8 +154,7 @@ export class DuoScene {
     if(!v.hp||!m.hp)return;
     this.impact=text;this.targets|=1<<this.a.indexOf(v);
     const block=v===h?(this.defense?.guard??1):1-this.hist[1]!.protect;
-    const reduction=(t===3&&this.has(31)?.2:0)+(this.reduced?.v===v&&this.reduced.t===t?.3:0)+
-      (t===3&&this.used.has(109)?.2:0);
+    const reduction=(t===3&&this.has(31)?.2:0)+(this.reduced?.v===v&&this.reduced.t===t?.3:0);
     const base=fixed?k*v.max:Math.max(1,m.power*k*(m.weaken?.77:1)*(1-this.aura)-v.def);
     this.basic=basic;
     const shield=v.guard,loss=receive(m,v,t,base*block*(1-reduction),!fixed,false);
@@ -189,7 +180,6 @@ export class DuoScene {
   dot(fire:boolean,tox:boolean){
     this.fire||=fire;this.tox||=tox;
     if(++this.dots<=2&&this.has(20))this.heal(this.low(),.1);
-    this.relic(2,u=>this.extra(u,1,'掌心火匣'));
   }
   modify(i:number,cast:boolean,damage:number,c:Sources|undefined,burn:number){
     let x=0;
@@ -208,9 +198,10 @@ export class DuoScene {
     const v=this.a[i]!;
     if(!cast&&(i||!c?.notes.length))this.log(label(v)+' · 普攻'+(!i&&c?.critical?'暴击':'')+' '+dealt);
     if(cast){
-      this.spellUsers.add(i);
-      if(!i&&this.m.turn>3)this.mirrorCasts++;
-      if(this.spellUsers.size===2)this.relic(5,u=>this.extra(u,1.5,'回声云笺'));
+      if(!i){
+        this.heroCast=true;
+        if(this.m.turn>3)this.mirrorCasts++;
+      }
     }else{
       this.normal++;this.hits[i]!++;
       if(this.has(2)&&this.hits[i]===1){this.guard(v,.1);this.extra(v,3,'先声夺人')}
@@ -244,11 +235,9 @@ export class DuoScene {
     if(!amount)return;
     m.hp+=amount;
     this.log('敌方回复 '+amount);
-    this.relic(7,u=>this.extra(u,1.5,'星海舷灯'));
   }
   private open(){
     const {r,n}=this;
-    this.relic(4,()=>this.all(v=>this.native(v,round(v.max*.1))));
     if(!this.expedition){
       if(r.mode!=='escort'&&r.z===4)this.shield(.2);
       return;
@@ -275,9 +264,6 @@ export class DuoScene {
     (m.magic as Magic&{reserve?:boolean}).reserve=this.reserve;
     this.taken=this.cloud&&t<=7?.7:!this.expedition&&r.mode!=='escort'&&this.z===5&&t>=9&&t<=11?.8:1;
     this.defense=undefined;this.aura=0;
-    if(t===3)this.relic(9,()=>this.log('本轮减伤20%'));
-    if(t===4)this.relic(3,()=>this.heal(this.low(),.15));
-    if(t===6)this.relic(6,()=>this.all(v=>this.heal(v,.1)));
     if(t===4&&this.has(15))this.heal(this.low(),.2);
     if((t===1||t===3)&&this.has(35)){this.all(v=>this.guard(v,.15));this.log('万竹同荫')}
     if((t===2||t===4)&&this.has(36)){this.all(v=>this.heal(v,.15));this.log('春归')}
@@ -320,7 +306,7 @@ export class DuoScene {
       case 4:if(t===5&&m.shield)this.strike(h,1,false,'金猊追击');break;
       case 5:if(t===8)this.log('吞笺 · 随后三轮减伤20%');break;
       case 6:if(t===4||t===8)this.strike(h,.1,true,'潮水');break;
-      case 7:if(t===6&&(!this.hits[0]||!this.spellUsers.has(0)))this.recover(.1);break;
+      case 7:if(t===6&&(!this.hits[0]||!this.heroCast))this.recover(.1);break;
       case 8:
         if(t<=2&&h.guard)this.earlyShield=true;
         if(t===5&&!this.earlyShield)this.strike(h,1.2,false,'窃火');

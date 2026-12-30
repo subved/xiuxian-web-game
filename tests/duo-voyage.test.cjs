@@ -44,11 +44,11 @@ test('同种子免费试跑、冻结阵容对照与重载回放不会消耗次�
   }
   assert.equal(JSON.stringify(s),frozen);
 });
-test('每境只留一个收藏，近三趟滚动，拓印必须来自正式通关的普通机缘',()=>{
+test('每境只留一个收藏，近三趟滚动，无需从手牌中额外选取',()=>{
   let s=start();const first=D.depart(G,s,{id:8,z:0}).entry;
-  assert.equal(D.pin(s,first.serial),true);assert.equal(D.imprint(s,first.serial,33),false);
-  assert.equal(D.imprint(s,first.serial,first.cards[0]),true);
-  assert.equal(D.prepare(G,s,{imprint:first.cards[0]}).imprint,first.cards[0]);
+  assert.equal(D.pin(s,first.serial),true);
+  assert.equal('prints' in D.book(s),false);
+  assert.equal(D.imprint,undefined);
   for(let i=0;i<7;i++){
     D.depart(G,s,{id:0,z:1,main:i});s=copy(s);
   }
@@ -56,7 +56,6 @@ test('每境只留一个收藏，近三趟滚动，拓印必须来自正式通�
   assert.equal(D.book(s).recent.length,3);
   assert.equal(D.book(s).saved[0].serial,1);
   assert.ok(Buffer.byteLength(JSON.stringify(s))<153600);
-  assert.equal(D.imprint(s,3,first.cards[0]),false);
   s.duo.voyages.recent[0].history.rows[0][0]=500;
   assert.throws(()=>copy(s));
 });
@@ -87,7 +86,7 @@ test('固定周题重复试跑不改最佳。下一周沿用旧种子只能试�
   assert.ok(D.depart(G,s,a).error);
   assert.equal(D.depart(G,s,a,true).entry.o.seed,x.o.seed);
 });
-test('组队入口可调预设，重载跳过演出不重复结算，行卷主动拓印及回看',()=>{
+test('组队入口可调预设，重载跳过演出不重复结算，行卷直接收藏及回看',()=>{
   const storage={[key]:JSON.stringify(start())};
   let p=ui(storage);
   p.click('#nav-party');p.click('duo');p.click('duo-zone',0);p.click('duo-edit',2);p.click('duo-main',4);
@@ -99,11 +98,10 @@ test('组队入口可调预设，重载跳过演出不重复结算，行卷主�
   const r=D.book(p.state()).recent[0];
   assert.equal(r.o.main,4);assert.equal(r.o.path,'safe');assert.ok(r.win);
   p=ui(storage);p.click('#nav-party');p.click('duo');p.click('duo-tab',3);p.click('duo-report',1);
-  p.document.querySelector('[data-fold=copy]').setAttribute('open','');
-  p.click('duo-copy',r.cards[0]);
-  assert.ok(p.document.querySelector('[data-fold=copy][open] [data-a=y-duo-confirm]'));
-  p.click('duo-confirm',r.cards[0]);
-  assert.equal(D.book(p.state()).prints[0],r.cards[0]);
+  assert.equal(p.document.querySelector('[data-fold=copy],[data-a=y-duo-confirm]'),null);
+  assert.doesNotMatch(p.document.getElementById('sheet').textContent,/拓印|秘宝|密函|素装/);
+  p.click('duo-pin');
+  assert.equal(D.book(p.state()).saved[0].serial,1);
   p.click('duo-play',1);p.step(500);p.click('duo-skip');
   assert.equal(D.book(p.state()).serial,1);
   assert.equal(D.book(p.state()).marks[0].count,1);
@@ -197,51 +195,98 @@ test('首屏省去流派和行囊配置，试跑可直接转正式，再战重�
   p.click('duo-play',1);p.click('duo-skip');
   assert.equal(D.book(p.state()).serial,2);
 });
-test('自定只需一页，选流派自动搭配，行囊与秘宝按解锁情况显示',()=>{
+test('自定只需一页，已通关隐首和已成卷的道友也没有行囊或携带选项',()=>{
   const s=start();D.selectZone(s,7);
-  const empty=ui({[key]:JSON.stringify(s)});
-  empty.click('#nav-party');empty.click('duo');empty.click('duo-edit',2);
-  assert.equal(empty.document.querySelector('[data-fold=bag],[data-fold=treasure]'),null);
+  T.toggle(s,8);T.tick(s,12*3600000);
   G.Atlas.handle(s,'join',20);s.duo.atlas.maps[0].duo=true;
-  D.book(s).prints[0]=11;
   const p=ui({[key]:JSON.stringify(s)});p.click('#nav-party');p.click('duo');
   p.click('duo-edit',1);p.click('duo-buddy',20);
   assert.ok(p.document.querySelector('.duoReady [data-a=y-duo-depart]'));
   p.click('duo-edit',2);p.click('duo-main',4);
-  const open=k=>p.document.querySelector('[data-fold='+k+']').setAttribute('open','');
-  assert.match(p.document.querySelector('[data-fold=cards]').textContent,/背水/);
-  open('cards');p.click('duo-sub',1);
-  open('bag');p.click('duo-print',11);
-  open('treasure');p.click('duo-relic0',0);p.click('duo-node0',7);
-  assert.ok(p.document.querySelector('[data-fold=treasure][open]'));
+  const page=p.document.getElementById('sheet');
+  assert.doesNotMatch(page.textContent,/行囊|密函|秘宝|拓印|素装|提前开篓/);
+  assert.equal(page.querySelector('[data-fold=bag],[data-fold=treasure],[data-a=y-duo-print]'),null);
+  const choices=page.querySelectorAll('[data-a=y-duo-challenge]');
+  assert.deepEqual(Array.from(choices,b=>Number(b.dataset.id)),[0,2,3]);
+  assert.match(page.querySelector('[data-fold=cards]').textContent,/背水/);
+  page.querySelector('[data-fold=cards]').setAttribute('open','');p.click('duo-sub',1);
   p.click('duo-recommend');p.click('duo-done');
   const o=D.prepare(G,p.state());
-  assert.deepEqual([o.preset,o.id,o.z,o.main,o.sub,o.path,o.heal,o.risk,o.imprint],[0,20,7,2,3,'plan',60,80,11]);
-  assert.deepEqual(o.relics,[{id:0,slot:0,node:7}]);
+  assert.deepEqual([o.preset,o.id,o.z,o.main,o.sub,o.path,o.heal,o.risk],[0,20,7,2,3,'plan',60,80]);
   assert.equal(D.book(p.state()).serial,0);
 });
-test('自动搭配随十境变化，只用已解锁的行囊、秘宝和灵宠，不预跑或改动存档',()=>{
+test('十境搭配只需选打法，旧携带字段不改变种子、取牌或战果',()=>{
   const s=start();s.paths.companion=-1;
   const fresh=D.prepare(G,s,{zone:1});
-  assert.deepEqual([fresh.preset,fresh.main,fresh.plan,fresh.letter,fresh.imprint,fresh.relics],[1,7,5,0,0,[]]);
+  assert.deepEqual([fresh.preset,fresh.main,fresh.plan],[1,7,5]);
   assert.equal(D.prepare(G,s,{zone:8}).main,1);
   s.paths.companion=0;D.selectZone(s,1);
-  T.handle(s,'add',0);s.duo.training.seals=(1<<2)|(1<<3)|(1<<5);
-  G.Atlas.handle(s,'join',20);
-  for(const z of [0,4,5])s.duo.atlas.maps[z].duo=true;
-  D.book(s).prints[2]=17;
   const before=JSON.stringify(s);
+  const retired={letter:5,fork:1,imprint:17,challenge:1,relics:[{id:4,slot:0,node:1}]};
   for(const [zone,main] of [0,7,4,3,7,1,4,2,6,2].entries()){
     const o=D.prepare(G,s,{...fresh,zone});
-    assert.equal(o.main,main);assert.equal(o.letter,2);
-    assert.equal(o.imprint,main===4?17:0);
-    assert.equal(new Set(o.relics.map(r=>r.id)).size,2);
-    assert.ok(o.relics.every((r,i)=>[0,4,5].includes(r.id)&&[7,10].includes(r.node)&&r.slot===i));
+    assert.equal(o.main,main);
     assert.deepEqual(o,D.prepare(G,s,o));
+    assert.deepEqual(D.prepare(G,s,{...retired,zone}),D.prepare(G,s,{zone}));
+    for(const field of ['letter','fork','imprint','relics'])assert.ok(!(field in o));
   }
-  assert.equal(D.prepare(G,s,{preset:2}).letter,3);
+  for(const preset of [1,2,3]){
+    const options={zone:0,buddy:20,preset};
+    assert.deepEqual(D.depart(G,s,{...options,...retired},true),D.depart(G,s,options,true));
+  }
   assert.equal(D.prepare(G,s,{mode:'solo'}).preset,0);
   assert.equal(JSON.stringify(s),before);
+});
+test('旧档清除三种携带物和两枚旧印，保留手调备份、收藏、神兵与旧局回放，不重复结算',()=>{
+  const s=start();D.selectZone(s,0);
+  const {entry:r,frames}=D.depart(G,s,{buddy:20,main:4,sub:2,heal:40});
+  const b=D.book(s),m=b.marks[0];
+  const retired={letter:5,imprint:17,fork:1,relics:[{id:4,slot:0,node:1}],challenge:1};
+  b.prints=[17];m.seals=63;
+  r.v=42;r.note='行卷初成 · 可从手牌中选一张拓印。许青筠已记下神兵远征事迹';
+  Object.assign(r.o,retired,{promises:[2,1]});D.pin(s,r.serial);
+  D.remember(s,D.prepare(G,s,{preset:2}));
+  Object.assign(b.plans.expedition,retired);Object.assign(b.plans.expedition.manual,retired);
+  for(const raw of [JSON.stringify(s),G.packSave(JSON.stringify(s))]){
+    const n=G.restore(raw),v=D.book(n),plan=v.plans.expedition;
+    assert.equal('prints' in v,false);
+    assert.equal(v.marks[0].seals,1|4|16|32);
+    assert.equal(v.marks[0].first,20);assert.equal(v.serial,1);
+    assert.equal(n.duo.training.people[20].win,true);
+    for(const record of [v.recent[0],v.saved[0]]){
+      assert.deepEqual(D.unpack(record.history),frames);
+      assert.deepEqual(record.o.promises,[1]);assert.match(record.note,/神兵/);
+      assert.doesNotMatch(record.note,/拓印/);
+      assert.match(D.compare(G,n,record,'route').error,/仅供回看/);
+    }
+    for(const o of [plan,plan.manual,v.recent[0].o,v.saved[0].o]){
+      for(const field of ['letter','fork','imprint','relics'])assert.ok(!(field in o));
+      assert.equal(o.challenge,0);
+    }
+    const manual=D.custom(n,D.prepare(G,n));
+    assert.deepEqual([manual.id,manual.main,manual.sub,manual.heal],[20,4,2,40]);
+    assert.deepEqual(copy(n).duo,n.duo);
+    const p=ui({[key]:raw});p.click('#nav-party');p.click('duo');p.click('duo-tab',3);
+    const sheet=p.document.getElementById('sheet');
+    assert.doesNotMatch(sheet.textContent,/无秘宝|素装|拓印/);assert.match(sheet.textContent,/轻舟.*故人/);
+    p.click('duo-report',1);
+    assert.equal(sheet.querySelector('[data-fold=compare]'),null);
+    p.click('duo-play',1);p.click('duo-skip');assert.equal(D.book(p.state()).serial,1);
+  }
+  b.prints=[33];assert.throws(()=>copy(s),/十境同游记录无效/);
+});
+test('自由同行不再因未带物品留印，轻舟和故人保留原印位和故人限制',()=>{
+  const s=start();D.selectZone(s,0);
+  D.depart(G,s,{buddy:20,challenge:1});
+  const mark=D.book(s).marks[0];
+  assert.equal(mark.seals&~4,1);
+  assert.match(D.depart(G,s,{buddy:8,challenge:3}).error,/故人/);
+  for(const challenge of [2,3]){
+    const r=D.depart(G,s,{buddy:20,challenge}).entry;
+    assert.equal(r.o.challenge,challenge);assert.equal(r.o.light,challenge===2);
+    assert.ok(r.win);assert.ok(mark.seals&(4<<challenge));
+  }
+  assert.equal(mark.seals&(2|8),0);
 });
 test('出发页一键换打法，重开和试跑转正式保留秘境、道友、打法，周题不改常用方案',()=>{
   const storage={[key]:JSON.stringify(start())};

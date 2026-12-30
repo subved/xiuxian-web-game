@@ -87,10 +87,10 @@ test('焰毒三轮追击只触发一次，青丘协战跨战保留且改由道�
   assert.match(at(pet,7,1).log.join(' '),/断索前架盾.*断索 ·/);
   assert.match(at(pet,10,4).log.join(' '),/青丘护渡 · 沈清霜追击.*各回10%/);
   const snapshot=crossing();Object.assign(snapshot.magic.kit,{companion:-1,pet:0});
-  const plain=run({snapshot,imprint:25,rank:5,branch:6,force:true});
+  const plain=run({snapshot,rank:5,branch:6,force:true});
   assert.ok(plain.frames.every(f=>!f.options.some(n=>n>=25&&n<=28)&&!f.cards.includes(39)));
 });
-test('八种神兵分支的开场保底、拓印与替换，觉醒不增加第四张机缘',()=>{
+test('八种神兵分支的开场保底与替换，觉醒不增加第四张机缘',()=>{
   assert.equal(B.duoCards.length,41);
   for(let main=0;main<8;main++){
     const r=run({main,path:'safe',rank:5,branch:main,force:true});
@@ -98,8 +98,8 @@ test('八种神兵分支的开场保底、拓印与替换，觉醒不增加第�
     assert.ok(at(r,9).cards.includes(33+main));
     assert.ok(r.frames.every(f=>f.cards.length<=3&&new Set(f.cards).size===f.cards.length));
   }
-  const mixed=run({main:0,rank:4,branch:2,imprint:27});
-  assert.deepEqual(at(mixed,2).options.map(n=>n-1>>2),[0,2,6]);
+  const mixed=run({main:0,rank:4,branch:2});
+  assert.deepEqual(at(mixed,2).options,[3,10,8]);
 });
 test('回护可保护非掠阵同伴，整趟只付一次主角气血',()=>{
   const snapshot=crossing(),id=20;
@@ -128,14 +128,26 @@ test('隐首与三战护送各有固定面板和回合上限，不抽取机缘�
   }
   assert.equal(JSON.stringify(profile),before);
 });
-test('十件秘宝仅在指派场次生效，先检查触发条件再消费',()=>{
-  const nodes=[10,5,10,10,3,10,10,10,5,5],turns=[5,1,1,4,1,1,6,4,1,3];
+test('旧行卷传入的十件秘宝及开篓约定均不再改变战斗或触发日志',()=>{
+  const nodes=[10,5,10,10,3,10,10,10,5,5];
   for(const [id,node] of nodes.entries()){
-    const r=run({z:id===7||id===0?2:1,main:id===2?4:6,seed:1,relics:[{id,node,slot:1}]});
-    const title=G.Atlas.relics[id][0];
-    const uses=r.frames.filter(f=>f.log.includes(title));
-    assert.deepEqual(uses.map(f=>[f.node,f.turn]),[[node,turns[id]]],title);
+    const o={z:id===7||id===0?2:1,main:id===2?4:6,seed:1};
+    assert.deepEqual(run({...o,relics:[{id,node,slot:1}],promises:[2]}),run(o));
   }
+  for(const mode of ['hidden','escort']){
+    assert.deepEqual(run({mode,relics:[{id:4,node:1,slot:0}],promises:[2,0]}),run({mode,promises:[0]}));
+  }
+});
+test('旧密函、岔路和拓印不干预开场机缘、夜宿、地形及战斗结果',()=>{
+  const o={main:0,rank:4,branch:2};
+  assert.deepEqual(run({...o,imprint:27}),run(o));
+  const rest=run({seed:1});
+  assert.match(at(rest,8).log.join(' '),/休整 · 二人各回复20%气血/);
+  for(let letter=1;letter<=5;letter++){
+    assert.deepEqual(run({seed:1,letter,fork:1}),rest);
+  }
+  assert.equal(B.duoPreview,undefined);
+  assert.equal(B.duoHazard,undefined);
 });
 test('早期战斗按候选 D 固定，闯险滩和进商店不随队伍血量缩放',()=>{
   const a=run(),snapshot=crossing();

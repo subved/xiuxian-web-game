@@ -9,11 +9,10 @@ export {duoCards,duoPrefs,duoBosses,voyageKind} from './duo-catalog';
 type Mode='solo'|'hidden'|'escort'|'expedition';
 type Base={hp:number;atk:number;def:number};
 type Game=World&{monster(z:number,w:number,tier:number):Base;zones:{mobs:unknown[]}[]};
-export type Relic={id:number;node:number;slot:0|1};
 type Options={
   id:number;z:number;seed:number;mode?:Mode;main?:number;sub?:number;path?:'plan'|'safe'|'risk';
-  heal?:number;risk?:number;hold?:number;prefs?:number[];imprint?:number;rank?:number;branch?:number;
-  force?:boolean;letter?:number;light?:boolean;plan?:number;relics?:Relic[];route?:number;promises?:number[];
+  heal?:number;risk?:number;hold?:number;prefs?:number[];rank?:number;branch?:number;
+  force?:boolean;light?:boolean;plan?:number;route?:number;promises?:number[];
   snapshot?:ReturnType<typeof duoSnapshot>;skipSupplyInReplay?:boolean;
 };
 type Frame={
@@ -36,9 +35,6 @@ function stream(z:number,seed:number,n:number){
     return ((t^t>>>14)>>>0)/4294967296;
   };
 }
-export function duoHazard(z:number,seed:number,_letter=0){
-  return Math.floor(stream(z,seed,7)()*3);
-}
 export function duoSnapshot(G:Game,s:Character,o:Options){
   // A solo preview may be opened before the first friendship is recorded.
   if(!s.bonds)s={...s};
@@ -58,7 +54,7 @@ export class DuoRun {
   readonly haz:number;
   readonly prefs:number[];
   readonly branch:number;
-  readonly relics:Relic[];
+  readonly promises:number[];
   readonly frames:Frame[]=[];
   readonly cards:number[]=[];
   readonly max:number[];
@@ -84,10 +80,10 @@ export class DuoRun {
     this.mode=o.mode??'expedition';
     this.z=o.z;this.seed=o.seed>>>0;this.d=o.main??0;
     this.frozen=o.snapshot??duoSnapshot(G,s,o);
-    this.relics=copy(o.relics??[]);
+    this.promises=(o.promises??[]).filter(p=>p===0||p===1);
     this.max=this.frozen.team.map(u=>u.max);
     this.hp=this.max.slice();
-    this.haz=duoHazard(this.z,this.seed);
+    this.haz=Math.floor(this.gen(7)()*3);
     this.prefs=o.prefs??duoPrefs[this.d]!;
     this.branch=(o.rank??0)>=4&&o.branch!=null&&o.branch>=0?o.branch:this.d;
     this.hold=o.hold??(o.z===1&&[5,6].includes(this.d)?4:
@@ -122,19 +118,17 @@ export class DuoRun {
     const fire=this.flame||cards.includes(17),pet=(this.frozen.magic.kit?.companion??-1)>=0;
     const pool=ordinary.filter(id=>!cards.includes(id)&&(pet||family(id)!==6)&&
       (id!==19||this.poison&&fire)&&(![18,20].includes(id)||this.poison||fire));
-    function take(a:number){opts.push(a);pool.splice(pool.indexOf(a),1)}
     const draw=(kind?:number,top=false)=>{
       const row=pool.filter(id=>kind===undefined||family(id)===kind);
-      if(row.length)take(top?row.sort(this.higher)[0]!:row[Math.floor(rng()*row.length)]!);
+      if(!row.length)return;
+      const id=top?row.sort(this.higher)[0]!:row[Math.floor(rng()*row.length)]!;
+      opts.push(id);pool.splice(pool.indexOf(id),1);
     };
     if(n===2){
       draw(this.d);
       if((o.rank??0)>=4&&!opts.some(id=>family(id)===this.branch))draw(this.branch);
-      if(o.imprint&&pool.includes(o.imprint))take(o.imprint);
     }
     if(n===6&&count===1)draw(undefined,true);
-    if(n===8&&o.letter===1)draw(3);
-    if(n===8&&o.letter===2)draw(this.branch,true);
     while(opts.length<count&&pool.length)draw();
     return opts;
   }
@@ -208,7 +202,7 @@ export class DuoRun {
     }else if(n===8){
       name='夜宿';
       if(this.min()<=.65){
-        log.push((o.letter===3?'故友函 · ':'休整 · ')+this.heal(o.letter===3?.4:.2));
+        log.push('休整 · '+this.heal(.2));
         opts=this.choices(n,2);
       }else opts=this.draft(n,2,log);
     }else{
@@ -223,11 +217,9 @@ export class DuoRun {
   }
   promise(node:number,b:Unit,log:string[]){
     if(this.promised||node===1)return;
-    for(const p of this.o.promises??[]){
-      const basket=this.relics.find(x=>x.id===0&&x.node>node);
+    for(const p of this.promises){
       if(p===0&&b.plan!==2&&this.hp[0]!<=this.max[0]!*.3){b.plan=2;log.push('临行约定 · 你先护我')}
       else if(p===1&&b.plan!==0&&this.turn>=6){b.plan=0;log.push('临行约定 · 一起抢攻')}
-      else if(p===2&&this.min()<=.3&&basket){basket.node=node;log.push('临行约定 · 提前开篓')}
       else continue;
       this.promised=true;break;
     }
@@ -249,10 +241,9 @@ export class DuoRun {
         if(n===7)this.prepare(9);
       }
     }
-    if(!this.promised&&this.o.promises?.length)this.frames[this.frames.length-1]!.log.push('临行约定 · 沿用原计划，未触发改动');
+    if(!this.promised&&this.promises.length)this.frames[this.frames.length-1]!.log.push('临行约定 · 沿用原计划，未触发改动');
     return {win:!this.stop,why:this.why,stop:this.stop,cards:this.cards,risk:this.risk,haz:this.haz,turn:this.turn,
       frames:this.frames,seed:this.seed,returned:this.returned,bonus:this.bonus,tied:this.tied,forgone:this.forgone};
   }
 }
-export function duoPreview(G:Game,s:Character,o:Options){return new DuoRun(G,s,o).choices(8,2)}
 export function duoRun(G:Game,s:Character,o:Options,rounds?:RoundEvent[]){return new DuoRun(G,s,o,rounds).run()}

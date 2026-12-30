@@ -102,11 +102,14 @@
 .duoReady .duoLaunch{padding:9px 0;grid-template-columns:minmax(0,2fr) minmax(0,3fr)}
 .duoReady .duoLaunch:has(:only-child){grid-template-columns:1fr}
 .duoReady .duoLaunch .main{min-height:46px;font-size:1.04rem}
+.duoResultHP{display:flex;flex-wrap:wrap;gap:8px 16px;padding:6px 0}
+.duoResultHP>div{flex:1 1 auto;min-width:0}
+.duoResultHP strong{font:600 1rem/1.45 var(--serif)}
+.duoResultHP small{font-variant-numeric:tabular-nums}
 .yUI .duoReady .duoMaps .yBtn{min-height:46px;padding-block:3px}
 .yUI .duoReady .duoMaps .sel{box-shadow:inset 0 0 0 1px #e4cc90}
 .duoEditor{position:sticky;top:-1px;background:#f2f4ea;z-index:2;padding:5px 0 1px}
 .yUI .duoEditor .yHead{margin:0 0 6px}
-.yUI .duoEditor .duoPick{margin-bottom:5px}
 .duoMore{background:transparent;border:0;border-top:1px solid var(--line);border-radius:0;margin:0}
 .duoMore>summary{font:600 .97rem/1.45 var(--serif);padding:11px 3px}
 .duoMore>summary::marker{color:#638578;font-size:.82em}

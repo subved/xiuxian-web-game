@@ -5,18 +5,6 @@ let G;
 const init=game=>{G=game};
 const minute=60000,hour=60*minute,day=24*hour;
 const names=['青竹林','寒月洞','赤焰谷','幽冥渊','凌霄殿','天外天','大荒泽','葬星海','青丘天宫','太初雷狱'];
-const relics=[
-  ['过溪竹篓','首次致命伤前给目标 10% 盾，伤害仍可穿盾。'],
-  ['冰梅窗棂','消去敌人首面新盾的 50%，含开场盾。'],
-  ['掌心火匣','首次毒伤或灼烧时追加携带者攻击 100% 的直伤。'],
-  ['无名灯拓','第 4 轮为气血比例较低者回复 15%。'],
-  ['守关石牌','开场二人各得 10% 盾。'],
-  ['回声云笺','双方都用过主动招式后追加携带者攻击 150% 的直伤。'],
-  ['听潮茶壶','第 6 轮二人各回复 10%。'],
-  ['星海舷灯','敌人首次回血后追加携带者攻击 150% 的直伤。'],
-  ['两岸灯架','己方首次破盾时给另一位存活者 15% 盾。'],
-  ['报劫风铃','第 3 轮二人减伤 20%。']
-];
 const book=[
  ['晴光 细雨 白雾','衔绳灰竹鼠 卷叶翠刀螳 踏水青岚狼 缠枝碧鳞蛇','空竹篓 溪上断绳 第八个绳结','守溪山魈','第 4 轮末主角普攻命中不足两次，山魈得 15% 盾。双人第 6 轮末各受 20% 浪击。','苍鬃狼王 · 竹露','竹篓里一粒谷子都没有，底下却暖烘烘的。|绳断在溪心，叶尖两道刀口齐得像剪子裁过。|最后一个结上有两排小牙印。它也想替谁留条路。'],
  ['薄雪 月华 冰雾','携梅雪影貂 抱冰玄甲蟹 吐银霜蚕 映月猞猁','冰面梅影 缺了一格 旧枝报春','镜下寒螭','第 3 轮末得 15% 镜盾。主角随后两次施法也能消镜。','寒潭蟒 · 梅雪','倒影里开着梅花。抬头却只见一段枯枝。|冰窗缺了一格，底下两行蟹足印横着爬开。|合上冰窗，第一朵花绽在屋里。'],
@@ -33,8 +21,8 @@ const roads=[[0,8],[2,9],[1,6],[4,5],[3,7]];
 const wonders=['万萤过境','双焰同明','天门开霁','星潮倒灌','狐火引雷'];
 const arts=['引路','辨相','守候','观天','分路','拾遗'];
 const artHelp=['发现稀有时额外辨认对应异相一次','同一异相落空三次时额外判定一次','指定一只未见稀有，第三次判定必出，每境限一只','无加速时每满一小时补 20 分钟','每满一小时给另一条线索补 20 分钟','发现异相后给下条线索补 30 分钟'];
-const oath=['你先护我','一起抢攻','提前开篓'];
-const oathHelp=['主角气血不高于 30%，下一战护卫主角','上战至少六轮，下一战集火','任一人气血不高于 30%，提前用后场的竹篓'];
+const oath=['你先护我','一起抢攻'];
+const oathHelp=['主角气血不高于 30%，下一战护卫主角','上战至少六轮，下一战集火'];
 const routes=['逆水','守渡','送灯'],decor=['竹鼠住过的篓子','摆渡人的木凳','渡客簿'];
 const escort=[
  [20,0,0,2,'桥上的第八个绳结，松了','青筠把旧绳塞进你手心。最后一个结歪歪扭扭，留着两道小牙印。「它想把船拴住，等后面那一个。」','沿旧桥找第四串脚印','给迟来的留个位置'],
@@ -88,6 +76,13 @@ function valid(s){
     (a.visitor===undefined||[3,5,7].includes(a.visitor))&&
     Array.isArray(a.news)&&a.news.length<=8&&a.news.every(v=>Array.isArray(v)&&v.length===3&&bounded(v[0],9)&&bounded(v[1],14)&&bounded(v[2],1e14));
 }
+function migrate(s){
+  // Previous saves may still have the retired third vow. Keep the order of
+  // the remaining vows, along with each map's separate victory and claim flags.
+  for(const p of s.duo?.atlas?.people||[]){
+    if(p.vows.includes(2))p.vows=p.vows.filter(v=>v!==2);
+  }
+}
 function news(s,z,id,when=s.clock){
   const a=atlas(s);a.news.unshift([z,id,when]);if(a.news.length>8)a.news.pop();
 }
@@ -98,7 +93,6 @@ function progress(s,z){
   const m=s.duo?.atlas?.maps[z];if(!m)return 20;
   return 20+5*(count(m.found)+stories(m))+10*Number(rare(m)===4)+10*Number(m.seen);
 }
-const treasures=s=>names.flatMap((_,z)=>s.duo?.atlas?.maps[z].duo?[z]:[]);
 const level=p=>count(p.visit)===10?4:count(p.visit)>=3&&p.close?3:p.choice?2:count(p.walk)>=2?1:0;
 const promises=(s,i)=>{
   const p=s.duo?.atlas?.people[i];return p?.choice?p.vows.slice(0,level(p)>=3?2:1):[];
@@ -279,11 +273,11 @@ function settle(s,o,result){
     return known?'故地重逢 · '+routes[route]:'仙府新陈设 · '+decor[route];
   }
   if(!m.seen){find(s,z,9,-1)}
-  if(mode==='solo')return '已收录'+book[z].boss+'，双人正式首胜可开光秘宝。';
+  if(mode==='solo')return '已收录'+book[z].boss+(m.duo?'。':'，双人正式首胜可领勋章或专属残页 ×3。');
   a.people[i].close|=1<<z;a.people[i].visit|=1<<z;a.people[i].time[z]=0;
   if(m.duo)return '故地重逢 · '+book[z].boss;
   m.duo=true;news(s,z,10);
-  return relics[z][0]+'已开光 · 地方志可选勋章或残页 ×3'+(treasures(s).length===3?' · 道友秘宝位已开启':'');
+  return book[z].boss+' · 双人首胜，前往地方志领取勋章或专属残页 ×3。';
 }
 function claim(s,z,option){
   const m=s.duo?.atlas?.maps[z],b=s.bonds;
@@ -322,7 +316,7 @@ const tag=k=>k===9?'隐首观察':k===8?'首领异相':k>=4?'异相':'稀有';
 function label(z,k){
   if(k===9)return book[z].boss;
   if(k===8)return G.beasts[G.zones[z].boss]+' · 异相';
-  if(k===10)return relics[z][0]+' · 开光';
+  if(k===10)return book[z].boss+' · 双人首胜';
   if(k>=12)return decor[k-12];
   return book[z].rare[k%4]+(k>=4?' · 异相':'');
 }
@@ -351,7 +345,7 @@ function mapList(s,c){
     (event<0?'':tip('今日异象 · '+wonders[event/2]+'　'+names[event]+'、'+names[event+1]+' 全天加速。'))+
     '<div class="daGrid">'+names.map((name,z)=>{
       const m=a.maps[z],pct=progress(s,z);
-      const status=!pct?'待首通':m.duo&&!m.claim?'待领取':m.duo?'已开光':rare(m)===4?'可挑战':pct+'%';
+      const status=!pct?'待首通':m.duo&&!m.claim?'待领取':m.duo?'已首胜':rare(m)===4?'可挑战':pct+'%';
       return act('map','<span><strong>'+name+'</strong><b>'+status+'</b></span>'+bar(pct),z,pct===100?'daMap daFull':'daMap');
     }).join('')+'</div>'+
     (a.news.length?drawer('近日见闻',a.news.slice(0,4).map(([z,k])=>row(label(z,k),names[z],act('map','翻阅',z,'soft'))).join('')):'')+
@@ -395,15 +389,15 @@ function mapDetail(s,v,c){
   }).join('');
   const first=m.duo&&!m.claim,probe=now>0;
   const challenge=heading('隐首 · '+b.boss)+tip(b.rule)+
-    tip(m.duo?'双人首胜已开光。':ready?'单人胜利可收录，双人正式首胜才能开光。':probe?'已发现稀有，可免费试打。收齐四只开启正式挑战。':'发现首只稀有后可试打。')+
-    (first?(v.confirm<0?tray(act('pick','勋章 ×3',0)+act('pick','专属残页 ×3',1)):tip('每境只能选一次，领取后不能换。')+
+    (m.duo?'':tip(ready?'单人胜利可收录，双人首胜可领勋章或专属残页 ×3。':probe?'已发现稀有，可免费试打。收齐四只开启正式挑战。':'发现首只稀有后可试打。'))+
+    (first?(v.confirm<0?tip('双人首胜，任选一份奖励。')+tray(act('pick','勋章 ×3',0)+act('pick','专属残页 ×3',1)):tip('每境只能选一次，领取后不能换。')+
       tray(act('take','确认领取'+(v.confirm?'残页':'勋章')+' ×3',v.confirm,'main')+act('cancel','晚些再选'))):
-      m.claim?tip('已领'+(m.claim===1?'勋章':'专属残页')+' ×3'):'')+
+      m.claim?tip('双人首胜 · 已领'+(m.claim===1?'勋章':'专属残页')+' ×3'):'')+
     (probe?tray(ready?act('boss','单人挑战',2)+act('boss','双人挑战',3,'main',i<0):
       act('boss','单人试招',0)+act('boss','双人试招',1,'main',i<0))+
-      (i<0?tip('双人需一名好感 200 且已读传记第三章的道友。'):''):'')+row(relics[z][0],(m.duo?'已开光':ready?'已还原':'未还原')+' · '+relics[z][1]);
+      (i<0?tip('双人需一名好感 200 且已读传记第三章的道友。'):''):'');
   const hint=pct?card(row(k<0?'所有线索已收录':'重游本境自动寻踪',nextHint(m,z,s.clock))):'';
-  return head+(ready?card(challenge)+hint:hint+(probe?card(challenge):drawer('隐首与秘宝',challenge)))+
+  return head+(ready?card(challenge)+hint:hint+(probe?card(challenge):drawer('隐首挑战',challenge)))+
     (pct?drawer('足迹、异相与观察',tip('首只 30 分钟。其余稀有每 60 有效分钟判定一次，20% 出现，第 5 次必出。异相为 10%，第 10 次必出。守候一经指定不可改。')+branches)+schedule(s,z,c):'')+
     drawer('旧地奇遇 · '+stories(m)+' / 3',story+row('风物 · '+b.gift,pct>=75?'已入珍藏':'探索至 75% 解锁',act('tab','珍藏',4)),'story');
 
@@ -529,10 +523,8 @@ function estate(s){
   return [decoration(a),visit].filter(Boolean).join(' ');
 }
 function collection(s,c){
-  const {act,card,row,tray,tip,heading}=c,a=atlas(s),n=treasures(s).length;
-  return drawer('开光秘宝 · '+n+' / 10',tip('每人至多一件，不能重复。三境双人首胜开启第二格。护送和远征中每件只用于指定的一场。')+
-    relics.map(([name,effect],z)=>row((a.maps[z].duo?'✦ ':'')+name,a.maps[z].duo?effect:rare(a.maps[z])===4?'已还原 · 双人首胜开光':'集齐本境四只稀有后还原',act('map',names[z],z))).join(''))+
-    card(heading('渡口陈设')+tip(estate(s)||'三战护送成功后，可在仙府放置一件纪念。')+
+  const {act,card,row,tray,tip,heading}=c,a=atlas(s);
+  return card(heading('渡口陈设')+tip(estate(s)||'三战护送成功后，可在仙府放置一件纪念。')+
     (a.escorted?tray(decor.map((x,j)=>marked(a.escorted,j)?act('decor',x,j,a.decor===j?'sel':''):'').join('')):act('tab','读下一位渡客',3)))+
     drawer('衣橱与风物',tip('每境 25% 点亮剪影，50% 收录题签，75% 开放异色或访客，圆满后留景。未持有灵宠也能先解锁衣橱。')+
       names.map((name,z)=>{
@@ -580,7 +572,7 @@ function handle(s,action,id,c={}){
       if(!bounded(id,5)||!learned(s,id))return false;
       a.borrow=a.borrow===id?-1:id;break;
     case 'vow':
-      if(!p?.choice||!bounded(id,2))return false;
+      if(!p?.choice||!bounded(id,oath.length-1))return false;
       if(p.vows.includes(id))p.vows=p.vows.filter(x=>x!==id);
       else if(p.vows.length<(level(p)>=3?2:1))p.vows.push(id);
       else return false;
@@ -657,8 +649,8 @@ function handle(s,action,id,c={}){
   }
   return true;
 }
-const api={init,begin,clear,tick,valid,validate:valid,render,handle,book,relics,follow,wish,open,settle,progress,
-  treasures,promises,weather,claim,estate,petStyle};
+const api={init,begin,clear,tick,migrate,valid,validate:valid,render,handle,book,follow,wish,open,settle,progress,
+  promises,weather,claim,estate,petStyle};
 root.YunAtlas=api;
 if(typeof module!=='undefined'&&module.exports)module.exports=api;
 })(globalThis);

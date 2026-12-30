@@ -8,18 +8,18 @@ function create(ui){
   const tabs=['run','training','atlas','records'],labels=['远征','历练','地方志','行卷'];
   const paths=['plan','safe','risk'],way=['因势而行','固定浅滩','固定险滩'];
   const hazards=['洪峰','逆风','石闸'];
-  const warnings=['首两轮各受 30% 浪击，险滩另有敌盾','第二轮开场各受 50% 风伤','敌有 40% 盾，首轮各受 20%，次轮末余盾再击 35%'];
   const modes={expedition:'绝境远征',hidden:'双人隐首',solo:'独战隐首',escort:'一诺千里'};
-  const challenges=['自由同行','素装','轻舟','故人'];
-  const nodes=['','观潮','取牌','渡河','药泉','拦路将','渡口商人','断索','夜宿','整备','会战'];
+  // Challenge IDs and seal bits are shared with existing travel records.
+  const challenges={0:'自由同行',2:'轻舟',3:'故人'};
+  const seals=[[1,'双人生还'],[4,'八轮内'],[16,challenges[2]],[32,challenges[3]]];
   const stations=['','逆水','守渡','送灯'];
   const names=ids=>ids.map(i=>B.duoCards[i]?.name).filter(Boolean).join(' · ');
   const person=id=>B.roster[id]?.name||'独行';
   const btn=(k,t,id=0,cl='',off=false)=>act('duo-'+k,t,id,cl,off);
   let repeatAfter=0;
-  let tab='run',draft,previousPlan,part='',choice=0,opened,view='',index=0,until=0,speed=1,printId=0,high=false,owner;
+  let tab='run',draft,previousPlan,part='',choice=0,opened,view='',index=0,until=0,speed=1,high=false,owner;
   function go(to,opts={}){
-    tab=to;part='';previousPlan=undefined;view='';opened=undefined;printId=0;
+    tab=to;part='';previousPlan=undefined;view='';opened=undefined;
     if(to==='run')draft=D.prepare(G,read(),opts);
     if(to==='training'&&Number.isInteger(opts.buddy))T.focus(read(),opts.buddy);
     if(to==='atlas'&&Number.isInteger(opts.buddy))A.handle(read(),'person',opts.buddy);
@@ -88,9 +88,6 @@ function create(ui){
           btn(i?'preset':'edit',styles[i]+(i?'':' ›'),i||2,i===o.preset?'sel':'')).join('')+'</div>'+
         '<div class="duoTactic">'+tactic+'</div>')+'</div>';
     const warning=err&&(!long||D.furthest(s)>=0)&&(solo||id>=0)?tip(err+'。'):'';
-    const scouting=o.letter===4||o.letter===5?' · '+hazards[B.duoHazard(z,o.seed)]:'';
-    const supplies=[o.letter?T.letterNames[o.letter]+scouting:'',o.imprint?'拓印「'+names([o.imprint])+'」':'',
-      ...o.relics.map(r=>A.relics[r.id][0]+'（第 '+r.node+' 站）')].filter(Boolean);
     const details=long&&p?row(S[o.main]+' · '+S[o.sub],B.strategies[o.plan]+' · '+way[paths.indexOf(o.path)]+' · '+o.heal+'% 治疗')+
       row('心仪机缘',names(o.prefs)||'按流派取牌'):'';
     const help=o.main===6&&s.paths.companion<0&&long?tip('尚未带灵宠，御灵牌会让位给其他机缘。'):'';
@@ -98,9 +95,8 @@ function create(ui){
       (o.trial?'':btn('depart',long?'出发 · '+zone.name:solo?'独自出发':'一起出发',0,'main',!!err))+'</div>';
     return '<div class="duoReady"><div class="duoDestination">'+(long?destinations(s,o):heading(mode,btn('tab','回地方志',2)))+banner+'</div>'+
       '<div class="duoParty">'+team+warning+launch+help+
-      (long||supplies.length?fold('rules',long?'搭配与首领招式':'携带秘宝',details+
-        (supplies.length?row('已携带',supplies.join(' · ')):'')+
-        (long?row(title,boss.desc)+tip('自动取牌、补给和战斗。气血跨战保留，船票仅限本趟。试跑不留战绩，两种方式都不扣世界首领次数。'):'')):'')+'</div></div>';
+      (long?fold('rules','搭配与首领招式',details+row(title,boss.desc)+
+        tip('自动取牌、补给和战斗。气血跨战保留，船票仅限本趟。试跑不留战绩，两种方式都不扣世界首领次数。')):'')+'</div></div>';
   }
   function companions(s,o){
     const can=i=>D.eligible(s,i)&&(o.mode==='expedition'||A.open(s,o.z,o.mode,i,o.route,true));
@@ -116,34 +112,27 @@ function create(ui){
   function editor(s,o){
     if(part==='buddy')return companions(s,o);
     const long=o.mode==='expedition',w=T.weapon(s,o.id);
+    const tactics=heading('道友战术')+strip('plan',B.strategies,o.plan);
     let html='<div class="duoEditor">'+heading('自定搭配',btn('cancel','取消',0,'soft')+btn('done','用这套',0,'main'))+'</div>';
     if(long){
       html+=heading('流派',btn('recommend','恢复默认',0,'soft'))+strip('main',S,o.main)+
-        tip('已配好'+S[o.sub]+'辅助、机缘和补给，可直接使用。');
-    }
-    html+=fold('plan','道友战术 · '+B.strategies[o.plan],strip('plan',B.strategies,o.plan));
-    if(long){
-      html+=fold('route','行进与治疗 · '+way[paths.indexOf(o.path)],strip('route',way,paths.indexOf(o.path))+
+        tip('选好流派就能用，机缘和补给会自动搭配。');
+      html+=fold('cards','机缘 · '+S[o.sub]+'辅助',cards(o));
+      html+=fold('route','战术 · '+B.strategies[o.plan]+' · '+way[paths.indexOf(o.path)],tactics+
+        heading('行进路线')+strip('route',way,paths.indexOf(o.path))+
         tip('浅滩送盾。险滩先受 30% 浪击，胜后多一票，终战开场齐射。')+
         (o.path==='plan'?heading('最低走险气血')+strip('risk',['60%','70%','80%','90%'],o.risk,[60,70,80,90]):'')+
         heading('优先治疗线')+strip('heal',['30%','40%','50%','60%'],o.heal,[30,40,50,60])+
         heading('终战留招')+strip('hold',['自动','不留招','第 2 轮','第 4 轮'],o.hold??-1,[-1,0,2,4]));
-      html+=fold('cards','机缘 · '+(names(o.prefs)||'自动'),cards(o));
-      const letters=T.letters(s).filter(i=>i!==5||o.week===undefined);
-      const prints=[...new Set(D.book(s).prints.filter(Boolean))];
-      const items=[o.letter?T.letterNames[o.letter]:'',o.imprint?names([o.imprint]):''].filter(Boolean);
-      if(letters.length||prints.length)html+=fold('bag','行囊 · '+(items.join(' · ')||'未携带'),
-        o.challenge===1?tip('素装不能携带密函与拓印。'):bag(s,o,letters,prints));
-    }
-    const owned=A.treasures(s);
-    if(owned.length)html+=fold('treasure','秘宝 · '+(o.relics.map(r=>A.relics[r.id][0]).join(' · ')||'未携带'),treasure(o,owned));
-    if(long)html+=fold('challenge','额外留印 · '+challenges[o.challenge],strip('challenge',challenges,o.challenge)+
-      tip(['不附加条件。','不带密函和拓印。','不花船票，包括余票救援。','只与本境首胜时的道友再战。'][o.challenge]));
+      html+=fold('challenge','留印 · '+challenges[o.challenge],
+        strip('challenge',Object.values(challenges),o.challenge,Object.keys(challenges).map(Number))+
+        tip('轻舟全程不花船票，也不使用余票救援。故人需与本境首胜时的道友再战。'));
+    }else html+=tactics;
     if(w)html+=fold('weapon','神兵 · '+w.name,
       row(w.name+' · '+['残器','显形','见锋','识主','择道','觉醒'][w.stage],
         w.stage>=4?'首张候选保底 '+S[w.branch]+'系':'随装备、历练、心愿与远征成长',btn('weapon','看神兵'))+
       (long&&w.stage>=5?heading('第九站觉醒')+strip('force',['保留心仪','优先觉醒'],Number(o.force)):'')+
-      (o.promises.length?tip('约定 · '+o.promises.map(i=>['你先护我','一起抢攻','提前开篓'][i]).join(' / ')):''));
+      (o.promises.length?tip('约定 · '+o.promises.map(i=>['你先护我','一起抢攻'][i]).join(' / ')):''));
     return html;
   }
   function cards(o){
@@ -154,34 +143,6 @@ function create(ui){
       [1,2,3,4,33].map(k=>{
         const j=k===33?33+choice:choice*4+k,i=o.prefs.indexOf(j);
         return row(list[j].name,list[j].desc,k===33?'觉醒':btn('fav',i>=0?'心仪 '+(i+1):'选取',j,i>=0?'sel':'',i<0&&o.prefs.length===3));
-      }).join('');
-  }
-  function bag(s,o,available,prints){
-    const z=o.z,h=B.duoHazard(z,o.seed);
-    let html=available.length?strip('letter',[0,...available].map(i=>T.letterNames[i]),o.letter,[0,...available])+tip(T.letterTips[o.letter]):'';
-    if(prints.length)html+=heading('开局拓印')+strip('print',['不带',...prints.map(i=>names([i]))],o.imprint,[0,...prints]);
-    if(o.letter===5){
-      const fork=[0,1].map(i=>hazards[B.duoHazard(z,D.prepare(G,s,{...o,fork:i}).seed)]);
-      html+=strip('fork',['东渡 · '+fork[0],'西渡 · '+fork[1]],o.fork);
-    }
-    if(o.letter===4||o.letter===5){
-      let look='';
-      if(o.letter===4&&!D.lock(G,s,o,true)){
-        const peek=B.duoRun(G,s,o).frames.find(f=>f.node===8)?.options??B.duoPreview(G,s,o);
-        look='。夜宿候选 · '+names(peek)+'。若触发休整则不取牌';
-      }
-      html+=tip('第七站 · '+hazards[h]+'，'+warnings[h]+look+'。');
-    }
-    return html;
-  }
-  function treasure(o,owned){
-    const ns=o.mode==='expedition'?[1,3,5,7,10]:o.mode==='escort'?[1,2,3]:[1];
-    return tip('每人一件，仅在指定战斗生效。三境双人隐首首胜可开启道友位。')+
-      [0,1].map(slot=>{
-        if(slot===1&&owned.length<3)return '';
-        const r=o.relics.find(x=>x.slot===slot);
-        return heading(slot?person(o.id):'主角')+strip('relic'+slot,['不带',...owned.map(i=>A.relics[i][0])],r?.id??-1,[-1,...owned])+
-          (r?tip(A.relics[r.id][1])+strip('node'+slot,ns.map(i=>'第 '+i+' 站'),r.node,ns):'');
       }).join('');
   }
   function records(s){
@@ -200,15 +161,16 @@ function create(ui){
     }).join('')):card(row('还没有战报','正式出发后自动记录最近三趟。',btn('tab','去远征',0,'main'))));
     html=summary+html;
     return html+fold('marks','十境留印 · '+b.marks.filter(Boolean).length+' / 10',G.zones.map(({name},i)=>{
-      const m=b.marks[i],print=b.prints[i];
-      const seals=m?['双人生还','无秘宝','八轮内','素装','轻舟','故人'].filter((_,k)=>m.seals>>k&1):[];
-      return row(name+(print?' · '+names([print]):''),m?'与'+person(m.first)+'首胜 · '+m.count+' 胜 · 最快 '+m.fast+' 轮<br>'+seals.join(' / ')+'<br>'+S.filter((_,j)=>m.schools>>j&1).join(' · '):'行卷留白',btn('zone',D.knownZone(s,i)?'前往':'未开',i,'soft',!D.knownZone(s,i)));
+      const m=b.marks[i],open=D.knownZone(s,i);
+      const earned=m?seals.filter(([bit])=>m.seals&bit).map(([,label])=>label):[];
+      return row(name,m?'与'+person(m.first)+'首胜 · '+m.count+' 胜 · 最快 '+m.fast+' 轮<br>'+
+        earned.join(' / ')+'<br>'+S.filter((_,j)=>m.schools>>j&1).join(' · '):'行卷留白',btn('zone',open?'前往':'未开',i,'soft',!open));
     }).join(''));
   }
   const lineTitle=f=>'第 '+f.node+' 站 · '+safe(f.name)+(f.turn?'　'+f.turn+' 轮':'');
   function moments(frames){
     const chosen=new Set();
-    for(const pattern of [/回护|掠阵|孤城|复生|竹篓|险渡余票/,/破盾|裂甲|霜击|点燃|引燃|御灵护渡|青丘护渡|绳补给|阻止/]){
+    for(const pattern of [/回护|掠阵|孤城|复生|险渡余票/,/破盾|裂甲|霜击|点燃|引燃|御灵护渡|青丘护渡|绳补给|阻止/]){
       const i=frames.findIndex(f=>f.log.some(x=>pattern.test(x)));
       if(i!==-1)chosen.add(i);
     }
@@ -226,27 +188,22 @@ function create(ui){
     const back=btn('back',long?'返回备战':'回地方志',0,next?'':'main');
     const intro=trial?'试跑 · 不计入行卷':modes[o.mode]+' · '+person(o.id);
     const road=long?' · '+(r.risk?'险滩':'浅滩')+' / '+hazards[r.haz]:'';
-    let html=cover(z,intro+road,G.zones[z].name+' · '+(r.win?'凯旋':'止步第 '+r.stop+' 站'),safe(D.describe(r))+'　'+(long?S[o.main]+'系':''))+
+    const outcome=safe(r.win?D.describe(r):r.why)+(long?'　'+S[o.main]+'系':'');
+    const health=last.hp.map((v,i)=>'<div><strong>'+(i?person(o.id):'主角')+'</strong><small>'+
+      n(v)+' / '+n(last.max[i])+'</small>'+bar(100*v/last.max[i])+'</div>').join('');
+    let html=cover(z,intro+road,G.zones[z].name+' · '+(r.win?'凯旋':'止步第 '+r.stop+' 站'),outcome)+
       (r.note?tip(safe(r.note)):'')+
-      (easy?tip('轻松取胜。可带上原班人马，挑战最远秘境。'):'')+
       (original?card(row('同局对比',safe('原战 · '+D.describe(original)+'　试跑 · '+D.describe(r)),btn('origin','返回原战'))):'')+
       tray(back+next+(!opened.fresh&&!original?btn('tab','回行卷',3):''))+
-      card(last.hp.map((v,i)=>row(i?person(o.id):'主角',bar(100*v/last.max[i]),n(v)+' / '+n(last.max[i]))).join('')+
-        (long?row('终局手牌',names(r.cards)||'尚未取牌'):''));
+      card('<div class="duoResultHP" role="group" aria-label="剩余气血">'+health+'</div>');
     const pin=!trial&&recent?btn('pin',b.saved[z]?.serial===r.serial?'已收藏':b.saved[z]?'替换收藏':'收藏',0,'soft',b.saved[z]?.serial===r.serial):'';
     html+=tray(btn('play','看高光',1)+btn('play','看全程',0)+pin);
-    if(!trial&&long&&r.win){
-      const ordinary=r.cards.filter(i=>i<=32);
-      if(ordinary.length)html+=fold('copy','拓印 · '+(names([b.prints[z]])||'可选一张'),tip('每境保留一张，可在行囊中携带。')+
-        tray(ordinary.map(i=>btn('copy',names([i]),i,i===printId?'sel':'')).join(''))+
-        (printId?row('选定 '+names([printId]),B.duoCards[printId].desc,btn('confirm',b.prints[z]?'确认替换':'留下拓印',printId,'main')):''));
-    }
     if(!trial&&r.snapshot&&r.v===D.version){
       html+=fold('compare','同局试跑',tip('沿用原队伍和随机序列，只改一个条件。「拿现在试」会读取当前队伍。')+
         (r.forgone?row('渡口的取舍','若当时放弃补给，改选「'+names([r.forgone])+'」呢？',btn('compare','只改渡口',4)):'')+
         tray((long?btn('compare','只换路线',0)+btn('compare','只换治疗线',1)+btn('compare','改第四轮留招',2):'')+btn('compare','拿现在试',3)));
     }
-    let log=heading('此行转折');
+    let log=(long&&r.cards.length?row('终局手牌',names(r.cards)):'')+heading('此行转折');
     const key=moments(frames);
     log+=key.map(i=>row(lineTitle(frames[i]),safe(frames[i].log.join(' · ')||'此战已定'),btn('jump','重看',i))).join('');
     log+=heading('逐站战报');
@@ -258,7 +215,7 @@ function create(ui){
           ${f.options?.length?'<small>候选 · '+names(f.options)+'</small>':''}${f.log.map(line=>'<p>'+safe(line)+'</p>').join('')}
           <small>气血 · ${f.hp.map((v,j)=>n(v)+(f.guard[j]?'（盾 '+n(f.guard[j])+'）':'')).join(' / ')}${f.cd?.length?'　冷却 '+f.cd.map(a=>a.join('·')||'—').join(' / '):''}</small></div>`).join('')+'</details>';
     }
-    return html+fold('details','转折与逐站战报',log);
+    return html+fold('details','战报详情',log);
   }
   function actor(tile,cls,c=0){
     if(!tile)return '';
@@ -411,7 +368,7 @@ function create(ui){
       if(previous==='null')delete s.duo;else s.duo=JSON.parse(previous);
       return notify('存档写入失败，本次未出发');
     }
-    opened={...result,fresh:true};printId=0;
+    opened={...result,fresh:true};
     if(ui.fxPrefs()?.reduced){
       // A double tap on an instant result must not start two new trips.
       repeatAfter=performance.now()+350;view='report';
@@ -454,7 +411,7 @@ function create(ui){
     }
     if(k==='report'){
       const r=D.records(s).find(v=>v.serial===id);
-      if(r){opened={entry:r,frames:D.unpack(r.history)};printId=0;view='report';refresh(true)}
+      if(r){opened={entry:r,frames:D.unpack(r.history)};view='report';refresh(true)}
       return;
     }
     if(opened&&view==='report'){
@@ -471,8 +428,6 @@ function create(ui){
       if(k==='play'||k==='jump'){runFilm(k==='jump'?0:id,k==='jump'?id:0);return refresh(true)}
       if(k==='origin'&&opened.original)return handle('report',opened.original.serial);
       if(opened.trial)return;
-      if(k==='copy')printId=id;
-      if(k==='confirm'&&id===printId&&D.imprint(s,r.serial,id)){printId=0;notify('已留拓印 · '+names([id]))}
       if(k==='pin'&&D.pin(s,r.serial))notify('这趟行程已收藏');
       if(k==='compare'){
         const next=D.compare(G,s,r,['route','heal','hold','current','shop'][id]);
@@ -509,26 +464,18 @@ function create(ui){
       case 'buddy':o.id=id;delete o.buddy;o.plan=s.bonds.strategy[id];part='';reset=true;break;
       case 'recommend':
         Object.assign(o,{plan:s.bonds.strategy[o.id]||0,path:'plan',hold:undefined,force:false,challenge:0});
-        // Reset only the manual tactics. Keep the chosen party and equipment.
-        D.applySchool(B,o,2);choice=o.main;notify('已恢复推荐战术，保留道友和行囊');break;
+        D.applySchool(B,o,2);choice=o.main;notify('已恢复默认战术');break;
       case 'main':D.applySchool(B,o,id);choice=o.main;break;
       case 'sub':if(o.main!==id)o.sub=id;break;
       case 'plan':o.plan=id;break;
       case 'route':o.path=paths[id];break;
       case 'force':o.force=!!id;break;
       case 'hold':o.hold=id<0?undefined:id;break;
-      case 'risk':case 'heal':case 'challenge':case 'letter':case 'fork':o[k]=id;break;
-      case 'print':o.imprint=id;break;
+      case 'risk':case 'heal':case 'challenge':o[k]=id;break;
       case 'reset':o.prefs=B.duoPrefs[o.main].slice();break;
       case 'family':choice=id;break;
       case 'fav':if(o.prefs.includes(id))o.prefs=o.prefs.filter(n=>n!==id);else if(o.prefs.length<3)o.prefs.push(id);break;
-      case 'relic0':case 'relic1':{
-        const slot=Number(k.slice(-1));
-        o.relics=o.relics.filter(r=>r.slot!==slot&&r.id!==id);
-        if(id>=0)o.relics.push({id,slot,node:o.mode==='expedition'?10:o.mode==='escort'?3:1});
-        break;
-      }
-      case 'node0':case 'node1':{const r=o.relics.find(v=>v.slot===Number(k.slice(-1)));if(r)r.node=id;break}
+      default:return;
     }
     if(!part&&o.week===undefined&&!o.trial&&k!=='weapon')D.remember(s,D.prepare(G,s,o));
     refresh(reset);
