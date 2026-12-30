@@ -98,9 +98,10 @@ function prepare(G,s,request={}){
     light:challenge===2,route:clamp(o.route,2),promises:id>=0&&['escort','expedition'].includes(mode)?A.promises(s,id):[],
     ...(weekly?{week:request.week}:{}),trial:!!request.trial};
 }
-function lock(G,s,o,trial=false){
+function lock(G,s,o,trial=false,automatic=false){
   if(o.mode!=='solo'&&!eligible(s,o.id))return '请选好感达到 200 且已读完传记第三章的道友';
   if(o.mode!=='expedition')return G.Atlas.open(s,o.z,o.mode,o.id,o.route,trial)?'':'请回地方志查看解锁条件';
+  if(automatic&&G.isDungeon(s.run)&&s.run.z===o.z&&s.clears[o.z])return '';
   if(!s.clears[1])return '任意难度首通寒月洞后，开启青竹林与寒月洞远征';
   if(!knownZone(s,o.z))return '先通关'+G.zones[o.z].name;
   if(o.challenge===3&&book(s).marks[o.z]?.first!==o.id)return '故人印需要邀请本境首胜时的道友';
@@ -171,8 +172,8 @@ function expandRound(G,r,f,index){
   return {turn:f.turn,steps};
 }
 function describe(r){return r.win?'第 '+r.turn+' 轮胜出':'第 '+r.stop+' 站 · '+r.why}
-function depart(G,s,request,trial=false){
-  const o=prepare(G,s,request),error=lock(G,s,o,trial);
+function depart(G,s,request,trial=false,automatic=false){
+  const o=prepare(G,s,request),error=lock(G,s,o,trial,automatic);
   if(error)return {error};
   const snapshot=G.Bonds.duoSnapshot(G,s,o);
   const rounds=[],result=G.Bonds.duoRun(G,s,{...o,snapshot:clone(snapshot)},rounds);
@@ -182,7 +183,7 @@ function depart(G,s,request,trial=false){
   if(trial)return {entry,frames,trial:true};
   if(result.forgone)entry.forgone=result.forgone;
   const b=write(s);
-  if(o.week===undefined)remember(s,o);
+  if(!automatic&&o.week===undefined)remember(s,o);
   entry.serial=++b.serial;
   let note='';
   if(o.mode==='expedition'){

@@ -239,13 +239,12 @@ function direct(q,small){
   const i=q.num-1,z=outlook.zones[i];
   const enter=action('zone',i,small?'查看秘境':'查看秘境 · '+q.name,'hot');
   const journal=action('y-atlas-journal',i,z.reward?'首胜待领':'地方志');
-  const duo=z.duo?action('y-atlas-depart',i,'同游备战'):'';
   const weather=z.sky+(z.event?' · '+z.event:'')+' · '+(z.cleared?'寻踪 '+z.pct+'%':z.lock||'可首通');
   const goal=z.reward?'双人首胜奖励待领取':z.claimed?'双人首胜已领':z.ready?'可正式挑战':z.rare?'可以试招':'集齐四只稀有后开放';
   const details=small?'':'<div class="trailFacts"><div>隐首 · '+z.boss+'　'+goal+'</div>'+
     '<div>稀有 '+z.rare+'/4'+(z.pets.length?'　可结契 · '+z.pets.join('、'):'')+'</div></div>';
   return '<div class="linked"><strong>'+weather+'</strong><small>'+z.hint+'</small>'+details+
-    '<div class="links">'+enter+journal+duo+'</div></div>'+entries.map(e=>activity(e)).join('');
+    '<div class="links">'+enter+journal+'</div></div>'+entries.map(e=>activity(e)).join('');
  }
  return entries.map(e=>activity(e)).join('');
 }
@@ -266,7 +265,7 @@ function syncPerson(){
  const p=person(tracking);
  const link=a=>action('y-atlas-'+a.key,tracking,a.label);
  const wish=p.known?G.Training.wishes[tracking]:null;
- const locate=wish?btn('心愿地 · '+N('z'+wish.zone),'way','z'+wish.zone):'';
+ const locate=wish?btn('心愿地 · '+N('z'+wish.zone)+(p.journeys.some(a=>a.key==='story')?'':' · 有奇遇'),'way','z'+wish.zone):'';
  const more=p.unlock!==null?btn('定位'+N('z'+p.unlock),'way','z'+p.unlock):p.journeys.map(link).join('')+locate;
  const html='<span>'+p.status+(p.known?' · 好感 '+p.points:'')+'</span>'+
    p.actions.map(link).join('')+(more?'<div class="companion">'+more+'</div>':'');

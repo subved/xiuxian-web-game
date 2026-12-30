@@ -49,7 +49,7 @@ test('寒月洞 2483 · 来信只取正式行卷，只改渡口从第六站复�
   const wrapped={...G,Bonds:{...B,duoSnapshot:crossing,duoRun:(g,x,o)=>B.duoRun(g,x,{...o,seed:2483})}};
   const open=()=>{
     const p=ui({[key]:JSON.stringify(state)});
-    p.click('#nav-party');p.click('duo');p.click('duo-tab',1);p.click('duo-training-tab',2);
+    p.click('#nav-bonds');p.click('duo',1);p.click('duo-training-tab',2);
     return p;
   };
   D.depart(wrapped,state,setup,true);

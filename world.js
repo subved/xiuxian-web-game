@@ -1365,6 +1365,7 @@
     const first=boss&&(!s.clears[z]||tier>s.paths.depths[z]);
     const baseStones=Math.round((boss?24:strong?12:6)*(1+z*.7)*(.9+rng()*.4)*(1+b.fighter.stones/100));
     let stone=payout(s,'stones',baseStones);
+    if(s.clears[z]&&s.duo?.follower>=0)api.TravelLog.credit(s,stone);
     const xp=s.lv===MAX?0:payout(s,'xp',Math.round((boss?7:strong?3:1)*1.6**z));
     s.kills++;R.kills++;R.xp+=xp;gain(s,xp);
     let quality=-1;
@@ -1906,6 +1907,7 @@
     const startLv=s.lv,initialStones=s.stones,kills=s.kills,gears=s.gearCount,divines=divineCount(s);
     const battle=s.run?.reward,priorXP=battle?.xp||0,priorCores=battle?.cores||0,priorStones=battle?.stones||0;
     const dungeon=isDungeon(s.run)?s.run:null,speedAtStart=battleSpeed(s,offline);
+    const priorEvents=s.duo?.travel?.seq||0,priorBonus=s.duo?.travel?.paid||0;
     const priorWins=dungeon?.wins||0,priorPills=battle?.pills.reduce((a,v)=>a+v,0)||0;
     const end=s.clock+practice;
     let amount=0,event=null,dungeonTime=0,steps=0,doses=0;
@@ -1929,7 +1931,10 @@
       }
       X.clock(s,step);
       if(s.duo?.atlas||s.duo?.follower>=0)api.Atlas?.tick(s,step);
-      if(b&&b===dungeon)dungeonTime+=step;
+      if(b&&b===dungeon){
+        dungeonTime+=step;
+        if(s.bonds)api.TravelLog.tick(s,step);
+      }
       if(b){
         b.elapsed+=step*speedAtStart;
         if(b.elapsed>=turnMs){b.elapsed-=turnMs;event=beat(s,rng,null)}
@@ -1956,6 +1961,7 @@
       return {offline,...(recycled.sold||recycled.fed?{recycled}:{}),...(origin?{origin}:{}),delta:practice,practice,estate:practice,dungeonTime,dungeonSpeed:dungeon?speedAtStart:0,wins:(dungeon?.wins||0)-priorWins,
         pills:(battle?.pills.reduce((a,v)=>a+v,0)||0)-priorPills,
         materials,amount:Math.floor(amount),battleXP:(battle?.xp||0)-priorXP,
+        travelEvents:(s.duo?.travel?.seq||0)-priorEvents,travelStones:(s.duo?.travel?.paid||0)-priorBonus,
         battleStones:dungeon?battle.stones-priorStones:0,
         gain:s.lv-startLv,stones:s.stones-initialStones,kills:s.kills-kills,gear:s.gearCount-gears,divine:divineCount(s)-divines};
     }
@@ -2259,7 +2265,7 @@
     migrateForge(s);
     if(s.duo!==undefined&&(!s.duo||typeof s.duo!=='object'||Array.isArray(s.duo)||
       (s.duo.follower!==undefined&&!integer(s.duo.follower,20,-1))||
-      !api.Training?.valid(s)||!api.Atlas?.valid(s)||!api.Voyage?.valid(s)))throw Error('十境同游记录无效');
+      !api.Training?.valid(s)||!api.Atlas?.valid(s)||!api.Voyage?.valid(s)||!api.TravelLog?.valid(s)))throw Error('十境同游记录无效');
     if(s.duo){
       api.Training.migrate(s);
       api.Atlas.migrate(s);
@@ -2528,9 +2534,11 @@
   api.Wild=(typeof module!=='undefined'&&module.exports?require('./wild.js'):root.YunWild)(api);
   if(typeof module!=='undefined'&&module.exports){
     require('./duo-training.js');require('./duo-atlas.js');require('./duo.js');
+    require('./duo-stories.js');require('./duo-events.js');
   }
   api.Training=root.YunTraining;api.Atlas=root.YunAtlas;api.Voyage=root.YunDuo;
-  api.Training?.init(api);api.Atlas?.init(api);
+  api.TravelStories=root.YunTravelStories;api.TravelLog=root.YunTravelLog;
+  api.TravelLog?.init(api);api.Training?.init(api);api.Atlas?.init(api);
   if(typeof module!=='undefined'&&module.exports)module.exports=api;
   else root.Yun=api;
 })(globalThis);

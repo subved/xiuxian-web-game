@@ -1,7 +1,7 @@
 /* All companions are local story characters. Only numeric IDs enter the save. */
 (function(root){
 'use strict';
-function create({G,read,travelPanel,travelScene,markSection,allyNeeds,btn,popup,close,notify,safe,n,openView,save,key,active,returnTower,onWorldRound,syncSound,onAllyRite,cultivate,fxPrefs,wallAudio}){
+function create({G,read,travelPanel,travelScene,markSection,allyNeeds,btn,popup,close,notify,safe,n,openView,viewKey,save,key,active,returnTower,onWorldRound,syncSound,onAllyRite,cultivate,fxPrefs,wallAudio}){
   const B=G.Bonds,N=B.roster,box=document.getElementById('sheet');
   const base=(document.documentElement.dataset.edition==='pixi'?'../':'')+'art/bonds/';
   const data=()=>B.bonds(read()),get=i=>data().people[i];
@@ -256,13 +256,13 @@ function create({G,read,travelPanel,travelScene,markSection,allyNeeds,btn,popup,
       ${cg(featured,p?.chapter>=4?1:0)}<span><small>${p?label(featured)+' · '+r.sect:'初逢 · '+r.book}</small>
       <b>${r.name}</b><em>${p?B.relationText(s,featured):r.lines[0]}</em><u>${p?'前往拜访':'查看档案'}　›</u></span></button>
       ${fresh.length?row('秘境初遇 · '+fresh.length+' 篇待阅',G.zones[fresh[0].zone].name+' · '+N[fresh[0].id].name,act('intro','展卷',fresh[0].id,'main')):''}
-      <div class="duoLinks">${act('duo','独立历练 · 专属神兵',1,'soft')}${act('duo','十境同游 ›',0,'main')}</div>
+      ${act('duo','独立历练 · 专属神兵 ›',1,'soft yIndependent')}
       <div class="yHead yAlbumHead"><h4>${filter===4?'道侣　'+entries.length+' 位':'仙缘录　'+count+' / '+N.length}</h4>
         ${tray(btn('atlas','山河图','yBtn main')+act('archiveList','前尘往事')+act('gallery','赏立绘',featured))}</div>
       ${strip(['全部','已结识','五宗','云游','道侣'],filter,'filter')}
       <div class="yGrid">${entries.map(r=>{
         const i=r.id,f=get(i),scene=B.meetingFor(i);
-        const caption=f?(f.arrival?'初遇待阅':label(i))+' · '+f.points:scene?'首通'+G.zones[scene.zone].name:locked(i)?G.rank(r.lv)+'结识':r.title+' · 初识';
+        const caption=f?(f.arrival?'初遇待阅':G.Atlas.follow(s)===i?'随行中':label(i))+' · '+f.points:scene?'首通'+G.zones[scene.zone].name:locked(i)?G.rank(r.lv)+'结识':r.title+' · 初识';
         return `<button data-a="y-profile" data-id="${i}" class="yPerson ${locked(i)?'locked':''}">
           ${thumb(i)}<span><b>${r.name}${partner(i)?' ♡':''}</b><small>${caption}</small>${f?bar(f.points/10):''}</span></button>`;
       }).join('')}</div>${filter===4&&!entries.length?tip('尚未结缘。进入道友档案查看结缘条件。'):''}`;
@@ -288,7 +288,16 @@ function create({G,read,travelPanel,travelScene,markSection,allyNeeds,btn,popup,
     if(eligible(i))tabs.push('结缘');
     if(tab>=tabs.length)tab=0;
     return top+strip(tabs,tab,'tab')+
-      [()=>quote+daily(i),()=>book(i),()=>file(i),()=>romance(i)][tab]()+tray(act('page','返回仙缘录')+act('page','查看仙盟',3));
+      [()=>companionActions(s,i)+quote+daily(i),()=>book(i),()=>file(i),()=>romance(i)][tab]()+tray(act('page','返回仙缘录')+act('page','查看仙盟',3));
+  }
+  function companionActions(s,i){
+    const toggle=followAction(s,i),event=G.TravelLog.story(s,i);
+    const place=G.zones[G.TravelStories.home(i)].name;
+    const hint=event?safe(G.TravelStories.describe(event).title)+' · '+(event.variant+1)+'/3':'携手重游'+place+'，开启专属奇遇';
+    const pause=s.duo?.training?.queue.includes(i)?' · 随行时暂停独行':'';
+    return '<div class="yCompanion">'+act('atlas-'+toggle.key,toggle.label,i,toggle.key==='follow'?'main':'soft')+
+      act('weapon','专属神兵',i)+(event?act('atlas-story','重温奇遇',i):'')+
+      '<small>'+(event?place+' · ':'')+hint+pause+'</small></div>';
   }
   function daily(i){
     const p=get(i),r=N[i],s=read();
@@ -915,8 +924,6 @@ function create({G,read,travelPanel,travelScene,markSection,allyNeeds,btn,popup,
     add('world','世界首领','协力讨伐 · '+B.bosses[boss][0],s.lv<B.bossLevel(B.worldIds[0])?'筑基期开启':
       '今日剩余 '+B.worldRemaining(s)+' / '+B.worldLimit+' 次',worldArt(boss),'y-page',world?7:4,world);
     add('star','七宿悬赏',(huntTarget===h.id?'今日':'上次')+' · '+B.stars[huntTarget].name,s.lv<9?'筑基期开启':hunt,starArt(huntTarget),'y-starHunt',8,star,canClaim());
-    add('duo','十境同游','双人远征 · 五战十站',s.clears[1]?'备好机缘，与一人同行':'首通寒月洞开启远征',
-      '<i style="'+travelScene(0)+'"></i>','y-duo',0,'');
     if(s.paths.floor===81)add('tower','通天塔 · 每周变阵','','已登顶','',tower?'y-returnFight':'x-go',8,tower);
     return '<section class="yParty">'+
       heading('出战阵容'+allyCounter(),act('page','仙盟 · 调整阵容 ›',3,'yPartyTeam'))+
@@ -2120,6 +2127,17 @@ function create({G,read,travelPanel,travelScene,markSection,allyNeeds,btn,popup,
   let updateFight;
   const duo=root.YunDuoUI?.create({G,read,act,card,row,tip,tray,bar,heading,thumb,face,safe,n,notify,save,travelScene,
     raidShell,actionName,actionEffect,onWorldRound,syncSound,navigate:nav,refresh:(reset=false)=>{changed=true;draw(reset)},box,person,fxPrefs});
+  let travelOrigin=-1;
+  function showTravel(id,source){
+    travelOrigin=viewKey?.()==='bonds'&&[0,1,2,5].includes(page)?page:-1;
+    nav(11);
+    return duo?.start(id,source);
+  }
+  function travelHeader(){
+    const label=['仙缘','传书','仙府',null,null,'档案'][travelOrigin];
+    const back=label?btn('y-page','‹ '+label,'partyBack',travelOrigin):btn('travel','‹ 历练','partyBack');
+    return {title:duo?.title?.()||'历练',back};
+  }
 
   // Preserve the encounter destination through party edits and friend visits.
   let teamFrom=null,fromInvite=false;
@@ -2184,9 +2202,10 @@ function create({G,read,travelPanel,travelScene,markSection,allyNeeds,btn,popup,
     const arenaTab=B.raidFor(m)?.tab??(m?.kind===3?'album':'team');
     const key=['album','mail','estate','team','boss','album',null,arenaTab,'hunt','party','wall','duo'][page];
     const combat=key!=='album'&&key!=='mail'&&key!=='estate';
-    markSection(combat?'party':'bonds',!full);
+    const section=page===11?(travelOrigin<0?'zones':'bonds'):combat?'party':'bonds';
+    markSection(section,!full);
     const back=fromInvite&&!combat?act('backInvite','‹ 返回仙盟邀请',0,'yBackInvite'):'';
-    box.innerHTML=full?body:travelPanel(key,back+storyBanner()+body,topic,combat?0:unread(),page===7);
+    box.innerHTML=full?body:travelPanel(key,back+storyBanner()+body,topic,combat?0:unread(),page===7,page===11?travelHeader():undefined);
     if(page===11&&full)duo.mount();
     if(folds?.size)for(const item of box.querySelectorAll('details[data-fold]')){
       if(folds.has(item.dataset.fold))item.setAttribute('open','');
@@ -2239,6 +2258,10 @@ function create({G,read,travelPanel,travelScene,markSection,allyNeeds,btn,popup,
     if(person.lv>before)showAllyBreakthrough(member,before,person.lv,favor);
     else notify(N[member].name+'伤势已愈 · '+favor);
   }
+  function followAction(s,i){
+    const who=G.Atlas.follow(s);
+    return who===i?{key:'unfollow',label:'结束随行'}:{key:'follow',label:who<0?'邀请随行':'换为随行'};
+  }
   // Looking at a map marker must not create a contact or select a companion.
   function atlasPerson(i){
     const s=read(),r=N[i];
@@ -2254,9 +2277,10 @@ function create({G,read,travelPanel,travelScene,markSection,allyNeeds,btn,popup,
     actions.push({key:'profile',label:'查看档案'});
     const journeys=[];
     if(p){
-      journeys.push({key:'follow',label:G.Atlas.follow(s)===i?'随行中':'随行心愿'});
+      journeys.push(followAction(s,i),{key:'wish',label:'随行心愿'});
+      const event=G.TravelLog.story(s,i);
+      if(event)journeys.push({key:'story',label:'重温奇遇 '+(event.variant+1)+'/3'});
       if(G.Voyage.eligible(s,i)){
-        if(G.Voyage.furthest(s)>=0)journeys.push({key:'voyage',label:'邀约同游'});
         if(s.bonds.party.includes(i))journeys.push({key:'member',label:'已在队中'});
         else if(s.bonds.party.length<B.raidFormat.max-1)journeys.push({key:'invite',label:'加入队伍'});
         else journeys.push({key:'team',label:'队伍已满'});
@@ -2267,15 +2291,17 @@ function create({G,read,travelPanel,travelScene,markSection,allyNeeds,btn,popup,
   }
   function atlasInteract(i,key){
     if(document.getElementById('popup')?.open)return;
-    if(key==='journal'||key==='depart'){
-      if(!Number.isInteger(i)||!G.zones[i]||key==='depart'&&!G.Voyage.knownZone(read(),i))return;
-      nav(11);return duo?.start(key==='journal'?2:0,{zone:i});
+    if(key==='journal'){
+      if(!Number.isInteger(i)||!G.zones[i])return;
+      return showTravel(2,{zone:i});
     }
     const card=atlasPerson(i);
     if(!card||![...card.actions,...card.journeys].some(a=>a.key===key))return;
-    if(key==='follow'||key==='voyage'){
-      nav(11);return duo?.start(key==='follow'?2:0,{buddy:i});
+    if(key==='follow'||key==='unfollow'){
+      changed=true;
+      return G.Atlas.handle(read(),'join',i,{notify});
     }
+    if(key==='wish'||key==='story')return showTravel(key==='wish'?2:3,{buddy:i});
     if(key==='invite')return handle('join',i);
     if(key==='member'||key==='team'){
       if(key==='member')focusedMember=i;
@@ -2307,7 +2333,8 @@ function create({G,read,travelPanel,travelScene,markSection,allyNeeds,btn,popup,
     }
     if(k==='heart'||k==='heartEnter'||k==='heartAgain'||k==='heartChoice'||k==='heartConfess')return heartAction(k,id,target);
     changed=true;
-    if(k==='duo'){nav(11);return duo?.start(id)}
+    if(k==='duo')return showTravel(id);
+    if(k==='weapon')return page===5&&i===id&&p?showTravel(1,{buddy:id}):undefined;
     if(k.startsWith('duo-'))return page===11?duo?.handle(k.slice(4),id):undefined;
     if(k.startsWith('wall-'))return page===10?wall?.handle(k.slice(5),id,target):undefined;
     switch(k){

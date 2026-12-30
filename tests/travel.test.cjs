@@ -33,7 +33,7 @@ test('底栏八项，历练、组队和仙缘独立，各战场可返回大厅�
   p.click('#nav-zones');section(p,'秘境');
   assert.equal(get(p,'#sheet [data-a=y-page],#sheet [data-a=y-starHunt]'),null);
   p.click('#nav-party');section(p,'组队');
-  assert.deepEqual(all(p,'.yPartyCard strong').map(t=>t.textContent),['剑气长城','世界首领','七宿悬赏','十境同游']);
+  assert.deepEqual(all(p,'.yPartyCard strong').map(t=>t.textContent),['剑气长城','世界首领','七宿悬赏']);
   assert.equal(all(p,'.yPartySlot').length,5);
   assert.ok(get(p,'#nav-party .dot').hidden);
   for(const [cmd,id,title] of [['page',3,'仙盟'],['page',4,'世界首领'],['starHunt',8,'七宿悬赏'],['page',10,'剑气长城']]){

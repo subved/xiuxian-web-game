@@ -154,17 +154,40 @@ test('真实地方志界面覆盖十境、二十一人、三种护送归途及�
     action(s,'read',j);assert.match(A.render(s,c),/回到渡口/);
   }
 });
-test('组队入口到隐首结算，领取后存档重载不再重复显示领取项',()=>{
+test('从历练进入地方志挑战隐首，领取后存档重载不再重复显示领取项',()=>{
   const {ui,key}=require('./game-ui.cjs');
   const s=setup();action(s,'join',20);finish(s,0);s.run=null;
   const p=ui({[key]:JSON.stringify(s)});
-  p.click('#nav-party');p.click('duo');p.click('duo-tab',2);p.click('duo-atlas-map',0);
+  p.click('#nav-zones');p.click('duo',2);p.click('duo-atlas-map',0);
   p.click('duo-atlas-boss',3);p.click('duo-depart');p.click('duo-skip');p.click('duo-back');
   p.click('duo-atlas-pick',1);p.click('duo-atlas-take',1);
   const after=G.restore(JSON.stringify(p.state()));
   assert.equal(after.bonds.shards,s.bonds.shards+3);assert.equal(after.bonds.medals,s.bonds.medals);
   assert.equal(A.claim(after,0,0),false);assert.equal(after.duo.atlas.maps[0].claim,2);
   assert.equal(p.document.querySelector('[data-a=y-duo-atlas-pick]'),null);
+  p.click('#sheet .partyBack');
+  assert.equal(p.document.querySelector('#sheet h2').textContent,'历练');
+  assert.equal(p.document.querySelector('#nav-zones').getAttribute('aria-current'),'true');
+});
+test('追猎按当前随行和重游地点收录稀有，指定优先，集齐后重复追猎不改档',()=>{
+  const s=setup(),z=2,id=3;
+  action(s,'join',id);action(s,'map',z);
+  s.clears[0]=0;
+  const before=structuredClone(s);
+  for(const args of [[0,id,1],[z,20,1],[10,id,2],[z,id,NaN]])assert.equal(A.hunt(s,...args),-1);
+  assert.deepEqual(s,before);
+  s.clears[0]=1;
+  const t=s.clock-10;
+  assert.equal(A.hunt(s,z,id,2,t),0);
+  const a=s.duo.atlas,m=a.maps[z];
+  assert.deepEqual(a.news[0],[z,0,t]);assert.equal(a.people[id].visit,1<<z);
+  assert.ok(action(s,'target',3));
+  assert.equal(A.hunt(s,z,id,0),3);assert.equal(m.focus,-1);
+  const copy=structuredClone(s);
+  for(const seed of [-5,53])assert.equal(A.hunt(s,z,id,seed),A.hunt(copy,z,id,seed));
+  assert.equal(m.found,15);assert.ok(A.open(s,z,'hidden',id,0));
+  assert.equal(A.hunt(s,z,id,5),1);assert.deepEqual(s,copy);
+  assert.ok(A.valid(G.restore(JSON.stringify(s))));
 });
 test('一键巡查优先手选闲宠，自动匹配有效路线，跳过协战灵宠与主角当前线索',()=>{
   const s=setup();s.paths.pets=[{},{},{},{}];s.paths.companion=1;

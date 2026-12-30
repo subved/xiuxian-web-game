@@ -62,7 +62,10 @@ test('洞府设置的玩法介绍分六类，二十二个主题均可查阅且�
       assert.ok(item.querySelectorAll('p').length>=2);
       assert.doesNotMatch(item.textContent,/NaN|undefined|\[object Object\]/);
       if(item.dataset.topic==='zones')assert.doesNotMatch(item.textContent,/配装试算|试算配装|每档十轮|模拟秘境/);
-      if(['party','boss','hunt','wall','duo'].includes(item.dataset.topic))assert.equal(button.textContent,'组队');
+      if(['party','boss','hunt','wall'].includes(item.dataset.topic))assert.equal(button.textContent,'组队');
+      if(item.dataset.topic==='duo'){
+        assert.equal(button.textContent,'历练');assert.match(item.textContent,/邀请随行.*自动远征.*战报/s);
+      }
       if(item.dataset.topic==='study')assert.match(item.textContent,/前两格相克.*法术额外直伤 \+10%.*灼烧不计/);
       if(item.dataset.topic==='party')assert.match(item.textContent,/护卫主角或护卫危者.*基础伤害按 90%.*防御的 70%/);
       if(item.dataset.topic==='relic')assert.match(item.textContent,/两仪.*直伤 \+8%.*星轨.*直伤 \+20%.*回复最大气血的 2%/s);
@@ -274,7 +277,8 @@ test('洞府设置展示与发布版本一致的摘要，更新按版本倒序�
   const versions=records.map(note=>note.querySelector('span').textContent);
   assert.equal(new Set(versions).size,versions.length);
   assert.deepEqual(versions,[...versions].sort((a,b)=>b.localeCompare(a,'en',{numeric:true})));
-  assert.match(current.textContent,/山河问路.*问路.*世界首领.*剑气长城.*地方志.*心愿地.*加入队伍.*邀约同游.*解锁条件、次数和奖励/s);
+  assert.match(current.textContent,/仙途同行.*十境同游融入历练.*离线.*21 位道友.*神兵/s);
+  assert.match(records[versions.indexOf('V20.149')].textContent,/山河问路.*问路.*世界首领.*剑气长城.*地方志.*心愿地.*加入队伍.*邀约同游.*解锁条件、次数和奖励/s);
   assert.match(records[versions.indexOf('V20.148')].textContent,/山河图.*仙缘录.*万象.*寻人.*21 位道友.*12 小时.*错峰.*途中.*结识、交谈或赠礼.*日常次数/s);
   assert.match(records[versions.indexOf('V20.147')].textContent,/十境同游.*移除秘宝、密函和拓印.*机缘.*神兵.*地方志.*首胜奖励.*旧行卷/s);
   assert.match(records[versions.indexOf('V20.146')].textContent,/十境同游.*一键搭配.*选好秘境.*自动.*求稳.*强攻.*自定.*旧方案/s);

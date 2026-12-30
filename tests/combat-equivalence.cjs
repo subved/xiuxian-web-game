@@ -64,6 +64,16 @@ function replay(G,B,hash,legacy){
   // and route summaries. The victory text and the full fight stay hashed.
   const absorb=x=>{
     const {tracks,romanceTarget,sameSexRomance,recycleRules,questVersion,wild,...original}=x;
+    // The three-minute trace only starts an encounter clock. Assert that
+    // no encounter or bonus has fired before comparing the historical state.
+    if(original.duo){
+      assert.deepEqual(Object.keys(original.duo),['travel']);
+      const t=original.duo.travel;
+      assert.equal(t.seq,0);assert.equal(t.credit,0);assert.equal(t.paid,0);
+      assert.deepEqual(t.events,[]);assert.deepEqual(t.stories,[]);
+      assert.ok(t.left[0]>=12*60000);
+      delete original.duo;
+    }
     // The replay never opens the bag. Check both protections before
     // comparing the save with versions that predate manual filters.
     if(recycleRules!==undefined)assert.deepEqual(recycleRules,{includeMarked:false,includeForged:false});

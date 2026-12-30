@@ -1,20 +1,16 @@
-/* The voyage shares the friends sheet. Keep the stage and all warning slots
-   at the same size between ordinary, special, and supply frames. */
-.yPartyCard.duo{background:#213e43;color:#fff9e6}
-.yPartyCard.duo>i,.duoCover,.duoArena{
+/* The companion picker, atlas, training and journal share one sheet. */
+.duoCover,.duoArena{
   background-image:linear-gradient(96deg,#0c282cf5 0%,#183f43ce 43%,#112e3630),var(--travel-scene);
   background-size:cover,var(--ts);background-position:center,var(--tx) var(--ty)
 }
-.yPartyCard.duo>i{position:absolute;inset:0;z-index:-1}
-.yPartyCard.duo:before{content:"";position:absolute;inset:0 6% 0 auto;width:41%;background:url(art/bonds/v20.87/p0.webp) center 18% / 115% auto no-repeat;z-index:-1;mask-image:linear-gradient(90deg,transparent,#000 30%,#000 75%,transparent)}
-.duoLinks,.duoTabs,.duoPick,.duoLaunch,.duoHP{display:grid;gap:6px;grid-template-columns:repeat(2,minmax(0,1fr))}
-.duoLinks{grid-template-columns:1.4fr 1fr;margin:10px 0}
-.yUI .duoLinks .yBtn,.travel-duo .duoTabs .yBtn,.travel-duo .duoPick .yBtn{padding-inline:3px;min-width:0}
-.duoTabs,.duoPick{grid-template-columns:repeat(4,minmax(0,1fr));margin:2px 0 12px}
-.travel-duo .duoTabs{background:#e8eee3;border:1px solid #d5ddca;padding:3px;gap:0;border-radius:9px}
+.duoLaunch,.duoHP{display:grid;gap:6px;grid-template-columns:repeat(2,minmax(0,1fr))}
+.travel-duo .duoTabs{
+  display:grid;grid-template-columns:repeat(4,minmax(0,1fr));margin:2px 0 12px;
+  background:#e8eee3;border:1px solid #d5ddca;padding:3px;border-radius:9px
+}
+.travel-duo .duoTabs .yBtn{padding-inline:3px;min-width:0}
 .travel-duo .duoTabs .yBtn:not(.sel){border-color:transparent;background:none;box-shadow:none}
-.duoPick:has(>:nth-child(2):last-child){grid-template-columns:1fr 1fr}
-.duoPick:has(>:nth-child(3):last-child){grid-template-columns:repeat(3,1fr)}
+.duoTabs .yBtn i{display:inline-block;width:7px;height:7px;vertical-align:top;margin-left:3px;border-radius:50%;background:#bb4c31}
 .duoCover{position:relative;display:grid;gap:4px;align-content:center;min-height:108px;padding:14px 16px;color:#fff9ec;border-radius:12px;overflow:hidden;text-shadow:0 1px 6px #112e36}
 .duoCover:after{content:"";position:absolute;inset:5px;border:1px solid #ffefab46;border-radius:9px;pointer-events:none}
 .yUI .duoCover small{color:#ffe0a1;font-size:.84rem}
@@ -38,9 +34,6 @@
 .duoTracker span{flex:none;border:1px solid #cca469;background:#fff2cb;color:#85502c;border-radius:12px;padding:1px 10px}
 .duoArena{position:relative;isolation:isolate;overflow:hidden;height:clamp(132px,27dvh,270px);border-radius:12px;color:#fff8da;text-shadow:0 2px 4px #0c2439;background-image:linear-gradient(180deg,#0d2637b8 0%,transparent 68%,#092b374d),var(--travel-scene)}
 .duoArena strong{position:absolute;top:22%;width:100%;text-align:center;font:700 1.4rem var(--serif);letter-spacing:.25em}
-.duoSky{display:block;white-space:nowrap;height:27px;line-height:27px;text-align:center;background:#0c2234ba;font-size:.88em}
-.duoEnemy{position:absolute;top:32px;left:12%;width:76%;font-size:.88em;line-height:1.2;text-align:center}
-.duoEnemy .yBar{height:6px;background:#321822a1}.duoEnemy .yBar i{background:#f19d76}
 .duoSprite{position:absolute;bottom:8%;width:min(27%,14dvh,140px);aspect-ratio:1;image-rendering:pixelated;filter:drop-shadow(0 5px 3px #0c26398a)}
 .duoSprite.hero{left:17%;bottom:2%;z-index:2}
 .duoSprite.companion{left:2%;bottom:11%;width:min(24%,12dvh,122px)}
@@ -62,10 +55,9 @@
 @keyframes duoFly{0%{transform:translate(-10%,10px) rotate(-18deg);opacity:0}48%{opacity:1}100%{transform:translate(136%,-11px) rotate(-18deg);opacity:0}}
 @keyframes duoHit{0%,100%{transform:none}35%{transform:translateX(8%);filter:brightness(2)}}
 @media(max-width:390px){
-  .travel-duo .yBtn,.yUI .duoLinks .yBtn{font-size:.87rem;padding-inline:8px}
+  .travel-duo .yBtn{font-size:.87rem;padding-inline:8px}
   .travel-duo .yPaper{padding-inline:9px}
   .travel-duo .yRow strong,.travel-duo .yHead h4{font-size:.98rem}
-  .duoPick{gap:4px}
   .duoCover{padding:12px}
 }
 @media(max-height:640px) and (orientation:portrait){
@@ -83,22 +75,6 @@
   .duoSprite{width:min(28%,26dvh)}
   .duoSprite.enemy.lord{width:min(34%,32dvh)}
 }
-.duoDestinations{margin:0 0 12px}
-.yUI .duoDestinations .yHead{margin:0 0 6px;min-height:36px}
-.yUI .duoDestinations .yHead .yBtn{font-size:.84rem;min-height:34px;padding:4px 8px}
-.duoMaps{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:5px}
-.yUI .duoMaps .yBtn{display:grid;align-content:center;justify-items:center;gap:2px;min-height:50px;padding:5px 0;font-size:clamp(12px,3.65vw,16px);line-height:1.28}
-.yUI .duoMaps small{font:400 .72rem/1.25 var(--sans);color:#486c61}
-.yUI .duoMaps .sel small{color:#ffdf96}
-.yUI .duoMaps :disabled small{color:#5d6f69}
-.yUI .duoDestinations>small{display:block;margin:6px 0;color:#486456;line-height:1.45}
-@media(max-width:355px){.duoMaps{gap:3px}.yUI .duoMaps .yBtn{font-size:12px}}
-
-/* Keep the entire ordinary departure above the fold on a portrait phone. */
-.travel-duo .duoReady .yPaper{margin:8px 0 0;padding-block:1px}
-.travel-duo .duoReady .yRow{padding-block:8px}
-.duoReady .duoCover{min-height:96px;padding:12px 15px;gap:2px}
-.duoReady .duoCover span:empty{display:none}
 .duoReady .duoLaunch{padding:9px 0;grid-template-columns:minmax(0,2fr) minmax(0,3fr)}
 .duoReady .duoLaunch:has(:only-child){grid-template-columns:1fr}
 .duoReady .duoLaunch .main{min-height:46px;font-size:1.04rem}
@@ -106,10 +82,6 @@
 .duoResultHP>div{flex:1 1 auto;min-width:0}
 .duoResultHP strong{font:600 1rem/1.45 var(--serif)}
 .duoResultHP small{font-variant-numeric:tabular-nums}
-.yUI .duoReady .duoMaps .yBtn{min-height:46px;padding-block:3px}
-.yUI .duoReady .duoMaps .sel{box-shadow:inset 0 0 0 1px #e4cc90}
-.duoEditor{position:sticky;top:-1px;background:#f2f4ea;z-index:2;padding:5px 0 1px}
-.yUI .duoEditor .yHead{margin:0 0 6px}
 .duoMore{background:transparent;border:0;border-top:1px solid var(--line);border-radius:0;margin:0}
 .duoMore>summary{font:600 .97rem/1.45 var(--serif);padding:11px 3px}
 .duoMore>summary::marker{color:#638578;font-size:.82em}
@@ -118,34 +90,37 @@
 .travel-duo .duoSub{display:grid;grid-template-columns:repeat(4,1fr);gap:3px;border-bottom:1px solid var(--line);margin:0 0 10px}
 .travel-duo .duoSub .yBtn{min-width:0;border-radius:0;box-shadow:none;border:0;border-bottom:2px solid transparent;padding:4px 0;background:none;color:#537069}
 .travel-duo .duoSub .yBtn.sel{color:#194f43;border-color:#236050;background:none;box-shadow:none}
+
+/* Each portrait is a single tap. The active companion has a separate stop action. */
+.duoFollow .duoCover b,.duoJournal h4{display:flex;align-items:center;gap:10px}
+.duoFollow .duoCover .yThumb,.duoJournal h4 .yThumb{width:32px}
+.duoFollow .duoCover{gap:7px}
+.duoRoster{display:grid;gap:8px;grid-template-columns:repeat(auto-fill,minmax(min(135px,48%),1fr));margin:10px 0}
+.yUI .duoRoster .yBtn{display:flex;align-items:center;justify-content:flex-start;gap:9px;text-align:left;min-width:0;padding:10px}
+.duoRoster .yThumb{width:clamp(30px,9vw,42px)}
+.yUI .duoRoster small{font:12px/1.5 var(--sans);margin-top:2px}
+.yUI .duoRoster .sel small{color:#ffedbf}
+.duoEntry,.duoNote{padding:9px 0}
+.duoEntry+.duoEntry,.duoNote+.duoNote{border-top:1px solid var(--line)}
+.duoEntry strong{font:600 1.04rem/1.5 var(--serif)}
+.yUI .duoEntry .yTray{margin:7px 0 0;flex-wrap:nowrap;gap:4px}
+.yUI .duoEntry .yBtn{min-height:40px;padding-inline:4px;flex:1}
+.yUI .duoNote .yHead{margin:0}
+.yUI .duoNote .yHead .yBtn{min-height:34px;padding:4px 10px}
+.yUI .duoNote small{color:var(--gold)}
+.yUI .duoNote p{margin:4px 0 0}
+@media(min-width:380px){
+  .duoEntry{display:grid;grid-template-columns:minmax(0,1fr) clamp(144px,38vw,195px);align-items:center;gap:6px}
+  .yUI .duoEntry .yTray{margin:0}
+  .yUI .duoEntry .yBtn{font-size:.88rem}
+}
+@media(max-width:355px){
+  .yUI .duoRoster .yBtn{padding:10px 6px;gap:7px}
+  .duoRoster .yThumb{width:28px}
+}
 @media(max-height:730px){
- .travel-duo .duoTabs,.duoDestinations{margin-bottom:5px}
- .duoReady .duoCover{min-height:70px;padding:8px 12px}
- .duoReady .duoCover span{display:none}
- .travel-duo .duoReady .yRow{padding-block:4px}
- .travel-duo .duoReady .yPaper{margin-top:5px}
- .duoReady .duoLaunch{padding:5px 0}
- .yUI .duoReady .duoMaps .yBtn{min-height:40px;gap:0}
-}
-@media(max-height:635px) and (orientation:portrait){
- .duoReady .duoCover{min-height:40px}
- .duoReady .yPaper .yRow+.yRow small{display:none}
- .yUI .duoDestinations>small{margin:2px 0;font-size:12px}
- .duoReady .duoLaunch .main{min-height:42px}
- .duoReady .duoLaunch .yBtn{min-height:42px}
- .duoReady .duoCover small,.duoReady .duoMaps small,.duoReady .yPaper .yRow:has(.yThumb) small{display:none}
- .yUI .duoReady .duoMaps button:disabled{color:#768580;background:#dee5dc}
- .duoReady .duoCover b{font-size:1.06rem}
- .yUI .duoReady .duoMaps .yBtn{min-height:35px}
- .yUI .duoReady .yHead{min-height:32px;margin-bottom:3px}
- .yUI .duoReady .yHead .yBtn{min-height:31px}
-}
-@media(min-width:660px) and (max-height:520px){
- .duoReady{display:grid;grid-template-columns:1.08fr 1fr;gap:14px}
- .duoReady .duoCover{min-height:57px}
- .duoReady .duoMaps .yBtn{font-size:.9rem}
- .duoReady .duoParty .yRow:has(.yThumb) small{display:none}
- .duoReady .duoParty .yPaper{margin-top:0}
+  .travel-duo .duoTabs{margin-bottom:6px}
+  .duoCover{min-height:80px}
 }
 
 /* The shared stage keeps its canvas and camera across the whole duel. */
@@ -203,34 +178,3 @@
 @media(max-height:335px) and (orientation:landscape){
  .duoPanel .duoHP>div{padding:3px 6px}
 }
-
-/* Every preset applies in place. Keep the map and launch controls in view. */
-.duoCompanion,.duoStyles{display:flex;align-items:center;gap:9px}
-.duoCompanion{padding:7px 0}
-.duoCompanion b{font:600 1.06rem var(--serif);white-space:nowrap}
-.duoCompanion .yThumb{width:36px}
-.duoCompanion .yBtn{margin-left:auto;min-width:58px}
-.duoStyles{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px}
-.yUI .duoStyles .yBtn{padding:6px 0;min-height:40px}
-.duoStyles .yBtn:last-child:not(.sel){border-color:transparent;background:none;box-shadow:none}
-.duoTactic{padding:7px 0;color:#496960;text-align:center;line-height:1.5;font-size:.88rem}
-.duoEditor .yHead h4{margin-right:auto}
-.duoRoster{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:8px 0}
-.yUI .duoRoster .yBtn{display:flex;flex-direction:column;align-items:center;padding:12px 0 6px;gap:4px}
-.duoRoster .yThumb{width:42px;margin-bottom:2px}
-.yUI .duoRoster small{font:11px/1.45 var(--sans)}
-.yUI .duoRoster .sel small{color:#ffedbf}
-@media(max-height:730px){
- .duoCompanion{padding:4px 0}
- .duoCompanion .yThumb{width:30px}
- .duoTactic{padding:4px 0;font-size:.82rem}
- .yUI .duoStyles .yBtn{min-height:37px;padding-block:3px}
-}
-@media(max-height:635px) and (orientation:portrait){
- .duoCompanion{padding:0;gap:6px}
- .duoCompanion .yThumb{width:25px}
- .duoCompanion .yBtn{min-height:34px;padding-block:2px}
- .yUI .duoStyles .yBtn{min-height:34px}
- .duoTactic{font-size:12px;padding:3px 0}
-}
-@media(max-width:350px){.duoRoster{grid-template-columns:repeat(2,minmax(0,1fr))}}

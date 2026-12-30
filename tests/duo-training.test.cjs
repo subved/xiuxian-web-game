@@ -186,6 +186,22 @@ test('仙缘入口能设定历练，绘卷阅读与仙府留影独立于随行�
   assert.match(T.estate(saved),/沈清霜/);assert.equal(T.validate(saved),true);
   assert.deepEqual(G.restore(JSON.stringify(saved)).duo,saved.duo);
 });
+test('仙缘录只保留独立历练入口，档案直达本人神兵，随行切换后原路返回',()=>{
+  const {G,role,key,ui}=require('./game-ui.cjs');
+  const s=role(18);G.Bonds.meet(s,0);G.Bonds.meet(s,1);
+  const p=ui({[key]:JSON.stringify(s)}),q=x=>p.document.querySelector('#sheet '+x);
+  p.click('#nav-bonds');assert.equal(q('[data-a=y-duo][data-id="0"]'),null);
+  p.click('duo',1);assert.equal(q('h2').textContent,'独立历练');
+  p.click('#sheet .partyBack');assert.ok(q('.yGrid'));
+  p.click('profile',1);p.click('weapon',1);
+  assert.ok(q('.travel-duo').textContent.includes(G.Training.wishes[1].name));
+  assert.equal(q('[data-a=y-duo-training-preset]'),null);
+  p.click('duo-training-follow',1);assert.equal(G.Atlas.follow(p.state()),1);
+  p.click('duo-training-unfollow',1);assert.equal(G.Atlas.follow(p.state()),-1);
+  p.click('duo-training-atlas',1);assert.ok(q('.daAtlas').textContent.includes(G.Training.wishes[1].wish));
+  p.click('#sheet .partyBack');assert.ok(q('.yBio').textContent.includes(G.Bonds.roster[1].name));
+  assert.equal(p.state().run,null);
+});
 test('一键安排只补空位，跳过随行，保留已排方向、进度与物品',()=>{
   const s=state([20]);T.setDirection(s,20,2);advance(s,5);
   const b=s.duo.training,old=structuredClone(b.people[20]);

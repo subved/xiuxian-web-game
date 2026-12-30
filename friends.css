@@ -915,6 +915,10 @@ body:is(.reduce,[data-motion=off],[data-motion=eco]) .yAllyRise :is(.yAllySeal,.
 
 /* The roster remains actionable while tactics and initiative share one disclosure. */
 .yUI .yAlbumHead{flex-wrap:wrap;gap:4px}
+.yUI .yIndependent{width:100%;margin:9px 0 2px}
+.yCompanion{display:flex;flex-wrap:wrap;gap:6px;margin:9px 0}
+.yCompanion small{flex-basis:100%;font-size:.85rem;color:#49625c}
+.yUI .yCompanion .yBtn{flex:1 1 auto;min-width:0;padding-inline:6px;font-size:clamp(13px,3.8vw,15px)}
 .yUI .yAlbumHead h4{font-size:clamp(15px,4.6vw,18px)}
 .yAlbumHead .yTray{margin:0 0 0 auto;gap:5px}
 .yUI .yAlbumHead .yBtn{font-size:clamp(13px,3.8vw,15px);padding-inline:6px}

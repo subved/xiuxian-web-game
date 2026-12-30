@@ -27,7 +27,7 @@ export class DuoScene {
   readonly firePair:boolean;
   readonly petPair:boolean;
   readonly used=new Set<number>();
-  readonly hits=[0,0];
+  readonly hits:number[];
   readonly spring=new Set<Unit>();
   hist:ReturnType<typeof snapshot>;
   warn=false;reserve=false;taken=1;
@@ -59,6 +59,7 @@ export class DuoScene {
   private marked?:Unit;
   private reduced?:{v:Unit;t:number};
   constructor(public r:DuoRun,public n:number,public a:Unit[],magic:Magic,pair:number,log:string[]){
+    this.hits=a.map(()=>0);
     this.z=r.z;this.h=a[0]!;this.b=a[1]??this.h;
     this.expedition=r.mode==='expedition';
     const base=duoStats(r.frozen.base,r.z,n,r.risk,r.mode);

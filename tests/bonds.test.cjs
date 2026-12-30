@@ -16,7 +16,18 @@ test('旧档无须初始化仙缘即可继续；启用后在线和离线按真�
   G.advance(s,s.clock+3600000,()=>.94);G.advance(before,before.clock+3600000,()=>.94);
   G.advance(copy,copy.clock+3600000,()=>.94,{offline:true});
   assert.equal(s.bonds.hours,1);assert.deepEqual(copy.bonds,s.bonds);
-  const {bonds,...actual}=s,{bonds:first,...expected}=before;assert.ok(first.bambooPending);assert.deepEqual(actual,expected);
+  const {bonds,...actual}=s,{bonds:first,...expected}=before;assert.ok(first.bambooPending);
+  // The two rosters allow different incidental meetings. All other state,
+  // including the timers, loot and an empty bonus balance, must be identical.
+  for(const save of [actual,expected]){
+    save.duo=structuredClone(save.duo);
+    assert.ok(save.duo.travel.events.length);
+    for(const e of save.duo.travel.events){
+      assert.equal(e.kind,'meet');assert.equal(e.stones,0);
+      assert.ok((save===actual?bonds:first).people[e.id]);delete e.id;
+    }
+  }
+  assert.deepEqual(copy.duo,s.duo);assert.deepEqual(actual,expected);
   assert.deepEqual(restore(s).bonds,bonds);
 });
 test('每位成年角色的八章、分歧、支线、隐藏事件和结局均可达，不重复发奖',()=>{

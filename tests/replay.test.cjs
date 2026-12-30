@@ -149,3 +149,18 @@ test('全天离线结算保留多位道侣，双修加成和相伴天数与主�
   assert.equal(B.bonus(copy),8);
   for(const id of [0,2,4])assert.equal(copy.bonds.people[id].partnerDays,1);
 });
+
+test('历练随行离线 8 小时，独立线程与主线程的奇遇、远征、战报和收益一致',async()=>{
+  const state=G.fresh(1700000000000,rng(251));G.chooseRole(state,'female','青溪');state.lv=80;
+  G.join(state,0);state.clears.fill(1);
+  for(const i of [0,8,20]){
+    G.Bonds.meet(state,i);Object.assign(state.bonds.people[i],{chapter:3,points:800,gear:10});
+  }
+  G.Atlas.handle(state,'join',20);G.start(state,0);
+  const input={state,now:state.clock+8*3600000,offline:true};
+  const result=await run(input,511,process.env.GAME_DIST||root);
+  const report=G.advance(state,input.now,rng(511),{offline:true});
+  assert.ok(report.travelEvents&&report.travelStones&&state.duo.voyages.recent.length===3);
+  assert.deepEqual(result.value.report,report);assert.deepEqual(result.value.state,state);
+  assert.ok(G.restore(JSON.stringify(result.value.state)).duo.travel.seq>0);
+});

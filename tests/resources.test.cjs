@@ -9,7 +9,7 @@ test('正式版按需加载战斗引擎，测试页仅在开发环境提供',asy
   const trial=await (await import('../scripts/trial.mjs')).trialPage(page);
   const shared=[...page.matchAll(/(?:src|href)="([^"]+\.(?:js|css|webp)(?:\?[^"]+)?)"/g)].map(m=>m[1]);
   for(const url of shared)assert.ok(trial.includes('"../'+url+'"'),url);
-  const models=['treasures','paths','road','dungeon','bonds','wild-combat','wild','furnace','duo-training','duo-atlas','duo','world'].map(n=>n+'.js');
+  const models=['treasures','paths','road','dungeon','bonds','wild-combat','wild','furnace','duo-training','duo-atlas','duo','duo-stories','duo-events','world'].map(n=>n+'.js');
   const worker=read('settlement.worker.js');
   if(process.env.GAME_DIST){
     const {packs}=JSON.parse(read('release.json'));
@@ -22,8 +22,15 @@ test('正式版按需加载战斗引擎，测试页仅在开发环境提供',asy
     assert.ok(shared.every(u=>u.startsWith('pack/')));
     assert.ok(page.indexOf('pack/launch-')<page.indexOf('pack/client-'));
     assert.deepEqual(packs[shared.find(u=>u.startsWith('pack/launch-'))],['vault.js','cloud.js','game.js']);
+    // The atlas is loaded on demand from its own metadata. It must not
+    // increase the number of initial scripts or stylesheets.
+    const atlas=page.match(/<meta name="atlas" content="([^"]+)">/)[1].split(' ');
+    assert.equal(atlas.length,2);
+    assert.deepEqual(packs[atlas[0]],['atlas-data.js','atlas-ui.js']);
+    assert.deepEqual(packs[atlas[1]],['atlas.css']);
+    assert.ok(atlas.every(file=>!shared.includes(file)));
     for(const [file,parts] of Object.entries(packs)){
-      assert.ok(shared.includes(file));
+      assert.ok(shared.includes(file)||atlas.includes(file));
       assert.ok(!parts.some(p=>shared.some(u=>u.startsWith(p+'?'))));
       if(file.endsWith('.js'))assert.equal(read(file),parts.map(read).join('\n;\n'));
     }

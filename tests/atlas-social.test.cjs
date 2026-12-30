@@ -123,12 +123,13 @@ test('问路只读新旧存档，首通、仙门、今日次数和妖兽来信�
   for(const s of [role(0),travelers()]){
     const before=structuredClone(s),{entries,zones}=outings(G,s);
     assert.deepEqual(s,before);
-    assert.equal(entries.length,13+G.schools.length);
+    assert.equal(entries.length,12+G.schools.length);
+    assert.ok(!entries.some(e=>e.action==='y-duo'||e.name==='十境同游'));
     assert.ok(entries.every(e=>sites[e.place]&&!/undefined|NaN/.test(e.hint)));
     assert.equal(zones.length,G.zones.length);
     for(const [i,z] of zones.entries()){
       assert.equal(sites[z.place].name,G.zones[i].name);
-      assert.equal(z.duo,G.Voyage.knownZone(s,i));
+      assert.ok(!('duo' in z));
       assert.equal(z.pct,G.Atlas.progress(s,i));
       assert.equal(z.lock,G.lock(s,i,0));
     }
@@ -185,15 +186,16 @@ test('地图入队须满足挚友条件，重复点击不撤人，满队不顶�
   assert.equal(bridge(role(0)).atlasPerson(20).unlock,0);
 });
 
-test('地图预选同游与心愿地只改当前视图，不更换随行、不覆盖常用方案、不启动战斗',()=>{
+test('地图查看心愿地和地方志不换随行、地点，旧远征入口失效',()=>{
   const s=travelers();
   G.Atlas.handle(s,'join',0);
-  G.Voyage.remember(s,G.Voyage.prepare(G,s,{zone:2,buddy:0}));
+  assert.equal(G.start(s,5),'');
   const p=ui(slot(s)),before=p.state(),pick=q=>p.document.querySelector('#sheet '+q);
-  press(p,1,'follow');assert.match(pick('.daAtlas').textContent,new RegExp(G.Training.wishes[1].wish));
+  press(p,1,'wish');assert.match(pick('.daAtlas').textContent,new RegExp(G.Training.wishes[1].wish));
   press(p,4,'journal');assert.ok(pick('.daAtlas').textContent.includes(G.zones[4].name));
-  press(p,3,'depart');assert.equal(pick('.duoMaps .sel').dataset.id,'3');
-  press(p,1,'voyage');assert.equal(pick('.duoCompanion b').textContent,B.roster[1].name);
+  press(p,3,'depart');press(p,1,'voyage');
+  assert.ok(pick('.daAtlas').textContent.includes(G.zones[4].name));
+  assert.equal(pick('.duoMaps,.duoReady'),null);
   const after=p.state();
   assert.deepEqual(after.duo.voyages,before.duo.voyages);
   assert.equal(G.Atlas.follow(after),0);
@@ -202,4 +204,43 @@ test('地图预选同游与心愿地只改当前视图，不更换随行、不�
   const fresh=ui(slot(role(0)));
   for(const z of [-1,1,9,10,2.5])press(fresh,z,'depart');
   assert.equal(fresh.document.querySelector('.duoMaps'),null);
+});
+
+test('地图与道友档案可直接邀请、换人、结束随行，原历练和独行名单不变',()=>{
+  const s=travelers();
+  s.bonds.people[1].points=30;
+  assert.ok(G.Training.toggle(s,1));assert.equal(G.start(s,3),'');
+  const p=ui(slot(s)),before=p.state();
+  for(const id of [-1,99,1.5])press(p,id,'follow');
+  assert.equal(G.Atlas.follow(p.state()),-1);
+  press(p,0,'follow');press(p,0,'follow');
+  assert.equal(G.Atlas.follow(p.state()),0);
+  press(p,1,'follow');press(p,0,'unfollow');
+  assert.equal(G.Atlas.follow(p.state()),1);
+  assert.ok(bridge(p.state()).atlasPerson(1).journeys.some(a=>a.key==='unfollow'));
+  press(p,1,'profile');
+  p.click('atlas-unfollow',1);assert.equal(G.Atlas.follow(p.state()),-1);
+  p.click('atlas-follow',1);assert.equal(G.Atlas.follow(p.state()),1);
+  assert.deepEqual(p.state().duo.training,before.duo.training);
+  assert.deepEqual(p.state().run,before.run);
+  assert.deepEqual(p.state().bonds.party,before.bonds.party);
+  assert.deepEqual(p.state().duo.voyages,before.duo.voyages);
+});
+
+test('道友档案与山河图共用个人奇遇，重温不结算也不改变挂机地点',()=>{
+  const s=travelers(),i=0,z=G.TravelStories.home(i);
+  assert.ok(!bridge(s).atlasPerson(i).journeys.some(a=>a.key==='story'));
+  G.Atlas.handle(s,'join',i);assert.equal(G.start(s,z),'');
+  s.clock+=1800000;G.TravelLog.tick(s,1800000);
+  const event=G.TravelLog.story(s,i),{title,text}=G.TravelStories.describe(event);
+  assert.ok(bridge(s).atlasPerson(i).journeys.some(a=>a.key==='story'));
+  const p=ui(slot(s)),before=p.state(),pick=q=>p.document.querySelector('#sheet '+q);
+  p.click('#nav-bonds');p.click('profile',i);
+  assert.ok(pick('.yCompanion').textContent.includes(title));
+  p.click('atlas-story',i);assert.ok(pick('.duoJournal').textContent.includes(text));
+  p.click('#sheet .partyBack');assert.ok(pick('.yBio'));
+  press(p,i,'story');assert.ok(pick('.duoJournal').textContent.includes(text));
+  const after=p.state();
+  assert.deepEqual(after.duo,before.duo);
+  assert.deepEqual(after.run,before.run);assert.equal(after.stones,before.stones);
 });

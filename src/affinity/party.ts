@@ -50,7 +50,7 @@ export function lock(s:Character,kind:number,id:number,drill=false){
     return !p||p.points<100?'成为道友后开放':bit(p.acts,7)?'今日已切磋':'';
   }
   const boss=raidBoss(kind,id);
-  if(boss?.family==='duo')return '请从十境同游出发';
+  if(boss?.family==='duo')return '请前往历练邀请道友随行';
   if(boss?.family==='siege')return '请从剑气长城布阵守关';
   if(boss)return raidLock(s,boss,drill);
   if(kind===1||kind===2)return '该历练已结束';

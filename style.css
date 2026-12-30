@@ -1355,6 +1355,12 @@ dialog[data-page="task"] .popbody,dialog[data-page="taskList"] .popbody{padding:
 .travel-zones .ztext{display:block;padding:8px 12px 10px}
 .travel-zones .ztext strong{font-size:clamp(17px,5.1vw,21px);letter-spacing:1px}
 .travel-zones .ztext small{font-size:12px;color:#e2e8df;gap:3px}
+.fellowBar{display:flex;align-items:center;gap:2px;margin:0 0 10px;padding:3px 5px 3px 11px;background:#3878610c;border:1px solid #62846e4a;border-radius:8px}
+.fellowBar button{min-height:43px;color:var(--jade);font:600 clamp(13px,3.6vw,15px) var(--serif)}
+.fellowBar .fellowPick{display:grid;align-content:center;flex:1;min-width:0;text-align:left;gap:3px;padding:1px 0}
+.fellowBar .fellowPick small{font:12px/1.4 system-ui;color:var(--muted);white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
+.fellowBar .link{padding:0 clamp(5px,1.8vw,12px);white-space:nowrap}
+.fellowBar i{display:inline-block;margin-left:3px;min-width:17px;border-radius:12px;padding:0 3px;background:#913f32;color:white;font:11px/17px system-ui}
 .travel-zones .mapDrop{border-top:1px solid var(--line);gap:0;display:grid;grid-template-columns:1.33fr 1fr 1fr}
 .travel-zones .mapDrop .link{position:relative;min-height:40px;white-space:nowrap;color:var(--jade);font:600 clamp(12px,3.5vw,15px) var(--serif)}
 .travel-zones .mapDrop .link+.link::before{content:'';width:1px;height:14px;left:0;position:absolute;background:var(--line)}

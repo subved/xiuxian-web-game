@@ -238,7 +238,7 @@
 
   // Only read existing counters. Visiting the map must never seed a ledger, collect or spend.
   function outings(G,s){
-    const B=G.Bonds,X=G.X,A=G.Atlas,V=G.Voyage,day=B.bossDay(s);
+    const B=G.Bonds,X=G.X,A=G.Atlas,day=B.bossDay(s);
     const party=s.bonds?.party??[],raid=s.bonds?.raid,family=B.raidFor(raid)?.family;
     const battle=raid?.status?'查看战报':'继续战斗';
     const hunt=s.bonds?.hunts?.day===day?s.bonds.hunts:null;
@@ -255,7 +255,6 @@
       hunt?.best>=.5?'宝匣已领':hunt?.best?'最高 '+Math.floor(hunt.best*100)+'%':'今日未战'),'y-starHunt',8,hall);
     add('wall','剑气长城',wall.running?'守城中 · 第 '+(wall.step+1)+' 轮':wall.pending?'查看战报':
       wall.locked||gate+' · '+(wall.moon?'本周已守成':'本周待守'),'y-page',10,hall);
-    add('p','十境同游',s.clears[1]?'已开 '+G.zones.filter((_,i)=>V.knownZone(s,i)).length+' 境':'首通寒月洞开启','y-duo',0,hall);
     add('t','通天塔',s.paths.floor===X.maxFloor?'已登顶':'已过 '+s.paths.floor+' / '+X.maxFloor+' 层','x-go',8,hall);
     add(wild?'z'+wild.z:'z0','放虎归山',wild?G.beasts[wild.mob]+' · '+
       (wild.phase==='lost'?'战败求援':wild.phase==='away'?'外出历练':'等待回信'):'查看妖兽传书','wild',0,hall);
@@ -278,7 +277,7 @@
       const tag=info.reward?'待领':letter?'传书':!cleared&&!lock?'未通':info.fast?'双倍':
         info.event?'异象':info.ready&&!info.claimed?'隐首':'';
       const pets=X.pets.filter(p=>p.z===i).map(p=>G.beasts[p.mob]);
-      return {...info,tag,pets,duo:V.knownZone(s,i),cleared,lock,letter,
+      return {...info,tag,pets,cleared,lock,letter,
         active:!!s.run&&G.isDungeon(s.run)&&s.run.z===i,place:'z'+i};
     });
     return {entries,zones};

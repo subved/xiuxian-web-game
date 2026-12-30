@@ -1,4 +1,4 @@
-/* 十境同游 · 道友行记。Only the shared real-time clock advances an expedition.
+/* 道友行记。Only the shared real-time clock advances independent training.
    Numbers in the save refer to stable IDs, never to rendered prose or HTML. */
 (function(root){
 'use strict';
@@ -347,13 +347,14 @@ function arms(s,b,c){
   const {act,card,heading,bar,tip,row,tray,thumb}=c;
   const i=focusId>=0?focusId:b.queue[0]??met(s)[0]??20;
   const w=weapon(s,i),p=b.people[i]||blankPerson(),metNow=known(s,i);
+  const follower=s.duo?.follower??-1;
   const lines=w.branches.map((f,j)=>act('branch',schools[f]+' · '+awakens[f],i*2+j,w.branch===f?'sel':'',w.stage<4)).join('');
   const finished=directions.filter((_,k)=>p.done&(1<<k));
   const evidence=[
     [w.gear>=1,'装备 1 级'],[w.gear>=3,'装备 3 级'],
     [w.gear>=5&&p.count,'装备 5 级 · '+(p.count?'来历已记':'本人独行成卷')],
     [w.gear>=7&&p.wish,'装备 7 级 · '+(p.wish?'心愿已了':'完成个人心愿')],
-    [w.gear>=10&&p.win,'装备 10 级 · '+(p.win?'远征已胜':'与本人通关十站正式远征')]
+    [w.gear>=10&&p.win,'装备 10 级 · '+(p.win?'远征已胜':'邀其随行，在历练中赢得自动远征')]
   ];
   const milestone=[10,30,60].map((n,k)=>(p.count>=n?'已得':'满 '+n+' 卷')+' · '+['亲笔署名','仙府留影','神兵陈列光效'][k]);
   const y=thumb(i);
@@ -363,7 +364,7 @@ function arms(s,b,c){
     bar(w.stage*20)+
     (nextStage?tip('下一阶 · '+stages[w.stage+1]+'　'+nextStage[1]):'')+
     (w.stage>=4?tray(lines):'')+
-    (metNow?tray(act('atlas','查看心愿',i)+act('preset','同行远征',i)):'')+
+    (metNow?tray(act('atlas','查看心愿',i)+(follower===i?act('unfollow','结束随行',i):act('follow',follower<0?'邀请随行':'换为随行',i))):'')+
     tip(zones[w.zone]+' · '+w.skill+'　'+w.wish+'，'+w.choices.join('或')+'。'))+
     drawer('stages','神兵事迹 · '+w.stage+' / 5 阶',
       tip('四阶可免费择道，第二站保留一张分支候选。五阶可在第九站换入同系觉醒。')+(w.stage<4?tray(lines):'')+
@@ -516,9 +517,9 @@ function handle(s,action,id,c={}){
     case 'weapon':return focus(s,id);
     case 'branch':return choose(s,Math.floor(id/2),id%2);
     case 'atlas':c.go?.('atlas',{buddy:id,zone:wishes[id]?.zone});return true;
-    case 'preset':
-      if(!known(s,id))return false;
-      c.go?.('run',{buddy:id,mode:'expedition'});return true;
+    case 'follow':case 'unfollow':
+      if(!known(s,id)||(s.duo?.follower===id)!==(action==='unfollow'))return false;
+      return !!(G||c.G)?.Atlas?.handle(s,'join',id,c);
     case 'reply':{
       const i=Math.floor(id/100),k=Math.floor((id%100)/2),p=b.people[i];
       if(!valid(k,events.length)||!p||!(p.seen&(1<<k))||((p.replies>>(k*2))&3))return false;

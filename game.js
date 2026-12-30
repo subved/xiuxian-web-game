@@ -123,7 +123,7 @@ function replayDungeon(now,offline){
     if(finished||paused)return;
     if(summary?.offline&&report?.offline){
       for(const key of ['delta','practice','estate','dungeonTime','wins','pills','amount','battleXP',
-        'battleStones','gain','stones','kills','gear','divine'])report[key]+=summary[key];
+        'battleStones','travelStones','travelEvents','gain','stones','kills','gear','divine'])report[key]+=summary[key];
       summary.materials.forEach((value,i)=>report.materials[i]+=value);
       if(summary.recycled){
         if(!report.recycled)report.recycled={sold:0,fed:0,essence:0};
@@ -366,7 +366,7 @@ function mountViews(){
     active:()=>view==='pills'&&!document.hidden&&!paused&&!blocked&&!mounting&&!replayQueue.length&&!el.open&&!$('rite')?.open,
     prepare:update,promote:announce,flush(){drawHUD();drawSheet();save()}});
   FX=window.YunPresentation?.create({get:()=>({state:s,view,modal,paused,world:view==='bonds'?Y?.watchingWorld():null,wall:view==='bonds'&&Y?.watchingWall(),duo:view==='bonds'&&Y?.watchingDuo?.()}),btn,icon,pet:i=>J.buddyPic(i),popup,notify,forgeNotice,toggle,close,G});
-  Y=window.YunFriends?.create({G,fxPrefs,cultivate,read:()=>s,travelPanel,travelScene,markSection,allyNeeds,btn,popup,close,notify,safe,n,openView,save,
+  Y=window.YunFriends?.create({G,fxPrefs,cultivate,read:()=>s,viewKey:()=>view,travelPanel,travelScene,markSection,allyNeeds,btn,popup,close,notify,safe,n,openView,save,
     onAllyRite:(...args)=>FX?.allyRite?.(...args),
     wallAudio:(...args)=>FX?.wallAudio?.(...args),
     syncSound:()=>FX?.mix(),
@@ -592,14 +592,14 @@ function panel(title,inner,extra='',topic='',left='',back=''){
 }
 // The map, party lobby and social album have independent destinations.
 const socialTabs=[['album','仙缘录',0],['mail','传书',1],['estate','仙府',2]];
-const travelTitles={duo:'十境同游',zones:'历练',party:'组队',team:'仙盟',wall:'剑气长城',boss:'世界首领',hunt:'七宿悬赏'};
-function travelPanel(key,body,topic,unread=0,arena=false){
-  const social=socialTabs.some(([id])=>id===key),title=social?'仙缘':travelTitles[key];
+const travelTitles={duo:'历练',zones:'历练',party:'组队',team:'仙盟',wall:'剑气长城',boss:'世界首领',hunt:'七宿悬赏'};
+function travelPanel(key,body,topic,unread=0,arena=false,extra={}){
+  const social=socialTabs.some(([id])=>id===key),title=social?'仙缘':extra.title||travelTitles[key];
   const tabs=social?'<nav class="travelTabs" aria-label="仙缘">'+socialTabs.map(([id,label,page])=>{
     const badge=id==='mail'&&unread?`<span class="mailCount">${unread}</span>`:'';
     return `<button data-a="y-page" data-id="${page}" aria-pressed="${id===key}">${label}${badge}</button>`;
   }).join('')+'</nav>':'';
-  const back=social||key==='zones'||key==='party'?'':btn('party','‹ 组队','partyBack');
+  const back=extra.back??(social||key==='zones'||key==='party'?'':btn('party','‹ 组队','partyBack'));
   return panel(title,`${tabs}<div class="travelBody travel-${arena?'arena':key} ${key==='zones'?'map':'yUI'}">${body}</div>`,'travelWindow',topic,'',back);
 }
 function drawSheet(reset=false,inferno) {
@@ -957,8 +957,9 @@ function offReport(e){
   ${e.dungeonTime?`<p class="centertext">秘境离线 ${shortTime(e.dungeonTime,Math.floor)} · ${e.dungeonSpeed} 倍速 · ${s.run?(s.repeat?'连战中':'战斗中'):'已结束'}</p>`:''}
   ${e.dungeonTime||e.stones?`<div class="facts">
     ${e.dungeonTime?`<span>击败 <b>${n(e.kills)}</b></span><span>通关 <b>${n(e.wins)} 次</b></span><span>装备 <b>+${n(e.gear)}</b></span><span>掉落丹药 <b>+${n(e.pills)}</b></span>`:''}
-    ${e.dungeonTime?`<span>秘境灵石 <b>+${n(e.battleStones)}</b></span><span>洞府灵石 <b>+${n(e.stones-e.battleStones)}</b></span>`:''}
+    ${e.dungeonTime?`<span>秘境灵石 <b>+${n(e.battleStones)}</b></span><span>洞府灵石 <b>+${n(e.stones-e.battleStones-(e.travelStones||0))}</b></span>`:''}
     <span>灵石合计 <b>+${n(e.stones)}</b></span><span>洞府 <b>${shortTime(e.estate,Math.floor)}</b></span></div>`:''}
+  ${e.travelEvents?btn('y-duo','历练奇遇 ×'+e.travelEvents+(e.travelStones?' · 灵石 +'+n(e.travelStones):'')+' · 查看战报 ›','legendNotice',3):''}
   ${e.materials?.some(Boolean)?'<div class="supplies">'+e.materials.map((v,i)=>v?'<span>'+['灵草','玄铁','心得','灵果','炼丹','灵纹石','洗髓砂',(source?.prefix||'')+'精魄'][i]+' '+(v>0?'+':'')+n(v)+'</span>':'').join('')+'</div>':''}
   ${e.recycled?`<div class="supplies"><span>自动回收 ${n(e.recycled.sold)} 件</span><span>吞噬 ${n(e.recycled.fed)} 件</span><span>器韵 +${n(e.recycled.essence)}</span></div>`:''}
   ${s.paths.furnace.held.length?btn('go','暂存装备 '+n(s.paths.furnace.held.length)+' 件 · 查看行囊 ›','legendNotice','bag'):''}
@@ -1133,6 +1134,16 @@ function travelRun(){
     <span><span class="runState">${status}</span><strong>${title}</strong>${detail}</span>
     <span class="watchRun">${s.run?'<svg class="ico" aria-hidden="true" viewBox="0 0 24 24"><path d="M2 12q10-15 20 0-10 15-20 0Z"/><circle cx="12" cy="12" r="3"/></svg>观战':'查看战果'}</span></button>`;
 }
+function fellowBar(){
+  const L=G.TravelLog,{id,z,unread,active,next}=L.status(s);
+  const last=unread&&L.events(s)[0],friend=id>=0?G.Bonds.roster[id].name:'';
+  const act=id>=0?(L.story(s,id)?.variant??-1)+1:0;
+  const hint=last?safe(G.TravelStories.describe(last).title):active?'约 '+Math.ceil(next/60000)+' 分钟后有奇遇':
+    id>=0&&act<3?G.zones[G.TravelStories.home(id)].name+' · 故事 '+act+'/3':
+    z>=0&&!s.clears[z]?'首通后重游可遇奇遇':id>=0?'重游秘境，自动同行':'结识后可一路同行';
+  return '<div class="fellowBar">'+btn('y-duo','<strong>'+(friend?friend+'随行':'邀请随行')+' ›</strong><small>'+hint+'</small>','fellowPick',0)+
+    btn('y-duo','地方志','link',2)+btn('y-duo','战报'+(unread?'<i>'+unread+'</i>':''),'link',3)+'</div>';
+}
 function adventure(){
   // Large cards use a two-row sheet per chapter. Keep the small route
   // portraits separate so that one 50px badge never pulls a cover sheet.
@@ -1141,7 +1152,7 @@ function adventure(){
   return travelPanel('zones',`<div class="bar mapTools">
     <span>${ico('sword')}战力 <strong>${n(G.displayStats(s).power)}</strong></span>
     ${toggle('repeat','自动连战',s.repeat)}</div>
-    ${travelRun()}
+    ${travelRun()}${fellowBar()}
     ${!s.clears[0]&&!s.active.length?`<div class="jPrompt">先学一门免费法术，闯关更稳。${s.sect<0?btn('sect','去拜师 ›','link'):btn('spells','去学功法','link')}</div>`:''}
     <div class="mapTabs" role="group" aria-label="秘境分区">${['山海六境','上古四境'].map((label,j)=>`<button data-a="chapter" data-id="${j}" aria-pressed="${j===chapter}">${label}</button>`).join('')}</div>
     <div class="zones${chapter?' ancientMaps':''}${s.run||s.result?' withRun':''}">${maps.map((z,index)=>{
@@ -1152,7 +1163,7 @@ function adventure(){
       ${current?'<span class="runMark">当前</span>':''}
       <span class="ztext"><strong>${z.name}</strong><small>${lock?ico('lock')+lock:progress}</small></span></button>`;
     }).join('')}</div>
-    <div class="mapDrop">${btn('y-duo','地方志','link',2)}${btn('x-go','通天塔 · '+s.paths.floor+' / 81','link',8)}${btn('tierGuide','难度与奖励','link')}${btn('relicGuide','神装图鉴','link')}</div>`,'zones');
+    <div class="mapDrop">${btn('x-go','通天塔 · '+s.paths.floor+' / 81','link',8)}${btn('tierGuide','难度与奖励','link')}${btn('relicGuide','神装图鉴','link')}</div>`,'zones');
 }
 function tierGuide(){
   popup('难度与奖励',`<p class="jNote">通关解锁下一档，破境只需通过普通难度。每关都有机会额外掉落基础神装。难度越高，敌人越强，首领装备与基础神装越容易掉落。</p>
@@ -2409,6 +2420,7 @@ function update(offline=away){
   const training=Y&&b?.party.length&&!offline&&!document.hidden&&!el.open&&!b.raid&&
     (view==='home'||view==='travel'||view==='bonds')&&b.elapsed+now-clock>=G.Bonds.timeSlice
     ? b.party.map(i=>[i,b.people[i].lv]):null;
+  const beforeTrip=s.duo?.travel?.seq||0;
   const gods=G.divineCount(s),ev=advanceClock(offline,now);
   if(replayQueue.length)return;
   // Compute every clock boundary, repaint only after a full beat or visible change.
@@ -2422,7 +2434,12 @@ function update(offline=away){
   if(modal==='gearPlan'&&oldHint!==gearHint){
     if(canUpgrade())gearPlan();else close();
   }
-  if(letter!==s.wild?.active?.phase||newGear||newDay||queued!==s.queuedPills||craftChange||(artState!==null&&artState!==J.artStatus())||(view==='zones'&&(beat||was&&second&&s.lv<12))||minute!==s.paths.minutes||s.lv!==old||s.uid!==gear||sum(s.clears)!==boss||sum(s.pills)!==loot||was!==!!s.run){
+  const metAlongWay=beforeTrip!==(s.duo?.travel?.seq||0);
+  if(metAlongWay&&!offline&&!el.open&&view!=='bonds'){
+    const note=G.TravelLog.events(s)[0];
+    if(note)notify(G.TravelStories.describe(note).title+' · 已记入历练战报');
+  }
+  if(metAlongWay||letter!==s.wild?.active?.phase||newGear||newDay||queued!==s.queuedPills||craftChange||(artState!==null&&artState!==J.artStatus())||(view==='zones'&&(beat||was&&second&&s.lv<12))||minute!==s.paths.minutes||s.lv!==old||s.uid!==gear||sum(s.clears)!==boss||sum(s.pills)!==loot||was!==!!s.run){
     // Only the turn being shown gets a cue. Reopening a fight or catching up must not replay it.
     drawSheet(false,!offline&&!document.hidden&&!el.open?ev?.inferno:null);
   }

@@ -18,7 +18,11 @@ function setup(fps=60,active,speed=3,withSound=false,partySize=5,{eco=false,redu
   for(const i of [0,2,5,8].slice(0,partySize-1)){
     B.meet(s,i);Object.assign(s.bonds.people[i],{points:255,chapter:3});B.join(s,i);
   }
-  if(voyage)s.clears[1]=1
+  if(voyage){
+    s.clears[0]=1;B.meet(s,20);G.Atlas.handle(s,'join',0);G.start(s,0);
+    G.TravelLog.tick(s,3600000);
+    G.finish(s,'leave');s.result=null;
+  }
   const main='yunxiu.save.v3',storage={[main]:JSON.stringify(s)};
   const {document,Event}=parseHTML(read('index.html'));
   const get=q=>document.querySelector(q);
@@ -71,7 +75,7 @@ function setup(fps=60,active,speed=3,withSound=false,partySize=5,{eco=false,redu
     const el=get('#popup')?.open?get('#popup '+q):get(q);
     assert.ok(el&&!el.disabled,q);el.dispatchEvent(new Event('click',{bubbles:true}));
   };
-  click('#nav-party');if(voyage)click('duo');else click('page',4);
+  if(voyage){click('#nav-zones');click('duo',3)}else{click('#nav-party');click('page',4)}
   let next=step;
   if(!withSound)window.YunScenery.start(()=>({view:'bonds',state:s,settings,reduced,paused:false,modal:''}));
   const events=[];
@@ -451,9 +455,9 @@ for(const dots of [false,true])test('十境同游 · 共用多人画布、技能
   const t=setup(60,[3,5,17],1,true,2,{voyage:true});
   const {settings,get,click,scene,tick,audio,events,state}=t;
   settings.dots=dots;
-  click('duo-zone',0);click('duo-depart');
+  click('duo-replay',1);
   const first=scene(),record=state().duo.voyages.recent[0];
-  assert.ok(first&&first.scene==='十境同游'&&get('.duoField .partySky'));
+  assert.ok(first&&first.scene==='历练战报'&&get('.duoField .partySky'));
   assert.equal(audio.views.at(-1),'duo');
   tick(705);
   waitUntil(t,()=>audio.rounds.length>0);

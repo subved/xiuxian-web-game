@@ -1,41 +1,45 @@
-/* 十境同游 · Quick departure with optional tactics and a read-only replay.
- * Rendering has no simulation tick and playback has no settlement callback. */
+/* Companion controls and the travel journal share the friends sheet.
+ * Only an explicit atlas challenge starts a fight here. Playback is read-only. */
 (function(root){
 'use strict';
 function create(ui){
   const {G,read,refresh,act,card,row,tray,tip,heading,bar,thumb,travelScene,notify,safe,n,save,box}=ui;
   const D=G.Voyage||root.YunDuo,B=G.Bonds,A=G.Atlas,T=G.Training,S=D.schools;
-  const tabs=['run','training','atlas','records'],labels=['远征','历练','地方志','行卷'];
-  const paths=['plan','safe','risk'],way=['因势而行','固定浅滩','固定险滩'];
+  const L=G.TravelLog;
+  const tabs=['follow','training','atlas','records'],labels=['随行','独立历练','地方志','战报'];
+  const titles=['随行道友','独立历练','地方志','历练战报'];
   const hazards=['洪峰','逆风','石闸'];
-  const modes={expedition:'绝境远征',hidden:'双人隐首',solo:'独战隐首',escort:'一诺千里'};
-  // Challenge IDs and seal bits are shared with existing travel records.
-  const challenges={0:'自由同行',2:'轻舟',3:'故人'};
-  const seals=[[1,'双人生还'],[4,'八轮内'],[16,challenges[2]],[32,challenges[3]]];
+  const modes={expedition:'同行奇遇',hidden:'双人隐首',solo:'独战隐首',escort:'一诺千里'};
+  const seals=[[1,'双人生还'],[4,'八轮内'],[16,'轻舟'],[32,'故人']];
   const stations=['','逆水','守渡','送灯'];
   const names=ids=>ids.map(i=>B.duoCards[i]?.name).filter(Boolean).join(' · ');
   const person=id=>B.roster[id]?.name||'独行';
   const btn=(k,t,id=0,cl='',off=false)=>act('duo-'+k,t,id,cl,off);
-  let repeatAfter=0;
-  let tab='run',draft,previousPlan,part='',choice=0,opened,view='',index=0,until=0,speed=1,high=false,owner;
+  let tab='follow',draft,choosing=false,focus=-1,opened,view='',index=0,until=0,speed=1,high=false,owner;
+  let followStamp,lastCheck=0;
+  const stamp=({id,z,active,next,count})=>[id,z,active,Math.ceil(next/60000),count].join('/');
+  const title=()=>view?'历练战报':draft?modes[draft.mode]:titles[tabs.indexOf(tab)];
   function go(to,opts={}){
-    tab=to;part='';previousPlan=undefined;view='';opened=undefined;
-    if(to==='run')draft=D.prepare(G,read(),opts);
-    if(to==='training'&&Number.isInteger(opts.buddy))T.focus(read(),opts.buddy);
-    if(to==='atlas'&&Number.isInteger(opts.buddy))A.handle(read(),'person',opts.buddy);
+    const s=read();
+    draft=opened=undefined;choosing=false;view='';
+    focus=Number.isInteger(opts.buddy)&&s.bonds.people[opts.buddy]?opts.buddy:-1;
+    tab=tabs.includes(to)?to:'follow';
+    if(to==='run'&&['hidden','solo','escort'].includes(opts.mode)){
+      tab='atlas';
+      draft=D.prepare(G,s,{...opts,preset:1});
+    }
+    if(to==='training'&&focus>=0)T.focus(s,focus);
+    if(to==='atlas'&&focus>=0)A.handle(s,'person',focus);
+    else if(to==='atlas'&&Number.isInteger(opts.zone))A.handle(s,'map',opts.zone);
+    if(to==='records'&&focus<0)L.read(s);
   }
   function start(id,source){
-    const s=read();
-    owner=s.created;
+    owner=read().created;
     if(!source)return handle('tab',tabs[id]?id:0);
-    // Preview a destination or companion without changing saved expedition settings.
-    if(id===2){
-      go('atlas');
-      A.handle(s,source.buddy===undefined?'map':'person',source.buddy??source.zone);
-    }else go('run',source);
+    go(tabs[id],source);
     refresh(true);
   }
-  function leave(){clearStage();field=sequence=undefined;view='';opened=undefined;draft=null;previousPlan=undefined;part='';tab='run'}
+  function leave(){clearStage();field=sequence=undefined;view='';opened=draft=undefined;choosing=false;focus=-1;tab='follow'}
   function ctx(key){
     return {...ui,go,bridgeLetter,act:(k,...args)=>btn(key+'-'+k,...args)};
   }
@@ -48,134 +52,97 @@ function create(ui){
       '我重读了'+G.zones[r.o.z].name+'那页行卷。原来你没挑「'+name+'」，是花两张票，给咱们多备了一根绳。'+later,
       btn('report','翻开行卷',r.serial)));
   }
-  const strip=(key,items,value,values=items.map((_,i)=>i))=>`<div class="duoPick">${items.map((t,i)=>
-    btn(key,t,values[i],value===values[i]?'sel':'')).join('')}</div>`;
-  function dock(){
-    return `<div class="duoTabs">${labels.map((t,i)=>btn('tab',t,i,tab===tabs[i]?'sel':'')).join('')}</div>`;
+  function dock(s){
+    const news=L.status(s).unread>0;
+    return '<div class="duoTabs">'+labels.map((t,i)=>btn('tab',t+(i===3&&news?'<i aria-label="有新战报"></i>':''),
+      i,tab===tabs[i]?'sel':'')).join('')+'</div>';
   }
   const cover=(z,tag,name,sub)=>`<div class="duoCover" style="${travelScene(z)}"><small>${tag}</small><b>${name}</b><span>${sub}</span></div>`;
-  function destinations(s,o){
-    if(o.week!==undefined)return card(row(o.week===D.week(s)?'本周题图':'往期题图',
-      '题图固定为'+G.zones[o.z].name+'。普通远征可任选已开放的秘境。',btn('normal','自由选图',0,'main')));
-    const last=D.furthest(s),marks=D.book(s).marks;
-    const tiles=G.zones.map((zone,i)=>{
-      const open=D.knownZone(s,i),active=open&&o.z===i;
-      const state=!open?'未开':active?'已选':i===last?'最远':marks[i]?'已胜':'';
-      return btn('zone','<span>'+zone.name+'</span>'+(state?'<small>'+state+'</small>':''),i,active?'sel':'',!open);
-    }).join('');
-    const follow=last>=0&&D.picked(s)<0&&last===o.z;
-    const top=last<0?'<b>尚未开启</b>':follow?'<b>已选最远秘境</b>':btn('farthest','跟随最远秘境',0,'soft');
-    const hint=last<0?'在底栏「历练」首通寒月洞，开放青竹林和寒月洞。':
-      G.zones.some((_,i)=>!D.knownZone(s,i))?'在底栏「历练」首通对应秘境即可解锁。':'';
-    return '<section class="duoDestinations">'+heading('选择秘境',top)+
-      '<div class="duoMaps">'+tiles+'</div>'+(hint?'<small>'+hint+'</small>':'')+'</section>';
-  }
   const fold=(key,title,body)=>'<details class="duoFold duoMore" data-fold="'+key+'"><summary>'+title+'</summary><div>'+body+'</div></details>';
-  function screen(s,o){
-    const long=o.mode==='expedition',solo=o.mode==='solo',esc=o.mode==='escort',weekly=o.week!==undefined;
-    const z=o.z,zone=G.zones[z],id=o.id,p=s.bonds.people[id],b=D.book(s);
-    const boss=long?B.duoBosses[z]:A.book[z];
-    const title=long?boss.name:esc?'渡客 · '+stations[1+o.route]:boss.boss;
-    const mode=weekly?(o.week===D.week(s)?'本周再会':'往期试题'):modes[o.mode];
-    if(part)return editor(s,o);
+  const known=s=>B.roster.map((_,i)=>i).filter(i=>s.bonds.people[i]);
+  function roster(s,ids,key,selected=-1){
+    return '<div class="duoRoster">'+ids.map(i=>{
+      const p=s.bonds.people[i],status=key==='buddy'?G.rank(p.lv):D.eligible(s,i)?'可并肩作战':'同行寻踪';
+      return btn(key,thumb(i)+'<span>'+person(i)+'<small>'+status+'</small></span>',i,i===selected?'sel':'');
+    }).join('')+'</div>';
+  }
+  function followers(s){
+    const status=L.status(s),{id,z,active,next}=status;
+    followStamp=stamp(status);
+    const last=s.clears.reduce((last,clear,i)=>clear?i:last,-1);
+    const nextAct=id>=0?(L.story(s,id)?.variant??-1)+1:0,home=id>=0?G.TravelStories.home(id):-1;
+    const pending=home>=0&&nextAct<3,scene=z>=0?z:pending?home:Math.max(0,last);
+    const where=z>=0?'正在历练 · '+G.zones[z].name:pending?'个人故事 · '+G.zones[home].name+' '+nextAct+'/3':last<0?'秘境历练':'推荐重游 · '+G.zones[last].name;
+    const hint=active?'再历练约 '+Math.max(1,Math.ceil(next/60000))+' 分钟，会有新的奇遇。':
+      z>=0&&!s.clears[z]?'首通后再来，就能遇见途中奇遇。':'重游已通关的秘境，沿途自动触发奇遇。';
+    const current=id<0?(z>=0?'独自历练':'暂无随行道友'):thumb(id)+person(id)+'随行中';
+    const ids=known(s).filter(i=>i!==id);
+    ids.sort((i,j)=>Number(j===focus)-Number(i===focus)||Number(D.eligible(s,j))-Number(D.eligible(s,i))||
+      s.bonds.people[j].lv-s.bonds.people[i].lv);
+    const choices=ids.length?roster(s,ids,'follow'):id<0?
+      card(row('尚未结识道友','结识后即可邀请随行。',btn('visit','去仙缘'))):'';
+    return '<section class="duoFollow">'+cover(scene,where,current,hint)+
+      heading(id<0?'邀请随行':ids.length?'更换道友':'当前随行',id<0?'':btn('stop','结束随行',id,'soft'))+
+      choices+tip('随行期间，该道友的独立历练暂停。换人或结束随行保留进度。')+
+      (id>=0&&!D.eligible(s,id)||ids.some(i=>!D.eligible(s,i))?
+        tip('同行寻踪的道友好感达到 200、读完传记第三章后，就能并肩作战。'):'')+'</section>';
+  }
+  function challenge(s,o){
+    const solo=o.mode==='solo',esc=o.mode==='escort',boss=A.book[o.z];
+    if(choosing){
+      const ids=known(s).filter(i=>D.eligible(s,i)&&A.open(s,o.z,o.mode,i,o.route,true));
+      return heading('选择同行道友',btn('done','返回'))+roster(s,ids,'buddy',o.id);
+    }
     const testErr=D.lock(G,s,o,true),err=o.trial?testErr:D.lock(G,s,o);
-    const label=long?'十站五战 · 全程自动':esc?'三战同行 · 气血保留':'一战定胜负 · 十五轮';
-    const mark=long&&b.marks[z];
-    const banner=cover(z,mode+'　/　'+label,zone.name+' · '+title,
-      mark?'已胜 '+mark.count+' 次 · 最快 '+mark.fast+' 轮':long?'终战十五轮内，二人都要生还':esc?'每战八轮，约定只触发一次':boss.rule);
-    const styles=['自定','自动','求稳','强攻'];
-    const tactic=long?[
-      S[o.main]+'为主 · '+S[o.sub]+'为辅'+(o.challenge?' · '+challenges[o.challenge]:''),
-      S[o.main]+' · '+B.strategies[o.plan]+' · 自动选路',
-      '走浅滩，优先护盾和回血',
-      '闯险滩，抢先击败首领'
-    ][o.preset]:B.strategies[o.plan];
-    const swap=esc?'':btn('edit','换人',1,'soft');
-    const team=solo?'':!p?card(row('尚无可用道友','好感 200 且读完传记第三章',btn('visit','去仙缘'))):
-      '<div class="duoSetup">'+card(
-        '<div class="duoCompanion">'+thumb(id)+'<b>'+person(id)+'</b><small>'+G.rank(p.lv)+'</small>'+swap+'</div>'+
-        '<div class="duoStyles">'+[1,2,3,0].map(i=>
-          btn(i?'preset':'edit',styles[i]+(i?'':' ›'),i||2,i===o.preset?'sel':'')).join('')+'</div>'+
-        '<div class="duoTactic">'+tactic+'</div>')+'</div>';
-    const warning=err&&(!long||D.furthest(s)>=0)&&(solo||id>=0)?tip(err+'。'):'';
-    const details=long&&p?row(S[o.main]+' · '+S[o.sub],B.strategies[o.plan]+' · '+way[paths.indexOf(o.path)]+' · '+o.heal+'% 治疗')+
-      row('心仪机缘',names(o.prefs)||'按流派取牌'):'';
-    const help=o.main===6&&s.paths.companion<0&&long?tip('尚未带灵宠，御灵牌会让位给其他机缘。'):'';
+    const name=esc?'渡客 · '+stations[1+o.route]:boss.boss;
+    const banner=cover(o.z,esc?'三战同行':'一战定胜负 · 十五轮',
+      G.zones[o.z].name+' · '+name,esc?'每战八轮，气血保留，约定只触发一次':boss.rule);
+    const team=solo?'':card(row(thumb(o.id)+person(o.id),'自动搭配 · '+B.strategies[o.plan],esc?'':btn('edit','换人',1,'soft')));
     const launch='<div class="duoLaunch">'+btn('test','免费试跑',0,o.trial?'main':'',!!testErr)+
-      (o.trial?'':btn('depart',long?'出发 · '+zone.name:solo?'独自出发':'一起出发',0,'main',!!err))+'</div>';
-    return '<div class="duoReady"><div class="duoDestination">'+(long?destinations(s,o):heading(mode,btn('tab','回地方志',2)))+banner+'</div>'+
-      '<div class="duoParty">'+team+warning+launch+help+
-      (long?fold('rules','搭配与首领招式',details+row(title,boss.desc)+
-        tip('自动取牌、补给和战斗。气血跨战保留，船票仅限本趟。试跑不留战绩，两种方式都不扣世界首领次数。')):'')+'</div></div>';
-  }
-  function companions(s,o){
-    const can=i=>D.eligible(s,i)&&(o.mode==='expedition'||A.open(s,o.z,o.mode,i,o.route,true));
-    const ids=B.roster.map((_,i)=>i).filter(i=>s.bonds.people[i]);
-    const ready=ids.filter(can),rest=ids.filter(i=>!can(i));
-    ready.sort((a,b)=>s.bonds.people[b].lv-s.bonds.people[a].lv||s.bonds.people[b].gear-s.bonds.people[a].gear);
-    return heading('选择同行道友',btn('done','返回'))+
-      '<div class="duoRoster">'+ready.map(i=>btn('buddy',thumb(i)+'<span>'+person(i)+'</span><small>'+
-        G.rank(s.bonds.people[i].lv)+' · 装备 '+s.bonds.people[i].gear+'</small>',i,i===o.id?'sel':'')).join('')+'</div>'+
-      (rest.length?fold('others','暂不能同行 · '+rest.length,tip('好感 200 且读完传记第三章即可同行。')+
-        rest.map(i=>row(person(i),D.eligible(s,i)?'本程不可选':'好感 '+s.bonds.people[i].points+' · 传记 '+s.bonds.people[i].chapter+' 章',btn('visit','拜访',i))).join('')):'');
-  }
-  function editor(s,o){
-    if(part==='buddy')return companions(s,o);
-    const long=o.mode==='expedition',w=T.weapon(s,o.id);
-    const tactics=heading('道友战术')+strip('plan',B.strategies,o.plan);
-    let html='<div class="duoEditor">'+heading('自定搭配',btn('cancel','取消',0,'soft')+btn('done','用这套',0,'main'))+'</div>';
-    if(long){
-      html+=heading('流派',btn('recommend','恢复默认',0,'soft'))+strip('main',S,o.main)+
-        tip('选好流派就能用，机缘和补给会自动搭配。');
-      html+=fold('cards','机缘 · '+S[o.sub]+'辅助',cards(o));
-      html+=fold('route','战术 · '+B.strategies[o.plan]+' · '+way[paths.indexOf(o.path)],tactics+
-        heading('行进路线')+strip('route',way,paths.indexOf(o.path))+
-        tip('浅滩送盾。险滩先受 30% 浪击，胜后多一票，终战开场齐射。')+
-        (o.path==='plan'?heading('最低走险气血')+strip('risk',['60%','70%','80%','90%'],o.risk,[60,70,80,90]):'')+
-        heading('优先治疗线')+strip('heal',['30%','40%','50%','60%'],o.heal,[30,40,50,60])+
-        heading('终战留招')+strip('hold',['自动','不留招','第 2 轮','第 4 轮'],o.hold??-1,[-1,0,2,4]));
-      html+=fold('challenge','留印 · '+challenges[o.challenge],
-        strip('challenge',Object.values(challenges),o.challenge,Object.keys(challenges).map(Number))+
-        tip('轻舟全程不花船票，也不使用余票救援。故人需与本境首胜时的道友再战。'));
-    }else html+=tactics;
-    if(w)html+=fold('weapon','神兵 · '+w.name,
-      row(w.name+' · '+['残器','显形','见锋','识主','择道','觉醒'][w.stage],
-        w.stage>=4?'首张候选保底 '+S[w.branch]+'系':'随装备、历练、心愿与远征成长',btn('weapon','看神兵'))+
-      (long&&w.stage>=5?heading('第九站觉醒')+strip('force',['保留心仪','优先觉醒'],Number(o.force)):'')+
-      (o.promises.length?tip('约定 · '+o.promises.map(i=>['你先护我','一起抢攻'][i]).join(' / ')):''));
-    return html;
-  }
-  function cards(o){
-    const list=B.duoCards;
-    return heading('辅助流派')+'<div class="duoPick">'+S.map((name,i)=>btn('sub',i===o.main?name+'·主':name,i,i===o.sub?'sel':'',i===o.main)).join('')+'</div>'+
-      row('心仪顺序 · '+o.prefs.length+' / 3',names(o.prefs)||'按主副系自动选取',btn('reset','恢复推荐'))+
-      tip('按选择顺序优先取牌，再点一次可移除。')+strip('family',S,choice)+
-      [1,2,3,4,33].map(k=>{
-        const j=k===33?33+choice:choice*4+k,i=o.prefs.indexOf(j);
-        return row(list[j].name,list[j].desc,k===33?'觉醒':btn('fav',i>=0?'心仪 '+(i+1):'选取',j,i>=0?'sel':'',i<0&&o.prefs.length===3));
-      }).join('');
+      (o.trial?'':btn('depart',esc?'开始护送':solo?'独自出发':'一起出发',0,'main',!!err))+'</div>';
+    return '<div class="duoReady">'+banner+team+(err?tip(err+'。'):'')+launch+
+      tray(btn('back','回地方志',0,'soft'))+'</div>';
   }
   function records(s){
-    const b=D.book(s),list=D.records(s),week=D.week(s),z=D.weeklyZone(week),best=b.weeks.find(v=>v.week===week);
-    let html=cover(z,'每周再会　/　同图同种子',G.zones[z].name+' · '+B.duoBosses[z].name,
-      best?'最快 '+best.turn+' 轮 · 较低气血 '+Math.round(best.low*100)+'%':'周一更换题图 · 不发额外奖励');
-    html+=tray(btn('week','本周题图',week,'main')+btn('older',part==='past'?'收起往期':'往期试跑'));
-    if(part==='past')html+=Array.from({length:10},(_,i)=>{
-      const w=week-i-1,r=b.weeks.find(v=>v.week===w);
-      return row(G.zones[D.weeklyZone(w)].name,(i+1)+' 周前'+(r?' · '+r.turn+' 轮':''),btn('week','试跑',w));
-    }).join('');
-    const summary=heading('近三趟与收藏')+(list.length?card(list.map(r=>{
-      const i=r.o.z,star=b.saved[i]?.serial===r.serial;
-      return row((star?'★ ':'')+G.zones[i].name+' · '+person(r.o.id),
-        modes[r.o.mode]+' · '+safe(D.describe(r)),btn('report','展卷',r.serial));
-    }).join('')):card(row('还没有战报','正式出发后自动记录最近三趟。',btn('tab','去远征',0,'main'))));
-    html=summary+html;
-    return html+fold('marks','十境留印 · '+b.marks.filter(Boolean).length+' / 10',G.zones.map(({name},i)=>{
-      const m=b.marks[i],open=D.knownZone(s,i);
-      const earned=m?seals.filter(([bit])=>m.seals&bit).map(([,label])=>label):[];
-      return row(name,m?'与'+person(m.first)+'首胜 · '+m.count+' 胜 · 最快 '+m.fast+' 轮<br>'+
-        earned.join(' / ')+'<br>'+S.filter((_,j)=>m.schools>>j&1).join(' · '):'行卷留白',btn('zone',open?'前往':'未开',i,'soft',!open));
-    }).join(''));
+    const b=D.book(s),list=D.records(s),events=L.events(s);
+    const matches=r=>focus<0||r.o.id===focus;
+    const recent=b.recent.filter(matches),saved=list.filter(r=>matches(r)&&!b.recent.includes(r));
+    const story=focus<0?null:L.story(s,focus);
+    const notes=focus<0?events:events.filter(e=>e.guest===focus||e.id===focus&&!(story&&e.kind==='story'));
+    const filter=focus<0?'':heading(thumb(focus)+person(focus),btn('tab','查看全部',3,'soft'));
+    const time=e=>new Date(e.time%86400000+28800000).toISOString().slice(11,16);
+    const battle=r=>{
+      const star=b.saved[r.o.z]?.serial===r.serial,event=events.find(e=>e.serial===r.serial);
+      const label=event&&r.o.mode==='expedition'?time(event):modes[r.o.mode];
+      return '<article class="duoEntry"><div><strong>'+(star?'★ ':'')+G.zones[r.o.z].name+' · '+person(r.o.id)+'</strong>'+
+        '<small>'+label+' · '+safe(D.describe(r))+'</small></div>'+
+        tray(btn('highlight','高光',r.serial,'main')+btn('replay','全程',r.serial)+btn('report','详情',r.serial))+'</article>';
+    };
+    const note=e=>{
+      const text=G.TravelStories.describe(e),available=e.serial>0&&list.some(r=>r.serial===e.serial);
+      const result=e.kind==='trio'?' · 三人战 · 第 '+e.turn+' 轮'+(e.win?'胜出':'退守'):
+        e.trial?' · 隐首试招，不计首胜':e.kind==='boss'||e.kind==='voyage'?e.win?' · 胜出':' · 退守':'';
+      const meta=(e.time?time(e)+' · ':'')+G.zones[e.z].name+result+(e.stones?' · 灵石 +'+n(e.stones):'');
+      return '<article class="duoNote">'+heading(safe(text.title),available?btn('report','战报',e.serial,'soft'):'')+
+        '<small>'+meta+'</small>'+tip(safe(text.text))+'</article>';
+    };
+    let html=filter;
+    // Earlier acts can outlive the event list. Re-read the story text only.
+    if(story)html+=card(Array.from({length:story.variant+1},(_,variant)=>note({...story,variant,stones:0,time:0})).join(''));
+    if(notes.length)html+=heading('奇遇行卷')+card(note(notes[0]))+
+      (notes.length>1?fold('earlier','更早的奇遇 · '+(notes.length-1),card(notes.slice(1).map(note).join(''))):'');
+    if(recent.length)html+=heading('最近战报')+card(recent.map(battle).join(''));
+    if(saved.length)html+=fold('saved','收藏战报 · '+saved.length,card(saved.map(battle).join('')));
+    if(!story&&!recent.length&&!saved.length&&!notes.length)html+=card(row('尚无记录','重游已通关的秘境，奇遇和战报会自动记在这里。'));
+    if(focus<0&&b.marks.some(Boolean))html+=fold('marks','十境留印 · '+b.marks.filter(Boolean).length+' / 10',
+      G.zones.map(({name},i)=>{
+        const m=b.marks[i];
+        if(!m)return '';
+        const earned=seals.filter(([bit])=>m.seals&bit).map(([,label])=>label);
+        return row(name,'与'+person(m.first)+'首胜 · '+m.count+' 胜 · 最快 '+m.fast+' 轮<br>'+
+          earned.join(' / ')+'<br>'+S.filter((_,j)=>m.schools>>j&1).join(' · '));
+      }).join(''));
+    return '<section class="duoJournal">'+html+'</section>';
   }
   const lineTitle=f=>'第 '+f.node+' 站 · '+safe(f.name)+(f.turn?'　'+f.turn+' 轮':'');
   function moments(frames){
@@ -190,12 +157,7 @@ function create(ui){
   function report(s){
     const {entry:r,frames,trial,original}=opened,o=r.o,z=o.z,long=o.mode==='expedition',b=D.book(s),last=frames[frames.length-1];
     const recent=b.recent.some(x=>x.serial===r.serial);
-    const canLaunch=opened.fresh&&long&&!o.trial&&!D.lock(G,s,o);
-    const lastOpen=D.furthest(s);
-    const easy=long&&r.win&&r.turn<=3&&z<lastOpen&&o.week===undefined;
-    const next=(canLaunch?btn('again',trial?'正式出发':'再走一趟',0,easy?'':'main'):'')+
-      (easy?btn('farther','备战'+G.zones[lastOpen].name,0,'main'):'');
-    const back=btn('back',long?'返回备战':'回地方志',0,next?'':'main');
+    const back=btn('back',opened.fresh?'回地方志':'返回战报列表',0,'main');
     const intro=trial?'试跑 · 不计入行卷':modes[o.mode]+' · '+person(o.id);
     const road=long?' · '+(r.risk?'险滩':'浅滩')+' / '+hazards[r.haz]:'';
     const outcome=safe(r.win?D.describe(r):r.why)+(long?'　'+S[o.main]+'系':'');
@@ -204,7 +166,7 @@ function create(ui){
     let html=cover(z,intro+road,G.zones[z].name+' · '+(r.win?'凯旋':'止步第 '+r.stop+' 站'),outcome)+
       (r.note?tip(safe(r.note)):'')+
       (original?card(row('同局对比',safe('原战 · '+D.describe(original)+'　试跑 · '+D.describe(r)),btn('origin','返回原战'))):'')+
-      tray(back+next+(!opened.fresh&&!original?btn('tab','回行卷',3):''))+
+      tray(back)+
       card('<div class="duoResultHP" role="group" aria-label="剩余气血">'+health+'</div>');
     const pin=!trial&&recent?btn('pin',b.saved[z]?.serial===r.serial?'已收藏':b.saved[z]?'替换收藏':'收藏',0,'soft',b.saved[z]?.serial===r.serial):'';
     html+=tray(btn('play','看高光',1)+btn('play','看全程',0)+pin);
@@ -245,7 +207,7 @@ function create(ui){
   }
   function play(){
     const r=opened.entry;
-    return ui.raidShell({family:'duo',title:'十境同游'},btn('faster',speedLabel()),nav=>`
+    return ui.raidShell({family:'duo',title:'历练战报'},btn('faster',speedLabel()),nav=>`
       <div class="yRaidHead">${nav}<div class="duoTracker"></div>
         ${bar(100,'yGates')}<div class="yHealth"><strong>${safe(G.zones[r.o.z].name)}</strong><b class="duoFoe"></b></div>
       </div>
@@ -340,6 +302,10 @@ function create(ui){
     clearStage();field=box.querySelector('.duoField');beginFrame();ui.syncSound?.();
   }
   function pulse(){
+    if(tab==='follow'&&!view&&clock()>=lastCheck){
+      lastCheck=clock()+1000;
+      if(followStamp!==stamp(L.status(read())))refresh();
+    }
     if(view!=='play')return false;
     room?.advance?.();
     if(waiting||clock()<until)return true;
@@ -358,19 +324,13 @@ function create(ui){
     if(owner!==s.created){leave();owner=s.created}
     if(view==='play')return play();
     if(view==='report')return report(s);
-    let content;
-    if(tab==='training')content=T.render(s,ctx(tab));
-    else if(tab==='atlas')content=A.render(s,ctx(tab));
-    else if(tab==='records')content=records(s);
-    else{
-      draft=D.prepare(G,s,draft??{});
-      content=screen(s,draft);
-    }
-    return dock()+content;
+    if(draft)return challenge(s,draft);
+    const content=tab==='training'?T.render(s,ctx(tab)):tab==='atlas'?A.render(s,ctx(tab)):
+      tab==='records'?records(s):followers(s);
+    return dock(s)+content;
   }
   function launch(s,o,trial){
-    if(!trial&&o.trial)return;
-    if(!trial&&o.week!==undefined&&o.week!==D.week(s))return;
+    if(o.mode==='expedition'||(!trial&&o.trial))return;
     const previous=trial?null:JSON.stringify(s.duo??null);
     const result=D.depart(G,s,o,trial);
     if(result.error)return notify(result.error);
@@ -378,16 +338,14 @@ function create(ui){
       if(previous==='null')delete s.duo;else s.duo=JSON.parse(previous);
       return notify('存档写入失败，本次未出发');
     }
+    draft=undefined;
     opened={...result,fresh:true};
-    if(ui.fxPrefs()?.reduced){
-      // A double tap on an instant result must not start two new trips.
-      repeatAfter=performance.now()+350;view='report';
-    }else runFilm();
+    if(ui.fxPrefs()?.reduced)view='report';
+    else runFilm();
     return refresh(true);
   }
   function handle(k,id){
     const s=read();
-    let reset=false;
     if(view==='play'){
       if(k==='skip')return closeFilm();
       if(k==='faster'){
@@ -404,93 +362,61 @@ function create(ui){
       if(tab==='atlas')A.handle(s,'tab',0);
       return refresh(true);
     }
-    if(k==='visit')return !part?ui.navigate(0):s.bonds.people[id]?ui.person(id):ui.navigate(0);
-    if(k.startsWith('training-')||k.startsWith('atlas-')){
-      const before=tab;
-      if(k.startsWith(tab+'-'))(tab==='atlas'?A:T).handle(s,k.slice(tab.length+1),id,ctx(tab));
-      const changedPage=['atlas-tab','atlas-person','atlas-map','atlas-back','atlas-story','atlas-read','atlas-again',
-        'training-tab','training-weapon','training-page','training-add','training-fill'].includes(k);
-      return refresh(before!==tab||changedPage);
-    }
-    if(k==='zone'||k==='farthest'||k==='farther'){
-      const source=k==='farther'?opened?.entry.o:tab==='run'?draft:null;
-      if((k==='farther'&&view!=='report')||(source&&(source.mode!=='expedition'||source.week!==undefined)))return;
-      if(!D.selectZone(s,k==='zone'?id:-1))return;
-      go('run',{...source,zone:k==='zone'?id:D.furthest(s),week:undefined,trial:false});
+    if(k==='visit')return ui.navigate(0);
+    if(k==='report'||k==='highlight'||k==='replay'){
+      const r=D.records(s).find(v=>v.serial===id);
+      if(!r)return;
+      opened={entry:r,frames:D.unpack(r.history)};view='report';
+      if(k!=='report')runFilm(Number(k==='highlight'));
       return refresh(true);
     }
-    if(k==='report'){
-      const r=D.records(s).find(v=>v.serial===id);
-      if(r){opened={entry:r,frames:D.unpack(r.history)};view='report';refresh(true)}
-      return;
+    if(k==='back'){
+      if(opened?.fresh||draft)go('atlas');
+      else go('records',{buddy:focus});
+      return refresh(true);
     }
     if(opened&&view==='report'){
       const r=opened.entry;
-      if(k==='again'){
-        if(performance.now()<repeatAfter||!opened.fresh||r.o.mode!=='expedition'||r.o.trial||D.lock(G,s,r.o))return;
-        return launch(s,r.o,false);
-      }
-      if(k==='back'){
-        if(r.o.mode==='expedition')go('run',r.o);
-        else go('atlas');
+      if(k==='play'||k==='jump'){runFilm(k==='jump'?0:id,k==='jump'?id:0);return refresh(true)}
+      if(k==='origin'&&opened.original){
+        // The recent list may have advanced during a comparison.
+        const entry=opened.original;
+        opened={entry,frames:D.unpack(entry.history),fresh:opened.fresh};
         return refresh(true);
       }
-      if(k==='play'||k==='jump'){runFilm(k==='jump'?0:id,k==='jump'?id:0);return refresh(true)}
-      if(k==='origin'&&opened.original)return handle('report',opened.original.serial);
       if(opened.trial)return;
       if(k==='pin'&&D.pin(s,r.serial))notify('这趟行程已收藏');
       if(k==='compare'){
         const next=D.compare(G,s,r,['route','heal','hold','current','shop'][id]);
         if(next.error)return notify(next.error);
-        opened=next;runFilm(0,id===4?Math.max(0,next.frames.findIndex(f=>f.node===6)):0);return refresh(true);
+        opened={...next,fresh:opened.fresh};runFilm(0,id===4?Math.max(0,next.frames.findIndex(f=>f.node===6)):0);return refresh(true);
       }
       return refresh();
     }
-    if(k==='older'){part=part?'':'past';return refresh()}
-    if(k==='week'){go('run',{week:id});return refresh(true)}
-    if(tab!=='run'||!draft||view)return;
-    const o=draft;
-    if(k==='depart'||k==='test'){
-      if(part)return;
-      return launch(s,o,k==='test');
+    if(draft){
+      if(!choosing&&(k==='depart'||k==='test'))return launch(s,draft,k==='test');
+      if(k==='edit'&&draft.mode==='hidden')choosing=true;
+      else if(k==='done')choosing=false;
+      else if(k==='buddy'&&choosing&&D.eligible(s,id)&&A.open(s,draft.z,draft.mode,id,draft.route,true)){
+        draft=D.prepare(G,s,{...draft,buddy:id,preset:1});choosing=false;
+      }else return;
+      return refresh(true);
     }
-    switch(k){
-      case 'normal':go('run');reset=true;break;
-      case 'edit':
-        if(part||o.mode==='solo'||![1,2].includes(id))return;
-        if(id===1){part='buddy';return refresh(true)}
-        previousPlan=o;draft=D.prepare(G,s,D.custom(s,o));choice=draft.main;part='plan';
-        return refresh(true);
-      case 'cancel':
-        if(!previousPlan)return;
-        draft=previousPlan;previousPlan=undefined;part='';return refresh(true);
-      case 'done':previousPlan=undefined;part='';reset=true;break;
-      case 'preset':
-        if(part||o.mode==='solo'||![1,2,3].includes(id))return;
-        o.preset=id;break;
-      case 'weapon':
-        if(o.mode==='expedition'&&o.week===undefined)D.remember(s,D.prepare(G,s,o));
-        go('training',{buddy:o.id});reset=true;break;
-      case 'buddy':o.id=id;delete o.buddy;o.plan=s.bonds.strategy[id];part='';reset=true;break;
-      case 'recommend':
-        Object.assign(o,{plan:s.bonds.strategy[o.id]||0,path:'plan',hold:undefined,force:false,challenge:0});
-        D.applySchool(B,o,2);choice=o.main;notify('已恢复默认战术');break;
-      case 'main':D.applySchool(B,o,id);choice=o.main;break;
-      case 'sub':if(o.main!==id)o.sub=id;break;
-      case 'plan':o.plan=id;break;
-      case 'route':o.path=paths[id];break;
-      case 'force':o.force=!!id;break;
-      case 'hold':o.hold=id<0?undefined:id;break;
-      case 'risk':case 'heal':case 'challenge':o[k]=id;break;
-      case 'reset':o.prefs=B.duoPrefs[o.main].slice();break;
-      case 'family':choice=id;break;
-      case 'fav':if(o.prefs.includes(id))o.prefs=o.prefs.filter(n=>n!==id);else if(o.prefs.length<3)o.prefs.push(id);break;
-      default:return;
+    if(tab==='follow'&&(k==='follow'||k==='stop')){
+      if((k==='stop')!==(A.follow(s)===id))return;
+      if(!A.handle(s,'join',id,ctx('atlas')))return;
+      focus=-1;
+      return refresh(true);
     }
-    if(!part&&o.week===undefined&&!o.trial&&k!=='weapon')D.remember(s,D.prepare(G,s,o));
-    refresh(reset);
+    if(k.startsWith('training-')||k.startsWith('atlas-')){
+      const before=tab;
+      if(k.startsWith(tab+'-'))(tab==='atlas'?A:T).handle(s,k.slice(tab.length+1),id,ctx(tab));
+      const changedPage=['atlas-tab','atlas-person','atlas-map','atlas-back','atlas-story','atlas-read','atlas-again',
+        'training-tab','training-weapon','training-page','training-add','training-fill'].includes(k);
+      return refresh(!!draft||before!==tab||changedPage);
+    }
   }
-  return {start,render,handle,pulse,leave,mount,presenting:()=>view==='play'};
+  return {start,title,render,handle,pulse,leave,mount,presenting:()=>view==='play'};
 }
 root.YunDuoUI={create};
 })(window);

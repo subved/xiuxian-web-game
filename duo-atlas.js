@@ -142,6 +142,16 @@ function find(s,z,k,by,when){
   }
   news(s,z,k,when);
 }
+// A hunt shares the atlas entries with timed searches, including a chosen
+// target. Repeat hunts after all four discoveries are read-only.
+function hunt(s,z,id,seed,when=s.clock){
+  if(!bounded(z,9)||!s.clears[z]||!met(s,id)||follow(s)!==id||!Number.isSafeInteger(seed)||!bounded(when,1e14))return -1;
+  const m=atlas(s).maps[z],open=[0,1,2,3].filter(k=>available(m,k));
+  if(!open.length)return seed&3;
+  const k=[m.focus,m.watch].find(n=>open.includes(n))??open[(seed>>>0)%open.length];
+  find(s,z,k,id,when);
+  return k;
+}
 function search(s,z,k,amount,by,sky,extra=false){
   const m=s.duo.atlas.maps[z],boost=!extra&&by>=0&&k>0&&k<9;
   if(!available(m,k))return;
@@ -419,7 +429,7 @@ function personPage(s,v,c){
   v.id=i;
   const stage=level(p),key=arts.indexOf(w.skill),selected=a.borrow;
   const assign=id=>act('join',f===id?'结束随行':'邀其随行',id,f===id?'':'main');
-  const notice=(s.duo.training?.queue||[]).includes(i)?'已在独行名单，随行时会暂时跳过。':'随行只影响寻踪，不改变组队和飞升同行。';
+  const notice=(s.duo.training?.queue||[]).includes(i)?'已在独行名单，随行时会暂时跳过。':'随行可在普通秘境自动寻踪、邂逅奇遇，仙盟阵容不变。';
   const walked=names.filter((_,j)=>marked(p.walk,j)),visited=names.filter((_,j)=>marked(p.visit,j));
   const wReady=canWish(s,i),done=w.choices[p.choice-1];
   const help=p.choice?'已习得'+w.skill+'。换人后仍能带上这一门本事。':
@@ -440,7 +450,7 @@ function personPage(s,v,c){
       (stage===4?row('卷尾 · 十境同行',title(i)+'把这十页纸叠成一只小船。你问下一程往哪儿走，答话却是「第一回见面的地方」。'):''))+
     (loan?drawer('带上一门所学',tray(loan)+tip(selected<0?'同门本事不会叠加。':artHelp[selected]+'。同门本事不会叠加。')):'')+
     (p.choice?drawer('临行约定 · '+p.vows.length+' / '+allowed,
-      tip('护送与远征从第二战起，按先后顺序判断。每趟至多兑现一条，未改变现状不算使用。再点一次撤下。')+
+      tip('护送与自动远征从第二战起，按先后顺序判断。每趟至多兑现一条，未改变现状不算使用。再点一次撤下。')+
       oath.map((name,n)=>row(name,oathHelp[n],act('vow',p.vows.includes(n)?'第 '+(p.vows.indexOf(n)+1)+' 条':'添上',n,p.vows.includes(n)?'sel':'',!p.vows.includes(n)&&p.vows.length>=allowed))).join(''),'vows'):'')+
     drawer('邀约簿 · '+title(i),
       (p.invitation?tip('「'+aftermath[i]+'」')+tip(i===1?(p.invitation===1?'台上挂起一幅长长的剑影。':'酒壶挪开，桌上还留着那圈酒渍。'):
@@ -658,7 +668,7 @@ function handle(s,action,id,c={}){
   }
   return true;
 }
-const api={init,begin,clear,tick,migrate,valid,validate:valid,render,handle,book,follow,wish,open,settle,progress,
+const api={init,begin,clear,tick,hunt,migrate,valid,validate:valid,render,handle,book,follow,wish,open,settle,progress,
   promises,weather,survey,claim,estate,petStyle};
 root.YunAtlas=api;
 if(typeof module!=='undefined'&&module.exports)module.exports=api;

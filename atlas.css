@@ -140,6 +140,7 @@ header{display:flex;gap:7px}
 .pathGrid em{display:block;font:12px/1.4 sans-serif;color:#9edcb9}
 #tracker #interact .companion{flex-basis:100%;gap:4px}
 #tracker .companion button,#tracker .companion button:first-of-type{flex:auto;border:1px solid #89b6a685;background:#21493f;color:#bdebcf;font-size:13px;font-weight:500;padding:6px}
+#tracker .companion button[data-a=y-atlas-follow]{color:#113128;background:#bfebce;font-weight:600}
 .disciples button{display:inline-flex;align-items:center;gap:5px;padding:5px 10px 5px 4px;font-size:14px}
 .disciples img{width:32px;aspect-ratio:1;border-radius:50%;border:1px solid var(--gold)}
 .disciples{margin:8px 0}

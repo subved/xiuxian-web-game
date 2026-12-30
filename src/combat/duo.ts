@@ -10,7 +10,7 @@ type Mode='solo'|'hidden'|'escort'|'expedition';
 type Base={hp:number;atk:number;def:number};
 type Game=World&{monster(z:number,w:number,tier:number):Base;zones:{mobs:unknown[]}[]};
 type Options={
-  id:number;z:number;seed:number;mode?:Mode;main?:number;sub?:number;path?:'plan'|'safe'|'risk';
+  id:number;z:number;seed:number;guest?:number;mode?:Mode;main?:number;sub?:number;path?:'plan'|'safe'|'risk';
   heal?:number;risk?:number;hold?:number;prefs?:number[];rank?:number;branch?:number;
   force?:boolean;light?:boolean;plan?:number;route?:number;promises?:number[];
   snapshot?:ReturnType<typeof duoSnapshot>;skipSupplyInReplay?:boolean;
@@ -40,7 +40,13 @@ export function duoSnapshot(G:Game,s:Character,o:Options){
   if(!s.bonds)s={...s};
   const {id,z}=o,ids=o.mode==='solo'?[]:[id];
   const plan=o.plan??s.bonds?.strategy[id]??0;
-  const {team,magic}=prepareParty(G,s,ids,[plan]);
+  const plans=[plan];
+  // A chance meeting can add a third combatant to a one-off skirmish.
+  // The expedition and its saved replay format keep their original party.
+  if(o.mode==='hidden'&&o.guest!=null&&o.guest!==id&&s.bonds?.people[o.guest]){
+    ids.push(o.guest);plans.push(s.bonds.strategy[o.guest]??0);
+  }
+  const {team,magic}=prepareParty(G,s,ids,plans);
   const {hp,atk,def}=G.monster(z,G.zones[z]!.mobs.length-1,0);
   return {team,magic,base:{hp,atk,def},pair:combo(s,ids)};
 }

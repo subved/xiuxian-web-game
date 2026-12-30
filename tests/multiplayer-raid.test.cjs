@@ -53,7 +53,7 @@ test('同游各境借用多人战斗，禁止从世界首领入口开战、扣�
     const s=party({family:'duo'},2),m={kind,target:id,rules:B.raidFormat.rules};
     assert.equal(kind,B.voyageKind);assert.equal(speed,100);assert.ok(B.raidStage(m));
     assert.equal(B.raidOrder(kind,id,[-1,0]).length,3);
-    assert.ok(B.lock(s,kind,id).includes('十境同游'));
+    assert.ok(B.lock(s,kind,id).includes('历练'));
     assert.equal(B.begin(G,s,kind,id),false);
     assert.equal(B.setBossPlan(s,kind,true),false);
     assert.ok(B.begin(G,s,0,0));

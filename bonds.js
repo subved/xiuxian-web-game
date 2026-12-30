@@ -1244,7 +1244,7 @@ var YunBuild = (function(exports) {
     planBit: 0,
     tab: "duo",
     page: 11,
-    title: "十境同游"
+    title: "历练战报"
   }));
   const hiddenNames = ["守溪山魈", "镜下寒螭", "藏薪石傀", "抹名判官", "镇阶金猊", "吞笺云兽", "翻潮鼍王", "沉舟星魇", "窃火面狐", "劫炉雷夔"];
   const hazards = ["洪峰", "逆风", "石闸"];
@@ -3747,7 +3747,7 @@ var YunBuild = (function(exports) {
       return !p || p.points < 100 ? "成为道友后开放" : bit(p.acts, 7) ? "今日已切磋" : "";
     }
     const boss = raidBoss(kind, id);
-    if ((boss == null ? void 0 : boss.family) === "duo") return "请从十境同游出发";
+    if ((boss == null ? void 0 : boss.family) === "duo") return "请前往历练邀请道友随行";
     if ((boss == null ? void 0 : boss.family) === "siege") return "请从剑气长城布阵守关";
     if (boss) return raidLock(s, boss, drill);
     if (kind === 1 || kind === 2) return "该历练已结束";
@@ -4003,7 +4003,6 @@ var YunBuild = (function(exports) {
       this.n = n;
       this.a = a;
       this.used = /* @__PURE__ */ new Set();
-      this.hits = [0, 0];
       this.spring = /* @__PURE__ */ new Set();
       this.warn = false;
       this.reserve = false;
@@ -4034,6 +4033,7 @@ var YunBuild = (function(exports) {
       this.mirrorCasts = 0;
       this.impact = "";
       this.targets = 0;
+      this.hits = a.map(() => 0);
       this.z = r.z;
       this.h = a[0];
       this.b = (_a2 = a[1]) != null ? _a2 : this.h;
@@ -4547,11 +4547,16 @@ var YunBuild = (function(exports) {
     };
   }
   function duoSnapshot(G, s, o) {
-    var _a2, _b, _c;
+    var _a2, _b, _c, _d, _e;
     if (!s.bonds) s = { ...s };
     const { id, z } = o, ids = o.mode === "solo" ? [] : [id];
     const plan2 = (_c = (_b = o.plan) != null ? _b : (_a2 = s.bonds) == null ? void 0 : _a2.strategy[id]) != null ? _c : 0;
-    const { team, magic } = prepareParty(G, s, ids, [plan2]);
+    const plans = [plan2];
+    if (o.mode === "hidden" && o.guest != null && o.guest !== id && ((_d = s.bonds) == null ? void 0 : _d.people[o.guest])) {
+      ids.push(o.guest);
+      plans.push((_e = s.bonds.strategy[o.guest]) != null ? _e : 0);
+    }
+    const { team, magic } = prepareParty(G, s, ids, plans);
     const { hp, atk, def } = G.monster(z, G.zones[z].mobs.length - 1, 0);
     return { team, magic, base: { hp, atk, def }, pair: combo(s, ids) };
   }
