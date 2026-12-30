@@ -34,6 +34,7 @@ export interface Graphics {
   faceSheet:(mob:number)=>string;
   bladeTip:(female:boolean)=>{x:number;y:number};
   anchor:(host:HTMLElement,selector:string,w:number,h:number,side:number)=>Point;
+  follower:(f:Frame,a:Point)=>{image:HTMLCanvasElement;dots:boolean;x:number;y:number;px:number;foot:number}|null;
   paintHero:(g:CanvasRenderingContext2D,size:number,female:boolean,index:number,portraits?:boolean,dots?:boolean)=>void;
   monsterDeck:(mob:number)=>number;
   monsterCellSize:(mob:number,pose:number)=>number;

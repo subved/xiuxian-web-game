@@ -246,3 +246,38 @@ test('组队大厅优先展示续战、战报和领取神装，查看不改变�
   p.click('starHunt',8);p.click('starBook');p.click('claimStar');p.click('#nav-party');
   assert.equal(get(p,'.yPartyCards .raidBadge'),null);assert.ok(G.starOwned(p.state()));
 });
+test('随行道友在普通秘境观战时现身，换人、结束随行即时生效，不替换灵宠或加入战斗',()=>{
+  const s=hero();s.clears[0]=1;B.meet(s,20);
+  s.paths.eggs[0]=1;G.X.act(s,'hatch',0,()=>.6);
+  assert.equal(G.start(s,0),'');
+  const p=play(s),before=p.state().run;
+  function watch(id){
+    p.click('#nav-zones');p.click('#sheet [data-a=adventure]');
+    const arena=get(p,'#liveArena'),name=get(p,'#liveArena .battleFollower');
+    if(id<0){assert.ok(!name);assert.equal(arena.dataset.follower,undefined)}
+    else{
+      assert.equal(name.textContent,'随行'+B.roster[id].name);
+      assert.equal(arena.dataset.follower,String(id));
+      assert.ok(arena.dataset.face.endsWith('/i'+id));
+      assert.equal(all(p,'#liveArena .unit').length,2);
+    }
+    assert.equal(get(p,'#playerUnit .battlePet').dataset.pet,'0');
+    assert.deepEqual(p.state().run,before);
+  }
+  watch(-1);
+  for(const id of [0,20,7]){
+    p.click('#nav-zones');p.click('duo',0);p.click('duo-follow',id);
+    watch(id);
+  }
+  p.click('#nav-zones');p.click('duo',0);p.click('duo-stop',7);
+  watch(-1);
+  assert.deepEqual(party(p),s.bonds.party);
+});
+test('随行道友不出现在通天塔试炼中',()=>{
+  const s=hero();s.clears[0]=1;B.meet(s,20);
+  G.Atlas.handle(s,'join',0);
+  assert.equal(G.startTower(s),'');
+  const p=play(s);p.click('#nav-zones');p.click('#sheet [data-a=adventure]');
+  assert.ok(get(p,'#liveArena'));assert.equal(get(p,'.battleFollower'),null);
+  assert.equal(G.Atlas.follow(p.state()),0);
+});

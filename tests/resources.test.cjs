@@ -144,3 +144,36 @@ test('切换到第九组时只淘汰最久未用的待机和动作图',()=>{
   assert.equal(scene.revision('duel1'),0);
   assert.equal(scene.ready(32,false),true);
 });
+
+test('随行道友只加载本人对应的画质素材，复用同一画格，换人和离场不残留',()=>{
+  const urls=[],crop=[];
+  const window={Image:class{
+    set src(url){
+      urls.push(url);this.naturalWidth=url.includes('dot/c')?576:url.includes('bonds/a')?1008:128;this.onload();
+    }
+  }};
+  const g=new Proxy({drawImage(...args){crop.push(args.slice(1,5))}},{get:(t,k)=>t[k]||(()=>{})});
+  const document={documentElement:{dataset:{}},createElement:()=>({getContext:()=>g})};
+  const ctx=vm.createContext({window,document});
+  for(const name of ['motion.js','landscape.js'])vm.runInContext(read(name),ctx);
+  const art=window.YunScenery;
+  const f={arena:{id:'liveArena',dataset:{}},settings:{dots:true},time:0,density:2,reduced:false};
+  const a={r:49,x:103,y:77},draw=()=>art.follower(f,a);
+  assert.equal(draw(),null);assert.equal(urls.length,0);
+  Object.assign(f.arena.dataset,{follower:'20',face:'bonds/i20'});
+  const first=draw();
+  assert.ok(first.x<a.x&&first.dots&&first.foot>0);
+  assert.match(urls[0],/dot\/c6\.webp/);assert.deepEqual(crop[0],[0,192,96,96]);
+  f.time=.6;const next=draw();
+  assert.equal(first.image,next.image);assert.notEqual(first.y,next.y);
+  assert.equal(crop.length,1);
+  f.reduced=true;const still=draw().y;f.time=1;assert.equal(draw().y,still);
+  f.settings.dots=false;const body=draw();
+  assert.notEqual(body.image,first.image);assert.match(urls[1],/bonds\/a20\.webp/);
+  f.settings.portraits=true;assert.equal(draw().foot,0);assert.equal(urls[2],'art/bonds/i20.webp');
+  Object.assign(f.arena.dataset,{follower:'0',face:'bonds/v20.87/i0'});
+  assert.ok(draw());assert.equal(urls[3],'art/bonds/v20.87/i0.webp');
+  f.arena.id='previewArena';assert.equal(draw(),null);
+  f.arena.id='liveArena';delete f.arena.dataset.follower;
+  assert.equal(draw(),null);assert.equal(urls.length,4);
+});

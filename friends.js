@@ -53,9 +53,13 @@ function create({G,read,travelPanel,travelScene,markSection,allyNeeds,btn,popup,
   // only the left panel of their atlas, independent of the dialogue mood.
   const editions={1:'v20.9',9:'v20.9',17:'v20.9',6:'v20.11',8:'v20.11',18:'v20.11',0:'v20.87',2:'v20.87',3:'v20.118',4:'v20.87',5:'v20.87',7:'v20.118',10:'v20.87',11:'v20.87',12:'v20.87',13:'v20.87',14:'v20.87',15:'v20.118',16:'v20.87',19:'v20.120'};
   const paintingDir=i=>editions[i]?base+editions[i]+'/':'';
+  function iconKey(i){
+    const folder=editions[i]?editions[i]+'/':'';
+    return folder||i===B.bambooId?'bonds/'+folder+'i'+i:'';
+  }
   function iconUrl(i){
-    const folder=paintingDir(i)||(i===B.bambooId?base:null);
-    return folder?folder+'i'+i+'.webp':'';
+    const key=iconKey(i);
+    return key?base+key.slice('bonds/'.length)+'.webp':'';
   }
   function thumb(i){
     if(i<0)return '<i class="sprite s0 yThumb"></i>';
@@ -2681,7 +2685,7 @@ function create({G,read,travelPanel,travelScene,markSection,allyNeeds,btn,popup,
   }
   const wall=root.YunWallUI?.({G,raidShell,read,btn,notify,safe,n,save,fxPrefs,wallAudio,thumb,team:()=>nav(3),hub:()=>nav(9),
     resume:()=>nav(7),refresh:(reset=false)=>{changed=true;draw(reset)},active:()=>page===10&&active()});
-  return {unread,start,home,worldHome,watchingWorld,atlasPerson,atlasInteract,handle,draw,leave,pulse,bamboo,showArrival,showAllyBreakthrough,wallPending,watchingDuo:()=>page===11&&duo?.presenting(),watchingWall:()=>page===10&&wall?.presenting()};
+  return {unread,start,home,worldHome,watchingWorld,iconKey,atlasPerson,atlasInteract,handle,draw,leave,pulse,bamboo,showArrival,showAllyBreakthrough,wallPending,watchingDuo:()=>page===11&&duo?.presenting(),watchingWall:()=>page===10&&wall?.presenting()};
 }
 root.YunFriends={create};
 })(window);

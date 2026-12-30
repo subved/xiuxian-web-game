@@ -162,7 +162,7 @@ function canPrefetch(){
   return !constrained()&&!(typeof document!=='undefined'&&document.hidden);
 }
 function sheetUrl(name){
-  if(spiritTile(name))return artBase+name+'.webp';
+  if(spiritTile(name)||/^bonds\/(?:v[\d.]+\/)?i\d+$/.test(name))return artBase+name+'.webp';
   const version=name.startsWith('dot/')?'v20.38':name.startsWith('entry-')?'v19.4':name.startsWith('bonds/')?'v17.0':/^(legends|duel)/.test(name)?'v14.5':name.startsWith('sword-')?'v14.4':'v14.3';
   return artBase+name+'.webp?v='+version;
 }
@@ -461,6 +461,42 @@ function anchor(host,selector,w,h,side){
   return {x:(a.left+a.width/2-rect.left)*w/rect.width,
           y:(a.top+a.height/2-rect.top)*h/rect.height,r:a.width*.5*w/rect.width};
 }
+// The follower is a spectator, separate from combat actors and pet effects.
+// One idle cel per arena, shared by Canvas and Pixi, even on auto-repeat.
+const followers=new WeakMap();
+function follower(f,a){
+  const {arena,settings:o,density:dpr=1}=f;
+  if(arena.id!=='liveArena'||arena.dataset.follower===undefined)return null;
+  const id=Number(arena.dataset.follower);
+  if(!Number.isInteger(id)||id<0||id>=21)return null;
+  const portrait=!!o.portraits,dots=!!o.dots&&!portrait;
+  const mode=portrait?'face':dots?'dot':'body';
+  let sprite=followers.get(arena);
+  if(!sprite||sprite.id!==id||sprite.mode!==mode){
+    const cell=dots?dotActor(id+2):null;
+    const name=portrait?arena.dataset.face:cell?.name||'bonds/a'+id;
+    if(!name)return null;
+    const img=sheet(name);
+    if(!img){
+      if(failures.has(name)&&!portrait)return follower({...f,settings:{...o,portraits:true,dots:false}},a);
+      return null;
+    }
+    const cols=portrait?1:cell?.cols||6;
+    const side=cell?.side||img.naturalWidth/cols;
+    const image=document.createElement('canvas');
+    image.width=image.height=side;
+    const g=image.getContext('2d');
+    if(!g)return null;
+    if(portrait)medallion(g,img,side,1,0,'#abdac8');
+    else paintCell(g,img,side,cols,(cell?.row||0)*cols,dots);
+    sprite={id,mode,image,dots};followers.set(arena,sprite);
+  }
+  const r=a.r,px=spritePx(r*(portrait?1.16:dots?1.72:1.88),dpr,dots?96:0);
+  const span=px/dpr,foot=a.y+r*.77;
+  const lift=portrait||o.eco||f.reduced?0:Math.sin(f.time*2.5+id)*r*.021;
+  const x=Math.max(span*(portrait?.53:.43),a.x-r*1.39);
+  return {image:sprite.image,dots,x,y:portrait?a.y-r*.13:foot-span*.435+lift,px,foot:portrait?0:foot};
+}
 function nativeBattle(g,f,a,b,clock){
   const {cue,frame,dx,dy,dash,fall,vanished,flash,ex,ey,enemyFrame,air,brace,reflected}=action(f,a,b);
   const t=f.reduced||f.settings.eco?0:clock;
@@ -486,6 +522,14 @@ function nativeBattle(g,f,a,b,clock){
     g.fillStyle=grad;g.fillRect(-s,-s,2*s,2*s);g.restore();
   };
   const x=a.x+dx,y=a.y+dy+(dots?(size-heroSpan)*.425:0);
+  const friend=follower(f,a);
+  if(friend){
+    if(friend.foot)shadow(friend.x,friend.foot,r*.85);
+    g.save();
+    const side=place(friend.x,friend.y,friend.px/dpr);
+    g.imageSmoothingEnabled=!friend.dots;
+    g.drawImage(friend.image,0,0,side,side);g.restore();
+  }
   shadow(x,a.y+r*1.12,r*1.24);g.globalAlpha=1-vanished;shadow(ex,b.y+b.r*1.1,b.r*(1.19-.35*air));g.globalAlpha=1;
   seal(g,x,a.y+r*1.08,r*(.98+.035*sin(t*2)),t,female?'#ffcdde':'#a8ffdf',.155);
   if(charge||brace>.1)seal(g,ex,b.y+b.r*1.04,b.r*(.76+.24*brace),t,'#ff8258',.19);
@@ -802,5 +846,5 @@ function start(read,sample=()=>{}){
   requestAnimationFrame(loop);
   return {inhale(){data.tap=performance.now()}};
 }
-root.YunScenery={start,warm,canPrefetch,backdrop,entryRoster,sheet,failed:name=>failures.has(name),usage,revision,install,ready,battleDpr,heroSheet,faceSheet,bladeTip,paintHero,monsterDeck,dotSizes,dotActor,sheetUrl,dotEnemy,dotSpans,spritePx,monsterCellSize,paintMonster,beat,strike,action,anchor,landscape,weatherAt,seal,halo,bolt,adept,spiritImage,circle,line,leaf,temple};
+root.YunScenery={start,warm,canPrefetch,backdrop,entryRoster,sheet,failed:name=>failures.has(name),usage,revision,install,ready,battleDpr,heroSheet,faceSheet,bladeTip,paintHero,monsterDeck,dotSizes,dotActor,sheetUrl,dotEnemy,dotSpans,spritePx,monsterCellSize,paintMonster,beat,strike,action,anchor,follower,landscape,weatherAt,seal,halo,bolt,adept,spiritImage,circle,line,leaf,temple};
 })(typeof window==='undefined'?module.exports:window);

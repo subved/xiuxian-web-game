@@ -2,7 +2,7 @@
 (function() {
   "use strict";
   const scope = globalThis;
-  scope.importScripts("treasures.js?v=v20.150", "paths.js?v=v20.150", "road.js?v=v20.150", "dungeon.js?v=v20.150", "bonds.js?v=v20.150", "wild-combat.js?v=v20.150", "wild.js?v=v20.150", "furnace.js?v=v20.150", "duo-training.js?v=v20.150", "duo-atlas.js?v=v20.150", "duo.js?v=v20.150", "duo-stories.js?v=v20.150", "duo-events.js?v=v20.150", "world.js?v=v20.150");
+  scope.importScripts("treasures.js?v=v20.151", "paths.js?v=v20.151", "road.js?v=v20.151", "dungeon.js?v=v20.151", "bonds.js?v=v20.151", "wild-combat.js?v=v20.151", "wild.js?v=v20.151", "furnace.js?v=v20.151", "duo-training.js?v=v20.151", "duo-atlas.js?v=v20.151", "duo.js?v=v20.151", "duo-stories.js?v=v20.151", "duo-events.js?v=v20.151", "world.js?v=v20.151");
   scope.onmessage = ({ data }) => {
     try {
       const { state, now, offline } = data;

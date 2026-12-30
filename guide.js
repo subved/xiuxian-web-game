@@ -319,6 +319,9 @@ window.YunGuide=function({G,s,n},topic){
 
 // Newest first. Keep these player-facing notes in the client pack, outside the save and the launch script.
 window.YunGuide.releases=[
+  ['20.151','随行道友现身',
+    '普通秘境观战时，随行道友会站在主角身后，显示姓名。点阵、全身和头像三种画面均跟随设置。道友在同行奇遇中参战，普通秘境仍由主角和灵宠战斗。',
+    '洞府设置保留当前版本号，去掉旧版标题。'],
   ['20.150','仙途同行',
     '十境同游融入历练，取消组队里的独立入口。在历练邀请一位道友，重游秘境时会自动遇见奇遇、远征、追猎和隐首。离线照常记录。',
     '21 位道友各有三幕个人故事，在心愿地随行可触发。历练可直接翻阅地方志和战报，仙缘可安排独立历练。保留原有神兵、收藏与进度。'],

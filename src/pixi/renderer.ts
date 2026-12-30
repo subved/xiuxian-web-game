@@ -110,6 +110,8 @@ export const createBattle:Factory=async (art,onLoss)=>{
     grad.addColorStop(0,'#031220cf');grad.addColorStop(1,'#03122000');
     g.fillStyle=grad;g.fillRect(0,0,96,96);
   }));
+  const companionShadow=add(shade),companion=add();
+  let companionImage:HTMLCanvasElement|undefined;
   const ground=add(shade),base=add(shade),ring=add(seal),warning=add(seal);
   const halo=add(orb),echoes=[add(),add()],hero=add(),enemy=add(),edge=add(star);
   const sparks=Array.from({length:32},()=>add(sliver));
@@ -137,6 +139,7 @@ export const createBattle:Factory=async (art,onLoss)=>{
   let inParty=false;
   function release(){
     group.release();inParty=false;
+    free(companion);companionImage=undefined;
     clearPoses();free(scene);clearMonster();room='';
     cast=lastHost=undefined;
   }
@@ -225,6 +228,19 @@ export const createBattle:Factory=async (art,onLoss)=>{
     const charge=arena.classList.contains('danger');
     const size=b.r*(portraits?2:boss?2.32:2.04),enemyPx=dotsPx?.foe??Math.round(size*dpr);
     const center=(portraits?ey:ey+b.r*1.1-(dots?enemyPx/dpr*.45:size*.48))-vanished*b.r*.52;
+    const friend=art.follower(f,a);
+    if(friend?.image!==companionImage){
+      free(companion);companionImage=friend?.image;
+      if(friend){
+        companion.texture=Texture.from(friend.image,true);
+        if(friend.dots)companion.texture.source.scaleMode='nearest';
+      }
+    }
+    companion.visible=!!friend;companionShadow.visible=!!friend?.foot;
+    if(friend){
+      if(friend.foot)position(companionShadow,friend.x,friend.foot,r*1.7,1,0,.17);
+      place(companion,friend.x,friend.y,friend.px,dpr,1);
+    }
     position(ground,u,a.y+r*1.12,r*2.48,1,0,.17);
     position(base,ex,b.y+b.r*1.10,b.r*(2.42-elevation*.55),(1-elevation*.69)*(1-vanished),0,.17);
     ring.tint=female?0xffd2e6:0xb8fff2;
@@ -288,7 +304,7 @@ export const createBattle:Factory=async (art,onLoss)=>{
   return {canvas,version:'WebGL '+renderer.context.webGLVersion,draw:paint,cast:e=>{cast=e},
     bytes(){
       // Count unique live scene textures, leaving backend overhead out of the estimate.
-      const set=new Set([...shared,...poses.values(),...monsterPoses.values(),scene.texture]);
+      const set=new Set([...shared,...poses.values(),...monsterPoses.values(),scene.texture,companion.texture]);
       set.delete(Texture.EMPTY);
       let total=group.bytes();for(const t of set)total+=4*t.width*t.height;
       return total;

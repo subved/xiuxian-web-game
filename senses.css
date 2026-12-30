@@ -264,6 +264,19 @@ body[data-motion=eco] #vista,body[data-motion=eco] .homeRelic{animation:none!imp
 .arena[data-hero-ready] .unit:not(.enemy)>.rim,.arena[data-portrait] .unit.enemy>.rim{visibility:hidden}
 .arena[data-hero-ready] .unit:not(.enemy) .summonLight,.arena[data-portrait] .enemy .summonLight{display:none}
 .arena[data-portrait] .unit.enemy>.rim>.beast{animation:none}
+/* Keep the rear rank clear of the hero, the pet and the central turn marker. */
+#liveArena[data-follower] #playerUnit>.rim{left:min(13%,calc(var(--size-actor) * .17))}
+#liveArena .battleFollower{
+  position:absolute;left:6px;top:6px;display:flex;align-items:center;gap:4px;padding:3px 7px 3px 4px;
+  border:1px solid #bcd9be66;border-radius:6px;background:#0d2a32d9;color:#fff5d8;
+  font:600 clamp(12px,3.3vw,14px)/1.2 var(--serif);pointer-events:none;white-space:nowrap
+}
+#liveArena .battleFollower small{font:500 11px/1.45 var(--serif);color:#a3f4da;padding:0 3px;background:#39796773;border-radius:3px}
+#liveArena.enterBoss .battleFollower{visibility:hidden}
+@media(max-width:360px),(max-height:550px) and (orientation:landscape){
+  #liveArena .battleFollower{left:4px;gap:3px;padding:2px 4px;font-size:12px}
+  #liveArena .battleFollower small{padding:0 2px}
+}
 #liveArena .clash{
   position:absolute;top:6px;left:50%;transform:translateX(-50%);
   min-width:86px;width:max-content;max-width:100%;white-space:nowrap;pointer-events:none;

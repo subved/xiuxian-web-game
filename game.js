@@ -1287,7 +1287,8 @@ function battle(reset,inferno){
     '敌技 · '+G.moveFor(b)[0]+'　'+(b.fighter.active.map(id=>G.spells[id].name).join(' · ')||'普攻');
   // The sheet owns the layout. Keep both canvases, input focus and scroll
   // across turns, kills, boss arrivals and automatic route restarts.
-  const key=[b.z,b.tier,b.tower,b.trial,b.vow,pet,s.lv<12].join('/');
+  const follower=single?-1:G.Atlas.follow(s);
+  const key=[b.z,b.tier,b.tower,b.trial,b.vow,pet,s.lv<12,follower].join('/');
   const sheet=$('sheet');
   if(reset||!$('liveArena')||$('liveArena').dataset.room!==key){
     const top=reset?0:sheet.scrollTop;
@@ -1295,7 +1296,8 @@ function battle(reset,inferno){
     sheet.innerHTML=panel(title,`<div class="bar"><span class="gold" id="fightNode"></span><span id="fightGoal"></span><small id="fightSpeed" class="jade"></small></div>
       ${!single&&s.lv<12?'<div id="openingGuide" class="openingGuide"><strong id="guideRank"></strong><span id="guideTime"></span><span id="guideAction"></span></div>':''}
       ${single?'':progressTrack(b,z)}
-      <div id="liveArena" data-room="${key}" class="arena" style="--color:${z.color}">
+      <div id="liveArena" data-room="${key}" class="arena" style="--color:${z.color}"${follower<0?'':` data-follower="${follower}" data-face="${Y.iconKey(follower)}"`}>
+        ${follower<0?'':`<span class="battleFollower"><small>随行</small>${G.Bonds.roster[follower].name}</span>`}
         ${FX?.arena(z.i)||''}
         <div class="unit" id="playerUnit"><div class="rim">${battleFigure()}</div>${pet>=0?'<div class="battlePet" data-pet="'+pet+'"'+(b.fighter.kit.wild?' data-wild="'+b.fighter.kit.wild.mob+'"':'')+' title="'+J.petName(pet)+'">'+J.buddyPic(pet)+'</div>':''}<strong id="fighterName"></strong>${hpbar('player')}</div>
         <div class="clash">${icon(5)}<small id="turnName"></small></div>
@@ -1970,7 +1972,7 @@ function settings(){
   const choices=Object.entries(G.Bonds.romanceTargets).map(([value,label])=>
     `<button data-a="romanceTarget" data-id="${value}" aria-pressed="${s.romanceTarget===value}">${label}</button>`
   ).join('');
-  popup('洞府设置',`<div class="avHead"><small>${testing?'PixiJS 试玩':'仙府英姿'} · V${document.documentElement.dataset.version}</small><strong>声画与观想</strong></div>
+  popup('洞府设置',`<div class="avHead"><small>${testing?'PixiJS 试玩 · ':''}V${document.documentElement.dataset.version}</small><strong>声画与观想</strong></div>
     ${testing?'<div class="rule"><span>独立试玩存档</span>'+btn('trial-report','查看试玩报告','link')+'</div>':''}
     <div class="avMenu">${btn('fx-sound',ico(s.quiet?'mute':'audio')+'音乐与音效','avCell') }${btn('fx-graphic',ico('cog')+'画质与省电','avCell')}
     ${btn('fx-show',ico('sword')+'演武观景','avCell') }${btn('fx-gallery',ico('lotus')+'破境回顾','avCell')}</div>
