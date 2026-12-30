@@ -236,8 +236,56 @@
     };
   }
 
+  // Only read existing counters. Visiting the map must never seed a ledger, collect or spend.
+  function outings(G,s){
+    const B=G.Bonds,X=G.X,A=G.Atlas,V=G.Voyage,day=B.bossDay(s);
+    const party=s.bonds?.party??[],raid=s.bonds?.raid,family=B.raidFor(raid)?.family;
+    const battle=raid?.status?'查看战报':'继续战斗';
+    const hunt=s.bonds?.hunts?.day===day?s.bonds.hunts:null;
+    const star=B.stars[family==='star'?raid.target:B.huntId(day)].name;
+    const wall=B.wallInfo(s,G),gate=B.wallGates[wall.gate];
+    const wild=G.Wild.read(s).active;
+    const entries=[];
+    const add=(place,name,hint,action,id=0,group='百业')=>entries.push({place,name,hint,action,id,group});
+    const hall='历练';
+    add('q','仙盟组队','出战 '+(party.length+1)+' / '+B.raidFormat.max+' 人','y-page',3,hall);
+    add('h','世界首领',family==='world'?battle:s.lv<B.bossLevel(B.worldIds[0])?'筑基期开启':
+      '今日剩 '+B.worldRemaining(s)+' / '+B.worldLimit+' 次','y-world',0,hall);
+    add('u','七宿悬赏',star+' · '+(family==='star'?battle:s.lv<9?'筑基期开启':
+      hunt?.best>=.5?'宝匣已领':hunt?.best?'最高 '+Math.floor(hunt.best*100)+'%':'今日未战'),'y-starHunt',8,hall);
+    add('wall','剑气长城',wall.running?'守城中 · 第 '+(wall.step+1)+' 轮':wall.pending?'查看战报':
+      wall.locked||gate+' · '+(wall.moon?'本周已守成':'本周待守'),'y-page',10,hall);
+    add('p','十境同游',s.clears[1]?'已开 '+G.zones.filter((_,i)=>V.knownZone(s,i)).length+' 境':'首通寒月洞开启','y-duo',0,hall);
+    add('t','通天塔',s.paths.floor===X.maxFloor?'已登顶':'已过 '+s.paths.floor+' / '+X.maxFloor+' 层','x-go',8,hall);
+    add(wild?'z'+wild.z:'z0','放虎归山',wild?G.beasts[wild.mob]+' · '+
+      (wild.phase==='lost'?'战败求援':wild.phase==='away'?'外出历练':'等待回信'):'查看妖兽传书','wild',0,hall);
+    add('v','洞府经营','建筑共 '+s.paths.build.reduce((a,v)=>a+v,0)+' 级','x-go',1);
+    add('m','坊市','今日还可换 '+X.allowance(s).left+' 灵石','x-go',10);
+    add('w','炼器坊','玄铁 '+s.paths.iron,'x-forgeTab',0);
+    add('a','丹房','灵草 '+s.paths.herbs,'pills');
+    add('b','法宝',X.readyTreasure(s)>=0?'有法宝待领取':'寻宝与培养','x-go',3);
+    add('f','灵宠','已结契 '+s.paths.pets.filter(Boolean).length+' 只','x-go',2);
+    for(const [i,c] of G.schools.entries()){
+      const current=s.sect===i;
+      const notes=current?X.ranks[s.paths.rank[i]]+' · 贡献 '+s.paths.merit[i]:
+        c.skill+'资质 '+s.fate.apt[i]+' · 已学 '+G.schoolArts[i].filter(sp=>s.known[sp.id]).length+'/5';
+      add('s'+i,current?'本门功法':s.sect<0?'查看师承':'查看与转宗',notes,'school',i,'仙门');
+      if(current)add('s'+i,'宗门事务',notes,'x-go',7,'本门');
+    }
+    const zones=G.zones.map((zone,i)=>{
+      const info=A.survey(s,i),cleared=!!s.clears[i],lock=G.lock(s,i,0);
+      const letter=wild?.z===i&&wild.phase!=='away';
+      const tag=info.reward?'待领':letter?'传书':!cleared&&!lock?'未通':info.fast?'双倍':
+        info.event?'异象':info.ready&&!info.claimed?'隐首':'';
+      const pets=X.pets.filter(p=>p.z===i).map(p=>G.beasts[p.mob]);
+      return {...info,tag,pets,duo:V.knownZone(s,i),cleared,lock,letter,
+        active:!!s.run&&G.isDungeon(s.run)&&s.run.z===i,place:'z'+i};
+    });
+    return {entries,zones};
+  }
+
   const travel={epoch,periodSeconds,restSeconds,characters};
-  const api={world:'云岫界',size:[1536,1024],sites,edges,travel,atTime};
+  const api={world:'云岫界',size:[1536,1024],sites,edges,travel,atTime,outings};
   if(typeof module!=='undefined'&&module.exports)module.exports=api;
   else root.YunAtlasData=api;
 })(globalThis);

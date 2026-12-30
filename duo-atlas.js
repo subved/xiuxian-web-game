@@ -325,6 +325,15 @@ function nextHint(m,z,t){
   if(k<0)return '全境已收录';
   return tag(k)+' '+m.mins[k]+' / '+limit(m,k)+' 分钟'+(fast(sky,k)?' · 双倍':'');
 }
+// Read-only outlook for 山河图. Do not create a ledger or move the reader's cursor.
+function survey(s,z){
+  if(!bounded(z,9))return null;
+  const m=s.duo?.atlas?.maps[z]??createMap(),pct=progress(s,z),sky=weather(z,s.clock);
+  const k=pct?target(m,sky):-1;
+  return {pct,sky:book[z].sky[sky.sky],event:sky.event,boss:book[z].boss,rare:rare(m),
+    ready:rare(m)===4,claimed:!!m.claim,reward:m.duo&&!m.claim,
+    fast:k>=0&&fast(sky,k),hint:pct?nextHint(m,z,s.clock):'首通后重游可寻踪'};
+}
 function drawer(name,body,key=name){
   return '<details class="duoFold duoMore" data-fold="atlas-'+key+'"><summary>'+name+'</summary><div>'+body+'</div></details>';
 }
@@ -650,7 +659,7 @@ function handle(s,action,id,c={}){
   return true;
 }
 const api={init,begin,clear,tick,migrate,valid,validate:valid,render,handle,book,follow,wish,open,settle,progress,
-  promises,weather,claim,estate,petStyle};
+  promises,weather,survey,claim,estate,petStyle};
 root.YunAtlas=api;
 if(typeof module!=='undefined'&&module.exports)module.exports=api;
 })(globalThis);

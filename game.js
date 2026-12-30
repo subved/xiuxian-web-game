@@ -313,7 +313,7 @@ function forgeNotice({success,picture,caption,name,level,pity,misses,stat,oldVal
 }
 const R=G.Road,X=G.X;
 let J,W,FX,Y,menu,pages,dan;
-let atlas,atlasLoading,atlasHost,atlasTarget=-1,atlasBack='bonds';
+let atlas,atlasLoading,atlasHost,atlasTarget=-1,atlasBack='bonds',atlasTrail;
 function loadAtlas(){
   if(atlasLoading)return atlasLoading;
   const urls=document.querySelector('meta[name=atlas]').content.split(/\s+/);
@@ -326,7 +326,7 @@ function loadAtlas(){
     script.onerror=()=>{script.remove();reject(new Error('山河图资源加载失败'))};
     document.head.appendChild(script);
   }))).then(()=>{
-    if(!window.YunAtlas||!window.YunAtlasData)throw new Error('山河图尚未就绪');
+    if(!window.YunWorldMap||!window.YunAtlasData)throw new Error('山河图尚未就绪');
     return {skin:base+skin,base};
   }).catch(e=>{atlasLoading=null;throw e});
   return atlasLoading;
@@ -346,7 +346,8 @@ function drawAtlas(){
   const host=atlasHost=$('atlasRoot');
   loadAtlas().then(({skin,base})=>{
     if(view!=='atlas'||atlasHost!==host)return;
-    atlas=window.YunAtlas.mount(host,{G,read:()=>s,person:i=>Y.atlasPerson(i),skin,base,focus:atlasTarget});
+    atlas=window.YunWorldMap.mount(host,{G,read:()=>s,person:i=>Y.atlasPerson(i),skin,base,
+      focus:atlasTarget,restore:atlasTrail?.state});
   }).catch(err=>{
     if(view!=='atlas'||atlasHost!==host)return;
     console.error(err);
@@ -560,6 +561,7 @@ function openView(which,sub=0){
   dan?.cancel();
   close();
   if(view==='atlas')leaveAtlas();
+  if(which==='home'||atlasTrail?.role!==s)atlasTrail=null;
   if(view==='bonds'&&which!=='bonds')Y?.leave(true);
   $('sheet').classList.toggle('bondSheet',which==='bonds');
   if(which==='travel'&&view!=='travel')chapter=Number((s.run?.z??s.result?.z??(G.lock(s,6)?0:6))>=6);
@@ -582,6 +584,9 @@ function openView(which,sub=0){
   drawHUD();
 }
 function panel(title,inner,extra='',topic='',left='',back=''){
+  if(atlasTrail?.role===s&&view!=='atlas'&&!left&&view!=='zones'&&view!=='travel'){
+    back=btn('atlasResume','‹ 山河图','partyBack atlasReturn');
+  }
   const help=topic?`<button class="panelHelp" data-a="guide" data-id="${topic}" aria-label="${title}玩法介绍">${ico('log')}玩法</button>`:left;
   return `<div class="panelTitle${back?' hasPartyBack':''}">${back}${help}<span class="orn"></span><h2>${title}</h2><span class="orn mirror"></span><button aria-label="回到洞府" class="cross" data-a="home">${ico('close')}</button></div><div class="content ${extra}">${inner}</div>`;
 }
@@ -2032,9 +2037,14 @@ function act(a,id,target){
   if(!browse.has(a))gearHint=null;
   if(a.startsWith('cloud-'))return cloud?.handle(a.slice(6),id);
   if(a.startsWith('y-'))return Y?.handle(a.slice(2),id,target);
+  if(a==='atlasResume'&&atlasTrail?.role===s){
+    atlasTarget=-1;
+    return openView('atlas');
+  }
   if(a==='atlas'||a==='atlasRetry'){
     if(!Y)return;
     if(a==='atlas'){
+      atlasTrail=null;
       atlasBack=view==='journey'?'journey':'bonds';
       atlasTarget=target.dataset.id!==''&&target.dataset.id!=null&&Number.isInteger(id)?id:-1;
     }
@@ -2446,7 +2456,7 @@ function update(offline=away){
 }
 // Time, loot and lifecycle checkpoints live in update/save. Only pure UI commands
 // may omit the second write. New actions are persistent by default.
-const browse=new Set(('atlas atlasRetry recycle recycleRule oneRecycle home zones travel adventure party journey bag spells pills sect close guide task taskTab taskList taskBack settings releaseNotes supportAuthor loadReport profile aptInfo refine fateCancel realms road rates fx-forgeWin fx-forgeFail fx-forgeReady fx-forgeFull '+
+const browse=new Set(('atlas atlasRetry atlasResume recycle recycleRule oneRecycle home zones travel adventure party journey bag spells pills sect close guide task taskTab taskList taskBack settings releaseNotes supportAuthor loadReport profile aptInfo refine fateCancel realms road rates fx-forgeWin fx-forgeFail fx-forgeReady fx-forgeFull '+
   'heartToggle heartPreview pillTab battleDoses askCraft x-askBrew x-attune x-exchange x-donate x-orderSize filter collection plans cores zone bagPage detail gearPlan vault relicGuide relicJump mode import export raw-main raw-back new-save '+
   'sealPick sealPickAgain fx-elements fx-artReplay fx-artSection fx-artPick '+
   'y-gallery y-enlarge y-browse y-whispers y-whisper y-whisperReply y-heart y-heartEnter y-heartChoice y-heartAgain y-read y-extra y-archive y-tab y-close y-intro y-introReply '+
@@ -2481,6 +2491,9 @@ document.addEventListener('click',evt=>{
     return;
   }
   update();if(replayQueue.length||b.disabled)return;
+  if(b.closest('#nav')||view==='atlas'&&b.closest('.panelTitle'))atlasTrail=null;
+  else if(view==='atlas'&&evt.target===atlasHost&&atlas&&b.dataset.a!=='atlasRetry')
+    atlasTrail={role:s,state:atlas.snapshot()};
   const from=s.lv,gods=G.divineCount(s),pre=FX?.before(b.dataset.a);act(b.dataset.a,Number(b.dataset.id),b);
   if(b.dataset.a==='x-huntForge'||b.dataset.a==='y-claimStar'||b.dataset.a.startsWith('wild-'))announceGod(gods);
   if(b.dataset.a!=='acceptImport'){FX?.advance(pre);announce(from)}

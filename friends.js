@@ -2252,10 +2252,35 @@ function create({G,read,travelPanel,travelScene,markSection,allyNeeds,btn,popup,
       if(scene&&s.clears[scene.zone])actions.push({key:'intro',label:p.arrival?'阅读初遇':'重温初遇'});
     }else if(ready)actions.push({key:'meet',label:'结识'});
     actions.push({key:'profile',label:'查看档案'});
-    return {name:r.name,portrait:iconUrl(i),known:!!p,points:p?.points??0,status,actions};
+    const journeys=[];
+    if(p){
+      journeys.push({key:'follow',label:G.Atlas.follow(s)===i?'随行中':'随行心愿'});
+      if(G.Voyage.eligible(s,i)){
+        if(G.Voyage.furthest(s)>=0)journeys.push({key:'voyage',label:'邀约同游'});
+        if(s.bonds.party.includes(i))journeys.push({key:'member',label:'已在队中'});
+        else if(s.bonds.party.length<B.raidFormat.max-1)journeys.push({key:'invite',label:'加入队伍'});
+        else journeys.push({key:'team',label:'队伍已满'});
+      }
+    }
+    return {name:r.name,portrait:iconUrl(i),known:!!p,points:p?.points??0,status,actions,journeys,
+      unlock:!p&&scene?scene.zone:null};
   }
   function atlasInteract(i,key){
-    if(document.getElementById('popup')?.open||!atlasPerson(i)?.actions.some(a=>a.key===key))return;
+    if(document.getElementById('popup')?.open)return;
+    if(key==='journal'||key==='depart'){
+      if(!Number.isInteger(i)||!G.zones[i]||key==='depart'&&!G.Voyage.knownZone(read(),i))return;
+      nav(11);return duo?.start(key==='journal'?2:0,{zone:i});
+    }
+    const card=atlasPerson(i);
+    if(!card||![...card.actions,...card.journeys].some(a=>a.key===key))return;
+    if(key==='follow'||key==='voyage'){
+      nav(11);return duo?.start(key==='follow'?2:0,{buddy:i});
+    }
+    if(key==='invite')return handle('join',i);
+    if(key==='member'||key==='team'){
+      if(key==='member')focusedMember=i;
+      return nav(3);
+    }
     if(key==='profile')return person(i);
     if(key==='intro')return i===B.bambooId?bamboo(true):firstMeeting(i);
     // Use the profile's reply and relationship checks regardless of where the

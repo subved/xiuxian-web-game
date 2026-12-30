@@ -1494,3 +1494,8 @@ dialog[data-page=fateChoice] .birthTop{gap:14px}
 .atlasWait{padding:45px 0;text-align:center}
 .marketEntry+.atlasEntry{margin:clamp(6px,1dvh,10px) 0 0;flex-wrap:wrap}.atlasEntry span:last-child{font-size:.9rem;margin-left:auto}
 @media(max-width:465px){.atlasSheet>.panelTitle .orn{display:none}.atlasSheet>.panelTitle{height:41px}.atlasSheet>.panelTitle h2{font-size:18px}}
+.sheet>.panelTitle .atlasReturn{position:absolute;left:4px;min-height:38px;padding:0 6px;font-size:14px;color:#ffe8b8}
+.sheet>.panelTitle .atlasReturn+.panelHelp{left:auto;right:42px;padding:0 5px}
+.atlasReturn+.panelHelp .ico{display:none}
+@media(max-width:510px){.atlasReturn~.orn{display:none}.sheet>.panelTitle .atlasReturn~h2{font-size:18px;letter-spacing:.06em}}
+@media(max-width:365px){.sheet>.panelTitle .atlasReturn{left:0;font-size:13px}.sheet>.panelTitle .atlasReturn~h2{font-size:16px;letter-spacing:0}}

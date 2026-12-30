@@ -109,3 +109,97 @@ test('地图首次交谈异步取回话题，不重复加好感，也不覆盖�
     assert.equal(p.state().bonds.people[0].points,points);assert.equal(p.state().bonds.people[0].talks,1);
   }
 });
+
+const {outings,sites}=require(path.join(base,'atlas-data.js'));
+function travelers(){
+  const s=role(80);s.clears.fill(1);
+  B.catchUpMeetings(s);delete s.bonds.bambooPending;
+  for(let i=0;i<5;i++){
+    B.meet(s,i);Object.assign(s.bonds.people[i],{points:250,chapter:3});
+  }
+  return s;
+}
+test('问路只读新旧存档，首通、仙门、今日次数和妖兽来信映射到真实地点',()=>{
+  for(const s of [role(0),travelers()]){
+    const before=structuredClone(s),{entries,zones}=outings(G,s);
+    assert.deepEqual(s,before);
+    assert.equal(entries.length,13+G.schools.length);
+    assert.ok(entries.every(e=>sites[e.place]&&!/undefined|NaN/.test(e.hint)));
+    assert.equal(zones.length,G.zones.length);
+    for(const [i,z] of zones.entries()){
+      assert.equal(sites[z.place].name,G.zones[i].name);
+      assert.equal(z.duo,G.Voyage.knownZone(s,i));
+      assert.equal(z.pct,G.Atlas.progress(s,i));
+      assert.equal(z.lock,G.lock(s,i,0));
+    }
+    if(!s.lv)assert.deepEqual(zones.filter(z=>z.tag==='未通').map(z=>z.place),['z0']);
+  }
+  const s=travelers(),day=B.bossDay(s);
+  s.sect=2;s.paths.merit[2]=123;
+  Object.assign(s.bonds,{worldDay:day,worldUsed:2,hunts:{day,best:.5}});
+  const beast=G.Wild.catalog.find(x=>x.z===4);
+  s.wild={...G.Wild.init(),active:{z:4,mob:beast.mob,phase:'lost'}};
+  const before=structuredClone(s),plan=outings(G,s),at=k=>plan.entries.find(e=>e.place===k).hint;
+  assert.match(at('h'),/1 \/ 3/);assert.match(at('u'),/宝匣已领/);
+  assert.match(at('s2'),/贡献 123/);assert.match(at('z4'),/战败求援/);
+  assert.equal(plan.entries.filter(e=>e.name==='宗门事务').length,1);
+  assert.equal(plan.zones[4].tag,'传书');
+  assert.deepEqual(s,before);
+  s.clock+=86400000;
+  const next=outings(G,s).entries;
+  assert.match(next.find(e=>e.place==='h').hint,/3 \/ 3/);
+  assert.match(next.find(e=>e.place==='u').hint,/今日未战/);
+});
+
+test('问路沿用地方志真实目标，异象不加速第一只稀有或最后的隐首观察',()=>{
+  const s=travelers();s.clock=Date.UTC(2026,11,30,4);
+  const z=outings(G,s).zones.findIndex(m=>m.event);
+  assert.ok(z>=0);
+  const peek=()=>outings(G,s).zones[z];
+  assert.equal(peek().fast,false);assert.match(peek().hint,/30 分钟/);
+  G.Atlas.handle(s,'map',z);
+  const m=s.duo.atlas.maps[z];
+  m.found=1;m.focus=1;
+  assert.equal(peek().tag,'双倍');assert.match(peek().hint,/60 分钟.*双倍/);
+  m.found=511;m.focus=9;
+  assert.equal(peek().fast,false);assert.match(peek().hint,/120 分钟/);
+  assert.equal(peek().ready,true);
+  m.duo=true;const before=structuredClone(s);
+  assert.equal(peek().tag,'待领');assert.deepEqual(s,before);
+  m.claim=1;assert.equal(peek().reward,false);assert.equal(peek().claimed,true);
+  assert.equal(G.Atlas.survey(s,10),null);
+});
+
+test('地图入队须满足挚友条件，重复点击不撤人，满队不顶替',()=>{
+  const s=travelers(),app=bridge(s),actions=i=>app.atlasPerson(i).journeys.map(a=>a.key);
+  Object.assign(s.bonds.people[0],{points:199});
+  assert.ok(!actions(0).includes('invite'));assert.ok(!actions(0).includes('voyage'));
+  s.bonds.people[0].points=200;s.bonds.people[0].chapter=2;
+  assert.ok(!actions(0).includes('invite'));
+  s.bonds.people[0].chapter=3;
+  assert.ok(actions(0).includes('invite'));
+  const p=ui(slot(s));
+  for(let i=0;i<4;i++){press(p,i,'invite');press(p,i,'invite')}
+  assert.deepEqual(p.state().bonds.party,[0,1,2,3]);
+  press(p,4,'invite');assert.deepEqual(p.state().bonds.party,[0,1,2,3]);
+  assert.equal(bridge(role(0)).atlasPerson(20).unlock,0);
+});
+
+test('地图预选同游与心愿地只改当前视图，不更换随行、不覆盖常用方案、不启动战斗',()=>{
+  const s=travelers();
+  G.Atlas.handle(s,'join',0);
+  G.Voyage.remember(s,G.Voyage.prepare(G,s,{zone:2,buddy:0}));
+  const p=ui(slot(s)),before=p.state(),pick=q=>p.document.querySelector('#sheet '+q);
+  press(p,1,'follow');assert.match(pick('.daAtlas').textContent,new RegExp(G.Training.wishes[1].wish));
+  press(p,4,'journal');assert.ok(pick('.daAtlas').textContent.includes(G.zones[4].name));
+  press(p,3,'depart');assert.equal(pick('.duoMaps .sel').dataset.id,'3');
+  press(p,1,'voyage');assert.equal(pick('.duoCompanion b').textContent,B.roster[1].name);
+  const after=p.state();
+  assert.deepEqual(after.duo.voyages,before.duo.voyages);
+  assert.equal(G.Atlas.follow(after),0);
+  assert.deepEqual(after.run,before.run);
+  assert.equal(after.stones,before.stones);
+  const fresh=ui(slot(role(0)));
+  for(const z of [-1,1,9,10,2.5])press(fresh,z,'depart');
+  assert.equal(fresh.document.querySelector('.duoMaps'),null);
+});

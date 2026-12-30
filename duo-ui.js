@@ -24,7 +24,17 @@ function create(ui){
     if(to==='training'&&Number.isInteger(opts.buddy))T.focus(read(),opts.buddy);
     if(to==='atlas'&&Number.isInteger(opts.buddy))A.handle(read(),'person',opts.buddy);
   }
-  function start(id){owner=read().created;handle('tab',tabs[id]?id:0)}
+  function start(id,source){
+    const s=read();
+    owner=s.created;
+    if(!source)return handle('tab',tabs[id]?id:0);
+    // Preview a destination or companion without changing saved expedition settings.
+    if(id===2){
+      go('atlas');
+      A.handle(s,source.buddy===undefined?'map':'person',source.buddy??source.zone);
+    }else go('run',source);
+    refresh(true);
+  }
   function leave(){clearStage();field=sequence=undefined;view='';opened=undefined;draft=null;previousPlan=undefined;part='';tab='run'}
   function ctx(key){
     return {...ui,go,bridgeLetter,act:(k,...args)=>btn(key+'-'+k,...args)};

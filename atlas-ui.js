@@ -1,7 +1,7 @@
 /* 山河图 is loaded only when opened. Keep the map and its timers scoped to a single visit. */
 (function(root){
 'use strict';
-function mount(host,{G,read,person,skin,base,focus}){
+function mount(host,{G,read,person,skin,base,focus,restore}){
 const D=root.YunAtlasData,container=host.closest('#sheet'),dom=host.attachShadow({mode:'open'});
 let dead=false;
 const dispose=[];
@@ -11,7 +11,7 @@ function listen(target,type,fn){
 }
 host.replaceChildren();
 dom.innerHTML=`<main>
-<header><nav id="tabs"></nav></header>
+<header><nav id="tabs"></nav><button id="ask" data-do="ask" aria-haspopup="dialog">问路</button></header>
 <div class="layout">
 <div class="clip">
 <div id="traveltools"><button data-live="list" id="seek"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><circle cx="10" cy="10" r="7"/><path d="M15 15L22 22"/></svg>寻人 · 21 位</button><span id="liveCount"></span><div id="space"></div><span id="timewrap"><span id="mode">北京时间</span><span id="clock"></span></span><button id="switchPeople" data-live="off">隐藏头像</button></div>
@@ -21,7 +21,13 @@ dom.innerHTML=`<main>
 <div id="legend"></div><div id="jump" aria-label="十境定位"></div><details id="directory"><summary>按地名查找</summary><div id="list"></div></details></div>
 <div id="side"><aside id="info" aria-live="polite"></aside></div>
 </div>
-<dialog id="finder" aria-label="仙缘行踪"><article>
+<dialog id="ways" aria-label="山河问路"><article>
+<div class="line"><h2>山河问路</h2><button data-do="cancelWays" autofocus>返回地图</button></div>
+<p>选地点看路线，再点玩法按钮进入。问路不消耗次数。</p>
+<input type="search" autocomplete="off" id="query" placeholder="搜玩法、地名、灵宠或隐首" aria-label="查找玩法或地点">
+<div id="paths"></div>
+</article></dialog>
+<dialog id="finder"  aria-label="仙缘行踪"><article>
 <div class="line"><h2>仙缘行踪 · 二十一人</h2><button data-live="quit" autofocus>返回地图</button></div><p>点选道友，查看行程并互动。每 12 小时换一站，停留 11 小时、赶路 1 小时，途中也可互动。</p>
 <input type="search" autocomplete="off" id="term" placeholder="搜姓名、宗门、地点" aria-label="查找仙缘">
 <div id="people"></div><p id="empty" hidden>没有找到对应的仙缘，试试姓名中的一个字。</p>
@@ -174,19 +180,96 @@ function pin(q){
 
  const pick=q.id===selected&&tracking<0,color='#a33820';
  const ring=pick?'<ellipse cx="'+q.x+'" cy="'+(q.y-2)+'" rx="53" ry="27" fill="#ffdd81" fill-opacity=".6" stroke="#fff4d9" stroke-width="8"/><ellipse cx="'+q.x+'" cy="'+(q.y-2)+'" rx="53" ry="27" fill="none" stroke="'+color+'" stroke-width="4"/>':'';
- const tag=pick&&q.id===start&&!enabled?'起点':'';
+ const tag=tab===1&&q.type==='zone'?outlook.zones[q.num-1].tag:pick&&q.id===start&&!enabled?'起点':'';
  let flag=tag?group(q.x+40,Math.max(17,q.y-45),'<rect x="-24" y="-14" width="49" height="29" rx="5" fill="#9c3926" stroke="#fff0bd" stroke-width="1.5"/>'+words(0,7,tag,'#fff0cf',18)):'';
  return '<g role="button" tabindex="0" aria-label="'+q.name+'" aria-pressed="'+pick+'" data-pin="'+q.id+'"><rect fill="transparent" x="'+(q.x-45)+'" y="'+(q.y-40)+'" width="90" height="84"/>'+ring+label(q)+flag+'</g>'
 }
 const connections=s=>all.filter(g=>g.sides?.includes(s.school));
 
 const friends=D.travel.characters,atTime=D.atTime,icons=friends.map(p=>person(p.id).portrait);
-let previousActions='';
+// Every destination uses the native panel or confirmation dialog. Indexing and
+// looking up destinations have no game action and never spend an attempt.
+let outlook,stamp='',ready=false;
+const action=(a,id,title,cl='')=>'<button class="'+cl+'" data-a="'+a+'" data-id="'+id+'">'+title+'</button>';
+const siteAction=e=>action(e.action,e.id,e.name+' ›','hot');
+const entriesAt=id=>outlook.entries.filter(e=>e.place===id);
+function updateOutlook(){
+ const next=D.outings(G,read()),key=JSON.stringify(next);
+ if(key===stamp)return false;
+ outlook=next;stamp=key;return true;
+}
 function sync(){
+ if(dead||!ready)return;
+ if(updateOutlook()){
+  if(tracking<0)draw();
+  if($('ways').open)indexWays();
+ }
+ syncPerson();
+}
+function indexWays(){
+ const input=$('query').value.trim().replace(/七曜/g,'七宿').replace(/boss/ig,'首领').replace('七宿首领','七宿'),tips=$('paths');
+ const groups=new Map(),add=(group,id,title,detail,tag='')=>{
+  const site=S[id];
+  if(input&&![site.name,title,detail,group,tag,site.site,types[site.type]].some(v=>v.includes(input)))return;
+  if(!groups.has(group))groups.set(group,[]);
+  const html='<span><b>'+title+'</b><small>'+detail+'</small></span><span class="target">'+
+    (tag?'<em>'+tag+'</em>':'')+site.name+'  ›</span>';
+  groups.get(group).push(btn(html,'way',id));
+ };
+ for(const e of outlook.entries)add(e.group==='本门'?'仙门':e.group,e.place,e.name,e.hint);
+ for(const z of outlook.zones){
+  const note=z.cleared?'地方志 '+z.pct+'% · '+z.hint:z.lock||'可首通';
+  const pets=z.pets.length?' · '+z.pets.join('、'):'';
+  add('十境',z.place,z.sky+' · 隐首 '+z.boss,note+pets+(z.event?' · '+z.event:''),z.tag);
+ }
+ if(input)for(const q of all){
+  if(q.type!=='zone'&&!entriesAt(q.id).length)add('沿途',q.id,q.site,q.act);
+ }
+ const found=outlook.zones.filter(z=>z.reward||z.letter||z.active||z.fast||z.cleared&&z.event||z.tag==='未通');
+ const priority=z=>z.reward?0:z.letter?1:z.active?2:z.tag==='未通'?3:z.fast?4:5;
+ const quick=found.sort((a,b)=>priority(a)-priority(b)).slice(0,4);
+ const top=!input&&quick.length?'<div class="news">'+quick.map(z=>btn('<strong>'+N(z.place)+'</strong><small>'+
+   (z.reward?'首胜待领':z.letter?'妖兽来信':z.active?'正在历练':z.fast?'寻踪双倍':z.tag==='未通'?'可首通':z.event)+'</small>','way',z.place)).join('')+'</div>':'';
+ tips.innerHTML=top+[...groups].map(([title,items])=>'<h3>'+title+'</h3><div class="pathGrid">'+items.join('')+'</div>').join('')||
+   '<p>没有找到，试试「炼器坊」「苍鬃狼王」或「隐首」。</p>';
+}
+function direct(q,small){
+ const entries=entriesAt(q.id);
+ if(q.type==='zone'){
+  const i=q.num-1,z=outlook.zones[i];
+  const enter=action('zone',i,small?'查看秘境':'查看秘境 · '+q.name,'hot');
+  const journal=action('y-atlas-journal',i,z.reward?'首胜待领':'地方志');
+  const duo=z.duo?action('y-atlas-depart',i,'同游备战'):'';
+  const weather=z.sky+(z.event?' · '+z.event:'')+' · '+(z.cleared?'寻踪 '+z.pct+'%':z.lock||'可首通');
+  const goal=z.reward?'双人首胜奖励待领取':z.claimed?'双人首胜已领':z.ready?'可正式挑战':z.rare?'可以试招':'集齐四只稀有后开放';
+  const details=small?'':'<div class="trailFacts"><div>隐首 · '+z.boss+'　'+goal+'</div>'+
+    '<div>稀有 '+z.rare+'/4'+(z.pets.length?'　可结契 · '+z.pets.join('、'):'')+'</div></div>';
+  return '<div class="linked"><strong>'+weather+'</strong><small>'+z.hint+'</small>'+details+
+    '<div class="links">'+enter+journal+duo+'</div></div>'+entries.map(e=>activity(e)).join('');
+ }
+ return entries.map(e=>activity(e)).join('');
+}
+function activity(e){
+ return '<div class="activity"><small>'+e.hint+'</small>'+siteAction(e)+'</div>';
+}
+function snapshot(){
+ if(!ready)return restore;
+ const width=canvas.offsetWidth,height=canvas.offsetHeight;
+ const x=(view.scrollLeft+view.clientWidth/2)*1536/width;
+ const y=height<=view.clientHeight?512:(view.scrollTop+view.clientHeight/2)*1024/height;
+ return {selected,start,tab,tracking,following,enabled,zoom,section,x,y};
+}
+
+let previousActions='';
+function syncPerson(){
  if(dead||tracking<0)return;
  const p=person(tracking);
+ const link=a=>action('y-atlas-'+a.key,tracking,a.label);
+ const wish=p.known?G.Training.wishes[tracking]:null;
+ const locate=wish?btn('心愿地 · '+N('z'+wish.zone),'way','z'+wish.zone):'';
+ const more=p.unlock!==null?btn('定位'+N('z'+p.unlock),'way','z'+p.unlock):p.journeys.map(link).join('')+locate;
  const html='<span>'+p.status+(p.known?' · 好感 '+p.points:'')+'</span>'+
-   p.actions.map(a=>'<button data-a="y-atlas-'+a.key+'" data-id="'+tracking+'">'+a.label+'</button>').join('');
+   p.actions.map(link).join('')+(more?'<div class="companion">'+more+'</div>':'');
  if(html!==previousActions){
   $('interact').innerHTML=html;
   previousActions=html;
@@ -352,7 +435,7 @@ function displayTracker(force=false){
   rowKey=key;
   $('info').innerHTML=agenda(st);
   $('info').classList.add('agenda');
-  sync();
+  syncPerson();
   $('portrait').src=icons[st.id];$('fname').textContent=st.p.name;
   $('intro').textContent=st.p.sect+' · '+st.p.title;
   $('where').textContent=direction(st);
@@ -434,6 +517,8 @@ function onPeopleChange(a,v){
 function pauseFollow(){if(following){following=false;displayTracker()}}
 function linkUp(){
  initBadges();populateList();
+ $('query').addEventListener('input',()=>{indexWays();$('paths').scrollTop=0});
+ $('ways').addEventListener('click',e=>{if(e.target===$('ways'))$('ways').close()});
  $('term').addEventListener('input',filterList);
  $('finder').addEventListener('close',()=>wake());
  $('finder').addEventListener('click',e=>{if(e.target===$('finder'))$('finder').close()});
@@ -450,6 +535,7 @@ function linkUp(){
  $('folk').addEventListener('keydown',e=>{const t=e.target.closest('[data-person]');if(t&&[' ','Enter'].includes(e.key)){e.preventDefault();onPeopleChange('select',t.dataset.person)}});
 }
 function draw(){
+ updateOutlook();
  const q=S[selected];let ink=baseMap(tab);
  const flow=new Map();
  if(tab!==2&&tracking<0){
@@ -465,15 +551,14 @@ function draw(){
    const p=S[step];if(!display.some(o=>Math.abs(o.x-p.x)<139&&Math.abs(o.y-p.y)<86))display.push(p);
  }
  $('art').innerHTML=ink+display.sort((l,r)=>Number(l===q)-Number(r===q)).map(pin).join('');
- $('legend').textContent=['点头像看行程并互动，箭头表示在途，数字角标表示同处人数。紫牌标注十境。','数字为十境次序。朱线标出寻访路线，境界与首通条件沿用原规则。','彩线表示宗门可介入的道路。点宗门看影响范围，点关口查看相邻宗门。'][tab];
+ $('legend').textContent=['点头像看行程并互动，箭头表示在途，数字角标表示同处人数。紫牌标注十境。','角标提示首通机会、妖兽来信、异象、双倍寻踪和隐首奖励。点秘境查看天候与地方志。','彩线表示宗门可介入的道路。点宗门看影响范围，点关口查看相邻宗门。'][tab];
  if(tab===0&&!enabled)$('legend').textContent='紫牌标注十境，数字为解锁顺序。点选地点可查看路线。';
  $('tabs').innerHTML=nav.map((s,i)=>btn(s,'tab',i,'','aria-pressed="'+(tab===i)+'"')).join('');
  $('spot').hidden=tracking>=0;
  if(tracking<0){
   $('info').classList.remove('agenda');
   $('info').innerHTML=describe(q);
-  const quick=q.type==='zone'?'<button class="hot" data-a="zone" data-id="'+(q.num-1)+'">查看秘境</button>':'';
-  $('spot').innerHTML='<b>'+q.name+'</b>'+quick+btn('地点详情 ›','detail');
+  $('spot').innerHTML='<div class="line"><b>'+q.name+'</b>'+btn('地点详情 ›','detail')+'</div>'+direct(q,true);
  }
  $('jump').hidden=tab!==0; $('jump').innerHTML=tab===0?zones.map(o=>btn('<i>'+String(o.num).padStart(2,'0')+'</i>'+o.name,'focus',o.id,'','aria-pressed="'+(o===q&&tracking<0)+'"')).join(''):'';
  $('directory').querySelector('summary').textContent='地名索引　·　'+shown(tab).length+' 处';
@@ -484,16 +569,17 @@ function draw(){
 function describe(q){
  const isGate=q.type==='gate',f=q.type==='sect',z=q.type==='zone',title=types[q.type]+'　·　'+q.site;
  let s='<div class="line"><div><div class="sub">'+title+'</div><h2>'+q.name+'</h2></div><b class="mark">'+(q.element||types[q.type].slice(-1))+'</b></div>';
- s+='<p>'+q.txt+'</p><div class="meta">'+q.act+'</div>';
+ s+='<div class="locationLinks">'+direct(q,false)+'</div><p>'+q.txt+'</p><div class="meta">'+q.act+'</div>';
  if(tab===0)s+='<div id="locals"></div>';
- if(f)s+=blurb('执事　'+q.people.join('、'))+row('关联要道')+tokens(connections(q).map(g=>g.id));
+ if(f){
+  const ids=friends.filter(p=>p.sect===q.name).map(p=>p.id);
+  s+=row('探访门人')+'<div class="disciples">'+visitorButtons(ids)+'</div>'+row('关联要道')+tokens(connections(q).map(g=>g.id));
+ }
  if(isGate)s+=row('相邻宗门')+tokens(q.sides.map(pi));
  if(tab===2)return s;
  if(z){
-  const index=q.num-1,lock=G.lock(read(),index,0);
   s+=blurb('由'+N(q.via)+'经'+q.site+'入境'+(q.meet?.length?'　·　初遇'+q.meet.join('、'):''));
-  s+='<button class="wide hot" data-a="zone" data-id="'+index+'">查看秘境 · '+q.name+'</button>';
-  if(lock)s+=blurb(lock);
+  if(q.meet?.length)s+='<div class="disciples">'+visitorButtons(friends.filter(p=>q.meet.includes(p.name)).map(p=>p.id))+'</div>';
  }
  const r=routeTo(q);
  if(q.id===start){
@@ -529,6 +615,18 @@ function focusSite(){
  if(zoom===1&&narrow&&q.id==='v'&&tab===0){section=-1;move(500,653,Math.min(2.2,842/view.clientWidth))}else if(zoom>1||narrow){section=-1;move(q.x,q.y,Math.max(zoom,925/view.clientWidth))}
 }
 function run(a,v){
+ if(a==='ask'){
+  updateOutlook();$('query').value='';indexWays();
+  $('ways').showModal();$('paths').scrollTop=0;
+  return;
+ }
+ if(a==='cancelWays')return $('ways').close();
+ if(a==='way'){
+  if($('ways').open)$('ways').close();
+  tab=S[v].type==='zone'?1:S[v].type==='sect'?2:0;
+  a='focus';section=-1;
+  zoom=Math.max(1,980/view.clientWidth);
+ }
  if(a==='detail'){
   $('info').scrollIntoView({block:'start'});
   return;
@@ -570,8 +668,19 @@ function size(){
 style.onload=()=>{
  if(dead)return;
  main.hidden=false;
+ ready=true;
+ if(restore){
+  ({selected,start,tab,enabled}=restore);
+ }
  linkUp();draw();size();
- if(focus>=0&&friends[focus])onPeopleChange('select',focus);
+ if(restore){
+  const r=restore;
+  if(r.tracking>=0)onPeopleChange('select',r.tracking);
+  following=r.following;section=r.section;
+  if(!following)move(r.x,r.y,r.zoom);
+  else {zoom=r.zoom;aimPerson()}
+  displayTracker();
+ }else if(focus>=0&&friends[focus])onPeopleChange('select',focus);
  listen(window,'resize',size);
 };
 style.onerror=()=>{
@@ -582,12 +691,13 @@ style.onerror=()=>{
  dom.replaceChildren(retry);
 };
 dom.prepend(style);
-return {sync,finding:()=>$('finder')?.open,destroy(){
+return {sync,snapshot,finding:()=>$('finder')?.open||$('ways')?.open,destroy(){
  dead=true;
  clearTimeout(liveTimer);
+ if($('ways')?.open)$('ways').close();
  if($('finder')?.open)$('finder').close();
  for(const remove of dispose)remove();
 }};
 }
-root.YunAtlas={mount};
+root.YunWorldMap={mount};
 })(window);
