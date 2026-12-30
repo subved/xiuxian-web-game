@@ -17,15 +17,15 @@ function create(ui){
   const person=id=>B.roster[id]?.name||'独行';
   const btn=(k,t,id=0,cl='',off=false)=>act('duo-'+k,t,id,cl,off);
   let repeatAfter=0;
-  let tab='run',draft,part='',choice=0,opened,view='',index=0,until=0,speed=1,printId=0,high=false,owner;
+  let tab='run',draft,previousPlan,part='',choice=0,opened,view='',index=0,until=0,speed=1,printId=0,high=false,owner;
   function go(to,opts={}){
-    tab=to;part='';view='';opened=undefined;printId=0;
+    tab=to;part='';previousPlan=undefined;view='';opened=undefined;printId=0;
     if(to==='run')draft=D.prepare(G,read(),opts);
     if(to==='training'&&Number.isInteger(opts.buddy))T.focus(read(),opts.buddy);
     if(to==='atlas'&&Number.isInteger(opts.buddy))A.handle(read(),'person',opts.buddy);
   }
   function start(id){owner=read().created;handle('tab',tabs[id]?id:0)}
-  function leave(){clearStage();field=sequence=undefined;view='';opened=undefined;draft=null;part='';tab='run'}
+  function leave(){clearStage();field=sequence=undefined;view='';opened=undefined;draft=null;previousPlan=undefined;part='';tab='run'}
   function ctx(key){
     return {...ui,go,bridgeLetter,act:(k,...args)=>btn(key+'-'+k,...args)};
   }
@@ -64,7 +64,7 @@ function create(ui){
   function screen(s,o){
     const long=o.mode==='expedition',solo=o.mode==='solo',esc=o.mode==='escort',weekly=o.week!==undefined;
     const z=o.z,zone=G.zones[z],id=o.id,p=s.bonds.people[id],b=D.book(s);
-    const boss=long?B.duoBosses[z]:A.book[z],h=B.duoHazard(z,o.seed),probe=o.letter===4||o.letter===5;
+    const boss=long?B.duoBosses[z]:A.book[z];
     const title=long?boss.name:esc?'渡客 · '+stations[1+o.route]:boss.boss;
     const mode=weekly?(o.week===D.week(s)?'本周再会':'往期试题'):modes[o.mode];
     if(part)return editor(s,o);
@@ -73,94 +73,116 @@ function create(ui){
     const mark=long&&b.marks[z];
     const banner=cover(z,mode+'　/　'+label,zone.name+' · '+title,
       mark?'已胜 '+mark.count+' 次 · 最快 '+mark.fast+' 轮':long?'终战十五轮内，二人都要生还':esc?'每战八轮，约定只触发一次':boss.rule);
-    const setup=long?S[o.main]+'为主 · '+S[o.sub]+'为辅':B.strategies[o.plan];
-    const summary=[o.challenge?challenges[o.challenge]:'',probe?hazards[h]:'',o.letter?T.letterNames[o.letter]:'',o.imprint?'已拓印':'',o.relics.length?'秘宝 ×'+o.relics.length:''].filter(Boolean);
-    const team=solo?'':card(row(p?thumb(id)+person(id):'尚无可用道友',
-      p?G.rank(p.lv)+' · 装备 '+p.gear+' 级'+(long?' · '+B.strategies[o.plan]:''):'好感 200 且读完传记第三章',
-      p?btn('edit','换人',1):btn('visit','去仙缘'))+
-      row(setup,summary.join(' · ')||(long?way[paths.indexOf(o.path)]+' · '+o.heal+'% 治疗':''),btn('edit','调整方案',2)));
+    const styles=['自定','自动','求稳','强攻'];
+    const tactic=long?[
+      S[o.main]+'为主 · '+S[o.sub]+'为辅'+(o.challenge?' · '+challenges[o.challenge]:''),
+      S[o.main]+' · '+B.strategies[o.plan]+' · 自动选路',
+      '走浅滩，优先护盾和回血',
+      '闯险滩，抢先击败首领'
+    ][o.preset]:B.strategies[o.plan];
+    const swap=esc?'':btn('edit','换人',1,'soft');
+    const team=solo?'':!p?card(row('尚无可用道友','好感 200 且读完传记第三章',btn('visit','去仙缘'))):
+      '<div class="duoSetup">'+card(
+        '<div class="duoCompanion">'+thumb(id)+'<b>'+person(id)+'</b><small>'+G.rank(p.lv)+'</small>'+swap+'</div>'+
+        '<div class="duoStyles">'+[1,2,3,0].map(i=>
+          btn(i?'preset':'edit',styles[i]+(i?'':' ›'),i||2,i===o.preset?'sel':'')).join('')+'</div>'+
+        '<div class="duoTactic">'+tactic+'</div>')+'</div>';
     const warning=err&&(!long||D.furthest(s)>=0)&&(solo||id>=0)?tip(err+'。'):'';
+    const scouting=o.letter===4||o.letter===5?' · '+hazards[B.duoHazard(z,o.seed)]:'';
+    const supplies=[o.letter?T.letterNames[o.letter]+scouting:'',o.imprint?'拓印「'+names([o.imprint])+'」':'',
+      ...o.relics.map(r=>A.relics[r.id][0]+'（第 '+r.node+' 站）')].filter(Boolean);
+    const details=long&&p?row(S[o.main]+' · '+S[o.sub],B.strategies[o.plan]+' · '+way[paths.indexOf(o.path)]+' · '+o.heal+'% 治疗')+
+      row('心仪机缘',names(o.prefs)||'按流派取牌'):'';
     const help=o.main===6&&s.paths.companion<0&&long?tip('尚未带灵宠，御灵牌会让位给其他机缘。'):'';
     const launch='<div class="duoLaunch">'+btn('test','免费试跑',0,o.trial?'main':'',!!testErr)+
       (o.trial?'':btn('depart',long?'出发 · '+zone.name:solo?'独自出发':'一起出发',0,'main',!!err))+'</div>';
     return '<div class="duoReady"><div class="duoDestination">'+(long?destinations(s,o):heading(mode,btn('tab','回地方志',2)))+banner+'</div>'+
       '<div class="duoParty">'+team+warning+launch+help+
-      (long?fold('rules','首领招式与远征规则',row(title,boss.desc)+
-        tip('途中自动取牌、补给和战斗。终战十五轮内二人都要生还。气血跨战保留，船票仅限本趟。试跑不留战绩，两种方式都不扣世界首领次数。')):'')+'</div></div>';
+      (long||supplies.length?fold('rules',long?'搭配与首领招式':'携带秘宝',details+
+        (supplies.length?row('已携带',supplies.join(' · ')):'')+
+        (long?row(title,boss.desc)+tip('自动取牌、补给和战斗。气血跨战保留，船票仅限本趟。试跑不留战绩，两种方式都不扣世界首领次数。'):'')):'')+'</div></div>';
   }
-  const editors=['','buddy','plan','cards','bag','treasure'];
+  function companions(s,o){
+    const can=i=>D.eligible(s,i)&&(o.mode==='expedition'||A.open(s,o.z,o.mode,i,o.route,true));
+    const ids=B.roster.map((_,i)=>i).filter(i=>s.bonds.people[i]);
+    const ready=ids.filter(can),rest=ids.filter(i=>!can(i));
+    ready.sort((a,b)=>s.bonds.people[b].lv-s.bonds.people[a].lv||s.bonds.people[b].gear-s.bonds.people[a].gear);
+    return heading('选择同行道友',btn('done','返回'))+
+      '<div class="duoRoster">'+ready.map(i=>btn('buddy',thumb(i)+'<span>'+person(i)+'</span><small>'+
+        G.rank(s.bonds.people[i].lv)+' · 装备 '+s.bonds.people[i].gear+'</small>',i,i===o.id?'sel':'')).join('')+'</div>'+
+      (rest.length?fold('others','暂不能同行 · '+rest.length,tip('好感 200 且读完传记第三章即可同行。')+
+        rest.map(i=>row(person(i),D.eligible(s,i)?'本程不可选':'好感 '+s.bonds.people[i].points+' · 传记 '+s.bonds.people[i].chapter+' 章',btn('visit','拜访',i))).join('')):'');
+  }
   function editor(s,o){
-    const b=D.book(s),long=o.mode==='expedition',z=o.z,h=B.duoHazard(z,o.seed),weekly=o.week!==undefined;
-    const w=T.weapon(s,o.id),testErr=D.lock(G,s,o,true),probe=o.letter===4||o.letter===5;
-    const parts=long?[2,3,4,5]:[2,5];
-    const menu=part==='buddy'?'':strip('edit',parts.map(i=>['','','战术','机缘','行囊','秘宝'][i]),editors.indexOf(part),parts);
-    let html='<div class="duoEditor">'+heading(part==='buddy'?'选择道友':G.zones[z].name+' · 调整方案',btn('done',part==='buddy'?'返回':'完成',0,'main'))+menu+'</div>';
-    if(part==='buddy'){
-      const ids=B.roster.map((_,i)=>i).filter(i=>s.bonds.people[i]).sort((a,b)=>Number(D.eligible(s,b))-Number(D.eligible(s,a)));
-      return html+tip('好感 200 且读完传记第三章即可同行，不占仙盟队位。')+
-        ids.map(i=>{
-          const p=s.bonds.people[i],ok=D.eligible(s,i);
-          const allowed=ok&&(long||A.open(s,o.z,o.mode,i,o.route,true));
-          return row(thumb(i)+person(i),ok?G.rank(p.lv)+' · '+T.weapon(s,i).name:'好感 '+p.points+' · 传记 '+p.chapter+' 章',
-            allowed?btn('buddy',i===o.id?'已选':'同行',i,i===o.id?'sel':''):ok?'<small>本程不可选</small>':btn('visit','拜访',i));
-        }).join('')+(!ids.length?tray(btn('visit','去仙缘',0,'main')):'');
+    if(part==='buddy')return companions(s,o);
+    const long=o.mode==='expedition',w=T.weapon(s,o.id);
+    let html='<div class="duoEditor">'+heading('自定搭配',btn('cancel','取消',0,'soft')+btn('done','用这套',0,'main'))+'</div>';
+    if(long){
+      html+=heading('流派',btn('recommend','恢复默认',0,'soft'))+strip('main',S,o.main)+
+        tip('已配好'+S[o.sub]+'辅助、机缘和补给，可直接使用。');
     }
-    if(part==='plan'){
-      if(long)html+=heading('主流派',btn('recommend','恢复推荐战术',0,'soft'))+strip('main',S,o.main)+
-        tip(S[o.sub]+'为辅 · '+(names(o.prefs)||'自动选牌'))+
-        (o.main===4?tip('双焰毒 · 终战连烧三轮触发点燃。赤焰谷改为 650% 追击。'):o.main===6?tip('双御灵 · 协战可为渡河预先架盾。青丘第二次协战由道友追击并为二人回血。'):'');
-      html+=long?fold('plan','同伴战术 · '+B.strategies[o.plan],strip('plan',B.strategies,o.plan)):
-        heading('同伴战术')+strip('plan',B.strategies,o.plan);
-      let gear=w?row(w.name+' · '+['残器','显形','见锋','识主','择道','觉醒'][w.stage],
-        w.stage>=4?'首张候选保底 '+S[w.branch]+'系'+(w.stage===5?' · 可觉醒':''):'完成历练、心愿与远征，随装备成长',btn('weapon','看神兵')):'';
-      if(o.promises.length)gear+=tip('约定 · '+o.promises.map(i=>['你先护我','一起抢攻','提前开篓'][i]).join(' / '));
-      if(!long)return html+gear;
-      return html+fold('route','路线 · '+way[paths.indexOf(o.path)],strip('route',way,paths.indexOf(o.path))+
-        tip('浅滩在断索前各得 10% 盾。险滩先承受 30% 浪击，胜后多一票，终战开场二人齐射。'))+
-        fold('risk','治疗、留招与觉醒',heading('因势而行 · 二人最低走险气血')+strip('risk',['60%','70%','80%','90%'],o.risk,[60,70,80,90])+
-        heading('药泉与渡口 · 优先治疗线')+strip('heal',['30%','40%','50%','60%'],o.heal,[30,40,50,60])+
-        tip('危急时会提前买带绳补给，夜宿固定 65% 休整。')+
-        heading('终战 · 普攻一轮，留招待发')+strip('hold',['依流派','不留招','第 2 轮','第 4 轮'],o.hold??-1,[-1,0,2,4])+
-        heading('第九站 · 五阶神兵')+strip('force',['保留心仪','优先觉醒'],Number(o.force)))+
-        fold('challenge','额外留印 · '+challenges[o.challenge],strip('challenge',challenges,o.challenge)+tip(['不附加条件。','不带密函和拓印。','不花船票，包括余票救援。','只与该境首次通关的同伴再战。'][o.challenge]))+gear;
+    html+=fold('plan','道友战术 · '+B.strategies[o.plan],strip('plan',B.strategies,o.plan));
+    if(long){
+      html+=fold('route','行进与治疗 · '+way[paths.indexOf(o.path)],strip('route',way,paths.indexOf(o.path))+
+        tip('浅滩送盾。险滩先受 30% 浪击，胜后多一票，终战开场齐射。')+
+        (o.path==='plan'?heading('最低走险气血')+strip('risk',['60%','70%','80%','90%'],o.risk,[60,70,80,90]):'')+
+        heading('优先治疗线')+strip('heal',['30%','40%','50%','60%'],o.heal,[30,40,50,60])+
+        heading('终战留招')+strip('hold',['自动','不留招','第 2 轮','第 4 轮'],o.hold??-1,[-1,0,2,4]));
+      html+=fold('cards','机缘 · '+(names(o.prefs)||'自动'),cards(o));
+      const letters=T.letters(s).filter(i=>i!==5||o.week===undefined);
+      const prints=[...new Set(D.book(s).prints.filter(Boolean))];
+      const items=[o.letter?T.letterNames[o.letter]:'',o.imprint?names([o.imprint]):''].filter(Boolean);
+      if(letters.length||prints.length)html+=fold('bag','行囊 · '+(items.join(' · ')||'未携带'),
+        o.challenge===1?tip('素装不能携带密函与拓印。'):bag(s,o,letters,prints));
     }
-    if(part==='cards'){
-      const list=B.duoCards;
-      html+=heading('辅助流派')+'<div class="duoPick">'+S.map((name,i)=>btn('sub',i===o.main?name+'·主':name,i,i===o.sub?'sel':'',i===o.main)).join('')+'</div>'+
-        row('心仪顺序 · '+o.prefs.length+' / 3',names(o.prefs)||'按主副系自动选取',btn('reset','恢复推荐'))+
-        tip('点已选机缘可移除，按选中顺序优先。觉醒牌由同系普通机缘换得。')+strip('family',S,choice);
-      return html+[1,2,3,4,33].map(k=>{
+    const owned=A.treasures(s);
+    if(owned.length)html+=fold('treasure','秘宝 · '+(o.relics.map(r=>A.relics[r.id][0]).join(' · ')||'未携带'),treasure(o,owned));
+    if(long)html+=fold('challenge','额外留印 · '+challenges[o.challenge],strip('challenge',challenges,o.challenge)+
+      tip(['不附加条件。','不带密函和拓印。','不花船票，包括余票救援。','只与本境首胜时的道友再战。'][o.challenge]));
+    if(w)html+=fold('weapon','神兵 · '+w.name,
+      row(w.name+' · '+['残器','显形','见锋','识主','择道','觉醒'][w.stage],
+        w.stage>=4?'首张候选保底 '+S[w.branch]+'系':'随装备、历练、心愿与远征成长',btn('weapon','看神兵'))+
+      (long&&w.stage>=5?heading('第九站觉醒')+strip('force',['保留心仪','优先觉醒'],Number(o.force)):'')+
+      (o.promises.length?tip('约定 · '+o.promises.map(i=>['你先护我','一起抢攻','提前开篓'][i]).join(' / ')):''));
+    return html;
+  }
+  function cards(o){
+    const list=B.duoCards;
+    return heading('辅助流派')+'<div class="duoPick">'+S.map((name,i)=>btn('sub',i===o.main?name+'·主':name,i,i===o.sub?'sel':'',i===o.main)).join('')+'</div>'+
+      row('心仪顺序 · '+o.prefs.length+' / 3',names(o.prefs)||'按主副系自动选取',btn('reset','恢复推荐'))+
+      tip('按选择顺序优先取牌，再点一次可移除。')+strip('family',S,choice)+
+      [1,2,3,4,33].map(k=>{
         const j=k===33?33+choice:choice*4+k,i=o.prefs.indexOf(j);
         return row(list[j].name,list[j].desc,k===33?'觉醒':btn('fav',i>=0?'心仪 '+(i+1):'选取',j,i>=0?'sel':'',i<0&&o.prefs.length===3));
       }).join('');
+  }
+  function bag(s,o,available,prints){
+    const z=o.z,h=B.duoHazard(z,o.seed);
+    let html=available.length?strip('letter',[0,...available].map(i=>T.letterNames[i]),o.letter,[0,...available])+tip(T.letterTips[o.letter]):'';
+    if(prints.length)html+=heading('开局拓印')+strip('print',['不带',...prints.map(i=>names([i]))],o.imprint,[0,...prints]);
+    if(o.letter===5){
+      const fork=[0,1].map(i=>hazards[B.duoHazard(z,D.prepare(G,s,{...o,fork:i}).seed)]);
+      html+=strip('fork',['东渡 · '+fork[0],'西渡 · '+fork[1]],o.fork);
     }
-    if(part==='bag'){
-      const letters=T.letters(s),prints=[...new Set(b.prints.filter(Boolean))];
-      html+=tip(o.challenge===1?'素装不能携带密函与拓印。':'成卷解锁密函，永久可用。每趟可带一封。')+
-        T.letterNames.map((name,i)=>row(name,T.letterTips[i],btn('letter',!i||letters.includes(i)?'携带':'未获',i,i===o.letter?'sel':'',!!i&&!letters.includes(i)||o.challenge===1||i===5&&o.week!==undefined))).join('')+
-        heading('开局拓印')+(prints.length&&o.challenge!==1?strip('print',['不带',...prints.map(i=>names([i]))],o.imprint,[0,...prints]):tip(o.challenge===1?'素装不带拓印。':'正式远征获胜后可在行卷中拓印普通牌。'));
-      if(o.letter===5&&!weekly){
-        const fork=[0,1].map(i=>hazards[B.duoHazard(z,D.prepare(G,s,{...o,fork:i}).seed)]);
-        html+=strip('fork',['东渡 · '+fork[0],'西渡 · '+fork[1]],o.fork);
+    if(o.letter===4||o.letter===5){
+      let look='';
+      if(o.letter===4&&!D.lock(G,s,o,true)){
+        const peek=B.duoRun(G,s,o).frames.find(f=>f.node===8)?.options??B.duoPreview(G,s,o);
+        look='。夜宿候选 · '+names(peek)+'。若触发休整则不取牌';
       }
-      if(probe){
-        let look='';
-        if(o.letter===4&&!testErr){
-          const peek=B.duoRun(G,s,o).frames.find(f=>f.node===8)?.options??B.duoPreview(G,s,o);
-          look='。夜宿候选 · '+names(peek)+'。若触发休整则不取牌';
-        }
-        html+=tip('第七站 · '+hazards[h]+'，'+warnings[h]+look+'。');
-      }
-      return html;
+      html+=tip('第七站 · '+hazards[h]+'，'+warnings[h]+look+'。');
     }
-    const owned=A.treasures(s),ns=long?[1,3,5,7,10]:o.mode==='escort'?[1,2,3]:[1];
-    return html+tip('各自携带一件，每件只在指派的那一战生效。三境双人隐首首胜后可装备第二件。')+
+    return html;
+  }
+  function treasure(o,owned){
+    const ns=o.mode==='expedition'?[1,3,5,7,10]:o.mode==='escort'?[1,2,3]:[1];
+    return tip('每人一件，仅在指定战斗生效。三境双人隐首首胜可开启道友位。')+
       [0,1].map(slot=>{
         if(slot===1&&owned.length<3)return '';
         const r=o.relics.find(x=>x.slot===slot);
         return heading(slot?person(o.id):'主角')+strip('relic'+slot,['不带',...owned.map(i=>A.relics[i][0])],r?.id??-1,[-1,...owned])+
           (r?tip(A.relics[r.id][1])+strip('node'+slot,ns.map(i=>'第 '+i+' 站'),r.node,ns):'');
-      }).join('')+(!owned.length?tray(btn('tab','前往地方志',2,'main')):'');
+      }).join('');
   }
   function records(s){
     const b=D.book(s),list=D.records(s),week=D.week(s),z=D.weeklyZone(week),best=b.weeks.find(v=>v.week===week);
@@ -410,7 +432,6 @@ function create(ui){
       return;
     }
     if(k==='tab'&&tabs[id]){
-      if(part&&tab==='run'&&draft?.mode==='expedition'&&draft.week===undefined)D.remember(s,D.prepare(G,s,draft));
       go(tabs[id]);
       if(tab==='training')T.handle(s,'tab',0);
       if(tab==='atlas')A.handle(s,'tab',0);
@@ -471,18 +492,26 @@ function create(ui){
     switch(k){
       case 'normal':go('run');reset=true;break;
       case 'edit':
-        if(!editors[id]||o.mode==='solo')return;
-        part=editors[id];choice=o.main;reset=true;break;
-      case 'done':part='';reset=true;break;
+        if(part||o.mode==='solo'||![1,2].includes(id))return;
+        if(id===1){part='buddy';return refresh(true)}
+        previousPlan=o;draft=D.prepare(G,s,D.custom(s,o));choice=draft.main;part='plan';
+        return refresh(true);
+      case 'cancel':
+        if(!previousPlan)return;
+        draft=previousPlan;previousPlan=undefined;part='';return refresh(true);
+      case 'done':previousPlan=undefined;part='';reset=true;break;
+      case 'preset':
+        if(part||o.mode==='solo'||![1,2,3].includes(id))return;
+        o.preset=id;break;
       case 'weapon':
         if(o.mode==='expedition'&&o.week===undefined)D.remember(s,D.prepare(G,s,o));
         go('training',{buddy:o.id});reset=true;break;
       case 'buddy':o.id=id;delete o.buddy;o.plan=s.bonds.strategy[id];part='';reset=true;break;
       case 'recommend':
         Object.assign(o,{plan:s.bonds.strategy[o.id]||0,path:'plan',hold:undefined,force:false,challenge:0});
-        // Use the same preset as a first visit, without changing buddy, map or belongings.
-        D.applySchool(B,o,2);notify('已恢复推荐战术，保留道友和行囊');break;
-      case 'main':D.applySchool(B,o,id);break;
+        // Reset only the manual tactics. Keep the chosen party and equipment.
+        D.applySchool(B,o,2);choice=o.main;notify('已恢复推荐战术，保留道友和行囊');break;
+      case 'main':D.applySchool(B,o,id);choice=o.main;break;
       case 'sub':if(o.main!==id)o.sub=id;break;
       case 'plan':o.plan=id;break;
       case 'route':o.path=paths[id];break;
@@ -501,7 +530,7 @@ function create(ui){
       }
       case 'node0':case 'node1':{const r=o.relics.find(v=>v.slot===Number(k.slice(-1)));if(r)r.node=id;break}
     }
-    if(!part&&o.mode==='expedition'&&o.week===undefined&&k!=='weapon')D.remember(s,D.prepare(G,s,o));
+    if(!part&&o.week===undefined&&!o.trial&&k!=='weapon')D.remember(s,D.prepare(G,s,o));
     refresh(reset);
   }
   return {start,render,handle,pulse,leave,mount,presenting:()=>view==='play'};

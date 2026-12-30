@@ -254,7 +254,8 @@ test('洞府设置展示与发布版本一致的摘要，更新按版本倒序�
   const versions=records.map(note=>note.querySelector('span').textContent);
   assert.equal(new Set(versions).size,versions.length);
   assert.deepEqual(versions,[...versions].sort((a,b)=>b.localeCompare(a,'en',{numeric:true})));
-  assert.match(current.textContent,/十境同游.*多人战斗.*合击.*特效.*战斗音乐.*逐招回放.*跨站气血/s);
+  assert.match(current.textContent,/十境同游.*一键搭配.*选好秘境.*自动.*求稳.*强攻.*自定.*旧方案/s);
+  assert.match(records[versions.indexOf('V20.145')].textContent,/十境同游.*多人战斗.*合击.*特效.*战斗音乐.*逐招回放.*跨站气血/s);
   assert.match(records[versions.indexOf('V20.144')].textContent,/十境同游.*选好秘境.*调整方案.*一键安排.*一键巡查.*逐站详情/s);
   assert.match(records[versions.indexOf('V20.143')].textContent,/存档混淆与校验.*本机存档.*导出文件.*云存档.*无需密码.*旧版明文存档.*自动转换.*暂停自动保存/s);
   assert.match(records[versions.indexOf('V20.142')].textContent,/十境同游.*远征选图.*最远秘境.*试跑.*自由选图/s);

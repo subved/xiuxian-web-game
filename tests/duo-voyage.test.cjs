@@ -197,18 +197,83 @@ test('首屏省去流派和行囊配置，试跑可直接转正式，再战重�
   p.click('duo-play',1);p.click('duo-skip');
   assert.equal(D.book(p.state()).serial,2);
 });
-test('调整方案可切换四类设置，恢复推荐只改战术，仍用指定道友与秘境',()=>{
+test('自定只需一页，选流派自动搭配，行囊与秘宝按解锁情况显示',()=>{
   const s=start();D.selectZone(s,7);
+  const empty=ui({[key]:JSON.stringify(s)});
+  empty.click('#nav-party');empty.click('duo');empty.click('duo-edit',2);
+  assert.equal(empty.document.querySelector('[data-fold=bag],[data-fold=treasure]'),null);
+  G.Atlas.handle(s,'join',20);s.duo.atlas.maps[0].duo=true;
+  D.book(s).prints[0]=11;
   const p=ui({[key]:JSON.stringify(s)});p.click('#nav-party');p.click('duo');
   p.click('duo-edit',1);p.click('duo-buddy',20);
+  assert.ok(p.document.querySelector('.duoReady [data-a=y-duo-depart]'));
   p.click('duo-edit',2);p.click('duo-main',4);
-  p.click('duo-edit',3);p.click('duo-sub',1);p.click('duo-edit',4);
-  assert.ok(p.document.querySelector('[data-a=y-duo-letter]'));
-  p.click('duo-edit',5);assert.match(p.document.querySelector('#sheet').textContent,/携带一件/);
-  p.click('duo-edit',2);p.click('duo-recommend');p.click('duo-done');
+  const open=k=>p.document.querySelector('[data-fold='+k+']').setAttribute('open','');
+  assert.match(p.document.querySelector('[data-fold=cards]').textContent,/背水/);
+  open('cards');p.click('duo-sub',1);
+  open('bag');p.click('duo-print',11);
+  open('treasure');p.click('duo-relic0',0);p.click('duo-node0',7);
+  assert.ok(p.document.querySelector('[data-fold=treasure][open]'));
+  p.click('duo-recommend');p.click('duo-done');
   const o=D.prepare(G,p.state());
-  assert.deepEqual([o.id,o.z,o.main,o.sub,o.path,o.heal,o.risk],[20,7,2,3,'plan',60,80]);
+  assert.deepEqual([o.preset,o.id,o.z,o.main,o.sub,o.path,o.heal,o.risk,o.imprint],[0,20,7,2,3,'plan',60,80,11]);
+  assert.deepEqual(o.relics,[{id:0,slot:0,node:7}]);
   assert.equal(D.book(p.state()).serial,0);
+});
+test('自动搭配随十境变化，只用已解锁的行囊、秘宝和灵宠，不预跑或改动存档',()=>{
+  const s=start();s.paths.companion=-1;
+  const fresh=D.prepare(G,s,{zone:1});
+  assert.deepEqual([fresh.preset,fresh.main,fresh.plan,fresh.letter,fresh.imprint,fresh.relics],[1,7,5,0,0,[]]);
+  assert.equal(D.prepare(G,s,{zone:8}).main,1);
+  s.paths.companion=0;D.selectZone(s,1);
+  T.handle(s,'add',0);s.duo.training.seals=(1<<2)|(1<<3)|(1<<5);
+  G.Atlas.handle(s,'join',20);
+  for(const z of [0,4,5])s.duo.atlas.maps[z].duo=true;
+  D.book(s).prints[2]=17;
+  const before=JSON.stringify(s);
+  for(const [zone,main] of [0,7,4,3,7,1,4,2,6,2].entries()){
+    const o=D.prepare(G,s,{...fresh,zone});
+    assert.equal(o.main,main);assert.equal(o.letter,2);
+    assert.equal(o.imprint,main===4?17:0);
+    assert.equal(new Set(o.relics.map(r=>r.id)).size,2);
+    assert.ok(o.relics.every((r,i)=>[0,4,5].includes(r.id)&&[7,10].includes(r.node)&&r.slot===i));
+    assert.deepEqual(o,D.prepare(G,s,o));
+  }
+  assert.equal(D.prepare(G,s,{preset:2}).letter,3);
+  assert.equal(D.prepare(G,s,{mode:'solo'}).preset,0);
+  assert.equal(JSON.stringify(s),before);
+});
+test('出发页一键换打法，重开和试跑转正式保留秘境、道友、打法，周题不改常用方案',()=>{
+  const storage={[key]:JSON.stringify(start())};
+  let p=ui(storage);p.click('#nav-party');p.click('duo');
+  assert.equal(p.document.querySelector('.duoStyles .sel').textContent,'自动');
+  p.click('duo-zone',1);assert.match(p.document.querySelector('.duoTactic').textContent,/破阵/);
+  p.click('duo-edit',1);p.click('duo-buddy',20);p.click('duo-preset',2);
+  const style=()=>{const o=D.prepare(G,p.state());return [o.preset,o.z,o.id,o.main,o.plan,o.path]};
+  assert.deepEqual(style(),[2,1,20,2,4,'safe']);
+  p.click('duo-preset',3);p=ui(storage);p.click('#nav-party');p.click('duo');
+  assert.equal(p.document.querySelector('.duoStyles .sel').textContent,'强攻');
+  p.click('duo-tab',3);p.click('duo-week',D.week(p.state()));p.click('duo-preset',1);
+  p.click('duo-normal');assert.deepEqual(style(),[3,1,20,0,0,'risk']);
+  p.click('duo-test');p.click('duo-skip');assert.equal(D.book(p.state()).serial,0);
+  p.click('duo-again');p.click('duo-skip');
+  const o=D.book(p.state()).recent[0].o;
+  assert.deepEqual([o.preset,o.z,o.id,o.main,o.plan,o.path],style());
+});
+test('旧手调方案切换快捷打法后仍可找回，自定可取消且不回退新地图和同伴',()=>{
+  const s=start();D.selectZone(s,0);
+  D.remember(s,D.prepare(G,s,{buddy:8,main:4,sub:2,prefs:[17,11],plan:5,path:'risk',heal:30}));
+  delete D.book(s).plans.expedition.preset;
+  const storage={[key]:JSON.stringify(s)};
+  let p=ui(storage);p.click('#nav-party');p.click('duo');
+  assert.match(p.document.querySelector('.duoStyles .sel').textContent,/自定/);
+  p.click('duo-preset',2);p.click('duo-zone',6);p.click('duo-edit',1);p.click('duo-buddy',20);
+  p.click('duo-preset',1);p=ui(storage);p.click('#nav-party');p.click('duo');
+  p.click('duo-edit',2);p.click('duo-main',3);p.click('duo-cancel');
+  assert.equal(D.prepare(G,p.state()).preset,1);
+  p.click('duo-edit',2);p.click('duo-done');
+  const o=D.prepare(G,p.state());
+  assert.deepEqual([o.preset,o.z,o.id,o.main,o.sub,o.prefs,o.plan,o.path,o.heal],[0,6,20,4,2,[17,11],5,'risk',30]);
 });
 test('关闭演出时连续轻触再战只结算一次，未开放秘境仍置灰',()=>{
   const s=start();s.reduced=true;s.clears.fill(0,2);

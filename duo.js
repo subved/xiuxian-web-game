@@ -50,6 +50,35 @@ function applySchool(B,o,main){
   if(!Number.isInteger(main)||!schools[main])return;
   Object.assign(o,{main,sub:main^1,prefs:defaultPrefs(B,main),heal:health[main],risk:risk[main]});
 }
+// A preset only chooses existing, unlocked options. It never runs a fight,
+// inspects a future draw or changes the player's shared party.
+const gearKeys=['main','sub','prefs','path','risk','heal','hold','force','plan','imprint','letter','fork','relics'];
+const loadout=o=>Object.fromEntries(gearKeys.map(k=>[k,o[k]]));
+function custom(s,o){
+  const last=book(s).plans[o.mode];
+  const prior=last?.preset?last.manual:last;
+  return {...o,...(o.preset&&prior?.main!=null?loadout(prior):{}),preset:0};
+}
+function equipPreset(G,s,o,z,mode,preset){
+  const long=mode==='expedition',steady=preset===2,rush=preset===3;
+  // Prefer breaking a shield, dispelling a mark or burning through healing
+  // in the realms that reward it. Spirit cards require an equipped pet.
+  const school=[0,7,4,3,7,1,4,2,s.paths.companion>=0?6:1,2][z];
+  applySchool(G.Bonds,o,steady?2:rush?0:school);
+  o.path=steady?'safe':rush?'risk':'plan';
+  o.plan=steady?4:rush?0:[0,5,0,4,5,0,4,3,0,3][z];
+  o.force=false;o.hold=undefined;o.challenge=0;o.fork=0;
+  const letters=G.Training.letters(s);
+  o.letter=long?((steady?[3,1,2]:[2,3,1]).find(i=>letters.includes(i))||0):0;
+  const prints=book(s).prints;
+  o.imprint=long?(o.prefs.find(i=>prints.includes(i))||0):0;
+  const owned=G.Atlas.treasures(s);
+  const priority=steady?[4,0,3,6,9]:rush?[5,1,4,9,0]:[z,4,0,5,3,9,6,1];
+  const items=[...new Set([...priority,...owned])].filter(i=>owned.includes(i));
+  o.relics=items.slice(0,owned.length>=3?2:1).map((id,slot)=>({
+    id,slot,node:long?(id===4?7:10):mode==='escort'?3:1
+  }));
+}
 function prepare(G,s,request={}){
   const B=G.Bonds,A=G.Atlas,T=G.Training,b=book(s);
   const mode=modes.includes(request.mode)?request.mode:modes[0],long=mode==='expedition';
@@ -60,6 +89,11 @@ function prepare(G,s,request={}){
     clamp(request.zone??request.z,9,chosen<0?Math.max(0,furthest(s)):chosen):clamp(request.zone??o.z,9);
   const ids=B.roster.map((_,i)=>i).filter(i=>eligible(s,i));
   const id=mode==='solo'?-1:request.buddy??(ids.includes(o.id)?o.id:ids.includes(s.duo?.follower)?s.duo.follower:ids[0]??-1);
+  // Older plans and explicit options stay manual, including intentionally
+  // empty slots. Feeding a prepared preset back in recomputes it for the map.
+  const explicit=gearKeys.some(k=>Object.hasOwn(request,k))||request.challenge!==undefined;
+  const preset=mode==='solo'?0:clamp(request.preset??(explicit?0:o.preset),3,o.main==null?1:0);
+  if(preset)equipPreset(G,s,o,z,mode,preset);
   const w=id<0?null:T.weapon(s,id);
   const main=clamp(o.main,7,2),sub=clamp(o.sub,7,main^1);
   const challenge=long?clamp(o.challenge,3):0;
@@ -75,7 +109,7 @@ function prepare(G,s,request={}){
     relics.push({id:r.id,node:r.node,slot:r.slot});
   }
   const plan=clamp(o.plan,6,s.bonds?.strategy[id]||0);
-  return {mode,id,z,seed,main,sub:sub===main?main^1:sub,prefs,rank:w?.stage||0,branch:w?.branch??-1,
+  return {mode,id,z,seed,preset,main,sub:sub===main?main^1:sub,prefs,rank:w?.stage||0,branch:w?.branch??-1,
     path:['safe','risk'].includes(o.path)?o.path:'plan',risk:clamp(o.risk,100,risk[main]),heal:clamp(o.heal,100,health[main]),
     hold:clamp(o.hold,15,-1)>=0?o.hold:undefined,force:!!o.force,plan,letter,imprint,fork,challenge,
     light:challenge===2,route:clamp(o.route,2),relics,promises:id>=0&&['escort','expedition'].includes(mode)?A.promises(s,id):[],
@@ -91,8 +125,9 @@ function lock(G,s,o,trial=false){
   return '';
 }
 function remember(s,o){
-  const {mode,main,sub,path,risk,heal,hold,prefs,plan,force,imprint,letter,relics,id,z}=o;
-  write(s).plans[mode]={main,sub,path,risk,heal,hold,prefs,plan,force,imprint,letter,relics,id,z,
+  const {mode,id,z,preset}=o,plans=write(s).plans,old=plans[mode];
+  const manual=old?.preset?old.manual:old?.main!=null?loadout(old):null;
+  plans[mode]={...loadout(o),id,z,preset,...(preset&&manual?{manual}:{}),
     ...(mode==='expedition'?{pick:picked(s)}:{})};
 }
 // Share repeated labels, card lists and maximum health across frames. All
@@ -262,7 +297,7 @@ function valid(s){
     list(b.weeks,52,w=>w&&number(w.week)&&number(w.turn,15)&&Number.isFinite(w.low))&&
     list(b.prints,10,optional(i=>number(i,32,1)))&&list(b.recent,3,record)&&list(b.saved,10,optional(record));
 }
-const moduleApi={valid,prepare,applySchool,eligible,knownZone,furthest,picked,selectZone,lock,depart,book,remember,pin,records,imprint,compare,packFrames,unpack,expandRound,
+const moduleApi={valid,prepare,custom,applySchool,eligible,knownZone,furthest,picked,selectZone,lock,depart,book,remember,pin,records,imprint,compare,packFrames,unpack,expandRound,
   week,weeklyZone,schools,describe,version};
 root.YunDuo=moduleApi;
 if(typeof module!=='undefined'&&module.exports)module.exports=moduleApi;
