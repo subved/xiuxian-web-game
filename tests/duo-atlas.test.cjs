@@ -145,3 +145,14 @@ test('组队入口到隐首结算，领取后存档重载不再重复显示领�
   assert.equal(A.claim(after,0,0),false);assert.deepEqual(A.treasures(after),[0]);
   assert.equal(p.document.querySelector('[data-a=y-duo-atlas-pick]'),null);
 });
+test('一键巡查优先手选闲宠，自动匹配有效路线，跳过协战灵宠与主角当前线索',()=>{
+  const s=setup();s.paths.pets=[{},{},{},{}];s.paths.companion=1;
+  assert.ok(action(s,'patrol',0));
+  assert.deepEqual(s.duo.atlas.pets,[0,2,3]);assert.equal(s.duo.atlas.road,0);
+  assert.equal(action(s,'patrol',1),false);
+  assert.ok(action(s,'recall'));assert.ok(action(s,'pet',3));
+  s.clears.fill(0);s.clears[0]=1;s.run={z:0};
+  assert.equal(action(s,'patrol',0),false);
+  s.run=null;assert.ok(action(s,'patrol',0));assert.deepEqual(s.duo.atlas.pets,[3]);
+  assert.ok(A.valid(s));
+});

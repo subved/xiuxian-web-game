@@ -207,10 +207,10 @@ function clear(s,z){
   a.active=-1;
 }
 const idle=(s,i)=>!!s.paths?.pets?.[i]&&i!==s.paths.companion;
-function petTask(s,z,t){
+function petTask(s,z,t,road=s.duo.atlas.road){
   const a=s.duo.atlas;
-  if(!roads[a.road])return null;
-  for(const r of roads[a.road]){
+  if(!roads[road])return null;
+  for(const r of roads[road]){
     if(!s.clears[r])continue;
     const m=a.maps[r],sky=weather(r,t),avoid=r===z?target(m,sky):-1;
     if(target(m,sky,avoid)>=0)return {r,avoid};
@@ -331,26 +331,31 @@ function nextHint(m,z,t){
   if(k<0)return '全境已收录';
   return tag(k)+' '+m.mins[k]+' / '+limit(m,k)+' 分钟'+(fast(sky,k)?' · 双倍':'');
 }
-function drawer(name,body){return '<details class="daFold"><summary>'+name+'</summary>'+body+'</details>'}
+function drawer(name,body,key=name){
+  return '<details class="duoFold duoMore" data-fold="atlas-'+key+'"><summary>'+name+'</summary><div>'+body+'</div></details>';
+}
 function mapList(s,c){
   const a=atlas(s),i=follow(s),{act,card,row,tip,heading,bar,thumb}=c;
   const complete=names.filter((_,z)=>progress(s,z)===100).length;
   const gifts=names.findIndex((_,z)=>a.maps[z].duo&&!a.maps[z].claim);
   const event=names.findIndex((_,z)=>weather(z,s.clock).event);
-  return card(row(i<0?'邀一位道友随行':thumb(i)+title(i)+' · '+taught(i).skill,
-    !a.lesson?'首次邀人同行，从头走完已通关的一轮秘境，立即收录一只稀有、对应异相与首段奇遇。':
-    '随行暂停本人独立历练。探索按实际时间累计，秘境倍速不影响寻踪。',act('tab',i<0?'邀请':'换人',1,'main'))+
+  const candidate=i<0?roster(s).find(x=>!s.duo.training?.queue.includes(x.id)):null;
+  const companion=i>=0?row(thumb(i)+title(i)+' · '+taught(i).skill,'随行中 · 本人暂停独立历练',act('tab','管理',1)):
+    candidate?row(thumb(candidate.id)+title(candidate.id),taught(candidate.id).skill+' · 普通秘境随行',act('join','邀请随行',candidate.id,'main')):
+      row('邀一位道友随行','随行期间暂停本人的独立历练。',act('tab','选人',1,'main'));
+  return card(companion+
     (s.run&&!s.run.tower&&!s.run.trial&&!s.run.vow?row('正在历练 · '+names[s.run.z],s.clears[s.run.z]?nextHint(a.maps[s.run.z],s.run.z,s.clock):'首次通关后可寻踪',act('map','查看',s.run.z)):'')+
     (gifts<0?'':row('双人首胜待领取',names[gifts]+' · 勋章或残页 ×3',act('map','去领取',gifts,'main'))))+
-    heading(complete===10?'十境长卷 · 圆满':'十境地方志','<b>圆满 '+complete+' / 10</b>')+
+    (a.lesson?'':tip('首次随行重游整轮，解锁稀有、异相与奇遇。'))+
+    heading(complete===10?'十境长卷 · 圆满':'选择秘境','<b>圆满 '+complete+' / 10</b>')+
     (event<0?'':tip('今日异象 · '+wonders[event/2]+'　'+names[event]+'、'+names[event+1]+' 全天加速。'))+
     '<div class="daGrid">'+names.map((name,z)=>{
-      const m=a.maps[z],pct=progress(s,z),sky=weather(z,s.clock);
-      return act('map','<span><strong>'+name+'</strong><b>'+pct+'%</b></span>'+bar(pct)+'<small>'+
-        (pct===0?'首通即录入 20%':m.duo?'已开光 · '+relics[z][0]:rare(m)===4?'隐首 · '+book[z].boss:book[z].sky[sky.sky]+' · 稀有 '+rare(m)+'/4')+'</small>',z,pct===100?'daMap daFull':'daMap');
+      const m=a.maps[z],pct=progress(s,z);
+      const status=!pct?'待首通':m.duo&&!m.claim?'待领取':m.duo?'已开光':rare(m)===4?'可挑战':pct+'%';
+      return act('map','<span><strong>'+name+'</strong><b>'+status+'</b></span>'+bar(pct),z,pct===100?'daMap daFull':'daMap');
     }).join('')+'</div>'+
-    (a.news.length?card(heading('近日见闻')+a.news.slice(0,4).map(([z,k])=>row(label(z,k),names[z],act('map','翻阅',z,'soft'))).join('')):'')+
-    tip('闲宠可在旧图另巡一路。四只稀有齐后可正式挑战隐首，观察满 120 分钟也能完成收录。');
+    (a.news.length?drawer('近日见闻',a.news.slice(0,4).map(([z,k])=>row(label(z,k),names[z],act('map','翻阅',z,'soft'))).join('')):'')+
+    drawer('寻踪规则',tip('在底栏「历练」重游已通关秘境，按实际时间自动寻踪，不受倍速影响。闲宠可另巡一路。集齐四只稀有后可挑战隐首，观察满 120 分钟也能完成收录。'));
 }
 function schedule(s,z,c){
   const {tip}=c,t=s.clock,m=book[z],sky=weather(z,t),start=Math.floor(t/(2*hour))*2*hour;
@@ -361,7 +366,7 @@ function schedule(s,z,c){
   return drawer('今日 '+m.sky[sky.sky]+' · 查看二十四小时预报',
     '<div class="daWeather">'+slots.join('')+'</div>'+
     tip('北京时间每两小时变化。四种足迹与对应异相依次偏好'+[...m.sky,m.sky[2]].join('、')+'。原首领异相在 18 时至次日 6 时加速。')+
-    tip('每周三、六相邻两境轮换异象，✦ 表示全天加速。天候或异象相符时按双倍累计，不叠加。首只、首邀与观察按真实时间。'));
+    tip('每周三、六相邻两境轮换异象，✦ 表示全天加速。天候或异象相符时按双倍累计，不叠加。首只、首邀与观察按真实时间。'),'weather');
 }
 function mapDetail(s,v,c){
   const {act,heading,tip,card,row,bar,tray}=c,z=v.z,b=book[z],a=atlas(s),m=a.maps[z],i=buddy(s);
@@ -382,24 +387,26 @@ function mapDetail(s,v,c){
     return row(name,detail,ops?tray(ops):'');
   }).join('');
   const story=b.events.map((name,j)=>{
-    if(stories(m)<=j)return row('未揭晓的奇遇','第 '+[1,2,4][j]+' 只稀有出现后解锁');
+    if(stories(m)<=j)return j===stories(m)?tip('下一段在发现第 '+[1,2,4][j]+' 只稀有后解锁。'):'';
     const options=j===0?tray(['给小兽留一条路','留下一只竹篓'].map((text,index)=>act('scene',text,index,m.scene===index+1?'main':'',!!m.scene)).join('')):'';
     if(j===1&&v.guess<0)return row(name,b.story[j])+tip('这段足迹是谁留下的？猜错也能看答案。')+
       tray([0,1,2].map(x=>{const n=(x+z)%3;return act('guess',b.rare[n],n)}).join(''));
     return row(name,b.story[j]+(j===1?(v.guess===1?' 猜中了，':' 留下足迹的是')+b.rare[1]+'。':''))+(z===0?options:'');
   }).join('');
   const first=m.duo&&!m.claim,probe=now>0;
-  return head+card(heading('隐首 · '+b.boss)+tip(b.rule)+
+  const challenge=heading('隐首 · '+b.boss)+tip(b.rule)+
     tip(m.duo?'双人首胜已开光。':ready?'单人胜利可收录，双人正式首胜才能开光。':probe?'已发现稀有，可免费试打。收齐四只开启正式挑战。':'发现首只稀有后可试打。')+
     (first?(v.confirm<0?tray(act('pick','勋章 ×3',0)+act('pick','专属残页 ×3',1)):tip('每境只能选一次，领取后不能换。')+
       tray(act('take','确认领取'+(v.confirm?'残页':'勋章')+' ×3',v.confirm,'main')+act('cancel','晚些再选'))):
       m.claim?tip('已领'+(m.claim===1?'勋章':'专属残页')+' ×3'):'')+
-    (probe?tray(act('boss','单人试招',0)+act('boss','双人试招',1,'',i<0)+
-      (ready?act('boss','单人挑战',2)+act('boss','双人挑战',3,'main',i<0):''))+
-      (i<0?tip('双人需一名好感 200 且已读传记第三章的道友。'):''):'')+row(relics[z][0],(m.duo?'已开光':ready?'已还原':'未还原')+' · '+relics[z][1]))+
-    (pct?card(row(k<0?'所有线索已收录':'下条线索 · '+tag(k),nextHint(m,z,s.clock))+
-      schedule(s,z,c)+drawer('足迹、异相与观察',tip('首只 30 分钟。其余稀有每 60 有效分钟判定一次，20% 出现，第 5 次必出。异相为 10%，第 10 次必出。守候一经指定不可改。')+branches)):'')+
-    card(heading('旧地奇遇')+story+row('风物 · '+b.gift,pct>=75?'已入珍藏':'探索至 75% 解锁',act('tab','珍藏',4)));
+    (probe?tray(ready?act('boss','单人挑战',2)+act('boss','双人挑战',3,'main',i<0):
+      act('boss','单人试招',0)+act('boss','双人试招',1,'main',i<0))+
+      (i<0?tip('双人需一名好感 200 且已读传记第三章的道友。'):''):'')+row(relics[z][0],(m.duo?'已开光':ready?'已还原':'未还原')+' · '+relics[z][1]);
+  const hint=pct?card(row(k<0?'所有线索已收录':'重游本境自动寻踪',nextHint(m,z,s.clock))):'';
+  return head+(ready?card(challenge)+hint:hint+(probe?card(challenge):drawer('隐首与秘宝',challenge)))+
+    (pct?drawer('足迹、异相与观察',tip('首只 30 分钟。其余稀有每 60 有效分钟判定一次，20% 出现，第 5 次必出。异相为 10%，第 10 次必出。守候一经指定不可改。')+branches)+schedule(s,z,c):'')+
+    drawer('旧地奇遇 · '+stories(m)+' / 3',story+row('风物 · '+b.gift,pct>=75?'已入珍藏':'探索至 75% 解锁',act('tab','珍藏',4)),'story');
+
 }
 const learned=(s,k)=>atlas(s).people.some((p,i)=>p.choice&&taught(i)?.skill===arts[k]);
 function personPage(s,v,c){
@@ -418,43 +425,55 @@ function personPage(s,v,c){
   const loan=arts.map((art,j)=>learned(s,j)?act('borrow',(selected===j?'卸下 · ':'')+art,j,selected===j?'sel':''):'').join('');
   const allowed=stage>=3?2:1;
   const route=escort.findIndex(r=>r[0]===i);
-  return card(row(f<0?'当前没有随行道友':thumb(f)+title(f)+' · 随行',f<0?'选一位道友，下一轮秘境共同出发。':taught(f).skill+(selected<0?'':' ＋ '+arts[selected]+'（所学）'),f<0?'':act('join','暂别',f))+
-    tray(people.map(x=>act('person',x.name,x.id,i===x.id?'sel':'')).join('')))+
-    card(row(thumb(i)+title(i)+' · '+progressNames[stage],w.skill+' · '+artHelp[key],assign(i))+tip(notice)+
-      row('同游 '+visited.length+' / 10 境','走完一轮 · '+(walked.join('、')||'暂无')+'<br>一同重游 · '+(visited.join('、')||'暂无'))+
+  const history=row('同游 '+visited.length+' / 10 境','走完一轮 · '+(walked.join('、')||'暂无')+'<br>一同重游 · '+(visited.join('、')||'暂无'));
+  return drawer('选择道友 · '+(f<0?'暂无随行':title(f)+'随行'),
+    tray(people.map(x=>act('person',x.name,x.id,i===x.id?'sel':'')).join('')),'people')+
+    card(row(thumb(i)+title(i)+' · '+progressNames[stage],w.skill+' · '+artHelp[key],assign(i))+
+      tip(i===f?'随行中'+(selected<0?'':' · 所学 '+arts[selected])+'，本人暂停独立历练。':notice)+
       heading(names[w.zone]+' · '+w.wish)+tip(done?'当时的选择 · '+done+'。'+help:help)+
       (wReady?tray(w.choices.map((x,n)=>act('wish',x,n,'main')).join('')):'')+
-      tip('三境重游并有一次双人隐首胜利或共同观察，即可成为知己。十境重游点亮卷尾。')+
-      (stage===4?row('卷尾 · 十境同行',title(i)+'把这十页纸叠成一只小船。你问下一程往哪儿走，答话却是「第一回见面的地方」。'):'')+
       tray(act('map','看心愿地',w.zone)+act('learn','查看神兵',i)))+
-    (loan?card(heading('带上一门所学')+tray(loan)+tip(selected<0?'同门本事不会叠加。':artHelp[selected]+'。同门本事不会叠加。')):'')+
-    (p.choice?card(heading('临行约定','<b>'+p.vows.length+' / '+allowed+'</b>')+
+    drawer('同行足迹 · '+visited.length+' / 10 境',history+tip('三境重游并有一次双人隐首胜利或共同观察，即可成为知己。十境重游点亮卷尾。')+
+      (stage===4?row('卷尾 · 十境同行',title(i)+'把这十页纸叠成一只小船。你问下一程往哪儿走，答话却是「第一回见面的地方」。'):''))+
+    (loan?drawer('带上一门所学',tray(loan)+tip(selected<0?'同门本事不会叠加。':artHelp[selected]+'。同门本事不会叠加。')):'')+
+    (p.choice?drawer('临行约定 · '+p.vows.length+' / '+allowed,
       tip('护送与远征从第二战起，按先后顺序判断。每趟至多兑现一条，未改变现状不算使用。再点一次撤下。')+
-      oath.map((name,n)=>row(name,oathHelp[n],act('vow',p.vows.includes(n)?'第 '+(p.vows.indexOf(n)+1)+' 条':'添上',n,p.vows.includes(n)?'sel':'',!p.vows.includes(n)&&p.vows.length>=allowed))).join('')):'')+
-    card(heading('邀约簿 · '+title(i))+
+      oath.map((name,n)=>row(name,oathHelp[n],act('vow',p.vows.includes(n)?'第 '+(p.vows.indexOf(n)+1)+' 条':'添上',n,p.vows.includes(n)?'sel':'',!p.vows.includes(n)&&p.vows.length>=allowed))).join(''),'vows'):'')+
+    drawer('邀约簿 · '+title(i),
       (p.invitation?tip('「'+aftermath[i]+'」')+tip(i===1?(p.invitation===1?'台上挂起一幅长长的剑影。':'酒壶挪开，桌上还留着那圈酒渍。'):
         '回信 · '+(p.invitation===1?'下回一道去。':'我来领路。'))+(route>=0?act('story','赴约 · 下一位渡客',route,'main'):''):
         tip(p.choice?'心愿已了。'+title(i)+'又托人捎来一封信。':'从一段口述往事开始。没有过往战报也能听，不补写战绩。')+
         tip('「'+aftermath[i]+'」')+tray(act('invite',i===1?'力挽狂澜':'一道去',0)+act('invite',i===1?'酒洒一地':'我来领路',1))));
 }
+function patrol(s,z){
+  const a=atlas(s);
+  if(a.road>=0)return null;
+  const pets=a.pets.length?a.pets.slice():s.paths.pets.map((_,j)=>j).filter(j=>idle(s,j)).slice(0,3);
+  if(!pets.length||!pets.every(j=>idle(s,j)))return null;
+  const road=roads.findIndex((_,j)=>petTask(s,z,s.clock,j));
+  return road<0?null:{road,pets};
+}
 function petPage(s,c){
   const {act,card,row,tray,tip,heading}=c,a=atlas(s),run=s.run;
   const z=run&&!run.trial&&!run.vow&&!run.tower?run.z:-1,available=s.paths.pets.map((x,i)=>idle(s,i)?i:-1).filter(i=>i>=0);
-  const present=petTask(s,z,s.clock);
-  return card(heading(a.road>=0?'巡查中 · '+(present?names[present.r]:'即将归队'):'闲宠探路','<b>'+a.pets.length+' / 3</b>')+
-    tip('一只即可寻踪。第二只提前揭名，第三只带回风物。共走一条路线，跳过未通关秘境与主角正追的线索。')+
-    (available.length?tray(available.map(j=>{
-      const mob=(G.X.pets[j]||s.paths.pets[j].wild).mob;
-      return act('pet',G.beasts[mob],j,a.pets.includes(j)?'sel':'',!a.pets.includes(j)&&a.pets.length>=3);
-    }).join('')):tip('尚无空闲灵宠，先在灵宠页孵化或换下协战灵宠。'))+
-    (a.road>=0?tray(act('recall','召回 · 保留寻踪进度')):'')+
+  const present=petTask(s,z,s.clock),pick=patrol(s,z);
+  const petName=j=>G.beasts[(G.X.pets[j]||s.paths.pets[j].wild).mob];
+  const route=j=>roads[j].map(k=>names[k]).join(' · ');
+  const team=a.road>=0?a.pets:pick?.pets??a.pets;
+  const title=a.road>=0?'巡查中 · '+(present?names[present.r]:'即将归队'):pick?route(pick.road):'闲宠探路';
+  return card(heading(title,'<b>'+team.length+' / 3</b>')+
+    (available.length?tip(team.map(petName).join('、')||'暂无可查线索。'):tip('尚无空闲灵宠，先在灵宠页孵化或换下协战灵宠。'))+
     (present?tip('正在巡查　'+nextHint(a.maps[present.r],present.r,s.clock)):'')+
-    (present&&a.pets.length>=2?tip('灵宠传讯 · '+label(present.r,target(a.maps[present.r],weather(present.r,s.clock),present.avoid))):''))+
-    card(heading('五条旧路')+roads.map(([x,y],j)=>{
-      const mark=[x,y].some(n=>s.clears[n]&&progress(s,n)<100);
-      return row(names[x]+' · '+names[y],mark?'探索 '+progress(s,x)+'% / '+progress(s,y)+'%':'暂无可查线索',
-        act('road',a.road===j?'巡查中':'出发',j,a.road===j?'sel':'',!mark||!a.pets.length||a.road===j));
-    }).join(''))+
+    (present&&a.pets.length>=2?tip('灵宠传讯 · '+label(present.r,target(a.maps[present.r],weather(present.r,s.clock),present.avoid))):'')+
+    (pick?tray(act('patrol','一键巡查',pick.road,'main')):a.road>=0?tray(act('recall','召回 · 保留进度')):''))+
+    (available.length?drawer('自选灵宠与路线 · 已选 '+a.pets.length+' / 3',
+      tip('选好灵宠再点路线出发。第二只提前揭名，第三只带回风物。跳过未通关秘境与主角正追的线索。')+
+      tray(available.map(j=>act('pet',petName(j),j,a.pets.includes(j)?'sel':'',!a.pets.includes(j)&&a.pets.length>=3)).join(''))+
+      roads.map(([x,y],j)=>{
+        const mark=[x,y].some(n=>s.clears[n]&&progress(s,n)<100);
+        return row(route(j),mark?'探索 '+progress(s,x)+'% / '+progress(s,y)+'%':'暂无可查线索',
+          act('road',a.road===j?'巡查中':'出发',j,a.road===j?'sel':'',!mark||!a.pets.length||a.road===j));
+      }).join(''),'pets'):'')+
     tip('正式协战会自动召回该灵宠。其余闲宠仍可按原路继续。离线最多寻踪 24 小时。');
 }
 function cover(c,z,title,sub){
@@ -466,7 +485,7 @@ function passage(s,v,c){
   if(!role||!met(s,role[0]))return cover(c,3,'下一位渡客','一诺千里 · 三战护送')+
     card(heading('空船上挂着你的名字')+tip('跳板边搁着一双旧鞋，岸边没有艄公。船头挂着一枚旧铜钱，钱眼里穿了根磨起毛的青绳。灯背写着你的名字，墨还没干。')+
       escort.map(([i,z],n)=>row(thumb(i)+title(i),met(s,i)?['去找脚印','去看灯背','去查旧账'][n]:'首通'+names[z]+'结识',act('story','同行 ›',n,'',!met(s,i)))).join(''))+
-    card(heading('三条归途','<b>见闻 '+endingsRead+' / 3　护送 '+formal+' / 3</b>')+
+    drawer('归途 · 见闻 '+endingsRead+' / 3　护送 '+formal+' / 3',
       routes.map((x,j)=>row(x,marked(a.read,j)?endings[j][0]:'留一个空座，等有缘人',marked(a.escorted,j)?'<b>已护送</b>':'')).join('')+
       (endingsRead===3?tip('船头，又空出一个位置。老人坐在仙府渡口捧着热茶，竹鼠伏在凳脚边，爪子按着册上新写的名字。下一位渡客，正是今天陪你出门的人。'):'')+
       tip('结识即可阅读见闻。正式护送三场各八轮，气血跨场保留，胜利后留下陈设。'));
@@ -511,11 +530,11 @@ function estate(s){
 }
 function collection(s,c){
   const {act,card,row,tray,tip,heading}=c,a=atlas(s),n=treasures(s).length;
-  return card(heading('开光秘宝','<b>'+n+' / 10</b>')+tip('每人至多一件，不能重复。三境双人首胜开启第二格。护送和远征中每件只用于指定的一场。')+
+  return drawer('开光秘宝 · '+n+' / 10',tip('每人至多一件，不能重复。三境双人首胜开启第二格。护送和远征中每件只用于指定的一场。')+
     relics.map(([name,effect],z)=>row((a.maps[z].duo?'✦ ':'')+name,a.maps[z].duo?effect:rare(a.maps[z])===4?'已还原 · 双人首胜开光':'集齐本境四只稀有后还原',act('map',names[z],z))).join(''))+
     card(heading('渡口陈设')+tip(estate(s)||'三战护送成功后，可在仙府放置一件纪念。')+
     (a.escorted?tray(decor.map((x,j)=>marked(a.escorted,j)?act('decor',x,j,a.decor===j?'sel':''):'').join('')):act('tab','读下一位渡客',3)))+
-    card(heading('衣橱与风物')+tip('每境 25% 点亮剪影，50% 收录题签，75% 开放异色或访客，圆满后留景。未持有灵宠也能先解锁衣橱。')+
+    drawer('衣橱与风物',tip('每境 25% 点亮剪影，50% 收录题签，75% 开放异色或访客，圆满后留景。未持有灵宠也能先解锁衣橱。')+
       names.map((name,z)=>{
         const q=progress(s,z),m=book[z],gift=q>=75?G.X.pets.filter(x=>x.z===z):[];
         return row(q>=50?name+' · '+m.events[2]:name,
@@ -529,7 +548,7 @@ function render(s,c){
   if(!G&&c.G)init(c.G);
   atlas(s);
   const v=session(s);
-  const menu='<div class="daTabs">'+tabs.map((x,i)=>c.act('tab',x,i,v.tab===i?'sel':'')).join('')+'</div>';
+  const menu='<div class="daTabs duoSub">'+tabs.map((x,i)=>c.act('tab',x,i,v.tab===i?'sel':'')).join('')+'</div>';
   const content=v.tab===1?personPage(s,v,c):v.tab===2?petPage(s,c):v.tab===3?passage(s,v,c):
     v.tab===4?collection(s,c):v.z<0?mapList(s,c):mapDetail(s,v,c);
   return '<section class="daAtlas">'+menu+content+'</section>';
@@ -591,6 +610,12 @@ function handle(s,action,id,c={}){
     case 'take':
       if(id!==v.confirm||!claim(s,z,id))return false;
       v.confirm=-1;notice((id?'专属残页':'勋章')+' ×3 已入账。');break;
+    case 'patrol':{
+      const run=s.run,z=run&&!run.trial&&!run.vow&&!run.tower?run.z:-1;
+      const pick=patrol(s,z);
+      if(!pick||pick.road!==id)return false;
+      a.pets=pick.pets;a.road=id;break;
+    }
     case 'pet':
       if(!idle(s,id))return false;
       if(a.pets.includes(id))a.pets=a.pets.filter(j=>j!==id);

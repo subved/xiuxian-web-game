@@ -2164,6 +2164,8 @@ function create({G,read,travelPanel,travelScene,markSection,allyNeeds,btn,popup,
     const scroller=()=>box.querySelector('.yWorldScroll,.yStarScroll')||box.querySelector('.travelBody')||box;
     const scroll=reset?0:scroller().scrollTop;
     // Keep each open preview during party edits, but start closed on a new page or target.
+    // An option inside a disclosure redraws the sheet. Keep its parent open.
+    const folds=!reset&&page===11?new Set(Array.from(box.querySelectorAll('details[data-fold][open]'),el=>el.dataset.fold)):null;
     const openPlans=!reset&&[3,4,8].includes(page)?box.querySelectorAll('.yBossPlan[open]'):[];
     const body=[album,mail,estate,alliance,world,profile,null,arena,starHunt,partyHub,
       ()=>wall?.render()??tip('守城画卷尚未载入，请刷新页面。'),
@@ -2178,6 +2180,9 @@ function create({G,read,travelPanel,travelScene,markSection,allyNeeds,btn,popup,
     markSection(combat?'party':'bonds',!full);
     const back=fromInvite&&!combat?act('backInvite','‹ 返回仙盟邀请',0,'yBackInvite'):'';
     box.innerHTML=full?body:travelPanel(key,back+storyBanner()+body,topic,combat?0:unread(),page===7);
+    if(folds?.size)for(const item of box.querySelectorAll('details[data-fold]')){
+      if(folds.has(item.dataset.fold))item.setAttribute('open','');
+    }
     for(const {dataset:{kind,target}} of openPlans){
       box.querySelector(`.yBossPlan[data-kind="${kind}"][data-target="${target}"]`)?.setAttribute('open','');
     }

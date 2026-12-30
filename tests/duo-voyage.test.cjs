@@ -90,14 +90,19 @@ test('固定周题重复试跑不改最佳。下一周沿用旧种子只能试�
 test('组队入口可调预设，重载跳过演出不重复结算，行卷主动拓印及回看',()=>{
   const storage={[key]:JSON.stringify(start())};
   let p=ui(storage);
-  p.click('#nav-party');p.click('duo');p.click('duo-zone',0);p.click('duo-main',4);
-  p.click('duo-edit',2);p.click('duo-route',1);p.click('duo-done');
+  p.click('#nav-party');p.click('duo');p.click('duo-zone',0);p.click('duo-edit',2);p.click('duo-main',4);
+  p.document.querySelector('[data-fold=route]').setAttribute('open','');
+  p.click('duo-route',1);assert.ok(p.document.querySelector('[data-fold=route][open]'));
+  p.click('duo-done');
   p.click('duo-test');p.click('duo-skip');assert.equal(D.book(p.state()).serial,0);
   p.click('duo-back');p.click('duo-depart');
   const r=D.book(p.state()).recent[0];
   assert.equal(r.o.main,4);assert.equal(r.o.path,'safe');assert.ok(r.win);
   p=ui(storage);p.click('#nav-party');p.click('duo');p.click('duo-tab',3);p.click('duo-report',1);
-  p.click('duo-copy',r.cards[0]);p.click('duo-confirm',r.cards[0]);
+  p.document.querySelector('[data-fold=copy]').setAttribute('open','');
+  p.click('duo-copy',r.cards[0]);
+  assert.ok(p.document.querySelector('[data-fold=copy][open] [data-a=y-duo-confirm]'));
+  p.click('duo-confirm',r.cards[0]);
   assert.equal(D.book(p.state()).prints[0],r.cards[0]);
   p.click('duo-play',1);p.step(500);p.click('duo-skip');
   assert.equal(D.book(p.state()).serial,1);
@@ -162,11 +167,54 @@ test('未开秘境不能选，自动选择随首通推进，已选地图不会�
 test('低境速胜后可携同伴备战最远秘境，不会自动开战或变更奖励',()=>{
   const p=ui({[key]:JSON.stringify(start())});p.click('#nav-party');p.click('duo');
   p.click('duo-zone',0);p.click('duo-edit',1);p.click('duo-buddy',20);
-  p.click('duo-main',4);p.click('duo-depart');p.click('duo-skip');
+  p.click('duo-edit',2);p.click('duo-main',4);p.click('duo-done');p.click('duo-depart');p.click('duo-skip');
   const before=D.book(p.state());assert.equal(before.serial,1);assert.equal(before.recent[0].o.id,20);
   p.click('duo-farther');
   assert.equal(p.document.querySelector('.duoMaps .sel span').textContent,'太初雷狱');
   assert.match(p.document.getElementById('sheet').textContent,/许青筠.*焰毒为主/s);
   const after=D.book(p.state());
   assert.equal(after.serial,1);assert.deepEqual(after.marks,before.marks);
+});
+test('首屏省去流派和行囊配置，试跑可直接转正式，再战重新计算，旧战报不能重复结算',()=>{
+  const p=ui({[key]:JSON.stringify(start())}),q=sel=>p.document.querySelector(sel);
+  p.click('#nav-party');p.click('duo');
+  assert.equal(q('[data-a=y-duo-main],[data-a=y-duo-route],[data-a=y-duo-letter]'),null);
+  assert.ok(q('.duoReady [data-a=y-duo-depart]:not(:disabled)'));
+  p.click('duo-test');p.click('duo-skip');
+  assert.equal(D.book(p.state()).serial,0);
+  assert.match(q('[data-a=y-duo-again]').textContent,/正式出发/);
+  p.click('duo-again');p.click('duo-skip');
+  const first=D.book(p.state()).recent[0];
+  assert.equal(first.serial,1);
+  assert.match(q('[data-a=y-duo-again]').textContent,/再走一趟/);
+  p.click('duo-again');p.click('duo-skip');
+  const second=D.book(p.state()).recent[0];
+  assert.equal(second.serial,2);
+  assert.notEqual(first.o.seed,second.o.seed);
+  for(const field of ['id','z','main','sub','path','plan'])assert.equal(second.o[field],first.o[field]);
+  p.click('duo-back');p.click('duo-tab',3);p.click('duo-report',1);
+  assert.equal(q('[data-a=y-duo-again]'),null);
+  p.click('duo-play',1);p.click('duo-skip');
+  assert.equal(D.book(p.state()).serial,2);
+});
+test('调整方案可切换四类设置，恢复推荐只改战术，仍用指定道友与秘境',()=>{
+  const s=start();D.selectZone(s,7);
+  const p=ui({[key]:JSON.stringify(s)});p.click('#nav-party');p.click('duo');
+  p.click('duo-edit',1);p.click('duo-buddy',20);
+  p.click('duo-edit',2);p.click('duo-main',4);
+  p.click('duo-edit',3);p.click('duo-sub',1);p.click('duo-edit',4);
+  assert.ok(p.document.querySelector('[data-a=y-duo-letter]'));
+  p.click('duo-edit',5);assert.match(p.document.querySelector('#sheet').textContent,/携带一件/);
+  p.click('duo-edit',2);p.click('duo-recommend');p.click('duo-done');
+  const o=D.prepare(G,p.state());
+  assert.deepEqual([o.id,o.z,o.main,o.sub,o.path,o.heal,o.risk],[20,7,2,3,'plan',60,80]);
+  assert.equal(D.book(p.state()).serial,0);
+});
+test('关闭演出时连续轻触再战只结算一次，未开放秘境仍置灰',()=>{
+  const s=start();s.reduced=true;s.clears.fill(0,2);
+  const p=ui({[key]:JSON.stringify(s)});p.click('#nav-party');p.click('duo');
+  assert.equal(p.document.querySelectorAll('.duoMaps button:disabled').length,8);
+  p.click('duo-depart');assert.equal(D.book(p.state()).serial,1);
+  p.step(500);p.click('duo-again');p.click('duo-again');
+  assert.equal(D.book(p.state()).serial,2);
 });

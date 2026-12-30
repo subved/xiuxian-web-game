@@ -46,6 +46,10 @@ function seedOf(a,b){
 const week=s=>Math.floor((Math.floor((s.clock+28800000)/86400000)+3)/7);
 const weeklyZone=w=>((w-2974)%10+10)%10;
 const defaultPrefs=(B,i)=>B.duoPrefs[i].slice();
+function applySchool(B,o,main){
+  if(!Number.isInteger(main)||!schools[main])return;
+  Object.assign(o,{main,sub:main^1,prefs:defaultPrefs(B,main),heal:health[main],risk:risk[main]});
+}
 function prepare(G,s,request={}){
   const B=G.Bonds,A=G.Atlas,T=G.Training,b=book(s);
   const mode=modes.includes(request.mode)?request.mode:modes[0],long=mode==='expedition';
@@ -209,7 +213,7 @@ function valid(s){
     list(b.weeks,52,w=>w&&number(w.week)&&number(w.turn,15)&&Number.isFinite(w.low))&&
     list(b.prints,10,optional(i=>number(i,32,1)))&&list(b.recent,3,record)&&list(b.saved,10,optional(record));
 }
-const moduleApi={valid,prepare,eligible,knownZone,furthest,picked,selectZone,lock,depart,book,remember,pin,records,imprint,compare,packFrames,unpack,
+const moduleApi={valid,prepare,applySchool,eligible,knownZone,furthest,picked,selectZone,lock,depart,book,remember,pin,records,imprint,compare,packFrames,unpack,
   week,weeklyZone,schools,describe,version};
 root.YunDuo=moduleApi;
 if(typeof module!=='undefined'&&module.exports)module.exports=moduleApi;

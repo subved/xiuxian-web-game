@@ -168,3 +168,15 @@ test('仙缘入口能设定历练，绘卷阅读与仙府留影独立于随行�
   assert.match(T.estate(saved),/沈清霜/);assert.equal(T.validate(saved),true);
   assert.deepEqual(G.restore(JSON.stringify(saved)).duo,saved.duo);
 });
+test('一键安排只补空位，跳过随行，保留已排方向、进度与物品',()=>{
+  const s=state([20]);T.setDirection(s,20,2);advance(s,5);
+  const b=s.duo.training,old=structuredClone(b.people[20]);
+  s.duo.follower=1;s.bonds.people[2].need=2;s.bonds.people[3].points=600;
+  s.bonds.people[1].points=s.bonds.people[2].points=900;
+  assert.ok(T.handle(s,'fill',0));assert.deepEqual(b.queue,[20,3,0]);
+  assert.equal(b.elapsed,hour);assert.deepEqual(b.people[20],old);
+  assert.equal(s.duo.follower,1);assert.equal(s.pills[2],8);
+  const filled=JSON.stringify(s);
+  assert.equal(T.handle(s,'fill',0),false);assert.equal(JSON.stringify(s),filled);
+  assert.ok(T.valid(s));
+});

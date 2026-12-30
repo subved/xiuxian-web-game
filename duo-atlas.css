@@ -1,16 +1,13 @@
 /* 地方志沿用仙缘的字号与纸笺样式。 */
 .daAtlas{min-width:0;overflow-wrap:anywhere}
 .daAtlas .daTabs,.daAtlas .daGrid,.daAtlas .daWeather{display:grid;gap:6px;grid-template-columns:repeat(2,minmax(0,1fr))}
-.daAtlas .daTabs{grid-template-columns:repeat(5,minmax(0,1fr));padding-block:4px 8px;border-bottom:1px solid var(--line)}
+.daAtlas .daTabs{grid-template-columns:repeat(5,minmax(0,1fr));gap:3px}
 .daAtlas .daTabs .yBtn{padding-inline:0;min-width:0}
-.daAtlas .daGrid .daMap{display:flex;align-items:stretch;flex-direction:column;justify-content:flex-start;text-align:left;padding:11px;border:1px solid #b6c9b9;background:linear-gradient(140deg,#fffdf4,#eef3e9)}
+.daAtlas .daGrid .daMap{display:flex;align-items:stretch;flex-direction:column;justify-content:flex-start;text-align:left;padding:7px 10px 5px;border:1px solid #b6c9b9;background:linear-gradient(140deg,#fffdf4,#eef3e9)}
 .daAtlas .daGrid .daFull{border-color:#bd9959;background:linear-gradient(145deg,#fffdf4,#f9e9c9)}
 .daAtlas .daMap span{display:flex;align-items:center;justify-content:space-between;gap:3px}
 .daAtlas .daMap b{font:600 .82rem var(--sans);color:#896429}
-.daAtlas .daMap .yBar{width:100%;margin:5px 0}
-.daAtlas .daMap small{font: .81rem/1.4 var(--sans);color:#4f685f}
-.daAtlas .daFold{margin:7px 0;color:#395d53;font-size:.92rem}
-.daAtlas .daFold summary{padding:10px 0;cursor:pointer;border-top:1px solid var(--line);font:600 .98rem var(--serif)}
+.daAtlas .daMap .yBar{width:100%;margin:5px 0 0}
 .daAtlas .daWeather span{padding:5px 7px;border-radius:4px;background:#e5eee5}
 .daAtlas .daWeather span:first-child{background:#236051;color:#fff}
 .daAtlas .daCover{display:flex;flex-direction:column;align-items:flex-start;justify-content:center;margin:10px 0}
@@ -20,7 +17,7 @@
 .daAtlas .yRow .yTray{max-width:52%}
 .daAtlas .yRow .yTray .yBtn{flex-grow:1}
 @media(max-width:370px){
- .daAtlas .daGrid .daMap{padding:9px 6px;font-size:.88rem}
+ .daAtlas .daGrid .daMap{padding:6px;font-size:.88rem}
  .daAtlas .daMap b{font-size:.73rem}
  .daAtlas .daTabs{gap:4px}
  .daAtlas .yPaper{padding-inline:9px}

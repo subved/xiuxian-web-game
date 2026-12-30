@@ -27,7 +27,6 @@
 .travel-duo .yPaper{padding:5px 12px}
 .travel-duo .yRow>.yBtn{max-width:42%;white-space:normal}
 .travel-duo .yTray>.yBtn{max-width:100%;white-space:normal}
-.travel-duo .duoLaunch{position:sticky;bottom:-1px;z-index:3;padding:9px 0 8px;background:linear-gradient(#f7f6ec00,#f7f6ec 15%);grid-template-columns:2fr 3fr}
 .duoLaunch .yBtn{min-height:43px}
 .duoFold{background:#fffdf5;border-radius:8px;border:1px solid var(--line);margin-bottom:6px}
 .duoFold summary{cursor:pointer;color:var(--deep);padding:10px;font-weight:600}
@@ -94,3 +93,54 @@
 .yUI .duoMaps :disabled small{color:#5d6f69}
 .yUI .duoDestinations>small{display:block;margin:6px 0;color:#486456;line-height:1.45}
 @media(max-width:355px){.duoMaps{gap:3px}.yUI .duoMaps .yBtn{font-size:12px}}
+
+/* Keep the entire ordinary departure above the fold on a portrait phone. */
+.travel-duo .duoReady .yPaper{margin:8px 0 0;padding-block:1px}
+.travel-duo .duoReady .yRow{padding-block:8px}
+.duoReady .duoCover{min-height:96px;padding:12px 15px;gap:2px}
+.duoReady .duoCover span:empty{display:none}
+.duoReady .duoLaunch{padding:9px 0;grid-template-columns:minmax(0,2fr) minmax(0,3fr)}
+.duoReady .duoLaunch:has(:only-child){grid-template-columns:1fr}
+.duoReady .duoLaunch .main{min-height:46px;font-size:1.04rem}
+.yUI .duoReady .duoMaps .yBtn{min-height:46px;padding-block:3px}
+.yUI .duoReady .duoMaps .sel{box-shadow:inset 0 0 0 1px #e4cc90}
+.duoEditor{position:sticky;top:-1px;background:#f2f4ea;z-index:2;padding:5px 0 1px}
+.yUI .duoEditor .yHead{margin:0 0 6px}
+.yUI .duoEditor .duoPick{margin-bottom:5px}
+.duoMore{background:transparent;border:0;border-top:1px solid var(--line);border-radius:0;margin:0}
+.duoMore>summary{font:600 .97rem/1.45 var(--serif);padding:11px 3px}
+.duoMore>summary::marker{color:#638578;font-size:.82em}
+.duoMore>div{border:0;padding:0 0 8px}
+.duoMore>div>.yHead:first-child{margin-top:0}
+.travel-duo .duoSub{display:grid;grid-template-columns:repeat(4,1fr);gap:3px;border-bottom:1px solid var(--line);margin:0 0 10px}
+.travel-duo .duoSub .yBtn{min-width:0;border-radius:0;box-shadow:none;border:0;border-bottom:2px solid transparent;padding:4px 0;background:none;color:#537069}
+.travel-duo .duoSub .yBtn.sel{color:#194f43;border-color:#236050;background:none;box-shadow:none}
+@media(max-height:730px){
+ .travel-duo .duoTabs,.duoDestinations{margin-bottom:5px}
+ .duoReady .duoCover{min-height:70px;padding:8px 12px}
+ .duoReady .duoCover span{display:none}
+ .travel-duo .duoReady .yRow{padding-block:4px}
+ .travel-duo .duoReady .yPaper{margin-top:5px}
+ .duoReady .duoLaunch{padding:5px 0}
+ .yUI .duoReady .duoMaps .yBtn{min-height:40px;gap:0}
+}
+@media(max-height:635px) and (orientation:portrait){
+ .duoReady .duoCover{min-height:40px}
+ .duoReady .yPaper .yRow+.yRow small{display:none}
+ .yUI .duoDestinations>small{margin:2px 0;font-size:12px}
+ .duoReady .duoLaunch .main{min-height:42px}
+ .duoReady .duoLaunch .yBtn{min-height:42px}
+ .duoReady .duoCover small,.duoReady .duoMaps small,.duoReady .yPaper .yRow:has(.yThumb) small{display:none}
+ .yUI .duoReady .duoMaps button:disabled{color:#768580;background:#dee5dc}
+ .duoReady .duoCover b{font-size:1.06rem}
+ .yUI .duoReady .duoMaps .yBtn{min-height:35px}
+ .yUI .duoReady .yHead{min-height:32px;margin-bottom:3px}
+ .yUI .duoReady .yHead .yBtn{min-height:31px}
+}
+@media(min-width:660px) and (max-height:520px){
+ .duoReady{display:grid;grid-template-columns:1.08fr 1fr;gap:14px}
+ .duoReady .duoCover{min-height:57px}
+ .duoReady .duoMaps .yBtn{font-size:.9rem}
+ .duoReady .duoParty .yRow:has(.yThumb) small{display:none}
+ .duoReady .duoParty .yPaper{margin-top:0}
+}

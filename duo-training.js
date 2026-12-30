@@ -305,33 +305,41 @@ function status(s,b,i){
   if(left&&b.queue.some(j=>known(s,j)&&j!==s.duo?.follower&&!hurt(s,j)))return '负伤 · 替班余 '+eta(left);
   return '负伤 · '+(p?.proof?'下站交卷':p?.step===2?'下站校卷':'仙府卧读');
 }
+const drawer=(key,name,body)=>'<details class="duoFold duoMore" data-fold="training-'+key+'"><summary>'+name+'</summary><div>'+body+'</div></details>';
+// Preview and execution use the same eligible roster. Never replace a player pick.
+function vacancies(s,b){
+  return met(s).filter(i=>!b.queue.includes(i)&&i!==s.duo?.follower)
+    .sort((i,j)=>Number(hurt(s,i))-Number(hurt(s,j))||s.bonds.people[j].points-s.bonds.people[i].points)
+    .slice(0,3-b.queue.length);
+}
 function schedule(s,b,c){
   const {act,card,heading,bar,tip,row,tray,thumb}=c,all=met(s),first=next(s,b);
-  const ready=b.queue.length<3;
-  const lead=first<0?(b.queue.length?'全员随行，历练暂停':'选一位道友开始独行'):'下一站 · '+owners[first];
-  const etaLine=first<0?'进度保留，暂停时不积攒整站':'还需 '+eta(slot-b.elapsed)+' · '+status(s,b,first);
-  let html=card(heading(lead,'<b>'+b.total+' 卷</b>')+bar(b.elapsed/slot*100)+tip(etaLine)+
-    (b.queue.length?b.queue.map((i,k)=>{
+  const extra=vacancies(s,b),ready=b.queue.length<3;
+  const lead=first<0?(b.queue.length?'随行中 · 暂停轮值':'安排独立历练'):'下一站 · '+owners[first];
+  let html=card(heading(lead,'<b>'+b.total+' 卷</b>')+
+    (first<0?'':bar(b.elapsed/slot*100)+tip('还需 '+eta(slot-b.elapsed)+' · '+status(s,b,first)))+
+    b.queue.map(i=>{
       const p=b.people[i],d=p.step?p.active:p.dir;
-      return row(thumb(i)+(k+1)+' · '+owners[i],directions[d]+' · '+p.step+'/3 站 · '+p.count+' 卷<br>'+status(s,b,i)+
-        (p.step&&p.dir!==p.active?'<br>下趟 · '+directions[p.dir]:''),
-        act('edit',editor===i?'收起':'安排',i,editor===i?'sel':''));
-    }).join(''):tip('最多三人共用一条行程，每四小时轮到一人。同一人走满三站，寄回一封永久可选的密函。')));
-  if(b.queue.includes(editor)){
-    const i=editor,p=b.people[i];
-    html+=card(heading(owners[i]+' · '+(p.step?'下趟去处':'本趟去处'))+
-      tray(directions.map((x,d)=>act('direction',x,d,d===p.dir?'sel':'')).join(''))+
-      tip(letterNames[p.dir+1]+' · '+letterTips[p.dir+1])+
-      tray(act('first','下站优先',i,'',b.queue.length===1)+act('weapon','看神兵',i)+act('remove','撤下',i,'warn')));
-  }
-  if(ready&&all.length)html+=card(heading('关注道友','<b>'+b.queue.length+' / 3</b>')+
-    tray(all.filter(i=>!b.queue.includes(i)).map(i=>act('add',owners[i]+(s.duo?.follower===i?' · 随行':''),i)).join('')||'<small>已关注全部相识道友</small>'));
-  if(!all.length)html+=card(tip('先去仙缘结识一位道友。首通青竹林可救下许青筠。'));
+      const work=i===s.duo?.follower?'随行暂停':(hurt(s,i)?'负伤 · ':'')+directions[d];
+      const line=work+' · '+p.step+'/3 站 · '+p.count+' 卷';
+      return row(thumb(i)+owners[i],line+(p.step&&p.dir!==p.active?'<br>下趟 · '+directions[p.dir]:''),
+        act('edit',editor===i?'收起':'调整',i,editor===i?'sel':''))+
+        (editor===i?heading(p.step?'下趟去处':'本趟去处')+
+          tray(directions.map((x,d)=>act('direction',x,d,d===p.dir?'sel':'')).join(''))+
+          tip(letterNames[p.dir+1]+' · '+letterTips[p.dir+1])+
+          tray(act('first','下站优先',i,'',b.queue.length===1)+act('weapon','看神兵',i)+act('remove','撤下',i,'warn')):'');
+    }).join('')+
+    (!b.queue.length?tip('最多三人轮流走，每四小时一站。每人走满三站，寄回一封密函。'):'')+
+    (extra.length?row(extra.map(i=>owners[i]).join('、'),b.queue.length?'只补空位，保留现有安排':'优先安排健康、好感高的道友',
+      act('fill',b.queue.length?'补齐空位':'一键安排',0,'main')):'')+
+    (!all.length?tip('先去仙缘结识一位道友。首通青竹林可救下许青筠。'):''));
+  if(ready&&all.some(i=>!b.queue.includes(i)))html+=drawer('add','手动添加 · '+b.queue.length+' / 3',
+    tray(all.filter(i=>!b.queue.includes(i)).map(i=>act('add',owners[i]+(s.duo?.follower===i?' · 随行暂停':''),i)).join('')));
   if(b.notes.length){
     const n=b.notes[0];
     html+=card(row(thumb(n[0])+owners[n[0]]+' · '+(n[2]===3?'成卷':n[2]?'第 '+n[2]+' 站':'校卷'),noteText(n),act('tab','读信',2)));
   }
-  return html+card(heading('轮值约定')+
+  return html+drawer('rules','轮值设置 · '+(b.whole?'整趟轮换':'逐站轮换'),
     tray(act('mode','逐站轮换',0,b.whole?'':'sel')+act('mode','整趟轮换',1,b.whole?'sel':''))+
     tray(act('wait','替班一天',0,b.week?'':'sel')+act('wait','等七日再卧读',1,b.week?'sel':''))+
     tip('有人新伤，健康道友先替班 '+(b.week?168:24)+' 个有效小时。无人可替时立即卧读。带伤交卷前多用一站校卷，每卷只校一次。')+
@@ -351,24 +359,26 @@ function arms(s,b,c){
   ];
   const milestone=[10,30,60].map((n,k)=>(p.count>=n?'已得':'满 '+n+' 卷')+' · '+['亲笔署名','仙府留影','神兵陈列光效'][k]);
   const y=thumb(i);
-  return card(row(y+owners[i]+' · '+w.name,(metNow?'装备 '+w.gear+' 级 · '+p.count+' 卷':'尚未结识 · 神兵预览')+'<br>'+w.fx,'<b>'+stages[w.stage]+'</b>')+
+  const catalog=drawer('weapons','选择道友 · '+owners[i],tray(owners.map((name,j)=>act('weapon',name,j,i===j?'sel':known(s,j)?'':'soft')).join('')));
+  const nextStage=evidence[w.stage];
+  return catalog+card(row(y+owners[i]+' · '+w.name,(metNow?'装备 '+w.gear+' 级 · '+p.count+' 卷':'尚未结识 · 神兵预览')+'<br>'+w.fx,'<b>'+stages[w.stage]+'</b>')+
     bar(w.stage*20)+
-    tip('四阶可免费择道，第二站保留一张分支候选。五阶可在第九站换入同系觉醒。')+
-    tray(lines)+
-    (metNow?tray(act('atlas','前往心愿地',i)+act('preset','同行远征',i)):'')+
+    (nextStage?tip('下一阶 · '+stages[w.stage+1]+'　'+nextStage[1]):'')+
+    (w.stage>=4?tray(lines):'')+
+    (metNow?tray(act('atlas','查看心愿',i)+act('preset','同行远征',i)):'')+
     tip(zones[w.zone]+' · '+w.skill+'　'+w.wish+'，'+w.choices.join('或')+'。'))+
-    card(heading('神兵事迹','<b>'+w.stage+' / 5 阶</b>')+
+    drawer('stages','神兵事迹 · '+w.stage+' / 5 阶',
+      tip('四阶可免费择道，第二站保留一张分支候选。五阶可在第九站换入同系觉醒。')+(w.stage<4?tray(lines):'')+
       evidence.map(([ok,text],j)=>row((ok?'✓ ':'')+stages[j+1],text)).join('')+
       tip('沿用仙缘赠装，好感 200 后每天每人可收一件。凡、良、珍升 1 级，玄、仙升 2 级，最高 10 级。赠出会消耗装备。'))+
-    (metNow?card(heading('个人行记','<b>'+finished.length+' / 5 路</b>')+
+    (metNow?drawer('story','个人行记 · '+finished.length+' / 5 路',
       tip(finished.join(' · ')||'独立历练成卷后，在这里记下来历。')+
       (finished.length>=3?tip('「我也有办法。若在'+zones[w.zone]+'问不到路，不如先去'+w.choices[0]+'。」'):'')+
       (finished.length===5?tip('五路皆通 · '+owners[i]+'在仙府展卷，为你指认旧路。'):'')+
       tip(milestone.join('<br>'))+
       (p.count>=10?'<p style="font:italic 1.1rem var(--serif);text-align:right;color:#973e2d">'+owners[i]+'　亲笔</p>':'')+
       (p.count>=30?tray(act('portrait',b.portrait===i?'收起留影':'留影置于仙府',i)):'')+
-      (b.portrait===i?estate(s,c):'')):'')+
-    card(heading('二十一件神兵')+tray(owners.map((name,j)=>act('weapon',name,j,i===j?'sel':known(s,j)?'':'soft')).join('')));
+      (b.portrait===i?estate(s,c):'')):'');
 }
 function mail(s,b,c){
   const {act,card,heading,tip,row,tray,thumb}=c;
@@ -391,18 +401,23 @@ function mail(s,b,c){
   }).join('');
   const lettersView=directions.map((x,k)=>{
     const j=k+1,earned=seals.includes(j);
-    return row(letterNames[j]+' · '+x,letterTips[j],earned?act('carry','带上',j,'main'):act('tab','去轮值',0,'soft'));
+    return row(letterNames[j]+' · '+x,letterTips[j],earned?act('carry','带上',j,'main'):'<small>未获得</small>');
   }).join('');
   const replay=b.notes.map(v=>{
     const [i,d,t,need,k]=v;
     return row(owners[i]+' · '+(need===2?'卧读':directions[d])+' · '+['校卷','初见','取舍','成卷'][t],
       (k>=0?events[k][0]+' · ':'')+noteText(v));
   }).join('');
-  return (c.bridgeLetter?.(s)||'')+card(heading('五方密函','<b>'+seals.length+' / 5</b>')+tip('每种首次成卷后永久可用。全队可带一封，写信人无需上阵。')+lettersView)+
-    heading('道友手书','<b>'+messages.length+' 封</b>')+
-    (messages.length?messages.sort((a,b)=>a[0]-b[0]).map(x=>x[1]).join(''):tip('每趟第二站有两成机会遇到新故事。连续四次落空后，下次有合适故事就必定遇见。'))+
-    (links?card(heading('山中故人')+links):'')+
-    card(heading('近十二条见闻')+(replay||tip('第一站有了见闻，道友就会寄信回来。')));
+  const pending=messages.filter(([r])=>!r),sent=messages.filter(([r])=>r);
+  const incoming=pending.length?heading('待回信 · '+pending.length+' 封')+pending[0][1]:
+    tip(messages.length?'来信已回完。':'第二站有机会收到新故事，连续四次落空后，下次有合适故事必定遇见。');
+  return incoming+(pending.length>1?drawer('waiting','其他来信',pending.slice(1).map(x=>x[1]).join('')):'')+
+    (c.bridgeLetter?.(s)||'')+
+    drawer('letters','携带密函 · '+seals.length+' / 5',tip('首次成卷后永久可用。全队可带一封，写信人无需上阵。')+lettersView+tray(act('tab','去轮值',0)))+
+    (sent.length?drawer('past','旧回信 · '+sent.length+' 封',sent.map(x=>x[1]).join('')):'')+
+    (links?drawer('links','山中故人',links):'')+
+    drawer('notes','近期见闻',replay||tip('第一站有了见闻，道友就会寄信回来。'));
+
 }
 function estate(s,c={}){
   const b=read(s);
@@ -464,13 +479,13 @@ function album(s,b,c){
   const t=selected(b,drawn),k=t>>2,filled=Math.min(4,drawn-k*4);
   const art='<div style="'+scenery(k,c)+'"><b style="font:600 1.25rem var(--serif)">'+picture(k)+'</b><br>第 '+(t%4+1)+' 段 · '+owners[b.authors[t]]+' 落款</div>';
   return main+art+(filled===4?tray(act('hang',b.hung===k?'收起画卷':'挂在仙府',k)):'')+tray(chapters.slice(0,filled).map((name,j)=>act('page',name,k*4+j,t%4===j?'sel':'')).join(''))+
-    quiz(s,b,c,t)+card(heading('画卷目录')+tray(Array.from({length:Math.ceil(drawn/4)},(_,j)=>
+    quiz(s,b,c,t)+drawer('album','画卷目录',tray(Array.from({length:Math.ceil(drawn/4)},(_,j)=>
       act('page',picture(j),j*4,k===j?'sel':'')).join('')));
 }
 function render(s,c){
   session(s);
   const b=read(s)||blank();
-  return c.tray(tabs.map((x,k)=>c.act('tab',x,k,k===tab?'sel':'')).join(''))+
+  return '<div class="duoSub">'+tabs.map((x,k)=>c.act('tab',x,k,k===tab?'sel':'')).join('')+'</div>'+
     [schedule,arms,mail,album][tab](s,b,c);
 }
 function handle(s,action,id,c={}){
@@ -480,7 +495,13 @@ function handle(s,action,id,c={}){
   switch(action){
     case 'tab':
       if(!valid(id,4))return false;
-      tab=id;return true;
+      tab=id;editor=-1;return true;
+    case 'fill':{
+      const ids=vacancies(s,b);
+      if(!ids.length)return false;
+      for(const i of ids)toggle(s,i);
+      editor=-1;return true;
+    }
     case 'add':
       if(b.queue.includes(id)||!toggle(s,id))return false;
       editor=id;return true;
