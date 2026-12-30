@@ -1257,11 +1257,45 @@ var YunBuild = (function(exports) {
     5: [100, 85, 90, 10],
     7: [90, 80, 90, 8]
   };
-  function duoStats(base, z, node, risk, mode) {
-    const [health2, attack2, defense, cap] = mode === "solo" || mode === "hidden" ? [mode === "solo" ? 100 : 200, 100, 100, 15] : node === 10 ? [100 * finalHp[z], 100 * finalAtk[z], 100, 15] : mode === "escort" ? stages[[0, 1, 4, 5][node]] : stages[node === 3 && risk ? 4 : node];
-    const scaled = mode === "expedition" && node !== 10;
-    const hp = Math.round(base.hp * Math.round(health2 * (scaled ? earlyHp[z] : 1)) / 100);
-    const power = Math.round(base.atk * Math.round(attack2 * (scaled ? earlyAtk[z] : 1)) / 100);
+  const detours = {
+    hunt: [[220, 145, 90, 8]],
+    surge: [[130, 135, 85, 7], [165, 150, 90, 7], [210, 165, 95, 8]],
+    grotto: [[140, 115, 85, 8], [280, 155, 95, 10]],
+    mutant: [[180, 150, 90, 8], [340, 200, 100, 12]]
+  };
+  const rareSpots = [
+    [0, 1, 9, 3],
+    [4, 9, 0, 3],
+    [4, 3, 8, 9],
+    [0, 3, 9, 5],
+    [0, 5, 7, 9],
+    [3, 9, 11, 5],
+    [3, 2, 5, 10],
+    [3, 7, 11, 10],
+    [3, 5, 13, 10],
+    [6, 10, 11, 1]
+  ];
+  function detourEnemy(G, z, kind, n, variant2) {
+    const zone = G.zones[z];
+    if (kind === "hunt") return { mob: zone.mobs[rareSpots[z][variant2]], name: G.Atlas.book[z].rare[variant2] };
+    const elite = zone.mobs[zone.elites[(n - 1 + variant2) % zone.elites.length]];
+    if (kind === "surge") {
+      const mob = n === 3 ? zone.boss : elite;
+      return { mob, name: ["先锋", "破阵", "领群"][n - 1] + " · " + G.beasts[mob] };
+    }
+    if (kind === "grotto") return n === 1 ? { mob: elite, name: "洞门 · " + G.beasts[elite] } : { mob: zone.boss, name: "灵泉守卫 · " + G.beasts[zone.boss] };
+    return { mob: zone.boss, name: (n === 1 ? "裂甲" : "异变") + " · " + G.beasts[zone.boss] };
+  }
+  const hpScale = [1, 1.13, 1.28, 1.45], atkScale = [1, 1.04, 1.1, 1.17];
+  const bossHpScale = [1, 1.25, 1.6, 2.05], bossAtkScale = [1, 1.08, 1.2, 1.36];
+  const detourHp = [1, 1, 1, 0.95, 0.91, 0.86, 0.8, 0.77, 0.73, 0.7], detourAtk = [1, 1, 1, 0.97, 0.94, 0.92, 0.89, 0.87, 0.84, 0.81];
+  function duoStats(base, z, node, risk, mode, tier = 0, kind) {
+    const [health2, attack2, defense, cap] = kind ? detours[kind][node - 1] : mode === "solo" || mode === "hidden" ? [mode === "solo" ? 100 : 200, 100, 100, 15] : node === 10 ? [100 * finalHp[z], 100 * finalAtk[z], 100, 15] : mode === "escort" ? stages[[0, 1, 4, 5][node]] : stages[node === 3 && risk ? 4 : node];
+    const scaled = mode === "expedition" && !kind && node !== 10;
+    const hpFactor = (node === 10 ? bossHpScale : hpScale)[tier] * (kind ? detourHp[z] : 1);
+    const atkFactor = (node === 10 ? bossAtkScale : atkScale)[tier] * (kind ? detourAtk[z] : 1);
+    const hp = Math.round(base.hp * Math.round(health2 * (scaled ? earlyHp[z] : 1)) * hpFactor / 100);
+    const power = Math.round(base.atk * Math.round(attack2 * (scaled ? earlyAtk[z] : 1)) * atkFactor / 100);
     return { hp, max: hp, power, def: Math.round(base.def * defense / 100), cap };
   }
   const bosses = [
@@ -2136,7 +2170,7 @@ var YunBuild = (function(exports) {
     )
   ];
   const signaturePercent = (role) => role === 0 ? 215 : role === 7 ? 280 : 155;
-  const signatures = [
+  const signatures$1 = [
     "以剑气重创敌方",
     "为保护目标加盾，盾量为自身气血上限的 24%",
     "复生一名未复生过的队员，若无需复生则为危者回复 31% 气血",
@@ -2148,7 +2182,7 @@ var YunBuild = (function(exports) {
   ];
   function signatureText(id) {
     const role = roster[id].role;
-    const description2 = id === 8 ? "使敌方灼烧三轮" : signatures[role];
+    const description2 = id === 8 ? "使敌方灼烧三轮" : signatures$1[role];
     const power = "造成攻击的 " + signaturePercent(role) + "% 伤害";
     const effect = role === 0 ? power : role === 7 ? description2 + "，" + power : description2;
     return effect + (id === 9 || id === 10 ? "，使敌方虚弱两轮" : "");
@@ -3051,7 +3085,7 @@ var YunBuild = (function(exports) {
         duo.targets = 0;
         duo.impact = "";
         duo.attack(defense, stop, aura);
-        frames == null ? void 0 : frames.add("boss", -1, void 0, stop, void 0, void 0, stop ? "封招" : "普攻", stop ? -1 : 0);
+        frames == null ? void 0 : frames.add("boss", -1, void 0, stop, void 0, void 0, stop ? "封招" : duo.impact || "普攻", stop ? -1 : duo.targets & 1 ? 0 : 1);
         afterBoss = true;
         return;
       }
@@ -3996,9 +4030,10 @@ var YunBuild = (function(exports) {
   const label = (v) => v.id < 0 ? "主角" : roster[v.id].name;
   const escorts = [0, 1, 3, 8, 11, 14, 15, 16, 19];
   const warns = [[4], [5], [], [6], [2, 9], [8], [3], [2, 5, 7], [], [3, 6, 9]];
+  const signatures = ["崩桥碎石", "寒镜映霜", "赤炉飞焰", "逆渡夜河", "天门落戟", "云海翻涌", "泽底惊潮", "陨星沉海", "百灯齐燃", "天雷贯鼓"];
   class DuoScene {
     constructor(r, n, a, magic, pair, log) {
-      var _a2, _b, _c, _d;
+      var _a2, _b, _c, _d, _e;
       this.r = r;
       this.n = n;
       this.a = a;
@@ -4031,14 +4066,15 @@ var YunBuild = (function(exports) {
       this.earlyHeal = false;
       this.heroCast = false;
       this.mirrorCasts = 0;
+      this.unsealedAt = 0;
       this.impact = "";
       this.targets = 0;
       this.hits = a.map(() => 0);
       this.z = r.z;
       this.h = a[0];
       this.b = (_a2 = a[1]) != null ? _a2 : this.h;
-      this.expedition = r.mode === "expedition";
-      const base = duoStats(r.frozen.base, r.z, n, r.risk, r.mode);
+      this.expedition = r.mode === "expedition" && !r.detour;
+      const base = duoStats(r.frozen.base, r.z, n, r.risk, r.mode, r.tier, r.detour);
       this.def = base.def;
       const match = createMatch(r.s, voyageKind, r.z, a, magic, pair);
       openRaid(r.G, r.s, match, raidBoss(voyageKind, r.z));
@@ -4046,7 +4082,7 @@ var YunBuild = (function(exports) {
       this.hist = snapshot(this.m, void 0);
       this.firePair = r.cards.filter((v) => family(v) === 4).length >= 2;
       this.petPair = r.cards.filter((v) => family(v) === 6).length >= 2;
-      this.name = this.expedition ? { 1: "观潮前哨", 3: r.risk ? "险滩夺弩" : "浅滩渡河", 5: "拦路将", 7: "断索 · " + hazards[r.haz], 10: duoBosses[r.z].name }[n] : r.mode === "escort" ? n === 1 ? r.o.id === 20 ? "拦桥猿" : r.o.id === 11 ? "噬墨灯" : "逐星鳐" : ["逆水", "守渡", "送灯"][(_d = r.o.route) != null ? _d : 0] + " · " + (n === 2 ? "夜航" : "归渡") : hiddenNames[r.z];
+      this.name = r.detour ? detourEnemy(r.G, r.z, r.detour, n, (_d = r.o.variant) != null ? _d : 0).name : this.expedition ? { 1: "观潮前哨", 3: r.risk ? "险滩夺弩" : "浅滩渡河", 5: "拦路将", 7: "断索 · " + hazards[r.haz], 10: duoBosses[r.z].name }[n] : r.mode === "escort" ? n === 1 ? r.o.id === 20 ? "拦桥猿" : r.o.id === 11 ? "噬墨灯" : "逐星鳐" : ["逆水", "守渡", "送灯"][(_e = r.o.route) != null ? _e : 0] + " · " + (n === 2 ? "夜航" : "归渡") : hiddenNames[r.z];
     }
     log(s) {
       this.m.logs.unshift(s);
@@ -4147,8 +4183,37 @@ var YunBuild = (function(exports) {
     attack(def, stop, aura) {
       this.defense = def;
       this.aura = aura;
-      if (!stop) this.strike(this.h, 1, false, "普攻", true);
-      else this.log("封招 · 敌方未能出手");
+      if (stop) {
+        this.log("封招 · 敌方未能出手");
+        return;
+      }
+      const { m, r, n } = this, t = m.turn;
+      if (r.detour === "hunt" && t % 3 === 2) {
+        switch (r.o.variant) {
+          case 0:
+            this.strike(this.low(), 1.2, false, "穿林突袭");
+            break;
+          case 1:
+            this.strike(this.b, 1.3, false, "掠影");
+            break;
+          case 2:
+            this.wave(0.065, "震地");
+            break;
+          default:
+            this.strike(this.h, 1.5, false, "裂牙");
+        }
+      } else if (r.detour === "surge" && t === 2) {
+        if (n === 3) this.wave(0.09, "群妖齐啸");
+        else this.strike(n === 1 ? this.h : this.b, 1.25, false, n === 1 ? "冲阵" : "绕袭");
+      } else if (r.detour === "grotto" && n === 2 && t % 3 === 0) this.wave(0.08, "泉涌");
+      else if (r.detour === "mutant" && n === 2 && t % 3 === 1 || this.unsealedAt && t === this.unsealedAt + 1) {
+        const move2 = signatures[r.z];
+        if (r.z % 3 === 0) this.wave(0.1, move2);
+        else if (r.z % 3 === 1) this.strike(this.low(), 1.28, false, move2);
+        else this.all((v) => this.strike(v, 0.95, false, move2));
+      } else if (this.expedition && r.tier >= 1 && n === 5 && t === 2) this.strike(this.h, 1.15, false, "精英 · 破阵");
+      else if (this.expedition && r.tier >= 2 && n === 10 && t === 3) this.strike(this.b, 1.15, false, "合围 · 断援");
+      else this.strike(this.h, 1, false, "普攻", true);
     }
     strike(v, k, fixed, text2, basic = false) {
       var _a2, _b, _c, _d, _e, _f, _g;
@@ -4268,10 +4333,33 @@ var YunBuild = (function(exports) {
     }
     open() {
       const { r, n } = this;
+      if (r.detour) {
+        if (r.detour === "hunt") this.log("寻踪 · " + this.name + "现身");
+        if (r.detour === "surge") {
+          this.log("妖兽暴动 · 第" + n + "波");
+          this.shield(0.1);
+        }
+        if (r.detour === "grotto" && n === 2) {
+          this.log("过泉 · 各回复20%气血");
+          this.all((v) => this.heal(v, 0.2));
+        }
+        if (r.detour === "mutant") {
+          if (n === 1) this.shield(0.15);
+          else this.log("真形显露 · " + signatures[r.z]);
+        }
+        return;
+      }
       if (!this.expedition) {
         if (r.mode !== "escort" && r.z === 4) this.shield(0.2);
         return;
       }
+      if (r.tier >= 1 && n === 3) {
+        this.log("精英 · 铁甲");
+        this.shield(0.12);
+      }
+      if (r.tier >= 2 && n === 5) this.log("精英 · 连弩，第二轮前未破盾将齐射");
+      if (r.tier >= 2 && n === 10) this.log("合围 · 第三轮断援");
+      if (r.tier === 3 && n === 10) this.log("炼狱 · 半血显露真形");
       if (n === 7 && !r.risk) {
         this.all((v) => this.guard(v, 0.1));
         this.log("护船盾 · 各得10%盾");
@@ -4292,11 +4380,11 @@ var YunBuild = (function(exports) {
       this.rip = this.counter = this.fire = this.tox = false;
       if (!this.m.hp) return;
       const { n, r, m } = this;
-      this.warn = n === 10 && warns[this.z].includes(t);
+      this.warn = n === 10 && (warns[this.z].includes(t) || r.tier >= 2 && t === 3 || !!this.unsealedAt && t === this.unsealedAt + 1) || n === 5 && r.tier >= 1 && t === 2 || r.detour === "hunt" && t % 3 === 2 || r.detour === "surge" && t === 2 || r.detour === "grotto" && n === 2 && t % 3 === 0 || r.detour === "mutant" && n === 2 && t % 3 === 1;
       this.reserve = n === 10 && r.hold === t;
       if (this.reserve) this.log("留招 · 本轮双人普攻");
       m.magic.reserve = this.reserve;
-      this.taken = this.cloud && t <= 7 ? 0.7 : !this.expedition && r.mode !== "escort" && this.z === 5 && t >= 9 && t <= 11 ? 0.8 : 1;
+      this.taken = this.cloud && t <= 7 ? 0.7 : !r.detour && !this.expedition && r.mode !== "escort" && this.z === 5 && t >= 9 && t <= 11 ? 0.8 : 1;
       this.defense = void 0;
       this.aura = 0;
       if (t === 4 && this.has(15)) this.heal(this.low(), 0.2);
@@ -4439,6 +4527,7 @@ var YunBuild = (function(exports) {
     }
     end(t) {
       const { m, r, n, h, b } = this;
+      if (r.detour) return;
       if (!this.expedition) {
         this.shortTurn(t);
         return;
@@ -4479,7 +4568,15 @@ var YunBuild = (function(exports) {
         this.log("断索伤害提高10个百分点");
       }
       if (n === 7 && r.haz === 2 && t === 2 && m.shield) this.wave(0.35, "石闸反震");
-      if (n === 10) this.finalTurn(t, both);
+      if (n === 5 && r.tier >= 2 && t === 2 && m.shield) this.wave(0.07, "连弩齐射");
+      if (n === 10) {
+        this.finalTurn(t, both);
+        if (r.tier === 3 && !this.unsealedAt && m.hp > 0 && m.hp * 2 <= m.max && !this.fallen() && t < m.cap) {
+          this.unsealedAt = t;
+          this.shield(0.06);
+          this.log("真形显露 · 下轮发动" + signatures[r.z]);
+        }
+      }
     }
     finish(win) {
       const { r, m, n } = this;
@@ -4528,7 +4625,7 @@ var YunBuild = (function(exports) {
         publish: (event) => {
           if (r.rounds) r.rounds[r.frames.length] = event;
           r.hp = this.a.map((v) => v.hp);
-          r.frame(n, this.name, m.logs.splice(0).reverse(), [], m, this.hist.map((x) => x.cast));
+          r.frame(n, this.unsealedAt ? "真形 · " + this.name : this.name, m.logs.splice(0).reverse(), [], m, this.hist.map((x) => x.cast));
         }
       });
     }
@@ -4590,6 +4687,8 @@ var YunBuild = (function(exports) {
       };
       this.higher = (a, b2) => this.score(b2) - this.score(a) || a - b2;
       this.mode = (_a2 = o.mode) != null ? _a2 : "expedition";
+      this.tier = this.mode === "expedition" && o.tier && [1, 2, 3].includes(o.tier) ? o.tier : 0;
+      if (this.mode === "expedition" && o.encounter && o.encounter !== "trio") this.detour = o.encounter;
       this.z = o.z;
       this.seed = o.seed >>> 0;
       this.d = (_b = o.main) != null ? _b : 0;
@@ -4772,7 +4871,7 @@ var YunBuild = (function(exports) {
       }
     }
     run() {
-      const nodes = this.mode === "expedition" ? [1, 3, 5, 7, 10] : this.mode === "escort" ? [1, 2, 3] : [1];
+      const nodes = this.detour ? detours[this.detour].map((_, i) => i + 1) : this.mode === "expedition" ? [1, 3, 5, 7, 10] : this.mode === "escort" ? [1, 2, 3] : [1];
       for (const n of nodes) {
         const { team, magic, pair } = copy(this.frozen), log = [];
         if (team[1]) {
@@ -4783,7 +4882,7 @@ var YunBuild = (function(exports) {
         magic.seed = this.gen(n + 50)() * 2147483646 | 0;
         new DuoScene(this, n, team, magic, pair, log).fight();
         if (this.stop) break;
-        if (this.mode === "expedition" && n !== 10) {
+        if (this.mode === "expedition" && !this.detour && n !== 10) {
           this.prepare(n + 1);
           if (n === 7) this.prepare(9);
         }
@@ -4812,6 +4911,7 @@ var YunBuild = (function(exports) {
   const Duo = /* @__PURE__ */ Object.freeze(/* @__PURE__ */ Object.defineProperty({
     __proto__: null,
     DuoRun,
+    detourEnemy,
     duoBosses,
     duoCards,
     duoPrefs,

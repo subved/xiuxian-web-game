@@ -345,7 +345,7 @@ function actInOrder(G:World,s:Character,m:RoundMatch,z:number,t:number,history:H
     if(duo){
       duo.targets=0;duo.impact='';
       duo.attack(defense,stop,aura);
-      frames?.add('boss',-1,undefined,stop,undefined,undefined,stop?'封招':'普攻',stop?-1:0);
+      frames?.add('boss',-1,undefined,stop,undefined,undefined,stop?'封招':duo.impact||'普攻',stop?-1:duo.targets&1?0:1);
       afterBoss=true;return;
     }
     const blocked=stop||m.combo;

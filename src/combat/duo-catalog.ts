@@ -73,12 +73,49 @@ const earlyHp=[5,4,4,3.5,3.5,3.5,3.5,3,3,3],earlyAtk=[4,3,3,3,3.5,4,4.5,4.5,4.5,
 const stages:Record<number,[number,number,number,number]>={
   1:[40,60,70,8],3:[50,60,70,8],4:[80,80,85,8],5:[100,85,90,10],7:[90,80,90,8]
 };
-export function duoStats(base:{hp:number;atk:number;def:number},z:number,node:number,risk:boolean,mode:string){
-  const [health,attack,defense,cap]=mode==='solo'||mode==='hidden'?[mode==='solo'?100:200,100,100,15] as const:
+// Short off-route encounters use their own HP/ATK percentages and round
+// limits. They never visit the ferry, award tickets or resolve a map boss.
+export const detours={
+  hunt:[[220,145,90,8]],
+  surge:[[130,135,85,7],[165,150,90,7],[210,165,95,8]],
+  grotto:[[140,115,85,8],[280,155,95,10]],
+  mutant:[[180,150,90,8],[340,200,100,12]]
+} as const;
+export type Detour=keyof typeof detours;
+type MapArt={zones:{mobs:number[];elites:number[];boss:number}[];beasts:string[];Atlas:{book:{rare:string[]}[]}};
+// Indices of each local species in the room's existing enemy sheet, in
+// gazetteer order. Both the combat caption and the replay use this lookup.
+const rareSpots=[
+  [0,1,9,3],[4,9,0,3],[4,3,8,9],[0,3,9,5],[0,5,7,9],
+  [3,9,11,5],[3,2,5,10],[3,7,11,10],[3,5,13,10],[6,10,11,1]
+];
+export function detourEnemy(G:MapArt,z:number,kind:Detour,n:number,variant:number){
+  const zone=G.zones[z]!;
+  if(kind==='hunt')return {mob:zone.mobs[rareSpots[z]![variant]!]!,name:G.Atlas.book[z]!.rare[variant]!};
+  const elite=zone.mobs[zone.elites[(n-1+variant)%zone.elites.length]!]!;
+  if(kind==='surge'){
+    const mob=n===3?zone.boss:elite;
+    return {mob,name:['先锋','破阵','领群'][n-1]+' · '+G.beasts[mob]};
+  }
+  if(kind==='grotto')return n===1?{mob:elite,name:'洞门 · '+G.beasts[elite]}:{mob:zone.boss,name:'灵泉守卫 · '+G.beasts[zone.boss]};
+  return {mob:zone.boss,name:(n===1?'裂甲':'异变')+' · '+G.beasts[zone.boss]};
+}
+// Apply only a fraction of the dungeon progression. A full expedition
+// already shares HP across five fights and has unscaled hazard damage.
+const hpScale=[1,1.13,1.28,1.45],atkScale=[1,1.04,1.10,1.17];
+const bossHpScale=[1,1.25,1.60,2.05],bossAtkScale=[1,1.08,1.20,1.36];
+// Detours have no chance to draft an expedition kit. Soften the later
+// map bosses' steeper growth for these short encounters only.
+const detourHp=[1,1,1,.95,.91,.86,.80,.77,.73,.70],detourAtk=[1,1,1,.97,.94,.92,.89,.87,.84,.81];
+export function duoStats(base:{hp:number;atk:number;def:number},z:number,node:number,risk:boolean,mode:string,tier=0,kind?:Detour){
+  const [health,attack,defense,cap]=kind?detours[kind][node-1]!:
+    mode==='solo'||mode==='hidden'?[mode==='solo'?100:200,100,100,15] as const:
     node===10?[100*finalHp[z]!,100*finalAtk[z]!,100,15] as const:
     mode==='escort'?stages[[0,1,4,5][node]!]! : stages[node===3&&risk?4:node]!;
-  const scaled=mode==='expedition'&&node!==10;
-  const hp=Math.round(base.hp*Math.round(health*(scaled?earlyHp[z]!:1))/100);
-  const power=Math.round(base.atk*Math.round(attack*(scaled?earlyAtk[z]!:1))/100);
+  const scaled=mode==='expedition'&&!kind&&node!==10;
+  const hpFactor=(node===10?bossHpScale:hpScale)[tier]!*(kind?detourHp[z]!:1);
+  const atkFactor=(node===10?bossAtkScale:atkScale)[tier]!*(kind?detourAtk[z]!:1);
+  const hp=Math.round(base.hp*Math.round(health*(scaled?earlyHp[z]!:1))*hpFactor/100);
+  const power=Math.round(base.atk*Math.round(attack*(scaled?earlyAtk[z]!:1))*atkFactor/100);
   return {hp,max:hp,power,def:Math.round(base.def*defense/100),cap};
 }

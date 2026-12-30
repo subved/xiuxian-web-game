@@ -178,3 +178,31 @@
 @media(max-height:335px) and (orientation:landscape){
  .duoPanel .duoHP>div{padding:3px 6px}
 }
+
+/* A single paper inset in the existing return sheet. Each action opens the
+   original discovery or battle. No secondary reward or dismissal flow. */
+.tripHighlights{margin:12px 0;padding:10px 13px 5px;border:1px solid #b9ccb5;border-radius:10px;background:linear-gradient(140deg,#edf4e9,#fffaf0);color:#264a43;text-align:left}
+.tripHighlights h4{font:700 17px/1.5 var(--serif);color:var(--pine);letter-spacing:.1em;margin:0 0 4px}
+.tripHighlights p,.tripHighlights button{display:block;width:100%;text-align:left;margin:0;padding:6px 0;line-height:1.55;font-size:14px;white-space:normal;overflow-wrap:anywhere}
+.tripHighlights button{background:none;min-height:39px;border:0;color:#205f56;border-radius:4px}
+.tripHighlights b{display:inline-block;padding:0 5px;margin-right:7px;border:1px solid #98703044;color:#7d5122;background:#fff7df;border-radius:4px;font-size:12px}
+.tripHighlights .tripFilm{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:2px 6px;padding:9px 12px;border-radius:7px;margin:6px 0 3px;background:linear-gradient(115deg,#183e42,#296457);color:#f1f8f3}
+.tripFilm span{font-size:13px}
+.tripFilm strong{color:#ffe3ad;font-weight:600}
+.tripHighlights .tripNotes{font-size:13px;text-align:center;border-top:1px solid #31523c22}
+.duoSprite.guest{left:32%;bottom:15%;width:min(22%,11dvh,120px)}
+.duoTheatre .duoField.mutated::after,.duoTheatre .duoField.hollow::after{z-index:3}
+.duoTheatre .duoField.mutated::after{box-shadow:inset 0 0 56px #fe471a92;background:radial-gradient(ellipse at 78% 65%,#ff784428,transparent 56%)}
+.duoTheatre .duoField.hollow::after{box-shadow:inset 0 0 54px #9ee6e268;background:linear-gradient(128deg,transparent 15%,#fff2ab20 23%,transparent 29%,#bdffea25 36%,transparent 41%)}
+#liveArena.spring::after{display:block;z-index:1;pointer-events:none;background:linear-gradient(118deg,transparent 25%,#84ffdb34 31%,transparent 48%,#91ffcd22 53%,transparent 62%);background-size:180% 100%;box-shadow:inset 0 0 22px #a3fae55e}
+@media(prefers-reduced-motion:no-preference){
+  body:not(.reduce):not([data-motion=off]) #liveArena.spring::after{animation:travelGlow 7s ease-in-out infinite alternate}
+  .duoTheatre:not(.still) .duoField.mutated::after{animation:travelPhase .85s ease-out}
+}
+@keyframes travelGlow{to{background-position:100% 0}}
+@keyframes travelPhase{from{background-color:#ec683863}to{background-color:transparent}}
+@media(orientation:portrait),(min-height:561px){
+ .duoPanel .duoHP:has(>div:nth-child(3)){grid-template-columns:repeat(3,minmax(0,1fr));gap:5px}
+ .duoPanel .duoHP:has(>div:nth-child(3))>div{display:flex;flex-direction:column;align-items:stretch;gap:2px;padding:4px 5px;font-size:13px}
+ .duoPanel .duoHP:has(>div:nth-child(3)) small{text-align:left;white-space:nowrap}
+}

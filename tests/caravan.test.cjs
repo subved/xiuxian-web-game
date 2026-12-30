@@ -109,6 +109,10 @@ test('七关 · 守城战报只算一次，远征试跑与正式出发分离',()
   const p=player();G.join(p,0);B.meet(p,20);Object.assign(p.bonds.people[20],{points:800,chapter:3,gear:10});
   send(p,5);const opts={buddy:20,zone:0,main:6};
   G.Voyage.depart(G,p,opts,true);assert.ok(p.caravan.active);
+  // A passing rare beast uses the same engine, but is not an expedition.
+  G.Atlas.handle(p,'join',20);assert.equal(G.start(p,0),'');
+  assert.ok(G.Voyage.depart(G,p,{...opts,mode:'expedition',encounter:'hunt',variant:1},false,true).entry);
+  assert.ok(save(p).caravan.active);G.retreat(p);
   assert.ok(G.Voyage.depart(G,p,opts).entry);assert.ok(C.recent(p).fast);
 });
 test('七关 · 两人实际停留交集，离开后 72 小时留信，地方消息在北京时间 06/18 点切换',()=>{

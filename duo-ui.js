@@ -14,6 +14,8 @@ function create(ui){
   const stations=['','逆水','守渡','送灯'];
   const names=ids=>ids.map(i=>B.duoCards[i]?.name).filter(Boolean).join(' · ');
   const person=id=>B.roster[id]?.name||'独行';
+  const member=(o,i)=>i?person(i===2?o.guest:o.id):'主角';
+  const battleType=o=>D.label(o)||modes[o.mode];
   const btn=(k,t,id=0,cl='',off=false)=>act('duo-'+k,t,id,cl,off);
   let tab='follow',draft,choosing=false,focus=-1,opened,view='',index=0,until=0,speed=1,high=false,owner;
   let followStamp,lastCheck=0;
@@ -31,12 +33,19 @@ function create(ui){
     if(to==='training'&&focus>=0)T.focus(s,focus);
     if(to==='atlas'&&focus>=0)A.handle(s,'person',focus);
     else if(to==='atlas'&&Number.isInteger(opts.zone))A.handle(s,'map',opts.zone);
-    if(to==='records'&&focus<0)L.read(s);
+    if(to==='records'&&focus<0&&!opts.live)L.read(s);
   }
   function start(id,source){
     owner=read().created;
     if(!source)return handle('tab',tabs[id]?id:0);
     go(tabs[id],source);
+    if(source.film){
+      const entry=D.records(read()).find(r=>r.serial===source.film);
+      if(entry){
+        opened={entry,frames:D.unpack(entry.history),live:!!source.live};
+        runFilm(1);
+      }
+    }
     refresh(true);
   }
   function leave(){clearStage();field=sequence=undefined;view='';opened=draft=undefined;choosing=false;focus=-1;tab='follow'}
@@ -106,14 +115,16 @@ function create(ui){
   function records(s){
     const b=D.book(s),list=D.records(s),events=L.events(s);
     const matches=r=>focus<0||r.o.id===focus;
-    const recent=b.recent.filter(matches),saved=list.filter(r=>matches(r)&&!b.recent.includes(r));
+    const recent=b.recent.filter(matches),saved=list.filter(r=>matches(r)&&!b.recent.includes(r)&&b.saved[r.o.z]?.serial===r.serial);
+    const best=b.spotlight;
+    const other=best&&matches(best)&&!recent.concat(saved).some(r=>r.serial===best.serial);
     const story=focus<0?null:L.story(s,focus);
     const notes=focus<0?events:events.filter(e=>e.guest===focus||e.id===focus&&!(story&&e.kind==='story'));
     const filter=focus<0?'':heading(thumb(focus)+person(focus),btn('tab','查看全部',3,'soft'));
     const time=e=>new Date(e.time%86400000+28800000).toISOString().slice(11,16);
     const battle=r=>{
       const star=b.saved[r.o.z]?.serial===r.serial,event=events.find(e=>e.serial===r.serial);
-      const label=event&&r.o.mode==='expedition'?time(event):modes[r.o.mode];
+      const label=(best?.serial===r.serial?'精彩 · ':'')+(event?time(event):modes[r.o.mode]);
       return '<article class="duoEntry"><div><strong>'+(star?'★ ':'')+G.zones[r.o.z].name+' · '+person(r.o.id)+'</strong>'+
         '<small>'+label+' · '+safe(D.describe(r))+'</small></div>'+
         tray(btn('highlight','高光',r.serial,'main')+btn('replay','全程',r.serial)+btn('report','详情',r.serial))+'</article>';
@@ -121,19 +132,25 @@ function create(ui){
     const note=e=>{
       const text=G.TravelStories.describe(e),available=e.serial>0&&list.some(r=>r.serial===e.serial);
       const result=e.kind==='trio'?' · 三人战 · 第 '+e.turn+' 轮'+(e.win?'胜出':'退守'):
-        e.trial?' · 隐首试招，不计首胜':e.kind==='boss'||e.kind==='voyage'?e.win?' · 胜出':' · 退守':'';
-      const meta=(e.time?time(e)+' · ':'')+G.zones[e.z].name+result+(e.stones?' · 灵石 +'+n(e.stones):'');
+        e.trial?' · 隐首试招，不计首胜':e.serial||e.kind==='boss'||e.kind==='voyage'?e.win?' · 胜出':' · 退守':'';
+      const gain=e.material==='herbs'?' · 灵草 +1':e.material==='iron'?' · 玄铁 +1':e.kind==='spring'?' · 静修 +10%（10 分钟）':'';
+      const meta=(e.time?time(e)+' · ':'')+G.zones[e.z].name+result+gain+(e.stones?' · 灵石 +'+n(e.stones):'');
       return '<article class="duoNote">'+heading(safe(text.title),available?btn('report','战报',e.serial,'soft'):'')+
         '<small>'+meta+'</small>'+tip(safe(text.text))+'</article>';
     };
     let html=filter;
     // Earlier acts can outlive the event list. Re-read the story text only.
     if(story)html+=card(Array.from({length:story.variant+1},(_,variant)=>note({...story,variant,stones:0,time:0})).join(''));
+    if(other)html+=heading('留存高光')+card(battle(best));
+    if(focus<0){
+      const stories=(s.duo?.travel?.stories||[]).flatMap((e,i)=>e?[row(thumb(i)+person(i),G.zones[e.z].name+' · 已遇 '+(e.variant+1)+' 幕',btn('acts','重温',i,'soft'))]:[]);
+      if(stories.length)html+=fold('acts','同行故事 · '+stories.length+' 人',card(stories.join('')));
+    }
     if(notes.length)html+=heading('奇遇行卷')+card(note(notes[0]))+
       (notes.length>1?fold('earlier','更早的奇遇 · '+(notes.length-1),card(notes.slice(1).map(note).join(''))):'');
     if(recent.length)html+=heading('最近战报')+card(recent.map(battle).join(''));
     if(saved.length)html+=fold('saved','收藏战报 · '+saved.length,card(saved.map(battle).join('')));
-    if(!story&&!recent.length&&!saved.length&&!notes.length)html+=card(row('尚无记录','重游已通关的秘境，奇遇和战报会自动记在这里。'));
+    if(!story&&!other&&!recent.length&&!saved.length&&!notes.length)html+=card(row('尚无记录','重游已通关的秘境，奇遇和战报会自动记在这里。'));
     if(focus<0&&b.marks.some(Boolean))html+=fold('marks','十境留印 · '+b.marks.filter(Boolean).length+' / 10',
       G.zones.map(({name},i)=>{
         const m=b.marks[i];
@@ -147,21 +164,27 @@ function create(ui){
   const lineTitle=f=>'第 '+f.node+' 站 · '+safe(f.name)+(f.turn?'　'+f.turn+' 轮':'');
   function moments(frames){
     const chosen=new Set();
+    // A real companion cast and the decisive exchange are better than a
+    // provisioning stop. Preserve the order of turns, including the guest.
+    const cast=frames.findIndex(f=>f.turn&&f.casts?.slice(1).some(Boolean));
+    if(cast>=0)chosen.add(cast);
+    const guest=frames.findIndex(f=>f.turn&&f.casts?.[2]);
+    if(guest>=0)chosen.add(guest);
     for(const pattern of [/回护|掠阵|孤城|复生|险渡余票/,/破盾|裂甲|霜击|点燃|引燃|御灵护渡|青丘护渡|绳补给|阻止/]){
       const i=frames.findIndex(f=>f.log.some(x=>pattern.test(x)));
-      if(i!==-1)chosen.add(i);
+      if(i!==-1&&chosen.size<2&&frames[i].turn)chosen.add(i);
     }
-    if(chosen.size<2)chosen.add(frames.length-1);
+    chosen.add(frames.length-1);
     return Array.from(chosen).sort((a,b)=>a-b);
   }
   function report(s){
-    const {entry:r,frames,trial,original}=opened,o=r.o,z=o.z,long=o.mode==='expedition',b=D.book(s),last=frames[frames.length-1];
-    const recent=b.recent.some(x=>x.serial===r.serial);
+    const {entry:r,frames,trial,original}=opened,o=r.o,z=o.z,long=o.mode==='expedition'&&!o.encounter,b=D.book(s),last=frames[frames.length-1];
+    const recent=b.recent.some(x=>x.serial===r.serial)||b.spotlight?.serial===r.serial;
     const back=btn('back',opened.fresh?'回地方志':'返回战报列表',0,'main');
-    const intro=trial?'试跑 · 不计入行卷':modes[o.mode]+' · '+person(o.id);
+    const intro=trial?'试跑 · 不计入行卷':battleType(o)+' · '+person(o.id)+(o.guest>=0?'、'+person(o.guest):'');
     const road=long?' · '+(r.risk?'险滩':'浅滩')+' / '+hazards[r.haz]:'';
     const outcome=safe(r.win?D.describe(r):r.why)+(long?'　'+S[o.main]+'系':'');
-    const health=last.hp.map((v,i)=>'<div><strong>'+(i?person(o.id):'主角')+'</strong><small>'+
+    const health=last.hp.map((v,i)=>'<div><strong>'+member(o,i)+'</strong><small>'+
       n(v)+' / '+n(last.max[i])+'</small>'+bar(100*v/last.max[i])+'</div>').join('');
     let html=cover(z,intro+road,G.zones[z].name+' · '+(r.win?'凯旋':'止步第 '+r.stop+' 站'),outcome)+
       (r.note?tip(safe(r.note)):'')+
@@ -170,7 +193,7 @@ function create(ui){
       card('<div class="duoResultHP" role="group" aria-label="剩余气血">'+health+'</div>');
     const pin=!trial&&recent?btn('pin',b.saved[z]?.serial===r.serial?'已收藏':b.saved[z]?'替换收藏':'收藏',0,'soft',b.saved[z]?.serial===r.serial):'';
     html+=tray(btn('play','看高光',1)+btn('play','看全程',0)+pin);
-    if(!trial&&r.snapshot&&r.v===D.version){
+    if(!trial&&!o.encounter&&r.snapshot&&r.v===D.version){
       html+=fold('compare','同局试跑',tip('沿用原队伍和随机序列，只改一个条件。「拿现在试」会读取当前队伍。')+
         (r.forgone?row('渡口的取舍','若当时放弃补给，改选「'+names([r.forgone])+'」呢？',btn('compare','只改渡口',4)):'')+
         tray((long?btn('compare','只换路线',0)+btn('compare','只换治疗线',1)+btn('compare','改第四轮留招',2):'')+btn('compare','拿现在试',3)));
@@ -203,19 +226,21 @@ function create(ui){
     room?.();room=match=round=undefined;waiting=false;
   }
   function closeFilm(){
-    clearStage();field=sequence=undefined;view='report';ui.syncSound?.();refresh(true);
+    clearStage();field=sequence=undefined;view='report';
+    if(opened.live)return ui.resumeTravel();
+    ui.syncSound?.();refresh(true);
   }
   function play(){
     const r=opened.entry;
-    return ui.raidShell({family:'duo',title:'历练战报'},btn('faster',speedLabel()),nav=>`
+    return ui.raidShell({family:'duo',title:opened.live?'途中奇遇':'历练战报'},btn('faster',speedLabel()),nav=>`
       <div class="yRaidHead">${nav}<div class="duoTracker"></div>
         ${bar(100,'yGates')}<div class="yHealth"><strong>${safe(G.zones[r.o.z].name)}</strong><b class="duoFoe"></b></div>
       </div>
       <div id="allianceStage" class="yStage duoField" role="img"></div>
       <div class="duoPanel">
         <div class="duoMessage"></div>
-        <div class="duoHP">${opened.frames[index].max.map((_,i)=>`<div><b>${i?person(r.o.id):'主角'}</b><small></small>${bar(100)}</div>`).join('')}</div>
-        <div class="duoActions"><div class="duoHolding"></div>${btn('skip','查看结果',0,'main')}</div>
+        <div class="duoHP">${opened.frames[index].max.map((_,i)=>`<div><b>${member(r.o,i)}</b><small></small>${bar(100)}</div>`).join('')}</div>
+        <div class="duoActions"><div class="duoHolding"></div>${btn('skip',opened.live?'返回秘境':'查看结果',0,'main')}</div>
       </div>`,' duoTheatre'+(ui.fxPrefs()?.reduced?' still':''));
   }
   function runFilm(which=0,from=0){
@@ -224,6 +249,8 @@ function create(ui){
     index=sequence.current;view='play';
   }
   function monster(o,f){
+    const mob=D.mob(G,o,f);
+    if(mob!=null)return {mob,boss:o.encounter==='mutant'||o.encounter==='grotto'&&f.node===2||o.encounter==='surge'&&f.node===3};
     const mobs=G.zones[o.z].mobs;
     const boss=o.mode==='expedition'?f.node===10:o.mode!=='escort'||f.node===3;
     return {mob:mobs[boss?mobs.length-1:Math.min(mobs.length-2,f.node-1)],boss};
@@ -234,7 +261,7 @@ function create(ui){
     const caption=f.turn?f.name:names(f.options)||f.name;
     return `<div class="duoArena ${f.turn?'fighting':'resting'}" style="${travelScene(o.z)}">
       <strong>${safe(caption)}</strong>
-      ${sprite(Number(opened.entry.sex==='female'),'hero',0)}${o.id<0?'':sprite(o.id+2,'companion',1)}
+      ${sprite(Number(opened.entry.sex==='female'),'hero',0)}${o.id<0?'':sprite(o.id+2,'companion',1)}${o.guest>=0?sprite(o.guest+2,'guest',2):''}
       ${f.turn?actor(sc?.dotEnemy(mob),'enemy'+(boss?' lord':''))+'<i class="duoStroke"></i>':''}
     </div>`;
   }
@@ -267,9 +294,11 @@ function create(ui){
   }
   function beginFrame(){
     const f=opened.frames[index],r=opened.entry,o=r.o;
-    const long=o.mode==='expedition';
-    box.querySelector('.duoTracker').innerHTML='<b>'+lineTitle(f)+'</b><span>'+(long?f.tickets+' 票':modes[o.mode])+'</span>';
-    box.querySelector('.duoHolding').textContent=names(f.cards)||(long?'断索 · '+hazards[r.haz]:modes[o.mode]);
+    const long=o.mode==='expedition'&&!o.encounter;
+    field.classList.toggle('mutated',o.encounter==='mutant'&&f.node===2||f.name.startsWith('真形 · '));
+    field.classList.toggle('hollow',o.encounter==='grotto');
+    box.querySelector('.duoTracker').innerHTML='<b>'+lineTitle(f)+'</b><span>'+(long?f.tickets+' 票':battleType(o))+'</span>';
+    box.querySelector('.duoHolding').textContent=long?names(f.cards)||'断索 · '+hazards[r.haz]:G.zones[o.z].name+' · '+(o.guest>=0?'三人同行':person(o.id));
     field.setAttribute('aria-label',f.name+(f.turn?' · 第 '+f.turn+' 轮':''));
     if(match&&match.node!==f.node)clearStage();
     round=D.expandRound(G,r,f,index);
@@ -363,6 +392,7 @@ function create(ui){
       return refresh(true);
     }
     if(k==='visit')return ui.navigate(0);
+    if(k==='acts'&&L.story(s,id)){go('records',{buddy:id});return refresh(true)}
     if(k==='report'||k==='highlight'||k==='replay'){
       const r=D.records(s).find(v=>v.serial===id);
       if(!r)return;

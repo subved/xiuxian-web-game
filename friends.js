@@ -2130,7 +2130,7 @@ function create({G,read,travelPanel,travelScene,markSection,allyNeeds,btn,popup,
   }
   let updateFight;
   const duo=root.YunDuoUI?.create({G,read,act,card,row,tip,tray,bar,heading,thumb,face,safe,n,notify,save,travelScene,
-    raidShell,actionName,actionEffect,onWorldRound,syncSound,navigate:nav,refresh:(reset=false)=>{changed=true;draw(reset)},box,person,fxPrefs});
+    raidShell,actionName,actionEffect,onWorldRound,syncSound,navigate:nav,resumeTravel:()=>openView('zones'),refresh:(reset=false)=>{changed=true;draw(reset)},box,person,fxPrefs});
   let travelOrigin=-1;
   function showTravel(id,source){
     travelOrigin=viewKey?.()==='bonds'&&[0,1,2,5].includes(page)?page:-1;
@@ -2338,6 +2338,8 @@ function create({G,read,travelPanel,travelScene,markSection,allyNeeds,btn,popup,
     if(k==='heart'||k==='heartEnter'||k==='heartAgain'||k==='heartChoice'||k==='heartConfess')return heartAction(k,id,target);
     changed=true;
     if(k==='duo')return showTravel(id);
+    if(k==='highlights'||k==='onRoad')return showTravel(3,{film:id,live:k==='onRoad'});
+    if(k==='tripStory'&&G.TravelLog.story(s,id))return showTravel(3,{buddy:id});
     if(k==='weapon')return page===5&&i===id&&p?showTravel(1,{buddy:id}):undefined;
     if(k.startsWith('duo-'))return page===11?duo?.handle(k.slice(4),id):undefined;
     if(k.startsWith('wall-'))return page===10?wall?.handle(k.slice(5),id,target):undefined;

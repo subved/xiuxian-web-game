@@ -289,6 +289,25 @@ body[data-motion=eco] #vista,body[data-motion=eco] .homeRelic{animation:none!imp
   border-image:linear-gradient(90deg,transparent,#e6c785,transparent) 1;
 }
 #liveArena.enterBoss .clash{visibility:hidden}
+/* Speech shares the follower's label strip. The cast, HP and warnings stay put. */
+#liveArena .battleQuote,#liveArena.speaking .battleFollower{display:none}
+#liveArena.speaking:not(.enterBoss) .battleQuote{
+  display:flex;align-items:center;gap:5px;position:absolute;top:4px;left:5px;z-index:2;
+  max-width:calc(100% - 87px);padding:3px 8px 3px 5px;border:1px solid #c3ecceb3;
+  border-radius:9px 9px 9px 2px;background:#103332ed;color:#fff9df;pointer-events:none;
+  font:500 clamp(12px,3.4vw,14px)/1.36 var(--serif);white-space:nowrap;
+}
+#liveArena .battleQuote b{color:#a7f2d9;font-size:.94em}
+#liveArena #battleWords{overflow:hidden;text-overflow:ellipsis}
+@media(max-width:700px),(max-height:610px) and (orientation:landscape){
+  #liveArena.speaking .clash{left:auto;right:4px;transform:none;min-width:0}
+  #liveArena.speaking .clash small{padding:0 5px;font-size:12px;letter-spacing:0}
+  #liveArena.speaking:not(.enterBoss) .battleQuote{font-size:12px;padding:2px 5px;gap:4px}
+}
+@media(max-width:640px) and (orientation:landscape){
+  #liveArena.speaking .clash small{font-size:11px;padding:0 4px}
+  #liveArena.speaking:not(.enterBoss) .battleQuote{max-width:calc(100% - 76px);font-size:11px;padding:2px 3px;gap:3px}
+}
 #liveArena .unit strong,.arena.previewArena .unit strong{margin-top:calc(2px + var(--size-actor) * .09);line-height:1.2;letter-spacing:.05em}
 #liveArena .unit .health{height:8px;width:92%;max-width:205px;box-shadow:0 0 0 1px #cdb588ab;background:#091222}
 #liveArena .health i{background:linear-gradient(#9df5b8,#37b7a0);transition:width .14s ease-out}

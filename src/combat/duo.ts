@@ -1,16 +1,18 @@
 import {type Character,type World,type Unit,type Match} from '../affinity/model';
 import {prepareParty,combo} from '../affinity/party';
 import {companionCast} from './companion';
-import {duoPrefs,duoCards,family,hazards} from './duo-catalog';
+import {duoPrefs,duoCards,family,hazards,detours,type Detour} from './duo-catalog';
 import type {RoundEvent} from './round';
 import {DuoScene} from './duo-scene';
-export {duoCards,duoPrefs,duoBosses,voyageKind} from './duo-catalog';
+export {duoCards,duoPrefs,duoBosses,voyageKind,detourEnemy} from './duo-catalog';
 
 type Mode='solo'|'hidden'|'escort'|'expedition';
 type Base={hp:number;atk:number;def:number};
-type Game=World&{monster(z:number,w:number,tier:number):Base;zones:{mobs:unknown[]}[]};
+type Game=World&{monster(z:number,w:number,tier:number):Base;zones:{mobs:number[];elites:number[];boss:number}[];
+  beasts:string[];Atlas:{book:{rare:string[]}[]}};
 type Options={
   id:number;z:number;seed:number;guest?:number;mode?:Mode;main?:number;sub?:number;path?:'plan'|'safe'|'risk';
+  encounter?:Detour|'trio';variant?:number;tier?:number;
   heal?:number;risk?:number;hold?:number;prefs?:number[];rank?:number;branch?:number;
   force?:boolean;light?:boolean;plan?:number;route?:number;promises?:number[];
   snapshot?:ReturnType<typeof duoSnapshot>;skipSupplyInReplay?:boolean;
@@ -54,6 +56,8 @@ export function duoSnapshot(G:Game,s:Character,o:Options){
 export class DuoRun {
   readonly frozen:ReturnType<typeof duoSnapshot>;
   readonly mode:Mode;
+  readonly tier:number;
+  readonly detour?:Detour;
   readonly d:number;
   readonly z:number;
   readonly seed:number;
@@ -84,6 +88,8 @@ export class DuoRun {
   why='';
   constructor(public G:Game,public s:Character,public o:Options,public rounds?:RoundEvent[]){
     this.mode=o.mode??'expedition';
+    this.tier=this.mode==='expedition'&&o.tier&&[1,2,3].includes(o.tier)?o.tier:0;
+    if(this.mode==='expedition'&&o.encounter&&o.encounter!=='trio')this.detour=o.encounter;
     this.z=o.z;this.seed=o.seed>>>0;this.d=o.main??0;
     this.frozen=o.snapshot??duoSnapshot(G,s,o);
     this.promises=(o.promises??[]).filter(p=>p===0||p===1);
@@ -231,7 +237,8 @@ export class DuoRun {
     }
   }
   run(){
-    const nodes=this.mode==='expedition'?[1,3,5,7,10]:this.mode==='escort'?[1,2,3]:[1];
+    const nodes=this.detour?detours[this.detour].map((_,i)=>i+1):
+      this.mode==='expedition'?[1,3,5,7,10]:this.mode==='escort'?[1,2,3]:[1];
     for(const n of nodes){
       const {team,magic,pair}=copy(this.frozen),log:string[]=[];
       if(team[1]){
@@ -242,7 +249,7 @@ export class DuoRun {
       magic.seed=this.gen(n+50)()*2147483646|0;
       new DuoScene(this,n,team,magic,pair,log).fight();
       if(this.stop)break;
-      if(this.mode==='expedition'&&n!==10){
+      if(this.mode==='expedition'&&!this.detour&&n!==10){
         this.prepare(n+1);
         if(n===7)this.prepare(9);
       }

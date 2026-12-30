@@ -579,7 +579,11 @@ function handle(s,action,id,c={}){
       s.duo.follower=follow(s)===id?-1:id;
       a.active=-1;
       if(s.run&&!s.run.w&&!s.run.turn&&!s.run.between&&!s.run.trial&&!s.run.vow&&!s.run.tower)begin(s,s.run.z);
-      notice(follow(s)<0?'已结束随行，名单内可继续独行。':title(id)+'将在普通秘境随行，独行进度保留。');
+      if(follow(s)<0)notice('已结束随行，名单内可继续独行。');
+      else if(c.notify){
+        const reply=G.TravelStories.line(id,'invite',undefined,!!G.Bonds.activePartner(s,id));
+        notice(title(id)+'随行 · 「'+reply+'」');
+      }
       break;
     case 'learn':
       if(!met(s,id))return false;

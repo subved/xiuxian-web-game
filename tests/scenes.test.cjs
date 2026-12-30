@@ -456,7 +456,11 @@ for(const dots of [false,true])test('十境同游 · 共用多人画布、技能
   const {settings,get,click,scene,tick,audio,events,state}=t;
   settings.dots=dots;
   click('duo-replay',1);
-  const first=scene(),record=state().duo.voyages.recent[0];
+  // One hour can now include a special fight after voyage #1. Compare
+  // playback with the record actually selected, and preserve both entries.
+  const first=scene(),before=state().duo.voyages,record=before.recent.find(r=>r.serial===1);
+  assert.equal(record.o.mode,'expedition');
+  assert.equal(record.o.encounter,undefined);
   assert.ok(first&&first.scene==='历练战报'&&get('.duoField .partySky'));
   assert.equal(audio.views.at(-1),'duo');
   tick(705);
@@ -480,7 +484,7 @@ for(const dots of [false,true])test('十境同游 · 共用多人画布、技能
   assert.equal(audio.views.at(-1),'bonds');assert.ok(!scene());
   const count=audio.rounds.length;
   tick(1200);assert.equal(audio.rounds.length,count);
-  assert.deepEqual(state().duo.voyages.recent,[record]);
+  assert.deepEqual(state().duo.voyages,before);
   click('duo-play',0);tick(300);click('[data-a=home]');
   assert.ok(!scene());assert.equal(audio.views.at(-1),'home');
 });

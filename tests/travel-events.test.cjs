@@ -39,7 +39,7 @@ test('未通关、试炼、塔和静修不推进奇遇。随行计时可跨境�
   const {o}=D.book(s).recent[0];assert.deepEqual([o.z,o.id],[2,8]);
   assert.equal(A.follow(s),8);assert.ok(L.valid(s));
 });
-test('同一随机序列，随行不改变 24 小时主战过程、战利品、次数与药品。只另结常规灵石的 5%',()=>{
+test('同一随机序列，随行不改变 24 小时主战过程、战利品、次数与药品。单列 5% 随行灵石与支路材料',()=>{
   const a=character(),b=character(-1);
   const run=s=>{
     let calls=0;const random=rng(831),start=s.clock;
@@ -52,6 +52,13 @@ test('同一随机序列，随行不改变 24 小时主战过程、战利品、�
   assert.equal(x.report.travelStones*20+t.credit,x.report.battleStones);
   assert.equal(a.stones-b.stones,x.report.travelStones);
   assert.equal(y.report.travelStones,0);
+  // Compare the entire original state after accounting for items earned
+  // by the extra encounters, not ordinary elite drops.
+  for(const k of ['herbs','iron']){
+    assert.ok(x.report.travelRecap[k]>0);
+    assert.equal(a.paths[k]-b.paths[k],x.report.travelRecap[k]);
+    b.paths[k]+=x.report.travelRecap[k];
+  }
   for(const key of ['run','kills','gearCount','pills','gear','bag','equip','lootCarry','clears','paths','wild']){
     assert.deepEqual(a[key],b[key],key);
   }

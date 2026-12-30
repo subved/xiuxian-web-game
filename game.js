@@ -124,7 +124,12 @@ function replayDungeon(now,offline){
     if(summary?.offline&&report?.offline){
       for(const key of ['delta','practice','estate','dungeonTime','wins','pills','amount','battleXP',
         'battleStones','travelStones','travelEvents','gain','stones','kills','gear','divine'])report[key]+=summary[key];
+      if(summary.travelRecap)report.travelRecap=G.TravelLog.combine(report.travelRecap,summary.travelRecap);
       summary.materials.forEach((value,i)=>report.materials[i]+=value);
+      if(summary.coreDrops){
+        report.coreDrops??=G.zones.map(()=>0);
+        summary.coreDrops.forEach((amount,z)=>report.coreDrops[z]+=amount);
+      }
       if(summary.recycled){
         if(!report.recycled)report.recycled={sold:0,fed:0,essence:0};
         for(const k of ['sold','fed','essence'])report.recycled[k]+=summary.recycled[k];
@@ -132,7 +137,8 @@ function replayDungeon(now,offline){
     }else if(!report||summary?.offline)report=summary;
     index++;
     if(index<replayQueue.length){timer=setTimeout(next,0);return}
-    s=copy;cleanup();save();drawHUD();drawSheet();
+    const prior=s.run;
+    s=copy;cleanup();save();syncRoute(prior);drawHUD();drawSheet();
     boot?.mark('interactive');
     if(report?.offline&&!el.open)offReport(displayReport(report,before));
     else notify('秘境结算完成 · 击败 '+n(report?.kills||0)+' 只妖兽');
@@ -949,27 +955,61 @@ function headline(e){
     '<div class="actions">'+btn('detail','对比装备','btn smallbtn',g.id)+
     btn('close',s.run?'继续挂机':'继续修行','btn smallbtn primary')+'</div></div>';
 }
+// Only show gains from this settlement. Archive links read the original
+// encounter or action track, never resimulate a battle or repeat its rewards.
+function tripReport(e){
+  const trip=e.travelRecap,rows=[];
+  if(trip){
+    const findings=[];
+    trip.maps.forEach((mask,z)=>{
+      if(!mask)return;
+      const book=G.Atlas.book[z];
+      if(mask&16)rows.push('<p><b>首胜</b>'+book.boss+' · '+G.zones[z].name+'</p>');
+      for(let k=0;k<4;k++)if(mask>>k&1)findings.push(book.rare[k]);
+    });
+    if(findings.length)rows.push('<p><b>新发现</b>'+findings.join('、')+'</p>');
+    trip.acts.forEach((bits,id)=>{
+      if(!bits)return;
+      const story=G.TravelLog.story(s,id);
+      if(!story)return;
+      const titles=[0,1,2].filter(i=>bits>>i&1).map(variant=>G.TravelStories.describe({...story,variant}).title);
+      rows.push(btn('y-tripStory','<b>新故事</b>'+G.Bonds.roster[id].name+' · '+safe(titles.at(-1))+(titles.length>1?' 等 '+titles.length+' 幕':'')+' ›','tripStory',id));
+    });
+    const extra=[trip.iron?'玄铁 +'+trip.iron:'',trip.herbs?'灵草 +'+trip.herbs:'',trip.springs?'灵脉复苏 ×'+trip.springs:''].filter(Boolean);
+    if(extra.length)rows.push('<p><b>奇遇</b>'+extra.join('　')+'</p>');
+    const record=trip.serial&&G.Voyage.records(s).find(r=>r.serial===trip.serial);
+    if(record){
+      const title=G.Voyage.label(record.o)||(record.o.mode==='hidden'?G.Atlas.book[record.o.z].boss:'双人远征');
+      rows.push(btn('y-highlights','<span>'+title+' · '+G.zones[record.o.z].name+'</span><strong>观看精彩战斗 ›</strong>','tripFilm',record.serial));
+    }
+  }
+  if(e.divine)rows.unshift(btn('vault','<b>神装</b>离线获得极品神装 ×'+e.divine+' · 查看神藏 ›','tripStory'));
+  if(e.travelEvents)rows.push(btn('y-duo','历练奇遇 ×'+e.travelEvents+(e.travelStones?' · 灵石 +'+n(e.travelStones):'')+' · 查看战报 ›','tripNotes',3));
+  return rows.length?'<section class="tripHighlights"><h4>此行见闻</h4>'+rows.join('')+'</section>':'';
+}
 function offReport(e){
   const source=G.zones[s.run?.z??s.result?.z];
+  const cores=e.coreDrops||G.zones.map(z=>z===source?e.materials?.[7]||0:0);
+  const coreNames=G.zones.filter(z=>cores[z.i]);
   const meeting=G.Bonds.firstMeetings.find(m=>s.bonds?.people[m.id]?.arrival===G.Bonds.pendingArrival);
   const canEnterFoundation=s.lv===8&&G.ready(s)&&G.requirements(s,1).every(r=>r.ok);
   popup('归山有获',`${headline(e)}<div class="summary">${icon(4)}<h4>离线静修 ${shortTime(e.practice,Math.floor)}</h4><p class="jade">静修 +${n(e.amount)} 修为${e.battleXP?' · 秘境 +'+n(e.battleXP)+' 修为':''}</p>${e.gain?'<p>连升 '+e.gain+' 重，现为'+G.rank(s.lv)+'</p>':''}</div>
   ${e.dungeonTime?`<p class="centertext">秘境离线 ${shortTime(e.dungeonTime,Math.floor)} · ${e.dungeonSpeed} 倍速 · ${s.run?(s.repeat?'连战中':'战斗中'):'已结束'}</p>`:''}
+  ${tripReport(e)}
   ${e.dungeonTime||e.stones?`<div class="facts">
     ${e.dungeonTime?`<span>击败 <b>${n(e.kills)}</b></span><span>通关 <b>${n(e.wins)} 次</b></span><span>装备 <b>+${n(e.gear)}</b></span><span>掉落丹药 <b>+${n(e.pills)}</b></span>`:''}
     ${e.dungeonTime?`<span>秘境灵石 <b>+${n(e.battleStones)}</b></span><span>洞府灵石 <b>+${n(e.stones-e.battleStones-(e.travelStones||0))}</b></span>`:''}
     <span>灵石合计 <b>+${n(e.stones)}</b></span><span>洞府 <b>${shortTime(e.estate,Math.floor)}</b></span></div>`:''}
-  ${e.travelEvents?btn('y-duo','历练奇遇 ×'+e.travelEvents+(e.travelStones?' · 灵石 +'+n(e.travelStones):'')+' · 查看战报 ›','legendNotice',3):''}
-  ${e.materials?.some(Boolean)?'<div class="supplies">'+e.materials.map((v,i)=>v?'<span>'+['灵草','玄铁','心得','灵果','炼丹','灵纹石','洗髓砂',(source?.prefix||'')+'精魄'][i]+' '+(v>0?'+':'')+n(v)+'</span>':'').join('')+'</div>':''}
+  ${e.materials?.some(Boolean)?'<div class="supplies">'+e.materials.slice(0,7).map((v,i)=>v?'<span>'+['灵草','玄铁','心得','灵果','炼丹','灵纹石','洗髓砂'][i]+' '+(v>0?'+':'')+n(v)+'</span>':'').join('')+
+    coreNames.map(z=>'<span>'+z.prefix+'精魄 +'+n(cores[z.i])+'</span>').join('')+'</div>':''}
   ${e.recycled?`<div class="supplies"><span>自动回收 ${n(e.recycled.sold)} 件</span><span>吞噬 ${n(e.recycled.fed)} 件</span><span>器韵 +${n(e.recycled.essence)}</span></div>`:''}
   ${s.paths.furnace.held.length?btn('go','暂存装备 '+n(s.paths.furnace.held.length)+' 件 · 查看行囊 ›','legendNotice','bag'):''}
-  ${source&&e.materials?.[7]?btn('cores',source.prefix+'精魄 · 现有 '+n(s.paths.cores[source.i])+' 枚 · 查看用途 ›','legendNotice'):''}
+  ${coreNames.length?btn('cores',(coreNames.length===1?coreNames[0].prefix+'精魄 · 现有 '+n(s.paths.cores[coreNames[0].i])+' 枚':'各境精魄')+' · 查看用途 ›','legendNotice'):''}
   ${J.notices()}
   ${meeting?btn('y-intro','初遇'+G.Bonds.roster[meeting.id].name+' · '+meeting.title+' ›','legendNotice',meeting.id):''}
   ${Y?.unread()?btn('y-mail','仙缘 · 查收飞剑传书','legendNotice'):''}
-  ${e.divine?btn('vault','离线获得极品神装 ×'+e.divine+' · 查看神藏','legendNotice'):''}
   ${canEnterFoundation?'<p class="hint">筑基条件已齐，确认突破将消耗一枚聚灵丹。</p>':G.atGate(s)&&G.ready(s)?'<p class="hint">请在九境图中查看破境条件。</p>':''}
-  <div class="actions">${!s.sex?btn('roles','选择角色','btn primary'):btn('close','继续修行',canEnterFoundation?'btn':'btn primary')}${canEnterFoundation?btn('realms','突破筑基','btn primary'):G.atGate(s)?btn('realms','查看九境图'):''}</div>`,'offline');
+  <div class="actions">${!s.sex?btn('roles','选择角色','btn primary'):btn('close',e.travelEvents&&s.run?'继续历练':'继续修行',canEnterFoundation?'btn':'btn primary')}${canEnterFoundation?btn('realms','突破筑基','btn primary'):G.atGate(s)?btn('realms','查看九境图'):''}</div>`,'offline');
   FX?.offline(e);
 }
 
@@ -1121,9 +1161,24 @@ function updateTravelStep(){
   const run=s.run||s.result;
   if(run&&G.isDungeon(run))put('travelStep','第 '+(run.w+1)+' / '+G.zones[run.z].mobs.length+' 关');
 }
+const nextRoute=q=>G.zones[q.z].name+' · '+G.tiers[q.tier].name;
+function syncRoute(before){
+  if(!before||before===s.run||before.z===s.run?.z&&before.tier===s.run.tier)return false;
+  if(view==='travel'&&before.nextZone&&s.run)chapter=Number(s.run.z>=6);
+  // A route sheet can stay open over the final hit, or over a long replay.
+  if(modal==='zone'){
+    const id=Number(el.querySelector('.tierTabs [aria-pressed=true]')?.dataset.id);
+    if(Number.isInteger(id)){
+      const top=el.scrollTop;
+      zoneInfo(Math.floor(id/4),id%4);el.scrollTop=top;
+    }
+  }
+  return true;
+}
 function travelRun(){
   const b=s.run||s.result;
   if(!b)return '';
+  const dest=b.nextZone;
   const dungeon=G.isDungeon(b);
   const title=b.vow?'问道试炼':b.tower?'通天塔':b.trial?G.gates[b.trial].trial.title:G.zones[b.z].name;
   const detail=dungeon?G.tiers[b.tier].name+'　·　<span id="travelStep"></span>':
@@ -1132,7 +1187,8 @@ function travelRun(){
     b.status==='win'?'挑战成功':b.status==='leave'?'已撤退':'挑战结束';
   return `<button data-a="adventure" class="travelRun${s.run?' live':''}" style="${travelScene(b.z)}">
     <span><span class="runState">${status}</span><strong>${title}</strong>${detail}</span>
-    <span class="watchRun">${s.run?'<svg class="ico" aria-hidden="true" viewBox="0 0 24 24"><path d="M2 12q10-15 20 0-10 15-20 0Z"/><circle cx="12" cy="12" r="3"/></svg>观战':'查看战果'}</span></button>`;
+    <span class="watchRun">${s.run?'<svg class="ico" aria-hidden="true" viewBox="0 0 24 24"><path d="M2 12q10-15 20 0-10 15-20 0Z"/><circle cx="12" cy="12" r="3"/></svg>观战':'查看战果'}</span></button>
+    ${dest?'<div class="routeNext"><span>本轮后前往 <b>'+nextRoute(dest)+'</b></span>'+btn('cancelZone','取消','link')+'</div>':''}`;
 }
 function fellowBar(){
   const L=G.TravelLog,{id,z,unread,active,next}=L.status(s);
@@ -1148,20 +1204,24 @@ function adventure(){
   // Large cards use a two-row sheet per chapter. Keep the small route
   // portraits separate so that one 50px badge never pulls a cover sheet.
   const maps=chapter?G.zones.slice(6):G.zones.slice(0,6);
-  const columns=maps.length/2;
+  const columns=maps.length/2,home=G.TravelStories.home(G.Atlas.follow(s));
   return travelPanel('zones',`<div class="bar mapTools">
     <span>${ico('sword')}战力 <strong>${n(G.displayStats(s).power)}</strong></span>
     ${toggle('repeat','自动连战',s.repeat)}</div>
     ${travelRun()}${fellowBar()}
     ${!s.clears[0]&&!s.active.length?`<div class="jPrompt">先学一门免费法术，闯关更稳。${s.sect<0?btn('sect','去拜师 ›','link'):btn('spells','去学功法','link')}</div>`:''}
-    <div class="mapTabs" role="group" aria-label="秘境分区">${['山海六境','上古四境'].map((label,j)=>`<button data-a="chapter" data-id="${j}" aria-pressed="${j===chapter}">${label}</button>`).join('')}</div>
+    <div class="mapTabs" role="group" aria-label="秘境分区">${['山海六境','上古四境'].map((label,j)=>`<button data-a="chapter" data-id="${j}" aria-pressed="${j===chapter}">${label}${home>=0&&j!==chapter&&Number(home>=6)===j?'<small>心愿地</small>':''}</button>`).join('')}</div>
     <div class="zones${chapter?' ancientMaps':''}${s.run||s.result?' withRun':''}">${maps.map((z,index)=>{
       const lock=G.lock(s,z.i),current=G.isDungeon(s.run)&&z.i===s.run.z;
+      const q=G.Atlas.survey(s,z.i),queued=s.run?.nextZone?.z===z.i;
       const progress=s.clears[z.i]?G.tiers[s.paths.depths[z.i]].name+'已通':'可挑战';
-      return `<button class="zone${lock?' locked':''}${current?' currentRun':''}" data-a="zone" data-id="${z.i}">
-      <i aria-hidden="true" class="beast zoneCover" style="--x:${index%columns*100/(columns-1)}%;--y:${index<columns?0:100}%"></i><span class="steps">${z.mobs.length} 关</span>
-      ${current?'<span class="runMark">当前</span>':''}
-      <span class="ztext"><strong>${z.name}</strong><small>${lock?ico('lock')+lock:progress}</small></span></button>`;
+      const secret=q.reward?'隐首待领':q.claimed?'隐首已胜':q.ready?'隐首现身':'';
+      return `<button class="zone${lock?' locked':''}${current?' currentRun':''}${queued?' routeQueued':''}" data-a="zone" data-id="${z.i}">
+      <i aria-hidden="true" class="beast zoneCover" style="--x:${index%columns*100/(columns-1)}%;--y:${index<columns?0:100}%"></i>
+      <span class="steps">${lock?z.mobs.length+' 关':q.sky+(q.fast?'<b>双倍</b>':'')}</span>
+      ${current?'<span class="runMark">当前</span>':queued?'<span class="runMark">下站</span>':''}
+      <span class="ztext"><strong>${z.name}${z.i===home?'<em>心愿地</em>':''}</strong>
+      <small>${lock?ico('lock')+lock:progress+(secret?'<b>'+secret+'</b>':'')}</small></span></button>`;
     }).join('')}</div>
     <div class="mapDrop">${btn('x-go','通天塔 · '+s.paths.floor+' / 81','link',8)}${btn('tierGuide','难度与奖励','link')}${btn('relicGuide','神装图鉴','link')}</div>`,'zones');
 }
@@ -1175,11 +1235,18 @@ function tierGuide(){
     <details class="bossIntro"><summary>精英特性</summary>困难及以上的精英每次登场随机获得一种特性。${G.mutations.map(([name,desc])=>'<p>'+name+' · '+desc+'</p>').join('')}</details>
     <div class="actions">${btn('close','返回秘境','btn primary')}</div>`);
 }
-function zoneInfo(i,tier=0){
+function zoneInfo(i,tier=s.run?.nextZone?.z===i?s.run.nextZone.tier:G.lastTier(s,i)){
   const z=G.zones[i],locked=G.lock(s,i,tier),len=z.mobs.length,d=G.tiers[tier],goal=G.displayRecommended(i,tier);
   const inferno=tier===3&&G.inferno?.[i];
   const meeting=G.Bonds.meetingAt(i);
-  const pending=s.run||((view==='travel'||view==='atlas')&&s.result);
+  // A settled dungeon is still available from the map's result banner.
+  const pending=s.run||((view==='atlas'||view==='travel'&&!G.isDungeon(s.result))&&s.result);
+  const selectable=G.isDungeon(s.run)&&(s.run.z!==i||s.run.tier!==tier);
+  const queued=s.run?.nextZone?.z===i&&s.run.nextZone.tier===tier;
+  const q=G.Atlas.survey(s,i),person=G.Atlas.follow(s);
+  const wish=G.TravelStories.home(person)===i?G.Bonds.roster[person].name+'的心愿地':'';
+  const sight=q.reward?'隐首首胜待领':q.claimed?'隐首已胜':q.ready?'隐首可挑战':q.pct?'稀有 '+q.rare+'/4':'';
+  const routeNote=[q.sky,q.fast?'双倍寻踪':'',wish,sight].filter(Boolean).join(' · ');
   if(!locked&&!pending)FX?.warm(i,z.mobs[0],true);
   const cols=len>12?5:4;
   const power=G.displayStats(s).power,shown=s.clears[i]&&s.paths.depths[i]>=tier;
@@ -1188,6 +1255,7 @@ function zoneInfo(i,tier=0){
       const lock=G.lock(s,i,j);
       return `<button data-a="mode" data-id="${i*4+j}" aria-pressed="${j===tier}" class="tier${j}">${lock?ico('lock'):''}${t.name}</button>`;
     }).join('')}</div>
+    ${!G.lock(s,i)||wish?'<div class="routeNote">'+routeNote+'</div>':''}
     <div class="bar routeHeading"><span>${len} 关 · ${z.elites.length} 精英</span><span>建议战力 <b class="gold">${short(goal)}</b></span></div>
     <ol class="route" aria-label="点头像查看妖兽招式" style="--cols:${cols}">${z.mobs.map((a,j)=>{
       const type=G.nodeType(i,j);
@@ -1206,7 +1274,8 @@ function zoneInfo(i,tier=0){
       <p>${shown?'有机会获得':'首通获得'}${z.prefix}精魄 1 枚${tier?'、灵纹石 '+tier+' 枚':shown?'':'，另赠 '+50*(i+1)+' 灵石'}。${pets?pets+'可结契。':''}</p>
       ${meeting&&!s.clears[i]&&!s.bonds?.people[meeting.id]?'<p class="jade">首通结识 · '+G.Bonds.roster[meeting.id].name+'　初始好感 '+meeting.points+'</p>':''}
       <p>${btn('cores','持有'+z.prefix+'精魄 '+n(s.paths.cores[i])+' 枚 · 查看用途 ›','link')}</p></div>
-    <div class="actions routeAction">${locked?`<span>${ico('lock')}${locked}</span>`:pending?
+    <div class="actions routeAction">${locked?`<span>${ico('lock')}${locked}</span>`:selectable?
+      (queued?btn('cancelZone','取消预约','btn'):btn('queueZone',s.run.nextZone?'更改预约':'本轮后切换','btn primary',i*4+tier)):pending?
       btn('adventure',s.run?'前往当前战斗':'查看上次战果','btn primary'):
       `<span class="${power<goal?'red':'jade'}">战力 ${short(power)}</span>`+btn('start','进入'+d.name+'秘境 · '+(s.repeat?'连战 ':'单轮 ')+s.speed+' 倍','btn primary',i*4+tier)}</div>`,'zone');
 }
@@ -1265,6 +1334,34 @@ function battleFigure(mob){
   const url=(testing?'../':'')+'art/'+asset+'.webp?v='+(hero?'v14.4':'v14.5');
   return `<i aria-hidden="true" style="width:100%;height:100%;background:url(${url}) ${hero?0:mob%4*100/3}% top / 400% auto no-repeat"></i>`;
 }
+// Per-view reactions stay out of the save and all battle/loot random streams.
+// Keep the cooldown when switching tabs or when the same dungeon repeats.
+const remarks=new WeakMap();
+function battleRemark(arena,b,id,warning,lost){
+  const now=performance.now(),found=(s.duo?.atlas?.maps[b.z]?.found||0)&15;
+  let q=remarks.get(b);
+  const entry=!q||q.id!==id||q.z!==b.z;
+  if(entry){
+    q={id,z:b.z,found,last:now,until:0,next:0,again:{}};
+    remarks.set(b,q);
+  }
+  // Only announce a discovery seen live. Offline highlights belong to the recap.
+  const discovery=now-q.last<4000&&!!(found&~q.found);
+  q.last=now;q.found=found;
+  if(away||document.hidden||el.open||lost)q.until=0;
+  else if(discovery||now>=q.next){
+    const cue=discovery?'hunt':b.between?(G.isBoss(b)?'win':''):
+      b.hp*10<=b.fighter.stats.hp*3?'low':G.elite(b.z,b.w)&&!b.turn?'elite':
+      entry?'entry':warning?'alert':'';
+    if(cue&&now>=(q.again[cue]||0)){
+      q.line=G.TravelStories.line(id,cue,b.z);
+      q.until=now+3500;q.next=now+18000;q.again[cue]=now+90000;
+    }
+  }
+  const show=now<q.until&&!b.weave?.echo;
+  if(show)put('battleWords',q.line);
+  arena.classList.toggle('speaking',show);
+}
 function battle(reset,inferno){
   const b=s.run,z=G.zones[b.z],m=G.foe(b),p=b.fighter.stats,r=b.reward,trial=G.gates[b.trial]?.trial;
   const vow=R.chapters[b.vow-1];
@@ -1282,7 +1379,8 @@ function battle(reset,inferno){
   const name=vow?'问道试炼':b.tower?'守关者':trial?'破境试炼':G.nodeType(b.z,b.w)+' · '+(b.w+1)+' / '+z.mobs.length;
   const right=vow?'回合 '+b.turn+' / '+vow.turns:b.tower?X.towerMods[(b.tower-1)%4].split(' · ')[0]:trial?'目标 · '+G.realms[b.trial]+'期':'已通关 '+n(b.wins)+' 次';
   const lost=G.pendingResult(b)==='loss';
-  const hint=lost?'即将回满气血，从第 1 关重新挑战':b.between?(boss?'已通关，即将再次进入':G.elite(b.z,b.w)?'精英已败 · 气血回复 15%':'妖兽已败，前往下一场'):
+  const hint=b.nextZone&&G.pendingResult(b)?(lost?'已退守':'已通关')+' · 即将前往'+nextRoute(b.nextZone):
+    lost?'即将回满气血，从第 1 关重新挑战':b.between?(boss?'已通关，即将再次进入':G.elite(b.z,b.w)?'精英已败 · 气血回复 15%':'妖兽已败，前往下一场'):
     warning?'蓄力 · '+warning[0]+'，'+warning[1]:
     '敌技 · '+G.moveFor(b)[0]+'　'+(b.fighter.active.map(id=>G.spells[id].name).join(' · ')||'普攻');
   // The sheet owns the layout. Keep both canvases, input focus and scroll
@@ -1297,7 +1395,8 @@ function battle(reset,inferno){
       ${!single&&s.lv<12?'<div id="openingGuide" class="openingGuide"><strong id="guideRank"></strong><span id="guideTime"></span><span id="guideAction"></span></div>':''}
       ${single?'':progressTrack(b,z)}
       <div id="liveArena" data-room="${key}" class="arena" style="--color:${z.color}"${follower<0?'':` data-follower="${follower}" data-face="${Y.iconKey(follower)}"`}>
-        ${follower<0?'':`<span class="battleFollower"><small>随行</small>${G.Bonds.roster[follower].name}</span>`}
+        ${follower<0?'':`<span class="battleFollower"><small>随行</small>${G.Bonds.roster[follower].name}</span>
+          <span class="battleQuote"><b>${G.Bonds.roster[follower].name}</b><span id="battleWords"></span></span>`}
         ${FX?.arena(z.i)||''}
         <div class="unit" id="playerUnit"><div class="rim">${battleFigure()}</div>${pet>=0?'<div class="battlePet" data-pet="'+pet+'"'+(b.fighter.kit.wild?' data-wild="'+b.fighter.kit.wild.mob+'"':'')+' title="'+J.petName(pet)+'">'+J.buddyPic(pet)+'</div>':''}<strong id="fighterName"></strong>${hpbar('player')}</div>
         <div class="clash">${icon(5)}<small id="turnName"></small></div>
@@ -1319,6 +1418,9 @@ function battle(reset,inferno){
 
   }
   const arena=$('liveArena');
+  if(follower>=0)battleRemark(arena,b,follower,warning,lost);
+  const spring=!single&&s.duo?.travel?.springUntil>s.clock;
+  arena.classList.toggle('spring',spring);
   if(arena.dataset.mob!==String(m.id))arena.dataset.mob=m.id;
   arena.classList.toggle('danger',!!warning);arena.classList.toggle('boss',boss);
   arena.classList.toggle('elite',!single&&!boss&&G.elite(b.z,b.w));
@@ -1336,14 +1438,14 @@ function battle(reset,inferno){
   put('turnName',lost?'本轮战败':b.between?'已击败':'第 '+(b.turn+1)+' 回合'+(b.weave?.echo?' · 剑影待发':''));
   if(!single||vow){
     $('fightEffect').classList.toggle('triggered',!!(!b.between&&tags));
-    put('fightEffect',!b.between&&tags?tags:boss?'半血狂暴 · 每两回合施法':z.desc);
+    put('fightEffect',!b.between&&tags?tags:spring&&!boss?'灵脉复苏 · 静修 +10% · '+duration(s.duo.travel.springUntil-s.clock):boss?'半血狂暴 · 每两回合施法':z.desc);
   }
   $('fightHint').classList.toggle('charging',!!warning);put('fightHint',hint);
   for(let i=0;i<3;i++){
     const entry=b.history[i]||'';
     put('log'+i,entry.startsWith('道侣护法')&&!G.Bonds.activePartner(s)?entry.replace('道侣护法','故友护法'):entry);
   }
-  put('battleMode',single?'自动战斗':s.repeat?'自动连战':'本轮结束后停止');
+  put('battleMode',single?'自动战斗':b.nextZone?'本轮后前往 '+nextRoute(b.nextZone):s.repeat?'自动连战':'本轮结束后停止');
   const aid=X.pets[pet]?.skill||G.spells[b.fighter.kit.wild?.spell]?.name||'本能协击';
   put('fightRule',vow?vow.rule+' · '+vow.desc:b.tower?X.towerMods[(b.tower-1)%4]:trial?'试炼不消耗破境材料。':pet>=0?J.petName(pet)+' · '+aid:b.tier&&r.runes?'灵纹石 +'+n(r.runes):'');
 }
@@ -1650,7 +1752,7 @@ function growthHint(){
 function drawRates(){
   const f=G.forecast(s),max=s.lv===G.MAX;
   const reserve=s.queuedPills?'<div class="rateRow"><span>聚灵丹 · 待服 '+s.queuedPills+' 枚</span><b>下次 '+duration(s.buffs[0]-s.clock)+'</b></div>':'';
-  const dose=reserve+f.queue.map(([name,bonus,ms],i)=>`<div class="rateRow"><span>${name} · ${i?'待生效':'生效中'} ${duration(ms)}</span><b>+${bonus}%</b></div>`).join('');
+  const dose=reserve+(f.spring?'<div class="rateRow"><span>灵脉复苏 · 生效中 '+duration(f.spring)+'</span><b>+10%</b></div>':'')+f.queue.map(([name,bonus,ms],i)=>`<div class="rateRow"><span>${name} · ${i?'待生效':'生效中'} ${duration(ms)}</span><b>+${bonus}%</b></div>`).join('');
   html('practiceBody',`<div class="paceBox">
       <small>${max?'九境圆满':G.rank(s.lv)+' · 当前静修'}</small>
       <strong>${max?'渡劫九重':paceText(f.current)}</strong>
@@ -1664,7 +1766,7 @@ function drawRates(){
       <div class="rateRow"><span>境界基础</span><b>${paceText(R.baseRate(s.lv))}</b></div>
       ${f.sources.map(([name,v])=>`<div class="rateRow"><span>${name}</span><b>+${v}%</b></div>`).join('')}
       <div class="rateRow total"><strong>常驻静修</strong><b>${paceText(f.permanent)}</b></div>
-      <h4>限时丹药</h4>${dose||'<small class="paceNote">暂无静修药效</small>'}
+      <h4>${f.spring?'限时加成':'限时丹药'}</h4>${dose||'<small class="paceNote">暂无静修药效</small>'}
       ${dose?`<small class="paceNote">${f.saved?'剩余药效预计让本重提前 '+shortTime(f.saved)+' 圆满。':'剩余药效无法提前本重圆满。'}</small>`:''}
       <small class="paceNote">静修加成按境界基础相加。凝元丹优先生效，清心丹随后接续。吐纳和聚灵丹按常驻速度结算。</small>`}`);
 }
@@ -2206,7 +2308,7 @@ function act(a,id,target){
     case 'repeat':
       G.setRepeat(s,!s.repeat);
       if(modal==='settings')settings();
-      else notify(s.repeat?'在线连战 '+s.speed+' 倍，离线固定 1 倍':s.run?'本轮结束后停止连战':'已关闭自动连战');
+      else notify(s.repeat?'在线连战 '+s.speed+' 倍，离线固定 1 倍':s.run?.nextZone?'切换秘境后只挑战一轮':s.run?'本轮结束后停止连战':'已关闭自动连战');
       break;
     case 'raw-main':exportSave(originalSave(),'原主档-');break;
     case 'raw-back':exportSave(badBackup,'原备份-');break;
@@ -2253,6 +2355,15 @@ function act(a,id,target){
     }
     case 'adventure':openView('zones');break;
     case 'zone':zoneInfo(id);break;
+    case 'queueZone':{
+      const err=G.queueZone(s,Math.floor(id/4),id%4);
+      if(!err)feedback('',s.repeat?'本轮结束后自动切换':'切换后只挑战一轮');
+      else notify(err);
+      break;
+    }
+    case 'cancelZone':
+      if(G.cancelZone(s))feedback('','已取消预约');
+      break;
     case 'leave':
       if(view==='zones'&&!el.open&&G.retreat(s)){
         $('sheet').scrollTop=0;
@@ -2417,7 +2528,7 @@ function announceGod(before){
 function update(offline=away){
   if(paused||replayQueue.length)return;
   const pre=FX&&s.lv>=72&&s.lv<G.MAX?FX.before():{lv:s.lv};
-  const old=s.lv,was=!!s.run,gear=s.uid,boss=sum(s.clears),loot=sum(s.pills),minute=s.paths.minutes;
+  const routeBefore=s.run,old=s.lv,was=!!s.run,gear=s.uid,boss=sum(s.clears),loot=sum(s.pills),minute=s.paths.minutes;
   const crafting=view==='pills'||(view==='journey'&&J.inForge());
   const kills=s.kills,artifact=s.paths.artifact,hadEnough=R.enough(s),queued=s.queuedPills;
   const artState=view==='journey'?J.artStatus():null;
@@ -2444,11 +2555,19 @@ function update(offline=away){
     if(canUpgrade())gearPlan();else close();
   }
   const metAlongWay=beforeTrip!==(s.duo?.travel?.seq||0);
-  if(metAlongWay&&!offline&&!el.open&&view!=='bonds'){
-    const note=G.TravelLog.events(s)[0];
-    if(note)notify(G.TravelStories.describe(note).title+' · 已记入历练战报');
+  if(metAlongWay&&!offline&&!ev?.offline&&!document.hidden&&!el.open&&view!=='bonds'){
+    const notes=G.TravelLog.events(s).filter(e=>e.seq>beforeTrip);
+    const film=notes.find(e=>e.serial&&e.kind!=='voyage')||notes.find(e=>e.serial);
+    if(film&&view==='zones'&&G.isDungeon(s.run)&&!s.reduced&&!FX?.fxPrefs?.().reduced&&now-clock<5000){
+      save();
+      Y?.handle('onRoad',film.serial);
+    }else if(notes.length){
+      const note=notes[0];
+      notify(G.TravelStories.describe(note).title+(note.kind==='spring'?' · 静修 +10%（10 分钟）':' · 已记入历练战报'));
+    }
   }
-  if(metAlongWay||(order&&!s.caravan?.active)||letter!==s.wild?.active?.phase||newGear||newDay||queued!==s.queuedPills||craftChange||(artState!==null&&artState!==J.artStatus())||(view==='zones'&&(beat||was&&second&&s.lv<12))||minute!==s.paths.minutes||s.lv!==old||s.uid!==gear||sum(s.clears)!==boss||sum(s.pills)!==loot||was!==!!s.run){
+  const routeChanged=syncRoute(routeBefore);
+  if(routeChanged||metAlongWay||(order&&!s.caravan?.active)||letter!==s.wild?.active?.phase||newGear||newDay||queued!==s.queuedPills||craftChange||(artState!==null&&artState!==J.artStatus())||(view==='zones'&&(beat||was&&second&&s.lv<12))||minute!==s.paths.minutes||s.lv!==old||s.uid!==gear||sum(s.clears)!==boss||sum(s.pills)!==loot||was!==!!s.run){
     // Only the turn being shown gets a cue. Reopening a fight or catching up must not replay it.
     drawSheet(false,!offline&&!document.hidden&&!el.open?ev?.inferno:null);
   }
@@ -2478,7 +2597,7 @@ function update(offline=away){
       Y?.showAllyBreakthrough(i,lv,b.people[i].lv,advanced.length===1?'修行有成':'共 '+advanced.length+' 人突破');
     }
   }
-  if(Date.now()-tx>=3000||was!==!!s.run||s.uid!==gear||boss!==sum(s.clears)||s.lv!==old){tx=Date.now();save()}
+  if(routeChanged||Date.now()-tx>=3000||was!==!!s.run||s.uid!==gear||boss!==sum(s.clears)||s.lv!==old){tx=Date.now();save()}
 }
 // Time, loot and lifecycle checkpoints live in update/save. Only pure UI commands
 // may omit the second write. New actions are persistent by default.

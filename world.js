@@ -141,7 +141,8 @@
     return {value,bonus:Math.floor(value/2),discount:Math.floor(value/4)};
   }
   function timedBonus(s){
-    return s.paths.effects[0]>s.clock?X.essenceBonus:s.buffs[2]>s.clock?clearBonus:0;
+    const dose=s.paths.effects[0]>s.clock?X.essenceBonus:s.buffs[2]>s.clock?clearBonus:0;
+    return dose+(s.duo?.travel?.springUntil>s.clock?10:0);
   }
   function bonuses(s,equipment=s.equip,details=null){
     const root=roots[s.fate.root];
@@ -536,6 +537,7 @@
     const permanent=rateAt(s.lv,pct),current=rateAt(s.lv,pct+timedBonus(s));
     const remaining=Math.max(0,need(s.lv)-s.xp);
     const plain=earnTime(remaining,permanent);
+    const spring=Math.max(0,(s.duo?.travel?.springUntil||0)-s.clock);
     const queue=[];
     if(s.paths.effects[0]>s.clock)queue.push(['凝元丹',X.essenceBonus,s.paths.effects[0]-s.clock]);
     if(s.buffs[2]>s.clock)queue.push(['清心丹',clearBonus,s.buffs[2]-s.clock]);
@@ -543,10 +545,11 @@
     // Count the cooldown at real time even while a weaker speed effect is paused.
     for(const [,value,ms] of [...queue,['',0,Infinity]]){
       if(due<=0)break;
-      const speed=rateAt(s.lv,pct+value),end=elapsed+ms;
+      const end=elapsed+ms;
       while(due>0&&elapsed<end){
+        const speed=rateAt(s.lv,pct+value+(elapsed<spring?10:0));
         const time=earnTime(due,speed);
-        const step=Math.min(time,end-elapsed,doses?next-elapsed:Infinity);
+        const step=Math.min(time,end-elapsed,doses?next-elapsed:Infinity,elapsed<spring?spring-elapsed:Infinity);
         elapsed+=step;
         if(step===time){due=0;break}
         due=Math.round((due-step*speed/1000)*1e6)/1e6;
@@ -557,7 +560,7 @@
       }
     }
     const wait=elapsed;
-    return {pct,sources,permanent,current,queue,remaining,xpTime:wait,wait,saved:Math.max(0,plain-wait)};
+    return {pct,sources,permanent,current,queue,...(spring?{spring}:{}),remaining,xpTime:wait,wait,saved:Math.max(0,plain-wait)};
   }
   // Only earlier ranks can bank surplus XP for future ranks.
   function practiceStop(s){
@@ -1255,9 +1258,36 @@
     return {id,hp:hp*scale,atk:atk*scale,def:4*scale};
   }
   const rewards=()=>({stones:0,xp:0,gear:0,pills:[0,0,0],recycled:0,kills:0,top:null,divine:0,cores:0,runes:0});
+  // Remember only entered routes. Browsing a locked tier or cancelling a
+  // reservation must never change the next default for this map.
+  function rememberTier(s,z,tier){
+    if(tier||s.lastTiers)(s.lastTiers??=zones.map(()=>0))[z]=tier;
+  }
+  function lastTier(s,z){
+    const tier=s.lastTiers?.[z]||0;
+    return lock(s,z,tier,true)?0:tier;
+  }
+  function queueZone(s,z,tier=lastTier(s,z)){
+    const b=s.run;
+    if(!isDungeon(b))return '仅秘境历练中可预约切换';
+    if(!Number.isInteger(z))return '秘境无效';
+    const err=lock(s,z,tier);if(err)return err;
+    if(b.z===z&&b.tier===tier)return '已在此处历练';
+    b.nextZone={z,tier};
+    return '';
+  }
+  function cancelZone(s){
+    const b=s.run;
+    if(!b?.nextZone)return false;
+    delete b.nextZone;
+    const pending=pendingResult(b);
+    if(pending&&!s.repeat)finish(s,pending);
+    return true;
+  }
   function start(s,z,tier=0){
     if(s.run)return '尚有一场战斗未结束';
     const locked=lock(s,z,tier);if(locked)return locked;
+    rememberTier(s,z,tier);
     return begin(s,z,0,0,tier);
   }
   function startTrial(s,to){
@@ -1315,7 +1345,7 @@
   function setRepeat(s,on){
     s.repeat=on;
     const pending=pendingResult(s.run);
-    if(!on&&pending)finish(s,pending);
+    if(!on&&pending&&!s.run.nextZone)finish(s,pending);
   }
   function retreat(s){
     if(!isDungeon(s.run))return false;
@@ -1327,7 +1357,7 @@
   function endRound(s,status){
     const b=s.run;
     if(isDungeon(b))Routes.record(s,b,status==='win');
-    if(!autoDungeon(s))return finish(s,status);
+    if(!autoDungeon(s)&&!b.nextZone)return finish(s,status);
     if(status==='loss')line(b,'第 '+(b.w+1)+' 关战败 · 战利品已保留');
     b.between=3;
   }
@@ -1723,9 +1753,22 @@
     const b=s.run;if(!b)return null;
     if(b.between){
       const pending=pendingResult(b);
-      if(pending&&!s.repeat){finish(s,pending);return null}
+      if(pending&&!s.repeat&&!b.nextZone){finish(s,pending);return null}
       if(--b.between>0)return null;
       if(pending){
+        if(b.nextZone){
+          // Settle the old route (including a queued artifact) before taking
+          // a fresh loadout. New counters belong exclusively to the new map.
+          const {z,tier}=b.nextZone;
+          finish(s,pending);
+          const err=start(s,z,tier);
+          if(err)log(s,'未能切换秘境 · '+err);
+          else{
+            s.run.elapsed=b.elapsed;
+            s.run.fighter.seed=b.fighter.seed;
+          }
+          return null;
+        }
         X.applySwitch(s,b);
         delete b.revived;
         if(b.tier===3&&isDungeon(b))b.inferno={};
@@ -1910,6 +1953,7 @@
     const battle=s.run?.reward,priorXP=battle?.xp||0,priorCores=battle?.cores||0,priorStones=battle?.stones||0;
     const dungeon=isDungeon(s.run)?s.run:null,speedAtStart=battleSpeed(s,offline);
     const priorEvents=s.duo?.travel?.seq||0,priorBonus=s.duo?.travel?.paid||0;
+    const trip=gap>=60000&&dungeon?api.TravelLog.snapshot(s):null;
     const priorWins=dungeon?.wins||0,priorPills=battle?.pills.reduce((a,v)=>a+v,0)||0;
     const end=s.clock+practice;
     let amount=0,event=null,dungeonTime=0,steps=0,doses=0;
@@ -1919,6 +1963,11 @@
     while(s.clock<end) {
       const speed=rate(s),b=s.run;
       let step=Math.min(end-s.clock,60000-x.rest);
+      // A spring runs alongside pills. Split on both the meeting and its
+      // expiry, so short online ticks and a single offline tick agree.
+      const travel=s.duo?.travel;
+      if(travel?.springUntil>s.clock)step=Math.min(step,travel.springUntil-s.clock);
+      if(travel&&b&&dungeon&&s.clears[b.z])step=Math.min(step,travel.left[0]);
       if(s.queuedPills&&s.buffs[0]>s.clock)step=Math.min(step,s.buffs[0]-s.clock);
       if(x.effects[0]>s.clock)step=Math.min(step,x.effects[0]-s.clock);
       if(s.buffs[2]>s.clock)step=Math.min(step,s.buffs[2]-s.clock);
@@ -1934,7 +1983,7 @@
       X.clock(s,step);
       if(s.caravan?.active)api.Caravan.tick(s,step);
       if(s.duo?.atlas||s.duo?.follower>=0)api.Atlas?.tick(s,step);
-      if(b&&b===dungeon){
+      if(b&&dungeon){
         dungeonTime+=step;
         if(s.bonds)api.TravelLog.tick(s,step);
       }
@@ -1943,7 +1992,7 @@
         if(b.elapsed>=turnMs){b.elapsed-=turnMs;event=beat(s,rng,null)}
       }
       // A journey advances in real time. A new letter only rolls in a dungeon.
-      if(dungeon||s.wild)api.Wild.tick(s,step,b!=null&&b===dungeon?b.z:-1);
+      if(dungeon||s.wild)api.Wild.tick(s,step,b&&dungeon?b.z:-1);
       if(batch&&++steps%batch===0&&s.clock<end)yield 1-(end-s.clock)/practice;
     }
     s.clock=now;
@@ -1958,14 +2007,23 @@
     if(gap>=60000){
       if(offline)log(s,'离线修炼 '+Math.floor(practice/60000)+' 分钟，修为 +'+Math.floor(amount)+'。','jade');
       const materials=[x.herbs,x.iron,x.wisdom,x.fruit,s.crafted,x.runes,x.sand].map((v,i)=>v-startMat[i]);
-      materials.push((battle?.cores||0)-priorCores);
+      // A settlement may cross a single reserved route boundary. Each run
+      // has its own counters even if the second one also finishes offline.
+      const endRun=s.run||s.result;
+      const next=dungeon&&endRun?.reward!==battle?endRun:null;
+      const extra=next?.reward;
+      const coreDrops=zones.map(()=>0);
+      if(dungeon)coreDrops[dungeon.z]=battle.cores-priorCores;
+      if(next)coreDrops[next.z]+=extra.cores;
+      materials.push((battle?.cores||0)-priorCores+(extra?.cores||0));
       const recycled={};
       for(const k of ['sold','fed','essence'])recycled[k]=x.furnace.stats[k]-priorRecycle[k];
-      return {offline,...(recycled.sold||recycled.fed?{recycled}:{}),...(origin?{origin}:{}),delta:practice,practice,estate:practice,dungeonTime,dungeonSpeed:dungeon?speedAtStart:0,wins:(dungeon?.wins||0)-priorWins,
-        pills:(battle?.pills.reduce((a,v)=>a+v,0)||0)-priorPills,
-        materials,amount:Math.floor(amount),battleXP:(battle?.xp||0)-priorXP,
+      return {offline,...(recycled.sold||recycled.fed?{recycled}:{}),...(origin?{origin}:{}),delta:practice,practice,estate:practice,dungeonTime,dungeonSpeed:dungeon?speedAtStart:0,wins:(dungeon?.wins||0)-priorWins+(next?.wins||0),
+        pills:(battle?.pills.reduce((a,v)=>a+v,0)||0)-priorPills+(extra?.pills.reduce((a,v)=>a+v,0)||0),
+        materials,...(materials[7]&&dungeon?{coreDrops}:{}),amount:Math.floor(amount),battleXP:(battle?.xp||0)-priorXP+(extra?.xp||0),
         travelEvents:(s.duo?.travel?.seq||0)-priorEvents,travelStones:(s.duo?.travel?.paid||0)-priorBonus,
-        battleStones:dungeon?battle.stones-priorStones:0,
+        ...(trip?{travelRecap:api.TravelLog.recap(s,trip)}:{}),
+        battleStones:dungeon?battle.stones-priorStones+(extra?.stones||0):0,
         gain:s.lv-startLv,stones:s.stones-initialStones,kills:s.kills-kills,gear:s.gearCount-gears,divine:divineCount(s)-divines};
     }
     return event;
@@ -2276,6 +2334,7 @@
       api.Voyage.migrate(s);
     }
     if(!Routes.valid(s,zones))throw Error('秘境战绩无效');
+    if(s.lastTiers!==undefined&&!vec(s.lastTiers,zones.length,tiers.length-1))throw Error('上次秘境难度无效');
     const validNode=b=>integer(b.z,zones.length-1)&&integer(b.w,zones[b.z].mobs.length-1);
     const validLoot=r=>r&&vec(r.pills,3)&&[r.stones,r.xp,r.gear,r.recycled,r.kills,r.divine,r.cores,r.runes].every(x=>integer(x))&&r.divine<=r.gear&&(!r.top||validGear(r.top));
     if(!s||s.v!==3||![null,'male','female'].includes(s.sex)||![0,6,7,8].includes(s.trialWon)||
@@ -2356,6 +2415,13 @@
         }
         if(b.tier===undefined)b.tier=0;
         if(!integer(b.tier,3)||(b.tier&&(b.tower||b.trial||lock(s,b.z,b.tier,true))))throw Error('秘境难度无效');
+        // A legacy run or result is the last known choice on that map.
+        if(isDungeon(b))rememberTier(s,b.z,b.tier);
+        if(b.nextZone!==undefined){
+          const q=b.nextZone;
+          if(b!==s.run||!isDungeon(b)||!integer(q?.z,zones.length-1)||!integer(q.tier,tiers.length-1)||
+             lock(s,q.z,q.tier,true)||(q.z===b.z&&q.tier===b.tier))throw Error('秘境预约无效');
+        }
         if(b.inferno!==undefined&&(b!==s.run||b.tier!==3||!isDungeon(b)||
            !Combat.validInferno(b,isBoss(b),foe(b).hp)))throw Error('炼狱首领状态无效');
         if(b.mutation!==undefined&&(!b.tier||!elite(b.z,b.w)||!integer(b.mutation,mutations.length-1)))throw Error('精英词条无效');
@@ -2531,7 +2597,7 @@
     fresh,restore,packSave,readSave,syncSavedClock,rate,forecast,practiceStop,instant,breath,log,gain,ascend,breathe,boost,stats,skillFactor,spellHealFactor,spellPreview,price,
     forgeCosts,ironCosts,forgeIron,insightCost,forgeRates,forgePity,forgeChance,forgePrice,itemForgePrice,gearById,forgeItem,sellPrice,item,itemName,isBetter,keep,equip,
     canSwapGear,gearPreview,gearAdvice,bestSet,equipAll,recycleList,recycle,previewRecycle,confirmRecycle,forge,craftQuote,craft,consume,doseLimit,reserveDose,returnDoses,join,learn,toggleSkill,claim,lock,monster,start,finish,beat,assist,advance,
-    pendingResult,isDungeon,retreat,autoDungeon,battleSpeed,turnMs,setSpeed,setRepeat,settlement};
+    pendingResult,isDungeon,retreat,autoDungeon,battleSpeed,turnMs,setSpeed,setRepeat,settlement,lastTier,queueZone,cancelZone};
   X.bind(api);
   api.Caravan=(typeof module!=='undefined'&&module.exports?require('./caravan.js'):root.YunCaravan)(api);
   api.Furnace=(typeof module!=='undefined'&&module.exports?require('./furnace.js'):root.YunFurnace)(api);

@@ -3,7 +3,7 @@ import {roster} from '../affinity/roster';
 import {expeditionScene,heal,hit,receive,rescueHero,snapshot} from './round';
 import {createMatch,openRaid,advanceRaid} from '../affinity/raids';
 import {raidBoss} from './raid';
-import {voyageKind,duoStats,duoBosses,hiddenNames,hazards,family} from './duo-catalog';
+import {voyageKind,duoStats,duoBosses,hiddenNames,hazards,family,detourEnemy} from './duo-catalog';
 import type {DuoRun} from './duo';
 
 type Sources=Cast&{petRaw?:number;toxin?:number;directRaw?:number;burnRaw?:number};
@@ -12,6 +12,7 @@ const frac=(v:Unit)=>v.hp/v.max;
 const label=(v:Unit)=>v.id<0?'主角':roster[v.id]!.name;
 const escorts=[0,1,3,8,11,14,15,16,19];
 const warns=[[4],[5],[],[6],[2,9],[8],[3],[2,5,7],[],[3,6,9]];
+const signatures=['崩桥碎石','寒镜映霜','赤炉飞焰','逆渡夜河','天门落戟','云海翻涌','泽底惊潮','陨星沉海','百灯齐燃','天雷贯鼓'];
 
 // One scene per fight. Only current HP and the explicit journey flags in
 // DuoRun survive between scenes. The same native ledger resolves skills,
@@ -56,13 +57,14 @@ export class DuoScene {
   private earlyHeal=false;
   private heroCast=false;
   private mirrorCasts=0;
+  private unsealedAt=0;
   private marked?:Unit;
   private reduced?:{v:Unit;t:number};
   constructor(public r:DuoRun,public n:number,public a:Unit[],magic:Magic,pair:number,log:string[]){
     this.hits=a.map(()=>0);
     this.z=r.z;this.h=a[0]!;this.b=a[1]??this.h;
-    this.expedition=r.mode==='expedition';
-    const base=duoStats(r.frozen.base,r.z,n,r.risk,r.mode);
+    this.expedition=r.mode==='expedition'&&!r.detour;
+    const base=duoStats(r.frozen.base,r.z,n,r.risk,r.mode,r.tier,r.detour);
     this.def=base.def;
     const match=createMatch(r.s,voyageKind,r.z,a,magic,pair);
     openRaid(r.G,r.s,match,raidBoss(voyageKind,r.z)!);
@@ -70,7 +72,8 @@ export class DuoScene {
     this.hist=snapshot(this.m,undefined);
     this.firePair=r.cards.filter(v=>family(v)===4).length>=2;
     this.petPair=r.cards.filter(v=>family(v)===6).length>=2;
-    this.name=this.expedition?({1:'观潮前哨',3:r.risk?'险滩夺弩':'浅滩渡河',5:'拦路将',7:'断索 · '+hazards[r.haz],10:duoBosses[r.z]!.name} as Record<number,string>)[n]!:
+    this.name=r.detour?detourEnemy(r.G,r.z,r.detour,n,r.o.variant??0).name:
+      this.expedition?({1:'观潮前哨',3:r.risk?'险滩夺弩':'浅滩渡河',5:'拦路将',7:'断索 · '+hazards[r.haz],10:duoBosses[r.z]!.name} as Record<number,string>)[n]!:
       r.mode==='escort'?(n===1?r.o.id===20?'拦桥猿':r.o.id===11?'噬墨灯':'逐星鳐':(['逆水','守渡','送灯'][r.o.route??0]+' · '+(n===2?'夜航':'归渡'))):hiddenNames[r.z]!;
   }
   private log(s:string){this.m.logs.unshift(s)}
@@ -145,7 +148,29 @@ export class DuoScene {
   }
   attack(def:Defense|undefined,stop:boolean,aura:number){
     this.defense=def;this.aura=aura;
-    if(!stop)this.strike(this.h,1,false,'普攻',true);else this.log('封招 · 敌方未能出手');
+    if(stop){this.log('封招 · 敌方未能出手');return}
+    const {m,r,n}=this,t=m.turn;
+    // The enemy spends its own action on a special move, so normal speed,
+    // sealing, protection and retaliation rules still apply.
+    if(r.detour==='hunt'&&t%3===2){
+      switch(r.o.variant){
+        case 0:this.strike(this.low(),1.2,false,'穿林突袭');break;
+        case 1:this.strike(this.b,1.3,false,'掠影');break;
+        case 2:this.wave(.065,'震地');break;
+        default:this.strike(this.h,1.5,false,'裂牙');
+      }
+    }else if(r.detour==='surge'&&t===2){
+      if(n===3)this.wave(.09,'群妖齐啸');
+      else this.strike(n===1?this.h:this.b,1.25,false,n===1?'冲阵':'绕袭');
+    }else if(r.detour==='grotto'&&n===2&&t%3===0)this.wave(.08,'泉涌');
+    else if(r.detour==='mutant'&&n===2&&t%3===1||this.unsealedAt&&t===this.unsealedAt+1){
+      const move=signatures[r.z]!;
+      if(r.z%3===0)this.wave(.10,move);
+      else if(r.z%3===1)this.strike(this.low(),1.28,false,move);
+      else this.all(v=>this.strike(v,.95,false,move));
+    }else if(this.expedition&&r.tier>=1&&n===5&&t===2)this.strike(this.h,1.15,false,'精英 · 破阵');
+    else if(this.expedition&&r.tier>=2&&n===10&&t===3)this.strike(this.b,1.15,false,'合围 · 断援');
+    else this.strike(this.h,1,false,'普攻',true);
   }
   // Captured before/after the regular speed order, including fully blocked waves.
   impact='';
@@ -239,10 +264,30 @@ export class DuoScene {
   }
   private open(){
     const {r,n}=this;
+    if(r.detour){
+      if(r.detour==='hunt')this.log('寻踪 · '+this.name+'现身');
+      if(r.detour==='surge'){
+        this.log('妖兽暴动 · 第'+n+'波');
+        this.shield(.1);
+      }
+      if(r.detour==='grotto'&&n===2){
+        this.log('过泉 · 各回复20%气血');
+        this.all(v=>this.heal(v,.2));
+      }
+      if(r.detour==='mutant'){
+        if(n===1)this.shield(.15);
+        else this.log('真形显露 · '+signatures[r.z]);
+      }
+      return;
+    }
     if(!this.expedition){
       if(r.mode!=='escort'&&r.z===4)this.shield(.2);
       return;
     }
+    if(r.tier>=1&&n===3){this.log('精英 · 铁甲');this.shield(.12)}
+    if(r.tier>=2&&n===5)this.log('精英 · 连弩，第二轮前未破盾将齐射');
+    if(r.tier>=2&&n===10)this.log('合围 · 第三轮断援');
+    if(r.tier===3&&n===10)this.log('炼狱 · 半血显露真形');
     if(n===7&&!r.risk){this.all(v=>this.guard(v,.1));this.log('护船盾 · 各得10%盾')}
     if(this.has(11))this.all(v=>this.guard(v,.1));
     if(n===7&&r.haz===2)this.shield(.4);
@@ -259,11 +304,14 @@ export class DuoScene {
     if(!this.m.hp)return;
 
     const {n,r,m}=this;
-    this.warn=n===10&&warns[this.z]!.includes(t);
+    this.warn=n===10&&(warns[this.z]!.includes(t)||r.tier>=2&&t===3||!!this.unsealedAt&&t===this.unsealedAt+1)
+      ||n===5&&r.tier>=1&&t===2
+      ||r.detour==='hunt'&&t%3===2||r.detour==='surge'&&t===2
+      ||r.detour==='grotto'&&n===2&&t%3===0||r.detour==='mutant'&&n===2&&t%3===1;
     this.reserve=n===10&&r.hold===t;
     if(this.reserve)this.log('留招 · 本轮双人普攻');
     (m.magic as Magic&{reserve?:boolean}).reserve=this.reserve;
-    this.taken=this.cloud&&t<=7?.7:!this.expedition&&r.mode!=='escort'&&this.z===5&&t>=9&&t<=11?.8:1;
+    this.taken=this.cloud&&t<=7?.7:!r.detour&&!this.expedition&&r.mode!=='escort'&&this.z===5&&t>=9&&t<=11?.8:1;
     this.defense=undefined;this.aura=0;
     if(t===4&&this.has(15))this.heal(this.low(),.2);
     if((t===1||t===3)&&this.has(35)){this.all(v=>this.guard(v,.15));this.log('万竹同荫')}
@@ -366,6 +414,7 @@ export class DuoScene {
   }
   private end(t:number){
     const {m,r,n,h,b}=this;
+    if(r.detour)return;
     if(!this.expedition){this.shortTurn(t);return}
     const both=this.hist.every(x=>x.cast);
     if(both){
@@ -393,7 +442,15 @@ export class DuoScene {
       this.miss=true;this.wave(.25,'失票冲击');this.log('断索伤害提高10个百分点');
     }
     if(n===7&&r.haz===2&&t===2&&m.shield)this.wave(.35,'石闸反震');
-    if(n===10)this.finalTurn(t,both);
+    if(n===5&&r.tier>=2&&t===2&&m.shield)this.wave(.07,'连弩齐射');
+    if(n===10){
+      this.finalTurn(t,both);
+      if(r.tier===3&&!this.unsealedAt&&m.hp>0&&m.hp*2<=m.max&&!this.fallen()&&t<m.cap){
+        this.unsealedAt=t;
+        this.shield(.06);
+        this.log('真形显露 · 下轮发动'+signatures[r.z]);
+      }
+    }
   }
   private finish(win:boolean){
     const {r,m,n}=this;
@@ -425,7 +482,7 @@ export class DuoScene {
       publish:event=>{
         if(r.rounds)r.rounds[r.frames.length]=event;
         r.hp=this.a.map(v=>v.hp);
-        r.frame(n,this.name,m.logs.splice(0).reverse(),[],m,this.hist.map(x=>x.cast));
+        r.frame(n,this.unsealedAt?'真形 · '+this.name:this.name,m.logs.splice(0).reverse(),[],m,this.hist.map(x=>x.cast));
       }
     });
   }
