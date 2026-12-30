@@ -144,3 +144,59 @@
  .duoReady .duoParty .yRow:has(.yThumb) small{display:none}
  .duoReady .duoParty .yPaper{margin-top:0}
 }
+
+/* The shared stage keeps its canvas and camera across the whole duel. */
+.yRaid.duoTheatre{
+  width:min(100%,1080px);grid-template-areas:"head" "stage" "party";
+  grid-template-columns:minmax(0,1fr);grid-template-rows:106px minmax(0,1fr) 174px
+}
+.duoTheatre.yRaid .yRaidHead{
+  grid-template-columns:minmax(0,1fr);grid-template-rows:42px 30px 7px 26px;
+  align-items:stretch
+}
+.duoTheatre .duoTracker{height:auto;color:var(--ivory);font:600 17px/1.2 var(--serif);grid-column:auto}
+.duoTheatre .duoTracker span{font:12px/1.55 var(--sans);color:var(--sun);border-color:#ac92634d;background:#a17d391a}
+.duoTheatre .duoFoe{color:var(--sun);font-weight:500}
+.duoTheatre .duoField{grid-area:stage;aspect-ratio:auto;min-height:0;height:100%;border-radius:0}
+.duoTheatre .duoField::after{border-radius:0;box-shadow:inset 0 -16px 30px #05223344}
+.duoTheatre .duoArena{grid-area:auto;width:100%;height:100%;border-radius:0}
+.duoTheatre .duoArena strong{font-size:clamp(15px,4vw,22px);padding:0 12px;letter-spacing:.1em}
+.duoTheatre .resting .hero{left:42%;bottom:11%}
+.duoTheatre .resting .companion{left:25%;bottom:18%}
+.duoPanel{
+  grid-area:party;display:grid;grid-template-rows:52px 1fr 52px;grid-template-columns:minmax(0,1fr);
+  padding:0 var(--gutter) 6px;background:linear-gradient(#10313e,#071924);border-top:1px solid #998862
+}
+.duoPanel .duoMessage{
+  grid-column:auto;align-self:center;color:var(--sun);font:600 15px/1.5 var(--serif);
+  height:auto;max-height:3em;margin:0;text-align:center;text-wrap:balance;scrollbar-width:thin
+}
+.duoPanel .duoHP{grid-column:auto;min-height:0;gap:10px;grid-template-columns:repeat(auto-fit,minmax(38%,1fr))}
+.duoPanel .duoHP>div{min-width:0;display:grid;gap:5px;grid-template-columns:auto 1fr;
+  background:#0d2631;border-radius:6px;border:1px solid #2e505a;padding:8px 10px;font-size:13px}
+.duoPanel .duoHP small{color:#c0dfdf;text-align:right;font-size:12px;align-self:center;text-overflow:ellipsis;overflow:hidden}
+.duoPanel .duoHP .yBar{grid-column:1/-1;height:6px}
+.duoPanel .duoHP .yBar i{background:linear-gradient(90deg,#4eaa99,#8addbd)}
+.duoActions{display:flex;align-items:center;gap:8px;justify-content:space-between}
+.duoActions .duoHolding{color:var(--muted);font:13px/1.45 var(--serif);border:none;white-space:normal;height:auto;max-height:3em;text-align:left}
+.duoActions .yBtn.main{flex:none;color:#172e36;background:linear-gradient(#ffedbe,#e9c88c);border-color:#f7daa1;min-height:40px;min-width:90px}
+@media(max-height:660px){
+ .yRaid.duoTheatre{grid-template-rows:93px minmax(0,1fr) 143px}
+ .duoTheatre.yRaid .yRaidHead{grid-template-rows:40px 24px 6px 22px}
+ .duoPanel{grid-template-rows:44px 1fr 44px;padding-bottom:3px}
+ .duoPanel .duoMessage{font-size:13px}
+ .duoPanel .duoHP>div{padding:6px;gap:3px;font-size:12px}
+ .duoPanel .duoHP small{font-size:11px}
+}
+@media(orientation:landscape) and (max-height:619px){
+ .yRaid.duoTheatre{width:100%;grid-template-areas:"stage head" "stage party";
+   grid-template-columns:minmax(0,1fr) clamp(223px,32vw,300px);grid-template-rows:94px minmax(0,1fr)}
+ .duoTheatre .duoTracker{font-size:14px}
+ .duoPanel{grid-template-rows:minmax(40px,1fr) auto minmax(46px,.9fr);padding-bottom:2px}
+ .duoPanel .duoHP{grid-template-columns:minmax(0,1fr);gap:6px}
+ .duoActions .duoHolding{font-size:12px}
+ .duoActions .yBtn.main{font-size:13px;min-width:76px;padding-inline:7px}
+}
+@media(max-height:335px) and (orientation:landscape){
+ .duoPanel .duoHP>div{padding:3px 6px}
+}

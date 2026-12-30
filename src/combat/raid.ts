@@ -1,4 +1,5 @@
 import type {Match} from '../affinity/model';
+import {voyageTargets,type VoyageTarget} from './duo-catalog';
 import {bosses} from './catalog';
 import {siegeTargets,type SiegeEnemy} from './siege-catalog';
 import {bossInitiative,orderBySpeed,initiative} from './initiative';
@@ -64,7 +65,7 @@ const star:Mechanics={
 };
 // Register bosses here, never in a second turn loop or a separate renderer.
 // IDs are scoped by activity. World ID 7 belongs to a retired expedition.
-export type RaidTarget=Readonly<RaidBoss>|SiegeEnemy;
+export type RaidTarget=Readonly<RaidBoss>|SiegeEnemy|VoyageTarget;
 export const raidRoster:readonly RaidTarget[]=Object.freeze([
   ...worldIds.map(id=>{
     const stats=Object.freeze({hp:worldHP(id),power:worldPower(id),def:worldDefense(id)});
@@ -72,7 +73,7 @@ export const raidRoster:readonly RaidTarget[]=Object.freeze([
   }),
   ...stars.map((entry,id)=>Object.freeze({...star,id,name:entry.name,speed:entry.speed,legendId:10+id,
     stats:(realm:number,cap?:number)=>huntStats(realm,id,cap)})),
-  ...siegeTargets
+  ...siegeTargets,...voyageTargets
 ]);
 const registry=new Map<number,{planBit:number;byId:Map<number,RaidTarget>}>();
 for(const boss of raidRoster){
@@ -90,7 +91,7 @@ export const raidFor=(m?:Encounter|null)=>m&&m.formation===undefined?raidBoss(m.
 // camp/commander as a paid fight or reconstruct a wall from a single lane.
 export function singleRaid(m?:Encounter|null){
   const target=raidFor(m);
-  return target?.family==='siege'?undefined:target;
+  return target?.family==='siege'||target?.family==='duo'?undefined:target;
 }
 export const raidStage=(m?:Encounter|null)=>!!raidFor(m)&&(m?.rules===74||m?.rules===raidFormat.rules);
 export function raidOrder(kind:number,id:number,ids:number[]){

@@ -114,15 +114,53 @@ function unpack({max,labels,rows}){
       options,cd,casts,combo,cards:labels[cards]?labels[cards].split(',').map(Number):[],log:log.map(i=>labels[i])};
   });
 }
+// Store only the values the shared stage consumes. A full multiplayer view
+// includes the combat kit and logs, repeated for every strike and every save.
+function packActions(rounds){
+  const state=v=>[v.hp,v.shield,...v.team.flatMap(u=>[u.hp,u.guard])];
+  return rounds.map(round=>{
+    if(!round?.steps?.length)return null;
+    return [state(round.steps[0].before),...round.steps.map(a=>{
+      const owner=a.actors[a.slot];
+      return [a.kind,a.slot,a.art,owner?.skill??0,owner?.spell??-1,owner?.name||a.legendName||'',+a.stopped,
+        a.damage,a.arts??null,state(a.view),...a.actors.map(u=>[u.taken,u.heal,
+          +u.cast|u.fall<<1|u.hit<<2|u.revive<<3|u.shield<<4])];
+    })];
+  });
+}
+function expandRound(G,r,f,index){
+  const row=r.history?.actions?.[index];
+  if(!row?.length||!f.turn)return;
+  function decode([hp,shield,...team]){
+    return {hp,shield,team:f.max.map((max,i)=>{
+      const id=i?r.o.id:-1;
+      return {id,role:i?G.Bonds.roster[id].role:0,hp:team[i*2],guard:team[i*2+1],max};
+    })};
+  }
+  let prior=decode(row[0]);
+  const steps=row.slice(1).map(([kind,slot,art,skill,spell,label,stop,damage,arts,hp,...stats])=>{
+    const before=prior,view=prior=decode(hp);
+    const actors=view.team.map(({id,role,hp},i)=>{
+      const [taken,heal,flags]=stats[i];
+      return {id,role,hp,taken,heal,cast:!!(flags&1),fall:!!(flags&2),hit:!!(flags&4),revive:!!(flags&8),
+        shield:!!(flags&16),damage:slot===i?damage:0,
+        ...(i===slot&&id>=0&&{name:label,skill:skill===2&&!G.spells[spell]?0:skill,spell})};
+    });
+    return {kind,slot,art,arts,before,view,actors,damage,turn:f.turn,stopped:!!stop,combo:kind==='combo',
+      legendName:slot<0?label:'',defeated:!view.hp,focus:Math.max(0,slot),
+      reply:kind==='boss'?actors.findIndex(a=>a.hit):-1,shieldLoss:Math.max(0,before.shield-view.shield),minionLoss:0};
+  });
+  return {turn:f.turn,steps};
+}
 function describe(r){return r.win?'第 '+r.turn+' 轮胜出':'第 '+r.stop+' 站 · '+r.why}
 function depart(G,s,request,trial=false){
   const o=prepare(G,s,request),error=lock(G,s,o,trial);
   if(error)return {error};
   const snapshot=G.Bonds.duoSnapshot(G,s,o);
-  const result=G.Bonds.duoRun(G,s,{...o,snapshot:clone(snapshot)});
+  const rounds=[],result=G.Bonds.duoRun(G,s,{...o,snapshot:clone(snapshot)},rounds);
   const {win,why,stop,turn,cards,risk,haz,frames}=result;
   const last=frames[frames.length-1],low=Math.min(...last.hp.map((n,i)=>n/last.max[i]));
-  const entry={v:version,o,win,why,stop,turn,cards,risk,haz,low,snapshot,sex:s.sex,history:packFrames(frames)};
+  const entry={v:version,o,win,why,stop,turn,cards,risk,haz,low,snapshot,sex:s.sex,history:{...packFrames(frames),actions:packActions(rounds)}};
   if(trial)return {entry,frames,trial:true};
   if(result.forgone)entry.forgone=result.forgone;
   const b=write(s);
@@ -181,11 +219,11 @@ function compare(G,s,r,choice){
     else if(choice==='heal')o.heal=o.heal>=50?30:60;
     else return {error:'请选择一种试跑方式'};
   }
-  let result;
-  try{result=G.Bonds.duoRun(G,s,o)}
+  const rounds=[];let result;
+  try{result=G.Bonds.duoRun(G,s,o,rounds)}
   catch{return {error:'阵容记录不完整，仍可查看原战报'}}
   const {frames,...stats}=result;
-  return {entry:{...stats,o,sex:choice==='current'?s.sex:r.sex},frames,trial:true,original:r};
+  return {entry:{...stats,o,history:{actions:packActions(rounds)},snapshot:o.snapshot??G.Bonds.duoSnapshot(G,s,o),sex:choice==='current'?s.sex:r.sex},frames,trial:true,original:r};
 }
 function valid(s){
   const b=s.duo?.voyages;
@@ -202,6 +240,17 @@ function valid(s){
     const h=r.history;
     if(!h||!list(h.max,2,x=>number(x,1e14,1))||h.max.length!==(r.o.mode==='solo'?1:2)||
       !list(h.labels,4096,x=>typeof x==='string')||!list(h.rows,60,row=>list(row,256,x=>number(x)))||!h.rows.length)return false;
+    if(h.actions!==undefined){
+      const n=h.max.length,health=a=>list(a,2+2*n,x=>number(x))&&a.length===2+2*n;
+      const label=x=>typeof x==='string'&&x.length<=128;
+      const cue=x=>!x||typeof x==='object'&&(!x.chain||label(x.chain))&&(!x.link||
+        (['same','grow','counter'].includes(x.link.kind)&&number(x.link.from,4)&&number(x.link.to,4)&&label(x.link.name)));
+      const step=a=>Array.isArray(a)&&a.length===10+n&&['ally','combo','boss','status','frozen'].includes(a[0])&&
+        number(a[1],n-1,-3)&&(a[1]>=0||!['ally','frozen'].includes(a[0]))&&number(a[2],999,-1)&&number(a[3],10,-1)&&
+        number(a[4],999,-1)&&label(a[5])&&number(a[6],1)&&number(a[7])&&cue(a[8])&&health(a[9])&&
+        a.slice(10).every(u=>Array.isArray(u)&&u.length===3&&number(u[0])&&number(u[1])&&number(u[2],31));
+      if(!list(h.actions,h.rows.length,optional(a=>Array.isArray(a)&&a.length>=2&&a.length<=12&&health(a[0])&&a.slice(1).every(step))))return false;
+    }
     try{
       return unpack(h).every(f=>number(f.node,10,1)&&number(f.turn,15)&&typeof f.name==='string'&&
         list(f.log,256,x=>typeof x==='string')&&list(f.options,3,card)&&list(f.cards,3,card)&&
@@ -213,7 +262,7 @@ function valid(s){
     list(b.weeks,52,w=>w&&number(w.week)&&number(w.turn,15)&&Number.isFinite(w.low))&&
     list(b.prints,10,optional(i=>number(i,32,1)))&&list(b.recent,3,record)&&list(b.saved,10,optional(record));
 }
-const moduleApi={valid,prepare,applySchool,eligible,knownZone,furthest,picked,selectZone,lock,depart,book,remember,pin,records,imprint,compare,packFrames,unpack,
+const moduleApi={valid,prepare,applySchool,eligible,knownZone,furthest,picked,selectZone,lock,depart,book,remember,pin,records,imprint,compare,packFrames,unpack,expandRound,
   week,weeklyZone,schools,describe,version};
 root.YunDuo=moduleApi;
 if(typeof module!=='undefined'&&module.exports)module.exports=moduleApi;

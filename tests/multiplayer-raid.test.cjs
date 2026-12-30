@@ -46,6 +46,22 @@ test('长城兵潮、敌营和妖帅使用多人战斗目录与站位，只能�
   }
 });
 
+test('同游各境借用多人战斗，禁止从世界首领入口开战、扣次或续战',()=>{
+  const bosses=B.raidRoster.filter(x=>x.family==='duo');
+  assert.equal(bosses.length,10);
+  for(const {kind,id,speed} of bosses){
+    const s=party({family:'duo'},2),m={kind,target:id,rules:B.raidFormat.rules};
+    assert.equal(kind,B.voyageKind);assert.equal(speed,100);assert.ok(B.raidStage(m));
+    assert.equal(B.raidOrder(kind,id,[-1,0]).length,3);
+    assert.ok(B.lock(s,kind,id).includes('十境同游'));
+    assert.equal(B.begin(G,s,kind,id),false);
+    assert.equal(B.setBossPlan(s,kind,true),false);
+    assert.ok(B.begin(G,s,0,0));
+    Object.assign(s.bonds.raid,m);
+    assert.equal(B.turn(G,s),false);assert.throws(()=>reload(s));
+  }
+});
+
 test('守城共用观战时间线和战斗占用，回放不影响奖励和首领次数',()=>{
   for(const size of [2,5]){
     const s=party({family:'siege'},size);
@@ -69,7 +85,7 @@ test('守城共用观战时间线和战斗占用，回放不影响奖励和首�
 
 // Every single-target boss must use the same save, action timeline, and terminal
 // settlement. Rendering all steps and a restore mid-fight must not change loot.
-for(const boss of B.raidRoster.filter(x=>x.family!=='siege'))test(boss.name+' · 多人战斗通用流程与续战',()=>{
+for(const boss of B.raidRoster.filter(x=>B.singleRaid({kind:x.kind,target:x.id})))test(boss.name+' · 多人战斗通用流程与续战',()=>{
   const {kind,id}=boss;
   for(const size of [2,5]){
     const s=party(boss,size),ids=[-1,...s.bonds.party];

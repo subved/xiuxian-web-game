@@ -57,6 +57,13 @@ export const duoBosses=[
  ['十灯幻主','第3轮需双施法或曾协战且仍有护盾，否则敌得20%盾。第6轮余盾未破则回血10%。'],
  ['雷狱鼓王','第3、6、9轮各受10%、15%、20%雷击。前一轮双施法可抵消5个百分点。']
 ].map(([name,desc])=>({name:name!,desc:desc!}));
+// The voyage owns its route and encounters. 7 is the siege camp, never a voyage.
+export const voyageKind=8;
+export const voyageTargets=duoBosses.map(({name},id)=>Object.freeze({
+  family:'duo',kind:voyageKind,id,name,order:'speed',speed:100,cap:15,planBit:0,
+  tab:'duo',page:11,title:'十境同游'
+} as const));
+export type VoyageTarget=typeof voyageTargets[number];
 export const hiddenNames=['守溪山魈','镜下寒螭','藏薪石傀','抹名判官','镇阶金猊','吞笺云兽','翻潮鼍王','沉舟星魇','窃火面狐','劫炉雷夔'];
 export const relicNames=['过溪竹篓','冰梅窗棂','掌心火匣','无名灯拓','守关石牌','回声云笺','听潮茶壶','星海舷灯','两岸灯架','报劫风铃'];
 export const hazards=['洪峰','逆风','石闸'];

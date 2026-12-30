@@ -218,3 +218,31 @@ test('关闭演出时连续轻触再战只结算一次，未开放秘境仍置�
   p.step(500);p.click('duo-again');p.click('duo-again');
   assert.equal(D.book(p.state()).serial,2);
 });
+
+test('行卷逐招重放仅用原局数据，兼容旧行卷，拒绝损坏的阵位和血量',()=>{
+  const s=start(),{entry,frames}=D.depart(G,s,{buddy:20,zone:0});
+  const saved=copy(s),r=D.records(saved)[0],before=JSON.stringify(saved);
+  const rounds=[];
+  B.duoRun(G,s,{...entry.o,snapshot:JSON.parse(JSON.stringify(entry.snapshot))},rounds);
+  frames.forEach((f,i)=>{
+    const row=D.expandRound(G,r,f,i);
+    if(!f.turn)return assert.equal(row,undefined);
+    assert.equal(row.steps.length,rounds[i].steps.length);
+    row.steps.forEach((a,j)=>{
+      const source=rounds[i].steps[j];
+      for(const key of ['slot','kind','damage','art','shieldLoss'])assert.equal(a[key],source[key]);
+      for(const k of ['before','view']){
+        assert.equal(a[k].hp,source[k].hp);
+        assert.deepEqual(a[k].team.map(u=>[u.hp,u.guard]),source[k].team.map(u=>[u.hp,u.guard]));
+      }
+    });
+  });
+  assert.equal(JSON.stringify(saved),before);
+  const step=r.history.actions[0][1],slot=step[1];
+  step[1]=3;assert.throws(()=>copy(saved));step[1]=slot;
+  step[9][0]=-1;assert.throws(()=>copy(saved));
+  delete r.history.actions;
+  const old=D.records(copy(saved))[0];
+  assert.deepEqual(D.unpack(old.history),frames);
+  assert.equal(D.expandRound(G,old,frames[0],0),undefined);
+});

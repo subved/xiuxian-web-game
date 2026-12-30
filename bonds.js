@@ -1175,6 +1175,96 @@ var YunBuild = (function(exports) {
     const outcome = m.status === 1 ? "击败首领" : m.team.every((u) => !u.hp) ? "全队倒下" : m.turn >= m.cap ? "回合耗尽" : "战斗结束";
     return '<div class="yReview" data-miss="' + bad + '"><strong>战局复盘 · ' + outcome + (m.kind === 4 ? "　破招 " + m.hunt.breaks + " 次" : o.records.length ? "　破招 " + broken + "/" + o.records.length : "") + "</strong><p>" + summary + (fall && !summary.includes(fall) ? "首位倒下 · " + fall : "") + tip + "</p>" + (big && !summary.includes(big) ? "<p>单人最大损血　" + big + "</p>" : "") + (detail ? "<details><summary>逐次查看破招</summary>" + detail + "</details>" : "") + "</div>";
   }
+  const duoPrefs = [[2, 1, 3], [5, 6, 8], [11, 10, 12], [13, 15, 16], [17, 20, 18], [22, 23, 21], [25, 26, 27], [29, 30, 32]];
+  const family = (id) => id > 32 ? id - 33 : id - 1 >> 2;
+  const duoCards = [
+    ["无", ""],
+    ["剑心通明", "普攻直伤提高50%。"],
+    ["先声夺人", "每人首次普攻追击300%，自身加10%盾。"],
+    ["三叠浪", "全队第3、6、9次普攻追击150%。"],
+    ["断流", "敌气血不足30%时，普攻直伤提高80%。"],
+    ["并肩", "同轮双施法，主角追击100%。首次气势+1，两人各加10%盾。"],
+    ["一唱一和", "一人普攻、一人施法，道友追击150%。"],
+    ["剑出同门", "首次合击，两人各加15%盾。"],
+    ["余音", "前两次合击，主角各追击150%。"],
+    ["同生共死", "一人获得原生盾，另一人获得该盾量的50%。"],
+    ["碎盾回击", "每轮我方首次破盾，失盾者追击100%。"],
+    ["结阵", "每场开战时各加10%盾。"],
+    ["留一线", "首次受击后气血不足30%且存活，受击者加15%盾。"],
+    ["甘露", "每场胜利后两人各回血10%。"],
+    ["分泉", "首次有效治疗，另一人回复实际治疗量的50%。"],
+    ["雨歇", "第4轮开始时低血者回血20%。"],
+    ["草木回青", "每人首次受击后气血不足40%且存活，回血10%。"],
+    ["余烬", "首次命中后连续四轮末造成主角攻击75%的灼烧。"],
+    ["万毒归宗", "灼烧、毒伤提高50%。"],
+    ["双生藤", "同轮既有灼烧又有毒伤，道友追击150%。"],
+    ["借火", "前两次造成持续伤害，各为低血者回血10%。"],
+    ["背水一战", "自身气血不足30%，普攻或主动招式直伤提高100%。"],
+    ["浴火重生", "第7轮起，原复生未救回时以30%气血复生。整趟一次。"],
+    ["临危不退", "首次受击后气血不足50%且存活者，下轮减伤30%。"],
+    ["破釜", "一人气血不足40%，另一人普攻追击200%，每场一次。"],
+    ["灵兽共鸣", "灵宠基础协战伤害提高100%。"],
+    ["护主", "前两次协战，低血者加10%盾，另一人加5%盾。"],
+    ["衔药", "首次协战后各回血10%。"],
+    ["逐影", "第二次协战，主角追击300%。"],
+    ["裂甲", "首面敌盾消去75%，两人各加15%盾。"],
+    ["破阵追击", "打破敌盾时道友追击400%，每场一次。追击不连锁。"],
+    ["听雷", "第3轮全队减伤20%。"],
+    ["以守为攻", "每轮首次承受敌方直伤且存活，受击者追击80%。"],
+    ["万剑同归", "每人前两次普攻各追击150%。"],
+    ["日月交辉", "前两次同轮双施法，各追击150%。"],
+    ["万竹同荫", "第1、3轮各加15%盾。"],
+    ["春归", "第2、4轮各回血15%。"],
+    ["赤焰长明", "前六轮末造成道友攻击80%的灼烧。"],
+    ["孤城灯火", "首次致命伤前，受击者加25%盾，另一人加10%盾。"],
+    ["万灵来朝", "前三次协战，主角各追击150%。"],
+    ["开天", "消去首面敌盾。第4轮末仍未遇盾，主角改为追击250%。"]
+  ].map(([name, desc]) => ({ name, desc }));
+  const duoBosses = [
+    ["断桥猿王", "第2轮末未各自普攻，猿王得20%盾。第4轮末有余盾则追击前位150%。"],
+    ["霜潭镜主", "第2、4轮末分别加10%、15%镜盾，第5轮末余盾超过5%则两人各受20%霜击。"],
+    ["赤炉金乌", "第4、8轮未受灼烧或毒伤则回血10%。双焰毒连烧三轮可引地火。"],
+    ["夜河摆渡人", "第3轮末标记低血者，第4至6轮未获有效治疗则受25%伤害。"],
+    ["天门执戟使", "开场25%盾，第2、9轮末有余盾则追击后位150%。"],
+    ["逐日云鲸", "第3、4轮均未双施法，接下来的三轮减伤30%。第8轮各受10%天风。"],
+    ["镇潮蛟", "第3轮各受20%潮击，第6轮未受灼烧或毒伤则回血15%。"],
+    ["沉星鲲影", "第2、5轮前后位先后受15%伤害。两次都未保住护盾，第7轮追击低血者150%。"],
+    ["十灯幻主", "第3轮需双施法或曾协战且仍有护盾，否则敌得20%盾。第6轮余盾未破则回血10%。"],
+    ["雷狱鼓王", "第3、6、9轮各受10%、15%、20%雷击。前一轮双施法可抵消5个百分点。"]
+  ].map(([name, desc]) => ({ name, desc }));
+  const voyageKind = 8;
+  const voyageTargets = duoBosses.map(({ name }, id) => Object.freeze({
+    family: "duo",
+    kind: voyageKind,
+    id,
+    name,
+    order: "speed",
+    speed: 100,
+    cap: 15,
+    planBit: 0,
+    tab: "duo",
+    page: 11,
+    title: "十境同游"
+  }));
+  const hiddenNames = ["守溪山魈", "镜下寒螭", "藏薪石傀", "抹名判官", "镇阶金猊", "吞笺云兽", "翻潮鼍王", "沉舟星魇", "窃火面狐", "劫炉雷夔"];
+  const relicNames = ["过溪竹篓", "冰梅窗棂", "掌心火匣", "无名灯拓", "守关石牌", "回声云笺", "听潮茶壶", "星海舷灯", "两岸灯架", "报劫风铃"];
+  const hazards = ["洪峰", "逆风", "石闸"];
+  const finalHp = [13, 8, 10, 11, 10.5, 12, 12, 11, 11, 10], finalAtk = [5.5, 3.5, 4.5, 5, 5.5, 7, 8, 8, 9, 9];
+  const earlyHp = [5, 4, 4, 3.5, 3.5, 3.5, 3.5, 3, 3, 3], earlyAtk = [4, 3, 3, 3, 3.5, 4, 4.5, 4.5, 4.5, 4.5];
+  const stages = {
+    1: [40, 60, 70, 8],
+    3: [50, 60, 70, 8],
+    4: [80, 80, 85, 8],
+    5: [100, 85, 90, 10],
+    7: [90, 80, 90, 8]
+  };
+  function duoStats(base, z, node, risk, mode) {
+    const [health2, attack2, defense, cap] = mode === "solo" || mode === "hidden" ? [mode === "solo" ? 100 : 200, 100, 100, 15] : node === 10 ? [100 * finalHp[z], 100 * finalAtk[z], 100, 15] : mode === "escort" ? stages[[0, 1, 4, 5][node]] : stages[node === 3 && risk ? 4 : node];
+    const scaled = mode === "expedition" && node !== 10;
+    const hp = Math.round(base.hp * Math.round(health2 * (scaled ? earlyHp[z] : 1)) / 100);
+    const power = Math.round(base.atk * Math.round(attack2 * (scaled ? earlyAtk[z] : 1)) / 100);
+    return { hp, max: hp, power, def: Math.round(base.def * defense / 100), cap };
+  }
   const bosses = [
     ["上古树皇", "召唤树卫，树卫存活时每回合回复气血", "枯木逢春", "青枝引"],
     ["深海魔蛟", "每三回合封冻一人，医修能提前解冻", "玄海冰牢", "沧海潮"],
@@ -1608,7 +1698,8 @@ var YunBuild = (function(exports) {
       legendId: 10 + id,
       stats: (realm, cap) => huntStats(realm, id, cap)
     })),
-    ...siegeTargets
+    ...siegeTargets,
+    ...voyageTargets
   ]);
   const registry = /* @__PURE__ */ new Map();
   for (const boss of raidRoster) {
@@ -1628,7 +1719,7 @@ var YunBuild = (function(exports) {
   const raidFor = (m) => m && m.formation === void 0 ? raidBoss(m.kind, m.target) : void 0;
   function singleRaid(m) {
     const target = raidFor(m);
-    return (target == null ? void 0 : target.family) === "siege" ? void 0 : target;
+    return (target == null ? void 0 : target.family) === "siege" || (target == null ? void 0 : target.family) === "duo" ? void 0 : target;
   }
   const raidStage = (m) => !!raidFor(m) && ((m == null ? void 0 : m.rules) === 74 || (m == null ? void 0 : m.rules) === raidFormat.rules);
   function raidOrder(kind, id, ids) {
@@ -2691,7 +2782,7 @@ var YunBuild = (function(exports) {
       name: void 0
     }));
     const siege = (target == null ? void 0 : target.family) === "siege" ? target : void 0;
-    return Object.assign(team, { crossed: false, siege, boss: (target == null ? void 0 : target.family) === "siege" ? void 0 : target });
+    return Object.assign(team, { crossed: false, siege, boss: (target == null ? void 0 : target.family) === "siege" || (target == null ? void 0 : target.family) === "duo" ? void 0 : target });
   }
   function companionTurn(G, m, u, entry, blocked, support) {
     const hold = u.plan === 5 && !m.shield && m.turn < m.cap - 2;
@@ -2757,7 +2848,7 @@ var YunBuild = (function(exports) {
           ...owner && u.id >= 0 && { skill: entry.skill, spell: entry.spell, name: entry.name },
           damage: u.dealt - old.dealt,
           taken,
-          hit: kind === "heavy" ? old.hp > 0 : kind === "burst" ? entry.burstHit : boss && entry.hit,
+          hit: kind === "heavy" ? old.hp > 0 : kind === "burst" ? entry.burstHit : boss && (m[expeditionScene] ? !!(m[expeditionScene].targets & 1 << i) : entry.hit),
           heal: Math.max(0, u.hp + taken + (owner ? (_a3 = cast == null ? void 0 : cast.cost) != null ? _a3 : 0 : 0) - old.hp),
           healed: u.healed - old.healed,
           shield: u.guard > old.guard,
@@ -2791,7 +2882,15 @@ var YunBuild = (function(exports) {
       return result;
     }
     const steps = [];
-    return { steps, add: (...args) => steps.push(frame(...args)) };
+    function station(scene) {
+      var _a2;
+      const targets2 = scene.targets;
+      if (!targets2 && before.hp === m.hp && before.shield === m.shield && m.team.every((u, i) => u.hp === before.team[i].hp && u.guard === before.team[i].guard)) return;
+      const log = m.logs.length > before.logs.length ? (_a2 = m.logs[0]) == null ? void 0 : _a2.split(" · ")[0] : "";
+      const name = scene.impact || log || (m.team.some((u, i) => u.hp > before.team[i].hp) ? "回复" : "护盾");
+      steps.push(frame(targets2 ? "boss" : "status", -1, void 0, false, void 0, void 0, name, targets2 ? targets2 & 1 ? 0 : 1 : -1));
+    }
+    return { steps, station, add: (...args) => steps.push(frame(...args)) };
   }
   function receive(m, v, t, strike2, direct, beforeHero, extra = 0, check2) {
     var _a2, _b, _c, _d, _e, _f, _g;
@@ -2900,7 +2999,7 @@ var YunBuild = (function(exports) {
     if ((omens == null ? void 0 : omens.halfDue) && !fixedSpecial(m, t)) interrupt();
     const allies = alive(m), prior = legacyParty(m);
     const ids = m.team.map((u) => u.id);
-    const order = duo ? orderBySpeed(100, ids) : sorted || history.siege ? raidOrder(m.kind, m.target, ids) : void 0;
+    const order = sorted || history.siege ? raidOrder(m.kind, m.target, ids) : void 0;
     const slots = order ? order.filter((a) => duo || sorted || a.slot >= 0).map((a) => a.slot) : m.team.map((_, i) => i);
     for (const u of allies) if ((_b = u.response) == null ? void 0 : _b.seal) seal(u);
     if (m.combo && m.hp && allies.length) {
@@ -2950,7 +3049,10 @@ var YunBuild = (function(exports) {
         }
       }
       if (duo) {
+        duo.targets = 0;
+        duo.impact = "";
         duo.attack(defense, stop, aura);
+        frames == null ? void 0 : frames.add("boss", -1, void 0, stop, void 0, void 0, stop ? "封招" : "普攻", stop ? -1 : 0);
         afterBoss = true;
         return;
       }
@@ -3326,8 +3428,8 @@ var YunBuild = (function(exports) {
   }
   function resolveRound(G, s, m, capture = false) {
     var _a2, _b, _c, _d, _e, _f, _g, _h, _i, _j;
-    const cue = preview(m);
-    const target = raidFor(m), boss = (target == null ? void 0 : target.family) === "siege" ? void 0 : target;
+    const duo = m[expeditionScene], cue = duo ? void 0 : preview(m);
+    const target = raidFor(m), boss = (target == null ? void 0 : target.family) === "siege" || (target == null ? void 0 : target.family) === "duo" ? void 0 : target;
     const log = (msg) => write(m, msg);
     const t = ++m.turn, z = (boss == null ? void 0 : boss.family) === "world" ? boss.id : -1;
     if (m.formation === 0 && t > 1 && t % 3 === 1) {
@@ -3336,14 +3438,22 @@ var YunBuild = (function(exports) {
     }
     const check2 = boss == null ? void 0 : boss.openRound(m, log);
     const start = m.hp, phase = m.phase, history = snapshot(m, target);
-    m.combo = m.charge >= 3;
+    m.combo = (!duo || m.team.length > 1) && m.charge >= 3;
     m.event = 0;
     const q = m.moves, armed = modernBreak(m) ? (cue == null ? void 0 : cue.kind) === "health" ? chargedMove(m) : void 0 : surgeAt(m, t) ? void 0 : chargedMove(m);
     if (q == null ? void 0 : q.lock) delete q.lock;
     const prior = (_a2 = q == null ? void 0 : q.reached) != null ? _a2 : 0;
     const before = m.teamDamage;
     const frames = capture && target && m.rules === raidFormat.rules ? recordActions(m, history) : void 0;
-    const { stop, cast, technique, chargeMove } = actInOrder(G, s, m, z, t, history, cue, armed, check2, frames);
+    if (duo) {
+      duo.beforeTurn(t, history);
+      frames == null ? void 0 : frames.station(duo);
+    }
+    const { stop, cast, technique, chargeMove } = duo && (!m.hp || duo.fallen()) ? { stop: false, cast: void 0, technique: void 0, chargeMove: void 0 } : actInOrder(G, s, m, z, t, history, cue, armed, check2, frames);
+    if (duo) {
+      duo.afterTurn(t);
+      frames == null ? void 0 : frames.station(duo);
+    }
     if (before !== void 0) (_b = boss == null ? void 0 : boss.afterActions) == null ? void 0 : _b.call(boss, m, history, before, stop, log);
     const last2 = frames == null ? void 0 : frames.steps[frames.steps.length - 1];
     if (last2 && (boss == null ? void 0 : boss.afterActions) && ((_c = m.legend) == null ? void 0 : _c.omens)) last2.view = actionView(m);
@@ -3359,8 +3469,8 @@ var YunBuild = (function(exports) {
     if (m.weaken) m.weaken--;
     const stolen = signatureBreak(m) && z === 5 && m.legend.omens.records.some((r) => r.round === t && !r.broken);
     if (!stolen && ((armed == null ? void 0 : armed.effect) !== "delay" || !technique || technique.blocked)) m.charge = Math.min(3, m.charge + 1);
-    write(m, (stop ? "封招成功 · " : "") + "敌方气血 " + (m.hp > start ? "+" : "−") + Math.abs(start - m.hp));
-    const finished = !m.hp || !alive(m).length || t >= m.cap;
+    if (!duo) write(m, (stop ? "封招成功 · " : "") + "敌方气血 " + (m.hp > start ? "+" : "−") + Math.abs(start - m.hp));
+    const finished = !m.hp || (duo ? duo.fallen() : !alive(m).length) || t >= m.cap;
     (_f = boss == null ? void 0 : boss.closeRound) == null ? void 0 : _f.call(boss, m, check2, finished, log);
     if (last2 && (boss == null ? void 0 : boss.closeRound)) last2.view = actionView(m);
     if (q && q.reached > prior && !finished) {
@@ -3457,7 +3567,7 @@ var YunBuild = (function(exports) {
     return activities$1[boss.family].lock(s, boss.id, drill) || (bonds(s).party.length < raidFormat.min - 1 ? "至少邀请一名挚友上阵" : "");
   }
   function createMatch(s, kind, target, team, magic, pair = -1, ward = 0) {
-    var _a2;
+    var _a2, _b, _c;
     const art = (_a2 = s.active[0]) != null ? _a2 : -1;
     return {
       rules: 65,
@@ -3486,7 +3596,7 @@ var YunBuild = (function(exports) {
       focus: 0,
       tactic: 0,
       pair,
-      pet: magic.kit.pet,
+      pet: (_c = (_b = magic.kit) == null ? void 0 : _b.pet) != null ? _c : 0,
       artifact: s.paths.artifact,
       combo: false,
       art,
@@ -3499,6 +3609,12 @@ var YunBuild = (function(exports) {
     var _a2, _b;
     m.rules = raidFormat.rules;
     m.cap = boss.cap;
+    if (boss.family === "duo") {
+      m.teamDamage = 0;
+      m.bossState = { initiative: true };
+      m.drill = true;
+      return;
+    }
     if (boss.family === "siege") {
       m.teamDamage = 0;
       return;
@@ -3519,6 +3635,7 @@ var YunBuild = (function(exports) {
     do {
       const t = lead.turn + 1;
       const exchange = (front) => {
+        var _a3;
         if (front.turn >= t) throw new Error("同一战线不能在一轮内重复行动");
         front.turn = t - 1;
         if (battle.objective && !front.team.some((u) => u.hp > 0)) {
@@ -3526,7 +3643,7 @@ var YunBuild = (function(exports) {
           return;
         }
         if (front.teamDamage === void 0 && raidFor(front)) front.teamDamage = damageTotal(front);
-        return resolveRound(G, s, front, !!battle.publish);
+        return resolveRound(G, s, front, (_a3 = battle.capture) != null ? _a3 : !!battle.publish);
       };
       const event = battle.objective ? void 0 : exchange(lead);
       const finished = battle.objective ? battle.objective(t, exchange) : event.finished;
@@ -3534,6 +3651,7 @@ var YunBuild = (function(exports) {
       if (finished || t === lead.cap) battle.settle();
       else if (battle.objective) continue;
       if (event) (_a2 = battle.publish) == null ? void 0 : _a2.call(battle, event);
+      if (!finished && battle.drain && t < lead.cap) continue;
       return true;
     } while (true);
   }
@@ -3630,6 +3748,7 @@ var YunBuild = (function(exports) {
       return !p || p.points < 100 ? "成为道友后开放" : bit(p.acts, 7) ? "今日已切磋" : "";
     }
     const boss = raidBoss(kind, id);
+    if ((boss == null ? void 0 : boss.family) === "duo") return "请从十境同游出发";
     if ((boss == null ? void 0 : boss.family) === "siege") return "请从剑气长城布阵守关";
     if (boss) return raidLock(s, boss, drill);
     if (kind === 1 || kind === 2) return "该历练已结束";
@@ -3763,7 +3882,8 @@ var YunBuild = (function(exports) {
   function turn(G, s, legacyManual = false, publish) {
     var _a2;
     const b = bonds(s), m = b.raid;
-    if (!m || legacyManual || ((_a2 = raidFor(m)) == null ? void 0 : _a2.family) === "siege") return false;
+    const family2 = (_a2 = raidFor(m)) == null ? void 0 : _a2.family;
+    if (!m || legacyManual || family2 === "siege" || family2 === "duo") return false;
     return advanceRaid(G, s, m, { publish, settle: () => settle(s, m) });
   }
   function plan(s, i, k) {
@@ -3872,82 +3992,6 @@ var YunBuild = (function(exports) {
     worldPower,
     worldRounds
   }, Symbol.toStringTag, { value: "Module" }));
-  const duoPrefs = [[2, 1, 3], [5, 6, 8], [11, 10, 12], [13, 15, 16], [17, 20, 18], [22, 23, 21], [25, 26, 27], [29, 30, 32]];
-  const family = (id) => id > 32 ? id - 33 : id - 1 >> 2;
-  const duoCards = [
-    ["无", ""],
-    ["剑心通明", "普攻直伤提高50%。"],
-    ["先声夺人", "每人首次普攻追击300%，自身加10%盾。"],
-    ["三叠浪", "全队第3、6、9次普攻追击150%。"],
-    ["断流", "敌气血不足30%时，普攻直伤提高80%。"],
-    ["并肩", "同轮双施法，主角追击100%。首次气势+1，两人各加10%盾。"],
-    ["一唱一和", "一人普攻、一人施法，道友追击150%。"],
-    ["剑出同门", "首次合击，两人各加15%盾。"],
-    ["余音", "前两次合击，主角各追击150%。"],
-    ["同生共死", "一人获得原生盾，另一人获得该盾量的50%。"],
-    ["碎盾回击", "每轮我方首次破盾，失盾者追击100%。"],
-    ["结阵", "每场开战时各加10%盾。"],
-    ["留一线", "首次受击后气血不足30%且存活，受击者加15%盾。"],
-    ["甘露", "每场胜利后两人各回血10%。"],
-    ["分泉", "首次有效治疗，另一人回复实际治疗量的50%。"],
-    ["雨歇", "第4轮开始时低血者回血20%。"],
-    ["草木回青", "每人首次受击后气血不足40%且存活，回血10%。"],
-    ["余烬", "首次命中后连续四轮末造成主角攻击75%的灼烧。"],
-    ["万毒归宗", "灼烧、毒伤提高50%。"],
-    ["双生藤", "同轮既有灼烧又有毒伤，道友追击150%。"],
-    ["借火", "前两次造成持续伤害，各为低血者回血10%。"],
-    ["背水一战", "自身气血不足30%，普攻或主动招式直伤提高100%。"],
-    ["浴火重生", "第7轮起，原复生未救回时以30%气血复生。整趟一次。"],
-    ["临危不退", "首次受击后气血不足50%且存活者，下轮减伤30%。"],
-    ["破釜", "一人气血不足40%，另一人普攻追击200%，每场一次。"],
-    ["灵兽共鸣", "灵宠基础协战伤害提高100%。"],
-    ["护主", "前两次协战，低血者加10%盾，另一人加5%盾。"],
-    ["衔药", "首次协战后各回血10%。"],
-    ["逐影", "第二次协战，主角追击300%。"],
-    ["裂甲", "首面敌盾消去75%，两人各加15%盾。"],
-    ["破阵追击", "打破敌盾时道友追击400%，每场一次。追击不连锁。"],
-    ["听雷", "第3轮全队减伤20%。"],
-    ["以守为攻", "每轮首次承受敌方直伤且存活，受击者追击80%。"],
-    ["万剑同归", "每人前两次普攻各追击150%。"],
-    ["日月交辉", "前两次同轮双施法，各追击150%。"],
-    ["万竹同荫", "第1、3轮各加15%盾。"],
-    ["春归", "第2、4轮各回血15%。"],
-    ["赤焰长明", "前六轮末造成道友攻击80%的灼烧。"],
-    ["孤城灯火", "首次致命伤前，受击者加25%盾，另一人加10%盾。"],
-    ["万灵来朝", "前三次协战，主角各追击150%。"],
-    ["开天", "消去首面敌盾。第4轮末仍未遇盾，主角改为追击250%。"]
-  ].map(([name, desc]) => ({ name, desc }));
-  const duoBosses = [
-    ["断桥猿王", "第2轮末未各自普攻，猿王得20%盾。第4轮末有余盾则追击前位150%。"],
-    ["霜潭镜主", "第2、4轮末分别加10%、15%镜盾，第5轮末余盾超过5%则两人各受20%霜击。"],
-    ["赤炉金乌", "第4、8轮未受灼烧或毒伤则回血10%。双焰毒连烧三轮可引地火。"],
-    ["夜河摆渡人", "第3轮末标记低血者，第4至6轮未获有效治疗则受25%伤害。"],
-    ["天门执戟使", "开场25%盾，第2、9轮末有余盾则追击后位150%。"],
-    ["逐日云鲸", "第3、4轮均未双施法，接下来的三轮减伤30%。第8轮各受10%天风。"],
-    ["镇潮蛟", "第3轮各受20%潮击，第6轮未受灼烧或毒伤则回血15%。"],
-    ["沉星鲲影", "第2、5轮前后位先后受15%伤害。两次都未保住护盾，第7轮追击低血者150%。"],
-    ["十灯幻主", "第3轮需双施法或曾协战且仍有护盾，否则敌得20%盾。第6轮余盾未破则回血10%。"],
-    ["雷狱鼓王", "第3、6、9轮各受10%、15%、20%雷击。前一轮双施法可抵消5个百分点。"]
-  ].map(([name, desc]) => ({ name, desc }));
-  const hiddenNames = ["守溪山魈", "镜下寒螭", "藏薪石傀", "抹名判官", "镇阶金猊", "吞笺云兽", "翻潮鼍王", "沉舟星魇", "窃火面狐", "劫炉雷夔"];
-  const relicNames = ["过溪竹篓", "冰梅窗棂", "掌心火匣", "无名灯拓", "守关石牌", "回声云笺", "听潮茶壶", "星海舷灯", "两岸灯架", "报劫风铃"];
-  const hazards = ["洪峰", "逆风", "石闸"];
-  const finalHp = [13, 8, 10, 11, 10.5, 12, 12, 11, 11, 10], finalAtk = [5.5, 3.5, 4.5, 5, 5.5, 7, 8, 8, 9, 9];
-  const earlyHp = [5, 4, 4, 3.5, 3.5, 3.5, 3.5, 3, 3, 3], earlyAtk = [4, 3, 3, 3, 3.5, 4, 4.5, 4.5, 4.5, 4.5];
-  const stages = {
-    1: [40, 60, 70, 8],
-    3: [50, 60, 70, 8],
-    4: [80, 80, 85, 8],
-    5: [100, 85, 90, 10],
-    7: [90, 80, 90, 8]
-  };
-  function duoStats(base, z, node, risk, mode) {
-    const [health2, attack2, defense, cap] = mode === "solo" || mode === "hidden" ? [mode === "solo" ? 100 : 200, 100, 100, 15] : node === 10 ? [100 * finalHp[z], 100 * finalAtk[z], 100, 15] : mode === "escort" ? stages[[0, 1, 4, 5][node]] : stages[node === 3 && risk ? 4 : node];
-    const scaled = mode === "expedition" && node !== 10;
-    const hp = Math.round(base.hp * Math.round(health2 * (scaled ? earlyHp[z] : 1)) / 100);
-    const power = Math.round(base.atk * Math.round(attack2 * (scaled ? earlyAtk[z] : 1)) / 100);
-    return { hp, max: hp, power, def: Math.round(base.def * defense / 100), cap };
-  }
   const { round } = Math;
   const frac = (v) => v.hp / v.max;
   const label = (v) => v.id < 0 ? "主角" : roster[v.id].name;
@@ -3955,7 +3999,7 @@ var YunBuild = (function(exports) {
   const warns = [[4], [5], [], [6], [2, 9], [8], [3], [2, 5, 7], [], [3, 6, 9]];
   class DuoScene {
     constructor(r, n, a, magic, pair, log) {
-      var _a2, _b, _c, _d, _e, _f;
+      var _a2, _b, _c, _d;
       this.r = r;
       this.n = n;
       this.a = a;
@@ -3989,52 +4033,21 @@ var YunBuild = (function(exports) {
       this.earlyShield = false;
       this.earlyHeal = false;
       this.mirrorCasts = 0;
+      this.impact = "";
+      this.targets = 0;
       this.z = r.z;
       this.h = a[0];
       this.b = (_a2 = a[1]) != null ? _a2 : this.h;
       this.expedition = r.mode === "expedition";
       const base = duoStats(r.frozen.base, r.z, n, r.risk, r.mode);
       this.def = base.def;
-      this.m = {
-        [expeditionScene]: this,
-        rules: 75,
-        magic,
-        bossState: { initiative: true },
-        kind: 7,
-        target: r.z,
-        when: 0,
-        turn: 0,
-        team: a,
-        ...base,
-        shield: 0,
-        minions: 0,
-        poison: 0,
-        burn: 0,
-        charge: 0,
-        weaken: 0,
-        phase: 0,
-        logs: log.reverse(),
-        status: 0,
-        earned: 0,
-        first: false,
-        auto: true,
-        focus: 0,
-        tactic: 0,
-        pair,
-        pet: (_c = (_b = magic.kit) == null ? void 0 : _b.pet) != null ? _c : 0,
-        artifact: (_e = (_d = magic.kit) == null ? void 0 : _d.artifact) != null ? _e : -1,
-        combo: false,
-        art: -1,
-        mastery: 0,
-        ward: 0,
-        event: 0,
-        teamDamage: 0,
-        drill: true
-      };
+      const match = createMatch(r.s, voyageKind, r.z, a, magic, pair);
+      openRaid(r.G, r.s, match, raidBoss(voyageKind, r.z));
+      this.m = Object.assign(match, base, { [expeditionScene]: this, logs: log.reverse(), artifact: (_c = (_b = magic.kit) == null ? void 0 : _b.artifact) != null ? _c : -1, art: -1, mastery: 0 });
       this.hist = snapshot(this.m, void 0);
       this.firePair = r.cards.filter((v) => family(v) === 4).length >= 2;
       this.petPair = r.cards.filter((v) => family(v) === 6).length >= 2;
-      this.name = this.expedition ? { 1: "观潮前哨", 3: r.risk ? "险滩夺弩" : "浅滩渡河", 5: "拦路将", 7: "断索 · " + hazards[r.haz], 10: duoBosses[r.z].name }[n] : r.mode === "escort" ? n === 1 ? r.o.id === 20 ? "拦桥猿" : r.o.id === 11 ? "噬墨灯" : "逐星鳐" : ["逆水", "守渡", "送灯"][(_f = r.o.route) != null ? _f : 0] + " · " + (n === 2 ? "夜航" : "归渡") : hiddenNames[r.z];
+      this.name = this.expedition ? { 1: "观潮前哨", 3: r.risk ? "险滩夺弩" : "浅滩渡河", 5: "拦路将", 7: "断索 · " + hazards[r.haz], 10: duoBosses[r.z].name }[n] : r.mode === "escort" ? n === 1 ? r.o.id === 20 ? "拦桥猿" : r.o.id === 11 ? "噬墨灯" : "逐星鳐" : ["逆水", "守渡", "送灯"][(_d = r.o.route) != null ? _d : 0] + " · " + (n === 2 ? "夜航" : "归渡") : hiddenNames[r.z];
     }
     log(s) {
       this.m.logs.unshift(s);
@@ -4154,6 +4167,8 @@ var YunBuild = (function(exports) {
       var _a2, _b, _c, _d, _e, _f, _g;
       const { m, h, r } = this, t = m.turn;
       if (!v.hp || !m.hp) return;
+      this.impact = text2;
+      this.targets |= 1 << this.a.indexOf(v);
       const block = v === h ? (_b = (_a2 = this.defense) == null ? void 0 : _a2.guard) != null ? _b : 1 : 1 - this.hist[1].protect;
       const reduction = (t === 3 && this.has(31) ? 0.2 : 0) + (((_c = this.reduced) == null ? void 0 : _c.v) === v && this.reduced.t === t ? 0.3 : 0) + (t === 3 && this.used.has(109) ? 0.2 : 0);
       const base = fixed ? k * v.max : Math.max(1, m.power * k * (m.weaken ? 0.77 : 1) * (1 - this.aura) - v.def);
@@ -4285,7 +4300,12 @@ var YunBuild = (function(exports) {
         this.log("御灵护渡 · 断索前架盾");
       }
     }
-    beforeTurn(t) {
+    beforeTurn(t, history) {
+      this.impact = "";
+      this.targets = 0;
+      if (t === 1) this.open();
+      this.rip = this.counter = this.fire = this.tox = false;
+      if (!this.m.hp) return;
       const { n, r, m } = this;
       this.warn = n === 10 && warns[this.z].includes(t);
       this.reserve = n === 10 && r.hold === t;
@@ -4306,7 +4326,7 @@ var YunBuild = (function(exports) {
         this.all((v) => this.heal(v, 0.15));
         this.log("春归");
       }
-      this.hist = snapshot(m, void 0);
+      this.hist = Object.assign(history, snapshot(m, void 0));
       if (!this.expedition) return;
       if (n === 3 && t === 1 && r.risk) this.wave(0.3, "险滩浪击");
       if (n !== 7) return;
@@ -4508,24 +4528,27 @@ var YunBuild = (function(exports) {
       }
       if (n === 7) r.low7 = frac(this.low());
     }
+    afterTurn(t) {
+      this.impact = "";
+      this.targets = 0;
+      if (this.m.hp && !this.fallen()) this.end(t);
+    }
     fight() {
       const { r, m, n } = this;
-      this.open();
-      for (let t = 1; t <= m.cap; t++) {
-        m.turn = t;
-        m.combo = this.a.length > 1 && m.charge >= 3;
-        this.rip = this.counter = this.fire = this.tox = false;
-        if (m.hp) this.beforeTurn(t);
-        if (m.hp && !this.fallen()) actInOrder(r.G, r.s, m, -1, t, this.hist, void 0, void 0, void 0);
-        if (m.hp && !this.fallen()) this.end(t);
-        const finished = this.fallen() || !m.hp || t === m.cap;
-        if (finished) this.finish(!this.fallen() && !m.hp);
-        r.hp = this.a.map((v) => v.hp);
-        r.frame(n, this.name, m.logs.splice(0).reverse(), [], m, this.hist.map((x) => x.cast));
-        if (finished) break;
-        if (m.weaken) m.weaken--;
-        m.charge = Math.min(3, m.charge + 1);
-      }
+      advanceRaid(r.G, r.s, m, {
+        drain: true,
+        capture: !!r.rounds,
+        settle: () => {
+          const won = !this.fallen() && !m.hp;
+          m.status = won ? 1 : 2;
+          this.finish(won);
+        },
+        publish: (event) => {
+          if (r.rounds) r.rounds[r.frames.length] = event;
+          r.hp = this.a.map((v) => v.hp);
+          r.frame(n, this.name, m.logs.splice(0).reverse(), [], m, this.hist.map((x) => x.cast));
+        }
+      });
     }
   }
   const defaultHeal = [30, 30, 60, 60, 40, 40, 50, 50], defaultRisk = [60, 60, 80, 80, 70, 70, 70, 70];
@@ -4554,11 +4577,12 @@ var YunBuild = (function(exports) {
     return { team, magic, base: { hp, atk, def }, pair: combo(s, ids) };
   }
   class DuoRun {
-    constructor(G, s, o) {
+    constructor(G, s, o, rounds) {
       var _a2, _b, _c, _d, _e, _f, _g, _h, _i;
       this.G = G;
       this.s = s;
       this.o = o;
+      this.rounds = rounds;
       this.frames = [];
       this.cards = [];
       this.risk = false;
@@ -4811,8 +4835,8 @@ var YunBuild = (function(exports) {
   function duoPreview(G, s, o) {
     return new DuoRun(G, s, o).choices(8, 2);
   }
-  function duoRun(G, s, o) {
-    return new DuoRun(G, s, o).run();
+  function duoRun(G, s, o, rounds) {
+    return new DuoRun(G, s, o, rounds).run();
   }
   const Duo = /* @__PURE__ */ Object.freeze(/* @__PURE__ */ Object.defineProperty({
     __proto__: null,
@@ -4823,7 +4847,8 @@ var YunBuild = (function(exports) {
     duoPrefs,
     duoPreview,
     duoRun,
-    duoSnapshot
+    duoSnapshot,
+    voyageKind
   }, Symbol.toStringTag, { value: "Module" }));
   const siegeWeeks = ["百兽叩关", "悬剑压城"];
   const siegeMoon = { bonus: 200, second: 4, turns: [6, 9] };

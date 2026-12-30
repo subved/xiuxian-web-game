@@ -2,8 +2,9 @@ import {type Character,type World,type Unit,type Match} from '../affinity/model'
 import {prepareParty,combo} from '../affinity/party';
 import {companionCast} from './companion';
 import {duoPrefs,duoCards,family,hazards} from './duo-catalog';
+import type {RoundEvent} from './round';
 import {DuoScene} from './duo-scene';
-export {duoCards,duoPrefs,duoBosses} from './duo-catalog';
+export {duoCards,duoPrefs,duoBosses,voyageKind} from './duo-catalog';
 
 type Mode='solo'|'hidden'|'escort'|'expedition';
 type Base={hp:number;atk:number;def:number};
@@ -79,7 +80,7 @@ export class DuoRun {
   turn=0;
   stop=0;
   why='';
-  constructor(public G:Game,public s:Character,public o:Options){
+  constructor(public G:Game,public s:Character,public o:Options,public rounds?:RoundEvent[]){
     this.mode=o.mode??'expedition';
     this.z=o.z;this.seed=o.seed>>>0;this.d=o.main??0;
     this.frozen=o.snapshot??duoSnapshot(G,s,o);
@@ -254,4 +255,4 @@ export class DuoRun {
   }
 }
 export function duoPreview(G:Game,s:Character,o:Options){return new DuoRun(G,s,o).choices(8,2)}
-export function duoRun(G:Game,s:Character,o:Options){return new DuoRun(G,s,o).run()}
+export function duoRun(G:Game,s:Character,o:Options,rounds?:RoundEvent[]){return new DuoRun(G,s,o,rounds).run()}

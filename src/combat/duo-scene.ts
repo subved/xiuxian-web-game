@@ -1,7 +1,9 @@
 import type {Cast,Defense,Magic,Match,Unit} from '../affinity/model';
 import {roster} from '../affinity/roster';
-import {expeditionScene,actInOrder,heal,hit,receive,rescueHero,snapshot} from './round';
-import {duoStats,duoBosses,hiddenNames,relicNames,hazards,family} from './duo-catalog';
+import {expeditionScene,heal,hit,receive,rescueHero,snapshot} from './round';
+import {createMatch,openRaid,advanceRaid} from '../affinity/raids';
+import {raidBoss} from './raid';
+import {voyageKind,duoStats,duoBosses,hiddenNames,relicNames,hazards,family} from './duo-catalog';
 import type {DuoRun} from './duo';
 
 type Sources=Cast&{petRaw?:number;toxin?:number;directRaw?:number;burnRaw?:number};
@@ -61,10 +63,9 @@ export class DuoScene {
     this.expedition=r.mode==='expedition';
     const base=duoStats(r.frozen.base,r.z,n,r.risk,r.mode);
     this.def=base.def;
-    this.m={[expeditionScene]:this,rules:75,magic,bossState:{initiative:true},kind:7,target:r.z,when:0,turn:0,
-      team:a,...base,shield:0,minions:0,poison:0,burn:0,charge:0,weaken:0,phase:0,logs:log.reverse(),
-      status:0,earned:0,first:false,auto:true,focus:0,tactic:0,pair,pet:magic.kit?.pet??0,
-      artifact:magic.kit?.artifact??-1,combo:false,art:-1,mastery:0,ward:0,event:0,teamDamage:0,drill:true};
+    const match=createMatch(r.s,voyageKind,r.z,a,magic,pair);
+    openRaid(r.G,r.s,match,raidBoss(voyageKind,r.z)!);
+    this.m=Object.assign(match,base,{[expeditionScene]:this,logs:log.reverse(),artifact:magic.kit?.artifact??-1,art:-1,mastery:0});
     this.hist=snapshot(this.m,undefined);
     this.firePair=r.cards.filter(v=>family(v)===4).length>=2;
     this.petPair=r.cards.filter(v=>family(v)===6).length>=2;
@@ -153,9 +154,13 @@ export class DuoScene {
     this.defense=def;this.aura=aura;
     if(!stop)this.strike(this.h,1,false,'普攻',true);else this.log('封招 · 敌方未能出手');
   }
+  // Captured before/after the regular speed order, including fully blocked waves.
+  impact='';
+  targets=0;
   private strike(v:Unit,k:number,fixed:boolean,text:string,basic=false){
     const {m,h,r}=this,t=m.turn;
     if(!v.hp||!m.hp)return;
+    this.impact=text;this.targets|=1<<this.a.indexOf(v);
     const block=v===h?(this.defense?.guard??1):1-this.hist[1]!.protect;
     const reduction=(t===3&&this.has(31)?.2:0)+(this.reduced?.v===v&&this.reduced.t===t?.3:0)+
       (t===3&&this.used.has(109)?.2:0);
@@ -257,7 +262,12 @@ export class DuoScene {
       this.guard(this.low(),.1);this.log('御灵护渡 · 断索前架盾');
     }
   }
-  private beforeTurn(t:number){
+  beforeTurn(t:number,history:ReturnType<typeof snapshot>){
+    this.impact='';this.targets=0;
+    if(t===1)this.open();
+    this.rip=this.counter=this.fire=this.tox=false;
+    if(!this.m.hp)return;
+
     const {n,r,m}=this;
     this.warn=n===10&&warns[this.z]!.includes(t);
     this.reserve=n===10&&r.hold===t;
@@ -271,7 +281,7 @@ export class DuoScene {
     if(t===4&&this.has(15))this.heal(this.low(),.2);
     if((t===1||t===3)&&this.has(35)){this.all(v=>this.guard(v,.15));this.log('万竹同荫')}
     if((t===2||t===4)&&this.has(36)){this.all(v=>this.heal(v,.15));this.log('春归')}
-    this.hist=snapshot(m,undefined);
+    this.hist=Object.assign(history,snapshot(m,undefined));
     if(!this.expedition)return;
     if(n===3&&t===1&&r.risk)this.wave(.3,'险滩浪击');
     if(n!==7)return;
@@ -412,22 +422,24 @@ export class DuoScene {
     if(n===5&&!this.miss){r.tickets++;r.bonus=true;this.log('拦路将试炼通过 · 得到1票')}
     if(n===7)r.low7=frac(this.low());
   }
+  afterTurn(t:number){
+    this.impact='';this.targets=0;
+    if(this.m.hp&&!this.fallen())this.end(t);
+  }
   fight(){
     const {r,m,n}=this;
-    this.open();
-    for(let t=1;t<=m.cap;t++){
-      m.turn=t;m.combo=this.a.length>1&&m.charge>=3;
-      this.rip=this.counter=this.fire=this.tox=false;
-      if(m.hp)this.beforeTurn(t);
-      if(m.hp&&!this.fallen())actInOrder(r.G,r.s,m,-1,t,this.hist,undefined,undefined,undefined);
-      if(m.hp&&!this.fallen())this.end(t);
-      const finished=this.fallen()||!m.hp||t===m.cap;
-      if(finished)this.finish(!this.fallen()&&!m.hp);
-      r.hp=this.a.map(v=>v.hp);
-      r.frame(n,this.name,m.logs.splice(0).reverse(),[],m,this.hist.map(x=>x.cast));
-      if(finished)break;
-      if(m.weaken)m.weaken--;
-      m.charge=Math.min(3,m.charge+1);
-    }
+    advanceRaid(r.G,r.s,m,{
+      drain:true,capture:!!r.rounds,
+      settle:()=>{
+        const won=!this.fallen()&&!m.hp;
+        m.status=won?1:2;
+        this.finish(won);
+      },
+      publish:event=>{
+        if(r.rounds)r.rounds[r.frames.length]=event;
+        r.hp=this.a.map(v=>v.hp);
+        r.frame(n,this.name,m.logs.splice(0).reverse(),[],m,this.hist.map(x=>x.cast));
+      }
+    });
   }
 }

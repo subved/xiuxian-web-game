@@ -50,6 +50,7 @@ export function lock(s:Character,kind:number,id:number,drill=false){
     return !p||p.points<100?'成为道友后开放':bit(p.acts,7)?'今日已切磋':'';
   }
   const boss=raidBoss(kind,id);
+  if(boss?.family==='duo')return '请从十境同游出发';
   if(boss?.family==='siege')return '请从剑气长城布阵守关';
   if(boss)return raidLock(s,boss,drill);
   if(kind===1||kind===2)return '该历练已结束';
@@ -149,7 +150,8 @@ function settle(s:Character,m:Match){
 }
 export function turn(G:World,s:Character,legacyManual=false,publish?:(event:RoundEvent)=>void){
   const b=bonds(s),m=b.raid;
-  if(!m||legacyManual||raidFor(m)?.family==='siege')return false;
+  const family=raidFor(m)?.family;
+  if(!m||legacyManual||family==='siege'||family==='duo')return false;
   return advanceRaid(G,s,m,{publish,settle:()=>settle(s,m)});
 }
 export function plan(s:Character,i:number,k:number){

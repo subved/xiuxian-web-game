@@ -8,7 +8,7 @@ const {scenes,scores,arrange}=root.YunOrchestra||require('./orchestra.js').YunOr
 const V=root.YunTimbres||require('./timbres.js').YunTimbres;
 function sceneFor(s,view,boss){
   if(!s.sex)return 'arrival';
-  if(view==='world'||view==='wall')return 'boss';
+  if(view==='world'||view==='wall'||view==='duo')return 'boss';
   if(view==='zones'){
     const b=s.run;
     if(b?.trial===8||b?.z===9&&(b.trial||boss))return 'thunder';
@@ -370,12 +370,14 @@ function create(){
   const breakSounds=['leaf','ice','fire','vanish','crack','wind','bolt',null,'roar'];
   // Drive existing effects from the same action clock as the battle scene.
   // Legacy encounters can still send a complete round.
-  function worldCombat(ev,{fast,seconds,school,target,surge,armed,won}){
+  function worldCombat(ev,{fast,seconds,school,target,surge,armed,won,voyage}){
     const move=ev.chargeMove,hero=ev.actors[0],impact=seconds*(ev.contact??.26),reply=seconds*(ev.contact??.62);
     const cast=castSounds[school],special=move||ev.technique;
     if(ev.combo)hit('heavy','battle',.77,impact,.12);
     else if(cast)hit(cast,'battle',.55,0,fast ? .45 : .12);
-    else if(ev.damage&&(!ev.kind||ev.kind==='ally'))hit('strike','battle',.48,impact,fast ? .52 : .12);
+    else if(voyage&&ev.kind==='boss'&&!ev.stopped&&ev.legendName&&ev.legendName!=='普攻')
+      hit(['leaf','ice','fire','blade','heavy','bolt','ice','heavy','fire','bolt'][target],'battle',.45,impact,.16);
+    else if((ev.damage||voyage&&ev.shieldLoss)&&(!ev.kind||ev.kind==='ally'||voyage&&ev.kind==='status'))hit('strike','battle',.48,impact,fast ? .52 : .12);
     if(special?.blocked||ev.stopped||surge&&ev.combo)hit('ward','battle',.56,reply,.12);
     else if(ev.kind==='heavy'){
       // One wind-up for the whole skill. The impact still distinguishes
@@ -392,7 +394,7 @@ function create(){
     }
     if(ev.finished)hit(won?'win':'loss','battle',.63,seconds*.84);
     else if(armed)hit('charge','battle',.42,seconds*.8,.36);
-    else if(!fast&&hero.heal>0&&!special)hit('recover','battle',.27,impact,.7);
+    else if(!fast&&(hero.heal>0||voyage&&ev.actors.some(a=>a.heal))&&!special)hit('recover','battle',.27,impact,.7);
   }
   function combat(ev,speed,{defeated,loss,gear,guard,stun,reflected,charge}){
     const fast=speed===3,gap=fast?.71:.12;

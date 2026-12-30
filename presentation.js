@@ -73,7 +73,7 @@ function create({get,btn,icon,pet,popup,notify,forgeNotice,toggle,close,G}){
     host.append(badge);setTimeout(()=>badge.remove(),1700);
   }
   function mix(){
-    const {state:s,view,modal,reduced,paused,settings:active,world,wall}=read();
+    const {state:s,view,modal,reduced,paused,settings:active,world,wall,duo}=read();
     const b=s.run,boss=!!b&&G.isBoss(b);
     if(modal!=='sound')preview='';
     const weather=root.YunScenery.weatherAt(o.weather,Date.now());
@@ -93,7 +93,7 @@ function create({get,btn,icon,pet,popup,notify,forgeNotice,toggle,close,G}){
     const title=modal==='showcase';
     const model=title?{...s,run:{z:selectedZone}}:s;
     const raid=!title&&world;
-    audio.sync({state:model,view:title?'zones':raid?'world':wall?'wall':view,modal,showcase:title,boss:!title&&boss,weather,settings:active,paused,preview,cinema:rites.active()});
+    audio.sync({state:model,view:title?'zones':raid?'world':duo?'duo':wall?'wall':view,modal,showcase:title,boss:!title&&boss,weather,settings:active,paused,preview,cinema:rites.active()});
     if(view==='bonds'&&!modal&&!paused&&!reduced&&!active.eco&&!document.hidden){
       const raid=s.bonds?.raid;
       if(raid&&!raid.status&&!raid.turn)entrance($('allianceStage'),raid.magic?.kit);
@@ -423,11 +423,13 @@ function create({get,btn,icon,pet,popup,notify,forgeNotice,toggle,close,G}){
     return audio.wallAudio?.('round',f,events);
   }
   function worldRound(m,ev,fast,armed){
-    const {state,paused,view}=get();
-    if(paused||document.hidden||state.quiet||view!=='bonds'||state.bonds?.raid!==m)return;
+    const {state,paused,view,duo}=get();
+    const voyage=duo&&m.kind===G.Bonds.voyageKind;
+    if(paused||document.hidden||state.quiet||view!=='bonds'||!voyage&&state.bonds?.raid!==m)return;
     const seconds=(ev.duration??root.YunMotion.duration(fast?3:1,false,true))/1000;
-    audio.worldCombat(ev,{fast,seconds,school:G.spells[ev.art]?.school,target:m.target,
-      surge:(!ev.kind||ev.kind==='boss')&&G.Bonds.surgeAt(m,ev.turn),armed,won:m.status===1});
+    const caster=ev.actors?.[ev.slot],spell=voyage&&caster?.skill===2?caster.spell:ev.art;
+    audio.worldCombat(ev,{fast,seconds,school:G.spells[spell]?.school,target:m.target,voyage,
+      surge:!voyage&&(!ev.kind||ev.kind==='boss')&&G.Bonds.surgeAt(m,ev.turn),armed,won:voyage?m.won:m.status===1});
     if(ev.finished)mix();
   }
   function combat(host,ev,drop){

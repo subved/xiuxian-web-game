@@ -5,7 +5,7 @@ import {legacyParty,legacyOptional,type Character,type World,type Unit,type Matc
 import {robeHit,rescue} from './divinity';
 import {borrow,repaid,treasureHit} from './treasure';
 import type {DuoScene} from './duo-scene';
-import {ordered,initiative,orderBySpeed} from './initiative';
+import {ordered,initiative} from './initiative';
 import {starStrike,starRebound,huntMove,huntRounds,huntRage,huntPunish,huntTarget,ongoingHeroDamage,healing,type HuntCheck} from './hunt';
 import {howlBonus,rootStrike,rootExposure,liftMark,syncRoots,worldHit,prepareWorld,type WorldAction} from './world-patterns';
 import {raidFor,raidOrder,raidFormat,type RaidTarget} from './raid';
@@ -120,7 +120,7 @@ function snapshot(m:Match,target:RaidTarget|undefined){
     cast:false,hit:false,burstHit:false,recoil:0,reflect:0,protect:0,
     skill:0 as 0|1|2,spell:undefined as number|undefined,name:undefined as string|undefined}));
   const siege=target?.family==='siege'?target:undefined;
-  return Object.assign(team,{crossed:false,siege,boss:target?.family==='siege'?undefined:target});
+  return Object.assign(team,{crossed:false,siege,boss:target?.family==='siege'||target?.family==='duo'?undefined:target});
 }
 type History=ReturnType<typeof snapshot>;
 // Each slot stores the number of *future* rounds it must sit out. A missed
@@ -162,7 +162,7 @@ function actionView(m:Match){
     cd:m.magic!.cd.slice(),team:m.team.map(u=>({...u,
       arts:u.arts&&{...u.arts,counts:u.arts.counts.slice(),cd:[...u.arts.cd]}}))};
 }
-function recordActions(m:Match,history:History){
+function recordActions(m:RoundMatch,history:History){
   let before=actionView(m);
   function frame(kind:Action,slot:number,cast?:Cast,stopped=false,technique?:Technique,chargeMove?:ChargeMove,legendName?:string,burstSlot?:number){
     const view=actionView(m),boss=kind==='boss';
@@ -171,7 +171,7 @@ function recordActions(m:Match,history:History){
       const taken=u.taken-old.taken;
       return {id:u.id,role:u.role,hp:u.hp,cast:owner&&entry.cast,
         ...(owner&&u.id>=0&&{skill:entry.skill,spell:entry.spell,name:entry.name}),
-        damage:u.dealt-old.dealt,taken,hit:kind==='heavy'?old.hp>0:kind==='burst'?entry.burstHit:boss&&entry.hit,
+        damage:u.dealt-old.dealt,taken,hit:kind==='heavy'?old.hp>0:kind==='burst'?entry.burstHit:boss&&(m[expeditionScene]?!!(m[expeditionScene].targets&(1<<i)):entry.hit),
         heal:Math.max(0,u.hp+taken+(owner?cast?.cost??0:0)-old.hp),healed:u.healed-old.healed,
         shield:u.guard>old.guard,fall:old.hp>0&&!u.hp,revive:!old.revived&&u.revived};
     });
@@ -184,7 +184,15 @@ function recordActions(m:Match,history:History){
     return result;
   }
   const steps:ReturnType<typeof frame>[]=[];
-  return {steps,add:(...args:Parameters<typeof frame>)=>steps.push(frame(...args))};
+  function station(scene:DuoScene){
+    const targets=scene.targets;
+    if(!targets&&before.hp===m.hp&&before.shield===m.shield&&
+      m.team.every((u,i)=>u.hp===before.team[i]!.hp&&u.guard===before.team[i]!.guard))return;
+    const log=m.logs.length>before.logs.length?m.logs[0]?.split(' · ')[0]:'';
+    const name=scene.impact||log||(m.team.some((u,i)=>u.hp>before.team[i]!.hp)?'回复':'护盾');
+    steps.push(frame(targets?'boss':'status',-1,undefined,false,undefined,undefined,name,targets?targets&1?0:1:-1));
+  }
+  return {steps,station,add:(...args:Parameters<typeof frame>)=>steps.push(frame(...args))};
 }
 function receive(m:RoundMatch,v:Unit,t:number,strike:number,direct:boolean,beforeHero:boolean,extra=0,check?:HuntCheck){
   const divinity=v.id<0?(m.magic??m.archived)?.divinity:undefined;
@@ -287,7 +295,7 @@ function actInOrder(G:World,s:Character,m:RoundMatch,z:number,t:number,history:H
   if(omens?.halfDue&&!fixedSpecial(m,t))interrupt();
   const allies=alive(m),prior=legacyParty(m);
   const ids=m.team.map(u=>u.id);
-  const order=duo?orderBySpeed(100,ids):sorted||history.siege?raidOrder(m.kind,m.target,ids):undefined;
+  const order=sorted||history.siege?raidOrder(m.kind,m.target,ids):undefined;
   const slots=order?order.filter(a=>duo||sorted||a.slot>=0).map(a=>a.slot):m.team.map((_,i)=>i);
   // An ally already down at the opening of this round cannot gain a turn
   // from a revive. A late seal affects the next enemy action, never the last.
@@ -334,7 +342,12 @@ function actInOrder(G:World,s:Character,m:RoundMatch,z:number,t:number,history:H
         }
       }
     }
-    if(duo){duo.attack(defense,stop,aura);afterBoss=true;return}
+    if(duo){
+      duo.targets=0;duo.impact='';
+      duo.attack(defense,stop,aura);
+      frames?.add('boss',-1,undefined,stop,undefined,undefined,stop?'封招':'普攻',stop?-1:0);
+      afterBoss=true;return;
+    }
     const blocked=stop||m.combo;
     if(cue){
       chargeMove=impact(m,cue,blocked,!!resisted);
@@ -666,15 +679,15 @@ function retaliate(m:Match,z:number,t:number,aura:number,protector:Unit|undefine
   if(strong&&z>=0)write(m,bosses[z]![2]+(action?' · 本轮合计损血 ':' · 伤害 ')+total);
 }
 
-export function resolveRound(G:World,s:Character,m:Match,capture=false){
-  const cue=preview(m);
-  const target=raidFor(m),boss=target?.family==='siege'?undefined:target;
+export function resolveRound(G:World,s:Character,m:RoundMatch,capture=false){
+  const duo=m[expeditionScene],cue=duo?undefined:preview(m);
+  const target=raidFor(m),boss=target?.family==='siege'||target?.family==='duo'?undefined:target;
   const log=(msg:string)=>write(m,msg);
   const t=++m.turn,z=boss?.family==='world'?boss.id:-1;
   if(m.formation===0&&t>1&&t%3===1){m.shield=Math.round(m.max*.14);write(m,'玄壁重铸')}
   const check=boss?.openRound(m,log);
   const start=m.hp,phase=m.phase,history=snapshot(m,target);
-  m.combo=m.charge>=3;m.event=0;
+  m.combo=(!duo||m.team.length>1)&&m.charge>=3;m.event=0;
   // Only a move already announced on the previous turn may resolve.
   // Natural surges have priority. A burst crossing both gates queues both.
   const q=m.moves,armed=modernBreak(m)?(cue?.kind==='health'?chargedMove(m):undefined):
@@ -683,7 +696,11 @@ export function resolveRound(G:World,s:Character,m:Match,capture=false){
   const prior=q?.reached??0;
   const before=m.teamDamage;
   const frames=capture&&target&&m.rules===raidFormat.rules?recordActions(m,history):undefined;
-  const {stop,cast,technique,chargeMove}=actInOrder(G,s,m,z,t,history,cue,armed,check,frames);
+  if(duo){duo.beforeTurn(t,history);frames?.station(duo)}
+  const {stop,cast,technique,chargeMove}=duo&&(!m.hp||duo.fallen())?
+    {stop:false,cast:undefined,technique:undefined,chargeMove:undefined}:
+    actInOrder(G,s,m,z,t,history,cue,armed,check,frames);
+  if(duo){duo.afterTurn(t);frames?.station(duo)}
   if(before!==undefined)boss?.afterActions?.(m,history,before,stop,log);
   // Update the last real action instead of playing an extra boss animation.
   const last=frames?.steps[frames.steps.length-1];
@@ -701,8 +718,8 @@ export function resolveRound(G:World,s:Character,m:Match,capture=false){
   if(m.weaken)m.weaken--;
   const stolen=signatureBreak(m)&&z===5&&m.legend!.omens!.records.some(r=>r.round===t&&!r.broken);
   if(!stolen&&(armed?.effect!=='delay'||!technique||technique.blocked))m.charge=Math.min(3,m.charge+1);
-  write(m,(stop?'封招成功 · ':'')+'敌方气血 '+(m.hp>start?'+':'−')+Math.abs(start-m.hp));
-  const finished=!m.hp||!alive(m).length||t>=m.cap;
+  if(!duo)write(m,(stop?'封招成功 · ':'')+'敌方气血 '+(m.hp>start?'+':'−')+Math.abs(start-m.hp));
+  const finished=!m.hp||(duo?duo.fallen():!alive(m).length)||t>=m.cap;
   boss?.closeRound?.(m,check,finished,log);
   if(last&&boss?.closeRound)last.view=actionView(m);
   if(q&&q.reached>prior&&!finished){
@@ -738,4 +755,4 @@ export function resolveRound(G:World,s:Character,m:Match,capture=false){
 }
 export type RoundEvent=ReturnType<typeof resolveRound>;
 
-export {actInOrder,hit,heal,receive,rescueHero,snapshot};
+export {hit,heal,receive,rescueHero,snapshot};

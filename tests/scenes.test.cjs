@@ -5,7 +5,7 @@ const fs=require('node:fs'),vm=require('node:vm'),path=require('node:path');
 const base=path.resolve(process.env.GAME_DIST||path.join(__dirname,'..'));
 const G=require(path.join(base,'world.js')),B=G.Bonds;
 const read=f=>fs.readFileSync(path.join(base,f),'utf8');
-function setup(fps=60,active,speed=3,withSound=false,partySize=5,{eco=false,reduced=false}={}){
+function setup(fps=60,active,speed=3,withSound=false,partySize=5,{eco=false,reduced=false,voyage=false}={}){
   const start=1700000000000;
   const s=G.fresh(start,()=>.4);
   G.chooseRole(s,'male','行舟');s.lv=80;s.auto=false;s.speed=speed;s.reduced=reduced;
@@ -18,6 +18,7 @@ function setup(fps=60,active,speed=3,withSound=false,partySize=5,{eco=false,redu
   for(const i of [0,2,5,8].slice(0,partySize-1)){
     B.meet(s,i);Object.assign(s.bonds.people[i],{points:255,chapter:3});B.join(s,i);
   }
+  if(voyage)s.clears[1]=1
   const main='yunxiu.save.v3',storage={[main]:JSON.stringify(s)};
   const {document,Event}=parseHTML(read('index.html'));
   const get=q=>document.querySelector(q);
@@ -59,7 +60,7 @@ function setup(fps=60,active,speed=3,withSound=false,partySize=5,{eco=false,redu
       worldCombat:(e,o)=>audio.rounds.push([e,o])
     })};
   }
-  for(const f of ['motion','landscape','battle','elements','alliance','journey','alchemy','friends'])load(f);
+  for(const f of ['motion','landscape','battle','elements','alliance','journey','alchemy','duo-ui','friends'])load(f);
   if(withSound){load('combat-fx');load('presentation')}
   load('game');
   const ctrl=window.YunBattle;ctrl.select('native');
@@ -70,7 +71,7 @@ function setup(fps=60,active,speed=3,withSound=false,partySize=5,{eco=false,redu
     const el=get('#popup')?.open?get('#popup '+q):get(q);
     assert.ok(el&&!el.disabled,q);el.dispatchEvent(new Event('click',{bubbles:true}));
   };
-  click('#nav-party');click('page',4);
+  click('#nav-party');if(voyage)click('duo');else click('page',4);
   let next=step;
   if(!withSound)window.YunScenery.start(()=>({view:'bonds',state:s,settings,reduced,paused:false,modal:''}));
   const events=[];
@@ -444,4 +445,38 @@ test('最后一次出手播完才显示战报，同时只结算一次',()=>{
   assert.deepEqual(t.state().bonds.raid,m.raid);
   assert.equal(t.state().bonds.medals,m.medals);
   assert.equal(t.audio.rounds.filter(([a])=>a.finished).length,1);
+});
+
+for(const dots of [false,true])test('十境同游 · 共用多人画布、技能与音乐，跨站自动播放且回放不结算 '+(dots?'点阵':'原画'),()=>{
+  const t=setup(60,[3,5,17],1,true,2,{voyage:true});
+  const {settings,get,click,scene,tick,audio,events,state}=t;
+  settings.dots=dots;
+  click('duo-zone',0);click('duo-depart');
+  const first=scene(),record=state().duo.voyages.recent[0];
+  assert.ok(first&&first.scene==='十境同游'&&get('.duoField .partySky'));
+  assert.equal(audio.views.at(-1),'duo');
+  tick(705);
+  waitUntil(t,()=>audio.rounds.length>0);
+  assert.equal(audio.rounds.length,1);assert.ok(audio.rounds[0][1].voyage);
+  assert.equal(events[0].steps[0].kind,audio.rounds[0][0].kind);
+  assert.ok(get('.duoMessage').textContent);
+  click('duo-faster');assert.equal(scene(),first);
+  let overlay=false;
+  for(let i=0;i<950&&get('.duoTheatre');i++){
+    tick(40);
+    if(get('.duoField canvas.yElements:not([hidden])'))overlay=true;
+  }
+  assert.ok(!get('.duoTheatre'));assert.ok(!scene());assert.ok(!first.sky.isConnected);
+  assert.equal(audio.views.at(-1),'bonds');
+  assert.ok(overlay);assert.ok(audio.rounds.some(([e,o])=>o.fast&&e.kind==='boss'));
+  assert.equal(events.length,record.history.actions.filter(Boolean).length);
+  assert.equal(audio.rounds.length,events.reduce((n,e)=>n+e.steps.length,0));
+  assert.ok(!state().bonds.raid);
+  click('duo-play',0);tick(320);click('duo-skip');
+  assert.equal(audio.views.at(-1),'bonds');assert.ok(!scene());
+  const count=audio.rounds.length;
+  tick(1200);assert.equal(audio.rounds.length,count);
+  assert.deepEqual(state().duo.voyages.recent,[record]);
+  click('duo-play',0);tick(300);click('[data-a=home]');
+  assert.ok(!scene());assert.equal(audio.views.at(-1),'home');
 });

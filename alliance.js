@@ -240,7 +240,8 @@ root.YunAlliance=function(node,m,sex,bench=false,readActor,onAction,watch){
     if(!a?.cast||a.id<0)return;
     return a.skill===2?heritage[root.Yun.spells[a.spell].school]:signatures[a.id];
   }
-  const encounter=B.raidFor(m),spar=m.kind===3,hunt=encounter?.family==='star',zone=spar?0:[0,7,2,3,6,5,9,4,0][m.target];
+  const encounter=B.raidFor(m),spar=m.kind===3,hunt=encounter?.family==='star',duo=encounter?.family==='duo';
+  const zone=duo?m.target:spar?0:[0,7,2,3,6,5,9,4,0][m.target];
   const raid=!bench&&B.raidStage(m);
   const places=m.team.length===1?[[161,292,244]]:m.team.length<=3?
     [[235,282,194],[87,181,137],[100,326,154]]:[[289,256,165],[73,166,129],[193,160,127],[70,321,144],[192,331,143]];
@@ -255,7 +256,7 @@ root.YunAlliance=function(node,m,sex,bench=false,readActor,onAction,watch){
     arranged=true;height=h;stageRatio=360/h;tall=f.w<1.15*f.h;
     const slots=(tall?upright:wide)[Math.max(0,m.team.length-2)];
     for(const [j,p] of places.entries()){
-      const [x,y,size]=slots[j];
+      const [x,y,size]=m.team.length===1?(tall?[.5,.92,198]:[.252,.82,198]):slots[j];
       p[0]=720*x;p[1]=height*y;p[2]=Math.min(size,height*(tall?.201:.417));
     }
     order.sort((a,b)=>places[a][1]-places[b][1]);
@@ -301,7 +302,16 @@ root.YunAlliance=function(node,m,sex,bench=false,readActor,onAction,watch){
     };
     const boss=()=>sheet('bonds/b'+m.target,3),lead=()=>sheet(hero,4);
     let oldBoss,oldLead;
-    if(hunt)enemy=sheet('bonds/star'+m.target,3);
+    if(duo){
+      // The raid stage draws the actual local monster, including its two
+      // action poses, instead of using a world boss with the same number.
+      const tile=art.dotEnemy(m.mob),deck=art.monsterDeck(m.mob),pos=m.mob%4;
+      art.warm(sex==='female',false,zone,m.mob,pixel);
+      let idle,action;
+      const normal=i=>(i&&(action??=sheet('duel'+deck,8,false,pos*2))(i-1))||
+        (idle??=sheet('legends'+deck,4,false,pos))(0);
+      enemy=pixel&&tile?sheet(tile.name,tile.cols,false,tile.start,normal):normal;
+    }else if(hunt)enemy=sheet('bonds/star'+m.target,3);
     else if(!spar&&m.target===8){
       // Reuse the game's three wolf poses in both visual styles.
       const idle=sheet('legends8',4,false,3),action=sheet('duel8',8,false,6);
@@ -411,7 +421,7 @@ root.YunAlliance=function(node,m,sex,bench=false,readActor,onAction,watch){
   function counterStrike(x,y,size,ex,ey,p,hue,small){
     const q=unit((p-.425)/.23),flight=sin(q*pi),r=wave(p,.57,.965);
     if(!flight&&!r)return;
-    const form=counterForms[m.target],angle=Math.atan2(y-ey,x-ex);
+    const form=duo?['vine','ice','wing','seal','slice','spark','ice','impact','wing','bolt'][zone]:counterForms[m.target],angle=Math.atan2(y-ey,x-ex);
     const u=ex+(x-ex)*q,v=ey+(y-ey)*q;
     if(flight>.005){
       beam('trace',hue,ex,ey,u,v,small?44:65,flight*.65);
@@ -512,7 +522,7 @@ root.YunAlliance=function(node,m,sex,bench=false,readActor,onAction,watch){
     for(const badge of badges)badge.hidden=true;
     featured=data.actors[data.focus]?.skill===2?data.focus:data.actors.findIndex(a=>a.skill===2);
     const boss=isEnemy(data),short=data.kind==='status'||data.kind==='frozen';
-    if(raid)fast=false;
+    if(raid&&!duo)fast=false;
     let duration=motion.duration(fast?3:1,false,true);
     if(raid&&watch?.active&&data.kind){
       duration=spectate.duration(data,m.kind,watch);
@@ -522,6 +532,7 @@ root.YunAlliance=function(node,m,sex,bench=false,readActor,onAction,watch){
     else if(short)duration=340;
     else if(data.kind)duration=data.combo||data.arts||data.defeated?625:485;
     if(isBurst(data)&&!watch?.active)duration=data.kind==='heavy'?950:1250;
+    if(duo&&fast)duration/=3;
     event={...data,fast,at:t,duration,critical:data.combo,focusShot:!!(watch?.active&&duration>=800)};
     if(data.kind){
       // Counters and damage over time are credited to an actor but never
@@ -555,7 +566,7 @@ root.YunAlliance=function(node,m,sex,bench=false,readActor,onAction,watch){
     }
   }
   const room={
-    sky,bench,scene:bench?'试阵':sceneNames[m.kind],dirty:true,paused:false,fast:false,sleeping:false,
+    sky,bench,scene:bench?'试阵':duo?encounter.title:sceneNames[m.kind],dirty:true,paused:false,fast:false,sleeping:false,
     // Static renderers can sleep between the wind-up, impact and next cast.
     get nextFrameAt(){
       return sequence?event.at+event.duration*(event.state===event.before?event.contact:1):Infinity;
@@ -610,7 +621,7 @@ root.YunAlliance=function(node,m,sex,bench=false,readActor,onAction,watch){
     const o=f.settings,still=o.eco||f.reduced;
     if(raid){
       arrange(f);
-      if(!sequence&&planTurn!==m.turn){planned=B.preview(m);planTurn=m.turn}
+      if(!duo&&!sequence&&planTurn!==m.turn){planned=B.preview(m);planTurn=m.turn}
     }
     dots=!!o.dots;
     if(styleKey!==Number(dots)+2*Number(tall))bind(dots);
@@ -636,7 +647,7 @@ root.YunAlliance=function(node,m,sex,bench=false,readActor,onAction,watch){
     const entry=raid&&!m.turn&&!still?unit(((pausedAt??f.now)-entrance-suspendedMs)/645):1;
     const land=wave(entry,.51,1);
     const t=still?0:f.time,fx=(o.particles??1)*(fast?.55:1);
-    const outgoing=!sequence||attackStep||combo||cue.kind==='status';
+    const outgoing=!sequence||attackStep||combo||cue.kind==='status'&&(!duo||cue.damage||cue.shieldLoss);
     const impact=outgoing?wave(p,.229,.478):0,counter=reply?wave(p,.495,.852):0,recoil=reply?wave(p,.595,.885):0;
     const star=technique(cue?.actors[cue.focus]);
     const hue=combo?8:star?star[1]:m.team[cue?.focus||0].role;
@@ -655,7 +666,7 @@ root.YunAlliance=function(node,m,sex,bench=false,readActor,onAction,watch){
     const ey=(raid?base+side*.46-(1-entry)**3*side*.31+land*6+counter*(tall?43:15)-impact*11:288)
       +(still?0:cos(t*2)*2)+25*fall;
     const bx=ex,by=ey-side*.46,sx=raid?bx:490,sy=raid?by:165;
-    const skin=hunt?[5,2,8,6,3,1,4][m.target]:raid?bossHue[m.target]:spar?B.roster[m.target].role:spirit[m.target];
+    const skin=duo?[2,3,10,4,1,0,3,4,10,1][zone]:hunt?[5,2,8,6,3,1,4][m.target]:raid?bossHue[m.target]:spar?B.roster[m.target].role:spirit[m.target];
     const attack=reply&&p>=.514&&p<.81;
     const pose=attack?(spar?(p<.588?2:3):1):impact>.1||fall>0?(spar?5:2):0;
     // Follow the resolved phase, including revivals and multi-threshold hits.
@@ -814,8 +825,8 @@ root.YunAlliance=function(node,m,sex,bench=false,readActor,onAction,watch){
       const prefix=move?.blocked?(raid?'打断 · ':'破招 · '):move?.resisted?'抗封减半 · ':move?.empty?'落空 · ':'';
       const name=move&&p>.49?prefix+move.name:
         bossStep&&cue.legendName&&p>.49?cue.legendName:
-        cue.kind==='status'?'持续伤害':cue.kind==='frozen'?'冰封 · 无法行动':
-        returning?(spar?B.roster[m.target].skill:hunt?B.huntMove({...m,...cue.before},cue.turn??m.turn):m.turn%3===0?B.bosses[m.target][2]:''):
+        cue.kind==='status'?cue.legendName||'持续伤害':cue.kind==='frozen'?'冰封 · 无法行动':
+        returning?(duo?cue.legendName||'普攻':spar?B.roster[m.target].skill:hunt?B.huntMove({...m,...cue.before},cue.turn??m.turn):m.turn%3===0?B.bosses[m.target][2]:''):
         tag&&label?label+' · '+tag:tag||label;
       if(name&&!(raid&&!tall&&tell))caption(0,name,360,raid?height*.085:30,move&&p>.49?(move.blocked?'#baffdd':'#ffcf9b'):combo?'#ffe8a3':'#fff2cd',
         returning||(move||cue.legendName)&&p>.49?wave(p,.49,.985):wave(p,0,.52));
@@ -868,6 +879,7 @@ root.YunAlliance=function(node,m,sex,bench=false,readActor,onAction,watch){
   if(raid)release.clock=()=>(suspendedAt??now())-suspendedMs;
   // The low-frequency UI pulse also advances still/eco scenes.
   release.advance=advance;
+  if(duo)release.ready=()=>!!enemy&&!missing&&bgReady;
   release.controls=(pause,fast)=>{
     room.fast=fast;
     if(pause===room.paused)return;

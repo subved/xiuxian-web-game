@@ -1,7 +1,7 @@
 /* All companions are local story characters. Only numeric IDs enter the save. */
 (function(root){
 'use strict';
-function create({G,read,travelPanel,travelScene,markSection,allyNeeds,btn,popup,close,notify,safe,n,openView,save,key,active,returnTower,onWorldRound,onAllyRite,cultivate,fxPrefs,wallAudio}){
+function create({G,read,travelPanel,travelScene,markSection,allyNeeds,btn,popup,close,notify,safe,n,openView,save,key,active,returnTower,onWorldRound,syncSound,onAllyRite,cultivate,fxPrefs,wallAudio}){
   const B=G.Bonds,N=B.roster,box=document.getElementById('sheet');
   const base=(document.documentElement.dataset.edition==='pixi'?'../':'')+'art/bonds/';
   const data=()=>B.bonds(read()),get=i=>data().people[i];
@@ -1774,7 +1774,8 @@ function create({G,read,travelPanel,travelScene,markSection,allyNeeds,btn,popup,
   const extraTitle=(step,m)=>step.kind==='heavy'?(B.signatureBreak(m)?'专属技能':'未破重击'):'半血绝招';
   function actionName(step,m){
     if(step.kind==='combo')return B.comboName(m,read())+' · 合击';
-    if(step.kind==='status')return '持续伤害';
+    if(step.kind==='status')return step.legendName||'持续伤害';
+    if(step.kind==='boss'&&m.kind===B.voyageKind)return step.legendName||'普攻';
     if(extraHit(step))return extraTitle(step,m)+' · '+step.legendName;
     if(step.kind==='boss'&&starRaid(m))return '首领 · '+(B.huntMove({...m,...step.before},step.turn)||'普攻');
     if(step.kind==='boss')return '首领 · '+(step.chargeMove?.name||step.legendName||
@@ -2113,7 +2114,7 @@ function create({G,read,travelPanel,travelScene,markSection,allyNeeds,btn,popup,
   }
   let updateFight;
   const duo=root.YunDuoUI?.create({G,read,act,card,row,tip,tray,bar,heading,thumb,face,safe,n,notify,save,travelScene,
-    navigate:nav,refresh:(reset=false)=>{changed=true;draw(reset)},box,person,fxPrefs});
+    raidShell,actionName,actionEffect,onWorldRound,syncSound,navigate:nav,refresh:(reset=false)=>{changed=true;draw(reset)},box,person,fxPrefs});
 
   // Preserve the encounter destination through party edits and friend visits.
   let teamFrom=null,fromInvite=false;
@@ -2161,6 +2162,7 @@ function create({G,read,travelPanel,travelScene,markSection,allyNeeds,btn,popup,
     if(page===7&&stage&&m===owner&&stage.isConnected){
       updateFight(playing?.current||m);return;
     }
+    if(!reset&&page===11&&duo?.presenting()&&box.querySelector('.duoTheatre'))return;
     const scroller=()=>box.querySelector('.yWorldScroll,.yStarScroll')||box.querySelector('.travelBody')||box;
     const scroll=reset?0:scroller().scrollTop;
     // Keep each open preview during party edits, but start closed on a new page or target.
@@ -2171,7 +2173,7 @@ function create({G,read,travelPanel,travelScene,markSection,allyNeeds,btn,popup,
       ()=>wall?.render()??tip('守城画卷尚未载入，请刷新页面。'),
       ()=>duo?.render()??tip('行卷尚未载入，请刷新页面。')][page]();
     const topic=['bonds','bonds','partner','party','boss',tab===3?'partner':'bonds',null,null,'hunt','party','wall','duo'][page];
-    const full=page===7&&raidStage(m)||page===10&&wall?.presenting();
+    const full=page===7&&raidStage(m)||page===10&&wall?.presenting()||page===11&&duo?.presenting();
     if(page===7&&stage)leave();
     box.classList.toggle('yBossScreen',full);
     const arenaTab=B.raidFor(m)?.tab??(m?.kind===3?'album':'team');
@@ -2180,6 +2182,7 @@ function create({G,read,travelPanel,travelScene,markSection,allyNeeds,btn,popup,
     markSection(combat?'party':'bonds',!full);
     const back=fromInvite&&!combat?act('backInvite','‹ 返回仙盟邀请',0,'yBackInvite'):'';
     box.innerHTML=full?body:travelPanel(key,back+storyBanner()+body,topic,combat?0:unread(),page===7);
+    if(page===11&&full)duo.mount();
     if(folds?.size)for(const item of box.querySelectorAll('details[data-fold]')){
       if(folds.has(item.dataset.fold))item.setAttribute('open','');
     }
@@ -2584,7 +2587,7 @@ function create({G,read,travelPanel,travelScene,markSection,allyNeeds,btn,popup,
   }
   const wall=root.YunWallUI?.({G,raidShell,read,btn,notify,safe,n,save,fxPrefs,wallAudio,thumb,team:()=>nav(3),hub:()=>nav(9),
     resume:()=>nav(7),refresh:(reset=false)=>{changed=true;draw(reset)},active:()=>page===10&&active()});
-  return {unread,start,home,worldHome,watchingWorld,handle,draw,leave,pulse,bamboo,showArrival,showAllyBreakthrough,wallPending,watchingWall:()=>page===10&&wall?.presenting()};
+  return {unread,start,home,worldHome,watchingWorld,handle,draw,leave,pulse,bamboo,showArrival,showAllyBreakthrough,wallPending,watchingDuo:()=>page===11&&duo?.presenting(),watchingWall:()=>page===10&&wall?.presenting()};
 }
 root.YunFriends={create};
 })(window);

@@ -51,11 +51,15 @@ export function createMatch(s:Character,kind:number,target:number,team:Unit[],ma
   const art=s.active[0]??-1;
   return {rules:65,magic,kind,target,when:bossDay(s),turn:0,cap:10,team,hp:0,max:0,power:0,
     shield:0,minions:0,poison:0,burn:0,charge:0,weaken:0,phase:0,logs:[],status:0,earned:0,first:false,
-    auto:true,focus:0,tactic:0,pair,pet:magic.kit!.pet,artifact:s.paths.artifact,combo:false,
+    auto:true,focus:0,tactic:0,pair,pet:magic.kit?.pet??0,artifact:s.paths.artifact,combo:false,
     art,mastery:art<0?0:s.known[art]!,ward,event:0};
 }
 export function openRaid(G:World,s:Character,m:Match,boss:RaidTarget,drill=false){
   m.rules=raidFormat.rules;m.cap=boss.cap;
+  if(boss.family==='duo'){
+    m.teamDamage=0;m.bossState={initiative:true};m.drill=true;
+    return; // Per-station attributes and the win condition belong to the itinerary.
+  }
   if(boss.family==='siege'){
     // The active wave/camp sets the HP budget. It has no single-boss
     // charge gates, personal challenge debit or daily damage reward.
@@ -75,6 +79,9 @@ export function openRaid(G:World,s:Character,m:Match,boss:RaidTarget,drill=false
 export type Exchange=(front:Match)=>RoundEvent|undefined;
 interface Battle {
   settle:()=>void;
+  // A precomputed itinerary publishes its rounds without pausing for playback.
+  drain?:boolean;
+  capture?:boolean;
   publish?:(event:RoundEvent)=>void;
   // Multi-front objectives can replace targets and determine victory after
   // all exchanges and environmental effects have resolved, once per turn.
@@ -92,7 +99,7 @@ export function advanceRaid(G:World,s:Character,lead:Match,battle:Battle){
       // Even an empty gate must receive the current wave and siege damage.
       if(battle.objective&&!front.team.some(u=>u.hp>0)){front.turn=t;return}
       if(front.teamDamage===undefined&&raidFor(front))front.teamDamage=damageTotal(front);
-      return resolveRound(G,s,front,!!battle.publish);
+      return resolveRound(G,s,front,battle.capture??!!battle.publish);
     };
     const event=battle.objective?undefined:exchange(lead);
     const finished=battle.objective?battle.objective(t,exchange):event!.finished;
@@ -100,6 +107,7 @@ export function advanceRaid(G:World,s:Character,lead:Match,battle:Battle){
     if(finished||t===lead.cap)battle.settle();
     else if(battle.objective)continue;
     if(event)battle.publish?.(event);
+    if(!finished&&battle.drain&&t<lead.cap)continue;
     return true;
   }while(true);
 }

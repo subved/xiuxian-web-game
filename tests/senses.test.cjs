@@ -107,6 +107,7 @@ test('八种场景配乐的谱面、循环时长和选曲条件',()=>{
   }
   const s=G.fresh(0,()=>.5);
   assert.equal(sceneFor(s,'home'),'arrival');G.chooseRole(s,'female');
+  assert.equal(sceneFor(s,'duo'),'boss');
   assert.equal(sceneFor(s,'wall'),'boss');assert.equal(sceneFor(s,'home'),'home');assert.equal(sceneFor(s,'sect'),'study');
   s.run={z:0};assert.equal(sceneFor(s,'zones'),'travel');assert.equal(sceneFor(s,'zones',true),'boss');
   s.run.z=7;assert.equal(sceneFor(s,'zones'),'abyss');
@@ -210,6 +211,13 @@ test('声音只能在交互后启动，隐藏、静音和长时间挂机时音�
   bus.sync({...fight,view:'home'});assert.equal(bus.info().playing,'home');assert.equal(deck().gain.value,1);
   // World encounters remain audible with a muted background dungeon, even
   // before the 2.4 second repeat grace period. Menu navigation restores study.
+  const duo={...fight,view:'duo'};
+  bus.sync(duo);assert.equal(bus.info().playing,'boss');assert.equal(deck().gain.value,1);
+  const beforeWave=sources.length;
+  bus.worldCombat({kind:'boss',legendName:'雷击',contact:.46,actors:[{hit:true,taken:6},{hit:true,taken:9}]},
+    {voyage:true,seconds:.59,target:9});
+  assert.equal(sources.length,beforeWave+2);
+  context.currentTime+=2;
   const world={...fight,view:'world'};
   bus.sync(world);assert.equal(bus.info().playing,'boss');assert.equal(deck().gain.value,1);
   assert.equal(bus.info().dungeonMuted,false);

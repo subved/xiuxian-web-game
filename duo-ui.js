@@ -25,7 +25,7 @@ function create(ui){
     if(to==='atlas'&&Number.isInteger(opts.buddy))A.handle(read(),'person',opts.buddy);
   }
   function start(id){owner=read().created;handle('tab',tabs[id]?id:0)}
-  function leave(){view='';opened=undefined;draft=null;part='';tab='run'}
+  function leave(){clearStage();field=sequence=undefined;view='';opened=undefined;draft=null;part='';tab='run'}
   function ctx(key){
     return {...ui,go,bridgeLetter,act:(k,...args)=>btn(key+'-'+k,...args)};
   }
@@ -244,41 +244,124 @@ function create(ui){
     const frame=(tile.start??0)+c,row=tile.row??Math.floor(frame/cols);
     return `<i aria-hidden="true" class="duoSprite ${cls}" style="background-image:url(&quot;${safe(url)}&quot;);background-size:${cols*100}% ${rows*100}%;background-position:${100*(frame%cols)/(cols-1)}% ${rows===1?0:100*row/(rows-1)}%"></i>`;
   }
-  function frameContent(s){
-    const r=opened.entry,o=r.o,z=o.z,f=opened.frames[index],sc=root.YunScenery;
-    const long=o.mode==='expedition',mob=G.zones[z].mobs;
-    const boss=long?f.node>=10:o.mode!=='escort'||f.node===3;
-    const monster=mob[boss?mob.length-1:Math.min(mob.length-2,f.node-1)];
-    const style=f.turn?'fighting':'resting';
-    const sprite=(id,cls,k)=>actor(sc?.dotActor(id),cls,f.turn&&f.casts?.[k]?1:0);
-    const title=f.turn?f.name:f.log[0];
-    return `<div class="duoTracker"><b>${lineTitle(f)}</b>${long?'<span>'+f.tickets+' 票</span>':''}</div>
-      <div class="duoArena ${style}" style="${travelScene(z)}">
-        <span class="duoSky">${long?(f.chase&&f.node<=5?'追旗在身':'无追旗')+'　·　断索 '+f.rope+'%　·　'+hazards[r.haz]:modes[o.mode]}</span>
-        ${f.turn?'<div class="duoEnemy">'+safe(title)+'　'+n(f.enemy)+(f.shield?' ＋盾 '+n(f.shield):'')+bar(100*f.enemy/f.total)+'</div>':'<strong>'+safe(f.name)+'</strong>'}
-        ${sprite(Number(r.sex==='female'),'hero',0)}${o.id<0?'':sprite(o.id+2,'companion',1)}
-        ${f.turn?actor(sc?.dotEnemy(monster),'enemy'+(boss?' lord':''))+'<i class="duoStroke"></i>':''}
-       </div>
-      <div class="duoHP">${f.hp.map((v,i)=>`<div><b>${i?person(o.id):'主角'} ${Math.round(v/f.max[i]*100)}%</b>${bar(v/f.max[i]*100)}<small>${n(v)}${f.guard[i]?'　盾 '+n(f.guard[i]):''}</small></div>`).join('')}</div>
-      <div class="duoHolding">${names(f.cards)||'　'}</div>
-      <div class="duoMessage">${safe(f.log.join(' · ')||'两人并肩，静候敌招。')}</div>`;
+  // A replay owns only a scene, never a second simulation or a live raid.
+  let sequence,room,match,round,field,readyBy,waiting=false;
+  const clock=()=>room?.clock?.()??performance.now();
+  const speedLabel=()=>speed===1?'加速 ×3':'恢复常速';
+  function clearStage(){
+    room?.();room=match=round=undefined;waiting=false;
+  }
+  function closeFilm(){
+    clearStage();field=sequence=undefined;view='report';ui.syncSound?.();refresh(true);
   }
   function play(){
-    return `<section class="duoTheatre${ui.fxPrefs()?.reduced?' still':''}"><div class="duoFrame">${frameContent(read())}</div>${tray(btn('faster',speed===1?'加速 ×3':'恢复常速')+btn('skip','查看结果',0,'main'))}</section>`;
+    const r=opened.entry;
+    return ui.raidShell({family:'duo',title:'十境同游'},btn('faster',speedLabel()),nav=>`
+      <div class="yRaidHead">${nav}<div class="duoTracker"></div>
+        ${bar(100,'yGates')}<div class="yHealth"><strong>${safe(G.zones[r.o.z].name)}</strong><b class="duoFoe"></b></div>
+      </div>
+      <div id="allianceStage" class="yStage duoField" role="img"></div>
+      <div class="duoPanel">
+        <div class="duoMessage"></div>
+        <div class="duoHP">${opened.frames[index].max.map((_,i)=>`<div><b>${i?person(r.o.id):'主角'}</b><small></small>${bar(100)}</div>`).join('')}</div>
+        <div class="duoActions"><div class="duoHolding"></div>${btn('skip','查看结果',0,'main')}</div>
+      </div>`,' duoTheatre'+(ui.fxPrefs()?.reduced?' still':''));
   }
   function runFilm(which=0,from=0){
-    high=which===1?moments(opened.frames):null;index=high?high[0]:from;view='play';
-    until=performance.now()+delay();
+    high=which===1;
+    sequence=B.raidTimeline(high?moments(opened.frames):opened.frames.map((_,i)=>i),high?0:from);
+    index=sequence.current;view='play';
   }
-  function delay(){return (high?2350:opened.frames[index].turn?1000:1650)/speed}
+  function monster(o,f){
+    const mobs=G.zones[o.z].mobs;
+    const boss=o.mode==='expedition'?f.node===10:o.mode!=='escort'||f.node===3;
+    return {mob:mobs[boss?mobs.length-1:Math.min(mobs.length-2,f.node-1)],boss};
+  }
+  function poster(o,f){
+    const {mob,boss}=monster(o,f),sc=root.YunScenery;
+    const sprite=(id,cls,k)=>actor(sc?.dotActor(id),cls,f.turn&&f.casts?.[k]?1:0);
+    const caption=f.turn?f.name:names(f.options)||f.name;
+    return `<div class="duoArena ${f.turn?'fighting':'resting'}" style="${travelScene(o.z)}">
+      <strong>${safe(caption)}</strong>
+      ${sprite(Number(opened.entry.sex==='female'),'hero',0)}${o.id<0?'':sprite(o.id+2,'companion',1)}
+      ${f.turn?actor(sc?.dotEnemy(mob),'enemy'+(boss?' lord':''))+'<i class="duoStroke"></i>':''}
+    </div>`;
+  }
+  function health(f,state){
+    const enemy=state?.hp??f.enemy,shield=state?.shield??f.shield;
+    box.querySelector('.duoFoe').textContent=f.turn?n(enemy)+' / '+n(f.total)+(shield?' ＋盾 '+n(shield):''):'途中休整';
+    box.querySelector('.yGates>i').style.width=(f.turn?100*enemy/f.total:100*f.node/10)+'%';
+    const cards=box.querySelectorAll('.duoHP>div');
+    f.max.forEach((max,i)=>{
+      const hp=state?.team[i].hp??f.hp[i],guard=state?.team[i].guard??f.guard[i];
+      cards[i].querySelector('small').textContent=n(hp)+(guard?' 盾 '+n(guard):'');
+      cards[i].querySelector('.yBar>i').style.width=Math.min(100,100*hp/max)+'%';
+    });
+  }
+  function present(step,state){
+    if(!match||view!=='play')return;
+    const f=opened.frames[index];
+    if(!step){
+      // Release the room only on the next UI pulse, outside compose().
+      Object.assign(match,round.steps.at(-1).view);
+      if(round.finished)match.status=match.won?1:2;
+      health(f);waiting=false;until=clock()+(round.finished?460:135)/speed;
+      return;
+    }
+    const start=state===step.before;
+    if(start)ui.onWorldRound?.(match,step,step.fast,false);
+    const title=ui.actionName(step,match),effect=start?'':ui.actionEffect(step,match);
+    box.querySelector('.duoMessage').textContent=title+(effect?'　'+effect:'');
+    health(f,state);
+  }
+  function beginFrame(){
+    const f=opened.frames[index],r=opened.entry,o=r.o;
+    const long=o.mode==='expedition';
+    box.querySelector('.duoTracker').innerHTML='<b>'+lineTitle(f)+'</b><span>'+(long?f.tickets+' 票':modes[o.mode])+'</span>';
+    box.querySelector('.duoHolding').textContent=names(f.cards)||(long?'断索 · '+hazards[r.haz]:modes[o.mode]);
+    field.setAttribute('aria-label',f.name+(f.turn?' · 第 '+f.turn+' 轮':''));
+    if(match&&match.node!==f.node)clearStage();
+    round=D.expandRound(G,r,f,index);
+    if(round&&root.YunBattle?.scenes&&root.YunAlliance){
+      const start=round.steps[0].before;
+      const opening=!room;
+      if(opening){
+        match={kind:B.voyageKind,target:o.z,rules:B.raidFormat.rules,pair:r.snapshot?.pair??-1,
+          node:f.node,mob:monster(o,f).mob,max:f.total,status:0,turn:0,...start};
+        room=root.YunAlliance(field,match,r.sex,false,read,present);
+        readyBy=clock()+2600;
+      }
+      if(room){
+        round.finished=opened.frames[index+1]?.node!==f.node;
+        Object.assign(match,start,{won:round.finished&&!f.enemy&&f.hp.every(Boolean)});
+        box.querySelector('.duoMessage').textContent=opening?'迎战 · '+f.name:'第 '+f.turn+' 轮';
+        health(f,start);
+        until=clock()+(opening?680:90)/speed;waiting=false;
+        return;
+      }
+    }
+    // Supply stops, old reports without an action track and static clients.
+    clearStage();
+    field.innerHTML=poster(o,f);
+    box.querySelector('.duoMessage').textContent=f.log.join(' · ')||f.name;
+    health(f);
+    until=clock()+(high?2350:f.turn?1200:1650)/speed;
+  }
+  function mount(){
+    clearStage();field=box.querySelector('.duoField');beginFrame();ui.syncSound?.();
+  }
   function pulse(){
     if(view!=='play')return false;
-    if(performance.now()<until)return true;
-    index=high?(high[high.indexOf(index)+1]??opened.frames.length):index+1;
-    if(index>=opened.frames.length){view='report';refresh(true);return true}
-    until=performance.now()+delay();
-    const stage=box.querySelector('.duoFrame');
-    if(stage)stage.innerHTML=frameContent(read());
+    room?.advance?.();
+    if(waiting||clock()<until)return true;
+    if(room&&round&&match.turn!==round.turn){
+      // Give cold sheets time to load before a one-hit victory. The limit
+      // lets a missing image fall back without blocking the report.
+      if(!match.turn&&room.ready&&!room.ready()&&clock()<readyBy)return true;
+      waiting=true;match.turn=round.turn;
+      root.YunBattle.scenes.publish(round,speed===3);
+    }else if(sequence.last)closeFilm();
+    else{index=sequence.seek();beginFrame()}
     return true;
   }
   function render(){
@@ -316,6 +399,16 @@ function create(ui){
   function handle(k,id){
     const s=read();
     let reset=false;
+    if(view==='play'){
+      if(k==='skip')return closeFilm();
+      if(k==='faster'){
+        const previous=speed;speed=speed===1?3:1;
+        until=clock()+Math.max(0,until-clock())*previous/speed;
+        room?.controls?.(false,speed===3);
+        box.querySelector('.yRaidNav .yBtn').textContent=speedLabel();
+      }
+      return;
+    }
     if(k==='tab'&&tabs[id]){
       if(part&&tab==='run'&&draft?.mode==='expedition'&&draft.week===undefined)D.remember(s,D.prepare(G,s,draft));
       go(tabs[id]);
@@ -338,8 +431,6 @@ function create(ui){
       go('run',{...source,zone:k==='zone'?id:D.furthest(s),week:undefined,trial:false});
       return refresh(true);
     }
-    if(k==='skip'&&opened&&view==='play'){view='report';return refresh(true)}
-    if(k==='faster'&&opened&&view==='play'){speed=speed===1?3:1;until=performance.now()+delay();return refresh()}
     if(k==='report'){
       const r=D.records(s).find(v=>v.serial===id);
       if(r){opened={entry:r,frames:D.unpack(r.history)};printId=0;view='report';refresh(true)}
@@ -413,7 +504,7 @@ function create(ui){
     if(!part&&o.mode==='expedition'&&o.week===undefined&&k!=='weapon')D.remember(s,D.prepare(G,s,o));
     refresh(reset);
   }
-  return {start,render,handle,pulse,leave};
+  return {start,render,handle,pulse,leave,mount,presenting:()=>view==='play'};
 }
 root.YunDuoUI={create};
 })(window);
