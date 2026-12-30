@@ -46,7 +46,7 @@ export interface WallBook {
   order?:Order;report?:Report;moon?:MoonScore;moonWins?:number;chainWins?:number;
 }
 type WallCharacter=Character & {wild?:{book:{ending:string;mob:number;grade:number;lv:number;wins:number;awakened:boolean}[]}};
-type WallWorld=World & {Wild?:{info(row:{mob:number}):{title:string}|undefined}};
+type WallWorld=World & {Caravan?:{finish(s:WallCharacter,gate:number):boolean},Wild?:{info(row:{mob:number}):{title:string}|undefined}};
 // Preserve the indices of the four original inscriptions, even when a
 // V20.124 report is still playing. Expand only when a new battle is saved.
 const marksFor=(j?:WallBook)=>wallMarks.map((_,i)=>j?.marks[i]??null);
@@ -158,7 +158,7 @@ export function wallStart(G:WallWorld,s:WallCharacter,aim:number,out:number[],ch
   // background worker only advance the cursor through the resulting frames.
   return runSiege(G,{...s,bonds:{...b,strategy:plans}},
     {w,realm,aim,out:lineup.out,aid,aidPower,chain,array,blade,heroPlan},
-    result=>settleWall(s,b,info,lineup,result));
+    result=>{settleWall(s,b,info,lineup,result);G.Caravan?.finish(s,4)});
 }
 function settleWall(s:WallCharacter,b:Bonds,info:ReturnType<typeof wallInfo>,lineup:Lineup,result:SiegeResult){
   const {w,realm,aid,mob,plans,best:prior,gate,array,blade,heroPlan,cleared,slain}=info;

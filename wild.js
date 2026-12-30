@@ -187,6 +187,7 @@ function create(G){
     }
   }
   function dispatch(s,c,route){
+    G.Caravan.finish(s,1);
     const amount=Math.min(trip,c.bank);
     c.phase='away';c.route=route;c.bank-=amount;c.remaining=trip-amount;
     if(c.remaining)return info(c).name+'已启程，战后将传书回山。';
@@ -208,6 +209,7 @@ function create(G){
     w.book=w.book.filter((r,i)=>i<8||best.get(r.mob)===r||r.wait);
     w.visiting=w.book.filter(r=>r.wait).length;
     w.active=null;
+    G.Caravan.finish(s,1);
     G.log(s,'放虎归山 · '+info(c).name+' · '+message,'gold');
     return message;
   }

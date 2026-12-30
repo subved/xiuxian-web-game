@@ -216,6 +216,7 @@ function create(rewardDivisor=1){
       results[grade]++;made++;s.crafted++;x.medicine[i*3+grade]++;record(x,1);
     }
     if(!made)return '丹火过盛，材料损毁';
+    G.Caravan.finish(s,2);
     if(count===1)return '炼成'+grades[grade]+q.name;
     return '炼成'+q.name+' ×'+made+'，'+results.map((v,k)=>grades[k]+v).join(' · ')+' · 失败'+(count-made);
   }
@@ -627,6 +628,7 @@ function create(rewardDivisor=1){
       if(x.autoPill>=0&&x.build[3]){
         const made=autoYield(s);
         x.herbs-=basicHerbs*made;s.pills[x.autoPill]+=made;s.crafted+=made;record(x,1,made);
+        if(made)G.Caravan.finish(s,2);
       }
     }
   }
@@ -787,6 +789,7 @@ function create(rewardDivisor=1){
         if(rng()*100>=success(x))return '炉火失控，炼器材料损毁';
         const r=rng(),q=r<.08+.01*x.build[3]?4:r<.5?3:2;
         const g=G.makeGear(s,z,slot,q,rng);g.locked=q===4;G.keep(s,g);s.gearCount++;
+        G.Caravan.finish(s,3);
         return '炼成'+G.qualities[q]+G.itemName(g)+(g.locked?'，已锁定':'，已收入行囊');
       }
       case 'oreTrade':{
@@ -804,6 +807,7 @@ function create(rewardDivisor=1){
         const it=G.huntRelic(s,i,rng);
         s.bonds.ores[i]-=r.gear.need;x.cores[r.zone.i]-=r.gear.cores;x.iron-=r.gear.iron;
         G.keep(s,it);s.gearCount++;
+        G.Caravan.finish(s,3);
         G.log(s,'首领神装 · '+r.gear.name+'已入神藏','gold');
         return '铸成'+r.gear.name+'，已入神藏';
       }

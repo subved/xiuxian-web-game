@@ -5276,7 +5276,11 @@ var YunBuild = (function(exports) {
       G,
       { ...s, bonds: { ...b, strategy: plans } },
       { w, realm, aim, out: lineup.out, aid: aid2, aidPower, chain, array, blade, heroPlan },
-      (result) => settleWall(s, b, info, lineup, result)
+      (result) => {
+        var _a2;
+        settleWall(s, b, info, lineup, result);
+        (_a2 = G.Caravan) == null ? void 0 : _a2.finish(s, 4);
+      }
     );
   }
   function settleWall(s, b, info, lineup, result) {

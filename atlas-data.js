@@ -283,8 +283,122 @@
     return {entries,zones};
   }
 
+  // Keep the 21 endings and letters off the opening screen and settlement worker.
+  const tales=[
+    {"i":0,"j":13,"title":"冰下第二声","intro":"雪水灌入矿道，守关人听见冰层下传来两声剑鸣。沈清霜认出了第一声，云梦瑶却说，第二声是有人在叩门。","goal":"重游寒月洞并通关",ways:[
+      ["送剑胚", "把旧铁送往剑庐。", "青云在雪线上架起索车。沈清霜辨出师父打过的剑记，却没能带走冰下的门环。", 4, "谁收了没有落款的剑胚"],
+      ["保冰港", "先凿开通向霜帆埠的水道。", "冰船捞起一枚无舌铜铃。洛凝月来信说，铃响的那一刻，埠头所有缆绳都松了。", 1, "一船不肯靠岸的钟声"],
+      ["听回音", "两岸各留一人，隔冰对敲。", "雪夜添了两盏对望的灯。云梦瑶把回声记成一行曲谱，留给南下的戏班。", 5, "玉简里的第三折"]
+    ]},
+    {"i":7,"j":16,"title":"空船夜归","intro":"一条空船挂着早已停用的师门灯号。谢听澜认出旧航线，萧无尘认出师父系缆绳的手法。潮水只够再走一趟。","goal":"回复放虎归山的传书",ways:[
+      ["引船出海", "让沧澜领航，追查逆流。", "渡口升起蓝灯，船底的盐印连成了半张北航图。药箱晚一日到港，药师已托人报平安。", 0, "北航图上缺掉的港口"],
+      ["先渡药师", "把最后一班船让给药队。", "渡头搭起避雨棚。病人带来的半片旧船票，背面写着摆渡人的乳名。", 2, "认票不认人的药铺"],
+      ["分灯引渡", "一盏灯留岸，一盏灯随船。", "两岸的灯隔水相望。萧无尘没等到师父，却学会了师父从未教过的回港暗号。", 6, "驿墙上新画的船灯"]
+    ]},
+    {"i":2,"j":3,"title":"醒来的那一村","intro":"同一帖药，河东的孩子醒了，河西的药师却睡着了。苏晚棠要逆溪寻源，江蓠要查昨夜送来的两包炉灰。","goal":"成功炼成丹药",ways:[
+      ["上游取样", "药船先送灵犀谷的人上山。", "溪边立起辨草木牌。苏晚棠发现孩子们喝的水都来自废驿旁的一口井。", 6, "井绳上系着谁的药牌"],
+      ["封炉验灰", "请赤霄殿重烧当夜的炉灰。", "赤色封条贴上炉房。江蓠验出两包灰只差一种矿砂，药方上的罪名有了转机。", 3, "来自西山的第三只药罐"],
+      ["留两张方", "一半药材救人，一半留给复验。", "津头多了一张摆满小碗的长桌。两个孩子把自己醒来的时辰写在碗底。", 5, "桥两头的时辰为何不同"]
+    ]},
+    {"i":4,"j":9,"title":"一炉两用","intro":"独轮车只剩一副铁轴。叶红绫接到了补城墙的急单，陆离带着一张不曾杀过人的机关图。雨要下了。","goal":"成功打造装备",ways:[
+      ["保炉火", "将车轴改成地火炉的转轮。", "隘口亮起连夜不灭的炉灯。陆离铸出一只能把炉灰筛净的铜雀，铜雀衔回一截药签。", 2, "炉灰里没有烧尽的字"],
+      ["先护城", "把铁轴送往天工堡卷扬石料。", "山口架起吊索。叶红绫发现每块送到长城的石砖，都刻着同一个失踪匠人的名字。", 4, "没人来领的一份工钱"],
+      ["架索道", "两宗各出一队，先把绳索架起来。", "铁轴变成公用绞盘。两岸第一次可以互送半成品，陆离把图纸钉在了过路人伸手够得到的地方。", 6, "绞盘图上多出来的半圈"]
+    ]},
+    {"i":5,"j":11,"title":"无名碑","intro":"长城外运来一车残碑。秦岳想给失踪的守关人立碑，宁无心却在碑背认出了被刮去的魔门姓名。今夜，栈道只能承受两趟车。","goal":"完成正式守城，胜负均可",ways:[
+      ["先筑城", "两车石料都送往玄天门。", "峡口竖起点名碑。新兵报到时会念出七个旧名字。背面的刻痕被拓在布上，暂由秦岳保管。", 3, "石碑为何出自同一座炉"],
+      ["护送拓本", "由青云弟子护送两车碑文过峡。", "栈道边挂起风铃。顾长歌从拓本上认出一行戏班暗号，宁无心第一次主动问起那支旧曲。", 5, "戏班当夜替谁报了名"],
+      ["两面留名", "石料交守军，拓本交剑宗。", "两面碑立在峡口。白日照见守关人，月下照见另一列名字。第二天，有人偷偷放了一双新鞋。", 6, "寄鞋的人只留下一个姓"]
+    ]},
+    {"i":1,"j":12,"title":"桥下第三折","intro":"桥墩下的玉简里压着一张戏单，背面是三年前的药材账。顾长歌想把残戏唱完，花知意认出了父亲的落款。","goal":"随行触发一次正式远征",ways:[
+      ["修剑索", "先接通北岸索道，送戏班过去。", "白鹤重新停在桥索上。唱到第三折时，台下有人把一枚旧关印留在了凳子上。", 0, "押送剑胚的无名戏子"],
+      ["查药账", "请灵犀谷逐户核对收药人。", "南岸挂出旧账。花知意第一次看见，那笔亏空签了整整一村人的手印。", 2, "当年那船药到底给了谁"],
+      ["搭戏台", "桥两头各搭半座戏台。", "两岸观众终于把同一出戏听完。顾长歌发现结尾的船歌还少一行。", 1, "摆渡人接唱的最后一句"]
+    ]},
+    {"i":19,"j":20,"title":"一间干仓","intro":"暴雨淹到门槛。林凡带着下一季的稻种，许青筠抱着画给迷途人的路引。驿站只剩一间干仓。","goal":"重游青竹林并通关",ways:[
+      ["先固堤", "请玄天门先护仓墙，把种粮送上房梁。", "驿站外多了半圈石堤。水退后，林凡在石缝中发现一枚刻字的旧钉。", 3, "修堤的钉子来自哪座炉"],
+      ["先引路", "借灵犀谷药棚晾路引，循图接回药队。", "沿路挂起防水油纸。许青筠画的最后一条路，恰好绕过了藏着病源的水井。", 2, "被重新画过的井边小路"],
+      ["拆门作筏", "门板载种，路引贴在筏头。", "路旁系上八个草结。村民循结回家，最小的孩子把第九个系在去北岸的桥上。", 5, "那只草结是谁教的"]
+    ]}
+  ];
+  const letters=[
+'剑庐把两地的残铁并在一处，铸出一排大小不同的风铃。顾长歌说，把最小的那只留在山口，走散的孩子一听就知道往哪儿走。',
+'苏晚棠带回两封病历。原来两位从不相识的病人都在暴雨之夜，替别人守过同一座药棚。谷口新添一间常年亮灯的义诊堂。',
+'秦岳循着炉号找到一处小窑。失踪的石匠还活着，这些年一直替无人认领的守军刻碑。他把凿子交给你，说「头一回，有人来问我的名字。」天工堡添了一张空着的工案。',
+'洛凝月把冰下的钟声和渡船的灯号合在一起。两处关口从此知道，北湾落雪的时候，南边要留一盏灯给最后一班船。',
+'陆离和江蓠把两处关口收来的炉灰撒进同一炉火。灰里浮出药方的暗记，先前无人作证的一笔旧案终于有了第二个证人。',
+'四份交接簿摆上栖云峰，最末一格一直空着。两地的车夫提议，往后先让驿站掌柜在这里落款。五宗第一次把山下人请进了议事堂。'
+  ];
+  // The other seven witnesses write independently of the two travellers.
+  const conversations=[
+    ['你听见了吗？第一声是剑胚遇冷。','可我敲了三下，冰下也回了三下。'],
+    ['这盏灯灭了十年，怎么偏在今夜亮起来？','看看船尾的结。师父从不把绳头留在外边。'],
+    ['河东的孩子已经醒了，我去上游看水。','先别倒掉炉灰。两家的灰里都有金星。'],
+    ['这根轴送去长城，明早就能吊起城砖。','若肯借我一晚，明早它能吊起两块。'],
+    ['这七个名字，我想刻在进城就能看见的地方。','那背面的呢？他们也是死在这里的。'],
+    ['这出戏我会唱，唯独不记得第三折。','第三折在背面。我爹拿它记了三年的药账。'],
+    ['稻种受了潮，明春整村就得挨饿。','路引要是湿了，今晚就有人回不了家。']
+  ];
+  const witness=[
+    [6,'我在冰港又听了一遍。第二声停了半拍，像在等人回答。','冰面下的铁环被人擦亮了半边。','两声剑鸣之间，冰下还有第三道白痕。'],
+    [18,'退潮时我看清了，锚绳绕了两圈。那是教徒弟认路的结。','船尾有人用炭画了一道回潮线。','灯影向岸边拐了一下，水下还有船。'],
+    [8,'我让人把药炉一座座熄了。最后一把灰，怎么吹都不凉。','河西送来两只药碗，右边那只尚有余温。','同一双手写的两张方子，最后一味却不同。'],
+    [10,'山里的狐狸说，绳索底下有人叫木匠的名字。','轮轴内侧刻着两排细小的齿痕。','匠人记号被油烟盖住了，清洗后仍可辨。'],
+    [15,'城门簿上只有六个人，今夜巡城的脚印却有七双。','残碑背面还有刻痕。军中名册里找不到这一行。','石缝里夹着一张旧鞋样，针脚和守军的不同。'],
+    [14,'你看账页上的朱印。那是我家祖母在桥南办义学时用的。','桥梁下的旧印泥被雨水化开了。','有人把第三折最后一行改成了渡口的船号。'],
+    [17,'我拿星盘照过这张路引。山洪到来前，已有一人沿此路逆行。','干仓门上留着一行用谷壳拼成的箭头。','驿卒说大水来时，路引上又多了一笔。']
+  ];
+  // Test the exact intersection of rest intervals. Short encounters leave a
+  // letter for 72 hours after departure, even across a reload or an offline gap.
+  function encounter(s,k,now=s.clock){
+    const {i,j}=tales[k],gate='g'+k;
+    if(!s.bonds?.people[i]||!s.bonds?.people[j])return 'anonymous';
+    const stops=id=>{
+      const p=characters[id],t=now-epochMs+p.offsetSeconds*1000;
+      const last=Math.floor(t/periodMs),n=p.itinerary.length,spans=[];
+      for(let slot=last;slot>=last-6;slot--){
+        if(p.itinerary[(slot%n+n)%n].place!==gate)continue;
+        const start=slot*periodMs-t;
+        spans.push([start,start+restMs]);
+      }
+      return spans;
+    };
+    const one=stops(i),two=stops(j);
+    for(const a of one)for(const b of two){
+      const end=Math.min(a[1],b[1]);
+      if(Math.max(a[0],b[0])<end&&end>-72*3600000)return end>0?'here':'letter';
+    }
+    return 'relay';
+  }
+  function rumor(G,s,zones){
+    const slot=Math.floor((s.clock+2*3600000)/43200000),i=slot%6;
+    let result;
+    const moon=s.bonds?.wall?.moon;
+    const day=G.Bonds.bossDay(s),wild=G.Wild.read(s).active;
+    const fast=zones.find(z=>z.fast&&z.cleared);
+    const hunt=s.bonds?.hunts;
+    switch(i){
+      case 0:result=['西陲妖潮','wall',moon?.week===G.Caravan.week(s)?
+        (moon.rank>=2?'守军守住了缺口，石砖下有枚旧名牌。':'烽烟未消，撤下来的哨兵捎回一幅地形图。'):'峡西传来三声鼓响，守军托人捎来一份急报。'];break;
+      case 1:result=['地脉回春',fast?.place||'g2',fast?sites[fast.place].name+'的草木向东倾斜，此时寻踪可得双倍进度。':'津头药师晒出一册草图，尚无适合双倍寻踪的条目。'];break;
+      case 2:result=['古府现世','g5',s.duo?.voyages?.serial?'旧行卷里掉出残谱，桥下竟有人接唱。':'桥墩下露出一角旧戏单，账册里还藏着半句。'];break;
+      case 3:result=['海眼退潮','h',G.Bonds.worldRemaining(s)<G.Bonds.worldLimit?'浪头退下，战船舷边的旧伤露了出来。':'摆渡人的航海志里夹着一张残锚拓片。'];break;
+      case 4:result=['星图错位','u',G.Bonds.stars[G.Bonds.huntId(day)].name+(hunt?.day===day&&hunt.best?'已在星图留下印记，剑鸣与星位遥相呼应。':'当值。观星台的星官在旧图上圈出一处冰裂。')];break;
+      case 5:result=['失路归山',wild?'z'+wild.z:'g6',wild?G.beasts[wild.mob]+'从'+sites['z'+wild.z].name+'出发，驿站记下了它的足迹。':'路引被雨打湿，驿卒请你辨认失物册里的稻穗。'];break;
+    }
+    return {title:result[0],place:result[1],text:result[2],next:slot%2?'06:00':'18:00'};
+  }
+  function dispatches(G,s,zones){
+    const C=G.Caravan,active=s.caravan?.active,last=C.recent(s);
+    const gate=active?.gate??(last?tales[last.gate].ways[last.route][3]:4);
+    const news=rumor(G,s,zones);
+    const meet=tales.map((t,k)=>encounter(s,k));
+    return {gate,news,meet,week:C.week(s),allowed:C.available(s),ends:s.caravan?.ends||0,
+      minutes:active?Math.floor(active.ms/C.minute):-1,last:last?.gate,order:active&&C.index(active)};
+  }
+
   const travel={epoch,periodSeconds,restSeconds,characters};
-  const api={world:'云岫界',size:[1536,1024],sites,edges,travel,atTime,outings};
+  const api={world:'云岫界',size:[1536,1024],sites,edges,travel,atTime,outings,tales,letters,conversations,witness,rumor,encounter,dispatches};
   if(typeof module!=='undefined'&&module.exports)module.exports=api;
   else root.YunAtlasData=api;
 })(globalThis);

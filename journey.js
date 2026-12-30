@@ -969,6 +969,7 @@ window.YunJourney=function({G,wild,read,panel,btn,chip,icon,beast,openView,popup
     const r=a.rank[j],next=r+1,school=G.schools[j];
     return jhead(7,'贡献 '+n(a.merit[j]))+`<div class="jFeature"><i class="master m${j} elderFace" aria-hidden="true"></i><div><h3>${school.name} · ${X.ranks[r]}</h3>
       <p>${school.element}系 · ${school.perk}</p><small>身份加成 · 攻击与静修 +${r*3}%</small></div></div>
+      <div class="jBox"><div class="artHeading"><h4>七关风云</h4>${btn('atlas','前往山河图','link',-2)}</div><small>${G.Caravan.sides.flatMap((pair,k)=>pair.includes(j)?[G.Caravan.gates[k]]:[]).join(' · ')}　主理两处不同关口可收到「${G.Caravan.links[j]}」来信。</small></div>
       <div class="jBox sectLegacy"><div class="artHeading"><h4>宗门传承</h4>${btn('spells','研习功法','link')}</div>
       ${G.schoolArts[j].filter(sp=>sp.rank).map(sp=>`<p><b>${sp.name}</b><span>${s.known[sp.id]?'已学至第 '+s.known[sp.id]+' 重':G.studyLock(s,sp)?G.rank(sp.lv)+' · '+X.ranks[sp.rank]:'已解锁'}</span></p>`).join('')}</div>
       <div class="jBox"><div class="jRanks">${X.ranks.map((name,i)=>'<span class="'+(i<=r?'earned':'')+'">'+name+'</span>').join('')}</div>

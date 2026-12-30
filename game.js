@@ -2050,6 +2050,13 @@ function act(a,id,target){
   if(!browse.has(a))gearHint=null;
   if(a.startsWith('cloud-'))return cloud?.handle(a.slice(6),id);
   if(a.startsWith('y-'))return Y?.handle(a.slice(2),id,target);
+  if(a==='atlasOrder'){
+    if(view==='atlas'&&atlas&&Number.isSafeInteger(id)&&id>=0){
+      const choice=id%32;
+      atlas.confirmed(G.Caravan.accept(s,Math.floor(choice/3),choice%3,Math.floor(id/32)));
+    }
+    return;
+  }
   if(a==='atlasResume'&&atlasTrail?.role===s){
     atlasTarget=-1;
     return openView('atlas');
@@ -2415,7 +2422,7 @@ function update(offline=away){
   const kills=s.kills,artifact=s.paths.artifact,hadEnough=R.enough(s),queued=s.queuedPills;
   const artState=view==='journey'?J.artStatus():null;
   const letter=s.wild?.active?.phase;
-  const clock=s.clock,elapsed=s.run?.elapsed,iron=s.paths.iron,oldHint=gearHint;
+  const clock=s.clock,elapsed=s.run?.elapsed,iron=s.paths.iron,oldHint=gearHint,order=s.caravan?.active;
   // Only a foreground hourly tick can produce a live training effect. Never
   // replay a backlog of level-ups on login, during a fight or over a dialog.
   const now=Date.now(),b=s.bonds;
@@ -2441,7 +2448,7 @@ function update(offline=away){
     const note=G.TravelLog.events(s)[0];
     if(note)notify(G.TravelStories.describe(note).title+' · 已记入历练战报');
   }
-  if(metAlongWay||letter!==s.wild?.active?.phase||newGear||newDay||queued!==s.queuedPills||craftChange||(artState!==null&&artState!==J.artStatus())||(view==='zones'&&(beat||was&&second&&s.lv<12))||minute!==s.paths.minutes||s.lv!==old||s.uid!==gear||sum(s.clears)!==boss||sum(s.pills)!==loot||was!==!!s.run){
+  if(metAlongWay||(order&&!s.caravan?.active)||letter!==s.wild?.active?.phase||newGear||newDay||queued!==s.queuedPills||craftChange||(artState!==null&&artState!==J.artStatus())||(view==='zones'&&(beat||was&&second&&s.lv<12))||minute!==s.paths.minutes||s.lv!==old||s.uid!==gear||sum(s.clears)!==boss||sum(s.pills)!==loot||was!==!!s.run){
     // Only the turn being shown gets a cue. Reopening a fight or catching up must not replay it.
     drawSheet(false,!offline&&!document.hidden&&!el.open?ev?.inferno:null);
   }
@@ -2511,7 +2518,7 @@ document.addEventListener('click',evt=>{
   }
   update();if(replayQueue.length||b.disabled)return;
   if(b.closest('#nav')||view==='atlas'&&b.closest('.panelTitle'))atlasTrail=null;
-  else if(view==='atlas'&&evt.target===atlasHost&&atlas&&b.dataset.a!=='atlasRetry')
+  else if(view==='atlas'&&evt.target===atlasHost&&atlas&&!['atlasRetry','atlasOrder'].includes(b.dataset.a))
     atlasTrail={role:s,state:atlas.snapshot()};
   const from=s.lv,gods=G.divineCount(s),pre=FX?.before(b.dataset.a);act(b.dataset.a,Number(b.dataset.id),b);
   if(b.dataset.a==='x-huntForge'||b.dataset.a==='y-claimStar'||b.dataset.a.startsWith('wild-'))announceGod(gods);

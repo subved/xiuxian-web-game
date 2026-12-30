@@ -181,3 +181,79 @@ header{display:flex;gap:7px}
  #ask{font-size:13px;padding:8px}
  #tracker #interact>.companion button{padding:5px 4px;font-size:12px}
 }
+
+/* 七关风云 */
+.courierBar{display:grid;grid-template-columns:minmax(0,1.45fr) minmax(0,1fr);gap:8px;margin:0 0 10px}
+.courierBar button,#convoy .pair,#convoy .pair span,.simulation,.orderActions{display:flex;align-items:center;gap:10px}
+.courierBar button{min-width:0;background:#102e2bc9;text-align:left;padding:8px 12px;font-size:14px}
+#courier,.askDispatch{background:linear-gradient(115deg,#623321,#35291d);border-color:#daa96791;color:#ffe4a9}
+#courier strong{font:700 17px var(--serif);letter-spacing:.1em;color:#ffdf90}
+#courier b{font-size:19px;margin-left:auto}
+#bulletin span{margin-left:auto}
+.courierBar button:hover{border-color:#fedc9a}
+.askDispatch{width:100%;margin:7px 0}
+.activity small{display:block}
+#convoy{width:min(94vw,618px);max-width:none;max-height:90vh;max-height:90svh;padding:0;overflow:hidden;border:1px solid #ddbd7d;color:var(--paper);background:radial-gradient(ellipse at 20% 0,#295049,#142d2b 68%);box-shadow:0 18px 56px #0008;border-radius:8px;font:inherit}
+#convoy[open]{display:flex;flex-direction:column}
+#convoy::backdrop{background:#071716b5}
+#convoy h2{font-size:23px;letter-spacing:.06em}
+.orderTop{padding:10px 18px;background:#091f1db5;border-bottom:1px solid var(--line)}
+.orderTop h2{margin-right:auto;color:var(--gold)}
+.orderTop button,.placeLink{padding:6px 10px;font-size:14px}
+.orderTop [data-do=quitOrder]{font-size:23px;padding:0;width:36px;height:36px}
+#orderBody{min-height:0;overflow-y:auto;overscroll-behavior:contain;padding:16px 20px 20px;scrollbar-color:#bc955a transparent;scrollbar-width:thin}
+#orderBody h3{margin:10px 0 4px}
+#orderBody button{min-height:39px}
+.gateStrip,.orderOptions{display:grid;gap:5px;grid-template-columns:repeat(7,minmax(0,1fr));margin-bottom:13px}
+.gateStrip button{font-size:14px;padding:5px 0}
+#convoy .pair{margin:10px 0;flex-wrap:wrap}
+#convoy .pair span{font-size:14px;gap:5px}
+#convoy .pair img{width:36px;height:36px;border:1px solid var(--gold);border-radius:50%;object-fit:cover;background:#112928}
+#convoy .pair small{margin-left:auto;color:#a8dec2}
+#convoy .unknown{font-size:13px;border:1px dashed #c4c5a86e;padding:4px 7px;color:#ced5c6;border-radius:4px}
+.orderOptions{grid-template-columns:repeat(3,minmax(0,1fr));margin:13px 0 0}
+.orderOptions button{padding:8px 0}
+.orderOptions small{display:block;font-size:13px}
+.orderOptions .chosen small{color:#534125;font-weight:400}
+.shipment,.thread,.simulation{background:#081f1da1;padding:9px 12px;margin:9px 0;border-left:2px solid #d4b274}
+.shipment strong{font-weight:500}
+.shipment p{margin:2px 0 0;color:#f8d28a}
+.simulation{margin:0 0 12px;justify-content:space-between;border-left-color:#93b9af;font-size:14px;color:#c2e7df;padding:5px 8px}
+.simulation button{padding:4px 10px}
+.thread{font-size:14px;color:#efcb85}
+.dispatchPaper{background:linear-gradient(125deg,#fff4cf,#ecdbac);color:#743d24;padding:13px 16px;margin:10px 0;border:3px double #936940;border-radius:4px}
+.dispatchPaper p{color:#283830;margin:6px 0}
+.dispatchPaper small,#orderBody .dispatchPaper h3{color:#79472b}
+#orderBody .witness{border-top:1px dashed #a0845b87;padding-top:7px;font-family:var(--serif)}
+.dispatchPaper progress{display:block;width:100%;height:12px;margin:5px 0;accent-color:#326152}
+.orderActions{margin:14px 0 2px}
+.orderActions button{flex:1}
+#orderBody details{border-top:1px solid var(--line);margin-top:10px;padding:9px 0 0;font-size:14px}
+#orderBody .empty{padding:16px;border:1px dashed var(--line)}
+@media(max-width:650px){
+ .courierBar{gap:6px;margin-bottom:6px}
+ .courierBar button{gap:3px 7px;padding:5px 8px;font-size:12px;flex-wrap:wrap;justify-content:center}
+ #courier strong{font-size:15px}
+ #courier b,#bulletin small{display:none}
+ #bulletin span{margin:0}
+ #convoy{font-size:14px;width:95vw;max-height:93svh}
+ .orderTop{padding:7px 10px;gap:6px}
+ #convoy h2{font-size:19px}
+ #orderBody{padding:11px}
+ #orderBody button{font-size:14px}
+ .gateStrip{grid-template-columns:repeat(4,minmax(0,1fr));margin-bottom:9px}
+ #convoy .pair{gap:5px 10px}
+ #convoy .pair img{width:30px;height:30px}
+ #convoy .pair small{font-size:12px}
+ .dispatchPaper{padding:9px 10px}
+ .orderActions{gap:6px;margin-top:10px}
+ .orderActions button{padding:10px 4px}
+}
+@media(max-width:355px){
+ #courier strong{font-size:14px}
+ #orderBody{padding:9px}
+ #orderBody button{font-size:13px}
+ .orderOptions small{font-size:12px}
+}
+.voices{font:14px/1.75 var(--serif);color:#f3d699;margin:8px 0;padding-left:10px;border-left:2px solid #c7a76d9e}
+#meeting{display:block;margin:0 0 9px;background:#153d36;padding:5px 10px;color:#c4f4ce;font-size:14px;width:100%}

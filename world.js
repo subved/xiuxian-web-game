@@ -1068,6 +1068,7 @@
     if(s.paths.herbs<q.herbs)return '灵草不足，还差 '+(q.herbs-s.paths.herbs)+' 株';
     if(s.stones<q.stones)return '灵石不足，通关秘境可获得灵石';
     s.paths.herbs-=q.herbs;s.stones-=q.stones;s.pills[i]+=count;s.crafted+=count;
+    api.Caravan.finish(s,2);
     X.record(s.paths,1,count);return '';
   }
   function consume(s,i,silent=false){
@@ -1862,6 +1863,7 @@
     line(b,'击败'+beasts[m.id]+'！');const gear=loot(s,b,rng);
     const full=s.paths.furnace.held.length>=BAG;
     if(isBoss(b)){
+      if(s.clears[b.z]&&(b.z===0||b.z===1))api.Caravan.finish(s,b.z===0?6:0);
       s.clears[b.z]++;b.wins++;
       if(s.duo)api.Atlas?.clear(s,b.z);
       if(!b.z&&s.clears[0]===1)log(s,'竹根下，一只灰竹鼠捡了半截枯枝，悄悄学你比划。','jade');
@@ -1930,6 +1932,7 @@
         if(added){amount+=added;doses++}
       }
       X.clock(s,step);
+      if(s.caravan?.active)api.Caravan.tick(s,step);
       if(s.duo?.atlas||s.duo?.follower>=0)api.Atlas?.tick(s,step);
       if(b&&b===dungeon){
         dungeonTime+=step;
@@ -2263,6 +2266,7 @@
   }
   function validateSave(s,early){
     migrateForge(s);
+    if(!api.Caravan.valid(s))throw Error('七关风云记录无效');
     if(s.duo!==undefined&&(!s.duo||typeof s.duo!=='object'||Array.isArray(s.duo)||
       (s.duo.follower!==undefined&&!integer(s.duo.follower,20,-1))||
       !api.Training?.valid(s)||!api.Atlas?.valid(s)||!api.Voyage?.valid(s)||!api.TravelLog?.valid(s)))throw Error('十境同游记录无效');
@@ -2529,6 +2533,7 @@
     canSwapGear,gearPreview,gearAdvice,bestSet,equipAll,recycleList,recycle,previewRecycle,confirmRecycle,forge,craftQuote,craft,consume,doseLimit,reserveDose,returnDoses,join,learn,toggleSkill,claim,lock,monster,start,finish,beat,assist,advance,
     pendingResult,isDungeon,retreat,autoDungeon,battleSpeed,turnMs,setSpeed,setRepeat,settlement};
   X.bind(api);
+  api.Caravan=(typeof module!=='undefined'&&module.exports?require('./caravan.js'):root.YunCaravan)(api);
   api.Furnace=(typeof module!=='undefined'&&module.exports?require('./furnace.js'):root.YunFurnace)(api);
   api.WildCombat=(typeof module!=='undefined'&&module.exports?require('./wild-combat.js'):root.YunWildCombat)(api);
   api.Wild=(typeof module!=='undefined'&&module.exports?require('./wild.js'):root.YunWild)(api);

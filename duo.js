@@ -185,6 +185,7 @@ function depart(G,s,request,trial=false,automatic=false){
   const b=write(s);
   if(!automatic&&o.week===undefined)remember(s,o);
   entry.serial=++b.serial;
+  if(o.mode==='expedition')G.Caravan.finish(s,5);
   let note='';
   if(o.mode==='expedition'){
     if(win){
