@@ -313,6 +313,48 @@ function forgeNotice({success,picture,caption,name,level,pity,misses,stat,oldVal
 }
 const R=G.Road,X=G.X;
 let J,W,FX,Y,menu,pages,dan;
+let atlas,atlasLoading,atlasHost,atlasTarget=-1,atlasBack='bonds';
+function loadAtlas(){
+  if(atlasLoading)return atlasLoading;
+  const urls=document.querySelector('meta[name=atlas]').content.split(/\s+/);
+  const skin=urls.pop();
+  const base=document.documentElement.dataset.edition==='pixi'?'../':'';
+  atlasLoading=Promise.all(urls.map(src=>new Promise((resolve,reject)=>{
+    const script=document.createElement('script');
+    script.src=base+src;
+    script.onload=resolve;
+    script.onerror=()=>{script.remove();reject(new Error('山河图资源加载失败'))};
+    document.head.appendChild(script);
+  }))).then(()=>{
+    if(!window.YunAtlas||!window.YunAtlasData)throw new Error('山河图尚未就绪');
+    return {skin:base+skin,base};
+  }).catch(e=>{atlasLoading=null;throw e});
+  return atlasLoading;
+}
+function leaveAtlas(){
+  atlas?.destroy();
+  atlas=null;atlasHost=null;
+  const sheet=$('sheet');
+  sheet._last=null;sheet.replaceChildren();sheet.classList.remove('atlasSheet');
+}
+function drawAtlas(){
+  if(atlasHost){atlas?.sync();return}
+  const sheet=$('sheet');
+  sheet.classList.add('atlasSheet');
+  const back=btn(atlasBack,atlasBack==='journey'?'‹ 万象':'‹ 仙缘','partyBack');
+  html('sheet',panel('山河图','<div id="atlasRoot"><p class="atlasWait">正在展开山河图…</p></div>','atlasBody','atlas','',back));
+  const host=atlasHost=$('atlasRoot');
+  loadAtlas().then(({skin,base})=>{
+    if(view!=='atlas'||atlasHost!==host)return;
+    atlas=window.YunAtlas.mount(host,{G,read:()=>s,person:i=>Y.atlasPerson(i),skin,base,focus:atlasTarget});
+  }).catch(err=>{
+    if(view!=='atlas'||atlasHost!==host)return;
+    console.error(err);
+    const box=document.createElement('div');box.id='atlasRoot';
+    box.innerHTML='<div class="atlasWait">山河图加载失败，请重试。 '+btn('atlasRetry','重新加载','btn')+'</div>';
+    host.replaceWith(box);atlasHost=box;
+  });
+}
 function mountViews(){
   const fxPrefs=()=>FX?.fxPrefs?.()??{reduced:!!s.reduced,eco:false,quality:1,skip:true,particles:.75,shake:false};
   const cultivate=event=>FX?.cultivate?.(event);
@@ -333,6 +375,7 @@ function mountViews(){
   // Tasks can link directly to a page even when its parent owns the navigation tab.
   pages=new Map(menu.map(([id,title])=>[id,{title,section:id}]));
   // Keep 'zones' for the existing battle canvas, replays and result shortcuts.
+  if(Y)pages.set('atlas',{title:'山河图',section:'bonds'});
   pages.set('travel',{title:'历练',section:'zones'});
   if(W)pages.set('wild',{title:'放虎归山',section:'journey'});
   pages.set('pills',{title:'丹房',section:'journey'});
@@ -516,6 +559,7 @@ function openView(which,sub=0){
   if(which==='zones'&&!s.run&&!s.result)which='travel';
   dan?.cancel();
   close();
+  if(view==='atlas')leaveAtlas();
   if(view==='bonds'&&which!=='bonds')Y?.leave(true);
   $('sheet').classList.toggle('bondSheet',which==='bonds');
   if(which==='travel'&&view!=='travel')chapter=Number((s.run?.z??s.result?.z??(G.lock(s,6)?0:6))>=6);
@@ -556,6 +600,7 @@ function travelPanel(key,body,topic,unread=0,arena=false){
 function drawSheet(reset=false,inferno) {
   if(view==='pills'&&dan.holding())return;
   if(view==='home')return;
+  if(view==='atlas')return drawAtlas();
   if(view==='bonds')return Y.draw(reset);
   if(view==='zones'&&s.run){
     battle(reset,inferno);FX?.encounter();return;
@@ -1118,7 +1163,7 @@ function zoneInfo(i,tier=0){
   const z=G.zones[i],locked=G.lock(s,i,tier),len=z.mobs.length,d=G.tiers[tier],goal=G.displayRecommended(i,tier);
   const inferno=tier===3&&G.inferno?.[i];
   const meeting=G.Bonds.meetingAt(i);
-  const pending=s.run||(view==='travel'&&s.result);
+  const pending=s.run||((view==='travel'||view==='atlas')&&s.result);
   if(!locked&&!pending)FX?.warm(i,z.mobs[0],true);
   const cols=len>12?5:4;
   const power=G.displayStats(s).power,shown=s.clears[i]&&s.paths.depths[i]>=tier;
@@ -1987,6 +2032,14 @@ function act(a,id,target){
   if(!browse.has(a))gearHint=null;
   if(a.startsWith('cloud-'))return cloud?.handle(a.slice(6),id);
   if(a.startsWith('y-'))return Y?.handle(a.slice(2),id,target);
+  if(a==='atlas'||a==='atlasRetry'){
+    if(!Y)return;
+    if(a==='atlas'){
+      atlasBack=view==='journey'?'journey':'bonds';
+      atlasTarget=target.dataset.id!==''&&target.dataset.id!=null&&Number.isInteger(id)?id:-1;
+    }
+    return openView('atlas');
+  }
   if(a==='bonds')Y?.start();
   if(a==='zones')return openView('travel');
   if(a.startsWith('fx-'))return FX?.action(a.slice(3),id);
@@ -2354,7 +2407,7 @@ function update(offline=away){
   const second=Math.floor(s.clock/1000)!==Math.floor(clock/1000);
   if(offline||beat||second||s.lv!==old||minute!==s.paths.minutes||was!==!!s.run||ev)drawHUD();
   const craftChange=crafting&&(kills!==s.kills||artifact!==s.paths.artifact||hadEnough!==R.enough(s));
-  const newDay=view==='journey'&&G.Bonds.today(clock)!==G.Bonds.today(s.clock);
+  const newDay=(view==='journey'||view==='atlas')&&G.Bonds.today(clock)!==G.Bonds.today(s.clock);
   const newGear=view==='bag'&&oldHint!==gearHint;
   if(modal==='gearPlan'&&oldHint!==gearHint){
     if(canUpgrade())gearPlan();else close();
@@ -2393,7 +2446,7 @@ function update(offline=away){
 }
 // Time, loot and lifecycle checkpoints live in update/save. Only pure UI commands
 // may omit the second write. New actions are persistent by default.
-const browse=new Set(('recycle recycleRule oneRecycle home zones travel adventure party journey bag spells pills sect close guide task taskTab taskList taskBack settings releaseNotes supportAuthor loadReport profile aptInfo refine fateCancel realms road rates fx-forgeWin fx-forgeFail fx-forgeReady fx-forgeFull '+
+const browse=new Set(('atlas atlasRetry recycle recycleRule oneRecycle home zones travel adventure party journey bag spells pills sect close guide task taskTab taskList taskBack settings releaseNotes supportAuthor loadReport profile aptInfo refine fateCancel realms road rates fx-forgeWin fx-forgeFail fx-forgeReady fx-forgeFull '+
   'heartToggle heartPreview pillTab battleDoses askCraft x-askBrew x-attune x-exchange x-donate x-orderSize filter collection plans cores zone bagPage detail gearPlan vault relicGuide relicJump mode import export raw-main raw-back new-save '+
   'sealPick sealPickAgain fx-elements fx-artReplay fx-artSection fx-artPick '+
   'y-gallery y-enlarge y-browse y-whispers y-whisper y-whisperReply y-heart y-heartEnter y-heartChoice y-heartAgain y-read y-extra y-archive y-tab y-close y-intro y-introReply '+
@@ -2409,7 +2462,8 @@ function duplicatePetTap(evt){
 document.addEventListener('click',evt=>{
   if(dan?.suppress(evt)||replayQueue.length)return;
   if(evt.target===el){const r=el.getBoundingClientRect();if(evt.clientX<r.left||evt.clientX>r.right||evt.clientY<r.top||evt.clientY>r.bottom){FX?.cancelCue?.();close()}return}
-  const b=evt.target.closest('button[data-a]');if(!b||b.disabled)return;
+  const origin=view==='atlas'&&evt.target===atlasHost?evt.composedPath()[0]:evt.target;
+  const b=origin.closest?.('button[data-a]');if(!b||b.disabled)return;
   if(blocked&&!el.contains(b))return;
   if(b.dataset.a.startsWith('fate')&&duplicateFateTap(evt,b.dataset.a))return;
   if(['x-petWash','x-petAgain','x-adopt','x-discardRare','x-compare'].includes(b.dataset.a)&&duplicatePetTap(evt))return;
@@ -2444,6 +2498,7 @@ el.addEventListener('cancel',evt=>{
 document.addEventListener('keydown',e=>{
   if(replayQueue.length)return;
   if($('rite')?.open)return;
+  if(view==='atlas'&&atlas?.finding())return;
   if(e.key==='Escape'&&!el.open&&view!=='home')openView('home');
   if(e.repeat&&(e.key==='Enter'||e.key===' ')&&(modal==='fateChoice'||modal==='fateRoll')){e.preventDefault();return}
   if(e.key==='Enter'&&modal==='rename')el.querySelector('[data-a=renameOK]').click();

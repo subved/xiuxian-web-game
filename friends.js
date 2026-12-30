@@ -53,10 +53,14 @@ function create({G,read,travelPanel,travelScene,markSection,allyNeeds,btn,popup,
   // only the left panel of their atlas, independent of the dialogue mood.
   const editions={1:'v20.9',9:'v20.9',17:'v20.9',6:'v20.11',8:'v20.11',18:'v20.11',0:'v20.87',2:'v20.87',3:'v20.118',4:'v20.87',5:'v20.87',7:'v20.118',10:'v20.87',11:'v20.87',12:'v20.87',13:'v20.87',14:'v20.87',15:'v20.118',16:'v20.87',19:'v20.120'};
   const paintingDir=i=>editions[i]?base+editions[i]+'/':'';
+  function iconUrl(i){
+    const folder=paintingDir(i)||(i===B.bambooId?base:null);
+    return folder?folder+'i'+i+'.webp':'';
+  }
   function thumb(i){
     if(i<0)return '<i class="sprite s0 yThumb"></i>';
-    const folder=paintingDir(i)||(i===B.bambooId?base:null);
-    const style=folder?`background-image:url(${folder}i${i}.webp);background-size:100%`:
+    const src=iconUrl(i);
+    const style=src?`background-image:url(${src});background-size:100%`:
       `background-position:${i%5*25}% ${Math.floor(i/5)*100/3}%`;
     return `<i class="yThumb${get(i)?.style?' gilt':''}" style="${style}"></i>`;
   }
@@ -254,7 +258,7 @@ function create({G,read,travelPanel,travelScene,markSection,allyNeeds,btn,popup,
       ${fresh.length?row('秘境初遇 · '+fresh.length+' 篇待阅',G.zones[fresh[0].zone].name+' · '+N[fresh[0].id].name,act('intro','展卷',fresh[0].id,'main')):''}
       <div class="duoLinks">${act('duo','独立历练 · 专属神兵',1,'soft')}${act('duo','十境同游 ›',0,'main')}</div>
       <div class="yHead yAlbumHead"><h4>${filter===4?'道侣　'+entries.length+' 位':'仙缘录　'+count+' / '+N.length}</h4>
-        ${tray(act('archiveList','前尘往事')+act('gallery','赏立绘',featured))}</div>
+        ${tray(btn('atlas','山河图','yBtn main')+act('archiveList','前尘往事')+act('gallery','赏立绘',featured))}</div>
       ${strip(['全部','已结识','五宗','云游','道侣'],filter,'filter')}
       <div class="yGrid">${entries.map(r=>{
         const i=r.id,f=get(i),scene=B.meetingFor(i);
@@ -268,7 +272,8 @@ function create({G,read,travelPanel,travelScene,markSection,allyNeeds,btn,popup,
     const portrait=`<button class="yEnlarge" data-a="y-enlarge" data-id="${i}" aria-label="放大${r.name}的立绘">${face(i)}<span>赏立绘</span></button>`;
     let top=`<div class="yBio">${portrait}<div><small>${r.sect} · ${r.title}</small><h3>${r.name}</h3>
       <p>${r.alias} · ${r.female?'女':'男'}修 · ${B.roles[r.role]}</p><p>${r.temper}　${r.root}灵根</p>
-      ${p?`<b>${label(i)}　${p.points} / 1000</b>${bar(p.points/10,eligible(i)?'pink':'')}<small>${G.rank(p.lv)} · ${!eligible(i)&&p.mood===2?'忧心':B.moods[p.mood]} · ${!eligible(i)&&p.where===6?'渡口问路':B.motions[p.where]}</small>`:`<small>${r.age} 岁 · 资质 ${r.apt}</small>`}</div></div>`;
+      ${p?`<b>${label(i)}　${p.points} / 1000</b>${bar(p.points/10,eligible(i)?'pink':'')}<small>${G.rank(p.lv)} · ${!eligible(i)&&p.mood===2?'忧心':B.moods[p.mood]} · ${!eligible(i)&&p.where===6?'渡口问路':B.motions[p.where]}</small>`:`<small>${r.age} 岁 · 资质 ${r.apt}</small>`}
+      ${btn('atlas','地图寻人','yBtn soft',i)}</div></div>`;
     const quote=`<blockquote>「${p?B.relationText(s,i):r.lines[0]}」</blockquote>`;
     const scene=B.meetingFor(i);
     if(!p&&scene){
@@ -2234,7 +2239,34 @@ function create({G,read,travelPanel,travelScene,markSection,allyNeeds,btn,popup,
     if(person.lv>before)showAllyBreakthrough(member,before,person.lv,favor);
     else notify(N[member].name+'伤势已愈 · '+favor);
   }
+  // Looking at a map marker must not create a contact or select a companion.
+  function atlasPerson(i){
+    const s=read(),r=N[i];
+    if(!Number.isInteger(i)||!r||!s?.sex)return null;
+    const p=s.bonds?.people[i],scene=B.meetingFor(i),ready=!scene&&B.canMeet(s,i);
+    const status=p?(p.arrival?'初遇待阅':label(i)):scene?'首通'+G.zones[scene.zone].name+'后结识':
+      ready?'可以结识':G.rank(r.lv)+'后结识';
+    const actions=[];
+    if(p){
+      actions.push({key:'talk',label:B.bit(p.acts,0)?'闲聊':'交谈'},{key:'gift',label:B.bit(p.acts,1)?'查看礼盒':'赠礼'});
+      if(scene&&s.clears[scene.zone])actions.push({key:'intro',label:p.arrival?'阅读初遇':'重温初遇'});
+    }else if(ready)actions.push({key:'meet',label:'结识'});
+    actions.push({key:'profile',label:'查看档案'});
+    return {name:r.name,portrait:iconUrl(i),known:!!p,points:p?.points??0,status,actions};
+  }
+  function atlasInteract(i,key){
+    if(document.getElementById('popup')?.open||!atlasPerson(i)?.actions.some(a=>a.key===key))return;
+    if(key==='profile')return person(i);
+    if(key==='intro')return i===B.bambooId?bamboo(true):firstMeeting(i);
+    // Use the profile's reply and relationship checks regardless of where the
+    // map was opened. Skip nav() to leave the map underneath the dialog.
+    page=5;tab=0;selected=i;
+    if(key==='meet'){if(B.meet(read(),i))story(0);return}
+    if(key==='gift')loadBook('tales',i);
+    return handle('daily',key==='gift'?1:0);
+  }
   function handle(k,id,target){
+    if(k.startsWith('atlas-'))return atlasInteract(id,k.slice(6));
     if(k==='gallery'||k==='enlarge')return portraits(id);
     if(k==='browse')return displayPortrait((portraitIndex+id+N.length)%N.length);
     if(k==='intro')return firstMeeting(id);
@@ -2326,8 +2358,18 @@ function create({G,read,travelPanel,travelScene,markSection,allyNeeds,btn,popup,
       const msg=B.act(s,i,id);
       if(!msg){notify('材料不足或今日已完成');return}
       if(id===0&&tale(i))return conversation(chatted?-1:undefined,msg);
-      return open(r.name+' · '+B.activities[id],exchange(i,id,msg)+(id===10?whisperLink(i,1):'')+
+      open(r.name+' · '+B.activities[id],exchange(i,id,msg)+(id===10?whisperLink(i,1):'')+
         tray(act('close','知道了')+act('tab','读传记',1,'main')));
+      // Map conversations can precede the profile's first book request.
+      // Upgrade the open dialog when it arrives, without repeating B.act.
+      if(id===0&&volume('tales')){
+        const node=document.querySelector('#popup .yVoice');
+        loadBook('tales',i).then(ok=>{
+          if(ok&&node?.isConnected&&document.getElementById('popup').open&&selected===i&&read().bonds?.people[i]===p)
+            conversation(chatted?-1:undefined,msg);
+        });
+      }
+      return;
     }
     case 'letter':return letter(id);
     case 'reply':{const index=Math.floor(id/2);if(B.respond(s,index,id%2))return letter(index);return}
@@ -2587,7 +2629,7 @@ function create({G,read,travelPanel,travelScene,markSection,allyNeeds,btn,popup,
   }
   const wall=root.YunWallUI?.({G,raidShell,read,btn,notify,safe,n,save,fxPrefs,wallAudio,thumb,team:()=>nav(3),hub:()=>nav(9),
     resume:()=>nav(7),refresh:(reset=false)=>{changed=true;draw(reset)},active:()=>page===10&&active()});
-  return {unread,start,home,worldHome,watchingWorld,handle,draw,leave,pulse,bamboo,showArrival,showAllyBreakthrough,wallPending,watchingDuo:()=>page===11&&duo?.presenting(),watchingWall:()=>page===10&&wall?.presenting()};
+  return {unread,start,home,worldHome,watchingWorld,atlasPerson,atlasInteract,handle,draw,leave,pulse,bamboo,showArrival,showAllyBreakthrough,wallPending,watchingDuo:()=>page===11&&duo?.presenting(),watchingWall:()=>page===10&&wall?.presenting()};
 }
 root.YunFriends={create};
 })(window);

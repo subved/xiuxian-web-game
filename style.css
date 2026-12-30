@@ -1481,3 +1481,16 @@ dialog[data-page=fateChoice] .birthTop{gap:14px}
 @keyframes fateBind{0%{opacity:0;transform:scale(1.5)}35%{opacity:.94;transform:scale(1)}100%{opacity:0;transform:scale(.32)}}
 @keyframes fateFold{from{opacity:.74;transform:scale(1.32)}to{opacity:0;transform:scale(.86)}}
 @keyframes fateSun{0%,29%{transform:translateX(0) skewX(-20deg)}50%,74%{opacity:1}100%{transform:translateX(405%) skewX(-20deg);opacity:0}}
+
+/* 山河图只在展开时装入，保留原生弹窗与底部导航。 */
+#sheet.atlasSheet{z-index:6;width:min(1440px,98%);max-height:none;top:calc(var(--top) + 8px);bottom:calc(var(--safe) + var(--nav) + 7px);transform:translateX(-50%);overflow:auto;background:#112c2c;color:#f5ebce;box-shadow:0 12px 36px #0b222991;border-color:#b59a68;scrollbar-color:#9e8d68 #203737}
+.atlasSheet>.panelTitle{height:48px;padding:0;backdrop-filter:none;background:#183532}
+.atlasSheet>.panelTitle h2{font-size:21px}
+.atlasSheet>.panelTitle .partyBack{position:absolute;left:7px;color:#ebd29b;padding:8px}
+.atlasSheet>.panelTitle .panelHelp{left:auto;right:46px;color:#ebd29b}
+.atlasSheet>.panelTitle .panelHelp .ico{display:none}
+.atlasSheet .atlasBody{padding:0;display:block}
+#atlasRoot{display:block;min-width:0;text-align:left}
+.atlasWait{padding:45px 0;text-align:center}
+.marketEntry+.atlasEntry{margin:clamp(6px,1dvh,10px) 0 0;flex-wrap:wrap}.atlasEntry span:last-child{font-size:.9rem;margin-left:auto}
+@media(max-width:465px){.atlasSheet>.panelTitle .orn{display:none}.atlasSheet>.panelTitle{height:41px}.atlasSheet>.panelTitle h2{font-size:18px}}

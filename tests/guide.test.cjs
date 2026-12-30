@@ -46,7 +46,7 @@ test('青云剑宗独立立绘覆盖择师、师承详情、宗门事务，主�
   help(p,'school',/首领给 2 至 11 贡献/);
 });
 
-test('洞府设置的玩法介绍分六类，二十一个主题均可查阅且初始只展开一个',()=>{
+test('洞府设置的玩法介绍分六类，二十二个主题均可查阅且初始只展开一个',()=>{
   const p=start(role(8));
   p.click('#app [data-a=settings]');go(p,'guide',undefined,'#popup');
   const all=()=>Array.from(p.document.querySelectorAll('#popup .guideTabs button'));
@@ -71,7 +71,27 @@ test('洞府设置的玩法介绍分六类，二十一个主题均可查阅且�
   }
   assert.ok(topics.has('wild'));
   assert.ok(topics.has('wall'));
-  assert.ok(topics.has('duo'));assert.equal(topics.size,21);
+  assert.ok(topics.has('duo'));
+  assert.ok(topics.has('atlas'));assert.equal(topics.size,22);
+});
+
+test('仙缘分类保留相识与传记为默认主题，山河图说明覆盖实际行程与互动条件',()=>{
+  const p=start(role(0)),before=p.state();
+  const {travel}=require(path.join(root,'atlas-data.js'));
+  p.click('#app [data-a=settings]');go(p,'guide',undefined,'#popup');
+  go(p,'guide','bonds','#popup');
+  assert.equal(find(p,'#popup details[open]').dataset.topic,'bonds');
+  const atlas=find(p,'#popup details[data-topic=atlas]');
+  assert.equal(atlas.querySelector('summary').textContent,'山河图与仙缘行踪');
+  assert.match(atlas.textContent,/仙缘录.*万象.*点头像.*寻人.*下一站.*倒计时.*地点/);
+  assert.ok(atlas.textContent.includes(travel.characters.length+' 位道友'));
+  assert.ok(atlas.textContent.includes('每 '+travel.periodSeconds/3600+' 小时走一站'));
+  assert.ok(atlas.textContent.includes('停留 '+travel.restSeconds/3600+' 小时'));
+  assert.ok(atlas.textContent.includes('赶路 '+(travel.periodSeconds-travel.restSeconds)/3600+' 小时'));
+  assert.match(atlas.textContent,/错峰.*离线.*不写入存档/);
+  assert.match(atlas.textContent,/赶路时.*境界.*首通.*交谈、赠礼.*查看档案.*个人详情.*地图寻人/);
+  assert.match(atlas.textContent,/共用日常次数.*消耗礼物.*闲聊.*查看礼盒.*没有额外奖励/);
+  p.click('#popup .cross');assert.deepEqual(p.state(),before);
 });
 
 const giftRows=p=>Array.from(p.document.querySelectorAll('#popup .guideGifts tbody tr'),
@@ -254,7 +274,8 @@ test('洞府设置展示与发布版本一致的摘要，更新按版本倒序�
   const versions=records.map(note=>note.querySelector('span').textContent);
   assert.equal(new Set(versions).size,versions.length);
   assert.deepEqual(versions,[...versions].sort((a,b)=>b.localeCompare(a,'en',{numeric:true})));
-  assert.match(current.textContent,/十境同游.*移除秘宝、密函和拓印.*机缘.*神兵.*地方志.*首胜奖励.*旧行卷/s);
+  assert.match(current.textContent,/山河图.*仙缘录.*万象.*寻人.*21 位道友.*12 小时.*错峰.*途中.*结识、交谈或赠礼.*日常次数/s);
+  assert.match(records[versions.indexOf('V20.147')].textContent,/十境同游.*移除秘宝、密函和拓印.*机缘.*神兵.*地方志.*首胜奖励.*旧行卷/s);
   assert.match(records[versions.indexOf('V20.146')].textContent,/十境同游.*一键搭配.*选好秘境.*自动.*求稳.*强攻.*自定.*旧方案/s);
   assert.match(records[versions.indexOf('V20.145')].textContent,/十境同游.*多人战斗.*合击.*特效.*战斗音乐.*逐招回放.*跨站气血/s);
   assert.match(records[versions.indexOf('V20.144')].textContent,/十境同游.*选好秘境.*调整方案.*一键安排.*一键巡查.*逐站详情/s);

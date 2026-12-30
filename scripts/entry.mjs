@@ -91,6 +91,10 @@ export async function packEntry(page,shared){
   const bundle=async (name,files)=>emit(name,'js',(await Promise.all(files.map(read))).join('\n;\n'),files);
   const model=await bundle('model',core),ui=await bundle('client',client);
   const launch=await bundle('launch',['vault.js','cloud.js','game.js']);
+  // Load the landscape, itineraries and social controls only on first use.
+  const atlas=await bundle('atlas',['atlas-data.js','atlas-ui.js']);
+  const atlasSkin=await emit('atlas','css',await read('atlas.css'),['atlas.css']);
+  page=page.replace(/<meta name="atlas" content="[^"]+">/,'<meta name="atlas" content="'+atlas+' '+atlasSkin+'">');
   const timbres=await bundle('timbres',['timbres.js']);
   const sound=await bundle('sound',['orchestra.js','training-sfx.js','soundscape.js']);
   const worker=await read('settlement.worker.js');

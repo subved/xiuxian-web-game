@@ -81,6 +81,7 @@ window.YunJourney=function({G,wild,read,panel,btn,chip,icon,beast,openView,popup
     </div>
     ${wild?.entry()||''}
     ${go(10,'<span>'+icon(1)+'坊市 · 出售余料</span><span>今日余 '+n(X.allowance(s).left)+' 灵石 ›</span>','jQuick marketEntry')}
+    ${btn('atlas','<span>'+icon(5)+'山河图 · 仙缘行踪</span><span>寻人 ›</span>','jQuick atlasEntry')}
     ${strip(['灵草',a.herbs],['玄铁',a.iron],['心得',a.wisdom],['洗髓砂',a.sand])}`;
   }
   let sale=null;

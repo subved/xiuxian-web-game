@@ -7,7 +7,7 @@ export const shared=['treasures','paths','road','dungeon','bonds','wild-combat',
 const files=[...shared,'elements','combat-fx','landscape','rites','battle','runtime','settlement.worker','guide','wall-ui','wild-ui','game','training-sfx','soundscape','presentation','alliance','journey','alchemy','duo-questions','duo-ui','friends','chronicles','whispers','hearts','chambers','vault','cloud'].map(n=>n+'.js').concat('friends.css','duo.css','duo-atlas.css','wall.css','style.css','senses.css','journey.css','wild.css');
 async function refresh(file){
   const src=await read(file);
-  const out=src.replace(/([\w.-]+\.(?:js|css))\?v=v[\d.]+/g,(match,resource)=>files.includes(resource)?resource+'?v=v'+version:match)
+  const out=src.replace(/([\w.-]+\.(?:js|css))\?v=v[\d.]+/g,(match,resource)=>(files.includes(resource)||['atlas-data.js','atlas-ui.js','atlas.css'].includes(resource))?resource+'?v=v'+version:match)
     .replace(/data-version="[\d.]+"/g,'data-version="'+version+'"')
     .replace(/V\d+\.\d+(?= · 青竹林|<\/title>|')/g,'V'+version);
   if(out!==src)await writeFile(file,out);
