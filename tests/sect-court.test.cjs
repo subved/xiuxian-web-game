@@ -34,7 +34,7 @@ test('五宗经营 · 首通前不显示派车，散修可从宗门或万象进�
   const p=ui(storeFor(role(36)));
   p.click('#nav-sect');
   assert.equal(p.document.querySelector('#sheet .sectRealm'),null);
-  p.click('#nav-journey');p.click('#sheet [data-a=x-go][data-id="7"]');
+  p.click('#nav-journey');p.click('#sheet [data-a=sect]');
   assert.equal(p.document.querySelector('#sheet [data-a=x-go][data-id="11"]'),null);
   const q=enter(setup());
   assert.match(governs(q).textContent,/散修/);
@@ -48,7 +48,7 @@ test('五宗经营 · 首通前不显示派车，散修可从宗门或万象进�
   }
   q.click('#popup .cross');
   assert.ok(!q.state().caravan);
-  q.click('#nav-journey');q.click('#sheet [data-a=x-go][data-id="7"]');q.click('#sheet [data-a=x-go][data-id="11"]');
+  q.click('#nav-journey');q.click('#sheet [data-a=sect]');q.click('#sheet [data-a=x-go][data-id="11"]');
   click(q,'Dispatch');click(q,'Pick',6);click(q,'Confirm');
   assert.equal(q.state().caravan.active.gate,6);
   assert.match(governs(q).textContent,/回雁驿 · 在途/);

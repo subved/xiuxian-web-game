@@ -45,7 +45,7 @@ function ui(storage,canWrite=()=>true,awayMs=0,cloudClient,fetchStory,timers={})
       return element;
     };
   }
-  for(const name of ['motion.js','elements.js','journey.js','alchemy.js',...(fetchStory?[]:books),'wall-ui.js','duo-questions.js','duo-ui.js','friends.js','guide.js','wild-ui.js','game.js'])vm.runInContext(read(name),ctx);
+  for(const name of ['motion.js','elements.js','journey.js','alchemy.js',...(fetchStory?[]:books),'wall-ui.js','duo-ui.js','friends.js','guide.js','wild-ui.js','game.js'])vm.runInContext(read(name),ctx);
   return {document,state:()=>G.readSave(storage[key]),step(ms=1500){now+=ms;loop()},
     click(name,id=0){
       const q=name.startsWith('#')||name.startsWith('[')?name:'[data-a="y-'+name+'"][data-id="'+id+'"]';

@@ -251,26 +251,38 @@ function create({G,read,travelPanel,travelScene,markSection,allyNeeds,btn,popup,
   }
   function album(){
     const b=data(),s=read(),count=b.people.filter(Boolean).length;
-    const featured=filter===4?partner()?.id??N.find(o=>eligible(o.id)).id:Math.max(0,b.chosen),p=get(featured),r=N[featured];
+    const follow=G.Atlas.follow(s);
+    const featured=filter===4?partner()?.id??N.find(o=>eligible(o.id))?.id??0:
+      get(b.chosen)?b.chosen:N.find(o=>get(o.id))?.id??N.find(o=>B.canMeet(s,o.id))?.id??0;
+    const p=get(featured),r=N[featured];
     const fresh=B.firstMeetings.filter(m=>get(m.id)?.arrival);
     const locked=id=>!get(id)&&!B.canMeet(s,id);
     const entries=N.filter(o=>filter===1?get(o.id):filter===2?o.id<10:filter===3?o.id>=10:filter===4?partner(o.id):true)
       .sort((a,b)=>Number(locked(a.id))-Number(locked(b.id))||Number(!!get(b.id))-Number(!!get(a.id)));
+    // The existing chosen person is the last visit. Do not mark any story read here.
+    const near=N.filter(o=>get(o.id)&&o.id!==featured).sort((l,r)=>{
+      const priority=i=>Number(i===follow)*4+Number(!!get(i).arrival)*2+Number(!!G.TravelLog.story(s,i));
+      return priority(r.id)-priority(l.id)||get(r.id).met-get(l.id).met;
+    }).slice(0,4);
+    const familiar=near.map(({id,name})=>act('profile',thumb(id)+'<span>'+name+
+      (id===follow?'<small>随行中</small>':get(id).arrival?'<small>初遇待阅</small>':'')+'</span>',id,'yFamiliar')).join('');
     return `<button class="yHero" data-a="y-profile" data-id="${featured}">
       ${cg(featured,p?.chapter>=4?1:0)}<span><small>${p?label(featured)+' · '+r.sect:'初逢 · '+r.book}</small>
-      <b>${r.name}</b><em>${p?B.relationText(s,featured):r.lines[0]}</em><u>${p?'前往拜访':'查看档案'}　›</u></span></button>
+      <b>${r.name}</b><em>${p?B.relationText(s,featured):r.lines[0]}</em><u>${p?'前往拜访':'前往结识'}　›</u></span></button>
       ${fresh.length?row('秘境初遇 · '+fresh.length+' 篇待阅',G.zones[fresh[0].zone].name+' · '+N[fresh[0].id].name,act('intro','展卷',fresh[0].id,'main')):''}
       <div class="yHead yAlbumHead"><h4>${filter===4?'道侣　'+entries.length+' 位':'已结识 '+count+' / '+N.length}</h4>
         ${tray(btn('atlas','山河图','yBtn main')+act('duo','独立历练',1))}</div>
+      ${!filter&&familiar?'<div class="yNearby">'+familiar+'</div>':''}
       <details class="moreInfo yAlbumHead" data-fold="album"><summary>前尘往事与立绘</summary>
         ${tray(act('archiveList','前尘往事')+act('gallery','赏立绘',featured))}</details>
+      <details class="moreInfo yDirectory" data-fold="directory"${filter?' open':''}><summary>全部道友 · ${N.length} 位</summary>
       ${strip(['全部','已结识','五宗','云游','道侣'],filter,'filter')}
       <div class="yGrid">${entries.map(r=>{
         const i=r.id,f=get(i),scene=B.meetingFor(i);
         const caption=f?(f.arrival?'初遇待阅':G.Atlas.follow(s)===i?'随行中':label(i))+' · '+f.points:scene?'首通'+G.zones[scene.zone].name:locked(i)?G.rank(r.lv)+'结识':r.title+' · 初识';
         return `<button data-a="y-profile" data-id="${i}" class="yPerson ${locked(i)?'locked':''}">
           ${thumb(i)}<span><b>${r.name}${partner(i)?' ♡':''}</b><small>${caption}</small>${f?bar(f.points/10):''}</span></button>`;
-      }).join('')}</div>${filter===4&&!entries.length?tip('尚未结缘。进入道友档案查看结缘条件。'):''}`;
+      }).join('')}</div>${filter===4&&!entries.length?tip('尚未结缘。进入道友档案查看结缘条件。'):''}</details>`;
   }
   function profile(){
     const i=selected,r=N[i],p=get(i),s=read();
@@ -927,7 +939,7 @@ function create({G,read,travelPanel,travelScene,markSection,allyNeeds,btn,popup,
     }
     add('wall','剑气长城','妖界攻城'+(siege.weekName?' · '+siege.weekName:''),siege.subtitle,wall?.scenery?.()||'','y-page',10,siege.state);
     add('world','世界首领',B.bosses[boss][0],s.lv<B.bossLevel(B.worldIds[0])?'筑基期开启':
-      '今日剩余 '+B.worldRemaining(s)+' / '+B.worldLimit+' 次',worldArt(boss),'y-page',world?7:4,world);
+      B.worldRemaining(s)?'今日剩余 '+B.worldRemaining(s)+' / '+B.worldLimit+' 次':'可免费试阵',worldArt(boss),'y-page',world?7:4,world);
     add('star','七宿悬赏',(huntTarget===h.id?'今日':'上次')+' · '+B.stars[huntTarget].name,s.lv<9?'筑基期开启':hunt,starArt(huntTarget),'y-starHunt',8,star,canClaim());
     if(s.paths.floor===81)add('tower','通天塔 · 每周变阵','','已登顶','',tower?'y-returnFight':'x-go',8,tower);
     return '<section class="yParty">'+
@@ -958,16 +970,19 @@ function create({G,read,travelPanel,travelScene,markSection,allyNeeds,btn,popup,
     const ready=r=>get(r.id).chapter>=3&&get(r.id).points>=200;
     const rows=(people,ok)=>people.map(r=>{
       const p=get(r.id);
-      const action=ok?act(replacing?'replaceMember':'join',replacing?'替换':'加入',r.id,'main'):act('visitInvite','拜访',r.id,'soft');
+      const help=p.points>=200&&p.chapter<3?(p.chapter===2?'去读第三章':'读传记'):'去拜访';
+      const action=ok?act(replacing?'replaceMember':'join',replacing?'替换':'加入',r.id,'main'):act('visitInvite',help,r.id,'soft');
       return row(thumb(r.id)+r.name+' · '+B.roles[r.role],ok?r.skill+' · '+heritageName(r.id):'好感 '+p.points+'/200 · 已读 '+p.chapter+' 章',action);
     }).join('');
     const candidates=available.filter(ready),others=available.filter(r=>!ready(r));
     const requirements=tip('好感 200 · 传记第三章 · 下场生效');
-    const visits=requirements+rows(others,false);
+    const distance=r=>Math.max(0,200-get(r.id).points)/200+Math.max(0,3-get(r.id).chapter)/3;
+    others.sort((l,r)=>distance(l)-distance(r));
+    const closest=candidates.length?[]:others.splice(0,1);
+    const visits=others.length?`<details class="yInviteLocked"><summary>尚未达标 · ${others.length} 位</summary>${candidates.length?requirements:''}${rows(others,false)}</details>`:'';
     open(replacing?'替换'+N[replacingMember].name:'邀请道友',
-      (candidates.length?rows(candidates,true)+(others.length?
-        `<details class="yInviteLocked"><summary>尚未达标 · ${others.length} 位</summary>${visits}</details>`:''):
-        others.length?visits:tip('尚无可邀请的道友，先去仙缘录结识新朋友。'))+
+      (candidates.length?rows(candidates,true):closest.length?requirements+rows(closest,false):
+        tip('尚无可邀请的道友，先去仙缘录结识新朋友。'))+visits+
       act('visitInvite','前往仙缘录结识道友 ›',-1,'yTeamInvite'));
   }
   function teamInviteResume(){invite(replacingMember)}
@@ -1148,8 +1163,13 @@ function create({G,read,travelPanel,travelScene,markSection,allyNeeds,btn,popup,
     const sword='<svg class="ico" aria-hidden="true"><use href="#i-sword"/></svg>';
     const start=!left?'已用完':lock?'未开放':sword+'挑战首领';
     return `<div class="yWorldActions">${hint?'<small>'+hint+'</small>':''}${tray(
-      act('rehearse','免费试阵',id,'',!!drillLock)+act('compareDrill','试阵对比',id,'',!!drillLock)+
+      act('rehearse','免费试阵',id,'',!!drillLock)+
       act('prep',start,id,'main',!!lock))}</div>`;
+  }
+  function raidTeam(team,invite=false,style=''){
+    return `<div class="yWorldRow yWorldTeam${style}"><strong>出战阵容 <span>${team.length} / 5</span></strong>
+      <span aria-label="${team.map(k=>k<0?'主角':N[k].name).join('、')}">${team.map(thumb).join('')}</span>
+      ${invite?'<small>邀请 1 位挚友即可出战</small>':team.length>1||style?act('page',team.length>1?'调整队伍 ›':'去组队 ›',3,'yWorldLink'):''}</div>`;
   }
   function world(){
     const s=read(),b=data(),id=worldSelection(),index=B.worldIds.indexOf(id),left=B.worldRemaining(s);
@@ -1163,12 +1183,13 @@ function create({G,read,travelPanel,travelScene,markSection,allyNeeds,btn,popup,
         <div><small>${worldRealm(id)}${won?' · 已胜':''}</small><h3>${title}</h3>${act('worldList','⇄　切换首领')}</div>
         ${worldArt(id)}
       </div>
-      ${worldIntro(id)}
-      <div class="yWorldRow yWorldTeam"><strong>出战阵容 <span>${team.length} / 5</span></strong>
-        <span aria-label="${team.map(k=>k<0?'主角':N[k].name).join('、')}">${team.map(thumb).join('')}</span>
-        ${b.party.length?act('page','调整队伍 ›',3,'yWorldLink'):''}</div>
+      ${raidTeam(team)}
       ${bossPlan(0,id)}
       ${forgeGoal(id,true)}
+      <details class="moreInfo battleOptions" data-fold="boss-${id}"><summary>战前详情 · 破招与试阵对比</summary>
+        ${worldIntro(id)}
+        ${!busy()&&b.party.length?act('compareDrill','试阵对比',id,'',!!B.lock(s,0,id,true)):''}
+      </details>
     </div>`+worldActions(id,left);
   }
   const raidStage=m=>!practice&&B.raidStage(m);
@@ -1263,7 +1284,7 @@ function create({G,read,travelPanel,travelScene,markSection,allyNeeds,btn,popup,
     const table=heading(G.realms[h.realm]+'期 · 累计奖励','<b>今日最高 '+rewardPct(h.best)+'</b>')+
       starNext(h)+'<div class="yStarTable">'+rows+'</div>'+
       tip('只计首领本体伤害。刷新当日最高档时自动补发差额。50% 及以上各档已含宝匣，重复挑战不重发。');
-    open('今日悬赏 · '+B.stars[h.id].name,(boxFirst?boxPanel+table:table+boxPanel)+tray(act('close','返回悬赏',0,'main')));
+    open((boxFirst?'战前详情 · ':'今日悬赏 · ')+B.stars[h.id].name,(boxFirst?boxPanel+table:table+boxPanel)+tray(act('close','返回悬赏',0,'main')));
   }
   function starBook(){
     const h=B.huntInfo(read()),item=G.starRelic,owned=G.starOwned(read()),wins=starWins(h);
@@ -1324,7 +1345,7 @@ function create({G,read,travelPanel,travelScene,markSection,allyNeeds,btn,popup,
         <div class="yStarBoss" aria-live="polite">${starArt(id)}
           <div><strong>${star.name}${today?'':' · 预览'}</strong><small>${G.realms[h.realm]}期 · 第 ${order.findIndex(u=>u.slot<0)+1} 位出手</small>
           <small>${pending?'':'每日零点轮换 · '}限 ${B.raidFormat.rounds} 轮</small></div>${pending?book:''}</div>
-        <details class="bossIntro"><summary>首领介绍与技能</summary>
+        <details class="bossIntro" data-fold="star-${id}"><summary>战前详情 · 首领介绍与技能</summary>
           <p>气血 ${n(stats.hp)} · 攻击 ${n(stats.power)} · 身法 ${star.speed}</p>
           <p><b>${star.move} · 每 3 轮 · 至第 ${B.raidFormat.rounds-3} 轮</b>　${B.bossGuide?.(4,id)||star.hint}</p>
           ${halfPreview(4,id,true)}
@@ -1334,22 +1355,19 @@ function create({G,read,travelPanel,travelScene,markSection,allyNeeds,btn,popup,
         </details>
       </section>
       ${prize}
-      <div class="yWorldRow yStarTeam"><strong>出战阵容　${ids.length} / 5</strong>
-        ${invite?'<small>邀请 1 位挚友即可出战</small>':act('page',b.party.length?'调整队伍 ›':'去组队 ›',3,'yWorldLink')}
-      </div>
+      ${raidTeam(ids,invite,' yStarTeam')}
       ${bossPlan(4,id,'<div class="yStarOrder" aria-label="身法从高到低">'+queue+'</div>')}
     </div>
     <div class="yWorldActions">${pending?resume():`${today?'<small>不限次 · 只补差额 · 不占世界首领次数</small>':''}
       ${tray(book+action)}`}</div>`;
   }
   function starLootReport(m){
-    const r=m.huntPrize,star=B.stars[m.target],loot=starAmounts(r);
+    const r=m.huntPrize,loot=starAmounts(r);
     return `<section class="yHuntLoot"><strong>本体伤害 ${n(B.damageTotal(m))} · ${percentLost(m)}${r.record?' · 新纪录':''}</strong>
         <div class="yLootAmounts">${loot?'本次获得 · '+loot:!m.teamDamage?'未造成本体伤害':'未超过今日已领档位，本次无新增奖励。'}</div>
         ${r.box?'<small>已含今日半血宝匣</small>':''}
         ${r.weekly?'<div class="yLootFirst">每周另得 · '+starWeek()+'</div>':''}
-      </section>`+
-      (m.status===1?'':tip(star.advice));
+      </section>`;
   }
 
   function prep(code,drill=false){
@@ -1655,7 +1673,12 @@ function create({G,read,travelPanel,travelScene,markSection,allyNeeds,btn,popup,
     const loot=star?starLootReport(m):lootReport(m);
     const letters=!star&&!m.drill&&win&&data().memories?.some((v,k)=>waiting(v,k)&&m.team.some(u=>u.id===B.author(k)));
     const compare=!star&&data().party.length?act('compareDrill','试阵对比',m.target):'';
-    return card(title+B.breakReport(m)+halfReport(m)+loot+
+    const tipLine=m.status!==2||escaped?'':m.team.every(u=>!u.hp)?
+      '第 '+m.turn+' 轮全队倒下，试试带一位治疗道友。':
+      m.turn>=m.cap?'已打满 '+m.cap+' 轮，试试调整出手顺序提高伤害。':star?B.stars[m.target].advice:'';
+    const recap=B.breakReport(m)+halfReport(m);
+    return card(title+(tipLine?tip(tipLine):'')+loot+
+      (recap?'<details class="moreInfo"><summary>破招与绝招记录</summary>'+recap+'</details>':'')+
       (letters?tip('有同伴留下短笺，收起战报后可去传书回信。'):'')+
       tray(act('details','查看战况')+compare+act('finish',star?'返回七宿':'收起战报',0,'main')));
   }
@@ -2136,13 +2159,13 @@ function create({G,read,travelPanel,travelScene,markSection,allyNeeds,btn,popup,
     raidShell,actionName,actionEffect,onWorldRound,syncSound,navigate:nav,resumeTravel:()=>openView('zones'),refresh:(reset=false)=>{changed=true;draw(reset)},box,person,fxPrefs});
   let travelOrigin=-1;
   function showTravel(id,source){
-    travelOrigin=viewKey?.()==='bonds'&&[0,1,2,5].includes(page)?page:-1;
+    travelOrigin=source?.patrol?-2:viewKey?.()==='bonds'&&[0,1,2,5].includes(page)?page:-1;
     nav(11);
     return duo?.start(id,source);
   }
   function travelHeader(){
     const label=['仙缘','传书','仙府',null,null,'档案'][travelOrigin];
-    const back=label?btn('y-page','‹ '+label,'partyBack',travelOrigin):btn('travel','‹ 历练','partyBack');
+    const back=travelOrigin===-2?btn('x-returnPet','‹ 灵宠','partyBack'):label?btn('y-page','‹ '+label,'partyBack',travelOrigin):btn('travel','‹ 历练','partyBack');
     return {title:duo?.title?.()||'历练',back};
   }
 
@@ -2197,7 +2220,7 @@ function create({G,read,travelPanel,travelScene,markSection,allyNeeds,btn,popup,
     const scroll=reset?0:scroller().scrollTop;
     // Keep each open preview during party edits, but start closed on a new page or target.
     // An option inside a disclosure redraws the sheet. Keep its parent open.
-    const folds=!reset&&(page===0||page===11)?new Set(Array.from(box.querySelectorAll('details[data-fold][open]'),el=>el.dataset.fold)):null;
+    const folds=!reset&&[0,4,8,10,11].includes(page)?new Set(Array.from(box.querySelectorAll('details[data-fold][open]'),el=>el.dataset.fold)):null;
     const openPlans=!reset&&[3,4,8].includes(page)?box.querySelectorAll('.yBossPlan[open]'):[];
     const body=[album,mail,estate,alliance,world,profile,null,arena,starHunt,partyHub,
       ()=>wall?.render()??tip('守城画卷尚未载入，请刷新页面。'),
@@ -2209,7 +2232,7 @@ function create({G,read,travelPanel,travelScene,markSection,allyNeeds,btn,popup,
     const arenaTab=B.raidFor(m)?.tab??(m?.kind===3?'album':'team');
     const key=['album','mail','estate','team','boss','album',null,arenaTab,'hunt','party','wall','duo'][page];
     const combat=key!=='album'&&key!=='mail'&&key!=='estate';
-    const section=page===11?(travelOrigin<0?'zones':'bonds'):combat?'party':'bonds';
+    const section=page===11?(travelOrigin===-2?'journey':travelOrigin<0?'zones':'bonds'):combat?'party':'bonds';
     markSection(section,!full);
     const back=fromInvite&&!combat?act('backInvite','‹ 返回仙盟邀请',0,'yBackInvite'):'';
     box.innerHTML=full?body:travelPanel(key,back+storyBanner()+body,topic,combat?0:unread(),page===7,page===11?travelHeader():undefined);
@@ -2340,6 +2363,8 @@ function create({G,read,travelPanel,travelScene,markSection,allyNeeds,btn,popup,
     }
     if(k==='heart'||k==='heartEnter'||k==='heartAgain'||k==='heartChoice'||k==='heartConfess')return heartAction(k,id,target);
     changed=true;
+    if(k==='patrol')return showTravel(2,{patrol:true});
+    if(k==='zoneBook')return showTravel(2,{zone:id});
     if(k==='duo')return showTravel(id);
     if(k==='highlights'||k==='onRoad')return showTravel(3,{film:id,live:k==='onRoad'});
     if(k==='tripStory'&&G.TravelLog.story(s,id))return showTravel(3,{buddy:id});
@@ -2384,8 +2409,10 @@ function create({G,read,travelPanel,travelScene,markSection,allyNeeds,btn,popup,
     case 'mail':acknowledge(false);return nav(1);
     case 'visitInvite':
       fromInvite=true;
-      if(N[id])return person(id);
-      filter=0;acknowledge(true);return nav(0);
+      if(N[id])return person(id,get(id)?.points>=200&&get(id).chapter<3?1:0);
+      filter=0;acknowledge(true);nav(0);
+      box.querySelector('.yDirectory')?.setAttribute('open','');
+      return;
     case 'backInvite':
       if(fromInvite){nav(3);teamInviteResume()}
       return;
@@ -2394,7 +2421,11 @@ function create({G,read,travelPanel,travelScene,markSection,allyNeeds,btn,popup,
       if(visit)visit.visited=true;
       return person(visit?.from??partner()?.id);
     }
-    case 'filter':filter=id;return nav(0);
+    case 'filter':
+      filter=id;nav(0);
+      box.querySelector('.yDirectory')?.setAttribute('open','');
+      box.querySelector('.yDirectory')?.scrollIntoView?.({block:'nearest'});
+      return;
     case 'profile':return person(id);
     case 'whispers':return whispers(id);
     case 'whisper':

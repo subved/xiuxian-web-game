@@ -1160,22 +1160,32 @@ dialog[data-page=pickPet] .popTitle h3{font-size:clamp(1rem,5.2vw,1.32rem);lette
 .portal[data-a=bonds] .sprite{--size:clamp(33px,4.6dvh,44px);margin-block:2px}
 .portal strong{font:600 1.1rem/1.2 var(--serif);letter-spacing:.12em;text-indent:.12em}
 .portal small{font-size:.8rem;line-height:1.2;color:#fae0aa}
-.hubTop+.jGrid{grid-template-columns:repeat(12,minmax(0,1fr));gap:8px;margin-bottom:14px}
-.hubTop+.jGrid .jTile{grid-column:span 3;flex-direction:column;min-height:86px;gap:5px;padding:10px 1px 7px;text-align:center;box-shadow:none}
-.hubTop+.jGrid .jTile:nth-child(n+5){grid-column:span 4}
-.hubTop+.jGrid .jTile i{width:clamp(35px,min(10vw,6dvh),54px);height:auto;aspect-ratio:1}
-.hubTop+.jGrid .jInfo{gap:3px}
-.hubTop+.jGrid .jInfo strong{font-size:clamp(.94rem,3.8vw,1.06rem);letter-spacing:.02em;line-height:1.38}
-.hubTop+.jGrid .jInfo small:empty{display:none}
-.hubTop+.jGrid .jInfo small:not(:empty){display:block;line-height:1.3;font-size:.8rem}
-.hubTop~.jQuick span+span{font-size:.87rem}
+.jGrid:is(.hubMain,.hubExtra){grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-bottom:14px}
+.jGrid:is(.hubMain,.hubExtra) .jTile{flex-direction:column;min-height:86px;gap:5px;padding:10px 1px 7px;text-align:center;box-shadow:none}
+.jGrid:is(.hubMain,.hubExtra) .jTile i{width:clamp(35px,min(10vw,6dvh),54px);height:auto;aspect-ratio:1}
+.jGrid:is(.hubMain,.hubExtra) .jInfo{gap:3px}
+.jGrid:is(.hubMain,.hubExtra) .jInfo strong{font-size:clamp(.94rem,3.8vw,1.06rem);letter-spacing:.02em;line-height:1.38}
+.jGrid:is(.hubMain,.hubExtra) .jInfo small:empty{display:none}
+.jGrid:is(.hubMain,.hubExtra) .jInfo small:not(:empty){display:block;line-height:1.3;font-size:.8rem}
+#moreWays .jQuick span+span{font-size:.87rem}
+.hubMore,#danActive{width:100%;border:1px solid #b4c8ba;border-radius:8px;color:#23564a;background:#eaf1e9;
+  min-height:46px;margin-bottom:12px;font:600 1rem/1.5 var(--serif);gap:8px}
+.hubMore:after{content:"";width:7px;height:7px;border:solid #826644;border-width:0 1.5px 1.5px 0;transform:translateY(-2px) rotate(45deg)}
+.hubMore[aria-expanded=true]:after{transform:translateY(2px) rotate(225deg)}
+.hubMore small{color:#96532c;font:500 .8rem var(--sans)}
+.hubTop~.wEntry{margin:0 0 10px}
+#danActive{font:500 clamp(.75rem,3.4vw,.94rem)/1.5 var(--sans);padding-inline:3px;margin-bottom:6px;min-height:38px}
+.danRecipe .moreInfo>summary{font-size:.82rem;min-height:32px}
+.journey .moreInfo>summary,.alchemy .moreInfo>summary{padding:4px 2px}
+#moreWays .jTile{background:#fffdf6ab}
+
 @media(min-width:620px),(max-height:640px) and (min-width:510px){
- .hubTop .portal,.hubTop+.jGrid .jTile{flex-direction:row;padding:10px;justify-content:center;gap:9px;min-height:68px}
- .hubTop+.jGrid .jTile .jInfo{flex:none;text-align:left}
+ .hubTop .portal,.jGrid:is(.hubMain,.hubExtra) .jTile{flex-direction:row;padding:10px;justify-content:center;gap:9px;min-height:68px}
+ .jGrid:is(.hubMain,.hubExtra) .jTile .jInfo{flex:none;text-align:left}
 }
 @media(max-height:760px){
  .hubTop{gap:6px;margin-bottom:8px}
  .hubTop .portal{min-height:74px;padding:10px 3px;gap:4px}
- .hubTop+.jGrid{gap:5px;margin-bottom:8px}
- .hubTop+.jGrid .jTile{padding-block:6px;min-height:63px}
+ .jGrid:is(.hubMain,.hubExtra){gap:5px;margin-bottom:8px}
+ .jGrid:is(.hubMain,.hubExtra) .jTile{padding-block:6px;min-height:63px}
 }

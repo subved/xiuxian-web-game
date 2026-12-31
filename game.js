@@ -387,7 +387,7 @@ function mountViews(){
   const fxPrefs=()=>FX?.fxPrefs?.()??{reduced:!!s.reduced,eco:false,quality:1,skip:true,particles:.75,shake:false};
   const cultivate=event=>FX?.cultivate?.(event);
   W=window.YunWildUI?.({G,read:()=>s,panel,btn,icon,beast,popup,close,notify,safe,n,short,duration,travelScene});
-  J=window.YunJourney({G,fxPrefs,loadAtlas,wild:W,read:()=>s,shortcuts:()=>({social:!!Y,mail:Y?.unread()||0,study:canStudy()}),panel,btn,chip,icon,beast,openView,popup,close,notify,detail,duration,n,short,zoneInfo,visual:(...args)=>FX?.journey(...args)});
+  J=window.YunJourney({G,fxPrefs,preferenceKey:KEY+'.moreWays',loadAtlas,wild:W,read:()=>s,shortcuts:()=>({social:!!Y,mail:Y?.unread()||0,study:canStudy()}),panel,btn,chip,icon,beast,openView,popup,close,notify,detail,duration,n,short,zoneInfo,visual:(...args)=>FX?.journey(...args)});
   dan=window.YunAlchemy({G,fxPrefs,cultivate,read:()=>s,tab:()=>pillTab,tabs:J.tabs,btn,chip,panel,n,put,duration,total:pillCount,paceHint,notify,popup,close,
     confirming:()=>modal==='danBatch'&&el.open,reward:id=>FX?.reward('craft',id),visual:(...args)=>FX?.journey(...args),
     active:()=>view==='pills'&&!document.hidden&&!paused&&!blocked&&!mounting&&!replayQueue.length&&!el.open&&!$('rite')?.open,
@@ -549,7 +549,7 @@ function drawHUD(){
   $('hunt').classList.toggle('on',!!s.run);
   const huntProgress=s.run?(s.repeat?s.speed+' 倍连战':'单轮历练')+' · '+(s.run.w+1)+'/'+G.zones[zone].mobs.length:'';
   html('hunt',`<span class="rim">${routeBadge(creature,G.zones[zone])}</span><span><strong>${vow?'问道试炼':tower?'通天塔':trial?.title||G.zones[zone].name}</strong><small>${s.run?(vow?R.chapters[vow-1].name:tower?'第 '+tower+' 层':trial?'试炼中':huntProgress):s.result?'查看战果':'秘境历练'}</small></span>`);
-  const learn=canStudy(),mail=Y?.unread()||0;
+  const mail=Y?.unread()||0;
   // Passive mail and optional skill upgrades are labelled inside 万象.
   glow('journey',J.alert());
   if(Y){
@@ -568,7 +568,7 @@ function drawHUD(){
     html('bondHome',Y.home());$('bondHome').hidden=!$('bondHome').innerHTML;
   }
   glow('bag',canUpgrade());
-  glow('spells',learn);
+  glow('spells',false);
   glow('zones',!!(s.run||s.result));
   if(Y){
     const waiting=allyNeeds(),party=$('nav-party'),m=s.bonds?.raid;
@@ -1241,9 +1241,11 @@ function fellowBar(){
   const act=id>=0?(L.story(s,id)?.variant??-1)+1:0;
   const hint=last?safe(G.TravelStories.describe(last).title):active?'约 '+Math.ceil(next/60000)+' 分钟后有奇遇':
     id>=0&&act<3?G.zones[G.TravelStories.home(id)].name+' · 故事 '+act+'/3':
-    z>=0&&!s.clears[z]?'首通后重游可遇奇遇':id>=0?'重游秘境，自动同行':'结识后可一路同行';
+    z>=0&&!s.clears[z]?'首通后重游可遇奇遇':id>=0?'重游秘境，自动同行':s.bonds?.people.some(Boolean)?'选一位道友同行':'结识后可一路同行';
   return '<div class="fellowBar">'+btn('y-duo','<strong>'+(friend?friend+'随行':'邀请随行')+' ›</strong><small>'+hint+'</small>','fellowPick',0)+
-    btn('y-duo','地方志','link',2)+btn('y-duo','战报'+(unread?'<i>'+unread+'</i>':''),'link',3)+'</div>';
+    (unread?btn('y-duo','战报<i>'+unread+'</i>','link',3):'')+'</div>'+
+    '<details class="moreInfo" data-fold="journeys"><summary>沿途见闻</summary><div class="actions">'+btn('y-duo','地方志','link',2)+
+    (unread?'':btn('y-duo','战报','link',3))+'</div></details>';
 }
 let showRoutes=false;
 function adventure(){
@@ -1306,6 +1308,7 @@ function zoneInfo(i,tier=s.run?.nextZone?.z===i?s.run.nextZone.tier:G.lastTier(s
     }).join('')}</div>
     ${!G.lock(s,i)||wish?'<div class="routeNote">'+routeNote+'</div>':''}
     <div class="bar routeHeading"><span>${len} 关 · ${z.elites.length} 精英</span><span>建议战力 <b class="gold">${short(goal)}</b></span></div>
+    ${s.clears[i]?btn('y-zoneBook',z.name+'地方志 ›','link',i):''}
     <details class="moreInfo routeList"><summary>关卡与妖兽招式</summary>
     <ol class="route" aria-label="点头像查看妖兽招式" style="--cols:${cols}">${z.mobs.map((a,j)=>{
       const type=G.nodeType(i,j);
@@ -1558,6 +1561,7 @@ function schools(){
   const suggested=s.fate.apt.indexOf(Math.max(...s.fate.apt));
   const top=s.sect<0?suggested:s.sect;
   const intro=s.sect<0?'首门功法免费':G.schools[s.sect].name+' · '+X.ranks[s.paths.rank[s.sect]]+' · 贡献 '+n(s.paths.merit[s.sect]);
+  const next=s.sect<0?-1:s.paths.rank[s.sect]+1;
   const card=i=>{
     const c=G.schools[i],current=s.sect===i;
     return `<article class="school ${current?'current':''}">
@@ -1569,6 +1573,7 @@ function schools(){
   const others=G.schools.map((_,i)=>i===top?'':card(i)).join('');
   return panel('仙门择师',`<div class="sectTop"><span>${intro}</span>
     ${s.sect<0?btn('elements','五行合参','link'):btn('x-go','宗门事务','link',7)}</div>
+    ${next>0&&next<X.ranks.length?`<div class="sectGoal">晋升${X.ranks[next]} · ${G.rank(X.rankLevel[next])} · ${n(X.rankCost[next])} 贡献</div>`:''}
     ${sectTerritory()}
     ${s.sect<0?'<div class="sectGrid">'+card(top)+others+'</div>':
       '<div class="homeSchool">'+card(top)+'</div><details class="moreInfo" data-fold="transfer"><summary>其他宗门与转宗</summary>'+
@@ -1782,31 +1787,8 @@ function skills(){
   const link=G.resonance(s.active),current=s.sect===tabId,school=G.schools[tabId];
   const chains=chainsOf(s.active);
   const enabled=Object.entries(G.duos).filter(([,pair])=>chains.includes(pair));
-  const first=!s.known.some(Boolean);
-  return panel('功法',`${first?'<details class="moreInfo" data-fold="slots"><summary>招式顺序与搭配</summary>':''}
-    <div class="castPanel">
-      <div class="castCaption"><span>从左到右自动施放</span>${btn('artSets','搭配推荐','link')}</div>
-      <div class="activeSkills">${[0,1,2].map(j=>{
-        const id=s.active[j],sp=G.spells[id];
-        const swap=j?`<button data-a="swapOrder" data-id="${j-1}" class="swapArts" aria-label="交换第${j}、${j+1}格" ${sp?'':'disabled'}>⇄</button>`:'';
-        const slot=sp?`<button data-a="skill" data-id="${id}" class="slot" aria-label="卸下${sp.name}">${artIcon(sp)}${sp.name}${ico('close')}</button>`:
-          `<span class="emptySlot">${j<G.Plans.capacity(s)?'空位':'筑基解锁'}</span>`;
-        return swap+slot;
-      }).join('')}</div>
-      <div class="castLink">${link?`<button class="miniSeal" data-a="elements" data-id="${10*link.from+link.to}" aria-label="演示${link.name}">${sealMark(link.from,link.to)}</button>
-        <span>前两格 · <b>${link.name}</b></span>`:'<span>装配两门触发五行</span>'}${btn('elements','五行合参','link')}</div>
-      ${link?'<div class="castEffect">'+link.effect+'</div>':''}
-      ${chains.length?`<div class="comboHint">连招${enabled.map(([key,pair])=>btn('elements',pair[0]+' ›','comboPick',100+Number(key))).join('')}</div>`:''}
-    </div>
-    ${first?'</details>':''}
-    ${J.heartPanel(heartOpen,heartPreview)}
-    <div class="tabs">${G.schools.map((v,i)=>btn('tab',v.name,'tab '+(i===tabId?'chosen':''),i)).join('')}</div>
-    <div class="studyNav"><span>${elementBadge(tabId)}${school.style} · ${current?X.ranks[s.paths.rank[tabId]]:s.sect<0?'尚未拜师':'他宗功法'}</span>
-      ${current?btn('x-go','宗门事务','link',7):btn('school',s.sect<0?'前往拜师':'查看与转宗','link',tabId)}</div>
-    <details class="moreInfo" data-fold="study-${tabId}"><summary>资质与${G.disciplines[tabId]}</summary>
-    ${aptLine(tabId)}
-    <p class="jNote schoolLaw"><strong>${G.disciplines[tabId]}</strong>　${G.artsHelp[tabId]}。</p></details>
-    <div class="spellList">${G.schoolArts[tabId].map(sp=>{
+  const first=s.sect<0,arts=G.schoolArts[tabId];
+  const spellCard=sp=>{
       const id=sp.id,v=s.known[id],active=s.active.includes(id),lock=G.studyLock(s,sp),price=G.price(s,id);
       const unlock=lock||(v===5?'已圆满':!price?'免费学习':(v?'精进':'学习')+chip(price));
       const note=s.active.length===1&&!active?G.resonance([s.active[0],id]).name:'';
@@ -1814,12 +1796,40 @@ function skills(){
         <h4>${sp.name}<small>${v?'第'+'一二三四五'[v-1]+'重':'未学'}${note?' · '+note:''}</small></h4>
         <details class="skillMore" data-fold="art-${id}">
           <summary>${!v&&lock?'招式详情':'<span class="spellBrief">'+spellBrief(sp)+'</span>'}</summary>
-          <p>${spellText(sp)}</p>
+          <p>${spellText(sp)}</p>${btn('fx-spell','演示','btn smallbtn',id)}
           ${current&&v&&v<5?'<small class="artReq">'+nextSpellText(sp,v)+'</small>':''}
         </details>
         ${current&&v&&v<5?'<small>精进需心得 '+G.insightCost(s,id)+' · 持有 '+n(s.paths.wisdom)+'</small>':''}${sp.rank&&!v?`<small class="artReq">传承条件 · ${artRequirement(sp)}</small>`:''}</div>
-        <div class="spBtns">${btn('fx-spell','演示','btn smallbtn',id)}${v?btn('skill',active?'卸下':'装配','btn smallbtn',id):''}${current?btn('learn',unlock,'btn smallbtn primary',id,!!lock||v===5):''}</div></div>`;
-    }).join('')}</div>
+        <div class="spBtns">${v?btn('skill',active?'卸下':'装配','btn smallbtn',id):''}${current?btn('learn',unlock,'btn smallbtn primary',id,!!lock||v===5):''}</div></div>`;
+  };
+  const accessible=sp=>s.known[sp.id]||current&&!G.studyLock(s,sp);
+  const shown=arts.filter(accessible),rest=arts.filter(sp=>!accessible(sp));
+  return panel('功法',`${first?'<div class="jPrompt">拜师后可免费学习首门功法'+btn('sect','去拜师 ›','btn primary')+'</div><details class="moreInfo" data-fold="slots"><summary>查看招式与搭配</summary>':''}
+    <div class="castPanel">
+      <div class="castCaption"><span>从左到右自动施放</span>${btn('artSets','搭配推荐','link')}</div>
+      <div class="activeSkills">${Array.from({length:G.Plans.capacity(s)},(_,j)=>{
+        const id=s.active[j],sp=G.spells[id];
+        const swap=j?`<button data-a="swapOrder" data-id="${j-1}" class="swapArts" aria-label="交换第${j}、${j+1}格" ${sp?'':'disabled'}>⇄</button>`:'';
+        const slot=sp?`<button data-a="skill" data-id="${id}" class="slot" aria-label="卸下${sp.name}">${artIcon(sp)}${sp.name}${ico('close')}</button>`:
+          '<span class="emptySlot">空位</span>';
+        return swap+slot;
+      }).join('')}</div>
+      <div class="castLink">${link?`<button class="miniSeal" data-a="elements" data-id="${10*link.from+link.to}" aria-label="演示${link.name}">${sealMark(link.from,link.to)}</button>
+        <span>前两格 · <b>${link.name}</b></span>`:'<span>装配两门触发五行</span>'}${btn('elements','五行合参','link')}</div>
+      ${link?'<div class="castEffect">'+link.effect+'</div>':''}
+      ${chains.length?`<div class="comboHint">连招${enabled.map(([key,pair])=>btn('elements',pair[0]+' ›','comboPick',100+Number(key))).join('')}</div>`:''}
+    </div>
+    ${first?'':J.heartPanel(heartOpen,heartPreview)}
+    <details class="moreInfo" data-fold="schools"><summary>${school.name} · 其他宗门</summary>
+    <div class="tabs">${G.schools.map((v,i)=>btn('tab',v.name,'tab '+(i===tabId?'chosen':''),i)).join('')}</div></details>
+    <div class="studyNav"><span>${elementBadge(tabId)}${school.style} · ${current?X.ranks[s.paths.rank[tabId]]:s.sect<0?'尚未拜师':'他宗功法'}</span>
+      ${current?btn('x-go','宗门事务','link',7):btn('school',s.sect<0?'前往拜师':'查看与转宗','link',tabId)}</div>
+    <details class="moreInfo" data-fold="study-${tabId}"><summary>资质与${G.disciplines[tabId]}</summary>
+    ${aptLine(tabId)}
+    <p class="jNote schoolLaw"><strong>${G.disciplines[tabId]}</strong>　${G.artsHelp[tabId]}。</p></details>
+    <div class="spellList">${shown.map(spellCard).join('')}</div>
+    ${rest.length?`<details class="moreInfo" data-fold="locked-${tabId}"><summary>${current?'尚未解锁':'未学功法'} · ${rest.length}</summary><div class="spellList">${rest.map(spellCard).join('')}</div></details>`:''}
+    ${first?'</details>':''}
     ${s.sect===1?'<p class="hint">已计入灵犀谷回复加成。</p>':''}`,'study','study');
 }
 function showRates(){
@@ -2044,7 +2054,7 @@ function detail(id){
       ${worn?`<small>${G.realms[G.realm(s.lv)]}期每级 +${rate}% · 当前 +${level*rate}%</small>`:`<small>换装战力 <b class="${delta>=0?'jade':'red'}">${delta>0?'+':''}${n(delta)}</b>${change?' · 修为 '+paceText(change,true):''}</small>`}</div>
     ${level>=forgeCap&&level<G.forgeCosts.length?`<p class="jNote">${G.rank(forgeNext)}提升强化上限，已有等级保留。</p>`:''}
     ${level<forgeCap?`<p class="jNote">另需玄铁 ${n(G.forgeIron(g))} 份 · 持有 <b id="forgeIron">${n(s.paths.iron)}</b> 份<br>强化仅作用于此件 · 下一级${G.props[i]} +${n(G.boost(s,g,level+1))}${G.boost(s,g,level+1)===G.boost(s,g)?'（取整后数值相同，强化等级保留）':''}</p>`:''}
-    ${myth?`<div class="divineSkill"><strong>神通 · ${myth.skill}</strong><p>${myth.effect}</p><small>卸下后收入神藏，神通随之失效。</small></div>`:''}
+    ${myth?`<div class="divineSkill"><strong>神通 · ${myth.skill}</strong><p>${myth.effect}</p><small>面板战力不能完全反映神通效果。卸下后收入神藏，神通随之失效。</small></div>`:''}
     ${g.star&&G.starFloor(s)?`<p class="jNote">秘境通关保底攻击 +${n(Math.round(G.starFloor(s)))}，与境界成长取较高值，再计算强化和铭刻。</p>`:''}
     <div class="mods">${tags}</div>
     ${g.mods.some(([k])=>k==='speed')?'<p class="jNote">聚气为旧版词条，洗掉后无法再获得。</p>':''}
@@ -2484,7 +2494,7 @@ function act(a,id,target){
     case 'start':if(feedback(G.start(s,Math.floor(id/4),id%4)))openView('zones');break;
     case 'school':schoolDetail(id);break;
     case 'join':if(feedback(G.join(s,id),'拜入'+G.schools[id].name))openView('spells');break;
-    case 'tab':tabId=id;break;
+    case 'tab':tabId=id;$('sheet').querySelector('[data-fold=schools]')?.removeAttribute('open');break;
     case 'heartToggle':
       heartOpen=!heartOpen;heartPreview=-1;
       drawSheet();
@@ -2714,7 +2724,7 @@ function update(offline=away){
 }
 // Time, loot and lifecycle checkpoints live in update/save. Only pure UI commands
 // may omit the second write. New actions are persistent by default.
-const browse=new Set(('atlas atlasRetry atlasResume recycle recycleRule oneRecycle home zones allRoutes travel adventure party journey bag spells pills sect close guide guideIndex task taskTab taskList taskBack settings navMode releaseNotes supportAuthor loadReport profile aptInfo refine fateCancel realms road rates fx-forgeWin fx-forgeFail fx-forgeReady fx-forgeFull '+
+const browse=new Set(('x-more atlas atlasRetry atlasResume recycle recycleRule oneRecycle home zones allRoutes travel adventure party journey bag spells pills sect close guide guideIndex task taskTab taskList taskBack settings navMode releaseNotes supportAuthor loadReport profile aptInfo refine fateCancel realms road rates fx-forgeWin fx-forgeFail fx-forgeReady fx-forgeFull '+
   'heartToggle heartPreview pillTab battleDoses askCraft x-askBrew x-attune x-exchange x-donate x-orderSize filter collection plans cores zone bagPage detail gearPlan vault relicGuide relicJump mode import export raw-main raw-back new-save '+
   'sealPick sealPickAgain fx-elements fx-artReplay fx-artSection fx-artPick '+
   'y-gallery y-enlarge y-browse y-whispers y-whisper y-whisperReply y-heart y-heartEnter y-heartChoice y-heartAgain y-read y-extra y-archive y-tab y-close y-intro y-introReply '+
@@ -2757,7 +2767,7 @@ document.addEventListener('click',evt=>{
   if(b.dataset.a==='x-huntForge'||b.dataset.a==='y-claimStar'||b.dataset.a.startsWith('wild-'))announceGod(gods);
   if(b.dataset.a!=='acceptImport'){FX?.advance(pre);announce(from)}
   if(!browse.has(b.dataset.a)){drawHUD();drawSheet();save()}
-  else if(['filter','bagPage','y-filter','y-tab','y-fast'].includes(b.dataset.a))drawSheet();
+  else if(['x-more','filter','bagPage','y-filter','y-tab','y-fast'].includes(b.dataset.a))drawSheet();
   if((shipment&&!s.caravan?.active||b.dataset.a==='join')&&b.dataset.a!=='acceptImport')announceFestival(stars);
   FX?.click(b.dataset.a,pre);
 });

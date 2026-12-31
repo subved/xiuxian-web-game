@@ -1141,3 +1141,15 @@ dialog[open][data-page=worldPrep]{display:flex;flex-direction:column;overflow:hi
 .yBreakCue{display:block;font:inherit;line-height:1.4}
 .yRaid #yOmen .yBreakCue b{color:#ffda8a}
 .yRaid #yOmen .yBreakCue[data-safe=true],.yRaid #yOmen .yBreakCue[data-safe=true] b{color:#aff5ce}
+
+.yNearby{display:flex;gap:6px;margin:6px 0}
+.yUI .yFamiliar{flex:1;min-width:0;flex-direction:column;gap:4px;font-size:.86rem;padding:7px 1px;line-height:1.4}
+.yFamiliar .yThumb{width:clamp(32px,10vw,44px)}
+.yFamiliar small{display:block;color:#356658;font-size:.72rem}
+.yDirectory .yGrid{margin-top:8px}
+.yDirectory .yGrid button{min-width:0}
+.yUI .rotaNames{display:flex;flex-wrap:wrap;gap:6px 12px;padding-block:6px}
+.rotaNames span{display:inline-flex;align-items:center;gap:4px;font-size:.83rem}
+.rotaNames .yThumb{width:26px}
+.yWorldScroll .battleOptions{grid-column:1/-1}
+.yUI .moreInfo>summary{min-height:40px}

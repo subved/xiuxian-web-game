@@ -140,7 +140,7 @@ test('旧档移除密函，来信、个人行记、神兵与绘卷均保留，�
   assert.doesNotMatch(screens.join(''),/密函|携带|静室函|百工函|故友函|探敌函|岔路函|carry/);
   assert.match(screens[1],/五路皆通/);assert.match(screens[2],/待回信.*渡口旧事.*写成一卷/);
 });
-test('轮值、神兵、来信、绘卷可读，答题不改队伍、卷数、行记和物品',()=>{
+test('轮值、神兵、来信、绘卷可读，战题暂停且旧答题记录保持原样',()=>{
   const s=state([]),ctx={};
   for(const key of ['thumb','act','card','tip','heading','tray','row','bar'])ctx[key]=(...args)=>args.join(' ');
   for(const n of [0,1,2,3]){
@@ -149,10 +149,10 @@ test('轮值、神兵、来信、绘卷可读，答题不改队伍、卷数、�
   T.handle(s,'add',20);T.handle(s,'direction',2);
   for(let n=0;n<3;n++)advance(s,24);
   assert.equal(s.duo.training.people[20].done,4);
+  s.duo.training.attempts[0]=1;
   const before=JSON.stringify(s);
-  T.handle(s,'tab',3);assert.match(T.render(s,ctx),/双策|两策/);
-  assert.equal(T.handle(s,'solve',2),true);assert.match(T.render(s,ctx),/获胜/);
-  delete s.duo.training.attempts[0];s.duo.training.attempts.length=0;
+  T.handle(s,'tab',3);assert.doesNotMatch(T.render(s,ctx),/双策|两策/);
+  for(const key of ['solve','sample','retry'])assert.equal(T.handle(s,key,2),false);
   assert.equal(before,JSON.stringify(s));assert.ok(T.validate(s));
 });
 test('真实道友时钟错开半小时，先交卷再负伤。整段离线与分段和存档重载一致',()=>{
@@ -179,8 +179,8 @@ test('仙缘入口能设定历练，绘卷阅读与仙府留影独立于随行�
   const state=p.state();assert.equal(state.duo.training.people[0].dir,2);
   for(let j=0;j<15;j++)advance(state,24);
   p=ui({[key]:JSON.stringify(state)});p.click('#nav-bonds');p.click('duo',1);p.click('duo-training-tab',3);
-  assert.match(p.document.querySelector('#sheet').textContent,/两策战题/);
-  p.click('duo-training-page',0);p.click('duo-training-solve',1);p.click('duo-training-hang',0);
+  assert.doesNotMatch(p.document.querySelector('#sheet').textContent,/两策战题/);
+  p.click('duo-training-page',0);assert.ok(!p.document.querySelector('[data-a=y-duo-training-solve]'));p.click('duo-training-hang',0);
   p.click('duo-training-tab',1);p.click('duo-training-portrait',0);
   const saved=p.state();assert.match(T.estate(saved),/青竹林/);
   assert.match(T.estate(saved),/沈清霜/);assert.equal(T.validate(saved),true);

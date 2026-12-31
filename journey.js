@@ -4,7 +4,7 @@
 // slots above 3 use their own atlas, including the replacement for slot 4.
 window.YunRelicArt=(id,shape=false)=>'<i aria-hidden="true" class="treasure relicSeal relic'+id+
   (id<4?' s'+id:' relicNew')+(shape?' shaped':'')+'"></i>';
-window.YunJourney=function({G,wild,read,loadAtlas,shortcuts=()=>({}),panel,btn,chip,icon,beast,openView,popup,close,notify,detail,duration,n,short,zoneInfo,visual,fxPrefs}){
+window.YunJourney=function({G,wild,preferenceKey,read,loadAtlas,shortcuts=()=>({}),panel,btn,chip,icon,beast,openView,popup,close,notify,detail,duration,n,short,zoneInfo,visual,fxPrefs}){
   const X=G.X,R=G.Road;
   let page=0,chosen=-1,artPick=-1,forgeZone=-1,forgeTab=0,hunt=-1,slot=0,targetId=0,foodIds=[];
   const x=()=>read().paths;
@@ -22,8 +22,10 @@ window.YunJourney=function({G,wild,read,loadAtlas,shortcuts=()=>({}),panel,btn,c
     ['万象',15,hub,'index'],['洞府经营',10,farm,'farm'],['灵宠',11,pets,'pets'],['法宝',0,artifact,'treasure'],['神装铸造',8],['炼器坊',12,forge,'forge'],
     ['主修心法',4],['宗门事务',14,schools,'school'],['通天塔',2,tower,'tower'],null,['坊市',7,market,'market'],['五宗经营',14,governHall,'court']
   ];
-  const tabs=(key,labels,current)=>`<div class="tabs craftTabs" role="group" aria-label="${key==='pillTab'?'丹房':'炼器坊'}功能">${labels.map((label,i)=>
-    `<button class="tab${i===current?' chosen':''}" data-a="${key}" data-id="${i}" aria-pressed="${i===current}">${label}</button>`).join('')}</div>`;
+  const tabs=(key,labels,current,offset=0)=>`<div class="tabs craftTabs" role="group" aria-label="${key==='pillTab'?'丹房':'炼器坊'}功能">${labels.map((label,index)=>{
+    const i=index+offset;
+    return `<button class="tab${i===current?' chosen':''}" data-a="${key}" data-id="${i}" aria-pressed="${i===current}">${label}</button>`;
+  }).join('')}</div>`;
   const jhead=(i,txt)=>`<div class="jHead">${go(0,'‹ 万象')}<span>${txt}</span></div>`;
   const sum=a=>a.reduce((v,t)=>v+t,0);
   // A repeat egg alone needs no decision. An unresolved hatch blocks all other hatches.
@@ -33,13 +35,12 @@ window.YunJourney=function({G,wild,read,loadAtlas,shortcuts=()=>({}),panel,btn,c
     return {hatch:a.hatch?.id??-1,egg:newEgg(a),ready:X.readyTreasure(s),letter:wild?.alert()?s.wild.active:null};
   }
   function alert(){
-    const {hatch,egg,ready,letter}=pending();
-    return hatch>=0||egg>=0||ready>=0||!!letter;
+    const {hatch,ready,letter}=pending();
+    return hatch>=0||ready>=0||!!letter;
   }
   function notices(){
-    const {hatch,egg,ready,letter}=pending();
-    const pet=hatch>=0?quick(2,'灵宠 · '+petName(hatch)+'待选天赋'):
-      egg>=0?quick(2,'灵卵 · 可孵化'+petName(egg)):'';
+    const {hatch,ready,letter}=pending();
+    const pet=hatch>=0?quick(2,'灵宠 · '+petName(hatch)+'待选天赋'):'';
     const treasure=ready>=0?quick(3,'寻宝任务完成 · 领取'+X.treasures[ready][0]):'';
     const pupil=letter?btn('wild','放虎归山 · '+G.beasts[letter.mob]+(letter.phase==='lost'?'战败求援':letter.wins?'等你回信':'来信了')+' ›','legendNotice'):'';
     return pupil+pet+treasure;
@@ -61,6 +62,9 @@ window.YunJourney=function({G,wild,read,loadAtlas,shortcuts=()=>({}),panel,btn,c
       <div class="desc"><strong>战斗加成比例</strong>灵宠基础协战按表中比例折算。心法和法宝按各境成长表生效，预览会分别列出突破和精进的收益。灵宠天赋、定身、复生、冷却、静修、炼丹和洞府产出不受影响。</div>
       <div class="actions">${btn('road','百日问道')}${btn('profile','返回名录','btn primary')}</div>`,'training');
   }
+  // Device preference only. Keep the hub expanded on return without touching a save.
+  let more=false;
+  try{more=localStorage.getItem(preferenceKey)==='1'}catch{}
   function hub(){
     const s=read(),a=s.paths,{hatch,egg,ready}=pending(),eggs=sum(a.eggs);
     const {social,mail,study}=shortcuts();
@@ -68,24 +72,28 @@ window.YunJourney=function({G,wild,read,loadAtlas,shortcuts=()=>({}),panel,btn,c
     const artHint=ready>=0?'可领取':s.run?.nextArtifact!=null?'已预约':'';
     const portal=(id,image,name,hint)=>btn(id,image+'<strong>'+name+'</strong>'+(hint?'<small>'+hint+'</small>':''),'portal');
     const card=(i,image,hint='',waiting=!!hint)=>go(i,image+info(views[i][0],hint),'jTile'+(waiting?' waiting':''));
+    const cleared=!!s.clears[0],pupil=wild?.alert();
+    const daily=card(1,tile(10))+btn('pills',icon(14)+info('丹房',''),'jTile')+card(2,tile(11),petHint,hatch>=0);
+    const hint=more?'':ready>=0?'法宝可领':!cleared&&hatch>=0?'待选天赋':'';
     return `<div class="hubTop" role="group" aria-label="常用功能">
       ${social?portal('bonds',icon(0),'仙缘',mail?'有传书':'访道友'):''}
       ${portal('sect',icon(7),'宗门',s.sect<0?'去拜师':'看师门')}
       ${portal('spells',icon(15),'功法',study?'可学习':'配招式')}
     </div>
-    <div class="jGrid">
-      ${card(2,tile(11),petHint,hatch>=0||egg>=0)}
+    ${cleared?'<div class="jGrid hubMain">'+daily+'</div>':''}
+    ${pupil?wild.entry():''}
+    <button data-a="x-more" class="hubMore" aria-controls="moreWays" aria-expanded="${more}">更多玩法${hint?'<small>'+hint+'</small>':''}</button>
+    <div id="moreWays"${more?'':' hidden'}>
+    <div class="jGrid hubExtra">
+      ${cleared?'':daily}
       ${card(3,picture(ready>=0?ready:Math.max(0,a.artifact)),artHint,ready>=0)}
-      ${btn('pills',icon(14)+info('丹房',''),'jTile')}
       ${btn('x-forgeTab',tile(12)+info('炼器坊',''),'jTile',0)}
-      ${card(1,tile(10))}
-      ${card(7,tile(14))}
       ${card(8,tile(2))}
     </div>
-    ${wild?.entry()||''}
+    ${pupil?'':wild?.entry()||''}
     ${go(10,'<span>'+icon(1)+'坊市 · 出售余料</span><span>今日余 '+n(X.allowance(s).left)+' 灵石 ›</span>','jQuick marketEntry')}
     ${btn('atlas','<span>'+icon(5)+'山河图</span><span>寻人 · 搜索 ›</span>','jQuick atlasEntry')}
-    ${strip(['灵草',a.herbs],['玄铁',a.iron],['心得',a.wisdom],['洗髓砂',a.sand])}`;
+    ${strip(['灵草',a.herbs],['玄铁',a.iron],['心得',a.wisdom],['洗髓砂',a.sand])}</div>`;
   }
   let sale=null;
   function market(){
@@ -106,15 +114,20 @@ window.YunJourney=function({G,wild,read,loadAtlas,shortcuts=()=>({}),panel,btn,c
         action('quote','出售 '+n(10*v)+' 份'+(max===v?'（最多）':'')+' · '+n(price*v)+' 灵石',v)).join('')}</div>
       <div class="actions">${btn('close','取消')}</div>`);
   }
+  let farmFocus=-1;
   function farm(){
     const a=x(),s=read(),[field,ore,stones,xp,study]=X.yields(a);
     const cycle='每 '+X.harvestMinutes+' 分钟',kiln=X.nextFurnaceLevel(a.build[3]);
     const per=[field+' '+(a.crop?'灵果':'灵草'),'每级 +'+X.arrayBonus+'% · 静修 +'+a.build[1]*X.arrayBonus+'%',
       stones+' 灵石、'+ore+' 玄铁','最多 '+X.furnaceCapacity(a.build[3])+' 枚'+(a.autoPill<0?' · 已停炉':G.pills[a.autoPill].name),
       '出战灵宠 +'+xp+' 经验','+'+study+' 心得'];
-    return jhead(1,chip(s.stones))+strip(['灵草',a.herbs],['灵果',a.fruit],['玄铁',a.iron],['心得',a.wisdom])+
-      `<p class="jNote">${cycle}收成 · 下次 <b id="harvestClock">${duration(X.harvestIn(a))}</b></p>`+
-      X.buildings.map(([name,desc],i)=>{
+    const can=i=>a.build[i]<10&&s.stones>=X.buildCost(a.build[i])&&
+      Math.min(a.herbs,a.iron)>=X.buildSupply(a.build[i]);
+    const ids=X.buildings.map((_,i)=>i);
+    const main=ids.filter(i=>can(i)||i===farmFocus),other=ids.filter(i=>!main.includes(i));
+    if(farmFocus>=0)main.sort((a,b)=>Number(b===farmFocus)-Number(a===farmFocus));
+    const rows=items=>items.map(i=>{
+        const [name,desc]=X.buildings[i];
         const lv=a.build[i];
         let more='';
         if(i===0&&lv)more=action('sow',a.crop?'改种灵草':'改种灵果');
@@ -123,7 +136,11 @@ window.YunJourney=function({G,wild,read,loadAtlas,shortcuts=()=>({}),panel,btn,c
         const gain=i===3&&kiln?' · '+kiln+' 级每次最多 '+X.furnaceCapacity(kiln)+' 枚':'';
         return row(tile(i+5),name+' · '+(lv?lv+' 级':'未建'),(lv?per[i]:i===3?'自动炼丹':desc)+gain+(X.buildSupply(lv)?' · 升级需灵草、玄铁各 '+X.buildSupply(lv):''),
           more+action('build',lv===10?'已满级':(lv?'升级':'建造')+chip(X.buildCost(lv)),i,true,lv===10));
-      }).join('')+`<div class="actions farmLinks">${btn('pills','丹房','link')}${btn('x-forgeTab','炼器坊','link',0)}${go(2,'灵兽园')}${go(6,'主修心法')}</div>`;
+      }).join('');
+    return jhead(1,chip(s.stones)+go(10,'出售余料 ›','link'))+strip(['灵草',a.herbs],['灵果',a.fruit],['玄铁',a.iron],['心得',a.wisdom])+
+      `<p class="jNote">${cycle}收成 · 下次 <b id="harvestClock">${duration(X.harvestIn(a))}</b></p>`+
+      rows(main)+(other.length?`<details class="moreInfo" data-fold="buildings"${main.length?'':' open'}><summary>${main.length?'其余建筑':'全部建筑'} · ${other.length}</summary>${rows(other)}</details>`:'')+
+      `<div class="actions farmLinks">${btn('pills','丹房','link')}${btn('x-forgeTab','炼器坊','link',0)}${go(2,'灵兽园')}${go(6,'主修心法')}</div>`;
   }
   function buddyPic(i){
     if(x().pets[i]?.wild)return beast(x().pets[i].wild.mob);
@@ -140,7 +157,7 @@ window.YunJourney=function({G,wild,read,loadAtlas,shortcuts=()=>({}),panel,btn,c
   function petIndex(){
     const a=x();
     if(chosen<0||chosen>=X.pets.length&&!a.pets[chosen]){
-      const fresh=newEgg(a),available=fresh>=0?fresh:a.eggs.findIndex(Boolean);
+      const fresh=newEgg(a),available=a.companion>=0?a.companion:fresh>=0?fresh:a.eggs.findIndex(Boolean);
       chosen=a.hatch?.id??(available>=0?available:Math.max(0,a.companion));
     }
     return chosen;
@@ -209,7 +226,7 @@ window.YunJourney=function({G,wild,read,loadAtlas,shortcuts=()=>({}),panel,btn,c
     const groups=mountain.length?'<div class="actions">'+
       action('pet','灵卵结契',a.hatch?.id??Math.max(0,a.eggs.findIndex(Boolean)),!w)+
       action('pet','奇遇灵宠 '+mountain.length+' / '+X.wildCap,mountain[0].id,!!w)+'</div>':'';
-    const has=a.companion===i,cap=R.limit(read().lv).pet,paused=p&&p.lv>=cap;
+    const fresh=newEgg(a),has=a.companion===i,cap=R.limit(read().lv).pet,paused=p&&p.lv>=cap;
     const food=p&&X.feedCost(p.lv),core=G.zones[d.z].prefix+'精魄',count=a.cores[d.z];
     const after=count-(d.capture||0),recipe=X.bossGear.findIndex(g=>g.zone===d.z);
     const casting=recipe>=0?X.bossRecipe(read(),recipe):null;
@@ -218,15 +235,19 @@ window.YunJourney=function({G,wild,read,loadAtlas,shortcuts=()=>({}),panel,btn,c
     const skills=!p?'':`<p>${w?'协战 · '+(G.spells[w.spell]?.name||'本能协击'):d.skill+' · '+d.desc}</p><p class="jade">${p?.evo&&p.lv>=20?"已领悟":"进化且满 20 级"} · ${w?'同心 · 协战威力提升 15%':X.instincts[i]}</p>`;
     return jhead(2,has?'基础协战伤害 '+petPercent(X.petAttack(read())):a.companion<0?'尚未出战':petName(a.companion)+'出战')+
       (a.hatch&&a.hatch.id!==i?`<div class="jPrompt">待选 · ${petName(a.hatch.id)}${action('compare','对比天赋',0,true)}</div>`:'')+
+      (has&&!a.hatch&&fresh>=0?`<div class="jPrompt">${petName(fresh)} · 可孵化${btn('x-pet','看灵卵 ›','link',fresh)}</div>`:'')+
       groups+`<div class="petLine">${(w?mountain:X.pets).map(({id:j,wild:v})=>btn('x-pet',buddyPic(j)+'<span>'+petName(j)+'</span>'+(v?'<small>第 '+v.id+' 遇</small>':'')+(a.eggs[j]?'<b>'+a.eggs[j]+'</b>':a.companion===j?'<b>战</b>':''),'petPick'+(i===j?' picked':'')+(!a.pets[j]&&!a.eggs[j]?' ghost':''),j)).join('')}</div>
       <div class="petMain${p&&!w?' petOwned':''}"><div class="petPicture">${buddyPic(i)}</div><div><h3>${petName(i)} ${p?'<small>'+(p.evo?'成兽':'幼兽')+' · '+p.lv+' 级</small>':''}</h3>
         ${p?(w?skills:'')+traits(p):'<p>'+d.skill+' · '+d.desc+'</p><small>首次击败必得灵卵</small>'}</div></div>
-      ${p&&!w?washBar(i)+`<details class="petSource petSkills"><summary>协战 · ${d.skill}<small>${p.evo&&p.lv>=20?'已领悟':'待领悟'} · ${X.instincts[i].split(' · ')[0]}</small></summary>${skills}</details>`:''}
+      ${p&&!w?`<details class="petSource petSkills"><summary>协战 · ${d.skill}<small>${p.evo&&p.lv>=20?'已领悟':'待领悟'} · ${X.instincts[i].split(' · ')[0]}</small></summary>${skills}</details>`:''}
       ${p?`<div class="petTrain">${bar(p.xp,X.petNeed(p))}<small>${paused?p.lv===30?'已满级':'达到本境上限 · 暂停培养':'经验 '+p.xp+' / '+X.petNeed(p)+' · 每次 '+food+' 灵果或 '+5*food+' 灵草，优先用灵果'}</small>
         ${!paused?petGrowth(read(),p):''}
         <div class="actions">${action('deploy',has?'休息':'出战',i,!has)}${action('feed',paused?'本境已满':(a.fruit>=food?'灵果':'灵草')+'培养 +'+X.feedXP,i,true,paused||!X.canFeed(a,p))}
           ${p.evo?'':action('evolve','进化',i,false,p.lv<5||count<3||read().stones<150)}</div>
         ${p.evo?'':'<p class="hint">5 级进化 · '+core+' ×3 · 150 灵石 · 协战 +60%</p>'}</div>`:''}
+      ${p||a.pets.some(Boolean)?`<details class="moreInfo petAdvanced" data-fold="pet-${i}"${a.hatch&&i===a.hatch.id?' open':''}>
+        <summary>进阶 · ${p&&!w?'洗练与择灵、':''}灵宠巡查</summary>${p&&!w?washBar(i):''}
+        ${btn('y-patrol','闲宠巡查 ›','link')}</details>`:''}
       ${strip(...(w||p?[]:[['灵卵',a.eggs[i]]]),[core,count],['灵果',a.fruit],['灵草',a.herbs])}
       ${p&&read().lv>=12?'<p class="jNote">'+btn('pillTab','炼制御灵丹 ›','link',1)+'</p>':''}
       `+(w?mountainPet(p):`${p?'<details class="petSource"><summary>捕捉灵卵 · '+G.zones[d.z].name+'</summary>':''}<div class="jBox petCapture"><div class="artHeading"><h4>捕捉灵卵</h4>${btn('zone',G.zones[d.z].name+' · 第 '+(G.zones[d.z].mobs.indexOf(d.mob)+1)+' 关 ›','link',d.z)}</div>
@@ -296,7 +317,8 @@ window.YunJourney=function({G,wild,read,loadAtlas,shortcuts=()=>({}),panel,btn,c
     switch(g.kind){
       case 'clear':return s.run?btn('adventure','看战斗','link'):btn('zone','去秘境','link',g.k);
       case 'forge':return s.equip[g.k]?btn('detail','去强化','link',s.equip[g.k].id):btn('bag','去穿戴','link');
-      case 'kiln':case 'home':return go(1,'去经营');
+      case 'kiln':return btn('x-kiln','去丹炉','link');
+      case 'home':return go(1,'去经营');
       case 'craft':return btn('pills','去炼丹','link');
       case 'tower':return go(8,'去登塔');
       case 'pets':return go(2,'去孵化');
@@ -438,6 +460,21 @@ window.YunJourney=function({G,wild,read,loadAtlas,shortcuts=()=>({}),panel,btn,c
     return `<section class="jBox artSoul"><div class="artHeading"><h4>${name} · ${awake?'已认主':passed?'问心已过':'问心试演'}</h4><small>名额 ${c} / ${a.artLv}</small></div>
       <p>${desc}</p><div class="soulCost"><small>${detail}</small><div class="jButtons">${cta}</div></div></section>`;
   }
+  function closestQuest(s){
+    // Among currently available tasks, compare the average fraction completed.
+    const candidates=X.order.map(id=>({id,goals:X.treasureQuest(s,id).goals}))
+      .filter(q=>q.goals.every(g=>g.kind!=='realm'||g.done));
+    const score=q=>q.goals.reduce((total,g)=>total+Math.min(1,g.value/g.target),0)/q.goals.length;
+    return candidates.sort((a,b)=>score(b)-score(a))[0]?.id??0;
+  }
+  function nextOffering(s){
+    const a=s.paths,l=a.artLv;
+    if(!l||l>=R.limit(s.lv).art)return l===10?'已达十阶':'已达本境上限';
+    const q=X.temperQuote(a);
+    const missing=[['器韵',X.artNeed(l)-a.essence],['灵石',l*100-s.stones],['玄铁',q.iron-a.iron],['精魄',q.left]]
+      .filter(([,qty])=>qty>0).map(([label,qty])=>label+' '+n(qty));
+    return missing.length?'下阶还缺 '+missing.join(' · '):'可祭炼至 '+(l+1)+' 阶';
+  }
   function folio(s){
     const a=s.paths,id=artPick,active=a.artifact,pending=s.run?.nextArtifact,form=a.relicBook.forms[id];
     const equipped=id===active,queued=id===pending,owned=a.artOwned[id];
@@ -453,13 +490,15 @@ window.YunJourney=function({G,wild,read,loadAtlas,shortcuts=()=>({}),panel,btn,c
     const status=pending!=null?`本轮结束换为<strong>${nameOf(pending)}</strong>`:
       s.run?'本轮结束后换宝':active<0?'选择已获得的法宝':'切换免费 · 仅出战法宝生效';
     return `<div class="artHead"><span>${active<0?'寻宝任务':'出战 · '+nameOf(active)}</span><span>已得 ${a.artOwned.filter(Boolean).length} / 10　器灵 ${X.spiritCount(a)} / 10</span></div>
-      <div class="artTabs" role="group" aria-label="九境十宝">${tiles}</div>
+      <details class="moreInfo" data-fold="relics"><summary>九境十宝 · ${quests.some(q=>q.ready)?'有法宝可领':'查看全部'}</summary>
+        <div class="artTabs" role="group" aria-label="九境十宝">${tiles}</div></details>
       <div class="artStage artTone${id}"><div class="artHalo">${picture(id)}</div><div>
         <small>${roles[id]} · ${a.artLv||1} 阶${owned?'':'预览'}</small><h3>${nameOf(id)}<em>${X.forms[id][form][0]}</em></h3>
         <p>${effect(s,id,form)}</p>${id===3?'<small>'+soulGain(s,form)+'</small>':''}</div></div>
       ${owned?`<div class="artSwitch"><span>${status}</span>${switchBtn}</div>`:questCard(s,id,quests[id])}
       ${s.run?`<div class="artReturn">${pending!=null&&!queued?action('cancelSwap','取消预约',pending):''}${btn('adventure','返回战斗','link')}</div>`:''}
-      ${owned?spiritPanel(s,id):''}${id===5&&owned?shadows(a):''}${owned?bookForms(s,id):
+      ${owned?`<div class="artSwitch"><span>${nextOffering(s)}</span>${toBook(1,'祭炼 ›')}</div>
+        <details class="moreInfo" data-fold="spirit-${id}"><summary>器灵与招式</summary>${spiritPanel(s,id)}${id===5?shadows(a):''}${bookForms(s,id)}</details>`:
         '<details class="moreInfo" data-fold="forms-'+id+'"><summary>招式预览</summary>'+bookForms(s,id)+'</details>'}`;
   }
   function cultivation(s){
@@ -550,7 +589,8 @@ window.YunJourney=function({G,wild,read,loadAtlas,shortcuts=()=>({}),panel,btn,c
     const s=read(),a=s.paths;
     const nav=`<div class="tabs craftTabs bookTabs" role="group" aria-label="法宝功能">${['法宝谱','祭炼','夺法','回收炉'].map((label,j)=>
       `<button data-a="x-bookTab" data-id="${j}" aria-pressed="${j===bookTab}" class="tab${j===bookTab?' chosen':''}">${label}</button>`).join('')}</div>`;
-    return `<div class="jHead relicTop">${bagOrigin?btn('bag','‹ 行囊','link'):go(0,'‹ 万象')}<span>器韵 ${n(a.essence)} · 心得 ${n(a.wisdom)}</span></div>`+nav+
+    const tools=bookTab===0?`<details data-fold="art-tools" class="moreInfo"><summary>祭炼、夺法与回收炉</summary>${nav}</details>`:nav;
+    return `<div class="jHead relicTop">${bagOrigin?btn('bag','‹ 行囊','link'):go(0,'‹ 万象')}<span>器韵 ${n(a.essence)} · 心得 ${n(a.wisdom)}</span></div>`+tools+
       [folio,cultivation,studyBook,furnacePanel][bookTab](s);
   }
   // Spending and irreversible choices require a live dialog, matched to the
@@ -705,7 +745,10 @@ window.YunJourney=function({G,wild,read,loadAtlas,shortcuts=()=>({}),panel,btn,c
   const forgeSections=[['定向炼器',smith],['神装铸造',hunting],['装备淬炼',tuning],['套装一览',outfits]];
   function forge(){
     const head=forgeTab===1?`<div class="jHead huntLinks">${go(0,'‹ 万象')}${btn('cores','材料明细 ›','link')}${btn('vault','我的神藏 ›','link')}</div>`:jhead(5,chip(read().stones));
-    return head+tabs('x-forgeTab',forgeSections.map(([title])=>title),forgeTab)+forgeSections[forgeTab][1]();
+    const main=tabs('x-forgeTab',forgeSections.slice(0,2).map(([title])=>title),forgeTab);
+    const extra=tabs('x-forgeTab',forgeSections.slice(2).map(([title])=>title),forgeTab,2);
+    return head+main+`<details class="moreInfo" data-fold="workshop"${forgeTab>=2?' open':''}><summary>装备进阶与套装</summary>${extra}</details>`+
+      forgeSections[forgeTab][1]();
   }
   // The game redraws the sheet after handle(). Keep the last result readable,
   // but light up only the newly rendered element, never a timer-driven redraw.
@@ -792,10 +835,10 @@ window.YunJourney=function({G,wild,read,loadAtlas,shortcuts=()=>({}),panel,btn,c
       <span class="${cnt>=2?'jade':''}">两件 · ${G.affixes[k].label} +${v}%</span>
       <span class="${cnt>=4?'jade':''}">四件 · ${G.affixes[k2].label} +${v2}%</span>
       <span>四件共鸣 · ${X.setGift(g.zone)}</span>`;
-    return `<div class="jSet">${set}
+    return `<details class="moreInfo gearAdvanced"><summary>进阶 · 洗练、重铸与淬炼</summary><div class="jSet">${set}
       ${g.attune!=null?'<b>淬炼 · '+X.attuneText(g.attune)+'</b>':''}
       ${g.mark?'<b>'+G.tiers[g.mark].mark+' · 主属性 +'+G.tiers[g.mark].bonus+'%</b>':''}
-      ${action('tune','洗练、铭刻与属性选择',g.id)}</div>`;
+      ${action('tune','洗练、重铸与淬炼',g.id)}${action('forgeTab','套装一览',3)}</div></details>`;
   }
   function inscription(g){
     const a=x(),lvl=g.mark||0,next=G.tiers[lvl+1],can=a.depths[g.zone]>lvl;
@@ -936,7 +979,7 @@ window.YunJourney=function({G,wild,read,loadAtlas,shortcuts=()=>({}),panel,btn,c
     if(!g&&!list){
       const haveGear=s.bag.length||s.vault.length;
       return base+`<div class="jBox"><h4>${haveGear?'选择一件装备':'尚无可淬炼的装备'}</h4>
-        <p>${haveGear?'在行囊中点开装备详情，选择「洗练、铭刻与属性选择」。':'从秘境获得装备后，可在此洗练、铭刻和选择属性。'}</p>
+        <p>${haveGear?'在行囊中点开装备详情，展开「进阶」。':'从秘境获得装备后，可在此洗练、铭刻和选择属性。'}</p>
         <div class="actions">${haveGear?btn('bag','打开行囊','btn primary'):btn('zones','前往秘境','btn primary')}</div></div>`;
     }
     const choices=`<div class="jChoices">${list}${btn('bag','行囊选装备','link')}</div>`;
@@ -1155,13 +1198,13 @@ window.YunJourney=function({G,wild,read,loadAtlas,shortcuts=()=>({}),panel,btn,c
     const a=x(),s=read(),j=s.sect;
     if(j<0)return jhead(7,'散修')+`<div class="jBox"><h4>尚未拜师</h4><p>拜入宗门后，击败精英或首领可积攒贡献。</p>${btn('sect','前往拜师','btn primary')}</div>`+courtEntry(s);
     const r=a.rank[j],next=r+1,school=G.schools[j];
-    return jhead(7,'贡献 '+n(a.merit[j]))+`<div class="jFeature"><i class="master m${j} elderFace" aria-hidden="true"></i><div><h3>${school.name} · ${X.ranks[r]}</h3>
+    return `<div class="jHead">${btn('sect','‹ 宗门','link')}<span>贡献 ${n(a.merit[j])}</span></div>`+`<div class="jFeature"><i class="master m${j} elderFace" aria-hidden="true"></i><div><h3>${school.name} · ${X.ranks[r]}</h3>
       <p>${school.element}系 · ${school.perk}</p><small>身份加成 · 攻击与静修 +${r*3}%</small></div></div>
       ${courtEntry(s)}
-      <div class="jBox sectLegacy"><div class="artHeading"><h4>宗门传承</h4>${btn('spells','研习功法','link')}</div>
-      ${G.schoolArts[j].filter(sp=>sp.rank).map(sp=>`<p><b>${sp.name}</b><span>${s.known[sp.id]?'已学至第 '+s.known[sp.id]+' 重':G.studyLock(s,sp)?G.rank(sp.lv)+' · '+X.ranks[sp.rank]:'已解锁'}</span></p>`).join('')}</div>
       <div class="jBox"><div class="jRanks">${X.ranks.map((name,i)=>'<span class="'+(i<=r?'earned':'')+'">'+name+'</span>').join('')}</div>
       ${r===5?'<p>你已执掌宗门。</p>':bar(a.merit[j],X.rankCost[next])+`<p>晋升${X.ranks[next]}需 ${G.rank(X.rankLevel[next])}，消耗 ${X.rankCost[next]} 贡献。</p>${action('promote','晋升',0,true)}`}</div>
+      <div class="jBox sectLegacy"><div class="artHeading"><h4>宗门传承</h4>${btn('spells','研习功法','link')}</div>
+      ${G.schoolArts[j].filter(sp=>sp.rank).map(sp=>`<p><b>${sp.name}</b><span>${s.known[sp.id]?'已学至第 '+s.known[sp.id]+' 重':G.studyLock(s,sp)?G.rank(sp.lv)+' · '+X.ranks[sp.rank]:'已解锁'}</span></p>`).join('')}</div>
       <h4 class="jSection">捐献丹药</h4><small>每组 5 枚同种丹药，换取 10 贡献。</small>
       <div class="jChoices">${G.pills.map((p,i)=>action('donate',p.name+' ×'+n(s.pills[i]),i,false,s.pills[i]<5)).join('')}</div>
       <h4 class="jSection">功勋阁</h4>
@@ -1335,6 +1378,7 @@ window.YunJourney=function({G,wild,read,loadAtlas,shortcuts=()=>({}),panel,btn,c
   }
   function jump(id,tab=2,recipe=-1){
     receipt=lastRoll=modOrder=null;
+    farmFocus=id===1&&[0,3].includes(tab)?tab:-1;
     if(id===6)return openView('spells','heart');
     // The relic guide and 百日问道 use 4 for casting and 5 for inscriptions.
     page=id===4?5:id;
@@ -1344,7 +1388,9 @@ window.YunJourney=function({G,wild,read,loadAtlas,shortcuts=()=>({}),panel,btn,c
     if(page===3){
       bookTab=0;bagOrigin=false;sourcePick=0;
       const ready=X.readyTreasure(read());
-      artPick=ready>=0?ready:read().run?.nextArtifact??(x().artifact>=0?x().artifact:Math.max(0,x().artOwned.indexOf(true)));
+      const active=x().artifact;
+      artPick=tab===-1&&ready>=0?ready:active>=0?active:ready>=0?ready:
+        x().artOwned.some(Boolean)?x().artOwned.indexOf(true):closestQuest(read());
     }
     if(page===5){
       forgeTab=id===4?1:tab;
@@ -1383,6 +1429,15 @@ window.YunJourney=function({G,wild,read,loadAtlas,shortcuts=()=>({}),panel,btn,c
   }
   function handle(key,i,target){
     const s=read(),a=x();
+    if(key==='more'){
+      more=!more;
+      try{localStorage.setItem(preferenceKey,more?'1':'0')}catch{}
+      return;
+    }
+    if(key==='kiln')return jump(1,3);
+    if(key==='returnPet'){page=2;return openView('journey')}
+    if(key==='go'&&i===3&&target?.closest('.jQuick'))return jump(3,-1);
+    if(key==='go'&&i===1&&target?.closest('.alchemy'))return jump(1,target.classList.contains('danField')?0:3);
     if(key==='go')return jump(i);
     if(page===11){
       if(key==='courtDispatch')return courtDispatch();
@@ -1489,7 +1544,7 @@ window.YunJourney=function({G,wild,read,loadAtlas,shortcuts=()=>({}),panel,btn,c
     if(key==='warLog')return warLog();
     if(key==='studyAsk'||key==='warAsk')return askStudy(i,key==='warAsk');
     if(key==='shape'||key==='awaken')return; // Paid actions require the confirmation above.
-    if(key==='previewArt'){if(X.treasures[i])artPick=i;return}
+    if(key==='previewArt'){if(X.treasures[i])artPick=i;target?.closest('details')?.removeAttribute('open');return}
     if(key==='consumeGear')return consumeGear();
     if(key==='tune'){targetId=i;return jump(5)}
     if(key==='attune')return askAttune(i);

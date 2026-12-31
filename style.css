@@ -1647,3 +1647,7 @@ dialog[data-page=fateChoice] .birthTop{gap:14px}
  .simpleNav #nav .navItem .sprite{--size:min(10vw,5dvh)}
 }
 .inventory .vaultLink{min-height:36px}
+
+.sectGoal{padding:0 5px 9px;font-size:.85rem;color:var(--pine)}
+.skillMore .btn{margin-bottom:5px}
+.gearAdvanced .jSet .btn{align-self:start}

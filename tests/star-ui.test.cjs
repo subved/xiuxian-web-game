@@ -34,7 +34,7 @@ test('七宿按本周日程预览，只可开战今日星宿，换人后按身�
     const order=B.huntOrder(id,[-1,...s.bonds.party]),today=id===h.id;
     const intro=get(p,'.yStarSky details.bossIntro');
     assert.ok(!intro.hasAttribute('open'));
-    assert.equal(intro.querySelector('summary').textContent,'首领介绍与技能');
+    assert.equal(intro.querySelector('summary').textContent,'战前详情 · 首领介绍与技能');
     assert.ok(!text(p,'.yStarBoss').includes(star.move));
     assert.doesNotMatch(text(p,'.yStarBoss'),/气血|攻击|身法/);
     assert.match(intro.textContent,/气血.*攻击.*身法/);

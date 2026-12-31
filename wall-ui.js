@@ -129,16 +129,6 @@ window.YunWallUI=function({G,raidShell,read,btn,notify,safe,n,save,fxPrefs,wallA
       </div>
       <div class="wcOrders">
         <div>
-          <div class="wcRoute wcArrays" role="group" aria-label="守城剑阵">
-            ${arrays.map((title,i)=>choice('array',i,i===w.array,title)).join('')}
-          </div>
-          <div class="wcArrayNote">${arrayRules[w.array]}</div>
-          <div class="wcLeader"><b>主角</b><div class="wcRoute" role="group" aria-label="主角战术">
-            ${choice('hero',1,w.heroPlan===1,'先清小怪')}${choice('hero',0,w.heroPlan===0,'集火妖帅')}
-          </div></div>
-          ${armory(w)}
-        </div>
-        <div>
           <div class="wcLine"><b>点头像分兵 · ${sortie} / 2</b>${act('team','调整阵容 ›')}</div>
           <div class="wcCrew" role="group" aria-label="奇袭队员">${people}</div>
           <div class="wcLine"><b>${sortie?'奇袭目标':'全员留守'}</b>${act('reset','恢复推荐')}</div>
@@ -148,13 +138,23 @@ window.YunWallUI=function({G,raidShell,read,btn,notify,safe,n,save,fxPrefs,wallA
           </div>`:''}
           <p class="wcHint">${routeHint(w)}</p>
         </div>
+        <details class="wcBook wcTactics" data-fold="wall-plan-${w.gate}"><summary>${arrays[w.array]} · ${w.heroPlan?'先清小怪':'集火妖帅'} · ${blades[w.blade]?.name||'未佩剑'}</summary>
+          <div class="wcRoute wcArrays" role="group" aria-label="守城剑阵">
+            ${arrays.map((title,i)=>choice('array',i,i===w.array,title)).join('')}
+          </div>
+          <div class="wcArrayNote">${arrayRules[w.array]}</div>
+          <div class="wcLeader"><b>主角</b><div class="wcRoute" role="group" aria-label="主角战术">
+            ${choice('hero',1,w.heroPlan===1,'先清小怪')}${choice('hero',0,w.heroPlan===0,'集火妖帅')}
+          </div></div>
+          ${armory(w)}
+        </details>
       </div>`;
   }
   function setup(w){
     const p=read().bonds.party,ready=!w.locked&&p.length>0;
     const title=passes[w.gate]+' · '+bosses[w.w];
     const tag=weeks[w.w]+' · 建议'+realm(w.gate)+' · '+gearHint(w.gate);
-    const moonRule='血月围城 · 第 '+B.siegeMoon.turns.join('、')+' 轮未夺敌营轰城';
+    const moonRule='守住城门 · 血月围城 · 第 '+B.siegeMoon.turns.join('、')+' 轮未夺敌营轰城';
     const extra=Math.max(0,B.wallPrize(w.gate,3)[0]-w.weekLoot[0]);
     const reward=(extra?'本关周奖还可领 '+extra+' 灵果':'本关灵果周奖已满')+(w.slain&(1<<w.gate)?'':' · 首斩另得 '+B.wallFirstKill);
     const action=w.locked?'':!p.length?act('team','邀请道友','yBtn main'):w.block?act('resume','返回当前组队战','yBtn main'):
@@ -444,7 +444,9 @@ window.YunWallUI=function({G,raidShell,read,btn,notify,safe,n,save,fxPrefs,wallA
   }
   function recap(r){
     const hits=(r.losses??[]).map((v,i)=>v?threats[i]+' −'+v+(r.wallMax?'%':''):'').filter(Boolean);
-    return `<div class="wcHint">${hits.length?'<div class="wcCosts">'+hits.join('　')+'</div>':''}${advice(r)}</div>`;
+    const breakdown=hits.length?'<details class="wcBook"><summary>城防损耗</summary><div class="wcCosts">'+hits.join('　')+'</div></details>':'';
+    const note=advice(r);
+    return `<div class="wcHint">${r.rank<2?'<strong>'+note+'</strong>':note}</div>${breakdown}`;
   }
   function tacticLog(g){
     // Respect today's relationship visibility without rewriting the archived fight.

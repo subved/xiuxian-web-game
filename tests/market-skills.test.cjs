@@ -111,11 +111,12 @@ test('四种旧条件都迁入第三格，配装同样保留，重复、越界�
     s.known[2]=0;assert.throws(()=>reload(s));
   }
 });
-test('满格可直接替换和交换相邻两格，未筑基显示锁定',()=>{
+test('满格可直接替换和交换相邻两格，筑基才显示第三格',()=>{
   const s=role(8);G.join(s,0);s.known.fill(1);s.active=[0,1];
   const show=()=>{const p=ui({[key]:JSON.stringify(s)});p.click('#nav-spells');return p};
-  const early=show();assert.match(early.document.querySelector('.activeSkills').textContent,/筑基解锁/);
+  const early=show();assert.equal(early.document.querySelectorAll('.activeSkills .slot').length,2);
   s.lv=18;s.active.push(2);const p=show();
+  assert.equal(p.document.querySelectorAll('.activeSkills .slot').length,3);
   go(p,'swapOrder',1);assert.deepEqual(p.state().active,[0,2,1]);
   const id=G.schoolArts[0][3].id;
   go(p,'skill',id);go(p,'replaceArt',id*3+1);assert.deepEqual(p.state().active,[0,id,1]);

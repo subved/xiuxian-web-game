@@ -32,7 +32,7 @@ test('只有放虎归山来信时不报空的灵卵待办，出发后没有待�
   assert.equal(away.document.querySelector('#popup [data-a=wild]'),null);
 });
 
-test('重复灵卵不催办，待选天赋优先于新物种，选择后仍保留新灵卵红点',()=>{
+test('重复灵卵不催办，待选天赋优先于新物种，选择后新灵卵只在灵宠入口提示',()=>{
   const s=repeatedEgg(),p=offline(s);
   assert.equal(dot(p),false);
   assert.equal(p.document.querySelector('#popup '+go(2)),null);
@@ -50,32 +50,36 @@ test('重复灵卵不催办，待选天赋优先于新物种，选择后仍保�
   q.click('#sheet [data-a=x-compare]');
   q.click('#popup [data-a=x-adopt][data-id="0"]');
   assert.equal(q.state().paths.hatch,null);
-  assert.equal(dot(q),true);
-  q.click('#nav-journey');q.click('#sheet '+go(2));
+  assert.equal(dot(q),false);
+  q.click('#nav-journey');assert.match(q.document.querySelector('#sheet '+go(2)).textContent,/可孵化/);q.click('#sheet '+go(2));
+  assert.equal(q.document.querySelector('.petPick.picked').dataset.id,'0');
+  q.click('#sheet .jPrompt [data-a=x-pet][data-id="1"]');
   assert.equal(q.document.querySelector('.petPick.picked').dataset.id,'1');
   q.click('#sheet [data-a=x-hatch][data-id="1"]');
   assert.equal(dot(q),false);
 });
 
-test('离线和秘境战果保留各项独立待办，直达未孵化物种和可领取的法宝，不自动结算',()=>{
+test('离线和秘境战果仅催办来信与法宝，灵卵提示留在灵宠入口，不自动结算',()=>{
   const s=firstLetter();
   s.clears[0]=3;s.equip[0]=G.makeGear(s,0,0,1,()=>.5);s.equip[0].forge=1;
   s.paths.eggs[0]=2;G.X.act(s,'hatch',0,()=>.5);
   s.paths.eggs[1]=1;
   const p=offline(s);
   const h=ui({[key]:JSON.stringify(s)});h.click('#nav-journey');
-  assert.equal(h.document.querySelectorAll('#sheet .jTile.waiting').length,2);
+  assert.equal(h.document.querySelectorAll('#sheet .jTile.waiting').length,1);
   assert.equal(h.document.querySelectorAll('#sheet .wEntry.wNew').length,1);
   for(const action of ['[data-a=wild]',go(2),go(3)])assert.equal(h.document.querySelectorAll('#sheet '+action).length,1);
   assert.equal(G.start(s,0),'');assert.ok(G.retreat(s));
   const q=ui({[key]:JSON.stringify(s)});q.click('#hunt');
   for(const box of [p.document.querySelector('#popup'),q.document.querySelector('#sheet')]){
-    for(const action of ['[data-a=wild]',go(2),go(3)])assert.equal(box.querySelectorAll(action).length,1);
-    assert.match(box.querySelector(go(2)).textContent,/寒潭蟒/);
+    for(const action of ['[data-a=wild]',go(3)])assert.equal(box.querySelectorAll(action).length,1);
+    assert.ok(!box.querySelector(go(2)));
     assert.match(box.querySelector(go(3)).textContent,/诛仙剑/);
     assert.doesNotMatch(box.textContent,/查看灵卵与奇遇|山中奇遇/);
   }
-  p.click('#popup '+go(2));
+  p.click('#popup [data-a=close]');p.click('#nav-journey');p.click('#sheet '+go(2));
+  assert.equal(p.document.querySelector('.petPick.picked').dataset.id,'0');
+  p.click('#sheet .jPrompt [data-a=x-pet][data-id="1"]');
   assert.equal(p.document.querySelector('.petPick.picked').dataset.id,'1');
   assert.equal(p.state().paths.eggs[1],1);
   q.click('#sheet '+go(3));

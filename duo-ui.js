@@ -31,7 +31,8 @@ function create(ui){
       draft=D.prepare(G,s,{...opts,preset:1});
     }
     if(to==='training'&&focus>=0)T.focus(s,focus);
-    if(to==='atlas'&&focus>=0)A.handle(s,'person',focus);
+    if(to==='atlas'&&opts.patrol)A.handle(s,'tab',2);
+    else if(to==='atlas'&&focus>=0)A.handle(s,'person',focus);
     else if(to==='atlas'&&Number.isInteger(opts.zone))A.handle(s,'map',opts.zone);
     if(to==='records'&&focus<0&&!opts.live)L.read(s);
   }

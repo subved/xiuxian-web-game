@@ -218,6 +218,8 @@ function choose(s,i,line){
   if(!known(s,i)||!valid(line,2)||weapon(s,i).stage<4)return false;
   record(data(s),i).line=line;return true;
 }
+// Keep the historical samples and save fields intact while the quiz is paused.
+const quizEnabled=false;
 const theme=[[0,2],[1,3],[4,6],[5,7]];
 const chapters=['剑与盾','合拍与回春','余烬与灵兽','背水与破阵'];
 const picture=k=>zones[Math.floor(k/2)]+' · '+(k%2?'险滩':'浅滩');
@@ -317,7 +319,8 @@ function schedule(s,b,c){
   const lead=first<0?(b.queue.length?'随行中 · 暂停轮值':'安排独立历练'):'下一站 · '+owners[first];
   let html=card(heading(lead,'<b>'+b.total+' 卷</b>')+
     (first<0?'':bar(b.elapsed/slot*100)+tip('还需 '+eta(slot-b.elapsed)+' · '+status(s,b,first)))+
-    b.queue.map(i=>{
+    (b.queue.length?'<div class="rotaNames">'+b.queue.map(i=>'<span>'+thumb(i)+owners[i]+(i===s.duo?.follower?' · 随行暂停':'')+'</span>').join('')+'</div>':'')+
+    (b.queue.length?drawer('queue','调整轮值 · '+b.queue.length+' / 3',b.queue.map(i=>{
       const p=b.people[i],d=p.step?p.active:p.dir;
       const work=i===s.duo?.follower?'随行暂停':(hurt(s,i)?'负伤 · ':'')+directions[d];
       const line=work+' · '+p.step+'/3 站 · '+p.count+' 卷';
@@ -326,7 +329,7 @@ function schedule(s,b,c){
         (editor===i?heading(p.step?'下趟去处':'本趟去处')+
           tray(directions.map((x,d)=>act('direction',x,d,d===p.dir?'sel':'')).join(''))+
           tray(act('first','下站优先',i,'',b.queue.length===1)+act('weapon','看神兵',i)+act('remove','撤下',i,'warn')):'');
-    }).join('')+
+    }).join('')):'')+
     (!b.queue.length?tip('至多 3 人 · 4 小时一站 · 3 站成卷'):'')+
     (extra.length?row(extra.map(i=>owners[i]).join('、'),b.queue.length?'补位人选':'推荐轮值',
       act('fill',b.queue.length?'补齐空位':'一键安排',0,'main')):'')+
@@ -466,24 +469,26 @@ function album(s,b,c){
   const {act,card,heading,tip,tray,bar}=c;
   const drawn=illustrated(s,b),scenes=Math.floor(drawn/4),waiting=b.authors.length-drawn;
   const main=card(heading('共绘十境','<b>'+b.total+' 卷</b>')+bar((b.total%5)*20)+
-    tip(drawn+' / 80 段 · '+scenes+' / 20 景'+(waiting?' · '+waiting+' 段待开图补画':'')+'<br>再得 '+(5-b.total%5)+' 卷'+(drawn<80?'添一段，四段成景。':'添一局旧战例。')));
-  if(!drawn)return main+card(heading('第一景 · 青竹林浅滩')+tip('五卷落款，留下一道战题。'));
+    tip(drawn+' / 80 段 · '+scenes+' / 20 景'+(waiting?' · '+waiting+' 段待开图补画':'')+
+      (drawn+waiting<80?'<br>再得 '+(5-b.total%5)+' 卷添一段，四段成景。':'')));
+  if(!drawn)return main+card(heading('第一景 · 青竹林浅滩')+tip('五卷落款，添一段山水。'));
   const t=selected(b,drawn),k=t>>2,filled=Math.min(4,drawn-k*4);
   const art='<div style="'+scenery(k,c)+'"><b style="font:600 1.25rem var(--serif)">'+picture(k)+'</b><br>第 '+(t%4+1)+' 段 · '+owners[b.authors[t]]+' 落款</div>';
   return main+art+(filled===4?tray(act('hang',b.hung===k?'收起画卷':'挂在仙府',k)):'')+tray(chapters.slice(0,filled).map((name,j)=>act('page',name,k*4+j,t%4===j?'sel':'')).join(''))+
-    quiz(s,b,c,t)+drawer('album','画卷目录',tray(Array.from({length:Math.ceil(drawn/4)},(_,j)=>
+    (quizEnabled?quiz(s,b,c,t):'')+drawer('album','画卷目录',tray(Array.from({length:Math.ceil(drawn/4)},(_,j)=>
       act('page',picture(j),j*4,k===j?'sel':'')).join('')));
 }
 function render(s,c){
   session(s);
   const b=read(s)||blank();
-  return '<div class="duoSub">'+tabs.map((x,k)=>c.act('tab',x,k,k===tab?'sel':'')).join('')+'</div>'+
-    [schedule,arms,mail,album][tab](s,b,c);
+  const nav='<div class="duoSub">'+tabs.map((x,k)=>c.act('tab',x,k,k===tab?'sel':'')).join('')+'</div>';
+  if(tab===0)return schedule(s,b,c)+drawer('more','神兵、来信与绘卷',nav);
+  return nav+[schedule,arms,mail,album][tab](s,b,c);
 }
 function handle(s,action,id,c={}){
   session(s);
   const b=read(s)||blank();
-  if(!Number.isInteger(id))return false;
+  if(!Number.isInteger(id)||!quizEnabled&&['solve','retry','sample'].includes(action))return false;
   switch(action){
     case 'tab':
       if(!valid(id,4))return false;

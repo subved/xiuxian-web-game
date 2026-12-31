@@ -86,7 +86,7 @@ test('心法入门从主线直达，未运转时不代选，心得不足也可�
 test('未拜师只引导择师，不开放运转或精进',()=>{
   const p=play(role(0));p.click('#nav-spells');
   assert.equal(p.button('x-study'),null);assert.equal(p.button('x-style'),null);
-  p.hit('sect');assert.equal(p.get('#sheet h2').textContent,'仙门择师');
+  p.click('#sheet [data-a=sect]');assert.equal(p.get('#sheet h2').textContent,'仙门择师');
 });
 
 test('炼气法修的精进预览显示一重增量及下次解锁境界',()=>{

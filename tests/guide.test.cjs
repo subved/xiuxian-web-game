@@ -39,7 +39,7 @@ test('青云剑宗独立立绘覆盖择师、师承详情、宗门事务，主�
   go(p,'school',0);
   assert.ok(find(p,'#popup .schoolIntro .master.m0'));
   go(p,'join',0,'#popup');
-  p.click('#nav-journey');go(p,'x-go',7);
+  p.click('#nav-journey');go(p,'sect');go(p,'x-go',7);
   assert.ok(find(p,'#sheet .master.m0.elderFace'));
   assert.match(find(p,'#sheet').textContent,/每组 5 枚同种丹药，换取 10 贡献/);
   assert.doesNotMatch(find(p,'#sheet').textContent,/精英材料掉率/);
@@ -294,7 +294,8 @@ test('洞府设置展示与发布版本一致的摘要，更新按版本倒序�
   const versions=records.map(note=>note.querySelector('span').textContent);
   assert.equal(new Set(versions).size,versions.length);
   assert.deepEqual(versions,[...versions].sort((a,b)=>b.localeCompare(a,'en',{numeric:true})));
-  assert.match(current.textContent,/洞府布局调整.*灵石和丹药.*仙途指引.*山河图和世界首领/s);
+  assert.match(current.textContent,/玩法分层与精简.*青竹林.*更多玩法.*两策战题/s);
+  assert.match(records[versions.indexOf('V20.163')].textContent,/洞府布局调整.*灵石和丹药.*仙途指引.*山河图和世界首领/s);
   assert.match(records[versions.indexOf('V20.162')].textContent,/山河图与宗门经营精简.*寻人、搜索、图层.*五宗经营.*三关鼎盛.*在途/s);
   assert.match(records[versions.indexOf('V20.159')].textContent,/洞府直达山河图.*‹ 洞府/s);
   assert.match(records[versions.indexOf('V20.158')].textContent,/玩法说明归入手册.*玩法.*目录/s);
@@ -398,7 +399,7 @@ test('五宗与坊市直接打开对应玩法，经营页面不预告来信答�
   p.click('#nav-journey');go(p,'x-go',10);
   assert.doesNotMatch(find(p,'#sheet').textContent,/请留足|玄铁用于强化/);
   help(p,'market',/10 份一组.*北京时间零点刷新.*玄铁用于强化/s);
-  p.click('#nav-journey');go(p,'x-go',7);
+  p.click('#nav-journey');go(p,'sect');go(p,'x-go',7);
   assert.doesNotMatch(find(p,'#sheet').textContent,/连续主理|失踪匠人|每日 5 次/);
   help(p,'school',/预留下次晋升.*每日 5 次/);
   go(p,'x-go',11);

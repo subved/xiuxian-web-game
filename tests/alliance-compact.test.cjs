@@ -37,7 +37,10 @@ test('没有可上阵队友时直接显示拜访，前尘往事归仙缘录，�
   click('choose');
   assert.equal(q('#popup [data-a=y-join]'),null);
   assert.match(q('#popup').textContent,/200.*第三章/);
-  assert.equal(q('#popup [data-a=y-visitInvite][data-id="7"]').closest('details'),null);
+  const visits=[...q('#popup').querySelectorAll('[data-a=y-visitInvite]')].filter(el=>el.dataset.id!=='-1');
+  assert.equal(visits.length,5);
+  assert.equal(visits.filter(el=>!el.closest('details')).length,1);
+  assert.ok(q('#popup details:not([open]) [data-a=y-visitInvite]'));
   click('#popup .cross');click('#nav-bonds');
   assert.ok(q('.yAlbumHead [data-a=y-gallery]'));
   click('archiveList');click('archive',7);

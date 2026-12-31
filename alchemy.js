@@ -44,7 +44,7 @@ window.YunAlchemy=function({G,read,tab,tabs,btn,chip,panel,n,put,duration,total,
     if(left<=0){
       if((i===0||i===2||i===3)&&G.practiceStop(s))return '修为已足';
       if(i===0)return s.pills[0]?'可服用':'暂无库存';
-      if(replaced(i)&&available(i))return '换用将暂停'+replaced(i);
+      if(replaced(i)&&available(i))return '换用将暂停'+replaced(i)+'，保留剩余时长';
       return '未生效';
     }
     if(i===0)return '调息中 · '+duration(left)+(s.queuedPills?' · 待服 '+s.queuedPills+' 枚':'');
@@ -97,7 +97,7 @@ window.YunAlchemy=function({G,read,tab,tabs,btn,chip,panel,n,put,duration,total,
     return `<section class="danRecipe">
       <div class="danTitle">${pill(i)}<div><h4>${names[i]} <small>× <span id="danStock-${i}">${n(v.count)}</span></small>${tag}</h4>
         <p>${desc}</p></div></div>
-      ${basic?'':gradeLine(i,v)}
+      ${basic?'':`<details class="moreInfo" data-fold="grade-${i}"><summary>服用品级 · ${choices[k]===-1?'优先极品':grades[choices[k]]}</summary>${gradeLine(i,v)}</details>`}
       <div class="danCost">每炉需${cost}</div>
       <div class="danStatus"><span id="danStatus-${i}">${status(i)}</span>${i===0?queued():''}</div>
       <div class="danActions">${btn(basic?'craft':'x-brew',lock||'炼一炉','btn smallbtn',k,!q.ready)}
@@ -105,8 +105,15 @@ window.YunAlchemy=function({G,read,tab,tabs,btn,chip,panel,n,put,duration,total,
       ${batches.get(s)?.[i]||''}
     </section>`;
   }
+  function activeNames(){
+    const s=read(),a=s.paths;
+    const practice=a.effects[0]>s.clock?3:s.buffs[2]>s.clock?2:-1;
+    return [...X.pillGroups.map(group=>X.activePill(s,group)),practice].map((id,i)=>
+      ['攻','守','修'][i]+' · '+(id<0?'—':names[id])).join('　');
+  }
   function basic(){
-    return `<div class="danNotice"><span>基础丹必成 · 无需丹炉</span>${btn('x-go','去灵田 ›','link',1)}</div>`+
+    return `<button id="danActive" data-a="pillTab" data-id="3" aria-label="当前药效，点开管理">${activeNames()}</button>
+      <div class="danNotice"><span>基础丹必成 · 无需丹炉</span>${btn('x-go','去灵田 ›','link danField',1)}</div>`+
       tips+`<div class="danGrid">${[0,1,2].map(recipe).join('')}</div>`+rateLink();
   }
   function kiln(){
@@ -122,16 +129,17 @@ window.YunAlchemy=function({G,read,tab,tabs,btn,chip,panel,n,put,duration,total,
       <div class="jMeter"><i style="width:${next?100*(s.crafted-start)/(next-start):100}%"></i></div>
       <div class="danLevel"><small>常、武火极品率 +${bonus}%</small>${a.build[3]?btn('x-go','丹炉 '+a.build[3]+' 级 ›','link',1):''}</div></div></div>
       ${a.build[3]?'':kiln()}
+      <details class="moreInfo" data-fold="heat"><summary>${X.fires[fire]} · 成功率 ${chance}% · 失败耗材</summary>
       <div class="danHeat">
         <div class="danOptions" role="group" aria-label="进阶灵丹火候">${X.fires.map((name,id)=>`<button data-a="x-fire" data-id="${id}" aria-pressed="${fire===id}">${name}</button>`).join('')}</div>
         <p>${desc} · 开炉失败会损耗材料</p>
         ${a.build[3]?`<div class="danOdds"><b>成功率 ${chance}%</b><span>成丹后</span>${grades.map((t,i)=>t+' '+quality[i]+'%').join(' · ')}</div>`:''}
-      </div>`;
+      </div></details>`;
   }
   function advanced(){
     const a=read().paths;
     return furnace()+`<div class="danMaterials">玄铁 ${n(a.iron)} · 灵果 ${n(a.fruit)} · 心得 ${n(a.wisdom)}</div>
-      <p class="danGuide">默认优先极品 · 可指定品级</p>
+
       <div class="danGrid">${X.medicines.map((_,i)=>recipe(i+3)).join('')}</div>`;
   }
   function setting(label,action,values,current,unit,zero){
@@ -151,8 +159,9 @@ window.YunAlchemy=function({G,read,tab,tabs,btn,chip,panel,n,put,duration,total,
       <div class="kilnOptions" role="group" aria-label="选择自动丹方">${G.pills.map((p,i)=>
         `<button data-a="x-autoBrew" data-id="${i+1}" aria-pressed="${a.autoPill===i}" ${level?'':'disabled'}>
         ${pill(i)}<strong>${p.name}</strong><small>持有 ${n(s.pills[i])} 枚</small></button>`).join('')}</div>
+      <details class="moreInfo" data-fold="kiln"><summary>留草 ${a.herbReserve||0} 株 · 库存${a.pillTarget?'补至 '+a.pillTarget+' 枚':'不限'}</summary>
       ${setting('至少保留灵草','herbReserve',X.reserves,a.herbReserve,'株','不留')}
-      ${setting('成丹库存补至','pillTarget',X.targets,a.pillTarget,'枚','不限')}
+      ${setting('成丹库存补至','pillTarget',X.targets,a.pillTarget,'枚','不限')}</details>
       <div class="actions">${btn('x-autoBrew','停炉','btn smallbtn',0,!on)}</div>
       </div><p class="danGuide">选方即开炉 · 离线可炼</p>`;
   }
@@ -290,6 +299,7 @@ window.YunAlchemy=function({G,read,tab,tabs,btn,chip,panel,n,put,duration,total,
     const s=read();
     if(tab()===2){put('harvestClock',duration(X.harvestIn(s.paths)));return}
     if(tab()!==1)put('pillHint',paceHint(G.forecast(s)));
+    if(tab()===0)put('danActive',activeNames());
     if(tab()===0)put('instantGain',n(G.instant(s,G.pills[0].seconds)));
     for(const b of $('sheet').querySelectorAll('[data-dose]')){
       const i=+b.dataset.dose;
