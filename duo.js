@@ -278,7 +278,15 @@ function compare(G,s,r,choice){
     else return {error:'请选择一种试跑方式'};
   }
   const rounds=[];let result;
-  try{result=G.Bonds.duoRun(G,s,o,rounds)}
+  try{
+    // Change the party alone. V20.153 expeditions have an unmarked base
+    // and must keep their original enemies even with today's equipment.
+    if(choice==='current'&&o.mode==='expedition'){
+      o.snapshot=G.Bonds.duoSnapshot(G,s,o);
+      o.snapshot.base=clone(r.snapshot.base);
+    }
+    result=G.Bonds.duoRun(G,s,o,rounds);
+  }
   catch{return {error:'阵容记录不完整，仍可查看原战报'}}
   const {frames,...stats}=result;
   return {entry:{...stats,o,history:{actions:packActions(rounds)},snapshot:o.snapshot??G.Bonds.duoSnapshot(G,s,o),sex:choice==='current'?s.sex:r.sex},frames,trial:true,original:r};

@@ -50,7 +50,8 @@ export function duoSnapshot(G:Game,s:Character,o:Options){
   }
   const {team,magic}=prepareParty(G,s,ids,plans);
   const {hp,atk,def}=G.monster(z,G.zones[z]!.mobs.length-1,0);
-  return {team,magic,base:{hp,atk,def},pair:combo(s,ids)};
+  // Keep the enemy rules with the frozen map, including in same-seed trials.
+  return {team,magic,base:{hp,atk,def,...((!o.mode||o.mode==='expedition')&&{rules:154})},pair:combo(s,ids)};
 }
 
 export class DuoRun {

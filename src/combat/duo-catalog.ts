@@ -66,7 +66,7 @@ export const voyageTargets=duoBosses.map(({name},id)=>Object.freeze({
 export type VoyageTarget=typeof voyageTargets[number];
 export const hiddenNames=['守溪山魈','镜下寒螭','藏薪石傀','抹名判官','镇阶金猊','吞笺云兽','翻潮鼍王','沉舟星魇','窃火面狐','劫炉雷夔'];
 export const hazards=['洪峰','逆风','石闸'];
-// Scenario D. Coefficients are fixed against this map's ordinary boss,
+// Original route (also used by Inferno). Values are relative to this map's ordinary boss,
 // unaffected by the player's level, gear, number of clears or team strength.
 const finalHp=[13,8,10,11,10.5,12,12,11,11,10],finalAtk=[5.5,3.5,4.5,5,5.5,7,8,8,9,9];
 const earlyHp=[5,4,4,3.5,3.5,3.5,3.5,3,3,3],earlyAtk=[4,3,3,3,3.5,4,4.5,4.5,4.5,4.5];
@@ -107,15 +107,56 @@ const bossHpScale=[1,1.25,1.60,2.05],bossAtkScale=[1,1.08,1.20,1.36];
 // Detours have no chance to draft an expedition kit. Soften the later
 // map bosses' steeper growth for these short encounters only.
 const detourHp=[1,1,1,.95,.91,.86,.80,.77,.73,.70],detourAtk=[1,1,1,.97,.94,.92,.89,.87,.84,.81];
-export function duoStats(base:{hp:number;atk:number;def:number},z:number,node:number,risk:boolean,mode:string,tier=0,kind?:Detour){
+// Normal through Nightmare. Each row gives early HP, early ATK, final HP
+// and final ATK as percentages of this map's normal boss. Early fights also
+// use the stage's share. Multiply before rounding to keep small maps fair.
+type Route=[number,number,number,number];
+const routeByMap:Route[]=[
+  [260,210,600,240],[260,190,450,190],[235,180,450,200],[200,170,450,200],[160,160,330,190],
+  [150,155,330,190],[125,150,300,190],[120,150,290,190],[120,150,290,190],[110,150,260,190]
+];
+const routeByTier:Route[]=[[100,100,100,100],[125,115,150,130],[165,140,215,175]];
+
+// Detours have no draft or supply stop. Retain normal values, then scale
+// each encounter independently. The second surge targets the companion.
+type Pair=[number,number];
+const detourByTier:Record<Detour,Pair[]>={
+  hunt:  [[100,100],[130,115],[210,165],[500,290]],
+  surge: [[100,100],[125,115],[200,165],[540,400]],
+  grotto:[[100,100],[135,120],[215,185],[620,600]],
+  mutant:[[100,100],[130,120],[190,165],[630,450]]
+};
+function detourScale(kind:Detour,z:number,node:number,tier:number):Pair{
+  if(tier===3){
+    if(kind==='surge'&&node===2)return [495,285];
+    // Thunder Prison's signature is a fixed wave, not an ATK strike.
+    if(kind==='mutant'&&z===9)return [630,725];
+  }
+  return detourByTier[kind][tier]!;
+}
+export function duoStats(base:{hp:number;atk:number;def:number;rules?:number},z:number,node:number,risk:boolean,mode:string,tier=0,kind?:Detour){
+  const final=node===10;
   const [health,attack,defense,cap]=kind?detours[kind][node-1]!:
     mode==='solo'||mode==='hidden'?[mode==='solo'?100:200,100,100,15] as const:
-    node===10?[100*finalHp[z]!,100*finalAtk[z]!,100,15] as const:
+    final?[100,100,100,15] as const:
     mode==='escort'?stages[[0,1,4,5][node]!]! : stages[node===3&&risk?4:node]!;
-  const scaled=mode==='expedition'&&!kind&&node!==10;
-  const hpFactor=(node===10?bossHpScale:hpScale)[tier]!*(kind?detourHp[z]!:1);
-  const atkFactor=(node===10?bossAtkScale:atkScale)[tier]!*(kind?detourAtk[z]!:1);
-  const hp=Math.round(base.hp*Math.round(health*(scaled?earlyHp[z]!:1))*hpFactor/100);
-  const power=Math.round(base.atk*Math.round(attack*(scaled?earlyAtk[z]!:1))*atkFactor/100);
+  let hp:number,power:number;
+  if(base.rules===154&&kind){
+    const [life,force]=detourScale(kind,z,node,tier);
+    hp=Math.round(base.hp*health*(life/100*detourHp[z]!)/100);
+    power=Math.round(base.atk*attack*(force/100*detourAtk[z]!)/100);
+  }else if(base.rules===154&&mode==='expedition'&&tier<3){
+    const map=routeByMap[z]!,scale=routeByTier[tier]!,i=final?2:0;
+    hp=Math.round(base.hp*health*map[i]!*scale[i]!/1e6);
+    power=Math.round(base.atk*attack*map[i+1]!*scale[i+1]!/1e6);
+  }else{
+    // Preserve the original order of rounding for frozen journals, Inferno
+    // expeditions, escorts and hidden fights. No player stat enters the lookup.
+    const early=mode==='expedition'&&!kind&&!final;
+    const hpFactor=(final?bossHpScale:hpScale)[tier]!*(kind?detourHp[z]!:1);
+    const atkFactor=(final?bossAtkScale:atkScale)[tier]!*(kind?detourAtk[z]!:1);
+    hp=Math.round(base.hp*Math.round(health*(final?finalHp[z]!:early?earlyHp[z]!:1))*hpFactor/100);
+    power=Math.round(base.atk*Math.round(attack*(final?finalAtk[z]!:early?earlyAtk[z]!:1))*atkFactor/100);
+  }
   return {hp,max:hp,power,def:Math.round(base.def*defense/100),cap};
 }

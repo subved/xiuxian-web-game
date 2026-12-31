@@ -1289,13 +1289,51 @@ var YunBuild = (function(exports) {
   const hpScale = [1, 1.13, 1.28, 1.45], atkScale = [1, 1.04, 1.1, 1.17];
   const bossHpScale = [1, 1.25, 1.6, 2.05], bossAtkScale = [1, 1.08, 1.2, 1.36];
   const detourHp = [1, 1, 1, 0.95, 0.91, 0.86, 0.8, 0.77, 0.73, 0.7], detourAtk = [1, 1, 1, 0.97, 0.94, 0.92, 0.89, 0.87, 0.84, 0.81];
+  const routeByMap = [
+    [260, 210, 600, 240],
+    [260, 190, 450, 190],
+    [235, 180, 450, 200],
+    [200, 170, 450, 200],
+    [160, 160, 330, 190],
+    [150, 155, 330, 190],
+    [125, 150, 300, 190],
+    [120, 150, 290, 190],
+    [120, 150, 290, 190],
+    [110, 150, 260, 190]
+  ];
+  const routeByTier = [[100, 100, 100, 100], [125, 115, 150, 130], [165, 140, 215, 175]];
+  const detourByTier = {
+    hunt: [[100, 100], [130, 115], [210, 165], [500, 290]],
+    surge: [[100, 100], [125, 115], [200, 165], [540, 400]],
+    grotto: [[100, 100], [135, 120], [215, 185], [620, 600]],
+    mutant: [[100, 100], [130, 120], [190, 165], [630, 450]]
+  };
+  function detourScale(kind, z, node, tier) {
+    if (tier === 3) {
+      if (kind === "surge" && node === 2) return [495, 285];
+      if (kind === "mutant" && z === 9) return [630, 725];
+    }
+    return detourByTier[kind][tier];
+  }
   function duoStats(base, z, node, risk, mode, tier = 0, kind) {
-    const [health2, attack2, defense, cap] = kind ? detours[kind][node - 1] : mode === "solo" || mode === "hidden" ? [mode === "solo" ? 100 : 200, 100, 100, 15] : node === 10 ? [100 * finalHp[z], 100 * finalAtk[z], 100, 15] : mode === "escort" ? stages[[0, 1, 4, 5][node]] : stages[node === 3 && risk ? 4 : node];
-    const scaled = mode === "expedition" && !kind && node !== 10;
-    const hpFactor = (node === 10 ? bossHpScale : hpScale)[tier] * (kind ? detourHp[z] : 1);
-    const atkFactor = (node === 10 ? bossAtkScale : atkScale)[tier] * (kind ? detourAtk[z] : 1);
-    const hp = Math.round(base.hp * Math.round(health2 * (scaled ? earlyHp[z] : 1)) * hpFactor / 100);
-    const power = Math.round(base.atk * Math.round(attack2 * (scaled ? earlyAtk[z] : 1)) * atkFactor / 100);
+    const final = node === 10;
+    const [health2, attack2, defense, cap] = kind ? detours[kind][node - 1] : mode === "solo" || mode === "hidden" ? [mode === "solo" ? 100 : 200, 100, 100, 15] : final ? [100, 100, 100, 15] : mode === "escort" ? stages[[0, 1, 4, 5][node]] : stages[node === 3 && risk ? 4 : node];
+    let hp, power;
+    if (base.rules === 154 && kind) {
+      const [life, force2] = detourScale(kind, z, node, tier);
+      hp = Math.round(base.hp * health2 * (life / 100 * detourHp[z]) / 100);
+      power = Math.round(base.atk * attack2 * (force2 / 100 * detourAtk[z]) / 100);
+    } else if (base.rules === 154 && mode === "expedition" && tier < 3) {
+      const map = routeByMap[z], scale = routeByTier[tier], i = final ? 2 : 0;
+      hp = Math.round(base.hp * health2 * map[i] * scale[i] / 1e6);
+      power = Math.round(base.atk * attack2 * map[i + 1] * scale[i + 1] / 1e6);
+    } else {
+      const early = mode === "expedition" && !kind && !final;
+      const hpFactor = (final ? bossHpScale : hpScale)[tier] * (kind ? detourHp[z] : 1);
+      const atkFactor = (final ? bossAtkScale : atkScale)[tier] * (kind ? detourAtk[z] : 1);
+      hp = Math.round(base.hp * Math.round(health2 * (final ? finalHp[z] : early ? earlyHp[z] : 1)) * hpFactor / 100);
+      power = Math.round(base.atk * Math.round(attack2 * (final ? finalAtk[z] : early ? earlyAtk[z] : 1)) * atkFactor / 100);
+    }
     return { hp, max: hp, power, def: Math.round(base.def * defense / 100), cap };
   }
   const bosses = [
@@ -4655,7 +4693,7 @@ var YunBuild = (function(exports) {
     }
     const { team, magic } = prepareParty(G, s, ids, plans);
     const { hp, atk, def } = G.monster(z, G.zones[z].mobs.length - 1, 0);
-    return { team, magic, base: { hp, atk, def }, pair: combo(s, ids) };
+    return { team, magic, base: { hp, atk, def, ...(!o.mode || o.mode === "expedition") && { rules: 154 } }, pair: combo(s, ids) };
   }
   class DuoRun {
     constructor(G, s, o, rounds) {

@@ -278,7 +278,8 @@ test('洞府设置展示与发布版本一致的摘要，更新按版本倒序�
   const versions=records.map(note=>note.querySelector('span').textContent);
   assert.equal(new Set(versions).size,versions.length);
   assert.deepEqual(versions,[...versions].sort((a,b)=>b.localeCompare(a,'en',{numeric:true})));
-  assert.match(current.textContent,/历练奇逢.*21 位.*特殊战斗.*远征跟随秘境难度.*预约.*离线/s);
+  assert.match(current.textContent,/历练难度调整.*十站远征.*日常秘境.*首领异变.*旧战报/s);
+  assert.match(records[versions.indexOf('V20.153')].textContent,/历练奇逢.*21 位.*特殊战斗.*远征跟随秘境难度.*预约.*离线/s);
   assert.match(records[versions.indexOf('V20.152')].textContent,/七关风云.*首通青竹林.*90 分钟.*试推演.*21 种结局.*6 封来信/s);
   assert.match(records[versions.indexOf('V20.151')].textContent,/随行道友现身.*普通秘境.*姓名/s);
   assert.match(records[versions.indexOf('V20.150')].textContent,/仙途同行.*十境同游融入历练.*离线.*21 位道友.*神兵/s);

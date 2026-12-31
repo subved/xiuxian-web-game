@@ -59,7 +59,9 @@ test('困难精英、噩梦合围、炼狱半血变化与十境专属招式进�
 });
 
 test('四类特殊战斗均由双人真实出手，独立回放且不改动挂机、修行、战利品、隐首与原有远征',()=>{
-  const s=party(),other=reload(s),serials=new Set();
+  // A level-80 hero with no equipment can still see every move in Nightmare.
+  // Inferno victories with boss relics are covered by expedition-balance.
+  const s=party(7,2),other=reload(s),serials=new Set();
   const clean=v=>{
     const value=JSON.parse(JSON.stringify(v));
     delete value.duo.voyages;
