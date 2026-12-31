@@ -221,7 +221,7 @@ function create(ui){
   // A replay owns only a scene, never a second simulation or a live raid.
   let sequence,room,match,round,field,readyBy,waiting=false;
   const clock=()=>room?.clock?.()??performance.now();
-  const speedLabel=()=>speed===1?'加速 ×3':'恢复常速';
+  const speedLabel=()=>speed===1?'加速 ×'+root.YunMotion.partySpeed(true):'恢复常速';
   function clearStage(){
     room?.();room=match=round=undefined;waiting=false;
   }
@@ -343,7 +343,7 @@ function create(ui){
       // lets a missing image fall back without blocking the report.
       if(!match.turn&&room.ready&&!room.ready()&&clock()<readyBy)return true;
       waiting=true;match.turn=round.turn;
-      root.YunBattle.scenes.publish(round,speed===3);
+      root.YunBattle.scenes.publish(round,speed>1);
     }else if(sequence.last)closeFilm();
     else{index=sequence.seek();beginFrame()}
     return true;
@@ -378,9 +378,10 @@ function create(ui){
     if(view==='play'){
       if(k==='skip')return closeFilm();
       if(k==='faster'){
-        const previous=speed;speed=speed===1?3:1;
-        until=clock()+Math.max(0,until-clock())*previous/speed;
-        room?.controls?.(false,speed===3);
+        const previous=speed,t=clock();
+        speed=root.YunMotion.partySpeed(previous===1);
+        until=t+Math.max(0,until-t)*previous/speed;
+        room?.controls?.(false,speed>1);
         box.querySelector('.yRaidNav .yBtn').textContent=speedLabel();
       }
       return;

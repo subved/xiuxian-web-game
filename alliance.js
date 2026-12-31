@@ -7,6 +7,12 @@ const inks=['#b1f0ff','#ffd48e','#7ff5c6','#87cfff','#e1beff','#c1ff71','#ffba79
 const sceneNames=['首领','游历','大比','切磋','七宿悬赏'];
 const isBurst=step=>step?.kind==='burst'||step?.kind==='heavy';
 const isEnemy=step=>step?.kind==='boss'||isBurst(step);
+function actionMs(step){
+  if(isBurst(step))return step.kind==='heavy'?950:1250;
+  if(isEnemy(step))return step.chargeMove?820:590;
+  if(step.kind==='status'||step.kind==='frozen')return 340;
+  return step.combo||step.arts||step.defeated?625:485;
+}
 // Presentation only. Timing and the transient focus budget can also be
 // evaluated against an offline replay without mounting a renderer.
 const spectate=root.YunSpectate={
@@ -37,13 +43,14 @@ const spectate=root.YunSpectate={
         boss&&tense&&wait>=3?1200:wait>=2&&actors.some(a=>a.fall)?850:0;
       if(length){p.focus=turn;return length}
     }
-    if(boss)return tense?500:290;
-    if(step.kind==='status'||step.kind==='frozen')return 200;
-    return step.combo||step.arts||me?.cast?330:200;
+    // Preserve the reading time for casts and warnings. Ordinary shots
+    // may accelerate only as far as the shared party playback speed.
+    const minimum=boss?(tense?500:290):step.combo||step.arts||me?.cast?330:200;
+    return Math.max(minimum,actionMs(step)/root.YunMotion.partySpeed(true));
   },
   gap(armed,p){
     p.armed=!!armed;
-    if(!armed)return 50;
+    if(!armed)return 130/root.YunMotion.partySpeed(true);
     if(p.turn-p.warning<5)return 240;
     p.warning=p.turn;
     return 960;
@@ -417,7 +424,7 @@ root.YunAlliance=function(node,m,sex,bench=false,readActor,onAction,watch){
     }
   }
   // Regular attacks follow each actual hit slot, including a blocked hit.
-  // Give the return arc enough frames to read at three times speed.
+  // Give the return arc enough frames to read during fast playback.
   function counterStrike(x,y,size,ex,ey,p,hue,small){
     const q=unit((p-.425)/.23),flight=sin(q*pi),r=wave(p,.57,.965);
     if(!flight&&!r)return;
@@ -521,18 +528,15 @@ root.YunAlliance=function(node,m,sex,bench=false,readActor,onAction,watch){
     if(layer)layer.hidden=true;
     for(const badge of badges)badge.hidden=true;
     featured=data.actors[data.focus]?.skill===2?data.focus:data.actors.findIndex(a=>a.skill===2);
-    const boss=isEnemy(data),short=data.kind==='status'||data.kind==='frozen';
+    const boss=isEnemy(data);
     if(raid&&!duo)fast=false;
-    let duration=motion.duration(fast?3:1,false,true);
+    let duration;
     if(raid&&watch?.active&&data.kind){
       duration=spectate.duration(data,m.kind,watch);
       // Lighter particles on short shots, full effects on the focal one.
       fast=duration<=350;
-    }else if(boss)duration=data.chargeMove?820:590;
-    else if(short)duration=340;
-    else if(data.kind)duration=data.combo||data.arts||data.defeated?625:485;
-    if(isBurst(data)&&!watch?.active)duration=data.kind==='heavy'?950:1250;
-    if(duo&&fast)duration/=3;
+    }else if(data.kind)duration=actionMs(data)/motion.partySpeed(fast);
+    else duration=motion.partyDuration(fast);
     event={...data,fast,at:t,duration,critical:data.combo,focusShot:!!(watch?.active&&duration>=800)};
     if(data.kind){
       // Counters and damage over time are credited to an actor but never

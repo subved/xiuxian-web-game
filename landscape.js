@@ -78,7 +78,7 @@ const garden=typeof document!=='undefined'&&document.documentElement?.dataset.ga
 const spiritDir=garden?'bonds/'+garden+'/':'';
 const spiritTile=name=>!!spiritDir&&name.startsWith(spiritDir);
 const books=new Map();
-const {action,beat,strike,familiarFrame}=root.YunMotion||require('./motion.js').YunMotion;
+const {action,beat,strike,familiarFrame,partySpeed}=root.YunMotion||require('./motion.js').YunMotion;
 const heroSheet=(female,portraits=false,dots=false)=>dots?'dot/h'+Number(female):portraits?'wanderer':female?'sword-peach':'sword-jade';
 const faces=['spirits','ancients','wilds','beyond','thicket','celestials','tempest'];
 // Four enemies per row. The largest repeating route spans eight rows.
@@ -816,7 +816,7 @@ function start(read,sample=()=>{}){
         }
         paintedVersion=sheetVersion;lastMob=mob;
       }
-      if(frame&&root.YunBattle?.frame(frame,party?(party.fast?3:1):s.speed,!!modal||!!party?.paused)){
+      if(frame&&root.YunBattle?.frame(frame,party?partySpeed(party.fast):s.speed,!!modal||!!party?.paused)){
         nextFrame(o.eco?46:300);
         return;
       }

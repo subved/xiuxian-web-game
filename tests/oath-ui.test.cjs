@@ -31,7 +31,7 @@ function replay(kind,id,legacy=false,prepare=()=>{}){
   const window={};
   let now=0,show,dialog;
   const ctx=vm.createContext({document,window,performance:{now:()=>now}});
-  for(const name of ['alliance','friends'])vm.runInContext(source(name),ctx);
+  for(const name of ['motion','alliance','friends'])vm.runInContext(source(name),ctx);
   const mode=window.YunSpectate,pace=mode.create();
   window.YunAlliance=(_stage,_m,_sex,_bench,_read,present)=>{
     show=present;return Object.assign(()=>{},{advance(){},clock:()=>now});

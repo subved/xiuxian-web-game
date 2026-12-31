@@ -426,7 +426,7 @@ function create({get,btn,icon,pet,popup,notify,forgeNotice,toggle,close,G}){
     const {state,paused,view,duo}=get();
     const voyage=duo&&m.kind===G.Bonds.voyageKind;
     if(paused||document.hidden||state.quiet||view!=='bonds'||!voyage&&state.bonds?.raid!==m)return;
-    const seconds=(ev.duration??root.YunMotion.duration(fast?3:1,false,true))/1000;
+    const seconds=(ev.duration??root.YunMotion.partyDuration(fast))/1000;
     const caster=ev.actors?.[ev.slot],spell=voyage&&caster?.skill===2?caster.spell:ev.art;
     audio.worldCombat(ev,{fast,seconds,school:G.spells[spell]?.school,target:m.target,voyage,
       surge:!voyage&&(!ev.kind||ev.kind==='boss')&&G.Bonds.surgeAt(m,ev.turn),armed,won:voyage?m.won:m.status===1});

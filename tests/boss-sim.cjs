@@ -15,7 +15,7 @@ const {choose}=require('./star-vault.cjs'),{build,run}=require('./star-sim.cjs')
 const pace=process.argv.includes('--pace');
 let playback;
 if(pace){
-  global.window={};
+  global.window={YunMotion:require('../motion.js').YunMotion};
   require('../alliance.js');playback=window.YunSpectate;
   assert.ok(playback);
   delete global.window;

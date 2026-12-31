@@ -1545,17 +1545,18 @@ function create({G,read,travelPanel,travelScene,markSection,allyNeeds,btn,popup,
       elapsed:0,last:performance.now(),refresh:-1,count:0};
     fast=false;nav(7);
   }
+  const fastLabel=()=>fast?'恢复常速':'快进 ×'+root.YunMotion.partySpeed(true);
   function benchView(){
     return heading('五人试阵 · 混沌天龙','<b id="yRound"></b>')+
       '<div id="allianceStage" class="yStage" role="img" aria-label="五人对战混沌天龙">山海入画中…</div>'+
       '<div class="yHead"><b id="benchTime"></b><span id="benchPower"></span></div>'+
-      tray(act('fast','切换快进')+act('stopBench','结束并看报告',0,'main'))+
+      tray(act('fast',fastLabel())+act('stopBench','结束并看报告',0,'main'))+
       '<div id="benchStats"></div>'+tip('限时 15 分钟，可随时结束。试阵不消耗挑战次数。离开试阵将停止测试，报告保留在「画质与省电 → 战斗实测」。');
   }
   function updateBench(m){
     dispose?.controls?.(false,fast);
     document.getElementById('yRound').textContent=m.turn+' / '+m.cap+' 轮';
-    box.querySelector('[data-a="y-fast"]').textContent=fast?'切换常速':'切换快进';
+    box.querySelector('[data-a="y-fast"]').textContent=fastLabel();
     const second=Math.floor(practice.elapsed/1000);
     if(practice.refresh===second)return;
     practice.refresh=second;
@@ -1573,7 +1574,7 @@ function create({G,read,travelPanel,travelScene,markSection,allyNeeds,btn,popup,
       if(m.status)Object.assign(m,JSON.parse(practice.initial));
       B.turn(G,practice.actor,false,ev=>root.YunBattle.scenes.publish(ev,fast));
       if(m.status)practice.count++;
-      until=t+(m.status?1450:fast?340:1130);
+      until=t+(m.status?1450:1130/root.YunMotion.partySpeed(fast));
       changed=true;
     }
     if(changed||practice.refresh!==Math.floor(practice.elapsed/1000))updateBench(m);
@@ -2012,7 +2013,8 @@ function create({G,read,travelPanel,travelScene,markSection,allyNeeds,btn,popup,
       // The previous impact and a new forecast may share a frame. Match
       // the painter's wind-up window, without delaying the combat clock.
       if(advancing&&cue&&!dispose?.advance&&!read().reduced&&!root.matchMedia?.('(prefers-reduced-motion: reduce)').matches){
-        const timing={delay:fast?235:675,duration:fast?50:110,fill:'backwards'};
+        const rate=root.YunMotion.partySpeed(fast);
+        const timing={delay:675/rate,duration:110/rate,fill:'backwards'};
         for(const el of [tell,ward])if(!el.hidden)el.animate?.([{opacity:0},{opacity:1}],timing);
       }
       set(round,'第 '+turn+' / '+m.cap+' 轮');
@@ -2059,7 +2061,7 @@ function create({G,read,travelPanel,travelScene,markSection,allyNeeds,btn,popup,
       }
       if(m.status&&!result){
         if(!alreadyFinished&&!dispose?.advance){
-          controls.style.setProperty('--resolve-time',fast?'300ms':'867ms');
+          controls.style.setProperty('--resolve-time',root.YunMotion.partyDuration(fast)+'ms');
           controls.classList.add('yAfterHit');
         }
         controls.innerHTML=battleResult(m);controls.hidden=false;
@@ -2167,7 +2169,7 @@ function create({G,read,travelPanel,travelScene,markSection,allyNeeds,btn,popup,
     page=which;
     if(which===7){
       const m=match();
-      if(!practice)fast=!B.raidFor(m)&&read().speed===3;
+      if(!practice)fast=!B.raidFor(m)&&read().speed>1;
       until=battleClock()+(raidStage(m)&&forecastReady(m)&&!highlights?2200:1600);
     }
     if(box.hidden||!box.classList.contains('bondSheet'))openView('bonds');
@@ -2247,7 +2249,7 @@ function create({G,read,travelPanel,travelScene,markSection,allyNeeds,btn,popup,
     const m=data().raid;
     if(playing){save();return}
     const armed=raidStage(m)?forecastReady(m):!m.status&&B.chargedMove(m)&&!B.surgeAt(m);
-    changed=true;until=battleClock()+(armed?(fast?900:2200):(fast?340:1130));draw();save();
+    changed=true;until=battleClock()+(armed?2200:1130)/root.YunMotion.partySpeed(fast);draw();save();
     if(resolved&&B.raidFor(m))onWorldRound?.(m,resolved,fast,!!armed);
   }
   function assistAlly(member,expected,training){

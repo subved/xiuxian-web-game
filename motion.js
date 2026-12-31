@@ -66,8 +66,12 @@ function beat(t,critical,fast){
 }
 // Duration is fixed at the moment a turn resolves. Never use the next
 // round's speed, and always reserve a recovery window before it begins.
+// Party playback has its own clock. Never change the saved dungeon speed.
+const partySpeed=fast=>fast?2:1;
+const partyDuration=fast=>867/partySpeed(fast);
 function duration(speed,finisher=false,party=false){
-  return speed===.5?1734:speed===3?(party?300:303):finisher?1000:867;
+  if(party)return partyDuration(speed>1);
+  return speed===.5?1734:speed===3?303:finisher?1000:867;
 }
 function progress(now,cue){
   return cue?beat(clamp((now-cue.at)/cue.duration),cue.critical,cue.fast):1;
@@ -195,5 +199,5 @@ function action(f,a,b,cue){
   return {cue,p,frame,dx,dy,dash,gather,fall,vanished,block,knock,flash,ex,ey,
     enemyFrame,move,brace,drive,air:still?0:rise,reflected:!!stagger};
 }
-root.YunMotion={action,beat,heroFrame,dotFrame,familiarFrame,canReturn,family,strike,track,progress,duration};
+root.YunMotion={action,beat,heroFrame,dotFrame,familiarFrame,canReturn,family,strike,track,progress,duration,partySpeed,partyDuration};
 })(typeof window==='undefined'?module.exports:window);

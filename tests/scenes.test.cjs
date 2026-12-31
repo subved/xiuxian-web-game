@@ -143,7 +143,12 @@ test('测试场景隔离未完成的真实首领战，离开不额外结算，�
   assert.ok(!get('[data-a=y-run]')&&!get('[data-a=y-step]'));
   const before=state().bonds;assert.ok(before.raid.turn>0&&!before.raid.status);
   click('page',4);benchmark(click);
-  assert.ok(scene().bench);tick(2200);click('fast');tick(6000);
+  assert.ok(scene().bench);tick(2200);
+  assert.equal(get('[data-a=y-fast]').textContent,'快进 ×2');
+  click('fast');tick(6000);
+  assert.ok(scene().fast);
+  assert.equal(get('[data-a=y-fast]').textContent,'恢复常速');
+  assert.equal(state().speed,3);
   assert.match(get('#benchStats').textContent,/FPS/);
   assert.deepEqual(state().bonds.raid,before.raid);
   click('stopBench');assert.equal(ctrl.profile.read().active,false);
@@ -169,7 +174,10 @@ test('共用动作轨道覆盖移动、蓄力、受击、复活和倒下，极�
   assert.deepEqual([0,.16,.28,.7,1].map(p=>sample(p).state),['charge','move','attack','hit','idle']);
   assert.equal(track(.88,{hp:0,fall:true},false,false,false,60).state,'death');
   assert.equal(track(.2,{hp:10,revive:true},false,false,false,60).state,'revive');
-  assert.ok(duration(3,false,true)<340);
+  assert.equal(duration(2,false,true),duration(1,false,true)/2);
+  assert.equal(duration(3,false,true),duration(2,false,true));
+  assert.equal(duration(3),303);
+  assert.equal(G.turnMs/3,350);
 });
 
 test('Android 采样处理充电、缺失温度、模拟电量与整机耗电',()=>{
@@ -451,6 +459,32 @@ test('最后一次出手播完才显示战报，同时只结算一次',()=>{
   assert.equal(t.audio.rounds.filter(([a])=>a.finished).length,1);
 });
 
+test('同一战报的多人快放将动作和音效时长减半，秘境连战保持三倍',()=>{
+  const t=setup(60,[3,5,17],3,true,2,{voyage:true});
+  const {get,click,audio,state}=t;
+  const play=quick=>{
+    const start=audio.rounds.length;
+    if(quick)click('duo-play',0);else click('duo-replay',1);
+    assert.equal(get('[data-a=y-duo-faster]').textContent,'加速 ×2');
+    if(quick){
+      click('duo-faster');
+      assert.equal(get('[data-a=y-duo-faster]').textContent,'恢复常速');
+    }
+    waitUntil(t,()=>audio.rounds.length>=start+3,15000);
+    const actions=audio.rounds.slice(start,start+3);
+    click('duo-skip');
+    assert.equal(state().speed,3);
+    return actions;
+  };
+  const normal=play(false),quick=play(true);
+  for(const [i,[step,sound]] of quick.entries()){
+    const [original,baseSound]=normal[i];
+    assert.deepEqual([step.slot,step.kind],[original.slot,original.kind]);
+    assert.equal(step.duration,original.duration/2);
+    assert.equal(sound.seconds,baseSound.seconds/2);
+    assert.equal(sound.seconds,step.duration/1000);
+  }
+});
 for(const dots of [false,true])test('十境同游 · 共用多人画布、技能与音乐，跨站自动播放且回放不结算 '+(dots?'点阵':'原画'),()=>{
   const t=setup(60,[3,5,17],1,true,2,{voyage:true});
   const {settings,get,click,scene,tick,audio,events,state}=t;
