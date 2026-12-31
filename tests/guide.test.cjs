@@ -151,7 +151,7 @@ test('点击玩法自动定位对应页签，保留库存、配方、收成倒�
   }
   go(p,'filter',4);help(p,'relic',/前六境精魄/);
   p.click('#nav-journey');go(p,'x-go',1);go(p,'x-go',6);
-  assert.equal(find(p,'#nav-spells').getAttribute('aria-current'),'true');
+  assert.equal(find(p,'#nav-journey').getAttribute('aria-current'),'true');
   help(p,'study',/主修心法.*免费运转.*五门各自.*八重/s);
   p.click('#nav-zones');go(p,'x-go',8);help(p,'tower',/每周一/);
   for(const [i,topic,rule] of [[1,'farm',/灵田与灵矿/],[2,'pets',/4%/],[3,'treasure',/十条任务/]]){
@@ -279,7 +279,8 @@ test('洞府设置展示与发布版本一致的摘要，更新按版本倒序�
   const versions=records.map(note=>note.querySelector('span').textContent);
   assert.equal(new Set(versions).size,versions.length);
   assert.deepEqual(versions,[...versions].sort((a,b)=>b.localeCompare(a,'en',{numeric:true})));
-  assert.match(current.textContent,/五宗开府.*回雁驿.*24 种.*三关鼎盛/s);
+  assert.match(current.textContent,/界面精简.*底栏默认五项.*仙缘、宗门、功法.*万象.*青竹林/s);
+  assert.match(records[versions.indexOf('V20.155')].textContent,/五宗开府.*回雁驿.*24 种.*三关鼎盛/s);
   assert.match(records[versions.indexOf('V20.154')].textContent,/历练难度调整.*十站远征.*日常秘境.*首领异变.*旧战报/s);
   assert.match(records[versions.indexOf('V20.153')].textContent,/历练奇逢.*21 位.*特殊战斗.*远征跟随秘境难度.*预约.*离线/s);
   assert.match(records[versions.indexOf('V20.152')].textContent,/七关风云.*首通青竹林.*90 分钟.*试推演.*21 种结局.*6 封来信/s);

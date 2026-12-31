@@ -17,21 +17,21 @@ function veteran(){
   return s;
 }
 
-test('万象的宗门事务可引导散修择师，底栏始终列出五宗，已拜师也能进入事务或转宗',()=>{
+test('万象的宗门事务可引导散修择师，万象可以查看五宗，已拜师也能进入事务或转宗',()=>{
   const p=start(role());
   p.click('#nav-journey');go(p,'x-go',7);page(p,'journey','宗门事务');
   assert.match(find(p,'#sheet').textContent,/尚未拜师/);
-  go(p,'sect');page(p,'sect','仙门择师');
+  go(p,'sect');page(p,'journey','仙门择师');
   go(p,'school',0);dialog(p,'join',0);
   assert.equal(p.state().sect,0);
-  p.click('#nav-sect');page(p,'sect','仙门择师');
+  p.click('#nav-journey');go(p,'sect');page(p,'journey','仙门择师');
   assert.equal(p.document.querySelectorAll('#sheet .school').length,5);
   const stones=p.state().stones;
   go(p,'school',1);dialog(p,'close');
   assert.equal(p.state().sect,0);assert.equal(p.state().stones,stones);
   go(p,'x-go',7);page(p,'journey','宗门事务');
   assert.ok(find(p,'#sheet [data-a=x-donate]'));
-  go(p,'spells');page(p,'spells','功法');
+  go(p,'spells');page(p,'journey','功法');
   go(p,'x-go',7);page(p,'journey','宗门事务');
   go(p,'x-go',0);page(p,'journey','万象');
   p.click('#nav-sect');go(p,'school',1);dialog(p,'join',1);

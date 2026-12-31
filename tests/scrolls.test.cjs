@@ -84,7 +84,7 @@ test('十处秘境切换难度和重开路线时收起首领介绍，两招与�
     go(p,'zone',i);
     for(const [tier] of G.tiers.entries()){
       if(tier)go(p,'mode',i*4+tier,'#popup');
-      assert.ok(by(p,'#popup .routeHeading + .route'));
+      assert.ok(by(p,'#popup .routeHeading + .routeList:not([open]) .route'));
       assert.equal(p.document.querySelectorAll('#popup .route button').length,z.mobs.length);
       const intro=by(p,'#popup details.bossIntro');
       assert.equal(intro.hasAttribute('open'),false);

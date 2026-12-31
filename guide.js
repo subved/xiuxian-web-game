@@ -51,6 +51,7 @@ window.YunGuide=function({G,s,n},topic){
   const groups=[
     ['修行',[
       ['idle','挂机与离线收益',[
+        ['找入口','在「万象」第一排打开仙缘、宗门或功法。习惯旧布局可在设置开启「显示八项」。点洞府左上角的仙途指引，可看任务、修行纪事与手册。'],
         ['离线收益',`${G.autoDungeon(s)?'当前为 '+s.speed+' 倍连战。':''}秘境在线按所选倍速战斗，切到后台或关闭页面后固定 1 倍速。洞府、秘境与静修每次离线最多结算 ${G.CAP/3600000} 小时。回到游戏后，连战恢复到所选倍速。`],
         ['此行所得','离线结算时，逐件试算本次新获得且仍持有的装备，推荐当前可换上且提升面板战力最多的一件。其他装备仍可在行囊或神藏查看。'],
         ['修为','点洞府的静修速度可查看明细。每境基础修为按分钟固定递增，炼气升至五重额外增加 2 点。每分钟修为按当前速度折算，显示取整，实际修为按原精度累计。吐纳获得 5 秒常驻静修的修为，调息 30 秒。升重会保留多余修为，自动升重不会跨越大境界。'],
@@ -64,7 +65,7 @@ window.YunGuide=function({G,s,n},topic){
         ['每次所需灵石',G.realms.map((name,i)=>name+' '+n(G.fateCost({lv:i*9}))).join('、')+'。'],
         ['拜师','在「宗门」选择师门，拜师后到「万象 → 宗门事务」晋升、捐丹或兑换。灵根不限制拜师，入门和首门功法免费。转宗需 300 灵石，保留已学功法、各宗身份和贡献。只有当前宗门的加成生效。'],
         ['贡献',`拜师后，精英掉落材料时给 1 贡献，首领给 2 至 11 贡献。宗门事务中每捐 5 枚同种丹药可获 10 贡献。`],
-        ['五宗开府','首通青竹林，在「宗门」进入五宗经营，也可从万象的宗门事务进入。每车为原承运宗门积 1 点营造，独办两车都归一宗，共管各得 1 点。调货不改归属。各宗建筑永久保留，转宗后可继续建设。'],
+        ['五宗开府','首通青竹林，在「万象 → 宗门」进入五宗经营，也可从万象的宗门事务进入。每车为原承运宗门积 1 点营造，独办两车都归一宗，共管各得 1 点。调货不改归属。各宗建筑永久保留，转宗后可继续建设。'],
         ['营造与题匾','2 点建成一级，走过两处不同邻关后，4 点升二级、8 点升三级。每次正式交付都会留下关口地标。外门可立愿，在本门参与过的关口挑选已收录的式样题匾，之后不随新订单改变。'],
         ['内门与真传','本门一级且参与承运时，内门可用货栈调一车货，或改开义驿让运程缩到 60 分钟。三级两者兼有。真传还能借另一处本门邻关的玩法提前交付。所有调货方式合计每单最多换一车，派车时锁定。'],
         ['执事与长老','本门二级后，执事可留守一面将退场的本门主理旗。长老可为本门参与的共管关口签约，有本门主理旗时最多计入一处联保。留守关易主时撤旗。转宗后原职权暂停。'],
@@ -157,7 +158,7 @@ window.YunGuide=function({G,s,n},topic){
     ]],
     ['历练',[
       ['zones','秘境与连战',[
-        ['入口','点底栏「历练」直接打开秘境地图。点底栏「组队」可与挚友一同作战，秘境照常挂机。'],
+        ['入口','点「历练」进入秘境。首通前点「查看全部秘境」展开地图。点底栏「组队」可与挚友一同作战，秘境照常挂机。'],
         ['连战',`在洞府设置中切换 1 倍和 3 倍速。每回合分别耗时 ${n(G.turnMs)} 毫秒和 ${n(G.turnMs/3)} 毫秒，单次掉率相同。离线固定 1 倍速，每次最多结算 ${G.CAP/3600000} 小时。`],
         ['历练提示','底栏「历练」的绿点表示正在战斗，可在秘境页点「观战」。红点表示还有战果待查看。战利品已自动入账，普通秘境战果页点「返回秘境」即可消除红点。'],
         ['换秘境','地图会记住各境上次进入的难度。历练中选好另一处秘境或难度，点「本轮后切换」，本轮结束时自动出发。可以改约或取消，主动撤退会取消预约。关闭连战后，有预约时会在新秘境再打一轮。'],
@@ -333,6 +334,9 @@ window.YunGuide=function({G,s,n},topic){
 
 // Newest first. Keep these player-facing notes in the client pack, outside the save and the launch script.
 window.YunGuide.releases=[
+  ['20.156','界面精简',
+    '底栏默认五项。仙缘、宗门、功法移至万象首排。喜欢原布局可在设置开启「显示八项」。',
+    '仙途指引聚焦当前任务。首次历练突出青竹林，点击「查看全部秘境」可浏览十境。关卡、资质和职权说明按需展开。离线结算先看总数，材料可在收益明细中查看。'],
   ['20.155','五宗开府',
     '每宗各邻三关。回雁驿由玄天门、沧澜宫、赤霄殿独办或两两共管，七关共 24 种结局。旧闻保留，在途照约送达。',
     '在宗门查看势力范围与永久建筑。外门立愿题匾、内门选堂、真传借道、执事留守、长老联保、宗主任命掌事与开设分舵。',
@@ -653,9 +657,9 @@ window.YunTasks=function({G,s,btn,icon,n}){
   const title=G.rank(s.lv),realm=G.realm(s.lv),school=G.schools[s.sect];
   const best=s.fate.apt.indexOf(Math.max(...s.fate.apt));
   const first=school&&G.schoolArts[s.sect][0];
-  const teacher=`你的${G.schools[best].skill}资质最高，可先看${G.schools[best].name}的师承。首次拜师免费，五宗任选。`;
+  const teacher=`${G.schools[best].skill}资质最高，推荐${G.schools[best].name}。首次拜师免费。`;
   const learn=!school?teacher:s.known[first.id]?'在已学的功法旁点「装配」。靠左的功法会优先施放。':
-    `在「功法」找到${school.name}的「${first.name}」，点「免费学习」。有空位时会自动装配。`;
+    `免费学习「${first.name}」，有空位时自动装配。`;
   const q=G.craftQuote(s,0);
   const brew=`在丹房的「基础丹药」里，点聚灵丹下的「炼一炉」。需要 ${q.herbs} 株灵草和 ${q.stones} 灵石，无需丹炉。`;
   const link=(a,label,id='')=>[a,label,id];
@@ -679,7 +683,7 @@ window.YunTasks=function({G,s,btn,icon,n}){
       const tip=!school?'建议先去「宗门」拜师，免费学一门功法再战。':learn;
       return [tip+(run?'新配置从下一轮生效。':'全程自动战斗。'),target,school?arts:sect];
     }
-    if(i===0)return [`击败第 ${z.mobs.length} 关的${G.beasts[z.boss]}即可通关。首杀妖兽必得装备，打不过可先去行囊一键穿戴。`,target,bag];
+    if(i===0)return [`击败第 ${z.mobs.length} 关的${G.beasts[z.boss]}。打不过时去行囊一键穿戴。`,target,bag];
     const recent=G.routeStats(s,i,0);
     const intro=recent.top>=2?`普通难度有 ${recent.top} 次败在第 ${recent.stuck} 关，点路线中的头像可看招式。`:
       `普通难度即可。${G.beasts[z.boss]}第 4 回合会用「${G.tactics[i][0]}」。`;
@@ -717,7 +721,7 @@ window.YunTasks=function({G,s,btn,icon,n}){
   function nextStep(){
     switch(m[2]){
       case 'home':
-        if(s.quest===0)return [G.ready(s)?'先在洞府升重，再点「凝神吐纳」。':'在洞府下方点「凝神吐纳」，立刻获得 '+G.breath.seconds+' 秒静修的修为。完成后回这里领灵石。',link('go','前往洞府','home'),explain('idle')];
+        if(s.quest===0)return [G.ready(s)?'先在洞府升重，再点「凝神吐纳」。':'点「凝神吐纳」，获得 '+G.breath.seconds+' 秒静修的修为。',link('go','回到洞府','home'),explain('idle')];
         return promotion();
       case 'zones':return dungeonHint(m[5]);
       case 'bag':return s.bag.length||s.vault.length?

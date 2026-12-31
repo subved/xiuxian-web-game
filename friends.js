@@ -260,9 +260,10 @@ function create({G,read,travelPanel,travelScene,markSection,allyNeeds,btn,popup,
       ${cg(featured,p?.chapter>=4?1:0)}<span><small>${p?label(featured)+' · '+r.sect:'初逢 · '+r.book}</small>
       <b>${r.name}</b><em>${p?B.relationText(s,featured):r.lines[0]}</em><u>${p?'前往拜访':'查看档案'}　›</u></span></button>
       ${fresh.length?row('秘境初遇 · '+fresh.length+' 篇待阅',G.zones[fresh[0].zone].name+' · '+N[fresh[0].id].name,act('intro','展卷',fresh[0].id,'main')):''}
-      ${act('duo','独立历练 · 专属神兵 ›',1,'soft yIndependent')}
-      <div class="yHead yAlbumHead"><h4>${filter===4?'道侣　'+entries.length+' 位':'仙缘录　'+count+' / '+N.length}</h4>
-        ${tray(btn('atlas','山河图','yBtn main')+act('archiveList','前尘往事')+act('gallery','赏立绘',featured))}</div>
+      <div class="yHead yAlbumHead"><h4>${filter===4?'道侣　'+entries.length+' 位':'已结识 '+count+' / '+N.length}</h4>
+        ${tray(btn('atlas','山河图','yBtn main')+act('duo','独立历练',1))}</div>
+      <details class="moreInfo yAlbumHead" data-fold="album"><summary>前尘往事与立绘</summary>
+        ${tray(act('archiveList','前尘往事')+act('gallery','赏立绘',featured))}</details>
       ${strip(['全部','已结识','五宗','云游','道侣'],filter,'filter')}
       <div class="yGrid">${entries.map(r=>{
         const i=r.id,f=get(i),scene=B.meetingFor(i);
@@ -925,12 +926,12 @@ function create({G,read,travelPanel,travelScene,markSection,allyNeeds,btn,popup,
       if(current)cards.unshift(html);else cards.push(html);
     }
     add('wall','剑气长城','妖界攻城'+(siege.weekName?' · '+siege.weekName:''),siege.subtitle,wall?.scenery?.()||'','y-page',10,siege.state);
-    add('world','世界首领','协力讨伐 · '+B.bosses[boss][0],s.lv<B.bossLevel(B.worldIds[0])?'筑基期开启':
+    add('world','世界首领',B.bosses[boss][0],s.lv<B.bossLevel(B.worldIds[0])?'筑基期开启':
       '今日剩余 '+B.worldRemaining(s)+' / '+B.worldLimit+' 次',worldArt(boss),'y-page',world?7:4,world);
     add('star','七宿悬赏',(huntTarget===h.id?'今日':'上次')+' · '+B.stars[huntTarget].name,s.lv<9?'筑基期开启':hunt,starArt(huntTarget),'y-starHunt',8,star,canClaim());
     if(s.paths.floor===81)add('tower','通天塔 · 每周变阵','','已登顶','',tower?'y-returnFight':'x-go',8,tower);
     return '<section class="yParty">'+
-      heading('出战阵容'+allyCounter(),act('page','仙盟 · 调整阵容 ›',3,'yPartyTeam'))+
+      heading('出战阵容'+allyCounter(),act('page','调整阵容 ›',3,'yPartyTeam'))+
       '<div class="yPartyLineup">'+roster.map(id=>partySlot(s,id)).join('')+'</div>'+
       (m&&!world&&!star&&!tower?resume():'')+
       '<div class="yPartyCards">'+cards.join('')+'</div></section>';
@@ -2194,7 +2195,7 @@ function create({G,read,travelPanel,travelScene,markSection,allyNeeds,btn,popup,
     const scroll=reset?0:scroller().scrollTop;
     // Keep each open preview during party edits, but start closed on a new page or target.
     // An option inside a disclosure redraws the sheet. Keep its parent open.
-    const folds=!reset&&page===11?new Set(Array.from(box.querySelectorAll('details[data-fold][open]'),el=>el.dataset.fold)):null;
+    const folds=!reset&&(page===0||page===11)?new Set(Array.from(box.querySelectorAll('details[data-fold][open]'),el=>el.dataset.fold)):null;
     const openPlans=!reset&&[3,4,8].includes(page)?box.querySelectorAll('.yBossPlan[open]'):[];
     const body=[album,mail,estate,alliance,world,profile,null,arena,starHunt,partyHub,
       ()=>wall?.render()??tip('守城画卷尚未载入，请刷新页面。'),

@@ -566,7 +566,7 @@ function orderPage(){
    (C.available(s)?btn('派出两车','review',0,'hot'):a?btn('查看在途','dispatch',a.gate,'hot'):
     !s.clears[0]?action('zone',0,'查看青竹林','hot'):btn('查看已办','dispatch',last.gate,'hot'))+'</div>'+
    '<details data-section="changes"><summary>查看营造、关旗与开市变化</summary>'+effect+manage()+'</details>';
- body+=travelPair(gate);
+ body+='<details data-section="tale"><summary>关口故事与传书</summary>'+travelPair(gate)+'</details>';
  if(sim)return body+effect+outcome(o,prior)+'<div class="orderActions">'+btn('推演下一周 · '+C.gates[way[3]],'simulate',0,'hot')+'</div>';
  const link=C.link(last,o);
  if(link>=0)body+='<div class="thread">办成可收商路来信 · '+C.links[link]+'</div>';

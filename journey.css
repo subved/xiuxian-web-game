@@ -1160,3 +1160,32 @@ dialog[data-page=pickPet] .popTitle h3{font-size:clamp(1rem,5.2vw,1.32rem);lette
  .court .courtPick .btn{padding:5px 8px}
  .courtEntry .courtLine b{font-size:.86rem}
 }
+
+/* 万象：常用功能、养成、经营 */
+.hubTop{display:flex;gap:10px;margin-bottom:14px}
+.hubTop .portal{flex:1;position:relative;flex-direction:column;gap:6px;padding:16px 4px;min-height:98px;
+ background:linear-gradient(150deg,#40675f,#163e42);border:1px solid #204f4c;color:#fff4d9;
+ border-radius:9px;box-shadow:inset 0 0 0 3px #376158,inset 0 0 0 4px #eed49f55}
+.portal .sprite{--size:clamp(37px,5dvh,48px)}
+.portal[data-a=bonds] .sprite{--size:clamp(33px,4.6dvh,44px);margin-block:2px}
+.portal strong{font:600 1.1rem/1.2 var(--serif);letter-spacing:.12em;text-indent:.12em}
+.portal small{font-size:.8rem;line-height:1.2;color:#fae0aa}
+.hubTop+.jGrid{grid-template-columns:repeat(12,minmax(0,1fr));gap:8px;margin-bottom:14px}
+.hubTop+.jGrid .jTile{grid-column:span 3;flex-direction:column;min-height:86px;gap:5px;padding:10px 1px 7px;text-align:center;box-shadow:none}
+.hubTop+.jGrid .jTile:nth-child(n+5){grid-column:span 4}
+.hubTop+.jGrid .jTile i{width:clamp(35px,min(10vw,6dvh),54px);height:auto;aspect-ratio:1}
+.hubTop+.jGrid .jInfo{gap:3px}
+.hubTop+.jGrid .jInfo strong{font-size:clamp(.94rem,3.8vw,1.06rem);letter-spacing:.02em;line-height:1.38}
+.hubTop+.jGrid .jInfo small:empty{display:none}
+.hubTop+.jGrid .jInfo small:not(:empty){display:block;line-height:1.3;font-size:.8rem}
+.hubTop~.jQuick span+span{font-size:.87rem}
+@media(min-width:620px),(max-height:640px) and (min-width:510px){
+ .hubTop .portal,.hubTop+.jGrid .jTile{flex-direction:row;padding:10px;justify-content:center;gap:9px;min-height:68px}
+ .hubTop+.jGrid .jTile .jInfo{flex:none;text-align:left}
+}
+@media(max-height:760px){
+ .hubTop{gap:6px;margin-bottom:8px}
+ .hubTop .portal{min-height:74px;padding:10px 3px;gap:4px}
+ .hubTop+.jGrid{gap:5px;margin-bottom:8px}
+ .hubTop+.jGrid .jTile{padding-block:6px;min-height:63px}
+}

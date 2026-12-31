@@ -4,7 +4,7 @@
 // slots above 3 use their own atlas, including the replacement for slot 4.
 window.YunRelicArt=(id,shape=false)=>'<i aria-hidden="true" class="treasure relicSeal relic'+id+
   (id<4?' s'+id:' relicNew')+(shape?' shaped':'')+'"></i>';
-window.YunJourney=function({G,wild,read,panel,btn,chip,icon,beast,openView,popup,close,notify,detail,duration,n,short,zoneInfo,visual,fxPrefs}){
+window.YunJourney=function({G,wild,read,shortcuts=()=>({}),panel,btn,chip,icon,beast,openView,popup,close,notify,detail,duration,n,short,zoneInfo,visual,fxPrefs}){
   const X=G.X,R=G.Road;
   let page=0,chosen=-1,artPick=-1,forgeZone=-1,forgeTab=0,hunt=-1,slot=0,targetId=0,foodIds=[];
   const x=()=>read().paths;
@@ -63,25 +63,28 @@ window.YunJourney=function({G,wild,read,panel,btn,chip,icon,beast,openView,popup
   }
   function hub(){
     const s=read(),a=s.paths,{hatch,egg,ready}=pending(),eggs=sum(a.eggs);
-    const pets=a.pets.filter(Boolean).length,buildings=sum(a.build);
-    const petHint=hatch>=0?'待选天赋':egg>=0?'新灵卵待孵':eggs?'灵卵 × '+n(eggs):
-      pets?'已结契 '+pets+' 只':'孵化 · 培养';
-    const artHint=ready>=0?nameOf(ready)+'可领':s.run?.nextArtifact!=null?'已预约出战':
-      a.artifact>=0?nameOf(a.artifact)+' · '+a.artLv+' 阶':a.artOwned.some(Boolean)?'选择出战':'查看寻宝任务';
-    const sectHint=s.sect<0?'择师入门':`<span class="jSchoolName">${G.schools[s.sect].name} · </span>${X.ranks[a.rank[s.sect]]}`;
-    const card=(id,image,hint,waiting=false)=>go(id,image+info(views[id][0],hint),'jTile'+(waiting?' waiting':''));
-    return `<div class="jGrid">
+    const {social,mail,study}=shortcuts();
+    const petHint=hatch>=0?'待选天赋':egg>=0?'可孵化':eggs?'灵卵 × '+n(eggs):'';
+    const artHint=ready>=0?'可领取':s.run?.nextArtifact!=null?'已预约':'';
+    const portal=(id,image,name,hint)=>btn(id,image+'<strong>'+name+'</strong>'+(hint?'<small>'+hint+'</small>':''),'portal');
+    const card=(i,image,hint='',waiting=!!hint)=>go(i,image+info(views[i][0],hint),'jTile'+(waiting?' waiting':''));
+    return `<div class="hubTop" role="group" aria-label="常用功能">
+      ${social?portal('bonds',icon(0),'仙缘',mail?'有传书':'访道友'):''}
+      ${portal('sect',icon(7),'宗门',s.sect<0?'去拜师':'看师门')}
+      ${portal('spells',icon(15),'功法',study?'可学习':'配招式')}
+    </div>
+    <div class="jGrid">
       ${card(2,tile(11),petHint,hatch>=0||egg>=0)}
       ${card(3,picture(ready>=0?ready:Math.max(0,a.artifact)),artHint,ready>=0)}
-      ${btn('pills',icon(14)+info('丹房','炼丹 · 服丹'),'jTile')}
-      ${btn('x-forgeTab',tile(12)+info('炼器坊','铸造 · 淬炼'),'jTile',0)}
-      ${go(1,tile(10)+info(views[1][0],buildings?'建筑共 '+buildings+' 级':'建造 · 收成'),'jTile jFarm')}
-      ${card(7,tile(14),sectHint)}
-      ${card(8,tile(2),'已过 '+a.floor+' / '+X.maxFloor+' 层')}
+      ${btn('pills',icon(14)+info('丹房',''),'jTile')}
+      ${btn('x-forgeTab',tile(12)+info('炼器坊',''),'jTile',0)}
+      ${card(1,tile(10))}
+      ${card(7,tile(14))}
+      ${card(8,tile(2))}
     </div>
     ${wild?.entry()||''}
     ${go(10,'<span>'+icon(1)+'坊市 · 出售余料</span><span>今日余 '+n(X.allowance(s).left)+' 灵石 ›</span>','jQuick marketEntry')}
-    ${btn('atlas','<span>'+icon(5)+'山河图 · 仙缘行踪</span><span>寻人 ›</span>','jQuick atlasEntry')}
+    ${btn('atlas','<span>'+icon(5)+'山河图</span><span>寻人 · 七关风云 ›</span>','jQuick atlasEntry')}
     ${strip(['灵草',a.herbs],['玄铁',a.iron],['心得',a.wisdom],['洗髓砂',a.sand])}`;
   }
   let sale=null;
@@ -1054,9 +1057,11 @@ window.YunJourney=function({G,wild,read,panel,btn,chip,icon,beast,openView,popup
         ${remembered?btn('x-courtFeast',(v.peaks[j]?'赴盛会':'重温盛会')+' · '+feasts[j][0]+' ›','',j):''}</div>
       ${home&&v.rank>=5&&tier?courtReport(s,v,j,p):''}
       <section class="jBox"><div class="courtLine"><h4>永久营造</h4><b>${v.points[j]}/8 格 · 经办 ${v.used[j]}/3 关</b></div>
-        ${bar(v.points[j],8)}<small>${progress}。每车为承运宗门积 1 格，换旗、转宗均保留。</small>
+        ${bar(v.points[j],8)}<small>${progress}。</small>
         <div class="courtRoads">${near.map(k=>`<div>${toPass(k)}<b>${flagText(k)}</b><small>${v.style[k]<0?'未建':C.marks[k]}${home&&p.wish===k?' · 愿':''}</small></div>`).join('')}</div>
-        <small>最近两单驻旗，同关取最新。二级起，两关开市。执事可留守一关，长老还可联保一关。身为本门执事或以上，交付后三处齐备即三关鼎盛。</small>
+        <details class="moreInfo" data-fold="gates-${j}"><summary>开市与三关鼎盛</summary>
+          <p>每车为承运宗门积 1 格，换旗、转宗均保留。</p><p>最近两单驻旗，同关取最新。二级起，两关开市。</p>
+          <p>执事可留守一关，长老还可联保一关。身为本门执事或以上，交付后三处齐备即三关鼎盛。</p></details>
         <div class="courtLine">${home?btn('x-courtTab','管理职权 ›','link',1):go(7,'宗门事务 ›')}${btn('atlas','查看关口 ›','link',-2)}</div>
       </section>${courtService(s,v,j)}`;
   }
@@ -1107,8 +1112,11 @@ window.YunJourney=function({G,wild,read,panel,btn,chip,icon,beast,openView,popup
     const block=(r,level,title,msg,controls)=>{
       const off=!s.clears[0]||rank<r||tier<level;
       const note=rank<r?(r?'晋升需 '+G.rank(X.rankLevel[r])+'、'+n(X.rankCost[r])+' 贡献':'拜入宗门后开放'):'';
-      return `<section class="jBox"><div class="courtLine"><h4>${X.ranks[r]} · ${title}</h4><b>${off?level?'需山门 '+level+' 级':'未解锁':'已解锁'}</b></div>
-        <small>${msg}</small>${note?'<p>'+note+'</p>':''}${off?'':'<div class="courtPick">'+controls()+'</div>'}</section>`;
+      const label=X.ranks[r]+' · '+title;
+      if(off)return `<details class="moreInfo" data-fold="office-${j}-${title}"><summary>${label} · ${tier<level?'需山门 '+level+' 级':'未解锁'}</summary>
+        <small>${msg}</small>${note?'<p>'+note+'</p>':''}</details>`;
+      return `<section class="jBox"><h4>${label}</h4>
+        <small>${msg}</small><div class="courtPick">${controls()}</div></section>`;
     };
     const pick=(key,i,label)=>courtButton(key,i,label,Number(p[key])===i);
     const alt=['玄铁 12、灵石 100','灵草 30、灵石 120','玄铁 18','灵草 50','洗髓砂 10'];

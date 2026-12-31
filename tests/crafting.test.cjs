@@ -1,7 +1,7 @@
 'use strict';
 const test=require('node:test'),assert=require('node:assert/strict');
 const {G,start,role,key,ui}=require('./game-ui.cjs');
-test('万象仅有一个丹房和一个炼器坊，七项导航、基础炼丹、服丹和顶部快捷入口均可使用',()=>{
+test('万象仅有一个丹房和一个炼器坊，七项养成入口、基础炼丹、服丹和顶部快捷入口均可使用',()=>{
   const s=role(),{click,document,state}=ui({[key]:JSON.stringify(s)});
   const get=q=>document.querySelector(q);
   assert.equal(document.querySelectorAll('#nav .navItem').length,8);
@@ -18,7 +18,7 @@ test('万象仅有一个丹房和一个炼器坊，七项导航、基础炼丹�
   assert.equal(get('#sheet h2').textContent,'万象');
   const names=[...document.querySelectorAll('#sheet .jGrid .jTile .jInfo strong')].map(el=>el.textContent);
   assert.deepEqual(names,['灵宠','法宝','丹房','炼器坊','洞府经营','宗门事务','通天塔']);
-  assert.equal(document.querySelectorAll('#sheet .content button').length,10);
+  assert.equal(document.querySelectorAll('#sheet .content button').length,13);
   assert.equal(document.querySelectorAll('#sheet .marketEntry + [data-a=atlas]').length,1);
   assert.ok(get('#sheet .jGrid + [data-a=wild]'));
   assert.equal(get('#sheet .jBanner'),null);

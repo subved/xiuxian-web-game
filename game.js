@@ -319,6 +319,26 @@ function forgeNotice({success,picture,caption,name,level,pity,misses,stat,oldVal
 }
 const R=G.Road,X=G.X;
 let J,W,FX,Y,menu,pages,dan;
+// This device preference is independent of the character and cloud save.
+const navKey=KEY+'.expandedNav',extraTabs=new Set(['bonds','sect','spells']);
+let expandedNav=false,marked='home';
+function layoutNav(){
+  document.body.classList.toggle('simpleNav',!expandedNav);
+  for(const [id] of menu)$('nav-'+id).hidden=!expandedNav&&extraTabs.has(id);
+  // Move 万象 after 行囊 in the five-tab layout, including keyboard order.
+  const nav=$('nav'),journey=$('nav-journey');
+  if(expandedNav)nav.insertBefore(journey,$('nav-bonds')||$('nav-bag'));
+  else nav.append(journey);
+  highlightNav(marked);
+}
+function highlightNav(section){
+  marked=section;
+  const current=!expandedNav&&extraTabs.has(section)?'journey':section;
+  for(const [id] of menu)$('nav-'+id).setAttribute('aria-current',String(current===id));
+}
+function canStudy(){
+  return G.spells.some(sp=>sp.school===s.sect&&!s.known[sp.id]&&!G.studyLock(s,sp)&&s.stones>=G.price(s,sp.id));
+}
 let atlas,atlasLoading,atlasHost,atlasTarget=-1,atlasBack='bonds',atlasTrail;
 function loadAtlas(){
   if(atlasLoading)return atlasLoading;
@@ -367,7 +387,7 @@ function mountViews(){
   const fxPrefs=()=>FX?.fxPrefs?.()??{reduced:!!s.reduced,eco:false,quality:1,skip:true,particles:.75,shake:false};
   const cultivate=event=>FX?.cultivate?.(event);
   W=window.YunWildUI?.({G,read:()=>s,panel,btn,icon,beast,popup,close,notify,safe,n,short,duration,travelScene});
-  J=window.YunJourney({G,fxPrefs,wild:W,read:()=>s,panel,btn,chip,icon,beast,openView,popup,close,notify,detail,duration,n,short,zoneInfo,visual:(...args)=>FX?.journey(...args)});
+  J=window.YunJourney({G,fxPrefs,wild:W,read:()=>s,shortcuts:()=>({social:!!Y,mail:Y?.unread()||0,study:canStudy()}),panel,btn,chip,icon,beast,openView,popup,close,notify,detail,duration,n,short,zoneInfo,visual:(...args)=>FX?.journey(...args)});
   dan=window.YunAlchemy({G,fxPrefs,cultivate,read:()=>s,tab:()=>pillTab,tabs:J.tabs,btn,chip,panel,n,put,duration,total:pillCount,paceHint,notify,popup,close,
     confirming:()=>modal==='danBatch'&&el.open,reward:id=>FX?.reward('craft',id),visual:(...args)=>FX?.journey(...args),
     active:()=>view==='pills'&&!document.hidden&&!paused&&!blocked&&!mounting&&!replayQueue.length&&!el.open&&!$('rite')?.open,
@@ -380,6 +400,7 @@ function mountViews(){
     onWorldRound:(...args)=>FX?.worldRound(...args),
     key:KEY,returnTower:()=>J.jump(8),active:()=>view==='bonds'&&!paused&&!replayQueue.length&&!document.hidden&&!el.open});
   menu=[['home','洞府',4],['zones','历练',5],...(Y?[['party','组队',0]]:[]),['journey','万象',3],...(Y?[['bonds','仙缘',0]]:[]),['bag','行囊',6],['sect','宗门',7],['spells','功法',15]];
+  try{expandedNav=localStorage.getItem(navKey)==='1'}catch{}
   // Tasks can link directly to a page even when its parent owns the navigation tab.
   pages=new Map(menu.map(([id,title])=>[id,{title,section:id}]));
   // Keep 'zones' for the existing battle canvas, replays and result shortcuts.
@@ -388,6 +409,7 @@ function mountViews(){
   if(W)pages.set('wild',{title:'放虎归山',section:'journey'});
   pages.set('pills',{title:'丹房',section:'journey'});
   $('nav').innerHTML=menu.map(([id,name,i])=>`<button class="navItem" id="nav-${id}" data-a="${id}">${icon(i)}<span>${name}</span><i class="dot" hidden></i></button>`).join('');
+  layoutNav();
 }
 function glow(id,on){$('nav-'+id).querySelector('.dot').hidden=!on}
 function popup(title,markup,key='info'){
@@ -512,18 +534,22 @@ function drawHUD(){
   $('meditate').classList.toggle('cool',wait);
   $('meditate').disabled=wait;
   const m=G.missions[s.quest],done=m&&m[3](s);
-  html('task',icon(3)+`<span><strong>仙途指引</strong><small class="${done?'ready':''}">${m?(done?'领取奖励 · 灵石 ×'+m[4]:m[1]):'仙途圆满 · 修行手册'}</small></span>`);
-  html('lines',s.logs.slice(0,3).map(l=>`<span class="${safe(l.tone)}"><time>${time(l.time)}</time>${logText(l)}</span>`).join(''));
+  const firstGoal=max?'查看指引':full?(gate?'查看破境条件':'先突破一重'):'点「凝神吐纳」';
+  const goal=!m?'修行手册':done?'领取 '+m[4]+' 灵石':s.quest===0?firstGoal:m[1];
+  html('task',icon(3)+`<span><strong>${m?'仙途指引':'仙途圆满'}</strong><small class="${done?'ready':''}">${goal} ›</small></span>`);
+  if(expandedNav)html('lines',s.logs.slice(0,3).map(l=>`<span class="${safe(l.tone)}"><time>${time(l.time)}</time>${logText(l)}</span>`).join(''));
   drawDoses(max);
   const zone=s.run?.z??s.result?.z??G.zones.reduce((i,z)=>G.lock(s,z.i)?i:z.i,0);
   const tower=s.run?.tower||s.result?.tower;
   const vow=s.run?.vow||s.result?.vow;
   const creature=s.run?G.foe(s.run).id:tower?X.guardian(tower).id:s.result?.trial?G.gates[s.result.trial].trial.id:G.zones[zone].boss;
   const trial=G.gates[s.run?.trial||s.result?.trial]?.trial;
-  $('hunt').hidden=!s.sex;
+  $('hunt').hidden=!s.sex||(!s.run&&!s.result&&!expandedNav);
   $('hunt').classList.toggle('on',!!s.run);
   const huntProgress=s.run?(s.repeat?s.speed+' 倍连战':'单轮历练')+' · '+(s.run.w+1)+'/'+G.zones[zone].mobs.length:'';
   html('hunt',`<span class="rim">${routeBadge(creature,G.zones[zone])}</span><span><strong>${vow?'问道试炼':tower?'通天塔':trial?.title||G.zones[zone].name}</strong><small>${s.run?(vow?R.chapters[vow-1].name:tower?'第 '+tower+' 层':trial?'试炼中':huntProgress):s.result?'查看战果':'秘境历练'}</small></span>`);
+  const learn=canStudy(),mail=Y?.unread()||0;
+  // Passive mail and optional skill upgrades are labelled inside 万象.
   glow('journey',J.alert());
   if(Y){
     const boss=Y.worldHome(),link=$('worldHome');
@@ -535,13 +561,13 @@ function drawHUD(){
       link.classList.toggle('spent',!boss.left&&!boss.status);
       if(link.title!==title){link.title=title;link.setAttribute('aria-label',title)}
     }
-    const unread=Y.unread(),mark=$('nav-bonds').querySelector('.dot');
+    const unread=mail,mark=$('nav-bonds').querySelector('.dot');
     mark.hidden=!unread;
     if(mark.textContent!==String(unread))mark.textContent=unread;
     html('bondHome',Y.home());$('bondHome').hidden=!$('bondHome').innerHTML;
   }
   glow('bag',canUpgrade());
-  glow('spells',G.spells.some(sp=>sp.school===s.sect&&!s.known[sp.id]&&!G.studyLock(s,sp)&&s.stones>=G.price(s,sp.id)));
+  glow('spells',learn);
   glow('zones',!!(s.run||s.result));
   if(Y){
     const waiting=allyNeeds(),party=$('nav-party'),m=s.bonds?.raid;
@@ -560,7 +586,7 @@ function drawHUD(){
 function markSection(section,travel){
   $('sheet').classList.toggle('travelSheet',travel);
   $('underlay').classList.toggle('travelShade',travel);
-  menu.forEach(([v])=>$('nav-'+v).setAttribute('aria-current',String(section===v)));
+  highlightNav(section);
 }
 function openView(which,sub=0){
   if(which==='party')return Y?.handle('page',9);
@@ -571,7 +597,10 @@ function openView(which,sub=0){
   if(which==='home'||atlasTrail?.role!==s)atlasTrail=null;
   if(view==='bonds'&&which!=='bonds')Y?.leave(true);
   $('sheet').classList.toggle('bondSheet',which==='bonds');
-  if(which==='travel'&&view!=='travel')chapter=Number((s.run?.z??s.result?.z??(G.lock(s,6)?0:6))>=6);
+  if(which==='travel'&&view!=='travel'){
+    showRoutes=false;
+    chapter=Number((s.run?.z??s.result?.z??(G.lock(s,6)?0:6))>=6);
+  }
   view=which;const isHome=view==='home';
   if((which==='zones'||which==='travel')&&!s.result){
     // Only one destination is available before the first clear.
@@ -624,7 +653,13 @@ function drawSheet(reset=false,inferno) {
   if(reset||$('sheet')._last!==markup){
     const prev=$('sheet').contains(document.activeElement)?document.activeElement:null;
     const pair=view==='spells'&&$('sheet').querySelector('.miniSeal')?.dataset.id;
-    html('sheet',markup);scroller().scrollTop=pos;
+    // Timed drops can refresh a panel while the player is reading it.
+    const folds=reset?[]:Array.from($('sheet').querySelectorAll('details[data-fold][open]'),d=>d.dataset.fold);
+    html('sheet',markup);
+    if(folds.length)for(const d of $('sheet').querySelectorAll('details[data-fold]')){
+      if(folds.includes(d.dataset.fold))d.setAttribute('open','');
+    }
+    scroller().scrollTop=pos;
     if(view==='spells')showSchoolSeal(reset||pair!==$('sheet').querySelector('.miniSeal')?.dataset.id);
     if(view==='journey'){
       const belt=$('sheet').querySelector('.petLine'),pick=belt?.querySelector('.picked');
@@ -647,10 +682,11 @@ let taskGroup=0,taskReturn=null;
 const tasks=()=>window.YunTasks({G,s,btn,icon,n});
 function showTask(back=null){
   popup('仙途指引',`<section id="questFocus" class="questFocus" aria-live="polite"></section>
-    <div class="lessonHeading"><h4>修行手册</h4>${btn('guide','全部玩法 ›','link','idle')}</div>
+    <div class="lessonHeading">${btn('log','修行纪事','link')}${btn('guide','全部玩法 ›','link','idle')}</div>
+    <details id="handbook"${back?.book||!G.missions[s.quest]?' open':''}><summary>修行手册</summary>
     <div class="guideTabs lessonTabs" role="group" aria-label="修行手册分类">${taskTabs.map((t,i)=>
       `<button data-a="taskTab" data-id="${i}" aria-pressed="${taskGroup===i}">${t}</button>`).join('')}</div>
-    <div id="taskLessons" class="guideChapters"></div>`,'task');
+    <div id="taskLessons" class="guideChapters"></div></details>`,'task');
   drawTask(true);
   if(back){
     const items=el.querySelectorAll('#taskLessons details');
@@ -670,7 +706,7 @@ function drawTask(reset=false){
   });
 }
 function rememberTask(){
-  taskReturn={scroll:el.scrollTop,open:Array.from(el.querySelectorAll('#taskLessons details'),(it,i)=>it.hasAttribute('open')?i:-1)};
+  taskReturn={book:$('handbook').hasAttribute('open'),scroll:el.scrollTop,open:Array.from(el.querySelectorAll('#taskLessons details'),(it,i)=>it.hasAttribute('open')?i:-1)};
 }
 function taskBackButton(){
   el.querySelector('.popTitle').insertAdjacentHTML('afterbegin',btn('taskBack','‹ 指引','panelHelp'));
@@ -702,9 +738,9 @@ function fatePanel(picking=false,f=s.fate,preview=false,previous=null){
     <div class="birthTop">${sigil(f.root)}
       <div><h4>${root.name}灵根 <span class="originGrade grade${f.grade}">${grade.name}</span></h4>
       <small><span>修炼 +${grade.speed}%</span> · <span>${G.affixes[root.key].label} +${root.value}%</span></small></div>
-      ${preview?'':picking?btn('reroll','重测','btn smallbtn'):btn('aptInfo','详情','link')}</div>
-    <div class="aptTitle"><strong>功法资质</strong><small>推荐 · ${G.schools[high].name}</small></div>
-    <div class="aptList">${apt}</div>
+      ${preview?'':picking?btn('reroll','免费重测','btn smallbtn'):btn('aptInfo','详情','link')}</div>
+    ${picking?'<details class="birthMore"><summary>功法资质<small>推荐 · '+G.schools[high].name+'</small></summary>':'<div class="aptTitle"><strong>功法资质</strong><small>推荐 · '+G.schools[high].name+'</small></div>'}
+    <div class="aptList">${apt}</div>${picking?'<p class="hint">本属性资质最高。入道后可花灵石逆天改命。</p></details>':''}
   </div>`;
 }
 // A read-only flourish on the new card. Closing, choosing or rerolling replaces
@@ -744,7 +780,9 @@ function rerollFate(){
   const host=$('birthRoll');
   if(!host||G.reroll(s))return;
   const focused=host.contains(document.activeElement);
+  const more=host.querySelector('details[open]');
   host.innerHTML=fatePanel(true);
+  if(more)host.querySelector('details').setAttribute('open','');
   if(focused)host.querySelector('[data-a=reroll]').focus({preventScroll:true});
   fateEffect('free',s.fate);
 }
@@ -863,7 +901,7 @@ function showRoles(){
     </div>
     <label class="nameField">道号<input id="heroName" value="${safe(s.name)}" maxlength="8" autocomplete="off"></label>
     ${!s.sex?`<div id="birthRoll" aria-live="polite">${fatePanel(true)}</div>`:''}
-    <p class="hint">${!s.sex?'选角时可免费重测。本属性资质最高，入道后可花费灵石「逆天改命」。':'切换形象会保留修行和仙缘进度。'+(s.romanceTarget==='any'?'':'恋爱剧情随当前性别切换。')}</p>
+    ${s.sex?'<p class="hint">保留修行和仙缘进度。'+(s.romanceTarget==='any'?'':'恋爱剧情随性别切换。')+'</p>':''}
     ${testing&&!s.sex?'<p class="trialCopy">独立试玩存档 · 不影响正式版角色</p>':''}
     <div class="actions">${s.sex?'':testing?btn('trial-new','3 倍试战','btn'):'<button class="link" id="introSound" data-a="fx-listen">聆听入山曲</button>'}${btn('confirmRole',s.sex?'确认更换':'踏入仙途','btn primary roleCTA')}</div>
     ${!s.sex&&!testing?'<div class="yunRestore">'+(cloud?btn('cloud-open','读取云端存档','link'):'')+btn('import','导入本机存档','link')+(window.YunLines?btn('lines','切换线路','link'):'')+'</div>':''}`,'roles');
@@ -994,16 +1032,21 @@ function offReport(e){
   const coreNames=G.zones.filter(z=>cores[z.i]);
   const meeting=G.Bonds.firstMeetings.find(m=>s.bonds?.people[m.id]?.arrival===G.Bonds.pendingArrival);
   const canEnterFoundation=s.lv===8&&G.ready(s)&&G.requirements(s,1).every(r=>r.ok);
+  const breakdown=e.dungeonTime||e.materials?.some(Boolean)||e.recycled;
   popup('归山有获',`${headline(e)}<div class="summary">${icon(4)}<h4>离线静修 ${shortTime(e.practice,Math.floor)}</h4><p class="jade">静修 +${n(e.amount)} 修为${e.battleXP?' · 秘境 +'+n(e.battleXP)+' 修为':''}</p>${e.gain?'<p>连升 '+e.gain+' 重，现为'+G.rank(s.lv)+'</p>':''}</div>
   ${e.dungeonTime?`<p class="centertext">秘境离线 ${shortTime(e.dungeonTime,Math.floor)} · ${e.dungeonSpeed} 倍速 · ${s.run?(s.repeat?'连战中':'战斗中'):'已结束'}</p>`:''}
-  ${tripReport(e)}
   ${e.dungeonTime||e.stones?`<div class="facts">
-    ${e.dungeonTime?`<span>击败 <b>${n(e.kills)}</b></span><span>通关 <b>${n(e.wins)} 次</b></span><span>装备 <b>+${n(e.gear)}</b></span><span>掉落丹药 <b>+${n(e.pills)}</b></span>`:''}
-    ${e.dungeonTime?`<span>秘境灵石 <b>+${n(e.battleStones)}</b></span><span>洞府灵石 <b>+${n(e.stones-e.battleStones-(e.travelStones||0))}</b></span>`:''}
-    <span>灵石合计 <b>+${n(e.stones)}</b></span><span>洞府 <b>${shortTime(e.estate,Math.floor)}</b></span></div>`:''}
+    <span>灵石合计 <b>+${n(e.stones)}</b></span>
+    ${e.dungeonTime?`<span>通关 <b>${n(e.wins)} 次</b></span><span>装备 <b>+${n(e.gear)}</b></span><span>掉落丹药 <b>+${n(e.pills)}</b></span>`:''}
+    ${!breakdown?'<span>洞府 <b>'+shortTime(e.estate,Math.floor)+'</b></span>':''}</div>`:''}
+  ${tripReport(e)}
+  ${breakdown?`<details class="moreInfo awayDetails"><summary>收益明细与材料</summary>
+    <div class="facts"><span>洞府 <b>${shortTime(e.estate,Math.floor)}</b></span>
+    ${e.dungeonTime?`<span>击败 <b>${n(e.kills)}</b></span><span>秘境灵石 <b>+${n(e.battleStones)}</b></span><span>洞府灵石 <b>+${n(e.stones-e.battleStones-(e.travelStones||0))}</b></span>`:''}</div>
   ${e.materials?.some(Boolean)?'<div class="supplies">'+e.materials.slice(0,7).map((v,i)=>v?'<span>'+['灵草','玄铁','心得','灵果','炼丹','灵纹石','洗髓砂'][i]+' '+(v>0?'+':'')+n(v)+'</span>':'').join('')+
     coreNames.map(z=>'<span>'+z.prefix+'精魄 +'+n(cores[z.i])+'</span>').join('')+'</div>':''}
   ${e.recycled?`<div class="supplies"><span>自动回收 ${n(e.recycled.sold)} 件</span><span>吞噬 ${n(e.recycled.fed)} 件</span><span>器韵 +${n(e.recycled.essence)}</span></div>`:''}
+  </details>`:''}
   ${s.paths.furnace.held.length?btn('go','暂存装备 '+n(s.paths.furnace.held.length)+' 件 · 查看行囊 ›','legendNotice','bag'):''}
   ${coreNames.length?btn('cores',(coreNames.length===1?coreNames[0].prefix+'精魄 · 现有 '+n(s.paths.cores[coreNames[0].i])+' 枚':'各境精魄')+' · 查看用途 ›','legendNotice'):''}
   ${J.notices()}
@@ -1201,30 +1244,34 @@ function fellowBar(){
   return '<div class="fellowBar">'+btn('y-duo','<strong>'+(friend?friend+'随行':'邀请随行')+' ›</strong><small>'+hint+'</small>','fellowPick',0)+
     btn('y-duo','地方志','link',2)+btn('y-duo','战报'+(unread?'<i>'+unread+'</i>':''),'link',3)+'</div>';
 }
+let showRoutes=false;
 function adventure(){
   // Large cards use a two-row sheet per chapter. Keep the small route
   // portraits separate so that one 50px badge never pulls a cover sheet.
+  const first=!showRoutes&&!chapter&&!s.clears[0]&&!s.run&&!s.result&&!G.lock(s,0);
   const maps=chapter?G.zones.slice(6):G.zones.slice(0,6);
   const columns=maps.length/2,home=G.TravelStories.home(G.Atlas.follow(s));
   return travelPanel('zones',`<div class="bar mapTools">
     <span>${ico('sword')}战力 <strong>${n(G.displayStats(s).power)}</strong></span>
     ${toggle('repeat','自动连战',s.repeat)}</div>
-    ${travelRun()}${fellowBar()}
-    ${!s.clears[0]&&!s.active.length?`<div class="jPrompt">先学一门免费法术，闯关更稳。${s.sect<0?btn('sect','去拜师 ›','link'):btn('spells','去学功法','link')}</div>`:''}
-    <div class="mapTabs" role="group" aria-label="秘境分区">${['山海六境','上古四境'].map((label,j)=>`<button data-a="chapter" data-id="${j}" aria-pressed="${j===chapter}">${label}${home>=0&&j!==chapter&&Number(home>=6)===j?'<small>心愿地</small>':''}</button>`).join('')}</div>
-    <div class="zones${chapter?' ancientMaps':''}${s.run||s.result?' withRun':''}">${maps.map((z,index)=>{
+    ${travelRun()}${first?'':fellowBar()}
+    ${!s.clears[0]&&!s.active.length?`<div class="jPrompt">首门功法免费${s.sect<0?btn('sect','去拜师 ›','link'):btn('spells','去学功法','link')}</div>`:''}
+    <div class="mapTabs" role="group" aria-label="秘境分区"${first?' hidden':''}>${['山海六境','上古四境'].map((label,j)=>`<button data-a="chapter" data-id="${j}" aria-pressed="${j===chapter}">${label}${home>=0&&j!==chapter&&Number(home>=6)===j?'<small>心愿地</small>':''}</button>`).join('')}</div>
+    <div class="zones${first?' firstTrail':''}${chapter?' ancientMaps':''}${s.run||s.result?' withRun':''}">${maps.map((z,index)=>{
       const lock=G.lock(s,z.i),current=G.isDungeon(s.run)&&z.i===s.run.z;
       const q=G.Atlas.survey(s,z.i),queued=s.run?.nextZone?.z===z.i;
       const progress=s.clears[z.i]?G.tiers[s.paths.depths[z.i]].name+'已通':'可挑战';
       const secret=q.reward?'隐首待领':q.claimed?'隐首已胜':q.ready?'隐首现身':'';
-      return `<button class="zone${lock?' locked':''}${current?' currentRun':''}${queued?' routeQueued':''}" data-a="zone" data-id="${z.i}">
+      return `<button${first&&index?' hidden':''} class="zone${lock?' locked':''}${current?' currentRun':''}${queued?' routeQueued':''}" data-a="zone" data-id="${z.i}">
       <i aria-hidden="true" class="beast zoneCover" style="--x:${index%columns*100/(columns-1)}%;--y:${index<columns?0:100}%"></i>
       <span class="steps">${lock?z.mobs.length+' 关':q.sky+(q.fast?'<b>双倍</b>':'')}</span>
       ${current?'<span class="runMark">当前</span>':queued?'<span class="runMark">下站</span>':''}
+      ${first&&!index?'<span class="trailCTA">查看秘境 ›</span>':''}
       <span class="ztext"><strong>${z.name}${z.i===home?'<em>心愿地</em>':''}</strong>
       <small>${lock?ico('lock')+lock:progress+(secret?'<b>'+secret+'</b>':'')}</small></span></button>`;
     }).join('')}</div>
-    <div class="mapDrop">${btn('x-go','通天塔 · '+s.paths.floor+' / 81','link',8)}${btn('tierGuide','难度与奖励','link')}${btn('relicGuide','神装图鉴','link')}</div>`,'zones');
+    ${first?btn('allRoutes','查看全部秘境 ›','link allRoutes')+'<details class="moreInfo" data-fold="travel"><summary>随行、战报与图鉴</summary>'+fellowBar():''}
+    <div class="mapDrop">${btn('x-go','通天塔 · '+s.paths.floor+' / 81','link',8)}${btn('tierGuide','难度与奖励','link')}${btn('relicGuide','神装图鉴','link')}</div>${first?'</details>':''}`,'zones');
 }
 function tierGuide(){
   popup('难度与奖励',`<p class="jNote">通关解锁下一档，破境只需通过普通难度。每关都有机会额外掉落基础神装。难度越高，敌人越强，首领装备与基础神装越容易掉落。</p>
@@ -1258,12 +1305,13 @@ function zoneInfo(i,tier=s.run?.nextZone?.z===i?s.run.nextZone.tier:G.lastTier(s
     }).join('')}</div>
     ${!G.lock(s,i)||wish?'<div class="routeNote">'+routeNote+'</div>':''}
     <div class="bar routeHeading"><span>${len} 关 · ${z.elites.length} 精英</span><span>建议战力 <b class="gold">${short(goal)}</b></span></div>
+    <details class="moreInfo routeList"><summary>关卡与妖兽招式</summary>
     <ol class="route" aria-label="点头像查看妖兽招式" style="--cols:${cols}">${z.mobs.map((a,j)=>{
       const type=G.nodeType(i,j);
       return `<li class="${j===len-1?'boss':G.elite(i,j)?'elite':''}">
         <button data-a="x-monster" data-id="${tier*200+i*20+j}"><span>${routeBadge(a,z)}<b>${j+1}</b></span><small>${G.beasts[a]}</small>${type==='妖兽'?'':'<strong>'+type+'</strong>'}</button></li>`;
     }).join('')}</ol>
-    ${shown?'':'<p class="routeTip">点头像看招式</p>'}
+    ${shown?'':'<p class="routeTip">点头像看招式</p>'}</details>
     <details class="bossIntro tactic"><summary>首领介绍与技能</summary>
       <strong>${G.beasts[z.boss]} · 半血狂暴</strong>
       <p>第 2 回合「${G.powers[i][0]}」${G.powers[i][1]}。</p>
@@ -1506,18 +1554,24 @@ function sectTerritory(){
     '<span class="seatLights" aria-hidden="true">'+tally+'</span><span>五宗经营 ›</span>','sectRealm'+(v.peaks[j]?' summit':''),11);
 }
 function schools(){
-  const intro=s.sect<0?'五宗皆可拜入，首门功法免费。':G.schools[s.sect].name+' · '+X.ranks[s.paths.rank[s.sect]]+' · 贡献 '+n(s.paths.merit[s.sect]);
-  return panel('仙门择师',`<div class="sectTop"><span>${intro}</span>
-    ${s.sect<0?btn('elements','五行合参','link'):btn('x-go','宗门事务','link',7)}</div>
-    ${sectTerritory()}<div class="sectGrid">${G.schools.map((c,i)=>{
-      const current=s.sect===i;
-      return `<article class="school ${current?'current':''}">
+  const suggested=s.fate.apt.indexOf(Math.max(...s.fate.apt));
+  const top=s.sect<0?suggested:s.sect;
+  const intro=s.sect<0?'首门功法免费':G.schools[s.sect].name+' · '+X.ranks[s.paths.rank[s.sect]]+' · 贡献 '+n(s.paths.merit[s.sect]);
+  const card=i=>{
+    const c=G.schools[i],current=s.sect===i;
+    return `<article class="school ${current?'current':''}">
         ${master(i)}<div class="schoolText"><h3>${elementBadge(i)}${c.name}</h3>
         <p class="schoolStyle">${c.style}</p><p class="jade">${c.perk}</p>
-        <p class="schoolApt">${c.skill}资质 ${s.fate.apt[i]} · 已学 ${G.schoolArts[i].filter(sp=>s.known[sp.id]).length}/5</p>
+        <p class="schoolApt">${c.skill}资质 ${s.fate.apt[i]}${s.sect<0?(i===top?' · 推荐':''):' · 已学 '+G.schoolArts[i].filter(sp=>s.known[sp.id]).length+'/5'}</p>
         ${btn('school',current?'本门功法':s.sect<0?'查看师承':'查看与转宗',current?'btn primary':'btn',i)}</div></article>`;
-    }).join('')}</div>
-    ${s.sect<0?'':'<p class="hint">转宗需 300 灵石，仅当前宗门加成生效。</p>'}`,'schools','school');
+  };
+  const others=G.schools.map((_,i)=>i===top?'':card(i)).join('');
+  return panel('仙门择师',`<div class="sectTop"><span>${intro}</span>
+    ${s.sect<0?btn('elements','五行合参','link'):btn('x-go','宗门事务','link',7)}</div>
+    ${sectTerritory()}
+    ${s.sect<0?'<div class="sectGrid">'+card(top)+others+'</div>':
+      '<div class="homeSchool">'+card(top)+'</div><details class="moreInfo" data-fold="transfer"><summary>其他宗门与转宗</summary>'+
+      '<p class="hint">转宗需 300 灵石，仅当前宗门加成生效。</p><div class="sectGrid">'+others+'</div></details>'}`,'schools','school');
 }
 function artRequirement(sp){
   return (sp.lv?G.rank(sp.lv):'入门免费')+(sp.rank?' · '+X.ranks[sp.rank]:'');
@@ -1525,11 +1579,13 @@ function artRequirement(sp){
 function schoolDetail(i){
   const c=G.schools[i];
   if(s.sect===i)return openView('spells');
+  const art=sp=>`<div class="catalogArt">${artIcon(sp)}<div>
+    <h4>${sp.name}<small>${artRequirement(sp)}</small></h4><p>${spellText(sp,i)}</p></div></div>`;
   popup(c.name,`<div class="schoolIntro">${master(i)}<div><h4>${elementBadge(i)}${c.style}</h4><p>${c.motto}</p><strong>${c.perk}</strong></div></div>${aptLine(i)}
     <p class="hint">${G.Caravan.facilities[i]} · ${G.Caravan.sides.flatMap((p,k)=>p.includes(i)?[G.Caravan.gates[k]]:[]).join('、')}</p>
     ${i===1?'<p class="hint">下方已计入灵犀谷回复加成。</p>':''}
-    <div class="catalog">${G.schoolArts[i].map(sp=>`<div class="catalogArt">${artIcon(sp)}<div>
-      <h4>${sp.name}<small>${artRequirement(sp)}</small></h4><p>${spellText(sp,i)}</p></div></div>`).join('')}</div>
+    <div class="catalog">${art(G.schoolArts[i][0])}
+      <details class="moreInfo"><summary>后续功法与条件</summary>${G.schoolArts[i].slice(1).map(art).join('')}</details></div>
     <p class="hint">${s.sect<0?'拜师与首门功法均免费。':'转宗需 300 灵石。已学功法、各宗贡献和身份都会保留。'}</p>
     <div class="actions schoolActions">${btn('close','返回') }${btn('join',s.sect<0?'确认拜师':'确认转宗','btn primary',i)}</div>`,'lineage');
 }
@@ -1714,8 +1770,10 @@ function skills(){
   const link=G.resonance(s.active),current=s.sect===tabId,school=G.schools[tabId];
   const chains=chainsOf(s.active);
   const enabled=Object.entries(G.duos).filter(([,pair])=>chains.includes(pair));
-  return panel('功法',`<div class="castPanel">
-      <div class="castCaption"><span>从左到右施放已冷却功法</span>${btn('artSets','搭配推荐','link')}</div>
+  const first=!s.known.some(Boolean);
+  return panel('功法',`${first?'<details class="moreInfo" data-fold="slots"><summary>招式顺序与搭配</summary>':''}
+    <div class="castPanel">
+      <div class="castCaption"><span>从左到右自动施放</span>${btn('artSets','搭配推荐','link')}</div>
       <div class="activeSkills">${[0,1,2].map(j=>{
         const id=s.active[j],sp=G.spells[id];
         const swap=j?`<button data-a="swapOrder" data-id="${j-1}" class="swapArts" aria-label="交换第${j}、${j+1}格" ${sp?'':'disabled'}>⇄</button>`:'';
@@ -1724,24 +1782,26 @@ function skills(){
         return swap+slot;
       }).join('')}</div>
       <div class="castLink">${link?`<button class="miniSeal" data-a="elements" data-id="${10*link.from+link.to}" aria-label="演示${link.name}">${sealMark(link.from,link.to)}</button>
-        <span>前两格 · <b>${link.name}</b></span>`:'<span>装配两门功法后触发五行效果</span>'}${btn('elements','五行合参','link')}</div>
+        <span>前两格 · <b>${link.name}</b></span>`:'<span>装配两门触发五行</span>'}${btn('elements','五行合参','link')}</div>
       ${link?'<div class="castEffect">'+link.effect+'</div>':''}
       ${chains.length?`<div class="comboHint">连招${enabled.map(([key,pair])=>btn('elements',pair[0]+' ›','comboPick',100+Number(key))).join('')}</div>`:''}
     </div>
+    ${first?'</details>':''}
     ${J.heartPanel(heartOpen,heartPreview)}
     <div class="tabs">${G.schools.map((v,i)=>btn('tab',v.name,'tab '+(i===tabId?'chosen':''),i)).join('')}</div>
     <div class="studyNav"><span>${elementBadge(tabId)}${school.style} · ${current?X.ranks[s.paths.rank[tabId]]:s.sect<0?'尚未拜师':'他宗功法'}</span>
       ${current?btn('x-go','宗门事务','link',7):btn('school',s.sect<0?'前往拜师':'查看与转宗','link',tabId)}</div>
+    <details class="moreInfo" data-fold="study-${tabId}"><summary>资质与${G.disciplines[tabId]}</summary>
     ${aptLine(tabId)}
-    <p class="jNote schoolLaw"><strong>${G.disciplines[tabId]}</strong>　${G.artsHelp[tabId]}。</p>
+    <p class="jNote schoolLaw"><strong>${G.disciplines[tabId]}</strong>　${G.artsHelp[tabId]}。</p></details>
     <div class="spellList">${G.schoolArts[tabId].map(sp=>{
       const id=sp.id,v=s.known[id],active=s.active.includes(id),lock=G.studyLock(s,sp),price=G.price(s,id);
       const unlock=lock||(v===5?'已圆满':!price?'免费学习':(v?'精进':'学习')+chip(price));
       const note=s.active.length===1&&!active?G.resonance([s.active[0],id]).name:'';
       return `<div class="spell${active?' equippedArt':''}">${artIcon(sp)}<div class="spdesc">
         <h4>${sp.name}<small>${v?'第'+'一二三四五'[v-1]+'重':'未学'}${note?' · '+note:''}</small></h4>
-        <p>${spellText(sp)}</p>${current&&v&&v<5?'<small class="artReq">'+nextSpellText(sp,v)+'</small><small>精进另需心得 '+G.insightCost(s,id)+' · 持有 '+n(s.paths.wisdom)+'</small>':''}${sp.rank&&!v?`<small class="artReq">传承条件 · ${artRequirement(sp)}</small>`:''}</div>
-        <div class="spBtns">${btn('fx-spell','演示','btn smallbtn',id)}${v?btn('skill',active?'卸下':'装配','btn smallbtn',id):''}${current?btn('learn',unlock,'btn smallbtn primary',id,!!lock||v===5):!v?btn('school',s.sect<0?'前往拜师':'转宗学习','btn smallbtn',tabId):''}</div></div>`;
+        ${!v&&lock?'<details class="skillMore" data-fold="art-'+id+'"><summary>招式详情</summary><p>'+spellText(sp)+'</p></details>':'<p>'+spellText(sp)+'</p>'}${current&&v&&v<5?'<small class="artReq">'+nextSpellText(sp,v)+'</small><small>精进另需心得 '+G.insightCost(s,id)+' · 持有 '+n(s.paths.wisdom)+'</small>':''}${sp.rank&&!v?`<small class="artReq">传承条件 · ${artRequirement(sp)}</small>`:''}</div>
+        <div class="spBtns">${btn('fx-spell','演示','btn smallbtn',id)}${v?btn('skill',active?'卸下':'装配','btn smallbtn',id):''}${current?btn('learn',unlock,'btn smallbtn primary',id,!!lock||v===5):''}</div></div>`;
     }).join('')}</div>
     ${s.sect===1?'<p class="hint">已计入灵犀谷回复加成。</p>':''}`,'study','study');
 }
@@ -1915,15 +1975,21 @@ function bag(){
   bagPage=Math.max(0,Math.min(count-1,bagPage));
   const pager=count<2?'':'<div class="actions">'+btn('bagPage','上一页','btn smallbtn',bagPage-1,!bagPage)+
     '<small>'+ (bagPage+1)+' / '+count+'　共 '+list.length+' 件</small>'+btn('bagPage','下一页','btn smallbtn',bagPage+1,bagPage===count-1)+'</div>';
+  const furnace=s.paths.furnace;
+  const autoVisible=furnace.mode||furnace.count||furnace.held.length||furnace.war>=0;
+  const empty=!s.bag.length&&!s.vault.length&&!G.divineCount(s)&&!s.equip.some(Boolean)&&selectedSlot<0;
   const title=vault?'神藏 · '+G.divineCount(s)+' 件':'装备 '+s.bag.length+' / '+G.BAG;
   return panel('乾坤行囊',`<div class="bar wrap gearStats"><b class="gold">已穿戴</b><small>攻击 ${short(p.atk)}　防御 ${short(p.def)}　气血 ${short(p.hp)}</small></div>
     <div class="gears worn" aria-label="已穿戴装备">${s.equip.map((it,i)=>it?showGear(it,true):`<button class="gear empty" data-a="filter" data-id="${i}"><span class="token">${icon(i+8)}</span><span>${G.slots[i]}</span></button>`).join('')}</div>
-    <div class="bar wrap inventoryActions"><b class="gold">${title}</b><div class="actions">${vault?'':btn('recycle','分解多余','btn smallbtn')}${btn('best','一键穿戴','btn smallbtn primary')}</div></div>
-    ${vault?'':J.autoEntry(s)+J.heldEntry(s)}
+    <div class="bar wrap inventoryActions"><b class="gold">${title}</b>${empty?'':'<div class="actions">'+(vault?'':btn('recycle','分解多余','btn smallbtn'))+btn('best','一键穿戴','btn smallbtn primary')+'</div>'}</div>
+    ${vault?'':(autoVisible?J.autoEntry(s):'')+J.heldEntry(s)}
     ${gearSummary()}
+    <details class="moreInfo packTools" data-fold="gear"><summary>${!autoVisible&&!vault?'自动回收 · ':''}材料与配装</summary>
+    ${!autoVisible&&!vault?J.autoEntry(s):''}
     <div class="bar gearLinks">${btn('cores','秘境精魄 · '+short(sum(s.paths.cores))+' ›','link')}${btn('cores','首领锻材 ›','link',1)}${btn('plans','流派配装 ›','link')}</div>
     <div class="bar"><small>${X.styles[s.paths.style]?.[0]||'未运转心法'} · ${X.setCounts(s.equip).map((v,i)=>v>=2?X.sets[i][0]+v+'件':'').filter(Boolean).join('、')||'散件'}</small></div>
-    <div class="tabs">${['全部',...G.slots,'神藏'].map((x,i)=>btn('filter',x,'tab '+(selectedSlot===i-1?'chosen':''),i-1)).join('')}</div>
+    </details>
+    ${empty?btn('filter','神藏 ›','link vaultLink',4):'<div class="tabs">'+['全部',...G.slots,'神藏'].map((x,i)=>btn('filter',x,'tab '+(selectedSlot===i-1?'chosen':''),i-1)).join('')+'</div>'}
     ${vault?`<button class="vaultBanner" data-a="relicGuide">${sigil(5)}<span><strong>极品神装图鉴</strong><small>${G.relics.length+X.bossGear.length+1} 种专属神通 · 查看来源与配方</small></span>›</button>`:''}
     ${list.length?`${pager}<div class="gears">${list.slice(bagPage*30,bagPage*30+30).map(it=>showGear(it)).join('')}</div>${pager}`:`<div class="noitems">${vault?sigil(8):icon(6)}<p>${vault?(G.divineCount(s)?'已获得的神装均已穿戴':'尚未获得神装'):s.bag.length?'该分类暂无装备':'行囊中还没有装备'}</p>${btn('zones','前往秘境','btn')}</div>`}
     ${!vault&&s.bag.length>=G.BAG?'<p class="hint">行囊已满。多余装备按规则处理，无法放入的装备暂存，暂存满后暂停秘境。</p>':''}`,'inventory',vault?'relic':'bag');
@@ -2099,6 +2165,7 @@ function settings(){
     ${latest?btn('releaseNotes','<strong>版本更新</strong><span>'+safe(latest[1])+'</span>','releaseLink'):''}
     ${btn('supportAuthor','<strong>支持作者</strong><span>自愿捐助 · 无游戏内奖励</span>','releaseLink supportLink')}
     ${window.YunLines?'<div class="rule"><span>网络线路</span>'+btn('lines','切换线路','btn smallbtn')+'</div>':''}
+    <div class="rule"><span>底栏布局</span>${toggle('navMode','显示八项',expandedNav)}</div>
     ${boot?'<div class="rule"><span>启动与缓存</span>'+btn('loadReport','本次加载','btn smallbtn')+'</div>':''}
     <div class="rule"><span>修为圆满时</span>${toggle('auto','自动升重',s.auto)}</div>
     <div class="rule"><span>秘境通关或战败后</span>${toggle('repeat','自动连战',s.repeat)}</div>
@@ -2106,11 +2173,11 @@ function settings(){
     <div class="rule"><span>角色形象 · ${s.sex==='female'?'女修':'男修'}</span>${btn('roles','切换形象','btn smallbtn')}</div>
     <div class="rule romanceRule"><span id="romanceLabel">恋爱对象</span>
       <div class="romanceChoices" role="group" aria-labelledby="romanceLabel" aria-describedby="romanceHelp">${choices}</div>
-      <small id="romanceHelp">以当前形象为准。范围外的道友按好友相处，已有关系和加成保留。</small>
+      <small id="romanceHelp">以当前形象为准。其他道友按好友相处，已有关系和加成保留。</small>
     </div>
     ${cloud?'<div class="rule"><span>云端存档</span>'+btn('cloud-open',cloud.status(),'btn smallbtn')+'</div>':''}
     <p class="hint">${storageOK?'进度自动保存在当前浏览器。':'当前环境不能保存进度，请及时导出存档。'} 换设备或清理浏览器前请先备份。</p>
-    <p class="hint">新存档会混淆并校验。旧版进度读取后自动转换，换设备无需密码。</p>
+    <details class="moreInfo"><summary>存档说明</summary>新存档会混淆并校验。旧存档自动转换，换设备无需密码。</details>
     ${originalSave()!==null?btn('raw-main','导出上次未通过校验的原档','link'):''}
     <div class="actions">${btn('export','导出存档')}${btn('import','导入存档')}${btn('guide','玩法介绍')}</div>
     <footer class="creator">Creator  <strong>SubwayXX</strong></footer>`,'settings');
@@ -2227,6 +2294,10 @@ function act(a,id,target){
     case 'go':openView(target.dataset.id);if(s.quest===0)notify('点按下方「凝神吐纳」加速修炼');break;
     case 'close':close();break;
     case 'settings':settings();break;
+    case 'navMode':
+      expandedNav=!expandedNav;
+      try{localStorage.setItem(navKey,expandedNav?'1':'0')}catch{notify('本次切换仅在当前页面生效')}
+      layoutNav();drawHUD();target.setAttribute('aria-checked',String(expandedNav));break;
     case 'releaseNotes':if(modal==='settings')releaseNotes();break;
     case 'supportAuthor':if(modal==='settings'||modal==='supportAuthor')supportAuthor();break;
     case 'loadReport':loadReport();break;
@@ -2407,6 +2478,7 @@ function act(a,id,target){
       break;
     case 'mode':zoneInfo(Math.floor(id/4),id%4);break;
     case 'tierGuide':tierGuide();break;
+    case 'allRoutes':showRoutes=true;drawSheet(true);break;
     case 'chapter':chapter=id;drawSheet(true);break;
     case 'worldmap':s.result=null;openView('zones');break;
     case 'resultBag':s.result=null;openView('bag');break;
@@ -2643,7 +2715,7 @@ function update(offline=away){
 }
 // Time, loot and lifecycle checkpoints live in update/save. Only pure UI commands
 // may omit the second write. New actions are persistent by default.
-const browse=new Set(('atlas atlasRetry atlasResume recycle recycleRule oneRecycle home zones travel adventure party journey bag spells pills sect close guide task taskTab taskList taskBack settings releaseNotes supportAuthor loadReport profile aptInfo refine fateCancel realms road rates fx-forgeWin fx-forgeFail fx-forgeReady fx-forgeFull '+
+const browse=new Set(('atlas atlasRetry atlasResume recycle recycleRule oneRecycle home zones allRoutes travel adventure party journey bag spells pills sect close guide task taskTab taskList taskBack settings navMode releaseNotes supportAuthor loadReport profile aptInfo refine fateCancel realms road rates fx-forgeWin fx-forgeFail fx-forgeReady fx-forgeFull '+
   'heartToggle heartPreview pillTab battleDoses askCraft x-askBrew x-attune x-exchange x-donate x-orderSize filter collection plans cores zone bagPage detail gearPlan vault relicGuide relicJump mode import export raw-main raw-back new-save '+
   'sealPick sealPickAgain fx-elements fx-artReplay fx-artSection fx-artPick '+
   'y-gallery y-enlarge y-browse y-whispers y-whisper y-whisperReply y-heart y-heartEnter y-heartChoice y-heartAgain y-read y-extra y-archive y-tab y-close y-intro y-introReply '+

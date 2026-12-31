@@ -22,12 +22,12 @@ function section(p,tab){
   assert.deepEqual(nav.map(name),bond?social:[]);
   assert.deepEqual(nav.filter(b=>b.getAttribute('aria-pressed')==='true').map(name),bond?[tab]:[]);
   assert.equal(get(p,'#sheet h2').textContent,bond?'仙缘':map?'历练':tab);
-  assert.deepEqual(all(p,'#nav [aria-current=true]').map(b=>b.id),[bond?'nav-bonds':map?'nav-zones':'nav-party']);
+  assert.deepEqual(all(p,'#nav [aria-current=true]').map(b=>b.id),[bond?'nav-journey':map?'nav-zones':'nav-party']);
 }
-test('底栏八项，历练、组队和仙缘独立，各战场可返回大厅且不自动开战',()=>{
+test('底栏五项，历练、组队和仙缘独立，各战场可返回大厅且不自动开战',()=>{
   const p=play(hero());
-  assert.deepEqual(all(p,'#nav .navItem span').map(el=>el.textContent),['洞府','历练','组队','万象','仙缘','行囊','宗门','功法']);
-  p.click('#nav-bonds');section(p,'仙缘录');
+  assert.deepEqual(all(p,'#nav .navItem:not([hidden]) span').map(el=>el.textContent),['洞府','历练','组队','行囊','万象']);
+  p.click('#nav-journey');p.click('#sheet [data-a=bonds]');section(p,'仙缘录');
   p.click('page',2);section(p,'仙府');
   p.click('page',1);section(p,'传书');
   p.click('#nav-zones');section(p,'秘境');
@@ -42,7 +42,7 @@ test('底栏八项，历练、组队和仙缘独立，各战场可返回大厅�
   }
   p.click('partyMember',2);section(p,'仙盟');
   assert.ok(get(p,'.yTeamDetail').textContent.includes(B.roster[2].name));
-  p.click('#nav-bonds');section(p,'仙缘录');
+  p.click('#nav-journey');p.click('#sheet [data-a=bonds]');section(p,'仙缘录');
   p.click('#nav-home');p.click('#worldHome');section(p,'世界首领');
   p.click('#nav-zones');section(p,'秘境');
   assert.equal(p.state().run,null);assert.equal(p.state().bonds.raid,null);
