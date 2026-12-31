@@ -46,18 +46,22 @@ test('青云剑宗独立立绘覆盖择师、师承详情、宗门事务，主�
   help(p,'school',/首领给 2 至 11 贡献/);
 });
 
-test('洞府设置的玩法介绍分六类，二十二个主题均可查阅且初始只展开一个',()=>{
+test('玩法目录分六类，27 个主题均可单独查阅，返回时保留分类',()=>{
   const p=start(role(8));
   p.click('#app [data-a=settings]');go(p,'guide',undefined,'#popup');
   const all=()=>Array.from(p.document.querySelectorAll('#popup .guideTabs button'));
   assert.deepEqual(all().map(b=>b.textContent),['修行','养成','装备','历练','组队','仙缘']);
   const topics=new Set();
   for(const button of all()){
-    go(p,'guide',button.dataset.id,'#popup');
+    go(p,'guideIndex',button.dataset.id,'#popup');
     assert.equal(all().filter(b=>b.getAttribute('aria-pressed')==='true').length,1);
-    assert.equal(find(p,'#popup details[open]').dataset.topic,button.dataset.id);
-    assert.equal(p.document.querySelectorAll('#popup details[open]').length,1);
-    for(const item of p.document.querySelectorAll('#popup details')){
+    assert.equal(find(p,'#popup details'),null);
+    for(const link of p.document.querySelectorAll('#popup .guideList button')){
+      go(p,'guide',link.dataset.id,'#popup');
+      const item=find(p,'#popup details[open]');
+      assert.equal(item.dataset.topic,link.dataset.id);
+      assert.equal(p.document.querySelectorAll('#popup details[data-topic]').length,1);
+      assert.equal(p.document.querySelectorAll('#popup details[open]').length,1);
       assert.ok(item.querySelector('summary').textContent);
       assert.ok(item.querySelectorAll('p').length>=2);
       assert.doesNotMatch(item.textContent,/NaN|undefined|\[object Object\]/);
@@ -70,22 +74,28 @@ test('洞府设置的玩法介绍分六类，二十二个主题均可查阅且�
       if(item.dataset.topic==='party')assert.match(item.textContent,/护卫主角或护卫危者.*基础伤害按 90%.*防御的 70%/);
       if(item.dataset.topic==='relic')assert.match(item.textContent,/两仪.*直伤 \+8%.*星轨.*直伤 \+20%.*回复最大气血的 2%/s);
       topics.add(item.dataset.topic);
+      go(p,'guideIndex',item.dataset.topic,'#popup');
+      assert.equal(find(p,'#popup .guideTabs [aria-pressed=true]').textContent,button.textContent);
     }
   }
   assert.ok(topics.has('wild'));
   assert.ok(topics.has('wall'));
   assert.ok(topics.has('duo'));
-  assert.ok(topics.has('atlas'));assert.equal(topics.size,22);
+  assert.ok(topics.has('atlas'));assert.equal(topics.size,27);
 });
 
-test('仙缘分类保留相识与传记为默认主题，山河图说明覆盖实际行程与互动条件',()=>{
+test('仙缘分类可查相识与传记，山河图说明覆盖实际行程与互动条件',()=>{
   const p=start(role(0)),before=p.state();
   const {travel}=require(path.join(root,'atlas-data.js'));
   p.click('#app [data-a=settings]');go(p,'guide',undefined,'#popup');
+  go(p,'guideIndex','bonds','#popup');
   go(p,'guide','bonds','#popup');
   assert.equal(find(p,'#popup details[open]').dataset.topic,'bonds');
+  go(p,'guideIndex','bonds','#popup');
+  go(p,'guide','passes','#popup');
+  assert.match(find(p,'#popup details[open]').textContent,/回雁驿.*24 种.*三关鼎盛/s);
+  go(p,'guide','atlas','#popup');
   const atlas=find(p,'#popup details[data-topic=atlas]');
-  assert.match(atlas.textContent,/回雁驿.*24 种.*三关鼎盛/s);
   assert.equal(atlas.querySelector('summary').textContent,'山河图与仙缘行踪');
   assert.match(atlas.textContent,/仙缘录.*万象.*点头像.*寻人.*下一站.*倒计时.*地点/);
   assert.ok(atlas.textContent.includes(travel.characters.length+' 位道友'));
@@ -104,7 +114,8 @@ const giftRows=p=>Array.from(p.document.querySelectorAll('#popup .guideGifts tbo
 test('玩法介绍可查全部 21 位道友的最喜欢礼物和制作材料，未结识也可查，不更改存档',()=>{
   const B=G.Bonds,p=start(role(0)),before=p.state();
   p.click('#app [data-a=settings]');go(p,'guide',undefined,'#popup');
-  go(p,'guide','bonds','#popup');
+  go(p,'guideIndex','bonds','#popup');
+  go(p,'guide','gifts','#popup');
   const entry=find(p,'#popup .guideChapters details');
   assert.equal(entry.dataset.topic,'gifts');
   assert.equal(entry.querySelector('summary').textContent,'最喜欢的礼物');
@@ -129,6 +140,7 @@ test('仙缘玩法表使用隐事的实际送礼记录，品茶和赠送悟道�
     const check=status=>{
       const before=p.state();
       p.click('#sheet .panelHelp');
+      go(p,'guide','gifts','#popup');
       assert.deepEqual(giftRows(p)[i],['许青筠','溪山图','灵石 ×50',status]);
       p.click('#popup .cross');assert.deepEqual(p.state(),before);
     };
@@ -279,7 +291,8 @@ test('洞府设置展示与发布版本一致的摘要，更新按版本倒序�
   const versions=records.map(note=>note.querySelector('span').textContent);
   assert.equal(new Set(versions).size,versions.length);
   assert.deepEqual(versions,[...versions].sort((a,b)=>b.localeCompare(a,'en',{numeric:true})));
-  assert.match(current.textContent,/多人战斗快放.*3 倍改为 2 倍.*历练秘境.*3 倍/s);
+  assert.match(current.textContent,/玩法说明归入手册.*玩法.*目录/s);
+  assert.match(records[versions.indexOf('V20.157')].textContent,/多人战斗快放.*3 倍改为 2 倍.*历练秘境.*3 倍/s);
   assert.match(records[versions.indexOf('V20.156')].textContent,/界面精简.*底栏默认五项.*仙缘、宗门、功法.*万象.*青竹林/s);
   assert.match(records[versions.indexOf('V20.155')].textContent,/五宗开府.*回雁驿.*24 种.*三关鼎盛/s);
   assert.match(records[versions.indexOf('V20.154')].textContent,/历练难度调整.*十站远征.*日常秘境.*首领异变.*旧战报/s);
@@ -371,4 +384,42 @@ test('洞府设置展示与发布版本一致的摘要，更新按版本倒序�
   go(p,'settings',undefined,'#popup');
   assert.equal(find(p,'#popup [data-a=romanceTarget][aria-pressed=true]').dataset.id,'same');
   assert.deepEqual(p.state(),before);
+});
+
+test('五宗与坊市直接打开对应玩法，经营页面不预告来信答案',()=>{
+  const s=role(36);s.clears[0]=1;G.join(s,2);s.paths.rank[2]=5;
+  const p=start(s);
+  p.click('#nav-journey');go(p,'x-go',10);
+  assert.doesNotMatch(find(p,'#sheet').textContent,/请留足|玄铁用于强化/);
+  help(p,'market',/10 份一组.*北京时间零点刷新.*玄铁用于强化/s);
+  p.click('#nav-journey');go(p,'x-go',7);
+  assert.doesNotMatch(find(p,'#sheet').textContent,/连续主理|失踪匠人|每日 5 次/);
+  help(p,'school',/预留下次晋升.*每日 5 次/);
+  go(p,'x-go',11);go(p,'x-courtTab',1);
+  help(p,'court',/内门与真传.*执事与长老.*三关鼎盛/s);
+  assert.equal(find(p,'.courtTabs [aria-pressed=true]').textContent,'职权');
+});
+
+test('随行、独立历练、地方志分别直达玩法，玩法切换不改进度',()=>{
+  const s=role(18);s.clears[0]=1;G.Bonds.meet(s,0);
+  const p=start(s);
+  p.click('#nav-zones');p.click('duo',0);
+  help(p,'duo',/途中奇遇.*每 15～30 分钟.*何时出手/s);
+  p.click('duo-tab',1);help(p,'training',/每 4 小时.*替班.*神兵.*绘卷/s);
+  p.click('duo-tab',2);help(p,'gazette',/守候.*隐首.*灵宠巡查.*护送/s);
+});
+
+test('功法只先列要点，法宝未获得时先看任务，技能数值可原地展开',()=>{
+  const s=role(36);G.join(s,2);
+  const p=start(s);
+  p.click('#nav-spells');
+  assert.match(find(p,'.spellBrief').textContent,/伤害.*冷却/);
+  assert.match(find(p,'.skillMore:not([open]) p').textContent,/伤害为攻击的/);
+  p.click('#nav-journey');go(p,'x-go',3);
+  assert.equal(find(p,'.artForms').closest('details').hasAttribute('open'),false);
+  assert.ok(find(p,'.artForms .formLine p').textContent);
+  assert.ok(!find(p,'.artStage').closest('details'));
+  p.click('#nav-journey');go(p,'x-go',2);
+  assert.doesNotMatch(find(p,'#sheet').textContent,/换敌首击追猎/);
+  help(p,'pets',/各灵宠专属能力.*换敌首击追猎/s);
 });

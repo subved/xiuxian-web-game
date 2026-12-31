@@ -408,7 +408,7 @@ function mapDetail(s,v,c){
   }).join('');
   const first=m.duo&&!m.claim,probe=now>0;
   const challenge=heading('隐首 · '+b.boss)+tip(b.rule)+
-    (m.duo?'':tip(ready?'单人胜利可收录，双人首胜可领勋章或专属残页 ×3。':probe?'已发现稀有，可免费试打。收齐四只开启正式挑战。':'发现首只稀有后可试打。'))+
+    (m.duo?'':tip(ready?'双人首胜 · 勋章或残页 ×3':probe?'免费试打 · 集齐四只可正式挑战':'发现首只稀有后可试打。'))+
     (first?(v.confirm<0?tip('双人首胜，任选一份奖励。')+tray(act('pick','勋章 ×3',0)+act('pick','专属残页 ×3',1)):tip('每境只能选一次，领取后不能换。')+
       tray(act('take','确认领取'+(v.confirm?'残页':'勋章')+' ×3',v.confirm,'main')+act('cancel','晚些再选'))):
       m.claim?tip('双人首胜 · 已领'+(m.claim===1?'勋章':'专属残页')+' ×3'):'')+
@@ -417,7 +417,7 @@ function mapDetail(s,v,c){
       (i<0?tip('双人需一名好感 200 且已读传记第三章的道友。'):''):'');
   const hint=pct?card(row(k<0?'所有线索已收录':'重游本境自动寻踪',nextHint(m,z,s.clock))):'';
   return head+(ready?card(challenge)+hint:hint+(probe?card(challenge):drawer('隐首挑战',challenge)))+
-    (pct?drawer('足迹、异相与观察',tip('首只 30 分钟。其余稀有每 60 有效分钟判定一次，20% 出现，第 5 次必出。异相为 10%，第 10 次必出。守候一经指定不可改。')+branches)+schedule(s,z,c):'')+
+    (pct?drawer('足迹、异相与观察',tip('选定守候后不可更改。')+branches)+schedule(s,z,c):'')+
     drawer('旧地奇遇 · '+stories(m)+' / 3',story+row('风物 · '+b.gift,pct>=75?'已入珍藏':'探索至 75% 解锁',act('tab','珍藏',4)),'story');
 
 }
@@ -446,11 +446,11 @@ function personPage(s,v,c){
       heading(names[w.zone]+' · '+w.wish)+tip(done?'当时的选择 · '+done+'。'+help:help)+
       (wReady?tray(w.choices.map((x,n)=>act('wish',x,n,'main')).join('')):'')+
       tray(act('map','看心愿地',w.zone)+act('learn','查看神兵',i)))+
-    drawer('同行足迹 · '+visited.length+' / 10 境',history+tip('三境重游并有一次双人隐首胜利或共同观察，即可成为知己。十境重游点亮卷尾。')+
+    drawer('同行足迹 · '+visited.length+' / 10 境',history+
       (stage===4?row('卷尾 · 十境同行',title(i)+'把这十页纸叠成一只小船。你问下一程往哪儿走，答话却是「第一回见面的地方」。'):''))+
     (loan?drawer('带上一门所学',tray(loan)+tip(selected<0?'同门本事不会叠加。':artHelp[selected]+'。同门本事不会叠加。')):'')+
     (p.choice?drawer('临行约定 · '+p.vows.length+' / '+allowed,
-      tip('护送与自动远征从第二战起，按先后顺序判断。每趟至多兑现一条，未改变现状不算使用。再点一次撤下。')+
+      tip('第二战起 · 每趟至多一条 · 再点撤下')+
       oath.map((name,n)=>row(name,oathHelp[n],act('vow',p.vows.includes(n)?'第 '+(p.vows.indexOf(n)+1)+' 条':'添上',n,p.vows.includes(n)?'sel':'',!p.vows.includes(n)&&p.vows.length>=allowed))).join(''),'vows'):'')+
     drawer('邀约簿 · '+title(i),
       (p.invitation?tip('「'+aftermath[i]+'」')+tip(i===1?(p.invitation===1?'台上挂起一幅长长的剑影。':'酒壶挪开，桌上还留着那圈酒渍。'):
@@ -475,19 +475,19 @@ function petPage(s,c){
   const team=a.road>=0?a.pets:pick?.pets??a.pets;
   const title=a.road>=0?'巡查中 · '+(present?names[present.r]:'即将归队'):pick?route(pick.road):'闲宠探路';
   return card(heading(title,'<b>'+team.length+' / 3</b>')+
-    (available.length?tip(team.map(petName).join('、')||'暂无可查线索。'):tip('尚无空闲灵宠，先在灵宠页孵化或换下协战灵宠。'))+
+    (available.length?tip(team.map(petName).join('、')||'暂无可查线索。'):tip('暂无空闲灵宠'))+
     (present?tip('正在巡查　'+nextHint(a.maps[present.r],present.r,s.clock)):'')+
     (present&&a.pets.length>=2?tip('灵宠传讯 · '+label(present.r,target(a.maps[present.r],weather(present.r,s.clock),present.avoid))):'')+
     (pick?tray(act('patrol','一键巡查',pick.road,'main')):a.road>=0?tray(act('recall','召回 · 保留进度')):''))+
     (available.length?drawer('自选灵宠与路线 · 已选 '+a.pets.length+' / 3',
-      tip('选好灵宠再点路线出发。第二只提前揭名，第三只带回风物。跳过未通关秘境与主角正追的线索。')+
+      tip('选灵宠，再选路线')+
       tray(available.map(j=>act('pet',petName(j),j,a.pets.includes(j)?'sel':'',!a.pets.includes(j)&&a.pets.length>=3)).join(''))+
       roads.map(([x,y],j)=>{
         const mark=[x,y].some(n=>s.clears[n]&&progress(s,n)<100);
         return row(route(j),mark?'探索 '+progress(s,x)+'% / '+progress(s,y)+'%':'暂无可查线索',
           act('road',a.road===j?'巡查中':'出发',j,a.road===j?'sel':'',!mark||!a.pets.length||a.road===j));
       }).join(''),'pets'):'')+
-    tip('正式协战会自动召回该灵宠。其余闲宠仍可按原路继续。离线最多寻踪 24 小时。');
+    tip('出战自动召回');
 }
 function cover(c,z,title,sub){
   return c.travelScene?'<div class="travelRun daCover" style="'+c.travelScene(z)+'"><small>'+sub+'</small><strong>'+title+'</strong></div>':c.heading(title);
@@ -501,7 +501,7 @@ function passage(s,v,c){
     drawer('归途 · 见闻 '+endingsRead+' / 3　护送 '+formal+' / 3',
       routes.map((x,j)=>row(x,marked(a.read,j)?endings[j][0]:'留一个空座，等有缘人',marked(a.escorted,j)?'<b>已护送</b>':'')).join('')+
       (endingsRead===3?tip('船头，又空出一个位置。老人坐在仙府渡口捧着热茶，竹鼠伏在凳脚边，爪子按着册上新写的名字。下一位渡客，正是今天陪你出门的人。'):'')+
-      tip('结识即可阅读见闻。正式护送三场各八轮，气血跨场保留，胜利后留下陈设。'));
+      tip('护送三战 · 每战八轮 · 气血保留'));
   const [i,z,start,,name,text]=role,p=a.people[i],unlocked=rare(a.maps[z])===4;
   if(k>=0&&marked(a.read,k))return cover(c,z,routes[k],title(i)+' · 归途')+
     card(heading(endings[k][0])+tip(endings[k][1])+tip(endings[k][2])+

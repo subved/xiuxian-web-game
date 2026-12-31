@@ -8,7 +8,7 @@ window.YunAlchemy=function({G,read,tab,tabs,btn,chip,panel,n,put,duration,total,
   const colors=['#cf7b32','#ae3d2c','#288072','#6851a4','#bc8524','#437396','#a84271','#39705b'];
   const pill=i=>`<span aria-hidden="true" class="danOrb" style="--dan:${colors[i]}"></span>`;
   const rateLink=()=>`<button class="paceLink" data-a="rates"><span id="pillHint">${paceHint(G.forecast(read()))}</span><b>修速明细 ›</b></button>`;
-  const tips='<div class="doseTip">轻点服一枚，长按连服。聚灵丹每 5 分钟生效一枚。</div>';
+  const tips='<div class="doseTip">长按连服</div>';
   let pending=null,hold=null,swallow=false;
   // A receipt belongs to the open character and recipe, never the saved game.
   const batches=new WeakMap();
@@ -131,7 +131,7 @@ window.YunAlchemy=function({G,read,tab,tabs,btn,chip,panel,n,put,duration,total,
   function advanced(){
     const a=read().paths;
     return furnace()+`<div class="danMaterials">玄铁 ${n(a.iron)} · 灵果 ${n(a.fruit)} · 心得 ${n(a.wisdom)}</div>
-      <p class="danGuide">长按连服，优先用极品。点品级可指定，再点取消。</p>
+      <p class="danGuide">默认优先极品 · 可指定品级</p>
       <div class="danGrid">${X.medicines.map((_,i)=>recipe(i+3)).join('')}</div>`;
   }
   function setting(label,action,values,current,unit,zero){
@@ -147,14 +147,14 @@ window.YunAlchemy=function({G,read,tab,tabs,btn,chip,panel,n,put,duration,total,
       <div class="craftPreview"><i class="treasure s1" aria-hidden="true"></i><div class="jInfo"><strong>${on?names[a.autoPill]:'自动炼丹'}</strong>
         <small>每枚 ${X.basicHerbs} 株灵草 · 不耗灵石</small></div><strong>${status}</strong></div>
       ${level?`<div class="supplies"><span>每 ${X.harvestMinutes} 分钟最多 <b>${capacity}</b> 枚</span>${on?`<span>下次预计 <b>${next}</b> 枚</span><span>距收成 <b id="harvestClock">${duration(X.harvestIn(a))}</b></span>`:''}</div>`:''}
-      <p class="danGuide">丹炉 1、4、7、10 级每档多炼 1 枚。${upgrade?upgrade+' 级每次最多 '+X.furnaceCapacity(upgrade)+' 枚。':'已达最高档。'}</p>
+      <p class="danGuide">${upgrade?upgrade+' 级每次最多 '+X.furnaceCapacity(upgrade)+' 枚。':'已达最高档。'}</p>
       <div class="kilnOptions" role="group" aria-label="选择自动丹方">${G.pills.map((p,i)=>
         `<button data-a="x-autoBrew" data-id="${i+1}" aria-pressed="${a.autoPill===i}" ${level?'':'disabled'}>
         ${pill(i)}<strong>${p.name}</strong><small>持有 ${n(s.pills[i])} 枚</small></button>`).join('')}</div>
       ${setting('至少保留灵草','herbReserve',X.reserves,a.herbReserve,'株','不留')}
       ${setting('成丹库存补至','pillTarget',X.targets,a.pillTarget,'枚','不限')}
       <div class="actions">${btn('x-autoBrew','停炉','btn smallbtn',0,!on)}</div>
-      </div><p class="danGuide">点选丹方即开炉，离线照常炼制。达到库存目标或触及灵草留量时暂停，条件满足后自动续炼。手动开炉不受留量限制。</p>`;
+      </div><p class="danGuide">选方即开炉 · 离线可炼</p>`;
   }
   function effectRow(i){
     const v=stock(i),battle=X.battlePills[i];
@@ -171,7 +171,7 @@ window.YunAlchemy=function({G,read,tab,tabs,btn,chip,panel,n,put,duration,total,
     const battle=X.pillGroups.map(({name,ids})=>
       `<section class="danGroup"><h4>${name}<small>${ids.length===3?'三选一':'二选一'}</small></h4>
         <div class="effectList">${ids.map(effectRow).join('')}</div></section>`).join('');
-    return `<p class="danGuide">攻击丹、防御丹各生效一种。换用会暂停同类药效，点「恢复」不耗丹。</p>
+    return `<p class="danGuide">换药暂停同类药效 · 免费恢复</p>
       ${battle}<section class="danGroup"><h4>修炼丹</h4>
       <div class="effectList">${[0,2,3].map(effectRow).join('')}</div></section>`+tips+rateLink();
   }

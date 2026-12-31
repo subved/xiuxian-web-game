@@ -19,7 +19,7 @@ function create(ui){
   const btn=(k,t,id=0,cl='',off=false)=>act('duo-'+k,t,id,cl,off);
   let tab='follow',draft,choosing=false,focus=-1,opened,view='',index=0,until=0,speed=1,high=false,owner;
   let followStamp,lastCheck=0;
-  const stamp=({id,z,active,next,count})=>[id,z,active,Math.ceil(next/60000),count].join('/');
+  const stamp=({id,z,active,count})=>[id,z,active,count].join('/');
   const title=()=>view?'历练战报':draft?modes[draft.mode]:titles[tabs.indexOf(tab)];
   function go(to,opts={}){
     const s=read();
@@ -76,14 +76,13 @@ function create(ui){
     }).join('')+'</div>';
   }
   function followers(s){
-    const status=L.status(s),{id,z,active,next}=status;
+    const status=L.status(s),{id,z,active}=status;
     followStamp=stamp(status);
     const last=s.clears.reduce((last,clear,i)=>clear?i:last,-1);
     const nextAct=id>=0?(L.story(s,id)?.variant??-1)+1:0,home=id>=0?G.TravelStories.home(id):-1;
     const pending=home>=0&&nextAct<3,scene=z>=0?z:pending?home:Math.max(0,last);
     const where=z>=0?'正在历练 · '+G.zones[z].name:pending?'个人故事 · '+G.zones[home].name+' '+nextAct+'/3':last<0?'秘境历练':'推荐重游 · '+G.zones[last].name;
-    const hint=active?'再历练约 '+Math.max(1,Math.ceil(next/60000))+' 分钟，会有新的奇遇。':
-      z>=0&&!s.clears[z]?'首通后再来，就能遇见途中奇遇。':'重游已通关的秘境，沿途自动触发奇遇。';
+    const hint=active?'探索中':z>=0&&!s.clears[z]?'首通后可探索':'重游秘境，沿途寻踪';
     const current=id<0?(z>=0?'独自历练':'暂无随行道友'):thumb(id)+person(id)+'随行中';
     const ids=known(s).filter(i=>i!==id);
     ids.sort((i,j)=>Number(j===focus)-Number(i===focus)||Number(D.eligible(s,j))-Number(D.eligible(s,i))||
@@ -92,9 +91,7 @@ function create(ui){
       card(row('尚未结识道友','结识后即可邀请随行。',btn('visit','去仙缘'))):'';
     return '<section class="duoFollow">'+cover(scene,where,current,hint)+
       heading(id<0?'邀请随行':ids.length?'更换道友':'当前随行',id<0?'':btn('stop','结束随行',id,'soft'))+
-      choices+tip('随行期间，该道友的独立历练暂停。换人或结束随行保留进度。')+
-      (id>=0&&!D.eligible(s,id)||ids.some(i=>!D.eligible(s,i))?
-        tip('同行寻踪的道友好感达到 200、读完传记第三章后，就能并肩作战。'):'')+'</section>';
+      choices+(ids.length||id>=0?tip('随行时暂停独立历练，进度保留。'):'')+'</section>';
   }
   function challenge(s,o){
     const solo=o.mode==='solo',esc=o.mode==='escort',boss=A.book[o.z];
@@ -150,7 +147,7 @@ function create(ui){
       (notes.length>1?fold('earlier','更早的奇遇 · '+(notes.length-1),card(notes.slice(1).map(note).join(''))):'');
     if(recent.length)html+=heading('最近战报')+card(recent.map(battle).join(''));
     if(saved.length)html+=fold('saved','收藏战报 · '+saved.length,card(saved.map(battle).join('')));
-    if(!story&&!other&&!recent.length&&!saved.length&&!notes.length)html+=card(row('尚无记录','重游已通关的秘境，奇遇和战报会自动记在这里。'));
+    if(!story&&!other&&!recent.length&&!saved.length&&!notes.length)html+=card(row('尚无记录','重游秘境后自动记录'));
     if(focus<0&&b.marks.some(Boolean))html+=fold('marks','十境留印 · '+b.marks.filter(Boolean).length+' / 10',
       G.zones.map(({name},i)=>{
         const m=b.marks[i];
@@ -447,7 +444,8 @@ function create(ui){
       return refresh(!!draft||before!==tab||changedPage);
     }
   }
-  return {start,title,render,handle,pulse,leave,mount,presenting:()=>view==='play'};
+  const topic=()=>tab==='training'?'training':tab==='atlas'?'gazette':'duo';
+  return {start,title,render,handle,pulse,leave,mount,topic,presenting:()=>view==='play'};
 }
 root.YunDuoUI={create};
 })(window);

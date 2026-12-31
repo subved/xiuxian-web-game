@@ -19,8 +19,8 @@ window.YunJourney=function({G,wild,read,shortcuts=()=>({}),panel,btn,chip,icon,b
   const row=(pic,t,msg,buttons='')=>`<div class="jRow">${pic}${info(t,msg)}<div class="jButtons">${buttons}</div></div>`;
   // Keep the old quest destinations stable. 4 is a tab inside 5, 6 opens the skills panel. 9 is retired.
   const views=[
-    ['万象',15,hub,'farm'],['洞府经营',10,farm,'farm'],['灵宠',11,pets,'pets'],['法宝',0,artifact,'treasure'],['神装铸造',8],['炼器坊',12,forge,'forge'],
-    ['主修心法',4],['宗门事务',14,schools,'school'],['通天塔',2,tower,'tower'],null,['坊市',7,market,'farm'],['五宗经营',14,governHall,'school']
+    ['万象',15,hub,'index'],['洞府经营',10,farm,'farm'],['灵宠',11,pets,'pets'],['法宝',0,artifact,'treasure'],['神装铸造',8],['炼器坊',12,forge,'forge'],
+    ['主修心法',4],['宗门事务',14,schools,'school'],['通天塔',2,tower,'tower'],null,['坊市',7,market,'market'],['五宗经营',14,governHall,'court']
   ];
   const tabs=(key,labels,current)=>`<div class="tabs craftTabs" role="group" aria-label="${key==='pillTab'?'丹房':'炼器坊'}功能">${labels.map((label,i)=>
     `<button class="tab${i===current?' chosen':''}" data-a="${key}" data-id="${i}" aria-pressed="${i===current}">${label}</button>`).join('')}</div>`;
@@ -92,10 +92,9 @@ window.YunJourney=function({G,wild,read,shortcuts=()=>({}),panel,btn,chip,icon,b
     const s=read(),q=X.allowance(s);
     return jhead(10,chip(s.stones))+
       `<div class="jBox marketHead"><small>今日还可换取</small><h3>${n(q.left)} / ${n(q.limit)} 灵石</h3>
-       ${bar(q.used,q.limit)}<p>${G.realms[G.realm(s.lv)]}期额度 · 北京时间零点刷新。每 10 份一组，确认后才扣除材料。</p></div>`+
+       ${bar(q.used,q.limit)}<p>${G.realms[G.realm(s.lv)]}期 · 零点刷新</p></div>`+
       X.wares.map(([k,title,price],i)=>row(tile([5,7,9,10,12][i]),title+' · '+n(s.paths[k])+' 份',
-        '10 份换 '+price+' 灵石',action('offer','出售',i,true,!X.sellable(s,i)))).join('')+
-      '<p class="jNote">玄铁用于强化，心得用于精进功法。灵草、玄铁还能升级洞府，请留足所需材料。</p>';
+        '10 份换 '+price+' 灵石',action('offer','出售',i,true,!X.sellable(s,i)))).join('');
   }
   function offer(i){
     const s=read(),max=X.sellable(s,i);
@@ -110,11 +109,11 @@ window.YunJourney=function({G,wild,read,shortcuts=()=>({}),panel,btn,chip,icon,b
   function farm(){
     const a=x(),s=read(),[field,ore,stones,xp,study]=X.yields(a);
     const cycle='每 '+X.harvestMinutes+' 分钟',kiln=X.nextFurnaceLevel(a.build[3]);
-    const per=[cycle+' '+field+' '+(a.crop?'灵果':'灵草'),'每级 +'+X.arrayBonus+'% · 静修 +'+a.build[1]*X.arrayBonus+'%',
-      cycle+' '+stones+' 灵石、'+ore+' 玄铁',cycle+'最多 '+X.furnaceCapacity(a.build[3])+' 枚'+(a.autoPill<0?' · 已停炉':G.pills[a.autoPill].name),
-      '出战灵宠'+cycle+' +'+xp+' 经验',cycle+' +'+study+' 心得'];
+    const per=[field+' '+(a.crop?'灵果':'灵草'),'每级 +'+X.arrayBonus+'% · 静修 +'+a.build[1]*X.arrayBonus+'%',
+      stones+' 灵石、'+ore+' 玄铁','最多 '+X.furnaceCapacity(a.build[3])+' 枚'+(a.autoPill<0?' · 已停炉':G.pills[a.autoPill].name),
+      '出战灵宠 +'+xp+' 经验','+'+study+' 心得'];
     return jhead(1,chip(s.stones))+strip(['灵草',a.herbs],['灵果',a.fruit],['玄铁',a.iron],['心得',a.wisdom])+
-      `<p class="jNote">${cycle}收成 · 下次收成 <b id="harvestClock">${duration(X.harvestIn(a))}</b></p>`+
+      `<p class="jNote">${cycle}收成 · 下次 <b id="harvestClock">${duration(X.harvestIn(a))}</b></p>`+
       X.buildings.map(([name,desc],i)=>{
         const lv=a.build[i];
         let more='';
@@ -122,7 +121,7 @@ window.YunJourney=function({G,wild,read,shortcuts=()=>({}),panel,btn,chip,icon,b
         if(i===1)more=btn('rates','修速明细','link');
         if(i===3&&lv)more=btn('pillTab','自动炼丹','btn smallbtn',2);
         const gain=i===3&&kiln?' · '+kiln+' 级每次最多 '+X.furnaceCapacity(kiln)+' 枚':'';
-        return row(tile(i+5),name+' · '+(lv?lv+' 级':'未建'),(lv?per[i]:desc)+gain+(X.buildSupply(lv)?' · 升级需灵草、玄铁各 '+X.buildSupply(lv):''),
+        return row(tile(i+5),name+' · '+(lv?lv+' 级':'未建'),(lv?per[i]:i===3?'自动炼丹':desc)+gain+(X.buildSupply(lv)?' · 升级需灵草、玄铁各 '+X.buildSupply(lv):''),
           more+action('build',lv===10?'已满级':(lv?'升级':'建造')+chip(X.buildCost(lv)),i,true,lv===10));
       }).join('')+`<div class="actions farmLinks">${btn('pills','丹房','link')}${btn('x-forgeTab','炼器坊','link',0)}${go(2,'灵兽园')}${go(6,'主修心法')}</div>`;
   }
@@ -216,27 +215,26 @@ window.YunJourney=function({G,wild,read,shortcuts=()=>({}),panel,btn,chip,icon,b
     const casting=recipe>=0?X.bossRecipe(read(),recipe):null;
     const gap=casting&&!casting.owned?Math.max(0,casting.gear.cores-Math.max(0,after)):0;
     const others=X.pets.filter(v=>v.z===d.z&&v.id!==i).map(v=>petName(v.id));
-    const skills=`<p>${w?'协战 · '+(G.spells[w.spell]?.name||'本能协击'):d.skill+' · '+d.desc}</p><p class="jade">${p?.evo&&p.lv>=20?"已领悟":"进化且满 20 级"} · ${w?'同心 · 协战威力提升 15%':X.instincts[i]}</p>`;
+    const skills=!p?'':`<p>${w?'协战 · '+(G.spells[w.spell]?.name||'本能协击'):d.skill+' · '+d.desc}</p><p class="jade">${p?.evo&&p.lv>=20?"已领悟":"进化且满 20 级"} · ${w?'同心 · 协战威力提升 15%':X.instincts[i]}</p>`;
     return jhead(2,has?'基础协战伤害 '+petPercent(X.petAttack(read())):a.companion<0?'尚未出战':petName(a.companion)+'出战')+
       (a.hatch&&a.hatch.id!==i?`<div class="jPrompt">待选 · ${petName(a.hatch.id)}${action('compare','对比天赋',0,true)}</div>`:'')+
       groups+`<div class="petLine">${(w?mountain:X.pets).map(({id:j,wild:v})=>btn('x-pet',buddyPic(j)+'<span>'+petName(j)+'</span>'+(v?'<small>第 '+v.id+' 遇</small>':'')+(a.eggs[j]?'<b>'+a.eggs[j]+'</b>':a.companion===j?'<b>战</b>':''),'petPick'+(i===j?' picked':'')+(!a.pets[j]&&!a.eggs[j]?' ghost':''),j)).join('')}</div>
       <div class="petMain${p&&!w?' petOwned':''}"><div class="petPicture">${buddyPic(i)}</div><div><h3>${petName(i)} ${p?'<small>'+(p.evo?'成兽':'幼兽')+' · '+p.lv+' 级</small>':''}</h3>
-        ${p&&!w?'':skills}${p?traits(p):'<small>首次击败该兽必得一枚灵卵。</small>'}</div></div>
+        ${p?(w?skills:'')+traits(p):'<p>'+d.skill+' · '+d.desc+'</p><small>首次击败必得灵卵</small>'}</div></div>
       ${p&&!w?washBar(i)+`<details class="petSource petSkills"><summary>协战 · ${d.skill}<small>${p.evo&&p.lv>=20?'已领悟':'待领悟'} · ${X.instincts[i].split(' · ')[0]}</small></summary>${skills}</details>`:''}
       ${p?`<div class="petTrain">${bar(p.xp,X.petNeed(p))}<small>${paused?p.lv===30?'已满级':'达到本境上限 · 暂停培养':'经验 '+p.xp+' / '+X.petNeed(p)+' · 每次 '+food+' 灵果或 '+5*food+' 灵草，优先用灵果'}</small>
         ${!paused?petGrowth(read(),p):''}
         <div class="actions">${action('deploy',has?'休息':'出战',i,!has)}${action('feed',paused?'本境已满':(a.fruit>=food?'灵果':'灵草')+'培养 +'+X.feedXP,i,true,paused||!X.canFeed(a,p))}
           ${p.evo?'':action('evolve','进化',i,false,p.lv<5||count<3||read().stones<150)}</div>
-        ${p.evo?'':'<p class="hint">满 5 级，用 3 枚'+core+'与 150 灵石进化，协战威力提升 60%。</p>'}</div>`:''}
+        ${p.evo?'':'<p class="hint">5 级进化 · '+core+' ×3 · 150 灵石 · 协战 +60%</p>'}</div>`:''}
       ${strip(...(w||p?[]:[['灵卵',a.eggs[i]]]),[core,count],['灵果',a.fruit],['灵草',a.herbs])}
-      ${p&&read().lv>=12?'<p class="jNote">灵果也能炼制御灵丹，满级灵宠仍可受益。'+btn('pillTab','前往丹房 ›','link',1)+'</p>':''}
+      ${p&&read().lv>=12?'<p class="jNote">'+btn('pillTab','炼制御灵丹 ›','link',1)+'</p>':''}
       `+(w?mountainPet(p):`${p?'<details class="petSource"><summary>捕捉灵卵 · '+G.zones[d.z].name+'</summary>':''}<div class="jBox petCapture"><div class="artHeading"><h4>捕捉灵卵</h4>${btn('zone',G.zones[d.z].name+' · 第 '+(G.zones[d.z].mobs.indexOf(d.mob)+1)+' 关 ›','link',d.z)}</div>
         <p>${core} ${n(count)} 枚 · ${after>=0?'捕捉后剩 '+n(after)+' 枚':'还差 '+n(-after)+' 枚'}</p>
         ${others.length?'<small>与'+others.join('、')+'共用'+core+'。</small>':''}
         ${gap?'<small>按捕捉后余额计算，铸造'+casting.gear.name+'还需 '+n(gap)+' 枚'+core+'。</small>':''}
         ${p&&!p.evo&&p.lv>=5&&count>=3&&after>=0&&after<3?'<small class="red">捕捉后精魄将不足以进化，请优先进化。</small>':''}
         <div class="actions">${action('capture','捕捉 · '+d.capture+' 枚精魄',i,false,after<0)}${p?'':action('hatch','孵化灵卵',i,true,!a.eggs[i]||!!a.hatch)}</div>
-        <small>每档首通必得精魄，重刷首领也有机会获得。</small>
       </div>${p?'</details>':''}`);
   }
   function compare(fresh=false){
@@ -420,7 +418,7 @@ window.YunJourney=function({G,wild,read,shortcuts=()=>({}),panel,btn,chip,icon,b
     }).join('');
     return `<div class="jBox artForms"><div class="artHeading"><h4>招式 · 三选一</h4><small>${level} 阶${lv!=null?' → '+(level+1)+' 阶':''} · ${a.spirits[i]?'已认主':'未认主'}</small></div>
       ${notice?'<small>'+notice+'</small>':''}${rows}
-      <small>切换免费，战斗中改选于下轮生效。</small>
+      <small>免费换式 · 下轮生效</small>
       <details class="studyHelp"><summary>十阶认主示例</summary>${X.forms[i].map(([title,desc])=>`<p><b>${title}</b>　${desc}</p>`).join('')}</details></div>`;
   }
   function spiritPanel(s,id){
@@ -461,7 +459,8 @@ window.YunJourney=function({G,wild,read,shortcuts=()=>({}),panel,btn,chip,icon,b
         <p>${effect(s,id,form)}</p>${id===3?'<small>'+soulGain(s,form)+'</small>':''}</div></div>
       ${owned?`<div class="artSwitch"><span>${status}</span>${switchBtn}</div>`:questCard(s,id,quests[id])}
       ${s.run?`<div class="artReturn">${pending!=null&&!queued?action('cancelSwap','取消预约',pending):''}${btn('adventure','返回战斗','link')}</div>`:''}
-      ${owned?spiritPanel(s,id):''}${id===5&&owned?shadows(a):''}${bookForms(s,id)}`;
+      ${owned?spiritPanel(s,id):''}${id===5&&owned?shadows(a):''}${owned?bookForms(s,id):
+        '<details class="moreInfo" data-fold="forms-'+id+'"><summary>招式预览</summary>'+bookForms(s,id)+'</details>'}`;
   }
   function cultivation(s){
     const a=s.paths,l=a.artLv,cap=R.limit(s.lv).art,supply=X.temperQuote(a),count=X.spiritCount(a),need=X.artNeed(l);
@@ -1012,8 +1011,7 @@ window.YunJourney=function({G,wild,read,shortcuts=()=>({}),panel,btn,chip,icon,b
   const pendingCases=v=>v.cases.filter(c=>c.choice<0).length;
   function courtEntry(s){
     const v=C.view(s),j=v.home,waiting=pendingCases(v);
-    const status=j<0?'散修亦可营造五宗、经商、参与公议。':nearGates(j).map(k=>C.gates[k]).join(' · ')+
-      '　连续主理两处不同关口可收到「'+C.links[j]+'」来信。';
+    const status=j<0?'散修 · 五宗共建':nearGates(j).map(k=>C.gates[k]).join(' · ');
     return `<section class="jBox courtEntry"><div class="artHeading"><h4>七关风云</h4>${btn('atlas','前往山河图','link',-2)}</div>
       <small>${status}</small><div class="courtLine"><b>${j<0?'五宗共建 · '+v.style.filter(r=>r>=0).length+'/7 处地标':hallStatus(v,j)+' · '+stateTitle(v,j)}</b>${go(11,'五宗经营 ›','btn smallbtn primary')}</div>
       ${waiting?btn('x-courtInbox',waiting+' 封公文待议 ›','link'):''}
@@ -1059,9 +1057,6 @@ window.YunJourney=function({G,wild,read,shortcuts=()=>({}),panel,btn,chip,icon,b
       <section class="jBox"><div class="courtLine"><h4>永久营造</h4><b>${v.points[j]}/8 格 · 经办 ${v.used[j]}/3 关</b></div>
         ${bar(v.points[j],8)}<small>${progress}。</small>
         <div class="courtRoads">${near.map(k=>`<div>${toPass(k)}<b>${flagText(k)}</b><small>${v.style[k]<0?'未建':C.marks[k]}${home&&p.wish===k?' · 愿':''}</small></div>`).join('')}</div>
-        <details class="moreInfo" data-fold="gates-${j}"><summary>开市与三关鼎盛</summary>
-          <p>每车为承运宗门积 1 格，换旗、转宗均保留。</p><p>最近两单驻旗，同关取最新。二级起，两关开市。</p>
-          <p>执事可留守一关，长老还可联保一关。身为本门执事或以上，交付后三处齐备即三关鼎盛。</p></details>
         <div class="courtLine">${home?btn('x-courtTab','管理职权 ›','link',1):go(7,'宗门事务 ›')}${btn('atlas','查看关口 ›','link',-2)}</div>
       </section>${courtService(s,v,j)}`;
   }
@@ -1079,7 +1074,7 @@ window.YunJourney=function({G,wild,read,shortcuts=()=>({}),panel,btn,chip,icon,b
   }
   function courtService(s,v,j){
     const title=['剑廊 · 功法研习','义诊堂 · 丹方备草','百工坊 · 神装备料','双灯塔 · 今日海讯','铜雀坊 · 洗练估价'][j];
-    if(!v.markets[j])return `<section class="jBox"><h4>${towns[j]} · 休市</h4><small>二级山门与两处有效关旗齐备后，开放${title}，派车可调一车本地货。</small></section>`;
+    if(!v.markets[j])return `<section class="jBox"><h4>${towns[j]} · 休市</h4><small>${title} · 需二级山门、两面关旗</small></section>`;
     let details='',links='';
     if(j===0){
       details=G.schoolArts[j].map(sp=>`<div class="courtLine"><b>${sp.name}</b><span>${s.known[sp.id]?'已学 '+s.known[sp.id]+' 重':G.studyLock(s,sp)?G.rank(sp.lv)+' · '+X.ranks[sp.rank]:j===v.home?'可研习':'拜师后研习'}</span></div>`).join('');
@@ -1125,27 +1120,27 @@ window.YunJourney=function({G,wild,read,shortcuts=()=>({}),panel,btn,chip,icon,b
     const posts=C.sides.flatMap((pair,k)=>!pair.includes(j)&&v.style[k]>=0?[k]:[]);
     return (j<0?`<div class="courtReport">散修可参与营造与公议。${btn('sect','前往拜师 ›','link')}</div>`:
       `<div class="courtReport">${G.schools[j].name} · ${X.ranks[rank]}　${hallStatus(v,j)}　${go(7,'查看晋升 ›')}</div>`)+
-      '<p class="jNote">设置免费，按宗门保留。在途货物、时长、借道与联保按接单时的约定结算。</p>'+
-      block(0,0,'立愿与题匾','立愿后问路优先前往该关。参与营造后，可到题匾页指定常展样式。',
+      '<p class="jNote">免费调整 · 在途委托不变</p>'+
+      block(0,0,'立愿与题匾','问路优先此关',
         ()=>nearGates(j).map(pass).join('')+pick('wish',-1,'不立愿'))+
-      block(1,1,'定分堂','本门承运时，货栈可换一车副货'+(j>=0?'（'+alt[j]+'）':'')+'，义驿将工期缩至 60 分钟。三级兼得。',
+      block(1,1,'定分堂','货栈换一车'+(j>=0?'（'+alt[j]+'）':'')+' · 义驿 60 分钟',
         ()=>tier===3?'<b>已开府 · 货栈与义驿同时生效</b>':pick('fast',0,'货栈')+pick('fast',1,'义驿'))+
-      block(2,1,'借道','本门承运时，可在派车前改用另一处邻关的快捷条件。只取一项，挂机仍可交付。',
+      block(2,1,'借道','改用邻关的提前交付条件',
         ()=>btn('atlas','派车时选借道 ›','link',-2))+
-      block(3,2,'留守','自动在退出最近两单的一处本门主理关留旗。关闭会撤回现有守队，重开须等下次轮换。',
+      block(3,2,'留守','保留一面主理旗。撤回后须等下次轮换。',
         ()=>pick('guard',1,'自动留守')+pick('guard',0,'撤回守队'))+
-      block(4,2,'联保','本门共管时可署名。有本门主理旗时，至多一处联保计入势力。联保不计独办旧闻，也不能留守。',
+      block(4,2,'联保','有主理旗时，共管关可计一处',
         ()=>pick('sign',1,'自动签约')+pick('sign',0,'不签联保'))+
-      block(5,1,'任掌事','首位门人重守成，提醒将退的旗。次位重行旅，推荐未收旧事。只负责呈报，不占随行位。',
+      block(5,1,'任掌事','首位报退旗，次位报旧闻',
         ()=>pick('chief',-1,'执事代笔')+chief(2*j)+chief(2*j+1))+
-      block(5,3,'外埠分舵','任选一处已建地标的非邻关。途经该关时，即使休市也可将一车调为本门货。',
+      block(5,3,'外埠分舵','休市也可调一车本门货',
         ()=>posts.length?posts.map(k=>pick('post',k,C.gates[k])).join('')+pick('post',-1,'不设舵'):btn('atlas','尚无外埠地标，前往派车 ›','link',-2));
   }
   function courtPlaques(s,v){
     const pavilion=!!(s.caravan?.links&32);
     return `<section class="jBox"><div class="courtLine"><h4>栖云峰 · 议事亭</h4><b>${pavilion?'已落成':'待建'}</b></div>
       <small>连续两单在不同关口共管，解锁「五宗会谈」。此后公议可改选，共管时可调一车公货。</small></section>
-      <p class="jNote">首次交付建地标，默认随新结局更新。${v.home<0?'拜入宗门，参与营造后可题匾。':'本门经办过的关口可题匾，指定常展后仅在改题时更换。'}</p>`+
+      <p class="jNote">${v.home<0?'拜入宗门后可题匾':'本门经办的关口可题匾'}</p>`+
       C.marks.map((mark,k)=>{
         const names=inscriptions[k],collected=names.flatMap((_,r)=>ownsRoute(s,k,r)?[r]:[]);
         const authorized=s.clears[0]&&C.sides[k].includes(v.home)&&collected.some(route=>C.pair({gate:k,route}).includes(v.home));
@@ -1158,7 +1153,7 @@ window.YunJourney=function({G,wild,read,shortcuts=()=>({}),panel,btn,chip,icon,b
   function courtCases(s,v){
     const change=!!(s.caravan?.links&32);
     return `<div class="courtReport">已交付 ${v.count} 单 · 再交付 ${4-v.count%4} 单可议事</div>
-      <p class="jNote">每四单收到一封公文，议事只决定故事走向，不扣物资。${change?'议事亭已落成，可重议。':'落成议事亭后可改选。'}</p>`+
+      <p class="jNote">议事不扣物资 · ${change?'可重议':'建成议事亭后可改选'}</p>`+
       v.cases.slice().reverse().map(({school:i,open,choice})=>{
         const [title,story,...choices]=edicts[i];
         return `<section class="jBox"><div class="courtLine"><h4>${towns[i]} · ${title}</h4><b>${choice<0?'待议':'已议'}</b></div>
@@ -1166,7 +1161,7 @@ window.YunJourney=function({G,wild,read,shortcuts=()=>({}),panel,btn,chip,icon,b
           <p class="courtStory">${story}</p><div class="courtPick">${choices.map(([text],id)=>courtButton('case',i*2+id,text,id===choice,!s.clears[0]||choice>=0&&!change)).join('')}</div>
           ${choice<0?'':'<div class="courtReport">'+choices[choice][1]+'</div>'}
           ${i===2&&choice===1&&wild?.alert()?btn('wild','查看来信 ›','link'):''}</section>`;
-      }).join('')+(v.cases.length?'':'<div class="jBox">驿案暂空。完成两处不同关口的连续独办，让当地人有机会递来公文。'+btn('atlas','前往七关 ›','link',-2)+'</div>');
+      }).join('')+(v.cases.length?'':'<div class="jBox">暂无公文　'+btn('atlas','前往七关 ›','link',-2)+'</div>');
   }
   function schools(){
     const a=x(),s=read(),j=s.sect;
@@ -1181,7 +1176,7 @@ window.YunJourney=function({G,wild,read,shortcuts=()=>({}),panel,btn,chip,icon,b
       ${r===5?'<p>你已执掌宗门。</p>':bar(a.merit[j],X.rankCost[next])+`<p>晋升${X.ranks[next]}需 ${G.rank(X.rankLevel[next])}，消耗 ${X.rankCost[next]} 贡献。</p>${action('promote','晋升',0,true)}`}</div>
       <h4 class="jSection">捐献丹药</h4><small>每组 5 枚同种丹药，换取 10 贡献。</small>
       <div class="jChoices">${G.pills.map((p,i)=>action('donate',p.name+' ×'+n(s.pills[i]),i,false,s.pills[i]<5)).join('')}</div>
-      <h4 class="jSection">功勋阁</h4><p class="jNote">可批量兑换，默认预留下次晋升所需贡献。各宗的灵石限购次数共用，北京时间零点刷新。</p>
+      <h4 class="jSection">功勋阁</h4>
       ${[3,4,2,1,0].map(i=>{
         const q=X.sectQuote(s,'exchange',i,false);
         return row(q.limit?icon(1):tile([5,7,10,0,12][i]),q.name+' ×'+n(q.amount),'每组 '+q.cost+' 贡献'+(q.limit?' · 今日余 '+q.left+'/'+q.limit+' 次':''),

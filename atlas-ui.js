@@ -487,7 +487,7 @@ function orderFields(p){
  const guard=post&&p.reassign>=0?field('guard','留守',[{id:p.reassign,label:'改派至'+C.gates[p.reassign]}],'继续驻守'+C.gates[post.gate],dispatchView.guard):'';
  if(!swap&&!borrow&&!guard)return '';
  return '<details class="arrange" data-section="options"><summary>'+[swap?'调货':'',borrow?'借道':'',guard?'改派守队':''].filter(Boolean).join('、')+
-   ' · '+(p.order.swap>=0||p.order.borrow>=0||dispatchView.guard>=0?'已调整':'按原单')+'</summary>'+swap+borrow+guard+'<small>最多换一车。调货不改营造与关旗，借道仅替换快捷条件。</small></details>';
+   ' · '+(p.order.swap>=0||p.order.borrow>=0||dispatchView.guard>=0?'已调整':'按原单')+'</summary>'+swap+borrow+guard+'<small>最多调一车 · 关旗归属不变</small></details>';
 }
 function changes(p){
  const {before:b,after:v,order:o}=p;
@@ -539,7 +539,7 @@ function orderPage(){
    const mins=Math.floor(a.ms/C.minute),limit=duration(a);
    return body+'<p>'+groupName(a)+' · '+routeOf(a)[0]+'</p><div class="dispatchPaper"><strong>两车在途　'+mins+' / '+limit+' 分钟</strong>'+
     '<progress value="'+mins+'" max="'+limit+'"></progress><p>'+(mins<30?'满 30 分钟收到沿途线索。':'沿途线索　'+D.witness[gate][3])+'</p>'+
-    '<small>送达后自动入账　'+sumCargo(a)+'</small></div><p>正常挂机即可送达。快捷条件 · '+shortcutGoal(a)+'。</p>'+
+    '<small>送达后自动入账　'+sumCargo(a)+'</small></div><p>提前送达 · '+shortcutGoal(a)+'。</p>'+
     '<div class="orderActions">'+shortcuts(via(a))+btn('推演下周','simulate')+'</div>';
  }
  if(!sim&&done){
@@ -560,8 +560,8 @@ function orderPage(){
  body+='<div class="orderOptions">'+choices+'</div><div class="shipment"><strong>'+way[1]+'</strong><p>'+C.manifest(p.goods)+'</p></div>'+
   orderFields(p);
  const effect=changes(p);
- const hint=!s.clears[0]?'首通青竹林后可派车。':a?'有一支车队在途，送达后再查看。':
-   !C.available(s)?'本周已办成，周一零点再来。':'每周一单 · 挂机 '+duration(p.order)+' 分钟，或'+shortcutGoal(p.order)+'。';
+ const hint=!s.clears[0]?'首通青竹林后可派车。':a?'车队在途':
+   !C.available(s)?'本周已办 · 周一更新':'每周一单 · 挂机 '+duration(p.order)+' 分钟，或'+shortcutGoal(p.order)+'。';
  if(!sim)body+='<small>'+hint+'</small><div class="orderActions">'+btn('试推演','tryOrder')+
    (C.available(s)?btn('派出两车','review',0,'hot'):a?btn('查看在途','dispatch',a.gate,'hot'):
     !s.clears[0]?action('zone',0,'查看青竹林','hot'):btn('查看已办','dispatch',last.gate,'hot'))+'</div>'+
@@ -569,7 +569,7 @@ function orderPage(){
  body+='<details data-section="tale"><summary>关口故事与传书</summary>'+travelPair(gate)+'</details>';
  if(sim)return body+effect+outcome(o,prior)+'<div class="orderActions">'+btn('推演下一周 · '+C.gates[way[3]],'simulate',0,'hot')+'</div>';
  const link=C.link(last,o);
- if(link>=0)body+='<div class="thread">办成可收商路来信 · '+C.links[link]+'</div>';
+ if(link>=0)body+='<div class="thread">商路有信</div>';
  return body;
 }
 
@@ -579,7 +579,7 @@ function renderOrder(reset=true){
  $('orderTitle').textContent=v.sim?'七关推演':'七关风云';
  $('oldNews').hidden=v.sim||v.stage==='confirm'||v.stage==='news';
  $('oldNews').textContent=v.stage==='old'?'返回委托':'七关旧闻';
- orders.innerHTML=orderPage()+(v.stage==='order'&&!v.sim?'<details data-section="rules"><summary>委托与商路规则</summary><p>北京时间周一零点开放一单。路上过周仍可办完，未接的名额不累积。挂机按实际修炼时间计算，离线上限 24 小时，战斗倍速不加快运送。</p><p>最近两次由同一宗主理不同关口可打通商路，两次共管不同关口可建议事亭。最近两单同关仅取新旗。山门二级起，两处有效关可开市，执事留守一处再连三关即鼎盛。长老联保至多计一关，需有本门主理。地标与旧闻永久保留。</p><p>道友同地时可当面听闻，离开后留信 72 小时。错过可用异地传书补读，未结识时由驿卒代转。地图委托不改变原有战斗规则和次数。</p>'+manage()+'</details>':'');
+ orders.innerHTML=orderPage()+(v.stage==='order'&&!v.sim?'<div class="orderActions">'+action('guide','passes','七关玩法')+manage()+'</div>':'');
  for(const el of orders.querySelectorAll('details[data-section]'))el.open=expanded.includes(el.dataset.section);
  orders.scrollTop=reset?0:sc;
 }

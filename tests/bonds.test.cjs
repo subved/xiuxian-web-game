@@ -208,6 +208,7 @@ test('离线报告只展示实际收益和必要提醒，玩法说明可查看�
     click('#popup [data-a="close"]');click('#app [data-a="settings"]');
     assert.doesNotMatch(popup.textContent,/离线最多结算/);
     click('#popup [data-a="guide"]');
+    click('#popup [data-a=guide][data-id=idle]');
     assert.ok(popup.textContent.includes('当前为 '+speed+' 倍连战'));
     assert.match(popup.textContent,/固定 1 倍速。洞府、秘境与静修每次离线最多结算 24 小时/);
   }
@@ -225,6 +226,7 @@ test('没有连战时离线静修也不重复提示，玩法说明仍可查看�
   assert.doesNotMatch(popup.textContent,/恢复|秘境在线|倍速|离线最多结算/);
   click('#popup [data-a="close"]');click('#app [data-a="settings"]');click('#popup [data-a="guide"]');
   assert.match(popup.textContent,/挂机与离线收益/);
+  click('#popup [data-a=guide][data-id=idle]');
   assert.match(popup.textContent,/固定 1 倍速。洞府、秘境与静修每次离线最多结算 24 小时/);
   assert.doesNotMatch(popup.textContent,/当前为 [13] 倍连战/);
 });

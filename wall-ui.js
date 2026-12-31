@@ -70,17 +70,12 @@ window.YunWallUI=function({G,raidShell,read,btn,notify,safe,n,save,fxPrefs,wallA
   const passRecord=(w,i)=>w.slain&(1<<i)?'斩帅':i<w.cleared?'守成':i===w.open?'待守':'未开';
   const scoreTitle=w=>w.gateBest>=0?passes[w.gateBest]+' · ':'';
   function rules(w){
-    return `<details class="wcBook"><summary>守城规则与每周奖励</summary>
-      <p>守住一关即可前往下一关。关隘永久开放，敌军强度按关固定。第 6 轮妖帅出战，第 7、10 轮若存活便震城。撑过 12 轮或提前斩帅即可取胜，城防耗尽则失守。</p>
-      <p>本关建议五人同达${realm(w.gate)}，主角穿${gearHint(w.gate)}。可从${G.zones[w.gate+3].name}获取神装。人数与装备仅供参考，带一名挚友即可挑战。</p>
-      <p>留守队伍决定城墙耐久与城甲。城甲可减轻轰击，耐久条按百分比显示。主角与队友的境界、装备和功法在每次开战时重新计算。</p>
-      <p>点队友头像派出至多两名奇兵，再点可撤回。夺营当轮即可调转兵器。「夺营即返」会在次轮归队，「连破两营」会带着伤势和技能冷却转攻另一营。最迟第 9 轮归队。合击双方需在同一战场。</p>
-      <p>每截杀一名妖兵或一头冲城兽蓄一剑，最多二十剑。剑阵每轮至多发动一次，消耗后可再蓄。第 5 轮由${safe(w.aid)||'巡关剑士'}援战。出师妖王可带弟子来援，不占队伍位置。</p>
-      <p>次营守将气血为首营的 ${B.siegeMoon.second} 倍。第 ${B.siegeMoon.turns.join('、')} 轮妖帅在场时，未夺的每座敌营都会开炮。先判夺营和斩帅，再判轰城。</p>
+    return `<details class="wcBook"><summary>本关奖励与已领明细</summary>
+      <p>推荐神装 · ${G.zones[w.gate+3].name}　援军 · ${safe(w.aid)||'巡关剑士'}</p>
       <table><caption>${passes[w.gate]} · 每周累计奖励</caption><thead><tr><th>战果</th>${resources.map(x=>'<th>'+x+'</th>').join('')}</tr></thead>
       <tbody>${ranks.slice(1).map((k,i)=>`<tr><td>${k}</td>${B.wallPrize(w.gate,i+1).map(v=>'<td>'+v+'</td>').join('')}</tr>`).join('')}
       <tr><th>本周已领</th>${w.weekLoot.map(v=>'<td>'+v+'</td>').join('')}</tr></tbody></table>
-      <p>撑过第 4 轮即获首档。七关共用周奖，各项只补最高差额。每关首次守住解锁名剑，首次斩帅另得 ${B.wallFirstKill} 灵果，均限一次。七关全部斩帅再得「${blades[7].name}」。</p>
+      <p>七关共用周奖 · 只补差额</p>
     </details>`;
   }
   function gateMap(w){
@@ -114,10 +109,10 @@ window.YunWallUI=function({G,raidShell,read,btn,notify,safe,n,save,fxPrefs,wallA
     m.rank===2?'守至天明 · 妖帅余 '+m.hp+'%':'第 '+m.turn+' 轮失守';
   function routeHint(w){
     if(w.block)return w.block;
-    if(!w.out.length)return '两营将齐射。'+(w.array===1?'留足五剑，结幕护城。':'可用天地剑幕减轻城伤。');
+    if(!w.out.length)return '两营齐射 · '+(w.array===1?'五剑结幕':'天地剑幕可减伤');
     const first=camps[w.aim];
-    if(w.chain)return '先夺'+first+'，再攻'+camps[1-w.aim]+'。次营守将气血 ×'+B.siegeMoon.second+'。';
-    return '夺下'+first+'后次轮回城。'+camps[1-w.aim]+'仍会轰城。';
+    if(w.chain)return '先夺'+first+' · 再攻'+camps[1-w.aim]+' · 次营气血 ×'+B.siegeMoon.second;
+    return '次轮回城 · '+camps[1-w.aim]+'仍会轰城';
   }
   function deployment(w,p){
     const sortie=w.out.length;
@@ -137,7 +132,7 @@ window.YunWallUI=function({G,raidShell,read,btn,notify,safe,n,save,fxPrefs,wallA
           <div class="wcRoute wcArrays" role="group" aria-label="守城剑阵">
             ${arrays.map((title,i)=>choice('array',i,i===w.array,title)).join('')}
           </div>
-          <div class="wcArrayNote">${arrayRules[w.array]} · 可重复发动</div>
+          <div class="wcArrayNote">${arrayRules[w.array]}</div>
           <div class="wcLeader"><b>主角</b><div class="wcRoute" role="group" aria-label="主角战术">
             ${choice('hero',1,w.heroPlan===1,'先清小怪')}${choice('hero',0,w.heroPlan===0,'集火妖帅')}
           </div></div>
@@ -163,7 +158,7 @@ window.YunWallUI=function({G,raidShell,read,btn,notify,safe,n,save,fxPrefs,wallA
     const extra=Math.max(0,B.wallPrize(w.gate,3)[0]-w.weekLoot[0]);
     const reward=(extra?'本关周奖还可领 '+extra+' 灵果':'本关灵果周奖已满')+(w.slain&(1<<w.gate)?'':' · 首斩另得 '+B.wallFirstKill);
     const action=w.locked?'':!p.length?act('team','邀请道友','yBtn main'):w.block?act('resume','返回当前组队战','yBtn main'):
-      act('start','出阵 · 全程自动','yBtn main');
+      act('start','出阵','yBtn main');
     return `<div class="wcSetup wcNight wcMarch">
       ${banner(title,tag,moonRule)}
       ${gateMap(w)}

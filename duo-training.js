@@ -327,10 +327,10 @@ function schedule(s,b,c){
           tray(directions.map((x,d)=>act('direction',x,d,d===p.dir?'sel':'')).join(''))+
           tray(act('first','下站优先',i,'',b.queue.length===1)+act('weapon','看神兵',i)+act('remove','撤下',i,'warn')):'');
     }).join('')+
-    (!b.queue.length?tip('最多三人轮值，每四小时一站。每人走满三站写成一卷，合计五卷添一段绘卷。'):'')+
-    (extra.length?row(extra.map(i=>owners[i]).join('、'),b.queue.length?'只补空位，保留现有安排':'优先安排健康、好感高的道友',
+    (!b.queue.length?tip('至多 3 人 · 4 小时一站 · 3 站成卷'):'')+
+    (extra.length?row(extra.map(i=>owners[i]).join('、'),b.queue.length?'补位人选':'推荐轮值',
       act('fill',b.queue.length?'补齐空位':'一键安排',0,'main')):'')+
-    (!all.length?tip('先去仙缘结识一位道友。首通青竹林可救下许青筠。'):''));
+    (!all.length?tip('先结识一位道友'):''));
   if(ready&&all.some(i=>!b.queue.includes(i)))html+=drawer('add','手动添加 · '+b.queue.length+' / 3',
     tray(all.filter(i=>!b.queue.includes(i)).map(i=>act('add',owners[i]+(s.duo?.follower===i?' · 随行暂停':''),i)).join('')));
   if(b.notes.length){
@@ -340,8 +340,7 @@ function schedule(s,b,c){
   return html+drawer('rules','轮值设置 · '+(b.whole?'整趟轮换':'逐站轮换'),
     tray(act('mode','逐站轮换',0,b.whole?'':'sel')+act('mode','整趟轮换',1,b.whole?'sel':''))+
     tray(act('wait','替班一天',0,b.week?'':'sel')+act('wait','等七日再卧读',1,b.week?'sel':''))+
-    tip('有人新伤，健康道友先替班 '+(b.week?168:24)+' 个有效小时。无人可替时立即卧读。带伤交卷前多用一站校卷，每卷只校一次。')+
-    tip('离线每次最多 24 小时。随行时暂停独行，撤下保留本人进度。无需消耗丹药，也不会自动疗伤。'));
+    tip('负伤替班 · '+(b.week?168:24)+' 小时'));
 }
 function arms(s,b,c){
   const {act,card,heading,bar,tip,row,tray,thumb}=c;
@@ -367,9 +366,9 @@ function arms(s,b,c){
     (metNow?tray(act('atlas','查看心愿',i)+(follower===i?act('unfollow','结束随行',i):act('follow',follower<0?'邀请随行':'换为随行',i))):'')+
     tip(zones[w.zone]+' · '+w.skill+'　'+w.wish+'，'+w.choices.join('或')+'。'))+
     drawer('stages','神兵事迹 · '+w.stage+' / 5 阶',
-      tip('四阶可免费择道，第二站保留一张分支候选。五阶可在第九站换入同系觉醒。')+(w.stage<4?tray(lines):'')+
+      (w.stage<4?tray(lines):'')+
       evidence.map(([ok,text],j)=>row((ok?'✓ ':'')+stages[j+1],text)).join('')+
-      tip('沿用仙缘赠装，好感 200 后每天每人可收一件。凡、良、珍升 1 级，玄、仙升 2 级，最高 10 级。赠出会消耗装备。'))+
+      tip('好感 200 · 每日一件 · 赠出消耗装备'))+
     (metNow?drawer('story','个人行记 · '+finished.length+' / 5 路',
       tip(finished.join(' · ')||'独立历练成卷后，在这里记下来历。')+
       (finished.length>=3?tip('「我也有办法。若在'+zones[w.zone]+'问不到路，不如先去'+w.choices[0]+'。」'):'')+
@@ -404,7 +403,7 @@ function mail(s,b,c){
   }).join('');
   const pending=messages.filter(([r])=>!r),sent=messages.filter(([r])=>r);
   const incoming=pending.length?heading('待回信 · '+pending.length+' 封')+pending[0][1]:
-    tip(messages.length?'来信已回完。':'第二站有机会收到新故事，连续四次落空后，下次有合适故事必定遇见。');
+    tip(messages.length?'来信已回完。':'静候来信');
   return incoming+(pending.length>1?drawer('waiting','其他来信',pending.slice(1).map(x=>x[1]).join('')):'')+
     (c.bridgeLetter?.(s)||'')+
     (sent.length?drawer('past','旧回信 · '+sent.length+' 封',sent.map(x=>x[1]).join('')):'')+
@@ -468,7 +467,7 @@ function album(s,b,c){
   const drawn=illustrated(s,b),scenes=Math.floor(drawn/4),waiting=b.authors.length-drawn;
   const main=card(heading('共绘十境','<b>'+b.total+' 卷</b>')+bar((b.total%5)*20)+
     tip(drawn+' / 80 段 · '+scenes+' / 20 景'+(waiting?' · '+waiting+' 段待开图补画':'')+'<br>再得 '+(5-b.total%5)+' 卷'+(drawn<80?'添一段，四段成景。':'添一局旧战例。')));
-  if(!drawn)return main+card(heading('第一景 · 青竹林浅滩')+tip('每满五卷，由交来这一卷的道友落款。每段附一道往年战题，愿意时再猜。'));
+  if(!drawn)return main+card(heading('第一景 · 青竹林浅滩')+tip('五卷落款，留下一道战题。'));
   const t=selected(b,drawn),k=t>>2,filled=Math.min(4,drawn-k*4);
   const art='<div style="'+scenery(k,c)+'"><b style="font:600 1.25rem var(--serif)">'+picture(k)+'</b><br>第 '+(t%4+1)+' 段 · '+owners[b.authors[t]]+' 落款</div>';
   return main+art+(filled===4?tray(act('hang',b.hung===k?'收起画卷':'挂在仙府',k)):'')+tray(chapters.slice(0,filled).map((name,j)=>act('page',name,k*4+j,t%4===j?'sel':'')).join(''))+

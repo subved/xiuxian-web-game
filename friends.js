@@ -769,7 +769,7 @@ function create({G,read,travelPanel,travelScene,markSection,allyNeeds,btn,popup,
     const b=data(),s=read(),m=partner();
     const souvenir=G.Atlas?.estate?.(s);
     const keepsake=(souvenir?card(row('十境旧物',souvenir,act('duo','地方志',2))):'')+(G.Training?.estate?.(s,{travelScene,thumb})||'');
-    if(!m)return keepsake+card(heading('仙府待归')+cg(eligible(2)?2:1)+tip('在道友档案中查看结缘条件。'+(eligible(B.bambooId)?'首通青竹林救出许青筠后，可直接与她结缘。':''))+
+    if(!m)return keepsake+card(heading('仙府待归')+cg(eligible(2)?2:1)+tip('结缘后入住')+
       act('page','前往仙缘录',0,'main'))+afterlife();
     const i=m.id,r=N[i],days=Math.max(0,B.today(s.clock)-B.today(m.wedding));
     const list=B.visiblePartners(s),pos=list.indexOf(m),count=list.length;
@@ -791,9 +791,9 @@ function create({G,read,travelPanel,travelScene,markSection,allyNeeds,btn,popup,
   }
   function afterlife(){
     const b=data(),next=B.flyingPartner(b);
-    const companion=!b.ascend&&next>=0?' 同行者为'+N[next].name+'。':'';
-    return heading('云外仙途')+card(row('一 · 叩问仙门','渡劫九重，击败至少一位世界首领，且有一名完成传记的满好感同伴。'+companion,act('ascend',b.ascend?'已叩门':'叩仙门',0,'',!!b.ascend))+
-       (b.ascend?row('二 · 与'+N[b.flying].name+'同行','击败混沌天龙后登临仙庭，解锁仙界后日谈。',act('ascend',b.ascend===2?'已飞升':eligible(b.flying)?'携手飞升':'结伴飞升',1,'main',b.ascend===2)):'')+
+    const companion=!b.ascend&&next>=0?' · '+N[next].name+'同行':'';
+    return heading('云外仙途')+card(row('一 · 叩问仙门','渡劫九重 · 首领首胜 · 一名满好感且传记圆满的同伴'+companion,act('ascend',b.ascend?'已叩门':'叩仙门',0,'',!!b.ascend))+
+       (b.ascend?row('二 · 与'+N[b.flying].name+'同行','击败混沌天龙',act('ascend',b.ascend===2?'已飞升':eligible(b.flying)?'携手飞升':'结伴飞升',1,'main',b.ascend===2)):'')+
        (b.ascend===2?row('仙界 · 云外来客','司命与云梦瑶在云阶尽头相迎。',act('epilogue','重温')):''));
   }
   // Selection is presentation state. An active raid keeps its own frozen lineup.
@@ -962,7 +962,7 @@ function create({G,read,travelPanel,travelScene,markSection,allyNeeds,btn,popup,
       return row(thumb(r.id)+r.name+' · '+B.roles[r.role],ok?r.skill+' · '+heritageName(r.id):'好感 '+p.points+'/200 · 已读 '+p.chapter+' 章',action);
     }).join('');
     const candidates=available.filter(ready),others=available.filter(r=>!ready(r));
-    const requirements=tip('好感达到 200 并读完传记第三章即可入队。各组队玩法共用阵容，下场生效。');
+    const requirements=tip('好感 200 · 传记第三章 · 下场生效');
     const visits=requirements+rows(others,false);
     open(replacing?'替换'+N[replacingMember].name:'邀请道友',
       (candidates.length?rows(candidates,true)+(others.length?
@@ -1007,7 +1007,7 @@ function create({G,read,travelPanel,travelScene,markSection,allyNeeds,btn,popup,
       heading('传承功法','<b>三选一 · 免费切换</b>')+
       (pending?tip('好感恢复到 '+B.companionUnlock[p.choice]+' 时会自动换回「'+B.companionInfo(G,i,p.choice).name+'」。重新装配可取消。'):'')+
       options+
-      tip('每轮自动出手一次。专属优先，冷却中可用传承。切换功法从下一场生效。')+
+      tip('切换后下场生效')+
       tray(act('upgrade',data().party.includes(i)?'培养与战术':'培养道友',i)+act('close','完成',0,'main'))+'</section>');
   }
   function partyPreview(before,after){
@@ -2202,7 +2202,7 @@ function create({G,read,travelPanel,travelScene,markSection,allyNeeds,btn,popup,
     const body=[album,mail,estate,alliance,world,profile,null,arena,starHunt,partyHub,
       ()=>wall?.render()??tip('守城画卷尚未载入，请刷新页面。'),
       ()=>duo?.render()??tip('行卷尚未载入，请刷新页面。')][page]();
-    const topic=['bonds','bonds','partner','party','boss',tab===3?'partner':'bonds',null,null,'hunt','party','wall','duo'][page];
+    const topic=['bonds','bonds','partner','party','boss',tab===3?'partner':'bonds',null,null,'hunt','party','wall',duo?.topic?.()||'duo'][page];
     const full=page===7&&raidStage(m)||page===10&&wall?.presenting()||page===11&&duo?.presenting();
     if(page===7&&stage)leave();
     box.classList.toggle('yBossScreen',full);

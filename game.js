@@ -623,7 +623,7 @@ function panel(title,inner,extra='',topic='',left='',back=''){
   if(atlasTrail?.role===s&&view!=='atlas'&&!left&&view!=='zones'&&view!=='travel'){
     back=btn('atlasResume','‹ 山河图','partyBack atlasReturn');
   }
-  const help=topic?`<button class="panelHelp" data-a="guide" data-id="${topic}" aria-label="${title}玩法介绍">${ico('log')}玩法</button>`:left;
+  const help=topic?`<button class="panelHelp" data-a="guide" data-id="${topic==='index'?'':topic}" aria-label="${title}玩法介绍">${ico('log')}玩法</button>`:left;
   return `<div class="panelTitle${back?' hasPartyBack':''}">${back}${help}<span class="orn"></span><h2>${title}</h2><span class="orn mirror"></span><button aria-label="回到洞府" class="cross" data-a="home">${ico('close')}</button></div><div class="content ${extra}">${inner}</div>`;
 }
 // The map, party lobby and social album have independent destinations.
@@ -682,7 +682,7 @@ let taskGroup=0,taskReturn=null;
 const tasks=()=>window.YunTasks({G,s,btn,icon,n});
 function showTask(back=null){
   popup('仙途指引',`<section id="questFocus" class="questFocus" aria-live="polite"></section>
-    <div class="lessonHeading">${btn('log','修行纪事','link')}${btn('guide','全部玩法 ›','link','idle')}</div>
+    <div class="lessonHeading">${btn('log','修行纪事','link')}${btn('guide','全部玩法 ›','link')}</div>
     <details id="handbook"${back?.book||!G.missions[s.quest]?' open':''}><summary>修行手册</summary>
     <div class="guideTabs lessonTabs" role="group" aria-label="修行手册分类">${taskTabs.map((t,i)=>
       `<button data-a="taskTab" data-id="${i}" aria-pressed="${taskGroup===i}">${t}</button>`).join('')}</div>
@@ -1605,6 +1605,17 @@ function spellText(sp,sect=s.sect){
   if(sp.leech)parts.push('对灼烧中的敌人再回复 '+asPct(fx.leech)+' 气血');
   return parts.join('，')+'。';
 }
+function spellBrief(sp){
+  const fx=G.spellPreview(s,sp.id,s.sect);
+  const traits=[];
+  if(sp.heal||sp.leech)traits.push('回复');
+  if(sp.guard)traits.push('减伤');
+  if(sp.reflect)traits.push('反震');
+  if(sp.stun)traits.push('定身');
+  if(sp.burn)traits.push('灼烧');
+  if(sp.kindle)traits.push('引燃');
+  return ['伤害 '+asPct(1+fx.mul),'冷却 '+sp.cd+' 轮',...traits].map(t=>'<span>'+t+'</span>').join('');
+}
 function nextSpellText(sp,rank){
   const now=G.spellPreview(s,sp.id,s.sect,rank);
   const fx=G.spellPreview(s,sp.id,s.sect,rank+1);
@@ -1800,7 +1811,12 @@ function skills(){
       const note=s.active.length===1&&!active?G.resonance([s.active[0],id]).name:'';
       return `<div class="spell${active?' equippedArt':''}">${artIcon(sp)}<div class="spdesc">
         <h4>${sp.name}<small>${v?'第'+'一二三四五'[v-1]+'重':'未学'}${note?' · '+note:''}</small></h4>
-        ${!v&&lock?'<details class="skillMore" data-fold="art-'+id+'"><summary>招式详情</summary><p>'+spellText(sp)+'</p></details>':'<p>'+spellText(sp)+'</p>'}${current&&v&&v<5?'<small class="artReq">'+nextSpellText(sp,v)+'</small><small>精进另需心得 '+G.insightCost(s,id)+' · 持有 '+n(s.paths.wisdom)+'</small>':''}${sp.rank&&!v?`<small class="artReq">传承条件 · ${artRequirement(sp)}</small>`:''}</div>
+        <details class="skillMore" data-fold="art-${id}">
+          <summary>${!v&&lock?'招式详情':'<span class="spellBrief">'+spellBrief(sp)+'</span>'}</summary>
+          <p>${spellText(sp)}</p>
+          ${current&&v&&v<5?'<small class="artReq">'+nextSpellText(sp,v)+'</small>':''}
+        </details>
+        ${current&&v&&v<5?'<small>精进需心得 '+G.insightCost(s,id)+' · 持有 '+n(s.paths.wisdom)+'</small>':''}${sp.rank&&!v?`<small class="artReq">传承条件 · ${artRequirement(sp)}</small>`:''}</div>
         <div class="spBtns">${btn('fx-spell','演示','btn smallbtn',id)}${v?btn('skill',active?'卸下':'装配','btn smallbtn',id):''}${current?btn('learn',unlock,'btn smallbtn primary',id,!!lock||v===5):''}</div></div>`;
     }).join('')}</div>
     ${s.sect===1?'<p class="hint">已计入灵犀谷回复加成。</p>':''}`,'study','study');
@@ -2183,14 +2199,20 @@ function settings(){
     <footer class="creator">Creator  <strong>SubwayXX</strong></footer>`,'settings');
   if(returning)el.querySelector('[data-a='+returning+']')?.focus();
 }
-function guide(topic){
+function guide(topic,reading=!!topic){
   const switching=el.open&&modal==='guide';
   if(modal==='task')rememberTask();
   else if(!switching)taskReturn=null;
-  popup('玩法介绍',window.YunGuide({G,s,n},topic)+
-    `<div class="actions">${btn('realms','查看九境图')}${btn('close','知道了','btn primary')}</div>`,'guide');
+  const directory=btn('guideIndex','‹ 目录','panelHelp',topic);
+  const actions=reading?btn('close','返回游戏','btn primary'):btn('realms','查看九境图');
+  popup('玩法介绍',window.YunGuide({G,s,n},topic,reading)+
+    `<div class="actions">${taskReturn&&reading?btn('guideIndex','玩法目录','btn',topic):''}${actions}</div>`,'guide');
   if(taskReturn)taskBackButton();
-  if(switching)el.querySelector('.guideTabs [aria-pressed="true"]')?.focus({preventScroll:true});
+  else if(reading)el.querySelector('.popTitle').insertAdjacentHTML('afterbegin',directory);
+  if(switching){
+    const focus=reading?'.guideChapters summary':'.guideTabs [aria-pressed="true"]';
+    el.querySelector(focus)?.focus({preventScroll:true});
+  }
 }
 let pending=null;
 function recovery(){
@@ -2302,6 +2324,7 @@ function act(a,id,target){
     case 'supportAuthor':if(modal==='settings'||modal==='supportAuthor')supportAuthor();break;
     case 'loadReport':loadReport();break;
     case 'guide':guide(target.dataset.id);break;
+    case 'guideIndex':guide(target.dataset.id,false);break;
     case 'profile':showProfile();break;
     case 'collection':collection();break;
     case 'previewDecor':{
@@ -2715,7 +2738,7 @@ function update(offline=away){
 }
 // Time, loot and lifecycle checkpoints live in update/save. Only pure UI commands
 // may omit the second write. New actions are persistent by default.
-const browse=new Set(('atlas atlasRetry atlasResume recycle recycleRule oneRecycle home zones allRoutes travel adventure party journey bag spells pills sect close guide task taskTab taskList taskBack settings navMode releaseNotes supportAuthor loadReport profile aptInfo refine fateCancel realms road rates fx-forgeWin fx-forgeFail fx-forgeReady fx-forgeFull '+
+const browse=new Set(('atlas atlasRetry atlasResume recycle recycleRule oneRecycle home zones allRoutes travel adventure party journey bag spells pills sect close guide guideIndex task taskTab taskList taskBack settings navMode releaseNotes supportAuthor loadReport profile aptInfo refine fateCancel realms road rates fx-forgeWin fx-forgeFail fx-forgeReady fx-forgeFull '+
   'heartToggle heartPreview pillTab battleDoses askCraft x-askBrew x-attune x-exchange x-donate x-orderSize filter collection plans cores zone bagPage detail gearPlan vault relicGuide relicJump mode import export raw-main raw-back new-save '+
   'sealPick sealPickAgain fx-elements fx-artReplay fx-artSection fx-artPick '+
   'y-gallery y-enlarge y-browse y-whispers y-whisper y-whisperReply y-heart y-heartEnter y-heartChoice y-heartAgain y-read y-extra y-archive y-tab y-close y-intro y-introReply '+
@@ -2751,7 +2774,7 @@ document.addEventListener('click',evt=>{
   }
   update();if(replayQueue.length||b.disabled)return;
   if(b.closest('#nav')||view==='atlas'&&b.closest('.panelTitle'))atlasTrail=null;
-  else if(view==='atlas'&&evt.target===atlasHost&&atlas&&!['atlasRetry','atlasOrder'].includes(b.dataset.a))
+  else if(view==='atlas'&&evt.target===atlasHost&&atlas&&!['atlasRetry','atlasOrder','guide'].includes(b.dataset.a))
     atlasTrail={role:s,state:atlas.snapshot()};
   const shipment=s.caravan?.active,stars=s.caravan?.stars||0;
   const from=s.lv,gods=G.divineCount(s),pre=FX?.before(b.dataset.a);act(b.dataset.a,Number(b.dataset.id),b);

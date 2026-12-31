@@ -109,9 +109,8 @@ window.YunWildUI=function({G,read,panel,btn,icon,beast,popup,close,notify,safe,n
         ${first?`<div class="wGoal">${s.clears[0]?'已首通青竹林':'首通青竹林'}${s.clears[0]?'✓':btn('zones','去历练 ›','link')}</div>
           <div class="wGoal">${learned?'已学主动功法':'学一门主动功法'}${learned?'✓':btn(s.sect<0?'sect':'spells',s.sect<0?'去拜师 ›':'去学习 ›','link')}</div>`:''}
         ${progress(w.time,limit)}
-        <p>${first?'秘境历练满 30 分钟':w.dry===11?'下次必遇':'每 4 小时有 15% 机会遇见'}${remaining?'，还差 '+minutes(remaining):' · 已达成'}</p>
-        ${first?'':`<small>再历练 ${minutes(48*hour-w.dry*limit-w.time)}必遇一只小妖。</small>`}
-        <small>仅计秘境历练时间，离线有效，战斗倍速不影响进度。</small>
+        <p>${first?'秘境历练满 30 分钟':w.dry===11?'下次必遇':'山中寻踪'}${remaining?'，还差 '+minutes(remaining):' · 已达成'}</p>
+        ${first?'':`<small>最迟 ${minutes(48*hour-w.dry*limit-w.time)} 后相遇</small>`}
         <div class="wChoices">${btn('zones',s.run?'查看历练':'前往秘境','btn primary')}${old?act('pets','灵兽园'):''}</div>
       </section></div>`;
   }

@@ -409,10 +409,19 @@ dialog[data-page="guide"] .popbody{padding:14px clamp(12px,4vw,22px) 18px}
 .guideChapters summary{cursor:pointer;color:var(--pine);padding:11px 14px;font:600 1.06rem/1.45 var(--serif);letter-spacing:.045em}
 .guideChapters summary::marker{color:#997337;font-size:.88rem}
 .guideChapters details[open]{border-color:#a7bfb1}
-.guideChapters details[open] summary{background:#e4ede4;border-radius:7px 7px 0 0;border-bottom:1px solid var(--line2)}
+.guideChapters details[open]>summary{background:#e4ede4;border-radius:7px 7px 0 0;border-bottom:1px solid var(--line2)}
 .guideChapters p{padding:9px 0;margin:0 14px;font:.95rem/1.75 var(--sans)}
 .guideChapters p+p{border-top:1px dashed var(--line2)}
 .guideChapters b{color:var(--jade);margin-right:.65em;white-space:nowrap}
+.guideList{display:grid;margin-top:12px;background:#fffdf6bf;border:1px solid var(--line2);border-radius:9px;overflow:hidden}
+.guideList button{display:flex;align-items:center;justify-content:space-between;text-align:left;gap:8px;padding:12px 14px;min-height:48px;font:600 1.05rem/1.5 var(--serif);color:var(--pine)}
+.guideList button+button{border-top:1px solid var(--line2)}
+.guideList i{font:1.25rem/1 var(--sans);color:#92672f}
+.guideList button:is(:focus-visible,:hover){background:var(--wash)}
+.relatedGuide{margin-top:18px}
+.relatedGuide button{font-size:.96rem;padding-block:8px;min-height:42px}
+.guideChapters details.guideMore{border:0;border-top:1px solid var(--line2);border-radius:0;margin:0;background:none}
+.guideChapters .guideMore>summary{font-size:.98rem;background:none;border-radius:0}
 .guideChapters table{width:100%;border-collapse:collapse;text-align:center;font-size:clamp(.84rem,3.8vw,.95rem);font-variant-numeric:tabular-nums}
 .guideChapters th,.guideChapters td{padding:7px 2px;border-top:1px solid var(--line2)}
 .guideChapters thead{background:var(--wash);color:var(--pine)}
@@ -1580,6 +1589,13 @@ dialog[data-page=fateChoice] .birthTop{gap:14px}
 #handbook>summary{font-size:1.05rem}
 .skillMore>summary{font-size:.84rem;color:var(--jade);min-height:34px;width:max-content}
 .skillMore>summary:after{margin-left:4px}
+.spdesc .skillMore>summary{max-width:100%;text-align:left;line-height:1.55;padding:4px 0;white-space:normal}
+.spellBrief{display:flex;flex-wrap:wrap;gap:2px 9px;align-items:center;font:500 .89rem/1.45 var(--sans)}
+.spellBrief span{white-space:nowrap}
+.spellBrief span:nth-child(2){color:var(--muted)}
+.spellBrief span:nth-child(n+3){font-size:.8rem;color:var(--pine);background:var(--wash);border-radius:4px;padding:1px 4px}
+.spdesc .skillMore[open]{padding-bottom:5px}
+.spdesc .skillMore .artReq{display:block;margin-top:4px}
 .travel-zones .zones.firstTrail{display:block}
 .travel-zones .zones.firstTrail .zone{width:100%;height:clamp(170px,26dvh,265px)}
 .travel-zones .firstTrail .ztext strong{font-size:1.4rem}
