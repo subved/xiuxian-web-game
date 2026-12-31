@@ -4,7 +4,9 @@ V20.48 使用 [yunxiu-wenxian-assets 的正式清单](https://yunxiu-wenxian-ass
 
 ## 同步新版本
 
-每次正式发布《云岫问仙》时，默认同步更新两条 Firebase 线路和线路二的 Cloudflare Pages 生产项目 `yunxiu-wenxian-assets`。线路二仅分发同版本的静态资源，发布包不含玩家存档。推送到 `main` 会自动发布 Firebase，Pages 使用直接上传。先在同一份准备发布的代码上构建镜像。
+根据[项目注意事项中的长期授权](../README.md#项目注意事项)，每次正式发布《云岫问仙》时，验证通过后直接上传并发布到 Cloudflare Pages 项目 `yunxiu-wenxian-assets` 的 Production 环境，无需再次询问。若项目所有者临时指定只发布部分线路，按当次指示执行。
+
+两条 Firebase 线路由 `main` 分支自动部署。Pages 使用直接上传，使用同一版本的代码构建镜像。发布包仅含游戏静态资源和线路配置，不含玩家存档或凭据。
 
 ```sh
 npm ci
@@ -20,7 +22,7 @@ node scripts/check-hosting.mjs local
 npx wrangler pages deploy build/pages-assets --project-name yunxiu-wenxian-assets --branch main
 ```
 
-发布后运行 `node scripts/verify-mirror.mjs`。脚本会检查正式清单、每个文件的 SHA-256、跨域响应头和响应类型。核对无误后发布同一版 Firebase。两边版本暂时不同步时，面板暂停使用 Pages，Firebase 可独立提供游戏。
+发布后运行 `node scripts/verify-mirror.mjs`。脚本会检查正式清单、每个文件的 SHA-256、跨域响应头和响应类型。核对 Firebase 与 Pages 的版本和资源指纹一致后再报告同步完成。两边版本暂时不同步时，面板暂停使用 Pages，Firebase 可独立提供游戏。
 
 ## 换线和回退
 
