@@ -1993,6 +1993,9 @@ function gearPlan(){
     '<p class="jNote">一键穿戴选择当前能穿上的最高面板战力组合。「优」只看单件，金色代表同部位提升最高。已计入当前战丹，药效结束后推荐可能变化。</p>'+
     '<div class="actions">'+btn('close','返回行囊')+btn('best','一键穿戴','btn primary')+'</div>','gearPlan');
 }
+function washEntry(gear,label){
+  return btn('x-tune',ico('spark')+label+'<span aria-hidden="true">›</span>','btn washEntry',gear?.id||0);
+}
 function bag(){
   const p=G.stats(s),vault=selectedSlot===4;
   const list=(vault?s.vault.slice():[...s.vault,...s.bag].filter(it=>selectedSlot===-1||it.slot===selectedSlot));
@@ -2006,7 +2009,12 @@ function bag(){
   const autoVisible=furnace.mode||furnace.count||furnace.held.length||furnace.war>=0;
   const empty=!s.bag.length&&!s.vault.length&&!G.divineCount(s)&&!s.equip.some(Boolean)&&selectedSlot<0;
   const title=vault?'神藏 · '+G.divineCount(s)+' 件':'装备 '+s.bag.length+' / '+G.BAG;
-  return panel('乾坤行囊',`<div class="bar wrap gearStats"><b class="gold">已穿戴</b><small>攻击 ${short(p.atk)}　防御 ${short(p.def)}　气血 ${short(p.hp)}</small></div>
+  const worn=s.equip.find(Boolean);
+  const washGear=(selectedSlot<0?worn:s.equip[selectedSlot])||list[bagPage*30]||worn||s.bag[0]||s.vault[0];
+  return panel('乾坤行囊',`<div class="bar gearStats">
+      <div><b class="gold">已穿戴</b><small>攻击 ${short(p.atk)}　防御 ${short(p.def)}　气血 ${short(p.hp)}</small></div>
+      ${washEntry(washGear,'装备洗练')}
+    </div>
     <div class="gears worn" aria-label="已穿戴装备">${s.equip.map((it,i)=>it?showGear(it,true):`<button class="gear empty" data-a="filter" data-id="${i}"><span class="token">${icon(i+8)}</span><span>${G.slots[i]}</span></button>`).join('')}</div>
     <div class="bar wrap inventoryActions"><b class="gold">${title}</b>${empty?'':'<div class="actions">'+(vault?'':btn('recycle','分解多余','btn smallbtn'))+btn('best','一键穿戴','btn smallbtn primary')+'</div>'}</div>
     ${vault?'':(autoVisible?J.autoEntry(s):'')+J.heldEntry(s)}
@@ -2052,10 +2060,12 @@ function detail(id){
     ${myth?'':btn('lockGear',ico('lock')+(g.locked?'解锁':'锁定'),'link',id)}</div>
     <div class="gearMain"><strong>${G.props[i]} +${n(G.boost(s,g))}</strong>
       ${worn?`<small>${G.realms[G.realm(s.lv)]}期每级 +${rate}% · 当前 +${level*rate}%</small>`:`<small>换装战力 <b class="${delta>=0?'jade':'red'}">${delta>0?'+':''}${n(delta)}</b>${change?' · 修为 '+paceText(change,true):''}</small>`}</div>
-    ${level>=forgeCap&&level<G.forgeCosts.length?`<p class="jNote">${G.rank(forgeNext)}提升强化上限，已有等级保留。</p>`:''}
-    ${level<forgeCap?`<p class="jNote">另需玄铁 ${n(G.forgeIron(g))} 份 · 持有 <b id="forgeIron">${n(s.paths.iron)}</b> 份<br>强化仅作用于此件 · 下一级${G.props[i]} +${n(G.boost(s,g,level+1))}${G.boost(s,g,level+1)===G.boost(s,g)?'（取整后数值相同，强化等级保留）':''}</p>`:''}
     ${myth?`<div class="divineSkill"><strong>神通 · ${myth.skill}</strong><p>${myth.effect}</p><small>面板战力不能完全反映神通效果。卸下后收入神藏，神通随之失效。</small></div>`:''}
     ${g.star&&G.starFloor(s)?`<p class="jNote">秘境通关保底攻击 +${n(Math.round(G.starFloor(s)))}，与境界成长取较高值，再计算强化和铭刻。</p>`:''}
+    <div class="bar washPreview">
+      <div><strong>装备词条</strong><small>需 ${X.washCost(g)} 洗髓砂</small></div>
+      ${washEntry(g,'洗练词条')}
+    </div>
     <div class="mods">${tags}</div>
     ${g.mods.some(([k])=>k==='speed')?'<p class="jNote">聚气为旧版词条，洗掉后无法再获得。</p>':''}
     ${worn?'':'<p class="jNote">换装后 · '+comparison(preview)+'</p>'}${J.setInfo(g)}
@@ -2064,6 +2074,8 @@ function detail(id){
     ${level&&!worn&&!myth?'<p class="hint">可在行囊「分解多余」选择是否分解强化装备。自动回收和法宝吞噬始终保留强化装备。</p>':''}
     ${G.Plans.kept(s,g)?'<p class="hint">此装备已存入配装方案，移除方案后可分解。</p>':''}
     ${!myth&&g.locked?'<p class="hint">已锁定，满包和分解操作都会保留。</p>':''}
+    ${level>=forgeCap&&level<G.forgeCosts.length?`<p class="jNote">${G.rank(forgeNext)}提升强化上限，已有等级保留。</p>`:''}
+    ${level<forgeCap?`<p class="jNote">强化另需玄铁 ${n(G.forgeIron(g))} 份 · 持有 <b id="forgeIron">${n(s.paths.iron)}</b> 份<br>强化仅作用于此件 · 下一级${G.props[i]} +${n(G.boost(s,g,level+1))}${G.boost(s,g,level+1)===G.boost(s,g)?'（取整后数值相同，强化等级保留）':''}</p>`:''}
     ${level<forgeCap?'<div id="forgeOdds" aria-live="polite">'+forgeOdds(g)+'</div>':''}
     <div class="actions">${actions}</div>`,'item');
 }

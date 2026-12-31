@@ -66,7 +66,7 @@ test('丹房沿用旧档的灵丹库存、药效和品质优先顺序，灵丹�
   assert.equal(tab(),'进阶灵丹');
   assert.match(text(),/下品 2 · 上品 0 · 极品 1/);
   assert.match(text(),/成功率 100%/);
-  assert.doesNotMatch(text(),/定向炼器|装备淬炼|神装铸造/);
+  assert.doesNotMatch(text(),/定向炼器|装备洗练|神装铸造/);
   use('x-drink',2);
   assert.equal(state().paths.medicine[2],0);assert.equal(state().paths.medicine[0],2);
   assert.equal(state().paths.effects[0]-state().clock,1800000);
@@ -152,7 +152,7 @@ test('行囊详情直达选中装备，洗练、灵纹、淬炼属性和套装�
   s.equip=s.equip.map((_,i)=>G.makeGear(s,0,i,2,()=>.5));
   const item=s.equip[1],{click,use,tab,get,text,state}=open(s);
   click('#nav-bag');use('detail',item.id);use('x-tune',item.id,'#popup');
-  assert.equal(tab(),'装备淬炼');assert.match(text(),/青竹袍/);
+  assert.equal(tab(),'装备洗练');assert.match(text(),/青竹袍/);
   use('x-attune',0);assert.equal(state().equip[1].attune,undefined);
   use('x-confirmAttune',0,'#popup');assert.equal(state().equip[1].attune,0);assert.equal(state().paths.iron,x.iron-10);
   use('x-inscribe',0);assert.equal(state().equip[1].mark,1);assert.equal(state().paths.runes,0);
@@ -164,11 +164,73 @@ test('行囊详情直达选中装备，洗练、灵纹、淬炼属性和套装�
   assert.match(text(),/竹影套装 .*已穿戴 4\/4/);
   assert.equal(get('#sheet .setActive').querySelectorAll('.jade').length,2);
 });
+test('行囊顶部与炼器坊常驻洗练，跟随筛选部位，切换、锁词条和取消均不扣砂',()=>{
+  const s=role(36);
+  s.paths.sand=20;
+  s.equip[0]=G.makeGear(s,0,0,2,()=>.5);
+  s.equip[1]=G.makeGear(s,0,1,2,()=>.5);
+  const {click,get,use,state,tab}=open(s);
+  click('#nav-bag');use('filter',1);
+  const entry=get('#sheet .gearStats .washEntry');
+  assert.ok(entry&&!entry.closest('details'));
+  assert.match(entry.textContent,/装备洗练/);
+  click('#sheet .gearStats .washEntry');
+  assert.equal(tab(),'装备洗练');
+  assert.ok(!get('#sheet .craftTabs [aria-pressed=true]').closest('details'));
+  assert.match(get('#sheet .washTarget').textContent,/青竹袍.*已穿戴/);
+  use('x-tune',s.equip[0].id);
+  assert.match(get('#sheet .washTarget').textContent,/青竹剑.*已穿戴/);
+  use('x-pin',0);
+  assert.match(get('#sheet .washAction').textContent,/刷新 1 条.*9 洗髓砂/s);
+  use('x-askWash');
+  assert.match(get('#popup').textContent,/青竹剑.*消耗 9 份洗髓砂/);
+  click('#popup .actions [data-a="close"]');
+  assert.equal(state().paths.sand,20);
+  assert.deepEqual(state().equip[0].mods,s.equip[0].mods);
+  use('x-askWash');use('x-wash',0,'#popup');
+  assert.equal(state().paths.sand,11);
+  assert.deepEqual(state().equip[0].mods[0],s.equip[0].mods[0]);
+  assert.deepEqual(state().equip[1].mods,s.equip[1].mods);
+});
+test('装备详情的洗练入口不依赖折叠，未穿戴装备和神藏神装不会误选同部位穿戴品',()=>{
+  const s=role(36);
+  s.paths.sand=100;
+  s.equip[0]=G.makeGear(s,0,0,2,()=>.5);
+  const spare=G.makeGear(s,1,0,2,()=>.5),relic=G.makeRelic(s,2,0,()=>.5);
+  G.keep(s,spare);G.keep(s,relic);
+  const {click,use,get,state}=open(s);
+  for(const [gear,source] of [[spare,'行囊'],[relic,'神藏']]){
+    click('#nav-bag');
+    if(gear===relic)use('filter',4);
+    use('detail',gear.id);
+    const entry=get('#popup .washPreview [data-a="x-tune"]');
+    assert.ok(entry&&!entry.closest('details'));
+    assert.equal(+entry.dataset.id,gear.id);
+    assert.ok(get('#popup .washPreview').textContent.includes('需 '+G.X.washCost(gear)+' 洗髓砂'));
+    click('#popup .washEntry');
+    assert.ok(get('#sheet .washTarget h4').textContent.includes(G.itemName(gear)));
+    assert.ok(get('#sheet .washTarget small').textContent.includes(source));
+    use('x-pin',0);
+    assert.deepEqual(G.gearById(state(),gear.id).pins,[0]);
+    assert.equal(state().equip[0].pins,undefined);
+    assert.equal(state().paths.sand,100);
+  }
+});
+test('行囊没有穿戴装备时优先选中可见装备，空行囊引导前往秘境',()=>{
+  for(const have of [false,true]){
+    const s=role();
+    if(have)G.keep(s,G.makeGear(s,0,1,2,()=>.5));
+    const {click,get}=open(s);
+    click('#nav-bag');click('#sheet .gearStats .washEntry');
+    if(have)assert.match(get('#sheet .washTarget').textContent,/青竹袍.*行囊/);
+    else assert.ok(get('#sheet [data-a="zones"]')&&!get('#sheet [data-a="x-askWash"]'));
+  }
+});
 test('百日问道的灵纹与神装任务分别直达淬炼和铸造',()=>{
   const {click,use,tab}=open(role(72));
   click('#home [data-a="road"]');use('x-go',4,'#popup');assert.equal(tab(),'神装铸造');
   click('#nav-home');click('#home [data-a="road"]');use('roadPage',3,'#popup');
-  use('x-go',5,'#popup');assert.equal(tab(),'装备淬炼');
+  use('x-go',5,'#popup');assert.equal(tab(),'装备洗练');
 });
 test('药效管理在零库存和满级时不提示可服用，战斗药仍可用',()=>{
   const s=role(80);s.paths.medicine[0]=1;s.paths.medicine[3]=1;

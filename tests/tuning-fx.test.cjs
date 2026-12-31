@@ -68,8 +68,12 @@ test('锁词条、撤销、重复确认与余额不足不产生成功演出或�
   assert.ok(p.get('[data-result=pin] [data-pin-change]'));
   p.hit('askForge');p.confirm('reforge');
   assert.equal(p.get('[data-workshop]'),null);assert.equal(p.state().equip[0].q,2);
-  p.hit('pin',0);p.hit('askWash');p.confirm('wash');
-  assert.equal(p.get('[data-workshop]'),null);
+  p.hit('pin',0);
+  assert.ok(p.get('[data-a="x-askWash"]').disabled);
+  assert.match(p.get('.washAction').textContent,/还差 3 洗髓砂/);
+  assert.equal(p.get('[data-workshop]')?.dataset.result,'unpin');
+  assert.ok(!p.get('[data-result=wash]'));
+  assert.deepEqual(p.state().equip[0].mods,s.equip[0].mods);
   assert.equal(p.state().paths.sand,0);
   p.hit('askForge');p.click('#popup [data-a="close"]');p.confirm('reforge');
   assert.equal(p.state().paths.iron,500);

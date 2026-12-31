@@ -94,7 +94,8 @@ dialog[data-page="offline"] .facts span{flex-wrap:wrap}
 .jSet>*{grid-column:1}
 .jSet strong{color:var(--pine);font-size:.97rem}
 .jSet b{color:#98573e}
-.jSet button{grid-column:2;grid-row:1/4;align-self:center}
+.jSet .setLinks{grid-column:2;grid-row:1/5;display:flex;flex-direction:column;align-self:center;gap:6px}
+@media(max-width:480px){.jSet .setLinks{grid-column:1/-1;grid-row:auto;flex-direction:row;flex-wrap:wrap;justify-content:center;margin-top:4px}}
 .jRanks{gap:4px;flex-wrap:wrap}
 .jRanks span{font-size:.83rem;color:#53675d;padding:4px 8px;background:#e3eae4;border-radius:4px}
 .jRanks .earned{color:#ffefc3;background:#2a5852}
@@ -952,11 +953,25 @@ dialog[data-page="rates"] .popbody{padding:15px 18px 18px}
 [data-rare] .workshopSummary strong,.smithBox[data-rare] .jInfo strong{color:#854718}
 [data-result=clear] .workshopSummary,.smithBox[data-result=misfire] .craftPreview{background:#f2ece4;border-color:#ac8f7d;color:#634b40}
 [data-result=clear] .workshopSummary strong,.smithBox[data-result=misfire] .jInfo strong{color:#7a4435}
-.modBox h4{color:var(--accent)}
+.washTarget,.washAction,.reforgeAction{display:flex;align-items:center;justify-content:space-between;gap:5px;flex-wrap:wrap}
+.modBox h4{color:var(--accent);margin:0}
+.washAction small b{display:block}
+.washAction .btn{min-height:42px;font-size:.95rem;padding-inline:16px}
+.reforgeAction{margin-top:12px;padding-top:10px;border-top:1px solid var(--line2)}
+@media(max-width:400px){
+ .washTarget h4{font-size:1.01rem}
+ .washAction .btn{font-size:.86rem;padding-inline:9px}
+ .reforgeAction .btn{font-size:.79rem;padding-inline:7px}
+}
 .modBox .jMod{border-radius:4px 4px 0 0;font-variant-numeric:tabular-nums}
 .modBox .jMod>span{line-height:1.45;min-width:0;text-wrap:pretty}
 .modBox .jMod>span small{display:block;color:inherit;font-size:.78rem;font-weight:400;line-height:1.4}
 .modBox .jMod{min-height:52px}
+@media(max-width:540px){
+ .jChoices+.modBox{margin-top:2px}
+ .modBox .jMod{min-height:48px;margin:4px 0}
+ .washAction{margin-top:8px}
+}
 .smithBox .craftPreview .link{padding:0;text-align:left;font:inherit;max-width:100%;min-height:26px;white-space:normal}
 @media(max-width:520px){
   .smithBox .craftPreview{display:grid;grid-template-columns:auto minmax(0,1fr);gap:2px 8px;min-height:92px}

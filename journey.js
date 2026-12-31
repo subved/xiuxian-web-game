@@ -734,12 +734,10 @@ window.YunJourney=function({G,wild,read,loadAtlas,shortcuts=()=>({}),panel,btn,c
     popup('吞噬装备',`<p>吞噬行囊中 ${items.length} 件多余装备，获得 ${n(items.reduce((v,g)=>v+X.foodValue(g),0))} 器韵。</p><p class="hint">保留首通、强化或有失败记录、已锁定、带灵纹、淬炼、配装引用、推荐、各部位评分最高的装备及神装。吞噬后无法找回。</p>
        <div class="actions">${btn('close','取消')}${action('confirmFood','确认吞噬',0,true)}</div>`);
   }
-  const forgeSections=[['定向炼器',smith],['神装铸造',hunting],['装备淬炼',tuning],['套装一览',outfits]];
+  const forgeSections=[['定向炼器',smith],['神装铸造',hunting],['装备洗练',tuning],['套装一览',outfits]];
   function forge(){
     const head=forgeTab===1?`<div class="jHead huntLinks">${go(0,'‹ 万象')}${btn('cores','材料明细 ›','link')}${btn('vault','我的神藏 ›','link')}</div>`:jhead(5,chip(read().stones));
-    const main=tabs('x-forgeTab',forgeSections.slice(0,2).map(([title])=>title),forgeTab);
-    const extra=tabs('x-forgeTab',forgeSections.slice(2).map(([title])=>title),forgeTab,2);
-    return head+main+`<details class="moreInfo" data-fold="workshop"${forgeTab>=2?' open':''}><summary>装备进阶与套装</summary>${extra}</details>`+
+    return head+tabs('x-forgeTab',forgeSections.map(([title])=>title),forgeTab)+
       forgeSections[forgeTab][1]();
   }
   // The game redraws the sheet after handle(). Keep the last result readable,
@@ -827,10 +825,10 @@ window.YunJourney=function({G,wild,read,loadAtlas,shortcuts=()=>({}),panel,btn,c
       <span class="${cnt>=2?'jade':''}">两件 · ${G.affixes[k].label} +${v}%</span>
       <span class="${cnt>=4?'jade':''}">四件 · ${G.affixes[k2].label} +${v2}%</span>
       <span>四件共鸣 · ${X.setGift(g.zone)}</span>`;
-    return `<details class="moreInfo gearAdvanced"><summary>进阶 · 洗练、重铸与淬炼</summary><div class="jSet">${set}
+    return `<details class="moreInfo gearAdvanced"><summary>${g.q<4?'重铸、':''}淬炼与套装</summary><div class="jSet">${set}
       ${g.attune!=null?'<b>淬炼 · '+X.attuneText(g.attune)+'</b>':''}
       ${g.mark?'<b>'+G.tiers[g.mark].mark+' · 主属性 +'+G.tiers[g.mark].bonus+'%</b>':''}
-      ${action('tune','洗练、重铸与淬炼',g.id)}${action('forgeTab','套装一览',3)}</div></details>`;
+      <div class="setLinks">${action('tune',g.q<4?'重铸与淬炼':'装备淬炼',g.id)}${action('forgeTab','套装一览',3)}</div></div></details>`;
   }
   function inscription(g){
     const a=x(),lvl=g.mark||0,next=G.tiers[lvl+1],can=a.depths[g.zone]>lvl;
@@ -846,7 +844,7 @@ window.YunJourney=function({G,wild,read,loadAtlas,shortcuts=()=>({}),panel,btn,c
       ${summary(r)}</div>`;
   }
   function loadTarget(){
-    const s=read();return [...s.equip,...s.bag,...s.vault].find(v=>v?.id===targetId);
+    return G.gearById(read(),targetId);
   }
   function attunePanel(s,g){
     const iron=s.paths.iron,cost=X.attuneCosts[g.q];
@@ -970,19 +968,21 @@ window.YunJourney=function({G,wild,read,loadAtlas,shortcuts=()=>({}),panel,btn,c
     const base=strip(['洗髓砂',a.sand],['玄铁',a.iron],['灵纹石',a.runes]);
     if(!g&&!list){
       const haveGear=s.bag.length||s.vault.length;
-      return base+`<div class="jBox"><h4>${haveGear?'选择一件装备':'尚无可淬炼的装备'}</h4>
-        <p>${haveGear?'在行囊中点开装备详情，展开「进阶」。':'从秘境获得装备后，可在此洗练、铭刻和选择属性。'}</p>
+      return base+`<div class="jBox"><h4>${haveGear?'选择一件装备':'尚无可洗练的装备'}</h4>
+        <p>${haveGear?'在行囊点开一件装备，选择「洗练词条」。':'从秘境获得装备后，可在此洗练、铭刻和选择属性。'}</p>
         <div class="actions">${haveGear?btn('bag','打开行囊','btn primary'):btn('zones','前往秘境','btn primary')}</div></div>`;
     }
     const choices=`<div class="jChoices">${list}${btn('bag','行囊选装备','link')}</div>`;
     if(!g)return base+choices;
-    const cost=(g.q+1)*10,roll=lastRoll?.gearId===g.id?lastRoll:null;
+    const sand=X.washCost(g),cost=(g.q+1)*10,roll=lastRoll?.gearId===g.id?lastRoll:null;
     const r=receipt?.gearId===g.id&&['pin','unpin','wash','reforge'].includes(receipt.kind)?receipt:null;
-    return base+choices+`<div class="jBox modBox" ${stamp(r)}><h4 class="q${g.q}">${G.qualities[g.q]} · ${G.itemName(g)}　${G.props[g.slot]} +${n(G.boost(s,g))}</h4>
+    return base+choices+`<div class="jBox modBox" ${stamp(r)}><div class="washTarget"><h4 class="q${g.q}">${G.qualities[g.q]} · ${G.itemName(g)}</h4><small>${s.equip[g.slot]===g?'已穿戴':G.divine(g)?'神藏':'行囊'} · ${G.props[g.slot]} +${n(G.boost(s,g))}</small></div>
       ${g.mods.map(([k,v],i)=>modRow(g,k,v,i,r)).join('')}
-      <small>洗练替换未锁词条，重铸重置全部词条。</small>
-      <div class="actions">${action('askWash','洗练 · '+X.washCost(g)+' 砂',0,true)}
-      ${g.q<4?action('askForge','重铸 · '+cost+' 铁 '+cost*20+' 灵石'):''}</div>${summary(roll)}</div>
+      <div class="washAction">
+        <small>刷新 ${g.mods.length-(g.pins?.length||0)} 条未锁词条${a.sand<sand?'<b class="red">还差 '+(sand-a.sand)+' 洗髓砂</b>':''}</small>
+        ${action('askWash','洗练 · '+sand+' 洗髓砂',0,true,a.sand<sand)}
+      </div>${summary(roll)}
+      ${g.q<4?`<div class="reforgeAction"><small>重铸重置全部词条</small>${action('askForge','重铸 · '+cost+' 铁 '+cost*20+' 灵石')}</div>`:''}</div>
       ${inscription(g)}
       ${attunePanel(s,g)}
       <div class="actions">${btn('detail',G.divine(g)?'查看神通与详情':'查看套装与详情','btn',g.id)}</div>`;
@@ -1182,7 +1182,7 @@ window.YunJourney=function({G,wild,read,loadAtlas,shortcuts=()=>({}),panel,btn,c
       links=btn('y-world','世界首领 ›','link',0)+btn('y-starHunt','七宿悬赏 ›','link',8);
     }else{
       details='现有洗髓砂 '+n(s.paths.sand)+' 份。'+(s.equip.some(Boolean)?s.equip.map((g,i)=>g?`<div class="courtLine"><b>${G.slots[i]}</b><span>不锁词条 ${X.washCost({...g,pins:[]})} · 当前 ${X.washCost(g)} 砂</span></div>`:'').join(''):'穿戴装备后可比较锁词条前后的消耗。');
-      links=btn('x-forgeTab','装备淬炼 ›','link',2);
+      links=btn('x-forgeTab','装备洗练 ›','link',2);
     }
     popup(title,`${details}<div class="courtLine">${links}</div>`);
   }
@@ -1533,7 +1533,10 @@ window.YunJourney=function({G,wild,read,loadAtlas,shortcuts=()=>({}),panel,btn,c
     if(key==='shape'||key==='awaken')return; // Paid actions require the confirmation above.
     if(key==='previewArt'){if(X.treasures[i])artPick=i;target?.closest('details')?.removeAttribute('open');return}
     if(key==='consumeGear')return consumeGear();
-    if(key==='tune'){targetId=i;return jump(5)}
+    if(key==='tune'){
+      if(i&&!G.gearById(s,i))return notify('装备已移出行囊');
+      targetId=i;return jump(5);
+    }
     if(key==='attune')return askAttune(i);
     if(key==='confirmAttune')return confirmAttune(i);
     if(key==='askWash'||key==='askForge'){
