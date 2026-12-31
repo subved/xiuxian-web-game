@@ -291,7 +291,8 @@ test('洞府设置展示与发布版本一致的摘要，更新按版本倒序�
   const versions=records.map(note=>note.querySelector('span').textContent);
   assert.equal(new Set(versions).size,versions.length);
   assert.deepEqual(versions,[...versions].sort((a,b)=>b.localeCompare(a,'en',{numeric:true})));
-  assert.match(current.textContent,/玩法说明归入手册.*玩法.*目录/s);
+  assert.match(current.textContent,/洞府直达山河图.*‹ 洞府/s);
+  assert.match(records[versions.indexOf('V20.158')].textContent,/玩法说明归入手册.*玩法.*目录/s);
   assert.match(records[versions.indexOf('V20.157')].textContent,/多人战斗快放.*3 倍改为 2 倍.*历练秘境.*3 倍/s);
   assert.match(records[versions.indexOf('V20.156')].textContent,/界面精简.*底栏默认五项.*仙缘、宗门、功法.*万象.*青竹林/s);
   assert.match(records[versions.indexOf('V20.155')].textContent,/五宗开府.*回雁驿.*24 种.*三关鼎盛/s);

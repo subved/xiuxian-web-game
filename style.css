@@ -90,7 +90,10 @@ header button,.home button{pointer-events:auto}
 .currency b{font:600 1.06rem Georgia,serif;color:var(--mist);white-space:nowrap}
 .round{height:40px;width:40px;flex-shrink:0;color:#eee7d8}
 .home{max-width:var(--max);margin:auto;bottom:calc(var(--safe) + var(--nav));z-index:1}
-.task{position:absolute;top:calc(var(--top) + clamp(108px,15.5vh,158px));justify-content:start;text-align:left;gap:7px;isolation:isolate;min-height:44px;min-width:176px;padding:6px 14px 6px 9px;line-height:1.4;left:var(--pad);background:linear-gradient(90deg,#112831de,#172d36b8 65%,#15282d66);border-radius:2px 8px 8px 2px;backdrop-filter:blur(5px);border:1px solid #c3cdc546;box-shadow:inset 2px 0 0 #a4bbae;text-shadow:var(--shadow)}
+.homeLinks{position:absolute;top:calc(var(--top) + clamp(108px,15.5vh,158px));left:var(--pad);display:flex;align-items:center;gap:12px}
+#atlasHome{flex:none;min-height:44px;gap:6px;padding:0 13px;border-radius:22px;border:1px solid #b3d5be96;background:linear-gradient(115deg,#183e3de8,#142b35eb);backdrop-filter:blur(5px);color:#fff0c6;font:600 .96rem/1 var(--serif);letter-spacing:.07em}
+#atlasHome svg{width:26px}
+.task{justify-content:start;text-align:left;gap:7px;isolation:isolate;min-height:44px;min-width:176px;padding:6px 14px 6px 9px;line-height:1.4;background:linear-gradient(90deg,#112831de,#172d36b8 65%,#15282d66);border-radius:2px 8px 8px 2px;backdrop-filter:blur(5px);border:1px solid #c3cdc546;box-shadow:inset 2px 0 0 #a4bbae;text-shadow:var(--shadow)}
 .task .sprite{--size:30px}
 .task strong,.task small{display:block}
 .task strong{font-size:1.05rem;letter-spacing:2px;color:#f3e4c5}
@@ -499,7 +502,8 @@ dialog[data-page=task] #insideNote{top:6px}
  .tag{display:none}.rating{gap:3px;font-size:.8rem}.rating .ico{height:1.08em;width:1.08em}.rating b{font-size:.95rem}
  .wallet{gap:9px}.currency span{display:none}.currency{font-size:.9rem;min-width:54px;gap:3px;padding-right:10px;height:30px}
  .currency .sprite{--size:31px}.currency b{font-size:.95rem}.round{height:34px;width:34px}
- .task{top:calc(var(--top) + 82px);min-width:0;gap:5px;left:0;padding:4px 12px 4px 6px;box-shadow:0 1px 6px #114e4612;border-radius:0 7px 7px 0}
+ .homeLinks{top:calc(var(--top) + 82px);left:0;right:12px;justify-content:space-between;gap:6px}
+ .task{min-width:0;gap:5px;padding:4px 12px 4px 6px;box-shadow:0 1px 6px #114e4612;border-radius:0 7px 7px 0}
  .task .sprite{--size:24px}.task strong{font-size:.93rem;letter-spacing:1px}.task small{font-size:.8rem}
  .hunt{top:calc(var(--top) + 88px);bottom:auto;gap:5px;right:12px}
  .hunt strong{display:none}.hunt .rim{width:51px}.hunt small{font-size:.83rem;display:block;padding:2px 7px;border-radius:13px;text-shadow:none;font-weight:500;background:var(--shell);border:1px solid #e0e1c750;color:#fff6e6;backdrop-filter:blur(6px)}
@@ -595,7 +599,8 @@ dialog[data-page=task] #insideNote{top:6px}
  :root{--nav:57px;--pad:16px}
  header{top:8px}.avatar{width:48px}#person:before{inset:0 -18px 0 23px}
  .playerline strong{font-size:1rem}.logo{font-size:1.23rem}
- .task{top:68px;padding:3px 10px 3px 5px;min-width:0;gap:5px}.task .sprite{--size:22px}.task strong{font-size:.9rem}.task small{font-size:.8rem}
+ .homeLinks{top:68px;right:auto}
+ .task{padding:3px 10px 3px 5px;min-width:0;gap:5px}.task .sprite{--size:22px}.task strong{font-size:.9rem}.task small{font-size:.8rem}
  #effects{top:133px}
  #worldHome{top:71px;left:auto;right:var(--pad);min-height:34px;font-size:.84rem}
  .navItem{flex-direction:row;gap:5px;padding-top:3px;font-size:.93rem}.navItem .sprite{--size:34px}
@@ -1560,15 +1565,37 @@ dialog[data-page=fateChoice] .birthTop{gap:14px}
 .simpleNav #lines{display:none}
 .simpleNav .meditate:before{inset:-20px -5% -24px}
 @media(max-width:740px){
- .simpleNav .task{left:12px;top:calc(var(--top) + 80px);padding:6px 11px 6px 7px}
+ .simpleNav .homeLinks{left:12px;top:calc(var(--top) + 80px)}
+ .simpleNav .task{padding:6px 11px 6px 7px}
  .simpleNav .task .sprite{--size:23px}
  .simpleNav .task small{font-size:.88rem}
  .simpleNav #worldHome{left:12px;right:auto;top:calc(var(--top) + 146px)}
 }
 @media(max-height:530px){
  .simpleNav #nav .navItem .sprite{--size:min(5.6vw,29px)}
- .simpleNav .task{top:calc(var(--top) + 65px);padding:4px 8px}
+}
+@media(max-height:530px) and (orientation:landscape){
+ .simpleNav .homeLinks{top:calc(var(--top) + 65px)}
+ .simpleNav .task{padding:4px 8px}
  .simpleNav #worldHome{top:calc(var(--top) + 67px);left:auto;right:var(--pad)}
+}
+@media(max-width:640px) and (orientation:portrait), (max-width:640px) and (min-height:611px){
+ .home:has(#hunt:not([hidden])) .homeLinks{right:110px}
+ .home:has(#hunt.on) .homeLinks{right:146px}
+}
+@media(max-width:550px){
+ #atlasHome{flex-direction:column;gap:2px;padding:5px 8px;border-radius:10px;font-size:.8rem}
+ #atlasHome svg{width:29px}
+ .home:has(#hunt:not([hidden])) .task small{font-size:.81rem;line-height:1.3}
+ .home:has(#hunt:not([hidden])) .task .sprite{display:none}
+}
+@media(max-width:500px) and (orientation:landscape){
+ .homeLinks{max-width:calc(100% - 177px)}
+ .homeLinks .task .sprite{display:none}
+ .homeLinks .task small{font-size:.78rem;line-height:1.2}
+}
+@media(max-width:400px){
+ .home:has(#hunt.on) .homeLinks{right:123px}
 }
 #handbook,.moreInfo{border-top:1px solid var(--line2);margin:6px 0;text-align:left}
 :is(.birthMore,.moreInfo,#handbook,.skillMore)>summary{

@@ -98,3 +98,30 @@ test('归山报告收起材料与击败数，关键收益和继续修行按钮�
   assert.match(facts.textContent,/灵石合计.*通关.*装备.*掉落丹药/s);
   assert.ok(!get(p,'#popup .popbody .actions [data-a=close]').closest('details'));
 });
+
+test('洞府可直接打开山河图，各入口按原路返回，底栏和角色进度不变',()=>{
+  for(const lv of [0,55]){
+    const p=ui({[key]:JSON.stringify(role(lv))});
+    const before=p.state();
+    for(const layout of [compact,classic]){
+      if(layout===classic)switchBar(p);
+      assert.equal(get(p,'#home #atlasHome').hidden,false);
+      p.click('#atlasHome');
+      assert.ok(get(p,'#sheet #atlasRoot'));
+      assert.equal(get(p,'#sheet .partyBack').textContent,'‹ 洞府');
+      p.click('#sheet .partyBack');
+      assert.equal(get(p,'#home').hidden,false);
+      assert.equal(get(p,'#sheet').hidden,true);
+      assert.equal(get(p,'#nav [aria-current=true]').id,'nav-home');
+      assert.deepEqual(visible(p),layout);
+    }
+    assert.deepEqual(p.state(),before);
+    for(const [id,name] of [['journey','万象'],['bonds','仙缘']]){
+      p.click('#nav-'+id);
+      p.click('#sheet [data-a=atlas]');
+      assert.equal(get(p,'#sheet .partyBack').textContent,'‹ '+name);
+      p.click('#sheet .partyBack');
+      assert.equal(get(p,'#sheet h2').textContent,name);
+    }
+  }
+});

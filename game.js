@@ -367,7 +367,7 @@ function drawAtlas(){
   if(atlasHost){atlas?.sync();return}
   const sheet=$('sheet');
   sheet.classList.add('atlasSheet');
-  const back=btn(atlasBack,atlasBack==='journey'?'‹ 万象':'‹ 仙缘','partyBack');
+  const back=btn(atlasBack,atlasBack==='home'?'‹ 洞府':atlasBack==='journey'?'‹ 万象':'‹ 仙缘','partyBack');
   html('sheet',panel('山河图','<div id="atlasRoot"><p class="atlasWait">正在展开山河图…</p></div>','atlasBody','atlas','',back));
   const host=atlasHost=$('atlasRoot');
   loadAtlas().then(({skin,base})=>{
@@ -404,6 +404,7 @@ function mountViews(){
   // Tasks can link directly to a page even when its parent owns the navigation tab.
   pages=new Map(menu.map(([id,title])=>[id,{title,section:id}]));
   // Keep 'zones' for the existing battle canvas, replays and result shortcuts.
+  $('atlasHome').hidden=!Y;
   if(Y)pages.set('atlas',{title:'山河图',section:'bonds'});
   pages.set('travel',{title:'历练',section:'zones'});
   if(W)pages.set('wild',{title:'放虎归山',section:'journey'});
@@ -2291,7 +2292,7 @@ function act(a,id,target){
     if(!Y)return;
     if(a==='atlas'){
       atlasTrail=null;
-      atlasBack=view==='journey'?'journey':'bonds';
+      atlasBack=view==='home'||view==='journey'?view:'bonds';
       atlasTarget=target.dataset.id!==''&&target.dataset.id!=null&&Number.isInteger(id)?id:-1;
     }
     return openView('atlas');
