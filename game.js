@@ -387,7 +387,7 @@ function mountViews(){
   const fxPrefs=()=>FX?.fxPrefs?.()??{reduced:!!s.reduced,eco:false,quality:1,skip:true,particles:.75,shake:false};
   const cultivate=event=>FX?.cultivate?.(event);
   W=window.YunWildUI?.({G,read:()=>s,panel,btn,icon,beast,popup,close,notify,safe,n,short,duration,travelScene});
-  J=window.YunJourney({G,fxPrefs,wild:W,read:()=>s,shortcuts:()=>({social:!!Y,mail:Y?.unread()||0,study:canStudy()}),panel,btn,chip,icon,beast,openView,popup,close,notify,detail,duration,n,short,zoneInfo,visual:(...args)=>FX?.journey(...args)});
+  J=window.YunJourney({G,fxPrefs,loadAtlas,wild:W,read:()=>s,shortcuts:()=>({social:!!Y,mail:Y?.unread()||0,study:canStudy()}),panel,btn,chip,icon,beast,openView,popup,close,notify,detail,duration,n,short,zoneInfo,visual:(...args)=>FX?.journey(...args)});
   dan=window.YunAlchemy({G,fxPrefs,cultivate,read:()=>s,tab:()=>pillTab,tabs:J.tabs,btn,chip,panel,n,put,duration,total:pillCount,paceHint,notify,popup,close,
     confirming:()=>modal==='danBatch'&&el.open,reward:id=>FX?.reward('craft',id),visual:(...args)=>FX?.journey(...args),
     active:()=>view==='pills'&&!document.hidden&&!paused&&!blocked&&!mounting&&!replayQueue.length&&!el.open&&!$('rite')?.open,
@@ -1542,16 +1542,16 @@ function artIcon(sp){
 function sectTerritory(){
   if(!s.clears[0])return '';
   const c=G.Caravan,v=c.view(s),j=s.sect;
-  const title=j<0?'七关风云':c.facilities[j]+' · '+(v.tiers[j]?v.tiers[j]+' 级':'待修');
-  const note=j<0?'散修也可派车营造':v.peaks[j]?'三关鼎盛':v.markets[j]?'商市已开':v.points[j]+' / 8 格营造';
+  const title=j<0?'七关风云':c.facilities[j]+' · '+(v.tiers[j]?v.tiers[j]+' 级':'待建');
+  const status=s.caravan?.active?'运送中':c.available(s)?'可派车':'已送达';
+  const note=j<0?status:(v.peaks[j]?'三关鼎盛':v.counts[j]+'/3 关')+' · '+status;
   const tally=j<0?'':c.sides.flatMap((ids,k)=>{
     if(!ids.includes(j))return [];
     const flag=v.flags.find(o=>o.gate===k);
     const cl=flag&&c.school(flag)===j?'own':flag?.signed===j?'joint':'';
     return ['<i class="'+cl+'" title="'+c.gates[k]+'"></i>'];
   }).join('');
-  const waiting=v.cases.filter(o=>o.choice<0).length;
-  return btn('x-go','<span><b>'+title+'</b><small>'+note+(waiting?' · 待议 '+waiting+' 件':'')+'</small></span>'+
+  return btn('x-go','<span><b>'+title+'</b><small>'+note+'</small></span>'+
     '<span class="seatLights" aria-hidden="true">'+tally+'</span><span>五宗经营 ›</span>','sectRealm'+(v.peaks[j]?' summit':''),11);
 }
 function schools(){
@@ -2259,31 +2259,6 @@ function act(a,id,target){
   if(!browse.has(a))gearHint=null;
   if(a.startsWith('cloud-'))return cloud?.handle(a.slice(6),id);
   if(a.startsWith('y-'))return Y?.handle(a.slice(2),id,target);
-  if(a.startsWith('sect-')){
-    if(view!=='journey')return;
-    const key=a.slice(5);
-    const ok=G.Caravan.manage(s,key,id);
-    if(!ok)return notify('当前无法这样安排，请检查身份、营造进度和关口。');
-    const receipt={
-      wish:id<0?'已撤下立愿':'已立愿 · '+G.Caravan.gates[id],
-      fast:id?'本门分堂改设义驿':'本门分堂改设货栈',
-      guard:id?'已安排留守':'已撤下留守安排',
-      sign:id?'共管时将签联保':'已取消联保安排',
-      chief:id<0?'已交执事代笔':'已请'+G.Bonds.roster[id]?.name+'担任掌事',
-      post:id<0?'已撤回分舵':'已在'+G.Caravan.gates[id]+'设立分舵',
-      style:'已更新关口陈设',case:'议事结果已写入经营簿'
-    };
-    return notify(receipt[key]||'已更新宗门安排');
-  }
-  if(a==='atlasOrder'){
-    if(view==='atlas'&&atlas&&Number.isSafeInteger(id)&&id>=0){
-      const choice=id%32;
-      // The first six gates have three routes each. The last has six.
-      const gate=Math.min(6,Math.floor(choice/3)),route=choice-3*gate;
-      atlas.confirmed(G.Caravan.accept(s,gate,route,Math.floor(id/32),atlas.orderOptions()));
-    }
-    return;
-  }
   if(a==='atlasResume'&&atlasTrail?.role===s){
     atlasTarget=-1;
     return openView('atlas');
@@ -2686,7 +2661,7 @@ function update(offline=away){
   const second=Math.floor(s.clock/1000)!==Math.floor(clock/1000);
   if(offline||beat||second||s.lv!==old||minute!==s.paths.minutes||was!==!!s.run||ev)drawHUD();
   const craftChange=crafting&&(kills!==s.kills||artifact!==s.paths.artifact||hadEnough!==R.enough(s));
-  const newDay=(view==='journey'||view==='atlas')&&G.Bonds.today(clock)!==G.Bonds.today(s.clock);
+  const newDay=(view==='journey'||view==='atlas'||view==='sect')&&G.Bonds.today(clock)!==G.Bonds.today(s.clock);
   const newGear=view==='bag'&&oldHint!==gearHint;
   if(modal==='gearPlan'&&oldHint!==gearHint){
     if(canUpgrade())gearPlan();else close();
@@ -2775,7 +2750,7 @@ document.addEventListener('click',evt=>{
   }
   update();if(replayQueue.length||b.disabled)return;
   if(b.closest('#nav')||view==='atlas'&&b.closest('.panelTitle'))atlasTrail=null;
-  else if(view==='atlas'&&evt.target===atlasHost&&atlas&&!['atlasRetry','atlasOrder','guide'].includes(b.dataset.a))
+  else if(view==='atlas'&&evt.target===atlasHost&&atlas&&!['atlasRetry','guide'].includes(b.dataset.a))
     atlasTrail={role:s,state:atlas.snapshot()};
   const shipment=s.caravan?.active,stars=s.caravan?.stars||0;
   const from=s.lv,gods=G.divineCount(s),pre=FX?.before(b.dataset.a);act(b.dataset.a,Number(b.dataset.id),b);

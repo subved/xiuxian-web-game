@@ -4,7 +4,7 @@
 // slots above 3 use their own atlas, including the replacement for slot 4.
 window.YunRelicArt=(id,shape=false)=>'<i aria-hidden="true" class="treasure relicSeal relic'+id+
   (id<4?' s'+id:' relicNew')+(shape?' shaped':'')+'"></i>';
-window.YunJourney=function({G,wild,read,shortcuts=()=>({}),panel,btn,chip,icon,beast,openView,popup,close,notify,detail,duration,n,short,zoneInfo,visual,fxPrefs}){
+window.YunJourney=function({G,wild,read,loadAtlas,shortcuts=()=>({}),panel,btn,chip,icon,beast,openView,popup,close,notify,detail,duration,n,short,zoneInfo,visual,fxPrefs}){
   const X=G.X,R=G.Road;
   let page=0,chosen=-1,artPick=-1,forgeZone=-1,forgeTab=0,hunt=-1,slot=0,targetId=0,foodIds=[];
   const x=()=>read().paths;
@@ -84,7 +84,7 @@ window.YunJourney=function({G,wild,read,shortcuts=()=>({}),panel,btn,chip,icon,b
     </div>
     ${wild?.entry()||''}
     ${go(10,'<span>'+icon(1)+'坊市 · 出售余料</span><span>今日余 '+n(X.allowance(s).left)+' 灵石 ›</span>','jQuick marketEntry')}
-    ${btn('atlas','<span>'+icon(5)+'山河图</span><span>寻人 · 七关风云 ›</span>','jQuick atlasEntry')}
+    ${btn('atlas','<span>'+icon(5)+'山河图</span><span>寻人 · 搜索 ›</span>','jQuick atlasEntry')}
     ${strip(['灵草',a.herbs],['玄铁',a.iron],['心得',a.wisdom],['洗髓砂',a.sand])}`;
   }
   let sale=null;
@@ -967,28 +967,7 @@ window.YunJourney=function({G,wild,read,shortcuts=()=>({}),panel,btn,chip,icon,b
   }
   // Mountain halls only keep transient UI selections. Caravan owns all changes and settlement.
   const C=G.Caravan;
-  let courtTab=0,courtId=0,courtRecipe=-1;
   const towns=['望津镇','青篁坞','砺石城','海陵港','栖云村','栖云峰'];
-  const edicts=[
-    ['失声之铃','守夜人的剑铃裂了口。镇上最后一枚好铃，该留给谁？',
-      ['还铃守夜','更夫重新敲响子夜的第三更。沿街的窗扇开了一线，都是等他平安回家的人。'],
-      ['悬铃桥头','鹤梁桥头每逢夜雾便响起铃声。守夜人不再带铃，改提一盏小灯去接迷途的孩子。']],
-    ['留种','药田遭了霜。谷底仅余一袋能入药、也能留种的灵草。',
-      ['开方救急','药棚的炉火燃到次日清晨。开春第一场雨里，康复的病人背来了各家的草籽。'],
-      ['育苗留种','药师挨家送去代用的苦方。来年嫩芽铺满田垄，第一茬灵草全送去了病家。']],
-    ['无人来领的工钱','秦岳展开一张泡皱的工票。七名守城人都领了工钱，替他们刻碑的人却只留下一个“匠”字。',
-      ['立匠籍','匠人亲手凿上自己的姓名。天工堡前立起百工名墙，此后点名，秦岳总会多念一个人。'],
-      ['立义仓','匠人把工钱换成竹料。回雁驿高脚仓旁多了一排小筏，仓门上刻着“洪来先渡人”。']],
-    ['最后一盏灯','海雾压低了桅尖。灯油只够一处，滩上停着搁浅的旧船，湾外还有一队归帆。',
-      ['照亮浅滩','灯下露出一条缆绳。旧船获救后横在湾口，用一串渔火指引船队进港。'],
-      ['指引航道','归帆循灯而来。领航船绕回浅滩，船上水手跳下水，合力把旧船推回潮中。']],
-    ['火种','铜雀还差最后一炉才能展翅。风雪夜，村里几家灶火也熄了。',
-      ['开炉铸雀','铜雀破模时天刚亮。匠人分出炉底余炭，请等了一夜的人家围坐着喝第一碗热粥。'],
-      ['挨户分火','一盏接一盏的灶火亮起来。孩子把未成形的铜雀抱回屋，在泥翅上添了一笔羽毛。']],
-    ['山路共议','两队驿卒在山道相遇。一队盼着雨天有屋檐，一队盼着夜里不再走错岔路。',
-      ['搭一座茶棚','雨天的第一壶茶分作五碗。来往车夫各留一张路条，茶棚里渐渐拼出了整幅山河图。'],
-      ['立五方路牌','木牌上分列五宗去路。最下方还有一行小字，写着离家最近的渡口。']]
-  ];
   const feasts=[
     ['风铃剑会','照雪关运来的剑胚在悬剑峡合炉。鹤梁桥上，老剑匠把头一柄钝剑交给了踮脚看火的孩子。孩子举剑试风，满廊铜铃齐声作答。'],
     ['百草春宴','听潮渡的药船靠岸时，百草津已摆好长桌。鹤梁桥的乡亲把第一张药方抄在义诊堂门后，落款密密麻麻，都是当年救回来的名字。'],
@@ -996,88 +975,159 @@ window.YunJourney=function({G,wild,read,shortcuts=()=>({}),panel,btn,chip,icon,b
     ['双灯归航','听潮渡和照雪关的灯影接成一线。回雁驿送来最后一封报平安的信。旧船归港，甲板上那盏冰封十年的船灯被人轻轻捧起，重新点亮。'],
     ['铜雀传书','百草津的药纸耐火，熔金隘的铜翅耐风。铜雀越过回雁驿，带回第一封没被炉火燎过的信。村口的孩子们认出了祖父的笔迹。']
   ];
-  // Keep these brief titles available even before the map's story collection is loaded.
-  const inscriptions=[
-    ['送剑胚','保冰港','听回音'],['引船出海','先渡药师','分灯引渡'],['上游取样','封炉验灰','留两张方'],
-    ['保炉火','先护城','架索道'],['先筑城','护送拓本','两面留名'],['修剑索','查药账','搭戏台'],
-    ['先固堤','开水运','筑火仓','拆门作筏','引火入堤','载炉夜渡','先引路·旧','拆门作筏·旧']
-  ];
+  // 只在玩家确认时使用当前周名额。预览与改选均不创建经营记录。
+  let dispatchQuote=null;
   const nearGates=j=>C.sides.flatMap((p,k)=>p.includes(j)?[k]:[]);
-  const toPass=(k,label=C.gates[k]+' ›')=>btn('atlas',label,'link',-10-k);
-  const courtChoice=(name,i,label,chosen)=>`<button data-a="x-court${name}" data-id="${i}" class="${chosen?'isOn':''}" aria-pressed="${chosen}">${label}</button>`;
-  const ownsRoute=(s,k,r)=>!!(s.caravan?.ends&1<<C.index({gate:k,route:r}));
-  const stateTitle=(v,j)=>v.peaks[j]?'三关鼎盛':v.markets[j]?'两关开市':v.counts[j]>1?'两关驻旗':v.counts[j]?'一关驻旗':'山门静守';
   const hallStatus=(v,j)=>C.facilities[j]+' · '+['待建','一级','二级','三级'][v.tiers[j]];
-  const pendingCases=v=>v.cases.filter(c=>c.choice<0).length;
+  const convoyLeft=a=>Math.max(1,(a.minutes??90)-Math.floor(a.ms/C.minute));
   function courtEntry(s){
-    const v=C.view(s),j=v.home,waiting=pendingCases(v);
-    const status=j<0?'散修 · 五宗共建':nearGates(j).map(k=>C.gates[k]).join(' · ');
-    return `<section class="jBox courtEntry"><div class="artHeading"><h4>七关风云</h4>${btn('atlas','前往山河图','link',-2)}</div>
-      <small>${status}</small><div class="courtLine"><b>${j<0?'五宗共建 · '+v.style.filter(r=>r>=0).length+'/7 处地标':hallStatus(v,j)+' · '+stateTitle(v,j)}</b>${go(11,'五宗经营 ›','btn smallbtn primary')}</div>
-      ${waiting?btn('x-courtInbox',waiting+' 封公文待议 ›','link'):''}
-      ${s.caravan?.active?toPass(s.caravan.active.gate,'在途 · '+C.gates[s.caravan.active.gate]+' ›'):''}</section>`;
+    if(!s.clears[0])return '';
+    const a=s.caravan?.active,status=a?C.gates[a.gate]+'在途':C.available(s)?'本周可派车':'本周已派车';
+    return go(11,'<span>五宗经营</span><span>'+status+' ›</span>','jQuick courtEntry');
+  }
+  function occupied(v,j){
+    const own=v.flags.filter(f=>C.sides[f.gate].includes(j)&&C.school(f)===j).map(f=>f.gate);
+    // A legacy joint banner can count for at most one of the three gates.
+    const old=v.flags.find(f=>f.signed===j);
+    if(old&&own.length<v.counts[j])own.push(old.gate);
+    return own;
+  }
+  function realmStatus(v,j){
+    const count=v.counts[j];
+    if(v.peaks[j])return '三关鼎盛';
+    if(v.tiers[j]<2&&v.rank<3)return '山门升至二级、晋升执事后可争鼎盛';
+    if(v.rank<3)return '晋升执事后可争鼎盛';
+    if(v.tiers[j]<2)return '山门升至二级后可争鼎盛';
+    return '再占 '+(3-count)+' 关即可达成三关鼎盛';
+  }
+  function courtHome(v,j){
+    const near=nearGates(j),own=occupied(v,j),tier=v.tiers[j],points=v.points[j],goal=[2,4,8,8][tier];
+    const progress=tier===3?'已满级':points>=goal?'再走一处邻关升级':'营造 '+points+'/'+goal;
+    return `<section class="courtBanner${v.peaks[j]?' feast':''}">
+      <small>${G.schools[j].name} · ${X.ranks[v.rank]}</small><h3>${hallStatus(v,j)}</h3>
+      <small>${progress}${v.markets[j]?'　'+towns[j]+'开市':''}</small>
+      ${v.stars&1<<j?btn('x-courtFeast','重温盛会 ›','',j):''}</section>
+      <section class="jBox"><div class="courtLine"><h4>势力范围</h4><b>${v.counts[j]}/3 关</b></div>
+      <div class="courtRoads">${near.map(k=>`<div${own.includes(k)?' class="held"':''}><strong>${C.gates[k]}</strong><small>${own.includes(k)?'已占领':'未占领'}</small></div>`).join('')}</div>
+      <small>${realmStatus(v,j)}</small></section>`;
+  }
+  function courtTrade(s){
+    if(!s.clears[0])return '<div class="jNote">首通青竹林后开放派车。</div>';
+    const a=s.caravan?.active;
+    if(a)return `<section class="jBox"><div class="courtLine"><b>${C.gates[a.gate]} · 在途</b>${btn('x-courtTransit',a.ms>=C.clue?'沿途线索 ›':'详情 ›','link')}</div>
+      ${bar(Math.floor(a.ms/C.minute),a.minutes??90)}<small>约 ${convoyLeft(a)} 分钟后自动送达</small></section>`;
+    if(C.available(s))return btn('x-courtDispatch','派遣商队','btn primary courtDispatch');
+    const last=C.recent(s);
+    return `<div class="jBox courtLine"><b>${C.gates[last.gate]} · 已送达</b><small>周一可再次派车</small></div>`;
   }
   function governHall(){
-    const s=read(),v=C.view(s),waiting=pendingCases(v);
-    const labels=['势力', '职权', '题匾', '公议'+(waiting?' '+waiting:'')];
-    return `<div class="court"><div class="jHead">${go(7,'‹ 宗门事务')}${btn('atlas','七关派车 ›','link',-2)}</div>
-      <div class="courtTabs" role="group" aria-label="五宗经营">${labels.map((label,i)=>courtChoice('Tab',i,label,courtTab===i)).join('')}</div>
-      ${!s.clears[0]?'<p class="jNote">首通'+G.zones[0].name+'后，开放七关委托与经营。</p>':''}
-      ${[courtMap,courtPowers,courtPlaques,courtCases][courtTab](s,v)}</div>`;
+    const s=read(),v=C.view(s),j=v.home;
+    const visit=G.schools.map((o,i)=>`<div class="courtLine">
+      <span>${o.name} · ${hallStatus(v,i)}</span>${v.markets[i]?btn('x-courtService',towns[i]+' ›','link',i):'<small>营造 '+v.points[i]+'/8</small>'}
+      </div>`).join('');
+    return `<div class="court"><div class="jHead">${go(7,'‹ 宗门事务')}${btn('x-courtArchive','七关旧闻 ›','link')}</div>
+      ${j<0?'<section class="courtBanner"><small>散修 · 五宗共建</small><h3>七关风云</h3><small>已建地标 '+v.style.filter(r=>r>=0).length+'/7</small></section>':courtHome(v,j)}
+      ${courtTrade(s)}
+      ${j<0?'<section class="jBox courtVisit">'+visit+'</section>':'<details class="moreInfo courtVisit" data-fold="courtVisit"><summary>各宗营造</summary>'+visit+'</details>'}
+      </div>`;
+  }
+  function courtDispatch(choice){
+    const s=read(),v=C.view(s),j=v.home;
+    if(!C.available(s))return;
+    const q=C.simple(s,choice);
+    if(!q)return;
+    const {gate,order,after,goods}=q,stamp=C.week(s);
+    const code=choice??gate;
+    const names=[...new Set(C.pair(order))].map(i=>G.schools[i].name).join('、');
+    const lost=j<0?[]:occupied(v,j).filter(k=>!occupied(after,j).includes(k));
+    const warning=lost.length?'交付后将失去'+lost.map(k=>C.gates[k]).join('、')+(v.peaks[j]&&!after.peaks[j]?'，鼎盛纪念保留':''):'';
+    const choices=C.gates.map((name,k)=>action('courtPick',name,k,k===code)).join('');
+    const extra=C.simple(s,7)?action('courtPick','寻访旧闻',7,code===7):'';
+    popup('派遣商队',`<section class="courtQuote">
+      <div class="courtBanner"><small>${choice==null?'本周推荐':code===7?'寻访旧闻':'本周去处'} · 每周限一次</small><h3>${C.gates[gate]}</h3><small>${names} · ${order.minutes??90} 分钟</small></div>
+      ${q.reason?'<p class="jNote">'+q.reason+'</p>':''}
+      <p>可得 ${C.manifest(goods)}</p>
+      ${warning?'<p class="courtLoss">'+warning+'</p>':''}
+      <details class="moreInfo"><summary>改选关口</summary><div class="courtPick">${choices}${extra}</div></details>
+      <div class="actions">${btn('close','取消')}${action('courtConfirm','确认派车',code,true)}</div></section>`,'courtDispatch');
+    dispatchQuote={s,stamp,code,gate,route:q.route,box:document.querySelector('#popup .courtQuote')};
+  }
+  function confirmDispatch(i,target){
+    const q=dispatchQuote,s=read();
+    if(!q||q.code!==i||!q.box.contains(target)||!document.getElementById('popup').open)return;
+    dispatchQuote=null;
+    const current=C.simple(s,i);
+    close();
+    if(q.s!==s||!current||q.gate!==current.gate||q.route!==current.route||!C.dispatch(s,i,q.stamp))
+      return notify('委托已变，请重新查看');
+    notify('商队已出发，抵达后自动结算');
   }
   function courtFestival(i){
     const v=C.view(read());
     if(!(v.stars&1<<i))return;
     const [name,story]=feasts[i];
     popup('三关鼎盛 · '+name,`<div class="courtBanner feast"><small>${G.schools[i].name} · ${towns[i]}</small><h3>${name}</h3><small>${nearGates(i).map(k=>C.gates[k]).join('　')}</small></div>
-      <p class="courtStory">${story}</p><p class="jNote">此卷永存山门。日后旗帜更替，仍可重读。</p><div class="actions">${btn('close','收卷','btn primary')}</div>`);
+      <p class="courtStory">${story}</p><div class="actions">${btn('close','收卷','btn primary')}</div>`);
   }
-  function courtMap(s,v){
-    const j=courtId,p=v.policies[j],tier=v.tiers[j],home=j===v.home,near=nearGates(j);
-    const remembered=!!(v.stars&1<<j);
-    const flag=k=>v.flags.find(f=>f.gate===k);
-    const leads=near.filter(k=>flag(k)&&C.school(flag(k))===j);
-    const signed=v.flags.find(o=>o.signed===j)?.gate;
-    function flagText(k){
-      const o=flag(k);
-      if(!o)return '暂无驻旗';
-      if(k===6&&o.route>=6)return '旧驿留闻';
-      if(o.held)return G.schools[C.school(o)].name+'留守';
-      if(C.school(o)!==5)return G.schools[C.school(o)].name+'主理';
-      if(o.signed===j)return signed===k&&leads.length&&home&&v.rank>=4?'联保生效':'联保未计';
-      return '两宗共管';
+  // Keep the stories off the initial bundle. A delayed download must never reopen a closed dialog.
+  async function courtBook(travel){
+    const s=read(),title=travel?'商队在途':'七关旧闻';
+    if(travel&&!s.caravan?.active)return;
+    if(window.YunAtlasData)return readBook();
+    popup(title,'<p id="courtLoading">正在展开卷册…</p>');
+    const loading=document.getElementById('courtLoading'),stillHere=()=>loading.isConnected&&document.getElementById('popup').open&&read()===s;
+    try{await loadAtlas()}
+    catch{
+      if(stillHere())popup(title,'<p>卷册加载失败。</p>'+btn(travel?'x-courtTransit':'x-courtArchive','重试','btn primary'));
+      return;
     }
-    const progress=tier===0?'再营造 '+(2-v.points[j])+' 格开门':tier===3?'已开府 · 货栈与义驿并行':
-      [v.points[j]<(tier===1?4:8)?'再营造 '+((tier===1?4:8)-v.points[j])+' 格':'',v.used[j]<2?'再经办一处新关':''].filter(Boolean).join('，')+'可升'+(tier===1?'二':'三')+'级';
-    return `<div class="courtHouses" role="group" aria-label="选择宗门">${G.schools.map((o,i)=>courtChoice('House',i,o.name+'<small>'+(v.peaks[i]?'鼎盛':v.markets[i]?'开市':v.stars&1<<i?'有盛会':v.counts[i]+'/3 关')+'</small>',i===j)).join('')}</div>
-      <div class="courtBanner${v.peaks[j]?' feast':''}"><small>${G.schools[j].name} · ${home?X.ranks[v.rank]:'客访'}　${towns[j]}</small>
-        <h3>${hallStatus(v,j)}</h3><span>${stateTitle(v,j)}　${v.counts[j]}/3 关</span>
-        ${remembered?btn('x-courtFeast',(v.peaks[j]?'赴盛会':'重温盛会')+' · '+feasts[j][0]+' ›','',j):''}</div>
-      ${home&&v.rank>=5&&tier?courtReport(s,v,j,p):''}
-      <section class="jBox"><div class="courtLine"><h4>永久营造</h4><b>${v.points[j]}/8 格 · 经办 ${v.used[j]}/3 关</b></div>
-        ${bar(v.points[j],8)}<small>${progress}。</small>
-        <div class="courtRoads">${near.map(k=>`<div>${toPass(k)}<b>${flagText(k)}</b><small>${v.style[k]<0?'未建':C.marks[k]}${home&&p.wish===k?' · 愿':''}</small></div>`).join('')}</div>
-        <div class="courtLine">${home?btn('x-courtTab','管理职权 ›','link',1):go(7,'宗门事务 ›')}${btn('atlas','查看关口 ›','link',-2)}</div>
-      </section>${courtService(s,v,j)}`;
+    if(stillHere())readBook();
+    function readBook(){
+      const D=window.YunAtlasData,a=s.caravan?.active;
+      if(!travel)return popup(title,courtArchive(s,D),'courtArchive');
+      if(!a)return popup(title,'<p>商队已送达。</p>');
+      const clue=a.ms<C.clue?'出发 30 分钟后收到线索。':'沿途线索　'+D.witness[a.gate][3];
+      popup(title,`<div class="courtBanner"><small>约 ${convoyLeft(a)} 分钟后送达</small><h3>${C.gates[a.gate]}</h3>
+        <small>${C.manifest(C.cargo(a))}</small></div><p class="courtStory">${clue}</p>
+        <p>提前交付　${D.tales[a.borrow??a.gate].goal}</p>`);
+    }
   }
-  function courtReport(s,v,j,p){
-    const id=p.chief,near=nearGates(j),travel=id>=0&&id%2===1;
-    const outside=near.find(k=>!v.flags.some(o=>o.gate===k&&(C.school(o)===j||o.signed===j)));
-    const expiring=s.caravan?.recent[1];
-    const unvisited=near.find(k=>inscriptions[k].some((_,r)=>r<C.routes(k)&&!ownsRoute(s,k,r)&&C.pair({gate:k,route:r}).includes(j)));
-    const risk=expiring&&C.school(expiring)===j&&near.includes(expiring.gate)&&expiring.gate!==s.caravan.recent[0].gate?expiring.gate:null;
-    const target=p.wish>=0?p.wish:travel?(unvisited??outside):(risk??outside);
-    const voice=['我已点过剑架上的兵刃。','桥头又添了一串新铃。','本月的药箱已分送各驿。','药圃里有几株草，来历还没查清。','山道上的吊索刚换过。','工册背面还有半行没读完。','我把港里的灯芯都剪过了。','船家又捎来一张旧海图。','炉底尚有余温。','铜雀刚从山外飞回。'];
-    const note=p.wish>=0?'按立愿，先看此关。':travel&&unvisited!=null?'此关尚有旧事未收，值得一访。':
-      !travel&&risk!=null?'下次交付时将轮换驻旗，请查验留守安排。':outside!=null?'此关尚无本门主理，可遣车接应。':'三处关旗安稳，且看市上新货。';
-    return `<div class="courtReport"><b>${id<0?'执事代笔':G.Bonds.roster[id].name+'呈报'}</b>　${voice[id]||''}${note} ${target!=null?toPass(target):''}</div>`;
+  function courtArchive(s,D){
+    const {ends=0,links=0,stars=0}=s.caravan||{},roster=G.Bonds.roster;
+    const known=i=>!!s.bonds?.people[i];
+    const count=bits=>bits.toString(2).split('1').length-1;
+    function anon(str,t){
+      for(const p of roster)if(!known(p.id))str=str.replaceAll(p.name,p.id===t?.i?'一位来客':p.id===t?.j?'同行之人':'驿站的客人');
+      return str;
+    }
+    const leaf=(name,text)=>`<details class="moreInfo"><summary>${name}</summary>${text}</details>`;
+    const letters=C.links.map((name,i)=>links&1<<i?leaf('来信 · '+name,'<p>'+anon(D.letters[i])+'</p>'):'').join('');
+    const memories=feasts.map(([name,text],i)=>stars&1<<i?leaf('盛会 · '+name,'<p>'+text+'</p>'):'').join('');
+    const chapters=D.tales.map((t,gate)=>{
+      const [person,note,,sub]=D.witness[gate];
+      const letter=known(person)?roster[person].name+'捎信　'+note:'驿卒捎信　'+sub;
+      const stories=[];
+      const ways=C.routes(gate)+(gate===6?D.oldWays.length-1:0);
+      for(let route=0;route<ways;route++){
+        const o={gate,route};
+        if(!(ends&1<<C.index(o)))continue;
+        const [name,,story]=D.way(o);
+        stories.push(`<h4>${route>=6?'旧约 · ':''}${name}</h4><p>${anon(story,t)}</p>`);
+      }
+      return stories.length?leaf(C.gates[gate]+' · '+t.title,'<p>'+anon(t.intro,t)+'</p>'+stories.join('')+'<p class="jNote">'+letter+'</p>'):'';
+    });
+    return `<div class="courtBook"><p>结局 ${count(ends&0xffffff)}/24　来信 ${count(links)}/6${ends>>>24?'　旧约 '+count(ends>>>24):''}</p>
+      ${!ends?'<p class="jNote">首趟商队送达后收录旧闻。</p>':''}
+      ${memories}${chapters.join('')}${letters}</div>`;
   }
-  function courtService(s,v,j){
+  let serviceId=-1;
+  function courtService(s,j,courtRecipe=-1){
     const title=['剑廊 · 功法研习','义诊堂 · 丹方备草','百工坊 · 神装备料','双灯塔 · 今日海讯','铜雀坊 · 洗练估价'][j];
-    if(!v.markets[j])return `<section class="jBox"><h4>${towns[j]} · 休市</h4><small>${title} · 需二级山门、两面关旗</small></section>`;
+    if(!C.view(s).markets[j])return;
+    serviceId=j;
     let details='',links='';
     if(j===0){
-      details=G.schoolArts[j].map(sp=>`<div class="courtLine"><b>${sp.name}</b><span>${s.known[sp.id]?'已学 '+s.known[sp.id]+' 重':G.studyLock(s,sp)?G.rank(sp.lv)+' · '+X.ranks[sp.rank]:j===v.home?'可研习':'拜师后研习'}</span></div>`).join('');
+      details=G.schoolArts[j].map(sp=>`<div class="courtLine"><b>${sp.name}</b><span>${s.known[sp.id]?'已学 '+s.known[sp.id]+' 重':G.studyLock(s,sp)?G.rank(sp.lv)+' · '+X.ranks[sp.rank]:j===s.sect?'可研习':'拜师后研习'}</span></div>`).join('');
       links=btn('spells','研习功法 ›','link');
     }else if(j===1){
       const book=[...G.pills.slice(0,3).map((_,i)=>G.craftQuote(s,i)),...X.medicines.map((_,i)=>X.brewQuote(s,i))];
@@ -1099,69 +1149,7 @@ window.YunJourney=function({G,wild,read,shortcuts=()=>({}),panel,btn,chip,icon,b
       details='现有洗髓砂 '+n(s.paths.sand)+' 份。'+(s.equip.some(Boolean)?s.equip.map((g,i)=>g?`<div class="courtLine"><b>${G.slots[i]}</b><span>不锁词条 ${X.washCost({...g,pins:[]})} · 当前 ${X.washCost(g)} 砂</span></div>`:'').join(''):'穿戴装备后可比较锁词条前后的消耗。');
       links=btn('x-forgeTab','装备淬炼 ›','link',2);
     }
-    return `<section class="jBox"><h4>${title}</h4>${details}<div class="courtLine">${links}</div></section>`;
-  }
-  const courtButton=(key,i,label,on,locked=false)=>btn('sect-'+key,label,'btn smallbtn'+(on?' primary':''),i,locked||on);
-  function courtPowers(s,v){
-    const j=v.home,rank=v.rank,tier=v.tiers[j]||0,p=v.policies[j];
-    const block=(r,level,title,msg,controls)=>{
-      const off=!s.clears[0]||rank<r||tier<level;
-      const note=rank<r?(r?'晋升需 '+G.rank(X.rankLevel[r])+'、'+n(X.rankCost[r])+' 贡献':'拜入宗门后开放'):'';
-      const label=X.ranks[r]+' · '+title;
-      if(off)return `<details class="moreInfo" data-fold="office-${j}-${title}"><summary>${label} · ${tier<level?'需山门 '+level+' 级':'未解锁'}</summary>
-        <small>${msg}</small>${note?'<p>'+note+'</p>':''}</details>`;
-      return `<section class="jBox"><h4>${label}</h4>
-        <small>${msg}</small><div class="courtPick">${controls()}</div></section>`;
-    };
-    const pick=(key,i,label)=>courtButton(key,i,label,Number(p[key])===i);
-    const alt=['玄铁 12、灵石 100','灵草 30、灵石 120','玄铁 18','灵草 50','洗髓砂 10'];
-    const pass=k=>pick('wish',k,C.gates[k]);
-    const chief=id=>s.bonds?.people[id]?pick('chief',id,G.Bonds.roster[id].name):btn('atlas','结识'+G.Bonds.roster[id].name+' ›','link',id);
-    const posts=C.sides.flatMap((pair,k)=>!pair.includes(j)&&v.style[k]>=0?[k]:[]);
-    return (j<0?`<div class="courtReport">散修可参与营造与公议。${btn('sect','前往拜师 ›','link')}</div>`:
-      `<div class="courtReport">${G.schools[j].name} · ${X.ranks[rank]}　${hallStatus(v,j)}　${go(7,'查看晋升 ›')}</div>`)+
-      '<p class="jNote">免费调整 · 在途委托不变</p>'+
-      block(0,0,'立愿与题匾','问路优先此关',
-        ()=>nearGates(j).map(pass).join('')+pick('wish',-1,'不立愿'))+
-      block(1,1,'定分堂','货栈换一车'+(j>=0?'（'+alt[j]+'）':'')+' · 义驿 60 分钟',
-        ()=>tier===3?'<b>已开府 · 货栈与义驿同时生效</b>':pick('fast',0,'货栈')+pick('fast',1,'义驿'))+
-      block(2,1,'借道','改用邻关的提前交付条件',
-        ()=>btn('atlas','派车时选借道 ›','link',-2))+
-      block(3,2,'留守','保留一面主理旗。撤回后须等下次轮换。',
-        ()=>pick('guard',1,'自动留守')+pick('guard',0,'撤回守队'))+
-      block(4,2,'联保','有主理旗时，共管关可计一处',
-        ()=>pick('sign',1,'自动签约')+pick('sign',0,'不签联保'))+
-      block(5,1,'任掌事','首位报退旗，次位报旧闻',
-        ()=>pick('chief',-1,'执事代笔')+chief(2*j)+chief(2*j+1))+
-      block(5,3,'外埠分舵','休市也可调一车本门货',
-        ()=>posts.length?posts.map(k=>pick('post',k,C.gates[k])).join('')+pick('post',-1,'不设舵'):btn('atlas','尚无外埠地标，前往派车 ›','link',-2));
-  }
-  function courtPlaques(s,v){
-    const pavilion=!!(s.caravan?.links&32);
-    return `<section class="jBox"><div class="courtLine"><h4>栖云峰 · 议事亭</h4><b>${pavilion?'已落成':'待建'}</b></div>
-      <small>连续两单在不同关口共管，解锁「五宗会谈」。此后公议可改选，共管时可调一车公货。</small></section>
-      <p class="jNote">${v.home<0?'拜入宗门后可题匾':'本门经办的关口可题匾'}</p>`+
-      C.marks.map((mark,k)=>{
-        const names=inscriptions[k],collected=names.flatMap((_,r)=>ownsRoute(s,k,r)?[r]:[]);
-        const authorized=s.clears[0]&&C.sides[k].includes(v.home)&&collected.some(route=>C.pair({gate:k,route}).includes(v.home));
-        const pinned=!!(s.caravan?.pinned&1<<k);
-        return `<section class="jBox"><div class="courtLine"><h4>${mark} · ${collected.filter(r=>r<6).length}/${C.routes(k)}</h4>${toPass(k)}</div>
-          <small>${v.style[k]<0?'尚未营造':(pinned?'常展':'现展')+' · '+names[v.style[k]]}${authorized?'':collected.length?'　客访赏览':''}</small>
-          <div class="courtPick">${collected.map(route=>authorized?courtButton('style',C.index({gate:k,route}),names[route],pinned&&route===v.style[k]):'<span>'+names[route]+'</span>').join('')}</div></section>`;
-      }).join('');
-  }
-  function courtCases(s,v){
-    const change=!!(s.caravan?.links&32);
-    return `<div class="courtReport">已交付 ${v.count} 单 · 再交付 ${4-v.count%4} 单可议事</div>
-      <p class="jNote">议事不扣物资 · ${change?'可重议':'建成议事亭后可改选'}</p>`+
-      v.cases.slice().reverse().map(({school:i,open,choice})=>{
-        const [title,story,...choices]=edicts[i];
-        return `<section class="jBox"><div class="courtLine"><h4>${towns[i]} · ${title}</h4><b>${choice<0?'待议':'已议'}</b></div>
-          <small>${i===5?'五宗驿卒联名呈报':open?'当日开市，众人在堂前作证。':'当日休市，驿卒捎来一封私信。'}</small>
-          <p class="courtStory">${story}</p><div class="courtPick">${choices.map(([text],id)=>courtButton('case',i*2+id,text,id===choice,!s.clears[0]||choice>=0&&!change)).join('')}</div>
-          ${choice<0?'':'<div class="courtReport">'+choices[choice][1]+'</div>'}
-          ${i===2&&choice===1&&wild?.alert()?btn('wild','查看来信 ›','link'):''}</section>`;
-      }).join('')+(v.cases.length?'':'<div class="jBox">暂无公文　'+btn('atlas','前往七关 ›','link',-2)+'</div>');
+    popup(title,`${details}<div class="courtLine">${links}</div>`);
   }
   function schools(){
     const a=x(),s=read(),j=s.sect;
@@ -1351,7 +1339,7 @@ window.YunJourney=function({G,wild,read,shortcuts=()=>({}),panel,btn,chip,icon,b
     // The relic guide and 百日问道 use 4 for casting and 5 for inscriptions.
     page=id===4?5:id;
     if(!views[page]?.[2])page=0;
-    if(page===11){courtTab=tab===3&&arguments.length>1?3:0;courtId=Math.max(0,read().sect);courtRecipe=-1}
+    dispatchQuote=null;
     if(page===2)chosen=arguments.length>1&&x().pets[tab]?.wild?tab:-1;
     if(page===3){
       bookTab=0;bagOrigin=false;sourcePick=0;
@@ -1396,12 +1384,16 @@ window.YunJourney=function({G,wild,read,shortcuts=()=>({}),panel,btn,chip,icon,b
   function handle(key,i,target){
     const s=read(),a=x();
     if(key==='go')return jump(i);
-    if(key==='courtInbox')return jump(11,3);
-    if(key==='courtTab'&&i>=0&&i<4){courtTab=i;return openView('journey')}
-    if(key==='courtHouse'&&G.schools[i]){courtId=i;courtRecipe=-1;return}
-    if(key==='courtRecipe'){courtRecipe=i;return}
-    if(key==='courtFeast')return courtFestival(i);
-    if(key==='courtForge')return jump(4,1,i);
+    if(page===11){
+      if(key==='courtDispatch')return courtDispatch();
+      if(key==='courtPick')return courtDispatch(i);
+      if(key==='courtConfirm')return confirmDispatch(i,target);
+      if(key==='courtArchive'||key==='courtTransit')return courtBook(key==='courtTransit');
+      if(key==='courtFeast')return courtFestival(i);
+      if(key==='courtService')return courtService(s,i);
+      if(key==='courtRecipe')return courtService(s,serviceId,i);
+      if(key==='courtForge')return jump(4,1,i);
+    }
     if(key==='donate'||key==='exchange')return orderDialog(key,i);
     if(key==='orderSize'){
       if(!sectOrder?.input.isConnected)return;
@@ -1524,5 +1516,5 @@ window.YunJourney=function({G,wild,read,shortcuts=()=>({}),panel,btn,chip,icon,b
     if(key==='hatch'&&a.hatch)return compare();
     notify(msg);
   }
-  return {render,alert,jump,autoEntry,heldEntry,warNote,artStatus,handle,refreshAttune,quick,notices,setInfo,result,bossItems,buddyPic,petName,trainingLink,tabs,heartPanel,inForge:()=>page===5,reset(){receipt=lastRoll=modOrder=order=sale=sectOrder=attuneOrder=null;bagOrigin=false;page=0;artPick=-1;chosen=-1;forgeZone=-1;targetId=0}};
+  return {render,alert,jump,autoEntry,heldEntry,warNote,artStatus,handle,refreshAttune,quick,notices,setInfo,result,bossItems,buddyPic,petName,trainingLink,tabs,heartPanel,inForge:()=>page===5,reset(){receipt=lastRoll=modOrder=order=sale=sectOrder=attuneOrder=dispatchQuote=null;bagOrigin=false;page=0;artPick=-1;chosen=-1;forgeZone=-1;targetId=0}};
 };

@@ -92,19 +92,22 @@ test('仙缘分类可查相识与传记，山河图说明覆盖实际行程与�
   go(p,'guide','bonds','#popup');
   assert.equal(find(p,'#popup details[open]').dataset.topic,'bonds');
   go(p,'guideIndex','bonds','#popup');
+  go(p,'guideIndex','idle','#popup');
+  assert.equal(find(p,'#popup .guideTabs [aria-pressed=true]').textContent,'修行');
   go(p,'guide','passes','#popup');
   assert.match(find(p,'#popup details[open]').textContent,/回雁驿.*24 种.*三关鼎盛/s);
   go(p,'guide','atlas','#popup');
   const atlas=find(p,'#popup details[data-topic=atlas]');
   assert.equal(atlas.querySelector('summary').textContent,'山河图与仙缘行踪');
-  assert.match(atlas.textContent,/仙缘录.*万象.*点头像.*寻人.*下一站.*倒计时.*地点/);
+  assert.match(atlas.textContent,/仙缘录.*万象.*地点.*搜索.*图层.*点头像.*寻人.*行踪/);
+  assert.doesNotMatch(atlas.textContent,/问路|试推演|路线规划|地方消息/);
   assert.ok(atlas.textContent.includes(travel.characters.length+' 位道友'));
   assert.ok(atlas.textContent.includes('每 '+travel.periodSeconds/3600+' 小时走一站'));
   assert.ok(atlas.textContent.includes('停留 '+travel.restSeconds/3600+' 小时'));
   assert.ok(atlas.textContent.includes('赶路 '+(travel.periodSeconds-travel.restSeconds)/3600+' 小时'));
   assert.match(atlas.textContent,/错峰.*离线.*不写入存档/);
-  assert.match(atlas.textContent,/赶路时.*境界.*首通.*交谈、赠礼.*查看档案.*个人详情.*地图寻人/);
-  assert.match(atlas.textContent,/共用日常次数.*消耗礼物.*闲聊.*查看礼盒.*没有额外奖励/);
+  assert.match(atlas.textContent,/交谈、赠礼.*赶路时.*境界.*首通.*传记.*仙缘录/);
+  assert.match(atlas.textContent,/共用日常次数.*消耗礼物.*换站不会重置.*没有额外奖励/);
   p.click('#popup .cross');assert.deepEqual(p.state(),before);
 });
 
@@ -291,7 +294,8 @@ test('洞府设置展示与发布版本一致的摘要，更新按版本倒序�
   const versions=records.map(note=>note.querySelector('span').textContent);
   assert.equal(new Set(versions).size,versions.length);
   assert.deepEqual(versions,[...versions].sort((a,b)=>b.localeCompare(a,'en',{numeric:true})));
-  assert.match(current.textContent,/洞府直达山河图.*‹ 洞府/s);
+  assert.match(current.textContent,/山河图与宗门经营精简.*寻人、搜索、图层.*五宗经营.*三关鼎盛.*在途/s);
+  assert.match(records[versions.indexOf('V20.159')].textContent,/洞府直达山河图.*‹ 洞府/s);
   assert.match(records[versions.indexOf('V20.158')].textContent,/玩法说明归入手册.*玩法.*目录/s);
   assert.match(records[versions.indexOf('V20.157')].textContent,/多人战斗快放.*3 倍改为 2 倍.*历练秘境.*3 倍/s);
   assert.match(records[versions.indexOf('V20.156')].textContent,/界面精简.*底栏默认五项.*仙缘、宗门、功法.*万象.*青竹林/s);
@@ -396,9 +400,11 @@ test('五宗与坊市直接打开对应玩法，经营页面不预告来信答�
   p.click('#nav-journey');go(p,'x-go',7);
   assert.doesNotMatch(find(p,'#sheet').textContent,/连续主理|失踪匠人|每日 5 次/);
   help(p,'school',/预留下次晋升.*每日 5 次/);
-  go(p,'x-go',11);go(p,'x-courtTab',1);
-  help(p,'court',/内门与真传.*执事与长老.*三关鼎盛/s);
-  assert.equal(find(p,'.courtTabs [aria-pressed=true]').textContent,'职权');
+  go(p,'x-go',11);
+  const court=find(p,'.court').textContent;
+  help(p,'court',/派遣商队.*内门弟子.*60 分钟.*执事.*自动留守.*三关鼎盛/s);
+  assert.equal(find(p,'.court').textContent,court);
+  assert.doesNotMatch(court,/调货|借道|试推演|待议|公议|掌事|分舵|题匾|联保/);
 });
 
 test('随行、独立历练、地方志分别直达玩法，玩法切换不改进度',()=>{

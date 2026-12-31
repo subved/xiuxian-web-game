@@ -142,3 +142,140 @@ test('七关 · 两人实际停留交集，离开后 72 小时留信，地方消
   }
   assert.equal(titles.size,6);
 });
+
+function disciple(home=2,rank=3){
+  const s=player();
+  G.join(s,home);s.paths.rank[home]=rank;
+  return s;
+}
+function deliverSimple(s,choice=C.simple(s).gate){
+  const q=C.simple(s,choice),stamp=C.week(s);
+  assert.ok(C.dispatch(s,choice,stamp));
+  assert.deepEqual(s.caravan.active,q.order);
+  assert.ok(C.valid(s));
+  assert.ok(C.finish(s,q.gate));
+  assert.deepEqual(C.view(s),q.after);
+  assert.ok(C.valid(s));
+  s.clock+=week;
+  return q;
+}
+test('简易派车 · 浏览不写档，先验首通、周次、目的地，再扣每周唯一名额',()=>{
+  const s=role(),stamp=C.week(s),start=structuredClone(s);
+  const q=C.simple(s);
+  assert.ok(q);assert.ok(!C.dispatch(s,q.gate,stamp));
+  assert.deepEqual(s,start);
+  s.clears[0]=1;
+  for(const choice of [null,-1,.5,'2',7,8,Infinity]){
+    assert.equal(C.simple(s,choice),null);
+    assert.equal(C.dispatch(s,choice,stamp),false);
+  }
+  assert.ok(!C.dispatch(s,undefined,stamp));
+  assert.ok(!C.dispatch(s,q.gate,stamp,{swap:2}));
+  s.clock+=week;
+  assert.ok(!C.dispatch(s,q.gate,stamp));
+  assert.equal(s.caravan,undefined);
+  assert.ok(C.dispatch(s,q.gate,stamp+1));
+  assert.ok(!C.dispatch(s,q.gate,stamp+1));
+  s.clock+=week;
+  assert.ok(!C.dispatch(s,1,stamp+2));
+  assert.ok(C.finish(s,q.gate));
+  assert.ok(C.dispatch(s,1,stamp+2));
+  assert.ok(C.finish(s,1));
+  assert.ok(!C.dispatch(s,0,stamp+2));
+  assert.deepEqual(save(s).caravan,s.caravan);
+});
+test('简易派车 · 五宗自动补齐三关并维持鼎盛，旧档关闭留守也能恢复，四单不再下发公议',()=>{
+  for(let h=0;h<5;h++){
+    let s=disciple(h),visited=new Set();
+    for(let i=0;i<8;i++){
+      if(i===2)assert.ok(C.manage(s,'guard',0));
+      const raw=structuredClone(s),q=C.simple(s);
+      assert.deepEqual(s,raw);
+      assert.deepEqual(q,C.simple(s,q.gate));
+      assert.equal(C.school(q),h);assert.ok(C.sides[q.gate].includes(h));
+      if(i<3)assert.ok(!visited.has(q.gate));
+      visited.add(q.gate);
+      assert.equal(q.order.minutes??90,i?60:90);
+      assert.deepEqual(q.goods,C.cargo(q.order));
+      assert.ok(C.dispatch(s,q.gate,C.week(s)));
+      s=save(s);
+      assert.deepEqual(s.caravan.active,q.order);
+      C.tick(s,(q.order.minutes??90)*minute-1);
+      assert.ok(s.caravan.active);C.tick(s,1);
+      const v=C.view(s);
+      assert.deepEqual(v,q.after);
+      assert.equal(v.counts[h],Math.min(i+1,3));
+      assert.equal(v.tiers[h],[1,2,2,3,3,3,3,3][i]);
+      assert.equal(v.markets[h],i>=1);
+      assert.equal(v.peaks[h],i>=2);
+      assert.equal(v.stars,i>=2?1<<h:0);
+      assert.deepEqual(v.cases,[]);
+      assert.equal(!!C.simple(s,7),i>=3);
+      assert.deepEqual(save(s).caravan,s.caravan);
+      s.clock+=week;
+    }
+    assert.ok(!s.logs.some(x=>x.text.includes('公文')));
+  }
+});
+test('简易派车 · 内门义驿只在本门建成后生效，转宗与离线不重定价，旧在途仍按换货、借道约定交付',()=>{
+  let s=disciple(2,0);
+  deliverSimple(s,4);
+  assert.equal(C.simple(s,3).order.minutes??90,90);
+  s.paths.rank[2]=1;
+  assert.equal(C.simple(s,3).order.minutes,60);
+  assert.equal(C.simple(s,1).order.minutes??90,90);
+  assert.ok(C.dispatch(s,3,C.week(s)));
+  for(const extra of [{swap:0},{simple:0},{borrow:4},{signed:2}]){
+    const bad=structuredClone(s);Object.assign(bad.caravan.active,extra);
+    assert.ok(!C.valid(bad));
+  }
+  G.join(s,0);s=save(s);
+  advance(s,hour-1,true);assert.ok(s.caravan.active);
+  assert.ok(s.logs.some(x=>x.text.includes('可在五宗经营查看')));
+  advance(s,1,true);assert.equal(C.recent(s).gate,3);
+  assert.equal(C.view(s).points[2],4);
+  s.clock+=week;G.join(s,2);s.paths.rank[2]=4;
+  assert.ok(C.accept(s,3,1,C.week(s),{swap:0,borrow:4}));
+  s=save(s);
+  const active=structuredClone(s.caravan.active),ore=s.paths.iron;
+  C.simple(s,3);C.simple(s,4);
+  assert.deepEqual(s.caravan.active,active);
+  C.tick(s,hour);assert.ok(!C.finish(s,3));
+  assert.ok(C.finish(s,4));assert.equal(s.paths.iron,ore+30);
+  assert.ok(!C.finish(s,4));
+  s.clock+=week;deliverSimple(s,6);
+  assert.equal(C.view(s).cases.length,0);
+});
+test('简易派车 · 散修逐关收录，五宗不转宗也能寻全二十四种旧闻和六封商路来信',()=>{
+  const roam=player();
+  for(let i=0;i<24;i++)deliverSimple(roam);
+  assert.equal(roam.caravan.ends,(1<<24)-1);
+  for(let h=0;h<5;h++){
+    const s=disciple(h,5);
+    for(let i=0;i<4;i++)deliverSimple(s);
+    for(let i=0;i<33&&C.simple(s,7);i++){
+      const q=deliverSimple(s,7);
+      assert.ok(q.gate<7);
+      for(const key of ['swap','borrow','signed'])assert.equal(q.order[key],undefined);
+    }
+    assert.equal(s.sect,h);assert.equal(s.caravan.ends,(1<<24)-1);assert.equal(s.caravan.links,63);
+    assert.equal(s.caravan.stars,1<<h);
+    assert.equal(C.simple(s,7),null);assert.equal(C.dispatch(s,7,C.week(s)),false);
+    assert.deepEqual(save(s).caravan,s.caravan);
+  }
+});
+test('简易派车 · 旧闻已齐时仍可补商路，断周不影响来信，已裁决的旧议案照常保留',()=>{
+  const s=disciple(2,5);
+  for(let i=0;i<4;i++)deliverSimple(s);
+  for(let k=0;k<7;k++)for(let r=0;r<C.routes(k);r++){
+    send(s,k,r);C.finish(s,k);s.clock+=week;
+  }
+  assert.equal(s.caravan.ends,(1<<24)-1);assert.notEqual(s.caravan.links,63);
+  assert.ok(C.manage(s,'case',4));
+  const old=structuredClone(s.caravan.cases);
+  for(let i=0;i<12&&C.simple(s,7);i++){
+    s.clock+=week*2;
+    deliverSimple(s,7);
+  }
+  assert.equal(s.caravan.links,63);assert.deepEqual(save(s).caravan.cases,old);
+});

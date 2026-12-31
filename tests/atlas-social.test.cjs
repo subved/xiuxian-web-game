@@ -244,3 +244,68 @@ test('道友档案与山河图共用个人奇遇，重温不结算也不改变�
   assert.deepEqual(after.duo,before.duo);
   assert.deepEqual(after.run,before.run);assert.equal(after.stones,before.stones);
 });
+
+function mountAtlas(s,restore){
+  const {document,Event}=parseHTML('<html><body><div id="sheet"><div id="atlasRoot"></div></div></body></html>');
+  const window={YunAtlasData:require(path.join(base,'atlas-data.js')),addEventListener(){},removeEventListener(){}};
+  const create=document.createElementNS.bind(document);
+  // Stub browser path measurements only. The map, cards and layer events run as shipped.
+  document.createElementNS=(ns,tag)=>{
+    const el=create(ns,tag);
+    if(tag==='path'){el.getTotalLength=()=>100;el.getPointAtLength=()=>({x:200,y:300})}
+    return el;
+  };
+  vm.runInNewContext(fs.readFileSync(path.join(base,'atlas-ui.js'),'utf8'),{
+    window,document,setTimeout(){},clearTimeout(){},Date:class extends Date{static now(){return s.clock}}
+  });
+  const host=document.getElementById('atlasRoot'),app=bridge(s);
+  const map=window.YunWorldMap.mount(host,{G,read:()=>s,person:i=>app.atlasPerson(i),skin:'',base:'',focus:-1,restore});
+  const get=q=>host.shadowRoot.querySelector(q);
+  for(const d of host.shadowRoot.querySelectorAll('dialog')){
+    d.showModal=()=>{d.open=true;d.setAttribute('open','')};
+    d.close=()=>{d.open=false;d.removeAttribute('open')};
+  }
+  Object.assign(get('#view'),{clientWidth:360,clientHeight:610,scrollTo(){}});
+  Object.assign(get('#canvas'),{offsetWidth:980,offsetHeight:653});
+  get('link').onload();
+  return {map,get,click:q=>get(q).dispatchEvent(new Event('click',{bubbles:true})),
+    query:value=>{get('#query').value=value;get('#query').dispatchEvent(new Event('input'))}};
+}
+test('地图默认只显示三项工具，点选才展开卡片，查找会重新显示对应图层',()=>{
+  const s=role(0),before=structuredClone(s),{map,get,click,query}=mountAtlas(s);
+  assert.deepEqual(Array.from(get('nav').children,b=>b.textContent),['寻人','搜索','图层']);
+  assert.equal(get('#info').hidden,true);
+  assert.equal(get('#convoy, #bulletin, #jump, #directory, [data-a=atlasOrder]'),null);
+  assert.equal(get('#art').querySelectorAll('[data-pin]').length,Object.keys(sites).length);
+  click('#layers');assert.equal(map.finding(),true);
+  assert.equal(get('#options [data-v=power]'),null);
+  click('#options [data-v=zone]');click('#layerBox .close');
+  assert.equal(get('[data-pin=z0]'),null);
+  click('#ask');
+  query('放虎归山');assert.equal(get('#paths button'),null);
+  query('炼器坊');assert.equal(get('#paths button').dataset.v,'w');
+  query('青竹林');click('#paths [data-v=z0]');
+  assert.equal(map.finding(),false);
+  assert.ok(get('[data-pin=z0]'));
+  assert.equal(get('#place').textContent,'青竹林');
+  assert.equal(get('#spot [data-a=zone]').textContent,'前往历练');
+  assert.ok(get('#spot [data-a=y-atlas-journal]'));
+  click('[data-pin=g4]');assert.equal(get('#spot [data-a=x-go]'),null);
+  click('#info .close');assert.equal(get('#info').hidden,true);
+  map.destroy();assert.deepEqual(s,before);
+});
+test('地图支持查访人物与恢复卡片，关口只提供宗门跳转和相遇，查询不消费',()=>{
+  const s=travelers(),before=structuredClone(s),{map,get,click}=mountAtlas(s);
+  click('#layers');click('#options [data-v=power]');click('#layerBox .close');
+  click('[data-pin=g4]');assert.equal(get('#spot [data-a=x-go]').dataset.id,'11');
+  click('#seek');click('#people [data-person="0"]');
+  assert.equal(get('#tracker').hidden,false);
+  assert.equal(get('#fname').dataset.id,'0');
+  assert.equal(get('#fname').dataset.a,'y-atlas-profile');
+  assert.deepEqual(Array.from(get('#interact').children,b=>b.dataset.a),['y-atlas-talk','y-atlas-gift','y-atlas-follow']);
+  const snap=map.snapshot();map.destroy();
+  const resumed=mountAtlas(s,snap);
+  assert.equal(resumed.get('#fname').textContent,B.roster[0].name);
+  assert.equal(resumed.map.snapshot().layers.power,true);
+  resumed.map.destroy();assert.deepEqual(s,before);
+});

@@ -1,5 +1,5 @@
 /* 七关风云 · The live game and offline settlement share this ledger.
- * Narrative and art stay in the lazy world map. Browsing never creates an order. */
+ * Browsing the map, the guild or an order preview never writes to the ledger. */
 (function(root){
 'use strict';
 function create(G){
@@ -167,25 +167,31 @@ function create(G){
   }
   // All switches and prices are evaluated before the order. Reopening the
   // panel, changing school or upgrading during transit cannot alter it.
-  function quote(s,gate,route,opt,strict){
+  function quote(s,gate,route,opt,strict,automatic=false){
     if(!validRoute(gate,route)||!object(opt))return null;
     if(strict&&Object.keys(opt).some(k=>!['swap','borrow','guard'].includes(k)))return null;
     const c=s.caravan||blank(),before=view(s),{home:h,rank,tiers,markets,policies}=before;
     const order={gate,route,week:week(s),ms:0},cart=pair(order),p=policies[h];
     const hall=rank>=1&&tiers[h]>=1&&cart.includes(h);
     const swaps=[],borrows=[];
-    if(hall&&(tiers[h]>=3||p.fast))order.minutes=60;
-    if(hall&&rank>=2)for(let k=0;k<7;k++){
-      if(k!==gate&&sides[k].includes(h))borrows.push(k);
-    }
-    if(rank>=4&&tiers[h]>=2&&cart[0]!==cart[1]&&cart.includes(h)&&p.sign)order.signed=h;
+    if(hall&&(automatic||tiers[h]>=3||p.fast))order.minutes=60;
     const [last,exit]=c.recent,{guard=-1,swap=-1,borrow=-1}=opt;
     let reassign=-1;
-    if(rank>=3&&tiers[h]>=2&&p.guard&&exit&&exit.gate!==last.gate&&exit.gate!==gate&&
+    if(rank>=3&&tiers[h]>=2&&(automatic||p.guard)&&exit&&exit.gate!==last.gate&&exit.gate!==gate&&
       sides[exit.gate].includes(h)&&school(exit)===h){
       if(c.guards[h]===-1||c.guards[h]===gate)order.hold=h;
       else reassign=exit.gate;
     }
+    // New expeditions need no policy switches, cargo swaps or co-signatures.
+    // Preserve the original terms of older confirmed orders and simulations.
+    if(automatic){
+      order.simple=true;
+      return {before,order,goods:cargo(order)};
+    }
+    if(hall&&rank>=2)for(let k=0;k<7;k++){
+      if(k!==gate&&sides[k].includes(h))borrows.push(k);
+    }
+    if(rank>=4&&tiers[h]>=2&&cart[0]!==cart[1]&&cart.includes(h)&&p.sign)order.signed=h;
     if(guard!==-1){
       if(guard===reassign)order.hold=h;
       else if(strict)return null;
@@ -207,14 +213,16 @@ function create(G){
     else if(strict&&borrow!==-1)return null;
     return {before,order,swaps,borrows,reassign,goods:cargo(order)};
   }
+  function start(s,order){
+    const c=s.caravan??=blank();
+    c.active=order;
+    G.log(s,'七关风云 · 两车已往'+gates[order.gate]+'，挂机 '+(order.minutes??90)+' 分钟自动交付。','jade');
+    return true;
+  }
   function accept(s,gate,route,stamp,opt={}){
     if(!inRange(stamp,200000)||stamp!==week(s)||!available(s))return false;
     const q=quote(s,gate,route,opt,true);
-    if(!q)return false;
-    const c=s.caravan??=blank();
-    c.active=q.order;
-    G.log(s,'七关风云 · 两车已往'+gates[gate]+'，挂机 '+(q.order.minutes??90)+' 分钟自动交付。','jade');
-    return true;
+    return !!q&&start(s,q.order);
   }
   function council(c,land){
     // Each city can submit one unique petition. First choose a newly linked
@@ -243,7 +251,12 @@ function create(G){
     // An incoming banner displaces every previous garrison here, including
     // one dormant because its owner changed schools since the last delivery.
     c.guards=c.guards.map(g=>g===a.gate?-1:g);
-    if(isSect(a.hold)&&exit&&c.policies[a.hold].guard)c.guards[a.hold]=exit.gate;
+    if(isSect(a.hold)&&exit&&(a.simple||c.policies[a.hold].guard)){
+      // An older save may have explicitly disabled the garrison. Enable it
+      // only when a real order (or its private preview copy) earns a guard.
+      c.policies[a.hold].guard=true;
+      c.guards[a.hold]=exit.gate;
+    }
     c.recent=last?[row,last]:[row];
     if(k>=0)c.links|=1<<k;
     // A letter unlocked by order 4n+1 still belongs in the new council.
@@ -251,7 +264,10 @@ function create(G){
     build(c,row);c.count++;c.series.push(index(row));
     const land=territory(c,s.sect,rankHere(s));
     land.peaks.forEach((peak,i)=>{if(peak)c.stars|=1<<i});
-    if(c.series.length===4)council(c,land);
+    if(c.series.length===4){
+      if(!a.simple)council(c,land);
+      else{c.series=[];delete c.firstLink}
+    }
     return {k,festival:c.stars!==old};
   }
   // Simulation copies only the small ledger. It never pays cargo, appends a
@@ -264,6 +280,63 @@ function create(G){
   function arrived(s){
     const a=s.caravan?.active;
     return a?project(s,a):s;
+  }
+  function simpleQuote(s,gate,route,reason){
+    const q=quote(s,gate,route,{},false,true);
+    return {gate,route,...q,after:view(project(s,q.order)),reason};
+  }
+  // Outside the home territory, keep finding unseen endings. Once every
+  // ending is known, pair consecutive deliveries to unlock missing letters.
+  function explore(s,choice){
+    const c=s.caravan||blank(),last=recent(s),archive=choice===7;
+    let best;
+    for(let gate=0;gate<gates.length;gate++){
+      if(isGate(choice)&&gate!==choice)continue;
+      const n=routes(gate);
+      for(let j=1;j<=n;j++){
+        const route=(c.style[gate]+j)%n,o={gate,route};
+        const fresh=!known(c,o),missing=!(c.links&(1<<school(o)));
+        if(archive&&!fresh&&!missing)continue;
+        const letter=missing&&link(last,o)>=0,untouched=c.style[gate]<0;
+        const score=8*fresh+4*letter+2*untouched+Number(missing);
+        if(!best||best.score<score){
+          const reason=letter?'打通商路 · '+links[school(o)]:untouched?'初访此关':
+            fresh?'寻访未录旧闻':missing?'寻访商路':'重游故地';
+          best={gate,route,score,reason};
+        }
+      }
+    }
+    return best?simpleQuote(s,best.gate,best.route,best.reason):null;
+  }
+  // No choice means a recommendation. Choices 0..6 are always physical
+  // gates; 7 is an optional archive search, never stored as a gate number.
+  function simple(s,choice){
+    if(choice!==undefined&&!inRange(choice,7))return null;
+    const h=s.sect,v=view(s);
+    if(choice===7)return isSect(h)&&v.tiers[h]===3&&(v.stars&(1<<h))?explore(s,7):null;
+    if(!isSect(h)||(isGate(choice)&&!sides[choice].includes(h)))return explore(s,choice);
+    const guard=s.caravan?.guards[h];
+    let best,score=-1;
+    for(const [gate,local] of sides.entries()){
+      if(!local.includes(h)||(choice!==undefined&&choice!==gate))continue;
+      const q=simpleQuote(s,gate,local.indexOf(h),'本门承运'),a=q.after;
+      // Compare the actual post-delivery flags, including legacy co-signs.
+      // At three flags refresh the garrison, letting another flag take over.
+      const value=100*a.counts[h]+10*a.tiers[h]+2*a.used[h]+Number(gate===guard);
+      if(value<=score)continue;
+      if(a.peaks[h])q.reason=v.peaks[h]?'维持三关鼎盛':'达成三关鼎盛';
+      else if(a.tiers[h]>v.tiers[h])q.reason=facilities[h]+'可升至 '+a.tiers[h]+' 级';
+      else if(a.counts[h]>v.counts[h])q.reason='本门可据 '+a.counts[h]+'/3 关';
+      else if(a.used[h]>v.used[h])q.reason='开拓本门新关';
+      best=q;score=value;
+    }
+    return best;
+  }
+  function dispatch(s,choice,stamp){
+    if(arguments.length!==3||!inRange(choice,7)||!inRange(stamp,200000)||
+      stamp!==week(s)||!available(s))return false;
+    const q=simple(s,choice);
+    return !!q&&start(s,q.order);
   }
   function preview(s,gate,route,opt={}){
     const q=quote(s,gate,route,opt,false);
@@ -286,7 +359,6 @@ function create(G){
     }
     G.log(s,'七关风云 · '+gates[a.gate]+'已交付，收到'+manifest(amounts)+(k<0?'。':'，商路来信「'+links[k]+'」。'),'gold');
     if(festival)G.log(s,'三关鼎盛 · '+G.schools[s.sect].name+'盛会开幕，山门永久留名。','gold');
-    if(c.count%4===0)G.log(s,'五宗议事 · 一封公文已送到宗门事务。','jade');
     return true;
   }
   function tick(s,ms){
@@ -295,7 +367,7 @@ function create(G){
     const previous=a.ms;
     a.ms+=ms;
     if(a.ms>=(a.minutes??90)*minute)return finish(s,a.gate,false);
-    if(previous<clue&&a.ms>=clue)G.log(s,'七关风云 · '+gates[a.gate]+'送回沿途线索，可在山河图查看。','jade');
+    if(previous<clue&&a.ms>=clue)G.log(s,'七关风云 · '+gates[a.gate]+'送回沿途线索，可在五宗经营查看。','jade');
   }
   function validHistory(c,old=false){
     const good=o=>object(o)&&inRange(o.week,200000)&&isGate(o.gate)&&
@@ -355,6 +427,7 @@ function create(G){
     if(!c.recent.every(signature))return false;
     const a=c.active;
     if(!a)return true;
+    if(a.simple!==undefined&&(a.simple!==true||a.swap!==undefined||a.borrow!==undefined||a.signed!==undefined))return false;
     if(!signature(a)||![undefined,60,90].includes(a.minutes)||a.ms>=(a.minutes??90)*minute)return false;
     const cart=pair(a);
     if(a.minutes===60&&!cart.some(i=>rankOf(s,i)>=1&&tiers[i]>=1))return false;
@@ -377,7 +450,7 @@ function create(G){
     return true;
   }
   return {gates,sides,links,minute,deadline,clue,week,index,school,link,recent,available,valid,cargo,manifest,accept,finish,tick,
-    pair,hubs,marks,facilities,routes,migrate,rejoin,view,manage,preview,simulate,arrived};
+    pair,hubs,marks,facilities,routes,migrate,rejoin,view,manage,preview,simulate,arrived,simple,dispatch};
 }
 if(typeof module!=='undefined'&&module.exports)module.exports=create;
 else root.YunCaravan=create;
