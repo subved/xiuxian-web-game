@@ -1115,7 +1115,7 @@
     if(!Number.isInteger(i)||!schools[i])return '无此宗门';
     if(s.sect===i)return '已在此宗门';
     const cost=s.sect<0?0:300;if(s.stones<cost)return '转宗需要 300 灵石';
-    s.stones-=cost;s.sect=i;clampLife(s);log(s,'拜入'+schools[i].name+'。','gold');return '';
+    s.stones-=cost;s.sect=i;api.Caravan.rejoin(s);clampLife(s);log(s,'拜入'+schools[i].name+'。','gold');return '';
   }
   function learn(s,id){
     const sp=spells[id];if(!Number.isInteger(id)||!sp)return '无此功法';
@@ -2324,6 +2324,7 @@
   }
   function validateSave(s,early){
     migrateForge(s);
+    api.Caravan.migrate(s);
     if(!api.Caravan.valid(s))throw Error('七关风云记录无效');
     if(s.duo!==undefined&&(!s.duo||typeof s.duo!=='object'||Array.isArray(s.duo)||
       (s.duo.follower!==undefined&&!integer(s.duo.follower,20,-1))||

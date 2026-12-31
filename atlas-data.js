@@ -34,7 +34,7 @@
   site('g3','熔金隘',231,596,'gate','石陉道 · 炉关','隘口只有一辆车宽。西山的铁、丹坊的炭，都得从这里过。','赤霄殿 · 玄天门',{sides:[4,2]});
   site('g4','悬剑峡',217,291,'gate','西北 · 悬索栈道','一头是砺石城，一头是雪山剑庐。西支栈道通往长城，守关人不会拦下驰援的弟子。','玄天门 · 青云剑宗',{sides:[2,0]});
   site('g5','鹤梁桥',457,328,'gate','白鹭江上游 · 石拱桥','北岸的青云剑宗和南边的药商合修了这座桥。去年秋天，最后一只白鹤飞走前，把一枚玉简丢在了桥墩下。','青云剑宗 · 灵犀谷',{sides:[0,1]});
-  site('g6','回雁驿',679,586,'gate','南岸 · 车马驿','西来矿车与南下药队都在这里换马。偏偏雨季里，驿站仅剩一间不漏水的库房。','玄天门 · 灵犀谷',{sides:[2,1]});
+  site('g6','回雁驿',679,586,'gate','南岸 · 三宗要津','西来矿车、东行粮船与南下炉队在这里换马。灵犀谷的药棚仍接济过客，堤岸、航道和火仓则交由三宗经营。','玄天门 · 沧澜宫 · 赤霄殿',{sides:[2,3,4]});
 
   site('z0','青竹林',686,860,'zone','青篁坞南溪','许青筠的引路铃藏在溪畔。','炼气一重 · 初入仙途',{via:'a',num:1,meet:['许青筠'],rank:'炼气一重',approach:'Q760 777'});
   site('z1','寒月洞',117,101,'zone','冰镜湖','月影落进冰下，寒潭中藏着一枝梅花。','炼气六重 · 首通青竹林',{via:'s0',num:2,meet:['慕容雪'],rank:'炼气六重',approach:'C294 80 220 142'});
@@ -283,7 +283,7 @@
     return {entries,zones};
   }
 
-  // Keep the 21 endings and letters off the opening screen and settlement worker.
+  // Keep stories and old relay letters out of the opening bundle and worker.
   const tales=[
     {"i":0,"j":13,"title":"冰下第二声","intro":"雪水灌入矿道，守关人听见冰层下传来两声剑鸣。沈清霜认出了第一声，云梦瑶却说，第二声是有人在叩门。","goal":"重游寒月洞并通关",ways:[
       ["送剑胚", "把旧铁送往剑庐。", "青云在雪线上架起索车。沈清霜辨出师父打过的剑记，却没能带走冰下的门环。", 4, "谁收了没有落款的剑胚"],
@@ -315,12 +315,20 @@
       ["查药账", "请灵犀谷逐户核对收药人。", "南岸挂出旧账。花知意第一次看见，那笔亏空签了整整一村人的手印。", 2, "当年那船药到底给了谁"],
       ["搭戏台", "桥两头各搭半座戏台。", "两岸观众终于把同一出戏听完。顾长歌发现结尾的船歌还少一行。", 1, "摆渡人接唱的最后一句"]
     ]},
-    {"i":19,"j":20,"title":"一间干仓","intro":"暴雨淹到门槛。林凡带着下一季的稻种，许青筠抱着画给迷途人的路引。驿站只剩一间干仓。","goal":"重游青竹林并通关",ways:[
+    {"i":19,"j":20,"title":"一间干仓","intro":"暴雨淹到门槛。林凡守着下一季的稻种，许青筠从药棚背来一卷湿透的路引。堤边有船，屋后有炉，两车该往哪里去？","goal":"重游青竹林并通关",ways:[
       ["先固堤", "请玄天门先护仓墙，把种粮送上房梁。", "驿站外多了半圈石堤。水退后，林凡在石缝中发现一枚刻字的旧钉。", 3, "修堤的钉子来自哪座炉"],
-      ["先引路", "借灵犀谷药棚晾路引，循图接回药队。", "沿路挂起防水油纸。许青筠画的最后一条路，恰好绕过了藏着病源的水井。", 2, "被重新画过的井边小路"],
-      ["拆门作筏", "门板载种，路引贴在筏头。", "路旁系上八个草结。村民循结回家，最小的孩子把第九个系在去北岸的桥上。", 5, "那只草结是谁教的"]
+      ["开水运", "请沧澜宫沿旧河槽开一条粮道。", "许青筠把路引铺在船头，朱笔一弯，岸上失踪的那班脚夫竟在隔水的树梢上。末船回来时，船尾挂着一盏旧灯。", 1, "末船的灯号与空船相同"],
+      ["筑火仓", "请赤霄殿垫高仓底，埋入三道暖烟管。", "林凡一把把试干湿。待到谷壳松响，墙缝里却飘出一丝药香。炉底有张揉皱的方子，末行写着一个村名。", 2, "药方随哪袋谷种进了火仓"],
+      ["拆门作筏", "玄天门卸下仓门作筏，沧澜宫领人渡河。", "一筏接种粮，一筏接乡亲。清点时多出一扇仓门，门后画着北岸戏班渡河的水路。许青筠认出，那是失踪班主的笔迹。", 5, "班主为何把渡口画在桥下"],
+      ["引火入堤", "玄天门砌空心砖，赤霄殿沿堤引入炉火。", "水面一缕缕升起白雾。许青筠把湿路引贴上热砖，纸背竟印出一排窑工的姓名，其中一人的名字在城门前也出现过。", 4, "纸背的名字该刻在碑的哪一面"],
+      ["载炉夜渡", "沧澜宫备平底船，赤霄殿在船头安一只小炉。", "林凡给过河的人一人分了一捧热米。最后上船的老者没吃，往火里添了一枚永远烧不完的灯芯。", 3, "炉中灯芯为何不灭"]
     ]}
   ];
+  const oldWays=[tales[6].ways[0],
+    ["先引路", "借灵犀谷药棚晾路引，循图接回药队。", "沿路挂起防水油纸。许青筠画的最后一条路，恰好绕过了藏着病源的水井。", 2, "被重新画过的井边小路"],
+    ["拆门作筏", "门板载种，路引贴在筏头。", "路旁系上八个草结。村民循结回家，最小的孩子把第九个系在去北岸的桥上。", 5, "那只草结是谁教的"]
+  ];
+  const way=o=>o.gate===6&&o.route>=6?oldWays[o.route-5]:tales[o.gate].ways[o.route];
   const letters=[
 '剑庐把两地的残铁并在一处，铸出一排大小不同的风铃。顾长歌说，把最小的那只留在山口，走散的孩子一听就知道往哪儿走。',
 '苏晚棠带回两封病历。原来两位从不相识的病人都在暴雨之夜，替别人守过同一座药棚。谷口新添一间常年亮灯的义诊堂。',
@@ -388,17 +396,37 @@
     }
     return {title:result[0],place:result[1],text:result[2],next:slot%2?'06:00':'18:00'};
   }
+  function recommend(C,s,view){
+    const active=s.caravan?.active,last=C.recent(s),i=view.home,p=view.policies[i];
+    if(active)return {gate:active.gate,route:active.route,reason:'两车已启程'};
+    const gate=last?way(last)[3]:4,local=C.sides[gate].indexOf(i);
+    if(!p||p.wish<0&&p.chief<0)return {gate,route:local>=0?local:gate===6?3:2,reason:last?way(last)[4]:'西陲来信，悬剑峡急需两车物资'};
+    const scout=p.chief>=0&&p.chief%2===1;
+    let best=null;
+    for(const [k,t] of tales.entries())for(let r=0;r<t.ways.length;r++){
+      const o={gate:k,route:r},lead=C.school(o)===i;
+      if(p.wish>=0&&(k!==p.wish||!lead))continue;
+      const after=C.preview(s,k,r).after,unseen=!(s.caravan?.ends&(1<<C.index(o)));
+      const score=(scout&&unseen?200:0)+100*after.peaks[i]+50*after.markets[i]+
+        12*after.counts[i]+5*after.tiers[i]+3*lead+2*unseen+Number(view.style[k]<0);
+      if(best&&score<=best.score)continue;
+      const reason=(p.wish>=0?'本门立愿':characters[p.chief].name+(scout?'荐访新事':'荐护商路'))+' · '+
+        (after.peaks[i]?'三关鼎盛':after.tiers[i]>view.tiers[i]?C.facilities[i]+'可晋级':
+        after.markets[i]?sites[C.hubs[i]].name+'可开市':unseen?'可收录新结局':'本门可据 '+after.counts[i]+' 关');
+      best={...o,score,reason};
+    }
+    return best;
+  }
   function dispatches(G,s,zones){
-    const C=G.Caravan,active=s.caravan?.active,last=C.recent(s);
-    const gate=active?.gate??(last?tales[last.gate].ways[last.route][3]:4);
+    const C=G.Caravan,active=s.caravan?.active,last=C.recent(s),view=C.view(s);
     const news=rumor(G,s,zones);
     const meet=tales.map((t,k)=>encounter(s,k));
-    return {gate,news,meet,week:C.week(s),allowed:C.available(s),ends:s.caravan?.ends||0,
+    return {...recommend(C,s,view),view,news,meet,week:C.week(s),allowed:C.available(s),ends:s.caravan?.ends||0,
       minutes:active?Math.floor(active.ms/C.minute):-1,last:last?.gate,order:active&&C.index(active)};
   }
 
   const travel={epoch,periodSeconds,restSeconds,characters};
-  const api={world:'云岫界',size:[1536,1024],sites,edges,travel,atTime,outings,tales,letters,conversations,witness,rumor,encounter,dispatches};
+  const api={world:'云岫界',size:[1536,1024],sites,edges,travel,atTime,outings,tales,way,oldWays,letters,conversations,witness,rumor,encounter,dispatches};
   if(typeof module!=='undefined'&&module.exports)module.exports=api;
   else root.YunAtlasData=api;
 })(globalThis);

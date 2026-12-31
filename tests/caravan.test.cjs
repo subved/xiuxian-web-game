@@ -25,20 +25,27 @@ test('七关 · 首通前只读，旧存档、确认时换周、重复确认、�
     assert.equal(C.accept(s,gate,route,w),false);
   send(s,4);assert.equal(C.accept(s,3,0,C.week(s)),false);
   G.join(s,0);G.join(s,1);
-  assert.deepEqual(save(s).caravan.active,{gate:4,route:0,ms:0,week:stamp+1});
+  const original=s.caravan.active;
+  assert.equal(original.gate,4);assert.equal(original.route,0);assert.equal(original.ms,0);
+  assert.equal(original.week,stamp+1);assert.deepEqual(save(s).caravan.active,original);
   for(const edit of [{gate:7},{ms:-1},{ms:C.deadline},{route:3},{week:null}]){
     const bad=structuredClone(s);Object.assign(bad.caravan.active,edit);
     assert.throws(()=>G.restore(JSON.stringify(bad)),/七关/);
   }
 });
-test('七关 · 21 种选择等值，只有物资入账，六种商路可逆序，不同关口才连线',()=>{
+test('七关 · 24 种选择等值，只有物资入账，六种商路可逆序，不同关口才连线',()=>{
   const s=player(),all=new Set(),ids=[];
   for(const [gate,pair] of C.sides.entries()){
     const t=D.tales[gate],site=D.sites['g'+gate];
     assert.equal(site.name,C.gates[gate]);assert.deepEqual(site.sides,pair);
     ids.push(t.i,t.j,D.witness[gate][0]);assert.equal(D.conversations[gate].length,2);
-    for(let route=0;route<3;route++){
+    const count=gate===6?6:3;
+    assert.equal(t.ways.length,count);
+    for(let route=0;route<count;route++){
       const o={gate,route},goods=C.cargo(o);
+      const owners=gate===6?[[2,2],[3,3],[4,4],[2,3],[2,4],[3,4]][route]:route===2?pair:[pair[route],pair[route]];
+      assert.deepEqual(C.pair(o),owners);
+      assert.equal(C.school(o),owners[0]===owners[1]?owners[0]:5);
       const value=(goods.iron||0)*5/6+(goods.herbs||0)*.3+(goods.sand||0)*1.5+(goods.stones||0)/20;
       assert.equal(value,30);assert.ok(C.gates[t.ways[route][3]]);
       const before=structuredClone(s);
@@ -54,9 +61,9 @@ test('七关 · 21 种选择等值，只有物资入账，六种商路可逆序�
     }
   }
   assert.deepEqual(ids.sort((a,b)=>a-b),Array.from({length:21},(_,i)=>i));
-  assert.equal(save(s).caravan.ends,2**21-1);assert.equal(s.caravan.recent.length,2);
+  assert.equal(save(s).caravan.ends,2**24-1);assert.equal(s.caravan.recent.length,2);
   for(let i=0;i<6;i++){
-    const routes=C.sides.flatMap((p,gate)=>i===5||p.includes(i)?[{gate,route:i===5?2:p.indexOf(i)}]:[]);
+    const routes=C.sides.flatMap((p,gate)=>i===5||p.includes(i)?[{gate,route:i===5?p.length:p.indexOf(i)}]:[]);
     const [a,b]=routes;
     assert.ok(a&&b);assert.equal(C.link(a,b),i);assert.equal(C.link(b,a),i);
     for(const o of [a,b]){send(s,o.gate,o.route);C.finish(s,o.gate);s.clock+=week}

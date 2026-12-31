@@ -1,7 +1,7 @@
 /* 山河图 is loaded only when opened. Keep the map and its timers scoped to a single visit. */
 (function(root){
 'use strict';
-function mount(host,{G,read,person,skin,base,focus,restore}){
+function mount(host,{G,read,person,skin,base,focus,restore,lowMotion=false}){
 const D=root.YunAtlasData,container=host.closest('#sheet'),dom=host.attachShadow({mode:'open'});
 let dead=false;
 const dispose=[];
@@ -17,6 +17,7 @@ dom.innerHTML=`<main>
 <div class="layout">
 <div class="clip">
 <div id="traveltools"><button data-live="list" id="seek"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><circle cx="10" cy="10" r="7"/><path d="M15 15L22 22"/></svg>寻人 · 21 位</button><span id="liveCount"></span><div id="space"></div><span id="timewrap"><span id="mode">北京时间</span><span id="clock"></span></span><button id="switchPeople" data-live="off">隐藏头像</button></div>
+<div id="realmBelt" hidden></div>
 <div class="frame"><div id="view" tabindex="0" aria-label="可拖动的云岫地图"><div id="canvas"><img alt="白鹭江穿过西陉、北原和沿江城镇，在东部汇入瀚潮东海" draggable="false" id="terrain"><svg id="art" viewBox="0 0 1536 1024"></svg><svg id="folk" viewBox="0 0 1536 1024" aria-label="仙缘人物"></svg></div></div></div>
 <section id="tracker" hidden aria-label="正在追踪的仙缘"><img id="portrait" alt=""><div><b id="fname"></b><small id="intro"></small></div><div id="liveplace"><span id="where"></span><span id="activity"></span></div><div id="triptime"><span id="remaining"></span><small><span id="dest"></span><span id="onward"></span></small></div><div id="trackActions"><button data-live="locate" id="locate"></button><button data-live="location" id="visitSite"></button></div><button id="dismiss" data-live="dismiss" aria-label="结束查看">×</button><div id="interact"></div><div id="near"></div></section>
 <div id="spot" hidden></div><div class="bar"><div class="buttons" id="views"></div><div class="buttons"><button data-do="zoom" data-v="-1" aria-label="缩小">−</button><b id="scale"></b><button data-do="zoom" data-v="1" aria-label="放大">＋</button></div></div>
@@ -147,7 +148,7 @@ function trail(e,focus=false,influence=null){
 function shown(k){
  if(k===0)return all;
  if(k===1)return all.filter(q=>q.type==='zone'||['v','p','m','w','wall','t'].includes(q.id));
- return all.filter(q=>q.type==='sect'||q.type==='gate'||['p','w','m','b','a','t','v'].includes(q.id))
+ return all.filter(q=>q.type==='sect'||q.type==='gate'||['p','w','m','b','a','t','v','q'].includes(q.id))
 }
 function baseMap(k=0){
  let s=k===1?'':geography();
@@ -243,7 +244,8 @@ function indexWays(){
  const special=orderMatch?btn('<b>七关风云</b>　'+$('courier').querySelector('span').textContent+' ›','notice','','askDispatch'):
    D.tales.map((t,k)=>[C.gates[k],t.title,...t.ways.map(x=>x[0]),...C.sides[k].map(i=>C.links[i])]
     .some(term=>term.includes(input))?btn('<b>'+C.gates[k]+'</b>　'+t.title+' ›','dispatch',k,'askDispatch'):'').join('');
- tips.innerHTML=special+top+[...groups].map(([title,items])=>'<h3>'+title+'</h3><div class="pathGrid">'+items.join('')+'</div>').join('')||
+ const realmMatch=!input||['五宗经营','宗门经营','宗门职位','势力范围','三关鼎盛','留守','调货','联保','地方公议','永久建筑',...C.facilities,...C.marks].some(x=>x.includes(input));
+ tips.innerHTML=special+(realmMatch?manage():'')+top+[...groups].map(([title,items])=>'<h3>'+title+'</h3><div class="pathGrid">'+items.join('')+'</div>').join('')||
    '<p>没有找到，试试「炼器坊」「苍鬃狼王」或「隐首」。</p>';
 }
 function direct(q,small){
@@ -294,21 +296,37 @@ function syncPerson(){
 const C=G.Caravan,orderBox=$('convoy'),orders=$('orderBody');
 const ordered=(s,k)=>s.caravan?.recent.find(x=>x.gate===k);
 const gatesFor=id=>C.sides.map((a,k)=>a.includes(id)?k:-1).filter(k=>k>=0);
-const groupName=o=>C.school(o)===5?'两宗共管':G.schools[C.school(o)].name+'主理';
+const schoolName=i=>G.schools[i].name;
+const owners=o=>[...new Set(C.pair(o))];
+const groupName=o=>owners(o).map(schoolName).join('、')+(C.school(o)===5?'共管':'主理');
+const manage=()=>action('x-go',11,'五宗经营');
+const level=['旧址','一级','二级','三级'];
+const flagAt=(v,k)=>v.flags.find(o=>o.gate===k);
+const post=v=>v.rank===5&&v.tiers[v.home]===3?v.policies[v.home].post:-1;
+const flagLabel=o=>!o?'暂无关旗':groupName(o)+(o.held?' · 留守':o.signed>=0?' · '+schoolName(o.signed)+'联保':'');
+const report=(v,i)=>C.facilities[i]+' · '+level[v.tiers[i]]+' · '+v.counts[i]+'/3 关'+(v.peaks[i]?' · 三关鼎盛':v.markets[i]?' · 开市':'');
+const markLabel=(v,k)=>C.marks[k]+' · '+(v.style[k]<0?'待修':routeOf({gate:k,route:v.style[k]})[0]+(v.style[k]>=6?'（旧约）':''));
+const duration=o=>o.minutes??90;
+const via=o=>o.borrow>=0?o.borrow:o.gate;
+const shortcutGoal=o=>(o.borrow>=0?'借道'+C.gates[o.borrow]+'，':'')+D.tales[via(o)].goal;
+
 const sumCargo=o=>C.manifest(C.cargo(o));
 const bitCount=n=>n.toString(2).split('1').length-1;
-const routeOf=o=>D.tales[o.gate].ways[o.route];
+const routeOf=D.way;
 const suggest=()=>outlook.orders.gate;
 const gateId=k=>'g'+k;
-const ownerColor=o=>C.school(o)===5?'#6f4e78':S['s'+C.school(o)].color;
+
 let dispatchView;
 function orderRibbon(){
  const s=read(),a=s.caravan?.active,last=C.recent(s),{news,allowed,gate,minutes,meet}=outlook.orders;
- const summary=!s.clears[0]?'首通青竹林开启':a?C.gates[a.gate]+' · '+minutes+'/90 分':allowed?
+ const summary=!s.clears[0]?'首通青竹林开启':a?C.gates[a.gate]+' · '+minutes+'/'+duration(a)+' 分':allowed?
     C.gates[gate]+' · 可派车':C.gates[last.gate]+' · 已送达';
  $('courier').innerHTML='<strong>七关风云</strong><span>'+summary+'</span><b>›</b>';
  $('bulletin').innerHTML='<small>地方消息</small><span>'+news.title+' ›</span>';
  $('bulletin').title=news.text;
+ const v=outlook.orders.view,i=v.home,belt=$('realmBelt');
+ belt.hidden=tab!==2;
+ if(tab===2)belt.innerHTML='<span>'+(i<0?'散修 · 可助五宗营造':report(v,i))+'</span>'+manage();
  const here=meet.indexOf('here');
  $('meeting').hidden=here<0;
  if(here>=0){
@@ -325,35 +343,71 @@ const keepsakes=['<path d="M-18 14L-12 -15H12L18 14Z" fill="#808e87"/><path d="M
   '<path d="M-12 12V-5H12V12M-17 14H17" fill="#fff1c0"/><path d="M-20 -5L0 -17L20 -5Z" fill="#aa4230"/>',
   '<path d="M0 18V-19M-14 -12H11L19 -5L11 2H-14Z" fill="#f0bc6c"/>'
 ];
-function relic(id,x,y,name){
- return group(x,y,'<g stroke="#593626" stroke-width="3" stroke-linejoin="round"><title>'+name+'</title><circle r="23" fill="#fff3cf"/>'+keepsakes[id]+'</g>');
+function seal(q,text,c,dx=45,dy=-45){
+ const w=text.length*10+7;
+ return group(q.x+dx,q.y+dy,'<rect x="-'+w+'" y="-18" width="'+2*w+'" height="35" rx="5" fill="'+c+'" stroke="#fff1bc" stroke-width="2"/>'+words(0,6,text,'#fff2cf',19));
+}
+// Each gate keeps its chosen carving even after the last banner is withdrawn.
+function carving(q,v,k){
+ const r=v.style[k];if(r<0)return '';
+ const o={gate:k,route:r},[a,b]=C.pair(o);
+ return group(q.x-43,q.y-38,'<title>'+markLabel(v,k)+'</title><g stroke="#593626" stroke-width="3" stroke-linejoin="round"><circle r="24" fill="#fff3cf"/>'+keepsakes[k]+'</g>'+
+   '<path d="M-25 0A25 25 0 0 1 25 0" stroke="'+S[pi(a)].color+'" fill="none" stroke-width="5"/><path d="M-25 0A25 25 0 0 0 25 0" stroke="'+S[pi(b)].color+'" fill="none" stroke-width="5"/>');
+}
+const revels=['风铃剑会','百草春宴','百工点名','双灯归航','铜雀传书'];
+function festival(q){
+ const i=q.school,symbol=[
+   '<path d="M0 -16V-8M-8 5Q-5 -19 0 -8Q5 -19 8 5ZM0 5V12" fill="#fed46d"/>',
+   '<path d="M0 0C-25 -1 -10 -18 0 -5C14 -16 20 1 3 1C7 18 -14 13 0 0" fill="#ffe5e2"/>',
+   '<path d="M0 -12L3 -2L10 0L3 2L0 12L-3 2L-10 0L-3 -2Z" fill="#ffe47a"/>',
+   '<path d="M-5 -10H5Q15 0 5 8H-5Q-15 0 -5 -10ZM0 8V15" fill="#fff9bf"/>',
+   '<path d="M-13 -10L0 -4L12 -11L5 1L14 5L1 4L-6 12L-5 1Z" fill="#ffac4d"/>'
+ ][i];
+ return group(q.x,q.y,'<title>三关鼎盛 · '+revels[i]+'</title><g class="'+(lowMotion?'':'festival')+'" stroke="#88532a" stroke-width="2">'+
+   [-63,-30,0,30,63].map((x,n)=>group(x,-84+9*Math.abs(n-2),symbol)).join('')+'</g>');
 }
 function orderPin(q){
  if(tab!==2)return '';
- if(q.type==='sect'&&(read().caravan?.links&(1<<q.school)))return relic([1,2,3,6,5][q.school],q.x-49,q.y-42,C.links[q.school]);
+ const s=read(),v=outlook.orders.view,h=C.hubs.indexOf(q.id);
+ if(q.type==='sect'){
+  const i=q.school,t=v.tiers[i];
+  return (t?pav(q.x-45,q.y-18,.9,q.color,t):'')+
+   (v.peaks[i]?festival(q):'')+(v.stars&(1<<i)?seal(q,'鼎','#8c351e',53,-55):'');
+ }
+ if(h>=0)return v.markets[h]?seal(q,'开市','#25623c'):'';
+ if(q.id==='q')return s.caravan?.links&32?seal(q,'议事亭','#714e71'):'';
  if(q.type!=='gate')return '';
- const s=read(),k=Number(q.id.slice(1)),a=s.caravan?.active;
- const prev=ordered(s,k),travel=a?.gate===k;
- if(!prev&&!travel&&!(C.available(s)&&k===suggest()))return '';
- const text=travel?'在途':!prev?'荐':C.school(prev)===5?'共管':G.schools[C.school(prev)].name.slice(0,2);
- const fill=travel?'#943d25':prev?ownerColor(prev):'#7e5322';
- const banner='<path d="M0 25V-24" stroke="#563826" stroke-width="4"/><path d="M0 -26H68L60 -8L68 10H0Z" fill="'+fill+'" stroke="#ffe8a6" stroke-width="2"/>'+words(31,-1,text,'#ffedc4',19);
- const mark=prev?relic(k===4&&prev.route===1?1:k,q.x-41,q.y-38,routeOf(prev)[0]+' · '+C.gates[k]):'';
- return mark+group(q.x+18,q.y-38,banner);
+ const k=Number(q.id.slice(1)),o=flagAt(v,k),travel=s.caravan?.active?.gate===k;
+ let mark=carving(q,v,k);
+ if(post(v)===k)mark+=seal(q,'舵',S[pi(v.home)].color,-71,1);
+ if(o){
+  const [a,b]=C.pair(o);
+  const banner='<title>'+flagLabel(o)+'</title><path d="M0 25V-24" stroke="#563826" stroke-width="4"/><path d="M0 -26H68L60 -8L68 10H0Z" fill="'+S[pi(a)].color+'" stroke="#ffe8a6" stroke-width="2"/>'+
+    (a!==b?'<path d="M33 -25H66L59 -8L66 9H33Z" fill="'+S[pi(b)].color+'"/>':'')+
+    words(31,-1,a===b?schoolName(a).slice(0,2):schoolName(a)[0]+'·'+schoolName(b)[0],'#fff5d6',19);
+  mark+=group(q.x+18,q.y-38,banner);
+  if(o.held||o.signed>=0)mark+=seal(q,o.held?'哨':'印',o.held?'#95481c':S[pi(o.signed)].color,66,-9);
+ }
+ if(travel||k===suggest()&&C.available(s))mark+=seal(q,travel?'在途':'荐','#97311e',o?0:41,o?-71:-46);
+ return mark;
 }
 function townOrder(q){
- const s=read();
- if(q.type==='sect'){
-  const routes=gatesFor(q.school);
-  const marks=routes.filter(k=>{const o=ordered(s,k);return o&&C.school(o)===q.school});
-  const known=s.caravan?.links&(1<<q.school);
-  return '<div class="linked"><strong>'+q.facility+' · '+(known?'商路已载入旧闻':'主理 '+marks.length+' / 2 关')+'</strong>'+
-    '<div class="links">'+routes.map(k=>btn(C.gates[k]+(marks.includes(k)?' ✓':''),'dispatch',k)).join('')+'</div></div>';
+ const s=read(),v=outlook.orders.view,i=q.type==='sect'?q.school:C.hubs.indexOf(q.id);
+ if(i>=0){
+  const routes=gatesFor(i),open=v.markets[i];
+  const details=q.type==='sect'?C.facilities[i]+' · '+level[v.tiers[i]]+' · 营造 '+v.points[i]+'/8 格':
+    schoolName(i)+' · '+(open?'开市，可调换一车本货':'休市，需二级山门与两处有效关');
+  const note=v.peaks[i]?'三关鼎盛 · '+revels[i]:v.stars&(1<<i)?'留有鼎盛纪念':N(C.hubs[i])+(open?'已开市':'休市');
+  const aim=routes.find(k=>!flagAt(v,k)||C.school(flagAt(v,k))!==i);
+  return '<div class="linked"><strong>'+details+'</strong><small>'+v.counts[i]+'/3 关 · '+note+
+    (!open&&aim!=null?' · 可赴'+C.gates[aim]+'主理':'')+'</small><div class="links">'+
+    routes.map(k=>{const o=flagAt(v,k);return btn(C.gates[k]+(o&&C.school(o)===i?o.held?' 哨':' ✓':o?.signed===i?' 印':''),'dispatch',k)}).join('')+manage()+'</div></div>';
  }
+ if(q.id==='q')return '<div class="activity"><strong>议事亭 · '+(s.caravan?.links&32?'已建成':'连续共管两处不同关口可修建')+'</strong>'+manage()+'</div>';
  if(q.type!=='gate')return '';
- const k=Number(q.id.slice(1)),o=ordered(s,k),a=s.caravan?.active;
- const state=a?.gate===k?'两车在途':o?groupName(o):'两宗议事';
- return '<div class="activity"><div><strong>'+D.tales[k].title+'</strong><small>'+state+'</small></div>'+btn('七关风云 ›','dispatch',k,'hot')+'</div>';
+ const k=Number(q.id.slice(1)),o=flagAt(v,k);
+ const state=s.caravan?.active?.gate===k?'两车在途':flagLabel(o);
+ return '<div class="activity"><div><strong>'+D.tales[k].title+' · '+state+'</strong><small>'+markLabel(v,k)+(post(v)===k?' · 本门外舵':'')+'</small></div>'+btn('七关风云 ›','dispatch',k,'hot')+'</div>';
 }
 function travelPair(k){
  const s=read(),t=D.tales[k],how=D.encounter(s,k);
@@ -372,14 +426,16 @@ function anonymous(text,k){
 }
 function letterFor(o){
  const s=read(),k=o.gate,[personId,text]=D.witness[k],known=!!s.bonds?.people[personId];
- const joint=o.route===2?'两宗联署 · ':'';
+ const joint=C.school(o)===5?'两宗联署 · ':'';
  const name=known?friends[personId].name:'驿卒';
  const after=anonymous(routeOf(o)[2],k);
  return '<p>'+joint+after+'</p><p class="witness">'+name+'捎信　'+(known?text:D.witness[k][3])+'</p>';
 }
 function archive(){
  const s=read(),c=s.caravan||{recent:[],ends:0,links:0};
- let body='<h3>地方志 · 七关旧闻</h3><p>已记 '+bitCount(c.ends)+' / 21 种结局，收到 '+bitCount(c.links)+' / 6 封连线回信。重读不会重复发货。</p>';
+ const legacy=bitCount(c.ends>>>24);
+ let body='<h3>地方志 · 七关旧闻</h3><p>已记 '+bitCount(c.ends&0xffffff)+' / 24 种结局'+(legacy?'，另存旧约 '+legacy+' 则':'')+'，收到 '+bitCount(c.links)+' / 6 封连线回信。重读不会重复发货。</p>';
+ if(c.stars)body+='<div class="thread">盛会旧卷 · '+revels.filter((name,i)=>c.stars&(1<<i)).join('、')+'<div class="links">'+manage()+'</div></div>';
  if(!c.ends)body+='<div class="empty">办成第一份委托后，驿站会替你收好来信。</div>';
  const lines=C.links.map((name,i)=>{
   const known=c.links&(1<<i);
@@ -389,11 +445,11 @@ function archive(){
  }).join('');
  body+=lines;
  for(const [k,t] of D.tales.entries()){
-  const rows=t.ways.flatMap(([name],route)=>{
+  const rows=(k===6?t.ways.concat(D.oldWays.slice(1)):t.ways).flatMap(([name],route)=>{
     const o={gate:k,route};
     if(!(c.ends&(1<<C.index(o))))return [];
     const way=routeOf(o);
-    return ['<details><summary>'+name+' · '+groupName(o)+'</summary>'+letterFor(o)+
+    return ['<details><summary>'+(route>=6?'旧约 · ':'')+name+' · '+groupName(o)+'</summary>'+letterFor(o)+
       '<div class="thread">'+way[4]+'</div>'+btn('追查 · '+C.gates[way[3]],'dispatch',way[3])+'</details>'];
   });
   if(rows.length)body+='<div class="line"><h3>'+C.gates[k]+' · '+t.title+'</h3>'+btn('重访','dispatch',k)+'</div>'+rows.join('');
@@ -415,12 +471,52 @@ function outcome(o,prior){
 function gateChoices(gate){
  return '<div class="gateStrip">'+C.gates.map((name,i)=>btn(name,'pickGate',i,gate===i?'chosen':'','aria-pressed="'+(gate===i)+'"')).join('')+'</div>';
 }
+function orderOptions(){
+ const x=dispatchView;
+ return {swap:x?.swap??-1,borrow:x?.borrow??-1,guard:x?.guard??-1};
+}
+function field(key,title,items,first,value){
+ if(!items.length)return '';
+ return '<label>'+title+'<select data-field="'+key+'">'+[{id:-1,label:first},...items].map(({id,label})=>
+  '<option value="'+id+'"'+(id===value?' selected':'')+'>'+label+'</option>').join('')+'</select></label>';
+}
+function orderFields(p){
+ const swap=field('swap','调货',p.swaps,'原货送达',p.order.swap);
+ const borrow=field('borrow','借道',p.borrows.map(id=>({id,label:C.gates[id]+' · '+D.tales[id].goal})),'沿原路交付',p.order.borrow);
+ const post=p.before.flags.find(o=>o.held);
+ const guard=post&&p.reassign>=0?field('guard','留守',[{id:p.reassign,label:'改派至'+C.gates[p.reassign]}],'继续驻守'+C.gates[post.gate],dispatchView.guard):'';
+ if(!swap&&!borrow&&!guard)return '';
+ return '<details class="arrange" data-section="options"><summary>'+[swap?'调货':'',borrow?'借道':'',guard?'改派守队':''].filter(Boolean).join('、')+
+   ' · '+(p.order.swap>=0||p.order.borrow>=0||dispatchView.guard>=0?'已调整':'按原单')+'</summary>'+swap+borrow+guard+'<small>最多换一车。调货不改营造与关旗，借道仅替换快捷条件。</small></details>';
+}
+function changes(p){
+ const {before:b,after:v,order:o}=p;
+ const lines=[];
+ for(const prev of b.flags){
+  const now=flagAt(v,prev.gate);
+  if(!now)lines.push(C.gates[prev.gate]+'撤旗 · '+flagLabel(prev));
+  else if(now.held&&!prev.held)lines.push(C.gates[prev.gate]+'转为留守');
+  else if(now.gate===o.gate)lines.push(C.gates[o.gate]+'旧旗撤下 · '+flagLabel(prev));
+ }
+ lines.push(C.gates[o.gate]+'立旗 · '+flagLabel(flagAt(v,o.gate)));
+ if(C.link(b.flags[0],o)===5&&!((dispatchView.state||read()).caravan?.links&32))lines.push('栖云峰建成议事亭');
+ if(b.style[o.gate]!==v.style[o.gate])lines.push((b.style[o.gate]<0?'建成':'改设')+markLabel(v,o.gate));
+ for(const [i,count] of v.counts.entries()){
+   if(v.points[i]===b.points[i]&&count===b.counts[i]&&!owners(o).includes(i))continue;
+   const progress=C.facilities[i]+' '+(b.points[i]===v.points[i]?'':b.points[i]+' → ')+v.points[i]+' 格'+(v.tiers[i]!==b.tiers[i]?' · 升至'+level[v.tiers[i]]:
+     v.points[i]>=4&&v.tiers[i]===1?' · 尚缺另一关':'');
+   lines.push(progress+'　'+(b.counts[i]===count?'':b.counts[i]+' → ')+count+'/3 关');
+   if(b.markets[i]!==v.markets[i])lines.push(N(C.hubs[i])+(v.markets[i]?'开市，下单可调货':'休市'));
+   if(b.peaks[i]!==v.peaks[i])lines.push(schoolName(i)+(v.peaks[i]?'三关鼎盛 · '+revels[i]:'盛会散场，纪念常存'));
+ }
+ if(v.count%4===0)lines.push('地方公议 · 可赴五宗经营阅卷');
+ return '<div class="fallout"><strong>送达后的变化</strong>'+lines.map(msg=>'<div>'+msg+'</div>').join('')+'</div>';
+}
 function orderPage(){
- const s=read(),a=s.caravan?.active,last=C.recent(s);
- const {gate,route,sim,stage,prior}=dispatchView;
- const o={gate,route},t=D.tales[gate],way=routeOf(o),prev=sim?prior:last;
- const next=prev&&routeOf(prev),same=a?.gate===gate,done=ordered(s,gate);
- const label=groupName(o),reward=sumCargo(o);
+ const x=dispatchView,{gate,route,sim,stage}=x;
+ const s=sim?x.state:read(),a=s.caravan?.active,last=C.recent(s);
+ const o={gate,route},t=D.tales[gate],way=routeOf(o),prior=x.intro?null:last;
+ const next=prior&&routeOf(prior),same=a?.gate===gate,done=ordered(s,gate);
  if(stage==='old')return archive();
  if(stage==='news'){
    const n=outlook.orders.news;
@@ -428,57 +524,81 @@ function orderPage(){
     '<div class="line">'+btn('定位'+N(n.place),'way',n.place,'hot')+btn('查看七关','dispatch',suggest())+'</div>';
  }
  if(stage==='confirm'){
-  const code=dispatchView.week*32+C.index(o);
+  const code=x.week*32+C.index(o),p=C.preview(s,gate,route,orderOptions());
   return '<small>本周委托 · 送出后不可改选</small><h2>'+C.gates[gate]+' · '+way[0]+'</h2>'+
-   '<p>'+way[1]+'</p><div class="dispatchPaper"><strong>'+label+'</strong><p>预计送达　'+reward+'</p></div>'+
-   '<p>无需自备物资。每周全图限一单，周一零点开放下一单。挂机 90 分钟或'+t.goal+'即可自动交付。</p>'+
+   '<p>'+way[1]+'</p><div class="dispatchPaper"><strong>'+groupName(o)+'</strong><p>预计送达　'+C.manifest(p.goods)+'</p></div>'+
+   changes(p)+'<p>无需自备物资。每周全图限一单，周一零点开放下一单。挂机 '+duration(p.order)+' 分钟或'+shortcutGoal(p.order)+'即可自动交付。</p>'+
    '<div class="orderActions">'+btn('返回改选','revise')+action('atlasOrder',code,'确认派车','hot')+'</div>';
  }
  const simulated='<div class="simulation">推演中 · 不存档、不发货 '+btn('退出推演','endSim')+'</div>';
  let body=(sim?simulated:'')+gateChoices(gate);
- if(next&&next[3]===gate)body+='<div class="thread">上回线索　'+next[4]+'</div>';
- body+='<div class="line"><h2>'+t.title+'</h2>'+btn('定位'+C.gates[gate],'way',gateId(gate),'placeLink')+'</div>';
+ const v=C.view(s);
+ body+='<div class="line"><h2>'+t.title+'</h2>'+(sim?'':btn('定位'+C.gates[gate],'way',gateId(gate),'placeLink'))+'</div>'+
+   '<div class="presentFlag"><small>'+flagLabel(flagAt(v,gate))+'　'+markLabel(v,gate)+'</small></div>';
  if(same&&!sim){
-   const mins=Math.floor(a.ms/C.minute);
-   return body+'<p>'+groupName(a)+' · '+routeOf(a)[0]+'</p><div class="dispatchPaper"><strong>两车在途　'+mins+' / 90 分钟</strong>'+
-    '<progress value="'+mins+'" max="90"></progress><p>'+(mins<30?'满 30 分钟收到沿途线索。':'沿途线索　'+D.witness[gate][3])+'</p>'+
-    '<small>送达后自动入账　'+sumCargo(a)+'</small></div><p>正常挂机即可送达。也可提前办成，'+t.goal+'。</p>'+
-    '<div class="orderActions">'+shortcuts(gate)+btn('推演下周','simulate')+'</div>';
+   const mins=Math.floor(a.ms/C.minute),limit=duration(a);
+   return body+'<p>'+groupName(a)+' · '+routeOf(a)[0]+'</p><div class="dispatchPaper"><strong>两车在途　'+mins+' / '+limit+' 分钟</strong>'+
+    '<progress value="'+mins+'" max="'+limit+'"></progress><p>'+(mins<30?'满 30 分钟收到沿途线索。':'沿途线索　'+D.witness[gate][3])+'</p>'+
+    '<small>送达后自动入账　'+sumCargo(a)+'</small></div><p>正常挂机即可送达。快捷条件 · '+shortcutGoal(a)+'。</p>'+
+    '<div class="orderActions">'+shortcuts(via(a))+btn('推演下周','simulate')+'</div>';
  }
  if(!sim&&done){
   body+='<small>最近交付 · '+(done.fast?'顺路办成':'挂机送达')+'</small>'+outcome(done,done===last?s.caravan.recent[1]:null);
-  if(!C.available(s))return body+'<div class="orderActions">'+btn('重读初遇','introOrder',gate)+btn('推演下周','simulate')+'</div>';
+  if(!C.available(s)){
+   const school=v.home;
+   if(school>=0)body+='<div class="thread">'+report(v,school)+(v.peaks[school]?' · '+revels[school]:'')+'</div>';
+   return body+'<div class="orderActions">'+btn('重读初遇','introOrder',gate)+btn('推演下周','simulate')+manage()+'</div>';
+  }
  }
- body+=travelPair(gate);
+ if(!sim&&gate===suggest()&&route===outlook.orders.route)body+='<div class="thread">本周推荐　'+outlook.orders.reason+'</div>';
+ else if(next&&next[3]===gate)body+='<div class="thread">上回线索　'+next[4]+'</div>';
  const choices=t.ways.map(([name],r)=>{
-    const title=r===2?'两宗共管':G.schools[C.sides[gate][r]].name;
+    const row={gate,route:r},title=C.school(row)===5?owners(row).map(i=>schoolName(i).slice(0,2)).join('·')+'共管':schoolName(C.school(row));
     return btn('<b>'+name+'</b><small>'+title+'</small>','option',r,r===route?'chosen':'','aria-pressed="'+(r===route)+'"');
  }).join('');
- body+='<div class="orderOptions">'+choices+'</div><div class="shipment"><strong>'+way[1]+'</strong><p>'+reward+'</p></div>';
- if(sim)return body+outcome(o,prior)+'<div class="orderActions">'+btn('推演下一周 · '+C.gates[way[3]],'simulate',0,'hot')+'</div>';
+ const p=C.preview(s,gate,route,orderOptions());
+ body+='<div class="orderOptions">'+choices+'</div><div class="shipment"><strong>'+way[1]+'</strong><p>'+C.manifest(p.goods)+'</p></div>'+
+  orderFields(p);
+ const effect=changes(p);
+ const hint=!s.clears[0]?'首通青竹林后可派车。':a?'有一支车队在途，送达后再查看。':
+   !C.available(s)?'本周已办成，周一零点再来。':'每周一单 · 挂机 '+duration(p.order)+' 分钟，或'+shortcutGoal(p.order)+'。';
+ if(!sim)body+='<small>'+hint+'</small><div class="orderActions">'+btn('试推演','tryOrder')+
+   (C.available(s)?btn('派出两车','review',0,'hot'):a?btn('查看在途','dispatch',a.gate,'hot'):
+    !s.clears[0]?action('zone',0,'查看青竹林','hot'):btn('查看已办','dispatch',last.gate,'hot'))+'</div>'+
+   '<details data-section="changes"><summary>查看营造、关旗与开市变化</summary>'+effect+manage()+'</details>';
+ body+=travelPair(gate);
+ if(sim)return body+effect+outcome(o,prior)+'<div class="orderActions">'+btn('推演下一周 · '+C.gates[way[3]],'simulate',0,'hot')+'</div>';
  const link=C.link(last,o);
  if(link>=0)body+='<div class="thread">办成可收商路来信 · '+C.links[link]+'</div>';
- const hint=!s.clears[0]?'首通青竹林后可派车。':a?'有一支车队在途，送达后再查看。':
-   !C.available(s)?'本周已办成，周一零点再来。':'每周一单 · 挂机 90 分钟，或'+t.goal+'。';
- return body+'<small>'+hint+'</small><div class="orderActions">'+btn('试推演','tryOrder')+
-   (C.available(s)?btn('派出两车','review',0,'hot'):a?btn('查看在途','dispatch',a.gate,'hot'):
-    !s.clears[0]?action('zone',0,'查看青竹林','hot'):btn('查看已办','dispatch',last.gate,'hot'))+'</div>';
+ return body;
 }
 
 function renderOrder(reset=true){
  const v=dispatchView;
- const sc=orders.scrollTop,expanded=!reset&&orders.querySelector('details[open]');
+ const sc=orders.scrollTop,expanded=reset?[]:[...orders.querySelectorAll('details[open]')].map(d=>d.dataset.section);
  $('orderTitle').textContent=v.sim?'七关推演':'七关风云';
  $('oldNews').hidden=v.sim||v.stage==='confirm'||v.stage==='news';
  $('oldNews').textContent=v.stage==='old'?'返回委托':'七关旧闻';
- orders.innerHTML=orderPage()+(v.stage==='order'&&!v.sim?'<details><summary>委托与商路规则</summary><p>北京时间周一零点开放一单。路上过周仍可办完，未接的名额不累积。挂机按实际修炼时间计算，离线上限 24 小时，战斗倍速不加快运送。</p><p>最近两次由同一宗主理不同关口可打通商路，两次共管不同关口可召开五宗会谈。旗号只保留最近两次经营，结局永久记入旧闻。</p><p>道友同地时可当面听闻，离开后留信 72 小时。错过可用异地传书补读，未结识时由驿卒代转。地图委托不改变原有战斗规则和次数。</p></details>':'');
- if(expanded&&orders.querySelector('details'))orders.querySelector('details').open=true;
+ orders.innerHTML=orderPage()+(v.stage==='order'&&!v.sim?'<details data-section="rules"><summary>委托与商路规则</summary><p>北京时间周一零点开放一单。路上过周仍可办完，未接的名额不累积。挂机按实际修炼时间计算，离线上限 24 小时，战斗倍速不加快运送。</p><p>最近两次由同一宗主理不同关口可打通商路，两次共管不同关口可建议事亭。最近两单同关仅取新旗。山门二级起，两处有效关可开市，执事留守一处再连三关即鼎盛。长老联保至多计一关，需有本门主理。地标与旧闻永久保留。</p><p>道友同地时可当面听闻，离开后留信 72 小时。错过可用异地传书补读，未结识时由驿卒代转。地图委托不改变原有战斗规则和次数。</p>'+manage()+'</details>':'');
+ for(const el of orders.querySelectorAll('details[data-section]'))el.open=expanded.includes(el.dataset.section);
  orders.scrollTop=reset?0:sc;
+}
+orders.addEventListener('change',e=>{
+ const field=e.target.dataset.field;
+ if(!['swap','borrow','guard'].includes(field))return;
+ dispatchView[field]=Number(e.target.value);
+ renderOrder(false);
+ orders.querySelector('[data-field="'+field+'"]')?.focus({preventScroll:true});
+});
+function defaultRoute(k){
+ return k===6?3:2;
 }
 function showOrder(k,stage='order'){
  if($('ways').open)$('ways').close();
- const s=read(),row=s.caravan?.active?.gate===k?s.caravan.active:ordered(s,k);
- dispatchView={gate:k,route:row?.route??2,stage,week:C.week(s)};
+ const s=read(),row=s.caravan?.active?.gate===k?s.caravan.active:!C.available(s)&&ordered(s,k);
+ const own=C.sides[k].indexOf(s.sect);
+ const r=row?row.route:k===suggest()?outlook.orders.route:own>=0?own:defaultRoute(k);
+ dispatchView={gate:k,route:D.tales[k].ways[r]?r:defaultRoute(k),stage,week:C.week(s)};
  renderOrder();if(!orderBox.open)orderBox.showModal();
 }
 function openOrder(k){
@@ -493,15 +613,23 @@ function onOrder(a,v){
  case 'oldNews':x.stage=x.stage==='old'?'order':'old';break;
  case 'pickGate':
    if(!x.sim){run('focus',gateId(+v));showOrder(+v);return}
-   x.gate=+v;x.route=2;break;
- case 'option':x.route=+v;renderOrder(false);return;
+   x.gate=+v;x.route=defaultRoute(+v);x.swap=x.borrow=x.guard=-1;break;
+ case 'option':x.route=+v;x.swap=x.borrow=x.guard=-1;renderOrder(false);return;
  case 'revise':x.stage='order';break;
  case 'review':x.stage='confirm';x.week=C.week(read());break;
- case 'introOrder':x.sim=true;x.prior=null;break;
- case 'tryOrder':x.original={gate:x.gate,route:x.route};x.sim=true;x.prior=C.recent(read());break;
- case 'simulate':
-   x.prior={gate:x.gate,route:x.route};x.gate=routeOf(x.prior)[3];x.sim=true;x.route=2;break;
- case 'endSim':if(!x.original){openOrder(suggest());return}dispatchView={...x.original,stage:'order'};break;
+ case 'introOrder':
+ case 'tryOrder':
+ case 'simulate':{
+   const state=x.sim?C.simulate(x.state,x.gate,x.route,orderOptions()):C.arrived(read());
+   const next=a==='simulate'?routeOf(C.recent(state))[3]:x.gate;
+   dispatchView={...x,original:x.original||x,sim:true,state,gate:next,intro:a==='introOrder'};
+   if(a==='simulate'){
+     const nextHome=C.sides[next].indexOf(state.sect);
+     Object.assign(dispatchView,{route:nextHome<0?defaultRoute(next):nextHome,borrow:-1,swap:-1,guard:-1});
+   }
+   break;
+ }
+ case 'endSim':dispatchView=x.original;break;
  default:return;
  }
  renderOrder();
@@ -780,11 +908,17 @@ function draw(){
   const r=routeTo(q);for(const e of r.lines)flow.set(e,null);
   if(q.type==='zone')ink+=pathIn(q,true);else if(q.via){const v=S[q.via];ink+=path('M'+v.x+' '+v.y+' L'+q.x+' '+q.y,'#ba3c21',4,'stroke-dasharray="6 8"')}
  }else if(tab===2){
-  const c=read().caravan;
-  const owners=o=>o.route===2?C.sides[o.gate]:[C.school(o)];
-  for(const o of (c?.recent||[]).slice().reverse())for(const i of owners(o))
+  const v=outlook.orders.view;
+  for(const o of [...v.flags].reverse())for(const i of owners(o))
     for(const e of route(pi(i),gateId(o.gate)).lines)flow.set(e,S[pi(i)].color);
-  const known=q.type==='gate'&&ordered(read(),+q.id.slice(1));
+  v.markets.forEach((open,i)=>{
+   if(open)for(const e of route(pi(i),C.hubs[i]).lines)flow.set(e,S[pi(i)].color);
+  });
+  if(post(v)>=0){
+   const a=S[pi(v.home)],b=S[gateId(post(v))];
+   ink+=path('M'+a.x+' '+a.y+' Q'+a.x+' '+b.y+' '+b.x+' '+b.y,a.color,5,'stroke-dasharray="10 8"');
+  }
+  const known=q.type==='gate'&&flagAt(v,+q.id.slice(1));
   const aims=q.type==='gate'?(known?owners(known):q.sides).map(a=>[pi(a),q.id]):q.type==='sect'?connections(q).map(g=>[q.id,g.id]):[];
   for(const [a,b] of aims)for(const e of route(a,b).lines)flow.set(e,S[a].color)
  }
@@ -794,7 +928,7 @@ function draw(){
    const p=S[step];if(!display.some(o=>Math.abs(o.x-p.x)<139&&Math.abs(o.y-p.y)<86))display.push(p);
  }
  $('art').innerHTML=ink+display.sort((l,r)=>Number(l===q)-Number(r===q)).map(pin).join('');
- $('legend').textContent=['点头像看行程并互动，箭头表示在途，数字角标表示同处人数。紫牌标注十境。','角标提示首通机会、妖兽来信、异象、双倍寻踪和隐首奖励。点秘境查看天候与地方志。','关旗记录最近两次委托。彩线通往主理山门，点关口可派车或查看结局。'][tab];
+ $('legend').textContent=['点头像看行程并互动，箭头表示在途，数字角标表示同处人数。紫牌标注十境。','角标提示首通机会、妖兽来信、异象、双倍寻踪和隐首奖励。点秘境查看天候与地方志。','彩线通山门，双色旗示共管，印记示联保，铜哨示留守。虚线通外舵。点城镇查看开市条件。'][tab];
  if(tab===0&&!enabled)$('legend').textContent='紫牌标注十境，数字为解锁顺序。点选地点可查看路线。';
  $('tabs').innerHTML=nav.map((s,i)=>btn(s,'tab',i,'','aria-pressed="'+(tab===i)+'"')).join('');
  $('spot').hidden=tracking>=0;
@@ -805,7 +939,7 @@ function draw(){
  }
  $('jump').hidden=tab!==0; $('jump').innerHTML=tab===0?zones.map(o=>btn('<i>'+String(o.num).padStart(2,'0')+'</i>'+o.name,'focus',o.id,'','aria-pressed="'+(o===q&&tracking<0)+'"')).join(''):'';
  $('directory').querySelector('summary').textContent='地名索引　·　'+shown(tab).length+' 处';
- const sets=tab===0?[['十处秘境',['zone']],['城镇与港口',['city','town','hamlet','port']],['山门',['sect']],['桥驿与隘口',['gate']],['山野与远海',['wall','ruin','peak','isle','eye']]]:tab===1?[['十境',['zone']],['组队战场',['wall']],['沿途城镇',['city','town','hamlet','port']]]:[['山门',['sect']],['驻守地点',['gate']],['沿途',['city','town','hamlet','port']]];
+ const sets=tab===0?[['十处秘境',['zone']],['城镇与港口',['city','town','hamlet','port']],['山门',['sect']],['桥驿与隘口',['gate']],['山野与远海',['wall','ruin','peak','isle','eye']]]:tab===1?[['十境',['zone']],['组队战场',['wall']],['沿途城镇',['city','town','hamlet','port']]]:[['山门',['sect']],['驻守地点',['gate']],['盟地',['peak']],['沿途',['city','town','hamlet','port']]];
  $('list').innerHTML=sets.map(([name,k])=>row(name)+tokens(shown(tab).filter(s=>k.includes(s.type)).map(s=>s.id))).join('');
  renderBar();wake()
 }
@@ -883,7 +1017,7 @@ function run(a,v){
  if(a==='area'){pauseFollow();setArea(+v);return}
  if(a==='zoom'){const mid=[(view.scrollLeft+view.clientWidth/2)/canvas.offsetWidth*1536,canvas.offsetHeight<view.clientHeight?512:(view.scrollTop+view.clientHeight/2)/canvas.offsetHeight*1024];section=-1;move(...mid,zoom*(+v>0?1.45:1/1.45));if(zoom===1){section=0;renderBar()}return}
  unselectPerson();
- if(a==='tab'){if(narrow)zoom=1;tab=+v;if(tab===2||S[selected].type!=='zone')selected=[start,'z0','s0'][tab]}
+ if(a==='tab'){if(narrow)zoom=1;tab=+v;if(tab===2||S[selected].type!=='zone')selected=[start,'z0',pi(Math.max(0,read().sect))][tab]}
  if(a==='pin'||a==='focus'||a==='track'||a==='politics'||a==='visit'){
   if(a==='visit')tab=0;
   if(a==='track')tab=1;
@@ -931,6 +1065,7 @@ style.onload=()=>{
   displayTracker();
   if(Number.isInteger(r.order))showOrder(r.order);
  }else if(focus===-2)run('notice');
+ else if(focus<=-10&&focus>=-16)openOrder(-10-focus);
  else if(focus>=0&&friends[focus])onPeopleChange('select',focus);
  listen(window,'resize',size);
 };
@@ -942,7 +1077,7 @@ style.onerror=()=>{
  dom.replaceChildren(retry);
 };
 dom.prepend(style);
-return {sync,snapshot,confirmed,finding:()=>orderBox.open||$('finder')?.open||$('ways')?.open,destroy(){
+return {sync,snapshot,confirmed,orderOptions,finding:()=>orderBox.open||$('finder')?.open||$('ways')?.open,destroy(){
  dead=true;
  if(orderBox.open)orderBox.close();
  clearTimeout(liveTimer);

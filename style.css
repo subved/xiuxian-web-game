@@ -1521,3 +1521,18 @@ dialog[data-page=fateChoice] .birthTop{gap:14px}
 .atlasReturn+.panelHelp .ico{display:none}
 @media(max-width:510px){.atlasReturn~.orn{display:none}.sheet>.panelTitle .atlasReturn~h2{font-size:18px;letter-spacing:.06em}}
 @media(max-width:365px){.sheet>.panelTitle .atlasReturn{left:0;font-size:13px}.sheet>.panelTitle .atlasReturn~h2{font-size:16px;letter-spacing:0}}
+
+/* 仙门择师 · 已通关角色可直接进入宗门经营 */
+.sectRealm{width:100%;display:flex;align-items:center;gap:12px;text-align:left;color:#fff2cf;background:linear-gradient(120deg,#204741,#173738);border:1px solid #9d8052;border-radius:5px;margin:0 0 12px;padding:9px 15px;line-height:1.45}
+.sectRealm b{font:700 1.02rem/1.5 var(--serif);color:#f6dba7}
+.sectRealm small{display:block;color:#deeadf;font-size:.85rem}
+.sectRealm>span:last-child{margin-left:auto;font-weight:600;white-space:nowrap;font-size:.94rem}
+.sectRealm.summit{background:linear-gradient(115deg,#683a21,#542f24 54%,#39231c);border-color:#bd934e}
+.sectRealm:hover,.sectRealm:focus-visible{box-shadow:inset 0 0 0 1px #fdd89c}
+.seatLights{display:flex;gap:7px}
+.seatLights i{border:1px solid #e8d69890;transform:rotate(45deg);width:10px;height:10px}
+.seatLights .own{background:#eec777;box-shadow:0 0 7px #ffda75aa}
+.seatLights .joint{background:#dbc3ec;box-shadow:0 0 6px #c098ed80}
+@media(max-width:450px){.sectRealm{padding:8px 10px;margin-bottom:9px;gap:9px}.sectRealm b{font-size:.95rem}.sectRealm>span:last-child,.sectRealm small{font-size:.82rem}.seatLights{gap:5px}.seatLights i{width:8px;height:8px}}
+@media(max-width:355px){.seatLights{display:none}}
+.notice.sectNotice strong{display:block;margin-bottom:3px;color:#ffdea3}

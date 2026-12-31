@@ -85,6 +85,7 @@ test('仙缘分类保留相识与传记为默认主题，山河图说明覆盖�
   go(p,'guide','bonds','#popup');
   assert.equal(find(p,'#popup details[open]').dataset.topic,'bonds');
   const atlas=find(p,'#popup details[data-topic=atlas]');
+  assert.match(atlas.textContent,/回雁驿.*24 种.*三关鼎盛/s);
   assert.equal(atlas.querySelector('summary').textContent,'山河图与仙缘行踪');
   assert.match(atlas.textContent,/仙缘录.*万象.*点头像.*寻人.*下一站.*倒计时.*地点/);
   assert.ok(atlas.textContent.includes(travel.characters.length+' 位道友'));
@@ -278,7 +279,8 @@ test('洞府设置展示与发布版本一致的摘要，更新按版本倒序�
   const versions=records.map(note=>note.querySelector('span').textContent);
   assert.equal(new Set(versions).size,versions.length);
   assert.deepEqual(versions,[...versions].sort((a,b)=>b.localeCompare(a,'en',{numeric:true})));
-  assert.match(current.textContent,/历练难度调整.*十站远征.*日常秘境.*首领异变.*旧战报/s);
+  assert.match(current.textContent,/五宗开府.*回雁驿.*24 种.*三关鼎盛/s);
+  assert.match(records[versions.indexOf('V20.154')].textContent,/历练难度调整.*十站远征.*日常秘境.*首领异变.*旧战报/s);
   assert.match(records[versions.indexOf('V20.153')].textContent,/历练奇逢.*21 位.*特殊战斗.*远征跟随秘境难度.*预约.*离线/s);
   assert.match(records[versions.indexOf('V20.152')].textContent,/七关风云.*首通青竹林.*90 分钟.*试推演.*21 种结局.*6 封来信/s);
   assert.match(records[versions.indexOf('V20.151')].textContent,/随行道友现身.*普通秘境.*姓名/s);

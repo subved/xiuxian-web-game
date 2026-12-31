@@ -1117,3 +1117,46 @@ dialog[data-page=pickPet] .popTitle h3{font-size:clamp(1rem,5.2vw,1.32rem);lette
 @keyframes petSparks{from{transform:rotate(45deg) scale(1.7);opacity:0}45%{transform:rotate(45deg) scale(.42);opacity:1}70%{transform:rotate(45deg) scale(1.18)}}
 @keyframes petArrive{from{transform:scale(.7) translateY(18%);opacity:.1}65%{transform:scale(1.05) translateY(-3%)}}
 @keyframes petGilt{45%{box-shadow:0 0 12px var(--halo),inset 0 0 22px #ffe693}}
+
+/* 五宗经营 */
+.courtLine,.courtPick{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
+.courtLine{justify-content:space-between}
+.courtLine h4,.courtEntry .artHeading h4{margin:0}
+.courtLine b,.courtReport b{color:var(--pine)}
+.courtEntry .courtLine,.courtPick:not(:empty){margin:9px 0 3px}
+.courtEntry>.link{margin-right:10px}
+.courtTabs,.courtHouses,.courtRoads{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;margin:10px 0}
+.courtTabs,.courtHouses button,.courtRoads>div{border:1px solid var(--line);border-radius:7px;background:#fffdf6a1}
+.courtTabs{padding:3px;background:#e3e9df}
+.courtTabs button,.courtHouses button{line-height:1.4;min-height:40px;font-size:.97rem;font-weight:600;color:var(--pine);padding:4px 0;min-width:0}
+.courtTabs button{background:none;border:0;border-radius:5px}
+.courtHouses{grid-template-columns:repeat(5,minmax(0,1fr))}
+.courtHouses button{display:block;padding:7px 0;font-size:.9rem;white-space:nowrap}
+.courtHouses small{display:block;font-size:.8rem;margin-top:2px;color:var(--muted);font-weight:400}
+.court .isOn{color:#fff8e5;background:linear-gradient(105deg,#32665b,#214849);box-shadow:0 2px 4px #17383230}
+.courtHouses .isOn small{color:#f1deb6}
+.courtBanner{position:relative;isolation:isolate;border-radius:9px;padding:16px 18px;overflow:hidden;color:#fff5db;background:linear-gradient(105deg,#153f3efa,#284e47bf 55%,#3a534939),url(art/peaks.webp?v=v14.3) center 40%/cover}
+.courtBanner h3{font:600 1.35rem/1.6 var(--serif);color:inherit;margin:3px 0}
+.courtBanner small{color:#f8e3bd;font-size:.9rem}
+.courtBanner.feast{background-image:linear-gradient(105deg,#672a1bfd,#8d4628c9 56%,#8d46284d),url(art/peaks.webp?v=v14.3)}
+.courtBanner.feast:after{content:"盛";position:absolute;z-index:-1;top:19px;right:24px;color:#ffebab9e;border:3px double;border-radius:5px;transform:rotate(8deg);font:600 2.2rem/1 var(--serif);padding:6px}
+.courtBanner button{display:block;color:#ffe7ac;background:#5923106b;border:1px solid #f5d18e87;border-radius:5px;padding:6px 9px;margin-top:10px;min-height:36px}
+.courtReport{margin:10px 0;padding:8px 12px;background:#e9dfc560;border-left:3px solid #ae8753;line-height:1.75;color:var(--warm)}
+.courtRoads{grid-template-columns:repeat(3,minmax(0,1fr));text-align:center}
+.courtRoads>div{padding:3px 0 9px}
+.courtRoads b,.courtRoads small{display:block;font-weight:400}
+.courtRoads b{font-size:.84rem;color:var(--warm)}
+.courtRoads .link{padding:2px;font-weight:600;font-size:.99rem}
+.court .jBox>.courtLine+small{display:block;margin:6px 0}
+.court .courtPick .btn{min-height:37px;padding:5px 10px}
+.courtPick .primary:disabled{opacity:1}
+.courtPick span{font-size:.88rem;padding:2px 6px;border:1px solid var(--line);border-radius:4px}
+.courtStory{font:500 1.05rem/1.9 var(--serif);color:var(--pine)}
+@media(max-width:460px){
+ .courtHouses{gap:3px}
+ .courtHouses button{font-size:clamp(.7rem,3.1vw,.87rem)}
+ .courtHouses small,.courtRoads b,.court .courtRoads small{font-size:.77rem}
+ .court .jBox{padding:11px}
+ .court .courtPick .btn{padding:5px 8px}
+ .courtEntry .courtLine b{font-size:.86rem}
+}

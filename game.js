@@ -352,7 +352,8 @@ function drawAtlas(){
   const host=atlasHost=$('atlasRoot');
   loadAtlas().then(({skin,base})=>{
     if(view!=='atlas'||atlasHost!==host)return;
-    atlas=window.YunWorldMap.mount(host,{G,read:()=>s,person:i=>Y.atlasPerson(i),skin,base,
+    const prefs=FX?.fxPrefs?.()||{};
+    atlas=window.YunWorldMap.mount(host,{G,lowMotion:!!(s.reduced||prefs.reduced||prefs.eco||prefs.quality===0),read:()=>s,person:i=>Y.atlasPerson(i),skin,base,
       focus:atlasTarget,restore:atlasTrail?.state});
   }).catch(err=>{
     if(view!=='atlas'||atlasHost!==host)return;
@@ -1489,11 +1490,26 @@ function elementBadge(i){
 function artIcon(sp){
   return `<i class="techIcon" aria-hidden="true" style="--col:${sp.slot*25}%;--row:${[0,25,50,74,100][sp.school]}%"></i>`;
 }
+function sectTerritory(){
+  if(!s.clears[0])return '';
+  const c=G.Caravan,v=c.view(s),j=s.sect;
+  const title=j<0?'七关风云':c.facilities[j]+' · '+(v.tiers[j]?v.tiers[j]+' 级':'待修');
+  const note=j<0?'散修也可派车营造':v.peaks[j]?'三关鼎盛':v.markets[j]?'商市已开':v.points[j]+' / 8 格营造';
+  const tally=j<0?'':c.sides.flatMap((ids,k)=>{
+    if(!ids.includes(j))return [];
+    const flag=v.flags.find(o=>o.gate===k);
+    const cl=flag&&c.school(flag)===j?'own':flag?.signed===j?'joint':'';
+    return ['<i class="'+cl+'" title="'+c.gates[k]+'"></i>'];
+  }).join('');
+  const waiting=v.cases.filter(o=>o.choice<0).length;
+  return btn('x-go','<span><b>'+title+'</b><small>'+note+(waiting?' · 待议 '+waiting+' 件':'')+'</small></span>'+
+    '<span class="seatLights" aria-hidden="true">'+tally+'</span><span>五宗经营 ›</span>','sectRealm'+(v.peaks[j]?' summit':''),11);
+}
 function schools(){
   const intro=s.sect<0?'五宗皆可拜入，首门功法免费。':G.schools[s.sect].name+' · '+X.ranks[s.paths.rank[s.sect]]+' · 贡献 '+n(s.paths.merit[s.sect]);
   return panel('仙门择师',`<div class="sectTop"><span>${intro}</span>
     ${s.sect<0?btn('elements','五行合参','link'):btn('x-go','宗门事务','link',7)}</div>
-    <div class="sectGrid">${G.schools.map((c,i)=>{
+    ${sectTerritory()}<div class="sectGrid">${G.schools.map((c,i)=>{
       const current=s.sect===i;
       return `<article class="school ${current?'current':''}">
         ${master(i)}<div class="schoolText"><h3>${elementBadge(i)}${c.name}</h3>
@@ -1510,6 +1526,7 @@ function schoolDetail(i){
   const c=G.schools[i];
   if(s.sect===i)return openView('spells');
   popup(c.name,`<div class="schoolIntro">${master(i)}<div><h4>${elementBadge(i)}${c.style}</h4><p>${c.motto}</p><strong>${c.perk}</strong></div></div>${aptLine(i)}
+    <p class="hint">${G.Caravan.facilities[i]} · ${G.Caravan.sides.flatMap((p,k)=>p.includes(i)?[G.Caravan.gates[k]]:[]).join('、')}</p>
     ${i===1?'<p class="hint">下方已计入灵犀谷回复加成。</p>':''}
     <div class="catalog">${G.schoolArts[i].map(sp=>`<div class="catalogArt">${artIcon(sp)}<div>
       <h4>${sp.name}<small>${artRequirement(sp)}</small></h4><p>${spellText(sp,i)}</p></div></div>`).join('')}</div>
@@ -2152,10 +2169,28 @@ function act(a,id,target){
   if(!browse.has(a))gearHint=null;
   if(a.startsWith('cloud-'))return cloud?.handle(a.slice(6),id);
   if(a.startsWith('y-'))return Y?.handle(a.slice(2),id,target);
+  if(a.startsWith('sect-')){
+    if(view!=='journey')return;
+    const key=a.slice(5);
+    const ok=G.Caravan.manage(s,key,id);
+    if(!ok)return notify('当前无法这样安排，请检查身份、营造进度和关口。');
+    const receipt={
+      wish:id<0?'已撤下立愿':'已立愿 · '+G.Caravan.gates[id],
+      fast:id?'本门分堂改设义驿':'本门分堂改设货栈',
+      guard:id?'已安排留守':'已撤下留守安排',
+      sign:id?'共管时将签联保':'已取消联保安排',
+      chief:id<0?'已交执事代笔':'已请'+G.Bonds.roster[id]?.name+'担任掌事',
+      post:id<0?'已撤回分舵':'已在'+G.Caravan.gates[id]+'设立分舵',
+      style:'已更新关口陈设',case:'议事结果已写入经营簿'
+    };
+    return notify(receipt[key]||'已更新宗门安排');
+  }
   if(a==='atlasOrder'){
     if(view==='atlas'&&atlas&&Number.isSafeInteger(id)&&id>=0){
       const choice=id%32;
-      atlas.confirmed(G.Caravan.accept(s,Math.floor(choice/3),choice%3,Math.floor(id/32)));
+      // The first six gates have three routes each. The last has six.
+      const gate=Math.min(6,Math.floor(choice/3)),route=choice-3*gate;
+      atlas.confirmed(G.Caravan.accept(s,gate,route,Math.floor(id/32),atlas.orderOptions()));
     }
     return;
   }
@@ -2525,6 +2560,12 @@ function announceGod(before){
   const duplicate=[...s.equip,...s.vault].some(g=>g!==it&&G.relicInfo(g)===G.relicInfo(it));
   notify((duplicate?'再获神装 · ':'初获神装 · ')+G.itemName(it)+'已收入神藏','mythNotice');
 }
+function announceFestival(previous){
+  const added=(s.caravan?.stars||0)&~previous;
+  if(!added||document.hidden)return;
+  const i=G.schools.findIndex((_,j)=>added&(1<<j));
+  if(i>=0)notify('盛会已开，可在五宗经营回顾。','mythNotice sectNotice','三关鼎盛 · '+G.schools[i].name,4100);
+}
 function update(offline=away){
   if(paused||replayQueue.length)return;
   const pre=FX&&s.lv>=72&&s.lv<G.MAX?FX.before():{lv:s.lv};
@@ -2533,7 +2574,7 @@ function update(offline=away){
   const kills=s.kills,artifact=s.paths.artifact,hadEnough=R.enough(s),queued=s.queuedPills;
   const artState=view==='journey'?J.artStatus():null;
   const letter=s.wild?.active?.phase;
-  const clock=s.clock,elapsed=s.run?.elapsed,iron=s.paths.iron,oldHint=gearHint,order=s.caravan?.active;
+  const clock=s.clock,elapsed=s.run?.elapsed,iron=s.paths.iron,oldHint=gearHint,order=s.caravan?.active,stars=s.caravan?.stars||0;
   // Only a foreground hourly tick can produce a live training effect. Never
   // replay a backlog of level-ups on login, during a fight or over a dialog.
   const now=Date.now(),b=s.bonds;
@@ -2597,7 +2638,8 @@ function update(offline=away){
       Y?.showAllyBreakthrough(i,lv,b.people[i].lv,advanced.length===1?'修行有成':'共 '+advanced.length+' 人突破');
     }
   }
-  if(routeChanged||Date.now()-tx>=3000||was!==!!s.run||s.uid!==gear||boss!==sum(s.clears)||s.lv!==old){tx=Date.now();save()}
+  if(order&&!s.caravan?.active)announceFestival(stars);
+  if(routeChanged||(order&&!s.caravan?.active)||Date.now()-tx>=3000||was!==!!s.run||s.uid!==gear||boss!==sum(s.clears)||s.lv!==old){tx=Date.now();save()}
 }
 // Time, loot and lifecycle checkpoints live in update/save. Only pure UI commands
 // may omit the second write. New actions are persistent by default.
@@ -2639,11 +2681,13 @@ document.addEventListener('click',evt=>{
   if(b.closest('#nav')||view==='atlas'&&b.closest('.panelTitle'))atlasTrail=null;
   else if(view==='atlas'&&evt.target===atlasHost&&atlas&&!['atlasRetry','atlasOrder'].includes(b.dataset.a))
     atlasTrail={role:s,state:atlas.snapshot()};
+  const shipment=s.caravan?.active,stars=s.caravan?.stars||0;
   const from=s.lv,gods=G.divineCount(s),pre=FX?.before(b.dataset.a);act(b.dataset.a,Number(b.dataset.id),b);
   if(b.dataset.a==='x-huntForge'||b.dataset.a==='y-claimStar'||b.dataset.a.startsWith('wild-'))announceGod(gods);
   if(b.dataset.a!=='acceptImport'){FX?.advance(pre);announce(from)}
   if(!browse.has(b.dataset.a)){drawHUD();drawSheet();save()}
   else if(['filter','bagPage','y-filter','y-tab','y-fast'].includes(b.dataset.a))drawSheet();
+  if((shipment&&!s.caravan?.active||b.dataset.a==='join')&&b.dataset.a!=='acceptImport')announceFestival(stars);
   FX?.click(b.dataset.a,pre);
 });
 el.addEventListener('cancel',evt=>{

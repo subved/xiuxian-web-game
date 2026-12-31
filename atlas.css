@@ -257,3 +257,23 @@ header{display:flex;gap:7px}
 }
 .voices{font:14px/1.75 var(--serif);color:#f3d699;margin:8px 0;padding-left:10px;border-left:2px solid #c7a76d9e}
 #meeting{display:block;margin:0 0 9px;background:#153d36;padding:5px 10px;color:#c4f4ce;font-size:14px;width:100%}
+#realmBelt{display:flex;align-items:center;justify-content:space-between;gap:6px;margin-bottom:8px;padding:6px 8px 6px 12px;border:1px solid var(--line);background:linear-gradient(100deg,#183f35,#153133);border-radius:5px;color:#ffde98;font:600 15px/1.5 var(--serif)}
+#realmBelt button{flex:none;font-size:14px;padding:6px 10px}
+#paths>[data-a=x-go]{margin:8px 0}
+.fallout{margin:10px 0;padding:9px 12px;background:linear-gradient(120deg,#0d2929cc,#1a3935);color:#cce4cd;border-left:2px solid #7eb2a2;font-size:14px;line-height:1.7}
+.fallout strong{display:block;margin-bottom:4px;color:#f9d48b}
+.arrange label{display:flex;gap:8px;align-items:center;margin:6px 0;color:#f3d699}
+.arrange select{font:inherit;min-height:40px;min-width:0;flex:1;padding:5px;background:#123332;color:#ffedc5;border:1px solid #b09c68;border-radius:4px}
+.orderActions{flex-wrap:wrap}
+.orderActions button{min-width:75px}
+.orderOptions small{line-height:1.5}
+@media(max-width:480px){
+ #realmBelt{font-size:13px;padding:4px 6px 4px 8px}
+ #realmBelt button{font-size:13px;padding:6px 8px}
+ .orderOptions small{font-size:12px}
+ .orderOptions button{padding:6px 0}
+ .fallout{font-size:13px;padding:7px}
+ .arrange select{font-size:13px}
+}
+@keyframes lanterns{0%,100%{opacity:.85;transform:translateY(1px)}50%{opacity:1;transform:translateY(-5px)}}
+@media(prefers-reduced-motion:no-preference){.festival{animation:lanterns 3.6s ease-in-out infinite}}
