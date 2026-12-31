@@ -249,25 +249,22 @@ function create({G,read,travelPanel,travelScene,markSection,allyNeeds,btn,popup,
     leave(true);sync();acknowledge(true);selected=Math.max(0,data().chosen);
     page=0;filter=0;tab=0;changed=true;
   }
+  // Sort display lists only. Keep roster IDs, chosen profiles and active partners intact.
+  const byFavor=(a,b)=>(get(b.id)?.points??-1)-(get(a.id)?.points??-1)||a.id-b.id;
   function album(){
     const b=data(),s=read(),count=b.people.filter(Boolean).length;
     const follow=G.Atlas.follow(s);
-    const featured=filter===4?partner()?.id??N.find(o=>eligible(o.id))?.id??0:
-      get(b.chosen)?b.chosen:N.find(o=>get(o.id))?.id??N.find(o=>B.canMeet(s,o.id))?.id??0;
-    const p=get(featured),r=N[featured];
     const fresh=B.firstMeetings.filter(m=>get(m.id)?.arrival);
     const locked=id=>!get(id)&&!B.canMeet(s,id);
     const entries=N.filter(o=>filter===1?get(o.id):filter===2?o.id<10:filter===3?o.id>=10:filter===4?partner(o.id):true)
-      .sort((a,b)=>Number(locked(a.id))-Number(locked(b.id))||Number(!!get(b.id))-Number(!!get(a.id)));
-    // The existing chosen person is the last visit. Do not mark any story read here.
-    const near=N.filter(o=>get(o.id)&&o.id!==featured).sort((l,r)=>{
-      const priority=i=>Number(i===follow)*4+Number(!!get(i).arrival)*2+Number(!!G.TravelLog.story(s,i));
-      return priority(r.id)-priority(l.id)||get(r.id).met-get(l.id).met;
-    }).slice(0,4);
+      .sort((a,b)=>Number(locked(a.id))-Number(locked(b.id))||byFavor(a,b));
+    const featured=entries[0]?.id??N.find(o=>filter===4?eligible(o.id):B.canMeet(s,o.id))?.id??0;
+    const p=get(featured),r=N[featured];
+    const near=entries.slice(1,5).filter(o=>get(o.id));
     const familiar=near.map(({id,name})=>act('profile',thumb(id)+'<span>'+name+
       (id===follow?'<small>随行中</small>':get(id).arrival?'<small>初遇待阅</small>':'')+'</span>',id,'yFamiliar')).join('');
     return `<button class="yHero" data-a="y-profile" data-id="${featured}">
-      ${cg(featured,p?.chapter>=4?1:0)}<span><small>${p?label(featured)+' · '+r.sect:'初逢 · '+r.book}</small>
+      ${cg(featured,p?.chapter>=4?1:0)}<span><small>${p?label(featured)+' · '+r.sect+' · 好感 '+p.points:'初逢 · '+r.book}</small>
       <b>${r.name}</b><em>${p?B.relationText(s,featured):r.lines[0]}</em><u>${p?'前往拜访':'前往结识'}　›</u></span></button>
       ${fresh.length?row('秘境初遇 · '+fresh.length+' 篇待阅',G.zones[fresh[0].zone].name+' · '+N[fresh[0].id].name,act('intro','展卷',fresh[0].id,'main')):''}
       <div class="yHead yAlbumHead"><h4>${filter===4?'道侣　'+entries.length+' 位':'已结识 '+count+' / '+N.length}</h4>
@@ -279,7 +276,7 @@ function create({G,read,travelPanel,travelScene,markSection,allyNeeds,btn,popup,
       ${strip(['全部','已结识','五宗','云游','道侣'],filter,'filter')}
       <div class="yGrid">${entries.map(r=>{
         const i=r.id,f=get(i),scene=B.meetingFor(i);
-        const caption=f?(f.arrival?'初遇待阅':G.Atlas.follow(s)===i?'随行中':label(i))+' · '+f.points:scene?'首通'+G.zones[scene.zone].name:locked(i)?G.rank(r.lv)+'结识':r.title+' · 初识';
+        const caption=f?(f.arrival?'初遇待阅':follow===i?'随行中':label(i))+' · '+f.points:scene?'首通'+G.zones[scene.zone].name:locked(i)?G.rank(r.lv)+'结识':r.title+' · 初识';
         return `<button data-a="y-profile" data-id="${i}" class="yPerson ${locked(i)?'locked':''}">
           ${thumb(i)}<span><b>${r.name}${partner(i)?' ♡':''}</b><small>${caption}</small>${f?bar(f.points/10):''}</span></button>`;
       }).join('')}</div>${filter===4&&!entries.length?tip('尚未结缘。进入道友档案查看结缘条件。'):''}</details>`;
@@ -749,7 +746,7 @@ function create({G,read,travelPanel,travelScene,markSection,allyNeeds,btn,popup,
   }
 
   function partnerList(){
-    const s=read(),list=B.visiblePartners(s),current=partner();
+    const s=read(),list=B.visiblePartners(s).sort(byFavor),current=partner();
     if(!current)return;
     const rows=list.map(m=>{
       const i=m.id,chosen=m===current;
@@ -2522,7 +2519,7 @@ function create({G,read,travelPanel,travelScene,markSection,allyNeeds,btn,popup,
         (ok?tip(id?'已解锁隐藏结局 · 功法精进':'好感 +'+(p.points-before)+' · 残页 +2'):'')+act('close','收起'));
     }
     case 'archive':return archive(id);
-    case 'archiveList':return open('前尘往事',N.filter(r=>get(r.id)).map(r=>row(r.name,'《'+r.book+'》',act('archive','回顾',r.id))).join('')||tip('尚未结识道友'));
+    case 'archiveList':return open('前尘往事',N.filter(r=>get(r.id)).sort(byFavor).map(r=>row(r.name,'《'+r.book+'》',act('archive','回顾',r.id))).join('')||tip('尚未结识道友'));
     case 'partners':return partnerList();
     case 'partner':if(B.selectPartner(s,id))nav(2);return;
     case 'proposal':

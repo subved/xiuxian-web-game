@@ -115,6 +115,18 @@ test('合击和护法只看实际出战队员，切换仙府不会改变战斗�
   assert.ok(B.ascend(s));assert.equal(b.flying,3);
   B.selectPartner(s,1);assert.equal(restore(s).bonds.flying,3);
 });
+test('道侣名录按好感降序，当前道侣保留选中状态',()=>{
+  const s=role(80);marry(s,0,850);marry(s,2,950);B.selectPartner(s,0);
+  const p=ui({[key]:JSON.stringify(s)});
+  p.click('#nav-bonds');p.click('filter',4);
+  const ids=q=>Array.from(p.document.querySelectorAll(q),el=>Number(el.dataset.id));
+  assert.deepEqual(ids('.yDirectory .yPerson'),[2,0]);
+  assert.deepEqual(ids('.yHero'),[2]);
+  p.click('page',2);p.click('partners');
+  assert.deepEqual(ids('#popup .ySpouse'),[2,0]);
+  assert.deepEqual(ids('#popup .ySpouse[aria-pressed=true]'),[0]);
+  assert.equal(p.state().bonds.partner,0);
+});
 test('仙缘录、仙府切换和解缘确认在多位道侣间始终指向正确人物',()=>{
   const s=role(80);marry(s,0);prepare(s,2);
   const storage={[key]:JSON.stringify(s)},{click,state,document}=ui(storage);

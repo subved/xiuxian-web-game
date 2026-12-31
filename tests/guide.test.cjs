@@ -294,7 +294,8 @@ test('洞府设置展示与发布版本一致的摘要，更新按版本倒序�
   const versions=records.map(note=>note.querySelector('span').textContent);
   assert.equal(new Set(versions).size,versions.length);
   assert.deepEqual(versions,[...versions].sort((a,b)=>b.localeCompare(a,'en',{numeric:true})));
-  assert.match(current.textContent,/玩法分层与精简.*青竹林.*更多玩法.*两策战题/s);
+  assert.match(current.textContent,/万象与仙缘展示调整.*直接显示.*好感从高到低/s);
+  assert.match(records[versions.indexOf('V20.166')].textContent,/玩法分层与精简.*青竹林.*更多玩法.*两策战题/s);
   assert.match(records[versions.indexOf('V20.163')].textContent,/洞府布局调整.*灵石和丹药.*仙途指引.*山河图和世界首领/s);
   assert.match(records[versions.indexOf('V20.162')].textContent,/山河图与宗门经营精简.*寻人、搜索、图层.*五宗经营.*三关鼎盛.*在途/s);
   assert.match(records[versions.indexOf('V20.159')].textContent,/洞府直达山河图.*‹ 洞府/s);

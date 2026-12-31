@@ -7,35 +7,60 @@ const find=(p,q)=>p.document.querySelector(q);
 const list=(p,q)=>Array.from(p.document.querySelectorAll(q));
 const use=(p,a,id,where='#sheet')=>p.click(where+' [data-a="'+a+'"]'+(id==null?'':'[data-id="'+id+'"]'));
 const main=p=>list(p,'#sheet .hubTop strong,#sheet .hubMain strong').map(el=>el.textContent);
-const essentials=['仙缘','宗门','功法'];
-
-test('万象 · 只记本机展开偏好，不改玩家存档，首通后移动三项且无重复入口',()=>{
-  const s=role(0),storage=fixture(s),p=ui(storage);
-  p.click('#nav-journey');
-  const before=storage[key];
-  assert.deepEqual(main(p),essentials);
-  assert.ok(find(p,'#moreWays').hidden);
-  assert.equal(find(p,'.hubMore').getAttribute('aria-expanded'),'false');
-  assert.ok(find(p,'#moreWays [data-a=wild]'));
-  use(p,'x-more');
-  assert.ok(!find(p,'#moreWays').hidden);
-  assert.equal(find(p,'.hubMore').getAttribute('aria-expanded'),'true');
-  assert.equal(storage[key],before);
-  const next=p.state();next.clears[0]=1;
-  storage[key]=JSON.stringify(next);
-  const q=ui(storage);q.click('#nav-journey');
-  assert.deepEqual(main(q),[...essentials,'洞府经营','丹房','灵宠']);
-  assert.ok(!find(q,'#moreWays').hidden);
-  for(const action of ['[data-a=pills]','[data-a=x-go][data-id="1"]','[data-a=x-go][data-id="2"]','[data-a=wild]']){
-    assert.equal(list(q,'#sheet '+action).length,1);
-    if(action!=='[data-a=wild]')assert.ok(!find(q,'#moreWays '+action));
+test('万象 · 首通前后与旧展开偏好均不影响全部入口，浏览不改档',()=>{
+  for(const cleared of [false,true]){
+    for(const old of [undefined,'0','1']){
+      const s=role(cleared?36:0);s.clears[0]=Number(cleared);
+      const storage=fixture(s),pref=key+'.moreWays';
+      if(old!==undefined)storage[pref]=old;
+      const p=ui(storage),before=storage[key];p.click('#nav-journey');
+      assert.deepEqual(main(p),['仙缘','宗门','功法','洞府经营','丹房','灵宠','法宝','炼器坊','通天塔']);
+      assert.ok(!find(p,'#sheet [data-a=x-more],#moreWays'));
+      assert.equal(list(p,'#sheet .content button').length,12);
+      for(const selector of ['[data-a=wild]','.marketEntry','.atlasEntry']){
+        assert.equal(list(p,'#sheet '+selector).length,1);
+      }
+      assert.ok(list(p,'#sheet .content button').every(el=>!el.closest('[hidden],details')));
+      assert.equal(storage[key],before);assert.equal(storage[pref],old);
+    }
   }
-  const remote=ui(fixture(next));remote.click('#nav-journey');
-  assert.ok(find(remote,'#moreWays').hidden);
-  use(q,'x-more');assert.ok(find(q,'#moreWays').hidden);
 });
 
-test('新角色前八项主线不经过更多玩法，拜师、学习、首通、穿戴、建造、炼丹、孵化逐一领奖',()=>{
+test('仙缘录 · 好感决定主图、常用道友、筛选和前尘往事，同分沿用图鉴顺序',()=>{
+  const s=role(80),B=G.Bonds;
+  for(const [id,points] of [[12,720],[4,600],[19,660],[0,600],[7,990],[3,20],[1,80]]){
+    assert.ok(B.meet(s,id));s.bonds.people[id].points=points;
+  }
+  assert.ok(G.Atlas.handle(s,'join',1));
+  const p=ui(fixture(s)),ids=q=>list(p,q).map(el=>Number(el.dataset.id));
+  const expected=[7,12,19,0,4,1,3],hero=()=>Number(find(p,'.yHero').dataset.id);
+  p.click('#nav-bonds');
+  assert.equal(hero(),7);
+  assert.deepEqual(ids('.yFamiliar'),expected.slice(1,5));
+  assert.deepEqual(ids('.yDirectory .yPerson').slice(0,7),expected);
+  assert.equal(p.state().bonds.chosen,1);assert.equal(G.Atlas.follow(p.state()),1);
+  p.click('archiveList');
+  assert.deepEqual(ids('#popup [data-a=y-archive]'),expected);
+  p.click('#popup .cross');
+  p.click('filter',1);assert.deepEqual(ids('.yDirectory .yPerson'),expected);
+  p.click('filter',2);assert.equal(hero(),7);
+  assert.deepEqual(ids('.yDirectory .yPerson').slice(0,5),[7,0,4,1,3]);
+  p.click('filter',3);assert.equal(hero(),12);
+  assert.deepEqual(ids('.yDirectory .yPerson').slice(0,2),[12,19]);
+  p.click('filter',0);p.click('profile',19);p.click('page',0);
+  assert.equal(p.state().bonds.chosen,19);assert.equal(hero(),7);
+  assert.deepEqual(p.state().bonds.people,s.bonds.people);
+});
+
+test('仙缘录 · 新角色推荐可结识的道友，未解锁人物排在可结识者之后',()=>{
+  const s=role(0),p=ui(fixture(s));p.click('#nav-bonds');
+  assert.ok(G.Bonds.canMeet(s,Number(find(p,'.yHero').dataset.id)));
+  assert.equal(list(p,'.yFamiliar').length,0);
+  const cards=list(p,'.yDirectory .yPerson'),index=cards.findIndex(el=>el.classList.contains('locked'));
+  assert.ok(index>0&&cards.slice(index).every(el=>el.classList.contains('locked')));
+});
+
+test('新角色前八项主线可直达目标，拜师、学习、首通、穿戴、建造、炼丹、孵化逐一领奖',()=>{
   const s=role(0);s.auto=true;
   let p=ui(fixture(s));
   const task=(a,id)=>use(p,a,id,'#questFocus');

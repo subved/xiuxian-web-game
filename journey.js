@@ -4,7 +4,7 @@
 // slots above 3 use their own atlas, including the replacement for slot 4.
 window.YunRelicArt=(id,shape=false)=>'<i aria-hidden="true" class="treasure relicSeal relic'+id+
   (id<4?' s'+id:' relicNew')+(shape?' shaped':'')+'"></i>';
-window.YunJourney=function({G,wild,preferenceKey,read,loadAtlas,shortcuts=()=>({}),panel,btn,chip,icon,beast,openView,popup,close,notify,detail,duration,n,short,zoneInfo,visual,fxPrefs}){
+window.YunJourney=function({G,wild,read,loadAtlas,shortcuts=()=>({}),panel,btn,chip,icon,beast,openView,popup,close,notify,detail,duration,n,short,zoneInfo,visual,fxPrefs}){
   const X=G.X,R=G.Road;
   let page=0,chosen=-1,artPick=-1,forgeZone=-1,forgeTab=0,hunt=-1,slot=0,targetId=0,foodIds=[];
   const x=()=>read().paths;
@@ -62,9 +62,6 @@ window.YunJourney=function({G,wild,preferenceKey,read,loadAtlas,shortcuts=()=>({
       <div class="desc"><strong>战斗加成比例</strong>灵宠基础协战按表中比例折算。心法和法宝按各境成长表生效，预览会分别列出突破和精进的收益。灵宠天赋、定身、复生、冷却、静修、炼丹和洞府产出不受影响。</div>
       <div class="actions">${btn('road','百日问道')}${btn('profile','返回名录','btn primary')}</div>`,'training');
   }
-  // Device preference only. Keep the hub expanded on return without touching a save.
-  let more=false;
-  try{more=localStorage.getItem(preferenceKey)==='1'}catch{}
   function hub(){
     const s=read(),a=s.paths,{hatch,egg,ready}=pending(),eggs=sum(a.eggs);
     const {social,mail,study}=shortcuts();
@@ -72,28 +69,23 @@ window.YunJourney=function({G,wild,preferenceKey,read,loadAtlas,shortcuts=()=>({
     const artHint=ready>=0?'可领取':s.run?.nextArtifact!=null?'已预约':'';
     const portal=(id,image,name,hint)=>btn(id,image+'<strong>'+name+'</strong>'+(hint?'<small>'+hint+'</small>':''),'portal');
     const card=(i,image,hint='',waiting=!!hint)=>go(i,image+info(views[i][0],hint),'jTile'+(waiting?' waiting':''));
-    const cleared=!!s.clears[0],pupil=wild?.alert();
-    const daily=card(1,tile(10))+btn('pills',icon(14)+info('丹房',''),'jTile')+card(2,tile(11),petHint,hatch>=0);
-    const hint=more?'':ready>=0?'法宝可领':!cleared&&hatch>=0?'待选天赋':'';
     return `<div class="hubTop" role="group" aria-label="常用功能">
       ${social?portal('bonds',icon(0),'仙缘',mail?'有传书':'访道友'):''}
       ${portal('sect',icon(7),'宗门',s.sect<0?'去拜师':'看师门')}
       ${portal('spells',icon(15),'功法',study?'可学习':'配招式')}
     </div>
-    ${cleared?'<div class="jGrid hubMain">'+daily+'</div>':''}
-    ${pupil?wild.entry():''}
-    <button data-a="x-more" class="hubMore" aria-controls="moreWays" aria-expanded="${more}">更多玩法${hint?'<small>'+hint+'</small>':''}</button>
-    <div id="moreWays"${more?'':' hidden'}>
-    <div class="jGrid hubExtra">
-      ${cleared?'':daily}
+    <div class="jGrid hubMain">
+      ${card(1,tile(10))}
+      ${btn('pills',icon(14)+info('丹房',''),'jTile')}
+      ${card(2,tile(11),petHint,hatch>=0)}
       ${card(3,picture(ready>=0?ready:Math.max(0,a.artifact)),artHint,ready>=0)}
       ${btn('x-forgeTab',tile(12)+info('炼器坊',''),'jTile',0)}
       ${card(8,tile(2))}
     </div>
-    ${pupil?'':wild?.entry()||''}
+    ${wild?.entry()||''}
     ${go(10,'<span>'+icon(1)+'坊市 · 出售余料</span><span>今日余 '+n(X.allowance(s).left)+' 灵石 ›</span>','jQuick marketEntry')}
     ${btn('atlas','<span>'+icon(5)+'山河图</span><span>寻人 · 搜索 ›</span>','jQuick atlasEntry')}
-    ${strip(['灵草',a.herbs],['玄铁',a.iron],['心得',a.wisdom],['洗髓砂',a.sand])}</div>`;
+    ${strip(['灵草',a.herbs],['玄铁',a.iron],['心得',a.wisdom],['洗髓砂',a.sand])}`;
   }
   let sale=null;
   function market(){
@@ -1429,11 +1421,6 @@ window.YunJourney=function({G,wild,preferenceKey,read,loadAtlas,shortcuts=()=>({
   }
   function handle(key,i,target){
     const s=read(),a=x();
-    if(key==='more'){
-      more=!more;
-      try{localStorage.setItem(preferenceKey,more?'1':'0')}catch{}
-      return;
-    }
     if(key==='kiln')return jump(1,3);
     if(key==='returnPet'){page=2;return openView('journey')}
     if(key==='go'&&i===3&&target?.closest('.jQuick'))return jump(3,-1);
