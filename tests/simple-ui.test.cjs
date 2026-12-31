@@ -99,6 +99,26 @@ test('归山报告收起材料与击败数，关键收益和继续修行按钮�
   assert.ok(!get(p,'#popup .popbody .actions [data-a=close]').closest('details'));
 });
 
+test('洞府常用入口与临时状态分行，连战和药效变化不替换地图或首领按钮',()=>{
+  const s=role(9);s.clears[0]=1;s.buffs[1]=s.clock+1000;G.start(s,0);
+  const p=ui({[key]:JSON.stringify(s)});
+  const atlas=get(p,'.homeLinks #atlasHome'),boss=get(p,'.homeLinks #worldHome');
+  assert.ok(!atlas.hidden&&!boss.hidden);
+  assert.ok(get(p,'.homeLinks #task'));
+  assert.equal(get(p,'.homeUpdates #hunt').hidden,false);
+  assert.ok(get(p,'.homeUpdates #effects .buff'));
+  assert.equal(get(p,'#worldState').textContent,'3/3');
+  p.step(1000);
+  assert.equal(get(p,'.homeUpdates #effects .buff'),null);
+  switchBar(p);
+  assert.equal(get(p,'.homeLinks #atlasHome'),atlas);
+  assert.equal(get(p,'.homeLinks #worldHome'),boss);
+  assert.equal(get(p,'.homeUpdates .history').dataset.a,'log');
+  p.click('#hunt');
+  assert.ok(p.state().run);
+  assert.ok(get(p,'#liveArena'));
+});
+
 test('洞府可直接打开山河图，各入口按原路返回，底栏和角色进度不变',()=>{
   for(const lv of [0,55]){
     const p=ui({[key]:JSON.stringify(role(lv))});

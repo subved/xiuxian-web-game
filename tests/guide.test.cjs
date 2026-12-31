@@ -294,7 +294,8 @@ test('洞府设置展示与发布版本一致的摘要，更新按版本倒序�
   const versions=records.map(note=>note.querySelector('span').textContent);
   assert.equal(new Set(versions).size,versions.length);
   assert.deepEqual(versions,[...versions].sort((a,b)=>b.localeCompare(a,'en',{numeric:true})));
-  assert.match(current.textContent,/山河图与宗门经营精简.*寻人、搜索、图层.*五宗经营.*三关鼎盛.*在途/s);
+  assert.match(current.textContent,/洞府布局调整.*灵石和丹药.*仙途指引.*山河图和世界首领/s);
+  assert.match(records[versions.indexOf('V20.162')].textContent,/山河图与宗门经营精简.*寻人、搜索、图层.*五宗经营.*三关鼎盛.*在途/s);
   assert.match(records[versions.indexOf('V20.159')].textContent,/洞府直达山河图.*‹ 洞府/s);
   assert.match(records[versions.indexOf('V20.158')].textContent,/玩法说明归入手册.*玩法.*目录/s);
   assert.match(records[versions.indexOf('V20.157')].textContent,/多人战斗快放.*3 倍改为 2 倍.*历练秘境.*3 倍/s);

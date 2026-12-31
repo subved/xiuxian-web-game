@@ -438,6 +438,9 @@ window.YunGuide=function({G,s,n},topic,reading=true){
 
 // Newest first. Keep these player-facing notes in the client pack, outside the save and the launch script.
 window.YunGuide.releases=[
+  ['20.163','洞府布局调整',
+    '灵石和丹药并排显示，仍可分别点击。',
+    '左侧看仙途指引，右侧进山河图和世界首领。连战和药效不再挤动入口。'],
   ['20.162','山河图与宗门经营精简',
     '山河图只留寻人、搜索、图层。点地点或头像再看详情。',
     '七关派车移到「宗门 → 五宗经营」。每周确认一次，本门自动安排承运、加速和留守。',
