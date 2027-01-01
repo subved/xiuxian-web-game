@@ -46,7 +46,7 @@ test('青云剑宗独立立绘覆盖择师、师承详情、宗门事务，主�
   help(p,'school',/首领给 2 至 11 贡献/);
 });
 
-test('玩法目录分六类，27 个主题均可单独查阅，返回时保留分类',()=>{
+test('玩法目录分六类，28 个主题均可单独查阅，返回时保留分类',()=>{
   const p=start(role(8));
   p.click('#app [data-a=settings]');go(p,'guide',undefined,'#popup');
   const all=()=>Array.from(p.document.querySelectorAll('#popup .guideTabs button'));
@@ -81,7 +81,7 @@ test('玩法目录分六类，27 个主题均可单独查阅，返回时保留�
   assert.ok(topics.has('wild'));
   assert.ok(topics.has('wall'));
   assert.ok(topics.has('duo'));
-  assert.ok(topics.has('atlas'));assert.equal(topics.size,27);
+  assert.ok(topics.has('atlas'));assert.ok(topics.has('stone'));assert.equal(topics.size,28);
 });
 
 test('仙缘分类可查相识与传记，山河图说明覆盖实际行程与互动条件',()=>{
@@ -294,7 +294,8 @@ test('洞府设置展示与发布版本一致的摘要，更新按版本倒序�
   const versions=records.map(note=>note.querySelector('span').textContent);
   assert.equal(new Set(versions).size,versions.length);
   assert.deepEqual(versions,[...versions].sort((a,b)=>b.localeCompare(a,'en',{numeric:true})));
-  assert.match(current.textContent,/强化数值微调.*142%.*150%.*保底进度/s);
+  assert.match(current.textContent,/赌石坊.*临川城.*封本取芯.*不限次数.*30 倍/s);
+  assert.match(records[versions.indexOf('V20.172')].textContent,/强化数值微调.*142%.*150%.*保底进度/s);
   assert.match(records[versions.indexOf('V20.171')].textContent,/强化光效与灵纹调整.*不再额外增加装备主属性.*光晕.*彩色边框/s);
   assert.match(records[versions.indexOf('V20.170')].textContent,/强化演出与属性淬炼.*失败 10 次.*消耗玄铁.*清空免费/s);
   assert.match(records[versions.indexOf('V20.169')].textContent,/强化升纹.*首次成功升纹.*免费切换.*不再受境界限制.*互换/s);

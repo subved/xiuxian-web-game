@@ -260,6 +260,8 @@
       (wild.phase==='lost'?'战败求援':wild.phase==='away'?'外出历练':'等待回信'):'查看妖兽传书','wild',0,hall);
     add('v','洞府经营','建筑共 '+s.paths.build.reduce((a,v)=>a+v,0)+' 级','x-go',1);
     add('m','坊市','今日还可换 '+X.allowance(s).left+' 灵石','x-go',10);
+    const rocks=X.quarry.status(s);
+    add('m','赌石坊',rocks.pending?'继续开石':rocks.realm?'听石辨脉':'筑基期开放','x-go',12);
     add('w','炼器坊','玄铁 '+s.paths.iron,'x-forgeTab',0);
     add('a','丹房','灵草 '+s.paths.herbs,'pills');
     add('b','法宝',X.readyTreasure(s)>=0?'有法宝待领取':'寻宝与培养','x-go',3);

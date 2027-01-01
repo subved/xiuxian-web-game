@@ -1156,3 +1156,162 @@ dialog[data-page=pickPet] .popTitle h3{font-size:clamp(1rem,5.2vw,1.32rem);lette
  .jGrid.hubMain{gap:5px;margin-bottom:8px}
  .jGrid.hubMain .jTile{padding-block:6px;min-height:63px}
 }
+
+/* 临川城 · 赌石坊 */
+.jQuick.stoneDoor{background:linear-gradient(115deg,#143438,#275451);color:#ffedc5;border-color:#947741}
+.stoneDoor span:last-child{color:#ffedc5}
+#stoneShop{max-width:740px;margin:auto;color:var(--pine);font-variant-numeric:tabular-nums}
+#stoneShop .jHead{margin-bottom:9px}
+.stoneStage{position:relative;isolation:isolate;overflow:hidden;border-radius:10px;background:#091626;border:1px solid #947741;box-shadow:0 3px 10px #112b3128}
+.stoneStage canvas{display:block;width:100%;height:auto}
+.stoneStage>span{position:absolute;top:9px;left:10px;color:#ffe6af;font-weight:bold;font-size:.92rem;letter-spacing:.09em;pointer-events:none;text-shadow:0 1px 4px #000}
+.stoneMeter{height:3px;position:absolute;bottom:0;left:0;width:100%;transform-origin:left;background:#ffdc8a;box-shadow:0 0 10px #ffc578}
+.stoneControls{display:grid;gap:10px;margin-top:12px}
+.oreRack,.stoneChoices,.stoneSizes{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:7px}
+.orePick,.stoneOption,.stoneSizes button{font-size:.96rem;border:1px solid #99afa4;border-radius:7px;color:#234944;min-width:0;padding:6px 2px;background:#fffcf4;min-height:40px}
+.orePick,.stoneOption{display:flex;flex-direction:column;gap:3px;justify-content:center;align-items:center}
+.orePick canvas{width:54px;height:auto;filter:drop-shadow(0 3px 3px #0a1a2b29)}
+.orePick small,.stoneOption span{font-family:var(--sans);font-size:.8rem;color:#53625e}
+.orePick[aria-pressed=true],.stoneSizes button[aria-pressed=true]{background:#e0efe5;border-color:#197061;box-shadow:inset 0 0 0 1px #197061;color:#115448}
+.orePick[aria-pressed=true]{background:linear-gradient(150deg,#25454b,#102932);color:#ffe3aa;border-color:#a78349;box-shadow:inset 0 0 0 2px #173840,inset 0 0 0 3px #d9bc7d}
+.orePick[aria-pressed=true] small,.stoneOption.sell span{color:#edeee0}
+.stoneOption{padding:12px 3px;gap:8px}
+.stoneOption span{color:var(--pine)}
+.stoneOption span:last-child{color:var(--muted)}
+.stoneOption.sell{color:#fff7de;background:linear-gradient(145deg,#2e7469,#184548);border-color:#285d58}
+.stoneOption.sell strong{color:#ffdb90;font:600 1.15rem var(--sans)}
+.stoneOption.sell span:last-child{color:#f5ecdc}
+.stoneControls .stoneBuy{width:100%;min-height:45px;font-size:1rem;letter-spacing:.04em}
+.stoneValue,.stoneBusy,.stoneGuest,.stoneLedger p{display:flex;align-items:center;gap:8px;justify-content:space-between}
+.stoneValue strong,.stoneReceipt h4,.stoneLedger h4{font-size:1.18rem;color:#855626;letter-spacing:.05em}
+.stoneBusy{min-height:62px}
+.stoneGuest{justify-content:start;margin-top:10px;border-top:1px solid var(--line2);padding:9px 0 0;font-size:.85rem;line-height:1.55}
+.stoneGuest img{width:38px;height:38px;border:1px solid #bc9c65;object-fit:cover;border-radius:50%}
+.stoneLedger p{border-bottom:1px solid var(--line2);padding:7px 0;margin:0;font-size:.92rem}
+.stoneLedger small{display:block;color:var(--muted)}
+.stoneLedger h4:not(:first-child){margin-top:14px}
+.stoneReceipt{text-align:center;display:grid;gap:7px;background:#faf8ee;border:1px solid var(--line2);padding:13px;border-radius:8px}
+.stoneReceipt strong{font-size:1.27rem}
+#stoneShop .stoneHint{text-align:center;color:var(--muted);font-size:.82rem;line-height:1.45;margin:0}
+@media(max-width:370px),(max-height:740px){
+ .stoneControls{gap:7px;margin-top:7px}
+ .orePick canvas{width:42px}
+ .orePick,.stoneOption,.stoneSizes button{font-size:.87rem}
+ .orePick small,.stoneOption span{font-size:.73rem;letter-spacing:-.025em}
+ .oreRack,.stoneChoices{gap:4px}
+ .stoneControls .stoneBuy{min-height:40px;font-size:.94rem}
+}
+@media(min-width:720px) and (max-height:610px){
+ .stoneLayout{display:grid;grid-template-columns:minmax(0,1fr) minmax(288px,1fr);gap:13px;align-items:center}
+ .stoneControls{margin-top:0}
+ .orePick canvas{width:32px}
+}
+
+@media(min-height:590px) and (max-width:650px){
+ .stoneStage.playing canvas{height:auto;aspect-ratio:3/2;object-fit:cover}
+}
+.stoneFlight{position:fixed;left:0;top:0;width:13px;height:21px;z-index:3000;pointer-events:none;
+ background:conic-gradient(from 130deg,#25796c,#afffe2,#fafff9,#5bccad,#226961,#efffc7);
+ clip-path:polygon(50% 0,100% 36%,78% 87%,44% 100%,0 70%,6% 30%)}
+/* 四石一桌。选石阶段给石皮留出完整宽度，只有开刀或鉴定时才展开演出台。 */
+#stoneShop .jHead .link{min-height:36px}
+#stoneShop .oreTable .stoneControls{margin:0;gap:8px}
+.stoneTypes,.oreActions{display:flex;gap:6px}
+.stoneTypes button,.oreActions button{flex:1;min-width:0}
+.stoneTypes button{display:grid;gap:2px;font-weight:600;font-size:.95rem;color:#3c5751;background:#f9f8ed;border-radius:7px;border:1px solid var(--line);min-height:46px;padding:4px}
+.stoneTypes small,.oreClues small,.orePick em,.oreRates small,.oreRates span,.stoneRecap{font:400 .78rem/1.4 var(--sans)}
+.stoneTypes button[aria-pressed=true]{border-color:#1d6257;color:#fff9e2;background:linear-gradient(130deg,#306c5e,#114643)}
+.oreClues,.oreOdds,.oreRead{font:400 .86rem/1.45 var(--sans)}
+.oreClues>div,.oreRates,.stoneRecap>div:last-child{display:flex;align-items:center;justify-content:space-between;gap:3px;flex-wrap:wrap}
+.oreClues>div{margin-bottom:3px}
+.oreClues b{font:600 1rem/1.4 var(--serif,serif);color:#8c5227}
+.oreClues small{color:#536961}
+.oreRead{color:#1f564b;background:#dceadf;padding:6px 9px;border-left:3px solid #337662}
+.oreRack .orePick{padding:5px 1px;gap:2px;overflow-wrap:anywhere;background:linear-gradient(#fcfcf4,#f1f0e4);color:#174438;font-size:.85rem}
+.oreRack .orePick[aria-pressed=true]{background:radial-gradient(ellipse at 50% 40%,#346363,#112932 86%);color:#ffe5ac}
+.orePick b{display:flex;gap:3px;align-items:center;font-size:.92rem}
+.orePick em,.orePick .certain{color:#1e6655;font-weight:bold}
+.orePick[aria-pressed=true] .certain,.orePick[aria-pressed=true] em{color:#ffdda1}
+.oreRack .orePick canvas{display:block;width:min(100%,110px);height:auto}
+.oreOdds{border-top:1px solid var(--line);padding-top:6px;line-height:1.6}
+.oreRates{margin-top:5px;color:#4e625c}
+.oreRates span{text-align:center}
+.oreRates b{display:block;color:#193e3b;font-size:.90rem}
+.oreRates span:last-child b{color:#8a4c15}
+.oreActions button.stoneCheck{color:#145447;background:#e7f1e9;border:1px solid #609686}
+.stoneControls .oreActions button{font-size:.9rem;letter-spacing:0;padding:5px 2px;min-height:44px}
+.stoneRecap{color:var(--muted);text-align:center}
+.stoneRecap>div:last-child{margin-top:5px}
+.stoneRecap span{flex:1;border:1px solid var(--line);border-radius:5px;padding:6px 0}
+.stoneRecap .picked{color:#fff1ce;background:var(--pine);border-color:var(--pine)}
+.oreOrder p b{white-space:nowrap}
+.oreOrder p{align-items:start}
+.oreOrder p small{margin-top:4px;font:400 .82rem/1.5 var(--sans);color:#485d57}
+@media(max-width:400px),(max-height:740px){
+ #stoneShop .jHead{margin-bottom:5px;padding-bottom:2px}
+ #stoneShop .oreTable .stoneControls{gap:6px}
+ .oreClues,.oreOdds,.oreRead{font-size:.81rem}
+ .oreClues b,.stoneTypes button,.oreRates b{font-size:.85rem}
+ .oreRates small,.oreRates span,.stoneTypes small,.orePick em,.oreClues small,.stoneRecap,.oreRack .orePick{font-size:12px}
+ .oreRack .orePick canvas{width:min(95%,78px)}
+ .oreRack .orePick{padding:4px 1px}
+ .stoneControls .oreActions button{font-size:.85rem}
+}
+@media(min-width:680px) and (max-height:590px){
+ #stoneShop .oreTable .stoneControls{display:grid;grid-template-columns:1fr 1fr;column-gap:15px;align-content:start}
+ .oreTable .stoneTypes,.oreTable .oreClues,.oreTable .oreRack{grid-column:1}
+ .oreTable .oreRead,.oreTable .oreOdds,.oreTable .stoneSizes,.oreTable .oreActions,.oreTable .stoneHint{grid-column:2}
+ .oreTable .stoneTypes{grid-row:1}
+ .oreTable .oreClues{grid-row:2}
+ .oreTable .oreRack{grid-row:3 / span 3}
+ .oreTable .oreOdds{grid-row:1}
+ .oreTable .stoneSizes{grid-row:2}
+ .oreTable .oreActions{grid-row:3}
+ .oreTable .oreRead{grid-row:4}
+ .oreTable .stoneHint{grid-row:5}
+}
+
+.stoneTypes button small{white-space:nowrap;font-size:clamp(11px,3.4vw,13px)}
+.stoneTypes button[aria-pressed=true] small,#stoneShop .stoneOption.sell span{color:#f1f4e2}
+.oreOrder p{display:grid;grid-template-columns:1fr auto;gap:3px 8px}
+.oreOrder p>span{display:contents}
+.oreOrder p>b{grid-column:2;grid-row:1}
+.oreOrder p small{grid-column:1/-1;margin:0}
+.oreRack .orePick canvas{pointer-events:none}
+.oreRates span:last-child{padding-left:6px;border-left:1px solid var(--line)}
+@media(max-height:650px) and (max-width:680px){
+ #sheet:has(#stoneShop){top:calc(var(--top) + 64px);max-height:calc(100% - var(--nav) - var(--safe) - var(--top) - 69px)}
+ #stoneShop .oreTable .stoneControls{gap:4px}
+ #stoneShop .orePick canvas{width:54px}
+ #stoneShop .orePick{padding:2px 0;gap:0}
+ #stoneShop .oreOdds{padding-top:3px}
+ .oreClues>div{margin-bottom:1px}
+}
+
+@media(max-height:650px) and (max-width:680px),(max-height:475px) and (orientation:landscape){
+ #sheet:has(#stoneShop) .content{padding:4px 10px 8px}
+ #sheet:has(#stoneShop) .panelTitle{padding:2px 0}
+ #stoneShop .jHead{padding-bottom:1px;margin-bottom:4px}
+ #stoneShop .jHead .link{min-height:31px}
+ #stoneShop .stoneTypes button{min-height:40px;gap:0;padding:2px}
+ #stoneShop .oreRack .orePick{gap:0;padding:2px 0}
+}
+@media(max-height:475px) and (orientation:landscape){
+ #sheet:has(#stoneShop){top:calc(var(--top) + 4px);max-height:calc(100% - var(--nav) - var(--safe) - var(--top) - 8px);z-index:6}
+ #stoneShop .oreTable .stoneControls{row-gap:4px}
+ #stoneShop .oreRack .orePick canvas{width:55px}
+ #stoneShop .oreRates{margin-top:1px}
+}
+/* Retain the buyer's actions in the first viewport on small portrait phones. */
+@media(max-width:400px) and (max-height:615px) and (orientation:portrait){
+ #sheet:has(#stoneShop)>.panelTitle{height:33px}
+ #stoneShop .oreClues,#stoneShop .oreOdds,#stoneShop .oreRead{font-size:12px}
+ #stoneShop .oreClues>div{line-height:1.15}
+ #stoneShop .oreRates{margin-top:1px}
+ #stoneShop .oreRack .orePick{position:relative;padding:0 1px 2px}
+ #stoneShop .orePick b{position:absolute;left:4px;top:3px;font-size:12px;line-height:1;z-index:1}
+ #stoneShop .orePick em{display:none}
+ #stoneShop .orePick canvas{margin-top:5px;width:47px}
+ #stoneShop .oreActions{position:sticky;bottom:0;background:#f2f2e9;padding:2px 0;z-index:2}
+ #stoneShop .oreRead{padding:3px 7px}
+}

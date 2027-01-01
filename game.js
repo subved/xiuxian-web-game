@@ -335,7 +335,7 @@ function forgeMessage({success,picture,caption,name,level,pity,misses,stat,oldVa
   FX?.forgeResult(picture,success,{pity,ready,full,limit,staged:!!area});
 }
 const R=G.Road,X=G.X;
-let J,W,FX,Y,menu,pages,dan;
+let J,W,FX,Y,menu,pages,dan,jadeAlbum;
 // This device preference is independent of the character and cloud save.
 const navKey=KEY+'.expandedNav',extraTabs=new Set(['bonds','sect','spells']);
 let expandedNav=false,marked='home';
@@ -403,8 +403,9 @@ function drawAtlas(){
 function mountViews(){
   const fxPrefs=()=>FX?.fxPrefs?.()??{reduced:!!s.reduced,eco:false,quality:1,skip:true,particles:.75,shake:false};
   const cultivate=event=>FX?.cultivate?.(event);
+  jadeAlbum=window.YunStoneCollection?.create({G,read:()=>s,btn,n,popup,notify,save,fxPrefs,visual:(...args)=>FX?.journey(...args)});
   W=window.YunWildUI?.({G,read:()=>s,panel,btn,icon,beast,popup,close,notify,safe,n,short,duration,travelScene});
-  J=window.YunJourney({G,fxPrefs,loadAtlas,wild:W,read:()=>s,shortcuts:()=>({social:!!Y,mail:Y?.unread()||0,study:canStudy()}),panel,btn,chip,icon,beast,openView,popup,close,notify,detail,duration,n,short,zoneInfo,visual:(...args)=>FX?.journey(...args)});
+  J=window.YunJourney({G,fxPrefs,loadAtlas,save,person:i=>Y?.atlasPerson(i),redraw:()=>{if(view==='journey'){drawHUD();drawSheet()}},wild:W,read:()=>s,shortcuts:()=>({social:!!Y,mail:Y?.unread()||0,study:canStudy()}),panel,btn,chip,icon,beast,openView,popup,close,notify,detail,duration,n,short,zoneInfo,visual:(...args)=>FX?.journey(...args)});
   dan=window.YunAlchemy({G,fxPrefs,cultivate,read:()=>s,tab:()=>pillTab,tabs:J.tabs,btn,chip,panel,n,put,duration,total:pillCount,paceHint,notify,popup,close,
     confirming:()=>modal==='danBatch'&&el.open,reward:id=>FX?.reward('craft',id),visual:(...args)=>FX?.journey(...args),
     active:()=>view==='pills'&&!document.hidden&&!paused&&!blocked&&!mounting&&!replayQueue.length&&!el.open&&!$('rite')?.open,
@@ -431,6 +432,7 @@ function mountViews(){
 }
 function glow(id,on){$('nav-'+id).querySelector('.dot').hidden=!on}
 function popup(title,markup,key='info'){
+  jadeAlbum?.stop();
   FX?.cancelForge?.();
   dan?.cancel();
   if(modal==='roles')window.YunArrival?.stop();
@@ -441,6 +443,7 @@ function popup(title,markup,key='info'){
   if(!el.open)el.showModal();el.scrollTop=0;
 }
 function clearModal(){
+  jadeAlbum?.stop();
   FX?.cancelForge?.();
   traitOrder=recycleOrder=inheritOrder=null;
   if(modal==='chronicle'&&el.querySelector('.yHeartScene'))el.innerHTML='';
@@ -538,9 +541,10 @@ function drawHUD(){
   $('person').classList.toggle('starLord',s.collection?.title===8);
   put('name',s.name);put('member',X.names[s.collection?.title]?.[0]||G.schools[s.sect]?.name||'散修');
   const scene=String(s.collection?.view??-1);
+  window.YunStoneCollection?.home(s);
   if(document.body.dataset.garden!==scene)document.body.dataset.garden=scene;
   if(modal==='fateChoice'||modal==='fateRoll')syncFateBalance();
-  put('power',short(p.power));put('stones',short(s.stones));put('pills',short(pillCount()));
+  put('power',short(p.power));put('stones',short(s.stones-(view==='journey'?J?.hiddenPayout?.()||0:0)));put('pills',short(pillCount()));
   $('audio').setAttribute('aria-pressed',String(!s.quiet));html('audio',ico(s.quiet?'mute':'audio'));
   put('rank',level);
   put('rate',(max?'九境圆满':full?(gate?'九重圆满 · 待破境':'修为圆满 · 可升重'):'静修 '+paceText(G.rate(s)))+'  ›');
@@ -614,6 +618,7 @@ function openView(which,sub=0){
   dan?.cancel();
   close();
   if(view==='atlas')leaveAtlas();
+  if(view==='journey'&&which!=='journey')J?.leaveStone?.();
   if(which==='home'||atlasTrail?.role!==s)atlasTrail=null;
   if(view==='bonds'&&which!=='bonds')Y?.leave(true);
   $('sheet').classList.toggle('bondSheet',which==='bonds');
@@ -682,6 +687,7 @@ function drawSheet(reset=false,inferno) {
     scroller().scrollTop=pos;
     if(view==='spells')showSchoolSeal(reset||pair!==$('sheet').querySelector('.miniSeal')?.dataset.id);
     if(view==='journey'){
+      J.paintStone?.();
       const belt=$('sheet').querySelector('.petLine'),pick=belt?.querySelector('.picked');
       if(pick)belt.scrollLeft+=pick.getBoundingClientRect().left-belt.getBoundingClientRect().left-(belt.clientWidth-pick.offsetWidth)/2;
     }
@@ -945,7 +951,8 @@ function collection(){
     return '<div class="keepsake"><span><b>'+name+'</b><small>'+text+'</small></span>'+
       btn('previewDecor',box.view===i?'收起':owned?'布置':locked?'未获':cost?cost/10000+' 万灵石':'领取','btn smallbtn',i,locked)+'</div>';
   }).join('');
-  popup('山海藏珍','<p class="jNote">仅改变外观 · 永久保留</p><h4>洞府景致 · '+short(s.stones)+' 灵石</h4>'+decor+'<h4>称号 · '+counts+' / '+X.names.length+'</h4>'+titles+back,fromProfile?'profileCollection':'collection');
+  const stones=s.paths.quarry?.collection?btn('jade-Open','珍石雅藏 ›','link'):'';
+  popup('山海藏珍','<p class="jNote">仅改变外观 · 永久保留</p>'+stones+'<h4>洞府景致 · '+short(s.stones)+' 灵石</h4>'+decor+'<h4>称号 · '+counts+' / '+X.names.length+'</h4>'+titles+back,fromProfile?'profileCollection':'collection');
 }
 function showProfile(){
   const st=G.displayStats(s);
@@ -2375,6 +2382,7 @@ function loadoutMessage(text){
 }
 function act(a,id,target){
   if(!browse.has(a))gearHint=null;
+  if(a.startsWith('jade-'))return jadeAlbum?.handle(a.slice(5),id);
   if(a.startsWith('cloud-'))return cloud?.handle(a.slice(6),id);
   if(a.startsWith('y-'))return Y?.handle(a.slice(2),id,target);
   if(a==='atlasResume'&&atlasTrail?.role===s){
@@ -2807,6 +2815,7 @@ function update(offline=away){
   if(offline||beat||second||s.lv!==old||minute!==s.paths.minutes||was!==!!s.run||ev)drawHUD();
   const craftChange=crafting&&(kills!==s.kills||artifact!==s.paths.artifact||hadEnough!==R.enough(s));
   const newDay=(view==='journey'||view==='atlas'||view==='sect')&&G.Bonds.today(clock)!==G.Bonds.today(s.clock);
+  const stoneUpdate=view==='journey'&&J.atStone?.()&&(crystals!==s.stones||offline);
   const newGear=view==='bag'&&oldHint!==gearHint;
   if(modal==='gearPlan'&&oldHint!==gearHint){
     if(canUpgrade())gearPlan();else close();
@@ -2824,7 +2833,7 @@ function update(offline=away){
     }
   }
   const routeChanged=syncRoute(routeBefore);
-  if(routeChanged||metAlongWay||(order&&!s.caravan?.active)||letter!==s.wild?.active?.phase||newGear||newDay||queued!==s.queuedPills||craftChange||(artState!==null&&artState!==J.artStatus())||(view==='zones'&&(beat||was&&second&&s.lv<12))||minute!==s.paths.minutes||s.lv!==old||s.uid!==gear||sum(s.clears)!==boss||sum(s.pills)!==loot||was!==!!s.run){
+  if(stoneUpdate||routeChanged||metAlongWay||(order&&!s.caravan?.active)||letter!==s.wild?.active?.phase||newGear||newDay||queued!==s.queuedPills||craftChange||(artState!==null&&artState!==J.artStatus())||(view==='zones'&&(beat||was&&second&&s.lv<12))||minute!==s.paths.minutes||s.lv!==old||s.uid!==gear||sum(s.clears)!==boss||sum(s.pills)!==loot||was!==!!s.run){
     // Only the turn being shown gets a cue. Reopening a fight or catching up must not replay it.
     drawSheet(false,!offline&&!document.hidden&&!el.open?ev?.inferno:null);
   }
@@ -2863,7 +2872,7 @@ function update(offline=away){
 }
 // Time, loot and lifecycle checkpoints live in update/save. Only pure UI commands
 // may omit the second write. New actions are persistent by default.
-const browse=new Set(('atlas atlasRetry atlasResume recycle recycleRule oneRecycle home zones allRoutes travel adventure party journey bag spells pills sect close guide guideIndex task taskTab taskList taskBack settings navMode releaseNotes supportAuthor loadReport profile aptInfo refine fateCancel realms road rates fx-forgeWin fx-forgeFail fx-forgeReady fx-forgeFull '+
+const browse=new Set(('jade-Open jade-Back jade-Focus jade-Ask jade-Titles jade-Play atlas atlasRetry atlasResume recycle recycleRule oneRecycle home zones allRoutes travel adventure party journey bag spells pills sect close guide guideIndex task taskTab taskList taskBack settings navMode releaseNotes supportAuthor loadReport profile aptInfo refine fateCancel realms road rates fx-forgeWin fx-forgeFail fx-forgeReady fx-forgeFull '+
   'heartToggle heartPreview pillTab battleDoses askCraft x-askBrew forgeTraits pickTrait inheritPreview x-exchange x-donate x-orderSize filter collection plans cores zone bagPage detail gearPlan vault relicGuide relicJump mode import export raw-main raw-back new-save '+
   'sealPick sealPickAgain fx-elements fx-artReplay fx-artSection fx-artPick '+
   'y-gallery y-enlarge y-browse y-whispers y-whisper y-whisperReply y-heart y-heartEnter y-heartChoice y-heartAgain y-read y-extra y-archive y-tab y-close y-intro y-introReply '+
@@ -2883,7 +2892,7 @@ document.addEventListener('click',evt=>{
   const b=origin.closest?.('button[data-a]');if(!b||b.disabled)return;
   if(blocked&&!el.contains(b))return;
   if(b.dataset.a.startsWith('fate')&&duplicateFateTap(evt,b.dataset.a))return;
-  if(['forge','inheritPreview','inheritEquip','forgeTraits','pickTrait','applyTrait','x-petWash','x-petAgain','x-adopt','x-discardRare','x-compare'].includes(b.dataset.a)&&duplicateChoiceTap(evt))return;
+  if(['forge','inheritPreview','inheritEquip','forgeTraits','pickTrait','applyTrait','jade-Ask','jade-Buy','jade-Show','x-stoneBuy','x-stoneCut','x-stoneCover','x-stoneSell','x-stoneSkip','x-petWash','x-petAgain','x-adopt','x-discardRare','x-compare'].includes(b.dataset.a)&&duplicateChoiceTap(evt))return;
   if(b.dataset.a==='resume'){location.reload();return}
   if(b.dataset.a==='lines'){window.YunLines?.open();return}
   if(paused)return;
@@ -2940,6 +2949,10 @@ document.addEventListener('visibilitychange',()=>{
   const offline=away;
   away=document.hidden;
   if(away)finishSeal?.();
+  if(view==='journey'&&J?.atStone?.()){
+    if(away){J.leaveStone(false);drawSheet()}
+    else J.paintStone();
+  }
   if(mounting)return;
   if(replayQueue.length){replayQueue.push({now:Date.now(),offline});return}
   update(offline);save();

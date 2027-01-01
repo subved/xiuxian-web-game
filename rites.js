@@ -550,6 +550,15 @@ function create({read,sound,icon,pet}){
     }
   }
   function journey(k,i,msg,gear){
+    if(k==='stoneCue'){
+      // The stage owns the cue clock. A backgrounded or skipped movie cannot
+      // schedule a second knock or the impact of a follow-up stroke.
+      const {state,paused,settings,reduced}=read();
+      const channel=['coin','gold','gem','seal'].includes(msg)?'ding':'ui';
+      if(!paused&&!reduced&&!state.quiet&&!document.hidden&&!stage.open&&settings?.[channel]!==0)
+        sound.hit(msg,channel,i);
+      return;
+    }
     if(k==='gearFeedback')return workshop(msg);
     const {state:s}=read(),x=s.paths;
     const gift=id=>root.YunRelicArt(id,x.relicBook?.skins[id]);

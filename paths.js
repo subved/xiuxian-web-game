@@ -304,6 +304,7 @@ function create(rewardDivisor=1){
   const smithIron=Object.freeze([6,6,12,24,48,90,150,240,360,480]);
   const towerMods=['叠甲 · 防御翻倍','狂战 · 攻击提高 25%','再生 · 每回合回血 3%','碎甲 · 忽略 30% 防御'];
   const maxFloor=81;
+  const stoneCollection=typeof module!=='undefined'&&module.exports?require('./stone-collection.js').YunStoneCollection:root.YunStoneCollection;
   const names=[
     ['云游客','十处秘境全部通关',s=>s.clears.every(Boolean)],
     ['凌云客','登顶通天塔',s=>s.paths.floor===81],
@@ -315,7 +316,8 @@ function create(rewardDivisor=1){
     ['纸上春秋','收到三位挚友的短笺并续写结局',s=>s.bonds?.memories?.slice(0,3).every(v=>v>=4)],
     ['七宿星君','击败全部七宿 · 佩戴时显示星曜头像框',s=>s.bonds?.hunts?.wins===127],
     ['长城守剑人','在百兽叩关和悬剑压城中各守城斩帅一次',s=>s.bonds?.wall?.wins===3],
-    ['赤月剑魁','在两种战况下各连破两营并斩帅一次',s=>(s.bonds?.wall?.chainWins??s.bonds?.wall?.moonWins)===3]
+    ['赤月剑魁','在两种战况下各连破两营并斩帅一次',s=>(s.bonds?.wall?.chainWins??s.bonds?.wall?.moonWins)===3],
+    ...stoneCollection.titles
   ];
   const scenery=[
     ['松间灯','檐下双灯 · 琥珀头像框',450000],
@@ -587,6 +589,240 @@ function create(rewardDivisor=1){
     return {need,iron,parts,left};
   }
   const wares=[['herbs','灵草',15],['iron','玄铁',20],['fruit','灵果',15],['wisdom','心得',10],['sand','洗髓砂',30]];
+  // 一刀问仙. All quotes and payouts are integer percentages of the stake.
+  const quarry=(()=>{
+    const prices=[0,100,200,400,600,1000,1600,2000,3000];
+    const rows=(name,risk,unlock,data,weights)=>({name,risk,unlock,weights,
+      grades:data.map(([title,quote,chance,win,loss,refund=0],row)=>{
+        // The same core settles either cut. Coverage never rerolls an outcome.
+        const keep=v=>100+v*(quote-100)/quote;
+        return {title,quote,chance,win,loss,refund,weight:weights[1][row]/10,
+          cover:quote>100&&loss<100?{win:keep(win),loss:keep(loss)}:null};
+      })});
+    // Opening weights in thousandths: 厚底, 平料, 星胎. Integer thresholds
+    // preserve the small 6.6% and 13.4% branches exactly. Every row has
+    // conditional EV = its quote, every profile has total EV = 95%.
+    const types=[
+      rows('青纹石','稳健',1,[['浅青薄玉',75,25,150,50],['温润灵玉',100,50,150,50],['碧玉凝髓',150,25,300,100]],
+        [[500,350,150],[600,200,200],[700,50,250]]),
+      rows('赤焰石','均衡',1,[['灰白裂纹',40,20,200,0],['翠玉流光',125,50,200,50],['紫气东来',250,25,1000,0]],
+        [[450,484,66],[500,400,100],[550,316,134]]),
+      rows('混沌石','高风险',2,[['灵气散尽',50,25,140,0,15],['星辰残光',100,20,200,0,60],['大道显化',600,20,3000,0]],
+        [[400,570,30],[600,350,50],[800,130,70]])
+    ];
+    // Never reprice legacy cores already paid for, or their saved receipts.
+    const oldChaos=[200,500].map((win,i)=>({...types[2].grades[i],win,refund:0}));
+    const grade=p=>p.v===undefined&&p.kind===2&&p.row<2?oldChaos[p.row]:types[p.kind].grades[p.row];
+    const amount=(p,rate)=>p.cost*rate/100;
+    const modes=['直接出售','封本取芯','全石取芯'];
+    function rate(p,mode){
+      const g=grade(p);
+      if(mode===0)return g.quote;
+      if(mode===2&&p.refund)return 100;
+      return (mode===1?g.cover:g)?.[p.hit?'win':'loss'];
+    }
+
+    const roles=['厚底','平料','星胎'],features=['松花','金线','蟒带','裂绺','灵雾','沙眼'];
+    const layouts=['交纹','分脉','连生','藏锋','双生','迷雾'];
+    const tools=['叩石听音','灵灯透照','清水洗石','神识探查'];
+    const signs=[
+      ['回声沉厚','一声即止','清鸣两响'],
+      ['暖光沉底','微光均匀','星芒聚心'],
+      ['水线连成一片','水珠均匀散开','水珠聚成星点'],
+      ['灵脉沉稳如山','灵息平缓','星火忽明忽灭']
+    ];
+    const mines=['青竹林','寒月洞','大荒泽','幽冥渊','太初雷狱'];
+    // Source changes daily. The inspection is tied to the table, across all
+    // price points and ore types, and pins its origin even over midnight.
+    const veins=[[0,1,2],[3,1,1],[5,0,2],[2,3,0],[2,1,3]];
+    const letters='甲乙丙丁';
+    function shuffle(items,random){
+      for(let i=items.length-1;i>0;--i){
+        const j=random(i+1);
+        [items[i],items[j]]=[items[j],items[i]];
+      }
+      return items;
+    }
+    // Reproducible tabletop only; neither the window nor the core uses this
+    // stream. Their two independent draws happen at purchase and are saved.
+    function deck(s,day,seq,salt){
+      let n=(s.created^Math.imul(day,0x85ebca6b)^Math.imul(seq,0x9e3779b1)^salt)>>>0;
+      return max=>{
+        n=(n+0x6d2b79f5)>>>0;
+        let x=Math.imul(n^(n>>>15),n|1);
+        x^=x+Math.imul(x^(x>>>7),x|61);
+        return Math.floor(((x^(x>>>14))>>>0)*max/4294967296);
+      };
+    }
+    function board(s,day,seq,checked){
+      const mine=day%mines.length,[a,b,tool]=veins[mine],A=1<<a,B=1<<b,L=features[a],R=features[b];
+      const order=shuffle([0,1,2,3,4,5],deck(s,0,Math.floor(seq/6),731));
+      if(seq<6){const i=order.indexOf(0);[order[0],order[i]]=[order[i],order[0]]}
+      const layout=order[seq%6],deal=deck(s,day,seq,269);
+      const rules=[
+        [[A,A|B,B,0],'厚底必有'+L+'，星胎必有'+R+'。','两种纹路交在一处，辨一块常能看出另两块。'],
+        [[A,A,B,B],'厚底必有'+L+'，星胎必有'+R+'。','先想好找哪一种，再从对应的两块里选一块鉴定。'],
+        [[A,B,A,B],'厚底有'+L+'，星胎有'+R+'，二者相邻。','首尾不相连。两端的石头各自只有一位邻居。'],
+        [[0,0,A,B],'星胎藏在素皮里，厚底不带'+R+'。','一块素皮若是厚底或平料，另一块便是星胎。'],
+        [[A,A,B,B],'厚底和星胎同纹，另外两块都是平料。','同矿双生，若遇厚底或星胎，可以再看同纹的那块。'],
+        [[A,A,B,16],'灵雾中必有厚底或星胎。雾外，厚底有'+L+'，星胎有'+R+'。','先辨雾中那块，能排除另一种特殊料的一部分位置。']
+      ];
+      const [skins,rule,hint]=rules[layout];
+      if(layout===2){if(deal(2))skins.reverse()}else shuffle(skins,deal);
+      // Enumerate admissible placements before looking at a single answer.
+      // Each pair represents exactly one layout (the two 平料 are identical).
+      const all=[];
+      for(let t=0;t<4;t++)for(let z=0;z<4;z++){
+        if(t===z)continue;
+        const l=skins[t],r=skins[z];
+        const match=layout===3?l!==B&&r===0:layout===4?l===r:
+          layout===5?(l===16&&r===B)||(l===A&&r===16):
+          (l&A)&&(r&B)&&(layout!==2||Math.abs(t-z)===1);
+        if(match)all.push(skins.map((_,i)=>i===t?0:i===z?2:1));
+      }
+      const answer=all[deck(s,day,seq,1783)(all.length)];
+      const possible=checked<0?all:all.filter(row=>row[checked]===answer[checked]);
+      const certain=(choices,i)=>choices.every(row=>row[i]===choices[0][i]);
+      const known=skins.map((_,i)=>certain(possible,i));
+      const inferred=known.some((yes,i)=>yes&&i!==checked&&!certain(all,i));
+      return {layout,mine,tool,rule,hint,checked,skins,answer,possible,known,inferred,solved:known.every(Boolean)};
+    }
+    function status(s){
+      const h=s.paths.quarry,today=G.Bonds.today(s.clock),checked=h?.checked??-1;
+      const day=checked>=0?h.day:Math.max(today,h?.day??today);
+      return {day,checked,realm:G.realm(s.lv),count:h?.count||0,pending:h?.pending};
+    }
+    // Only reveal deductions. Selection cannot read which possible answer was
+    // chosen. For each slot, mix exact weights over all remaining placements.
+    function slotInfo(type,skin,choices,i){
+      const counts=roles.map((_,r)=>choices.filter(row=>row[i]===r).length);
+      const odds=counts.map(n=>100*n/choices.length);
+      const weights=type.grades.map((_,j)=>counts.reduce((v,n,r)=>v+n*type.weights[r][j],0)/(10*choices.length));
+      const result=[0,0,0,0];
+      type.grades.forEach((g,j)=>{
+        const add=(v,w)=>{result[v===0?0:v===100?1:v>100?2:3]+=weights[j]*w/100};
+        add(g.win,g.chance);add(100,g.refund);add(g.loss,100-g.chance-g.refund);
+      });
+      const [empty,even,profit,partial]=result;
+      const skinName=features.filter((_,j)=>skin&(1<<j)).join('')||'素皮';
+      return {skin,skinName,role:counts.indexOf(choices.length),odds,weights,empty,even,profit,partial,
+        peak:weights[2]*type.grades[2].chance/100};
+    }
+    function table(s,kind,p){
+      const reveal=p?.v===2&&int(p.seq)&&p.seq<(s.paths.quarry?.count||0),q=reveal?p:status(s);
+      const b=board(s,q.day,reveal?p.seq:q.count,q.checked);
+      const {layout,mine,tool,rule,hint,checked,inferred,solved}=b;
+      const feedback=checked<0?'':letters[checked]+'石 · '+signs[tool][b.answer[checked]]+' · '+roles[b.answer[checked]];
+      const choices=reveal?[b.answer]:b.possible;
+      const slots=b.skins.map((v,i)=>slotInfo(types[reveal?p.kind:kind],v,choices,i));
+      return {layout,mine,tool,rule,hint,checked,feedback,inferred,solved,slots,
+        layoutName:layouts[layout]+'局',mineName:mines[mine],toolName:tools[tool]};
+    }
+    function stamp(s,day,seq,checked,slot){
+      const b=board(s,day,seq,checked);
+      const {layout,mine,tool,solved,inferred}=b;
+      return {v:2,day,seq,checked,slot,layout,mine,tool,solved,inferred,skin:b.skins[slot],role:b.answer[slot],known:b.known[slot]};
+    }
+    const fresh=()=>({count:0,spent:0,paid:0,top:0,best:0,recent:[],pending:null});
+    function valid(s){
+      const h=s.paths.quarry;
+      if(h===undefined)return true;
+      if(!h||!int(h.day,2e6)||!int(h.count)||!int(h.spent,h.count*3000,h.count*20)||h.spent%20||
+         !int(h.paid,h.spent*30)||!int(h.top,87000)||!int(h.best,3000)||!Array.isArray(h.recent))return false;
+      if(h.checked===undefined){
+        if(!int(h.used,3,1)||h.count<h.used)return false; // V1 history only
+      }else if(!int(h.checked,3,-1)||(h.checked>=0&&h.pending!==null))return false;
+      const stone=(p,seq)=>{
+        if(!p||!int(p.kind,2)||!int(p.row,2)||typeof p.hit!=='boolean'||
+          !int(p.realm,G.realm(s.lv),types[p.kind].unlock)||![prices[p.realm],prices[p.realm]/5].includes(p.cost))return false;
+        if(p.v===undefined)return p.refund===undefined&&p.role===undefined&&p.seq===undefined;
+        if(p.v!==2||!int(p.day,h.day)||p.seq!==seq||!int(p.slot,3)||!int(p.checked,3,-1)||
+          typeof p.refund!=='boolean'||(p.refund&&(!grade(p).refund||p.hit)))return false;
+        const actual=stamp(s,p.day,seq,p.checked,p.slot);
+        return Object.keys(actual).every(k=>p[k]===actual[k]);
+      };
+      if(h.pending!==null&&(!stone(h.pending,h.count-1)||h.spent<h.pending.cost||h.pending.mode!==undefined))return false;
+      const count=h.count-(h.pending?1:0);
+      if(h.recent.length!==Math.min(count,6))return false;
+      let spent=h.pending?.cost||0,paid=0,top=0,best=0;
+      for(const [i,p] of h.recent.entries()){
+        if(!stone(p,count-i-1)||!int(p.mode,2))return false;
+        const r=rate(p,p.mode);if(!int(r,3000))return false;
+        spent+=p.cost;paid+=amount(p,r);top=Math.max(top,amount(p,r)-p.cost);best=Math.max(best,r);
+      }
+      if(!stoneCollection.valid(h,rate))return false;
+      return count<=6?spent===h.spent&&paid===h.paid&&top===h.top&&best===h.best:
+        spent<=h.spent&&paid<=h.paid&&top<=h.top&&best<=h.best;
+    }
+    function quote(s,kind,size,slot=0){
+      const q=status(s),ok=int(kind,2)&&int(size,1)&&int(slot,3),type=types[kind];
+      const cost=prices[q.realm]/(size?1:5);
+      const reason=!ok?'请选择原石和金额':
+        q.pending?'请先处理已开窗的原石':q.realm<1?'筑基期开放':q.realm<type.unlock?'金丹期开放':
+        s.stones<cost*10?'单次限持有灵石的 10%':
+        s.stones+cost*(type.grades[2].win/100-1)>1e12?'灵石将超出上限':'';
+      return {...q,kind,size,slot,cost,reason,weights:ok?table(s,kind).slots[slot].weights:[]};
+    }
+    // Swap a new ledger in one step. A failed local checkpoint restores both
+    // the exact previous ledger (even an old save with no ledger) and balance.
+    function commit(s,ledger,delta,save){
+      const before=s.paths.quarry,balance=s.stones;
+      s.paths.quarry=ledger;s.stones+=delta;
+      let ok=false;
+      try{ok=!save||save()}finally{
+        if(!ok){
+          s.stones=balance;
+          if(before)s.paths.quarry=before;else delete s.paths.quarry;
+        }
+      }
+      return ok?'':'保存失败，未扣费或结算，请检查存储空间';
+    }
+    function inspect(s,slot,save){
+      const q=status(s);
+      if(q.realm<1)return '筑基期开放';
+      if(q.pending||!int(slot,3))return '请选择石台上的原石';
+      if(q.checked>=0)return '这桌已经鉴定过了';
+      const h={...(s.paths.quarry||fresh()),day:q.day,checked:slot};
+      delete h.used;
+      // Compute from a detached ledger so an interrupted write cannot
+      // consume the single inspection or unlock a title.
+      const t=table({...s,paths:{quarry:h}},0);
+      stoneCollection.onInspect(h,t);
+      return commit(s,h,0,save);
+    }
+    function buy(s,kind,size,offer,rng=Math.random,save){
+      const q=quote(s,kind,size,offer?.slot);
+      if(q.reason)return q.reason;
+      if(!offer||['count','cost','day','realm','kind','size','slot','checked'].some(k=>offer[k]!==q[k]))
+        return '报价已变化，请重新确认';
+      const h=s.paths.quarry||fresh(),details=stamp(s,q.day,q.count,q.checked,q.slot);
+      const roll=rng()*1000,weights=types[kind].weights[details.role];
+      const row=roll<weights[0]?0:roll<1000-weights[2]?1:2;
+      const g=types[kind].grades[row],core=rng()*100,hit=core<g.chance;
+      const pending={...details,kind,row,realm:q.realm,cost:q.cost,hit,refund:!hit&&core<g.chance+g.refund};
+      const next={...h,day:q.day,checked:-1,count:q.count+1,spent:h.spent+q.cost,pending};
+      delete next.used;
+      return commit(s,next,-q.cost,save);
+    }
+    function finish(s,seq,mode,save){
+      const h=s.paths.quarry,p=h?.pending;
+      if(!p||seq!==h.count||!int(mode,2))return '请重新查看原石';
+      const r=rate(p,mode);
+      if(r==null)return '这块原石不能封本';
+      // Passive income may have filled the wallet since purchase. Checking
+      // the hidden payout would let an overflow warning reveal a winning core
+      // before committing to the chosen option. Only use public amounts here.
+      const g=grade(p),ceiling=mode===0?g.quote:mode===1?g.cover.win:g.win;
+      if(s.stones+amount(p,ceiling)>1e12)return '请先留出 '+amount(p,ceiling)+' 灵石的到账空间';
+      const payout=amount(p,r);
+      const receipt={...p,mode};
+      const next={...h,pending:null,paid:h.paid+payout,top:Math.max(h.top,payout-p.cost),
+        best:Math.max(h.best,r),recent:[receipt,...h.recent.slice(0,5)]};
+      stoneCollection.onFinish(next,receipt,r);
+      return commit(s,next,payout,save);
+    }
+    return {types,prices,modes,roles,features,layouts,tools,mines,grade,amount,rate,status,table,inspect,quote,buy,finish,valid};
+  })();
   const marketLimits=[600,1800,5000,9000,14000,22000,32000,42000,60000];
   function allowance(s){
     const x=s.paths,day=G.Bonds.today(s.clock),limit=marketLimits[G.realm(s.lv)];
@@ -949,7 +1185,7 @@ function create(rewardDivisor=1){
     x.floor++;s.stones+=r.stones;x.wisdom+=r.wisdom;x.iron+=r.iron;x.sand+=r.sand;
     b.reward.stones=r.stones;b.reward.kills=1;b.wins=1;
   }
-  return {bind:api=>{G=api;T.bind(api)},wares,marketLimits,allowance,sellable,trade,buildSupply,temperQuote,init,valid,validGear,migratePetTraits,pets,traits,instincts,insight,buildings,styles,ranks,rankLevel,rankCost,
+  return {bind:api=>{G=api;T.bind(api)},quarry,wares,marketLimits,allowance,sellable,trade,buildSupply,temperQuote,init,valid,validGear,migratePetTraits,pets,traits,instincts,insight,buildings,styles,ranks,rankLevel,rankCost,
     adoptWild,teachWild,releaseLock,releaseWild,wildCap,wildFull,validWildBindings,petMutation,petWashCost,
     feedXP,feedPreview,furnaceCapacity,nextFurnaceLevel,
     ...T.api,record,beginLegacy:T.begin,finishLegacy:T.finish,cauldronGuard,

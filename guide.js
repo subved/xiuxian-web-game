@@ -113,6 +113,20 @@ window.YunGuide=function({G,s,n},topic,reading=true){
         ['坊市','在「万象」点击「坊市 · 出售余料」，右侧显示今日剩余额度。按 10 份一组出售灵草、玄铁、灵果、心得、洗髓砂。五类材料共用当日灵石额度，随境界提升，北京时间零点刷新。确认前不会扣材料。'],
         ['用途','玄铁用于强化，心得用于精进功法。灵草和玄铁也能升级洞府。出售前可先查看所需材料。']
       ]],
+      ['stone','赌石坊 · 一刀问仙',[
+        ['入坊','筑基后从坊市或山河图临川城进入，金丹开放混沌石。每日不限次数，单次最多花手中灵石的 10%，默认小额为大额的五分之一。'],
+        ['看皮','同桌四块，一厚底、两平料、一星胎。厚底较稳，星胎更容易开出最高档，但低档也更多。不同矿区的线索写在桌上，须同时满足。'],
+        ['鉴石','每桌可免费鉴定一块。选好目标，用当桌的叩石听音、灵灯透照、清水洗石或神识探查。根据结果再选任意一块购买，也可直接购买。换石种、改金额、退出都不能重复鉴定同一桌。'],
+        ['推断','标明结构的原石已能确认。其余原石按所有符合线索的摆法等可能计算，选中可查看风险。报价页列出开窗概率，少数百分数显示时取近似值。'],
+        ['开窗','确认购买时扣费、确定石纹和石心。可按坊主报价卖掉，或免费取芯。离开后可继续，跳过演出不影响结算。'],
+        ['封本','报价超过本钱且取芯可能亏损时，可先按比例卖出部分玉料收回本金。成功率不变，剩余部分按原比例结算，界面显示含本金的总到账额。'],
+        ['风险','每种原石和结构的长期平均返还均为购价的 95%，含本金。短期可能盈亏。青纹全石取芯至少返还一半，赤焰、混沌可能切空。混沌平料全石取芯有 30% 恰好回本、47% 切空。只使用游戏内灵石。'],
+        ['雅藏','在赌石坊查看九幅石中异象、六个鉴石称号和收藏。装裱、雕琢、留影和洞府陈列只收取标明的灵石，不改变战力、概率或好感。'],
+        ['原石价目与概率'],
+        ['大额价格',X.quarry.prices.slice(1).map((v,i)=>G.realms[i+1]+' '+n(v)).join('、')+' 灵石。以下倍数均按原购价计算，列出平料开窗概率、报价和全石取芯结果。厚底和星胎以购买前的概率表为准。'],
+        ...X.quarry.types.map(v=>[v.name,v.grades.map(g=>`${g.title}（${g.weight}%）报价 ${g.quote/100} 倍，${g.chance}% 得 ${g.win/100} 倍，${g.refund?g.refund+"% 回本，":""}${100-g.chance-(g.refund||0)}% 得 ${g.loss/100} 倍`).join('。')+'。']),
+        ['旁观','路过临川城的熟人会来观石，优先好感最高者。对话不影响好感、概率或奖励。']
+      ]],
       ['alchemy','丹房与药效',[
         ['基础丹药',`从万象或顶部丹药数进入丹房。手动炼制每枚消耗 3 株灵草和对应灵石，无需丹炉，必定成功。灵草可在灵田种植，也能从秘境精英处获得。秘境各档难度首通必得一枚，重刷首领也有机会获得。`],
         ['服用与续服','轻点服一枚，长按连续服用，松手或移开即停。聚灵丹每 5 分钟生效一枚，调息时点续服可预存，最多排 288 枚。预存丹药从库存中转出，离线也按时生效，可点取回。修为已足至渡劫九重时自动退回待服部分。'],
@@ -420,7 +434,7 @@ window.YunGuide=function({G,s,n},topic,reading=true){
   const [id,label,rows,extra]=group[1].find(([key])=>key===current);
   const related={
     school:['court','study'],court:['passes','school'],passes:['court','atlas'],atlas:['bonds','gazette','court'],
-    farm:['alchemy','market'],market:['farm','forge'],pets:['wild','alchemy'],wild:['pets','zones'],
+    farm:['alchemy','market'],market:['stone','farm','forge'],stone:['market','atlas'],pets:['wild','alchemy'],wild:['pets','zones'],
     study:['school','party'],zones:['duo','tower'],duo:['gazette','training','zones'],gazette:['duo','pets'],training:['duo','bonds'],bonds:['gifts','partner','training'],
     gifts:['bonds','partner'],partner:['bonds','gifts'],party:['boss','hunt','wall'],boss:['party','relic'],
     hunt:['party','relic'],wall:['party','wild'],forge:['bag','relic'],bag:['forge','treasure'],relic:['forge','boss']
@@ -443,6 +457,9 @@ window.YunGuide=function({G,s,n},topic,reading=true){
 
 // Newest first. Keep these player-facing notes in the client pack, outside the save and the launch script.
 window.YunGuide.releases=[
+  ['20.173','赌石坊 · 听石辨脉',
+    '筑基后从坊市或山河图临川城进入。四块原石任选一块免费鉴定，开窗后可出售、封本取芯或全石取芯。每日不限次数，单次最多花现有灵石的 10%。',
+    '混沌石可切出普通灵玉收回本金，最高 30 倍。新增鉴石和开石演出、仙缘提示、珍石雅藏与洞府陈列。'],
   ['20.172','强化数值微调',
     '强化 +1 至 +5 的加成不变，+6 的累计加成降低 1 个百分点，+7 起降低 2 个百分点。+12 提升 142%，+20 提升 150%。',
     '强化等级、保底进度、成功率和材料消耗均不变。已开始的战斗沿用开战时的属性。'],

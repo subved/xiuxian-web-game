@@ -3,8 +3,8 @@ import {readFile,writeFile} from 'node:fs/promises';
 import assert from 'node:assert/strict';
 const read=f=>readFile(f,'utf8');
 export const version=JSON.parse(await read('package.json')).version.replace(/\.0$/,'');
-export const shared=['treasures','temper','paths','road','dungeon','bonds','wild-combat','wild','furnace','duo-training','duo-atlas','duo','duo-stories','duo-events','caravan','world'];
-const files=[...shared,'elements','combat-fx','motion','landscape','rites','battle','runtime','settlement.worker','guide','wall-ui','wild-ui','game','training-sfx','soundscape','presentation','alliance','journey','alchemy','duo-ui','friends','chronicles','whispers','hearts','chambers','vault','cloud'].map(n=>n+'.js').concat('friends.css','duo.css','duo-atlas.css','wall.css','style.css','senses.css','journey.css','wild.css');
+export const shared=['treasures','temper','stone-collection','paths','road','dungeon','bonds','wild-combat','wild','furnace','duo-training','duo-atlas','duo','duo-stories','duo-events','caravan','world'];
+const files=[...shared,'elements','combat-fx','motion','landscape','rites','battle','runtime','settlement.worker','guide','wall-ui','wild-ui','game','training-sfx','soundscape','presentation','alliance','stone-art','stonehouse','journey','alchemy','duo-ui','friends','chronicles','whispers','hearts','chambers','vault','cloud'].map(n=>n+'.js').concat('friends.css','duo.css','duo-atlas.css','wall.css','style.css','senses.css','journey.css','stone-collection.css','wild.css');
 async function refresh(file){
   const src=await read(file);
   const out=src.replace(/([\w.-]+\.(?:js|css))\?v=v[\d.]+/g,(match,resource)=>(files.includes(resource)||['atlas-data.js','atlas-ui.js','atlas.css'].includes(resource))?resource+'?v=v'+version:match)

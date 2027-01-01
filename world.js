@@ -2489,6 +2489,7 @@
     if(s.queuedPills!==undefined&&(!integer(s.queuedPills,doseLimit)||!s.queuedPills||
       s.buffs[0]<=s.clock||s.buffs[0]-s.clock>pills[0].cooldown||s.pills[0]+s.queuedPills>1e12))throw Error('聚灵丹续服记录无效');
     X.restoreBattlePills(s);
+    if(!X.quarry.valid(s))throw Error('赌石坊记录无效');
     const {market}=s.paths;
     if(market!==undefined&&(!market||!integer(market.day,2e6)||!integer(market.used,X.marketLimits[realm(s.lv)])||market.used%5))throw Error('坊市记录无效');
     if(!X.validCollection(s))throw Error('洞府收藏记录无效');

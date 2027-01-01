@@ -123,7 +123,8 @@ test('问路只读新旧存档，首通、仙门、今日次数和妖兽来信�
   for(const s of [role(0),travelers()]){
     const before=structuredClone(s),{entries,zones}=outings(G,s);
     assert.deepEqual(s,before);
-    assert.equal(entries.length,12+G.schools.length);
+    assert.equal(entries.length,13+G.schools.length);
+    assert.ok(entries.some(e=>e.place==='m'&&e.name==='赌石坊'&&e.action==='x-go'&&e.id===12));
     assert.ok(!entries.some(e=>e.action==='y-duo'||e.name==='十境同游'));
     assert.ok(entries.every(e=>sites[e.place]&&!/undefined|NaN/.test(e.hint)));
     assert.equal(zones.length,G.zones.length);
@@ -297,6 +298,8 @@ test('地图默认只显示三项工具，点选才展开卡片，查找会重�
 test('地图支持查访人物与恢复卡片，关口只提供宗门跳转和相遇，查询不消费',()=>{
   const s=travelers(),before=structuredClone(s),{map,get,click}=mountAtlas(s);
   click('#layers');click('#options [data-v=power]');click('#layerBox .close');
+  click('[data-pin=m]');
+  assert.equal(get('#spot [data-a=x-go][data-id="12"]')?.textContent,'赌石坊');
   click('[data-pin=g4]');assert.equal(get('#spot [data-a=x-go]').dataset.id,'11');
   click('#seek');click('#people [data-person="0"]');
   assert.equal(get('#tracker').hidden,false);

@@ -1,0 +1,317 @@
+'use strict';
+const {test}=require('node:test'),assert=require('node:assert/strict');
+const {G,role,key,ui}=require('./game-ui.cjs');
+const Q=G.X.quarry,art=require('../stone-art.js').YunStoneArt;
+function player(lv=45){
+  const s=role(lv);s.stones=200000;return s;
+}
+const reload=s=>G.restore(G.packSave(JSON.stringify(s)));
+function buy(s,kind=1,size=1,window=.99,core=.1,save){
+  let calls=0;
+  const result=Q.buy(s,kind,size,Q.quote(s,kind,size),()=>calls++?core:window,save);
+  if(!result)assert.equal(calls,2);
+  return result;
+}
+const approx=(a,b)=>assert.ok(Math.abs(a-b)<1e-9,a+' != '+b);
+test('3 类原石 × 3 种结构共 114 种开窗决策，返还率均为 95%，盈利率不高于 64%',()=>{
+  let strategies=0,best=0,recover=0;
+  for(const [kind,type] of Q.types.entries()){
+    const choices=type.grades.map((g,row)=>{
+      const all=[[ [100,g.quote] ],
+        [[g.chance,g.win],[g.refund,100],[100-g.chance-g.refund,g.loss]]];
+      if(g.cover)all.push([[g.chance,g.cover.win],[100-g.chance,g.cover.loss]]);
+      for(const payouts of all){
+        assert.equal(payouts.reduce((a,[prob])=>a+prob,0),100);
+        assert.equal(payouts.reduce((a,[prob,value])=>a+prob*value,0),g.quote*100);
+      }
+      return all;
+    });
+    for(const [r,w] of type.weights.entries()){
+      assert.equal(w.reduce((a,b)=>a+b),1000);
+      if(r===1)assert.deepEqual(type.grades.map(g=>g.weight),w.map(n=>n/10));
+      for(const a of choices[0])for(const b of choices[1])for(const c of choices[2]){
+        const stats=f=>[a,b,c].reduce((v,out,i)=>v+w[i]*out.reduce((sum,[prob,pay])=>sum+prob*f(pay),0),0);
+        assert.equal(stats(x=>x),9500000);
+        best=Math.max(best,stats(x=>x>100));
+        recover=Math.max(recover,stats(x=>x>=100));
+        strategies++;
+      }
+      if(kind===2){
+        const empty=type.grades.reduce((sum,g,j)=>sum+w[j]*(100-g.refund-g.chance),0);
+        assert.equal(empty,[37800,47000,56200][r]);
+      }
+    }
+  }
+  assert.equal(strategies,114);
+  assert.equal(best,64000);
+  assert.equal(recover,76000);
+});
+test('各境界、两档价格、每种结构均以实际购买和结算验证分支边界与整数性',()=>{
+  const {clock,created}=player(),state=realm=>({clock,created,paths:{},lv:realm*9,stones:200000});
+  const first=state(2);
+  buy(first,2);
+  const all=Q.table(first,2,first.paths.quarry.pending).slots.map(x=>x.role);
+  assert.deepEqual([...all].sort(),[0,1,1,2]);
+  for(const [kind,type] of Q.types.entries())for(const [role,w] of type.weights.entries()){
+    const slot=all.indexOf(role);
+    let start=0;
+    for(const [row,g] of type.grades.entries()){
+      const cores=[0,g.chance/100,(g.chance+g.refund)/100,.9999];
+      for(let realm=type.unlock;realm<=8;realm++)for(const size of [0,1]){
+        for(const c of new Set(cores)){
+          const s=state(realm),q=Q.quote(s,kind,size,slot);
+          let calls=0;
+          assert.equal(Q.buy(s,kind,size,q,()=>calls++?c:start/1000),'');
+          assert.equal(calls,2);
+          const p=s.paths.quarry.pending;
+          assert.equal(p.role,role);assert.equal(p.row,row);
+          assert.equal(p.hit,c===0);
+          assert.equal(p.refund,g.refund>0&&c===g.chance/100);
+          assert.equal(p.cost,Q.prices[realm]/(size?1:5));
+          for(const mode of [0,1,2]){
+            const copy=structuredClone(s),before=copy.stones;
+            const error=Q.finish(copy,copy.paths.quarry.count,mode);
+            if(mode===1&&!g.cover){assert.ok(error);assert.deepEqual(copy,s);continue}
+            const expected=mode===0?g.quote:mode===1?(p.hit?g.cover.win:g.cover.loss):p.hit?g.win:p.refund?100:g.loss;
+            assert.equal(error,'');
+            assert.equal(copy.stones-before,p.cost*expected/100);
+            assert.ok(Number.isSafeInteger(copy.stones));
+            assert.ok(Q.valid(copy));
+          }
+        }
+      }
+      start+=w[row];
+    }
+  }
+});
+test('同日三种原石可自由购买，跨零点、境界提升或时钟回拨不影响已付原石',()=>{
+  let s=player(18);const before=s.clock;
+  for(let i=1;i<=120;i++){
+    assert.equal(buy(s,i%3,i%2),'');
+    if(i<120)assert.equal(Q.finish(s,i,0),'');
+  }
+  assert.equal(s.paths.quarry.count,120);
+  assert.equal(s.paths.quarry.recent.length,6);
+  s=reload(s);s.clock+=2000;s.lv=72;
+  assert.ok(buy(s,0));
+  assert.equal(s.paths.quarry.pending.cost,40);
+  const balance=s.stones;
+  assert.equal(Q.finish(s,120,2),'');assert.equal(s.stones,balance+120);
+  assert.ok(Q.finish(s,120,2));assert.equal(s.stones,balance+120);
+  assert.equal(buy(s,0),'');s.clock=before;
+  assert.ok(Q.finish(s,120,2));assert.equal(Q.finish(s,121,0),'');
+  assert.ok(reload(s));
+});
+test('兼容旧版已买混沌石和旧履历，不重估旧石心，也不再受三次限制',()=>{
+  for(const row of [0,1,2]){
+    let s=player(18);
+    const old={kind:2,row,realm:2,cost:200,hit:true};
+    s.paths.quarry={day:G.Bonds.today(s.clock),count:3,used:3,spent:600,paid:1400,top:800,best:500,
+      pending:old,recent:[{...old,row:1,mode:2},{...old,row:0,mode:2}]};
+    s=reload(s);const before=s.stones;
+    assert.equal(Q.finish(s,3,2),'');
+    assert.equal(s.stones-before,[400,1000,6000][row]);
+    s=reload(s);
+    assert.equal(Q.inspect(s,1),'');
+    assert.equal(buy(s,2,1,0,0),'');
+    const after=s.stones;
+    assert.equal(Q.finish(s,4,2),'');
+    assert.equal(s.stones-after,280);
+    assert.ok(reload(s));
+  }
+});
+test('一桌只能鉴定一次，跨种类、换金额、刷新和跨日保留线索，写档失败不消耗机会',()=>{
+  let s=player(),before=structuredClone(s);
+  const t=Q.table(s,1),offer=Q.quote(s,1,0,1);
+  assert.deepEqual(s,before);
+  assert.equal(t.layout,0);
+  const both=t.slots.findIndex(v=>v.skin&&(v.skin&(v.skin-1))!==0);
+  assert.ok(both>=0);
+  assert.ok(Q.inspect(s,both,()=>false));
+  assert.deepEqual(s,before);
+  assert.ok(Q.inspect(player(0),1));
+  assert.ok(Q.inspect(s,-1));assert.ok(Q.inspect(s,4));
+  assert.equal(Q.inspect(s,both),'');
+  assert.equal(s.stones,before.stones);
+  assert.ok(Q.buy(s,1,0,offer,()=>assert.fail('鉴定后不接受旧报价')));
+  const solved=Q.table(s,1);
+  assert.ok(solved.solved&&solved.inferred);
+  assert.ok(s.paths.quarry.collection.solved);
+  assert.equal(solved.slots[both].role>=0,true);
+  assert.ok(solved.feedback);
+  s=reload(s);
+  s.clock+=2000;
+  assert.deepEqual(Q.table(s,1),solved);
+  assert.equal(Q.table(s,2).checked,both);
+  assert.ok(Q.inspect(s,(both+1)%4));
+  const q=Q.quote(s,2,0,2);
+  const saved=structuredClone(s);
+  assert.ok(Q.buy(s,2,0,q,()=>.2,()=>false));
+  assert.deepEqual(s,saved);
+  assert.equal(Q.buy(s,2,0,q,()=>.2),'');
+  assert.ok(Q.inspect(s,0));
+  const p=s.paths.quarry.pending;
+  assert.equal(p.slot,2);assert.equal(p.role,solved.slots[2].role);
+  assert.deepEqual(Q.table(s,1,p).slots.map(v=>v.role),solved.slots.map(v=>v.role));
+  assert.equal(Q.finish(s,1,2),'');
+  s=reload(s);
+  assert.notEqual(Q.table(s,0).mine,t.mine);
+  assert.equal(Q.table(s,0).checked,-1);
+});
+test('六局五矿四种鉴定，逐位推断、概率总和与实际石皮一致；任意换石或择时均保持 95%',()=>{
+  const {clock,created}=player(),layouts=new Set(),mines=new Set(),tools=new Set();
+  for(let day=0;day<5;day++){
+    const s={clock:clock+day*86400000,created,lv:72,stones:200000,paths:{}};
+    for(let seq=0;seq<12;seq++){
+      const pre=Q.table(s,2);
+      layouts.add(pre.layout);mines.add(pre.mine);tools.add(pre.tool);
+      const truth=structuredClone(s);
+      assert.equal(buy(truth,2),'');
+      const actual=Q.table(truth,2,truth.paths.quarry.pending).slots.map(x=>x.role);
+      assert.deepEqual([...actual].sort(),[0,1,1,2]);
+      for(let spot=-1;spot<4;spot++){
+        const copy=structuredClone(s);
+        if(spot>=0)assert.equal(Q.inspect(copy,spot),'');
+        for(const kind of [0,1,2]){
+          const t=Q.table(copy,kind);
+          assert.equal(t.checked,spot);
+          for(const [i,v] of t.slots.entries()){
+            assert.ok(v.odds[actual[i]]>0);
+            if(i===spot||v.role!==-1)assert.equal(v.role,actual[i]);
+            assert.equal(v.skin,pre.slots[i].skin);assert.ok(v.skinName);
+            approx(v.odds.reduce((a,b)=>a+b),100);
+            approx(v.weights.reduce((a,b)=>a+b),100);
+            approx(v.empty+v.partial+v.even+v.profit,100);
+            approx(v.weights.reduce((a,w,j)=>a+w*Q.types[kind].grades[j].quote,0),9500);
+          }
+        }
+      }
+      assert.equal(buy(s,2),'');
+      assert.equal(Q.finish(s,seq+1,0),'');
+    }
+  }
+  assert.deepEqual([layouts.size,mines.size,tools.size],[6,5,4]);
+});
+test('混沌石返本从开窗时固定，不可重复结算；拒绝伪造石皮、结构、返本和错位报价',()=>{
+  let s=player(72);
+  const q=Q.quote(s,2,1,2);
+  for(const slot of [4,-1,2.5]){
+    assert.ok(Q.buy(s,2,1,{...q,slot},()=>assert.fail('错误石位应拒绝')));
+  }
+  assert.ok(Q.buy(s,1,1,q));
+  assert.equal(buy(s,2,1,0,.3),'');
+  s=reload(s);
+  const h=s.paths.quarry,p=h.pending;
+  assert.ok(p.refund);assert.equal(p.row,0);
+  for(const [key,bad] of Object.entries({skin:p.skin^1,hit:true,refund:1,role:(p.role+1)%3,tool:9,layout:6,seq:1,checked:4})){
+    const copy=structuredClone(s);copy.paths.quarry.pending[key]=bad;
+    assert.throws(()=>reload(copy),/赌石坊/);
+  }
+  assert.equal(Q.finish(s,1,2),'');
+  assert.ok(Q.finish(s,1,2));
+  assert.equal(s.stones,200000);
+  assert.ok(reload(s));
+});
+test('拒绝越级、余额不足、超过上限、过期报价和伪造履历，旧档浏览不写数据',()=>{
+  const s=player(),before=structuredClone(s);
+  Q.status(s);Q.quote(s,1,0);assert.deepEqual(s,before);assert.equal(reload(s).paths.quarry,undefined);
+  for(const [lv,k,b] of [[0,0,5000],[9,2,5000],[9,3,5000],[9,-1,5000],[9,.5,5000],[9,1,999],[72,2,1e12-5000]]){
+    s.lv=lv;s.stones=b;const base=structuredClone(s);
+    assert.ok(Q.buy(s,k,1,Q.quote(s,k,1),()=>assert.fail('拒单不抽签')));
+    assert.deepEqual(s,base);
+  }
+  s.lv=9;s.stones=1000;
+  const q=Q.quote(s,1,1);s.clock+=2000;
+  assert.ok(Q.buy(s,1,1,q));assert.equal(s.stones,1000);
+  assert.equal(buy(s),'');
+  for(const [k,v] of [['hit',1],['kind',2],['row',3],['cost',999],['realm',2]]){
+    const copy=structuredClone(s);copy.paths.quarry.pending[k]=v;
+    assert.throws(()=>reload(copy),/赌石坊/);
+  }
+  assert.equal(Q.finish(s,1,1),'');s.paths.quarry.paid+=100;
+  assert.throws(()=>reload(s),/赌石坊/);
+});
+test('扣费或结算写档失败原样回滚，读档不重抽，最近六次不会丢累计盈亏',()=>{
+  let s=player(),before=structuredClone(s);
+  assert.ok(buy(s,2,1,.99,0,()=>false));assert.deepEqual(s,before);
+  for(let i=1;i<=9;i++){
+    if(i%3===1)s.clock+=86400000;
+    assert.equal(buy(s,2,1,.99,0),'');s=reload(s);before=structuredClone(s);
+    assert.ok(Q.finish(s,i,1,()=>false));assert.deepEqual(s,before);
+    assert.equal(Q.finish(s,i,1),'');s=reload(s);
+  }
+  const h=s.paths.quarry;
+  assert.equal(h.count,9);assert.equal(h.recent.length,6);assert.equal(h.top,25000);
+  assert.equal(h.best,2600);assert.equal(h.spent,9000);assert.equal(h.paid,234000);
+  assert.equal(s.stones,425000);
+});
+test('坊市确认后开窗，可暂离、重载、封本和查看履历，不影响出售余料',()=>{
+  const s=player(),storage={[key]:JSON.stringify(s)},p=ui(storage);
+  const enter=t=>{t.click('#nav-journey');t.click('#sheet .marketEntry');t.click('#sheet .stoneDoor')};
+  enter(p);p.click('#sheet [data-a=x-stoneAsk]');p.click('#popup .actions [data-a=close]');
+  assert.equal(p.state().stones,s.stones);
+  p.click('#sheet [data-a=x-stoneAsk]');p.click('#popup [data-a=x-stoneBuy]');
+  const a=p.state();assert.equal(a.stones,s.stones-200);assert.ok(a.paths.quarry.pending);
+  p.click('#nav-home');const next=ui(storage);enter(next);
+  assert.ok(!next.document.querySelector('#sheet [data-a=x-stoneAsk]'));
+  assert.deepEqual(next.state().paths.quarry,a.paths.quarry);
+  next.click('#sheet [data-a=x-stoneSell]');next.click('#sheet [data-a=x-stoneBook]');
+  assert.match(next.document.getElementById('popup').textContent,/实际盈亏.*最近开石/s);
+  assert.equal(next.state().paths.market,undefined);
+  const h=next.state().paths.quarry;assert.equal(h.pending,null);assert.equal(h.recent.length,1);
+});
+test('石台演出分支按成交倍率区分，跳过或重播均不触发抽签和扣费',()=>{
+  const s=player();buy(s,2);const p=s.paths.quarry.pending,copy=structuredClone(s);
+  const stages=[art.scene(p,'open'),art.scene(p,'cut',0),art.scene(p,'cut',3000)];
+  assert.equal(stages[2].duration,4500);assert.equal(art.outcome(3000),'逆天改命');
+  assert.equal(art.outcome(0),'一场空');
+  const ctx=new Proxy({canvas:{width:720,height:390},createLinearGradient:gradient,createRadialGradient:gradient},
+    {get:(obj,k)=>obj[k]||(()=>{})});
+  function gradient(){return {addColorStop(){}}}
+  for(const f of stages)for(const t of [0,f.hit-15,f.hit,f.hit+500,f.duration])art.frame(ctx,f,t);
+  assert.deepEqual(s,copy);
+});
+test('开窗后余额接近上限，到账空间校验只按公开信息，不能借提示预判输赢',()=>{
+  for(const core of [0,.99]){
+    const s=player(72);
+    assert.equal(buy(s,2,1,.999,core),'');
+    s.stones=1e12-18000;
+    const copy=structuredClone(s);
+    assert.match(Q.finish(s,1,2),/90000/);
+    assert.match(Q.finish(s,1,1),/78000/);
+    assert.deepEqual(s,copy);
+    assert.equal(Q.finish(s,1,0),'');
+    assert.equal(s.stones,1e12);
+    assert.ok(reload(s));
+  }
+});
+test('实际石台选石、免费鉴定、切换种类和刷新后保留推理，可改买另一块并反复开石',()=>{
+  const s=player(),store={[key]:JSON.stringify(s)};
+  function enter(){
+    const p=ui(store);
+    p.click('#nav-journey');p.click('#sheet .marketEntry');p.click('#sheet .stoneDoor');
+    return p;
+  }
+  let p=enter();
+  const slot=Q.table(s,1).slots.findIndex(v=>v.skin&&(v.skin&(v.skin-1))!==0);
+  const other=(slot+1)%4;
+  p.click('#sheet [data-a=x-stoneSlot][data-id="'+slot+'"]');
+  p.click('#sheet [data-a=x-stoneInspect]');
+  assert.equal(p.state().stones,s.stones);
+  assert.equal(p.state().paths.quarry.checked,slot);
+  p.click('#sheet [data-a=x-stonePick][data-id="2"]');
+  assert.equal(p.document.querySelectorAll('#sheet .orePick .certain').length,4);
+  p=enter();
+  assert.equal(p.document.querySelectorAll('#sheet .orePick .certain').length,4);
+  assert.equal(p.document.querySelector('#sheet [data-a=x-stoneInspect]'),null);
+  for(let i=0;i<4;i++){
+    p.click('#sheet [data-a=x-stoneSlot][data-id="'+other+'"]');
+    p.click('#sheet [data-a=x-stoneAsk]');p.click('#popup [data-a=x-stoneBuy]');
+    const pending=p.state().paths.quarry.pending;
+    assert.equal(pending.slot,other);assert.equal(pending.checked,i?-1:slot);
+    p.click('#sheet [data-a=x-stoneSell]');
+    p.click('#sheet [data-a=x-stoneNext]');
+    assert.ok(p.document.querySelector('#sheet [data-a=x-stoneInspect]'));
+  }
+  assert.equal(p.state().paths.quarry.count,4);
+});

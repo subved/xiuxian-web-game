@@ -4,7 +4,7 @@
 // slots above 3 use their own atlas, including the replacement for slot 4.
 window.YunRelicArt=(id,shape=false)=>'<i aria-hidden="true" class="treasure relicSeal relic'+id+
   (id<4?' s'+id:' relicNew')+(shape?' shaped':'')+'"></i>';
-window.YunJourney=function({G,wild,read,loadAtlas,shortcuts=()=>({}),panel,btn,chip,icon,beast,openView,popup,close,notify,detail,duration,n,short,zoneInfo,visual,fxPrefs}){
+window.YunJourney=function({G,wild,read,loadAtlas,save,redraw,person,shortcuts=()=>({}),panel,btn,chip,icon,beast,openView,popup,close,notify,detail,duration,n,short,zoneInfo,visual,fxPrefs}){
   const X=G.X,R=G.Road;
   let page=0,chosen=-1,artPick=-1,forgeZone=-1,forgeTab=0,hunt=-1,slot=0,targetId=0,foodIds=[];
   const x=()=>read().paths;
@@ -18,9 +18,10 @@ window.YunJourney=function({G,wild,read,loadAtlas,shortcuts=()=>({}),panel,btn,c
   const bar=(v,m)=>`<div class="jMeter"><i style="width:${Math.min(v*100/m,100)}%"></i></div>`;
   const row=(pic,t,msg,buttons='')=>`<div class="jRow">${pic}${info(t,msg)}<div class="jButtons">${buttons}</div></div>`;
   // Keep the old quest destinations stable. 4 is a tab inside 5, 6 opens the skills panel. 9 is retired.
+  const stones=window.YunStoneHouse?.({G,read,save,fxPrefs,loadAtlas,redraw,visual,btn,n,popup,close,notify,person});
   const views=[
     ['万象',15,hub,'index'],['洞府经营',10,farm,'farm'],['灵宠',11,pets,'pets'],['法宝',0,artifact,'treasure'],['神装铸造',8],['炼器坊',12,forge,'forge'],
-    ['主修心法',4],['宗门事务',14,schools,'school'],['通天塔',2,tower,'tower'],null,['坊市',7,market,'market'],['五宗经营',14,governHall,'court']
+    ['主修心法',4],['宗门事务',14,schools,'school'],['通天塔',2,tower,'tower'],null,['坊市',7,market,'market'],['五宗经营',14,governHall,'court'],['赌石坊',1,stones?.render,'stone']
   ];
   const tabs=(key,labels,current,offset=0)=>`<div class="tabs craftTabs" role="group" aria-label="${key==='pillTab'?'丹房':'炼器坊'}功能">${labels.map((label,index)=>{
     const i=index+offset;
@@ -90,7 +91,10 @@ window.YunJourney=function({G,wild,read,loadAtlas,shortcuts=()=>({}),panel,btn,c
   let sale=null;
   function market(){
     const s=read(),q=X.allowance(s);
+    const rock=X.quarry.status(s);
+    const label=rock.pending?'继续开石':!rock.realm?'筑基期开放':'四石选一';
     return jhead(10,chip(s.stones))+
+      go(12,'<span>'+icon(1)+'赌石坊 · 一刀问仙</span><span>'+label+' ›</span>','jQuick stoneDoor')+
       `<div class="jBox marketHead"><small>今日还可换取</small><h3>${n(q.left)} / ${n(q.limit)} 灵石</h3>
        ${bar(q.used,q.limit)}<p>${G.realms[G.realm(s.lv)]}期 · 零点刷新</p></div>`+
       X.wares.map(([k,title,price],i)=>row(tile([5,7,9,10,12][i]),title+' · '+n(s.paths[k])+' 份',
@@ -1297,7 +1301,9 @@ window.YunJourney=function({G,wild,read,loadAtlas,shortcuts=()=>({}),panel,btn,c
     farmFocus=id===1&&[0,3].includes(tab)?tab:-1;
     if(id===6)return openView('spells','heart');
     // The relic guide and 百日问道 use page 4 for casting.
+    if(page===12)stones?.stop();
     page=id===4?5:id;
+    if(page===12)stones?.enter();
     if(!views[page]?.[2])page=0;
     dispatchQuote=null;
     if(page===2)chosen=arguments.length>1&&x().pets[tab]?.wild?tab:-1;
@@ -1345,6 +1351,7 @@ window.YunJourney=function({G,wild,read,loadAtlas,shortcuts=()=>({}),panel,btn,c
   }
   function handle(key,i,target){
     const s=read(),a=x();
+    if(page===12&&key.startsWith('stone'))return stones.handle(key.slice(5),i);
     if(key==='kiln')return jump(1,3);
     if(key==='returnPet'){page=2;return openView('journey')}
     if(key==='go'&&i===3&&target?.closest('.jQuick'))return jump(3,-1);
@@ -1483,5 +1490,7 @@ window.YunJourney=function({G,wild,read,loadAtlas,shortcuts=()=>({}),panel,btn,c
     if(key==='hatch'&&a.hatch)return compare();
     notify(msg);
   }
-  return {render,alert,jump,autoEntry,heldEntry,warNote,artStatus,handle,quick,notices,setInfo,result,bossItems,buddyPic,petName,trainingLink,tabs,heartPanel,inForge:()=>page===5,reset(){receipt=lastRoll=modOrder=order=sale=sectOrder=dispatchQuote=null;bagOrigin=false;page=0;artPick=-1;chosen=-1;forgeZone=-1;targetId=0}};
+  return {render,alert,jump,autoEntry,heldEntry,warNote,artStatus,handle,quick,notices,setInfo,result,bossItems,buddyPic,petName,trainingLink,tabs,heartPanel,inForge:()=>page===5,
+    atStone:()=>page===12,hiddenPayout:()=>page===12?stones.hiddenPayout():0,paintStone(){if(page===12)stones.paint()},leaveStone(leave){if(page===12)stones.stop(leave)},
+    reset(){stones?.stop();receipt=lastRoll=modOrder=order=sale=sectOrder=dispatchQuote=null;bagOrigin=false;page=0;artPick=-1;chosen=-1;forgeZone=-1;targetId=0}};
 };

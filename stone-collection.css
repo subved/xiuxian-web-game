@@ -1,0 +1,49 @@
+/* 珍石雅藏 · 留影和山河陈设 */
+dialog[data-page^=jade]{width:min(502px,94vw);max-height:91dvh}
+dialog[data-page^=jade] .popbody{padding:10px clamp(12px,3.4vw,20px) 18px}
+.jxIntro,.jxRow{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.jxIntro b,.jxRow b{font:700 1.02rem/1.5 var(--serif);color:var(--pine)}
+.jxIntro .link{min-height:42px;padding-inline:0;font-size:.9rem}
+.jxGrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin-top:5px}
+.jxFrame{display:block;min-width:0;overflow:hidden;background:#f6f4e6;border:1px solid var(--edge);border-radius:6px}
+.jxFrame b{display:block;padding:2px 1px;font-size:.9rem}
+.jxFrame[aria-pressed=true]{color:#ffedc0;background:var(--pine);border-color:var(--pine);box-shadow:0 0 0 1px var(--pine)}
+.jxFrame i{display:grid;place-items:center;aspect-ratio:200/106;color:#d5ddce;background:linear-gradient(142deg,#668381,#304b50);font:400 .83rem/1.5 var(--serif);letter-spacing:.16em}
+.jxFrame svg,.jxPlayback :is(svg,canvas),.jxPreview>svg,.jxPiece svg,.jxScroll svg{display:block;width:100%;height:auto}
+.jxGrid .jxStars{animation:none}
+.jxCaption{text-align:center;margin:12px auto;padding:8px 4px;background:#e7eee8;border-radius:6px;font-size:.9rem}
+.jxCaption b,.jxNote,.jxRow small{display:block}
+.jxNote{margin:6px 0;font:400 .84rem/1.6 var(--sans);color:var(--muted)}
+.jxRow{padding:8px 0;border-bottom:1px solid var(--line2)}
+.jxRow .btn{flex:none;min-height:41px;min-width:72px}
+.jxRow small{line-height:1.5}
+.jxPlayback,.jxPreview{overflow:hidden;border-radius:7px;background:#132439}
+.jxPreview{display:grid;place-items:center;min-height:150px;background:radial-gradient(ellipse at 50% 72%,#326863,#12253b 75%)}
+.jxPreview .jxPiece{width:120px}
+.jxPreview .jxScroll{width:min(80%,260px)}
+.jxPreview>svg{max-height:176px}
+.jxPiece{filter:drop-shadow(0 3px 6px #081d2b99)}
+.jxPiece1 svg{overflow:visible}
+.jxPiece0{padding:5%;border:3px double #d9b476;box-shadow:0 0 0 2px #543328;background:linear-gradient(120deg,#fff4c9ee,#e3d5b9ee);border-radius:4px}
+.jxPiece3 .jxFloat{animation:jxFloat 5s ease-in-out infinite;filter:drop-shadow(0 0 5px var(--stoneGlow))}
+.jxScroll{border:3px double #eed294;box-shadow:0 0 0 2px #754934,0 5px 9px #0b182985;border-radius:4px;overflow:hidden}
+.jxStars{animation:jxShimmer 4.5s ease-in-out infinite}
+@keyframes jxFloat{0%,100%{transform:translateY(2px)}50%{transform:translateY(-4px)}}
+@keyframes jxShimmer{0%,100%{opacity:.95}50%{opacity:.25}}
+#stoneHall{position:absolute;right:9%;bottom:16%;width:clamp(70px,9vw,129px);pointer-events:none;z-index:-1}
+#stoneHall[data-craft="4"]{width:clamp(140px,22vw,325px);right:4%;bottom:18%}
+@media(max-width:760px){
+ #stoneHall,#stoneHall[data-craft="4"]{right:4%;top:47%;bottom:auto;transform:translateY(-50%);width:19vw}
+ #stoneHall[data-craft="4"]{width:30vw}
+}
+@media(max-height:570px) and (orientation:landscape){
+ #stoneHall,#stoneHall[data-craft="4"]{right:5%;top:auto;bottom:3%;width:16vw;transform:none}
+ #stoneHall:not([data-craft="4"]){max-width:66px}
+}
+@media(max-width:365px){
+ .jxRow small,.jxNote{font-size:.79rem}
+ .jxRow .btn{padding-inline:8px}
+ .jxFrame b{font-size:.82rem}
+}
+body:is([data-motion=off],[data-motion=eco]) :is(.jxFloat,.jxStars){animation:none}
+@media(prefers-reduced-motion:reduce){.jxPiece3 .jxFloat,.jxStars{animation:none}}
