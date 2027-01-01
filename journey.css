@@ -1192,6 +1192,11 @@ dialog[data-page=pickPet] .popTitle h3{font-size:clamp(1rem,5.2vw,1.32rem);lette
 .stoneLedger h4:not(:first-child){margin-top:14px}
 .stoneReceipt{text-align:center;display:grid;gap:7px;background:#faf8ee;border:1px solid var(--line2);padding:13px;border-radius:8px}
 .stoneReceipt strong{font-size:1.27rem}
+.stoneReceipt.stoneProfit{background:linear-gradient(120deg,#fcf5d9,#fffcf2 54%,#f9efd4);border-color:#caa052;box-shadow:inset 0 0 0 3px #fff9ea}
+.stoneReceipt.stoneProfit strong{color:#126450}
+.stoneStage.stoneJade{border-color:#65caa4;box-shadow:0 0 15px #34ba9459}
+.stoneStage.stoneSun{border-color:#ffcc65;box-shadow:0 0 20px #ef9e3a91}
+.stoneFlight.golden{background:conic-gradient(from 130deg,#c87620,#ffec94,#fffde7,#ffcf59,#c57918,#ffedb8)}
 #stoneShop .stoneHint{text-align:center;color:var(--muted);font-size:.82rem;line-height:1.45;margin:0}
 @media(max-width:370px),(max-height:740px){
  .stoneControls{gap:7px;margin-top:7px}

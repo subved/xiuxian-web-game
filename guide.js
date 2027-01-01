@@ -452,6 +452,9 @@ window.YunGuide=function({G,s,n},topic,reading=true){
 
 // Newest first. Keep these player-facing notes in the client pack, outside the save and the launch script.
 window.YunGuide.releases=[
+  ['20.177','赌石坊 · 灵玉现世',
+    '加强鉴石、开窗和取芯的光影与音效。出售、封本或全取只要盈利，都能看到灵玉显形和净赚灵石。十倍现紫羽，三十倍绽金莲。',
+    '切空、亏损和回本各有不同收尾。演出可跳过，开石费用与结算规则不变。'],
   ['20.176','神装随境界成长',
     '下调九境神装的基础主属性。同部位只看主角当前境界和重数，掉落秘境、首领来源和通关进度都不影响数值。七曜星辰戒与乾坤戒基础攻击相同。',
     '强化独立计算，倍率、消耗、成功率和保底进度不变。旧神装自动生效，保留词条、神通与强化等级。剑气长城同步更新推荐配置。'],

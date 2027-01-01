@@ -38,7 +38,7 @@ function create(){
   let washClip,washVoice,washRequest;
   let wallClip,wallRequest;
   const wallVoices=new Set();
-  const bank=new Map(),last=new Map(),positions=new Map(),shots=new Set(),training=new Map();
+  const bank=new Map(),last=new Map(),positions=new Map(),shots=new Set(),training=new Map(),quarry=new Map();
   let seed=0x72756e65;
   const jitter=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/2147483648-1);
   function gain(to,v=1){
@@ -118,7 +118,7 @@ function create(){
     src.onended=()=>{
       if(forgeVoice?.src===src)forgeVoice=null;
       if(washVoice?.src===src)endWash();
-      training.delete(amp);shots.delete(src);src.disconnect();amp.disconnect();stereo?.disconnect();
+      training.delete(amp);quarry.delete(amp);shots.delete(src);src.disconnect();amp.disconnect();stereo?.disconnect();
     };
     src.start(t);
     if(len){
@@ -268,6 +268,12 @@ function create(){
     }
     training.clear();
   }
+  function stopStone(){
+    for(const {amp,src} of quarry.values()){
+      ramp(amp,0,.012);src.stop(ctx.currentTime+.015);
+    }
+    quarry.clear();
+  }
   function hit(k,ch='ui',vol=.64,delay=0,gate,action=false){
     if(!ctx||disabled||document.hidden||ctx.state==='closed'||!k)return false;
     const ring=V.chimes.includes(k),forge=k==='forgeWin'||k==='forgeFail';
@@ -280,9 +286,12 @@ function create(){
     const interval=button?Math.max(.052,gate??0):(gate??.08);
     // A drop and a rank-up may be reported by several views of the same
     // frame. Let one clear strike through, with no synthetic click on top.
-    if(!forge&&(t-(last.get(key)??-100)<interval||t-lastDing<.125&&(ring||ch==='ui')))return false;
-    last.set(key,t);
-    if(ring&&ch==='ding'){lastDing=t;duckForDing(t)}
+    const stone=action==='stone';
+    if(!stone&&!forge&&(t-(last.get(key)??-100)<interval||t-lastDing<.125&&(ring||ch==='ui')))return false;
+    // The stone timeline owns each cue once. Its lookahead must not
+    // suppress a button or an unrelated reward in the current frame.
+    if(!stone)last.set(key,t);
+    if(ring&&ch==='ding'){if(!stone)lastDing=t;duckForDing(t)}
     const buf=sample(k);
     // Each attempt has its own contact. Fade the last tail on a quick retry.
     if(forge&&forgeVoice){
@@ -292,7 +301,8 @@ function create(){
     const voice=play(buf,ch==='battle'?battleBus:channels[ch],Math.max(t,ctx.currentTime+.002),
       vol,button||ring||forge?1:1+jitter()*.044);
     if(forge)forgeVoice=voice;
-    if(action)training.set(voice.amp,voice);
+    if(stone)quarry.set(voice.amp,voice);
+    else if(action)training.set(voice.amp,voice);
     shots.add(voice.src);return true;
   }
   function stopEnv(){
@@ -321,7 +331,7 @@ function create(){
     if(!ctx)return;
     endWash(true);
     for(const shot of shots)shot.stop();
-    shots.clear();training.clear();last.clear();lastDing=-100;forgeVoice=null;
+    shots.clear();training.clear();quarry.clear();last.clear();lastDing=-100;forgeVoice=null;
     if(ctx.state==='running')ctx.suspend().catch(()=>{});
   }
   function sync(request){
@@ -426,7 +436,7 @@ function create(){
       if(queued){const k=queued;queued='';hit(k,'ding',.79)}
     }
   }
-  return {interact,sync,hit,petWash,stopTraining,combat,worldCombat,wallAudio,duck(sec){if(ctx)duckUntil=ctx.currentTime+sec},
+  return {interact,sync,hit,petWash,stopTraining,stopStone,combat,worldCombat,wallAudio,duck(sec){if(ctx)duckUntil=ctx.currentTime+sec},
     offline(k){
       if(latest?.state.quiet||latest?.paused||latest?.settings.ding===0)return;
       if(!ctx||disabled||document.hidden)queued=k;

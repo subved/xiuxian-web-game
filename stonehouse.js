@@ -9,6 +9,7 @@ window.YunStoneHouse=function({G,read,save,fxPrefs,loadAtlas,redraw,visual,btn,n
   const host=()=>document.getElementById('stoneShop');
   function stop(leave=true){
     if(raf!=null)cancelAnimationFrame(raf);
+    if(film)visual?.('stoneStop');
     for(const el of flight)el.remove();
     flight.length=0;
     raf=null;film=null;if(leave)order=null;
@@ -84,8 +85,8 @@ window.YunStoneHouse=function({G,read,save,fxPrefs,loadAtlas,redraw,visual,btn,n
   }
   function result(s,p,rate){
     const paid=Q.amount(p,rate),delta=paid-p.cost;
-    return `<div class="stoneReceipt" role="status">
-      <h4>${p.mode===0?'银货两讫':art.outcome(rate)} · ${rate/100}倍</h4>
+    return `<div class="stoneReceipt${delta>0?' stoneProfit':''}" role="status">
+      <h4>${p.mode===0&&delta<=0?'银货两讫':art.outcome(rate)} · ${rate/100}倍</h4>
       <strong class="${delta<0?'red':'jade'}">净收益 ${signed(delta)} 灵石</strong>
       <small>已付 ${n(p.cost)}　到账 ${n(paid)}　${Q.modes[p.mode]}</small></div>
       ${recap(s,p)}${action('Next','返回石台',0,'btn stoneBuy')}`;
@@ -164,19 +165,19 @@ window.YunStoneHouse=function({G,read,save,fxPrefs,loadAtlas,redraw,visual,btn,n
       start(s.paths.quarry.pending,'open');
     }
   }
-  function collect(canvas,rate){
+  function collect(canvas,tier){
     const wallet=document.getElementById('stones');
     if(!wallet?.animate)return;
     const a=canvas.getBoundingClientRect(),b=wallet.getBoundingClientRect();
     if(!b.width)return;
-    for(let i=0;i<(rate>=1000?13:6);i++){
+    for(let i=0;i<4+tier*2;i++){
       const shard=document.createElement('i');
-      shard.className='stoneFlight';shard.setAttribute('aria-hidden','true');
-      const x=a.x+a.width*.5,y=a.y+a.height*.58;
+      shard.className='stoneFlight'+(tier>=3&&i%2?' golden':'');shard.setAttribute('aria-hidden','true');
+      const x=a.x+a.width*.5,y=a.y+a.height*.5;
       document.body.append(shard);flight.push(shard);
       const move=(x,y,r,z)=>`translate(${x}px,${y}px) rotate(${r}deg) scale(${z})`;
       shard.animate([{transform:move(x,y,0,.45),opacity:0},
-        {transform:move(x+Math.sin(i*2.4)*a.width*.35,y-18-i*3,145,1),opacity:1,offset:.29},
+        {transform:move(x+(i%2?1:-1)*(.24+.14*Math.cos(i*2.4))*a.width,y-18-i*3,145,1),opacity:1,offset:.29},
         {transform:move(b.x-5,b.y,340,.45),opacity:.8}],
         {delay:i*14,duration:510,easing:'ease-in',fill:'both'}).onfinish=()=>shard.remove();
     }
@@ -212,13 +213,14 @@ window.YunStoneHouse=function({G,read,save,fxPrefs,loadAtlas,redraw,visual,btn,n
         stop();redraw();return;
       }
       if(film){
-        if(!film.flew&&scene.rate>0&&ms>scene.duration-735&&!opts.eco){
-          film.flew=true;collect(canvas,scene.rate);
+        if(!film.flew&&scene.tier&&ms>scene.duration-735&&!opts.eco){
+          film.flew=true;collect(canvas,scene.tier);
         }
-        while(scene.cues[film.cue]?.[0]<=ms){
-          const [time,cue,volume]=scene.cues[film.cue++];
-          if(ms-time<180)visual('stoneCue',volume,cue);
+        if(scene.tier&&ms>=scene.hit&&!film.bloom){
+          film.bloom=true;
+          canvas.parentElement.classList.add(scene.tier>=3?'stoneSun':'stoneJade');
         }
+        film.cue=art.queueCues(scene,film.cue,ms,visual);
         meter.style.transform='scaleX('+Math.max(0,ms/scene.duration)+')';
       }
       if(now-drawn>=1000/(film?opts.eco?20:opts.fps||30:18)-1){

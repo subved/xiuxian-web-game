@@ -20,7 +20,8 @@ const bells={
   gem:[1.45,1790,.273,.78],seal:[1.62,1086,.318,.94],
   coin:[.37,1740,.074,.65],win:[.82,1330,.163,.76]
 };
-const chimes=Object.keys(bells);
+const quarryChimes=['oreJade','oreSun','oreSky','oreShower','oreCatch'];
+const chimes=[...Object.keys(bells),...quarryChimes];
 function noiseFor(name){
   let seed=4293;
   for(const c of name)seed=(Math.imul(seed,31)+c.charCodeAt(0))>>>0;
@@ -227,8 +228,61 @@ function texture(key,rand){
   if(key==='ink')air(out,rand,780,4900,.35,.012,.029,.058);
   return shape(out,Math.min(.004,rise),.042,key==='strike'?.61:.71);
 }
+// One-shot foley, rendered on first use. The shell, core and falling shards
+// use separate excitations so the smaller hits remain clear on a phone.
+function quarry(key,rand){
+  if(key==='oreDraw'){
+    const a=samples(.48);
+    air(a,rand,180,2650,.88,.24,.15);
+    air(a,rand,790,5600,.52,.135,.066,.14);
+    impact(a,88,350,.105,.16,.11);
+    return shape(a,.08,.14,.59);
+  }
+  if(key==='oreBreak'||key==='oreKnock'){
+    const split=key==='oreBreak',a=samples(split?.54:.32);
+    impact(a,split?415:670,split?85:165,.067,.83);
+    mode(a,311,.3,.041);mode(a,733,.25,.037,.0005);
+    air(a,rand,420,7400,.94,.0007,.022);
+    if(split){
+      impact(a,240,59,.092,.48,.037);
+      for(let j=0;j<9;j++){
+        const dt=.014+j*j*.0036,hz=820+(1+rand())*1410;
+        air(a,rand,960,9100,.62/(1+j*.26),.0006,.012,dt);
+        mode(a,hz,.13/(1+j*.2),.026,dt);
+      }
+    }
+    return shape(a,.001,.04,split?.91:.72);
+  }
+  if(key==='oreShower'||key==='oreCatch'){
+    const rain=key==='oreShower',a=samples(rain?.47:.25);
+    for(let i=0;i<(rain?9:3);i++){
+      const dt=rain?i*.039+Math.abs(rand())*.015:i*.021;
+      const f=rain?1350+rand()*510:1240+i*319;
+      mode(a,f,.52,.037,dt);mode(a,2.31*f,.17,.019,dt);
+      mode(a,.491*f,.19,.043,dt);
+      air(a,rand,1600,7200,.4,.0005,.006,dt);
+    }
+    if(!rain)impact(a,390,180,.04,.44);
+    return shape(a,.001,.042,rain?.59:.76);
+  }
+  // Inharmonic resonances of jade, gilded metal or a large suspended bell.
+  const [hz,decay,len]={
+    oreGlass:[1270,.103,.49],oreJade:[865,.204,.91],
+    oreSun:[649,.29,1.16],oreSky:[402,.46,1.87]
+  }[key];
+  const a=samples(len);
+  for(const [r,g,tail] of [[1,.65,1],[1.006,.19,.91],[1.713,.46,.71],
+    [2.419,.33,.57],[3.827,.23,.4],[5.24,.11,.3],[.504,.19,.74]]){
+    mode(a,hz*r,g,decay*tail,.002,rand()*.2);
+  }
+  impact(a,455,121,.059,.45);
+  air(a,rand,1800,8500,.51,.001,.009);
+  air(a,rand,550,4100,.18,decay*.42,decay*.56,.036);
+  return shape(a,.003,.12,.81);
+}
 function material(key){
   const rand=noiseFor(key);
+  if(quarryChimes.includes(key)||['oreGlass','oreKnock','oreBreak','oreDraw'].includes(key))return quarry(key,rand);
   if(plucks[key])return pluck(key,rand);
   if(key==='xiao')return flute(rand);
   if(key==='silk')return strings(rand);

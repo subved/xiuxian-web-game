@@ -172,6 +172,16 @@ test('声音只能在交互后启动，隐藏、静音和长时间挂机时音�
   assert.equal(bus.hit('forgeFail','ui'),false);
   assert.equal(bus.hit('forgeWin','ui'),false);o.ui=53;bus.sync(request);
   context.currentTime+=1;
+  // Skipping a stone movie only fades the quarry bus's active voices.
+  const otherVoice=sources.at(-1);
+  otherVoice.stop=()=>assert.fail('跳过开石不应终止其他音效');
+  assert.ok(bus.hit('oreJade','ding',.75,.12,undefined,'stone'));
+  const stone=sources.at(-1);let stoneEnd;
+  assert.equal(stone.at,context.currentTime+.12);
+  stone.stop=t=>stoneEnd=t;
+  bus.stopStone();
+  assert.ok(stoneEnd>context.currentTime&&stoneEnd<context.currentTime+.03);
+  otherVoice.stop=()=>{};context.currentTime+=.2;
   const ding=gains[5].gain.value;
   o.ding=0;bus.sync(request);assert.equal(gains[5].gain.value,0);
   assert.equal(bus.hit('level','ding'),false);assert.equal(bus.hit('gold'),false);

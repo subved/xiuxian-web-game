@@ -9,32 +9,57 @@ function outcome(rate){
   return rate===0?'一场空':rate<100?'玉有瑕疵':rate===100?'不赚不赔':rate<300?'小有所获':
     rate<500?'灵玉现世':rate<1000?'天降横财':rate<3000?'紫气东来':'逆天改命';
 }
+// Rates include the stake. Recovering any part of it is not a win.
+const profitTier=rate=>rate<=100?0:rate<300?1:rate<500?2:rate<1000?3:rate<3000?4:5;
+// The Web Audio clock runs through brief animation stalls. Keep only
+// the next 140 ms scheduled. Skip retires these voices with the stage.
+function queueCues(show,index,ms,play){
+  while(show.cues[index]?.[0]<=ms+140){
+    const [time,key,volume]=show.cues[index++];
+    if(ms-time<180)play('stoneCue',volume,key,Math.max(0,time-ms)/1000);
+  }
+  return index;
+}
 function scene(p,type,rate=0){
   // A reading reveals the structure, never the value of the core. All sounds
   // are frame cues, including the second echo, so Skip also cancels the tail.
   if(type==='inspect'){
     const tool=p.tool||0,hit=[540,820,760,860][tool],duration=hit+1140;
     const cues=[
-      [[295,'blade',.32]],
-      [[50,'fire',.4],[340,'ward',.35]],
+      [[245,'oreDraw',.35]],
+      [[50,'fire',.46],[340,'oreDraw',.43]],
       [[150,'waterDrop',.42],[324,'bubbles',.5],[535,'rain',.32]],
-      [[50,'fateWind',.58],[410,'charge',.54]]
+      [[50,'fateWind',.58],[410,'oreDraw',.58]]
     ][tool];
-    const echo=tool===0?['heavy','ironKnock','bladeRing']:['strike','waterDrop','bladeRing'];
+    const echo=tool===0?['oreKnock','ironKnock','oreGlass']:['oreKnock','waterDrop','oreGlass'];
     cues.push([hit,echo[p.role]||'ironKnock',.7]);
-    if(p.role===2)cues.push([hit+228,'bladeRing',.51]);
+    if(p.role===2)cues.push([hit+253,'bladeRing',.48]);
     return {p,type,rate:0,hit,duration,cues};
   }
-  const open=type==='open',sold=type==='sell',prize=rate>=1000,peak=rate===3000&&!sold;
-  const hit=open?640:sold?230:peak?1800:prize?1280:840;
-  const duration=open?1560:sold?880:peak?4500:prize?3150:rate>=300?2250:1650;
-  const cues=open?[[0,'wind',.5],[400,'blade',.6],[hit,'ironKnock',.6],[760,'crack',.54],[970,'gem',.52]]:
-    sold?[[150,'gold',.55]]:[[0,'wind',.56],[hit*.33,'blade',.65],[hit*.43,'heavy',.55],
-      ...(prize?[[hit*.74,'bolt',.54]]:[]),[hit-115,'bladeRing',.48],
-      [hit,rate===0?'crack':rate>=300?'bolt':'ironKnock',.74],
-      [hit+225,!rate?'loss':rate===100?'coin':rate>=500?'seal':'gem',.63],
-      ...(prize?[[duration-800,'gold',.64]]:[])];
-  return {p,type,rate,hit,duration,cues};
+  const open=type==='open',sold=type==='sell',cut=type==='cut';
+  const tier=sold||cut?profitTier(rate):0;
+  const hit=open?640:sold?230:tier===5?1800:tier===4?1280:840;
+  const duration=open?1560:sold?(tier?1260+tier*200:880):[1650,2110,2460,2760,3480,4500][tier];
+  const cues=[];
+  if(open){
+    cues.push([0,'oreDraw',.67],[401,'blade',.59],[hit,'oreBreak',.73],
+      [hit+221,'oreGlass',.52],[hit+473,'waterDrop',.42]);
+  }else if(sold||cut){
+    if(cut){
+      cues.push([0,'oreDraw',.68],[hit*.34,'blade',.63],[hit*.48,'oreKnock',.56]);
+      if(tier>=4)cues.push([hit*.73,'bolt',.58]);
+      cues.push([hit-150,'bladeRing',.46],[hit,'oreBreak',tier?.87:.67]);
+    }else cues.push([hit,'oreKnock',.53]);
+    if(tier){
+      // Separate the shell impact, the bloom, and the stones reaching the purse.
+      cues.push([hit+156,tier<3?'oreJade':tier===3?'oreSun':'oreSky',.85]);
+      if(tier>=2)cues.push([hit+450,'oreShower',.57]);
+      if(tier>=4)cues.push([hit+885,'oreSun',.6]);
+      if(tier===5)cues.push([hit+1410,'oreShower',.58]);
+      cues.push([duration-617,'oreShower',tier>2?.71:.48],[duration-184,'oreCatch',.71]);
+    }else cues.push([hit+180,rate===100?'coin':rate?'oreKnock':'loss',.51]);
+  }
+  return {p,type,rate,tier,hit,duration,cues};
 }
 // The two halves share the ring at the cut. Turn their freshly cut faces
 // towards the viewer as the blade passes. Facets are ordered back to front.
@@ -61,16 +86,17 @@ function frame(c,show,ms,options={}){
   const offer=type==='offer',idle=type==='idle',mini=type==='mini',cut=type==='cut',peak=rate===3000,rare=rate>=1000;
   const inspect=type==='inspect',slot=p.slot||0,skin=p.skin||0,raw=p.skin!=null;
   if(options.reduced)ms=idle||mini||offer?0:duration;
-  const t=ms/1000,d=(ms-hit)/1000,post=d>=0,burst=cut&&post,won=rate>0;
+  const t=ms/1000,d=(ms-hit)/1000,post=d>=0,burst=(cut||sold)&&post,won=rate>100;
+  const tier=show.tier||0,celebrate=burst&&won;
   const reveal=[ash,jade,voidstone][p.row]||base;
-  const color=(offer||open&&post||cut&&!post||sold)?reveal:!burst?base:
+  const color=(offer||open&&post||(cut||sold)&&!post)?reveal:!burst?base:
     rate<100?ash:rate===100?['#cdeee8','#6db5a4','#174653']:rate<300?jade:rate<500?ice:rate<1000?gold:voidstone;
   const [light,bright,dark]=color,glint=rare&&burst?'#ffe583':light;
   const progress=clamp(ms/hit),charge=cut&&!post?progress:0;
   const speed=(options.eco||options.quality===0) ? .52 : 1;
   const motes=speed*clamp(options.particles??1);
   const pulse=post?Math.exp(-d*6):0;
-  const shake=options.shake===false||options.reduced?0:(burst?12*pulse:charge*4+((open&&post)?6*pulse:0));
+  const shake=options.shake===false||options.reduced?0:(burst?(sold?3:won?9+tier:6)*pulse:charge*4+((open&&post)?6*pulse:0));
   const grain=raw?[1,.86,1.05,.94][slot]:1,height=raw?[.93,1.09,.86,1.03][slot]:1;
   const slant=raw?[0,-.13,.05,.14][slot]:0;
   function line(points,col,w=1,a=1,fill=false){
@@ -429,6 +455,105 @@ function frame(c,show,ms,options={}){
     }
     c.restore();
   }
+  // Silk trails unfurl from the stone. Each twin spiral has a travelling
+  // luminous tip and a trailing edge; the central cut stays unobstructed.
+  function silk(){
+    const wake=out((d-.025)*2.3),turns=tier>=3?2:1;
+    if(!wake)return;
+    c.save();c.globalCompositeOperation='lighter';
+    const count=speed<1?20:44;
+    for(const side of [-1,1])for(let j=0;j<turns;j++){
+      const front=[],back=[];
+      for(let i=0;i<=count;i++){
+        const u=wake*i/count,theta=u*4.65+.58*d+j*2.5;
+        const x=side*(31+u*(258+39*j)),y=(58+29*j)*sin(theta)+34-u*53;
+        const w=sin(PI*i/count)*(9+5*sin(theta*1.8));
+        front.push([x,y-w]);back.push([x,y+w]);
+      }
+      poly(front.concat([...back].reverse()),j?light:'#ffae31',.23);
+      line(front,j?light:'#ffd170',2,.74);
+      line(back,'#ffefaf',1,.51);
+      for(let i=0;i<23*motes;i++){
+        const u=(noise(i+17)+d*.49)%1,p=front[Math.round(u*count)];
+        star(p[0],p[1]-noise(i+6)*22,1.6+noise(i+4)*3.6,'#fff4c8',sin(u*PI)*.88);
+      }
+      star(...front[count],10,glint,.84);
+    }
+    c.restore();
+  }
+  // A turned, double-point quartz core. Project the octagonal girdles into
+  // the same view, then shade each triangular facet as the stone turns.
+  function treasure(){
+    const q=clamp((d-.045)*3.35);
+    if(!q)return;
+    const u=out(q),angle=.95*d+1.16*u,rad=(66+tier*4)*(u+.18*sin(PI*q));
+    const lift=32*(1-u)-2+3*sin(d*4);
+    const pal=tier===5?gold:color;
+    c.save();c.translate(0,lift);c.rotate(.08*sin(d*3.2));
+    glow(0,11,rad*1.69,'#071727',.86);
+    glow(0,-4,rad*1.39,pal[1],.78);
+    c.scale(rad,rad);
+    const point=(i,h,w)=>[sin(angle+i*PI/4)*w,h+cos(angle+i*PI/4)*.135*w];
+    const crown=[0,-1.08],foot=[0,1.06];
+    for(let i=0;i<8;i++){
+      const a=angle+(i+.5)*PI/4;
+      if(cos(a)<=0)continue;
+      const A=point(i,-.43,.72),B=point(i+1,-.43,.72);
+      const C=point(i,.38,.61),D=point(i+1,.38,.61);
+      const spec=clamp(cos(a+.42))**10;
+      poly([A,B,crown],i%2?pal[0]:pal[1],1);
+      poly([A,B,crown],'#ffffee',.19+.75*spec);
+      poly([A,C,B],pal[1],1);poly([B,C,D],pal[2],1);
+      poly([A,C,B],'#fffbd9',.08+spec*.84);
+      poly([B,C,D],pal[0],.25+spec*.65);
+      poly([C,D,foot],i%2?pal[2]:pal[1],1);
+      line([crown,A,B,D,foot,C,A],'#fff4ce',.014,.76);
+      line([B,C,D],pal[0],.014,.7);
+    }
+    c.restore();
+    c.save();c.globalCompositeOperation='lighter';
+    const sheen=sin(d*5),x=rad*.53*sheen,y=lift-rad*(.43+.09*cos(d*5));
+    glow(x,y,rad*.65,pal[0],.57,.27);star(x,y,9+6*sheen,'#fff4be',.96);
+    star(0,lift-rad*1.06,12+4*sin(d*8),'#fffbd9',.94);
+    c.restore();
+  }
+  // Keep the inscription inside the portrait crop. A collectible replay
+  // preserves the multiplier only, so it cannot claim a new wallet credit.
+  function inscription(){
+    const rise=out((d-.17)*4.5),land=out((d-.37)*4.7);
+    if(!rise)return;
+    function lettering(text,y,size,alpha){
+      c.save();c.translate(0,y);c.globalAlpha=alpha;
+      const ink=c.createLinearGradient(0,-size*.48,0,size*.47);
+      ink.addColorStop(0,'#fffde6');ink.addColorStop(.5,'#ffe9a2');ink.addColorStop(1,'#ffae32');
+      c.textAlign='center';c.textBaseline='middle';c.lineJoin='round';
+      c.font='900 '+size+'px "STKaiti","KaiTi","Noto Serif CJK SC",serif';
+      c.strokeStyle='#2a170d';c.lineWidth=5;c.shadowColor='#120d14';c.shadowBlur=9;
+      c.strokeText(text,0,0);c.shadowBlur=0;c.fillStyle=ink;c.fillText(text,0,0);c.restore();
+    }
+    c.save();c.translate(0,-125+12*(1-rise));
+    const z=1+.29*(1-rise);c.scale(z,z);
+    glow(0,0,232,'#071322',.96*rise,.34);
+    const size=tier>=4?54:46;
+    for(const k of [-1,1]){
+      const edge=k*(size*2+19);
+      line([[edge,0],[edge+k*64*rise,0]],'#ffdc80',2,rise);
+      star(edge,0,7,'#ffdc80',rise);
+    }
+    lettering(outcome(rate),0,size,rise);c.restore();
+    if(!land)return;
+    const net=Number.isFinite(p.cost)?p.cost*(rate-100)/100:null;
+    const text=net===null?rate/100+' 倍':'净赚 +'+net.toLocaleString('en-US')+' 灵石';
+    c.save();c.translate(0,124+16*(1-land));
+    const w=197+Math.max(0,text.length-10)*6;
+    const border=[[-w,0],[-w+30,-31],[w-30,-31],[w,0],[w-30,31],[-w+30,31],[-w,0]];
+    poly(border,'#071927',.94*land);line(border,'#ffce76',2.2,land);
+    for(const k of [-1,1]){
+      line([[k*(w-46),-25],[k*(w-32),-25],[k*(w-8),0],[k*(w-32),25],[k*(w-46),25]],'#ffe9ac',1.5,land);
+      star(k*(w-29),0,7,'#ffdc80',land);
+    }
+    lettering(text,0,36,land);c.restore();
+  }
   function aura(){
     // Tenfold manifests as two feather fans. Thirtyfold blooms into a
     // two-tiered gilded lotus under the moving band of the Milky Way.
@@ -494,7 +619,7 @@ function frame(c,show,ms,options={}){
     const bg=c.createLinearGradient(0,-195,0,195);
     bg.addColorStop(0,'#060e20');bg.addColorStop(.58,dark);bg.addColorStop(1,'#061521');
     c.fillStyle=bg;c.globalAlpha=1;c.fillRect(-360,-195,720,390);
-    glow(0,-10,325,bright,.58);
+    glow(0,-10,325,bright,celebrate?.36:.58);
     for(let j=0;j<4;j++){
       const ridge=[[-380,200]];
       for(let i=0;i<=65;i++){
@@ -537,13 +662,20 @@ function frame(c,show,ms,options={}){
       }
       c.restore();
     }
-    if(burst&&rate>100){
-      const f=out(d*6),a=(rare?.9:.54)*f;
+    if(celebrate){
+      const f=out(d*6),a=(rare?.56:.45)*f;
       for(let i=0;i<26*speed;i++){
         const w=2+noise(i+4)*22,x=(noise(i)*2-1)*(rare?163:94);
         poly([[x-w,117],[x-1,-200],[x+w,-200],[x+w,117]],i%2?glint:bright,.13*a);
       }
-      glow(0,-15,120,bright,.83*f,2.5);glow(0,0,40,glint,.53*f,6);
+      glow(0,-15,120,bright,.49*f,2.5);glow(0,0,40,glint,.36*f,6);
+      // A delay between the expanding shock front and the second halo.
+      for(let j=0;j<2;j++){
+        const u=clamp((d-.072-j*.164)*1.62);
+        if(!u||u>=1)continue;
+        ring(23+out(u)*301,.83*(1-u),'#ffdf89',4-3*u);
+        ring(18+out(u)*289,.63*(1-u),light,1.3);
+      }
     }
     if(charge){
       for(let i=0;i<40*motes;i++){
@@ -563,16 +695,39 @@ function frame(c,show,ms,options={}){
     }
     c.globalCompositeOperation='source-over';
     if(rare&&charge)poly([[-360,-195],[360,-195],[360,195],[-360,195]],'#020515',charge**2*.78);
+    if(inspect&&post){
+      const spread=clamp(d*1.65),ink=['#83ffd4','#b2ecff','#ffc773'][p.role];
+      if(ink&&spread<1){
+        ring(55+out(spread)*158,.86*(1-spread),ink,3);
+        for(let i=0;i<32*motes;i++){
+          const a=i*2.4,r=75+(58+noise(i+13)*99)*out(spread);
+          star(r*cos(a),r*sin(a),3+4*noise(i),ink,1-spread);
+        }
+      }
+    }
     if(rare&&burst)aura();
+    if(celebrate){
+      const lift=out(d*3.6);
+      if(!rare){
+        if(lift>.08)dial(0,(98+tier*14)*lift,1,d*.51,lift*.74);
+        for(let k=0;k<6+tier*2;k++){
+          const a=k*tau/(6+tier*2)+d*.51;
+          const x=(115+tier*14)*cos(a)*lift,y=99*sin(a)*lift;
+          if(tier===1)star(x,y,8,'#ffdf8a',lift);
+          else if(lift)gem(x,y,14+4*sin(a),a+PI*.5,d+k,tier===3?gold:ice,lift);
+        }
+      }
+      silk();
+    }
   }
   c.translate(shake*sin(t*120),shake*cos(t*133)-(mini?0:8)+(idle?4*sin(2*t):0));
   c.save();
   if(inspect&&!p.tool&&post&&options.shake!==false&&!options.reduced)
     c.translate(-4*pulse,9*Math.exp(-d*11)*sin(50*d));
-  const age=burst?clamp(d/.65):0;
+  const age=burst?clamp(d/(sold?.34:.65)):0;
   if(!burst||age<1){
     c.save();c.rotate(-.32+(idle?.045*sin(t):0));
-    const split=offer||sold ? .49 : open ? out(d*3)*.49 : cut ? .49+out(age)*4 : 0;
+    const split=sold ? .49+out(age)*2.4 : offer ? .49 : open ? out(d*3)*.49 : cut ? .49+out(age)*4 : 0;
     const spin=raw?.53:.34+(mini?.31:idle?t*.21:.19);
     for(let side=0;side<2;side++){
       c.save();c.translate(0,age*age*335);c.rotate((side?1:-1)*age*1.8);
@@ -593,10 +748,21 @@ function frame(c,show,ms,options={}){
   }
   c.restore();
   if(inspect)reading();
-  if(offer||open&&post||sold||cut&&!post){
+  if(offer||open&&post||(sold||cut)&&!post){
     const r=(open?out(d*4):1)*55;
     if(r>1)gem(0,0,r,-.24,t*.5,color);
     star(12,-38,8,light,.7);
+    if(open&&post){
+      const q=out(d*3.8);
+      c.save();c.globalCompositeOperation='lighter';c.rotate(-.32);
+      glow(0,0,32,light,.48*q,4.4);
+      for(const sign of [-1,1]){
+        const y=sign*116*q;
+        star(0,y,15,light,1-q*.5);
+        glow(0,y,57,light,.72*(1-q*.5),.13);
+      }
+      c.restore();
+    }
     if(open&&post&&p.row===2){
       for(let j=0;j<6;j++){
         const a=t*1.95+j*tau/6;
@@ -604,8 +770,8 @@ function frame(c,show,ms,options={}){
       }
     }
   }
-  if(burst&&!won)rubble();
-  if(burst&&won){
+  if(burst&&rate===0)rubble();
+  if(burst&&rate>0){
     // An exact refund is a closed ring, with a single, modest stone.
     if(rate===100){
       c.save();const q=out(d*4);
@@ -615,20 +781,17 @@ function frame(c,show,ms,options={}){
       gem(0,-3,48*q,.05*sin(3*t),t,jade,q);
       c.restore();
     }else{
-      const r=(peak?109:rare?91:69)*out(d*5),spin=t*1.7;
-      if(r>1){
-        for(let i=0;i<(rate>=300?6:rate>100?2:0);i++){
-          const sign=i%2?1:-1;
-          gem((.38+.13*i)*sign*r,(i*.11-.08)*r,r*(.68-i*.042),sign*(.6+i*.13),spin+i,i%2?color:gold);
-        }
-        gem(0,-5,r*1.12,.07*sin(t*2),spin,rare?gold:color);star(-6,-r,11+4*sin(t*5),'#fffade',1);
+      if(won)treasure();
+      else{
+        const q=out(d*4);
+        if(q)gem(0,28*q,42*q,.28*q,t,ash);
       }
     }
   }
   if(cut)sword(1.05,ms-hit*.34);
   if(cut||open)sword(-.32,ms-hit);
   c.globalCompositeOperation='lighter';
-  if((cut||open)&&post){
+  if((cut||open||sold&&won)&&post){
     const f=clamp(1-d/(rare?1.6:.96));
     glow(0,0,290,light,pulse*.7);glow(0,0,348,glint,pulse,.09);
     ring(26+out(d*1.8)*320,pulse,glint,5);
@@ -639,7 +802,7 @@ function frame(c,show,ms,options={}){
       line([[x,y],[x+(8+u*18)*cos(theta),y+(8+u*18)*sin(theta)]],i%3||!won?light:'#ffcf7b',1+u*3,f);
     }
     c.globalCompositeOperation='source-over';
-    if(burst&&f>0)for(let i=0;i<32*motes;i++){
+    if(cut&&burst&&f>0)for(let i=0;i<32*motes;i++){
       const a=i*2.4,u=noise(i+28),x=cos(a)*(49+d*(142+u*365)),y=sin(a)*(60+d*211)+d*d*311,sz=(4+u*14)*f;
       c.save();c.translate(x,y);c.rotate(i+d*6);
       poly([[-sz,sz],[0,-sz],[1.6*sz,-sz*.33]],i%2?'#495569':'#183039',1);
@@ -647,21 +810,24 @@ function frame(c,show,ms,options={}){
     }
   }
   c.globalCompositeOperation='source-over';
-  if(burst&&rare&&d>.29){
-    const a=out((d-.29)*5);
-    c.save();c.scale(1.4-.4*a,1.4-.4*a);
-    glow(0,16,280,'#220942',.98,.35);
-    c.globalAlpha=a;c.textAlign='center';c.textBaseline='middle';c.font='900 '+(peak?74:59)+'px "STKaiti","KaiTi","Noto Serif CJK SC",serif';
-    c.shadowColor='#20072c';c.shadowBlur=12;c.lineWidth=5;c.strokeStyle='#442349';c.strokeText(outcome(rate),0,12);
-    c.fillStyle='#ffedb7';c.fillText(outcome(rate),0,12);c.restore();
-  }
-  if((burst&&won||sold)&&ms>duration-830){
-    for(let i=0;i<(rare?26:11)*motes;i++){
-      const f=clamp((ms-duration+830-i*12)/510);
-      if(f>0&&f<1)gem((1-f)*(noise(i)-.5)*326+f*f*192,89-f*f*322-80*sin(f*PI),12,-.3+f*3,t*4,jade,.95);
+  if(celebrate){
+    // The shower arcs around the prize instead of crossing either label.
+    for(let i=0;i<(9+tier*6)*motes;i++){
+      const f=clamp((d-.08-noise(i+9)*.31)/(.66+noise(i+15)*.6));
+      if(!f||f===1)continue;
+      const x=(i%2?1:-1)*(42+out(f)*(85+noise(i+3)*215));
+      const y=53-(115+noise(i+11)*126)*sin(f*PI)+143*f*f;
+      gem(x,y,7+noise(i+48)*9,i+f*6,t*4+i,i%3?gold:color,1-f**3);
     }
+    if(ms>duration-830&&ms<duration){
+      for(let i=0;i<(rare?24:10)*motes;i++){
+        const f=clamp((ms-duration+830-i*12)/510);
+        if(f>0&&f<1)gem((i%2?1:-1)*(106+noise(i)*138)*(1-f*f),89-f*f*322-80*sin(f*PI),11,-.3+f*3,t*4,jade,.9);
+      }
+    }
+    inscription();
   }
   c.restore();
 }
-root.YunStoneArt={frame,scene,outcome};
+root.YunStoneArt={frame,scene,outcome,queueCues};
 })(typeof window==='undefined'?module.exports:window);

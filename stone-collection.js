@@ -202,7 +202,7 @@ function create({read,G,btn,n,popup,save,notify,fxPrefs,visual}){
   const host=()=>document.getElementById('popup');
   let owner,picture=-1,order,raf;
   function stop(){
-    if(raf!=null)cancelAnimationFrame(raf);
+    if(raf!=null){cancelAnimationFrame(raf);visual?.('stoneStop')}
     raf=null;order=null;
   }
   function show(){
@@ -269,12 +269,10 @@ function create({read,G,btn,n,popup,save,notify,fxPrefs,visual}){
       let ms=now-began;
       if(stage===first&&ms>=first.duration){stage=final;ms-=first.duration;began+=first.duration;cue=0}
       if(document.hidden||ms>=stage.duration){
+        visual?.('stoneStop');
         a.frame(ctx,final,final.duration,opts);raf=null;return;
       }
-      while(stage.cues[cue]?.[0]<=ms){
-        const [time,tag,vol]=stage.cues[cue++];
-        if(ms-time<180)visual('stoneCue',vol,tag);
-      }
+      cue=a.queueCues(stage,cue,ms,visual);
       if(now-draw>=1000/(opts.eco?18:opts.fps||30)-1){a.frame(ctx,stage,ms,opts);draw=now}
       raf=requestAnimationFrame(tick);
     }
