@@ -13,7 +13,7 @@ function hub(p,id){
   p.click('#nav-journey');p.click('#sheet .hubTop [data-a='+id+']');
 }
 
-test('默认五项，万象可直达三个次级页面，切换布局保持当前页，只记录在本机',()=>{
+test('默认五项，万象可直达仙缘、好友、宗门和功法，切换布局保持当前页，只记录在本机',()=>{
   const s=role(0),saved={[key]:JSON.stringify(s)},p=ui(saved);
   assert.deepEqual(visible(p),compact);
   for(const [id,name] of [['bonds','仙缘'],['sect','仙门择师'],['spells','功法']]){
@@ -27,6 +27,12 @@ test('默认五项，万象可直达三个次级页面，切换布局保持当�
   assert.equal(get(p,'#sheet h2').textContent,'功法');
   const q=ui(saved);
   assert.deepEqual(visible(q),classic);
+  for(const app of [p,q]){
+    hub(app,'player-open');
+    assert.equal(get(app,'#popup h3').textContent,'玩家好友');
+    app.click('#popup .cross');
+    assert.equal(get(app,'#sheet h2').textContent,'万象');
+  }
   q.click('#nav-bonds');switchBar(q);
   assert.deepEqual(visible(q),compact);
   assert.equal(get(q,'#nav [aria-current=true]').id,'nav-journey');

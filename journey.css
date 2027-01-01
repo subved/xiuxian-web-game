@@ -1147,7 +1147,9 @@ dialog[data-page=pickPet] .popTitle h3{font-size:clamp(1rem,5.2vw,1.32rem);lette
 .hubMain+.wEntry{margin:0}
 
 @media(min-width:620px),(max-height:640px) and (min-width:510px){
- .hubTop .portal,.jGrid.hubMain .jTile{flex-direction:row;padding:10px;justify-content:center;gap:9px;min-height:68px}
+ .jGrid.hubMain .jTile{flex-direction:row;padding:10px;justify-content:center;gap:9px;min-height:68px}
+ .hubTop .portal{display:grid;grid-template-columns:auto auto;justify-content:center;align-content:center;padding:8px 2px;gap:3px 8px;min-height:68px}
+ .hubTop .portal .sprite{grid-row:span 2;margin:0}
  .jGrid.hubMain .jTile .jInfo{flex:none;text-align:left}
 }
 @media(max-height:880px){
@@ -1179,6 +1181,11 @@ dialog[data-page=pickPet] .popTitle h3{font-size:clamp(1rem,5.2vw,1.32rem);lette
  .hubMain~.jQuick span,.hubMain+.wEntry>span{gap:4px;font-size:.83rem}
  .hubMain~.jQuick .sprite,.hubMain+.wEntry i{width:28px}
  .hubMain~.supplies{grid-column:1/-1;margin:0}
+}
+
+@media(max-width:450px) and (max-height:640px){
+ .hubTop .portal{display:flex;flex-direction:column;gap:2px}
+ .hubTop .portal small{font-size:.73rem}
 }
 
 /* 临川城 · 赌石坊 */

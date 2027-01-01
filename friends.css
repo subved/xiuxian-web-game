@@ -1156,9 +1156,7 @@ dialog[open][data-page=worldPrep]{display:flex;flex-direction:column;overflow:hi
 
 /* 真人好友。沿用左侧名帖、右侧操作的编队布局。 */
 .plLinks,.plBar,.plTabs,.plCode,.plSeat,.plWho{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
-.yParty .plLinks{gap:12px;justify-content:end}
 .yParty .yHead{flex-wrap:wrap}
-.yParty .yBtn.plDoor{border:1px solid #50877670;border-radius:18px;background:#e6f3e9;color:#14594f;padding:5px 12px;min-height:34px;font-size:.89rem}
 .plReport{margin-top:10px;justify-content:center}
 dialog[data-page=players]{width:min(94%,490px);color:var(--ink)}
 dialog[data-page=players] .popbody{padding:14px clamp(12px,4vw,22px) 20px}
@@ -1190,7 +1188,6 @@ dialog[data-page=players] .popbody{padding:14px clamp(12px,4vw,22px) 20px}
 .plBox th{color:#284e42}
 .plBox summary{cursor:pointer;color:var(--pine)}
 @media(max-width:420px){
- .yParty .plLinks{gap:6px}.yParty .yBtn.plDoor{font-size:.81rem;padding-inline:8px}
  .plBox .btn{font-size:.86rem;padding:8px}.plBox table{font-size:.8rem}
  .plWho{gap:6px}.plFace{height:38px;width:38px}.plBar{gap:6px}
 }

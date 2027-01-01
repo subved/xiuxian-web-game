@@ -45,9 +45,9 @@ test('只分享实际战报，进行中禁止试阵，改队、换号、未解�
   B.plan(s,2,4);assert.equal(S.adopt(G,s,p,()=>true),false);
   assert.throws(()=>S.probe(G,s,'Y1-0-10.1'));assert.throws(()=>S.probe(G,role(1),code));
 });
-test('离线不可导入或分享阵码，登录后在组队中试阵、比较与采用',async()=>{
+test('离线不可导入或分享阵码，登录后从万象好友试阵、比较与采用',async()=>{
   const svc=fake(),p=ui({[key]:JSON.stringify(team())},undefined,0,svc);
-  p.click('#nav-party');act(p,'open');await flush();
+  p.click('#nav-journey');act(p,'open');await flush();
   assert.match(text(p),/离线/);
   assert.doesNotMatch(text(p),/导入阵码|分享布阵|连接好友/);
   assert.equal(svc.writes+svc.reads+svc.profiles,0);
@@ -71,7 +71,7 @@ function fake(){
 }
 test('从好友页登录自动建档与保存，可奉茶寄阵，退出后停止保存并隐藏好友',async()=>{
   const svc=fake(),storage={[key]:JSON.stringify(team())},p=ui(storage,undefined,0,svc);
-  p.click('#nav-party');act(p,'open');await flush();act(p,'login');await flush();
+  p.click('#nav-journey');act(p,'open');await flush();act(p,'login');await flush();
   assert.match(text(p),/PAAA/);assert.doesNotMatch(text(p),/开通玩家好友/);
   assert.equal(svc.writes,1);assert.equal(JSON.parse(storage[key+'.cloud.v1']).uid,'first');
   p.click('[data-a="close"]');p.step(960001);
@@ -86,7 +86,7 @@ test('从好友页登录自动建档与保存，可奉茶寄阵，退出后停�
 test('退出后迟到的读取不回填前一个账号的名帖',async()=>{
   const svc=fake(),p=ui({[key]:JSON.stringify(team())},undefined,0,svc);
   let finish;svc.api.self=()=>new Promise(res=>{finish=res});
-  p.click('#nav-party');act(p,'open');await flush();act(p,'login');await flush();
+  p.click('#nav-journey');act(p,'open');await flush();act(p,'login');await flush();
   svc.auth(null);
   finish({code:'PAAABBBB',card:{name:'旧玩家'}});await flush();
   assert.doesNotMatch(text(p),/旧玩家|PAAA/);assert.match(text(p),/Google 登录/);
@@ -122,7 +122,7 @@ function known(auto,opts={}){
   return {svc,storage,tag,s,start:()=>ui(storage,undefined,0,svc)};
 }
 async function connect(p){
-  p.click('#nav-party');act(p,'open');await flush();
+  p.click('#nav-journey');act(p,'open');await flush();
 }
 test('每次打开游戏自动恢复账号，更新本机名帖并保留搜索权限，刷新好友不重复存档',async()=>{
   for(const auto of [false,true]){
@@ -193,4 +193,20 @@ test('未变化的名帖不提示更新，立即保存与定时保存均不重�
   p.click('[data-a=cloud-now]');await flush();assert.equal(svc.writes,2);
   p.click('[data-a=close]');p.step(900000);await flush();
   assert.equal(svc.writes,3);assert.equal(svc.calls.length,1);assert.equal(svc.profiles,1);
+});
+test('组队只展示自己的仙缘道友，万象好友沿用选定的世界首领，关闭后回到万象',async()=>{
+  const svc=fake(),s=team(),p=ui({[key]:JSON.stringify(s)},undefined,0,svc);
+  await flush();p.click('#nav-party');
+  assert.equal(p.document.querySelector('#sheet [data-a=player-open]'),null);
+  assert.doesNotMatch(p.document.getElementById('sheet').textContent,/玩家好友/);
+  assert.ok(p.document.querySelector('#sheet .yPartyTeam'));
+  p.click('page',4);p.click('worldList');p.click('pickWorld',2);
+  assert.equal(p.document.querySelector('#sheet [data-a=player-seek]').dataset.id,'2');
+  assert.ok(p.document.querySelector('#sheet [data-a=player-send]'));
+  p.click('#nav-journey');
+  assert.equal(p.document.querySelectorAll('#sheet .hubTop [data-a=player-open]').length,1);
+  act(p,'open');assert.match(text(p),/玩家好友无法组队/);
+  act(p,'login');await flush();act(p,'seek');assert.match(text(p),/Q1-2/);
+  p.click('#popup .cross');assert.equal(p.document.querySelector('#sheet h2').textContent,'万象');
+  assert.deepEqual(p.state().bonds.party,s.bonds.party);assert.equal(p.state().bonds.raid,null);
 });

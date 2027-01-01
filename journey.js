@@ -65,7 +65,7 @@ window.YunJourney=function({G,wild,read,loadAtlas,save,redraw,person,shortcuts=(
   }
   function hub(){
     const s=read(),a=s.paths,{hatch,egg,ready}=pending(),eggs=sum(a.eggs);
-    const {social,mail,study}=shortcuts();
+    const {social,players,mail,study}=shortcuts();
     const rock=X.quarry.status(s);
     const stoneHint=rock.pending?'继续开石':!rock.realm?'筑基期开放':'四石选一';
     const petHint=hatch>=0?'待选天赋':egg>=0?'可孵化':eggs?'灵卵 × '+n(eggs):'';
@@ -74,6 +74,7 @@ window.YunJourney=function({G,wild,read,loadAtlas,save,redraw,person,shortcuts=(
     const card=(i,image,hint='',waiting=!!hint)=>go(i,image+info(views[i][0],hint),'jTile'+(waiting?' waiting':''));
     return `<div class="hubTop" role="group" aria-label="常用功能">
       ${social?portal('bonds',icon(0),'仙缘',mail?'有传书':'访道友'):''}
+      ${players?portal('player-open',icon(3),'好友','访玩家'):''}
       ${portal('sect',icon(7),'宗门',s.sect<0?'去拜师':'看师门')}
       ${portal('spells',icon(15),'功法',study?'可学习':'配招式')}
     </div>

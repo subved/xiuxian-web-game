@@ -296,7 +296,8 @@ test('洞府设置展示与发布版本一致的摘要，更新按版本倒序�
   const versions=records.map(note=>note.querySelector('span').textContent);
   assert.equal(new Set(versions).size,versions.length);
   assert.deepEqual(versions,[...versions].sort((a,b)=>b.localeCompare(a,'en',{numeric:true})));
-  assert.match(current.textContent,/八件基础神装.*逐风剑.*玄霜袍.*听泉佩.*惊鸿戒.*总掉率不变.*1\/8/s);
+  assert.match(current.textContent,/好友移至万象.*好友.*玩家好友无法组队.*分享布阵/s);
+  assert.match(records[versions.indexOf('V20.187')].textContent,/八件基础神装.*逐风剑.*玄霜袍.*听泉佩.*惊鸿戒.*总掉率不变.*1\/8/s);
   assert.match(records[versions.indexOf('V20.186')].textContent,/15 分钟.*登录时自动保存.*突破大境界.*获得神装.*立即保存.*有变化才更新/s);
   assert.match(records[versions.indexOf('V20.185')].textContent,/Google 登录与在线模式.*自动保存云存档.*更新名帖.*核对.*离线游玩/s);
   assert.match(records[versions.indexOf('V20.184')].textContent,/登录更新名帖.*刷新列表.*云存档自动同步.*不会覆盖云端/s);

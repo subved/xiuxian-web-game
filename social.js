@@ -101,7 +101,7 @@ function create({G,read,auth,popup,close,btn,safe,notify,save,visible,wallPendin
     if(!auth)return hint('离线游玩中。请打开正式版并使用 Google 登录好友。');
     if(status==='idle'||status==='load'||working)return hint('正在检查登录状态…');
     if(status==='error')return bar(action('retry','重试',0,true),uid?action('logout','退出登录'):'');
-    if(!uid)return '<div class="plScene"><b>离线 · 玩家好友</b><p>登录后即可互访洞府、奉茶传阵。</p></div>'+
+    if(!uid)return '<div class="plScene"><b>离线 · 玩家好友</b><p>登录后可互访洞府、奉茶传阵。玩家好友无法组队。</p></div>'+
       hint('Google 登录后自动保存云存档，生成好友码并更新名帖。持码可查道号、形象、境界和宗门，可在「我的名帖」关闭搜索与申请。')+
       bar(action('login','使用 Google 登录',0,true));
     return hint('在线 · 请先核对本机和云端角色，再更新名帖。')+bar(action('cloud','核对存档',0,true),action('logout','退出登录'));
@@ -124,7 +124,7 @@ function create({G,read,auth,popup,close,btn,safe,notify,save,visible,wallPendin
       return card(c,rowText(r),action(pick?'pick':'visit',pick?'选择':pending(r)?'处理':'拜访',i));
     }).join('')||hint(pick?'暂无好友，可先复制阵码。':tab?'暂时没有申请。':'把好友码分享给朋友，或输入对方的好友码。');
     if(count>1)body+=bar(action('prev','上一页',0,false,!page),'<span>'+(page+1)+' / '+count+'</span>',action('next','下一页',0,false,page===count-1));
-    if(!pick)body+=hint('刷新可查看好友最新名帖和来信。');
+    if(!pick)body+=hint('刷新可查看最新名帖和来信。玩家好友可传阵，不能加入出战阵容。');
     return body;
   }
   function detail(r){

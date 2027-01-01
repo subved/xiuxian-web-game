@@ -405,7 +405,7 @@ function mountViews(){
   const cultivate=event=>FX?.cultivate?.(event);
   jadeAlbum=window.YunStoneCollection?.create({G,read:()=>s,btn,n,popup,notify,save,fxPrefs,visual:(...args)=>FX?.journey(...args)});
   W=window.YunWildUI?.({G,read:()=>s,panel,btn,gearIcon,beast,popup,close,notify,safe,n,short,duration,travelScene});
-  J=window.YunJourney({G,fxPrefs,loadAtlas,save,person:i=>Y?.atlasPerson(i),redraw:()=>{if(view==='journey'){drawHUD();drawSheet()}},wild:W,read:()=>s,shortcuts:()=>({social:!!Y,mail:Y?.unread()||0,study:canStudy()}),panel,btn,chip,icon,beast,openView,popup,close,notify,detail,duration,n,short,zoneInfo,visual:(...args)=>FX?.journey(...args)});
+  J=window.YunJourney({G,fxPrefs,loadAtlas,save,person:i=>Y?.atlasPerson(i),redraw:()=>{if(view==='journey'){drawHUD();drawSheet()}},wild:W,read:()=>s,shortcuts:()=>({social:!!Y,players:!!social,mail:Y?.unread()||0,study:canStudy()}),panel,btn,chip,icon,beast,openView,popup,close,notify,detail,duration,n,short,zoneInfo,visual:(...args)=>FX?.journey(...args)});
   dan=window.YunAlchemy({G,fxPrefs,cultivate,read:()=>s,tab:()=>pillTab,tabs:J.tabs,btn,chip,panel,n,put,duration,total:pillCount,paceHint,notify,popup,close,
     confirming:()=>modal==='danBatch'&&el.open,reward:id=>FX?.reward('craft',id),visual:(...args)=>FX?.journey(...args),
     active:()=>view==='pills'&&!document.hidden&&!paused&&!blocked&&!mounting&&!replayQueue.length&&!el.open&&!$('rite')?.open,
@@ -2399,6 +2399,7 @@ function loadoutMessage(text){
 function act(a,id,target){
   if(!browse.has(a))gearHint=null;
   if(a.startsWith('jade-'))return jadeAlbum?.handle(a.slice(5),id);
+  if(a==='player-open')return social?.handle('open',Y?.formationBoss()??G.Bonds.worldIds[0]);
   if(a.startsWith('player-'))return social?.handle(a.slice(7),id,target);
   if(a.startsWith('cloud-'))return cloud?.handle(a.slice(6),id);
   if(a.startsWith('y-'))return Y?.handle(a.slice(2),id,target);

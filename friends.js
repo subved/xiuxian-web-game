@@ -916,8 +916,9 @@ function create({G,read,travelPanel,travelScene,markSection,allyNeeds,btn,popup,
     return act(hero?'hero':'partyMember',thumb(id)+'<span>'+name+'</span>'+
       (state&&state!=='ready'?'<i class="dot" aria-label="'+allyLabels[state]+'"></i>':''),id,'yPartySlot');
   }
+  const formationBoss=()=>worldFight()?.target??worldSelection();
   function partyHub(){
-    const s=read(),b=data(),m=b.raid,h=B.huntInfo(s),boss=worldFight()?.target??worldSelection();
+    const s=read(),b=data(),m=b.raid,h=B.huntInfo(s),boss=formationBoss();
     const siege=wall?.status()??{subtitle:'暂未开放',weekName:''};
     const roster=[-1,...Array.from({length:B.raidFormat.max-1},(_,i)=>b.party[i])];
     const status=m?(m.status?'report':'live'):'';
@@ -940,7 +941,7 @@ function create({G,read,travelPanel,travelScene,markSection,allyNeeds,btn,popup,
     add('star','七宿悬赏',(huntTarget===h.id?'今日':'上次')+' · '+B.stars[huntTarget].name,s.lv<9?'筑基期开启':hunt,starArt(huntTarget),'y-starHunt',8,star,canClaim());
     if(s.paths.floor===81)add('tower','通天塔 · 每周变阵','','已登顶','',tower?'y-returnFight':'x-go',8,tower);
     return '<section class="yParty">'+
-      heading('出战阵容'+allyCounter(),'<div class="plLinks">'+btn('player-open','玩家好友','yBtn plDoor',boss)+act('page','调整阵容 ›',3,'yPartyTeam')+'</div>')+
+      heading('出战阵容'+allyCounter(),act('page','调整阵容 ›',3,'yPartyTeam'))+
       '<div class="yPartyLineup">'+roster.map(id=>partySlot(s,id)).join('')+'</div>'+
       (m&&!world&&!star&&!tower?resume():'')+
       '<div class="yPartyCards">'+cards.join('')+'</div></section>';
@@ -2720,7 +2721,7 @@ function create({G,read,travelPanel,travelScene,markSection,allyNeeds,btn,popup,
   }
   const wall=root.YunWallUI?.({G,raidShell,read,btn,notify,safe,n,save,fxPrefs,wallAudio,thumb,team:()=>nav(3),hub:()=>nav(9),
     resume:()=>nav(7),refresh:(reset=false)=>{changed=true;draw(reset)},active:()=>page===10&&active()});
-  return {unread,start,home,worldHome,watchingWorld,iconKey,atlasPerson,atlasInteract,handle,draw,leave,pulse,bamboo,showArrival,showAllyBreakthrough,wallPending,watchingDuo:()=>page===11&&duo?.presenting(),watchingWall:()=>page===10&&wall?.presenting()};
+  return {unread,start,home,worldHome,formationBoss,watchingWorld,iconKey,atlasPerson,atlasInteract,handle,draw,leave,pulse,bamboo,showArrival,showAllyBreakthrough,wallPending,watchingDuo:()=>page===11&&duo?.presenting(),watchingWall:()=>page===10&&wall?.presenting()};
 }
 root.YunFriends={create};
 })(window);
