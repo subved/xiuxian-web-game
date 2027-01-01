@@ -513,3 +513,50 @@ body[data-motion=off] #liveArena .health i{transition:none}
 }
 .newHatch,.adoptedPet{animation:petChoice .45s ease-out both}
 @keyframes petChoice{from{box-shadow:inset 0 0 0 1px #f6c870;transform:translateY(3px)}38%{box-shadow:inset 0 0 25px #f9d2858a}to{transform:none}}
+
+/* 锻造炉。蓄力时不显示结果，移动端按可视高度缩放。 */
+.temperShow[open]{--fire:#79eedb;position:fixed;inset:0;display:grid;place-items:center;width:100vw;height:100vh;height:100dvh;max-width:none;max-height:none;margin:0;padding:0;border:none;border-radius:0;box-shadow:none;overflow:auto;overscroll-behavior:contain;color:#ebefe3;text-align:center;background:radial-gradient(ellipse at 50% 45%,#133943 0,#081e2a 49%,#050f1b 100%);font-size:clamp(14px,3.9vw,17px);animation:none}
+.temperShow::backdrop{background:#05131c}
+.temperShow.temperWon{--fire:#ffe395}
+.temperShow.temperLost{--fire:#ffa17d;background:radial-gradient(ellipse at 50% 45%,#422830,#171c28 49%,#080f19)}
+.temperBody{display:flex;flex-direction:column;align-items:center;justify-content:center;width:min(100%,520px);padding:10px 0;box-sizing:border-box}
+.temperHeader{display:grid;gap:4px;justify-items:center;line-height:1.3;font-family:var(--serif)}
+.temperHeader small{display:flex;align-items:center;gap:16px;color:#d9b97b;letter-spacing:.25em}
+.temperHeader small:before,.temperHeader small:after{content:"";width:64px;height:1px;background:linear-gradient(90deg,transparent,#bf9f62)}
+.temperHeader small:after{transform:scaleX(-1)}
+.temperHeader b{font-size:1.24em;letter-spacing:.06em;color:#fff7dd}
+.temperHeader span{font:600 1em/1.35 var(--serif);color:var(--fire)}
+.temperStage{position:relative;width:min(100%,50vh,460px);width:min(100%,max(156px,100dvh - 334px),460px);aspect-ratio:400/390;flex:none}
+.temperStage canvas{display:block;width:100%;height:100%}
+.temperItem{position:absolute;inset:0;display:grid;place-items:center;pointer-events:none}
+.temperItem :is(.sprite,.sigil){width:34%;height:auto;margin-top:-4%;border-radius:50%;filter:drop-shadow(0 0 13px var(--fire))}
+.temperWon .temperItem{filter:brightness(1.3)}
+.temperLost .temperItem{filter:grayscale(.66) brightness(.78)}
+.temperText{min-height:9.9em;display:grid;align-items:center;align-self:stretch;padding:0 10px;justify-items:center}
+.temperHeating{color:var(--fire);font:600 1.3em/1.6 var(--serif);letter-spacing:.18em;width:min(76%,262px);transform:translateY(-.5em)}
+.temperHeating div{height:3px;margin-top:14px;background:#234a51}
+.temperHeating i{display:block;height:100%;background:var(--fire);box-shadow:0 0 10px var(--fire);transform-origin:left;animation:temperFill 1.56s ease-in-out both}
+.temperMessage{width:100%;line-height:1.5;color:#d6ded8;font-size:.93em;animation:temperResolve .35s ease-out both}
+.temperMessage strong{display:flex;align-items:center;justify-content:center;gap:10px;font:700 1.95em/1.3 var(--serif);letter-spacing:.16em;text-indent:.16em;color:var(--fire);text-shadow:0 1px 16px #ffd59852}
+.temperMessage.forgeMiss strong{text-shadow:0 1px 14px #ef592d89}
+.temperMessage :is(.forgeSeal,.forgeGain,.forgeRank){font-size:1em;line-height:1.38;margin:3px auto}
+.temperMessage .forgeRank b{font-size:1.27em}
+.temperMessage .forgePower{display:block;margin:2px 0}
+.temperBody>button{border:1px solid #b99b64;border-radius:6px;background:#102732;color:#f3dcb1;font:500 1em var(--serif);letter-spacing:.08em;min-width:138px;min-height:42px;margin-top:8px;padding:5px 16px}
+.temperBody>button:active{background:#38565b}
+.forgeProgress{flex-wrap:wrap;gap:7px 9px}
+.forgeProgress span{flex:0 0 100%;line-height:1.35;font-size:.95em}
+.forgeProgress i{width:8px;height:8px}
+@keyframes temperFill{from{transform:scaleX(0)}to{transform:scaleX(1)}}
+@keyframes temperResolve{0%{transform:scale(1.22);opacity:.1}60%{transform:scale(.96)}100%{transform:scale(1);opacity:1}}
+@media(max-height:590px){
+ .temperShow[open]{font-size:14px}
+ .temperHeader small{display:none}
+ .temperText{min-height:9.2em}
+ .temperStage{width:min(90vw,max(150px,100dvh - 268px))}
+}
+@media(max-height:465px) and (min-width:540px){
+ .temperBody{width:min(100%,800px);display:grid;grid-template-columns:42% 58%;grid-template-rows:auto auto auto;justify-items:center}
+ .temperStage{grid-area:1/1/4/2;width:min(100%,88dvh)}
+ .temperHeader,.temperText,.temperBody>button{grid-column:2}
+}

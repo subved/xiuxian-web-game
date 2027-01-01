@@ -153,7 +153,7 @@ test('行囊详情直达选中装备，灵纹属性、洗练和套装加成均�
   const item=s.equip[1];item.mark=1;
   const {click,use,tab,get,text,state}=open(s);
   click('#nav-bag');use('detail',item.id);use('forgeTraits',item.id,'#popup');
-  use('pickTrait',0,'#popup');assert.equal(state().equip[1].attune,0);assert.equal(state().paths.iron,x.iron);
+  use('pickTrait',0,'#popup');use('applyTrait',item.id,'#popup');assert.equal(state().equip[1].attune,0);assert.equal(state().paths.iron,x.iron-10);
   assert.match(get('#popup .forgeTrait').textContent,/锋锐 · 攻击 \+2%/);
   use('x-tune',item.id,'#popup');
   assert.equal(tab(),'装备洗练');assert.match(text(),/青竹袍/);

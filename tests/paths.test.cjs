@@ -126,7 +126,7 @@ test('领取法宝后可切换，吞噬保留高分、锁定、锁词条、神�
   s.lv=36;s.clears[3]=5;for(const id of [0,1,2])pet(s,id);
   X.act(s,'claimTreasure',3);X.act(s,'bind',3);assert.equal(x.artifact,3);
   const list=[0,1,2,3,4].map(q=>G.makeGear(s,0,0,q,half));s.bag=list.slice();
-  list[1].locked=true;list[2].mark=1;
+  list[1].locked=true;list[2].mark=1;x.iron=10;
   X.gearAction(s,list[2],'attune',0);assert.equal(list[2].attune,0);assert.ok(list[2].locked);
   X.gearAction(s,list[3],'pin',0);
   s.equip[1]=G.makeGear(s,0,1,0,half);G.keep(s,G.makeRelic(s,7,3,half));
@@ -213,7 +213,7 @@ test('十境的首领和小怪都只掉基础神装，旧铸造指令不扣材�
   assert.deepEqual(s,before);assert.equal(G.legend,undefined);assert.equal(X.legendRecipe,undefined);
 });
 
-test('锁词条洗练保留原位，重铸按标价扣除，升纹后可免费切换属性并保留锁定',()=>{
+test('锁词条洗练保留原位，重铸按标价扣除，升纹后可花费玄铁切换属性并保留锁定',()=>{
   const s=hero(),x=s.paths,g=G.makeGear(s,2,1,3,low);
   s.bag.push(g);x.sand=18;x.iron=40;s.stones=800;
   const pinned=g.mods[1];
@@ -233,7 +233,7 @@ test('锁词条洗练保留原位，重铸按标价扣除，升纹后可免费�
   X.gearAction(s,g,'attune',1);assert.equal(g.attune,1);
   assert.ok(g.locked);assert.equal(G.recycle(s,[g.id]),0);
   X.gearAction(s,g,'attune',3);assert.equal(g.attune,undefined);
-  assert.deepEqual([s.stones,x.iron,x.runes],cost);assert.equal(G.toggleLock(s,g.id),'');reload(s);
+  assert.deepEqual([s.stones,x.iron,x.runes],[cost[0],cost[1]-100,cost[2]]);assert.equal(G.toggleLock(s,g.id),'');reload(s);
 });
 
 test('两件和四件套装与灵纹属性在穿脱时实时计算',()=>{

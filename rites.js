@@ -99,6 +99,183 @@ function paint(g,w,h,p,k,female,slot){
   halo(g,x,y,r*1.67,hue,.64*impact);
   if(p>.54){g.save();g.globalAlpha=clip((1-p)*2);circle(g,x,y,r*(p-.54)*4.5,hue,2);g.restore()}
 }
+// 400 × 390 stage shared by equipment and the free sound-panel previews.
+// Time and particle indices are the only inputs to motion. Never use gameplay RNG.
+function paintForge(g,ms,after,win,sword=true,eco=false,shake=true){
+  const done=after>=0,p=clip(ms/1560),t=Math.max(0,after)/1000,u=ms/1000;
+  const strength=done?0:p*p,flash=done?Math.exp(-t*6):0;
+  const hue=!done?'#69ebe0':win?'#ffd579':'#ff8960';
+  function polygon(points,fill,stroke,width=1){
+    g.beginPath();
+    for(let i=0;i<points.length;i+=2)g.lineTo(points[i],points[i+1]);
+    g.closePath();g.fillStyle=fill;g.fill();
+    if(stroke){g.strokeStyle=stroke;g.lineWidth=width;g.stroke()}
+  }
+  function metal(x,y,w,h,stops){
+    const grad=g.createLinearGradient(x,y,w,h);
+    stops.forEach((color,i)=>grad.addColorStop(i/(stops.length-1),color));return grad;
+  }
+  function glow(x,y,r,tint,opacity){
+    g.save();g.globalAlpha*=clip(opacity);
+    const fill=g.createRadialGradient(x,y,0,x,y,r);
+    fill.addColorStop(0,tint);fill.addColorStop(1,tint+'00');g.fillStyle=fill;
+    g.fillRect(x-r,y-r,2*r,2*r);g.restore();
+  }
+  function arc(r,color,w=1,a=0,b=tau){
+    g.beginPath();g.strokeStyle=color;g.lineWidth=w;g.arc(0,0,r,a,b);g.stroke();
+  }
+  function stroke(x,y,X,Y,c,w=1){
+    g.beginPath();g.moveTo(x,y);g.lineTo(X,Y);g.strokeStyle=c;g.lineWidth=w;g.stroke();
+  }
+  g.save();g.clearRect(0,0,400,390);
+  g.translate(200,188);
+  glow(0,0,206,done&&!win?'#8e3720':'#006164',.68);
+  glow(0,0,148,hue,.12+.25*strength+.5*flash);
+  g.save();
+  // Broken mountain ridges and a receding pool of light.
+  for(let row=0;row<3;row++){
+    const ridge=[-200,202];
+    for(let x=-200;x<=200;x+=4){
+      const y=145+row*23-Math.abs(x)*.35+12*sin(x*.057+row*5)+4*cos(x*.14+row)+3*sin(x*1.38);
+      ridge.push(x,y);
+    }
+    polygon([...ridge,200,202],metal(0,90,0,202,[['#31505a','#213e49','#112a39'][row]+'9a','#081b2900']));
+  }
+  g.translate(0,151);g.scale(1,.159);
+  glow(0,0,181,hue,.39);
+  for(let i=0;i<4;i++)arc(72+26*i,i%2?hue+'75':'#ffdd9980',i===2?3:1);
+  g.restore();
+  g.save();g.rotate(-.18*u);
+  const crack=done&&!win?1-Math.exp(-5*t):0;
+  for(let k=0;k<12;k++){
+    g.save();g.rotate(tau*k/12);
+    g.translate(crack*(12+k%5*7),crack*(k%3-1)*19);g.rotate(crack*.07*(k%5-2));
+    g.globalAlpha=1-.91*crack;
+    arc(158,'#d7b5839f',1,-.251,.251);arc(154,'#ebc28580',.6,-.25,.25);
+    arc(136,hue+'91',1,-.216,.216);
+    for(let i=-4;i<=4;i++){
+      g.save();g.rotate(i*.05236);
+      stroke(146-(i===0?9:Math.abs(i)%3===0?4:0),0,151,0,'#edda9b',i===0?2:1);
+      g.restore();
+    }
+    polygon([153,0,161,-4,171,0,161,4],k%3?'#19464a':'#f5d084','#edc58a');
+    g.restore();
+  }
+  g.restore();
+  g.save();g.rotate(.55*u+.9*p*p*p);
+  g.globalAlpha=.66*(1-crack);
+  for(let k=0;k<8;k++){
+    g.rotate(PI/4);arc(122,hue,1.8,-.30,.30);
+    stroke(120,0,85,85,hue+'99');
+    polygon([107,0,119,-6,131,0,119,6],'#102c37','#efd28e');
+    polygon([114,0,119,-2,124,0,119,2],hue);
+  }
+  arc(102,hue+'80',.6);g.restore();
+  if(!done){
+    g.save();g.rotate(-PI/2);
+    arc(164,'#f8d78c',2,0,p*tau);glow(cos(p*tau)*164,sin(p*tau)*164,12,'#ffe69d',1);
+    g.restore();
+  }
+  g.save();g.globalCompositeOperation='lighter';
+  for(let j=0;j<(eco?14:54);j++){
+    const a=j*2.4+.19*u,b=(u*(.23+.05*(j%5))+j*.618)%1;
+    const x=sin(a)*186,y=169-b*336;
+    g.globalAlpha=.62*sin(b*PI);
+    stroke(x,y,x+1.1,y-1.6-(j%6),j%3?hue:'#ffdc86',j%5===0?2:1);
+  }
+  g.globalAlpha=1;
+  if(!done){
+    for(let k=0;k<4;k++){
+      g.rotate(PI/2);const a=u*2.35+p*p*4;
+      for(let j=0;j<19;j++){
+        const angle=a-j*.05,r=117-87*p+j;
+        g.globalAlpha=(1-j/19)*(.34+.61*p);
+        arc(r,k%2?hue:'#ffe8aa',1.6,angle-.07,angle+.04);
+        if(!j)glow(cos(angle)*r,sin(angle)*r,15,hue,.82);
+      }
+    }
+    g.globalAlpha=1;
+    glow(0,0,67,hue,strength);
+  }else{
+    g.globalAlpha=1;
+    if(win){
+      for(let j=0;j<16;j++){
+        g.save();g.rotate(j*PI/8+.23*t);
+        g.globalAlpha=(.8*flash+.09)*(.75+.24*sin(j*51));
+        polygon([-3,0,-12,180+j%3*40,15,220,3,0],metal(0,0,0,220,['#ffeda7','#ffc84a00']));g.restore();
+      }
+      g.fillStyle=metal(-65,0,65,0,['#ffaa1500','#ffcc6760','#ffffee','#ffcc6760','#ffaa1500']);
+      g.globalAlpha=clip(1-t*1.55);g.fillRect(-65,-188,130,367);g.globalAlpha=1;
+    }else{
+      for(let i=0;i<9;i++){
+        g.save();g.rotate(i*2.4);
+        g.globalAlpha=clip(1-t*.99);
+        const v=18*(i%3-1);
+        polygon([3,32,14+v,68,9+v,78,24+v,105,19+v,116,37+v,157,16+v,116,20+v,105,5+v,78,11+v,68],hue);
+        g.restore();
+      }
+    }
+    g.globalAlpha=clip(1-t*1.5);
+    arc(40+149*(1-Math.exp(-6*t)),hue,4*flash+1);
+    g.globalAlpha=1;
+    for(let j=0;j<(eco?18:76);j++){
+      const a=j*2.39996,r=(1-Math.exp(-t*3.8))*(75+(j*103)%168);
+      const x=cos(a)*r,y=sin(a)*r+(win?-42*t:123*t*t);
+      g.globalAlpha=clip(1.2-t*(.8+j%8*.12));
+      stroke(x,y,x-16*cos(a)*flash*3,y-16*sin(a)*flash*3+(win?7:-7),j%3?hue:'#fff6b3',1.2+j%3*.65);
+    }
+  }
+  g.restore();
+  // The sword builds tension, recoils at the strike and settles. The tassel
+  // trails the hilt independently. Other slots use the equipped item's sprite.
+  const kick=done?Math.exp(-t*6)*sin(t*20):0;
+  const dx=shake?(strength*(sin(108*u)*5+sin(53*u)*2)+kick*(win?1:9)):0;
+  const dy=done?(win?-12+10*Math.exp(-t*7)-10*kick:34*clip(t*2.7)+kick*13):7*cos(p*PI)+strength*2*cos(86*u);
+  const tilt=(shake?strength*.043*sin(94*u):0)+(done&&!win?-.39*clip(t*3.1)+.12*kick:0);
+  g.save();g.translate(dx,dy);g.rotate(tilt);
+  const k=done&&win?1.04+kick*.08:1;g.scale(k,k);
+  if(sword){
+    const gold=metal(-22,0,22,0,['#996336','#ffdb87','#fff4bb','#bc793b','#ffde8a']);
+    const blade=metal(0,-134,0,42,done&&win?['#ffffff','#fff7a6','#f2a236','#865027']:['#ffffff','#b7ffff','#51c7c6','#226085']);
+    const dark=done&&win?'#ce751b':'#175564';
+    g.lineJoin='round';
+    g.save();g.translate(0,113);g.rotate(-.48+.17*sin(4*u)-.25*tilt);
+    stroke(0,0,0,13,'#eda441',2);
+    for(let i=-3;i<=3;i++)stroke(0,10,i*1.35+sin(i+u)*1.6,31+cos(i*1.8)*4,i%2?'#c63828':'#ff7050',1.4);
+    stroke(-3,13,3,13,'#ffcf78',3);g.restore();
+    g.shadowColor=hue;g.shadowBlur=eco?0:8+strength*18+flash*12;
+    polygon([0,-136,10,-102,12,32,16,47,-16,47,-12,32,-10,-102],blade,'#fff9d6',1.7);
+    g.shadowBlur=0;
+    polygon([0,-132,8,-100,9,34,0,47],dark);
+    polygon([0,-132,-8,-100,-9,32,0,45],'#ffffff84');
+    polygon([0,-108,4,-86,3,3,0,32,-3,3,-4,-86],blade,'#fffad1',.8);
+    for(let i=0;i<3;i++)polygon([0,-33+11*i,-2,-29+11*i,0,-25+11*i,2,-29+11*i],dark);
+    polygon([-6,49,6,49,5,103,-5,103],'#103839','#efbd70',1.7);
+    for(let i=0;i<7;i++)stroke(-4,60+i*6,4,65+i*6,'#deae60',1.7);
+    for(const side of [-1,1]){
+      g.save();g.scale(side,1);
+      polygon([0,14,12,39,25,36,42,25,35,43,22,50,34,52,28,57,11,53,0,62],gold,'#ffe49c',1.25);
+      polygon([7,39,19,44,35,34,27,45,16,47,9,46],dark);
+      polygon([0,22,9,40,4,49,0,53],'#955521');
+      polygon([0,101,8,98,12,108,0,118],gold,'#ffe1a1');
+      g.restore();
+    }
+    for(const [y,w] of [[45,10],[108,5]]){
+      polygon([0,y-w*1.5,w,y,0,y+w*1.5,-w,y],'#033c47','#ffe0a0',2);
+      polygon([0,y-w,w*.57,y,0,y+w,-w*.57,y],hue);
+      glow(0,y,w*1.8,hue,.45);
+    }
+    if(!done||win){
+      const y=-134+186*((u*1.6)%1);
+      polygon([-24,y,0,y-2,24,y,0,y+2],'#ffffec');
+      glow(0,y,14,'#fff7c9',.9);
+    }
+  }
+  g.restore();
+  if(done){glow(0,0,176,hue,flash);glow(0,0,85,'#fffbe8',flash*.92)}
+  g.restore();
+  return {dx,dy,tilt,k};
+}
 function create({read,sound,icon,pet}){
   const stage=document.getElementById('rite');
   let run=0,showing=-1,finished=0;
@@ -229,9 +406,80 @@ function create({read,sound,icon,pet}){
     const plain=read().reduced||read().settings.eco;
     cultivate({cue:plain&&data.rare?'gem':cue,second,delay});
   }
+  let visibleForge=null;
+  function cancelForge(){visibleForge?.close()}
+  function forgeSequence(data,reveal){
+    const {settings:o,reduced,paused}=read();
+    if(reduced||paused||document.hidden||stage.open||!root.requestAnimationFrame)return false;
+    cancelForge();
+    const box=document.createElement('dialog');
+    if(!box.showModal)return false;
+    const sword=data.slot===0,eco=o.eco||!o.quality;
+    box.className='temperShow';
+    box.setAttribute('aria-label','装备强化');
+    box.innerHTML=`<div class="temperBody"><div class="temperHeader">
+      <small>锻 造 炉</small><b></b><span>+${data.attempt-1}　→　+${data.attempt}</span></div>
+      <div class="temperStage" aria-hidden="true"><canvas></canvas>${sword?'':'<div class="temperItem">'+data.picture+'</div>'}</div>
+      <div class="temperText" role="status" aria-live="polite">
+        <div class="temperHeating">正在强化<div><i></i></div></div></div>
+      <button type="button">跳过演出</button></div>`;
+    box.querySelector('.temperHeader b').textContent=data.oldName||data.name;
+    const canvas=box.querySelector('canvas'),face=box.querySelector('.temperItem');
+    const ratio=eco?1:Math.min(root.devicePixelRatio||1,2);
+    canvas.width=400*ratio;canvas.height=390*ratio;
+    const ctx=canvas.getContext('2d');
+    if(!ctx)return false;
+    ctx.scale(ratio,ratio);
+    const message=box.querySelector('.temperText'),button=box.querySelector('button');
+    let frame=0,strike=0,timer=0,started=performance.now(),hit=null,last=-100;
+    const session={close(){
+      if(visibleForge!==session)return;
+      visibleForge=null;
+      if(hit===null)cancelCue();
+      clearTimeout(strike);clearTimeout(timer);root.cancelAnimationFrame?.(frame);
+      document.removeEventListener('visibilitychange',hidden);
+      if(box.open)box.close();
+      box.remove();
+    }};
+    function hidden(){if(document.hidden)session.close()}
+    function result(){
+      if(visibleForge!==session||hit!==null)return;
+      if(document.hidden||!box.open){session.close();return}
+      hit=performance.now();last=-100;clearTimeout(strike);
+      box.classList.add(data.success?'temperWon':'temperLost');
+      message.textContent='';
+      const area=document.createElement('div');message.append(area);
+      button.textContent='收起';
+      timer=setTimeout(session.close,data.success&&!data.seal&&!data.pity?1850:2450);
+      reveal(area);
+    }
+    function draw(now){
+      if(visibleForge!==session)return;
+      if(now-last>=(eco?49:15)){
+        const pose=paintForge(ctx,Math.max(0,now-started),hit===null?-1:Math.max(0,now-hit),data.success,sword,eco,o.shake);
+        if(face)face.style.transform='translate('+pose.dx*.25+'%,'+pose.dy*.2564+'%) rotate('+pose.tilt+'rad) scale('+pose.k+')';
+        last=now;
+      }
+      if(hit===null||now-hit<1550)frame=root.requestAnimationFrame(draw);
+    }
+    button.addEventListener('click',evt=>{
+      evt.stopPropagation();
+      if(hit===null)result();else session.close();
+    });
+    box.addEventListener('cancel',evt=>{evt.preventDefault();session.close()});
+    box.addEventListener('close',session.close);
+    box.addEventListener('keydown',evt=>{if(evt.repeat)evt.preventDefault();evt.stopPropagation()});
+    document.addEventListener('visibilitychange',hidden);
+    visibleForge=session;document.body.append(box);
+    box.showModal();
+    cultivate({cue:'forge',second:'ironKnock',delay:.78,volume:.45});
+    strike=setTimeout(result,1560);
+    frame=root.requestAnimationFrame(draw);
+    return true;
+  }
   // Both outcomes live in the same notice. Replacing it on a retry also
   // retires the old picture, level and any sparks still in flight.
-  function forgeResult(picture,success,{pity,ready,full,limit}={}){
+  function forgeResult(picture,success,{pity,ready,full,limit,staged}={}){
     const {settings:o,state,paused,reduced}=read();
     if(paused||document.hidden||stage.open)return;
     // Keep the hammer on the operation channel, including the guaranteed hit.
@@ -240,7 +488,7 @@ function create({read,sound,icon,pet}){
       delay:full ? .48 : pity ? .23 : ready ? .17 : .32});
     if(!state.quiet&&o.ui&&full&&!o.eco&&!reduced)sound.duck?.(.84);
     const note=document.getElementById('insideNote');
-    if(!note||reduced)return;
+    if(staged||!note||reduced)return;
     const badge=document.createElement('span');
     badge.className='forgeEmbers'+(success?' gilded':'')+(o.shake?' recoil':'');
     badge.setAttribute('aria-hidden','true');
@@ -352,7 +600,7 @@ function create({read,sound,icon,pet}){
     else if(k==='bind'||k==='deploy')sound.hit('dew');
     else sound.hit('tap','ui',.34);
   }
-  return {rite,notice,pulse,power,offline,journey,forgeResult,cultivate,cancelCue,end,active:()=>showing>=0};
+  return {rite,notice,pulse,power,offline,journey,forgeResult,forgeSequence,cancelForge,forging:()=>!!visibleForge,cultivate,cancelCue,end,active:()=>showing>=0};
 }
-root.YunRites={names,benefits,paint,create};
+root.YunRites={names,benefits,paint,paintForge,create};
 })(window);

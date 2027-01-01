@@ -184,7 +184,7 @@ test('强化直接获得各阶灵纹，无需铭刻；保留神通、灵纹方�
     assert.equal(g.mark,i+1);assert.equal(x.runes,remaining[i]);
     if(!i){
       const iron=x.iron;
-      assert.match(G.X.gearAction(s,g,'attune',0),/锋锐/);assert.equal(x.iron,iron);
+      assert.match(G.X.gearAction(s,g,'attune',0),/锋锐/);assert.equal(x.iron,iron-100);
     }
     assert.equal(g.attune,0);assert.equal(G.relicInfo(g),power);
     assert.equal(G.Temper.attune(g)[g.attune],[2,4,6,7,8,10][i]);

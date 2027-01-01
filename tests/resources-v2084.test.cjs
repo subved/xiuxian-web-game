@@ -58,7 +58,7 @@ test('旧宝石按装备转换，穿戴、行囊、神藏与配装编号保留�
   }
   assert.deepEqual(reload(t),t);
 });
-test('首通不解锁属性，获得灵纹后免费切换攻击、防御、暴击率，不更改当前战斗快照',()=>{
+test('首通不解锁属性，获得灵纹后消耗玄铁切换攻击、防御、暴击率，不更改当前战斗快照',()=>{
   const s=role(76);
   for(let slot=0;slot<4;slot++){
     const g=s.equip[slot]=G.makeGear(s,0,slot,1,half);
@@ -73,7 +73,7 @@ test('首通不解锁属性，获得灵纹后免费切换攻击、防御、暴�
     assert.deepEqual([bonus.atk-base.atk,bonus.def-base.def,bonus.crit-base.crit],
       [i===0?24:0,i===1?40:0,i===2?16:0]);
     assert.deepEqual(reload(s).run.fighter,snapshot);
-    assert.deepEqual(s.paths,before);assert.equal(s.stones,stones);
+    assert.deepEqual(s.paths,{...before,iron:before.iron-20*Math.min(i+1,3)});assert.equal(s.stones,stones);
   }
 });
 test('仙盟技能逐重消耗 226 残页，突破按道友当前境界计价，满级和余额不足不扣费',()=>{

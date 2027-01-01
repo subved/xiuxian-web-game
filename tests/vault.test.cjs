@@ -189,8 +189,8 @@ test('界面只保留四个共用格，神藏筛选、强化、灵纹、换装�
   click('#sheet .worn [data-a="detail"]');click('#popup [data-a="forge"]');
   assert.equal(state().equip[0].forge,1);assert.match(get('#popup h4').textContent,/太初剑/);
   const iron=state().paths.iron;
-  click('#popup [data-a="forgeTraits"]');click('#popup [data-a="pickTrait"]');
-  assert.equal(state().paths.iron,iron);click('#popup .cross');
+  click('#popup [data-a="forgeTraits"]');click('#popup [data-a="pickTrait"]');click('#popup [data-a="applyTrait"]');
+  assert.equal(state().paths.iron,iron-100);click('#popup .cross');
   assert.equal(state().equip[0].attune,0);
   click('#nav-bag');click('#sheet [data-a="detail"][data-id="'+ordinary.id+'"]');
   assert.match(get('#popup .compareGear').textContent,/太初剑/);click('#popup [data-a="equip"]');

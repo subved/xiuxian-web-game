@@ -247,6 +247,7 @@ function create(rewardDivisor=1){
     return Math.max(0,Math.min(furnaceCapacity(x.build[3]),material,limit));
   }
   const attunements=[['攻击','atk',6,'锋锐'],['防御','def',10,'坚壁'],['暴击率','crit',4,'会心']];
+  const attunePrices=Object.freeze([2,5,10,20,50,100]);
   const canAttune=(s,g)=>!!(g?.mark||g?.legacyAttune);
   function attuneEffect(id,g){
     const [label,,original]=attunements[id];
@@ -255,10 +256,12 @@ function create(rewardDivisor=1){
   }
   const attuneText=(id,g)=>id==null||id===3?'留空':attunements[id][3]+' · '+attuneEffect(id,g);
   function attuneQuote(s,g,id){
-    const current=(g.attune??3)===id;
-    const reason=!int(id,3)?'无效的灵纹属性':!canAttune(s,g)?'强化至 +5 或获得带灵纹的装备后可选':
-      current?(id===3?'当前已留空':'该属性已生效'):'';
-    return {cost:0,current,reason};
+    const current=(g?.attune??3)===id;
+    const cost=!g||current||id===3||!int(id,3)?0:attunePrices[g.q];
+    const reason=!g?'未找到这件装备':!int(id,3)?'无效的灵纹属性':!canAttune(s,g)?'强化至 +5 或获得带灵纹的装备后可选':
+      current?(id===3?'当前已留空':'该属性已生效'):
+      s.paths.iron<cost?'玄铁不足，还差 '+(cost-s.paths.iron)+' 份':'';
+    return {cost,current,reason};
   }
   const sets=[
     ['竹影','atk',5,'speed',10],['月魄','def',10,'hp',14],['灼日','atk',8,'crit',6],
@@ -838,12 +841,13 @@ function create(rewardDivisor=1){
       g.q++;g.mods=G.rollMods(g.q,rng);g.locked=true;return '重铸为'+G.qualities[g.q]+'，装备已锁定';
     }
     if(key==='attune'){
-      const {reason}=attuneQuote(s,g,i);
+      const {reason,cost}=attuneQuote(s,g,i);
       if(reason)return reason;
+      x.iron-=cost;
       if(i===3)delete g.attune;
       else g.attune=i;
       g.locked=true;
-      return i===3?'已清除灵纹属性':'已选择'+attuneText(i,g);
+      return i===3?'已清除灵纹属性':'已选择'+attuneText(i,g)+' · 消耗 '+cost+' 玄铁';
     }
     return '操作不可用';
   }
@@ -950,7 +954,7 @@ function create(rewardDivisor=1){
     feedXP,feedPreview,furnaceCapacity,nextFurnaceLevel,
     ...T.api,record,beginLegacy:T.begin,finishLegacy:T.finish,cauldronGuard,
     battlePills,pillGroups,pillGroup,pillBonus,activePill,attackPill,defensePill,goldPill,goldGuard,activatePill,restoreBattlePills,
-    shop,sectQuote,sectTrade,migrateResources,medicines,basicHerbs,fires,grades,alchemyRank,brewOdds,brewQuote,brewBatch,medicineStop,drink,reserves,targets,autoYield,attunements,attuneQuote,canAttune,attuneEffect,attuneText,sets,bossGear,bossRecipe,oreTrade,smithIron,towerMods,maxFloor,names,scenery,dress,validCollection,setCounts,resonantSet,setGift,schoolsBySet,add,petNeed,feedCost,canFeed,buildCost,
+    shop,sectQuote,sectTrade,migrateResources,medicines,basicHerbs,fires,grades,alchemyRank,brewOdds,brewQuote,brewBatch,medicineStop,drink,reserves,targets,autoYield,attunements,attunePrices,attuneQuote,canAttune,attuneEffect,attuneText,sets,bossGear,bossRecipe,oreTrade,smithIron,towerMods,maxFloor,names,scenery,dress,validCollection,setCounts,resonantSet,setGift,schoolsBySet,add,petNeed,feedCost,canFeed,buildCost,
     learnCost,success,yields,clock,drops,feedable,foodValue,devour,act,washBase,washCost,gearAction,petAttack,combatKit,petMoveGuard,support,
     arrayBonus,essenceBonus,harvestMinutes,harvestIn,materialRate,training,artifactStats,artifactPreview,styleStats,towerZone,guardian,towerReward,conquer};
 }

@@ -515,7 +515,7 @@
       auto:true,repeat:true,speed:3,quiet:false,reduced:false,romanceTarget:'opposite',paths:X.init(),road:Road.init(),lootCarry:emptyCarry(),
       breaths:0,nextTap:0,crafted:0,questVersion:2,quest:0,kills:0,uid:1,gearCount:0,
       pills:[2,1,1],buffs:[0,0,0],clears:zones.map(()=>0),equip:slots.map(()=>null),
-      forgeVersion:2,bag:[],recycleRules:defaultRecycleRules(),known:spells.map(()=>0),active:[],logs:[],run:null,result:null};
+      forgeVersion:3,bag:[],recycleRules:defaultRecycleRules(),known:spells.map(()=>0),active:[],logs:[],run:null,result:null};
     log(s,'晨钟初响，踏上问仙之途。');
     log(s,'获赠灵石 ×120、丹药 ×4。','gold');
     log(s,'已在栖云峰开始自动修炼。','jade');
@@ -2309,7 +2309,7 @@
   // V20.6 kept four shared levels. Attribute each exactly once, after the
   // older two-row vault migration has decided which pieces remain equipped.
   function migrateForge(s){
-    if((s.forgeVersion===1||s.forgeVersion===2)&&s.forge===undefined)return;
+    if([1,2,3].includes(s.forgeVersion)&&s.forge===undefined)return;
     if(s.forgeVersion!==undefined||!vec(s.forge,4,12))throw Error('强化存档无效');
     for(const items of [s.equip,s.bag,s.vault,s.divineEquip||[]]){
       if(!Array.isArray(items))throw Error('装备记录无效');
@@ -2336,7 +2336,7 @@
     delete s.forge;s.forgeVersion=1;
   }
   function migrateIntegratedGear(s){
-    if(s.forgeVersion===2)return;
+    if(s.forgeVersion===3)return;
     // Only migration reads the former realm-dependent bonus. Match its current
     // value once, without re-awarding resources or modifying active fighters.
     const rate=[3,3,4,6,10,12][Math.min(5,realm(s.lv))];
@@ -2344,7 +2344,16 @@
       s.run?.reward?.top,s.result?.reward?.top]);
     for(const g of items){
       if(!g)continue;
-      if(!validGear(g)||g.forge>12||g.mark>3||g.legacyAttune!==undefined||
+      // Keep an earned guarantee, even for a higher target temporarily lost
+      // to a downgrade. A single previous miss stays a single miss.
+      if(!validGear(g)||g.forgeFails>2||Object.values(g.forgeMemory||{}).some(n=>n>2))
+        throw Error('旧强化保底无效');
+      if(g.forgeFails===2)g.forgeFails=Temper.pity;
+      for(const goal of Object.keys(g.forgeMemory||{})){
+        if(g.forgeMemory[goal]===2)g.forgeMemory[goal]=Temper.pity;
+      }
+      if(s.forgeVersion===2)continue;
+      if(g.forge>12||g.mark>3||g.legacyAttune!==undefined||
           g.forgeMemory!==undefined||(g.forge===12&&g.forgeFails))throw Error('旧强化记录无效');
       const prior=rate*g.forge;
       while(Temper.bonus(g.forge)<prior)g.forge++;
@@ -2352,7 +2361,7 @@
       if(earned>(g.mark||0))g.mark=earned;
       if(g.attune!=null&&(g.mark||0)<3)g.legacyAttune=true;
     }
-    s.forgeVersion=2;
+    s.forgeVersion=3;
   }
   function validateSave(s,early){
     migrateForge(s);

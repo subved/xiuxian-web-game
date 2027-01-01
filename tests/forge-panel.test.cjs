@@ -17,7 +17,7 @@ function detail(s,id=s.equip[0].id){
 }
 test('降级后显示更高目标保底，读档重升后保底生效。只在首次升纹时扣灵纹石',t=>{
   const s=ready(14,3),attempt=G.forgeItem;
-  s.equip[0].forgeFails=1;
+  s.equip[0].forgeFails=9;
   let roll=.999;
   t.mock.method(G,'forgeItem',(state,id)=>attempt(state,id,()=>roll));
   const p=detail(s);
@@ -39,10 +39,10 @@ test('降级后显示更高目标保底，读档重升后保底生效。只在�
   assert.match(q.get('#forgeOdds').textContent,/失败不降级/);
 });
 test('道纹在 +20 突破，炼气同样可继续强化，缺灵纹石时提示获取途径并保留保底',()=>{
-  const s=ready(19,5);s.paths.runes=191;s.equip[0].forgeFails=2;
+  const s=ready(19,5);s.paths.runes=191;s.equip[0].forgeFails=10;
   const p=detail(s);
   assert.match(p.get('#forgeStock').textContent,/灵纹石不足.*困难及以上/);
-  p.hit('forge');assert.equal(p.state().equip[0].forgeFails,2);
+  p.hit('forge');assert.equal(p.state().equip[0].forgeFails,10);
   assert.equal(p.state().stones,s.stones);assert.equal(p.state().paths.iron,s.paths.iron);
   s.paths.runes++;
   const q=detail(s);q.hit('forge');
@@ -53,18 +53,18 @@ test('道纹在 +20 突破，炼气同样可继续强化，缺灵纹石时提示
 });
 test('换装预览完整展示双方转移的灵纹、属性和保底。取消或过期操作不改变装备',()=>{
   const s=ready(13,3),old=s.equip[0];
-  old.forgeMemory={15:1};old.forgeFails=2;
+  old.forgeMemory={15:1};old.forgeFails=10;
   const item=Object.assign(G.makeGear(s,0,0,1,()=>.35),{forge:5,mark:1,attune:1,locked:false});
   s.bag.push(item);
   const p=detail(s,item.id),preview=()=>p.hit('inheritPreview');
   preview();
-  assert.match(p.get('.inheritPiece').textContent,/穿戴.*\+5 → \+13.*天纹.*锋锐.*\+14 必成、\+15 1\/2/s);
+  assert.match(p.get('.inheritPiece').textContent,/穿戴.*\+5 → \+13.*天纹.*锋锐.*\+14 必成、\+15 1\/10/s);
   assert.match(p.get('.inheritPiece+.inheritPiece').textContent,/卸下.*\+13 → \+5.*玄纹.*坚壁/s);
   p.hit('close');p.hit('inheritEquip');
   assert.deepEqual(p.state().equip[0],old);assert.deepEqual(p.state().bag[0],item);
   p.click('#sheet [data-a="detail"][data-id="'+item.id+'"]');preview();p.hit('inheritEquip');
   const {equip,bag}=p.state();
-  assert.deepEqual(equip[0],{...item,forge:13,mark:3,attune:0,locked:true,forgeMemory:{15:1},forgeFails:2});
+  assert.deepEqual(equip[0],{...item,forge:13,mark:3,attune:0,locked:true,forgeMemory:{15:1},forgeFails:10});
   const back={...old,forge:5,mark:1,attune:1};delete back.forgeFails;delete back.forgeMemory;
   assert.deepEqual(bag[0],back);
 });

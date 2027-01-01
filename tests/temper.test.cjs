@@ -102,14 +102,14 @@ test('冲 +15 失败后连退两级，恢复低阶不会吞掉高阶保底，读
   };
   step(loss,13);step(loss,12);
   assert.deepEqual(g.forgeMemory,{14:1,15:1});
-  step(loss,12);step(loss,12);
+  for(let i=1;i<=10;i++)step(loss,12);
   assert.equal(T.quote(s,g).chance,100);
   step(noRoll,13);
   assert.equal(g.forgeFails,1);assert.deepEqual(g.forgeMemory,{15:1});
-  step(loss,12);step(win,13);step(noRoll,14);
+  for(let i=2;i<=10;i++){step(loss,12);step(win,13)}step(noRoll,14);
   assert.equal(g.forgeFails,1);assert.equal(g.forgeMemory,undefined);
-  step(loss,13);step(win,14);
-  assert.equal(g.forgeFails,2);assert.equal(T.quote(s,g).chance,100);
+  for(let i=2;i<=10;i++){step(loss,13);step(win,14)}
+  assert.equal(g.forgeFails,10);assert.equal(T.quote(s,g).chance,100);
   s.paths.runes=47;
   const before=structuredClone([s,g]);
   assert.match(T.forge(s,g,noRoll),/灵纹石不足/);
@@ -121,10 +121,10 @@ test('冲 +15 失败后连退两级，恢复低阶不会吞掉高阶保底，读
 });
 
 test('从 +12 到 +20 的最少与最多尝试次数、材料和保护档与预算一致',()=>{
-  for(const [rng,tries,stones,iron] of [[win,8,5000000,92000],[loss,78,45300000,828000]]){
-    const s=purse(),g=gear(12),before=structuredClone(s);
+  for(const [rng,tries,stones,iron] of [[win,8,5000000,92000],[loss,2838,1534500000,27852000]]){
+    const s=purse(),g=gear(12);s.stones=s.paths.iron=2e9;const before=structuredClone(s);
     let floor=12,n=0;
-    while(g.forge<20&&n<80){
+    while(g.forge<20&&n<3000){
       const q=T.quote(s,g);
       assert.equal(q.reason,'');
       T.forge(s,g,q.chance===100?noRoll:rng);
@@ -146,8 +146,8 @@ test('拒绝越界灵纹、伪造保底和跨保护档记录，兼容待补灵�
   for(const mark of [undefined,0,1,2,3])assert.equal(T.valid({forge:12,mark}),true);
   assert.ok(T.valid({forge:0,mark:3}));
   assert.ok(!T.valid({forge:2,forgeFails:1}));
-  for(const forgeFails of [null,0,-1,3,1.5,'2'])assert.ok(!T.valid({forge:4,forgeFails}));
-  for(const forgeMemory of [[],null,{},true,{'014':1},{13:2},{14:0},{14:3},{14:'1'},{15:1},{14:2,16:1}]){
+  for(const forgeFails of [null,0,-1,11,1.5,'2'])assert.ok(!T.valid({forge:4,forgeFails}));
+  for(const forgeMemory of [[],null,{},true,{'014':1},{13:2},{14:0},{14:11},{14:'1'},{15:1},{14:2,16:1}]){
     assert.ok(!T.valid({forge:12,forgeMemory}));
   }
   assert.ok(!T.valid({forge:14,forgeMemory:{16:1}}));

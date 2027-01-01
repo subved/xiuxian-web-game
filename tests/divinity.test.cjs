@@ -290,8 +290,8 @@ test('旧神装按原强化收益迁移一次，保留会心和保底，升至�
   s.stones=595000;s.paths.iron=10800;s.paths.runes=24;
   assert.equal(G.start(s,9),'');
   const t=reload(s),g=t.equip[3];
-  assert.equal(t.forgeVersion,2);
-  assert.deepEqual(g,{...ring,forge:10,legacyAttune:true});
+  assert.equal(t.forgeVersion,3);
+  assert.deepEqual(g,{...ring,forge:10,legacyAttune:true,forgeFails:10});
   assert.deepEqual(t.run.fighter,s.run.fighter);assert.deepEqual(reload(t),t);
   const crit=G.bonuses(t).crit;
   assert.equal(crit-G.bonuses(t,[null,null,null,{...g,attune:undefined}]).crit,4);

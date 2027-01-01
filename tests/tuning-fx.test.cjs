@@ -89,8 +89,8 @@ test('重铸至仙品保留强化与灵纹，从洗练返回同一装备可切�
   assert.equal(p.get('[data-a=x-askForge]'),null);
   assert.equal(p.get('[data-a=x-inscribe], [data-a=x-attune]'),null);
   p.click('#sheet [data-a="detail"]');p.click('#popup [data-a="forgeTraits"]');
-  p.click('#popup [data-a="pickTrait"][data-id="2"]');
-  assert.equal(p.state().paths.iron,460);assert.equal(p.state().paths.runes,48);
+  p.click('#popup [data-a="pickTrait"][data-id="2"]');p.click('#popup [data-a="applyTrait"]');
+  assert.equal(p.state().paths.iron,410);assert.equal(p.state().paths.runes,48);
   assert.equal(p.state().equip[0].forge,4);assert.equal(p.state().equip[0].mark,1);
   assert.equal(p.state().equip[0].attune,2);
 });

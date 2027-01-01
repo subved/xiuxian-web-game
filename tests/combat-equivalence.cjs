@@ -66,7 +66,7 @@ function replay(G,B,hash,legacy){
     const {tracks,romanceTarget,sameSexRomance,recycleRules,questVersion,wild,...original}=x;
     // No equipment is enhanced in this trace. Only normalize the schema tag
     // after proving that the complete inventory is still unenhanced.
-    if(original.forgeVersion===2){
+    if(original.forgeVersion===2||original.forgeVersion===3){
       assert.ok([...original.equip,...original.bag,...original.vault].every(g=>!g||g.forge===0));
       original.forgeVersion=1;
     }

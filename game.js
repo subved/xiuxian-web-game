@@ -280,13 +280,23 @@ function remindRelease(){
   releaseTimer=setTimeout(hideRelease,8500);
 }
 // The real attempt and the free preview use the same read-only result card.
-function forgeNotice({success,picture,caption,name,level,pity,misses,stat,oldValue,newValue,seal,attempt}){
+function forgeNotice(data){
+  if(FX?.forgeSequence?.(data,area=>forgeMessage(data,area)))return;
+  forgeMessage(data);
+}
+function forgeMessage({success,picture,caption,name,level,pity,misses,stat,oldValue,newValue,seal,attempt,gain},area){
   const full=success&&level===20,limit=success&&!!seal;
   const ready=!success&&misses===G.forgePity;
   const tone=(success?'forgeHit':'forgeMiss')+(ready?' forgeReady':'')+(pity?' forgePity':'')+
     (full?' forgePerfect':limit?' forgeLimit':'');
-  notify(caption,tone,success?(pity?'保底成功':'强化成功'):'强化失败',full?2600:success&&!limit&&!pity?1550:2080);
-  const note=$('insideNote');
+  const heading=success?(pity?'保底成功':'强化成功'):'强化失败';
+  if(area){
+    area.className='temperMessage '+tone;
+    const text=document.createElement('strong');
+    text.textContent=heading;
+    area.append(text,caption);
+  }else notify(caption,tone,heading,full?2600:success&&!limit&&!pity?1550:2080);
+  const note=area||$('insideNote');
   if(!note)return;
   const title=note.querySelector('strong');
   if(success){
@@ -313,10 +323,16 @@ function forgeNotice({success,picture,caption,name,level,pity,misses,stat,oldVal
       if(i<misses)mark.className='lit';row.append(mark);
     }
     const goal=attempt&&attempt!==level+1?'再冲 +'+attempt:'下次';
-    row.append(ready?goal+'必成 · 仍需材料':'冲 +'+(attempt||level+1)+' 失败 '+misses+'/'+G.forgePity+' · 再败一次触发保底');
+    const label=document.createElement('span');
+    label.textContent=ready?goal+'必成 · 仍需材料':'冲 +'+(attempt||level+1)+' 失败 '+misses+'/'+G.forgePity+' · 再失败 '+(G.forgePity-misses)+' 次触发保底';
+    row.append(label);
     title.after(row);
   }
-  FX?.forgeResult(picture,success,{pity,ready,full,limit});
+  if(area&&gain>0){
+    const tag=document.createElement('span');tag.className='forgePower';
+    tag.textContent='战力 +'+n(gain);note.append(tag);
+  }
+  FX?.forgeResult(picture,success,{pity,ready,full,limit,staged:!!area});
 }
 const R=G.Road,X=G.X;
 let J,W,FX,Y,menu,pages,dan;
@@ -415,6 +431,7 @@ function mountViews(){
 }
 function glow(id,on){$('nav-'+id).querySelector('.dot').hidden=!on}
 function popup(title,markup,key='info'){
+  FX?.cancelForge?.();
   dan?.cancel();
   if(modal==='roles')window.YunArrival?.stop();
   modal=key;
@@ -424,7 +441,8 @@ function popup(title,markup,key='info'){
   if(!el.open)el.showModal();el.scrollTop=0;
 }
 function clearModal(){
-  recycleOrder=inheritOrder=null;
+  FX?.cancelForge?.();
+  traitOrder=recycleOrder=inheritOrder=null;
   if(modal==='chronicle'&&el.querySelector('.yHeartScene'))el.innerHTML='';
   modal='';
 }
@@ -2063,17 +2081,31 @@ function forgePanel(g){
       ${eligible?btn('forgeTraits',g.attune==null?'选择属性':'切换属性','btn',g.id):''}
     </div></section>`;
 }
-function forgeTraits(id){
+let traitOrder=null;
+function forgeTraits(id,pick){
   const g=G.gearById(s,id);
+  traitOrder=null;
   if(!g||!X.canAttune(s,g))return notify('请先强化获得灵纹');
   const choices=[...X.attunements,null].map((_,i)=>{
     const q=X.attuneQuote(s,g,i);
-    return btn('pickTrait',X.attuneText(i,g)+(q.current?' · 当前':''),'btn'+(q.current?' active':''),i,!!q.reason);
+    return btn('pickTrait',X.attuneText(i,g)+(q.current?' · 当前':i===3?' · 免费':''),'btn'+(q.current?' active':'')+(pick===i?' selected':''),i,q.current);
   }).join('');
-  popup('选择灵纹属性',`<p>${G.itemName(g)} +${g.forge}${g.mark&&G.divine(g)?' · '+G.Temper.marks[g.mark].mark:''}</p>
-    <p class="jNote">任选一项，随时免费切换。穿戴时生效。${g.legacyAttune?'旧装备属性至少按天纹计算。':''}</p>
+  const cost=X.attunePrices[g.q];
+  popup('属性淬炼',`<p>${G.itemName(g)} +${g.forge}${g.mark&&G.divine(g)?' · '+G.Temper.marks[g.mark].mark:''}</p>
+    <p class="jNote">选择或更换属性消耗 ${cost} 玄铁，清空免费。${g.legacyAttune?'旧装备属性至少按天纹计算。':''}</p>
     <div class="traitChoices" data-id="${id}">${choices}</div>
-    <div class="actions">${btn('detail','返回装备','btn',id)}</div>`,'forgeTraits');
+    <p class="traitStock" id="traitStock"></p>
+    <div class="actions">${btn('detail','返回装备','btn',id)}${btn('applyTrait',pick===3?'确认清空':'确认淬炼','btn primary',id,true)}</div>`,'forgeTraits');
+  traitOrder={g,pick,cost,from:g.attune,mark:g.mark};
+  traitStock();
+}
+function traitStock(){
+  if(!traitOrder)return;
+  const {g,pick}=traitOrder,iron=s.paths.iron;
+  const q=pick==null?null:X.attuneQuote(s,g,pick);
+  put('traitStock','持有 '+n(iron)+' 玄铁'+(!q?'':q.reason?' · '+q.reason:' → 剩余 '+n(iron-q.cost)+' 玄铁'));
+  const submit=el.querySelector('[data-a=applyTrait]');
+  if(submit)submit.disabled=!q||!!q.reason;
 }
 // Keep the exact pair in the confirmation. A replacement or a changed item needs a fresh preview.
 let inheritOrder=null;
@@ -2639,28 +2671,36 @@ function act(a,id,target){
       feedback(G.inheritEquip(s,id),loadoutMessage('已继承并穿戴'));break;
     }
     case 'forgeTraits':forgeTraits(id);break;
-    case 'pickTrait':{
-      if(modal!=='forgeTraits'||!el.open||!el.contains(target))break;
-      const g=G.gearById(s,Number(target.closest('.traitChoices')?.dataset.id));
-      if(!g){close();notify('未找到装备');break}
-      const q=X.attuneQuote(s,g,id);
+    case 'pickTrait':
+    case 'applyTrait':{
+      if(modal!=='forgeTraits'||!el.open||!el.contains(target)||!traitOrder)break;
+      const {g,pick,cost,from,mark}=traitOrder;
+      if(G.gearById(s,g.id)!==g||X.attunePrices[g.q]!==cost||g.mark!==mark||g.attune!==from){
+        close();notify('装备已变化，请重新选择');break;
+      }
+      if(a==='pickTrait'){forgeTraits(g.id,id);break}
+      if(g.id!==id||pick==null)break;
+      const q=X.attuneQuote(s,g,pick);
       if(q.reason){notify(q.reason);break}
-      const msg=X.gearAction(s,g,'attune',id);
+      traitOrder=null;
+      const msg=X.gearAction(s,g,'attune',pick);
       G.clampLife(s);detail(g.id);notify(loadoutMessage(msg));
-      FX?.journey('gearFeedback',id,{kind:id===3?'clear':'attune'});break;
+      FX?.journey('gearFeedback',pick,{kind:pick===3?'clear':'attune'});break;
     }
     case 'forge':{
       if(modal!=='item'||!el.open||!el.contains(target))break;
       const g=G.gearById(s,id);
       if(!g){close();notify('未找到装备');break}
       const q=G.Temper.quote(s,g),before=s.stones,ore=s.paths.iron,runes=s.paths.runes;
-      const oldValue=G.boost(s,g),err=G.forgeItem(s,id);
+      const oldName=G.itemName(g),oldPower=G.displayStats(s).power,oldValue=G.boost(s,g),err=G.forgeItem(s,id);
       if(err&&s.stones===before){notify(err);break}
       const fee='消耗 '+n(before-s.stones)+' 灵石、'+n(ore-s.paths.iron)+' 玄铁'+
         (runes>s.paths.runes?'、'+n(runes-s.paths.runes)+' 灵纹石':'');
       const offset=el.scrollTop;
       detail(id);el.scrollTop=offset;
-      forgeNotice({success:!err,picture:gearIcon(g),name:G.itemName(g),level:g.forge,pity:q.fails===G.forgePity,
+      // A visual interruption must never leave a pending roll.
+      save();
+      forgeNotice({oldName,slot:g.slot,gain:G.displayStats(s).power-oldPower,success:!err,picture:gearIcon(g),name:G.itemName(g),level:g.forge,pity:q.fails===G.forgePity,
         attempt:q.target,misses:q.fails+1,stat:G.props[g.slot],oldValue,newValue:G.boost(s,g),
         seal:q.runes?G.Temper.marks[q.nextMark].mark:'',
         caption:err?(g.forge<q.target-1?'降至':'保留')+' +'+g.forge+' · '+fee:fee});
@@ -2783,6 +2823,7 @@ function update(offline=away){
   if(view==='travel'&&s.run&&(beat||second))updateTravelStep();
   if(view==='journey')put('harvestClock',duration(X.harvestIn(s.paths)));
   if(view==='pills')dan.tick();
+  if(modal==='forgeTraits'&&iron!==s.paths.iron)traitStock();
   if(modal==='item'&&(iron!==s.paths.iron||crystals!==s.stones||runes!==s.paths.runes)){
     const g=G.gearById(s,Number(el.querySelector('.gearForge')?.dataset.id));
     if(g)html('forgeStock',forgeStock(G.Temper.quote(s,g)));
@@ -2815,7 +2856,7 @@ function update(offline=away){
 // Time, loot and lifecycle checkpoints live in update/save. Only pure UI commands
 // may omit the second write. New actions are persistent by default.
 const browse=new Set(('atlas atlasRetry atlasResume recycle recycleRule oneRecycle home zones allRoutes travel adventure party journey bag spells pills sect close guide guideIndex task taskTab taskList taskBack settings navMode releaseNotes supportAuthor loadReport profile aptInfo refine fateCancel realms road rates fx-forgeWin fx-forgeFail fx-forgeReady fx-forgeFull '+
-  'heartToggle heartPreview pillTab battleDoses askCraft x-askBrew forgeTraits inheritPreview x-exchange x-donate x-orderSize filter collection plans cores zone bagPage detail gearPlan vault relicGuide relicJump mode import export raw-main raw-back new-save '+
+  'heartToggle heartPreview pillTab battleDoses askCraft x-askBrew forgeTraits pickTrait inheritPreview x-exchange x-donate x-orderSize filter collection plans cores zone bagPage detail gearPlan vault relicGuide relicJump mode import export raw-main raw-back new-save '+
   'sealPick sealPickAgain fx-elements fx-artReplay fx-artSection fx-artPick '+
   'y-gallery y-enlarge y-browse y-whispers y-whisper y-whisperReply y-heart y-heartEnter y-heartChoice y-heartAgain y-read y-extra y-archive y-tab y-close y-intro y-introReply '+
   'y-compareDrill y-probeAlly y-probePlan y-probeMode y-filter y-choose y-shop y-links y-hero y-fast y-report y-worldList y-pickWorld y-rewardList y-focusMember y-swapMember y-starView y-starRewards y-starBook').split(' '));
@@ -2828,13 +2869,13 @@ function duplicateChoiceTap(evt){
   return false;
 }
 document.addEventListener('click',evt=>{
-  if(dan?.suppress(evt)||replayQueue.length)return;
+  if(FX?.forging?.()||dan?.suppress(evt)||replayQueue.length)return;
   if(evt.target===el){const r=el.getBoundingClientRect();if(evt.clientX<r.left||evt.clientX>r.right||evt.clientY<r.top||evt.clientY>r.bottom){FX?.cancelCue?.();close()}return}
   const origin=view==='atlas'&&evt.target===atlasHost?evt.composedPath()[0]:evt.target;
   const b=origin.closest?.('button[data-a]');if(!b||b.disabled)return;
   if(blocked&&!el.contains(b))return;
   if(b.dataset.a.startsWith('fate')&&duplicateFateTap(evt,b.dataset.a))return;
-  if(['forge','inheritPreview','inheritEquip','forgeTraits','pickTrait','x-petWash','x-petAgain','x-adopt','x-discardRare','x-compare'].includes(b.dataset.a)&&duplicateChoiceTap(evt))return;
+  if(['forge','inheritPreview','inheritEquip','forgeTraits','pickTrait','applyTrait','x-petWash','x-petAgain','x-adopt','x-discardRare','x-compare'].includes(b.dataset.a)&&duplicateChoiceTap(evt))return;
   if(b.dataset.a==='resume'){location.reload();return}
   if(b.dataset.a==='lines'){window.YunLines?.open();return}
   if(paused)return;

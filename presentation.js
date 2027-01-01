@@ -344,7 +344,7 @@ function create({get,btn,icon,pet,popup,notify,forgeNotice,toggle,close,G}){
     if(k==='sound')return soundPanel();
     if(['forgeWin','forgeFail','forgeReady','forgeFull'].includes(k)){
       const full=k==='forgeFull',success=full||k==='forgeWin';
-      return forgeNotice({success,picture:icon(8),name:'灵剑',level:full?20:6,seal:full?'道纹':null,pity:full,
+      return forgeNotice({success,slot:0,attempt:full?20:success?6:7,picture:icon(8),name:'灵剑',level:full?20:6,seal:full?'道纹':null,pity:full,
         misses:k==='forgeReady'?G.forgePity:1,
         caption:(s.quiet||!o.ui?'静音预演':'效果预演')+' · 不消耗材料，不改变保底'});
     }
@@ -567,7 +567,7 @@ function create({get,btn,icon,pet,popup,notify,forgeNotice,toggle,close,G}){
     }
   }
   const allyRite=(k,ranks,ally)=>rites.rite(k,ranks,false,false,ally);
-  return {start,encounter,action,options,soundPanel,mix,warm,face,arena,click,combat,worldRound,wallAudio,before,reward,advance,allyRite,forgeResult:rites.forgeResult,journey:rites.journey,offline:rites.offline,pause,fxPrefs,cultivate:rites.cultivate,cancelCue,speedOptions};
+  return {start,encounter,action,options,soundPanel,mix,warm,face,arena,click,combat,worldRound,wallAudio,before,reward,advance,allyRite,forgeResult:rites.forgeResult,forgeSequence:rites.forgeSequence,cancelForge:rites.cancelForge,forging:rites.forging,journey:rites.journey,offline:rites.offline,pause,fxPrefs,cultivate:rites.cultivate,cancelCue,speedOptions};
 }
 root.YunPresentation={create,settings};
 })(window);

@@ -14,14 +14,14 @@ test('旧九境、十三档强化和四档灵纹按原主属性保底迁移，�
       g.attune=level%3;g.locked=true;s.bag.push(g);
     }
     const t=reload(s);
-    assert.deepEqual([t.stones,t.paths.iron,t.paths.runes,t.forgeVersion],[s.stones,s.paths.iron,s.paths.runes,2]);
+    assert.deepEqual([t.stones,t.paths.iron,t.paths.runes,t.forgeVersion],[s.stones,s.paths.iron,s.paths.runes,3]);
     for(const [i,old] of s.bag.entries()){
       const g=t.bag[i],mark=old.mark||0;
       const value=Math.round(old.value*(1+rate/100*old.forge)*(1+mark*.08));
       assert.ok(G.boost(t,g)>=value);
       assert.ok(g.forge>=old.forge&&g.forge<=12);
       assert.ok((g.mark||0)>=Math.max(mark,G.Temper.markAt(g.forge)));
-      assert.equal(g.attune,old.attune);assert.equal(g.forgeFails,old.forgeFails);
+      assert.equal(g.attune,old.attune);assert.equal(g.forgeFails,old.forgeFails?10:undefined);
       assert.deepEqual(G.Temper.attune(g),[6,10,4]);
     }
     assert.deepEqual(reload(t),t);
@@ -50,9 +50,12 @@ test('连续掉级读档后继承，保底随强化走，灵纹石只在合成�
     assert.equal(G.forge(s,0,()=>0),'');s=reload(s);
     assert.equal(s.equip[0].forge,level);assert.equal(s.equip[0].forgeFails,1);
   }
-  assert.match(G.forge(s,0,()=>.99),/降至/);
-  assert.equal(G.forge(s,0,()=>0),'');s=reload(s);
-  assert.equal(s.equip[0].forgeFails,2);assert.equal(s.paths.runes,48);
+  for(let count=2;count<=10;count++){
+    assert.match(G.forge(s,0,()=>.99),/降至/);
+    assert.equal(G.forge(s,0,()=>0),'');s=reload(s);
+    assert.equal(s.equip[0].forgeFails,count);
+  }
+  assert.equal(s.equip[0].forgeFails,10);assert.equal(s.paths.runes,48);
   assert.equal(G.forge(s,0,()=>assert.fail('保底不应抽取随机数')),'');
   assert.equal(s.paths.runes,0);assert.equal(s.equip[0].mark,4);
   assert.equal(s.equip[0].attune,2);assert.equal(s.equip[0].forgeMemory,undefined);
@@ -85,4 +88,16 @@ test('拒绝高阶灵纹越级、越过保级点的保底记录及旧版越界�
   for(const state of [{forge:13},{forge:12,forgeFails:1},{forge:3,legacyAttune:true}]){
     s.equip[0]={...g,...state};assert.throws(()=>reload(s));
   }
+});
+test('V20.169 旧版满保底只迁移一次，区分不同目标的进度，旧属性不补收玄铁',()=>{
+  const s=role(25);s.forgeVersion=2;
+  s.equip[0]=Object.assign(item(s),{forge:12,mark:3,attune:0,forgeFails:2,forgeMemory:{14:1,15:2}});
+  s.stones=1e7;s.paths.iron=50000;
+  const t=reload(s),g=t.equip[0];
+  assert.equal(g.forgeFails,10);assert.deepEqual(g.forgeMemory,{14:1,15:10});
+  assert.equal(t.paths.iron,s.paths.iron);assert.equal(g.attune,0);assert.deepEqual(reload(t),t);
+  assert.equal(G.forge(t,0,()=>assert.fail('旧保底已满')),'');
+  assert.equal(g.forgeFails,1);assert.match(G.forge(t,0,()=>.99),/降至/);
+  assert.deepEqual(reload(t).equip[0].forgeMemory,{14:2,15:10});
+  s.equip[0].forgeMemory[15]=3;assert.throws(()=>reload(s),/旧强化保底/);
 });

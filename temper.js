@@ -32,7 +32,7 @@ function factor(level,mark=0){
   return (1+Math.min(f,144)/100)*(1+Math.min(m,24)/100)+
     (Math.max(0,f-144)+Math.max(0,m-24))/100;
 }
-const pity=2;
+const pity=10;
 function markAt(n){
   for(let i=marks.length-1;i>0;i--)if(n>=marks[i].level)return i;
   return 0;
