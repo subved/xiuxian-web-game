@@ -48,7 +48,8 @@ window.YunStoneHouse=function({G,read,save,fxPrefs,loadAtlas,redraw,visual,btn,n
     const samples=t.slots.map((m,i)=>`<button class="orePick" data-a="x-stoneSlot" data-id="${i}" aria-pressed="${slot===i}">
       <b>${letters[i]}${t.checked===i?'<em>已鉴</em>':''}</b><canvas width="192" height="168" data-sample="${i}" data-skin="${m.skin}" aria-hidden="true"></canvas>
       <span>${m.skinName||'素皮'}</span><small${m.role>=0?' class="certain"':''}>${candidates(m)}</small></button>`).join('');
-    const sizes=[0,1].map(i=>`<button data-a="x-stoneFee" data-id="${i}" aria-pressed="${size===i}">${i?'大额':'小额'} ${n(Q.prices[q.realm]/(i?1:5))}</button>`).join('');
+    const sizes=Q.multipliers.map((m,i)=>`<button data-a="x-stoneFee" data-id="${i}" aria-pressed="${size===i}"
+      aria-label="${m}倍，${n(Q.prices[i])} 灵石">${m}倍</button>`).join('');
     const stats=[['盈利',v.profit],v.empty?['切空',v.empty]:['亏损',v.partial],[Q.types[kind].grades[2].win/100+'倍',v.peak]];
     return `<div class="stoneTypes">${types}</div>
       <div class="oreClues"><div><b>${t.mineName} · ${t.layoutName}</b><small>一厚底　两平料　一星胎</small></div>${t.rule}</div>
@@ -57,9 +58,9 @@ window.YunStoneHouse=function({G,read,save,fxPrefs,loadAtlas,redraw,visual,btn,n
       <div class="oreOdds oreRates" aria-live="polite" aria-atomic="true"><small>取芯概率</small>
         ${stats.map(([title,num])=>`<span>${title}${chance(num)}</span>`).join('')}
       </div>
-      <div class="stoneSizes">${sizes}</div>
+      <div class="stoneSizes" role="group" aria-label="开窗金额，每倍 ${Q.baseCost} 灵石">${sizes}</div>
       <div class="oreActions">${!locked?action('Inspect',t.toolName+' · 免费',slot,'btn stoneCheck'):''}
-      ${action('Ask','选'+letters[slot]+'石开窗 · '+n(q.cost),0,'btn primary stoneBuy',!!q.reason)}</div>
+      ${action('Ask',letters[slot]+'石开窗 · '+n(q.cost)+' 灵石',0,'btn primary stoneBuy',!!q.reason)}</div>
       ${q.reason?`<p class="stoneHint">${q.reason}</p>`:''}`;
   }
   function recap(s,p){
@@ -139,7 +140,7 @@ window.YunStoneHouse=function({G,read,save,fxPrefs,loadAtlas,redraw,visual,btn,n
     }
     if(key==='Slot'&&Number.isInteger(i)&&i>=0&&i<4){slot=i;return}
     if(key==='Pick'&&Q.types[i]?.unlock<=q.realm){kind=i;return}
-    if(key==='Fee'&&(i===0||i===1)){size=i;return}
+    if(key==='Fee'&&Number.isInteger(i)&&i>=0&&i<Q.multipliers.length){size=i;return}
     if(key==='Inspect'&&i===slot){
       const error=Q.inspect(s,slot,save);
       if(error)return notify(error);
@@ -150,7 +151,7 @@ window.YunStoneHouse=function({G,read,save,fxPrefs,loadAtlas,redraw,visual,btn,n
       if(q.reason)return notify(q.reason);
       order={q,kind,size,slot};
       const type=Q.types[kind];
-      return popup('确认开石',`<div class="stoneLedger oreOrder"><h4>${letters[slot]} · ${type.name}　${n(q.cost)} 灵石</h4>
+      return popup('确认开石',`<div class="stoneLedger oreOrder"><h4>${letters[slot]} · ${type.name}　<span>${Q.multipliers[size]}倍 · ${n(q.cost)} 灵石</span></h4>
         <small>持有 ${n(s.stones)} · 扣费后剩余 ${n(s.stones-q.cost)}</small>
         ${quoteDetails(type,q.weights,q.cost)}</div>
         <p class="hint">开窗可出售或取芯。${kind?'全石取芯可能切空。':'青纹石至少返还一半本金。'}</p>

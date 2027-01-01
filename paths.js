@@ -591,7 +591,10 @@ function create(rewardDivisor=1){
   const wares=[['herbs','灵草',15],['iron','玄铁',20],['fruit','灵果',15],['wisdom','心得',10],['sand','洗髓砂',30]];
   // 一刀问仙. All quotes and payouts are integer percentages of the stake.
   const quarry=(()=>{
-    const prices=[0,100,200,400,600,1000,1600,2000,3000];
+    const baseCost=100,multipliers=[1,2,5,10,50,100,250];
+    const prices=multipliers.map(m=>baseCost*m),maxCost=prices[prices.length-1];
+    // Saves through V20.178 carry realm-based stakes, including 20-stone purchases.
+    const legacyPrices=[0,100,200,400,600,1000,1600,2000,3000];
     const rows=(name,risk,unlock,data,weights)=>({name,risk,unlock,weights,
       grades:data.map(([title,quote,chance,win,loss,refund=0],row)=>{
         // The same core settles either cut. Coverage never rerolls an outcome.
@@ -727,14 +730,18 @@ function create(rewardDivisor=1){
     function valid(s){
       const h=s.paths.quarry;
       if(h===undefined)return true;
-      if(!h||!int(h.day,2e6)||!int(h.count)||!int(h.spent,h.count*3000,h.count*20)||h.spent%20||
-         !int(h.paid,h.spent*30)||!int(h.top,87000)||!int(h.best,3000)||!Array.isArray(h.recent))return false;
+      if(!h||!int(h.day,2e6)||!int(h.count)||!int(h.spent,h.count*maxCost,h.count*20)||h.spent%20||
+         !int(h.paid,h.spent*30)||!int(h.top,maxCost*29)||!int(h.best,3000)||!Array.isArray(h.recent))return false;
       if(h.checked===undefined){
         if(!int(h.used,3,1)||h.count<h.used)return false; // V1 history only
       }else if(!int(h.checked,3,-1)||(h.checked>=0&&h.pending!==null))return false;
       const stone=(p,seq)=>{
         if(!p||!int(p.kind,2)||!int(p.row,2)||typeof p.hit!=='boolean'||
-          !int(p.realm,G.realm(s.lv),types[p.kind].unlock)||![prices[p.realm],prices[p.realm]/5].includes(p.cost))return false;
+          !int(p.realm,G.realm(s.lv),types[p.kind].unlock))return false;
+        if(p.multiple===undefined){
+          const old=legacyPrices[p.realm];
+          if(p.cost!==old&&p.cost!==old/5)return false;
+        }else if(p.v!==2||!multipliers.includes(p.multiple)||p.cost!==baseCost*p.multiple)return false;
         if(p.v===undefined)return p.refund===undefined&&p.role===undefined&&p.seq===undefined;
         if(p.v!==2||!int(p.day,h.day)||p.seq!==seq||!int(p.slot,3)||!int(p.checked,3,-1)||
           typeof p.refund!=='boolean'||(p.refund&&(!grade(p).refund||p.hit)))return false;
@@ -755,11 +762,11 @@ function create(rewardDivisor=1){
         spent<=h.spent&&paid<=h.paid&&top<=h.top&&best<=h.best;
     }
     function quote(s,kind,size,slot=0){
-      const q=status(s),ok=int(kind,2)&&int(size,1)&&int(slot,3),type=types[kind];
-      const cost=prices[q.realm]/(size?1:5);
+      const q=status(s),ok=int(kind,2)&&int(size,prices.length-1)&&int(slot,3),type=types[kind];
+      const cost=ok?prices[size]:0;
       const reason=!ok?'请选择原石和金额':
         q.pending?'请先处理已开窗的原石':q.realm<1?'筑基期开放':q.realm<type.unlock?'金丹期开放':
-        s.stones<cost*10?'单次最多花现有灵石的一成，需持有 '+cost*10+' 灵石':
+        s.stones<cost?'灵石不足，还差 '+(cost-s.stones).toLocaleString('en-US')+' 灵石':
         s.stones+cost*(type.grades[2].win/100-1)>1e12?'灵石将超出上限':'';
       return {...q,kind,size,slot,cost,reason,weights:ok?table(s,kind).slots[slot].weights:[]};
     }
@@ -799,7 +806,7 @@ function create(rewardDivisor=1){
       const roll=rng()*1000,weights=types[kind].weights[details.role];
       const row=roll<weights[0]?0:roll<1000-weights[2]?1:2;
       const g=types[kind].grades[row],core=rng()*100,hit=core<g.chance;
-      const pending={...details,kind,row,realm:q.realm,cost:q.cost,hit,refund:!hit&&core<g.chance+g.refund};
+      const pending={...details,kind,row,realm:q.realm,multiple:multipliers[size],cost:q.cost,hit,refund:!hit&&core<g.chance+g.refund};
       const next={...h,day:q.day,checked:-1,count:q.count+1,spent:h.spent+q.cost,pending};
       delete next.used;
       return commit(s,next,-q.cost,save);
@@ -821,7 +828,7 @@ function create(rewardDivisor=1){
       stoneCollection.onFinish(next,receipt,r);
       return commit(s,next,payout,save);
     }
-    return {types,prices,modes,roles,features,layouts,tools,mines,grade,amount,rate,status,table,inspect,quote,buy,finish,valid};
+    return {types,baseCost,multipliers,prices,modes,roles,features,layouts,tools,mines,grade,amount,rate,status,table,inspect,quote,buy,finish,valid};
   })();
   const marketLimits=[600,1800,5000,9000,14000,22000,32000,42000,60000];
   function allowance(s){
