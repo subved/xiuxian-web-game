@@ -131,7 +131,7 @@ test('八件首领神装按境界解锁，每件只铸一次，材料足额才�
     assert.equal(b.victories,0);assert.equal(X.bossRecipe(s,i).ready,true);reject('oreTrade');
     const count=s.gearCount,uid=s.uid,vault=s.vault.length;
     assert.match(X.act(s,'huntForge',i,()=>.4),/铸成/);
-    const g=s.vault.at(-1);
+    const g=s.vault.at(-1);assert.equal(g.mark,undefined);
     assert.deepEqual([G.itemName(g),g.hunt,g.zone,g.slot,g.q,g.locked,g.forge,g.mods.length,g.id],
       [names[i],i,z,[0,2,1,3,2,1,3,0][i],5,true,0,5,uid]);
     assert.deepEqual([b.ores[i],x.cores[z],x.iron,s.stones,s.gearCount,s.vault.length],[0,0,0,10000,count+1,vault+1]);

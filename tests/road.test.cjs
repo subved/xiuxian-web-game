@@ -95,10 +95,10 @@ test('渡劫末期灵宠、法宝、心法依次开放；首到满级前后均�
   }),[[28,9,9],[29,9,9],[29,10,9],[30,10,10],[30,10,10]]);
   assert.equal(R.unlock(76,'art'),78);assert.equal(R.unlock(78,'pet'),79);
   const s=endgame(202);s.lv=79;s.auto=true;s.xp=G.need(79)-1;s.stones=1e7;
-  s.paths.iron=15200;s.paths.runes=24;
+  s.paths.iron=15200;
   for(const g of s.equip){g.forge=11;g.mark=2}
   assert.equal(G.forge(s,0,()=>0),'');assert.equal(s.equip[0].forge,12);
-  assert.equal(s.equip[0].mark,3);assert.equal(s.paths.runes,0);
+  assert.equal(s.equip[0].mark,3);assert.ok(!('runes' in s.paths));
   const next=G.Temper.quote(s,s.equip[0]);
   G.gain(s,1);assert.equal(s.lv,80);
   assert.deepEqual(G.Temper.quote(s,s.equip[0]),next);
@@ -127,12 +127,12 @@ test('seal unlocks use both current gear or milestones and minimum rank',()=>{
   s.lv=30;s.paths.depths[2]=1;
   for(const i of [0,1])s.equip[i]=G.makeGear(s,2,i,4,rng(i+1));
   assert.match(R.claim(G,s,10),/尚未/);assert.equal(R.goal(G,s,3,1).page,'bag');
-  s.paths.runes=16;s.paths.iron=22;s.stones=5000;
+  s.paths.iron=22;s.stones=5000;
   for(const g of s.equip.filter(Boolean)){
     for(let i=0;i<5;i++)assert.equal(G.forgeItem(s,g.id,()=>0),'');
     assert.equal(g.mark,1);
   }
-  assert.equal(s.paths.runes,0);
+  assert.ok(!('runes' in s.paths));
   assert.equal(R.claim(G,s,10),'');G.unequip(s,0);
   assert.equal(R.goal(G,save(s),3,1).done,true);
 });

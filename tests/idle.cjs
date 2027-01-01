@@ -26,7 +26,7 @@ function run(z,i){
   assert.ok(b);assert.equal(sum('kills'),r.kills);assert.equal(sum('battleXP'),r.xp);
   assert.equal(x.minutes,G.ESTATE_CAP/60000);
   assert.equal(sum('stones')-r.stones,estate*10*x.minutes/5);
-  assert.equal(sum('gear'),r.gear);assert.equal(reports.reduce((n,e)=>n+e.materials[7],0),r.cores);
+  assert.equal(sum('gear'),r.gear);assert.equal(reports.reduce((n,e)=>n+e.materials[6],0),r.cores);
   return {z,school,i,zone:G.zones[z].name,hours:sum('dungeonTime')/3600000,online,speed,
     kills:r.kills,wins:b.wins,gear:r.gear,divine:r.divine,pills:r.pills.reduce((a,v)=>a+v,0),
     stones:r.stones,xp:r.xp,cores:r.cores,iron:x.iron-iron,merit:x.merit[school],

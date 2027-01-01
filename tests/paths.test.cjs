@@ -189,6 +189,7 @@ test('定向炼器仅仙品自动锁定，珍品和玄品可手动锁定，失�
     const msg=X.act(s,'smith',7,()=>rolls.shift()??.5);
     const item=s.bag.at(-1);
     assert.equal(item.q,q);assert.equal(item.locked,locked);
+    assert.equal(item.forge,0);assert.equal(item.mark,undefined);
     assert.equal(msg,'炼成'+G.qualities[q]+G.itemName(item)+(locked?'，已锁定':'，已收入行囊'));
   }
   assert.deepEqual(reload(s).bag.map(g=>g.locked),[false,false,true]);
@@ -203,6 +204,7 @@ test('十境的首领和小怪都只掉基础神装，旧铸造指令不扣材�
   const s=hero(80),x=s.paths;
   for(const {i:z} of G.zones)for(const boss of [false,true])for(const info of G.baseRelics){
     const {slot}=info,seq=[0,(slot+(info.type===6?.75:.25))/4],it=G.rollRelic(s,z,boss,()=>seq.shift()??.5);
+    assert.equal(it.forge,0);assert.equal(it.mark,undefined);
     assert.equal(G.relicInfo(it),info);assert.equal(it.zone,z);assert.equal(it.slot,slot);
     assert.equal(it.seal,undefined);assert.equal(it.hunt,undefined);assert.ok(it.locked);
     assert.equal(G.rollRelic(s,z,boss,()=>.001),null);
@@ -224,16 +226,16 @@ test('锁词条洗练保留原位，重铸按标价扣除，升纹后可花费�
   X.gearAction(s,g,'reforge',0,half);assert.equal(g.q,3);assert.equal(s.stones,800);
   X.gearAction(s,g,'pin',1);X.gearAction(s,g,'reforge',0,half);
   assert.equal(g.q,4);assert.equal(g.mods.length,4);assert.equal(x.iron,0);assert.equal(s.stones,0);
-  s.clears[1]=1;x.iron=150;x.runes=8;s.stones=2000;
+  s.clears[1]=1;x.iron=150;s.stones=2000;
   assert.match(X.gearAction(s,g,'attune',0),/强化至 \+5/);assert.equal(g.attune,undefined);
   for(let i=0;i<5;i++)assert.equal(G.forgeItem(s,g.id,half),'');
-  assert.equal(g.mark,1);assert.equal(x.runes,0);
-  const cost=[s.stones,x.iron,x.runes];
+  assert.equal(g.mark,1);assert.ok(!('runes' in x));
+  const cost=[s.stones,x.iron];
   X.gearAction(s,g,'attune',0);assert.equal(g.attune,0);
   X.gearAction(s,g,'attune',1);assert.equal(g.attune,1);
   assert.ok(g.locked);assert.equal(G.recycle(s,[g.id]),0);
   X.gearAction(s,g,'attune',3);assert.equal(g.attune,undefined);
-  assert.deepEqual([s.stones,x.iron,x.runes],[cost[0],cost[1]-100,cost[2]]);assert.equal(G.toggleLock(s,g.id),'');reload(s);
+  assert.deepEqual([s.stones,x.iron],[cost[0],cost[1]-100]);assert.equal(G.toggleLock(s,g.id),'');reload(s);
 });
 
 test('两件和四件套装与灵纹属性在穿脱时实时计算',()=>{
@@ -287,7 +289,7 @@ test('整点不再触发山中奇遇，旧操作无法结算',()=>{
 });
 
 test('旧档清除山中奇遇待办，保留已获资源和其他日志，反复读档不补发',()=>{
-  const s=hero();s.paths.sand+=12;s.paths.medicine[0]++;s.paths.runes+=2;
+  const s=hero();s.paths.sand+=12;s.paths.medicine[0]++;
   G.log(s,'云游药师 · 心得 +12，凝元丹 ×1','gold');
   G.log(s,'奇遇灵宠已归山。');
   const settled=reload(s);

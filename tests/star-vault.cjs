@@ -15,7 +15,7 @@ function choose(base,seed,candidates,tier){
   assert.ok(s.equip.every(g=>G.divine(g)&&g.mods.length===5));
   // Enhance only the four winners, with the same RNG stream for both pools.
   const upgrade=rng(7663+seed*71);
-  s.stones=2e7;x.iron=1e6;x.runes=1000;
+  s.stones=2e7;x.iron=1e6;
   for(const g of s.equip){
     while(g.forge<forge)assert.match(G.forgeItem(s,g.id,upgrade),/^$|^强化失败/);
     if(tier===2){
@@ -24,7 +24,7 @@ function choose(base,seed,candidates,tier){
       if(G.X.canAttune(s,g))assert.match(G.X.gearAction(s,g,'attune',0),/^已淬炼/);
     }
   }
-  s.stones=0;x.iron=0;x.runes=0;
+  s.stones=0;x.iron=0;
   return s;
 }
 function simulate(count){

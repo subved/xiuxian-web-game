@@ -1,6 +1,6 @@
 // Only state owned by the world engine crosses this boundary. No DOM or storage handles.
 export interface Loot {
-  stones:number; xp:number; kills:number; gear:number; cores:number; divine:number; runes:number; pills:number[];
+  stones:number; xp:number; kills:number; gear:number; cores:number; divine:number; pills:number[];
 }
 export interface Encounter {
   z:number; w:number; hp:number; enemy:number; turn:number; elapsed:number; between:number;

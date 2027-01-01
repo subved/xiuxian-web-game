@@ -95,7 +95,7 @@ test('长时离线跨境按原图与新图分别统计精魄，保留各段累�
     assert.equal(e.battleXP,origin.reward.xp+end.reward.xp);
     assert.equal(e.pills,sum(origin.reward.pills)+sum(end.reward.pills));
     assert.deepEqual(e.coreDrops.slice(0,2),[1,1]);
-    assert.equal(e.materials[7],2);
+    assert.equal(e.materials[6],2);
     assert.equal(e.coreDrops[1],s.paths.cores[1]);
     assert.equal(e.coreDrops[0],s.paths.cores[0]);
     assert.equal(e.dungeonSpeed,1);assert.equal(e.dungeonTime===ms,repeat);

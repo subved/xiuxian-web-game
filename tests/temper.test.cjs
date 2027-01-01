@@ -1,7 +1,7 @@
 'use strict';
 const {test}=require('node:test'),assert=require('node:assert/strict');
 const T=require('../temper.js');
-const purse=()=>({stones:100000000,paths:{iron:5000000,runes:500}});
+const purse=()=>({stones:100000000,paths:{iron:5000000}});
 const gear=forge=>({forge,mark:T.markAt(forge),locked:false});
 const noRoll=()=>assert.fail('必成和材料不足不应消耗随机数');
 const win=()=>0,loss=()=>.99999;
@@ -36,14 +36,14 @@ test('所有灵纹均不参与主属性倍率，强化 +13 至 +20 每级增加�
   for(const m of T.marks)assert.ok(!Object.hasOwn(m,'bonus'));
 });
 
-test('每个关口预先校验三种材料，失败扣灵石与玄铁，成功才扣灵纹石并锁定',()=>{
-  const fees=new Map([[5,8],[8,16],[12,24],[15,48],[18,96],[20,192]]);
+test('每个关口只校验灵石与玄铁，失败全额扣费，成功升纹并锁定',()=>{
+  const gates=new Set([5,8,12,15,18,20]);
   let tier=0;
   for(let n=1;n<=20;n++){
     const s=purse(),g=gear(n-1),q=T.quote(s,g);
-    if(fees.has(n))tier++;
-    assert.equal(q.nextMark,tier);assert.equal(q.runes,fees.get(n)||0);
-    for(const name of ['stones','iron','runes']){
+    if(gates.has(n))tier++;
+    assert.equal(q.nextMark,tier);assert.ok(!('runes' in q));
+    for(const name of ['stones','iron']){
       if(!q[name])continue;
       const low=purse();
       (name==='stones'?low:low.paths)[name]=q[name]-1;
@@ -56,24 +56,24 @@ test('每个关口预先校验三种材料，失败扣灵石与玄铁，成功�
       assert.match(T.forge(a,b,()=>q.chance/100),/强化失败/);
       assert.equal(b.forge,q.down);assert.equal(b.locked,false);
       assert.equal(a.stones,s.stones-q.stones);assert.equal(a.paths.iron,s.paths.iron-q.iron);
-      assert.equal(a.paths.runes,s.paths.runes);assert.equal(b.mark,g.mark);assert.ok(T.valid(b));
+      assert.ok(!('runes' in a.paths));assert.equal(b.mark,g.mark);assert.ok(T.valid(b));
     }
-    const exact={stones:q.stones,paths:{iron:q.iron,runes:q.runes}};
+    const exact={stones:q.stones,paths:{iron:q.iron}};
     assert.equal(T.forge(exact,g,q.chance===100?noRoll:win),'');
-    assert.deepEqual(exact,{stones:0,paths:{iron:0,runes:0}});
+    assert.deepEqual(exact,{stones:0,paths:{iron:0}});
     assert.equal(g.forge,n);assert.equal(g.mark,tier);assert.ok(T.valid(g));
-    assert.equal(g.locked,fees.has(n));assert.equal(g.attune,undefined);
+    assert.equal(g.locked,gates.has(n));assert.equal(g.attune,undefined);
   }
 });
 
-test('掉落自带天纹不再支付低阶费用；灵纹属性随装备提升，旧淬炼不缩水',()=>{
+test('旧版天纹保留，灵纹属性随装备提升，旧淬炼不缩水',()=>{
   const s=purse(),g={forge:0,mark:3,attune:1};
-  s.paths.runes=0;
+
   for(let i=1;i<=14;i++){
-    assert.equal(T.quote(s,g).runes,0);assert.equal(T.forge(s,g,win),'');
+    assert.equal(T.quote(s,g).nextMark,3);assert.equal(T.forge(s,g,win),'');
     assert.equal(g.mark,3);assert.equal(g.attune,1);assert.equal(T.attune(g)[1],10);
   }
-  assert.equal(T.quote(s,g).runes,48);assert.match(T.forge(s,g,noRoll),/灵纹石不足/);
+  assert.equal(T.forge(s,g,win),'');assert.equal(g.mark,4);
   const old={forge:4,attune:2,legacyAttune:true},state=purse();
   assert.deepEqual(T.attune({forge:0}),[0,0,0]);
   assert.deepEqual(T.attune({mark:1}),[2,4,1]);
@@ -84,7 +84,7 @@ test('掉落自带天纹不再支付低阶费用；灵纹属性随装备提升�
     assert.equal(old.legacyAttune,i<12?true:undefined);
   }
   for(let i=13;i<=20;i++)assert.equal(T.forge(state,old,win),'');
-  assert.equal(state.paths.runes,500-384);assert.equal(old.attune,2);
+  assert.ok(!('runes' in state.paths));assert.equal(old.attune,2);
   assert.deepEqual(T.attune(old),[10,16,7]);
 });
 
@@ -107,13 +107,14 @@ test('冲 +15 失败后连退两级，恢复低阶不会吞掉高阶保底，读
   assert.equal(g.forgeFails,1);assert.equal(g.forgeMemory,undefined);
   for(let i=2;i<=10;i++){step(loss,13);step(win,14)}
   assert.equal(g.forgeFails,10);assert.equal(T.quote(s,g).chance,100);
-  s.paths.runes=47;
+  const reserve=s.paths.iron;
+  s.paths.iron=T.prices(15).iron-1;
   const before=structuredClone([s,g]);
-  assert.match(T.forge(s,g,noRoll),/灵纹石不足/);
+  assert.match(T.forge(s,g,noRoll),/玄铁不足/);
   assert.deepEqual([s,g],before);
-  s.paths.runes=48;step(noRoll,15);
+  s.paths.iron=reserve;step(noRoll,15);
   assert.equal(g.forgeFails,undefined);assert.equal(g.forgeMemory,undefined);
-  assert.equal(g.mark,4);assert.equal(s.paths.runes,0);
+  assert.equal(g.mark,4);assert.ok(!('runes' in s.paths));
   step(loss,15);assert.equal(g.mark,4);assert.equal(g.forgeFails,1);
 });
 
@@ -132,7 +133,7 @@ test('从 +12 到 +20 的最少与最多尝试次数、材料和保护档与预�
     assert.equal(floor,20);assert.equal(n,tries);
     assert.equal(before.stones-s.stones,stones);
     assert.equal(before.paths.iron-s.paths.iron,iron);
-    assert.equal(before.paths.runes-s.paths.runes,336);
+    assert.ok(!('runes' in s.paths));
     assert.equal(g.forgeMemory,undefined);assert.equal(g.forgeFails,undefined);
   }
 });

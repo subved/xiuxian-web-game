@@ -101,6 +101,19 @@ function replay(G,B,hash,legacy){
     if(original.paths){
       assert.equal(original.paths.omen,-1);
       const {omen,...paths}=original.paths;
+      // This replay only visits normal Qingzhulin. V20.65 serialized two
+      // zero balances which V20.189 removed. Project them on copies only.
+      if(!Object.hasOwn(paths,'runes')){
+        assert.ok(paths.depths.every(n=>n===0));
+        paths.runes=0;
+        for(const key of ['run','result']){
+          const encounter=original[key];
+          if(!encounter?.reward)continue;
+          assert.equal(encounter.tier,0);
+          assert.ok(!Object.hasOwn(encounter.reward,'runes'));
+          original[key]={...encounter,reward:{...encounter.reward,runes:0}};
+        }
+      }
       original.paths=paths;
     }
     const p=original.paths;

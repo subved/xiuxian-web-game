@@ -13,7 +13,7 @@ const price=n=>costs.slice(0,n).reduce((v,w)=>v+w,0);
 const noRoll=()=>assert.fail('必成和无效操作不应消耗随机数');
 
 test('前十二级按单件逐级扣费，差一枚不扣款，天纹后还能继续强化',()=>{
-  const s=role(80),g=make(s);s.equip[g.slot]=g;s.paths.runes=48;
+  const s=role(80),g=make(s);s.equip[g.slot]=g;
   for(const [i,cost] of costs.entries()){
     assert.equal(G.itemForgePrice(g),cost);assert.equal(G.forgePrice(s,g.slot),cost);
     s.paths.iron=G.forgeIron(g);s.stones=cost-1;
@@ -29,7 +29,7 @@ test('前十二级按单件逐级扣费，差一枚不扣款，天纹后还能�
     assert.equal(g.forge,i+1);assert.equal(s.stones,0);assert.equal(s.paths.iron,0);
   }
   s.stones=1000330;assert.match(G.forge(s,g.slot,noRoll),/玄铁不足/);
-  assert.equal(s.stones,1000330);assert.equal(g.forge,12);assert.equal(s.paths.runes,0);
+  assert.equal(s.stones,1000330);assert.equal(g.forge,12);assert.ok(!('runes' in s.paths));
   s.paths.iron=8000;assert.equal(G.forge(s,g.slot,()=>0),'');assert.equal(g.forge,13);
 });
 test('开局六份玄铁足够四件各升一级，再给两件升到二级',()=>{
@@ -44,7 +44,7 @@ test('开局六份玄铁足够四件各升一级，再给两件升到二级',()=
   assert.equal(G.forge(s,1,noRoll),'');assert.equal(s.paths.iron,0);
 });
 test('旧档保留等级与保底，玄铁不足不扣费，补足 7,200 份后保底升至 +12',()=>{
-  const s=role(80),g=G.huntRelic(s,7,half);g.forge=11;g.forgeFails=10;g.mark=2;s.paths.runes=24;G.keep(s,g);
+  const s=role(80),g=G.huntRelic(s,7,half);g.forge=11;g.forgeFails=10;g.mark=2;G.keep(s,g);
   s.xp=0;s.paths.iron=3600;s.stones=420000;
   const t=restore(s);assert.deepEqual(t,s);
   assert.match(G.forgeItem(t,g.id,noRoll),/还差 3,600 份/);assert.deepEqual(t,s);
@@ -53,7 +53,7 @@ test('旧档保留等级与保底，玄铁不足不扣费，补足 7,200 份后�
 });
 test('每档失败扣全价，原装备、战力和等级不变，累计失败十次后付费必成',()=>{
   for(let level=3;level<12;level++){
-    const s=role(80),g=make(s);s.equip[0]=g;g.forge=level;s.paths.runes=48;
+    const s=role(80),g=make(s);s.equip[0]=g;g.forge=level;
     const mark=G.Temper.markAt(level),next=G.Temper.markAt(level+1);if(mark)g.mark=mark;
     const base=G.stats(s),original=structuredClone(g),cost=costs[level];
     s.stones=11*cost;s.paths.iron=11*G.forgeIron(g);
@@ -66,7 +66,7 @@ test('每档失败扣全价，原装备、战力和等级不变，累计失败�
     }
     assert.equal(G.forgeItem(s,g.id,noRoll),'');
     assert.equal(s.stones,0);assert.deepEqual(g,{...original,forge:level+1,...(next>mark?{mark:next,locked:true}:{})});
-    assert.equal(s.paths.runes,48-(next>mark?G.Temper.marks[next].cost:0));
+    assert.equal(g.mark||0,next);
   }
 });
 test('保底随每件装备单独保存，换装、重铸、读档和无效操作不影响进度，成功清零',()=>{
@@ -96,7 +96,7 @@ test('旧档无连败记录照常载入，拒绝越界次数和必成、旧版�
   s.forgeVersion=1;assert.throws(()=>restore(s));
 });
 test('行囊列出基础概率和最低费用，神装连败后界面立即显示保底，重进仍然生效',t=>{
-  const s=role(80),g=G.makeRelic(s,9,0,half);g.forge=11;g.mark=2;g.forgeFails=8;s.paths.runes=24;s.stones=1260001;s.paths.iron=3*G.forgeIron(g);G.keep(s,g);
+  const s=role(80),g=G.makeRelic(s,9,0,half);g.forge=11;g.mark=2;g.forgeFails=8;s.stones=1260001;s.paths.iron=3*G.forgeIron(g);G.keep(s,g);
   const attempt=G.forgeItem;
   t.mock.method(G,'forgeItem',(state,id)=>attempt(state,id,high));
   const p=page(s);p.click('#nav-bag');p.click('#sheet .panelHelp');
@@ -105,7 +105,7 @@ test('行囊列出基础概率和最低费用，神装连败后界面立即显�
   for(const [i,row] of Array.from(rows).entries()){
     const {stones,iron,chance}=G.Temper.prices(i+1),mark=G.Temper.marks.find(m=>m.level===i+1);
     assert.deepEqual(Array.from(row.querySelectorAll('th,td'),c=>c.textContent),
-      ['+'+(i+1),chance+'%',stones.toLocaleString('en-US'),iron.toLocaleString('en-US'),mark?mark.mark+' · '+mark.cost:'—']);
+      ['+'+(i+1),chance+'%',stones.toLocaleString('en-US'),iron.toLocaleString('en-US'),mark?mark.mark:'—']);
   }
   p.click('#popup .cross');click(p,'detail',g.id);
   assert.equal(p.state().stones,1260001);
@@ -117,7 +117,7 @@ test('行囊列出基础概率和最低费用，神装连败后界面立即显�
   assert.match(popup(p).querySelector('#insideNote.forgeMiss').textContent,/保留 \+11/);
   assert.equal(popup(p).querySelectorAll('.forgeProgress .lit').length,9);
   assert.match(popup(p).textContent,/14,400 玄铁/);
-  assert.equal(p.state().paths.runes,24);assert.equal(p.state().stones,840001);assert.equal(p.state().vault[0].forge,11);
+  assert.ok(!('runes' in p.state().paths));assert.equal(p.state().stones,840001);assert.equal(p.state().vault[0].forge,11);
   click(p,'forge',g.id);
   assert.equal(popup(p).querySelectorAll('.forgeProgress .lit').length,10);
   assert.match(popup(p).querySelector('.forgeProgress').textContent,/下次必成.*仍需材料/);
@@ -134,7 +134,7 @@ test('行囊列出基础概率和最低费用，神装连败后界面立即显�
   assert.match(success.querySelector('.forgeGain').textContent,/本件攻击.+→.+（[+]/);
   assert.ok(success.textContent.includes(G.itemName(g)));
   assert.match(success.textContent,/\+11 → \+12.*消耗 420,000 灵石/);
-  assert.equal(q.state().paths.runes,0);assert.equal(q.state().vault[0].mark,3);
+  assert.ok(!('runes' in q.state().paths));assert.equal(q.state().vault[0].mark,3);
   assert.match(popup(q).querySelector('#forgeOdds').textContent,/升至 \+13/);
 });
 test('余额不足时不触发强化失败演出，也不累积连败',()=>{
@@ -146,7 +146,7 @@ test('余额不足时不触发强化失败演出，也不累积连败',()=>{
 });
 
 test('同名同部位两件装备分别计费，强化与战力跟随实物，换装、卸下、配装和读档不复制等级',()=>{
-  const s=role(45),a=make(s),b=make(s);s.equip[0]=a;s.bag.push(b);s.paths.runes=8;
+  const s=role(45),a=make(s),b=make(s);s.equip[0]=a;s.bag.push(b);
   const before=G.stats(s).atk,balance=s.stones;
   assert.equal(G.itemName(a),G.itemName(b));
   for(let j=0;j<5;j++)assert.equal(G.forge(s,0,half),'');
@@ -166,7 +166,7 @@ test('同名同部位两件装备分别计费，强化与战力跟随实物，�
 });
 test('神藏、重铸、普通装备各自保留等级。未穿戴的强化不贡献战力、法宝任务、问道或破境进度',()=>{
   const s=role(65),a=make(s,0,0,2),b=G.makeRelic(s,9,0,half);
-  s.stones=1e7;s.paths.iron=600;s.paths.runes=24;s.clears[0]=3;G.keep(s,a);G.keep(s,b);
+  s.stones=1e7;s.paths.iron=600;s.clears[0]=3;G.keep(s,a);G.keep(s,b);
   const base=G.stats(s).power;
   for(let j=0;j<8;j++)assert.equal(G.forgeItem(s,a.id,half),'');
   assert.equal(G.stats(s).power,base);

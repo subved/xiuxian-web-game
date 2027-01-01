@@ -72,7 +72,7 @@ function early(n){
 function gates(n){
   const T=G.Temper;
   assert.ok(T,'灵纹自动升级需要合并版引擎');
-  return T.marks.slice(1).map(({level,mark,cost},index)=>{
+  return T.marks.slice(1).map(({level,mark},index)=>{
     const z=index===0?3:index===1?6:9,tier=index<2?0:3;
     let before=0,after=0;
     for(let i=1;i<=n;i++){
@@ -88,7 +88,7 @@ function gates(n){
       }
       before+=battle(structuredClone(s),z,tier,i);
       const {stones,iron}=T.prices(level);
-      s.stones=stones*4;s.paths.iron=iron*4;s.paths.runes=cost*4;
+      s.stones=stones*4;s.paths.iron=iron*4;
       for(const g of s.equip){
         assert.equal(G.forgeItem(s,g.id,()=>0),'');
         assert.equal(g.mark,index+1);
@@ -96,10 +96,10 @@ function gates(n){
         if(!index)G.X.gearAction(s,g,'attune',0);
         assert.equal(g.attune,0);
       }
-      assert.deepEqual([s.stones,s.paths.iron,s.paths.runes],[0,0,0]);
+      assert.deepEqual([s.stones,s.paths.iron],[0,0]);
       after+=battle(s,z,tier,i);
     }
-    return {zone:G.zones[z].name,tier:G.tiers[tier].name,level,mark,runes:cost*4,
+    return {zone:G.zones[z].name,tier:G.tiers[tier].name,level,mark,
       before:pct(before,n),after:pct(after,n)};
   });
 }
@@ -108,17 +108,17 @@ function gates(n){
 // Keep the same original +12 地纹 benchmark on the pre-merge revision.
 function supply(n){
   return [[0,1,'early'],[0,3,'late'],[9,2,'late'],[9,3,'late']].map(([z,tier,profile])=>{
-    const total={runes:0,iron:0,stones:0,wins:0};
+    const total={iron:0,stones:0,wins:0};
     for(let i=1;i<=n;i++){
       const s=profile==='early'?loadout(1,(i-1)%G.schools.length,i,0,'all'):endgame(i);
       if(profile==='late'&&G.Temper)for(const gear of s.equip)gear.mark=G.Temper.markAt(gear.forge);
-      const x=s.paths,before=[x.runes,x.iron,s.stones];
+      const x=s.paths,before=[x.iron,s.stones];
       s.repeat=true;x.depths[z]=tier;s.clears[z]=3;
       Object.assign(x.furnace,{mode:1,mask:15,from:s.uid,includeMarked:true});
       assert.equal(G.start(s,z,tier),'');
       const report=G.advance(s,s.clock+4*3600000,rng(11+i),{offline:true});
-      total.runes+=x.runes-before[0];total.iron+=x.iron-before[1];
-      total.stones+=s.stones-before[2];total.wins+=report.wins;
+      total.iron+=x.iron-before[0];
+      total.stones+=s.stones-before[1];total.wins+=report.wins;
     }
     const row={zone:G.zones[z].name,tier:G.tiers[tier].name,profile};
     for(const key of Object.keys(total))row[key]=+(total[key]/n).toFixed(1);
@@ -129,10 +129,10 @@ function supply(n){
 // Rebuilding after a downgrade starts a new streak on the lower target.
 // The higher target keeps its own pity. Mark stones are charged only on success.
 function costs(){
-  const T=G.Temper,rows=[],sum={attempts:0,stones:0,iron:0,runes:0};
+  const T=G.Temper,rows=[],sum={attempts:0,stones:0,iron:0};
   let previous={attempts:0,stones:0,iron:0};
   for(let level=0;level<20;level++){
-    const q=T.quote({stones:1e12,paths:{iron:1e12,runes:1e12}},{forge:level,mark:T.markAt(level)});
+    const q=T.quote({stones:1e12,paths:{iron:1e12}},{forge:level,mark:T.markAt(level)});
     const p=1-q.chance/100;
     let failures=0;
     for(let i=1;i<=T.pity;i++)failures+=p**i;
@@ -143,9 +143,8 @@ function costs(){
       sum[key]+=4*next[key];
     }
     previous=next;
-    sum.runes+=4*q.runes;
-    if(q.runes)rows.push({level:level+1,attempts:+sum.attempts.toFixed(2),
-      stones:Math.round(sum.stones),iron:Math.round(sum.iron),runes:sum.runes});
+    if(q.nextMark>q.mark)rows.push({level:level+1,attempts:+sum.attempts.toFixed(2),
+      stones:Math.round(sum.stones),iron:Math.round(sum.iron)});
   }
   return rows;
 }

@@ -31,6 +31,7 @@ test('七宿图鉴与半血天数缺一不可，满包照常领取，换装和�
   assert.equal(s.gearCount,before.gearCount+1);assert.equal(s.uid,before.uid+1);
   assert.deepEqual(s.bag,before.bag);assert.deepEqual(s.paths,before.paths);
   assert.deepEqual(s.bonds,before.bonds);assert.equal(s.stones,before.stones);
+  assert.equal(g.forge,0);assert.equal(g.mark,undefined);
   assert.equal(g.locked,true);assert.equal(g.q,5);assert.equal(g.slot,3);
   assert.equal(g.hunt,undefined);assert.equal(g.mods.length,5);
   assert.equal(G.relicInfo(g),G.starRelic);assert.equal(G.itemName(g),'七曜星辰戒');
@@ -45,9 +46,9 @@ test('七宿图鉴与半血天数缺一不可，满包照常领取，换装和�
 test('七宿散件可强化得纹、锁词洗练，不生成经济词条，不改变其他神装词条池',()=>{
   const s=worn(),g=s.equip[3];
   assert.equal(G.forgeItem(s,g.id,half),'');assert.equal(g.forge,1);
-  s.paths.runes=100;s.paths.sand=500;
+  s.paths.sand=500;
   for(let n=2;n<=5;n++)assert.equal(G.forgeItem(s,g.id,half),'');
-  assert.equal(g.mark,1);assert.equal(s.paths.runes,92);
+  assert.equal(g.mark,1);assert.ok(!('runes' in s.paths));
   X.gearAction(s,g,'pin',0);const pinned=g.mods[0];
   for(const roll of [.99,0,.5]){
     assert.match(X.gearAction(s,g,'wash',0,()=>roll),/洗练完成/);
@@ -77,10 +78,10 @@ test('星戒与同境界乾坤戒基础攻击相同，通关不加攻击，升�
   const raw=5.5*3.4*G.Road.rankPower(s.lv)*95/100;
   assert.ok(G.boost(s,ring)>old);assert.equal(G.boost(s,ring),Math.round(raw));
   assert.equal(G.forgeItem(s,ring.id,half),'');
-  s.paths.runes=100;
+
   assert.equal(G.boost(s,ring),Math.round(raw*1.03));
   for(let n=2;n<=5;n++)assert.equal(G.forgeItem(s,ring.id,half),'');
-  assert.equal(ring.mark,1);assert.equal(s.paths.runes,92);
+  assert.equal(ring.mark,1);assert.ok(!('runes' in s.paths));
   const next=Math.round(raw*1.15);
   assert.equal(G.boost(s,ring),next);
   const t=reload(s);

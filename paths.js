@@ -258,7 +258,7 @@ function create(rewardDivisor=1){
   function attuneQuote(s,g,id){
     const current=(g?.attune??3)===id;
     const cost=!g||current||id===3||!int(id,3)?0:attunePrices[g.q];
-    const reason=!g?'未找到这件装备':!int(id,3)?'无效的灵纹属性':!canAttune(s,g)?'强化至 +5 或获得带灵纹的装备后可选':
+    const reason=!g?'未找到这件装备':!int(id,3)?'无效的灵纹属性':!canAttune(s,g)?'强化至 +5 解锁灵纹属性':
       current?(id===3?'当前已留空':'该属性已生效'):
       s.paths.iron<cost?'玄铁不足，还差 '+(cost-s.paths.iron)+' 份':'';
     return {cost,current,reason};
@@ -372,7 +372,7 @@ function create(rewardDivisor=1){
       pets:Array(9).fill(null),hatch:null,companion:-1,artifact:-1,essence:0,artLv:0,
       ...T.init(),furnace:G.Furnace.init(),
       // Older v3 clients require the retired field to read a save. -1 always means no event.
-      omen:-1,style:-1,mastery:list(5),merit:list(G.schools.length),rank:list(G.schools.length),floor:0,depths:list(10),runes:0};
+      omen:-1,style:-1,mastery:list(5),merit:list(G.schools.length),rank:list(G.schools.length),floor:0,depths:list(10)};
   }
   const petOK=p=>p&&int(p.power,100,50)&&int(p.growth,150,80)&&int(p.trait,traits.length-1)&&
     typeof p.rare==='boolean'&&int(p.lv,30,1)&&int(p.xp)&&typeof p.evo==='boolean'&&(!p.evo||p.lv>=5);
@@ -494,7 +494,7 @@ function create(rewardDivisor=1){
       int(x.companion,x.pets.length-1,-1)&&(x.companion<0||x.pets[x.companion])&&
       G.Furnace.valid(x.furnace,x)&&T.valid(x)&&
       int(x.style,4,-1)&&vec(x.mastery,5,10)&&vec(x.merit,G.schools.length)&&vec(x.rank,G.schools.length,5)&&int(x.floor,maxFloor)&&
-      vec(x.depths,10,3)&&int(x.runes);
+      vec(x.depths,10,3);
   }
   function validGear(g){
     return g.gem===undefined&&(g.attune===undefined||int(g.attune,2))&&

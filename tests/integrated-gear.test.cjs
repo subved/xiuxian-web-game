@@ -15,7 +15,7 @@ test('旧九境、十三档强化和四档灵纹按合并时的规则迁移，�
       g.attune=level%3;g.locked=true;s.bag.push(g);
     }
     const t=reload(s);
-    assert.deepEqual([t.stones,t.paths.iron,t.paths.runes,t.forgeVersion],[s.stones,s.paths.iron,s.paths.runes,3]);
+    assert.deepEqual([t.stones,t.paths.iron,t.forgeVersion],[s.stones,s.paths.iron,3]);
     for(const [i,old] of s.bag.entries()){
       const g=t.bag[i],mark=old.mark||0;
       const expected=original.findIndex((v,i)=>i>=old.forge&&v>=old.forge*rate);
@@ -31,16 +31,16 @@ test('旧九境、十三档强化和四档灵纹按合并时的规则迁移，�
   }
 });
 
-test('连续掉级读档后继承，保底随强化走，灵纹石只在合成仙纹时支付一次',()=>{
+test('连续掉级读档后继承，保底随强化走，首次升到 +15 自动获得仙纹',()=>{
   let s=role(0);
-  s.paths.runes=48;s.paths.iron=1000000;s.stones=100000000;
+  s.paths.iron=1000000;s.stones=100000000;
   s.equip[0]=Object.assign(item(s),{forge:14,mark:3,attune:2,locked:true});
   const spare=Object.assign(item(s),{forge:2,mark:1,attune:0,locked:true});
   s.bag.push(spare);
   for(const level of [13,12]){
     assert.match(G.forge(s,0,()=>.9999),/降至/);
     s=reload(s);assert.equal(s.equip[0].forge,level);
-    assert.equal(s.paths.runes,48);
+    assert.ok(!('runes' in s.paths));
   }
   const before=structuredClone(s),q=G.inheritQuote(s,spare.id);
   assert.deepEqual(s,before);assert.deepEqual(q.up.forgeMemory,{14:1,15:1});
@@ -58,9 +58,9 @@ test('连续掉级读档后继承，保底随强化走，灵纹石只在合成�
     assert.equal(G.forge(s,0,()=>0),'');s=reload(s);
     assert.equal(s.equip[0].forgeFails,count);
   }
-  assert.equal(s.equip[0].forgeFails,10);assert.equal(s.paths.runes,48);
+  assert.equal(s.equip[0].forgeFails,10);assert.ok(!('runes' in s.paths));
   assert.equal(G.forge(s,0,()=>assert.fail('保底不应抽取随机数')),'');
-  assert.equal(s.paths.runes,0);assert.equal(s.equip[0].mark,4);
+  assert.ok(!('runes' in s.paths));assert.equal(s.equip[0].mark,4);
   assert.equal(s.equip[0].attune,2);assert.equal(s.equip[0].forgeMemory,undefined);
   assert.deepEqual(reload(s),s);
 });
@@ -139,7 +139,7 @@ test('微调只影响新面板，读档保留装备等级、材料、保底和�
   assert.deepEqual(t.run.fighter,s.run.fighter);
   assert.deepEqual(t.equip,s.equip);
   assert.deepEqual(G.stats(t),current);
-  assert.deepEqual([t.stones,t.paths.iron,t.paths.runes],[s.stones,s.paths.iron,s.paths.runes]);
+  assert.deepEqual([t.stones,t.paths.iron],[s.stones,s.paths.iron]);
   assert.equal(G.forge(t,0,()=>assert.fail('满保底无需再次判定')),'');
   assert.equal(t.equip[0].forge,13);
   assert.equal(t.equip[0].forgeFails,2);

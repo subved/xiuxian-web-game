@@ -149,7 +149,7 @@ test('炼器坊定向炼器、套装来源、神装图鉴和铸造共用一处�
   use('vault');assert.match(text(),/神藏 · 1 件/);
 });
 test('行囊详情直达选中装备，灵纹属性、洗练和套装加成均可使用',()=>{
-  const s=role(36),x=s.paths;s.clears[1]=1;x.sand=100;x.runes=8;x.depths[0]=1;s.clears[0]=1;
+  const s=role(36),x=s.paths;s.clears[1]=1;x.sand=100;x.depths[0]=1;s.clears[0]=1;
   s.equip=s.equip.map((_,i)=>G.makeGear(s,0,i,2,()=>.5));
   const item=s.equip[1];item.mark=1;
   const {click,use,tab,get,text,state}=open(s);
@@ -160,7 +160,7 @@ test('行囊详情直达选中装备，灵纹属性、洗练和套装加成均�
   assert.equal(tab(),'装备洗练');assert.match(text(),/青竹袍/);
   assert.equal(get('#sheet [data-a=x-inscribe],#sheet [data-a=x-attune]'),null);
   use('x-askWash');use('x-wash',0,'#popup');assert.equal(state().paths.sand,97);
-  assert.equal(state().equip[1].attune,0);assert.equal(state().paths.runes,8);
+  assert.equal(state().equip[1].attune,0);assert.ok(!('runes' in state().paths));
   use('x-forgeTab',3);assert.equal(tab(),'套装一览');
   assert.equal(get('#sheet .setList').querySelectorAll('section').length,10);
   assert.match(text(),/竹影套装 .*已穿戴 4\/4/);

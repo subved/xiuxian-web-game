@@ -79,20 +79,19 @@ test('十境逐级通关，失败不解锁，难度解锁只限同一秘境',()=
     for(let tier=0;tier<4;tier++){
       if(tier<3)assert.ok(G.lock(s,z,tier+1));
       assert.equal(G.start(s,z,tier),'');
-      const before=s.paths.runes;
-      G.finish(s,'leave');assert.equal(s.paths.runes,before);
+      G.finish(s,'leave');assert.ok(!('runes' in s.paths));
       assert.equal(G.start(s,z,tier),'');
       while(s.run){
         if(!s.run.between)s.run.enemy=1;
         G.beat(s,half);
       }
       assert.equal(s.result.status,'win');assert.equal(s.result.tier,tier);
-      assert.equal(s.paths.runes,before+tier);assert.equal(s.paths.depths[z],tier);
+      assert.ok(!('runes' in s.paths));assert.equal(s.paths.depths[z],tier);
       if(z<9)assert.ok(G.lock(s,z+1,1));
       assert.deepEqual(reload(s),s);
     }
   }
-  assert.equal(s.paths.runes,60);
+  assert.ok(!('runes' in s.paths));
 });
 test('难度倍率只影响秘境，神装概率边界精确，首领和普通妖兽均掉落基础神装',()=>{
   for(const [tier,d] of G.tiers.entries()){
@@ -110,12 +109,12 @@ test('难度倍率只影响秘境，神装概率边界精确，首领和普通�
     assert.deepEqual(G.foe({tower:3,tier}),G.X.guardian(3));
   }
 });
-test('高难度首领实战掉落基础神装、带灵纹的装备与灵纹石，连战不降档',()=>{
+test('高难度首领实战掉落基础神装、无纹装备与精魄，连战不降档',()=>{
   const s=enter(8,3,true);s.repeat=true;s.run.enemy=1;
   const seq=[.6,.6,.6,4/30000-1e-8];
   G.beat(s,()=>seq.shift()??.6);
-  assert.equal(s.paths.runes,3);assert.equal(s.paths.depths[8],3);
-  assert.equal(s.bag[0].mark,3);assert.equal(G.relicInfo(s.vault[0]),G.relics[2]);assert.equal(s.run.wins,1);
+  assert.ok(!('runes' in s.paths));assert.equal(s.paths.depths[8],3);
+  assert.equal(s.bag[0].mark,undefined);assert.equal(s.vault[0].mark,undefined);assert.equal(G.relicInfo(s.vault[0]),G.relics[2]);assert.equal(s.run.wins,1);
   for(let i=0;i<3;i++)G.beat(s,half);
   assert.equal(s.run.tier,3);assert.equal(s.run.w,0);assert.equal(s.run.enemy,G.monster(8,0,3).hp);
   assert.ok(!s.run.mutation&&!s.run.ward&&!s.run.rage);assert.deepEqual(reload(s),s);
@@ -173,15 +172,15 @@ test('首领的召唤、反弹、禁疗、护盾实装，护盾可吸收普攻',
   }
 });
 test('强化直接获得各阶灵纹，无需铭刻；保留神通、灵纹方向、词条与品质',()=>{
-  const s=hero(80),x=s.paths;s.clears.fill(1);s.stones=6000000;x.iron=110000;x.runes=384;
+  const s=hero(80),x=s.paths;s.clears.fill(1);s.stones=6000000;x.iron=110000;
   const g=G.huntRelic(s,7,half);G.keep(s,g);
   const lines=structuredClone(g.mods),power=G.relicInfo(g),before=structuredClone(s);
   assert.equal(G.X.gearAction(s,g,'inscribe'),'操作不可用');
   assert.match(G.X.gearAction(s,g,'attune',0),/灵纹/);assert.deepEqual(s,before);
-  const base=G.boost(s,g),levels=[5,8,12,15,18,20],remaining=[376,360,336,288,192,0];
+  const base=G.boost(s,g),levels=[5,8,12,15,18,20];
   for(let i=0;i<levels.length;i++){
     while(g.forge<levels[i])assert.equal(G.forgeItem(s,g.id,()=>0),'');
-    assert.equal(g.mark,i+1);assert.equal(x.runes,remaining[i]);
+    assert.equal(g.mark,i+1);assert.ok(!('runes' in x));
     if(!i){
       const iron=x.iron;
       assert.match(G.X.gearAction(s,g,'attune',0),/锋锐/);assert.equal(x.iron,iron-100);
@@ -198,11 +197,11 @@ test('高难度在线分步、离线和读档续战完全一致，灵纹奖励�
   G.start(s,0,3);const r=reload(s),ra=seeded(99),rb=seeded(99);
   G.setSpeed(r,1);
   const e=G.advance(s,360000,ra,{offline:true});assert.ok(s.run.wins>10);assert.ok(s.run.reward.cores>0&&s.run.reward.cores<s.run.wins);
-  assert.equal(e.materials[5],s.run.reward.runes);assert.equal(s.run.reward.runes,s.run.reward.cores*3);
+  assert.equal(e.materials[6],s.run.reward.cores);
   assert.equal(s.run.reward.cores,s.paths.cores[0]);
   for(let t=200;t<=360000;t+=200)G.advance(r,t,rb);
   for(const k of ['run','bag','vault','paths','clears','kills','stones'])assert.deepEqual(r[k],s[k]);
-  const next=reload(r);G.advance(next,360000,rb);assert.equal(next.paths.runes,s.paths.runes);
+  const next=reload(r);G.advance(next,360000,rb);assert.ok(!('runes' in next.paths));
 });
 test('战败连战从第一关回满气血，保留已有掉落，失败不发首通奖励',()=>{
   for(const speed of [1,3]){
@@ -240,7 +239,7 @@ test('十境四档普通妖兽、精英和首领处落败均保持难度并清�
     assert.equal(b.hp,G.stats(s).hp);assert.equal(b.turn,0);assert.equal(b.cooldown,0);
     assert.ok(b.cd.every(t=>t===0));
     for(const key of ['revived','rage','mutation','ward'])assert.equal(b[key],undefined);
-    assert.equal(s.paths.depths[z.i],Math.max(0,tier-1));assert.equal(s.paths.runes,0);
+    assert.equal(s.paths.depths[z.i],Math.max(0,tier-1));assert.ok(!('runes' in s.paths));
     assert.equal(s.clears[z.i],1);assert.equal(b.wins,0);assert.equal(b.reward.kills,0);
   }
 });
@@ -267,7 +266,7 @@ test('先胜后败仍累计战利品和通关数，首领奖励只发一次',()=
   assert.equal(G.pendingResult(s.run),'loss');G.advance(s,2100,half);
   G.finish(s,'leave');assert.equal(s.result.wins,1);
   assert.deepEqual(s.result.reward,won.run.reward);assert.deepEqual(s.clears,won.clears);
-  assert.equal(s.paths.runes,2);assert.equal(s.paths.cores[0],1);assert.equal(s.stones,won.stones);
+  assert.ok(!('runes' in s.paths));assert.equal(s.paths.cores[0],1);assert.equal(s.stones,won.stones);
 });
 test('反复战败时离线推进、在线逐步战斗与读档续战一致',()=>{
   const s=hero();G.setRepeat(s,true);G.start(s,0);
@@ -285,7 +284,7 @@ test('反复战败时离线推进、在线逐步战斗与读档续战一致',()=
 });
 test('拒绝虚构的难度、词条、铭刻和护盾数据',()=>{
   const s=enter();s.bag.push(G.item(s,0,true,half));
-  for(const change of [r=>r.run.tier=2,r=>r.run.mutation=1,r=>r.paths.depths[0]=4,r=>r.paths.runes=-1,
+  for(const change of [r=>r.run.tier=2,r=>r.run.mutation=1,r=>r.paths.depths[0]=4,r=>r.paths.iron=-1,
       r=>r.run.ward=1,r=>r.bag[0].mark=4,r=>r.run.rage=true]){
     const t=reload(s);change(t);assert.throws(()=>reload(t));
   }

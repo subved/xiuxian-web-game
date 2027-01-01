@@ -73,10 +73,7 @@
     {name:'困难',hp:2.5,atk:1.5,drop:2,bossGear:.08},
     {name:'噩梦',hp:6,atk:2.5,drop:3,bossGear:.09},
     {name:'炼狱',hp:15,atk:4,drop:4,bossGear:.10}
-  ].map((tier,i)=>{
-    const {mark,cost}=Temper.marks[i];
-    return {...tier,mark,cost};
-  });
+  ];
   const gearRates={normal:.01/rewardDivisor,elite:.03/rewardDivisor};
   const pillRates={mob:.005/rewardDivisor,boss:.04/rewardDivisor};
   const bossGearRate=tier=>tiers[tier].bossGear/rewardDivisor;
@@ -1291,7 +1288,7 @@
     const [hp,atk]=legacy?[215,21]:[[570,23],[635,24],[670,25]][b.trial-6];
     return {id,hp:hp*scale,atk:atk*scale,def:4*scale};
   }
-  const rewards=()=>({stones:0,xp:0,gear:0,pills:[0,0,0],recycled:0,kills:0,top:null,divine:0,cores:0,runes:0});
+  const rewards=()=>({stones:0,xp:0,gear:0,pills:[0,0,0],recycled:0,kills:0,top:null,divine:0,cores:0});
   // Remember only entered routes. Browsing a locked tier or cancelling a
   // reservation must never change the next default for this map.
   function rememberTier(s,z,tier){
@@ -1445,7 +1442,6 @@
     const rate=boss?bossGearRate(tier):strong?gearRates.elite:gearRates.normal;
     if(s.kills===1||first||rng()<rate) {
       const it=item(s,z,boss,rng);
-      if(boss&&tier)it.mark=tier;
       quality=it.q;
       if(first)it.firstClear=true;
       const receipt=api.Furnace.drop(s,it);
@@ -1472,7 +1468,6 @@
       if(materials){
         R.cores++;picked.push(zones[z].prefix+'精魄 +1');
         if(first)log(s,zones[z].name+' · '+tiers[tier].name+'首通，'+zones[z].prefix+'精魄 +1，现有 '+s.paths.cores[z]+' 枚。','gold');
-        if(tier){s.paths.runes+=tier;R.runes+=tier;picked.push('灵纹石 +'+tier)}
       }
     }
     R.stones+=stone;s.stones+=stone;
@@ -2001,7 +1996,7 @@
     const end=s.clock+practice;
     let amount=0,event=null,dungeonTime=0,steps=0,doses=0;
     const priorRecycle=gap>=60000?{...s.paths.furnace.stats}:null;
-    const x=s.paths,startMat=[x.herbs,x.iron,x.wisdom,x.fruit,s.crafted,x.runes,x.sand];
+    const x=s.paths,startMat=[x.herbs,x.iron,x.wisdom,x.fruit,s.crafted,x.sand];
     if(s.auto&&ready(s)&&!atGate(s))ascend(s);
     while(s.clock<end) {
       const speed=rate(s),b=s.run;
@@ -2049,7 +2044,7 @@
     if(doses)log(s,'续服聚灵丹 ×'+doses+'。','jade');
     if(gap>=60000){
       if(offline)log(s,'离线修炼 '+Math.floor(practice/60000)+' 分钟，修为 +'+Math.floor(amount)+'。','jade');
-      const materials=[x.herbs,x.iron,x.wisdom,x.fruit,s.crafted,x.runes,x.sand].map((v,i)=>v-startMat[i]);
+      const materials=[x.herbs,x.iron,x.wisdom,x.fruit,s.crafted,x.sand].map((v,i)=>v-startMat[i]);
       // A settlement may cross a single reserved route boundary. Each run
       // has its own counters even if the second one also finishes offline.
       const endRun=s.run||s.result;
@@ -2063,7 +2058,7 @@
       for(const k of ['sold','fed','essence'])recycled[k]=x.furnace.stats[k]-priorRecycle[k];
       return {offline,...(recycled.sold||recycled.fed?{recycled}:{}),...(origin?{origin}:{}),delta:practice,practice,estate:practice,dungeonTime,dungeonSpeed:dungeon?speedAtStart:0,wins:(dungeon?.wins||0)-priorWins+(next?.wins||0),
         pills:(battle?.pills.reduce((a,v)=>a+v,0)||0)-priorPills+(extra?.pills.reduce((a,v)=>a+v,0)||0),
-        materials,...(materials[7]&&dungeon?{coreDrops}:{}),amount:Math.floor(amount),battleXP:(battle?.xp||0)-priorXP+(extra?.xp||0),
+        materials,...(materials[6]&&dungeon?{coreDrops}:{}),amount:Math.floor(amount),battleXP:(battle?.xp||0)-priorXP+(extra?.xp||0),
         travelEvents:(s.duo?.travel?.seq||0)-priorEvents,travelStones:(s.duo?.travel?.paid||0)-priorBonus,
         ...(trip?{travelRecap:api.TravelLog.recap(s,trip)}:{}),
         battleStones:dungeon?battle.stones-priorStones+(extra?.stones||0):0,
@@ -2281,7 +2276,7 @@
     if(s?.v===3&&s.paths===undefined)s.paths=X.init();
     // V11 used one toggle and a transient reaction flag. Keep the active run and loot.
     if(s?.v===3&&s.paths&&s.paths.depths===undefined&&typeof s.paths.autoGuard==='boolean'){
-      s.paths.depths=zones.map(()=>0);s.paths.runes=0;
+      s.paths.depths=zones.map(()=>0);
     }
     if(legacy&&s.run)delete s.run.interrupted;
     // V11.9 and earlier have 3 aptitudes and 9 spell IDs. Extend the same
@@ -2322,12 +2317,13 @@
       const scale=dungeonDivisor/unit;
       s.lootCarry={xp:carry.xp*scale,stones:carry.stones*scale,divisor:dungeonDivisor};
     }
-    // Previously each clear paid a core and tier runes. Backfill only the
-    // displayed totals of an old session, never the player's inventory.
+    // V20.189 retires the currency. Existing gear and inherited marks stay intact.
+    if(s.paths && Object.hasOwn(s.paths,'runes')) delete s.paths.runes;
+    // Backfill displayed core totals of an old session without paying them again.
     for(const b of [s.run,s.result])if(b?.reward&&typeof b.reward==='object'){
       const wins=b.tower||b.trial?0:b.wins;
       if(b.reward.cores===undefined)b.reward.cores=wins;
-      if(b.reward.runes===undefined)b.reward.runes=wins*(b.tier||0);
+      delete b.reward.runes;
     }
     const b=s.run;
     // V19.6 killed a shield boss exactly as its two-turn ward expired.
@@ -2409,7 +2405,7 @@
     if(!Routes.valid(s,zones))throw Error('秘境战绩无效');
     if(s.lastTiers!==undefined&&!vec(s.lastTiers,zones.length,tiers.length-1))throw Error('上次秘境难度无效');
     const validNode=b=>integer(b.z,zones.length-1)&&integer(b.w,zones[b.z].mobs.length-1);
-    const validLoot=r=>r&&vec(r.pills,3)&&[r.stones,r.xp,r.gear,r.recycled,r.kills,r.divine,r.cores,r.runes].every(x=>integer(x))&&r.divine<=r.gear&&(!r.top||validGear(r.top));
+    const validLoot=r=>r&&vec(r.pills,3)&&[r.stones,r.xp,r.gear,r.recycled,r.kills,r.divine,r.cores].every(x=>integer(x))&&r.divine<=r.gear&&(!r.top||validGear(r.top));
     if(!s||s.v!==3||![null,'male','female'].includes(s.sex)||![0,6,7,8].includes(s.trialWon)||
       !s.fate||!integer(s.fate.root,roots.length-1)||!integer(s.fate.grade,grades.length-1)||
       !vec(s.fate.apt,schools.length,100)||s.fate.apt.some(v=>v<40)||Math.max(...s.fate.apt)<70||

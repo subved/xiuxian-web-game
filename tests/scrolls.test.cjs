@@ -101,7 +101,7 @@ test('四档秘境保留首通与重刷奖励，路线、难度说明和图鉴�
       assert.doesNotMatch(by(p,'#popup').textContent,/击败精英回血/);
       assert.equal(p.document.querySelectorAll('#popup .route button').length,G.zones[0].mobs.length);
       assert.equal(rewards.includes('首通必得'),!cleared);
-      if(tier){assert.ok(rewards.includes(d.mark));assert.match(rewards,/灵纹石/)}
+      assert.doesNotMatch(rewards,/灵纹石|玄纹|地纹|天纹/);assert.match(rewards,/装备.*丹药/);
     }
     p.click('#popup .cross');go(p,'tierGuide');
     const table=by(p,'#popup .tierTable').textContent;
@@ -110,7 +110,7 @@ test('四档秘境保留首通与重刷奖励，路线、难度说明和图鉴�
     assert.equal(traits.hasAttribute('open'),false);
     assert.match(traits.textContent,/精英特性/);
     assert.doesNotMatch(by(p,'#popup').textContent,/离线固定|每回合由/);
-    assert.match(table,/灵纹石/);assert.doesNotMatch(table,/气血|攻击|神装掉率/);
+    assert.doesNotMatch(table,/灵纹石|首领装备/);assert.match(table,/解锁条件.*精英特性/);assert.doesNotMatch(table,/气血|攻击|神装掉率/);
     assert.doesNotMatch(table,odds);
     p.click('#popup .cross');go(p,'relicGuide');
     const hint=by(p,'#popup .dropOdds').textContent;

@@ -77,7 +77,7 @@ function run(school=0,seed=931,rotate=false,allDay=false,foreground=false){
     }
     const threshold=[5,8,12][forgeMilestones.length];
     if(threshold&&s.equip.every(g=>g?.forge>=threshold)){
-      forgeMilestones.push({level:threshold,day:days(),runes:x.runes});
+      forgeMilestones.push({level:threshold,day:days()});
     }
     if(s.pills[2]>12&&s.buffs[2]<=s.clock)G.consume(s,2);
     if(s.pills[1]>12&&s.buffs[1]<=s.clock)G.consume(s,1);
@@ -134,11 +134,6 @@ function run(school=0,seed=931,rotate=false,allDay=false,foreground=false){
     const z=G.zones.filter(z=>!G.lock(s,z.i)).at(-1).i;
     const start=s.clock;
     if(rotate)equipArt([0,3,2].find(id=>x.artOwned[id]&&!x.spirits[id])??0);
-    // Farm a previously cleared hard route for the next automatic mark.
-    const previous=Math.max(0,z-2);
-    if(s.paths.depths[previous]&&s.paths.runes<300){
-      assert.equal(G.start(s,previous,1),'');tick(10*minute);stop();
-    }
     assert.equal(G.start(s,z),'');
     if(s.clears[z]<5){
       for(let i=0;i<2;i++){tick(5*minute);train()}

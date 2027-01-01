@@ -14,13 +14,13 @@ const minChance=20;
 // Cumulative percentage of the unenhanced main stat. No rank or quality scaling.
 const growth=[0,3,6,9,12,15,30,45,60,80,100,120,142,148,154,160,166,172,178,184,190];
 const marks=Object.freeze([
-  {mark:'',cost:0,level:0},
-  {mark:'玄纹',cost:8,level:5},
-  {mark:'地纹',cost:16,level:8},
-  {mark:'天纹',cost:24,level:12},
-  {mark:'仙纹',cost:48,level:15},
-  {mark:'神纹',cost:96,level:18},
-  {mark:'道纹',cost:192,level:20}
+  {mark:'',level:0},
+  {mark:'玄纹',level:5},
+  {mark:'地纹',level:8},
+  {mark:'天纹',level:12},
+  {mark:'仙纹',level:15},
+  {mark:'神纹',level:18},
+  {mark:'道纹',level:20}
 ].map(Object.freeze));
 // 锋锐、坚壁、会心。低阶旧淬炼迁移后保留原有数值，直至达到天纹。
 const traits=Object.freeze([
@@ -47,7 +47,7 @@ const failureCount=n=>Number.isInteger(n)&&n>=1&&n<=pity;
 function valid(g){
   if(!g||!Number.isSafeInteger(g.forge)||g.forge<0)return false;
   const level=g.forge,mark=g.mark===undefined?0:g.mark;
-  // 玄、地、天纹也可随装备掉落。灵纹低于应有等级的旧装备允许迁移。
+  // 早期存档的低强化装备可能保有玄、地、天纹。灵纹低于应有等级的旧装备允许迁移。
   if(!Number.isInteger(mark)||mark<0||mark>=marks.length||mark>3&&marks[mark].level>level)return false;
   if(g.forgeFails!==undefined&&(!failureCount(g.forgeFails)||rates[level]===100))return false;
   const memory=g.forgeMemory;
@@ -67,13 +67,11 @@ function quote(s,g){
   const level=g?.forge??0,target=level+1,mark=g?.mark||0;
   const {stones,iron,chance:base}=prices(target),fails=g?.forgeFails||0;
   const nextMark=Math.max(mark,markAt(target));
-  const runes=nextMark>mark?marks[nextMark].cost:0;
   const chance=fails>=pity?100:base,x=s.paths;
   const reason=!g?'未找到这件装备':
     s.stones<stones?'灵石不足，还差 '+fmt(stones-s.stones)+' 灵石':
-    x.iron<iron?'玄铁不足，还差 '+fmt(iron-x.iron)+' 份':
-    runes>(x.runes||0)?'灵纹石不足，还差 '+fmt(runes-(x.runes||0))+' 枚':'';
-  return {target,stones,iron,runes,chance,down:down(level),fails,mark,nextMark,reason};
+    x.iron<iron?'玄铁不足，还差 '+fmt(iron-x.iron)+' 份':'';
+  return {target,stones,iron,chance,down:down(level),fails,mark,nextMark,reason};
 }
 function forge(s,g,rng=Math.random){
   const q=quote(s,g);
@@ -100,8 +98,7 @@ function forge(s,g,rng=Math.random){
     delete memory[g.forge+1];
     if(!Object.keys(memory).length)delete g.forgeMemory;
   }
-  if(q.runes){
-    s.paths.runes-=q.runes;
+  if(q.nextMark>q.mark){
     g.mark=q.nextMark;
     g.locked=true;
     if(g.mark>=3)delete g.legacyAttune;

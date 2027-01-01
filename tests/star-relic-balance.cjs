@@ -27,7 +27,7 @@ function obtain(s,type,seed){
   // Roll a fresh ring once. Prices, stat floors, rolls, forge failures and
   // pity come from the game. Only a test wallet and recipe inputs are funded.
   const x=s.paths,loot=rng(1791+seed*563+type*71),upgrade=rng(951+seed*73);
-  s.stones=1e7;x.iron=1e6;x.runes=100;
+  s.stones=1e7;x.iron=1e6;
   if(type===1)G.keep(s,G.makeRelic(s,G.zones.findLastIndex(z=>z.lv<=s.lv),3,loot));
   else if(type===5)assert.match(G.claimStarRelic(s,loot),/已入神藏/);
   else{
@@ -45,7 +45,7 @@ function obtain(s,type,seed){
     for(let i=0;i<original.mark;i++)assert.match(G.X.gearAction(s,ring,'inscribe'),/^已铭刻/);
   }
   if(original.attune!=null)assert.match(G.X.gearAction(s,ring,'attune',original.attune),/^已淬炼/);
-  s.stones=0;x.iron=0;x.runes=0;
+  s.stones=0;x.iron=0;
   assert.equal(G.partyArts(s).divinity.types[3],type);
   assert.equal(ring.mods.length,5);
 }

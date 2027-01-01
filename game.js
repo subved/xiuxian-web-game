@@ -1059,7 +1059,7 @@ function tripReport(e){
 }
 function offReport(e){
   const source=G.zones[s.run?.z??s.result?.z];
-  const cores=e.coreDrops||G.zones.map(z=>z===source?e.materials?.[7]||0:0);
+  const cores=e.coreDrops||G.zones.map(z=>z===source?e.materials?.[6]||0:0);
   const coreNames=G.zones.filter(z=>cores[z.i]);
   const meeting=G.Bonds.firstMeetings.find(m=>s.bonds?.people[m.id]?.arrival===G.Bonds.pendingArrival);
   const canEnterFoundation=s.lv===8&&G.ready(s)&&G.requirements(s,1).every(r=>r.ok);
@@ -1074,7 +1074,7 @@ function offReport(e){
   ${breakdown?`<details class="moreInfo awayDetails"><summary>收益明细与材料</summary>
     <div class="facts"><span>洞府 <b>${shortTime(e.estate,Math.floor)}</b></span>
     ${e.dungeonTime?`<span>击败 <b>${n(e.kills)}</b></span><span>秘境灵石 <b>+${n(e.battleStones)}</b></span><span>洞府灵石 <b>+${n(e.stones-e.battleStones-(e.travelStones||0))}</b></span>`:''}</div>
-  ${e.materials?.some(Boolean)?'<div class="supplies">'+e.materials.slice(0,7).map((v,i)=>v?'<span>'+['灵草','玄铁','心得','灵果','炼丹','灵纹石','洗髓砂'][i]+' '+(v>0?'+':'')+n(v)+'</span>':'').join('')+
+  ${e.materials?.some(Boolean)?'<div class="supplies">'+e.materials.slice(0,6).map((v,i)=>v?'<span>'+['灵草','玄铁','心得','灵果','炼丹','洗髓砂'][i]+' '+(v>0?'+':'')+n(v)+'</span>':'').join('')+
     coreNames.map(z=>'<span>'+z.prefix+'精魄 +'+n(cores[z.i])+'</span>').join('')+'</div>':''}
   ${e.recycled?`<div class="supplies"><span>自动回收 ${n(e.recycled.sold)} 件</span><span>吞噬 ${n(e.recycled.fed)} 件</span><span>器韵 +${n(e.recycled.essence)}</span></div>`:''}
   </details>`:''}
@@ -1197,7 +1197,7 @@ function drawRoad(){
     ${c===8?'<small class="roadFinal">五重灵宠 29 级，七重法宝十阶，八重灵宠 30 级、心法十重。</small>':''}
     ${rankSchedule(c)}
     ${goals}
-    ${c===3&&!R.has(s,3,1)?'<small class="roadFinal">穿戴两件灵纹装备。可强化至 +5 获得玄纹，或挑战困难及以上秘境首领，获取带纹装备和灵纹石。</small>':''}
+    ${c===3&&!R.has(s,3,1)?'<small class="roadFinal">穿戴两件灵纹装备。将两件装备分别强化至 +5 即可获得玄纹。</small>':''}
     ${c===8&&!R.has(s,8,0)?'<small class="roadFinal">秘境掉落的基础神装和炼器坊铸造的首领神装都能点亮此印，穿戴或收入神藏均可。</small>':''}
     <div class="roadFoe">${beast(m.id)}<div><strong>${G.beasts[m.id]} · ${ch.rule}</strong>
     <small>${ch.desc}。限 ${ch.turns} 回合，首胜法术威力 +1%。</small></div></div>
@@ -1308,11 +1308,11 @@ function adventure(){
 }
 function tierGuide(){
   popup('难度与奖励',`<p class="jNote">通关解锁下一档，破境只需通过普通难度。每关都有机会额外掉落基础神装。难度越高，敌人越强，首领装备与基础神装越容易掉落。</p>
-    <table class="tierTable"><thead><tr><th>难度</th><th>首领装备</th><th>精魄附赠灵纹石</th></tr></thead>
-    <tbody>${G.tiers.map((d,i)=>`<tr><th>${d.name}</th><td>${d.mark||'无灵纹'}</td><td>${i?i+' 枚':'无'}</td></tr>`).join('')}</tbody></table>
+    <table class="tierTable"><thead><tr><th>难度</th><th>解锁条件</th><th>精英特性</th></tr></thead>
+    <tbody>${G.tiers.map((d,i)=>`<tr><th>${d.name}</th><td>${i?'通关'+G.tiers[i-1].name:'解锁秘境'}</td><td>${i?'随机一种':'无'}</td></tr>`).join('')}</tbody></table>
     <div class="desc"><strong>首杀与首通</strong>角色首次击杀必得装备。每处秘境每档难度首次通关必得装备、丹药和材料。</div>
     <div class="desc"><strong>重复挑战</strong>连战时，通关或战败都会按原难度从第一关重来。装备、丹药和基础神装分别判定。击杀所得灵石和修为不足 1 点的部分会攒到下次。</div>
-    <div class="desc"><strong>材料 · 持有灵纹石 ${n(s.paths.runes)} 枚</strong>精英有机会掉落灵草和玄铁。首领有机会掉落精魄、洗髓砂和心得。困难及以上难度获得精魄时，还会获得灵纹石。</div>
+    <div class="desc"><strong>材料与装备</strong>精英有机会掉落灵草和玄铁。首领有机会掉落精魄、洗髓砂和心得。各档掉落的装备均无初始灵纹，强化至 +5 获得玄纹。</div>
     <details class="bossIntro"><summary>精英特性</summary>困难及以上的精英每次登场随机获得一种特性。${G.mutations.map(([name,desc])=>'<p>'+name+' · '+desc+'</p>').join('')}</details>
     <div class="actions">${btn('close','返回秘境','btn primary')}</div>`);
 }
@@ -1353,8 +1353,8 @@ function zoneInfo(i,tier=s.run?.nextZone?.z===i?s.run.nextZone.tier:G.lastTier(s
       <p>此后每两回合交替施放。${tier?'精英有随机特性。':''}${i===9?'进首领战时保留功法冷却，开战前可到「功法」调序。':''}</p>
       ${inferno?`<p><b>炼狱 · ${inferno[0]}</b>　${inferno[1]}</p>`:''}
     </details>
-    <div class="routeRewards"><strong>${shown?'首领可能掉落':'首通必得'} · ${d.mark}装备 · 丹药</strong>
-      <p>${shown?'有机会获得':'首通获得'}${z.prefix}精魄 1 枚${tier?'、灵纹石 '+tier+' 枚':shown?'':'，另赠 '+50*(i+1)+' 灵石'}。${pets?pets+'可结契。':''}</p>
+    <div class="routeRewards"><strong>${shown?'首领可能掉落':'首通必得'} · 装备 · 丹药</strong>
+      <p>${shown?'有机会获得':'首通获得'}${z.prefix}精魄 1 枚${tier||shown?'':'，另赠 '+50*(i+1)+' 灵石'}。${pets?pets+'可结契。':''}</p>
       ${meeting&&!s.clears[i]&&!s.bonds?.people[meeting.id]?'<p class="jade">首通结识 · '+G.Bonds.roster[meeting.id].name+'　初始好感 '+meeting.points+'</p>':''}
       <p>${btn('cores','持有'+z.prefix+'精魄 '+n(s.paths.cores[i])+' 枚 · 查看用途 ›','link')}</p></div>
     <div class="actions routeAction">${locked?`<span>${ico('lock')}${locked}</span>`:selectable?
@@ -1530,7 +1530,7 @@ function battle(reset,inferno){
   }
   put('battleMode',single?'自动战斗':b.nextZone?'本轮后前往 '+nextRoute(b.nextZone):s.repeat?'自动连战':'本轮结束后停止');
   const aid=X.pets[pet]?.skill||G.spells[b.fighter.kit.wild?.spell]?.name||'本能协击';
-  put('fightRule',vow?vow.rule+' · '+vow.desc:b.tower?X.towerMods[(b.tower-1)%4]:trial?'试炼不消耗破境材料。':pet>=0?J.petName(pet)+' · '+aid:b.tier&&r.runes?'灵纹石 +'+n(r.runes):'');
+  put('fightRule',vow?vow.rule+' · '+vow.desc:b.tower?X.towerMods[(b.tower-1)%4]:trial?'试炼不消耗破境材料。':pet>=0?J.petName(pet)+' · '+aid:'');
 }
 function resultPanel(){
   const {status,z,w,wins,reward:r,trial,tier}=s.result;
@@ -1558,7 +1558,7 @@ function resultPanel(){
     ${status==='leave'?'<p>已撤退，本轮未计胜负。再次挑战将从第一关开始。</p>':''}</div>
     <div class="lootGrid">${[[1,'灵石',r.stones],[9,'装备',r.gear],...G.pills.map((p,i)=>[p.icon,p.name,r.pills[i]]),[4,'修为',r.xp]].filter(x=>x[2]).map(([i,t,v])=>`<div>${icon(i)}<span>${t}</span><b>+${n(v)}</b></div>`).join('')}</div>
     ${r.divine?btn('vault','极品神装 · '+G.itemName(r.top)+'　查看神藏 ›','legendNotice'):r.top?`<p class="centertext q${r.top.q}">本次最佳掉落 · ${G.qualities[r.top.q]}${G.itemName(r.top)} · ${r.top.mods.length} 词条</p>`:''}
-    ${r.cores?'<p class="centertext">'+btn('cores',G.zones[z].prefix+'精魄 +'+n(r.cores)+' · 持有 '+n(s.paths.cores[z])+' 枚 ›','link')+(r.runes?'　灵纹石 +'+n(r.runes):'')+'</p>':''}
+    ${r.cores?'<p class="centertext">'+btn('cores',G.zones[z].prefix+'精魄 +'+n(r.cores)+' · 持有 '+n(s.paths.cores[z])+' 枚 ›','link')+'</p>':''}
     ${J.notices()}
     ${r.recycled?'<p class="hint">自动分解了 '+r.recycled+' 件多余装备，已结算的灵石计入总数。</p>':''}
     ${s.paths.furnace.held.length?btn('bag','保护暂存 '+n(s.paths.furnace.held.length)+' 件 · 前往取回 ›','legendNotice'):''}
@@ -1953,7 +1953,7 @@ function demonstrate(i){
   if(s.reduced||matchMedia('(prefers-reduced-motion: reduce)').matches)notify('已关闭动态效果');
   else window.YunFX.play(el.querySelector('.demo'),{preview:relic.slot,...FX?.speedOptions()});
 }
-// A dropped mark can be higher than the current forge tier. Keep its rim separate from the glow.
+// A legacy mark can be higher than the current forge tier. Keep its rim separate from the glow.
 function gearLight(g){
   const mark=g.mark||0,level=g.forge||0;
   const rim=`data-mark="${mark}"`;
@@ -2086,9 +2086,7 @@ function savedPity(g,includeNext=false){
 }
 function forgeStock(q){
   const gap=q.reason?'<span class="red">'+q.reason+'</span>':'';
-  const source=q.runes>s.paths.runes?'<br>已通关的低阶秘境也可刷。困难及以上首领掉落精魄时附赠灵纹石。':'';
-  return '持有 '+n(s.stones)+' 灵石 · <b id="forgeIron">'+n(s.paths.iron)+'</b> 玄铁'+
-    (q.runes?' · '+n(s.paths.runes)+' 灵纹石':'')+(gap?'<br>'+gap:'')+source;
+  return '持有 '+n(s.stones)+' 灵石 · <b id="forgeIron">'+n(s.paths.iron)+'</b> 玄铁'+(gap?'<br>'+gap:'');
 }
 function forgePanel(g){
   const T=G.Temper,q=T.quote(s,g),next={...g,forge:q.target,mark:q.nextMark};
@@ -2103,7 +2101,7 @@ function forgePanel(g){
       <strong>升至 +${q.target} · 成功率 ${q.chance}%</strong><b>${progress}</b>
       <small>${G.props[g.slot]} +${n(G.boost(s,g))} → +${n(value)}${same?'（取整后不变）':''}${q.chance<100?'<br>'+risk+'，仍扣灵石与玄铁。同一目标累计失败 '+G.forgePity+' 次后必成。':''}</small>
       ${memory?'<small>保底已保留 · '+memory+'</small>':''}
-      ${q.runes?'<strong class="forgeUnlock">升至'+unlock.mark+' · 成功才扣 '+q.runes+' 灵纹石</strong>':''}
+      ${q.nextMark>q.mark?'<strong class="forgeUnlock">强化成功自动获得'+unlock.mark+'</strong>':''}
       <button data-a="forge" data-id="${g.id}" class="btn primary">强化${chip(q.stones)} · 玄铁 ${n(q.iron)}</button>
       <small id="forgeStock">${forgeStock(q)}</small>
     </div>
@@ -2725,18 +2723,17 @@ function act(a,id,target){
       if(modal!=='item'||!el.open||!el.contains(target))break;
       const g=G.gearById(s,id);
       if(!g){close();notify('未找到装备');break}
-      const q=G.Temper.quote(s,g),before=s.stones,ore=s.paths.iron,runes=s.paths.runes;
+      const q=G.Temper.quote(s,g),before=s.stones,ore=s.paths.iron;
       const oldName=G.itemName(g),oldPower=G.displayStats(s).power,oldValue=G.boost(s,g),err=G.forgeItem(s,id);
       if(err&&s.stones===before){notify(err);break}
-      const fee='消耗 '+n(before-s.stones)+' 灵石、'+n(ore-s.paths.iron)+' 玄铁'+
-        (runes>s.paths.runes?'、'+n(runes-s.paths.runes)+' 灵纹石':'');
+      const fee='消耗 '+n(before-s.stones)+' 灵石、'+n(ore-s.paths.iron)+' 玄铁';
       const offset=el.scrollTop;
       detail(id);el.scrollTop=offset;
       // A visual interruption must never leave a pending roll.
       save();
       forgeNotice({oldName,slot:g.slot,gain:G.displayStats(s).power-oldPower,success:!err,picture:gearIcon(g),name:G.itemName(g),level:g.forge,pity:q.fails===G.forgePity,
         attempt:q.target,misses:q.fails+1,stat:G.props[g.slot],oldValue,newValue:G.boost(s,g),
-        seal:q.runes?G.Temper.marks[q.nextMark].mark:'',
+        seal:!err&&q.nextMark>q.mark?G.Temper.marks[q.nextMark].mark:'',
         caption:err?(g.forge<q.target-1?'降至':'保留')+' +'+g.forge+' · '+fee:fee});
       break;
     }
@@ -2816,7 +2813,7 @@ function update(offline=away){
   const kills=s.kills,artifact=s.paths.artifact,hadEnough=R.enough(s),queued=s.queuedPills;
   const artState=view==='journey'?J.artStatus():null;
   const letter=s.wild?.active?.phase;
-  const clock=s.clock,elapsed=s.run?.elapsed,iron=s.paths.iron,crystals=s.stones,runes=s.paths.runes,oldHint=gearHint,order=s.caravan?.active,stars=s.caravan?.stars||0;
+  const clock=s.clock,elapsed=s.run?.elapsed,iron=s.paths.iron,crystals=s.stones,oldHint=gearHint,order=s.caravan?.active,stars=s.caravan?.stars||0;
   // Only a foreground hourly tick can produce a live training effect. Never
   // replay a backlog of level-ups on login, during a fight or over a dialog.
   const now=Date.now(),b=s.bonds;
@@ -2859,7 +2856,7 @@ function update(offline=away){
   if(view==='journey')put('harvestClock',duration(X.harvestIn(s.paths)));
   if(view==='pills')dan.tick();
   if(modal==='forgeTraits'&&iron!==s.paths.iron)traitStock();
-  if(modal==='item'&&(iron!==s.paths.iron||crystals!==s.stones||runes!==s.paths.runes)){
+  if(modal==='item'&&(iron!==s.paths.iron||crystals!==s.stones)){
     const g=G.gearById(s,Number(el.querySelector('.gearForge')?.dataset.id));
     if(g)html('forgeStock',forgeStock(G.Temper.quote(s,g)));
   }

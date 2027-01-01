@@ -48,8 +48,8 @@ function build(realm,size,tier,seed,budget={}){
     }
   }
   Object.assign(budget,{lv,forge,ore:0,cores:0});
-  const wallet=1e7,iron=1e6,runes=1000;
-  s.stones=wallet;x.iron=iron;x.runes=runes;
+  const wallet=1e7,iron=1e6;
+  s.stones=wallet;x.iron=iron;
   for(let slot=0;slot<4;slot++){
     const id=bossFor[slot];
     if(id===undefined)G.keep(s,G.makeRelic(s,z,slot,loot));
@@ -71,8 +71,8 @@ function build(realm,size,tier,seed,budget={}){
       if(G.X.canAttune(s,item))assert.match(G.X.gearAction(s,item,'attune',0),/^已淬炼/);
     }
   }
-  Object.assign(budget,{stones:wallet-s.stones,iron:iron-x.iron,runes:runes-x.runes});
-  s.stones=0;x.iron=0;x.runes=0;
+  Object.assign(budget,{stones:wallet-s.stones,iron:iron-x.iron});
+  s.stones=0;x.iron=0;
   return s;
 }
 function run(s,day,adjust,afterStart,observe){

@@ -116,7 +116,7 @@ test('first kill, each first clear and one-time stones remain guaranteed, includ
       assert.equal(e.gear,guaranteed*(tier?1:2));
       assert.equal(e.pills,guaranteed);
       assert.equal(s.result.reward.cores,guaranteed);
-      assert.equal(s.result.reward.runes,guaranteed*tier);
+      assert.ok(!('runes' in s.result.reward));
       assert.equal(e.battleStones,first&&!tier?53:3);
     }
   }
