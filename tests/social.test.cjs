@@ -74,14 +74,14 @@ test('从好友页登录自动建档与保存，可奉茶寄阵，退出后停�
   p.click('#nav-party');act(p,'open');await flush();act(p,'login');await flush();
   assert.match(text(p),/PAAA/);assert.doesNotMatch(text(p),/开通玩家好友/);
   assert.equal(svc.writes,1);assert.equal(JSON.parse(storage[key+'.cloud.v1']).uid,'first');
-  p.click('[data-a="close"]');p.step(360001);
-  act(p,'open');act(p,'reload');await flush();act(p,'visit');act(p,'backTea');await flush();
+  p.click('[data-a="close"]');p.step(960001);
+  act(p,'open');await flush();p.step(31000);act(p,'reload');await flush();act(p,'visit');act(p,'backTea');await flush();
   assert.equal(svc.api.sent[1],'back');
   act(p,'send');act(p,'deliver');await flush();
   assert.match(svc.api.sent[2],/^Y1-/);
   svc.auth(null);await flush();assert.doesNotMatch(text(p),/青阳|PAAA/);
   assert.match(text(p),/使用 Google 登录/);
-  p.step(360001);await flush();assert.equal(svc.writes,2);
+  p.step(960001);await flush();assert.equal(svc.writes,2);
 });
 test('退出后迟到的读取不回填前一个账号的名帖',async()=>{
   const svc=fake(),p=ui({[key]:JSON.stringify(team())},undefined,0,svc);
@@ -98,7 +98,7 @@ test('从设置登录自动创建好友码，退出好友同时退出云端',asy
   p.click('[data-a=close]');await connect(p);assert.match(text(p),/PAAA/);
   act(p,'settings');act(p,'logout');await flush();
   assert.match(text(p),/离线/);assert.doesNotMatch(text(p),/PAAA/);
-  p.step(360000);await flush();assert.equal(svc.writes,1);
+  p.step(960000);await flush();assert.equal(svc.writes,1);
 });
 function known(auto,opts={}){
   const s=team(),svc=fake(),storage={[key]:JSON.stringify(s)},tag=key+'.cloud.v1';
@@ -157,7 +157,7 @@ test('云档版本冲突、换设备、本机角色不匹配时不覆盖名帖�
     assert.equal(svc.calls.length,1);assert.equal(svc.writes,1);
     svc.auth({uid:'second',name:'账号二'});await flush();
     assert.equal(svc.calls.length,1);
-    p.step(320000);await flush();assert.equal(svc.writes,1);
+    p.step(920000);await flush();assert.equal(svc.writes,1);
   }
 });
 test('登录期间退出，迟到的存档结果不能绑定本机或发布名帖',async()=>{
@@ -183,4 +183,14 @@ test('更新名帖失败仍可浏览好友且不影响已启用的游戏存档',
   const p=start();await flush();await connect(p);
   assert.match(text(p),/名帖同步未完成/);
   assert.equal(svc.writes,1);act(p,'visit');assert.match(text(p),/拜访洞府/);
+});
+test('未变化的名帖不提示更新，立即保存与定时保存均不重复同步名帖',async()=>{
+  const {svc,s,start}=known(true);
+  svc.api.me.card={name:s.name,sex:s.sex,lv:s.lv,sect:s.sect,open:false};
+  const p=start();await flush();await connect(p);
+  assert.equal(svc.calls.length,1);assert.doesNotMatch(text(p),/名帖已更新/);
+  p.click('[data-a=close]');p.click('[data-a=settings]');p.click('[data-a=cloud-open]');await flush();
+  p.click('[data-a=cloud-now]');await flush();assert.equal(svc.writes,2);
+  p.click('[data-a=close]');p.step(900000);await flush();
+  assert.equal(svc.writes,3);assert.equal(svc.calls.length,1);assert.equal(svc.profiles,1);
 });

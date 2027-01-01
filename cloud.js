@@ -1,7 +1,7 @@
 /* 云岫问仙 · Google 登录同时管理云存档和玩家好友。 */
 (function(root){
 'use strict';
-const every=5*60*1000, retry=60*1000;
+const minutes=15,every=minutes*60*1000,retry=60*1000;
 const sdk=()=>import(new URL('cloud-firebase.js?v=20.185',document.baseURI).href);
 const errors={
   'auth/popup-closed-by-user':'已取消 Google 登录，本机进度不变。',
@@ -29,7 +29,7 @@ function create({G,read,key,popup,visible,btn,safe,notify,ready,canSave,paint,ap
   const usable=()=>!!user&&connected();
   const canStart=()=>usable()&&ready()&&canSave()&&read().sex;
   let user=null,client,loading=false,busy=false,epoch=0,cloud,notice='',warning=false;
-  let mode='main',slot=0,linked,conflict=false,milestone=false,next=Date.now()+every;
+  let mode='main',slot=0,linked,conflict=false,lastProgress,retryAt=0,next=Date.now()+every;
   function local(){return storage||root.localStorage}
   function get(k){try{return local().getItem(k)}catch{return null}}
   try{linked=JSON.parse(get(tag))}catch{linked=null}
@@ -105,11 +105,13 @@ function create({G,read,key,popup,visible,btn,safe,notify,ready,canSave,paint,ap
         cloud&&!remote?'<div class="yunSlot"><small>云端</small><b>版本不兼容</b></div>':card('云端',remote,cloud?' · 第 '+cloud.revision+' 版':''))+'</div>';
       if(conflict)body+='<p class="yunWarn">账号或两端进度不同，请核对后选择上传本机或读取云端。核对前不会自动覆盖。</p>';
       if(connected()&&cloud!==undefined){
-        body+='<div class="actions">'+button('upload','上传本机',!remote,'',!s.sex||!!cloud&&!remote)+button('download','读取云端',!!remote,'',!remote)+'</div>';
+        const saveButton=automatic()?button('now','立即保存',true,'',!canStart()):
+          button('upload','上传本机',!remote,'',!s.sex||!!cloud&&!remote);
+        body+='<div class="actions">'+saveButton+button('download','读取云端',!!remote&&!automatic(),'',!remote)+'</div>';
         if(!s.sex&&!remote)body+='<p class="hint">创建角色后将自动保存。</p>';
       }
       if(connected())body+='<div class="actions">'+button('refresh','刷新进度')+(cloud?.history.length?button('history','历史存档'):'')+'</div>';
-      body+='<p class="hint">'+(connected()?'登录和每 5 分钟自动保存，重大进展也会保存。登录时自动更新好友名帖。退出后保留本机进度。':'暂时只保存到本机，网络恢复后自动重试。')+'</p>';
+      body+='<p class="hint">'+(connected()?'登录时保存，此后每 '+minutes+' 分钟自动保存。突破大境界、获得神装或道侣关系变化时立即保存。登录时只更新有变化的名帖。':'暂时只保存到本机，网络恢复后自动重试。')+'</p>';
     }
     if(mode==='main'&&get(backup))body+='<div class="actions">'+button('undo','恢复换档前的本机备份')+'</div>';
     body+='<p role="status" aria-live="polite" class="'+(warning?'yunWarn':'hint')+'">'+safe(busy?'正在连接，请稍候…':notice)+'</p>';
@@ -123,14 +125,20 @@ function create({G,read,key,popup,visible,btn,safe,notify,ready,canSave,paint,ap
     try{return await fn(token)}
     catch(e){
       if(active(token)){
-        report(e);next=Date.now()+retry;
+        report(e);
         if(e?.code==='save/conflict'){
           conflict=true;cloud=undefined;mode='main';
           try{await fetchHead(token)}catch(err){if(active(token))report(err)}
           if(active(token)&&!visible())notify('云档进度不同，请在设置中核对');
         }
       }
-    }finally{if(active(token)){busy=false;render()}}
+    }finally{
+      if(active(token)){
+        busy=false;render();
+        // A milestone may have occurred while a login save or refresh was in flight.
+        if(!warning&&automatic()&&advanced())saved();
+      }
+    }
   }
   async function fetchHead(token){
     const result=await client.read(user.uid);
@@ -161,7 +169,7 @@ function create({G,read,key,popup,visible,btn,safe,notify,ready,canSave,paint,ap
   async function startRole(){
     if(!canStart()||busy)return;
     const token=epoch,owner=read();
-    needsStart=false;milestone=false;
+    needsStart=false;
     if((linked&&!paired())||conflict){
       conflict=true;
       await task(fetchHead);
@@ -175,7 +183,7 @@ function create({G,read,key,popup,visible,btn,safe,notify,ready,canSave,paint,ap
   }
   function changed(account){
     epoch++;busy=false;loading=false;user=account;cloud=undefined;conflict=false;slot=0;mode='main';setNotice();
-    role=null;prev=undefined;milestone=false;needsStart=usable();next=0;
+    role=null;lastProgress=undefined;needsStart=usable();retryAt=next=0;
     socialObserver?.(null,connected()?'':'网络暂不可用，恢复后将自动连接。',usable());
     render();
     if(!usable()){
@@ -199,17 +207,25 @@ function create({G,read,key,popup,visible,btn,safe,notify,ready,canSave,paint,ap
     }catch(e){client=null;loading=false;report(e);render();socialObserver?.(null,notice)}
   }
   function bind(rev){
-    next=Date.now()+every;
+    retryAt=0;next=Date.now()+every;
     return link({uid:user.uid,rev,created:read().created,auto:true});
   }
   async function put(token,base,manual){
+    try{return await upload(token,base,manual)}
+    catch(e){
+      if(active(token))retryAt=next=Date.now()+retry;
+      throw e;
+    }
+  }
+  async function upload(token,base,manual){
     if(!canStart())fail('save/busy');
-    const payload=G.packSave(JSON.stringify(read())),uid=user.uid,created=read().created;
+    const state=read(),mark=progress(state);
+    const payload=G.packSave(JSON.stringify(state)),uid=user.uid,created=state.created;
     if(!parse(payload))fail('save/incompatible');
     const result=await client.write(uid,base,payload);
     if(!active(token)||user?.uid!==uid||read().created!==created||!canSave())return;
     const resolved=conflict;
-    cloud=result;conflict=false;needsStart=false;
+    cloud=result;conflict=false;needsStart=false;lastProgress=mark;
     if(!bind(result.revision))setNotice('上传成功，浏览器未保存同步设置。',true);
     else setNotice('已上传至云端 · 第 '+result.revision+' 版');
     if(manual&&(resolved||role!==read()))friends();
@@ -232,7 +248,8 @@ function create({G,read,key,popup,visible,btn,safe,notify,ready,canSave,paint,ap
       local().removeItem(tag);
       local().setItem(key,G.packSave(JSON.stringify(copy)));
     }catch{fail('save/local')}
-    linked=null;needsStart=milestone=false;slot=0;conflict=historical;
+    linked=null;needsStart=false;slot=0;conflict=historical;
+    lastProgress=progress(copy);
     apply(copy);
     if(!historical)bind(cloud.revision);
     else protect();
@@ -248,6 +265,9 @@ function create({G,read,key,popup,visible,btn,safe,notify,ready,canSave,paint,ap
     if(action==='login'&&client&&!user&&connected()&&authorized)return task(()=>client.login());
     if(action==='logout'&&user)return task(()=>client.logout());
     if(action==='refresh')return refresh();
+    if(action==='now'&&mode==='main'&&automatic()&&cloud?.revision===linked.rev){
+      return task(token=>put(token,linked.rev,true));
+    }
     if(action==='undo'){mode='undo';slot=0}
     if(action==='back'){mode='main';slot=0}
     if(action==='confirm'){
@@ -269,13 +289,21 @@ function create({G,read,key,popup,visible,btn,safe,notify,ready,canSave,paint,ap
     conflict=!!user&&!!read().sex;
   }
   function unlink(){
-    epoch++;busy=false;milestone=false;mode='main';slot=0;prev=undefined;
-    role=null;needsStart=usable();next=0;
+    epoch++;busy=false;mode='main';slot=0;lastProgress=undefined;
+    role=null;needsStart=usable();retryAt=next=0;
     protect();
     socialObserver?.(null,'',usable());
     render();
   }
-  let prev;
+  // Compare with the snapshot actually sent, including the very first save.
+  function progress(s){
+    return {realm:G.realm(s.lv),relics:G.divineCount(s),partners:s.bonds?.partners?.map(p=>p.id).join(',')||''};
+  }
+  function advanced(){
+    if(!lastProgress)return false;
+    const now=progress(read());
+    return now.realm>lastProgress.realm||now.relics>lastProgress.relics||now.partners!==lastProgress.partners;
+  }
   function saved(){
     const s=read();
     if(!s.sex||!usable())return;
@@ -283,12 +311,9 @@ function create({G,read,key,popup,visible,btn,safe,notify,ready,canSave,paint,ap
       if(Date.now()>=next&&(!visible()||mode==='main'))startRole();
       return;
     }
-    const mark=G.realm(s.lv)+'/'+G.divineCount(s)+'/'+(s.bonds?.partners?.map(p=>p.id).join(',')||'');
-    if(prev!==undefined&&mark!==prev&&automatic())milestone=true;
-    prev=mark;
     if(!automatic()||busy||!canStart()||(visible()&&mode!=='main'))return;
-    if(!milestone&&Date.now()<next)return;
-    milestone=false;next=Date.now()+every;
+    const now=Date.now();
+    if(now<retryAt||(now<next&&!advanced()))return;
     const base=linked.rev;
     task(token=>put(token,base,false));
   }

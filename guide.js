@@ -453,6 +453,9 @@ window.YunGuide=function({G,s,n},topic,reading=true){
 
 // Newest first. Keep these player-facing notes in the client pack, outside the save and the launch script.
 window.YunGuide.releases=[
+  ['20.186','云存档每 15 分钟自动保存',
+    '登录时自动保存。突破大境界、获得神装或道侣关系变化时立即保存。也可在设置的云端存档中点「立即保存」。',
+    '好友名帖仍在登录时核对，内容有变化才更新。离线游玩时继续自动保存到本机。'],
   ['20.185','Google 登录与在线模式',
     '登录 Google 即可在线游玩，自动保存云存档、登录好友并更新名帖。下次打开游戏会自动恢复有效登录。旧版暂停过同步的角色也会自动保存。',
     '进度不同请先到设置核对，确认后才会覆盖。退出后离线游玩，只保存到本机，玩家好友暂不可用。'],
