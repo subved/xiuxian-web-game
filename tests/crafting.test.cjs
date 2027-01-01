@@ -147,18 +147,19 @@ test('炼器坊定向炼器、套装来源、神装图鉴和铸造共用一处�
   assert.equal(get('#sheet .huntRecipe').dataset.hunt,'4');
   use('vault');assert.match(text(),/神藏 · 1 件/);
 });
-test('行囊详情直达选中装备，洗练、灵纹、淬炼属性和套装加成均可使用',()=>{
+test('行囊详情直达选中装备，灵纹属性、洗练和套装加成均可使用',()=>{
   const s=role(36),x=s.paths;s.clears[1]=1;x.sand=100;x.runes=8;x.depths[0]=1;s.clears[0]=1;
   s.equip=s.equip.map((_,i)=>G.makeGear(s,0,i,2,()=>.5));
-  const item=s.equip[1],{click,use,tab,get,text,state}=open(s);
-  click('#nav-bag');use('detail',item.id);use('x-tune',item.id,'#popup');
+  const item=s.equip[1];item.mark=1;
+  const {click,use,tab,get,text,state}=open(s);
+  click('#nav-bag');use('detail',item.id);use('forgeTraits',item.id,'#popup');
+  use('pickTrait',0,'#popup');assert.equal(state().equip[1].attune,0);assert.equal(state().paths.iron,x.iron);
+  assert.match(get('#popup .forgeTrait').textContent,/锋锐 · 攻击 \+2%/);
+  use('x-tune',item.id,'#popup');
   assert.equal(tab(),'装备洗练');assert.match(text(),/青竹袍/);
-  use('x-attune',0);assert.equal(state().equip[1].attune,undefined);
-  use('x-confirmAttune',0,'#popup');assert.equal(state().equip[1].attune,0);assert.equal(state().paths.iron,x.iron-10);
-  use('x-inscribe',0);assert.equal(state().equip[1].mark,1);assert.equal(state().paths.runes,0);
+  assert.equal(get('#sheet [data-a=x-inscribe],#sheet [data-a=x-attune]'),null);
   use('x-askWash');use('x-wash',0,'#popup');assert.equal(state().paths.sand,97);
-  use('x-attune',3);use('x-confirmAttune',3,'#popup');
-  assert.equal(state().equip[1].attune,undefined);assert.equal(state().paths.iron,x.iron-20);
+  assert.equal(state().equip[1].attune,0);assert.equal(state().paths.runes,8);
   use('x-forgeTab',3);assert.equal(tab(),'套装一览');
   assert.equal(get('#sheet .setList').querySelectorAll('section').length,10);
   assert.match(text(),/竹影套装 .*已穿戴 4\/4/);
@@ -226,11 +227,11 @@ test('行囊没有穿戴装备时优先选中可见装备，空行囊引导前�
     else assert.ok(get('#sheet [data-a="zones"]')&&!get('#sheet [data-a="x-askWash"]'));
   }
 });
-test('百日问道的灵纹与神装任务分别直达淬炼和铸造',()=>{
-  const {click,use,tab}=open(role(72));
+test('百日问道的灵纹与神装任务分别直达行囊和铸造',()=>{
+  const {click,use,tab,get}=open(role(72));
   click('#home [data-a="road"]');use('x-go',4,'#popup');assert.equal(tab(),'神装铸造');
   click('#nav-home');click('#home [data-a="road"]');use('roadPage',3,'#popup');
-  use('x-go',5,'#popup');assert.equal(tab(),'装备洗练');
+  use('requirement','bag','#popup');assert.equal(get('#nav-bag').getAttribute('aria-current'),'true');
 });
 test('药效管理在零库存和满级时不提示可服用，战斗药仍可用',()=>{
   const s=role(80);s.paths.medicine[0]=1;s.paths.medicine[3]=1;
@@ -243,7 +244,7 @@ test('药效管理在零库存和满级时不提示可服用，战斗药仍可�
   const next=open(empty);next.use('pills',null,'#app header');next.use('pillTab',3);
   assert.equal(next.get('#effect-info-0').textContent,'暂无库存');
 });
-test('未穿戴装备的修士可从淬炼页前往秘境或在行囊选装备',()=>{
+test('未穿戴装备的修士可从洗练页前往秘境或在行囊选装备',()=>{
   for(const equipped of [false,true]){
     const s=role();
     if(equipped)G.keep(s,G.makeGear(s,0,1,2,()=>.5));

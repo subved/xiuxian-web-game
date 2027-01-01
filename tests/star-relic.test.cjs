@@ -42,11 +42,12 @@ test('七宿图鉴与半血天数缺一不可，满包照常领取，换装和�
   assert.deepEqual(reload(t).vault,[g]);assert.equal(t.uid,s.uid);
   assert.equal(G.Road.goal(G,t,8,0).value,1);
 });
-test('七宿散件可强化、铭刻、锁词洗练，不生成经济词条，不改变其他神装词条池',()=>{
+test('七宿散件可强化得纹、锁词洗练，不生成经济词条，不改变其他神装词条池',()=>{
   const s=worn(),g=s.equip[3];
   assert.equal(G.forgeItem(s,g.id,half),'');assert.equal(g.forge,1);
   s.paths.runes=100;s.paths.sand=500;
-  X.gearAction(s,g,'inscribe');assert.equal(g.mark,1);
+  for(let n=2;n<=5;n++)assert.equal(G.forgeItem(s,g.id,half),'');
+  assert.equal(g.mark,1);assert.equal(s.paths.runes,92);
   X.gearAction(s,g,'pin',0);const pinned=g.mods[0];
   for(const roll of [.99,0,.5]){
     assert.match(X.gearAction(s,g,'wash',0,()=>roll),/洗练完成/);
@@ -61,7 +62,7 @@ test('七宿散件可强化、铭刻、锁词洗练，不生成经济词条，�
   assert.deepEqual(reload(s).equip[3],g);
   assert.equal(G.recycle(s,[g.id]),0);assert.equal(G.starOwned(s),g);
 });
-test('星戒以已通关最高秘境的乾坤戒初值七成五托底，强化与铭刻后算，其他戒指不变',()=>{
+test('星戒以已通关最高秘境的乾坤戒初值七成五托底，强化与灵纹后算，其他戒指不变',()=>{
   const s=worn(),ring=s.equip[3],before=structuredClone(ring);
   s.lv=76;s.clears[9]=0;s.paths.depths[9]=0;
   const basic=G.makeRelic(s,ring.zone,3,half),world=G.huntRelic(s,6,half);
@@ -76,8 +77,10 @@ test('星戒以已通关最高秘境的乾坤戒初值七成五托底，强化�
   assert.equal(G.boost(s,basic),old);assert.equal(G.boost(s,world),old);
   assert.equal(G.forgeItem(s,ring.id,half),'');
   s.paths.runes=100;
-  assert.match(X.gearAction(s,ring,'inscribe'),/^已铭刻/);
-  const next=Math.round(floor*(1+X.training(s).forge/100)*(1+G.tiers[1].bonus/100));
+  assert.equal(G.boost(s,ring),Math.round(floor*1.03));
+  for(let n=2;n<=5;n++)assert.equal(G.forgeItem(s,ring.id,half),'');
+  assert.equal(ring.mark,1);assert.equal(s.paths.runes,92);
+  const next=Math.round(floor*1.15*1.08);
   assert.equal(G.boost(s,ring),next);
   const t=reload(s);
   assert.equal(G.boost(t,t.equip[3]),next);assert.equal(t.equip[3].zone,G.starRelic.zone);

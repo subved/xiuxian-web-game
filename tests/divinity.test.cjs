@@ -38,7 +38,7 @@ test('十二种神装与四种旧藏品逐件读档，专属神通、基础加�
   assert.equal(X.setCounts(s.equip)[8],0);
   assert.equal(G.Road.goal(G,hero('龙吟'),8,0).value,1);
 });
-test('旧神装保留铭刻并使用基础神通，只有同源普通装备可激活两件、四件属性和六重共鸣',()=>{
+test('旧神装强化取得灵纹并使用基础神通，只有同源普通装备可激活两件、四件属性和六重共鸣',()=>{
   // Keep the same affixes, but give every ordinary item a different source.
   const unpaired=(s,gear)=>G.bonuses(s,gear.map((g,i)=>!g||G.divine(g)?g:{...g,zone:i}));
   for(const name of sets[1]){
@@ -46,7 +46,8 @@ test('旧神装保留铭刻并使用基础神通，只有同源普通装备可�
     const it=s.equip.find(Boolean),z=it.zone,slot=it.slot;
     const [,key,bonus,key4,bonus4]=X.sets[z];
     x.style=X.schoolsBySet[z];x.mastery[x.style]=6;x.runes=100;
-    X.gearAction(s,it,'inscribe',0);
+    for(let n=1;n<=5;n++)assert.equal(G.forgeItem(s,it.id,half),'');
+    assert.equal(x.runes,92);
     assert.equal(it.mark,1);
     for(let n=1;n<=3;n++){
       s.equip[(slot+n)%4]=G.makeGear(s,z,(slot+n)%4,0,half);
@@ -199,12 +200,13 @@ test('长青仅在受伤且存活时触发一次，读档保留，禁疗不扣�
   room.turn=6;assert.equal(G.aura(room),'');
   assert.equal(G.beat(ban,half).heal,2500);
 });
-test('首领神装可铭刻但不凑同源套装，也不触发心法四件共鸣',()=>{
+test('首领神装强化可获灵纹但不凑同源套装，也不触发心法四件共鸣',()=>{
   const s=hero('南明'),x=s.paths;
   for(let i=0;i<3;i++)s.equip[i]=G.makeGear(s,5,i,3,half);
   x.style=X.schoolsBySet[5];x.mastery[x.style]=6;x.runes=100;
   const ring=s.equip[3];
-  X.gearAction(s,ring,'inscribe',0);
+  for(let n=1;n<=5;n++)assert.equal(G.forgeItem(s,ring.id,half),'');
+  assert.equal(x.runes,92);
   assert.equal(ring.mark,1);assert.equal(X.setCounts(s.equip)[5],3);
   assert.equal(X.combatKit(s).origin,-1);
   s.equip[3]=G.makeGear(s,5,3,3,half);
@@ -279,6 +281,26 @@ test('旧藏品兼容战斗快照，保留强化、宝石、灵纹、词条、�
   assert.deepEqual(t.equip.map(G.itemName),G.relics.map(g=>g.name));
   G.finish(t,'leave');assert.equal(G.start(t,9),'');
   assert.deepEqual(t.run.fighter.divinity.types,[1,1,1,1]);
+  assert.deepEqual(reload(t),t);
+});
+test('旧神装按原强化收益迁移一次，保留会心和保底，升至天纹后移除旧淬炼保留标记',()=>{
+  const s=hero('南明'),ring=s.equip[3];
+  s.forgeVersion=1;
+  Object.assign(ring,{forge:8,mark:2,attune:2,forgeFails:2});
+  s.stones=595000;s.paths.iron=10800;s.paths.runes=24;
+  assert.equal(G.start(s,9),'');
+  const t=reload(s),g=t.equip[3];
+  assert.equal(t.forgeVersion,2);
+  assert.deepEqual(g,{...ring,forge:10,legacyAttune:true});
+  assert.deepEqual(t.run.fighter,s.run.fighter);assert.deepEqual(reload(t),t);
+  const crit=G.bonuses(t).crit;
+  assert.equal(crit-G.bonuses(t,[null,null,null,{...g,attune:undefined}]).crit,4);
+  assert.equal(G.forgeItem(t,g.id,()=>assert.fail('旧保底应生效')),'');
+  assert.deepEqual([g.forge,g.mark,g.legacyAttune],[11,2,true]);
+  assert.equal(G.forgeItem(t,g.id,()=>0),'');
+  assert.deepEqual([g.forge,g.mark,g.attune,g.legacyAttune],[12,3,2,undefined]);
+  assert.deepEqual([t.stones,t.paths.iron,t.paths.runes],[0,0,0]);
+  assert.equal(G.bonuses(t).crit,crit);assert.deepEqual(t.run.fighter,s.run.fighter);
   assert.deepEqual(reload(t),t);
 });
 test('V20.74 及以前的旧战斗保留原快照，新战斗使用基础神通',()=>{

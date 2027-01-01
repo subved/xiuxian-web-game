@@ -5261,6 +5261,7 @@ var YunBuild = (function(exports) {
   const rules = 130;
   const bloodMoonRules = 127;
   const wallGates = ["玉门关", "雁门关", "剑门关", "镇妖关", "龙骸关", "天堑关", "斩仙关"];
+  const wallForge = Object.freeze([4, 5, 7, 8, 9, 10, 11]);
   const wallArrays = ["万剑归宗", "天地剑幕", "剑气长河"];
   const wallBlades = [
     { name: "斩妖", desc: "万剑归宗伤害 +15%" },
@@ -5554,6 +5555,7 @@ var YunBuild = (function(exports) {
     wallBlades,
     wallFinish,
     wallFirstKill,
+    wallForge,
     wallFrameMs,
     wallGates,
     wallInfo,

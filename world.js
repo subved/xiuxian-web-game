@@ -4,6 +4,7 @@
   // Scale repeat loot equally at every speed, including offline.
   // First-kill and first-clear guarantees bypass these rates.
   const rewardDivisor=3;
+  const Temper=typeof module!=='undefined'&&module.exports?require('./temper.js'):root.YunTemper;
   const X=(typeof module!=='undefined'&&module.exports?require('./paths.js'):root.YunPaths)(rewardDivisor);
   const Road=typeof module!=='undefined'&&module.exports?require('./road.js'):root.YunRoad;
   if(typeof module!=='undefined'&&module.exports){require('./dungeon.js');require('./bonds.js');require('./vault.js')}
@@ -60,11 +61,14 @@
     effect:'每场战斗从头计数，每出手 3 次，本次直伤 +20%，回复最大气血的 2%。基础攻击至少为已通关最高秘境中乾坤戒初始攻击的 75%。'});
   const dropOdds={mob:100000*rewardDivisor,boss:10000*rewardDivisor};
   const tiers=[
-    {name:'普通',hp:1,atk:1,drop:1,bossGear:.06,mark:'',bonus:0,cost:0},
-    {name:'困难',hp:2.5,atk:1.5,drop:2,bossGear:.08,mark:'玄纹',bonus:8,cost:8},
-    {name:'噩梦',hp:6,atk:2.5,drop:3,bossGear:.09,mark:'地纹',bonus:16,cost:16},
-    {name:'炼狱',hp:15,atk:4,drop:4,bossGear:.10,mark:'天纹',bonus:24,cost:24}
-  ];
+    {name:'普通',hp:1,atk:1,drop:1,bossGear:.06},
+    {name:'困难',hp:2.5,atk:1.5,drop:2,bossGear:.08},
+    {name:'噩梦',hp:6,atk:2.5,drop:3,bossGear:.09},
+    {name:'炼狱',hp:15,atk:4,drop:4,bossGear:.10}
+  ].map((tier,i)=>{
+    const {mark,bonus,cost}=Temper.marks[i];
+    return {...tier,mark,bonus,cost};
+  });
   const gearRates={normal:.01/rewardDivisor,elite:.03/rewardDivisor};
   const pillRates={mob:.005/rewardDivisor,boss:.04/rewardDivisor};
   const bossGearRate=tier=>tiers[tier].bossGear/rewardDivisor;
@@ -511,7 +515,7 @@
       auto:true,repeat:true,speed:3,quiet:false,reduced:false,romanceTarget:'opposite',paths:X.init(),road:Road.init(),lootCarry:emptyCarry(),
       breaths:0,nextTap:0,crafted:0,questVersion:2,quest:0,kills:0,uid:1,gearCount:0,
       pills:[2,1,1],buffs:[0,0,0],clears:zones.map(()=>0),equip:slots.map(()=>null),
-      forgeVersion:1,bag:[],recycleRules:defaultRecycleRules(),known:spells.map(()=>0),active:[],logs:[],run:null,result:null};
+      forgeVersion:2,bag:[],recycleRules:defaultRecycleRules(),known:spells.map(()=>0),active:[],logs:[],run:null,result:null};
     log(s,'晨钟初响，踏上问仙之途。');
     log(s,'获赠灵石 ×120、丹药 ×4。','gold');
     log(s,'已在栖云峰开始自动修炼。','jade');
@@ -608,8 +612,8 @@
     // Early divine finds remain usable as the player outgrows the original zone.
     const value=divine(it)?Math.max(it.value,baseValues[it.slot]*3.4*Road.rankPower(s.lv),it.star?starFloor(s):0):it.value;
     const factor=divine(it)?1:1-([.69,.35,.17][it.zone]||0)*(1-.12*it.q);
-    const forgeFactor=1+X.training(s).forge/100*(level??it.forge??0);
-    return Math.max(1,Math.round(value*factor*forgeFactor*(1+tiers[it.mark||0].bonus/100)));
+    const forgeFactor=Temper.factor(level??it.forge??0,it.mark||0);
+    return Math.max(1,Math.round(value*factor*forgeFactor));
   }
   function stats(s,equipment=s.equip) {
     return panelStats(s,equipment,bonuses(s,equipment),equipment.map(it=>boost(s,it)));
@@ -683,14 +687,15 @@
     const slot=spells[id].slot,known=s.known[id];
     return (slot<2?known:insightSteps[known]??0)*insightBySlot[slot];
   }
-  const forgeCosts=Object.freeze([56,105,210,420,840,1750,3850,10500,24500,63000,175000,420000]);
-  // Four +1 pieces for the first Road chapter still fit in the starting six iron.
-  const ironCosts=Object.freeze([1,1,1,3,5,16,60,180,500,1400,3600,7200]);
-  const forgeIron=g=>ironCosts[g?.forge??0]??0;
-  const forgeRates=Object.freeze([100,100,100,95,90,85,80,75,65,55,45,35]);
-  const forgePity=2;
-  const forgeChance=g=>(g.forgeFails||0)>=forgePity?100:forgeRates[g.forge??0]??0;
-  const itemForgePrice=g=>forgeCosts[g?.forge??0]??0;
+  // The first twenty milestones can be listed in help. Prices keep rising after +20.
+  const forgeTable=Array.from({length:20},(_,i)=>Temper.prices(i+1));
+  const forgeCosts=Object.freeze(forgeTable.map(t=>t.stones));
+  const ironCosts=Object.freeze(forgeTable.map(t=>t.iron));
+  const forgeRates=Object.freeze(forgeTable.map(t=>t.chance));
+  const forgePity=Temper.pity;
+  const forgeIron=g=>Temper.prices((g?.forge??0)+1).iron;
+  const forgeChance=g=>(g.forgeFails||0)>=forgePity?100:Temper.prices((g.forge??0)+1).chance;
+  const itemForgePrice=g=>Temper.prices((g?.forge??0)+1).stones;
   const forgePrice=(s,i)=>itemForgePrice(s.equip[i]);
   const gearById=(s,id)=>s.equip.find(g=>g?.id===id)||s.bag.find(g=>g.id===id)||s.vault.find(g=>g.id===id);
   const sellPrice=it=>[5,11,25,55,130,0][it.q]*(it.zone+1);
@@ -746,7 +751,7 @@
     return makeRelic(s,z,rand(rng,4),rng);
   }
   const itemName=it=>divine(it)?relicInfo(it).name:
-    (it.mark?tiers[it.mark].mark+'·':'')+zones[it.zone].prefix+['剑','袍','玉佩','戒'][it.slot];
+    (it.mark?Temper.marks[it.mark].mark+'·':'')+zones[it.zone].prefix+['剑','袍','玉佩','戒'][it.slot];
   // Normalize different slots and include utility rolls that do not increase combat power.
   function score(s,it){
     if(!it)return 0;
@@ -1041,24 +1046,33 @@
     return sellItems(s,live.items);
   }
   function forgeItem(s,id,rng=Math.random){
-    const g=gearById(s,id);
-    if(!g)return '未找到这件装备';
-    if(g.forge>=forgeCosts.length)return '强化已达上限';
-    if(g.forge>=Road.limit(s.lv).forge)return '当前境界的强化已达上限';
-    const cost=itemForgePrice(g);
-    if(s.stones<cost)return '灵石不足，还差 '+(cost-s.stones).toLocaleString('en-US')+' 灵石';
-    const chance=forgeChance(g),iron=forgeIron(g);
-    if(s.paths.iron<iron)return '玄铁不足，还差 '+(iron-s.paths.iron).toLocaleString('en-US')+' 份';
-    s.stones-=cost;s.paths.iron-=iron;
-    if(chance<100&&rng()>=chance/100){
-      g.forgeFails=(g.forgeFails||0)+1;
-      return '强化失败，保留 +'+g.forge+' · 消耗 '+cost.toLocaleString('en-US')+' 灵石、'+iron.toLocaleString('en-US')+' 玄铁';
-    }
-    g.forge=(g.forge||0)+1;
-    delete g.forgeFails;
-    return '';
+    return Temper.forge(s,gearById(s,id),rng);
   }
-  // Simulation callers select a worn item by position, just like unequip().
+  // A transfer exchanges the complete investment. Item identity, quality, seals,
+  // special skills and affixes stay with each physical item.
+  const temperFields=['forge','forgeFails','forgeMemory','mark','attune','legacyAttune'];
+  function transferTemper(to,from){
+    for(const key of temperFields){
+      if(from[key]===undefined)delete to[key];
+      else to[key]=key==='forgeMemory'?{...from[key]}:from[key];
+    }
+    if(to.mark||to.attune!=null)to.locked=true;
+    return to;
+  }
+  function inheritQuote(s,id){
+    const item=gearById(s,id),old=item&&s.equip[item.slot];
+    const reason=!item?'未找到这件装备':!old||item===old?'请先选择要换上的装备':
+      old.forge<=item.forge?'原装备强化等级没有更高':
+      !canSwapGear(s,item)?'请先为换下的装备腾出一格行囊':'';
+    if(reason)return {reason,item,old};
+    return {reason,old,item,up:transferTemper({...item},old),back:transferTemper({...old},item)};
+  }
+  function inheritEquip(s,id){
+    const {reason,item,old,up,back}=inheritQuote(s,id);
+    if(reason)return reason;
+    transferTemper(item,up);transferTemper(old,back);
+    return equip(s,id);
+  }
   const forge=(s,i,rng)=>s.equip[i]?forgeItem(s,s.equip[i].id,rng):'该部位还没有装备';
   function craftQuote(s,i,count=1){
     if(!Number.isInteger(i)||!pills[i]||(count!==1&&count!==X.brewBatch))return null;
@@ -2031,10 +2045,9 @@
   const integer=(n,top=1e12,min=0)=>Number.isSafeInteger(n)&&n>=min&&n<=top;
   function validGear(g){
     if(!g||!integer(g.id)||g.id<1||!integer(g.slot,3)||!integer(g.zone,zones.length-1)||
-      !integer(g.forge,forgeCosts.length)||!integer(g.q,5)||!integer(g.value,1e7)||!g.value||typeof g.locked!=='boolean'||(divine(g)&&!g.locked))return false;
+      !Temper.valid(g)||!integer(g.q,5)||!integer(g.value,1e7)||!g.value||typeof g.locked!=='boolean'||(divine(g)&&!g.locked))return false;
     if(g.firstClear!==undefined&&g.firstClear!==true)return false;
-    if(g.forgeFails!==undefined&&(!integer(g.forgeFails,forgePity)||!g.forgeFails||
-      g.forge===forgeRates.length||forgeRates[g.forge]===100))return false;
+    if(g.legacyAttune!==undefined&&(g.legacyAttune!==true||(g.mark||0)>=3))return false;
     const [count,min,max]=rolls[g.q];
     if(!Array.isArray(g.mods)||g.mods.length!==count||!X.validGear(g)||(!g.locked&&g.pins?.length))return false;
     if(g.star&&g.value!==relicValue(g.zone,g.slot))return false;
@@ -2296,7 +2309,7 @@
   // V20.6 kept four shared levels. Attribute each exactly once, after the
   // older two-row vault migration has decided which pieces remain equipped.
   function migrateForge(s){
-    if(s.forgeVersion===1&&s.forge===undefined)return;
+    if((s.forgeVersion===1||s.forgeVersion===2)&&s.forge===undefined)return;
     if(s.forgeVersion!==undefined||!vec(s.forge,4,12))throw Error('强化存档无效');
     for(const items of [s.equip,s.bag,s.vault,s.divineEquip||[]]){
       if(!Array.isArray(items))throw Error('装备记录无效');
@@ -2308,7 +2321,7 @@
     for(const g of [s.run?.reward?.top,s.result?.reward?.top])if(g&&g.forge===undefined)g.forge=0;
   }
   function bindLegacyForge(s){
-    if(s.forgeVersion===1)return;
+    if(s.forgeVersion!==undefined)return;
     let refund=0;
     s.forge.forEach((level,i)=>{
       if(s.equip[i]){s.equip[i].forge=level;return}
@@ -2321,6 +2334,25 @@
       log(s,'旧档空置装备位的强化已返还 '+refund+' 灵石。','gold');
     }
     delete s.forge;s.forgeVersion=1;
+  }
+  function migrateIntegratedGear(s){
+    if(s.forgeVersion===2)return;
+    // Only migration reads the former realm-dependent bonus. Match its current
+    // value once, without re-awarding resources or modifying active fighters.
+    const rate=[3,3,4,6,10,12][Math.min(5,realm(s.lv))];
+    const items=new Set([...s.equip,...s.bag,...s.vault,...s.paths.furnace.held,
+      s.run?.reward?.top,s.result?.reward?.top]);
+    for(const g of items){
+      if(!g)continue;
+      if(!validGear(g)||g.forge>12||g.mark>3||g.legacyAttune!==undefined||
+          g.forgeMemory!==undefined||(g.forge===12&&g.forgeFails))throw Error('旧强化记录无效');
+      const prior=rate*g.forge;
+      while(Temper.bonus(g.forge)<prior)g.forge++;
+      const earned=Temper.markAt(g.forge);
+      if(earned>(g.mark||0))g.mark=earned;
+      if(g.attune!=null&&(g.mark||0)<3)g.legacyAttune=true;
+    }
+    s.forgeVersion=2;
   }
   function validateSave(s,early){
     migrateForge(s);
@@ -2370,6 +2402,7 @@
     }else if(s.fateOfferCost!==undefined)throw Error('逆天改命记录不完整');
     mergeDivineEquip(s);
     bindLegacyForge(s);
+    migrateIntegratedGear(s);
     if(s.road===undefined||early){
       s.road=Road.init();
       const old=early?baseNeed(s.lv):oldNeed(s.lv);
@@ -2594,7 +2627,7 @@
     swapArts,artSet,artSets,useArtSet,disciplines,artsHelp,duo,duos,sameSchool,partyArts,raidGuard,raidCast,schoolArts,elementOf,resonance,studyLock,tiers,gearRates,pillRates,bossGearRate,mutations,tactics,aura,marshRecovery,rageBonus,recommended,
     roots,grades,affixes,relics,dropOdds,divine,divineCount,rollFate,reroll,refineFate,replaceFate,chooseFate,fateCost,aptitude,bonuses,score,rollRelic,toggleLock,unequip,
     realm,atGate,gates,requirements,breakthrough,chooseRole,startTrial,foe,isBoss,elite,nodeType,special,
-    X,startTower,startVow,moveFor,monsterSkills,makeGear,makeRelic,huntRelic,starRelic,starFloor,starOwned,starReady,claimStarRelic,relicInfo,rollMods,modCeiling,clampLife,
+    X,Temper,inheritQuote,inheritEquip,startTower,startVow,moveFor,monsterSkills,makeGear,makeRelic,huntRelic,starRelic,starFloor,starOwned,starReady,claimStarRelic,relicInfo,rollMods,modCeiling,clampLife,
     fresh,restore,packSave,readSave,syncSavedClock,rate,forecast,practiceStop,instant,breath,log,gain,ascend,breathe,boost,stats,skillFactor,spellHealFactor,spellPreview,price,
     forgeCosts,ironCosts,forgeIron,insightCost,forgeRates,forgePity,forgeChance,forgePrice,itemForgePrice,gearById,forgeItem,sellPrice,item,itemName,isBetter,keep,equip,
     canSwapGear,gearPreview,gearAdvice,bestSet,equipAll,recycleList,recycle,previewRecycle,confirmRecycle,forge,craftQuote,craft,consume,doseLimit,reserveDose,returnDoses,join,learn,toggleSkill,claim,lock,monster,start,finish,beat,assist,advance,

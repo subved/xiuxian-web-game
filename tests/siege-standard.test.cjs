@@ -28,7 +28,7 @@ test('七关推荐配置与实战对照，固定敌军下四件神装提升守�
     assert.ok(late.slain>=relic.slain&&late.held>=relic.held,B.wallGates[i]);
   }
 });
-test('布阵页逐关展示参考境界和当期可达的强化等级，不限制未装备神装的队伍',()=>{
+test('布阵页逐关展示参考境界和建议强化与灵纹等级，不限制未装备神装的队伍',()=>{
   const s=team(6,1,'九重');
   for(let gate=0;gate<6;gate++){
     assert.ok(B.wallRoute(s,gate,0,gate?0:-1,1));
@@ -45,7 +45,7 @@ test('布阵页逐关展示参考境界和当期可达的强化等级，不限�
     p.click('wall-gate',i);
     const lv=G.zones[i+3].lv;
     const text=p.document.querySelector('.wcSetup .wcBanner small').textContent;
-    assert.ok(text.includes('建议'+G.rank(lv)+' · 四件神装 +'+G.Road.limit(lv).forge));
+    assert.ok(text.includes('建议'+G.rank(lv)+' · 四件神装 +'+B.wallForge[i]+' · 地纹'));
     assert.equal(G.realm(lv),i+2);
     assert.ok(p.document.querySelector('.wcSetup').textContent.includes(G.zones[i+3].name));
   }

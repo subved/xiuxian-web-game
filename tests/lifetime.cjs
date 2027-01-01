@@ -13,12 +13,14 @@ function run(school=0,seed=931,rotate=false,allDay=false,foreground=false){
     if(s.paths.artOwned[id]&&s.paths.artifact!==id)act('bind',id);
   };
   const days=()=>+(s.clock/R.day).toFixed(3);
-  const progress=[],badges=[],snapshots=[],claimedAt=Array(5).fill(null);
+  const progress=[],badges=[],snapshots=[],claimedAt=Array(5).fill(null),forgeMilestones=[];
   function collect(){
     for(let i=0;i<5;i++)if(X.treasureQuest(s,i).ready){
       assert.equal(claimedAt[i],null);
       act('claimTreasure',i);assert.ok(s.paths.artOwned[i]);
       claimedAt[i]=days();
+      act('inquire',2*i+X.questions[i].answer);
+      assert.ok(s.paths.relicBook.passed[i]);
     }
     if(!rotate)equipArt(2);
   }
@@ -60,13 +62,22 @@ function run(school=0,seed=931,rotate=false,allDay=false,foreground=false){
     for(let j=0;j<5;j++)act('promote');
     // Equip what has actually dropped before investing in upgrades.
     G.equipAll(s);
-    for(let lev=0;lev<cap.forge;lev++)for(const g of s.equip)
-      for(let tries=0;tries<=G.forgePity&&g?.forge===lev&&afford(G.itemForgePrice(g));tries++)
+    // The historical budget schedule keeps runs comparable. +12 is the
+    // benchmark target, not a restriction on the player's enhancement level.
+    const target=Math.min(cap.forge??12,12);
+    for(let lev=0;lev<target;lev++)for(const g of s.equip){
+      for(let tries=0;tries<=(G.forgePity??0)&&g?.forge===lev&&afford(G.itemForgePrice(g));tries++){
+        if(G.Temper?.quote(s,g).reason)break;
         G.forgeItem(s,g.id,forgeRoll);
+      }
+    }
     collect();
     for(const g of s.equip.filter(Boolean)){
       if(g.attune==null&&G.divine(g)&&X.canAttune(s,g))X.gearAction(s,g,'attune',0);
-      if((g.mark||0)<x.depths[g.zone]&&(G.divine(g)||s.lv>=27&&s.lv<=35))X.gearAction(s,g,'inscribe');
+    }
+    const threshold=[5,8,12][forgeMilestones.length];
+    if(threshold&&s.equip.every(g=>g?.forge>=threshold)){
+      forgeMilestones.push({level:threshold,day:days(),runes:x.runes});
     }
     if(s.pills[2]>12&&s.buffs[2]<=s.clock)G.consume(s,2);
     if(s.pills[1]>12&&s.buffs[1]<=s.clock)G.consume(s,1);
@@ -111,10 +122,6 @@ function run(school=0,seed=931,rotate=false,allDay=false,foreground=false){
     stop();train();
     if(rotate&&s.clears[0]){
       const a=s.paths;
-      if(a.artOwned[1]&&a.deeds[1]<30){
-        equipArt(1);
-        while(a.deeds[1]<30&&a.herbs>=(X.basicHerbs||0)&&s.stones>=1000+G.pills[0].cost)assert.equal(G.craft(s,0),'');
-      }
       for(let i=0;i<5;i++)if(X.canAwaken(a,i)){equipArt(i);act('awaken',i)}
       equipArt(2);
     }
@@ -126,8 +133,8 @@ function run(school=0,seed=931,rotate=false,allDay=false,foreground=false){
       x.pets[x.companion]?.lv===30&&x.artLv===10&&x.mastery[x.style]===10&&(!rotate||X.spiritCount(x)===5))break;
     const z=G.zones.filter(z=>!G.lock(s,z.i)).at(-1).i;
     const start=s.clock;
-    if(rotate)equipArt([0,3,2].find(id=>x.artOwned[id]&&x.deeds[id]<X.deeds[id][1])??0);
-    // Spend part of the session on an unlocked hard route for inscription stones.
+    if(rotate)equipArt([0,3,2].find(id=>x.artOwned[id]&&!x.spirits[id])??0);
+    // Farm a previously cleared hard route for the next automatic mark.
     const previous=Math.max(0,z-2);
     if(s.paths.depths[previous]&&s.paths.runes<300){
       assert.equal(G.start(s,previous,1),'');tick(10*minute);stop();
@@ -145,7 +152,7 @@ function run(school=0,seed=931,rotate=false,allDay=false,foreground=false){
     s=G.restore(JSON.stringify(s));
   }
   const x=s.paths;
-  return {school:G.schools[school].name,grade:G.grades[s.fate.grade].name,seed,rotate,allDay,foreground,spirits:X.spiritCount(x),maxAt,days:days(),rank:G.rank(s.lv),power:power(),snapshots,
+  return {school:G.schools[school].name,grade:G.grades[s.fate.grade].name,seed,rotate,allDay,foreground,spirits:X.spiritCount(x),maxAt,days:days(),rank:G.rank(s.lv),power:power(),snapshots,forgeMilestones,
     learned:G.schoolArts[school].map(sp=>s.known[sp.id]),claimedAt,progress,badges,marks:s.road.marks,depths:x.depths,tower:x.floor,forge:s.equip.map(g=>g?.forge||0),pet:x.pets[x.companion]?.lv,
     artifact:x.artLv,style:x.mastery[x.style],inscriptions:s.equip.map(g=>g?.mark),relics:s.equip.map(g=>G.relicInfo(g)?.name),gear:s.equip.map(g=>g?.q),clears:s.clears};
 }

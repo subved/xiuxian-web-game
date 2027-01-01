@@ -65,7 +65,7 @@ window.YunWallUI=function({G,raidShell,read,btn,notify,safe,n,save,fxPrefs,wallA
   const arrayRules=['十剑齐发，直取妖帅','五剑结幕，抵挡本轮城伤','五剑横扫，追击残兵与冲城兽'];
   const passLevel=i=>G.zones[i+3].lv;
   const realm=i=>G.rank(passLevel(i));
-  const gearHint=i=>'四件神装 +'+G.Road.limit(passLevel(i)).forge;
+  const gearHint=i=>'四件神装 +'+B.wallForge[i]+' · 地纹';
   const owned=(w,i)=>i===7?w.slain===127:i<w.cleared;
   const passRecord=(w,i)=>w.slain&(1<<i)?'斩帅':i<w.cleared?'守成':i===w.open?'待守':'未开';
   const scoreTitle=w=>w.gateBest>=0?passes[w.gateBest]+' · ':'';

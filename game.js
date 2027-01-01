@@ -280,8 +280,8 @@ function remindRelease(){
   releaseTimer=setTimeout(hideRelease,8500);
 }
 // The real attempt and the free preview use the same read-only result card.
-function forgeNotice({success,picture,caption,name,level,pity,misses,stat,oldValue,newValue,cap}){
-  const full=success&&level===G.forgeCosts.length,limit=success&&level===cap;
+function forgeNotice({success,picture,caption,name,level,pity,misses,stat,oldValue,newValue,seal,attempt}){
+  const full=success&&level===20,limit=success&&!!seal;
   const ready=!success&&misses===G.forgePity;
   const tone=(success?'forgeHit':'forgeMiss')+(ready?' forgeReady':'')+(pity?' forgePity':'')+
     (full?' forgePerfect':limit?' forgeLimit':'');
@@ -302,9 +302,9 @@ function forgeNotice({success,picture,caption,name,level,pity,misses,stat,oldVal
       row.after(delta);
     }
     if(limit||full){
-      const seal=document.createElement('span');seal.className='forgeSeal';
-      seal.textContent=full?'十二重圆满 · 强化满级':'已达当前强化上限';
-      title.before(seal);
+      const badge=document.createElement('span');badge.className='forgeSeal';
+      badge.textContent=seal?'灵纹突破 · '+seal:'强化 +20 · 失败保级';
+      title.before(badge);
     }
   }else if(misses){
     const row=document.createElement('span');row.className='forgeProgress';
@@ -312,7 +312,8 @@ function forgeNotice({success,picture,caption,name,level,pity,misses,stat,oldVal
       const mark=document.createElement('i');mark.setAttribute('aria-hidden','true');
       if(i<misses)mark.className='lit';row.append(mark);
     }
-    row.append(ready?'下次必成 · 仍需材料':'连败 '+misses+'/'+G.forgePity+' · 再败一次触发保底');
+    const goal=attempt&&attempt!==level+1?'再冲 +'+attempt:'下次';
+    row.append(ready?goal+'必成 · 仍需材料':'冲 +'+(attempt||level+1)+' 失败 '+misses+'/'+G.forgePity+' · 再败一次触发保底');
     title.after(row);
   }
   FX?.forgeResult(picture,success,{pity,ready,full,limit});
@@ -423,7 +424,7 @@ function popup(title,markup,key='info'){
   if(!el.open)el.showModal();el.scrollTop=0;
 }
 function clearModal(){
-  recycleOrder=null;
+  recycleOrder=inheritOrder=null;
   if(modal==='chronicle'&&el.querySelector('.yHeartScene'))el.innerHTML='';
   modal='';
 }
@@ -1161,13 +1162,13 @@ function drawRoad(){
   const expanded=$('roadBody').querySelector('details[open]');
   html('roadBody',`<div class="roadTitle"><strong>${ch.name}</strong><span>${G.rank(ch.lv)}开试炼</span></div>
     <div class="roadCaps" aria-label="${c===8?'渡劫初期上限':'本境上限'}">
-      <span>强化<b>+${caps.forge}</b></span><span>灵宠<b>${caps.pet} 级</b></span>
+      <span>灵宠<b>${caps.pet} 级</b></span>
       <span>法宝<b>${caps.art} 阶</b></span><span>心法<b>${caps.style} 重</b></span>
     </div>
-    ${c===8?'<small class="roadFinal">五重强化 +11、灵宠 29 级，七重法宝十阶，八重灵宠 30 级、心法十重，九重强化 +12。</small>':''}
+    ${c===8?'<small class="roadFinal">五重灵宠 29 级，七重法宝十阶，八重灵宠 30 级、心法十重。</small>':''}
     ${rankSchedule(c)}
     ${goals}
-    ${c===3&&!R.has(s,3,1)?'<small class="roadFinal">困难及以上首领可掉落灵纹装备和灵纹石。也可通关装备来源秘境的困难难度后，在行囊铭刻并穿戴两件。</small>':''}
+    ${c===3&&!R.has(s,3,1)?'<small class="roadFinal">穿戴两件灵纹装备。可强化至 +5 获得玄纹，或挑战困难及以上秘境首领，获取带纹装备和灵纹石。</small>':''}
     ${c===8&&!R.has(s,8,0)?'<small class="roadFinal">秘境掉落的基础神装和炼器坊铸造的首领神装都能点亮此印，穿戴或收入神藏均可。</small>':''}
     <div class="roadFoe">${beast(m.id)}<div><strong>${G.beasts[m.id]} · ${ch.rule}</strong>
     <small>${ch.desc}。限 ${ch.turns} 回合，首胜法术威力 +1%。</small></div></div>
@@ -1896,9 +1897,9 @@ function relicGuide(){
     }).join('')}</div>
     <div class="dropOdds"><strong>秘境 · 独立额外掉落</strong><small>难度越高，基础神装越容易掉落。同一难度下，首领比普通妖兽和精英更容易掉落神装。在线、离线概率相同，破境试炼与通天塔不掉落。</small></div>
     <h4 class="jSection relicAnchor">首领神装 · 专属锻材铸造</h4>
-    <p class="relicIntro">挑战世界首领收集锻材，再备齐对应精魄与玄铁。每种限铸一件，按精魄来源解锁铭刻，不计入秘境套装。</p>${J.quick(4,'炼器坊 · 神装铸造')}${J.bossItems()}
+    <p class="relicIntro">挑战世界首领收集锻材，再备齐对应精魄与玄铁。每种限铸一件，强化可获灵纹，不计入秘境套装。</p>${J.quick(4,'炼器坊 · 神装铸造')}${J.bossItems()}
     <h4 class="jSection relicAnchor">七宿神装 · 七宿悬赏</h4>
-    <p class="relicIntro">击败全部七宿，累计 ${star.days} 天对当日首领本体造成至少 50% 伤害，即可在七宿图鉴免费领取一件。仅有战斗词条，铭刻依据${G.zones[star.zone].name}通关难度。</p>
+    <p class="relicIntro">击败全部七宿，累计 ${star.days} 天对当日首领本体造成至少 50% 伤害，即可在七宿图鉴免费领取一件。仅有战斗词条，强化可获灵纹。</p>
     <div class="relicRow">${sigil(star.slot+5)}<div><h4>${star.name} <small>${star.skill}</small></h4><small>${star.effect}</small></div>
       ${btn('y-starHunt','去悬赏 ›<small>'+status+'</small>','link')}</div>
     <div class="actions">${btn('close','返回')}${btn('vault','我的神藏','btn primary')}</div>`,'legend');
@@ -1916,9 +1917,9 @@ function showGear(it,worn=false){
   const delta=worn?0:advice.gains.get(it.id),best=advice.top[i]===it;
   const label=delta?(best?'同部位单件提升最高':'单件提升')+'，战力 '+signedPower(delta):'';
   const preview=it.mods.map(([key])=>i===3&&key==='speed'?'聚气已停用':G.affixes[key].name).slice(0,2).join(' · ');
-  const hint=relic?relic.skill+' · '+(it.mark?G.tiers[it.mark].mark:'五词条'):preview+(it.mods.length>2?' 等':'');
+  const hint=relic?relic.skill+' · '+(it.mark?G.Temper.marks[it.mark].mark:'五词条'):preview+(it.mods.length>2?' 等':'');
   const name=G.itemName(it),level=it.forge?` <span class="gearLevel">+${it.forge}</span>`:'';
-  return `<button data-a="detail" data-id="${it.id}" class="gear q${it.q}"><span class="token">${gearIcon(it)}</span>
+  return `<button data-a="detail" data-id="${it.id}" class="gear q${it.q}" data-mark="${it.mark||0}"><span class="token">${gearIcon(it)}</span>
     <span class="itemName"><strong>${name}${level}</strong>
     <small class="gearAmount">${G.props[i]} +${short(G.boost(s,it))}</small><small class="itemMods">${worn?(relic?relic.skill:G.qualities[it.q]+' · '+it.mods.length+'条'):hint}</small></span>
     ${it.locked?`<span class="gearLock" aria-label="已锁定">${ico('lock')}</span>`:''}
@@ -1986,7 +1987,7 @@ function gearPlan(){
   if(!gain)return notify('当前没有能提升战力的搭配');
   const item=g=>g?G.itemName(g)+' +'+g.forge:'空位';
   const rows=best.map((g,i)=>g===s.equip[i]?'':`<div class="desc"><strong>${G.slots[i]} · ${G.qualities[g.q]}</strong>
-    ${item(s.equip[i])} → ${item(g)}${g.attune==null?'':' · '+X.attuneText(g.attune)}</div>`).join('');
+    ${item(s.equip[i])} → ${item(g)}${g.attune==null?'':' · '+X.attuneText(g.attune,g)}</div>`).join('');
   const now=G.displayStats(s),next=G.displayStats(s,best);
   popup('推荐搭配','<p class="jade">整套战力 '+n(now.power)+' → '+n(next.power)+'</p>'+rows+
     '<p class="jade">'+comparison({gear:best,now,next})+'</p>'+
@@ -2029,12 +2030,67 @@ function bag(){
     ${list.length?`${pager}<div class="gears">${list.slice(bagPage*30,bagPage*30+30).map(it=>showGear(it)).join('')}</div>${pager}`:`<div class="noitems">${vault?sigil(8):icon(6)}<p>${vault?(G.divineCount(s)?'已获得的神装均已穿戴':'尚未获得神装'):s.bag.length?'该分类暂无装备':'行囊中还没有装备'}</p>${btn('zones','前往秘境','btn')}</div>`}
     ${!vault&&s.bag.length>=G.BAG?'<p class="hint">行囊已满。多余装备按规则处理，无法放入的装备暂存，暂存满后暂停秘境。</p>':''}`,'inventory',vault?'relic':'bag');
 }
-function forgeOdds(g){
-  const chance=G.forgeChance(g),fails=g.forgeFails||0;
-  const progress=fails===G.forgePity?'本次保底':chance===100?'必成':'连败 '+fails+'/'+G.forgePity;
-  return '<div class="forgeOdds'+(fails===G.forgePity?' guaranteed':'')+'">'+
-    '<strong>升至 +'+(g.forge+1)+' · 成功率 '+chance+'%</strong><b>'+progress+'</b>'+
-    (chance<100?'<small>失败扣费不降级，连败 '+G.forgePity+' 次后必成。</small>':'')+'</div>';
+function savedPity(g,includeNext=false){
+  const record={...g.forgeMemory};
+  if(includeNext&&g.forgeFails)record[g.forge+1]=g.forgeFails;
+  return Object.entries(record).map(([goal,count])=>'+'+goal+' '+(count===G.forgePity?'必成':count+'/'+G.forgePity)).join('、');
+}
+function forgeStock(q){
+  const gap=q.reason?'<span class="red">'+q.reason+'</span>':'';
+  const source=q.runes>s.paths.runes?'<br>已通关的低阶秘境也可刷。困难及以上首领掉落精魄时附赠灵纹石。':'';
+  return '持有 '+n(s.stones)+' 灵石 · <b id="forgeIron">'+n(s.paths.iron)+'</b> 玄铁'+
+    (q.runes?' · '+n(s.paths.runes)+' 灵纹石':'')+(gap?'<br>'+gap:'')+source;
+}
+function forgePanel(g){
+  const T=G.Temper,q=T.quote(s,g),next={...g,forge:q.target,mark:q.nextMark};
+  const mark=T.marks[q.mark],unlock=T.marks[q.nextMark],memory=savedPity(g),eligible=X.canAttune(s,g);
+  const progress=q.fails===G.forgePity?'本次保底':q.chance===100?'必成':'保底 '+q.fails+'/'+G.forgePity;
+  const risk=q.down<g.forge?'<b class="red">失败降至 +'+q.down+'</b>':'失败不降级';
+  const value=G.boost(s,next),same=value===G.boost(s,g);
+  const trait=g.attune==null?'未选属性':X.attuneText(g.attune,g);
+  const gain=g.attune!=null&&X.attuneEffect(g.attune,next)!==X.attuneEffect(g.attune,g)?' → '+X.attuneEffect(g.attune,next):'';
+  return `<section class="gearForge" data-id="${g.id}">
+    <div id="forgeOdds" class="forgeOdds${q.fails===G.forgePity?' guaranteed':''}">
+      <strong>升至 +${q.target} · 成功率 ${q.chance}%</strong><b>${progress}</b>
+      <small>${G.props[g.slot]} +${n(G.boost(s,g))} → +${n(value)}${same?'（取整后不变）':''}${q.chance<100?'<br>'+risk+'，仍扣灵石与玄铁。同一目标累计失败 '+G.forgePity+' 次后必成。':''}</small>
+      ${memory?'<small>保底已保留 · '+memory+'</small>':''}
+      ${q.runes?'<strong class="forgeUnlock">'+unlock.mark+' +'+unlock.bonus+'% · 成功才扣 '+q.runes+' 灵纹石</strong>':''}
+      <button data-a="forge" data-id="${g.id}" class="btn primary">强化${chip(q.stones)} · 玄铁 ${n(q.iron)}</button>
+      <small id="forgeStock">${forgeStock(q)}</small>
+    </div>
+    <div class="forgeTrait"><div><strong>${mark.mark||'灵纹'}</strong>
+      <small>${eligible?trait+gain:'强化 +'+T.marks[1].level+' 解锁'+T.marks[1].mark+'与可选属性'}</small></div>
+      ${eligible?btn('forgeTraits',g.attune==null?'选择属性':'切换属性','btn',g.id):''}
+    </div></section>`;
+}
+function forgeTraits(id){
+  const g=G.gearById(s,id);
+  if(!g||!X.canAttune(s,g))return notify('请先强化获得灵纹');
+  const choices=[...X.attunements,null].map((_,i)=>{
+    const q=X.attuneQuote(s,g,i);
+    return btn('pickTrait',X.attuneText(i,g)+(q.current?' · 当前':''),'btn'+(q.current?' active':''),i,!!q.reason);
+  }).join('');
+  popup('选择灵纹属性',`<p>${G.itemName(g)} +${g.forge}${g.mark&&G.divine(g)?' · '+G.Temper.marks[g.mark].mark:''}</p>
+    <p class="jNote">任选一项，随时免费切换。穿戴时生效。${g.legacyAttune?'旧装备属性至少按天纹计算。':''}</p>
+    <div class="traitChoices" data-id="${id}">${choices}</div>
+    <div class="actions">${btn('detail','返回装备','btn',id)}</div>`,'forgeTraits');
+}
+// Keep the exact pair in the confirmation. A replacement or a changed item needs a fresh preview.
+let inheritOrder=null;
+function inheritPreview(id){
+  const {reason,item,old,up,back}=G.inheritQuote(s,id);
+  if(reason)return notify(reason);
+  const row=(title,from,to)=>{
+    const memory=savedPity(to,true);
+    return `<div class="inheritPiece"><b>${title} · ${G.qualities[to.q]} · ${G.itemName(to)}</b>
+      <strong>+${from.forge} → +${to.forge}</strong>
+      <small>${G.Temper.marks[to.mark||0].mark||'无纹'} · ${X.attuneText(to.attune,to)}${memory?' · 保底 '+memory:''}</small></div>`;
+  };
+  inheritOrder={item,old,stamp:JSON.stringify([item,old])};
+  popup('继承并穿戴',`<p class="jNote">两件装备互换强化等级、灵纹、所选属性和各级保底。品质和词条不变。保留原锁定，获得灵纹或属性时自动锁定。</p>
+    ${row('穿戴',item,up)}${row('卸下',old,back)}
+    <p class="jNote">换装后 · ${comparison(G.gearPreview(s,up))}</p>
+    <div class="actions">${btn('detail','返回','btn',id)}${btn('inheritEquip','确认继承并穿戴','btn primary',id)}</div>`,'inheritPreview');
 }
 function detail(id){
   const g=G.gearById(s,id);
@@ -2044,24 +2100,27 @@ function detail(id){
     G.zones[g.zone].name+(g.seal!=null?' · 旧版装备，暂按基础神装生效':'掉落');
   const preview=G.gearPreview(s,g),{gear,delta}=preview;
   const change=G.rate(s,gear)-G.rate(s);
-  const score=G.score(s,g),level=g.forge,rate=X.training(s).forge;
+  const score=G.score(s,g),level=g.forge;
   const tags=g.mods.map(([key,v])=>{
     const a=G.affixes[key];
     if(i===3&&key==='speed')return `<div class="inactiveMod"><strong>${a.name}</strong><span>戒指已停用此词条</span><s>+${v}%</s></div>`;
     return `<div><strong>${a.name}</strong><span>${a.label}${key==='speed'&&s.lv===G.MAX?'（满级）':''}</span><b>+${v}%</b></div>`;
   }).join('');
-  const forgeCap=R.limit(s.lv).forge,forgeNext=R.unlock(s.lv,'forge',level);
-  const strengthen=btn('forge',level>=forgeCap?'强化已满':'强化'+chip(G.itemForgePrice(g)),'btn '+(worn?'primary':''),id,level>=forgeCap);
-  const actions=worn?btn('unequip','卸下','btn',i)+strengthen
-    :(!g.locked&&!G.Plans.kept(s,g)?btn('oneRecycle','分解'+chip(G.sellPrice(g)),'btn',id):'')+strengthen+btn('equip','穿戴','btn primary',id);
-  popup(myth?'极品神装':G.slots[i]+'详情',`<div class="gearTitle q${g.q}"><span class="token">${gearIcon(g)}</span>
-    <div><h4>${G.qualities[g.q]} · ${G.itemName(g)}${worn?' · 已穿戴':''}</h4>
-    <small>${myth?'神藏 · '+source:G.zones[g.zone].name} · 评分 ${n(score)} · 强化 +${level}</small></div>
+  const inherit=old&&old.forge>level;
+  const actions=worn?btn('unequip','卸下','btn',i)
+    :!g.locked&&!G.Plans.kept(s,g)?btn('oneRecycle','分解'+chip(G.sellPrice(g)),'btn',id):'';
+  const wear=btn('equip',inherit?'直接穿戴':'穿戴',inherit?'btn':'btn primary',id)+
+    (inherit?btn('inheritPreview','继承 +'+old.forge+' 并穿戴','btn primary',id):'');
+  popup(myth?'极品神装':G.slots[i]+'详情',`<div class="gearTitle q${g.q}" data-mark="${g.mark||0}"><span class="token">${gearIcon(g)}</span>
+    <div><h4>${G.qualities[g.q]} · ${G.itemName(g)}</h4>
+    <small>${worn?'已穿戴 · ':''}强化 +${level} · 评分 ${n(score)}${myth?' · 神藏 · '+source:worn?'':' · '+G.zones[g.zone].name}</small></div>
     ${myth?'':btn('lockGear',ico('lock')+(g.locked?'解锁':'锁定'),'link',id)}</div>
     <div class="gearMain"><strong>${G.props[i]} +${n(G.boost(s,g))}</strong>
-      ${worn?`<small>${G.realms[G.realm(s.lv)]}期每级 +${rate}% · 当前 +${level*rate}%</small>`:`<small>换装战力 <b class="${delta>=0?'jade':'red'}">${delta>0?'+':''}${n(delta)}</b>${change?' · 修为 '+paceText(change,true):''}</small>`}</div>
+      ${worn?`<small>强化 +${G.Temper.bonus(level)}%${g.mark?' · 灵纹 +'+G.Temper.marks[g.mark].bonus+'%':''}</small>`:`<small>换装战力 <b class="${delta>=0?'jade':'red'}">${delta>0?'+':''}${n(delta)}</b>${change?' · 修为 '+paceText(change,true):''}</small>`}</div>
+    ${worn?'':'<div class="actions gearSwap">'+wear+'</div>'}
+    ${forgePanel(g)}
     ${myth?`<div class="divineSkill"><strong>神通 · ${myth.skill}</strong><p>${myth.effect}</p><small>面板战力不能完全反映神通效果。卸下后收入神藏，神通随之失效。</small></div>`:''}
-    ${g.star&&G.starFloor(s)?`<p class="jNote">秘境通关保底攻击 +${n(Math.round(G.starFloor(s)))}，与境界成长取较高值，再计算强化和铭刻。</p>`:''}
+    ${g.star&&G.starFloor(s)?`<p class="jNote">秘境通关保底攻击 +${n(Math.round(G.starFloor(s)))}，与境界成长取较高值，再计算强化和灵纹。</p>`:''}
     <div class="bar washPreview">
       <div><strong>装备词条</strong><small>需 ${X.washCost(g)} 洗髓砂</small></div>
       ${washEntry(g,'洗练词条')}
@@ -2070,14 +2129,11 @@ function detail(id){
     ${g.mods.some(([k])=>k==='speed')?'<p class="jNote">聚气为旧版词条，洗掉后无法再获得。</p>':''}
     ${worn?'':'<p class="jNote">换装后 · '+comparison(preview)+'</p>'}${J.setInfo(g)}
     ${old&&!worn?`<div class="compareGear">当前 · ${G.itemName(old)} +${old.forge}　评分 ${n(G.score(s,old))}<br>${old.mods.map(([k,v])=>i===3&&k==='speed'?'聚气已停用':G.affixes[k].label+' +'+v+'%').join('　')}</div>`:''}
-    ${old&&old.forge>level?'<p class="jNote">换上此件后，'+G.slots[i]+'强化从 +'+old.forge+' 变为 +'+level+'。旧装备保留强化，破境条件按穿戴中的装备计算。</p>':''}
+    ${inherit?'<p class="jNote">直接穿戴，'+G.slots[i]+'强化从 +'+old.forge+' 变为 +'+level+'。旧装备保留强化，破境条件按穿戴中的装备计算。</p>':''}
     ${level&&!worn&&!myth?'<p class="hint">可在行囊「分解多余」选择是否分解强化装备。自动回收和法宝吞噬始终保留强化装备。</p>':''}
     ${G.Plans.kept(s,g)?'<p class="hint">此装备已存入配装方案，移除方案后可分解。</p>':''}
     ${!myth&&g.locked?'<p class="hint">已锁定，满包和分解操作都会保留。</p>':''}
-    ${level>=forgeCap&&level<G.forgeCosts.length?`<p class="jNote">${G.rank(forgeNext)}提升强化上限，已有等级保留。</p>`:''}
-    ${level<forgeCap?`<p class="jNote">强化另需玄铁 ${n(G.forgeIron(g))} 份 · 持有 <b id="forgeIron">${n(s.paths.iron)}</b> 份<br>强化仅作用于此件 · 下一级${G.props[i]} +${n(G.boost(s,g,level+1))}${G.boost(s,g,level+1)===G.boost(s,g)?'（取整后数值相同，强化等级保留）':''}</p>`:''}
-    ${level<forgeCap?'<div id="forgeOdds" aria-live="polite">'+forgeOdds(g)+'</div>':''}
-    <div class="actions">${actions}</div>`,'item');
+    ${actions?'<div class="actions">'+actions+'</div>':''}`,'item');
 }
 function confirmOneRecycle(id){
   const g=s.bag.find(it=>it.id===id&&!it.locked&&!G.Plans.kept(s,it));
@@ -2104,7 +2160,7 @@ function showRecycle(rules=s.recycleRules){
       ${items.length?`灵纹 ${marked.length} 件 · 强化 ${forged.length} 件<br>${s.paths.furnace.war<0?'预计获得':'分解原价'} ${chip(stones)}`:'暂无符合当前设置的多余装备。'}</div>
     ${warning}${J.warNote(s)}
     ${rows?`<details class="studyHelp"><summary>查看分解明细 · ${items.length} 件</summary>${rows}</details>`:''}
-    <p class="hint">保留已穿戴、首通、锁定、淬炼、配装引用、神装、推荐搭配、金色「优」和各部位最高评分装备。</p>
+    <p class="hint">保留已穿戴、首通、锁定、已选灵纹属性、配装引用、神装、推荐搭配、金色「优」和各部位最高评分装备。</p>
     <p class="jNote">确认后记住本次设置。已分解的装备无法找回。</p>
     <div class="actions">${btn('close','取消')}${btn('confirmRecycle','确认分解'+(items.length?' '+items.length+' 件':''),'btn primary',0,!items.length)}</div>`,'bulkRecycle');
 }
@@ -2573,22 +2629,41 @@ function act(a,id,target){
     }
     case 'unequip':feedback(G.unequip(s,id),loadoutMessage('已卸下装备'));break;
     case 'detail':detail(id);break;
-    case 'forge':{
-      const g=G.gearById(s,id),fails=g?.forgeFails,before=s.stones,ore=s.paths.iron;
-      const oldValue=G.boost(s,g),err=G.forgeItem(s,id);
-      if(err&&g?.forgeFails===fails){notify(err);break}
-      const fee='消耗 '+n(before-s.stones)+' 灵石、'+n(ore-s.paths.iron)+' 玄铁';
-      if(err){
-        html('forgeOdds',forgeOdds(g));html('forgeIron',n(s.paths.iron));
-      }else{
-        // Keep the action row in reach on a scrolled equipment sheet.
-        const bottom=el.scrollTop>0?el.scrollHeight-el.scrollTop:null;
-        detail(id);
-        if(bottom!==null)el.scrollTop=el.scrollHeight-bottom;
+    case 'inheritPreview':inheritPreview(id);break;
+    case 'inheritEquip':{
+      if(modal!=='inheritPreview'||!el.open||!el.contains(target))break;
+      const {item,old,reason}=G.inheritQuote(s,id);
+      if(reason||item!==inheritOrder?.item||old!==inheritOrder?.old||JSON.stringify([item,old])!==inheritOrder.stamp){
+        close();notify(reason||'装备已变化，请重新预览');break;
       }
-      forgeNotice({success:!err,picture:gearIcon(g),name:G.itemName(g),level:g.forge,pity:fails===G.forgePity,
-        misses:g.forgeFails,stat:G.props[g.slot],oldValue,newValue:G.boost(s,g),cap:R.limit(s.lv).forge,
-        caption:err?'保留 +'+g.forge+' · '+fee:fee});
+      feedback(G.inheritEquip(s,id),loadoutMessage('已继承并穿戴'));break;
+    }
+    case 'forgeTraits':forgeTraits(id);break;
+    case 'pickTrait':{
+      if(modal!=='forgeTraits'||!el.open||!el.contains(target))break;
+      const g=G.gearById(s,Number(target.closest('.traitChoices')?.dataset.id));
+      if(!g){close();notify('未找到装备');break}
+      const q=X.attuneQuote(s,g,id);
+      if(q.reason){notify(q.reason);break}
+      const msg=X.gearAction(s,g,'attune',id);
+      G.clampLife(s);detail(g.id);notify(loadoutMessage(msg));
+      FX?.journey('gearFeedback',id,{kind:id===3?'clear':'attune'});break;
+    }
+    case 'forge':{
+      if(modal!=='item'||!el.open||!el.contains(target))break;
+      const g=G.gearById(s,id);
+      if(!g){close();notify('未找到装备');break}
+      const q=G.Temper.quote(s,g),before=s.stones,ore=s.paths.iron,runes=s.paths.runes;
+      const oldValue=G.boost(s,g),err=G.forgeItem(s,id);
+      if(err&&s.stones===before){notify(err);break}
+      const fee='消耗 '+n(before-s.stones)+' 灵石、'+n(ore-s.paths.iron)+' 玄铁'+
+        (runes>s.paths.runes?'、'+n(runes-s.paths.runes)+' 灵纹石':'');
+      const offset=el.scrollTop;
+      detail(id);el.scrollTop=offset;
+      forgeNotice({success:!err,picture:gearIcon(g),name:G.itemName(g),level:g.forge,pity:q.fails===G.forgePity,
+        attempt:q.target,misses:q.fails+1,stat:G.props[g.slot],oldValue,newValue:G.boost(s,g),
+        seal:q.runes?G.Temper.marks[q.nextMark].mark:'',
+        caption:err?(g.forge<q.target-1?'降至':'保留')+' +'+g.forge+' · '+fee:fee});
       break;
     }
     case 'cores':coreInventory(id===1);break;
@@ -2640,7 +2715,7 @@ function announce(from){
   if(el.open)return;
   const str='突破至'+G.rank(s.lv);
   let unlock='';
-  if(from<9&&s.lv>=9)unlock='筑基成功 · 解锁第三格主动功法与世界首领，装备可强化至 +'+R.limit(9).forge+'，灵宠可升至 '+R.limit(9).pet+' 级';
+  if(from<9&&s.lv>=9)unlock='筑基成功 · 解锁第三格主动功法与世界首领，灵宠可升至 '+R.limit(9).pet+' 级';
   else if(from<5&&s.lv>=5)unlock=s.clears[0]?'寒月洞已开启':'通关青竹林后可进寒月洞';
   else if(from<4&&s.lv>=4)unlock=s.sect<0?'拜师后可学第二门功法':'可研习'+G.schoolArts[s.sect][1].name;
   if(view==='home'&&(!FX||s.reduced))float(str,'breakthrough');
@@ -2667,7 +2742,7 @@ function update(offline=away){
   const kills=s.kills,artifact=s.paths.artifact,hadEnough=R.enough(s),queued=s.queuedPills;
   const artState=view==='journey'?J.artStatus():null;
   const letter=s.wild?.active?.phase;
-  const clock=s.clock,elapsed=s.run?.elapsed,iron=s.paths.iron,oldHint=gearHint,order=s.caravan?.active,stars=s.caravan?.stars||0;
+  const clock=s.clock,elapsed=s.run?.elapsed,iron=s.paths.iron,crystals=s.stones,runes=s.paths.runes,oldHint=gearHint,order=s.caravan?.active,stars=s.caravan?.stars||0;
   // Only a foreground hourly tick can produce a live training effect. Never
   // replay a backlog of level-ups on login, during a fight or over a dialog.
   const now=Date.now(),b=s.bonds;
@@ -2708,7 +2783,10 @@ function update(offline=away){
   if(view==='travel'&&s.run&&(beat||second))updateTravelStep();
   if(view==='journey')put('harvestClock',duration(X.harvestIn(s.paths)));
   if(view==='pills')dan.tick();
-  if(modal==='attune'&&iron!==s.paths.iron)J.refreshAttune();
+  if(modal==='item'&&(iron!==s.paths.iron||crystals!==s.stones||runes!==s.paths.runes)){
+    const g=G.gearById(s,Number(el.querySelector('.gearForge')?.dataset.id));
+    if(g)html('forgeStock',forgeStock(G.Temper.quote(s,g)));
+  }
   if((modal==='cores'||modal==='legend')&&(boss!==sum(s.clears)||gods!==G.divineCount(s))){
     const offset=el.scrollTop;
     if(modal==='legend')relicGuide();else coreInventory();
@@ -2737,16 +2815,16 @@ function update(offline=away){
 // Time, loot and lifecycle checkpoints live in update/save. Only pure UI commands
 // may omit the second write. New actions are persistent by default.
 const browse=new Set(('atlas atlasRetry atlasResume recycle recycleRule oneRecycle home zones allRoutes travel adventure party journey bag spells pills sect close guide guideIndex task taskTab taskList taskBack settings navMode releaseNotes supportAuthor loadReport profile aptInfo refine fateCancel realms road rates fx-forgeWin fx-forgeFail fx-forgeReady fx-forgeFull '+
-  'heartToggle heartPreview pillTab battleDoses askCraft x-askBrew x-attune x-exchange x-donate x-orderSize filter collection plans cores zone bagPage detail gearPlan vault relicGuide relicJump mode import export raw-main raw-back new-save '+
+  'heartToggle heartPreview pillTab battleDoses askCraft x-askBrew forgeTraits inheritPreview x-exchange x-donate x-orderSize filter collection plans cores zone bagPage detail gearPlan vault relicGuide relicJump mode import export raw-main raw-back new-save '+
   'sealPick sealPickAgain fx-elements fx-artReplay fx-artSection fx-artPick '+
   'y-gallery y-enlarge y-browse y-whispers y-whisper y-whisperReply y-heart y-heartEnter y-heartChoice y-heartAgain y-read y-extra y-archive y-tab y-close y-intro y-introReply '+
   'y-compareDrill y-probeAlly y-probePlan y-probeMode y-filter y-choose y-shop y-links y-hero y-fast y-report y-worldList y-pickWorld y-rewardList y-focusMember y-swapMember y-starView y-starRewards y-starBook').split(' '));
 // A second tap can land on a newly drawn choice, or spend another egg.
-let petTap;
-function duplicatePetTap(evt){
+let lastChoiceTap;
+function duplicateChoiceTap(evt){
   if(!evt.detail)return false;
-  if(petTap&&evt.timeStamp-petTap.time<300&&Math.hypot(evt.clientX-petTap.x,evt.clientY-petTap.y)<22)return true;
-  petTap={time:evt.timeStamp,x:evt.clientX,y:evt.clientY};
+  if(lastChoiceTap&&evt.timeStamp-lastChoiceTap.time<300&&Math.hypot(evt.clientX-lastChoiceTap.x,evt.clientY-lastChoiceTap.y)<22)return true;
+  lastChoiceTap={time:evt.timeStamp,x:evt.clientX,y:evt.clientY};
   return false;
 }
 document.addEventListener('click',evt=>{
@@ -2756,7 +2834,7 @@ document.addEventListener('click',evt=>{
   const b=origin.closest?.('button[data-a]');if(!b||b.disabled)return;
   if(blocked&&!el.contains(b))return;
   if(b.dataset.a.startsWith('fate')&&duplicateFateTap(evt,b.dataset.a))return;
-  if(['x-petWash','x-petAgain','x-adopt','x-discardRare','x-compare'].includes(b.dataset.a)&&duplicatePetTap(evt))return;
+  if(['forge','inheritPreview','inheritEquip','forgeTraits','pickTrait','x-petWash','x-petAgain','x-adopt','x-discardRare','x-compare'].includes(b.dataset.a)&&duplicateChoiceTap(evt))return;
   if(b.dataset.a==='resume'){location.reload();return}
   if(b.dataset.a==='lines'){window.YunLines?.open();return}
   if(paused)return;

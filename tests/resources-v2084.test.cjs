@@ -46,7 +46,7 @@ test('九种灵宠的进化检查对应秘境精魄和灵石，材料不足不�
 test('旧宝石按装备转换，穿戴、行囊、神藏与配装编号保留，库存仅归档',()=>{
   const s=role(76),g=G.makeGear(s,0,0,2,half),h=G.makeGear(s,0,1,3,half),m=G.huntRelic(s,7,half);
   Object.assign(g,{locked:true,gem:0});Object.assign(h,{locked:true,gem:1});m.gem=2;
-  s.equip[0]=g;s.bag.push(h);s.vault.push(m);s.paths.gems=[2351,702,99];
+  s.equip[0]=g;s.bag.push(h);s.vault.push(m);s.forgeVersion=1;s.paths.gems=[2351,702,99];
   G.Plans.save(s,0);
   const t=reload(s);
   assert.deepEqual(t.plans,s.plans);assert.equal(t.paths.gems,undefined);
@@ -58,12 +58,12 @@ test('旧宝石按装备转换，穿戴、行囊、神藏与配装编号保留�
   }
   assert.deepEqual(reload(t),t);
 });
-test('首通逐个部位解锁，攻击、防御、暴击率按品质收费，不更改当前战斗快照',()=>{
+test('首通不解锁属性，获得灵纹后免费切换攻击、防御、暴击率，不更改当前战斗快照',()=>{
   const s=role(76);
   for(let slot=0;slot<4;slot++){
     const g=s.equip[slot]=G.makeGear(s,0,slot,1,half);
     X.gearAction(s,g,'attune',0);assert.equal(g.attune,undefined);
-    s.clears[slot]=1;assert.ok(X.canAttune(s,g));
+    s.clears[slot]=1;assert.ok(!X.canAttune(s,g));g.mark=3;assert.ok(X.canAttune(s,g));
   }
   const before=structuredClone(s.paths),stones=s.stones,base=G.bonuses(s);
   assert.equal(G.start(s,0),'');const snapshot=structuredClone(s.run.fighter);
@@ -73,7 +73,7 @@ test('首通逐个部位解锁，攻击、防御、暴击率按品质收费，�
     assert.deepEqual([bonus.atk-base.atk,bonus.def-base.def,bonus.crit-base.crit],
       [i===0?24:0,i===1?40:0,i===2?16:0]);
     assert.deepEqual(reload(s).run.fighter,snapshot);
-    assert.deepEqual(s.paths,{...before,iron:before.iron-20*(i+1)});assert.equal(s.stones,stones);
+    assert.deepEqual(s.paths,before);assert.equal(s.stones,stones);
   }
 });
 test('仙盟技能逐重消耗 226 残页，突破按道友当前境界计价，满级和余额不足不扣费',()=>{

@@ -179,7 +179,7 @@ function create({get,btn,icon,pet,popup,notify,forgeNotice,toggle,close,G}){
       <div class="avLabel"><strong>提示音试听</strong></div>
       <div class="dingSamples">${samples.map(([label,,pic],i)=>btn('fx-ding',icon(pic)+label,'',i)).join('')}</div>
       <div class="forgeSamples">${btn('fx-forgeWin','预演强化成功','')}${btn('fx-forgeFail','预演强化失败','')}
-        ${btn('fx-forgeReady','预演下次必成','')}${btn('fx-forgeFull','预演保底满级','')}</div>
+        ${btn('fx-forgeReady','预演下次必成','')}${btn('fx-forgeFull','预演道纹突破','')}</div>
       <div class="mixer">${mixer.map(([k,v])=>`<label>${v}<input aria-label="${v}" type="range" min="0" max="100" value="${o[k]}" data-volume="${k}"><output id="val-${k}">${o[k]}%</output></label>`).join('')}</div>
       <p class="jNote">秘境配乐只调节秘境探索和秘境首领。世界首领跟随背景音乐音量，招式与合击跟随战斗音效音量。</p>
       <div class="rule"><span>10 分钟无操作后降低音量</span>${toggle('fx-sleep',o.sleep?'开':'关',o.sleep)}</div>
@@ -344,7 +344,7 @@ function create({get,btn,icon,pet,popup,notify,forgeNotice,toggle,close,G}){
     if(k==='sound')return soundPanel();
     if(['forgeWin','forgeFail','forgeReady','forgeFull'].includes(k)){
       const full=k==='forgeFull',success=full||k==='forgeWin';
-      return forgeNotice({success,picture:icon(8),name:'灵剑',level:full?12:6,pity:full,
+      return forgeNotice({success,picture:icon(8),name:'灵剑',level:full?20:6,seal:full?'道纹':null,pity:full,
         misses:k==='forgeReady'?G.forgePity:1,
         caption:(s.quiet||!o.ui?'静音预演':'效果预演')+' · 不消耗材料，不改变保底'});
     }

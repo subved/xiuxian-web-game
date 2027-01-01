@@ -73,29 +73,37 @@ test('a gate banks excess XP but still checks materials and trial eligibility',(
   G.gain(s,1);assert.equal(G.startTrial(s,6),'');
   assert.equal(save(s).run.trial,6);
 });
-test('investment cap applies before spending and also to pet garden XP',()=>{
+test('境界仍限制灵宠、法宝与心法，不再限制装备强化',()=>{
   const s=novice(),x=s.paths;
   G.join(s,0);s.clears[0]=1;s.stones=1e6;
   s.equip[0]=G.makeGear(s,0,0,2,()=>.5);s.equip[0].forge=2;
   x.eggs[0]=1;X.act(s,'hatch',0,rng(457));x.build[4]=10;
   X.clock(s,G.ESTATE_CAP,rng(126));assert.equal(x.pets[0].lv,5);
   s.clears[0]=3;X.act(s,'claimTreasure',0);x.essence=1000;x.cores[0]=1;x.iron=12;x.fruit=10;x.wisdom=1000;x.mastery[1]=1;
+  assert.equal(G.forge(s,0),'');assert.equal(s.equip[0].forge,3);assert.equal(x.iron,11);
   const before=JSON.stringify(s);
-  for(const message of [G.forge(s,0),X.act(s,'feed',0),X.act(s,'temper'),X.act(s,'study',1)])assert.match(message,/上限/);
+  for(const message of [X.act(s,'feed',0),X.act(s,'temper'),X.act(s,'study',1)])assert.match(message,/上限/);
   assert.equal(JSON.stringify(s),before);
   s.lv=9;
-  assert.equal(G.forge(s,0),'');X.act(s,'feed',0);X.act(s,'temper');X.act(s,'study',1);
-  assert.equal(s.equip[0].forge,3);assert.equal(x.fruit,9);assert.equal(x.artLv,2);assert.equal(x.mastery[1],2);
+  assert.equal(G.forge(s,0,()=>0),'');X.act(s,'feed',0);X.act(s,'temper');X.act(s,'study',1);
+  assert.equal(s.equip[0].forge,4);assert.equal(x.fruit,9);assert.equal(x.artLv,2);assert.equal(x.mastery[1],2);
   X.clock(s,G.ESTATE_CAP,rng(70));assert.equal(x.pets[0].lv,8);
 });
-test('final power upgrades unlock at the corresponding tribulation ranks',()=>{
-  assert.deepEqual([72,76,78,79,80].map(l=>Object.values(R.limit(l))),
-    [[10,28,9,9],[11,29,9,9],[11,29,10,9],[11,30,10,10],[12,30,10,10]]);
-  assert.equal(R.unlock(76,'forge'),80);assert.equal(R.unlock(80,'forge'),null);
-  const s=endgame(202);s.lv=79;s.paths.iron=G.ironCosts[11];s.auto=true;s.xp=G.need(79)-1;for(const g of s.equip)g.forge=11;s.stones=1e7;
-  assert.match(G.forge(s,0),/上限/);
-  G.gain(s,1);assert.equal(G.forge(s,0,()=>0),'');assert.equal(s.equip[0].forge,12);
-  assert.equal(save(s).xp,0);
+test('渡劫末期灵宠、法宝、心法依次开放；首到满级前后均可强化并突破 +12',()=>{
+  assert.deepEqual([72,76,78,79,80].map(l=>{
+    const {pet,art,style}=R.limit(l);return [pet,art,style];
+  }),[[28,9,9],[29,9,9],[29,10,9],[30,10,10],[30,10,10]]);
+  assert.equal(R.unlock(76,'art'),78);assert.equal(R.unlock(78,'pet'),79);
+  const s=endgame(202);s.lv=79;s.auto=true;s.xp=G.need(79)-1;s.stones=1e7;
+  s.paths.iron=15200;s.paths.runes=24;
+  for(const g of s.equip){g.forge=11;g.mark=2}
+  assert.equal(G.forge(s,0,()=>0),'');assert.equal(s.equip[0].forge,12);
+  assert.equal(s.equip[0].mark,3);assert.equal(s.paths.runes,0);
+  const next=G.Temper.quote(s,s.equip[0]);
+  G.gain(s,1);assert.equal(s.lv,80);
+  assert.deepEqual(G.Temper.quote(s,s.equip[0]),next);
+  assert.equal(G.forge(s,0,()=>0),'');assert.equal(s.equip[0].forge,13);
+  assert.equal(s.paths.iron,0);assert.equal(save(s).xp,0);
 });
 test('old v3 onboarding, mid-rank percentage, overflow and capped investments survive migration exactly once',()=>{
   const blank=G.fresh(0,()=>.5);delete blank.road;
@@ -118,8 +126,13 @@ test('seal unlocks use both current gear or milestones and minimum rank',()=>{
   assert.match(G.startVow(s,0),/九重/);s.lv=8;assert.match(G.startVow(s,0),/三枚/);
   s.lv=30;s.paths.depths[2]=1;
   for(const i of [0,1])s.equip[i]=G.makeGear(s,2,i,4,rng(i+1));
-  assert.match(R.claim(G,s,10),/尚未/);s.paths.runes=999;
-  for(const g of s.equip.filter(Boolean))X.gearAction(s,g,'inscribe');
+  assert.match(R.claim(G,s,10),/尚未/);assert.equal(R.goal(G,s,3,1).page,'bag');
+  s.paths.runes=16;s.paths.iron=22;s.stones=5000;
+  for(const g of s.equip.filter(Boolean)){
+    for(let i=0;i<5;i++)assert.equal(G.forgeItem(s,g.id,()=>0),'');
+    assert.equal(g.mark,1);
+  }
+  assert.equal(s.paths.runes,0);
   assert.equal(R.claim(G,s,10),'');G.unequip(s,0);
   assert.equal(R.goal(G,save(s),3,1).done,true);
 });

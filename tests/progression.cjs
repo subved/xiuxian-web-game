@@ -54,7 +54,13 @@ function loadout(z,school,i,tier,profile){
       s.equip[g.slot]=g;k++;
     }
   }
-  for(const g of s.equip)g.forge=mask&1?forge:minimumForge[z];
+  for(const g of s.equip){
+    g.forge=mask&1?forge:minimumForge[z];
+    // Auto-upgrade the mark exactly as a successful enhancement would.
+    // Attribute selection is optional and held out of this comparison.
+    const mark=G.Temper.markAt(g.forge);
+    if(mark>(g.mark||0))g.mark=mark;
+  }
   const petSeed=rng(9286+i*71);
   if(mask&2){
     const choices=followers[z],id=choices[Math.floor(petSeed()*choices.length)].id;

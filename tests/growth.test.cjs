@@ -6,16 +6,17 @@ const {endgame}=require('./endgame.cjs');
 const X=G.X,half=()=>.5;
 const reload=s=>G.restore(JSON.stringify(s));
 const close=(a,b)=>assert.ok(Math.abs(a-b)<1e-9,`${a} ≠ ${b}`);
-test('境界决定强化和养成比例，同境切换地图、难度和关卡不会改变玩家属性',()=>{
+test('强化和灵纹倍率独立于境界，切换地图和难度不会改变玩家属性',()=>{
   const s=loadout(3,2,61,0,'all');
-  const gear=G.makeGear(s,7,0,3,half);gear.value=100;gear.forge=7;
+  const gear=G.makeGear(s,7,0,3,half);gear.value=100;gear.forge=7;gear.mark=1;
   for(let realm=0;realm<9;realm++){
-    const forge=[3,3,4,6,10,12,12,12,12][realm],combat=[.30,.35,.40,.55,.80,1,1,1,1][realm];
+    const combat=[.30,.35,.40,.55,.80,1,1,1,1][realm];
     for(const offset of [0,8]){
       s.lv=realm*9+offset;
-      assert.deepEqual(X.training(s),{forge,combat});
-      assert.equal(G.boost(s,gear),100+7*forge);
-      assert.equal(G.boost(s,gear,8),100+8*forge);
+      assert.deepEqual(X.training(s),{combat});
+      assert.equal(G.boost(s,gear),153); // 100 × 1.42 × 1.08
+      assert.equal(G.boost(s,{...gear,mark:2},8),186); // 100 × 1.60 × 1.16
+      assert.equal(G.boost(s,{...gear,mark:6},20),327); // 100 × 3.2656
     }
   }
   s.paths.depths[0]=3;const stats=G.stats(s);
@@ -84,11 +85,15 @@ test('导入旧战斗只截去超出新上限的气血，不治疗受伤角色�
 });
 test('金丹四重的随机四件套仍有提升空间，强化不能单独保送过关',()=>{
   const [base,forge,pet,artifact,all]=['base','forge','pet','artifact','all'].map(id=>sample(3,0,id,50));
-  assert.ok(base.win<forge.win&&forge.win<pet.win&&pet.win<artifact.win&&artifact.win<all.win);
+  for(const [prev,next] of [[base,forge],[forge,pet],[pet,artifact],[artifact,all]]){
+    assert.ok(prev.win<next.win);
+    assert.ok(prev.hp/prev.win<next.hp/next.win);
+    assert.equal(next.stalled,0);
+  }
   assert.ok(forge.win/forge.n<.8);
   assert.ok(all.win/all.n<.97&&all.win/all.n>.7);
   assert.ok(all.cast/all.win>.9);
-  assert.equal(all.stalled,0);
+  assert.equal(base.stalled,0);
 });
 test('四类养成都已投入时，五宗都能在炼虚以后的正常强度通关，炼狱有胜有败',()=>{
   for(let school=0;school<G.schools.length;school++){

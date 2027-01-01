@@ -80,13 +80,15 @@ test('离线、服丹与连战不能替玩家消耗破境材料，手动确认�
 
 function prepared(to,school=0){
   const s=G.fresh(0,half);s.lv=to*9-1;s.xp=G.need(s.lv);s.auto=false;
-  s.stones=200000;s.paths.iron=500;s.paths.wisdom=500;s.pills.fill(12);s.clears.fill(5);s.crafted=3;
+  s.stones=200000;s.paths.iron=500;s.paths.wisdom=500;s.paths.runes=32;s.pills.fill(12);s.clears.fill(5);s.crafted=3;
   G.join(s,school);
   for(let i=0;i<4;i++){
     G.keep(s,G.item(s,5,true,()=>i/4+.11));
     G.equipAll(s);
-    for(let l=0;l<Math.min(5,G.Road.limit(s.lv).forge);l++)assert.equal(G.forge(s,i,half),'');
+    for(let l=0;l<5;l++)assert.equal(G.forge(s,i,half),'');
+    assert.equal(s.equip[i].mark,1);
   }
+  assert.equal(s.paths.runes,0);
   for(let id of G.schoolArts[school].slice(0,2).map(sp=>sp.id))for(let l=0;l<5;l++)assert.equal(G.learn(s,id),'');
   return s;
 }
@@ -341,25 +343,29 @@ for(const risk of [false,true])test('五宗从新档走完九境与十处秘境 
       train();while(G.claim(s)){}
       const reserve=s.lv<27?500:s.lv<54?1500:5000;
       for(const id of ids)while(s.known[id]<5&&s.stones>=G.price(s,id)+reserve&&!G.learn(s,id)){}
-      for(let j=1;j<=G.forgeCosts.length;j++)for(let i=0;i<4;i++){
+      // Use the route's suggested investment as a budget, independent of forge eligibility.
+      for(let j=1;j<=G.Road.limit(s.lv).forge;j++)for(let i=0;i<4;i++){
         const g=s.equip[i];
-        if(!g||g.forge>=j||g.forge>=G.Road.limit(s.lv).forge||s.stones<reserve+G.forgePrice(s,i))continue;
-        G.forge(s,i,forgeRoll);
-        if(g.forgeFails)failures++;
+        if(!g||g.forge>=j||s.stones<reserve+G.forgePrice(s,i)||G.Temper.quote(s,g).reason)continue;
+        const error=G.forge(s,i,forgeRoll);
+        if(error){assert.match(error,/强化失败/);failures++}
       }
       if(risk)G.X.act(s,'study',1);
       // A new sword can replace this one at the next stop. Collect the
       // treasure while the just-forged item is still equipped.
       train();while(G.claim(s)){}
     }
+    function runBatch(z,tier=0){
+      assert.equal(G.start(s,z,tier),'');
+      G.advance(s,s.clock+(z===0?1800000:600000),rng);
+      G.setRepeat(s,false);
+      if(s.run)G.advance(s,s.clock+120000,rng);
+      assert.equal(s.run,null,'停在一整轮的结尾');G.setRepeat(s,true);
+    }
     function clear(z){
       for(let k=0;k<80&&s.clears[z]<5;k++){
         if(s.buffs[1]<=s.clock&&s.pills[1])G.consume(s,1);
-        assert.equal(G.start(s,z),'');
-        G.advance(s,s.clock+(z===0?1800000:600000),rng);
-        G.setRepeat(s,false);
-        if(s.run)G.advance(s,s.clock+120000,rng);
-        assert.equal(s.run,null,'停在一整轮的结尾');G.setRepeat(s,true);
+        runBatch(z);
         upgrade(!risk&&k>=20);
       }
       assert(s.clears[z]>=5,G.schools[school].name+' · '+G.zones[z].name);
@@ -389,12 +395,24 @@ for(const risk of [false,true])test('五宗从新档走完九境与十处秘境 
       if(temper)for(const g of s.equip){
         while(g&&g.forge<temper.id){
           const level=g.forge,previous=g.forgeFails||0;
+          // A first inscription needs real drops from hard Qingzhulin. Keep the
+          // chosen loadout until the gate is met, even if a new item drops.
+          const {runes,nextMark}=G.Temper.quote(s,g);
+          for(let k=0;k<12&&s.paths.runes<runes;k++){
+            runBatch(0,1);
+            G.recycle(s,G.recycleList(s).map(it=>it.id));
+          }
+          assert.equal(G.Temper.quote(s,g).reason,'');
+          const before=s.paths.runes;
           const stones=s.stones-G.forgePrice(s,g.slot),iron=s.paths.iron-G.forgeIron(g);
           const error=G.forge(s,g.slot,forgeRoll);
           if(error){
+            assert.match(error,/强化失败/);
             assert.equal(g.forgeFails,previous+1,error);
             failures++;
           }
+          assert.equal(before-s.paths.runes,error?0:runes);
+          if(!error)assert.equal(g.mark||0,nextMark);
           assert.equal(g.forge,error?level:level+1);
           assert.equal(s.stones,stones);assert.equal(s.paths.iron,iron);
         }

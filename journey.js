@@ -48,17 +48,17 @@ window.YunJourney=function({G,wild,read,loadAtlas,shortcuts=()=>({}),panel,btn,c
   const petName=i=>G.beasts[(X.pets[i]||x().pets[i].wild).mob];
   function trainingLink(){
     const s=read(),r=X.training(s);
-    return btn('x-training',G.realms[G.realm(s.lv)]+'期 · 强化每级 +'+r.forge+'% · 战斗加成生效 '+percent(r.combat),'link trainingLink');
+    return btn('x-training',G.realms[G.realm(s.lv)]+'期 · 战斗加成生效 '+percent(r.combat),'link trainingLink');
   }
   function trainingGuide(){
     const current=Math.min(5,G.realm(read().lv));
-    popup('境界与养成',`<p class="jNote">突破大境界后，已投入的强化等级和培养进度自动按新境界生效。切换秘境或难度不会改变角色加成。</p>
-      <table class="tierTable trainingTable"><thead><tr><th>境界</th><th>强化每级</th><th>战斗加成比例</th></tr></thead>
+    popup('境界与养成',`<p class="jNote">装备强化不受境界限制。切换秘境或难度不会改变角色加成。</p>
+      <table class="tierTable trainingTable"><thead><tr><th>境界</th><th>战斗加成比例</th></tr></thead>
       <tbody>${G.realms.slice(0,6).map((realm,i)=>{
         const r=X.training({lv:i*9});
-        return `<tr ${i===current?'aria-current="true"':''}><th>${realm}${i===5?'及以上':''}</th><td>+${r.forge}%</td><td>${percent(r.combat)}</td></tr>`;
+        return `<tr ${i===current?'aria-current="true"':''}><th>${realm}${i===5?'及以上':''}</th><td>${percent(r.combat)}</td></tr>`;
       }).join('')}</tbody></table>
-      <div class="desc"><strong>装备强化</strong>按当前境界，每级提高这件装备的主属性。强化跟随装备，不会转移给换上的另一件。</div>
+      <div class="desc"><strong>装备强化</strong>各境共用强化规则。在行囊点开装备即可强化、切换灵纹属性或洗练词条。</div>
       <div class="desc"><strong>战斗加成比例</strong>灵宠基础协战按表中比例折算。心法和法宝按各境成长表生效，预览会分别列出突破和精进的收益。灵宠天赋、定身、复生、冷却、静修、炼丹和洞府产出不受影响。</div>
       <div class="actions">${btn('road','百日问道')}${btn('profile','返回名录','btn primary')}</div>`,'training');
   }
@@ -677,7 +677,7 @@ window.YunJourney=function({G,wild,read,loadAtlas,shortcuts=()=>({}),panel,btn,c
         `<button data-a="x-ruleBit" data-id="${j}">${name}</button>`).join('')}</div>
       <div class="ruleFlags autoMark"><button id="autoMark" data-a="x-ruleFlag" data-id="0" aria-label="回收灵纹装备"><b>灵纹装备</b><span></span></button></div>
       <p class="jNote" id="ruleHint"></p>
-      <p class="jNote">只自动处理新掉落，已有装备须预览确认。保留仙品及以上、首通、穿戴、锁定、强化、淬炼、锁词条、定向保留、配装引用、推荐和各部位最佳装备。</p>`;
+      <p class="jNote">只自动处理新掉落，已有装备须预览确认。保留仙品及以上、首通、穿戴、锁定、强化、已选灵纹属性、锁词条、定向保留、配装引用、推荐和各部位最佳装备。</p>`;
     askOrder('自动回收',panel,'保存规则',()=>{
       const value=field.value.trim();
       if(draft.mode===2&&(!/^[1-9]\d{0,9}$/.test(value)||Number(value)>1e9)){
@@ -731,7 +731,7 @@ window.YunJourney=function({G,wild,read,loadAtlas,shortcuts=()=>({}),panel,btn,c
     const items=X.feedable(read());
     if(!items.length)return notify('没有多余装备，前往秘境获取');
     foodIds=items.map(g=>g.id);
-    popup('吞噬装备',`<p>吞噬行囊中 ${items.length} 件多余装备，获得 ${n(items.reduce((v,g)=>v+X.foodValue(g),0))} 器韵。</p><p class="hint">保留首通、强化或有失败记录、已锁定、带灵纹、淬炼、配装引用、推荐、各部位评分最高的装备及神装。吞噬后无法找回。</p>
+    popup('吞噬装备',`<p>吞噬行囊中 ${items.length} 件多余装备，获得 ${n(items.reduce((v,g)=>v+X.foodValue(g),0))} 器韵。</p><p class="hint">保留首通、强化或有失败记录、已锁定、带灵纹、已选属性、配装引用、推荐、各部位评分最高的装备及神装。吞噬后无法找回。</p>
        <div class="actions">${btn('close','取消')}${action('confirmFood','确认吞噬',0,true)}</div>`);
   }
   const forgeSections=[['定向炼器',smith],['神装铸造',hunting],['装备洗练',tuning],['套装一览',outfits]];
@@ -805,7 +805,7 @@ window.YunJourney=function({G,wild,read,loadAtlas,shortcuts=()=>({}),panel,btn,c
     return `<div class="coreSummary">首领神装 · 精魄总计 <b>${n(sum(s.paths.cores))}</b> 枚 · 玄铁 <b>${n(iron)}</b> 份</div>
       <div class="huntPick" role="group" aria-label="选择首领神装">${choices}</div>
       <section class="jBox huntRecipe" data-hunt="${hunt}">${relicHead(gear)}
-      <small class="sharedCore">首领散件 · 不计入套装 · 铭刻看${zone.name}通关难度</small>
+      <small class="sharedCore">首领散件 · 不计入套装 · 强化可获灵纹</small>
       ${owned?`<div class="legendFoot"><strong class="jade">已铸成 · 强化 +${owned.forge}</strong>
         ${btn('detail','查看装备','btn primary smallbtn',owned.id)}</div>
         <div class="legendNumbers"><strong>${gear.ore} ×${n(ore)}</strong>${toBoss}</div>
@@ -819,88 +819,24 @@ window.YunJourney=function({G,wild,read,loadAtlas,shortcuts=()=>({}),panel,btn,c
   }
   function setInfo(g){
     const a=read(),cnt=X.setCounts(a.equip)[g.zone],[name,k,v,k2,v2]=X.sets[g.zone];
-    const set=G.divine(g)?`<strong>${g.star?'七宿':g.hunt!=null?'首领':'基础'}散件 · 不计入套装</strong><span>铭刻依据${G.zones[g.zone].name}通关难度</span>
+    const set=G.divine(g)?`<strong>${g.star?'七宿':g.hunt!=null?'首领':'基础'}散件 · 不计入套装</strong>
       ${g.hunt!=null?btn('x-bossRecipe','配方与兑换 ›','link',g.hunt):''}`:
       `<strong>${name}套装 · 已穿戴 ${cnt}/4</strong>
       <span class="${cnt>=2?'jade':''}">两件 · ${G.affixes[k].label} +${v}%</span>
       <span class="${cnt>=4?'jade':''}">四件 · ${G.affixes[k2].label} +${v2}%</span>
       <span>四件共鸣 · ${X.setGift(g.zone)}</span>`;
-    return `<details class="moreInfo gearAdvanced"><summary>${g.q<4?'重铸、':''}淬炼与套装</summary><div class="jSet">${set}
-      ${g.attune!=null?'<b>淬炼 · '+X.attuneText(g.attune)+'</b>':''}
-      ${g.mark?'<b>'+G.tiers[g.mark].mark+' · 主属性 +'+G.tiers[g.mark].bonus+'%</b>':''}
-      <div class="setLinks">${action('tune',g.q<4?'重铸与淬炼':'装备淬炼',g.id)}${action('forgeTab','套装一览',3)}</div></div></details>`;
-  }
-  function inscription(g){
-    const a=x(),lvl=g.mark||0,next=G.tiers[lvl+1],can=a.depths[g.zone]>lvl;
-    const r=receipt?.gearId===g.id&&receipt.kind==='inscribe'?receipt:null;
-    const trace='<svg viewBox="0 0 28 28" aria-hidden="true"><path pathLength="1" d="M14 1H27V27H1V1H14"/></svg>';
-    const seals=G.tiers.slice(1).map(({mark},i)=>`<b class="${i<lvl?'engraved':''}${i===lvl-1?' latest':''}"><span>${mark[0]}</span>${i===lvl-1?trace:''}</b>`).join('');
-    return `<div class="jBox runeBox" ${stamp(r)}>
-      <div class="runeTitle"><h4>灵纹 · ${lvl?G.tiers[lvl].mark+'　主属性 +'+G.tiers[lvl].bonus+'%':'未铭刻'}</h4>
-        <div class="runePath" aria-hidden="true">${seals}</div></div>
-      ${next?`<small>持有灵纹石 ${n(a.runes)} 枚。铭刻${next.mark}后主属性加成提升至 ${next.bonus}%，保留原词条和淬炼属性。</small>
-      <div class="actions">${can?action('inscribe','铭刻'+next.mark+' · '+next.cost+' 灵纹石',0,true,a.runes<next.cost):
-        btn('mode','通关'+G.zones[g.zone].name+' · '+next.name+'后解锁','link',g.zone*4+lvl+1)}</div>`:'<small>天纹已成，灵纹达到最高阶。</small>'}
-      ${summary(r)}</div>`;
+    return `<details class="moreInfo gearAdvanced"><summary>${g.q<4?'重铸与套装':G.divine(g)?'神装来源':'套装效果'}</summary><div class="jSet">${set}
+      <div class="setLinks">${g.q<4?action('tune','前往重铸',g.id):''}${action('forgeTab','套装一览',3)}</div></div></details>`;
   }
   function loadTarget(){
     return G.gearById(read(),targetId);
-  }
-  function attunePanel(s,g){
-    const iron=s.paths.iron,cost=X.attuneCosts[g.q];
-    const head=`<div class="artHeading"><h4>属性淬炼</h4><b>玄铁 ${n(iron)}</b></div>`;
-    if(!X.canAttune(s,g))return `<div class="jBox tuneBox">${head}
-      <p>首通${G.zones[g.slot].name}后开放${G.slots[g.slot]}的属性选择。</p>${btn('zone','查看秘境 ›','link',g.slot)}</div>`;
-    const choices=X.attunements.map(([,,,name],id)=>{
-      const q=X.attuneQuote(s,g,id),effect=X.attuneEffect(id);
-      return `<div class="tuneRow${q.current?' selected':''}"><div><strong>${name}</strong><span>${effect}</span></div>
-        ${action('attune',q.current?'已生效':'淬炼 · '+q.cost+' 玄铁',id,false,!!q.reason)}</div>`;
-    }).join('');
-    const r=receipt?.gearId===g.id&&['attune','clear'].includes(receipt.kind)?receipt:null;
-    return `<div class="jBox tuneBox" ${stamp(r)}>${head}
-      ${r?summary(r):'<div class="tuneStatus">当前属性　'+X.attuneText(g.attune)+'</div>'}
-      <div class="tuneChoices" role="group" aria-label="淬炼属性">${choices}</div>
-      ${g.attune==null?'':btn('x-attune','清除属性 · '+cost+' 玄铁','link tuneClear',3,iron<cost)}
-      ${iron<cost?'<small class="red">玄铁不足，还差 '+n(cost-iron)+' 份。</small>':''}
-      <small>必定成功，属性随装备保留。下场战斗生效。</small></div>`;
-  }
-  let attuneOrder=null;
-  function askAttune(id){
-    const s=read(),g=loadTarget();
-    if(!g)return notify('装备已移出行囊');
-    const {cost,reason}=X.attuneQuote(s,g,id);
-    if(reason)return notify(reason);
-    const clear=id===3;
-    popup(clear?'确认清除属性':'确认属性淬炼',`<section class="attuneOrder">
-      <h4 class="q${g.q}">${G.qualities[g.q]} · ${G.itemName(g)}</h4>
-      <div class="attuneChange"><div><span>当前</span><b>${X.attuneText(g.attune)}</b></div>
-        <div><span>${clear?'清除后':'淬炼后'}</span><b>${X.attuneText(id)}</b></div></div>
-      <p>消耗 <strong>${cost} 玄铁</strong></p><p id="attuneBalance" aria-live="polite"></p>
-      <small>${clear?'清除后不返还材料，再次淬炼仍需消耗玄铁。':'必定成功，保留装备原有词条、灵纹和强化等级。'}战斗中调整从下一场生效。</small>
-      <div class="actions">${btn('close','取消')}${action('confirmAttune',clear?'确认清除':'确认淬炼',id,true)}</div></section>`,'attune');
-    attuneOrder={g,id,cost,from:g.attune,balance:document.getElementById('attuneBalance')};
-    refreshAttune();
-  }
-  function refreshAttune(){
-    if(!attuneOrder?.balance.isConnected)return;
-    const {balance,cost}=attuneOrder,iron=x().iron;
-    balance.textContent='现有 '+n(iron)+'，'+(iron>=cost?'剩余 '+n(iron-cost)+' 玄铁':'还差 '+n(cost-iron)+' 玄铁');
-  }
-  function confirmAttune(id){
-    const order=attuneOrder;
-    if(!order?.balance.isConnected||!document.getElementById('popup').open)return;
-    attuneOrder=null;close();
-    const g=loadTarget();
-    if(id!==order.id||g!==order.g||g.attune!==order.from||X.attuneCosts[g.q]!==order.cost)
-      return notify('装备已变化，请重新选择属性');
-    settleWorkshop('attune',id);
   }
   // The caller confirms costs before settlement. Read the actual change rather
   // than treating a translated alert or an unchanged random roll as an error.
   function settleWorkshop(key,i){
     const s=read(),a=s.paths,smith=key==='smith',g=smith?null:loadTarget();
-    const old=g&&{q:g.q,mark:g.mark||0,attune:g.attune,boost:G.boost(s,g),mods:new Map(g.mods),pin:!!g.pins?.includes(i)};
-    const uid=s.uid,iron=a.iron,stones=s.stones,sand=a.sand,runes=a.runes;
+    const old=g&&{q:g.q,mark:g.mark||0,boost:G.boost(s,g),mods:new Map(g.mods),pin:!!g.pins?.includes(i)};
+    const uid=s.uid,iron=a.iron,stones=s.stones,sand=a.sand;
     const zone=smith?Math.floor(i/4):null,cores=smith?a.cores[zone]:0;
     const msg=smith?X.act(s,key,i):X.gearAction(s,g,key,i);
     G.clampLife(s);close();
@@ -925,16 +861,6 @@ window.YunJourney=function({G,wild,read,loadAtlas,shortcuts=()=>({}),panel,btn,c
       workshopResult({...result,kind:pin?'pin':'unpin',line:i,cue:pin?'select':'close',
         title:pin?'词条锁定':'词条解封',extra:G.affixes[g.mods[i][0]].name});
       notify(msg);
-    }else if(key==='attune'){
-      if(old.attune===g.attune)return fail();
-      const clear=g.attune==null;
-      workshopResult({...result,kind:clear?'clear':'attune',cue:clear?'wind':'dew',
-        title:clear?'已清除属性':'属性淬炼',extra:X.attuneText(old.attune)+' → '+X.attuneText(g.attune)+' · 消耗 '+(iron-a.iron)+' 玄铁'});
-    }else if(key==='inscribe'){
-      if(!g.mark||old.mark===g.mark)return fail();
-      const tier=G.tiers[g.mark],rare=g.mark===G.tiers.length-1;
-      workshopResult({...result,cue:rare?'gem':'ink',rare,title:'铭刻'+tier.mark+' · 已锁定',
-        extra:'主属性加成 +'+G.tiers[old.mark].bonus+'% → +'+tier.bonus+'% · '+main()+' · 消耗 '+(runes-a.runes)+' 灵纹石'});
     }else{
       const wash=key==='wash';
       if(wash?sand===a.sand:old.q===g.q)return fail();
@@ -945,7 +871,7 @@ window.YunJourney=function({G,wild,read,loadAtlas,shortcuts=()=>({}),panel,btn,c
       const lost=gone.length?' · 移除 '+gone.map(([k,v])=>G.affixes[k].name+' +'+v+'%').join('、'):'';
       const title=wash?'洗练完成':'重铸 · '+G.qualities[old.q]+' → '+G.qualities[g.q];
       const extra=wash?'消耗 '+(sand-a.sand)+' 洗髓砂':main()+' · 词条重抽 '+old.mods.size+' → '+g.mods.length+
-        ' 条 · 保留强化 +'+g.forge+(g.mark?'、'+G.tiers[g.mark].mark:'')+' · 消耗 '+(iron-a.iron)+' 玄铁、'+n(stones-s.stones)+' 灵石';
+        ' 条 · 保留强化 +'+g.forge+(g.mark?'、'+G.Temper.marks[g.mark].mark:'')+' · 消耗 '+(iron-a.iron)+' 玄铁、'+n(stones-s.stones)+' 灵石';
       workshopResult({...result,previous:old.mods,protectedRows:g.pins?.slice()||[],rare,cue:rare?'gem':wash?'dew':'forgeWin',
         title:title+(maxed.length?' · '+maxed.length+' 条新满值':''),extra:extra+' · 装备已锁定'+lost});
     }
@@ -965,11 +891,11 @@ window.YunJourney=function({G,wild,read,loadAtlas,shortcuts=()=>({}),panel,btn,c
   function tuning(){
     const a=x(),s=read(),g=loadTarget();
     const list=s.equip.map((it,i)=>it?action('tune',G.slots[i],it.id,g===it):'').join('');
-    const base=strip(['洗髓砂',a.sand],['玄铁',a.iron],['灵纹石',a.runes]);
+    const base=strip(['洗髓砂',a.sand],['玄铁',a.iron]);
     if(!g&&!list){
       const haveGear=s.bag.length||s.vault.length;
       return base+`<div class="jBox"><h4>${haveGear?'选择一件装备':'尚无可洗练的装备'}</h4>
-        <p>${haveGear?'在行囊点开一件装备，选择「洗练词条」。':'从秘境获得装备后，可在此洗练、铭刻和选择属性。'}</p>
+        <p>${haveGear?'在行囊点开一件装备，选择「洗练词条」。':'从秘境获得装备后，可在此洗练词条。'}</p>
         <div class="actions">${haveGear?btn('bag','打开行囊','btn primary'):btn('zones','前往秘境','btn primary')}</div></div>`;
     }
     const choices=`<div class="jChoices">${list}${btn('bag','行囊选装备','link')}</div>`;
@@ -983,9 +909,7 @@ window.YunJourney=function({G,wild,read,loadAtlas,shortcuts=()=>({}),panel,btn,c
         ${action('askWash','洗练 · '+sand+' 洗髓砂',0,true,a.sand<sand)}
       </div>${summary(roll)}
       ${g.q<4?`<div class="reforgeAction"><small>重铸重置全部词条</small>${action('askForge','重铸 · '+cost+' 铁 '+cost*20+' 灵石')}</div>`:''}</div>
-      ${inscription(g)}
-      ${attunePanel(s,g)}
-      <div class="actions">${btn('detail',G.divine(g)?'查看神通与详情':'查看套装与详情','btn',g.id)}</div>`;
+      <div class="actions">${btn('detail','强化与装备详情','btn',g.id)}</div>`;
   }
   function outfits(){
     const s=read(),counts=X.setCounts(s.equip);
@@ -1372,7 +1296,7 @@ window.YunJourney=function({G,wild,read,loadAtlas,shortcuts=()=>({}),panel,btn,c
     receipt=lastRoll=modOrder=null;
     farmFocus=id===1&&[0,3].includes(tab)?tab:-1;
     if(id===6)return openView('spells','heart');
-    // The relic guide and 百日问道 use 4 for casting and 5 for inscriptions.
+    // The relic guide and 百日问道 use page 4 for casting.
     page=id===4?5:id;
     if(!views[page]?.[2])page=0;
     dispatchQuote=null;
@@ -1537,8 +1461,6 @@ window.YunJourney=function({G,wild,read,loadAtlas,shortcuts=()=>({}),panel,btn,c
       if(i&&!G.gearById(s,i))return notify('装备已移出行囊');
       targetId=i;return jump(5);
     }
-    if(key==='attune')return askAttune(i);
-    if(key==='confirmAttune')return confirmAttune(i);
     if(key==='askWash'||key==='askForge'){
       const g=loadTarget();if(!g)return notify('装备已移出行囊');
       const wash=key==='askWash';
@@ -1554,12 +1476,12 @@ window.YunJourney=function({G,wild,read,loadAtlas,shortcuts=()=>({}),panel,btn,c
       if(!dialog.open||dialog.dataset.page!=='modifyGear'||order?.key!==key||order.g!==loadTarget())return;
       return settleWorkshop(key,i);
     }
-    if(['pin','inscribe','smith'].includes(key))return settleWorkshop(key,i);
+    if(['pin','smith'].includes(key))return settleWorkshop(key,i);
     const msg=key==='confirmFood'?X.devour(s,foodIds):X.act(s,key,i);
     G.clampLife(s);close();
     visual?.(key,i,msg);
     if(key==='hatch'&&a.hatch)return compare();
     notify(msg);
   }
-  return {render,alert,jump,autoEntry,heldEntry,warNote,artStatus,handle,refreshAttune,quick,notices,setInfo,result,bossItems,buddyPic,petName,trainingLink,tabs,heartPanel,inForge:()=>page===5,reset(){receipt=lastRoll=modOrder=order=sale=sectOrder=attuneOrder=dispatchQuote=null;bagOrigin=false;page=0;artPick=-1;chosen=-1;forgeZone=-1;targetId=0}};
+  return {render,alert,jump,autoEntry,heldEntry,warNote,artStatus,handle,quick,notices,setInfo,result,bossItems,buddyPic,petName,trainingLink,tabs,heartPanel,inForge:()=>page===5,reset(){receipt=lastRoll=modOrder=order=sale=sectOrder=dispatchQuote=null;bagOrigin=false;page=0;artPick=-1;chosen=-1;forgeZone=-1;targetId=0}};
 };

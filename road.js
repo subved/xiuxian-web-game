@@ -77,6 +77,7 @@ function migrateXP(s){
   }
   s.road={marks:old.marks,xpVersion:1};
 }
+// forge is the reference progression for simulations, never an upgrade limit.
 const limits=[
   [2,5,1,1],[3,8,2,2],[4,12,3,3],[5,16,4,4],[6,20,5,5],
   [7,23,6,6],[8,25,7,7],[9,27,8,8],[10,28,9,9]
@@ -134,7 +135,7 @@ function goal(G,s,c,j){
     case 'awake': label='唤醒任一器灵';value=G.X.spiritCount(x);page=3;break;
     case 'spells': label='法术达 '+k+' 重';value=s.known.filter(v=>v>=k).length;page='spells';break;
     case 'style': label='心法达 '+k+' 重';value=x.mastery.filter(v=>v>=k).length;page=6;break;
-    case 'mark': label='穿戴灵纹装备';value=s.equip.filter(g=>g?.mark>=k).length;page=5;break;
+    case 'mark': label='穿戴灵纹装备';value=s.equip.filter(g=>g?.mark>=k).length;page='bag';break;
     case 'relic': label='拥有任意一件神装';value=G.divineCount(s);page=4;break;
   }
   const target=kind==='tier'?1:n;

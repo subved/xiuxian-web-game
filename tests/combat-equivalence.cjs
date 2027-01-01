@@ -64,6 +64,12 @@ function replay(G,B,hash,legacy){
   // and route summaries. The victory text and the full fight stay hashed.
   const absorb=x=>{
     const {tracks,romanceTarget,sameSexRomance,recycleRules,questVersion,wild,...original}=x;
+    // No equipment is enhanced in this trace. Only normalize the schema tag
+    // after proving that the complete inventory is still unenhanced.
+    if(original.forgeVersion===2){
+      assert.ok([...original.equip,...original.bag,...original.vault].every(g=>!g||g.forge===0));
+      original.forgeVersion=1;
+    }
     // The three-minute trace only starts an encounter clock. Assert that
     // no encounter or bonus has fired before comparing the historical state.
     if(original.duo){

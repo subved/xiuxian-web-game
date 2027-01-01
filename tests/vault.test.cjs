@@ -48,25 +48,33 @@ function doubleRow(free){
   s.bag=Array.from({length:G.BAG-free},(_,i)=>gear(s,i%4));
   return s;
 }
+// 旧角色为化神，+2 / +3 / +4 / +5 分别提供 20%、30%、40%、50%。
+const migratedLevels=[6,7,7,8];
+function migrated(g){
+  return g.attune==null?g:{...g,legacyAttune:true};
+}
+function migratedSlot(g,i){
+  return {...migrated(g),forge:migratedLevels[i],mark:Math.max(g.mark||0,i===3?2:1)};
+}
 test('双栏旧档合并，优先神装，锁住换下的普通装备，满包时神装安全回藏',()=>{
   for(let free=0;free<=4;free++){
     const old=doubleRow(free),t=reload(old);
     assert.equal(t.equip.length,4);assert.ok(!('divineEquip' in t));
-    assert.deepEqual(t.equip,old.divineEquip.slice(0,free).concat(old.equip.slice(free)).map((g,i)=>({...g,forge:old.forge[i]})));
-    assert.deepEqual(t.bag,old.bag.concat(old.equip.slice(0,free).map(g=>({...g,locked:true}))));
-    assert.deepEqual(t.vault,old.vault.concat(old.divineEquip.slice(free)));
+    assert.deepEqual(t.equip,old.divineEquip.slice(0,free).concat(old.equip.slice(free)).map(migratedSlot));
+    assert.deepEqual(t.bag,old.bag.concat(old.equip.slice(0,free).map(g=>({...migrated(g),locked:true}))));
+    assert.deepEqual(t.vault,old.vault.concat(old.divineEquip.slice(free).map(migrated)));
     assert.equal(t.bag.length,G.BAG);assert.equal(t.stones,old.stones);
-    assert.deepEqual(t.equip.map(g=>g.forge),old.forge);assert.equal(t.forge,undefined);assert.equal(t.uid,old.uid);
+    assert.deepEqual(t.equip.map(g=>g.forge),migratedLevels);assert.equal(t.forge,undefined);assert.equal(t.uid,old.uid);
     assert.equal(G.divineCount(t),5);assert.equal(G.Road.goal(G,t,8,0).value,1);
     assert.ok(G.recycleList(t).every(g=>old.bag.some(b=>b.id===g.id)));
     assert.deepEqual(reload(t),t);
   }
 });
-test('单栏旧档原样读取，满包仍能填入神装空位，在途战斗只截去超出新上限的气血',()=>{
+test('单栏旧档保留原属性，满包仍能填入神装空位，在途战斗只截去超出新上限的气血',()=>{
   const s=doubleRow(0);
   s.equip[1]=null;s.divineEquip[0]=null;
   const t=reload(s);
-  assert.deepEqual(t.equip,[s.equip[0],s.divineEquip[1],s.equip[2],s.equip[3]].map((g,i)=>({...g,forge:s.forge[i]})));
+  assert.deepEqual(t.equip,[s.equip[0],s.divineEquip[1],s.equip[2],s.equip[3]].map(migratedSlot));
   assert.deepEqual(t.bag,s.bag);
   assert.deepEqual(reload(t),t);
   G.start(s,0);delete s.run.fighter;s.run.rules=57;s.run.hp=9999999;
@@ -165,9 +173,9 @@ test('流派配装仅切换心法时，预览的四件共鸣变化与穿戴方�
     assert.equal(X.combatKit(state()).origin,after===style?9:-1);
   }
 });
-test('界面只保留四个共用格，神藏筛选、强化、淬炼、换装和卸下都指向同一部位',()=>{
+test('界面只保留四个共用格，神藏筛选、强化、灵纹、换装和卸下都指向同一部位',()=>{
   const s=role(36),ordinary=gear(s,0),myth=legacy(s,9);
-  s.clears[0]=1;G.keep(s,ordinary);G.keep(s,myth);
+  myth.mark=1;s.clears[0]=1;G.keep(s,ordinary);G.keep(s,myth);
   const {click,document,state}=ui({[key]:JSON.stringify(s)});
   const get=q=>document.querySelector(q);
   click('#app [data-a="settings"]');assert.equal(get('#popup .creator').textContent,'Creator  SubwayXX');
@@ -181,8 +189,8 @@ test('界面只保留四个共用格，神藏筛选、强化、淬炼、换装�
   click('#sheet .worn [data-a="detail"]');click('#popup [data-a="forge"]');
   assert.equal(state().equip[0].forge,1);assert.match(get('#popup h4').textContent,/太初剑/);
   const iron=state().paths.iron;
-  click('#popup [data-a="x-tune"]');click('#sheet [data-a="x-attune"]');
-  click('#popup [data-a="x-confirmAttune"]');assert.equal(state().paths.iron,iron-100);
+  click('#popup [data-a="forgeTraits"]');click('#popup [data-a="pickTrait"]');
+  assert.equal(state().paths.iron,iron);click('#popup .cross');
   assert.equal(state().equip[0].attune,0);
   click('#nav-bag');click('#sheet [data-a="detail"][data-id="'+ordinary.id+'"]');
   assert.match(get('#popup .compareGear').textContent,/太初剑/);click('#popup [data-a="equip"]');

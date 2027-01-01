@@ -247,21 +247,18 @@ function create(rewardDivisor=1){
     return Math.max(0,Math.min(furnaceCapacity(x.build[3]),material,limit));
   }
   const attunements=[['攻击','atk',6,'锋锐'],['防御','def',10,'坚壁'],['暴击率','crit',4,'会心']];
-  const attuneCosts=Object.freeze([2,5,10,20,50,100]);
-  const canAttune=(s,g)=>s.clears[g.slot]>0||!!(s.paths.legacySlots&(1<<g.slot));
-  function attuneEffect(id){
-    const [label,,bonus]=attunements[id];
+  const canAttune=(s,g)=>!!(g?.mark||g?.legacyAttune);
+  function attuneEffect(id,g){
+    const [label,,original]=attunements[id];
+    const bonus=g?G.Temper.attune(g)[id]:original;
     return label+' +'+bonus+(id===2?' 个百分点':'%');
   }
-  const attuneText=id=>id==null||id===3?'留空':attunements[id][3]+' · '+attuneEffect(id);
-  // A change is priced by this item's current quality, including a reset to empty.
+  const attuneText=(id,g)=>id==null||id===3?'留空':attunements[id][3]+' · '+attuneEffect(id,g);
   function attuneQuote(s,g,id){
-    const cost=attuneCosts[g.q],current=(g.attune??3)===id;
-    const reason=!int(id,3)||!int(g.q,attuneCosts.length-1)?'无效的淬炼选择':
-      !canAttune(s,g)?'首通'+G.zones[g.slot].name+'后开放此部位':
-      current?(id===3?'当前已留空':'该属性已生效'):
-      s.paths.iron<cost?'玄铁不足，还差 '+(cost-s.paths.iron)+' 份':'';
-    return {cost,current,reason};
+    const current=(g.attune??3)===id;
+    const reason=!int(id,3)?'无效的灵纹属性':!canAttune(s,g)?'强化至 +5 或获得带灵纹的装备后可选':
+      current?(id===3?'当前已留空':'该属性已生效'):'';
+    return {cost:0,current,reason};
   }
   const sets=[
     ['竹影','atk',5,'speed',10],['月魄','def',10,'hp',14],['灼日','atk',8,'crit',6],
@@ -346,8 +343,8 @@ function create(rewardDivisor=1){
   }
   // Keyed only by the character's realm. Equipment and saved levels never change.
   const trainingSteps=[
-    {forge:3,combat:.30},{forge:3,combat:.35},{forge:4,combat:.40},
-    {forge:6,combat:.55},{forge:10,combat:.80},{forge:12,combat:1}
+    {combat:.30},{combat:.35},{combat:.40},
+    {combat:.55},{combat:.80},{combat:1}
   ];
   const training=s=>trainingSteps[Math.min(G.realm(s.lv),trainingSteps.length-1)];
   // Both preview and live snapshots select the same final per-form growth.
@@ -496,7 +493,7 @@ function create(rewardDivisor=1){
   }
   function validGear(g){
     return g.gem===undefined&&(g.attune===undefined||int(g.attune,2))&&
-      (g.mark===undefined||int(g.mark,3,1))&&
+      (g.mark===undefined||int(g.mark,G.Temper.marks.length-1,1))&&
       (g.star===undefined||(g.star===true&&g.hunt===undefined&&g.seal===undefined&&g.firstClear===undefined&&
         g.q===5&&g.zone===G.starRelic.zone&&g.slot===G.starRelic.slot))&&
       (g.hunt===undefined||(int(g.hunt,bossGear.length-1)&&g.seal===undefined&&g.q===5&&
@@ -525,7 +522,7 @@ function create(rewardDivisor=1){
     if(!x)return;
     const count=setCounts(equipment);
     for(const it of equipment)if(it){
-      if(it.attune!=null){const [,k,v]=attunements[it.attune];a[k]+=v}
+      if(it.attune!=null){const [,k]=attunements[it.attune];a[k]+=G.Temper.attune(it)[it.attune]}
       const power=G.relicInfo(it);
       if(power?.key)apply(power.key,power.value,power.name+'专属')
     }
@@ -820,15 +817,6 @@ function create(rewardDivisor=1){
   function gearAction(s,g,key,i=0,rng=Math.random){
     if(!g||![...s.equip,...s.bag,...s.vault].includes(g))return '装备不在行囊中';
     const x=s.paths;
-    if(key==='inscribe'){
-      const level=(g.mark||0)+1;
-      if(level>3)return '此装备已铭刻天纹';
-      const tier=G.tiers[level];
-      if(x.depths[g.zone]<level)return '请先通关'+G.zones[g.zone].name+'的'+tier.name+'难度';
-      if(x.runes<tier.cost)return '灵纹石不足';
-      x.runes-=tier.cost;g.mark=level;g.locked=true;
-      return '已铭刻'+tier.mark+'，装备已锁定';
-    }
     if(key==='pin'&&int(i,g.mods.length-1)){
       const pins=g.pins||[];
       if(pins.includes(i)){g.pins=pins.filter(k=>k!==i);return '词条已解封'}
@@ -850,12 +838,12 @@ function create(rewardDivisor=1){
       g.q++;g.mods=G.rollMods(g.q,rng);g.locked=true;return '重铸为'+G.qualities[g.q]+'，装备已锁定';
     }
     if(key==='attune'){
-      const {cost,reason}=attuneQuote(s,g,i);
+      const {reason}=attuneQuote(s,g,i);
       if(reason)return reason;
-      x.iron-=cost;
       if(i===3)delete g.attune;
       else g.attune=i;
-      return (i===3?'已清除淬炼属性':'已淬炼为'+attunements[i][3])+'，玄铁 −'+cost;
+      g.locked=true;
+      return i===3?'已清除灵纹属性':'已选择'+attuneText(i,g);
     }
     return '操作不可用';
   }
@@ -962,7 +950,7 @@ function create(rewardDivisor=1){
     feedXP,feedPreview,furnaceCapacity,nextFurnaceLevel,
     ...T.api,record,beginLegacy:T.begin,finishLegacy:T.finish,cauldronGuard,
     battlePills,pillGroups,pillGroup,pillBonus,activePill,attackPill,defensePill,goldPill,goldGuard,activatePill,restoreBattlePills,
-    shop,sectQuote,sectTrade,migrateResources,medicines,basicHerbs,fires,grades,alchemyRank,brewOdds,brewQuote,brewBatch,medicineStop,drink,reserves,targets,autoYield,attunements,attuneCosts,attuneQuote,canAttune,attuneEffect,attuneText,sets,bossGear,bossRecipe,oreTrade,smithIron,towerMods,maxFloor,names,scenery,dress,validCollection,setCounts,resonantSet,setGift,schoolsBySet,add,petNeed,feedCost,canFeed,buildCost,
+    shop,sectQuote,sectTrade,migrateResources,medicines,basicHerbs,fires,grades,alchemyRank,brewOdds,brewQuote,brewBatch,medicineStop,drink,reserves,targets,autoYield,attunements,attuneQuote,canAttune,attuneEffect,attuneText,sets,bossGear,bossRecipe,oreTrade,smithIron,towerMods,maxFloor,names,scenery,dress,validCollection,setCounts,resonantSet,setGift,schoolsBySet,add,petNeed,feedCost,canFeed,buildCost,
     learnCost,success,yields,clock,drops,feedable,foodValue,devour,act,washBase,washCost,gearAction,petAttack,combatKit,petMoveGuard,support,
     arrayBonus,essenceBonus,harvestMinutes,harvestIn,materialRate,training,artifactStats,artifactPreview,styleStats,towerZone,guardian,towerReward,conquer};
 }

@@ -80,24 +80,19 @@ test('锁词条、撤销、重复确认与余额不足不产生成功演出或�
   p.hit('askForge');p.confirm('reforge');p.confirm('reforge');
   assert.equal(p.state().paths.iron,470);assert.equal(p.state().equip[0].q,3);
 });
-test('重铸至仙品保留强化与灵纹，地纹、天纹分别显示总加成及实际属性，淬炼与清除显示前后和消耗',()=>{
+test('重铸至仙品保留强化与灵纹，从洗练返回同一装备可切换灵纹属性',()=>{
   const s=setup(3),g=s.equip[0];g.forge=4;g.mark=1;
   const p=open(s);p.hit('askForge');p.confirm('reforge');
   const info=()=>p.get('[data-workshop] .workshopSummary').textContent;
   assert.match(info(),/重铸 · 玄品 → 仙品.*词条重抽 3 → 4 条 · 保留强化 \+4、玄纹.*40 玄铁、800 灵石/);
   assert.ok(p.get('[data-result=reforge][data-rare]'));
   assert.equal(p.get('[data-a=x-askForge]'),null);
-  p.hit('inscribe');assert.match(info(),/铭刻地纹.*\+8% → \+16%.*攻击 \+\d+ → \+\d+.*16 灵纹石/);
-  p.hit('inscribe');assert.match(info(),/铭刻天纹.*\+16% → \+24%.*24 灵纹石/);
-  assert.equal(p.document.querySelectorAll('.runePath .engraved').length,3);
-  assert.equal(p.get('.runePath .latest').textContent,'天');
-  for(const id of [0,2,3]){
-    p.hit('attune',id);p.confirm('confirmAttune',id);
-    if(id===2)assert.match(info(),/锋锐 · 攻击 \+6% → 会心 · 暴击率 \+4 个百分点 · 消耗 50 玄铁/);
-  }
-  assert.match(info(),/已清除属性.*会心.*→ 留空 · 消耗 50 玄铁/);
-  assert.equal(p.state().paths.iron,310);
-  assert.equal(p.state().equip[0].forge,4);assert.equal(p.state().equip[0].mark,3);
+  assert.equal(p.get('[data-a=x-inscribe], [data-a=x-attune]'),null);
+  p.click('#sheet [data-a="detail"]');p.click('#popup [data-a="forgeTraits"]');
+  p.click('#popup [data-a="pickTrait"][data-id="2"]');
+  assert.equal(p.state().paths.iron,460);assert.equal(p.state().paths.runes,48);
+  assert.equal(p.state().equip[0].forge,4);assert.equal(p.state().equip[0].mark,1);
+  assert.equal(p.state().equip[0].attune,2);
 });
 test('定向炼器失控和炼成仙品展示不同，成功链接指向实际物品，换部位清除显示',t=>{
   const s=setup(2);s.paths.build[3]=1;s.paths.cores[0]=4;

@@ -172,18 +172,26 @@ test('首领的召唤、反弹、禁疗、护盾实装，护盾可吸收普攻',
     if(z===2)assert.equal(next.heal,0);
   }
 });
-test('铭刻需要同一秘境通关，消耗灵纹石并保留神通、淬炼属性、词条与品质',()=>{
-  const s=hero(80),x=s.paths;s.clears.fill(1);
-  const g=G.huntRelic(s,7,half);G.keep(s,g);x.iron=100;G.X.gearAction(s,g,'attune',0);assert.equal(x.iron,0);
-  const lines=JSON.stringify(g.mods),base=G.boost(s,g);x.runes=48;x.depths[0]=3;
-  G.X.gearAction(s,g,'inscribe');assert.equal(g.mark,undefined);assert.equal(x.runes,48);
-  x.depths[9]=3;
-  for(let t=1;t<4;t++){
-    G.X.gearAction(s,g,'inscribe');assert.equal(g.mark,t);
-    assert.ok(Math.abs(G.boost(s,g)/base-(1+.08*t))<.001);
+test('强化直接获得各阶灵纹，无需铭刻；保留神通、灵纹方向、词条与品质',()=>{
+  const s=hero(80),x=s.paths;s.clears.fill(1);s.stones=6000000;x.iron=110000;x.runes=384;
+  const g=G.huntRelic(s,7,half);G.keep(s,g);
+  const lines=structuredClone(g.mods),power=G.relicInfo(g),before=structuredClone(s);
+  assert.equal(G.X.gearAction(s,g,'inscribe'),'操作不可用');
+  assert.match(G.X.gearAction(s,g,'attune',0),/灵纹/);assert.deepEqual(s,before);
+  const base=G.boost(s,g),levels=[5,8,12,15,18,20],remaining=[376,360,336,288,192,0];
+  for(let i=0;i<levels.length;i++){
+    while(g.forge<levels[i])assert.equal(G.forgeItem(s,g.id,()=>0),'');
+    assert.equal(g.mark,i+1);assert.equal(x.runes,remaining[i]);
+    if(!i){
+      const iron=x.iron;
+      assert.match(G.X.gearAction(s,g,'attune',0),/锋锐/);assert.equal(x.iron,iron);
+    }
+    assert.equal(g.attune,0);assert.equal(G.relicInfo(g),power);
+    assert.equal(G.Temper.attune(g)[g.attune],[2,4,6,7,8,10][i]);
+    assert.ok(Math.abs(G.boost(s,g)/base-G.Temper.factor(g.forge,g.mark))<.001);
+    assert.ok(x.depths.every(depth=>!depth));assert.deepEqual(reload(s),s);
   }
-  assert.equal(x.runes,0);assert.equal(g.hunt,7);assert.equal(g.q,5);assert.equal(g.attune,0);
-  assert.equal(JSON.stringify(g.mods),lines);assert.deepEqual(reload(s),s);
+  assert.equal(g.hunt,7);assert.equal(g.q,5);assert.deepEqual(g.mods,lines);
 });
 test('高难度在线分步、离线和读档续战完全一致，灵纹奖励不重复',()=>{
   const s=hero(80);s.repeat=true;s.clears[0]=1;s.paths.depths[0]=2;

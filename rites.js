@@ -5,7 +5,7 @@ const {circle,seal,halo,bolt,adept,spiritImage,line,leaf,temple}=root.YunScenery
 const {sin,cos,PI}=Math,tau=PI*2,clip=v=>Math.max(0,Math.min(v,1));
 const names=['筑基 · 灵气筑台','金丹 · 三花聚顶','元婴 · 碎丹成婴','化神 · 元神出窍','炼虚 · 虚空开隙','合体 · 神形归一','大乘 · 万象朝宗','渡劫 · 九霄劫雷','圆满 · 仙门开启'];
 const palette=['#78ffdf','#ffcc56','#ffaea7','#b8d2ff','#c8a2ff','#ffeba8','#ffd98b','#b6a5ff','#ffe4a5'];
-const benefits=['赤谷炼心 · 灵宠可升至 8 级','幽冥照胆 · 第四门功法开放境界条件','云阙试锋 · 法宝上限四阶','雷池悟法 · 法宝可祭炼至五阶','大荒镇岳 · 强化上限 +7','星海听潮 · 第五门功法开放境界条件','青丘破妄 · 灵宠可升至 27 级','天门问道 · 心法上限九重','九境圆满 · 装备强化上限 +12'];
+const benefits=['赤谷炼心 · 灵宠可升至 8 级','幽冥照胆 · 第四门功法开放境界条件','云阙试锋 · 法宝上限四阶','雷池悟法 · 法宝可祭炼至五阶','大荒镇岳 · 灵宠可升至 23 级','星海听潮 · 第五门功法开放境界条件','青丘破妄 · 灵宠可升至 27 级','天门问道 · 心法上限九重','九境圆满 · 问道有成'];
 function paint(g,w,h,p,k,female,slot){
   const size=Math.min(w,h*1.15),r=size*.215,x=w*.5,y=h*.52,t=p*4.3;
   const hue=palette[k],open=clip((p-.18)*2.15),impact=Math.exp(-(((p-.58)*10)**2));

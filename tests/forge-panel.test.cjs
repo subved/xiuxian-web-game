@@ -1,0 +1,70 @@
+'use strict';
+const test=require('node:test'),assert=require('node:assert/strict');
+const {G,role,key,ui}=require('./game-ui.cjs');
+
+function ready(level,mark){
+  const s=role(1);
+  s.stones=1e8;s.paths.iron=1e6;s.paths.runes=500;
+  s.equip[0]=Object.assign(G.makeGear(s,0,0,3,()=>.5),{forge:level,mark,locked:true,attune:0});
+  return s;
+}
+function detail(s,id=s.equip[0].id){
+  const game=ui({[key]:JSON.stringify(s)});
+  const get=q=>game.document.querySelector('#popup '+q),hit=a=>game.click('#popup [data-a="'+a+'"]');
+  game.click('#nav-bag');
+  game.click('#sheet [data-a="detail"][data-id="'+id+'"]');
+  return {...game,get,hit};
+}
+test('降级后显示更高目标保底，读档重升后保底生效。只在首次升纹时扣灵纹石',t=>{
+  const s=ready(14,3),attempt=G.forgeItem;
+  s.equip[0].forgeFails=1;
+  let roll=.999;
+  t.mock.method(G,'forgeItem',(state,id)=>attempt(state,id,()=>roll));
+  const p=detail(s);
+  assert.match(p.get('#forgeOdds').textContent,/失败降至 \+13/);
+  assert.match(p.get('.forgeUnlock').textContent,/仙纹.*成功才扣 48 灵纹石/);
+  assert.match(p.get('.forgeTrait').textContent,/攻击 \+6% → 攻击 \+7%/);
+  p.hit('forge');
+  assert.match(p.get('.forgeMiss').textContent,/再冲 \+15必成.*降至 \+13/);
+  assert.match(p.get('#forgeOdds').textContent,/升至 \+14.*保底已保留 · \+15 必成/s);
+  assert.equal(p.state().equip[0].forge,13);assert.equal(p.state().paths.runes,500);
+  const q=detail(p.state());
+  roll=0;q.hit('forge');
+  assert.match(q.get('#forgeOdds').textContent,/升至 \+15.*本次保底/);
+  assert.equal(q.state().paths.runes,500);
+  roll=.999;q.hit('forge');
+  assert.match(q.get('.forgeHit').textContent,/灵纹突破 · 仙纹.*保底成功.*48 灵纹石/);
+  assert.equal(q.state().equip[0].mark,4);assert.equal(q.state().paths.runes,452);
+  assert.match(q.get('.forgeTrait').textContent,/攻击 \+7%/);
+  assert.match(q.get('#forgeOdds').textContent,/失败不降级/);
+});
+test('道纹在 +20 突破，炼气同样可继续强化，缺灵纹石时提示获取途径并保留保底',()=>{
+  const s=ready(19,5);s.paths.runes=191;s.equip[0].forgeFails=2;
+  const p=detail(s);
+  assert.match(p.get('#forgeStock').textContent,/灵纹石不足.*困难及以上/);
+  p.hit('forge');assert.equal(p.state().equip[0].forgeFails,2);
+  assert.equal(p.state().stones,s.stones);assert.equal(p.state().paths.iron,s.paths.iron);
+  s.paths.runes++;
+  const q=detail(s);q.hit('forge');
+  assert.match(q.get('.forgePerfect').textContent,/道纹/);
+  assert.match(q.get('#forgeOdds').textContent,/升至 \+21/);
+  assert.equal(q.get('.forgeUnlock'),null);assert.equal(q.state().paths.runes,0);
+  assert.doesNotMatch(q.get('.popbody').textContent,/强化上限|强化满级|铭刻|淬炼/);
+});
+test('换装预览完整展示双方转移的灵纹、属性和保底。取消或过期操作不改变装备',()=>{
+  const s=ready(13,3),old=s.equip[0];
+  old.forgeMemory={15:1};old.forgeFails=2;
+  const item=Object.assign(G.makeGear(s,0,0,1,()=>.35),{forge:5,mark:1,attune:1,locked:false});
+  s.bag.push(item);
+  const p=detail(s,item.id),preview=()=>p.hit('inheritPreview');
+  preview();
+  assert.match(p.get('.inheritPiece').textContent,/穿戴.*\+5 → \+13.*天纹.*锋锐.*\+14 必成、\+15 1\/2/s);
+  assert.match(p.get('.inheritPiece+.inheritPiece').textContent,/卸下.*\+13 → \+5.*玄纹.*坚壁/s);
+  p.hit('close');p.hit('inheritEquip');
+  assert.deepEqual(p.state().equip[0],old);assert.deepEqual(p.state().bag[0],item);
+  p.click('#sheet [data-a="detail"][data-id="'+item.id+'"]');preview();p.hit('inheritEquip');
+  const {equip,bag}=p.state();
+  assert.deepEqual(equip[0],{...item,forge:13,mark:3,attune:0,locked:true,forgeMemory:{15:1},forgeFails:2});
+  const back={...old,forge:5,mark:1,attune:1};delete back.forgeFails;delete back.forgeMemory;
+  assert.deepEqual(bag[0],back);
+});

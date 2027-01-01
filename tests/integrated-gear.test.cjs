@@ -1,0 +1,88 @@
+'use strict';
+const test=require('node:test'),assert=require('node:assert/strict');
+const {G,role}=require('./game-ui.cjs');
+const reload=s=>G.restore(JSON.stringify(s)),half=()=>.5;
+const item=s=>G.makeGear(s,7,0,3,half);
+
+test('旧九境、十三档强化和四档灵纹按原主属性保底迁移，第二次读档不再改动',()=>{
+  for(const [realm,rate] of [3,3,4,6,10,12,12,12,12].entries()){
+    const s=role(realm*9);s.forgeVersion=1;
+    for(let level=0;level<=12;level++)for(let mark=0;mark<=3;mark++){
+      const g=item(s);g.forge=level;
+      if(level>=3&&level<12)g.forgeFails=2;
+      if(mark)g.mark=mark;
+      g.attune=level%3;g.locked=true;s.bag.push(g);
+    }
+    const t=reload(s);
+    assert.deepEqual([t.stones,t.paths.iron,t.paths.runes,t.forgeVersion],[s.stones,s.paths.iron,s.paths.runes,2]);
+    for(const [i,old] of s.bag.entries()){
+      const g=t.bag[i],mark=old.mark||0;
+      const value=Math.round(old.value*(1+rate/100*old.forge)*(1+mark*.08));
+      assert.ok(G.boost(t,g)>=value);
+      assert.ok(g.forge>=old.forge&&g.forge<=12);
+      assert.ok((g.mark||0)>=Math.max(mark,G.Temper.markAt(g.forge)));
+      assert.equal(g.attune,old.attune);assert.equal(g.forgeFails,old.forgeFails);
+      assert.deepEqual(G.Temper.attune(g),[6,10,4]);
+    }
+    assert.deepEqual(reload(t),t);
+  }
+});
+
+test('连续掉级读档后继承，保底随强化走，灵纹石只在合成仙纹时支付一次',()=>{
+  let s=role(0);
+  s.paths.runes=48;s.paths.iron=1000000;s.stones=100000000;
+  s.equip[0]=Object.assign(item(s),{forge:14,mark:3,attune:2,locked:true});
+  const spare=Object.assign(item(s),{forge:2,mark:1,attune:0,locked:true});
+  s.bag.push(spare);
+  for(const level of [13,12]){
+    assert.match(G.forge(s,0,()=>.9999),/降至/);
+    s=reload(s);assert.equal(s.equip[0].forge,level);
+    assert.equal(s.paths.runes,48);
+  }
+  const before=structuredClone(s),q=G.inheritQuote(s,spare.id);
+  assert.deepEqual(s,before);assert.deepEqual(q.up.forgeMemory,{14:1,15:1});
+  q.up.forgeMemory[15]=2;assert.deepEqual(s,before);
+  assert.equal(G.inheritEquip(s,spare.id),'');s=reload(s);
+  assert.equal(s.equip[0].id,spare.id);
+  const expected={...before.equip[0],forge:2,mark:1,attune:0};delete expected.forgeMemory;
+  assert.deepEqual(s.bag[0],expected);
+  for(const level of [13,14]){
+    assert.equal(G.forge(s,0,()=>0),'');s=reload(s);
+    assert.equal(s.equip[0].forge,level);assert.equal(s.equip[0].forgeFails,1);
+  }
+  assert.match(G.forge(s,0,()=>.99),/降至/);
+  assert.equal(G.forge(s,0,()=>0),'');s=reload(s);
+  assert.equal(s.equip[0].forgeFails,2);assert.equal(s.paths.runes,48);
+  assert.equal(G.forge(s,0,()=>assert.fail('保底不应抽取随机数')),'');
+  assert.equal(s.paths.runes,0);assert.equal(s.equip[0].mark,4);
+  assert.equal(s.equip[0].attune,2);assert.equal(s.equip[0].forgeMemory,undefined);
+  assert.deepEqual(reload(s),s);
+});
+
+test('神藏换装前检查满包，失败不改变原装备和待换神装，空出一格后正常交换',()=>{
+  const s=role(80),g=s.equip[0]=Object.assign(item(s),{forge:20,mark:6,attune:1,locked:true});
+  s.xp=0;const r=G.makeRelic(s,8,0,half);G.keep(s,r);
+  s.bag=Array.from({length:G.BAG},()=>item(s));
+  const snapshot=structuredClone(s);
+  assert.match(G.inheritEquip(s,r.id),/一格行囊/);
+  assert.ok(G.inheritEquip(s,-1));assert.ok(G.inheritEquip(s,g.id));
+  assert.deepEqual(s,snapshot);
+  s.bag.pop();assert.equal(G.inheritEquip(s,r.id),'');
+  assert.equal(s.equip[0],r);assert.equal(r.mark,6);assert.equal(r.attune,1);
+  assert.equal(g.forge,0);assert.equal(g.attune,undefined);assert.equal(g.mark,undefined);
+  s.stones=850000;s.paths.iron=16000;
+  assert.equal(G.forge(s,0,()=>0),'');assert.equal(r.forge,21);
+  assert.deepEqual(reload(s),s);
+});
+
+test('拒绝高阶灵纹越级、越过保级点的保底记录及旧版越界数据',()=>{
+  const s=role(),g=s.equip[0]=item(s);
+  for(const state of [{forge:12,mark:4},{forge:14,mark:3,forgeMemory:{16:1}},
+    {forge:18,mark:3,legacyAttune:true},{forge:20,mark:6,forgeMemory:{23:2}}]){
+    s.equip[0]={...g,...state};assert.throws(()=>reload(s));
+  }
+  s.forgeVersion=1;
+  for(const state of [{forge:13},{forge:12,forgeFails:1},{forge:3,legacyAttune:true}]){
+    s.equip[0]={...g,...state};assert.throws(()=>reload(s));
+  }
+});

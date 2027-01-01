@@ -319,11 +319,30 @@ h3,h4{font-size:1.19rem;color:var(--pine);letter-spacing:.04em}
 .inventory .actions{min-width:0}
 dialog[data-page="item"] .actions .btn{padding-inline:clamp(7px,2vw,16px)}
 .forgeOdds{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:4px 8px;margin-top:12px;padding:9px 11px;border-radius:6px;background:var(--wash);color:var(--pine);font-size:.92rem;font-variant-numeric:tabular-nums}
-.forgeOdds b{font-size:.84rem;color:var(--jade)}
+.forgeOdds>b{font-size:.84rem;color:var(--jade)}
+.forgeOdds small b{font-weight:600}
 .forgeOdds small{flex-basis:100%;color:var(--muted);line-height:1.55}
 .forgeOdds.guaranteed{background:#f4e7c6}
 .forgeOdds.guaranteed b{color:#834924}
-#forgeOdds+.actions{margin-top:10px}
+.forgeOdds .btn{flex-basis:100%;flex-wrap:wrap;gap:4px;padding:8px 6px;font-size:.94rem}
+.gearSwap{margin-top:9px}
+.gearSwap .btn{flex:1 0 auto}
+.forgeUnlock{font-size:.9em;color:#984821}
+.forgeTrait,.inheritPiece{display:flex;align-items:center;justify-content:space-between;gap:4px 10px;margin-top:10px;color:var(--pine)}
+.forgeTrait small,.inheritPiece small{display:block;line-height:1.55;color:var(--muted)}
+.forgeTrait .btn{flex:none;min-height:40px;padding:6px 12px;font-size:.95rem}
+.traitChoices{display:grid;gap:7px;margin-top:10px}
+.traitChoices .active{background:var(--wash);opacity:1;color:var(--jade)}
+.inheritPiece{flex-wrap:wrap;padding:10px 12px;border-radius:6px;background:var(--wash)}
+.inheritPiece strong{color:var(--jade)}
+.inheritPiece small{flex-basis:100%}
+:is(.gear,.gearTitle)[data-mark="1"]{--rune:#589475}
+:is(.gear,.gearTitle)[data-mark="2"]{--rune:#217daa}
+:is(.gear,.gearTitle)[data-mark="3"]{--rune:#9562bb}
+:is(.gear,.gearTitle)[data-mark="4"]{--rune:#cd822c}
+:is(.gear,.gearTitle)[data-mark="5"]{--rune:#c0413c}
+:is(.gear,.gearTitle)[data-mark="6"]{--rune:#e69d18}
+:is(.gear,.gearTitle)[data-mark]:not([data-mark="0"]) .token{box-shadow:0 0 0 1.5px var(--rune),0 0 8px color-mix(in srgb,var(--rune) 45%,transparent)}
 .coreRow .btn{padding-inline:5px}
 @media(max-width:400px){.haul{gap:8px}.inventory .gearLinks{font-size:.88rem}.haul .haulCore{font-size:.8rem}}
 .haul span{display:inline-flex;gap:7px;align-items:center;font:600 1.1rem Georgia,serif;color:var(--pine);isolation:isolate}
@@ -442,6 +461,8 @@ dialog[data-page="guide"] .popbody{padding:14px clamp(12px,4vw,22px) 18px}
 .guideChapters tbody th{color:var(--pine);font-family:var(--serif)}
 .guideChapters tbody tr:nth-child(even){background:#e6ede769}
 .guideChapters tbody td:last-child{color:var(--muted)}
+.guideChapters table.guideForgeCosts{font-size:clamp(.72rem,3.15vw,.88rem)}
+.guideForgeCosts th,.guideForgeCosts td{white-space:nowrap}
 .guideBoss th:first-child{width:38%}.guideBoss tbody td{text-align:left;padding-inline:10px}
 .guideGifts tbody td.sent{color:var(--jade);font-weight:600}
 .facts{display:grid;grid-template-columns:repeat(2,1fr);gap:10px 20px;margin-top:14px;padding:12px;border-radius:8px;background:#e6f2ec}
@@ -864,7 +885,7 @@ dialog[data-page="roles"]:has(.birth) .actions{margin-top:8px}
 /* On short screens keep the wash shortcut and its affixes above long relic descriptions. */
 @media(max-height:520px){
  dialog[data-page=item] .popbody{display:flex;flex-direction:column;padding-block:10px}
- dialog[data-page=item] :is(.gearTitle,.gearMain,.washPreview,.mods){order:-1}
+ dialog[data-page=item] :is(.gearTitle,.gearMain,.gearSwap,.gearForge,.washPreview,.mods){order:-1}
  dialog[data-page=item] .gearMain{margin-top:8px}
 }
 @media(max-width:540px){
