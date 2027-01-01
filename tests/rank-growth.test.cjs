@@ -15,7 +15,7 @@ test('九境共用九重档位，主角基础属性和四种神装只在最终�
     assert.deepEqual([atk,def,hp,critDmg],[round(22*b),round(5*b),round(175*b),150],G.rank(lv));
     items.forEach((it,i)=>{
       const pct=lv<11?75:lv<20?85:95;
-      const expected=round([8.5,4,48,5.5][i]*3.4*b*pct/100);
+      const expected=round([8.5,4,52.8,5.5][i]*3.4*b*pct/100);
       assert.equal(G.boost(s,it),expected,G.rank(lv)+' '+G.slots[i]);
     });
     if(lv)assert.ok(R.rankPower(lv)>R.rankPower(lv-1));
@@ -86,13 +86,29 @@ test('十处秘境、八件首领神装和星戒在九境各重同部位同主�
     s.lv=lv;
     const pct=lv<11?75:lv<20?85:95;
     for(const g of items){
-      const raw=[8.5,4,48,5.5][g.slot]*3.4*R.rankPower(lv)*pct/100;
+      const raw=[8.5,4,52.8,5.5][g.slot]*3.4*R.rankPower(lv)*pct/100;
       for(const [level,k] of [[0,1],[5,1.15],[12,2.42],[20,2.9],[21,2.91]]){
         assert.equal(G.boost(s,g,level),round(raw*k));
       }
     }
   }
   assert.deepEqual(items,old);
+});
+
+test('神装玉佩气血提高 10%，旧佩和两件首领佩同样生效，仙品玉佩保持原值',()=>{
+  const s=role(50),roll=()=>.5;
+  const set=G.makeGear(s,6,2,4,roll);
+  assert.equal(set.value,round(48*230*2.52*1.05));
+  const raw=48*3.4*R.rankPower(s.lv)*.95;
+  const old={...G.makeRelic(s,0,2,roll),value:round(raw),forge:12,mark:3,forgeFails:5};
+  s.equip[2]=old;
+  const restored=G.restore(JSON.stringify(s));
+  assert.deepEqual(restored.equip[2],old);
+  for(const g of [restored.equip[2],G.makeRelic(s,6,2,roll),G.huntRelic(s,1,roll),G.huntRelic(s,4,roll)]){
+    if(g!==restored.equip[2])assert.equal(g.value,round(raw*1.1));
+    assert.equal(G.boost(restored,g,12),round(raw*1.1*2.42));
+  }
+  assert.equal(G.boost(restored,set,12),round(set.value*2.42));
 });
 
 test('旧神装换上后随主角升重，读档保留原有词条、强化、保底和掉落记录',()=>{

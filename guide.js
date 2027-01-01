@@ -452,6 +452,9 @@ window.YunGuide=function({G,s,n},topic,reading=true){
 
 // Newest first. Keep these player-facing notes in the client pack, outside the save and the launch script.
 window.YunGuide.releases=[
+  ['20.178','神装玉佩气血提升',
+    '长生佩、青帝回春佩和九幽蚀心佩的基础气血提高 10%，已持有的玉佩同步生效。',
+    '长生佩每回合仍回复最大气血的 2%。强化、词条、其他神通和仙品套装保持不变。'],
   ['20.177','赌石坊 · 灵玉现世',
     '加强鉴石、开窗和取芯的光影与音效。出售、封本或全取只要盈利，都能看到灵玉显形和净赚灵石。十倍现紫羽，三十倍绽金莲。',
     '切空、亏损和回本各有不同收尾。演出可跳过，开石费用与结算规则不变。'],

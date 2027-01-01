@@ -203,7 +203,11 @@ test('三阵随战局发动，实际截杀和战场贡献逐项对得上，战�
   for(const array of [0,1,2]){
     const s=party();levels(s,24,2,2);
     s.lv=24;s.clears[3]=1;
-    s.equip=G.slots.map((_,slot)=>({...G.makeRelic(s,3,slot,()=>.4),forge:7,mark:G.Temper.markAt(7)}));
+    // Keep this fixture on the rank 1/2 boundary after the pendant HP increase.
+    s.equip=G.slots.map((_,slot)=>{
+      const forge=slot===2?6:7;
+      return {...G.makeRelic(s,3,slot,()=>.4),forge,mark:G.Temper.markAt(forge)};
+    });
     assert.ok(B.wallRoute(s,0,array,-1,1));
     assert.ok(B.wallStart(G,s,1,[0,1],true));assert.equal(B.wallRoute(s,0,0,-1,0),false);
     const r=load(s).bonds.wall.report;

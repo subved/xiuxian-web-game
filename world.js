@@ -605,7 +605,9 @@
   // steps occur at 筑基三重 and 金丹三重, regardless of the source or clears.
   function relicBase(lv,slot){
     const percent=lv<11?75:lv<20?85:95;
-    return baseValues[slot]*3.4*Road.rankPower(lv)*percent/100;
+    // Only divine pendants gain 10% base HP. Keep the regular drop and score scales unchanged.
+    const base=slot===2?baseValues[slot]*1.1:baseValues[slot];
+    return base*3.4*Road.rankPower(lv)*percent/100;
   }
   // Stored values are acquisition records only. Pre-20.176 star rings
   // always recorded 49, newer ones record their attack when claimed.

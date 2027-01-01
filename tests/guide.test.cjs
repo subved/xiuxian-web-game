@@ -294,7 +294,8 @@ test('洞府设置展示与发布版本一致的摘要，更新按版本倒序�
   const versions=records.map(note=>note.querySelector('span').textContent);
   assert.equal(new Set(versions).size,versions.length);
   assert.deepEqual(versions,[...versions].sort((a,b)=>b.localeCompare(a,'en',{numeric:true})));
-  assert.match(current.textContent,/赌石坊.*净赚灵石.*紫羽.*金莲.*结算规则不变/s);
+  assert.match(current.textContent,/神装玉佩.*长生佩.*青帝回春佩.*九幽蚀心佩.*10%.*长生佩.*2%/s);
+  assert.match(records[versions.indexOf('V20.177')].textContent,/赌石坊.*净赚灵石.*紫羽.*金莲.*结算规则不变/s);
   assert.match(records[versions.indexOf('V20.176')].textContent,/神装随境界成长.*境界和重数.*七曜星辰戒.*强化独立计算.*保底进度/s);
   assert.match(records[versions.indexOf('V20.175')].textContent,/赌石坊.*大、中、小、微.*开石规则不变/s);
   assert.match(records[versions.indexOf('V20.174')].textContent,/神装与高阶强化.*长生佩.*2%.*142%.*190%.*20%.*10 次/s);
