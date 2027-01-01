@@ -5,6 +5,7 @@ window.YunStoneHouse=function({G,read,save,fxPrefs,loadAtlas,redraw,visual,btn,n
   const action=(key,label,id=0,cls='btn',disabled=false)=>btn('x-stone'+key,label,cls,id,disabled);
   const signed=x=>(x>0?'+':'')+n(x);
   let kind=1,size=0,order,last,film,raf,owner,revision=0;
+  const nextSize=()=>(size+1)%Q.multipliers.length;
   const flight=[];
   const host=()=>document.getElementById('stoneShop');
   function stop(leave=true){
@@ -48,8 +49,8 @@ window.YunStoneHouse=function({G,read,save,fxPrefs,loadAtlas,redraw,visual,btn,n
     const samples=t.slots.map((m,i)=>`<button class="orePick" data-a="x-stoneSlot" data-id="${i}" aria-pressed="${slot===i}">
       <b>${letters[i]}${t.checked===i?'<em>已鉴</em>':''}</b><canvas width="192" height="168" data-sample="${i}" data-skin="${m.skin}" aria-hidden="true"></canvas>
       <span>${m.skinName||'素皮'}</span><small${m.role>=0?' class="certain"':''}>${candidates(m)}</small></button>`).join('');
-    const sizes=Q.multipliers.map((m,i)=>`<button data-a="x-stoneFee" data-id="${i}" aria-pressed="${size===i}"
-      aria-label="${m}倍，${n(Q.prices[i])} 灵石">${m}倍</button>`).join('');
+    const multiple=Q.multipliers[size],next=Q.multipliers[nextSize()];
+    const ask=q.reason?q.reason.replace(/^灵石不足，/,''):letters[slot]+'石开窗';
     const stats=[['盈利',v.profit],v.empty?['切空',v.empty]:['亏损',v.partial],[Q.types[kind].grades[2].win/100+'倍',v.peak]];
     return `<div class="stoneTypes">${types}</div>
       <div class="oreClues"><div><b>${t.mineName} · ${t.layoutName}</b><small>一厚底　两平料　一星胎</small></div>${t.rule}</div>
@@ -58,10 +59,14 @@ window.YunStoneHouse=function({G,read,save,fxPrefs,loadAtlas,redraw,visual,btn,n
       <div class="oreOdds oreRates" aria-live="polite" aria-atomic="true"><small>取芯概率</small>
         ${stats.map(([title,num])=>`<span>${title}${chance(num)}</span>`).join('')}
       </div>
-      <div class="stoneSizes" role="group" aria-label="开窗金额，每倍 ${Q.baseCost} 灵石">${sizes}</div>
-      <div class="oreActions">${!locked?action('Inspect',t.toolName+' · 免费',slot,'btn stoneCheck'):''}
-      ${action('Ask',letters[slot]+'石开窗 · '+n(q.cost)+' 灵石',0,'btn primary stoneBuy',!!q.reason)}</div>
-      ${q.reason?`<p class="stoneHint">${q.reason}</p>`:''}`;
+      <div class="oreActions">
+        <button class="btn stoneFee" data-a="x-stoneFee" aria-label="开窗倍率 ${multiple} 倍，点击切换至 ${next} 倍">
+          <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M3 10a9 9 0 0 1 16-4l2 2m0-5v5h-5M21 14a9 9 0 0 1-16 4l-2-2m0 5v-5h5"/>
+          </svg>${multiple}×</button>
+        ${!locked?action('Inspect',t.toolName+'<small>免费</small>',slot,'btn stoneCheck'):''}
+        ${action('Ask',ask+'<small>'+n(q.cost)+' 灵石</small>',0,'btn primary stoneBuy',!!q.reason)}
+      </div>`;
   }
   function recap(s,p){
     if(p.v!==2)return '';
@@ -140,7 +145,7 @@ window.YunStoneHouse=function({G,read,save,fxPrefs,loadAtlas,redraw,visual,btn,n
     }
     if(key==='Slot'&&Number.isInteger(i)&&i>=0&&i<4){slot=i;return}
     if(key==='Pick'&&Q.types[i]?.unlock<=q.realm){kind=i;return}
-    if(key==='Fee'&&Number.isInteger(i)&&i>=0&&i<Q.multipliers.length){size=i;return}
+    if(key==='Fee'){size=nextSize();order=null;return}
     if(key==='Inspect'&&i===slot){
       const error=Q.inspect(s,slot,save);
       if(error)return notify(error);

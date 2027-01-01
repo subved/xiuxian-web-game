@@ -2873,7 +2873,7 @@ function update(offline=away){
 // Time, loot and lifecycle checkpoints live in update/save. Only pure UI commands
 // may omit the second write. New actions are persistent by default.
 const browse=new Set(('jade-Open jade-Back jade-Focus jade-Ask jade-Titles jade-Play atlas atlasRetry atlasResume recycle recycleRule oneRecycle home zones allRoutes travel adventure party journey bag spells pills sect close guide guideIndex task taskTab taskList taskBack settings navMode releaseNotes supportAuthor loadReport profile aptInfo refine fateCancel realms road rates fx-forgeWin fx-forgeFail fx-forgeReady fx-forgeFull '+
-  'heartToggle heartPreview pillTab battleDoses askCraft x-askBrew forgeTraits pickTrait inheritPreview x-exchange x-donate x-orderSize filter collection plans cores zone bagPage detail gearPlan vault relicGuide relicJump mode import export raw-main raw-back new-save '+
+  'heartToggle heartPreview pillTab battleDoses askCraft x-askBrew forgeTraits pickTrait inheritPreview x-exchange x-donate x-orderSize x-stoneFee filter collection plans cores zone bagPage detail gearPlan vault relicGuide relicJump mode import export raw-main raw-back new-save '+
   'sealPick sealPickAgain fx-elements fx-artReplay fx-artSection fx-artPick '+
   'y-gallery y-enlarge y-browse y-whispers y-whisper y-whisperReply y-heart y-heartEnter y-heartChoice y-heartAgain y-read y-extra y-archive y-tab y-close y-intro y-introReply '+
   'y-compareDrill y-probeAlly y-probePlan y-probeMode y-filter y-choose y-shop y-links y-hero y-fast y-report y-worldList y-pickWorld y-rewardList y-focusMember y-swapMember y-starView y-starRewards y-starBook').split(' '));
@@ -2915,7 +2915,7 @@ document.addEventListener('click',evt=>{
   if(b.dataset.a==='x-huntForge'||b.dataset.a==='y-claimStar'||b.dataset.a.startsWith('wild-'))announceGod(gods);
   if(b.dataset.a!=='acceptImport'){FX?.advance(pre);announce(from)}
   if(!browse.has(b.dataset.a)){drawHUD();drawSheet();save()}
-  else if(['filter','bagPage','y-filter','y-tab','y-fast'].includes(b.dataset.a))drawSheet();
+  else if(['filter','bagPage','y-filter','y-tab','y-fast','x-stoneFee'].includes(b.dataset.a))drawSheet();
   if((shipment&&!s.caravan?.active||b.dataset.a==='join')&&b.dataset.a!=='acceptImport')announceFestival(stars);
   FX?.click(b.dataset.a,pre);
 });

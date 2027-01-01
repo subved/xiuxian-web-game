@@ -434,11 +434,15 @@ test('界面依次切换七档，确认显示扣后余额，取消不扣费，�
   const s=player(18);s.stones=25000;
   const p=ui({[key]:JSON.stringify(s)}),shop=()=>p.document.getElementById('stoneShop');
   p.click('#nav-journey');p.click('#sheet .marketEntry');p.click('#sheet .stoneDoor');
-  assert.deepEqual([...shop().querySelectorAll('.stoneSizes button')].map(b=>b.textContent),Q.multipliers.map(m=>m+'倍'));
-  for(const [i,cost] of Q.prices.entries()){
-    p.click('#sheet [data-a=x-stoneFee][data-id="'+i+'"]');
-    assert.equal(shop().querySelector('.stoneSizes [aria-pressed=true]').textContent,Q.multipliers[i]+'倍');
+  const fee=()=>shop().querySelector('[data-a=x-stoneFee]');
+  for(let step=0;step<14;step++){
+    if(step)p.click('#sheet [data-a=x-stoneFee]');
+    const i=step%7,cost=Q.prices[i];
+    assert.equal(shop().querySelectorAll('[data-a=x-stoneFee]').length,1);
+    assert.equal(fee().textContent.trim(),Q.multipliers[i]+'×');
+    assert.ok(fee().getAttribute('aria-label').endsWith('切换至 '+Q.multipliers[(i+1)%7]+' 倍'));
     assert.ok(shop().querySelector('[data-a=x-stoneAsk]').textContent.includes(cost.toLocaleString('en-US')+' 灵石'));
+    assert.equal(p.state().stones,25000);assert.equal(p.state().paths.quarry,undefined);
   }
   p.click('#sheet [data-a=x-stonePick][data-id="2"]');
   p.click('#sheet [data-a=x-stoneInspect]');
@@ -449,5 +453,23 @@ test('界面依次切换七档，确认显示扣后余额，取消不扣费，�
   p.click('#sheet [data-a=x-stoneAsk]');p.click('#popup [data-a=x-stoneBuy]');
   assert.equal(p.state().stones,0);assert.equal(p.state().paths.quarry.pending.cost,25000);
   p.click('#sheet [data-a=x-stoneSell]');p.click('#sheet [data-a=x-stoneNext]');
-  assert.equal(shop().querySelector('.stoneSizes [aria-pressed=true]').textContent,'1倍');
+  assert.equal(fee().textContent.trim(),'1×');
+});
+
+test('倍率按钮在余额不足时仍可连点，循环回到可购买档位，不消耗已鉴线索',()=>{
+  const s=player(18);s.stones=100;
+  const p=ui({[key]:JSON.stringify(s)}),ask=()=>p.document.querySelector('#sheet [data-a=x-stoneAsk]');
+  p.click('#nav-journey');p.click('#sheet .marketEntry');p.click('#sheet .stoneDoor');
+  p.click('#sheet [data-a=x-stoneInspect]');
+  const ledger=p.state().paths.quarry;
+  for(let i=1;i<7;i++){
+    p.click('#sheet [data-a=x-stoneFee]');
+    assert.ok(ask().hasAttribute('disabled'));
+    assert.ok(ask().textContent.includes('还差 '+(Q.prices[i]-100).toLocaleString('en-US')+' 灵石'));
+  }
+  p.click('#sheet [data-a=x-stoneFee]');
+  assert.ok(!ask().hasAttribute('disabled'));assert.match(ask().textContent,/100 灵石/);
+  assert.deepEqual(p.state().paths.quarry,ledger);assert.equal(p.state().stones,100);
+  p.click('#sheet [data-a=x-stoneAsk]');
+  assert.match(p.document.getElementById('popup').textContent,/1倍.*100 灵石.*扣费后剩余 0/s);
 });

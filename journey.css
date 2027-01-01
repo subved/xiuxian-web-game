@@ -1167,12 +1167,12 @@ dialog[data-page=pickPet] .popTitle h3{font-size:clamp(1rem,5.2vw,1.32rem);lette
 .stoneStage>span{position:absolute;top:9px;left:10px;color:#ffe6af;font-weight:bold;font-size:.92rem;letter-spacing:.09em;pointer-events:none;text-shadow:0 1px 4px #000}
 .stoneMeter{height:3px;position:absolute;bottom:0;left:0;width:100%;transform-origin:left;background:#ffdc8a;box-shadow:0 0 10px #ffc578}
 .stoneControls{display:grid;gap:10px;margin-top:12px}
-.oreRack,.stoneChoices,.stoneSizes{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:7px}
-.orePick,.stoneOption,.stoneSizes button{font-size:.96rem;border:1px solid #99afa4;border-radius:7px;color:#234944;min-width:0;padding:6px 2px;background:#fffcf4;min-height:40px}
+.oreRack,.stoneChoices{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:7px}
+.orePick,.stoneOption{font-size:.96rem;border:1px solid #99afa4;border-radius:7px;color:#234944;min-width:0;padding:6px 2px;background:#fffcf4;min-height:40px}
 .orePick,.stoneOption{display:flex;flex-direction:column;gap:3px;justify-content:center;align-items:center}
 .orePick canvas{width:54px;height:auto;filter:drop-shadow(0 3px 3px #0a1a2b29)}
 .orePick small,.stoneOption span{font-family:var(--sans);font-size:.8rem;color:#53625e}
-.orePick[aria-pressed=true],.stoneSizes button[aria-pressed=true]{background:#e0efe5;border-color:#197061;box-shadow:inset 0 0 0 1px #197061;color:#115448}
+.orePick[aria-pressed=true]{background:#e0efe5;border-color:#197061;box-shadow:inset 0 0 0 1px #197061;color:#115448}
 .orePick[aria-pressed=true]{background:linear-gradient(150deg,#25454b,#102932);color:#ffe3aa;border-color:#a78349;box-shadow:inset 0 0 0 2px #173840,inset 0 0 0 3px #d9bc7d}
 .orePick[aria-pressed=true] small,.stoneOption.sell span{color:#edeee0}
 .stoneOption{padding:12px 3px;gap:8px}
@@ -1201,7 +1201,7 @@ dialog[data-page=pickPet] .popTitle h3{font-size:clamp(1rem,5.2vw,1.32rem);lette
 @media(max-width:370px),(max-height:740px){
  .stoneControls{gap:7px;margin-top:7px}
  .orePick canvas{width:42px}
- .orePick,.stoneOption,.stoneSizes button{font-size:.87rem}
+ .orePick,.stoneOption{font-size:.87rem}
  .orePick small,.stoneOption span{font-size:.73rem;letter-spacing:-.025em}
  .oreRack,.stoneChoices{gap:4px}
  .stoneControls .stoneBuy{min-height:40px;font-size:.94rem}
@@ -1221,8 +1221,6 @@ dialog[data-page=pickPet] .popTitle h3{font-size:clamp(1rem,5.2vw,1.32rem);lette
 /* 四石一桌。选石阶段给石皮留出完整宽度，只有开刀或鉴定时才展开演出台。 */
 #stoneShop .jHead .link{min-height:36px}
 #stoneShop .oreTable .stoneControls{margin:0;gap:8px}
-.stoneSizes{grid-template-columns:repeat(3,1fr) repeat(2,1.1fr) repeat(2,1.3fr);gap:4px}
-.stoneSizes button{font-size:clamp(11px,3.3vw,15px);font-weight:600;letter-spacing:0;white-space:nowrap;padding:4px 0}
 .stoneTypes,.oreActions{display:flex;gap:6px}
 .stoneTypes button,.oreActions button{flex:1;min-width:0}
 .stoneTypes button{display:grid;gap:2px;font-weight:600;font-size:.95rem;color:#3c5751;background:#f9f8ed;border-radius:7px;border:1px solid var(--line);min-height:46px;padding:4px}
@@ -1246,7 +1244,12 @@ dialog[data-page=pickPet] .popTitle h3{font-size:clamp(1rem,5.2vw,1.32rem);lette
 .stoneChance{display:inline-grid;place-items:center;width:1.55em;height:1.55em;border-radius:5px;background:#d6e9df;color:#19564c;font:600 .8rem/1 var(--sans)}
 .oreRates span:last-child .stoneChance{background:#f5e6c6;color:#82480e}
 .stoneOption:not(.sell) span{justify-content:space-between;width:min(90%,6.2rem)}
-.oreActions button.stoneBuy{flex:1.4}
+.oreActions button.stoneFee{flex:0 0 5.25rem;color:#85521d;background:#fcf3dd;border-color:#be995e;font-weight:700;font-variant-numeric:tabular-nums;gap:4px}
+.stoneFee svg{width:1.08em;height:1.08em}
+.oreActions .stoneBuy,.oreActions .stoneCheck{flex-direction:column;gap:2px;line-height:1.2}
+.oreActions small{font:500 .81rem/1.2 var(--sans);color:inherit;font-variant-numeric:tabular-nums}
+.oreActions .stoneBuy small{color:#ffe6ad}
+.oreActions button.stoneBuy{flex:1.5}
 .oreActions button.stoneCheck{color:#145447;background:#e7f1e9;border:1px solid #609686}
 .stoneControls .oreActions button{font-size:.9rem;letter-spacing:0;padding:5px 2px;min-height:44px}
 .stoneRecap{color:var(--muted);text-align:center}
@@ -1273,15 +1276,14 @@ dialog[data-page=pickPet] .popTitle h3{font-size:clamp(1rem,5.2vw,1.32rem);lette
 @media(min-width:680px) and (max-height:590px){
  #stoneShop .oreTable .stoneControls{display:grid;grid-template-columns:1fr 1fr;column-gap:15px;align-content:start}
  .oreTable .stoneTypes,.oreTable .oreClues,.oreTable .oreRack{grid-column:1}
- .oreTable .oreRead,.oreTable .oreOdds,.oreTable .stoneSizes,.oreTable .oreActions,.oreTable .stoneHint{grid-column:2}
+ .oreTable .oreRead,.oreTable .oreOdds,.oreTable .oreActions,.oreTable .stoneHint{grid-column:2}
  .oreTable .stoneTypes{grid-row:1}
  .oreTable .oreClues{grid-row:2}
  .oreTable .oreRack{grid-row:3 / span 3}
  .oreTable .oreOdds{grid-row:1}
- .oreTable .stoneSizes{grid-row:2}
- .oreTable .oreActions{grid-row:3}
- .oreTable .oreRead{grid-row:4}
- .oreTable .stoneHint{grid-row:5}
+ .oreTable .oreActions{grid-row:2}
+ .oreTable .oreRead{grid-row:3}
+ .oreTable .stoneHint{grid-row:4}
 }
 
 .stoneTypes button small{white-space:nowrap;font-size:clamp(11px,3.4vw,13px)}
