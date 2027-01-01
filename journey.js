@@ -66,6 +66,8 @@ window.YunJourney=function({G,wild,read,loadAtlas,save,redraw,person,shortcuts=(
   function hub(){
     const s=read(),a=s.paths,{hatch,egg,ready}=pending(),eggs=sum(a.eggs);
     const {social,mail,study}=shortcuts();
+    const rock=X.quarry.status(s);
+    const stoneHint=rock.pending?'继续开石':!rock.realm?'筑基期开放':'四石选一';
     const petHint=hatch>=0?'待选天赋':egg>=0?'可孵化':eggs?'灵卵 × '+n(eggs):'';
     const artHint=ready>=0?'可领取':s.run?.nextArtifact!=null?'已预约':'';
     const portal=(id,image,name,hint)=>btn(id,image+'<strong>'+name+'</strong>'+(hint?'<small>'+hint+'</small>':''),'portal');
@@ -84,17 +86,15 @@ window.YunJourney=function({G,wild,read,loadAtlas,save,redraw,person,shortcuts=(
       ${card(8,tile(2))}
     </div>
     ${wild?.entry()||''}
-    ${go(10,'<span>'+icon(1)+'坊市 · 出售余料</span><span>今日余 '+n(X.allowance(s).left)+' 灵石 ›</span>','jQuick marketEntry')}
+    ${go(10,'<span>'+icon(6)+'坊市 · 出售余料</span><span>今日余 '+n(X.allowance(s).left)+' 灵石 ›</span>','jQuick marketEntry')}
+    ${go(12,'<span>'+icon(1)+'赌石坊</span><span>'+stoneHint+' ›</span>','jQuick stoneDoor')}
     ${btn('atlas','<span>'+icon(5)+'山河图</span><span>寻人 · 搜索 ›</span>','jQuick atlasEntry')}
     ${strip(['灵草',a.herbs],['玄铁',a.iron],['心得',a.wisdom],['洗髓砂',a.sand])}`;
   }
   let sale=null;
   function market(){
     const s=read(),q=X.allowance(s);
-    const rock=X.quarry.status(s);
-    const label=rock.pending?'继续开石':!rock.realm?'筑基期开放':'四石选一';
     return jhead(10,chip(s.stones))+
-      go(12,'<span>'+icon(1)+'赌石坊 · 一刀问仙</span><span>'+label+' ›</span>','jQuick stoneDoor')+
       `<div class="jBox marketHead"><small>今日还可换取</small><h3>${n(q.left)} / ${n(q.limit)} 灵石</h3>
        ${bar(q.used,q.limit)}<p>${G.realms[G.realm(s.lv)]}期 · 零点刷新</p></div>`+
       X.wares.map(([k,title,price],i)=>row(tile([5,7,9,10,12][i]),title+' · '+n(s.paths[k])+' 份',

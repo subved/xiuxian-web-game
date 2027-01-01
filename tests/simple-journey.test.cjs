@@ -16,8 +16,8 @@ test('万象 · 首通前后与旧展开偏好均不影响全部入口，浏览�
       const p=ui(storage),before=storage[key];p.click('#nav-journey');
       assert.deepEqual(main(p),['仙缘','宗门','功法','洞府经营','丹房','灵宠','法宝','炼器坊','通天塔']);
       assert.ok(!find(p,'#sheet [data-a=x-more],#moreWays'));
-      assert.equal(list(p,'#sheet .content button').length,12);
-      for(const selector of ['[data-a=wild]','.marketEntry','.atlasEntry']){
+      assert.equal(list(p,'#sheet .content button').length,13);
+      for(const selector of ['[data-a=wild]','.marketEntry','.stoneDoor','.atlasEntry']){
         assert.equal(list(p,'#sheet '+selector).length,1);
       }
       assert.ok(list(p,'#sheet .content button').every(el=>!el.closest('[hidden],details')));

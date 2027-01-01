@@ -18,8 +18,8 @@ test('万象仅有一个丹房和一个炼器坊，基础炼丹、服丹和顶�
   assert.equal(get('#sheet h2').textContent,'万象');
   const names=[...document.querySelectorAll('#sheet .jGrid .jTile .jInfo strong')].map(el=>el.textContent);
   assert.deepEqual(names,['洞府经营','丹房','灵宠','法宝','炼器坊','通天塔']);
-  assert.equal(document.querySelectorAll('#sheet .content button').length,12);
-  assert.equal(document.querySelectorAll('#sheet .marketEntry + [data-a=atlas]').length,1);
+  assert.equal(document.querySelectorAll('#sheet .content button').length,13);
+  assert.equal(document.querySelectorAll('#sheet .marketEntry + .stoneDoor + [data-a=atlas]').length,1);
   assert.ok(get('#sheet .jGrid + [data-a=wild]'));
   assert.equal(get('#sheet .jBanner'),null);
   click('#sheet [data-a="x-forgeTab"]');

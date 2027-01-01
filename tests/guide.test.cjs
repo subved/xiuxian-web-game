@@ -294,7 +294,8 @@ test('洞府设置展示与发布版本一致的摘要，更新按版本倒序�
   const versions=records.map(note=>note.querySelector('span').textContent);
   assert.equal(new Set(versions).size,versions.length);
   assert.deepEqual(versions,[...versions].sort((a,b)=>b.localeCompare(a,'en',{numeric:true})));
-  assert.match(current.textContent,/赌石坊.*一个倍率按钮.*250 倍后回到 1 倍.*本次花费/s);
+  assert.match(current.textContent,/万象直达赌石坊.*与坊市并列.*继续开石.*临川城/s);
+  assert.match(records[versions.indexOf('V20.180')].textContent,/赌石坊.*一个倍率按钮.*250 倍后回到 1 倍.*本次花费/s);
   assert.match(records[versions.indexOf('V20.179')].textContent,/赌石坊.*每倍统一为 100 灵石.*1、2、5、10、50、100、250 倍.*取消单次.*按原价结算/s);
   assert.match(records[versions.indexOf('V20.178')].textContent,/神装玉佩.*长生佩.*青帝回春佩.*九幽蚀心佩.*10%.*长生佩.*2%/s);
   assert.match(records[versions.indexOf('V20.177')].textContent,/赌石坊.*净赚灵石.*紫羽.*金莲.*结算规则不变/s);
@@ -449,10 +450,11 @@ test('功法只先列要点，法宝未获得时先看任务，技能数值可�
 
 test('赌石玩法说明只解释概率档位、风险和操作',()=>{
   const p=start(role(45));
-  p.click('#nav-journey');p.click('#sheet .marketEntry');p.click('#sheet .stoneDoor');
+  p.click('#nav-journey');p.click('#sheet .stoneDoor');
   p.click('#sheet .panelHelp');
   const topic=find(p,'#popup details[open]');
   assert.equal(topic.dataset.topic,'stone');
-  assert.match(topic.textContent,/大、中、小、微.*切空.*不限次数/s);
+  assert.match(topic.textContent,/万象直接进入赌石坊.*临川城.*大、中、小、微.*切空.*不限次数/s);
+  assert.doesNotMatch(topic.textContent,/从坊市/);
   assert.doesNotMatch(topic.textContent,/[%％]|返还率|报价表/);
 });

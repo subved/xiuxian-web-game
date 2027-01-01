@@ -42,7 +42,7 @@ window.YunStoneHouse=function({G,read,save,fxPrefs,loadAtlas,redraw,visual,btn,n
       ${type.grades.map((g,i)=>`<div><span>${g.title}</span>${chance(weights[i])}<b>${n(cost*g.quote/100)}</b></div>`).join('')}</div>`;
   }
   function select(q,t){
-    if(!q.realm)return '<p class="stoneHint">筑基期开放 · 金丹期可选混沌石</p>'+btn('x-go','返回坊市','btn stoneBuy',10);
+    if(!q.realm)return '<p class="stoneHint">筑基期开放 · 金丹期可选混沌石</p>'+btn('x-go','返回万象','btn stoneBuy',0);
     const v=t.slots[slot],locked=t.checked>=0;
     const types=Q.types.map((item,i)=>`<button data-a="x-stonePick" data-id="${i}" aria-pressed="${kind===i}" ${q.realm<item.unlock?'disabled':''}>
       ${item.name}<small>${q.realm<item.unlock?'金丹开放':item.risk+' · '+item.grades[2].win/100+'倍'}</small></button>`).join('');
@@ -107,7 +107,7 @@ window.YunStoneHouse=function({G,read,save,fxPrefs,loadAtlas,redraw,visual,btn,n
           <span>${show?.type==='inspect'?letters[show.p.slot]+'石':Q.types[p.kind].name}</span>
           ${show?'<i class="stoneMeter"></i>':''}</div>`:'';
     return `<section id="stoneShop">
-      <div class="jHead">${btn('x-go','‹ 坊市','link',10)}${btn('jade-Open','珍石雅藏','link',0,!!show)}${action('Book','履历 ›',0,'link',!!show)}</div>
+      <div class="jHead">${btn('x-go','‹ 万象','link',0)}${btn('jade-Open','珍石雅藏','link',0,!!show)}${action('Book','履历 ›',0,'link',!!show)}</div>
       <div class="${stage?'stoneLayout':'oreTable'}">${stage}<div class="stoneControls">${controls}</div></div>
       ${show?'':guest(s,p,r,t)}
     </section>`;

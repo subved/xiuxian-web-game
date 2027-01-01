@@ -70,7 +70,7 @@ test('鉴定可解锁正式称号，独立于取芯成败，收录前后可保�
 test('雅藏预览、取消、制作、家园陈列、佩戴、回放、重播与重新载入',()=>{
   const s=player();sample(s,2,2,0);
   const storage={[key]:JSON.stringify(s)},p=ui(storage);
-  p.click('#nav-journey');p.click('#sheet .marketEntry');p.click('#sheet .stoneDoor');
+  p.click('#nav-journey');p.click('#sheet .stoneDoor');
   const click=(k,i)=>p.click('#popup [data-a=jade-'+k+']'+(i===undefined?'':'[data-id="'+i+'"]'));
   p.click('#stoneShop [data-a=jade-Open]');
   click('Titles');click('Title',0);click('Back');assert.equal(p.state().collection.title,11);

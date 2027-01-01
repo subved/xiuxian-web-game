@@ -286,13 +286,42 @@ test('扣费或结算写档失败原样回滚，读档不重抽，最近六次�
   assert.equal(h.best,2600);assert.equal(h.spent,9000);assert.equal(h.paid,234000);
   assert.equal(s.stones,425000);
 });
-test('坊市确认后开窗，可暂离、重载、封本和查看履历，不影响出售余料',()=>{
+test('万象独立进入赌石坊，坊市只卖余料，未解锁提示和石台均能返回万象',()=>{
+  for(const lv of [0,9,45]){
+    const s=player(lv),p=ui({[key]:JSON.stringify(s)}),find=q=>p.document.querySelector('#sheet '+q);
+    p.click('#nav-journey');
+    const before=p.state();
+    assert.match(find('.stoneDoor').textContent,lv?/赌石坊.*四石选一/:/赌石坊.*筑基期开放/);
+    p.click('#sheet .marketEntry');
+    assert.equal(find('h2').textContent,'坊市');
+    assert.equal(find('[data-a=x-go][data-id="12"]'),null);
+    assert.ok(find('[data-a=x-offer]'));
+    p.click('#sheet .jHead [data-a=x-go]');
+    p.click('#sheet .stoneDoor');
+    assert.equal(find('h2').textContent,'赌石坊');
+    assert.equal(p.document.querySelector('#nav-journey').getAttribute('aria-current'),'true');
+    assert.equal(find('#stoneShop [data-a=x-go][data-id="10"]'),null);
+    assert.match(find('#stoneShop .jHead [data-a=x-go]').textContent,/万象/);
+    if(!lv){
+      assert.equal(find('[data-a=x-stoneAsk]'),null);
+      p.click('#sheet .stoneBuy');
+      assert.equal(find('h2').textContent,'万象');
+      p.click('#sheet .stoneDoor');
+    }
+    p.click('#stoneShop .jHead [data-a=x-go]');
+    assert.equal(find('h2').textContent,'万象');
+    assert.deepEqual(p.state(),before);
+  }
+});
+test('万象直达开窗，暂离与读档后可继续开石并查看履历，不影响出售余料',()=>{
   const s=player(),storage={[key]:JSON.stringify(s)},p=ui(storage);
-  const enter=t=>{t.click('#nav-journey');t.click('#sheet .marketEntry');t.click('#sheet .stoneDoor')};
+  const enter=t=>{t.click('#nav-journey');t.click('#sheet .stoneDoor')};
   enter(p);p.click('#sheet [data-a=x-stoneAsk]');p.click('#popup .actions [data-a=close]');
   assert.equal(p.state().stones,s.stones);
   p.click('#sheet [data-a=x-stoneAsk]');p.click('#popup [data-a=x-stoneBuy]');
   const a=p.state();assert.equal(a.stones,s.stones-100);assert.ok(a.paths.quarry.pending);
+  p.click('#stoneShop .jHead [data-a=x-go]');
+  assert.match(p.document.querySelector('#sheet .stoneDoor').textContent,/继续开石/);
   p.click('#nav-home');const next=ui(storage);enter(next);
   assert.ok(!next.document.querySelector('#sheet [data-a=x-stoneAsk]'));
   assert.deepEqual(next.state().paths.quarry,a.paths.quarry);
@@ -300,6 +329,8 @@ test('坊市确认后开窗，可暂离、重载、封本和查看履历，不�
   assert.match(next.document.getElementById('popup').textContent,/实际盈亏.*最近开石/s);
   assert.equal(next.state().paths.market,undefined);
   const h=next.state().paths.quarry;assert.equal(h.pending,null);assert.equal(h.recent.length,1);
+  next.click('#popup .cross');next.click('#stoneShop .jHead [data-a=x-go]');
+  assert.match(next.document.querySelector('#sheet .stoneDoor').textContent,/四石选一/);
 });
 test('石台演出分支按成交倍率区分，跳过或重播均不触发抽签和扣费',()=>{
   const s=player();buy(s,2);const p=s.paths.quarry.pending,copy=structuredClone(s);
@@ -330,7 +361,7 @@ test('实际石台选石、免费鉴定、切换种类和刷新后保留推理�
   const s=player(),store={[key]:JSON.stringify(s)};
   function enter(){
     const p=ui(store);
-    p.click('#nav-journey');p.click('#sheet .marketEntry');p.click('#sheet .stoneDoor');
+    p.click('#nav-journey');p.click('#sheet .stoneDoor');
     return p;
   }
   let p=enter();
@@ -363,7 +394,7 @@ test('选石、鉴石、确认与履历不显示具体概率，按当前线索�
   const labels=el=>[...el.querySelectorAll('.stoneChance')].map(x=>x.textContent);
   const level=x=>x<5?'微':x<25?'小':x<50?'中':'大';
   const found=new Set();
-  p.click('#nav-journey');p.click('#sheet .marketEntry');p.click('#sheet .stoneDoor');
+  p.click('#nav-journey');p.click('#sheet .stoneDoor');
   for(const checked of [false,true]){
     if(checked)p.click('#sheet [data-a=x-stoneInspect]');
     for(let k=0;k<3;k++){
@@ -406,7 +437,7 @@ test('九种成色与封本选项只显示相应到账额和概率档位',()=>{
     const pending=s.paths.quarry.pending,g=Q.grade(pending);
     assert.equal(pending.row,row);
     const p=ui({[key]:JSON.stringify(s)});
-    p.click('#nav-journey');p.click('#sheet .marketEntry');p.click('#sheet .stoneDoor');
+    p.click('#nav-journey');p.click('#sheet .stoneDoor');
     const el=p.document.getElementById('stoneShop');
     assert.doesNotMatch(el.textContent,/[%％]/);
     for(const [code,spec] of [['Cut',g],['Cover',g.cover]]){
@@ -423,7 +454,7 @@ test('九种成色与封本选项只显示相应到账额和概率档位',()=>{
 test('余额不足时提示差额，不混入百分比',()=>{
   const s=player(45);s.stones=99;
   const p=ui({[key]:JSON.stringify(s)});
-  p.click('#nav-journey');p.click('#sheet .marketEntry');p.click('#sheet .stoneDoor');
+  p.click('#nav-journey');p.click('#sheet .stoneDoor');
   const shop=p.document.getElementById('stoneShop');
   assert.ok(shop.querySelector('[data-a=x-stoneAsk]').hasAttribute('disabled'));
   assert.match(shop.textContent,/还差 1 灵石/);
@@ -433,7 +464,7 @@ test('余额不足时提示差额，不混入百分比',()=>{
 test('界面依次切换七档，确认显示扣后余额，取消不扣费，开完下一桌默认一倍',()=>{
   const s=player(18);s.stones=25000;
   const p=ui({[key]:JSON.stringify(s)}),shop=()=>p.document.getElementById('stoneShop');
-  p.click('#nav-journey');p.click('#sheet .marketEntry');p.click('#sheet .stoneDoor');
+  p.click('#nav-journey');p.click('#sheet .stoneDoor');
   const fee=()=>shop().querySelector('[data-a=x-stoneFee]');
   for(let step=0;step<14;step++){
     if(step)p.click('#sheet [data-a=x-stoneFee]');
@@ -459,7 +490,7 @@ test('界面依次切换七档，确认显示扣后余额，取消不扣费，�
 test('倍率按钮在余额不足时仍可连点，循环回到可购买档位，不消耗已鉴线索',()=>{
   const s=player(18);s.stones=100;
   const p=ui({[key]:JSON.stringify(s)}),ask=()=>p.document.querySelector('#sheet [data-a=x-stoneAsk]');
-  p.click('#nav-journey');p.click('#sheet .marketEntry');p.click('#sheet .stoneDoor');
+  p.click('#nav-journey');p.click('#sheet .stoneDoor');
   p.click('#sheet [data-a=x-stoneInspect]');
   const ledger=p.state().paths.quarry;
   for(let i=1;i<7;i++){

@@ -1138,8 +1138,9 @@ dialog[data-page=pickPet] .popTitle h3{font-size:clamp(1rem,5.2vw,1.32rem);lette
 .jGrid.hubMain .jInfo strong{font-size:clamp(.94rem,3.8vw,1.06rem);letter-spacing:.02em;line-height:1.38}
 .jGrid.hubMain .jInfo small:empty{display:none}
 .jGrid.hubMain .jInfo small:not(:empty){display:block;line-height:1.3;font-size:.8rem}
-.hubMain~.atlasEntry{min-height:44px}
-.atlasEntry .sprite{--size:clamp(30px,9vw,40px)}
+.hubMain~.atlasEntry,.hubMain~.stoneDoor{min-height:44px;margin:clamp(6px,1dvh,10px) 0 0;flex-wrap:wrap}
+.atlasEntry span:last-child,.stoneDoor span:last-child{font-size:.9rem;margin-left:auto}
+.atlasEntry .sprite,.stoneDoor .sprite{--size:clamp(30px,9vw,40px)}
 #danActive{width:100%;border:1px solid #b4c8ba;border-radius:8px;color:#23564a;background:#eaf1e9;gap:8px;
   font:500 clamp(.75rem,3.4vw,.94rem)/1.5 var(--sans);padding-inline:3px;margin-bottom:6px;min-height:38px}
 .danRecipe .moreInfo>summary{font-size:.82rem;min-height:32px}
@@ -1150,16 +1151,39 @@ dialog[data-page=pickPet] .popTitle h3{font-size:clamp(1rem,5.2vw,1.32rem);lette
  .hubTop .portal,.jGrid.hubMain .jTile{flex-direction:row;padding:10px;justify-content:center;gap:9px;min-height:68px}
  .jGrid.hubMain .jTile .jInfo{flex:none;text-align:left}
 }
-@media(max-height:760px){
- .hubTop{gap:6px;margin-bottom:8px}
- .hubTop .portal{min-height:74px;padding:6px 3px;gap:3px}
- .jGrid.hubMain{gap:5px;margin-bottom:8px}
- .jGrid.hubMain .jTile{padding-block:6px;min-height:63px}
+@media(max-height:880px){
+ .hubTop,.jGrid.hubMain{gap:6px;margin-bottom:8px}
+ .hubTop .portal{min-height:0;padding-block:7px;gap:3px}
+ .jGrid.hubMain .jTile{min-height:62px;padding-block:6px;gap:3px}
+}
+/* Short phones place the four lower entries in pairs or alongside the main grid. */
+@media(max-height:730px) and (max-width:679px){
+ .content:has(>.hubMain){display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px;padding-block:6px}
+ .hubTop,.jGrid.hubMain,.hubMain~.supplies{grid-column:1/-1;margin:0}
+ .hubMain~.jQuick,.hubMain+.wEntry{margin:0;flex-direction:column;justify-content:center;gap:1px;padding:4px 2px}
+ .hubMain~.jQuick span,.hubMain+.wEntry>span{gap:3px;font-size:clamp(.78rem,3.8vw,.9rem)}
+ .hubMain~.jQuick span:last-child,.hubMain+.wEntry>small{font-size:.77rem;text-align:center;margin:0}
+ .hubMain~.jQuick .sprite,.hubMain+.wEntry i{width:22px}
+}
+@media(max-height:640px) and (max-width:679px),(min-width:680px) and (max-height:560px){
+ .hubTop .portal{display:grid;grid-template-columns:auto auto;align-content:center;gap:2px 4px;padding:5px 0}
+ .hubTop .portal .sprite{grid-row:span 2;--size:25px;margin:0}
+ .hubTop .portal strong{font-size:1rem}
+ .jGrid.hubMain .jTile{min-height:48px;padding:3px 0;gap:1px}
+ .jGrid.hubMain .jTile i{width:25px}
+}
+@media(min-width:680px) and (max-height:560px){
+ .content:has(>.hubMain){display:grid;grid-template-columns:1.25fr 1fr;gap:5px 10px;padding-block:5px}
+ .hubTop,.jGrid.hubMain{grid-column:1;margin:0;gap:5px}
+ .jGrid.hubMain{grid-row:2 / 5}
+ .hubMain~.jQuick,.hubMain+.wEntry{grid-column:2;margin:0;min-height:42px;padding:2px 6px;gap:3px}
+ .hubMain~.jQuick span,.hubMain+.wEntry>span{gap:4px;font-size:.83rem}
+ .hubMain~.jQuick .sprite,.hubMain+.wEntry i{width:28px}
+ .hubMain~.supplies{grid-column:1/-1;margin:0}
 }
 
 /* 临川城 · 赌石坊 */
 .jQuick.stoneDoor{background:linear-gradient(115deg,#143438,#275451);color:#ffedc5;border-color:#947741}
-.stoneDoor span:last-child{color:#ffedc5}
 #stoneShop{max-width:740px;margin:auto;color:var(--pine);font-variant-numeric:tabular-nums}
 #stoneShop .jHead{margin-bottom:9px}
 .stoneStage{position:relative;isolation:isolate;overflow:hidden;border-radius:10px;background:#091626;border:1px solid #947741;box-shadow:0 3px 10px #112b3128}
