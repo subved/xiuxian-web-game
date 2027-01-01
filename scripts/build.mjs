@@ -48,7 +48,7 @@ const mirror=origin||pages?await inventory(version,pages?mirrorRoot:''):null;
 entry.page=await installLines(entry.page,origin?{origin,...mirror}:undefined);
 await writeFile('dist/index.html',entry.page);
 
-// Serve the Firebase SDK from the same origin, only after opting in.
+// Serve the Firebase SDK from the same origin, to restore the Google session after game startup.
 const cloud=await build({
   configFile:false,publicDir:false,logLevel:'error',
   define:{'process.env.NODE_ENV':'"production"'},

@@ -68,7 +68,8 @@ function adopt(G,state,preview,save){
 function create({G,read,auth,popup,close,btn,safe,notify,save,visible,wallPending,refresh}){
   const B=G.Bonds;
   let screen='home',status='idle',uid='',account='',store,self,rows=[],stamp=0,token=0,working=false;
-  let resume,connecting=false;
+  let resume;
+  const canPublish=()=>auth.canPublish();
   let tab=0,page=0,focus='',found,query='',blocked=[],post='',incoming='',preview,source='',note='',boss=8;
   const my=()=>self?.code,side=r=>r.members[0]===my()?r.left:r.right;
   const theirs=r=>r.members[0]===my()?r.right:r.left;
@@ -96,18 +97,14 @@ function create({G,read,auth,popup,close,btn,safe,notify,save,visible,wallPendin
     return '<div class="plPaper"><b>'+title(p.boss)+' · '+(p.seek?'求阵':'阵笺')+'</b>'+
       (p.seek?hint('想请道友指点此战的布阵。'):p.members.map(([id,k])=>'<div><span>'+B.roster[id].name+'</span><span>'+B.strategies[k]+'</span></div>').join(''))+'</div>';
   }
-  const loginHint=()=>hint('已开通好友时，登录会用本机角色更新名帖。只有本机已开启云存档自动同步时才会同时保存进度。');
   function landing(){
-    if(!auth)return hint('本地版可使用离线阵码。登录好友请打开正式版。');
-    if(status==='load')return hint('正在连接仙籍…');
-    if(status==='error')return loginHint()+bar(action('connect','重新连接',0,true));
-    if(status==='idle'||!uid)return '<div class="plScene"><b>飞鹤传阵</b><p>互访洞府，和好友一起参详世界首领的破阵之法。</p></div>'+
-      loginHint()+
-      bar(status==='idle'?action('connect','连接好友',0,true):action('login','使用 Google 登录',0,true));
-    if(!self)return '<b>确认我的名帖</b>'+card(info(read()))+hint('账号 '+safe(account)+'。开通后，好友码可查到这张名帖。以后登录好友会自动更新，可关闭搜索与申请。')+
-      hint(auth.sync()?'现有云存档自动同步保持开启。':'当前未开启自动同步。开通好友不会上传存档。')+
-      bar(action('register','开通玩家好友',0,true),action('logout','退出登录'));
-    return '';
+    if(!auth)return hint('离线游玩中。请打开正式版并使用 Google 登录好友。');
+    if(status==='idle'||status==='load'||working)return hint('正在检查登录状态…');
+    if(status==='error')return bar(action('retry','重试',0,true),uid?action('logout','退出登录'):'');
+    if(!uid)return '<div class="plScene"><b>离线 · 玩家好友</b><p>登录后即可互访洞府、奉茶传阵。</p></div>'+
+      hint('Google 登录后自动保存云存档，生成好友码并更新名帖。持码可查道号、形象、境界和宗门，可在「我的名帖」关闭搜索与申请。')+
+      bar(action('login','使用 Google 登录',0,true));
+    return hint('在线 · 请先核对本机和云端角色，再更新名帖。')+bar(action('cloud','核对存档',0,true),action('logout','退出登录'));
   }
   function rowText(r){
     const other=theirs(r),out=r.members[0]===my();
@@ -148,9 +145,9 @@ function create({G,read,auth,popup,close,btn,safe,notify,save,visible,wallPendin
   function config(){
     const c=self.card,local=info(read());
     return card(c,'好友码 '+full(my()))+hint('已登录 '+safe(account)+'。退出会同时退出本设备的 Google 云档账号，保留本机进度。')+
-      hint(auth.sync()?'云存档自动同步已开启，暂停请去设置与存档。':'云存档自动同步未开启。')+
-      '<h4>当前角色</h4>'+card(local)+hint('登录好友时自动更新名帖，也可以现在更新。好友刷新列表后可见。')+
-      bar(action('publish','确认更新名帖',0,true),action('privacy',c.open?'关闭搜索与申请':'允许搜索与申请'))+
+      hint(auth.status())+
+      '<h4>当前角色</h4>'+card(local)+hint('登录时自动更新名帖，也可以现在更新。好友刷新列表后可见。')+
+      bar(canPublish()?action('publish','确认更新名帖',0,true):action('cloud','核对存档',0,true),action('privacy',c.open?'关闭搜索与申请':'允许搜索与申请'))+
       bar(action('blocks','黑名单'),action('logout','退出登录'),returnBtn());
   }
   function draft(){
@@ -160,7 +157,7 @@ function create({G,read,auth,popup,close,btn,safe,notify,save,visible,wallPendin
       bar(action('army','用当前阵容'),action('ask','改为求阵'))+
       (p?planText(post)+hint('只包含首领、道友和战术，不含战力与奖励。')+codeLine(post,'复制阵码'):'请先在组队中安排至少一名道友。')+
       (p&&self?(recipient&&!pending(recipient)?bar(action('deliver','寄给'+safe(theirs(recipient).card.name),0,true),action('choose','另选好友')):
-        bar(action('choose','选择好友',0,true))):p&&auth?loginHint()+bar(action('connectDraft','连接好友寄出',0,true)):'')+bar(returnBtn());
+        bar(action('choose','选择好友',0,true))):'')+bar(returnBtn());
   }
   function review(){
     const p=decode(B,incoming);
@@ -189,9 +186,9 @@ function create({G,read,auth,popup,close,btn,safe,notify,save,visible,wallPendin
   function render(){
     if(!visible())return;
     let title='玩家好友',body='';
-    const offline=bar(action('import','导入阵码'),action('send','分享布阵',boss),action('seek','求阵',boss));
+    const tools=bar(action('import','导入阵码'),action('send','分享布阵',boss),action('seek','求阵',boss));
     switch(screen){
-      case 'home':body=(self?friends(false):landing())+offline;break;
+      case 'home':body=self?(canPublish()?'':hint('在线 · 请先核对存档再更新名帖。')+bar(action('cloud','核对存档')))+friends(false)+tools:landing();break;
       case 'find':title='添加好友';body='<label>好友码<input id="plCode" maxlength="14" autocomplete="off" placeholder="输入 8 位好友码" value="'+safe(query)+'"></label>'+
         bar(action('search','查找',0,true),returnBtn())+(found?card(found,full(query),action('invite','发送申请',0,true)):'');break;
       case 'detail':title=pending(current()||{})?'好友申请':'拜访洞府';body=detail(current());break;
@@ -201,7 +198,7 @@ function create({G,read,auth,popup,close,btn,safe,notify,save,visible,wallPendin
         body=hint((source==='ban'?'拉黑后不可互相查找或申请。':'删除后需重新申请。')+'双方往来的阵笺、双鱼印会同时移除。')+bar(action('remove','确认',0,true),action('detail','取消'));break;
       case 'draft':title='飞鹤传阵';body=draft();break;
       case 'pick':title='选择收件人';body=friends(true)+bar(action('draft','返回阵笺'));break;
-      case 'import':title='导入阵码';body='<label>离线阵码<input id="plRaw" maxlength="40" autocomplete="off" placeholder="Y1-0-01.1-07.1"></label>'+
+      case 'import':title='导入阵码';body='<label>好友阵码<input id="plRaw" maxlength="40" autocomplete="off" placeholder="Y1-0-01.1-07.1"></label>'+
         hint('粘贴好友发来的阵码，即可在本机试阵。')+bar(action('parse','预览',0,true),returnBtn());break;
       case 'review':title='来笺试阵';body=review();break;
       case 'trial':title='试阵对比';body=report();break;
@@ -212,10 +209,10 @@ function create({G,read,auth,popup,close,btn,safe,notify,save,visible,wallPendin
   function show(key,msg=''){screen=key;note=msg;render()}
   function error(e){
     if(e?.code==='permission-denied')return '操作未完成，请检查申请频率、好友名额或关系变化后刷新。';
-    if(e?.code==='resource-exhausted')return '今日云端额度暂时用完，仍可使用本机阵码。';
+    if(e?.code==='resource-exhausted')return '今日云端额度暂时用完，请稍后再试。';
     if(e?.code?.startsWith('auth/'))return '登录未完成，请允许登录弹窗或重试。';
     if(e?.code==='social/stale')return '关系已变化，请刷新好友列表后重试。';
-    return '连接未完成，请刷新后核对。离线阵码仍可用。';
+    return '连接未完成，请刷新后核对。';
   }
   async function run(job){
     if(working)return;
@@ -245,13 +242,27 @@ function create({G,read,auth,popup,close,btn,safe,notify,save,visible,wallPendin
     if(force&&self&&Date.now()-stamp<30000)return notify('刚刚已刷新，30 秒后可再试。');
     const api=store,t=token,owner=read();
     return run(async()=>{
-      const [profile,saved]=await Promise.all([api.self(),login?auth.saveOnLogin(uid,owner):'']);
+      let profile=await api.self();
+      if(t!==token||read()!==owner)return;
+      const messages=[];
+      let created=false;
+      if(!profile&&canPublish()){
+        try{
+          profile=await api.register(info(owner));
+          created=true;
+          messages.push('好友码已生成，可在「我的名帖」关闭搜索与申请。');
+        }catch(e){
+          // A second device may have created this account's only code.
+          if(t!==token||e?.code!=='permission-denied')throw e;
+          profile=await api.self();
+          if(!profile)throw e;
+        }
+      }
       if(t!==token)return;
-      const list=profile?await api.list(profile.code):[];
+      const list=profile&&!created?await api.list(profile.code):[];
       if(t!==token)return;
-      const messages=[saved];
       if(force)messages.push('好友列表已更新');
-      if(profile&&login&&read()===owner){
+      if(profile&&!created&&login&&canPublish()&&read()===owner){
         try{messages.push(await publishRole(api,profile,list,owner))}
         catch{messages.push('名帖同步未完成，请刷新列表后在「我的名帖」重试')}
       }
@@ -280,22 +291,21 @@ function create({G,read,auth,popup,close,btn,safe,notify,save,visible,wallPendin
     }
     show('home',msg);
   }
-  function session(user,problem){
+  function session(user,problem,loading){
     if(uid&&uid!==user?.uid||!visible())resume=null;
-    const login=connecting&&visible();
-    connecting=false;reset();screen='home';
+    reset();screen='home';
     if(problem){status='error';note=problem}
-    else if(!user)status='ready';
-    else if(login){
-      uid=user.uid;account=user.name;status='ready';store=auth.store(uid);
+    else if(!user)status=loading?'load':'ready';
+    else{
+      uid=user.uid;account=user.name;status='load';store=auth.store(uid);
       return reload(false,true);
     }
     render();
   }
   function home(){
     page=0;focus='';found=preview=null;
-    show('home');
-    if(uid&&(!self||Date.now()-stamp>=600000))reload();
+    show('home',screen==='home'?note:'');
+    if(uid&&stamp&&Date.now()-stamp>=600000)reload();
   }
   function change(job,msg,selected=false){
     const api=store,code=my(),t=token;
@@ -336,23 +346,18 @@ function create({G,read,auth,popup,close,btn,safe,notify,save,visible,wallPendin
       if(!B.worldIds.includes(i))return;
       resume=null;boss=i;focus='';page=tab=0;preview=found=null;
       popup('玩家好友','','players');
-      if(k==='open')return home();
+      if(!self&&k!=='open')resume={boss,owner:s,post:k==='seek'?'Q1-'+boss:encode(B,s,boss,k==='report')};
+      if(k==='open'||!self)return home();
     }
-    if(!visible()||working)return;
+    if(!visible()||working||!auth)return;
+    if(k==='retry')return auth.retry();
+    if(k==='login'&&!uid&&status==='ready')return run(async()=>{await auth.login()});
+    if(k==='logout'&&uid)return run(async()=>{await auth.logout()});
+    if(k==='cloud')return auth.review();
+    if(!uid||!self||k==='publish'&&!canPublish())return;
     const r=current();
     switch(k){
       case 'home':return home();
-      case 'connectDraft':resume={post,boss,owner:s};
-      case 'connect':connecting=true;status='load';show('home');return auth.connect(session);
-      case 'login':return run(async()=>{
-        connecting=true;
-        try{await auth.login()}catch(e){connecting=false;throw e}
-      });
-      case 'logout':return run(()=>auth.logout().then(()=>undefined));
-      case 'register':return run(async()=>{
-        const profile=await store.register(info(s));
-        return ()=>{self=profile;stamp=Date.now();afterLogin('已开通，分享你的好友码吧。')};
-      });
       case 'tab':tab=i;page=0;return show('home');
       case 'prev':page=Math.max(0,page-1);return render();
       case 'next':page++;return render();
@@ -429,6 +434,7 @@ function create({G,read,auth,popup,close,btn,safe,notify,save,visible,wallPendin
     if(!visible()||screen!=='draft'||working||e.target.id!=='plBoss')return;
     handle(post.startsWith('Q1-')?'ask':'army',0);
   });
+  auth?.watch(session);
   return {handle};
 }
 root.YunSocial={create,decode,encode,probe,adopt};

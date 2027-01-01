@@ -2320,7 +2320,7 @@ function settings(){
       <div class="romanceChoices" role="group" aria-labelledby="romanceLabel" aria-describedby="romanceHelp">${choices}</div>
       <small id="romanceHelp">以当前形象为准。其他道友按好友相处，已有关系和加成保留。</small>
     </div>
-    ${cloud?'<div class="rule"><span>云端存档</span>'+btn('cloud-open',cloud.status(),'btn smallbtn')+'</div>':''}
+    ${cloud?'<div class="rule"><span>Google 账号与存档</span>'+btn('cloud-open',cloud.status(),'btn smallbtn')+'</div>':''}
     <p class="hint">${storageOK?'进度自动保存在当前浏览器。':'当前环境不能保存进度，请及时导出存档。'} 换设备或清理浏览器前请先备份。</p>
     <details class="moreInfo"><summary>存档说明</summary>新存档会混淆并校验。旧存档自动转换，换设备无需密码。</details>
     ${originalSave()!==null?btn('raw-main','导出上次未通过校验的原档','link'):''}
@@ -2551,7 +2551,7 @@ function act(a,id,target){
       popup('确认重新开始', '<p>新进度会覆盖原有存档。请先导出原文件。</p><div class="actions">'+btn('close','取消')+btn('confirm-new','确认覆盖并新建')+'</div>','reset');break;
     case 'confirm-new':
       if(blocked&&modal==='reset'){
-        cloud?.unlink();s=G.fresh();blocked=false;
+        s=G.fresh();blocked=false;cloud?.unlink();
         if(!save()){blocked=true;recovery();notify('无法写入，请先导出原档');break}
         showRoles();
       }break;
@@ -2967,6 +2967,16 @@ const recovered=lost;
 if(!testing&&window.location?.protocol!=='file:'){
   cloud=window.YunCloud?.create({G,key:KEY,read:()=>s,popup,btn,safe,notify,
     ready:()=>!mounting&&!paused&&!replayQueue.length,
+    canSave:()=>!blocked&&!paused&&storageOK&&!lost,
+    paint(label,description,warn){
+      const badge=$('onlineState');
+      badge.hidden=false;badge.textContent=label;badge.title=description;
+      badge.dataset.state=warn?'提醒':label;
+      if(modal==='settings'){
+        const control=el.querySelector('[data-a="cloud-open"]');
+        if(control)control.textContent=description;
+      }
+    },
     visible:()=>modal==='cloud'&&el.open&&!paused,
     apply(copy){
       blocked=false;s=copy;gearHint=null;pending=null;storedAt=Date.now();lost=false;
@@ -3022,6 +3032,9 @@ function begin(){
     if(warning)el.querySelector('.hint').append(' '+warning);
   }else if(warning)popup('存档提示','<p>'+warning+'</p>'+btn('close','确定','btn'));
   else if(onLoad?.offline)offReport(onLoad);
+  // A rotated backup may predate the last successful cloud revision.
+  if(recovered&&!blocked)cloud?.unlink();
+  cloud?.start();
   window.YunArrival?.started();
   if(!replayQueue.length)boot?.mark('interactive');
   encounter();

@@ -32,6 +32,8 @@ function device(svc,state=role(18),canWrite){
   return p;
 }
 async function send(p){
+  await flush();
+  if(p.local[key+'.cloud.v1'])return;
   await p.open();
   click(p,'cloud-upload');
   await confirm(p);
@@ -60,17 +62,34 @@ test('时间超前的云端主档及五份历史均可读取，恢复历史不�
     await flush();assert.deepEqual(svc.head,original);
   }
 });
-test('游客不载入 Firebase，首次登录不自动上传，退出后停止同步',async()=>{
+test('离线玩家只检查登录，不读写云档。登录即保存，退出即停止',async()=>{
   const svc=fake();svc.user=null;
-  const p=device(svc);p.step(6*60000);
-  assert.equal(svc.sessions,0);
-  await p.open();assert.match(text(p),/网盘/);
+  const p=device(svc);await flush();p.step(6*60000);
+  const label=()=>p.document.getElementById('onlineState').textContent;
+  assert.equal(label(),'离线');assert.equal(svc.sessions,1);
+  assert.equal(svc.reads+svc.writes,0);
+  await p.open();assert.match(text(p),/登录即进入在线模式/);
   click(p,'cloud-login');await flush();
-  assert.equal(svc.writes,0);
-  click(p,'cloud-upload');assert.equal(svc.writes,0);
-  await confirm(p);assert.equal(svc.writes,1);
+  assert.equal(label(),'在线');assert.equal(svc.writes,1);
+  assert.equal(p.document.querySelector('[data-a=cloud-toggle]'),null);
   click(p,'cloud-logout');await flush();click(p,'close');p.step(360000);
-  assert.equal(svc.writes,1);assert.equal(p.state().lv,18);
+  assert.equal(label(),'离线');assert.equal(svc.writes,1);assert.equal(p.state().lv,18);
+});
+test('先恢复账号后创建角色，只在选角完成时首次保存',async()=>{
+  const svc=fake(),p=device(svc,G.fresh(start,()=>.5));
+  await flush();assert.equal(svc.writes,0);
+  p.document.getElementById('heroName').value='凌霄';
+  click(p,'confirmRole');await flush();
+  assert.equal(svc.writes,1);assert.equal(G.readSave(svc.head.payload).name,'凌霄');
+});
+test('首次写入失败保留本地，稍后自动重试，断网不访问云档，重连保存',async()=>{
+  const svc=fake();svc.error='unavailable';
+  const p=device(svc);await flush();assert.equal(svc.writes,0);
+  svc.error=null;p.step(61000);await flush();assert.equal(svc.writes,1);
+  p.network(false);p.step(370000);await flush();assert.equal(svc.writes,1);
+  assert.equal(p.document.getElementById('onlineState').textContent,'断网');
+  p.network(true);await flush();assert.equal(svc.writes,2);
+  svc.auth(null);p.network(false);p.network(true);await flush();assert.equal(svc.writes,2);
 });
 test('换网址首次选角可以直接读取，云档不覆盖游客，换档前保留本地可逆备份',async()=>{
   const svc=fake();await send(device(svc));
@@ -109,7 +128,7 @@ test('每五分钟写入，另一台设备已更新时不覆盖，历史存档�
   p.step(30000);await flush();assert.equal(svc.writes,2);
   await svc.write('owner',2,JSON.stringify(role(27)));
   p.step(300000);await flush();assert.equal(svc.writes,3);
-  await p.open();assert.match(text(p),/其他进度/);
+  await p.open();assert.match(text(p),/请核对/);
   click(p,'cloud-history');click(p,'cloud-past');await confirm(p);
   assert.equal(p.state().lv,18);p.step(360000);await flush();
   assert.equal(svc.writes,3);assert.equal(G.readSave(svc.head.payload).lv,27);
@@ -126,24 +145,29 @@ test('核对存档后其他设备上传，取消这次读档并保留本机进�
   const svc=fake();await send(device(svc));
   const pc=device(svc,role(36));await pc.open();click(pc,'cloud-download');
   await svc.write('owner',1,JSON.stringify(role(54)));
-  await confirm(pc);assert.match(text(pc),/其他进度/);
+  await confirm(pc);assert.match(text(pc),/请核对/);
   assert.equal(pc.state().lv,36);assert.equal(svc.writes,2);
 });
 test('新地址尚未加入授权域名时保留本机导入和游客入口，设置更新后可重试',async()=>{
-  const svc=fake();svc.authorized=async()=>false;
+  const svc=fake();svc.user=null;svc.authorized=async()=>false;
   const p=device(svc,G.fresh(start,()=>.5));
   click(p,'import');assert.match(text(p),/选择灵根版本/);
   click(p,'close');assert.match(text(p),/选择角色/);
   await p.open();assert.match(text(p),/此网址尚未开通/);
-  assert.equal(svc.sessions,0);assert.equal(svc.writes,0);
+  assert.equal(svc.sessions,1);assert.equal(svc.writes,0);
   svc.authorized=async()=>true;click(p,'cloud-refresh');await flush();
   assert.equal(svc.sessions,1);assert.equal(svc.writes,0);
 });
-test('暂停过的自动同步不会自行恢复，账号切换后必须再次确认',async()=>{
+test('旧版暂停的同一角色强制恢复，换号即使云端为空也先核对',async()=>{
   const svc=fake(),p=device(svc);await send(p);
-  await p.open();click(p,'cloud-toggle');click(p,'close');p.step(310000);await flush();
-  assert.equal(svc.writes,1);
-  svc.auth({uid:'second',name:'另一个账号'});p.step(310000);await flush();assert.equal(svc.writes,1);
+  const tag=key+'.cloud.v1',link=JSON.parse(p.local[tag]);
+  p.local[tag]=JSON.stringify({...link,auto:false});
+  const q=ui(p.local,undefined,0,svc);await flush();
+  assert.equal(svc.writes,2);assert.equal(JSON.parse(p.local[tag]).auto,true);
+  svc.head=null;svc.auth({uid:'second',name:'另一个账号'});await flush();
+  q.step(310000);await flush();assert.equal(svc.writes,2);
+  click(q,'settings');click(q,'cloud-open');await flush();assert.match(text(q),/请核对/);
+  assert.equal(JSON.parse(p.local[tag]).uid,'owner');
 });
 test('云档预览分别按各存档的形象和恋爱对象计数，不改写已隐藏的关系',async()=>{
   const s=role(80),B=G.Bonds;s.romanceTarget='any';s.xp=0;
@@ -196,4 +220,14 @@ test('无密码云同步只写混淆格式，跨设备恢复旧历史和换档�
   await q.open();click(q,'cloud-history');q.click('[data-a=cloud-past][data-id="2"]');await confirm(q);
   assert.equal(q.state().lv,9);assert.equal(JSON.parse(q.local[key]).yxSave,1);
   q.step(310000);await flush();assert.deepEqual(svc.head,original);
+});
+test('主档损坏恢复轮换备份，即使角色时间戳和上次版本相符也不覆盖较新的云档',async()=>{
+  const svc=fake(),p=device(svc,role(36));await send(p);
+  const data=p.local;
+  data[key+'.backup']=JSON.stringify(role(9));data[key]='{bad';
+  const q=ui(data,undefined,0,svc);await flush();
+  assert.equal(q.state().lv,9);assert.equal(svc.writes,1);
+  assert.equal(G.readSave(svc.head.payload).lv,36);
+  q.step(370000);await flush();assert.equal(svc.writes,1);
+  assert.equal(JSON.parse(data[key+'.cloud.v1']).review,true);
 });

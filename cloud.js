@@ -1,8 +1,8 @@
-/* 云岫问仙 · 正式版云端存档。游客无须连接 Firebase。 */
+/* 云岫问仙 · Google 登录同时管理云存档和玩家好友。 */
 (function(root){
 'use strict';
 const every=5*60*1000, retry=60*1000;
-const sdk=()=>import(new URL('cloud-firebase.js?v=20.184',document.baseURI).href);
+const sdk=()=>import(new URL('cloud-firebase.js?v=20.185',document.baseURI).href);
 const errors={
   'auth/popup-closed-by-user':'已取消 Google 登录，本机进度不变。',
   'auth/cancelled-popup-request':'已取消 Google 登录。',
@@ -22,9 +22,12 @@ const errors={
   'unauthenticated':'登录已过期，请退出后重新登录。'
 };
 function fail(code){throw Object.assign(new Error(code),{code})}
-function create({G,read,key,popup,visible,btn,safe,notify,ready,apply,load=sdk,storage}){
+function create({G,read,key,popup,visible,btn,safe,notify,ready,canSave,paint,apply,load=sdk,storage}){
   const tag=key+'.cloud.v1',backup=key+'.beforeCloud';
-  let socialObserver,authKnown=false,inFlight;
+  let socialObserver,role=null,needsStart=false,authorized=true;
+  const connected=()=>root.navigator?.onLine!==false;
+  const usable=()=>!!user&&connected();
+  const canStart=()=>usable()&&ready()&&canSave()&&read().sex;
   let user=null,client,loading=false,busy=false,epoch=0,cloud,notice='',warning=false;
   let mode='main',slot=0,linked,conflict=false,milestone=false,next=Date.now()+every;
   function local(){return storage||root.localStorage}
@@ -37,11 +40,16 @@ function create({G,read,key,popup,visible,btn,safe,notify,ready,apply,load=sdk,s
     return true;
   }
   function paired(){return !!(user && linked && linked.uid===user.uid && linked.created===read().created && read().sex && linked.rev>0)}
-  function automatic(){return paired() && linked.auto && !conflict}
+  function automatic(){return usable()&&paired()&&!conflict}
   function status(){
-    if(conflict)return '两端进度不同';
-    if(automatic())return warning?'等待同步':'自动同步中';
-    return user?'已登录':'Google 登录';
+    if(loading)return '检查登录中';
+    if(!user)return '离线 · Google 登录';
+    if(!connected())return '已断网 · 本机保存';
+    if(conflict)return '在线 · 核对存档';
+    return warning?'在线 · 等待同步':'在线 · 云端存档';
+  }
+  function paintStatus(){
+    paint(loading?'检查中':!user?'离线':connected()?'在线':'断网',status(),conflict||warning);
   }
   function setNotice(value='',warn=false){notice=value;warning=warn}
   function report(e){
@@ -63,6 +71,7 @@ function create({G,read,key,popup,visible,btn,safe,notify,ready,apply,load=sdk,s
   }
   const button=(a,label,primary=false,id='',off=false)=>btn('cloud-'+a,label,'btn'+(primary?' primary':''),id,busy||off);
   function render(){
+    paintStatus();
     if(!visible())return;
     const s=read(),remote=cloud?parse(cloud.payload):null;
     let head='云端存档',body='';
@@ -72,8 +81,8 @@ function create({G,read,key,popup,visible,btn,safe,notify,ready,apply,load=sdk,s
       const target=up?remote:selected();
       body='<div class="yunSlots">'+card('本机',s)+card(undo?'换档前':slot?'历史存档':'云端',target)+'</div>'+
         '<p class="hint">'+(up?
-        (cloud?'将用本机进度替换云端，上一份云存档会转入历史。':'将此角色保存到当前 Google 账号。')+'上传后开启本机自动同步。':
-        (s.sex?'读档前会另存当前角色。':'')+(slot||undo?'仅恢复到本机，并暂停自动同步。':'读档后开启本机自动同步。'))+'</p>'+
+        (cloud?'将用本机进度替换云端，上一份云存档会转入历史。':'将此角色保存到当前 Google 账号。')+'上传后将自动保存进度。':
+        (s.sex?'读档前会另存当前角色。':'')+(slot||undo?'仅恢复到本机，待核对后再写入云端。':'读档后将自动保存进度。'))+'</p>'+
         '<div class="actions">'+button('back','取消')+button('confirm',up?'确认上传':'确认读取',true,'',!up&&!target)+'</div>';
     }else if(mode==='history'){
       head='历史存档';
@@ -83,23 +92,24 @@ function create({G,read,key,popup,visible,btn,safe,notify,ready,apply,load=sdk,s
           return '<div class="rule"><div><b>'+safe(past?past.name+' · '+G.rank(past.lv):'无法读取')+'</b><br><small>'+safe(past?stamp(past.clock):'版本不兼容')+'</small></div>'+button('past','读取',false,i+1,!past)+'</div>';
         }).join('')+'<div class="actions">'+button('back','返回')+'</div>';
     }else if(!user){
-      body='<div class="yunLogin"><strong>换个设备，接着修行</strong><p>用同一 Google 账号保存和读取角色。登录后先核对进度，由你选择上传或读取。</p>'+
-        (loading?'<p role="status">正在准备登录…</p>':client?
+      head='离线 · Google 登录';
+      body='<div class="yunLogin"><strong>登录后，换个设备也能继续修行</strong><p>登录即进入在线模式，自动保存云存档并登录玩家好友。退出后只在本机保存。</p>'+
+        (loading?'<p role="status">正在检查登录状态…</p>':!connected()?'请先连接网络。':client&&authorized?
         '<button type="button" class="yunGoogle" data-a="cloud-login" aria-label="使用 Google 账号登录" '+(busy?'disabled':'')+'><img src="art/google-signin.png" alt="使用 Google 账号登录" width="180" height="40"></button>':button('refresh','重试连接'))+
-        '</div><p class="hint">好友与云存档共用 Google 登录。只登录好友不会开启自动同步。仅在确认同步后，才会将角色存档保存到本游戏的 Firebase 数据库。无需访问你的网盘。</p>';
+        '</div><p class="hint">每个 Google 账号共用一份云存档和一个好友码。登录时更新角色名帖，可在「我的名帖」关闭搜索与申请。存档保存在本游戏的 Firebase 数据库，无需访问网盘。</p>';
     }else{
+      head=connected()?'在线 · 云端存档':'网络暂不可用';
       const account='<div class="yunAccount"><span>'+safe(user.name)+'</span>'+button('logout','退出登录')+'</div>';
       body=account+'<div class="yunSlots">'+card('本机',s)+
         (cloud===undefined?'<div class="yunSlot"><small>云端</small><b>'+(busy?'正在读取…':'未读取')+'</b></div>':
         cloud&&!remote?'<div class="yunSlot"><small>云端</small><b>版本不兼容</b></div>':card('云端',remote,cloud?' · 第 '+cloud.revision+' 版':''))+'</div>';
-      if(conflict)body+='<p class="yunWarn">云端已有其他进度，自动上传已暂停。请核对后选择保留哪一份。</p>';
-      if(cloud!==undefined){
+      if(conflict)body+='<p class="yunWarn">账号或两端进度不同，请核对后选择上传本机或读取云端。核对前不会自动覆盖。</p>';
+      if(connected()&&cloud!==undefined){
         body+='<div class="actions">'+button('upload','上传本机',!remote,'',!s.sex||!!cloud&&!remote)+button('download','读取云端',!!remote,'',!remote)+'</div>';
-        if(paired()&&!conflict)body+='<div class="rule"><span>自动同步 · 每 5 分钟</span>'+button('toggle',automatic()?'暂停':'开启')+'</div>';
-        if(!s.sex&&!remote)body+='<p class="hint">云端还没有存档。先创建角色，再到设置中上传。</p>';
+        if(!s.sex&&!remote)body+='<p class="hint">创建角色后将自动保存。</p>';
       }
-      body+='<div class="actions">'+button('refresh','刷新进度')+(cloud?.history.length?button('history','历史存档'):'')+'</div>';
-      body+='<p class="hint">退出账号后本机仍保留角色。换设备前可手动上传，确认成功再离开。</p>';
+      if(connected())body+='<div class="actions">'+button('refresh','刷新进度')+(cloud?.history.length?button('history','历史存档'):'')+'</div>';
+      body+='<p class="hint">'+(connected()?'登录和每 5 分钟自动保存，重大进展也会保存。登录时自动更新好友名帖。退出后保留本机进度。':'暂时只保存到本机，网络恢复后自动重试。')+'</p>';
     }
     if(mode==='main'&&get(backup))body+='<div class="actions">'+button('undo','恢复换档前的本机备份')+'</div>';
     body+='<p role="status" aria-live="polite" class="'+(warning?'yunWarn':'hint')+'">'+safe(busy?'正在连接，请稍候…':notice)+'</p>';
@@ -110,8 +120,6 @@ function create({G,read,key,popup,visible,btn,safe,notify,ready,apply,load=sdk,s
     if(busy)return;
     busy=true;setNotice();render();
     const token=epoch;
-    let done;
-    inFlight=new Promise(resolve=>{done=resolve});
     try{return await fn(token)}
     catch(e){
       if(active(token)){
@@ -119,76 +127,94 @@ function create({G,read,key,popup,visible,btn,safe,notify,ready,apply,load=sdk,s
         if(e?.code==='save/conflict'){
           conflict=true;cloud=undefined;mode='main';
           try{await fetchHead(token)}catch(err){if(active(token))report(err)}
-          if(active(token)&&!visible())notify('云端有新进度，自动同步已暂停');
+          if(active(token)&&!visible())notify('云档进度不同，请在设置中核对');
         }
       }
-    }finally{done();if(active(token)){busy=false;render()}}
+    }finally{if(active(token)){busy=false;render()}}
   }
   async function fetchHead(token){
     const result=await client.read(user.uid);
     if(!active(token))return;
     cloud=result;
-    conflict=paired()&&linked.rev!==(result?.revision??0);
-    if(result&&!parse(result.payload))setNotice(errors['save/incompatible'],true);
+    conflict=!!read().sex&&(paired()?linked.rev!==(result?.revision??0):!!(linked||result));
+    if(result&&!parse(result.payload)){conflict=true;setNotice(errors['save/incompatible'],true)}
   }
   function refresh(){
     mode='main';slot=0;cloud=undefined;
-    if(user)return task(fetchHead);
+    if(usable())return task(fetchHead);
     if(!client)return init();
+    if(!user&&!loading&&client.authorized)return task(async token=>{
+      const allowed=await client.authorized();
+      if(!active(token))return;
+      authorized=allowed!==false;
+      if(!authorized)fail('auth/unauthorized-domain');
+    });
     render();
+  }
+  function friends(){
+    if(!usable()||!read().sex||!client.social)return;
+    role=read();
+    socialObserver?.(user);
+  }
+  // Only a known revision or an empty slot may be written without a choice.
+  // A switched account, import or historical restore needs explicit review.
+  async function startRole(){
+    if(!canStart()||busy)return;
+    const token=epoch,owner=read();
+    needsStart=false;milestone=false;
+    if((linked&&!paired())||conflict){
+      conflict=true;
+      await task(fetchHead);
+    }else{
+      const base=paired()?linked.rev:0;
+      await task(t=>put(t,base,false));
+    }
+    if(!active(token)||owner!==read())return;
+    if(!conflict&&!automatic())needsStart=true;
+    if(!role)friends();
   }
   function changed(account){
     epoch++;busy=false;loading=false;user=account;cloud=undefined;conflict=false;slot=0;mode='main';setNotice();
-    if(linked&&linked.uid!==account?.uid)link(null);
-    authKnown=true;
-    if(user&&(visible()||automatic()))refresh();
-    else render();
-    socialObserver?.(account);
+    role=null;prev=undefined;milestone=false;needsStart=usable();next=0;
+    socialObserver?.(null,connected()?'':'网络暂不可用，恢复后将自动连接。',usable());
+    render();
+    if(!usable()){
+      if(!user&&visible())refresh();
+      return;
+    }
+    if(canStart())return startRole();
+    if(read().sex&&!canSave()){
+      setNotice(errors['save/local'],true);
+      socialObserver?.(null,'本机无法保存角色，请先检查浏览器存储。');
+      render();
+    }
+    if(visible())return task(fetchHead);
   }
   async function init(){
     if(client||loading)return;
     loading=true;setNotice();render();
     try{
-      const sdkClient=await load();
-      if(await sdkClient.authorized?.()===false)fail('auth/unauthorized-domain');
-      client=sdkClient;client.watch(changed);
-    }
-    catch(e){client=null;loading=false;report(e);render();socialObserver?.(null,notice)}
+      client=await load();
+      client.watch(changed);
+    }catch(e){client=null;loading=false;report(e);render();socialObserver?.(null,notice)}
   }
-  function bind(rev,auto=true){
+  function bind(rev){
     next=Date.now()+every;
-    return link({uid:user.uid,rev,created:read().created,auto});
+    return link({uid:user.uid,rev,created:read().created,auto:true});
   }
   async function put(token,base,manual){
-    if(!user||!ready()||!read().sex)fail('save/busy');
+    if(!canStart())fail('save/busy');
     const payload=G.packSave(JSON.stringify(read())),uid=user.uid,created=read().created;
     if(!parse(payload))fail('save/incompatible');
     const result=await client.write(uid,base,payload);
-    if(!active(token)||user?.uid!==uid||read().created!==created||!ready())return;
-    cloud=result;conflict=false;
+    if(!active(token)||user?.uid!==uid||read().created!==created||!canSave())return;
+    const resolved=conflict;
+    cloud=result;conflict=false;needsStart=false;
     if(!bind(result.revision))setNotice('上传成功，浏览器未保存同步设置。',true);
     else setNotice('已上传至云端 · 第 '+result.revision+' 版');
+    if(manual&&(resolved||role!==read()))friends();
     if(manual&&!visible())notify('云端存档已更新');
     return true;
-  }
-  // Explicit friend sign-in only. Never associate a new account or adopt the
-  // remote revision as the base for a write. Share any concurrent checkpoint.
-  async function saveOnLogin(uid,owner){
-    const eligible=()=>user?.uid===uid&&read()===owner&&paired()&&linked.auto===true;
-    if(!eligible())return '';
-    const token=epoch,rev=linked.rev;
-    if(busy)await inFlight;
-    if(!active(token)||!eligible())return '';
-    if(conflict)return '云端有其他进度，自动同步已暂停';
-    if(linked.rev!==rev)return '游戏进度已同步';
-    if(busy||!ready()||visible()||root.navigator?.onLine===false){
-      milestone=true;
-      return '云存档等待同步';
-    }
-    milestone=false;
-    const saved=await task(t=>put(t,rev,false));
-    if(!active(token))return '';
-    return saved?'游戏进度已同步':conflict?'云端有其他进度，自动同步已暂停':'云档同步未完成，本机进度保留';
   }
   async function receive(token,undo){
     if(!undo){
@@ -206,9 +232,11 @@ function create({G,read,key,popup,visible,btn,safe,notify,ready,apply,load=sdk,s
       local().removeItem(tag);
       local().setItem(key,G.packSave(JSON.stringify(copy)));
     }catch{fail('save/local')}
-    linked=null;milestone=false;slot=0;conflict=false;
+    linked=null;needsStart=milestone=false;slot=0;conflict=historical;
     apply(copy);
     if(!historical)bind(cloud.revision);
+    else protect();
+    friends();
   }
   function handle(action,id){
     if(action==='open'){
@@ -217,7 +245,7 @@ function create({G,read,key,popup,visible,btn,safe,notify,ready,apply,load=sdk,s
       render();return;
     }
     if(!visible()||busy)return;
-    if(action==='login'&&client&&!user)return task(()=>client.login());
+    if(action==='login'&&client&&!user&&connected()&&authorized)return task(()=>client.login());
     if(action==='logout'&&user)return task(()=>client.logout());
     if(action==='refresh')return refresh();
     if(action==='undo'){mode='undo';slot=0}
@@ -225,11 +253,10 @@ function create({G,read,key,popup,visible,btn,safe,notify,ready,apply,load=sdk,s
     if(action==='confirm'){
       const op=mode;
       mode='main';
-      if(op==='upload'&&user&&cloud!==undefined)return task(token=>put(token,cloud?.revision??0,true));
-      if(op==='undo'||(op==='download'&&cloud))return task(token=>receive(token,op==='undo'));
+      if(op==='upload'&&usable()&&cloud!==undefined)return task(token=>put(token,cloud?.revision??0,true));
+      if(op==='undo'||(op==='download'&&usable()&&cloud))return task(token=>receive(token,op==='undo'));
     }
-    if(user&&cloud!==undefined){
-      if(action==='toggle'&&paired()&&!conflict)bind(linked.rev,!linked.auto);
+    if(usable()&&cloud!==undefined){
       if(action==='upload'&&read().sex&&(!cloud||parse(cloud.payload))){mode='upload';slot=0}
       if(action==='download'&&cloud){mode='download';slot=0}
       if(action==='history'&&cloud?.history.length)mode='history';
@@ -237,36 +264,48 @@ function create({G,read,key,popup,visible,btn,safe,notify,ready,apply,load=sdk,s
     }
     render();
   }
+  function protect(){
+    link({review:true});
+    conflict=!!user&&!!read().sex;
+  }
   function unlink(){
-    epoch++;busy=false;milestone=false;conflict=false;mode='main';slot=0;
-    link(null);
+    epoch++;busy=false;milestone=false;mode='main';slot=0;prev=undefined;
+    role=null;needsStart=usable();next=0;
+    protect();
+    socialObserver?.(null,'',usable());
+    render();
   }
   let prev;
   function saved(){
     const s=read();
-    if(!s.sex)return;
+    if(!s.sex||!usable())return;
+    if(needsStart){
+      if(Date.now()>=next&&(!visible()||mode==='main'))startRole();
+      return;
+    }
     const mark=G.realm(s.lv)+'/'+G.divineCount(s)+'/'+(s.bonds?.partners?.map(p=>p.id).join(',')||'');
     if(prev!==undefined&&mark!==prev&&automatic())milestone=true;
     prev=mark;
-    if(!automatic()||busy||visible()||!ready()||root.navigator?.onLine===false)return;
+    if(!automatic()||busy||!canStart()||(visible()&&mode!=='main'))return;
     if(!milestone&&Date.now()<next)return;
     milestone=false;next=Date.now()+every;
     const base=linked.rev;
     task(token=>put(token,base,false));
   }
-  if(linked?.auto&&linked.created===read().created&&read().sex)init();
-  // Social can request a checkpoint only on an existing automatic binding.
+  function network(){
+    if(!client){if(connected())init();return}
+    if(!loading)changed(user);
+  }
+  root.addEventListener('offline',network);
+  root.addEventListener('online',network);
   const social={
-    connect(fn){
-      socialObserver=fn;
-      if(authKnown)fn(user);
-      else if(!loading)init();
-    },
+    watch(fn){socialObserver=fn},
+    retry(){if(!client)return init();if(usable())friends();else if(connected())changed(null)},
     login:()=>client.login(),logout:()=>client.logout(),
-    store:uid=>client.social(uid),
-    saveOnLogin,sync:()=>automatic()
+    canPublish:()=>usable()&&!conflict&&canSave(),
+    store:uid=>client.social(uid),status,review:()=>handle('open')
   };
-  return {handle,saved,status,unlink,social,get busy(){return busy||loading}};
+  return {start:init,handle,saved,status,unlink,social,get busy(){return busy||loading}};
 }
 root.YunCloud={create};
 })(window);

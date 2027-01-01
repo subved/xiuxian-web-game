@@ -19,7 +19,9 @@ function ui(storage,canWrite=()=>true,awayMs=0,cloudClient,fetchStory,timers={})
   try{now=G.readSave(storage[key])?.clock??start}catch{/* malformed primary for recovery tests */}
   now+=awayMs;
   const {dotActor,dotEnemy,sheetUrl}=require(path.join(base,'landscape.js')).YunScenery;
-  const window={Yun:G,YunScenery:{dotActor,dotEnemy,sheetUrl},addEventListener(){}};
+  const listeners={};
+  const window={Yun:G,YunScenery:{dotActor,dotEnemy,sheetUrl},navigator:{onLine:true},
+    addEventListener(type,fn){(listeners[type]??=[]).push(fn)}};
   window.localStorage={getItem:k=>storage[k]??null,setItem(k,v){if(!canWrite(k))throw Error('quota');storage[k]=v},removeItem(k){delete storage[k]}};
   const ctx=vm.createContext({window,document,performance:{now:()=>now},setInterval:f=>loop=f,setTimeout(){},clearTimeout(){},...timers,
     localStorage:window.localStorage,
@@ -46,7 +48,10 @@ function ui(storage,canWrite=()=>true,awayMs=0,cloudClient,fetchStory,timers={})
     };
   }
   for(const name of ['motion.js','elements.js','stone-collection.js','stone-art.js','stonehouse.js','journey.js','alchemy.js',...(fetchStory?[]:books),'wall-ui.js','duo-ui.js','social.js','friends.js','guide.js','wild-ui.js','game.js'])vm.runInContext(read(name),ctx);
-  return {document,state:()=>G.readSave(storage[key]),step(ms=1500){now+=ms;loop()},
+  return {document,network(online){
+    window.navigator.onLine=online;
+    for(const fn of listeners[online?'online':'offline']||[])fn({});
+  },state:()=>G.readSave(storage[key]),step(ms=1500){now+=ms;loop()},
     click(name,id=0){
       const q=name.startsWith('#')||name.startsWith('[')?name:'[data-a="y-'+name+'"][data-id="'+id+'"]';
       const target=document.querySelector('#popup '+q)&&document.getElementById('popup').open?

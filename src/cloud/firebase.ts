@@ -32,7 +32,7 @@ export async function authorized(){
 }
 export const read=db.read, write=db.write;
 export function watch(callback:(account:{uid:string;name:string}|null)=>void){
-  return onAuthStateChanged(auth,user=>callback(user?{uid:user.uid,name:user.email||user.displayName||'Google 用户'}:null));
+  return onAuthStateChanged(auth,user=>callback(user?.providerData.some(p=>p.providerId==='google.com')?{uid:user.uid,name:user.email||user.displayName||'Google 用户'}:null));
 }
 export function login(){return signInWithPopup(auth,provider)}
 export function logout(){return signOut(auth)}

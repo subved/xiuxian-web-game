@@ -64,6 +64,9 @@ header,.home,#nav{color:var(--mist);--pine:#f1e4cc;--muted:#dbe4e1;--jade:var(--
 header{position:absolute;z-index:5;top:calc(var(--top) + clamp(12px,2.7vh,32px));width:100%;max-width:var(--max);left:50%;transform:translateX(-50%);padding:0 var(--pad);display:flex;align-items:center;justify-content:space-between;pointer-events:none}
 header button,.home button{pointer-events:auto}
 #person{position:relative;text-align:left;text-shadow:var(--shadow);gap:12px}
+#onlineState{position:absolute;bottom:-3px;left:0;z-index:2;border:1px solid #e8d3a69c;border-radius:9px;padding:1px 5px;background:#36434b;color:#f6eddb;font:600 11px/1.2 sans-serif;white-space:nowrap}
+#onlineState[data-state="在线"]{background:#145848;color:#ecffde;border-color:#c0e2b1}
+#onlineState[data-state="提醒"],#onlineState[data-state="断网"]{background:#75441d;color:#fff2ce}
 #person:before{content:'';position:absolute;z-index:-1;inset:9px -23px 9px 29px;border-radius:0 9px 9px 0;background:linear-gradient(90deg,#132932cb,#182c35ab 70%,#13252c73);backdrop-filter:blur(5px);border:1px solid #d3ded22b;box-shadow:none}
 .avatar,.rim{display:grid;place-items:center;flex:none;position:relative;width:clamp(70px,8.9vh,86px);aspect-ratio:1;border-radius:50%;overflow:hidden;border:2px solid #eedfc2;box-shadow:0 0 0 2px #213639,0 0 0 3px #fff3da4f,0 2px 7px #0b253447;background:#1b3135}
 

@@ -294,7 +294,8 @@ test('洞府设置展示与发布版本一致的摘要，更新按版本倒序�
   const versions=records.map(note=>note.querySelector('span').textContent);
   assert.equal(new Set(versions).size,versions.length);
   assert.deepEqual(versions,[...versions].sort((a,b)=>b.localeCompare(a,'en',{numeric:true})));
-  assert.match(current.textContent,/登录更新名帖.*刷新列表.*云存档自动同步.*不会覆盖云端/s);
+  assert.match(current.textContent,/Google 登录与在线模式.*自动保存云存档.*更新名帖.*核对.*离线游玩/s);
+  assert.match(records[versions.indexOf('V20.184')].textContent,/登录更新名帖.*刷新列表.*云存档自动同步.*不会覆盖云端/s);
   assert.match(records[versions.indexOf('V20.183')].textContent,/坊市取消每日兑换限额.*每 10 份.*今天已兑满.*继续出售/s);
   assert.match(records[versions.indexOf('V20.182')].textContent,/玩家好友.*好友码.*只登录好友不会开启云存档自动同步.*免费试阵.*阵码/s);
   assert.match(records[versions.indexOf('V20.181')].textContent,/万象直达赌石坊.*与坊市并列.*继续开石.*临川城/s);
