@@ -104,7 +104,16 @@ test('并发互加只保留一条关系，申请人数和好友位有服务端�
   assert.equal(end.filter(q=>q.stage==='ok').length,20);
   await me.remove(end.find(q=>q.stage==='ok'));
   await me.accept(end.find(q=>q.stage==='ask'),card);
-  assert.equal((await me.list(me.code)).length,20);
+  const full=await me.list(me.code);
+  assert.equal(full.length,20);
+  const level={...card,lv:55};
+  assert.equal(await me.syncCard(me.code,card,full,level),21);
+  const newer=await me.list(me.code);
+  for(const q of newer){
+    const who=q.members[0]===me.code?'left':'right';
+    assert.deepEqual(q[who].card,level);
+  }
+  assert.equal(await me.syncCard(me.code,level,newer,level),0);
 });
 test('双向奉茶与双鱼印只允许确认对方已送来的茶',async()=>{
   const a=device('teaA'),b=device('teaB');
@@ -115,4 +124,33 @@ test('双向奉茶与双鱼印只允许确认对方已送来的茶',async()=>{
   await denied(updateDoc(doc(b.db,'pairs',A+'_'+B),{'right.back':2,'right.seq':1,'right.at':serverTimestamp()}));
   await b.note(received,B,card,'back');
   const final=(await a.list(A))[0];assert.equal(final.right.back,1);assert.equal(final.left.tea,1);
+});
+test('自动名帖只改己方展示，不碰隐私、申请、茶、来信、互动时间及冷却',async()=>{
+  const a=device('cards-A'),b=device('cards-B'),c=device('cards-C');
+  const A=(await a.register(card)).code,B=(await b.register(card)).code,C=(await c.register(card)).code;
+  await a.invite(A,B,card,card);
+  await b.accept((await b.list(B))[0],card);
+  await a.note((await a.list(A))[0],A,card,'post','Y1-0-01.1');
+  await b.note((await b.list(B))[0],B,card,'tea');
+  await c.invite(C,A,card,card);
+  await a.privacy(A,false);
+  const old=(await a.self()).card,rows=await a.list(A);
+  const next={...old,name:'沧月',lv:24,sex:'female',sect:2};
+  const ref=doc(a.db,'pairs',A+'_'+B);
+  await denied(updateDoc(ref,{'left.card':next}));
+  await denied(updateDoc(ref,{'right.card':next}));
+  assert.equal(await a.syncCard(A,old,rows,{...next,open:true}),2);
+  assert.deepEqual((await a.self()).card,next);
+  await denied(c.find(A));
+  const fromB=(await b.list(B))[0],before=rows.find(q=>q.stage==='ok');
+  assert.deepEqual(fromB,{...before,left:{...before.left,card:next}});
+  assert.deepEqual((await c.list(C))[0],rows.find(q=>q.stage==='ask'));
+  await denied(a.note(fromB,A,next,'tea'));
+  await denied(updateDoc(ref,{'left.card':next,'left.tea':5}));
+  await denied(updateDoc(ref,{'right.card':next}));
+  const bNext={...card,name:'青山'};
+  await b.publish(B,bNext);
+  assert.equal(await b.syncCard(B,bNext,[fromB],bNext),1);
+  assert.deepEqual((await a.list(A)).find(q=>q.stage==='ok').right.card,bNext);
+  assert.equal(await a.syncCard(A,next,await a.list(A),next),0);
 });

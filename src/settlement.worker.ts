@@ -10,7 +10,7 @@ const scope=globalThis as unknown as {
   onmessage:(e:MessageEvent<Request>)=>void;
 };
 // Reuse the same versioned scripts as the foreground. postMessage clones the save.
-scope.importScripts('treasures.js?v=v20.183','temper.js?v=v20.183','stone-collection.js?v=v20.183','paths.js?v=v20.183','road.js?v=v20.183','dungeon.js?v=v20.183','bonds.js?v=v20.183','wild-combat.js?v=v20.183','wild.js?v=v20.183','furnace.js?v=v20.183','duo-training.js?v=v20.183','duo-atlas.js?v=v20.183','duo.js?v=v20.183','duo-stories.js?v=v20.183','duo-events.js?v=v20.183','caravan.js?v=v20.183','world.js?v=v20.183');
+scope.importScripts('treasures.js?v=v20.184','temper.js?v=v20.184','stone-collection.js?v=v20.184','paths.js?v=v20.184','road.js?v=v20.184','dungeon.js?v=v20.184','bonds.js?v=v20.184','wild-combat.js?v=v20.184','wild.js?v=v20.184','furnace.js?v=v20.184','duo-training.js?v=v20.184','duo-atlas.js?v=v20.184','duo.js?v=v20.184','duo-stories.js?v=v20.184','duo-events.js?v=v20.184','caravan.js?v=v20.184','world.js?v=v20.184');
 scope.onmessage=({data})=>{
   try {
     const {state,now,offline}=data;

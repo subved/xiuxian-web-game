@@ -144,10 +144,16 @@ service cloud.firestore {
           && d.reply in ['','thanks','won','again']
           && d.post is string && (d.post == '' || d.post.matches('Q1-[0-68]|Y1-[0-68](-([01][0-9]|20)[.][0-6]){1,4}'));
       }
+      // A profile refresh can change only the caller's card. It is not a message.
+      function ownSide(old,d,peer,c) {
+        return (d.diff(old).affectedKeys().hasOnly(['card'])
+          && d.card == getAfter(/databases/$(database)/documents/cards/$(c)).data)
+          || message(old,d,peer);
+      }
       function interact(old,d) {
         return me() == old.members[0]
-          ? (d.diff(old).affectedKeys().hasOnly(['left']) && message(old.left,d.left,old.right))
-          : (me() == old.members[1] && d.diff(old).affectedKeys().hasOnly(['right']) && message(old.right,d.right,old.left));
+          ? (d.diff(old).affectedKeys().hasOnly(['left']) && ownSide(old.left,d.left,old.right,old.members[0]))
+          : (me() == old.members[1] && d.diff(old).affectedKeys().hasOnly(['right']) && ownSide(old.right,d.right,old.left,old.members[1]));
       }
       allow get: if google() && me() in resource.data.members;
       allow list: if google() && request.query.limit <= 10 && me() in resource.data.members;

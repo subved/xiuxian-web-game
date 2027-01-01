@@ -97,3 +97,82 @@ test('求阵后登录可接着选收件人，原来暂停的云档不恢复同�
   assert.deepEqual(JSON.parse(storage[tag]),paused);
   assert.equal(svc.reads+svc.writes,0);
 });
+function known(auto,opts={}){
+  const s=team(),svc=fake(),storage={[key]:JSON.stringify(s)},tag=key+'.cloud.v1';
+  if(auto!==undefined)storage[tag]=JSON.stringify({uid:'first',created:s.created,rev:4,auto,...opts});
+  const remote={uid:'first',name:'账号一'};
+  svc.watch=fn=>{svc.auth=fn;fn(remote)};
+  svc.api.me={code:'PAAABBBB',card:{name:'青阳',sex:'female',lv:33,sect:2,open:false}};
+  svc.calls=[];
+  svc.api.syncCard=async(code,before,rows,after)=>{
+    svc.calls.push({code,before,after,count:rows.length});
+    return before.name===after.name&&before.lv===after.lv?0:2;
+  };
+  svc.head={revision:4,payload:JSON.stringify(s),history:[]};
+  svc.read=async()=>{svc.reads++;return svc.head};
+  svc.write=async(uid,base,payload)=>{
+    assert.equal(uid,'first');
+    if(base!==svc.head.revision)throw {code:'save/conflict'};
+    svc.writes++;
+    return svc.head={revision:base+1,payload,history:[svc.head.payload]};
+  };
+  return {svc,storage,tag,s,start:()=>ui(storage,undefined,0,svc)};
+}
+async function connect(p){
+  p.click('#nav-party');act(p,'open');act(p,'connect');await flush();
+}
+test('已有名帖登录自动发布当前本机字段，隐私保持关闭，刷新和重新打开不重复保存',async()=>{
+  for(const auto of [undefined,false,true]){
+    const {svc,storage,tag,s,start}=known(auto),p=start();
+    await flush();
+    assert.equal(svc.calls.length,0);
+    await connect(p);
+    assert.equal(svc.calls.length,1);
+    assert.deepEqual({...svc.calls[0].after},{name:s.name,sex:s.sex,lv:s.lv,sect:s.sect,open:false});
+    assert.match(text(p),/名帖已更新/);
+    if(auto){
+      assert.match(text(p),/游戏进度已同步/);
+      assert.equal(svc.writes,1);assert.equal(JSON.parse(storage[tag]).rev,5);
+      assert.equal(G.readSave(svc.head.payload).lv,80);
+    }else assert.equal(svc.writes+svc.reads,0);
+    p.click('[data-a="close"]');p.step(34000);
+    act(p,'open');act(p,'reload');await flush();
+    assert.equal(svc.calls.length,1);assert.equal(svc.writes,Number(!!auto));
+    assert.equal(svc.reads,Number(!!auto));
+    act(p,'settings');act(p,'publish');await flush();
+    assert.equal(svc.writes,Number(!!auto));
+  }
+});
+test('云档版本冲突、暂停或本机角色不匹配均不覆盖；只切换账号不发布新名帖',async()=>{
+  for(const variant of ['changed','stale','race']){
+    const {svc,start}=known(true,variant==='changed'?{created:0}:{});
+    if(variant==='stale')svc.head.revision=8;
+    const p=start();await flush();
+    if(variant==='race')svc.head.revision=9;
+    await connect(p);assert.equal(svc.writes,0);assert.equal(svc.calls.length,1);
+    if(variant==='changed')assert.equal(svc.reads,0);
+    else assert.match(text(p),/自动同步已暂停/);
+    svc.auth({uid:'second',name:'账号二'});await flush();
+    assert.equal(svc.calls.length,1);assert.doesNotMatch(text(p),/青阳|PAAA/);
+    p.step(320000);await flush();assert.equal(svc.writes,0);
+  }
+});
+test('登录等待读档后只保存一次，退出账号时丢弃排队的名帖和云档',async()=>{
+  for(const logout of [false,true]){
+    const {svc,start}=known(true);
+    let resolve;
+    svc.read=()=>new Promise(r=>{resolve=r});
+    const p=start();await flush();await connect(p);
+    assert.equal(svc.writes,0);
+    if(logout)svc.auth(null);
+    resolve(svc.head);await flush();
+    assert.equal(svc.writes,logout?0:1);assert.equal(svc.calls.length,logout?0:1);
+  }
+});
+test('更新名帖失败仍可浏览好友且不影响已启用的游戏存档',async()=>{
+  const {svc,start}=known(true);
+  svc.api.syncCard=async()=>{throw {code:'unavailable'}};
+  const p=start();await flush();await connect(p);
+  assert.match(text(p),/名帖同步未完成/);
+  assert.equal(svc.writes,1);act(p,'visit');assert.match(text(p),/拜访洞府/);
+});

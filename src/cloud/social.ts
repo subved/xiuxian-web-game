@@ -2,7 +2,7 @@
 // Each relationship occupies one document. Both slot counters move with it.
 import {
   collection, doc, getDoc, getDocs, increment, limit, query, serverTimestamp,
-  startAfter, where, writeBatch, setDoc, deleteDoc, runTransaction,
+  startAfter, where, writeBatch, updateDoc, setDoc, deleteDoc, runTransaction,
   type DocumentData, type Firestore, type QueryDocumentSnapshot, Timestamp
 } from 'firebase/firestore/lite';
 
@@ -12,6 +12,9 @@ type Pair={members:[string,string];stage:'ask'|'ok';left:Note;right:Note|null;cr
 const alphabet='ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 function handle(){
   return Array.from(crypto.getRandomValues(new Uint8Array(8)),n=>alphabet[n&31]).join('');
+}
+function sameRole(a:Card,b:Card){
+  return a.name===b.name&&a.sex===b.sex&&a.lv===b.lv&&a.sect===b.sect;
 }
 function side(card:Card){
   return {post:'',tea:0,back:0,reply:'',seq:0,at:serverTimestamp(),card};
@@ -84,6 +87,32 @@ export function socialStore(db:Firestore,uid:string,current:()=>string|undefined
     },
     async find(code:string){check();const s=await getDoc(card(code));check();return s.data() as Card|undefined},
     publish(code:string,data:Card){check();return setDoc(card(code),data)},
+    privacy(code:string,open:boolean){check();return updateDoc(card(code),{open})},
+    async syncCard(code:string,previous:Card,rows:Pair[],local:Card){
+      check();
+      const {name,sex,lv,sect}=local;
+      const role={name,sex,lv,sect},next={...role,open:previous.open};
+      const updateProfile=!sameRole(previous,next);
+      const stale: {row:Pair;field:'left'|'right'}[]=[];
+      for(const row of rows){
+        if(row.stage!=='ok'||!row.members.includes(code))continue;
+        const field=row.members[0]===code?'left':'right';
+        if(!sameRole(row[field]!.card,next))stale.push({row,field});
+      }
+      if(!updateProfile&&!stale.length)return 0;
+      // Reuse the loaded list. Leave room for the personal card and rule reads.
+      // A later login can repair an interrupted batch even if the profile is current.
+      for(let i=0;i===0||i<stale.length;i+=8){
+        check();
+        const batch=writeBatch(db);
+        if(i===0&&updateProfile)batch.update(card(code),role);
+        for(const {row,field} of stale.slice(i,i+8)){
+          batch.update(pair(...row.members),{[field+'.card']:next});
+        }
+        await batch.commit();check();
+      }
+      return stale.length+Number(updateProfile);
+    },
     list:page,
     invite(me:string,other:string,mine:Card,theirs:Card){return change(me,other,'ask',mine,theirs)},
     accept(row:Pair,mine:Card){return change(...row.members,'ok',mine,undefined,undefined,row)},
@@ -115,8 +144,11 @@ export function socialStore(db:Firestore,uid:string,current:()=>string|undefined
         check();
         if(!live||!live.created.isEqual(row.created)||live[field]?.seq!==prev.seq)
           throw Object.assign(Error('过期'),{code:'social/stale'});
-        tx.update(ref,{[field]:next});
-        return {...live,[field]:{...next,at:Timestamp.now()}};
+        // A friend login on a different device may have updated only the card.
+        // Keep that update even if this view still has the previous card.
+        const change={...next,card:live[field]!.card};
+        tx.update(ref,{[field]:change});
+        return {...live,[field]:{...change,at:Timestamp.now()}};
       });
     }
   };

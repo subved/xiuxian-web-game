@@ -453,6 +453,9 @@ window.YunGuide=function({G,s,n},topic,reading=true){
 
 // Newest first. Keep these player-facing notes in the client pack, outside the save and the launch script.
 window.YunGuide.releases=[
+  ['20.184','登录更新名帖',
+    '登录玩家好友时自动更新本机角色的名帖。好友刷新列表就能看到，不必先奉茶或传阵。',
+    '本机已开启云存档自动同步时，登录好友也会保存进度。未开启或已暂停时保持原设置，进度冲突时不会覆盖云端。'],
   ['20.183','坊市取消每日兑换限额',
     '各境界都可以随时出售余料，每 10 份换取的灵石数量不变。今天已兑满的道友也可继续出售。'],
   ['20.182','玩家好友 · 飞鹤传阵',

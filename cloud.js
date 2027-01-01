@@ -2,7 +2,7 @@
 (function(root){
 'use strict';
 const every=5*60*1000, retry=60*1000;
-const sdk=()=>import(new URL('cloud-firebase.js?v=20.182',document.baseURI).href);
+const sdk=()=>import(new URL('cloud-firebase.js?v=20.184',document.baseURI).href);
 const errors={
   'auth/popup-closed-by-user':'已取消 Google 登录，本机进度不变。',
   'auth/cancelled-popup-request':'已取消 Google 登录。',
@@ -24,7 +24,7 @@ const errors={
 function fail(code){throw Object.assign(new Error(code),{code})}
 function create({G,read,key,popup,visible,btn,safe,notify,ready,apply,load=sdk,storage}){
   const tag=key+'.cloud.v1',backup=key+'.beforeCloud';
-  let socialObserver,authKnown=false;
+  let socialObserver,authKnown=false,inFlight;
   let user=null,client,loading=false,busy=false,epoch=0,cloud,notice='',warning=false;
   let mode='main',slot=0,linked,conflict=false,milestone=false,next=Date.now()+every;
   function local(){return storage||root.localStorage}
@@ -110,7 +110,9 @@ function create({G,read,key,popup,visible,btn,safe,notify,ready,apply,load=sdk,s
     if(busy)return;
     busy=true;setNotice();render();
     const token=epoch;
-    try{await fn(token)}
+    let done;
+    inFlight=new Promise(resolve=>{done=resolve});
+    try{return await fn(token)}
     catch(e){
       if(active(token)){
         report(e);next=Date.now()+retry;
@@ -120,7 +122,7 @@ function create({G,read,key,popup,visible,btn,safe,notify,ready,apply,load=sdk,s
           if(active(token)&&!visible())notify('云端有新进度，自动同步已暂停');
         }
       }
-    }finally{if(active(token)){busy=false;render()}}
+    }finally{done();if(active(token)){busy=false;render()}}
   }
   async function fetchHead(token){
     const result=await client.read(user.uid);
@@ -139,9 +141,9 @@ function create({G,read,key,popup,visible,btn,safe,notify,ready,apply,load=sdk,s
     epoch++;busy=false;loading=false;user=account;cloud=undefined;conflict=false;slot=0;mode='main';setNotice();
     if(linked&&linked.uid!==account?.uid)link(null);
     authKnown=true;
-    socialObserver?.(account);
     if(user&&(visible()||automatic()))refresh();
     else render();
+    socialObserver?.(account);
   }
   async function init(){
     if(client||loading)return;
@@ -167,6 +169,26 @@ function create({G,read,key,popup,visible,btn,safe,notify,ready,apply,load=sdk,s
     if(!bind(result.revision))setNotice('上传成功，浏览器未保存同步设置。',true);
     else setNotice('已上传至云端 · 第 '+result.revision+' 版');
     if(manual&&!visible())notify('云端存档已更新');
+    return true;
+  }
+  // Explicit friend sign-in only. Never associate a new account or adopt the
+  // remote revision as the base for a write. Share any concurrent checkpoint.
+  async function saveOnLogin(uid,owner){
+    const eligible=()=>user?.uid===uid&&read()===owner&&paired()&&linked.auto===true;
+    if(!eligible())return '';
+    const token=epoch,rev=linked.rev;
+    if(busy)await inFlight;
+    if(!active(token)||!eligible())return '';
+    if(conflict)return '云端有其他进度，自动同步已暂停';
+    if(linked.rev!==rev)return '游戏进度已同步';
+    if(busy||!ready()||visible()||root.navigator?.onLine===false){
+      milestone=true;
+      return '云存档等待同步';
+    }
+    milestone=false;
+    const saved=await task(t=>put(t,rev,false));
+    if(!active(token))return '';
+    return saved?'游戏进度已同步':conflict?'云端有其他进度，自动同步已暂停':'云档同步未完成，本机进度保留';
   }
   async function receive(token,undo){
     if(!undo){
@@ -233,7 +255,7 @@ function create({G,read,key,popup,visible,btn,safe,notify,ready,apply,load=sdk,s
     task(token=>put(token,base,false));
   }
   if(linked?.auto&&linked.created===read().created&&read().sex)init();
-  // Share only the auth session. Social callers cannot bind, upload or restore a save.
+  // Social can request a checkpoint only on an existing automatic binding.
   const social={
     connect(fn){
       socialObserver=fn;
@@ -242,7 +264,7 @@ function create({G,read,key,popup,visible,btn,safe,notify,ready,apply,load=sdk,s
     },
     login:()=>client.login(),logout:()=>client.logout(),
     store:uid=>client.social(uid),
-    sync:()=>automatic()
+    saveOnLogin,sync:()=>automatic()
   };
   return {handle,saved,status,unlink,social,get busy(){return busy||loading}};
 }

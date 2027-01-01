@@ -68,7 +68,7 @@ function adopt(G,state,preview,save){
 function create({G,read,auth,popup,close,btn,safe,notify,save,visible,wallPending,refresh}){
   const B=G.Bonds;
   let screen='home',status='idle',uid='',account='',store,self,rows=[],stamp=0,token=0,working=false;
-  let resume;
+  let resume,connecting=false;
   let tab=0,page=0,focus='',found,query='',blocked=[],post='',incoming='',preview,source='',note='',boss=8;
   const my=()=>self?.code,side=r=>r.members[0]===my()?r.left:r.right;
   const theirs=r=>r.members[0]===my()?r.right:r.left;
@@ -96,14 +96,15 @@ function create({G,read,auth,popup,close,btn,safe,notify,save,visible,wallPendin
     return '<div class="plPaper"><b>'+title(p.boss)+' · '+(p.seek?'求阵':'阵笺')+'</b>'+
       (p.seek?hint('想请道友指点此战的布阵。'):p.members.map(([id,k])=>'<div><span>'+B.roster[id].name+'</span><span>'+B.strategies[k]+'</span></div>').join(''))+'</div>';
   }
+  const loginHint=()=>hint('已开通好友时，登录会用本机角色更新名帖。只有本机已开启云存档自动同步时才会同时保存进度。');
   function landing(){
     if(!auth)return hint('本地版可使用离线阵码。登录好友请打开正式版。');
     if(status==='load')return hint('正在连接仙籍…');
-    if(status==='error')return bar(action('connect','重新连接',0,true));
+    if(status==='error')return loginHint()+bar(action('connect','重新连接',0,true));
     if(status==='idle'||!uid)return '<div class="plScene"><b>飞鹤传阵</b><p>互访洞府，和好友一起参详世界首领的破阵之法。</p></div>'+
-      hint('只登录好友不会上传存档，也不会开启云存档同步。')+
+      loginHint()+
       bar(status==='idle'?action('connect','连接好友',0,true):action('login','使用 Google 登录',0,true));
-    if(!self)return '<b>确认我的名帖</b>'+card(info(read()))+hint('账号 '+safe(account)+'。好友码可查到上面这张名帖。可在隐私设置关闭申请。')+
+    if(!self)return '<b>确认我的名帖</b>'+card(info(read()))+hint('账号 '+safe(account)+'。开通后，好友码可查到这张名帖。以后登录好友会自动更新，可关闭搜索与申请。')+
       hint(auth.sync()?'现有云存档自动同步保持开启。':'当前未开启自动同步。开通好友不会上传存档。')+
       bar(action('register','开通玩家好友',0,true),action('logout','退出登录'));
     return '';
@@ -126,7 +127,7 @@ function create({G,read,auth,popup,close,btn,safe,notify,save,visible,wallPendin
       return card(c,rowText(r),action(pick?'pick':'visit',pick?'选择':pending(r)?'处理':'拜访',i));
     }).join('')||hint(pick?'暂无好友，可先复制阵码。':tab?'暂时没有申请。':'把好友码分享给朋友，或输入对方的好友码。');
     if(count>1)body+=bar(action('prev','上一页',0,false,!page),'<span>'+(page+1)+' / '+count+'</span>',action('next','下一页',0,false,page===count-1));
-    if(!pick)body+=hint('显示上次来往的名帖。手动刷新可查看新消息。');
+    if(!pick)body+=hint('刷新可查看好友最新名帖和来信。');
     return body;
   }
   function detail(r){
@@ -148,7 +149,7 @@ function create({G,read,auth,popup,close,btn,safe,notify,save,visible,wallPendin
     const c=self.card,local=info(read());
     return card(c,'好友码 '+full(my()))+hint('已登录 '+safe(account)+'。退出会同时退出本设备的 Google 云档账号，保留本机进度。')+
       hint(auth.sync()?'云存档自动同步已开启，暂停请去设置与存档。':'云存档自动同步未开启。')+
-      '<h4>当前角色</h4>'+card(local)+hint('更新后，搜索将显示新名帖。好友会在下次来往时看到更新。')+
+      '<h4>当前角色</h4>'+card(local)+hint('登录好友时自动更新名帖，也可以现在更新。好友刷新列表后可见。')+
       bar(action('publish','确认更新名帖',0,true),action('privacy',c.open?'关闭搜索与申请':'允许搜索与申请'))+
       bar(action('blocks','黑名单'),action('logout','退出登录'),returnBtn());
   }
@@ -159,7 +160,7 @@ function create({G,read,auth,popup,close,btn,safe,notify,save,visible,wallPendin
       bar(action('army','用当前阵容'),action('ask','改为求阵'))+
       (p?planText(post)+hint('只包含首领、道友和战术，不含战力与奖励。')+codeLine(post,'复制阵码'):'请先在组队中安排至少一名道友。')+
       (p&&self?(recipient&&!pending(recipient)?bar(action('deliver','寄给'+safe(theirs(recipient).card.name),0,true),action('choose','另选好友')):
-        bar(action('choose','选择好友',0,true))):p&&auth?bar(action('connectDraft','连接好友寄出',0,true)):'')+bar(returnBtn());
+        bar(action('choose','选择好友',0,true))):p&&auth?loginHint()+bar(action('connectDraft','连接好友寄出',0,true)):'')+bar(returnBtn());
   }
   function review(){
     const p=decode(B,incoming);
@@ -229,13 +230,31 @@ function create({G,read,auth,popup,close,btn,safe,notify,save,visible,wallPendin
       note=error(e);
     }finally{if(t===token){working=false;render()}}
   }
-  function reload(force=false){
+  async function publishRole(api,profile,list,local){
+    const c={...info(local),open:profile.card.open};
+    const writes=await api.syncCard(profile.code,profile.card,list,c);
+    if(!writes)return '';
+    profile.card=c;
+    for(const r of list){
+      if(!pending(r))(r.members[0]===profile.code?r.left:r.right).card=c;
+    }
+    return '名帖已更新';
+  }
+  function reload(force=false,login=false){
     if(!uid||!store)return;
     if(force&&self&&Date.now()-stamp<30000)return notify('刚刚已刷新，30 秒后可再试。');
-    const api=store,t=token;
+    const api=store,t=token,owner=read();
     return run(async()=>{
-      const profile=await api.self();
+      const [profile,saved]=await Promise.all([api.self(),login?auth.saveOnLogin(uid,owner):'']);
+      if(t!==token)return;
       const list=profile?await api.list(profile.code):[];
+      if(t!==token)return;
+      const messages=[saved];
+      if(force)messages.push('好友列表已更新');
+      if(profile&&login&&read()===owner){
+        try{messages.push(await publishRole(api,profile,list,owner))}
+        catch{messages.push('名帖同步未完成，请刷新列表后在「我的名帖」重试')}
+      }
       if(t!==token)return;
       // Let server time decide whether it is safe to free both slots.
       const removed=new Set();
@@ -247,7 +266,7 @@ function create({G,read,auth,popup,close,btn,safe,notify,save,visible,wallPendin
       return ()=>{
         self=profile;rows=list.filter(r=>!removed.has(r));
         rows.sort((a,b)=>Math.max(clock(b.left.at),clock(b.right?.at))-Math.max(clock(a.left.at),clock(a.right?.at)));
-        stamp=Date.now();status='ready';afterLogin(force?'好友列表已更新':'');
+        stamp=Date.now();status='ready';afterLogin(messages.filter(Boolean).join(' · '));
       };
     });
   }
@@ -263,12 +282,13 @@ function create({G,read,auth,popup,close,btn,safe,notify,save,visible,wallPendin
   }
   function session(user,problem){
     if(uid&&uid!==user?.uid||!visible())resume=null;
-    reset();screen='home';
+    const login=connecting&&visible();
+    connecting=false;reset();screen='home';
     if(problem){status='error';note=problem}
     else if(!user)status='ready';
-    else{
+    else if(login){
       uid=user.uid;account=user.name;status='ready';store=auth.store(uid);
-      if(visible())return reload();
+      return reload(false,true);
     }
     render();
   }
@@ -323,8 +343,11 @@ function create({G,read,auth,popup,close,btn,safe,notify,save,visible,wallPendin
     switch(k){
       case 'home':return home();
       case 'connectDraft':resume={post,boss,owner:s};
-      case 'connect':status='load';show('home');return auth.connect(session);
-      case 'login':return run(()=>auth.login().then(()=>undefined));
+      case 'connect':connecting=true;status='load';show('home');return auth.connect(session);
+      case 'login':return run(async()=>{
+        connecting=true;
+        try{await auth.login()}catch(e){connecting=false;throw e}
+      });
       case 'logout':return run(()=>auth.logout().then(()=>undefined));
       case 'register':return run(async()=>{
         const profile=await store.register(info(s));
@@ -357,10 +380,15 @@ function create({G,read,auth,popup,close,btn,safe,notify,save,visible,wallPendin
       case 'detail':return show('detail');
       case 'remove':if(r)return change(()=>store.remove(r,source==='ban'?my():undefined),'已解除关系');break;
       case 'settings':return show('settings');
-      case 'privacy':case 'publish':{
-        const c=k==='privacy'?{...self.card,open:!self.card.open}:{...info(s),open:self.card.open};
-        return run(async()=>{await store.publish(my(),c);return ()=>{self.card=c;show('settings','设置已保存')}});
-      }
+      case 'privacy':return run(async()=>{
+        const open=!self.card.open;
+        await store.privacy(my(),open);
+        return ()=>{self.card={...self.card,open};show('settings','设置已保存')};
+      });
+      case 'publish':return run(async()=>{
+        const msg=await publishRole(store,self,rows,s);
+        return ()=>show('settings',msg||'名帖已是最新');
+      });
       case 'blocks':return run(async()=>{const list=await store.blocked(my());return ()=>{blocked=list;show('blocks')}});
       case 'unblock':return run(async()=>{await store.unblock(my(),blocked[i]);return ()=>{blocked.splice(i,1);show('blocks','已解除屏蔽')}});
       case 'thanks':case 'won':case 'again':return send('reply',k);
