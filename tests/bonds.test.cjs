@@ -149,10 +149,11 @@ test('旧版会遁走的速攻阵容照常战至击败，半血绝招只放一�
   }
 });
 test('胜负和首胜奖励一次结算，所有首领均可击败，战报和阵容可恢复',()=>{
-  for(let i=0;i<7;i++){
+  // Check both tiers. +12 still wins every fight, but the fourth boss
+  // now needs more damage to qualify for the highest personal reward.
+  for(const forge of [12,20])for(let i=0;i<7;i++){
     let s=require('./endgame.cjs').endgame(1);s.active.push(12);
-    // Use the marks earned by the current +12 set for the full reward tier.
-    for(const g of s.equip)g.mark=G.Temper.markAt(g.forge);
+    for(const g of s.equip){g.forge=forge;g.mark=G.Temper.markAt(forge)}
     // Late bosses punish the old all-purpose lineup. Keep first-clear and
     // replay assertions on a team that can actually complete this encounter.
     for(const id of (i>=5?[0,2,7,9]:[0,2,5,6])){
@@ -164,11 +165,12 @@ test('胜负和首胜奖励一次结算，所有首领均可击败，战报和�
     for(let t=0;t<s.bonds.raid.cap&&!s.bonds.raid.status;t++){
       assert.ok(B.turn(G,s));s=restore(s);
     }
-    const b=s.bonds,m=b.raid;assert.equal(m.status,1);assert.equal(m.earned,4);assert.ok(m.first);
-    assert.equal(b.medals,15+8*i);assert.ok(m.team.some(u=>u.dealt>0));
+    const b=s.bonds,m=b.raid;assert.equal(m.status,1);assert.equal(m.earned,forge===12&&i===3?3:4);assert.ok(m.first);
+    const repeat=2*(1+Math.floor(m.teamDamage*4*(i+1)/m.max));
+    assert.equal(b.medals,repeat+5);assert.ok(m.team.some(u=>u.dealt>0));
     assert.equal(B.turn(G,s),false);assert.equal(completeRaid(s),false);
     const medals=b.medals;b.raid=null;assert.ok(B.begin(G,s,0,i));completeRaid(s);
-    assert.ok(!b.raid.first);assert.equal(b.medals,medals+10+8*i);
+    assert.ok(!b.raid.first);assert.equal(b.medals,medals+repeat);
   }
   const bare=team(80);assert.ok(B.begin(G,bare,0,6));while(B.turn(G,bare)){}
   assert.equal(bare.bonds.raid.status,2);

@@ -59,7 +59,7 @@
     {name:'乾坤戒',skill:'两仪',effect:'普攻与主动法术的直伤 +8%'}
   ];
   const starRelic=Object.freeze({name:'七曜星辰戒',skill:'星轨',slot:3,zone:1,type:5,days:14,
-    effect:'每场战斗从头计数，每出手 3 次，本次直伤 +20%，回复最大气血的 2%。基础攻击至少为已通关最高秘境中乾坤戒初始攻击的 75%。'});
+    effect:'每场战斗从头计数，每出手 3 次，本次直伤 +20%，回复最大气血的 2%。'});
   const dropOdds={mob:100000*rewardDivisor,boss:10000*rewardDivisor};
   const tiers=[
     {name:'普通',hp:1,atk:1,drop:1,bossGear:.06},
@@ -601,26 +601,20 @@
     gain(s,instant(s,breath.seconds));return '';
   }
   const baseValues=[8.5,4,48,5.5];
-  const relicValue=(z,slot)=>Math.round(baseValues[slot]*zones[z].scale*3.4);
-  // The star ring's source is fixed for inscriptions. A later clear raises
-  // only its minimum base attack, before the forge bonus.
-  function starFloor(s){
-    for(let z=zones.length-1;z>=0;z--)if(s.clears[z]&&s.lv>=zones[z].lv)return relicValue(z,starRelic.slot)*.75;
-    return 0;
+  // All divine items in a slot share one unrounded base. The two growth
+  // steps occur at 筑基三重 and 金丹三重, regardless of the source or clears.
+  function relicBase(lv,slot){
+    const percent=lv<11?75:lv<20?85:95;
+    return baseValues[slot]*3.4*Road.rankPower(lv)*percent/100;
   }
+  // Stored values are acquisition records only. Pre-20.176 star rings
+  // always recorded 49, newer ones record their attack when claimed.
+  const starValues=new Set([49]);
+  for(let lv=9;lv<=MAX;lv++)starValues.add(Math.round(relicBase(lv,starRelic.slot)));
   function boost(s,it,level){
     if(!it)return 0;
-    let value=it.value;
-    if(divine(it)){
-      const power=Road.rankPower(s.lv);
-      value=Math.max(value,baseValues[it.slot]*3.4*power,it.star?starFloor(s):0);
-      // Apply the same reduction to a drop and its growth floor. Never rewrite
-      // the saved roll. Outgrown early finds catch up as the floor rises.
-      if(!it.star&&it.hunt==null&&it.zone<2){
-        const scale=Math.max(zones[it.zone].scale,power);
-        value*=scale<zones[1].scale ? .8 : scale<zones[2].scale ? .9 : 1;
-      }
-    }else value*=1-([.69,.35,.17][it.zone]||0)*(1-.12*it.q);
+    const value=divine(it)?relicBase(s.lv,it.slot)
+      :it.value*(1-([.69,.35,.17][it.zone]||0)*(1-.12*it.q));
     return Math.max(1,Math.round(value*Temper.factor(level??it.forge??0)));
   }
   function stats(s,equipment=s.equip) {
@@ -727,7 +721,7 @@
     return {id:s.uid++,slot,zone:z,q:quality,value,mods:rollMods(quality,rng),forge:0,locked:false};
   }
   function makeRelic(s,z,slot,rng=Math.random,star=false){
-    const value=relicValue(z,slot);
+    const value=Math.round(relicBase(s.lv??0,slot));
     return {id:s.uid++,slot,zone:z,q:5,value,mods:rollMods(5,rng,[],[],star),forge:0,locked:true};
   }
   function huntRelic(s,i,rng=Math.random){
@@ -2061,7 +2055,7 @@
     if(g.legacyAttune!==undefined&&(g.legacyAttune!==true||(g.mark||0)>=3))return false;
     const [count,min,max]=rolls[g.q];
     if(!Array.isArray(g.mods)||g.mods.length!==count||!X.validGear(g)||(!g.locked&&g.pins?.length))return false;
-    if(g.star&&g.value!==relicValue(g.zone,g.slot))return false;
+    if(g.star&&!starValues.has(g.value))return false;
     const seen=new Set();
     for(const mod of g.mods){
       if(!Array.isArray(mod)||mod.length!==2)return false;
@@ -2649,7 +2643,7 @@
     swapArts,artSet,artSets,useArtSet,disciplines,artsHelp,duo,duos,sameSchool,partyArts,raidGuard,raidCast,schoolArts,elementOf,resonance,studyLock,tiers,gearRates,pillRates,bossGearRate,mutations,tactics,aura,marshRecovery,rageBonus,recommended,
     roots,grades,affixes,relics,dropOdds,divine,divineCount,rollFate,reroll,refineFate,replaceFate,chooseFate,fateCost,aptitude,bonuses,score,rollRelic,toggleLock,unequip,
     realm,atGate,gates,requirements,breakthrough,chooseRole,startTrial,foe,isBoss,elite,nodeType,special,
-    X,Temper,inheritQuote,inheritEquip,startTower,startVow,moveFor,monsterSkills,makeGear,makeRelic,huntRelic,starRelic,starFloor,starOwned,starReady,claimStarRelic,relicInfo,rollMods,modCeiling,clampLife,
+    X,Temper,inheritQuote,inheritEquip,startTower,startVow,moveFor,monsterSkills,makeGear,makeRelic,huntRelic,starRelic,starOwned,starReady,claimStarRelic,relicInfo,rollMods,modCeiling,clampLife,
     fresh,restore,packSave,readSave,syncSavedClock,rate,forecast,practiceStop,instant,breath,log,gain,ascend,breathe,boost,stats,skillFactor,spellHealFactor,spellPreview,price,
     forgeCosts,ironCosts,forgeIron,insightCost,forgeRates,forgePity,forgeChance,forgePrice,itemForgePrice,gearById,forgeItem,sellPrice,item,itemName,isBetter,keep,equip,
     canSwapGear,gearPreview,gearAdvice,bestSet,equipAll,recycleList,recycle,previewRecycle,confirmRecycle,forge,craftQuote,craft,consume,doseLimit,reserveDose,returnDoses,join,learn,toggleSkill,claim,lock,monster,start,finish,beat,assist,advance,

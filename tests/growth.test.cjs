@@ -100,9 +100,11 @@ test('四类养成都已投入时，五宗都能在炼虚以后的正常强度�
     const s=loadout(6,school,1,0,'farmed');assert.equal(fight(s,6,0,1).win,1);
   }
   const wins=[];
-  // Sample more distinct combat seeds for the low win rate of legacy +12 gear.
+  // Use all three available arts and the marks earned at +12.
   for(let i=1;i<=240;i++){
-    const r=fight(endgame(i),9,3,i);assert.equal(r.stalled,0);wins.push(r.win);
+    const s=endgame(i);s.active.push(12);
+    for(const g of s.equip)g.mark=G.Temper.markAt(g.forge);
+    const r=fight(s,9,3,i);assert.equal(r.stalled,0);wins.push(r.win);
   }
   assert.ok(wins.includes(1)&&wins.includes(0));
 });

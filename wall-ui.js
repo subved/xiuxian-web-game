@@ -63,15 +63,14 @@ window.YunWallUI=function({G,raidShell,read,btn,notify,safe,n,save,fxPrefs,wallA
   }
   const passes=B.wallGates,arrays=B.wallArrays,blades=B.wallBlades;
   const arrayRules=['十剑齐发，直取妖帅','五剑结幕，抵挡本轮城伤','五剑横扫，追击残兵与冲城兽'];
-  const passLevel=i=>G.zones[i+3].lv;
-  const realm=i=>G.rank(passLevel(i));
+  const realm=i=>G.rank(B.wallLevels[i]);
   const gearHint=i=>'四件神装 +'+B.wallForge[i]+(i===passes.length-1?' · 锋锐':'');
   const owned=(w,i)=>i===7?w.slain===127:i<w.cleared;
   const passRecord=(w,i)=>w.slain&(1<<i)?'斩帅':i<w.cleared?'守成':i===w.open?'待守':'未开';
   const scoreTitle=w=>w.gateBest>=0?passes[w.gateBest]+' · ':'';
   function rules(w){
     return `<details class="wcBook"><summary>本关奖励与已领明细</summary>
-      <p>推荐神装 · ${G.zones[w.gate+3].name}　援军 · ${safe(w.aid)||'巡关剑士'}</p>
+      <p>神装来源不限　援军 · ${safe(w.aid)||'巡关剑士'}</p>
       <table><caption>${passes[w.gate]} · 每周累计奖励</caption><thead><tr><th>战果</th>${resources.map(x=>'<th>'+x+'</th>').join('')}</tr></thead>
       <tbody>${ranks.slice(1).map((k,i)=>`<tr><td>${k}</td>${B.wallPrize(w.gate,i+1).map(v=>'<td>'+v+'</td>').join('')}</tr>`).join('')}
       <tr><th>本周已领</th>${w.weekLoot.map(v=>'<td>'+v+'</td>').join('')}</tr></tbody></table>

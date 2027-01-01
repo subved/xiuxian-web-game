@@ -470,7 +470,7 @@ function nextRankHint(gate){
 let gearHint;
 function equipmentAdvice(indicatorOnly=false){
   const x=s.paths,pet=x.pets[x.companion];
-  const key=[s.uid,s.lv,s.sect,s.bag.length,s.vault.length,G.starFloor(s),X.attackPill(s),X.defensePill(s),
+  const key=[s.uid,s.lv,s.sect,s.bag.length,s.vault.length,X.attackPill(s),X.defensePill(s),
     x.companion,pet?.lv,pet?.evo,pet?.wild?.spell,x.artifact,x.artLv,x.style,x.artifact===3?Math.min(1000,x.deeds[3]):0,
     x.spirits[x.artifact],x.relicBook.forms[x.artifact],...x.relicBook.shadows,
     x.mastery[x.style],...s.active.map(id=>id*10+s.known[id])].join('/');
@@ -1912,7 +1912,7 @@ function relicGuide(){
   const star=G.starRelic,h=s.bonds?.hunts;
   const status=G.starOwned(s)?'已领取':G.starReady(s)?'可领取':Math.min(star.days,h?.days||0)+' / '+star.days+' 天';
   popup('神装图鉴',`<div class="bar"><strong class="gold">神藏收集 · ${found} / ${G.relics.length+X.bossGear.length+1}</strong>${btn('vault','查看神藏 ›','link')}</div>
-    <p class="relicIntro">所有神装均为散件，不计入秘境套装。每件有五条高阶词条和一种专属神通，基础属性随境界成长。同部位只能穿一件，换下后神通失效，装备回到神藏并永久锁定。</p>
+    <p class="relicIntro">所有神装均为散件，不计入秘境套装。每件有五条高阶词条和一种专属神通，基础主属性只随主角境界和重数成长，强化另算。同部位只能穿一件，换下后神通失效，装备回到神藏并永久锁定。</p>
     <div class="relicJump">${['基础四件','首领八件','七宿一件'].map((v,j)=>btn('relicJump',v,'btn smallbtn',j)).join('')}</div>
     <h4 class="jSection relicAnchor">基础神装 · 秘境掉落</h4>
     <div class="relics">${G.relics.map((r,i)=>{
@@ -2163,11 +2163,11 @@ function detail(id){
     <small>${worn?'已穿戴 · ':''}强化 +${level} · 评分 ${n(score)}${myth?' · 神藏 · '+source:worn?'':' · '+G.zones[g.zone].name}</small></div>
     ${myth?'':btn('lockGear',ico('lock')+(g.locked?'解锁':'锁定'),'link',id)}</div>
     <div class="gearMain"><strong>${G.props[i]} +${n(G.boost(s,g))}</strong>
+      ${myth?`<small>${G.rank(s.lv)} · 基础${G.props[i]} +${n(G.boost(s,g,0))}</small>`:''}
       ${worn?`<small>强化 +${G.Temper.bonus(level)}%</small>`:`<small>换装战力 <b class="${delta>=0?'jade':'red'}">${delta>0?'+':''}${n(delta)}</b>${change?' · 修为 '+paceText(change,true):''}</small>`}</div>
     ${worn?'':'<div class="actions gearSwap">'+wear+'</div>'}
     ${forgePanel(g)}
     ${myth?`<div class="divineSkill"><strong>神通 · ${myth.skill}</strong><p>${myth.effect}</p><small>面板战力不能完全反映神通效果。卸下后收入神藏，神通随之失效。</small></div>`:''}
-    ${g.star&&G.starFloor(s)?`<p class="jNote">秘境通关保底攻击 +${n(Math.round(G.starFloor(s)))}，与境界成长取较高值，再计算强化和灵纹。</p>`:''}
     <div class="bar washPreview">
       <div><strong>装备词条</strong><small>需 ${X.washCost(g)} 洗髓砂</small></div>
       ${washEntry(g,'洗练词条')}

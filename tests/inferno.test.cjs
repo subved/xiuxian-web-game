@@ -163,7 +163,15 @@ test('机制读档拒绝伪造的层数、跨首领字段、无来源的抵雷�
 });
 test('十张图从入口到首领连续两轮，每个首领回合读档都不改变事件与结算',()=>{
   for(let z=0;z<10;z++){
-    const s=dungeon(z),b=s.run;
+    // Enter after three more ranks so both runs reach the actual boss.
+    const s=local(z,7);s.lv=Math.min(G.MAX,s.lv+3);
+    s.repeat=true;s.auto=false;s.paths.depths[z]=3;
+    for(const g of s.equip){
+      g.forge=z===9?20:z+4;
+      g.mark=G.Temper.markAt(g.forge)||undefined;
+    }
+    assert.equal(G.start(s,z,3),'');
+    const b=s.run;
     let rounds=0,sign=false;
     for(let k=0;k<2000&&rounds<2;k++){
       const snapshot=G.isBoss(b)?read(s):null;

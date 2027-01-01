@@ -202,8 +202,8 @@ test('高关守成与低关斩帅分别补最高差额，新周可直守已开�
 test('三阵随战局发动，实际截杀和战场贡献逐项对得上，战中锁定配置',()=>{
   for(const array of [0,1,2]){
     const s=party();levels(s,24,2,2);
-    s.lv=21;s.clears[3]=1;
-    s.equip=G.slots.map((_,slot)=>G.makeRelic(s,3,slot,()=>.4));
+    s.lv=24;s.clears[3]=1;
+    s.equip=G.slots.map((_,slot)=>({...G.makeRelic(s,3,slot,()=>.4),forge:7,mark:G.Temper.markAt(7)}));
     assert.ok(B.wallRoute(s,0,array,-1,1));
     assert.ok(B.wallStart(G,s,1,[0,1],true));assert.equal(B.wallRoute(s,0,0,-1,0),false);
     const r=load(s).bonds.wall.report;

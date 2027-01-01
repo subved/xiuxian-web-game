@@ -50,8 +50,10 @@ test('四档逐级加压，普通短奇遇及炼狱十站与旧战斗逐帧相�
 });
 test('太初雷狱 · 神装队能胜四类炼狱奇遇并看到关键招式，装备不足仍可能失败',()=>{
   const s=ready(endgame(5),20,80,10);
-  // The shared legacy fixture has +12 equipment with earth marks. Current +12 unlocks sky marks.
+  // Compare a +12 trial with the +20 build used for the full run and replays.
   for(const g of s.equip)g.mark=G.Temper.markAt(g.forge);
+  for(const kind of kinds)assert.equal(trial(s,9,3,kind).win,kind!=='mutant',kind);
+  for(const g of s.equip){g.forge=20;g.mark=G.Temper.markAt(g.forge)}
   assert.equal(G.start(s,9,3),'');
   const run=structuredClone(s.run);
   for(const [kind,signature] of [['hunt','穿林突袭'],['surge','群妖齐啸'],['mutant','天雷贯鼓'],['grotto','泉涌']]){

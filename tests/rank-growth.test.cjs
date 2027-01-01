@@ -14,8 +14,8 @@ test('九境共用九重档位，主角基础属性和四种神装只在最终�
     const {atk,def,hp,critDmg}=G.stats(s);
     assert.deepEqual([atk,def,hp,critDmg],[round(22*b),round(5*b),round(175*b),150],G.rank(lv));
     items.forEach((it,i)=>{
-      const scale=b<2.6 ? .8 : b<6.1 ? .9 : 1;
-      const expected=round(Math.max(it.value,[8.5,4,48,5.5][i]*3.4*b)*scale);
+      const pct=lv<11?75:lv<20?85:95;
+      const expected=round([8.5,4,48,5.5][i]*3.4*b*pct/100);
       assert.equal(G.boost(s,it),expected,G.rank(lv)+' '+G.slots[i]);
     });
     if(lv)assert.ok(R.rankPower(lv)>R.rankPower(lv-1));
@@ -74,22 +74,36 @@ test('12 种毒击按90%攻击加2%气血，老战斗继续用88%，其余招式
   }
 });
 
-test('仅前两图基础神装折减，成长追平，不改存档原值、词条、神通或强化倍率',()=>{
-  const s=role(5),roll=()=>.5;
-  const bamboo=G.makeRelic(s,0,0,roll),moon=G.makeRelic(s,1,0,roll);
-  const red=G.makeRelic(s,2,0,roll),wolf=G.huntRelic(s,0,roll);
-  const star={...G.makeRelic(s,1,3,roll,true),star:true};
-  const old=structuredClone([bamboo,moon,red,wolf,star]);
-  assert.deepEqual([bamboo,moon,red,wolf,star].map(g=>G.boost(s,g)),[36,68,176,176,49]);
-  for(const lv of [0,5,12,21,80]){
+test('十处秘境、八件首领神装和星戒在九境各重同部位同主属性，强化始终最后计算',()=>{
+  const s=role(0),roll=()=>.5;
+  const found=G.zones.flatMap(({i})=>G.slots.map((_,j)=>G.makeRelic(s,i,j,roll)));
+  const items=[...found,...G.X.bossGear.map((_,i)=>G.huntRelic(s,i,roll)),
+    {...G.makeRelic(s,1,3,roll,true),value:49,star:true}];
+  // Mimic pre-20.176 receipts, including the strongest ninth-realm drop.
+  for(const g of found)g.value=round([8.5,4,48,5.5][g.slot]*G.zones[g.zone].scale*3.4);
+  const old=structuredClone(items);
+  for(let lv=0;lv<=80;lv++){
     s.lv=lv;
-    const power=R.rankPower(lv);
-    for(const [g,discount] of [[bamboo,lv<=5 ? .8 : lv===12 ? .9 : 1],[moon,lv<=12 ? .9 : 1],[red,1],[wolf,1]]){
-      const raw=Math.max(g.value,8.5*3.4*power)*discount;
-      for(const [level,k] of [[0,1],[5,1.15],[12,2.42],[20,2.9],[21,2.91]])
+    const pct=lv<11?75:lv<20?85:95;
+    for(const g of items){
+      const raw=[8.5,4,48,5.5][g.slot]*3.4*R.rankPower(lv)*pct/100;
+      for(const [level,k] of [[0,1],[5,1.15],[12,2.42],[20,2.9],[21,2.91]]){
         assert.equal(G.boost(s,g,level),round(raw*k));
+      }
     }
   }
-  assert.equal(G.boost(s,bamboo),G.boost(s,red));
-  assert.deepEqual([bamboo,moon,red,wolf,star],old);
+  assert.deepEqual(items,old);
+});
+
+test('旧神装换上后随主角升重，读档保留原有词条、强化、保底和掉落记录',()=>{
+  const s=role(10);
+  const sword=s.equip[0]={...G.makeRelic(s,0,0,()=>.5),value:29,forge:18,mark:5,forgeFails:7};
+  const t=G.restore(JSON.stringify(s));
+  assert.deepEqual(t.equip[0],sword);
+  assert.equal(G.boost(t,sword,0),56);
+  const quote=G.Temper.quote(t,sword);
+  t.lv=11;
+  assert.equal(G.boost(t,sword,0),69);
+  assert.deepEqual(G.Temper.quote(t,sword),quote);
+  assert.deepEqual(t.equip[0],sword);
 });

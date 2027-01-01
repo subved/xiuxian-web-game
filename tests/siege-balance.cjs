@@ -25,7 +25,7 @@ function team(gate,seed,kind='神装'){
     else delete gear.mark;
     if(mark&&gate===B.wallGates.length-1)gear.attune=0;
   }
-  if(kind==='九重')s.lv=(gate+3)*9-1;
+  s.lv=kind==='九重'?(gate+3)*9-1:B.wallLevels[gate];
   for(const id of teams[(seed-1)%teams.length]){
     B.meet(s,id);
     Object.assign(s.bonds.people[id],{lv:s.lv,gear:gate+3,chapter:3,points:800,skill:gate+3});

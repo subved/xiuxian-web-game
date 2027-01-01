@@ -96,6 +96,9 @@ test('同一悬剑周主角由幽冥渊四件仙品换为同源四件神装，�
     const s=party(28);
     s.created=s.clock=Date.UTC(2024,0,8);
     equipSet(s,divine);
+    // Same hero level and unenhanced gear in both runs. At 元婴一重
+    // the hero's own rank overtakes the raw attack of this local 仙品.
+    s.lv=27;
     const out=[0,1],preview=B.siegeDefense(G,s,out);
     assert.ok(B.wallStart(G,s,1,out,true));
     const r=s.bonds.wall.report;
