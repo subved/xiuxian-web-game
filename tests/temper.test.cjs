@@ -19,8 +19,8 @@ test('强化逐级报价与境界无关，+20 后费用与主属性继续增加'
     assert.deepEqual({stones:q.stones,iron:q.iron,chance:q.chance},expected);
     assert.ok(T.bonus(n)>T.bonus(n-1));
   }
-  assert.deepEqual(Array.from({length:13},(_,i)=>T.bonus(i)),[0,3,6,9,12,15,27,42,60,84,108,126,144]);
-  assert.ok(T.bonus(40)>T.bonus(20));
+  assert.deepEqual(Array.from({length:13},(_,i)=>T.bonus(i)),[0,3,6,9,12,15,26,40,58,82,106,124,142]);
+  for(let n=13;n<=100;n++)assert.equal(T.bonus(n)-T.bonus(n-1),1);
   const g=gear(100),s=purse();
   assert.equal(T.forge(s,g,win),'');
   assert.equal(g.forge,101);assert.equal(g.mark,6);
@@ -29,7 +29,7 @@ test('强化逐级报价与境界无关，+20 后费用与主属性继续增加'
 });
 
 test('所有灵纹均不参与主属性倍率，强化 +12 以后每级增加基础值的 1%',()=>{
-  for(const [level,pct] of [[0,100],[5,115],[8,160],[12,244],[15,247],[18,250],[20,252],[99,331]]){
+  for(const [level,pct] of [[0,100],[5,115],[6,126],[7,140],[8,158],[12,242],[15,245],[18,248],[20,250],[99,329]]){
     assert.ok(Math.abs(T.factor(level)*100-pct)<1e-10);
     for(let mark=0;mark<T.marks.length;mark++)assert.equal(T.factor(level,mark),T.factor(level));
   }

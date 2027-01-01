@@ -294,7 +294,8 @@ test('洞府设置展示与发布版本一致的摘要，更新按版本倒序�
   const versions=records.map(note=>note.querySelector('span').textContent);
   assert.equal(new Set(versions).size,versions.length);
   assert.deepEqual(versions,[...versions].sort((a,b)=>b.localeCompare(a,'en',{numeric:true})));
-  assert.match(current.textContent,/强化光效与灵纹调整.*不再额外增加装备主属性.*光晕.*彩色边框/s);
+  assert.match(current.textContent,/强化数值微调.*142%.*150%.*保底进度/s);
+  assert.match(records[versions.indexOf('V20.171')].textContent,/强化光效与灵纹调整.*不再额外增加装备主属性.*光晕.*彩色边框/s);
   assert.match(records[versions.indexOf('V20.170')].textContent,/强化演出与属性淬炼.*失败 10 次.*消耗玄铁.*清空免费/s);
   assert.match(records[versions.indexOf('V20.169')].textContent,/强化升纹.*首次成功升纹.*免费切换.*不再受境界限制.*互换/s);
   assert.match(records[versions.indexOf('V20.168')].textContent,/装备洗练入口调整.*行囊顶部.*洗练词条.*确认后才消耗洗髓砂/s);

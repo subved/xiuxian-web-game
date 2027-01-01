@@ -151,6 +151,8 @@ test('旧版会遁走的速攻阵容照常战至击败，半血绝招只放一�
 test('胜负和首胜奖励一次结算，所有首领均可击败，战报和阵容可恢复',()=>{
   for(let i=0;i<7;i++){
     let s=require('./endgame.cjs').endgame(1);s.active.push(12);
+    // Use the marks earned by the current +12 set for the full reward tier.
+    for(const g of s.equip)g.mark=G.Temper.markAt(g.forge);
     // Late bosses punish the old all-purpose lineup. Keep first-clear and
     // replay assertions on a team that can actually complete this encounter.
     for(const id of (i>=5?[0,2,7,9]:[0,2,5,6])){

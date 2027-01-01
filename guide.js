@@ -443,6 +443,9 @@ window.YunGuide=function({G,s,n},topic,reading=true){
 
 // Newest first. Keep these player-facing notes in the client pack, outside the save and the launch script.
 window.YunGuide.releases=[
+  ['20.172','强化数值微调',
+    '强化 +1 至 +5 的加成不变，+6 的累计加成降低 1 个百分点，+7 起降低 2 个百分点。+12 提升 142%，+20 提升 150%。',
+    '强化等级、保底进度、成功率和材料消耗均不变。已开始的战斗沿用开战时的属性。'],
   ['20.171','强化光效与灵纹调整',
     '灵纹不再额外增加装备主属性。已选淬炼属性和灵纹等级保留，升纹仍会增强淬炼效果。',
     '装备栏从强化 +1 开始显示光晕，颜色和亮度随强化等级变化。灵纹保留独立的彩色边框。'],

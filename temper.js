@@ -10,7 +10,7 @@
 const stones=[56,105,210,420,840,1750,3850,10500,24500,63000,175000,420000];
 const iron=[1,1,1,3,5,16,60,180,500,1400,3600,7200];
 const rates=[100,100,100,95,90,85,80,75,65,55,55,50,50,40,30,30,25,20,15,10];
-const growth=[0,3,6,9,12,15,27,42,60,84,108,126,144];
+const growth=[0,3,6,9,12,15,26,40,58,82,106,124,142];
 const marks=Object.freeze([
   {mark:'',cost:0,level:0},
   {mark:'玄纹',cost:8,level:5},
@@ -25,7 +25,7 @@ const traits=Object.freeze([
   [0,0,0],[2,4,1],[4,7,2],[6,10,4],[7,12,5],[8,14,6],[10,16,7]
 ].map(Object.freeze));
 const attune=g=>traits[Math.max(g?.mark||0,g?.legacyAttune===true?3:0)];
-const bonus=n=>growth[n]??144+n-12;
+const bonus=n=>growth[n]??growth[12]+(n-12);
 const factor=level=>1+bonus(level)/100;
 const pity=10;
 function markAt(n){

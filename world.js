@@ -2337,8 +2337,9 @@
   }
   function migrateIntegratedGear(s){
     if(s.forgeVersion===3)return;
-    // Only migration reads the former realm-dependent bonus. Match its current
-    // value once, without re-awarding resources or modifying active fighters.
+    // Preserve the V20.169 level conversion across balance changes. Using live
+    // bonuses here could turn an old +12 into +14 on a delayed first import.
+    const originalGrowth=[0,3,6,9,12,15,27,42,60,84,108,126,144];
     const rate=[3,3,4,6,10,12][Math.min(5,realm(s.lv))];
     const items=new Set([...s.equip,...s.bag,...s.vault,...s.paths.furnace.held,
       s.run?.reward?.top,s.result?.reward?.top]);
@@ -2356,7 +2357,7 @@
       if(g.forge>12||g.mark>3||g.legacyAttune!==undefined||
           g.forgeMemory!==undefined||(g.forge===12&&g.forgeFails))throw Error('旧强化记录无效');
       const prior=rate*g.forge;
-      while(Temper.bonus(g.forge)<prior)g.forge++;
+      while(g.forge<originalGrowth.length-1&&originalGrowth[g.forge]<prior)g.forge++;
       const earned=Temper.markAt(g.forge);
       if(earned>(g.mark||0))g.mark=earned;
       if(g.attune!=null&&(g.mark||0)<3)g.legacyAttune=true;

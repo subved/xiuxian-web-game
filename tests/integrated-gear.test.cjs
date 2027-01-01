@@ -4,7 +4,8 @@ const {G,role}=require('./game-ui.cjs');
 const reload=s=>G.restore(JSON.stringify(s)),half=()=>.5;
 const item=s=>G.makeGear(s,7,0,3,half);
 
-test('旧九境、十三档强化和四档灵纹迁移保留原强化收益并移除灵纹主属性，第二次读档不再改动',()=>{
+test('旧九境、十三档强化和四档灵纹按合并时的规则迁移，调低倍率不额外升阶，第二次读档不再改动',()=>{
+  const original=[0,3,6,9,12,15,27,42,60,84,108,126,144];
   for(const [realm,rate] of [3,3,4,6,10,12,12,12,12].entries()){
     const s=role(realm*9);s.forgeVersion=1;
     for(let level=0;level<=12;level++)for(let mark=0;mark<=3;mark++){
@@ -17,10 +18,11 @@ test('旧九境、十三档强化和四档灵纹迁移保留原强化收益并�
     assert.deepEqual([t.stones,t.paths.iron,t.paths.runes,t.forgeVersion],[s.stones,s.paths.iron,s.paths.runes,3]);
     for(const [i,old] of s.bag.entries()){
       const g=t.bag[i],mark=old.mark||0;
-      const value=Math.round(old.value*(1+rate/100*old.forge));
-      assert.ok(G.boost(t,g)>=value);
+      const expected=original.findIndex((v,i)=>i>=old.forge&&v>=old.forge*rate);
+      assert.equal(g.forge,expected);
+      const pct=G.Temper.bonus(expected);
+      assert.equal(G.boost(t,g),Math.round(old.value*(1+pct/100)));
       assert.equal(G.boost(t,g),G.boost(t,{...g,mark:0}));
-      assert.ok(g.forge>=old.forge&&g.forge<=12);
       assert.ok((g.mark||0)>=Math.max(mark,G.Temper.markAt(g.forge)));
       assert.equal(g.attune,old.attune);assert.equal(g.forgeFails,old.forgeFails?10:undefined);
       assert.deepEqual(G.Temper.attune(g),[6,10,4]);
@@ -121,4 +123,25 @@ test('普通装备和神装的灵纹本身不改变主属性、战力和出战�
     assert.equal(G.stats(s).bonus.atk-base.bonus.atk,2);
     assert.deepEqual(gears.map(g=>G.boost(s,g)),main);
   }
+});
+
+test('微调只影响新面板，读档保留装备等级、材料、保底和进行中的旧战斗',()=>{
+  const s=role(80);
+  s.equip[0]=Object.assign(item(s),{forge:12,mark:3,locked:true,attune:0,forgeFails:10,forgeMemory:{14:2}});
+  s.equip[1]=Object.assign(G.makeRelic(s,9,1,half),{forge:20,mark:6,attune:1});
+  s.stones=1e7;s.paths.iron=50000;
+  assert.equal(G.start(s,0,0),'');
+  // Simulate the previous revision's +12 and +20 combat snapshot.
+  const current=G.stats(s);
+  s.run.fighter.stats.atk+=100;
+  s.run.fighter.stats.def+=50;
+  const t=reload(s);
+  assert.deepEqual(t.run.fighter,s.run.fighter);
+  assert.deepEqual(t.equip,s.equip);
+  assert.deepEqual(G.stats(t),current);
+  assert.deepEqual([t.stones,t.paths.iron,t.paths.runes],[s.stones,s.paths.iron,s.paths.runes]);
+  assert.equal(G.forge(t,0,()=>assert.fail('满保底无需再次判定')),'');
+  assert.equal(t.equip[0].forge,13);
+  assert.equal(t.equip[0].forgeFails,2);
+  assert.deepEqual(t.run.fighter,s.run.fighter);
 });

@@ -14,9 +14,9 @@ test('强化倍率独立于境界和灵纹，切换地图和难度不会改变�
     for(const offset of [0,8]){
       s.lv=realm*9+offset;
       assert.deepEqual(X.training(s),{combat});
-      assert.equal(G.boost(s,gear),142);
-      assert.equal(G.boost(s,{...gear,mark:2},8),160);
-      assert.equal(G.boost(s,{...gear,mark:6},20),252);
+      assert.equal(G.boost(s,gear),140);
+      assert.equal(G.boost(s,{...gear,mark:2},8),158);
+      assert.equal(G.boost(s,{...gear,mark:6},20),250);
     }
   }
   s.paths.depths[0]=3;const stats=G.stats(s);
@@ -100,7 +100,8 @@ test('四类养成都已投入时，五宗都能在炼虚以后的正常强度�
     const s=loadout(6,school,1,0,'farmed');assert.equal(fight(s,6,0,1).win,1);
   }
   const wins=[];
-  for(let i=1;i<=60;i++){
+  // Sample more distinct combat seeds for the low win rate of legacy +12 gear.
+  for(let i=1;i<=240;i++){
     const r=fight(endgame(i),9,3,i);assert.equal(r.stalled,0);wins.push(r.win);
   }
   assert.ok(wins.includes(1)&&wins.includes(0));
