@@ -12,9 +12,9 @@ function outcome(rate){
 // Rates include the stake. Recovering any part of it is not a win.
 const profitTier=rate=>rate<=100?0:rate<300?1:rate<500?2:rate<1000?3:rate<3000?4:5;
 // The Web Audio clock runs through brief animation stalls. Keep only
-// the next 140 ms scheduled. Skip retires these voices with the stage.
+// the next 750 ms scheduled. Skip retires these voices with the stage.
 function queueCues(show,index,ms,play){
-  while(show.cues[index]?.[0]<=ms+140){
+  while(show.cues[index]?.[0]<=ms+750){
     const [time,key,volume]=show.cues[index++];
     if(ms-time<180)play('stoneCue',volume,key,Math.max(0,time-ms)/1000);
   }

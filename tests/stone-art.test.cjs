@@ -122,10 +122,10 @@ test('掉帧前按音频时钟预约入袋声，跨过目标帧不漏播也不�
   const s=art.scene(ore,'cut',3000),events=[];
   const play=(...args)=>events.push(args);
   const when=s.cues.at(-1)[0];
-  let index=art.queueCues(s,s.cues.length-1,when-141,play);
+  let index=art.queueCues(s,s.cues.length-1,when-751,play);
   assert.equal(events.length,0);
-  index=art.queueCues(s,index,when-120,play);
-  assert.deepEqual(events,[['stoneCue',.71,'oreCatch',.12]]);
+  index=art.queueCues(s,index,when-675,play);
+  assert.deepEqual(events,[['stoneCue',.71,'oreCatch',.675]]);
   assert.equal(art.queueCues(s,index,when+181,play),s.cues.length);
   assert.equal(events.length,1);
 });
