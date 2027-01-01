@@ -55,10 +55,10 @@ test('失去星潮四件攻击加成会降战力，整套比较阻止误换；�
   // With the V20.88 survival estimate, the unrefined swap is now good.
   assert.equal(G.gearPreview(s,robe).delta,29966);assert.equal(G.gearAdvice(s).gain,29966);
   s.equip[1].forge=8;s.equip[1].mark=2;
-  assert.equal(G.gearPreview(s,robe).delta,3088);
-  assert.equal(G.gearAdvice(s).gain,3088);
+  assert.equal(G.gearPreview(s,robe).delta,2169);
+  assert.equal(G.gearAdvice(s).gain,2169);
   s.equip[1].forge=9;
-  assert.ok(G.score(s,robe)>G.score(s,s.equip[1]));assert.equal(G.gearPreview(s,robe).delta,-7830);
+  assert.ok(G.score(s,robe)>G.score(s,s.equip[1]));assert.equal(G.gearPreview(s,robe).delta,-6920);
   assert.equal(G.gearAdvice(s).gain,0);assert.equal(G.equipAll(s),0);
   const t=role(72),sword=item(t,8,0);t.clears.fill(1);t.equip[0]=item(t,8,0);
   t.equip[0].mark=sword.mark=3;t.equip[0].attune=1;sword.attune=0;G.keep(t,sword);

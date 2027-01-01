@@ -1,7 +1,8 @@
 // Persisted combat codes: 0 empty, 1 basic, 3/4 world bosses, 5 star ring. Code 2 only
 // resumes battles started before V20.80. Never renumber a saved rotation.
+export const jadeHeal=2;
 export interface Divinity {
-  types:number[];actions:number;casts:number;rescued:boolean;
+  types:number[];actions:number;casts:number;rescued:boolean;jadeHeal?:number;
 }
 export function resetDivinity(d:Divinity|undefined){
   if(d){d.actions=0;d.casts=0;d.rescued=false}
@@ -10,6 +11,7 @@ export function validDivinity(d:Divinity|undefined,slots:boolean[],turn:number){
   if(d===undefined)return true;  // Pre-20.75 fights have only the four flags.
   return !!d&&Array.isArray(d.types)&&d.types.length===4&&
     d.types.every((k,i)=>Number.isInteger(k)&&k>=0&&(k<=4||i===3&&k===5)&&!!k===slots[i])&&
+    (d.jadeHeal===undefined||d.jadeHeal===jadeHeal&&d.types[2]===1)&&
     Number.isSafeInteger(d.actions)&&d.actions>=0&&d.actions<=turn&&
     Number.isSafeInteger(d.casts)&&d.casts>=0&&d.casts<=d.actions&&
     typeof d.rescued==='boolean'&&(!d.rescued||d.types[2]===3);

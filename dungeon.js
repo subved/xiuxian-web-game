@@ -486,6 +486,7 @@
         return {};
     }
   }
+  const jadeHeal = 2;
   function resetDivinity(d) {
     if (d) {
       d.actions = 0;
@@ -495,7 +496,7 @@
   }
   function validDivinity(d, slots, turn) {
     if (d === void 0) return true;
-    return !!d && Array.isArray(d.types) && d.types.length === 4 && d.types.every((k, i) => Number.isInteger(k) && k >= 0 && (k <= 4 || i === 3 && k === 5) && !!k === slots[i]) && Number.isSafeInteger(d.actions) && d.actions >= 0 && d.actions <= turn && Number.isSafeInteger(d.casts) && d.casts >= 0 && d.casts <= d.actions && typeof d.rescued === "boolean" && (!d.rescued || d.types[2] === 3);
+    return !!d && Array.isArray(d.types) && d.types.length === 4 && d.types.every((k, i) => Number.isInteger(k) && k >= 0 && (k <= 4 || i === 3 && k === 5) && !!k === slots[i]) && (d.jadeHeal === void 0 || d.jadeHeal === jadeHeal && d.types[2] === 1) && Number.isSafeInteger(d.actions) && d.actions >= 0 && d.actions <= turn && Number.isSafeInteger(d.casts) && d.casts >= 0 && d.casts <= d.actions && typeof d.rescued === "boolean" && (!d.rescued || d.types[2] === 3);
   }
   function relicAttack(d, skill, boss, hp2, max, enemy, total, aid, legacyStar = false) {
     const [blade, , jade, ring] = d.types;
@@ -751,7 +752,7 @@
     }
     return x.inferno;
   }
-  function outgoing(b, p, enemyDef, aid, art, aura, critical, bonus, divine, roll) {
+  function outgoing(b, p, enemyDef, aid, art, aura, critical, bonus, jadeRecovery, roll) {
     const criticalPower = b.vow === 8 ? Math.min(p.critDmg, 130) : p.critDmg;
     let direct = Math.max(1, Math.round((p.atk * (1 + art.mul) * (critical ? criticalPower / 100 : 1) * (0.94 + 0.12 * roll) - enemyDef) * bonus));
     let damage = aid.damage + art.burn + direct;
@@ -759,7 +760,7 @@
       damage = Math.round(damage * 0.65);
       direct = Math.round(direct * 0.65);
     }
-    const recovery = art.heal + (divine ? 0.03 : 0) + aid.healing;
+    const recovery = art.heal + jadeRecovery + aid.healing;
     const reduced = b.mutation === 4 || b.vow === 3 || b.vow === 9;
     const heal = aura === "ban" ? 0 : Math.min(Math.max(0, p.hp - b.hp), Math.round(recovery * p.hp * (reduced ? 0.5 : 1)));
     return { damage, heal, direct };
@@ -787,6 +788,7 @@
     infernoCast,
     infernoHit,
     infernoReply,
+    jadeHeal,
     openIce,
     outgoing,
     relicAttack,

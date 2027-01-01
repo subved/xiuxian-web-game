@@ -14,7 +14,8 @@ test('九境共用九重档位，主角基础属性和四种神装只在最终�
     const {atk,def,hp,critDmg}=G.stats(s);
     assert.deepEqual([atk,def,hp,critDmg],[round(22*b),round(5*b),round(175*b),150],G.rank(lv));
     items.forEach((it,i)=>{
-      const expected=round(Math.max(it.value,[8.5,4,48,5.5][i]*3.4*b));
+      const scale=b<2.6 ? .8 : b<6.1 ? .9 : 1;
+      const expected=round(Math.max(it.value,[8.5,4,48,5.5][i]*3.4*b)*scale);
       assert.equal(G.boost(s,it),expected,G.rank(lv)+' '+G.slots[i]);
     });
     if(lv)assert.ok(R.rankPower(lv)>R.rankPower(lv-1));
@@ -71,4 +72,24 @@ test('12 种毒击按90%攻击加2%气血，老战斗继续用88%，其余招式
       }else assert.deepEqual(old,now);
     }
   }
+});
+
+test('仅前两图基础神装折减，成长追平，不改存档原值、词条、神通或强化倍率',()=>{
+  const s=role(5),roll=()=>.5;
+  const bamboo=G.makeRelic(s,0,0,roll),moon=G.makeRelic(s,1,0,roll);
+  const red=G.makeRelic(s,2,0,roll),wolf=G.huntRelic(s,0,roll);
+  const star={...G.makeRelic(s,1,3,roll,true),star:true};
+  const old=structuredClone([bamboo,moon,red,wolf,star]);
+  assert.deepEqual([bamboo,moon,red,wolf,star].map(g=>G.boost(s,g)),[36,68,176,176,49]);
+  for(const lv of [0,5,12,21,80]){
+    s.lv=lv;
+    const power=R.rankPower(lv);
+    for(const [g,discount] of [[bamboo,lv<=5 ? .8 : lv===12 ? .9 : 1],[moon,lv<=12 ? .9 : 1],[red,1],[wolf,1]]){
+      const raw=Math.max(g.value,8.5*3.4*power)*discount;
+      for(const [level,k] of [[0,1],[5,1.15],[12,2.42],[20,2.9],[21,2.91]])
+        assert.equal(G.boost(s,g,level),round(raw*k));
+    }
+  }
+  assert.equal(G.boost(s,bamboo),G.boost(s,red));
+  assert.deepEqual([bamboo,moon,red,wolf,star],old);
 });

@@ -80,7 +80,7 @@ test('灵犀谷加成涵盖低血量回春和跨宗灼烧回复，排除神玉�
     const s=battle([id],boss,h=>{G.join(h,1);h.equip[2]=G.makeGear(h,4,2,5,half)});
     const hp=G.stats(s).hp;s.run.hp=Math.floor(hp*.2);
     if(id===23)s.run.ember={damage:50,turns:1};
-    const expected=halfPoint((G.spells[id].heal*G.skillFactor(s,id)+extra)*1.1)+.03;
+    const expected=halfPoint((G.spells[id].heal*G.skillFactor(s,id)+extra)*1.1)+.02;
     assert.equal(G.beat(s,half).heal,Math.round(hp*expected));
   }
   const s=battle([5],0,h=>G.join(h,1));s.run.hp=G.stats(s).hp-7;

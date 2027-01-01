@@ -564,7 +564,7 @@ test('神装具有成长基础属性与四项独立神通',()=>{
     G.start(p,0);p.run.w=G.zones[0].mobs.length-1;p.run.enemy=1e5;p.run.hp=1;
   }
   const v=G.beat(s,half),o=G.beat(ordinary,half);
-  assert(Math.abs(v.damage-o.damage*1.43)<2);assert.equal(v.heal,Math.round(G.stats(s).hp*.03));
+  assert(Math.abs(v.damage-o.damage*1.43)<2);assert.equal(v.heal,Math.round(G.stats(s).hp*.02));
   assert.equal(v.incoming,Math.max(1,Math.round(.8*o.incoming)));
 });
 test('词条参与装备评分、推荐和批量分解保护',()=>{

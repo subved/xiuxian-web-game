@@ -14,9 +14,9 @@ test('强化倍率独立于境界和灵纹，切换地图和难度不会改变�
     for(const offset of [0,8]){
       s.lv=realm*9+offset;
       assert.deepEqual(X.training(s),{combat});
-      assert.equal(G.boost(s,gear),140);
-      assert.equal(G.boost(s,{...gear,mark:2},8),158);
-      assert.equal(G.boost(s,{...gear,mark:6},20),250);
+      assert.equal(G.boost(s,gear),145);
+      assert.equal(G.boost(s,{...gear,mark:2},8),160);
+      assert.equal(G.boost(s,{...gear,mark:6},20),290);
     }
   }
   s.paths.depths[0]=3;const stats=G.stats(s);

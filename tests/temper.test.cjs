@@ -9,18 +9,18 @@ const win=()=>0,loss=()=>.99999;
 test('强化逐级报价与境界无关，+20 后费用与主属性继续增加',()=>{
   const stones=[56,105,210,420,840,1750,3850,10500,24500,63000,175000,420000];
   const iron=[1,1,1,3,5,16,60,180,500,1400,3600,7200];
-  const rates=[100,100,100,95,90,85,80,75,65,55,55,50,50,40,30,30,25,20,15,10];
+  const rates=[100,100,100,95,90,85,80,75,65,55,55,50,50,40,30,30,25,20,20,20];
   for(let n=1;n<=100;n++){
     const g=gear(n-1),s=purse(),q=T.quote({...s,lv:0},g);
-    const expected={stones:stones[n-1]??(n-4)*50000,iron:iron[n-1]??(n-5)*1000,chance:rates[n-1]??10};
+    const expected={stones:stones[n-1]??(n-4)*50000,iron:iron[n-1]??(n-5)*1000,chance:rates[n-1]??20};
     assert.deepEqual(T.prices(n),expected);
     assert.deepEqual(T.quote({...s,lv:80},g),q);
     assert.equal(q.target,n);
     assert.deepEqual({stones:q.stones,iron:q.iron,chance:q.chance},expected);
     assert.ok(T.bonus(n)>T.bonus(n-1));
   }
-  assert.deepEqual(Array.from({length:13},(_,i)=>T.bonus(i)),[0,3,6,9,12,15,26,40,58,82,106,124,142]);
-  for(let n=13;n<=100;n++)assert.equal(T.bonus(n)-T.bonus(n-1),1);
+  assert.deepEqual(Array.from({length:21},(_,i)=>T.bonus(i)),[0,3,6,9,12,15,30,45,60,80,100,120,142,148,154,160,166,172,178,184,190]);
+  for(let n=13;n<=100;n++)assert.equal(T.bonus(n)-T.bonus(n-1),n<=20?6:1);
   const g=gear(100),s=purse();
   assert.equal(T.forge(s,g,win),'');
   assert.equal(g.forge,101);assert.equal(g.mark,6);
@@ -28,8 +28,8 @@ test('强化逐级报价与境界无关，+20 后费用与主属性继续增加'
   assert.equal(g.forge,100);assert.equal(g.mark,6);assert.ok(T.valid(g));
 });
 
-test('所有灵纹均不参与主属性倍率，强化 +12 以后每级增加基础值的 1%',()=>{
-  for(const [level,pct] of [[0,100],[5,115],[6,126],[7,140],[8,158],[12,242],[15,245],[18,248],[20,250],[99,329]]){
+test('所有灵纹均不参与主属性倍率，强化 +13 至 +20 每级增加基础值的 6%',()=>{
+  for(const [level,pct] of [[0,100],[5,115],[6,130],[7,145],[8,160],[12,242],[15,260],[18,278],[20,290],[99,369]]){
     assert.ok(Math.abs(T.factor(level)*100-pct)<1e-10);
     for(let mark=0;mark<T.marks.length;mark++)assert.equal(T.factor(level,mark),T.factor(level));
   }
@@ -149,4 +149,18 @@ test('拒绝越界灵纹、伪造保底和跨保护档记录，兼容待补灵�
   }
   assert.ok(!T.valid({forge:14,forgeMemory:{16:1}}));
   assert.ok(T.valid({forge:12,forgeFails:2,forgeMemory:{14:1,15:2}}));
+});
+
+test('冲 +18 起成功率最低 20%，包含 +20 以后，已有十次失败保底优先',()=>{
+  for(const n of [18,19,20,21,22,40,101]){
+    const g=gear(n-1);
+    assert.equal(T.quote(purse(),g).chance,20);
+    assert.equal(T.forge(purse(),g,()=>.199999),'');assert.equal(g.forge,n);
+    const missed=gear(n-1);
+    assert.match(T.forge(purse(),missed,()=>.20),/强化失败/);
+    const saved={...gear(n-1),forgeFails:10};
+    assert.equal(T.quote(purse(),saved).chance,100);
+    assert.equal(T.forge(purse(),saved,noRoll),'');
+    assert.equal(saved.forge,n);assert.equal(saved.forgeFails,undefined);
+  }
 });

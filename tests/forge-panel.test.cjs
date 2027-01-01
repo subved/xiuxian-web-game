@@ -93,3 +93,14 @@ test('装备栏和详情按强化等级发光，自带天纹只改变边框，�
   assert.equal(worn().dataset.glow,'1');
   assert.equal(worn().dataset.forge,'1');
 });
+
+test('强化面板与高阶实际报价同步，过 +20 仍显示 20%，十次失败显示必成',()=>{
+  for(const level of [17,18,19,20,24]){
+    const s=ready(level,G.Temper.markAt(level)),g=s.equip[0];
+    const text=detail(s).get('#forgeOdds').textContent;
+    assert.ok(text.includes('升至 +'+(level+1)+' · 成功率 20%'));
+    assert.ok(text.includes('+'+G.boost(s,g)+' → +'+G.boost(s,g,level+1)));
+    g.forgeFails=10;
+    assert.match(detail(s).get('#forgeOdds').textContent,/成功率 100%.*本次保底/s);
+  }
+});

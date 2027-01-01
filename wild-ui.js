@@ -63,7 +63,7 @@ window.YunWildUI=function({G,read,panel,btn,icon,beast,popup,close,notify,safe,n
     const mods=g.mods.map(([k,v])=>G.affixes[k].label+' +'+v+'%').join('　');
     return `<div class="wLoot">${icon(8+g.slot)}<div><strong>${g.q===5?'基础神装':G.qualities[g.q]} · ${G.itemName(g)}</strong>
       <small>灵石 ×${n(stones)}${cores?'　'+G.zones[g.zone].prefix+'精魄 ×'+n(cores):''}</small></div>
-      ${detail?`<small>${G.props[g.slot]} +${n(g.value)}　${mods}</small>`:act('loot','详情',c.id,'link')}</div>`;
+      ${detail?`<small>${G.props[g.slot]} +${n(G.divine(g)?G.boost(read(),g):g.value)}　${mods}</small>`:act('loot','详情',c.id,'link')}</div>`;
   }
   const routes=['磨砺宝物','参悟天赋'];
   function course(c){

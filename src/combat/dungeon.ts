@@ -2,18 +2,18 @@ export * from './treasure';
 export * from './balance';
 export {styleGrowth,treasureGrowth} from './growth';
 import {robeHit,type Divinity} from './divinity';
-export {resetDivinity,validDivinity,relicAttack,finishAction,robeGuard,rescue} from './divinity';
+export {jadeHeal,resetDivinity,validDivinity,relicAttack,finishAction,robeGuard,rescue} from './divinity';
 // Deterministic, dependency-free arithmetic. State transitions and RNG stay in world.
 interface Room {turn:number; vow?:number; mutation?:number; tower?:number; rage?:boolean; hp:number}
 interface Stats {hp:number; atk:number; def:number; critDmg:number}
 interface Aid {damage:number; healing:number;guard:number}
 export function outgoing(b:Room,p:Stats,enemyDef:number,aid:Aid,art:{burn:number;mul:number;heal:number},
-  aura:string,critical:boolean,bonus:number,divine:boolean,roll:number){
+  aura:string,critical:boolean,bonus:number,jadeRecovery:number,roll:number){
   const criticalPower=b.vow===8?Math.min(p.critDmg,130):p.critDmg;
   let direct=Math.max(1,Math.round((p.atk*(1+art.mul)*(critical?criticalPower/100:1)*(.94+.12*roll)-enemyDef)*bonus));
   let damage=aid.damage+art.burn+direct;
   if(b.vow===6&&b.turn<=3){damage=Math.round(damage*.65);direct=Math.round(direct*.65)}
-  const recovery=art.heal+(divine ? .03 : 0)+aid.healing;
+  const recovery=art.heal+jadeRecovery+aid.healing;
   const reduced=b.mutation===4||b.vow===3||b.vow===9;
   const heal=aura==='ban'?0:Math.min(Math.max(0,p.hp-b.hp),Math.round(recovery*p.hp*(reduced?.5:1)));
   return {damage,heal,direct};

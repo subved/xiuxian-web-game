@@ -51,10 +51,11 @@
   const clearBonus=20,valleyHealBonus=10;
   const spellHealFactor=sect=>sect===1?1+valleyHealBonus/100:1;
   const breath={seconds:5,cooldown:30000};
+  const {jadeHeal}=Combat;
   const relics = [
     {name:'太初剑',skill:'诛邪',effect:'对首领与试炼法相伤害 +35%'},
     {name:'九霄袍',skill:'御虚',effect:'受到的伤害 −20%'},
-    {name:'长生佩',skill:'归元',effect:'每回合回复最大气血的 3%'},
+    {name:'长生佩',skill:'归元',effect:'每回合回复最大气血的 '+jadeHeal+'%'},
     {name:'乾坤戒',skill:'两仪',effect:'普攻与主动法术的直伤 +8%'}
   ];
   const starRelic=Object.freeze({name:'七曜星辰戒',skill:'星轨',slot:3,zone:1,type:5,days:14,
@@ -609,11 +610,18 @@
   }
   function boost(s,it,level){
     if(!it)return 0;
-    // Early divine finds remain usable as the player outgrows the original zone.
-    const value=divine(it)?Math.max(it.value,baseValues[it.slot]*3.4*Road.rankPower(s.lv),it.star?starFloor(s):0):it.value;
-    const factor=divine(it)?1:1-([.69,.35,.17][it.zone]||0)*(1-.12*it.q);
-    const forgeFactor=Temper.factor(level??it.forge??0);
-    return Math.max(1,Math.round(value*factor*forgeFactor));
+    let value=it.value;
+    if(divine(it)){
+      const power=Road.rankPower(s.lv);
+      value=Math.max(value,baseValues[it.slot]*3.4*power,it.star?starFloor(s):0);
+      // Apply the same reduction to a drop and its growth floor. Never rewrite
+      // the saved roll. Outgrown early finds catch up as the floor rises.
+      if(!it.star&&it.hunt==null&&it.zone<2){
+        const scale=Math.max(zones[it.zone].scale,power);
+        value*=scale<zones[1].scale ? .8 : scale<zones[2].scale ? .9 : 1;
+      }
+    }else value*=1-([.69,.35,.17][it.zone]||0)*(1-.12*it.q);
+    return Math.max(1,Math.round(value*Temper.factor(level??it.forge??0)));
   }
   function stats(s,equipment=s.equip) {
     return panelStats(s,equipment,bonuses(s,equipment),equipment.map(it=>boost(s,it)));
@@ -1615,7 +1623,8 @@
     const seed=((s.created>>>0)^Math.imul(s.lv+1,0x9e3779b1)^Math.imul(s.kills+1,0x85ebca6b))>>>0;
     const relicFlags=s.equip.map(divine);
     const divinity=relicFlags.some(Boolean)?{
-      types:s.equip.map(g=>divine(g)?relicInfo(g).type||1:0),actions:0,casts:0,rescued:false
+      types:s.equip.map(g=>divine(g)?relicInfo(g).type||1:0),actions:0,casts:0,rescued:false,
+      ...(relicFlags[2]&&relicInfo(s.equip[2])===relics[2]?{jadeHeal}:{})
     }:undefined;
     return {balance:Combat.currentBalance,stats:{atk,def,hp,crit,critDmg},active:s.active.slice(),sect:s.sect,factors,seed,
       ...(divinity&&{divinity}),
@@ -1715,8 +1724,10 @@
     const primary=direct*(aid.direct??1);
     if(record)record(art,aid,primary);
     const defense=m.def*(pierced ? .7 : 1);
+    // A fight saved before V20.174 retains its 3% recovery until it ends.
+    const recovery=(d?d.types[2]===1:f.relics[2])?(d?.jadeHeal??3)/100:0;
     const {damage,heal,direct:amount}=Combat.outgoing(b,p,defense,aid,art,target.ban?'ban':'',critical,
-      primary,d?d.types[2]===1:f.relics[2],rng?rng():combatRoll(f));
+      primary,recovery,rng?rng():combatRoll(f));
     if(f.kit.artifact===9)f.kit.echo.last=amount;
     if(skill)b.cd[id]=skill.cd;
     if(d)Combat.finishAction(d,!!skill,f.active,b.cd,aid.notes);
@@ -2567,7 +2578,7 @@
     return row;
     function replay(crit){
       const stats={atk:unit,def:0,hp:unit,crit,critDmg:100};
-      const f={balance:Combat.currentBalance,stats,active:s.active,sect:s.sect,factors,kit,divinity:{types}};
+      const f={balance:Combat.currentBalance,stats,active:s.active,sect:s.sect,factors,kit,divinity:{types,jadeHeal}};
       let damage=0,react=0,life=0,maxReact=0,maxLife=0;
       for(let sample=0;sample<samples;sample++)for(const {rounds,weight:share,boss=false,elite=false} of benchmarks){
         const weight=share/samples;

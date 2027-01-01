@@ -89,6 +89,7 @@ function oldRotation(f,names){
   for(const name of names){
     const slot=sets[1].indexOf(name);
     if(slot>=0)f.divinity.types[slot]=2;
+    if(slot===2)delete f.divinity.jadeHeal;
   }
   return f;
 }
@@ -144,7 +145,7 @@ test('引星只增强额外攻击，直伤、灼烧、反震和回复不受加�
 });
 test('归元每回合回复，灵心只在施法回复，逆命先判定气血再增伤及回复',()=>{
   for(const cast of [true,false]){
-    assert.equal(hit(book('归元'),{cast}).heal,300);
+    assert.equal(hit(book('归元'),{cast}).heal,200);
     assert.equal(hit(book('灵心'),{cast}).heal,cast?400:0);
   }
   for(const hp of [7001,7000,5001,5000]){
@@ -313,5 +314,21 @@ test('V20.74 及以前的旧战斗保留原快照，新战斗使用基础神通'
   assert.deepEqual([strike.damage,strike.heal,strike.guard],[damage(35),300,.8]);
   const updated=G.partyArts(t);updated.stats.crit=0;
   const next=hit(updated,{boss:true,enemy:9000});
-  assert.deepEqual([next.damage,next.heal,next.guard],[damage(43),300,.8]);
+  assert.deepEqual([next.damage,next.heal,next.guard],[damage(43),200,.8]);
+});
+
+test('长生佩新战斗回复 2%，旧战斗继续回复 3%，战斗存档不能抬高回血比例',()=>{
+  const s=hero('归元');assert.equal(G.start(s,9),'');
+  assert.equal(s.run.fighter.divinity.jadeHeal,2);
+  assert.match(G.relicInfo(s.equip[2]).effect,/2%/);
+  const cast=state=>{
+    const f=reload(state).run.fighter;
+    f.cd=Array(25).fill(0);return hit(f).heal;
+  };
+  assert.equal(cast(s),200);
+  delete s.run.fighter.divinity.jadeHeal;
+  assert.equal(cast(s),300);
+  assert.equal(hit(G.partyArts(s)).heal,200);
+  s.run.fighter.divinity.jadeHeal=20;
+  assert.throws(()=>reload(s),/战斗/);
 });
