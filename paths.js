@@ -830,21 +830,17 @@ function create(rewardDivisor=1){
     }
     return {types,baseCost,multipliers,prices,modes,roles,features,layouts,tools,mines,grade,amount,rate,status,table,inspect,quote,buy,finish,valid};
   })();
-  const marketLimits=[600,1800,5000,9000,14000,22000,32000,42000,60000];
-  function allowance(s){
-    const x=s.paths,day=G.Bonds.today(s.clock),limit=marketLimits[G.realm(s.lv)];
-    const used=x.market&&x.market.day>=day?x.market.used:0;
-    return {day:Math.max(day,x.market?.day??0),limit,used,left:Math.max(0,limit-used)};
-  }
   function sellable(s,i){
     if(!int(i,wares.length-1))return 0;
     const [key,,price]=wares[i];
-    return Math.min(Math.floor(s.paths[key]/10),Math.floor(allowance(s).left/price),Math.floor((1e12-s.stones)/price));
+    return Math.min(Math.floor(s.paths[key]/10),Math.floor((1e12-s.stones)/price));
   }
   function trade(s,i,lots){
-    if(!Number.isSafeInteger(lots)||lots<=0||lots>sellable(s,i))return '库存或今日额度不足';
-    const [key,name,price]=wares[i],gain=lots*price,{day,used}=allowance(s);
-    s.paths[key]-=lots*10;s.stones+=gain;s.paths.market={day,used:used+gain};
+    if(!int(i,wares.length-1)||!int(lots,1e12,1))return '请选择有效数量';
+    const [key,name,price]=wares[i];
+    if(lots>sellable(s,i))return lots*10>s.paths[key]?'材料不足':'灵石将超出上限';
+    const gain=lots*price;
+    s.paths[key]-=lots*10;s.stones+=gain;
     G.log(s,'坊市出售'+name+' ×'+lots*10+'，灵石 +'+gain+'。','gold');
     return '';
   }
@@ -1192,7 +1188,7 @@ function create(rewardDivisor=1){
     x.floor++;s.stones+=r.stones;x.wisdom+=r.wisdom;x.iron+=r.iron;x.sand+=r.sand;
     b.reward.stones=r.stones;b.reward.kills=1;b.wins=1;
   }
-  return {bind:api=>{G=api;T.bind(api)},quarry,wares,marketLimits,allowance,sellable,trade,buildSupply,temperQuote,init,valid,validGear,migratePetTraits,pets,traits,instincts,insight,buildings,styles,ranks,rankLevel,rankCost,
+  return {bind:api=>{G=api;T.bind(api)},quarry,wares,sellable,trade,buildSupply,temperQuote,init,valid,validGear,migratePetTraits,pets,traits,instincts,insight,buildings,styles,ranks,rankLevel,rankCost,
     adoptWild,teachWild,releaseLock,releaseWild,wildCap,wildFull,validWildBindings,petMutation,petWashCost,
     feedXP,feedPreview,furnaceCapacity,nextFurnaceLevel,
     ...T.api,record,beginLegacy:T.begin,finishLegacy:T.finish,cauldronGuard,

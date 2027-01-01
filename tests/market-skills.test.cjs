@@ -3,22 +3,50 @@ const {test}=require('node:test'),assert=require('node:assert/strict');
 const {G,role,key,ui}=require('./game-ui.cjs'),X=G.X;
 const reload=s=>G.restore(JSON.stringify(s)),half=()=>.5;
 const go=(p,a,i)=>p.click('[data-a="'+a+'"][data-id="'+i+'"]');
-test('坊市五种库存单独扣，共用境界限额，跨北京时间零点恢复，时钟回拨不能重置',()=>{
-  let s=role(0);s.xp=0;s.paths.sand=500;
-  for(const [i,[k,,v]]of X.wares.entries()){
-    const b=s.stones,stock=s.paths[k];assert.equal(X.trade(s,i,1),'');
-    assert.equal(s.paths[k],stock-10);assert.equal(s.stones,b+v);
+test('坊市五种材料按原价独立成交，各境界同日可连续出售超过旧限额的余料',()=>{
+  assert.deepEqual(X.wares.map(([,,price])=>price),[15,20,15,10,30]);
+  for(let lv=0;lv<=72;lv+=9){
+    let s=role(lv);s.xp=0;
+    for(const [i,[k,,price]]of X.wares.entries()){
+      s.paths[k]=70017;
+      const before=s.stones;
+      assert.equal(X.sellable(s,i),7001);
+      assert.equal(X.trade(s,i,7000),'');
+      assert.equal(s.paths[k],17);assert.equal(s.stones,before+7000*price);
+      assert.equal(X.trade(s,i,1),'');assert.equal(s.paths[k],7);
+      assert.equal(X.sellable(s,i),0);assert.equal(s.stones,before+7001*price);
+    }
+    assert.equal(s.paths.market,undefined);
+    s=reload(s);
+    assert.equal(s.stones,10000+7001*90);
+    for(const [k]of X.wares)assert.equal(s.paths[k],7);
   }
-  assert.equal(X.allowance(s).used,90);
-  assert.equal(X.trade(s,4,17),'');assert.equal(X.allowance(s).left,0);
-  for(const [id,count]of [[1,1],[0,-1],[4,1.5],[10,0],[9,10],[1,1e6]]){
+});
+test('旧档当天兑满可立即再卖，跨日确认只结算一次',()=>{
+  const s=role(0);s.xp=0;s.paths.iron=2507;
+  s.paths.market={day:G.Bonds.today(s.clock),used:600};
+  const loaded=reload(s);
+  assert.equal(loaded.paths.market,undefined);
+  assert.equal(loaded.stones,s.stones);assert.equal(loaded.paths.iron,2507);
+  assert.equal(X.sellable(loaded,1),250);
+  const p=ui({[key]:JSON.stringify(s)});
+  p.click('#nav-journey');go(p,'x-go',10);go(p,'x-offer',1);go(p,'x-quote',250);
+  p.step(4000); // 跨过北京时间零点和 3 秒自动存档间隔。
+  assert.notEqual(G.Bonds.today(p.state().clock),s.paths.market.day);
+  go(p,'x-trade',250);go(p,'x-trade',250);
+  assert.equal(p.state().paths.iron,7);assert.equal(p.state().stones,s.stones+5000);
+  assert.equal(p.state().paths.market,undefined);
+});
+test('出售时复核库存和灵石容量，非法数量、超卖及余额溢出均不扣材料',()=>{
+  const s=role(0);s.xp=0;s.paths.iron=23;
+  for(const [id,count]of [[0,0],[0,-1],[4,1.5],[10,1],[9,10],[1,3],[1,NaN],[1,Infinity],[1,1e6]]){
     const snap=JSON.stringify(s);assert.ok(X.trade(s,id,count));assert.equal(JSON.stringify(s),snap);
   }
-  s=reload(s);G.syncSavedClock(s,s.clock-86400000);
-  assert.equal(X.allowance(s).left,0);G.advance(s,s.clock+86401000,half);
-  assert.equal(X.allowance(s).left,600);
-  s.lv=9;assert.equal(X.allowance(s).left,1800);
-  s.paths.market.used=1801;assert.throws(()=>reload(s));
+  s.stones=1e12-20;
+  assert.equal(X.sellable(s,1),1);assert.match(X.trade(s,1,2),/上限/);
+  assert.equal(s.paths.iron,23);assert.equal(s.stones,1e12-20);
+  assert.equal(X.trade(s,1,1),'');assert.equal(X.sellable(s,1),0);
+  assert.match(X.trade(s,1,1),/上限/);assert.equal(s.paths.iron,13);assert.equal(reload(s).stones,1e12);
 });
 test('顶部灵石保留指引和秘境，坊市独立列在万象放虎归山下方，查看和返回不消耗资源',()=>{
   const s=role(9),p=ui({[key]:JSON.stringify(s)});
@@ -28,26 +56,28 @@ test('顶部灵石保留指引和秘境，坊市独立列在万象放虎归山�
   p.click('#popup [data-a=close]');p.click('#nav-journey');
   const entry='#sheet [data-a=wild] + .jQuick.marketEntry';
   assert.equal(p.document.querySelectorAll('#sheet [data-a=x-go][data-id="10"]').length,1);
-  assert.match(get(entry).textContent,/坊市 · 出售余料\s*今日余 1,?800 灵石 ›/);
+  assert.match(get(entry).textContent,/坊市 · 出售余料\s*10 份一组 ›/);
   const before=p.state();
   p.click(entry);
   assert.equal(get('#sheet h2').textContent,'坊市');
+  assert.doesNotMatch(get('#sheet').textContent,/今日|额度|零点|刷新/);
+  assert.equal(p.document.querySelectorAll('#sheet [data-a=x-offer]').length,5);
   assert.equal(get('#nav-journey').getAttribute('aria-current'),'true');
   assert.equal(get('#popup').open,false);
   go(p,'x-go',0);
   assert.equal(get('#sheet h2').textContent,'万象');
-  assert.match(get(entry).textContent,/今日余 1,?800 灵石/);
+  assert.match(get(entry).textContent,/10 份一组/);
   assert.deepEqual(p.state(),before);
 });
-test('坊市出售需二次确认，重复点击仅成交一次，返回万象后显示剩余额度',()=>{
+test('坊市出售需二次确认，重复点击仅成交一次，返回万象不显示每日额度',()=>{
   const s=role(9),p=ui({[key]:JSON.stringify(s)});
   p.click('#nav-journey');go(p,'x-go',10);go(p,'x-offer',1);go(p,'x-quote',10);
   assert.equal(p.state().paths.iron,500);p.click('#popup [data-a=close]');
   go(p,'x-offer',1);go(p,'x-quote',10);go(p,'x-trade',10);go(p,'x-trade',10);
   assert.equal(p.state().paths.iron,400);assert.equal(p.state().stones,10200);
-  assert.equal(p.state().paths.market.used,200);
+  assert.equal(p.state().paths.market,undefined);
   go(p,'x-go',0);
-  assert.match(p.document.querySelector('#sheet .marketEntry').textContent,/今日余 1,?600 灵石/);
+  assert.doesNotMatch(p.document.querySelector('#sheet .marketEntry').textContent,/今日|额度|刷新/);
 });
 test('材料短缺不扣灵石，低境精魄按序扣，后四境精魄不参与祭炼',()=>{
   const s=role(36),x=s.paths;G.join(s,0);G.learn(s,0);

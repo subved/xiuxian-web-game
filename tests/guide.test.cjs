@@ -294,7 +294,8 @@ test('洞府设置展示与发布版本一致的摘要，更新按版本倒序�
   const versions=records.map(note=>note.querySelector('span').textContent);
   assert.equal(new Set(versions).size,versions.length);
   assert.deepEqual(versions,[...versions].sort((a,b)=>b.localeCompare(a,'en',{numeric:true})));
-  assert.match(current.textContent,/玩家好友.*好友码.*只登录好友不会开启云存档自动同步.*免费试阵.*阵码/s);
+  assert.match(current.textContent,/坊市取消每日兑换限额.*每 10 份.*今天已兑满.*继续出售/s);
+  assert.match(records[versions.indexOf('V20.182')].textContent,/玩家好友.*好友码.*只登录好友不会开启云存档自动同步.*免费试阵.*阵码/s);
   assert.match(records[versions.indexOf('V20.181')].textContent,/万象直达赌石坊.*与坊市并列.*继续开石.*临川城/s);
   assert.match(records[versions.indexOf('V20.180')].textContent,/赌石坊.*一个倍率按钮.*250 倍后回到 1 倍.*本次花费/s);
   assert.match(records[versions.indexOf('V20.179')].textContent,/赌石坊.*每倍统一为 100 灵石.*1、2、5、10、50、100、250 倍.*取消单次.*按原价结算/s);
@@ -414,7 +415,7 @@ test('五宗与坊市直接打开对应玩法，经营页面不预告来信答�
   const p=start(s);
   p.click('#nav-journey');go(p,'x-go',10);
   assert.doesNotMatch(find(p,'#sheet').textContent,/请留足|玄铁用于强化/);
-  help(p,'market',/10 份一组.*北京时间零点刷新.*玄铁用于强化/s);
+  help(p,'market',/10 份一组.*每天兑换灵石不限量.*玄铁用于强化/s);
   p.click('#nav-journey');go(p,'sect');go(p,'x-go',7);
   assert.doesNotMatch(find(p,'#sheet').textContent,/连续主理|失踪匠人|每日 5 次/);
   help(p,'school',/预留下次晋升.*每日 5 次/);

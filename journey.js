@@ -86,25 +86,23 @@ window.YunJourney=function({G,wild,read,loadAtlas,save,redraw,person,shortcuts=(
       ${card(8,tile(2))}
     </div>
     ${wild?.entry()||''}
-    ${go(10,'<span>'+icon(6)+'坊市 · 出售余料</span><span>今日余 '+n(X.allowance(s).left)+' 灵石 ›</span>','jQuick marketEntry')}
+    ${go(10,'<span>'+icon(6)+'坊市 · 出售余料</span><span>10 份一组 ›</span>','jQuick marketEntry')}
     ${go(12,'<span>'+icon(1)+'赌石坊</span><span>'+stoneHint+' ›</span>','jQuick stoneDoor')}
     ${btn('atlas','<span>'+icon(5)+'山河图</span><span>寻人 · 搜索 ›</span>','jQuick atlasEntry')}
     ${strip(['灵草',a.herbs],['玄铁',a.iron],['心得',a.wisdom],['洗髓砂',a.sand])}`;
   }
   let sale=null;
   function market(){
-    const s=read(),q=X.allowance(s);
+    const s=read();
     return jhead(10,chip(s.stones))+
-      `<div class="jBox marketHead"><small>今日还可换取</small><h3>${n(q.left)} / ${n(q.limit)} 灵石</h3>
-       ${bar(q.used,q.limit)}<p>${G.realms[G.realm(s.lv)]}期 · 零点刷新</p></div>`+
       X.wares.map(([k,title,price],i)=>row(tile([5,7,9,10,12][i]),title+' · '+n(s.paths[k])+' 份',
         '10 份换 '+price+' 灵石',action('offer','出售',i,true,!X.sellable(s,i)))).join('');
   }
   function offer(i){
     const s=read(),max=X.sellable(s,i);
-    if(!max)return notify('库存或今日额度不足');
+    if(!max)return notify('材料不足或灵石将超出上限');
     const [k,name,price]=X.wares[i];
-    sale={i,max,day:X.allowance(s).day};
+    sale={i,max};
     popup('出售'+name,`<p>持有 ${n(s.paths[k])} 份 · 每 10 份换 ${price} 灵石</p>
       <div class="marketChoices">${[...new Set([1,10,100,max].filter(v=>v<=max))].map(v=>
         action('quote','出售 '+n(10*v)+' 份'+(max===v?'（最多）':'')+' · '+n(price*v)+' 灵石',v)).join('')}</div>
@@ -1384,7 +1382,7 @@ window.YunJourney=function({G,wild,read,loadAtlas,save,redraw,person,shortcuts=(
     }
     if(key==='trade'){
       const order=sale;sale=null;close();
-      if(!order||order.lots!==i||order.day!==X.allowance(s).day)return notify('请重新选择出售数量');
+      if(!order||order.lots!==i)return notify('请重新选择出售数量');
       const msg=X.trade(s,order.i,i);
       return notify(msg||'出售成功 · 灵石 +'+n(i*X.wares[order.i][2]));
     }
