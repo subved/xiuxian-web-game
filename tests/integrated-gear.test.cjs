@@ -4,7 +4,7 @@ const {G,role}=require('./game-ui.cjs');
 const reload=s=>G.restore(JSON.stringify(s)),half=()=>.5;
 const item=s=>G.makeGear(s,7,0,3,half);
 
-test('旧九境、十三档强化和四档灵纹按原主属性保底迁移，第二次读档不再改动',()=>{
+test('旧九境、十三档强化和四档灵纹迁移保留原强化收益并移除灵纹主属性，第二次读档不再改动',()=>{
   for(const [realm,rate] of [3,3,4,6,10,12,12,12,12].entries()){
     const s=role(realm*9);s.forgeVersion=1;
     for(let level=0;level<=12;level++)for(let mark=0;mark<=3;mark++){
@@ -17,8 +17,9 @@ test('旧九境、十三档强化和四档灵纹按原主属性保底迁移，�
     assert.deepEqual([t.stones,t.paths.iron,t.paths.runes,t.forgeVersion],[s.stones,s.paths.iron,s.paths.runes,3]);
     for(const [i,old] of s.bag.entries()){
       const g=t.bag[i],mark=old.mark||0;
-      const value=Math.round(old.value*(1+rate/100*old.forge)*(1+mark*.08));
+      const value=Math.round(old.value*(1+rate/100*old.forge));
       assert.ok(G.boost(t,g)>=value);
+      assert.equal(G.boost(t,g),G.boost(t,{...g,mark:0}));
       assert.ok(g.forge>=old.forge&&g.forge<=12);
       assert.ok((g.mark||0)>=Math.max(mark,G.Temper.markAt(g.forge)));
       assert.equal(g.attune,old.attune);assert.equal(g.forgeFails,old.forgeFails?10:undefined);
@@ -100,4 +101,24 @@ test('V20.169 旧版满保底只迁移一次，区分不同目标的进度，旧
   assert.equal(g.forgeFails,1);assert.match(G.forge(t,0,()=>.99),/降至/);
   assert.deepEqual(reload(t).equip[0].forgeMemory,{14:2,15:10});
   s.equip[0].forgeMemory[15]=3;assert.throws(()=>reload(s),/旧强化保底/);
+});
+
+test('普通装备和神装的灵纹本身不改变主属性、战力和出战面板，只有选中的淬炼生效',()=>{
+  for(const divine of [false,true]){
+    const s=role(80);s.clears.fill(1);
+    const gears=s.equip=G.slots.map((_,i)=>divine?G.makeRelic(s,9,i,half):G.makeGear(s,9,i,4,half));
+    const base=G.stats(s),score=gears.map(g=>G.score(s,g));
+    for(const g of gears)g.mark=3;
+    assert.deepEqual(G.stats(s),base);
+    assert.deepEqual(gears.map(g=>G.score(s,g)),score);
+    assert.equal(G.start(s,0,0),'');
+    assert.equal(s.run.fighter.stats.atk,base.atk);
+    const main=gears.map(g=>G.boost(s,g));
+    gears[0].attune=0;
+    assert.equal(G.stats(s).bonus.atk-base.bonus.atk,6);
+    assert.equal(s.run.fighter.stats.atk,base.atk);
+    gears[0].mark=1;
+    assert.equal(G.stats(s).bonus.atk-base.bonus.atk,2);
+    assert.deepEqual(gears.map(g=>G.boost(s,g)),main);
+  }
 });

@@ -12,8 +12,8 @@ const legacyFrameMs=1100;
 const rules=130;
 const bloodMoonRules=127;
 export const wallGates=['玉门关','雁门关','剑门关','镇妖关','龙骸关','天堑关','斩仙关'] as const;
-// Four basic divine pieces with earth marks. This is advice, never an entry condition.
-export const wallForge=Object.freeze([4,5,7,8,9,10,11]);
+// Four basic divine pieces. The final gate also recommends attack attunement.
+export const wallForge=Object.freeze([4,5,7,9,10,11,12]);
 export const wallArrays=['万剑归宗','天地剑幕','剑气长河'] as const;
 export const wallBlades=[
   {name:'斩妖',desc:'万剑归宗伤害 +15%'},

@@ -2,7 +2,7 @@
 // node tests/siege-balance.cjs 50 [firstSeed]
 // Pair the same team, school and weekly event in each gear comparison.
 // 九重 levels the whole party with no new rolls or higher enhancement.
-// The reference uses the local dungeon's four basic relics with earth marks.
+// The reference uses four local basic relics with the marks earned by forging.
 // No chosen affixes, boss relics, wall swords or trained rescue units.
 const assert=require('node:assert/strict');
 const {G}=require('./game-ui.cjs');
@@ -16,12 +16,14 @@ function team(gate,seed,kind='神装'){
   for(let slot=0;slot<4;slot++){
     if(kind==='仙品'||kind==='玄品'){
       const g=G.makeGear(s,z,slot,kind==='仙品'?4:3,loot);
-      g.mark=2;s.equip[slot]=g;
+      s.equip[slot]=g;
     }
-    s.equip[slot].forge=forge;
-    if(kind==='未强化'){
-      s.equip[slot].forge=0;delete s.equip[slot].mark;
-    }
+    const gear=s.equip[slot];
+    gear.forge=kind==='未强化'?0:forge;
+    const mark=G.Temper.markAt(gear.forge);
+    if(mark)gear.mark=mark;
+    else delete gear.mark;
+    if(mark&&gate===B.wallGates.length-1)gear.attune=0;
   }
   if(kind==='九重')s.lv=(gate+3)*9-1;
   for(const id of teams[(seed-1)%teams.length]){

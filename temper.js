@@ -1,6 +1,6 @@
 /* 云岫问仙 · 装备强化
  * prices(目标等级) 给出基础费用与成功率；bonus(当前等级) 返回主属性加成百分比。
- * factor(当前等级, 纹级) 返回合并后的主属性倍率。
+ * factor(当前等级) 返回强化主属性倍率。灵纹仅影响淬炼和外观。
  * marks / traits 按纹级查表，markAt(等级) 给出应得纹级，attune(装备) 返回三个属性选项的数值。
  * valid(装备) 校验强化记录；quote(存档, 装备) 只读预览；forge(存档, 装备, 随机函数) 执行一次。
  * 装备归属由调用者检查。所有接口均不依赖界面、玩家境界或当前战斗。
@@ -12,13 +12,13 @@ const iron=[1,1,1,3,5,16,60,180,500,1400,3600,7200];
 const rates=[100,100,100,95,90,85,80,75,65,55,55,50,50,40,30,30,25,20,15,10];
 const growth=[0,3,6,9,12,15,27,42,60,84,108,126,144];
 const marks=Object.freeze([
-  {mark:'',bonus:0,cost:0,level:0},
-  {mark:'玄纹',bonus:8,cost:8,level:5},
-  {mark:'地纹',bonus:16,cost:16,level:8},
-  {mark:'天纹',bonus:24,cost:24,level:12},
-  {mark:'仙纹',bonus:30,cost:48,level:15},
-  {mark:'神纹',bonus:35,cost:96,level:18},
-  {mark:'道纹',bonus:40,cost:192,level:20}
+  {mark:'',cost:0,level:0},
+  {mark:'玄纹',cost:8,level:5},
+  {mark:'地纹',cost:16,level:8},
+  {mark:'天纹',cost:24,level:12},
+  {mark:'仙纹',cost:48,level:15},
+  {mark:'神纹',cost:96,level:18},
+  {mark:'道纹',cost:192,level:20}
 ].map(Object.freeze));
 // 锋锐、坚壁、会心。低阶旧淬炼迁移后保留原有数值，直至达到天纹。
 const traits=Object.freeze([
@@ -26,12 +26,7 @@ const traits=Object.freeze([
 ].map(Object.freeze));
 const attune=g=>traits[Math.max(g?.mark||0,g?.legacyAttune===true?3:0)];
 const bonus=n=>growth[n]??144+n-12;
-// +12 天纹以内保留原有乘算；更高的强化和灵纹只按基础主属性相加。
-function factor(level,mark=0){
-  const f=bonus(level),m=marks[mark].bonus;
-  return (1+Math.min(f,144)/100)*(1+Math.min(m,24)/100)+
-    (Math.max(0,f-144)+Math.max(0,m-24))/100;
-}
+const factor=level=>1+bonus(level)/100;
 const pity=10;
 function markAt(n){
   for(let i=marks.length-1;i>0;i--)if(n>=marks[i].level)return i;

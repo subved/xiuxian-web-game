@@ -188,7 +188,7 @@ test('强化直接获得各阶灵纹，无需铭刻；保留神通、灵纹方�
     }
     assert.equal(g.attune,0);assert.equal(G.relicInfo(g),power);
     assert.equal(G.Temper.attune(g)[g.attune],[2,4,6,7,8,10][i]);
-    assert.ok(Math.abs(G.boost(s,g)/base-G.Temper.factor(g.forge,g.mark))<.001);
+    assert.ok(Math.abs(G.boost(s,g)/base-G.Temper.factor(g.forge))<.001);
     assert.ok(x.depths.every(depth=>!depth));assert.deepEqual(reload(s),s);
   }
   assert.equal(g.hunt,7);assert.equal(g.q,5);assert.deepEqual(g.mods,lines);

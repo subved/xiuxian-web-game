@@ -28,15 +28,12 @@ test('强化逐级报价与境界无关，+20 后费用与主属性继续增加'
   assert.equal(g.forge,100);assert.equal(g.mark,6);assert.ok(T.valid(g));
 });
 
-test('天纹 +12 以内维持乘算，此后两种增幅均按基础主属性加算',()=>{
-  const approx=(n,target)=>assert.ok(Math.abs(n-target)<1e-10);
-  approx(T.factor(0),1);
-  approx(T.factor(5,1),1.15*1.08);
-  approx(T.factor(8,2),1.60*1.16);
-  approx(T.factor(12,3),2.44*1.24);
-  approx(T.factor(15,4),2.44*1.24+.03+.06);
-  approx(T.factor(20,6),2.44*1.24+.08+.16);
-  approx(T.factor(99,6)-T.factor(20,6),.79);
+test('所有灵纹均不参与主属性倍率，强化 +12 以后每级增加基础值的 1%',()=>{
+  for(const [level,pct] of [[0,100],[5,115],[8,160],[12,244],[15,247],[18,250],[20,252],[99,331]]){
+    assert.ok(Math.abs(T.factor(level)*100-pct)<1e-10);
+    for(let mark=0;mark<T.marks.length;mark++)assert.equal(T.factor(level,mark),T.factor(level));
+  }
+  for(const m of T.marks)assert.ok(!Object.hasOwn(m,'bonus'));
 });
 
 test('每个关口预先校验三种材料，失败扣灵石与玄铁，成功才扣灵纹石并锁定',()=>{

@@ -35,12 +35,34 @@ body[data-weather=snow] #vista{filter:saturate(.57) brightness(1.1)}
 @keyframes bossBanner{0%{opacity:0;scale:1.23}25%,77%{opacity:1;scale:1}100%{opacity:0}}
 @keyframes breatheEnemy{to{scale:1.055;translate:0 -2%}}
 @keyframes hoverPet{to{translate:0 -6px}}
-body[data-motion=eco] .arena *,body[data-motion=eco] :is(.gear,.gearTitle) .token:after,body[data-motion=off] *{animation:none!important}
+body[data-motion=eco] .arena *,body[data-motion=off] *{animation:none!important}
 body[data-motion=eco] .foeIntro{display:none}
 body[data-motion=off] .homeRelic{display:none}
 :is(.gear,.gearTitle):is(.q4,.q5) .token{isolation:isolate;position:relative;overflow:hidden}
-:is(.gear,.gearTitle):is(.q4,.q5) .token:after{content:'';position:absolute;inset:0;pointer-events:none;border-radius:inherit;background:linear-gradient(118deg,transparent 37%,#ffefb973,transparent 59%) no-repeat;background-size:310% 100%;box-shadow:inset 0 0 1px 2px #ecc875c2;animation:glint 4s infinite}
+:is(.gear,.gearTitle):is(.q4,.q5) .token:after{content:'';position:absolute;inset:0;pointer-events:none;border-radius:inherit;background:linear-gradient(118deg,transparent 37%,#ffefb973,transparent 59%) no-repeat;background-size:310% 100%;box-shadow:inset 0 0 1px 2px #ecc875c2;background-position:100% 50%}
 @keyframes glint{0%,60%{background-position:100% 50%}100%{background-position:0 50%}}
+/* Limit continuous lighting to equipped slots and the open item. */
+@media(prefers-reduced-motion:no-preference){
+  body:is([data-motion=medium],[data-motion=high]) :is(.worn .gear,.gearTitle):is(.q4,.q5)>.token::after{
+    animation:glint 4s var(--phase,0s) infinite;
+  }
+  body:is([data-motion=medium],[data-motion=high]) :is(.worn .gear,.gearTitle)[data-glow]>.token::before{
+    animation:forgeAura 2.7s ease-in-out var(--phase,0s) infinite alternate;
+  }
+  body:is([data-motion=medium],[data-motion=high]) .worn .gear[data-glow]::before{
+    animation:forgeEdge 4s ease-in-out var(--phase,0s) infinite alternate;
+  }
+  body:is([data-motion=medium],[data-motion=high]) :is(.worn .gear,.gearTitle)[data-glow]:not([data-glow="1"])>.token::after{
+    content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;
+    background:linear-gradient(120deg,transparent 40%,color-mix(in srgb,var(--spark) 60%,transparent) 48%,#ffffffdb 50%,transparent 58%) no-repeat 100% 50%/340% 100%;
+    box-shadow:none;animation:glint 3.6s var(--phase,0s) infinite;
+  }
+  .worn .gear:nth-child(2n){--phase:-1.8s}
+  .worn .gear:nth-child(3){--phase:-.9s}
+  .worn .gear:nth-child(4){--phase:-2.7s}
+}
+@keyframes forgeAura{from{opacity:.38}to{opacity:1}}
+@keyframes forgeEdge{from{background-position:0 100%;opacity:.66}50%{opacity:1}to{background-position:100% 100%;opacity:.66}}
 .avHead{margin-bottom:10px;display:flex;align-items:center;flex-direction:row-reverse;justify-content:space-between;color:var(--pine)}
 .avHead strong,.avLabel strong{font:600 1.06rem var(--serif)}
 .avHead small{letter-spacing:.11em;color:#736041;font-size:.73rem}

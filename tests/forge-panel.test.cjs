@@ -23,6 +23,7 @@ test('降级后显示更高目标保底，读档重升后保底生效。只在�
   const p=detail(s);
   assert.match(p.get('#forgeOdds').textContent,/失败降至 \+13/);
   assert.match(p.get('.forgeUnlock').textContent,/仙纹.*成功才扣 48 灵纹石/);
+  assert.doesNotMatch(p.get('.forgeUnlock').textContent,/%|undefined/);
   assert.match(p.get('.forgeTrait').textContent,/攻击 \+6% → 攻击 \+7%/);
   p.hit('forge');
   assert.match(p.get('.forgeMiss').textContent,/再冲 \+15必成.*降至 \+13/);
@@ -67,4 +68,28 @@ test('换装预览完整展示双方转移的灵纹、属性和保底。取消�
   assert.deepEqual(equip[0],{...item,forge:13,mark:3,attune:0,locked:true,forgeMemory:{15:1},forgeFails:10});
   const back={...old,forge:5,mark:1,attune:1};delete back.forgeFails;delete back.forgeMemory;
   assert.deepEqual(bag[0],back);
+});
+
+test('装备栏和详情按强化等级发光，自带天纹只改变边框，未强化和空槽不显示强化光',()=>{
+  const s=ready(0,3);
+  const levels=[1,4,5,7,8,11,12,14,15,17,18,19,20,21,100];
+  const lights=[1,1,2,2,3,3,4,4,5,5,6,6,7,7,7];
+  for(const forge of levels)s.bag.push(Object.assign(G.makeGear(s,0,0,2,()=>.5),{forge,mark:Math.max(3,G.Temper.markAt(forge)),locked:true}));
+  const p=detail(s),worn=()=>p.document.querySelector('#sheet .worn .gear');
+  assert.equal(worn().dataset.mark,'3');
+  assert.equal(worn().dataset.glow,undefined);
+  assert.equal(p.get('.gearTitle').dataset.glow,undefined);
+  assert.equal(p.document.querySelector('#sheet .empty[data-glow]'),null);
+  assert.doesNotMatch(p.get('.gearMain').textContent,/灵纹/);
+  for(const [i,g] of s.bag.entries()){
+    const cell=p.document.querySelector('#sheet .gear[data-a="detail"][data-id="'+g.id+'"]');
+    assert.equal(cell.dataset.glow,String(lights[i]));
+    assert.equal(cell.dataset.mark,String(g.mark));
+  }
+  p.hit('forge');
+  assert.equal(p.get('.gearTitle').dataset.glow,'1');
+  assert.equal(p.get('.gearTitle').dataset.mark,'3');
+  p.hit('close');
+  assert.equal(worn().dataset.glow,'1');
+  assert.equal(worn().dataset.forge,'1');
 });

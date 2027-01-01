@@ -80,7 +80,7 @@ test('星戒以已通关最高秘境的乾坤戒初值七成五托底，强化�
   assert.equal(G.boost(s,ring),Math.round(floor*1.03));
   for(let n=2;n<=5;n++)assert.equal(G.forgeItem(s,ring.id,half),'');
   assert.equal(ring.mark,1);assert.equal(s.paths.runes,92);
-  const next=Math.round(floor*1.15*1.08);
+  const next=Math.round(floor*1.15);
   assert.equal(G.boost(s,ring),next);
   const t=reload(s);
   assert.equal(G.boost(t,t.equip[3]),next);assert.equal(t.equip[3].zone,G.starRelic.zone);

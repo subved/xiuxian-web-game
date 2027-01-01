@@ -1930,6 +1930,14 @@ function demonstrate(i){
   if(s.reduced||matchMedia('(prefers-reduced-motion: reduce)').matches)notify('已关闭动态效果');
   else window.YunFX.play(el.querySelector('.demo'),{preview:i,...FX?.speedOptions()});
 }
+// A dropped mark can be higher than the current forge tier. Keep its rim separate from the glow.
+function gearLight(g){
+  const mark=g.mark||0,level=g.forge||0;
+  const rim=`data-mark="${mark}"`;
+  if(!level)return rim;
+  const glow=1+G.Temper.markAt(level);
+  return `${rim} data-forge="${level}" data-glow="${glow}" style="--halo:${4+Math.min(level,20)*.5}px"`;
+}
 function showGear(it,worn=false){
   const i=it.slot,relic=G.relicInfo(it),advice=equipmentAdvice();
   const delta=worn?0:advice.gains.get(it.id),best=advice.top[i]===it;
@@ -1937,7 +1945,7 @@ function showGear(it,worn=false){
   const preview=it.mods.map(([key])=>i===3&&key==='speed'?'聚气已停用':G.affixes[key].name).slice(0,2).join(' · ');
   const hint=relic?relic.skill+' · '+(it.mark?G.Temper.marks[it.mark].mark:'五词条'):preview+(it.mods.length>2?' 等':'');
   const name=G.itemName(it),level=it.forge?` <span class="gearLevel">+${it.forge}</span>`:'';
-  return `<button data-a="detail" data-id="${it.id}" class="gear q${it.q}" data-mark="${it.mark||0}"><span class="token">${gearIcon(it)}</span>
+  return `<button data-a="detail" data-id="${it.id}" class="gear q${it.q}" ${gearLight(it)}><span class="token">${gearIcon(it)}</span>
     <span class="itemName"><strong>${name}${level}</strong>
     <small class="gearAmount">${G.props[i]} +${short(G.boost(s,it))}</small><small class="itemMods">${worn?(relic?relic.skill:G.qualities[it.q]+' · '+it.mods.length+'条'):hint}</small></span>
     ${it.locked?`<span class="gearLock" aria-label="已锁定">${ico('lock')}</span>`:''}
@@ -2072,7 +2080,7 @@ function forgePanel(g){
       <strong>升至 +${q.target} · 成功率 ${q.chance}%</strong><b>${progress}</b>
       <small>${G.props[g.slot]} +${n(G.boost(s,g))} → +${n(value)}${same?'（取整后不变）':''}${q.chance<100?'<br>'+risk+'，仍扣灵石与玄铁。同一目标累计失败 '+G.forgePity+' 次后必成。':''}</small>
       ${memory?'<small>保底已保留 · '+memory+'</small>':''}
-      ${q.runes?'<strong class="forgeUnlock">'+unlock.mark+' +'+unlock.bonus+'% · 成功才扣 '+q.runes+' 灵纹石</strong>':''}
+      ${q.runes?'<strong class="forgeUnlock">升至'+unlock.mark+' · 成功才扣 '+q.runes+' 灵纹石</strong>':''}
       <button data-a="forge" data-id="${g.id}" class="btn primary">强化${chip(q.stones)} · 玄铁 ${n(q.iron)}</button>
       <small id="forgeStock">${forgeStock(q)}</small>
     </div>
@@ -2143,12 +2151,12 @@ function detail(id){
     :!g.locked&&!G.Plans.kept(s,g)?btn('oneRecycle','分解'+chip(G.sellPrice(g)),'btn',id):'';
   const wear=btn('equip',inherit?'直接穿戴':'穿戴',inherit?'btn':'btn primary',id)+
     (inherit?btn('inheritPreview','继承 +'+old.forge+' 并穿戴','btn primary',id):'');
-  popup(myth?'极品神装':G.slots[i]+'详情',`<div class="gearTitle q${g.q}" data-mark="${g.mark||0}"><span class="token">${gearIcon(g)}</span>
+  popup(myth?'极品神装':G.slots[i]+'详情',`<div class="gearTitle q${g.q}" ${gearLight(g)}><span class="token">${gearIcon(g)}</span>
     <div><h4>${G.qualities[g.q]} · ${G.itemName(g)}</h4>
     <small>${worn?'已穿戴 · ':''}强化 +${level} · 评分 ${n(score)}${myth?' · 神藏 · '+source:worn?'':' · '+G.zones[g.zone].name}</small></div>
     ${myth?'':btn('lockGear',ico('lock')+(g.locked?'解锁':'锁定'),'link',id)}</div>
     <div class="gearMain"><strong>${G.props[i]} +${n(G.boost(s,g))}</strong>
-      ${worn?`<small>强化 +${G.Temper.bonus(level)}%${g.mark?' · 灵纹 +'+G.Temper.marks[g.mark].bonus+'%':''}</small>`:`<small>换装战力 <b class="${delta>=0?'jade':'red'}">${delta>0?'+':''}${n(delta)}</b>${change?' · 修为 '+paceText(change,true):''}</small>`}</div>
+      ${worn?`<small>强化 +${G.Temper.bonus(level)}%</small>`:`<small>换装战力 <b class="${delta>=0?'jade':'red'}">${delta>0?'+':''}${n(delta)}</b>${change?' · 修为 '+paceText(change,true):''}</small>`}</div>
     ${worn?'':'<div class="actions gearSwap">'+wear+'</div>'}
     ${forgePanel(g)}
     ${myth?`<div class="divineSkill"><strong>神通 · ${myth.skill}</strong><p>${myth.effect}</p><small>面板战力不能完全反映神通效果。卸下后收入神藏，神通随之失效。</small></div>`:''}

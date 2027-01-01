@@ -66,8 +66,8 @@
     {name:'噩梦',hp:6,atk:2.5,drop:3,bossGear:.09},
     {name:'炼狱',hp:15,atk:4,drop:4,bossGear:.10}
   ].map((tier,i)=>{
-    const {mark,bonus,cost}=Temper.marks[i];
-    return {...tier,mark,bonus,cost};
+    const {mark,cost}=Temper.marks[i];
+    return {...tier,mark,cost};
   });
   const gearRates={normal:.01/rewardDivisor,elite:.03/rewardDivisor};
   const pillRates={mob:.005/rewardDivisor,boss:.04/rewardDivisor};
@@ -602,7 +602,7 @@
   const baseValues=[8.5,4,48,5.5];
   const relicValue=(z,slot)=>Math.round(baseValues[slot]*zones[z].scale*3.4);
   // The star ring's source is fixed for inscriptions. A later clear raises
-  // only its minimum base attack, before either forge or inscription bonuses.
+  // only its minimum base attack, before the forge bonus.
   function starFloor(s){
     for(let z=zones.length-1;z>=0;z--)if(s.clears[z]&&s.lv>=zones[z].lv)return relicValue(z,starRelic.slot)*.75;
     return 0;
@@ -612,7 +612,7 @@
     // Early divine finds remain usable as the player outgrows the original zone.
     const value=divine(it)?Math.max(it.value,baseValues[it.slot]*3.4*Road.rankPower(s.lv),it.star?starFloor(s):0):it.value;
     const factor=divine(it)?1:1-([.69,.35,.17][it.zone]||0)*(1-.12*it.q);
-    const forgeFactor=Temper.factor(level??it.forge??0,it.mark||0);
+    const forgeFactor=Temper.factor(level??it.forge??0);
     return Math.max(1,Math.round(value*factor*forgeFactor));
   }
   function stats(s,equipment=s.equip) {

@@ -6,7 +6,7 @@ const {endgame}=require('./endgame.cjs');
 const X=G.X,half=()=>.5;
 const reload=s=>G.restore(JSON.stringify(s));
 const close=(a,b)=>assert.ok(Math.abs(a-b)<1e-9,`${a} ≠ ${b}`);
-test('强化和灵纹倍率独立于境界，切换地图和难度不会改变玩家属性',()=>{
+test('强化倍率独立于境界和灵纹，切换地图和难度不会改变玩家属性',()=>{
   const s=loadout(3,2,61,0,'all');
   const gear=G.makeGear(s,7,0,3,half);gear.value=100;gear.forge=7;gear.mark=1;
   for(let realm=0;realm<9;realm++){
@@ -14,9 +14,9 @@ test('强化和灵纹倍率独立于境界，切换地图和难度不会改变�
     for(const offset of [0,8]){
       s.lv=realm*9+offset;
       assert.deepEqual(X.training(s),{combat});
-      assert.equal(G.boost(s,gear),153); // 100 × 1.42 × 1.08
-      assert.equal(G.boost(s,{...gear,mark:2},8),186); // 100 × 1.60 × 1.16
-      assert.equal(G.boost(s,{...gear,mark:6},20),327); // 100 × 3.2656
+      assert.equal(G.boost(s,gear),142);
+      assert.equal(G.boost(s,{...gear,mark:2},8),160);
+      assert.equal(G.boost(s,{...gear,mark:6},20),252);
     }
   }
   s.paths.depths[0]=3;const stats=G.stats(s);
