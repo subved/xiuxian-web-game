@@ -24,5 +24,140 @@ service cloud.firestore {
         && request.resource.data.revision == resource.data.revision + 1 && keepsPrevious();
       allow list, delete: if false;
     }
+
+    // No save access is required for social sign-in.
+    function google() {
+      return request.auth != null && request.auth.token.firebase.sign_in_provider == 'google.com';
+    }
+    function codeOK(c) {
+      return c is string && c.matches('[A-HJ-NP-Z2-9]{8}');
+    }
+    function me() {
+      return get(/databases/$(database)/documents/socialKeys/$(request.auth.uid)).data.code;
+    }
+    function registering(c) {
+      let key = /databases/$(database)/documents/socialKeys/$(request.auth.uid);
+      return google() && codeOK(c) && !exists(key) && getAfter(key).data.code == c;
+    }
+    function clear(a,b) {
+      return !exists(/databases/$(database)/documents/blocks/$(a)/peers/$(b))
+        && !exists(/databases/$(database)/documents/blocks/$(b)/peers/$(a));
+    }
+    function portrait(c) {
+      return get(/databases/$(database)/documents/cards/$(c)).data;
+    }
+    function validCard(d) {
+      return d.keys().hasOnly(['name','lv','sex','sect','open'])
+        && d.name is string && d.name.size() > 0 && d.name.size() <= 8
+        && d.lv is int && d.lv >= 0 && d.lv <= 80 && d.open is bool
+        && d.sect is int && d.sect >= -1 && d.sect <= 4 && d.sex in ['male','female'];
+    }
+    match /socialKeys/{uid} {
+      allow get: if google() && request.auth.uid == uid;
+      allow create: if google() && request.auth.uid == uid && request.resource.data.keys().hasOnly(['code'])
+        && codeOK(request.resource.data.code)
+        && !exists(/databases/$(database)/documents/cards/$(request.resource.data.code))
+        && existsAfter(/databases/$(database)/documents/cards/$(request.resource.data.code))
+        && existsAfter(/databases/$(database)/documents/caps/$(request.resource.data.code));
+    }
+    match /cards/{c} {
+      allow get: if google() && (me() == c || (resource.data.open && clear(me(),c)));
+      allow create: if registering(c) && validCard(request.resource.data);
+      allow update: if google() && me() == c && validCard(request.resource.data);
+    }
+    match /blocks/{c}/peers/{peer} {
+      function noPair(a,b) {
+        let id = a + '_' + b;
+        return !existsAfter(/databases/$(database)/documents/pairs/$(id));
+      }
+      allow read, delete: if google() && me() == c;
+      allow create: if google() && me() == c && codeOK(peer) && peer != c
+        && request.resource.data == {'at':request.time} && noPair(c,peer) && noPair(peer,c);
+    }
+    // A single pair transition must be witnessed by both counters in the
+    // same atomic batch. Clients never get to read another player's counts.
+    match /caps/{c} {
+      function validMove(old,d) {
+        let path = /databases/$(database)/documents/pairs/$(d.edge);
+        let send = d.op == 'ask';
+        let accept = d.op == 'ok';
+        let members = send ? getAfter(path).data.members : get(path).data.members;
+        let first = members[0] == c;
+        let delta = send ? 1 : (d.op == 'remove' ? 0 : -1);
+        return c in members && d.edge == members[0] + '_' + members[1]
+          && (send ? (!exists(path) && getAfter(path).data.stage == 'ask')
+            : accept ? (get(path).data.stage == 'ask' && getAfter(path).data.stage == 'ok')
+            : (!existsAfter(path) && get(path).data.stage == (d.op == 'remove' ? 'ok' : 'ask')))
+          && (d.op != 'expire' || request.time >= get(path).data.created + duration.value(7,'d'))
+          && d.friends == old.friends + (accept ? 1 : (d.op == 'remove' ? -1 : 0))
+          && d.inbox == old.inbox + (first ? 0 : delta)
+          && d.outbox == old.outbox + (first ? delta : 0)
+          && (send && first ? (d.last == request.time && (old.last == null || request.time >= old.last + duration.value(60,'s'))) : d.last == old.last);
+      }
+      allow create: if registering(c) && request.resource.data ==
+        {'friends':0,'inbox':0,'outbox':0,'last':null,'edge':'','op':'','stamp':request.time};
+      allow update: if google() && request.resource.data.keys().toSet() == resource.data.keys().toSet()
+        && request.resource.data.stamp == request.time
+        && request.resource.data.edge.matches('[A-HJ-NP-Z2-9]{8}_[A-HJ-NP-Z2-9]{8}')
+        && request.resource.data.op in ['ask','ok','cancel','remove','expire']
+        && request.resource.data.friends is int && request.resource.data.friends >= 0 && request.resource.data.friends <= 20
+        && request.resource.data.inbox is int && request.resource.data.inbox >= 0 && request.resource.data.inbox <= 10
+        && request.resource.data.outbox is int && request.resource.data.outbox >= 0 && request.resource.data.outbox <= 5
+        && validMove(resource.data,request.resource.data);
+    }
+    match /pairs/{id} {
+      function recorded(c,op) {
+        let d = getAfter(/databases/$(database)/documents/caps/$(c)).data;
+        return d.stamp == request.time && d.edge == id && d.op == op;
+      }
+      function both(m,op) {
+        return recorded(m[0],op) && recorded(m[1],op);
+      }
+      function initial(side,c) {
+        return side == {'post':'','tea':0,'back':0,'reply':'','seq':0,'at':request.time,'card':portrait(c)};
+      }
+      function invite(d) {
+        let a = d.members[0];
+        let b = d.members[1];
+        let rev = b + '_' + a;
+        return d.keys().hasOnly(['members','stage','created','target','left','right'])
+          && d.members is list && d.members.size() == 2 && codeOK(a) && codeOK(b)
+          && me() == a && a != b && id == a + '_' + b && d.stage == 'ask'
+          && d.created == request.time && d.right == null && initial(d.left,a)
+          && d.target == portrait(b) && d.target.open && clear(a,b)
+          && !exists(/databases/$(database)/documents/pairs/$(rev))
+          && !existsAfter(/databases/$(database)/documents/pairs/$(rev))
+          && both(d.members,'ask');
+      }
+      function accept(old,d) {
+        return me() == old.members[1] && d.stage == 'ok'
+          && d.diff(old).affectedKeys().hasOnly(['right','stage'])
+          && request.time < old.created + duration.value(7,'d')
+          && initial(d.right,old.members[1]) && both(old.members,'ok');
+      }
+      function message(old,d,peer) {
+        return d.keys().toSet() == old.keys().toSet() && d.at == request.time && d.seq is int && d.seq == old.seq+1
+          && (old.seq == 0 || request.time >= old.at + duration.value(30,'s'))
+          && (d.card == old.card || d.card == portrait(me()))
+          && d.tea is int && d.tea in [old.tea,old.tea+1]
+          && d.back is int && d.back in [old.back,peer.tea]
+          && d.reply in ['','thanks','won','again']
+          && d.post is string && (d.post == '' || d.post.matches('Q1-[0-68]|Y1-[0-68](-([01][0-9]|20)[.][0-6]){1,4}'));
+      }
+      function interact(old,d) {
+        return me() == old.members[0]
+          ? (d.diff(old).affectedKeys().hasOnly(['left']) && message(old.left,d.left,old.right))
+          : (me() == old.members[1] && d.diff(old).affectedKeys().hasOnly(['right']) && message(old.right,d.right,old.left));
+      }
+      allow get: if google() && me() in resource.data.members;
+      allow list: if google() && request.query.limit <= 10 && me() in resource.data.members;
+      allow create: if google() && invite(request.resource.data);
+      allow update: if google() && (resource.data.stage == 'ask'
+        ? accept(resource.data,request.resource.data) : interact(resource.data,request.resource.data));
+      allow delete: if google() && me() in resource.data.members
+        && (resource.data.stage == 'ask'
+          ? (both(resource.data.members,'cancel') || both(resource.data.members,'expire'))
+          : both(resource.data.members,'remove'));
+    }
   }
 }

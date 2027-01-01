@@ -1153,3 +1153,44 @@ dialog[open][data-page=worldPrep]{display:flex;flex-direction:column;overflow:hi
 .rotaNames .yThumb{width:26px}
 .yWorldScroll .battleOptions{grid-column:1/-1}
 .yUI .moreInfo>summary{min-height:40px}
+
+/* 真人好友。沿用左侧名帖、右侧操作的编队布局。 */
+.plLinks,.plBar,.plTabs,.plCode,.plSeat,.plWho{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.yParty .plLinks{gap:12px;justify-content:end}
+.yParty .yHead{flex-wrap:wrap}
+.yParty .yBtn.plDoor{border:1px solid #50877670;border-radius:18px;background:#e6f3e9;color:#14594f;padding:5px 12px;min-height:34px;font-size:.89rem}
+.plReport{margin-top:10px;justify-content:center}
+dialog[data-page=players]{width:min(94%,490px);color:var(--ink)}
+dialog[data-page=players] .popbody{padding:14px clamp(12px,4vw,22px) 20px}
+.plBox{display:grid;gap:13px;line-height:1.55;text-align:left;overflow-wrap:anywhere;min-width:0}
+.plBox>*{min-width:0;margin:0}
+.plBox .btn,.plReport .yBtn{margin:0;font-size:.93rem;padding:8px 12px;min-height:39px;line-height:1.35}
+.plBox .plBar>.btn,.plTabs .btn,.plReport .yBtn{flex:1 0 auto}
+.plScene{border-radius:11px;color:#fff5d8;background:linear-gradient(90deg,#113637f5,#113637c4 50%,#11363728),url(art/peaks.webp) center 35%/cover;padding:15px 18px;min-height:85px}
+.plScene b{font-size:1.23rem;letter-spacing:1px}
+.plScene p,.plScene div{font-size:.91rem;margin:6px 0 0;color:white;max-width:84%}
+.plWho{flex-wrap:nowrap;border-bottom:1px solid var(--line);padding:0 0 11px;gap:10px}
+.plWho>div{flex:1;min-width:0}.plWho>button{flex:none}
+.plWho b{font-size:1.05rem;color:var(--pine)}
+.plWho small{display:block;color:#586960;line-height:1.55}
+.plFace{width:47px;height:47px;flex:none;background:#dae8e0 url(art/wanderer.webp) left center/200% 100%;border-radius:50%;border:1px solid #ae9569}
+.plFace.woman{background-position:right center}
+.plPaper{display:grid;gap:6px;background:#fffaf0;border:1px solid #ded0a8;border-radius:9px;padding:11px 14px;color:#62482c}
+.plPaper>div{display:flex;justify-content:space-between;font-size:.93rem}
+.plPaper b,.plBox h4{font-size:1.08rem}
+.plBox input,.plBox select{appearance:auto;display:block;color:#24443a;font:inherit;border:1px solid #95aca6;border-radius:7px;width:100%;min-width:0;padding:10px;background:#fffdf8;user-select:text}
+.plBox label input,.plBox label select{margin-top:5px}
+.plSeat,.plCode{flex-wrap:nowrap;justify-content:space-between}
+.plSeat select{flex:1;width:60%}.plSeat span,.plCode button{flex:none}
+.plCode code{user-select:all;-webkit-user-select:all;font-size:.9rem;overflow-wrap:anywhere}
+.plBox .plHint,.plBox .plStatus{font-size:.9rem;color:#526963;line-height:1.65}
+.plBox .plStatus{padding:8px 10px;background:#e6f1ea;color:#1d594d;border-radius:7px}
+.plBox table{border-collapse:collapse;width:100%;font-size:.93rem;text-align:center;table-layout:fixed;background:#fffaf0}
+.plBox th,.plBox td{padding:7px 1px;border-bottom:1px solid #cdd8d4;overflow-wrap:anywhere}
+.plBox th{color:#284e42}
+.plBox summary{cursor:pointer;color:var(--pine)}
+@media(max-width:420px){
+ .yParty .plLinks{gap:6px}.yParty .yBtn.plDoor{font-size:.81rem;padding-inline:8px}
+ .plBox .btn{font-size:.86rem;padding:8px}.plBox table{font-size:.8rem}
+ .plWho{gap:6px}.plFace{height:38px;width:38px}.plBar{gap:6px}
+}

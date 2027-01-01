@@ -940,7 +940,7 @@ function create({G,read,travelPanel,travelScene,markSection,allyNeeds,btn,popup,
     add('star','七宿悬赏',(huntTarget===h.id?'今日':'上次')+' · '+B.stars[huntTarget].name,s.lv<9?'筑基期开启':hunt,starArt(huntTarget),'y-starHunt',8,star,canClaim());
     if(s.paths.floor===81)add('tower','通天塔 · 每周变阵','','已登顶','',tower?'y-returnFight':'x-go',8,tower);
     return '<section class="yParty">'+
-      heading('出战阵容'+allyCounter(),act('page','调整阵容 ›',3,'yPartyTeam'))+
+      heading('出战阵容'+allyCounter(),'<div class="plLinks">'+btn('player-open','玩家好友','yBtn plDoor',boss)+act('page','调整阵容 ›',3,'yPartyTeam')+'</div>')+
       '<div class="yPartyLineup">'+roster.map(id=>partySlot(s,id)).join('')+'</div>'+
       (m&&!world&&!star&&!tower?resume():'')+
       '<div class="yPartyCards">'+cards.join('')+'</div></section>';
@@ -1185,6 +1185,7 @@ function create({G,read,travelPanel,travelScene,markSection,allyNeeds,btn,popup,
       ${forgeGoal(id,true)}
       <details class="moreInfo battleOptions" data-fold="boss-${id}"><summary>战前详情 · 破招与试阵对比</summary>
         ${worldIntro(id)}
+        <div class="plLinks">${btn('player-seek','求阵','yBtn',id)}${btn('player-send','分享布阵','yBtn',id,!b.party.length)}</div>
         ${!busy()&&b.party.length?act('compareDrill','试阵对比',id,'',!!B.lock(s,0,id,true)):''}
       </details>
     </div>`+worldActions(id,left);
@@ -1677,6 +1678,7 @@ function create({G,read,travelPanel,travelScene,markSection,allyNeeds,btn,popup,
     return card(title+(tipLine?tip(tipLine):'')+loot+
       (recap?'<details class="moreInfo"><summary>破招与绝招记录</summary>'+recap+'</details>':'')+
       (letters?tip('有同伴留下短笺，收起战报后可去传书回信。'):'')+
+      (!star?'<div class="plLinks plReport">'+btn('player-seek','求阵','yBtn',m.target)+btn('player-report','分享布阵','yBtn',m.target)+'</div>':'')+
       tray(act('details','查看战况')+compare+act('finish',star?'返回七宿':'收起战报',0,'main')));
   }
   function battleResult(m){

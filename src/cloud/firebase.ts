@@ -2,6 +2,7 @@ import {initializeApp} from 'firebase/app';
 import {getAuth, GoogleAuthProvider, onAuthStateChanged, signInWithPopup, signOut} from 'firebase/auth';
 import {getFirestore,setLogLevel} from 'firebase/firestore/lite';
 import {firebaseConfig} from './config';
+import {socialStore} from './social';
 import {storage} from './store';
 
 setLogLevel('silent');
@@ -10,7 +11,9 @@ const auth=getAuth(app);
 auth.languageCode='zh-CN';
 const provider=new GoogleAuthProvider();
 provider.setCustomParameters({prompt:'select_account'});
-const db=storage(getFirestore(app),()=>auth.currentUser?.uid);
+const store=getFirestore(app);
+const db=storage(store,()=>auth.currentUser?.uid);
+export function social(uid:string){return socialStore(store,uid,()=>auth.currentUser?.uid)}
 // Avoid opening a dead popup on a new host. Firebase Auth still verifies the
 // origin itself. If the advisory check fails, let the SDK handle the attempt.
 export async function authorized(){

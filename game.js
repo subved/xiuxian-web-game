@@ -49,7 +49,7 @@ const toggle=(a,name,on)=>`<button class="toggle" data-a="${a}" role="switch" ar
 const testing=document.documentElement?.dataset.edition==='pixi';
 const LIVE='yunxiu.save.v3',KEY=testing?'yunxiu.pixi.save.v3':LIVE,BACK=KEY+'.backup';
 let origin='独立试玩存档';
-let s, cloud, lost=false, storageOK=true,paused=false,storedAt=0,view='home',tabId=-1,modal='',toastTimer,tx=0;
+let s, cloud, social, lost=false, storageOK=true,paused=false,storedAt=0,view='home',tabId=-1,modal='',toastTimer,tx=0;
 // Transient selection only. The equipped heart and all five ranks live in paths.
 let heartOpen=false,heartPreview=-1;
 let bagPage=0,recycleOrder,selectedSlot=-1,roleChoice='male',previewSex='',realmTarget=0,chapter=0,pillTab=0;
@@ -411,6 +411,9 @@ function mountViews(){
     active:()=>view==='pills'&&!document.hidden&&!paused&&!blocked&&!mounting&&!replayQueue.length&&!el.open&&!$('rite')?.open,
     prepare:update,promote:announce,flush(){drawHUD();drawSheet();save()}});
   FX=window.YunPresentation?.create({get:()=>({state:s,view,modal,paused,world:view==='bonds'?Y?.watchingWorld():null,wall:view==='bonds'&&Y?.watchingWall(),duo:view==='bonds'&&Y?.watchingDuo?.()}),btn,icon,pet:i=>J.buddyPic(i),popup,notify,forgeNotice,toggle,close,G});
+  social=window.YunSocial?.create({G,read:()=>s,auth:cloud?.social,popup,close,btn,safe,notify,save,
+    visible:()=>modal==='players'&&el.open&&!paused,wallPending:()=>Y?.wallPending(),
+    refresh:()=>{drawHUD();drawSheet()}});
   Y=window.YunFriends?.create({G,fxPrefs,cultivate,read:()=>s,viewKey:()=>view,travelPanel,travelScene,markSection,allyNeeds,btn,popup,close,notify,safe,n,openView,save,
     onAllyRite:(...args)=>FX?.allyRite?.(...args),
     wallAudio:(...args)=>FX?.wallAudio?.(...args),
@@ -2383,6 +2386,7 @@ function loadoutMessage(text){
 function act(a,id,target){
   if(!browse.has(a))gearHint=null;
   if(a.startsWith('jade-'))return jadeAlbum?.handle(a.slice(5),id);
+  if(a.startsWith('player-'))return social?.handle(a.slice(7),id,target);
   if(a.startsWith('cloud-'))return cloud?.handle(a.slice(6),id);
   if(a.startsWith('y-'))return Y?.handle(a.slice(2),id,target);
   if(a==='atlasResume'&&atlasTrail?.role===s){
@@ -2914,7 +2918,7 @@ document.addEventListener('click',evt=>{
   const from=s.lv,gods=G.divineCount(s),pre=FX?.before(b.dataset.a);act(b.dataset.a,Number(b.dataset.id),b);
   if(b.dataset.a==='x-huntForge'||b.dataset.a==='y-claimStar'||b.dataset.a.startsWith('wild-'))announceGod(gods);
   if(b.dataset.a!=='acceptImport'){FX?.advance(pre);announce(from)}
-  if(!browse.has(b.dataset.a)){drawHUD();drawSheet();save()}
+  if(!browse.has(b.dataset.a)&&!b.dataset.a.startsWith('player-')){drawHUD();drawSheet();save()}
   else if(['filter','bagPage','y-filter','y-tab','y-fast','x-stoneFee'].includes(b.dataset.a))drawSheet();
   if((shipment&&!s.caravan?.active||b.dataset.a==='join')&&b.dataset.a!=='acceptImport')announceFestival(stars);
   FX?.click(b.dataset.a,pre);

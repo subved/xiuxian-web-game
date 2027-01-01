@@ -2,7 +2,7 @@
 (function(root){
 'use strict';
 const every=5*60*1000, retry=60*1000;
-const sdk=()=>import(new URL('cloud-firebase.js?v=19.0',document.baseURI).href);
+const sdk=()=>import(new URL('cloud-firebase.js?v=20.182',document.baseURI).href);
 const errors={
   'auth/popup-closed-by-user':'已取消 Google 登录，本机进度不变。',
   'auth/cancelled-popup-request':'已取消 Google 登录。',
@@ -24,6 +24,7 @@ const errors={
 function fail(code){throw Object.assign(new Error(code),{code})}
 function create({G,read,key,popup,visible,btn,safe,notify,ready,apply,load=sdk,storage}){
   const tag=key+'.cloud.v1',backup=key+'.beforeCloud';
+  let socialObserver,authKnown=false;
   let user=null,client,loading=false,busy=false,epoch=0,cloud,notice='',warning=false;
   let mode='main',slot=0,linked,conflict=false,milestone=false,next=Date.now()+every;
   function local(){return storage||root.localStorage}
@@ -85,7 +86,7 @@ function create({G,read,key,popup,visible,btn,safe,notify,ready,apply,load=sdk,s
       body='<div class="yunLogin"><strong>换个设备，接着修行</strong><p>用同一 Google 账号保存和读取角色。登录后先核对进度，由你选择上传或读取。</p>'+
         (loading?'<p role="status">正在准备登录…</p>':client?
         '<button type="button" class="yunGoogle" data-a="cloud-login" aria-label="使用 Google 账号登录" '+(busy?'disabled':'')+'><img src="art/google-signin.png" alt="使用 Google 账号登录" width="180" height="40"></button>':button('refresh','重试连接'))+
-        '</div><p class="hint">登录由 Google 提供。仅在确认同步后，才会将角色存档保存到本游戏的 Firebase 数据库。无需访问你的网盘。</p>';
+        '</div><p class="hint">好友与云存档共用 Google 登录。只登录好友不会开启自动同步。仅在确认同步后，才会将角色存档保存到本游戏的 Firebase 数据库。无需访问你的网盘。</p>';
     }else{
       const account='<div class="yunAccount"><span>'+safe(user.name)+'</span>'+button('logout','退出登录')+'</div>';
       body=account+'<div class="yunSlots">'+card('本机',s)+
@@ -137,7 +138,9 @@ function create({G,read,key,popup,visible,btn,safe,notify,ready,apply,load=sdk,s
   function changed(account){
     epoch++;busy=false;loading=false;user=account;cloud=undefined;conflict=false;slot=0;mode='main';setNotice();
     if(linked&&linked.uid!==account?.uid)link(null);
-    if(user&&(visible()||paired()))refresh();
+    authKnown=true;
+    socialObserver?.(account);
+    if(user&&(visible()||automatic()))refresh();
     else render();
   }
   async function init(){
@@ -148,7 +151,7 @@ function create({G,read,key,popup,visible,btn,safe,notify,ready,apply,load=sdk,s
       if(await sdkClient.authorized?.()===false)fail('auth/unauthorized-domain');
       client=sdkClient;client.watch(changed);
     }
-    catch(e){client=null;loading=false;report(e);render()}
+    catch(e){client=null;loading=false;report(e);render();socialObserver?.(null,notice)}
   }
   function bind(rev,auto=true){
     next=Date.now()+every;
@@ -230,7 +233,18 @@ function create({G,read,key,popup,visible,btn,safe,notify,ready,apply,load=sdk,s
     task(token=>put(token,base,false));
   }
   if(linked?.auto&&linked.created===read().created&&read().sex)init();
-  return {handle,saved,status,unlink,get busy(){return busy||loading}};
+  // Share only the auth session. Social callers cannot bind, upload or restore a save.
+  const social={
+    connect(fn){
+      socialObserver=fn;
+      if(authKnown)fn(user);
+      else if(!loading)init();
+    },
+    login:()=>client.login(),logout:()=>client.logout(),
+    store:uid=>client.social(uid),
+    sync:()=>automatic()
+  };
+  return {handle,saved,status,unlink,social,get busy(){return busy||loading}};
 }
 root.YunCloud={create};
 })(window);

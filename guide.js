@@ -453,6 +453,9 @@ window.YunGuide=function({G,s,n},topic,reading=true){
 
 // Newest first. Keep these player-facing notes in the client pack, outside the save and the launch script.
 window.YunGuide.releases=[
+  ['20.182','玩家好友 · 飞鹤传阵',
+    '从组队进入玩家好友，确认名帖后可用好友码互加，拜访洞府、奉茶回礼。只登录好友不会开启云存档自动同步。',
+    '世界首领战报可求阵或分享布阵。用自己的角色免费试阵，确认采用后下场生效。未登录也能复制和导入阵码。'],
   ['20.181','万象直达赌石坊',
     '赌石坊移到万象，与坊市并列。已开窗的原石可点「继续开石」接着处理。山河图的临川城入口保留。'],
   ['20.180','赌石坊 · 一键切换倍率',
