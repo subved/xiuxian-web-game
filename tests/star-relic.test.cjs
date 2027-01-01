@@ -174,7 +174,7 @@ test('神藏图鉴和装备详情标明七宿来源，收藏数与神通一致',
   const text=()=>p.document.querySelector('#popup').textContent;
   p.click('#nav-bag');p.click('#sheet [data-a="filter"][data-id="4"]');
   p.click('#sheet [data-a="relicGuide"]');
-  assert.match(text(),/神藏收集 · 1 \/ 13/);assert.match(text(),/七曜星辰戒/);
+  assert.match(text(),/神藏收集 · 1 \/ 17/);assert.match(text(),/七曜星辰戒/);
   assert.match(p.document.querySelector('#popup [data-a="y-starHunt"]').textContent,/已领取/);
   p.click('#popup [data-a="close"]');p.click('#sheet [data-a="detail"]');
   assert.match(text(),/七宿悬赏 · 图鉴奖励/);assert.match(text(),/神通 · 星轨/);

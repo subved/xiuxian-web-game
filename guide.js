@@ -12,10 +12,9 @@ window.YunGuide=function({G,s,n},topic,reading=true){
       '<tbody>'+rows.join('')+'</tbody></table>';
   }
   function relicTable(){
-    const rows=G.relics.map((basic,slot)=>{
-      const items=[basic,...X.bossGear.filter(g=>g.slot===slot)];
-      if(slot===G.starRelic.slot)items.push(G.starRelic);
-      return items.map(g=>`<tr><th scope="row">${g.name}<br>${g.skill}</th><td>${g.effect}</td></tr>`).join('');
+    const items=[...G.baseRelics,...X.bossGear,G.starRelic];
+    const rows=G.slots.map((_,slot)=>{
+      return items.filter(g=>g.slot===slot).map(g=>`<tr><th scope="row">${g.name}<br>${g.skill}</th><td>${g.effect}</td></tr>`).join('');
     });
     return '<table class="guideBoss guideRelics" aria-label="神装与专属神通">'+
       '<thead><tr><th scope="col">神装与神通</th><th scope="col">穿戴效果</th></tr></thead>'+
@@ -195,7 +194,8 @@ window.YunGuide=function({G,s,n},topic,reading=true){
       ]],
       ['relic','精魄与神装',[
         ['来源','每处秘境的每档难度首次通关必得 1 枚对应精魄。重刷首领也有机会获得。点行囊中的「秘境精魄」可查看各境库存和用途。灵宠捕捉和进化也使用对应秘境的精魄。'],
-        ['基础神装','十处秘境的妖兽、精英和首领都有机会掉落太初剑、九霄袍、长生佩或乾坤戒。百日问道的「天门问道」要求拥有任意一件神装。'],
+        ['基础神装',`十处秘境的妖兽、精英和首领均可掉落。每次击杀只判定一次，掉落后随机获得一件，每件各占 1/${G.baseRelics.length}，可重复。百日问道的「天门问道」要求拥有任意一件神装。`],
+        ['同部位搭配',G.slots.map((_,slot)=>G.baseRelics.filter(g=>g.slot===slot).map(g=>g.name).join('或')).join('，')+'。四个部位可自由搭配。'],
         ['神装成长','同部位神装的基础主属性只看主角当前境界和重数，所有来源一致。境界基准值在炼气一重至筑基二重按 75% 计算，筑基三重至金丹二重按 85%，金丹三重起按 95%。强化独立计算，最后取整。词条和神通各自保留。'],
         ['七宿与首领神装'],
         ['七宿神装',`击败全部七位星宿，且累计 ${G.starRelic.days} 天打掉当日首领至少 50% 的气血，到「组队 → 七宿悬赏 → 图鉴」领取${G.starRelic.name}。每人一件，基础攻击与同境界的乾坤戒一致，强化升纹与普通装备相同。`],
@@ -266,7 +266,7 @@ window.YunGuide=function({G,s,n},topic,reading=true){
         ['放归','先看对手和技能，再选一条路。小妖独自历练 2 小时，自动交手一场，30 回合未胜算败。战后最多积攒 4 小时，每次仍由你决定是否继续。'],
         ['奇遇与结局'],
         ['选路','寻宝可提升随身装备词条。悟道每胜法术威力 +3%，最高 +15%。二胜领悟第二招的机会由 50% 提至 80%，三胜提升一档潜力的机会由 25% 提至 50%。'],
-        ['宝物','收缴获得当前装备、灵石及精魄，随后结束。三胜仅判定一次 3% 基础神装，之后提升原宝物，不会重抽。首领专属神装仍须锻造。'],
+        ['宝物','收缴获得当前装备、灵石及精魄，随后结束。三胜时有 3% 机会从八件基础神装中等概率获得一件，只判定一次。之后提升原宝物，不会重抽。首领专属神装仍须锻造。'],
         ['结契','收为灵宠放弃全部宝物，可用一门偷学的功法替换本能协击。四胜变异概率 8%，五胜累计 15%。灵兽园可容纳 30 只奇遇灵宠，与灵卵孵化分开。'],
         ['战败','可接它回山，或让它苦修两小时，基础属性提升 16% 再战原敌一次。亲自复仇用主角当前配置自动交战，胜利追回灵石和精魄，胜负均结束奇遇。'],
         ['出师','五胜化形觉醒，六胜可封王出师，七胜留下信物。出师放弃宝物和收宠，秘境再历练 24 小时可读回访。小传保留最近八篇及每种小妖的最高连胜记录。']
@@ -453,6 +453,9 @@ window.YunGuide=function({G,s,n},topic,reading=true){
 
 // Newest first. Keep these player-facing notes in the client pack, outside the save and the launch script.
 window.YunGuide.releases=[
+  ['20.187','八件基础神装',
+    '新增逐风剑、玄霜袍、听泉佩和惊鸿戒。每个部位都有两件可选，可自由混穿。',
+    '基础神装总掉率不变，掉落后每件各占 1/8。原有装备的神通、强化和词条保持不变。'],
   ['20.186','云存档每 15 分钟自动保存',
     '登录时自动保存。突破大境界、获得神装或道侣关系变化时立即保存。也可在设置的云端存档中点「立即保存」。',
     '好友名帖仍在登录时核对，内容有变化才更新。离线游玩时继续自动保存到本机。'],

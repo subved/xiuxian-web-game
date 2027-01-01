@@ -3043,7 +3043,7 @@ var YunBuild = (function(exports) {
           if (cast && !afterBoss) {
             ({ guard, reflect, thorns } = cast);
           } else {
-            const passive = G.raidGuard(m.magic, u, t, true, m.phase > 0);
+            const passive = G.raidGuard(m.magic, u, t, true, m.phase > 0, entry.hp);
             guard *= passive.guard;
             reflect = (_d2 = response == null ? void 0 : response.reflect) != null ? _d2 : passive.reflect;
             thorns = passive.thorns;
@@ -3111,7 +3111,7 @@ var YunBuild = (function(exports) {
           if (!u.hp) continue;
           if (u.role === 1 && !u.frozen) protector = u;
           if (!i && !cast) {
-            const passive = G.raidGuard(m.magic, hero, t, specialAttack, m.phase > 0);
+            const passive = G.raidGuard(m.magic, hero, t, specialAttack, m.phase > 0, history[i].hp);
             defense = previous ? { guard: passive.guard * previous.guard, reflect: previous.reflect, thorns: passive.thorns } : passive;
           } else if (previous) {
             history[i].protect = 1 - previous.guard;
@@ -3206,6 +3206,7 @@ var YunBuild = (function(exports) {
         if (m.target === 6 && (check2 || m.legend && (boss == null ? void 0 : boss.family) === "star")) ongoing = ongoingHeroDamage(m);
         cast = G.raidCast(book2, u, m.hp, m.max, special, {
           turn: t,
+          openingHp: entry.hp,
           frozen,
           afterBoss,
           shield: m.shield,

@@ -439,7 +439,7 @@ for(const risk of [false,true])test('五宗从新档走完九境与十处秘境 
 });
 
 const sequence=(...values)=>()=>values.length?values.shift():.5;
-const godItem=(s,slot)=>G.rollRelic(s,0,false,sequence(0,(slot+.5)/4));
+const godItem=(s,slot)=>G.rollRelic(s,0,false,sequence(0,(slot+.25)/4));
 test('灵根阶品影响修速，五行有各自天赋，重测只在开局有效',()=>{
   const s=G.fresh(0,half);
   assert.deepEqual(s.fate,{root:2,grade:0,apt:[70,70,70,71,70]});
@@ -550,10 +550,11 @@ test('普通行囊满且全部锁定时，神装仍进神藏，任何分解路�
   G.toggleLock(s,s.bag[0].id);assert(G.recycle(s,[s.bag[0].id])>0);
   assert.deepEqual(reload(s),s);
 });
-test('神装具有成长基础属性与四项独立神通',()=>{
+test('原四件基础神装具有成长基础属性与四项独立神通',()=>{
   const s=G.fresh(0,half);
   for(let i=0;i<4;i++)G.keep(s,godItem(s,i));
   assert.equal(G.equipAll(s),4);assert.equal(G.divineCount(s),4);
+  assert.deepEqual(s.equip.map(G.relicInfo),G.relics);
   const base=G.boost(s,s.equip[0]);s.lv=10;assert(G.boost(s,s.equip[0])>base);
   // Use the same set beyond the three early zones to isolate the relic passives.
   for(const g of s.equip)g.zone=3;

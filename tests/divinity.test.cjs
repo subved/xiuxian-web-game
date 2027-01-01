@@ -13,7 +13,7 @@ function hero(...skills){
   const s=role(80);s.clears.fill(1);s.paths.depths.fill(3);s.known.fill(1);
   for(const name of skills){
     const row=sets.findIndex(line=>line.includes(name)),slot=sets[row].indexOf(name);
-    const rolls=[0,(slot+.5)/4],zone=[9,6,8,7][slot];
+    const rolls=[0,(slot+.25)/4],zone=[9,6,8,7][slot];
     s.equip[slot]=row===0?G.rollRelic(s,3,false,()=>rolls.shift()??.5)
       :row===1?{...G.makeRelic(s,zone,slot,half),seal:zone-6}
       :G.huntRelic(s,X.bossGear.findIndex(g=>g.skill===name),half);

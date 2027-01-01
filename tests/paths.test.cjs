@@ -201,8 +201,8 @@ test('定向炼器仅仙品自动锁定，珍品和玄品可手动锁定，失�
 
 test('十境的首领和小怪都只掉基础神装，旧铸造指令不扣材料也不占用装备序号',()=>{
   const s=hero(80),x=s.paths;
-  for(const {i:z} of G.zones)for(const boss of [false,true])for(const [slot,info] of G.relics.entries()){
-    const seq=[0,(slot+.5)/4],it=G.rollRelic(s,z,boss,()=>seq.shift()??.5);
+  for(const {i:z} of G.zones)for(const boss of [false,true])for(const info of G.baseRelics){
+    const {slot}=info,seq=[0,(slot+(info.type===6?.75:.25))/4],it=G.rollRelic(s,z,boss,()=>seq.shift()??.5);
     assert.equal(G.relicInfo(it),info);assert.equal(it.zone,z);assert.equal(it.slot,slot);
     assert.equal(it.seal,undefined);assert.equal(it.hunt,undefined);assert.ok(it.locked);
     assert.equal(G.rollRelic(s,z,boss,()=>.001),null);

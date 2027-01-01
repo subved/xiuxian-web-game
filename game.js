@@ -404,13 +404,13 @@ function mountViews(){
   const fxPrefs=()=>FX?.fxPrefs?.()??{reduced:!!s.reduced,eco:false,quality:1,skip:true,particles:.75,shake:false};
   const cultivate=event=>FX?.cultivate?.(event);
   jadeAlbum=window.YunStoneCollection?.create({G,read:()=>s,btn,n,popup,notify,save,fxPrefs,visual:(...args)=>FX?.journey(...args)});
-  W=window.YunWildUI?.({G,read:()=>s,panel,btn,icon,beast,popup,close,notify,safe,n,short,duration,travelScene});
+  W=window.YunWildUI?.({G,read:()=>s,panel,btn,gearIcon,beast,popup,close,notify,safe,n,short,duration,travelScene});
   J=window.YunJourney({G,fxPrefs,loadAtlas,save,person:i=>Y?.atlasPerson(i),redraw:()=>{if(view==='journey'){drawHUD();drawSheet()}},wild:W,read:()=>s,shortcuts:()=>({social:!!Y,mail:Y?.unread()||0,study:canStudy()}),panel,btn,chip,icon,beast,openView,popup,close,notify,detail,duration,n,short,zoneInfo,visual:(...args)=>FX?.journey(...args)});
   dan=window.YunAlchemy({G,fxPrefs,cultivate,read:()=>s,tab:()=>pillTab,tabs:J.tabs,btn,chip,panel,n,put,duration,total:pillCount,paceHint,notify,popup,close,
     confirming:()=>modal==='danBatch'&&el.open,reward:id=>FX?.reward('craft',id),visual:(...args)=>FX?.journey(...args),
     active:()=>view==='pills'&&!document.hidden&&!paused&&!blocked&&!mounting&&!replayQueue.length&&!el.open&&!$('rite')?.open,
     prepare:update,promote:announce,flush(){drawHUD();drawSheet();save()}});
-  FX=window.YunPresentation?.create({get:()=>({state:s,view,modal,paused,world:view==='bonds'?Y?.watchingWorld():null,wall:view==='bonds'&&Y?.watchingWall(),duo:view==='bonds'&&Y?.watchingDuo?.()}),btn,icon,pet:i=>J.buddyPic(i),popup,notify,forgeNotice,toggle,close,G});
+  FX=window.YunPresentation?.create({get:()=>({state:s,view,modal,paused,world:view==='bonds'?Y?.watchingWorld():null,wall:view==='bonds'&&Y?.watchingWall(),duo:view==='bonds'&&Y?.watchingDuo?.()}),btn,icon,gearIcon,pet:i=>J.buddyPic(i),popup,notify,forgeNotice,toggle,close,G});
   social=window.YunSocial?.create({G,read:()=>s,auth:cloud?.social,popup,close,btn,safe,notify,save,
     visible:()=>modal==='players'&&el.open&&!paused,wallPending:()=>Y?.wallPending(),
     refresh:()=>{drawHUD();drawSheet()}});
@@ -752,8 +752,9 @@ function taskTab(i){
   el.querySelectorAll('[data-a="taskTab"]').forEach(b=>b.setAttribute('aria-pressed',String(Number(b.dataset.id)===i)));
   drawTask(true);
 }
-const sigil=i=>`<i class="sigil" aria-hidden="true" style="background-position:${i%3*50}% ${Math.floor(i/3)*50}%"></i>`;
-const gearIcon=g=>G.divine(g)?sigil(5+g.slot):icon(8+g.slot);
+const sigil=(i,alt=false)=>`<i class="sigil${alt?' relicAlt':''}" aria-hidden="true" style="background-position:${i%3*50}% ${Math.floor(i/3)*50}%"></i>`;
+const relicIcon=r=>sigil(5+r.slot,r.type===6);
+const gearIcon=g=>G.divine(g)?relicIcon(G.relicInfo(g)):icon(8+g.slot);
 const elementOrder=G.roots.map(root=>G.schools.findIndex(school=>school.element===root.name));
 function fatePanel(picking=false,f=s.fate,preview=false,previous=null){
   const root=G.roots[f.root],grade=G.grades[f.grade];
@@ -1909,20 +1910,30 @@ const pillCount=()=>sum(s.pills)+sum(s.paths.medicine);
 function openVault(){
   openView('bag');selectedSlot=4;drawSheet(true);$('sheet').scrollTop=0;
 }
-function relicGuide(){
-  const owned=[...s.equip,...s.vault];
-  const found=new Set(owned.filter(G.divine).map(G.itemName)).size;
+const relicTotal=G.baseRelics.length+X.bossGear.length+1;
+function relicGuide(preview){
+  const owned=new Map();
+  for(const g of [...s.equip,...s.vault]){
+    const r=G.relicInfo(g);
+    if(r)owned.set(r,(owned.get(r)||0)+1);
+  }
+  const pairs=G.slots.map((name,slot)=>{
+    const rows=G.baseRelics.filter(r=>r.slot===slot).map(r=>{
+      const count=owned.get(r),worn=G.relicInfo(s.equip[slot])===r;
+      const status=worn?'已穿戴':count?'持有 ×'+count:'未获得';
+      return `<div class="relicRow">${relicIcon(r)}<div><h4>${r.name} <small>${r.skill}</small></h4><small>${r.effect}</small></div>
+        ${btn('demo','试演 ›<small>'+status+'</small>','link',G.baseRelics.indexOf(r))}</div>`;
+    });
+    return `<section class="relicPair" aria-label="${name}">${rows.join('')}</section>`;
+  });
   const star=G.starRelic,h=s.bonds?.hunts;
   const status=G.starOwned(s)?'已领取':G.starReady(s)?'可领取':Math.min(star.days,h?.days||0)+' / '+star.days+' 天';
-  popup('神装图鉴',`<div class="bar"><strong class="gold">神藏收集 · ${found} / ${G.relics.length+X.bossGear.length+1}</strong>${btn('vault','查看神藏 ›','link')}</div>
-    <p class="relicIntro">所有神装均为散件，不计入秘境套装。每件有五条高阶词条和一种专属神通，基础主属性只随主角境界和重数成长，强化另算。同部位只能穿一件，换下后神通失效，装备回到神藏并永久锁定。</p>
-    <div class="relicJump">${['基础四件','首领八件','七宿一件'].map((v,j)=>btn('relicJump',v,'btn smallbtn',j)).join('')}</div>
+  popup('神装图鉴',`<div class="bar"><strong class="gold">神藏收集 · ${owned.size} / ${relicTotal}</strong>${btn('vault','查看神藏 ›','link')}</div>
+    <p class="relicIntro">神装有五条高阶词条和一种专属神通，均为散件。同部位基础属性只看主角境界和重数，强化另算。换下后神通失效，装备回到神藏并永久锁定。</p>
+    <div class="relicJump">${['基础八件','首领八件','七宿一件'].map((v,j)=>btn('relicJump',v,'btn smallbtn',j)).join('')}</div>
     <h4 class="jSection relicAnchor">基础神装 · 秘境掉落</h4>
-    <div class="relics">${G.relics.map((r,i)=>{
-      const count=owned.filter(g=>G.relicInfo(g)===r).length;
-      return `<div class="relicRow">${sigil(i+5)}<div><h4>${r.name} <small>${r.skill}</small></h4><small>${r.effect}</small></div>
-        ${btn('demo','试演 ›<small>'+(count?'持有 ×'+count:'未获得')+'</small>','link',i)}</div>`;
-    }).join('')}</div>
+    <p class="relicIntro">每次掉落基础神装，随机获得一件，每件各占 1/${G.baseRelics.length}，可重复。同部位任选一件穿戴。</p>
+    <div class="relics">${pairs.join('')}</div>
     <div class="dropOdds"><strong>秘境 · 独立额外掉落</strong><small>难度越高，基础神装越容易掉落。同一难度下，首领比普通妖兽和精英更容易掉落神装。在线、离线概率相同，破境试炼与通天塔不掉落。</small></div>
     <h4 class="jSection relicAnchor">首领神装 · 专属锻材铸造</h4>
     <p class="relicIntro">挑战世界首领收集锻材，再备齐对应精魄与玄铁。每种限铸一件，强化可获灵纹，不计入秘境套装。</p>${J.quick(4,'炼器坊 · 神装铸造')}${J.bossItems()}
@@ -1931,14 +1942,16 @@ function relicGuide(){
     <div class="relicRow">${sigil(star.slot+5)}<div><h4>${star.name} <small>${star.skill}</small></h4><small>${star.effect}</small></div>
       ${btn('y-starHunt','去悬赏 ›<small>'+status+'</small>','link')}</div>
     <div class="actions">${btn('close','返回')}${btn('vault','我的神藏','btn primary')}</div>`,'legend');
+  if(preview)el.querySelector(`[data-a="demo"][data-id="${preview}"]`)?.scrollIntoView?.({block:'center'});
 }
 function demonstrate(i){
-  const relic=G.relics[i];
-  popup(relic.name+' · '+relic.skill,`<div class="arena demo">${sigil(i+5)}</div>
+  const relic=G.baseRelics[i];
+  if(!relic)return;
+  popup(relic.name+' · '+relic.skill,`<div class="arena demo">${relicIcon(relic)}</div>
     <p class="centertext">${relic.effect}</p>
-    <div class="actions">${btn('relicGuide','返回图鉴')}${btn('demo','再次试演','btn primary',i)}</div>`,'demo');
+    <div class="actions">${btn('relicGuide','返回图鉴','btn',i)}${btn('demo','再次试演','btn primary',i)}</div>`,'demo');
   if(s.reduced||matchMedia('(prefers-reduced-motion: reduce)').matches)notify('已关闭动态效果');
-  else window.YunFX.play(el.querySelector('.demo'),{preview:i,...FX?.speedOptions()});
+  else window.YunFX.play(el.querySelector('.demo'),{preview:relic.slot,...FX?.speedOptions()});
 }
 // A dropped mark can be higher than the current forge tier. Keep its rim separate from the glow.
 function gearLight(g){
@@ -2062,7 +2075,7 @@ function bag(){
     <div class="bar"><small>${X.styles[s.paths.style]?.[0]||'未运转心法'} · ${X.setCounts(s.equip).map((v,i)=>v>=2?X.sets[i][0]+v+'件':'').filter(Boolean).join('、')||'散件'}</small></div>
     </details>
     ${empty?btn('filter','神藏 ›','link vaultLink',4):'<div class="tabs">'+['全部',...G.slots,'神藏'].map((x,i)=>btn('filter',x,'tab '+(selectedSlot===i-1?'chosen':''),i-1)).join('')+'</div>'}
-    ${vault?`<button class="vaultBanner" data-a="relicGuide">${sigil(5)}<span><strong>极品神装图鉴</strong><small>${G.relics.length+X.bossGear.length+1} 种专属神通 · 查看来源与配方</small></span>›</button>`:''}
+    ${vault?`<button class="vaultBanner" data-a="relicGuide">${sigil(5)}<span><strong>极品神装图鉴</strong><small>${relicTotal} 种专属神通 · 查看来源与配方</small></span>›</button>`:''}
     ${list.length?`${pager}<div class="gears">${list.slice(bagPage*30,bagPage*30+30).map(it=>showGear(it)).join('')}</div>${pager}`:`<div class="noitems">${vault?sigil(8):icon(6)}<p>${vault?(G.divineCount(s)?'已获得的神装均已穿戴':'尚未获得神装'):s.bag.length?'该分类暂无装备':'行囊中还没有装备'}</p>${btn('zones','前往秘境','btn')}</div>`}
     ${!vault&&s.bag.length>=G.BAG?'<p class="hint">行囊已满。多余装备按规则处理，无法放入的装备暂存，暂存满后暂停秘境。</p>':''}`,'inventory',vault?'relic':'bag');
 }
@@ -2659,7 +2672,7 @@ function act(a,id,target){
     case 'filter':selectedSlot=id;bagPage=0;break;
     case 'bagPage':bagPage=id;$('sheet').scrollTop=0;break;
     case 'vault':openVault();break;
-    case 'relicGuide':relicGuide();break;
+    case 'relicGuide':relicGuide(target.dataset.id);break;
     case 'relicJump':el.querySelectorAll('.relicAnchor')[id]?.scrollIntoView?.({block:'start'});break;
     case 'demo':demonstrate(id);break;
     case 'lockGear':{

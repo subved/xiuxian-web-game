@@ -812,6 +812,7 @@ dialog[data-page="realms"] .popbody{padding:13px 19px 18px}
 
 /* 五行灵根、资质和神藏 */
 .sigil{display:inline-block;flex:none;aspect-ratio:1;width:54px;background:url(art/fate.webp?v=v14.3) 0 0/300% 300% no-repeat;border-radius:50%;box-shadow:0 0 0 1px #aa915e92,0 2px 4px #0d39372b}
+.sigil.relicAlt{filter:hue-rotate(-60deg) saturate(1.1)}
 .birth{margin:15px 0 0;padding:15px 17px;background:linear-gradient(130deg,#e0ebe3,#f4f4e8 64%,#edf0e4);border:1px solid #a3b7a886;border-radius:8px}
 .birthTop,.aptTitle,.aptList,.apt,.gearTitle,.gearMain,.relicRow,.aptLine,.mapDrop{display:flex;align-items:center;gap:12px}
 .birthTop>div,.gearTitle>div,.relicRow>div{flex:1;min-width:0}
@@ -845,6 +846,10 @@ dialog[data-page="roles"]:has(.birth) .actions{margin-top:8px}
 .dropOdds small{color:#664f40;line-height:1.55}
 .relicIntro{font-size:.95rem;color:var(--muted)}
 .relics{margin-top:10px}
+.relicPair{border-block-end:1px solid var(--line2)}
+.relicPair .relicRow:first-child{border-bottom-style:dashed}
+.relicPair .relicRow:last-child{border-bottom:0}
+.relicPair .relicRow .link{min-width:4.1rem;min-height:44px}
 .relicRow{padding:10px 0;border-bottom:1px solid var(--line2)}
 .relicRow h4{font-size:1.1rem;color:#864132;line-height:1.45}
 .relicRow h4 small{display:inline;font-size:.82rem;color:#814d2a}

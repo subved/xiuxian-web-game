@@ -57,7 +57,14 @@
     {name:'九霄袍',skill:'御虚',effect:'受到的伤害 −20%'},
     {name:'长生佩',skill:'归元',effect:'每回合回复最大气血的 '+jadeHeal+'%'},
     {name:'乾坤戒',skill:'两仪',effect:'普攻与主动法术的直伤 +8%'}
-  ];
+  ].map((r,slot)=>({...r,slot}));
+  // Keep the four original definitions and their indices for legacy gear.
+  const baseRelics=relics.concat([
+    {name:'逐风剑',skill:'长驱',effect:'对所有目标的普攻与主动法术直伤 +25%'},
+    {name:'玄霜袍',skill:'霜铠',effect:'减伤 15%，回合开始时气血不高于 40%，本回合改为减伤 30%'},
+    {name:'听泉佩',skill:'灵涌',effect:'主动施法成功时回复最大气血的 3%，每回合最多一次'},
+    {name:'惊鸿戒',skill:'照隙',effect:'普攻或主动法术暴击时，本次直伤 +12%'}
+  ].map((r,slot)=>({...r,slot,type:6})));
   const starRelic=Object.freeze({name:'七曜星辰戒',skill:'星轨',slot:3,zone:1,type:5,days:14,
     effect:'每场战斗从头计数，每出手 3 次，本次直伤 +20%，回复最大气血的 2%。'});
   const dropOdds={mob:100000*rewardDivisor,boss:10000*rewardDivisor};
@@ -722,9 +729,11 @@
     const value=Math.round(baseValues[slot]*zones[z].scale*(1+quality*.38)*(.96+rng()*.18));
     return {id:s.uid++,slot,zone:z,q:quality,value,mods:rollMods(quality,rng),forge:0,locked:false};
   }
-  function makeRelic(s,z,slot,rng=Math.random,star=false){
+  function makeRelic(s,z,slot,rng=Math.random,star=false,variant=0){
+    if(variant!==0&&(variant!==1||star))throw RangeError('基础神装标记无效');
     const value=Math.round(relicBase(s.lv??0,slot));
-    return {id:s.uid++,slot,zone:z,q:5,value,mods:rollMods(5,rng,[],[],star),forge:0,locked:true};
+    return {id:s.uid++,slot,zone:z,q:5,value,mods:rollMods(5,rng,[],[],star),forge:0,locked:true,
+      ...(variant&&{variant})};
   }
   function huntRelic(s,i,rng=Math.random){
     const {zone,slot}=X.bossGear[i];
@@ -747,12 +756,19 @@
     if(g.star===true)return starRelic;
     // Retain legacy seals in the save. The same base item now supplies the
     // name, passive and combat skill in every mode, including offline play.
-    return g.hunt!=null?X.bossGear[g.hunt]:relics[g.slot];
+    if(g.hunt!=null)return X.bossGear[g.hunt];
+    return baseRelics[g.slot+(g.variant===1?slots.length:0)];
+  }
+  function randomBaseRelic(s,z,rng=Math.random){
+    // Split each original slot interval in half. Keep the same slot, affix
+    // rolls and subsequent RNG sequence for a given seed.
+    const pick=rand(rng,baseRelics.length);
+    return makeRelic(s,z,Math.floor(pick/2),rng,false,pick%2);
   }
   function rollRelic(s,z,boss,rng=Math.random,tier=0){
     const odds=boss?dropOdds.boss:dropOdds.mob;
     if(rng()>=tiers[tier].drop/odds)return null;
-    return makeRelic(s,z,rand(rng,4),rng);
+    return randomBaseRelic(s,z,rng);
   }
   const itemName=it=>divine(it)?relicInfo(it).name:
     (it.mark?Temper.marks[it.mark].mark+'·':'')+zones[it.zone].prefix+['剑','袍','玉佩','戒'][it.slot];
@@ -1690,10 +1706,15 @@
     aid.guard*=fx.guard;aid.reflect+=fx.reflect;
     aid.notes.push(skill?'灵宠·'+skill.name:'协击',...fx.notes);
   }
+  // Snapshot the robe before self-costs, healing or earlier actors can change
+  // this round's HP. Legacy battles only carry the old four slot flags.
+  function robeGuard(f,turn,openingHp,max){
+    return f.divinity?Combat.robeGuard(f.divinity,turn,openingHp,max):f.relics[1] ? .8 : 1;
+  }
   // A single player turn for ordinary enemies, bosses, duels and groups.
   // Targets supply defenses and conditions, never a second set of skill rules.
   function heroTurn(f,b,m,target,rng,record){
-    const p=f.stats;
+    const p=f.stats,openingHp=target.openingHp??b.hp;
     for(let j=0;j<b.cd.length;j++)if(b.cd[j])b.cd[j]--;
     const id=target.sealed||f.reserve?undefined:pickArt(f,b),skill=spellList(f)[id];
     const critical=(rng?rng():combatRoll(f))<p.crit/100;
@@ -1712,7 +1733,7 @@
     }
     // Old fights keep their recorded slot effects until their next loadout.
     const d=f.divinity;
-    const direct=d?Combat.relicAttack(d,!!skill,target.boss,b.hp,p.hp,b.enemy,m.hp,aid,f.balance!==Combat.currentBalance):
+    const direct=d?Combat.relicAttack(d,!!skill,target.boss,b.hp,p.hp,b.enemy,m.hp,aid,f.balance!==Combat.currentBalance,critical):
       target.boss&&f.relics[0]?1.35:1;
     // Only an encounter already underway before V20.78 can carry this bonus.
     if(f.relicBonus)aid.damage+=Math.round(p.atk*f.relicBonus/100);
@@ -1728,17 +1749,17 @@
     if(skill)b.cd[id]=skill.cd;
     if(d)Combat.finishAction(d,!!skill,f.active,b.cd,aid.notes);
     return {...aid,id,critical,damage,heal,directRaw:amount,burnRaw:art.burn,extra:p.atk*art.mul+art.burn,burning:!!(b.ember||art.burn),
-      guard:target.afterBoss?aid.guard:aid.guard*(f.divinity?Combat.robeGuard(f.divinity,b.turn):f.relics[1] ? .8 : 1),pierced,stun:!!(skill?.stun||art.freeze||aid.stun)};
+      guard:target.afterBoss?aid.guard:aid.guard*robeGuard(f,b.turn,openingHp,p.hp),pierced,stun:!!(skill?.stun||art.freeze||aid.stun)};
   }
   // Read passive defense on a disposable kit, without rolling or spending a
   // charge. A delayed robe shadow belongs to the hero's next action.
-  function raidGuard(book,u,turn,move,rage){
+  function raidGuard(book,u,turn,move,rage,openingHp=u.hp){
     const kit=book.kit,copy={...kit,echo:kit.echo&&{...kit.echo}};
     if(copy.echo)delete copy.echo.robe;
     const stats={...book.stats,hp:u.max,atk:u.atk};
     const b={hp:u.hp,turn,round:turn,cd:book.cd.slice(),rage};
     const aid=X.support({...book,kit:copy},b,stats,false,{boss:true,move,frozen:true});
-    const guard=aid.guard*(book.divinity?Combat.robeGuard(book.divinity,turn):book.relics[1] ? .8 : 1)*(book.sect===3 ? .92 : 1);
+    const guard=aid.guard*robeGuard(book,turn,openingHp,u.max)*(book.sect===3 ? .92 : 1);
     return {guard,reflect:aid.reflect,thorns:aid.thorns};
   }
   // Adapter for the team round's saved rotation. It passes the same stats and
@@ -1746,7 +1767,8 @@
   function raidCast(book,u,enemy,max,sealed,info={}){
     const b={hp:u.hp,enemy,cd:book.cd,ember:book.ember,weave:book.weave,turn:info.turn||1,
       round:info.turn||1,ward:info.shield||0,rage:!!info.rage};
-    const target={boss:info.boss??true,elite:!!info.elite,move:!!info.move,sealed,ban:!!info.ban,reduced:!!info.reduced,afterBoss:!!info.afterBoss};
+    const target={boss:info.boss??true,elite:!!info.elite,move:!!info.move,sealed,ban:!!info.ban,reduced:!!info.reduced,
+      afterBoss:!!info.afterBoss,openingHp:info.openingHp??u.hp};
     const f={...book,stats:{...book.stats,hp:u.max,atk:u.atk}};
     if(info.reduced)b.mutation=4;
     if(info.frozen&&Combat.deflect(f.kit,b.round,'freeze'))target.mirrored=true;
@@ -1754,7 +1776,7 @@
       target.frozen=true;
       // Passive defenses remain active, without spending a skill, a cooldown or a roll.
       const aid=X.support(f,{...b,cd:b.cd.slice()},f.stats,false,target);
-      const guard=target.afterBoss?aid.guard:aid.guard*(f.divinity?Combat.robeGuard(f.divinity,b.turn):f.relics[1] ? .8 : 1)*(f.sect===3 ? .92 : 1);
+      const guard=target.afterBoss?aid.guard:aid.guard*robeGuard(f,b.turn,target.openingHp,u.max)*(f.sect===3 ? .92 : 1);
       return {frozen:true,guard,reflect:aid.reflect,thorns:aid.thorns,damage:0,heal:0,stun:false,critical:false,notes:[]};
     }
     if(sealed&&Combat.deflect(f.kit,b.round,'seal')){target.sealed=false;target.mirrored=true}
@@ -2642,7 +2664,7 @@
   const displayRecommended=(z,t=0)=>displayTargets[z][t];
   const api={inferno:Combat.inferno,displayRating,displayStats,displayRecommended,Plans,applyPlan,routeStats,MAX,CAP,ESTATE_CAP,BAG,rank,need,ready,Road,Bonds,slots,props,qualities,pills,schools,spells,spells121,legacySpells,zones,beasts,powers,missions,missionPaid,paidCount,nextQuest,realms,
     swapArts,artSet,artSets,useArtSet,disciplines,artsHelp,duo,duos,sameSchool,partyArts,raidGuard,raidCast,schoolArts,elementOf,resonance,studyLock,tiers,gearRates,pillRates,bossGearRate,mutations,tactics,aura,marshRecovery,rageBonus,recommended,
-    roots,grades,affixes,relics,dropOdds,divine,divineCount,rollFate,reroll,refineFate,replaceFate,chooseFate,fateCost,aptitude,bonuses,score,rollRelic,toggleLock,unequip,
+    roots,grades,affixes,relics,baseRelics,dropOdds,divine,divineCount,rollFate,reroll,refineFate,replaceFate,chooseFate,fateCost,aptitude,bonuses,score,rollRelic,randomBaseRelic,toggleLock,unequip,
     realm,atGate,gates,requirements,breakthrough,chooseRole,startTrial,foe,isBoss,elite,nodeType,special,
     X,Temper,inheritQuote,inheritEquip,startTower,startVow,moveFor,monsterSkills,makeGear,makeRelic,huntRelic,starRelic,starOwned,starReady,claimStarRelic,relicInfo,rollMods,modCeiling,clampLife,
     fresh,restore,packSave,readSave,syncSavedClock,rate,forecast,practiceStop,instant,breath,log,gain,ascend,breathe,boost,stats,skillFactor,spellHealFactor,spellPreview,price,

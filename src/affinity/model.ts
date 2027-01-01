@@ -24,9 +24,9 @@ export interface World {
   Road:{rankPower(lv:number):number};
   Furnace?:{see(s:Character,name:string):void;challenge(s:Character,name:string):void};
   partyArts(s:Character):Magic;
-  raidGuard(book:Magic,hero:Unit,turn:number,move:boolean,rage:boolean):Defense;
+  raidGuard(book:Magic,hero:Unit,turn:number,move:boolean,rage:boolean,openingHp:number):Defense;
   raidCast(book:Magic,hero:Unit,hp:number,max:number,sealed:boolean,
-    target:{turn:number;frozen?:boolean;afterBoss?:boolean;shield:number;rage:boolean;def:number;boss:boolean;elite:boolean;move:boolean}):Cast;
+    target:{turn:number;openingHp:number;frozen?:boolean;afterBoss?:boolean;shield:number;rage:boolean;def:number;boss:boolean;elite:boolean;move:boolean}):Cast;
   stats(s:Character):{hp:number;atk:number;def:number;crit:number;power:number};
   X:{
     petMoveGuard(kit:Magic['kit']):number;

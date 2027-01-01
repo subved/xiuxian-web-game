@@ -23,7 +23,7 @@ function settings(raw){
   if(!raw)result.fps=60;
   return result;
 }
-function create({get,btn,icon,pet,popup,notify,forgeNotice,toggle,close,G}){
+function create({get,btn,icon,gearIcon,pet,popup,notify,forgeNotice,toggle,close,G}){
   const $=id=>document.getElementById(id),audio=root.YunSound.create();
   const samples=root.YunSound.cues;
   const motion=matchMedia('(prefers-reduced-motion: reduce)');
@@ -562,7 +562,7 @@ function create({get,btn,icon,pet,popup,notify,forgeNotice,toggle,close,G}){
       const again=[...s.equip,...s.vault].some(g=>g!==i&&G.relicInfo(g)===relic);
       rites.cultivate({cue:again?'gem':'fateWind',second:again?undefined:'gem',delay:.3});
       rites.notice(again?'divineAgain':'divineDrop',again?'再获神装':'神装降世',
-        `<i class="sigil" style="background-position:${(i.slot+5)%3*50}% ${Math.floor((i.slot+5)/3)*50}%"></i>`,
+        gearIcon(i),
         G.itemName(i)+' · 神通「'+relic.skill+'」',!again);
     }
   }

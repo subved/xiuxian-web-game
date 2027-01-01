@@ -499,6 +499,8 @@ function create(rewardDivisor=1){
   function validGear(g){
     return g.gem===undefined&&(g.attune===undefined||int(g.attune,2))&&
       (g.mark===undefined||int(g.mark,G.Temper.marks.length-1,1))&&
+      (g.variant===undefined||(g.variant===1&&g.q===5&&g.star===undefined&&g.hunt===undefined&&
+        g.seal===undefined&&g.firstClear===undefined))&&
       (g.star===undefined||(g.star===true&&g.hunt===undefined&&g.seal===undefined&&g.firstClear===undefined&&
         g.q===5&&g.zone===G.starRelic.zone&&g.slot===G.starRelic.slot))&&
       (g.hunt===undefined||(int(g.hunt,bossGear.length-1)&&g.seal===undefined&&g.q===5&&

@@ -70,9 +70,11 @@ function create(G){
   }
 
   function reward(c){
-    const rng=stream(c.seed,6),slot=Math.floor(rng()*4),relic=c.wins>=3&&stream(c.seed,7)()<.03;
+    const rng=stream(c.seed,6),relic=c.wins>=3&&stream(c.seed,7)()<.03;
     const tmp={uid:1},q=c.wins||c.id===1?4:3;
-    const gear=relic?G.makeRelic(tmp,c.z,slot,rng):G.makeGear(tmp,c.z,slot,q,rng);
+    // An existing letter must still award the exact item it previewed.
+    const gear=!relic?G.makeGear(tmp,c.z,Math.floor(rng()*4),q,rng)
+      :c.relicPool===8?G.randomBaseRelic(tmp,c.z,rng):G.makeRelic(tmp,c.z,Math.floor(rng()*4),rng);
     // Improve the same affixes, keeping to each quality's legal roll range.
     const cap=relic?16:q===4?10:8;
     const lifts=Math.max(0,c.wins-c.insight)+(c.wins>=2?2:0)+(c.wins>=4?2:0);
@@ -113,7 +115,12 @@ function create(G){
     }
     if(n===6)changes.push('得封「'+animal.title+'」，可以出师');
     if(n===7)changes.push('留下一件信物 · '+animal.token);
-    if(n===3&&reward(c).gear.q===5)changes.push('寻得基础神装');
+    // Lock the pool on the actual third win, even for a pre-update pupil.
+    // Already revealed rewards keep their original pool through later wins.
+    if(n===3){
+      c.relicPool=8;
+      if(reward(c).gear.q===5)changes.push('寻得基础神装');
+    }
     return changes.join('，');
   }
   function fight(s,c){
@@ -283,6 +290,7 @@ function create(G){
     if(visiting!==(w.visiting??0))return false;
     if(c===null)return true;
     if(!character(s,c)||c.id!==w.seen||w.dry||w.time||!int(c.seed,0xffffffff,1)||
+      (c.relicPool!==undefined&&(c.wins<3||c.relicPool!==8))||
       !int(c.trained,1)||!int(c.insight,Math.min(c.wins,5))||!int(c.route,1,-1)||
       !int(c.bank,capacity)||!int(c.remaining,trip)||!text(c.letter,360)||
       !['ready','away','lost'].includes(c.phase)||(c.phase==='away')!==(c.remaining>0)||

@@ -243,7 +243,9 @@ test('仙途指引按所在境界列出神装库存与铸后兑换，直达配�
     assert.doesNotMatch(recipe.textContent,/undefined|NaN|null|\[object Object\]/);
     p.click('#sheet .panelHelp');
     const guide=find(p,'#popup details[open]');
-    assert.equal(guide.querySelectorAll('.guideRelics tbody tr').length,13);
+    assert.equal(guide.querySelectorAll('.guideRelics tbody tr').length,17);
+    assert.match(guide.textContent,/每次击杀只判定一次.*每件各占 1\/8.*太初剑或逐风剑.*九霄袍或玄霜袍.*长生佩或听泉佩.*乾坤戒或惊鸿戒/s);
+    for(const r of G.baseRelics)assert.ok(guide.querySelector('.guideRelics').textContent.includes(r.name+r.skill+r.effect));
     assert.match(guide.textContent,/8 份同种锻材换成 24 份洗髓砂.*乾坤戒两仪.*烛阴流光戒回溯/s);
     assert.doesNotMatch(guide.textContent,/纳灵|上古神装|吞星灵戒|四选一|undefined|NaN/);
     assert.deepEqual(p.state(),before);
@@ -294,7 +296,8 @@ test('洞府设置展示与发布版本一致的摘要，更新按版本倒序�
   const versions=records.map(note=>note.querySelector('span').textContent);
   assert.equal(new Set(versions).size,versions.length);
   assert.deepEqual(versions,[...versions].sort((a,b)=>b.localeCompare(a,'en',{numeric:true})));
-  assert.match(current.textContent,/15 分钟.*登录时自动保存.*突破大境界.*获得神装.*立即保存.*有变化才更新/s);
+  assert.match(current.textContent,/八件基础神装.*逐风剑.*玄霜袍.*听泉佩.*惊鸿戒.*总掉率不变.*1\/8/s);
+  assert.match(records[versions.indexOf('V20.186')].textContent,/15 分钟.*登录时自动保存.*突破大境界.*获得神装.*立即保存.*有变化才更新/s);
   assert.match(records[versions.indexOf('V20.185')].textContent,/Google 登录与在线模式.*自动保存云存档.*更新名帖.*核对.*离线游玩/s);
   assert.match(records[versions.indexOf('V20.184')].textContent,/登录更新名帖.*刷新列表.*云存档自动同步.*不会覆盖云端/s);
   assert.match(records[versions.indexOf('V20.183')].textContent,/坊市取消每日兑换限额.*每 10 份.*今天已兑满.*继续出售/s);

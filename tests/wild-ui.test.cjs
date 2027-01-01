@@ -54,6 +54,19 @@ test('首遇可从已学功法偷师，切换路线只预览，确认后只打�
   p.click('#popup [data-a=close]');p.use('story',c.id);
   assert.ok(p.pop.textContent.includes(now.story[0]));
 });
+test('三胜宝物预览说明共享概率，新基础神装的名称和神通与领取后相同',()=>{
+  const s=first(),c=s.wild.active;
+  c.wins=2;c.route=0;c.last={win:true,turns:2,hp:50,enemy:0,name:'霜蚕',log:['胜']};
+  const p=open(s);p.use('route',0);
+  assert.match(p.pop.textContent,/3% 机会获得基础神装，只判定一次，八件等概率/);
+  c.wins=3;c.relicPool=8;
+  for(c.seed=1;c.seed<2000;c.seed++)if(W.reward(c).gear.variant===1)break;
+  assert.ok(c.seed<2000);
+  const q=open(s),r=G.relicInfo(W.reward(c).gear);
+  q.use('loot');assert.ok(q.pop.textContent.includes(r.name)&&q.pop.textContent.includes(r.effect));
+  q.click('#popup [data-a=close]');q.use('take');q.use('confirm');
+  assert.equal(G.relicInfo(q.state().vault[0]),r);
+});
 test('放虎归山切换首领后收起对手资料，保留确认入口',()=>{
   const s=first(),c=s.wild.active;
   c.wins=3;c.route=0;c.last={win:true,turns:2,hp:50,enemy:0,name:'霜蚕',log:['胜']};

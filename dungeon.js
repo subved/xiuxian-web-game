@@ -496,20 +496,22 @@
   }
   function validDivinity(d, slots, turn) {
     if (d === void 0) return true;
-    return !!d && Array.isArray(d.types) && d.types.length === 4 && d.types.every((k, i) => Number.isInteger(k) && k >= 0 && (k <= 4 || i === 3 && k === 5) && !!k === slots[i]) && (d.jadeHeal === void 0 || d.jadeHeal === jadeHeal && d.types[2] === 1) && Number.isSafeInteger(d.actions) && d.actions >= 0 && d.actions <= turn && Number.isSafeInteger(d.casts) && d.casts >= 0 && d.casts <= d.actions && typeof d.rescued === "boolean" && (!d.rescued || d.types[2] === 3);
+    return !!d && Array.isArray(d.types) && d.types.length === 4 && d.types.every((k, i) => Number.isInteger(k) && k >= 0 && (k <= 4 || k === 6 || i === 3 && k === 5) && !!k === slots[i]) && (d.jadeHeal === void 0 || d.jadeHeal === jadeHeal && d.types[2] === 1) && Number.isSafeInteger(d.actions) && d.actions >= 0 && d.actions <= turn && Number.isSafeInteger(d.casts) && d.casts >= 0 && d.casts <= d.actions && typeof d.rescued === "boolean" && (!d.rescued || d.types[2] === 3);
   }
-  function relicAttack(d, skill, boss, hp2, max, enemy, total, aid, legacyStar = false) {
+  function relicAttack(d, skill, boss, hp2, max, enemy, total, aid, legacyStar = false, critical = false) {
     const [blade, , jade, ring] = d.types;
     let bonus = 0;
     if (blade === 1 && boss) bonus = 35;
     if (blade === 2 && enemy * 5 <= total * 3) bonus = 55;
     if (blade === 3) bonus = d.actions < 2 ? 55 : 25;
     if (blade === 4) bonus = Math.min(d.casts, 5) * 12;
+    if (blade === 6) bonus = 25;
     if (jade === 2 && skill) aid.healing += 0.04;
     if (jade === 4) {
       if (hp2 * 10 <= max * 7) bonus += 25;
       if (hp2 * 2 <= max) aid.healing += 0.05;
     }
+    if (jade === 6 && skill) aid.healing += 0.03;
     if (ring === 1) bonus += 8;
     if (ring === 2) aid.damage = Math.round(aid.damage * 1.4);
     if (ring === 3 && skill && d.casts % 4 === 0) {
@@ -521,6 +523,7 @@
       aid.healing += 0.02;
       aid.notes.push("星轨");
     }
+    if (ring === 6 && critical) bonus += 12;
     return 1 + bonus / 100;
   }
   function finishAction(d, skill, active, cd, notes) {
@@ -533,8 +536,9 @@
       notes.push("回溯");
     }
   }
-  function robeGuard(d, turn) {
+  function robeGuard(d, turn, openingHp, max) {
     const robe = d.types[1];
+    if (robe === 6) return openingHp * 5 <= max * 2 ? 0.7 : 0.85;
     return robe === 1 ? 0.8 : robe === 4 ? turn < 6 ? 0.9 : 0.72 : 1;
   }
   function robeHit(d, amount, max) {

@@ -1,6 +1,6 @@
 'use strict';
 /* 放虎归山 · 页签和确认单只留在界面。读档、离线补算后重新读取当前传书。 */
-window.YunWildUI=function({G,read,panel,btn,icon,beast,popup,close,notify,safe,n,travelScene}){
+window.YunWildUI=function({G,read,panel,btn,gearIcon,beast,popup,close,notify,safe,n,travelScene}){
   const W=G.Wild,C=G.WildCombat,X=G.X,hour=3600000,perPage=8;
   const tabs=['传书','名录','小传'];
   let page=0,leaf=0,order=null,serial=0;
@@ -59,11 +59,11 @@ window.YunWildUI=function({G,read,panel,btn,icon,beast,popup,close,notify,safe,n
       `<span class="${c.wins>i?'past':c.wins===i?'here':''}"><i>${i+1}</i>${text}</span>`).join('')}</div>`;
   }
   function award(c,detail=false){
-    const {gear:g,stones,cores}=W.reward(c);
+    const {gear:g,stones,cores}=W.reward(c),relic=G.relicInfo(g);
     const mods=g.mods.map(([k,v])=>G.affixes[k].label+' +'+v+'%').join('　');
-    return `<div class="wLoot">${icon(8+g.slot)}<div><strong>${g.q===5?'基础神装':G.qualities[g.q]} · ${G.itemName(g)}</strong>
+    return `<div class="wLoot">${gearIcon(g)}<div><strong>${relic?'基础神装':G.qualities[g.q]} · ${G.itemName(g)}</strong>
       <small>灵石 ×${n(stones)}${cores?'　'+G.zones[g.zone].prefix+'精魄 ×'+n(cores):''}</small></div>
-      ${detail?`<small>${G.props[g.slot]} +${n(G.divine(g)?G.boost(read(),g):g.value)}　${mods}</small>`:act('loot','详情',c.id,'link')}</div>`;
+      ${detail?`<small>${G.props[g.slot]} +${n(relic?G.boost(read(),g):g.value)}　${mods}${relic?'<br>神通 · '+relic.skill+'　'+relic.effect:''}</small>`:act('loot','详情',c.id,'link')}</div>`;
   }
   const routes=['磨砺宝物','参悟天赋'];
   function course(c){
@@ -167,7 +167,7 @@ window.YunWildUI=function({G,read,panel,btn,icon,beast,popup,close,notify,safe,n
     const bonus=i===0?'若胜，打磨随身宝物的词条。':study;
     const goal=c.wins===1&&c.arts.length<2?'若已学会至少两门功法，二胜领悟第二招的机会为 '+(i?80:50)+'%。':
       c.wins===2&&c.grade<4?'三胜潜力提升一档的机会为 '+(i?50:25)+'%。':'';
-    const prize=['','', '三胜有 3% 机会获得基础神装，只判定一次。','四胜有 8% 机会变异。','五胜觉醒并化形。','六胜封王，可认其出师。','七胜获得信物「'+W.info(c).token+'」。'];
+    const prize=['','', '三胜有 3% 机会获得基础神装，只判定一次，八件等概率。','四胜有 8% 机会变异。','五胜觉醒并化形。','六胜封王，可认其出师。','七胜获得信物「'+W.info(c).token+'」。'];
     const eta=c.bank>=2*hour?'立即挑战':minutes(2*hour-c.bank)+'后挑战';
     const opponent=stats(e)+'<p><strong>'+safe(e.skill)+'</strong>　'+safe(e.desc)+'</p>';
     show('放虎归山 · 第 '+(c.wins+1)+' 战',

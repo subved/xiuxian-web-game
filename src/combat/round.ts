@@ -269,7 +269,7 @@ function actInOrder(G:World,s:Character,m:RoundMatch,z:number,t:number,history:H
         if(cast&&!afterBoss){
           ({guard,reflect,thorns}=cast);
         }else{
-          const passive=G.raidGuard(m.magic!,u,t,true,m.phase>0);
+          const passive=G.raidGuard(m.magic!,u,t,true,m.phase>0,entry.hp);
           guard*=passive.guard;
           reflect=response?.reflect??passive.reflect;
           thorns=passive.thorns;
@@ -333,7 +333,7 @@ function actInOrder(G:World,s:Character,m:RoundMatch,z:number,t:number,history:H
           // Evaluate opening, low-HP and special-move passives at the hit.
           // A late cast carries its active guard and total reflection rate
           // (including the fixed artifact bonus), never last round's passives.
-          const passive=G.raidGuard(m.magic!,hero,t,specialAttack,m.phase>0);
+          const passive=G.raidGuard(m.magic!,hero,t,specialAttack,m.phase>0,history[i]!.hp);
           defense=previous?{guard:passive.guard*previous.guard,reflect:previous.reflect,thorns:passive.thorns}:passive;
         }
         else if(previous){
@@ -421,7 +421,7 @@ function actInOrder(G:World,s:Character,m:RoundMatch,z:number,t:number,history:H
     if(u.id<0){
       if(m.target===6&&(check||m.legend&&boss?.family==='star'))ongoing=ongoingHeroDamage(m);
       cast=G.raidCast(book,u,m.hp,m.max,special,{
-        turn:t,frozen,afterBoss,shield:m.shield,rage:m.phase>0,
+        turn:t,openingHp:entry.hp,frozen,afterBoss,shield:m.shield,rage:m.phase>0,
         def:duo?duo.def:boss&&m.rules===raidFormat.rules?boss.stats(m.hunt?.realm??0,m.cap).def:Math.round(m.power*.9),
         boss:m.kind!==3&&history.siege?.role!=='wave',elite:false,move:specialAttack||(!sorted&&!!chargedMove(m))
       });
