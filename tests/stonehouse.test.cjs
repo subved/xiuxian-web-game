@@ -315,3 +315,76 @@ test('实际石台选石、免费鉴定、切换种类和刷新后保留推理�
   }
   assert.equal(p.state().paths.quarry.count,4);
 });
+
+test('选石、鉴石、确认与履历不显示具体概率，按当前线索重算档位',()=>{
+  const s=player(72),p=ui({[key]:JSON.stringify(s)});
+  const shop=()=>p.document.getElementById('stoneShop'),popup=()=>p.document.getElementById('popup');
+  const labels=el=>[...el.querySelectorAll('.stoneChance')].map(x=>x.textContent);
+  const level=x=>x<5?'微':x<25?'小':x<50?'中':'大';
+  const found=new Set();
+  p.click('#nav-journey');p.click('#sheet .marketEntry');p.click('#sheet .stoneDoor');
+  for(const checked of [false,true]){
+    if(checked)p.click('#sheet [data-a=x-stoneInspect]');
+    for(let k=0;k<3;k++){
+      p.click(`#sheet [data-a=x-stonePick][data-id="${k}"]`);
+      const table=Q.table(p.state(),k);
+      for(const [i,v] of table.slots.entries()){
+        p.click(`#sheet [data-a=x-stoneSlot][data-id="${i}"]`);
+        assert.doesNotMatch(shop().textContent,/[%％]|返还率/);
+        assert.match(shop().querySelector('.oreRates').textContent,k?/切空/:/亏损/);
+        assert.deepEqual(labels(shop()),[v.profit,k?v.empty:v.partial,v.peak].map(level));
+        const candidates=Q.roles.filter((_,j)=>v.odds[j]>0);
+        assert.equal(shop().querySelector('.orePick[aria-pressed=true] small').textContent,
+          candidates.length===3?'待辨':candidates.join('或'));
+        p.click('#sheet [data-a=x-stoneAsk]');
+        assert.doesNotMatch(popup().textContent,/[%％]|返还率|长期平均/);
+        assert.match(popup().textContent,/坊主报价/);
+        assert.deepEqual(labels(popup()),v.weights.map(level));
+        for(const label of [...labels(shop()),...labels(popup())])found.add(label);
+        p.click('#popup .actions [data-a=close]');
+      }
+    }
+  }
+  assert.equal(found.size,4);
+  assert.equal(p.state().stones,s.stones);
+  p.click('#sheet [data-a=x-stoneAsk]');p.click('#popup [data-a=x-stoneBuy]');
+  p.click('#sheet [data-a=x-stoneCut]');
+  assert.doesNotMatch(shop().textContent,/[%％]/);
+  p.click('#sheet [data-a=x-stoneBook]');
+  assert.match(popup().textContent,/实际盈亏/);
+  assert.doesNotMatch(popup().textContent,/[%％]|返还率/);
+});
+
+test('九种成色与封本选项只显示相应到账额和概率档位',()=>{
+  // These rolls select the same row across all three possible structures.
+  const mid=[.73,.59,.82];
+  const levels=[['中大','大大','中大'],['小大','大大','中大'],['中小大','小大小','小大']];
+  for(let k=0;k<3;k++)for(let row=0;row<3;row++){
+    const s=player(72);
+    assert.equal(buy(s,k,1,[0,mid[k],.99][row]),'');
+    const pending=s.paths.quarry.pending,g=Q.grade(pending);
+    assert.equal(pending.row,row);
+    const p=ui({[key]:JSON.stringify(s)});
+    p.click('#nav-journey');p.click('#sheet .marketEntry');p.click('#sheet .stoneDoor');
+    const el=p.document.getElementById('stoneShop');
+    assert.doesNotMatch(el.textContent,/[%％]/);
+    for(const [code,spec] of [['Cut',g],['Cover',g.cover]]){
+      const btn=el.querySelector(`[data-a=x-stone${code}]`);
+      if(!spec){assert.ok(!btn);continue}
+      const amounts=[spec.win,...(spec.refund?[100]:[]),spec.loss];
+      assert.deepEqual([...btn.querySelectorAll('span')].map(x=>Number(x.textContent.replace(/\D/g,''))),
+        amounts.map(r=>Q.amount(pending,r)));
+      assert.equal([...btn.querySelectorAll('.stoneChance')].map(x=>x.textContent).join(''),levels[k][row]);
+    }
+  }
+});
+
+test('余额不足时告知所需持有量，不混入百分比',()=>{
+  const s=player(45);s.stones=1999;
+  const p=ui({[key]:JSON.stringify(s)});
+  p.click('#nav-journey');p.click('#sheet .marketEntry');p.click('#sheet .stoneDoor');
+  const shop=p.document.getElementById('stoneShop');
+  assert.ok(shop.querySelector('[data-a=x-stoneAsk]').hasAttribute('disabled'));
+  assert.match(shop.textContent,/需持有 2000 灵石/);
+  assert.doesNotMatch(shop.textContent,/[%％]/);
+});

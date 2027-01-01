@@ -1233,25 +1233,29 @@ dialog[data-page=pickPet] .popTitle h3{font-size:clamp(1rem,5.2vw,1.32rem);lette
 .orePick em,.orePick .certain{color:#1e6655;font-weight:bold}
 .orePick[aria-pressed=true] .certain,.orePick[aria-pressed=true] em{color:#ffdda1}
 .oreRack .orePick canvas{display:block;width:min(100%,110px);height:auto}
-.oreOdds{border-top:1px solid var(--line);padding-top:6px;line-height:1.6}
-.oreRates{margin-top:5px;color:#4e625c}
-.oreRates span{text-align:center}
-.oreRates b{display:block;color:#193e3b;font-size:.90rem}
-.oreRates span:last-child b{color:#8a4c15}
+.oreOdds{border-top:1px solid var(--line);padding-top:7px;color:#4e625c}
+.oreRates span,.stoneOption:not(.sell) span{display:inline-flex;align-items:center;gap:4px;font-variant-numeric:tabular-nums}
+.oreRates span:last-child{color:#8a4c15}
+.stoneChance{display:inline-grid;place-items:center;width:1.55em;height:1.55em;border-radius:5px;background:#d6e9df;color:#19564c;font:600 .8rem/1 var(--sans)}
+.oreRates span:last-child .stoneChance{background:#f5e6c6;color:#82480e}
+.stoneOption:not(.sell) span{justify-content:space-between;width:min(90%,6.2rem)}
 .oreActions button.stoneCheck{color:#145447;background:#e7f1e9;border:1px solid #609686}
 .stoneControls .oreActions button{font-size:.9rem;letter-spacing:0;padding:5px 2px;min-height:44px}
 .stoneRecap{color:var(--muted);text-align:center}
 .stoneRecap>div:last-child{margin-top:5px}
 .stoneRecap span{flex:1;border:1px solid var(--line);border-radius:5px;padding:6px 0}
 .stoneRecap .picked{color:#fff1ce;background:var(--pine);border-color:var(--pine)}
-.oreOrder p b{white-space:nowrap}
-.oreOrder p{align-items:start}
-.oreOrder p small{margin-top:4px;font:400 .82rem/1.5 var(--sans);color:#485d57}
+.oreOrder h4{margin:0 0 4px}
+.oreQuotes{margin-top:12px}
+.oreQuotes>div{display:grid;grid-template-columns:1fr auto 1fr;gap:8px;align-items:center;justify-items:center;padding:8px 0;border-bottom:1px solid var(--line2)}
+.oreQuotes>div:first-child{font-size:.8rem;color:var(--muted);padding:3px 0}
+.oreQuotes>div>:first-child{justify-self:start}
+.oreQuotes>div>:last-child{justify-self:end}
 @media(max-width:400px),(max-height:740px){
  #stoneShop .jHead{margin-bottom:5px;padding-bottom:2px}
  #stoneShop .oreTable .stoneControls{gap:6px}
  .oreClues,.oreOdds,.oreRead{font-size:.81rem}
- .oreClues b,.stoneTypes button,.oreRates b{font-size:.85rem}
+ .oreClues b,.stoneTypes button{font-size:.85rem}
  .oreRates small,.oreRates span,.stoneTypes small,.orePick em,.oreClues small,.stoneRecap,.oreRack .orePick{font-size:12px}
  .oreRack .orePick canvas{width:min(95%,78px)}
  .oreRack .orePick{padding:4px 1px}
@@ -1273,12 +1277,12 @@ dialog[data-page=pickPet] .popTitle h3{font-size:clamp(1rem,5.2vw,1.32rem);lette
 
 .stoneTypes button small{white-space:nowrap;font-size:clamp(11px,3.4vw,13px)}
 .stoneTypes button[aria-pressed=true] small,#stoneShop .stoneOption.sell span{color:#f1f4e2}
-.oreOrder p{display:grid;grid-template-columns:1fr auto;gap:3px 8px}
-.oreOrder p>span{display:contents}
-.oreOrder p>b{grid-column:2;grid-row:1}
-.oreOrder p small{grid-column:1/-1;margin:0}
 .oreRack .orePick canvas{pointer-events:none}
-.oreRates span:last-child{padding-left:6px;border-left:1px solid var(--line)}
+@media(max-width:360px){
+ .oreRack .orePick small{font-size:11px;letter-spacing:-.04em;white-space:nowrap}
+ .stoneChance{font-size:12px}
+ .oreRates span,.stoneOption:not(.sell) span{gap:2px}
+}
 @media(max-height:650px) and (max-width:680px){
  #sheet:has(#stoneShop){top:calc(var(--top) + 64px);max-height:calc(100% - var(--nav) - var(--safe) - var(--top) - 69px)}
  #stoneShop .oreTable .stoneControls{gap:4px}
@@ -1300,14 +1304,12 @@ dialog[data-page=pickPet] .popTitle h3{font-size:clamp(1rem,5.2vw,1.32rem);lette
  #sheet:has(#stoneShop){top:calc(var(--top) + 4px);max-height:calc(100% - var(--nav) - var(--safe) - var(--top) - 8px);z-index:6}
  #stoneShop .oreTable .stoneControls{row-gap:4px}
  #stoneShop .oreRack .orePick canvas{width:55px}
- #stoneShop .oreRates{margin-top:1px}
 }
 /* Retain the buyer's actions in the first viewport on small portrait phones. */
 @media(max-width:400px) and (max-height:615px) and (orientation:portrait){
  #sheet:has(#stoneShop)>.panelTitle{height:33px}
  #stoneShop .oreClues,#stoneShop .oreOdds,#stoneShop .oreRead{font-size:12px}
  #stoneShop .oreClues>div{line-height:1.15}
- #stoneShop .oreRates{margin-top:1px}
  #stoneShop .oreRack .orePick{position:relative;padding:0 1px 2px}
  #stoneShop .orePick b{position:absolute;left:4px;top:3px;font-size:12px;line-height:1;z-index:1}
  #stoneShop .orePick em{display:none}

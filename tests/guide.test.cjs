@@ -294,7 +294,8 @@ test('洞府设置展示与发布版本一致的摘要，更新按版本倒序�
   const versions=records.map(note=>note.querySelector('span').textContent);
   assert.equal(new Set(versions).size,versions.length);
   assert.deepEqual(versions,[...versions].sort((a,b)=>b.localeCompare(a,'en',{numeric:true})));
-  assert.match(current.textContent,/神装与高阶强化.*长生佩.*2%.*142%.*190%.*20%.*10 次/s);
+  assert.match(current.textContent,/赌石坊.*大、中、小、微.*开石规则不变/s);
+  assert.match(records[versions.indexOf('V20.174')].textContent,/神装与高阶强化.*长生佩.*2%.*142%.*190%.*20%.*10 次/s);
   assert.match(records[versions.indexOf('V20.173')].textContent,/赌石坊.*临川城.*封本取芯.*不限次数.*30 倍/s);
   assert.match(records[versions.indexOf('V20.172')].textContent,/强化数值微调.*142%.*150%.*保底进度/s);
   assert.match(records[versions.indexOf('V20.171')].textContent,/强化光效与灵纹调整.*不再额外增加装备主属性.*光晕.*彩色边框/s);
@@ -439,4 +440,14 @@ test('功法只先列要点，法宝未获得时先看任务，技能数值可�
   p.click('#nav-journey');go(p,'x-go',2);
   assert.doesNotMatch(find(p,'#sheet').textContent,/换敌首击追猎/);
   help(p,'pets',/各灵宠专属能力.*换敌首击追猎/s);
+});
+
+test('赌石玩法说明只解释概率档位、风险和操作',()=>{
+  const p=start(role(45));
+  p.click('#nav-journey');p.click('#sheet .marketEntry');p.click('#sheet .stoneDoor');
+  p.click('#sheet .panelHelp');
+  const topic=find(p,'#popup details[open]');
+  assert.equal(topic.dataset.topic,'stone');
+  assert.match(topic.textContent,/大、中、小、微.*切空.*不限次数/s);
+  assert.doesNotMatch(topic.textContent,/[%％]|返还率|报价表/);
 });

@@ -759,7 +759,7 @@ function create(rewardDivisor=1){
       const cost=prices[q.realm]/(size?1:5);
       const reason=!ok?'请选择原石和金额':
         q.pending?'请先处理已开窗的原石':q.realm<1?'筑基期开放':q.realm<type.unlock?'金丹期开放':
-        s.stones<cost*10?'单次限持有灵石的 10%':
+        s.stones<cost*10?'单次最多花现有灵石的一成，需持有 '+cost*10+' 灵石':
         s.stones+cost*(type.grades[2].win/100-1)>1e12?'灵石将超出上限':'';
       return {...q,kind,size,slot,cost,reason,weights:ok?table(s,kind).slots[slot].weights:[]};
     }
