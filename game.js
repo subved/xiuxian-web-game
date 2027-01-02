@@ -336,7 +336,8 @@ function forgeMessage({success,picture,caption,name,level,pity,misses,stat,oldVa
   FX?.forgeResult(picture,success,{pity,ready,full,limit,staged:!!area});
 }
 const R=G.Road,X=G.X;
-let J,W,FX,Y,menu,pages,dan,jadeAlbum;
+let J,W,FX,Y,menu,pages,dan,jadeAlbum,gateUI;
+let gateOrder=null,gateFilm=null,gateReview=null;
 // This device preference is independent of the character and cloud save.
 const navKey=KEY+'.expandedNav',extraTabs=new Set(['bonds','sect','spells']);
 let expandedNav=false,marked='home';
@@ -407,7 +408,8 @@ function mountViews(){
   jadeAlbum=window.YunStoneCollection?.create({G,read:()=>s,btn,n,popup,notify,save,fxPrefs,visual:(...args)=>FX?.journey(...args)});
   W=window.YunWildUI?.({G,read:()=>s,panel,btn,gearIcon,beast,popup,close,notify,safe,n,short,duration,travelScene});
   J=window.YunJourney({G,fxPrefs,loadAtlas,save,person:i=>Y?.atlasPerson(i),redraw:()=>{if(view==='journey'){drawHUD();drawSheet()}},wild:W,read:()=>s,shortcuts:()=>({social:!!Y,players:!!social,mail:Y?.unread()||0,study:canStudy()}),panel,btn,chip,icon,beast,openView,popup,close,notify,detail,duration,n,short,zoneInfo,visual:(...args)=>FX?.journey(...args)});
-  dan=window.YunAlchemy({G,fxPrefs,cultivate,read:()=>s,tab:()=>pillTab,tabs:J.tabs,btn,chip,panel,n,put,duration,total:pillCount,paceHint,notify,popup,close,
+  gateUI=window.YunGateUI?.({G,read:()=>s,btn,n,duration,popup});
+  dan=window.YunAlchemy({G,gateUI,safeGateAction,fxPrefs,cultivate,read:()=>s,tab:()=>pillTab,tabs:J.tabs,btn,chip,panel,n,put,duration,total:pillCount,paceHint,notify,popup,close,
     confirming:()=>modal==='danBatch'&&el.open,reward:id=>FX?.reward('craft',id),visual:(...args)=>FX?.journey(...args),
     active:()=>view==='pills'&&!document.hidden&&!paused&&!blocked&&!mounting&&!replayQueue.length&&!el.open&&!$('rite')?.open,
     prepare:update,promote:announce,flush(){drawHUD();drawSheet();save()}});
@@ -436,6 +438,7 @@ function mountViews(){
 }
 function glow(id,on){$('nav-'+id).querySelector('.dot').hidden=!on}
 function popup(title,markup,key='info'){
+  gateReview=null;
   jadeAlbum?.stop();
   FX?.cancelForge?.();
   dan?.cancel();
@@ -449,6 +452,7 @@ function popup(title,markup,key='info'){
 function clearModal(){
   jadeAlbum?.stop();
   FX?.cancelForge?.();
+  gateOrder=gateReview=null;
   traitOrder=recycleOrder=inheritOrder=null;
   if(modal==='chronicle'&&el.querySelector('.yHeartScene'))el.innerHTML='';
   modal='';
@@ -536,6 +540,8 @@ function allyNeeds(){
   },0):0;
 }
 function drawHUD(){
+  // Keep the pre-roll HUD until the ritual reveals its saved result.
+  if(gateFilm)return;
   const p=G.displayStats(s),level=G.rank(s.lv),cap=G.need(s.lv),max=s.lv===G.MAX,full=G.ready(s);
   const gate=G.atGate(s),target=G.realms[G.realm(s.lv)+1];
   const progress=max?100:Math.min(100,s.xp/cap*100);
@@ -551,7 +557,10 @@ function drawHUD(){
   put('power',short(p.power));put('stones',short(s.stones-(view==='journey'?J?.hiddenPayout?.()||0:0)));put('pills',short(pillCount()));
   $('audio').setAttribute('aria-pressed',String(!s.quiet));html('audio',ico(s.quiet?'mute':'audio'));
   put('rank',level);
-  put('rate',(max?'九境圆满':full?(gate?'九重圆满 · 待破境':'修为圆满 · 可升重'):'静修 '+paceText(G.rate(s)))+'  ›');
+  const pending=gate&&full?G.requirements(s,G.realm(s.lv)+1).find(r=>!r.ok):null;
+  const nextStep=pending?pending.label+(pending.kind==='trial'||pending.kind==='elixirs'?'':' '+pending.value+'/'+pending.goal):'九重圆满 · 可破境';
+  put('rate',(max?'九境圆满':full?(gate?nextStep:'修为圆满 · 可升重'):'静修 '+paceText(G.rate(s)))+'  ›');
+  $('rate').title=gate&&full?'查看破境条件':'查看修炼速度明细';
   const fmt=cap<100000?n:short,earned=fmt(Math.min(cap,s.xp)),required=fmt(cap);
   put('xp',max?'圆满':!full&&earned===required?'还差 '+n(Math.ceil(cap-s.xp)):earned+' / '+required);
   $('fill').style.width=progress+'%';$('cultivation').setAttribute('aria-valuenow',Math.floor(progress));
@@ -1091,7 +1100,7 @@ function offReport(e){
   ${J.notices()}
   ${meeting?btn('y-intro','初遇'+G.Bonds.roster[meeting.id].name+' · '+meeting.title+' ›','legendNotice',meeting.id):''}
   ${Y?.unread()?btn('y-mail','仙缘 · 查收飞剑传书','legendNotice'):''}
-  ${canEnterFoundation?'<p class="hint">筑基条件已齐，确认突破将消耗一枚聚灵丹。</p>':G.atGate(s)&&G.ready(s)?'<p class="hint">请在九境图中查看破境条件。</p>':''}
+  ${canEnterFoundation?'<p class="hint">筑基条件已齐。成功时消耗一枚聚灵丹。'+(G.gateInfo(s).chance===100?'本次直接突破必成，无需筑基丹。':'使用筑基丹可提高本次成功率。')+'</p>':G.atGate(s)&&G.ready(s)?'<p class="hint">请在九境图中查看破境条件。</p>':''}
   <div class="actions">${!s.sex?btn('roles','选择角色','btn primary'):btn('close',e.travelEvents&&s.run?'继续历练':'继续修行',canEnterFoundation?'btn':'btn primary')}${canEnterFoundation?btn('realms','突破筑基','btn primary'):G.atGate(s)?btn('realms','查看九境图'):''}</div>`,'offline');
   FX?.offline(e);
 }
@@ -1105,6 +1114,53 @@ function showRealms(to=Math.min(8,G.realm(s.lv)+1)){
     <div id="pathMap" class="pathMap"></div>
     <div class="pathDetail" id="pathDetail"></div>`,'realms');
   drawRealms();
+}
+// A failed local checkpoint must not strand an already charged dose or reveal an
+// unsaved outcome. Keep the old role object alive for existing screen callbacks.
+function safeGateAction(action){
+  if(blocked||paused||replayQueue.length||gateFilm)return '进度同步中，请稍后再试';
+  const before=JSON.stringify(s);
+  const err=action();
+  if(err)return err;
+  if(save())return '';
+  const previous=JSON.parse(before);
+  for(const key of Object.keys(s))if(!(key in previous))delete s[key];
+  Object.assign(s,previous);
+  return '本机存档写入失败，本次未结算。请检查存储空间。';
+}
+function cancelGate(){
+  gateOrder=gateFilm=gateReview=null;
+  FX?.cancelGate?.();
+}
+function tryGate(to,usePill,target){
+  const order=gateOrder;
+  if(!order||order.owner!==s||order.to!==to||modal!=='gateConfirm'||!el.open||!el.contains(target))return;
+  gateOrder=null;
+  let result;
+  const err=safeGateAction(()=>{
+    result=G.attemptGate(s,to,usePill,Math.random,order.attempt);
+    return result.error;
+  });
+  if(err){showRealms(to);notify(err);return}
+  gateFilm=order;
+  openView('home');
+  function reveal(){
+    if(gateFilm!==order)return;
+    gateFilm=null;
+    if(s===order.owner&&!paused&&!blocked){
+      drawHUD();
+      const canReplay=!!FX?.gateSequence&&!FX.fxPrefs?.().reduced&&!s.reduced;
+      gateUI.outcome(result,canReplay);
+      if(canReplay)gateReview={owner:s,result};
+    }
+  }
+  try{
+    if(!FX?.gateSequence?.(result,reveal))reveal();
+  }catch{
+    // A missing renderer, for example after a WebView context loss, is cosmetic.
+    FX?.cancelGate?.();
+    reveal();
+  }
 }
 function conditionLine(r,enacted){
   const met=enacted||r.ok;
@@ -1141,14 +1197,12 @@ function drawRealms(){
   const tier=Math.floor(to/3),title=gate?gate.name:phaseText[0];
   const extra=to===8&&s.lv===G.MAX?'渡劫九重圆满，已达仙途之巅。':
     done?'已踏入'+G.realms[to]+'期。'+(to===current&&current===8?'修至渡劫九重即为圆满。':''):
-    !next?'按顺序逐境突破，可提前准备所需物品。':
-    can?(conditions.some(r=>r.cost)?'确认后扣除列明的消耗品，多余修为保留。':'破境不消耗物品，多余修为保留。'):
-    trialPending?'九重修为圆满后可挑战，落败可重试，破境时再扣材料。':'修为满即可升重，大境界需手动确认。多余修为保留。';
+    '按顺序逐境突破，可提前准备所需物品。';
   html('pathDetail',`
     <div class="rite"><h4>${G.realms[to]} · ${title}</h4><small>${['下','中','上'][tier]}三境 · ${pathNames[tier]}</small></div>
     ${gate?`<div class="req ${enough?'met':''}"><i>${enough?ico('check'):''}</i><span>${G.rank(to*9-1)}修为满</span><b id="pathXp"></b></div>`:''}
     ${conditions.map(r=>conditionLine(r,done)).join('')}
-    <p class="hint">${extra}</p><div class="actions">${action}</div>`);
+    ${next?gateUI.path(can,trialPending):'<p class="hint">'+extra+'</p>'}<div class="actions">${action}</div>`);
   if(gate)put('pathXp',enough?'已达成':s.lv===to*9-1?'还差 '+n(Math.ceil(G.need(s.lv)-s.xp)):'未达成');
 }
 let roadPage=0,roadOrigin='';
@@ -1913,7 +1967,7 @@ function drawRates(){
       <small class="paceNote">静修加成按境界基础相加。凝元丹优先生效，清心丹随后接续。吐纳和聚灵丹按常驻速度结算。</small>`}`);
 }
 // Inventory and effects stay in their original save slots. Only the display combines them.
-const pillCount=()=>sum(s.pills)+sum(s.paths.medicine);
+const pillCount=()=>sum(s.pills)+sum(s.paths.medicine)+(s.gate?.stock||0);
 
 function openVault(){
   openView('bag');selectedSlot=4;drawSheet(true);$('sheet').scrollTop=0;
@@ -2441,7 +2495,7 @@ function act(a,id,target){
     return J.jump(2,latest?s.paths.pets.findIndex(p=>p?.wild?.id===latest):-1);
   }
   if(a.startsWith('wild-'))return W?.handle(a.slice(5),id);
-  if(view==='pills'&&dan.handle(a,id))return;
+  if(view==='pills'&&dan.handle(a,id,target))return;
   if(a.startsWith('x-'))return J.handle(a.slice(2),id,target);
   if(pages.has(a)){openView(a);return}
   switch(a){
@@ -2524,7 +2578,7 @@ function act(a,id,target){
     }
     case 'realms':showRealms();break;
     case 'road':showRoad();break;
-    case 'rates':showRates();break;
+    case 'rates':if(target===$('rate')&&G.atGate(s)&&G.ready(s))showRealms();else showRates();break;
     case 'roadPage':roadPage=id;drawRoad();break;
     case 'roadHelp':roadHelp();break;
     case 'roadBack':showRoad(id);break;
@@ -2539,11 +2593,27 @@ function act(a,id,target){
     }
     case 'trialInfo':showTrial(id);break;
     case 'trial':if(feedback(G.startTrial(s,id)))openView('zones');break;
-    case 'breakthrough':{
-      const err=G.breakthrough(s,id);
-      if(err){drawRealms();notify(err);break}
-      openView('home');break;
+    case 'gatePills':openView('pills',0);break;
+    case 'gateReplay':{
+      const review=gateReview;
+      if(!review||review.owner!==s||modal!=='gateOutcome'||!el.open||!el.contains(target))break;
+      // The receipt is ephemeral. Replaying it never enters the transaction.
+      gateFilm=review;
+      const done=()=>{if(gateFilm===review){gateFilm=null;drawHUD()}};
+      try{if(!FX.gateSequence(review.result,done,true))done()}
+      catch{FX.cancelGate?.();done()}
+      break;
     }
+    case 'breakthrough':{
+      if(!el.open||!el.contains(target)||!['realms','gateOutcome'].includes(modal))break;
+      const info=G.gateInfo(s);
+      if(!info?.ready||info.to!==id||!gateUI.confirm(id))break;
+      gateOrder={owner:s,to:id,attempt:info.failures+1};
+      FX?.gateWarm?.(id);
+      break;
+    }
+    case 'gateDirect':case 'gateDose':
+      tryGate(id,a==='gateDose',target);break;
     case 'log':popup('修行纪事',journal());break;
     case 'rename':
       popup('更改道号',`<input id="newName" aria-label="道号" maxlength="8" value="${safe(s.name)}"><p class="hint">最多八个字。</p><div class="actions">${btn('renameOK','确认','btn primary')}</div>`,'rename');$('newName').select();break;
@@ -2586,6 +2656,7 @@ function act(a,id,target){
     case 'export':exportSave();break;
     case 'import':importSave();break;
     case 'acceptImport':if(pending){
+      cancelGate();
       const before=s,wasBlocked=blocked;
       s=pending;blocked=false;
       if(!save(true)){
@@ -2853,7 +2924,7 @@ function update(offline=away){
     if(canUpgrade())gearPlan();else close();
   }
   const metAlongWay=beforeTrip!==(s.duo?.travel?.seq||0);
-  if(metAlongWay&&!offline&&!ev?.offline&&!document.hidden&&!el.open&&view!=='bonds'){
+  if(metAlongWay&&!gateFilm&&!offline&&!ev?.offline&&!document.hidden&&!el.open&&view!=='bonds'){
     const notes=G.TravelLog.events(s).filter(e=>e.seq>beforeTrip);
     const film=notes.find(e=>e.serial&&e.kind!=='voyage')||notes.find(e=>e.serial);
     if(film&&view==='zones'&&G.isDungeon(s.run)&&!s.reduced&&!FX?.fxPrefs?.().reduced&&now-clock<5000){
@@ -2887,12 +2958,13 @@ function update(offline=away){
     drawTask();
   }
   if(modal==='realms')drawRealms();
+  if(modal==='gateOutcome')gateUI.tickResult();
   if(modal==='road')drawRoad();
   if(modal==='rates')drawRates();
-  if(ev?.offline&&!el.open)offReport(ev);else if(!offline&&!document.hidden){FX?.advance(pre);announce(old);impact(ev,gods)}
+  if(ev?.offline&&!el.open&&!gateFilm)offReport(ev);else if(!gateFilm&&!offline&&!document.hidden){FX?.advance(pre);announce(old);impact(ev,gods)}
   if(was&&!s.run&&view!=='zones'&&!el.open)notify((s.result?.vow?'问道试炼':s.result?.tower?'通天塔':s.result?.trial?'破境试炼':'秘境历练')+'结束，可查看战果');
   if(!offline&&!ev?.offline)announceGod(gods);
-  if(training&&!ev?.offline&&s.lv===old&&!el.open&&!$('toast').classList.contains('show')){
+  if(training&&!gateFilm&&!ev?.offline&&s.lv===old&&!el.open&&!$('toast').classList.contains('show')){
     const advanced=training.filter(([i,lv])=>b.people[i].lv>lv);
     if(advanced.length){
       const [i,lv]=advanced[0];
@@ -2905,7 +2977,7 @@ function update(offline=away){
 // Time, loot and lifecycle checkpoints live in update/save. Only pure UI commands
 // may omit the second write. New actions are persistent by default.
 const browse=new Set(('jade-Open jade-Back jade-Focus jade-Ask jade-Titles jade-Play atlas atlasRetry atlasResume recycle recycleRule oneRecycle home zones allRoutes travel adventure party journey bag spells pills sect close guide guideIndex task taskTab taskList taskBack settings navMode releaseNotes supportAuthor loadReport profile aptInfo refine fateCancel realms road rates fx-forgeWin fx-forgeFail fx-forgeReady fx-forgeFull '+
-  'heartToggle heartPreview pillTab battleDoses askCraft x-askBrew forgeTraits pickTrait inheritPreview x-exchange x-donate x-orderSize x-stoneFee filter collection plans cores zone bagPage detail gearPlan vault relicGuide relicJump mode import export raw-main raw-back new-save '+
+  'gatePills gateReplay breakthrough gateBrewAsk heartToggle heartPreview pillTab battleDoses askCraft x-askBrew forgeTraits pickTrait inheritPreview x-exchange x-donate x-orderSize x-stoneFee filter collection plans cores zone bagPage detail gearPlan vault relicGuide relicJump mode import export raw-main raw-back new-save '+
   'sealPick sealPickAgain fx-elements fx-artReplay fx-artSection fx-artPick '+
   'y-gallery y-enlarge y-browse y-whispers y-whisper y-whisperReply y-heart y-heartEnter y-heartChoice y-heartAgain y-read y-extra y-archive y-tab y-close y-intro y-introReply '+
   'y-compareDrill y-probeAlly y-probePlan y-probeMode y-filter y-choose y-shop y-links y-hero y-fast y-report y-worldList y-pickWorld y-rewardList y-focusMember y-swapMember y-starView y-starRewards y-starBook').split(' '));
@@ -2918,13 +2990,13 @@ function duplicateChoiceTap(evt){
   return false;
 }
 document.addEventListener('click',evt=>{
-  if(FX?.forging?.()||dan?.suppress(evt)||replayQueue.length)return;
+  if(gateFilm||FX?.forging?.()||dan?.suppress(evt)||replayQueue.length)return;
   if(evt.target===el){const r=el.getBoundingClientRect();if(evt.clientX<r.left||evt.clientX>r.right||evt.clientY<r.top||evt.clientY>r.bottom){FX?.cancelCue?.();close()}return}
   const origin=view==='atlas'&&evt.target===atlasHost?evt.composedPath()[0]:evt.target;
   const b=origin.closest?.('button[data-a]');if(!b||b.disabled)return;
   if(blocked&&!el.contains(b))return;
   if(b.dataset.a.startsWith('fate')&&duplicateFateTap(evt,b.dataset.a))return;
-  if(['forge','inheritPreview','inheritEquip','forgeTraits','pickTrait','applyTrait','jade-Ask','jade-Buy','jade-Show','x-stoneBuy','x-stoneCut','x-stoneCover','x-stoneSell','x-stoneSkip','x-petWash','x-petAgain','x-adopt','x-discardRare','x-compare'].includes(b.dataset.a)&&duplicateChoiceTap(evt))return;
+  if(['breakthrough','gateDirect','gateDose','gateBrewAsk','gateBrew','forge','inheritPreview','inheritEquip','forgeTraits','pickTrait','applyTrait','jade-Ask','jade-Buy','jade-Show','x-stoneBuy','x-stoneCut','x-stoneCover','x-stoneSell','x-stoneSkip','x-petWash','x-petAgain','x-adopt','x-discardRare','x-compare'].includes(b.dataset.a)&&duplicateChoiceTap(evt))return;
   if(b.dataset.a==='resume'){location.reload();return}
   if(b.dataset.a==='lines'){window.YunLines?.open();return}
   if(b.dataset.a==='installApp'){window.YunInstall?.open();return}
@@ -2946,6 +3018,8 @@ document.addEventListener('click',evt=>{
   const shipment=s.caravan?.active,stars=s.caravan?.stars||0;
   const from=s.lv,gods=G.divineCount(s),pre=FX?.before(b.dataset.a);act(b.dataset.a,Number(b.dataset.id),b);
   if(b.dataset.a==='x-huntForge'||b.dataset.a==='y-claimStar'||b.dataset.a.startsWith('wild-'))announceGod(gods);
+  // The gate has committed and owns its one result dialog, including the no-motion path.
+  if(['gateDirect','gateDose','gateReplay'].includes(b.dataset.a))return;
   if(b.dataset.a!=='acceptImport'){FX?.advance(pre);announce(from)}
   if(!browse.has(b.dataset.a)&&!b.dataset.a.startsWith('player-')){drawHUD();drawSheet();save()}
   else if(['filter','bagPage','y-filter','y-tab','y-fast','x-stoneFee'].includes(b.dataset.a))drawSheet();
@@ -2964,12 +3038,12 @@ document.addEventListener('keydown',e=>{
   if($('rite')?.open)return;
   if(view==='atlas'&&atlas?.finding())return;
   if(e.key==='Escape'&&!el.open&&view!=='home')openView('home');
-  if(e.repeat&&(e.key==='Enter'||e.key===' ')&&(modal==='fateChoice'||modal==='fateRoll')){e.preventDefault();return}
+  if(e.repeat&&(e.key==='Enter'||e.key===' ')&&(['gateConfirm','gateOutcome','gateBrewConfirm','fateChoice','fateRoll'].includes(modal))){e.preventDefault();return}
   if(e.key==='Enter'&&modal==='rename')el.querySelector('[data-a=renameOK]').click();
   if(e.key==='Enter'&&e.target.id==='heroName'&&modal==='roles')el.querySelector('[data-a=confirmRole]').click();
 });
 function suspend(){
-  if(paused)return;paused=true;dan?.cancel();abortReplay?.();FX?.pause();
+  if(paused)return;paused=true;cancelGate();dan?.cancel();abortReplay?.();FX?.pause();
   popup('存档已在其他页面打开','<p>此页面已暂停，避免覆盖另一页的修行进度。</p><div class="actions">'+btn('resume','读取最新进度','btn primary')+'</div>');
   el.querySelector('.cross').hidden=true;
 }
@@ -3008,6 +3082,7 @@ if(!testing&&window.location?.protocol!=='file:'){
     },
     visible:()=>modal==='cloud'&&el.open&&!paused,
     apply(copy){
+      cancelGate();
       blocked=false;s=copy;gearHint=null;pending=null;storedAt=Date.now();lost=false;
       close();const report=resumeClock();
       openView('home');save();
@@ -3037,7 +3112,7 @@ function primeHome(){
 }
 function begin(){
   if(paused)return;
-  if(staged&&(!window.YunAlchemy||!window.YunJourney||!window.YunFriends||!window.YunPresentation||
+  if(staged&&(!window.YunGateUI||!window.YunAlchemy||!window.YunJourney||!window.YunFriends||!window.YunPresentation||
     !window.YunSound||!document.querySelector('link[data-skin]')?.sheet)){
     if(el.open)el.close();
     delete document.body.dataset.hero;

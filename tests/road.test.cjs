@@ -67,7 +67,7 @@ test('a gate banks excess XP but still checks materials and trial eligibility',(
   assert.match(G.breakthrough(s,1),/修为/);assert.equal(s.pills[0],2);
   G.gain(s,1+G.need(9)+G.need(10)+G.need(11)+5);
   assert.equal(s.lv,8);assert.ok(G.ready(s));
-  assert.equal(G.breakthrough(s,1),'');assert.equal(s.pills[0],1);
+  assert.equal(G.breakthrough(s,1,()=>0),'');assert.equal(s.pills[0],1);
   assert.equal(s.lv,12);assert.equal(s.xp,5);
   s.lv=53;s.xp=G.need(53)-1;assert.match(G.startTrial(s,6),/修为/);
   G.gain(s,1);assert.equal(G.startTrial(s,6),'');

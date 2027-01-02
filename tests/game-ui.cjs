@@ -48,7 +48,7 @@ function ui(storage,canWrite=()=>true,awayMs=0,cloudClient,fetchStory,timers={},
       return element;
     };
   }
-  for(const name of ['motion.js','elements.js','stone-collection.js','stone-art.js','stonehouse.js','journey.js','alchemy.js',...(fetchStory?[]:books),'wall-ui.js','duo-ui.js','social.js','friends.js','guide.js','wild-ui.js','game.js'])vm.runInContext(read(name),ctx);
+  for(const name of ['motion.js','elements.js','stone-collection.js','stone-art.js','stonehouse.js','journey.js','gate-ui.js','alchemy.js',...(fetchStory?[]:books),'wall-ui.js','duo-ui.js','social.js','friends.js','guide.js','wild-ui.js','game.js'])vm.runInContext(read(name),ctx);
   return {document,network(online){
     window.navigator.onLine=online;
     for(const fn of listeners[online?'online':'offline']||[])fn({});

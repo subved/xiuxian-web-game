@@ -18,7 +18,7 @@ function rng(n){
 const assert=require('node:assert/strict');
 const {Road:R,X}=G;
 function run(school=0,seed=931,expanded=false){
-  const random=rng(seed),forgeRoll=rng(seed+4000),minute=60000;
+  const random=rng(seed),forgeRoll=rng(seed+4000),gateRoll=rng(seed+5000),minute=60000;
   let s=G.fresh(0,random);
   G.chooseRole(s,'male','云游子');G.join(s,school);G.learn(s,G.schoolArts[school][0].id);G.breathe(s);
   const act=(k,id=0)=>X.act(s,k,id,random);
@@ -44,7 +44,7 @@ function run(school=0,seed=931,expanded=false){
     if(!G.atGate(s)||!G.ready(s))return;
     const to=G.realm(s.lv)+1;
     if(to>=6&&s.trialWon!==to&&!s.run&&!G.startTrial(s,to))fight();
-    if(!G.breakthrough(s,to)){
+    if(!G.breakthrough(s,to,gateRoll)){
       if(to===1)manualAt=s.clock;
       progress.push([G.realms[to],s.clock/R.day]);
     }

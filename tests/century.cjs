@@ -23,7 +23,7 @@ function timeline(profile){
     s.pills.fill(9);s.crafted=3;s.stones=5000;s.known.fill(5);
     s.equip=G.slots.map((_,i)=>({...G.makeGear(s,0,i,0,()=>.5),forge:R.limit(s.lv).forge}));s.clears.fill(5);
     if(to>=6)s.trialWon=to;
-    assert.equal(G.breakthrough(s,to),'');
+    assert.equal(G.breakthrough(s,to,()=>0),'');
     if(fast)s=G.restore(JSON.stringify(s));
   }
   return times;

@@ -26,7 +26,7 @@ function opening(school,seed){
   assert.ok(G.ready(t));
   assert.ok(G.autoDungeon(t));
   const cost=t.pills[0];
-  assert.equal(G.breakthrough(t,1),'');
+  assert.equal(G.breakthrough(t,1,()=>0),'');
   assert.equal(t.pills[0],cost-1);
   assert.equal(t.lv,9);
   assert.equal(t.speed,3);

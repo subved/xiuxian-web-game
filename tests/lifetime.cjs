@@ -5,7 +5,7 @@ const {G,rng}=require('./progression.cjs');
 const assert=require('node:assert/strict');
 const {Road:R,X}=G;
 function run(school=0,seed=931,rotate=false,allDay=false,foreground=false){
-  const random=rng(seed),forgeRoll=rng(seed+4000),minute=60000;
+  const random=rng(seed),forgeRoll=rng(seed+4000),gateRoll=rng(seed+5000),minute=60000;
   let s=G.fresh(0,random);
   G.chooseRole(s,'male','云游子');G.join(s,school);G.learn(s,G.schoolArts[school][0].id);G.breathe(s);
   const act=(k,id=0)=>X.act(s,k,id,random);
@@ -115,7 +115,7 @@ function run(school=0,seed=931,rotate=false,allDay=false,foreground=false){
     const to=G.realm(s.lv)+1;
     if(G.atGate(s)&&G.ready(s)){
       if(to>=6&&s.trialWon!==to&&!G.startTrial(s,to))fight();
-      if(!G.breakthrough(s,to))progress.push([G.rank(s.lv),days()]);
+      if(!G.breakthrough(s,to,gateRoll))progress.push([G.rank(s.lv),days()]);
     }
   }
   for(let visit=0;visit<260;visit++){

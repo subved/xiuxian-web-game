@@ -492,23 +492,99 @@
       return {kind,id,goal,value,label,page,cost,ok:value>=goal};
     });
   }
-  function breakthrough(s,to){
-    if(s.lv===MAX)return '渡劫九重已圆满';
-    if(!atGate(s)||to!==realm(s.lv)+1)return '需先修至当前境界九重';
-    if(s.xp<need(s.lv))return '修为尚未圆满';
-    const list=requirements(s,to);
-    if(list.some(v=>!v.ok))return '尚未满足全部破境条件';
-    for(const r of list){
-      if(r.kind==='pill')s.pills[r.id]-=r.goal;
-      if(r.kind==='elixirs')s.pills=s.pills.map(count=>count-r.goal);
-      if(r.kind==='stones')s.stones-=r.goal;
-    }
-    s.xp-=need(s.lv);
-    s.lv++;
-    if(s.result?.trial===to)s.result=null;
-    log(s,gates[to].name+'，突破至'+rank(s.lv)+'！','gold');
-    ascend(s);
+  // Only the current gate is active. Its single prepared dose is separate
+  // from basic medicines, battle buffs, donations and the auto-brew queue.
+  const gateRecipes=[
+    null,
+    ['筑基丹',80,6,200,0],['凝金丹',70,12,800,1],
+    ['结婴丹',60,30,5000,3],['化神丹',50,60,12000,5],
+    ['还虚丹',45,100,24000,10],['合体丹',40,150,40000,15],
+    ['大乘丹',30,240,60000,20],['渡劫丹',20,360,80000,30]
+  ];
+  const insight=20,gateBonus=20;
+  const gateChance=(base,failures)=>Math.min(100,base+failures*insight);
+  const gateLoss=to=>Math.round(need(to*9-1)/10);
+  const gateLimit=chance=>1+Math.ceil((100-chance)/insight);
+  function gateInfo(s){
+    const to=realm(s.lv)+1;
+    if(!gateRecipes[to])return null;
+    const [pill,base,herbs,stones,cores]=gateRecipes[to];
+    const zone=gates[to].rules.find(r=>r[0]==='zone')[2],x=s.paths;
+    const state=s.gate?.to===to?s.gate:null,failures=state?.failures??0,stock=state?.stock??0;
+    const chance=gateChance(base,failures),boosted=Math.min(100,chance+gateBonus);
+    const attemptsLeft=gateLimit(chance),loss=gateLoss(to);
+    const tries=atGate(s)&&ready(s)?Math.min(attemptsLeft,1+Math.floor((s.xp-need(s.lv))/loss)):0;
+    const brewReason=s.lv%9<6?'本境七重可炼制':chance===100?'下次必成，无需炼丹':
+      stock?'已有一枚'+pill+'待用':s.crafted>=1e12?'累计炼丹已达上限':
+      x.herbs<herbs?'灵草不足':s.stones<stones?'灵石不足':
+      x.cores[zone]<cores?zones[zone].prefix+'精魄不足':'';
+    return {to,base,chance,boosted,failures,insight,loss,stock,pill,herbs,stones,zone,cores,brewReason,
+      attemptsLeft,boostedAttemptsLeft:gateLimit(boosted),tries,nextLv:to*9,
+      ready:tries>0&&requirements(s,to).every(r=>r.ok)};
+  }
+  function brewGate(s,to){
+    const q=gateInfo(s);
+    if(!q||q.to!==to)return '当前境界不可炼制此丹';
+    if(q.brewReason)return q.brewReason;
+    const x=s.paths;
+    x.herbs-=q.herbs;x.cores[q.zone]-=q.cores;s.stones-=q.stones;s.crafted++;
+    s.gate={to,failures:q.failures,stock:1};
+    X.record(x,1);api.Caravan.finish(s,2);
+    log(s,'炼成'+q.pill+'一枚，消耗灵草 ×'+q.herbs+'、灵石 ×'+q.stones+
+      (q.cores?'、'+zones[q.zone].prefix+'精魄 ×'+q.cores:'')+'。','jade');
     return '';
+  }
+  function attemptGate(s,to,usePill=false,rng=Math.random,expectedAttempt){
+    if(s.lv===MAX)return {error:'渡劫九重已圆满'};
+    if(!atGate(s)||to!==realm(s.lv)+1)return {error:'需先修至当前境界九重'};
+    if(!ready(s))return {error:'修为尚未圆满'};
+    const q=gateInfo(s),attempt=q.failures+1;
+    if(!q.ready)return {error:'尚未满足全部破境条件'};
+    if(expectedAttempt!==undefined&&attempt!==expectedAttempt)return {error:'冲关进度已变，请重新确认'};
+    if(typeof usePill!=='boolean')return {error:'请确认是否服丹'};
+    if(usePill&&q.chance===100)return {error:'本次必成，无需服丹'};
+    if(usePill&&!q.stock)return {error:'请先炼制'+q.pill};
+    const chance=usePill?q.boosted:q.chance,fromLv=s.lv;
+    const win=chance===100||rng()<chance/100;
+    const nextChance=win?0:gateChance(q.base,attempt);
+    const refunded=!!q.stock&&!usePill&&(win||nextChance===100);
+    const label='冲击'+realms[to]+'第 '+attempt+' 次 · '+(usePill?'消耗'+q.pill+' ×1':'未服丹')+' · '+chance+'%';
+    // A completed trial stays won, even if the failed roll takes XP below full.
+    if(s.result?.trial===to)s.result=null;
+    if(win){
+      const cost=need(s.lv),paid=['修为 ×'+cost];
+      for(const r of requirements(s,to)){
+        if(r.kind==='pill'){s.pills[r.id]-=r.goal;paid.push(pills[r.id].name+' ×'+r.goal)}
+        if(r.kind==='elixirs'){s.pills=s.pills.map(count=>count-r.goal);paid.push('三种基础丹药各 ×'+r.goal)}
+        if(r.kind==='stones'){s.stones-=r.goal;paid.push('灵石 ×'+r.goal)}
+      }
+      delete s.gate;
+      s.xp-=cost;
+      s.lv++;
+      log(s,label+' · '+gates[to].name+'，突破至'+rank(s.lv)+'！消耗'+paid.join('、')+'。','gold');
+      ascend(s);
+    }else{
+      s.xp-=q.loss;
+      s.gate={to,failures:attempt,stock:usePill||refunded?0:q.stock};
+      log(s,label+' · 突破失败，修为 −'+q.loss+'，感悟 +'+insight+' 个百分点，下次直接突破 '+nextChance+'%。');
+    }
+    // A dose made in advance must never be spent on a direct attempt or
+    // stranded at an obsolete gate. Return the ingredients once, within caps.
+    if(refunded){
+      const x=s.paths;
+      x.herbs=Math.min(1e12,x.herbs+q.herbs);
+      x.cores[q.zone]=Math.min(1e12,x.cores[q.zone]+q.cores);
+      s.stones=Math.min(1e12,s.stones+q.stones);
+      log(s,'未使用的'+q.pill+'已返还炼制材料与灵石。','jade');
+    }
+    return {error:'',to,win,usePill,attempt,chance,insight:win?0:insight,loss:win?0:q.loss,pill:q.pill,fromLv,toLv:s.lv,
+      entryLv:to*9,nextChance,nextBoosted:win?0:Math.min(100,nextChance+gateBonus),
+      attemptsLeft:win?0:gateLimit(nextChance),refunded};
+  }
+  // Older simulations expect an empty string only upon success.
+  function breakthrough(s,to,rng=Math.random){
+    const result=attemptGate(s,to,false,rng);
+    return result.error||(result.win?'':'突破失败');
   }
   function chooseRole(s,sex,name=s.name){
     if(!['male','female'].includes(sex))return '请选择角色';
@@ -2400,6 +2476,17 @@
     }
     s.forgeVersion=4;
   }
+  function validGate(s){
+    const g=s.gate;
+    if(g===undefined)return true; // Includes all saves predating gate rolls.
+    if(!g||g.to!==realm(s.lv)+1||!gateRecipes[g.to]||s.lv%9<6||
+       !integer(g.stock,1)||!integer(g.failures,gateLimit(gateRecipes[g.to][1])-1))return false;
+    if(g.stock&&(!s.crafted||gateChance(gateRecipes[g.to][1],g.failures)===100))return false;
+    if(!g.failures)return g.stock===1;
+    // A roll can only happen at full XP. Even after multiple attempts, a
+    // character must have recovered to full before paying the last loss.
+    return atGate(s)&&s.xp>=need(s.lv)-gateLoss(g.to)&&(!gates[g.to].trial||s.trialWon===g.to);
+  }
   function validateSave(s,early){
     migrateForge(s);
     api.Caravan.migrate(s);
@@ -2460,6 +2547,7 @@
     if(!vec(s.road?.marks,9,15)||
        s.road.marks.some((v,i)=>v>7&&v!==15||v&&s.lv<i*9+(v===15?8:v&4?6:v&2?3:0)))throw Error('百日问道记录无效');
     Road.migrateXP(s);
+    if(!validGate(s))throw Error('破境记录无效');
     if(!X.validWildBindings(s))throw Error('奇遇灵宠记录无效');
     if(!Plans.valid(s))throw Error('配装方案无效');
     const owned=[...s.equip.filter(Boolean),...s.bag,...s.vault,...s.paths.furnace.held];
@@ -2484,7 +2572,7 @@
       s.run.elapsed>=turnMs||!validLoot(s.run.reward)))throw Error('战斗存档不完整');
     if(s.result&&(!['win','leave','loss'].includes(s.result.status)||!validNode(s.result)||!validLoot(s.result.reward)||!integer(s.result.wins)))throw Error('结算存档不完整');
     const onTrial=t=>atGate(s)&&t===realm(s.lv)+1&&ready(s);
-    if(s.trialWon>realm(s.lv)&&!onTrial(s.trialWon))throw Error('试炼记录无效');
+    if(s.trialWon>realm(s.lv)&&!onTrial(s.trialWon)&&!(s.gate?.failures&&s.gate.to===s.trialWon))throw Error('试炼记录无效');
     for(const b of [s.run,s.result]){
       if(b){
         if(b.vow!==undefined){
@@ -2671,7 +2759,7 @@
   const api={inferno:Combat.inferno,displayRating,displayStats,displayRecommended,Plans,applyPlan,routeStats,MAX,CAP,ESTATE_CAP,BAG,rank,need,ready,Road,Bonds,slots,props,qualities,pills,schools,spells,spells121,legacySpells,zones,beasts,powers,missions,missionPaid,paidCount,nextQuest,realms,
     swapArts,artSet,artSets,useArtSet,disciplines,artsHelp,duo,duos,sameSchool,partyArts,raidGuard,raidCast,schoolArts,elementOf,resonance,studyLock,tiers,gearRates,pillRates,bossGearRate,mutations,tactics,aura,marshRecovery,rageBonus,recommended,
     roots,grades,affixes,relics,baseRelics,dropOdds,divine,divineCount,rollFate,reroll,refineFate,replaceFate,chooseFate,fateCost,aptitude,bonuses,score,rollRelic,randomBaseRelic,toggleLock,unequip,
-    realm,atGate,gates,requirements,breakthrough,chooseRole,startTrial,foe,isBoss,elite,nodeType,special,
+    realm,atGate,gates,requirements,gateInfo,brewGate,attemptGate,breakthrough,chooseRole,startTrial,foe,isBoss,elite,nodeType,special,
     X,Temper,inheritQuote,inheritEquip,startTower,startVow,moveFor,monsterSkills,makeGear,makeRelic,huntRelic,starRelic,starOwned,starReady,claimStarRelic,relicInfo,rollMods,modCeiling,clampLife,
     fresh,restore,packSave,readSave,syncSavedClock,rate,forecast,practiceStop,instant,breath,log,gain,ascend,breathe,boost,stats,skillFactor,spellHealFactor,spellPreview,price,
     forgeCosts,ironCosts,forgeIron,insightCost,forgeRates,forgePity,forgeChance,forgePrice,itemForgePrice,gearById,forgeItem,sellPrice,item,itemName,isBetter,keep,equip,

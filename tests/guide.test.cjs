@@ -296,7 +296,8 @@ test('洞府设置展示与发布版本一致的摘要，更新按版本倒序�
   const versions=records.map(note=>note.querySelector('span').textContent);
   assert.equal(new Set(versions).size,versions.length);
   assert.deepEqual(versions,[...versions].sort((a,b)=>b.localeCompare(a,'en',{numeric:true})));
-  assert.match(current.textContent,/快捷安装.*选角页和洞府设置.*安装到桌面.*导出存档/s);
+  assert.match(current.textContent,/大境界突破与破境丹.*失败损失.*10%.*七重.*20 个百分点.*都消耗一枚.*演出/s);
+  assert.match(records[versions.indexOf('V20.195')].textContent,/快捷安装.*选角页和洞府设置.*安装到桌面.*导出存档/s);
   assert.match(records[versions.indexOf('V20.194')].textContent,/灵纹焰尾.*三股焰尾.*星芒.*四栏同步.*背包和神藏.*静态描边/s);
   assert.match(records[versions.indexOf('V20.193')].textContent,/装备栏同步流光.*已穿戴.*同步起步.*背包和神藏.*静态描边/s);
   assert.match(records[versions.indexOf('V20.192')].textContent,/赌石坊入口配色.*与「坊市」相同的浅色背景/s);

@@ -470,6 +470,7 @@ function create({get,btn,icon,gearIcon,pet,popup,notify,forgeNotice,toggle,close
     return {lv:s.lv,power:p.power,atk:p.atk,hp:p.hp,def:p.def,sounded,worn};
   }
   function advance(pre,summary=false){
+    if(rites.gating?.())return;
     const s=get().state;
     if(s.lv<=pre.lv)return;
     const to=G.realm(s.lv);
@@ -487,6 +488,7 @@ function create({get,btn,icon,gearIcon,pet,popup,notify,forgeNotice,toggle,close
   function click(k,pre){
     const {state:s}=get();
     audio.interact(s.quiet);mix();
+    if(rites.gating?.())return;
     if(k==='acceptImport'||k==='importOK'||k==='restore'||k==='confirmRole')return;
     // Successful actions already played their own cue. A second tap
     // transient would mask the contact of the bell, especially on phones.
@@ -568,7 +570,14 @@ function create({get,btn,icon,gearIcon,pet,popup,notify,forgeNotice,toggle,close
     }
   }
   const allyRite=(k,ranks,ally)=>rites.rite(k,ranks,false,false,ally);
-  return {start,encounter,action,options,soundPanel,mix,warm,face,arena,click,combat,worldRound,wallAudio,before,reward,advance,allyRite,forgeResult:rites.forgeResult,forgeSequence:rites.forgeSequence,cancelForge:rites.cancelForge,forging:rites.forging,journey:rites.journey,offline:rites.offline,pause,fxPrefs,cultivate:rites.cultivate,cancelCue,speedOptions};
+  function gateSequence(result,reveal,replay=false){
+    const showing=rites.gateSequence?.(result,()=>{reveal();mix()},replay);
+    if(showing)mix();
+    return !!showing;
+  }
+  return {start,encounter,action,options,soundPanel,mix,warm,face,arena,click,combat,worldRound,wallAudio,before,reward,advance,allyRite,
+    gateSequence,gateWarm:rites.gateWarm,cancelGate:rites.cancelGate,gating:rites.gating,
+    forgeResult:rites.forgeResult,forgeSequence:rites.forgeSequence,cancelForge:rites.cancelForge,forging:rites.forging,journey:rites.journey,offline:rites.offline,pause,fxPrefs,cultivate:rites.cultivate,cancelCue,speedOptions};
 }
 root.YunPresentation={create,settings};
 })(window);

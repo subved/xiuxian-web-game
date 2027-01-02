@@ -28,7 +28,7 @@ test('突破立即释放已投入的等级，进化、资质、祭炼、心法�
   const s=loadout(2,0,1,0,'all'),x=s.paths;
   s.lv=17;s.xp=G.need(s.lv);s.crafted=3;
   const before=G.stats(s),saved=[s.equip,x.pets,x.artLv,x.mastery].map(v=>JSON.stringify(v));
-  assert.equal(G.breakthrough(s,2),'');assert.equal(s.lv,18);
+  assert.equal(G.breakthrough(s,2,()=>0),'');assert.equal(s.lv,18);
   assert.ok(G.stats(s).power>before.power);
   assert.deepEqual([s.equip,x.pets,x.artLv,x.mastery].map(v=>JSON.stringify(v)),saved);
   assert.deepEqual(reload(s),s);

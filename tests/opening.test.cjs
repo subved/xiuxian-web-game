@@ -32,7 +32,7 @@ test('五宗四品阶在线 50 分钟后转离线，修为满后手动筑基只�
     const report=G.advance(t,16*hour,()=>.5,{offline:true});
     assert.equal(report.dungeonSpeed,1);assert.equal(t.lv,8);
     const count=t.pills[0];assert.ok(G.ready(t));
-    assert.equal(G.breakthrough(t,1),'');assert.ok(t.lv>=9);
+    assert.equal(G.breakthrough(t,1,()=>0),'');assert.ok(t.lv>=9);
     assert.equal(t.pills[0],count-1);assert.equal(t.speed,3);assert.ok(G.autoDungeon(t));
     assert.ok(G.breakthrough(t,1));assert.equal(t.pills[0],count-1);
   }
@@ -40,7 +40,7 @@ test('五宗四品阶在线 50 分钟后转离线，修为满后手动筑基只�
 test('修为足够可以直接筑基，不等待固定时间，也不自动扣丹',()=>{
   const s=G.fresh(0,()=>.5);G.chooseRole(s,'male');s.clears[0]=1;
   G.gain(s,1e7);assert.equal(s.lv,8);assert.ok(G.ready(s));assert.equal(s.pills[0],2);
-  assert.equal(G.breakthrough(s,1),'');assert.equal(s.clock,0);assert.equal(s.lv,17);
+  assert.equal(G.breakthrough(s,1,()=>0),'');assert.equal(s.clock,0);assert.equal(s.lv,17);
 });
 test('未标版本的历史记录按修为进度折算，重复读档不再补偿',()=>{
   for(const [lv,minutes,stored,newXp] of [[1,.875,15.5,G.need(1)/2],[8,22,211.5,G.need(8)/2],[8,25,425,G.need(8)+2],[8,720,423,G.need(8)],[9,29,458,G.need(9)/2]]){
@@ -49,7 +49,7 @@ test('未标版本的历史记录按修为进度折算，重复读档不再补�
     const t=reload(s);
     assert.equal(t.lv,lv);assert.deepEqual(t.road,R.init());
     assert.equal(t.xp,newXp);assert.deepEqual(reload(t),t);
-    if(minutes===25)assert.equal(G.breakthrough(t,1),'');
+    if(minutes===25)assert.equal(G.breakthrough(t,1,()=>0),'');
   }
   const fresh=G.fresh(0,()=>.5),old=structuredClone(fresh);
   old.road={time:0,marks:old.road.marks};assert.deepEqual(reload(old),fresh);

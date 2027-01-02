@@ -31,6 +31,8 @@ assert.deepEqual(files.filter(f=>/\.html?$/i.test(f)).sort(),['index.html','spee
 assert.ok(!files.some(f=>/^(pixi\/|lab\/|listen\.)/i.test(f)),'发布包含开发专用文件');
 const expected=['index.html','release.json','dungeon.js','world.js','treasures.js','temper.js','stone-collection.js','stone-collection.css','stonehouse.js','stone-art.js','furnace.js','wild.js','wild-combat.js','wild-ui.js','wild.css','wall-ui.js','wall.css','rites.js','paths.js','road.js','journey.js','alchemy.js','presentation.js','timbres.js','training-sfx.js','soundscape.js','elements.js','combat-fx.js','bonds.js','friends.js','social.js','alliance.js','style.css','journey.css','friends.css','chronicles.js','whispers.js','hearts.js','chambers.js','game.js','vault.js','cloud.js','cloud-firebase.js','settlement.worker.js','guide.js','art/master-qingyun.webp','art/google-signin.png','art/bonds/a20.webp','art/bonds/c20.webp','art/bonds/i20.webp','art/bonds/p20.webp','speed.html'];
 const release=await json('dist/release.json');
+expected.push('gate-ui.js','gate-ui.css','gate-ritual.js','gate-ritual.css');
+for(const prefix of ['dry','sfx'])for(const pair of ['00','01','10','11'])expected.push('art/gate/'+prefix+pair+'.mp3');
 expected.push('app.webmanifest','icons/lotus-180.png','icons/lotus-192.png','icons/lotus-512.png','icons/lotus-maskable.png');
 assert.ok(!files.includes('art/bonds/garden.webp'),'不再发布旧版仙府图集');
 expected.push('atlas-data.js','atlas-ui.js','atlas.css','art/atlas-rivers-v1.webp','duo.js','duo-stories.js','duo-events.js','caravan.js','duo-ui.js','duo-training.js','duo-atlas.js','duo.css','duo-atlas.css','line-worker.js','art/pet-wash.mp3','art/wall-battle.mp3','art/wall-bloodmoon.webp','art/relic-emblems-v1.webp','art/relic-spirits-v1.webp','art/author-alipay.webp');

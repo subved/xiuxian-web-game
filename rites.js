@@ -278,15 +278,18 @@ function paintForge(g,ms,after,win,sword=true,eco=false,shake=true){
 }
 function create({read,sound,icon,pet}){
   const stage=document.getElementById('rite');
+  const gate=root.YunGateRitual?.create({stage,read,sound});
+  const gating=()=>!!gate?.active();
   let run=0,showing=-1,finished=0;
   const seen=new Set();
   function end(){
+    if(gating())return;
     run++;if(stage.open)stage.close();stage.innerHTML='';showing=-1;
   }
-  stage.addEventListener('cancel',e=>{e.preventDefault();end()});
-  stage.addEventListener('click',e=>{if(e.target.closest('button')||e.target===stage)end()});
+  stage.addEventListener('cancel',e=>{if(!gating()){e.preventDefault();end()}});
+  stage.addEventListener('click',e=>{if(!gating()&&(e.target.closest('button')||e.target===stage))end()});
   function rite(k,summary='',replay=false,fromReport=false,ally=null){
-    if(!names[k])return false;
+    if(gating()||!names[k])return false;
     const {state,settings:o,reduced}=read();
     const slot=ally?.slot,key=ally?'ally/'+slot+'/'+k:k;
     const skip=!replay&&(o.skip&&seen.has(key)||reduced);
@@ -609,7 +612,8 @@ function create({read,sound,icon,pet}){
     else if(k==='bind'||k==='deploy')sound.hit('dew');
     else sound.hit('tap','ui',.34);
   }
-  return {rite,notice,pulse,power,offline,journey,forgeResult,forgeSequence,cancelForge,forging:()=>!!visibleForge,cultivate,cancelCue,end,active:()=>showing>=0};
+  return {rite,notice,pulse,power,offline,journey,forgeResult,forgeSequence,cancelForge,forging:()=>!!visibleForge,cultivate,cancelCue,end,
+    gateSequence:gate?.sequence,gateWarm:gate?.warm,cancelGate:gate?.cancel,gating,active:()=>showing>=0||gating()};
 }
 root.YunRites={names,benefits,paint,paintForge,create};
 })(window);

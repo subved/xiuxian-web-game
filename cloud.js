@@ -297,12 +297,12 @@ function create({G,read,key,popup,visible,btn,safe,notify,ready,canSave,paint,ap
   }
   // Compare with the snapshot actually sent, including the very first save.
   function progress(s){
-    return {realm:G.realm(s.lv),relics:G.divineCount(s),partners:s.bonds?.partners?.map(p=>p.id).join(',')||''};
+    return {gate:(s.gate?.failures||0)*2+(s.gate?.stock||0),realm:G.realm(s.lv),relics:G.divineCount(s),partners:s.bonds?.partners?.map(p=>p.id).join(',')||''};
   }
   function advanced(){
     if(!lastProgress)return false;
     const now=progress(read());
-    return now.realm>lastProgress.realm||now.relics>lastProgress.relics||now.partners!==lastProgress.partners;
+    return now.gate!==lastProgress.gate||now.realm>lastProgress.realm||now.relics>lastProgress.relics||now.partners!==lastProgress.partners;
   }
   function saved(){
     const s=read();

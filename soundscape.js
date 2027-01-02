@@ -36,7 +36,7 @@ function create(){
   let idleStart=0,duckUntil=0,bossSince=null,bossZone=-1,nextAccent=0,mixKey='';
   let lastDing=-100,queued='',destroyed=false,forgeVoice=null;
   let washClip,washVoice,washRequest;
-  let wallClip,wallRequest;
+  let wallClip,wallRequest,gateRequest;
   const wallVoices=new Set();
   const bank=new Map(),last=new Map(),positions=new Map(),shots=new Set(),training=new Map(),quarry=new Map();
   let seed=0x72756e65;
@@ -259,6 +259,40 @@ function create(){
       }
     }catch{/* An unavailable recording must not interrupt a fight. */}
   }
+  // Only load the chosen take after a real, audible attempt. Keep the
+  // ring/shatter on the visual beat even if the first fetch takes time.
+  function stopGate(){
+    const request=gateRequest;gateRequest=null;
+    request?.controller?.abort();
+    request?.src?.stop();
+  }
+  function gateEnabled(){
+    return ctx&&!disabled&&!destroyed&&!document.hidden&&latest&&!latest.state.quiet&&
+      !latest.paused&&latest.settings.ding>0;
+  }
+  async function gateAudio({to,win,usePill}){
+    stopGate();
+    if(!root.fetch||!gateEnabled())return;
+    const request=gateRequest={at:ctx.currentTime};
+    try{
+      const variant=(usePill?'sfx':'dry')+Number(win)+Number(to===8);
+      const path=(document.documentElement?.dataset.edition==='pixi'?'../':'')+'art/gate/'+variant+'.mp3';
+      if(root.AbortController)request.controller=new root.AbortController();
+      const response=await root.fetch(path,{credentials:'omit',signal:request.controller?.signal});
+      if(!response.ok||gateRequest!==request)return;
+      const bytes=await response.arrayBuffer();
+      if(gateRequest!==request)return;
+      const buffer=await ctx.decodeAudioData(bytes);
+      if(gateRequest!==request||!gateEnabled()||ctx.state!=='running')return;
+      const offset=ctx.currentTime-request.at;
+      if(offset>=3.6||offset>=buffer.duration)return;
+      const src=ctx.createBufferSource();
+      src.buffer=buffer;src.connect(channels.ding);
+      src.onended=()=>{src.disconnect();if(gateRequest===request)gateRequest=null};
+      src.start(ctx.currentTime,offset);
+      request.src=src;
+    }catch{/* The ceremony can use a local cue when this clip is unavailable. */}
+  }
   // A new action retires any pending or playing training cue.
   function stopTraining(){
     endWash(true);
@@ -327,7 +361,7 @@ function create(){
   }
   function pause(){
     disabled=true;
-    stopWall();
+    stopWall();stopGate();
     if(!ctx)return;
     endWash(true);
     for(const shot of shots)shot.stop();
@@ -340,6 +374,7 @@ function create(){
     const {state:s,view,boss,weather,settings:o,paused,preview,cinema}=request;
     if(paused||s.quiet||document.hidden){if(!disabled||ctx.state==='running')pause();return}
     if(wallRequest&&!wallEnabled())stopWall();
+    if(gateRequest&&!gateEnabled())stopGate();
     if(!o.music||view!=='journey'||preview)endWash(true);
     disabled=false;
     if(ctx.state==='suspended')ctx.resume().catch(()=>{});
@@ -436,7 +471,8 @@ function create(){
       if(queued){const k=queued;queued='';hit(k,'ding',.79)}
     }
   }
-  return {interact,sync,hit,petWash,stopTraining,stopStone,combat,worldCombat,wallAudio,duck(sec){if(ctx)duckUntil=ctx.currentTime+sec},
+  return {interact,sync,hit,petWash,stopTraining,stopStone,combat,worldCombat,wallAudio,gateAudio,stopGate,gateAudible:()=>!!gateRequest?.src,
+    duck(sec){if(ctx)duckUntil=ctx.currentTime+sec},
     offline(k){
       if(latest?.state.quiet||latest?.paused||latest?.settings.ding===0)return;
       if(!ctx||disabled||document.hidden)queued=k;
@@ -444,7 +480,7 @@ function create(){
     },
     pause,
     info:()=>({playing,ambience,reduceMix,dungeonMuted,miss,state:ctx?.state||'waiting'}),
-    destroy(){destroyed=true;stopWall();stopWorker();clearInterval(loopTimer);if(ctx)ctx.close().catch(()=>{})}};
+    destroy(){destroyed=true;stopWall();stopGate();stopWorker();clearInterval(loopTimer);if(ctx)ctx.close().catch(()=>{})}};
 }
 root.YunSound={create,scenes,scores,sceneFor,arrange,cues};
 })(typeof window==='undefined'?module.exports:window);

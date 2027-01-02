@@ -293,3 +293,21 @@ test('重要进展保存失败，满一分钟后重试，不随本地存档连�
   svc.error=null;await tick(59999);assert.equal(tries,1);
   await tick();assert.equal(tries,2);assert.equal(svc.writes,2);
 });
+
+test('炼成破境丹、服丹失败与重试成功各同步一次，刷新保留感悟和已扣丹药',async()=>{
+  const svc=fake(),s=role(17);
+  s.clears[1]=1;s.crafted=3;s.xp=2*G.need(s.lv);s.paths.cores[1]=3;
+  const tick=checkpoints(svc,s);await flush();
+  assert.equal(svc.writes,1);
+  assert.equal(G.brewGate(s,2),'');await tick();
+  assert.equal(svc.writes,2);
+  assert.equal(G.restore(svc.head.payload).gate.stock,1);
+  const loss=G.attemptGate(s,2,true,()=>.99);
+  assert.equal(loss.win,false);await tick();await tick();
+  assert.equal(svc.writes,3);
+  const backup=G.restore(svc.head.payload);
+  assert.equal(backup.gate.stock,0);assert.equal(backup.gate.failures,1);
+  assert.equal(backup.xp,2*G.need(s.lv)-loss.loss);
+  assert.equal(G.attemptGate(s,2,false,()=>0).win,true);await tick();await tick();
+  assert.equal(svc.writes,4);assert.equal(G.restore(svc.head.payload).lv,18);
+});

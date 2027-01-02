@@ -1,0 +1,95 @@
+/* 九境图和丹房沿用洞府的松墨与纸色。 */
+.gatePath,.gateRecipe,.gateSheet{font-size:.9rem;line-height:1.6;font-variant-numeric:tabular-nums}
+.gatePath,.gateRecipe,.gateDoseNote,.gateGain{border:1px solid #97aa975c;border-radius:8px;background:linear-gradient(110deg,#fffdf7,#f6f4e8a8)}
+.gatePath{padding:0 11px 8px;margin-top:10px;color:var(--muted);font-size:.85rem;line-height:1.5}
+.gateOdds,.gateFormula,.gateRecipe.compact,.gateCraft,.gateSupply,.gateCrest,.gateDoseNote,.gateLinks,.gateActions{display:flex;align-items:center;gap:10px}
+.gateOdds{background:radial-gradient(ellipse at 70% 100%,#39695999,transparent 75%),#24494b;color:#e4eeeb;border-radius:6px;gap:0;min-height:50px}
+.gateOdds.guaranteed{justify-content:center;gap:9px;padding-inline:6px}
+.gateOdds span{display:flex;align-items:baseline;justify-content:center;gap:8px;flex:1}
+.gateOdds span+span{border-left:1px solid #c8c3a55c}
+.gateOdds b{font:600 1.4rem/1.25 Georgia,var(--serif);color:#fff}
+.gateOdds.guaranteed b,.gateOdds span+span b{color:#ffdfa0}
+.gateSupply,.gateCraft{justify-content:space-between}
+.gateSupply{min-height:32px;gap:4px;color:var(--pine)}
+.gatePath .gateOdds{min-height:40px;margin:-1px -12px 4px;border-radius:7px 7px 0 0}
+.gatePath .gateOdds b{font-size:1.22rem}
+.gatePath p span{display:inline-block}
+.gatePath .link,.gateRecipe .link{flex:none;min-height:33px;padding:2px 0;font-weight:600}
+.gateWait,.gateSheet strong{color:var(--jade);font-weight:600}
+.gatePath .gateWait{margin-top:4px}
+
+.gateRecipe{margin:0 0 12px;padding:12px 14px}
+.gateRecipe.compact{padding:6px 12px;gap:7px;line-height:1.45}
+.gateRecipe.compact>span:not(.danOrb),.gateFormula p,.gateCraft span,.gateFine{font-size:.84rem;color:var(--muted)}
+.gateRecipe.compact .danOrb{width:29px}
+.gateRecipe .link{margin-left:auto}
+.gateRecipe strong,.gateFormula strong{font-size:1.09rem;color:var(--pine);flex:none}
+.gateFormula small{color:#7e5422;margin-left:6px}
+.gateIngredients{display:flex;flex-wrap:wrap;column-gap:20px;row-gap:3px;font-size:.86rem;margin:9px 0 6px;padding:6px 0;border-block:1px solid var(--line2)}
+.gateIngredients span{display:inline-flex;gap:6px;align-items:baseline;flex-wrap:wrap}
+.gateIngredients b{font-family:var(--sans);font-weight:500}
+.gateIngredients .missing,.gateRisk{color:var(--red)}
+
+dialog:is([data-page=gateConfirm],[data-page=gateOutcome],[data-page=gateBrewConfirm]){max-height:92dvh}
+.gateSheet{display:grid;gap:11px;line-height:1.65}
+.gateSheet h4{font-weight:600;font-size:1.04rem;color:var(--pine)}
+.gateSheet h4+.gateOdds{margin:4px 0}
+.gateCrest{padding:1px 2px 5px;gap:13px}
+.gateCrest i{flex:none;width:55px;aspect-ratio:1;border-radius:50%;background:url(art/realms.webp?v=v14.3) 0 0/300% 300% no-repeat;box-shadow:0 0 0 1px #bba579,0 0 0 3px #fcf8e8,0 0 0 4px #c9ba9966}
+.gateCrest h4{letter-spacing:.02em;font-size:1.17rem}
+.gateCrest small{display:block;font-size:.86rem;color:#765728}
+.gateDoseNote,.gateGain{padding:10px 12px;font-size:.86rem}
+.gateGain div{display:flex;flex-wrap:wrap;gap:4px 18px;padding:4px 0;color:var(--muted)}
+.gateGain div b{font-size:1.05rem;color:#775323}
+.gateLinks{justify-content:space-between;flex-wrap:wrap;row-gap:0}
+.gateSheet [data-a="gateReplay"]{min-height:36px;padding:2px 0}
+@media(max-width:355px){.gateLinks .link{font-size:.78rem}.gateLinks{column-gap:4px}}
+.gateLinks .link{padding:2px 0;min-height:36px}
+.gateActions .btn{flex:1;padding-inline:6px;min-height:45px}
+.gateActions .btn:disabled{color:#55635e;background:#d7e0dc;border-color:#a7b9b3;opacity:1}
+
+@media(max-width:540px),(max-height:870px){
+ .pathHead{padding-bottom:5px}
+ .pathMap .phase{flex-direction:row;padding:4px 2px;gap:6px;text-align:left}
+ .pathMap .phase .realmIcon{width:clamp(28px,8.5vw,38px)}
+ .pathMap .phase strong{font-size:.92rem;line-height:1.35}
+ .pathDetail .rite{margin-top:7px}
+ .pathDetail .req{min-height:31px}
+ .gateSheet,.gateRecipe{font-size:.875rem}
+ .gateSheet{gap:9px}
+ .gateCrest h4{font-size:1.06rem}
+ .gateCrest i{width:48px}
+ .gateRecipe{padding:9px 11px}
+ .gateRecipe .gateFormula .danOrb{width:36px}
+ .gateIngredients{column-gap:14px}
+ .gateActions{gap:6px}
+}
+@media(max-width:390px){
+ .gatePath{font-size:.8rem;padding-inline:8px}
+ .gatePath .gateOdds{margin-inline:-9px}
+ .gatePath .gateOdds,.gateSheet .gateOdds{font-size:.8rem}
+ .gateSheet .gateOdds b{font-size:1.22rem}
+ .gateSheet .gateOdds span{gap:5px}
+ .gateSupply,.gateRecipe.compact{flex-wrap:wrap;row-gap:2px}
+ .gateRecipe.compact .danOrb{display:none}
+ .gateCrest i{width:42px}
+ .gateCrest small,.gateCraft span,.gateRecipe.compact>span:not(.danOrb){font-size:.79rem}
+ .gateRecipe .link,.gatePath .link,.gateActions .btn{font-size:.84rem}
+ .gateActions .btn{white-space:normal;padding-inline:4px}
+}
+@media(max-width:355px){
+ .pathHead strong{font-size:.89rem}
+ .pathHead .link{padding-inline:1px;font-size:.8rem}
+ .pathMap .phase{gap:4px}
+ .pathMap .phase strong{font-size:.86rem}
+ .pathMap .phase .realmIcon{width:25px}
+ .gateSupply .link{margin-left:auto}
+ .gateFormula{gap:7px}
+ .gateFormula p,.gateCraft span,.gateSheet .gateWait{font-size:.76rem}
+ .gateRecipe.compact{gap:4px}
+ .gateRecipe .link{font-size:.8rem}
+ .gateRecipe .gateFormula .danOrb{width:32px}
+ .gateRecipe .btn{padding-inline:6px}
+ .gateSupply .link{font-size:.79rem}
+ .gateSupply{font-size:.755rem}
+}

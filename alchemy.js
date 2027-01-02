@@ -1,6 +1,6 @@
 /* 丹房 · 配方、火候、服用与自动炼丹。数值和结算由 world / paths 统一提供。 */
 'use strict';
-window.YunAlchemy=function({G,read,tab,tabs,btn,chip,panel,n,put,duration,total,paceHint,notify,popup,close,confirming,reward,visual,active,prepare,flush,promote,cultivate,fxPrefs}){
+window.YunAlchemy=function({G,gateUI,safeGateAction,read,tab,tabs,btn,chip,panel,n,put,duration,total,paceHint,notify,popup,close,confirming,reward,visual,active,prepare,flush,promote,cultivate,fxPrefs}){
   const X=G.X,$=id=>document.getElementById(id);
   const labels=['基础丹药','进阶灵丹','自动炼丹','药效管理'];
   const grades=X.grades,choices=X.medicines.map(()=>-1);
@@ -9,7 +9,7 @@ window.YunAlchemy=function({G,read,tab,tabs,btn,chip,panel,n,put,duration,total,
   const pill=i=>`<span aria-hidden="true" class="danOrb" style="--dan:${colors[i]}"></span>`;
   const rateLink=()=>`<button class="paceLink" data-a="rates"><span id="pillHint">${paceHint(G.forecast(read()))}</span><b>修速明细 ›</b></button>`;
   const tips='<div class="doseTip">长按连服</div>';
-  let pending=null,hold=null,swallow=false;
+  let pending=null,gateOrder=null,hold=null,swallow=false;
   // A receipt belongs to the open character and recipe, never the saved game.
   const batches=new WeakMap();
   function motion(){
@@ -112,7 +112,7 @@ window.YunAlchemy=function({G,read,tab,tabs,btn,chip,panel,n,put,duration,total,
       ['攻','守','修'][i]+' · '+(id<0?'—':names[id])).join('　');
   }
   function basic(){
-    return `<button id="danActive" data-a="pillTab" data-id="3" aria-label="当前药效，点开管理">${activeNames()}</button>
+    return (gateUI?.recipe()||'')+`<button id="danActive" data-a="pillTab" data-id="3" aria-label="当前药效，点开管理">${activeNames()}</button>
       <div class="danNotice"><span>基础丹必成 · 无需丹炉</span>${btn('x-go','去灵田 ›','link danField',1)}</div>`+
       tips+`<div class="danGrid">${[0,1,2].map(recipe).join('')}</div>`+rateLink();
   }
@@ -269,8 +269,28 @@ window.YunAlchemy=function({G,read,tab,tabs,btn,chip,panel,n,put,duration,total,
     if(i>=3)visual('drink',v.id,message);
     notify(message+(prior?' · '+prior+'已暂停':''));
   }
-  function handle(action,id){
+  function handle(action,id,target){
     switch(action){
+      case 'gateBrewAsk':{
+        if(!active()||tab()!==0||$('popup').open||!$('sheet').contains(target))break;
+        const owner=read(),q=G.gateInfo(owner);
+        if(q?.to!==id||q.brewReason)break;
+        gateUI.brewQuote(q);
+        gateOrder={owner,q,button:$('popup').querySelector('[data-a="gateBrew"]')};
+        break;
+      }
+      case 'gateBrew':{
+        const dlg=$('popup'),order=gateOrder;
+        if(!order||order.owner!==read()||order.button!==target||order.q.to!==id||
+          !dlg.open||dlg.dataset.page!=='gateBrewConfirm'||!dlg.contains(target))break;
+        gateOrder=null;
+        const error=safeGateAction(()=>G.brewGate(order.owner,id));
+        close();
+        if(error){notify(error);break}
+        cultivate?.({cue:'bubbles',second:'dew',delay:.21});
+        notify('炼成'+order.q.pill+' ×1 · 在九境图中选择服丹突破');
+        break;
+      }
       case 'craft':make(id,false);break;
       case 'askCraft':quoteBatch(id);break;
       case 'craftTen':make(id,true);break;

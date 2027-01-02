@@ -73,7 +73,7 @@ test('离线、服丹与连战不能替玩家消耗破境材料，手动确认�
   assert.equal(s.lv,8);assert.equal(s.pills[0],1);
   assert(Math.abs(s.xp-(xp+G.CAP*G.rate(s)/1000))<1e-8);
   s.auto=false;const rem=s.xp-G.need(s.lv);
-  assert.equal(G.breakthrough(s,1),'');assert.equal(s.lv,9);
+  assert.equal(G.breakthrough(s,1,()=>0),'');assert.equal(s.lv,9);
   assert.equal(s.xp,rem);assert.equal(s.pills[0],0);assert(G.breakthrough(s,1));
   s.auto=true;G.ascend(s);assert.equal(s.lv,17);assert.ok(G.ready(s));
 });
@@ -115,7 +115,7 @@ test('每个破境条件都单独生效，缺任一种材料不能扣其他材�
       assert(G.breakthrough(missing,to),r.label);assert.equal(JSON.stringify(missing),before);
     }
     const stones=s.stones,pills=s.pills.slice();
-    assert.equal(G.breakthrough(s,to),'');assert.equal(s.lv,to*9);assert.equal(s.xp,0);
+    assert.equal(G.breakthrough(s,to,()=>0),'');assert.equal(s.lv,to*9);assert.equal(s.xp,0);
     assert.equal(stones-s.stones,({2:200,4:1000,7:5000})[to]||0);
     assert.deepEqual(pills.map((p,i)=>p-s.pills[i]),({1:[1,0,0],3:[0,0,3],5:[0,0,5],8:[9,9,9]})[to]||[0,0,0]);
     assert.deepEqual(reload(s),s);
@@ -142,7 +142,7 @@ test('各宗门都能通过三场试炼，战斗中途和获胜后可读档，�
     G.advance(s,60000,half);s=reload(s);
     assert.equal(s.result.status,'win');assert.equal(s.run,null);assert.equal(s.trialWon,to);
     assert.deepEqual(s.clears,clears);assert.deepEqual(s.pills,pills);assert.equal(s.stones,stones);
-    assert(G.startTrial(s,to));assert.equal(G.breakthrough(s,to),'');
+    assert(G.startTrial(s,to));assert.equal(G.breakthrough(s,to,()=>0),'');
     assert.equal(s.lv,to*9);assert.equal(s.result,null);assert.deepEqual(reload(s),s);
   }
 });
@@ -421,7 +421,7 @@ for(const risk of [false,true])test('五宗从新档走完九境与十处秘境 
         if(lots)assert.equal(G.X.trade(s,i,lots),'');
       }
       assert.deepEqual(G.requirements(s,to).filter(r=>!r.ok),[]);
-      assert.equal(G.breakthrough(s,to),'');
+      assert.equal(G.breakthrough(s,to,()=>0),'');
       s=reload(s);assert.equal(G.realm(s.lv),to);
     }
     for(let i=0;i<180&&s.lv<G.MAX;i++)G.advance(s,s.clock+G.Road.day/3,rng);
@@ -585,7 +585,7 @@ test('聚灵丹按常驻修速计 60 秒，读档与跨界不解除调息，不�
   const s=G.fresh(0,half);s.lv=8;s.auto=false;s.clears[0]=1;s.pills[0]=3;
   const permanent=G.rate(s);G.consume(s,2);const xp=s.xp;
   assert.equal(G.consume(s,0),'');assert.equal(s.xp-xp,Math.round(permanent*60));
-  s.xp=G.need(8);assert.equal(G.breakthrough(s,1),'');
+  s.xp=G.need(8);assert.equal(G.breakthrough(s,1,()=>0),'');
   const r=reload(s);G.advance(r,299999);
   assert(G.consume(r,0));assert.equal(r.pills[0],1);
   G.advance(r,300000);assert.equal(G.consume(r,0),'');assert.equal(r.pills[0],0);
