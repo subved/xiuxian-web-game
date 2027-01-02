@@ -49,7 +49,7 @@ dialog[data-page="offline"] .facts span{flex-wrap:wrap}
 .jTile.waiting:before{content:'';width:8px;height:8px}
 .jTile .jInfo small{text-wrap:balance;font-variant-numeric:tabular-nums}
 .jTile:active{box-shadow:inset 0 1px 5px #163f3930}
-@media(hover:hover){.jTile:hover,.jGrid+.wEntry:hover,.marketEntry:hover{border-color:var(--jade)}}
+@media(hover:hover){.jTile:hover,.jGrid+.wEntry:hover,.marketEntry:hover,.stoneDoor:hover{border-color:var(--jade)}}
 .jTile .treasure,.jTile .sprite{width:clamp(48px,6.6vw,66px)}
 .jInfo{display:flex;min-width:0;flex-direction:column;gap:3px;flex:1}
 .jInfo strong,.jFeature h3{font-size:1.2rem;color:var(--pine);letter-spacing:.05em}
@@ -1189,7 +1189,6 @@ dialog[data-page=pickPet] .popTitle h3{font-size:clamp(1rem,5.2vw,1.32rem);lette
 }
 
 /* 临川城 · 赌石坊 */
-.jQuick.stoneDoor{background:linear-gradient(115deg,#143438,#275451);color:#ffedc5;border-color:#947741}
 #stoneShop{max-width:740px;margin:auto;color:var(--pine);font-variant-numeric:tabular-nums}
 #stoneShop .jHead{margin-bottom:9px}
 .stoneStage{position:relative;isolation:isolate;overflow:hidden;border-radius:10px;background:#091626;border:1px solid #947741;box-shadow:0 3px 10px #112b3128}

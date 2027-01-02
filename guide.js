@@ -456,6 +456,8 @@ window.YunGuide=function({G,s,n},topic,reading=true){
 
 // Newest first. Keep these player-facing notes in the client pack, outside the save and the launch script.
 window.YunGuide.releases=[
+  ['20.192','赌石坊入口配色',
+    '万象里的「赌石坊」按钮改用与「坊市」相同的浅色背景、深色文字和边框。'],
   ['20.191','灵纹流光',
     '有灵纹的装备会亮起一道流光，沿边框顺时针环绕。打开详情可以在图标边缘看到同色流光。低画质、省电或关闭动态效果时保留静态描边。'],
   ['20.190','装备强化与保护等级',

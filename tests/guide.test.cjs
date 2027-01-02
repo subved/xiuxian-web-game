@@ -296,7 +296,9 @@ test('洞府设置展示与发布版本一致的摘要，更新按版本倒序�
   const versions=records.map(note=>note.querySelector('span').textContent);
   assert.equal(new Set(versions).size,versions.length);
   assert.deepEqual(versions,[...versions].sort((a,b)=>b.localeCompare(a,'en',{numeric:true})));
-  assert.match(current.textContent,/灵纹流光.*顺时针.*静态描边/s);
+  assert.match(current.textContent,/赌石坊入口配色.*与「坊市」相同的浅色背景/s);
+  const previous=records[versions.indexOf('V20.191')];
+  assert.match(previous.textContent,/灵纹流光.*顺时针.*静态描边/s);
   const forgeNotes=records[versions.indexOf('V20.190')].textContent;
   assert.match(forgeNotes,/装备强化与保护等级.*\+30/s);
   for(const term of ['+12','+21','道纹','保底'])assert.ok(forgeNotes.includes(term));

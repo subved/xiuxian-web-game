@@ -2,7 +2,7 @@
 (function() {
   "use strict";
   const scope = globalThis;
-  scope.importScripts("treasures.js?v=v20.191", "temper.js?v=v20.191", "stone-collection.js?v=v20.191", "paths.js?v=v20.191", "road.js?v=v20.191", "dungeon.js?v=v20.191", "bonds.js?v=v20.191", "wild-combat.js?v=v20.191", "wild.js?v=v20.191", "furnace.js?v=v20.191", "duo-training.js?v=v20.191", "duo-atlas.js?v=v20.191", "duo.js?v=v20.191", "duo-stories.js?v=v20.191", "duo-events.js?v=v20.191", "caravan.js?v=v20.191", "world.js?v=v20.191");
+  scope.importScripts("treasures.js?v=v20.192", "temper.js?v=v20.192", "stone-collection.js?v=v20.192", "paths.js?v=v20.192", "road.js?v=v20.192", "dungeon.js?v=v20.192", "bonds.js?v=v20.192", "wild-combat.js?v=v20.192", "wild.js?v=v20.192", "furnace.js?v=v20.192", "duo-training.js?v=v20.192", "duo-atlas.js?v=v20.192", "duo.js?v=v20.192", "duo-stories.js?v=v20.192", "duo-events.js?v=v20.192", "caravan.js?v=v20.192", "world.js?v=v20.192");
   scope.onmessage = ({ data }) => {
     try {
       const { state, now, offline } = data;
