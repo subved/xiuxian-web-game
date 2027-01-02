@@ -936,7 +936,14 @@ function showRoles(){
     ${testing&&!s.sex?'<p class="trialCopy">独立试玩存档 · 不影响正式版角色</p>':''}
     <div class="actions">${s.sex?'':testing?btn('trial-new','3 倍试战','btn'):'<button class="link" id="introSound" data-a="fx-listen">聆听入山曲</button>'}${btn('confirmRole',s.sex?'确认更换':'踏入仙途','btn primary roleCTA')}</div>
     ${!s.sex&&!testing?'<div class="yunRestore">'+(cloud?btn('cloud-open','读取云端存档','link'):'')+btn('import','导入本机存档','link')+(window.YunLines?btn('lines','切换线路','link'):'')+'</div>':''}`,'roles');
-  if(!s.sex)el.querySelector('.cross').hidden=true;
+  if(!s.sex){
+    el.querySelector('.cross').hidden=true;
+    if(!testing&&window.YunInstall){
+      el.querySelector('.popTitle').insertAdjacentHTML('afterbegin',btn('installApp','安装到桌面','panelHelp'));
+      if(window.YunInstall.standalone())
+        el.querySelector('.yunRestore').insertAdjacentHTML('beforebegin','<p class="hint">已有角色？请先读取云端存档或导入原浏览器的存档。</p>');
+    }
+  }
 }
 function choosePortrait(sex){
   roleChoice=sex;
@@ -2328,6 +2335,7 @@ function settings(){
     ${releaseHint()}
     ${latest?btn('releaseNotes','<strong>版本更新</strong><span>'+safe(latest[1])+'</span>','releaseLink'):''}
     ${btn('supportAuthor','<strong>支持作者</strong><span>自愿捐助 · 无游戏内奖励</span>','releaseLink supportLink')}
+    ${!testing&&window.YunInstall?'<div class="rule installRule"><span>'+ico('lotus')+'桌面快捷方式</span>'+btn('installApp','安装到桌面','btn smallbtn')+'</div>':''}
     ${window.YunLines?'<div class="rule"><span>网络线路</span>'+btn('lines','切换线路','btn smallbtn')+'</div>':''}
     <div class="rule"><span>底栏布局</span>${toggle('navMode','显示八项',expandedNav)}</div>
     ${boot?'<div class="rule"><span>启动与缓存</span>'+btn('loadReport','本次加载','btn smallbtn')+'</div>':''}
@@ -2919,6 +2927,7 @@ document.addEventListener('click',evt=>{
   if(['forge','inheritPreview','inheritEquip','forgeTraits','pickTrait','applyTrait','jade-Ask','jade-Buy','jade-Show','x-stoneBuy','x-stoneCut','x-stoneCover','x-stoneSell','x-stoneSkip','x-petWash','x-petAgain','x-adopt','x-discardRare','x-compare'].includes(b.dataset.a)&&duplicateChoiceTap(evt))return;
   if(b.dataset.a==='resume'){location.reload();return}
   if(b.dataset.a==='lines'){window.YunLines?.open();return}
+  if(b.dataset.a==='installApp'){window.YunInstall?.open();return}
   if(paused)return;
   if(mounting){
     if(modal!=='roles'||!el.contains(b))return;

@@ -456,6 +456,9 @@ window.YunGuide=function({G,s,n},topic,reading=true){
 
 // Newest first. Keep these player-facing notes in the client pack, outside the save and the launch script.
 window.YunGuide.releases=[
+  ['20.195','快捷安装',
+    '选角页和洞府设置新增「安装到桌面」。支持的浏览器会弹出安装确认，其他浏览器会显示操作指引。',
+    '桌面版可能使用独立存档。已有角色请先导出存档或确认云端进度。'],
   ['20.194','灵纹焰尾',
     '已穿戴装备的灵纹流光拖出三股焰尾，转角亮起星芒，火星沿边框散开。四栏同步环绕，详情图标也有同色焰尾。背包和神藏仍为静态描边。'],
   ['20.193','装备栏同步流光',

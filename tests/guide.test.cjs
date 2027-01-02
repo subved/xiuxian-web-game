@@ -296,7 +296,8 @@ test('洞府设置展示与发布版本一致的摘要，更新按版本倒序�
   const versions=records.map(note=>note.querySelector('span').textContent);
   assert.equal(new Set(versions).size,versions.length);
   assert.deepEqual(versions,[...versions].sort((a,b)=>b.localeCompare(a,'en',{numeric:true})));
-  assert.match(current.textContent,/灵纹焰尾.*三股焰尾.*星芒.*四栏同步.*背包和神藏.*静态描边/s);
+  assert.match(current.textContent,/快捷安装.*选角页和洞府设置.*安装到桌面.*导出存档/s);
+  assert.match(records[versions.indexOf('V20.194')].textContent,/灵纹焰尾.*三股焰尾.*星芒.*四栏同步.*背包和神藏.*静态描边/s);
   assert.match(records[versions.indexOf('V20.193')].textContent,/装备栏同步流光.*已穿戴.*同步起步.*背包和神藏.*静态描边/s);
   assert.match(records[versions.indexOf('V20.192')].textContent,/赌石坊入口配色.*与「坊市」相同的浅色背景/s);
   const previous=records[versions.indexOf('V20.191')];
@@ -475,4 +476,30 @@ test('赌石玩法说明只解释概率档位、风险和操作',()=>{
   assert.match(topic.textContent,/万象直接进入赌石坊.*临川城.*大、中、小、微.*切空.*不限次数/s);
   assert.doesNotMatch(topic.textContent,/从坊市/);
   assert.doesNotMatch(topic.textContent,/[%％]|返还率|报价表/);
+});
+
+test('快捷安装不替换选角和设置弹窗，不写入存档，也不打断道号编辑',()=>{
+  let opened=0;
+  const install={standalone:()=>false,open(){opened++}};
+  const startWithInstall=storage=>ui(storage,undefined,0,null,null,{},install);
+  const blank={},p=startWithInstall(blank);
+  const name=find(p,'#heroName');
+  name.value='云台旧梦';
+  const selected=find(p,'#popup [data-a=pickRole][aria-pressed=true]');
+  const initial=blank[key];
+  p.click('#popup [data-a=installApp]');
+  assert.equal(opened,1);
+  assert.equal(find(p,'#popup').dataset.page,'roles');
+  assert.equal(find(p,'#heroName').value,'云台旧梦');
+  assert.equal(find(p,'#popup [data-a=pickRole][aria-pressed=true]'),selected);
+  assert.equal(blank[key],initial);
+  const data={[key]:JSON.stringify(role())},q=startWithInstall(data);
+  q.click('#settingsButton');
+  const saved=data[key];
+  q.click('#popup [data-a=installApp]');
+  assert.equal(opened,2);
+  assert.equal(find(q,'#popup').dataset.page,'settings');
+  assert.equal(data[key],saved);
+  install.standalone=()=>true;
+  assert.match(find(startWithInstall({}),'#popup').textContent,/已有角色.*云端存档.*导入/);
 });

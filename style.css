@@ -364,6 +364,17 @@ dialog::backdrop{background:#173d4263;backdrop-filter:blur(4px)}
 .desc strong{display:block;color:var(--pine);letter-spacing:.07em}
 .desc p{font-size:.95rem}
 /* Settings and the player-facing release history. */
+html[data-installed] .installRule,html[data-installed] [data-a=installApp]{display:none}
+.installRule span,.installIntro{display:flex;align-items:center;gap:7px;color:var(--pine)}
+.installIntro{gap:12px}
+.installIntro strong{font-size:1.24rem;letter-spacing:.1em}
+.installIntro p{font-size:.9rem;color:var(--muted)}
+#installGuide .cross{font:1.65rem/1 var(--sans)}
+#installGuide ol{margin:16px 0;padding-left:1.4em;line-height:1.75}
+#installGuide li+li{margin-top:7px}
+#installGuide li::marker{color:var(--jade);font-weight:600}
+#installGuide .desc{font-size:.9rem;color:var(--pine)}
+[data-page=roles] [data-a=installApp]{left:3px;padding:0 6px;font-size:clamp(12px,4vw,15px)}
 .romanceRule{flex-wrap:wrap;gap:6px 10px}
 .romanceRule small{width:100%;font-size:.83rem}
 .romanceChoices{display:grid;grid-template-columns:repeat(3,1fr);gap:2px;padding:3px;border:1px solid var(--line);border-radius:9px;background:#e1e9e0}

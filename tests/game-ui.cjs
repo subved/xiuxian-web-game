@@ -11,7 +11,7 @@ function role(lv=18){
   s.stones=10000;s.pills[2]=60;return s;
 }
 const key='yunxiu.save.v3';
-function ui(storage,canWrite=()=>true,awayMs=0,cloudClient,fetchStory,timers={}){
+function ui(storage,canWrite=()=>true,awayMs=0,cloudClient,fetchStory,timers={},install){
   const read=f=>readFileSync(path.join(base,f),'utf8');
   const {document,Event}=parseHTML(read('index.html'));
   for(const d of document.querySelectorAll('dialog')){d.showModal=()=>d.open=true;d.close=()=>d.open=false}
@@ -22,6 +22,7 @@ function ui(storage,canWrite=()=>true,awayMs=0,cloudClient,fetchStory,timers={})
   const listeners={};
   const window={Yun:G,YunScenery:{dotActor,dotEnemy,sheetUrl},navigator:{onLine:true},
     addEventListener(type,fn){(listeners[type]??=[]).push(fn)}};
+  if(install)window.YunInstall=install;
   window.localStorage={getItem:k=>storage[k]??null,setItem(k,v){if(!canWrite(k))throw Error('quota');storage[k]=v},removeItem(k){delete storage[k]}};
   const ctx=vm.createContext({window,document,performance:{now:()=>now},setInterval:f=>loop=f,setTimeout(){},clearTimeout(){},...timers,
     localStorage:window.localStorage,
