@@ -285,7 +285,8 @@ function forgeNotice(data){
   forgeMessage(data);
 }
 function forgeMessage({success,picture,caption,name,level,pity,misses,stat,oldValue,newValue,seal,attempt,gain},area){
-  const full=success&&level===20,limit=success&&!!seal;
+  const full=success&&level===G.Temper.cap;
+  const limit=success&&!full&&(!!seal||level>=12&&G.Temper.down(level)===level);
   const ready=!success&&misses===G.forgePity;
   const tone=(success?'forgeHit':'forgeMiss')+(ready?' forgeReady':'')+(pity?' forgePity':'')+
     (full?' forgePerfect':limit?' forgeLimit':'');
@@ -313,7 +314,7 @@ function forgeMessage({success,picture,caption,name,level,pity,misses,stat,oldVa
     }
     if(limit||full){
       const badge=document.createElement('span');badge.className='forgeSeal';
-      badge.textContent=seal?'灵纹突破 · '+seal:'强化 +20 · 失败保级';
+      badge.textContent=full?'强化满级 · +'+level:seal?'灵纹突破 · '+seal:'强化 +'+level+' · 失败保级';
       title.before(badge);
     }
   }else if(misses){
@@ -1959,7 +1960,7 @@ function gearLight(g){
   const rim=`data-mark="${mark}"`;
   if(!level)return rim;
   const glow=1+G.Temper.markAt(level);
-  return `${rim} data-forge="${level}" data-glow="${glow}" style="--halo:${4+Math.min(level,20)*.5}px"`;
+  return `${rim} data-forge="${level}" data-glow="${glow}" style="--halo:${4+Math.min(level,G.Temper.cap)*.5}px"`;
 }
 function showGear(it,worn=false){
   const i=it.slot,relic=G.relicInfo(it),advice=equipmentAdvice();
@@ -2088,23 +2089,28 @@ function forgeStock(q){
   const gap=q.reason?'<span class="red">'+q.reason+'</span>':'';
   return '持有 '+n(s.stones)+' 灵石 · <b id="forgeIron">'+n(s.paths.iron)+'</b> 玄铁'+(gap?'<br>'+gap:'');
 }
-function forgePanel(g){
-  const T=G.Temper,q=T.quote(s,g),next={...g,forge:q.target,mark:q.nextMark};
-  const mark=T.marks[q.mark],unlock=T.marks[q.nextMark],memory=savedPity(g),eligible=X.canAttune(s,g);
+function forgeOdds(g,q,next){
+  if(q.max)return `<div id="forgeOdds" class="forgeOdds guaranteed"><strong>强化 +${g.forge}</strong><b>已满级</b></div>`;
+  const unlock=G.Temper.marks[q.nextMark],memory=savedPity(g);
   const progress=q.fails===G.forgePity?'本次保底':q.chance===100?'必成':'保底 '+q.fails+'/'+G.forgePity;
   const risk=q.down<g.forge?'<b class="red">失败降至 +'+q.down+'</b>':'失败不降级';
   const value=G.boost(s,next),same=value===G.boost(s,g);
-  const trait=g.attune==null?'未选属性':X.attuneText(g.attune,g);
-  const gain=g.attune!=null&&X.attuneEffect(g.attune,next)!==X.attuneEffect(g.attune,g)?' → '+X.attuneEffect(g.attune,next):'';
-  return `<section class="gearForge" data-id="${g.id}">
-    <div id="forgeOdds" class="forgeOdds${q.fails===G.forgePity?' guaranteed':''}">
+  return `<div id="forgeOdds" class="forgeOdds${q.fails===G.forgePity?' guaranteed':''}">
       <strong>升至 +${q.target} · 成功率 ${q.chance}%</strong><b>${progress}</b>
-      <small>${G.props[g.slot]} +${n(G.boost(s,g))} → +${n(value)}${same?'（取整后不变）':''}${q.chance<100?'<br>'+risk+'，仍扣灵石与玄铁。同一目标累计失败 '+G.forgePity+' 次后必成。':''}</small>
+      <small>${G.props[g.slot]} +${n(G.boost(s,g))} → +${n(value)}${same?'（取整后不变）':''}${q.chance<100?'<br>'+risk+'，全额扣除灵石与玄铁。同一目标累计失败 '+G.forgePity+' 次后必成。':''}</small>
       ${memory?'<small>保底已保留 · '+memory+'</small>':''}
       ${q.nextMark>q.mark?'<strong class="forgeUnlock">强化成功自动获得'+unlock.mark+'</strong>':''}
       <button data-a="forge" data-id="${g.id}" class="btn primary">强化${chip(q.stones)} · 玄铁 ${n(q.iron)}</button>
       <small id="forgeStock">${forgeStock(q)}</small>
-    </div>
+    </div>`;
+}
+function forgePanel(g){
+  const T=G.Temper,q=T.quote(s,g),next=q.max?g:{...g,forge:q.target,mark:q.nextMark};
+  const mark=T.marks[g.mark||0],eligible=X.canAttune(s,g);
+  const trait=g.attune==null?'未选属性':X.attuneText(g.attune,g);
+  const gain=g.attune!=null&&X.attuneEffect(g.attune,next)!==X.attuneEffect(g.attune,g)?' → '+X.attuneEffect(g.attune,next):'';
+  return `<section class="gearForge" data-id="${g.id}">
+    ${forgeOdds(g,q,next)}
     <div class="forgeTrait"><div><strong>${mark.mark||'灵纹'}</strong>
       <small>${eligible?trait+gain:'强化 +'+T.marks[1].level+' 解锁'+T.marks[1].mark+'与可选属性'}</small></div>
       ${eligible?btn('forgeTraits',g.attune==null?'选择属性':'切换属性','btn',g.id):''}
@@ -2724,6 +2730,7 @@ function act(a,id,target){
       const g=G.gearById(s,id);
       if(!g){close();notify('未找到装备');break}
       const q=G.Temper.quote(s,g),before=s.stones,ore=s.paths.iron;
+      if(q.max){notify(q.reason);break}
       const oldName=G.itemName(g),oldPower=G.displayStats(s).power,oldValue=G.boost(s,g),err=G.forgeItem(s,id);
       if(err&&s.stones===before){notify(err);break}
       const fee='消耗 '+n(before-s.stones)+' 灵石、'+n(ore-s.paths.iron)+' 玄铁';
@@ -2856,7 +2863,7 @@ function update(offline=away){
   if(view==='journey')put('harvestClock',duration(X.harvestIn(s.paths)));
   if(view==='pills')dan.tick();
   if(modal==='forgeTraits'&&iron!==s.paths.iron)traitStock();
-  if(modal==='item'&&(iron!==s.paths.iron||crystals!==s.stones)){
+  if(modal==='item'&&(iron!==s.paths.iron||crystals!==s.stones)&&$('forgeStock')){
     const g=G.gearById(s,Number(el.querySelector('.gearForge')?.dataset.id));
     if(g)html('forgeStock',forgeStock(G.Temper.quote(s,g)));
   }

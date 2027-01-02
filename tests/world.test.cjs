@@ -80,7 +80,7 @@ test('离线、服丹与连战不能替玩家消耗破境材料，手动确认�
 
 function prepared(to,school=0){
   const s=G.fresh(0,half);s.lv=to*9-1;s.xp=G.need(s.lv);s.auto=false;
-  s.stones=200000;s.paths.iron=500;s.paths.wisdom=500;s.pills.fill(12);s.clears.fill(5);s.crafted=3;
+  s.stones=200000;s.paths.iron=4120;s.paths.wisdom=500;s.pills.fill(12);s.clears.fill(5);s.crafted=3;
   G.join(s,school);
   for(let i=0;i<4;i++){
     G.keep(s,G.item(s,5,true,()=>i/4+.11));
@@ -237,7 +237,8 @@ test('穿戴和强化按装备生效，分解不损失最强装备',()=>{
   assert.equal(s.bag.length,G.BAG);
   const better=G.item(s,5,true,half);G.keep(s,better);assert(G.bestSet(s).includes(better));
   assert.equal(G.recycleList(s).includes(better),false);assert(G.equipAll(s));assert(s.equip.includes(better));
-  const old=G.stats(s).hp;G.forge(s,2);assert(G.stats(s).hp>old);
+  s.stones=150;s.paths.iron=40;
+  const old=G.stats(s).hp;assert.equal(G.forge(s,2),'');assert(G.stats(s).hp>old);
   assert(G.recycle(s,G.recycleList(s).map(g=>g.id))>0);assert.equal(s.bag.length,0);
 });
 
@@ -307,6 +308,8 @@ for(const risk of [false,true])test('五宗从新档走完九境与十处秘境 
     function train(){
       const x=s.paths,B=G.Bonds;
       if(!x.build[0])G.X.act(s,'build',0);
+      // Let the mine supply ore during the cultivation periods between runs.
+      if(x.build[2]<10&&s.stones>=G.X.buildCost(x.build[2])+500)G.X.act(s,'build',2);
       if(!x.pets[0]&&x.eggs[0])G.X.act(s,'hatch',0,half);
       if(x.style<0)G.X.act(s,'style',1);
       if(!s.road.marks[0]&&s.clears[0])G.Road.claim(G,s,0);

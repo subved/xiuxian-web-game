@@ -79,8 +79,8 @@ test('境界仍限制灵宠、法宝与心法，不再限制装备强化',()=>{
   s.equip[0]=G.makeGear(s,0,0,2,()=>.5);s.equip[0].forge=2;
   x.eggs[0]=1;X.act(s,'hatch',0,rng(457));x.build[4]=10;
   X.clock(s,G.ESTATE_CAP,rng(126));assert.equal(x.pets[0].lv,5);
-  s.clears[0]=3;X.act(s,'claimTreasure',0);x.essence=1000;x.cores[0]=1;x.iron=12;x.fruit=10;x.wisdom=1000;x.mastery[1]=1;
-  assert.equal(G.forge(s,0),'');assert.equal(s.equip[0].forge,3);assert.equal(x.iron,11);
+  s.clears[0]=3;X.act(s,'claimTreasure',0);x.essence=1000;x.cores[0]=1;x.iron=418;x.fruit=10;x.wisdom=1000;x.mastery[1]=1;
+  assert.equal(G.forge(s,0,()=>0),'');assert.equal(s.equip[0].forge,3);assert.equal(x.iron,268);
   const before=JSON.stringify(s);
   for(const message of [X.act(s,'feed',0),X.act(s,'temper'),X.act(s,'study',1)])assert.match(message,/上限/);
   assert.equal(JSON.stringify(s),before);
@@ -95,7 +95,7 @@ test('渡劫末期灵宠、法宝、心法依次开放；首到满级前后均�
   }),[[28,9,9],[29,9,9],[29,10,9],[30,10,10],[30,10,10]]);
   assert.equal(R.unlock(76,'art'),78);assert.equal(R.unlock(78,'pet'),79);
   const s=endgame(202);s.lv=79;s.auto=true;s.xp=G.need(79)-1;s.stones=1e7;
-  s.paths.iron=15200;
+  s.paths.iron=3950;
   for(const g of s.equip){g.forge=11;g.mark=2}
   assert.equal(G.forge(s,0,()=>0),'');assert.equal(s.equip[0].forge,12);
   assert.equal(s.equip[0].mark,3);assert.ok(!('runes' in s.paths));
@@ -127,7 +127,7 @@ test('seal unlocks use both current gear or milestones and minimum rank',()=>{
   s.lv=30;s.paths.depths[2]=1;
   for(const i of [0,1])s.equip[i]=G.makeGear(s,2,i,4,rng(i+1));
   assert.match(R.claim(G,s,10),/尚未/);assert.equal(R.goal(G,s,3,1).page,'bag');
-  s.paths.iron=22;s.stones=5000;
+  s.paths.iron=2060;s.stones=9300;
   for(const g of s.equip.filter(Boolean)){
     for(let i=0;i<5;i++)assert.equal(G.forgeItem(s,g.id,()=>0),'');
     assert.equal(g.mark,1);

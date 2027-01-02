@@ -87,7 +87,7 @@ test('十处秘境、八件首领神装和星戒在九境各重同部位同主�
     const pct=lv<11?75:lv<20?85:95;
     for(const g of items){
       const raw=[8.5,4,52.8,5.5][g.slot]*3.4*R.rankPower(lv)*pct/100;
-      for(const [level,k] of [[0,1],[5,1.15],[12,2.42],[20,2.9],[21,2.91]]){
+      for(const [level,k] of [[0,1],[5,1.15],[12,2.42],[20,2.9],[21,2.96],[30,3.5]]){
         assert.equal(G.boost(s,g,level),round(raw*k));
       }
     }

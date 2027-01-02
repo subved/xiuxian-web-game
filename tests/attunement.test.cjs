@@ -80,12 +80,12 @@ test('装备详情确认后切换、免费清空属性，停留在同一装备�
   assert.equal(state().paths.iron,0);assert.equal(state().stones,s.stones);
 });
 test('灵矿收成后强化详情更新玄铁库存，未获得灵纹的装备先提示解锁等级',()=>{
-  const s=play(0);s.paths.build[2]=1;s.paths.minutes=X.harvestMinutes-1;s.paths.rest=59900;
+  const s=play(39);s.paths.build[2]=1;s.paths.minutes=X.harvestMinutes-1;s.paths.rest=59900;
   const {step,box,get}=open(s);
   assert.match(box.textContent,/强化 \+5 解锁玄纹/);assert.equal(get('[data-a="forgeTraits"]'),null);
   assert.match(get('#forgeStock').textContent,/玄铁不足，还差 1 份/);
   step(200);
-  assert.equal(get('#forgeIron').textContent,'1');assert.doesNotMatch(get('#forgeStock').textContent,/不足/);
+  assert.equal(get('#forgeIron').textContent,'40');assert.doesNotMatch(get('#forgeStock').textContent,/不足/);
 });
 test('玄铁不足时不扣材料，收矿后确认键自动可用，重复点旧确认键没有第二笔费用',()=>{
   const s=play(99,1);s.equip[0].mark=1;

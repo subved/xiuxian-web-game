@@ -187,12 +187,14 @@ test('培养按灵宠等级计价，灵果优先，材料不足和境界封顶�
     assert.equal(t.stones,s.stones);
   }
 });
-test('前两门精进维持原价，高阶耗材按等级递增，灵石费用表和保底不变',()=>{
+test('前两门精进维持原价，高阶耗材按等级递增，强化费用与概率按目标等级查表，保底不变',()=>{
   const s=role(80);s.known.fill(4);
   assert.deepEqual([0,1,2,15,16].map(id=>G.insightCost(s,id)),[4,16,432,1296,3456]);
   s.known.fill(0);assert.ok(G.spells.every(sp=>G.insightCost(s,sp.id)===0));
-  assert.deepEqual(G.forgeCosts,[56,105,210,420,840,1750,3850,10500,24500,63000,175000,420000,450000,500000,550000,600000,650000,700000,750000,800000]);
-  assert.deepEqual(G.ironCosts,[1,1,1,3,5,16,60,180,500,1400,3600,7200,8000,9000,10000,11000,12000,13000,14000,15000]);assert.equal(G.forgePity,10);
+  const levels=Array.from({length:30},(_,i)=>G.Temper.prices(i+1));
+  assert.deepEqual(G.forgeCosts,levels.map(q=>q.stones));
+  assert.deepEqual(G.ironCosts,levels.map(q=>q.iron));
+  assert.deepEqual(G.forgeRates,levels.map(q=>q.chance));assert.equal(G.forgePity,10);
   assert.deepEqual([0,1,2,3,4,5].map(q=>X.washCost({q})),[1,2,3,6,12,24]);
   assert.equal(X.washCost({q:5,pins:[0,1]}),120);
   assert.equal(X.learnCost(0),10);assert.equal(X.learnCost(9),28000);

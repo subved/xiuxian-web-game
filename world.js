@@ -520,7 +520,7 @@
       auto:true,repeat:true,speed:3,quiet:false,reduced:false,romanceTarget:'opposite',paths:X.init(),road:Road.init(),lootCarry:emptyCarry(),
       breaths:0,nextTap:0,crafted:0,questVersion:2,quest:0,kills:0,uid:1,gearCount:0,
       pills:[2,1,1],buffs:[0,0,0],clears:zones.map(()=>0),equip:slots.map(()=>null),
-      forgeVersion:3,bag:[],recycleRules:defaultRecycleRules(),known:spells.map(()=>0),active:[],logs:[],run:null,result:null};
+      forgeVersion:4,bag:[],recycleRules:defaultRecycleRules(),known:spells.map(()=>0),active:[],logs:[],run:null,result:null};
     log(s,'晨钟初响，踏上问仙之途。');
     log(s,'获赠灵石 ×120、丹药 ×4。','gold');
     log(s,'已在栖云峰开始自动修炼。','jade');
@@ -695,14 +695,13 @@
     const slot=spells[id].slot,known=s.known[id];
     return (slot<2?known:insightSteps[known]??0)*insightBySlot[slot];
   }
-  // The first twenty milestones can be listed in help. Prices keep rising after +20.
-  const forgeTable=Array.from({length:20},(_,i)=>Temper.prices(i+1));
+  const forgeTable=Array.from({length:Temper.cap},(_,i)=>Temper.prices(i+1));
   const forgeCosts=Object.freeze(forgeTable.map(t=>t.stones));
   const ironCosts=Object.freeze(forgeTable.map(t=>t.iron));
   const forgeRates=Object.freeze(forgeTable.map(t=>t.chance));
   const forgePity=Temper.pity;
   const forgeIron=g=>Temper.prices((g?.forge??0)+1).iron;
-  const forgeChance=g=>(g.forgeFails||0)>=forgePity?100:Temper.prices((g.forge??0)+1).chance;
+  const forgeChance=g=>g?.forge>=Temper.cap?0:g?.forgeFails>=forgePity?100:Temper.prices((g?.forge??0)+1).chance;
   const itemForgePrice=g=>Temper.prices((g?.forge??0)+1).stones;
   const forgePrice=(s,i)=>itemForgePrice(s.equip[i]);
   const gearById=(s,id)=>s.equip.find(g=>g?.id===id)||s.bag.find(g=>g.id===id)||s.vault.find(g=>g.id===id);
@@ -1067,7 +1066,7 @@
   }
   // A transfer exchanges the complete investment. Item identity, quality, seals,
   // special skills and affixes stay with each physical item.
-  const temperFields=['forge','forgeFails','forgeMemory','mark','attune','legacyAttune'];
+  const temperFields=['forge','forgeFails','forgeMemory','mark','attune','legacyAttune','legacyDao'];
   function transferTemper(to,from){
     for(const key of temperFields){
       if(from[key]===undefined)delete to[key];
@@ -2335,7 +2334,18 @@
   // V20.6 kept four shared levels. Attribute each exactly once, after the
   // older two-row vault migration has decided which pieces remain equipped.
   function migrateForge(s){
-    if([1,2,3].includes(s.forgeVersion)&&s.forge===undefined)return;
+    if(s.forgeVersion===4&&s.forge===undefined)return;
+    if([1,2,3].includes(s.forgeVersion)&&s.forge===undefined){
+      // V20.190 changes the protected levels and imposes a hard cap. Include
+      // the furnace and battle previews before validating with the new rules.
+      for(const items of [s.equip,s.bag,s.vault,s.divineEquip||[],s.paths.furnace.held,
+        [s.run?.reward?.top,s.result?.reward?.top]]){
+        if(!Array.isArray(items))throw Error('装备记录无效');
+        for(const g of items)if(g)Temper.migrate(g,s.forgeVersion);
+      }
+      if(s.forgeVersion===3)s.forgeVersion=4;
+      return;
+    }
     if(s.forgeVersion!==undefined||!vec(s.forge,4,12))throw Error('强化存档无效');
     for(const items of [s.equip,s.bag,s.vault,s.divineEquip||[]]){
       if(!Array.isArray(items))throw Error('装备记录无效');
@@ -2362,7 +2372,7 @@
     delete s.forge;s.forgeVersion=1;
   }
   function migrateIntegratedGear(s){
-    if(s.forgeVersion===3)return;
+    if(s.forgeVersion===4)return;
     // Preserve the V20.169 level conversion across balance changes. Using live
     // bonuses here could turn an old +12 into +14 on a delayed first import.
     const originalGrowth=[0,3,6,9,12,15,27,42,60,84,108,126,144];
@@ -2388,7 +2398,7 @@
       if(earned>(g.mark||0))g.mark=earned;
       if(g.attune!=null&&(g.mark||0)<3)g.legacyAttune=true;
     }
-    s.forgeVersion=3;
+    s.forgeVersion=4;
   }
   function validateSave(s,early){
     migrateForge(s);

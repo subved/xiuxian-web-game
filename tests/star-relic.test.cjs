@@ -47,6 +47,7 @@ test('七宿散件可强化得纹、锁词洗练，不生成经济词条，不�
   const s=worn(),g=s.equip[3];
   assert.equal(G.forgeItem(s,g.id,half),'');assert.equal(g.forge,1);
   s.paths.sand=500;
+  s.paths.iron=990;
   for(let n=2;n<=5;n++)assert.equal(G.forgeItem(s,g.id,half),'');
   assert.equal(g.mark,1);assert.ok(!('runes' in s.paths));
   X.gearAction(s,g,'pin',0);const pinned=g.mods[0];
@@ -80,6 +81,7 @@ test('星戒与同境界乾坤戒基础攻击相同，通关不加攻击，升�
   assert.equal(G.forgeItem(s,ring.id,half),'');
 
   assert.equal(G.boost(s,ring),Math.round(raw*1.03));
+  s.paths.iron=990;
   for(let n=2;n<=5;n++)assert.equal(G.forgeItem(s,ring.id,half),'');
   assert.equal(ring.mark,1);assert.ok(!('runes' in s.paths));
   const next=Math.round(raw*1.15);

@@ -6,7 +6,7 @@ const assert=require('node:assert/strict');
 const {G,rng,fight,loadout,stages}=require('./progression.cjs');
 const {endgame}=require('./endgame.cjs');
 const builds={attack:[0,0,0,0],defense:[1,1,1,1],crit:[2,2,2,2],mixed:[0,1,2,0]};
-const levels=G.Temper?[12,15,18,20]:[12];
+const levels=G.Temper?.cap?[12,15,18,20,21,24,27,30]:G.Temper?[12,15,18,20]:[12];
 const pct=(wins,n)=>+(100*wins/n).toFixed(2);
 
 function battle(s,z,tier,i){
@@ -88,7 +88,9 @@ function gates(n){
       }
       before+=battle(structuredClone(s),z,tier,i);
       const {stones,iron}=T.prices(level);
-      s.stones=stones*4;s.paths.iron=iron*4;
+      // At the first mark the comparison also selects 锋锐 on each item.
+      const attuning=index?0:s.equip.reduce((sum,g)=>sum+G.X.attunePrices[g.q],0);
+      s.stones=stones*4;s.paths.iron=iron*4+attuning;
       for(const g of s.equip){
         assert.equal(G.forgeItem(s,g.id,()=>0),'');
         assert.equal(g.mark,index+1);
@@ -127,11 +129,11 @@ function supply(n){
 }
 
 // Rebuilding after a downgrade starts a new streak on the lower target.
-// The higher target keeps its own pity. Mark stones are charged only on success.
+// The higher target keeps its own pity. Every attempt has the full cost.
 function costs(){
   const T=G.Temper,rows=[],sum={attempts:0,stones:0,iron:0};
   let previous={attempts:0,stones:0,iron:0};
-  for(let level=0;level<20;level++){
+  for(let level=0;level<(T.cap??20);level++){
     const q=T.quote({stones:1e12,paths:{iron:1e12}},{forge:level,mark:T.markAt(level)});
     const p=1-q.chance/100;
     let failures=0;
@@ -143,7 +145,7 @@ function costs(){
       sum[key]+=4*next[key];
     }
     previous=next;
-    if(q.nextMark>q.mark)rows.push({level:level+1,attempts:+sum.attempts.toFixed(2),
+    rows.push({level:level+1,chance:q.chance,attempts:+sum.attempts.toFixed(2),
       stones:Math.round(sum.stones),iron:Math.round(sum.iron)});
   }
   return rows;

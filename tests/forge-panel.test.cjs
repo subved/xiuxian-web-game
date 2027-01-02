@@ -40,16 +40,16 @@ test('降级后显示更高目标保底，读档重升后保底生效。保底�
   assert.match(q.get('.forgeTrait').textContent,/攻击 \+7%/);
   assert.match(q.get('#forgeOdds').textContent,/失败不降级/);
 });
-test('道纹在 +20 突破，炼气同样可继续强化，缺玄铁时提示差额并保留保底',()=>{
-  const s=ready(19,5);s.paths.iron=G.Temper.prices(20).iron-1;s.equip[0].forgeFails=10;
+test('道纹在 +21 突破，炼气同样可继续强化，缺玄铁时提示差额并保留保底',()=>{
+  const s=ready(20,5);s.paths.iron=G.Temper.prices(21).iron-1;s.equip[0].forgeFails=10;
   const p=detail(s);
   assert.match(p.get('#forgeStock').textContent,/玄铁不足.*还差 1/);
   p.hit('forge');assert.equal(p.state().equip[0].forgeFails,10);
   assert.equal(p.state().stones,s.stones);assert.equal(p.state().paths.iron,s.paths.iron);
   s.paths.iron++;
   const q=detail(s);q.hit('forge');
-  assert.match(q.get('.forgePerfect').textContent,/道纹/);
-  assert.match(q.get('#forgeOdds').textContent,/升至 \+21/);
+  assert.match(q.get('.forgeLimit').textContent,/道纹/);
+  assert.match(q.get('#forgeOdds').textContent,/升至 \+22.*失败不降级/s);
   assert.equal(q.get('.forgeUnlock'),null);assert.ok(!('runes' in q.state().paths));
   assert.doesNotMatch(q.get('.popbody').textContent,/强化上限|强化满级|铭刻|淬炼/);
 });
@@ -73,8 +73,8 @@ test('换装预览完整展示双方转移的灵纹、属性和保底。取消�
 
 test('装备栏和详情按强化等级发光，自带天纹只改变边框，未强化和空槽不显示强化光',()=>{
   const s=ready(0,3);
-  const levels=[1,4,5,7,8,11,12,14,15,17,18,19,20,21,100];
-  const lights=[1,1,2,2,3,3,4,4,5,5,6,6,7,7,7];
+  const levels=[1,4,5,7,8,11,12,14,15,17,18,19,20,21,30];
+  const lights=[1,1,2,2,3,3,4,4,5,5,6,6,6,7,7];
   for(const forge of levels)s.bag.push(Object.assign(G.makeGear(s,0,0,2,()=>.5),{forge,mark:Math.max(3,G.Temper.markAt(forge)),locked:true}));
   const p=detail(s),worn=()=>p.document.querySelector('#sheet .worn .gear');
   assert.equal(worn().dataset.mark,'3');
@@ -95,13 +95,34 @@ test('装备栏和详情按强化等级发光，自带天纹只改变边框，�
   assert.equal(worn().dataset.forge,'1');
 });
 
-test('强化面板与高阶实际报价同步，过 +20 仍显示 20%，十次失败显示必成',()=>{
-  for(const level of [17,18,19,20,24]){
+test('强化面板显示逐级递减概率、新保护点与降级风险，十次失败显示必成',()=>{
+  for(const [level,rate] of [[11,50],[12,48],[17,40],[18,38],[19,35],[20,32],[21,30],[24,25],[27,22],[29,20]]){
     const s=ready(level,G.Temper.markAt(level)),g=s.equip[0];
     const text=detail(s).get('#forgeOdds').textContent;
-    assert.ok(text.includes('升至 +'+(level+1)+' · 成功率 20%'));
+    assert.ok(text.includes('升至 +'+(level+1)+' · 成功率 '+rate+'%'));
+    assert.ok(text.includes(level<=12||level%3===0?'失败不降级':'失败降至 +'+(level-1)));
     assert.ok(text.includes('+'+G.boost(s,g)+' → +'+G.boost(s,g,level+1)));
     g.forgeFails=10;
     assert.match(detail(s).get('#forgeOdds').textContent,/成功率 100%.*本次保底/s);
+  }
+});
+test('新保护点成功有反馈，满级不再报价或显示强化按钮，淬炼仍可用',()=>{
+  for(const target of [24,27,30]){
+    const s=ready(target-1,6);s.equip[0].forgeFails=10;
+    const p=detail(s);p.hit('forge');
+    assert.equal(p.state().equip[0].forge,target);
+    if(target<30){
+      assert.ok(p.get('.forgeLimit').textContent.includes('强化 +'+target+' · 失败保级'));
+      assert.match(p.get('#forgeOdds').textContent,/失败不降级/);
+      continue;
+    }
+    assert.match(p.get('.forgePerfect').textContent,/强化满级.*\+30/);
+    for(const q of [p,detail(p.state())]){
+      assert.match(q.get('#forgeOdds').textContent,/强化 \+30.*已满级/);
+      assert.equal(q.get('[data-a="forge"],#forgeStock'),null);
+      assert.doesNotMatch(q.get('.popbody').textContent,/升至 \+31|NaN|undefined/);
+      assert.match(q.get('.forgeTrait').textContent,/道纹.*切换属性/s);
+      assert.ok(q.get('[data-a="forgeTraits"]'));
+    }
   }
 });

@@ -45,7 +45,7 @@ test('旧神装强化取得灵纹并使用基础神通，只有同源普通装�
     const s=hero(name),x=s.paths;
     const it=s.equip.find(Boolean),z=it.zone,slot=it.slot;
     const [,key,bonus,key4,bonus4]=X.sets[z];
-    x.style=X.schoolsBySet[z];x.mastery[x.style]=6;
+    x.style=X.schoolsBySet[z];x.mastery[x.style]=6;x.iron=1030;
     for(let n=1;n<=5;n++)assert.equal(G.forgeItem(s,it.id,half),'');
     assert.ok(!('runes' in x));
     assert.equal(it.mark,1);
@@ -205,7 +205,7 @@ test('首领神装强化可获灵纹但不凑同源套装，也不触发心法�
   const s=hero('南明'),x=s.paths;
   for(let i=0;i<3;i++)s.equip[i]=G.makeGear(s,5,i,3,half);
   x.style=X.schoolsBySet[5];x.mastery[x.style]=6;
-  const ring=s.equip[3];
+  const ring=s.equip[3];x.iron=1030;
   for(let n=1;n<=5;n++)assert.equal(G.forgeItem(s,ring.id,half),'');
   assert.ok(!('runes' in x));
   assert.equal(ring.mark,1);assert.equal(X.setCounts(s.equip)[5],3);
@@ -288,10 +288,10 @@ test('旧神装按原强化收益迁移一次，保留会心和保底，升至�
   const s=hero('南明'),ring=s.equip[3];
   s.forgeVersion=1;
   Object.assign(ring,{forge:8,mark:2,attune:2,forgeFails:2});
-  s.stones=595000;s.paths.iron=10800;
+  s.stones=134000;s.paths.iron=3930;
   assert.equal(G.start(s,9),'');
   const t=reload(s),g=t.equip[3];
-  assert.equal(t.forgeVersion,3);
+  assert.equal(t.forgeVersion,4);
   assert.deepEqual(g,{...ring,forge:10,legacyAttune:true,forgeFails:10});
   assert.deepEqual(t.run.fighter,s.run.fighter);assert.deepEqual(reload(t),t);
   const crit=G.bonuses(t).crit;

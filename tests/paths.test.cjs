@@ -226,7 +226,7 @@ test('锁词条洗练保留原位，重铸按标价扣除，升纹后可花费�
   X.gearAction(s,g,'reforge',0,half);assert.equal(g.q,3);assert.equal(s.stones,800);
   X.gearAction(s,g,'pin',1);X.gearAction(s,g,'reforge',0,half);
   assert.equal(g.q,4);assert.equal(g.mods.length,4);assert.equal(x.iron,0);assert.equal(s.stones,0);
-  s.clears[1]=1;x.iron=150;s.stones=2000;
+  s.clears[1]=1;x.iron=1180;s.stones=6650;
   assert.match(X.gearAction(s,g,'attune',0),/强化至 \+5/);assert.equal(g.attune,undefined);
   for(let i=0;i<5;i++)assert.equal(G.forgeItem(s,g.id,half),'');
   assert.equal(g.mark,1);assert.ok(!('runes' in x));

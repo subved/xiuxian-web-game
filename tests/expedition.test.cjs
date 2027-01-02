@@ -177,7 +177,7 @@ test('强化直接获得各阶灵纹，无需铭刻；保留神通、灵纹方�
   const lines=structuredClone(g.mods),power=G.relicInfo(g),before=structuredClone(s);
   assert.equal(G.X.gearAction(s,g,'inscribe'),'操作不可用');
   assert.match(G.X.gearAction(s,g,'attune',0),/灵纹/);assert.deepEqual(s,before);
-  const base=G.boost(s,g),levels=[5,8,12,15,18,20];
+  const base=G.boost(s,g),levels=[5,8,12,15,18,21];
   for(let i=0;i<levels.length;i++){
     while(g.forge<levels[i])assert.equal(G.forgeItem(s,g.id,()=>0),'');
     assert.equal(g.mark,i+1);assert.ok(!('runes' in x));

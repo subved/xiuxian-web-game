@@ -29,6 +29,7 @@ test('新角色与仅首通青竹林的角色没有法宝，任务达标仍需�
     assert.equal(X.readyTreasure(s),-1);
     assert.deepEqual(x.artOwned,Array(10).fill(false));assert.equal(x.artifact,-1);assert.equal(x.artLv,0);
   }
+  s.stones=150;x.iron=40;
   s.equip[0]=G.makeGear(s,0,0,2,rng(4));assert.equal(G.forge(s,0),'');
   assert.equal(X.readyTreasure(s),0);equip(s,0);assert.equal(x.artifact,-1);
   const before=s.stones;

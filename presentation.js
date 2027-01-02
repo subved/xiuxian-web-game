@@ -343,8 +343,9 @@ function create({get,btn,icon,gearIcon,pet,popup,notify,forgeNotice,toggle,close
     }
     if(k==='sound')return soundPanel();
     if(['forgeWin','forgeFail','forgeReady','forgeFull'].includes(k)){
-      const full=k==='forgeFull',success=full||k==='forgeWin';
-      return forgeNotice({success,slot:0,attempt:full?20:success?6:7,picture:icon(8),name:'灵剑',level:full?20:6,seal:full?'道纹':null,pity:full,
+      const seal=k==='forgeFull'?G.Temper.marks.at(-1):null,success=!!seal||k==='forgeWin';
+      const level=seal?.level??6;
+      return forgeNotice({success,slot:0,attempt:success?level:level+1,picture:icon(8),name:'灵剑',level,seal:seal?.mark,pity:!!seal,
         misses:k==='forgeReady'?G.forgePity:1,
         caption:(s.quiet||!o.ui?'静音预演':'效果预演')+' · 不消耗材料，不改变保底'});
     }

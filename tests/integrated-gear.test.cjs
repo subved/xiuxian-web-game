@@ -15,7 +15,7 @@ test('旧九境、十三档强化和四档灵纹按合并时的规则迁移，�
       g.attune=level%3;g.locked=true;s.bag.push(g);
     }
     const t=reload(s);
-    assert.deepEqual([t.stones,t.paths.iron,t.forgeVersion],[s.stones,s.paths.iron,3]);
+    assert.deepEqual([t.stones,t.paths.iron,t.forgeVersion],[s.stones,s.paths.iron,4]);
     for(const [i,old] of s.bag.entries()){
       const g=t.bag[i],mark=old.mark||0;
       const expected=original.findIndex((v,i)=>i>=old.forge&&v>=old.forge*rate);
@@ -66,7 +66,7 @@ test('连续掉级读档后继承，保底随强化走，首次升到 +15 自动
 });
 
 test('神藏换装前检查满包，失败不改变原装备和待换神装，空出一格后正常交换',()=>{
-  const s=role(80),g=s.equip[0]=Object.assign(item(s),{forge:20,mark:6,attune:1,locked:true});
+  const s=role(80),g=s.equip[0]=Object.assign(item(s),{forge:20,mark:5,attune:1,locked:true});
   s.xp=0;const r=G.makeRelic(s,8,0,half);G.keep(s,r);
   s.bag=Array.from({length:G.BAG},()=>item(s));
   const snapshot=structuredClone(s);
@@ -74,10 +74,10 @@ test('神藏换装前检查满包，失败不改变原装备和待换神装，�
   assert.ok(G.inheritEquip(s,-1));assert.ok(G.inheritEquip(s,g.id));
   assert.deepEqual(s,snapshot);
   s.bag.pop();assert.equal(G.inheritEquip(s,r.id),'');
-  assert.equal(s.equip[0],r);assert.equal(r.mark,6);assert.equal(r.attune,1);
+  assert.equal(s.equip[0],r);assert.equal(r.mark,5);assert.equal(r.attune,1);
   assert.equal(g.forge,0);assert.equal(g.attune,undefined);assert.equal(g.mark,undefined);
   s.stones=850000;s.paths.iron=16000;
-  assert.equal(G.forge(s,0,()=>0),'');assert.equal(r.forge,21);
+  assert.equal(G.forge(s,0,()=>0),'');assert.equal(r.forge,21);assert.equal(r.mark,6);
   assert.deepEqual(reload(s),s);
 });
 
@@ -126,7 +126,7 @@ test('普通装备和神装的灵纹本身不改变主属性、战力和出战�
 });
 
 test('微调只影响新面板，读档保留装备等级、材料、保底和进行中的旧战斗',()=>{
-  const s=role(80);
+  const s=role(80);s.forgeVersion=3;
   s.equip[0]=Object.assign(item(s),{forge:12,mark:3,locked:true,attune:0,forgeFails:10,forgeMemory:{14:2}});
   s.equip[1]=Object.assign(G.makeRelic(s,9,1,half),{forge:20,mark:6,attune:1});
   s.stones=1e7;s.paths.iron=50000;
@@ -137,11 +137,63 @@ test('微调只影响新面板，读档保留装备等级、材料、保底和�
   s.run.fighter.stats.def+=50;
   const t=reload(s);
   assert.deepEqual(t.run.fighter,s.run.fighter);
-  assert.deepEqual(t.equip,s.equip);
+  assert.deepEqual(t.equip,[s.equip[0],{...s.equip[1],legacyDao:true},null,null]);
   assert.deepEqual(G.stats(t),current);
   assert.deepEqual([t.stones,t.paths.iron],[s.stones,s.paths.iron]);
   assert.equal(G.forge(t,0,()=>assert.fail('满保底无需再次判定')),'');
   assert.equal(t.equip[0].forge,13);
   assert.equal(t.equip[0].forgeFails,2);
   assert.deepEqual(t.run.fighter,s.run.fighter);
+});
+
+test('旧 +20 道纹与保底在退级、换装和重进后仍有效，抵达 +21 后清除旧档标记',()=>{
+  const s=role(25);s.forgeVersion=3;s.stones=1e7;s.paths.iron=1e5;
+  s.equip[0]=Object.assign(item(s),{forge:20,mark:6,attune:1,locked:true,forgeFails:9});
+  const spare=item(s);s.bag.push(spare);
+  let t=reload(s);
+  for(const level of [19,18]){
+    assert.match(G.forge(t,0,()=>.99),/降至/);t=reload(t);
+    const g=t.equip[0];assert.equal(g.forge,level);assert.equal(g.legacyDao,true);
+    assert.equal(g.mark,6);assert.equal(g.forgeMemory[21],10);
+    assert.deepEqual(G.Temper.attune(g),[10,16,7]);
+  }
+  assert.equal(G.inheritEquip(t,spare.id),'');t=reload(t);
+  const g=t.equip[0];
+  assert.equal(g.legacyDao,true);assert.equal(t.bag[0].legacyDao,undefined);
+  assert.deepEqual(g.forgeMemory,{20:1,21:10});
+  for(const level of [19,20]){assert.equal(G.forge(t,0,()=>0),'');assert.equal(g.forge,level)}
+  assert.equal(G.forge(t,0,()=>assert.fail('保底应生效')),'');
+  assert.equal(g.forge,21);assert.equal(g.legacyDao,undefined);assert.equal(g.mark,6);assert.equal(g.attune,1);
+  assert.deepEqual(reload(t),t);
+});
+
+test('上版已到 +21、+27 后退级的装备按新保护点恢复，超限装备截到 +30，重复读档不再改写',()=>{
+  const s=role(80);s.forgeVersion=3;
+  s.equip[0]=Object.assign(item(s),{forge:20,mark:6,forgeFails:3,forgeMemory:{22:10}});
+  s.bag.push(Object.assign(item(s),{forge:26,mark:6,forgeMemory:{28:7}}));
+  s.vault.push(Object.assign(G.makeRelic(s,9,1,half),{forge:38,mark:6,forgeFails:9,forgeMemory:{40:2}}));
+  s.bag.push(Object.assign(item(s),{forge:30,mark:6,forgeFails:10}));
+  const t=reload(s);assert.equal(t.forgeVersion,4);
+  assert.deepEqual([t.stones,t.paths.iron],[s.stones,s.paths.iron]);
+  for(const [g,level,fails] of [[t.equip[0],21,10],[t.bag[0],27,7],[t.vault[0],30,undefined],[t.bag[1],30,undefined]]){
+    assert.equal(g.forge,level);assert.equal(g.mark,6);
+    assert.equal(g.forgeFails,fails);assert.equal(g.forgeMemory,undefined);assert.equal(g.legacyDao,undefined);
+  }
+  const capped=t.vault[0];
+  assert.deepEqual([G.forgeChance(capped),G.forgeIron(capped),G.itemForgePrice(capped)],[0,0,0]);
+  assert.match(G.forgeItem(t,capped.id,()=>assert.fail('满级无需掷骰')),/上限/);
+  assert.deepEqual(reload(t),t);
+});
+
+test('读档先校验旧版保护点与失败计数，新版禁止伪造旧道纹和超过 +30 的记录',()=>{
+  const s=role(80);
+  for(const bad of [{forge:18,mark:6,legacyDao:true},{forge:20,mark:6},{forge:21,mark:6,legacyDao:true},
+    {forge:30,forgeFails:1},{forge:31},{forge:20,forgeMemory:{22:1}}]){
+    s.equip[0]=Object.assign(item(s),bad);assert.throws(()=>reload(s));
+  }
+  s.forgeVersion=3;
+  for(const bad of [{forge:20,mark:6,legacyDao:true},{forge:20,forgeMemory:{22:11}},{forge:21,forgeMemory:{23:1}},
+    {forge:30,forgeFails:11},{forge:31,forgeMemory:{33:1}}]){
+    s.equip[0]=Object.assign(item(s),bad);assert.throws(()=>reload(s));
+  }
 });
