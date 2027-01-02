@@ -296,8 +296,10 @@ test('洞府设置展示与发布版本一致的摘要，更新按版本倒序�
   const versions=records.map(note=>note.querySelector('span').textContent);
   assert.equal(new Set(versions).size,versions.length);
   assert.deepEqual(versions,[...versions].sort((a,b)=>b.localeCompare(a,'en',{numeric:true})));
-  assert.match(current.textContent,/装备强化与保护等级.*\+30/s);
-  for(const term of ['+12','+21','道纹','保底'])assert.ok(current.textContent.includes(term));
+  assert.match(current.textContent,/灵纹流光.*顺时针.*静态描边/s);
+  const forgeNotes=records[versions.indexOf('V20.190')].textContent;
+  assert.match(forgeNotes,/装备强化与保护等级.*\+30/s);
+  for(const term of ['+12','+21','道纹','保底'])assert.ok(forgeNotes.includes(term));
   assert.match(records[versions.indexOf('V20.189')].textContent,/装备强化简化.*只消耗灵石和玄铁.*自动升纹.*新掉落与打造的装备初始没有灵纹/s);
   assert.match(records[versions.indexOf('V20.188')].textContent,/好友移至万象.*好友.*玩家好友无法组队.*分享布阵/s);
   assert.match(records[versions.indexOf('V20.187')].textContent,/八件基础神装.*逐风剑.*玄霜袍.*听泉佩.*惊鸿戒.*总掉率不变.*1\/8/s);

@@ -38,31 +38,45 @@ body[data-weather=snow] #vista{filter:saturate(.57) brightness(1.1)}
 body[data-motion=eco] .arena *,body[data-motion=off] *{animation:none!important}
 body[data-motion=eco] .foeIntro{display:none}
 body[data-motion=off] .homeRelic{display:none}
-:is(.gear,.gearTitle):is(.q4,.q5) .token{isolation:isolate;position:relative;overflow:hidden}
-:is(.gear,.gearTitle):is(.q4,.q5) .token:after{content:'';position:absolute;inset:0;pointer-events:none;border-radius:inherit;background:linear-gradient(118deg,transparent 37%,#ffefb973,transparent 59%) no-repeat;background-size:310% 100%;box-shadow:inset 0 0 1px 2px #ecc875c2;background-position:100% 50%}
+:is(.gear,.gearTitle):is(.q4,.q5)[data-mark="0"] .token{isolation:isolate;position:relative;overflow:hidden}
+:is(.gear,.gearTitle):is(.q4,.q5)[data-mark="0"] .token:after{content:'';position:absolute;inset:0;pointer-events:none;border-radius:inherit;background:linear-gradient(118deg,transparent 37%,#ffefb973,transparent 59%) no-repeat;background-size:310% 100%;box-shadow:inset 0 0 1px 2px #ecc875c2;background-position:100% 50%}
 @keyframes glint{0%,60%{background-position:100% 50%}100%{background-position:0 50%}}
-/* Limit continuous lighting to equipped slots and the open item. */
+
 @media(prefers-reduced-motion:no-preference){
-  body:is([data-motion=medium],[data-motion=high]) :is(.worn .gear,.gearTitle):is(.q4,.q5)>.token::after{
-    animation:glint 4s var(--phase,0s) infinite;
+  body:is([data-motion=medium],[data-motion=high]) :is(.worn .gear,.gearTitle):is(.q4,.q5)[data-mark="0"]>.token::after{
+    animation:glint 4s var(--runePhase,0s) infinite;
   }
-  body:is([data-motion=medium],[data-motion=high]) :is(.worn .gear,.gearTitle)[data-glow]>.token::before{
-    animation:forgeAura 2.7s ease-in-out var(--phase,0s) infinite alternate;
+
+  /* The SVG and glint share a single rounded track, above badges and out of hit testing. */
+  body:is([data-motion=medium],[data-motion=high]) .runeTrail{
+    display:block;position:absolute;inset:-.5px;z-index:2;pointer-events:none;color:var(--aura);
   }
-  body:is([data-motion=medium],[data-motion=high]) .worn .gear[data-glow]::before{
-    animation:forgeEdge 4s ease-in-out var(--phase,0s) infinite alternate;
+  .runeTrail svg{
+    display:block;overflow:visible;
+    animation:runeOrbit var(--runePeriod,3.6s) linear var(--runePhase,0s) infinite;
   }
-  body:is([data-motion=medium],[data-motion=high]) :is(.worn .gear,.gearTitle)[data-glow]:not([data-glow="1"])>.token::after{
-    content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;
-    background:linear-gradient(120deg,transparent 40%,color-mix(in srgb,var(--spark) 60%,transparent) 48%,#ffffffdb 50%,transparent 58%) no-repeat 100% 50%/340% 100%;
-    box-shadow:none;animation:glint 3.6s var(--phase,0s) infinite;
+  .runeMist{filter:blur(2px)}
+  .runeSpark{stroke:var(--spark)}
+  .runeCore{stroke:#fff}
+  @supports(offset-path:inset(0 round 7.5px)){
+    .runeTrail::after{
+      content:"";position:absolute;inset:0 auto auto 0;width:15px;height:15px;
+      offset-path:inset(0 round 7.5px);offset-rotate:0deg;
+      background:radial-gradient(ellipse 49% 7% at center,#fff 10%,transparent),
+        radial-gradient(ellipse 7% 49% at center,#fff 10%,transparent),
+        radial-gradient(closest-side,#fff 14%,var(--spark) 20%,var(--aura) 37%,transparent 88%);
+      animation:runeOrbit var(--runePeriod,3.6s) linear var(--runePhase,0s) infinite;
+    }
   }
-  .worn .gear:nth-child(2n){--phase:-1.8s}
-  .worn .gear:nth-child(3){--phase:-.9s}
-  .worn .gear:nth-child(4){--phase:-2.7s}
+  .gear:nth-child(4n+1){--runePhase:-.52s}
+  .gear:nth-child(4n+2){--runePhase:-1.45s}
+  .gear:nth-child(4n+3){--runePhase:-2.39s}
+  .gear:nth-child(4n){--runePhase:-3.18s}
+  .gearTitle{--runePeriod:2.8s}
+  #sheet:has(~ dialog[open]) .runeTrail svg,
+  #sheet:has(~ dialog[open]) .runeTrail::after{animation-play-state:paused}
 }
-@keyframes forgeAura{from{opacity:.38}to{opacity:1}}
-@keyframes forgeEdge{from{background-position:0 100%;opacity:.66}50%{opacity:1}to{background-position:100% 100%;opacity:.66}}
+@keyframes runeOrbit{to{stroke-dashoffset:-100;offset-distance:100%}}
 .avHead{margin-bottom:10px;display:flex;align-items:center;flex-direction:row-reverse;justify-content:space-between;color:var(--pine)}
 .avHead strong,.avLabel strong{font:600 1.06rem var(--serif)}
 .avHead small{letter-spacing:.11em;color:#736041;font-size:.73rem}

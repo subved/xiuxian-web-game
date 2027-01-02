@@ -71,7 +71,7 @@ test('换装预览完整展示双方转移的灵纹、属性和保底。取消�
   assert.deepEqual(bag[0],back);
 });
 
-test('装备栏和详情按强化等级发光，自带天纹只改变边框，未强化和空槽不显示强化光',()=>{
+test('装备栏和详情保留强化档位，原有灵纹独立决定边框颜色',()=>{
   const s=ready(0,3);
   const levels=[1,4,5,7,8,11,12,14,15,17,18,19,20,21,30];
   const lights=[1,1,2,2,3,3,4,4,5,5,6,6,6,7,7];
@@ -125,4 +125,41 @@ test('新保护点成功有反馈，满级不再报价或显示强化按钮，�
       assert.ok(q.get('[data-a="forgeTraits"]'));
     }
   }
+});
+
+test('有纹装备仅沿外框显示一道流光，详情移至图标，空槽和无纹装备不生成流光',()=>{
+  const s=ready(0,3);
+  for(const level of [0,4,5,8,12,15,18,21]){
+    const g=G.makeGear(s,0,1,4,()=>.5);
+    g.forge=level;
+    if(level>=5)g.mark=G.Temper.markAt(level);
+    s.bag.push(g);
+  }
+  const p=detail(s);
+  const trails=cell=>cell.querySelectorAll('.runeTrail');
+  const header=p.get('.gearTitle');
+  assert.equal(trails(header).length,1);
+  assert.ok(header.querySelector('.token > .runeTrail[aria-hidden="true"]'));
+  for(const card of p.document.querySelectorAll('#sheet .gear')){
+    const lit=Number(card.dataset.mark)>0;
+    assert.equal(trails(card).length,lit?1:0);
+    if(lit)assert.equal(trails(card)[0].parentNode,card);
+  }
+  assert.equal(p.document.querySelectorAll('#sheet .gear > .runeTrail').length,7);
+});
+
+test('首次升纹后立即点亮边框，强化刷新不叠加流光',t=>{
+  const s=ready(4,0),g=s.equip[0],forge=G.forgeItem;
+  delete g.mark;delete g.attune;
+  t.mock.method(G,'forgeItem',(state,id)=>forge(state,id,()=>0));
+  const p=detail(s);
+  assert.equal(p.get('.runeTrail'),null);
+  for(const level of [5,6]){
+    p.hit('forge');
+    assert.equal(p.state().equip[0].forge,level);
+    assert.equal(p.get('.gearTitle').dataset.mark,'1');
+    assert.equal(p.get('.gearTitle').querySelectorAll('.runeTrail').length,1);
+  }
+  p.hit('close');
+  assert.equal(p.document.querySelectorAll('#sheet .worn .runeTrail').length,1);
 });
