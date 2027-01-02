@@ -47,29 +47,16 @@ body[data-motion=off] .homeRelic{display:none}
     animation:glint 4s infinite;
   }
 
-  /* All worn slots mount together. Keep the trail and spark on the same clock. */
+  /* Leave 9.5px beyond the centre of the 1px rim for the passing star. */
   body:is([data-motion=medium],[data-motion=high]) .runeTrail{
-    display:block;position:absolute;inset:-.5px;z-index:2;pointer-events:none;color:var(--aura);
+    display:block;position:absolute;left:-10px;top:-10px;z-index:2;pointer-events:none;
+    width:calc(100% + 20px);height:calc(100% + 20px);
   }
-  .runeTrail svg{display:block;overflow:visible}
-  .runeTrail svg,.runeTrail::after{animation:runeOrbit var(--runePeriod,3.6s) linear infinite}
-  .runeMist{filter:blur(2px)}
-  .runeSpark{stroke:var(--spark)}
-  .runeCore{stroke:#fff}
-  @supports(offset-path:inset(0 round 7.5px)){
-    .runeTrail::after{
-      content:"";position:absolute;inset:0 auto auto 0;width:15px;height:15px;
-      offset-path:inset(0 round 7.5px);offset-rotate:0deg;
-      background:radial-gradient(ellipse 49% 7% at center,#fff 10%,transparent),
-        radial-gradient(ellipse 7% 49% at center,#fff 10%,transparent),
-        radial-gradient(closest-side,#fff 14%,var(--spark) 20%,var(--aura) 37%,transparent 88%);
-    }
+  .worn .gear:has(>.runeTrail) .gearLock{top:3px;left:3px;border-radius:4px}
+  @media(max-width:920px){
+    .worn .gear:has(>.runeTrail) .gearLevel{top:4px;right:4px}
   }
-  .gearTitle{--runePeriod:2.8s}
-  #sheet:has(~ dialog[open]) .runeTrail svg,
-  #sheet:has(~ dialog[open]) .runeTrail::after{animation-play-state:paused}
 }
-@keyframes runeOrbit{to{stroke-dashoffset:-100;offset-distance:100%}}
 .avHead{margin-bottom:10px;display:flex;align-items:center;flex-direction:row-reverse;justify-content:space-between;color:var(--pine)}
 .avHead strong,.avLabel strong{font:600 1.06rem var(--serif)}
 .avHead small{letter-spacing:.11em;color:#736041;font-size:.73rem}

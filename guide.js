@@ -456,6 +456,8 @@ window.YunGuide=function({G,s,n},topic,reading=true){
 
 // Newest first. Keep these player-facing notes in the client pack, outside the save and the launch script.
 window.YunGuide.releases=[
+  ['20.194','灵纹焰尾',
+    '已穿戴装备的灵纹流光拖出三股焰尾，转角亮起星芒，火星沿边框散开。四栏同步环绕，详情图标也有同色焰尾。背包和神藏仍为静态描边。'],
   ['20.193','装备栏同步流光',
     '只有已穿戴的有纹装备显示流光，四个装备栏同步起步、转弯。背包和神藏中的装备及其详情只保留静态描边。'],
   ['20.192','赌石坊入口配色',

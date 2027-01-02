@@ -139,11 +139,14 @@ test('仅已穿戴的有纹装备显示一道流光，背包、空槽和无纹�
   const trails=cell=>cell.querySelectorAll('.runeTrail');
   const header=p.get('.gearTitle');
   assert.equal(trails(header).length,1);
-  assert.ok(header.querySelector('.token > .runeTrail[aria-hidden="true"]'));
+  assert.ok(header.querySelector('.token > canvas.runeTrail[aria-hidden="true"]'));
   for(const card of p.document.querySelectorAll('#sheet .gear')){
     const lit=card.closest('.worn')&&Number(card.dataset.mark)>0;
     assert.equal(trails(card).length,lit?1:0);
-    if(lit)assert.equal(trails(card)[0].parentNode,card);
+    if(lit){
+      assert.equal(trails(card)[0].parentNode,card);
+      assert.equal(trails(card)[0].localName,'canvas');
+    }
   }
   assert.equal(p.document.querySelectorAll('#sheet .gear > .runeTrail').length,1);
   assert.equal(p.document.querySelectorAll('#sheet .gears:not(.worn) .gear').length,8);

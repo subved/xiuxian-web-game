@@ -1962,12 +1962,7 @@ function gearLight(g){
   const glow=1+G.Temper.markAt(level);
   return `${rim} data-forge="${level}" data-glow="${glow}"`;
 }
-// All strokes end at the same point on a normalized rounded rectangle.
-// Keep the radius in CSS pixels: a wide desktop slot has the same corners as a mobile slot.
-const runeTrail='<span class="runeTrail" aria-hidden="true"><svg width="100%" height="100%" focusable="false" fill="none" stroke="currentColor" stroke-linecap="round">'+
-  [[24,1.2,.2],[20,1.4,.24],[16,1.6,.36],[12,1.9,.5],[8,2.2,.85],
-    [8,4,.86,'runeMist'],[5,1.35,.9,'runeSpark'],[2,1.4,1,'runeCore']]
-    .map(([length,width,opacity,part=''])=>`<rect${part?' class="'+part+'"':''} width="100%" height="100%" rx="7.5" pathLength="100" stroke-dasharray="0 ${100-length} ${length} 0" stroke-width="${width}" opacity="${opacity}"/>`).join('')+'</svg></span>';
+const runeTrail='<canvas class="runeTrail" aria-hidden="true"></canvas>';
 const gearTrail=(g,worn)=>worn&&g.mark?runeTrail:'';
 function showGear(it,worn=false){
   const i=it.slot,relic=G.relicInfo(it),advice=equipmentAdvice();

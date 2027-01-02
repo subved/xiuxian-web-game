@@ -749,6 +749,124 @@ function homeFrame(g,w,h,vh,s,t,o,weather,info,still){
 }
 function breathWave(t){return 1.7*sin(t*2.3)}
 
+// Distance along the rounded frame, with the outward normal for the flame ribbons.
+function runeTrack(w,h){
+  const r=7.5,x=w-2*r,y=h-2*r,bend=tau*r/4,half=x+y+2*bend;
+  function point(d){
+    d=(d+2*half)%(2*half);
+    const mirror=d>=half;
+    if(mirror)d-=half;
+    let px,py,nx,ny;
+    if(d<x){
+      px=r+d;py=0;nx=0;ny=-1;
+    }else if(d<x+bend){
+      const a=(d-x)/r;
+      nx=sin(a);ny=-cos(a);px=w-r+r*nx;py=r+r*ny;
+    }else if(d<x+bend+y){
+      px=w;py=r+d-x-bend;nx=1;ny=0;
+    }else{
+      const a=(d-x-bend-y)/r;
+      nx=cos(a);ny=sin(a);px=w-r+r*nx;py=h-r+r*ny;
+    }
+    return mirror?{x:w-px,y:h-py,nx:-nx,ny:-ny}:{x:px,y:py,nx,ny};
+  }
+  return {point,length:2*half,corners:[x+bend/2,half-bend/2,half+x+bend/2,2*half-bend/2]};
+}
+function runeFlare(g,p,size,ink,spark){
+  const {x,y}=p;
+  const light=g.createRadialGradient(x,y,0,x,y,size);
+  light.addColorStop(0,'#fff');light.addColorStop(.17,spark);
+  light.addColorStop(.33,ink);light.addColorStop(1,ink+'00');
+  g.fillStyle=light;g.fillRect(x-size,y-size,2*size,2*size);
+  g.beginPath();
+  for(let i=0;i<8;i++){
+    const a=i*tau/8,r=size*(i%2 ? .135 : i%4 ? .82 : 1);
+    g.lineTo(x+cos(a)*r,y+sin(a)*r);
+  }
+  g.fillStyle='#fffefa';g.fill();
+}
+// One clock for every slot, including after a redraw or a change of equipment.
+function paintRune(g,w,h,now,ink,spark,detail=false){
+  const {length,point,corners}=runeTrack(w,h);
+  const phase=now/(detail?2800:3600)%1,head=phase*length;
+  const wave=phase*tau,scale=detail ? .73 : 1;
+  g.save();
+  // Inlaid edge. The inner hairline keeps the coloured fire distinct on pale cards.
+  g.beginPath();
+  for(let i=0;i<4;i++){
+    const a=(i-1)*tau/4;
+    g.arc(i===0||i===1?w-7.5:7.5,i===1||i===2?h-7.5:7.5,7.5,a,a+tau/4);
+  }
+  g.closePath();
+  g.globalAlpha=.09;stroke(g,ink,7);
+  g.globalAlpha=.17;stroke(g,ink,4);
+  g.globalAlpha=.8;stroke(g,'#281f31',2.35);
+  g.globalAlpha=1;stroke(g,ink,1.7);
+  g.globalAlpha=.54;stroke(g,spark,.6);g.globalAlpha=1;
+  // Little gold clasps light up in sequence as the core turns each corner.
+  for(const d of corners){
+    const p=point(d),age=(head-d+length)%length/length;
+    g.save();g.translate(p.x,p.y);g.rotate(Math.atan2(p.ny,p.nx));g.scale(scale,scale);
+    g.beginPath();g.moveTo(-2.1,0);g.lineTo(0,-4.2);g.lineTo(2.1,0);g.lineTo(0,4.2);g.closePath();
+    g.fillStyle='#543622';g.fill();stroke(g,'#ffda8f',.7);
+    circle(g,0,0,1.1,spark,0,true);g.restore();
+    if(age<.12){
+      g.globalAlpha=1-age/.12;
+      runeFlare(g,p,(5.5+age*20)*scale,ink,spark);g.globalAlpha=1;
+    }
+  }
+  // Sample each normal once. All bands taper along the path, even across the seam.
+  const tail=Math.min(length*.335,150),steps=Math.ceil(tail/1.9);
+  const points=[];
+  for(let i=0;i<=steps;i++){
+    const u=i/steps,p=point(head-u*tail);
+    const sway=sin(19*u-wave*5)+.42*sin(31*u-wave*8);
+    p.width=scale*(1-u*.44)*(1+.14*sway);
+    p.drift=scale*sin(Math.PI*u)*sway;
+    points.push(p);
+  }
+  function ribbon(end,radius,lift,ripple,color,alpha){
+    const count=Math.round(steps*end);
+    g.beginPath();
+    for(const side of [1,-1]){
+      for(let i=0;i<=count;i++){
+        const j=side>0?i:count-i,p=points[j],u=j/count;
+        const k=sin(Math.PI*u)*scale;
+        const offset=k*lift+p.drift*(1-u)*ripple+side*radius*p.width*(1-u);
+        g.lineTo(p.x+p.nx*offset,p.y+p.ny*offset);
+      }
+    }
+    g.globalAlpha=alpha;g.fillStyle=color;g.fill();
+  }
+  ribbon(1,6.6,0,.65,ink,.23);
+  ribbon(1,4,0,1,ink,.91);
+  function flame(end,radius,lift,ripple){
+    ribbon(end,radius,lift,ripple,ink,.88);
+    ribbon(end,radius*.46,lift,ripple,spark,.96);
+  }
+  flame(.84+.08*sin(wave*4),2.4,3.3,2.05);
+  flame(.65+.07*cos(wave*5),2.15,-3.8,-1.46);
+  flame(.43+.09*sin(wave*6),2,4.7,-1.1);
+  ribbon(.85,2.84,0,.83,spark,1);
+  ribbon(.68,1.52,0,.66,'#fff',1);
+  // Embers peel away from the wake. No random per-slot jitter or particle timers.
+  for(let i=0;i<12;i++){
+    const age=(i*.381+phase*4)%1,p=point(head-tail*(.055+.83*age));
+    const spread=(i%2?1:-1)*scale*(2+age*(2.5+i%3)+sin(9*age+i));
+    const x=p.x+p.nx*spread,y=p.y+p.ny*spread;
+    g.globalAlpha=sin(Math.PI*age);
+    const r=scale*(1.2-.6*age);
+    if(i%4===0)runeFlare(g,{x,y},2.85*r,ink,spark);
+    else{
+      line(g,x,y,x+p.ny*r*2.1,y-p.nx*r*2.1,ink,r);
+      circle(g,x,y,r*.82,ink,0,true);
+    }
+  }
+  g.globalAlpha=1;
+  runeFlare(g,points[0],scale*(8+.9*sin(wave*8)),ink,spark);
+  g.restore();
+}
+
 function start(read,sample=()=>{}){
   const home=document.getElementById('wind'),vista=document.getElementById('vista');
   const background=document.createElement('canvas'),data={tap:-1e5,count:42};
@@ -758,6 +876,36 @@ function start(read,sample=()=>{}){
     if(canvas.width!==dw||canvas.height!==dh){canvas.width=dw;canvas.height=dh}
     const g=canvas.getContext('2d');g.setTransform(dpr,0,0,dpr,0,0);return g;
   };
+  // The inventory shares the scene loop. Never retain a canvas across gear swaps.
+  const runeColors=new WeakMap();
+  let lastRune=-Infinity;
+  function drawRunes(now,o,detail){
+    if(now-lastRune<1000/o.fps-1)return true;
+    lastRune=now;
+    const area=document.getElementById(detail?'popup':'sheet');
+    const frames=area.getElementsByClassName('runeTrail');
+    if(!frames.length)return false;
+    const bounds=area.getBoundingClientRect(),dpr=Math.min(root.devicePixelRatio||1,o.dpr);
+    let visible=false;
+    for(const frame of frames){
+      const box=frame.getBoundingClientRect();
+      if(!box.width||box.bottom<=bounds.top||box.top>=bounds.bottom)continue;
+      const w=frame.clientWidth,h=frame.clientHeight;
+      if(w<35||h<35)continue;
+      if(!runeColors.has(frame)){
+        const css=root.getComputedStyle(frame);
+        runeColors.set(frame,[css.getPropertyValue('--aura').trim(),css.getPropertyValue('--spark').trim()]);
+      }
+      const [ink,spark]=runeColors.get(frame);
+      if(!/^#[0-9a-f]{6}$/i.test(ink)||!spark)continue;
+      const g=target(frame,w,h,dpr);
+      g.clearRect(0,0,w,h);
+      g.translate(9.5,9.5);
+      paintRune(g,w-19,h-19,now,ink,spark,detail);
+      visible=true;
+    }
+    return visible;
+  }
   function loop(now){
     const {state:s,view,settings:o,reduced,paused,modal}=read();
     const room=view==='bonds'?root.YunBattle?.scenes?.current():null;
@@ -771,7 +919,13 @@ function start(read,sample=()=>{}){
       if(cacheKey){background.width=background.height=1;cacheKey=''}
     }
     if(!canvas&&home.dataset.painted){home.getContext('2d').clearRect(0,0,home.width,home.height);delete home.dataset.painted}
-    if(!canvas||frozen){sample(now,0,false);previousTarget=null;setTimeout(()=>requestAnimationFrame(loop),220);return}
+    if(!canvas||frozen){
+      sample(now,0,false);previousTarget=null;
+      if(!frozen&&!reduced&&!o.eco&&o.quality>0&&(modal?modal==='item':view==='bag')&&drawRunes(now,o,modal==='item'))
+        requestAnimationFrame(loop);
+      else setTimeout(()=>requestAnimationFrame(loop),220);
+      return;
+    }
     if(party?.sleeping&&!party.dirty&&canvas===previousTarget&&party.size===canvas.clientWidth&&party.profile===o&&party.reduced===reduced){
       sample(now,0,false);setTimeout(()=>requestAnimationFrame(loop),90);return;
     }
@@ -846,5 +1000,5 @@ function start(read,sample=()=>{}){
   requestAnimationFrame(loop);
   return {inhale(){data.tap=performance.now()}};
 }
-root.YunScenery={start,warm,canPrefetch,backdrop,entryRoster,sheet,failed:name=>failures.has(name),usage,revision,install,ready,battleDpr,heroSheet,faceSheet,bladeTip,paintHero,monsterDeck,dotSizes,dotActor,sheetUrl,dotEnemy,dotSpans,spritePx,monsterCellSize,paintMonster,beat,strike,action,anchor,follower,landscape,weatherAt,seal,halo,bolt,adept,spiritImage,circle,line,leaf,temple};
+root.YunScenery={runeTrack,paintRune,start,warm,canPrefetch,backdrop,entryRoster,sheet,failed:name=>failures.has(name),usage,revision,install,ready,battleDpr,heroSheet,faceSheet,bladeTip,paintHero,monsterDeck,dotSizes,dotActor,sheetUrl,dotEnemy,dotSpans,spritePx,monsterCellSize,paintMonster,beat,strike,action,anchor,follower,landscape,weatherAt,seal,halo,bolt,adept,spiritImage,circle,line,leaf,temple};
 })(typeof window==='undefined'?module.exports:window);
