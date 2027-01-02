@@ -883,8 +883,8 @@ function start(read,sample=()=>{}){
     if(now-lastRune<1000/o.fps-1)return true;
     lastRune=now;
     const area=document.getElementById(detail?'popup':'sheet');
-    const frames=area.getElementsByClassName('runeTrail');
-    if(!frames.length)return false;
+    const frames=area?.getElementsByClassName?.('runeTrail');
+    if(!frames?.length)return false;
     const bounds=area.getBoundingClientRect(),dpr=Math.min(root.devicePixelRatio||1,o.dpr);
     let visible=false;
     for(const frame of frames){
