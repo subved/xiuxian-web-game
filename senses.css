@@ -44,17 +44,15 @@ body[data-motion=off] .homeRelic{display:none}
 
 @media(prefers-reduced-motion:no-preference){
   body:is([data-motion=medium],[data-motion=high]) :is(.worn .gear,.gearTitle):is(.q4,.q5)[data-mark="0"]>.token::after{
-    animation:glint 4s var(--runePhase,0s) infinite;
+    animation:glint 4s infinite;
   }
 
-  /* The SVG and glint share a single rounded track, above badges and out of hit testing. */
+  /* All worn slots mount together. Keep the trail and spark on the same clock. */
   body:is([data-motion=medium],[data-motion=high]) .runeTrail{
     display:block;position:absolute;inset:-.5px;z-index:2;pointer-events:none;color:var(--aura);
   }
-  .runeTrail svg{
-    display:block;overflow:visible;
-    animation:runeOrbit var(--runePeriod,3.6s) linear var(--runePhase,0s) infinite;
-  }
+  .runeTrail svg{display:block;overflow:visible}
+  .runeTrail svg,.runeTrail::after{animation:runeOrbit var(--runePeriod,3.6s) linear infinite}
   .runeMist{filter:blur(2px)}
   .runeSpark{stroke:var(--spark)}
   .runeCore{stroke:#fff}
@@ -65,13 +63,8 @@ body[data-motion=off] .homeRelic{display:none}
       background:radial-gradient(ellipse 49% 7% at center,#fff 10%,transparent),
         radial-gradient(ellipse 7% 49% at center,#fff 10%,transparent),
         radial-gradient(closest-side,#fff 14%,var(--spark) 20%,var(--aura) 37%,transparent 88%);
-      animation:runeOrbit var(--runePeriod,3.6s) linear var(--runePhase,0s) infinite;
     }
   }
-  .gear:nth-child(4n+1){--runePhase:-.52s}
-  .gear:nth-child(4n+2){--runePhase:-1.45s}
-  .gear:nth-child(4n+3){--runePhase:-2.39s}
-  .gear:nth-child(4n){--runePhase:-3.18s}
   .gearTitle{--runePeriod:2.8s}
   #sheet:has(~ dialog[open]) .runeTrail svg,
   #sheet:has(~ dialog[open]) .runeTrail::after{animation-play-state:paused}

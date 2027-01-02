@@ -127,7 +127,7 @@ test('新保护点成功有反馈，满级不再报价或显示强化按钮，�
   }
 });
 
-test('有纹装备仅沿外框显示一道流光，详情移至图标，空槽和无纹装备不生成流光',()=>{
+test('仅已穿戴的有纹装备显示一道流光，背包、空槽和无纹装备无流光',()=>{
   const s=ready(0,3);
   for(const level of [0,4,5,8,12,15,18,21]){
     const g=G.makeGear(s,0,1,4,()=>.5);
@@ -141,11 +141,40 @@ test('有纹装备仅沿外框显示一道流光，详情移至图标，空槽�
   assert.equal(trails(header).length,1);
   assert.ok(header.querySelector('.token > .runeTrail[aria-hidden="true"]'));
   for(const card of p.document.querySelectorAll('#sheet .gear')){
-    const lit=Number(card.dataset.mark)>0;
+    const lit=card.closest('.worn')&&Number(card.dataset.mark)>0;
     assert.equal(trails(card).length,lit?1:0);
     if(lit)assert.equal(trails(card)[0].parentNode,card);
   }
-  assert.equal(p.document.querySelectorAll('#sheet .gear > .runeTrail').length,7);
+  assert.equal(p.document.querySelectorAll('#sheet .gear > .runeTrail').length,1);
+  assert.equal(p.document.querySelectorAll('#sheet .gears:not(.worn) .gear').length,8);
+});
+
+test('四件装备换装和卸下后，流光随穿戴状态变化，背包和神藏的详情保持静态',()=>{
+  const s=role(70),half=()=>.5;
+  const marked=(g,forge)=>Object.assign(g,{forge,mark:G.Temper.markAt(forge),locked:true,attune:0});
+  s.equip=[5,8,12,15].map((level,i)=>marked(G.makeGear(s,0,i,3,half),level));
+  const old=s.equip[0],item=marked(G.makeGear(s,0,0,4,half),18),relic=marked(G.makeRelic(s,8,1,half),21);
+  s.bag.push(item);s.vault.push(relic);
+  const p=detail(s,item.id);
+  const card=g=>'#sheet .gear[data-id="'+g.id+'"]';
+  const count=()=>p.document.querySelectorAll('#sheet .worn .gear > .runeTrail').length;
+  const checkStatic=g=>{
+    assert.equal(p.get('.gearTitle').dataset.mark,String(g.mark));
+    assert.equal(p.get('.runeTrail'),null);
+    assert.equal(p.document.querySelector(card(g)).querySelector('.runeTrail'),null);
+  };
+  assert.equal(count(),4);
+  checkStatic(item);
+  p.hit('equip');
+  assert.equal(count(),4);
+  p.click(card(old));checkStatic(old);p.hit('close');
+  p.click(card(item));assert.ok(p.get('.runeTrail'));p.hit('unequip');
+  assert.equal(count(),3);
+  p.click(card(item));checkStatic(item);p.hit('close');
+  p.click('#sheet [data-a="filter"][data-id="4"]');
+  p.click(card(relic));checkStatic(relic);p.hit('equip');
+  assert.equal(count(),3);
+  assert.ok(p.document.querySelector(card(relic)+' > .runeTrail'));
 });
 
 test('首次升纹后立即点亮边框，强化刷新不叠加流光',t=>{

@@ -1968,7 +1968,7 @@ const runeTrail='<span class="runeTrail" aria-hidden="true"><svg width="100%" he
   [[24,1.2,.2],[20,1.4,.24],[16,1.6,.36],[12,1.9,.5],[8,2.2,.85],
     [8,4,.86,'runeMist'],[5,1.35,.9,'runeSpark'],[2,1.4,1,'runeCore']]
     .map(([length,width,opacity,part=''])=>`<rect${part?' class="'+part+'"':''} width="100%" height="100%" rx="7.5" pathLength="100" stroke-dasharray="0 ${100-length} ${length} 0" stroke-width="${width}" opacity="${opacity}"/>`).join('')+'</svg></span>';
-const gearTrail=g=>g.mark?runeTrail:'';
+const gearTrail=(g,worn)=>worn&&g.mark?runeTrail:'';
 function showGear(it,worn=false){
   const i=it.slot,relic=G.relicInfo(it),advice=equipmentAdvice();
   const delta=worn?0:advice.gains.get(it.id),best=advice.top[i]===it;
@@ -1980,7 +1980,7 @@ function showGear(it,worn=false){
     <span class="itemName"><strong>${name}${level}</strong>
     <small class="gearAmount">${G.props[i]} +${short(G.boost(s,it))}</small><small class="itemMods">${worn?(relic?relic.skill:G.qualities[it.q]+' · '+it.mods.length+'条'):hint}</small></span>
     ${it.locked?`<span class="gearLock" aria-label="已锁定">${ico('lock')}</span>`:''}
-    ${delta?`<i class="upgrade${best?' topPick':''}" title="${label}" aria-label="${label}">优</i>`:''}${gearTrail(it)}</button>`;
+    ${delta?`<i class="upgrade${best?' topPick':''}" title="${label}" aria-label="${label}">优</i>`:''}${gearTrail(it,worn)}</button>`;
 }
 function forgeDrop(previous){
   const lower=[];
@@ -2185,7 +2185,7 @@ function detail(id){
     :!g.locked&&!G.Plans.kept(s,g)?btn('oneRecycle','分解'+chip(G.sellPrice(g)),'btn',id):'';
   const wear=btn('equip',inherit?'直接穿戴':'穿戴',inherit?'btn':'btn primary',id)+
     (inherit?btn('inheritPreview','继承 +'+old.forge+' 并穿戴','btn primary',id):'');
-  popup(myth?'极品神装':G.slots[i]+'详情',`<div class="gearTitle q${g.q}" ${gearLight(g)}><span class="token">${gearIcon(g)}${gearTrail(g)}</span>
+  popup(myth?'极品神装':G.slots[i]+'详情',`<div class="gearTitle q${g.q}" ${gearLight(g)}><span class="token">${gearIcon(g)}${gearTrail(g,worn)}</span>
     <div><h4>${G.qualities[g.q]} · ${G.itemName(g)}</h4>
     <small>${worn?'已穿戴 · ':''}强化 +${level} · 评分 ${n(score)}${myth?' · 神藏 · '+source:worn?'':' · '+G.zones[g.zone].name}</small></div>
     ${myth?'':btn('lockGear',ico('lock')+(g.locked?'解锁':'锁定'),'link',id)}</div>
